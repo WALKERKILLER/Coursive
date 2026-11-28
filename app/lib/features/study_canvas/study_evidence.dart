@@ -188,19 +188,15 @@ extension _StudyEvidence on StudyCanvasState {
     }
     // A course passage is checked against its file when it is followed.
     if (evidence['teaching_ref'] is String || evidence['course_source'] is Map) return const _EvidenceView(null, []);
-    if (a.workspaceId.isNotEmpty && a.workspaceId != widget.ctl.lectureId) {
+    if (a.workspaceId.isNotEmpty && a.workspaceId != widget.workspaceId) {
       return _EvidenceView.invalid(l10n.studyEvidenceOtherLecture);
     }
     if (a.kind == 'ink') {
-      final ink = d.strokes
-          .where((s) => a.strokeIds.contains(s.id) && d.visible(s.layer))
-          .toList();
-      if (ink.isEmpty || ink.length != a.strokeIds.length) {
+      final bounds = d.linkedInkBounds(a.strokeIds, region: a.inkRegion);
+      if (bounds == null) {
         return _EvidenceView.invalid(l10n.studyEvidenceStale);
       }
-      return _EvidenceView(null, [
-        ink.map((s) => s.bounds).reduce((x, y) => x.expandToInclude(y)),
-      ]);
+      return _EvidenceView(null, [bounds]);
     }
     final card = _evidenceCard(a);
     if (card == null || !d.visible(card.layer)) {
@@ -326,11 +322,7 @@ extension _StudyEvidence on StudyCanvasState {
     Map? page;
     if (view.page > 0 && card != null) {
       try {
-        page = await widget.api.studyPDFPage(
-          widget.ctl.lectureId,
-          card.source,
-          view.page,
-        ) as Map;
+        page = await _loadPDFPage(card, view.page) as Map;
       } catch (_) {
         if (mounted) _toast(l10n.studyEvidenceMissing);
         return;
@@ -498,14 +490,14 @@ extension _StudyEvidence on StudyCanvasState {
         math.min(page.bottom, target.bottom + page.height * .12),
       );
     }
+    _frameInReadingArea(target, maxZoom: 2);
+  }
+
+  void _frameInReadingArea(Rect target, {required double maxZoom}) {
     final area = _openArea();
-    final zoom = math
-        .min(
-          area.width / math.max(1, target.width),
-          area.height / math.max(1, target.height),
-        )
-        .clamp(.05, 2.0)
-        .toDouble();
+    if (area.isEmpty || target.isEmpty) return;
+    final zoom = math.min(area.width / target.width, area.height / target.height)
+        .clamp(.05, maxZoom).toDouble();
     _flyTo(area.center - target.center * zoom, zoom);
   }
 

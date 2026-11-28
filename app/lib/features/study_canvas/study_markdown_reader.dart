@@ -59,6 +59,9 @@ extension _StudyMarkdownEditing on StudyCanvasState {
   }
 
   Widget _markdownPassage(StudyCard card, String body, {int block = -1, int? sectionOffset, Widget? rendered}) {
+    final header = sectionOffset == null && block < 0 && body == card.text ? coursiveMarkdownBodyStart(body) : 0;
+    if (header > 0) body = body.substring(header);
+    final rawOffset = sectionOffset ?? (header == 0 ? null : header);
     final content = rendered ?? CoursiveMarkdown(
       body,
       lectureId: widget.standalone ? '' : widget.ctl.lectureId,
@@ -73,58 +76,57 @@ extension _StudyMarkdownEditing on StudyCanvasState {
         color: StudyChrome.of(context).ink,
       ),
     );
-    final selectable =
-        _tool == StudyTool.select && !_pdfPinching && !_snapshotting;
     final marks = _snapshotting
         ? const <_MarkdownMark>[]
         : _marksFor(card, block);
-    if (!selectable && marks.isEmpty) return content;
-    return _SelectableMarkdownPassage(
-      key: ValueKey('markdown/${card.id}/$block'),
-      card: card,
-      block: block,
-      body: body,
-      sectionOffset: sectionOffset,
-      sourceText: sectionOffset == null ? null : card.text,
-      selectable: selectable,
-      marks: marks,
-      findNote: (p) => document!.cards
-          .where(
-            (c) =>
-                c.generation == 'markdown-annotation' &&
-                document!.visible(c.layer) &&
-                c.sources.any((a) => a.objectId == card.id && p.matches(a)),
-          )
-          .firstOrNull,
-      edit: card.markdownReader ? (p) => _text(card, p.range) : null,
-      annotate: (p, note) {
-        if (sectionOffset != null) _closeMaterialReader();
-        _annotatePassage(card, p, note);
-      },
-      linkedAsides: (p) => document!.cards.where(
-        (c) =>
-            c.passageAside &&
-            document!.visible(c.layer) &&
-            c.sources.any((a) => a.objectId == card.id && p.matches(a)),
-      ),
-      reveal: (target) {
-        if (sectionOffset != null) _closeMaterialReader();
-        _revealCard(target);
-      },
-      evidence: _evidenceFocus,
-      onPassageMissing: () => _toast(l10n.studyEvidenceStale),
-      aside: widget.standalone
-          ? null
-          : (p) {
-              if (sectionOffset != null) _closeMaterialReader();
-              final anchor = _passageAnchor(card, p);
-              _startConversation(
-                beside: card,
-                passageAnchor: anchor,
-                sourceQuery: _passageQuery(anchor),
-              );
-            },
+    Widget passage(bool selectable, Widget bodyWidget) {
+      if (!selectable && marks.isEmpty) return bodyWidget;
+      return _SelectableMarkdownPassage(
+        key: ValueKey('markdown/${card.id}/$block'),
+        card: card,
+        block: block,
+        body: body,
+        sectionOffset: rawOffset,
+        sourceText: rawOffset == null ? null : card.text,
+        selectable: selectable,
+        marks: marks,
+        findNote: (p) => document!.cards
+            .where(
+              (c) =>
+                  c.generation == 'markdown-annotation' &&
+                  document!.visible(c.layer) &&
+                  c.sources.any((a) => a.objectId == card.id && p.matches(a)),
+            )
+            .firstOrNull,
+        edit: card.markdownReader ? (p) => _text(card, p.range) : null,
+        annotate: (p, note) {
+          _annotatePassage(card, p, note);
+        },
+        linkedAsides: (p) => document!.cards.where(
+          (c) =>
+              c.passageAside &&
+              document!.visible(c.layer) &&
+              c.sources.any((a) => a.objectId == card.id && p.matches(a)),
+        ),
+        reveal: _showPassageCard,
+        evidence: sectionOffset == null ? _evidenceFocus : _readerEvidence,
+        onPassageMissing: () => _toast(l10n.studyEvidenceStale),
+        aside: (p) {
+                final anchor = _passageAnchor(card, p);
+                _startConversation(
+                  beside: card,
+                  passageAnchor: anchor,
+                  sourceQuery: _passageQuery(anchor),
+                );
+              },
+        child: bodyWidget,
+      );
+    }
+    if (_tool != StudyTool.select || _snapshotting) return passage(false, content);
+    return ValueListenableBuilder<bool>(
+      valueListenable: _pinching,
       child: content,
+      builder: (_, pinching, bodyWidget) => passage(!pinching, bodyWidget!),
     );
   }
 
@@ -255,14 +257,14 @@ extension _StudyMarkdownEditing on StudyCanvasState {
       d.cards.add(note);
       d.changed();
     }
-    if (note.collapsed) {
+    if (note.collapsed && _focusedMaterial == null) {
       d.checkpoint();
       _setCardCollapsed(note, false);
       d.changed();
     }
     _passageEditCheckpoint = null;
     _editingPassage = note.id;
-    _revealCard(note);
+    _showPassageCard(note);
   }
 
   Widget _passageEditor(StudyCard card) => Padding(
@@ -493,8 +495,10 @@ class _SelectableMarkdownPassageState
     _clearPassage?.cancel();
     _passageBoxes.value = const [];
     final evidence = widget.evidence.value;
-    if (evidence?['anchor'] is! Map) return;
-    final anchor = StudyAnchor.fromJson(evidence!['anchor'] as Map);
+    if (evidence?['anchor'] is! Map ||
+        (evidence!.containsKey('section_offset') &&
+            evidence['section_offset'] != widget.sectionOffset)) return;
+    final anchor = StudyAnchor.fromJson(evidence['anchor'] as Map);
     if (anchor.objectId != widget.card.id ||
         !anchor.id.startsWith('md-${widget.block + 1}-') ||
         anchor.quote.isEmpty)

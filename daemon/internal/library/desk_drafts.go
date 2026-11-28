@@ -1,0 +1,346 @@
+package library
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"reflect"
+	"slices"
+	"strings"
+)
+
+type DeskDecision struct {
+	ID       string   `json:"id"`
+	State    string   `json:"state"`
+	Retained []string `json:"retained,omitempty"`
+}
+type DeskPoint struct {
+	X float64 `json:"x"`
+	Y float64 `json:"y"`
+}
+type DeskOperation struct {
+	Op    string   `json:"op"`
+	ID    string   `json:"id"`
+	X     *float64 `json:"x,omitempty"`
+	Y     *float64 `json:"y,omitempty"`
+	Layer string   `json:"layer,omitempty"`
+	Title string   `json:"title,omitempty"`
+	Text  string   `json:"text,omitempty"`
+	From  string   `json:"from,omitempty"`
+	To    string   `json:"to,omitempty"`
+}
+type DeskDraft struct {
+	ID         string               `json:"id"`
+	Title      string               `json:"title"`
+	Base       string               `json:"base"`
+	Operations []DeskOperation      `json:"operations"`
+	Before     map[string]DeskPoint `json:"before,omitempty"`
+	Decision   DeskDecision         `json:"decision"`
+}
+
+func deskStatus(d StudyDocument, id string) DeskDecision {
+	for _, state := range d.DeskDecisions {
+		if state.ID == id {
+			return state
+		}
+	}
+	return DeskDecision{ID: id, State: "pending"}
+}
+func readDeskDraft(r *os.Root, dir, task string) (DeskDraft, error) {
+	var draft DeskDraft
+	if !notebookID.MatchString(task) {
+		return draft, ErrStudyInvalid
+	}
+	f, e := r.Open(dir + "/study-drafts/" + task + ".json")
+	if e != nil {
+		return draft, e
+	}
+	defer f.Close()
+	b, e := io.ReadAll(io.LimitReader(f, 512<<10+1))
+	if e != nil {
+		return draft, e
+	}
+	if len(b) > 512<<10 || json.Unmarshal(b, &draft) != nil || draft.ID != task || len(draft.Operations) == 0 || len(draft.Operations) > 80 {
+		return draft, ErrStudyInvalid
+	}
+	return draft, nil
+}
+func (l *Library) DeskDrafts(ctx context.Context, id string) ([]DeskDraft, error) {
+	l.studyMu.Lock()
+	defer l.studyMu.Unlock()
+	r, dir, e := l.studyRoot(ctx, id)
+	if e != nil {
+		return nil, e
+	}
+	defer r.Close()
+	d, e := readStudy(r, dir+"/study-canvas.json")
+	if e != nil {
+		return nil, e
+	}
+	ret := []DeskDraft{}
+	f, e := r.Open(dir + "/study-drafts")
+	if errors.Is(e, os.ErrNotExist) {
+		return ret, nil
+	}
+	if e != nil {
+		return nil, e
+	}
+	defer f.Close()
+	entries, e := f.ReadDir(-1)
+	if e != nil {
+		return nil, e
+	}
+	for _, v := range entries {
+		task, ok := strings.CutSuffix(v.Name(), ".json")
+		if !ok || !notebookID.MatchString(task) {
+			continue
+		}
+		draft, e := readDeskDraft(r, dir, task)
+		if e != nil {
+			return nil, e
+		}
+		draft.Decision = deskStatus(d, task)
+		if draft.Decision.State == "pending" || draft.Decision.State == "accepted" {
+			ret = append(ret, draft)
+		}
+	}
+	slices.SortFunc(ret, func(a, b DeskDraft) int { return strings.Compare(a.ID, b.ID) })
+	return ret, nil
+}
+func deskCard(d *StudyDocument, id string) *StudyObject {
+	for i := range d.Objects {
+		if d.Objects[i].ID == id {
+			return &d.Objects[i]
+		}
+	}
+	return nil
+}
+func deskEditable(d *StudyDocument, layer string) bool {
+	return slices.ContainsFunc(d.Layers, func(v StudyLayer) bool { return v.ID == layer && v.Visible && !v.Locked })
+}
+func deskAnchoredInk(d *StudyDocument, id string) bool {
+	return slices.ContainsFunc(d.Strokes, func(s StudyStroke) bool { return s.Anchor == id })
+}
+func deskEdge(op DeskOperation) StudyConnection {
+	return StudyConnection{ID: op.ID, From: op.From, To: op.To}
+}
+func deskNote(op DeskOperation) StudyObject {
+	return StudyObject{ID: op.ID, Type: "text", Layer: op.Layer, X: *op.X, Y: *op.Y, W: 360, H: 180, Title: op.Title, Text: op.Text}
+}
+func deskError(msg string) error { return fmt.Errorf("%w：%s", ErrStudyConflict, msg) }
+
+func planDeskChanges(d *StudyDocument, draft *DeskDraft, capture bool) error {
+	used := map[string]bool{}
+	for _, op := range draft.Operations {
+		if !validStudyID(op.ID) || used[op.ID] {
+			return ErrStudyInvalid
+		}
+		used[op.ID] = true
+		card := deskCard(d, op.ID)
+		switch op.Op {
+		case "move", "add":
+			if op.X == nil || op.Y == nil || !finite(*op.X) || !finite(*op.Y) || op.From != "" || op.To != "" {
+				return ErrStudyInvalid
+			}
+			if op.Op == "add" {
+				if card != nil || !deskEditable(d, op.Layer) {
+					return deskError("新增卡片标识或图层已改变")
+				}
+				if strings.TrimSpace(op.Title) == "" || len(op.Title) > 960 || len(op.Text) > 64000 {
+					return ErrStudyInvalid
+				}
+				d.Objects = append(d.Objects, deskNote(op))
+				continue
+			}
+			if op.Layer != "" || op.Title != "" || op.Text != "" {
+				return ErrStudyInvalid
+			}
+			if card == nil || card.PositionLocked || !deskEditable(d, card.Layer) || deskAnchoredInk(d, card.ID) {
+				return deskError("卡片已移动、锁定或有随卡手写")
+			}
+			before := DeskPoint{card.X, card.Y}
+			if capture {
+				draft.Before[card.ID] = before
+			} else if original, ok := draft.Before[card.ID]; !ok || original != before {
+				return deskError("卡片位置已改变")
+			}
+			card.X, card.Y = *op.X, *op.Y
+		case "connect":
+			if op.X != nil || op.Y != nil || op.Title != "" || op.Text != "" || op.Layer != "" || op.From == op.To {
+				return ErrStudyInvalid
+			}
+			a, b := deskCard(d, op.From), deskCard(d, op.To)
+			if a == nil || b == nil || !deskEditable(d, a.Layer) || !deskEditable(d, b.Layer) || card != nil || slices.ContainsFunc(d.Connections, func(c StudyConnection) bool { return c.ID == op.ID }) {
+				return deskError("连线端点或标识已改变")
+			}
+			d.Connections = append(d.Connections, deskEdge(op))
+		default:
+			return ErrStudyInvalid
+		}
+	}
+	return nil
+}
+func (l *Library) StageDeskDraft(ctx context.Context, id, task string, proposal DeskDraft) (DeskDraft, error) {
+	l.studyMu.Lock()
+	defer l.studyMu.Unlock()
+	if !notebookID.MatchString(task) || len(proposal.Operations) < 1 || len(proposal.Operations) > 80 || strings.TrimSpace(proposal.Title) == "" || len(proposal.Title) > 960 {
+		return DeskDraft{}, ErrStudyInvalid
+	}
+	r, dir, e := l.studyRoot(ctx, id)
+	if e != nil {
+		return DeskDraft{}, e
+	}
+	defer r.Close()
+	d, e := readStudy(r, dir+"/study-canvas.json")
+	if e != nil {
+		return DeskDraft{}, e
+	}
+	old, e := readDeskDraft(r, dir, task)
+	if e == nil {
+		if old.Title != proposal.Title || old.Base != proposal.Base || !reflect.DeepEqual(old.Operations, proposal.Operations) {
+			return old, deskError("这个任务已提交其他草稿")
+		}
+		old.Decision = deskStatus(d, task)
+		return old, nil
+	}
+	if !errors.Is(e, os.ErrNotExist) {
+		return DeskDraft{}, e
+	}
+	if d.BaseHash != proposal.Base {
+		return DeskDraft{}, deskError("请重新读取画布后提交草稿")
+	}
+	proposal.ID = task
+	proposal.Before = map[string]DeskPoint{}
+	proposal.Decision = DeskDecision{ID: task, State: "pending"}
+	if e = planDeskChanges(&d, &proposal, true); e != nil {
+		return DeskDraft{}, e
+	}
+	if e = validateStudy(d, r, dir, InNotebook(ctx, id)); e != nil {
+		return DeskDraft{}, e
+	}
+	if e = checkedStudyDir(r, dir+"/study-drafts", true); e != nil {
+		return DeskDraft{}, e
+	}
+	b, e := json.Marshal(proposal)
+	if e != nil {
+		return DeskDraft{}, e
+	}
+	if len(b) > 512<<10 {
+		return DeskDraft{}, ErrStudyLimit
+	}
+	return proposal, writeStudyBytes(r, dir+"/study-drafts/"+task+".json", b)
+}
+
+func undoDeskChanges(d *StudyDocument, draft DeskDraft) ([]string, error) {
+	retained := []string{}
+	for _, op := range slices.Backward(draft.Operations) {
+		keep := false
+		card := deskCard(d, op.ID)
+		switch op.Op {
+		case "connect":
+			for i, c := range d.Connections {
+				if c.ID == op.ID {
+					a, b := deskCard(d, c.From), deskCard(d, c.To)
+					if c == deskEdge(op) && a != nil && b != nil && deskEditable(d, a.Layer) && deskEditable(d, b.Layer) {
+						d.Connections = slices.Delete(d.Connections, i, i+1)
+					} else {
+						keep = true
+					}
+					break
+				}
+			}
+		case "move":
+			if card == nil {
+				continue
+			}
+			before, ok := draft.Before[op.ID]
+			if !ok || op.X == nil || op.Y == nil {
+				return nil, ErrStudyInvalid
+			}
+			if card.X == *op.X && card.Y == *op.Y && !card.PositionLocked && deskEditable(d, card.Layer) && !deskAnchoredInk(d, card.ID) {
+				card.X, card.Y = before.X, before.Y
+			} else {
+				keep = true
+			}
+		case "add":
+			if card == nil {
+				continue
+			}
+			if op.X == nil || op.Y == nil {
+				return nil, ErrStudyInvalid
+			}
+			expected := deskNote(op)
+			// The reader materializes its default page aspect on a round trip,
+			// even for a text card which has no page.
+			if card.PageAspect == 0.75 {
+				expected.PageAspect = card.PageAspect
+			}
+			keep = !reflect.DeepEqual(*card, expected) || !deskEditable(d, card.Layer) || deskAnchoredInk(d, op.ID) ||
+				slices.ContainsFunc(d.Connections, func(v StudyConnection) bool { return v.From == op.ID || v.To == op.ID }) ||
+				slices.ContainsFunc(d.Objects, func(v StudyObject) bool {
+					return slices.ContainsFunc(v.Sources, func(a StudyAnchor) bool { return a.ObjectID == op.ID })
+				})
+			if !keep {
+				d.Objects = slices.DeleteFunc(d.Objects, func(c StudyObject) bool { return c.ID == op.ID })
+			}
+		default:
+			return nil, ErrStudyInvalid
+		}
+		if keep {
+			retained = append(retained, op.ID)
+		}
+	}
+	return retained, nil
+}
+func (l *Library) DecideDeskDraft(ctx context.Context, id, task, action string) (DeskDecision, error) {
+	l.studyMu.Lock()
+	defer l.studyMu.Unlock()
+	r, dir, e := l.studyRoot(ctx, id)
+	if e != nil {
+		return DeskDecision{}, e
+	}
+	defer r.Close()
+	draft, e := readDeskDraft(r, dir, task)
+	if e != nil {
+		return DeskDecision{}, e
+	}
+	d, e := readStudy(r, dir+"/study-canvas.json")
+	if e != nil {
+		return DeskDecision{}, e
+	}
+	state := deskStatus(d, task)
+	if state.State == action {
+		return state, nil
+	}
+	switch action {
+	case "accepted", "discarded":
+		if state.State != "pending" {
+			return state, ErrStudyConflict
+		}
+		if action == "accepted" {
+			if e = planDeskChanges(&d, &draft, false); e != nil {
+				return state, e
+			}
+		}
+	case "undone":
+		if state.State != "accepted" {
+			return state, ErrStudyConflict
+		}
+		state.Retained, e = undoDeskChanges(&d, draft)
+		if e != nil {
+			return state, e
+		}
+	default:
+		return state, ErrStudyInvalid
+	}
+	state.State = action
+	lecture := id
+	if InNotebook(ctx, id) {
+		lecture = ""
+	}
+	_, e = l.saveStudyDecision(ctx, r, dir, lecture, d, &state)
+	return state, e
+}

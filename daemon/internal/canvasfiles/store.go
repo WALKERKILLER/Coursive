@@ -1,0 +1,352 @@
+package canvasfiles
+
+import (
+	"bytes"
+	"crypto/rand"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path"
+	"sort"
+	"strings"
+)
+
+type change struct {
+	Version int               `json:"version"`
+	Parents []string          `json:"parents"`
+	Parts   map[string]string `json:"parts"`
+}
+type revision struct {
+	id string
+	change
+	height int
+}
+type View struct {
+	Document   []byte
+	Heads      []string
+	Token      string
+	Incomplete bool
+	parts      map[string]string
+}
+
+func validKey(key string) bool {
+	kind, id, ok := strings.Cut(key, "/")
+	if !ok {
+		return false
+	}
+	switch kind {
+	case "board":
+		return id == "state"
+	case "orders":
+		return id == "ink" || id == "cards" || id == "edges" || id == "plugins" || id == "decisions"
+	case "ink", "cards", "edges", "plugins", "decisions":
+		return validHash(id)
+	}
+	return false
+}
+
+func readFile(root *os.Root, name string, limit int64) ([]byte, error) {
+	st, err := root.Lstat(name)
+	if err != nil {
+		return nil, err
+	}
+	if !st.Mode().IsRegular() || st.Size() > limit {
+		return nil, ErrInvalid
+	}
+	f, err := root.Open(name)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	b, err := io.ReadAll(io.LimitReader(f, limit+1))
+	if int64(len(b)) > limit {
+		return nil, ErrInvalid
+	}
+	return b, err
+}
+
+// publish uses the content hash as the final name. Replicas can deliver a
+// change record before a blob; readers continue at the last complete revision.
+func publish(root *os.Root, name string, data []byte) error {
+	dir := path.Dir(name)
+	if err := root.MkdirAll(dir, 0700); err != nil {
+		return err
+	}
+	if prior, err := readFile(root, name, DocumentLimit*2); err == nil {
+		if !bytes.Equal(data, prior) {
+			return fmt.Errorf("%w: %s", ErrConflict, name)
+		}
+		return nil
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	tmp := path.Join(dir, ".publish-"+rand.Text()+".tmp")
+	f, err := root.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	if err != nil {
+		return err
+	}
+	defer root.Remove(tmp)
+	_, err = f.Write(data)
+	if err == nil {
+		err = f.Sync()
+	}
+	if err = errors.Join(err, f.Close()); err != nil {
+		return err
+	}
+	if err = root.Rename(tmp, name); err != nil {
+		if prior, e := readFile(root, name, DocumentLimit*2); e == nil && bytes.Equal(data, prior) {
+			return nil
+		}
+	}
+	return err
+}
+
+func history(root *os.Root) ([]revision, bool, error) {
+	dir, err := root.Open("changes")
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, false, nil
+	}
+	if err != nil {
+		return nil, false, err
+	}
+	defer dir.Close()
+	entries, err := dir.ReadDir(65537)
+	if err != nil && err != io.EOF {
+		return nil, false, err
+	}
+	if len(entries) > 65536 {
+		return nil, false, ErrInvalid
+	}
+	nodes := map[string]revision{}
+	children := map[string][]string{}
+	pending := map[string]int{}
+	queue := []string{}
+	delayed := false
+	for _, entry := range entries {
+		name := entry.Name()
+		id := strings.TrimSuffix(name, ".json")
+		if name == id || !validHash(id) {
+			continue
+		}
+		b, e := readFile(root, "changes/"+name, 4<<20)
+		if e != nil {
+			return nil, false, e
+		}
+		var c change
+		if digest(b) != id || json.Unmarshal(b, &c) != nil || c.Version != 1 || len(c.Parts) > 50000 || len(c.Parents) > 4096 {
+			delayed = true
+			continue
+		}
+		seen := map[string]bool{}
+		for _, parent := range c.Parents {
+			if !validHash(parent) || seen[parent] {
+				return nil, false, ErrInvalid
+			}
+			seen[parent] = true
+			children[parent] = append(children[parent], id)
+		}
+		for key, h := range c.Parts {
+			if !validKey(key) || h != "" && !validHash(h) {
+				return nil, false, ErrInvalid
+			}
+		}
+		nodes[id] = revision{id: id, change: c}
+		pending[id] = len(c.Parents)
+		if len(c.Parents) == 0 {
+			queue = append(queue, id)
+		}
+	}
+	out := make([]revision, 0, len(nodes))
+	for i := 0; i < len(queue); i++ {
+		node := nodes[queue[i]]
+		out = append(out, node)
+		for _, id := range children[node.id] {
+			child := nodes[id]
+			child.height = max(child.height, node.height+1)
+			nodes[id] = child
+			pending[id]--
+			if pending[id] == 0 {
+				queue = append(queue, id)
+			}
+		}
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].height != out[j].height {
+			return out[i].height < out[j].height
+		}
+		return out[i].id < out[j].id
+	})
+	return out, delayed || len(nodes) != len(out), nil
+}
+
+// ReadAt projects the specified revision and its ancestors. An empty request
+// merges all complete heads. Concurrent versions remain readable by ID.
+func ReadAt(root *os.Root, target string) (View, error) {
+	nodes, delayed, err := history(root)
+	if err != nil {
+		return View{}, err
+	}
+	chosen := map[string]bool{}
+	if target != "" {
+		if !validHash(target) {
+			return View{}, ErrInvalid
+		}
+		chosen[target] = true
+		found := false
+		for i := len(nodes) - 1; i >= 0; i-- {
+			n := nodes[i]
+			if !chosen[n.id] {
+				continue
+			}
+			if n.id == target {
+				found = true
+			}
+			for _, p := range n.Parents {
+				chosen[p] = true
+			}
+		}
+		if !found {
+			return View{}, ErrIncomplete
+		}
+	}
+	excluded := map[string]bool{}
+	for {
+		parts := map[string]string{}
+		owners := map[string]string{}
+		tips := map[string]bool{}
+		for _, n := range nodes {
+			if target != "" && !chosen[n.id] {
+				continue
+			}
+			for _, p := range n.Parents {
+				if excluded[p] {
+					excluded[n.id] = true
+					break
+				}
+			}
+			if excluded[n.id] {
+				continue
+			}
+			for _, p := range n.Parents {
+				delete(tips, p)
+			}
+			tips[n.id] = true
+			for k, h := range n.Parts {
+				if h == "" {
+					delete(parts, k)
+				} else {
+					parts[k] = h
+				}
+				owners[k] = n.id
+			}
+		}
+		if len(tips) == 0 {
+			if delayed || len(excluded) > 0 {
+				return View{}, ErrIncomplete
+			}
+			return View{}, nil
+		}
+		var failed string
+		doc, e := decode(parts, func(key, h string) ([]byte, error) {
+			if !validHash(h) {
+				return nil, ErrInvalid
+			}
+			b, e := readFile(root, blobPath(key, h), DocumentLimit)
+			if e == nil && digest(b) == h {
+				return b, nil
+			}
+			if e != nil && !errors.Is(e, os.ErrNotExist) {
+				return nil, e
+			}
+			ownerKey := key
+			if strings.HasPrefix(key, "bodies/") {
+				ownerKey = "cards/" + strings.TrimPrefix(key, "bodies/")
+			}
+			failed = owners[ownerKey]
+			return nil, ErrIncomplete
+		})
+		if errors.Is(e, ErrIncomplete) && target == "" && failed != "" && !excluded[failed] {
+			excluded[failed] = true
+			delayed = true
+			continue
+		}
+		if e != nil {
+			return View{}, e
+		}
+		heads := make([]string, 0, len(tips))
+		for h := range tips {
+			heads = append(heads, h)
+		}
+		sort.Strings(heads)
+		return View{Document: doc, Heads: heads, Token: digest([]byte(strings.Join(heads, "\n"))), Incomplete: delayed, parts: parts}, nil
+	}
+}
+
+func Save(root *os.Root, base View, raw []byte) (View, error) {
+	current, err := ReadAt(root, "")
+	if err != nil {
+		return View{}, err
+	}
+	if current.Incomplete {
+		return View{}, ErrIncomplete
+	}
+	if current.Token != base.Token {
+		return View{}, ErrConflict
+	}
+	s, err := encode(raw, current)
+	if err != nil {
+		return View{}, err
+	}
+	delta := map[string]string{}
+	for k, v := range s.parts {
+		if current.parts[k] != v {
+			delta[k] = v
+		}
+	}
+	for k := range current.parts {
+		if _, ok := s.parts[k]; !ok {
+			delta[k] = ""
+		}
+	}
+	if len(delta) == 0 {
+		return current, nil
+	}
+	written := map[string]bool{}
+	for key, hash := range delta {
+		if hash == "" {
+			continue
+		}
+		name := blobPath(key, hash)
+		if written[name] {
+			continue
+		}
+		written[name] = true
+		data := s.files[name]
+		if strings.HasPrefix(key, "cards/") {
+			var r record
+			if err := json.Unmarshal(data, &r); err != nil {
+				return View{}, err
+			}
+			if r.Body != "" {
+				name := blobPath("bodies/"+strings.TrimPrefix(key, "cards/"), r.Body)
+				if err := publish(root, name, s.files[name]); err != nil {
+					return View{}, err
+				}
+			}
+		}
+		if err := publish(root, name, data); err != nil {
+			return View{}, err
+		}
+	}
+	manifest, err := json.Marshal(change{Version: 1, Parents: current.Heads, Parts: delta})
+	if err != nil {
+		return View{}, err
+	}
+	id := digest(manifest)
+	if err := publish(root, "changes/"+id+".json", manifest); err != nil {
+		return View{}, err
+	}
+	return ReadAt(root, id)
+}

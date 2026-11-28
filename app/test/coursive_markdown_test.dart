@@ -45,6 +45,15 @@ cost = "$5"  # [00:10] stays code
 ''';
 
 void main() {
+  test('note metadata stays out of the reader and links keep raw UTF-16 offsets', () {
+    const raw = '---\r\nschema: coursive/note@1\r\ntitle: 🪴\r\n---\r\n\r\n# 第一章\r\n正文';
+    final doc = MdDoc(raw);
+    expect(doc.sections, hasLength(1));
+    expect(doc.sections.single.startsWith('# 第一章'), isTrue);
+    expect(doc.starts.single, raw.indexOf('# 第一章'));
+    expect(coursiveMarkdownBodyStart('---\n普通正文\n---'), 0);
+  });
+
   testWidgets('courseware reader omits registered external text actions', (t) async {
     final messenger = t.binding.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(SystemChannels.processText, (_) async => {

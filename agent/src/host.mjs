@@ -17,6 +17,7 @@ import { bundledPluginsDir, PluginHost } from "./plugins.mjs";
 import { generateTimeline } from "./timeline.mjs";
 import { TranscriptReviewer } from "./transcript-review.mjs";
 import { runLessonStudy } from "./lesson-study.mjs";
+import { DeskRuns } from "./desk-runs.mjs";
 import { CanvasRunner, PERSONALIZATION_RULE } from "./canvas-agent.mjs";
 import { api } from "./daemon.mjs";
 import { fmtStamp, TASK_WRITES, TaskScheduler } from "./tasks.mjs";
@@ -54,6 +55,7 @@ const bot = new Bot(DATA_DIR);
 await bot.load();
 const memory = new MemoryStore(join(DATA_DIR, "bot", "memory"));
 await memory.init();
+const deskRuns = new DeskRuns(pipeline);
 const canvasRunner = new CanvasRunner(pipeline, { learningContext: async (lectureId, includeCourse) => ({
 	preferences: (await memory.current("preferences.md"))?.slice(0, 2500),
 	recall: async scope => {
@@ -510,6 +512,11 @@ route("GET", "/catalog/providers/([^/]+)/models", async (_req, [id]) => ({
 route("POST", "/import/pi", async () => ({ imported: await pipeline.importPiCli(), models: await pipeline.describe() }));
 
 // User-triggered review is a fixed workflow, not a chat-tool write capability.
+// Older clients discover just the in-app assistant.
+route("GET", "/desk/assistants", async () => ({assistants: [{id:"pi", label:"小 C"}]}));
+route("POST", "/desk/runs", async req => deskRuns.start(await readJson(req, 16384)));
+route("GET", "/desk/runs/([a-f0-9]{32})", async (_req,[id]) => deskRuns.status(id));
+route("DELETE", "/desk/runs/([a-f0-9]{32})", async (_req,[id]) => deskRuns.cancel(id));
 route("POST", "/canvas/runs", async req => canvasRunner.start(await readJson(req, 2 << 20)));
 route("GET", "/canvas/runs/([^/]+)", async (_req,[id]) => canvasRunner.status(decodeURIComponent(id)));
 route("DELETE", "/canvas/runs/([^/]+)", async (_req,[id]) => canvasRunner.cancel(decodeURIComponent(id)));
@@ -1024,7 +1031,7 @@ for (const sig of ["SIGINT", "SIGTERM"]) {
 		server.close();
 		// Finished model calls reach the ledger and plugin cleanups (spawned
 		// processes) run first; daemon allows 5 s before killing us.
-		await Promise.race([Promise.allSettled([canvasRunner.close(),transcriptReviewer.close().then(() => usage.flush()), plugins.close()]), new Promise((r) => setTimeout(r, 3000))]);
+		await Promise.race([Promise.allSettled([deskRuns.close(),canvasRunner.close(),transcriptReviewer.close().then(() => usage.flush()), plugins.close()]), new Promise((r) => setTimeout(r, 3000))]);
 		process.exit(0);
 	});
 }

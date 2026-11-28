@@ -501,7 +501,7 @@ extension _StudyPenPalette on StudyCanvasState {
                 height: height,
                 child: Material(
                   key: const ValueKey('study-pen-popover'),
-                  color: Colors.white,
+                  color: chrome.surface,
                   elevation: 8,
                   shadowColor: Colors.black26,
                   borderRadius: BorderRadius.circular(20),

@@ -23,6 +23,12 @@ class _IndexedStrokes extends ListBase<StudyStroke> {
   final List<StudyStroke> _items;
   final _blocks = <_StrokeBlock>[];
   int _indexedPoints = 0;
+  Map<String, StudyStroke>? _byId;
+
+  StudyStroke? byId(String id) {
+    final index = _byId ??= {for (final s in _items) s.id: s};
+    return index[id];
+  }
 
   void _invalidateFrom(int position) {
     final first = position ~/ _blockSize;
@@ -75,6 +81,7 @@ class _IndexedStrokes extends ListBase<StudyStroke> {
   set length(int value) {
     final old = length;
     _items.length = value;
+    _byId = null;
     _invalidateFrom(math.min(value, old));
   }
 
@@ -82,6 +89,11 @@ class _IndexedStrokes extends ListBase<StudyStroke> {
   StudyStroke operator [](int index) => _items[index];
   @override
   void operator []=(int index, StudyStroke value) {
+    if (_items[index].id == value.id) {
+      _byId?[value.id] = value;
+    } else {
+      _byId = null;
+    }
     _items[index] = value;
     _invalidateFrom(index);
   }
@@ -90,12 +102,19 @@ class _IndexedStrokes extends ListBase<StudyStroke> {
   void add(StudyStroke value) {
     _invalidateFrom(length);
     _items.add(value);
+    _byId?[value.id] = value;
   }
 
   @override
   void addAll(Iterable<StudyStroke> values) {
     _invalidateFrom(length);
+    final start = length;
     _items.addAll(values);
+    if (_byId != null) {
+      for (var i = start; i < length; i++) {
+        _byId![_items[i].id] = _items[i];
+      }
+    }
   }
 
   @override
@@ -109,6 +128,7 @@ class _IndexedStrokes extends ListBase<StudyStroke> {
   @override
   void replaceRange(int start, int end, Iterable<StudyStroke> values) {
     _items.replaceRange(start, end, values);
+    _byId = null;
     _invalidateFrom(start);
   }
 }

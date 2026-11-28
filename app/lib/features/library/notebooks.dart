@@ -89,15 +89,16 @@ Future<void> createBlankCanvas(BuildContext context, String courseId) async {
   }
 }
 
-Future<void> openNotebook(BuildContext context, String id, String title) =>
+Future<void> openNotebook(BuildContext context, String id, String title, {String? initialCardId}) =>
     Navigator.of(context, rootNavigator: true).push(
       MaterialPageRoute(
-        builder: (_) => _NotebookPage(id: id, title: title),
+        builder: (_) => _NotebookPage(id: id, title: title, initialCardId: initialCardId),
       ),
     );
 
 class _NotebookPage extends StatefulWidget {
-  const _NotebookPage({required this.id, required this.title});
+  const _NotebookPage({required this.id, required this.title, this.initialCardId});
+  final String? initialCardId;
   final String id, title;
   @override
   State<_NotebookPage> createState() => _NotebookPageState();
@@ -131,6 +132,7 @@ class _NotebookPageState extends State<_NotebookPage> {
           api: context.read<AppState>().api,
           id: widget.id,
           name: widget.title,
+          initialCardId: widget.initialCardId,
           onBack: close,
         ),
       ),

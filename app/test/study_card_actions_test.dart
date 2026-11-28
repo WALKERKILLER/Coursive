@@ -153,6 +153,50 @@ void main() {
     expect(sheet().json()['version'], 3);
   });
 
+  testWidgets('the material index frames a linked note above the pen dock', (t) async {
+    final note = card()
+      ..generation = 'markdown-annotation'
+      ..expandedH = 940
+      ..rect = const Rect.fromLTWH(340, 220, 620, 940);
+    final doc = sheet()..cards.add(note)..zoom = 1.5;
+    expect(note.passageLinked, isTrue);
+    final key = await fixture.open(t, fixture.FixtureApi(doc.json()));
+    await t.tap(find.byTooltip('页面与材料'));
+    await t.pumpAndSettle();
+    await t.tap(find.descendant(of: find.byType(Dialog), matching: find.byType(ListTile)).last);
+    await t.pumpAndSettle();
+    final d = key.currentState!.document!;
+    final area = t.getSize(find.byKey(const ValueKey('study-input')));
+    final bounds = d.cards.single.visualBounds;
+    expect(d.zoom, lessThan(1.5));
+    expect((d.camera + bounds.topLeft * d.zoom).dy, greaterThan(60));
+    expect((d.camera + bounds.bottomRight * d.zoom).dy, lessThanOrEqualTo(area.height - 60));
+    await close(t);
+  });
+
+  testWidgets('the soft keyboard reveals the aside without saving a new camera', (t) async {
+    final aside = card(type: 'conversation')
+      ..generation = 'markdown-aside'
+      ..conversationId = 'keyboard-chat'
+      ..rect = const Rect.fromLTWH(260, 610, 390, 300);
+    final key = await fixture.open(t, fixture.FixtureApi((sheet()..cards.add(aside)).json()));
+    final document = key.currentState!.document!;
+    final initial = document.camera;
+    final field = find.byType(TextField).first;
+    await t.tap(field);
+    await t.pump();
+    t.view.viewInsets = const FakeViewPadding(bottom: 580);
+    addTearDown(t.view.resetViewInsets);
+    await t.pumpAndSettle();
+    expect(document.camera.dy, lessThan(initial.dy));
+    expect(t.getBottomRight(field).dy, lessThanOrEqualTo(520));
+    expect(document.json()['camera'], {'x': initial.dx, 'y': initial.dy, 'z': document.zoom});
+    t.view.resetViewInsets();
+    await t.pumpAndSettle();
+    expect(document.camera, initial);
+    await close(t);
+  });
+
   testWidgets('an aside cannot create a second card for the same chat', (
     t,
   ) async {

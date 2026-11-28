@@ -461,7 +461,9 @@ func TestCanvasConversationBackupRoundTrip(t *testing.T) {
 
 func TestConfirmedWriteWaitsForSyncAndHonoursCancellation(t *testing.T) {
 	var s Service
-	s.runMu.Lock()
+	if !s.runMu.TryLock() {
+		t.Fatal("operation gate already occupied")
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	if err := s.WaitForLibraryWrite(ctx, func() error { t.Error("canceled write executed"); return nil }); err != context.Canceled {
@@ -482,5 +484,49 @@ func TestConfirmedWriteWaitsForSyncAndHonoursCancellation(t *testing.T) {
 		}
 	case <-time.After(time.Second):
 		t.Fatal("write did not resume")
+	}
+}
+
+func TestRestoreWaitsForFolderSyncAndKeepsCanceledPreview(t *testing.T) {
+	a, b := newDevice(t), newDevice(t)
+	const note = "library/notes/demo.md"
+	a.write(t, note, "course demo", time.Hour)
+	var backup bytes.Buffer
+	if err := a.Export(t.Context(), &backup, false); err != nil {
+		t.Fatal(err)
+	}
+	pv, err := b.Receive(t.Context(), &backup)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !b.runMu.TryLock() {
+		t.Fatal("could not simulate active folder sync")
+	}
+	wait, cancel := context.WithTimeout(t.Context(), 30*time.Millisecond)
+	defer cancel()
+	if _, err := b.Restore(wait, pv.ID, "merge"); err != context.DeadlineExceeded {
+		t.Fatalf("canceled restore: %v", err)
+	}
+	if b.read(note) != "<missing>" {
+		t.Fatal("canceled restore wrote the note")
+	}
+	done := make(chan error, 1)
+	go func() { _, err := b.Restore(t.Context(), pv.ID, "merge"); done <- err }()
+	select {
+	case err := <-done:
+		t.Fatalf("restore finished during active sync: %v", err)
+	case <-time.After(20 * time.Millisecond):
+	}
+	b.runMu.Unlock()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("confirmed restore did not resume")
+	}
+	if b.read(note) != "course demo" {
+		t.Fatal("restored note missing")
 	}
 }

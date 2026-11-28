@@ -306,6 +306,7 @@ extension _StudyInteraction on StudyCanvasState {
   void _deleteSelection() => _removeCards(_selection, includeSelectedInk: true);
 
   void _removeCards(Set<String> ids, {bool includeSelectedInk = false}) {
+    if (ids.contains(_recordingCard)) unawaited(_finishRecording());
     final d = document!;
     final cards = d.cards
         .where(
@@ -550,7 +551,7 @@ extension _StudyInteraction on StudyCanvasState {
   }
 
   static const _actionSize = 44.0;
-  double get _regionFirstActionWidth => widget.standalone ? _actionSize : 58;
+  double get _regionFirstActionWidth => 58;
   double _actionBarWidth(int count, double firstActionWidth) =>
       (count - 1) * _actionSize + firstActionWidth;
 
@@ -558,8 +559,7 @@ extension _StudyInteraction on StudyCanvasState {
     final ink = _detail.strokeIds.isNotEmpty;
     final duplicate = _canDuplicateSelection;
     return [
-      if (!widget.standalone)
-        _BarAction(
+      _BarAction(
           label: l10n.studyAskAI,
           icon: Icons.auto_awesome_outlined,
           tooltip: l10n.studyAskHint,
@@ -573,7 +573,7 @@ extension _StudyInteraction on StudyCanvasState {
               ? null
               : () => unawaited(_captureRegionCard()),
         ),
-      if (!widget.standalone && ((!duplicate && !ink) || _linkStart != null))
+      if ((!duplicate && !ink) || _linkStart != null)
         _BarAction(
           icon: _linkStart == null
               ? Icons.link_rounded

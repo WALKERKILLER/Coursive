@@ -62,7 +62,7 @@ extension _StudySnapshotCapture on StudyCanvasState {
         final ms = c.type == 'lecture'
             ? query['video_ms'] as int
             : (query['object_video_ms'] as Map)[c.id] as int;
-        final task = await widget.api.prepareStudyMedia(widget.ctl.lectureId, {
+        final task = await widget.api.prepareStudyMedia(widget.apiWorkspace, {
           'object_id': c.id,
           'from_ms': ms,
           'to_ms': ms + 1,
@@ -74,7 +74,7 @@ extension _StudySnapshotCapture on StudyCanvasState {
           while (true) {
             check();
             final current = await widget.api.studyMediaTask(
-              widget.ctl.lectureId,
+              widget.apiWorkspace,
               '${task['id']}',
             );
             if (current['state'] == 'done') {
@@ -97,7 +97,7 @@ extension _StudySnapshotCapture on StudyCanvasState {
           }
         } finally {
           await widget.api.cancelStudyMedia(
-            widget.ctl.lectureId,
+            widget.apiWorkspace,
             '${task['id']}',
           );
         }

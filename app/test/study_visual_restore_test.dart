@@ -89,6 +89,7 @@ class RestoredApi extends fixture.FixtureApi {
   bool fail = false;
   int starts = 0;
   bool followQuery = false;
+  bool ink = false;
   @override
   Future<dynamic> startCanvasRun(Map<String, dynamic> value) async {
     starts++;
@@ -108,6 +109,11 @@ class RestoredApi extends fixture.FixtureApi {
   @override
   Future<dynamic> studyContext(String id, Map<String, dynamic> query) async {
     final item = source();
+    if (ink) {
+      item['id'] = 'selected-ink';
+      item['kind'] = 'ink';
+      item.remove('image_path');
+    }
     if (followQuery) {
       final selected =
           (query['selections'] as Map?)?['page'] ?? query['selection'];
@@ -163,6 +169,24 @@ void main() {
     final a = source(), b = source();
     (b['anchor'] as Map)['page'] = 5;
     expect(studyVisualFingerprint(a), isNot(studyVisualFingerprint(b)));
+  });
+
+  testWidgets('reopened ink follow-up uses the saved turn without capturing the canvas', (t) async {
+    final api = RestoredApi()..ink = true;
+    api.conversations['saved']!['turns'] = <dynamic>[
+      {'id': 'previous', 'question': '看这段线', 'answer': '是一段弧线', 'state': 'done',
+       'attachments': [{'id':'crop', 'sha256':'fixture'}]},
+    ];
+    await fixture.open(t, api);
+    await t.tap(find.byKey(const ValueKey('study-ai-tab')));
+    await t.pumpAndSettle();
+    await submit(t, api);
+    expect(api.request?['history_images'], 'same_selection');
+    expect(api.request?['allow_images'], false);
+    expect(api.request?['visuals'], isEmpty);
+    expect(api.loads, 0);
+    await t.pumpWidget(const SizedBox());
+    await t.pumpAndSettle();
   });
 
   testWidgets('reopened offscreen PDF selection sends only approved pixels', (

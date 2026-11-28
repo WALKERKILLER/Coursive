@@ -26,6 +26,15 @@ class SelectionApi extends fixture.FixtureApi {
     selection = query;
     return {
       'sources': [
+        if ((query['selection']?['stroke_ids'] as List?)?.isNotEmpty == true)
+          {
+            'id': 'selected-ink', 'kind': 'ink', 'availability': 'vision_required',
+            'anchor': {
+              'id': 'selected-ink', 'kind': 'ink',
+              'object_id': query['selection']['object_id'] ?? '',
+              'stroke_ids': query['selection']['stroke_ids'],
+            },
+          },
         for (final id in query['objects'] as List? ?? [])
           {
             'id': 'object-$id',
@@ -395,6 +404,11 @@ void main() {
       expect(api.request?['attachments'], hasLength(1));
       expect(api.request?['visuals'], isEmpty);
       final saved = api.conversations.values.single;
+      final thread = key.currentState!.document!.cards.singleWhere((c) => c.type == 'conversation');
+      expect(thread.onCanvas, isTrue);
+      expect(thread.sources.map((a) => a.objectId), ['p0', 'p1', 'p2']);
+      expect(thread.sources, hasLength(3));
+      expect(find.text('留在画布'), findsNothing);
       expect(saved['version'], 2);
       expect((saved['turns'] as List).single['attachments'], hasLength(1));
       expect(saved['draft_attachments'], isEmpty);
@@ -406,6 +420,14 @@ void main() {
       expect(image.width / image.height, closeTo(660 / 240, .01));
       expect(image.width, greaterThan(660));
       image.dispose();
+      await t.pumpWidget(const SizedBox());
+      await t.pumpAndSettle();
+      final reopened = await fixture.open(t, api);
+      final restored = reopened.currentState!.document!.cards.singleWhere((c) => c.canvasAside);
+      expect(restored.id, thread.id);
+      expect(restored.conversationId, thread.conversationId);
+      expect(api.conversations, hasLength(1));
+      expect(api.uploads, hasLength(1));
       await t.pumpWidget(const SizedBox());
       await t.pumpAndSettle();
     },

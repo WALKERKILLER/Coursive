@@ -323,11 +323,35 @@ function cancellable(work,signal){
   Promise.resolve(work).then(value=>{signal.removeEventListener('abort',abort);resolve(value);},e=>{signal.removeEventListener('abort',abort);reject(e);});
  });
 }
+// Only explanatory prose is visible during generation. The final response
+// resolves classroom quotations, links and evidence against verified sources.
+async function canvasCompletion(runtime, model, context, options, preview) {
+ if (!preview || typeof runtime.streamSimple !== "function")
+  return runtime.completeSimple(model,context,options);
+ const stream=runtime.streamSimple(model,context,options);
+ let text="", hasTool=false, last=0;
+ for await (const event of stream) {
+  options.signal.throwIfAborted();
+  if(event.type==="toolcall_start"){hasTool=true;preview("");}
+  if(hasTool || event.type!=="text_delta")continue;
+  text=(text+event.delta).slice(0,12000);
+  const now=Date.now();
+  if(last && now-last<100)continue;
+  last=now;
+  // Preserve the verified source renderer as the sole handler for links.
+  const end=text.search(/[“"「『〈《\[<\ue000]/u);
+  preview((end<0?text:text.slice(0,end)).trimEnd());
+ }
+ return stream.result();
+}
 export class CanvasRunner {
  constructor(pipeline,{call=api,loadImage=fetchBytes,vision=seeCanvasImages,learningContext=async()=>null,timeoutMs=180000}={}){this.pipeline=pipeline;this.learningContext=learningContext;this.call=call;this.loadImage=loadImage;this.vision=vision;this.timeoutMs=timeoutMs;this.jobs=new Map();}
  status(id){const j=this.jobs.get(id);if(!j)throw Object.assign(new Error("画布任务已过期，请重新提问"),{status:404});return structuredClone(j.view);}
  async start(request){
-  requireText(request.lecture_id,100);requireText(request.question,4000);
+  if (request.notebook_id !== undefined) {
+   if (!/^[a-f0-9]{32}$/.test(request.notebook_id) || request.lecture_id || request.context_scope === "course" || request.selection?.include_video) throw new Error("独立画布只使用当前画布的资料");
+  } else requireText(request.lecture_id,100);
+  requireText(request.question,4000);
   if(request.task!==undefined&&!["answer","propose_outline"].includes(request.task))throw new Error("未知的画布任务");
   if(request.selected_excerpt!=null){
    requireText(request.selected_excerpt.object_id,120);
@@ -346,7 +370,7 @@ export class CanvasRunner {
   while(this.jobs.size>=8){const old=[...this.jobs].find(([,j])=>!["preparing","running"].includes(j.view.state));if(!old)break;this.jobs.delete(old[0]);}
   const id=randomUUID(),ac=new AbortController();
   const view={id,state:"preparing",trace:[],operations:[],sources:[],editable_ids:[],answer:"",error:"",schema_version:2,evidence:[],suggestions:[],...(request.task==="propose_outline"?{task:"propose_outline"}:{})};
-  const job={view,ac};this.jobs.set(id,job);
+  const job={view,ac,started:Date.now()};this.jobs.set(id,job);
   job.done=this.run(job,structuredClone(request));return this.status(id);
  }
  async cancel(id){const job=this.jobs.get(id);if(!job)return this.status(id);job.ac.abort();await job.done;return this.status(id);}
@@ -356,7 +380,8 @@ export class CanvasRunner {
   // source_id lets the canvas show which bound material a step reads.
   const trace=(name,status,source)=>view.trace.push({tool:name,status,...(typeof source==="string"&&source?{source_id:source}:{})});
   try{
-   const context=await cancellable(this.call("POST",`/api/lectures/${encodeURIComponent(request.lecture_id)}/study-canvas/context`,request.selection),signal);
+   const base=request.notebook_id ? `/api/notebooks/${request.notebook_id}/canvas` : `/api/lectures/${encodeURIComponent(request.lecture_id)}/study-canvas`;
+   const context=await cancellable(this.call("POST",`${base}/context`,request.selection),signal);
    signal.throwIfAborted();
    if(!Array.isArray(context.sources)||context.sources.length>24||JSON.stringify(context).length>180000)throw new Error("画布上下文超过限制");
    const model=await cancellable(this.pipeline.currentModel(),signal);if(!model)throw new Error("所选模型不可用，请在设置中检查对应服务的登录或重新选择模型。");
@@ -367,14 +392,14 @@ export class CanvasRunner {
    let inspected=0;
    const prepareVideo=async(source,toolSignal)=>{
     if(source.kind!=="video")return;
-    const base=`/api/lectures/${encodeURIComponent(request.lecture_id)}/study-canvas/media`;
+    const media=`${base}/media`;
     let task;
     try {
      trace("prepare_video_clip","running",source.id);
-     task=await cancellable(this.call("POST",base,{object_id:source.anchor.object_id,from_ms:source.anchor.time_start_ms,to_ms:source.anchor.time_end_ms,transcribe:!source.text?.trim(),frame:!!request.allow_images}),toolSignal);
+     task=await cancellable(this.call("POST",media,{object_id:source.anchor.object_id,from_ms:source.anchor.time_start_ms,to_ms:source.anchor.time_end_ms,transcribe:!source.text?.trim(),frame:!!request.allow_images}),toolSignal);
      for(;;){
       toolSignal.throwIfAborted();
-      const current=await cancellable(this.call("GET",`${base}/${encodeURIComponent(task.id)}`),toolSignal);
+      const current=await cancellable(this.call("GET",`${media}/${encodeURIComponent(task.id)}`),toolSignal);
       if(current.state==="done"){
        source.text=current.result.text||source.text;source.image_path=current.result.image_path||source.image_path;
        source.availability=current.result.availability;source.anchor.fingerprint=current.result.fingerprint;
@@ -384,9 +409,8 @@ export class CanvasRunner {
       await cancellable(new Promise(resolve=>setTimeout(resolve,700)),toolSignal);
      }
     }catch(e){toolSignal.throwIfAborted();source.availability="unavailable: 视频片段读取失败，请下载本地视频并检查 ffmpeg / 转录设置";}
-    finally{if(toolSignal.aborted&&task?.id)await this.call("DELETE",`${base}/${encodeURIComponent(task.id)}`).catch(()=>{});}
+    finally{if(toolSignal.aborted&&task?.id)await this.call("DELETE",`${media}/${encodeURIComponent(task.id)}`).catch(()=>{});}
    };
-   const base=`/api/lectures/${encodeURIComponent(request.lecture_id)}/study-canvas`;
    const memory=await cancellable(this.learningContext(request.lecture_id,request.context_scope==="course"),signal);
    let question=request.question;
    let excerpt=request.selected_excerpt ?? null;
@@ -439,7 +463,15 @@ export class CanvasRunner {
     snapshots.push({source_id,label,history,load:toolSignal=>loadSnapshot(attached,toolSignal)});
    };
    for(const [i,attached] of (request.attachments??[]).entries())remember(attached,`本轮选区截图 ${i+1}`,false);
-   for(const [i,turn] of priorTurns.entries())for(const [j,attached] of (turn.attachments??[]).entries())remember(attached,`前文第 ${i+1} 轮截图 ${j+1}`,true);
+   let imageHistory=priorTurns;
+   if(request.history_images==="off")imageHistory=[];
+   if(request.history_images==="same_selection"){
+    const latest=priorTurns.findLast(t=>t.attachments?.length);
+    if(!latest || latest.context_key!==canvasContextKey(context,request))
+     throw new Error("选区图像与当前内容不符，请重新圈选后继续看图");
+    imageHistory=[latest];
+   }
+   for(const [i,turn] of imageHistory.entries())for(const [j,attached] of (turn.attachments??[]).entries())remember(attached,`前文第 ${i+1} 轮截图 ${j+1}`,true);
    // A text-only follow-up sees the latest saved image again. Other images
    // remain individually readable without loading an entire image history.
    const previous=request.task!=="propose_outline" && restatement.test(question.trim())
@@ -487,7 +519,13 @@ export class CanvasRunner {
    for(let round=0;round<12;round++){
     signal.throwIfAborted();
     let res;
-    try{res=await cancellable(this.pipeline.runtime.completeSimple(model,{systemPrompt:round===0 || outline?initialPrompt:SYSTEM,messages,tools},{signal,maxTokens:outline?12000:6000}),signal);}
+    view.partial_answer="";
+    const preview=outline||locateTeacher ? null : text=>{
+     if(signal.aborted)return;
+     view.partial_answer=text;
+     if(text && view.first_text_ms==null)view.first_text_ms=Date.now()-job.started;
+    };
+    try{res=await cancellable(canvasCompletion(this.pipeline.runtime,model,{systemPrompt:round===0 || outline?initialPrompt:SYSTEM,messages,tools},{signal,maxTokens:outline?12000:6000},preview),signal);}
     catch(e){signal.throwIfAborted();throw new CanvasModelFailure(canvasModelError(e));}
     this.pipeline.usage?.record(entryFrom(res,{purpose:"canvas"}));signal.throwIfAborted();
     if(["error","aborted"].includes(res.stopReason))throw new CanvasModelFailure(canvasModelError({message:res.errorMessage}));
@@ -532,6 +570,6 @@ export class CanvasRunner {
    view.operations=[];view.state=ac.signal.aborted?"cancelled":"error";
    view.error=e instanceof CanvasModelFailure?e.message:ac.signal.aborted?"已取消，本轮未产生回答":signal.aborted?"任务超时，请重试":String(e.message).includes("所选模型不可用")?e.message:
     /上下文|选择|来源|画布|工具|图像|限定|未在|超过|提纲/.test(e.message)?String(e.message).slice(0,200):PUBLIC_ERROR;
-  }
+  }finally{delete view.partial_answer;view.elapsed_ms=Date.now()-job.started;}
  }
 }

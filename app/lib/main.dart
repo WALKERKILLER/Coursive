@@ -24,7 +24,7 @@ import 'features/schedule/schedule_store.dart';
 import 'features/schedule/schedule_widgets.dart';
 import 'theme/prefs.dart';
 
-Future<void> main() async {
+Future<void> main(List<String> arguments) async {
   WidgetsFlutterBinding.ensureInitialized();
   MediaKit.ensureInitialized();
   final desktop = Platform.isLinux || Platform.isWindows || Platform.isMacOS;
@@ -77,5 +77,5 @@ Future<void> main() async {
     ],
     child: const CoursiveApp(),
   ));
-  unawaited(DeepLinks.start());
+  unawaited(DeepLinks.start(arguments));
 }

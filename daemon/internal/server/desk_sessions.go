@@ -1,0 +1,290 @@
+package server
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/walkerkiller/coursive/daemon/internal/library"
+)
+
+type deskGrant struct {
+	Kind, ID, Task, Image, View string
+	Expires                     time.Time
+}
+type deskSessions struct {
+	mu    sync.RWMutex
+	keys  map[[32]byte]deskGrant
+	focus deskFocus
+}
+
+func deskCtx(ctx context.Context, kind, id string) (context.Context, error) {
+	switch kind {
+	case "lecture":
+		return ctx, nil
+	case "notebook":
+		return library.WithNotebook(ctx, id), nil
+	}
+	return ctx, badRequest("无效的画布类型")
+}
+func deskBody(w http.ResponseWriter, r *http.Request, out any) error {
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 512<<10))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(out); err != nil {
+		return badRequest("画布请求格式错误")
+	}
+	if err := dec.Decode(new(any)); !errors.Is(err, io.EOF) {
+		return badRequest("画布请求应只有一个对象")
+	}
+	return nil
+}
+func (s *Server) openDeskSession(w http.ResponseWriter, r *http.Request) (any, error) {
+	var init struct {
+		Image string `json:"image,omitempty"`
+	}
+	if err := deskBody(w, r, &init); err != nil {
+		return nil, err
+	}
+	id, kind := r.PathValue("id"), r.PathValue("kind")
+	ctx, e := deskCtx(r.Context(), kind, id)
+	if e != nil {
+		return nil, e
+	}
+	if _, e = s.Lib.StudyCanvas(ctx, id); e != nil {
+		return nil, studyError(e)
+	}
+	if init.Image != "" {
+		if _, _, e = s.Lib.StudyAttachment(ctx, id, init.Image); e != nil {
+			return nil, studyError(e)
+		}
+	}
+	s.desk.mu.Lock()
+	defer s.desk.mu.Unlock()
+	return s.issueDeskGrant(w, deskGrant{Kind: kind, ID: id, Image: init.Image})
+}
+
+// issueDeskGrant is called with desk.mu held by both application and external clients.
+func (s *Server) issueDeskGrant(w http.ResponseWriter, g deskGrant) (any, error) {
+	if s.desk.keys == nil {
+		s.desk.keys = make(map[[32]byte]deskGrant)
+	}
+	now := time.Now()
+	for k, g := range s.desk.keys {
+		if !now.Before(g.Expires) {
+			delete(s.desk.keys, k)
+		}
+	}
+	if len(s.desk.keys) >= 128 {
+		return nil, apiError{429, "当前画布会话过多"}
+	}
+	raw := make([]byte, 16)
+	if _, err := rand.Read(raw); err != nil {
+		return nil, err
+	}
+	key := rand.Text()
+	g.Task = hex.EncodeToString(raw)
+	g.Expires = now.Add(30 * time.Minute)
+	s.desk.keys[sha256.Sum256([]byte(key))] = g
+	w.Header().Set("Cache-Control", "no-store")
+	return map[string]any{"task": g.Task, "key": key, "expires_at": g.Expires.Unix()}, nil
+}
+func (s *Server) closeDeskSession(_ http.ResponseWriter, r *http.Request) (any, error) {
+	s.desk.mu.Lock()
+	defer s.desk.mu.Unlock()
+	for k, g := range s.desk.keys {
+		if g.Kind == r.PathValue("kind") && g.ID == r.PathValue("id") && g.Task == r.PathValue("task") {
+			delete(s.desk.keys, k)
+		}
+	}
+	return map[string]bool{"closed": true}, nil
+}
+func (s *Server) deskDraftList(_ http.ResponseWriter, r *http.Request) (any, error) {
+	id := r.PathValue("id")
+	ctx, e := deskCtx(r.Context(), r.PathValue("kind"), id)
+	if e != nil {
+		return nil, e
+	}
+	list, e := s.Lib.DeskDrafts(ctx, id)
+	return list, studyError(e)
+}
+func (s *Server) deskDecision(_ http.ResponseWriter, r *http.Request) (any, error) {
+	id, kind := r.PathValue("id"), r.PathValue("kind")
+	ctx, e := deskCtx(r.Context(), kind, id)
+	if e != nil {
+		return nil, e
+	}
+	state, e := s.Lib.DecideDeskDraft(ctx, id, r.PathValue("task"), r.PathValue("action"))
+	if e == nil && s.Bus != nil {
+		s.Bus.Publish("desk_changed", map[string]any{"kind": kind, "id": id, "task": state.ID, "state": state.State})
+	}
+	return state, studyError(e)
+}
+func (s *Server) deskTool(w http.ResponseWriter, r *http.Request) {
+	key, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	s.desk.mu.RLock()
+	g, valid := s.desk.keys[sha256.Sum256([]byte(key))]
+	if g.View != "" {
+		defer s.desk.mu.RUnlock()
+		valid = valid && s.desk.focus.epoch == g.View && time.Now().Before(s.desk.focus.until)
+	} else {
+		s.desk.mu.RUnlock()
+	}
+	if !ok || !valid || !time.Now().Before(g.Expires) {
+		writeErr(w, apiError{401, "画布授权已结束"})
+		return
+	}
+	ctx, e := deskCtx(r.Context(), g.Kind, g.ID)
+	if e != nil {
+		writeErr(w, e)
+		return
+	}
+	result, e := s.runDeskTool(w, r, ctx, g)
+	if e != nil {
+		writeErr(w, studyError(e))
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, 200, result)
+}
+func (s *Server) runDeskTool(w http.ResponseWriter, r *http.Request, ctx context.Context, g deskGrant) (any, error) {
+	switch r.PathValue("tool") {
+	case "canvas_map":
+		var q struct {
+			Offset int `json:"offset"`
+		}
+		if e := deskBody(w, r, &q); e != nil {
+			return nil, e
+		}
+		if q.Offset < 0 || q.Offset > 2000 {
+			return nil, library.ErrStudyInvalid
+		}
+		d, e := s.Lib.StudyCanvas(ctx, g.ID)
+		if e != nil {
+			return nil, e
+		}
+		layers := map[string]bool{}
+		for _, l := range d.Layers {
+			layers[l.ID] = l.Visible
+		}
+		cards := []map[string]any{}
+		visible := map[string]bool{}
+		page := map[string]bool{}
+		n := 0
+		attached := map[string]bool{}
+		for _, v := range d.Strokes {
+			if v.Anchor != "" {
+				attached[v.Anchor] = true
+			}
+		}
+		for _, c := range d.Objects {
+			if !layers[c.Layer] {
+				continue
+			}
+			visible[c.ID] = true
+			n++
+			if n <= q.Offset || len(cards) >= 80 {
+				continue
+			}
+			title := c.HeaderTitle
+			if title == "" {
+				title = c.Title
+			}
+			excerpt := []rune(strings.TrimSpace(c.Text))
+			if len(excerpt) > 100 {
+				excerpt = excerpt[:100]
+			}
+			page[c.ID] = true
+			cards = append(cards, map[string]any{"id": c.ID, "type": c.Type, "layer": c.Layer, "title": title, "summary": string(excerpt), "x": c.X, "y": c.Y, "w": c.W, "h": c.H, "anchored_ink": attached[c.ID], "locked": c.PositionLocked})
+		}
+		edges := []library.StudyConnection{}
+		for _, edge := range d.Connections {
+			if visible[edge.From] && visible[edge.To] && (page[edge.From] || page[edge.To]) {
+				edges = append(edges, edge)
+			}
+		}
+		return map[string]any{"base": d.BaseHash, "revision": d.Revision, "layers": slices.DeleteFunc(slices.Clone(d.Layers), func(l library.StudyLayer) bool { return !l.Visible }), "cards": cards, "connections": edges, "total": n, "selection_image": g.Image != ""}, nil
+	case "source_slice", "locate":
+		var q struct {
+			Card     string    `json:"card"`
+			Revision int64     `json:"revision"`
+			Start    int       `json:"start"`
+			End      int       `json:"end"`
+			Page     int       `json:"page"`
+			FromMs   int64     `json:"from_ms"`
+			ToMs     int64     `json:"to_ms"`
+			Region   []float64 `json:"region"`
+			Image    bool      `json:"image"`
+		}
+		if e := deskBody(w, r, &q); e != nil {
+			return nil, e
+		}
+		if q.Image {
+			if g.Image == "" || r.PathValue("tool") != "source_slice" {
+				return nil, apiError{403, "没有授权选区图像"}
+			}
+			a, b, e := s.Lib.StudyAttachment(ctx, g.ID, g.Image)
+			if e != nil {
+				return nil, e
+			}
+			return map[string]any{"mimeType": a.MimeType, "data": b}, nil
+		}
+		if q.Card == "" || q.Start < 0 || q.End < q.Start || q.Page < 0 || q.FromMs < 0 || q.ToMs < q.FromMs || q.ToMs-q.FromMs > 180000 {
+			return nil, library.ErrStudyInvalid
+		}
+		query := library.StudyContextRequest{Revision: q.Revision, Objects: []string{q.Card}, Selection: library.StudySelection{ObjectID: q.Card, Start: q.Start, End: q.End, Region: q.Region}}
+		if q.Page > 0 {
+			query.ObjectPages = map[string]int{q.Card: q.Page}
+		}
+		if q.ToMs > q.FromMs {
+			query.VideoRanges = map[string][]int64{q.Card: {q.FromMs, q.ToMs}}
+			if q.Card == "lecture" && g.Kind == "lecture" {
+				query.IncludeVideo = true
+				query.FromMs, query.ToMs = q.FromMs, q.ToMs
+			}
+		}
+		data, e := s.Lib.StudyContext(ctx, g.ID, query)
+		if e != nil {
+			return nil, e
+		}
+		if len(data.Sources) == 0 {
+			return nil, library.ErrStudyInvalid
+		}
+		src := data.Sources[len(data.Sources)-1]
+		if r.PathValue("tool") == "locate" {
+			if s.Bus != nil {
+				s.Bus.Publish("desk_locate", map[string]any{"kind": g.Kind, "id": g.ID, "anchor": src.Anchor})
+			}
+			return map[string]any{"anchor": src.Anchor, "requested": true}, nil
+		}
+		src.ImagePath = ""
+		return src, nil
+	case "propose":
+		var q struct {
+			Title      string                  `json:"title"`
+			Base       string                  `json:"base"`
+			Operations []library.DeskOperation `json:"operations"`
+		}
+		if e := deskBody(w, r, &q); e != nil {
+			return nil, e
+		}
+		draft, e := s.Lib.StageDeskDraft(ctx, g.ID, g.Task, library.DeskDraft{Title: q.Title, Base: q.Base, Operations: q.Operations})
+		if e == nil && s.Bus != nil {
+			s.Bus.Publish("desk_changed", map[string]any{"kind": g.Kind, "id": g.ID, "task": g.Task, "state": draft.Decision.State})
+		}
+		if e == nil && s.Data != nil {
+			s.Data.Soon(s.Ctx)
+		}
+		return map[string]any{"task": g.Task, "state": draft.Decision.State}, e
+	default:
+		return nil, apiError{404, "未知的画布工具"}
+	}
+}

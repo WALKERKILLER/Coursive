@@ -142,21 +142,24 @@ class StudyCard {
   Map<String, String> responses;
   bool get lessonNote => type == 'text' && generation == 'lesson-note' && RegExp(r'^lesson-[0-9a-f]{32}$').hasMatch(documentId);
   bool get linkedNote => type == 'text' && generation == 'linked-note' && documentId.isNotEmpty;
+  bool get importControl => const {'import-pending', 'office-original', 'web-link', 'audio-recording'}.contains(generation);
   bool get markdownReader =>
       type == 'text' &&
       (lessonNote || linkedNote || pinnedAnswer ||
           source.toLowerCase().endsWith('.md') ||
           source.toLowerCase().endsWith('.markdown'));
   bool get passageAside => type == 'conversation' && generation == 'markdown-aside';
+  bool get selectionAside => type == 'conversation' && generation == 'selection-aside';
+  bool get canvasAside => passageAside || selectionAside;
   // For asides, a zero saved expanded height means fit the content.
   bool get fitsAsideHeight => passageLinked && expandedH == 0;
   bool get passageNote => type == 'text' && generation == 'markdown-annotation';
-  bool get passageLinked => passageAside || passageNote;
-  bool get onCanvas => type != 'conversation' || passageAside;
+  bool get passageLinked => canvasAside || passageNote;
+  bool get onCanvas => type != 'conversation' || canvasAside;
   bool get duplicable => type != 'lecture' && type != 'conversation';
   bool get readerCard => generated || markdownReader;
   bool get readingSurface =>
-      readerCard || passageAside || type == 'text' || type == 'pdf' || type == 'pdfdoc';
+      readerCard || canvasAside || type == 'text' || type == 'pdf' || type == 'pdfdoc';
   bool get pinnedAnswer =>
       (type == 'text' || type == 'practice') &&
       generation.startsWith('canvas-turn:');
@@ -470,6 +473,29 @@ void paintInk(
     }
     return;
   }
+  // Adjacent pressure samples with nearly identical radii share a stroked
+  // path. The original samples still drive editing, export and subsequent zoom.
+  if (points.length >= 4 && brush?.family != 'pencil' &&
+      brush?.squareTip != true && (brush?.opacity ?? 1) == 1) {
+    final tolerance = math.min(.06, width * .025);
+    var path = Path()..moveTo(points.first.p.dx, points.first.p.dy);
+    double? runWidth;
+    paint.style = PaintingStyle.stroke;
+    for (var i = 1; i < points.length; i++) {
+      final a = points[i-1], b = points[i];
+      final pressure = (a.pressure + b.pressure) * .5;
+      final next = width * (brush?.radiusScale(pressure) ?? (.35 + .65 * pressure));
+      if (runWidth != null && (runWidth-next).abs() > tolerance) {
+        canvas.drawPath(path, paint..strokeWidth = runWidth);
+        path = Path()..moveTo(a.p.dx, a.p.dy);
+        runWidth = null;
+      }
+      runWidth ??= next;
+      path.lineTo(b.p.dx,b.p.dy);
+    }
+    canvas.drawPath(path, paint..strokeWidth = runWidth!);
+    return;
+  }
   for (var i = 1; i < points.length; i++) {
     paint.strokeWidth =
         width *
@@ -518,7 +544,7 @@ class _StudySnapshot {
 }
 
 class StudyDocument extends ChangeNotifier {
-  static const currentFormatVersion = 8;
+  static const currentFormatVersion = 9;
   static const _positionLockFormat = 8;
   int revision = 0, edit = 0, formatVersion = 3;
 
@@ -527,7 +553,14 @@ class StudyDocument extends ChangeNotifier {
   int pluginRevision = 0;
   String baseHash = "";
   Set<String> appliedRuns = {};
-  Offset camera = const Offset(40, 70);
+  Offset _savedCamera = const Offset(40, 70);
+  // A soft keyboard briefly reveals the focused composer on this device.
+  double keyboardLift = 0;
+  Offset get camera => _savedCamera - Offset(0, keyboardLift);
+  set camera(Offset value) {
+    _savedCamera = value;
+    keyboardLift = 0;
+  }
   double zoom = .75;
   String activeLayer = 'main';
   List<StudyLayer> layers = [StudyLayer('main', l10n.studyDefaultLayer)];
@@ -535,6 +568,22 @@ class StudyDocument extends ChangeNotifier {
   _IndexedStrokes _ink = _IndexedStrokes(const []);
   List<StudyStroke> get strokes => _ink;
   set strokes(List<StudyStroke> value) => _ink = _IndexedStrokes(value);
+  Rect? linkedInkBounds(Iterable<String> ids, {Rect? region}) {
+    Rect? bounds;
+    for (final id in ids) {
+      final stroke = _ink.byId(id);
+      if (stroke == null || !visible(stroke.layer)) return null;
+      bounds = bounds?.expandToInclude(stroke.bounds) ?? stroke.bounds;
+    }
+    if (bounds == null || region == null) return bounds;
+    return Rect.fromLTWH(
+      bounds.left + region.left * bounds.width,
+      bounds.top + region.top * bounds.height,
+      region.width * bounds.width,
+      region.height * bounds.height,
+    ).intersect(bounds);
+  }
+
   int get inkPointCount => _ink.pointCount;
   Iterable<StudyStroke> inkIn(Rect area) =>
       _ink.intersecting(area).map((i) => _ink[i]);
@@ -640,7 +689,7 @@ class StudyDocument extends ChangeNotifier {
     'revision': revision,
     if (baseHash.isNotEmpty) 'base_hash': baseHash,
     'applied_runs': appliedRuns.toList(),
-    'camera': {'x': camera.dx, 'y': camera.dy, 'z': zoom},
+    'camera': {'x': _savedCamera.dx, 'y': _savedCamera.dy, 'z': zoom},
     'layers': layers.map((a) => a.json()).toList(),
     'objects': cards.map((a) => a.json()).toList(),
     'strokes': strokes.map((a) => a.json()).toList(),

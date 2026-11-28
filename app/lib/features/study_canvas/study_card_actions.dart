@@ -65,6 +65,10 @@ extension _StudyCardActions on StudyCanvasState {
         onSelected: (action) => action(),
         itemBuilder: (_) => [
           PopupMenuItem(
+            value: () => _selectionJob(_exportSelectionMarkdown),
+            child: Text(l10n.studyExportSelectedMarkdown),
+          ),
+          PopupMenuItem(
             value: _clearSelection,
             child: Text(l10n.studySelectionClear),
           ),

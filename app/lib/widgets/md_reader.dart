@@ -20,13 +20,14 @@ class MdHeading {
 /// lazily and the reader can jump to and track sections.
 class MdDoc {
   MdDoc(String md) {
-    final heading = RegExp(r'^ {0,3}(#{1,6})[ \t]+(.+?)[ \t]*$');
+    final heading = RegExp(r'^ {0,3}(#{1,6})[ \t]+(.+?)[ \t]*\r?$');
     final fence = RegExp(r'^\s*(```|~~~)');
     final ids = MarkdownHeadingIds();
     var buf = StringBuffer();
     var inFence = false;
-    var offset = 0, sectionStart = 0;
-    for (final line in md.split('\n')) {
+    var offset = coursiveMarkdownBodyStart(md);
+    var sectionStart = offset;
+    for (final line in md.substring(offset).split('\n')) {
       if (fence.hasMatch(line)) inFence = !inFence;
       final m = inFence ? null : heading.firstMatch(line);
       if (m != null) {
@@ -75,8 +76,27 @@ class MdReaderController extends ChangeNotifier {
   /// 0…1 reading progress.
   double progress = 0;
 
+  void saveVisiblePosition() {
+    final reader = _state;
+    if (reader != null && reader._userPosition && reader._pendingJump == null) reader._saveBookmark();
+  }
+
   void jumpToSection(int i) => _state?._jump(i);
   void jumpToHeading(MdHeading h) => _state?._jump(h.section);
+
+  /// Materialize the section containing a raw Markdown offset before a precise
+  /// passage reveal. User scrolling or a newer jump cancels the pending reveal.
+  Future<int?> revealSourceOffset(int offset) async {
+    final state = _state;
+    if (state == null || !state._scroll.hasClients) return null;
+    final section = state.doc.starts.lastIndexWhere((start) => start <= offset);
+    if (section < 0) return null;
+    final epoch = state._inputEpoch + 1;
+    await state._jump(section);
+    if (!state.mounted || state._inputEpoch != epoch ||
+        state._keys[section]?.currentContext == null) return null;
+    return state.doc.starts[section];
+  }
 
   /// Jumps to the first section containing [q]; returns false when absent.
   bool reveal(String q) {
@@ -150,6 +170,7 @@ class _MarkdownReaderState extends State<MarkdownReader> {
   int? _pendingJump, _endSection;
   bool _trackScheduled = false;
   bool _restoredBookmark = false;
+  bool _userPosition = false;
   int? _restoreEpoch;
   bool get _restoring => _restoreEpoch == _inputEpoch;
 
@@ -172,13 +193,15 @@ class _MarkdownReaderState extends State<MarkdownReader> {
       await WidgetsBinding.instance.endOfFrame;
       if (!mounted || epoch != _inputEpoch || !_scroll.hasClients || quote.isEmpty) return;
       final hits = doc.find(quote);
-      if (hits.length == 1 && _keys[hits.first]?.currentContext == null) {
-        await _jump(hits.first, restoring: true);
-      }
+      final section = doc.headingSections[mark['heading']] ?? (hits.length == 1 ? hits.first : null);
+      if (section != null) await _jump(section, restoring: true);
       if (!mounted || epoch != _inputEpoch || !_scroll.hasClients) return;
       final viewport = context.findRenderObject()!;
-      for (final paragraph in _paragraphs(viewport)) {
-        if (!paragraph.text.toPlainText().startsWith(quote)) continue;
+      final scope = section == null ? viewport : _keys[section]?.currentContext?.findRenderObject();
+      if (scope == null) return;
+      var remaining = (mark['occurrence'] as int?) ?? 0;
+      for (final paragraph in _paragraphs(scope)) {
+        if (!paragraph.text.toPlainText().startsWith(quote) || remaining-- > 0) continue;
         final y = paragraph.localToGlobal(Offset.zero, ancestor: viewport).dy;
         final target = _scroll.offset + y + paragraph.size.height * (mark['fraction'] as num? ?? 0);
         _scroll.jumpTo(target.clamp(0.0, _scroll.position.maxScrollExtent));
@@ -194,6 +217,7 @@ class _MarkdownReaderState extends State<MarkdownReader> {
     if ((event is ScrollStartNotification && event.dragDetails != null) ||
         (event is UserScrollNotification && event.direction != ScrollDirection.idle)) {
       _inputEpoch++;
+      _userPosition = true;
       _restoredBookmark = true;
       _jumpRequest++;
       _pendingJump = _endSection = null;
@@ -203,21 +227,41 @@ class _MarkdownReaderState extends State<MarkdownReader> {
   }
 
   void _saveBookmark() {
-    if (_restoring || !_scroll.hasClients || widget.onBookmark == null) return;
+    if (!_userPosition || _restoring || !_scroll.hasClients || widget.onBookmark == null) return;
     final pos = _scroll.position;
     if (pos.maxScrollExtent <= 0) return;
     final viewport = context.findRenderObject()!;
-    var quote = '';
-    var fraction = 0.0;
-    for (final p in _paragraphs(viewport)) {
-      final y = p.localToGlobal(Offset.zero, ancestor: viewport).dy;
-      final text = p.text.toPlainText();
-      if (y + p.size.height <= 0 || text.trim().isEmpty) continue;
-      quote = String.fromCharCodes(text.runes.take(70));
-      fraction = (-y / p.size.height).clamp(0.0, 1.0);
-      break;
+    var quote = '', heading = '';
+    var fraction = 0.0, firstY = double.infinity;
+    var occurrence = 0, section = 0;
+    for (final entry in _keys.entries) {
+      final box = entry.value.currentContext?.findRenderObject() as RenderBox?;
+      if (box == null || !box.attached) continue;
+      final top = box.localToGlobal(Offset.zero, ancestor: viewport).dy;
+      if (top >= firstY || top + box.size.height <= 0) continue;
+      final seen = <String, int>{};
+      for (final p in _paragraphs(box)) {
+        final text = p.text.toPlainText();
+        if (text.trim().isEmpty) continue;
+        final prefix = String.fromCharCodes(text.runes.take(70));
+        final ordinal = seen[prefix] ?? 0;
+        seen[prefix] = ordinal + 1;
+        final y = p.localToGlobal(Offset.zero, ancestor: viewport).dy;
+        if (y + p.size.height <= 0 || p.size.height <= 0 || y >= firstY) continue;
+        firstY = y;
+        section = entry.key;
+        occurrence = ordinal;
+        quote = prefix;
+        fraction = (-y / p.size.height).clamp(0.0, 1.0);
+        break;
+      }
     }
-    widget.onBookmark!({'ratio': (pos.pixels / pos.maxScrollExtent).clamp(0.0, 1.0), 'quote': quote, 'fraction': fraction});
+    if (quote.isNotEmpty) {
+      heading = doc.headingSections.entries.where((e) => e.value == section).firstOrNull?.key ?? '';
+      if (heading.runes.length > 220) heading = '';
+    }
+    widget.onBookmark!({'ratio': (pos.pixels / pos.maxScrollExtent).clamp(0.0, 1.0),
+      'quote': quote, 'fraction': fraction, 'section': section, 'heading': heading, 'occurrence': occurrence});
   }
 
   MdDoc get doc => widget.doc;
@@ -247,6 +291,7 @@ class _MarkdownReaderState extends State<MarkdownReader> {
       _jumpRequest++;
       _pendingJump = _endSection = null;
       _restoredBookmark = false;
+      _userPosition = false;
     }
   }
 
@@ -287,6 +332,7 @@ class _MarkdownReaderState extends State<MarkdownReader> {
     if (!_scroll.hasClients || i < 0 || i >= doc.sections.length) return;
     if (!restoring) {
       _inputEpoch++;
+      _userPosition = true;
       _restoredBookmark = true;
     }
     final request = ++_jumpRequest;

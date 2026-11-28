@@ -81,13 +81,15 @@ type Server struct {
 	// passed its security review yet (COURSIVE_WEBUI_PREVIEW=1, development only).
 	PluginWebPreview bool
 
-	syncMu        sync.Mutex
-	lastCourse    time.Time
-	relayed       relayCache
-	slideHeaders  sync.Map // lecture id -> map[slide url]headers
-	web           webSessions
-	watchOnceInit sync.Once
-	w             *watchState
+	DeskPairFile, DeskOrigin string
+	desk                     deskSessions
+	syncMu                   sync.Mutex
+	lastCourse               time.Time
+	relayed                  relayCache
+	slideHeaders             sync.Map // lecture id -> map[slide url]headers
+	web                      webSessions
+	watchOnceInit            sync.Once
+	w                        *watchState
 
 	obsidianMu      sync.Mutex
 	obsidianTimer   *time.Timer
@@ -105,7 +107,7 @@ func (s *Server) Handler() http.Handler {
 				writeErr(w, err)
 				return
 			}
-			if s.Data != nil && r.Method != "GET" && pattern != "POST /api/courses/{id}/material-files/batches" && !strings.HasPrefix(r.URL.Path, "/api/sync") && !strings.HasPrefix(r.URL.Path, "/api/data") {
+			if s.Data != nil && r.Method != "GET" && pattern != "POST /api/desk/{kind}/{id}/focus/{view}/{action}" && pattern != "POST /api/courses/{id}/material-files/batches" && !strings.HasPrefix(r.URL.Path, "/api/sync") && !strings.HasPrefix(r.URL.Path, "/api/data") {
 				s.Data.Soon(s.Ctx)
 			}
 			if v != nil {
@@ -114,6 +116,11 @@ func (s *Server) Handler() http.Handler {
 		})
 	}
 	h("GET /api/health", s.health)
+	h("POST /api/desk/{kind}/{id}/focus/{view}/{action}", s.deskFocus)
+	h("POST /api/desk/{kind}/{id}/sessions", s.openDeskSession)
+	h("DELETE /api/desk/{kind}/{id}/sessions/{task}", s.closeDeskSession)
+	h("GET /api/desk/{kind}/{id}/drafts", s.deskDraftList)
+	h("POST /api/desk/{kind}/{id}/drafts/{task}/{action}", s.deskDecision)
 	mux.HandleFunc("POST /api/plugin-actions", s.pluginAction)
 	mux.HandleFunc("GET /api/plugin-actions/state", s.pluginViewState)
 	mux.HandleFunc("GET /api/plugin-actions/proposals/{id}", s.pluginProposal)
@@ -143,6 +150,16 @@ func (s *Server) Handler() http.Handler {
 		return ok(), s.St.DeleteBookmark(r.Context(), id)
 	})
 	h("GET /api/recent", func(_ http.ResponseWriter, r *http.Request) (any, error) { return s.St.RecentLectures(r.Context(), 20) })
+	h("GET /api/recent/canvases", func(_ http.ResponseWriter, r *http.Request) (any, error) {
+		return s.Lib.RecentCanvases(r.Context(), 20)
+	})
+	h("POST /api/recent/canvases/{kind}/{id}", func(_ http.ResponseWriter, r *http.Request) (any, error) {
+		err := s.Lib.VisitCanvas(r.Context(), r.PathValue("kind"), r.PathValue("id"))
+		if err == nil {
+			s.Bus.Publish("canvas_opened", map[string]string{"kind": r.PathValue("kind"), "id": r.PathValue("id")})
+		}
+		return ok(), studyError(err)
+	})
 
 	h("GET /api/jobs", func(_ http.ResponseWriter, r *http.Request) (any, error) { return s.Jobs.List(r.Context()) })
 	h("POST /api/jobs", s.enqueue)
@@ -209,6 +226,18 @@ func (s *Server) Handler() http.Handler {
 	h("GET /api/notebooks/{id}/pdf-page", s.notebookPDFPage)
 	h("GET /api/notebooks/{id}/canvas", s.studyCanvas)
 	h("PUT /api/notebooks/{id}/canvas", s.studyCanvas)
+	h("POST /api/notebooks/{id}/canvas/context", notebookStudy(s.studyCanvasContext))
+	h("GET /api/notebooks/{id}/canvas/reading/{material}", notebookStudy(s.studyReadingPosition))
+	h("PUT /api/notebooks/{id}/canvas/reading/{material}", notebookStudy(s.studyReadingPosition))
+	h("GET /api/notebooks/{id}/canvas/conversations/{conversation}", notebookStudy(s.studyConversation))
+	h("PUT /api/notebooks/{id}/canvas/conversations/{conversation}", notebookStudy(s.studyConversation))
+	h("POST /api/notebooks/{id}/canvas/attachments", notebookStudy(s.studyAttachmentUpload))
+	h("GET /api/notebooks/{id}/canvas/attachments/{attachment}", notebookStudy(s.studyAttachmentRead))
+	h("GET /api/notebooks/{id}/canvas/attachments/{attachment}/image", notebookStudy(s.studyAttachmentRead))
+	h("POST /api/notebooks/{id}/canvas/media", notebookStudy(s.studyMedia))
+	h("GET /api/notebooks/{id}/canvas/media/{media}", notebookStudy(s.studyMedia))
+	h("DELETE /api/notebooks/{id}/canvas/media/{media}", notebookStudy(s.studyMedia))
+	h("GET /api/notebooks/{id}/canvas/media-file/{object}", notebookStudy(s.studyVideoFile))
 	h("DELETE /api/notes/{id}", func(_ http.ResponseWriter, r *http.Request) (any, error) {
 		err := s.Lib.DeleteNote(r.Context(), r.PathValue("id"))
 		if err == nil {
@@ -321,6 +350,8 @@ func (s *Server) Handler() http.Handler {
 	h("POST /api/lectures/{id}/study-canvas/sources/search", s.studyCourseSources)
 	h("POST /api/lectures/{id}/study-canvas/sources/read", s.studyCourseSources)
 	h("POST /api/lectures/{id}/study-canvas/sources/resolve", s.studyCourseSources)
+	h("GET /api/lectures/{id}/study-canvas/reading/{material}", s.studyReadingPosition)
+	h("PUT /api/lectures/{id}/study-canvas/reading/{material}", s.studyReadingPosition)
 	h("GET /api/lectures/{id}/study-canvas/conversations/{conversation}", s.studyConversation)
 	h("PUT /api/lectures/{id}/study-canvas/conversations/{conversation}", s.studyConversation)
 	h("POST /api/lectures/{id}/study-canvas/material", s.studyMaterial)
@@ -392,7 +423,13 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/events", s.events)
 	mux.HandleFunc("GET /files/{rel...}", s.files)
 	mux.Handle("/agent/", s.Agent)
-	return s.auth(mux)
+	root := http.NewServeMux()
+	// This separate endpoint accepts only board capabilities. A board capability
+	// is never accepted as a general application or file-server credential.
+	root.HandleFunc("POST /desk/attach", s.attachDesk)
+	root.HandleFunc("POST /desk/tool/{tool}", s.deskTool)
+	root.Handle("/", s.auth(mux))
+	return root
 }
 
 // auth accepts the token as a Bearer header or ?token= (for media players).

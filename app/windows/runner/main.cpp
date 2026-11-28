@@ -22,6 +22,34 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   std::vector<std::string> command_line_arguments =
       GetCommandLineArguments();
 
+  // Let an open canvas handle the link, keeping its reader and edits alive.
+  if (command_line_arguments.size() == 1) {
+    const auto& url = command_line_arguments.front();
+    if (url.size() <= 16384 && url.rfind("coursive-app://", 0) == 0) {
+      HWND prior = ::FindWindowW(L"FLUTTER_RUNNER_WIN32_WINDOW", L"Coursive");
+      if (prior) {
+        DWORD pid = 0;
+        ::GetWindowThreadProcessId(prior, &pid);
+        HANDLE process = ::OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+        wchar_t own_path[MAX_PATH], other_path[MAX_PATH];
+        DWORD length = MAX_PATH;
+        bool same = process && ::GetModuleFileNameW(nullptr, own_path, MAX_PATH) > 0 &&
+            ::QueryFullProcessImageNameW(process, 0, other_path, &length) &&
+            ::CompareStringOrdinal(own_path, -1, other_path, -1, TRUE) == CSTR_EQUAL;
+        if (process) ::CloseHandle(process);
+        if (same) {
+          COPYDATASTRUCT data{0x4355524C, static_cast<DWORD>(url.size()),
+                              const_cast<char*>(url.data())};
+          DWORD_PTR received = 0;
+          if (::SendMessageTimeoutW(prior, WM_COPYDATA, 0,
+                  reinterpret_cast<LPARAM>(&data), SMTO_ABORTIFHUNG, 1500, &received) && received) {
+            ::CoUninitialize();
+            return EXIT_SUCCESS;
+          }
+        }
+      }
+    }
+  }
   project.set_dart_entrypoint_arguments(std::move(command_line_arguments));
 
   FlutterWindow window(project);

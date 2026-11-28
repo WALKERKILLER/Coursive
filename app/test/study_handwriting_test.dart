@@ -123,6 +123,25 @@ void main() {
     d.undo();
     expect(jsonEncode(d.json()), old);
   });
+  testWidgets('writing from the arrow keeps the selected highlighter', (t) async {
+    final key = await fixture.open(t, fixture.FixtureApi(sheet().json()));
+    await t.tap(find.byKey(const ValueKey('study-pen-4')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('study-tool-select')));
+    await t.pumpAndSettle();
+    final origin = t.getTopLeft(find.byKey(const ValueKey('study-input')));
+    final pen = await t.startGesture(
+      origin + const Offset(330, 380),
+      kind: ui.PointerDeviceKind.stylus,
+    );
+    await pen.moveBy(const Offset(90, 30));
+    await pen.up();
+    await t.pumpAndSettle();
+    final stroke = key.currentState!.document!.strokes.single;
+    expect(stroke.brush?.family, 'highlighter');
+    expect(stroke.tool, 'highlighter');
+    await close(t);
+  });
   testWidgets(
     'arrow pans blank canvas; dock collapse and expand never create a selection or stroke',
     (t) async {
@@ -317,6 +336,7 @@ void main() {
         );
       final key = await fixture.open(t, fixture.FixtureApi(d.json()));
       final cardFinder = find.byKey(const ValueKey('study-card/text'));
+      final idleCard = t.widget(cardFinder);
       final g1 = await t.startGesture(
         const Offset(350, 600),
         pointer: 31,
@@ -329,6 +349,7 @@ void main() {
       );
       await t.pump(); // Reader scrolling freezes once when the second finger joins.
       final element = t.element(cardFinder), widget = t.widget(cardFinder);
+      expect(widget, same(idleCard), reason: 'the first pinch frame reuses the idle card');
       var notifications = 0;
       key.currentState!.cameraUpdates.addListener(() => notifications++);
       for (var i = 1; i <= 10; i++) {
@@ -458,6 +479,7 @@ void main() {
           points: [
             const InkPoint(Offset(300, 350), .5),
             const InkPoint(Offset(500, 350), .5),
+            const InkPoint(Offset(665, 350), .5),
           ],
         ),
       );
@@ -481,6 +503,17 @@ void main() {
       });
       await t.pumpAndSettle();
       expect(api.request?['question'], '解释选区');
+      final aside = key.currentState!.document!.cards.singleWhere((card) => card.canvasAside);
+      expect(aside.sources.first.kind, 'ink');
+      final anchor = StudyAnchor.fromJson(aside.sources.first.json());
+      expect(anchor.strokeIds, ['s']);
+      expect(anchor.inkRegion!.right, lessThan(.8));
+      final doc = key.currentState!.document!;
+      final target = doc.linkedInkBounds(anchor.strokeIds, region: anchor.inkRegion)!;
+      expect(target.right, closeTo(530, 2));
+      expect(doc.linkedInkBounds(anchor.strokeIds)!.right, greaterThan(660));
+      expect(api.uploads, isEmpty);
+
       expect(api.request?['visuals'], isEmpty);
       expect(api.selection?['objects'], ['pdf-page']);
       expect(api.selection?['selection']['object_id'], 'pdf-page');

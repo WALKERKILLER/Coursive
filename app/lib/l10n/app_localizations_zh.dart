@@ -519,7 +519,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get homeStatistics => '统计';
 
   @override
-  String get homeContinueWatching => '继续观看';
+  String get homeContinueLearning => '继续学习';
+
+  @override
+  String get homeCreateCanvas => '新建画布';
 
   @override
   String get homeDownloading => '正在下载';
@@ -6454,7 +6457,21 @@ class AppLocalizationsZh extends AppLocalizations {
   String get studyImporting => '正在导入并处理素材…';
 
   @override
-  String get studyFileTooLarge => '文件超过 300 MiB，请拆分后导入';
+  String studyImportSizeLimit(int size) {
+    return '文件超过 $size MiB 的导入上限';
+  }
+
+  @override
+  String get studyTextSizeLimit => '正文超过 800 KB，请缩短后保存';
+
+  @override
+  String get studyRetryImport => '重新选择文件';
+
+  @override
+  String get studyRetrySameFile => '请选择与卡片同名的原文件';
+
+  @override
+  String get studyOriginalUnavailable => '无法打开这份资料';
 
   @override
   String get studyCardLimit => '画布卡片超过 2000 张';
@@ -6898,6 +6915,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String studyConversationSaveFailed(Object error) {
     return '无法保存对话：$error';
   }
+
+  @override
+  String get studyConversationConflict =>
+      '画布有两个版本。请在顶部工具栏选择「保留本机」或「采用另一端」，再发送旁问。';
 
   @override
   String get studyConversationUnsaved => '无法整理资料：画布还没保存，请稍后重试';
@@ -7458,6 +7479,39 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get studyCaptureCard => '截图成卡片';
+
+  @override
+  String get studyExportSelectedMarkdown => '导出选区为 Markdown';
+
+  @override
+  String get studyRecordStart => '开始录音';
+
+  @override
+  String get studyRecordStop => '结束并保存录音';
+
+  @override
+  String get studyRecordRecover => '保存本机录音';
+
+  @override
+  String get studyRecordMissing => '这台设备还没有这份录音';
+
+  @override
+  String get studyRecordPermission => '在系统设置中允许 Coursive 使用麦克风，即可录音';
+
+  @override
+  String get studyPasteWebLink => '粘贴链接';
+
+  @override
+  String get studyNoWebLink => '请先复制网页链接';
+
+  @override
+  String get studySelectionNote => '选区笔记';
+
+  @override
+  String get studyInkSource => '手写原处';
+
+  @override
+  String get studySelectionOrigin => '回到画布';
 
   @override
   String get studySelectionMore => '选区工具';
@@ -8062,6 +8116,9 @@ class AppLocalizationsZh extends AppLocalizations {
       '把本轮选中的材料做成一张可以自学的 Markdown 讲义。用一个简短的一级标题开头。先解释关键概念，再给一个分步例子，提示易错点。讲解告一段落时用独立二级标题「自测」接一道简答题，只写题干；之后可以继续下一个二级标题的讲解。每张卡最多两道题，资料不足可省略。课堂内容引用本轮实际读到的原文，补充例子注明是示例。不要给自测答案，也不要用代码围栏包住整张讲义。';
 
   @override
+  String get studyReaderAsides => '本文旁注';
+
+  @override
   String get studyHandoutAside => '旁问';
 
   @override
@@ -8228,7 +8285,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get documentMarkdown => '文字笔记';
 
   @override
-  String get documentCanvas => '无限画布';
+  String get documentCanvas => '画布';
 
   @override
   String get documentCanvasTitle => '画布名称';

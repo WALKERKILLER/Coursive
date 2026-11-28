@@ -4,11 +4,25 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+
+	"github.com/walkerkiller/coursive/daemon/internal/canvasfiles"
 	"io"
 	"os"
 	"regexp"
 	"strings"
 )
+
+// Notebook requests carry their scope through context resolution and media jobs.
+// A lecture with the same identifier still resolves through the lecture catalog.
+type notebookContextKey struct{}
+
+func WithNotebook(ctx context.Context, id string) context.Context {
+	return context.WithValue(ctx, notebookContextKey{}, id)
+}
+func InNotebook(ctx context.Context, id string) bool {
+	v, ok := ctx.Value(notebookContextKey{}).(string)
+	return ok && id != "" && v == id
+}
 
 // Notebook identifies an independently opened vector canvas. CourseID is optional.
 type Notebook struct {
@@ -72,6 +86,14 @@ func (l *Library) CreateNotebook(ctx context.Context, title, courseID string) (N
 		return n, err
 	}
 	if err = writeStudyBytes(r, dir+"/study-canvas.json", b); err != nil {
+		return n, err
+	}
+	board, err := r.OpenRoot(dir)
+	if err != nil {
+		return n, err
+	}
+	defer board.Close()
+	if _, err = canvasfiles.Migrate(board); err != nil {
 		return n, err
 	}
 	meta, err := json.Marshal(n)

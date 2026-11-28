@@ -17,6 +17,7 @@ import kotlin.concurrent.thread
 
 class MainActivity : FlutterActivity() {
     private var stylus: StylusBridge? = null
+    private lateinit var materials: CanvasMaterialPicker
     // Bound live PDF parsers and raster buffers across all canvas readers.
     private val pdfNotesExecutor = Executors.newSingleThreadExecutor()
 
@@ -43,6 +44,7 @@ class MainActivity : FlutterActivity() {
         pdfJobs.values.forEach { (job, _) -> job.cancel(true) }
         pdfJobs.clear()
         pdfNotesExecutor.shutdownNow()
+        materials.dispose()
         stylus?.dispose(); stylus = null
         super.cleanUpFlutterEngine(flutterEngine)
     }
@@ -61,6 +63,7 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        materials = CanvasMaterialPicker(this)
         stylus = StylusBridge(this, flutterEngine.dartExecutor.binaryMessenger)
         linkOf(intent)?.let { pending.add(it) }
         links = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "coursive/links").apply {
@@ -81,6 +84,9 @@ class MainActivity : FlutterActivity() {
 
     private fun onAndroid(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
+            "pickCanvasMaterials" -> materials.pick(call, result)
+            "nextMaterialChunk" -> materials.next(call.argument<String>("id")!!, result)
+            "releaseCanvasMaterials" -> materials.release(call.argument<List<String>>("ids").orEmpty(), result)
             "cancelPDFNotes" -> {
                 pdfJobs.remove(call.argument<Int>("requestId"))?.let { (job, pending) ->
                     job.cancel(true)
@@ -179,6 +185,10 @@ class MainActivity : FlutterActivity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         @Suppress("DEPRECATION")
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == CanvasMaterialPicker.REQUEST) {
+            materials.finish(resultCode == RESULT_OK, data)
+            return
+        }
         if(requestCode==FOLDER_REQUEST) {
             val result=folderPicking ?: return;folderPicking=null;val tree=data?.data
             if(resultCode!=RESULT_OK || tree==null) { result.success(null);return }

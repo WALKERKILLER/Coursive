@@ -103,6 +103,7 @@ extension _StudyBrushUI on StudyCanvasState {
             : 'partial';
         final pen = _presets[_presetIndex];
         _brush = pen.brush;
+        if (_ink) _tool = _brushTool;
         _color = pen.color;
         _penWidth = pen.width;
       });
@@ -160,9 +161,7 @@ extension _StudyBrushUI on StudyCanvasState {
       _color = p.color;
       _penWidth = p.width;
       _brush = p.brush;
-      _tool = p.brush.family == 'highlighter'
-          ? StudyTool.highlighter
-          : StudyTool.pen;
+      _tool = _brushTool;
     });
     unawaited(_saveBrushSettings());
   }

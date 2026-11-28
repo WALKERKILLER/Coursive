@@ -48,14 +48,52 @@ type Service struct {
 	CourseState      func(context.Context, []string) ([]byte, error)
 	MergeCourseState func(context.Context, []string, []byte) (bool, error)
 
-	mu       sync.Mutex
-	cfg      config
-	pass     string
-	loaded   bool
-	running  bool
-	progress *Progress
-	timer    *time.Timer
-	runMu    sync.Mutex // one sync or restore at a time
+	mu        sync.Mutex
+	cfg       config
+	pass      string
+	loaded    bool
+	newDevice bool
+	running   bool
+	progress  *Progress
+	timer     *time.Timer
+	runMu     operationGate // one sync or restore at a time
+}
+
+// A confirmed operation can wait for its turn. Periodic sync only takes an
+// immediately available slot. A waiting sender receives the released slot
+// before the next nonblocking sender can acquire it.
+type operationGate struct {
+	once sync.Once
+	slot chan struct{}
+}
+
+func (g *operationGate) channel() chan struct{} {
+	g.once.Do(func() { g.slot = make(chan struct{}, 1) })
+	return g.slot
+}
+
+func (g *operationGate) TryLock() bool {
+	select {
+	case g.channel() <- struct{}{}:
+		return true
+	default:
+		return false
+	}
+}
+
+func (g *operationGate) Unlock() { <-g.slot }
+
+func (g *operationGate) acquire(ctx context.Context) error {
+	select {
+	case g.channel() <- struct{}{}:
+		if err := ctx.Err(); err != nil {
+			g.Unlock()
+			return err
+		}
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
 }
 
 // WithLibraryWrite keeps a local multi-file change out of an active sync or restore.
@@ -70,26 +108,16 @@ func (s *Service) WithLibraryWrite(write func() error) error {
 // WaitForLibraryWrite lets a confirmed material operation follow a short sync
 // round. Long-running syncs still return a retryable conflict.
 func (s *Service) WaitForLibraryWrite(ctx context.Context, write func() error) error {
-	deadline := time.NewTimer(3 * time.Second)
-	defer deadline.Stop()
-	retry := time.NewTicker(50 * time.Millisecond)
-	defer retry.Stop()
-	for {
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-		if s.runMu.TryLock() {
-			defer s.runMu.Unlock()
-			return write()
-		}
-		select {
-		case <-ctx.Done():
+	wait, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	if err := s.runMu.acquire(wait); err != nil {
+		if ctx.Err() != nil {
 			return ctx.Err()
-		case <-deadline.C:
-			return ErrBusy
-		case <-retry.C:
 		}
+		return ErrBusy
 	}
+	defer s.runMu.Unlock()
+	return write()
 }
 
 type config struct {
@@ -176,7 +204,8 @@ func (s *Service) loadLocked() {
 	if s.cfg.Pass != "" && s.Unseal != nil {
 		s.pass, _ = s.Unseal(s.cfg.Pass)
 	}
-	if s.cfg.DeviceID == "" {
+	s.newDevice = s.cfg.DeviceID == ""
+	if s.newDevice {
 		var b [6]byte
 		rand.Read(b[:])
 		s.cfg.DeviceID = hex.EncodeToString(b[:])
@@ -184,6 +213,17 @@ func (s *Service) loadLocked() {
 	if s.cfg.Folder == "" {
 		s.cfg.Folder = "Coursive"
 	}
+}
+
+// DeviceID identifies this installation in portable per-device records.
+func (s *Service) DeviceID() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.loadLocked()
+	if s.newDevice {
+		s.saveLocked()
+	}
+	return s.cfg.DeviceID
 }
 
 func (s *Service) saveLocked() {
@@ -194,6 +234,8 @@ func (s *Service) saveLocked() {
 		return err
 	}); err != nil {
 		slog.Warn("datasync: save failed", "err", err)
+	} else {
+		s.newDevice = false
 	}
 }
 

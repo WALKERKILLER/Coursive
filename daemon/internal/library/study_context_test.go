@@ -134,3 +134,18 @@ func TestStudyRegionSpanUTF16(t *testing.T) {
 		t.Fatal("no region")
 	}
 }
+
+func TestStudyInkAnchorRetainsOnlyNormalizedStrokeCrop(t *testing.T) {
+	a := StudyAnchor{ID: "selected-ink", Kind: "ink", StrokeIDs: []string{"stroke-a"}, InkRegion: []float64{0.1, 0.2, 0.3, 0.4}}
+	if !validStudyAnchor(a) {
+		t.Fatal("valid stroke crop rejected")
+	}
+	a.InkRegion[2] = 1.0
+	if validStudyAnchor(a) {
+		t.Fatal("out-of-bounds stroke crop accepted")
+	}
+	a.InkRegion = nil
+	if !validStudyAnchor(a) {
+		t.Fatal("legacy whole-stroke anchor rejected")
+	}
+}

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
@@ -10,6 +11,7 @@ import 'package:gpt_markdown/gpt_markdown.dart' show LinkTextSpan;
 import '../lib/features/study_canvas/outline_document.dart';
 import '../lib/features/study_canvas/study_document.dart';
 import '../lib/widgets/coursive_markdown.dart';
+import '../lib/widgets/md_reader.dart';
 import 'study_canvas_ui_test.dart' as fixture;
 import 'study_handwriting_test.dart' show close, sheet;
 import 'study_pdf_column_test.dart' as pdf;
@@ -49,6 +51,17 @@ Future<void> selectWord(WidgetTester t, int from, int to) async {
   await t.pumpAndSettle();
 }
 
+class _ReadingApi extends fixture.FixtureApi {
+  _ReadingApi(super.doc);
+  final records = <String, Map>{};
+  @override
+  Future<Map?> studyReadingPosition(String board, String material) async => records['$board/$material'];
+  @override
+  Future<void> saveStudyReadingPosition(String board, String material, Map mark) async {
+    records['$board/$material'] = Map.of(mark);
+  }
+}
+
 class _AsideApi extends fixture.FixtureApi {
   _AsideApi(super.doc);
   String? answer;
@@ -70,6 +83,22 @@ class _AsideApi extends fixture.FixtureApi {
     'schema_version': 2,
     'evidence': [],
   };
+}
+
+class _PendingAsideApi extends _AsideApi {
+  _PendingAsideApi(super.doc);
+  final reply = Completer<Map>();
+  int polls = 0, cancellations = 0;
+  @override
+  Future<dynamic> canvasRun(String id) {
+    polls++;
+    return reply.future;
+  }
+  @override
+  Future<dynamic> cancelCanvasRun(String id) async {
+    cancellations++;
+    return {};
+  }
 }
 
 class _LinkedHandoutApi extends fixture.FixtureApi {
@@ -176,6 +205,219 @@ void main() {
     await t.pumpAndSettle();
     await edit();
     expect(t.widget<TextField>(editor).controller!.text, '外部修改');
+    await close(t);
+  });
+
+  testWidgets('focused reading keeps a passage note, question and the canvas position', (t) async {
+    final api = _AsideApi((sheet()..cards.add(imported())).json());
+    final key = await fixture.open(t, api);
+    final doc = key.currentState!.document!;
+    final camera = doc.camera, zoom = doc.zoom;
+    final openReader = find.descendant(
+      of: find.byKey(const ValueKey('study-card/md')),
+      matching: find.byTooltip('展开阅读或播放'),
+    );
+    await t.tap(openReader);
+    await t.pumpAndSettle();
+    final reader = find.byType(MarkdownReader);
+    final readerState = t.state(reader);
+    await selectWord(t, 12, 19);
+    await t.tap(find.text('加注释'));
+    await t.pumpAndSettle();
+    expect(t.state(reader), same(readerState));
+    await t.enterText(annotationInput(), '这一处的批注');
+    await t.tap(find.byTooltip('保存'));
+    await t.pumpAndSettle();
+    final note = doc.cards.singleWhere((c) => c.passageNote);
+    expect(note.sources.single.start, imported().text.lastIndexOf('process'));
+    expect(note.text, '这一处的批注');
+    await t.tap(find.byTooltip('返回原文'));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('收起'));
+    await t.pumpAndSettle();
+    expect(find.text('这一处的批注'), findsNothing);
+
+    await selectWord(t, 0, 7);
+    await t.tap(find.text('旁问'));
+    await t.pumpAndSettle();
+    expect(t.state(reader), same(readerState));
+    final thread = doc.cards.singleWhere((c) => c.passageAside);
+    final input = find.byType(TextField);
+    final control = t.widget<TextField>(input).controller!;
+    expect(control.text, isEmpty);
+    await t.enterText(input, '还没发送的问题');
+    t.view.physicalSize = const Size(600, 900);
+    await t.pumpAndSettle();
+    expect(t.widget<TextField>(input).controller, same(control));
+    t.view.viewInsets = const FakeViewPadding(bottom: 320);
+    await t.pumpAndSettle();
+    expect(t.getRect(reader).height, greaterThan(120));
+    expect(t.getBottomRight(input).dy, lessThanOrEqualTo(580));
+    t.view.resetViewInsets();
+    await t.pumpAndSettle();
+    expect(doc.camera, camera);
+    expect(doc.zoom, zoom);
+    expect(key.currentState!.returnFromSource(), isTrue);
+    await t.pumpAndSettle();
+    expect(t.state(reader), same(readerState));
+    await t.tap(find.byType(BackButton));
+    await t.pumpAndSettle();
+    final frame = find.byKey(ValueKey('study-card/${thread.id}'));
+    final onCanvas = find.descendant(of: frame, matching: find.byType(TextField));
+    expect(t.widget<TextField>(onCanvas).controller, same(control));
+    expect(control.text, '还没发送的问题');
+    expect(doc.camera, camera);
+    expect(doc.zoom, zoom);
+    await close(t);
+  });
+
+  testWidgets('ordinary Markdown resumes the same repeated passage after a width change', (t) async {
+    final source = imported();
+    source.text = List.generate(60, (i) => '## 章节 $i\n\n'
+        '这是重复出现的正文。\n\n${List.filled(14, '说明 $i').join('，')}').join('\n\n');
+    final api = _ReadingApi((sheet()..cards.add(source)).json());
+    await fixture.open(t, api);
+    final open = find.descendant(of: find.byKey(const ValueKey('study-card/md')),
+        matching: find.byTooltip('展开阅读或播放'));
+    await t.tap(open);
+    await t.pumpAndSettle();
+    final reader = find.byType(MarkdownReader);
+    t.widget<MarkdownReader>(reader).controller.jumpToSection(36);
+    await t.pumpAndSettle();
+    await t.tap(find.byType(BackButton));
+    await t.pumpAndSettle();
+    expect(api.records.values.single['section'], 36);
+    expect(api.records.values.single['heading'], contains('36'));
+    final saved = Map.of(api.records.values.single);
+    await t.tap(open);
+    t.view.physicalSize = const Size(560, 850);
+    await t.pumpAndSettle();
+    final reopened = t.widget<MarkdownReader>(reader).controller;
+    expect(reopened.current, 36);
+    expect(api.records.values.single, saved);
+    await close(t);
+  });
+
+  testWidgets('focused table fits a narrow reader and old note names remain recoverable', (t) async {
+    final source = imported();
+    const token = 'processControlBlockWithoutAnySpacesBetweenItsWords';
+    const quote = '保存和恢复寄存器';
+    source.text = '# 调度\n\n| 字段 | 含义 | 原文 |\n| --- | --- | --- |\n'
+        '| $token | $quote，进程切换时需要恢复现场。 | 课堂讲解 |';
+    StudyCard note(String id, String title, String anchor, {String header = ''}) =>
+        StudyCard(id: id, type: 'text', layer: 'main', generation: 'markdown-annotation',
+          collapsed: true, rect: const Rect.fromLTWH(900, 400, 320, 40),
+          title: title, headerTitle: header, sources: [
+            StudyAnchor(id: id, objectId: source.id, kind: 'text', quote: anchor),
+          ]);
+    final cards = [source, note('custom', '历史标题', quote, header: '我的考试重点'),
+      note('legacy', '未记录原句的批注', '')];
+    await fixture.open(t, _AsideApi((sheet()..cards.addAll(cards)).json()));
+    await t.tap(find.descendant(of: find.byKey(const ValueKey('study-card/md')),
+        matching: find.byTooltip('展开阅读或播放')));
+    await t.pumpAndSettle();
+    t.view.physicalSize = const Size(400, 850);
+    await t.pumpAndSettle();
+    final reader = find.byType(MarkdownReader);
+    final table = find.descendant(of: reader, matching: find.byType(Table));
+    final bounds = t.getRect(reader);
+    expect(t.getRect(table).right, lessThanOrEqualTo(bounds.right));
+    expect(find.ancestor(of: table, matching: find.byWidgetPredicate((w) =>
+        w is Scrollable && axisDirectionToAxis(w.axisDirection) == Axis.horizontal)), findsNothing);
+    final last = find.descendant(of: table, matching: find.byWidgetPredicate((w) =>
+        w is RichText && w.text.toPlainText().trim() == '课堂讲解'));
+    expect(t.getRect(last).right, lessThanOrEqualTo(bounds.right));
+    await t.tap(find.byTooltip('更多'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('本文旁注'));
+    await t.pumpAndSettle();
+    expect(find.widgetWithText(MenuItemButton, '我的考试重点'), findsOneWidget);
+    expect(find.widgetWithText(MenuItemButton, '未记录原句的批注'), findsOneWidget);
+    await close(t);
+  });
+
+  testWidgets('reader sidebar reopens existing notes and returns to a distant repeated passage', (t) async {
+    final source = imported();
+    source.text = List.generate(45, (i) => '## 章节 $i\n\n同一段文字\n\n解释 $i').join('\n\n');
+    final at = source.text.indexOf('同一段文字', source.text.indexOf('## 章节 32\n'));
+    final note = StudyCard(id: 'local-note', type: 'text', layer: 'main',
+      title: '第 32 节的注释', text: '读到这里时要比较前一个例子。', collapsed: true,
+      generation: 'markdown-annotation', rect: const Rect.fromLTWH(820, 260, 330, 40),
+      sources: [StudyAnchor(id: 'md-0-0-5', objectId: source.id, kind: 'text',
+        start: at, end: at + 5, quote: '同一段文字', fingerprint: outlineNoteHash(source.text))]);
+    final key = await fixture.open(t, _AsideApi((sheet()..cards.addAll([source, note])).json()));
+    final doc = key.currentState!.document!, camera = key.currentState!.document!.camera;
+    final open = find.descendant(of: find.byKey(const ValueKey('study-card/md')), matching: find.byTooltip('展开阅读或播放'));
+    await t.tap(open);
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('更多'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('本文旁注'));
+    await t.pumpAndSettle();
+    expect(find.text(note.title), findsNothing);
+    await t.tap(find.widgetWithText(MenuItemButton, '同一段文字'));
+    await t.pumpAndSettle();
+    expect(find.text(note.text), findsOneWidget);
+    final reader = find.byType(MarkdownReader);
+    void expectCentered() {
+      final rect = t.getRect(reader);
+      final paragraph = find.descendant(of: reader, matching: find.byWidgetPredicate((w) =>
+          w is RichText && w.text.toPlainText() == '同一段文字'));
+      final center = paragraph.evaluate().map((e) => e.renderObject as RenderParagraph)
+          .map((p) => p.localToGlobal(p.size.center(Offset.zero)).dy)
+          .reduce((a, b) => (a - rect.center.dy).abs() < (b - rect.center.dy).abs() ? a : b);
+      expect(center, closeTo(rect.center.dy, 4));
+      final heading = find.descendant(of: reader, matching: find.byWidgetPredicate((w) =>
+          w is RichText && w.text.toPlainText().trim() == '章节 32'));
+      expect(heading, findsOneWidget);
+      expect(t.getRect(heading).bottom, inInclusiveRange(rect.top, center));
+    }
+    expectCentered();
+    t.view.physicalSize = const Size(600, 900);
+    await t.pumpAndSettle();
+    expectCentered();
+    await t.drag(reader, const Offset(0, 480));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('返回原文'));
+    await t.pumpAndSettle();
+    expectCentered();
+    expect(doc.cards.singleWhere((c) => c.passageNote).collapsed, isTrue);
+    expect(doc.camera, camera);
+    await close(t);
+  });
+
+  testWidgets('collapsing the reader aside preserves its in-flight answer off screen', (t) async {
+    final api = _PendingAsideApi((sheet()..cards.add(imported())).json());
+    final key = await fixture.open(t, api);
+    final doc = key.currentState!.document!, camera = key.currentState!.document!.camera;
+    await t.tap(find.descendant(of: find.byKey(const ValueKey('study-card/md')),
+      matching: find.byTooltip('展开阅读或播放')));
+    await t.pumpAndSettle();
+    await selectWord(t, 0, 7);
+    await t.tap(find.text('旁问'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField), '在这句话里是什么意思');
+    await t.tap(find.byTooltip('发送'));
+    for (var i = 0; i < 10 && api.polls == 0; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+    }
+    expect(api.polls, 1);
+    final aside = doc.cards.singleWhere((c) => c.passageAside);
+    aside.rect = aside.rect.shift(const Offset(12000, 6000));
+    await t.tap(find.byTooltip('收起'));
+    await t.pump();
+    await t.tap(find.byType(BackButton));
+    await t.pump();
+    expect(api.cancellations, 0);
+    api.reply.complete({'state': 'done', 'answer': '这是原问题的完整回复。',
+      'context_key': 'test', 'schema_version': 2, 'evidence': []});
+    await t.pumpAndSettle();
+    final turn = (api.conversations[aside.conversationId]!['turns'] as List).single;
+    expect(turn['state'], 'done');
+    expect(turn['answer'], '这是原问题的完整回复。');
+    expect(api.polls, 1);
+    expect(api.cancellations, 0);
+    expect(doc.camera, camera);
     await close(t);
   });
 
@@ -552,7 +794,8 @@ void main() {
         type: 'text',
         layer: 'main',
         generation: 'markdown-annotation',
-        title: '进程笔记',
+        title: 'process',
+        headerTitle: '进程笔记',
         text: '进程',
         rect: const Rect.fromLTWH(240, 100, 410, 350),
         sources: [

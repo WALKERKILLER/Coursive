@@ -14,6 +14,14 @@ import 'states.dart';
 import 'timestamp_links.dart';
 import '../l10n/l10n.dart';
 
+/// Raw UTF-16 offset of the student-visible body of a Coursive note.
+int coursiveMarkdownBodyStart(String markdown) {
+  if (!markdown.startsWith('---')) return 0;
+  final prefix = RegExp(r'^---\r?\n(?:[^\n]*\n){0,24}?---(?:\r?\n|$)').firstMatch(markdown);
+  if (prefix == null || !RegExp(r'^schema: coursive/note@1\r?$', multiLine: true).hasMatch(prefix[0]!)) return 0;
+  return prefix.end;
+}
+
 /// A `coursive://` reference inside Markdown: a moment of a lecture, one of its
 /// slides, a passage of uploaded courseware, a whole lecture or a file in
 /// the course library.
@@ -38,7 +46,10 @@ sealed class CoursiveRef {
     }
     if (u.host == 'lecture' && seg.isNotEmpty) return LectureRef(seg[0]);
     if (u.host == 'note' && seg.length == 1) return NoteRef(seg[0]);
-    if (u.host == 'canvas' && seg.length == 2) return CanvasRef(seg[0], seg[1]);
+    if ((u.host == 'canvas' || u.host == 'notebook') && seg.length == 2 &&
+        seg.every((id) => id.isNotEmpty && id.length <= 512 && !id.contains('/'))) {
+      return CanvasRef(seg[0], seg[1], notebook: u.host == 'notebook', ink: u.queryParameters['ink'] == '1');
+    }
     if (u.host == 'file' && seg.isNotEmpty) return FileRef(seg.join('/'));
     return null;
   }
@@ -80,8 +91,12 @@ class NoteRef extends CoursiveRef {
 }
 
 class CanvasRef extends CoursiveRef {
-  const CanvasRef(this.lectureId, this.cardId);
+  const CanvasRef(this.lectureId, this.cardId, {this.notebook = false, this.ink = false});
   final String lectureId, cardId;
+  final bool notebook, ink;
+  String get targetId => ink ? 'ink/$cardId' : cardId;
+  Uri get external => Uri(scheme:'coursive-app', host:notebook ? 'notebook' : 'canvas',
+      pathSegments:[lectureId,cardId], queryParameters:ink ? {'ink':'1'} : null);
 }
 
 /// A file in the course library, by its library-relative path.

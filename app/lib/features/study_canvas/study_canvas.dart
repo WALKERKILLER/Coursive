@@ -5,17 +5,24 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:desktop_drop/desktop_drop.dart';
+import 'package:record/record.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:crypto/crypto.dart' show sha256;
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:gpt_markdown/gpt_markdown.dart' show GptMarkdownTheme, TableOverflow, TableStyle;
 import 'package:flutter/services.dart';
 import 'package:flutter/rendering.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '../../core/open_path.dart' show openPath;
 import 'package:window_manager/window_manager.dart';
 
 import '../../core/api.dart';
+import '../../core/android_bridge.dart';
 import '../../core/clipboard_files.dart';
 import '../../core/ink_curve.dart';
 import '../../core/format.dart';
@@ -25,6 +32,7 @@ import '../../core/ui_slots.dart';
 import '../../theme/glass.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/coursive_markdown.dart';
+import '../../widgets/md_reader.dart' show MdReaderController;
 import '../../widgets/pickers.dart';
 import '../../widgets/reading_selection_menu.dart';
 import '../../l10n/l10n.dart';
@@ -61,6 +69,10 @@ import 'study_input_router.dart';
 import 'package:val_latex_flutter/val_latex_flutter.dart' hide Segment;
 
 part 'study_assistant.dart';
+part 'study_import.dart';
+part 'study_audio.dart';
+part 'study_export.dart';
+part 'study_desk.dart';
 part 'study_agent_ui.dart';
 part 'study_snapshot_capture.dart';
 part 'study_source_navigation.dart';
@@ -125,6 +137,7 @@ class StudyCanvas extends StatefulWidget {
     required this.api,
     required String id,
     required String name,
+    this.initialCardId,
     this.pdfLibraryRoot,
     this.openCanvasPDF = DockPDF.open,
     this.readClipboardFiles = readMacClipboardFiles,
@@ -139,12 +152,15 @@ class StudyCanvas extends StatefulWidget {
        buildLectureReader = null,
        fullscreen = false,
        startLesson = false,
-       initialCardId = null,
        onInitialCardShown = null,
        onNewCanvas = null,
        seedLessonMaterials = false;
   final String? notebookId, title;
   bool get standalone => notebookId != null;
+  String get workspaceId => notebookId ?? ctl.lectureId;
+  String get apiWorkspace => standalone ? 'notebook:$notebookId' : ctl.lectureId;
+  Map<String,String> get agentWorkspace => standalone ? {'notebook_id':notebookId!} : {'lecture_id':ctl.lectureId};
+  int get playheadMs => _player?.position.value.inMilliseconds ?? 0;
   String get draftKey => standalone
       ? 'notebook-draft-$notebookId'
       : 'study-draft-${ctl.lectureId}';
@@ -176,7 +192,18 @@ class StudyCanvas extends StatefulWidget {
 class StudyCanvasState extends State<StudyCanvas>
     with WidgetsBindingObserver, TickerProviderStateMixin {
   Future<void> openLesson() => _openLesson();
+  List<Map> _deskDrafts = [];
+  String? _deskRun, _deskPreview;
+  String? _deskRetry;
+  Timer? _deskPoll;
+  bool _deskBusy = false, _deskChecking = false;
+  int _deskListGeneration = 0;
   StudyCard? _focusedMaterial;
+  String? _readerAsideId, _positionedReaderAside;
+  bool? _readerWideLayout;
+  bool _readerFollowingPassage = false;
+  final _focusedMarkdown = MdReaderController();
+  final _readerEvidence = ValueNotifier<Map?>(null);
   bool get readingDocument => _focusedMaterial != null && _focusedMaterial?.type != 'lecture';
   StudyCard? _returnToMaterial;
   final _documentReaders = <String, GlobalKey>{};
@@ -242,6 +269,7 @@ class StudyCanvasState extends State<StudyCanvas>
   final _selectionMenuKey = GlobalKey();
   final _cardActionsKey = GlobalKey();
   Rect? _stageRect, _selectionBounds;
+  double _stageZoom = 0;
   Offset? _eraserCursor, _pressureOrigin, _pressureStart;
   double _cursorRadius = 18, _pressureThreshold = .8;
   bool _pressureEraser = true, _temporaryEraser = false;
@@ -273,6 +301,7 @@ class StudyCanvasState extends State<StudyCanvas>
   final _videoSurfacePointers = <int>{};
   final _videoControlPointers = <int>{};
   final _inputSurface = GlobalKey();
+  bool _keyboardFramePending = false;
   StreamSubscription? _stylusEvents;
   Timer? _predictionExpiry;
   bool _predictionEnabled = true, _penButtons = true;
@@ -384,6 +413,11 @@ class StudyCanvasState extends State<StudyCanvas>
   final _dropHint = ValueNotifier<Rect?>(null);
   String _status = l10n.studyOpening;
   bool _importing = false, _disposed = false;
+  AudioRecorder? _microphone;
+  String? _recordingCard;
+  bool _recordingTransition = false;
+  DateTime? _recordingStarted;
+  final _importProgress = <String, ValueNotifier<double?>>{};
   Timer? _saveTimer;
   Timer? _syncCheck;
   StreamSubscription? _syncSubscription;
@@ -419,7 +453,8 @@ class StudyCanvasState extends State<StudyCanvas>
   String _anchor = '';
   Offset? _start, _last;
   Offset? _panCamera;
-  bool _pdfPinching = false;
+  final _pinching = ValueNotifier(false);
+  bool get _pdfPinching => _pinching.value;
   bool _trackpadReading = false;
   bool _overReader(Offset local) {
     final point = _world(local);
@@ -472,12 +507,14 @@ class StudyCanvasState extends State<StudyCanvas>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    if (Platform.isMacOS) {
+    if (!Platform.isIOS) {
       FocusManager.instance.addEarlyKeyEventHandler(_onFilePaste);
     }
     if (widget.standalone) _tool = StudyTool.pen;
     _load();
+    unawaited(_restoreDesk());
     _syncCheck = Timer.periodic(const Duration(seconds: 5), (_) {
+      unawaited(_touchExternalDesk());
       final lifecycle = WidgetsBinding.instance.lifecycleState;
       if (lifecycle == AppLifecycleState.paused ||
           lifecycle == AppLifecycleState.hidden ||
@@ -489,6 +526,12 @@ class StudyCanvasState extends State<StudyCanvas>
     });
     _syncSubscription = widget.api.sse('/api/events').listen((e) {
       final data = e['data'] as Map?;
+      if (data?['kind'] == _deskKind && data?['id'] == widget.workspaceId) {
+        if (e['type'] == 'desk_changed') unawaited(_deskChanged(data!));
+        if (e['type'] == 'desk_locate' && data?['anchor'] is Map && !_editingCanvas) {
+          unawaited(_focusSource(StudyAnchor.fromJson(data!['anchor'] as Map)));
+        }
+      }
       if (e['type'] == 'notes_changed' && !widget.standalone) {
         if (data?['card_id'] != null && data?['lecture_id'] == widget.ctl.lectureId) {
           unawaited(_refreshFromSync());
@@ -523,9 +566,54 @@ class StudyCanvasState extends State<StudyCanvas>
   }
 
   @override
+  void didChangeMetrics() => _revealKeyboardComposer();
+
+  void _revealKeyboardComposer() {
+    if (!mounted || document == null || _keyboardFramePending) return;
+    final view = View.of(context);
+    if (view.viewInsets.bottom == 0 && document!.keyboardLift == 0) return;
+    _keyboardFramePending = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _keyboardFramePending = false;
+      if (!mounted || document == null) return;
+      final doc = document!;
+      final stage = FocusManager.instance.primaryFocus?.context
+          ?.findAncestorStateOfType<_StageViewState>();
+      final inset = view.viewInsets.bottom;
+      var lift = 0.0;
+      if (inset > 0 && stage?.owner == this && stage?.widget.thread?.canvasAside == true &&
+          _focusedMaterial == null && !widget.fullscreen) {
+        Rect? bounds(GlobalKey key) {
+          final box = key.currentContext?.findRenderObject();
+          return box is RenderBox && box.attached && box.hasSize
+              ? MatrixUtils.transformRect(box.getTransformTo(null), Offset.zero & box.size)
+              : null;
+        }
+        final input = bounds(stage!._composer);
+        final surface = bounds(_inputSurface);
+        if (input != null && surface != null) {
+          var bottom = math.min(surface.bottom, (view.physicalSize.height - inset) / view.devicePixelRatio);
+          final dock = bounds(_dockKey);
+          if (_penPlacement.edge == StudyDockEdge.bottom && dock != null &&
+              dock.left < input.right && input.left < dock.right) {
+            bottom = math.min(bottom, dock.top);
+          }
+          lift = math.max(0.0, doc.keyboardLift + input.bottom + Space.sm - bottom);
+        }
+      }
+      if ((lift - doc.keyboardLift).abs() < .5) return;
+      doc.keyboardLift = lift;
+      setState(() => _camera.value++);
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) unawaited(_refreshFromSync());
+    if (state == AppLifecycleState.paused && _recordingCard != null) unawaited(_finishRecording());
     if (state != AppLifecycleState.resumed) {
+      _focusedMarkdown.saveVisiblePosition();
       _finishTransform(cancel: true);
       _cancelCardHold();
       _cancelShapeHold();
@@ -552,10 +640,50 @@ class StudyCanvasState extends State<StudyCanvas>
   bool get _wholeCardSelected =>
       _selection.isNotEmpty && _detail.objectId == null;
 
+  late final String _externalView = List.generate(
+    16, (_) => _viewRandom.nextInt(256).toRadixString(16).padLeft(2, '0'),
+  ).join();
+  final _viewRandom = math.Random.secure();
+  bool _externalAttached = false, _externalRefreshing = false;
+
+  Future<void> _touchExternalDesk() async {
+    if (!(Platform.isMacOS || Platform.isWindows || Platform.isLinux) ||
+        !mounted || _externalRefreshing || document == null) return;
+    final visible = ModalRoute.of(context)?.isCurrent != false;
+    if (!visible && !_externalAttached) return;
+    final path = '$_deskPath/focus/$_externalView', api = widget.api;
+    _externalRefreshing = true;
+    try {
+      final action = visible ? (_externalAttached ? 'renew' : 'open') : 'close';
+      await api.post('$path/$action');
+      _externalAttached = visible;
+      if (!mounted && visible) await api.post('$path/close');
+    } catch (_) {
+      _externalAttached = false;
+    } finally {
+      _externalRefreshing = false;
+    }
+  }
+
+  bool _visitRecorded = false;
+
+  Future<void> _recordVisit() async {
+    if (_visitRecorded) return;
+    _visitRecorded = true;
+    final kind = widget.standalone ? 'notebook' : 'lecture';
+    final id = widget.notebookId ?? widget.ctl.lectureId;
+    try {
+      await widget.api.post('/api/recent/canvases/$kind/${Uri.encodeComponent(id)}');
+    } catch (_) {
+      _visitRecorded = false;
+    }
+  }
+
   Future<void> _load({Map? synced, int? replacingSeed}) async {
     try {
       final data = synced ?? await widget.load();
       if (!mounted) return;
+      if (synced == null) unawaited(_recordVisit());
       final prefs = await SharedPreferences.getInstance();
       final draft = prefs.getString(widget.draftKey);
       if (!mounted) return;
@@ -599,8 +727,7 @@ class StudyCanvasState extends State<StudyCanvas>
       if (initial != null) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted || document != d) return;
-          final card = d.cards.where((card) => card.id == initial).firstOrNull;
-          if (card != null) _showAssistantCard(card);
+          _showExportTarget(initial);
           widget.onInitialCardShown?.call();
         });
       }
@@ -614,12 +741,16 @@ class StudyCanvasState extends State<StudyCanvas>
   }
 
   Future<void> _refreshFromSync({bool refreshNotes = false}) async {
-    if (_refreshing || !mounted) return;
+    if (_refreshing || !mounted || _editingCanvas || _pointers.isNotEmpty) return;
     _refreshing = true;
     try {
-      final remote = await widget.load() as Map;
       final d = document;
-      if (d == null || !mounted) return;
+      if (d == null) return;
+      final path = widget.standalone ? '/api/notebooks/${widget.notebookId}/canvas' :
+          '/api/lectures/${Uri.encodeComponent(widget.workspaceId)}/study-canvas';
+      final remote = (d.inkPointCount >= 50000 && d.baseHash.isNotEmpty
+          ? await widget.api.get(path, {'known':d.baseHash}) : await widget.load()) as Map;
+      if (!mounted || document != d || _editingCanvas || _pointers.isNotEmpty) return;
       if (remote['base_hash'] == d.baseHash) {
         if (!widget.standalone && !_editingCanvas && refreshNotes) {
           await _refreshLinkedNotes(d);
@@ -738,7 +869,7 @@ class StudyCanvasState extends State<StudyCanvas>
             await _load(synced: remote, replacingSeed: edit);
             if (!identical(document, d)) return true;
           }
-          if (widget.standalone) {
+          if (widget.standalone || remote['storage_format'] == 'parts-v1') {
             final prefs = await SharedPreferences.getInstance();
             await prefs.setString(widget.draftKey, jsonEncode(d.json()));
             _remoteDocument = remote;
@@ -782,7 +913,11 @@ class StudyCanvasState extends State<StudyCanvas>
   /// The system back action first returns from a followed citation.
   bool returnFromSource() {
     if (_focusedMaterial != null && !widget.fullscreen) {
-      _closeMaterialReader();
+      if (_readerAsideId != null && _focusedMaterial!.markdownReader) {
+        _update(_dismissReaderAside);
+      } else {
+        _closeMaterialReader();
+      }
       return true;
     }
     return document != null && _goBack();
@@ -818,9 +953,10 @@ class StudyCanvasState extends State<StudyCanvas>
       // ignore: deprecated_member_use
       ...RawKeyboard.instance.keysPressed,
     });
-    return pressed.contains(LogicalKeyboardKey.meta) &&
+    final modifier = Platform.isMacOS ? LogicalKeyboardKey.meta : LogicalKeyboardKey.control;
+    return pressed.contains(modifier) &&
         !pressed.contains(LogicalKeyboardKey.shift) &&
-        !pressed.contains(LogicalKeyboardKey.control) &&
+        !pressed.contains(Platform.isMacOS ? LogicalKeyboardKey.control : LogicalKeyboardKey.meta) &&
         !pressed.contains(LogicalKeyboardKey.alt);
   }
 
@@ -837,8 +973,7 @@ class StudyCanvasState extends State<StudyCanvas>
     if (_focusedMaterial != null) {
       if (widget.fullscreen) return false;
       if (k != LogicalKeyboardKey.escape) return false;
-      _closeMaterialReader();
-      return true;
+      return returnFromSource();
     }
     // Esc steps back one level: composer, selection, then a followed citation.
     if (k == LogicalKeyboardKey.escape) {
@@ -861,7 +996,7 @@ class StudyCanvasState extends State<StudyCanvas>
         _tool == StudyTool.region &&
         _selectionReady &&
         !_quickAsk) {
-      if (!widget.standalone) unawaited(_ask());
+      unawaited(_ask());
       return true;
     }
     if ((keys.isMetaPressed || keys.isControlPressed) &&
@@ -885,12 +1020,19 @@ class StudyCanvasState extends State<StudyCanvas>
 
   @override
   void dispose() {
+    final recorder = _microphone;
+    _microphone = null;
+    if (recorder != null) unawaited(_closeMicrophone(recorder));
     _cancelCardHold();
     unawaited(_titlebar(false));
-    if (Platform.isMacOS) {
+    if (!Platform.isIOS) {
       FocusManager.instance.removeEarlyKeyEventHandler(_onFilePaste);
     }
     WidgetsBinding.instance.removeObserver(this);
+    if (_externalAttached) {
+      unawaited(widget.api.post('$_deskPath/focus/$_externalView/close').then<void>((_) {}, onError: (_) {}));
+    }
+    _deskPoll?.cancel();
     _syncCheck?.cancel();
     _disposed = true;
     _saveTimer?.cancel();
@@ -911,9 +1053,12 @@ class StudyCanvasState extends State<StudyCanvas>
     _idleInput.dispose();
     _quickInput.dispose();
     _evidenceFocus.dispose();
+    _readerEvidence.dispose();
+    _focusedMarkdown.dispose();
     _evidenceSweep.dispose();
     _evidenceLanding.dispose();
     _gesturing.dispose();
+    _pinching.dispose();
     _dropHint.dispose();
     for (final file in _pdfFiles.values) {
       unawaited(
@@ -933,6 +1078,9 @@ class StudyCanvasState extends State<StudyCanvas>
   }
 
   Offset _world(Offset p) => (p - document!.camera) / document!.zoom;
+  StudyTool get _brushTool => _brush.family == 'highlighter'
+      ? StudyTool.highlighter
+      : StudyTool.pen;
   bool get _ink => _tool == StudyTool.pen || _tool == StudyTool.highlighter;
   bool get _writing =>
       _ink || _tool == StudyTool.eraser || _tool == StudyTool.region;
@@ -1083,6 +1231,7 @@ class StudyCanvasState extends State<StudyCanvas>
     _pointers[e.pointer] = e.localPosition;
     if (e.kind == PointerDeviceKind.touch) _touchPointers.add(e.pointer);
     if (_touchPointers.length == 2 && _drawingPointer == null) {
+      final selecting = _selectionDragging || _marquee != null;
       _finishTransform();
       _marquee = null;
       _lasso.clear();
@@ -1092,7 +1241,8 @@ class StudyCanvasState extends State<StudyCanvas>
       _pinchZoom = d.zoom;
       _pinchWorld = _world((touches.first + touches.last) / 2);
       _panCamera = null;
-      setState(() => _pdfPinching = true);
+      _pinching.value = true;
+      if (selecting) setState(() {});
       return;
     }
     if (_pointers.length > 1) return;
@@ -1199,7 +1349,7 @@ class StudyCanvasState extends State<StudyCanvas>
     }
     if (owner == StudyContactOwner.ink) {
       final switchToPen = _tool == StudyTool.select && stylus;
-      if (switchToPen) _tool = StudyTool.pen;
+      if (switchToPen) _tool = _brushTool;
       final temporary =
           e.kind == PointerDeviceKind.invertedStylus ||
           (_penButtons && stylus && (e.buttons & kPrimaryStylusButton) != 0);
@@ -1217,7 +1367,9 @@ class StudyCanvasState extends State<StudyCanvas>
         _toast(l10n.studyInkLimit);
         return;
       }
-      _pointBudget = math.min(20000, 499900 - used);
+      final remaining = 499900 - used;
+      _pointBudget = _tool == StudyTool.highlighter ? remaining :
+          math.min(remaining * 64 ~/ 65, (29999 - d.strokes.length) * 64);
       _drawingPointer = e.pointer;
       _pressureStart = e.localPosition;
       _resetShape();
@@ -1244,15 +1396,23 @@ class StudyCanvasState extends State<StudyCanvas>
       return;
     }
     if (card == null && !pan) {
+      final hadSelection = _selection.isNotEmpty ||
+          _selectionReady ||
+          _selectionBounds != null ||
+          _detail.objectId != null ||
+          _detail.region != null ||
+          _detail.strokeIds.isNotEmpty;
       _selection.clear();
       _detail.clear();
       _selectionReady = false;
       _selectionBounds = null;
+      if (hadSelection) {
+        _scene.value++;
+        setState(() {});
+      }
     }
     _panCamera = d.camera;
     _start = e.localPosition;
-    _scene.value++;
-    setState(() {});
   }
 
   double _pressure(PointerEvent e) =>
@@ -1430,7 +1590,7 @@ class StudyCanvasState extends State<StudyCanvas>
     _cancelCardHold();
     _touchPointers.remove(e.pointer);
     if (_pdfPinching && _touchPointers.isEmpty)
-      setState(() => _pdfPinching = false);
+      _pinching.value = false;
     if (_drawingPointer == e.pointer) {
       _clearPrediction();
       _lastRealStylusTime = null;
@@ -1731,110 +1891,6 @@ class StudyCanvasState extends State<StudyCanvas>
     }
   }
 
-  static const _fileExtensions = [
-    'pdf', 'png', 'jpg', 'jpeg', 'gif', 'webp', 'txt', 'md', 'markdown',
-    'mp4', 'mov', 'm4v', 'webm', 'mkv',
-  ];
-
-  Future<void> _import({
-    String? courseware,
-    bool wholeCourse = false,
-    bool fromClipboard = false,
-    List<XFile> dropped = const [],
-    Offset? at,
-  }) async {
-    if (_importing) return;
-    final d = document!;
-    if (!d.editable(d.activeLayer)) {
-      _toast(l10n.studyPickLayer);
-      return;
-    }
-    setState(() {
-      _importing = true;
-      _status = l10n.studyImporting;
-    });
-    try {
-      final files = dropped.where((file) {
-        final suffix = filePath.extension(file.name).toLowerCase();
-        return suffix.isNotEmpty && _fileExtensions.contains(suffix.substring(1));
-      }).toList();
-      if (dropped.isNotEmpty && files.isEmpty) {
-        _toast(l10n.studyShelfUnsupported);
-        return;
-      }
-      if (fromClipboard) {
-        final paths = await widget.readClipboardFiles();
-        for (final path in paths.toSet()) {
-          final suffix = filePath.extension(path).toLowerCase();
-          if (suffix.length > 1 && _fileExtensions.contains(suffix.substring(1)) &&
-              await FileSystemEntity.type(path) == FileSystemEntityType.file) {
-            files.add(XFile(path));
-          }
-        }
-        if (files.isEmpty) {
-          if (mounted && paths.isNotEmpty) _toast(l10n.studyShelfUnsupported);
-          return;
-        }
-      } else if (courseware == null && dropped.isEmpty) {
-        final selected = await openFiles(acceptedTypeGroups: [
-          XTypeGroup(label: l10n.studyMaterials, extensions: _fileExtensions),
-        ]);
-        if (selected.isEmpty) return;
-        files.addAll(selected);
-      }
-      if (!mounted || document != d) return;
-      final center = at ?? _world(_viewport.center(Offset.zero));
-      var y = center.dy - (at == null ? 120 : 60);
-      final failures = <String>[];
-      // A library reference produces one batch; copied files produce one each.
-      for (final file in <XFile?>[if (courseware != null) null, ...files]) {
-        if (!mounted || document != d) return;
-        try {
-          final dynamic out;
-          if (file != null) {
-            final length = await file.length();
-            if (length > 300 << 20) throw FormatException(l10n.studyFileTooLarge);
-            out = widget.standalone
-                ? await widget.api.upload('/api/notebooks/${widget.notebookId}/assets',
-                    {'name': file.name, 'paged': '1'}, file.openRead(), length)
-                : await widget.api.importStudyAsset(widget.ctl.lectureId,
-                    file.name, file.openRead(), length);
-          } else {
-            out = wholeCourse
-                ? await widget.api.importStudyMaterial(widget.ctl.lectureId, courseware!)
-                : await widget.api.importStudyCourseware(widget.ctl.lectureId, courseware!);
-          }
-          if (!mounted || document != d) return;
-          if (!d.editable(d.activeLayer)) throw StateError(l10n.studyPickLayer);
-          final cards = [for (final a in out['objects'] as List) StudyCard.fromJson(a as Map)];
-          if (cards.isEmpty) throw FormatException(l10n.studyShelfUnsupported);
-          if (cards.length + d.cards.length > 2000) throw FormatException(l10n.studyCardLimit);
-          d.checkpoint();
-          for (final c in cards) {
-            c.layer = d.activeLayer;
-            c.rect = Rect.fromLTWH(center.dx - 160, y, c.rect.width, c.rect.height);
-            y += c.rect.height + 36;
-          }
-          d.cards.addAll(cards);
-          _selection..clear()..add(cards.first.id);
-          d.changed();
-          _tool = StudyTool.select;
-          if (!await flush()) break;
-        } catch (e) {
-          failures.add(file == null ? '$e' : '${file.name} · $e');
-        }
-      }
-      if (mounted && failures.isNotEmpty) _toast(l10n.studyImportError(failures.join('\n')));
-    } catch (e) {
-      if (mounted) _toast(l10n.studyImportError('$e'));
-    } finally {
-      if (mounted) setState(() {
-        _importing = false;
-        if (_saveError == null) _status = l10n.studySaved;
-      });
-    }
-  }
-
   StudyCard? _liveTextCard(StudyDocument doc, StudyCard card) =>
       doc.cards.where((c) => c.id == card.id && c.type == card.type &&
           c.documentId == card.documentId && c.generation == card.generation).firstOrNull;
@@ -1946,7 +2002,7 @@ class StudyCanvasState extends State<StudyCanvas>
       return false;
     }
     if (utf8.encode(text).length > 800000) {
-      _toast(l10n.studyFileTooLarge);
+      _toast(l10n.studyTextSizeLimit);
       return false;
     }
     if (card.lessonNote || card.linkedNote) {
@@ -2045,6 +2101,7 @@ class StudyCanvasState extends State<StudyCanvas>
                 : '${l10n.studyHandoutPrompt}\n\n$text',
         },
         task: action == _QuickStudyAction.outline ? 'propose_outline' : null,
+        selectionBounds: action == null ? _regionSelection : null,
         allowImages: _quickImages,
         snapshot: _quickImages ? _quickSnapshot : null,
       );
@@ -2209,11 +2266,14 @@ class StudyCanvasState extends State<StudyCanvas>
         final canvas = Column(
           children: [
             Expanded(
-              child: GlassBackdropScope(
-                enabled:
-                    defaultTargetPlatform != TargetPlatform.android ||
-                    (!_writing && !_pdfPinching),
+              child: ValueListenableBuilder<bool>(
+                valueListenable: _pinching,
                 child: _canvas(d),
+                builder: (context, pinching, canvas) => GlassBackdropScope(
+                  enabled: defaultTargetPlatform != TargetPlatform.android ||
+                      (!_writing && !pinching),
+                  child: canvas!,
+                ),
               ),
             ),
             if (_selectionToolbarDocked)
@@ -2245,7 +2305,17 @@ class StudyCanvasState extends State<StudyCanvas>
             TickerMode(enabled: false, child: ExcludeFocus(
               child: Offstage(offstage: true, child: _materialReader(previousReader)),
             )),
-          if (overlay != null) overlay,
+          if (overlay != null)
+            if (Platform.isMacOS && !widget.fullscreen)
+              ColoredBox(
+                color: Theme.of(context).colorScheme.surface,
+                child: Column(children: [
+                  SizedBox(height: _topBarsInset, child: const _MacWindowDragStrip()),
+                  Expanded(child: overlay),
+                ]),
+              )
+            else
+              overlay,
         ]);
       },
     );
@@ -2284,17 +2354,33 @@ class StudyCanvasState extends State<StudyCanvas>
     _localVideoKeys.removeWhere((id, _) => !cardIds.contains(id));
     _documentReaders.removeWhere((id, _) => !cardIds.contains(id));
     _localVideoTimes.removeWhere((id, _) => !cardIds.contains(id));
-    final stage = _visibleWorld.inflate(
-      math.max(_viewport.width, _viewport.height) / d.zoom,
+    final denseScene = defaultTargetPlatform == TargetPlatform.android &&
+        (d.cards.length >= 32 || d.strokes.length >= 512);
+    final cachedStage = _stageRect;
+    final retainStage = denseScene && cachedStage != null &&
+        cachedStage.contains(view.topLeft) && cachedStage.contains(view.bottomRight) &&
+        (_pdfPinching || (d.zoom >= _stageZoom * .72 && d.zoom <= _stageZoom * 1.45));
+    final stage = retainStage ? cachedStage : view.inflate(
+      math.max(_viewport.width, _viewport.height) / d.zoom * (denseScene ? .35 : 1),
     );
+    if (!retainStage) _stageZoom = d.zoom;
     _stageRect = stage;
     // Budget the temporary textures together. Very large or offscreen cards
     // stay live. Video textures stay attached to their own compositor.
     var remainingPixels = 6 * 1024 * 1024.0;
     final pixelRatio = MediaQuery.devicePixelRatioOf(context);
+    // A dense, paused scene can be sampled once at display resolution.
+    // Keep the original live tree mounted for text focus and scroll state.
+    // Hardware video stays on its own texture while playing.
+    final cachedInkScene = denseScene && d.inkPointCount >= 200000;
+    final freezeWorld = denseScene && widget._player?.playing != true &&
+        !_localVideoKeys.values.any((k) => k.currentState?.isPlaying == true);
+    final worldRatio = math.min(pixelRatio * (denseScene ? _stageZoom : d.zoom),
+        math.min(3072 / stage.longestSide,
+            math.sqrt(6 * 1024 * 1024 / (stage.width * stage.height))));
     Widget cardContents(StudyCard c) {
       final child = _card(c);
-      if (defaultTargetPlatform != TargetPlatform.android ||
+      if (freezeWorld || cachedInkScene || defaultTargetPlatform != TargetPlatform.android ||
           !(const {'text', 'pdf', 'pdfdoc', 'conversation'}.contains(c.type))) {
         return child;
       }
@@ -2303,10 +2389,18 @@ class StudyCanvasState extends State<StudyCanvas>
       // raster scale for the gesture so each pointer sample can reuse it.
       final ratio = pixelRatio * math.min(1.0, (_pinchZoom ?? d.zoom) * c.contentScale);
       final pixels = size.width * size.height * ratio * ratio;
-      final capture = _pdfPinching && c.visualBounds.overlaps(view) &&
+      final capture = c.visualBounds.overlaps(view) &&
           pixels <= remainingPixels && size.longestSide * ratio <= 4096;
       if (capture) remainingPixels -= pixels;
-      return _PinchCardPreview(active: capture, pixelRatio: ratio, child: child);
+      return ValueListenableBuilder<bool>(
+        valueListenable: _pinching,
+        child: child,
+        builder: (_, pinching, body) => _PinchCardPreview(
+          active: capture && pinching,
+          pixelRatio: ratio,
+          child: body!,
+        ),
+      );
     }
 
     return RepaintBoundary(
@@ -2408,7 +2502,8 @@ class StudyCanvasState extends State<StudyCanvas>
                                     ..scale(d.zoom),
                                   child: child,
                                 ),
-                                child: Stack(
+                                child: _PinchWorldPreview(enabled: freezeWorld, pinching: _pinching,
+                                    panning: _tool == StudyTool.pan ? _gesturing : null, ratio: worldRatio, child: Stack(
                                   clipBehavior: Clip.none,
                                   children: [
                                     Positioned.fill(
@@ -2430,7 +2525,7 @@ class StudyCanvasState extends State<StudyCanvas>
                                           a.onCanvas &&
                                           d.visible(a.layer) &&
                                           (a.type == 'lecture' ||
-                                              (a.passageAside && _conversationKeys[a.id]?.currentState?.busy == true) ||
+                                              (a.canvasAside && _conversationKeys[a.id]?.currentState?.busy == true) ||
                                               (a.type == 'video' &&
                                                   _localVideoKeys[a.id]?.currentState?.isPlaying == true) ||
                                               a.visualBounds.overlaps(stage)),
@@ -2491,9 +2586,7 @@ class StudyCanvasState extends State<StudyCanvas>
                                                 _dark,
                                               );
                                               if (ink.isEmpty) return const SizedBox.shrink();
-                                              final tail = preview
-                                                  ? 0
-                                                  : ink.length ~/ 64 * 64;
+                                              final tail = ink.length ~/ 64 * 64;
                                               final history = ink
                                                   .take(tail)
                                                   .toList();
@@ -2519,14 +2612,11 @@ class StudyCanvasState extends State<StudyCanvas>
                                                       rect: area.shift(
                                                         -stage.topLeft,
                                                       ),
-                                                      child: RepaintBoundary(
-                                                        child: CustomPaint(
-                                                          isComplex: true,
-                                                          painter: _InkScene(
-                                                            history,
-                                                            area,
-                                                          ),
-                                                        ),
+                                                      child: _StoredInkLayer(
+                                                        painter: _InkScene(history, area),
+                                                        cache: defaultTargetPlatform == TargetPlatform.android &&
+                                                            (preview ? history.length >= 64 : d.inkPointCount >= 50000),
+                                                        pixelRatio: worldRatio,
                                                       ),
                                                     ),
                                                   RepaintBoundary(
@@ -2546,7 +2636,7 @@ class StudyCanvasState extends State<StudyCanvas>
                                         ),
                                       ),
                                   ],
-                                ),
+                                )),
                               ),
                             ),
                             Positioned.fill(
@@ -2637,13 +2727,14 @@ class StudyCanvasState extends State<StudyCanvas>
             if (Platform.isMacOS)
               const Positioned(
                 top: 0,
-                left: 80,
+                left: 0,
                 right: 0,
                 height: 22,
-                child: DragToMoveArea(child: SizedBox.expand()),
+                child: _MacWindowDragStrip(),
               ),
             if (!widget.standalone) _assetDropTarget(),
             _dropOutline(),
+            if (_activeDeskDraft case final draft?) _deskOverlay(draft, d),
             _HoldCue(at: _holdCue),
             _DockGroup(
               topInset: _topBarsBottom + 8,
@@ -2657,7 +2748,7 @@ class StudyCanvasState extends State<StudyCanvas>
                     (_wholeCardSelected && _drawingPointer == null)))
               _rotationHandle(),
             _fixedTopBars(),
-            if (!widget.standalone) _agentStage(),
+            _agentStage(),
             if (!widget.standalone) _reviewPanel(),
             if (!_selectionToolbarDocked) _selectionToolbar(),
             if (!widget.standalone) _shelf(),
@@ -2718,7 +2809,21 @@ class StudyCanvasState extends State<StudyCanvas>
 
   String _cardHeader(StudyCard card) {
     if (card.headerTitle.isNotEmpty) return card.headerTitle;
-    if (card.passageAside) return _asideLabel(card);
+    // Older local recordings were imported under their private recovery filename.
+    if (card.type == 'video' && card.title.length == 68 && card.title.endsWith('.m4a') &&
+        card.title == '${_takeKey(widget.apiWorkspace, card.id)}.m4a') {
+      final micros = int.tryParse(card.id.split('-').first, radix: 36);
+      if (micros != null && micros > 0 && micros <= 8640000000000000000) {
+        return _recordingTitle(DateTime.fromMicrosecondsSinceEpoch(micros));
+      }
+    }
+    if (card.canvasAside) return _asideLabel(card);
+    if (card.passageNote) {
+      final quote = card.sources.firstOrNull?.quote.trim();
+      if (quote != null && quote.isNotEmpty) {
+        return quote.replaceAll(RegExp(r'\s+'), ' ').characters.take(60).toString();
+      }
+    }
     if (card.type == 'pdf' && card.pdfColumn.isNotEmpty) {
       return l10n.studyCardPdfPage(card.title, card.page, card.pageCount);
     }
@@ -2908,7 +3013,7 @@ class StudyCanvasState extends State<StudyCanvas>
           : button;
     }
     final pdfColumn = c.type == 'pdfdoc' && c.pdfColumn.isNotEmpty;
-    final aside = c.passageAside;
+    final aside = c.canvasAside;
     final fitAside = !c.collapsed && c.fitsAsideHeight;
     Widget titleLabel(String label, {String? tooltip}) => Tooltip(
       message: tooltip ?? label,
@@ -2981,7 +3086,7 @@ class StudyCanvasState extends State<StudyCanvas>
         (l10n.studyThreadNew, Icons.add_comment_outlined,
             () => _chooseConversation(c, newConversation: true)),
       ],
-      if (c.type == 'text' && !c.passageNote)
+      if (c.type == 'text' && !c.passageNote && !c.importControl)
         (
           c.markdownReader ? l10n.studyEditMarkdown : l10n.studyEditText,
           Icons.edit_outlined,
@@ -3242,14 +3347,20 @@ class StudyCanvasState extends State<StudyCanvas>
                     child: switch (c.type) {
                       _ when _textCard == c && _focusedMaterial != c => _textEditor(c),
                       'lecture' || 'video' || 'pdfdoc' => _cardMaterial(c),
-                      'conversation' when c.passageAside => _ConversationBody(
-                        key: _conversationKeys.putIfAbsent(c.id, () => GlobalKey<_ConversationBodyState>()),
-                        owner: this, card: c, active: false,
-                        initial: _initialConversations[c.id] ?? (c.sources.isEmpty ? null : {
-                          'query': _passageQuery(c.sources.first),
-                          'visuals': <Map<String,dynamic>>[],
-                        }),
-                      ),
+                      _ when _readerHostsAside(c) => const SizedBox.shrink(),
+                      'conversation' when c.canvasAside => _passageConversation(c),
+                      'text' when c.generation == 'audio-recording' => _recordingBody(c),
+                      'text' when c.generation == 'import-pending' => _importBody(c),
+                      'text' when c.generation == 'office-original' => Center(child: TextButton.icon(
+                        onPressed: () => _openOffice(c), icon: const Icon(Icons.open_in_new),
+                        label: Text(l10n.coursewareOpenOriginal))),
+                      'text' when c.generation == 'web-link' => Center(child: TextButton.icon(
+                        onPressed: () async {
+                          final uri = _webAddress(c.text);
+                          if (uri == null || !await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+                            if (mounted) _toast(l10n.studyOriginalUnavailable);
+                          }
+                        }, icon: const Icon(Icons.open_in_new), label: Text(c.text, maxLines: 1, overflow: TextOverflow.ellipsis))),
                       'text' when c.passageNote => _AnnotationMeasure(
                         onHeight: (height) => _fitAsideHeight(c, height),
                         child: _editingPassage == c.id ? _passageEditor(c) : _plainCardText(c),
@@ -3451,6 +3562,35 @@ Color studyPaperTone(int color, ColorScheme cs) =>
 
 /// Reuse the card pixels only while two fingers move the camera. Its live
 /// widget tree stays mounted so scroll position, selection and editing survive.
+class _PinchWorldPreview extends StatelessWidget {
+  const _PinchWorldPreview({
+    required this.enabled,
+    required this.pinching,
+    required this.ratio,
+    required this.child,
+    this.panning,
+  });
+  final bool enabled;
+  final ValueListenable<bool> pinching;
+  final ValueListenable<bool>? panning;
+  final double ratio;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!enabled) return child;
+    return ListenableBuilder(
+      listenable: panning == null ? pinching : Listenable.merge([pinching, panning]),
+      child: child,
+      builder: (_, body) => _PinchCardPreview(
+        active: pinching.value || (panning?.value ?? false),
+        pixelRatio: ratio,
+        child: body!,
+      ),
+    );
+  }
+}
+
 class _PinchCardPreview extends StatefulWidget {
   const _PinchCardPreview({required this.active, required this.pixelRatio, required this.child});
   final double pixelRatio;
@@ -3537,6 +3677,32 @@ class _Paper extends CustomPainter {
 
   @override
   bool shouldRepaint(_Paper old) => true;
+}
+
+/// A paused drawing is sampled once. Keep this separate from live ink so a
+/// stylus move does not submit thousands of old brush paths to the GPU.
+class _StoredInkLayer extends StatefulWidget {
+  const _StoredInkLayer({required this.painter, required this.cache, required this.pixelRatio});
+  final _InkScene painter;
+  final bool cache;
+  final double pixelRatio;
+  @override State<_StoredInkLayer> createState() => _StoredInkLayerState();
+}
+class _StoredInkLayerState extends State<_StoredInkLayer> {
+  late final controller = SnapshotController(allowSnapshotting: widget.cache);
+  @override void didUpdateWidget(_StoredInkLayer old) {
+    super.didUpdateWidget(old);
+    controller.allowSnapshotting = widget.cache;
+    if (widget.cache && (widget.painter.shouldRepaint(old.painter) ||
+        (widget.pixelRatio-old.pixelRatio).abs()>.001)) controller.clear();
+  }
+  @override void dispose(){controller.dispose();super.dispose();}
+  @override Widget build(BuildContext context) {
+    final ink = RepaintBoundary(child:CustomPaint(isComplex:true,painter:widget.painter));
+    if (!widget.cache) return ink;
+    return MediaQuery(data:MediaQuery.of(context).copyWith(devicePixelRatio:widget.pixelRatio),
+      child:SnapshotWidget(controller:controller,child:ink));
+  }
 }
 
 class _InkScene extends CustomPainter {
@@ -3635,7 +3801,7 @@ class _InkTail extends CustomPainter {
     c.scale(document.zoom);
     paintInk(
       c,
-      p.sublist(start()),
+      start() == 0 ? p : p.sublist(start()),
       color(),
       width(),
       tool() == StudyTool.highlighter ? 'highlighter' : 'pen',

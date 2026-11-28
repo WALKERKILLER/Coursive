@@ -20,7 +20,8 @@ class DeepLinks {
   static final _pending = <Uri>[];
   static bool _ready = false;
 
-  static Future<void> start() async {
+  static Future<void> start([List<String> arguments = const []]) async {
+    if (Platform.isWindows) arguments.where((s) => s.length <= 16384).forEach(_receive);
     _channel.setMethodCallHandler((call) async {
       if (call.method == 'open' && call.arguments is String) _receive(call.arguments as String);
     });
@@ -52,7 +53,7 @@ class DeepLinks {
     final links = List.of(_pending);
     _pending.clear();
     for (final uri in links) {
-      if (uri.host == 'canvas' || uri.host == 'note') {
+      if (uri.host == 'canvas' || uri.host == 'notebook' || uri.host == 'note') {
         final ref = CoursiveRef.parse(uri.toString());
         if (ref != null) openRef(context, ref);
         continue;

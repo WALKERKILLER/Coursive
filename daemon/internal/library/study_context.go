@@ -28,6 +28,7 @@ type StudyAnchor struct {
 	Fingerprint     string    `json:"fingerprint,omitempty"`
 	Quote           string    `json:"quote,omitempty"`
 	Region          []float64 `json:"region,omitempty"`
+	InkRegion       []float64 `json:"ink_region,omitempty"`
 	StrokeIDs       []string  `json:"stroke_ids,omitempty"`
 }
 type StudyBrush struct {
@@ -193,6 +194,9 @@ func validateStudyContent(o StudyObject) error {
 }
 
 func validStudyAnchor(a StudyAnchor) bool {
+	if len(a.InkRegion) != 0 && (a.Kind != "ink" || len(a.StrokeIDs) == 0 || !validRegion(a.InkRegion, true)) {
+		return false
+	}
 	if !validStudyID(strings.TrimPrefix(a.ID, "object-")) || len(a.WorkspaceID) > 100 || (a.ObjectID != "" && !validStudyID(a.ObjectID)) || len(a.DocumentID) > 1000 || a.Start < 0 || a.End < a.Start || a.End > 1000000 || a.TimeStartMs < 0 || a.TimeEndMs < a.TimeStartMs || a.TimeEndMs > 7*24*3600*1000 || len(a.Fingerprint) > 100 || len(a.Quote) > 8000 || len(a.StrokeIDs) > 500 || !validRegion(a.Region, a.ObjectID != "") {
 		return false
 	}
@@ -238,6 +242,9 @@ func (l *Library) StudyContext(ctx context.Context, id string, q StudyContextReq
 			return out, ErrStudyInvalid
 		}
 	}
+	if InNotebook(ctx, id) && q.IncludeVideo {
+		return out, ErrStudyInvalid
+	}
 	d, e := l.StudyCanvas(ctx, id)
 	if e != nil {
 		return out, e
@@ -275,6 +282,9 @@ func (l *Library) StudyContext(ctx context.Context, id string, q StudyContextReq
 			return out, ErrStudyInvalid
 		}
 		if o.Type == "text" && o.Generation == "linked-note" {
+			if InNotebook(ctx, id) {
+				return out, ErrStudyInvalid
+			}
 			note, err := l.Store.Note(ctx, o.DocumentID)
 			if err != nil {
 				return out, err
@@ -297,7 +307,7 @@ func (l *Library) StudyContext(ctx context.Context, id string, q StudyContextReq
 		}
 		var boxes []StudyTextBox
 		if o.Type == "pdfdoc" {
-			page, err := l.StudyPDFPage(ctx, id, o.Source, o.Page)
+			page, err := l.canvasPDFPage(ctx, id, o.Source, o.Page, InNotebook(ctx, id))
 			if err != nil {
 				return out, err
 			}

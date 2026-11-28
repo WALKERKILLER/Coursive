@@ -16,6 +16,7 @@ import (
 )
 
 type studyMediaTask struct {
+	notebook                    bool
 	owner                       *Server
 	lecture, id, state, message string
 	result                      library.StudyMediaClip
@@ -39,7 +40,7 @@ func (s *Server) studyMedia(w http.ResponseWriter, r *http.Request) (any, error)
 		studyMediaTasks.Lock()
 		defer studyMediaTasks.Unlock()
 		j := studyMediaTasks.jobs[r.PathValue("media")]
-		if j == nil || j.owner != s || j.lecture != r.PathValue("id") {
+		if j == nil || j.owner != s || j.lecture != r.PathValue("id") || j.notebook != library.InNotebook(r.Context(), r.PathValue("id")) {
 			return nil, apiError{404, "片段任务不存在，请重试"}
 		}
 		if r.Method == "DELETE" {
@@ -76,8 +77,12 @@ func (s *Server) studyMedia(w http.ResponseWriter, r *http.Request) (any, error)
 	if base == nil {
 		base = context.Background()
 	}
+	notebook := library.InNotebook(r.Context(), r.PathValue("id"))
+	if notebook {
+		base = library.WithNotebook(base, r.PathValue("id"))
+	}
 	ctx, cancel := context.WithTimeout(base, 150*time.Second)
-	job := &studyMediaTask{owner: s, lecture: r.PathValue("id"), id: id, state: "running", message: "读取选定的短片段", cancel: cancel}
+	job := &studyMediaTask{notebook: notebook, owner: s, lecture: r.PathValue("id"), id: id, state: "running", message: "读取选定的短片段", cancel: cancel}
 	studyMediaTasks.jobs[id] = job
 	go func() {
 		defer cancel()

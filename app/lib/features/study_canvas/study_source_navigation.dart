@@ -32,6 +32,10 @@ extension _StudySourceNavigation on StudyCanvasState {
   }
 
   bool _followCanvasReference(CoursiveRef ref, String lecture) {
+    if (ref is CanvasRef && ref.notebook == widget.standalone &&
+        ref.lectureId == (widget.notebookId ?? lecture)) {
+      return _showExportTarget(ref.targetId);
+    }
     if (ref is TimeRef && ref.quote == null) {
       return _showCanvasRecording(
         ref.lectureId.isEmpty ? lecture : ref.lectureId,
@@ -43,7 +47,7 @@ extension _StudySourceNavigation on StudyCanvasState {
     final card = d.cards.where((card) {
       if (!card.onCanvas || !d.visible(card.layer)) return false;
       return switch (ref) {
-        CanvasRef() => ref.lectureId == lecture && ref.cardId == card.id,
+        CanvasRef() => false,
         NoteRef() => card.markdownReader && ref.noteId == card.documentId,
         FileRef() => ref.path == card.originalPath || ref.path == card.path,
         _ => false,

@@ -291,7 +291,9 @@ class _ConnectionPainter extends CustomPainter {
       final b = rects[child.id];
       if (b == null) continue;
       for (final anchor in child.sources) {
-        final a = rects[anchor.objectId];
+        final a = anchor.kind == 'ink'
+            ? d.linkedInkBounds(anchor.strokeIds, region: anchor.inkRegion)
+            : rects[anchor.objectId];
         if (a == null || !a.expandToInclude(b).overlaps(viewport)) continue;
         final start = edge(a, b.center), end = edge(b, a.center);
         final mid = (start.dx + end.dx) / 2;

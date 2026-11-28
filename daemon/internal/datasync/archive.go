@@ -322,7 +322,12 @@ func (s *Service) Restore(ctx context.Context, id, mode string) (RestoreResult, 
 	if mode != "merge" && mode != "overwrite" {
 		return res, errors.New("未知的恢复方式")
 	}
-	if !s.runMu.TryLock() {
+	wait, cancel := context.WithTimeout(ctx, 2*time.Minute)
+	defer cancel()
+	if err := s.runMu.acquire(wait); err != nil {
+		if ctx.Err() != nil {
+			return res, ctx.Err()
+		}
 		return res, ErrBusy
 	}
 	defer s.runMu.Unlock()

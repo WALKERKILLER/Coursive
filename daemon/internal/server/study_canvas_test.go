@@ -41,6 +41,82 @@ func TestStudyCanvasAuthenticatedRoutes(t *testing.T) {
 		h.ServeHTTP(w, r)
 		return w
 	}
+	t.Run("external client attaches only to the currently open view", func(t *testing.T) {
+		s.DeskPairFile = filepath.Join(t.TempDir(), "active-desk.json")
+		s.DeskOrigin = "http://127.0.0.1:1234"
+		first := "/api/desk/lecture/l/focus/" + strings.Repeat("a", 32) + "/"
+		second := "/api/desk/lecture/other/focus/" + strings.Repeat("b", 32) + "/"
+		check := func(path, token string, want int) *httptest.ResponseRecorder {
+			t.Helper()
+			w := call("POST", path, "{}", token)
+			if w.Code != want {
+				t.Fatalf("%s returned %d, want %d", path, w.Code, want)
+			}
+			return w
+		}
+		check(first+"open", "fixture", 200)
+		data, err := os.ReadFile(s.DeskPairFile)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var pair struct{ Pair string }
+		if json.Unmarshal(data, &pair) != nil || pair.Pair == "" {
+			t.Fatal("missing pairing")
+		}
+		var grant struct{ Key, Task string }
+		res := check("/desk/attach", pair.Pair, 200)
+		if json.Unmarshal(res.Body.Bytes(), &grant) != nil || grant.Key == "" {
+			t.Fatal("missing grant")
+		}
+		check("/desk/tool/canvas_map", grant.Key, 200)
+		check("/desk/tool/canvas_map", pair.Pair, 401)
+		check("/api/desk/lecture/l/drafts/"+grant.Task+"/accepted", grant.Key, 401)
+		check(second+"open", "fixture", 200)
+		check(first+"renew", "fixture", 409)
+		check(first+"close", "fixture", 200)
+		check(second+"renew", "fixture", 200)
+		check("/desk/attach", pair.Pair, 401)
+		check("/desk/tool/canvas_map", grant.Key, 401)
+		check(second+"close", "fixture", 200)
+		check(first+"open", "fixture", 200)
+		check("/desk/tool/canvas_map", grant.Key, 401)
+		check(first+"close", "fixture", 200)
+		if _, err = os.Stat(s.DeskPairFile); !os.IsNotExist(err) {
+			t.Fatal("closed view still published")
+		}
+	})
+	t.Run("desk grant belongs to one board and cannot approve or survive revocation", func(t *testing.T) {
+		const path = "/api/desk/lecture/l/sessions"
+		if w := call("POST", path, "{}", "other"); w.Code != 401 {
+			t.Fatal(w.Code)
+		}
+		w := call("POST", path, "{}", "fixture")
+		var grant struct{ Key, Task string }
+		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &grant) != nil || grant.Key == "" {
+			t.Fatalf("grant status %d", w.Code)
+		}
+		if w = call("POST", "/desk/tool/canvas_map", "{}", grant.Key); w.Code != 200 {
+			t.Fatal(w.Code, w.Body.String())
+		}
+		if w = call("POST", "/desk/tool/canvas_map", `{"id":"other"}`, grant.Key); w.Code < 400 {
+			t.Fatal("scope override accepted")
+		}
+		if w = call("POST", "/api/desk/lecture/l/drafts/"+grant.Task+"/accepted", "{}", grant.Key); w.Code != 401 {
+			t.Fatal("agent approved draft", w.Code)
+		}
+		if w = call("DELETE", "/api/desk/lecture/other/sessions/"+grant.Task, "", "fixture"); w.Code != 200 {
+			t.Fatal(w.Code)
+		}
+		if w = call("POST", "/desk/tool/canvas_map", "{}", grant.Key); w.Code != 200 {
+			t.Fatal("other board revoked grant")
+		}
+		if w = call("DELETE", path+"/"+grant.Task, "", "fixture"); w.Code != 200 {
+			t.Fatal(w.Code)
+		}
+		if w = call("POST", "/desk/tool/canvas_map", "{}", grant.Key); w.Code != 401 {
+			t.Fatal("revoked grant", w.Code)
+		}
+	})
 	p := "/api/lectures/l/study-canvas"
 	if w := call("GET", p, "", "wrong"); w.Code != 401 {
 		t.Fatal(w.Code)

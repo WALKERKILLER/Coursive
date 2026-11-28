@@ -100,9 +100,10 @@ extension _StudySelectionTools on StudyCanvasState {
         size: 17,
       ),
       itemBuilder: (_) => [
+        if (content) PopupMenuItem(value: 'export-md', child: Text(l10n.studyExportSelectedMarkdown)),
         if (ink && !widget.standalone)
           PopupMenuItem(value: 'excerpt', child: Text(l10n.studyExcerpt)),
-        if (content && !widget.standalone && _linkStart == null)
+        if (content && _linkStart == null)
           PopupMenuItem(value: 'relate', child: Text(l10n.studyRelate)),
         if (ink) PopupMenuItem(value: 'width', child: Text(l10n.studySelectionWidth)),
         PopupMenuItem(
@@ -146,6 +147,8 @@ extension _StudySelectionTools on StudyCanvasState {
       ],
       onSelected: (value) {
         switch (value) {
+          case 'export-md':
+            _selectionJob(_exportSelectionMarkdown);
           case 'duplicate':
             _duplicateSelection();
           case 'rotate':
@@ -215,7 +218,7 @@ extension _StudySelectionTools on StudyCanvasState {
     if (!await flush()) throw FormatException(l10n.studySelectionChanged);
     if (!mounted) return [];
     query['revision'] = document!.revision;
-    final context = await widget.api.studyContext(widget.ctl.lectureId, query);
+    final context = await widget.api.studyContext(widget.apiWorkspace, query);
     return [
       for (final s in context['sources'] as List? ?? [])
         StudyAnchor.fromJson(s['anchor'] as Map),

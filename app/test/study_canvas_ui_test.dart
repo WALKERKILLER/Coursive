@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart';
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
@@ -301,6 +302,19 @@ class CountingStroke extends StudyStroke {
 }
 
 void main() {
+  testWidgets('legacy microphone take shows its date and keeps its stored identity', (t) async {
+    final time = DateTime(2026, 11, 27, 10, 42);
+    final id = '${time.microsecondsSinceEpoch.toRadixString(36)}-7';
+    final stored = '${sha256.convert(utf8.encode('fixture/$id'))}.m4a';
+    final doc = StudyDocument()..cards.clear()..cards.add(StudyCard(
+      id: id, type: 'video', layer: 'main', title: stored,
+      rect: const Rect.fromLTWH(320, 180, 380, 160), collapsed: true,
+    ));
+    final canvas = await open(t, FixtureApi(doc.json()));
+    expect(find.text('录音 2026-11-27 10-42.m4a'), findsOneWidget);
+    expect(canvas.currentState!.document!.cards.singleWhere((c) => c.id == id).title, stored);
+  });
+
   testWidgets('the primary recording header supports rename, delete and undo', (t) async {
     final player = FixturePlayer();
     final doc = StudyDocument()..cards.add(StudyCard(id: 'lecture', type: 'lecture',
@@ -1125,6 +1139,14 @@ void main() {
             .onPressed,
         isNull,
       );
+      final pen = find.byKey(const ValueKey('study-tool-pen'));
+      await t.tap(pen);
+      await t.pumpAndSettle();
+      await t.tap(pen);
+      await t.pumpAndSettle();
+      readable(find.text('实时笔迹预览'), 4.5);
+      await t.tap(find.byTooltip('关闭设置'));
+      await t.pumpAndSettle();
       await t.tap(find.byTooltip('画笔与橡皮设置'));
       await t.pumpAndSettle();
       readable(find.text('笔盒'), 4.5);

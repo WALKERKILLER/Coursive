@@ -13,6 +13,12 @@ import (
 	"strings"
 )
 
+func notebookStudy(action func(http.ResponseWriter, *http.Request) (any, error)) func(http.ResponseWriter, *http.Request) (any, error) {
+	return func(w http.ResponseWriter, r *http.Request) (any, error) {
+		return action(w, r.WithContext(library.WithNotebook(r.Context(), r.PathValue("id"))))
+	}
+}
+
 func studyError(e error) error {
 	if errors.Is(e, os.ErrNotExist) {
 		return apiError{404, "文档不存在"}
@@ -43,11 +49,16 @@ func (s *Server) studyCanvas(w http.ResponseWriter, r *http.Request) (any, error
 	id := r.PathValue("id")
 	standalone := strings.HasPrefix(r.URL.Path, "/api/notebooks/")
 	if r.Method == "GET" {
+		var d library.StudyDocument
+		var e error
 		if standalone {
-			d, e := s.Lib.NotebookCanvas(r.Context(), id, nil)
-			return d, studyError(e)
+			d, e = s.Lib.NotebookCanvas(r.Context(), id, nil)
+		} else {
+			d, e = s.Lib.StudyCanvas(r.Context(), id)
 		}
-		d, e := s.Lib.StudyCanvas(r.Context(), id)
+		if e == nil && d.BaseHash != "" && r.URL.Query().Get("known") == d.BaseHash {
+			return map[string]string{"base_hash": d.BaseHash}, nil
+		}
 		return d, studyError(e)
 	}
 	var d library.StudyDocument
@@ -72,7 +83,7 @@ func (s *Server) studyCanvasImport(w http.ResponseWriter, r *http.Request) (any,
 	id := r.PathValue("id")
 	q := r.URL.Query()
 	name := q.Get("name")
-	reader := io.Reader(http.MaxBytesReader(w, r.Body, library.StudyAssetLimit+1))
+	reader := io.Reader(http.MaxBytesReader(w, r.Body, library.StudyUploadLimit(name)+1))
 	if rel := q.Get("path"); rel != "" {
 		f, e := s.Lib.StudySource(r.Context(), id, rel)
 		if e != nil {
@@ -148,6 +159,21 @@ func (s *Server) studyVideoFile(w http.ResponseWriter, r *http.Request) (any, er
 }
 
 func (s *Server) notebookAsset(w http.ResponseWriter, r *http.Request) (any, error) {
-	out, e := s.Lib.ImportNotebookAsset(r.Context(), r.PathValue("id"), r.URL.Query().Get("name"), http.MaxBytesReader(w, r.Body, library.StudyAssetLimit+1), r.URL.Query().Get("paged") == "1")
+	name := r.URL.Query().Get("name")
+	out, e := s.Lib.ImportNotebookAsset(r.Context(), r.PathValue("id"), name, http.MaxBytesReader(w, r.Body, library.StudyUploadLimit(name)+1), r.URL.Query().Get("paged") == "1")
 	return out, studyError(e)
+}
+
+func (s *Server) studyReadingPosition(w http.ResponseWriter, r *http.Request) (any, error) {
+	var next *library.ReadingPosition
+	var device string
+	if r.Method == http.MethodPut {
+		next = new(library.ReadingPosition)
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192)).Decode(next); err != nil {
+			return nil, badRequest("无效的阅读位置")
+		}
+		device = s.Data.DeviceID()
+	}
+	p, err := s.Lib.StudyReadingPosition(r.Context(), r.PathValue("id"), r.PathValue("material"), device, next)
+	return map[string]any{"bookmark": p}, studyError(err)
 }

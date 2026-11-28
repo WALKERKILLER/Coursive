@@ -199,6 +199,17 @@ test('a selected-scope follow-up replays the turn that attached a screenshot and
  assert(seen.messages.some(m=>m.content.some(c=>c.text==='first look')));
  assert(seen.messages.at(-2).content.some(c=>c.type==='image'&&c.data==='pixels'));
  assert(!seen.tools.some(t=>t.name==='search_course_materials'));
+ const follow={lecture_id:'lecture',conversation_id:'c',question:'describe the shape',selection:{},history_images:'same_selection'};
+ const replay=await finish(runner,(await runner.start(follow)).id);
+ assert.equal(replay.state,'done',replay.error);
+ assert(seen.messages.at(-2).content.some(c=>c.type==='image'));
+ const textOnly=await finish(runner,(await runner.start({...follow,history_images:'off'})).id);
+ assert.equal(textOnly.state,'done',textOnly.error);
+ assert(!seen.messages.flatMap(m=>m.content).some(c=>c.type==='image'));
+ turns[0].context_key='changed-ink';
+ const changed=await finish(runner,(await runner.start(follow)).id);
+ assert.equal(changed.state,'error');
+ assert.match(changed.error,/重新圈选/);
 });
 
 test('quotes from bound material are checked against the text that was read',async()=>{

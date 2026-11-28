@@ -11,7 +11,7 @@ const studyZoomWidth = 172.0;
 extension _StudyStage on StudyCanvasState {
   List<StudyCard> get _threads =>
       document?.cards
-          .where((c) => c.type == 'conversation' && !c.passageAside)
+          .where((c) => c.type == 'conversation' && !c.canvasAside)
           .toList() ??
       [];
 
@@ -66,7 +66,7 @@ extension _StudyStage on StudyCanvasState {
   void _adoptThreads(StudyDocument d) {
     if (!d.cards.any((c) => c.id == _activeConversation)) {
       _activeConversation = d.cards
-          .where((c) => c.type == 'conversation' && !c.passageAside)
+          .where((c) => c.type == 'conversation' && !c.canvasAside)
           .lastOrNull
           ?.id;
     }
@@ -85,6 +85,7 @@ extension _StudyStage on StudyCanvasState {
     Map<String, dynamic>? sourceQuery,
     StudyCard? beside,
     StudyAnchor? passageAnchor,
+    Rect? selectionBounds,
   }) async {
     final d = document;
     if (d == null || !d.editable(beside?.layer ?? d.activeLayer)) return;
@@ -92,6 +93,8 @@ extension _StudyStage on StudyCanvasState {
       _toast(l10n.studyCardLimit);
       return;
     }
+    final layer = beside?.layer ?? d.activeLayer;
+    final edit = d.edit;
     var query =
         sourceQuery ??
         (bind
@@ -108,23 +111,51 @@ extension _StudyStage on StudyCanvasState {
         : null;
     if (snapshot?.query != null)
       query = Map<String, dynamic>.from(snapshot!.query!);
-    final draft = passageAnchor == null ? _idleInput.text : '';
-    if (!mounted) return;
+    final sources = [
+      if (passageAnchor != null) passageAnchor,
+      if (selectionBounds != null)
+        if (snapshot != null)
+          for (final source in (snapshot.selection['sources'] as List).whereType<Map>())
+            StudyAnchor.fromJson(source)
+        else
+          ...await _selectionSources(query),
+    ];
+    if (!mounted || document != d) return;
+    if (selectionBounds != null &&
+        (!d.editable(layer) || _regionSelection != selectionBounds || d.edit != edit)) {
+      throw FormatException(l10n.studySelectionChanged);
+    }
+    if (!d.editable(layer)) return;
+    if (selectionBounds != null && sources.isEmpty) {
+      throw FormatException(l10n.studySelectionNeedsSource);
+    }
+    final primaryInk = sources.where((anchor) => anchor.kind == 'ink').firstOrNull;
+    if (primaryInk != null) {
+      sources.remove(primaryInk);
+      final bounds = d.linkedInkBounds(primaryInk.strokeIds);
+      final crop = bounds != null ? selectionBounds?.intersect(bounds) : null;
+      sources.insert(0, bounds != null && crop != null && !crop.isEmpty && crop != bounds
+          ? StudyAnchor.fromJson(primaryInk.json(), inkRegion: _normalizeRegion(crop, bounds))
+          : primaryInk);
+    }
+    final besideBounds = beside?.visualBounds ?? selectionBounds;
+    final aside = passageAnchor != null || selectionBounds != null;
+    final draft = aside ? '' : _idleInput.text;
     final card = StudyCard(
       id: studyId(),
       type: 'conversation',
-      layer: beside?.layer ?? d.activeLayer,
-      generation: passageAnchor == null ? '' : 'markdown-aside',
-      sources: [if (passageAnchor != null) passageAnchor],
-      rect: beside != null
+      layer: layer,
+      generation: selectionBounds != null ? 'selection-aside' : passageAnchor != null ? 'markdown-aside' : '',
+      sources: sources,
+      rect: besideBounds != null
           ? _placeNear(
-              beside.visualBounds,
-              Size(440, passageAnchor == null ? 440 : _asideOpeningHeight),
+              besideBounds,
+              Size(440, aside ? _asideOpeningHeight : 440),
             )
           : at == null
           ? _freeSpot(const Size(300, 200))
           : Rect.fromCenter(center: at, width: 300, height: 200),
-      title: passageAnchor == null
+      title: !aside
           ? l10n.studyThreadTitle(_threads.length + 1)
           : l10n.studyHandoutAside,
       conversationId: studyId(),
@@ -142,8 +173,8 @@ extension _StudyStage on StudyCanvasState {
       'task': ?task,
       if (pick) 'pick': true,
     };
-    if (card.passageAside) {
-      _revealCard(card);
+    if (card.canvasAside) {
+      _showPassageCard(card);
       return;
     }
     _idleInput.clear();
@@ -405,7 +436,7 @@ extension _StudyStage on StudyCanvasState {
       _closeMaterialReader();
     }
     final d = document!;
-    if (card.passageAside && card.collapsed && d.editable(card.layer)) {
+    if (card.canvasAside && card.collapsed && d.editable(card.layer)) {
       d.checkpoint();
       _setCardCollapsed(card, false);
       d.changed();
@@ -417,7 +448,11 @@ extension _StudyStage on StudyCanvasState {
       _stageOpen = false;
     });
     _scene.value++;
-    _reveal(card.rect);
+    if (card.passageLinked) {
+      _frameInReadingArea(card.visualBounds, maxZoom: d.zoom);
+    } else {
+      _reveal(card.rect);
+    }
   }
 
   void _activateThread(String? id) {
@@ -453,7 +488,7 @@ class _ThreadNodeState extends State<_ThreadNode> {
   Future<void> _read() async {
     try {
       final value = await owner.widget.api.studyConversation(
-        owner.widget.ctl.lectureId,
+        owner.widget.apiWorkspace,
         widget.card.conversationId,
       );
       final turns = (value as Map)['turns'] as List? ?? const [];
@@ -706,9 +741,13 @@ class _StageViewState extends State<_StageView>
     owner._messageScroll[widget.thread?.id] = _messages;
     _claim();
     owner._composerFocus.addListener(_focusChanged);
+    _localFocus.addListener(_focusChanged);
   }
 
-  void _focusChanged() => setState(() {});
+  void _focusChanged() {
+    owner._revealKeyboardComposer();
+    setState(() {});
+  }
 
   @override
   void didChangeDependencies() {
@@ -744,8 +783,10 @@ class _StageViewState extends State<_StageView>
   Future<void> _revealLatestAnswer(Object? turnId) async {
     for (var attempt = 0; attempt < 2; attempt++) {
       await WidgetsBinding.instance.endOfFrame;
-      if (!mounted ||
-          widget.thread?.collapsed != false ||
+      if (!mounted) return;
+      final thread = widget.thread;
+      if (thread == null ||
+          (thread.collapsed && !widget.owner._readerHostsAside(thread)) ||
           widget.busy ||
           (widget.turns.lastOrNull as Map?)?['id'] != turnId ||
           !_messages.hasClients) {
@@ -788,6 +829,7 @@ class _StageViewState extends State<_StageView>
   void dispose() {
     owner._stageKeys.removeAll(_keys);
     owner._composerFocus.removeListener(_focusChanged);
+    _localFocus.removeListener(_focusChanged);
     _localFocus.dispose();
     if (owner._messageScroll[widget.thread?.id] == _messages)
       owner._messageScroll.remove(widget.thread?.id);
@@ -810,7 +852,7 @@ class _StageViewState extends State<_StageView>
       if (!mounted) return;
       final size = _asideContent.currentContext?.size;
       final card = widget.thread;
-      if (size != null && card != null) {
+      if (size != null && card != null && !owner._readerHostsAside(card)) {
         owner._fitAsideHeight(card, size.height);
       }
     });
@@ -820,16 +862,18 @@ class _StageViewState extends State<_StageView>
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     _claim();
-    if (widget.thread?.passageAside == true) {
+    if (widget.thread?.canvasAside == true) {
       final card = widget.thread!;
-      if (card.collapsed) return const SizedBox.shrink();
+      final inReader = owner._readerHostsAside(card);
+      if (card.collapsed && !inReader) return const SizedBox.shrink();
       final anchor = card.sources.firstOrNull;
-      if (card.fitsAsideHeight) _measureAside();
+      if (card.fitsAsideHeight && !inReader) _measureAside();
       return LayoutBuilder(
         builder: (context, bounds) =>
             NotificationListener<SizeChangedLayoutNotification>(
               onNotification: (_) {
-                if (card.fitsAsideHeight) _measureAside();
+                if (card.fitsAsideHeight && !inReader) _measureAside();
+                if (!inReader && _focus.hasFocus) owner._revealKeyboardComposer();
                 return false;
               },
               child: SizeChangedLayoutNotifier(
@@ -1090,7 +1134,7 @@ class _StageViewState extends State<_StageView>
 
   Widget _conversation(BuildContext context) {
     final turns = widget.turns.reversed.toList();
-    final aside = widget.thread?.passageAside == true;
+    final aside = widget.thread?.canvasAside == true;
     final messages = ListView.builder(
       controller: _messages,
       reverse: true,
@@ -1124,12 +1168,13 @@ class _StageViewState extends State<_StageView>
         raw['state'] == 'error' ||
         raw['state'] == 'cancelled';
     final working = newest && widget.busy && answer.isEmpty && !failed;
+    final preview = working ? '${widget.live?['partial_answer'] ?? ''}' : '';
     final question = '${raw['question']}';
     final brief = owner._handoutBrief(question);
     final sources = ((raw['result'] as Map?)?['sources'] as List?) ?? const [];
     final evidence = studyTurnEvidence(raw);
     final conversation = widget.thread?.conversationId ?? '';
-    final pin = raw['state'] == 'done'
+    final pin = raw['state'] == 'done' && widget.thread?.selectionAside != true
         ? _PinButton(
             key: ValueKey('study-pin-answer-${raw['id']}'),
             pinned: owner._pinnedCard(raw, conversation, widget.turns),
@@ -1183,7 +1228,9 @@ class _StageViewState extends State<_StageView>
               ),
             ),
           const SizedBox(height: Space.sm),
-          if (working)
+          if (preview.isNotEmpty)
+            Padding(padding:const EdgeInsets.symmetric(horizontal:Space.sm),child:Text(preview,style:tt.bodyMedium))
+          else if (working)
             Align(
               alignment: AlignmentDirectional.centerStart,
               child: _Well(
@@ -1220,7 +1267,7 @@ class _StageViewState extends State<_StageView>
             _OutlineCard(owner: owner, turn: raw, thread: widget.thread)
           else if (answer.isNotEmpty)
             _Well(
-              key: newest && widget.thread?.passageAside == true
+              key: newest && widget.thread?.canvasAside == true
                   ? _latestAnswer
                   : null,
               radius: _innerRadius,
@@ -1371,7 +1418,7 @@ class _StageViewState extends State<_StageView>
   }
 
   String _shotUrl(Map attachment) => owner.widget.api.studyAttachmentUrl(
-    owner.widget.ctl.lectureId,
+    owner.widget.apiWorkspace,
     '${attachment['id']}',
   );
 
@@ -1393,7 +1440,7 @@ class _StageViewState extends State<_StageView>
         if (details.data is! String && details.data is! StudySelectionDrop)
           return false;
         if (widget.loading ||
-            (widget.thread?.passageAside == true &&
+            (widget.thread?.canvasAside == true &&
                 details.data is StudySelectionDrop))
           return false;
         setState(() => _hover = true);

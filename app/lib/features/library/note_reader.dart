@@ -20,6 +20,7 @@ import '../../widgets/states.dart';
 import '../player/player_page.dart';
 import '../plugins/plugin_views.dart';
 import 'note_editor.dart';
+import 'notebooks.dart' show openNotebook;
 import '../../l10n/l10n.dart';
 
 /// A note opened for reading: contents on the left, the text in a readable
@@ -27,13 +28,15 @@ import '../../l10n/l10n.dart';
 /// courseware) in a supporting pane — a bottom sheet on narrow windows.
 class NotePage extends StatefulWidget {
   const NotePage({super.key, this.noteId, this.courseId = ''})
-      : document = null, onBack = null, onEdit = null, onPlay = null, decorateSection = null, bookmark = null, onBookmark = null;
+      : document = null, onBack = null, onEdit = null, onPlay = null, decorateSection = null, bookmark = null, onBookmark = null, annotationsMenu = null, controller = null;
   const NotePage.canvas({super.key, required Note this.document,
-    required VoidCallback this.onBack, this.onEdit, required this.onPlay, this.decorateSection, this.bookmark, this.onBookmark})
+    required VoidCallback this.onBack, this.onEdit, required this.onPlay, this.decorateSection, this.bookmark, this.onBookmark, this.annotationsMenu, this.controller})
       : noteId = null, courseId = '';
   final Note? document;
   final MarkdownSectionDecorator? decorateSection;
   final Map? bookmark;
+  final Widget? annotationsMenu;
+  final MdReaderController? controller;
   final ValueChanged<Map<String, dynamic>>? onBookmark;
   final VoidCallback? onBack, onEdit;
   final void Function(String, int)? onPlay;
@@ -51,7 +54,7 @@ class _NotePageState extends State<NotePage> {
   bool _search = false;
   Object? _error;
   CoursiveRef? _ref;
-  final _reader = MdReaderController();
+  late final _reader = widget.controller ?? MdReaderController();
 
   @override
   void initState() {
@@ -79,7 +82,7 @@ class _NotePageState extends State<NotePage> {
 
   @override
   void dispose() {
-    _reader.dispose();
+    if (widget.controller == null) _reader.dispose();
     super.dispose();
   }
 
@@ -191,6 +194,7 @@ class _NotePageState extends State<NotePage> {
               if (n != null)
                 MenuAnchor(
                   menuChildren: [
+                    if (widget.annotationsMenu case final menu?) menu,
                     MenuItemButton(
                       leadingIcon: const Icon(Icons.copy_rounded),
                       onPressed: () {
@@ -783,7 +787,11 @@ void openRef(
     return;
   }
   if (ref is CanvasRef) {
-    Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => PlayerPage(lectureId: ref.lectureId, canvasCardId: ref.cardId)));
+    if (ref.notebook) {
+      openNotebook(context, ref.lectureId, l10n.documentCanvas, initialCardId: ref.targetId);
+      return;
+    }
+    Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => PlayerPage(lectureId: ref.lectureId, canvasCardId: ref.targetId)));
     return;
   }
   if (ref is FileRef) {

@@ -151,12 +151,7 @@ class Api {
     Map selection,
   ) async {
     final request =
-        http.MultipartRequest(
-            'POST',
-            uri(
-              '/api/lectures/${Uri.encodeComponent(lecture)}/study-canvas/attachments',
-            ),
-          )
+        http.MultipartRequest('POST', uri('${_boardApi(lecture)}/attachments'))
           ..headers['Authorization'] = 'Bearer $token'
           ..fields['selection'] = jsonEncode(selection)
           ..files.add(
@@ -177,7 +172,7 @@ class Api {
   }
 
   String studyAttachmentUrl(String lecture, String id) => uri(
-    '/api/lectures/${Uri.encodeComponent(lecture)}/study-canvas/attachments/${Uri.encodeComponent(id)}/image',
+    '${_boardApi(lecture)}/attachments/${Uri.encodeComponent(id)}/image',
     {'token': token},
   ).toString();
   Future<dynamic> searchStudySources(String lecture, String query) => post(
@@ -197,45 +192,68 @@ class Api {
     '/api/lectures/${Uri.encodeComponent(lecture)}/study-canvas/sources/resolve',
     {'source': source},
   );
-  Future<dynamic> studyConversation(String lecture, String id) => get(
-    '/api/lectures/${Uri.encodeComponent(lecture)}/study-canvas/conversations/${Uri.encodeComponent(id)}',
-  );
-  Future<dynamic> saveStudyConversation(
-    String lecture,
-    String id,
-    Map data,
-  ) => put(
-    '/api/lectures/${Uri.encodeComponent(lecture)}/study-canvas/conversations/${Uri.encodeComponent(id)}',
-    data,
-  );
+  // Only the app's notebook route constructs this typed namespace.
+  String _boardApi(String key) => key.startsWith('notebook:')
+      ? '/api/notebooks/${Uri.encodeComponent(key.substring(9))}/canvas'
+      : '/api/lectures/${Uri.encodeComponent(key)}/study-canvas';
+  // A rapid close and reopen can overlap a PUT and GET for the same source.
+  // Other documents and ordinary canvas saves have independent queues.
+  final _readingWrites = <String, Future<void>>{};
+
+  Future<Map?> studyReadingPosition(String board, String material) async {
+    final path = '${_boardApi(board)}/reading/$material';
+    await _readingWrites[path];
+    final response = await get(path);
+    return response is Map ? response['bookmark'] as Map? : null;
+  }
+
+  Future<void> saveStudyReadingPosition(
+    String board,
+    String material,
+    Map mark,
+  ) async {
+    final path = '${_boardApi(board)}/reading/$material';
+    final pending = _readingWrites[path] ?? Future<void>.value();
+    final write = pending.then<void>((_) async {
+      await put(path, mark);
+    });
+    final settled = write.catchError((Object _) {});
+    _readingWrites[path] = settled;
+    try {
+      await write;
+    } finally {
+      if (identical(_readingWrites[path], settled)) _readingWrites.remove(path);
+    }
+  }
+
+  Future<dynamic> studyConversation(String lecture, String id) =>
+      get('${_boardApi(lecture)}/conversations/${Uri.encodeComponent(id)}');
+  Future<dynamic> saveStudyConversation(String lecture, String id, Map data) =>
+      put(
+        '${_boardApi(lecture)}/conversations/${Uri.encodeComponent(id)}',
+        data,
+      );
   Future<dynamic> importStudyMaterial(String lecture, String path) => post(
     '/api/lectures/${Uri.encodeComponent(lecture)}/study-canvas/material',
     {'path': path},
   );
   String studyMediaUrl(String id, String object) => uri(
-    '/api/lectures/${Uri.encodeComponent(id)}/study-canvas/media-file/${Uri.encodeComponent(object)}',
+    '${_boardApi(id)}/media-file/${Uri.encodeComponent(object)}',
     {'token': token},
   ).toString();
-  Future<dynamic> prepareStudyMedia(String id, Map query) => post(
-    '/api/lectures/${Uri.encodeComponent(id)}/study-canvas/media',
-    query,
-  );
-  Future<dynamic> studyMediaTask(String id, String task) => get(
-    '/api/lectures/${Uri.encodeComponent(id)}/study-canvas/media/${Uri.encodeComponent(task)}',
-  );
-  Future<dynamic> cancelStudyMedia(String id, String task) => delete(
-    '/api/lectures/${Uri.encodeComponent(id)}/study-canvas/media/${Uri.encodeComponent(task)}',
-  );
+  Future<dynamic> prepareStudyMedia(String id, Map query) =>
+      post('${_boardApi(id)}/media', query);
+  Future<dynamic> studyMediaTask(String id, String task) =>
+      get('${_boardApi(id)}/media/${Uri.encodeComponent(task)}');
+  Future<dynamic> cancelStudyMedia(String id, String task) =>
+      delete('${_boardApi(id)}/media/${Uri.encodeComponent(task)}');
   Future<dynamic> studyPDFPage(String id, String source, int page) => get(
     '/api/lectures/${Uri.encodeComponent(id)}/study-canvas/pdf-page?source=${Uri.encodeComponent(source)}&page=$page',
   );
   Future<dynamic> studyCanvas(String id) =>
       get('/api/lectures/${Uri.encodeComponent(id)}/study-canvas');
   Future<dynamic> studyContext(String id, Map<String, dynamic> selection) =>
-      post(
-        '/api/lectures/${Uri.encodeComponent(id)}/study-canvas/context',
-        selection,
-      );
+      post('${_boardApi(id)}/context', selection);
   Future<dynamic> startCanvasRun(Map<String, dynamic> request) =>
       post('/agent/canvas/runs', request);
   Future<dynamic> canvasRun(String id) =>
@@ -290,7 +308,7 @@ class Api {
     final req = _UploadRequest(uri(path, query), data)
       ..headers['Authorization'] = 'Bearer $token'
       ..headers['Content-Type'] = 'application/octet-stream'
-      ..contentLength = length;
+      ..contentLength = length < 0 ? null : length;
     final res = await http.Response.fromStream(
       await _client.send(req).timeout(const Duration(minutes: 10)),
     );
@@ -335,12 +353,20 @@ class Api {
     final sink = tmp.openWrite();
     var n = 0;
     try {
-      await for (final chunk in res.stream) {
-        sink.add(chunk);
-        n += chunk.length;
-        onProgress?.call(n);
-      }
+      // Let the file sink pause the HTTP stream while storage catches up.
+      final updates = Stopwatch()..start();
+      await sink.addStream(
+        res.stream.map((chunk) {
+          n += chunk.length;
+          if (updates.elapsedMilliseconds >= 100) {
+            onProgress?.call(n);
+            updates.reset();
+          }
+          return chunk;
+        }),
+      );
       await sink.close();
+      onProgress?.call(n);
     } catch (_) {
       await sink.close().catchError((_) {});
       await tmp.delete().catchError((_) => tmp);

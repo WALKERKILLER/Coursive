@@ -99,6 +99,13 @@ func prune(dirs []string) {
 }
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "canvas-files" {
+		if err := canvasFiles(os.Args[2:]); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
 	if len(os.Args) > 1 && os.Args[1] == "package-info" {
 		json.NewEncoder(os.Stdout).Encode(map[string]string{"data": defaultDataDir(), "library": defaultLibrary()})
 		return
@@ -219,7 +226,7 @@ func run(dataDir, libRoot, addr, node, agentScript string, watchStdin bool) erro
 	mgr.MinerU = mineru.NewService(filepath.Join(dataDir, "mineru.json"), vault.Seal, vault.Unseal)
 	rt.Restart = sup.Restart
 	local := &localasr.Manager{Dir: filepath.Join(dataDir, "asr")}
-	srv := &server.Server{Token: token, Sources: reg, Market: market, St: st, Lib: lib, Jobs: mgr, Eng: eng, Bus: bus, Agent: sup, Runtime: rt, Ctx: ctx, MinerU: mgr.MinerU, Local: local}
+	srv := &server.Server{DeskPairFile: filepath.Join(dataDir, "active-desk.json"), DeskOrigin: base, Token: token, Sources: reg, Market: market, St: st, Lib: lib, Jobs: mgr, Eng: eng, Bus: bus, Agent: sup, Runtime: rt, Ctx: ctx, MinerU: mgr.MinerU, Local: local}
 	local.Publish = srv.OnLocalASR
 	// The assistant host is the plugin registry, the executor and the source
 	// of the approval mode until the Plugin Fabric store lands.

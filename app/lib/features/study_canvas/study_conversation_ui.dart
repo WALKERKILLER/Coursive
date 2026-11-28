@@ -27,7 +27,7 @@ extension _StudyModules on StudyCanvasState {
             card.id: card.page,
       },
       'include_video': ids.contains('lecture'),
-      'video_ms': widget.ctl.position.value.inMilliseconds,
+      'video_ms': widget.playheadMs,
       'object_video_ms': {
         for (final id in ids)
           if (_localVideoTimes.containsKey(id)) id: _localVideoTimes[id],
@@ -368,7 +368,7 @@ class _ConversationBodyState extends State<_ConversationBody> {
   bool get usesCourseSources => data?['context_scope'] == 'course';
 
   void setCourseScope(bool enabled) {
-    if (data == null || busy || usesCourseSources == enabled) return;
+    if (owner.widget.standalone || data == null || busy || usesCourseSources == enabled) return;
     setState(() => data!['context_scope'] = enabled ? 'course' : 'selected');
     unawaited(save());
   }
@@ -382,7 +382,7 @@ class _ConversationBodyState extends State<_ConversationBody> {
   Future<void> load() async {
     try {
       final value = await owner.widget.api.studyConversation(
-        owner.widget.ctl.lectureId,
+        owner.widget.apiWorkspace,
         widget.card.conversationId,
       );
       if (!mounted) return;
@@ -441,7 +441,7 @@ class _ConversationBodyState extends State<_ConversationBody> {
       'turns': turns.length,
       'last': turns.isEmpty ? '' : '${(turns.last as Map)['question'] ?? ''}',
     };
-    if (widget.card.passageAside && turns.isNotEmpty) {
+    if (widget.card.canvasAside && turns.isNotEmpty) {
       var question = '${(turns.first as Map)['question'] ?? ''}';
       // Older drafts embedded the source quotation before the question.
       final quote = _asideAnchor?.quote ?? '';
@@ -454,7 +454,7 @@ class _ConversationBodyState extends State<_ConversationBody> {
     if (mapEquals(owner._threadSummary[widget.card.id], summary)) return;
     owner._threadSummary[widget.card.id] = summary;
     owner._threadTick.value++;
-    if (widget.card.collapsed && widget.card.passageAside) {
+    if (widget.card.collapsed && widget.card.canvasAside) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || !widget.card.collapsed) return;
         owner._update(() {
@@ -480,7 +480,7 @@ class _ConversationBodyState extends State<_ConversationBody> {
       snapshot['revision'] = data!['revision'];
       try {
         final out = await owner.widget.api.saveStudyConversation(
-          owner.widget.ctl.lectureId,
+          owner.widget.apiWorkspace,
           widget.card.conversationId,
           snapshot,
         );
@@ -510,7 +510,7 @@ class _ConversationBodyState extends State<_ConversationBody> {
     try {
       final attachment = await snapshot.upload(
         owner.widget.api,
-        owner.widget.ctl.lectureId,
+        owner.widget.apiWorkspace,
       );
       if (!mounted) return;
       pendingSnapshots.remove(snapshot);
@@ -585,8 +585,17 @@ class _ConversationBodyState extends State<_ConversationBody> {
     bool repaired = false;
     setState(() => loading = true);
     try {
-      if (!await owner.flush())
-        throw FormatException(l10n.studyConversationUnsaved);
+      if (!await owner.flush()) {
+        if (mounted) {
+          setState(() {
+            error = owner._remotePending
+                ? l10n.studyConversationConflict
+                : l10n.studyConversationUnsaved;
+            preview = null;
+          });
+        }
+        return false;
+      }
       if (!mounted || owner.document == null) return false;
       final previous = query;
       final d = owner.document!;
@@ -608,7 +617,7 @@ class _ConversationBodyState extends State<_ConversationBody> {
         if (!await save() || !mounted) return true;
       }
       final out = await owner.widget.api.studyContext(
-        owner.widget.ctl.lectureId,
+        owner.widget.apiWorkspace,
         q,
       );
       if (mounted)
@@ -760,7 +769,19 @@ class _ConversationBodyState extends State<_ConversationBody> {
       if (mounted) setState(() => busy = false);
       return;
     }
-    if (sentAttachments.isEmpty && data!['allow_images'] == true) {
+    // The first ink question stores its approved crop on the turn. After a
+    // restart the in-memory preview is gone, but that same attachment is still
+    // available to the host, which verifies the current selection fingerprint.
+    final reuseInkSnapshot = sentAttachments.isEmpty &&
+        visuals.isEmpty &&
+        data!['allow_images'] == true &&
+        (preview!['sources'] as List).any((s) => s['kind'] == 'ink') &&
+        turns.takeWhile((t) => retry == null || t['id'] != retry['id']).any(
+          (t) => t['state'] == 'done' &&
+              t['task'] != 'propose_outline' &&
+              (t['attachments'] as List? ?? const []).isNotEmpty,
+        );
+    if (!reuseInkSnapshot && sentAttachments.isEmpty && data!['allow_images'] == true) {
       try {
         if (visuals.length > 2)
           throw FormatException(l10n.studySelectionImageLimit);
@@ -838,6 +859,7 @@ class _ConversationBodyState extends State<_ConversationBody> {
           'context_key': '',
           'state': 'preparing',
         };
+    turn.remove('error');
     turn['state'] = 'preparing';
     turn['attachments'] = sentAttachments;
     turn['context_scope'] = sentScope;
@@ -892,7 +914,7 @@ class _ConversationBodyState extends State<_ConversationBody> {
                 passage.objectId,
               );
       final out = await owner.widget.api.startCanvasRun({
-        'lecture_id': owner.widget.ctl.lectureId,
+        ...owner.widget.agentWorkspace,
         'conversation_id': widget.card.conversationId,
         'task': ?task,
         'turn_id': turn['id'],
@@ -910,7 +932,9 @@ class _ConversationBodyState extends State<_ConversationBody> {
         'selection': selection,
         'attachments': sentAttachments,
         'context_scope': sentScope,
-        'allow_images':
+        if (reuseInkSnapshot) 'history_images': 'same_selection',
+        if (data!['allow_images'] != true) 'history_images': 'off',
+        'allow_images': !reuseInkSnapshot &&
             sentAttachments.isEmpty && data!['allow_images'] == true,
         'visuals': sentAttachments.isEmpty && data!['allow_images'] == true
             ? visuals.values.toList()
@@ -1071,7 +1095,7 @@ class _ConversationBodyState extends State<_ConversationBody> {
         runId = null;
         setState(() {
           busy = false;
-          if (widget.card.passageAside && identical(turn, turns.lastOrNull)) {
+          if (widget.card.canvasAside && identical(turn, turns.lastOrNull)) {
             _asideAnswerVersion++;
           }
         });
@@ -1356,7 +1380,7 @@ class _ConversationBodyState extends State<_ConversationBody> {
       'objects': selected.take(12).toList(),
       'selection': {},
       'include_video': selected.contains('lecture'),
-      'video_ms': owner.widget.ctl.position.value.inMilliseconds,
+      'video_ms': owner.widget.playheadMs,
       'object_video_ms': {
         for (final id in selected)
           if (owner._localVideoTimes.containsKey(id))

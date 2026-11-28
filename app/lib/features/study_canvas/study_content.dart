@@ -18,6 +18,7 @@ class StudyAnchor {
     this.fingerprint = '',
     this.quote = '',
     this.region,
+    this.inkRegion,
     this.strokeIds = const [],
   });
   final String id,
@@ -31,6 +32,8 @@ class StudyAnchor {
       originalPath;
   final int page, start, end, timeStartMs, timeEndMs;
   final Rect? region;
+  /// Selected part of the linked strokes, normalized to their combined bounds.
+  final Rect? inkRegion;
   final List<String> strokeIds;
   Map<String, dynamic> json() => {
     'id': id,
@@ -49,10 +52,15 @@ class StudyAnchor {
     'quote': quote,
     if (region != null)
       'region': [region!.left, region!.top, region!.width, region!.height],
+    if (inkRegion case final r?) 'ink_region': [r.left, r.top, r.width, r.height],
     'stroke_ids': strokeIds,
   };
-  factory StudyAnchor.fromJson(Map m) {
-    final r = m['region'] as List?;
+  factory StudyAnchor.fromJson(Map m, {Rect? inkRegion}) {
+    Rect? readRect(dynamic value) => switch (value) {
+      [num x, num y, num w, num h] =>
+        Rect.fromLTWH(x.toDouble(), y.toDouble(), w.toDouble(), h.toDouble()),
+      _ => null,
+    };
     return StudyAnchor(
       id: '${m['id']}',
       objectId: '${m['object_id']}',
@@ -68,14 +76,8 @@ class StudyAnchor {
       timeEndMs: (m['time_end_ms'] as num? ?? 0).toInt(),
       fingerprint: '${m['fingerprint'] ?? ''}',
       quote: '${m['quote'] ?? ''}',
-      region: r == null
-          ? null
-          : Rect.fromLTWH(
-              (r[0] as num).toDouble(),
-              (r[1] as num).toDouble(),
-              (r[2] as num).toDouble(),
-              (r[3] as num).toDouble(),
-            ),
+      region: readRect(m['region']),
+      inkRegion: inkRegion ?? readRect(m['ink_region']),
       strokeIds: (m['stroke_ids'] as List? ?? []).cast<String>(),
     );
   }

@@ -19,7 +19,7 @@ extension _StudyStylus on StudyCanvasState {
     for (final pointer in _touchPointers) _pointers.remove(pointer);
     _touchPointers.clear();
     _readingContacts.clear();
-    if (_pdfPinching) _update(() => _pdfPinching = false);
+    _pinching.value = false;
     _cancelCardHold();
     _panCamera = null;
     _pinchDistance = _pinchZoom = null;

@@ -319,6 +319,9 @@ func (l *Library) StudyConversation(ctx context.Context, lecture, id string, nex
 	if next.ContextScope == "" {
 		next.ContextScope = "selected"
 	}
+	if InNotebook(ctx, lecture) && next.ContextScope != "selected" {
+		return old, ErrStudyInvalid
+	}
 	if next.ContextScope != "selected" && next.ContextScope != "course" {
 		return old, ErrStudyInvalid
 	}
@@ -438,6 +441,9 @@ func (l *Library) ImportStudyMaterial(ctx context.Context, lecture, rel string) 
 
 // Material references stay confined to the indexed course and never relocate large recordings.
 func (l *Library) StudyCourseSource(ctx context.Context, lecture, rel string) (*os.File, error) {
+	if InNotebook(ctx, lecture) {
+		return nil, ErrStudyInvalid
+	}
 	lec, e := l.Store.Lecture(ctx, lecture)
 	if e != nil {
 		return nil, e

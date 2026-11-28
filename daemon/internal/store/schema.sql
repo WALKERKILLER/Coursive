@@ -231,3 +231,11 @@ CREATE TABLE IF NOT EXISTS mirror_commits (
   token TEXT PRIMARY KEY,
   at    INTEGER NOT NULL
 );
+
+-- Explicit canvas visits are independent of playback position and background reads.
+CREATE TABLE IF NOT EXISTS canvas_visits (
+  kind TEXT NOT NULL CHECK(kind IN ('lecture','notebook')),
+  id TEXT NOT NULL,
+  opened_at INTEGER NOT NULL,
+  PRIMARY KEY(kind,id)
+);
