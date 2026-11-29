@@ -71,7 +71,7 @@ func (l *Library) openMirrorJournal(create bool) (*os.Root, error) {
 
 // A missing directory is an empty journal when create is false.
 func openMirrorJournalDirectory(root *os.Root, create bool) (*os.Root, error) {
-	before, err := root.Lstat(journalDir)
+	dir, err := openRootedDirectory(root, journalDir)
 	if errors.Is(err, os.ErrNotExist) {
 		if !create {
 			return nil, nil
@@ -79,27 +79,15 @@ func openMirrorJournalDirectory(root *os.Root, create bool) (*os.Root, error) {
 		if err := root.Mkdir(journalDir, 0o700); err != nil && !errors.Is(err, os.ErrExist) {
 			return nil, err
 		}
-		before, err = root.Lstat(journalDir)
+		dir, err = openRootedDirectory(root, journalDir)
+		if errors.Is(err, os.ErrNotExist) {
+			return nil, fileChanged(journalDir)
+		}
 	}
-	if err != nil {
-		return nil, err
-	}
-	if !before.IsDir() || before.Mode()&os.ModeSymlink != 0 {
+	if errors.Is(err, ErrStudyInvalid) {
 		return nil, fmt.Errorf("%w: invalid mirror journal directory", ErrStudyInvalid)
 	}
-	dir, err := root.OpenRoot(journalDir)
-	if errors.Is(err, os.ErrNotExist) {
-		return nil, fileChanged(journalDir)
-	}
-	if err != nil {
-		return nil, err
-	}
-	actual, err := dir.Stat(".")
-	if err != nil || !os.SameFile(before, actual) {
-		dir.Close()
-		return nil, fileChanged(journalDir)
-	}
-	return dir, nil
+	return dir, err
 }
 
 func checkJournalLeaf(dir *os.Root, name string) error {

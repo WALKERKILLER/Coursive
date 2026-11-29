@@ -578,19 +578,13 @@ func openExportRoot(vault, root string) (*os.Root, error) {
 			dir.Close()
 			return nil, err
 		}
-		fi, err := dir.Lstat(part)
-		if err != nil || !fi.IsDir() {
-			dir.Close()
+		next, err := openRootedDirectory(dir, part)
+		dir.Close()
+		if errors.Is(err, ErrStudyInvalid) || errors.Is(err, ErrStudyConflict) || errors.Is(err, os.ErrNotExist) {
 			return nil, changed
 		}
-		next, err := dir.OpenRoot(part)
-		dir.Close()
 		if err != nil {
 			return nil, err
-		}
-		if st, err := next.Stat("."); err != nil || !os.SameFile(fi, st) {
-			next.Close()
-			return nil, changed
 		}
 		dir = next
 	}

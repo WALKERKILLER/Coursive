@@ -130,6 +130,31 @@ func checkedLibraryDir(root *os.Root, rel string, create bool) error {
 	return nil
 }
 
+// openRootedDirectory retains the checked directory and rejects a link
+// even if its target is inside the parent root.
+func openRootedDirectory(root *os.Root, rel string) (*os.Root, error) {
+	before, err := root.Lstat(rel)
+	if err != nil {
+		return nil, err
+	}
+	if !before.IsDir() || before.Mode()&os.ModeSymlink != 0 {
+		return nil, ErrStudyInvalid
+	}
+	dir, err := root.OpenRoot(rel)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, fileChanged(rel)
+	}
+	if err != nil {
+		return nil, err
+	}
+	actual, err := dir.Stat(".")
+	if err != nil || !os.SameFile(before, actual) {
+		dir.Close()
+		return nil, fileChanged(rel)
+	}
+	return dir, nil
+}
+
 // openRootedRegularFile verifies that the opened handle matches the checked leaf.
 // The caller enforces any narrower directory policy.
 func openRootedRegularFile(root *os.Root, rel string) (*os.File, error) {
