@@ -11,8 +11,7 @@ import (
 // crash can tell whether a journaled file change belongs to committed index
 // state (library.recoverMirrors).
 
-// MirrorCommitsKept is how long tokens whose journal was lost are kept.
-const MirrorCommitsKept = 7 * 24 * time.Hour
+const orphanMirrorCommitRetention = 7 * 24 * time.Hour
 
 func markMirrorCommit(ctx context.Context, q querier, token string) error {
 	if token == "" {
@@ -29,9 +28,16 @@ func (s *Store) MirrorCommitted(ctx context.Context, token string) (bool, error)
 	return n > 0, err
 }
 
-// ForgetMirrorCommit drops token, and tokens older than MirrorCommitsKept.
+// ForgetMirrorCommit drops a token whose journal has been removed.
 func (s *Store) ForgetMirrorCommit(ctx context.Context, token string) error {
-	_, err := s.DB.ExecContext(ctx, `DELETE FROM mirror_commits WHERE token = ? OR at < ?`, token, time.Now().Add(-MirrorCommitsKept).Unix())
+	_, err := s.DB.ExecContext(ctx, `DELETE FROM mirror_commits WHERE token = ?`, token)
+	return err
+}
+
+// PruneOrphanMirrorCommits is safe after the library confirms its journal
+// directory is empty.
+func (s *Store) PruneOrphanMirrorCommits(ctx context.Context) error {
+	_, err := s.DB.ExecContext(ctx, `DELETE FROM mirror_commits WHERE at < ?`, time.Now().Add(-orphanMirrorCommitRetention).Unix())
 	return err
 }
 

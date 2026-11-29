@@ -298,3 +298,83 @@ func requireMirrorCommitFailure(t *testing.T, err error) {
 		t.Fatalf("expected the deferred constraint to reject commit, got %v", err)
 	}
 }
+
+func TestUnsettledCommittedJournalKeepsItsOldMarker(t *testing.T) {
+	ctx := context.Background()
+	l, st := openLib(t)
+	m := pendingActivity(t, l, 777)
+	if _, err := st.DB.Exec("INSERT INTO mirror_commits(token, at) VALUES(?, ?)", m.token(), time.Now().Add(-8*24*time.Hour).Unix()); err != nil {
+		t.Fatal(err)
+	}
+	path := l.Abs("activity.json")
+	committed, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A later write can finish while an earlier one awaits startup recovery.
+	if err := l.AddActivity(ctx, "", "2026-10-14", "read", "", "", 60, 0); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Open(l.Root, st); err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile(path)
+	if err != nil || string(got) != string(committed) {
+		t.Fatalf("committed file was rolled back: %q, %v", got, err)
+	}
+	if kept, err := st.MirrorCommitted(ctx, m.token()); err != nil || kept || journals(t, l) != 0 {
+		t.Fatalf("recovered journal or marker remains: %t, %v", kept, err)
+	}
+}
+
+func TestReopeningPrunesOldOrphanMarkersAfterRecovery(t *testing.T) {
+	ctx := context.Background()
+	l, st := openLib(t)
+	if _, err := st.DB.Exec("INSERT INTO mirror_commits(token, at) VALUES(?, ?), (?, ?)", "old", time.Now().Add(-8*24*time.Hour).Unix(), "recent", time.Now().Unix()); err != nil {
+		t.Fatal(err)
+	}
+	dir := l.Abs(journalDir)
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	broken := l.journalPath("unreadable")
+	if err := os.WriteFile(broken, []byte("{"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Open(l.Root, st); err != nil {
+		t.Fatal(err)
+	}
+	if kept, err := st.MirrorCommitted(ctx, "old"); err != nil || !kept {
+		t.Fatalf("pruned a marker before recovery succeeded: %t, %v", kept, err)
+	}
+	if err := os.Remove(broken); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Open(l.Root, st); err != nil {
+		t.Fatal(err)
+	}
+	for token, want := range map[string]bool{"old": false, "recent": true} {
+		if kept, err := st.MirrorCommitted(ctx, token); err != nil || kept != want {
+			t.Fatalf("marker %s remains=%t, want=%t, %v", token, kept, want, err)
+		}
+	}
+}
+
+func TestFailedJournalRemovalRetainsCommitMarker(t *testing.T) {
+	ctx := context.Background()
+	l, st := openLib(t)
+	const token = "committed"
+	if _, err := st.DB.Exec("INSERT INTO mirror_commits(token, at) VALUES(?, ?)", token, time.Now().Unix()); err != nil {
+		t.Fatal(err)
+	}
+	// A nonempty directory makes removal fail without filesystem-mode assumptions.
+	if err := os.MkdirAll(filepath.Join(l.journalPath(token), "child"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := l.settleMirror(ctx, journal{Token: token}, true); err == nil {
+		t.Fatal("cleanup unexpectedly succeeded")
+	}
+	if committed, err := st.MirrorCommitted(ctx, token); err != nil || !committed {
+		t.Fatalf("marker removed before its journal: %t, %v", committed, err)
+	}
+}

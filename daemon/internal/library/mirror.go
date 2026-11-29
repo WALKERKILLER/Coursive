@@ -50,9 +50,8 @@ type journal struct {
 
 // mirrorTx journals the file changes of one index transaction.
 type mirrorTx struct {
-	l      *Library
-	j      journal
-	failed bool // a restore failed: the journal stays for recovery
+	l *Library
+	j journal
 }
 
 func (l *Library) beginMirror() *mirrorTx { return &mirrorTx{l: l, j: journal{Token: NewID()}} }
@@ -193,18 +192,43 @@ func (m *mirrorTx) finish(ctx context.Context, err error) {
 		}
 		committed = ok
 	}
+	if err := m.l.settleMirror(ctx, m.j, committed); err != nil {
+		log.Printf("mirror %s: %v", m.token(), err)
+	}
+}
+
+// settleMirror is shared by normal completion and startup recovery. A token
+// recorded in SQLite proves that the published files belong to a commit.
+func (l *Library) settleMirror(ctx context.Context, j journal, committed bool) error {
 	if !committed {
-		for i := len(m.j.Entries) - 1; i >= 0; i-- {
-			if rerr := m.l.restoreEntry(m.j.Entries[i]); rerr != nil {
-				log.Printf("restore %s: %v", m.j.Entries[i].Path, rerr)
-				m.failed = true
+		var conflict, failure error
+		for i := len(j.Entries) - 1; i >= 0; i-- {
+			entry := j.Entries[i]
+			if err := l.restoreEntry(entry); err != nil {
+				if errors.Is(err, ErrStudyConflict) {
+					conflict = err
+					continue
+				}
+				failure = errors.Join(failure, fmt.Errorf("restore %s: %w", entry.Path, err))
 			}
 		}
-		if m.failed {
-			return
+		if failure != nil {
+			return failure
+		}
+		if conflict != nil {
+			owner := j.BatchID
+			if !courseBatchID.MatchString(owner) {
+				owner = j.Token
+			}
+			dir := l.Abs(journalDir)
+			if err := os.Rename(l.journalPath(j.Token), filepath.Join(dir, owner+".conflict")); err != nil {
+				return err
+			}
+			log.Printf("mirror journal %s: retained conflicting files: %v", j.Token, conflict)
+			return syncDir(dir)
 		}
 	}
-	m.l.dropJournal(ctx, m.j.Token)
+	return l.dropJournal(ctx, j.Token)
 }
 
 func (l *Library) restoreEntry(e journalEntry) error {
@@ -274,14 +298,27 @@ func (l *Library) restoreEntry(e journalEntry) error {
 	return filecommit.WriteFile(p, e.Old, 0644)
 }
 
-func (l *Library) dropJournal(ctx context.Context, token string) {
-	if err := os.Remove(l.journalPath(token)); err != nil && !errors.Is(err, os.ErrNotExist) {
-		log.Printf("journal %s: %v", token, err)
-		return
+func (l *Library) dropJournal(ctx context.Context, token string) error {
+	path := l.journalPath(token)
+	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
 	}
-	if err := l.Store.ForgetMirrorCommit(ctx, token); err != nil {
-		log.Printf("journal %s: %v", token, err)
+	if err := syncDir(filepath.Dir(path)); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
 	}
+	return l.Store.ForgetMirrorCommit(ctx, token)
+}
+
+// Called after startup recovery, under the same lock as journal publication.
+func (l *Library) pruneOrphanMirrorCommits(ctx context.Context) error {
+	entries, err := os.ReadDir(l.Abs(journalDir))
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	if len(entries) != 0 {
+		return nil
+	}
+	return l.Store.PruneOrphanMirrorCommits(ctx)
 }
 
 // recoverMirrors settles journals left by an interrupted write. The caller
@@ -315,31 +352,9 @@ func (l *Library) recoverMirrors(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		if !ok {
-			var conflict error
-			for i := len(j.Entries) - 1; i >= 0; i-- {
-				if err := l.restoreEntry(j.Entries[i]); err != nil {
-					if errors.Is(err, ErrStudyConflict) {
-						conflict = err
-						continue
-					}
-					return fmt.Errorf("restore %s: %w", j.Entries[i].Path, err)
-				}
-			}
-			if conflict != nil {
-				owner := j.BatchID
-				if !courseBatchID.MatchString(owner) {
-					owner = j.Token
-				}
-				if err := os.Rename(p, filepath.Join(dir, owner+".conflict")); err != nil {
-					return err
-				}
-				log.Printf("mirror journal %s: retained conflicting files: %v", j.Token, conflict)
-				continue
-			}
-			log.Printf("mirror journal %s: restored %d file(s) of an unfinished write", j.Token, len(j.Entries))
+		if err := l.settleMirror(ctx, j, ok); err != nil {
+			return fmt.Errorf("mirror journal %s: %w", j.Token, err)
 		}
-		l.dropJournal(ctx, j.Token)
 	}
 	return nil
 }

@@ -56,11 +56,16 @@ func Open(root string, st *store.Store) (*Library, error) {
 	l.mirrorMu.Lock()
 	if err := l.recoverMirrors(context.Background()); err != nil {
 		log.Printf("library: %v", err)
-	} else if dir, err := os.OpenRoot(root); err == nil {
-		if err := pruneCourseReceipts(dir, time.Now()); err != nil {
-			log.Printf("expire course receipts: %v", err)
+	} else {
+		if err := l.pruneOrphanMirrorCommits(context.Background()); err != nil {
+			log.Printf("prune mirror commits: %v", err)
 		}
-		dir.Close()
+		if dir, err := os.OpenRoot(root); err == nil {
+			if err := pruneCourseReceipts(dir, time.Now()); err != nil {
+				log.Printf("expire course receipts: %v", err)
+			}
+			dir.Close()
+		}
 	}
 	l.mirrorMu.Unlock()
 	if n, err := l.RepairTranscripts(context.Background()); err != nil {
