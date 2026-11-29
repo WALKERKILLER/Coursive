@@ -604,7 +604,9 @@ func putNote(ctx context.Context, q querier, n Note) error {
 	t := now()
 	_, err := q.ExecContext(ctx, `INSERT INTO notes(id,course_id,lecture_id,title,body,source,pinned,path,created_at,updated_at)
  VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET course_id=excluded.course_id,lecture_id=excluded.lecture_id,title=excluded.title,
- body=excluded.body,pinned=excluded.pinned,path=excluded.path,updated_at=excluded.updated_at`,
+ body=excluded.body,pinned=excluded.pinned,path=excluded.path,updated_at=excluded.updated_at
+ WHERE (notes.course_id,notes.lecture_id,notes.title,notes.body,notes.pinned,notes.path)
+    IS NOT (excluded.course_id,excluded.lecture_id,excluded.title,excluded.body,excluded.pinned,excluded.path)`,
 		n.ID, n.CourseID, n.LectureID, n.Title, n.Body, n.Source, n.Pinned, n.Path, t, t)
 	return err
 }

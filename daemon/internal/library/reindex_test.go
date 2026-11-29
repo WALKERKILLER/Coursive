@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
@@ -271,5 +272,54 @@ func TestReindexColdDuplicatePrecedenceAndNextRefresh(t *testing.T) {
 		if got, err := os.ReadFile(l.Abs(rel)); err != nil || !slices.Equal(got, want) {
 			t.Fatalf("reindex modified %q: %q, %v", rel, got, err)
 		}
+	}
+}
+
+func TestReindexDoesNotRecordAnUnchangedNoteAsEdited(t *testing.T) {
+	l, st := openLib(t)
+	ctx := context.Background()
+	n, err := l.SaveNote(ctx, store.Note{Title: "笔记", Body: "旧的搜索内容"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	past := now.AddDate(0, 0, -2).Unix()
+	if _, err := st.DB.Exec("UPDATE notes SET created_at=?,updated_at=? WHERE id=?", past, past, n.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.DB.Exec(`CREATE TABLE note_updates(n INTEGER NOT NULL);
+INSERT INTO note_updates VALUES(0);
+CREATE TRIGGER count_note_updates AFTER UPDATE ON notes BEGIN UPDATE note_updates SET n=n+1; END;`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := l.Reindex(ctx); err != nil {
+		t.Fatal(err)
+	}
+	var writes int
+	if err := st.DB.QueryRow("SELECT n FROM note_updates").Scan(&writes); err != nil || writes != 0 {
+		t.Errorf("an unchanged note caused %d updates: %v", writes, err)
+	}
+	day := now.Format("2006-01-02")
+	days, err := st.ActivityDays(ctx, day, day, "")
+	if err != nil || len(days) != 1 || days[0].NotesEdited != 0 {
+		t.Errorf("reindex counted as a note edit: %+v, %v", days, err)
+	}
+	read, err := os.ReadFile(l.Abs(n.Path))
+	if err != nil {
+		t.Fatal(err)
+	}
+	changed := strings.Replace(string(read), "旧的搜索内容", "新学到的内容", 1)
+	if err := os.WriteFile(l.Abs(n.Path), []byte(changed), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := l.Reindex(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if hits, err := st.Search(ctx, "新学到", "", 8); err != nil || len(hits) != 1 || hits[0].NoteID != n.ID {
+		t.Errorf("changed note did not update search: %+v, %v", hits, err)
+	}
+	days, err = st.ActivityDays(ctx, day, day, "")
+	if err != nil || len(days) != 1 || days[0].NotesEdited != 1 {
+		t.Errorf("a real disk edit was not recorded: %+v, %v", days, err)
 	}
 }
