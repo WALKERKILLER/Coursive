@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed
+Accepted
 Class: feature
 
 ## Context and Problem Statement
@@ -31,6 +31,9 @@ The course and recent-lecture entries open the lecture canvas. Opening a recordi
 
 ## Links
 
+- [Lecture study canvas contract](../specs/0019-lecture-study-canvas.md)
+- [Course lecture entry](../../app/lib/features/courses/course_page.dart)
+- [Home recent study entry](../../app/lib/features/home/home_page.dart)
 - [Native lecture canvas](0016-native-lecture-study-canvas.md)
 - [Independent canvas documents](0038-independent-canvas-documents.md)
 - [Desktop file drop API](https://pub.dev/packages/desktop_drop/versions/0.8.0)
