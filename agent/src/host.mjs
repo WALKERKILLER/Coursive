@@ -23,7 +23,8 @@ import { api } from "./daemon.mjs";
 import { fmtStamp, TASK_WRITES, TaskScheduler } from "./tasks.mjs";
 import { httpError, readJson, replyError } from "./http.mjs";
 import { entryFrom, UsageLedger } from "./usage.mjs";
-import { Bot, CONSOLIDATE_CALLS, CONSOLIDATE_PROMPT, CONSOLIDATE_TIMEOUT_MS, Consolidator, transcriptOf, turnsOf } from "./bot.mjs";
+import { Bot, CONSOLIDATE_CALLS, CONSOLIDATE_PROMPT, CONSOLIDATE_TIMEOUT_MS, Consolidator } from "./bot.mjs";
+import { turnsOf } from "./consolidation-input.mjs";
 import { MemoryStore, memoryTools, learningMemoryTool, courseMemoryPath } from "./memory.mjs";
 import { MEMORY_GROUP, OPERATE_GROUP, operationAct, operateTools, runOp, SETTINGS } from "./operate.mjs";
 import { COURSE_FILES_GROUP } from "./course-files.mjs";
@@ -840,7 +841,7 @@ route("GET", "/tasks/([^/]+)/runs", async (_req, [id]) => {
 
 /** Conversations with turns after their consolidation mark that the switches allow. */
 async function consolidationCandidates() {
-	const learn = bot.state.memory.learn_from_courses;
+	const learn = await bot.serial(() => bot.state.memory.learn_from_courses);
 	const week = Date.now() - 7 * 86_400_000;
 	const names = await courseNames();
 	const out = [];
@@ -851,8 +852,14 @@ async function consolidationCandidates() {
 		if (live.get(info.id)?.busy) continue;
 		const sm = sessions.open(info.path);
 		const messages = sm.getBranch().filter((e) => e.type === "message").map((e) => e.message);
-		const turns = turnsOf(messages).slice(bot.mark(info.id));
-		if (turns.length) out.push({ id: info.id, kind: k.kind, title: sessionTitle(info), course_id:k.course_id, course: k.course_id ? names.get(k.course_id) : undefined, turns });
+		const from = bot.mark(info.id);
+		const turns = turnsOf(messages).slice(from);
+		if (turns.length) {
+			out.push({
+				id: info.id, kind: k.kind, title: sessionTitle(info), course_id: k.course_id,
+				course: k.course_id ? names.get(k.course_id) : undefined, from, turns,
+			});
+		}
 	}
 	return out;
 }
@@ -909,21 +916,12 @@ async function consolidate(transcript, allowedCoursePath, evidenceSince) {
 	}
 }
 
-const consolidator = new Consolidator(bot, { candidates: consolidationCandidates, run:async (_text,convs)=>{
-	const result={changes:[],cost:0,summary:""};
-	const groups = new Map();
-	for (const conversation of convs) {
-		const path = conversation.kind === "course" ? courseMemoryPath(conversation.course_id) : "";
-		if (conversation.kind === "course" && !path) throw Error("课程记忆缺少课程编号");
-		if (!groups.has(path)) groups.set(path, []);
-		groups.get(path).push(conversation);
-	}
-	for(const [path,items] of groups) {
-		const current=await consolidate((path ? "只整理 "+path+"。先读取该文件，若不存在可以新建。\n" : "")+transcriptOf(items),path, Math.min(...items.flatMap(c=>c.turns.map(t=>t.at ?? 0))));
-		result.changes.push(...current.changes); result.cost+=current.cost; result.summary+=current.summary+" ";
-	}
-	return result;
-}, notify: botEvent });
+const consolidator = new Consolidator(bot, {
+	candidates: consolidationCandidates,
+	sessionExists: async (id) => Boolean(await sessions.find(id)),
+	run: consolidate,
+	notify: botEvent,
+});
 
 async function botView() {
 	await bot.fresh();
