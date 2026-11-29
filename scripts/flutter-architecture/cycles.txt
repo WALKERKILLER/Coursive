@@ -18,7 +18,6 @@ features/courses/course_page.dart -> features/assistant/assistant_panel.dart
 features/courses/course_page.dart -> features/library/notebooks.dart
 features/courses/course_page.dart -> features/player/player_page.dart
 features/courses/course_page.dart -> features/plugins/plugin_views.dart
-features/courseware/courseware.dart -> features/library/note_reader.dart
 features/library/note_reader.dart -> features/library/notebooks.dart
 features/library/note_reader.dart -> features/player/player_page.dart
 features/library/note_reader.dart -> features/plugins/plugin_views.dart
@@ -28,7 +27,6 @@ features/player/player_page.dart -> features/assistant/assistant_panel.dart
 features/player/player_page.dart -> features/library/notebooks.dart
 features/player/player_page.dart -> features/player/side_panel.dart
 features/player/player_page.dart -> features/study_canvas/study_canvas.dart
-features/player/side_panel.dart -> features/courseware/courseware.dart
 features/player/side_panel.dart -> features/library/note_reader.dart
 features/player/side_panel.dart -> features/player/player_page.dart
 features/player/side_panel.dart -> features/plugins/plugin_views.dart

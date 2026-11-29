@@ -265,6 +265,7 @@ class _MaterialsTabState extends State<_MaterialsTab>
                     lectureId: ctl.lectureId,
                     files: ctl.courseware,
                     onChanged: ctl.reloadCourseware,
+                    onRef: openRef,
                   ),
           ),
         ),

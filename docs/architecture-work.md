@@ -92,3 +92,7 @@ PluginGlyph, symbol lookup and image decoding now live together in the shared wi
 The note UPSERT leaves an existing row in place when its mutable fields match the incoming note. Reindex no longer changes the timestamp or triggers an FTS update on an unchanged file. The regression verifies that an unchanged note adds no learning activity and that an external Markdown edit still updates both search and the edit count.
 
 Quiz data has no dependency on feature pages. Practice explanations, plugin prompts and task history use a single assistant sheet whose body is supplied above the root navigator. The widget regression opens the sheet from a nested navigator and checks that dismissing it preserves the answered question. The lifetime remains scoped to the app, and the dependency gate records 46 cyclic edges, down from 51.
+
+The courseware feature owns the full-screen parsed Markdown reader and its loader. The inline note source uses the same loader. The player and note surfaces pass their reference opener to the reader, which supplies the active reader context. Opening a parsed file and seeking from a timestamp is covered through the file list, root route, HTTP fixture and existing reference router. The Flutter gate removes two cyclic edges (44 remain).
+
+The remaining player-to-note cycle includes a timestamp in a player-side note calling the parent page's cross-lecture seek. Separate in-place seeks from requests to open another lecture before moving broader source navigation out of the note reader.

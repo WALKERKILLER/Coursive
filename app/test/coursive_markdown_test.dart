@@ -1,7 +1,12 @@
 import 'dart:convert';
 
 import 'package:coursive/core/api.dart';
-import 'package:coursive/features/library/note_reader.dart';
+import 'package:coursive/core/app_state.dart';
+import 'package:coursive/core/daemon_service.dart';
+import 'package:coursive/core/models.dart';
+import 'package:coursive/features/courseware/courseware.dart';
+import 'package:coursive/features/courseware/courseware_reader.dart';
+import 'package:coursive/features/library/note_reader.dart' show openRef;
 import 'package:coursive/widgets/md_reader.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -10,7 +15,23 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:coursive/widgets/coursive_markdown.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:provider/provider.dart';
 import 'package:val_latex_flutter/val_latex_flutter.dart';
+
+class _CoursewareApp extends AppState {
+  _CoursewareApp() : super(DaemonService());
+  @override
+  final Api api = Api('http://localhost', 'synthetic');
+}
+
+class _CoursewarePlayer implements PlayerHandle {
+  @override
+  String get lectureId => 'L';
+  @override
+  int positionMs = 0;
+  @override
+  void seekTo(int ms) => positionMs = ms;
+}
 
 // Typical model-written note: inline and display math in paragraphs, lists
 // and tables, bare environments, padded dollars, timestamps, code.
@@ -109,6 +130,62 @@ void main() {
       );
     },
   );
+  testWidgets('a parsed file opens its reader and seeks to the referenced lecture time', (t) async {
+    final file = CoursewareFile({
+      'path': 'os/lecture.pdf',
+      'name': '原始课件.pdf',
+      'parse': {'state': 'done', 'md': 'os/lecture.md'},
+    });
+    await http.runWithClient(() async {
+      final app = _CoursewareApp();
+      final player = _CoursewarePlayer();
+      final playerHub = PlayerHub()..value = player;
+      addTearDown(() {
+        app.dispose();
+        playerHub.dispose();
+      });
+      await t.pumpWidget(MultiProvider(
+        providers: [
+          ChangeNotifierProvider<AppState>.value(value: app),
+          ChangeNotifierProvider.value(value: playerHub),
+        ],
+        child: MaterialApp(home: Scaffold(body: CoursewareList(
+          lectureId: 'L',
+          files: [file],
+          onChanged: () {},
+          onRef: openRef,
+        ))),
+      ));
+      await t.tap(find.text(file.name));
+      await t.pumpAndSettle();
+
+      final source = find.text('课堂时间', findRichText: true);
+      expect(source.hitTestable(), findsOneWidget);
+      await t.tap(source);
+      await t.pumpAndSettle();
+      expect(player.positionMs, 95000);
+
+      // The fake player has no route to reveal. The reader can still go back.
+      await t.pageBack();
+      await t.pumpAndSettle();
+      expect(source, findsNothing);
+      expect(find.text(file.name).hitTestable(), findsOneWidget);
+    }, () => MockClient((request) async {
+      if (request.url.path == '/api/lectures/L/courseware') {
+        return http.Response(
+          jsonEncode([file.j]),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+      expect(request.url.path, '/files/os/lecture.md');
+      return http.Response.bytes(
+        utf8.encode('[课堂时间](coursive://lecture/L?t=95)'),
+        200,
+      );
+    }));
+  });
+
   test('prepareMarkdown repairs math and links timestamps outside math and code', () {
     final out = prepareMarkdown(note);
     expect(out, contains('\$v = \\frac{dx}{dt}\$'));
