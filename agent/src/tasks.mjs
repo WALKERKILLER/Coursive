@@ -1,6 +1,7 @@
 // Scheduled assistant tasks (docs/specs/0003-scheduled-agent-tasks.md).
 // Tasks run only while the app (and so this host) is running.
 import { replaceFile } from "./atomic-file.mjs";
+import { createSerialQueue } from "./serial-queue.mjs";
 import { randomBytes } from "node:crypto";
 import { appendFile, chmod, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -142,6 +143,8 @@ export const fmtStamp = (ms) => {
  * at a time through `runner(task, signal) → {status, session_id, cost, summary}`.
  */
 export class TaskScheduler {
+	#change = createSerialQueue();
+
 	constructor(dir, runner, { now = () => new Date(), notify = () => {} } = {}) {
 		this.file = join(dir, "tasks.json");
 		this.runsFile = join(dir, "tasks-runs.jsonl");
@@ -151,7 +154,6 @@ export class TaskScheduler {
 		this.tasks = [];
 		this.queue = []; // {task_id, scheduled, manual}
 		this.running = null; // {task_id, run_id, ac, started}
-		this.unsaved = false; // handled times not yet written to tasks.json
 		this.runs = [];
 	}
 
@@ -174,8 +176,9 @@ export class TaskScheduler {
 		await keepPrivate(this.runsFile);
 	}
 
-	async save() {
-		await replaceFile(this.file, JSON.stringify({ schema: "coursive/tasks@1", tasks: this.tasks }, null, 1));
+	async #publish(tasks) {
+		await replaceFile(this.file, JSON.stringify({ schema: "coursive/tasks@1", tasks }, null, 1));
+		this.tasks = tasks;
 	}
 
 	get(id) {
@@ -196,34 +199,39 @@ export class TaskScheduler {
 		return this.tasks.map((t) => this.view(t));
 	}
 
-	async create(input) {
-		const t = validateTask(input);
-		// Times before creation never run.
-		t.handled = prevRun(t.schedule, this.now())?.getTime() ?? 0;
-		this.tasks.push(t);
-		await this.save();
-		return this.view(t);
+	create(input) {
+		return this.#change(async () => {
+			const t = validateTask(input);
+			// Times before creation never run.
+			t.handled = prevRun(t.schedule, this.now())?.getTime() ?? 0;
+			await this.#publish([...this.tasks, t]);
+			return this.view(t);
+		});
 	}
 
-	async update(id, input) {
-		const old = this.get(id);
-		const t = validateTask(input, old);
-		if (JSON.stringify(t.schedule) !== JSON.stringify(old.schedule)) t.handled = prevRun(t.schedule, this.now())?.getTime() ?? 0;
-		this.tasks[this.tasks.indexOf(old)] = t;
-		if (!t.enabled) this.cancel(id);
-		await this.save();
-		return this.view(t);
+	update(id, input) {
+		return this.#change(async () => {
+			const old = this.get(id);
+			const t = validateTask(input, old);
+			if (JSON.stringify(t.schedule) !== JSON.stringify(old.schedule)) {
+				t.handled = prevRun(t.schedule, this.now())?.getTime() ?? 0;
+			}
+			await this.#publish(this.tasks.map((task) => task.id === id ? t : task));
+			if (!t.enabled) this.#cancel(id);
+			return this.view(t);
+		});
 	}
 
-	async remove(id) {
-		this.get(id);
-		this.cancel(id);
-		this.tasks = this.tasks.filter((t) => t.id !== id);
-		await this.save();
+	remove(id) {
+		return this.#change(async () => {
+			this.get(id);
+			await this.#publish(this.tasks.filter((t) => t.id !== id));
+			this.#cancel(id);
+		});
 	}
 
 	/** Drops a pending run and aborts a running one. */
-	cancel(id) {
+	#cancel(id) {
 		this.queue = this.queue.filter((q) => q.task_id !== id);
 		if (this.running?.task_id === id) {
 			this.running.cancelled = true;
@@ -232,11 +240,17 @@ export class TaskScheduler {
 	}
 
 	runNow(id) {
-		const t = this.get(id);
-		if (this.running?.task_id === id || this.queue.some((q) => q.task_id === id)) throw Object.assign(new Error("这个任务已在运行或排队"), { status: 409 });
-		this.queue.push({ task_id: t.id, scheduled: this.now().getTime(), manual: true });
-		this.pump();
-		return this.view(t);
+		return this.#change(() => {
+			const t = this.get(id);
+			if (this.#hasActiveRun(id)) throw Object.assign(new Error("这个任务已在运行或排队"), { status: 409 });
+			this.queue.push({ task_id: t.id, scheduled: this.now().getTime(), manual: true });
+			this.#pump();
+			return this.view(t);
+		});
+	}
+
+	#hasActiveRun(id) {
+		return this.running?.task_id === id || this.queue.some((q) => q.task_id === id);
 	}
 
 	runsOf(id) {
@@ -257,41 +271,46 @@ export class TaskScheduler {
 	}
 
 	/** Checks for due tasks; called every 30 s. */
-	async tick() {
-		const now = this.now();
-		const skipped = [];
-		for (const t of this.tasks) {
-			if (this.running?.task_id === t.id || this.queue.some((q) => q.task_id === t.id)) continue;
-			const d = due(t, now);
-			if (!d) continue;
-			t.handled = d.scheduled;
-			this.unsaved = true;
-			if (d.action === "run") {
-				this.queue.push({ task_id: t.id, scheduled: d.scheduled });
-			} else {
-				skipped.push({ task_id: t.id, name: t.name, run_id: newRunId(), started: now.getTime(), finished: now.getTime(), status: "skipped", cost: 0, summary: `错过了 ${fmtStamp(d.scheduled)} 的运行（应用当时未运行）` });
+	tick() {
+		return this.#change(async () => {
+			const now = this.now();
+			const queued = [];
+			const skipped = [];
+			const tasks = this.tasks.map((task) => {
+				if (this.#hasActiveRun(task.id)) return task;
+				const decision = due(task, now);
+				if (!decision) return task;
+				const { action, scheduled } = decision;
+				if (action === "run") {
+					queued.push({ task_id: task.id, scheduled });
+				} else {
+					skipped.push({
+						task_id: task.id, name: task.name, run_id: newRunId(),
+						started: now.getTime(), finished: now.getTime(), status: "skipped", cost: 0,
+						summary: `错过了 ${fmtStamp(scheduled)} 的运行（应用当时未运行）`,
+					});
+				}
+				return { ...task, handled: scheduled };
+			});
+			try {
+				// Publish handled times before admitting new work. A failed
+				// commit leaves these slots eligible on the next check.
+				if (queued.length || skipped.length) await this.#publish(tasks);
+				this.queue.push(...queued);
+				for (const rec of skipped) {
+					await this.record(rec).catch((e) => console.error(`skipped run not recorded: ${e?.message ?? e}`));
+				}
+			} finally {
+				this.#pump();
 			}
-		}
-		try {
-			// Handled times first: a slot must not be handled again after a
-			// restart. A failed save is retried on the next tick.
-			if (this.unsaved) {
-				await this.save();
-				this.unsaved = false;
-			}
-		} finally {
-			for (const rec of skipped) {
-				await this.record(rec).catch((e) => console.error(`skipped run not recorded: ${e?.message ?? e}`));
-			}
-			this.pump();
-		}
+		});
 	}
 
-	pump() {
+	#pump() {
 		if (this.running || !this.queue.length) return;
 		const q = this.queue.shift();
 		const task = this.tasks.find((t) => t.id === q.task_id);
-		if (!task) return this.pump();
+		if (!task) return this.#pump();
 		const run = { task_id: task.id, run_id: newRunId(), started: this.now().getTime(), ac: new AbortController() };
 		this.running = run;
 		this.notify({ phase: "started", task_id: task.id, name: task.name, run_id: run.run_id });
@@ -321,9 +340,11 @@ export class TaskScheduler {
 				console.error(`task run not recorded: ${e?.message ?? e}`);
 			} finally {
 				// A failed write must not leave the queue stuck behind this run.
-				this.running = null;
-				this.notify({ phase: "finished", ...rec });
-				this.pump();
+				await this.#change(() => {
+					this.running = null;
+					this.notify({ phase: "finished", ...rec });
+					this.#pump();
+				});
 			}
 		})();
 	}

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rename, rm, rmdir, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -116,10 +116,10 @@ test("scheduler runs due tasks one at a time and records history", async () => {
 		assert.deepEqual(events.filter((e) => e.phase === "finished").map((e) => e.name), ["每晚复盘", "贵"]);
 
 		// Disabling a running task aborts it.
-		s.runNow(a.id);
+		await s.runNow(a.id);
 		await until(() => gates.length === 1);
 		await s.update(a.id, { enabled: false });
-		await until(() => s.runsOf(a.id).length === 2);
+		await until(() => s.running === null && s.runsOf(a.id).length === 2);
 		assert.equal(s.runsOf(a.id)[0].status, "aborted");
 
 		// Missed beyond the window: recorded as skipped, not run.
@@ -157,8 +157,8 @@ test("existing files become private and a failed history write does not stall th
 		const b = await s.create({ name: "乙", prompt: "p", schedule: daily });
 		// A directory where the history file goes makes every append fail.
 		await mkdir(join(dir, "tasks-runs.jsonl"));
-		s.runNow(a.id);
-		s.runNow(b.id);
+		await s.runNow(a.id);
+		await s.runNow(b.id);
 		await until(() => s.running === null && s.queue.length === 0 && s.runs.length === 2);
 		assert.deepEqual(s.runs.map((r) => r.name), ["甲", "乙"]);
 	} finally {
@@ -202,4 +202,125 @@ test("overlapping creates survive a host restart in submission order", async (t)
 	const restarted = new TaskScheduler(dir);
 	await restarted.load();
 	assert.deepEqual(restarted.list().map(task => task.name), names);
+});
+
+async function obstructTaskFile(scheduler) {
+	const previous = scheduler.file + ".previous";
+	await rename(scheduler.file, previous);
+	await mkdir(scheduler.file);
+	return async () => {
+		await rmdir(scheduler.file);
+		await rename(previous, scheduler.file);
+	};
+}
+
+test("a rejected task edit stays out of memory and later snapshots", async (t) => {
+	const dir = await mkdtemp(join(tmpdir(), "tasks-"));
+	t.after(() => rm(dir, { recursive: true, force: true }));
+	const s = new TaskScheduler(dir);
+	const task = await s.create({ name: "original", prompt: "review", schedule: daily });
+	const previous = await readFile(s.file);
+	const restore = await obstructTaskFile(s);
+	try {
+		await assert.rejects(s.create({ name: "rejected", prompt: "review", schedule: daily }));
+		await assert.rejects(s.update(task.id, { name: "unsaved" }));
+		assert.deepEqual(s.list().map((row) => row.name), ["original"]);
+	} finally {
+		await restore();
+	}
+	assert.deepEqual(await readFile(s.file), previous);
+	await Promise.all([
+		s.update(task.id, { name: "committed" }),
+		s.update(task.id, { budget_usd: 1 }),
+		s.create({ name: "second", prompt: "review", schedule: daily }),
+	]);
+	const reopened = new TaskScheduler(dir);
+	await reopened.load();
+	assert.deepEqual(reopened.list().map((row) => [row.name, row.budget_usd]), [["committed", 1], ["second", 0.2]]);
+});
+
+test("a failed disable or delete leaves running and queued tasks alone", async (t) => {
+	const dir = await mkdtemp(join(tmpdir(), "tasks-"));
+	const signals = [];
+	let finish;
+	const held = new Promise((resolve) => { finish = resolve; });
+	const s = new TaskScheduler(dir, async (task, signal) => {
+		signals.push({ name: task.name, signal });
+		await Promise.race([held, new Promise((resolve) => signal.addEventListener("abort", resolve, { once: true }))]);
+		return {};
+	});
+	t.after(async () => {
+		finish();
+		await until(() => s.running === null);
+		await rm(dir, { recursive: true, force: true });
+	});
+	const active = await s.create({ name: "active", prompt: "review", schedule: daily });
+	const queued = await s.create({ name: "queued", prompt: "review", schedule: daily });
+	await s.runNow(active.id);
+	await s.runNow(queued.id);
+	const restore = await obstructTaskFile(s);
+	try {
+		await assert.rejects(s.update(active.id, { enabled: false }));
+		await assert.rejects(s.remove(queued.id));
+		assert.equal(signals[0].signal.aborted, false);
+		assert.deepEqual(s.list().map((row) => [row.enabled, row.state]), [[true, "running"], [true, "queued"]]);
+	} finally {
+		await restore();
+	}
+	await s.update(active.id, { enabled: false });
+	assert.equal(signals[0].signal.aborted, true);
+	await until(() => s.view(s.get(queued.id)).state === "running");
+	assert.deepEqual(signals.map(({ name }) => name), ["active", "queued"]);
+});
+
+test("scheduled runs wait for a published handled time and do not repeat after restart", async (t) => {
+	const dir = await mkdtemp(join(tmpdir(), "tasks-"));
+	let now = D("2026-10-14T08:00");
+	const ran = [];
+	let finish;
+	const held = new Promise((resolve) => { finish = resolve; });
+	const make = () => new TaskScheduler(dir, async (task) => {
+		ran.push(task.name);
+		await held;
+		return {};
+	}, { now: () => now });
+	const s = make();
+	t.after(async () => {
+		finish();
+		await until(() => s.running === null);
+		await rm(dir, { recursive: true, force: true });
+	});
+	const dueTask = await s.create({ name: "due", prompt: "review", schedule: daily });
+	const missed = await s.create({
+		name: "missed", prompt: "review", schedule: { type: "daily", time: "09:00" }, catch_up: false,
+	});
+	now = D("2026-10-14T21:30");
+	const restore = await obstructTaskFile(s);
+	try {
+		await assert.rejects(s.tick());
+		assert.deepEqual(ran, []);
+		assert.deepEqual(s.allRuns(), []);
+		assert.ok(due(s.get(dueTask.id), now));
+		assert.ok(due(s.get(missed.id), now));
+	} finally {
+		await restore();
+	}
+
+	const restarted = make();
+	await restarted.load();
+	assert.ok(due(restarted.get(dueTask.id), now));
+	assert.ok(due(restarted.get(missed.id), now));
+
+	const tick = s.tick();
+	const manual = assert.rejects(Promise.resolve().then(() => s.runNow(dueTask.id)), { status: 409 });
+	await Promise.all([tick, manual]);
+	assert.deepEqual(ran, ["due"]);
+	assert.equal(s.runsOf(missed.id)[0].status, "skipped");
+	finish();
+	await until(() => s.running === null);
+
+	await restarted.load();
+	await restarted.tick();
+	assert.deepEqual(ran, ["due"]);
+	assert.equal(restarted.runsOf(missed.id).length, 1);
 });
