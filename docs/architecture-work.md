@@ -99,4 +99,6 @@ Study links resolve through the [app-scoped reference dispatcher](decisions/0051
 
 [Study reference values](../app/lib/core/study_reference.dart) parse both URI schemes without a Flutter dependency. The Markdown renderer and system deep links use the same parser. The system handler keeps its destination allowlist and playback policy. Contract tests cover invalid and zero times, verified excerpts, encoded IDs and method-channel dispatch before and after the root is ready.
 
-The remaining application cycle includes the shell assistant, player, courses, activity and canvas composition. Review where those features construct each other's pages, starting with the player and course entrances into the assistant.
+The app supplies one assistant view per placement. The shell, full-screen route, player and sheet select from the same three placements. The responsive opener and course-session action live in the presentation module. A widget test opens a course assistant from a nested navigator at 839 dp and checks the dock transition at 840 dp with the same course session. The dependency gate drops from 18 to six cyclic edges.
+
+The four remaining application edges connect the player, notebooks and canvas. A canvas fallback opens the full recording after passing playback ownership and route checks. Keep those checks on the canvas side when moving the page construction to the app root.

@@ -13,7 +13,7 @@ import '../../theme/tokens.dart';
 import '../../widgets/course_visuals.dart';
 import '../../widgets/report_screen.dart';
 import '../../widgets/states.dart';
-import '../assistant/assistant_panel.dart';
+import '../assistant/assistant_presentation.dart';
 import '../player/player_page.dart';
 import '../lms/lms_course.dart';
 import '../library/notebooks.dart';

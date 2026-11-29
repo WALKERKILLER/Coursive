@@ -8,7 +8,7 @@ import '../../core/format.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/states.dart';
 import 'assistant_controller.dart';
-import 'assistant_sheet.dart';
+import 'assistant_presentation.dart';
 import 'task_inbox.dart';
 import '../../l10n/l10n.dart';
 

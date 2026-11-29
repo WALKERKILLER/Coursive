@@ -37,6 +37,7 @@ import 'thinking_control.dart';
 import '../settings/provider_presets.dart';
 import '../usage/usage_page.dart';
 import 'assistant_controller.dart';
+import 'assistant_presentation.dart';
 import 'bot_avatar.dart';
 import 'bot_ops.dart';
 import 'bot_page.dart';
@@ -95,33 +96,12 @@ final _toolLabels = {
   'memory_delete': (l10n.toolForget, Icons.auto_delete_outlined),
 };
 
-/// Opens the assistant: docks it on wide windows, full screen on phones.
-void openAssistantPanel(BuildContext context) {
-  if (context.sizeClass.index >= SizeClass.expanded.index) {
-    context.read<UiPrefs>().update((p) => p.assistantDocked = true);
-    return;
-  }
-  Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(
-    fullscreenDialog: true,
-    builder: (_) => const Scaffold(body: SafeArea(child: AssistantPanel(docked: false))),
-  ));
-}
-
-/// Opens a course's agent in the assistant (the course page's 课程助手).
-Future<void> openCourseAssistant(BuildContext context, String courseId, String title) async {
-  final a = context.read<AssistantController>();
-  openAssistantPanel(context);
-  await a.openCourseAgent(courseId, title);
-}
-
 /// Resident assistant: docked beside the shell on wide windows, full screen on
 /// phones, and as a tab inside the player.
 class AssistantPanel extends StatefulWidget {
-  const AssistantPanel({super.key, required this.docked, this.embedded = false});
-  final bool docked;
+  const AssistantPanel(this.placement, {super.key});
 
-  /// Inside another surface (player tab): no close/undock controls.
-  final bool embedded;
+  final AssistantPlacement placement;
 
   @override
   State<AssistantPanel> createState() => _AssistantPanelState();
@@ -141,7 +121,7 @@ class _AssistantPanelState extends State<AssistantPanel> {
     final assistant = context.read<AssistantController>();
     _focus.addListener(() => assistant.setComposerFocused(_focus.hasFocus));
     // A full-screen panel steps aside when the bot opens a tab behind it.
-    if (!widget.docked && !widget.embedded) {
+    if (widget.placement == AssistantPlacement.fullscreen) {
       _ops = assistant.appOps.listen((op) {
         const tabs = {'home', 'courses', 'course', 'note', 'schedule', 'downloads', 'library', 'tasks', 'plugins', 'settings'};
         if (!mounted || op['op'] != 'open' || !tabs.contains(op['target'])) return;
@@ -194,7 +174,7 @@ class _AssistantPanelState extends State<AssistantPanel> {
     final secs = (act['seconds'] as num?)?.toInt();
     final root = Navigator.of(context, rootNavigator: true);
     void leaveFullscreenPanel() {
-      if (!widget.docked && !widget.embedded) Navigator.of(context).maybePop();
+      if (widget.placement == AssistantPlacement.fullscreen) Navigator.of(context).maybePop();
     }
 
     switch (act['kind']) {
@@ -222,20 +202,20 @@ class _AssistantPanelState extends State<AssistantPanel> {
       case 'open_course':
         if (courseId.isEmpty) return showSnack(context, l10n.botNoCourse);
         leaveFullscreenPanel();
-        if (widget.embedded) root.maybePop();
+        if (widget.placement == AssistantPlacement.embedded) root.maybePop();
         ShellNav.push(Tabs.courses, CoursePage(courseId: courseId));
       case 'open_note':
         final id = '${act['note_id'] ?? ''}';
         if (id.isEmpty) return showSnack(context, l10n.botNoNote);
         leaveFullscreenPanel();
-        if (widget.embedded) root.maybePop();
+        if (widget.placement == AssistantPlacement.embedded) root.maybePop();
         ShellNav.push(Tabs.library, NotePage(noteId: id));
       case 'download':
         if (lectureId.isEmpty) return showSnack(context, l10n.botNoDownload);
         showDownloadSheet(context, [lectureId], kinds: [for (final k in (act['kinds'] as List?) ?? const []) '$k']);
       case 'open_schedule':
         leaveFullscreenPanel();
-        if (widget.embedded) root.maybePop();
+        if (widget.placement == AssistantPlacement.embedded) root.maybePop();
         ShellNav.goTo(Tabs.schedule);
       default:
         showSnack(context, l10n.botUnsupported);
@@ -313,18 +293,18 @@ class _AssistantPanelState extends State<AssistantPanel> {
             ),
           ),
           if (!isBot) IconButton(tooltip: l10n.chatNewSession, onPressed: a.busy ? null : a.newChat, icon: const Icon(Icons.add_comment_outlined)),
-          if (!widget.embedded)
-          IconButton(
-            tooltip: widget.docked ? l10n.commonCollapse : l10n.commonClose,
-            onPressed: () {
-              if (widget.docked) {
-                context.read<UiPrefs>().update((p) => p.assistantDocked = false);
-              } else {
-                Navigator.of(context).maybePop();
-              }
-            },
-            icon: Icon(widget.docked ? Icons.last_page_rounded : Icons.close_rounded, color: cs.onSurfaceVariant),
-          ),
+          if (widget.placement != AssistantPlacement.embedded)
+            IconButton(
+              tooltip: widget.placement == AssistantPlacement.docked ? l10n.commonCollapse : l10n.commonClose,
+              onPressed: () {
+                if (widget.placement == AssistantPlacement.docked) {
+                  context.read<UiPrefs>().update((p) => p.assistantDocked = false);
+                } else {
+                  Navigator.of(context).maybePop();
+                }
+              },
+              icon: Icon(widget.placement == AssistantPlacement.docked ? Icons.last_page_rounded : Icons.close_rounded, color: cs.onSurfaceVariant),
+            ),
         ]),
         const SizedBox(height: Space.xs),
         Row(children: [

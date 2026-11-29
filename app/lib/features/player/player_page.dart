@@ -14,7 +14,7 @@ import '../../theme/tokens.dart';
 import '../../widgets/report_screen.dart';
 import '../../widgets/states.dart';
 import '../assistant/assistant_controller.dart';
-import '../assistant/assistant_panel.dart';
+import '../assistant/assistant_presentation.dart';
 import 'lecture_player.dart';
 import 'player_view.dart';
 import 'side_panel.dart';
@@ -412,7 +412,7 @@ class _PlayerPageState extends State<PlayerPage> {
             ctl: ctl,
             onAsk: _ask,
             onStudy: () { if (_canvasMode) { _canvas.currentState?.returnFromSource(); _canvas.currentState?.openLesson(); } else { setState(() { _startLesson=true; _canvasMode=true; }); } },
-            assistant: const AssistantPanel(docked: true, embedded: true),
+            assistant: buildAssistantView(context, AssistantPlacement.embedded),
           );
           if (_canvasMode) {
             body = StudyCanvasSurface(

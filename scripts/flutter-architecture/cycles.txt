@@ -1,16 +1,4 @@
-features/activity/activity_page.dart -> features/courses/course_page.dart
-features/activity/activity_page.dart -> features/player/player_page.dart
-features/assistant/assistant_panel.dart -> features/assistant/bot_ops.dart
-features/assistant/assistant_panel.dart -> features/courses/course_page.dart
-features/assistant/assistant_panel.dart -> features/player/player_page.dart
-features/assistant/bot_ops.dart -> features/activity/activity_page.dart
-features/assistant/bot_ops.dart -> features/courses/course_page.dart
-features/assistant/bot_ops.dart -> features/player/player_page.dart
-features/courses/course_page.dart -> features/assistant/assistant_panel.dart
-features/courses/course_page.dart -> features/library/notebooks.dart
-features/courses/course_page.dart -> features/player/player_page.dart
 features/library/notebooks.dart -> features/study_canvas/study_canvas.dart
-features/player/player_page.dart -> features/assistant/assistant_panel.dart
 features/player/player_page.dart -> features/library/notebooks.dart
 features/player/player_page.dart -> features/study_canvas/study_canvas.dart
 features/study_canvas/study_canvas.dart -> features/player/player_page.dart

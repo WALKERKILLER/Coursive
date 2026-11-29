@@ -9,7 +9,7 @@ import 'core/models.dart';
 import 'core/shell_navigation.dart';
 import 'core/plugins.dart';
 import 'features/assistant/assistant_controller.dart';
-import 'features/assistant/assistant_panel.dart';
+import 'features/assistant/assistant_presentation.dart';
 import 'features/assistant/bot_avatar.dart';
 import 'features/assistant/bot_ops.dart';
 import 'features/assistant/task_inbox.dart';
@@ -418,7 +418,7 @@ class _AppShellState extends State<AppShell> {
                         borderRadius: BorderRadius.circular(Corners.xl),
                         child: ColoredBox(
                           color: cs.surfaceContainerLow,
-                          child: const AssistantPanel(docked: true),
+                          child: buildAssistantView(context, AssistantPlacement.docked),
                         ),
                       ),
                     ),

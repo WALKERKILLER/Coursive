@@ -13,7 +13,7 @@ import '../../core/study_reference.dart';
 import '../../widgets/coursive_markdown.dart';
 import '../../widgets/states.dart';
 import '../../core/reference_navigation.dart';
-import '../assistant/assistant_sheet.dart';
+import '../assistant/assistant_presentation.dart';
 import 'quiz_models.dart';
 import '../../l10n/l10n.dart';
 

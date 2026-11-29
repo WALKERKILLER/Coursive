@@ -5,7 +5,7 @@ import 'package:coursive/core/api.dart';
 import 'package:coursive/core/app_state.dart';
 import 'package:coursive/core/daemon_service.dart';
 import 'package:coursive/features/assistant/assistant_controller.dart';
-import 'package:coursive/features/assistant/assistant_sheet.dart';
+import 'package:coursive/features/assistant/assistant_presentation.dart';
 import 'package:coursive/features/practice/practice_page.dart';
 import 'package:coursive/theme/prefs.dart';
 import 'package:provider/provider.dart';
@@ -162,13 +162,14 @@ void main() {
           ],
           child: MaterialApp(
             navigatorKey: root,
-            builder: (_, child) => Provider.value(
-              value: AssistantSheet(
-                (context) => TextButton(
+            builder: (_, child) => Provider<AssistantViewBuilder>.value(
+              value: (placement) {
+                expect(placement, AssistantPlacement.embedded);
+                return Builder(builder: (context) => TextButton(
                   onPressed: () => Navigator.of(context).pop(),
                   child: const Text('关闭助手'),
-                ),
-              ),
+                ));
+              },
               child: child!,
             ),
             home: Navigator(
