@@ -44,13 +44,21 @@ func (s *Store) CommitCourseFiles(ctx context.Context, token string, assets []Co
 }
 
 func (s *Store) CoursewareAlias(ctx context.Context, previous string) (Asset, error) {
-	var a Asset
-	var meta string
-	err := s.DB.QueryRowContext(ctx, `SELECT lecture_id,kind,path,bytes,created_at,meta_json FROM assets
+	return scanAsset(s.DB.QueryRowContext(ctx, `SELECT lecture_id,kind,path,bytes,created_at,meta_json FROM assets
 	WHERE kind='courseware' AND json_valid(meta_json) AND EXISTS (
 	  SELECT 1 FROM json_each(meta_json,'$.previous_paths') WHERE value=?
-	) ORDER BY path LIMIT 1`, previous).
-		Scan(&a.LectureID, &a.Kind, &a.Path, &a.Bytes, &a.CreatedAt, &meta)
+	) ORDER BY path LIMIT 1`, previous))
+}
+
+func (s *Store) CoursewareAt(ctx context.Context, lecture, path string) (Asset, error) {
+	return scanAsset(s.DB.QueryRowContext(ctx, `SELECT lecture_id,kind,path,bytes,created_at,meta_json FROM assets
+	WHERE kind='courseware' AND lecture_id=? AND path=?`, lecture, path))
+}
+
+func scanAsset(row interface{ Scan(...any) error }) (Asset, error) {
+	var a Asset
+	var meta string
+	err := row.Scan(&a.LectureID, &a.Kind, &a.Path, &a.Bytes, &a.CreatedAt, &meta)
 	a.Meta = []byte(meta)
 	return a, err
 }

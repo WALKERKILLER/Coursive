@@ -135,6 +135,16 @@ type Request struct {
 	Dest   string
 	// Refresh returns a freshly signed URL when the old one is rejected.
 	Refresh func(ctx context.Context) (string, error)
+	// Publish receives the completed part or a cached destination. It owns
+	// publication to Dest. A failure retains the part and its checkpoint.
+	Publish func(readyPath string) error
+}
+
+func (r Request) publish(part string) error {
+	if r.Publish != nil {
+		return r.Publish(part)
+	}
+	return os.Rename(part, r.Dest)
 }
 
 type Progress struct {
@@ -179,7 +189,12 @@ func (s statusErr) Unwrap() error { return errStatus }
 // Fetch downloads req.URL to req.Dest, resuming an earlier partial download.
 func (e *Engine) Fetch(ctx context.Context, req Request, onProgress func(Progress)) error {
 	if fi, err := os.Stat(req.Dest); err == nil && fi.Size() > 0 {
-		if _, err := os.Stat(req.Dest + ".part.json"); errors.Is(err, os.ErrNotExist) {
+		if _, err := os.Stat(req.Dest + ".part.json"); req.Publish != nil || errors.Is(err, os.ErrNotExist) {
+			if req.Publish != nil {
+				if err := req.Publish(req.Dest); err != nil {
+					return err
+				}
+			}
 			if onProgress != nil {
 				onProgress(Progress{Done: fi.Size(), Total: fi.Size()})
 			}
@@ -275,7 +290,7 @@ func (e *Engine) Fetch(ctx context.Context, req Request, onProgress func(Progres
 	if syncErr != nil {
 		return syncErr
 	}
-	if err := os.Rename(part, req.Dest); err != nil {
+	if err := req.publish(part); err != nil {
 		return err
 	}
 	os.Remove(part + ".json")
@@ -599,6 +614,9 @@ func (j *job) single(ctx context.Context, onProgress func(Progress)) error {
 	j.e.bufs.Put(bp)
 	cancel()
 	<-tickDone
+	if err == nil && j.req.Publish != nil {
+		err = f.Sync()
+	}
 	if cerr := f.Close(); err == nil {
 		err = cerr
 	}
@@ -606,7 +624,7 @@ func (j *job) single(ctx context.Context, onProgress func(Progress)) error {
 		os.Remove(part)
 		return err
 	}
-	return os.Rename(part, j.req.Dest)
+	return j.req.publish(part)
 }
 
 type writerFunc func([]byte) (int, error)

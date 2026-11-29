@@ -307,23 +307,31 @@ func (l *Library) courseFileManifests(ctx context.Context, root *os.Root, course
 // FormerCourseware accepts an old path only while it still belongs to the
 // course which owns the current indexed file.
 func (l *Library) FormerCourseware(ctx context.Context, old string) (store.Asset, bool) {
+	a, err := l.formerCourseware(ctx, old)
+	return a, err == nil
+}
+
+func (l *Library) formerCourseware(ctx context.Context, old string) (store.Asset, error) {
 	if !strings.HasPrefix(old, "courses/") || path.Clean(old) != old || strings.Contains(old, "\\") {
-		return store.Asset{}, false
+		return store.Asset{}, ErrStudyInvalid
 	}
 	a, err := l.Store.CoursewareAlias(ctx, old)
 	if err != nil {
-		return store.Asset{}, false
+		return store.Asset{}, err
 	}
 	lec, err := l.Store.Lecture(ctx, a.LectureID)
 	if err != nil {
-		return store.Asset{}, false
+		return store.Asset{}, err
 	}
 	c, err := l.Store.Course(ctx, lec.CourseID)
-	if err != nil || !hasCleanCoursePath(c, old) || !hasCleanCoursePath(c, a.Path) ||
-		!strings.HasPrefix(a.Path, lec.Dir+"/courseware/") || a.Path == old {
-		return store.Asset{}, false
+	if err != nil {
+		return store.Asset{}, err
 	}
-	return a, true
+	if !hasCleanCoursePath(c, old) || !hasCleanCoursePath(c, a.Path) ||
+		!strings.HasPrefix(a.Path, lec.Dir+"/courseware/") || a.Path == old {
+		return store.Asset{}, ErrStudyInvalid
+	}
+	return a, nil
 }
 
 func (l *Library) currentCoursewarePath(ctx context.Context, rel string) string {

@@ -39,6 +39,7 @@ type Library struct {
 	// mirrorMu serializes mirrored writes, recovery and Reindex (mirror.go).
 	mirrorMu             sync.Mutex
 	pendingCourseBatches map[string]courseFileReceipt // protected by mirrorMu
+	coursewareDownloads  map[string]struct{}          // reserved destinations, protected by mirrorMu
 
 	// exportMu keeps exports to the same vault from interleaving.
 	exportMu sync.Mutex

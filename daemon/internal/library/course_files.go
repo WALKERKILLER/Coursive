@@ -452,16 +452,11 @@ func vacantCoursePath(root *os.Root, rel string) error {
 }
 
 func (l *Library) coursewareAt(ctx context.Context, lecture, rel string) (store.Asset, error) {
-	items, err := l.Courseware(ctx, lecture)
-	if err != nil {
-		return store.Asset{}, err
+	a, err := l.Store.CoursewareAt(ctx, lecture, rel)
+	if errors.Is(err, sql.ErrNoRows) {
+		return store.Asset{}, fileProblem("只可移动已登记的课件，录像和字幕由原来的流程管理")
 	}
-	for _, a := range items {
-		if a.Path == rel {
-			return a, nil
-		}
-	}
-	return store.Asset{}, fileProblem("只可移动已登记的课件，录像和字幕由原来的流程管理")
+	return a, err
 }
 
 func (l *Library) planCourseMarkdown(ctx context.Context, root *os.Root, course store.Course, item CatalogItem, edit CourseFileEdit, c *courseFileChange) error {

@@ -286,7 +286,7 @@ CREATE TRIGGER reject_mirror AFTER ` + trigger + ` BEGIN INSERT INTO rejects_com
 	}
 	return func() {
 		t.Helper()
-		if _, err := db.Exec("DROP TRIGGER reject_mirror"); err != nil {
+		if _, err := db.Exec("DROP TRIGGER reject_mirror; DROP TABLE rejects_commit"); err != nil {
 			t.Fatal(err)
 		}
 	}

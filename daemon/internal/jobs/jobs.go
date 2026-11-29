@@ -543,10 +543,6 @@ func (m *Manager) runSlides(ctx context.Context, j store.Job, p progressFn) erro
 }
 
 func (m *Manager) runCourseware(ctx context.Context, j store.Job, p progressFn) error {
-	_, _, dir, err := m.Lib.EnsureLecture(ctx, j.LectureID)
-	if err != nil {
-		return err
-	}
 	src, err := m.Source(ctx, j.CourseID)
 	if err != nil {
 		return err
@@ -564,23 +560,21 @@ func (m *Manager) runCourseware(ctx context.Context, j store.Job, p progressFn) 
 			return err
 		}
 		name := library.Sanitize(cw.Name, fmt.Sprintf("课件%d%s", i+1, filepath.Ext(strings.SplitN(a.URL, "?", 2)[0])))
-		rel := dir + "/courseware/" + name
-		err = m.Eng.Fetch(ctx, dl.Request{URL: a.URL, Header: a.Header(), Dest: m.Lib.Abs(rel)}, func(pr dl.Progress) {
-			p(func(j *store.Job) {
-				j.DoneBytes, j.TotalBytes, j.Speed, j.Stage = pr.Done, pr.Total, pr.Speed, name
-				if pr.Total > 0 {
-					j.Progress = (float64(i) + float64(pr.Done)/float64(pr.Total)) / float64(len(files))
-				}
+		err = m.Lib.DownloadCourseware(ctx, j.LectureID, name, cw.Name, func(dest string, publish func(string) error) error {
+			return m.Eng.Fetch(ctx, dl.Request{URL: a.URL, Header: a.Header(), Dest: dest, Publish: publish}, func(pr dl.Progress) {
+				p(func(j *store.Job) {
+					j.DoneBytes, j.TotalBytes, j.Speed, j.Stage = pr.Done, pr.Total, pr.Speed, name
+					if pr.Total > 0 {
+						j.Progress = (float64(i) + float64(pr.Done)/float64(pr.Total)) / float64(len(files))
+					}
+				})
 			})
 		})
 		if err != nil {
 			return err
 		}
-		fi, _ := os.Stat(m.Lib.Abs(rel))
-		meta, _ := json.Marshal(map[string]any{"name": cw.Name})
-		m.St.PutAsset(ctx, store.Asset{LectureID: j.LectureID, Kind: "courseware", Path: rel, Bytes: fi.Size(), Meta: meta})
 	}
-	return m.Lib.WriteLectureJSON(ctx, j.LectureID)
+	return nil
 }
 
 // runParse converts the lecture's unparsed courseware with MinerU, one file

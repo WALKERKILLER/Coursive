@@ -323,12 +323,10 @@ func (s *Store) Assets(ctx context.Context, lectureID string) ([]Asset, error) {
 	defer rows.Close()
 	out := []Asset{}
 	for rows.Next() {
-		var a Asset
-		var meta string
-		if err := rows.Scan(&a.LectureID, &a.Kind, &a.Path, &a.Bytes, &a.CreatedAt, &meta); err != nil {
+		a, err := scanAsset(rows)
+		if err != nil {
 			return nil, err
 		}
-		a.Meta = json.RawMessage(meta)
 		out = append(out, a)
 	}
 	return out, rows.Err()

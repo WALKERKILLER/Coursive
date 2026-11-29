@@ -310,24 +310,11 @@ func (l *Library) setParse(ctx context.Context, a store.Asset, p *ParseInfo, pub
 			return err
 		}
 	}
-	rel := lec.Dir + "/lecture.json"
-	if _, err := root.Lstat(rel); errors.Is(err, os.ErrNotExist) {
-		// A missing projection can be rebuilt from the still-current index.
-		if err := checkedStudyDir(root, lec.Dir, false); err != nil {
-			return err
-		}
-		if err := l.WriteLectureJSON(ctx, lec.ID); err != nil {
-			return err
-		}
-	} else if err != nil {
-		return err
-	}
 	changes := []store.CourseAssetChange{{Before: &current, After: &updated}}
-	manifests, err := l.courseFileManifests(ctx, root, course, []string{lec.ID}, changes)
+	manifest, err := l.coursewareManifest(ctx, root, course, lec, changes)
 	if err != nil {
 		return err
 	}
-	manifest := manifests[0]
 	var mirror *mirrorTx
 	if publication == nil {
 		mirror = l.beginMirror()
@@ -346,6 +333,25 @@ func (l *Library) setParse(ctx context.Context, a store.Asset, p *ParseInfo, pub
 		mirror.finish(ctx, err)
 	}
 	return err
+}
+
+func (l *Library) coursewareManifest(ctx context.Context, root *os.Root, course store.Course, lec store.Lecture, changes []store.CourseAssetChange) (courseFileManifest, error) {
+	if _, err := root.Lstat(lec.Dir + "/lecture.json"); errors.Is(err, os.ErrNotExist) {
+		// Rebuild the base projection from the current index.
+		if err := checkedStudyDir(root, lec.Dir, false); err != nil {
+			return courseFileManifest{}, err
+		}
+		if err := l.WriteLectureJSON(ctx, lec.ID); err != nil {
+			return courseFileManifest{}, err
+		}
+	} else if err != nil {
+		return courseFileManifest{}, err
+	}
+	manifests, err := l.courseFileManifests(ctx, root, course, []string{lec.ID}, changes)
+	if err != nil {
+		return courseFileManifest{}, err
+	}
+	return manifests[0], nil
 }
 
 // RemoveCourseware deletes one courseware file and its parsed output.
