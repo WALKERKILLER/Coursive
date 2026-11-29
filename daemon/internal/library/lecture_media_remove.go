@@ -86,6 +86,14 @@ func (l *Library) removeLectureMedia(ctx context.Context, lectureID, kind string
 	if err != nil {
 		return 0, err
 	}
+	if kind == "slides" {
+		for _, file := range files {
+			// The standard slide directory may exist before its index is rebuilt.
+			changes = append(changes, store.CourseAssetChange{Before: &store.Asset{
+				LectureID: lectureID, Kind: kind, Path: file.path,
+			}})
+		}
+	}
 	manifest, err := l.lectureAssetManifest(ctx, root, course, lec, changes, true)
 	if err != nil {
 		return 0, err

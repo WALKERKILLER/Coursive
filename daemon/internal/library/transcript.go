@@ -135,6 +135,17 @@ func (l *Library) applyTranscript(ctx context.Context, lecture store.Lecture, se
 		files = []transcriptFile{{path: lecture.Dir + "/" + transcriptSRT}, {path: lecture.Dir + "/" + transcriptMarkdown}}
 	}
 	var changes []store.CourseAssetChange
+	if asset == nil {
+		// Remove declarations for standard files actually being removed, even
+		// when their directory was copied before the SQLite index was rebuilt.
+		for _, file := range files {
+			if _, err := root.Lstat(file.path); err == nil {
+				changes = append(changes, store.CourseAssetChange{Before: &store.Asset{
+					LectureID: lecture.ID, Kind: "transcript", Path: file.path,
+				}})
+			}
+		}
+	}
 	for _, previous := range indexed {
 		if previous.Kind != "transcript" {
 			continue

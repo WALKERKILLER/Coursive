@@ -48,9 +48,13 @@ type lectureManifestFile struct {
 func lectureManifestFiles(dir string, assets []store.Asset) []lectureManifestFile {
 	files := make([]lectureManifestFile, 0, len(assets))
 	for _, a := range assets {
-		files = append(files, lectureManifestFile{Kind: a.Kind, Path: strings.TrimPrefix(a.Path, dir+"/"), Bytes: a.Bytes, Meta: a.Meta})
+		files = append(files, lectureManifestFileForAsset(dir, a))
 	}
 	return files
+}
+
+func lectureManifestFileForAsset(dir string, a store.Asset) lectureManifestFile {
+	return lectureManifestFile{Kind: a.Kind, Path: strings.TrimPrefix(a.Path, dir+"/"), Bytes: a.Bytes, Meta: a.Meta}
 }
 
 func newLectureManifest(course store.Course, lec store.Lecture, assets []store.Asset) lectureManifest {
@@ -149,30 +153,53 @@ func (l *Library) lectureAssetManifest(ctx context.Context, root *os.Root, cours
 		return result, err
 	}
 	result.before = raw
-	indexed, err := l.Store.Assets(ctx, lec.ID)
-	if err != nil {
-		return result, err
-	}
-	for _, change := range changes {
-		if a := change.Before; a != nil && a.LectureID == lec.ID {
-			indexed = slices.DeleteFunc(indexed, func(x store.Asset) bool { return x.Path == a.Path && x.Kind == a.Kind })
-		}
-		if a := change.After; a != nil && a.LectureID == lec.ID {
-			indexed = append(indexed, *a)
-			if fields != nil && a.Kind == "video" && lec.DurationS > 0 {
-				fields["duration_seconds"], _ = json.Marshal(lec.DurationS)
-			}
-		}
-	}
 	if fields == nil {
+		indexed, err := l.Store.Assets(ctx, lec.ID)
+		if err != nil {
+			return result, err
+		}
 		manifest, err := l.indexedLectureManifest(ctx, root, course, lec, indexed)
 		if err != nil {
 			return result, err
 		}
-		result.after, err = encodeLectureManifest(manifest)
+		snapshot, err := json.Marshal(manifest)
+		if err != nil {
+			return result, err
+		}
+		if err := json.Unmarshal(snapshot, &fields); err != nil {
+			return result, err
+		}
+	}
+	var files []json.RawMessage
+	if raw, ok := fields["files"]; ok && json.Unmarshal(raw, &files) != nil {
+		return result, ErrStudyInvalid
+	}
+	if files == nil {
+		// Legacy manifests without a file list have no independent declarations.
+		indexed, err := l.Store.Assets(ctx, lec.ID)
+		if err != nil {
+			return result, err
+		}
+		files = make([]json.RawMessage, 0, len(indexed))
+		for _, asset := range indexed {
+			raw, err := json.Marshal(lectureManifestFileForAsset(lec.Dir, asset))
+			if err != nil {
+				return result, err
+			}
+			files = append(files, raw)
+		}
+	}
+	files, err = applyLectureAssetChanges(lec, files, changes)
+	if err != nil {
 		return result, err
 	}
-	fields["files"], err = json.Marshal(lectureManifestFiles(lec.Dir, indexed))
+	for _, change := range changes {
+		if a := change.After; a != nil && a.LectureID == lec.ID && a.Kind == "video" && lec.DurationS > 0 {
+			fields["duration_seconds"], _ = json.Marshal(lec.DurationS)
+			break
+		}
+	}
+	fields["files"], err = json.Marshal(files)
 	if err != nil {
 		return result, err
 	}
