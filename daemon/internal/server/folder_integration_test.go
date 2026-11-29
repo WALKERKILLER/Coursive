@@ -1,6 +1,7 @@
 package server
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"net/http"
@@ -52,6 +53,42 @@ func syncIntegrated(t *testing.T, s *Server) {
 		t.Fatal(err)
 	}
 }
+
+func TestPartialRestoreIndexesCompletedNotes(t *testing.T) {
+	exchange := t.TempDir()
+	a, b := folderIntegratedServer(t, exchange), folderIntegratedServer(t, exchange)
+	note, err := a.Lib.SaveNote(a.Ctx, store.Note{ID: "partial", Title: "A review", Body: "Keep this note"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	putFolderIntegration(t, a.Lib.Root, "notes/zzz/blocked.md", "later entry")
+	putFolderIntegration(t, b.Lib.Root, "notes/zzz", "block the second file's parent")
+	var archive bytes.Buffer
+	if err := a.Data.Export(a.Ctx, &archive, false); err != nil {
+		t.Fatal(err)
+	}
+	preview, err := b.Data.Receive(b.Ctx, &archive)
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := b.Data.Restore(b.Ctx, preview.ID, "overwrite")
+	if err == nil || result.Written != 1 {
+		t.Fatalf("expected the second file to fail after one write: %+v, %v", result, err)
+	}
+	if _, err := os.Stat(b.Lib.Abs(note.Path)); err != nil {
+		t.Fatalf("completed note is absent: %v", err)
+	}
+	if got, err := b.St.Note(b.Ctx, note.ID); err != nil || got.Body != note.Body {
+		t.Fatalf("completed note never reached the index: %+v, %v", got, err)
+	}
+	if err := os.Remove(b.Lib.Abs("notes/zzz")); err != nil {
+		t.Fatal(err)
+	}
+	if result, err := b.Data.Restore(b.Ctx, preview.ID, "overwrite"); err != nil || result.Written != 1 {
+		t.Fatalf("retry lost the restore preview or copied the finished file again: %+v, %v", result, err)
+	}
+}
+
 func assertIntegrationBytes(t *testing.T, root, rel, want string) {
 	t.Helper()
 	b, err := os.ReadFile(filepath.Join(root, rel))

@@ -923,9 +923,7 @@ func (s *Service) syncFolder(ctx context.Context) (Result, error) {
 	if changed && checkRoots() == nil {
 		// Even a partial apply must refresh the index; cancellation must not hide
 		// already installed files. The original error still reaches the caller.
-		refreshCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
-		s.changed(refreshCtx, true, dataChanged)
-		cancel()
+		s.changed(ctx, true, dataChanged)
 	}
 	if e != nil {
 		result.Partial = changed

@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -16,6 +17,12 @@ import (
 
 	"golang.org/x/net/webdav"
 )
+
+type webdavRoundTrip func(*http.Request) (*http.Response, error)
+
+func (f webdavRoundTrip) RoundTrip(req *http.Request) (*http.Response, error) {
+	return f(req)
+}
 
 func davServer(t *testing.T) *httptest.Server {
 	h := &webdav.Handler{Prefix: "/dav", FileSystem: webdav.NewMemFS(), LockSystem: webdav.NewMemLS()}
@@ -113,6 +120,57 @@ func TestScopeKeepsSecretsAndScratchOut(t *testing.T) {
 		if _, ok := r.Abs(p); !ok {
 			t.Errorf("%s rejected", p)
 		}
+	}
+}
+
+func TestWebDAVRefreshesLocallyMergedLogEvenWhenUploadIsCanceled(t *testing.T) {
+	for _, canceled := range []bool{false, true} {
+		name := "uploaded"
+		if canceled {
+			name = "canceled"
+		}
+		t.Run(name, func(t *testing.T) {
+			url := davServer(t).URL
+			a, b := newDevice(t), newDevice(t)
+			connect(t, a, url, false)
+			connect(t, b, url, false)
+			const file = "data/agent/sessions/focus.jsonl"
+			const before = "{\"id\":\"first\"}\n"
+			a.write(t, file, before, time.Hour)
+			a.sync(t)
+			b.sync(t)
+			a.write(t, file, before+"{\"id\":\"peer\"}\n", 5*time.Minute)
+			b.write(t, file, before+"{\"id\":\"local\"}\n", time.Minute)
+			a.sync(t)
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			if canceled {
+				b.HC = &http.Client{Transport: webdavRoundTrip(func(req *http.Request) (*http.Response, error) {
+					if req.Method == http.MethodPut && strings.HasSuffix(req.URL.Path, "/"+file) {
+						cancel()
+						return nil, context.Canceled
+					}
+					return http.DefaultTransport.RoundTrip(req)
+				})}
+			}
+			const want = before + "{\"id\":\"local\"}\n{\"id\":\"peer\"}\n"
+			refreshes := 0
+			b.Changed = func(ctx context.Context, library, data bool) {
+				refreshes++
+				if ctx.Err() != nil || library || !data || b.read(file) != want {
+					t.Errorf("refresh saw the wrong change: library=%t data=%t err=%v body=%q", library, data, ctx.Err(), b.read(file))
+				}
+				if _, ok := ctx.Deadline(); !ok {
+					t.Error("refresh has no deadline")
+				}
+			}
+			if _, err := b.Sync(ctx); (canceled && !errors.Is(err, context.Canceled)) || (!canceled && err != nil) {
+				t.Fatalf("sync error = %v", err)
+			}
+			if b.read(file) != want || refreshes != 1 {
+				t.Fatalf("local merge = %q, refresh count = %d", b.read(file), refreshes)
+			}
+		})
 	}
 }
 

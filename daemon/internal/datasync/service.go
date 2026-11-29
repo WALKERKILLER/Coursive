@@ -22,8 +22,9 @@ const (
 	// TrashDir keeps library files deleted on another device.
 	TrashDir = ".sync-trash"
 
-	autoEvery = 30 * time.Minute
-	autoDelay = 2 * time.Minute // after notes change
+	autoEvery              = 30 * time.Minute
+	autoDelay              = 2 * time.Minute // after notes change
+	receivedRefreshTimeout = 30 * time.Second
 )
 
 var (
@@ -247,7 +248,10 @@ func (s *Service) publish(kind string, data any) {
 
 func (s *Service) changed(ctx context.Context, library, data bool) {
 	if (library || data) && s.Changed != nil {
-		s.Changed(ctx, library, data)
+		// Already installed files still need to be visible after cancellation.
+		refresh, cancel := context.WithTimeout(context.WithoutCancel(ctx), receivedRefreshTimeout)
+		defer cancel()
+		s.Changed(refresh, library, data)
 	}
 }
 

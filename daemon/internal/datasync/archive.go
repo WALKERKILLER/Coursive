@@ -331,6 +331,10 @@ func (s *Service) Restore(ctx context.Context, id, mode string) (RestoreResult, 
 		return res, ErrBusy
 	}
 	defer s.runMu.Unlock()
+	checkRoots, err := s.Roots.retainIdentity()
+	if err != nil {
+		return res, err
+	}
 	p, err := s.importPath(id)
 	if err != nil {
 		return res, err
@@ -340,6 +344,11 @@ func (s *Service) Restore(ctx context.Context, id, mode string) (RestoreResult, 
 		return res, err
 	}
 	defer zr.Close()
+	defer func() {
+		if (res.Library || res.Data) && checkRoots() == nil {
+			s.changed(ctx, res.Library, res.Data)
+		}
+	}()
 	conflicts := filepath.Join(s.Roots.Library, ConflictDir, time.Now().Format("2006-01-02_150405")+"-restore")
 	for _, f := range zr.File {
 		if err := ctx.Err(); err != nil {
@@ -396,7 +405,6 @@ func (s *Service) Restore(ctx context.Context, id, mode string) (RestoreResult, 
 	}
 	zr.Close()
 	os.Remove(p)
-	s.changed(ctx, res.Library, res.Data)
 	return res, nil
 }
 
