@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/organic_shapes.dart';
-import '../courses/local_course_dialog.dart';
+import '../courses/course_page.dart' show startLocalCourse;
 import '../plugins/plugins_page.dart' show openPlugins;
 
 /// 首页 without any course: one calm panel that starts the first one, either

@@ -1,14 +1,11 @@
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 
 import '../../core/api.dart';
-import '../../core/app_state.dart';
 import '../../core/format.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/adaptive_sheet.dart';
-import 'course_page.dart';
 
 /// The largest video the daemon imports.
 const _maxVideo = 4 << 30;
@@ -25,22 +22,6 @@ Future<String?> openLocalCourseDialog(
   draggable: false,
   builder: (_) => LocalCourseDialog(api: api, courseId: courseId),
 );
-
-/// Creates a course on this device and opens it. [onCreated] runs once the
-/// course exists, before it opens.
-Future<void> startLocalCourse(
-  BuildContext context, {
-  ValueChanged<String>? onCreated,
-}) async {
-  final app = context.read<AppState>();
-  final id = await openLocalCourseDialog(context, app.api);
-  if (!context.mounted || id == null) return;
-  onCreated?.call(id);
-  await app.loadCourses();
-  if (!context.mounted) return;
-  await Navigator.of(context)
-      .push(MaterialPageRoute(builder: (_) => CoursePage(courseId: id)));
-}
 
 class LocalCourseDialog extends StatefulWidget {
   const LocalCourseDialog({

@@ -18,10 +18,26 @@ import '../player/player_page.dart';
 import '../lms/lms_course.dart';
 import '../library/notebooks.dart';
 import '../plugins/plugin_views.dart';
-import 'courses_page.dart';
+import 'course_menu.dart';
 import 'download_sheet.dart';
 import 'local_course_dialog.dart';
 import '../../l10n/l10n.dart';
+
+/// Creates a course on this device and opens it. [onCreated] runs once the
+/// course exists, before it opens.
+Future<void> startLocalCourse(
+  BuildContext context, {
+  ValueChanged<String>? onCreated,
+}) async {
+  final app = context.read<AppState>();
+  final id = await openLocalCourseDialog(context, app.api);
+  if (!context.mounted || id == null) return;
+  onCreated?.call(id);
+  await app.loadCourses();
+  if (!context.mounted) return;
+  await Navigator.of(context)
+      .push(MaterialPageRoute(builder: (_) => CoursePage(courseId: id)));
+}
 
 class CoursePage extends StatefulWidget {
   const CoursePage({super.key, required this.courseId});
