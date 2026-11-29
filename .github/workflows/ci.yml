@@ -49,6 +49,7 @@ jobs:
           code="$(printf '%s\n' "${files:-}" | grep -Ev '\.md$' || true)"
           for part in daemon agent app; do
             pattern="^(${part}/|\.github/workflows/ci\.yml$)"
+            if [ "$part" = daemon ]; then pattern="$pattern|^agent/"; fi
             if [ "$part" = app ]; then pattern="$pattern|^scripts/flutter-architecture/"; fi
             if [ "$all" = true ] || printf '%s\n' "$code" | grep -Eq "$pattern"; then
               echo "$part=true" >> "$GITHUB_OUTPUT"
@@ -98,6 +99,14 @@ jobs:
           unformatted="$(gofmt -l .)"
           if [ -n "$unformatted" ]; then echo "$unformatted"; exit 1; fi
       - run: go vet ./...
+      # The folder sync integration test launches the Node assistant.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: agent/package-lock.json
+      - run: npm ci
+        working-directory: agent
       - run: go test -count=1 -race ./...
       - run: go build -trimpath -ldflags='-s -w' -o bin/coursive-daemon ./cmd/coursive-daemon
       # MoeJS is an optional experiment (decision 0036); the shipped daemon never links it.
