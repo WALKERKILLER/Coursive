@@ -178,29 +178,31 @@ func (l *Library) reindexLectureText(ctx context.Context) (int, error) {
 	}
 	defer root.Close()
 	count := 0
-	for id, dir := range dirs {
+	for _, folder := range dirs {
 		if err := ctx.Err(); err != nil {
 			return count, err
 		}
-		if checkedStudyDir(root, dir, false) != nil {
+		if checkedStudyDir(root, folder.Dir, false) != nil {
 			continue
 		}
-		manifest, err := mirrorFileBytes(root, dir+"/lecture.json")
+		manifest, err := mirrorFileBytes(root, folder.Dir+"/lecture.json")
 		var meta lectureManifest
-		if err != nil || json.Unmarshal(manifest, &meta) != nil || meta.ID != id {
+		if err != nil || json.Unmarshal(manifest, &meta) != nil || meta.ID != folder.ID || meta.CourseID != folder.CourseID {
 			continue
 		}
-		written, err := l.reindexTranscript(ctx, root, id, dir, meta.Files)
+		written, err := l.reindexTranscript(ctx, root, folder.ID, folder.Dir, meta.Files)
 		if err != nil {
 			return count, err
 		}
 		if written {
 			count++
 		}
-		if raw, err := mirrorFileBytes(root, dir+"/timeline.txt"); err == nil && raw != nil {
-			if chapters := ParseTimeline(string(raw)); len(chapters) != 0 && l.Store.ReplaceTimeline(ctx, id, chapters) == nil {
-				count++
-			}
+		written, err = l.reindexTimeline(ctx, root, folder.Dir, meta)
+		if err != nil {
+			return count, err
+		}
+		if written {
+			count++
 		}
 	}
 	return count, nil

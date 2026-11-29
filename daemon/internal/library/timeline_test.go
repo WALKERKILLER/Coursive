@@ -2,6 +2,8 @@ package library
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"os"
 	"path"
 	"slices"
@@ -56,6 +58,11 @@ func TestTimelineCommitFailurePreservesFileAndIndex(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			manifest := l.Abs(path.Join(lec.Dir, "lecture.json"))
+			originalManifest, err := os.ReadFile(manifest)
+			if err != nil {
+				t.Fatal(err)
+			}
 			allowCommit := rejectMirrorCommit(t, l.Store.DB, "DELETE ON timeline")
 			change := func() error {
 				if remove {
@@ -68,6 +75,9 @@ func TestTimelineCommitFailurePreservesFileAndIndex(t *testing.T) {
 			kept, err := os.ReadFile(file)
 			if err != nil || string(kept) != string(raw) {
 				t.Fatalf("timeline file changed: %q, %v", kept, err)
+			}
+			if got, err := os.ReadFile(manifest); err != nil || string(got) != string(originalManifest) {
+				t.Fatalf("manifest changed: %q, %v", got, err)
 			}
 			index, err := l.Store.Timeline(ctx, lec.ID)
 			if err != nil || !slices.Equal(index, original) {
@@ -115,5 +125,125 @@ func TestTimelineDeleteRefusesDirectoryInPlaceOfFile(t *testing.T) {
 	index, err := l.Store.Timeline(ctx, lec.ID)
 	if err != nil || !slices.Equal(index, original) {
 		t.Fatalf("timeline index changed: %+v, %v", index, err)
+	}
+}
+
+func TestTimelineEditLeavesFilesAndIndexIntactWhenManifestIsDamaged(t *testing.T) {
+	l, _ := reviewFixture(t)
+	ctx := context.Background()
+	original, err := l.SaveTimeline(ctx, "one", []store.Chapter{{Title: "第一版"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	lec, err := l.Store.Lecture(ctx, "one")
+	if err != nil {
+		t.Fatal(err)
+	}
+	timeline := l.Abs(path.Join(lec.Dir, "timeline.txt"))
+	raw, err := os.ReadFile(timeline)
+	if err != nil {
+		t.Fatal(err)
+	}
+	manifest := l.Abs(path.Join(lec.Dir, "lecture.json"))
+	if err := os.WriteFile(manifest, []byte("{invalid"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, attempt := range []struct {
+		name string
+		edit func() error
+	}{
+		{"replace", func() error {
+			_, err := l.SaveTimeline(ctx, lec.ID, []store.Chapter{{Title: "第二版"}})
+			return err
+		}},
+		{"delete", func() error { return l.DeleteTimeline(ctx, lec.ID) }},
+	} {
+		t.Run(attempt.name, func(t *testing.T) {
+			if err := attempt.edit(); !errors.Is(err, ErrStudyInvalid) {
+				t.Fatalf("damaged manifest edit error: %v", err)
+			}
+			if got, err := os.ReadFile(timeline); err != nil || string(got) != string(raw) {
+				t.Fatalf("failed edit changed outline file: %q, %v", got, err)
+			}
+			if got, err := l.Store.Timeline(ctx, lec.ID); err != nil || !slices.Equal(got, original) {
+				t.Fatalf("failed edit changed outline index: %+v, %v", got, err)
+			}
+		})
+	}
+}
+
+func TestReindexRequiresConfirmedTimelineWithdrawal(t *testing.T) {
+	l, _ := reviewFixture(t)
+	ctx := context.Background()
+	want, err := l.SaveTimeline(ctx, "one", []store.Chapter{{Title: "第一版"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	lec, err := l.Store.Lecture(ctx, "one")
+	if err != nil {
+		t.Fatal(err)
+	}
+	file := l.Abs(lec.Dir + "/" + timelineFilename)
+	manifest := l.Abs(lec.Dir + "/lecture.json")
+	putManifest := func(raw string) {
+		t.Helper()
+		if err := os.WriteFile(manifest, []byte(raw), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	assertIndexed := func(want []store.Chapter) {
+		t.Helper()
+		if _, err := l.Reindex(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := l.Store.Timeline(ctx, lec.ID); err != nil || !slices.Equal(got, want) {
+			t.Fatalf("timeline = %+v, %v, want %+v", got, err, want)
+		}
+	}
+	const deleted = `{"id":"one","course_id":"os","schema":"coursive/lecture@1","timeline":""}`
+	putManifest(deleted)
+	assertIndexed(want)
+	if err := os.Remove(file); err != nil {
+		t.Fatal(err)
+	}
+	const declared = `{"id":"one","course_id":"os","timeline":"timeline.txt"}`
+	putManifest(declared)
+	if err := l.WriteLectureJSON(ctx, lec.ID); err != nil {
+		t.Fatal(err)
+	}
+	assertIndexed(want)
+	for _, raw := range []string{
+		`{"id":"one","course_id":"os"}`,
+		`{"id":"one","course_id":"os","timeline":null}`,
+		`{"id":"one","course_id":"different","timeline":""}`,
+		`{"id":"one","course_id":"os","schema":"coursive/lecture@2","timeline":""}`,
+		`{invalid`,
+	} {
+		putManifest(raw)
+		assertIndexed(want)
+	}
+	if err := os.Remove(manifest); err != nil {
+		t.Fatal(err)
+	}
+	assertIndexed(want)
+	putManifest(deleted)
+	assertIndexed(nil)
+
+	// An explicit local delete can publish the withdrawal again if a manifest is missing.
+	if err := os.Remove(manifest); err != nil {
+		t.Fatal(err)
+	}
+	if err := l.DeleteTimeline(ctx, lec.ID); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(manifest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var restored lectureManifest
+	if err := json.Unmarshal(data, &restored); err != nil || restored.ID != lec.ID ||
+		restored.CourseID != lec.CourseID || restored.Schema != lectureManifestSchema ||
+		restored.Timeline == nil || *restored.Timeline != "" || len(restored.Files) != 1 {
+		t.Fatalf("invalid replacement manifest: %s, %v", data, err)
 	}
 }

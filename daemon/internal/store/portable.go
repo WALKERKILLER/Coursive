@@ -33,20 +33,26 @@ func (s *Store) AdoptLecture(ctx context.Context, l Lecture) error {
 	return err
 }
 
-// LectureDirectories returns the library folder registered for each local lecture.
-func (s *Store) LectureDirectories(ctx context.Context) (map[string]string, error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT id,dir FROM lectures WHERE dir<>''`)
+type LectureFolder struct {
+	ID       string
+	CourseID string
+	Dir      string
+}
+
+// LectureDirectories returns the registered folder and owner of each local lecture.
+func (s *Store) LectureDirectories(ctx context.Context) ([]LectureFolder, error) {
+	rows, err := s.DB.QueryContext(ctx, `SELECT id,course_id,dir FROM lectures WHERE dir<>''`)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	out := map[string]string{}
+	var out []LectureFolder
 	for rows.Next() {
-		var id, dir string
-		if err := rows.Scan(&id, &dir); err != nil {
+		var folder LectureFolder
+		if err := rows.Scan(&folder.ID, &folder.CourseID, &folder.Dir); err != nil {
 			return nil, err
 		}
-		out[id] = dir
+		out = append(out, folder)
 	}
 	return out, rows.Err()
 }

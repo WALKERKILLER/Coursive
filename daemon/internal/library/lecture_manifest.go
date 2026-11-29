@@ -34,7 +34,7 @@ type lectureManifest struct {
 	URL         string                `json:"source_url"`
 	Files       []lectureManifestFile `json:"files"`
 	Notes       []string              `json:"notes"`
-	Timeline    string                `json:"timeline"`
+	Timeline    *string               `json:"timeline,omitempty"`
 	UpdatedAt   string                `json:"updated_at"`
 }
 
@@ -71,8 +71,9 @@ func (l *Library) indexedLectureManifest(ctx context.Context, root *os.Root, cou
 	for _, n := range notes {
 		manifest.Notes = append(manifest.Notes, strings.TrimPrefix(n.Path, lec.Dir+"/"))
 	}
-	if _, err := root.Stat(lec.Dir + "/timeline.txt"); err == nil {
-		manifest.Timeline = "timeline.txt"
+	if _, err := root.Stat(lec.Dir + "/" + timelineFilename); err == nil {
+		timeline := timelineFilename
+		manifest.Timeline = &timeline
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return manifest, err
 	}
@@ -144,6 +145,35 @@ func (l *Library) lectureAssetManifest(ctx context.Context, root *os.Root, cours
 	if err != nil {
 		return result, err
 	}
+	result.after, err = encodeLectureManifest(fields)
+	return result, err
+}
+
+func (l *Library) lectureTimelineManifest(ctx context.Context, root *os.Root, lec store.Lecture, timeline string) (courseFileManifest, error) {
+	result := courseFileManifest{path: lec.Dir + "/lecture.json"}
+	fields, raw, err := readLectureManifestFields(ctx, root, lec)
+	if errors.Is(err, os.ErrNotExist) {
+		course, err := l.Store.Course(ctx, lec.CourseID)
+		if err != nil {
+			return result, err
+		}
+		assets, err := l.Store.Assets(ctx, lec.ID)
+		if err != nil {
+			return result, err
+		}
+		manifest, err := l.indexedLectureManifest(ctx, root, course, lec, assets)
+		if err != nil {
+			return result, err
+		}
+		manifest.Timeline = &timeline
+		result.after, err = encodeLectureManifest(manifest)
+		return result, err
+	}
+	if err != nil {
+		return result, err
+	}
+	result.before = raw
+	fields["timeline"], _ = json.Marshal(timeline)
 	result.after, err = encodeLectureManifest(fields)
 	return result, err
 }

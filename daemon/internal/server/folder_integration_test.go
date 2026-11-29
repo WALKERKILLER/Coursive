@@ -230,6 +230,38 @@ func TestFolderImportRetractsRemovedRecordingAndTranscript(t *testing.T) {
 	}
 }
 
+func TestFolderImportRetractsRemovedTimeline(t *testing.T) {
+	exchange := t.TempDir()
+	a, b := folderIntegratedServer(t, exchange), folderIntegratedServer(t, exchange)
+	putFolderIntegration(t, a.Lib.Root, "courses/pilot/course.json", `{"id":"pilot","title":"Pilot"}`)
+	putFolderIntegration(t, a.Lib.Root, "courses/pilot/one/lecture.json", `{"id":"one","course_id":"pilot","title":"One"}`)
+	if _, err := a.Lib.Reindex(a.Ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.Lib.SaveTimeline(a.Ctx, "one", []store.Chapter{{Title: "Lecture outline"}}); err != nil {
+		t.Fatal(err)
+	}
+	syncIntegrated(t, a)
+	syncIntegrated(t, b)
+	if got, err := b.St.Timeline(b.Ctx, "one"); err != nil || len(got) != 1 || got[0].Title != "Lecture outline" {
+		t.Fatalf("initial synced timeline: %+v, %v", got, err)
+	}
+	if err := a.Lib.DeleteTimeline(a.Ctx, "one"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.Lib.SaveNote(a.Ctx, store.Note{LectureID: "one", Title: "Review", Body: "Continue the next chapter"}); err != nil {
+		t.Fatal(err)
+	}
+	syncIntegrated(t, a)
+	syncIntegrated(t, b)
+	if _, err := os.Lstat(b.Lib.Abs("courses/pilot/one/timeline.txt")); !os.IsNotExist(err) {
+		t.Fatalf("removed timeline file survived delivery: %v", err)
+	}
+	if got, err := b.St.Timeline(b.Ctx, "one"); err != nil || len(got) != 0 {
+		t.Fatalf("receiver retained deleted chapters: %+v, %v", got, err)
+	}
+}
+
 func TestFolderRestoreCannotOverwriteAnotherCourseQuiz(t *testing.T) {
 	s := folderIntegratedServer(t, t.TempDir())
 	putFolderIntegration(t, s.Lib.Root, "courses/pilot/course.json", `{"id":"pilot"}`)
