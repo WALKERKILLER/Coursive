@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -11,6 +12,73 @@ import (
 
 	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
+
+func TestReindexDiscoversLibraryAtLiteralPath(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "library [archive]")
+	lib := portableReindexFixture(t, root)
+	if _, err := lib.Reindex(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if lecture, err := lib.Store.Lecture(t.Context(), "lesson"); err != nil || lecture.Dir != "courses/z-course/z-lesson" {
+		t.Fatalf("lecture at literal path: %+v, %v", lecture, err)
+	}
+}
+
+func TestReindexAdoptsRealFoldersBeforeLinkedCopies(t *testing.T) {
+	lib := portableReindexFixture(t, t.TempDir())
+	link := func(target, name string) {
+		t.Helper()
+		if err := os.Symlink(lib.Abs(target), lib.Abs(name)); err != nil {
+			if runtime.GOOS == "windows" {
+				t.Skipf("creating a symbolic link is unavailable: %v", err)
+			}
+			t.Fatal(err)
+		}
+	}
+	link("courses/z-course", "courses/a-course")
+	for _, dir := range []string{"courses/b-course", "courses/z-course/b-lesson"} {
+		if err := os.MkdirAll(lib.Abs(dir), 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	link("courses/z-course/course.json", "courses/b-course/course.json")
+	link("courses/z-course/z-lesson", "courses/z-course/a-lesson")
+	link("courses/z-course/z-lesson/lecture.json", "courses/z-course/b-lesson/lecture.json")
+	if _, err := lib.Reindex(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if course, err := lib.Store.Course(t.Context(), "course"); err != nil || course.Dir != "courses/z-course" {
+		t.Fatalf("course claimed by linked copy: %+v, %v", course, err)
+	}
+	if lecture, err := lib.Store.Lecture(t.Context(), "lesson"); err != nil || lecture.Dir != "courses/z-course/z-lesson" {
+		t.Fatalf("lecture claimed by linked copy: %+v, %v", lecture, err)
+	}
+}
+
+func portableReindexFixture(t *testing.T, root string) *Library {
+	t.Helper()
+	st, err := store.Open(filepath.Join(t.TempDir(), "library.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { st.Close() })
+	lib, err := Open(root, st)
+	if err != nil {
+		t.Fatal(err)
+	}
+	course := lib.Abs("courses/z-course")
+	lecture := filepath.Join(course, "z-lesson")
+	if err := os.MkdirAll(lecture, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(course, "course.json"), []byte(`{"id":"course","title":"Course"}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(lecture, "lecture.json"), []byte(`{"id":"lesson","course_id":"course","title":"Lesson"}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	return lib
+}
 
 // A rebuilt index must keep notes that belong to no course (top-level notes/).
 func TestReindexKeepsLooseNotes(t *testing.T) {

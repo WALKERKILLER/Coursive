@@ -4,9 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io/fs"
 	"os"
 	"path"
-	"path/filepath"
 	"strings"
 	"time"
 
@@ -40,11 +40,6 @@ func isoUnix(s string) int64 {
 	return 0
 }
 
-func readMeta(p string, v any) bool {
-	b, err := os.ReadFile(p)
-	return err == nil && json.Unmarshal(b, v) == nil
-}
-
 func (l *Library) reindexLectures(ctx context.Context) (int, error) {
 	root, err := os.OpenRoot(l.Root)
 	if err != nil {
@@ -52,27 +47,40 @@ func (l *Library) reindexLectures(ctx context.Context) (int, error) {
 	}
 	defer root.Close()
 	count := 0
-	courses, _ := filepath.Glob(filepath.Join(l.Abs("courses"), "*", "course.json"))
-	for _, cp := range courses {
-		var cm courseMeta
-		if !readMeta(cp, &cm) || cm.ID == "" {
+	if err := checkedLibraryDir(root, "courses", false); err != nil {
+		return count, nil
+	}
+	library := root.FS()
+	courses, _ := fs.ReadDir(library, "courses")
+	for _, courseDir := range courses {
+		if err := ctx.Err(); err != nil {
+			return count, err
+		}
+		if !courseDir.IsDir() {
 			continue
 		}
-		cdir := l.Rel(filepath.Dir(cp))
+		cdir := "courses/" + courseDir.Name()
+		var cm courseMeta
+		if _, err := readLibraryManifest(ctx, root, cdir+"/course.json", &cm); err != nil || cm.ID == "" {
+			continue
+		}
 		if l.Store.AdoptCourse(ctx, store.Course{ID: cm.ID, Title: cm.Title, Alias: cm.Alias, Teacher: cm.Teacher,
 			Teachers: cm.Teachers, College: cm.College, Term: cm.Term, Source: cm.Source, URL: cm.URL, Dir: cdir}) != nil {
 			continue
 		}
-		lectures, _ := filepath.Glob(filepath.Join(filepath.Dir(cp), "*", "lecture.json"))
-		for _, lp := range lectures {
+		lectures, _ := fs.ReadDir(library, cdir)
+		for _, lectureDir := range lectures {
 			if err := ctx.Err(); err != nil {
 				return count, err
 			}
-			var lm lectureManifest
-			if !readMeta(lp, &lm) || lm.ID == "" || lm.CourseID != cm.ID {
+			if !lectureDir.IsDir() {
 				continue
 			}
-			dir := l.Rel(filepath.Dir(lp))
+			dir := cdir + "/" + lectureDir.Name()
+			var lm lectureManifest
+			if _, err := readLibraryManifest(ctx, root, dir+"/lecture.json", &lm); err != nil || lm.ID == "" || lm.CourseID != cm.ID {
+				continue
+			}
 			if l.Store.AdoptLecture(ctx, store.Lecture{ID: lm.ID, CourseID: lm.CourseID, Title: lm.Title, Date: lm.Date,
 				BeginAt: isoUnix(lm.BeginAt), EndAt: isoUnix(lm.EndAt), Lecturer: lm.Lecturer, Room: lm.Room, URL: lm.URL,
 				HasPlayback: lm.DurationS > 0, DurationS: lm.DurationS, Dir: dir}) != nil {
@@ -182,12 +190,9 @@ func (l *Library) reindexLectureText(ctx context.Context) (int, error) {
 		if err := ctx.Err(); err != nil {
 			return count, err
 		}
-		if checkedStudyDir(root, folder.Dir, false) != nil {
-			continue
-		}
-		manifest, err := mirrorFileBytes(root, folder.Dir+"/lecture.json")
 		var meta lectureManifest
-		if err != nil || json.Unmarshal(manifest, &meta) != nil || meta.ID != folder.ID || meta.CourseID != folder.CourseID {
+		_, err := readLibraryManifest(ctx, root, folder.Dir+"/lecture.json", &meta)
+		if err != nil || meta.ID != folder.ID || meta.CourseID != folder.CourseID {
 			continue
 		}
 		written, err := l.reindexTranscript(ctx, root, folder.ID, folder.Dir, meta.Files)

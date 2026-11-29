@@ -91,19 +91,38 @@ func encodeLectureManifest(manifest any) ([]byte, error) {
 	return append(data, '\n'), nil
 }
 
-func readLectureManifestFields(ctx context.Context, root *os.Root, lec store.Lecture) (map[string]json.RawMessage, []byte, error) {
-	f, err := courseFileOpen(root, lec.Dir+"/lecture.json")
+func readLibraryManifest(ctx context.Context, root *os.Root, rel string, view any) ([]byte, error) {
+	f, err := courseFileOpen(root, rel)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	defer f.Close()
+	before, err := f.Stat()
+	if err != nil {
+		return nil, err
+	}
 	raw, err := readMaterialBytes(ctx, f, lectureManifestByteLimit)
+	if err != nil {
+		return nil, err
+	}
+	current, err := root.Lstat(rel)
+	if err != nil || !os.SameFile(before, current) || before.Size() != current.Size() || !before.ModTime().Equal(current.ModTime()) {
+		return nil, fileChanged(rel)
+	}
+	if err := json.Unmarshal(raw, view); err != nil {
+		return nil, ErrStudyInvalid
+	}
+	return raw, nil
+}
+
+func readLectureManifestFields(ctx context.Context, root *os.Root, lec store.Lecture) (map[string]json.RawMessage, []byte, error) {
+	var fields map[string]json.RawMessage
+	raw, err := readLibraryManifest(ctx, root, lec.Dir+"/lecture.json", &fields)
 	if err != nil {
 		return nil, nil, err
 	}
-	var fields map[string]json.RawMessage
 	var id, courseID string
-	if json.Unmarshal(raw, &fields) != nil || json.Unmarshal(fields["id"], &id) != nil ||
+	if json.Unmarshal(fields["id"], &id) != nil ||
 		json.Unmarshal(fields["course_id"], &courseID) != nil || id != lec.ID || courseID != lec.CourseID {
 		return nil, nil, ErrStudyInvalid
 	}

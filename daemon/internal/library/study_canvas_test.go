@@ -167,7 +167,11 @@ func TestStudyCanvasFirstUseSurvivesIndexRebuild(t *testing.T) {
 				t.Fatal(e)
 			}
 			var manifest lectureManifest
-			if !readMeta(l.Abs(lecture.Dir+"/lecture.json"), &manifest) ||
+			raw, e := os.ReadFile(l.Abs(lecture.Dir + "/lecture.json"))
+			if e != nil {
+				t.Fatal(e)
+			}
+			if json.Unmarshal(raw, &manifest) != nil ||
 				manifest.Schema != lectureManifestSchema || manifest.ID != lecture.ID || manifest.Files == nil {
 				t.Fatalf("first-use lecture manifest = %+v", manifest)
 			}
