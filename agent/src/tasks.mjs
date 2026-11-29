@@ -3,7 +3,7 @@
 import { replaceFile } from "./atomic-file.mjs";
 import { createSerialQueue } from "./serial-queue.mjs";
 import { randomBytes } from "node:crypto";
-import { appendFile, chmod, readFile, writeFile } from "node:fs/promises";
+import { chmod, readFile } from "node:fs/promises";
 import { join } from "node:path";
 
 const bad = (message) => Object.assign(new Error(message), { status: 400 });
@@ -133,6 +133,29 @@ export function due(task, now) {
 const PRIVATE = 0o600;
 const keepPrivate = (path) => chmod(path, PRIVATE).catch(() => {});
 
+function retainRecentRuns(runs) {
+	const ids = new Set();
+	const unique = runs.filter((run) => {
+		if (!run.run_id) return true;
+		if (ids.has(run.run_id)) return false;
+		ids.add(run.run_id);
+		return true;
+	});
+	// Sync appends remote lines after local ones, regardless of when they ran.
+	const finishTime = (run) => Number.isFinite(run.finished) ? run.finished : 0;
+	unique.sort((a, b) => finishTime(a) - finishTime(b));
+	const count = new Map();
+	const recent = [];
+	for (let i = unique.length - 1; i >= 0; i--) {
+		const run = unique[i];
+		const seen = count.get(run.task_id) ?? 0;
+		if (seen >= RUNS_KEPT) continue;
+		count.set(run.task_id, seen + 1);
+		recent.push(run);
+	}
+	return recent.reverse();
+}
+
 export const fmtStamp = (ms) => {
 	const d = new Date(ms);
 	return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
@@ -144,6 +167,8 @@ export const fmtStamp = (ms) => {
  */
 export class TaskScheduler {
 	#change = createSerialQueue();
+	#history = createSerialQueue();
+	#pendingRuns = [];
 
 	constructor(dir, runner, { now = () => new Date(), notify = () => {} } = {}) {
 		this.file = join(dir, "tasks.json");
@@ -163,17 +188,37 @@ export class TaskScheduler {
 		} catch {
 			this.tasks = [];
 		}
-		try {
-			this.runs = (await readFile(this.runsFile, "utf8"))
-				.split("\n")
-				.filter(Boolean)
-				.map((l) => JSON.parse(l));
-		} catch {
-			this.runs = [];
-		}
 		// Files written before modes were set.
 		await keepPrivate(this.file);
-		await keepPrivate(this.runsFile);
+		await this.#history(async () => {
+			try {
+				this.runs = retainRecentRuns([...await this.#readHistory(), ...this.#pendingRuns]);
+				await keepPrivate(this.runsFile);
+			} catch {
+				// A temporarily unavailable file does not discard the last readable history.
+			}
+		});
+	}
+
+	async #readHistory() {
+		let text;
+		try {
+			text = await readFile(this.runsFile, "utf8");
+		} catch (error) {
+			if (error.code === "ENOENT") return [];
+			throw error;
+		}
+		const runs = [];
+		for (const line of text.split("\n")) {
+			if (!line.trim()) continue;
+			try {
+				const run = JSON.parse(line);
+				if (typeof run?.task_id === "string" && run.task_id) runs.push(run);
+			} catch {
+				// Earlier writers could leave a partial line. Keep the other records.
+			}
+		}
+		return runs;
 	}
 
 	async #publish(tasks) {
@@ -349,17 +394,23 @@ export class TaskScheduler {
 		})();
 	}
 
-	async record(rec) {
-		this.runs.push(rec);
-		const perTask = this.runs.filter((r) => r.task_id === rec.task_id);
-		if (perTask.length > RUNS_KEPT) {
-			const drop = new Set(perTask.slice(0, perTask.length - RUNS_KEPT));
-			this.runs = this.runs.filter((r) => !drop.has(r));
-			await writeFile(this.runsFile, this.runs.map((r) => JSON.stringify(r)).join("\n") + "\n", { mode: PRIVATE });
-		} else {
-			await appendFile(this.runsFile, `${JSON.stringify(rec)}\n`, { mode: PRIVATE });
-		}
-		await keepPrivate(this.runsFile);
+	record(rec) {
+		return this.#history(async () => {
+			this.#pendingRuns = retainRecentRuns([...this.#pendingRuns, rec]);
+			await replaceFile(this.runsFile, async () => {
+				let saved;
+				try {
+					// Sync may have added records since the last local write.
+					saved = await this.#readHistory();
+				} catch (error) {
+					this.runs = retainRecentRuns([...this.runs, rec]);
+					throw error;
+				}
+				this.runs = retainRecentRuns([...saved, ...this.#pendingRuns]);
+				return this.runs.map((run) => JSON.stringify(run)).join("\n") + "\n";
+			}, PRIVATE);
+			this.#pendingRuns = [];
+		});
 	}
 }
 

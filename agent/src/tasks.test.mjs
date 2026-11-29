@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, readFile, rename, rm, rmdir, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, rename, rm, rmdir, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -155,7 +155,7 @@ test("existing files become private and a failed history write does not stall th
 		assert.equal((await stat(join(dir, "tasks.json"))).mode & 0o777, 0o600);
 		const a = await s.create({ name: "甲", prompt: "p", schedule: daily });
 		const b = await s.create({ name: "乙", prompt: "p", schedule: daily });
-		// A directory where the history file goes makes every append fail.
+		// A directory in place of the history file blocks persistence.
 		await mkdir(join(dir, "tasks-runs.jsonl"));
 		await s.runNow(a.id);
 		await s.runNow(b.id);
@@ -204,13 +204,13 @@ test("overlapping creates survive a host restart in submission order", async (t)
 	assert.deepEqual(restarted.list().map(task => task.name), names);
 });
 
-async function obstructTaskFile(scheduler) {
-	const previous = scheduler.file + ".previous";
-	await rename(scheduler.file, previous);
-	await mkdir(scheduler.file);
+async function obstructFile(path) {
+	const previous = path + ".previous";
+	await rename(path, previous);
+	await mkdir(path);
 	return async () => {
-		await rmdir(scheduler.file);
-		await rename(previous, scheduler.file);
+		await rmdir(path);
+		await rename(previous, path);
 	};
 }
 
@@ -220,7 +220,7 @@ test("a rejected task edit stays out of memory and later snapshots", async (t) =
 	const s = new TaskScheduler(dir);
 	const task = await s.create({ name: "original", prompt: "review", schedule: daily });
 	const previous = await readFile(s.file);
-	const restore = await obstructTaskFile(s);
+	const restore = await obstructFile(s.file);
 	try {
 		await assert.rejects(s.create({ name: "rejected", prompt: "review", schedule: daily }));
 		await assert.rejects(s.update(task.id, { name: "unsaved" }));
@@ -258,7 +258,7 @@ test("a failed disable or delete leaves running and queued tasks alone", async (
 	const queued = await s.create({ name: "queued", prompt: "review", schedule: daily });
 	await s.runNow(active.id);
 	await s.runNow(queued.id);
-	const restore = await obstructTaskFile(s);
+	const restore = await obstructFile(s.file);
 	try {
 		await assert.rejects(s.update(active.id, { enabled: false }));
 		await assert.rejects(s.remove(queued.id));
@@ -295,7 +295,7 @@ test("scheduled runs wait for a published handled time and do not repeat after r
 		name: "missed", prompt: "review", schedule: { type: "daily", time: "09:00" }, catch_up: false,
 	});
 	now = D("2026-10-14T21:30");
-	const restore = await obstructTaskFile(s);
+	const restore = await obstructFile(s.file);
 	try {
 		await assert.rejects(s.tick());
 		assert.deepEqual(ran, []);
@@ -323,4 +323,78 @@ test("scheduled runs wait for a published handled time and do not repeat after r
 	await restarted.tick();
 	assert.deepEqual(ran, ["due"]);
 	assert.equal(restarted.runsOf(missed.id).length, 1);
+});
+
+test("concurrent history writes and retention leave one valid snapshot", async (t) => {
+	const dir = await mkdtemp(join(tmpdir(), "tasks-"));
+	t.after(() => rm(dir, { recursive: true, force: true }));
+	const scheduler = new TaskScheduler(dir);
+	const seed = Array.from({ length: 50 }, (_, i) => ({ task_id: "alpha", run_id: `seed-${i}` }));
+	for (const run of seed) await scheduler.record(run);
+	const next = Array.from({ length: 48 }, (_, i) => ({
+		task_id: i % 2 === 0 ? "alpha" : "beta",
+		run_id: `next-${i}`,
+	}));
+	await Promise.all(next.map(run => scheduler.record(run)));
+	const expected = [...seed.slice(24), ...next];
+	const saved = (await readFile(scheduler.runsFile, "utf8")).trimEnd().split("\n").map(line => JSON.parse(line));
+	assert.deepEqual(saved, expected);
+	const restarted = new TaskScheduler(dir);
+	await restarted.load();
+	assert.deepEqual(restarted.runs, expected);
+	assert.equal((await stat(scheduler.runsFile)).mode & 0o777, 0o600);
+	assert.deepEqual(await readdir(dir), ["tasks-runs.jsonl"]);
+});
+
+test("history retries preserve readable records and incorporate a synced replacement", async (t) => {
+	const dir = await mkdtemp(join(tmpdir(), "tasks-"));
+	t.after(() => rm(dir, { recursive: true, force: true }));
+	const scheduler = new TaskScheduler(dir);
+	const a = { task_id: "alpha", run_id: "stored-a" };
+	const b = { task_id: "alpha", run_id: "stored-b" };
+	const pending = { task_id: "alpha", run_id: "pending" };
+	const other = { task_id: "beta", run_id: "pending-too" };
+	const remote = { task_id: "beta", run_id: "synced" };
+	const last = { task_id: "alpha", run_id: "retry-trigger" };
+	const original = [JSON.stringify(a), "{broken}", JSON.stringify(b)].join("\n");
+	await writeFile(scheduler.runsFile, original);
+	await scheduler.load();
+	assert.deepEqual(scheduler.runs, [a, b]);
+	const restore = await obstructFile(scheduler.runsFile);
+	try {
+		await assert.rejects(scheduler.record(pending), { code: "EISDIR" });
+		await assert.rejects(scheduler.record(other), { code: "EISDIR" });
+		assert.deepEqual(scheduler.runs, [a, b, pending, other]);
+	} finally {
+		await restore();
+	}
+	assert.equal(await readFile(scheduler.runsFile, "utf8"), original);
+
+	// Sync can publish while the host is running, including a run already in memory.
+	const synced = join(dir, "incoming.jsonl");
+	await writeFile(synced, [original, JSON.stringify(pending), JSON.stringify(remote)].join("\n"));
+	await rename(synced, scheduler.runsFile);
+	await scheduler.record(last);
+	const restarted = new TaskScheduler(dir);
+	await restarted.load();
+	assert.deepEqual(restarted.runs, [a, b, pending, remote, other, last]);
+});
+
+test("synced lines keep the most recent runs even when older ones are appended", async (t) => {
+	const dir = await mkdtemp(join(tmpdir(), "tasks-"));
+	t.after(() => rm(dir, { recursive: true, force: true }));
+	const scheduler = new TaskScheduler(dir);
+	const recent = Array.from({ length: 50 }, (_, i) => ({
+		task_id: "alpha", run_id: `recent-${i}`, finished: i + 100,
+	}));
+	const older = { task_id: "alpha", run_id: "older", finished: 20 };
+	const badTime = { task_id: "alpha", run_id: "bad-time", finished: "unknown" };
+	const synced = [...recent, older, badTime];
+	await writeFile(scheduler.runsFile, synced.map(run => JSON.stringify(run)).join("\n"));
+	await scheduler.load();
+	assert.deepEqual(scheduler.runs, recent);
+	await scheduler.record({ task_id: "beta", run_id: "latest", finished: 200 });
+	const restarted = new TaskScheduler(dir);
+	await restarted.load();
+	assert.deepEqual(restarted.runsOf("alpha"), recent.toReversed());
 });
