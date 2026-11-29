@@ -128,10 +128,11 @@ type op struct {
 
 // Sync runs one round on the configured connection.
 func (s *Service) Sync(ctx context.Context) (Result, error) {
-	return s.sync(ctx, false, nil)
+	return s.sync(ctx, nil)
 }
 
-func (s *Service) sync(ctx context.Context, automatic bool, pending *pendingSync) (Result, error) {
+// admit, when supplied, checks automatic work under the transfer and settings locks.
+func (s *Service) sync(ctx context.Context, admit func() bool) (Result, error) {
 	if err := ctx.Err(); err != nil {
 		return Result{}, err
 	}
@@ -141,7 +142,7 @@ func (s *Service) sync(ctx context.Context, automatic bool, pending *pendingSync
 	defer s.runMu.Unlock()
 	s.mu.Lock()
 	s.loadLocked()
-	if automatic && !s.admitAutomaticSyncLocked(pending) {
+	if admit != nil && !admit() {
 		s.mu.Unlock()
 		return Result{}, nil
 	}

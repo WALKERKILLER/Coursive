@@ -11,6 +11,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/walkerkiller/coursive/daemon/internal/datasync"
 	"github.com/walkerkiller/coursive/daemon/internal/events"
@@ -51,6 +52,64 @@ func syncIntegrated(t *testing.T, s *Server) {
 	t.Helper()
 	if _, err := s.Data.Sync(s.Ctx); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestFolderSyncOnResumeHonorsAutoAndKeepsManualSync(t *testing.T) {
+	s := folderIntegratedServer(t, t.TempDir())
+	putFolderIntegration(t, s.Lib.Root, "courses/pilot/course.json", `{"id":"pilot","title":"OS"}`)
+	finished := make(chan datasync.Result, 1)
+	s.Data.Publish = func(kind string, data any) {
+		if kind == "sync_done" {
+			finished <- data.(datasync.Result)
+		}
+	}
+	handler := s.Handler()
+	run := func(path string) datasync.Status {
+		t.Helper()
+		r := httptest.NewRequest(http.MethodPost, path, nil)
+		r.Header.Set("Authorization", "Bearer "+s.Token)
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, r)
+		var status datasync.Status
+		if w.Code != http.StatusOK || json.Unmarshal(w.Body.Bytes(), &status) != nil {
+			t.Fatalf("start sync: %d %s", w.Code, w.Body)
+		}
+		return status
+	}
+	expectUpload := func() {
+		t.Helper()
+		select {
+		case r := <-finished:
+			if r.Uploaded != 1 || r.Error != "" {
+				t.Fatalf("expected one upload: %+v", r)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatal("sync did not finish")
+		}
+		if err := s.Data.WaitForLibraryWrite(t.Context(), func() error { return nil }); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if run("/api/sync/folder/resume").Running {
+		expectUpload()
+		t.Fatal("resuming started a transfer with Auto disabled")
+	}
+	if !run("/api/sync/run").Running {
+		t.Fatal("explicit sync was not accepted with Auto disabled")
+	}
+	expectUpload()
+	s.Data.SetAuto(true)
+	putFolderIntegration(t, s.Lib.Root, "courses/pilot/note.md", "a new note")
+	if !run("/api/sync/folder/resume").Running {
+		t.Fatal("resume sync was not accepted with Auto enabled")
+	}
+	expectUpload()
+	if err := s.Data.Disconnect(); err != nil {
+		t.Fatal(err)
+	}
+	if status := run("/api/sync/folder/resume"); status.Configured || status.Running {
+		t.Fatalf("a disconnected resume must return the current status: %+v", status)
 	}
 }
 

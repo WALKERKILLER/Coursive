@@ -22,8 +22,7 @@ class FolderSyncPage extends StatefulWidget {
   State<FolderSyncPage> createState() => _FolderSyncPageState();
 }
 
-class _FolderSyncPageState extends State<FolderSyncPage>
-    with WidgetsBindingObserver {
+class _FolderSyncPageState extends State<FolderSyncPage> {
   Map<String, dynamic> _status = {}, _courses = {};
   final Set<String> _selected = {};
   final _url = TextEditingController(),
@@ -41,7 +40,6 @@ class _FolderSyncPageState extends State<FolderSyncPage>
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
     unawaited(_load());
     _poll = Timer.periodic(const Duration(seconds: 5), (_) => _load());
   }
@@ -49,17 +47,11 @@ class _FolderSyncPageState extends State<FolderSyncPage>
   @override
   void dispose() {
     _poll?.cancel();
-    WidgetsBinding.instance.removeObserver(this);
     _url.dispose();
     _user.dispose();
     _pass.dispose();
     _folder.dispose();
     super.dispose();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) unawaited(_run());
   }
 
   Map<String, dynamic> _settings() => {

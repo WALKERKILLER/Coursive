@@ -10,6 +10,20 @@ import (
 	"time"
 )
 
+func TestFolderResumeRechecksAutoAtTransferAdmission(t *testing.T) {
+	s, root := folderFixture(t)
+	writeFolderTest(t, root, "courses/pilot/course.json", `{"id":"pilot"}`)
+	if _, err := s.Configure(t.Context(), Settings{
+		Kind: "folder", LocalFolder: t.TempDir(), CourseIDs: []string{"pilot"}, Auto: true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	s.SetAuto(false)
+	if r, err := s.SyncFolderOnResume(t.Context()); err != nil || r.At != 0 || s.Status().Last != nil {
+		t.Fatalf("disabled resume started a round: %+v, %v", r, err)
+	}
+}
+
 func TestPendingAutomaticSyncStopsWhenSettingsChange(t *testing.T) {
 	for _, action := range []string{"disable", "disable and enable", "disconnect", "change destination"} {
 		t.Run(action, func(t *testing.T) {

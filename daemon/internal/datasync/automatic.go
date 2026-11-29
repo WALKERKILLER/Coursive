@@ -108,7 +108,7 @@ func (s *Service) runAutomaticSync(ctx context.Context, pending *pendingSync) {
 	}
 	round, cancel := context.WithTimeout(ctx, 2*time.Hour)
 	defer cancel()
-	_, err := s.sync(round, true, pending)
+	_, err := s.sync(round, func() bool { return s.admitAutomaticSyncLocked(pending) })
 	if errors.Is(err, ErrBusy) {
 		if pending != nil {
 			s.mu.Lock()
@@ -120,4 +120,11 @@ func (s *Service) runAutomaticSync(ctx context.Context, pending *pendingSync) {
 	} else if err != nil && ctx.Err() == nil {
 		slog.Warn("automatic sync", "err", err)
 	}
+}
+
+// SyncFolderOnResume only starts an automatic round for a configured course folder.
+func (s *Service) SyncFolderOnResume(ctx context.Context) (Result, error) {
+	return s.sync(ctx, func() bool {
+		return s.cfg.Kind == "folder" && s.cfg.Auto && s.cfg.configured()
+	})
 }

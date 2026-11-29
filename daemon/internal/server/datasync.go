@@ -132,8 +132,15 @@ func (s *Server) syncConfigure(_ http.ResponseWriter, r *http.Request) (any, err
 	return st, nil
 }
 
-func (s *Server) syncRun(http.ResponseWriter, *http.Request) (any, error) {
+func (s *Server) syncRun(resume bool) (any, error) {
 	st := s.Data.Status()
+	run := s.Data.Sync
+	if resume {
+		if !st.Configured || !st.Auto || st.Kind != "folder" {
+			return st, nil
+		}
+		run = s.Data.SyncFolderOnResume
+	}
 	switch {
 	case !st.Configured:
 		return nil, dataErr(datasync.ErrNotConfigured)
@@ -143,8 +150,8 @@ func (s *Server) syncRun(http.ResponseWriter, *http.Request) (any, error) {
 	go func() {
 		ctx, cancel := context.WithTimeout(s.Ctx, 2*time.Hour)
 		defer cancel()
-		if _, err := s.Data.Sync(ctx); err != nil && !errors.Is(err, datasync.ErrBusy) {
-			slog.Warn("webdav sync", "err", err)
+		if _, err := run(ctx); err != nil && !errors.Is(err, datasync.ErrBusy) {
+			slog.Warn("sync", "err", err)
 		}
 	}()
 	st.Running = true

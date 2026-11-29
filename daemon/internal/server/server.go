@@ -407,7 +407,8 @@ func (s *Server) Handler() http.Handler {
 		}
 		return s.Data.SetAuto(in.Auto), nil
 	})
-	h("POST /api/sync/run", s.syncRun)
+	h("POST /api/sync/run", func(http.ResponseWriter, *http.Request) (any, error) { return s.syncRun(false) })
+	h("POST /api/sync/folder/resume", func(http.ResponseWriter, *http.Request) (any, error) { return s.syncRun(true) })
 	h("DELETE /api/sync", func(http.ResponseWriter, *http.Request) (any, error) {
 		if err := s.Data.Disconnect(); err != nil {
 			return nil, dataErr(err)
