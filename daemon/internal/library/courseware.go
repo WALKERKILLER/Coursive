@@ -264,9 +264,9 @@ func (l *Library) setParse(ctx context.Context, a store.Asset, p *ParseInfo, pub
 }
 
 func coursewareWithParse(a store.Asset, parse *ParseInfo, inputHash string) (store.Asset, error) {
-	var metadata map[string]json.RawMessage
-	if err := json.Unmarshal(a.Meta, &metadata); err != nil || metadata == nil {
-		return a, ErrStudyInvalid
+	metadata, err := readCoursewareMetadata(a.Meta)
+	if err != nil {
+		return a, err
 	}
 	if parse == nil && inputHash == "" && metadata["parse"] == nil && metadata["parse_input_sha256"] == nil {
 		return a, nil
@@ -284,7 +284,6 @@ func coursewareWithParse(a store.Asset, parse *ParseInfo, inputHash string) (sto
 	if inputHash != "" {
 		metadata["parse_input_sha256"], _ = json.Marshal(inputHash)
 	}
-	var err error
 	a.Meta, err = json.Marshal(metadata)
 	return a, err
 }

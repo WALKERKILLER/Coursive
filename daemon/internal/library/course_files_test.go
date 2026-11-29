@@ -2,6 +2,7 @@ package library
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"os"
@@ -12,6 +13,115 @@ import (
 
 	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
+
+func TestCourseFileMetadataSurvivesRenameReindexAndUndo(t *testing.T) {
+	l, _ := reviewFixture(t)
+	ctx := t.Context()
+	original := "source"
+	version := materialHash([]byte(original))
+	asset, err := l.ImportCourseware(ctx, "one", "原课件.pdf", strings.NewReader(original), 1024)
+	if err != nil {
+		t.Fatal(err)
+	}
+	changed, err := l.GenerateCourseware(ctx, asset, 1024, func(_, out string) (int, string, error) {
+		return writeCoursewareFixture(out, originalParseText)
+	})
+	if err != nil || !changed {
+		t.Fatalf("parse fixture publication = %t, %v", changed, err)
+	}
+	asset, err = l.coursewareAt(ctx, "one", asset.Path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	originalMD := CoursewareInfo(asset).Parse.MD
+	const provenance = `{"version":9007199254740993,"tool":"external"}`
+	const regions = `[{"page":2,"x":0.25}]`
+	var fields, parse map[string]json.RawMessage
+	if err := json.Unmarshal(asset.Meta, &fields); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(fields["parse"], &parse); err != nil {
+		t.Fatal(err)
+	}
+	fields["provenance"] = json.RawMessage(provenance)
+	parse["regions"] = json.RawMessage(regions)
+	fields["parse"], err = json.Marshal(parse)
+	if err != nil {
+		t.Fatal(err)
+	}
+	asset.Meta, err = json.MarshalIndent(fields, "", "  ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := l.Store.PutAsset(ctx, asset); err != nil {
+		t.Fatal(err)
+	}
+	if err := l.WriteLectureJSON(ctx, "one"); err != nil {
+		t.Fatal(err)
+	}
+	check := func(active, former, md string) store.Asset {
+		t.Helper()
+		current, ok := l.FormerCourseware(ctx, former)
+		if !ok || current.Path != active {
+			t.Fatalf("former address %q = %q, %t", former, current.Path, ok)
+		}
+		meta := CoursewareInfo(current)
+		if meta.Parse == nil || meta.Parse.MD != md || meta.ParseInput != version {
+			t.Fatalf("parse reference = %+v", meta)
+		}
+		var got, gotParse map[string]json.RawMessage
+		if err := json.Unmarshal(current.Meta, &got); err != nil {
+			t.Fatal(err)
+		}
+		if err := json.Unmarshal(got["parse"], &gotParse); err != nil {
+			t.Fatal(err)
+		}
+		gotProvenance, _ := json.Marshal(got["provenance"])
+		gotRegions, _ := json.Marshal(gotParse["regions"])
+		if string(gotProvenance) != provenance || string(gotRegions) != regions {
+			t.Fatalf("opaque metadata was lost or changed: %s", current.Meta)
+		}
+		return current
+	}
+	batch, err := l.PreviewCourseFiles(ctx, "os", []CourseFileEdit{{Op: "rename", Path: asset.Path, Name: "新课件.pdf", Version: version}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := l.CommitCourseFileBatch(ctx, batch.ID, false); err != nil {
+		t.Fatal(err)
+	}
+	moved := strings.TrimSuffix(asset.Path, "原课件.pdf") + "新课件.pdf"
+	movedMD := ParsedDir(moved) + strings.TrimPrefix(originalMD, ParsedDir(asset.Path))
+	current := check(moved, asset.Path, movedMD)
+	if _, err := l.Reindex(ctx); err != nil {
+		t.Fatal(err)
+	}
+	reindexed := check(moved, asset.Path, movedMD)
+	for old, new := range map[string]string{"external": "other", "0.25": "0.5"} {
+		edited := reindexed
+		edited.Meta = json.RawMessage(strings.Replace(string(reindexed.Meta), old, new, 1))
+		if err := l.Store.PutAsset(ctx, edited); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := l.CommitCourseFileBatch(ctx, batch.ID, true); !errors.Is(err, ErrStudyConflict) {
+			t.Fatalf("undo accepted metadata change %s → %s: %v", old, new, err)
+		}
+	}
+	if err := l.Store.PutAsset(ctx, reindexed); err != nil {
+		t.Fatal(err)
+	}
+	if string(current.Meta) == string(reindexed.Meta) {
+		t.Fatal("reindex fixture did not exercise the manifest's indentation")
+	}
+	if _, err := l.CommitCourseFileBatch(ctx, batch.ID, true); err != nil {
+		t.Fatal(err)
+	}
+	check(asset.Path, moved, originalMD)
+	if _, err := l.Reindex(ctx); err != nil {
+		t.Fatal(err)
+	}
+	check(asset.Path, moved, originalMD)
+}
 
 func TestCourseFilesOrganizeUndoAndReindex(t *testing.T) {
 	l, _ := reviewFixture(t)

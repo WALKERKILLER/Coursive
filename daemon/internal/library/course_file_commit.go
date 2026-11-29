@@ -110,9 +110,11 @@ func (l *Library) CommitCourseFileBatch(ctx context.Context, id string, undo boo
 			if c.AfterAsset != nil {
 				// Keep links created during the interval before undo.
 				a := *c.AfterAsset
-				meta := CoursewareInfo(a)
-				meta.PreviousPaths = materialAliases(meta.PreviousPaths, c.From, c.To)
-				a.Meta, err = json.Marshal(meta)
+				metadata, _, err := coursewareMetadataWithFormerPath(a.Meta, c.From, c.To)
+				if err != nil {
+					return r.CourseFileBatch, err
+				}
+				a.Meta, err = json.Marshal(metadata)
 				if err != nil {
 					return r.CourseFileBatch, err
 				}
@@ -224,7 +226,7 @@ func (l *Library) checkCourseFileChange(ctx context.Context, root *os.Root, cour
 	}
 	if c.BeforeAsset != nil {
 		current, err := l.coursewareAt(ctx, c.BeforeAsset.LectureID, c.From)
-		if err != nil || string(current.Meta) != string(c.BeforeAsset.Meta) {
+		if err != nil || !sameCoursewareMetadata(current.Meta, c.BeforeAsset.Meta) {
 			return fileChanged(c.From)
 		}
 		info, err := root.Lstat(ParsedDir(c.From))

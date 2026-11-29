@@ -402,15 +402,10 @@ func (l *Library) planCourseFile(ctx context.Context, root *os.Root, course stor
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return c, "", err
 	}
-	meta := CoursewareMeta{Name: name, Uploaded: true}
+	var metadata json.RawMessage
 	created := time.Now().Unix()
 	if old := c.BeforeAsset; old != nil {
-		meta, created = CoursewareInfo(*old), old.CreatedAt
-		meta.Name = name
-		meta.PreviousPaths = materialAliases(meta.PreviousPaths, c.From, c.To)
-		if len(meta.PreviousPaths) > 64 {
-			return c, "", fileProblem("该课件已保留 64 条旧路径，请从资料页处理")
-		}
+		created = old.CreatedAt
 		if st, statErr := root.Lstat(ParsedDir(c.From)); statErr == nil {
 			if !st.IsDir() || st.Mode()&os.ModeSymlink != 0 {
 				return c, "", ErrStudyInvalid
@@ -419,25 +414,18 @@ func (l *Library) planCourseFile(ctx context.Context, root *os.Root, course stor
 		} else if !os.IsNotExist(statErr) {
 			return c, "", statErr
 		}
-		if meta.Parse != nil && meta.Parse.MD != "" {
-			suffix, ok := strings.CutPrefix(meta.Parse.MD, ParsedDir(c.From)+"/")
-			if !ok || !c.ParseTree {
-				return c, "", fileProblem("课件解析目录不完整")
-			}
-			meta.Parse.MD = ParsedDir(c.To) + "/" + suffix
-		}
+		metadata, err = relocateCoursewareMetadata(old.Meta, c.From, c.To, name, c.ParseTree)
+	} else {
+		metadata, err = json.Marshal(CoursewareMeta{Name: name, Uploaded: true})
+	}
+	if err != nil {
+		return c, "", err
 	}
 	if err := vacantCoursePath(root, ParsedDir(c.To)); err != nil {
 		return c, "", err
 	}
-	metadata, err := json.Marshal(meta)
 	c.AfterAsset = &store.Asset{LectureID: dest.ID, Kind: "courseware", Path: c.To, Bytes: size, CreatedAt: created, Meta: metadata}
-	return c, c.From + " → " + c.To, err
-}
-
-func materialAliases(old []string, previous, active string) []string {
-	out := slices.DeleteFunc(slices.Clone(old), func(p string) bool { return p == active || p == previous })
-	return append(out, previous)
+	return c, c.From + " → " + c.To, nil
 }
 
 func vacantCoursePath(root *os.Root, rel string) error {
