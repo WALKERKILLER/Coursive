@@ -63,14 +63,27 @@ func (l *Library) openCourseBatch(ctx context.Context, id string) (*os.Root, err
 	if err != nil {
 		return nil, err
 	}
-	if _, err := root.Lstat(journalDir + "/" + id + ".conflict"); err == nil {
-		root.Close()
-		return nil, fileChanged("恢复时发现路径冲突，已保留文件")
-	} else if !os.IsNotExist(err) {
+	if err := checkCourseBatchConflict(root, id); err != nil {
 		root.Close()
 		return nil, err
 	}
 	return root, nil
+}
+
+func checkCourseBatchConflict(root *os.Root, id string) error {
+	dir, err := openMirrorJournalDirectory(root, false)
+	if err != nil || dir == nil {
+		return err
+	}
+	defer dir.Close()
+	_, err = dir.Lstat(id + ".conflict")
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return fileChanged("恢复时发现路径冲突，已保留文件")
 }
 
 func (l *Library) CourseFileBatchState(ctx context.Context, id string) (string, error) {

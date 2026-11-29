@@ -7,10 +7,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"log"
 	"os"
 	"path"
-	"path/filepath"
 	"runtime"
 	"strings"
 
@@ -60,8 +60,57 @@ func (l *Library) beginMirror() *mirrorTx { return &mirrorTx{l: l, j: journal{To
 
 func (m *mirrorTx) token() string { return m.j.Token }
 
-func (l *Library) journalPath(token string) string {
-	return filepath.Join(l.Root, journalDir, token+".json")
+func (l *Library) openMirrorJournal(create bool) (*os.Root, error) {
+	root, err := os.OpenRoot(l.Root)
+	if err != nil {
+		return nil, err
+	}
+	defer root.Close()
+	return openMirrorJournalDirectory(root, create)
+}
+
+// A missing directory is an empty journal when create is false.
+func openMirrorJournalDirectory(root *os.Root, create bool) (*os.Root, error) {
+	before, err := root.Lstat(journalDir)
+	if errors.Is(err, os.ErrNotExist) {
+		if !create {
+			return nil, nil
+		}
+		if err := root.Mkdir(journalDir, 0o700); err != nil && !errors.Is(err, os.ErrExist) {
+			return nil, err
+		}
+		before, err = root.Lstat(journalDir)
+	}
+	if err != nil {
+		return nil, err
+	}
+	if !before.IsDir() || before.Mode()&os.ModeSymlink != 0 {
+		return nil, fmt.Errorf("%w: invalid mirror journal directory", ErrStudyInvalid)
+	}
+	dir, err := root.OpenRoot(journalDir)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, fileChanged(journalDir)
+	}
+	if err != nil {
+		return nil, err
+	}
+	actual, err := dir.Stat(".")
+	if err != nil || !os.SameFile(before, actual) {
+		dir.Close()
+		return nil, fileChanged(journalDir)
+	}
+	return dir, nil
+}
+
+func checkJournalLeaf(dir *os.Root, name string) error {
+	info, err := dir.Lstat(name)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err == nil && !info.Mode().IsRegular() {
+		return fmt.Errorf("%w: invalid mirror journal file %q", ErrStudyInvalid, name)
+	}
+	return err
 }
 
 // publishJSON uses the same guarded publication as other journal files.
@@ -173,18 +222,23 @@ func mirrorFileBytes(root *os.Root, rel string) ([]byte, error) {
 }
 
 func (m *mirrorTx) save() error {
-	dir := filepath.Join(m.l.Root, journalDir)
-	if err := os.MkdirAll(dir, 0o700); err != nil {
+	dir, err := m.l.openMirrorJournal(true)
+	if err != nil {
+		return err
+	}
+	defer dir.Close()
+	name := m.j.Token + ".json"
+	if err := checkJournalLeaf(dir, name); err != nil {
 		return err
 	}
 	b, err := json.Marshal(m.j)
 	if err != nil {
 		return err
 	}
-	if err := filecommit.WriteFile(m.l.journalPath(m.j.Token), b, 0644); err != nil {
+	if err := filecommit.Replace(dir, name, bytes.NewReader(b), 0644); err != nil {
 		return err
 	}
-	return syncDir(dir)
+	return syncDirectory(dir.Open("."))
 }
 
 // finish settles the files once the index transaction returned err.
@@ -211,6 +265,17 @@ func (m *mirrorTx) finish(ctx context.Context, err error) {
 // settleMirror is shared by normal completion and startup recovery. A token
 // recorded in SQLite proves that the published files belong to a commit.
 func (l *Library) settleMirror(ctx context.Context, j journal, committed bool) error {
+	dir, err := l.openMirrorJournal(false)
+	if err != nil {
+		return err
+	}
+	if dir != nil {
+		defer dir.Close()
+	}
+	return l.settleMirrorInDir(ctx, dir, j, committed)
+}
+
+func (l *Library) settleMirrorInDir(ctx context.Context, dir *os.Root, j journal, committed bool) error {
 	if j.CoursewareStage != "" {
 		if _, err := coursewareStageFor(j); err != nil {
 			return err
@@ -236,12 +301,21 @@ func (l *Library) settleMirror(ctx context.Context, j journal, committed bool) e
 			if !courseBatchID.MatchString(owner) {
 				owner = j.Token
 			}
-			dir := l.Abs(journalDir)
-			if err := os.Rename(l.journalPath(j.Token), filepath.Join(dir, owner+".conflict")); err != nil {
+			if dir == nil {
+				return os.ErrNotExist
+			}
+			from, to := j.Token+".json", owner+".conflict"
+			if err := checkJournalLeaf(dir, from); err != nil {
+				return err
+			}
+			if err := checkJournalLeaf(dir, to); err != nil {
+				return err
+			}
+			if err := dir.Rename(from, to); err != nil {
 				return err
 			}
 			log.Printf("mirror journal %s: retained conflicting files: %v", j.Token, conflict)
-			return syncDir(dir)
+			return syncDirectory(dir.Open("."))
 		}
 	}
 	if j.CoursewareStage != "" {
@@ -249,7 +323,7 @@ func (l *Library) settleMirror(ctx context.Context, j journal, committed bool) e
 			return err
 		}
 	}
-	return l.dropJournal(ctx, j.Token)
+	return l.dropJournalInDir(ctx, dir, j.Token)
 }
 
 func (l *Library) restoreEntry(ctx context.Context, e journalEntry, stage string) error {
@@ -342,12 +416,28 @@ func (l *Library) restoreEntry(ctx context.Context, e journalEntry, stage string
 }
 
 func (l *Library) dropJournal(ctx context.Context, token string) error {
-	path := l.journalPath(token)
-	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+	dir, err := l.openMirrorJournal(false)
+	if err != nil {
 		return err
 	}
-	if err := syncDir(filepath.Dir(path)); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return err
+	if dir != nil {
+		defer dir.Close()
+	}
+	return l.dropJournalInDir(ctx, dir, token)
+}
+
+func (l *Library) dropJournalInDir(ctx context.Context, dir *os.Root, token string) error {
+	if dir != nil {
+		name := token + ".json"
+		if err := checkJournalLeaf(dir, name); err != nil {
+			return err
+		}
+		if err := dir.Remove(name); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+		if err := syncDirectory(dir.Open(".")); err != nil {
+			return err
+		}
 	}
 	return l.Store.ForgetMirrorCommit(ctx, token)
 }
@@ -366,8 +456,16 @@ func (l *Library) pruneOrphanMirrorCommits(ctx context.Context) error {
 		}
 		defer lease.Close()
 	}
-	entries, err := os.ReadDir(l.Abs(journalDir))
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
+	dir, err := openMirrorJournalDirectory(root, false)
+	if err != nil {
+		return err
+	}
+	if dir == nil {
+		return l.Store.PruneOrphanMirrorCommits(ctx)
+	}
+	defer dir.Close()
+	entries, err := fs.ReadDir(dir.FS(), ".")
+	if err != nil {
 		return err
 	}
 	for _, d := range entries {
@@ -381,10 +479,13 @@ func (l *Library) pruneOrphanMirrorCommits(ctx context.Context) error {
 // recoverMirrors settles journals left by an interrupted write. The caller
 // holds l.mirrorMu.
 func (l *Library) recoverMirrors(ctx context.Context) error {
-	ents, err := os.ReadDir(l.Abs(journalDir))
-	if errors.Is(err, os.ErrNotExist) {
-		return nil
-	} else if err != nil {
+	dir, err := l.openMirrorJournal(false)
+	if err != nil || dir == nil {
+		return err
+	}
+	defer dir.Close()
+	ents, err := fs.ReadDir(dir.FS(), ".")
+	if err != nil {
 		return err
 	}
 	for _, d := range ents {
@@ -393,7 +494,7 @@ func (l *Library) recoverMirrors(ctx context.Context) error {
 			// A publication can still be writing its temporary file.
 			continue
 		}
-		j, err := l.readMirrorJournal(token)
+		j, err := readMirrorJournal(dir, token)
 		if errors.Is(err, os.ErrNotExist) {
 			continue
 		}
@@ -401,9 +502,9 @@ func (l *Library) recoverMirrors(ctx context.Context) error {
 			return err
 		}
 		if j.CoursewareStage != "" {
-			err = l.recoverCoursewareMirror(ctx, j)
+			err = l.recoverCoursewareMirror(ctx, dir, j)
 		} else {
-			err = l.recoverMirror(ctx, j)
+			err = l.recoverMirror(ctx, dir, j)
 		}
 		if err != nil {
 			return fmt.Errorf("mirror journal %s: %w", d.Name(), err)
@@ -412,9 +513,14 @@ func (l *Library) recoverMirrors(ctx context.Context) error {
 	return nil
 }
 
-func (l *Library) readMirrorJournal(token string) (journal, error) {
+func readMirrorJournal(dir *os.Root, token string) (journal, error) {
 	var j journal
-	b, err := os.ReadFile(l.journalPath(token))
+	file, err := openRootedRegularFile(dir, token+".json")
+	if err != nil {
+		return j, err
+	}
+	defer file.Close()
+	b, err := io.ReadAll(file)
 	if err != nil {
 		return j, err
 	}
@@ -433,16 +539,17 @@ func (l *Library) readMirrorJournal(token string) (journal, error) {
 	return j, nil
 }
 
-func (l *Library) recoverMirror(ctx context.Context, j journal) error {
+func (l *Library) recoverMirror(ctx context.Context, dir *os.Root, j journal) error {
 	ok, err := l.Store.MirrorCommitted(ctx, j.Token)
 	if err != nil {
 		return err
 	}
-	return l.settleMirror(ctx, j, ok)
+	return l.settleMirrorInDir(ctx, dir, j, ok)
 }
 
-func syncDir(dir string) error {
-	f, err := os.Open(dir)
+func syncDir(dir string) error { return syncDirectory(os.Open(dir)) }
+
+func syncDirectory(f *os.File, err error) error {
 	if err != nil {
 		return err
 	}

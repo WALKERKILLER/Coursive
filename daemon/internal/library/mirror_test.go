@@ -3,6 +3,7 @@ package library
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -40,6 +41,50 @@ func TestMirrorFileBytesDistinguishesMissingEmptyAndOccupied(t *testing.T) {
 	}
 }
 
+func TestMirrorJournalRejectsLinkedPaths(t *testing.T) {
+	t.Run("directory", func(t *testing.T) {
+		l, _ := openLib(t)
+		outside := t.TempDir()
+		if err := os.Symlink(outside, l.Abs(journalDir)); err != nil {
+			t.Skipf("cannot create symlink for fixture: %v", err)
+		}
+		if err := l.AddActivity(t.Context(), "report", "2026-10-13", "read", "", "", 60, 0); !errors.Is(err, ErrStudyInvalid) {
+			t.Fatalf("activity used a linked journal directory: %v", err)
+		}
+		if entries, err := os.ReadDir(outside); err != nil || len(entries) != 0 {
+			t.Fatalf("outside directory changed: %v, %v", entries, err)
+		}
+	})
+	t.Run("file", func(t *testing.T) {
+		l, _ := openLib(t)
+		token := NewID()
+		if err := os.Mkdir(l.Abs(journalDir), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		outside := filepath.Join(t.TempDir(), token+".json")
+		body, err := json.Marshal(journal{Token: token})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(outside, body, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		link := l.journalPath(token)
+		if err := os.Symlink(outside, link); err != nil {
+			t.Skipf("cannot create symlink for fixture: %v", err)
+		}
+		if _, err := l.Reindex(t.Context()); !errors.Is(err, ErrStudyInvalid) {
+			t.Fatalf("reindex used a linked journal: %v", err)
+		}
+		if target, err := os.Readlink(link); err != nil || target != outside {
+			t.Fatalf("linked journal changed: %q, %v", target, err)
+		}
+		if got, err := os.ReadFile(outside); err != nil || string(got) != string(body) {
+			t.Fatalf("outside journal changed: %q, %v", got, err)
+		}
+	})
+}
+
 // pendingActivity starts a mirrored write of activity.json and stops before
 // the index commits, as a crash would.
 func pendingActivity(t *testing.T, l *Library, seconds int64) *mirrorTx {
@@ -49,6 +94,10 @@ func pendingActivity(t *testing.T, l *Library, seconds int64) *mirrorTx {
 		t.Fatal(err)
 	}
 	return m
+}
+
+func (l *Library) journalPath(token string) string {
+	return filepath.Join(l.Root, journalDir, token+".json")
 }
 
 func journals(t *testing.T, l *Library) int {

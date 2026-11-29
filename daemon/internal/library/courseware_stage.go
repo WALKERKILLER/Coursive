@@ -145,7 +145,7 @@ func (l *Library) discardCoursewareStage(stage string) error {
 }
 
 // The initial read can predate a publisher's final journal update.
-func (l *Library) recoverCoursewareMirror(ctx context.Context, discovered journal) error {
+func (l *Library) recoverCoursewareMirror(ctx context.Context, journals *os.Root, discovered journal) error {
 	kind, err := coursewareStageFor(discovered)
 	if err != nil {
 		return err
@@ -160,7 +160,7 @@ func (l *Library) recoverCoursewareMirror(ctx context.Context, discovered journa
 		return err
 	}
 	defer lease.Close()
-	j, err := l.readMirrorJournal(discovered.Token)
+	j, err := readMirrorJournal(journals, discovered.Token)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
 	}
@@ -170,5 +170,5 @@ func (l *Library) recoverCoursewareMirror(ctx context.Context, discovered journa
 	if j.CoursewareStage != discovered.CoursewareStage {
 		return ErrStudyConflict
 	}
-	return l.recoverMirror(ctx, j)
+	return l.recoverMirror(ctx, journals, j)
 }
