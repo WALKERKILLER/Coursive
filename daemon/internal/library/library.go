@@ -386,7 +386,7 @@ func (l *Library) SaveNote(ctx context.Context, n store.Note) (store.Note, error
 			return n, ErrStudyConflict
 		}
 		current, ok := parseNote(l.Abs(old.Path))
-		if !ok || current.Body != *n.BaseBody || (n.CourseID != "" && old.CourseID != n.CourseID) || old.LectureID != n.LectureID {
+		if !ok || current.Body != noteBody(*n.BaseBody) || (n.CourseID != "" && old.CourseID != n.CourseID) || old.LectureID != n.LectureID {
 			return n, ErrStudyConflict
 		}
 		n.Pinned = old.Pinned
@@ -438,7 +438,8 @@ func (l *Library) SaveNote(ctx context.Context, n store.Note) (store.Note, error
 	}
 	fm := fmt.Sprintf("---\nschema: coursive/note@1\nid: %s\ntitle: %q\ncourse_id: %q\nlecture_id: %q\nsource: %s\nupdated_at: %s\n---\n\n",
 		n.ID, n.Title, n.CourseID, n.LectureID, orDefault(n.Source, "user"), time.Now().Format(time.RFC3339))
-	if err := filecommit.PrivateBytes(root, n.Path, []byte(fm+strings.TrimLeft(n.Body, "\n"))); err != nil {
+	n.Body = noteBody(n.Body)
+	if err := filecommit.PrivateBytes(root, n.Path, []byte(fm+n.Body)); err != nil {
 		return n, err
 	}
 	if oldPath != "" && oldPath != n.Path && validNoteDir(root, path.Dir(oldPath), false) {
@@ -613,6 +614,9 @@ func (l *Library) RepairTranscripts(ctx context.Context) (int, error) {
 	return n, nil
 }
 
+// Blank LF lines after the front matter separate it from the indexed body.
+func noteBody(text string) string { return strings.TrimLeft(text, "\n") }
+
 func parseNote(p string) (store.Note, bool) {
 	b, err := os.ReadFile(p)
 	if err != nil {
@@ -626,7 +630,7 @@ func parseNote(p string) (store.Note, bool) {
 	if end < 0 {
 		return store.Note{}, false
 	}
-	n := store.Note{Body: strings.TrimLeft(s[4+end+4:], "\n")}
+	n := store.Note{Body: noteBody(s[4+end+4:])}
 	for _, ln := range strings.Split(s[4:4+end], "\n") {
 		k, v, ok := strings.Cut(ln, ":")
 		if !ok {

@@ -58,3 +58,26 @@ func TestOutlineNoteSaveIsIdempotentAndGuarded(t *testing.T) {
 		t.Fatal("saving a note changed the canvas")
 	}
 }
+
+func TestNoteSaveAndGuardUseTheBodyOnDisk(t *testing.T) {
+	l, _ := reviewFixture(t)
+	ctx := context.Background()
+	const content = "  indented\r\n\nnext\n"
+	raw := "\n\n" + content
+	n, err := l.SaveNote(ctx, store.Note{Title: "draft", Body: raw})
+	if err != nil {
+		t.Fatal(err)
+	}
+	onDisk, ok := parseNote(l.Abs(n.Path))
+	if !ok || onDisk.Body != content || n.Body != onDisk.Body {
+		t.Fatalf("saved %q, disk %q", n.Body, onDisk.Body)
+	}
+	// A previously returned base may include the leading layout newlines.
+	n.BaseBody, n.Body = &raw, "revised"
+	if _, err := l.SaveNote(ctx, n); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := l.SaveNote(ctx, n); !errors.Is(err, ErrStudyConflict) {
+		t.Fatalf("stale content accepted: %v", err)
+	}
+}

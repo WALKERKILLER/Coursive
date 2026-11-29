@@ -40,7 +40,7 @@ func TestCourseFilesOrganizeUndoAndReindex(t *testing.T) {
 	if err := l.SetParse(ctx, asset, &ParseInfo{State: "done", MD: parsed, Pages: 1}); err != nil {
 		t.Fatal(err)
 	}
-	note, err := l.SaveNote(ctx, store.Note{CourseID: "os", Title: "我的笔记", Body: "可替换的笔记正文。", Source: "user"})
+	note, err := l.SaveNote(ctx, store.Note{CourseID: "os", Title: "我的笔记", Body: "\n\n可替换的笔记正文。", Source: "user"})
 	if err != nil {
 		t.Fatal(err)
 	}

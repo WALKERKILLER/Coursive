@@ -454,7 +454,7 @@ func (l *Library) planCourseMarkdown(ctx context.Context, root *os.Root, course 
 			return fileChanged(item.Path)
 		}
 		_, rest, ok := strings.Cut(body, "\n---\n")
-		if !ok || !strings.HasPrefix(body, "---\n") || strings.TrimLeft(rest, "\n") != n.Body {
+		if !ok || !strings.HasPrefix(body, "---\n") || noteBody(rest) != n.Body {
 			return fileChanged(item.Path)
 		}
 		header, body = strings.TrimSuffix(body, n.Body), n.Body
@@ -470,7 +470,7 @@ func (l *Library) planCourseMarkdown(ctx context.Context, root *os.Root, course 
 		return fileProblem("待替换原文必须在正文中恰好出现一次")
 	}
 	c.OldBody, c.NewBody = body, strings.Replace(body, old, replacement, 1)
-	if c.NoteID != "" && strings.TrimLeft(c.NewBody, "\n") != c.NewBody {
+	if c.NoteID != "" && noteBody(c.NewBody) != c.NewBody {
 		return fileProblem("笔记正文不能以空行开头")
 	}
 	c.OldText, c.NewText = b, []byte(header+c.NewBody)

@@ -116,8 +116,8 @@ class _LinkedHandoutApi extends fixture.FixtureApi {
     final update = value as Map;
     expect(path, '/api/notes');
     expect(update['base_body'], body);
-    body = update['body'] as String;
-    return {...update};
+    body = (update['body'] as String).replaceFirst(RegExp(r'^\n+'), '');
+    return {...update, 'body': body};
   }
 }
 
@@ -177,10 +177,11 @@ void main() {
     }
     await edit();
     final first = '${source.text}第一次编辑';
-    await t.enterText(editor, first);
+    await t.enterText(editor, '\n\n$first');
     await t.tap(find.byTooltip('保存'));
     await t.pumpAndSettle();
     expect(api.body, first);
+    expect(doc.cards.singleWhere((c) => c.id == source.id).text, first);
     await edit();
     expect(t.widget<TextField>(editor).controller!.text, first);
     final second = '${first}再写几个字';

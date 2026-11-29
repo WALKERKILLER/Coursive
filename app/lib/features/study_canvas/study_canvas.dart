@@ -1988,7 +1988,7 @@ class StudyCanvasState extends State<StudyCanvas>
     if (editing == null) return true;
     if (_textSaving) return false;
     final d = document!;
-    final text = _textInput.text;
+    var text = _textInput.text;
     if (text == _textBase) {
       _endText();
       return true;
@@ -2019,9 +2019,10 @@ class StudyCanvasState extends State<StudyCanvas>
           _toast('讲义原文已更新，当前输入已保留。可复制草稿后重新编辑。');
           return false;
         }
-        await widget.api.put('/api/notes', {
+        final saved = await widget.api.put('/api/notes', {
           ...current.cast<String, dynamic>(), 'body': text, 'base_body': _textBase,
-        });
+        }) as Map;
+        text = saved['body'] as String? ?? '';
       } catch (e) {
         if (mounted) _toast('$e');
         return false;
