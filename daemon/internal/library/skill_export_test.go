@@ -158,3 +158,62 @@ func TestSkillExportPreservesNonRegularCoursewareDestination(t *testing.T) {
 		t.Fatalf("conflicting directory disappeared: %v", err)
 	}
 }
+
+func TestSkillExportKeepsLastSubtitleWhenSourceDisappears(t *testing.T) {
+	l, _ := reviewFixture(t)
+	ctx := t.Context()
+	lec, err := l.Store.Lecture(ctx, "one")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dst := t.TempDir()
+	raw := filepath.Join(dst, "raw", "操作系统", l.lectureDirName(lec), "原始数据")
+	subtitle := filepath.Join(raw, "transcript", "os_one.srt")
+	if n, err := l.ExportSkill(ctx, dst); err != nil || n != 1 {
+		t.Fatalf("initial export = %d, %v", n, err)
+	}
+	before, err := os.ReadFile(subtitle)
+	if err != nil {
+		t.Fatal(err)
+	}
+	manifest := filepath.Join(raw, "manifest.json")
+	previousManifest, err := os.ReadFile(manifest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(filepath.Join(l.Abs(lec.Dir), "transcript.srt")); err != nil {
+		t.Fatal(err)
+	}
+	n, exportErr := l.ExportSkill(ctx, dst)
+	after, readErr := os.ReadFile(subtitle)
+	if n != 0 || !errors.Is(exportErr, os.ErrNotExist) || readErr != nil || string(after) != string(before) {
+		t.Fatalf("failed export = %d, %v, subtitle preserved = %t (%v)", n, exportErr, string(after) == string(before), readErr)
+	}
+	if result, err := os.ReadFile(manifest); err != nil || string(result) != string(previousManifest) {
+		t.Fatalf("failed export changed the previous manifest: %v", err)
+	}
+}
+
+func TestSkillExportPreservesDirectoryOccupyingSubtitlePath(t *testing.T) {
+	l, _ := reviewFixture(t)
+	ctx := t.Context()
+	lec, err := l.Store.Lecture(ctx, "one")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dst := t.TempDir()
+	raw := filepath.Join(dst, "raw", "操作系统", l.lectureDirName(lec), "原始数据")
+	occupied := filepath.Join(raw, "transcript", "os_one.srt")
+	if err := os.MkdirAll(occupied, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := l.ExportSkill(ctx, dst); n != 0 || !errors.Is(err, ErrStudyConflict) {
+		t.Fatalf("export with occupied path = %d, %v", n, err)
+	}
+	if info, err := os.Stat(occupied); err != nil || !info.IsDir() {
+		t.Fatalf("export removed the occupied directory: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(raw, "manifest.json")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("export published a manifest despite the conflict: %v", err)
+	}
+}
