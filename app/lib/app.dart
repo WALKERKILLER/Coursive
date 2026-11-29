@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import 'core/app_state.dart';
 import 'core/deep_links.dart';
+import 'core/shell_navigation.dart';
 import 'core/daemon_service.dart';
 import 'features/assistant/tasks_page.dart';
 import 'features/setup/workspace_setup_page.dart';
@@ -16,7 +17,6 @@ import 'l10n/l10n.dart';
 
 /// App-wide snackbars and navigation for events that arrive on any screen.
 final rootMessenger = GlobalKey<ScaffoldMessengerState>();
-final rootNavigator = rootNavigatorKey;
 
 class CoursiveApp extends StatelessWidget {
   const CoursiveApp({super.key});
@@ -46,7 +46,7 @@ class CoursiveApp extends StatelessWidget {
           supportedLocales: AppLocalizations.supportedLocales,
           locale: const Locale('zh'),
           scaffoldMessengerKey: rootMessenger,
-          navigatorKey: rootNavigator,
+          navigatorKey: rootNavigatorKey,
           theme: lightTheme,
           darkTheme: darkTheme,
           themeMode: prefs.themeMode,
@@ -62,7 +62,7 @@ class CoursiveApp extends StatelessWidget {
               ),
               child: TaskRunListener(
                 messenger: rootMessenger,
-                navigator: rootNavigator,
+                navigator: rootNavigatorKey,
                 child: child!,
               ),
             );

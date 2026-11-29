@@ -17,7 +17,6 @@ import '../player/player_page.dart';
 import '../practice/quiz.dart';
 import 'note_reader.dart';
 import 'notebooks.dart';
-import '../../shell.dart';
 import 'catalog_browser.dart';
 
 class LibraryPage extends StatefulWidget {
@@ -144,13 +143,11 @@ class _LibraryPageState extends State<LibraryPage> {
       value: {'screen': l10n.screenLibrary},
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        floatingActionButton: PageFab(
-          child: FloatingActionButton.extended(
-            heroTag: null,
-            onPressed: () => createDocument(context, _courseId),
-            icon: const Icon(Icons.add),
-            label: Text(l10n.documentCreate),
-          ),
+        floatingActionButton: FloatingActionButton.extended(
+          heroTag: null,
+          onPressed: () => createDocument(context, _courseId),
+          icon: const Icon(Icons.add),
+          label: Text(l10n.documentCreate),
         ),
         body: CustomScrollView(
           slivers: [

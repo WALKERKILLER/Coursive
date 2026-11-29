@@ -4,7 +4,7 @@ import 'package:provider/provider.dart';
 import '../../core/app_state.dart';
 import '../../core/format.dart';
 import '../../core/models.dart';
-import '../../shell.dart';
+import '../../core/shell_navigation.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/horizontal_scroller.dart';
 import '../../widgets/states.dart';

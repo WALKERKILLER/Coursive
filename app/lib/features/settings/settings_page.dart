@@ -13,7 +13,7 @@ import '../../widgets/user_avatar.dart';
 import '../assistant/assistant_controller.dart';
 import '../plugins/plugins_page.dart';
 import '../profile/profile_dialog.dart';
-import '../../shell.dart';
+import '../../core/shell_navigation.dart';
 import '../assistant/bot_avatar.dart';
 import '../assistant/bot_page.dart';
 import '../assistant/runtime_setup.dart';

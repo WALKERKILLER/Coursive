@@ -10,7 +10,7 @@ import '../../core/format.dart';
 import '../../core/hitokoto.dart';
 import '../../core/models.dart';
 import '../../core/profile.dart';
-import '../../shell.dart';
+import '../../core/shell_navigation.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/course_visuals.dart';
 import '../../widgets/horizontal_scroller.dart';

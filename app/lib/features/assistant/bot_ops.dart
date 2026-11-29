@@ -2,9 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../app.dart';
 import '../../core/app_state.dart';
-import '../../shell.dart';
+import '../../core/shell_navigation.dart';
 import '../../theme/prefs.dart';
 import '../../widgets/states.dart';
 import '../activity/activity_page.dart';
@@ -124,7 +123,7 @@ abstract final class BotOps {
     final tab = _tabTargets[target];
     // Tabs sit under full-screen routes (the compact assistant, a sheet, the
     // player): close them so the page shows, as the chat's buttons do.
-    if (tab != null || const {'course', 'note', 'sources', 'lms'}.contains(target)) rootNavigator.currentState?.popUntil((r) => r.isFirst);
+    if (tab != null || const {'course', 'note', 'sources', 'lms'}.contains(target)) rootNavigatorKey.currentState?.popUntil((r) => r.isFirst);
     if (tab != null) {
       ShellNav.goTo(tab);
       final day = DateTime.tryParse('${op['day'] ?? ''}');
@@ -139,7 +138,7 @@ abstract final class BotOps {
     }
 
     void pushRoot(Widget page) {
-      rootNavigator.currentState?.push(MaterialPageRoute(builder: (_) => page));
+      rootNavigatorKey.currentState?.push(MaterialPageRoute(builder: (_) => page));
       _rootPushed = true;
     }
 
@@ -170,7 +169,7 @@ abstract final class BotOps {
   static void back() {
     final tab = _backTab;
     if (tab == null) return;
-    if (_rootPushed) rootNavigator.currentState?.maybePop();
+    if (_rootPushed) rootNavigatorKey.currentState?.maybePop();
     if (_pushedTab != null) ShellNav.pop(_pushedTab!);
     if (tab != ShellNav.current) ShellNav.goTo(tab);
     _backTab = null;

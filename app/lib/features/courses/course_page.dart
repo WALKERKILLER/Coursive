@@ -22,7 +22,6 @@ import 'courses_page.dart';
 import 'download_sheet.dart';
 import 'local_course_dialog.dart';
 import '../../l10n/l10n.dart';
-import '../../shell.dart';
 
 class CoursePage extends StatefulWidget {
   const CoursePage({super.key, required this.courseId});
@@ -464,26 +463,23 @@ class _CoursePageState extends State<CoursePage> {
               ],
             ],
           ),
-          floatingActionButton: PageFab(
-            visible: _selecting,
-            child: AnimatedScale(
-              scale: _selecting ? 1 : 0,
-              duration: Motion.durationOf(context, Motion.medium2),
-              curve: _selecting
-                  ? Motion.emphasizedDecelerate
-                  : Motion.emphasizedAccelerate,
-              child: FloatingActionButton.extended(
-                heroTag: null,
-                onPressed: !_selecting
-                    ? null
-                    : () async {
-                        final ids = _sel.toList();
-                        await showDownloadSheet(context, ids);
-                        if (mounted) setState(_sel.clear);
-                      },
-                icon: const Icon(Icons.download_rounded),
-                label: Text(l10n.courseDownloadSelected(_sel.length)),
-              ),
+          floatingActionButton: AnimatedScale(
+            scale: _selecting ? 1 : 0,
+            duration: Motion.durationOf(context, Motion.medium2),
+            curve: _selecting
+                ? Motion.emphasizedDecelerate
+                : Motion.emphasizedAccelerate,
+            child: FloatingActionButton.extended(
+              heroTag: null,
+              onPressed: !_selecting
+                  ? null
+                  : () async {
+                      final ids = _sel.toList();
+                      await showDownloadSheet(context, ids);
+                      if (mounted) setState(_sel.clear);
+                    },
+              icon: const Icon(Icons.download_rounded),
+              label: Text(l10n.courseDownloadSelected(_sel.length)),
             ),
           ),
         ),

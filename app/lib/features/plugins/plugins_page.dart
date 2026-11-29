@@ -9,7 +9,7 @@ import '../../core/app_state.dart';
 import '../../core/models.dart';
 import '../../core/plugins.dart';
 import '../../core/plugin_navigation.dart';
-import '../../shell.dart';
+import '../../core/shell_navigation.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/horizontal_scroller.dart';
 import '../../widgets/pickers.dart';

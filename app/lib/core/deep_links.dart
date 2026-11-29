@@ -4,12 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:window_manager/window_manager.dart';
 
+import 'shell_navigation.dart';
 import '../features/player/player_page.dart';
 import '../features/library/note_reader.dart';
 import '../widgets/coursive_markdown.dart';
-
-/// The app's root navigator, so links from other programs can open screens.
-final rootNavigatorKey = GlobalKey<NavigatorState>();
 
 /// Receives `coursive-app://` links that the operating system hands to the app
 /// (the Linux runner and the Android activity, over the `coursive/links`

@@ -6,7 +6,6 @@ import '../../core/models.dart';
 import '../../theme/prefs.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/horizontal_scroller.dart';
-import '../../shell.dart';
 import '../../widgets/states.dart';
 import '../sources/sources_page.dart';
 import 'course_card.dart';
@@ -301,13 +300,11 @@ class _CoursesPageState extends State<CoursesPage> {
       // The empty state carries the create action until a course exists.
       floatingActionButton: none
           ? null
-          : PageFab(
-              child: FloatingActionButton.extended(
-                heroTag: 'courses-add',
-                onPressed: app.connected ? _create : null,
-                icon: const Icon(Icons.add_rounded),
-                label: Text(l10n.localCourseCreate),
-              ),
+          : FloatingActionButton.extended(
+              heroTag: 'courses-add',
+              onPressed: app.connected ? _create : null,
+              icon: const Icon(Icons.add_rounded),
+              label: Text(l10n.localCourseCreate),
             ),
       body: body,
     );
