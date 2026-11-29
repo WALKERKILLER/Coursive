@@ -15,6 +15,7 @@ Non-goals: unchanged from 0007 (no secrets, sign-in or sign-out, library locatio
 ## Contract
 ### Approval mode
 - Assistant prefs gain `approval: "auto" | "ask"` (default `auto`) through the existing `PUT /agent/prefs`; any other value fails with 400. It is not in the settings registry, so `change_settings` cannot change it. Tools read it when they run, so a switch applies to the next tool call.
+- Publish a preference change only after its file has been saved. When an existing preferences file is unreadable or contains an invalid approval mode at startup, use ask and expose the error in Settings. Preserve the file for repair. A missing file still uses the documented default.
 - The app shows the mode at the end of the composer's context line (询问 / 自动 with an icon; 自动 in the primary colour, nothing filled). Tapping opens a menu with both modes, a one-line consequence each, and a note that deleting files always asks; Shift+Tab in the composer switches it.
 
 ### Operations

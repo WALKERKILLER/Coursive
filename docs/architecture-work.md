@@ -44,3 +44,5 @@ From `scripts/flutter-architecture`, run `dart pub get --enforce-lockfile`, then
 Moving the plugin launcher to its feature removed the reverse import from the core registry into plugin views. The Flutter feature component now contains 22 libraries; the checker retired four cyclic edges (70 remaining, including the localization pair).
 
 The player seek bar imported the full schedule UI for its marker colors. All four consumers now import the schedule kind presentation directly. PlayerView and SeekBar leave the cyclic group, bringing it to 20 libraries (66 cyclic edges across the tree). The presentation implementation matches the previous source exactly.
+
+ModelPipeline now reloads assistant preferences inside its own mutation queue and publishes approval changes after the atomic file replacement. The regression suite covers a failed save, unknown synced fields, concurrent patches, and damaged startup state. Bot, usage and memory share the same ordering primitive while each keeps its own queue. Provider and key mutations still need a separate ordering boundary.

@@ -4,10 +4,12 @@
 // Source: RikkaHub "Dreaming" memory consolidation — https://github.com/rikkahub/rikkahub/pull/2130
 // Derived: consolidate after an idle pause or a number of turns, a capped
 // background run that may add and edit but not delete (design only).
+import { createSerialQueue } from "./serial-queue.mjs";
+import { readStoredJSON } from "./stored-json.mjs";
 import { replaceFile } from "./atomic-file.mjs";
 import { randomBytes } from "node:crypto";
 import { chmod, mkdir, readFile, stat, writeFile } from "node:fs/promises";
-import { basename, join } from "node:path";
+import { join } from "node:path";
 
 export const SHAPES = ["pebble", "mochi", "bean", "circle", "squircle", "capsule", "droplet", "ghost"];
 // Keys of the app's seed palette (kSeedPalette in app/lib/theme/prefs.dart), in order.
@@ -20,20 +22,6 @@ export const PROPOSAL_TTL_MS = 7 * 86_400_000;
 
 const bad = (message, status = 400) => Object.assign(new Error(message), { status });
 const newId = () => `${Date.now().toString(36)}${randomBytes(3).toString("hex")}`;
-
-async function readJSON(path, fallback) {
-	try {
-		const value = JSON.parse(await readFile(path, "utf8"));
-		if (!value || typeof value !== "object" || Array.isArray(value) !== Array.isArray(fallback)) {
-			throw new Error(`助手状态文件格式无效：${basename(path)}`);
-		}
-		return value;
-	} catch (e) {
-		if (e.code === "ENOENT") return fallback;
-		if (e instanceof SyntaxError) throw new Error(`助手状态文件格式无效：${basename(path)}`, { cause: e });
-		throw e;
-	}
-}
 
 async function writePrivate(path, value) {
 	await replaceFile(path, JSON.stringify(value, null, 1));
@@ -95,13 +83,14 @@ export class Bot {
 		this.meta = {};
 		this.proposals = [];
 		this.seen = "";
-		this.tail = Promise.resolve();
+		this.enqueue = createSerialQueue();
 	}
 
 	serial(fn) {
-		const p = this.tail.then(() => this.refresh()).then(fn);
-		this.tail = p.catch(() => {});
-		return p;
+		return this.enqueue(async () => {
+			await this.refresh();
+			return fn();
+		});
 	}
 
 	async load() {
@@ -139,9 +128,9 @@ export class Bot {
 	async read(seen) {
 		seen ??= await this.signature();
 		const [saved, meta, proposals] = await Promise.all([
-			readJSON(this.file, {}),
-			readJSON(this.metaFile, {}),
-			readJSON(this.proposalsFile, []),
+			readStoredJSON(this.file, {}),
+			readStoredJSON(this.metaFile, {}),
+			readStoredJSON(this.proposalsFile, []),
 		]);
 		if (seen !== await this.signature()) throw bad("助手资料正在同步，请稍后重试", 409);
 		const state = { ...structuredClone(DEFAULT_BOT), ...saved, memory: { ...DEFAULT_BOT.memory, ...(saved.memory ?? {}) }, marks: saved.marks ?? {} };

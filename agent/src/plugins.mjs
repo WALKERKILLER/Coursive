@@ -2,6 +2,7 @@
 // plugins as Pi inline extensions with a permission-gated Coursive API.
 // Contract: docs/specs/0004-plugin-platform.md; why Pi extensions:
 // docs/decisions/0005-plugins-as-pi-extensions-with-declarative-views.md
+import { readStoredJSON } from "./stored-json.mjs";
 import { replaceFile, settleFileWrites } from "./atomic-file.mjs";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { spawn as spawnProcess, execFile } from "node:child_process";
@@ -1022,15 +1023,7 @@ export class PluginHost {
 					await replaceFile(storageFile, async () => {
 						checkStorageWrite();
 						await mkdir(dataDir, { recursive: true });
-						let entries = {};
-						try {
-							entries = JSON.parse(await readFile(storageFile, "utf8"));
-						} catch (error) {
-							if (error.code !== "ENOENT") throw error;
-						}
-						if (!entries || Array.isArray(entries) || typeof entries !== "object") {
-							throw new Error("插件存储格式无效");
-						}
+						const entries = await readStoredJSON(storageFile, {});
 						checkStorageWrite();
 						return JSON.stringify({ ...entries, [key]: value });
 					});

@@ -5,6 +5,7 @@
 // Derived: profile files injected in full and the rest as an index, split
 // read/write/str_replace/append tools, hash-checked writes, a sensitive
 // number guard (design only; no code taken).
+import { createSerialQueue } from "./serial-queue.mjs";
 import { replaceFile } from "./atomic-file.mjs";
 import { createHash } from "node:crypto";
 import { chmod, mkdir, readdir, readFile, rm, stat } from "node:fs/promises";
@@ -91,13 +92,7 @@ export function frontMatter(content) {
 export class MemoryStore {
 	constructor(dir) {
 		this.dir = dir;
-		this.tail = Promise.resolve();
-	}
-
-	serial(fn) {
-		const p = this.tail.then(fn);
-		this.tail = p.catch(() => {});
-		return p;
+		this.serial = createSerialQueue();
 	}
 
 	async init() {

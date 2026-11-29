@@ -4,6 +4,8 @@
 //   models.json     Pi-format custom providers (OpenAI/Anthropic/Google-compatible endpoints)
 //   keys.json       API keys for built-in providers, applied with setRuntimeApiKey (0600)
 //   assistant.json  selected provider/model/thinking level and prompt preferences
+import { createSerialQueue } from "./serial-queue.mjs";
+import { readStoredJSON } from "./stored-json.mjs";
 import { replaceFile } from "./atomic-file.mjs";
 import { mkdir, readFile } from "node:fs/promises";
 import { homedir } from "node:os";
@@ -37,17 +39,34 @@ async function writeJSON(path, value, mode = 0o600) {
 
 const mask = (k) => (k ? `${k.slice(0, 3)}…${k.slice(-4)}` : "");
 
+// vision: "provider/model" that transcribes images for text-only chat models.
+// approval: "auto" runs operations at once with undo, "ask" makes them cards.
+const DEFAULT_PREFS = Object.freeze({ provider: "", model: "", thinking: "medium", persona: "", autoTitle: true, vision: "", approval: "auto", reviewGuidance: "" });
+
+function validateStoredPrefs(prefs) {
+	if (!["ask", "auto"].includes(prefs.approval)) throw new Error("assistant.json 中的审批模式无效");
+	return prefs;
+}
+
 export class ModelPipeline {
 	runtime = null;
-	// vision: "provider/model" that transcribes images for text-only chat models.
-	// approval: "auto" runs operations at once with undo, "ask" makes them cards.
-	prefs = { provider: "", model: "", thinking: "medium", persona: "", autoTitle: true, vision: "", approval: "auto", reviewGuidance: "" };
+	prefs = { ...DEFAULT_PREFS };
+	#queuePrefs = createSerialQueue();
+	#prefsError = null;
 	listeners = new Set();
 	catalog = new Catalog(DATA_DIR);
 
 	async init() {
 		await mkdir(DATA_DIR, { recursive: true });
-		this.prefs = { ...this.prefs, ...(await readJSON(PREFS, {})) };
+		try {
+			this.prefs = validateStoredPrefs({ ...DEFAULT_PREFS, ...await readStoredJSON(PREFS, {}) });
+			this.#prefsError = null;
+		} catch {
+			// A damaged file cannot authorize automatic actions. Keep the host
+			// available so its configuration error can be shown in Settings.
+			this.prefs = { ...DEFAULT_PREFS, approval: "ask" };
+			this.#prefsError = "无法读取 assistant.json，暂时使用询问模式。请检查文件后重试。";
+		}
 		await this.rebuild();
 	}
 
@@ -134,7 +153,7 @@ export class ModelPipeline {
 			prefs: this.prefs,
 			catalog_updated: this.catalog.fetchedAt || null,
 			pi_cli_available: !!(await readJSON(join(PI_DIR, "models.json"), null)),
-			error: rt.getError() ?? null,
+			error: this.#prefsError ?? rt.getError() ?? null,
 		};
 	}
 
@@ -144,9 +163,21 @@ export class ModelPipeline {
 			throw Object.assign(new Error("讲义生成要求最多 3000 字"), { status: 400 });
 		}
 		if ("approval" in patch && !["ask", "auto"].includes(patch.approval)) throw Object.assign(new Error("approval 只能是 ask 或 auto"), { status: 400 });
-		for (const k of allowed) if (k in patch) this.prefs[k] = patch[k];
-		await writeJSON(PREFS, this.prefs, 0o644);
-		for (const fn of this.listeners) fn();
+		const changes = Object.fromEntries(allowed.filter((k) => Object.hasOwn(patch, k)).map((k) => [k, patch[k]]));
+		await this.#savePrefs(() => changes);
+	}
+
+	#savePrefs(changesFor, notify = true) {
+		return this.#queuePrefs(async () => {
+			const current = { ...DEFAULT_PREFS, ...await readStoredJSON(PREFS, {}) };
+			const changes = changesFor(current);
+			if (changes) Object.assign(current, changes);
+			validateStoredPrefs(current);
+			if (changes) await writeJSON(PREFS, current, 0o644);
+			this.prefs = current;
+			this.#prefsError = null;
+			if (notify) for (const fn of this.listeners) fn();
+		});
 	}
 
 	async setKey(provider, apiKey) {
@@ -241,10 +272,10 @@ export class ModelPipeline {
 		}
 		await writeJSON(KEYS, keys);
 		const settings = await readJSON(join(PI_DIR, "settings.json"), {});
-		if (!this.prefs.provider && settings.defaultProvider && settings.defaultModel) {
-			this.prefs.provider = settings.defaultProvider;
-			this.prefs.model = settings.defaultModel;
-			await writeJSON(PREFS, this.prefs, 0o644);
+		if (settings.defaultProvider && settings.defaultModel) {
+			await this.#savePrefs((current) => current.provider ? null : {
+				provider: settings.defaultProvider, model: settings.defaultModel,
+			}, false);
 		}
 		await this.rebuild();
 		return { providers: Object.keys(src.providers ?? {}).length, keys: keyCount };
