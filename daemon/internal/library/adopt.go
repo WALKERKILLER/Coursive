@@ -112,6 +112,45 @@ func (l *Library) reindexLectures(ctx context.Context) int {
 	return count
 }
 
+// reindexLectureText reads artifacts from the same folder the index uses for
+// playback and course materials. Missing files leave existing rows intact.
+func (l *Library) reindexLectureText(ctx context.Context) (int, error) {
+	dirs, err := l.Store.LectureDirectories(ctx)
+	if err != nil || len(dirs) == 0 {
+		return 0, err
+	}
+	root, err := os.OpenRoot(l.Root)
+	if err != nil {
+		return 0, err
+	}
+	defer root.Close()
+	count := 0
+	for id, dir := range dirs {
+		if err := ctx.Err(); err != nil {
+			return count, err
+		}
+		if checkedStudyDir(root, dir, false) != nil {
+			continue
+		}
+		manifest, err := mirrorFileBytes(root, dir+"/lecture.json")
+		var meta lectureMeta
+		if err != nil || json.Unmarshal(manifest, &meta) != nil || meta.ID != id {
+			continue
+		}
+		if raw, err := mirrorFileBytes(root, dir+"/transcript.srt"); err == nil && raw != nil {
+			if l.Store.ReplaceSegments(ctx, id, ParseSRT(string(raw))) == nil {
+				count++
+			}
+		}
+		if raw, err := mirrorFileBytes(root, dir+"/timeline.txt"); err == nil && raw != nil {
+			if chapters := ParseTimeline(string(raw)); len(chapters) != 0 && l.Store.ReplaceTimeline(ctx, id, chapters) == nil {
+				count++
+			}
+		}
+	}
+	return count, nil
+}
+
 // A peer's move or undo removes the old file and publishes the new manifest.
 func (l *Library) pruneMissingCourseware(ctx context.Context, lecture, dir string) {
 	assets, err := l.Courseware(ctx, lecture)

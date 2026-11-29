@@ -33,6 +33,24 @@ func (s *Store) AdoptLecture(ctx context.Context, l Lecture) error {
 	return err
 }
 
+// LectureDirectories returns the library folder registered for each local lecture.
+func (s *Store) LectureDirectories(ctx context.Context) (map[string]string, error) {
+	rows, err := s.DB.QueryContext(ctx, `SELECT id,dir FROM lectures WHERE dir<>''`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]string{}
+	for rows.Next() {
+		var id, dir string
+		if err := rows.Scan(&id, &dir); err != nil {
+			return nil, err
+		}
+		out[id] = dir
+	}
+	return out, rows.Err()
+}
+
 // PlaybackRecord is a lecture's playback position with when it was saved.
 type PlaybackRecord struct {
 	Playback

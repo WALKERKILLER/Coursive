@@ -329,6 +329,11 @@ func (l *Library) Reindex(ctx context.Context) (int, error) {
 		return 0, err
 	}
 	count := l.reindexLectures(ctx)
+	textCount, err := l.reindexLectureText(ctx)
+	count += textCount
+	if err != nil {
+		return count, err
+	}
 	l.pruneNotes(ctx)
 	// Notes that belong to no course live in the top-level notes/ folder.
 	filepath.WalkDir(l.Abs("notes"), func(p string, d os.DirEntry, err error) error {
@@ -343,40 +348,11 @@ func (l *Library) Reindex(ctx context.Context) (int, error) {
 		}
 		return nil
 	})
-	err := filepath.WalkDir(l.Abs("courses"), func(p string, d os.DirEntry, err error) error {
+	err = filepath.WalkDir(l.Abs("courses"), func(p string, d os.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
 			return nil
 		}
-		switch {
-		case d.Name() == "transcript.srt":
-			b, _ := os.ReadFile(filepath.Join(filepath.Dir(p), "lecture.json"))
-			var m struct {
-				ID string `json:"id"`
-			}
-			if json.Unmarshal(b, &m) != nil || m.ID == "" {
-				return nil
-			}
-			raw, err := os.ReadFile(p)
-			if err != nil {
-				return nil
-			}
-			segs := ParseSRT(string(raw))
-			if l.Store.ReplaceSegments(ctx, m.ID, segs) == nil {
-				count++
-			}
-		case d.Name() == "timeline.txt":
-			b, _ := os.ReadFile(filepath.Join(filepath.Dir(p), "lecture.json"))
-			var m struct {
-				ID string `json:"id"`
-			}
-			raw, err := os.ReadFile(p)
-			if json.Unmarshal(b, &m) != nil || m.ID == "" || err != nil {
-				return nil
-			}
-			if chs := ParseTimeline(string(raw)); len(chs) > 0 && l.Store.ReplaceTimeline(ctx, m.ID, chs) == nil {
-				count++
-			}
-		case strings.HasSuffix(d.Name(), ".md") && filepath.Base(filepath.Dir(p)) == "notes":
+		if strings.HasSuffix(d.Name(), ".md") && filepath.Base(filepath.Dir(p)) == "notes" {
 			if n, ok := parseNote(p); ok {
 				n.Path = l.Rel(p)
 				if l.Store.PutNote(ctx, n) == nil {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/walkerkiller/coursive/daemon/internal/store"
@@ -71,6 +72,8 @@ func TestReindexAdoptsCopiedLectures(t *testing.T) {
 	must(st.UpsertCourse(ctx, store.Course{ID: "C1", Title: "海洋声学"}))
 	must(st.UpsertLectures(ctx, []store.Lecture{{ID: "L1", CourseID: "C1", Title: "第一讲", Date: "2026-09-14"}}))
 	must(lib.SaveTranscript(ctx, "L1", []store.Segment{{StartMs: 0, EndMs: 1000, Text: "声速剖面"}}, "test"))
+	chapters, err := lib.SaveTimeline(ctx, "L1", []store.Chapter{{Title: "第一讲大纲"}})
+	must(err)
 	lec, _ := st.Lecture(ctx, "L1")
 	must(os.MkdirAll(lib.Abs(lec.Dir+"/slides"), 0o755))
 	must(os.WriteFile(lib.Abs(lec.Dir+"/slides/0001_t00-00-05.jpg"), []byte("jpg"), 0o644))
@@ -92,6 +95,9 @@ func TestReindexAdoptsCopiedLectures(t *testing.T) {
 	must(err)
 	if got.Dir != lec.Dir || len(got.Assets) != 2 || got.Segments != 1 {
 		t.Fatalf("adopted lecture = %+v, want dir %s with 2 kinds and 1 segment", got, lec.Dir)
+	}
+	if restored, err := st2.Timeline(ctx, "L1"); err != nil || !slices.Equal(restored, chapters) {
+		t.Fatalf("restored timeline = %+v, %v", restored, err)
 	}
 	slides, _ := st2.Slides(ctx, "L1")
 	if len(slides) != 1 || slides[0].TSec != 5 || slides[0].Path != lec.Dir+"/slides/0001_t00-00-05.jpg" {
@@ -125,5 +131,48 @@ func TestReindexDropsDeletedNotes(t *testing.T) {
 	}
 	if _, err := st.Note(ctx, n.ID); err == nil {
 		t.Fatal("note without a file stayed in the index")
+	}
+}
+
+func TestReindexReadsLectureTextOnlyFromItsIndexedDirectory(t *testing.T) {
+	lib, original := reviewFixture(t)
+	ctx := context.Background()
+	lec, err := lib.Store.Lecture(ctx, "one")
+	if err != nil {
+		t.Fatal(err)
+	}
+	timeline, err := lib.SaveTimeline(ctx, lec.ID, []store.Chapter{{Title: "当前章节"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A stale copy can arrive through a file sync while the original remains.
+	other := lib.Abs(lec.Dir + "~stale")
+	if err := os.Mkdir(other, 0700); err != nil {
+		t.Fatal(err)
+	}
+	manifest, err := os.ReadFile(lib.Abs(lec.Dir + "/lecture.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, contents := range map[string][]byte{
+		"lecture.json":   manifest,
+		"transcript.srt": []byte("1\n00:00:00,000 --> 00:00:02,000\n过期副本\n"),
+		"timeline.txt":   []byte("00:00-00:02：过期大纲\n"),
+	} {
+		if err := os.WriteFile(filepath.Join(other, name), contents, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := lib.Reindex(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := lib.Store.Segments(ctx, lec.ID, 0, 0); err != nil || !slices.Equal(got, original) {
+		t.Errorf("a different directory overwrote the transcript: %+v, %v", got, err)
+	}
+	if got, err := lib.Store.Timeline(ctx, lec.ID); err != nil || !slices.Equal(got, timeline) {
+		t.Errorf("a different directory overwrote the timeline: %+v, %v", got, err)
+	}
+	if got, err := lib.Store.Lecture(ctx, lec.ID); err != nil || got.Dir != lec.Dir {
+		t.Errorf("lecture directory changed: %+v, %v", got, err)
 	}
 }
