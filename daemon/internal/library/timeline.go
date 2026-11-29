@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
+	"path"
 	"regexp"
 	"sort"
 	"strconv"
@@ -119,6 +119,8 @@ func FormatTimeline(chs []store.Chapter) string {
 // SaveTimeline normalizes and stores a lecture's outline as timeline.txt
 // and in the index.
 func (l *Library) SaveTimeline(ctx context.Context, lectureID string, chs []store.Chapter) ([]store.Chapter, error) {
+	l.mirrorMu.Lock()
+	defer l.mirrorMu.Unlock()
 	_, lec, dir, err := l.EnsureLecture(ctx, lectureID)
 	if err != nil {
 		return nil, err
@@ -131,25 +133,65 @@ func (l *Library) SaveTimeline(ctx context.Context, lectureID string, chs []stor
 	if err != nil {
 		return nil, err
 	}
-	if err := os.WriteFile(filepath.Join(l.Abs(dir), "timeline.txt"), []byte(FormatTimeline(chs)), 0o644); err != nil {
+	if err := l.writeTimeline(ctx, lectureID, dir, chs); err != nil {
 		return nil, err
 	}
-	if err := l.Store.ReplaceTimeline(ctx, lectureID, chs); err != nil {
-		return nil, err
-	}
-	return chs, l.WriteLectureJSON(ctx, lectureID)
+	return chs, nil
 }
 
 func (l *Library) DeleteTimeline(ctx context.Context, lectureID string) error {
+	l.mirrorMu.Lock()
+	defer l.mirrorMu.Unlock()
 	lec, err := l.Store.Lecture(ctx, lectureID)
 	if err != nil {
 		return err
 	}
-	if lec.Dir != "" {
-		os.Remove(filepath.Join(l.Abs(lec.Dir), "timeline.txt"))
-	}
-	if err := l.Store.ReplaceTimeline(ctx, lectureID, nil); err != nil {
+	return l.writeTimeline(ctx, lectureID, lec.Dir, nil)
+}
+
+// writeTimeline changes the file while the SQLite transaction is open.
+// The caller holds mirrorMu, which also excludes reindex and sync.
+func (l *Library) writeTimeline(ctx context.Context, lectureID, dir string, chapters []store.Chapter) error {
+	if err := l.recoverMirrors(ctx); err != nil {
 		return err
+	}
+	if dir == "" {
+		return l.Store.ReplaceTimeline(ctx, lectureID, chapters)
+	}
+	root, err := os.OpenRoot(l.Root)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	if err := checkedStudyDir(root, dir, false); err != nil {
+		if chapters == nil && errors.Is(err, os.ErrNotExist) {
+			return l.Store.ReplaceTimeline(ctx, lectureID, nil)
+		}
+		return err
+	}
+
+	rel := path.Join(dir, "timeline.txt")
+	before, err := mirrorFileBytes(root, rel)
+	if err != nil {
+		return err
+	}
+	var after []byte
+	if chapters != nil {
+		after = []byte(FormatTimeline(chapters))
+	}
+	if before == nil && after == nil {
+		if err := l.Store.ReplaceTimeline(ctx, lectureID, nil); err != nil {
+			return err
+		}
+	} else {
+		m := l.beginMirror()
+		err = l.Store.ReplaceTimelineMirrored(ctx, m.token(), lectureID, chapters, func() error {
+			return m.replaceRooted(root, rel, before, after)
+		})
+		m.finish(ctx, err)
+		if err != nil {
+			return err
+		}
 	}
 	return l.WriteLectureJSON(ctx, lectureID)
 }

@@ -66,5 +66,8 @@ func (s *Store) mirrored(ctx context.Context, token string, change, publish func
 // mirrorFiles is used when the library journal settles files after the
 // transaction outcome is known, including an ambiguous commit error.
 func (s *Store) mirrorFiles(ctx context.Context, token string, change func(*sql.Tx) error, write func() error) error {
+	if write == nil {
+		return s.mirrored(ctx, token, change, nil)
+	}
 	return s.mirrored(ctx, token, change, func(*sql.Tx) error { return write() })
 }

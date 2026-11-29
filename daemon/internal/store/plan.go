@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"database/sql"
 	"strings"
 )
 
@@ -124,21 +125,23 @@ type Chapter struct {
 }
 
 func (s *Store) ReplaceTimeline(ctx context.Context, lectureID string, chs []Chapter) error {
-	tx, err := s.DB.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	if _, err := tx.ExecContext(ctx, `DELETE FROM timeline WHERE lecture_id=?`, lectureID); err != nil {
-		return err
-	}
-	for i, c := range chs {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO timeline(lecture_id,idx,start_ms,end_ms,title) VALUES(?,?,?,?,?)`,
-			lectureID, i, c.StartMs, c.EndMs, c.Title); err != nil {
+	return s.ReplaceTimelineMirrored(ctx, "", lectureID, chs, nil)
+}
+
+// ReplaceTimelineMirrored replaces the lecture's chapters in one transaction.
+func (s *Store) ReplaceTimelineMirrored(ctx context.Context, token, lectureID string, chs []Chapter, publish func() error) error {
+	return s.mirrorFiles(ctx, token, func(tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM timeline WHERE lecture_id=?`, lectureID); err != nil {
 			return err
 		}
-	}
-	return tx.Commit()
+		for i, c := range chs {
+			if _, err := tx.ExecContext(ctx, `INSERT INTO timeline(lecture_id,idx,start_ms,end_ms,title) VALUES(?,?,?,?,?)`,
+				lectureID, i, c.StartMs, c.EndMs, c.Title); err != nil {
+				return err
+			}
+		}
+		return nil
+	}, publish)
 }
 
 func (s *Store) Timeline(ctx context.Context, lectureID string) ([]Chapter, error) {
