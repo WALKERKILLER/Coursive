@@ -233,6 +233,7 @@ class _NotePageState extends State<NotePage> {
                               courseId: widget.courseId,
                               edit: true,
                               onSaved: (saved) => _set(saved),
+                              onRef: (ref) => openRef(context, ref, lectureId: _lectureId),
                               onClose: n == null ? null : () => setState(() => _editing = false),
                             ),
                           ),

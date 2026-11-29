@@ -1093,7 +1093,7 @@ class _NotesTabState extends State<_NotesTab>
           courseId: ctl.lecture?.courseId ?? '',
           lectureId: ctl.lectureId,
           timestamp: () => ctl.positionMs,
-          onSeek: seek,
+          onRef: (ref) => openRef(context, ref, lectureId: ctl.lectureId, onSeek: seek),
           edit: true,
           onSaved: (n) {
             ctl.reloadNotes();

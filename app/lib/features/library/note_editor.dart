@@ -12,7 +12,6 @@ import '../../core/models.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/states.dart';
 import '../../widgets/coursive_markdown.dart';
-import 'note_reader.dart';
 import '../../l10n/l10n.dart';
 
 /// Markdown note editor with live preview. Saves through daemon, which writes
@@ -25,7 +24,7 @@ class NoteEditor extends StatefulWidget {
     this.lectureId = '',
     this.timestamp,
     this.onSaved,
-    this.onSeek,
+    required this.onRef,
     this.onClose,
     this.edit = false,
   });
@@ -36,8 +35,8 @@ class NoteEditor extends StatefulWidget {
   final int Function()? timestamp;
   final ValueChanged<Note>? onSaved;
 
-  /// Handles timestamp taps in the preview (the player seeks in place).
-  final void Function(TimeRef)? onSeek;
+  /// The host opens references in its current reading or playback context.
+  final ValueChanged<CoursiveRef> onRef;
   final VoidCallback? onClose;
 
   /// Open in writing mode even when the note has content.
@@ -238,12 +237,7 @@ class _NoteEditorState extends State<NoteEditor> {
                         baseDir: widget.note == null
                             ? ''
                             : p.posix.dirname(widget.note!.path),
-                        onRef: (r) => openRef(
-                          context,
-                          r,
-                          lectureId: _lectureId,
-                          onSeek: widget.onSeek,
-                        ),
+                        onRef: widget.onRef,
                       ),
                     ),
                   )
