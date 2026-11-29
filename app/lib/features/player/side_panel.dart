@@ -16,6 +16,7 @@ import '../courses/download_sheet.dart';
 import '../library/note_editor.dart';
 import '../courseware/courseware.dart';
 import '../schedule/schedule_store.dart';
+import '../schedule/schedule_kind.dart';
 import '../schedule/schedule_widgets.dart';
 import 'lecture_player.dart';
 import 'outline_tab.dart';

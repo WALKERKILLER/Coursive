@@ -4,7 +4,7 @@ import 'package:provider/provider.dart';
 import '../../core/format.dart';
 import '../../theme/tokens.dart';
 import '../schedule/schedule_store.dart';
-import '../schedule/schedule_widgets.dart';
+import '../schedule/schedule_kind.dart';
 import 'lecture_player.dart';
 
 /// Progress bar split into outline chapters, with buffered range, slide

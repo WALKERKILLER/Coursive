@@ -35,11 +35,8 @@ features/library/notebooks.dart -> features/library/note_reader.dart
 features/library/notebooks.dart -> features/study_canvas/study_canvas.dart
 features/player/player_page.dart -> features/assistant/assistant_panel.dart
 features/player/player_page.dart -> features/library/notebooks.dart
-features/player/player_page.dart -> features/player/player_view.dart
 features/player/player_page.dart -> features/player/side_panel.dart
 features/player/player_page.dart -> features/study_canvas/study_canvas.dart
-features/player/player_view.dart -> features/player/seek_bar.dart
-features/player/seek_bar.dart -> features/schedule/schedule_widgets.dart
 features/player/side_panel.dart -> features/courseware/courseware.dart
 features/player/side_panel.dart -> features/library/note_editor.dart
 features/player/side_panel.dart -> features/library/note_reader.dart
@@ -64,7 +61,6 @@ features/sources/source_market.dart -> features/sources/sources_page.dart
 features/sources/sources_page.dart -> features/plugins/plugins_page.dart
 features/study_canvas/study_canvas.dart -> features/library/note_reader.dart
 features/study_canvas/study_canvas.dart -> features/player/player_page.dart
-features/study_canvas/study_canvas.dart -> features/player/player_view.dart
 features/study_canvas/study_canvas.dart -> features/practice/quiz.dart
 l10n/app_localizations.dart -> l10n/app_localizations_zh.dart
 l10n/app_localizations_zh.dart -> l10n/app_localizations.dart

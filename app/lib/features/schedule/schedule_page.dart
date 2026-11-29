@@ -8,6 +8,7 @@ import '../../theme/tokens.dart';
 import '../../widgets/report_screen.dart';
 import '../../widgets/states.dart';
 import 'schedule_store.dart';
+import 'schedule_kind.dart';
 import 'schedule_widgets.dart';
 import '../../l10n/l10n.dart';
 
