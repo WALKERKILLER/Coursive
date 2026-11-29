@@ -22,6 +22,8 @@ Non-goals: running while Coursive is closed (no system service), event triggers 
 - `catch_up`: when the app starts after a missed time, run once if the miss is under 12 hours (default on); without it a run still starts up to 5 minutes late. A missed time outside the window is recorded as a `skipped` run. Each scheduled time is handled once (the task keeps the last handled time); times before a task was created or rescheduled never run.
 - Validation: name ≤ 40 chars, prompt ≤ 4000, `HH:MM` times, `days` an array with at least one weekday, a real calendar `once` time in the future (`2026-02-30T08:00` is rejected, not rolled over), budget $0.01–$5, `writes` an array of the three kinds.
 - Stored in `<agent data dir>/tasks.json`; run history (last 50 per task) in `tasks-runs.jsonl`: `{task_id, name, run_id, started, finished, status: ok|error|budget|skipped|aborted, session_id, cost, summary, manual}`. Both files hold prompts and summaries, so they are written with mode 0600 (existing files are tightened on load), like `models.json`.
+- A missing task file starts an empty list. A damaged snapshot blocks task reads, edits and new runs until it is readable. The host can reopen the repaired file without restarting. Existing scheduled work can finish and record history separately.
+- The host publishes a valid `coursive/tasks@1` snapshot through authenticated `PUT /api/agent/task-index`. It sends the raw snapshot and its previous SHA-256 in a quoted `If-Match` header, or `If-None-Match: *` to create a missing index. The daemon checks that precondition inside the sync and restore gate and atomically replaces the file. A mismatch or a busy gate returns 409. The published file is limited to 32 MiB. A new check reads disk and recomputes which tasks are due. A legacy object with a valid `tasks` array and no schema marker remains readable.
 - The host publishes run history by atomic replacement. Each write rereads the current file and merges completed runs still waiting to be saved. It keeps one record per run ID and retains the most recent 50 per task by finish time. Malformed lines leave readable records intact. If publication fails, pending runs remain visible in the current host and the next history write retries saving them. Sync replacements already on disk are included. Concurrent publication from another process falls outside the host's ordering guarantee.
 
 ### Execution
@@ -53,6 +55,7 @@ Modelled on the sidebar entries of agent apps (Codex app *Automations*, Claude C
 
 ## Verification
 - `node --test agent/src/tasks.test.mjs`: next-run computation for daily, weekly and once across DST-free local days and month ends; catch-up window; no overlap; budget abort marks the run.
+- [The cross-process task index regression](../../daemon/internal/server/task_index_test.go) restores actual archives while Node has an edit or scheduled admission ready to save. It verifies that a rejected edit preserves the received snapshot and that a newly paused task does not start from the old snapshot.
 - Live: a task scheduled one minute ahead runs once, creates a conversation, records `task` usage and shows the snackbar; disabling before the time prevents the run.
 
 ## Evidence

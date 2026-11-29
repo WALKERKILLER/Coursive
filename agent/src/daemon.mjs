@@ -2,11 +2,11 @@
 const BASE = process.env.COURSIVE_URL ?? "http://127.0.0.1:0";
 const TOKEN = process.env.COURSIVE_TOKEN ?? "";
 
-export async function api(method, path, body) {
+async function request(method, path, body, headers) {
 	const res = await fetch(BASE + path, {
 		method,
-		headers: { Authorization: `Bearer ${TOKEN}`, "Content-Type": "application/json" },
-		body: body === undefined ? undefined : JSON.stringify(body),
+		headers: { Authorization: `Bearer ${TOKEN}`, "Content-Type": "application/json", ...headers },
+		body,
 		signal: AbortSignal.timeout(60_000),
 	});
 	const text = await res.text();
@@ -20,6 +20,8 @@ export async function api(method, path, body) {
 	return data;
 }
 
+export const api = async (method, path, body) => request(method, path, JSON.stringify(body));
+
 export const get = (path) => api("GET", path);
 
 // The daemon serializes a single conversation change with sync and restore.
@@ -28,6 +30,12 @@ export function commitSessionKind(id, kind, logName) {
 	if (kind) return api("PUT", path, kind);
 	const query = logName ? `?log=${encodeURIComponent(logName)}` : "";
 	return api("DELETE", path + query);
+}
+
+export function commitTaskIndex(revision, content) {
+	return request("PUT", "/api/agent/task-index", content, revision === null
+		? { "If-None-Match": "*" }
+		: { "If-Match": `"${revision}"` });
 }
 
 /** Fetch binary content (an image) from daemon. */

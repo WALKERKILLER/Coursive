@@ -311,6 +311,7 @@ func (s *Server) Handler() http.Handler {
 	h("POST /api/agent/event", s.agentEvent)
 	h("PUT /api/agent/session-metadata/{session}", s.editAgentSession)
 	h("DELETE /api/agent/session-metadata/{session}", s.editAgentSession)
+	h("PUT /api/agent/task-index", s.publishAgentTaskIndex)
 	h("GET /api/agent/runtime", func(_ http.ResponseWriter, r *http.Request) (any, error) { return s.Runtime.Status(r.Context()), nil })
 	h("POST /api/agent/runtime/install", func(_ http.ResponseWriter, r *http.Request) (any, error) {
 		var in struct {

@@ -2,9 +2,11 @@ package server
 
 import (
 	"context"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"log/slog"
 	"net/http"
@@ -157,6 +159,40 @@ func (s *Server) editAgentSession(_ http.ResponseWriter, r *http.Request) (any, 
 			return nil, apiError{http.StatusConflict, err.Error()}
 		}
 		return nil, dataErr(err)
+	}
+	return ok(), nil
+}
+
+func (s *Server) publishAgentTaskIndex(w http.ResponseWriter, r *http.Request) (any, error) {
+	var expected string
+	match, missing := r.Header.Get("If-Match"), r.Header.Get("If-None-Match")
+	switch {
+	case match == "" && missing == "*":
+	case len(match) == 66 && match[0] == '"' && match[65] == '"' && missing == "":
+		expected = match[1:65]
+		if _, err := hex.DecodeString(expected); err != nil {
+			return nil, badRequest("任务清单版本无效")
+		}
+	default:
+		return nil, badRequest("缺少或提供了多项任务清单版本")
+	}
+	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, datasync.TaskIndexLimit))
+	if err != nil {
+		var size *http.MaxBytesError
+		if errors.As(err, &size) {
+			return nil, apiError{http.StatusRequestEntityTooLarge, "定时任务清单超过 32 MiB"}
+		}
+		return nil, badRequest("无法读取定时任务清单")
+	}
+	if err := s.Data.PublishTaskIndex(r.Context(), expected, data); err != nil {
+		switch {
+		case errors.Is(err, datasync.ErrTaskIndexChanged):
+			return nil, apiError{http.StatusConflict, err.Error()}
+		case errors.Is(err, datasync.ErrTaskIndexInvalid):
+			return nil, badRequest(err.Error())
+		default:
+			return nil, dataErr(err)
+		}
 	}
 	return ok(), nil
 }

@@ -1,12 +1,16 @@
 // Scheduled assistant tasks (docs/specs/0003-scheduled-agent-tasks.md).
 // Tasks run only while the app (and so this host) is running.
 import { replaceFile } from "./atomic-file.mjs";
+import { commitTaskIndex } from "./daemon.mjs";
 import { createSerialQueue } from "./serial-queue.mjs";
-import { randomBytes } from "node:crypto";
+import { parseStoredJSON, readStoredBytes } from "./stored-json.mjs";
+import { createHash, randomBytes } from "node:crypto";
 import { chmod, readFile } from "node:fs/promises";
 import { join } from "node:path";
 
 const bad = (message) => Object.assign(new Error(message), { status: 400 });
+const taskSchema = "coursive/tasks@1";
+const taskRevision = (bytes) => bytes === null ? null : createHash("sha256").update(bytes).digest("hex");
 
 export const CATCH_UP_MS = 12 * 3600_000;
 // Without catch-up a run still starts if the check comes a little late.
@@ -69,7 +73,7 @@ export function validateTask(input, old = {}) {
 	const budget = t.budget_usd === undefined ? 0.2 : Number(t.budget_usd);
 	if (!(budget >= 0.01 && budget <= 5)) throw bad("单次费用上限应在 $0.01–$5 之间");
 	const writes = t.writes ?? [];
-	if (!Array.isArray(writes) || writes.some((w) => !(w in TASK_WRITES))) throw bad(`writes 只能包含 ${Object.keys(TASK_WRITES).join("、")}`);
+	if (!Array.isArray(writes) || writes.some((w) => !Object.hasOwn(TASK_WRITES, w))) throw bad(`writes 只能包含 ${Object.keys(TASK_WRITES).join("、")}`);
 	return {
 		id: old.id ?? `${new Date().toLocaleDateString("sv-SE").replaceAll("-", "")}-${randomBytes(4).toString("hex")}`,
 		name,
@@ -169,13 +173,16 @@ export class TaskScheduler {
 	#change = createSerialQueue();
 	#history = createSerialQueue();
 	#pendingRuns = [];
+	#revision;
+	#document = { tasks: [] };
 
-	constructor(dir, runner, { now = () => new Date(), notify = () => {} } = {}) {
+	constructor(dir, runner, { now = () => new Date(), notify = () => {}, commit = commitTaskIndex } = {}) {
 		this.file = join(dir, "tasks.json");
 		this.runsFile = join(dir, "tasks-runs.jsonl");
 		this.runner = runner;
 		this.now = now;
 		this.notify = notify;
+		this.commit = commit;
 		this.tasks = [];
 		this.queue = []; // {task_id, scheduled, manual}
 		this.running = null; // {task_id, run_id, ac, started}
@@ -183,11 +190,9 @@ export class TaskScheduler {
 	}
 
 	async load() {
-		try {
-			this.tasks = JSON.parse(await readFile(this.file, "utf8")).tasks ?? [];
-		} catch {
-			this.tasks = [];
-		}
+		// A damaged snapshot must not stop the assistant from starting. Reads
+		// and task changes report it until the file can be opened again.
+		await this.refresh().catch(() => {});
 		// Files written before modes were set.
 		await keepPrivate(this.file);
 		await this.#history(async () => {
@@ -198,6 +203,47 @@ export class TaskScheduler {
 				// A temporarily unavailable file does not discard the last readable history.
 			}
 		});
+	}
+
+	refresh() {
+		return this.#withTasks(() => {});
+	}
+
+	#withTasks(run) {
+		return this.#change(async () => {
+			await this.#refreshTasks();
+			return run();
+		});
+	}
+
+	async #refreshTasks() {
+		const bytes = await readStoredBytes(this.file);
+		const revision = taskRevision(bytes);
+		if (revision === this.#revision) return;
+		const document = parseStoredJSON(this.file, bytes, { tasks: [] });
+		if ((document.schema !== undefined && document.schema !== taskSchema) || !Array.isArray(document.tasks)) {
+			throw new Error("定时任务清单格式无效");
+		}
+		const ids = new Map();
+		for (const task of document.tasks) {
+			if (typeof task?.id !== "string" || !task.id || ids.has(task.id)) {
+				throw new Error("定时任务清单含有无效或重复的任务标识");
+			}
+			if ((task.enabled !== undefined && typeof task.enabled !== "boolean") ||
+				(task.catch_up !== undefined && typeof task.catch_up !== "boolean") ||
+				(task.handled !== undefined && (!Number.isSafeInteger(task.handled) || task.handled < 0))) {
+				throw new Error("定时任务清单含有无效的调度状态");
+			}
+			validateTask(task, task);
+			ids.set(task.id, task);
+		}
+		for (const old of this.tasks) {
+			const current = ids.get(old.id);
+			if (!current || (old.enabled && current.enabled === false)) this.#cancel(old.id);
+		}
+		this.#revision = revision;
+		this.#document = document;
+		this.tasks = document.tasks;
 	}
 
 	async #readHistory() {
@@ -222,7 +268,11 @@ export class TaskScheduler {
 	}
 
 	async #publish(tasks) {
-		await replaceFile(this.file, JSON.stringify({ schema: "coursive/tasks@1", tasks }, null, 1));
+		const document = { ...this.#document, schema: taskSchema, tasks };
+		const content = JSON.stringify(document, null, 1);
+		await this.commit(this.#revision, content);
+		this.#revision = taskRevision(content);
+		this.#document = document;
 		this.tasks = tasks;
 	}
 
@@ -245,7 +295,7 @@ export class TaskScheduler {
 	}
 
 	create(input) {
-		return this.#change(async () => {
+		return this.#withTasks(async () => {
 			const t = validateTask(input);
 			// Times before creation never run.
 			t.handled = prevRun(t.schedule, this.now())?.getTime() ?? 0;
@@ -255,9 +305,9 @@ export class TaskScheduler {
 	}
 
 	update(id, input) {
-		return this.#change(async () => {
+		return this.#withTasks(async () => {
 			const old = this.get(id);
-			const t = validateTask(input, old);
+			const t = { ...old, ...validateTask(input, old) };
 			if (JSON.stringify(t.schedule) !== JSON.stringify(old.schedule)) {
 				t.handled = prevRun(t.schedule, this.now())?.getTime() ?? 0;
 			}
@@ -268,7 +318,7 @@ export class TaskScheduler {
 	}
 
 	remove(id) {
-		return this.#change(async () => {
+		return this.#withTasks(async () => {
 			this.get(id);
 			await this.#publish(this.tasks.filter((t) => t.id !== id));
 			this.#cancel(id);
@@ -285,7 +335,7 @@ export class TaskScheduler {
 	}
 
 	runNow(id) {
-		return this.#change(() => {
+		return this.#withTasks(() => {
 			const t = this.get(id);
 			if (this.#hasActiveRun(id)) throw Object.assign(new Error("这个任务已在运行或排队"), { status: 409 });
 			this.queue.push({ task_id: t.id, scheduled: this.now().getTime(), manual: true });
@@ -317,7 +367,7 @@ export class TaskScheduler {
 
 	/** Checks for due tasks; called every 30 s. */
 	tick() {
-		return this.#change(async () => {
+		return this.#withTasks(async () => {
 			const now = this.now();
 			const queued = [];
 			const skipped = [];
@@ -385,9 +435,17 @@ export class TaskScheduler {
 				console.error(`task run not recorded: ${e?.message ?? e}`);
 			} finally {
 				// A failed write must not leave the queue stuck behind this run.
-				await this.#change(() => {
+				await this.#change(async () => {
 					this.running = null;
 					this.notify({ phase: "finished", ...rec });
+					if (this.queue.length) {
+						try {
+							await this.#refreshTasks();
+						} catch {
+							// Leave admitted tasks queued until a readable snapshot returns.
+							return;
+						}
+					}
 					this.#pump();
 				});
 			}

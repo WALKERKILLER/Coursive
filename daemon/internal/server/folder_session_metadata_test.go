@@ -1,40 +1,27 @@
 package server
 
 import (
-	"bufio"
 	"context"
 	"encoding/json"
-	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/walkerkiller/coursive/daemon/internal/datasync"
 )
 
 func TestNodeAndFolderSyncPreserveBothSessionEdits(t *testing.T) {
-	node, err := exec.LookPath("node")
-	if err != nil {
-		t.Skip("cross-runtime regression requires Node")
-	}
 	exchange := t.TempDir()
 	sender, receiver := folderIntegratedServer(t, exchange), folderIntegratedServer(t, exchange)
 	putFolderIntegration(t, sender.Lib.Root, "courses/pilot/course.json", `{"id":"pilot","title":"Pilot"}`)
 	putFolderIntegration(t, sender.Data.Roots.Data, "agent/sessions-meta.json", `{"imported":{"kind":"course","course_id":"pilot"}}`)
 	putFolderIntegration(t, sender.Data.Roots.Data, "agent/sessions/imported.jsonl", "{\"type\":\"session\",\"id\":\"imported\"}\n")
 	syncIntegrated(t, sender)
-	api := httptest.NewServer(receiver.Handler())
-	t.Cleanup(api.Close)
-
-	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, node, "--input-type=module", "-e", `
+	node := startAgentProcessTest(t, receiver, `
 import assert from "node:assert/strict";
 import { createInterface } from "node:readline";
 import { Bot } from "./src/bot.mjs";
@@ -69,46 +56,12 @@ assert.deepEqual(bot.kindOf("retry"), kind);
 assert.equal(bot.kindOf("imported-later").course_id, "pilot");
 input.close();
 process.stdin.pause();
-`, filepath.Join(receiver.Data.Roots.Data, "agent"))
-	cmd.Dir = filepath.Join("..", "..", "..", "agent")
-	cmd.Env = append(os.Environ(), "COURSIVE_URL="+api.URL, "COURSIVE_TOKEN="+receiver.Token)
-	cmd.Stderr = os.Stderr
-	in, err := cmd.StdinPipe()
-	if err != nil {
-		t.Fatal(err)
-	}
-	out, err := cmd.StdoutPipe()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := cmd.Start(); err != nil {
-		t.Fatal(err)
-	}
-	defer func() {
-		cancel()
-		if cmd.ProcessState == nil {
-			_ = cmd.Wait()
-		}
-	}()
-	progress := bufio.NewReader(out)
-	expect := func(stage string) {
-		t.Helper()
-		line, err := progress.ReadString('\n')
-		if err != nil || line != stage+"\n" {
-			t.Fatalf("expect Node stage %s: %q, %v", stage, line, err)
-		}
-	}
-	resume := func() {
-		t.Helper()
-		if _, err := io.WriteString(in, "continue\n"); err != nil {
-			t.Fatal(err)
-		}
-	}
-	expect("snapshot")
+`)
+	node.expect("snapshot")
 	syncIntegrated(t, receiver)
-	resume()
+	node.resume()
 
-	expect("snapshot")
+	node.expect("snapshot")
 	p := filepath.Join(receiver.Data.Roots.Data, "agent", "sessions-meta.json")
 	healthy, err := os.ReadFile(p)
 	if err != nil {
@@ -126,26 +79,26 @@ process.stdin.pause();
 		}
 		return receiver.DataArrived(ctx, scope)
 	}
-	result, err := receiver.Data.Sync(ctx)
+	result, err := receiver.Data.Sync(node.ctx)
 	if err != nil || !result.Partial {
 		t.Fatalf("session projection failure was not reported: %+v, %v", result, err)
 	}
 	assertIntegrationBytes(t, receiver.Data.Roots.Data, "agent/sessions/imported-later.jsonl", secondLog)
-	resume()
-	expect("rejected")
+	node.resume()
+	node.expect("rejected")
 	assertIntegrationBytes(t, receiver.Data.Roots.Data, "agent/sessions-meta.json", "null")
 	courseCache := "agent/course-sessions/pilot.json"
 	cache, err := os.ReadFile(filepath.Join(receiver.Data.Roots.Data, courseCache))
 	if err != nil {
 		t.Fatal(err)
 	}
-	result, err = receiver.Data.Sync(ctx)
+	result, err = receiver.Data.Sync(node.ctx)
 	if err != nil || !result.Partial || result.Uploaded != 0 || result.Downloaded != 0 || result.Deleted != 0 {
 		t.Fatalf("a failed retry should leave the received cache in place: %+v, %v", result, err)
 	}
 	assertIntegrationBytes(t, receiver.Data.Roots.Data, courseCache, string(cache))
 	putFolderIntegration(t, receiver.Data.Roots.Data, "agent/sessions-meta.json", string(healthy))
-	result, err = receiver.Data.Sync(ctx)
+	result, err = receiver.Data.Sync(node.ctx)
 	if err != nil || result.Partial || result.Downloaded != 0 {
 		t.Fatalf("pending session projection should recover without repeated transfer: %+v, %v", result, err)
 	}
@@ -153,11 +106,8 @@ process.stdin.pause();
 	if err != nil || projected["imported-later"]["course_id"] != "pilot" {
 		t.Fatalf("recovery did not project the previously received session: %v, %v", projected, err)
 	}
-	resume()
-	in.Close()
-	if err := cmd.Wait(); err != nil {
-		t.Fatal(err)
-	}
+	node.resume()
+	node.wait()
 	meta, err := datasync.ReadFolderSessionMetadata(p)
 	if err != nil || meta["imported"]["course_id"] != "pilot" || meta["local"]["course_id"] != "local-course" || meta["retry"]["kind"] != "task" {
 		t.Fatalf("both edits and the retried update must survive: %v, %v", meta, err)

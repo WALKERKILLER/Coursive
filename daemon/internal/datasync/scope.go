@@ -54,7 +54,7 @@ func libraryFile(rel string, withMedia bool) bool {
 var dataFiles = []string{
 	"agent/assistant.json",
 	sessionIndexRelative,
-	"agent/tasks.json",
+	taskIndexRelative,
 	"agent/tasks-runs.jsonl",
 	"agent/usage.jsonl",
 }

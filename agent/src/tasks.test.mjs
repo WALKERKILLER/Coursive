@@ -3,11 +3,16 @@ import { mkdir, mkdtemp, readFile, readdir, rename, rm, rmdir, stat, writeFile }
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { replaceFile } from "./atomic-file.mjs";
 import { createTools } from "./tools.mjs";
 import { due, nextRun, prevRun, TaskScheduler, validateTask } from "./tasks.mjs";
 
 const D = (s) => new Date(s); // local time
 const daily = { type: "daily", time: "21:30" };
+const schedulerFixture = (dir, runner, options = {}) => new TaskScheduler(dir, runner, {
+	commit: (_revision, snapshot) => replaceFile(join(dir, "tasks.json"), snapshot),
+	...options,
+});
 const until = async (cond) => {
 	for (let i = 0; i < 200 && !cond(); i++) await new Promise((r) => setTimeout(r, 5));
 	assert.ok(cond(), "condition not reached");
@@ -82,7 +87,7 @@ test("scheduler runs due tasks one at a time and records history", async () => {
 		let peak = 0;
 		const gates = [];
 		const events = [];
-		const s = new TaskScheduler(
+		const s = schedulerFixture(
 			dir,
 			async (task, signal) => {
 				active++;
@@ -129,7 +134,7 @@ test("scheduler runs due tasks one at a time and records history", async () => {
 		assert.equal(s.running, null);
 
 		// History survives a restart.
-		const again = new TaskScheduler(dir, async () => ({}), { now: () => now });
+		const again = schedulerFixture(dir, async () => ({}), { now: () => now });
 		await again.load();
 		assert.equal(again.list().length, 2);
 		assert.equal(again.runsOf(b.id).length, 2);
@@ -150,7 +155,7 @@ test("existing files become private and a failed history write does not stall th
 	const dir = await mkdtemp(join(tmpdir(), "tasks-"));
 	try {
 		await writeFile(join(dir, "tasks.json"), JSON.stringify({ tasks: [] }), { mode: 0o644 });
-		const s = new TaskScheduler(dir, async () => ({ status: "ok", summary: "完成" }), { now: () => D("2026-10-14T21:00") });
+		const s = schedulerFixture(dir, async () => ({ status: "ok", summary: "完成" }), { now: () => D("2026-10-14T21:00") });
 		await s.load();
 		assert.equal((await stat(join(dir, "tasks.json"))).mode & 0o777, 0o600);
 		const a = await s.create({ name: "甲", prompt: "p", schedule: daily });
@@ -171,7 +176,7 @@ test("a failed skipped-run record still saves handled times and runs due tasks",
 	try {
 		let now = D("2026-10-14T08:00");
 		const ran = [];
-		const make = () => new TaskScheduler(dir, async (t) => (ran.push(t.name), { status: "ok" }), { now: () => now });
+		const make = () => schedulerFixture(dir, async (t) => (ran.push(t.name), { status: "ok" }), { now: () => now });
 		const s = make();
 		await s.load();
 		await s.create({ name: "错过", prompt: "p", schedule: { type: "daily", time: "09:00" }, catch_up: false });
@@ -193,13 +198,13 @@ test("a failed skipped-run record still saves handled times and runs due tasks",
 test("overlapping creates survive a host restart in submission order", async (t) => {
 	const dir = await mkdtemp(join(tmpdir(), "coursive-tasks-"));
 	t.after(() => rm(dir, { recursive: true, force: true }));
-	const scheduler = new TaskScheduler(dir);
+	const scheduler = schedulerFixture(dir);
 	const names = Array.from({ length: 16 }, (_, i) => "task-" + i);
 	const results = await Promise.allSettled(names.map(name =>
 		scheduler.create({ name, prompt: "review", schedule: daily })
 	));
 	assert.deepEqual(results.filter(r => r.status === "rejected").map(r => r.reason.code), []);
-	const restarted = new TaskScheduler(dir);
+	const restarted = schedulerFixture(dir);
 	await restarted.load();
 	assert.deepEqual(restarted.list().map(task => task.name), names);
 });
@@ -217,7 +222,7 @@ async function obstructFile(path) {
 test("a rejected task edit stays out of memory and later snapshots", async (t) => {
 	const dir = await mkdtemp(join(tmpdir(), "tasks-"));
 	t.after(() => rm(dir, { recursive: true, force: true }));
-	const s = new TaskScheduler(dir);
+	const s = schedulerFixture(dir);
 	const task = await s.create({ name: "original", prompt: "review", schedule: daily });
 	const previous = await readFile(s.file);
 	const restore = await obstructFile(s.file);
@@ -234,9 +239,56 @@ test("a rejected task edit stays out of memory and later snapshots", async (t) =
 		s.update(task.id, { budget_usd: 1 }),
 		s.create({ name: "second", prompt: "review", schedule: daily }),
 	]);
-	const reopened = new TaskScheduler(dir);
+	const reopened = schedulerFixture(dir);
 	await reopened.load();
 	assert.deepEqual(reopened.list().map((row) => [row.name, row.budget_usd]), [["committed", 1], ["second", 0.2]]);
+});
+
+test("task edits refuse damaged snapshots and read a restored index without restarting", async (t) => {
+	const dir = await mkdtemp(join(tmpdir(), "tasks-"));
+	t.after(() => rm(dir, { recursive: true, force: true }));
+	const scheduler = schedulerFixture(dir);
+	const input = { name: "Existing task", prompt: "Review", schedule: daily };
+	const original = await scheduler.create(input);
+	const restored = JSON.parse(await readFile(scheduler.file, "utf8"));
+	restored.tasks[0].name = "Restored task";
+	restored.extension = { preserved: true };
+	const invalidState = JSON.stringify({ tasks: [{ ...restored.tasks[0], enabled: "false" }] });
+	for (const raw of ["[]", "{", '{"tasks":null}', invalidState]) {
+		await writeFile(scheduler.file, raw);
+		await assert.rejects(scheduler.create({ ...input, name: "Must not save" }));
+		await assert.rejects(scheduler.runNow(original.id));
+		assert.equal(await readFile(scheduler.file, "utf8"), raw);
+	}
+	await writeFile(scheduler.file, JSON.stringify(restored));
+	await scheduler.create({ ...input, name: "New task" });
+	const disk = JSON.parse(await readFile(scheduler.file, "utf8"));
+	assert.deepEqual(disk.tasks.map((task) => task.name), ["Restored task", "New task"]);
+	assert.deepEqual(disk.extension, { preserved: true });
+});
+
+test("a restored snapshot cancels a removed task before it leaves the queue", async (t) => {
+	const dir = await mkdtemp(join(tmpdir(), "tasks-"));
+	t.after(() => rm(dir, { recursive: true, force: true }));
+	let finish;
+	const held = new Promise((resolve) => { finish = resolve; });
+	t.after(finish);
+	const ran = [];
+	const scheduler = schedulerFixture(dir, async (task) => {
+		ran.push(task.name);
+		await held;
+		return {};
+	});
+	const input = { prompt: "Review", schedule: daily };
+	const first = await scheduler.create({ ...input, name: "First" });
+	const second = await scheduler.create({ ...input, name: "Queued" });
+	await scheduler.runNow(first.id);
+	await scheduler.runNow(second.id);
+	const snapshot = JSON.parse(await readFile(scheduler.file, "utf8"));
+	await replaceFile(scheduler.file, JSON.stringify({ ...snapshot, tasks: [snapshot.tasks[0]] }));
+	finish();
+	await until(() => scheduler.running === null && scheduler.queue.length === 0);
+	assert.deepEqual(ran, ["First"]);
 });
 
 test("a failed disable or delete leaves running and queued tasks alone", async (t) => {
@@ -244,7 +296,7 @@ test("a failed disable or delete leaves running and queued tasks alone", async (
 	const signals = [];
 	let finish;
 	const held = new Promise((resolve) => { finish = resolve; });
-	const s = new TaskScheduler(dir, async (task, signal) => {
+	const s = schedulerFixture(dir, async (task, signal) => {
 		signals.push({ name: task.name, signal });
 		await Promise.race([held, new Promise((resolve) => signal.addEventListener("abort", resolve, { once: true }))]);
 		return {};
@@ -279,7 +331,7 @@ test("scheduled runs wait for a published handled time and do not repeat after r
 	const ran = [];
 	let finish;
 	const held = new Promise((resolve) => { finish = resolve; });
-	const make = () => new TaskScheduler(dir, async (task) => {
+	const make = () => schedulerFixture(dir, async (task) => {
 		ran.push(task.name);
 		await held;
 		return {};
@@ -328,7 +380,7 @@ test("scheduled runs wait for a published handled time and do not repeat after r
 test("concurrent history writes and retention leave one valid snapshot", async (t) => {
 	const dir = await mkdtemp(join(tmpdir(), "tasks-"));
 	t.after(() => rm(dir, { recursive: true, force: true }));
-	const scheduler = new TaskScheduler(dir);
+	const scheduler = schedulerFixture(dir);
 	const seed = Array.from({ length: 50 }, (_, i) => ({ task_id: "alpha", run_id: `seed-${i}` }));
 	for (const run of seed) await scheduler.record(run);
 	const next = Array.from({ length: 48 }, (_, i) => ({
@@ -339,7 +391,7 @@ test("concurrent history writes and retention leave one valid snapshot", async (
 	const expected = [...seed.slice(24), ...next];
 	const saved = (await readFile(scheduler.runsFile, "utf8")).trimEnd().split("\n").map(line => JSON.parse(line));
 	assert.deepEqual(saved, expected);
-	const restarted = new TaskScheduler(dir);
+	const restarted = schedulerFixture(dir);
 	await restarted.load();
 	assert.deepEqual(restarted.runs, expected);
 	assert.equal((await stat(scheduler.runsFile)).mode & 0o777, 0o600);
@@ -349,7 +401,7 @@ test("concurrent history writes and retention leave one valid snapshot", async (
 test("history retries preserve readable records and incorporate a synced replacement", async (t) => {
 	const dir = await mkdtemp(join(tmpdir(), "tasks-"));
 	t.after(() => rm(dir, { recursive: true, force: true }));
-	const scheduler = new TaskScheduler(dir);
+	const scheduler = schedulerFixture(dir);
 	const a = { task_id: "alpha", run_id: "stored-a" };
 	const b = { task_id: "alpha", run_id: "stored-b" };
 	const pending = { task_id: "alpha", run_id: "pending" };
@@ -375,7 +427,7 @@ test("history retries preserve readable records and incorporate a synced replace
 	await writeFile(synced, [original, JSON.stringify(pending), JSON.stringify(remote)].join("\n"));
 	await rename(synced, scheduler.runsFile);
 	await scheduler.record(last);
-	const restarted = new TaskScheduler(dir);
+	const restarted = schedulerFixture(dir);
 	await restarted.load();
 	assert.deepEqual(restarted.runs, [a, b, pending, remote, other, last]);
 });
@@ -383,7 +435,7 @@ test("history retries preserve readable records and incorporate a synced replace
 test("synced lines keep the most recent runs even when older ones are appended", async (t) => {
 	const dir = await mkdtemp(join(tmpdir(), "tasks-"));
 	t.after(() => rm(dir, { recursive: true, force: true }));
-	const scheduler = new TaskScheduler(dir);
+	const scheduler = schedulerFixture(dir);
 	const recent = Array.from({ length: 50 }, (_, i) => ({
 		task_id: "alpha", run_id: `recent-${i}`, finished: i + 100,
 	}));
@@ -394,7 +446,7 @@ test("synced lines keep the most recent runs even when older ones are appended",
 	await scheduler.load();
 	assert.deepEqual(scheduler.runs, recent);
 	await scheduler.record({ task_id: "beta", run_id: "latest", finished: 200 });
-	const restarted = new TaskScheduler(dir);
+	const restarted = schedulerFixture(dir);
 	await restarted.load();
 	assert.deepEqual(restarted.runsOf("alpha"), recent.toReversed());
 });

@@ -819,7 +819,10 @@ await tasks.load();
 setTimeout(() => tasks.tick().catch((e) => console.error(`tasks: ${e.message}`)), 5000);
 setInterval(() => tasks.tick().catch((e) => console.error(`tasks: ${e.message}`)), 30_000);
 
-route("GET", "/tasks", async () => tasks.list());
+route("GET", "/tasks", async () => {
+	await tasks.refresh();
+	return tasks.list();
+});
 route("POST", "/tasks", async (req) => tasks.create(await body(req)));
 route("PUT", "/tasks/([^/]+)", async (req, [id]) => tasks.update(id, await body(req)));
 route("DELETE", "/tasks/([^/]+)", async (_req, [id]) => {
@@ -832,6 +835,7 @@ route("GET", "/tasks/runs", async (req) => {
 	return tasks.allRuns({ status: q.get("status") || undefined, limit: Math.min(Number(q.get("limit")) || 100, 500) });
 });
 route("GET", "/tasks/([^/]+)/runs", async (_req, [id]) => {
+	await tasks.refresh();
 	tasks.get(id);
 	return tasks.runsOf(id);
 });
