@@ -18,7 +18,7 @@ import (
 
 const coursewareDownloadBody = "teacher's original courseware"
 
-func serveCoursewareDownload(t *testing.T, ctx context.Context) (func(string, func(string) error) error, *atomic.Int32, *atomic.Int32) {
+func serveRangedDownload(t *testing.T, ctx context.Context, body string) (func(string, func(string) error) error, *atomic.Int32, *atomic.Int32) {
 	t.Helper()
 	var requests, transfers atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -27,7 +27,7 @@ func serveCoursewareDownload(t *testing.T, ctx context.Context) (func(string, fu
 			transfers.Add(1)
 		}
 		w.Header().Set("ETag", `"download-fixture"`)
-		http.ServeContent(w, r, "讲义.pdf", time.Time{}, strings.NewReader(coursewareDownloadBody))
+		http.ServeContent(w, r, "original", time.Time{}, strings.NewReader(body))
 	}))
 	t.Cleanup(server.Close)
 	engine := dl.New(server.Client().Transport, dl.Options{MaxConns: 1})
@@ -39,7 +39,7 @@ func serveCoursewareDownload(t *testing.T, ctx context.Context) (func(string, fu
 func TestCoursewareDownloadPreservesParseAndFormerPathOnCacheHit(t *testing.T) {
 	l, _ := reviewFixture(t)
 	ctx := t.Context()
-	fetch, requests, _ := serveCoursewareDownload(t, ctx)
+	fetch, requests, _ := serveRangedDownload(t, ctx, coursewareDownloadBody)
 	const file = "讲义.pdf"
 	download := func(label string) {
 		t.Helper()
@@ -116,7 +116,7 @@ func TestCoursewareDownloadPreservesParseAndFormerPathOnCacheHit(t *testing.T) {
 func TestCoursewareDownloadRollbackPreservesPartAndCachedOriginal(t *testing.T) {
 	l, _ := reviewFixture(t)
 	ctx := t.Context()
-	fetch, requests, transfers := serveCoursewareDownload(t, ctx)
+	fetch, requests, transfers := serveRangedDownload(t, ctx, coursewareDownloadBody)
 	lec, err := l.Store.Lecture(ctx, "one")
 	if err != nil {
 		t.Fatal(err)
@@ -219,7 +219,7 @@ func TestCoursewareDownloadReservesPathAndChecksItBeforePublishing(t *testing.T)
 	if b, err := os.ReadFile(l.Abs(a.Path) + ".part"); err != nil || string(b) != "completed transfer at former path" {
 		t.Fatalf("interrupted download = %q, %v", b, err)
 	}
-	fetch, requests, _ := serveCoursewareDownload(t, ctx)
+	fetch, requests, _ := serveRangedDownload(t, ctx, coursewareDownloadBody)
 	if err := l.DownloadCourseware(ctx, "one", name, name, fetch); err != nil || requests.Load() != 0 {
 		t.Fatalf("retry did not reuse the moved original: %v, %d requests", err, requests.Load())
 	}

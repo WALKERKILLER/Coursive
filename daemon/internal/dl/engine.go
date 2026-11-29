@@ -213,14 +213,39 @@ func (e *Engine) Fetch(ctx context.Context, req Request, onProgress func(Progres
 		return j.single(ctx, onProgress)
 	}
 	part := req.Dest + ".part"
+	f, err := os.OpenFile(part, os.O_RDWR|os.O_CREATE, 0o644)
+	if err != nil {
+		return err
+	}
+	info, err := f.Stat()
+	if err != nil {
+		f.Close()
+		return err
+	}
+	j.f = f
 	j.st = state{Total: total, Validator: validator}
-	if b, err := os.ReadFile(part + ".json"); err == nil {
+	if info.Size() == total {
+		// A checkpoint records positions in its companion file. It cannot
+		// resume a missing or shorter file just filled by Truncate.
+		b, err := os.ReadFile(part + ".json")
 		var old state
-		if json.Unmarshal(b, &old) == nil && old.Total == total && old.Validator == validator && len(old.Segments) > 0 {
+		if err == nil && json.Unmarshal(b, &old) == nil && old.Total == total &&
+			old.Validator == validator && len(old.Segments) > 0 {
 			j.st = old
 		}
 	}
 	if len(j.st.Segments) == 0 {
+		// Retire stale metadata before growing or reusing the payload.
+		if err := discardCheckpoint(part); err != nil {
+			f.Close()
+			return err
+		}
+		if info.Size() != total {
+			if err := f.Truncate(total); err != nil {
+				f.Close()
+				return err
+			}
+		}
 		n := int(min(int64(e.opt.MaxConns), max(1, total/e.opt.MinChunk)))
 		size := total / int64(n)
 		for i := 0; i < n; i++ {
@@ -230,17 +255,6 @@ func (e *Engine) Fetch(ctx context.Context, req Request, onProgress func(Progres
 			}
 			s.Pos = s.Start
 			j.st.Segments = append(j.st.Segments, s)
-		}
-	}
-	f, err := os.OpenFile(part, os.O_RDWR|os.O_CREATE, 0o644)
-	if err != nil {
-		return err
-	}
-	j.f = f
-	if fi, _ := f.Stat(); fi.Size() != total {
-		if err := f.Truncate(total); err != nil {
-			f.Close()
-			return err
 		}
 	}
 	var done int64
@@ -276,8 +290,7 @@ func (e *Engine) Fetch(ctx context.Context, req Request, onProgress func(Progres
 	j.checkpoint()
 	close(errc)
 	ferr := <-errc
-	syncErr := f.Sync()
-	f.Close()
+	syncErr := errors.Join(f.Sync(), f.Close())
 	if ferr == nil && ctx.Err() != nil && j.remaining() > 0 {
 		ferr = context.Canceled
 	}
@@ -590,6 +603,9 @@ func (j *job) single(ctx context.Context, onProgress func(Progress)) error {
 		return statusErr{resp.StatusCode}
 	}
 	part := j.req.Dest + ".part"
+	if err := discardCheckpoint(part); err != nil {
+		return err
+	}
 	f, err := os.Create(part)
 	if err != nil {
 		return err
@@ -630,6 +646,14 @@ func (j *job) single(ctx context.Context, onProgress func(Progress)) error {
 type writerFunc func([]byte) (int, error)
 
 func (w writerFunc) Write(p []byte) (int, error) { return w(p) }
+
+func discardCheckpoint(part string) error {
+	err := os.Remove(part + ".json")
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	return err
+}
 
 func (j *job) checkpoint() {
 	if j.st.Segments == nil {

@@ -454,34 +454,22 @@ func (m *Manager) runVideo(ctx context.Context, j store.Job, p progressFn) error
 		}
 		return fmt.Errorf("本地视频文件不存在，请重新导入")
 	}
-	_, _, dir, err := m.Lib.EnsureLecture(ctx, j.LectureID)
+	req, s, media, err := m.streamRequest(ctx, j, "")
 	if err != nil {
 		return err
 	}
-	rel := dir + "/" + library.DownloadedVideoFilename
-	req, s, media, err := m.streamRequest(ctx, j, m.Lib.Abs(rel))
-	if err != nil {
-		return err
-	}
-	err = m.Eng.Fetch(ctx, req, func(pr dl.Progress) {
-		p(func(j *store.Job) {
-			j.DoneBytes, j.TotalBytes, j.Speed, j.Conns, j.Stage = pr.Done, pr.Total, pr.Speed, pr.Conns, "下载中"
-			if pr.Total > 0 {
-				j.Progress = float64(pr.Done) / float64(pr.Total)
-			}
+	metadata := library.LectureVideoMetadata{Stream: s.Label, DurationS: media.Duration, Thumb: s.Thumb}
+	return m.Lib.DownloadVideo(ctx, j.LectureID, metadata, func(dest string, publish func(string) error) error {
+		req.Dest, req.Publish = dest, publish
+		return m.Eng.Fetch(ctx, req, func(pr dl.Progress) {
+			p(func(j *store.Job) {
+				j.DoneBytes, j.TotalBytes, j.Speed, j.Conns, j.Stage = pr.Done, pr.Total, pr.Speed, pr.Conns, "下载中"
+				if pr.Total > 0 {
+					j.Progress = float64(pr.Done) / float64(pr.Total)
+				}
+			})
 		})
 	})
-	if err != nil {
-		return err
-	}
-	fi, err := os.Stat(m.Lib.Abs(rel))
-	if err != nil {
-		return err
-	}
-	meta, _ := json.Marshal(map[string]any{"stream": s.Label, "duration": media.Duration})
-	m.St.PutAsset(ctx, store.Asset{LectureID: j.LectureID, Kind: "video", Path: rel, Bytes: fi.Size(), Meta: meta})
-	m.St.SetLectureMedia(ctx, j.LectureID, media.Duration, s.Thumb)
-	return m.Lib.WriteLectureJSON(ctx, j.LectureID)
 }
 
 func clockName(sec int64) string {

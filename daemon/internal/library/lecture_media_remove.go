@@ -12,9 +12,6 @@ import (
 	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
 
-// The downloader reserves this destination and its checkpoint suffixes.
-const DownloadedVideoFilename = "video.mp4"
-
 func (l *Library) removeLectureMedia(ctx context.Context, lectureID, kind string) (int64, error) {
 	l.mirrorMu.Lock()
 	defer l.mirrorMu.Unlock()
@@ -44,6 +41,9 @@ func (l *Library) removeLectureMedia(ctx context.Context, lectureID, kind string
 	if kind == "slides" {
 		paths[lec.Dir+"/slides"] = struct{}{}
 	} else {
+		if _, busy := l.artifactDownloads[lec.Dir+"/"+DownloadedVideoFilename]; busy {
+			return 0, fileChanged(lec.Dir + "/" + DownloadedVideoFilename)
+		}
 		// A canceled download can have a checkpoint before any asset is registered.
 		paths[lec.Dir+"/"+DownloadedVideoFilename+".part"] = struct{}{}
 		paths[lec.Dir+"/"+DownloadedVideoFilename+".part.json"] = struct{}{}

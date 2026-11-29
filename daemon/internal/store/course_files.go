@@ -14,6 +14,15 @@ type CourseNoteChange struct {
 	ID, Path, Before, After string
 }
 
+func (s *Store) CommitVideoDownload(ctx context.Context, token string, asset Asset, durationS int64, thumb string, write func() error) error {
+	return s.mirrorFiles(ctx, token, func(tx *sql.Tx) error {
+		if err := putAsset(ctx, tx, asset); err != nil {
+			return err
+		}
+		return setLectureMedia(ctx, tx, asset.LectureID, durationS, thumb)
+	}, write)
+}
+
 // CommitMediaRemoval forgets local slide paths but keeps URLs for streaming.
 func (s *Store) CommitMediaRemoval(ctx context.Context, token, lectureID, kind string, write func() error) error {
 	return s.mirrorFiles(ctx, token, func(tx *sql.Tx) error {
@@ -63,8 +72,12 @@ func (s *Store) CoursewareAlias(ctx context.Context, previous string) (Asset, er
 }
 
 func (s *Store) CoursewareAt(ctx context.Context, lecture, path string) (Asset, error) {
+	return s.AssetAt(ctx, lecture, "courseware", path)
+}
+
+func (s *Store) AssetAt(ctx context.Context, lecture, kind, path string) (Asset, error) {
 	return scanAsset(s.DB.QueryRowContext(ctx, `SELECT lecture_id,kind,path,bytes,created_at,meta_json FROM assets
-	WHERE kind='courseware' AND lecture_id=? AND path=?`, lecture, path))
+	WHERE kind=? AND lecture_id=? AND path=?`, kind, lecture, path))
 }
 
 func scanAsset(row interface{ Scan(...any) error }) (Asset, error) {

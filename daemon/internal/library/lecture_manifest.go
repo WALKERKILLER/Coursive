@@ -126,6 +126,9 @@ func (l *Library) lectureAssetManifest(ctx context.Context, root *os.Root, cours
 		}
 		if a := change.After; a != nil && a.LectureID == lec.ID {
 			indexed = append(indexed, *a)
+			if fields != nil && a.Kind == "video" && lec.DurationS > 0 {
+				fields["duration_seconds"], _ = json.Marshal(lec.DurationS)
+			}
 		}
 	}
 	if fields == nil {

@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"os"
 	"time"
 
@@ -54,23 +53,8 @@ func (l *Library) publishCoursewareOriginal(ctx context.Context, root *os.Root, 
 		return after, nil
 	}
 	err = l.Store.CommitCourseFiles(ctx, mirror.token(), changes, nil, func() error {
-		if ready != target.path {
-			existing, err := root.Lstat(target.path)
-			switch {
-			case err == nil:
-				// Only replace an empty download left at the destination.
-				if metadata.Uploaded || !existing.Mode().IsRegular() || existing.Size() != 0 {
-					return fileChanged(target.path)
-				}
-				if err := mirror.replaceRooted(root, target.path, []byte{}, nil); err != nil {
-					return err
-				}
-			case !errors.Is(err, os.ErrNotExist):
-				return err
-			}
-			if err := mirror.moveWithRollbackHash(root, ready, target.path, rollbackHash); err != nil {
-				return err
-			}
+		if err := mirror.publishArtifactFile(root, ready, target.path, !metadata.Uploaded, rollbackHash); err != nil {
+			return err
 		}
 		return mirror.replaceRooted(root, manifest.path, manifest.before, manifest.after)
 	})

@@ -96,7 +96,7 @@ func (l *Library) coursewareUploadPath(ctx context.Context, root *os.Root, lectu
 }
 
 func (l *Library) coursewareUploadPathReserved(ctx context.Context, root *os.Root, lecture, rel string) (bool, error) {
-	if _, busy := l.coursewareDownloads[rel]; busy {
+	if _, busy := l.artifactDownloads[rel]; busy {
 		return true, nil
 	}
 	for _, file := range []string{rel, ParsedDir(rel)} {

@@ -101,6 +101,7 @@ func TestScopeKeepsSecretsAndScratchOut(t *testing.T) {
 	r := Roots{Library: "/lib", Data: "/data"}
 	for _, p := range []string{
 		"library/../x", "library/.cache/1.mp4", "library/library.db", "library/a/video.mp4.part",
+		"library/courses/course/lecture/video.mp4.part.json", "library/courses/course/lecture/courseware/original.pdf.part.json",
 		"data/seal.key", "data/session.json", "data/agent/keys.json", "data/agent/auth.json", "data/agent/models.json",
 		"data/agent/plugins/x/storage.json", "/etc/passwd", "library//a", "library/a/../../b",
 	} {

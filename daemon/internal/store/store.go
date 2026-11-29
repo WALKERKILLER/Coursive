@@ -213,7 +213,11 @@ func (s *Store) UpsertLectures(ctx context.Context, ls []Lecture) error {
 }
 
 func (s *Store) SetLectureMedia(ctx context.Context, id string, durationS int64, thumb string) error {
-	_, err := s.DB.ExecContext(ctx, `UPDATE lectures SET duration_s=CASE WHEN ?>0 THEN ? ELSE duration_s END,
+	return setLectureMedia(ctx, s.DB, id, durationS, thumb)
+}
+
+func setLectureMedia(ctx context.Context, q querier, id string, durationS int64, thumb string) error {
+	_, err := q.ExecContext(ctx, `UPDATE lectures SET duration_s=CASE WHEN ?>0 THEN ? ELSE duration_s END,
  thumb=CASE WHEN ?<>'' THEN ? ELSE thumb END WHERE id=?`, durationS, durationS, thumb, thumb, id)
 	return err
 }

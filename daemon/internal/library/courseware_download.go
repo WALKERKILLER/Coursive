@@ -15,11 +15,7 @@ func (l *Library) DownloadCourseware(ctx context.Context, lecture, name, display
 	if err != nil {
 		return err
 	}
-	defer func() {
-		l.mirrorMu.Lock()
-		defer l.mirrorMu.Unlock()
-		delete(l.coursewareDownloads, planned.path)
-	}()
+	defer l.releaseArtifactDownload(planned.path)
 	dest := l.Abs(planned.path)
 	return fetch(dest, func(ready string) error {
 		source := planned.path
@@ -67,9 +63,6 @@ func (l *Library) reserveCoursewareDownload(ctx context.Context, lecture, name s
 	if err != nil {
 		return target, err
 	}
-	if _, busy := l.coursewareDownloads[target.path]; busy {
-		return target, fileChanged(target.path)
-	}
 	root, err := os.OpenRoot(l.Root)
 	if err != nil {
 		return target, err
@@ -78,11 +71,7 @@ func (l *Library) reserveCoursewareDownload(ctx context.Context, lecture, name s
 	if err := checkedStudyDir(root, path.Dir(target.path), true); err != nil {
 		return target, err
 	}
-	if l.coursewareDownloads == nil {
-		l.coursewareDownloads = make(map[string]struct{})
-	}
-	l.coursewareDownloads[target.path] = struct{}{}
-	return target, nil
+	return target, l.reserveArtifactDownloadLocked(target.path)
 }
 
 func (l *Library) coursewareDownloadDestination(ctx context.Context, lecture, name string) (coursewareDestination, error) {
