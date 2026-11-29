@@ -334,35 +334,12 @@ func (l *Library) Reindex(ctx context.Context) (int, error) {
 	if err != nil {
 		return count, err
 	}
-	l.pruneNotes(ctx)
-	// Notes that belong to no course live in the top-level notes/ folder.
-	filepath.WalkDir(l.Abs("notes"), func(p string, d os.DirEntry, err error) error {
-		if err != nil || d.IsDir() || !strings.HasSuffix(d.Name(), ".md") {
-			return nil
-		}
-		if n, ok := parseNote(p); ok {
-			n.Path = l.Rel(p)
-			if l.Store.PutNote(ctx, n) == nil {
-				count++
-			}
-		}
-		return nil
-	})
-	err = filepath.WalkDir(l.Abs("courses"), func(p string, d os.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
-			return nil
-		}
-		if strings.HasSuffix(d.Name(), ".md") && filepath.Base(filepath.Dir(p)) == "notes" {
-			if n, ok := parseNote(p); ok {
-				n.Path = l.Rel(p)
-				if l.Store.PutNote(ctx, n) == nil {
-					count++
-				}
-			}
-		}
-		return nil
-	})
-	return count + l.reindexSchedule(ctx) + l.reindexActivity(ctx) + l.reindexQuizzes(ctx), err
+	noteCount, err := l.reindexNotes(ctx)
+	count += noteCount
+	if err != nil {
+		return count, err
+	}
+	return count + l.reindexSchedule(ctx) + l.reindexActivity(ctx) + l.reindexQuizzes(ctx), nil
 }
 
 // ---- export ----

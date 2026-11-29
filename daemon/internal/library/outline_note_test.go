@@ -68,7 +68,11 @@ func TestNoteSaveAndGuardUseTheBodyOnDisk(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	onDisk, ok := parseNote(l.Abs(n.Path))
+	rawBytes, err := os.ReadFile(l.Abs(n.Path))
+	if err != nil {
+		t.Fatal(err)
+	}
+	onDisk, ok := parseNoteText(string(rawBytes))
 	if !ok || onDisk.Body != content || n.Body != onDisk.Body {
 		t.Fatalf("saved %q, disk %q", n.Body, onDisk.Body)
 	}

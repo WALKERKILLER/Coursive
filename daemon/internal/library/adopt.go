@@ -194,19 +194,3 @@ func (l *Library) adoptSlides(ctx context.Context, lectureID, rel string) {
 		l.Store.ReplaceSlides(ctx, lectureID, slides)
 	}
 }
-
-// pruneNotes drops indexed notes whose file is gone.
-func (l *Library) pruneNotes(ctx context.Context) {
-	notes, err := l.Store.Notes(ctx, "", "")
-	if err != nil {
-		return
-	}
-	for _, n := range notes {
-		if n.Path == "" {
-			continue
-		}
-		if _, err := os.Stat(l.Abs(n.Path)); os.IsNotExist(err) {
-			l.Store.DeleteNote(ctx, n.ID)
-		}
-	}
-}

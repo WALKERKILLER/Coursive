@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/walkerkiller/coursive/daemon/internal/store"
@@ -174,5 +175,101 @@ func TestReindexReadsLectureTextOnlyFromItsIndexedDirectory(t *testing.T) {
 	}
 	if got, err := lib.Store.Lecture(ctx, lec.ID); err != nil || got.Dir != lec.Dir {
 		t.Errorf("lecture directory changed: %+v, %v", got, err)
+	}
+}
+
+func TestReindexKeepsRegisteredNoteWhenADuplicateArrives(t *testing.T) {
+	l, st := openLib(t)
+	ctx := context.Background()
+	current, err := l.SaveNote(ctx, store.Note{Title: "A", Body: "indexed text", Pinned: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	original, err := os.ReadFile(l.Abs(current.Path))
+	if err != nil {
+		t.Fatal(err)
+	}
+	previous := strings.Replace(string(original), "indexed text", "stale duplicate", 1)
+	const duplicate = "notes/zz-duplicate.md"
+	if err := os.WriteFile(l.Abs(duplicate), []byte(previous), 0600); err != nil {
+		t.Fatal(err)
+	}
+	now := strings.Replace(string(original), "indexed text", "current disk edit", 1)
+	if err := os.WriteFile(l.Abs(current.Path), []byte(now), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := l.Reindex(ctx); err != nil {
+		t.Fatal(err)
+	}
+	got, err := st.Note(ctx, current.ID)
+	if err != nil || got.Path != current.Path || got.Body != "current disk edit" || !got.Pinned {
+		t.Fatalf("reindex replaced the current note: %+v, %v", got, err)
+	}
+	if kept, err := os.ReadFile(l.Abs(duplicate)); err != nil || string(kept) != previous {
+		t.Fatalf("reindex touched the duplicate: %q, %v", kept, err)
+	}
+}
+
+func TestReindexPreservesIndexedFieldsWhenNoteMoves(t *testing.T) {
+	l, st := openLib(t)
+	ctx := context.Background()
+	current, err := l.SaveNote(ctx, store.Note{Title: "笔记", Body: "正文", Pinned: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.DB.Exec("UPDATE notes SET created_at=120 WHERE id=?", current.ID); err != nil {
+		t.Fatal(err)
+	}
+	const moved = "notes/nested/moved.md"
+	if err := os.MkdirAll(filepath.Dir(l.Abs(moved)), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(l.Abs(current.Path), l.Abs(moved)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := l.Reindex(ctx); err != nil {
+		t.Fatal(err)
+	}
+	got, err := st.Note(ctx, current.ID)
+	if err != nil || got.Path != moved || got.Body != current.Body || !got.Pinned || got.CreatedAt != 120 {
+		t.Fatalf("reindex lost metadata on a moved note: %+v, %v", got, err)
+	}
+}
+
+func TestReindexColdDuplicatePrecedenceAndNextRefresh(t *testing.T) {
+	l, st := openLib(t)
+	ctx := context.Background()
+	n, err := l.SaveNote(ctx, store.Note{Title: "A", Body: "first"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(l.Abs(n.Path))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const last = "courses/copied/notes/duplicate.md"
+	if err := os.MkdirAll(filepath.Dir(l.Abs(last)), 0700); err != nil {
+		t.Fatal(err)
+	}
+	other := []byte(strings.Replace(string(raw), "first", "last", 1))
+	if err := os.WriteFile(l.Abs(last), other, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.DB.Exec("DELETE FROM notes"); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if indexed, err := l.Reindex(ctx); err != nil || indexed != 1 {
+			t.Fatalf("import indexed %d rows: %v", indexed, err)
+		}
+		got, err := st.Note(ctx, n.ID)
+		if err != nil || got.Path != last || got.Body != "last" {
+			t.Fatalf("import precedence changed: %+v, %v", got, err)
+		}
+	}
+	for rel, want := range map[string][]byte{n.Path: raw, last: other} {
+		if got, err := os.ReadFile(l.Abs(rel)); err != nil || !slices.Equal(got, want) {
+			t.Fatalf("reindex modified %q: %q, %v", rel, got, err)
+		}
 	}
 }

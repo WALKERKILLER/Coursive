@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -178,14 +179,6 @@ func isNotePath(rel string) bool {
 // Blank LF lines after the front matter separate it from the indexed body.
 func noteBody(text string) string { return strings.TrimLeft(text, "\n") }
 
-func parseNote(p string) (store.Note, bool) {
-	b, err := os.ReadFile(p)
-	if err != nil {
-		return store.Note{}, false
-	}
-	return parseNoteText(string(b))
-}
-
 func parseNoteText(s string) (store.Note, bool) {
 	if !strings.HasPrefix(s, "---\n") {
 		return store.Note{}, false
@@ -227,4 +220,99 @@ func unquote(s string) (string, error) {
 		return out, err
 	}
 	return s, errors.New("not quoted")
+}
+
+// reindexNotes refreshes registered files first. A live path, even if
+// temporarily unreadable, keeps its identity while other copies arrive.
+func (l *Library) reindexNotes(ctx context.Context) (int, error) {
+	prior, err := l.Store.Notes(ctx, "", "")
+	if err != nil {
+		return 0, err
+	}
+	root, err := os.OpenRoot(l.Root)
+	if err != nil {
+		return 0, err
+	}
+	defer root.Close()
+
+	byID := make(map[string]store.Note, len(prior))
+	boundPaths := make(map[string]bool, len(prior))
+	missing := map[string]bool{}
+	indexed := map[string]bool{}
+	put := func(n store.Note, rel string) error {
+		n.Path = rel
+		n.Pinned = byID[n.ID].Pinned
+		if err := l.Store.PutNote(ctx, n); err != nil {
+			return err
+		}
+		indexed[n.ID] = true
+		return nil
+	}
+
+	for _, old := range prior {
+		byID[old.ID] = old
+		if old.Path == "" {
+			continue
+		}
+		if err := ctx.Err(); err != nil {
+			return len(indexed), err
+		}
+		body, err := indexedNoteBytes(root, old.Path)
+		if err == nil && body == nil {
+			missing[old.ID] = true
+			continue
+		}
+		boundPaths[old.Path] = true
+		if err == nil {
+			if n, ok := parseNoteText(string(body)); ok && n.ID == old.ID {
+				if err := put(n, old.Path); err != nil {
+					return len(indexed), err
+				}
+			}
+		}
+	}
+
+	// Keep the established walk precedence for IDs with no remaining binding.
+	// Existing files use their registered paths, even if a duplicate sorts later.
+	for _, dir := range []string{"notes", "courses"} {
+		base := l.Abs(dir)
+		err := filepath.WalkDir(base, func(name string, entry os.DirEntry, err error) error {
+			if name == base && errors.Is(err, os.ErrNotExist) {
+				return nil
+			}
+			if err != nil {
+				return err
+			}
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			if !entry.Type().IsRegular() {
+				return nil
+			}
+			rel := l.Rel(name)
+			if !isNotePath(rel) || boundPaths[rel] {
+				return nil
+			}
+			raw, err := indexedNoteBytes(root, rel)
+			if err != nil {
+				return err
+			}
+			n, ok := parseNoteText(string(raw))
+			if !ok || (byID[n.ID].Path != "" && !missing[n.ID]) {
+				return nil
+			}
+			return put(n, rel)
+		})
+		if err != nil {
+			return len(indexed), err
+		}
+	}
+	for id := range missing {
+		if !indexed[id] {
+			if err := l.Store.DeleteNote(ctx, id); err != nil {
+				return len(indexed), err
+			}
+		}
+	}
+	return len(indexed), nil
 }
