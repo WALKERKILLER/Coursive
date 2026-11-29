@@ -3,11 +3,7 @@ package library
 import (
 	"bytes"
 	"context"
-	"errors"
-	"fmt"
-	"io/fs"
 	"os"
-	"path"
 	"strings"
 
 	"github.com/walkerkiller/coursive/daemon/internal/store"
@@ -19,11 +15,6 @@ func (l *Library) RemoveCourseware(ctx context.Context, lectureID, rel string) (
 		return 0, fileProblem("没有这个课件")
 	}
 	return l.removeCourseware(ctx, lectureID, rel, false)
-}
-
-type coursewareRemovalFile struct {
-	path string
-	info os.FileInfo
 }
 
 func (l *Library) removeCourseware(ctx context.Context, lectureID, selected string, parsedOnly bool) (int64, error) {
@@ -68,8 +59,7 @@ func (l *Library) removeCourseware(ctx context.Context, lectureID, selected stri
 
 	parent := lec.Dir + "/courseware"
 	var changes []store.CourseAssetChange
-	var files []coursewareRemovalFile
-	var freed int64
+	var files []assetRemovalFile
 	for _, a := range assets {
 		if !hasCleanCoursePath(course, a.Path) || !strings.HasPrefix(a.Path, parent+"/") {
 			return 0, ErrStudyInvalid
@@ -86,97 +76,30 @@ func (l *Library) removeCourseware(ctx context.Context, lectureID, selected stri
 			}
 		} else {
 			changes = append(changes, change)
-			file, n, err := readCoursewareRemovalFile(root, a.Path, false)
+			file, err := readAssetRemovalFile(root, a.Path, false)
 			if err != nil {
 				return 0, err
 			}
 			if file.info != nil {
 				files = append(files, file)
-				freed += n
 			}
 		}
-		file, n, err := readCoursewareRemovalFile(root, ParsedDir(a.Path), true)
+		file, err := readAssetRemovalFile(root, ParsedDir(a.Path), true)
 		if err != nil {
 			return 0, err
 		}
 		if file.info != nil {
 			files = append(files, file)
-			freed += n
 		}
 	}
 	if len(changes) == 0 && len(files) == 0 {
 		return 0, nil
 	}
-	manifest, err := l.coursewareManifest(ctx, root, course, lec, changes)
+	manifest, err := l.lectureAssetManifest(ctx, root, course, lec, changes, true)
 	if err != nil {
 		return 0, err
 	}
-	var mirror *mirrorTx
-	if len(files) != 0 {
-		var lease *os.File
-		mirror, lease, err = l.beginCoursewareStage(ctx, root, parent, removeCoursewareStage)
-		if err != nil {
-			return 0, err
-		}
-		defer lease.Close()
-	} else {
-		mirror = l.beginMirror()
-	}
-	err = l.Store.CommitCourseFiles(ctx, mirror.token(), changes, nil, func() error {
-		for i, f := range files {
-			current, err := root.Lstat(f.path)
-			if err != nil || !os.SameFile(f.info, current) {
-				return fileChanged(f.path)
-			}
-			to := fmt.Sprintf("%s/item-%d", mirror.j.CoursewareStage, i)
-			if err := mirror.move(root, f.path, to); err != nil {
-				return err
-			}
-		}
-		return mirror.replaceRooted(root, manifest.path, manifest.before, manifest.after)
+	return l.commitAssetRemoval(ctx, root, parent, files, manifest, func(token string, publish func() error) error {
+		return l.Store.CommitCourseFiles(ctx, token, changes, nil, publish)
 	})
-	if err != nil {
-		mirror.finish(ctx, err)
-		return 0, err
-	}
-	// Account for freed bytes after the owned scratch has been removed.
-	if err := l.settleMirror(context.WithoutCancel(ctx), mirror.j, true); err != nil {
-		return 0, err
-	}
-	return freed, nil
-}
-
-func readCoursewareRemovalFile(root *os.Root, rel string, directory bool) (coursewareRemovalFile, int64, error) {
-	var file coursewareRemovalFile
-	if err := checkedStudyDir(root, path.Dir(rel), false); err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			return file, 0, nil
-		}
-		return file, 0, err
-	}
-	info, err := root.Lstat(rel)
-	switch {
-	case os.IsNotExist(err):
-		return file, 0, nil
-	case err != nil:
-		return file, 0, err
-	case directory && !info.IsDir(), !directory && !info.Mode().IsRegular():
-		return file, 0, fileChanged(rel)
-	}
-	file = coursewareRemovalFile{path: rel, info: info}
-	if !directory {
-		return file, info.Size(), nil
-	}
-	var size int64
-	err = fs.WalkDir(root.FS(), rel, func(_ string, entry fs.DirEntry, err error) error {
-		if err != nil || !entry.Type().IsRegular() {
-			return err
-		}
-		info, err := entry.Info()
-		if err == nil {
-			size += info.Size()
-		}
-		return err
-	})
-	return file, size, err
 }

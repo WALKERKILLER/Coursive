@@ -367,12 +367,6 @@ func (s *Store) LocalItems(ctx context.Context) ([]LocalItem, error) {
 	return out, rows.Err()
 }
 
-// ClearSlidePaths forgets local slide files but keeps remote URLs for streaming.
-func (s *Store) ClearSlidePaths(ctx context.Context, lectureID string) error {
-	_, err := s.DB.ExecContext(ctx, `UPDATE slides SET path='' WHERE lecture_id=?`, lectureID)
-	return err
-}
-
 type Slide struct {
 	Idx       int    `json:"idx"`
 	TSec      int64  `json:"t_sec"`

@@ -261,36 +261,14 @@ func (l *Library) courseFileManifests(ctx context.Context, root *os.Root, course
 		if err != nil || lec.CourseID != course.ID || !hasCleanCoursePath(course, lec.Dir) {
 			return nil, ErrStudyInvalid
 		}
-		rel := lec.Dir + "/lecture.json"
-		manifest, previous, err := readLectureManifestFields(ctx, root, lec)
+		manifest, err := l.lectureAssetManifest(ctx, root, course, lec, changes, false)
 		if errors.Is(err, os.ErrNotExist) {
 			return nil, ErrStudyInvalid
 		}
 		if err != nil {
 			return nil, err
 		}
-		indexed, err := l.Store.Assets(ctx, id)
-		if err != nil {
-			return nil, err
-		}
-		for _, change := range changes {
-			if a := change.Before; a != nil && a.LectureID == id {
-				indexed = slices.DeleteFunc(indexed, func(x store.Asset) bool { return x.Path == a.Path && x.Kind == a.Kind })
-			}
-			if a := change.After; a != nil && a.LectureID == id {
-				indexed = append(indexed, *a)
-			}
-		}
-		b, err := json.Marshal(lectureManifestFiles(lec.Dir, indexed))
-		if err != nil {
-			return nil, err
-		}
-		manifest["files"] = b
-		after, err := encodeLectureManifest(manifest)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, courseFileManifest{path: rel, before: previous, after: after})
+		out = append(out, manifest)
 	}
 	return out, nil
 }

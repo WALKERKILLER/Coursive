@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -60,6 +61,23 @@ func newLectureManifest(course store.Course, lec store.Lecture, assets []store.A
 	}
 }
 
+func (l *Library) indexedLectureManifest(ctx context.Context, root *os.Root, course store.Course, lec store.Lecture, assets []store.Asset) (lectureManifest, error) {
+	manifest := newLectureManifest(course, lec, assets)
+	notes, err := l.Store.Notes(ctx, "", lec.ID)
+	if err != nil {
+		return manifest, err
+	}
+	for _, n := range notes {
+		manifest.Notes = append(manifest.Notes, strings.TrimPrefix(n.Path, lec.Dir+"/"))
+	}
+	if _, err := root.Stat(lec.Dir + "/timeline.txt"); err == nil {
+		manifest.Timeline = "timeline.txt"
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return manifest, err
+	}
+	return manifest, nil
+}
+
 func encodeLectureManifest(manifest any) ([]byte, error) {
 	data, err := json.MarshalIndent(manifest, "", "  ")
 	if err != nil {
@@ -90,6 +108,42 @@ func readLectureManifestFields(ctx context.Context, root *os.Root, lec store.Lec
 	return fields, raw, nil
 }
 
+// A missing manifest's first image also belongs to the pending transaction.
+func (l *Library) lectureAssetManifest(ctx context.Context, root *os.Root, course store.Course, lec store.Lecture, changes []store.CourseAssetChange, create bool) (courseFileManifest, error) {
+	result := courseFileManifest{path: lec.Dir + "/lecture.json"}
+	fields, raw, err := readLectureManifestFields(ctx, root, lec)
+	if err != nil && !(create && errors.Is(err, os.ErrNotExist)) {
+		return result, err
+	}
+	result.before = raw
+	indexed, err := l.Store.Assets(ctx, lec.ID)
+	if err != nil {
+		return result, err
+	}
+	for _, change := range changes {
+		if a := change.Before; a != nil && a.LectureID == lec.ID {
+			indexed = slices.DeleteFunc(indexed, func(x store.Asset) bool { return x.Path == a.Path && x.Kind == a.Kind })
+		}
+		if a := change.After; a != nil && a.LectureID == lec.ID {
+			indexed = append(indexed, *a)
+		}
+	}
+	if fields == nil {
+		manifest, err := l.indexedLectureManifest(ctx, root, course, lec, indexed)
+		if err != nil {
+			return result, err
+		}
+		result.after, err = encodeLectureManifest(manifest)
+		return result, err
+	}
+	fields["files"], err = json.Marshal(lectureManifestFiles(lec.Dir, indexed))
+	if err != nil {
+		return result, err
+	}
+	result.after, err = encodeLectureManifest(fields)
+	return result, err
+}
+
 // WriteLectureJSON refreshes the portable index from committed library state.
 func (l *Library) WriteLectureJSON(ctx context.Context, lectureID string) error {
 	l.mirrorMu.Lock()
@@ -114,10 +168,6 @@ func (l *Library) writeLectureJSONLocked(ctx context.Context, lectureID string) 
 	if err != nil {
 		return err
 	}
-	notes, err := l.Store.Notes(ctx, "", lectureID)
-	if err != nil {
-		return err
-	}
 	root, err := os.OpenRoot(l.Root)
 	if err != nil {
 		return err
@@ -133,13 +183,8 @@ func (l *Library) writeLectureJSONLocked(ctx context.Context, lectureID string) 
 		return err
 	}
 
-	manifest := newLectureManifest(course, lec, assets)
-	for _, n := range notes {
-		manifest.Notes = append(manifest.Notes, strings.TrimPrefix(n.Path, lec.Dir+"/"))
-	}
-	if _, err := root.Stat(lec.Dir + "/timeline.txt"); err == nil {
-		manifest.Timeline = "timeline.txt"
-	} else if !errors.Is(err, os.ErrNotExist) {
+	manifest, err := l.indexedLectureManifest(ctx, root, course, lec, assets)
+	if err != nil {
 		return err
 	}
 	owned, err := json.Marshal(manifest)

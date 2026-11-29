@@ -239,7 +239,7 @@ func (l *Library) setParse(ctx context.Context, a store.Asset, p *ParseInfo, pub
 		}
 	}
 	changes := []store.CourseAssetChange{{Before: &current, After: &updated}}
-	manifest, err := l.coursewareManifest(ctx, root, course, lec, changes)
+	manifest, err := l.lectureAssetManifest(ctx, root, course, lec, changes, true)
 	if err != nil {
 		return err
 	}
@@ -286,23 +286,4 @@ func coursewareWithParse(a store.Asset, parse *ParseInfo, inputHash string) (sto
 	}
 	a.Meta, err = json.Marshal(metadata)
 	return a, err
-}
-
-func (l *Library) coursewareManifest(ctx context.Context, root *os.Root, course store.Course, lec store.Lecture, changes []store.CourseAssetChange) (courseFileManifest, error) {
-	if _, err := root.Lstat(lec.Dir + "/lecture.json"); errors.Is(err, os.ErrNotExist) {
-		// Rebuild the base projection from the current index.
-		if err := checkedStudyDir(root, lec.Dir, false); err != nil {
-			return courseFileManifest{}, err
-		}
-		if err := l.writeLectureJSONLocked(ctx, lec.ID); err != nil {
-			return courseFileManifest{}, err
-		}
-	} else if err != nil {
-		return courseFileManifest{}, err
-	}
-	manifests, err := l.courseFileManifests(ctx, root, course, []string{lec.ID}, changes)
-	if err != nil {
-		return courseFileManifest{}, err
-	}
-	return manifests[0], nil
 }

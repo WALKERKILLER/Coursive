@@ -14,6 +14,18 @@ type CourseNoteChange struct {
 	ID, Path, Before, After string
 }
 
+// CommitMediaRemoval forgets local slide paths but keeps URLs for streaming.
+func (s *Store) CommitMediaRemoval(ctx context.Context, token, lectureID, kind string, write func() error) error {
+	return s.mirrorFiles(ctx, token, func(tx *sql.Tx) error {
+		if kind == "slides" {
+			if _, err := tx.ExecContext(ctx, `UPDATE slides SET path='' WHERE lecture_id=? AND path<>''`, lectureID); err != nil {
+				return err
+			}
+		}
+		return deleteAssets(ctx, tx, lectureID, kind)
+	}, write)
+}
+
 func (s *Store) CommitCourseFiles(ctx context.Context, token string, assets []CourseAssetChange, notes []CourseNoteChange, write func() error) error {
 	return s.mirrorFiles(ctx, token, func(tx *sql.Tx) error {
 		for _, c := range assets {

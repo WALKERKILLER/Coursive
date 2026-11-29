@@ -412,54 +412,16 @@ func linkOrCopy(src, dst string) {
 // RemoveAsset deletes the local files of one artifact kind for a lecture and
 // forgets them in the index. Returns the bytes freed.
 func (l *Library) RemoveAsset(ctx context.Context, lectureID, kind string) (int64, error) {
-	if kind == "transcript" {
+	switch kind {
+	case "transcript":
 		return l.removeTranscript(ctx, lectureID)
-	}
-	if kind == "courseware" || kind == "parse" {
+	case "courseware", "parse":
 		return l.removeCourseware(ctx, lectureID, "", kind == "parse")
+	case "video", "slides":
+		return l.removeLectureMedia(ctx, lectureID, kind)
+	default:
+		return 0, ErrStudyInvalid
 	}
-	lec, err := l.Store.Lecture(ctx, lectureID)
-	if err != nil {
-		return 0, err
-	}
-	assets, err := l.Store.Assets(ctx, lectureID)
-	if err != nil {
-		return 0, err
-	}
-	var freed int64
-	rm := func(rel string) {
-		if rel == "" || strings.Contains(rel, "..") {
-			return
-		}
-		abs := l.Abs(rel)
-		if !strings.HasPrefix(abs, filepath.Clean(l.Root)+string(filepath.Separator)) {
-			return
-		}
-		freed += l.DiskUsage(rel)
-		os.RemoveAll(abs)
-	}
-	for _, a := range assets {
-		if a.Kind != kind {
-			continue
-		}
-		rm(a.Path)
-		if kind == "video" {
-			os.Remove(l.Abs(a.Path) + ".part")
-			os.Remove(l.Abs(a.Path) + ".part.json")
-		}
-	}
-	if lec.Dir != "" {
-		if kind == "slides" {
-			rm(lec.Dir + "/slides")
-		}
-	}
-	if kind == "slides" {
-		l.Store.ClearSlidePaths(ctx, lectureID)
-	}
-	if err := l.Store.DeleteAssets(ctx, lectureID, kind); err != nil {
-		return freed, err
-	}
-	return freed, l.WriteLectureJSON(ctx, lectureID)
 }
 
 // DiskUsage walks a lecture folder (for the storage screen).

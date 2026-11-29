@@ -8,6 +8,8 @@ import (
 	"path"
 	"regexp"
 	"strings"
+
+	"github.com/walkerkiller/coursive/daemon/internal/canvasfiles"
 )
 
 type coursewareStageKind string
@@ -15,10 +17,10 @@ type coursewareStageKind string
 const (
 	parseCoursewareStage  coursewareStageKind = "parse"
 	uploadCoursewareStage coursewareStageKind = "upload"
-	removeCoursewareStage coursewareStageKind = "remove"
+	removeArtifactStage   coursewareStageKind = "remove"
 )
 
-var coursewareStageKinds = [...]coursewareStageKind{parseCoursewareStage, uploadCoursewareStage, removeCoursewareStage}
+var coursewareStageKinds = [...]coursewareStageKind{parseCoursewareStage, uploadCoursewareStage, removeArtifactStage}
 
 // The lock file stays in place so every process acquires the same lock.
 // A nil file with no error means a worker or recovery holds it.
@@ -59,18 +61,20 @@ func (kind coursewareStageKind) stagePath(parent, id string) string {
 	return path.Join(parent, "."+string(kind)+"-"+id+".tmp")
 }
 
-// The journal owns only a reserved directory beside the original courseware.
+// Keep the existing courseware_stage wire field for journals from older builds.
+// Only removal can reserve scratch directly inside a lecture directory.
 func coursewareStageFor(j journal) (coursewareStageKind, error) {
 	parent := path.Dir(j.CoursewareStage)
-	if coursewareStageID.MatchString(j.Token) && strings.HasPrefix(parent, "courses/") &&
-		strings.Contains(parent+"/", "/courseware/") {
+	if coursewareStageID.MatchString(j.Token) && strings.HasPrefix(parent, "courses/") {
 		for _, kind := range coursewareStageKinds {
-			if kind.stagePath(parent, j.Token) == j.CoursewareStage {
+			courseware := strings.Contains(parent+"/", "/courseware/")
+			lectureRemoval := kind == removeArtifactStage && strings.Count(parent, "/") == 2 && canvasfiles.PortablePath(parent)
+			if (courseware || lectureRemoval) && kind.stagePath(parent, j.Token) == j.CoursewareStage {
 				return kind, nil
 			}
 		}
 	}
-	return "", fmt.Errorf("%w: invalid courseware stage in journal %s", ErrStudyInvalid, j.Token)
+	return "", fmt.Errorf("%w: invalid artifact stage in journal %s", ErrStudyInvalid, j.Token)
 }
 
 var coursewareStageID = regexp.MustCompile(`^[0-9]{8}-[0-9a-f]{12}$`)

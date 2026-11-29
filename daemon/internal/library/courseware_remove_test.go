@@ -131,11 +131,16 @@ func TestCoursewareRemovalRecoversInterruptedSettlement(t *testing.T) {
 			}
 			defer root.Close()
 			changes := []store.CourseAssetChange{{Before: &a}}
-			manifest, err := l.coursewareManifest(ctx, root, course, lec, changes)
+			manifest, err := l.lectureAssetManifest(ctx, root, course, lec, changes, true)
 			if err != nil {
 				t.Fatal(err)
 			}
-			mirror, lease, err := l.beginCoursewareStage(ctx, root, path.Dir(a.Path), removeCoursewareStage)
+			parent := path.Dir(a.Path)
+			if scenario == "committed" || scenario == "uncommitted" {
+				// Media removal stores its recovery directory at lecture level.
+				parent = lec.Dir
+			}
+			mirror, lease, err := l.beginCoursewareStage(ctx, root, parent, removeArtifactStage)
 			if err != nil {
 				t.Fatal(err)
 			}

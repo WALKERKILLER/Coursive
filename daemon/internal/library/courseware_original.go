@@ -45,7 +45,7 @@ func (l *Library) publishCoursewareOriginal(ctx context.Context, root *os.Root, 
 	}
 	after.Bytes = info.Size()
 	changes := []store.CourseAssetChange{{Before: target.asset, After: &after}}
-	manifest, err := l.coursewareManifest(ctx, root, target.course, target.lecture, changes)
+	manifest, err := l.lectureAssetManifest(ctx, root, target.course, target.lecture, changes, true)
 	if err != nil {
 		return store.Asset{}, err
 	}

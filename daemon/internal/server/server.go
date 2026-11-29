@@ -879,16 +879,12 @@ func (s *Server) removeAsset(_ http.ResponseWriter, r *http.Request) (any, error
 	if err != nil {
 		return nil, err
 	}
-	jid := id + "-" + kind
-	if j, err := s.St.Job(ctx, jid); err == nil && (j.State == "running" || j.State == "queued") {
-		return nil, badRequest("该任务正在进行，请先取消")
+	freed, err := s.Jobs.RemoveLectureAsset(ctx, id, kind)
+	if errors.Is(err, jobs.ErrJobStillActive) {
+		return nil, badRequest(err.Error())
 	}
-	freed, err := s.Lib.RemoveAsset(ctx, id, kind)
 	if err != nil {
 		return nil, err
-	}
-	if j, err := s.St.Job(ctx, jid); err == nil && j.State == "done" {
-		s.Jobs.Remove(ctx, jid)
 	}
 	s.Bus.Publish("lecture_changed", map[string]string{"lecture_id": id, "course_id": l.CourseID})
 	return map[string]any{"ok": true, "freed": freed}, nil

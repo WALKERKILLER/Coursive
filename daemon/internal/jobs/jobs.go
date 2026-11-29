@@ -49,23 +49,25 @@ type Manager struct {
 	// ParseCourseware produces Markdown and images from an uploaded document.
 	ParseCourseware func(ctx context.Context, file, out string, progress mineru.Progress) (pages int, mode string, err error)
 
-	cfg     atomic.Pointer[Config]
-	mu      sync.Mutex
-	running map[string]*runCtl
-	live    map[string]*store.Job
-	busy    map[string]int
-	retry   map[string]retryState
-	wake    chan struct{}
+	cfg      atomic.Pointer[Config]
+	mu       sync.Mutex
+	running  map[string]*runCtl
+	removing map[string]bool
+	live     map[string]*store.Job
+	busy     map[string]int
+	retry    map[string]retryState
+	wake     chan struct{}
 }
 
 type runCtl struct {
 	cancel context.CancelFunc
 	reason atomic.Value // "paused" | "canceled"
+	done   chan struct{}
 }
 
 func New(st *store.Store, lib *library.Library, source func(context.Context, string) (*sources.Provider, error), eng *dl.Engine, a *asr.Pool, bus *events.Bus) *Manager {
 	m := &Manager{St: st, Lib: lib, Source: source, Eng: eng, ASR: a, Bus: bus,
-		running: map[string]*runCtl{}, live: map[string]*store.Job{}, busy: map[string]int{}, retry: map[string]retryState{}, wake: make(chan struct{}, 1)}
+		running: map[string]*runCtl{}, removing: map[string]bool{}, live: map[string]*store.Job{}, busy: map[string]int{}, retry: map[string]retryState{}, wake: make(chan struct{}, 1)}
 	m.SetConfig(Config{VideoParallel: 2, SlideParallel: 8})
 	return m
 }
@@ -113,6 +115,8 @@ func (m *Manager) Enqueue(ctx context.Context, lectureID string, kinds []string)
 		return nil, fmt.Errorf("未知节次 %s", lectureID)
 	}
 	c, _ := m.St.Course(ctx, lec.CourseID)
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	var out []store.Job
 	for _, k := range kinds {
 		valid := false
@@ -123,7 +127,10 @@ func (m *Manager) Enqueue(ctx context.Context, lectureID string, kinds []string)
 			return nil, fmt.Errorf("未知任务类型 %s", k)
 		}
 		id := jobID(lectureID, k)
-		m.clearRetry(id)
+		if m.removing[id] {
+			return nil, errRemovalInProgress
+		}
+		delete(m.retry, id)
 		if j, err := m.St.Job(ctx, id); err == nil && j.State != "done" {
 			if j.State != "running" && j.State != "queued" {
 				j.State, j.Error = "queued", ""
@@ -215,9 +222,12 @@ func (m *Manager) Cancel(ctx context.Context, id string) error { return m.stop(c
 
 func (m *Manager) stop(ctx context.Context, id, reason string) error {
 	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.removing[id] {
+		return errRemovalInProgress
+	}
 	rc := m.running[id]
 	delete(m.retry, id)
-	m.mu.Unlock()
 	if rc != nil {
 		rc.reason.Store(reason)
 		rc.cancel()
@@ -236,6 +246,11 @@ func (m *Manager) stop(ctx context.Context, id, reason string) error {
 }
 
 func (m *Manager) Resume(ctx context.Context, id string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.removing[id] {
+		return errRemovalInProgress
+	}
 	j, err := m.St.Job(ctx, id)
 	if err != nil {
 		return err
@@ -243,7 +258,7 @@ func (m *Manager) Resume(ctx context.Context, id string) error {
 	if j.State == "running" || (j.State == "queued" && j.Error == "") {
 		return nil
 	}
-	m.clearRetry(id) // a job waiting to retry runs now
+	delete(m.retry, id) // a job waiting to retry runs now
 	j.State, j.Error = "queued", ""
 	if err := m.St.PutJob(ctx, j); err != nil {
 		return err
@@ -253,24 +268,20 @@ func (m *Manager) Resume(ctx context.Context, id string) error {
 	return nil
 }
 
-func (m *Manager) Remove(ctx context.Context, id string) error {
-	m.stop(ctx, id, "canceled")
-	if err := m.St.DeleteJob(ctx, id); err != nil {
-		return err
-	}
-	m.Bus.Publish("job_removed", map[string]string{"id": id})
-	return nil
-}
-
 // Run is the scheduler loop.
 func (m *Manager) Run(ctx context.Context) {
 	// Jobs interrupted by a previous shutdown go back to the queue.
+	m.mu.Lock()
 	if js, err := m.St.Jobs(ctx, "running"); err == nil {
 		for _, j := range js {
+			if m.removing[j.ID] {
+				continue
+			}
 			j.State = "queued"
 			m.St.PutJob(ctx, j)
 		}
 	}
+	m.mu.Unlock()
 	t := time.NewTicker(3 * time.Second)
 	defer t.Stop()
 	for {
@@ -293,19 +304,27 @@ func (m *Manager) schedule(ctx context.Context) {
 	for i := len(js) - 1; i >= 0; i-- {
 		j := js[i]
 		m.mu.Lock()
-		if _, ok := m.running[j.ID]; ok || m.busy[j.Kind] >= m.limit(j.Kind) || time.Now().Before(m.retry[j.ID].at) {
+		if m.running[j.ID] != nil || m.removing[j.ID] || m.busy[j.Kind] >= m.limit(j.Kind) || time.Now().Before(m.retry[j.ID].at) {
+			m.mu.Unlock()
+			continue
+		}
+		// The queued snapshot may predate a completed removal or cancellation.
+		jj, err := m.St.Job(ctx, j.ID)
+		if err != nil || jj.State != "queued" {
+			m.mu.Unlock()
+			continue
+		}
+		jj.State, jj.Error = "running", ""
+		if err := m.St.PutJob(ctx, jj); err != nil {
 			m.mu.Unlock()
 			continue
 		}
 		jctx, cancel := context.WithCancel(ctx)
-		rc := &runCtl{cancel: cancel}
+		rc := &runCtl{cancel: cancel, done: make(chan struct{})}
 		m.running[j.ID] = rc
 		m.busy[j.Kind]++
-		jj := j
-		jj.State, jj.Error = "running", ""
 		m.live[j.ID] = &jj
 		m.mu.Unlock()
-		m.St.PutJob(ctx, jj)
 		m.Bus.Publish("job", jj)
 		go m.run(jctx, rc, jj)
 	}
@@ -320,6 +339,7 @@ func (m *Manager) update(j *store.Job, f func(*store.Job)) {
 }
 
 func (m *Manager) run(ctx context.Context, rc *runCtl, j store.Job) {
+	defer rc.cancel()
 	m.mu.Lock()
 	live := m.live[j.ID]
 	m.mu.Unlock()
@@ -348,9 +368,6 @@ func (m *Manager) run(ctx context.Context, rc *runCtl, j store.Job) {
 		err = m.runParse(ctx, j, progress)
 	}
 	m.mu.Lock()
-	delete(m.running, j.ID)
-	delete(m.live, j.ID)
-	m.busy[j.Kind]--
 	final := *live
 	m.mu.Unlock()
 	final.Speed, final.Conns, final.Stage = 0, 0, ""
@@ -387,6 +404,12 @@ func (m *Manager) run(ctx context.Context, rc *runCtl, j store.Job) {
 	if final.State == "done" {
 		m.Bus.Publish("lecture_changed", map[string]string{"lecture_id": j.LectureID, "course_id": j.CourseID})
 	}
+	m.mu.Lock()
+	delete(m.running, j.ID)
+	delete(m.live, j.ID)
+	m.busy[j.Kind]--
+	close(rc.done)
+	m.mu.Unlock()
 	m.poke()
 }
 
@@ -435,7 +458,7 @@ func (m *Manager) runVideo(ctx context.Context, j store.Job, p progressFn) error
 	if err != nil {
 		return err
 	}
-	rel := dir + "/video.mp4"
+	rel := dir + "/" + library.DownloadedVideoFilename
 	req, s, media, err := m.streamRequest(ctx, j, m.Lib.Abs(rel))
 	if err != nil {
 		return err
@@ -715,37 +738,9 @@ func (m *Manager) runTranscript(ctx context.Context, j store.Job, p progressFn) 
 	}
 	if m.cfg.Load().DeleteVideoAfterTranscript && m.localVideo(ctx, j.LectureID) != "" {
 		p(func(j *store.Job) { j.Stage = "删除视频" })
-		if freed, err := m.Lib.RemoveAsset(ctx, j.LectureID, "video"); err == nil {
+		if freed, err := m.RemoveLectureAsset(ctx, j.LectureID, "video"); err == nil {
 			slog.Info("video removed after transcript", "lecture", j.LectureID, "bytes", freed)
-			m.forget(ctx, jobID(j.LectureID, "video"))
 		}
 	}
 	return nil
-}
-
-// forget drops a finished job record whose files no longer exist.
-func (m *Manager) forget(ctx context.Context, id string) {
-	if vj, err := m.St.Job(ctx, id); err == nil && vj.State == "done" {
-		if m.St.DeleteJob(ctx, id) == nil {
-			m.Bus.Publish("job_removed", map[string]string{"id": id})
-		}
-	}
-}
-
-// RemoveFiles deletes the artifact files a job produced and the job record.
-func (m *Manager) RemoveFiles(ctx context.Context, id string) (int64, error) {
-	j, err := m.St.Job(ctx, id)
-	if err != nil {
-		return 0, err
-	}
-	m.stop(ctx, id, "canceled")
-	freed, err := m.Lib.RemoveAsset(ctx, j.LectureID, j.Kind)
-	if err != nil {
-		return freed, err
-	}
-	if err := m.Remove(ctx, id); err != nil {
-		return freed, err
-	}
-	m.Bus.Publish("lecture_changed", map[string]string{"lecture_id": j.LectureID, "course_id": j.CourseID})
-	return freed, nil
 }
