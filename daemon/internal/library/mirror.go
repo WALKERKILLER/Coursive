@@ -119,14 +119,17 @@ func (m *mirrorTx) moveWithRollbackHash(root *os.Root, from, to string, hash *st
 		return err
 	}
 	if info.Mode().IsRegular() {
-		// Link reserves the new name without replacing another file, including
-		// a file created between the occupancy check and the move.
-		if err := root.Link(from, to); err != nil {
-			return err
-		}
-		return root.Remove(from)
+		return moveRegularCourseFile(root, from, to)
 	}
 	return root.Rename(from, to)
+}
+
+func moveRegularCourseFile(root *os.Root, from, to string) error {
+	err := filecommit.MoveNew(root, from, to)
+	if errors.Is(err, os.ErrExist) {
+		return fileChanged(to)
+	}
+	return err
 }
 
 func (m *mirrorTx) replaceRooted(root *os.Root, rel string, before, after []byte) error {
@@ -288,6 +291,9 @@ func (l *Library) restoreEntry(ctx context.Context, e journalEntry, disposable b
 				}
 				if before == nil {
 					return root.Remove(e.MoveTo)
+				}
+				if afterInfo.Mode().IsRegular() {
+					return moveRegularCourseFile(root, e.MoveTo, e.Path)
 				}
 				return root.Rename(e.MoveTo, e.Path)
 			}
