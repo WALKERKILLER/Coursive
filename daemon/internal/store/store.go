@@ -449,6 +449,17 @@ func (s *Store) ReplaceSegments(ctx context.Context, lectureID string, segs []Se
 	return s.mirrored(ctx, "", func(tx *sql.Tx) error { return replaceSegments(ctx, tx, lectureID, segs) }, nil)
 }
 
+// IndexTranscript adopts a complete SRT and its declared metadata without
+// changing other legacy transcript assets in the lecture.
+func (s *Store) IndexTranscript(ctx context.Context, asset Asset, segs []Segment) error {
+	return s.mirrored(ctx, "", func(tx *sql.Tx) error {
+		if err := putAsset(ctx, tx, asset); err != nil {
+			return err
+		}
+		return replaceSegments(ctx, tx, asset.LectureID, segs)
+	}, nil)
+}
+
 // ReplaceTranscript commits the searchable segments and their asset together.
 // A nil asset removes the transcript.
 func (s *Store) ReplaceTranscript(ctx context.Context, token, lectureID string, segs []Segment, asset *Asset, publish func() error) error {

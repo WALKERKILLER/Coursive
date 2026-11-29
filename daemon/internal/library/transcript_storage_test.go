@@ -2,8 +2,10 @@ package library
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/walkerkiller/coursive/daemon/internal/store"
@@ -124,4 +126,102 @@ func TestTranscriptSaveRestoresSRTWhenMarkdownCannotBeWritten(t *testing.T) {
 	if got, err := l.Store.Segments(ctx, lec.ID, 0, 0); err != nil || !reflect.DeepEqual(got, original) {
 		t.Errorf("previous segments changed: %+v, %v", got, err)
 	}
+}
+
+func TestTranscriptEditLeavesFilesAndIndexIntactWhenManifestIsDamaged(t *testing.T) {
+	for _, op := range []string{"replace", "delete"} {
+		t.Run(op, func(t *testing.T) {
+			l, original := reviewFixture(t)
+			ctx := t.Context()
+			lec, err := l.Store.Lecture(ctx, "one")
+			if err != nil {
+				t.Fatal(err)
+			}
+			manifest := l.Abs(lec.Dir + "/lecture.json")
+			const damaged = `{"id":`
+			if err := os.WriteFile(manifest, []byte(damaged), 0600); err != nil {
+				t.Fatal(err)
+			}
+			read := func(name string) string {
+				t.Helper()
+				raw, err := os.ReadFile(l.Abs(lec.Dir + "/" + name))
+				if err != nil {
+					t.Fatal(err)
+				}
+				return string(raw)
+			}
+			srt, md := read("transcript.srt"), read("transcript.md")
+			if op == "replace" {
+				err = l.SaveTranscript(ctx, lec.ID, []store.Segment{{StartMs: 900, EndMs: 1000, Text: "replacement"}}, "fixture")
+			} else {
+				_, err = l.RemoveAsset(ctx, lec.ID, "transcript")
+			}
+			if err == nil {
+				t.Fatal("reported success with a damaged lecture manifest")
+			}
+			if read("transcript.srt") != srt || read("transcript.md") != md || read("lecture.json") != damaged {
+				t.Fatal("failed edit changed bytes")
+			}
+			if got, err := l.Store.Segments(ctx, lec.ID, 0, 0); err != nil || !reflect.DeepEqual(got, original) {
+				t.Fatalf("failed edit changed segments: %+v %v", got, err)
+			}
+		})
+	}
+}
+
+func TestReindexWaitsForCompleteTranscriptAndConfirmedWithdrawal(t *testing.T) {
+	l, original := reviewFixture(t)
+	ctx := t.Context()
+	lec, err := l.Store.Lecture(ctx, "one")
+	if err != nil {
+		t.Fatal(err)
+	}
+	srt := l.Abs(lec.Dir + "/" + transcriptSRT)
+	raw, err := os.ReadFile(srt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, _, _ := strings.Cut(string(raw), "\n\n")
+	if len(ParseSRT(first)) != 1 || len(original) < 2 {
+		t.Fatal("fixture did not produce a valid but incomplete subtitle file")
+	}
+	if err := os.WriteFile(srt, []byte(first+"\n\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	check := func(want []store.Segment) {
+		t.Helper()
+		if _, err := l.Reindex(ctx); err != nil {
+			t.Fatal(err)
+		}
+		got, err := l.Store.Segments(ctx, lec.ID, 0, 0)
+		if err != nil || (len(want) == 0 && len(got) != 0) || (len(want) > 0 && !reflect.DeepEqual(got, want)) {
+			t.Fatalf("indexed transcript = %+v, %v", got, err)
+		}
+	}
+	check(original)
+	if err := os.Remove(srt); err != nil {
+		t.Fatal(err)
+	}
+	check(original) // The declared SRT has not arrived.
+	manifest := l.Abs(lec.Dir + "/lecture.json")
+	portable, err := os.ReadFile(manifest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(portable, &fields); err != nil {
+		t.Fatal(err)
+	}
+	fields["files"] = json.RawMessage("[]")
+	if err := writeJSON(manifest, fields); err != nil {
+		t.Fatal(err)
+	}
+	check(original) // Markdown has not been withdrawn yet.
+	if err := l.Store.DeleteAssets(ctx, lec.ID, "transcript"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(l.Abs(lec.Dir + "/" + transcriptMarkdown)); err != nil {
+		t.Fatal(err)
+	}
+	check(nil) // Older segment-only indexes also retire.
 }

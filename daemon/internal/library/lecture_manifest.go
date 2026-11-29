@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/walkerkiller/coursive/daemon/internal/canvasfiles"
 	"github.com/walkerkiller/coursive/daemon/internal/filecommit"
 	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
@@ -203,4 +204,8 @@ func (l *Library) writeLectureJSONLocked(ctx context.Context, lectureID string) 
 		return err
 	}
 	return filecommit.Replace(root, lec.Dir+"/lecture.json", bytes.NewReader(after), 0644)
+}
+
+func lectureContainsAsset(dir, file string) bool {
+	return canvasfiles.PortablePath(file) && strings.HasPrefix(file, dir+"/")
 }

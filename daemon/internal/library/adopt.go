@@ -78,10 +78,11 @@ func (l *Library) reindexLectures(ctx context.Context) (int, error) {
 				HasPlayback: lm.DurationS > 0, DurationS: lm.DurationS, Dir: dir}) != nil {
 				continue
 			}
-			if lec, err := l.Store.Lecture(ctx, lm.ID); err != nil || lec.Dir != dir {
+			lec, err := l.Store.Lecture(ctx, lm.ID)
+			if err != nil || lec.Dir != dir || lec.CourseID != lm.CourseID {
 				continue // the index keeps this lecture in another folder
 			}
-			n, err := l.reindexLectureAssets(ctx, root, lm.ID, dir, lm.Files)
+			n, err := l.reindexLectureAssets(ctx, root, lec, lm.Files)
 			count += n
 			if err != nil {
 				return count, err
@@ -91,30 +92,31 @@ func (l *Library) reindexLectures(ctx context.Context) (int, error) {
 	return count, nil
 }
 
-func (l *Library) reindexLectureAssets(ctx context.Context, root *os.Root, lecture, dir string, files []lectureManifestFile) (int, error) {
+func (l *Library) reindexLectureAssets(ctx context.Context, root *os.Root, lecture store.Lecture, files []lectureManifestFile) (int, error) {
 	// Only explicit inventories can withdraw a previous asset. Resolve old
 	// directories before indexing a frame that may have moved to a new one.
-	var declaredSlides map[string]bool
-	if files != nil && checkedStudyDir(root, dir, false) == nil {
-		declaredSlides = make(map[string]bool)
+	var declared map[string]string
+	if files != nil && checkedStudyDir(root, lecture.Dir, false) == nil {
+		declared = make(map[string]string)
 		for _, file := range files {
-			if file.Kind != "slides" {
-				continue
-			}
-			if !canvasfiles.PortablePath(file.Path) {
-				declaredSlides = nil
+			fullPath := lecture.Dir + "/" + file.Path
+			if !canvasfiles.PortablePath(file.Path) || file.Kind == "" || declared[fullPath] != "" {
+				declared = nil
 				break
 			}
-			declaredSlides[dir+"/"+file.Path] = true
+			declared[fullPath] = file.Kind
 		}
 	}
-	if err := l.pruneMissingLectureAssets(ctx, root, lecture, dir, declaredSlides); err != nil {
+	if err := l.pruneMissingLectureAssets(ctx, root, lecture, declared); err != nil {
 		return 0, err
 	}
 
 	count := 0
 	for _, file := range files {
-		asset := store.Asset{LectureID: lecture, Kind: file.Kind, Path: dir + "/" + file.Path, Bytes: file.Bytes, Meta: file.Meta}
+		if file.Kind == "transcript" && file.Path == transcriptSRT {
+			continue // The SRT reader installs the segments with this asset.
+		}
+		asset := store.Asset{LectureID: lecture.ID, Kind: file.Kind, Path: lecture.Dir + "/" + file.Path, Bytes: file.Bytes, Meta: file.Meta}
 		if file.Kind == "slides" {
 			if !canvasfiles.PortablePath(file.Path) {
 				continue
@@ -124,6 +126,26 @@ func (l *Library) reindexLectureAssets(ctx context.Context, root *os.Root, lectu
 				continue
 			}
 			if err := l.Store.IndexSlideInventory(ctx, asset, frames); err != nil {
+				return count, err
+			}
+			count++
+			continue
+		}
+		if file.Kind == "video" || file.Kind == "transcript" {
+			if !canvasfiles.PortablePath(file.Path) {
+				continue
+			}
+			f, err := courseFileOpen(root, asset.Path)
+			if err != nil {
+				continue
+			}
+			info, err := f.Stat()
+			f.Close()
+			if err != nil {
+				continue
+			}
+			asset.Bytes = info.Size()
+			if err := l.Store.PutAsset(ctx, asset); err != nil {
 				return count, err
 			}
 			count++
@@ -143,8 +165,8 @@ func (l *Library) reindexLectureAssets(ctx context.Context, root *os.Root, lectu
 	return count, nil
 }
 
-// reindexLectureText reads artifacts from the same folder the index uses for
-// playback and course materials. Missing files leave existing rows intact.
+// reindexLectureText reads the active lecture folder. Its pruning pass during
+// manifest adoption handles confirmed withdrawals.
 func (l *Library) reindexLectureText(ctx context.Context) (int, error) {
 	dirs, err := l.Store.LectureDirectories(ctx)
 	if err != nil || len(dirs) == 0 {
@@ -168,10 +190,12 @@ func (l *Library) reindexLectureText(ctx context.Context) (int, error) {
 		if err != nil || json.Unmarshal(manifest, &meta) != nil || meta.ID != id {
 			continue
 		}
-		if raw, err := mirrorFileBytes(root, dir+"/transcript.srt"); err == nil && raw != nil {
-			if l.Store.ReplaceSegments(ctx, id, ParseSRT(string(raw))) == nil {
-				count++
-			}
+		written, err := l.reindexTranscript(ctx, root, id, dir, meta.Files)
+		if err != nil {
+			return count, err
+		}
+		if written {
+			count++
 		}
 		if raw, err := mirrorFileBytes(root, dir+"/timeline.txt"); err == nil && raw != nil {
 			if chapters := ParseTimeline(string(raw)); len(chapters) != 0 && l.Store.ReplaceTimeline(ctx, id, chapters) == nil {
@@ -182,37 +206,60 @@ func (l *Library) reindexLectureText(ctx context.Context) (int, error) {
 	return count, nil
 }
 
-// A peer can withdraw an inventory before or after its files arrive as
-// deletions. Retire a slide index only when both pieces of evidence agree.
-func (l *Library) pruneMissingLectureAssets(ctx context.Context, root *os.Root, lecture, dir string, slides map[string]bool) error {
-	assets, err := l.Store.Assets(ctx, lecture)
+// Portable inventory updates and file deletions may arrive in either order.
+// Retire derived rows when both confirm the withdrawal.
+func (l *Library) pruneMissingLectureAssets(ctx context.Context, root *os.Root, lecture store.Lecture, declared map[string]string) error {
+	assets, err := l.Store.Assets(ctx, lecture.ID)
 	if err != nil {
 		return err
 	}
+	dir := lecture.Dir
+	keepTranscript := declared == nil
+	for _, kind := range declared {
+		keepTranscript = keepTranscript || kind == "transcript"
+	}
+	hasTranscript := lecture.Segments > 0
 	for _, a := range assets {
 		switch a.Kind {
 		case "courseware":
 			if strings.HasPrefix(a.Path, dir+"/courseware/") && path.Clean(a.Path) == a.Path {
 				if _, err := os.Lstat(l.Abs(a.Path)); os.IsNotExist(err) {
-					l.Store.DeleteAsset(ctx, lecture, a.Kind, a.Path)
+					l.Store.DeleteAsset(ctx, lecture.ID, a.Kind, a.Path)
 				}
 			}
 		case "slides":
-			if slides == nil || slides[a.Path] || !strings.HasPrefix(a.Path, dir+"/") || !canvasfiles.PortablePath(a.Path) {
+			if declared == nil || declared[a.Path] != "" || !lectureContainsAsset(dir, a.Path) {
 				continue
 			}
-			err := checkedStudyDir(root, a.Path, false)
-			if err == nil {
-				_, err = root.Lstat(a.Path + "/" + slideIndexName)
-			}
-			if errors.Is(err, os.ErrNotExist) {
+			if missingLectureFile(root, a.Path+"/"+slideIndexName) {
 				if err := l.Store.ForgetSlideInventory(ctx, a); err != nil {
 					return err
 				}
 			}
+		case "video":
+			if declared != nil && declared[a.Path] == "" && lectureContainsAsset(dir, a.Path) && missingLectureFile(root, a.Path) {
+				if err := l.Store.DeleteAsset(ctx, lecture.ID, a.Kind, a.Path); err != nil {
+					return err
+				}
+			}
+		case "transcript":
+			hasTranscript = true
+			keepTranscript = keepTranscript || !lectureContainsAsset(dir, a.Path) || !missingLectureFile(root, a.Path)
 		}
 	}
+	if hasTranscript && !keepTranscript &&
+		missingLectureFile(root, dir+"/"+transcriptSRT) && missingLectureFile(root, dir+"/"+transcriptMarkdown) {
+		return l.Store.ReplaceTranscript(ctx, "", lecture.ID, nil, nil, nil)
+	}
 	return nil
+}
+
+func missingLectureFile(root *os.Root, rel string) bool {
+	if err := checkedStudyDir(root, path.Dir(rel), false); err != nil {
+		return errors.Is(err, os.ErrNotExist)
+	}
+	_, err := root.Lstat(rel)
+	return errors.Is(err, os.ErrNotExist)
 }
 
 func readSlideInventory(ctx context.Context, root *os.Root, asset store.Asset) ([]store.Slide, error) {

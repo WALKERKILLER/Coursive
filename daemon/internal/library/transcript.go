@@ -1,6 +1,7 @@
 package library
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -16,6 +17,15 @@ import (
 	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
 
+const transcriptSRT = "transcript.srt"
+const transcriptMarkdown = "transcript.md"
+
+type transcriptMetadata struct {
+	Engine    string `json:"engine"`
+	Segments  *int   `json:"segments"`
+	DurationS int64  `json:"duration_seconds"`
+}
+
 // SaveTranscript writes transcript.srt and transcript.md and indexes segments.
 func (l *Library) SaveTranscript(ctx context.Context, lectureID string, segs []store.Segment, engine string) error {
 	l.mirrorMu.Lock()
@@ -29,17 +39,18 @@ func (l *Library) SaveTranscript(ctx context.Context, lectureID string, segs []s
 	if len(segs) > 0 {
 		duration = segs[len(segs)-1].EndMs / 1000
 	}
-	meta, err := json.Marshal(map[string]any{"engine": engine, "segments": len(segs), "duration_seconds": duration})
+	count := len(segs)
+	meta, err := json.Marshal(transcriptMetadata{Engine: engine, Segments: &count, DurationS: duration})
 	if err != nil {
 		return err
 	}
 	asset := store.Asset{
-		LectureID: lectureID, Kind: "transcript", Path: dir + "/transcript.srt",
+		LectureID: lectureID, Kind: "transcript", Path: dir + "/" + transcriptSRT,
 		Bytes: int64(len(srt)), Meta: meta,
 	}
-	_, err = l.applyTranscript(ctx, lectureID, segs, &asset, []transcriptFile{
+	_, err = l.applyTranscript(ctx, lec, segs, &asset, []transcriptFile{
 		{path: asset.Path, data: srt},
-		{path: dir + "/transcript.md", data: md},
+		{path: dir + "/" + transcriptMarkdown, data: md},
 	})
 	return err
 }
@@ -82,31 +93,7 @@ func (l *Library) removeTranscript(ctx context.Context, lectureID string) (int64
 	if err != nil {
 		return 0, err
 	}
-	assets, err := l.Store.Assets(ctx, lectureID)
-	if err != nil {
-		return 0, err
-	}
-	var files []transcriptFile
-	seen := map[string]bool{}
-	add := func(rel string) {
-		if !seen[rel] {
-			files = append(files, transcriptFile{path: rel})
-			seen[rel] = true
-		}
-	}
-	if lec.Dir != "" {
-		add(lec.Dir + "/transcript.srt")
-		add(lec.Dir + "/transcript.md")
-	}
-	for _, asset := range assets {
-		if asset.Kind == "transcript" {
-			if !strings.HasPrefix(asset.Path, lec.Dir+"/") || path.Clean(asset.Path) != asset.Path || strings.ContainsRune(asset.Path, '\\') {
-				return 0, fmt.Errorf("transcript asset is outside its lecture: %q", asset.Path)
-			}
-			add(asset.Path)
-		}
-	}
-	return l.applyTranscript(ctx, lectureID, nil, nil, files)
+	return l.applyTranscript(ctx, lec, nil, nil, nil)
 }
 
 type transcriptFile struct {
@@ -115,21 +102,63 @@ type transcriptFile struct {
 }
 
 // applyTranscript publishes the files and the index under mirrorMu.
-func (l *Library) applyTranscript(ctx context.Context, lectureID string, segs []store.Segment, asset *store.Asset, files []transcriptFile) (int64, error) {
+func (l *Library) applyTranscript(ctx context.Context, lecture store.Lecture, segs []store.Segment, asset *store.Asset, files []transcriptFile) (int64, error) {
 	if err := l.recoverMirrors(ctx); err != nil {
 		return 0, err
 	}
-	if len(files) == 0 {
-		return 0, l.Store.ReplaceTranscript(ctx, "", lectureID, segs, asset, nil)
+	if lecture.Dir == "" && asset == nil {
+		return 0, l.Store.ReplaceTranscript(ctx, "", lecture.ID, nil, nil, nil)
 	}
 	root, err := os.OpenRoot(l.Root)
 	if err != nil {
 		return 0, err
 	}
 	defer root.Close()
+	course, err := l.Store.Course(ctx, lecture.CourseID)
+	if err != nil {
+		return 0, err
+	}
+	if !hasCleanCoursePath(course, lecture.Dir) {
+		return 0, ErrStudyInvalid
+	}
+	if err := checkedStudyDir(root, lecture.Dir, false); err != nil {
+		if asset == nil && errors.Is(err, os.ErrNotExist) {
+			return 0, l.Store.ReplaceTranscript(ctx, "", lecture.ID, nil, nil, nil)
+		}
+		return 0, err
+	}
+	indexed, err := l.Store.Assets(ctx, lecture.ID)
+	if err != nil {
+		return 0, err
+	}
+	if asset == nil {
+		files = []transcriptFile{{path: lecture.Dir + "/" + transcriptSRT}, {path: lecture.Dir + "/" + transcriptMarkdown}}
+	}
+	var changes []store.CourseAssetChange
+	for _, previous := range indexed {
+		if previous.Kind != "transcript" {
+			continue
+		}
+		changes = append(changes, store.CourseAssetChange{Before: &previous})
+		if asset == nil {
+			if !lectureContainsAsset(lecture.Dir, previous.Path) {
+				return 0, ErrStudyInvalid
+			}
+			if previous.Path != files[0].path && previous.Path != files[1].path {
+				files = append(files, transcriptFile{path: previous.Path})
+			}
+		}
+	}
+	if asset != nil {
+		changes = append(changes, store.CourseAssetChange{After: asset})
+	}
+	manifest, err := l.lectureAssetManifest(ctx, root, course, lecture, changes, true)
+	if err != nil {
+		return 0, err
+	}
 	var freed int64
 	m := l.beginMirror()
-	err = l.Store.ReplaceTranscript(ctx, m.token(), lectureID, segs, asset, func() error {
+	err = l.Store.ReplaceTranscript(ctx, m.token(), lecture.ID, segs, asset, func() error {
 		for _, f := range files {
 			if err := checkedStudyDir(root, path.Dir(f.path), false); err != nil &&
 				!(f.data == nil && errors.Is(err, os.ErrNotExist)) {
@@ -146,13 +175,44 @@ func (l *Library) applyTranscript(ctx context.Context, lectureID string, segs []
 				freed += int64(len(before))
 			}
 		}
-		return nil
+		return m.replaceRooted(root, manifest.path, manifest.before, manifest.after)
 	})
 	m.finish(ctx, err)
 	if err != nil {
 		return 0, err
 	}
-	return freed, l.writeLectureJSONLocked(ctx, lectureID)
+	return freed, nil
+}
+
+func (l *Library) reindexTranscript(ctx context.Context, root *os.Root, lecture, dir string, files []lectureManifestFile) (bool, error) {
+	rel := dir + "/" + transcriptSRT
+	raw, err := mirrorFileBytes(root, rel)
+	if err != nil || raw == nil {
+		return false, nil
+	}
+	segs := ParseSRT(string(raw))
+	if len(segs) == 0 && len(bytes.TrimSpace(raw)) > 0 {
+		return false, nil
+	}
+	var asset *store.Asset
+	for _, file := range files {
+		if file.Kind != "transcript" || file.Path != transcriptSRT {
+			continue
+		}
+		if asset != nil || (file.Bytes > 0 && file.Bytes != int64(len(raw))) {
+			return false, nil
+		}
+		var info transcriptMetadata
+		if json.Unmarshal(file.Meta, &info) == nil && info.Segments != nil && *info.Segments != len(segs) {
+			return false, nil
+		}
+		asset = &store.Asset{LectureID: lecture, Kind: "transcript", Path: rel, Bytes: int64(len(raw)), Meta: file.Meta}
+	}
+	if asset != nil {
+		return true, l.Store.IndexTranscript(ctx, *asset, segs)
+	}
+	// An older library can have an SRT without a file entry.
+	return true, l.Store.ReplaceSegments(ctx, lecture, segs)
 }
 
 func punct(s string) string {

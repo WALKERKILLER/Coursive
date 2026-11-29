@@ -163,6 +163,73 @@ func TestFolderImportPrefersSyncedSlidesOverACachedRemoteListing(t *testing.T) {
 	}
 }
 
+func TestFolderImportRetractsRemovedRecordingAndTranscript(t *testing.T) {
+	exchange := t.TempDir()
+	a, b := folderIntegratedServer(t, exchange), folderIntegratedServer(t, exchange)
+	for _, device := range []*Server{a, b} {
+		settings := datasync.Settings{Kind: "folder", LocalFolder: exchange, CourseIDs: []string{"pilot"}, Media: true}
+		if _, err := device.Data.Configure(device.Ctx, settings); err != nil {
+			t.Fatal(err)
+		}
+	}
+	putFolderIntegration(t, a.Lib.Root, "courses/pilot/course.json", `{"id":"pilot","title":"Pilot"}`)
+	putFolderIntegration(t, a.Lib.Root, "courses/pilot/one/lecture.json", `{"id":"one","course_id":"pilot","title":"One"}`)
+	if _, err := a.Lib.Reindex(a.Ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.Lib.DownloadVideo(a.Ctx, "one", library.LectureVideoMetadata{DurationS: 120}, func(dest string, publish func(string) error) error {
+		if err := os.WriteFile(dest+".part", []byte("recording"), 0600); err != nil {
+			return err
+		}
+		return publish(dest + ".part")
+	}); err != nil {
+		t.Fatal(err)
+	}
+	const text = "synchronousarchivemarker"
+	if err := a.Lib.SaveTranscript(a.Ctx, "one", []store.Segment{{StartMs: 5, EndMs: 500, Text: text}}, "fixture"); err != nil {
+		t.Fatal(err)
+	}
+	syncIntegrated(t, a)
+	syncIntegrated(t, b)
+	lecture, err := b.St.Lecture(b.Ctx, "one")
+	if err != nil || len(lecture.Assets) != 2 || lecture.Segments != 1 {
+		t.Fatalf("initial synced lecture = %+v, %v", lecture, err)
+	}
+	if err := b.St.SavePlayback(b.Ctx, "one", store.Playback{PositionMs: 1000, Speed: 1}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b.St.AddBookmark(b.Ctx, store.Bookmark{LectureID: "one", TMs: 500, Label: "keep"}); err != nil {
+		t.Fatal(err)
+	}
+	if hits, err := b.St.Search(b.Ctx, text, "pilot", 10); err != nil || len(hits) == 0 {
+		t.Fatalf("initial synced transcript did not enter search: %+v, %v", hits, err)
+	}
+	for _, kind := range []string{"video", "transcript"} {
+		if _, err := a.Lib.RemoveAsset(a.Ctx, "one", kind); err != nil {
+			t.Fatal(err)
+		}
+	}
+	syncIntegrated(t, a)
+	syncIntegrated(t, b)
+	for _, name := range []string{library.DownloadedVideoFilename, "transcript.srt", "transcript.md"} {
+		if _, err := os.Lstat(b.Lib.Abs(lecture.Dir + "/" + name)); !os.IsNotExist(err) {
+			t.Fatalf("removed file survived delivery: %s, %v", name, err)
+		}
+	}
+	if after, err := b.St.Lecture(b.Ctx, "one"); err != nil || len(after.Assets) != 0 || after.Segments != 0 {
+		t.Fatalf("receiver retained deleted library data: %+v, %v", after, err)
+	}
+	if hits, err := b.St.Search(b.Ctx, text, "pilot", 10); err != nil || len(hits) != 0 {
+		t.Fatalf("deleted transcript remained searchable: %+v, %v", hits, err)
+	}
+	if playback, err := b.St.Playback(b.Ctx, "one"); err != nil || playback.PositionMs != 1000 {
+		t.Fatalf("removal changed playback position: %+v, %v", playback, err)
+	}
+	if marks, err := b.St.Bookmarks(b.Ctx, "one"); err != nil || len(marks) != 1 || marks[0].Label != "keep" {
+		t.Fatalf("removal changed bookmarks: %+v, %v", marks, err)
+	}
+}
+
 func TestFolderRestoreCannotOverwriteAnotherCourseQuiz(t *testing.T) {
 	s := folderIntegratedServer(t, t.TempDir())
 	putFolderIntegration(t, s.Lib.Root, "courses/pilot/course.json", `{"id":"pilot"}`)
