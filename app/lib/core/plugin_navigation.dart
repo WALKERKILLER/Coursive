@@ -2,10 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../features/plugins/plugin_views.dart' show runPluginEntry;
 import '../l10n/l10n.dart';
 import '../widgets/states.dart';
-import '../theme/tokens.dart';
 import 'plugins.dart';
 
 /// One page a plugin contributes. The route id is stable across plugin
@@ -109,6 +107,16 @@ class PluginNavigationRegistry extends ChangeNotifier {
 
   PluginPageContribution? byRoute(String route) => _pages[route];
 
+  /// An open route or launcher entry may outlive the registration it saw.
+  /// Reuse updated content only while the same plugin still owns this page.
+  PluginPageContribution? currentPage(PluginPageContribution requested) {
+    final current = byRoute(requested.routeId);
+    return current?.pluginId == requested.pluginId &&
+            current?.id == requested.id
+        ? current
+        : null;
+  }
+
   VoidCallback register(PluginPageContribution page) {
     if (_pages.containsKey(page.routeId)) {
       throw ArgumentError('duplicate plugin route: ${page.routeId}');
@@ -202,17 +210,29 @@ class PluginPageOutlet extends StatelessWidget {
     // A page whose plugin was disabled, removed or lost the page leaves with
     // the normal pop instead of staying on screen (spec 0032, NAV-02).
     final pages = context.watch<PluginNavigationRegistry?>();
-    if (pages != null && pages.byRoute(page.routeId) == null) {
+    final active = pages == null ? page : pages.currentPage(page);
+    if (active == null) {
+      final route = ModalRoute.of(context);
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (context.mounted) Navigator.of(context).maybePop();
+        if (!context.mounted || route == null || !route.isActive || route.isFirst) {
+          return;
+        }
+        final current = context.read<PluginNavigationRegistry?>();
+        if (current == null || current.currentPage(page) != null) return;
+        final navigator = route.navigator!;
+        if (route.isCurrent) {
+          navigator.maybePop();
+        } else {
+          navigator.removeRoute(route);
+        }
       });
       return const Scaffold(body: SizedBox.shrink());
     }
     final registry = builders ?? context.read<PluginPageBuilderRegistry>();
-    final body = registry.build(context, page);
+    final body = registry.build(context, active);
     if (!showAppBar) return body;
     return Scaffold(
-      appBar: AppBar(title: Text(page.title)),
+      appBar: AppBar(title: Text(active.title)),
       body: body,
     );
   }
@@ -235,57 +255,6 @@ class PluginFallbackPage extends StatelessWidget {
         title: page.title,
         body: message ?? l10n.pluginViewUnsupported,
       ),
-    );
-  }
-}
-
-/// Lists the pages contributed by active plugins and opens them through the
-/// host outlet. This is the mobile extension center and the desktop launcher
-/// until the rail learns to pin plugin pages.
-class PluginPageLauncher extends StatelessWidget {
-  const PluginPageLauncher({super.key, required this.store});
-
-  final PluginStore store;
-
-  @override
-  Widget build(BuildContext context) {
-    final pages = [
-      for (final entry in store.entries('pages'))
-        (entry, PluginPageContribution.fromEntry(entry)),
-    ];
-    if (pages.isEmpty) return const SizedBox.shrink();
-    final tt = Theme.of(context).textTheme;
-    final cs = Theme.of(context).colorScheme;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(Space.md, Space.md, 0, Space.sm),
-          child: Text(
-            l10n.pluginPages,
-            style: tt.labelLarge?.copyWith(color: cs.onSurfaceVariant),
-          ),
-        ),
-        for (final (entry, page) in pages)
-          ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: Space.md),
-            leading: Icon(pluginIcon(page.icon), color: cs.primary),
-            title: Text(page.title),
-            subtitle: Text(
-              page.pluginId,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            trailing: const Icon(Icons.chevron_right_rounded),
-            onTap: () => page.hostRendered
-                ? Navigator.of(context, rootNavigator: true).push(
-                    MaterialPageRoute(
-                      builder: (_) => PluginPageOutlet(page: page),
-                    ),
-                  )
-                : runPluginEntry(context, entry, const {}),
-          ),
-      ],
     );
   }
 }

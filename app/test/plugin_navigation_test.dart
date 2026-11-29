@@ -5,6 +5,8 @@ import 'package:coursive/core/app_state.dart';
 import 'package:coursive/core/daemon_service.dart';
 import 'package:coursive/core/plugin_navigation.dart';
 import 'package:coursive/core/plugins.dart';
+import 'package:coursive/features/plugins/plugins_page.dart'
+    show PluginPageLauncher;
 
 PluginPageContribution _page(
   String id, {
@@ -155,6 +157,102 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('opened:记忆复习'), findsOneWidget);
   });
+
+  testWidgets('launcher shows only the registered owner of a document route', (
+    tester,
+  ) async {
+    final store = PluginStore(AppState(DaemonService()))
+      ..installed = [
+        for (final owner in ['accepted', 'collision'])
+          {
+            'id': owner,
+            'state': 'enabled',
+            'contributes': {
+              'pages': [
+                {
+                  'id': 'deck',
+                  'route': 'review',
+                  'title': 'page-$owner',
+                  'document': {},
+                },
+              ],
+            },
+          },
+      ];
+    final pages = PluginNavigationRegistry()
+      ..register(
+        PluginPageContribution.fromEntry(
+          store.entries('pages').firstWhere((e) => e.pluginId == 'accepted'),
+        ),
+      );
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: pages,
+        child: MaterialApp(
+          home: Scaffold(body: PluginPageLauncher(store: store)),
+        ),
+      ),
+    );
+    expect(find.text('page-accepted'), findsOneWidget);
+    expect(find.text('page-collision'), findsNothing);
+  });
+
+  testWidgets(
+    'an upgraded page refreshes and a revoked covered route leaves only itself',
+    (tester) async {
+      const original = PluginPageContribution(
+        id: 'deck',
+        pluginId: 'owner',
+        route: 'review',
+        title: 'first',
+      );
+      final pages = PluginNavigationRegistry()..register(original);
+      final navKey = GlobalKey<NavigatorState>();
+      final builders = PluginPageBuilderRegistry({
+        'declarative': (_, page) => Text('body-${page.title}'),
+      });
+      await tester.pumpWidget(
+        ChangeNotifierProvider.value(
+          value: pages,
+          child: MaterialApp(navigatorKey: navKey, home: const Text('home')),
+        ),
+      );
+      final nav = navKey.currentState!;
+      nav.push(
+        MaterialPageRoute<void>(
+          builder: (_) => PluginPageOutlet(page: original, builders: builders),
+        ),
+      );
+      await tester.pumpAndSettle();
+      pages.replaceAll([
+        const PluginPageContribution(
+          id: 'deck',
+          pluginId: 'owner',
+          route: 'review',
+          title: 'updated',
+        ),
+      ]);
+      await tester.pumpAndSettle();
+      expect(find.text('body-updated'), findsOneWidget);
+      nav.push(
+        MaterialPageRoute<void>(builder: (_) => const Text('unrelated route')),
+      );
+      await tester.pumpAndSettle();
+      pages.replaceAll([
+        const PluginPageContribution(
+          id: 'deck',
+          pluginId: 'other',
+          route: 'review',
+          title: 'different owner',
+        ),
+      ]);
+      await tester.pumpAndSettle();
+      expect(find.text('unrelated route'), findsOneWidget);
+      nav.pop();
+      await tester.pumpAndSettle();
+      expect(find.text('home'), findsOneWidget);
+    },
+  );
 
   testWidgets('launcher runs a v1 page action instead of an empty document', (
     tester,
