@@ -2,6 +2,7 @@
 // plugins as Pi inline extensions with a permission-gated Coursive API.
 // Contract: docs/specs/0004-plugin-platform.md; why Pi extensions:
 // docs/decisions/0005-plugins-as-pi-extensions-with-declarative-views.md
+import { replaceFile } from "./atomic-file.mjs";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { spawn as spawnProcess, execFile } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
@@ -560,10 +561,7 @@ export class PluginHost {
 	}
 
 	async save() {
-		const tmp = `${this.stateFile}.tmp`;
-		await writeFile(tmp, JSON.stringify({ schema: "coursive/plugins@1", ...this.state }, null, 1), { mode: PRIVATE });
-		await chmod(tmp, PRIVATE);
-		await rename(tmp, this.stateFile);
+		await replaceFile(this.stateFile, JSON.stringify({ schema: "coursive/plugins@1", ...this.state }, null, 1));
 	}
 
 	// ---- packages and catalogs ----

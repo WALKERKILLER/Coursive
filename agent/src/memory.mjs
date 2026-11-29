@@ -5,8 +5,9 @@
 // Derived: profile files injected in full and the rest as an index, split
 // read/write/str_replace/append tools, hash-checked writes, a sensitive
 // number guard (design only; no code taken).
+import { replaceFile } from "./atomic-file.mjs";
 import { createHash } from "node:crypto";
-import { chmod, mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { chmod, mkdir, readdir, readFile, rm, stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { Type } from "typebox";
 
@@ -159,8 +160,7 @@ export class MemoryStore {
 
 	async markCorrection(path) {
 		const target = join(this.dir,path+".edited");
-		await writeFile(target+".tmp", String(Date.now()), {mode:0o600});
-		await rename(target+".tmp",target);
+		await replaceFile(target, String(Date.now()));
 	}
 
 	async save(path, content, old, evidenceSince, correction=false) {
@@ -179,9 +179,7 @@ export class MemoryStore {
 		const abs = join(this.dir, path);
 		await mkdir(dirname(abs), { recursive: true, mode: 0o700 });
 		if (correction && old !== null && evidenceSince === undefined && content !== old) await this.markCorrection(path);
-		const tmp = `${abs}.tmp`;
-		await writeFile(tmp, content, { mode: 0o600 });
-		await rename(tmp, abs);
+		await replaceFile(abs, content);
 		return { path, hash: hashOf(content), action: old === null ? "created" : "updated" };
 	}
 

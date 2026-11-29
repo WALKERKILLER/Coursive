@@ -1,7 +1,8 @@
 // Scheduled assistant tasks (docs/specs/0003-scheduled-agent-tasks.md).
 // Tasks run only while the app (and so this host) is running.
+import { replaceFile } from "./atomic-file.mjs";
 import { randomBytes } from "node:crypto";
-import { appendFile, chmod, readFile, rename, writeFile } from "node:fs/promises";
+import { appendFile, chmod, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 const bad = (message) => Object.assign(new Error(message), { status: 400 });
@@ -174,10 +175,7 @@ export class TaskScheduler {
 	}
 
 	async save() {
-		const tmp = `${this.file}.tmp`;
-		await writeFile(tmp, JSON.stringify({ schema: "coursive/tasks@1", tasks: this.tasks }, null, 1), { mode: PRIVATE });
-		await chmod(tmp, PRIVATE);
-		await rename(tmp, this.file);
+		await replaceFile(this.file, JSON.stringify({ schema: "coursive/tasks@1", tasks: this.tasks }, null, 1));
 	}
 
 	get(id) {

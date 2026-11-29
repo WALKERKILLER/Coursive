@@ -1,5 +1,6 @@
-import { createHash, randomUUID } from "node:crypto";
-import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { replaceFile } from "./atomic-file.mjs";
+import { createHash } from "node:crypto";
+import { mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 
 export const digest = (value) =>
@@ -21,13 +22,7 @@ export function teachingCache(directory) {
 			const value = await produce();
 			if (value === undefined || value === null) return value;
 			await mkdir(directory, { recursive: true, mode: 0o700 });
-			const tmp = file + "." + randomUUID();
-			try {
-				await writeFile(tmp, JSON.stringify(value), { mode: 0o600 });
-				await rename(tmp, file);
-			} finally {
-				await rm(tmp, { force: true });
-			}
+			await replaceFile(file, JSON.stringify(value));
 			return value;
 		}
 		pending.set(

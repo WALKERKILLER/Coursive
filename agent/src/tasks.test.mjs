@@ -189,3 +189,17 @@ test("a failed skipped-run record still saves handled times and runs due tasks",
 		await rm(dir, { recursive: true, force: true });
 	}
 });
+
+test("overlapping creates survive a host restart in submission order", async (t) => {
+	const dir = await mkdtemp(join(tmpdir(), "coursive-tasks-"));
+	t.after(() => rm(dir, { recursive: true, force: true }));
+	const scheduler = new TaskScheduler(dir);
+	const names = Array.from({ length: 16 }, (_, i) => "task-" + i);
+	const results = await Promise.allSettled(names.map(name =>
+		scheduler.create({ name, prompt: "review", schedule: daily })
+	));
+	assert.deepEqual(results.filter(r => r.status === "rejected").map(r => r.reason.code), []);
+	const restarted = new TaskScheduler(dir);
+	await restarted.load();
+	assert.deepEqual(restarted.list().map(task => task.name), names);
+});

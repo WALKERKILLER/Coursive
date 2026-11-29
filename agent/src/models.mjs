@@ -4,7 +4,8 @@
 //   models.json     Pi-format custom providers (OpenAI/Anthropic/Google-compatible endpoints)
 //   keys.json       API keys for built-in providers, applied with setRuntimeApiKey (0600)
 //   assistant.json  selected provider/model/thinking level and prompt preferences
-import { chmod, mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { replaceFile } from "./atomic-file.mjs";
+import { mkdir, readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { ModelRuntime } from "@earendil-works/pi-coding-agent";
@@ -31,10 +32,7 @@ async function readJSON(path, fallback) {
 
 async function writeJSON(path, value, mode = 0o600) {
 	await mkdir(DATA_DIR, { recursive: true });
-	const tmp = `${path}.tmp`;
-	await writeFile(tmp, JSON.stringify(value, null, 2) + "\n", { mode });
-	await rename(tmp, path);
-	await chmod(path, mode);
+	await replaceFile(path, JSON.stringify(value, null, 2) + "\n", mode);
 }
 
 const mask = (k) => (k ? `${k.slice(0, 3)}…${k.slice(-4)}` : "");

@@ -1,7 +1,8 @@
 // Usage ledger: one JSON line per model call, kept apart from conversations so
 // deleting a conversation never erases what it cost. Contract:
 // docs/specs/0000-usage-ledger-and-cost-stats.md
-import { appendFile, open, readdir, readFile, rename, stat, writeFile } from "node:fs/promises";
+import { replaceFile } from "./atomic-file.mjs";
+import { appendFile, open, readdir, readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 
 export const PURPOSES = ["chat", "timeline", "vision", "title", "test", "task", "quiz", "memory", "transcript-review", "canvas", "lesson"];
@@ -157,9 +158,7 @@ export class UsageLedger {
 				}
 			});
 			if (kept.length === lines.length) return 0;
-			const tmp = `${this.path}.tmp`;
-			await writeFile(tmp, kept.length ? `${kept.join("\n")}\n` : "");
-			await rename(tmp, this.path);
+			await replaceFile(this.path, kept.length ? `${kept.join("\n")}\n` : "", 0o666 & ~process.umask());
 			this.lines = null;
 			this.size = -1;
 			return lines.length - kept.length;

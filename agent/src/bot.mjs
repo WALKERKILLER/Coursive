@@ -4,8 +4,9 @@
 // Source: RikkaHub "Dreaming" memory consolidation — https://github.com/rikkahub/rikkahub/pull/2130
 // Derived: consolidate after an idle pause or a number of turns, a capped
 // background run that may add and edit but not delete (design only).
+import { replaceFile } from "./atomic-file.mjs";
 import { randomBytes } from "node:crypto";
-import { chmod, mkdir, readFile, rename, stat, writeFile } from "node:fs/promises";
+import { chmod, mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 export const SHAPES = ["pebble", "mochi", "bean", "circle", "squircle", "capsule", "droplet", "ghost"];
@@ -30,9 +31,7 @@ async function readJSON(path, fallback) {
 }
 
 async function writePrivate(path, value) {
-	const tmp = `${path}.tmp`;
-	await writeFile(tmp, JSON.stringify(value, null, 1), { mode: PRIVATE });
-	await rename(tmp, path);
+	await replaceFile(path, JSON.stringify(value, null, 1));
 }
 
 export const DEFAULT_BOT = Object.freeze({
