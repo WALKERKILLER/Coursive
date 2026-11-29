@@ -24,11 +24,10 @@ import '../notifications/notification_center.dart';
 import '../library/notebooks.dart';
 import '../player/player_page.dart';
 import 'first_course.dart';
-import '../settings/settings_page.dart';
+import '../settings/settings_focus.dart';
 import '../profile/profile_dialog.dart';
 import '../schedule/schedule_page.dart';
 import '../schedule/schedule_store.dart';
-import '../schedule/schedule_widgets.dart';
 import '../../l10n/l10n.dart';
 
 class HomePage extends StatefulWidget {
@@ -143,7 +142,7 @@ class _HomePageState extends State<HomePage> {
                   alignment: Alignment.centerLeft,
                   child: TextButton.icon(
                     onPressed: () {
-                      SettingsNav.open('diagnostics');
+                      context.read<SettingsFocus>().value = 'diagnostics';
                       ShellScope.of(context).goTo(Tabs.settings);
                     },
                     icon: const Icon(Icons.checklist_rounded),

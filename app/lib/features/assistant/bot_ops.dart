@@ -12,8 +12,8 @@ import '../library/note_reader.dart';
 import '../lms/lms_page.dart';
 import '../player/lecture_player.dart';
 import '../player/player_page.dart';
-import '../schedule/schedule_widgets.dart';
-import '../settings/settings_page.dart';
+import '../schedule/schedule_store.dart';
+import '../settings/settings_focus.dart';
 import '../sources/sources_page.dart';
 import '../usage/usage_page.dart';
 import 'bot_page.dart';
@@ -129,7 +129,7 @@ abstract final class BotOps {
       final day = DateTime.tryParse('${op['day'] ?? ''}');
       if (target == 'schedule' && day != null) context.read<ScheduleFocus>().value = day;
       final section = op['section'];
-      if (target == 'settings' && section is String) SettingsNav.open(section);
+      if (target == 'settings' && section is String) context.read<SettingsFocus>().value = section;
       return;
     }
     void pushTab(int t, Widget page) {

@@ -28,14 +28,9 @@ import 'knowledge_settings.dart';
 import 'mineru_settings.dart';
 import 'models_page.dart';
 import 'settings_common.dart';
+import 'settings_focus.dart';
 import 'watch_settings.dart';
 import '../../l10n/l10n.dart';
-
-/// Opens a settings category from elsewhere (the bot's `open_page settings`).
-abstract final class SettingsNav {
-  static final section = ValueNotifier<String?>(null);
-  static void open(String section) => SettingsNav.section.value = section;
-}
 
 /// One row in the list pane and the pane it opens.
 class _Category {
@@ -197,15 +192,11 @@ final _categories = [
 
 /// The bot's section names (agent/src/operate.mjs) → categories.
 const _sectionAliases = {
-  'account': 'account', //
-  'appearance': 'appearance', 'player': 'appearance',
-  'assistant': 'assistant', 'models': 'assistant', 'plugins': 'assistant',
+  'player': 'appearance',
+  'models': 'assistant', 'plugins': 'assistant',
   'downloads': 'transfer', 'transcript': 'transfer', 'courseware': 'transfer',
-  'knowledge': 'knowledge', 'obsidian': 'knowledge', 'notion': 'knowledge',
-  'data': 'data', 'sync': 'data', 'backup': 'data', 'storage': 'data',
-  'notifications': 'notifications',
-  'diagnostics': 'diagnostics',
-  'about': 'about',
+  'obsidian': 'knowledge', 'notion': 'knowledge',
+  'sync': 'data', 'backup': 'data', 'storage': 'data',
 };
 
 /// Width from which the list and the open category sit side by side.
@@ -218,6 +209,7 @@ class SettingsPage extends StatefulWidget {
 }
 
 class _SettingsPageState extends State<SettingsPage> {
+  late final SettingsFocus _focus;
   late final _settings = ServerSettings(context.read<AppState>().api);
   final _query = TextEditingController();
   String _selected = _categories.first.id;
@@ -227,24 +219,24 @@ class _SettingsPageState extends State<SettingsPage> {
   void initState() {
     super.initState();
     _settings.load().catchError((_) {});
-    SettingsNav.section.addListener(_deepLink);
+    _focus = context.read<SettingsFocus>()..addListener(_deepLink);
     WidgetsBinding.instance.addPostFrameCallback((_) => _deepLink());
   }
 
   @override
   void dispose() {
-    SettingsNav.section.removeListener(_deepLink);
+    _focus.removeListener(_deepLink);
     _settings.dispose();
     _query.dispose();
     super.dispose();
   }
 
   void _deepLink() {
-    final s = SettingsNav.section.value;
+    final s = _focus.value;
     if (s == null || !mounted) return;
-    SettingsNav.section.value = null;
-    final id = _sectionAliases[s];
-    if (id == null) return;
+    _focus.value = null;
+    final id = _sectionAliases[s] ?? s;
+    if (!_categories.any((category) => category.id == id)) return;
     Navigator.of(context).popUntil((r) => r.isFirst);
     _query.clear();
     _open(id);
