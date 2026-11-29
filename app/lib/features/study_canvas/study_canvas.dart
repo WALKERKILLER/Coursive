@@ -38,7 +38,7 @@ import '../../widgets/pickers.dart';
 import '../../widgets/reading_selection_menu.dart';
 import '../../l10n/l10n.dart';
 import '../player/lecture_player.dart';
-import '../player/player_page.dart' show PlayerPage;
+import '../player/recording_page_builder.dart';
 import '../player/player_view.dart';
 import '../player/playback_focus.dart';
 import '../../theme/prefs.dart';

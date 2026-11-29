@@ -10,6 +10,8 @@ import 'core/daemon_service.dart';
 import 'features/assistant/assistant_panel.dart';
 import 'features/assistant/assistant_presentation.dart';
 import 'features/assistant/tasks_page.dart';
+import 'features/player/player_page.dart';
+import 'features/player/recording_page_builder.dart';
 import 'features/setup/workspace_setup_page.dart';
 import 'reference_routes.dart';
 import 'shell.dart';
@@ -74,6 +76,7 @@ class CoursiveApp extends StatelessWidget {
                 providers: [
                   Provider<OpenReference>.value(value: routeReference),
                   Provider<AssistantViewBuilder>.value(value: _buildAssistantView),
+                  Provider<RecordingPageBuilder>.value(value: PlayerPage.new),
                 ],
                 child: TaskRunListener(
                   messenger: rootMessenger,

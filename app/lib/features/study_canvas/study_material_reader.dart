@@ -445,9 +445,10 @@ extension _StudyMaterialReader on StudyCanvasState {
     }
     if (!widget.standalone) await widget.ctl.pause();
     if (!mounted || !focus.current(request) || ModalRoute.isCurrentOf(context) != true) return;
+    final buildRecording = context.read<RecordingPageBuilder>();
     await Navigator.of(context, rootNavigator: true).push(
       MaterialPageRoute(
-        builder: (_) => PlayerPage(
+        builder: (_) => buildRecording(
           lectureId: lecture,
           startMs: ms,
           playbackTicket: request,
