@@ -1,6 +1,7 @@
 package library
 
 import (
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -62,6 +63,28 @@ func TestSkillExportRefreshesCoursewareMarkdown(t *testing.T) {
 	}
 
 	export()
+	rawDir := filepath.Dir(materials)
+	body, err := os.ReadFile(filepath.Join(rawDir, "manifest.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var manifest struct {
+		Artifacts map[string]string `json:"artifacts"`
+	}
+	if err := json.Unmarshal(body, &manifest); err != nil {
+		t.Fatal(err)
+	}
+	for key, want := range map[string]string{
+		"transcript_txt": filepath.Join(rawDir, "transcript", "os_one.txt"),
+		"subtitle_srt":   filepath.Join(rawDir, "transcript", "os_one.srt"),
+		"slides_dir":     filepath.Join(rawDir, "slides"),
+		"slide_index":    filepath.Join(rawDir, "slides", "index.json"),
+		"materials_dir":  materials,
+	} {
+		if got := manifest.Artifacts[key]; got != want {
+			t.Fatalf("manifest artifact %s = %q, want %q", key, got, want)
+		}
+	}
 	read(parsed, "Markdown A")
 	read(filepath.Join(materials, "旧课件.pdf.md"), "Legacy Markdown")
 	unrelated := filepath.Join(materials, "随手记.md")
@@ -215,5 +238,39 @@ func TestSkillExportPreservesDirectoryOccupyingSubtitlePath(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(raw, "manifest.json")); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("export published a manifest despite the conflict: %v", err)
+	}
+}
+
+func TestSkillExportRefusesLinkedOutputDirectories(t *testing.T) {
+	l, _ := reviewFixture(t)
+	lec, err := l.Store.Lecture(t.Context(), "one")
+	if err != nil {
+		t.Fatal(err)
+	}
+	lectureDir := filepath.Join("raw", "操作系统", l.lectureDirName(lec))
+	for name, rel := range map[string]string{
+		"raw":     "raw",
+		"lecture": lectureDir,
+		"slides":  filepath.Join(lectureDir, "原始数据", "slides"),
+	} {
+		t.Run(name, func(t *testing.T) {
+			dst, outside := t.TempDir(), t.TempDir()
+			link := filepath.Join(dst, rel)
+			if err := os.MkdirAll(filepath.Dir(link), 0o700); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Symlink(outside, link); err != nil {
+				t.Skipf("cannot create symlink for fixture: %v", err)
+			}
+			if n, err := l.ExportSkill(t.Context(), dst); n != 0 || !errors.Is(err, ErrStudyInvalid) {
+				t.Fatalf("export through linked directory = %d, %v", n, err)
+			}
+			if got, err := os.ReadDir(outside); err != nil || len(got) != 0 {
+				t.Fatalf("outside directory was modified: %v, %v", got, err)
+			}
+			if target, err := os.Readlink(link); err != nil || target != outside {
+				t.Fatalf("linked directory changed: %q, %v", target, err)
+			}
+		})
 	}
 }

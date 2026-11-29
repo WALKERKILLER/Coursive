@@ -27,6 +27,7 @@ func (l *Library) ExportSkill(ctx context.Context, root string) (int, error) {
 		return 0, err
 	}
 	defer source.Close()
+	var target *os.Root
 	n := 0
 	for _, course := range courses {
 		lectures, err := l.Store.Lectures(ctx, course.ID)
@@ -37,7 +38,17 @@ func (l *Library) ExportSkill(ctx context.Context, root string) (int, error) {
 			if lec.Dir == "" || lec.Segments == 0 {
 				continue
 			}
-			if err := l.exportSkillLecture(ctx, source, root, course, lec); err != nil {
+			if target == nil {
+				if err := os.MkdirAll(root, 0o755); err != nil {
+					return n, err
+				}
+				target, err = os.OpenRoot(root)
+				if err != nil {
+					return n, err
+				}
+				defer target.Close()
+			}
+			if err := l.exportSkillLecture(ctx, source, target, course, lec); err != nil {
 				return n, fmt.Errorf("导出课次 %q: %w", lec.Title, err)
 			}
 			n++
@@ -46,18 +57,29 @@ func (l *Library) ExportSkill(ctx context.Context, root string) (int, error) {
 	return n, nil
 }
 
-func (l *Library) exportSkillLecture(ctx context.Context, source *os.Root, target string, course store.Course, lec store.Lecture) error {
-	raw := filepath.Join(target, "raw", Sanitize(course.Title, "课程"), l.lectureDirName(lec), "原始数据")
-	tdir := filepath.Join(raw, "transcript")
-	sdir := filepath.Join(raw, "slides")
-	for _, dir := range []string{tdir, sdir} {
-		if err := os.MkdirAll(dir, 0o755); err != nil {
-			return err
-		}
+func (l *Library) exportSkillLecture(ctx context.Context, source, target *os.Root, course store.Course, lec store.Lecture) error {
+	rel := path.Join("raw", Sanitize(course.Title, "课程"), l.lectureDirName(lec), "原始数据")
+	raw, err := openExportPath(target, rel)
+	if err != nil {
+		return err
 	}
+	defer raw.Close()
+	tdir, err := openExportPath(raw, "transcript")
+	if err != nil {
+		return err
+	}
+	defer tdir.Close()
+	sdir, err := openExportPath(raw, "slides")
+	if err != nil {
+		return err
+	}
+	defer sdir.Close()
+
+	rawPath := filepath.Join(target.Name(), filepath.FromSlash(rel))
+	transcriptPath, slidesPath := filepath.Join(rawPath, "transcript"), filepath.Join(rawPath, "slides")
 	base := course.ID + "_" + lec.ID
-	subtitle := filepath.Join(tdir, base+".srt")
-	if err := exportSkillFile(ctx, source, path.Join(lec.Dir, transcriptSRT), subtitle); err != nil {
+	subtitle := base + ".srt"
+	if err := exportSkillFile(ctx, source, tdir, path.Join(lec.Dir, transcriptSRT), subtitle); err != nil {
 		return err
 	}
 	segments, err := l.Store.Segments(ctx, lec.ID, 0, 0)
@@ -68,8 +90,8 @@ func (l *Library) exportSkillLecture(ctx context.Context, source *os.Root, targe
 	for _, segment := range segments {
 		txt.WriteString(segment.Text + " ")
 	}
-	transcript := filepath.Join(tdir, base+".txt")
-	if err := filecommit.WriteFile(transcript, []byte(strings.TrimSpace(txt.String())+"\n"), 0o644); err != nil {
+	transcript := base + ".txt"
+	if err := filecommit.Replace(tdir, transcript, strings.NewReader(strings.TrimSpace(txt.String())+"\n"), 0o644); err != nil {
 		return err
 	}
 
@@ -83,28 +105,28 @@ func (l *Library) exportSkillLecture(ctx context.Context, source *os.Root, targe
 			continue
 		}
 		name := path.Base(slide.Path)
-		dst := filepath.Join(sdir, name)
-		if err := exportSkillFile(ctx, source, slide.Path, dst); err != nil {
+		dst := filepath.Join(slidesPath, name)
+		if err := exportSkillFile(ctx, source, sdir, slide.Path, name); err != nil {
 			return err
 		}
 		items = append(items, map[string]any{"created_sec": slide.TSec, "image_url": slide.RemoteURL, "filename": name, "filepath": dst})
 	}
-	slideIndex := filepath.Join(sdir, "index.json")
-	if err := writeJSON(slideIndex, map[string]any{"course_id": course.ID, "sub_id": lec.ID, "items": items}); err != nil {
+	const slideIndex = "index.json"
+	if err := writeRootedJSON(sdir, slideIndex, map[string]any{"course_id": course.ID, "sub_id": lec.ID, "items": items}); err != nil {
 		return err
 	}
 
 	artifacts := map[string]string{
-		"transcript_txt": transcript, "subtitle_srt": subtitle,
-		"slides_dir": sdir, "slide_index": slideIndex,
+		"transcript_txt": filepath.Join(transcriptPath, transcript), "subtitle_srt": filepath.Join(transcriptPath, subtitle),
+		"slides_dir": slidesPath, "slide_index": filepath.Join(slidesPath, slideIndex),
 	}
 	timeline := path.Join(lec.Dir, "timeline.txt")
 	if _, err := source.Lstat(timeline); err == nil {
-		dst := filepath.Join(raw, base+"_timeline.txt")
-		if err := exportSkillFile(ctx, source, timeline, dst); err != nil {
+		dst := base + "_timeline.txt"
+		if err := exportSkillFile(ctx, source, raw, timeline, dst); err != nil {
 			return err
 		}
-		artifacts["timeline_txt"] = dst
+		artifacts["timeline_txt"] = filepath.Join(rawPath, dst)
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
@@ -113,13 +135,12 @@ func (l *Library) exportSkillLecture(ctx context.Context, source *os.Root, targe
 		return err
 	}
 	if len(assets) > 0 {
-		materials := filepath.Join(raw, "materials")
-		if err := exportSkillCourseware(ctx, source, target, materials, assets); err != nil {
+		if err := exportSkillCourseware(ctx, source, raw, assets); err != nil {
 			return err
 		}
-		artifacts["materials_dir"] = materials
+		artifacts["materials_dir"] = filepath.Join(rawPath, "materials")
 	}
-	return writeJSON(filepath.Join(raw, "manifest.json"), map[string]any{
+	return writeRootedJSON(raw, "manifest.json", map[string]any{
 		"course_id": course.ID, "sub_id": lec.ID, "course_title": course.Title, "session_title": lec.Title,
 		"agent": "coursive", "agents": []string{"coursive"}, "base_name": base,
 		"generated_at": time.Now().Format(time.RFC3339), "duration_seconds": lec.DurationS,
@@ -129,7 +150,7 @@ func (l *Library) exportSkillLecture(ctx context.Context, source *os.Root, targe
 
 // Publish only after the link or streamed copy is complete. A failed refresh
 // leaves the last export at its address.
-func exportSkillFile(ctx context.Context, source *os.Root, from, to string) error {
+func exportSkillFile(ctx context.Context, source, dest *os.Root, from, name string) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -142,12 +163,6 @@ func exportSkillFile(ctx context.Context, source *os.Root, from, to string) erro
 	if err != nil {
 		return err
 	}
-	dest, err := os.OpenRoot(filepath.Dir(to))
-	if err != nil {
-		return err
-	}
-	defer dest.Close()
-	name := filepath.Base(to)
 	if current, err := dest.Lstat(name); err == nil {
 		if !current.Mode().IsRegular() {
 			return fmt.Errorf("%w: 导出路径已被占用 %q", ErrStudyConflict, name)
@@ -174,20 +189,8 @@ func exportSkillFile(ctx context.Context, source *os.Root, from, to string) erro
 	return filecommit.Replace(dest, name, courseFileReader{ctx: ctx, file: in}, 0o644)
 }
 
-func exportSkillCourseware(ctx context.Context, source *os.Root, target, materials string, assets []store.Asset) error {
-	dest, err := os.OpenRoot(target)
-	if err != nil {
-		return err
-	}
-	defer dest.Close()
-	rel, err := filepath.Rel(target, materials)
-	if err != nil {
-		return err
-	}
-	if err := checkedLibraryDir(dest, filepath.ToSlash(rel), true); err != nil {
-		return err
-	}
-	dir, err := dest.OpenRoot(rel)
+func exportSkillCourseware(ctx context.Context, source, raw *os.Root, assets []store.Asset) error {
+	dir, err := openExportPath(raw, "materials")
 	if err != nil {
 		return err
 	}
@@ -197,7 +200,7 @@ func exportSkillCourseware(ctx context.Context, source *os.Root, target, materia
 		if err := exportSkillMarkdown(ctx, source, dir, a, name+".md"); err != nil {
 			return err
 		}
-		if err := exportSkillFile(ctx, source, a.Path, filepath.Join(materials, name)); err != nil {
+		if err := exportSkillFile(ctx, source, dir, a.Path, name); err != nil {
 			return err
 		}
 	}

@@ -3,6 +3,7 @@
 package library
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -151,6 +152,34 @@ func openRootedDirectory(root *os.Root, rel string) (*os.Root, error) {
 	if err != nil || !os.SameFile(before, actual) {
 		dir.Close()
 		return nil, fileChanged(rel)
+	}
+	return dir, nil
+}
+
+// openExportPath creates and pins each directory under the user's chosen
+// export root. The returned handle belongs to the caller.
+func openExportPath(root *os.Root, rel string) (*os.Root, error) {
+	if !fs.ValidPath(rel) || rel == "." || strings.Contains(rel, "\\") {
+		return nil, ErrStudyInvalid
+	}
+	dir, err := root.OpenRoot(".")
+	if err != nil {
+		return nil, err
+	}
+	for _, part := range strings.Split(rel, "/") {
+		if err := dir.Mkdir(part, 0o755); err != nil && !errors.Is(err, fs.ErrExist) {
+			dir.Close()
+			return nil, err
+		}
+		next, err := openRootedDirectory(dir, part)
+		dir.Close()
+		if errors.Is(err, os.ErrNotExist) {
+			return nil, fileChanged(rel)
+		}
+		if err != nil {
+			return nil, err
+		}
+		dir = next
 	}
 	return dir, nil
 }
@@ -338,11 +367,20 @@ func (l *Library) unique(rel, id, metaFile string) string {
 }
 
 func writeJSON(path string, v any) error {
+	dir, err := os.OpenRoot(filepath.Dir(path))
+	if err != nil {
+		return err
+	}
+	defer dir.Close()
+	return writeRootedJSON(dir, filepath.Base(path), v)
+}
+
+func writeRootedJSON(dir *os.Root, name string, v any) error {
 	b, err := json.MarshalIndent(v, "", "  ")
 	if err != nil {
 		return err
 	}
-	return filecommit.WriteFile(path, append(b, '\n'), 0644)
+	return filecommit.Replace(dir, name, bytes.NewReader(append(b, '\n')), 0644)
 }
 
 func (l *Library) writeCourseJSON(c store.Course) error {

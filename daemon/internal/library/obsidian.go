@@ -573,22 +573,12 @@ func openExportRoot(vault, root string) (*os.Root, error) {
 	if err != nil {
 		return nil, err
 	}
-	for _, part := range strings.Split(rel, string(filepath.Separator)) {
-		if err := dir.Mkdir(part, 0o755); err != nil && !errors.Is(err, fs.ErrExist) {
-			dir.Close()
-			return nil, err
-		}
-		next, err := openRootedDirectory(dir, part)
-		dir.Close()
-		if errors.Is(err, ErrStudyInvalid) || errors.Is(err, ErrStudyConflict) || errors.Is(err, os.ErrNotExist) {
-			return nil, changed
-		}
-		if err != nil {
-			return nil, err
-		}
-		dir = next
+	defer dir.Close()
+	target, err := openExportPath(dir, filepath.ToSlash(rel))
+	if errors.Is(err, ErrStudyInvalid) || errors.Is(err, ErrStudyConflict) || errors.Is(err, os.ErrNotExist) {
+		return nil, changed
 	}
-	return dir, nil
+	return target, err
 }
 
 func openObsidianFile(dir *os.Root, p string) (*os.File, error) {
