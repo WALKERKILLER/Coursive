@@ -2,7 +2,6 @@ package library
 
 import (
 	"context"
-	"encoding/json"
 	"os"
 
 	"github.com/walkerkiller/coursive/daemon/internal/store"
@@ -38,14 +37,15 @@ func (l *Library) changeSchedule(ctx context.Context, change func(string, func([
 }
 
 func (l *Library) reindexSchedule(ctx context.Context) int {
-	b, err := os.ReadFile(l.Abs(scheduleSnapshot))
+	root, err := os.OpenRoot(l.Root)
 	if err != nil {
 		return 0
 	}
+	defer root.Close()
 	var f struct {
 		Items []store.ScheduleItem `json:"items"`
 	}
-	if json.Unmarshal(b, &f) != nil {
+	if _, err := readLibraryJSON(ctx, root, scheduleSnapshot, 0, &f); err != nil {
 		return 0
 	}
 	n := 0

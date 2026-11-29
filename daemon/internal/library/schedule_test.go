@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/walkerkiller/coursive/daemon/internal/store"
@@ -44,5 +45,50 @@ func TestScheduleCommitFailureRestoresSnapshot(t *testing.T) {
 	}
 	if _, err := st.ScheduleItem(ctx, item.ID); !errors.Is(err, sql.ErrNoRows) {
 		t.Fatalf("deleted item was restored: %v", err)
+	}
+}
+
+func TestScheduleReindexRestoresOnlyLibrarySnapshot(t *testing.T) {
+	ctx := t.Context()
+	l, st := openLib(t)
+	item := store.ScheduleItem{ID: "exam", Source: "user", Kind: "exam", Title: "考试", DueDate: "2026-12-05"}
+	if err := l.SaveScheduleItem(ctx, item, nil); err != nil {
+		t.Fatal(err)
+	}
+	clearIndex := func() {
+		t.Helper()
+		if _, err := st.DB.Exec(`DELETE FROM schedule`); err != nil {
+			t.Fatal(err)
+		}
+	}
+	clearIndex()
+	if _, err := l.Reindex(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := st.ScheduleItem(ctx, item.ID); err != nil || got.Title != item.Title {
+		t.Fatalf("regular snapshot did not rebuild the schedule: %+v, %v", got, err)
+	}
+
+	snapshot := l.Abs(scheduleSnapshot)
+	outside := filepath.Join(t.TempDir(), scheduleSnapshot)
+	body, err := os.ReadFile(snapshot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(outside, body, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(snapshot); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, snapshot); err != nil {
+		t.Skipf("cannot create symlink for fixture: %v", err)
+	}
+	clearIndex()
+	if _, err := l.Reindex(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.ScheduleItem(ctx, item.ID); !errors.Is(err, sql.ErrNoRows) {
+		t.Fatalf("outside snapshot was imported: %v", err)
 	}
 }

@@ -3,9 +3,8 @@ package library
 import (
 	"cmp"
 	"context"
-	"encoding/json"
+	"io/fs"
 	"os"
-	"path/filepath"
 	"regexp"
 	"slices"
 
@@ -43,30 +42,27 @@ func (l *Library) AddActivity(ctx context.Context, reportID, day, kind, courseID
 // at most MaxDayBuckets buckets; when a file holds more, the largest are kept
 // (then the first in key order), so a rebuild is deterministic.
 func (l *Library) reindexActivity(ctx context.Context) int {
-	dir := filepath.Join(l.Root, activityDir)
-	files := []string{filepath.Join(l.Root, "activity.json")}
-	if fi, err := os.Lstat(dir); err == nil && fi.IsDir() {
-		if ents, err := os.ReadDir(dir); err == nil {
+	root, err := os.OpenRoot(l.Root)
+	if err != nil {
+		return 0
+	}
+	defer root.Close()
+	files := []string{"activity.json"}
+	if err := checkedLibraryDir(root, activityDir, false); err == nil {
+		if ents, err := fs.ReadDir(root.FS(), activityDir); err == nil {
 			for _, e := range ents {
 				if e.Type().IsRegular() && activityYearFile.MatchString(e.Name()) {
-					files = append(files, filepath.Join(dir, e.Name()))
+					files = append(files, activityDir+"/"+e.Name())
 				}
 			}
 		}
 	}
 	var rows []store.ActivityRow
-	for _, path := range files {
-		if fi, err := os.Lstat(path); err != nil || !fi.Mode().IsRegular() {
-			continue
-		}
-		b, err := os.ReadFile(path)
-		if err != nil {
-			continue
-		}
+	for _, rel := range files {
 		var f struct {
 			Rows []store.ActivityRow `json:"rows"`
 		}
-		if json.Unmarshal(b, &f) != nil {
+		if _, err := readLibraryJSON(ctx, root, rel, 0, &f); err != nil {
 			continue
 		}
 		for _, r := range f.Rows {

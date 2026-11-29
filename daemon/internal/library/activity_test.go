@@ -165,9 +165,15 @@ func TestActivityRefusesASymlinkedDirectory(t *testing.T) {
 	if ents, _ := os.ReadDir(outside); len(ents) != 0 {
 		t.Fatalf("wrote outside the library: %v", ents)
 	}
+	target := filepath.Join(outside, "2026.json")
+	if err := os.WriteFile(target, []byte(`{"rows":[{"day":"2026-10-13","kind":"read","seconds":60}]}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := l.Reindex(ctx); err != nil || n != 0 {
+		t.Fatalf("reindex imported a snapshot through the linked directory: %d, %v", n, err)
+	}
 	os.Remove(filepath.Join(l.Root, "activity"))
 	os.Mkdir(filepath.Join(l.Root, "activity"), 0o755)
-	target := filepath.Join(outside, "2026.json")
 	os.WriteFile(target, []byte("{}"), 0o644)
 	os.Symlink(target, filepath.Join(l.Root, "activity", "2026.json"))
 	if err := l.AddActivity(ctx, "", "2026-10-13", "read", "", "", 60, 0); err == nil {

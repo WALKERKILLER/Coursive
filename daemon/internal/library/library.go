@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"io/fs"
 	"log"
 	"os"
 	"path"
@@ -146,6 +147,40 @@ func openCheckedLibraryFile(root *os.Root, rel string) (*os.File, error) {
 		return nil, fileChanged(rel)
 	}
 	return f, nil
+}
+
+// Read one regular JSON file from the retained library root. A zero limit
+// retains the full-file behavior of snapshots that have no format size cap.
+func readLibraryJSON(ctx context.Context, root *os.Root, rel string, maxBytes int64, view any) ([]byte, error) {
+	if !fs.ValidPath(rel) || strings.Contains(rel, "\\") {
+		return nil, ErrStudyInvalid
+	}
+	if dir := path.Dir(rel); dir != "." {
+		if err := checkedLibraryDir(root, dir, false); err != nil {
+			return nil, err
+		}
+	}
+	f, err := openCheckedLibraryFile(root, rel)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	before, err := f.Stat()
+	if err != nil {
+		return nil, err
+	}
+	raw, err := readMaterialBytes(ctx, f, maxBytes)
+	if err != nil {
+		return nil, err
+	}
+	current, err := root.Lstat(rel)
+	if err != nil || !os.SameFile(before, current) || before.Size() != current.Size() || !before.ModTime().Equal(current.ModTime()) {
+		return nil, fileChanged(rel)
+	}
+	if err := json.Unmarshal(raw, view); err != nil {
+		return nil, ErrStudyInvalid
+	}
+	return raw, nil
 }
 
 var badChars = regexp.MustCompile(`[\\/:*?"<>|\x00-\x1f]`)

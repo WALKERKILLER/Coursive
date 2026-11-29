@@ -109,30 +109,7 @@ func encodeLectureManifest(manifest any) ([]byte, error) {
 }
 
 func readLibraryManifest(ctx context.Context, root *os.Root, rel string, view any) ([]byte, error) {
-	if err := checkedLibraryDir(root, path.Dir(rel), false); err != nil {
-		return nil, err
-	}
-	f, err := openCheckedLibraryFile(root, rel)
-	if err != nil {
-		return nil, err
-	}
-	defer f.Close()
-	before, err := f.Stat()
-	if err != nil {
-		return nil, err
-	}
-	raw, err := readMaterialBytes(ctx, f, lectureManifestByteLimit)
-	if err != nil {
-		return nil, err
-	}
-	current, err := root.Lstat(rel)
-	if err != nil || !os.SameFile(before, current) || before.Size() != current.Size() || !before.ModTime().Equal(current.ModTime()) {
-		return nil, fileChanged(rel)
-	}
-	if err := json.Unmarshal(raw, view); err != nil {
-		return nil, ErrStudyInvalid
-	}
-	return raw, nil
+	return readLibraryJSON(ctx, root, rel, lectureManifestByteLimit, view)
 }
 
 func readLectureManifestFields(ctx context.Context, root *os.Root, lec store.Lecture) (map[string]json.RawMessage, []byte, error) {
