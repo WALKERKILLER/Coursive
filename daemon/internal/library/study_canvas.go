@@ -444,9 +444,19 @@ func validateStudy(d StudyDocument, root *os.Root, dir string, standalone bool) 
 	if len(d.Connections) > 4000 {
 		return ErrStudyLimit
 	}
+	validEdge := func(edge string) bool {
+		switch edge {
+		case "", "top", "right", "bottom", "left":
+			return true
+		}
+		return false
+	}
 	for _, c := range d.Connections {
 		if !validStudyID(c.ID) || ids[c.ID] || !objects[c.From] || !objects[c.To] || c.From == c.To || len(c.Label) > 960 {
 			return invalid("知识关联")
+		}
+		if !validEdge(c.FromEdge) || !validEdge(c.ToEdge) || (c.FromEdge == "") != (c.ToEdge == "") {
+			return invalid("连线端点")
 		}
 		ids[c.ID] = true
 	}

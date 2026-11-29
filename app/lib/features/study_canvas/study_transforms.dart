@@ -31,7 +31,10 @@ extension _StudyTransforms on StudyCanvasState {
   }
 
   void _beginGrip(PointerDownEvent e, {int? corner}) {
-    if (_transformSession != null || _drawingPointer != null) return;
+    if (_transformSession != null ||
+        _drawingPointer != null ||
+        _cardLinkDrag != null)
+      return;
     final d = document!, bounds = _boundsOfSelection();
     if (bounds == null || !d.canRotateSelection(_selection, _detail.strokeIds))
       return;
@@ -95,7 +98,7 @@ extension _StudyTransforms on StudyCanvasState {
       final before = _angleSnap.locked;
       final snapped = _angleSnap.update(
         _rotationBase + _rotationRaw,
-        enabled: _angleSnapping && !HardwareKeyboard.instance.isAltPressed,
+        enabled: !HardwareKeyboard.instance.isAltPressed,
       );
       session.preview(angle: snapped - _rotationBase);
       if (_angleSnap.locked != null &&
@@ -116,6 +119,144 @@ extension _StudyTransforms on StudyCanvasState {
       _finishTransform(cancel: e is PointerCancelEvent);
     _up(_surfaceEvent(e));
   }
+
+  void _beginCardLink(PointerDownEvent e, StudyCard card, StudyCardEdge edge) {
+    final d = document!;
+    if (e.buttons != kPrimaryButton ||
+        _cardLinkDrag != null ||
+        _drawingPointer != null ||
+        _transformSession != null ||
+        _pointers.isNotEmpty ||
+        !d.editable(card.layer))
+      return;
+    _fly.stop();
+    _cardLinkDrag = (
+      pointer: e.pointer,
+      document: d,
+      card: card,
+      edge: edge,
+      down: e.position,
+    );
+    _cardLinkTip.value = _surfacePoint(e.position);
+  }
+
+  ({StudyCard card, StudyCardEdge edge})? _cardLinkTarget(
+    StudyDocument d,
+    StudyCard source,
+    StudyCardEdge from,
+    Offset point,
+  ) {
+    if (source.containsWorld(point)) return null;
+    final sourcePoint = StudyCardTransform(source).edgeCenter(from);
+    final radius = 22 / d.zoom;
+    for (final card in d.cards.reversed) {
+      if (card.id == source.id ||
+          !card.onCanvas ||
+          !d.editable(card.layer) ||
+          !card.visualBounds.inflate(radius).contains(point))
+        continue;
+      final transform = StudyCardTransform(card);
+      StudyCardEdge nearest(Offset to) => StudyCardEdge.values.reduce(
+        (a, b) =>
+            (transform.edgeCenter(a) - to).distanceSquared <=
+                (transform.edgeCenter(b) - to).distanceSquared
+            ? a
+            : b,
+      );
+      final precise = nearest(point);
+      if ((transform.edgeCenter(precise) - point).distance <= radius) {
+        return (card: card, edge: precise);
+      }
+      if (card.containsWorld(point)) {
+        return (card: card, edge: nearest(sourcePoint));
+      }
+    }
+    return null;
+  }
+
+  void _clearCardLink() {
+    _cardLinkDrag = null;
+    _cardLinkTip.value = null;
+  }
+
+  void _endCardLink(PointerEvent e) {
+    final drag = _cardLinkDrag;
+    if (drag == null || drag.pointer != e.pointer) return;
+    _clearCardLink();
+    final d = drag.document;
+    if (e is! PointerUpEvent ||
+        (e.position - drag.down).distance < 6 ||
+        document != d ||
+        !d.cards.contains(drag.card) ||
+        !d.editable(drag.card.layer) ||
+        d.connections.length >= 4000)
+      return;
+    final drop = _surfacePoint(e.position);
+    if (!(Offset.zero & _viewport).contains(drop)) return;
+    final target = _cardLinkTarget(d, drag.card, drag.edge, _world(drop));
+    if (target == null) return;
+    if (d.connections.any(
+      (c) =>
+          c.from == drag.card.id &&
+          c.fromEdge == drag.edge &&
+          c.to == target.card.id &&
+          c.toEdge == target.edge,
+    ))
+      return;
+    d.checkpoint();
+    d.connections.add(
+      StudyConnection(
+        studyId(),
+        drag.card.id,
+        target.card.id,
+        '',
+        fromEdge: drag.edge,
+        toEdge: target.edge,
+      ),
+    );
+    d.changed();
+    _scene.value++;
+    unawaited(flush());
+  }
+
+  Widget _cardLinkPreview(StudyDocument d) => Positioned.fill(
+    child: IgnorePointer(
+      child: AnimatedBuilder(
+        animation: _cardLinkTip,
+        builder: (_, _) {
+          final drag = _cardLinkDrag;
+          final tip = _cardLinkTip.value;
+          if (drag == null || tip == null || drag.document != d) {
+            return const SizedBox.shrink();
+          }
+          Offset screen(Offset p) => p * d.zoom + d.camera;
+          final target = _cardLinkTarget(d, drag.card, drag.edge, _world(tip));
+          final start = screen(
+            StudyCardTransform(drag.card).edgeCenter(drag.edge),
+          );
+          final end = target == null
+              ? tip
+              : screen(StudyCardTransform(target.card).edgeCenter(target.edge));
+          return RepaintBoundary(
+            child: CustomPaint(
+              painter: _CardLinkPreviewPainter(
+                _cardLinkPath(
+                  start,
+                  end,
+                  screen(drag.card.rect.center),
+                  target == null ? null : screen(target.card.rect.center),
+                  1,
+                ),
+                end,
+                chrome.accent,
+                target != null,
+              ),
+            ),
+          );
+        },
+      ),
+    ),
+  );
 
   Widget _transformFrame() {
     final d = document!;
@@ -174,49 +315,108 @@ extension _StudyTransforms on StudyCanvasState {
     final top = (points[0] + points[1]) / 2;
     final centre = bounds.center * d.zoom + d.camera;
     final direction = top - centre;
+    final hasPorts = card != null && d.editable(card.layer);
+    final gripDistance = hasPorts ? 46.0 : 32.0;
     final grip =
         top +
         (direction.distance < 1
-            ? const Offset(0, -32)
-            : direction / direction.distance * 32);
+            ? Offset(0, -gripDistance)
+            : direction / direction.distance * gripDistance);
     const hitRadius = 22.0;
     Widget handle(Offset at, {int? corner}) => Positioned(
       left: at.dx - hitRadius,
       top: at.dy - hitRadius,
       width: hitRadius * 2,
       height: hitRadius * 2,
-      child: Listener(
-        key: ValueKey(
-          corner == null
-              ? 'study-rotation-handle'
-              : 'study-resize-handle-$corner',
-        ),
-        behavior: HitTestBehavior.opaque,
-        onPointerDown: (e) => _beginGrip(e, corner: corner),
-        onPointerMove: _moveGrip,
-        onPointerUp: _endGrip,
-        onPointerCancel: _endGrip,
-        child: MouseRegion(
-          cursor: corner == null
-              ? SystemMouseCursors.grab
-              : SystemMouseCursors.resizeUpLeftDownRight,
-          child: Center(
-            child: Container(
-              width: corner == null ? 28 : 12,
-              height: corner == null ? 28 : 12,
-              decoration: BoxDecoration(
-                color: chrome.paper,
-                border: Border.all(color: chrome.accent, width: 2),
-                borderRadius: BorderRadius.circular(corner == null ? 20 : 3),
+      child: ClipOval(
+        clipBehavior: Clip.none,
+        child: Listener(
+          key: ValueKey(
+            corner == null
+                ? 'study-rotation-handle'
+                : 'study-resize-handle-$corner',
+          ),
+          behavior: HitTestBehavior.opaque,
+          onPointerDown: (e) => _beginGrip(e, corner: corner),
+          onPointerMove: _moveGrip,
+          onPointerUp: _endGrip,
+          onPointerCancel: _endGrip,
+          child: MouseRegion(
+            cursor: corner == null
+                ? SystemMouseCursors.grab
+                : SystemMouseCursors.resizeUpLeftDownRight,
+            child: Center(
+              child: Container(
+                width: corner == null ? 28 : 12,
+                height: corner == null ? 28 : 12,
+                decoration: BoxDecoration(
+                  color: chrome.paper,
+                  border: Border.all(color: chrome.accent, width: 2),
+                  borderRadius: BorderRadius.circular(corner == null ? 20 : 3),
+                ),
+                child: corner == null
+                    ? Icon(Icons.rotate_right, size: 18, color: chrome.accent)
+                    : null,
               ),
-              child: corner == null
-                  ? Icon(Icons.rotate_right, size: 18, color: chrome.accent)
-                  : null,
             ),
           ),
         ),
       ),
     );
+    Widget port(StudyCard source, StudyCardEdge edge) {
+      final i = edge.index;
+      final a = points[i], b = points[(i + 1) % 4];
+      final midpoint = (a + b) / 2;
+      final opposite = (points[(i + 2) % 4] + points[(i + 3) % 4]) / 2;
+      final across = midpoint - opposite;
+      // Shrink the hit region on small cards to keep corner grips usable.
+      final clearance = (a - b).distance / 2;
+      final radius = math.min(
+        18.0,
+        math.min(
+          math.max(6.0, clearance - (showGrips && showCorners ? hitRadius : 0)),
+          math.max(6.0, across.distance / 3),
+        ),
+      );
+      final at = across.distance < 24 && across.distance > 0
+          ? midpoint + across / across.distance * 6
+          : midpoint;
+      return Positioned(
+        left: at.dx - radius,
+        top: at.dy - radius,
+        width: radius * 2,
+        height: radius * 2,
+        child: ClipOval(
+          clipBehavior: Clip.none,
+          child: Listener(
+            key: ValueKey('study-card-link-${edge.name}'),
+            behavior: HitTestBehavior.opaque,
+            onPointerDown: (e) => _beginCardLink(e, source, edge),
+            onPointerMove: (e) {
+              if (_cardLinkDrag?.pointer == e.pointer) {
+                _cardLinkTip.value = _surfacePoint(e.position);
+              }
+            },
+            onPointerUp: _endCardLink,
+            onPointerCancel: _endCardLink,
+            child: MouseRegion(
+              cursor: SystemMouseCursors.precise,
+              child: Center(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: chrome.accent,
+                    border: Border.all(color: chrome.paper, width: 1.5),
+                  ),
+                  child: const SizedBox.square(dimension: 11),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
     return Stack(
       clipBehavior: Clip.none,
       children: [
@@ -232,8 +432,11 @@ extension _StudyTransforms on StudyCanvasState {
             ),
           ),
         ),
+        _cardLinkPreview(d),
         if (showGrips && showCorners)
           for (var i = 0; i < 4; i++) handle(points[i], corner: i),
+        if (hasPorts)
+          for (final edge in StudyCardEdge.values) port(card, edge),
         if (showGrips) handle(grip),
         if (_rotationLabel == null &&
             _dragCard == null &&
@@ -241,20 +444,15 @@ extension _StudyTransforms on StudyCanvasState {
             card != null)
           Positioned.fill(
             child: CustomSingleChildLayout(
-              delegate: _FloatingLayout(
-                screenBounds,
-                _topBarsBottom,
-                [
-                  ..._selectionObstacles,
-                  if (showGrips) ...[
-                    Rect.fromCircle(center: grip, radius: hitRadius),
-                    if (showCorners)
-                      for (final corner in points)
-                        Rect.fromCircle(center: corner, radius: hitRadius),
-                  ],
+              delegate: _FloatingLayout(screenBounds, _topBarsBottom, [
+                ..._selectionObstacles,
+                if (showGrips) ...[
+                  Rect.fromCircle(center: grip, radius: hitRadius),
+                  if (showCorners)
+                    for (final corner in points)
+                      Rect.fromCircle(center: corner, radius: hitRadius),
                 ],
-                keepAbove: true,
-              ),
+              ], keepAbove: true),
               child: _cardSelectionBar(card),
             ),
           ),
@@ -279,6 +477,29 @@ extension _StudyTransforms on StudyCanvasState {
       ],
     );
   }
+}
+
+class _CardLinkPreviewPainter extends CustomPainter {
+  _CardLinkPreviewPainter(this.path, this.tip, this.color, this.snapped);
+  final Path path;
+  final Offset tip;
+  final Color color;
+  final bool snapped;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawPath(
+      path,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2
+        ..color = color.withValues(alpha: .75),
+    );
+    canvas.drawCircle(tip, snapped ? 6 : 3, Paint()..color = color);
+  }
+
+  @override
+  bool shouldRepaint(_CardLinkPreviewPainter old) => true;
 }
 
 class _TransformOutline extends CustomPainter {

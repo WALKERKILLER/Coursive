@@ -118,11 +118,6 @@ extension _StudySelectionTools on StudyCanvasState {
           enabled: _selection.length == 1,
           child: Text(l10n.studyRestoreUpright),
         ),
-        CheckedPopupMenuItem(
-          value: 'angle-snap',
-          checked: _angleSnapping,
-          child: Text(l10n.studyAngleSnapping),
-        ),
         PopupMenuItem(
           value: 'shape',
           enabled: ink,
@@ -166,9 +161,6 @@ extension _StudySelectionTools on StudyCanvasState {
             session.commit();
             _scene.value++;
             _update(() {});
-          case 'angle-snap':
-            _update(() => _angleSnapping = !_angleSnapping);
-            unawaited(_saveLayout());
           case 'shape':
             _selectionJob(_editSelectedShape);
           case 'excerpt':

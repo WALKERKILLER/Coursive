@@ -123,7 +123,6 @@ extension _StudyModules on StudyCanvasState {
             ? data['paper_color'] as int
             : 0xffffffff;
         _dockSmall = data['pens_small'] == true;
-        _angleSnapping = data['angle_snapping'] != false;
         _penPlacement = StudyDockPlacement.parse(data['pens'], _penPlacement);
         _aiPlacement = StudyDockPlacement.parse(data['ai'], _aiPlacement);
       });
@@ -142,7 +141,6 @@ extension _StudyModules on StudyCanvasState {
         'pens': _penPlacement.json(),
         'ai': _aiPlacement.json(),
         'pens_small': _dockSmall,
-        'angle_snapping': _angleSnapping,
       }),
     );
   }

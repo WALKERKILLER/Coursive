@@ -194,7 +194,7 @@ extension _StudyAgentUI on StudyCanvasState {
                       title: Text(
                         '${a?.title ?? link.from} → ${b?.title ?? link.to}',
                       ),
-                      subtitle: Text(link.label),
+                      subtitle: link.label.isEmpty ? null : Text(link.label),
                       onTap: editable
                           ? () async {
                               final input = TextEditingController(
@@ -265,9 +265,12 @@ class _ConnectionPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final d = document,
-        rects = {
+        cards = {
           for (final c in document.cards)
-            if (c.onCanvas && d.visible(c.layer)) c.id: c.visualBounds,
+            if (c.onCanvas && d.visible(c.layer)) c.id: c,
+        },
+        rects = {
+          for (final c in cards.values) c.id: c.visualBounds,
           for (final o in document.pluginObjects) o.id: o.rect,
         };
     canvas.save();
@@ -315,14 +318,24 @@ class _ConnectionPainter extends CustomPainter {
     for (final link in d.connections) {
       final a = rects[link.from], b = rects[link.to];
       if (a == null || b == null) continue;
-      if (!Rect.fromPoints(a.center, b.center).inflate(60).overlaps(viewport))
-        continue;
-      final start = edge(a, b.center),
-          end = edge(b, a.center),
-          mid = (start + end) / 2;
-      final path = Path()
-        ..moveTo(start.dx, start.dy)
-        ..cubicTo(mid.dx, start.dy, mid.dx, end.dy, end.dx, end.dy);
+      final from = cards[link.from], to = cards[link.to];
+      final start = from != null && link.fromEdge != null
+          ? StudyCardTransform(from).edgeCenter(link.fromEdge!)
+          : edge(a, b.center);
+      final end = to != null && link.toEdge != null
+          ? StudyCardTransform(to).edgeCenter(link.toEdge!)
+          : edge(b, a.center);
+      final fixed = link.fromEdge != null && link.toEdge != null;
+      final bounds = fixed
+          ? Rect.fromPoints(start, end).inflate(120 / d.zoom)
+          : Rect.fromPoints(a.center, b.center).inflate(60);
+      if (!bounds.overlaps(viewport)) continue;
+      final midX = (start.dx + end.dx) / 2;
+      final path = fixed
+          ? _cardLinkPath(start, end, from?.rect.center, to?.rect.center, d.zoom)
+          : (Path()
+              ..moveTo(start.dx, start.dy)
+              ..cubicTo(midX, start.dy, midX, end.dy, end.dx, end.dy));
       canvas.drawPath(
         path,
         Paint()
@@ -339,6 +352,19 @@ class _ConnectionPainter extends CustomPainter {
   bool shouldRepaint(_ConnectionPainter old) => true;
   @override
   bool shouldRebuildSemantics(_ConnectionPainter old) => false;
+}
+
+Path _cardLinkPath(Offset start, Offset end, Offset? from, Offset? to, double zoom) {
+  final reach = ((end - start).distance * .4).clamp(18 / zoom, 120 / zoom);
+  Offset control(Offset point, Offset? center) {
+    if (center == null) return point;
+    final outward = point - center;
+    return point + outward * (reach / math.max(.001, outward.distance));
+  }
+  final a = control(start, from), b = control(end, to);
+  return Path()
+    ..moveTo(start.dx, start.dy)
+    ..cubicTo(a.dx, a.dy, b.dx, b.dy, end.dx, end.dy);
 }
 
 class _KnowledgeBody extends StatelessWidget {

@@ -14613,12 +14613,6 @@ abstract class AppLocalizations {
   /// **'恢复正向'**
   String get studyRestoreUpright;
 
-  /// No description provided for @studyAngleSnapping.
-  ///
-  /// In zh, this message translates to:
-  /// **'角度吸附'**
-  String get studyAngleSnapping;
-
   /// No description provided for @modelsReviewGuidance.
   ///
   /// In zh, this message translates to:

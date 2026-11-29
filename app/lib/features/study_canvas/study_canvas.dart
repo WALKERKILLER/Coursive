@@ -295,8 +295,10 @@ class StudyCanvasState extends State<StudyCanvas>
   Offset _transformStart = Offset.zero, _transformVector = Offset.zero;
   double _rotationRaw = 0, _rotationBase = 0;
   String? _rotationLabel;
-  bool _angleSnapping = true;
   StudyAngleSnap _angleSnap = StudyAngleSnap();
+  ({int pointer, StudyDocument document, StudyCard card, StudyCardEdge edge, Offset down})?
+      _cardLinkDrag;
+  final _cardLinkTip = ValueNotifier<Offset?>(null);
   final _readingContacts = <int>{}, _blockedTouches = <int>{};
   final _videoSurfacePointers = <int>{};
   final _videoControlPointers = <int>{};
@@ -977,6 +979,10 @@ class StudyCanvasState extends State<StudyCanvas>
     }
     // Esc steps back one level: composer, selection, then a followed citation.
     if (k == LogicalKeyboardKey.escape) {
+      if (_cardLinkDrag != null) {
+        _clearCardLink();
+        return true;
+      }
       if (_quickAsk) {
         _update(() => _quickAsk = false);
         return true;
@@ -1058,6 +1064,7 @@ class StudyCanvasState extends State<StudyCanvas>
     _evidenceSweep.dispose();
     _evidenceLanding.dispose();
     _gesturing.dispose();
+    _cardLinkTip.dispose();
     _pinching.dispose();
     _dropHint.dispose();
     for (final file in _pdfFiles.values) {
@@ -1193,6 +1200,7 @@ class StudyCanvasState extends State<StudyCanvas>
 
   void _down(PointerDownEvent e) {
     final d = document!;
+    if (_cardLinkDrag != null) return;
     // Controls remain usable by the other hand during pen contact.
     if (_overControls(e.position, includePdf: false) ||
         _videoControlPointers.contains(e.pointer))
@@ -1719,6 +1727,7 @@ class StudyCanvasState extends State<StudyCanvas>
 
   void _scroll(PointerSignalEvent e) {
     if (e is! PointerScrollEvent ||
+        _cardLinkDrag != null ||
         _drawingPointer != null ||
         _overControls(e.position, includePdf: _tool != StudyTool.pan) ||
         (_tool == StudyTool.select &&
@@ -2429,7 +2438,8 @@ class StudyCanvasState extends State<StudyCanvas>
               onPointerCancel: _up,
               onPointerSignal: _scroll,
               onPointerPanZoomStart: (e) {
-                if (_drawingPointer != null ||
+                if (_cardLinkDrag != null ||
+                    _drawingPointer != null ||
                     _erasing ||
                     _overControls(e.position, includePdf: false))
                   return;

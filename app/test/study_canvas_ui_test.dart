@@ -20,6 +20,7 @@ import '../lib/features/player/lecture_player.dart';
 import '../lib/features/study_canvas/study_canvas.dart';
 import '../lib/features/study_canvas/study_document.dart';
 import '../lib/features/study_canvas/study_canvas_surface.dart';
+import '../lib/features/study_canvas/study_transform.dart';
 import '../lib/theme/glass.dart';
 import '../lib/theme/prefs.dart';
 import '../lib/theme/theme.dart';
@@ -302,6 +303,90 @@ class CountingStroke extends StudyStroke {
 }
 
 void main() {
+  testWidgets('card ports save the chosen relationship and undo it', (t) async {
+    final doc = StudyDocument()
+      ..cards.addAll([
+        StudyCard(id: 'source', type: 'text', layer: 'main',
+          rect: const Rect.fromLTWH(265, 410, 240, 150), title: '源材料'),
+        StudyCard(id: 'target', type: 'text', layer: 'main',
+          rect: const Rect.fromLTWH(720, 410, 240, 150), title: '目标材料')
+          ..rotation = .27,
+      ]);
+    final api = FixtureApi(doc.json());
+    final key = await open(t, api);
+    await t.tap(find.byKey(const ValueKey('study-tool-select')));
+    await t.pumpAndSettle();
+    await t.tap(find.text('源材料'));
+    await t.pumpAndSettle();
+    final ports = {
+      for (final edge in StudyCardEdge.values)
+        edge: find.byKey(ValueKey('study-card-link-${edge.name}')),
+    };
+    for (final port in ports.values) {
+      expect(port.hitTestable(), findsOneWidget);
+    }
+    final top = t.getCenter(ports[StudyCardEdge.top]!);
+    final rotation = t.getCenter(find.byKey(const ValueKey('study-rotation-handle')));
+    expect(rotation.dy, lessThan(top.dy - 30));
+    final right = t.getCenter(ports[StudyCardEdge.right]!);
+    final current = key.currentState!.document!;
+    final source = StudyCardTransform(current.cards.firstWhere((c) => c.id == 'source'));
+    final target = StudyCardTransform(current.cards.firstWhere((c) => c.id == 'target'));
+    final drop = right + (target.edgeCenter(StudyCardEdge.left) -
+        source.edgeCenter(StudyCardEdge.right)) * current.zoom;
+    final drag = await t.startGesture(right);
+    await drag.moveTo(drop);
+    await t.pump();
+    expect(api.doc['connections'], isEmpty);
+    await drag.up();
+    await t.pumpAndSettle();
+    final link = StudyDocument.fromJson(api.doc).connections.single;
+    expect((link.from, link.fromEdge), ('source', StudyCardEdge.right));
+    expect((link.to, link.toEdge), ('target', StudyCardEdge.left));
+    final pending = await t.startGesture(t.getCenter(ports[StudyCardEdge.top]!));
+    await pending.moveBy(const Offset(0, -140));
+    await pending.cancel();
+    await t.pumpAndSettle();
+    expect(api.doc['connections'], hasLength(1));
+    await t.tap(find.byTooltip('撤销'));
+    await t.pumpAndSettle();
+    expect(current.connections, isEmpty);
+    expect(await key.currentState!.flush(), isTrue);
+    expect(api.doc['connections'], isEmpty);
+    await t.tap(find.byTooltip('重做'));
+    await t.pumpAndSettle();
+    expect(await key.currentState!.flush(), isTrue);
+    expect(StudyDocument.fromJson(api.doc).connections.single.toEdge, StudyCardEdge.left);
+  });
+
+  testWidgets('legacy opt-out does not disable snap on the rotation handle', (t) async {
+    SharedPreferences.setMockInitialValues({
+      'study.notein-layout.v2': '{"angle_snapping":false}',
+    });
+    final doc = StudyDocument()..cards.add(StudyCard(id: 'rotate-card',
+      type: 'text', layer: 'main', title: '旋转测试',
+      rect: const Rect.fromLTWH(300, 400, 240, 160)));
+    final key = await open(t, FixtureApi(doc.json()), resetPreferences: false);
+    await t.tap(find.byKey(const ValueKey('study-tool-select')));
+    await t.pumpAndSettle();
+    await t.tap(find.text('旋转测试'));
+    await t.pumpAndSettle();
+    final top = t.getCenter(find.byKey(const ValueKey('study-card-link-top')));
+    final bottom = t.getCenter(find.byKey(const ValueKey('study-card-link-bottom')));
+    final pivot = (top + bottom) / 2;
+    final grip = t.getCenter(find.byKey(const ValueKey('study-rotation-handle')));
+    final drag = await t.startGesture(grip, kind: PointerDeviceKind.mouse);
+    final v = grip - pivot;
+    final card = key.currentState!.document!.cards.singleWhere((c) => c.id == 'rotate-card');
+    await drag.moveTo(pivot + Offset(-v.dy * .25, v.dy));
+    await t.pump();
+    expect(card.rotation, greaterThan(.2));
+    await drag.moveTo(pivot + Offset(-v.dy * .05, v.dy));
+    await drag.up();
+    await t.pumpAndSettle();
+    expect(card.rotation, 0);
+  });
+
   testWidgets('legacy microphone take shows its date and keeps its stored identity', (t) async {
     final time = DateTime(2026, 11, 27, 10, 42);
     final id = '${time.microsecondsSinceEpoch.toRadixString(36)}-7';

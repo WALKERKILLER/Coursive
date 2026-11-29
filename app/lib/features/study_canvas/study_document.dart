@@ -531,7 +531,7 @@ class _StudySnapshot {
       cards = d.cards.map((a) => a.copy()).toList(),
       connections = [
         for (final link in d.connections)
-          StudyConnection(link.id, link.from, link.to, link.label),
+          link.copy(),
       ],
       strokes = d._ink.snapshot(),
       pluginObjects = List.of(d.pluginObjects);
@@ -735,7 +735,7 @@ class StudyDocument extends ChangeNotifier {
     strokes = s.strokes;
     connections = [
       for (final link in s.connections)
-        StudyConnection(link.id, link.from, link.to, link.label),
+        link.copy(),
     ];
     if (s.pluginObjects.length != pluginObjects.length ||
         Iterable.generate(pluginObjects.length)

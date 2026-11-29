@@ -140,21 +140,49 @@ class StudyBlock {
   ].where((s) => s.isNotEmpty).join('\n');
 }
 
+enum StudyCardEdge { top, right, bottom, left }
+
 class StudyConnection {
-  StudyConnection(this.id, this.from, this.to, this.label);
+  StudyConnection(
+    this.id,
+    this.from,
+    this.to,
+    this.label, {
+    this.fromEdge,
+    this.toEdge,
+  });
   final String id, from, to;
   String label;
+  final StudyCardEdge? fromEdge, toEdge;
+
+  StudyConnection copy({String? from, String? to}) => StudyConnection(
+    id,
+    from ?? this.from,
+    to ?? this.to,
+    label,
+    fromEdge: fromEdge,
+    toEdge: toEdge,
+  );
+
   Map<String, dynamic> json() => {
     'id': id,
     'from': from,
     'to': to,
     'label': label,
+    if (fromEdge != null) 'from_edge': fromEdge!.name,
+    if (toEdge != null) 'to_edge': toEdge!.name,
   };
   factory StudyConnection.fromJson(Map m) => StudyConnection(
     '${m['id']}',
     '${m['from']}',
     '${m['to']}',
     '${m['label']}',
+    fromEdge: StudyCardEdge.values
+        .where((edge) => edge.name == m['from_edge'])
+        .firstOrNull,
+    toEdge: StudyCardEdge.values
+        .where((edge) => edge.name == m['to_edge'])
+        .firstOrNull,
   );
 }
 

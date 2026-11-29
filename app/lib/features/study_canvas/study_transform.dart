@@ -55,6 +55,16 @@ class StudyCardTransform {
     toWorld(Offset(0, layoutSize.height)),
   ];
 
+  Offset edgeCenter(StudyCardEdge edge) {
+    final size = layoutSize;
+    return toWorld(switch (edge) {
+      StudyCardEdge.top => Offset(size.width / 2, 0),
+      StudyCardEdge.right => Offset(size.width, size.height / 2),
+      StudyCardEdge.bottom => Offset(size.width / 2, size.height),
+      StudyCardEdge.left => Offset(0, size.height / 2),
+    });
+  }
+
   /// Changes the local height while leaving the top edge in place.
   Rect withLayoutHeight(double height) {
     final worldHeight = math.max(24.0, height * card.contentScale);

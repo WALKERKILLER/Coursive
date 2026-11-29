@@ -136,10 +136,32 @@ func TestStudyCanvasAuthenticatedRoutes(t *testing.T) {
 	var imported library.StudyImport
 	json.Unmarshal(w.Body.Bytes(), &imported)
 	d.Objects = append(d.Objects, imported.Objects...)
+	d.Objects = append(d.Objects, library.StudyObject{
+		ID: "connection-target", Type: "text", Layer: "main", X: 430, Y: 10,
+		W: 240, H: 100, Title: "Target",
+	})
+	link := library.StudyConnection{
+		ID: "fixture-edge", From: imported.Objects[0].ID, To: "connection-target",
+		FromEdge: "right", ToEdge: "top",
+	}
+	d.Connections = append(d.Connections, link)
 	b, _ := json.Marshal(d)
 	if w = call("PUT", p, string(b), "fixture"); w.Code != 200 {
 		t.Fatal(w.Code, w.Body.String())
 	}
+	t.Run("desk map reads stored card relationships", func(t *testing.T) {
+		session := call("POST", "/api/desk/lecture/l/sessions", "{}", "fixture")
+		var grant struct{ Key string }
+		if session.Code != 200 || json.Unmarshal(session.Body.Bytes(), &grant) != nil {
+			t.Fatal(session.Code, session.Body.String())
+		}
+		mapResult := call("POST", "/desk/tool/canvas_map", "{}", grant.Key)
+		var mapped struct{ Connections []library.StudyConnection }
+		if mapResult.Code != 200 || json.Unmarshal(mapResult.Body.Bytes(), &mapped) != nil ||
+			len(mapped.Connections) != 1 || mapped.Connections[0] != link {
+			t.Fatal("card relationship was lost", mapResult.Code, mapResult.Body.String())
+		}
+	})
 	q, _ := json.Marshal(library.StudyContextRequest{Revision: 1, Objects: []string{imported.Objects[0].ID}, Selection: library.StudySelection{ObjectID: imported.Objects[0].ID, Start: 8, End: 13}})
 	if w = call("POST", p+"/context", string(q), "wrong"); w.Code != 401 {
 		t.Fatal("context auth", w.Code)

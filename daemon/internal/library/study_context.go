@@ -49,10 +49,12 @@ type StudyBlock struct {
 	Answer   string     `json:"answer,omitempty"`
 }
 type StudyConnection struct {
-	ID    string `json:"id"`
-	From  string `json:"from"`
-	To    string `json:"to"`
-	Label string `json:"label"`
+	ID       string `json:"id"`
+	From     string `json:"from"`
+	To       string `json:"to"`
+	Label    string `json:"label"`
+	FromEdge string `json:"from_edge,omitempty"`
+	ToEdge   string `json:"to_edge,omitempty"`
 }
 type StudySelection struct {
 	ObjectID  string    `json:"object_id"`

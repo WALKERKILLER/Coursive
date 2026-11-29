@@ -8357,9 +8357,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get studyRestoreUpright => '恢复正向';
 
   @override
-  String get studyAngleSnapping => '角度吸附';
-
-  @override
   String get modelsReviewGuidance => '复习讲义写法';
 
   @override
