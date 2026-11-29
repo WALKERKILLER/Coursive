@@ -224,17 +224,71 @@ func CoursewareInfo(a store.Asset) CoursewareMeta {
 func (l *Library) SetParse(ctx context.Context, a store.Asset, p *ParseInfo) error {
 	l.mirrorMu.Lock()
 	defer l.mirrorMu.Unlock()
+	return l.setParse(ctx, a, p)
+}
+
+func (l *Library) setParse(ctx context.Context, a store.Asset, p *ParseInfo) error {
 	current, err := l.coursewareAt(ctx, a.LectureID, a.Path)
 	if err != nil {
 		return err
 	}
-	m := CoursewareInfo(current)
-	m.Parse = p
-	current.Meta, _ = json.Marshal(m)
-	if err := l.Store.PutAsset(ctx, current); err != nil {
+	var metadata map[string]json.RawMessage
+	if err := json.Unmarshal(current.Meta, &metadata); err != nil || metadata == nil {
+		return ErrStudyInvalid
+	}
+	if p == nil {
+		delete(metadata, "parse")
+	} else {
+		metadata["parse"], err = json.Marshal(p)
+		if err != nil {
+			return err
+		}
+	}
+	updated := current
+	updated.Meta, err = json.Marshal(metadata)
+	if err != nil {
 		return err
 	}
-	return l.WriteLectureJSON(ctx, a.LectureID)
+	lec, err := l.Store.Lecture(ctx, current.LectureID)
+	if err != nil {
+		return err
+	}
+	course, err := l.Store.Course(ctx, lec.CourseID)
+	if err != nil {
+		return err
+	}
+	root, err := os.OpenRoot(l.Root)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	if !hasCleanCoursePath(course, lec.Dir) || !strings.HasPrefix(current.Path, lec.Dir+"/courseware/") {
+		return ErrStudyInvalid
+	}
+	rel := lec.Dir + "/lecture.json"
+	if _, err := root.Lstat(rel); errors.Is(err, os.ErrNotExist) {
+		// A missing projection can be rebuilt from the still-current index.
+		if err := checkedStudyDir(root, lec.Dir, false); err != nil {
+			return err
+		}
+		if err := l.WriteLectureJSON(ctx, lec.ID); err != nil {
+			return err
+		}
+	} else if err != nil {
+		return err
+	}
+	changes := []store.CourseAssetChange{{Before: &current, After: &updated}}
+	manifests, err := l.courseFileManifests(ctx, root, course, []string{lec.ID}, changes)
+	if err != nil {
+		return err
+	}
+	manifest := manifests[0]
+	mirror := l.beginMirror()
+	err = l.Store.CommitCourseFiles(ctx, mirror.token(), changes, nil, func() error {
+		return mirror.replaceRooted(root, manifest.path, manifest.before, manifest.after)
+	})
+	mirror.finish(ctx, err)
+	return err
 }
 
 // RemoveCourseware deletes one courseware file and its parsed output.

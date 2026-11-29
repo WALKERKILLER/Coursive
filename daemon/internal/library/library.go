@@ -431,6 +431,10 @@ func (l *Library) RemoveAsset(ctx context.Context, lectureID, kind string) (int6
 	if kind == "transcript" {
 		return l.removeTranscript(ctx, lectureID)
 	}
+	if kind == "parse" {
+		l.mirrorMu.Lock()
+		defer l.mirrorMu.Unlock()
+	}
 	lec, err := l.Store.Lecture(ctx, lectureID)
 	if err != nil {
 		return 0, err
@@ -444,9 +448,15 @@ func (l *Library) RemoveAsset(ctx context.Context, lectureID, kind string) (int6
 		// Parsing results live beside the courseware they came from.
 		for _, a := range assets {
 			if a.Kind == "courseware" {
-				freed += l.DiskUsage(ParsedDir(a.Path))
-				os.RemoveAll(l.Abs(ParsedDir(a.Path)))
-				l.SetParse(ctx, a, nil)
+				if err := l.setParse(ctx, a, nil); err != nil {
+					return freed, err
+				}
+				dir := ParsedDir(a.Path)
+				size := l.DiskUsage(dir)
+				if err := os.RemoveAll(l.Abs(dir)); err != nil {
+					return freed, err
+				}
+				freed += size
 			}
 		}
 		return freed, nil

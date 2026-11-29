@@ -46,8 +46,8 @@ type Manager struct {
 	Eng    *dl.Engine
 	ASR    *asr.Pool
 	Bus    *events.Bus
-	// MinerU parses uploaded courseware; set before Run.
-	MinerU *mineru.Service
+	// ParseCourseware produces Markdown and images from an uploaded document.
+	ParseCourseware func(ctx context.Context, file, out string, progress mineru.Progress) (pages int, mode string, err error)
 
 	cfg     atomic.Pointer[Config]
 	mu      sync.Mutex
@@ -586,7 +586,7 @@ func (m *Manager) runCourseware(ctx context.Context, j store.Job, p progressFn) 
 // runParse converts the lecture's unparsed courseware with MinerU, one file
 // at a time; a failing file does not stop the others.
 func (m *Manager) runParse(ctx context.Context, j store.Job, p progressFn) error {
-	if m.MinerU == nil {
+	if m.ParseCourseware == nil {
 		return errors.New("课件解析不可用")
 	}
 	all, err := m.Lib.Courseware(ctx, j.LectureID)
@@ -605,7 +605,7 @@ func (m *Manager) runParse(ctx context.Context, j store.Job, p progressFn) error
 	var failed []string
 	for i, a := range todo {
 		name := library.CoursewareInfo(a).Name
-		pages, mode, err := m.MinerU.Parse(ctx, m.Lib.Abs(a.Path), m.Lib.Abs(library.ParsedDir(a.Path)), func(stage string, frac float64) {
+		pages, mode, err := m.ParseCourseware(ctx, m.Lib.Abs(a.Path), m.Lib.Abs(library.ParsedDir(a.Path)), func(stage string, frac float64) {
 			p(func(j *store.Job) {
 				j.Stage = name + " · " + stage
 				j.Progress = (float64(i) + min(frac, 1)) / float64(len(todo))
@@ -619,7 +619,13 @@ func (m *Manager) runParse(ctx context.Context, j store.Job, p progressFn) error
 			info = &library.ParseInfo{State: "failed", Mode: mode, Error: err.Error(), At: time.Now().Unix()}
 			failed = append(failed, name+"："+err.Error())
 		}
-		m.Lib.SetParse(ctx, a, info)
+		if err := m.Lib.SetParse(ctx, a, info); err != nil {
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			failed = append(failed, name+" 保存解析状态失败，"+err.Error())
+			continue
+		}
 		m.Bus.Publish("lecture_changed", map[string]string{"lecture_id": j.LectureID, "course_id": j.CourseID})
 	}
 	if len(failed) > 0 {
