@@ -18,7 +18,8 @@ test('scope exposes only reads and rejects every former canvas write tool',async
   await assert.rejects(scope.execute(name,{kind:'note',title:'x',blocks,source_ids:['pdf-selection'],object_id:'generated',from:'pdf',to:'generated',label:'x'}),/未授权/);
  }
  await assert.rejects(scope.execute('read_document_selection',{source_id:'unselected-secret'}),/上下文/);
- assert.deepEqual(scope.operations,[]);
+ const result=await scope.execute('get_canvas_context');
+ assert.deepEqual(JSON.parse(result.content[0].text).editable_ids,[]);
 });
 test('unavailable visual input never grants citation credit',async()=>{
  const scope=new CanvasToolScope(context());await scope.execute('inspect_canvas_region',{source_id:'ink'});
@@ -65,7 +66,9 @@ test('tool loop keeps answers in chat and rejects hallucinated write calls',asyn
  }}};
  const runner=new CanvasRunner(pipeline,{call:async(...args)=>{requests.push(args);return context();}});
  const start=await runner.start({lecture_id:'L',question:'结合老师讲解解释选区',selection:{revision:7}});
- const r=await settled(runner,start.id);assert.equal(r.state,'done');assert.equal(r.operations.length,0);
+ const r=await settled(runner,start.id);assert.equal(r.state,'done');
+ const wire=JSON.parse(JSON.stringify(r));
+ assert.deepEqual(wire.operations,[]);assert.deepEqual(wire.editable_ids,[]);
  assert.equal(requests.length,1);assert.equal(requests[0][0],'POST');assert(requests[0][1].endsWith('/context'));
  assert.equal(r.sources[0].page,3);assert.deepEqual(r.sources.map(s=>s.id),['pdf-selection','video-window']);assert.match(r.answer,/对话/);
 });

@@ -49,4 +49,54 @@ void main() {
       ]);
     },
   );
+
+  test(
+    'legacy generated cards and receipts survive a normal edit and undo',
+    () {
+      final fixture = File('../docs/specs/fixtures/canvas-schema.json');
+      final payload = jsonDecode(fixture.readAsStringSync()) as Map;
+      payload['applied_runs'] = ['legacy-run'];
+      (payload['objects'] as List).add({
+        'id': 'legacy-practice',
+        'type': 'practice',
+        'layer': 'main',
+        'x': 30,
+        'y': 520,
+        'w': 360,
+        'h': 180,
+        'title': '复习题',
+        'generation': 'legacy-run',
+        'blocks': [
+          {'type': 'exercise', 'text': '问题', 'answer': '答案与解释'},
+        ],
+        'responses': {'0': '学生原答'},
+        'sources': [
+          {
+            'id': 'legacy-source',
+            'kind': 'pdf',
+            'object_id': 'slide',
+            'page': 3,
+          },
+        ],
+      });
+      final document = StudyDocument.fromJson(payload);
+      addTearDown(document.dispose);
+      document.checkpoint();
+      document.cards.last.title = '复习题 · 修改后';
+      document.changed();
+      document.undo();
+      expect(document.cards.last.title, '复习题');
+      document.redo();
+
+      final saved = document.json(includeView: false);
+      expect(saved['applied_runs'], ['legacy-run']);
+      final reopened = StudyDocument.fromJson(saved);
+      addTearDown(reopened.dispose);
+      final card = reopened.cards.last;
+      expect(card.title, '复习题 · 修改后');
+      expect(card.blocks.single.answer, '答案与解释');
+      expect(card.responses, {'0': '学生原答'});
+      expect(card.sources.single.page, 3);
+    },
+  );
 }

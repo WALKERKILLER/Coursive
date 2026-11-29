@@ -31,7 +31,7 @@ Implement explicit references and lecture-local conversations, shared three-bar 
 
 ## Verification
 
-Exercise public authenticated routes, course and conversation isolation, CAS, byte-identical originals and upgrade backups, actual PDFKit page/text extraction, per-page ink, scope removal, batch replay and undo, independent conversation recovery, tool cancellation, native builds and source manifests. Real-provider reasoning and physical-device frame measurements are separate acceptance requirements and cannot be inferred from protocol tests or signature checks.
+Exercise public authenticated routes, course and conversation isolation, CAS, byte-identical originals and upgrade backups, actual PDFKit page and text extraction, per-page ink, scope removal, historical results staying read-only, user-pinned cards and undo, independent conversation recovery, tool cancellation, native builds and source manifests. Real-provider reasoning and physical-device frame measurements require separate acceptance evidence.
 
 ## Evidence
 

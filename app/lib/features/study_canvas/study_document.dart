@@ -1,5 +1,4 @@
 import 'dart:collection';
-import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:ui';
 
@@ -166,15 +165,6 @@ class StudyCard {
   bool get handout => type == 'practice' && pinnedAnswer;
   bool get generated =>
       const {'note', 'explanation', 'knowledge', 'practice'}.contains(type);
-  String get contentStamp => jsonEncode({
-    "type": type,
-    "text": text,
-    "path": path,
-    "source": source,
-    "page": page,
-    "blocks": blocks.map((b) => b.json()).toList(),
-    "responses": responses,
-  });
   String get contentText {
     final value = generated ? blocks.map((b) => b.plainText).join('\n') : text;
     final keys = responses.keys.toList()..sort();
@@ -526,8 +516,7 @@ void paintInk(
 
 class _StudySnapshot {
   _StudySnapshot(StudyDocument d)
-    : appliedRuns = Set.of(d.appliedRuns),
-      layers = d.layers.map((a) => a.copy()).toList(),
+    : layers = d.layers.map((a) => a.copy()).toList(),
       cards = d.cards.map((a) => a.copy()).toList(),
       connections = [
         for (final link in d.connections)
@@ -535,7 +524,6 @@ class _StudySnapshot {
       ],
       strokes = d._ink.snapshot(),
       pluginObjects = List.of(d.pluginObjects);
-  final Set<String> appliedRuns;
   final List<StudyLayer> layers;
   final List<StudyCard> cards;
   final List<StudyStroke> strokes;
@@ -552,7 +540,8 @@ class StudyDocument extends ChangeNotifier {
   /// every change to [pluginObjects], undo and redo included, and is not saved.
   int pluginRevision = 0;
   String baseHash = "";
-  Set<String> appliedRuns = {};
+  // Historical receipts survive saves but do not participate in canvas edits.
+  Set<String> _legacyAppliedRuns = const {};
   Offset _savedCamera = const Offset(40, 70);
   // A soft keyboard briefly reveals the focused composer on this device.
   double keyboardLift = 0;
@@ -631,7 +620,9 @@ class StudyDocument extends ChangeNotifier {
     d.formatVersion = math.max(3, version);
     d.revision = (m['revision'] as num).toInt();
     d.baseHash = m['base_hash'] as String? ?? '';
-    d.appliedRuns = (m['applied_runs'] as List? ?? []).cast<String>().toSet();
+    d._legacyAppliedRuns = Set.unmodifiable(
+      (m['applied_runs'] as List? ?? []).cast<String>(),
+    );
     if (m['camera'] case final Map c) {
       d.camera = Offset(_n(c['x']), _n(c['y']));
       d.zoom = _n(c['z'], 1).clamp(.05, 8);
@@ -689,7 +680,8 @@ class StudyDocument extends ChangeNotifier {
     ),
     'revision': revision,
     if (baseHash.isNotEmpty) 'base_hash': baseHash,
-    'applied_runs': appliedRuns.toList(),
+    if (_legacyAppliedRuns.isNotEmpty)
+      'applied_runs': _legacyAppliedRuns.toList(),
     if (includeView)
       'camera': {'x': _savedCamera.dx, 'y': _savedCamera.dy, 'z': zoom},
     'layers': layers.map((a) => a.json()).toList(),
@@ -731,7 +723,6 @@ class StudyDocument extends ChangeNotifier {
   }
 
   void _restore(_StudySnapshot s) {
-    appliedRuns = Set.of(s.appliedRuns);
     layers = s.layers.map((a) => a.copy()).toList();
     cards = s.cards.map((a) => a.copy()).toList();
     strokes = s.strokes;
@@ -830,167 +821,6 @@ class StudyDocument extends ChangeNotifier {
     connections.removeWhere((c) => c.from == id || c.to == id);
     pluginRevision++;
     changed();
-  }
-
-  /// Validate every staged operation before creating one undo entry.
-  List<String> applyAgentBatch(
-    Map result,
-    int expectedEdit,
-    Rect viewport, {
-    bool allowUpdates = false,
-    Map<String, String>? expectedContents,
-  }) {
-    if (appliedRuns.contains('${result['id']}')) return [];
-    if (expectedContents != null) {
-      for (final entry in expectedContents.entries) {
-        if (entry.key.startsWith('ink/')) {
-          final stroke = strokes
-              .where((s) => s.id == entry.key.substring(4))
-              .firstOrNull;
-          if (stroke == null || jsonEncode(stroke.json()) != entry.value)
-            throw const FormatException('引用的笔迹已改变，请重新生成');
-          continue;
-        }
-        final card = cards.where((c) => c.id == entry.key).firstOrNull;
-        if (card == null || card.contentStamp != entry.value)
-          throw const FormatException("引用资料或待修改内容已改变，请重新生成");
-      }
-    }
-    if (expectedContents == null && edit != expectedEdit)
-      throw const FormatException('画布在生成期间已改变，请重新生成以免覆盖你的编辑');
-    if (!editable(activeLayer)) throw const FormatException('请先选择可编辑图层');
-    final ops = result['operations'] as List;
-    if (ops.length > 20) throw const FormatException('单次最多 20 个画布操作');
-    final anchors = {
-      for (final a in result['sources'] as List)
-        '${a['id']}': StudyAnchor.fromJson(a as Map),
-    };
-    final allowedEdits = (result['editable_ids'] as List? ?? [])
-        .cast<String>()
-        .toSet();
-    final next = cards.map((c) => c.copy()).toList();
-    final links = connections
-        .map((c) => StudyConnection.fromJson(c.json()))
-        .toList();
-    final created = <String>[];
-    List<StudyAnchor> citations(Map op) => [
-      for (final id in op['source_ids'] as List? ?? [])
-        anchors['$id'] ?? (throw const FormatException('生成物引用了本次没有提供的来源')),
-    ];
-    List<StudyBlock> blocks(Map op) {
-      final values = op['blocks'] as List? ?? [];
-      if (values.isEmpty || values.length > 32)
-        throw const FormatException('卡片内容结构无效');
-      final out = [for (final v in values) StudyBlock.fromJson(v as Map)];
-      for (final b in out) {
-        if (!const {
-              'heading',
-              'paragraph',
-              'list',
-              'steps',
-              'table',
-              'code',
-              'math',
-              'exercise',
-            }.contains(b.type) ||
-            b.plainText.length > 12000 ||
-            b.items.length > 30 ||
-            b.rows.length > 30 ||
-            b.columns.length > 8 ||
-            (b.type == 'table' &&
-                (b.columns.isEmpty ||
-                    b.rows.any((r) => r.length != b.columns.length)))) {
-          throw const FormatException('卡片内容超过限制或结构无效');
-        }
-      }
-      return out;
-    }
-
-    Rect place() {
-      for (var i = 0; i < 150; i++) {
-        final p =
-            viewport.topLeft +
-            Offset(30 + (i % 3) * 560.0, 30 + (i ~/ 3) * 480.0);
-        final r = Rect.fromLTWH(p.dx, p.dy, 520, 440);
-        if (!next.any(
-          (c) => visible(c.layer) && c.rect.inflate(16).overlaps(r),
-        ))
-          return r;
-      }
-      throw const FormatException('附近空间不足，请移动到画布空白处重试');
-    }
-
-    for (final raw in ops) {
-      final op = raw as Map, kind = op['op'];
-      if (kind == 'create') {
-        final id = '${op['id']}',
-            title = '${op['title']}',
-            type = '${op['kind']}';
-        if (next.any((c) => c.id == id) ||
-            !const {
-              'note',
-              'explanation',
-              'knowledge',
-              'practice',
-            }.contains(type) ||
-            title.length > 240)
-          throw const FormatException('生成卡片标识或类型无效');
-        next.add(
-          StudyCard(
-            id: id,
-            type: type,
-            layer: activeLayer,
-            rect: place(),
-            title: title,
-            blocks: blocks(op),
-            sources: citations(op),
-            generation: '${result['id']}',
-          ),
-        );
-        created.add(id);
-      } else if (kind == 'update') {
-        if (!allowUpdates) throw const FormatException('修改已有卡片前需要确认预览');
-        final c = next.where((c) => c.id == op['object_id']).firstOrNull;
-        if (c == null ||
-            !c.generated ||
-            !editable(c.layer) ||
-            !allowedEdits.contains(c.id))
-          throw const FormatException('只能修改本次选中的可编辑知识卡片');
-        final title = '${op['title']}';
-        if (title.length > 240) throw const FormatException('标题过长');
-        final cited = citations(op)
-            .expand((a) => a.objectId == c.id ? c.sources : [a])
-            .toList();
-        c
-          ..title = title
-          ..blocks = blocks(op)
-          ..responses = {}
-          ..sources = cited;
-      } else if (kind == 'connect') {
-        final from = '${op['from']}',
-            to = '${op['to']}',
-            label = '${op['label']}';
-        if (from == to ||
-            !next.any((c) => c.id == from && editable(c.layer)) ||
-            !next.any((c) => c.id == to && editable(c.layer)) ||
-            label.length > 240)
-          throw const FormatException('关联对象或标签无效');
-        links.add(StudyConnection('${op['id']}', from, to, label));
-      } else if (kind != 'focus') {
-        throw const FormatException('未知画布操作');
-      }
-    }
-    if (next.length > 2000 || links.length > 4000)
-      throw const FormatException('画布对象数量超过限制');
-    if (ops.any((o) => o['op'] != 'focus')) {
-      checkpoint();
-      appliedRuns.add('${result['id']}');
-      if (appliedRuns.length > 256) appliedRuns.remove(appliedRuns.first);
-      cards = next;
-      connections = links;
-      changed();
-    }
-    return created;
   }
 
   void transformCards(Set<String> ids, Rect from, Rect to) {
