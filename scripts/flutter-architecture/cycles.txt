@@ -14,7 +14,6 @@ features/assistant/bot_ops.dart -> features/activity/activity_page.dart
 features/assistant/bot_ops.dart -> features/courses/course_page.dart
 features/assistant/bot_ops.dart -> features/library/note_reader.dart
 features/assistant/bot_ops.dart -> features/player/player_page.dart
-features/assistant/bot_ops.dart -> features/sources/sources_page.dart
 features/courses/course_page.dart -> features/assistant/assistant_panel.dart
 features/courses/course_page.dart -> features/library/notebooks.dart
 features/courses/course_page.dart -> features/player/player_page.dart
@@ -39,17 +38,12 @@ features/plugins/plugin_views.dart -> features/library/note_reader.dart
 features/plugins/plugin_views.dart -> features/practice/quiz.dart
 features/plugins/plugins_page.dart -> features/plugins/plugin_views.dart
 features/plugins/plugins_page.dart -> features/practice/quiz.dart
-features/plugins/plugins_page.dart -> features/sources/source_market.dart
-features/plugins/plugins_page.dart -> features/sources/sources_page.dart
 features/practice/practice_page.dart -> features/library/note_reader.dart
 features/practice/practice_page.dart -> features/practice/quiz.dart
 features/practice/quiz.dart -> features/assistant/assistant_panel.dart
 features/practice/quiz.dart -> features/practice/practice_page.dart
 features/schedule/schedule_widgets.dart -> features/player/player_page.dart
 features/schedule/schedule_widgets.dart -> features/plugins/plugin_views.dart
-features/sources/source_market.dart -> features/plugins/plugins_page.dart
-features/sources/source_market.dart -> features/sources/sources_page.dart
-features/sources/sources_page.dart -> features/plugins/plugins_page.dart
 features/study_canvas/study_canvas.dart -> features/library/note_reader.dart
 features/study_canvas/study_canvas.dart -> features/player/player_page.dart
 features/study_canvas/study_canvas.dart -> features/practice/quiz.dart

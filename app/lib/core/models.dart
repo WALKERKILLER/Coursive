@@ -16,7 +16,7 @@ class SourcePlugin {
   String get title => _s(j['title']);
   String get summary => _s(j['summary']);
 
-  /// A Material Symbols name or an image data: URL; see [pluginIconImage].
+  /// A Material Symbols name or an image data URL.
   String get icon => _s(j['icon']);
   String get version => _s(j['version']);
   bool get enabled => _b(j['enabled']);

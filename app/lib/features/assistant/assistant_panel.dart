@@ -16,6 +16,7 @@ import '../../theme/tokens.dart';
 import '../../widgets/reading_selection_menu.dart';
 import '../../widgets/horizontal_scroller.dart';
 import '../../widgets/loading.dart';
+import '../../widgets/plugin_glyph.dart';
 import '../../widgets/states.dart';
 import '../../widgets/user_avatar.dart';
 import '../courses/course_page.dart';

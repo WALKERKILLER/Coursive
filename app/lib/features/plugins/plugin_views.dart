@@ -9,6 +9,7 @@ import '../../core/api.dart';
 import '../../core/plugins.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/coursive_markdown.dart';
+import '../../widgets/plugin_glyph.dart';
 import '../../widgets/states.dart';
 import '../library/note_reader.dart' show openRef;
 import '../practice/quiz.dart' show askInSheet;
