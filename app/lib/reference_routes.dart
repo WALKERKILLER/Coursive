@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 
 import 'l10n/l10n.dart';
-import 'widgets/coursive_markdown.dart';
+import 'core/study_reference.dart';
+import 'widgets/coursive_markdown.dart' show openLibraryFile;
 import 'features/player/player_page.dart';
 import 'features/library/note_reader.dart';
 import 'features/library/notebooks.dart' show openNotebook;

@@ -14,6 +14,7 @@ import '../../core/format.dart';
 import '../../core/models.dart';
 import '../../core/reference_navigation.dart';
 import '../../theme/tokens.dart';
+import '../../core/study_reference.dart';
 import '../../widgets/coursive_markdown.dart';
 import '../../widgets/md_reader.dart';
 import '../../widgets/report_screen.dart';

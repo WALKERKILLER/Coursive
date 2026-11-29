@@ -7,7 +7,7 @@ import 'package:window_manager/window_manager.dart';
 import 'shell_navigation.dart';
 import '../features/player/player_page.dart';
 import 'reference_navigation.dart';
-import '../widgets/coursive_markdown.dart';
+import 'study_reference.dart';
 
 /// Receives `coursive-app://` links that the operating system hands to the app
 /// (the Linux runner and the Android activity, over the `coursive/links`
@@ -51,18 +51,19 @@ class DeepLinks {
     final links = List.of(_pending);
     _pending.clear();
     for (final uri in links) {
-      if (uri.host == 'canvas' || uri.host == 'notebook' || uri.host == 'note') {
-        final ref = CoursiveRef.parse(uri.toString());
-        if (ref != null) openRef(context, ref);
+      if (!const {'canvas', 'notebook', 'note', 'lecture'}.contains(uri.host)) {
         continue;
       }
-      if (uri.host != 'lecture' || uri.pathSegments.isEmpty) continue;
-      final id = uri.pathSegments.first;
-      final t = int.tryParse(uri.queryParameters['t'] ?? '');
-      if (t != null) {
-        openRef(context, TimeRef(id, t));
-      } else {
-        Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => PlayerPage(lectureId: id, startInCanvas: true)));
+      final ref = CoursiveRef.fromUri(uri);
+      if (ref is TimeRef) {
+        // A system lecture link seeks playback even if it carries an excerpt.
+        openRef(context, TimeRef(ref.lectureId, ref.seconds));
+      } else if (ref is LectureRef) {
+        Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(
+          builder: (_) => PlayerPage(lectureId: ref.lectureId, startInCanvas: true),
+        ));
+      } else if (ref != null) {
+        openRef(context, ref);
       }
     }
     if (links.isNotEmpty && (Platform.isLinux || Platform.isWindows || Platform.isMacOS)) {

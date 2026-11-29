@@ -11,6 +11,7 @@ import '../../core/app_state.dart';
 import '../../core/models.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/states.dart';
+import '../../core/study_reference.dart';
 import '../../widgets/coursive_markdown.dart';
 import '../../l10n/l10n.dart';
 

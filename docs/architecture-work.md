@@ -97,4 +97,6 @@ The courseware feature owns the full-screen parsed Markdown reader and its loade
 
 Study links resolve through the [app-scoped reference dispatcher](decisions/0051-compose-study-reference-routes-at-the-app-root.md). The notes, assistant, practice, plugins, schedule, deep links and canvas share this entry point. A note in the player's sidebar still seeks its own lecture locally. The real Flutter route test opens parsed courseware from a nested navigator and checks that the root reader can seek the current player and return to the file list. The Flutter gate records 18 cyclic edges, down from 44.
 
-The reference value types still live in the Markdown renderer. Review the timestamp model and parse entry points before extracting the shared reference values. The remaining application cycle includes the shell assistant, player, courses, activity and canvas composition.
+[Study reference values](../app/lib/core/study_reference.dart) parse both URI schemes without a Flutter dependency. The Markdown renderer and system deep links use the same parser. The system handler keeps its destination allowlist and playback policy. Contract tests cover invalid and zero times, verified excerpts, encoded IDs and method-channel dispatch before and after the root is ready.
+
+The remaining application cycle includes the shell assistant, player, courses, activity and canvas composition. Review where those features construct each other's pages, starting with the player and course entrances into the assistant.

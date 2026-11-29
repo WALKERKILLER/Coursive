@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph, ScrollDirection;
 
 import '../theme/tokens.dart';
+import '../core/study_reference.dart';
 import 'coursive_markdown.dart';
 import 'reading_selection_menu.dart';
 import '../l10n/l10n.dart';

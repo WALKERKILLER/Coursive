@@ -8,7 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/api.dart';
 import '../../core/plugins.dart';
 import '../../theme/tokens.dart';
-import '../../widgets/coursive_markdown.dart';
+import '../../core/study_reference.dart' show CoursiveRef;
 import '../../widgets/plugin_glyph.dart';
 import '../../widgets/states.dart';
 import '../../core/reference_navigation.dart';

@@ -74,6 +74,7 @@ The app finds the daemon through `COURSIVE_DAEMON`, `COURSIVE_AGENT` and `COURSI
 | `agent/src/plugins.mjs` | Plugin host: manifests, install state (`plugins.json`), catalogs, loading plugins as Pi extensions, the permission-gated Coursive API, actions |
 | `agent/src/capabilities.mjs` | Capability inspector: the read-only `list_capabilities`, `inspect_service` and `inspect_slot` tools over plugin, service and slot state, with permissions, cost and readable failure reasons ([spec 0031](specs/0031-plugin-fabric-core.md)) |
 | `agent/plugins/` | Official plugins and their catalog; the [plugin author guide](../agent/plugins/README.md) |
+| `app/lib/app.dart` and `app/lib/reference_routes.dart` | Flutter root composition and [study reference dispatch](decisions/0051-compose-study-reference-routes-at-the-app-root.md) |
 | `app/lib/core` | daemon client (`api.dart`), daemon discovery and startup, the Android workspace and platform bridge (`workspace.dart`, `android_bridge.dart`, `background_work.dart`), app state, models, study-time tracker (`activity_tracker.dart`), installed plugins and their contributions (`plugins.dart`) |
 | `app/lib/features/plugins` | The plugin tab, the native view catalog, and the typed action-bridge client (`plugin_actions.dart`) |
 | `app/lib/features/study_canvas` | Canvas rendering, materials, local ink, docked controls, source selection and scoped conversation UI ([controls](drawing-controls.md)) |

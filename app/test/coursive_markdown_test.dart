@@ -5,6 +5,7 @@ import 'package:coursive/core/app_state.dart';
 import 'package:coursive/core/daemon_service.dart';
 import 'package:coursive/core/models.dart';
 import 'package:coursive/core/reference_navigation.dart';
+import 'package:coursive/core/study_reference.dart';
 import 'package:coursive/features/courseware/courseware.dart';
 import 'package:coursive/features/courseware/courseware_reader.dart';
 import 'package:coursive/reference_routes.dart';

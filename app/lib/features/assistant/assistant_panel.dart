@@ -22,6 +22,7 @@ import '../../widgets/states.dart';
 import '../../widgets/user_avatar.dart';
 import '../courses/course_page.dart';
 import '../courses/download_sheet.dart';
+import '../../core/study_reference.dart';
 import '../../widgets/coursive_markdown.dart';
 import '../library/note_reader.dart';
 import '../player/player_page.dart';

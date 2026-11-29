@@ -9,6 +9,7 @@ import 'package:val_latex_flutter/val_latex_flutter.dart';
 import '../core/app_state.dart';
 import '../core/daemon_service.dart';
 import '../core/open_path.dart';
+import '../core/study_reference.dart';
 import '../theme/tokens.dart';
 import 'states.dart';
 import 'timestamp_links.dart';
@@ -20,89 +21,6 @@ int coursiveMarkdownBodyStart(String markdown) {
   final prefix = RegExp(r'^---\r?\n(?:[^\n]*\n){0,24}?---(?:\r?\n|$)').firstMatch(markdown);
   if (prefix == null || !RegExp(r'^schema: coursive/note@1\r?$', multiLine: true).hasMatch(prefix[0]!)) return 0;
   return prefix.end;
-}
-
-/// A `coursive://` reference inside Markdown: a moment of a lecture, one of its
-/// slides, a passage of uploaded courseware, a whole lecture or a file in
-/// the course library.
-sealed class CoursiveRef {
-  const CoursiveRef();
-
-  static CoursiveRef? parse(String url) {
-    final u = Uri.tryParse(url);
-    // coursive-app:// is the same link as exported for other programs.
-    if (u == null || (u.scheme != 'coursive' && u.scheme != 'coursive-app')) return null;
-    final verified = u.queryParameters['v'] == '1';
-    final quote = verified ? u.queryParameters['q'] : null;
-    final t = TimeLink.parse(url);
-    if (t != null) return TimeRef(t.lectureId, t.seconds, quote: quote, startMs: int.tryParse(u.queryParameters['start_ms'] ?? ''), endMs: int.tryParse(u.queryParameters['end_ms'] ?? ''));
-    final seg = u.pathSegments;
-    if (u.host == 'slide' && seg.length >= 2) {
-      final idx = int.tryParse(seg[1]);
-      return idx == null ? null : SlideRef(seg[0], idx, snapshotOnly: verified, imageRevision: u.queryParameters['image_rev']);
-    }
-    if (u.host == 'courseware' && seg.isNotEmpty) {
-      return CoursewareRef(seg[0], u.queryParameters['file'] ?? '', u.queryParameters['q'] ?? '', verified: verified, page: int.tryParse(u.queryParameters['page'] ?? ''), indexRevision: u.queryParameters['index_rev']);
-    }
-    if (u.host == 'lecture' && seg.isNotEmpty) return LectureRef(seg[0]);
-    if (u.host == 'note' && seg.length == 1) return NoteRef(seg[0]);
-    if ((u.host == 'canvas' || u.host == 'notebook') && seg.length == 2 &&
-        seg.every((id) => id.isNotEmpty && id.length <= 512 && !id.contains('/'))) {
-      return CanvasRef(seg[0], seg[1], notebook: u.host == 'notebook', ink: u.queryParameters['ink'] == '1');
-    }
-    if (u.host == 'file' && seg.isNotEmpty) return FileRef(seg.join('/'));
-    return null;
-  }
-}
-
-class TimeRef extends CoursiveRef {
-  const TimeRef(this.lectureId, this.seconds, {this.quote, this.startMs, this.endMs});
-  final String? quote;
-  final int? startMs, endMs;
-  final String lectureId; // empty: the lecture in context
-  final int seconds;
-}
-
-class SlideRef extends CoursiveRef {
-  const SlideRef(this.lectureId, this.idx, {this.snapshotOnly = false, this.imageRevision});
-  final bool snapshotOnly;
-  final String? imageRevision;
-  final String lectureId;
-  final int idx;
-}
-
-class CoursewareRef extends CoursiveRef {
-  const CoursewareRef(this.lectureId, this.file, this.query, {this.verified=false, this.page, this.indexRevision});
-  final int? page;
-  final String? indexRevision;
-  final bool verified;
-  final String lectureId, file, query;
-}
-
-/// A lecture without a time: opens the player where the user left off.
-class LectureRef extends CoursiveRef {
-  const LectureRef(this.lectureId);
-  final String lectureId;
-}
-
-class NoteRef extends CoursiveRef {
-  const NoteRef(this.noteId);
-  final String noteId;
-}
-
-class CanvasRef extends CoursiveRef {
-  const CanvasRef(this.lectureId, this.cardId, {this.notebook = false, this.ink = false});
-  final String lectureId, cardId;
-  final bool notebook, ink;
-  String get targetId => ink ? 'ink/$cardId' : cardId;
-  Uri get external => Uri(scheme:'coursive-app', host:notebook ? 'notebook' : 'canvas',
-      pathSegments:[lectureId,cardId], queryParameters:ink ? {'ink':'1'} : null);
-}
-
-/// A file in the course library, by its library-relative path.
-class FileRef extends CoursiveRef {
-  const FileRef(this.path);
-  final String path;
 }
 
 const _evidenceScheme = 'coursive-evidence:';

@@ -11,7 +11,7 @@ import '../../core/app_state.dart';
 import '../../core/models.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/tokens.dart';
-import '../../widgets/coursive_markdown.dart';
+import '../../core/study_reference.dart' show CoursiveRef;
 import '../../widgets/md_reader.dart';
 import '../../widgets/states.dart';
 

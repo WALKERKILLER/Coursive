@@ -31,6 +31,7 @@ import '../../core/plugins.dart';
 import '../../core/ui_slots.dart';
 import '../../theme/glass.dart';
 import '../../theme/tokens.dart';
+import '../../core/study_reference.dart';
 import '../../widgets/coursive_markdown.dart';
 import '../../widgets/md_reader.dart' show MdReaderController;
 import '../../widgets/pickers.dart';

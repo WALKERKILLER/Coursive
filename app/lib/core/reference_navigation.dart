@@ -1,7 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:provider/provider.dart';
 
-import '../widgets/coursive_markdown.dart' show CoursiveRef, TimeRef;
+import 'study_reference.dart' show CoursiveRef, TimeRef;
 
 typedef OpenReference = void Function(
   BuildContext context,

@@ -9,6 +9,7 @@ import '../../core/app_state.dart';
 import '../../theme/prefs.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/heatmap.dart' show fmtMinutes;
+import '../../core/study_reference.dart';
 import '../../widgets/coursive_markdown.dart';
 import '../../widgets/states.dart';
 import '../../core/reference_navigation.dart';
