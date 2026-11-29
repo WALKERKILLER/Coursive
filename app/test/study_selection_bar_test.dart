@@ -4,9 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../lib/features/study_canvas/study_document.dart';
-import '../lib/l10n/l10n.dart';
-import 'study_canvas_ui_test.dart' as fixture;
+import 'package:coursive/features/study_canvas/study_document.dart';
+import 'package:coursive/l10n/l10n.dart';
+import 'support/study_canvas.dart' as fixture;
 
 Future<void> lasso(WidgetTester t, Rect rect, {bool tool = true}) async {
   if (tool) {

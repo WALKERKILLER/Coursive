@@ -4,7 +4,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'study_canvas_ui_test.dart' as fixture;
+import 'support/study_canvas.dart' as fixture;
 import 'study_quick_question_test.dart' show SelectionApi, document;
 import 'study_selection_tools_test.dart' show settleAsync;
 import 'study_handwriting_test.dart' show stroke;

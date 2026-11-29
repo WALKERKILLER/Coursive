@@ -4,13 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
-import '../lib/core/reference_navigation.dart';
-import '../lib/features/player/playback_focus.dart';
-import '../lib/features/player/recording_page_builder.dart';
-import '../lib/features/study_canvas/study_canvas.dart';
-import '../lib/features/study_canvas/study_document.dart';
-import '../lib/reference_routes.dart';
-import 'study_canvas_ui_test.dart' show FixtureApi, FixturePlayer, open;
+import 'package:coursive/core/reference_navigation.dart';
+import 'package:coursive/features/player/playback_focus.dart';
+import 'package:coursive/features/player/recording_page_builder.dart';
+import 'package:coursive/features/study_canvas/study_canvas.dart';
+import 'package:coursive/features/study_canvas/study_document.dart';
+import 'package:coursive/reference_routes.dart';
+import 'support/study_canvas.dart' show FixtureApi, FixturePlayer, open;
 
 typedef _Request = ({String lectureId, int? startMs, int ticket});
 

@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
-import '../lib/features/settings/models_page.dart';
-import '../lib/features/assistant/assistant_controller.dart';
-import '../lib/core/app_state.dart';
+import 'package:coursive/features/settings/models_page.dart';
+import 'package:coursive/features/assistant/assistant_controller.dart';
+import 'package:coursive/core/app_state.dart';
 
-import 'study_canvas_ui_test.dart' as canvas;
+import 'support/study_canvas.dart' as canvas;
 
-import '../lib/features/study_canvas/study_document.dart';
+import 'package:coursive/features/study_canvas/study_document.dart';
 
 import 'assistant_preferences_test.dart' show FakeApi, FakeApp;
 

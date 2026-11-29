@@ -3,9 +3,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../lib/core/api.dart';
-import '../lib/features/study_canvas/study_document.dart';
-import 'study_canvas_ui_test.dart' as fixture;
+import 'package:coursive/core/api.dart';
+import 'package:coursive/features/study_canvas/study_document.dart';
+import 'support/study_canvas.dart' as fixture;
 
 class SaveApi extends fixture.FixtureApi {
   SaveApi() : super(StudyDocument().json());

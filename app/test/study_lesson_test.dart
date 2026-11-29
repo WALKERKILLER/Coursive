@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../lib/features/study_canvas/study_document.dart';
-import 'study_canvas_ui_test.dart' as fixture;
-import '../lib/widgets/md_reader.dart';
+import 'package:coursive/features/study_canvas/study_document.dart';
+import 'support/study_canvas.dart' as fixture;
+import 'package:coursive/widgets/md_reader.dart';
 
 class _LessonApi extends fixture.FixtureApi {
   _LessonApi() : super(StudyDocument().json());

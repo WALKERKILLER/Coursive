@@ -3,7 +3,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:val_latex_flutter/val_latex_flutter.dart';
 
-import '../lib/features/study_canvas/outline_document.dart';
+import 'package:coursive/features/study_canvas/outline_document.dart';
 import 'study_grounded_answers_test.dart' as grounded;
 import 'study_outline_review_test.dart' as review;
 

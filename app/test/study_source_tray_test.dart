@@ -3,9 +3,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../lib/features/study_canvas/reading_glow.dart';
-import '../lib/features/study_canvas/study_document.dart';
-import 'study_canvas_ui_test.dart' as fixture;
+import 'package:coursive/features/study_canvas/reading_glow.dart';
+import 'package:coursive/features/study_canvas/study_document.dart';
+import 'support/study_canvas.dart' as fixture;
 import 'study_grounded_answers_test.dart' as grounded;
 
 StudyDocument canvas(int n) => grounded.canvas()

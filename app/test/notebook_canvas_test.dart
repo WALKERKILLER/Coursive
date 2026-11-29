@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
-import '../lib/features/player/pdf_dock.dart';
+import 'package:coursive/features/player/pdf_dock.dart';
 import 'pdf_dock_test.dart' show TestPDF;
 
 import 'dart:ui' show PointerDeviceKind;
@@ -10,12 +10,12 @@ import 'dart:ui' show PointerDeviceKind;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../lib/features/study_canvas/study_canvas.dart';
-import '../lib/features/study_canvas/study_document.dart';
-import '../lib/features/study_canvas/study_canvas_surface.dart';
-import '../lib/theme/prefs.dart';
-import '../lib/theme/theme.dart';
-import 'study_canvas_ui_test.dart' show FixtureApi;
+import 'package:coursive/features/study_canvas/study_canvas.dart';
+import 'package:coursive/features/study_canvas/study_document.dart';
+import 'package:coursive/features/study_canvas/study_canvas_surface.dart';
+import 'package:coursive/theme/prefs.dart';
+import 'package:coursive/theme/theme.dart';
+import 'support/study_canvas.dart' show FixtureApi;
 
 const bookId = '0123456789abcdef0123456789abcdef';
 const assetDir = 'notebooks/$bookId/study-assets/abc';

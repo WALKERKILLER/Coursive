@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../lib/core/models.dart';
-import '../lib/features/player/pdf_dock.dart';
-import '../lib/features/study_canvas/study_canvas.dart';
-import '../lib/features/study_canvas/study_document.dart';
-import '../lib/widgets/coursive_markdown.dart';
-import 'study_canvas_ui_test.dart' as fixture;
+import 'package:coursive/core/models.dart';
+import 'package:coursive/features/player/pdf_dock.dart';
+import 'package:coursive/features/study_canvas/study_canvas.dart';
+import 'package:coursive/features/study_canvas/study_document.dart';
+import 'package:coursive/widgets/coursive_markdown.dart';
+import 'support/study_canvas.dart' as fixture;
 import 'study_handwriting_test.dart' show sheet, close;
 
 void main() {

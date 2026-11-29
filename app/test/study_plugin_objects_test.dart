@@ -2,19 +2,19 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
-import '../lib/core/app_state.dart';
-import '../lib/core/daemon_service.dart';
-import '../lib/core/plugins.dart';
-import '../lib/core/ui_slots.dart';
-import '../lib/features/plugins/plugin_actions.dart';
-import '../lib/features/plugins/plugin_contributions.dart';
-import '../lib/features/study_canvas/study_document.dart';
+import 'package:coursive/core/app_state.dart';
+import 'package:coursive/core/daemon_service.dart';
+import 'package:coursive/core/plugins.dart';
+import 'package:coursive/core/ui_slots.dart';
+import 'package:coursive/features/plugins/plugin_actions.dart';
+import 'package:coursive/features/plugins/plugin_contributions.dart';
+import 'package:coursive/features/study_canvas/study_document.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
-import 'study_canvas_ui_test.dart' as fixture;
+import 'support/study_canvas.dart' as fixture;
 import 'study_handwriting_test.dart' show sheet, close;
 
 /// The shared canvas-object cases the daemon validates too

@@ -3,17 +3,17 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 
-import '../lib/core/api.dart';
+import 'package:coursive/core/api.dart';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../lib/features/study_canvas/study_canvas.dart';
-import '../lib/features/study_canvas/study_canvas_surface.dart';
-import '../lib/features/study_canvas/study_document.dart';
-import '../lib/theme/prefs.dart';
-import '../lib/theme/theme.dart';
-import 'study_canvas_ui_test.dart' show FixtureApi;
+import 'package:coursive/features/study_canvas/study_canvas.dart';
+import 'package:coursive/features/study_canvas/study_canvas_surface.dart';
+import 'package:coursive/features/study_canvas/study_document.dart';
+import 'package:coursive/theme/prefs.dart';
+import 'package:coursive/theme/theme.dart';
+import 'support/study_canvas.dart' show FixtureApi;
 
 class RestartedDeskApi extends FixtureApi {
   RestartedDeskApi(super.doc);
