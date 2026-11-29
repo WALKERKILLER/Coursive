@@ -6,9 +6,9 @@ import (
 	"path/filepath"
 )
 
-// MoveNew moves a regular file within root to a vacant name. An existing
-// destination is never replaced. When exclusive rename is unavailable, a
-// failed unlink can leave both names pointing to the same file.
+// MoveNew moves an entry within root to a vacant name. An existing destination
+// is never replaced. The hard-link fallback applies to files and can leave both
+// names pointing to the same file if unlink fails.
 func MoveNew(root *os.Root, from, to string) error {
 	from, to = filepath.FromSlash(from), filepath.FromSlash(to)
 	if !filepath.IsLocal(from) || !filepath.IsLocal(to) ||
@@ -17,6 +17,13 @@ func MoveNew(root *os.Root, from, to string) error {
 	}
 	err := renameExclusive(root, from, to)
 	if errors.Is(err, errors.ErrUnsupported) {
+		info, statErr := root.Lstat(from)
+		if statErr != nil {
+			return statErr
+		}
+		if !info.Mode().IsRegular() {
+			return &os.LinkError{Op: "move", Old: from, New: to, Err: err}
+		}
 		if err := root.Link(from, to); err != nil {
 			return err
 		}

@@ -15,9 +15,10 @@ type coursewareStageKind string
 const (
 	parseCoursewareStage  coursewareStageKind = "parse"
 	uploadCoursewareStage coursewareStageKind = "upload"
+	removeCoursewareStage coursewareStageKind = "remove"
 )
 
-var coursewareStageKinds = [...]coursewareStageKind{parseCoursewareStage, uploadCoursewareStage}
+var coursewareStageKinds = [...]coursewareStageKind{parseCoursewareStage, uploadCoursewareStage, removeCoursewareStage}
 
 // The lock file stays in place so every process acquires the same lock.
 // A nil file with no error means a worker or recovery holds it.

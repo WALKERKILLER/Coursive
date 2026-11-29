@@ -118,13 +118,13 @@ func (m *mirrorTx) moveWithRollbackHash(root *os.Root, from, to string, hash *st
 	if err := m.record(journalEntry{Path: from, MoveTo: to, AfterHash: hash}); err != nil {
 		return err
 	}
-	if info.Mode().IsRegular() {
-		return moveRegularCourseFile(root, from, to)
+	if info.Mode().IsRegular() || path.Dir(to) == m.j.CoursewareStage {
+		return moveVacantCourseFile(root, from, to)
 	}
 	return root.Rename(from, to)
 }
 
-func moveRegularCourseFile(root *os.Root, from, to string) error {
+func moveVacantCourseFile(root *os.Root, from, to string) error {
 	err := filecommit.MoveNew(root, from, to)
 	if errors.Is(err, os.ErrExist) {
 		return fileChanged(to)
@@ -219,8 +219,7 @@ func (l *Library) settleMirror(ctx context.Context, j journal, committed bool) e
 		var conflict, failure error
 		for i := len(j.Entries) - 1; i >= 0; i-- {
 			entry := j.Entries[i]
-			disposable := j.CoursewareStage != "" && entry.Path == j.CoursewareStage+"/output"
-			if err := l.restoreEntry(ctx, entry, disposable); err != nil {
+			if err := l.restoreEntry(ctx, entry, j.CoursewareStage); err != nil {
 				if errors.Is(err, ErrStudyConflict) {
 					conflict = err
 					continue
@@ -252,7 +251,7 @@ func (l *Library) settleMirror(ctx context.Context, j journal, committed bool) e
 	return l.dropJournal(ctx, j.Token)
 }
 
-func (l *Library) restoreEntry(ctx context.Context, e journalEntry, disposable bool) error {
+func (l *Library) restoreEntry(ctx context.Context, e journalEntry, stage string) error {
 	if e.MoveTo != "" || e.Rooted {
 		root, err := os.OpenRoot(l.Root)
 		if err != nil {
@@ -260,12 +259,14 @@ func (l *Library) restoreEntry(ctx context.Context, e journalEntry, disposable b
 		}
 		defer root.Close()
 		if e.MoveTo != "" {
+			disposable := stage != "" && e.Path == stage+"/output"
+			stagedRemoval := stage != "" && path.Dir(e.MoveTo) == stage
 			if err := checkedStudyDir(root, path.Dir(e.Path), false); err != nil &&
 				!(disposable && errors.Is(err, os.ErrNotExist)) {
 				return err
 			}
 			if err := checkedStudyDir(root, path.Dir(e.MoveTo), false); err != nil &&
-				!(disposable && errors.Is(err, os.ErrNotExist)) {
+				!((disposable || stagedRemoval) && errors.Is(err, os.ErrNotExist)) {
 				return err
 			}
 			beforeInfo, before := root.Lstat(e.Path)
@@ -292,8 +293,8 @@ func (l *Library) restoreEntry(ctx context.Context, e journalEntry, disposable b
 				if before == nil {
 					return root.Remove(e.MoveTo)
 				}
-				if afterInfo.Mode().IsRegular() {
-					return moveRegularCourseFile(root, e.MoveTo, e.Path)
+				if afterInfo.Mode().IsRegular() || stagedRemoval {
+					return moveVacantCourseFile(root, e.MoveTo, e.Path)
 				}
 				return root.Rename(e.MoveTo, e.Path)
 			}

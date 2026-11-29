@@ -202,24 +202,11 @@ func (l *Library) setParse(ctx context.Context, a store.Asset, p *ParseInfo, pub
 	if err != nil {
 		return err
 	}
-	var metadata map[string]json.RawMessage
-	if err := json.Unmarshal(current.Meta, &metadata); err != nil || metadata == nil {
-		return ErrStudyInvalid
-	}
-	if p == nil {
-		delete(metadata, "parse")
-	} else {
-		metadata["parse"], err = json.Marshal(p)
-		if err != nil {
-			return err
-		}
-	}
-	delete(metadata, "parse_input_sha256")
+	var inputHash string
 	if publication != nil {
-		metadata["parse_input_sha256"], _ = json.Marshal(publication.inputHash)
+		inputHash = publication.inputHash
 	}
-	updated := current
-	updated.Meta, err = json.Marshal(metadata)
+	updated, err := coursewareWithParse(current, p, inputHash)
 	if err != nil {
 		return err
 	}
@@ -276,6 +263,32 @@ func (l *Library) setParse(ctx context.Context, a store.Asset, p *ParseInfo, pub
 	return err
 }
 
+func coursewareWithParse(a store.Asset, parse *ParseInfo, inputHash string) (store.Asset, error) {
+	var metadata map[string]json.RawMessage
+	if err := json.Unmarshal(a.Meta, &metadata); err != nil || metadata == nil {
+		return a, ErrStudyInvalid
+	}
+	if parse == nil && inputHash == "" && metadata["parse"] == nil && metadata["parse_input_sha256"] == nil {
+		return a, nil
+	}
+	if parse == nil {
+		delete(metadata, "parse")
+	} else {
+		encoded, err := json.Marshal(parse)
+		if err != nil {
+			return a, err
+		}
+		metadata["parse"] = encoded
+	}
+	delete(metadata, "parse_input_sha256")
+	if inputHash != "" {
+		metadata["parse_input_sha256"], _ = json.Marshal(inputHash)
+	}
+	var err error
+	a.Meta, err = json.Marshal(metadata)
+	return a, err
+}
+
 func (l *Library) coursewareManifest(ctx context.Context, root *os.Root, course store.Course, lec store.Lecture, changes []store.CourseAssetChange) (courseFileManifest, error) {
 	if _, err := root.Lstat(lec.Dir + "/lecture.json"); errors.Is(err, os.ErrNotExist) {
 		// Rebuild the base projection from the current index.
@@ -293,27 +306,4 @@ func (l *Library) coursewareManifest(ctx context.Context, root *os.Root, course 
 		return courseFileManifest{}, err
 	}
 	return manifests[0], nil
-}
-
-// RemoveCourseware deletes one courseware file and its parsed output.
-func (l *Library) RemoveCourseware(ctx context.Context, lectureID, rel string) (int64, error) {
-	l.mirrorMu.Lock()
-	defer l.mirrorMu.Unlock()
-	as, err := l.Courseware(ctx, lectureID)
-	if err != nil {
-		return 0, err
-	}
-	for _, a := range as {
-		if a.Path != rel {
-			continue
-		}
-		freed := l.DiskUsage(a.Path) + l.DiskUsage(ParsedDir(a.Path))
-		os.Remove(l.Abs(a.Path))
-		os.RemoveAll(l.Abs(ParsedDir(a.Path)))
-		if err := l.Store.DeleteAsset(ctx, lectureID, "courseware", a.Path); err != nil {
-			return freed, err
-		}
-		return freed, l.WriteLectureJSON(ctx, lectureID)
-	}
-	return 0, fmt.Errorf("没有这个课件")
 }

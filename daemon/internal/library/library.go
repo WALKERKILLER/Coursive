@@ -432,9 +432,8 @@ func (l *Library) RemoveAsset(ctx context.Context, lectureID, kind string) (int6
 	if kind == "transcript" {
 		return l.removeTranscript(ctx, lectureID)
 	}
-	if kind == "parse" {
-		l.mirrorMu.Lock()
-		defer l.mirrorMu.Unlock()
+	if kind == "courseware" || kind == "parse" {
+		return l.removeCourseware(ctx, lectureID, "", kind == "parse")
 	}
 	lec, err := l.Store.Lecture(ctx, lectureID)
 	if err != nil {
@@ -445,23 +444,6 @@ func (l *Library) RemoveAsset(ctx context.Context, lectureID, kind string) (int6
 		return 0, err
 	}
 	var freed int64
-	if kind == "parse" {
-		// Parsing results live beside the courseware they came from.
-		for _, a := range assets {
-			if a.Kind == "courseware" {
-				if err := l.setParse(ctx, a, nil, nil); err != nil {
-					return freed, err
-				}
-				dir := ParsedDir(a.Path)
-				size := l.DiskUsage(dir)
-				if err := os.RemoveAll(l.Abs(dir)); err != nil {
-					return freed, err
-				}
-				freed += size
-			}
-		}
-		return freed, nil
-	}
 	rm := func(rel string) {
 		if rel == "" || strings.Contains(rel, "..") {
 			return
@@ -478,22 +460,14 @@ func (l *Library) RemoveAsset(ctx context.Context, lectureID, kind string) (int6
 			continue
 		}
 		rm(a.Path)
-		if kind == "courseware" {
-			rm(ParsedDir(a.Path))
-		}
 		if kind == "video" {
 			os.Remove(l.Abs(a.Path) + ".part")
 			os.Remove(l.Abs(a.Path) + ".part.json")
 		}
 	}
 	if lec.Dir != "" {
-		switch kind {
-		case "slides":
+		if kind == "slides" {
 			rm(lec.Dir + "/slides")
-		case "courseware":
-			if ents, err := os.ReadDir(l.Abs(lec.Dir + "/courseware")); err == nil && len(ents) == 0 {
-				os.Remove(l.Abs(lec.Dir + "/courseware"))
-			}
 		}
 	}
 	if kind == "slides" {
