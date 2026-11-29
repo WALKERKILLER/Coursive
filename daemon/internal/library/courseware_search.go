@@ -2,7 +2,6 @@ package library
 
 import (
 	"context"
-	"io"
 	"os"
 	"path"
 	"regexp"
@@ -50,12 +49,18 @@ func (l *Library) SearchCourseware(ctx context.Context, lectureIDs []string, que
 			if err != nil {
 				continue
 			}
-			b, err := io.ReadAll(f)
+			b, err := readMaterialBytes(ctx, f, 0)
 			f.Close()
 			if err != nil {
+				if ctx.Err() != nil {
+					return nil, ctx.Err()
+				}
 				continue
 			}
-			pages, _ := m.readPageIndex(root, a.Path, 0)
+			pages, _ := m.readPageIndex(ctx, root, a.Path, 0)
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
 			for _, h := range searchBlocks(string(b), terms) {
 				h.LectureID, h.File, h.Name = id, a.Path, m.Name
 				dir := path.Dir(m.Parse.MD)

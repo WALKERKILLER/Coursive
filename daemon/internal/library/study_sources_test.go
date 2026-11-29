@@ -177,6 +177,10 @@ func TestParsedEvidenceDoesNotGuessPage(t *testing.T) {
 	if e != nil || full.Page != 3 || full.Representation != "parsed_markdown" {
 		t.Fatal(full, e)
 	}
+	legacyFingerprint := studyHash(studyHash("fixture-original") + "/" + studyHash(text) + "/" + studyHash(string(blocks)))
+	if full.Fingerprint != legacyFingerprint {
+		t.Fatalf("fingerprint = %s, want %s", full.Fingerprint, legacyFingerprint)
+	}
 	partial, e := l.ReadStudyCourseSource(ctx, "one", StudySourceRead{Source: StudyCourseSource{Path: a.Path}, Limit: 16})
 	if e != nil || partial.Page != 0 {
 		t.Fatal("heuristic page", partial, e)
@@ -184,6 +188,115 @@ func TestParsedEvidenceDoesNotGuessPage(t *testing.T) {
 	_ = os.WriteFile(l.Abs(dir+"/content_list.json"), []byte("[]"), 0600)
 	if _, e = l.ResolveStudyCourseSource(ctx, "one", StudySourceRead{Source: full}); !errors.Is(e, ErrStudyConflict) {
 		t.Fatal("page mapping changed", e)
+	}
+}
+
+func TestLargeParsedCoursewareCanBeReadAndResolved(t *testing.T) {
+	l, _ := reviewFixture(t)
+	ctx := t.Context()
+	a, err := l.ImportCourseware(ctx, "one", "课件.pdf", strings.NewReader("fixture"), 1000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const size = 33 << 20
+	if err := os.Truncate(l.Abs(a.Path), size); err != nil {
+		t.Fatal(err)
+	}
+	dir := ParsedDir(a.Path)
+	if err := os.MkdirAll(l.Abs(dir), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	const text = "虚拟地址通过页表转换为对应的物理地址。"
+	md := dir + "/full.md"
+	if err := os.WriteFile(l.Abs(md), []byte(text), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := l.SetParse(ctx, a, &ParseInfo{State: "done", MD: md}); err != nil {
+		t.Fatal(err)
+	}
+	hits, err := l.SearchStudyCourseSources(ctx, "one", "虚拟地址")
+	if err != nil || len(hits) != 1 || hits[0].Path != a.Path {
+		t.Fatalf("search = %+v, %v", hits, err)
+	}
+	material, err := l.ReadCourseFile(ctx, "os", a.Path, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	info := material.(map[string]any)
+	inspected, ok := info["source"].(StudyCourseSource)
+	if !ok || inspected.Text != text {
+		t.Errorf("material read = %+v", info)
+	}
+	source, err := l.ReadStudyCourseSource(ctx, "one", StudySourceRead{Source: hits[0], Offset: hits[0].Offset})
+	if err != nil || source.Text != text || source.Fingerprint == "" {
+		t.Fatalf("canvas read = %+v, %v", source, err)
+	}
+	version, ok := info["version"].(string)
+	if !ok || source.Fingerprint != studyHash(version+"/"+studyHash(text)+"/"+studyHash("")) ||
+		inspected.Fingerprint != source.Fingerprint {
+		t.Fatalf("file and citation disagree: %v, %+v", version, source)
+	}
+	if reopened, err := l.ResolveStudyCourseSource(ctx, "one", StudySourceRead{Source: source}); err != nil || reopened.Text != text {
+		t.Fatalf("resolve = %+v, %v", reopened, err)
+	}
+	f, err := os.OpenFile(l.Abs(a.Path), os.O_WRONLY, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = f.WriteAt([]byte("!"), size-1)
+	closeErr := f.Close()
+	if err != nil || closeErr != nil {
+		t.Fatal(err, closeErr)
+	}
+	if _, err := l.ResolveStudyCourseSource(ctx, "one", StudySourceRead{Source: source}); !errors.Is(err, ErrStudyConflict) {
+		t.Fatalf("changed original accepted: %v", err)
+	}
+	if err := os.Remove(l.Abs(md)); err != nil {
+		t.Fatal(err)
+	}
+	material, err = l.ReadCourseFile(ctx, "os", a.Path, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	info = material.(map[string]any)
+	if info["source"] != nil || info["version"] == nil || info["version"] == version {
+		t.Fatalf("missing derivative should leave the original inspectable: %+v", info)
+	}
+
+	if err := os.WriteFile(l.Abs(md), []byte(text), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Truncate(l.Abs(a.Path), 129<<20); err != nil {
+		t.Fatal(err)
+	}
+	material, err = l.ReadCourseFile(ctx, "os", a.Path, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	info = material.(map[string]any)
+	inspected, ok = info["source"].(StudyCourseSource)
+	if info["version"] != nil || !ok || inspected.Text != text {
+		t.Fatalf("large file should be readable without an edit version: %+v", info)
+	}
+	if reopened, err := l.ResolveStudyCourseSource(ctx, "one", StudySourceRead{Source: inspected}); err != nil || reopened.Text != text {
+		t.Fatalf("resolve without edit version = %+v, %v", reopened, err)
+	}
+	if err := os.Truncate(l.Abs(md), size); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := l.ReadStudyCourseSource(ctx, "one", StudySourceRead{Source: hits[0]}); !errors.Is(err, ErrStudyLimit) {
+		t.Fatalf("oversized Markdown accepted: %v", err)
+	}
+
+	root, err := os.OpenRoot(l.Root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	cancelled, cancel := context.WithCancel(ctx)
+	cancel()
+	if hash, n, err := courseFileVersion(cancelled, root, a.Path); hash != "" || n != 0 || !errors.Is(err, context.Canceled) {
+		t.Fatalf("cancelled fingerprint = %q, %d, %v", hash, n, err)
 	}
 }
 
@@ -231,6 +344,34 @@ func TestParsedPageIndexRejectsAmbiguousOrMalformedMetadata(t *testing.T) {
 				t.Errorf("evidence should retain the passage without a page: %+v, %v", source, err)
 			}
 		})
+	}
+}
+
+func TestLargePlainTextAndVideoStayOutOfStudyContext(t *testing.T) {
+	l, _ := reviewFixture(t)
+	ctx := t.Context()
+	lecture, err := l.Store.Lecture(ctx, "one")
+	if err != nil {
+		t.Fatal(err)
+	}
+	plain := lecture.Dir + "/notes.txt"
+	video := lecture.Dir + "/recording.mp4"
+	for _, rel := range []string{plain, video} {
+		if err := os.WriteFile(l.Abs(rel), nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Truncate(l.Abs(rel), 33<<20); err != nil {
+			t.Fatal(err)
+		}
+	}
+	read := func(p string) (StudyCourseSource, error) {
+		return l.ReadStudyCourseSource(ctx, "one", StudySourceRead{Source: StudyCourseSource{Path: p}})
+	}
+	if _, err := read(plain); !errors.Is(err, ErrStudyLimit) {
+		t.Fatalf("oversized plain text accepted: %v", err)
+	}
+	if source, err := read(video); err != nil || source.Availability != "unparsed" || source.Text != "" || source.Fingerprint != "" {
+		t.Fatalf("video should contribute no file content: %+v, %v", source, err)
 	}
 }
 

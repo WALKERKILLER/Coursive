@@ -163,7 +163,7 @@ func (l *Library) CommitCourseFileBatch(ctx context.Context, id string, undo boo
 	mirror.j.BatchID = id
 	err = l.Store.CommitCourseFiles(ctx, mirror.token(), assets, notes, func() error {
 		for _, c := range changes {
-			hash, _, err := courseFileVersion(root, c.From)
+			hash, _, err := courseFileVersion(ctx, root, c.From)
 			if err != nil || hash != c.Version {
 				return fileChanged(c.From)
 			}
@@ -205,7 +205,7 @@ func (l *Library) checkCourseFileChange(ctx context.Context, root *os.Root, cour
 	if !hasCleanCoursePath(course, c.From) || !hasCleanCoursePath(course, c.To) {
 		return ErrStudyInvalid
 	}
-	hash, _, err := courseFileVersion(root, c.From)
+	hash, _, err := courseFileVersion(ctx, root, c.From)
 	if err != nil || hash != c.Version {
 		return fileChanged(c.From)
 	}
@@ -260,7 +260,7 @@ func (l *Library) courseFileManifests(ctx context.Context, root *os.Root, course
 			return nil, ErrStudyInvalid
 		}
 		rel := lec.Dir + "/lecture.json"
-		previous, err := readBoundedStudyFile(root, rel)
+		previous, err := readBoundedStudyFile(ctx, root, rel)
 		if err != nil {
 			return nil, err
 		}

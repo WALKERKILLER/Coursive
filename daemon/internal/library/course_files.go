@@ -164,15 +164,33 @@ func courseFileOpen(root *os.Root, rel string) (*os.File, error) {
 	return f, nil
 }
 
-func courseFileVersion(root *os.Root, rel string) (string, int64, error) {
+type courseFileReader struct {
+	ctx  context.Context
+	file *os.File
+}
+
+func (r courseFileReader) Read(p []byte) (int, error) {
+	if err := r.ctx.Err(); err != nil {
+		return 0, err
+	}
+	return r.file.Read(p)
+}
+
+func courseFileVersion(ctx context.Context, root *os.Root, rel string) (string, int64, error) {
 	f, err := courseFileOpen(root, rel)
 	if err != nil {
 		return "", 0, err
 	}
 	defer f.Close()
 	h := sha256.New()
-	n, err := io.Copy(h, f)
-	return fmt.Sprintf("%x", h.Sum(nil)), n, err
+	n, err := io.Copy(h, courseFileReader{ctx: ctx, file: f})
+	if err == nil {
+		err = ctx.Err()
+	}
+	if err != nil {
+		return "", n, err
+	}
+	return fmt.Sprintf("%x", h.Sum(nil)), n, nil
 }
 
 func materialHash(b []byte) string { return fmt.Sprintf("%x", sha256.Sum256(b)) }
@@ -195,21 +213,19 @@ func (l *Library) ReadCourseFile(ctx context.Context, courseID, rel string, offs
 	}
 	defer root.Close()
 	out := map[string]any{"file": item}
-	if item.Bytes <= 128<<20 {
-		version, _, err := courseFileVersion(root, rel)
-		if err != nil {
+	var version string
+	small := item.Bytes <= studySourceByteLimit
+	if item.LectureID != "" && (small || CoursewareExts["."+item.FileType]) {
+		src, originalHash, err := l.readCatalogStudySource(ctx, root, item, items, StudySourceRead{Offset: offset, Limit: 5000})
+		if err != nil && (small || ctx.Err() != nil) {
 			return nil, err
 		}
-		out["version"] = version
-	}
-	if item.LectureID != "" && item.Bytes <= 32<<20 {
-		src, err := l.ReadStudyCourseSource(ctx, item.LectureID, StudySourceRead{Source: StudyCourseSource{Path: rel}, Offset: offset, Limit: 5000})
-		if err != nil {
-			return nil, err
+		if err == nil && (small || src.Availability == "readable") {
+			out["source"] = src
+			version = originalHash
 		}
-		out["source"] = src
 	} else if item.FileType == "md" || item.FileType == "txt" || item.FileType == "csv" {
-		b, err := readBoundedStudyFile(root, rel)
+		b, err := readBoundedStudyFile(ctx, root, rel)
 		if err != nil {
 			return nil, err
 		}
@@ -219,6 +235,16 @@ func (l *Library) ReadCourseFile(ctx context.Context, courseID, rel string, offs
 		}
 		end := min(offset+5000, len(rs))
 		out["text"], out["next_offset"], out["more"] = string(rs[offset:end]), end, end < len(rs)
+		version = materialHash(b)
+	}
+	if item.Bytes <= 128<<20 {
+		if version == "" {
+			version, _, err = courseFileVersion(ctx, root, rel)
+			if err != nil {
+				return nil, err
+			}
+		}
+		out["version"] = version
 	}
 	return out, nil
 }
@@ -305,7 +331,7 @@ func (l *Library) PreviewCourseFiles(ctx context.Context, courseID string, edits
 
 func (l *Library) planCourseFile(ctx context.Context, root *os.Root, course store.Course, item CatalogItem, e CourseFileEdit) (courseFileChange, string, error) {
 	c := courseFileChange{From: item.Path, To: item.Path, Version: e.Version, AfterVersion: e.Version}
-	hash, size, err := courseFileVersion(root, item.Path)
+	hash, size, err := courseFileVersion(ctx, root, item.Path)
 	if err != nil {
 		return c, "", err
 	}
@@ -440,7 +466,7 @@ func (l *Library) planCourseMarkdown(ctx context.Context, root *os.Root, course 
 		edit.Old == "" || edit.Old == edit.New || !utf8.ValidString(edit.New) {
 		return fileProblem("只支持对课程 Markdown 正文执行不同的精确替换")
 	}
-	b, err := readBoundedStudyFile(root, item.Path)
+	b, err := readBoundedStudyFile(ctx, root, item.Path)
 	if err != nil {
 		return err
 	}

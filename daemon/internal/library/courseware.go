@@ -77,7 +77,7 @@ type pageIndex []struct {
 // readPageIndex inspects the derivative directory independently of the Markdown.
 // A unique readable sidecar contributes its raw bytes to study fingerprints even
 // when it cannot establish a page.
-func (m CoursewareMeta) readPageIndex(root *os.Root, original string, limit int64) (pageIndex, []byte) {
+func (m CoursewareMeta) readPageIndex(ctx context.Context, root *os.Root, original string, limit int64) (pageIndex, []byte) {
 	rel, err := m.parsedMarkdownPath(original)
 	if err != nil {
 		return nil, nil
@@ -107,7 +107,7 @@ func (m CoursewareMeta) readPageIndex(root *os.Root, original string, limit int6
 		return nil, nil
 	}
 	defer f.Close()
-	raw, err := readMaterialBytes(f, limit)
+	raw, err := readMaterialBytes(ctx, f, limit)
 	if err != nil {
 		return nil, nil
 	}
@@ -119,9 +119,10 @@ func (m CoursewareMeta) readPageIndex(root *os.Root, original string, limit int6
 }
 
 // A zero limit reads the entire file.
-func readMaterialBytes(f *os.File, limit int64) ([]byte, error) {
+func readMaterialBytes(ctx context.Context, f *os.File, limit int64) ([]byte, error) {
+	reader := courseFileReader{ctx: ctx, file: f}
 	if limit == 0 {
-		return io.ReadAll(f)
+		return io.ReadAll(reader)
 	}
 	st, err := f.Stat()
 	if err != nil {
@@ -130,7 +131,7 @@ func readMaterialBytes(f *os.File, limit int64) ([]byte, error) {
 	if st.Size() > limit {
 		return nil, ErrStudyLimit
 	}
-	b, err := io.ReadAll(io.LimitReader(f, limit+1))
+	b, err := io.ReadAll(io.LimitReader(reader, limit+1))
 	if err == nil && int64(len(b)) > limit {
 		return nil, ErrStudyLimit
 	}

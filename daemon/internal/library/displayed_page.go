@@ -67,7 +67,10 @@ func (l *Library) DisplayedPDFPage(ctx context.Context, lecture, ocr string) (*D
 		if !strings.EqualFold(path.Ext(asset.Path), ".pdf") {
 			continue
 		}
-		index, _ := meta.readPageIndex(root, asset.Path, 16<<20)
+		index, _ := meta.readPageIndex(ctx, root, asset.Path, 16<<20)
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		for page, lines := range visiblePageScores(ocr, index) {
 			// A shared heading or footer alone cannot identify a page.
 			text := strings.Join(lines, "\n")
@@ -81,7 +84,7 @@ func (l *Library) DisplayedPDFPage(ctx context.Context, lecture, ocr string) (*D
 		}
 	}
 	if winner != nil {
-		winner.Revision, _, err = courseFileVersion(root, winner.File)
+		winner.Revision, _, err = courseFileVersion(ctx, root, winner.File)
 		if err != nil {
 			return nil, err
 		}
