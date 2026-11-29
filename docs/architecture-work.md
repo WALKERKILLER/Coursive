@@ -90,3 +90,5 @@ Note reindex now reads existing note bindings before discovering files. A duplic
 PluginGlyph, symbol lookup and image decoding now live together in the shared widget layer. Source management, the source market and assistant/plugin surfaces import the renderer directly. The cycle gate removed six edges and accepted no new ones. The source and plugin widget tests cover SVG, PNG, fallback icons and wide and narrow plugin views.
 
 The note UPSERT leaves an existing row in place when its mutable fields match the incoming note. Reindex no longer changes the timestamp or triggers an FTS update on an unchanged file. The regression verifies that an unchanged note adds no learning activity and that an external Markdown edit still updates both search and the edit count.
+
+Quiz data has no dependency on feature pages. Practice explanations, plugin prompts and task history use a single assistant sheet whose body is supplied above the root navigator. The widget regression opens the sheet from a nested navigator and checks that dismissing it preserves the answered question. The lifetime remains scoped to the app, and the dependency gate records 46 cyclic edges, down from 51.

@@ -27,6 +27,7 @@ import '../player/player_page.dart';
 import '../plugins/plugin_views.dart';
 import '../plugins/plugins_page.dart';
 import '../practice/quiz.dart';
+import '../practice/quiz_models.dart';
 import '../schedule/schedule_widgets.dart';
 import '../settings/model_meta.dart';
 import '../settings/models_page.dart';
@@ -110,18 +111,6 @@ Future<void> openCourseAssistant(BuildContext context, String courseId, String t
   openAssistantPanel(context);
   await a.openCourseAgent(courseId, title);
 }
-
-/// Shows the assistant over the current screen in a sheet, so the user keeps
-/// their place (practice, task history).
-Future<void> showAssistantSheet(BuildContext context) => showModalBottomSheet(
-      context: context,
-      useRootNavigator: true,
-      isScrollControlled: true,
-      showDragHandle: true,
-      useSafeArea: true,
-      constraints: const BoxConstraints(maxWidth: 720),
-      builder: (_) => const FractionallySizedBox(heightFactor: 0.85, child: AssistantPanel(docked: true, embedded: true)),
-    );
 
 /// Resident assistant: docked beside the shell on wide windows, full screen on
 /// phones, and as a tab inside the player.

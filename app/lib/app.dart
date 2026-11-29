@@ -6,6 +6,8 @@ import 'core/app_state.dart';
 import 'core/deep_links.dart';
 import 'core/shell_navigation.dart';
 import 'core/daemon_service.dart';
+import 'features/assistant/assistant_panel.dart';
+import 'features/assistant/assistant_sheet.dart';
 import 'features/assistant/tasks_page.dart';
 import 'features/setup/workspace_setup_page.dart';
 import 'shell.dart';
@@ -60,10 +62,15 @@ class CoursiveApp extends StatelessWidget {
                 textScaler: TextScaler.linear(prefs.textScale),
                 disableAnimations: prefs.reduceMotion || mq.disableAnimations,
               ),
-              child: TaskRunListener(
-                messenger: rootMessenger,
-                navigator: rootNavigatorKey,
-                child: child!,
+              child: Provider.value(
+                value: AssistantSheet(
+                  (_) => const AssistantPanel(docked: true, embedded: true),
+                ),
+                child: TaskRunListener(
+                  messenger: rootMessenger,
+                  navigator: rootNavigatorKey,
+                  child: child!,
+                ),
               ),
             );
           },

@@ -52,7 +52,7 @@ import '../assistant/assistant_controller.dart';
 import 'package:path/path.dart' as filePath;
 
 import '../player/video_card_hold.dart';
-import '../practice/quiz.dart';
+import '../practice/quiz_models.dart';
 import 'study_document.dart';
 import 'study_query.dart';
 import 'study_visual.dart';

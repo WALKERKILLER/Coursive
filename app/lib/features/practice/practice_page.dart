@@ -12,7 +12,8 @@ import '../../widgets/heatmap.dart' show fmtMinutes;
 import '../../widgets/coursive_markdown.dart';
 import '../../widgets/states.dart';
 import '../library/note_reader.dart' show openRef;
-import 'quiz.dart';
+import '../assistant/assistant_sheet.dart';
+import 'quiz_models.dart';
 import '../../l10n/l10n.dart';
 
 /// Loads or saves practice data; a seam for widget tests.
