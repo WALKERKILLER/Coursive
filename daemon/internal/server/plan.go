@@ -313,7 +313,7 @@ func (s *Server) coursewareText(_ http.ResponseWriter, r *http.Request) (any, er
 			return nil, err
 		}
 		defer root.Close()
-		f, err := m.OpenParsedMarkdown(root, a.Path)
+		f, _, err := m.OpenParsedMarkdown(ctx, root, a.Path)
 		if errors.Is(err, library.ErrCoursewareUnparsed) {
 			return nil, badRequest(err.Error())
 		}

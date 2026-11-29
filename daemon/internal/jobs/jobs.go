@@ -589,15 +589,9 @@ func (m *Manager) runParse(ctx context.Context, j store.Job, p progressFn) error
 	if m.ParseCourseware == nil {
 		return errors.New("课件解析不可用")
 	}
-	all, err := m.Lib.Courseware(ctx, j.LectureID)
+	todo, err := m.Lib.CoursewareNeedingParse(ctx, j.LectureID)
 	if err != nil {
 		return err
-	}
-	var todo []store.Asset
-	for _, a := range all {
-		if pi := library.CoursewareInfo(a).Parse; pi == nil || pi.State != "done" {
-			todo = append(todo, a)
-		}
 	}
 	if len(todo) == 0 {
 		return errors.New("没有需要解析的课件，请先上传")
@@ -605,28 +599,23 @@ func (m *Manager) runParse(ctx context.Context, j store.Job, p progressFn) error
 	var failed []string
 	for i, a := range todo {
 		name := library.CoursewareInfo(a).Name
-		pages, mode, err := m.ParseCourseware(ctx, m.Lib.Abs(a.Path), m.Lib.Abs(library.ParsedDir(a.Path)), func(stage string, frac float64) {
-			p(func(j *store.Job) {
-				j.Stage = name + " · " + stage
-				j.Progress = (float64(i) + min(frac, 1)) / float64(len(todo))
+		changed, err := m.Lib.GenerateCourseware(ctx, a, mineru.MaxBytes, func(file, out string) (int, string, error) {
+			return m.ParseCourseware(ctx, file, out, func(stage string, frac float64) {
+				p(func(j *store.Job) {
+					j.Stage = name + " · " + stage
+					j.Progress = (float64(i) + min(frac, 1)) / float64(len(todo))
+				})
 			})
 		})
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
-		info := &library.ParseInfo{State: "done", Pages: pages, Mode: mode, At: time.Now().Unix(), MD: library.ParsedDir(a.Path) + "/full.md"}
 		if err != nil {
-			info = &library.ParseInfo{State: "failed", Mode: mode, Error: err.Error(), At: time.Now().Unix()}
 			failed = append(failed, name+"："+err.Error())
 		}
-		if err := m.Lib.SetParse(ctx, a, info); err != nil {
-			if ctx.Err() != nil {
-				return ctx.Err()
-			}
-			failed = append(failed, name+" 保存解析状态失败，"+err.Error())
-			continue
+		if changed {
+			m.Bus.Publish("lecture_changed", map[string]string{"lecture_id": j.LectureID, "course_id": j.CourseID})
 		}
-		m.Bus.Publish("lecture_changed", map[string]string{"lecture_id": j.LectureID, "course_id": j.CourseID})
 	}
 	if len(failed) > 0 {
 		return errors.New(strings.Join(failed, "；"))

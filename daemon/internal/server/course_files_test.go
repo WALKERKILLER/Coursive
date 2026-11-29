@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -40,16 +41,20 @@ func TestCourseFileRoutesAndFormerFileURL(t *testing.T) {
 		t.Fatal(err)
 	}
 	const markdown = "文😀缓存正文"
-	parsed := library.ParsedDir(a.Path)
-	if err := os.Mkdir(lib.Abs(parsed), 0o700); err != nil {
-		t.Fatal(err)
+	changed, err := lib.GenerateCourseware(ctx, a, 1024, func(_, out string) (int, string, error) {
+		if err := os.Mkdir(out, 0o700); err != nil {
+			return 0, "", err
+		}
+		return 1, "fixture", os.WriteFile(filepath.Join(out, "full.md"), []byte(markdown), 0o600)
+	})
+	if err != nil || !changed {
+		t.Fatalf("publish = %t, %v", changed, err)
 	}
-	if err := os.WriteFile(lib.Abs(parsed+"/full.md"), []byte(markdown), 0o600); err != nil {
-		t.Fatal(err)
+	assets, err := lib.Courseware(ctx, "l")
+	if err != nil || len(assets) != 1 {
+		t.Fatalf("courseware = %+v, %v", assets, err)
 	}
-	if err := lib.SetParse(ctx, a, &library.ParseInfo{State: "done", MD: parsed + "/full.md", Pages: 1}); err != nil {
-		t.Fatal(err)
-	}
+	md := library.CoursewareInfo(assets[0]).Parse.MD
 	s := &Server{Token: "fixture", St: st, Lib: lib, Bus: events.New(), Agent: &agent.Supervisor{}}
 	handler := s.Handler()
 	call := func(method, route, body string, authorized bool) *httptest.ResponseRecorder {
@@ -94,7 +99,7 @@ func TestCourseFileRoutesAndFormerFileURL(t *testing.T) {
 	if w.Code != 200 || !strings.Contains(w.Body.String(), "新名.pdf") {
 		t.Fatal(w.Code, w.Body.String())
 	}
-	newParsed := strings.TrimSuffix(parsed, "原名.pdf.parsed") + "新名.pdf.parsed"
+	newParsed := strings.Replace(path.Dir(md), "/原名.pdf.parsed/", "/新名.pdf.parsed/", 1)
 	w = call("GET", "/api/lectures/l/courseware/text?offset=1&max=2&path="+url.QueryEscape(a.Path), "", true)
 	var page struct {
 		Text string `json:"text"`
@@ -112,7 +117,21 @@ func TestCourseFileRoutesAndFormerFileURL(t *testing.T) {
 	if w := call("GET", file, "", true); w.Code != 200 || w.Body.String() != "PDF bytes" {
 		t.Fatal(w.Code, w.Body.String())
 	}
+	file = (&url.URL{Path: "/files/" + md}).String()
+	if w := call("GET", file, "", true); w.Code != 200 || w.Body.String() != markdown {
+		t.Fatal(w.Code, w.Body.String())
+	}
 	if w := call("POST", "/api/material-file-batches/"+batch.ID+"/undo", "{}", true); w.Code != 200 {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	if err := os.WriteFile(lib.Abs(a.Path), []byte("PDF edit!"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if w := call("GET", "/api/lectures/l/courseware/text?path="+url.QueryEscape(a.Path), "", true); w.Code != 409 {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	w = call("GET", "/api/lectures/l/transcript-review/context", "", true)
+	if w.Code != 200 || strings.Contains(w.Body.String(), markdown) {
 		t.Fatal(w.Code, w.Body.String())
 	}
 }

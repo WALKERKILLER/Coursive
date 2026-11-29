@@ -105,6 +105,7 @@ func (l *Library) readCatalogStudySource(ctx context.Context, root *os.Root, ite
 	out := catalogStudySource(item)
 	var text, pageBytes []byte
 	var blocks pageIndex
+	var originalHash string
 	switch item.FileType {
 	case "txt", "md", "srt", "vtt", "csv", "c", "h", "py":
 		out.Representation = "file_text"
@@ -125,7 +126,7 @@ func (l *Library) readCatalogStudySource(ctx context.Context, root *os.Root, ite
 				continue
 			}
 			m := CoursewareInfo(a)
-			f, err := m.OpenParsedMarkdown(root, a.Path)
+			f, inputHash, err := m.OpenParsedMarkdown(ctx, root, a.Path)
 			if errors.Is(err, ErrCoursewareUnparsed) {
 				break
 			}
@@ -138,6 +139,7 @@ func (l *Library) readCatalogStudySource(ctx context.Context, root *os.Root, ite
 				return out, "", err
 			}
 			blocks, pageBytes = m.readPageIndex(ctx, root, a.Path, studySourceByteLimit)
+			originalHash = inputHash
 			found = true
 			break
 		}
@@ -149,8 +151,9 @@ func (l *Library) readCatalogStudySource(ctx context.Context, root *os.Root, ite
 		return out, "", ErrStudyInvalid
 	}
 	textHash := materialHash(text)
-	originalHash := textHash
-	if out.Representation == "parsed_markdown" {
+	if out.Representation == "file_text" {
+		originalHash = textHash
+	} else if originalHash == "" {
 		var err error
 		originalHash, _, err = courseFileVersion(ctx, root, item.Path)
 		if err != nil {

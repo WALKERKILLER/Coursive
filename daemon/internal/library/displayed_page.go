@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"io"
 	"os"
 	"path"
@@ -77,13 +78,20 @@ func (l *Library) DisplayedPDFPage(ctx context.Context, lecture, ocr string) (*D
 			if len(lines) < 2 || utf8.RuneCountInString(squash(text)) < 30 || page > meta.Parse.Pages && meta.Parse.Pages > 0 {
 				continue
 			}
+			revision, err := meta.checkParseInput(ctx, root, asset.Path)
+			if errors.Is(err, ErrCoursewareStale) || errors.Is(err, os.ErrNotExist) {
+				break
+			}
+			if err != nil {
+				return nil, err
+			}
 			if winner != nil {
 				return nil, nil
 			}
-			winner = &DisplayedPage{File: asset.Path, Name: meta.Name, Page: page, Text: text}
+			winner = &DisplayedPage{File: asset.Path, Name: meta.Name, Page: page, Text: text, Revision: revision}
 		}
 	}
-	if winner != nil {
+	if winner != nil && winner.Revision == "" {
 		winner.Revision, _, err = courseFileVersion(ctx, root, winner.File)
 		if err != nil {
 			return nil, err

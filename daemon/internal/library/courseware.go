@@ -37,6 +37,7 @@ type CoursewareMeta struct {
 	Name          string     `json:"name"`
 	Uploaded      bool       `json:"uploaded,omitempty"`
 	Parse         *ParseInfo `json:"parse,omitempty"`
+	ParseInput    string     `json:"parse_input_sha256,omitempty"`
 	PreviousPaths []string   `json:"previous_paths,omitempty"`
 }
 
@@ -44,6 +45,7 @@ type CoursewareMeta struct {
 func ParsedDir(rel string) string { return rel + ".parsed" }
 
 var ErrCoursewareUnparsed = errors.New("这个课件还没有解析")
+var ErrCoursewareStale = fmt.Errorf("%w：课件原件已变化，请重新解析", ErrStudyConflict)
 
 func (m CoursewareMeta) parsedMarkdownPath(original string) (string, error) {
 	if m.Parse == nil || m.Parse.State != "done" {
@@ -56,14 +58,41 @@ func (m CoursewareMeta) parsedMarkdownPath(original string) (string, error) {
 	return rel, nil
 }
 
-// OpenParsedMarkdown opens the registered original's derivative. The caller owns
-// the file and chooses how much to read for its own response.
-func (m CoursewareMeta) OpenParsedMarkdown(root *os.Root, original string) (*os.File, error) {
+func (m CoursewareMeta) openParsedMarkdown(root *os.Root, original string) (*os.File, error) {
 	rel, err := m.parsedMarkdownPath(original)
 	if err != nil {
 		return nil, err
 	}
 	return courseFileOpen(root, rel)
+}
+
+// OpenParsedMarkdown checks a versioned derivative against its original. Legacy
+// results have no recorded input hash. The caller owns the returned file.
+func (m CoursewareMeta) OpenParsedMarkdown(ctx context.Context, root *os.Root, original string) (*os.File, string, error) {
+	f, err := m.openParsedMarkdown(root, original)
+	if err != nil {
+		return nil, "", err
+	}
+	input, err := m.checkParseInput(ctx, root, original)
+	if err != nil {
+		f.Close()
+		return nil, "", err
+	}
+	return f, input, nil
+}
+
+func (m CoursewareMeta) checkParseInput(ctx context.Context, root *os.Root, original string) (string, error) {
+	if m.ParseInput == "" {
+		return "", nil
+	}
+	hash, _, err := courseFileVersion(ctx, root, original)
+	if err != nil {
+		return "", err
+	}
+	if hash != m.ParseInput {
+		return "", ErrCoursewareStale
+	}
+	return hash, nil
 }
 
 // pageIndex maps MinerU content blocks to their zero-based pages.
@@ -224,10 +253,10 @@ func CoursewareInfo(a store.Asset) CoursewareMeta {
 func (l *Library) SetParse(ctx context.Context, a store.Asset, p *ParseInfo) error {
 	l.mirrorMu.Lock()
 	defer l.mirrorMu.Unlock()
-	return l.setParse(ctx, a, p)
+	return l.setParse(ctx, a, p, nil)
 }
 
-func (l *Library) setParse(ctx context.Context, a store.Asset, p *ParseInfo) error {
+func (l *Library) setParse(ctx context.Context, a store.Asset, p *ParseInfo, publication *parsePublication) error {
 	current, err := l.coursewareAt(ctx, a.LectureID, a.Path)
 	if err != nil {
 		return err
@@ -243,6 +272,10 @@ func (l *Library) setParse(ctx context.Context, a store.Asset, p *ParseInfo) err
 		if err != nil {
 			return err
 		}
+	}
+	delete(metadata, "parse_input_sha256")
+	if publication != nil {
+		metadata["parse_input_sha256"], _ = json.Marshal(publication.inputHash)
 	}
 	updated := current
 	updated.Meta, err = json.Marshal(metadata)
@@ -265,6 +298,18 @@ func (l *Library) setParse(ctx context.Context, a store.Asset, p *ParseInfo) err
 	if !hasCleanCoursePath(course, lec.Dir) || !strings.HasPrefix(current.Path, lec.Dir+"/courseware/") {
 		return ErrStudyInvalid
 	}
+	if publication != nil {
+		hash, _, err := courseFileVersion(ctx, root, current.Path)
+		if err != nil {
+			return err
+		}
+		if hash != publication.inputHash {
+			return ErrCoursewareStale
+		}
+		if err := checkedStudyDir(root, ParsedDir(current.Path), true); err != nil {
+			return err
+		}
+	}
 	rel := lec.Dir + "/lecture.json"
 	if _, err := root.Lstat(rel); errors.Is(err, os.ErrNotExist) {
 		// A missing projection can be rebuilt from the still-current index.
@@ -285,9 +330,22 @@ func (l *Library) setParse(ctx context.Context, a store.Asset, p *ParseInfo) err
 	manifest := manifests[0]
 	mirror := l.beginMirror()
 	err = l.Store.CommitCourseFiles(ctx, mirror.token(), changes, nil, func() error {
+		if publication != nil {
+			if err := mirror.move(root, publication.staged, path.Dir(p.MD)); err != nil {
+				return err
+			}
+		}
 		return mirror.replaceRooted(root, manifest.path, manifest.before, manifest.after)
 	})
 	mirror.finish(ctx, err)
+	if publication != nil {
+		// Recovery still needs the source directory while a move is unsettled.
+		for _, ext := range []string{".json", ".conflict"} {
+			if _, err := root.Lstat(journalDir + "/" + mirror.token() + ext); !errors.Is(err, os.ErrNotExist) {
+				publication.keepStage = true
+			}
+		}
+	}
 	return err
 }
 

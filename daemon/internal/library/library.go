@@ -448,7 +448,7 @@ func (l *Library) RemoveAsset(ctx context.Context, lectureID, kind string) (int6
 		// Parsing results live beside the courseware they came from.
 		for _, a := range assets {
 			if a.Kind == "courseware" {
-				if err := l.setParse(ctx, a, nil); err != nil {
+				if err := l.setParse(ctx, a, nil, nil); err != nil {
 					return freed, err
 				}
 				dir := ParsedDir(a.Path)

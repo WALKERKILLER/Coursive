@@ -2,6 +2,7 @@ package library
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path"
 	"regexp"
@@ -45,7 +46,7 @@ func (l *Library) SearchCourseware(ctx context.Context, lectureIDs []string, que
 		}
 		for _, a := range as {
 			m := CoursewareInfo(a)
-			f, err := m.OpenParsedMarkdown(root, a.Path)
+			f, err := m.openParsedMarkdown(root, a.Path)
 			if err != nil {
 				continue
 			}
@@ -57,11 +58,24 @@ func (l *Library) SearchCourseware(ctx context.Context, lectureIDs []string, que
 				}
 				continue
 			}
+			matches := searchBlocks(string(b), terms)
+			if len(matches) == 0 {
+				continue
+			}
+			if _, err := m.checkParseInput(ctx, root, a.Path); err != nil {
+				if ctx.Err() != nil {
+					return nil, ctx.Err()
+				}
+				if errors.Is(err, ErrCoursewareStale) || errors.Is(err, os.ErrNotExist) {
+					continue
+				}
+				return nil, err
+			}
 			pages, _ := m.readPageIndex(ctx, root, a.Path, 0)
 			if err := ctx.Err(); err != nil {
 				return nil, err
 			}
-			for _, h := range searchBlocks(string(b), terms) {
+			for _, h := range matches {
 				h.LectureID, h.File, h.Name = id, a.Path, m.Name
 				dir := path.Dir(m.Parse.MD)
 				for i, img := range h.Images {
