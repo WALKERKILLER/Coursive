@@ -4,16 +4,18 @@ import { dirname, join, resolve } from "node:path";
 
 const pending = new Map();
 
-// Publish a complete file. Submissions to one path keep their order in this host.
+// A producer runs when its submission reaches the front of this path’s queue.
+// It may read the published file to compute its replacement.
 export async function replaceFile(path, contents, mode = 0o600) {
 	const target = resolve(path);
 	const previous = pending.get(target);
 	const write = async () => {
+		const bytes = typeof contents === "function" ? await contents() : contents;
 		const temp = join(dirname(target), ".coursive-" + randomUUID() + ".tmp");
 		const file = await open(temp, "wx", mode);
 		try {
 			try {
-				await file.writeFile(contents);
+				await file.writeFile(bytes);
 				await file.chmod(mode);
 			} finally {
 				await file.close();
@@ -31,4 +33,9 @@ export async function replaceFile(path, contents, mode = 0o600) {
 	} finally {
 		if (pending.get(target) === next) pending.delete(target);
 	}
+}
+
+// Owners closing a store can discard it once all previously submitted writes finish.
+export async function settleFileWrites(path) {
+	await pending.get(resolve(path))?.catch(() => {});
 }

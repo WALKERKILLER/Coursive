@@ -535,3 +535,23 @@ test("socratic toggles a mode that extends the system prompt", async (t) => {
 	assert.match(r.systemPrompt, /^BASE\n\n## 引导式提问模式/);
 	assert.match(r.systemPrompt, /2 次/);
 });
+
+test("plugin storage retains overlapping writes and preserves unreadable state on update", async t => {
+	const { host } = await fixture(t);
+	await install(host, "bundled:demo");
+	const { storage } = host.loaded.get("demo").coursive;
+	const keys = Array.from({ length: 16 }, (_, i) => "key-" + i);
+	await Promise.all(keys.map(key => storage.set(key, key)));
+	for (const key of keys) assert.equal(await storage.get(key), key);
+	const file = join(await storage.dir(), "storage.json");
+	await Promise.all([storage.set("same", 1), storage.set("same", 2)]);
+	assert.equal(await storage.get("same"), 2);
+	for (const damaged of ['{"partial":', "[]"]) {
+		await writeFile(file, damaged);
+		await assert.rejects(storage.set("new", 1));
+		assert.equal(await readFile(file, "utf8"), damaged);
+	}
+	await host.uninstall("demo");
+	await assert.rejects(storage.set("stale", 1), /插件未安装/);
+	await assert.rejects(stat(file), { code: "ENOENT" });
+});

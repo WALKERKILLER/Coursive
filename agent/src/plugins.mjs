@@ -2,12 +2,12 @@
 // plugins as Pi inline extensions with a permission-gated Coursive API.
 // Contract: docs/specs/0004-plugin-platform.md; why Pi extensions:
 // docs/decisions/0005-plugins-as-pi-extensions-with-declarative-views.md
-import { replaceFile } from "./atomic-file.mjs";
+import { replaceFile, settleFileWrites } from "./atomic-file.mjs";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { spawn as spawnProcess, execFile } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
-import { chmod, cp, lstat, mkdir, readdir, readFile, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
+import { chmod, cp, lstat, mkdir, readdir, readFile, realpath, rename, rm, stat } from "node:fs/promises";
 import { extname, isAbsolute, join, normalize, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
@@ -791,7 +791,9 @@ export class PluginHost {
 		await this.save();
 		await this.reload();
 		if (!s.source.startsWith("bundled:")) await rm(join(this.root, "pkgs", id), { recursive: true, force: true });
-		await rm(join(this.root, "data", id), { recursive: true, force: true });
+		const dataDir = join(this.root, "data", id);
+		await settleFileWrites(join(dataDir, "storage.json"));
+		await rm(dataDir, { recursive: true, force: true });
 	}
 
 	// ---- runtime ----
@@ -954,6 +956,13 @@ export class PluginHost {
 		};
 		const settings = () => host.state.plugins[id]?.settings ?? {};
 		const dataDir = join(host.root, "data", id);
+		const storageFile = join(dataDir, "storage.json");
+		const installation = host.state.plugins[id];
+		const checkStorageWrite = () => {
+			checkNotTimedOut();
+			checkNotInTask();
+			if (host.state.plugins[id] !== installation || !installation) throw bad("插件未安装", 404);
+		};
 		const ports = () => {
 			const out = new Set();
 			for (const [k, p] of Object.entries(m.settings.properties)) {
@@ -999,24 +1008,32 @@ export class PluginHost {
 				if (typeof dispose === "function") rec.effects.push(dispose);
 			},
 			storage: Object.freeze({
-				dir: async () => (checkNotInTask(), await mkdir(dataDir, { recursive: true }), dataDir),
+				dir: async () => (checkStorageWrite(), await mkdir(dataDir, { recursive: true }), dataDir),
 				get: async (key) => {
 					try {
-						return JSON.parse(await readFile(join(dataDir, "storage.json"), "utf8"))[key];
+						const entries = JSON.parse(await readFile(storageFile, "utf8"));
+						return Object.hasOwn(entries, key) ? entries[key] : undefined;
 					} catch {
 						return undefined;
 					}
 				},
 				set: async (key, value) => {
-					checkNotTimedOut();
-					checkNotInTask();
-					await mkdir(dataDir, { recursive: true });
-					let all = {};
-					try {
-						all = JSON.parse(await readFile(join(dataDir, "storage.json"), "utf8"));
-					} catch {}
-					all[key] = value;
-					await writeFile(join(dataDir, "storage.json"), JSON.stringify(all), { mode: PRIVATE });
+					checkStorageWrite();
+					await replaceFile(storageFile, async () => {
+						checkStorageWrite();
+						await mkdir(dataDir, { recursive: true });
+						let entries = {};
+						try {
+							entries = JSON.parse(await readFile(storageFile, "utf8"));
+						} catch (error) {
+							if (error.code !== "ENOENT") throw error;
+						}
+						if (!entries || Array.isArray(entries) || typeof entries !== "object") {
+							throw new Error("插件存储格式无效");
+						}
+						checkStorageWrite();
+						return JSON.stringify({ ...entries, [key]: value });
+					});
 				},
 			}),
 			async workspace(name) {
