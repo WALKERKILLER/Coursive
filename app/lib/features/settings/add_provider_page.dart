@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/states.dart';
 import '../assistant/assistant_controller.dart';
-import 'models_page.dart';
 import 'provider_presets.dart';
 import 'provider_setup_page.dart';
 import '../../l10n/l10n.dart';
@@ -47,7 +46,7 @@ class _AddProviderPageState extends State<AddProviderPage> {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     final q = _q.text.trim();
-    final configured = {for (final p in providersOf(a.models)) if (p['configured'] == true || p['custom'] == true) '${p['id']}'};
+    final configured = {for (final p in a.providers) if (p['configured'] == true || p['custom'] == true) '${p['id']}'};
     final presets = kProviderPresets.where((p) => (_region == null || p.region == _region) && (q.isEmpty || p.matches(q))).toList();
     final presetCatalogIds = {for (final p in kProviderPresets) ?p.catalog};
     final more = (_catalog ?? const [])

@@ -1046,9 +1046,6 @@ class _ContextMeter extends StatelessWidget {
   }
 }
 
-List<Map<String, dynamic>> jsonProviders(Map<String, dynamic>? models) =>
-    ((models?['providers'] as List?) ?? const []).whereType<Map>().map((e) => e.cast<String, dynamic>()).toList();
-
 class _UserBubble extends StatelessWidget {
   const _UserBubble({required this.text});
   final String text;

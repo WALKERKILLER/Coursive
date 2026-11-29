@@ -94,6 +94,11 @@ class AssistantController extends ChangeNotifier {
   String get agentState => '${app.agent['state'] ?? 'starting'}';
   String get agentError => '${app.agent['error'] ?? ''}';
 
+  List<Map<String, dynamic>> get providers => jsonList(models?['providers'])
+      .whereType<Map>()
+      .map((entry) => entry.cast<String, dynamic>())
+      .toList();
+
   Map<String, dynamic>? get selected => models?['selected'] as Map<String, dynamic>?;
   String get modelLabel {
     final s = selected;
@@ -236,7 +241,7 @@ class AssistantController extends ChangeNotifier {
   Map<String, dynamic>? get selectedModelInfo {
     final s = selected;
     if (s == null) return null;
-    for (final p in jsonList(models?['providers']).whereType<Map>()) {
+    for (final p in providers) {
       if (p['id'] != s['provider']) continue;
       for (final m in jsonList(p['models']).whereType<Map>()) {
         if (m['id'] == s['model']) return m.cast<String, dynamic>();

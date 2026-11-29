@@ -1272,7 +1272,7 @@ class _VisionModelTile extends StatelessWidget {
 
   Future<void> _pick(BuildContext context, String current) async {
     final options = <(String, String, String)>[];
-    for (final p in jsonList(a.models?['providers']).whereType<Map>()) {
+    for (final p in a.providers) {
       for (final m in jsonList(p['models']).whereType<Map>()) {
         if (m['available'] == true && m['vision'] == true)
           options.add((

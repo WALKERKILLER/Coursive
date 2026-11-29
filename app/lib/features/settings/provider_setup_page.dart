@@ -8,7 +8,6 @@ import '../../theme/tokens.dart';
 import '../../widgets/states.dart';
 import '../assistant/assistant_controller.dart';
 import 'model_meta.dart';
-import 'models_page.dart';
 import 'provider_presets.dart';
 import '../../l10n/l10n.dart';
 
@@ -113,7 +112,7 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
     }
     // Pre-existing preset that was already added: open in edit mode.
     if (_isNew && p != null) {
-      final existing = providersOf(context.read<AssistantController>().models).where((m) => m['id'] == p.providerId).firstOrNull;
+      final existing = context.read<AssistantController>().providers.where((m) => m['id'] == p.providerId).firstOrNull;
       if (existing != null && (existing['configured'] == true || existing['custom'] == true)) {
         _isNew = false;
         for (final m in jsonList(existing['models']).whereType<Map>()) {
@@ -134,10 +133,10 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
 
   AssistantController get _a => context.read<AssistantController>();
 
-  Map<String, dynamic>? get _registered => providersOf(_a.models).where((m) => m['id'] == _id.text.trim()).firstOrNull;
+  Map<String, dynamic>? get _registered => _a.providers.where((m) => m['id'] == _id.text.trim()).firstOrNull;
 
   List<Map<String, dynamic>> _piModels() =>
-      jsonList(_registered?['models'] ?? providersOf(_a.models).where((m) => m['id'] == _id.text.trim()).firstOrNull?['models'])
+      jsonList(_registered?['models'])
           .whereType<Map>()
           .map((e) => e.cast<String, dynamic>())
           .toList();

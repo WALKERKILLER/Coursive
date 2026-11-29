@@ -47,6 +47,15 @@ void main() {
     controller.dispose();
     app.dispose();
   });
+  test('provider views follow the latest model response and ignore non-object entries', () {
+    expect(controller.providers, isEmpty);
+    controller.models = {
+      'providers': [null, {'id': 'first'}, 7, {'id': 'second'}],
+    };
+    expect(controller.providers.map((p) => p['id']), ['first', 'second']);
+    controller.models = {'providers': null};
+    expect(controller.providers, isEmpty);
+  });
   test('rapid model choices persist in selection order', () async {
     final a = controller.setPrefs({'model': 'first'});
     final b = controller.setPrefs({'model': 'second'});

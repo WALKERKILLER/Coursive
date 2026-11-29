@@ -13,9 +13,6 @@ import 'provider_presets.dart';
 import 'provider_setup_page.dart';
 import '../../l10n/l10n.dart';
 
-List<Map<String, dynamic>> providersOf(Map<String, dynamic>? models) =>
-    jsonList(models?['providers']).whereType<Map>().map((e) => e.cast<String, dynamic>()).toList();
-
 /// Overview of the Pi SDK model pipeline: the default model, providers the
 /// user has set up, and the entry to the guided "add provider" flow.
 class ModelsPage extends StatefulWidget {
@@ -82,7 +79,7 @@ class _ModelsPageState extends State<ModelsPage> {
     final tt = Theme.of(context).textTheme;
     final cs = Theme.of(context).colorScheme;
     final m = a.models;
-    final mine = providersOf(m).where((p) => p['configured'] == true || p['custom'] == true).toList();
+    final mine = a.providers.where((p) => p['configured'] == true || p['custom'] == true).toList();
 
     return Scaffold(
       appBar: AppBar(
@@ -236,7 +233,7 @@ class _CurrentCardState extends State<_CurrentCard> {
     final sel = a.selected!;
     final info = a.selectedModelInfo ?? const {};
     final prefs = (a.models?['prefs'] as Map?) ?? const {};
-    final providerName = providersOf(a.models).firstWhere((p) => p['id'] == sel['provider'], orElse: () => {'name': sel['provider']})['name'];
+    final providerName = a.providers.firstWhere((p) => p['id'] == sel['provider'], orElse: () => {'name': sel['provider']})['name'];
     // A Material, not a Container, so the switch row's ink shows on it.
     return Material(
       color: cs.primaryContainer,
@@ -408,9 +405,7 @@ class _ModelPickerState extends State<_ModelPicker> {
     final cs = Theme.of(context).colorScheme;
     final q = _q.text.trim().toLowerCase();
     final groups = <(Map<String, dynamic>, List<Map<String, dynamic>>)>[];
-    for (final p in providersOf(
-      a.models,
-    ).where((p) => p['configured'] == true)) {
+    for (final p in a.providers.where((p) => p['configured'] == true)) {
       final ms = jsonList(p['models'])
           .whereType<Map>()
           .map((e) => e.cast<String, dynamic>())
