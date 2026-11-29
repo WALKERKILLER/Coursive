@@ -292,14 +292,8 @@ func (s *Service) configureFolder(ctx context.Context, in Settings) (Status, err
 		if err != nil {
 			return Status{}, err
 		}
-		s.mu.Lock()
-		s.loadLocked()
-		pass = s.pass
-		s.mu.Unlock()
-		if in.Pass != nil {
-			pass = *in.Pass
-		}
 		c.URL, c.Folder, c.User = norm, folder, strings.TrimSpace(in.User)
+		pass = s.webdavPassword(c.URL, c.User, in.Pass)
 		root, err := s.client(norm, "", c.User, pass)
 		if err != nil {
 			return Status{}, err
@@ -992,10 +986,6 @@ func (s *Service) syncFolder(ctx context.Context) (Result, error) {
 
 // FolderPreview is read-only; configuration creates the versioned marker.
 func (s *Service) FolderPreview(ctx context.Context, in Settings) (map[string]any, error) {
-	s.mu.Lock()
-	s.loadLocked()
-	savedPass := s.pass
-	s.mu.Unlock()
 	dirs, err := s.folderDirs(in.CourseIDs)
 	if err != nil {
 		return nil, err
@@ -1017,18 +1007,11 @@ func (s *Service) FolderPreview(ctx context.Context, in Settings) (map[string]an
 				return nil, err
 			}
 			cfg.URL, cfg.Folder, cfg.User = norm, folder, strings.TrimSpace(in.User)
-			if in.Pass != nil && *in.Pass != "" {
+			if pass := s.webdavPassword(cfg.URL, cfg.User, in.Pass); pass != "" {
 				if s.Seal == nil {
 					return nil, errors.New("无法保护账号密码")
 				}
-				if cfg.Pass, err = s.Seal(*in.Pass); err != nil {
-					return nil, err
-				}
-			} else if savedPass != "" {
-				if s.Seal == nil {
-					return nil, errors.New("无法保护账号密码")
-				}
-				if cfg.Pass, err = s.Seal(savedPass); err != nil {
+				if cfg.Pass, err = s.Seal(pass); err != nil {
 					return nil, err
 				}
 			}

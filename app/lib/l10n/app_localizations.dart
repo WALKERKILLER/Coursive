@@ -6912,7 +6912,7 @@ abstract class AppLocalizations {
   /// No description provided for @webdavKeepPassword.
   ///
   /// In zh, this message translates to:
-  /// **'留空则沿用已保存的密码'**
+  /// **'地址和账号都相同时，留空沿用已保存的密码'**
   String get webdavKeepPassword;
 
   /// No description provided for @webdavPasswordSealed.

@@ -156,7 +156,7 @@ type Settings struct {
 	BridgeToken string   `json:"bridge_token,omitempty"`
 	URL         string   `json:"url"`
 	User        string   `json:"user"`
-	Pass        *string  `json:"password,omitempty"` // nil keeps the saved one
+	Pass        *string  `json:"password,omitempty"` // nil can reuse a password for this address and user
 	Folder      string   `json:"folder"`
 	Auto        bool     `json:"auto"`
 	Media       bool     `json:"media"`
@@ -372,6 +372,20 @@ func (s *Service) client(rawURL, folder, user, pass string) (*Client, error) {
 	return &Client{Base: base, User: user, Pass: pass, HC: hc}, nil
 }
 
+// Saved credentials belong to the normalized base address and account.
+func (s *Service) webdavPassword(address, user string, supplied *string) string {
+	if supplied != nil {
+		return *supplied
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.loadLocked()
+	if s.cfg.URL == address && s.cfg.User == user {
+		return s.pass
+	}
+	return ""
+}
+
 // Configure checks and installs a connection between sync and restore rounds.
 func (s *Service) Configure(ctx context.Context, in Settings) (Status, error) {
 	if err := ctx.Err(); err != nil {
@@ -391,14 +405,9 @@ func (s *Service) Configure(ctx context.Context, in Settings) (Status, error) {
 	if err != nil {
 		return Status{}, err
 	}
-	s.mu.Lock()
-	s.loadLocked()
-	pass := s.pass
-	s.mu.Unlock()
-	if in.Pass != nil {
-		pass = *in.Pass
-	}
-	root, err := s.client(addr, "", strings.TrimSpace(in.User), pass)
+	user := strings.TrimSpace(in.User)
+	pass := s.webdavPassword(addr, user, in.Pass)
+	root, err := s.client(addr, "", user, pass)
 	if err != nil {
 		return Status{}, err
 	}
@@ -408,7 +417,7 @@ func (s *Service) Configure(ctx context.Context, in Settings) (Status, error) {
 	if err := root.MkdirAll(ctx, folder); err != nil {
 		return Status{}, err
 	}
-	dir, err := s.client(addr, folder, strings.TrimSpace(in.User), pass)
+	dir, err := s.client(addr, folder, user, pass)
 	if err != nil {
 		return Status{}, err
 	}
@@ -425,7 +434,8 @@ func (s *Service) Configure(ctx context.Context, in Settings) (Status, error) {
 		}
 	}
 	s.mu.Lock()
-	if s.cfg.Kind == "folder" || s.cfg.URL != addr || s.cfg.Folder != folder || s.cfg.User != strings.TrimSpace(in.User) {
+	s.loadLocked()
+	if s.cfg.Kind == "folder" || s.cfg.URL != addr || s.cfg.Folder != folder || s.cfg.User != user {
 		// Folder manifests and WebDAV manifests acknowledge different file sets.
 		s.cfg.Base, s.cfg.StateHash, s.cfg.Last = nil, "", nil
 	}
@@ -438,7 +448,7 @@ func (s *Service) Configure(ctx context.Context, in Settings) (Status, error) {
 			}
 		}
 	}
-	s.cfg.URL, s.cfg.User, s.cfg.Pass, s.cfg.Folder = addr, strings.TrimSpace(in.User), sealed, folder
+	s.cfg.URL, s.cfg.User, s.cfg.Pass, s.cfg.Folder = addr, user, sealed, folder
 	s.cfg.Kind, s.cfg.LocalFolder, s.cfg.CourseIDs, s.cfg.BridgeURL, s.cfg.BridgeToken = "webdav", "", nil, "", ""
 	s.cfg.Auto, s.cfg.Media, s.pass = in.Auto, in.Media, pass
 	s.saveLocked()

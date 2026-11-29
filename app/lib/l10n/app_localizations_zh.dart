@@ -3935,7 +3935,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get webdavServer => '服务器地址';
 
   @override
-  String get webdavKeepPassword => '留空则沿用已保存的密码';
+  String get webdavKeepPassword => '地址和账号都相同时，留空沿用已保存的密码';
 
   @override
   String get webdavPasswordSealed => '用本机密钥加密保存';
