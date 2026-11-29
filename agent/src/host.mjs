@@ -26,7 +26,10 @@ import { entryFrom, UsageLedger } from "./usage.mjs";
 import { Bot, CONSOLIDATE_CALLS, CONSOLIDATE_PROMPT, CONSOLIDATE_TIMEOUT_MS, Consolidator } from "./bot.mjs";
 import { turnsOf } from "./consolidation-input.mjs";
 import { MemoryStore, memoryTools, learningMemoryTool, courseMemoryPath } from "./memory.mjs";
-import { MEMORY_GROUP, OPERATE_GROUP, operationAct, operateTools, runOp, SETTINGS } from "./operate.mjs";
+import {
+	applyOperationProposal, dismissOperationProposal, MEMORY_GROUP, OPERATE_GROUP,
+	operationAct, operateTools, SETTINGS, undoOperationProposal,
+} from "./operate.mjs";
 import { COURSE_FILES_GROUP } from "./course-files.mjs";
 import { CAPABILITY_GROUP, capabilityTools, createCapabilityInspector, pluginHostRegistry } from "./capabilities.mjs";
 import { Sessions } from "./sessions.mjs";
@@ -970,36 +973,10 @@ route("PUT", "/app-state", async (req) => {
 	return { ok: true };
 });
 
-const proposalRefusal = (state) =>
-	({ applied: "这张卡片已经应用过了", dismissed: "这张卡片已忽略", expired: "这张卡片已过期，请让助手重新生成", failed: "这张卡片执行失败过，请让助手重新生成", undone: "已经撤销过了" })[state] ?? `卡片状态为 ${state}`;
-
 route("GET", "/proposals/([^/]+)", async (_req, [id]) => bot.view(bot.proposal(id)));
-route("POST", "/proposals/([^/]+)/apply", async (_req, [id]) =>
-	bot.transition(
-		id,
-		["pending"],
-		"applied",
-		async (p) => {
-			const r = await runOp(p.op, opDeps);
-			if (p.op.type === "task" && r.task_id) p.undo = { type: "delete_task", id: r.task_id };
-			return r;
-		},
-		proposalRefusal,
-	),
-);
-route("POST", "/proposals/([^/]+)/dismiss", async (_req, [id]) => bot.transition(id, ["pending"], "dismissed", null, proposalRefusal));
-route("POST", "/proposals/([^/]+)/undo", async (_req, [id]) =>
-	bot.transition(
-		id,
-		["applied"],
-		"undone",
-		async (p) => {
-			if (!p.undo) throw httpError(409, "这个操作不能撤销");
-			return runOp(p.undo, opDeps);
-		},
-		proposalRefusal,
-	),
-);
+route("POST", "/proposals/([^/]+)/apply", async (_req, [id]) => applyOperationProposal(id, opDeps));
+route("POST", "/proposals/([^/]+)/dismiss", async (_req, [id]) => dismissOperationProposal(id, opDeps));
+route("POST", "/proposals/([^/]+)/undo", async (_req, [id]) => undoOperationProposal(id, opDeps));
 
 const server = createServer(async (req, res) => {
 	if (req.headers.authorization !== `Bearer ${TOKEN}`) return send(res, 401, { error: "unauthorized" });

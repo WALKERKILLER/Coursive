@@ -140,7 +140,7 @@ test("proposals apply once, undo once and expire", async () => {
 		assert.equal(p.state, "pending");
 		const ran = [];
 		const r = await bot.transition(p.id, ["pending"], "applied", async (x) => (ran.push(x.op.type), { jobs: 2 }), (s) => `refused ${s}`);
-		assert.deepEqual(r, { state: "applied", result: { jobs: 2 } });
+		assert.deepEqual(r, { state: "applied", result: { jobs: 2 }, undoable: true });
 		await assert.rejects(bot.transition(p.id, ["pending"], "applied", async () => ran.push("again"), (s) => `refused ${s}`), (e) => e.status === 409 && /refused applied/.test(e.message));
 		assert.deepEqual(ran, ["download"]);
 		await bot.transition(p.id, ["applied"], "undone", async () => ({ ok: true }), (s) => s);

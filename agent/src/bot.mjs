@@ -241,20 +241,33 @@ export class Bot {
 	 */
 	transition(id, from, to, run, refusal) {
 		return this.serial(async () => {
-			const p = this.proposal(id);
+			const current = this.proposal(id);
+			// Task effects can be safely reconciled by their stable ID. Until
+			// the result is durable the original card is available for retry.
+			const taskProposal = current.op?.type === "task";
+			const p = taskProposal ? { ...current } : current;
 			if (!from.includes(p.state)) throw bad(refusal(p.state), 409);
+			let publish = true;
 			try {
 				const result = run ? await run(p) : undefined;
 				p.state = to;
 				if (result !== undefined) p.result = result;
-				return { state: p.state, result };
+				return { state: p.state, result, undoable: !!p.undo };
 			} catch (e) {
-				const syncBusy = p.op.type === "course_files" && e?.status === 409 && e.message === "资料正在同步，请稍后重试";
+				if (e?.keepPending) {
+					publish = false;
+					throw e;
+				}
+				const syncBusy = p.op?.type === "course_files" && e?.status === 409 && e.message === "资料正在同步，请稍后重试";
 				if (p.state === "pending" && !syncBusy) p.state = "failed";
-				p.result = { error: String(e?.message ?? e) };
+				p.result = { ...(taskProposal ? p.result : {}), error: String(e?.message ?? e) };
 				throw e;
 			} finally {
-				await writePrivate(this.proposalsFile, this.proposals);
+				if (publish) {
+					const proposals = p === current ? this.proposals : this.proposals.map((item) => item === current ? p : item);
+					await writePrivate(this.proposalsFile, proposals);
+					this.proposals = proposals;
+				}
 			}
 		});
 	}

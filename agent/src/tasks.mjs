@@ -11,6 +11,8 @@ import { join } from "node:path";
 const bad = (message) => Object.assign(new Error(message), { status: 400 });
 const taskSchema = "coursive/tasks@1";
 const taskRevision = (bytes) => bytes === null ? null : createHash("sha256").update(bytes).digest("hex");
+const proposalTaskPrefix = "proposal-";
+const proposalTaskId = (id) => proposalTaskPrefix + id;
 
 export const CATCH_UP_MS = 12 * 3600_000;
 // Without catch-up a run still starts if the check comes a little late.
@@ -224,6 +226,12 @@ export class TaskScheduler {
 		if ((document.schema !== undefined && document.schema !== taskSchema) || !Array.isArray(document.tasks)) {
 			throw new Error("定时任务清单格式无效");
 		}
+		const removed = document.removed_proposal_tasks;
+		if (removed !== undefined && (!Array.isArray(removed) || removed.some((id) =>
+			typeof id !== "string" || !id.startsWith(proposalTaskPrefix)
+		))) {
+			throw new Error("定时任务清单中的删除记录无效");
+		}
 		const ids = new Map();
 		for (const task of document.tasks) {
 			if (typeof task?.id !== "string" || !task.id || ids.has(task.id)) {
@@ -267,8 +275,8 @@ export class TaskScheduler {
 		return runs;
 	}
 
-	async #publish(tasks) {
-		const document = { ...this.#document, schema: taskSchema, tasks };
+	async #publish(tasks, changes) {
+		const document = { ...this.#document, ...changes, schema: taskSchema, tasks };
 		const content = JSON.stringify(document, null, 1);
 		await this.commit(this.#revision, content);
 		this.#revision = taskRevision(content);
@@ -294,14 +302,27 @@ export class TaskScheduler {
 		return this.tasks.map((t) => this.view(t));
 	}
 
-	create(input) {
+	create(input, { proposalId, recordedTaskId } = {}) {
 		return this.#withTasks(async () => {
-			const t = validateTask(input);
+			const id = recordedTaskId ?? (proposalId ? proposalTaskId(proposalId) : undefined);
+			if (id) {
+				const existing = this.tasks.find((task) => task.id === id);
+				if (existing) return this.view(existing);
+				if (recordedTaskId || this.#document.removed_proposal_tasks?.includes(id)) {
+					throw Object.assign(new Error("这张操作卡创建的任务已被删除，可以忽略此卡"), { status: 410 });
+				}
+			}
+			const t = validateTask(input, { id });
 			// Times before creation never run.
 			t.handled = prevRun(t.schedule, this.now())?.getTime() ?? 0;
 			await this.#publish([...this.tasks, t]);
 			return this.view(t);
 		});
+	}
+
+	hasTaskForProposal(proposalId, recordedTaskId) {
+		const id = recordedTaskId ?? proposalTaskId(proposalId);
+		return this.#withTasks(() => this.tasks.some((task) => task.id === id));
 	}
 
 	update(id, input) {
@@ -317,10 +338,16 @@ export class TaskScheduler {
 		});
 	}
 
-	remove(id) {
+	remove(id, { missingOk = false } = {}) {
 		return this.#withTasks(async () => {
+			if (missingOk && !this.tasks.some((task) => task.id === id)) return;
 			this.get(id);
-			await this.#publish(this.tasks.filter((t) => t.id !== id));
+			const tasks = this.tasks.filter((task) => task.id !== id);
+			const removed = this.#document.removed_proposal_tasks ?? [];
+			const changes = id.startsWith(proposalTaskPrefix) && !removed.includes(id)
+				? { removed_proposal_tasks: [...removed, id] }
+				: undefined;
+			await this.#publish(tasks, changes);
 			this.#cancel(id);
 		});
 	}

@@ -3,12 +3,30 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:coursive/core/app_state.dart';
+import 'package:coursive/features/assistant/assistant_controller.dart';
 import 'package:coursive/features/assistant/bot_avatar.dart';
 import 'package:coursive/features/assistant/bot_page.dart';
 import 'package:coursive/features/assistant/bot_widgets.dart';
 import 'package:coursive/theme/prefs.dart';
 import 'package:coursive/widgets/organic_shapes.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'support/assistant_models.dart';
+
+class _TaskProposalApi extends FakeApi {
+  final calls = <String>[];
+
+  @override
+  Future<dynamic> post(String path, [Object? body, Duration? timeout]) async {
+    calls.add(path);
+    return switch (path) {
+      '/agent/proposals/task-card/apply' => {'state': 'applied', 'undoable': true},
+      '/agent/proposals/task-card/undo' => {'state': 'undone', 'undoable': true},
+      _ => throw StateError('Unexpected route $path'),
+    };
+  }
+}
 
 Widget _host(Widget child, {bool reduceMotion = false}) => MaterialApp(
       home: MediaQuery(
@@ -147,6 +165,47 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('这张卡片已过期'), findsOneWidget);
     expect(find.text('应用'), findsOneWidget);
+  });
+
+  testWidgets('the task card offers undo after the host confirms it', (tester) async {
+    final api = _TaskProposalApi();
+    final app = FakeApp(api);
+    final controller = AssistantController(app, ScreenContext(), PlayerHub());
+    addTearDown(() {
+      controller.dispose();
+      app.dispose();
+    });
+    final block = ChatBlock.tool(id: 'tool-call', name: 'create_task')
+      ..details = {
+        'proposal': {
+          'id': 'task-card',
+          'kind': 'task',
+          'title': '创建复习任务',
+          'state': 'pending',
+          'undoable': false,
+        },
+      };
+    await tester.pumpWidget(_host(ListenableBuilder(
+      listenable: controller,
+      builder: (context, child) => ProposalCard(
+        proposal: block.proposal!,
+        onApply: () => controller.applyProposal(block),
+        onDismiss: () => controller.dismissProposal(block),
+        onUndo: () => controller.undoProposal(block),
+      ),
+    )));
+    expect(find.text('撤销'), findsNothing);
+    await tester.tap(find.text('应用'));
+    await tester.pumpAndSettle();
+    expect(find.text('已应用'), findsOneWidget);
+    await tester.tap(find.text('撤销'));
+    await tester.pumpAndSettle();
+    expect(find.text('已撤销'), findsOneWidget);
+    expect(api.calls, [
+      '/agent/proposals/task-card/apply',
+      '/agent/proposals/task-card/undo',
+    ]);
+    await tester.pump(const Duration(seconds: 3));
   });
 
   testWidgets('an operation chip undoes once', (tester) async {

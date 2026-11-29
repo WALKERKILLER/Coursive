@@ -5,10 +5,12 @@
 // Contract: docs/specs/0007-resident-bot-and-course-agents.md, amended by
 // docs/specs/0016-agent-acts.md
 import { Type } from "typebox";
+import { isDeepStrictEqual } from "node:util";
 import { validateTask } from "./tasks.mjs";
 import { courseFileTools } from "./course-files.mjs";
 
 const bad = (message, status = 400) => Object.assign(new Error(message), { status });
+const pendingConflict = message => Object.assign(bad(message, 409), { keepPending: true });
 const text = (t, details = {}) => ({ content: [{ type: "text", text: t }], details });
 const enc = encodeURIComponent;
 const lit = (values) => Type.Union(values.map((v) => Type.Literal(v)));
@@ -86,12 +88,61 @@ function ordinaryPrefs(value, where) {
 
 const show = (v) => (typeof v === "boolean" ? (v ? "开" : "关") : v === "" ? "（自动）" : String(v));
 
+const proposalRefusal = (state) =>
+	({ applied: "这张卡片已经应用过了", dismissed: "这张卡片已忽略", expired: "这张卡片已过期，请让助手重新生成", failed: "这张卡片执行失败过，请让助手重新生成", undone: "已经撤销过了" })[state] ?? `卡片状态为 ${state}`;
+
+function recordedTaskId(p) {
+	const id = (p.undo?.type === "delete_task" ? p.undo.id : undefined) ?? p.result?.task_id;
+	return typeof id === "string" && id ? id : undefined;
+}
+
+async function taskChange(run) {
+	try {
+		return await run();
+	} catch (e) {
+		if (e instanceof Error && (!e.status || e.status === 409 || e.status === 410 || e.status >= 500)) e.keepPending = true;
+		throw e;
+	}
+}
+
+export function applyOperationProposal(id, deps, { automatic } = {}) {
+	return deps.bot.transition(id, ["pending"], "applied", async (p) => {
+		if (automatic) {
+			if (!isDeepStrictEqual(p.op, automatic.op) || recordedTaskId(p)) {
+				throw pendingConflict("操作卡已变更，请重新查看");
+			}
+			if (deps.pipeline.prefs.approval === "ask" || p.op.task.writes?.length) {
+				throw pendingConflict("请先在操作卡确认定时任务");
+			}
+		}
+		const result = await runOp(p.op, deps, p);
+		if (p.op.type === "task") p.undo = { type: "delete_task", id: result.task_id };
+		if (automatic) p.title = automatic.title;
+		return result;
+	}, proposalRefusal);
+}
+
+export function dismissOperationProposal(id, deps) {
+	return deps.bot.transition(id, ["pending"], "dismissed", async (p) => {
+		if (p.op?.type === "task" && await taskChange(() => deps.tasks.hasTaskForProposal(p.id, recordedTaskId(p)))) {
+			throw pendingConflict("定时任务已经创建。请点击应用恢复操作卡，再撤销任务。");
+		}
+	}, proposalRefusal);
+}
+
+export function undoOperationProposal(id, deps) {
+	return deps.bot.transition(id, ["applied"], "undone", async (p) => {
+		if (!p.undo) throw bad("这个操作不能撤销", 409);
+		return runOp(p.undo, deps, p);
+	}, proposalRefusal);
+}
+
 /**
  * Runs a proposal's op (built by the host, never by the model). deps: api,
  * tasks, plugins, pipeline, changed() after plugin or prefs changes. Returns a
  * result; app preferences come back as {app: {...}} for the app to apply.
  */
-export async function runOp(op, deps) {
+export async function runOp(op, deps, proposal) {
 	switch (op.type) {
 		case "app":
 			return { app: ordinaryPrefs(op.set, "app") };
@@ -177,7 +228,11 @@ export async function runOp(op, deps) {
 			await deps.api("PATCH", `/api/courses/${enc(op.course_id)}`, op.patch);
 			return { ok: true };
 		case "task": {
-			const t = await deps.tasks.create(op.task);
+			if (!proposal?.id) throw bad("缺少定时任务操作卡");
+			const t = await taskChange(() => deps.tasks.create(op.task, {
+				proposalId: proposal.id,
+				recordedTaskId: recordedTaskId(proposal),
+			}));
 			return { task_id: t.id };
 		}
 		case "delete_memory": {
@@ -186,7 +241,7 @@ export async function runOp(op, deps) {
 			return { memory: change };
 		}
 		case "delete_task":
-			await deps.tasks.remove(op.id);
+			await taskChange(() => deps.tasks.remove(op.id, { missingOk: true }));
 			return { ok: true };
 		case "course_files":
 			return deps.api("POST", `/api/material-file-batches/${enc(op.id)}/apply`, {});
@@ -227,8 +282,22 @@ export function operationAct(deps) {
 			const details = await card({ ...p, undo: typeof undo === "function" ? undefined : undo });
 			return text(`已在聊天里生成卡片「${p.title}」，用户点「应用」后才会执行，不要声称已经完成。`, details);
 		}
-		const result = await runOp(p.op, deps);
-		const view = await done({ ...p, title: doneTitle, undo: typeof undo === "function" ? undo(result) : undo }, result);
+		let result, view;
+		if (p.op.type === "task") {
+			const { id } = await bot.propose(p);
+			try {
+				const applied = await applyOperationProposal(id, deps, { automatic: { op: p.op, title: doneTitle } });
+				result = applied.result;
+				view = { id, undoable: applied.undoable };
+			} catch (error) {
+				const pending = bot.proposal(id);
+				if (pending.state !== "pending" || !isDeepStrictEqual(pending.op, p.op) || recordedTaskId(pending)) throw error;
+				return text("定时任务已留在操作卡里。请在原卡确认结果，无需再次创建。", { proposal: bot.view(pending) });
+			}
+		} else {
+			result = await runOp(p.op, deps);
+			view = await done({ ...p, title: doneTitle, undo: typeof undo === "function" ? undo(result) : undo }, result);
+		}
 		const chip = { ...(result.app_op ?? app ?? { op: "done" }), label: doneTitle, ...(view.undoable ? { proposal_id: view.id } : {}) };
 		return text(`${said(result)}${view.undoable ? "（用户可以撤销）" : ""}。`, { app: chip, result });
 	};
@@ -603,7 +672,6 @@ export function operateTools(deps, conv) {
 					doneTitle: `已创建定时任务「${t.name}」`,
 					lines: [when, t.prompt.slice(0, 120), `可写入：${t.writes.length ? t.writes.join("、") : "无"} · 上限 $${t.budget_usd}`],
 					op: { type: "task", task: input },
-					undo: (r) => ({ type: "delete_task", id: r.task_id }),
 					said: () => `已创建定时任务「${t.name}」（${when}），用户可以在任务页修改`,
 				});
 			},

@@ -1,10 +1,15 @@
 import assert from "node:assert/strict";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rename, rm, rmdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { Bot } from "./bot.mjs";
-import { checkSetting, MAX_DOWNLOAD, operateTools, runOp, SETTINGS } from "./operate.mjs";
+import { replaceFile } from "./atomic-file.mjs";
+import { TaskScheduler } from "./tasks.mjs";
+import {
+	applyOperationProposal, checkSetting, dismissOperationProposal, MAX_DOWNLOAD,
+	operateTools, runOp, SETTINGS, undoOperationProposal,
+} from "./operate.mjs";
 
 async function setup(over = {}) {
 	const dir = await mkdtemp(join(tmpdir(), "coursive-operate-"));
@@ -54,8 +59,166 @@ async function setup(over = {}) {
 		plugins: { list: async () => [{ id: "demo", name: "Demo", enabled: true }], update: async () => {} },
 	};
 	const tools = Object.fromEntries(operateTools(deps, over.conv).map((t) => [t.name, t]));
-	return { bot, calls, deps, tools, prefs, done: () => rm(dir, { recursive: true, force: true }) };
+	return { bot, calls, deps, dir, tools, prefs, done: () => rm(dir, { recursive: true, force: true }) };
 }
+
+const taskInput = { name: "周复习", prompt: "复习本周课程", schedule: { type: "daily", time: "20:00" } };
+
+function createTaskStore(dir, afterCommit) {
+	return new TaskScheduler(dir, undefined, {
+		commit: async (_revision, content) => {
+			await replaceFile(join(dir, "tasks.json"), content);
+			await afterCommit?.();
+		},
+	});
+}
+
+async function blockProposalFile(bot) {
+	const file = bot.proposalsFile;
+	const previous = file + ".previous";
+	await rename(file, previous);
+	await mkdir(file);
+	return async () => {
+		await rmdir(file);
+		await rename(previous, file);
+	};
+}
+
+test("applying the same task card after a lost proposal result does not create a second task", async (t) => {
+	const { bot, deps, dir, tools, done } = await setup({ approval: "ask" });
+	t.after(done);
+	let interrupt = true;
+	let restore;
+	const scheduler = createTaskStore(dir, async () => {
+		if (interrupt) {
+			interrupt = false;
+			restore = await blockProposalFile(bot);
+		}
+	});
+	deps.tasks = scheduler;
+	const card = await tools.create_task.execute("call", taskInput);
+	const id = card.details.proposal.id;
+	await assert.rejects(applyOperationProposal(id, deps));
+	assert.equal(bot.proposal(id).state, "pending");
+	const [task] = scheduler.list();
+	assert.ok(task);
+	await restore();
+
+	const restarted = new Bot(dir);
+	await restarted.load();
+	deps.bot = restarted;
+	const tasks = createTaskStore(dir, async () => {
+		if (interrupt) {
+			interrupt = false;
+			restore = await blockProposalFile(restarted);
+		}
+	});
+	deps.tasks = tasks;
+	await tasks.load();
+	await tasks.update(task.id, { name: "我手改的名字" });
+	await assert.rejects(dismissOperationProposal(id, deps), { status: 409 });
+	const applied = await applyOperationProposal(id, deps);
+	assert.equal(applied.result.task_id, task.id);
+	assert.equal(applied.undoable, true);
+	assert.deepEqual(tasks.list().map((task) => task.name), ["我手改的名字"]);
+	interrupt = true;
+	await assert.rejects(undoOperationProposal(id, deps));
+	assert.equal(restarted.proposal(id).state, "applied");
+	assert.deepEqual(tasks.list(), []);
+	await restore();
+	assert.equal((await undoOperationProposal(id, deps)).state, "undone");
+	assert.deepEqual(tasks.list(), []);
+	await assert.rejects(undoOperationProposal(id, deps), { status: 409 });
+});
+
+test("automatic task creation saves the card first and cannot recreate a manually deleted task", async (t) => {
+	const { bot, deps, dir, tools, done } = await setup();
+	t.after(done);
+	let interrupt = true;
+	let restore;
+	deps.tasks = createTaskStore(dir, async () => {
+		if (interrupt) {
+			interrupt = false;
+			restore = await blockProposalFile(bot);
+		}
+	});
+	await mkdir(bot.proposalsFile);
+	await assert.rejects(tools.create_task.execute("blocked", taskInput));
+	assert.deepEqual(deps.tasks.list(), []);
+	await rmdir(bot.proposalsFile);
+	const result = await tools.create_task.execute("recorded", taskInput);
+	const { id, state } = result.details.proposal;
+	assert.equal(state, "pending");
+	const [task] = deps.tasks.list();
+	assert.ok(task);
+	await restore();
+	await deps.tasks.remove(task.id);
+	const restarted = new Bot(dir);
+	await restarted.load();
+	deps.bot = restarted;
+	deps.tasks = createTaskStore(dir);
+	await assert.rejects(applyOperationProposal(id, deps), { status: 410 });
+	assert.equal(restarted.proposal(id).state, "pending");
+	assert.equal((await dismissOperationProposal(id, deps)).state, "dismissed");
+	assert.deepEqual(deps.tasks.list(), []);
+});
+
+test("automatic task creation rechecks approval and never starts a task with writes before confirmation", async (t) => {
+	const { bot, deps, dir, prefs, tools, done } = await setup();
+	t.after(done);
+	deps.tasks = createTaskStore(dir);
+	const propose = bot.propose.bind(bot);
+	bot.propose = async (...args) => {
+		const result = await propose(...args);
+		prefs.approval = "ask";
+		return result;
+	};
+	const afterSwitch = await tools.create_task.execute("before-switch", taskInput);
+	assert.equal(afterSwitch.details.proposal.state, "pending");
+	assert.deepEqual(deps.tasks.list(), []);
+	bot.propose = propose;
+	prefs.approval = "auto";
+	const withWrites = await tools.create_task.execute("needs-approval", { ...taskInput, writes: ["notes"] });
+	assert.equal(withWrites.details.proposal.state, "pending");
+	assert.deepEqual(deps.tasks.list(), []);
+	await applyOperationProposal(withWrites.details.proposal.id, deps);
+	assert.deepEqual(deps.tasks.list().map(task => task.writes), [["notes"]]);
+});
+
+test("a replaced task card cannot substitute a different operation during automatic creation", async (t) => {
+	const { bot, calls, deps, dir, tools, done } = await setup();
+	t.after(done);
+	deps.tasks = createTaskStore(dir);
+	const propose = bot.propose.bind(bot);
+	bot.propose = async (...args) => {
+		const saved = await propose(...args);
+		await replaceFile(bot.proposalsFile, JSON.stringify([{
+			...saved,
+			op: { type: "delete_files", kinds: ["video"], lecture_ids: ["l1"] },
+		}]));
+		return saved;
+	};
+	await assert.rejects(tools.create_task.execute("replaced", taskInput), { status: 409 });
+	assert.deepEqual(calls, []);
+	assert.deepEqual(deps.tasks.list(), []);
+});
+
+test("a task card with an older recorded task ID reconciles without creating another task", async (t) => {
+	const { bot, deps, dir, done } = await setup({ approval: "ask" });
+	t.after(done);
+	deps.tasks = createTaskStore(dir);
+	const existing = await deps.tasks.create(taskInput);
+	const proposal = await bot.propose({
+		kind: "task",
+		title: "已有任务",
+		op: { type: "task", task: taskInput },
+		result: { task_id: existing.id },
+	});
+	await assert.rejects(dismissOperationProposal(proposal.id, deps), { status: 409 });
+	const result = await applyOperationProposal(proposal.id, deps);
+	assert.equal(result.result.task_id, existing.id);
+	assert.deepEqual(deps.tasks.list().map(task => task.id), [existing.id]);
+});
 
 test("material batches reject unrequested writes and use one approval and undo", async () => {
 	const conv = { course_id: "c1", lastUser: "这份课件写了什么？" };

@@ -456,9 +456,13 @@ class AssistantController extends ChangeNotifier {
   Future<Map<String, dynamic>> _proposal(ChatBlock b, String action) async {
     final id = '${b.proposal?['id']}';
     final r = (await app.api.post('/agent/proposals/$id/$action') as Map).cast<String, dynamic>();
-    final p = {...?b.proposal, 'state': r['state']};
+    final p = {
+      ...?b.proposal,
+      'state': r['state'],
+      if (r['undoable'] is bool) 'undoable': r['undoable'],
+    };
     final result = (r['result'] as Map?)?.cast<String, dynamic>();
-    b.details = {...?b.details, 'proposal': p, if (result != null) 'result': result};
+    b.details = {...?b.details, 'proposal': p, 'result': ?result};
     notifyListeners();
     if (result?['app'] is Map) _appOps.add({'op': 'prefs', 'set': result!['app'], 'silent': true});
     if (result?['app_op'] is Map) {
