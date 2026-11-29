@@ -368,7 +368,7 @@ export class Consolidator {
 		this.turns = turns;
 		this.timer = null;
 		this.running = null;
-		this.again = false;
+		this.queuedTrigger = null;
 	}
 
 	/** Called after each finished turn of a conversation that may be learned from. */
@@ -376,33 +376,38 @@ export class Consolidator {
 		if (!this.bot.state.memory.auto) return;
 		clearTimeout(this.timer);
 		const waiting = (await this.deps.candidates()).reduce((n, c) => n + c.turns.length, 0);
+		if (!this.bot.state.memory.auto) return;
 		if (waiting >= this.turns) {
-			this.now().catch(() => {});
+			this.now("auto").catch(() => {});
 			return;
 		}
-		this.timer = setTimeout(() => this.now().catch(() => {}), this.idleMs);
+		clearTimeout(this.timer);
+		this.timer = setTimeout(() => this.now("auto").catch(() => {}), this.idleMs);
 		this.timer.unref?.();
 	}
 
 	/** Runs now, or once more after the current run. */
-	now() {
+	now(trigger = "manual") {
 		clearTimeout(this.timer);
+		if (trigger === "auto" && !this.bot.state.memory.auto) return Promise.resolve();
 		if (this.running) {
-			this.again = true;
+			if (this.queuedTrigger !== "manual") this.queuedTrigger = trigger;
 			return this.running;
 		}
-		this.running = this.once().finally(() => {
+		this.running = this.once(trigger).finally(() => {
 			this.running = null;
-			if (this.again) {
-				this.again = false;
-				this.now().catch(() => {});
+			if (this.queuedTrigger) {
+				const next = this.queuedTrigger;
+				this.queuedTrigger = null;
+				this.now(next).catch(() => {});
 			}
 		});
 		return this.running;
 	}
 
-	async once() {
+	async once(trigger) {
 		const convs = await this.deps.candidates();
+		if (trigger === "auto" && !await this.bot.serial(() => this.bot.state.memory.auto)) return;
 		const turns = convs.reduce((n, c) => n + c.turns.length, 0);
 		const marks = Object.fromEntries(convs.map((c) => [c.id, this.bot.mark(c.id) + c.turns.length]));
 		const base = { id: newId(), at: Date.now(), sessions: convs.length, turns, changes: [], cost: 0 };

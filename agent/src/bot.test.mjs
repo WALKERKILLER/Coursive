@@ -328,3 +328,59 @@ test("concurrent consolidation history publications keep the last hundred in sub
 		await done();
 	}
 });
+
+test("turning automatic memory off cancels an idle run but permits an explicit run", async (t) => {
+	const { bot, done } = await fresh();
+	t.mock.timers.enable({ apis: ["setTimeout"] });
+	let calls = 0;
+	const c = new Consolidator(bot, {
+		candidates: async () => [{ id: "s", turns: [{ user: "question", assistant: "answer" }] }],
+		run: async () => { calls++; return { changes: [] }; }, notify: () => {},
+	}, { idleMs: 100 });
+	try {
+		await c.touch();
+		await bot.update({ memory: { auto: false } });
+		t.mock.timers.tick(101);
+		await c.running;
+		assert.equal(calls, 0);
+		await c.now();
+		assert.equal(calls, 1);
+	} finally {
+		c.stop();
+		await done();
+	}
+});
+
+test("a queued automatic trigger rechecks consent and an explicit follow-up takes priority", async () => {
+	const { bot, done } = await fresh();
+	try {
+		for (const manualFollowUp of [false, true]) {
+			await bot.update({ memory: { auto: true } });
+			let signalStart, finish;
+			const started = new Promise((resolve) => { signalStart = resolve; });
+			const hold = new Promise((resolve) => { finish = resolve; });
+			let calls = 0;
+			const c = new Consolidator(bot, {
+				candidates: async () => [{ id: "s", turns: [{ user: "q", assistant: "a" }] }],
+				run: async () => {
+					calls++;
+					signalStart();
+					await hold;
+					return { changes: [] };
+				}, notify: () => {},
+			}, { turns: 1 });
+			const first = c.now();
+			await started;
+			if (manualFollowUp) c.now();
+			await c.touch();
+			await bot.update({ memory: { auto: false } });
+			finish();
+			await first;
+			await c.running;
+			assert.equal(calls, manualFollowUp ? 2 : 1);
+			c.stop();
+		}
+	} finally {
+		await done();
+	}
+});
