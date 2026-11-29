@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, rm, stat, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -34,6 +34,56 @@ test("a bot.json replaced on disk (data sync) is picked up, not overwritten", as
 		const again = new Bot(dir);
 		await again.load();
 		assert.deepEqual([again.identity().name, again.identity().shape, again.identity().color, again.mark("s")], ["阿布", "capsule", "green", 1]);
+	} finally {
+		await done();
+	}
+});
+
+test("a partial sync cannot publish mixed bot state or run a stale proposal", async () => {
+	const { bot, done } = await fresh();
+	try {
+		await bot.update({ name: "before" });
+		const p = await bot.propose({ kind: "task", title: "Review", op: { type: "task" } });
+		const proposals = await readFile(bot.proposalsFile);
+		const replacement = JSON.stringify({ ...bot.state, name: "incoming" });
+		await writeFile(bot.file, replacement);
+		for (const incomplete of ["{", "{}", "null"]) {
+			await writeFile(bot.proposalsFile, incomplete);
+			await bot.fresh();
+			assert.equal(bot.identity().name, "before");
+			let calls = 0;
+			await assert.rejects(bot.transition(p.id, ["pending"], "applied", () => { calls++; }, String));
+			assert.equal(calls, 0);
+			await assert.rejects(bot.update({ name: "local" }));
+			assert.equal(await readFile(bot.proposalsFile, "utf8"), incomplete);
+			assert.equal(await readFile(bot.file, "utf8"), replacement);
+		}
+		await writeFile(bot.proposalsFile, proposals);
+		await bot.fresh();
+		assert.equal(bot.identity().name, "incoming");
+		await bot.transition(p.id, ["pending"], "applied", () => "ok", String);
+		assert.equal(bot.proposal(p.id).state, "applied");
+	} finally {
+		await done();
+	}
+});
+
+test("a file replacement during refresh prevents publication until the next read", async () => {
+	const { bot, done } = await fresh();
+	try {
+		await bot.update({ name: "before" });
+		await bot.fresh();
+		await writeFile(bot.file, JSON.stringify({ ...bot.state, name: "first copy" }));
+		const signature = bot.signature.bind(bot);
+		let scans = 0;
+		bot.signature = async () => {
+			if (++scans === 2) await writeFile(bot.file, JSON.stringify({ ...bot.state, name: "last copy" }));
+			return signature();
+		};
+		await assert.rejects(bot.update({ name: "local" }), (e) => e.status === 409);
+		assert.equal(bot.identity().name, "before");
+		await bot.fresh();
+		assert.equal(bot.identity().name, "last copy");
 	} finally {
 		await done();
 	}

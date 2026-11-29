@@ -7,7 +7,7 @@
 import { replaceFile } from "./atomic-file.mjs";
 import { randomBytes } from "node:crypto";
 import { chmod, mkdir, readFile, stat, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 
 export const SHAPES = ["pebble", "mochi", "bean", "circle", "squircle", "capsule", "droplet", "ghost"];
 // Keys of the app's seed palette (kSeedPalette in app/lib/theme/prefs.dart), in order.
@@ -23,9 +23,14 @@ const newId = () => `${Date.now().toString(36)}${randomBytes(3).toString("hex")}
 
 async function readJSON(path, fallback) {
 	try {
-		return JSON.parse(await readFile(path, "utf8"));
+		const value = JSON.parse(await readFile(path, "utf8"));
+		if (!value || typeof value !== "object" || Array.isArray(value) !== Array.isArray(fallback)) {
+			throw new Error(`助手状态文件格式无效：${basename(path)}`);
+		}
+		return value;
 	} catch (e) {
 		if (e.code === "ENOENT") return fallback;
+		if (e instanceof SyntaxError) throw new Error(`助手状态文件格式无效：${basename(path)}`, { cause: e });
 		throw e;
 	}
 }
@@ -105,32 +110,46 @@ export class Bot {
 		await this.read();
 	}
 
-	/** Size and modification time of the files, to notice a replaced one. */
+	/** A sync replacement can preserve size and modification time. Include
+	 * file identity and change time so the next operation notices it. */
 	async signature() {
-		const one = (f) => stat(f).then((s) => `${s.size}@${s.mtimeMs}`, () => "-");
+		const one = async (file) => {
+			try {
+				const s = await stat(file, { bigint: true });
+				return `${s.dev}:${s.ino}:${s.size}:${s.mtimeNs}:${s.ctimeNs}`;
+			} catch (e) {
+				if (e.code === "ENOENT") return "-";
+				throw e;
+			}
+		};
 		return (await Promise.all([this.file, this.metaFile, this.proposalsFile].map(one))).join(" ");
 	}
 
-	/** Reads the files again when they changed on disk: data sync replaces
-	 * them with another device's copy while the host runs. */
 	async refresh() {
-		if ((await this.signature()) === this.seen) return;
-		await this.read().catch(() => {}); // a half-written copy: keep the state, try again next time
-	}
-
-	/** Waits for pending changes and picks up synced files. */
-	fresh() {
-		return this.serial(() => {});
-	}
-
-	async read() {
 		const seen = await this.signature();
-		const saved = await readJSON(this.file, {});
-		this.state = { ...structuredClone(DEFAULT_BOT), ...saved, memory: { ...DEFAULT_BOT.memory, ...(saved.memory ?? {}) }, marks: saved.marks ?? {} };
+		if (seen !== this.seen) await this.read(seen);
+	}
+
+	/** The identity view may show the last good snapshot during a partial sync.
+	 * Mutations go through serial directly and must wait for readable inputs. */
+	fresh() {
+		return this.serial(() => {}).catch(() => {});
+	}
+
+	async read(seen) {
+		seen ??= await this.signature();
+		const [saved, meta, proposals] = await Promise.all([
+			readJSON(this.file, {}),
+			readJSON(this.metaFile, {}),
+			readJSON(this.proposalsFile, []),
+		]);
+		if (seen !== await this.signature()) throw bad("助手资料正在同步，请稍后重试", 409);
+		const state = { ...structuredClone(DEFAULT_BOT), ...saved, memory: { ...DEFAULT_BOT.memory, ...(saved.memory ?? {}) }, marks: saved.marks ?? {} };
 		// Shapes retired from the set fall back to the default body.
-		if (!SHAPES.includes(this.state.shape)) this.state.shape = DEFAULT_BOT.shape;
-		this.meta = await readJSON(this.metaFile, {});
-		this.proposals = await readJSON(this.proposalsFile, []);
+		if (!SHAPES.includes(state.shape)) state.shape = DEFAULT_BOT.shape;
+		this.state = state;
+		this.meta = meta;
+		this.proposals = proposals;
 		this.seen = seen;
 	}
 
