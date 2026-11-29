@@ -57,7 +57,7 @@ type Service struct {
 	running   bool
 	progress  *Progress
 	timer     *time.Timer
-	runMu     operationGate // one sync or restore at a time
+	runMu     operationGate // serialize transfers and connection changes
 	refreshMu sync.Mutex    // serialize refresh with manual conflict application
 }
 
@@ -372,9 +372,15 @@ func (s *Service) client(rawURL, folder, user, pass string) (*Client, error) {
 	return &Client{Base: base, User: user, Pass: pass, HC: hc}, nil
 }
 
-// Configure saves the WebDAV account after checking it can create the
-// sync folder and write and delete files in it.
+// Configure checks and installs a connection between sync and restore rounds.
 func (s *Service) Configure(ctx context.Context, in Settings) (Status, error) {
+	if err := ctx.Err(); err != nil {
+		return Status{}, err
+	}
+	if !s.runMu.TryLock() {
+		return Status{}, ErrBusy
+	}
+	defer s.runMu.Unlock()
 	if in.Kind == "folder" {
 		return s.configureFolder(ctx, in)
 	}
@@ -419,8 +425,8 @@ func (s *Service) Configure(ctx context.Context, in Settings) (Status, error) {
 		}
 	}
 	s.mu.Lock()
-	if s.cfg.URL != addr || s.cfg.Folder != folder || s.cfg.User != strings.TrimSpace(in.User) {
-		// Another remote: nothing agreed with the old one applies.
+	if s.cfg.Kind == "folder" || s.cfg.URL != addr || s.cfg.Folder != folder || s.cfg.User != strings.TrimSpace(in.User) {
+		// Folder manifests and WebDAV manifests acknowledge different file sets.
 		s.cfg.Base, s.cfg.StateHash, s.cfg.Last = nil, "", nil
 	}
 	if s.cfg.Media && !in.Media {
@@ -451,8 +457,12 @@ func (s *Service) SetAuto(auto bool) Status {
 	return s.Status()
 }
 
-// Disconnect forgets the account; files on both sides stay.
-func (s *Service) Disconnect() {
+// Disconnect forgets the account between rounds. Files on both sides stay.
+func (s *Service) Disconnect() error {
+	if !s.runMu.TryLock() {
+		return ErrBusy
+	}
+	defer s.runMu.Unlock()
 	s.mu.Lock()
 	s.loadLocked()
 	s.cfg = config{
@@ -463,6 +473,7 @@ func (s *Service) Disconnect() {
 	s.saveLocked()
 	s.mu.Unlock()
 	s.publish("sync_changed", map[string]string{"what": "disconnect"})
+	return nil
 }
 
 func (s *Service) autoOn() bool {

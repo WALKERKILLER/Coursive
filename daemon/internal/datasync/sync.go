@@ -126,7 +126,7 @@ type op struct {
 	remote Entry
 }
 
-// Sync runs one sync with the WebDAV folder.
+// Sync runs one round on the configured connection.
 func (s *Service) Sync(ctx context.Context) (Result, error) {
 	if !s.runMu.TryLock() {
 		return Result{}, ErrBusy
@@ -134,7 +134,8 @@ func (s *Service) Sync(ctx context.Context) (Result, error) {
 	defer s.runMu.Unlock()
 	s.mu.Lock()
 	s.loadLocked()
-	if s.cfg.URL == "" && s.cfg.Kind != "folder" {
+	useFolder := s.cfg.Kind == "folder"
+	if s.cfg.URL == "" && !useFolder {
 		s.mu.Unlock()
 		return Result{}, ErrNotConfigured
 	}
@@ -149,7 +150,7 @@ func (s *Service) Sync(ctx context.Context) (Result, error) {
 	var res Result
 	var err error
 	for try := 0; try < 3; try++ {
-		if s.Status().Kind == "folder" {
+		if useFolder {
 			res, err = s.syncFolder(ctx)
 		} else {
 			res, err = s.syncOnce(ctx, checkRoots)
@@ -390,10 +391,8 @@ func (s *Service) syncOnce(ctx context.Context, checkRoots func() error) (Result
 	}
 	if checkRoots() == nil {
 		s.mu.Lock()
-		if s.cfg.URL == cfg.URL && s.cfg.Folder == cfg.Folder {
-			s.cfg.Base, s.cfg.StateHash = newBase, stateHash
-			s.saveLocked()
-		}
+		s.cfg.Base, s.cfg.StateHash = newBase, stateHash
+		s.saveLocked()
 		s.mu.Unlock()
 	}
 	if commitErr != nil {

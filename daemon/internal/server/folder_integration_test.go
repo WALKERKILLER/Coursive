@@ -89,6 +89,27 @@ func TestPartialRestoreIndexesCompletedNotes(t *testing.T) {
 	}
 }
 
+func TestSyncSettingsReturnConflictDuringLibraryWrite(t *testing.T) {
+	s := folderIntegratedServer(t, t.TempDir())
+	if err := s.Data.WithLibraryWrite(func() error {
+		handler := s.Handler()
+		for _, req := range []*http.Request{
+			httptest.NewRequest("DELETE", "/api/sync", nil),
+			httptest.NewRequest("PUT", "/api/sync", strings.NewReader(`{"url":"http://127.0.0.1:1/dav","user":"review"}`)),
+		} {
+			req.Header.Set("Authorization", "Bearer fixture")
+			w := httptest.NewRecorder()
+			handler.ServeHTTP(w, req)
+			if w.Code != http.StatusConflict || !s.Data.Status().Configured {
+				t.Fatalf("%s during local transfer = %d, %s", req.Method, w.Code, w.Body.String())
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestFolderSyncRetriesFailedIndexWithoutDownloadingAgain(t *testing.T) {
 	exchange := t.TempDir()
 	a, b := folderIntegratedServer(t, exchange), folderIntegratedServer(t, exchange)
@@ -505,7 +526,9 @@ func TestFolderRestoreRequiresActiveCourseScope(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s.Data.Disconnect()
+	if err := s.Data.Disconnect(); err != nil {
+		t.Fatal(err)
+	}
 	body, _ := json.Marshal(map[string]string{"action": "restore", "expected_hash": hash})
 	req := httptest.NewRequest("POST", "/api/sync/folder/conflicts/"+id+"/resolve", strings.NewReader(string(body)))
 	req.Header.Set("Authorization", "Bearer fixture")

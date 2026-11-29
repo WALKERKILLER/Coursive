@@ -25,13 +25,21 @@ func (f webdavRoundTrip) RoundTrip(req *http.Request) (*http.Response, error) {
 }
 
 func davServer(t *testing.T) *httptest.Server {
-	h := &webdav.Handler{Prefix: "/dav", FileSystem: webdav.NewMemFS(), LockSystem: webdav.NewMemLS()}
+	return davServerForAccounts(t, map[string]string{"me": "secret"})
+}
+
+func davServerForAccounts(t *testing.T, accounts map[string]string) *httptest.Server {
+	files := make(map[string]*webdav.Handler, len(accounts))
+	for user := range accounts {
+		files[user] = &webdav.Handler{Prefix: "/dav", FileSystem: webdav.NewMemFS(), LockSystem: webdav.NewMemLS()}
+	}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if u, p, ok := r.BasicAuth(); !ok || u != "me" || p != "secret" {
+		user, pass, auth := r.BasicAuth()
+		if h := files[user]; auth && h != nil && pass == accounts[user] {
+			h.ServeHTTP(w, r)
+		} else {
 			w.WriteHeader(http.StatusUnauthorized)
-			return
 		}
-		h.ServeHTTP(w, r)
 	}))
 	t.Cleanup(srv.Close)
 	return srv
@@ -176,6 +184,111 @@ func TestWebDAVRefreshesLocallyMergedLogEvenWhenUploadIsCanceled(t *testing.T) {
 	}
 }
 
+func TestWebDAVConnectionStaysStableDuringManifestPublication(t *testing.T) {
+	url := davServerForAccounts(t, map[string]string{"me": "secret", "other": "other-secret"}).URL
+	d := newDevice(t)
+	connect(t, d, url, true)
+	const note = "library/notes/local.md"
+	d.write(t, note, "local review note", time.Hour)
+	started := make(chan struct{}, 1)
+	resume := make(chan struct{})
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	d.HC = &http.Client{Transport: webdavRoundTrip(func(req *http.Request) (*http.Response, error) {
+		if req.Method == http.MethodPut && strings.HasSuffix(req.URL.Path, "/manifest.json") {
+			started <- struct{}{}
+			select {
+			case <-resume:
+			case <-req.Context().Done():
+				return nil, req.Context().Err()
+			}
+		}
+		return http.DefaultTransport.RoundTrip(req)
+	})}
+	done := make(chan error, 1)
+	go func() {
+		_, err := d.Sync(ctx)
+		done <- err
+	}()
+	select {
+	case <-started:
+	case <-ctx.Done():
+		t.Fatal("sync did not reach manifest publication")
+	}
+	next := Settings{URL: url + "/dav", Folder: "Another collection", User: "me", Media: false}
+	if _, err := d.Configure(ctx, next); !errors.Is(err, ErrBusy) {
+		t.Errorf("configuration changed during publication: %v", err)
+	}
+	if err := d.Disconnect(); !errors.Is(err, ErrBusy) {
+		t.Errorf("connection disconnected during publication: %v", err)
+	}
+	close(resume)
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	if st := d.Status(); st.Folder != "Coursive/备份" || !st.Media || st.Files != 1 || st.Last == nil {
+		t.Errorf("finished round attached to the wrong connection: %+v", st)
+	}
+	unchanged := Settings{URL: url + "/dav/", Folder: "/Coursive/备份/", User: " me ", Media: true}
+	if st, err := d.Configure(ctx, unchanged); err != nil || st.Files != 1 || st.Last == nil {
+		t.Fatalf("saving the same connection lost its baseline: %+v, %v", st, err)
+	}
+	st, err := d.Configure(ctx, next)
+	if err != nil || st.Folder != next.Folder || st.Media || st.Files != 0 || st.Last != nil {
+		t.Fatalf("connection did not start with a fresh baseline: %+v, %v", st, err)
+	}
+	if res := d.sync(t); res.Uploaded != 1 {
+		t.Fatalf("new collection did not establish its own baseline: %+v", res)
+	}
+	pass := "other-secret"
+	next.User, next.Pass = "other", &pass
+	st, err = d.Configure(ctx, next)
+	if err != nil || st.User != "other" || st.Files != 0 || st.Last != nil {
+		t.Fatalf("account inherited the previous user's baseline: %+v, %v", st, err)
+	}
+	if err := d.Disconnect(); err != nil || d.Status().Configured {
+		t.Fatalf("idle disconnect failed: %v", err)
+	}
+	if got := d.read(note); got != "local review note" {
+		t.Fatalf("disconnect changed the working file: %q", got)
+	}
+}
+
+func TestWebDAVProtocolSwitchKeepsLocalFiles(t *testing.T) {
+	url := davServer(t).URL
+	d := newDevice(t)
+	pass := "secret"
+	ctx := t.Context()
+	const note = "library/courses/pilot/note.md"
+	d.write(t, "library/courses/pilot/course.json", `{"id":"pilot","title":"Review"}`, time.Hour)
+	d.write(t, note, "local review note", time.Hour)
+	in := Settings{Kind: "folder", URL: url + "/dav", Folder: "Coursive", User: "me", Pass: &pass, CourseIDs: []string{"pilot"}}
+	if _, err := d.Configure(ctx, in); err != nil {
+		t.Fatal(err)
+	}
+	if before := d.sync(t); before.Uploaded == 0 || d.Status().Files == 0 {
+		t.Fatalf("folder transport did not establish a baseline: %+v", before)
+	}
+	in.Kind = "webdav"
+	st, err := d.Configure(ctx, in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.Files != 0 || st.Last != nil {
+		t.Errorf("plain WebDAV inherited the folder protocol baseline: %+v", st)
+	}
+	if after := d.sync(t); after.Deleted != 0 || after.Uploaded == 0 || d.read(note) != "local review note" {
+		t.Fatalf("a first sync removed local data after switching protocols: %+v, note=%q", after, d.read(note))
+	}
+	in.Kind = "folder"
+	if st, err := d.Configure(ctx, in); err != nil || st.Files != 0 || st.Last != nil {
+		t.Fatalf("folder inherited the plain WebDAV status: %+v, %v", st, err)
+	}
+	if after := d.sync(t); after.Deleted != 0 || d.read(note) != "local review note" {
+		t.Fatalf("switching back removed local data: %+v, note=%q", after, d.read(note))
+	}
+}
+
 func TestRefreshRetryOnlyReopensTheFailedScope(t *testing.T) {
 	d := newDevice(t)
 	all := RefreshScope{Library: true, Assistant: true}
@@ -189,7 +302,9 @@ func TestRefreshRetryOnlyReopensTheFailedScope(t *testing.T) {
 	if failed := d.RefreshFiles(t.Context(), all); failed != want {
 		t.Fatalf("failed scopes = %+v, want %+v", failed, want)
 	}
-	d.Disconnect()
+	if err := d.Disconnect(); err != nil {
+		t.Fatal(err)
+	}
 	other := &Service{Roots: Roots{Library: t.TempDir(), Data: d.Roots.Data}}
 	other.Changed = func(_ context.Context, scope RefreshScope) RefreshScope {
 		t.Fatalf("pending refresh targeted a different library: %+v", scope)

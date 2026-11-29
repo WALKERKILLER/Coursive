@@ -61,18 +61,6 @@ type folderStorage struct {
 	dav    *Client // WebDAV target: the same folder layout, on a NAS
 }
 
-// folderTarget names the remote a run wrote to, so a run against a different
-// NAS or folder never inherits the previous one's agreed state.
-func (c config) folderTarget() string {
-	if c.URL != "" {
-		return "webdav:" + c.URL + "|" + c.Folder
-	}
-	if c.BridgeURL != "" {
-		return "bridge:" + c.BridgeURL
-	}
-	return "dir:" + c.LocalFolder
-}
-
 func validFolderPath(p string) bool {
 	return p != "" && path.Clean(p) == p && !strings.HasPrefix(p, "/") && !strings.Contains(p, "\\") && p != ".." && !strings.HasPrefix(p, "../")
 }
@@ -287,10 +275,6 @@ func (f *folderStorage) close() {
 	}
 }
 func (s *Service) configureFolder(ctx context.Context, in Settings) (Status, error) {
-	if !s.runMu.TryLock() {
-		return Status{}, ErrBusy
-	}
-	defer s.runMu.Unlock()
 	if len(in.CourseIDs) == 0 {
 		return Status{}, errors.New("请至少选择一门课程")
 	}
@@ -998,11 +982,9 @@ func (s *Service) syncFolder(ctx context.Context) (Result, error) {
 		return result, e
 	}
 	s.mu.Lock()
-	if s.cfg.Kind == "folder" && s.cfg.folderTarget() == c.folderTarget() {
-		s.cfg.Base = map[string]Entry{}
-		for p, v := range next {
-			s.cfg.Base[p] = v.Entry
-		}
+	s.cfg.Base = make(map[string]Entry, len(next))
+	for p, v := range next {
+		s.cfg.Base[p] = v.Entry
 	}
 	s.mu.Unlock()
 	return result, nil

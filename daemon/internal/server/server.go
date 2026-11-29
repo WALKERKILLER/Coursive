@@ -409,7 +409,9 @@ func (s *Server) Handler() http.Handler {
 	})
 	h("POST /api/sync/run", s.syncRun)
 	h("DELETE /api/sync", func(http.ResponseWriter, *http.Request) (any, error) {
-		s.Data.Disconnect()
+		if err := s.Data.Disconnect(); err != nil {
+			return nil, dataErr(err)
+		}
 		return s.Data.Status(), nil
 	})
 	h("GET /api/mineru", s.mineruStatus)
