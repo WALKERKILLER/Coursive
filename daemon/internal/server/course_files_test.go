@@ -92,9 +92,25 @@ func TestCourseFileRoutesAndFormerFileURL(t *testing.T) {
 	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &batch) != nil || batch.State != "pending" {
 		t.Fatal(w.Code, w.Body.String())
 	}
-	if w := call("POST", "/api/material-file-batches/"+batch.ID+"/apply", "{}", true); w.Code != 200 {
+	batchURL := "/api/material-file-batches/" + batch.ID
+	if w := call("GET", batchURL, "", false); w.Code != 401 {
 		t.Fatal(w.Code, w.Body.String())
 	}
+	checkState := func(want string) {
+		t.Helper()
+		w := call("GET", batchURL, "", true)
+		var result map[string]string
+		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &result) != nil || len(result) != 1 || result["state"] != want {
+			t.Fatalf("state %q: %d %s", want, w.Code, w.Body.String())
+		}
+	}
+	checkState("pending")
+	for range 2 {
+		if w := call("POST", batchURL+"/apply", "{}", true); w.Code != 200 {
+			t.Fatal(w.Code, w.Body.String())
+		}
+	}
+	checkState("applied")
 	w = call("GET", "/api/lectures/l/courseware?former_path="+url.QueryEscape("原名.pdf"), "", true)
 	if w.Code != 200 || !strings.Contains(w.Body.String(), "新名.pdf") {
 		t.Fatal(w.Code, w.Body.String())
@@ -121,9 +137,12 @@ func TestCourseFileRoutesAndFormerFileURL(t *testing.T) {
 	if w := call("GET", file, "", true); w.Code != 200 || w.Body.String() != markdown {
 		t.Fatal(w.Code, w.Body.String())
 	}
-	if w := call("POST", "/api/material-file-batches/"+batch.ID+"/undo", "{}", true); w.Code != 200 {
-		t.Fatal(w.Code, w.Body.String())
+	for range 2 {
+		if w := call("POST", batchURL+"/undo", "{}", true); w.Code != 200 {
+			t.Fatal(w.Code, w.Body.String())
+		}
 	}
+	checkState("undone")
 	if err := os.WriteFile(lib.Abs(a.Path), []byte("PDF edit!"), 0o600); err != nil {
 		t.Fatal(err)
 	}

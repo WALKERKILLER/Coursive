@@ -46,6 +46,27 @@ func (s *Server) previewCourseFiles(_ http.ResponseWriter, r *http.Request) (any
 	return out, courseFileError(err)
 }
 
+func (s *Server) courseFileBatchState(_ http.ResponseWriter, r *http.Request) (any, error) {
+	var state string
+	err := s.withCourseFileWrite(r, func() error {
+		var err error
+		state, err = s.Lib.CourseFileBatchState(r.Context(), r.PathValue("id"))
+		return err
+	})
+	if err != nil {
+		return nil, courseFileError(err)
+	}
+	return map[string]string{"state": state}, nil
+}
+
+// State lookup uses the same gate as commit because journal recovery may write.
+func (s *Server) withCourseFileWrite(r *http.Request, run func() error) error {
+	if s.Data == nil {
+		return run()
+	}
+	return s.Data.WaitForLibraryWrite(r.Context(), run)
+}
+
 func (s *Server) applyCourseFiles(_ http.ResponseWriter, r *http.Request) (any, error) {
 	return s.commitCourseFiles(r, false)
 }
@@ -56,17 +77,11 @@ func (s *Server) undoCourseFiles(_ http.ResponseWriter, r *http.Request) (any, e
 
 func (s *Server) commitCourseFiles(r *http.Request, undo bool) (any, error) {
 	var batch library.CourseFileBatch
-	write := func() error {
+	err := s.withCourseFileWrite(r, func() error {
 		var err error
 		batch, err = s.Lib.CommitCourseFileBatch(r.Context(), r.PathValue("id"), undo)
 		return err
-	}
-	var err error
-	if s.Data == nil {
-		err = write()
-	} else {
-		err = s.Data.WaitForLibraryWrite(r.Context(), write)
-	}
+	})
 	if err != nil {
 		return nil, courseFileError(err)
 	}

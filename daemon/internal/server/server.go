@@ -377,6 +377,7 @@ func (s *Server) Handler() http.Handler {
 	h("GET /api/courses/{id}/material-files", s.courseFiles)
 	h("GET /api/courses/{id}/material-files/read", s.readCourseFile)
 	h("POST /api/courses/{id}/material-files/batches", s.previewCourseFiles)
+	h("GET /api/material-file-batches/{id}", s.courseFileBatchState)
 	h("POST /api/material-file-batches/{id}/apply", s.applyCourseFiles)
 	h("POST /api/material-file-batches/{id}/undo", s.undoCourseFiles)
 	mux.HandleFunc("GET /api/lectures/{id}/slides/{idx}/image", s.slideImage)

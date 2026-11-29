@@ -72,6 +72,11 @@ export function validateBotPatch(patch) {
 	return out;
 }
 
+// These operations have an owning service that can reconcile the same card.
+export function hasOperationReceipt(op) {
+	return op?.type === "task" || op?.type === "course_files";
+}
+
 export class Bot {
 	constructor(dataDir, commitKind = commitSessionKind) {
 		this.dir = join(dataDir, "bot");
@@ -242,10 +247,9 @@ export class Bot {
 	transition(id, from, to, run, refusal) {
 		return this.serial(async () => {
 			const current = this.proposal(id);
-			// Task effects can be safely reconciled by their stable ID. Until
-			// the result is durable the original card is available for retry.
-			const taskProposal = current.op?.type === "task";
-			const p = taskProposal ? { ...current } : current;
+			// Keep the original card available until the transition is durable.
+			const hasReceipt = hasOperationReceipt(current.op);
+			const p = hasReceipt ? { ...current } : current;
 			if (!from.includes(p.state)) throw bad(refusal(p.state), 409);
 			let publish = true;
 			try {
@@ -260,7 +264,7 @@ export class Bot {
 				}
 				const syncBusy = p.op?.type === "course_files" && e?.status === 409 && e.message === "资料正在同步，请稍后重试";
 				if (p.state === "pending" && !syncBusy) p.state = "failed";
-				p.result = { ...(taskProposal ? p.result : {}), error: String(e?.message ?? e) };
+				p.result = { ...(hasReceipt ? p.result : {}), error: String(e?.message ?? e) };
 				throw e;
 			} finally {
 				if (publish) {

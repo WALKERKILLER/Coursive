@@ -50,27 +50,60 @@ type courseFileManifest struct {
 	before, after []byte
 }
 
+// openCourseBatch runs with mirrorMu held. A receipt is authoritative only
+// after journal recovery and only when the batch has no unresolved conflict.
+func (l *Library) openCourseBatch(ctx context.Context, id string) (*os.Root, error) {
+	if !courseBatchID.MatchString(id) {
+		return nil, ErrStudyInvalid
+	}
+	if err := l.recoverMirrors(ctx); err != nil {
+		return nil, err
+	}
+	root, err := os.OpenRoot(l.Root)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := root.Lstat(journalDir + "/" + id + ".conflict"); err == nil {
+		root.Close()
+		return nil, fileChanged("恢复时发现路径冲突，已保留文件")
+	} else if !os.IsNotExist(err) {
+		root.Close()
+		return nil, err
+	}
+	return root, nil
+}
+
+func (l *Library) CourseFileBatchState(ctx context.Context, id string) (string, error) {
+	l.mirrorMu.Lock()
+	defer l.mirrorMu.Unlock()
+	root, err := l.openCourseBatch(context.WithoutCancel(ctx), id)
+	if err != nil {
+		return "", err
+	}
+	defer root.Close()
+	r, _, err := readCourseReceipt(root, id)
+	if err == nil {
+		return r.State, nil
+	}
+	if !os.IsNotExist(err) {
+		return "", err
+	}
+	if _, pending := l.pendingCourseBatches[id]; pending {
+		return "pending", nil
+	}
+	return "missing", nil
+}
+
 func (l *Library) CommitCourseFileBatch(ctx context.Context, id string, undo bool) (CourseFileBatch, error) {
 	l.mirrorMu.Lock()
 	defer l.mirrorMu.Unlock()
 	ctx = context.WithoutCancel(ctx)
-	if err := l.recoverMirrors(ctx); err != nil {
-		return CourseFileBatch{}, err
-	}
-	root, err := os.OpenRoot(l.Root)
+	root, err := l.openCourseBatch(ctx, id)
 	if err != nil {
 		return CourseFileBatch{}, err
 	}
 	defer root.Close()
-	if !courseBatchID.MatchString(id) {
-		return CourseFileBatch{}, ErrStudyInvalid
-	}
 	if err := pruneCourseReceipts(root, time.Now()); err != nil {
-		return CourseFileBatch{}, err
-	}
-	if _, err := root.Lstat(journalDir + "/" + id + ".conflict"); err == nil {
-		return CourseFileBatch{}, fileChanged("恢复时发现路径冲突，已保留文件")
-	} else if !os.IsNotExist(err) {
 		return CourseFileBatch{}, err
 	}
 	r, pending := l.pendingCourseBatches[id]

@@ -259,6 +259,74 @@ test("material batches reject unrequested writes and use one approval and undo",
 	}
 });
 
+test("a course material card recovers apply and undo when the card write fails", async (t) => {
+	const { bot, deps, dir, done } = await setup();
+	t.after(done);
+	const { id } = await bot.propose({
+		kind: "course_files", title: "整理资料",
+		op: { type: "course_files", id: "batch" },
+		undo: { type: "undo_course_files", id: "batch" },
+	});
+	let state = "pending";
+	let interrupt = true;
+	let restore;
+	deps.api = async (method, path) => {
+		if (method === "GET") return { state };
+		assert.equal(method, "POST");
+		const target = path.endsWith("/undo") ? "undone" : "applied";
+		assert.equal(path, `/api/material-file-batches/batch/${target === "applied" ? "apply" : "undo"}`);
+		if (interrupt) {
+			interrupt = false;
+			state = target;
+			restore = await blockProposalFile(deps.bot);
+		}
+		assert.equal(state, target);
+		return { state };
+	};
+	await assert.rejects(applyOperationProposal(id, deps));
+	assert.equal(state, "applied");
+	assert.equal(bot.proposal(id).state, "pending");
+	await restore();
+
+	const restarted = new Bot(dir);
+	await restarted.load();
+	deps.bot = restarted;
+	await assert.rejects(dismissOperationProposal(id, deps), /资料已经整理/);
+	assert.equal(restarted.proposal(id).state, "pending");
+	assert.equal((await applyOperationProposal(id, deps)).state, "applied");
+
+	interrupt = true;
+	await assert.rejects(undoOperationProposal(id, deps));
+	assert.equal(state, "undone");
+	assert.equal(restarted.proposal(id).state, "applied");
+	await restore();
+	assert.equal((await undoOperationProposal(id, deps)).state, "undone");
+});
+
+test("automatic material organization persists its recovery card before making the write", async (t) => {
+	const { bot, deps, tools, calls, done } = await setup({
+		conv: { course_id: "c1", lastUser: "把课件改名" },
+		daemon: { "POST /api/courses/c1/material-files/batches": { id: "b1", lines: ["旧.pdf → 新.pdf"] } },
+	});
+	t.after(done);
+	const input = { edits: [{ op: "rename", path: "旧.pdf", name: "新.pdf", version: "a".repeat(64) }] };
+	await mkdir(bot.proposalsFile);
+	await assert.rejects(tools.organize_course_files.execute("blocked", input));
+	assert.deepEqual(calls.map((r) => r.path), ["/api/courses/c1/material-files/batches"]);
+	await rmdir(bot.proposalsFile);
+
+	const result = await tools.organize_course_files.execute("retry", input);
+	assert.equal(bot.proposal(result.details.app.proposal_id).undo.id, "b1");
+	const pending = await bot.propose({
+		kind: "course_files", title: "整理资料",
+		op: { type: "course_files", id: "expired" },
+	});
+	await assert.rejects(dismissOperationProposal(pending.id, deps), /暂时无法确认/);
+	assert.equal(bot.proposal(pending.id).state, "pending");
+	deps.api = async () => ({ state: "missing" });
+	assert.equal((await dismissOperationProposal(pending.id, deps)).state, "dismissed");
+});
+
 test("the registry validates values and lists no secret", () => {
 	assert.equal(checkSetting("textScale", 1.2), 1.2);
 	assert.throws(() => checkSetting("textScale", 3), /0.8–1.5/);

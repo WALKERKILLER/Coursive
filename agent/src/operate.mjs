@@ -8,6 +8,7 @@ import { Type } from "typebox";
 import { isDeepStrictEqual } from "node:util";
 import { validateTask } from "./tasks.mjs";
 import { courseFileTools } from "./course-files.mjs";
+import { hasOperationReceipt } from "./bot.mjs";
 
 const bad = (message, status = 400) => Object.assign(new Error(message), { status });
 const pendingConflict = message => Object.assign(bad(message, 409), { keepPending: true });
@@ -111,8 +112,8 @@ export function applyOperationProposal(id, deps, { automatic } = {}) {
 			if (!isDeepStrictEqual(p.op, automatic.op) || recordedTaskId(p)) {
 				throw pendingConflict("操作卡已变更，请重新查看");
 			}
-			if (deps.pipeline.prefs.approval === "ask" || p.op.task.writes?.length) {
-				throw pendingConflict("请先在操作卡确认定时任务");
+			if (deps.pipeline.prefs.approval === "ask" || p.op.task?.writes?.length) {
+				throw pendingConflict("请先在操作卡确认");
 			}
 		}
 		const result = await runOp(p.op, deps, p);
@@ -126,6 +127,20 @@ export function dismissOperationProposal(id, deps) {
 	return deps.bot.transition(id, ["pending"], "dismissed", async (p) => {
 		if (p.op?.type === "task" && await taskChange(() => deps.tasks.hasTaskForProposal(p.id, recordedTaskId(p)))) {
 			throw pendingConflict("定时任务已经创建。请点击应用恢复操作卡，再撤销任务。");
+		}
+		if (p.op?.type === "course_files") {
+			let status;
+			try {
+				status = await deps.api("GET", `/api/material-file-batches/${enc(p.op.id)}`);
+			} catch {
+				throw pendingConflict("暂时无法确认资料整理结果，请稍后重试。");
+			}
+			if (status?.state === "applied") {
+				throw pendingConflict("资料已经整理。请点击应用恢复操作卡，再撤销整理。");
+			}
+			if (!["pending", "missing", "undone"].includes(status?.state)) {
+				throw pendingConflict("暂时无法确认资料整理结果，请稍后重试。");
+			}
 		}
 	}, proposalRefusal);
 }
@@ -244,9 +259,15 @@ export async function runOp(op, deps, proposal) {
 			await taskChange(() => deps.tasks.remove(op.id, { missingOk: true }));
 			return { ok: true };
 		case "course_files":
-			return deps.api("POST", `/api/material-file-batches/${enc(op.id)}/apply`, {});
-		case "undo_course_files":
-			return deps.api("POST", `/api/material-file-batches/${enc(op.id)}/undo`, {});
+		case "undo_course_files": {
+			const action = op.type === "course_files" ? "apply" : "undo";
+			try {
+				return await deps.api("POST", `/api/material-file-batches/${enc(op.id)}/${action}`, {});
+			} catch (e) {
+				if (e instanceof Error && (!e.status || e.status >= 500)) e.keepPending = true;
+				throw e;
+			}
+		}
 		default:
 			throw bad(`未知操作 ${op.type}`);
 	}
@@ -283,8 +304,8 @@ export function operationAct(deps) {
 			return text(`已在聊天里生成卡片「${p.title}」，用户点「应用」后才会执行，不要声称已经完成。`, details);
 		}
 		let result, view;
-		if (p.op.type === "task") {
-			const { id } = await bot.propose(p);
+		if (hasOperationReceipt(p.op)) {
+			const { id } = await bot.propose({ ...p, undo: typeof undo === "function" ? undefined : undo });
 			try {
 				const applied = await applyOperationProposal(id, deps, { automatic: { op: p.op, title: doneTitle } });
 				result = applied.result;
@@ -292,7 +313,7 @@ export function operationAct(deps) {
 			} catch (error) {
 				const pending = bot.proposal(id);
 				if (pending.state !== "pending" || !isDeepStrictEqual(pending.op, p.op) || recordedTaskId(pending)) throw error;
-				return text("定时任务已留在操作卡里。请在原卡确认结果，无需再次创建。", { proposal: bot.view(pending) });
+				return text("操作已留在卡片里。请在原卡确认结果，无需再次发起。", { proposal: bot.view(pending) });
 			}
 		} else {
 			result = await runOp(p.op, deps);
