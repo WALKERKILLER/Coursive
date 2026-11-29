@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { chmod, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -236,6 +236,94 @@ test("six waiting turns consolidate without the idle wait; auto off does nothing
 		assert.equal(c.running, null);
 		assert.equal(runs, 1);
 		c.stop();
+	} finally {
+		await done();
+	}
+});
+
+test("a failed write cannot publish a bot preference, session, mark, kind or proposal", async () => {
+	const { dir, done } = await fresh();
+	try {
+		const bot = new Bot(join(dir, "not-created"));
+		await assert.rejects(bot.update({ name: "Unpublished", memory: { learn_from_courses: true } }), { code: "ENOENT" });
+		assert.equal(bot.identity().name, "小 C");
+		assert.equal(bot.identity().memory.learn_from_courses, false);
+		await assert.rejects(bot.setSession("ghost-session"), { code: "ENOENT" });
+		assert.equal(bot.identity().session_id, null);
+		await assert.rejects(bot.setMarks({ session: 9 }), { code: "ENOENT" });
+		assert.equal(bot.mark("session"), 0);
+		await assert.rejects(bot.setKind("session", { kind: "course", course_id: 3 }), { code: "ENOENT" });
+		assert.deepEqual(bot.kindOf("session"), { kind: "chat" });
+		await assert.rejects(bot.propose({ kind: "task", title: "absent", op: { type: "task" } }), { code: "ENOENT" });
+		assert.equal(bot.proposals.length, 0);
+
+		await bot.load();
+		await bot.update({ name: "Saved" });
+		const reopened = new Bot(join(dir, "not-created"));
+		await reopened.load();
+		assert.equal(reopened.identity().name, "Saved");
+		assert.equal(reopened.identity().memory.learn_from_courses, false);
+		assert.equal(reopened.mark("session"), 0);
+	} finally {
+		await done();
+	}
+});
+
+test("failed bot writes cannot leak into the next successful edit", async () => {
+	const { bot, done } = await fresh();
+	try {
+		await assert.rejects(bot.setMarks({ bogus: 1n }), TypeError);
+		await bot.setSession("second-edit");
+		const disk = JSON.parse(await readFile(bot.file, "utf8"));
+		assert.deepEqual(disk.marks, {});
+		assert.equal(disk.session_id, "second-edit");
+	} finally {
+		await done();
+	}
+});
+
+test("forget retries just the unfinished cleanup after the identity write fails", {
+	skip: process.platform === "win32" || process.getuid?.() === 0,
+}, async () => {
+	const { bot, dir, done } = await fresh();
+	try {
+		await bot.setSession("removed");
+		await bot.setKind("removed", { kind: "bot" });
+		await bot.setKind("other", { kind: "course", course_id: "os" });
+		await bot.setMarks({ removed: 3, other: 2 });
+		await chmod(bot.dir, 0o500);
+		try {
+			await assert.rejects(bot.forget("removed"), { code: "EACCES" });
+			assert.equal(bot.state.session_id, "removed");
+			assert.equal(bot.mark("removed"), 3);
+			assert.equal(Object.hasOwn(bot.meta, "removed"), false);
+			assert.deepEqual(bot.meta, JSON.parse(await readFile(bot.metaFile, "utf8")));
+			assert.deepEqual(bot.state, JSON.parse(await readFile(bot.file, "utf8")));
+		} finally {
+			await chmod(bot.dir, 0o700);
+		}
+		await bot.forget("removed");
+		const reopened = new Bot(dir);
+		await reopened.load();
+		assert.equal(reopened.identity().session_id, null);
+		assert.equal(reopened.mark("removed"), 0);
+		assert.equal(reopened.mark("other"), 2);
+		assert.deepEqual(reopened.kindOf("other"), { kind: "course", course_id: "os" });
+	} finally {
+		await done();
+	}
+});
+
+test("concurrent consolidation history publications keep the last hundred in submission order", async () => {
+	const { bot, done } = await fresh();
+	try {
+		await writeFile(bot.runsFile, '{"id":"legacy"}\npartial\n');
+		await Promise.all(Array.from({ length: 105 }, (_, i) => bot.addRun({ id: String(i) })));
+		const ids = (await bot.runs()).map((r) => r.id);
+		assert.deepEqual(ids, Array.from({ length: 100 }, (_, i) => String(104 - i)));
+		const disk = (await readFile(bot.runsFile, "utf8")).trimEnd().split("\n").map((line) => JSON.parse(line).id);
+		assert.deepEqual(disk, [...ids].reverse());
+		assert.equal((await stat(bot.runsFile)).mode & 0o777, 0o600);
 	} finally {
 		await done();
 	}

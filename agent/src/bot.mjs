@@ -8,14 +8,13 @@ import { createSerialQueue } from "./serial-queue.mjs";
 import { readStoredJSON } from "./stored-json.mjs";
 import { replaceFile } from "./atomic-file.mjs";
 import { randomBytes } from "node:crypto";
-import { chmod, mkdir, readFile, stat, writeFile } from "node:fs/promises";
+import { chmod, mkdir, readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 
 export const SHAPES = ["pebble", "mochi", "bean", "circle", "squircle", "capsule", "droplet", "ghost"];
 // Keys of the app's seed palette (kSeedPalette in app/lib/theme/prefs.dart), in order.
 export const COLORS = ["theme", "blue", "teal", "green", "amber", "red", "rose", "violet", "graphite"];
 export const KINDS = ["bot", "course", "chat", "task"];
-const PRIVATE = 0o600;
 const MAX_PROPOSALS = 200;
 const MAX_RUNS = 100;
 export const PROPOSAL_TTL_MS = 7 * 86_400_000;
@@ -147,26 +146,27 @@ export class Bot {
 		return { name, shape, color, persona, session_id, memory: { ...memory } };
 	}
 
-	save() {
-		return writePrivate(this.file, this.state);
+	async #saveState(state) {
+		await writePrivate(this.file, state);
+		this.state = state;
+	}
+
+	async #saveMeta(meta) {
+		await writePrivate(this.metaFile, meta);
+		this.meta = meta;
 	}
 
 	update(patch) {
 		const clean = validateBotPatch(patch);
 		return this.serial(async () => {
 			const { memory, ...rest } = clean;
-			Object.assign(this.state, rest);
-			if (memory) Object.assign(this.state.memory, memory);
-			await this.save();
+			await this.#saveState({ ...this.state, ...rest, memory: { ...this.state.memory, ...memory } });
 			return this.identity();
 		});
 	}
 
 	setSession(id) {
-		return this.serial(async () => {
-			this.state.session_id = id;
-			await this.save();
-		});
+		return this.serial(() => this.#saveState({ ...this.state, session_id: id }));
 	}
 
 	mark(sessionId) {
@@ -174,10 +174,7 @@ export class Bot {
 	}
 
 	setMarks(marks) {
-		return this.serial(async () => {
-			Object.assign(this.state.marks, marks);
-			await this.save();
-		});
+		return this.serial(() => this.#saveState({ ...this.state, marks: { ...this.state.marks, ...marks } }));
 	}
 
 	// ---- kinds of conversation ----
@@ -190,19 +187,23 @@ export class Bot {
 
 	setKind(id, entry) {
 		if (!KINDS.includes(entry.kind)) throw bad(`未知会话类型 ${entry.kind}`);
-		return this.serial(async () => {
-			this.meta[id] = entry.course_id ? { kind: entry.kind, course_id: String(entry.course_id) } : { kind: entry.kind };
-			await writePrivate(this.metaFile, this.meta);
-		});
+		const kind = entry.course_id ? { kind: entry.kind, course_id: String(entry.course_id) } : { kind: entry.kind };
+		return this.serial(() => this.#saveMeta({ ...this.meta, [id]: kind }));
 	}
 
 	forget(id) {
 		return this.serial(async () => {
-			delete this.meta[id];
-			delete this.state.marks[id];
-			if (this.state.session_id === id) this.state.session_id = null;
-			await writePrivate(this.metaFile, this.meta);
-			await this.save();
+			if (Object.hasOwn(this.meta, id)) {
+				const meta = { ...this.meta };
+				delete meta[id];
+				await this.#saveMeta(meta);
+			}
+			if (Object.hasOwn(this.state.marks, id) || this.state.session_id === id) {
+				const marks = { ...this.state.marks };
+				delete marks[id];
+				const session_id = this.state.session_id === id ? null : this.state.session_id;
+				await this.#saveState({ ...this.state, session_id, marks });
+			}
 		});
 	}
 
@@ -221,9 +222,9 @@ export class Bot {
 		return this.serial(async () => {
 			const p = { id: newId(), kind, title, lines, op, undo, state: applied ? "applied" : "pending", created: Date.now() };
 			if (result !== undefined) p.result = result;
-			this.proposals.push(p);
-			if (this.proposals.length > MAX_PROPOSALS) this.proposals.splice(0, this.proposals.length - MAX_PROPOSALS);
-			await writePrivate(this.proposalsFile, this.proposals);
+			const proposals = [...this.proposals, p].slice(-MAX_PROPOSALS);
+			await writePrivate(this.proposalsFile, proposals);
+			this.proposals = proposals;
 			return p;
 		});
 	}
@@ -259,10 +260,11 @@ export class Bot {
 
 	// ---- consolidation runs ----
 
-	async addRun(run) {
-		const runs = await this.runs();
-		runs.unshift(run);
-		await writeFile(this.runsFile, runs.slice(0, MAX_RUNS).reverse().map((r) => JSON.stringify(r)).join("\n") + "\n", { mode: PRIVATE });
+	addRun(run) {
+		return replaceFile(this.runsFile, async () => {
+			const runs = await this.runs();
+			return [run, ...runs].slice(0, MAX_RUNS).reverse().map((r) => JSON.stringify(r)).join("\n") + "\n";
+		});
 	}
 
 	/** Runs, newest first. */
