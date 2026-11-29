@@ -21,7 +21,7 @@ import '../schedule/schedule_widgets.dart';
 import 'lecture_player.dart';
 import 'outline_tab.dart';
 import 'transcript_review.dart';
-import 'player_page.dart';
+import '../../core/reference_navigation.dart';
 import '../library/note_reader.dart';
 import '../plugins/plugin_views.dart';
 import '../practice/quiz.dart';
@@ -1072,7 +1072,7 @@ class _NotesTabState extends State<_NotesTab>
       if (t.lectureId.isEmpty || t.lectureId == ctl.lectureId) {
         ctl.seekTo(t.seconds * 1000);
       } else {
-        seekOrOpen(context, t.lectureId, t.seconds);
+        openRef(context, t);
       }
     }
 

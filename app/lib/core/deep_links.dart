@@ -6,7 +6,7 @@ import 'package:window_manager/window_manager.dart';
 
 import 'shell_navigation.dart';
 import '../features/player/player_page.dart';
-import '../features/library/note_reader.dart';
+import 'reference_navigation.dart';
 import '../widgets/coursive_markdown.dart';
 
 /// Receives `coursive-app://` links that the operating system hands to the app
@@ -60,7 +60,7 @@ class DeepLinks {
       final id = uri.pathSegments.first;
       final t = int.tryParse(uri.queryParameters['t'] ?? '');
       if (t != null) {
-        seekOrOpen(context, id, t);
+        openRef(context, TimeRef(id, t));
       } else {
         Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => PlayerPage(lectureId: id, startInCanvas: true)));
       }

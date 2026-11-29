@@ -12,16 +12,15 @@ import '../../core/api.dart' show jsonList;
 import '../../core/app_state.dart';
 import '../../core/format.dart';
 import '../../core/models.dart';
+import '../../core/reference_navigation.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/coursive_markdown.dart';
 import '../../widgets/md_reader.dart';
 import '../../widgets/report_screen.dart';
 import '../../widgets/states.dart';
 import '../courseware/courseware_reader.dart';
-import '../player/player_page.dart';
 import '../plugins/plugin_views.dart';
 import 'note_editor.dart';
-import 'notebooks.dart' show openNotebook;
 import '../../l10n/l10n.dart';
 
 /// A note opened for reading: contents on the left, the text in a readable
@@ -189,7 +188,7 @@ class _NotePageState extends State<NotePage> {
               if (!canvas && n != null && n.lectureId.isNotEmpty)
                 IconButton(
                   tooltip: l10n.noteOpenLecture,
-                  onPressed: () => Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => PlayerPage(lectureId: n.lectureId))),
+                  onPressed: () => openRef(context, LectureRef(n.lectureId)),
                   icon: const Icon(Icons.ondemand_video_rounded),
                 ),
               if (n != null)
@@ -498,7 +497,7 @@ class _MomentSourceState extends State<_MomentSource> {
                         if (widget.onPlay case final play?) {
                           play(widget.lectureId, ms);
                         } else {
-                          seekOrOpen(context, widget.lectureId, ms ~/ 1000);
+                          openRef(context, TimeRef(widget.lectureId, ms ~/ 1000));
                         }
                       },
                       icon: const Icon(Icons.play_arrow_rounded),
@@ -531,7 +530,7 @@ class _SegmentLine extends StatelessWidget {
       borderRadius: BorderRadius.circular(Corners.md),
       child: InkWell(
         borderRadius: BorderRadius.circular(Corners.md),
-        onTap: () => seekOrOpen(context, lectureId, seg.startMs ~/ 1000),
+        onTap: () => openRef(context, TimeRef(lectureId, seg.startMs ~/ 1000)),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: Space.sm, vertical: 6),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -646,65 +645,6 @@ class _CoursewareSourceState extends State<CoursewareSource> {
   }
 }
 
-/// Opens a reference where no supporting pane exists (chat, player panel):
-/// timestamps seek, slides and courseware open in a sheet, lectures in the
-/// player and library files in the viewer or the system's app.
-void openRef(
-  BuildContext context,
-  CoursiveRef ref, {
-  String lectureId = '',
-  void Function(TimeRef)? onSeek,
-  void Function(String, int)? onPlay,
-}) {
-  if (ref is LectureRef) {
-    Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => PlayerPage(lectureId: ref.lectureId)));
-    return;
-  }
-  if (ref is NoteRef) {
-    Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => NotePage(noteId: ref.noteId)));
-    return;
-  }
-  if (ref is CanvasRef) {
-    if (ref.notebook) {
-      openNotebook(context, ref.lectureId, l10n.documentCanvas, initialCardId: ref.targetId);
-      return;
-    }
-    Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => PlayerPage(lectureId: ref.lectureId, canvasCardId: ref.targetId)));
-    return;
-  }
-  if (ref is FileRef) {
-    openLibraryFile(context, ref.path);
-    return;
-  }
-  if (ref is TimeRef && ref.quote == null) {
-    if (onSeek != null) {
-      onSeek(ref);
-    } else {
-      seekOrOpen(context, ref.lectureId.isNotEmpty ? ref.lectureId : lectureId, ref.seconds);
-    }
-    return;
-  }
-  showModalBottomSheet(
-    context: context,
-    useRootNavigator: true,
-    isScrollControlled: true,
-    showDragHandle: true,
-    useSafeArea: true,
-    constraints: const BoxConstraints(maxWidth: 720),
-    builder: (sheet) => FractionallySizedBox(
-      heightFactor: 0.85,
-      child: SourcePane(
-        ref: ref,
-        lectureId: lectureId,
-        onPlay: onPlay == null ? null : (id, ms) {
-          Navigator.pop(sheet);
-          onPlay(id, ms);
-        },
-      ),
-    ),
-  );
-}
-
 /// A note read inside a narrow pane (the player's side panel): contents in
 /// a menu, timestamps seek the player in place.
 class NoteInlineReader extends StatefulWidget {
@@ -760,7 +700,7 @@ class _NoteInlineReaderState extends State<NoteInlineReader> {
           IconButton(tooltip: l10n.commonEdit, onPressed: widget.onEdit, icon: const Icon(Icons.edit_outlined)),
           IconButton(
             tooltip: l10n.readerOpen,
-            onPressed: () => Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => NotePage(noteId: n.id))),
+            onPressed: () => openRef(context, NoteRef(n.id)),
             icon: const Icon(Icons.open_in_full_rounded),
           ),
         ]),

@@ -4,12 +4,14 @@ import 'package:provider/provider.dart';
 
 import 'core/app_state.dart';
 import 'core/deep_links.dart';
+import 'core/reference_navigation.dart';
 import 'core/shell_navigation.dart';
 import 'core/daemon_service.dart';
 import 'features/assistant/assistant_panel.dart';
 import 'features/assistant/assistant_sheet.dart';
 import 'features/assistant/tasks_page.dart';
 import 'features/setup/workspace_setup_page.dart';
+import 'reference_routes.dart';
 import 'shell.dart';
 import 'theme/prefs.dart';
 import 'theme/theme.dart';
@@ -62,10 +64,15 @@ class CoursiveApp extends StatelessWidget {
                 textScaler: TextScaler.linear(prefs.textScale),
                 disableAnimations: prefs.reduceMotion || mq.disableAnimations,
               ),
-              child: Provider.value(
-                value: AssistantSheet(
-                  (_) => const AssistantPanel(docked: true, embedded: true),
-                ),
+              child: MultiProvider(
+                providers: [
+                  Provider<OpenReference>.value(value: routeReference),
+                  Provider.value(
+                    value: AssistantSheet(
+                      (_) => const AssistantPanel(docked: true, embedded: true),
+                    ),
+                  ),
+                ],
                 child: TaskRunListener(
                   messenger: rootMessenger,
                   navigator: rootNavigatorKey,

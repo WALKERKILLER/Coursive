@@ -4,9 +4,10 @@ import 'package:coursive/core/api.dart';
 import 'package:coursive/core/app_state.dart';
 import 'package:coursive/core/daemon_service.dart';
 import 'package:coursive/core/models.dart';
+import 'package:coursive/core/reference_navigation.dart';
 import 'package:coursive/features/courseware/courseware.dart';
 import 'package:coursive/features/courseware/courseware_reader.dart';
-import 'package:coursive/features/library/note_reader.dart' show openRef;
+import 'package:coursive/reference_routes.dart';
 import 'package:coursive/widgets/md_reader.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -144,20 +145,36 @@ void main() {
         app.dispose();
         playerHub.dispose();
       });
+      final root = GlobalKey<NavigatorState>();
+      final tab = GlobalKey<NavigatorState>();
       await t.pumpWidget(MultiProvider(
         providers: [
           ChangeNotifierProvider<AppState>.value(value: app),
           ChangeNotifierProvider.value(value: playerHub),
         ],
-        child: MaterialApp(home: Scaffold(body: CoursewareList(
-          lectureId: 'L',
-          files: [file],
-          onChanged: () {},
-          onRef: openRef,
-        ))),
+        child: MaterialApp(
+          navigatorKey: root,
+          builder: (_, child) => Provider<OpenReference>.value(
+            value: routeReference,
+            child: child!,
+          ),
+          home: Navigator(
+            key: tab,
+            onGenerateRoute: (_) => MaterialPageRoute(
+              builder: (_) => Scaffold(body: CoursewareList(
+                lectureId: 'L',
+                files: [file],
+                onChanged: () {},
+                onRef: openRef,
+              )),
+            ),
+          ),
+        ),
       ));
       await t.tap(find.text(file.name));
       await t.pumpAndSettle();
+      expect(root.currentState!.canPop(), isTrue);
+      expect(tab.currentState!.canPop(), isFalse);
 
       final source = find.text('课堂时间', findRichText: true);
       expect(source.hitTestable(), findsOneWidget);

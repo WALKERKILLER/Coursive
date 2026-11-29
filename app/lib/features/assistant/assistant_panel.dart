@@ -10,6 +10,7 @@ import '../../core/api.dart';
 import '../../core/app_state.dart';
 import '../../core/format.dart';
 import '../../core/plugins.dart';
+import '../../core/reference_navigation.dart';
 import '../../core/shell_navigation.dart';
 import '../../theme/prefs.dart';
 import '../../theme/tokens.dart';

@@ -8,9 +8,9 @@ import '../../core/shell_navigation.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/horizontal_scroller.dart';
 import '../../widgets/states.dart';
-import '../player/player_page.dart';
+import '../../core/reference_navigation.dart';
 import '../plugins/plugin_views.dart';
-import '../../widgets/coursive_markdown.dart' show openPlainLink;
+import '../../widgets/coursive_markdown.dart' show TimeRef, openPlainLink;
 import 'schedule_kind.dart';
 import 'schedule_store.dart';
 import '../../l10n/l10n.dart';
@@ -152,7 +152,7 @@ class DoneCheck extends StatelessWidget {
 /// Jumps to where an item was mentioned in its lecture.
 void openMention(BuildContext context, ScheduleItem it) {
   if (it.lectureId.isEmpty) return;
-  seekOrOpen(context, it.lectureId, (it.tMs < 0 ? 0 : it.tMs) ~/ 1000);
+  openRef(context, TimeRef(it.lectureId, (it.tMs < 0 ? 0 : it.tMs) ~/ 1000));
 }
 
 /// One agenda row.

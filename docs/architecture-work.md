@@ -95,4 +95,6 @@ Quiz data has no dependency on feature pages. Practice explanations, plugin prom
 
 The courseware feature owns the full-screen parsed Markdown reader and its loader. The inline note source uses the same loader. The player and note surfaces pass their reference opener to the reader, which supplies the active reader context. Opening a parsed file and seeking from a timestamp is covered through the file list, root route, HTTP fixture and existing reference router. The Flutter gate removes two cyclic edges (44 remain).
 
-The remaining player-to-note cycle includes a timestamp in a player-side note calling the parent page's cross-lecture seek. Separate in-place seeks from requests to open another lecture before moving broader source navigation out of the note reader.
+Study links resolve through the [app-scoped reference dispatcher](decisions/0051-compose-study-reference-routes-at-the-app-root.md). The notes, assistant, practice, plugins, schedule, deep links and canvas share this entry point. A note in the player's sidebar still seeks its own lecture locally. The real Flutter route test opens parsed courseware from a nested navigator and checks that the root reader can seek the current player and return to the file list. The Flutter gate records 18 cyclic edges, down from 44.
+
+The reference value types still live in the Markdown renderer. Review the timestamp model and parse entry points before extracting the shared reference values. The remaining application cycle includes the shell assistant, player, courses, activity and canvas composition.

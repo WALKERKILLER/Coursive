@@ -11,7 +11,7 @@ import '../../theme/tokens.dart';
 import '../../widgets/heatmap.dart' show fmtMinutes;
 import '../../widgets/coursive_markdown.dart';
 import '../../widgets/states.dart';
-import '../library/note_reader.dart' show openRef;
+import '../../core/reference_navigation.dart';
 import '../assistant/assistant_sheet.dart';
 import 'quiz_models.dart';
 import '../../l10n/l10n.dart';
