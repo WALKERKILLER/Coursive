@@ -175,7 +175,7 @@ func exportSkillFile(ctx context.Context, source, dest *os.Root, from, name stri
 	}
 
 	stage := ".skill-export-" + rand.Text() + ".tmp"
-	if err := os.Link(filepath.Join(source.Name(), filepath.FromSlash(from)), filepath.Join(dest.Name(), stage)); err == nil {
+	if err := filecommit.LinkNew(source, from, dest, stage); err == nil {
 		defer dest.Remove(stage)
 		staged, err := dest.Lstat(stage)
 		if err != nil {
@@ -185,6 +185,8 @@ func exportSkillFile(ctx context.Context, source, dest *os.Root, from, name stri
 			return fileChanged(from)
 		}
 		return dest.Rename(stage, name)
+	} else if !errors.Is(err, errors.ErrUnsupported) {
+		return err
 	}
 	return filecommit.Replace(dest, name, courseFileReader{ctx: ctx, file: in}, 0o644)
 }
