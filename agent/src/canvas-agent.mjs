@@ -2,6 +2,7 @@
 import { randomUUID, createHash } from "node:crypto";
 import { Type } from "typebox";
 import { api, fetchBytes } from "./daemon.mjs";
+import { documentPassages, neutralize, transcriptLines } from "./canvas-evidence-text.mjs";
 import { ClassroomContext } from "./classroom-context.mjs";
 import { readLessonSlide, seeCanvasImages } from "./vision.mjs";
 import { CanvasCourseSources, COURSE_TOOLS } from "./canvas-course-sources.mjs";
@@ -36,7 +37,6 @@ const citationIds=value=>value.split(/[,，\s]+/).map(id=>/^\d+$/.test(id)?`e${i
 // Link citations saved by course conversations before schema 2 evidence.
 const LEGACY_CITATION=/\[[^\]\n]+\]\(coursive:\/\/citation\/[^)]+\)/g;
 export const stripMarkers=t=>t.replace(LEGACY_CITATION,"").replace(MARKER,"").replace(/[ \t]+$/gm,"");
-export const neutralize=t=>typeof t==="string"?t.replace(/\[\[(?=\s*(?:(?:e|next)\s*:|e\d+\s*\]\]))/gi,"[ ["):t;
 export function conversationMessages(turns,key,{course=false}={}) {
  // Outline drafts are reviewed in their own panel, not replayed as answers.
  // A course conversation keeps its history while the selection changes.
@@ -97,29 +97,6 @@ const OUTLINE_SYSTEM = `你是 Coursive 的学习助手，正在把用户手动�
 - 这是草案：不要声称已经保存、修改或创建了任何笔记、卡片或文件。
 - level 为 1 到 3；至多 12 个章节，每章至多 12 条，每条不超过 300 字。text 可以用 Markdown 行内格式和 $…$ 公式。`;
 
-const TERMINAL=new Set(["。","！","？","!","?","；",";","\n"]);
-/** Sentence passages with UTF-16 offsets into text; short ones join the next, long ones split. */
-export function documentPassages(text,limit=40){
- const segs=[];let from=0;
- const push=(a,b)=>{while(a<b&&/\s/.test(text[a]))a++;while(b>a&&/\s/.test(text[b-1]))b--;if(b>a)segs.push([a,b]);};
- for(let i=0;i<text.length;i++){
-  const c=text[i];
-  if(TERMINAL.has(c)||(c==="."&&(i+1===text.length||/\s/.test(text[i+1])))){push(from,i+1);from=i+1;}
- }
- push(from,text.length);
- const split=[];
- for(let [a,b] of segs){
-  while(b-a>600){let cut=a+600;if(/[\ud800-\udbff]/.test(text[cut-1]))cut--;split.push([a,cut]);a=cut;}
-  split.push([a,b]);
- }
- const target=Math.max(8,Math.ceil(text.length/limit));const out=[];
- for(const s of split){const last=out.at(-1);if(last&&last[1]-last[0]<target&&s[1]-last[0]<=600)last[1]=s[1];else out.push([...s]);}
- return out.map(([start,end])=>({start,end,text:text.slice(start,end)}));
-}
-/** Timestamped lines as written by the daemon: "[start–end ms] text". */
-export function transcriptLines(text){
- return text.split("\n").map(l=>/^\[(\d+)[–-](\d+) ms\]\s*(.*)$/.exec(l.trim())).filter(m=>m&&m[3].trim()).map(m=>({from:Number(m[1]),to:Number(m[2]),text:m[3].trim()}));
-}
 const plain=v=>JSON.parse(JSON.stringify(v,(k,x)=>typeof x==="string"?neutralize(x):x));
 
 function requireText(v,max=240){if(typeof v!=="string"||!v.trim()||v.length>max)throw new Error("字段缺失或过长");return v;}

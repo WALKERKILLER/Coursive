@@ -21,7 +21,7 @@ The isolated branch starts at `969e008`. Its product files match the split-stora
 | Priority | Observed evidence | Completion check |
 | --- | --- | --- |
 | High | Node staged writes used destination plus a fixed suffix. Sixteen simultaneous calls to TaskScheduler.create reproduced fifteen ENOENT failures. | [Ordered publication](decisions/0049-publish-agent-files-in-submission-order.md), restart regression and failure cleanup. |
-| High | canvas-course-sources imports two text operations from canvas-agent, which imports the source tool implementation. | Remove the reverse dependency and check the production ESM graph. |
+| High | canvas-course-sources imports two text operations from canvas-agent, which imports the source tool implementation. | Closed. Both consumers import canvas-evidence-text. The CI syntax job also parses the static production ESM graph and rejects cycles. |
 | High | PluginHost storage.set reads and overwrites the entire plugin object per changed key, including concurrent calls. | Prove overlapping writes to distinct keys survive, capability checks still apply, and damaged data remains recoverable. |
 | High | Flutter feature pages import shell.dart, and bot_ops imports app.dart for navigator access. | Separate navigation state from page construction, inspect remaining cycles and run widget tests. |
 | Investigate | models.readJSON, bot.readJSON and teaching cache each handle a different set of parse/read failures. | Decide recovery per authoritative file. Validate missing, malformed and unreadable cases. |

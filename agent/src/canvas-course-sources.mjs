@@ -1,6 +1,6 @@
 import { digest } from "./teaching-evidence.mjs";
 import { Type } from "typebox";
-import { documentPassages, neutralize } from "./canvas-agent.mjs";
+import { documentPassages, neutralize } from "./canvas-evidence-text.mjs";
 
 export const COURSE_TOOLS = [
   {

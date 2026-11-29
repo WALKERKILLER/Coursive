@@ -8,7 +8,7 @@
   "scripts": {
     "start": "node src/host.mjs",
     "validate:plugin": "node scripts/validate-plugin.mjs",
-    "check": "node scripts/check-syntax.mjs",
+    "check": "node scripts/check-syntax.mjs && node --experimental-vm-modules scripts/check-imports.mjs",
     "test": "node --test 'src/**/*.test.mjs' 'scripts/**/*.test.mjs'"
   },
   "engines": {
