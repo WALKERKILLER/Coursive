@@ -293,17 +293,25 @@ type Asset struct {
 }
 
 func (s *Store) PutAsset(ctx context.Context, a Asset) error {
+	return putAsset(ctx, s.DB, a)
+}
+
+func putAsset(ctx context.Context, q querier, a Asset) error {
 	if len(a.Meta) == 0 {
 		a.Meta = json.RawMessage("{}")
 	}
-	_, err := s.DB.ExecContext(ctx, `INSERT INTO assets(lecture_id,kind,path,bytes,created_at,meta_json) VALUES(?,?,?,?,?,?)
+	_, err := q.ExecContext(ctx, `INSERT INTO assets(lecture_id,kind,path,bytes,created_at,meta_json) VALUES(?,?,?,?,?,?)
  ON CONFLICT(lecture_id,kind,path) DO UPDATE SET bytes=excluded.bytes,meta_json=excluded.meta_json`,
 		a.LectureID, a.Kind, a.Path, a.Bytes, now(), string(a.Meta))
 	return err
 }
 
 func (s *Store) DeleteAssets(ctx context.Context, lectureID, kind string) error {
-	_, err := s.DB.ExecContext(ctx, `DELETE FROM assets WHERE lecture_id=? AND kind=?`, lectureID, kind)
+	return deleteAssets(ctx, s.DB, lectureID, kind)
+}
+
+func deleteAssets(ctx context.Context, q querier, lectureID, kind string) error {
+	_, err := q.ExecContext(ctx, `DELETE FROM assets WHERE lecture_id=? AND kind=?`, lectureID, kind)
 	return err
 }
 
@@ -418,11 +426,24 @@ type Segment struct {
 }
 
 func (s *Store) ReplaceSegments(ctx context.Context, lectureID string, segs []Segment) error {
-	tx, err := s.DB.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
+	return s.mirrored(ctx, "", func(tx *sql.Tx) error { return replaceSegments(ctx, tx, lectureID, segs) }, nil)
+}
+
+// ReplaceTranscript commits the searchable segments and their asset together.
+// A nil asset removes the transcript.
+func (s *Store) ReplaceTranscript(ctx context.Context, token, lectureID string, segs []Segment, asset *Asset, publish func() error) error {
+	return s.mirrorFiles(ctx, token, func(tx *sql.Tx) error {
+		if err := replaceSegments(ctx, tx, lectureID, segs); err != nil {
+			return err
+		}
+		if err := deleteAssets(ctx, tx, lectureID, "transcript"); err != nil || asset == nil {
+			return err
+		}
+		return putAsset(ctx, tx, *asset)
+	}, publish)
+}
+
+func replaceSegments(ctx context.Context, tx *sql.Tx, lectureID string, segs []Segment) error {
 	if _, err := tx.ExecContext(ctx, `DELETE FROM segments WHERE lecture_id=?`, lectureID); err != nil {
 		return err
 	}
@@ -435,7 +456,7 @@ func (s *Store) ReplaceSegments(ctx context.Context, lectureID string, segs []Se
 			return err
 		}
 	}
-	return tx.Commit()
+	return nil
 }
 
 func (s *Store) Segments(ctx context.Context, lectureID string, fromMs, toMs int64) ([]Segment, error) {

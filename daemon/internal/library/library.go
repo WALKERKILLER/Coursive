@@ -14,7 +14,6 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -297,84 +296,12 @@ func unixISO(t int64) string {
 	return time.Unix(t, 0).Format(time.RFC3339)
 }
 
-// ---- transcript ----
-
-func fmtSRT(ms int64) string {
-	return fmt.Sprintf("%02d:%02d:%02d,%03d", ms/3600000, ms%3600000/60000, ms%60000/1000, ms%1000)
-}
-
 func fmtClock(ms int64) string {
 	s := ms / 1000
 	if s >= 3600 {
 		return fmt.Sprintf("%d:%02d:%02d", s/3600, s%3600/60, s%60)
 	}
 	return fmt.Sprintf("%02d:%02d", s/60, s%60)
-}
-
-// SaveTranscript writes transcript.srt and transcript.md and indexes segments.
-func (l *Library) SaveTranscript(ctx context.Context, lectureID string, segs []store.Segment, engine string) error {
-	c, lec, dir, err := l.EnsureLecture(ctx, lectureID)
-	if err != nil {
-		return err
-	}
-	var srt, md strings.Builder
-	for i, g := range segs {
-		fmt.Fprintf(&srt, "%d\n%s --> %s\n%s\n\n", i+1, fmtSRT(g.StartMs), fmtSRT(g.EndMs), strings.TrimSpace(g.Text))
-	}
-	fmt.Fprintf(&md, "---\nschema: coursive/transcript@1\ncourse: %q\nlecture: %q\nlecture_id: %q\ndate: %q\nengine: %s\nsegments: %d\n---\n\n",
-		c.Title, lec.Title, lec.ID, lec.Date, engine, len(segs))
-	fmt.Fprintf(&md, "# %s · %s 转写稿\n\n", c.Title, lec.Title)
-	md.WriteString("> 每段以 `[mm:ss]` 开头，表示该段在录像中的起始时间。\n\n")
-	// Group utterances into ~60s paragraphs for readability.
-	var para []string
-	var paraStart int64 = -1
-	flush := func() {
-		if len(para) > 0 {
-			fmt.Fprintf(&md, "[%s] %s\n\n", fmtClock(paraStart), strings.Join(para, ""))
-		}
-		para, paraStart = nil, -1
-	}
-	for _, g := range segs {
-		if paraStart < 0 {
-			paraStart = g.StartMs
-		}
-		para = append(para, strings.TrimSpace(g.Text)+punct(g.Text))
-		if g.EndMs-paraStart >= 60000 {
-			flush()
-		}
-	}
-	flush()
-	base := l.Abs(dir)
-	if err := os.WriteFile(filepath.Join(base, "transcript.srt"), []byte(srt.String()), 0o644); err != nil {
-		return err
-	}
-	if err := os.WriteFile(filepath.Join(base, "transcript.md"), []byte(md.String()), 0o644); err != nil {
-		return err
-	}
-	if err := l.Store.ReplaceSegments(ctx, lectureID, segs); err != nil {
-		return err
-	}
-	var dur int64
-	if n := len(segs); n > 0 {
-		dur = segs[n-1].EndMs / 1000
-	}
-	meta, _ := json.Marshal(map[string]any{"engine": engine, "segments": len(segs), "duration_seconds": dur})
-	l.Store.DeleteAssets(ctx, lectureID, "transcript")
-	fi, _ := os.Stat(filepath.Join(base, "transcript.srt"))
-	l.Store.PutAsset(ctx, store.Asset{LectureID: lectureID, Kind: "transcript", Path: dir + "/transcript.srt", Bytes: fi.Size(), Meta: meta})
-	return l.WriteLectureJSON(ctx, lectureID)
-}
-
-func punct(s string) string {
-	s = strings.TrimSpace(s)
-	if s == "" {
-		return ""
-	}
-	r, _ := utf8.DecodeLastRuneInString(s)
-	if strings.ContainsRune("。！？，、；：.!?,", r) {
-		return ""
-	}
-	return "，"
 }
 
 func NewID() string {
@@ -460,68 +387,6 @@ func (l *Library) Reindex(ctx context.Context) (int, error) {
 		return nil
 	})
 	return count + l.reindexSchedule(ctx) + l.reindexActivity(ctx) + l.reindexQuizzes(ctx), err
-}
-
-var srtTime = regexp.MustCompile(`(\d+):(\d+):(\d+)[,.](\d+)\s*-->\s*(\d+):(\d+):(\d+)[,.](\d+)`)
-
-// srtMs reads one SRT clock. Fields are decimal even with a leading zero
-// ("08" is eight); the fraction is in milliseconds whatever its width.
-func srtMs(h, mi, se, frac string) int64 {
-	n := func(s string) int64 {
-		v, _ := strconv.ParseInt(s, 10, 64)
-		return v
-	}
-	frac = (frac + "000")[:3]
-	return n(h)*3600000 + n(mi)*60000 + n(se)*1000 + n(frac)
-}
-
-// ParseSRT reads transcript.srt back into segments.
-//
-// It once parsed with fmt.Sscan, which takes a leading zero as octal: 08
-// and 09 read as 0, so cues in minutes 8 and 9, or at seconds 8 and 9, moved
-// back in time whenever the index was rebuilt from files.
-// [Library.RepairTranscripts] fixes lectures indexed that way.
-func ParseSRT(s string) []store.Segment {
-	var out []store.Segment
-	blocks := regexp.MustCompile(`\r?\n\r?\n`).Split(strings.TrimSpace(s), -1)
-	for _, b := range blocks {
-		lines := strings.Split(strings.TrimSpace(b), "\n")
-		for i, ln := range lines {
-			m := srtTime.FindStringSubmatch(ln)
-			if m == nil {
-				continue
-			}
-			text := strings.TrimSpace(strings.Join(lines[i+1:], " "))
-			out = append(out, store.Segment{Idx: len(out), StartMs: srtMs(m[1], m[2], m[3], m[4]), EndMs: srtMs(m[5], m[6], m[7], m[8]), Text: text})
-			break
-		}
-	}
-	return out
-}
-
-// RepairTranscripts re-reads transcript.srt for lectures whose indexed
-// segments run backwards in time, the mark of the old octal parse, and
-// returns how many it repaired.
-func (l *Library) RepairTranscripts(ctx context.Context) (int, error) {
-	ids, err := l.Store.DisorderedTranscripts(ctx)
-	if err != nil || len(ids) == 0 {
-		return 0, err
-	}
-	n := 0
-	for _, id := range ids {
-		lec, err := l.Store.Lecture(ctx, id)
-		if err != nil || lec.Dir == "" {
-			continue
-		}
-		raw, err := os.ReadFile(filepath.Join(l.Abs(lec.Dir), "transcript.srt"))
-		if err != nil {
-			continue
-		}
-		if segs := ParseSRT(string(raw)); len(segs) > 0 && l.Store.ReplaceSegments(ctx, id, segs) == nil {
-			n++
-		}
-	}
-	return n, nil
 }
 
 // ---- export ----
@@ -610,6 +475,9 @@ func linkOrCopy(src, dst string) {
 // RemoveAsset deletes the local files of one artifact kind for a lecture and
 // forgets them in the index. Returns the bytes freed.
 func (l *Library) RemoveAsset(ctx context.Context, lectureID, kind string) (int64, error) {
+	if kind == "transcript" {
+		return l.removeTranscript(ctx, lectureID)
+	}
 	lec, err := l.Store.Lecture(ctx, lectureID)
 	if err != nil {
 		return 0, err
@@ -662,16 +530,10 @@ func (l *Library) RemoveAsset(ctx context.Context, lectureID, kind string) (int6
 			if ents, err := os.ReadDir(l.Abs(lec.Dir + "/courseware")); err == nil && len(ents) == 0 {
 				os.Remove(l.Abs(lec.Dir + "/courseware"))
 			}
-		case "transcript":
-			rm(lec.Dir + "/transcript.md")
-			rm(lec.Dir + "/transcript.srt")
 		}
 	}
-	switch kind {
-	case "slides":
+	if kind == "slides" {
 		l.Store.ClearSlidePaths(ctx, lectureID)
-	case "transcript":
-		l.Store.ReplaceSegments(ctx, lectureID, nil)
 	}
 	if err := l.Store.DeleteAssets(ctx, lectureID, kind); err != nil {
 		return freed, err
