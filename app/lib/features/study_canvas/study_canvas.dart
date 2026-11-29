@@ -2221,16 +2221,17 @@ class StudyCanvasState extends State<StudyCanvas>
   }
 
   Future<void> exportRecovery() async {
-    if (document == null) return;
-    final dest = await getSaveLocation(
-      suggestedName: '学习画布-${widget.notebookId ?? widget.ctl.lectureId}.json',
-    );
-    if (dest == null || !mounted) return;
+    final current = document;
+    if (current == null) return;
     try {
-      await File(dest.path).writeAsString(jsonEncode(document!.json()));
-      _toast(l10n.studyRecoverySaved);
+      final saved = await _saveCanvasText(
+        jsonEncode(current.json()),
+        name: '学习画布-${widget.notebookId ?? widget.ctl.lectureId}.json',
+        mime: 'application/json',
+      );
+      if (saved && mounted) _toast(l10n.studyRecoverySaved);
     } catch (e) {
-      _toast(l10n.studyExportError('$e'));
+      if (mounted) _toast(l10n.studyExportError('$e'));
     }
   }
 

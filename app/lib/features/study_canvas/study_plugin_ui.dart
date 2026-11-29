@@ -253,14 +253,15 @@ extension _StudyPlugins on StudyCanvasState {
   }
 
   Future<void> _exportPluginObject(StudyPluginObject o) async {
-    final dest = await getSaveLocation(suggestedName: '${o.title}.json');
-    if (dest == null || !mounted) return;
     try {
-      await File(dest.path)
-          .writeAsString(const JsonEncoder.withIndent('  ').convert(o.json()));
-      _toast(l10n.studyPluginObjectExported(o.title));
+      final saved = await _saveCanvasText(
+        const JsonEncoder.withIndent('  ').convert(o.json()),
+        name: '${o.title}.json',
+        mime: 'application/json',
+      );
+      if (saved && mounted) _toast(l10n.studyPluginObjectExported(o.title));
     } catch (e) {
-      _toast(l10n.studyExportError('$e'));
+      if (mounted) _toast(l10n.studyExportError('$e'));
     }
   }
 }

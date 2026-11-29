@@ -54,8 +54,7 @@ extension _StudySelectionExport on StudyCanvasState {
         '\n## ${_cardHeader(card).replaceAll(RegExp(r'[\r\n]+'), ' ')}\n',
       );
       if (card.text.isNotEmpty) markdown.writeln(card.text);
-      if (card.type == 'conversation' &&
-          card.conversationId.isNotEmpty) {
+      if (card.type == 'conversation' && card.conversationId.isNotEmpty) {
         final data = await widget.api.studyConversation(
           widget.apiWorkspace,
           card.conversationId,
@@ -108,34 +107,42 @@ extension _StudySelectionExport on StudyCanvasState {
       );
     }
     if (!mounted || document != d) return;
-    final name = '$title.md';
-    if (Platform.isAndroid) {
-      final temp = await Directory.systemTemp.createTemp('coursive-export-');
-      try {
-        final file = await File(filePath.join(temp.path, name))
-            .writeAsString(markdown.toString());
-        await AndroidBridge.saveAs(
-          file.path,
-          name: name,
-          mime: 'text/markdown',
-        );
-      } finally {
-        await temp.delete(recursive: true);
-      }
-    } else {
-      final destination = await getSaveLocation(
-        suggestedName: name,
-        acceptedTypeGroups: const [
+    try {
+      await _saveCanvasText(
+        markdown.toString(),
+        name: '$title.md',
+        mime: 'text/markdown',
+        types: const [
           XTypeGroup(label: 'Markdown', extensions: ['md']),
         ],
       );
-      if (destination != null) {
-        await XFile.fromData(
-          utf8.encode(markdown.toString()),
-          name: name,
-          mimeType: 'text/markdown',
-        ).saveTo(destination.path);
+    } catch (e) {
+      if (mounted) _toast(l10n.studyExportError('$e'));
+    }
+  }
+
+  Future<bool> _saveCanvasText(
+    String content, {
+    required String name,
+    required String mime,
+    List<XTypeGroup> types = const [],
+  }) async {
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      final temp = await Directory.systemTemp.createTemp('coursive-export-');
+      try {
+        final file = await File(filePath.join(temp.path, 'export'))
+            .writeAsString(content);
+        return await AndroidBridge.saveAs(file.path, name: name, mime: mime);
+      } finally {
+        await temp.delete(recursive: true);
       }
     }
+    final destination = await getSaveLocation(
+      suggestedName: name,
+      acceptedTypeGroups: types,
+    );
+    if (destination == null || !mounted) return false;
+    await File(destination.path).writeAsString(content);
+    return true;
   }
 }

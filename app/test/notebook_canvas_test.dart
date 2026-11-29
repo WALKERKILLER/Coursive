@@ -1,8 +1,11 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'package:coursive/features/player/pdf_dock.dart';
+
 import 'support/pdf_dock.dart' show TestPDF;
 
 import 'dart:ui' show PointerDeviceKind;
@@ -15,6 +18,7 @@ import 'package:coursive/features/study_canvas/study_document.dart';
 import 'package:coursive/features/study_canvas/study_canvas_surface.dart';
 import 'package:coursive/theme/prefs.dart';
 import 'package:coursive/theme/theme.dart';
+
 import 'support/study_canvas.dart' show FixtureApi;
 
 const bookId = '0123456789abcdef0123456789abcdef';
@@ -40,6 +44,63 @@ class _NotebookApi extends FixtureApi {
 }
 
 void main() {
+  testWidgets('Android canvas recovery uses the document picker', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await UiPrefs.load();
+    final canvasKey = GlobalKey<StudyCanvasState>();
+    const channel = MethodChannel('coursive/android');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    final exports = <File>[];
+    var save = false;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      expect(call.method, 'saveAs');
+      expect(call.arguments['name'], '学习画布-$bookId.json');
+      expect(call.arguments['mime'], 'application/json');
+      final exported = File(call.arguments['path'] as String);
+      expect(
+        jsonDecode(exported.readAsStringSync()),
+        canvasKey.currentState!.document!.json(),
+      );
+      exports.add(exported);
+      return save;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: StudyCanvasSurface(
+            prefs: prefs,
+            child: StudyCanvas.notebook(
+              key: canvasKey,
+              api: _NotebookApi(),
+              id: bookId,
+              name: 'Canvas',
+              onBack: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    Future<void> export() async {
+      await tester.runAsync(() => canvasKey.currentState!.exportRecovery());
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(exports.last.existsSync(), isFalse);
+    }
+
+    await export();
+    expect(find.byType(SnackBar), findsNothing);
+    save = true;
+    await export();
+    expect(find.byType(SnackBar), findsOneWidget);
+    expect(exports, hasLength(2));
+    expect(exports.first.path, isNot(exports.last.path));
+  }, variant: const TargetPlatformVariant({TargetPlatform.android}));
+
   testWidgets('PDF scroll and ink stay inside the canvas card', (t) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await UiPrefs.load(), api = _NotebookApi();
