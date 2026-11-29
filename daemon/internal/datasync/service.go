@@ -22,8 +22,6 @@ const (
 	// TrashDir keeps library files deleted on another device.
 	TrashDir = ".sync-trash"
 
-	autoEvery              = 30 * time.Minute
-	autoDelay              = 2 * time.Minute // after notes change
 	receivedRefreshTimeout = 30 * time.Second
 )
 
@@ -49,16 +47,17 @@ type Service struct {
 	CourseState      func(context.Context, []string) ([]byte, error)
 	MergeCourseState func(context.Context, []string, []byte) (bool, error)
 
-	mu        sync.Mutex
-	cfg       config
-	pass      string
-	loaded    bool
-	newDevice bool
-	running   bool
-	progress  *Progress
-	timer     *time.Timer
-	runMu     operationGate // serialize transfers and connection changes
-	refreshMu sync.Mutex    // serialize refresh with manual conflict application
+	mu          sync.Mutex
+	cfg         config
+	pass        string
+	loaded      bool
+	newDevice   bool
+	running     bool
+	progress    *Progress
+	pendingSync *pendingSync
+	lastPoll    time.Time
+	runMu       operationGate // serialize transfers and connection changes
+	refreshMu   sync.Mutex    // serialize refresh with manual conflict application
 }
 
 type RefreshScope struct {
@@ -145,6 +144,10 @@ type config struct {
 	Last               *Result          `json:"last,omitempty"`
 	PendingLibraryRoot string           `json:"pending_library_refresh,omitempty"`
 	PendingAssistant   bool             `json:"pending_assistant_refresh,omitempty"`
+}
+
+func (c config) configured() bool {
+	return c.URL != "" || c.Kind == "folder" && (c.LocalFolder != "" || c.BridgeURL != "")
 }
 
 // Settings are the user-editable part of the sync configuration.
@@ -321,7 +324,7 @@ func (s *Service) Status() Status {
 	if kind == "" {
 		kind = "webdav"
 	}
-	return Status{Kind: kind, LocalFolder: c.LocalFolder, CourseIDs: c.CourseIDs, Configured: c.URL != "" || c.LocalFolder != "" || c.BridgeURL != "", URL: c.URL, User: c.User, HasPassword: s.pass != "", Folder: c.Folder,
+	return Status{Kind: kind, LocalFolder: c.LocalFolder, CourseIDs: c.CourseIDs, Configured: c.configured(), URL: c.URL, User: c.User, HasPassword: s.pass != "", Folder: c.Folder,
 		Auto: c.Auto, Media: c.Media, Device: s.deviceName(), Files: len(c.Base), Running: s.running,
 		Progress: s.progress, Last: c.Last}
 }
@@ -451,6 +454,7 @@ func (s *Service) Configure(ctx context.Context, in Settings) (Status, error) {
 	s.cfg.URL, s.cfg.User, s.cfg.Pass, s.cfg.Folder = addr, user, sealed, folder
 	s.cfg.Kind, s.cfg.LocalFolder, s.cfg.CourseIDs, s.cfg.BridgeURL, s.cfg.BridgeToken = "webdav", "", nil, "", ""
 	s.cfg.Auto, s.cfg.Media, s.pass = in.Auto, in.Media, pass
+	s.resetAutomaticSyncLocked()
 	s.saveLocked()
 	s.mu.Unlock()
 	s.publish("sync_changed", map[string]string{"what": "configure"})
@@ -462,6 +466,9 @@ func (s *Service) SetAuto(auto bool) Status {
 	s.mu.Lock()
 	s.loadLocked()
 	s.cfg.Auto = auto
+	if !auto {
+		s.cancelPendingSyncLocked()
+	}
 	s.saveLocked()
 	s.mu.Unlock()
 	return s.Status()
@@ -480,67 +487,11 @@ func (s *Service) Disconnect() error {
 		PendingAssistant: s.cfg.PendingAssistant,
 	}
 	s.pass = ""
+	s.resetAutomaticSyncLocked()
 	s.saveLocked()
 	s.mu.Unlock()
 	s.publish("sync_changed", map[string]string{"what": "disconnect"})
 	return nil
-}
-
-func (s *Service) autoOn() bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.loadLocked()
-	return (s.cfg.URL != "" || s.cfg.Kind == "folder") && s.cfg.Auto
-}
-
-// Run syncs shortly after start and then every half hour while automatic
-// sync is on.
-func (s *Service) Run(ctx context.Context) {
-	s.cleanImports(24 * time.Hour)
-	select {
-	case <-ctx.Done():
-		return
-	case <-time.After(20 * time.Second):
-	}
-	t := time.NewTicker(5 * time.Second)
-	defer t.Stop()
-	var last time.Time
-	for {
-		if s.autoOn() && (s.Status().Kind == "folder" || time.Since(last) >= autoEvery) {
-			s.runLogged(ctx)
-			last = time.Now()
-		}
-		select {
-		case <-ctx.Done():
-			return
-		case <-t.C:
-		}
-	}
-}
-
-// Soon syncs a little after local changes, coalescing bursts of saves.
-func (s *Service) Soon(ctx context.Context) {
-	if !s.autoOn() {
-		return
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.timer != nil {
-		s.timer.Stop()
-	}
-	delay := autoDelay
-	if s.cfg.Kind == "folder" {
-		delay = 2 * time.Second
-	}
-	s.timer = time.AfterFunc(delay, func() { s.runLogged(ctx) })
-}
-
-func (s *Service) runLogged(ctx context.Context) {
-	ctx, cancel := context.WithTimeout(ctx, 2*time.Hour)
-	defer cancel()
-	if _, err := s.Sync(ctx); err != nil && !errors.Is(err, ErrBusy) {
-		slog.Warn("webdav sync", "err", err)
-	}
 }
 
 func (s *Service) setProgress(p *Progress) {

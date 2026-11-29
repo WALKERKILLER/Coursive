@@ -128,14 +128,25 @@ type op struct {
 
 // Sync runs one round on the configured connection.
 func (s *Service) Sync(ctx context.Context) (Result, error) {
+	return s.sync(ctx, false, nil)
+}
+
+func (s *Service) sync(ctx context.Context, automatic bool, pending *pendingSync) (Result, error) {
+	if err := ctx.Err(); err != nil {
+		return Result{}, err
+	}
 	if !s.runMu.TryLock() {
 		return Result{}, ErrBusy
 	}
 	defer s.runMu.Unlock()
 	s.mu.Lock()
 	s.loadLocked()
+	if automatic && !s.admitAutomaticSyncLocked(pending) {
+		s.mu.Unlock()
+		return Result{}, nil
+	}
 	useFolder := s.cfg.Kind == "folder"
-	if s.cfg.URL == "" && !useFolder {
+	if !s.cfg.configured() {
 		s.mu.Unlock()
 		return Result{}, ErrNotConfigured
 	}

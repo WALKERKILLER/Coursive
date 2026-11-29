@@ -364,6 +364,7 @@ func (s *Service) configureFolder(ctx context.Context, in Settings) (Status, err
 	c.PendingLibraryRoot, c.PendingAssistant = s.cfg.PendingLibraryRoot, s.cfg.PendingAssistant
 	s.cfg = c
 	s.pass = pass
+	s.resetAutomaticSyncLocked()
 	s.saveLocked()
 	s.mu.Unlock()
 	s.publish("sync_changed", map[string]string{"what": "folder"})
