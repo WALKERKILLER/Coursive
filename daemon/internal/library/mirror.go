@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"os"
 	"path"
@@ -158,17 +159,17 @@ func (m *mirrorTx) replaceRooted(root *os.Root, rel string, before, after []byte
 
 // A missing file has a nil image. An existing empty file has a non-nil image.
 func mirrorFileBytes(root *os.Root, rel string) ([]byte, error) {
-	info, err := root.Lstat(rel)
-	if errors.Is(err, os.ErrNotExist) {
+	f, err := openRootedRegularFile(root, rel)
+	switch {
+	case errors.Is(err, os.ErrNotExist):
 		return nil, nil
-	}
-	if err != nil {
+	case errors.Is(err, ErrStudyInvalid):
+		return nil, fmt.Errorf("%w: expected a regular file at %q", ErrStudyConflict, rel)
+	case err != nil:
 		return nil, err
 	}
-	if !info.Mode().IsRegular() {
-		return nil, fmt.Errorf("%w: expected a regular file at %q", ErrStudyConflict, rel)
-	}
-	return root.ReadFile(rel)
+	defer f.Close()
+	return io.ReadAll(f)
 }
 
 func (m *mirrorTx) save() error {

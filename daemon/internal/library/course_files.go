@@ -145,7 +145,7 @@ func courseFileOpen(root *os.Root, rel string) (*os.File, error) {
 	if err := checkedStudyDir(root, path.Dir(rel), false); err != nil {
 		return nil, err
 	}
-	return openCheckedLibraryFile(root, rel)
+	return openRootedRegularFile(root, rel)
 }
 
 type courseFileReader struct {

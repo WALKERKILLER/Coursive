@@ -17,7 +17,6 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"syscall"
 
 	"github.com/walkerkiller/coursive/daemon/internal/portable"
 	"github.com/walkerkiller/coursive/daemon/internal/store"
@@ -598,33 +597,23 @@ func openExportRoot(vault, root string) (*os.Root, error) {
 	return dir, nil
 }
 
-// openRegular opens p in dir for reading, only if it is a regular file:
-// a FIFO, device or directory planted in its place is refused without
-// blocking. ErrNotExist passes through.
-func openRegular(dir *os.Root, p string) (*os.File, error) {
-	fi, err := dir.Lstat(p)
-	if err != nil {
-		return nil, err
-	}
-	if !fi.Mode().IsRegular() {
+func openObsidianFile(dir *os.Root, p string) (*os.File, error) {
+	f, err := openRootedRegularFile(dir, p)
+	switch {
+	case errors.Is(err, ErrStudyInvalid):
 		return nil, fmt.Errorf("%s 不是普通文件", p)
-	}
-	f, err := dir.OpenFile(p, os.O_RDONLY|syscall.O_NONBLOCK, 0)
-	if err != nil {
-		return nil, err
-	}
-	if st, err := f.Stat(); err != nil || !st.Mode().IsRegular() || !os.SameFile(fi, st) {
-		f.Close()
+	case errors.Is(err, ErrStudyConflict):
 		return nil, fmt.Errorf("%s 在读取时发生了变化", p)
+	default:
+		return f, err
 	}
-	return f, nil
 }
 
 // maxExportRead bounds what the export reads back from the vault.
 const maxExportRead = 64 << 20
 
 func readRegular(dir *os.Root, p string) ([]byte, error) {
-	f, err := openRegular(dir, p)
+	f, err := openObsidianFile(dir, p)
 	if err != nil {
 		return nil, err
 	}
@@ -731,7 +720,7 @@ func (e *obsidianExport) copy(rel string) error {
 		return nil
 	}
 	// One handle for hashing and copying, so the copy is what was hashed.
-	src, err := openRegular(e.src, sp)
+	src, err := openObsidianFile(e.src, sp)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil // gone from the library since the documents were written
 	} else if err != nil {
@@ -770,7 +759,7 @@ func (e *obsidianExport) copy(rel string) error {
 
 // hashAt hashes regular file p in dir.
 func hashAt(dir *os.Root, p string) (string, error) {
-	f, err := openRegular(dir, p)
+	f, err := openObsidianFile(dir, p)
 	if err != nil {
 		return "", err
 	}

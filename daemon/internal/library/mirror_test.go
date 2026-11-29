@@ -13,6 +13,33 @@ import (
 	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
 
+func TestMirrorFileBytesDistinguishesMissingEmptyAndOccupied(t *testing.T) {
+	root, err := os.OpenRoot(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	const name = "schedule.json"
+	if b, err := mirrorFileBytes(root, name); b != nil || err != nil {
+		t.Fatalf("missing image = %v, %v", b, err)
+	}
+	if err := root.WriteFile(name, []byte{}, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if b, err := mirrorFileBytes(root, name); b == nil || len(b) != 0 || err != nil {
+		t.Fatalf("empty image = %#v, %v", b, err)
+	}
+	if err := root.Remove(name); err != nil {
+		t.Fatal(err)
+	}
+	if err := root.Mkdir(name, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := mirrorFileBytes(root, name); !errors.Is(err, ErrStudyConflict) {
+		t.Fatalf("occupied image = %v", err)
+	}
+}
+
 // pendingActivity starts a mirrored write of activity.json and stops before
 // the index commits, as a crash would.
 func pendingActivity(t *testing.T, l *Library, seconds int64) *mirrorTx {

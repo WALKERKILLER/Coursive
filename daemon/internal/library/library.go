@@ -7,6 +7,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io/fs"
 	"log"
@@ -17,6 +18,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 	"unicode/utf8"
 
@@ -128,8 +130,9 @@ func checkedLibraryDir(root *os.Root, rel string, create bool) error {
 	return nil
 }
 
-// The caller checks that the parent directory is in its authorized scope.
-func openCheckedLibraryFile(root *os.Root, rel string) (*os.File, error) {
+// openRootedRegularFile verifies that the opened handle matches the checked leaf.
+// The caller enforces any narrower directory policy.
+func openRootedRegularFile(root *os.Root, rel string) (*os.File, error) {
 	st, err := root.Lstat(rel)
 	if err != nil {
 		return nil, err
@@ -137,12 +140,15 @@ func openCheckedLibraryFile(root *os.Root, rel string) (*os.File, error) {
 	if !st.Mode().IsRegular() {
 		return nil, ErrStudyInvalid
 	}
-	f, err := root.Open(rel)
+	f, err := root.OpenFile(rel, os.O_RDONLY|syscall.O_NONBLOCK, 0)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, fileChanged(rel)
+	}
 	if err != nil {
 		return nil, err
 	}
 	current, err := f.Stat()
-	if err != nil || !os.SameFile(st, current) {
+	if err != nil || !current.Mode().IsRegular() || !os.SameFile(st, current) {
 		f.Close()
 		return nil, fileChanged(rel)
 	}
@@ -160,7 +166,7 @@ func readLibraryJSON(ctx context.Context, root *os.Root, rel string, maxBytes in
 			return nil, err
 		}
 	}
-	f, err := openCheckedLibraryFile(root, rel)
+	f, err := openRootedRegularFile(root, rel)
 	if err != nil {
 		return nil, err
 	}
