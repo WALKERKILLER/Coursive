@@ -145,7 +145,7 @@ func TestQuizListSkipsQuestionsAndSetsAreCapped(t *testing.T) {
 	if err != nil || len(list) != MaxQuizzes || list[0].Count != 2 || list[0].Questions != nil {
 		t.Fatalf("list: %d %+v %v", len(list), list[0], err)
 	}
-	none := func(Quiz, []QuizAttempt) (func(), error) { return func() {}, nil }
+	none := func(Quiz, []QuizAttempt) error { return nil }
 	q := agentQuiz()
 	q.ID = "one-more"
 	if err := s.PutQuizMirrored(ctx, "", q, none); err == nil || !strings.Contains(err.Error(), "上限") {

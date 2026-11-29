@@ -105,7 +105,7 @@ func (l *Library) SaveNote(ctx context.Context, n store.Note) (store.Note, error
 		}
 		return nil
 	})
-	m.finish(context.WithoutCancel(ctx), err)
+	m.finish(ctx, err)
 	if err != nil {
 		return n, err
 	}
@@ -144,7 +144,7 @@ func (l *Library) DeleteNote(ctx context.Context, id string) error {
 		err = l.Store.DeleteNoteMirrored(ctx, m.token(), id, func() error {
 			return m.replaceRooted(root, n.Path, before, nil)
 		})
-		m.finish(context.WithoutCancel(ctx), err)
+		m.finish(ctx, err)
 	}
 	if err != nil {
 		return err

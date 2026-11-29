@@ -2,9 +2,11 @@ package library
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -16,7 +18,7 @@ import (
 func pendingActivity(t *testing.T, l *Library, seconds int64) *mirrorTx {
 	t.Helper()
 	m := l.beginMirror()
-	if _, err := m.replace(filepath.Join(l.Root, "activity.json"), map[string]any{"rows": []store.ActivityRow{{Day: "2026-10-13", Kind: "watch", Seconds: seconds}}}); err != nil {
+	if err := m.replace(filepath.Join(l.Root, "activity.json"), map[string]any{"rows": []store.ActivityRow{{Day: "2026-10-13", Kind: "watch", Seconds: seconds}}}); err != nil {
 		t.Fatal(err)
 	}
 	return m
@@ -37,7 +39,9 @@ func TestMirrorFailedCommitRestoresFile(t *testing.T) {
 	}
 	before, _ := os.ReadFile(path)
 	m := pendingActivity(t, l, 999)
-	m.finish(ctx, errors.New("disk I/O error")) // its token never committed
+	canceled, cancel := context.WithCancel(ctx)
+	cancel()
+	m.finish(canceled, context.Canceled) // publication happened, but its token never committed
 	if after, _ := os.ReadFile(path); string(after) != string(before) {
 		t.Fatalf("previous file not restored:\n%s", after)
 	}
@@ -268,5 +272,29 @@ func TestRootedRecoveryReadsEarlierJournalAndDistinguishesEmptyFiles(t *testing.
 	}
 	if _, err := root.Stat(journalDir + "/" + m.token() + ".conflict"); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// A deferred foreign key passes the statement and rejects the completed
+// transaction after the file callback has run.
+func rejectMirrorCommit(t *testing.T, db *sql.DB, trigger string) func() {
+	t.Helper()
+	_, err := db.Exec(`CREATE TABLE rejects_commit(id TEXT REFERENCES mirror_commits(token) DEFERRABLE INITIALLY DEFERRED);
+CREATE TRIGGER reject_mirror AFTER ` + trigger + ` BEGIN INSERT INTO rejects_commit VALUES('missing'); END`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return func() {
+		t.Helper()
+		if _, err := db.Exec("DROP TRIGGER reject_mirror"); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func requireMirrorCommitFailure(t *testing.T, err error) {
+	t.Helper()
+	if err == nil || !strings.Contains(err.Error(), "FOREIGN KEY constraint failed") {
+		t.Fatalf("expected the deferred constraint to reject commit, got %v", err)
 	}
 }

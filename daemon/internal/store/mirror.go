@@ -35,11 +35,9 @@ func (s *Store) ForgetMirrorCommit(ctx context.Context, token string) error {
 	return err
 }
 
-// mirrored runs change in a transaction, records token (see
-// MirrorCommitted) and then mirror; a mirror failure rolls the change back,
-// and a commit failure calls the mirror's undo, so the index and the file
-// copy agree whatever fails.
-func (s *Store) mirrored(ctx context.Context, token string, change func(tx *sql.Tx) error, mirror func(tx *sql.Tx) (func(), error)) error {
+// mirrored commits the index together with the token after publish succeeds.
+// The library owns recovery of published files when the transaction fails.
+func (s *Store) mirrored(ctx context.Context, token string, change, publish func(*sql.Tx) error) error {
 	tx, err := s.DB.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -51,21 +49,16 @@ func (s *Store) mirrored(ctx context.Context, token string, change func(tx *sql.
 	if err := markMirrorCommit(ctx, tx, token); err != nil {
 		return err
 	}
-	undo, err := mirror(tx)
-	if err != nil {
-		return err
+	if publish != nil {
+		if err := publish(tx); err != nil {
+			return err
+		}
 	}
-	if err := commitTx(tx); err != nil {
-		undo()
-		return err
-	}
-	return nil
+	return tx.Commit()
 }
 
 // mirrorFiles is used when the library journal settles files after the
 // transaction outcome is known, including an ambiguous commit error.
 func (s *Store) mirrorFiles(ctx context.Context, token string, change func(*sql.Tx) error, write func() error) error {
-	return s.mirrored(ctx, token, change, func(*sql.Tx) (func(), error) {
-		return func() {}, write()
-	})
+	return s.mirrored(ctx, token, change, func(*sql.Tx) error { return write() })
 }

@@ -36,7 +36,7 @@ func (l *Library) AddActivity(ctx context.Context, reportID, day, kind, courseID
 		return err
 	}
 	m := l.beginMirror()
-	err := l.Store.AddActivityMirrored(ctx, m.token(), reportID, day, kind, courseID, lectureID, seconds, count, func(rows []store.ActivityRow) (func(), error) {
+	err := l.Store.AddActivityMirrored(ctx, m.token(), reportID, day, kind, courseID, lectureID, seconds, count, func(rows []store.ActivityRow) error {
 		return m.replace(file, map[string]any{"schema": "coursive/activity@1", "year": day[:4], "rows": rows})
 	})
 	m.finish(ctx, err)

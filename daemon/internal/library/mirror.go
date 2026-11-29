@@ -63,19 +63,16 @@ func (l *Library) journalPath(token string) string {
 	return filepath.Join(l.Root, journalDir, token+".json")
 }
 
-// replace journals path's current content, then writes v as JSON to it.
-// The returned undo does nothing: finish restores files once it knows the
-// outcome, since a failed commit call does not always mean a rollback.
-func (m *mirrorTx) replace(path string, v any) (func(), error) {
+// replace journals a file's previous bytes before replacing it with JSON.
+func (m *mirrorTx) replace(path string, v any) error {
 	b, err := json.MarshalIndent(v, "", "  ")
 	if err != nil {
-		return nil, err
+		return err
 	}
 	return m.change(path, append(b, '\n'), false)
 }
 
-// remove journals path's current content, then deletes it.
-func (m *mirrorTx) remove(path string) (func(), error) { return m.change(path, nil, true) }
+func (m *mirrorTx) remove(path string) error { return m.change(path, nil, true) }
 
 func (m *mirrorTx) record(e journalEntry) error {
 	m.j.Entries = append(m.j.Entries, e)
@@ -147,22 +144,22 @@ func mirrorFileBytes(root *os.Root, rel string) ([]byte, error) {
 	return root.ReadFile(rel)
 }
 
-func (m *mirrorTx) change(path string, b []byte, remove bool) (func(), error) {
+func (m *mirrorTx) change(path string, b []byte, remove bool) error {
 	old, err := os.ReadFile(path)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return nil, err
+		return err
 	}
 	if err := m.record(journalEntry{Path: m.l.Rel(path), Existed: err == nil, Old: old}); err != nil {
-		return nil, err
+		return err
 	}
 	if remove {
 		if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
-			return nil, err
+			return err
 		}
 	} else if err := filecommit.WriteFile(path, b, 0644); err != nil {
-		return nil, err
+		return err
 	}
-	return func() {}, nil
+	return nil
 }
 
 func (m *mirrorTx) save() error {
@@ -182,6 +179,8 @@ func (m *mirrorTx) save() error {
 
 // finish settles the files once the index transaction returned err.
 func (m *mirrorTx) finish(ctx context.Context, err error) {
+	// SQLite may report cancellation after files were published.
+	ctx = context.WithoutCancel(ctx)
 	if len(m.j.Entries) == 0 {
 		return
 	}

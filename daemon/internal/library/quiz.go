@@ -75,17 +75,17 @@ func (l *Library) DeleteQuiz(ctx context.Context, id string) error {
 	l.mirrorMu.Lock()
 	defer l.mirrorMu.Unlock()
 	m := l.beginMirror()
-	err := l.Store.DeleteQuizMirrored(ctx, m.token(), id, func() (func(), error) { return m.remove(l.quizPath(id)) })
+	err := l.Store.DeleteQuizMirrored(ctx, m.token(), id, func() error { return m.remove(l.quizPath(id)) })
 	m.finish(ctx, err)
 	return err
 }
 
 // quizMirror writes quizzes/<id>.json with the set and its attempts as part
 // of m.
-func (l *Library) quizMirror(m *mirrorTx) store.Mirror {
-	return func(q store.Quiz, attempts []store.QuizAttempt) (func(), error) {
+func (l *Library) quizMirror(m *mirrorTx) store.QuizMirror {
+	return func(q store.Quiz, attempts []store.QuizAttempt) error {
 		if err := os.MkdirAll(filepath.Join(l.Root, "quizzes"), 0o755); err != nil {
-			return nil, err
+			return err
 		}
 		q.Best, q.Last, q.LectureTitle = nil, nil, ""
 		q.Count, q.Attempts = len(q.Questions), len(attempts)

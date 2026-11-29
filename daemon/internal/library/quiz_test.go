@@ -206,7 +206,7 @@ func TestQuizDeleteInterruptedIsRestored(t *testing.T) {
 	}
 	before, _ := os.ReadFile(l.quizPath(q.ID))
 	m := l.beginMirror()
-	if _, err := m.remove(l.quizPath(q.ID)); err != nil { // crash before the delete commits
+	if err := m.remove(l.quizPath(q.ID)); err != nil { // crash before the delete commits
 		t.Fatal(err)
 	}
 	if _, err := Open(l.Root, st); err != nil {
@@ -242,5 +242,44 @@ func TestQuizAttemptsAreCapped(t *testing.T) {
 	var f struct{ Attempts []store.QuizAttempt }
 	if json.Unmarshal(b, &f) != nil || len(f.Attempts) != store.MaxAttempts {
 		t.Fatalf("mirror holds %d attempts", len(f.Attempts))
+	}
+}
+
+func TestQuizDeleteCommitFailureKeepsAttemptsAndOriginalFile(t *testing.T) {
+	l, st := openLib(t)
+	ctx := context.Background()
+	q, err := l.SaveQuiz(ctx, store.Quiz{Title: "自测", Questions: []store.QuizQuestion{
+		{Stem: "1+1=?", Options: []store.QuizOption{{Text: "2"}, {Text: "3"}}, Answer: 0},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := l.AddQuizAttempt(ctx, q.ID, 0, []int{0}); err != nil {
+		t.Fatal(err)
+	}
+	path := l.quizPath(q.ID)
+	before, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	allowCommit := rejectMirrorCommit(t, st.DB, "DELETE ON quizzes")
+	requireMirrorCommitFailure(t, l.DeleteQuiz(ctx, q.ID))
+	after, err := os.ReadFile(path)
+	if err != nil || string(after) != string(before) {
+		t.Fatalf("quiz file changed: %q, %v", after, err)
+	}
+	kept, err := st.Quiz(ctx, q.ID)
+	if err != nil || kept.Attempts != 1 {
+		t.Fatalf("quiz or attempts lost: %+v, %v", kept, err)
+	}
+	allowCommit()
+	if err := l.DeleteQuiz(ctx, q.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.Quiz(ctx, q.ID); !errors.Is(err, sql.ErrNoRows) {
+		t.Fatalf("quiz remains indexed: %v", err)
+	}
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatalf("quiz file remains: %v", err)
 	}
 }

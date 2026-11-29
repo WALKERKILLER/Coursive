@@ -7,7 +7,6 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/walkerkiller/coursive/daemon/internal/store"
@@ -32,12 +31,8 @@ func TestNoteCommitFailureKeepsDiskAndIndex(t *testing.T) {
 				}
 			}
 			event := map[string]string{"create": "INSERT", "edit": "UPDATE", "rename": "UPDATE", "delete": "DELETE"}[operation]
-			// A deferred constraint fails at commit after the transaction's file callback.
-			_, err := st.DB.Exec(`CREATE TABLE rejects_commit(id INTEGER REFERENCES mirror_commits(token) DEFERRABLE INITIALLY DEFERRED);
-CREATE TRIGGER reject_note AFTER ` + event + ` ON notes BEGIN INSERT INTO rejects_commit VALUES(12345); END`)
-			if err != nil {
-				t.Fatal(err)
-			}
+			allowCommit := rejectMirrorCommit(t, st.DB, event+" ON notes")
+			var err error
 			n.Body = "after"
 			if operation == "rename" {
 				n.Title = "new"
@@ -47,9 +42,7 @@ CREATE TRIGGER reject_note AFTER ` + event + ` ON notes BEGIN INSERT INTO reject
 			} else {
 				_, err = l.SaveNote(ctx, n)
 			}
-			if err == nil || !strings.Contains(err.Error(), "FOREIGN KEY constraint failed") {
-				t.Fatalf("expected a deferred constraint to reject commit, got %v", err)
-			}
+			requireMirrorCommitFailure(t, err)
 			got, err := st.Note(ctx, n.ID)
 			files, globErr := filepath.Glob(l.Abs("notes/*.md"))
 			if globErr != nil {
@@ -68,9 +61,7 @@ CREATE TRIGGER reject_note AFTER ` + event + ` ON notes BEGIN INSERT INTO reject
 					t.Fatalf("original Markdown changed: %q, %v", raw, err)
 				}
 			}
-			if _, err := st.DB.Exec("DROP TRIGGER reject_note"); err != nil {
-				t.Fatal(err)
-			}
+			allowCommit()
 			if operation == "delete" {
 				err = l.DeleteNote(ctx, n.ID)
 			} else {
