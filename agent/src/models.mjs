@@ -38,7 +38,10 @@ async function writeJSON(path, value, mode = 0o600) {
 	await replaceFile(path, JSON.stringify(value, null, 2) + "\n", mode);
 }
 
-const mask = (k) => (k ? `${k.slice(0, 3)}…${k.slice(-4)}` : "");
+function keyHint(key) {
+	if (typeof key !== "string" || !key) return "";
+	return key.length > 4 ? "…" + key.slice(-4) : "…";
+}
 
 // vision: "provider/model" that transcribes images for text-only chat models.
 // approval: "auto" runs operations at once with undo, "ask" makes them cards.
@@ -146,7 +149,7 @@ export class ModelPipeline {
 				catalog_id: links[p.id]?.catalogId ?? "",
 				configured: !!status?.configured,
 				auth_source: status?.source ?? "",
-				key_hint: mask(keys[p.id] ?? (typeof c?.apiKey === "string" && !c.apiKey.startsWith("$") ? c.apiKey : "")),
+				key_hint: keyHint(keys[p.id] ?? (typeof c?.apiKey === "string" && !c.apiKey.startsWith("$") ? c.apiKey : "")),
 				models,
 			};
 		});

@@ -196,3 +196,19 @@ test("rollback retains an intervening external edit and removes a newly created 
 	assert.equal(await readFile(paths.models, "utf8"), external);
 	await assert.rejects(readFile(paths.keys), { code: "ENOENT" });
 });
+
+test("provider descriptions reveal at most the suffix of a long key and no short credential", async () => {
+	const piDir = await mkdtemp(join(dir, "empty-pi-"));
+	const pipeline = new ModelPipeline({ piDir });
+	const ids = ["long", "short", "custom", "unset"];
+	pipeline.runtime = {
+		getAvailable: async () => [], getProviders: () => ids.map((id) => ({ id })),
+		getProviderAuthStatus: () => ({}), getModels: () => [], getError: () => null,
+	};
+	await writeFile(join(dir, "keys.json"), '{"long":"fixture-prefix-4321","short":"xy"}');
+	await writeFile(join(dir, "models.json"), '{"providers":{"custom":{"apiKey":"fixture-custom-9876"}}}');
+	const { providers } = await pipeline.describe();
+	assert.deepEqual(Object.fromEntries(providers.map((p) => [p.id, p.key_hint])), {
+		long: "…4321", short: "…", custom: "…9876", unset: "",
+	});
+});
