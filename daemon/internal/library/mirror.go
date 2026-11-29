@@ -39,14 +39,14 @@ type journalEntry struct {
 	Old       []byte  `json:"old,omitempty"`
 	MoveTo    string  `json:"move_to,omitempty"`
 	Rooted    bool    `json:"rooted,omitempty"`
-	AfterHash *string `json:"after_hash,omitempty"` // nil for older journals, empty for a removed file
+	AfterHash *string `json:"after_hash,omitempty"` // intended bytes, empty for removal, nil for unverified entries
 }
 
 type journal struct {
-	Token      string         `json:"token"`
-	BatchID    string         `json:"batch_id,omitempty"`
-	ParseStage string         `json:"parse_stage,omitempty"`
-	Entries    []journalEntry `json:"entries"`
+	Token           string         `json:"token"`
+	BatchID         string         `json:"batch_id,omitempty"`
+	CoursewareStage string         `json:"courseware_stage,omitempty"`
+	Entries         []journalEntry `json:"entries"`
 }
 
 // mirrorTx journals the file changes of one index transaction.
@@ -100,6 +100,11 @@ func (m *mirrorTx) record(e journalEntry) error {
 }
 
 func (m *mirrorTx) move(root *os.Root, from, to string) error {
+	return m.moveWithRollbackHash(root, from, to, nil)
+}
+
+// A rollback hash keeps recovery from taking an independently changed file.
+func (m *mirrorTx) moveWithRollbackHash(root *os.Root, from, to string, hash *string) error {
 	info, err := root.Lstat(from)
 	if err != nil {
 		return err
@@ -110,7 +115,7 @@ func (m *mirrorTx) move(root *os.Root, from, to string) error {
 	if err := vacantCoursePath(root, to); err != nil {
 		return err
 	}
-	if err := m.record(journalEntry{Path: from, MoveTo: to}); err != nil {
+	if err := m.record(journalEntry{Path: from, MoveTo: to, AfterHash: hash}); err != nil {
 		return err
 	}
 	if info.Mode().IsRegular() {
@@ -182,7 +187,7 @@ func (m *mirrorTx) save() error {
 func (m *mirrorTx) finish(ctx context.Context, err error) {
 	// SQLite may report cancellation after files were published.
 	ctx = context.WithoutCancel(ctx)
-	if len(m.j.Entries) == 0 && m.j.ParseStage == "" {
+	if len(m.j.Entries) == 0 && m.j.CoursewareStage == "" {
 		return
 	}
 	committed := err == nil
@@ -202,8 +207,8 @@ func (m *mirrorTx) finish(ctx context.Context, err error) {
 // settleMirror is shared by normal completion and startup recovery. A token
 // recorded in SQLite proves that the published files belong to a commit.
 func (l *Library) settleMirror(ctx context.Context, j journal, committed bool) error {
-	if j.ParseStage != "" {
-		if _, err := parseStageParent(j); err != nil {
+	if j.CoursewareStage != "" {
+		if _, err := coursewareStageFor(j); err != nil {
 			return err
 		}
 	}
@@ -211,8 +216,8 @@ func (l *Library) settleMirror(ctx context.Context, j journal, committed bool) e
 		var conflict, failure error
 		for i := len(j.Entries) - 1; i >= 0; i-- {
 			entry := j.Entries[i]
-			disposable := j.ParseStage != "" && entry.Path == j.ParseStage+"/output"
-			if err := l.restoreEntry(entry, disposable); err != nil {
+			disposable := j.CoursewareStage != "" && entry.Path == j.CoursewareStage+"/output"
+			if err := l.restoreEntry(ctx, entry, disposable); err != nil {
 				if errors.Is(err, ErrStudyConflict) {
 					conflict = err
 					continue
@@ -236,15 +241,15 @@ func (l *Library) settleMirror(ctx context.Context, j journal, committed bool) e
 			return syncDir(dir)
 		}
 	}
-	if j.ParseStage != "" {
-		if err := l.discardParseStage(j); err != nil {
+	if j.CoursewareStage != "" {
+		if err := l.discardCoursewareStage(j.CoursewareStage); err != nil {
 			return err
 		}
 	}
 	return l.dropJournal(ctx, j.Token)
 }
 
-func (l *Library) restoreEntry(e journalEntry, disposable bool) error {
+func (l *Library) restoreEntry(ctx context.Context, e journalEntry, disposable bool) error {
 	if e.MoveTo != "" || e.Rooted {
 		root, err := os.OpenRoot(l.Root)
 		if err != nil {
@@ -268,11 +273,23 @@ func (l *Library) restoreEntry(e journalEntry, disposable bool) error {
 			if before == nil && os.IsNotExist(after) {
 				return nil
 			}
-			if os.IsNotExist(before) && after == nil {
+			if after == nil && (os.IsNotExist(before) || (before == nil && os.SameFile(beforeInfo, afterInfo))) {
+				if e.AfterHash != nil {
+					if !afterInfo.Mode().IsRegular() {
+						return fileChanged(e.MoveTo)
+					}
+					hash, _, err := courseFileVersion(ctx, root, e.MoveTo)
+					if err != nil {
+						return err
+					}
+					if hash != *e.AfterHash {
+						return fileChanged(e.MoveTo)
+					}
+				}
+				if before == nil {
+					return root.Remove(e.MoveTo)
+				}
 				return root.Rename(e.MoveTo, e.Path)
-			}
-			if before == nil && after == nil && os.SameFile(beforeInfo, afterInfo) {
-				return root.Remove(e.MoveTo)
 			}
 			if before != nil && !os.IsNotExist(before) {
 				return before
@@ -334,11 +351,13 @@ func (l *Library) pruneOrphanMirrorCommits(ctx context.Context) error {
 		return err
 	}
 	defer root.Close()
-	lease, err := acquireCoursewareLease(root)
-	if err != nil || lease == nil {
-		return err
+	for _, kind := range coursewareStageKinds {
+		lease, err := acquireCoursewareLease(root, kind)
+		if err != nil || lease == nil {
+			return err
+		}
+		defer lease.Close()
 	}
-	defer lease.Close()
 	entries, err := os.ReadDir(l.Abs(journalDir))
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
@@ -373,8 +392,8 @@ func (l *Library) recoverMirrors(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		if j.ParseStage != "" {
-			err = l.recoverParseMirror(ctx, j.Token)
+		if j.CoursewareStage != "" {
+			err = l.recoverCoursewareMirror(ctx, j)
 		} else {
 			err = l.recoverMirror(ctx, j)
 		}
@@ -391,8 +410,17 @@ func (l *Library) readMirrorJournal(token string) (journal, error) {
 	if err != nil {
 		return j, err
 	}
-	if err := json.Unmarshal(b, &j); err != nil || j.Token != token {
+	wire := struct {
+		*journal
+		ParseStage string `json:"parse_stage"`
+	}{journal: &j}
+	if err := json.Unmarshal(b, &wire); err != nil || j.Token != token {
 		return j, fmt.Errorf("mirror journal %s: unreadable", token)
+	}
+	if j.CoursewareStage == "" {
+		j.CoursewareStage = wire.ParseStage
+	} else if wire.ParseStage != "" && wire.ParseStage != j.CoursewareStage {
+		return j, fmt.Errorf("mirror journal %s: conflicting stage", token)
 	}
 	return j, nil
 }

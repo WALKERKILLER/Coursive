@@ -66,35 +66,18 @@ func (l *Library) GenerateCourseware(ctx context.Context, a store.Asset, limit i
 		return false, ErrStudyLimit
 	}
 	l.mirrorMu.Lock()
-	err = l.recoverMirrors(ctx)
+	if err := l.recoverMirrors(ctx); err != nil {
+		l.mirrorMu.Unlock()
+		return false, err
+	}
+	mirror, lease, err := l.beginCoursewareStage(ctx, root, path.Dir(a.Path), parseCoursewareStage)
 	l.mirrorMu.Unlock()
 	if err != nil {
 		return false, err
 	}
-	lease, err := acquireCoursewareLease(root)
-	if err != nil {
-		return false, err
-	}
-	if lease == nil {
-		return false, fmt.Errorf("%w：课件解析正在进行，请稍后重试", ErrStudyConflict)
-	}
 	defer lease.Close()
-	mirror := l.beginMirror()
 	id := mirror.token()
-	stage := parseStagePath(path.Dir(a.Path), id)
-	mirror.j.ParseStage = stage
-	if _, err := parseStageParent(mirror.j); err != nil {
-		return false, err
-	}
-	if err := vacantCoursePath(root, stage); err != nil {
-		return false, err
-	}
-	if err := mirror.save(); err != nil {
-		return false, err
-	}
-	if err := root.Mkdir(stage, 0o700); err != nil {
-		return false, errors.Join(err, l.dropJournal(context.WithoutCancel(ctx), id))
-	}
+	stage := mirror.j.CoursewareStage
 	defer func() {
 		if mirror != nil {
 			l.mirrorMu.Lock()

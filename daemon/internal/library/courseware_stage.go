@@ -10,19 +10,27 @@ import (
 	"strings"
 )
 
-const coursewareLeasePath = ".courseware-parse.lock"
+type coursewareStageKind string
+
+const (
+	parseCoursewareStage  coursewareStageKind = "parse"
+	uploadCoursewareStage coursewareStageKind = "upload"
+)
+
+var coursewareStageKinds = [...]coursewareStageKind{parseCoursewareStage, uploadCoursewareStage}
 
 // The lock file stays in place so every process acquires the same lock.
-// A nil file with no error means another parser or recovery holds it.
-func acquireCoursewareLease(root *os.Root) (*os.File, error) {
-	info, err := root.Lstat(coursewareLeasePath)
+// A nil file with no error means a worker or recovery holds it.
+func acquireCoursewareLease(root *os.Root, kind coursewareStageKind) (*os.File, error) {
+	leasePath := ".courseware-" + string(kind) + ".lock"
+	info, err := root.Lstat(leasePath)
 	if err == nil && !info.Mode().IsRegular() {
 		return nil, ErrStudyInvalid
 	}
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return nil, err
 	}
-	f, err := root.OpenFile(coursewareLeasePath, os.O_RDWR|os.O_CREATE, 0o600)
+	f, err := root.OpenFile(leasePath, os.O_RDWR|os.O_CREATE, 0o600)
 	if err != nil {
 		return nil, err
 	}
@@ -31,7 +39,7 @@ func acquireCoursewareLease(root *os.Root) (*os.File, error) {
 		f.Close()
 		return nil, err
 	}
-	info, err = root.Lstat(coursewareLeasePath)
+	info, err = root.Lstat(leasePath)
 	if err == nil {
 		var held os.FileInfo
 		held, err = f.Stat()
@@ -46,39 +54,70 @@ func acquireCoursewareLease(root *os.Root) (*os.File, error) {
 	return f, nil
 }
 
-func parseStagePath(parent, id string) string {
-	return path.Join(parent, ".parse-"+id+".tmp")
+func (kind coursewareStageKind) stagePath(parent, id string) string {
+	return path.Join(parent, "."+string(kind)+"-"+id+".tmp")
 }
-
-var parseStageID = regexp.MustCompile(`^[0-9]{8}-[0-9a-f]{12}$`)
 
 // The journal owns only a reserved directory beside the original courseware.
-func parseStageParent(j journal) (string, error) {
-	parent := path.Dir(j.ParseStage)
-	if !parseStageID.MatchString(j.Token) || parseStagePath(parent, j.Token) != j.ParseStage ||
-		!strings.HasPrefix(parent, "courses/") || !strings.Contains(parent+"/", "/courseware/") {
-		return "", fmt.Errorf("%w: invalid parse stage in journal %s", ErrStudyInvalid, j.Token)
+func coursewareStageFor(j journal) (coursewareStageKind, error) {
+	parent := path.Dir(j.CoursewareStage)
+	if coursewareStageID.MatchString(j.Token) && strings.HasPrefix(parent, "courses/") &&
+		strings.Contains(parent+"/", "/courseware/") {
+		for _, kind := range coursewareStageKinds {
+			if kind.stagePath(parent, j.Token) == j.CoursewareStage {
+				return kind, nil
+			}
+		}
 	}
-	return parent, nil
+	return "", fmt.Errorf("%w: invalid courseware stage in journal %s", ErrStudyInvalid, j.Token)
 }
 
-func (l *Library) discardParseStage(j journal) error {
-	parent, err := parseStageParent(j)
+var coursewareStageID = regexp.MustCompile(`^[0-9]{8}-[0-9a-f]{12}$`)
+
+// beginCoursewareStage reserves scratch before any payload is written. The
+// caller holds mirrorMu and keeps the returned lease through settlement.
+func (l *Library) beginCoursewareStage(ctx context.Context, root *os.Root, parent string, kind coursewareStageKind) (*mirrorTx, *os.File, error) {
+	lease, err := acquireCoursewareLease(root, kind)
 	if err != nil {
-		return err
+		return nil, nil, err
 	}
+	if lease == nil {
+		return nil, nil, fmt.Errorf("%w：另一项课件操作正在进行，请稍后重试", ErrStudyConflict)
+	}
+	mirror := l.beginMirror()
+	mirror.j.CoursewareStage = kind.stagePath(parent, mirror.token())
+	_, err = coursewareStageFor(mirror.j)
+	if err == nil {
+		err = vacantCoursePath(root, mirror.j.CoursewareStage)
+	}
+	if err == nil {
+		err = mirror.save()
+	}
+	if err != nil {
+		lease.Close()
+		return nil, nil, err
+	}
+	if err := root.Mkdir(mirror.j.CoursewareStage, 0o700); err != nil {
+		err = errors.Join(err, l.dropJournal(context.WithoutCancel(ctx), mirror.token()))
+		lease.Close()
+		return nil, nil, err
+	}
+	return mirror, lease, nil
+}
+
+func (l *Library) discardCoursewareStage(stage string) error {
 	root, err := os.OpenRoot(l.Root)
 	if err != nil {
 		return err
 	}
 	defer root.Close()
-	if err := checkedStudyDir(root, parent, false); err != nil {
+	if err := checkedStudyDir(root, path.Dir(stage), false); err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			return nil
 		}
 		return err
 	}
-	info, err := root.Lstat(j.ParseStage)
+	info, err := root.Lstat(stage)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
 	}
@@ -88,27 +127,34 @@ func (l *Library) discardParseStage(j journal) error {
 	if !info.IsDir() {
 		return ErrStudyInvalid
 	}
-	return root.RemoveAll(j.ParseStage)
+	return root.RemoveAll(stage)
 }
 
 // The initial read can predate a publisher's final journal update.
-func (l *Library) recoverParseMirror(ctx context.Context, token string) error {
+func (l *Library) recoverCoursewareMirror(ctx context.Context, discovered journal) error {
+	kind, err := coursewareStageFor(discovered)
+	if err != nil {
+		return err
+	}
 	root, err := os.OpenRoot(l.Root)
 	if err != nil {
 		return err
 	}
 	defer root.Close()
-	lease, err := acquireCoursewareLease(root)
+	lease, err := acquireCoursewareLease(root, kind)
 	if err != nil || lease == nil {
 		return err
 	}
 	defer lease.Close()
-	j, err := l.readMirrorJournal(token)
+	j, err := l.readMirrorJournal(discovered.Token)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
 	}
 	if err != nil {
 		return err
+	}
+	if j.CoursewareStage != discovered.CoursewareStage {
+		return ErrStudyConflict
 	}
 	return l.recoverMirror(ctx, j)
 }

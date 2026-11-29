@@ -2,7 +2,6 @@ package library
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -167,64 +166,6 @@ func readMaterialBytes(ctx context.Context, f *os.File, limit int64) ([]byte, er
 	return b, err
 }
 
-// ImportCourseware copies an uploaded document into the lecture's
-// courseware/ folder and indexes it.
-func (l *Library) ImportCourseware(ctx context.Context, lectureID, name string, r io.Reader, limit int64) (store.Asset, error) {
-	l.mirrorMu.Lock()
-	defer l.mirrorMu.Unlock()
-	ext := strings.ToLower(filepath.Ext(name))
-	if !CoursewareExts[ext] {
-		return store.Asset{}, fmt.Errorf("不支持的文件类型 %s（支持 PDF、PPT、Word、Excel 和图片）", ext)
-	}
-	_, _, dir, err := l.EnsureLecture(ctx, lectureID)
-	if err != nil {
-		return store.Asset{}, err
-	}
-	stem := Sanitize(strings.TrimSuffix(filepath.Base(name), filepath.Ext(name)), "课件")
-	if err := os.MkdirAll(l.Abs(dir+"/courseware"), 0o755); err != nil {
-		return store.Asset{}, err
-	}
-	rel := dir + "/courseware/" + stem + ext
-	for i := 2; ; i++ {
-		_, aliasErr := l.Store.CoursewareAlias(ctx, rel)
-		if _, err := os.Stat(l.Abs(rel)); errors.Is(err, os.ErrNotExist) && errors.Is(aliasErr, sql.ErrNoRows) {
-			break
-		} else if err != nil && !errors.Is(err, os.ErrNotExist) {
-			return store.Asset{}, err
-		} else if aliasErr != nil && !errors.Is(aliasErr, sql.ErrNoRows) {
-			return store.Asset{}, aliasErr
-		}
-		rel = fmt.Sprintf("%s/courseware/%s (%d)%s", dir, stem, i, ext)
-	}
-	tmp := l.Abs(rel) + ".upload"
-	f, err := os.Create(tmp)
-	if err != nil {
-		return store.Asset{}, err
-	}
-	n, err := io.Copy(f, io.LimitReader(r, limit+1))
-	f.Close()
-	switch {
-	case err != nil:
-		os.Remove(tmp)
-		return store.Asset{}, err
-	case n > limit:
-		os.Remove(tmp)
-		return store.Asset{}, fmt.Errorf("文件超过 %d MB", limit>>20)
-	case n == 0:
-		os.Remove(tmp)
-		return store.Asset{}, errors.New("文件是空的")
-	}
-	if err := os.Rename(tmp, l.Abs(rel)); err != nil {
-		return store.Asset{}, err
-	}
-	meta, _ := json.Marshal(CoursewareMeta{Name: filepath.Base(name), Uploaded: true})
-	a := store.Asset{LectureID: lectureID, Kind: "courseware", Path: rel, Bytes: n, Meta: meta}
-	if err := l.Store.PutAsset(ctx, a); err != nil {
-		return a, err
-	}
-	return a, l.WriteLectureJSON(ctx, lectureID)
-}
-
 // Courseware lists a lecture's courseware files with their parse state.
 func (l *Library) Courseware(ctx context.Context, lectureID string) ([]store.Asset, error) {
 	as, err := l.Store.Assets(ctx, lectureID)
@@ -323,7 +264,7 @@ func (l *Library) setParse(ctx context.Context, a store.Asset, p *ParseInfo, pub
 	}
 	err = l.Store.CommitCourseFiles(ctx, mirror.token(), changes, nil, func() error {
 		if publication != nil {
-			if err := mirror.move(root, mirror.j.ParseStage+"/output", path.Dir(p.MD)); err != nil {
+			if err := mirror.move(root, mirror.j.CoursewareStage+"/output", path.Dir(p.MD)); err != nil {
 				return err
 			}
 		}
