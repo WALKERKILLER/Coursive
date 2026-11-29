@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http/httptest"
 	"net/url"
 	"path/filepath"
@@ -165,7 +166,8 @@ func TestCourseReviewReusesOriginalNoteAndCard(t *testing.T) {
 
 func TestStaleScheduleApprovalPreservesUserEdit(t *testing.T) {
 	ctx := context.Background()
-	st, err := store.Open(filepath.Join(t.TempDir(), "library.db"))
+	stPath := filepath.Join(t.TempDir(), "library.db")
+	st, err := store.Open(stPath)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -181,8 +183,12 @@ func TestStaleScheduleApprovalPreservesUserEdit(t *testing.T) {
 	}
 	after := before
 	after.DueDate = "2026-12-05"
-	if changed, err := st.UpdateScheduleItem(ctx, before, after); err != nil || changed {
-		t.Fatal(changed, err)
+	lib, err := library.Open(filepath.Dir(stPath), st)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := lib.SaveScheduleItem(ctx, after, &before); !errors.Is(err, store.ErrScheduleChanged) {
+		t.Fatal(err)
 	}
 	body, err := json.Marshal(map[string]any{"base": before, "due_date": after.DueDate})
 	if err != nil {

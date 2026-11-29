@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"strings"
 )
 
@@ -30,11 +31,15 @@ type ScheduleItem struct {
 }
 
 func (s *Store) PutScheduleItem(ctx context.Context, it ScheduleItem) error {
+	return putScheduleItem(ctx, s.DB, it)
+}
+
+func putScheduleItem(ctx context.Context, q querier, it ScheduleItem) error {
 	t := now()
 	if it.CreatedAt == 0 {
 		it.CreatedAt = t
 	}
-	_, err := s.DB.ExecContext(ctx, `INSERT INTO schedule(id,kind,title,detail,due_date,due_time,course_id,lecture_id,t_ms,quote,source,done,created_at,updated_at)
+	_, err := q.ExecContext(ctx, `INSERT INTO schedule(id,kind,title,detail,due_date,due_time,course_id,lecture_id,t_ms,quote,source,done,created_at,updated_at)
  VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET kind=excluded.kind,title=excluded.title,detail=excluded.detail,
  due_date=excluded.due_date,due_time=excluded.due_time,course_id=excluded.course_id,lecture_id=excluded.lecture_id,t_ms=excluded.t_ms,
  quote=excluded.quote,done=excluded.done,updated_at=excluded.updated_at`,
@@ -42,18 +47,26 @@ func (s *Store) PutScheduleItem(ctx context.Context, it ScheduleItem) error {
 	return err
 }
 
-// UpdateScheduleItem applies a validated patch only while its input fields still
-// match, including when a second client edits the item within the same second.
-func (s *Store) UpdateScheduleItem(ctx context.Context, before, after ScheduleItem) (bool, error) {
-	result, err := s.DB.ExecContext(ctx, `UPDATE schedule SET kind=?,title=?,detail=?,due_date=?,due_time=?,course_id=?,done=?,updated_at=?
+// ErrScheduleChanged reports a patch whose inputs no longer match.
+var ErrScheduleChanged = errors.New("日程已变化，请重新查看")
+
+// updateScheduleItem compares input fields, including same-second edits.
+func updateScheduleItem(ctx context.Context, q querier, before, after ScheduleItem) error {
+	result, err := q.ExecContext(ctx, `UPDATE schedule SET kind=?,title=?,detail=?,due_date=?,due_time=?,course_id=?,done=?,updated_at=?
 		WHERE id=? AND source=? AND kind=? AND title=? AND detail=? AND due_date=? AND due_time=? AND course_id=? AND done=?`,
 		after.Kind, after.Title, after.Detail, after.DueDate, after.DueTime, after.CourseID, after.Done, now(),
 		before.ID, before.Source, before.Kind, before.Title, before.Detail, before.DueDate, before.DueTime, before.CourseID, before.Done)
 	if err != nil {
-		return false, err
+		return err
 	}
 	n, err := result.RowsAffected()
-	return n == 1, err
+	if err != nil {
+		return err
+	}
+	if n != 1 {
+		return ErrScheduleChanged
+	}
+	return nil
 }
 
 // ScheduleQuery filters schedule items; empty fields match everything.
@@ -65,6 +78,10 @@ type ScheduleQuery struct {
 }
 
 func (s *Store) Schedule(ctx context.Context, q ScheduleQuery) ([]ScheduleItem, error) {
+	return readSchedule(ctx, s.DB, q, 1000)
+}
+
+func readSchedule(ctx context.Context, db querier, q ScheduleQuery, limit int) ([]ScheduleItem, error) {
 	where := []string{"1=1"}
 	var args []any
 	add := func(cond string, v string) {
@@ -80,10 +97,11 @@ func (s *Store) Schedule(ctx context.Context, q ScheduleQuery) ([]ScheduleItem, 
 	if q.Open {
 		where = append(where, "s.done=0")
 	}
-	rows, err := s.DB.QueryContext(ctx, `SELECT s.id,s.kind,s.title,s.detail,s.due_date,s.due_time,s.course_id,s.lecture_id,s.t_ms,s.quote,s.source,s.done,
+	args = append(args, limit)
+	rows, err := db.QueryContext(ctx, `SELECT s.id,s.kind,s.title,s.detail,s.due_date,s.due_time,s.course_id,s.lecture_id,s.t_ms,s.quote,s.source,s.done,
  s.created_at,s.updated_at,COALESCE(NULLIF(c.alias,''),c.title,''),COALESCE(l.title,'')
  FROM schedule s LEFT JOIN courses c ON c.id=s.course_id LEFT JOIN lectures l ON l.id=s.lecture_id
- WHERE `+strings.Join(where, " AND ")+` ORDER BY s.due_date, s.due_time='' DESC, s.due_time, s.created_at LIMIT 1000`, args...)
+ WHERE `+strings.Join(where, " AND ")+` ORDER BY s.due_date, s.due_time='' DESC, s.due_time, s.created_at, s.id LIMIT ?`, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -110,9 +128,43 @@ func (s *Store) ScheduleItem(ctx context.Context, id string) (ScheduleItem, erro
 	return it, err
 }
 
-func (s *Store) DeleteScheduleItem(ctx context.Context, id string) error {
-	_, err := s.DB.ExecContext(ctx, `DELETE FROM schedule WHERE id=?`, id)
-	return err
+// SaveScheduleItemMirrored publishes a schedule snapshot with the new item
+// or a patch guarded by before.
+func (s *Store) SaveScheduleItemMirrored(ctx context.Context, token string, item ScheduleItem, before *ScheduleItem, publish func([]ScheduleItem) error) error {
+	return s.mirrorSchedule(ctx, token, func(tx *sql.Tx) error {
+		if before == nil {
+			return putScheduleItem(ctx, tx, item)
+		}
+		return updateScheduleItem(ctx, tx, *before, item)
+	}, publish)
+}
+
+// DeleteScheduleItemMirrored returns sql.ErrNoRows if the item is absent.
+func (s *Store) DeleteScheduleItemMirrored(ctx context.Context, token, id string, publish func([]ScheduleItem) error) error {
+	return s.mirrorSchedule(ctx, token, func(tx *sql.Tx) error {
+		result, err := tx.ExecContext(ctx, `DELETE FROM schedule WHERE id=?`, id)
+		if err != nil {
+			return err
+		}
+		count, err := result.RowsAffected()
+		if err != nil {
+			return err
+		}
+		if count == 0 {
+			return sql.ErrNoRows
+		}
+		return nil
+	}, publish)
+}
+
+func (s *Store) mirrorSchedule(ctx context.Context, token string, change func(*sql.Tx) error, publish func([]ScheduleItem) error) error {
+	return s.mirrored(ctx, token, change, func(tx *sql.Tx) error {
+		items, err := readSchedule(ctx, tx, ScheduleQuery{}, -1)
+		if err != nil {
+			return err
+		}
+		return publish(items)
+	})
 }
 
 // ---- timeline ----

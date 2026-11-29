@@ -2,6 +2,8 @@ package server
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -33,8 +35,7 @@ func validTime(s string) bool {
 	return err == nil
 }
 
-func (s *Server) scheduleChanged(ctx context.Context, id string) {
-	s.Lib.WriteSchedule(ctx)
+func (s *Server) scheduleChanged(id string) {
 	s.Bus.Publish("schedule_changed", map[string]string{"id": id})
 }
 
@@ -108,11 +109,11 @@ func (s *Server) addSchedule(_ http.ResponseWriter, r *http.Request) (any, error
 		it.TMs = -1
 	}
 	it.ID, it.Done, it.CreatedAt = library.NewID(), false, 0
-	if err := s.St.PutScheduleItem(ctx, it); err != nil {
+	if err := s.Lib.SaveScheduleItem(ctx, it, nil); err != nil {
 		return nil, err
 	}
 	out, err := s.St.ScheduleItem(ctx, it.ID)
-	s.scheduleChanged(ctx, it.ID)
+	s.scheduleChanged(it.ID)
 	return map[string]any{"item": out, "duplicate": false}, err
 }
 
@@ -159,14 +160,12 @@ func (s *Server) patchSchedule(_ http.ResponseWriter, r *http.Request) (any, err
 	if err := checkItem(&it); err != nil {
 		return nil, err
 	}
-	changed, err := s.St.UpdateScheduleItem(ctx, before, it)
-	if err != nil {
+	if err := s.Lib.SaveScheduleItem(ctx, it, &before); errors.Is(err, store.ErrScheduleChanged) {
+		return nil, apiError{http.StatusConflict, err.Error()}
+	} else if err != nil {
 		return nil, err
 	}
-	if !changed {
-		return nil, apiError{http.StatusConflict, "日程已变化，请重新查看"}
-	}
-	s.scheduleChanged(ctx, id)
+	s.scheduleChanged(id)
 	return s.St.ScheduleItem(ctx, id)
 }
 
@@ -176,13 +175,15 @@ func (s *Server) deleteSchedule(_ http.ResponseWriter, r *http.Request) (any, er
 		if err := s.LMS.Hide(id); err != nil {
 			return nil, lmsErr(err)
 		}
-		s.Bus.Publish("schedule_changed", map[string]string{"id": id})
+		s.scheduleChanged(id)
 		return ok(), nil
 	}
-	if err := s.St.DeleteScheduleItem(ctx, id); err != nil {
+	if err := s.Lib.DeleteScheduleItem(ctx, id); errors.Is(err, sql.ErrNoRows) {
+		return ok(), nil
+	} else if err != nil {
 		return nil, err
 	}
-	s.scheduleChanged(ctx, id)
+	s.scheduleChanged(id)
 	return ok(), nil
 }
 

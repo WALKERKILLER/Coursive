@@ -93,7 +93,7 @@ func (s *Server) lmsSync(ctx context.Context) error {
 	s.lmsLink(ctx)
 	err := s.LMS.Sync(ctx)
 	if s.lmsLink(ctx) {
-		s.Bus.Publish("schedule_changed", map[string]string{"id": "lms"})
+		s.scheduleChanged("lms")
 	}
 	return err
 }
@@ -136,7 +136,7 @@ func (s *Server) lmsSetLink(_ http.ResponseWriter, r *http.Request) (any, error)
 		s.lmsLink(r.Context())
 	}
 	s.Bus.Publish("lms_changed", map[string]string{"what": "links", "source": in.Source})
-	s.Bus.Publish("schedule_changed", map[string]string{"id": "lms"})
+	s.scheduleChanged("lms")
 	return map[string]any{"sources": s.LMS.Status()}, nil
 }
 
@@ -284,6 +284,6 @@ func (s *Server) patchLMSItem(r *http.Request, id string) (any, error) {
 	if err != nil {
 		return nil, lmsErr(err)
 	}
-	s.Bus.Publish("schedule_changed", map[string]string{"id": id})
+	s.scheduleChanged(id)
 	return s.lmsScheduleItem(r.Context(), id)
 }
