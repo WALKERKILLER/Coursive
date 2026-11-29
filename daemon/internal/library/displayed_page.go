@@ -5,9 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"io"
-	"io/fs"
 	"os"
 	"path"
 	"strings"
@@ -66,25 +64,10 @@ func (l *Library) DisplayedPDFPage(ctx context.Context, lecture, ocr string) (*D
 			return nil, err
 		}
 		meta := CoursewareInfo(asset)
-		if !strings.EqualFold(path.Ext(asset.Path), ".pdf") || meta.Parse == nil || meta.Parse.State != "done" {
+		if !strings.EqualFold(path.Ext(asset.Path), ".pdf") {
 			continue
 		}
-		dir := path.Dir(meta.Parse.MD)
-		names, err := fs.Glob(root.FS(), path.Join(dir, "*content_list.json"))
-		if err != nil || len(names) != 1 {
-			continue
-		}
-		f, err := courseFileOpen(root, names[0])
-		if err != nil {
-			continue
-		}
-		const limit = 16 << 20
-		data, err := io.ReadAll(io.LimitReader(f, limit+1))
-		f.Close()
-		var index pageIndex
-		if err != nil || len(data) > limit || json.Unmarshal(data, &index) != nil {
-			continue
-		}
+		index, _ := meta.readPageIndex(root, asset.Path, 16<<20)
 		for page, lines := range visiblePageScores(ocr, index) {
 			// A shared heading or footer alone cannot identify a page.
 			text := strings.Join(lines, "\n")

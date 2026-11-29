@@ -3,7 +3,7 @@ package library
 import (
 	"context"
 	"encoding/json"
-	"io"
+	"errors"
 	"os"
 	"path"
 	"strings"
@@ -57,23 +57,22 @@ func (l *Library) studyCourseCatalog(ctx context.Context, lecture string) ([]Cat
 	}
 	return l.CourseCatalog(ctx, lec.CourseID)
 }
+
+const studySourceByteLimit = 32 << 20
+
 func readBoundedStudyFile(root *os.Root, rel string) ([]byte, error) {
-	if path.Clean(rel) != rel || checkedStudyDir(root, path.Dir(rel), false) != nil {
+	if path.Clean(rel) != rel {
 		return nil, ErrStudyInvalid
 	}
-	st, e := root.Lstat(rel)
-	if e != nil || !st.Mode().IsRegular() {
+	f, e := courseFileOpen(root, rel)
+	if errors.Is(e, os.ErrNotExist) {
 		return nil, ErrStudyInvalid
 	}
-	if st.Size() > 32<<20 {
-		return nil, ErrStudyLimit
-	}
-	f, e := root.Open(rel)
 	if e != nil {
 		return nil, e
 	}
 	defer f.Close()
-	return io.ReadAll(io.LimitReader(f, (32<<20)+1))
+	return readMaterialBytes(f, studySourceByteLimit)
 }
 func (l *Library) ReadStudyCourseSource(ctx context.Context, lecture string, q StudySourceRead) (StudyCourseSource, error) {
 	var out StudyCourseSource
@@ -126,24 +125,21 @@ func (l *Library) ReadStudyCourseSource(ctx context.Context, lecture string, q S
 				continue
 			}
 			m := CoursewareInfo(a)
-			if m.Parse != nil && m.Parse.State == "done" && strings.HasPrefix(m.Parse.MD, ParsedDir(item.Path)+"/") {
-				text, e = readBoundedStudyFile(root, m.Parse.MD)
-				if directory, err := root.Open(path.Dir(m.Parse.MD)); err == nil {
-					entries, _ := directory.ReadDir(-1)
-					directory.Close()
-					for _, entry := range entries {
-						if strings.HasSuffix(entry.Name(), "content_list.json") {
-							pageBytes, _ = readBoundedStudyFile(root, path.Dir(m.Parse.MD)+"/"+entry.Name())
-							_ = json.Unmarshal(pageBytes, &blocks)
-							break
-						}
-					}
-				}
-				if e != nil {
-					return out, e
-				}
-				found = true
+			f, err := m.OpenParsedMarkdown(root, a.Path)
+			if errors.Is(err, ErrCoursewareUnparsed) {
+				break
 			}
+			if err != nil {
+				return out, err
+			}
+			text, err = readMaterialBytes(f, studySourceByteLimit)
+			f.Close()
+			if err != nil {
+				return out, err
+			}
+			blocks, pageBytes = m.readPageIndex(root, a.Path, studySourceByteLimit)
+			found = true
+			break
 		}
 		if !found {
 			return out, nil

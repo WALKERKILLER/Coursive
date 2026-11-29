@@ -4,9 +4,10 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"io"
 	"net/http"
 	"os"
-	"path/filepath"
+	"path"
 	"strconv"
 	"strings"
 	"time"
@@ -307,10 +308,20 @@ func (s *Server) coursewareText(_ http.ResponseWriter, r *http.Request) (any, er
 		if a.Path != q.Get("path") && m.Name != q.Get("path") && (!hasFormer || a.Path != former.Path) {
 			continue
 		}
-		if m.Parse == nil || m.Parse.State != "done" {
-			return nil, badRequest("这个课件还没有解析")
+		root, err := os.OpenRoot(s.Lib.Root)
+		if err != nil {
+			return nil, err
 		}
-		b, err := os.ReadFile(s.Lib.Abs(m.Parse.MD))
+		defer root.Close()
+		f, err := m.OpenParsedMarkdown(root, a.Path)
+		if errors.Is(err, library.ErrCoursewareUnparsed) {
+			return nil, badRequest(err.Error())
+		}
+		if err != nil {
+			return nil, studyError(err)
+		}
+		defer f.Close()
+		b, err := io.ReadAll(f)
 		if err != nil {
 			return nil, err
 		}
@@ -323,7 +334,7 @@ func (s *Server) coursewareText(_ http.ResponseWriter, r *http.Request) (any, er
 		off = min(max(off, 0), len(text))
 		end := min(off+n, len(text))
 		return map[string]any{"name": m.Name, "pages": m.Parse.Pages, "total": len(text), "offset": off, "next": end,
-			"more": end < len(text), "text": string(text[off:end]), "dir": filepath.ToSlash(filepath.Dir(m.Parse.MD))}, nil
+			"more": end < len(text), "text": string(text[off:end]), "dir": path.Dir(m.Parse.MD)}, nil
 	}
 	return nil, apiError{http.StatusNotFound, "没有这个课件"}
 }

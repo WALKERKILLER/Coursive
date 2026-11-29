@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -36,6 +37,17 @@ func TestCourseFileRoutesAndFormerFileURL(t *testing.T) {
 	}
 	a, err := lib.ImportCourseware(ctx, "l", "原名.pdf", strings.NewReader("PDF bytes"), 1024)
 	if err != nil {
+		t.Fatal(err)
+	}
+	const markdown = "文😀缓存正文"
+	parsed := library.ParsedDir(a.Path)
+	if err := os.Mkdir(lib.Abs(parsed), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(lib.Abs(parsed+"/full.md"), []byte(markdown), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := lib.SetParse(ctx, a, &library.ParseInfo{State: "done", MD: parsed + "/full.md", Pages: 1}); err != nil {
 		t.Fatal(err)
 	}
 	s := &Server{Token: "fixture", St: st, Lib: lib, Bus: events.New(), Agent: &agent.Supervisor{}}
@@ -80,6 +92,20 @@ func TestCourseFileRoutesAndFormerFileURL(t *testing.T) {
 	}
 	w = call("GET", "/api/lectures/l/courseware?former_path="+url.QueryEscape("原名.pdf"), "", true)
 	if w.Code != 200 || !strings.Contains(w.Body.String(), "新名.pdf") {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	newParsed := strings.TrimSuffix(parsed, "原名.pdf.parsed") + "新名.pdf.parsed"
+	w = call("GET", "/api/lectures/l/courseware/text?offset=1&max=2&path="+url.QueryEscape(a.Path), "", true)
+	var page struct {
+		Text string `json:"text"`
+		Dir  string `json:"dir"`
+		Next int    `json:"next"`
+	}
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &page) != nil || page.Text != "😀缓" || page.Dir != newParsed || page.Next != 3 {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	w = call("GET", "/api/lectures/l/transcript-review/context", "", true)
+	if w.Code != 200 || !strings.Contains(w.Body.String(), markdown) || !strings.Contains(w.Body.String(), "新名.pdf") {
 		t.Fatal(w.Code, w.Body.String())
 	}
 	file := (&url.URL{Path: "/files/" + a.Path}).String()

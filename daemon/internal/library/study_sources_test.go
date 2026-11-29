@@ -10,6 +10,7 @@ import (
 	"image/color"
 	"image/png"
 	"os"
+	"strings"
 	"testing"
 )
 
@@ -183,6 +184,53 @@ func TestParsedEvidenceDoesNotGuessPage(t *testing.T) {
 	_ = os.WriteFile(l.Abs(dir+"/content_list.json"), []byte("[]"), 0600)
 	if _, e = l.ResolveStudyCourseSource(ctx, "one", StudySourceRead{Source: full}); !errors.Is(e, ErrStudyConflict) {
 		t.Fatal("page mapping changed", e)
+	}
+}
+
+func TestParsedPageIndexRejectsAmbiguousOrMalformedMetadata(t *testing.T) {
+	const text = "虚拟地址转换必须参照原文中的页表项。"
+	const valid = `{"type":"text","text":"` + text + `","page_idx":2}`
+	tests := []struct {
+		name  string
+		index string
+		extra string
+	}{
+		{name: "multiple indexes", index: "[" + valid + "]", extra: "[" + valid + "]"},
+		{name: "partially decoded index", index: "[" + valid + `,{"page_idx":"invalid"}]`},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			l, _ := reviewFixture(t)
+			ctx := t.Context()
+			a, err := l.ImportCourseware(ctx, "one", "slides.pdf", strings.NewReader("fixture"), 1000)
+			if err != nil {
+				t.Fatal(err)
+			}
+			dir := ParsedDir(a.Path)
+			if err := os.MkdirAll(l.Abs(dir), 0o700); err != nil {
+				t.Fatal(err)
+			}
+			files := map[string]string{"full.md": text, "content_list.json": tc.index}
+			if tc.extra != "" {
+				files["extra_content_list.json"] = tc.extra
+			}
+			for name, body := range files {
+				if err := os.WriteFile(l.Abs(dir+"/"+name), []byte(body), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := l.SetParse(ctx, a, &ParseInfo{State: "done", MD: dir + "/full.md"}); err != nil {
+				t.Fatal(err)
+			}
+			hits, err := l.SearchCourseware(ctx, []string{"one"}, "虚拟地址", 10)
+			if err != nil || len(hits) != 1 || hits[0].Page != 0 || hits[0].Snippet != text {
+				t.Errorf("search should retain the passage without a page: %+v, %v", hits, err)
+			}
+			source, err := l.ReadStudyCourseSource(ctx, "one", StudySourceRead{Source: StudyCourseSource{Path: a.Path}})
+			if err != nil || source.Text != text || source.Page != 0 {
+				t.Errorf("evidence should retain the passage without a page: %+v, %v", source, err)
+			}
+		})
 	}
 }
 

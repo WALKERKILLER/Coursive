@@ -7,10 +7,13 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 
+	"github.com/walkerkiller/coursive/daemon/internal/canvasfiles"
 	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
 
@@ -39,6 +42,100 @@ type CoursewareMeta struct {
 
 // ParsedDir is where a courseware file's Markdown and images go.
 func ParsedDir(rel string) string { return rel + ".parsed" }
+
+var ErrCoursewareUnparsed = errors.New("这个课件还没有解析")
+
+func (m CoursewareMeta) parsedMarkdownPath(original string) (string, error) {
+	if m.Parse == nil || m.Parse.State != "done" {
+		return "", ErrCoursewareUnparsed
+	}
+	rel := m.Parse.MD
+	if !canvasfiles.PortablePath(rel) || !strings.HasPrefix(rel, ParsedDir(original)+"/") {
+		return "", ErrStudyInvalid
+	}
+	return rel, nil
+}
+
+// OpenParsedMarkdown opens the registered original's derivative. The caller owns
+// the file and chooses how much to read for its own response.
+func (m CoursewareMeta) OpenParsedMarkdown(root *os.Root, original string) (*os.File, error) {
+	rel, err := m.parsedMarkdownPath(original)
+	if err != nil {
+		return nil, err
+	}
+	return courseFileOpen(root, rel)
+}
+
+// pageIndex maps MinerU content blocks to their zero-based pages.
+type pageIndex []struct {
+	Type string `json:"type"`
+	Text string `json:"text"`
+	Img  string `json:"img_path"`
+	Page int    `json:"page_idx"`
+}
+
+// readPageIndex inspects the derivative directory independently of the Markdown.
+// A unique readable sidecar contributes its raw bytes to study fingerprints even
+// when it cannot establish a page.
+func (m CoursewareMeta) readPageIndex(root *os.Root, original string, limit int64) (pageIndex, []byte) {
+	rel, err := m.parsedMarkdownPath(original)
+	if err != nil {
+		return nil, nil
+	}
+	dir := path.Dir(rel)
+	if checkedStudyDir(root, dir, false) != nil {
+		return nil, nil
+	}
+	entries, err := fs.ReadDir(root.FS(), dir)
+	if err != nil {
+		return nil, nil
+	}
+	var indexName string
+	for _, entry := range entries {
+		if name := entry.Name(); strings.HasSuffix(name, "content_list.json") {
+			if indexName != "" {
+				return nil, nil
+			}
+			indexName = name
+		}
+	}
+	if indexName == "" {
+		return nil, nil
+	}
+	f, err := courseFileOpen(root, path.Join(dir, indexName))
+	if err != nil {
+		return nil, nil
+	}
+	defer f.Close()
+	raw, err := readMaterialBytes(f, limit)
+	if err != nil {
+		return nil, nil
+	}
+	var pages pageIndex
+	if json.Unmarshal(raw, &pages) != nil {
+		return nil, raw
+	}
+	return pages, raw
+}
+
+// A zero limit reads the entire file.
+func readMaterialBytes(f *os.File, limit int64) ([]byte, error) {
+	if limit == 0 {
+		return io.ReadAll(f)
+	}
+	st, err := f.Stat()
+	if err != nil {
+		return nil, err
+	}
+	if st.Size() > limit {
+		return nil, ErrStudyLimit
+	}
+	b, err := io.ReadAll(io.LimitReader(f, limit+1))
+	if err == nil && int64(len(b)) > limit {
+		return nil, ErrStudyLimit
+	}
+	return b, err
+}
 
 // ImportCourseware copies an uploaded document into the lecture's
 // courseware/ folder and indexes it.
