@@ -733,7 +733,10 @@ func (e *Engine) FetchSmall(ctx context.Context, u string, h http.Header, dest s
 			}
 			continue
 		}
-		os.MkdirAll(filepath.Dir(dest), 0o755)
+		if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
+			resp.Body.Close()
+			return 0, err
+		}
 		tmp := dest + ".part"
 		f, err := os.Create(tmp)
 		if err != nil {
@@ -744,9 +747,10 @@ func (e *Engine) FetchSmall(ctx context.Context, u string, h http.Header, dest s
 		n, err := io.CopyBuffer(f, resp.Body, *bp)
 		e.bufs.Put(bp)
 		resp.Body.Close()
-		if cerr := f.Close(); err == nil {
-			err = cerr
+		if err == nil {
+			err = f.Sync()
 		}
+		err = errors.Join(err, f.Close())
 		if err != nil {
 			os.Remove(tmp)
 			last = err

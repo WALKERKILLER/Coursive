@@ -4,7 +4,6 @@ package jobs
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -487,10 +486,6 @@ func extOf(u string) string {
 }
 
 func (m *Manager) runSlides(ctx context.Context, j store.Job, p progressFn) error {
-	_, _, dir, err := m.Lib.EnsureLecture(ctx, j.LectureID)
-	if err != nil {
-		return err
-	}
 	src, err := m.Source(ctx, j.CourseID)
 	if err != nil {
 		return err
@@ -499,58 +494,65 @@ func (m *Manager) runSlides(ctx context.Context, j store.Job, p progressFn) erro
 	if err != nil {
 		return err
 	}
-	if len(snaps) == 0 {
-		return errors.New("该节次没有 PPT 快照")
-	}
-	slides := make([]store.Slide, len(snaps))
-	var done, bytes atomic.Int64
-	var firstErr atomic.Value
-	sem := make(chan struct{}, m.cfg.Load().SlideParallel)
-	var wg sync.WaitGroup
-	for i, s := range snaps {
-		rel := fmt.Sprintf("%s/slides/%04d_t%s%s", dir, i+1, clockName(s.TSec), extOf(s.URL))
-		slides[i] = store.Slide{Idx: i + 1, TSec: s.TSec, IsKey: s.Key, RemoteURL: s.URL}
-		h := sources.Address{Headers: s.Headers}.Header()
-		wg.Add(1)
-		sem <- struct{}{}
-		go func(i int, url, rel string) {
-			defer wg.Done()
-			defer func() { <-sem }()
-			n, err := m.Eng.FetchSmall(ctx, url, h, m.Lib.Abs(rel))
-			if err != nil {
-				firstErr.CompareAndSwap(nil, err)
-				return
-			}
-			slides[i].Path = rel
-			bytes.Add(n)
-			d := done.Add(1)
-			p(func(j *store.Job) {
-				j.Progress, j.DoneBytes, j.Stage = float64(d)/float64(len(snaps)), bytes.Load(), fmt.Sprintf("%d/%d 张", d, len(snaps))
-			})
-		}(i, s.URL, rel)
-	}
-	wg.Wait()
-	if ctx.Err() != nil {
-		return ctx.Err()
-	}
-	if err := m.St.ReplaceSlides(ctx, j.LectureID, slides); err != nil {
-		return err
-	}
-	idx := make([]map[string]any, 0, len(slides))
-	for _, s := range slides {
-		if s.Path != "" {
-			idx = append(idx, map[string]any{"idx": s.Idx, "t_sec": s.TSec, "file": filepath.Base(s.Path), "is_key": s.IsKey})
+	inputs := make([]library.SlideDownload, len(snaps))
+	for i, snap := range snaps {
+		inputs[i] = library.SlideDownload{
+			Name: fmt.Sprintf("%04d_t%s%s", i+1, clockName(snap.TSec), extOf(snap.URL)),
+			TSec: snap.TSec, IsKey: snap.Key, RemoteURL: snap.URL,
 		}
 	}
-	b, _ := json.MarshalIndent(map[string]any{"schema": "coursive/slides@1", "lecture_id": j.LectureID, "items": idx}, "", "  ")
-	os.WriteFile(m.Lib.Abs(dir+"/slides/index.json"), b, 0o644)
-	meta, _ := json.Marshal(map[string]any{"count": len(idx), "failed": len(snaps) - len(idx)})
-	m.St.PutAsset(ctx, store.Asset{LectureID: j.LectureID, Kind: "slides", Path: dir + "/slides", Bytes: bytes.Load(), Meta: meta})
-	m.Lib.WriteLectureJSON(ctx, j.LectureID)
-	if e, _ := firstErr.Load().(error); e != nil && len(idx) == 0 {
-		return e
-	}
-	return nil
+	return m.Lib.DownloadSlides(ctx, j.LectureID, inputs, func(targets []library.SlideDownloadTarget) error {
+		var mu sync.Mutex
+		var done int
+		var size int64
+		report := func(n int64) {
+			mu.Lock()
+			defer mu.Unlock()
+			done++
+			size += n
+			p(func(j *store.Job) {
+				j.Progress, j.DoneBytes, j.Stage = float64(done)/float64(len(snaps)), size, fmt.Sprintf("%d/%d 张", done, len(snaps))
+			})
+		}
+		var firstErr error
+		var failure sync.Once
+		sem := make(chan struct{}, m.cfg.Load().SlideParallel)
+		var wg sync.WaitGroup
+	fetch:
+		for i, target := range targets {
+			if target.CachedBytes > 0 {
+				report(target.CachedBytes)
+				continue
+			}
+			select {
+			case sem <- struct{}{}:
+			case <-ctx.Done():
+				break fetch
+			}
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				defer func() { <-sem }()
+				snap := snaps[i]
+				n, err := m.Eng.FetchSmall(ctx, snap.URL, sources.Address{Headers: snap.Headers}.Header(), target.Destination)
+				if err != nil {
+					failure.Do(func() { firstErr = err })
+					return
+				}
+				if n > 0 {
+					report(n)
+				}
+			}()
+		}
+		wg.Wait()
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if done == 0 {
+			return firstErr
+		}
+		return nil
+	})
 }
 
 func (m *Manager) runCourseware(ctx context.Context, j store.Job, p progressFn) error {

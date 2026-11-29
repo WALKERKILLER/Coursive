@@ -746,7 +746,10 @@ func (s *Server) lectureSlides(ctx context.Context, id string) ([]store.Slide, e
 			sl = append(sl, store.Slide{Idx: i + 1, TSec: sn.TSec, IsKey: sn.Key, RemoteURL: sn.URL})
 		}
 		if len(sl) > 0 {
-			s.St.ReplaceSlides(ctx, id, sl)
+			if err := s.St.SeedRemoteSlides(ctx, id, sl); err != nil {
+				return nil, err
+			}
+			return s.St.Slides(ctx, id)
 		}
 	}
 	return sl, nil

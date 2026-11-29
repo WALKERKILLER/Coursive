@@ -151,20 +151,13 @@ func (l *Library) adoptSlides(ctx context.Context, lectureID, rel string) {
 	if have, err := l.Store.Slides(ctx, lectureID); err != nil || len(have) > 0 {
 		return
 	}
-	var idx struct {
-		Items []struct {
-			Idx   int    `json:"idx"`
-			TSec  int64  `json:"t_sec"`
-			File  string `json:"file"`
-			IsKey bool   `json:"is_key"`
-		} `json:"items"`
-	}
-	if !readMeta(filepath.Join(l.Abs(rel), "index.json"), &idx) {
+	var idx slideInventory
+	if !readMeta(filepath.Join(l.Abs(rel), slideIndexName), &idx) || (idx.LectureID != "" && idx.LectureID != lectureID) {
 		return
 	}
 	var slides []store.Slide
 	for _, it := range idx.Items {
-		if it.File == "" || filepath.Base(it.File) != it.File {
+		if !validSlideName(it.File) {
 			continue
 		}
 		if _, err := os.Stat(filepath.Join(l.Abs(rel), it.File)); err == nil {

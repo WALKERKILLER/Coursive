@@ -23,6 +23,15 @@ func (s *Store) CommitVideoDownload(ctx context.Context, token string, asset Ass
 	}, write)
 }
 
+func (s *Store) CommitSlideDownload(ctx context.Context, token string, asset Asset, slides []Slide, write func() error) error {
+	return s.mirrorFiles(ctx, token, func(tx *sql.Tx) error {
+		if err := replaceSlides(ctx, tx, asset.LectureID, slides); err != nil {
+			return err
+		}
+		return putAsset(ctx, tx, asset)
+	}, write)
+}
+
 // CommitMediaRemoval forgets local slide paths but keeps URLs for streaming.
 func (s *Store) CommitMediaRemoval(ctx context.Context, token, lectureID, kind string, write func() error) error {
 	return s.mirrorFiles(ctx, token, func(tx *sql.Tx) error {

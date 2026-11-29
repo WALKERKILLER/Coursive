@@ -2,6 +2,7 @@ package library
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"os"
@@ -18,14 +19,18 @@ const (
 	parseCoursewareStage  coursewareStageKind = "parse"
 	uploadCoursewareStage coursewareStageKind = "upload"
 	removeArtifactStage   coursewareStageKind = "remove"
+	slideDownloadStage    coursewareStageKind = "slides"
 )
 
 var coursewareStageKinds = [...]coursewareStageKind{parseCoursewareStage, uploadCoursewareStage, removeArtifactStage}
 
 // The lock file stays in place so every process acquires the same lock.
 // A nil file with no error means a worker or recovery holds it.
-func acquireCoursewareLease(root *os.Root, kind coursewareStageKind) (*os.File, error) {
+func acquireArtifactLease(root *os.Root, kind coursewareStageKind, parent string) (*os.File, error) {
 	leasePath := ".courseware-" + string(kind) + ".lock"
+	if kind == slideDownloadStage {
+		leasePath = fmt.Sprintf(".slides-download-%x.lock", sha256.Sum256([]byte(parent)))
+	}
 	info, err := root.Lstat(leasePath)
 	if err == nil && !info.Mode().IsRegular() {
 		return nil, ErrStudyInvalid
@@ -62,13 +67,17 @@ func (kind coursewareStageKind) stagePath(parent, id string) string {
 }
 
 // Keep the existing courseware_stage wire field for journals from older builds.
-// Only removal can reserve scratch directly inside a lecture directory.
+// Media can reserve scratch directly inside the lecture directory.
 func coursewareStageFor(j journal) (coursewareStageKind, error) {
 	parent := path.Dir(j.CoursewareStage)
 	if coursewareStageID.MatchString(j.Token) && strings.HasPrefix(parent, "courses/") {
+		lectureDir := strings.Count(parent, "/") == 2 && canvasfiles.PortablePath(parent)
+		if lectureDir && slideDownloadStage.stagePath(parent, j.Token) == j.CoursewareStage {
+			return slideDownloadStage, nil
+		}
 		for _, kind := range coursewareStageKinds {
 			courseware := strings.Contains(parent+"/", "/courseware/")
-			lectureRemoval := kind == removeArtifactStage && strings.Count(parent, "/") == 2 && canvasfiles.PortablePath(parent)
+			lectureRemoval := kind == removeArtifactStage && lectureDir
 			if (courseware || lectureRemoval) && kind.stagePath(parent, j.Token) == j.CoursewareStage {
 				return kind, nil
 			}
@@ -82,19 +91,19 @@ var coursewareStageID = regexp.MustCompile(`^[0-9]{8}-[0-9a-f]{12}$`)
 // beginCoursewareStage reserves scratch before any payload is written. The
 // caller holds mirrorMu and keeps the returned lease through settlement.
 func (l *Library) beginCoursewareStage(ctx context.Context, root *os.Root, parent string, kind coursewareStageKind) (*mirrorTx, *os.File, error) {
-	lease, err := acquireCoursewareLease(root, kind)
+	mirror := l.beginMirror()
+	mirror.j.CoursewareStage = kind.stagePath(parent, mirror.token())
+	if _, err := coursewareStageFor(mirror.j); err != nil {
+		return nil, nil, err
+	}
+	lease, err := acquireArtifactLease(root, kind, parent)
 	if err != nil {
 		return nil, nil, err
 	}
 	if lease == nil {
-		return nil, nil, fmt.Errorf("%w：另一项课件操作正在进行，请稍后重试", ErrStudyConflict)
+		return nil, nil, fmt.Errorf("%w：另一项资料操作正在进行，请稍后重试", ErrStudyConflict)
 	}
-	mirror := l.beginMirror()
-	mirror.j.CoursewareStage = kind.stagePath(parent, mirror.token())
-	_, err = coursewareStageFor(mirror.j)
-	if err == nil {
-		err = vacantCoursePath(root, mirror.j.CoursewareStage)
-	}
+	err = vacantCoursePath(root, mirror.j.CoursewareStage)
 	if err == nil {
 		err = mirror.save()
 	}
@@ -146,7 +155,7 @@ func (l *Library) recoverCoursewareMirror(ctx context.Context, discovered journa
 		return err
 	}
 	defer root.Close()
-	lease, err := acquireCoursewareLease(root, kind)
+	lease, err := acquireArtifactLease(root, kind, path.Dir(discovered.CoursewareStage))
 	if err != nil || lease == nil {
 		return err
 	}

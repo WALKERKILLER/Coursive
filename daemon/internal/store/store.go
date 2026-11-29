@@ -385,16 +385,36 @@ func (s *Store) ReplaceSlides(ctx context.Context, lectureID string, slides []Sl
 		return err
 	}
 	defer tx.Rollback()
-	if _, err := tx.ExecContext(ctx, `DELETE FROM slides WHERE lecture_id=?`, lectureID); err != nil {
+	if err := replaceSlides(ctx, tx, lectureID, slides); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+// SeedRemoteSlides leaves an installed local listing intact if the network
+// response arrives after its publication.
+func (s *Store) SeedRemoteSlides(ctx context.Context, lectureID string, slides []Slide) error {
+	data, err := json.Marshal(slides)
+	if err != nil {
+		return err
+	}
+	_, err = s.DB.ExecContext(ctx, `INSERT INTO slides(lecture_id,idx,t_sec,is_key,remote_url,path)
+SELECT ?, json_extract(value,'$.idx'), json_extract(value,'$.t_sec'), json_extract(value,'$.is_key'), json_extract(value,'$.remote_url'), ''
+FROM json_each(?) WHERE NOT EXISTS (SELECT 1 FROM slides WHERE lecture_id=?)`, lectureID, string(data), lectureID)
+	return err
+}
+
+func replaceSlides(ctx context.Context, q querier, lectureID string, slides []Slide) error {
+	if _, err := q.ExecContext(ctx, `DELETE FROM slides WHERE lecture_id=?`, lectureID); err != nil {
 		return err
 	}
 	for _, sl := range slides {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO slides(lecture_id,idx,t_sec,is_key,remote_url,path) VALUES(?,?,?,?,?,?)`,
+		if _, err := q.ExecContext(ctx, `INSERT INTO slides(lecture_id,idx,t_sec,is_key,remote_url,path) VALUES(?,?,?,?,?,?)`,
 			lectureID, sl.Idx, sl.TSec, sl.IsKey, sl.RemoteURL, sl.Path); err != nil {
 			return err
 		}
 	}
-	return tx.Commit()
+	return nil
 }
 
 func (s *Store) Slides(ctx context.Context, lectureID string) ([]Slide, error) {

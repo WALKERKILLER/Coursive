@@ -118,7 +118,7 @@ func (m *mirrorTx) moveWithRollbackHash(root *os.Root, from, to string, hash *st
 	if err := m.record(journalEntry{Path: from, MoveTo: to, AfterHash: hash}); err != nil {
 		return err
 	}
-	if info.Mode().IsRegular() || path.Dir(to) == m.j.CoursewareStage {
+	if info.Mode().IsRegular() || path.Dir(to) == m.j.CoursewareStage || from == m.j.CoursewareStage+"/output" {
 		return moveVacantCourseFile(root, from, to)
 	}
 	return root.Rename(from, to)
@@ -259,7 +259,7 @@ func (l *Library) restoreEntry(ctx context.Context, e journalEntry, stage string
 		}
 		defer root.Close()
 		if e.MoveTo != "" {
-			disposable := stage != "" && e.Path == stage+"/output"
+			disposable := stage != "" && (e.Path == stage+"/output" || strings.HasPrefix(e.Path, stage+"/output/"))
 			stagedRemoval := stage != "" && path.Dir(e.MoveTo) == stage
 			if err := checkedStudyDir(root, path.Dir(e.Path), false); err != nil &&
 				!(disposable && errors.Is(err, os.ErrNotExist)) {
@@ -293,7 +293,7 @@ func (l *Library) restoreEntry(ctx context.Context, e journalEntry, stage string
 				if before == nil {
 					return root.Remove(e.MoveTo)
 				}
-				if afterInfo.Mode().IsRegular() || stagedRemoval {
+				if afterInfo.Mode().IsRegular() || stagedRemoval || disposable {
 					return moveVacantCourseFile(root, e.MoveTo, e.Path)
 				}
 				return root.Rename(e.MoveTo, e.Path)
@@ -359,7 +359,7 @@ func (l *Library) pruneOrphanMirrorCommits(ctx context.Context) error {
 	}
 	defer root.Close()
 	for _, kind := range coursewareStageKinds {
-		lease, err := acquireCoursewareLease(root, kind)
+		lease, err := acquireArtifactLease(root, kind, "")
 		if err != nil || lease == nil {
 			return err
 		}

@@ -39,7 +39,7 @@ func (l *Library) removeLectureMedia(ctx context.Context, lectureID, kind string
 	var changes []store.CourseAssetChange
 	paths := make(map[string]struct{})
 	if kind == "slides" {
-		paths[lec.Dir+"/slides"] = struct{}{}
+		paths[lec.Dir+"/"+slideDirectory] = struct{}{}
 	} else {
 		if _, busy := l.artifactDownloads[lec.Dir+"/"+DownloadedVideoFilename]; busy {
 			return 0, fileChanged(lec.Dir + "/" + DownloadedVideoFilename)
@@ -71,6 +71,16 @@ func (l *Library) removeLectureMedia(ctx context.Context, lectureID, kind string
 		return 0, l.Store.CommitMediaRemoval(ctx, "", lectureID, kind, nil)
 	} else if err != nil {
 		return 0, err
+	}
+	if kind == "slides" {
+		lease, err := acquireArtifactLease(root, slideDownloadStage, lec.Dir)
+		if err != nil {
+			return 0, err
+		}
+		if lease == nil {
+			return 0, fileChanged(lec.Dir + "/" + slideDirectory)
+		}
+		defer lease.Close()
 	}
 	files, err := lectureMediaRemovalFiles(root, lec.Dir, paths, kind == "slides")
 	if err != nil {
