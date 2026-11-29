@@ -7,6 +7,8 @@ import (
 	"image/png"
 	"io"
 	"os"
+
+	"github.com/walkerkiller/coursive/daemon/internal/filecommit"
 )
 
 const StudyAttachmentLimit = 3 << 20
@@ -115,11 +117,11 @@ func (l *Library) SaveStudyAttachment(ctx context.Context, lecture string, r io.
 	}
 	a = StudyAttachment{ID: studyID(), SHA256: studyHash(string(b)), MimeType: "image/png", Width: config.Width, Height: config.Height, Selection: selection}
 	a.Resource = dir + "/" + a.ID + ".png"
-	if e = writeStudyBytes(root, a.Resource, b); e != nil {
+	if e = filecommit.PrivateBytes(root, a.Resource, b); e != nil {
 		return a, e
 	}
 	meta, _ = json.Marshal(a)
-	e = writeStudyBytes(root, dir+"/"+a.ID+".json", meta)
+	e = filecommit.PrivateBytes(root, dir+"/"+a.ID+".json", meta)
 	return a, e
 }
 func validateStudyAttachments(root *os.Root, dir string, attachments []StudyAttachment) error {

@@ -2,7 +2,6 @@ package canvasfiles
 
 import (
 	"bytes"
-	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -11,6 +10,8 @@ import (
 	"path"
 	"sort"
 	"strings"
+
+	"github.com/walkerkiller/coursive/daemon/internal/filecommit"
 )
 
 type change struct {
@@ -83,20 +84,9 @@ func publish(root *os.Root, name string, data []byte) error {
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
-	tmp := path.Join(dir, ".publish-"+rand.Text()+".tmp")
-	f, err := root.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
-	if err != nil {
-		return err
-	}
-	defer root.Remove(tmp)
-	_, err = f.Write(data)
-	if err == nil {
-		err = f.Sync()
-	}
-	if err = errors.Join(err, f.Close()); err != nil {
-		return err
-	}
-	if err = root.Rename(tmp, name); err != nil {
+	err := filecommit.PrivateBytes(root, name, data)
+	var renameErr *os.LinkError
+	if errors.As(err, &renameErr) {
 		if prior, e := readFile(root, name, DocumentLimit*2); e == nil && bytes.Equal(data, prior) {
 			return nil
 		}

@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/walkerkiller/coursive/daemon/internal/canvasfiles"
+	"github.com/walkerkiller/coursive/daemon/internal/filecommit"
 )
 
 type DeskDecision struct {
@@ -246,7 +247,7 @@ func (l *Library) StageDeskDraft(ctx context.Context, id, task string, proposal 
 		return DeskDraft{}, ErrStudyLimit
 	}
 	proposal.Decision = deskStatus(d, task)
-	return proposal, writeStudyBytes(r, dir+"/study-drafts/"+task+".json", b)
+	return proposal, filecommit.PrivateBytes(r, dir+"/study-drafts/"+task+".json", b)
 }
 
 func undoDeskChanges(d *StudyDocument, draft DeskDraft) ([]string, error) {

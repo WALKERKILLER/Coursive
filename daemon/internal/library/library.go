@@ -22,6 +22,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/walkerkiller/coursive/daemon/internal/filecommit"
 	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
 
@@ -211,27 +212,7 @@ func writeJSON(path string, v any) error {
 	if err != nil {
 		return err
 	}
-	return writeFileAtomic(path, append(b, '\n'))
-}
-
-func writeFileAtomic(path string, b []byte) error {
-	tmp := path + ".tmp"
-	f, err := os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o644)
-	if err != nil {
-		return err
-	}
-	_, err = f.Write(b)
-	if err == nil {
-		err = f.Sync()
-	}
-	if cerr := f.Close(); err == nil {
-		err = cerr
-	}
-	if err != nil {
-		os.Remove(tmp)
-		return err
-	}
-	return os.Rename(tmp, path)
+	return filecommit.WriteFile(path, append(b, '\n'), 0644)
 }
 
 func (l *Library) writeCourseJSON(c store.Course) error {
@@ -457,7 +438,7 @@ func (l *Library) SaveNote(ctx context.Context, n store.Note) (store.Note, error
 	}
 	fm := fmt.Sprintf("---\nschema: coursive/note@1\nid: %s\ntitle: %q\ncourse_id: %q\nlecture_id: %q\nsource: %s\nupdated_at: %s\n---\n\n",
 		n.ID, n.Title, n.CourseID, n.LectureID, orDefault(n.Source, "user"), time.Now().Format(time.RFC3339))
-	if err := writeStudyBytes(root, n.Path, []byte(fm+strings.TrimLeft(n.Body, "\n"))); err != nil {
+	if err := filecommit.PrivateBytes(root, n.Path, []byte(fm+strings.TrimLeft(n.Body, "\n"))); err != nil {
 		return n, err
 	}
 	if oldPath != "" && oldPath != n.Path && validNoteDir(root, path.Dir(oldPath), false) {

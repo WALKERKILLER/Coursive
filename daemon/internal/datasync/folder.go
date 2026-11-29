@@ -22,6 +22,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/walkerkiller/coursive/daemon/internal/filecommit"
 )
 
 const folderFormat = "coursive-folder"
@@ -126,28 +128,7 @@ func (f *folderStorage) put(ctx context.Context, p string, r io.Reader) error {
 		if e := f.root.MkdirAll(filepath.FromSlash(path.Dir(p)), 0700); e != nil {
 			return e
 		}
-		nonce := make([]byte, 8)
-		rand.Read(nonce)
-		tmp := p + "." + hex.EncodeToString(nonce) + ".tmp"
-		file, e := f.root.OpenFile(filepath.FromSlash(tmp), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
-		if e != nil {
-			return e
-		}
-		defer f.root.Remove(filepath.FromSlash(tmp))
-		_, e = io.Copy(file, r)
-		if e == nil {
-			e = file.Sync()
-		}
-		ce := file.Close()
-		if e == nil {
-			e = ce
-		}
-		if e != nil {
-			return e
-		}
-		// A rename failure must preserve the existing target. Removing it and
-		// retrying can turn a permission/provider failure into data loss.
-		return f.root.Rename(filepath.FromSlash(tmp), filepath.FromSlash(p))
+		return filecommit.Replace(f.root, filepath.FromSlash(p), r, 0600)
 	}
 	if f.dav != nil {
 		if e := f.dav.MkdirAll(ctx, parent(p)); e != nil {

@@ -4,12 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-
-	"github.com/walkerkiller/coursive/daemon/internal/canvasfiles"
 	"io"
 	"os"
 	"regexp"
 	"strings"
+
+	"github.com/walkerkiller/coursive/daemon/internal/canvasfiles"
+	"github.com/walkerkiller/coursive/daemon/internal/filecommit"
 )
 
 // Notebook requests carry their scope through context resolution and media jobs.
@@ -99,7 +100,7 @@ func (l *Library) CreateNotebook(ctx context.Context, title, courseID string) (N
 	if err != nil {
 		return n, err
 	}
-	return n, writeStudyBytes(r, dir+"/notebook.json", meta)
+	return n, filecommit.PrivateBytes(r, dir+"/notebook.json", meta)
 }
 
 func (l *Library) Notebooks(courseID string) ([]Notebook, error) {

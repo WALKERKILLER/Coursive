@@ -9,6 +9,8 @@ import (
 	"path"
 	"regexp"
 	"strings"
+
+	"github.com/walkerkiller/coursive/daemon/internal/filecommit"
 )
 
 // Conversation history is independent of layout undo; deleting a card retains its recoverable sidecar.
@@ -362,7 +364,7 @@ func (l *Library) StudyConversation(ctx context.Context, lecture, id string, nex
 		if original, err := root.ReadFile(name); err == nil {
 			backup := dir + "/study-conversations/" + id + ".pre-v2.json"
 			if _, err = root.Lstat(backup); os.IsNotExist(err) {
-				if e = writeStudyBytes(root, backup, original); e != nil {
+				if e = filecommit.PrivateBytes(root, backup, original); e != nil {
 					return old, e
 				}
 			} else if err != nil {
@@ -380,7 +382,7 @@ func (l *Library) StudyConversation(ctx context.Context, lecture, id string, nex
 	if len(b) > 4<<20 {
 		return old, ErrStudyLimit
 	}
-	if e = writeStudyBytes(root, name, b); e != nil {
+	if e = filecommit.PrivateBytes(root, name, b); e != nil {
 		return old, e
 	}
 	return *next, nil

@@ -17,6 +17,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/walkerkiller/coursive/daemon/internal/canvasfiles"
+	"github.com/walkerkiller/coursive/daemon/internal/filecommit"
 	"github.com/walkerkiller/coursive/daemon/internal/pluginfabric"
 )
 
@@ -229,7 +230,7 @@ func seedStudyManifest(root *os.Root, rel, schema string, record any, extra map[
 	if e != nil {
 		return e
 	}
-	return writeStudyBytes(root, rel, b)
+	return filecommit.PrivateBytes(root, rel, b)
 }
 func readStudy(root *os.Root, dir string) (StudyDocument, error) {
 	board, err := root.OpenRoot(dir)
@@ -543,26 +544,6 @@ func (l *Library) saveStudyDecision(ctx context.Context, r *os.Root, dir, id str
 	return d, nil
 }
 
-func writeStudyBytes(r *os.Root, rel string, b []byte) error {
-	tmp := rel + "." + studyID() + ".tmp"
-	f, e := r.OpenFile(tmp, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
-	if e != nil {
-		return e
-	}
-	defer r.Remove(tmp)
-	_, e = f.Write(b)
-	if e == nil {
-		e = f.Sync()
-	}
-	if c := f.Close(); e == nil {
-		e = c
-	}
-	if e != nil {
-		return e
-	}
-	return r.Rename(tmp, rel)
-}
-
 type StudyImport struct {
 	Objects []StudyObject `json:"objects"`
 }
@@ -776,7 +757,7 @@ func (l *Library) importStudyAsset(ctx context.Context, id, name string, reader 
 				return out, err
 			}
 			card.Path = studyPDFCacheDir(dir, dest+"/source"+ext) + "/" + card.Path
-			if err = writeStudyBytes(r, card.Path, b); err != nil {
+			if err = filecommit.PrivateBytes(r, card.Path, b); err != nil {
 				return out, err
 			}
 		} else if out.Objects[i].Path != "" {

@@ -5,12 +5,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/walkerkiller/coursive/daemon/internal/datasync"
-	"github.com/walkerkiller/coursive/daemon/internal/store"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/walkerkiller/coursive/daemon/internal/datasync"
+	"github.com/walkerkiller/coursive/daemon/internal/filecommit"
+	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
 
 type coursePortableState struct {
@@ -156,20 +158,5 @@ func writeFolderIndex(dest string, value any) error {
 	if err := os.MkdirAll(filepath.Dir(dest), 0700); err != nil {
 		return err
 	}
-	f, err := os.CreateTemp(filepath.Dir(dest), ".folder-index-*")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(f.Name())
-	_, err = f.Write(b)
-	if err == nil {
-		err = f.Sync()
-	}
-	if closeErr := f.Close(); err == nil {
-		err = closeErr
-	}
-	if err != nil {
-		return err
-	}
-	return os.Rename(f.Name(), dest)
+	return filecommit.WriteFile(dest, b, 0600)
 }

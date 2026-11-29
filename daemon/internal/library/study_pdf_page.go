@@ -18,6 +18,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf16"
+
+	"github.com/walkerkiller/coursive/daemon/internal/filecommit"
 )
 
 type StudyTextBox struct {
@@ -251,14 +253,14 @@ func (l *Library) canvasPDFPage(ctx context.Context, id, source string, page int
 	out.File = dir + "/" + out.File
 	l.studyMu.Lock()
 	defer l.studyMu.Unlock()
-	if e = writeStudyBytes(root, out.File, image); e != nil {
+	if e = filecommit.PrivateBytes(root, out.File, image); e != nil {
 		return out, e
 	}
 	b, e := json.Marshal(out)
 	if e != nil {
 		return out, e
 	}
-	e = writeStudyBytes(root, cached, b)
+	e = filecommit.PrivateBytes(root, cached, b)
 	// Keep the current saved page and at most 32 recent page images in this document's cache.
 	entries, _ := fs.ReadDir(root.FS(), dir)
 	type cachedPage struct {

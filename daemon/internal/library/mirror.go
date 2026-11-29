@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+
+	"github.com/walkerkiller/coursive/daemon/internal/filecommit"
 )
 
 // Mirrored writes change the index and a JSON file in the library together
@@ -111,7 +113,7 @@ func (m *mirrorTx) replaceRooted(root *os.Root, rel string, before, after []byte
 	if err := m.record(journalEntry{Path: rel, Existed: before != nil, Old: before, Rooted: true}); err != nil {
 		return err
 	}
-	return writeStudyBytes(root, rel, after)
+	return filecommit.PrivateBytes(root, rel, after)
 }
 
 func (m *mirrorTx) change(path string, b []byte, remove bool) (func(), error) {
@@ -126,7 +128,7 @@ func (m *mirrorTx) change(path string, b []byte, remove bool) (func(), error) {
 		if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return nil, err
 		}
-	} else if err := writeFileAtomic(path, b); err != nil {
+	} else if err := filecommit.WriteFile(path, b, 0644); err != nil {
 		return nil, err
 	}
 	return func() {}, nil
@@ -141,7 +143,7 @@ func (m *mirrorTx) save() error {
 	if err != nil {
 		return err
 	}
-	if err := writeFileAtomic(m.l.journalPath(m.j.Token), b); err != nil {
+	if err := filecommit.WriteFile(m.l.journalPath(m.j.Token), b, 0644); err != nil {
 		return err
 	}
 	return syncDir(dir)
@@ -209,7 +211,7 @@ func (l *Library) restoreEntry(e journalEntry) error {
 			return fmt.Errorf("%w: ambiguous move %q to %q", ErrStudyConflict, e.Path, e.MoveTo)
 		}
 		if e.Existed {
-			return writeStudyBytes(root, e.Path, e.Old)
+			return filecommit.PrivateBytes(root, e.Path, e.Old)
 		}
 		if err := root.Remove(e.Path); !os.IsNotExist(err) {
 			return err
@@ -223,7 +225,7 @@ func (l *Library) restoreEntry(e journalEntry) error {
 		}
 		return nil
 	}
-	return writeFileAtomic(p, e.Old)
+	return filecommit.WriteFile(p, e.Old, 0644)
 }
 
 func (l *Library) dropJournal(ctx context.Context, token string) {

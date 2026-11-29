@@ -9,6 +9,8 @@ import (
 	"os"
 	"strings"
 	"time"
+
+	"github.com/walkerkiller/coursive/daemon/internal/filecommit"
 )
 
 // ReadingPosition describes the first visible paragraph, independent of its layout.
@@ -101,7 +103,7 @@ func (l *Library) StudyReadingPosition(ctx context.Context, board, material, dev
 	}
 	b, err := json.Marshal(p)
 	if err == nil {
-		err = writeStudyBytes(root, dir+"/"+device+".json", b)
+		err = filecommit.PrivateBytes(root, dir+"/"+device+".json", b)
 	}
 	return &p, err
 }
