@@ -112,9 +112,22 @@ func (m *mirrorTx) move(root *os.Root, from, to string) error {
 }
 
 func (m *mirrorTx) replaceRooted(root *os.Root, rel string, before, after []byte) error {
-	hash := materialHash(after)
+	current, err := mirrorFileBytes(root, rel)
+	if err != nil {
+		return err
+	}
+	if (current == nil) != (before == nil) || !bytes.Equal(current, before) {
+		return fmt.Errorf("%w: file changed at %q", ErrStudyConflict, rel)
+	}
+	hash := ""
+	if after != nil {
+		hash = materialHash(after)
+	}
 	if err := m.record(journalEntry{Path: rel, Existed: before != nil, Old: before, Rooted: true, AfterHash: &hash}); err != nil {
 		return err
+	}
+	if after == nil {
+		return root.Remove(rel)
 	}
 	return filecommit.PrivateBytes(root, rel, after)
 }

@@ -1,0 +1,230 @@
+package library
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path"
+	"strings"
+	"time"
+
+	"github.com/walkerkiller/coursive/daemon/internal/store"
+)
+
+// SaveNote writes notes/<title>-<id>.md with YAML front matter and indexes it.
+func (l *Library) SaveNote(ctx context.Context, n store.Note) (store.Note, error) {
+	l.mirrorMu.Lock()
+	defer l.mirrorMu.Unlock()
+	if n.ID != "" && !validStudyID(n.ID) {
+		return n, ErrStudyInvalid
+	}
+	root, err := os.OpenRoot(l.Root)
+	if err != nil {
+		return n, err
+	}
+	defer root.Close()
+	if err := l.recoverMirrors(ctx); err != nil {
+		return n, err
+	}
+	var old store.Note
+	if n.ID == "" {
+		n.ID = NewID()
+	} else {
+		old, err = l.Store.Note(ctx, n.ID)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return n, err
+		}
+		if (n.CreateOnly && err == nil) || (n.BaseBody != nil && errors.Is(err, sql.ErrNoRows)) {
+			return n, ErrStudyConflict
+		}
+	}
+	var original []byte
+	if old.Path != "" {
+		original, err = indexedNoteBytes(root, old.Path)
+		if err != nil {
+			return n, err
+		}
+	}
+	if n.BaseBody != nil && old.ID != "" {
+		current, ok := parseNoteText(string(original))
+		if !ok || current.ID != n.ID || current.Body != noteBody(*n.BaseBody) || (n.CourseID != "" && old.CourseID != n.CourseID) || old.LectureID != n.LectureID {
+			return n, ErrStudyConflict
+		}
+		n.Pinned = old.Pinned
+	}
+	if strings.TrimSpace(n.Title) == "" {
+		n.Title = "未命名笔记"
+	}
+	var dir string
+	switch {
+	case n.LectureID != "":
+		c, _, d, err := l.EnsureLecture(ctx, n.LectureID)
+		if err != nil {
+			return n, err
+		}
+		dir, n.CourseID = d+"/notes", c.ID
+	case n.CourseID != "":
+		c, err := l.Store.Course(ctx, n.CourseID)
+		if err != nil {
+			return n, err
+		}
+		if c.Dir == "" {
+			c.Dir, err = l.EnsureCourse(ctx, n.CourseID)
+			if err != nil {
+				return n, err
+			}
+		}
+		dir = c.Dir + "/notes"
+	default:
+		dir = "notes"
+	}
+	n.Path = dir + "/" + Sanitize(n.Title, "笔记") + "-" + n.ID + ".md"
+	if !isNotePath(n.Path) {
+		return n, ErrStudyInvalid
+	}
+	if err := checkedLibraryDir(root, dir, true); err != nil {
+		return n, err
+	}
+	var before []byte
+	if old.Path == n.Path {
+		before = original
+	}
+	fm := fmt.Sprintf("---\nschema: coursive/note@1\nid: %s\ntitle: %q\ncourse_id: %q\nlecture_id: %q\nsource: %s\nupdated_at: %s\n---\n\n",
+		n.ID, n.Title, n.CourseID, n.LectureID, orDefault(n.Source, "user"), time.Now().Format(time.RFC3339))
+	n.Body = noteBody(n.Body)
+	m := l.beginMirror()
+	err = l.Store.PutNoteMirrored(ctx, m.token(), n, func() error {
+		if err := m.replaceRooted(root, n.Path, before, []byte(fm+n.Body)); err != nil {
+			return err
+		}
+		if original != nil && old.Path != n.Path {
+			return m.replaceRooted(root, old.Path, original, nil)
+		}
+		return nil
+	})
+	m.finish(context.WithoutCancel(ctx), err)
+	if err != nil {
+		return n, err
+	}
+	if n.LectureID != "" {
+		l.WriteLectureJSON(ctx, n.LectureID)
+	}
+	return l.Store.Note(ctx, n.ID)
+}
+
+func (l *Library) DeleteNote(ctx context.Context, id string) error {
+	l.mirrorMu.Lock()
+	defer l.mirrorMu.Unlock()
+	if err := l.recoverMirrors(ctx); err != nil {
+		return err
+	}
+	n, err := l.Store.Note(ctx, id)
+	if err != nil {
+		return err
+	}
+	root, err := os.OpenRoot(l.Root)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	var before []byte
+	if n.Path != "" {
+		before, err = indexedNoteBytes(root, n.Path)
+		if err != nil {
+			return err
+		}
+	}
+	if before == nil {
+		err = l.Store.DeleteNote(ctx, id)
+	} else {
+		m := l.beginMirror()
+		err = l.Store.DeleteNoteMirrored(ctx, m.token(), id, func() error {
+			return m.replaceRooted(root, n.Path, before, nil)
+		})
+		m.finish(context.WithoutCancel(ctx), err)
+	}
+	if err != nil {
+		return err
+	}
+	if n.LectureID != "" {
+		l.WriteLectureJSON(ctx, n.LectureID)
+	}
+	return nil
+}
+
+// Reindex accepts nested Markdown under notes/ and direct files of course notes directories.
+func indexedNoteBytes(root *os.Root, rel string) ([]byte, error) {
+	if !isNotePath(rel) {
+		return nil, ErrStudyInvalid
+	}
+	if err := checkedLibraryDir(root, path.Dir(rel), false); err != nil {
+		if os.IsNotExist(err) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return mirrorFileBytes(root, rel)
+}
+
+func isNotePath(rel string) bool {
+	dir := path.Dir(rel)
+	return path.Clean(rel) == rel && !strings.Contains(rel, "\\") && strings.HasSuffix(rel, ".md") &&
+		(strings.HasPrefix(rel, "notes/") || strings.HasPrefix(dir, "courses/") && path.Base(dir) == "notes")
+}
+
+// Blank LF lines after the front matter separate it from the indexed body.
+func noteBody(text string) string { return strings.TrimLeft(text, "\n") }
+
+func parseNote(p string) (store.Note, bool) {
+	b, err := os.ReadFile(p)
+	if err != nil {
+		return store.Note{}, false
+	}
+	return parseNoteText(string(b))
+}
+
+func parseNoteText(s string) (store.Note, bool) {
+	if !strings.HasPrefix(s, "---\n") {
+		return store.Note{}, false
+	}
+	end := strings.Index(s[4:], "\n---")
+	if end < 0 {
+		return store.Note{}, false
+	}
+	n := store.Note{Body: noteBody(s[4+end+4:])}
+	for _, ln := range strings.Split(s[4:4+end], "\n") {
+		k, v, ok := strings.Cut(ln, ":")
+		if !ok {
+			continue
+		}
+		v = strings.TrimSpace(v)
+		if uq, err := unquote(v); err == nil {
+			v = uq
+		}
+		switch strings.TrimSpace(k) {
+		case "id":
+			n.ID = v
+		case "title":
+			n.Title = v
+		case "course_id":
+			n.CourseID = v
+		case "lecture_id":
+			n.LectureID = v
+		case "source":
+			n.Source = v
+		}
+	}
+	return n, n.ID != ""
+}
+
+func unquote(s string) (string, error) {
+	if len(s) >= 2 && s[0] == '"' {
+		var out string
+		err := json.Unmarshal([]byte(s), &out)
+		return out, err
+	}
+	return s, errors.New("not quoted")
+}

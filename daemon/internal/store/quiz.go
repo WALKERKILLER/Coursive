@@ -208,33 +208,6 @@ func CheckAttempt(q Quiz, a QuizAttempt) error {
 // how to undo the write if the transaction then fails to commit.
 type Mirror func(q Quiz, attempts []QuizAttempt) (undo func(), err error)
 
-// mirrored runs change in a transaction, records token (see
-// MirrorCommitted) and then mirror; a mirror failure rolls the change back,
-// and a commit failure calls the mirror's undo, so the index and the file
-// copy agree whatever fails.
-func (s *Store) mirrored(ctx context.Context, token string, change func(tx *sql.Tx) error, mirror func(tx *sql.Tx) (func(), error)) error {
-	tx, err := s.DB.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	if err := change(tx); err != nil {
-		return err
-	}
-	if err := markMirrorCommit(ctx, tx, token); err != nil {
-		return err
-	}
-	undo, err := mirror(tx)
-	if err != nil {
-		return err
-	}
-	if err := commitTx(tx); err != nil {
-		undo()
-		return err
-	}
-	return nil
-}
-
 // PutQuizMirrored stores a new set and writes its file copy; a library
 // already holding MaxQuizzes sets refuses it.
 func (s *Store) PutQuizMirrored(ctx context.Context, token string, q Quiz, mirror Mirror) error {

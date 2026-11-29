@@ -569,11 +569,19 @@ type Note struct {
 }
 
 func (s *Store) PutNote(ctx context.Context, n Note) error {
+	return putNote(ctx, s.DB, n)
+}
+
+func (s *Store) PutNoteMirrored(ctx context.Context, token string, n Note, write func() error) error {
+	return s.mirrorFiles(ctx, token, func(tx *sql.Tx) error { return putNote(ctx, tx, n) }, write)
+}
+
+func putNote(ctx context.Context, q querier, n Note) error {
 	if n.Source == "" {
 		n.Source = "user"
 	}
 	t := now()
-	_, err := s.DB.ExecContext(ctx, `INSERT INTO notes(id,course_id,lecture_id,title,body,source,pinned,path,created_at,updated_at)
+	_, err := q.ExecContext(ctx, `INSERT INTO notes(id,course_id,lecture_id,title,body,source,pinned,path,created_at,updated_at)
  VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET course_id=excluded.course_id,lecture_id=excluded.lecture_id,title=excluded.title,
  body=excluded.body,pinned=excluded.pinned,path=excluded.path,updated_at=excluded.updated_at`,
 		n.ID, n.CourseID, n.LectureID, n.Title, n.Body, n.Source, n.Pinned, n.Path, t, t)
@@ -606,7 +614,15 @@ func (s *Store) Note(ctx context.Context, id string) (Note, error) {
 }
 
 func (s *Store) DeleteNote(ctx context.Context, id string) error {
-	_, err := s.DB.ExecContext(ctx, `DELETE FROM notes WHERE id=?`, id)
+	return deleteNote(ctx, s.DB, id)
+}
+
+func (s *Store) DeleteNoteMirrored(ctx context.Context, token, id string, remove func() error) error {
+	return s.mirrorFiles(ctx, token, func(tx *sql.Tx) error { return deleteNote(ctx, tx, id) }, remove)
+}
+
+func deleteNote(ctx context.Context, q querier, id string) error {
+	_, err := q.ExecContext(ctx, `DELETE FROM notes WHERE id=?`, id)
 	return err
 }
 

@@ -5,14 +5,11 @@ package library
 import (
 	"context"
 	"crypto/rand"
-	"database/sql"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"log"
 	"os"
-	"path"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -346,131 +343,10 @@ func punct(s string) string {
 	return "，"
 }
 
-// ---- notes ----
-
 func NewID() string {
 	var b [6]byte
 	rand.Read(b[:])
 	return time.Now().Format("20060102") + "-" + hex.EncodeToString(b[:])
-}
-
-// SaveNote writes notes/<title>-<id>.md with YAML front matter and indexes it.
-func (l *Library) SaveNote(ctx context.Context, n store.Note) (store.Note, error) {
-	l.mirrorMu.Lock()
-	defer l.mirrorMu.Unlock()
-	if n.ID != "" && !validStudyID(n.ID) {
-		return n, ErrStudyInvalid
-	}
-	root, err := os.OpenRoot(l.Root)
-	if err != nil {
-		return n, err
-	}
-	defer root.Close()
-	if n.CreateOnly && n.ID != "" {
-		if _, err := l.Store.Note(ctx, n.ID); err == nil {
-			return n, ErrStudyConflict
-		} else if !errors.Is(err, sql.ErrNoRows) {
-			return n, err
-		}
-	}
-	if n.ID != "" && n.BaseBody != nil {
-		old, err := l.Store.Note(ctx, n.ID)
-		if err != nil {
-			return n, ErrStudyConflict
-		}
-		if !validNoteDir(root, path.Dir(old.Path), false) {
-			return n, ErrStudyInvalid
-		}
-		info, err := root.Lstat(old.Path)
-		if err != nil || !info.Mode().IsRegular() {
-			return n, ErrStudyConflict
-		}
-		current, ok := parseNote(l.Abs(old.Path))
-		if !ok || current.Body != noteBody(*n.BaseBody) || (n.CourseID != "" && old.CourseID != n.CourseID) || old.LectureID != n.LectureID {
-			return n, ErrStudyConflict
-		}
-		n.Pinned = old.Pinned
-	}
-
-	if n.ID == "" {
-		n.ID = NewID()
-	}
-	if strings.TrimSpace(n.Title) == "" {
-		n.Title = "未命名笔记"
-	}
-	var dir string
-	switch {
-	case n.LectureID != "":
-		c, _, d, err := l.EnsureLecture(ctx, n.LectureID)
-		if err != nil {
-			return n, err
-		}
-		dir, n.CourseID = d+"/notes", c.ID
-	case n.CourseID != "":
-		c, err := l.Store.Course(ctx, n.CourseID)
-		if err != nil {
-			return n, err
-		}
-		if c.Dir == "" {
-			c.Dir = l.unique("courses/"+l.courseDirName(c), c.ID, "course.json")
-			l.Store.SetCourseDir(ctx, c.ID, c.Dir)
-			os.MkdirAll(l.Abs(c.Dir), 0o755)
-			l.writeCourseJSON(c)
-		}
-		dir = c.Dir + "/notes"
-	default:
-		dir = "notes"
-	}
-	oldPath := ""
-	if old, err := l.Store.Note(ctx, n.ID); err == nil {
-		oldPath = old.Path
-	}
-	n.Path = dir + "/" + Sanitize(n.Title, "笔记") + "-" + n.ID + ".md"
-	if !validNoteDir(root, dir, true) {
-		return n, ErrStudyInvalid
-	}
-	if info, err := root.Lstat(n.Path); err == nil {
-		if !info.Mode().IsRegular() || n.CreateOnly || oldPath != n.Path {
-			return n, ErrStudyConflict
-		}
-	} else if !os.IsNotExist(err) {
-		return n, err
-	}
-	fm := fmt.Sprintf("---\nschema: coursive/note@1\nid: %s\ntitle: %q\ncourse_id: %q\nlecture_id: %q\nsource: %s\nupdated_at: %s\n---\n\n",
-		n.ID, n.Title, n.CourseID, n.LectureID, orDefault(n.Source, "user"), time.Now().Format(time.RFC3339))
-	n.Body = noteBody(n.Body)
-	if err := filecommit.PrivateBytes(root, n.Path, []byte(fm+n.Body)); err != nil {
-		return n, err
-	}
-	if oldPath != "" && oldPath != n.Path && validNoteDir(root, path.Dir(oldPath), false) {
-		root.Remove(oldPath)
-	}
-	if err := l.Store.PutNote(ctx, n); err != nil {
-		return n, err
-	}
-	if n.LectureID != "" {
-		l.WriteLectureJSON(ctx, n.LectureID)
-	}
-	return l.Store.Note(ctx, n.ID)
-}
-
-func (l *Library) DeleteNote(ctx context.Context, id string) error {
-	l.mirrorMu.Lock()
-	defer l.mirrorMu.Unlock()
-	n, err := l.Store.Note(ctx, id)
-	if err != nil {
-		return err
-	}
-	if n.Path != "" {
-		os.Remove(l.Abs(n.Path))
-	}
-	if err := l.Store.DeleteNote(ctx, id); err != nil {
-		return err
-	}
-	if n.LectureID != "" {
-		l.WriteLectureJSON(ctx, n.LectureID)
-	}
-	return nil
 }
 
 func orDefault(s, d string) string {
@@ -612,57 +488,6 @@ func (l *Library) RepairTranscripts(ctx context.Context) (int, error) {
 		}
 	}
 	return n, nil
-}
-
-// Blank LF lines after the front matter separate it from the indexed body.
-func noteBody(text string) string { return strings.TrimLeft(text, "\n") }
-
-func parseNote(p string) (store.Note, bool) {
-	b, err := os.ReadFile(p)
-	if err != nil {
-		return store.Note{}, false
-	}
-	s := string(b)
-	if !strings.HasPrefix(s, "---\n") {
-		return store.Note{}, false
-	}
-	end := strings.Index(s[4:], "\n---")
-	if end < 0 {
-		return store.Note{}, false
-	}
-	n := store.Note{Body: noteBody(s[4+end+4:])}
-	for _, ln := range strings.Split(s[4:4+end], "\n") {
-		k, v, ok := strings.Cut(ln, ":")
-		if !ok {
-			continue
-		}
-		v = strings.TrimSpace(v)
-		if uq, err := unquote(v); err == nil {
-			v = uq
-		}
-		switch strings.TrimSpace(k) {
-		case "id":
-			n.ID = v
-		case "title":
-			n.Title = v
-		case "course_id":
-			n.CourseID = v
-		case "lecture_id":
-			n.LectureID = v
-		case "source":
-			n.Source = v
-		}
-	}
-	return n, n.ID != ""
-}
-
-func unquote(s string) (string, error) {
-	if len(s) >= 2 && s[0] == '"' {
-		var out string
-		err := json.Unmarshal([]byte(s), &out)
-		return out, err
-	}
-	return s, errors.New("not quoted")
 }
 
 // ---- export ----
@@ -839,18 +664,4 @@ func SortedKinds(k []string) []string {
 	order := map[string]int{"video": 0, "slides": 1, "courseware": 2, "transcript": 3, "audio": 4, "material": 5}
 	sort.Slice(k, func(i, j int) bool { return order[k[i]] < order[k[j]] })
 	return k
-}
-
-func validNoteDir(root *os.Root, dir string, create bool) bool {
-	if dir == "notes" {
-		info, err := root.Lstat(dir)
-		if create && os.IsNotExist(err) {
-			err = root.Mkdir(dir, 0o700)
-			if err == nil {
-				info, err = root.Lstat(dir)
-			}
-		}
-		return err == nil && info.IsDir()
-	}
-	return strings.HasSuffix(dir, "/notes") && checkedStudyDir(root, dir, create) == nil
 }

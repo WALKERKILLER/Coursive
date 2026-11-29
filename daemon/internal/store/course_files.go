@@ -15,7 +15,7 @@ type CourseNoteChange struct {
 }
 
 func (s *Store) CommitCourseFiles(ctx context.Context, token string, assets []CourseAssetChange, notes []CourseNoteChange, write func() error) error {
-	return s.mirrored(ctx, token, func(tx *sql.Tx) error {
+	return s.mirrorFiles(ctx, token, func(tx *sql.Tx) error {
 		for _, c := range assets {
 			if a := c.Before; a != nil {
 				if _, err := tx.ExecContext(ctx, `DELETE FROM assets WHERE lecture_id=? AND kind=? AND path=?`, a.LectureID, a.Kind, a.Path); err != nil {
@@ -40,9 +40,7 @@ func (s *Store) CommitCourseFiles(ctx context.Context, token string, assets []Co
 			}
 		}
 		return nil
-	}, func(*sql.Tx) (func(), error) {
-		return func() {}, write()
-	})
+	}, write)
 }
 
 func (s *Store) CoursewareAlias(ctx context.Context, previous string) (Asset, error) {
