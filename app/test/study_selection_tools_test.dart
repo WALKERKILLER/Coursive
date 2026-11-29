@@ -1,7 +1,6 @@
 import 'package:coursive/l10n/l10n.dart';
 
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -9,73 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:coursive/features/study_canvas/study_document.dart';
 import 'support/study_canvas.dart' as fixture;
-
-class ToolsApi extends fixture.FixtureApi {
-  ToolsApi(super.doc);
-  Uint8List? uploaded;
-  int starts = 0;
-  @override
-  Future<dynamic> importStudyAsset(
-    String id,
-    String name,
-    Stream<List<int>> data,
-    int length,
-  ) async {
-    final b = BytesBuilder();
-    await for (final c in data) {
-      b.add(c);
-    }
-    uploaded = b.toBytes();
-    return {
-      'objects': [
-        StudyCard(
-          id: 'capture',
-          type: 'image',
-          layer: 'main',
-          rect: const Rect.fromLTWH(0, 0, 320, 240),
-        ).json(),
-      ],
-    };
-  }
-
-  @override
-  Future<dynamic> studyContext(String id, Map<String, dynamic> q) async => {
-    'sources': [
-      for (final key in q['objects'] as List? ?? [])
-        {
-          'anchor': {
-            'id': 'object-$key',
-            'kind': 'text',
-            'object_id': key,
-            'page': 3,
-          },
-        },
-      if (((q['selection'] as Map?)?['stroke_ids'] as List? ?? []).isNotEmpty)
-        {
-          'anchor': {
-            'id': 'selected-ink',
-            'kind': 'ink',
-            'object_id': '',
-            'stroke_ids': q['selection']['stroke_ids'],
-          },
-        },
-    ],
-  };
-  @override
-  Future<dynamic> startCanvasRun(Map<String, dynamic> v) async {
-    starts++;
-    request = v;
-    return {'id': 'recognition'};
-  }
-
-  @override
-  Future<dynamic> canvasRun(String id) async => {
-    'state': 'done',
-    'answer': 'Recognized writing',
-  };
-  @override
-  Future<dynamic> cancelCanvasRun(String id) async => {'state': 'cancelled'};
-}
+import 'support/study_selection.dart' show ToolsApi, settleAsync;
 
 StudyDocument doc() => StudyDocument()
   ..camera = Offset.zero
@@ -121,16 +54,6 @@ Future<void> menu(WidgetTester t, String text) async {
   await t.pumpAndSettle();
   await t.tap(find.text(text).last);
   await t.pump();
-}
-
-Future<void> settleAsync(WidgetTester t) async {
-  await t.runAsync(() async {
-    for (var i = 0; i < 35; i++) {
-      await t.pump();
-      await Future<void>.delayed(const Duration(milliseconds: 10));
-    }
-  });
-  await t.pumpAndSettle();
 }
 
 void main() {

@@ -7,7 +7,7 @@ import 'package:coursive/features/study_canvas/study_canvas.dart';
 import 'package:coursive/features/study_canvas/study_document.dart';
 import 'package:coursive/widgets/coursive_markdown.dart';
 import 'support/study_canvas.dart' as fixture;
-import 'study_handwriting_test.dart' show sheet, close;
+import 'support/study_ink.dart' show sheet;
 
 void main() {
   test('append to the existing ink path and rebuild at a different zoom', () {
@@ -88,7 +88,7 @@ void main() {
       await t.pumpAndSettle();
       expect(sc.position.pixels, greaterThan(0));
       expect(key.currentState!.document!.camera, before);
-      await close(t);
+      await fixture.close(t);
     },
   );
 }

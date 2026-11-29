@@ -9,8 +9,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:coursive/features/study_canvas/study_document.dart';
 import 'package:coursive/features/study_canvas/study_shape.dart';
 import 'support/study_canvas.dart' as fixture;
-import 'study_pdf_column_test.dart' as pdf;
-import 'study_handwriting_test.dart' show close, saveReviewImage;
+import 'support/study_pdf.dart' as pdf;
+import 'support/study_ink.dart' show saveReviewImage;
 
 List<Offset> polygon(List<Offset> corners) => [
   for (var edge = 0; edge < corners.length; edge++)
@@ -299,7 +299,7 @@ void main() {
     expect(jsonEncode(d.strokes.map((s) => s.json()).toList()), isNot(saved));
     d.undo();
     expect(d.strokes, isEmpty);
-    await close(t);
+    await fixture.close(t);
   });
 
   testWidgets(
@@ -349,7 +349,7 @@ void main() {
       );
       d.undo();
       expect(d.strokes, isEmpty);
-      await close(t);
+      await fixture.close(t);
     },
   );
 
@@ -378,7 +378,7 @@ void main() {
       await t.pump(const Duration(milliseconds: 750));
       await lift(t, ellipse().last, cancel: true);
       expect(jsonEncode(key.currentState!.document!.json()), before);
-      await close(t);
+      await fixture.close(t);
     },
   );
 
@@ -399,7 +399,7 @@ void main() {
       await t.tap(find.byKey(const ValueKey('study-shape-assist')));
       await t.pumpAndSettle();
       await t.tap(find.byTooltip('关闭设置'));
-      await close(t);
+      await fixture.close(t);
       final key = await fixture.open(t, api, resetPreferences: false);
       await t.tap(find.byKey(const ValueKey('study-tool-pen')));
       await t.pumpAndSettle();
@@ -410,7 +410,7 @@ void main() {
         key.currentState!.document!.strokes.first.points.length,
         greaterThan(2),
       );
-      await close(t);
+      await fixture.close(t);
     },
   );
 }

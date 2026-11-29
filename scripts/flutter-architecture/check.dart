@@ -7,13 +7,42 @@ import 'package:analyzer/dart/ast/ast.dart';
 import 'package:collection/collection.dart';
 import 'package:path/path.dart' as p;
 
+Iterable<File> dartFiles(Directory root) => root
+    .listSync(recursive: true, followLinks: false)
+    .whereType<File>()
+    .where((file) => file.path.endsWith('.dart'));
+
+Iterable<Directive> directivesIn(File file) => parseString(
+  content: file.readAsStringSync(),
+  path: file.path,
+).unit.directives;
+
+Iterable<StringLiteral> dependencyUris(NamespaceDirective directive) => [
+  directive.uri,
+  for (final configuration in directive.configurations) configuration.uri,
+];
+
+Iterable<String> testSuiteImports(Directory root) sync* {
+  for (final file in dartFiles(root)) {
+    for (final directive in directivesIn(
+      file,
+    ).whereType<NamespaceDirective>()) {
+      for (final target in dependencyUris(directive)) {
+        final uri = Uri.parse(target.stringValue!);
+        if ((!uri.hasScheme || uri.scheme == 'file') &&
+            uri.path.endsWith('_test.dart')) {
+          yield '${p.normalize(file.path)} -> ${target.stringValue}';
+        }
+      }
+    }
+  }
+}
+
 Map<String, Set<String>> libraryGraph(Directory root) {
   final imports = <String, Set<String>>{};
   final owners = <String, String>{};
 
-  for (final file
-      in root.listSync(recursive: true, followLinks: false).whereType<File>()) {
-    if (!file.path.endsWith('.dart')) continue;
+  for (final file in dartFiles(root)) {
     final name = p.posix.joinAll(
       p.split(p.relative(file.path, from: root.path)),
     );
@@ -27,11 +56,7 @@ Map<String, Set<String>> libraryGraph(Directory root) {
       return Uri(path: name).resolveUri(uri).path;
     }
 
-    final unit = parseString(
-      content: file.readAsStringSync(),
-      path: file.path,
-    ).unit;
-    for (final directive in unit.directives) {
+    for (final directive in directivesIn(file)) {
       if (directive is PartDirective) {
         final part = local(directive.uri);
         if (part == null || owners.containsKey(part)) {
@@ -39,10 +64,7 @@ Map<String, Set<String>> libraryGraph(Directory root) {
         }
         owners[part] = name;
       } else if (directive is NamespaceDirective) {
-        for (final uri in [
-          directive.uri,
-          for (final c in directive.configurations) c.uri,
-        ]) {
+        for (final uri in dependencyUris(directive)) {
           final target = local(uri);
           if (target != null) targets.add(target);
         }
@@ -109,17 +131,28 @@ void main(List<String> args) {
   final actual = cycles.toSet();
   final added = actual.difference(baseline);
   final removed = baseline.difference(actual);
-  if (added.isNotEmpty || removed.isNotEmpty) {
+  final suiteImports = [
+    ...testSuiteImports(Directory('../../app/test')),
+    ...testSuiteImports(Directory('../../app/benchmark')),
+  ];
+  if (added.isNotEmpty || removed.isNotEmpty || suiteImports.isNotEmpty) {
     for (final edge in added) {
       stderr.writeln('New cyclic dependency: $edge');
     }
     for (final edge in removed) {
       stderr.writeln('Remove resolved dependency from cycles.txt: $edge');
     }
+    for (final dependency in suiteImports) {
+      stderr.writeln(
+        'Executable test suite dependency: $dependency. '
+        'Move shared fixtures into app/test/support.',
+      );
+    }
     exitCode = 1;
     return;
   }
   stdout.writeln(
-    '${graph.length} Flutter libraries, ${actual.length} reviewed cyclic dependencies.',
+    '${graph.length} Flutter libraries, ${actual.length} reviewed cyclic '
+    'dependencies. Test and benchmark imports verified.',
   );
 }

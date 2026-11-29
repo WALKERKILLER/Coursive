@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import 'package:coursive/features/player/pdf_dock.dart';
-import 'pdf_dock_test.dart' show TestPDF;
+import 'support/pdf_dock.dart' show TestPDF;
 
 import 'dart:ui' show PointerDeviceKind;
 

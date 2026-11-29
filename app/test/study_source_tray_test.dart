@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:coursive/features/study_canvas/reading_glow.dart';
 import 'package:coursive/features/study_canvas/study_document.dart';
 import 'support/study_canvas.dart' as fixture;
-import 'study_grounded_answers_test.dart' as grounded;
+import 'support/study_citations.dart' as grounded;
 
 StudyDocument canvas(int n) => grounded.canvas()
   ..cards.addAll([
@@ -97,7 +97,7 @@ void main() {
       t.getRect(find.byTooltip('移出对话')).overlaps(t.getRect(vision)),
       isFalse,
     );
-    await grounded.close(t);
+    await fixture.close(t);
   });
 
   testWidgets(
@@ -144,7 +144,7 @@ void main() {
       expect(summary, findsNothing);
       expect(list, findsNothing);
       expect(find.byTooltip('移出对话'), findsOneWidget);
-      await grounded.close(t);
+      await fixture.close(t);
     },
   );
 
@@ -172,6 +172,6 @@ void main() {
         g.active,
     ];
     expect(lit.where((a) => a), hasLength(1));
-    await grounded.close(t);
+    await fixture.close(t);
   });
 }

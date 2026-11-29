@@ -8,8 +8,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:coursive/features/study_canvas/study_document.dart';
 import 'support/study_canvas.dart' as fixture;
-import 'study_handwriting_test.dart' show sheet, stroke, close, selectInk;
-import 'study_pdf_column_test.dart' as pdf;
+import 'support/study_ink.dart' show sheet, stroke, selectInk;
+import 'support/study_pdf.dart' as pdf;
 
 void main() {
   testWidgets(
@@ -39,7 +39,7 @@ void main() {
       expect(reopened.strokes.where(reopened.strokeVisible), isEmpty);
       reopened.cards.single.page = 2;
       expect(reopened.strokes.where(reopened.strokeVisible), hasLength(2));
-      await close(t);
+      await fixture.close(t);
     },
   );
 
@@ -97,7 +97,7 @@ void main() {
               .rect,
           scaled,
         );
-        await close(t);
+        await fixture.close(t);
       },
     );
   }
@@ -124,7 +124,7 @@ void main() {
       await t.pumpAndSettle();
       expect(jsonEncode(d.json()), before);
       expect(d.canUndo, undo);
-      await close(t);
+      await fixture.close(t);
     },
   );
   for (final mode in ['partial', 'stroke', 'lasso']) {
@@ -221,7 +221,7 @@ void main() {
           StudyDocument.fromJson(api.doc).strokes.length,
           actual.strokes.length,
         );
-        await close(t);
+        await fixture.close(t);
       });
     }
   }
@@ -270,7 +270,7 @@ void main() {
       await t.pumpAndSettle();
       expect(actual.cards.single.rect.left, closeTo(before.left + 40, .01));
       expect(actual.camera, camera);
-      await close(t);
+      await fixture.close(t);
     },
   );
 }

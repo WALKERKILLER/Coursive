@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:coursive/features/player/video_card_hold.dart';
 import 'package:coursive/features/study_canvas/study_document.dart';
 import 'support/study_canvas.dart' as fixture;
-import 'study_handwriting_test.dart' show sheet, close;
+import 'support/study_ink.dart' show sheet;
 
 void main() {
   testWidgets(
@@ -128,7 +128,7 @@ void main() {
       await t.pumpAndSettle();
       expect(taps, 1, reason: 'hold/pinch must not trigger a picture tap');
       expect(actual.cards.single.rect, before);
-      await close(t);
+      await fixture.close(t);
     },
   );
 
@@ -192,7 +192,7 @@ void main() {
       expect(actual.camera, const Offset(50, 30));
       expect(actual.cards.single.rect, before);
       expect(controls, count);
-      await close(t);
+      await fixture.close(t);
     },
   );
 

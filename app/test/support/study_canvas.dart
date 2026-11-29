@@ -178,6 +178,7 @@ class FixturePlayer implements LecturePlayer {
   Future<void> pause() async {
     pausedAfterCitation = true;
   }
+
   @override
   List<Segment> get segments => [];
   @override
@@ -230,4 +231,9 @@ Future<GlobalKey<StudyCanvasState>> open(
   await t.pumpWidget(wrap == null ? app : wrap(app));
   await t.pumpAndSettle();
   return key;
+}
+
+Future<void> close(WidgetTester t) async {
+  await t.pumpWidget(const SizedBox());
+  await t.pumpAndSettle();
 }

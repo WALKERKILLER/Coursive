@@ -5,9 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/study_canvas.dart' as fixture;
-import 'study_quick_question_test.dart' show SelectionApi, document;
-import 'study_selection_tools_test.dart' show settleAsync;
-import 'study_handwriting_test.dart' show stroke;
+import 'support/study_selection.dart' show SelectionApi, document, settleAsync;
+import 'support/study_ink.dart' show stroke;
 
 Future<void> drag(
   WidgetTester t,

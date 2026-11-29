@@ -1,81 +1,14 @@
-import 'study_quick_question_test.dart' show SelectionApi;
-
 import 'dart:convert';
-import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:coursive/features/study_canvas/study_document.dart';
 import 'support/study_canvas.dart' as fixture;
-
-StudyDocument sheet() => StudyDocument()
-  ..camera = Offset.zero
-  ..zoom = 1;
-StudyStroke stroke(
-  String id, {
-  double y = 350,
-  String layer = 'main',
-  String? gesture,
-}) => StudyStroke(
-  id: id,
-  layer: layer,
-  gesture: gesture,
-  color: 0xff26354a,
-  width: 3,
-  points: [
-    for (var x = 300; x <= 500; x += 4) InkPoint(Offset(x.toDouble(), y), .6),
-  ],
-);
-Future<void> close(WidgetTester t) async {
-  await t.pumpWidget(const SizedBox());
-  await t.pumpAndSettle();
-}
-
-Future<void> selectInk(WidgetTester t) async {
-  await t.tap(find.byKey(const ValueKey('study-tool-region')));
-  await t.pumpAndSettle();
-  await t.tap(find.byTooltip('自由套索'));
-  await t.pumpAndSettle();
-  final origin = t.getTopLeft(find.byKey(const ValueKey('study-input')));
-  final g = await t.startGesture(
-    origin + const Offset(275, 320),
-    kind: ui.PointerDeviceKind.stylus,
-  );
-  for (final p in [
-    const Offset(530, 320),
-    const Offset(530, 390),
-    const Offset(275, 390),
-    const Offset(275, 320),
-  ]) {
-    await g.moveTo(origin + p);
-    await t.pump();
-  }
-  await g.up();
-  await t.pumpAndSettle();
-}
-
-Future<void> saveReviewImage(
-  WidgetTester t,
-  GlobalKey capture,
-  String name,
-) async {
-  final folder = Platform.environment['STUDY_REVIEW_IMAGES'];
-  if (folder == null) return;
-  final boundary =
-      capture.currentContext!.findRenderObject() as RenderRepaintBoundary;
-  final image = (await t.runAsync(() => boundary.toImage(pixelRatio: 1)))!;
-  final bytes = (await t.runAsync(
-    () => image.toByteData(format: ui.ImageByteFormat.png),
-  ))!;
-  await t.runAsync(
-    () => File('$folder/$name.png').writeAsBytes(bytes.buffer.asUint8List()),
-  );
-  image.dispose();
-}
+import 'support/study_ink.dart';
+import 'support/study_selection.dart' show SelectionApi;
 
 void main() {
   test('lasso selects sparse crossing segments and whole gesture, excludes hidden layers', () {
@@ -140,7 +73,7 @@ void main() {
     final stroke = key.currentState!.document!.strokes.single;
     expect(stroke.brush?.family, 'highlighter');
     expect(stroke.tool, 'highlighter');
-    await close(t);
+    await fixture.close(t);
   });
   testWidgets(
     'arrow pans blank canvas; dock collapse and expand never create a selection or stroke',
@@ -164,7 +97,7 @@ void main() {
       expect(d.strokes, isEmpty);
       expect(find.text('创建副本'), findsNothing);
       expect(t.takeException(), isNull);
-      await close(t);
+      await fixture.close(t);
     },
   );
   testWidgets(
@@ -209,7 +142,7 @@ void main() {
       );
       await g.up();
       await t.pumpAndSettle();
-      await close(t);
+      await fixture.close(t);
     },
   );
   testWidgets(
@@ -276,7 +209,7 @@ void main() {
       );
       await t.pump(const Duration(milliseconds: 500));
       expect(jsonEncode(d.strokes.map((s) => s.json()).toList()), before);
-      await close(t);
+      await fixture.close(t);
     },
   );
   testWidgets(
@@ -317,7 +250,7 @@ void main() {
       await key.currentState!.flush();
       expect(StudyDocument.fromJson(api.doc).strokes.single.color, 0xffe65365);
       expect(t.takeException(), isNull);
-      await close(t);
+      await fixture.close(t);
     },
   );
   testWidgets(
@@ -372,7 +305,7 @@ void main() {
       final rect = t.getRect(find.text('保留的卡片'));
       expect(rect.width, greaterThan(0));
       expect(t.takeException(), isNull);
-      await close(t);
+      await fixture.close(t);
     },
   );
   testWidgets('tablet portrait tool settings stay within screen', (t) async {
@@ -386,7 +319,7 @@ void main() {
     expect(t.getRect(find.byType(Dialog)).right, lessThanOrEqualTo(800));
     await saveReviewImage(t, capture, 'pen-settings');
     expect(t.takeException(), isNull);
-    await close(t);
+    await fixture.close(t);
   });
   testWidgets(
     'moving pressure and devices without pressure ranges do not trigger erasing',
@@ -452,7 +385,7 @@ void main() {
           position: origin + const Offset(400, 350),
         ),
       );
-      await close(t);
+      await fixture.close(t);
     },
   );
   testWidgets(
@@ -524,7 +457,7 @@ void main() {
             .rect,
         before,
       );
-      await close(t);
+      await fixture.close(t);
     },
   );
 }

@@ -179,7 +179,7 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get
-      - name: Flutter library dependency cycles
+      - name: Flutter architecture checks
         working-directory: scripts/flutter-architecture
         run: |
           dart pub get --enforce-lockfile

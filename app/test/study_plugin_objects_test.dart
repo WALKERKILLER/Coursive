@@ -15,7 +15,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
 import 'support/study_canvas.dart' as fixture;
-import 'study_handwriting_test.dart' show sheet, close;
+import 'support/study_ink.dart' show sheet;
 
 /// The shared canvas-object cases the daemon validates too
 /// (daemon/internal/pluginfabric/canvas_fixtures_test.go).
@@ -317,7 +317,7 @@ void main() {
     await t.pumpAndSettle();
     expect(d.strokes, isNotEmpty);
     expect(d.pluginObjects.single.json(), object('deck-1'));
-    await close(t);
+    await fixture.close(t);
   });
 
   testWidgets(
@@ -403,7 +403,7 @@ void main() {
       await key.currentState!.flush();
       expect(api.doc['version'], 5);
       expect((api.doc['plugin_objects'] as List).single['id'], 'deck-1');
-      await close(t);
+      await fixture.close(t);
     },
   );
 }

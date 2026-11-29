@@ -9,7 +9,7 @@ import 'support/study_canvas.dart' as canvas;
 
 import 'package:coursive/features/study_canvas/study_document.dart';
 
-import 'assistant_preferences_test.dart' show FakeApi, FakeApp;
+import 'support/assistant_models.dart' show FakeApi, FakeApp;
 
 void main() {
   testWidgets(

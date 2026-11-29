@@ -7,8 +7,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:coursive/features/study_canvas/study_document.dart';
 import 'support/study_canvas.dart' as fixture;
-import 'study_handwriting_test.dart' show close, sheet;
-import 'study_selection_tools_test.dart' show settleAsync, ToolsApi;
+import 'support/study_ink.dart' show sheet;
+import 'support/study_selection.dart' show settleAsync, ToolsApi;
 
 StudyCard card({
   String id = 'source',
@@ -77,7 +77,7 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('取消选择'), findsOneWidget);
     await mouse.removePointer();
-    await close(t);
+    await fixture.close(t);
   });
 
   testWidgets('the card toolbar locks and unlocks a saved position', (t) async {
@@ -106,7 +106,7 @@ void main() {
     expect(c.positionLocked, isTrue);
     expect(await key.currentState!.flush(), isTrue);
     expect(api.doc['version'], 8);
-    await close(t);
+    await fixture.close(t);
 
     final reopened = await fixture.open(t, api);
     final saved = reopened.currentState!.document!.cards.single;
@@ -117,7 +117,7 @@ void main() {
     await t.pumpAndSettle();
     expect(saved.positionLocked, isFalse);
     expect(grip, findsOneWidget);
-    await close(t);
+    await fixture.close(t);
   });
 
   for (final type in ['lecture', 'video', 'text', 'pdf', 'image', 'conversation']) {
@@ -139,7 +139,7 @@ void main() {
       expect(bar.top, greaterThanOrEqualTo(tools.bottom));
       expect(bar.top, lessThan(nearTop.rect.top));
       expect(find.byTooltip('锁定位置').hitTestable(), findsOneWidget);
-      await close(t);
+      await fixture.close(t);
     });
   }
 
@@ -171,7 +171,7 @@ void main() {
     expect(d.zoom, 1.5);
     expect((d.camera + bounds.topLeft * d.zoom).dy, greaterThan(60));
     expect((d.camera + bounds.topLeft * d.zoom).dy, lessThan(area.height - 60));
-    await close(t);
+    await fixture.close(t);
   });
 
   testWidgets('the soft keyboard reveals the aside without saving a new camera', (t) async {
@@ -194,7 +194,7 @@ void main() {
     t.view.resetViewInsets();
     await t.pumpAndSettle();
     expect(document.camera, initial);
-    await close(t);
+    await fixture.close(t);
   });
 
   testWidgets('an aside cannot create a second card for the same chat', (
@@ -214,7 +214,7 @@ void main() {
     );
     expect(find.byTooltip('创建副本'), findsNothing);
     expect(find.byTooltip('删除'), findsOneWidget);
-    await close(t);
+    await fixture.close(t);
   });
 
   testWidgets('selection controls leave and return with the card', (t) async {
@@ -239,7 +239,7 @@ void main() {
     expect(bar, findsOneWidget);
     await scroll.up();
     await t.sendKeyUpEvent(LogicalKeyboardKey.space);
-    await close(t);
+    await fixture.close(t);
   });
 
   testWidgets('creating a copy duplicates the card and its attached ink', (
@@ -282,7 +282,7 @@ void main() {
     expect(d.strokes.single.id, 'ink');
     expect(d.cards.first.id, 'source');
     expect(d.connections.single.id, 'link');
-    await close(t);
+    await fixture.close(t);
   });
 
   for (final free in [false, true]) {
@@ -345,7 +345,7 @@ void main() {
         d.undo();
         await t.pumpAndSettle();
         expect(d.cards.single.path, 'original.png');
-        await close(t);
+        await fixture.close(t);
       },
     );
   }

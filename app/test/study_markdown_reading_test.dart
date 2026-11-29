@@ -13,8 +13,8 @@ import 'package:coursive/features/study_canvas/study_document.dart';
 import 'package:coursive/widgets/coursive_markdown.dart';
 import 'package:coursive/widgets/md_reader.dart';
 import 'support/study_canvas.dart' as fixture;
-import 'study_handwriting_test.dart' show close, sheet;
-import 'study_pdf_column_test.dart' as pdf;
+import 'support/study_ink.dart' show sheet;
+import 'support/study_pdf.dart' as pdf;
 
 const line = 'process and process';
 StudyCard imported([String source = 'assets/source.MARKDOWN']) => StudyCard(
@@ -159,7 +159,7 @@ void main() {
     expect(doc.cards.last.text, '课堂笔记\n保存第二行');
     expect(await key.currentState!.flush(), isTrue);
     expect(StudyDocument.fromJson(api.doc).cards.last.text, doc.cards.last.text);
-    await close(t);
+    await fixture.close(t);
   });
 
   testWidgets('a linked handout can be edited twice across a canvas refresh', (t) async {
@@ -206,7 +206,7 @@ void main() {
     await t.pumpAndSettle();
     await edit();
     expect(t.widget<TextField>(editor).controller!.text, '外部修改');
-    await close(t);
+    await fixture.close(t);
   });
 
   testWidgets('focused reading keeps a passage note, question and the canvas position', (t) async {
@@ -269,7 +269,7 @@ void main() {
     expect(control.text, '还没发送的问题');
     expect(doc.camera, camera);
     expect(doc.zoom, zoom);
-    await close(t);
+    await fixture.close(t);
   });
 
   testWidgets('ordinary Markdown resumes the same repeated passage after a width change', (t) async {
@@ -296,7 +296,7 @@ void main() {
     final reopened = t.widget<MarkdownReader>(reader).controller;
     expect(reopened.current, 36);
     expect(api.records.values.single, saved);
-    await close(t);
+    await fixture.close(t);
   });
 
   testWidgets('focused table fits a narrow reader and old note names remain recoverable', (t) async {
@@ -334,7 +334,7 @@ void main() {
     await t.pumpAndSettle();
     expect(find.widgetWithText(MenuItemButton, '我的考试重点'), findsOneWidget);
     expect(find.widgetWithText(MenuItemButton, '未记录原句的批注'), findsOneWidget);
-    await close(t);
+    await fixture.close(t);
   });
 
   testWidgets('reader sidebar reopens existing notes and returns to a distant repeated passage', (t) async {
@@ -384,7 +384,7 @@ void main() {
     expectCentered();
     expect(doc.cards.singleWhere((c) => c.passageNote).collapsed, isTrue);
     expect(doc.camera, camera);
-    await close(t);
+    await fixture.close(t);
   });
 
   testWidgets('collapsing the reader aside preserves its in-flight answer off screen', (t) async {
@@ -419,7 +419,7 @@ void main() {
     expect(api.polls, 1);
     expect(api.cancellations, 0);
     expect(doc.camera, camera);
-    await close(t);
+    await fixture.close(t);
   });
 
   testWidgets('each new aside answer opens at its own first paragraph', (
@@ -466,7 +466,7 @@ void main() {
       expect(doc.camera, camera);
       expect(doc.zoom, zoom);
     }
-    await close(t);
+    await fixture.close(t);
   });
 
   testWidgets('a contents link scrolls only its own Markdown canvas card', (t) async {
@@ -510,7 +510,7 @@ void main() {
     expect(doc.zoom, zoom);
     expect(doc.edit, 0);
     expect(find.text('这个链接无法打开'), findsNothing);
-    await close(t);
+    await fixture.close(t);
   });
 
   testWidgets(
@@ -546,7 +546,7 @@ void main() {
       expect(current.contentScale, 1);
       await key.currentState!.flush();
       expect(StudyDocument.fromJson(api.doc).cards.single.rect, current.rect);
-      await close(t);
+      await fixture.close(t);
     },
   );
 
@@ -595,7 +595,7 @@ void main() {
       d.cards.first.text.lastIndexOf('process'),
     );
     expect(await key.currentState!.flush(), isTrue);
-    await close(t);
+    await fixture.close(t);
     final reopened = await fixture.open(t, api);
     await selectWord(t, 12, 19);
     await t.tap(find.text('编辑注释 · 处理'));
@@ -691,7 +691,7 @@ void main() {
     expect(input, findsNothing);
     expect(questionTitle, findsOneWidget);
     expect(await reopened.currentState!.flush(), isTrue);
-    await close(t);
+    await fixture.close(t);
     api.conversations[aside.conversationId]!['query'] = {
       'objects': <String>[],
       'selection': <String, dynamic>{},
@@ -729,7 +729,7 @@ void main() {
     );
     expect(api.conversations[aside.conversationId]?['turns'], hasLength(2));
     expect(questionTitle, findsOneWidget);
-    await close(t);
+    await fixture.close(t);
   });
 
   testWidgets('a long aside fits up to its scrollable height limit', (t) async {
@@ -782,7 +782,7 @@ void main() {
       findsOneWidget,
     );
     expect(key.currentState!.document!.canUndo, isFalse);
-    await close(t);
+    await fixture.close(t);
   });
 
   testWidgets(
@@ -866,7 +866,7 @@ void main() {
         hasLength(2),
       );
       expect(api.request, isNull);
-      await close(t);
+      await fixture.close(t);
     },
   );
 
@@ -906,7 +906,7 @@ void main() {
       findLink(paragraph.text);
       expect(link?.style?.decorationStyle, TextDecorationStyle.dashed);
       expect(link?.onTap, isNotNull);
-      await close(t);
+      await fixture.close(t);
     },
   );
 
@@ -1021,7 +1021,7 @@ void main() {
       d.changed();
       await t.pumpAndSettle();
       verifyMarks(hasNote: false);
-      await close(t);
+      await fixture.close(t);
     },
   );
 
@@ -1108,7 +1108,7 @@ void main() {
         .toSet();
     expect(lines, hasLength(greaterThan(1)));
     expect(dashStarts().map((p) => p.dy).toSet(), hasLength(lines.length));
-    await close(t);
+    await fixture.close(t);
   });
 
   testWidgets(
@@ -1203,7 +1203,7 @@ void main() {
         ),
       );
       await t.pumpAndSettle();
-      await close(t);
+      await fixture.close(t);
     },
   );
 
@@ -1278,7 +1278,7 @@ void main() {
       );
       await t.tap(find.byTooltip('保存'));
       await t.pumpAndSettle();
-      await close(t);
+      await fixture.close(t);
     },
     variant: const TargetPlatformVariant({
       TargetPlatform.android,
@@ -1314,7 +1314,7 @@ void main() {
       );
       expect(t.widget<TextField>(input).controller!.text, isEmpty);
       expect(await key.currentState!.flush(), isTrue);
-      await close(t);
+      await fixture.close(t);
 
       // The old generated draft is the only text we clear during migration.
       api.conversations[aside.conversationId]!['draft'] =
@@ -1333,7 +1333,7 @@ void main() {
         api.conversations[aside.conversationId]?['turns'].single['question'],
         '这是什么意思？',
       );
-      await close(t);
+      await fixture.close(t);
     },
   );
 
@@ -1378,7 +1378,7 @@ void main() {
           expect(d.cards.single.page, greaterThan(card.page));
         }
         expect(d.strokes, isEmpty);
-        await close(t);
+        await fixture.close(t);
       },
     );
   }

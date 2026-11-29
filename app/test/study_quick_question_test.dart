@@ -1,5 +1,4 @@
 // Real widget rasterization and snapshot lifecycle; no claim of model quality.
-import 'dart:convert';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -10,69 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:coursive/features/study_canvas/study_document.dart';
 import 'support/study_canvas.dart' as fixture;
-import 'study_selection_tools_test.dart' show settleAsync;
-
-class SelectionApi extends fixture.FixtureApi {
-  SelectionApi(super.doc);
-  final uploads = <Uint8List>[];
-  final metadata = <Map>[];
-  bool failUpload = false;
-  Map<String, dynamic>? answerResult;
-  @override
-  Future<dynamic> canvasRun(String id) async =>
-      answerResult ?? await super.canvasRun(id);
-  @override
-  Future<dynamic> studyContext(String id, Map<String, dynamic> query) async {
-    selection = query;
-    return {
-      'sources': [
-        if ((query['selection']?['stroke_ids'] as List?)?.isNotEmpty == true)
-          {
-            'id': 'selected-ink', 'kind': 'ink', 'availability': 'vision_required',
-            'anchor': {
-              'id': 'selected-ink', 'kind': 'ink',
-              'object_id': query['selection']['object_id'] ?? '',
-              'stroke_ids': query['selection']['stroke_ids'],
-            },
-          },
-        for (final id in query['objects'] as List? ?? [])
-          {
-            'id': 'object-$id',
-            'label': 'Selected page',
-            'text': 'Page text',
-            'availability': 'text',
-            'anchor': {
-              'id': 'object-$id',
-              'kind': 'text',
-              'object_id': id,
-              'workspace_id': 'fixture',
-              'fingerprint': 'page',
-            },
-          },
-      ],
-    };
-  }
-
-  @override
-  Future<dynamic> uploadStudyAttachment(
-    String lecture,
-    Uint8List bytes,
-    Map selection,
-  ) async {
-    uploads.add(Uint8List.fromList(bytes));
-    metadata.add(jsonDecode(jsonEncode(selection)) as Map);
-    if (failUpload) throw Exception('upload failed');
-    return {
-      'id': 'snapshot-${uploads.length}',
-      'sha256': 'fixture-hash',
-      'resource': 'saved.png',
-      'mime_type': 'image/png',
-      'width': 100,
-      'height': 100,
-      'selection': selection,
-    };
-  }
-}
+import 'support/study_selection.dart' show SelectionApi, document, settleAsync;
 
 /// A free lasso through [points]; the region tool starts freehand.
 Future<void> selectPolygon(WidgetTester t, List<Offset> points) async {
@@ -152,21 +89,6 @@ Future<ui.Image> decode(WidgetTester t, Uint8List bytes) async =>
       final codec = await ui.instantiateImageCodec(bytes);
       return (await codec.getNextFrame()).image;
     }))!;
-
-StudyDocument document() => StudyDocument()
-  ..camera = Offset.zero
-  ..zoom = 1
-  ..cards = [
-    for (var i = 0; i < 3; i++)
-      StudyCard(
-        id: 'p$i',
-        type: 'text',
-        layer: 'main',
-        rect: Rect.fromLTWH(200 + i * 220, 220, 180, 200),
-        title: 'Page $i',
-        text: 'Content $i',
-      ),
-  ];
 
 void main() {
   testWidgets(

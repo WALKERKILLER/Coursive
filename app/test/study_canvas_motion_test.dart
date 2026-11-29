@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:coursive/features/study_canvas/study_document.dart';
 import 'package:coursive/theme/glass.dart';
 import 'support/study_canvas.dart' as fixture;
-import 'study_handwriting_test.dart' show sheet, close;
+import 'support/study_ink.dart' show sheet;
 
 void main() {
   testWidgets(
@@ -41,7 +41,7 @@ void main() {
       expect(actual.cards.single.rotation, greaterThan(.3));
       actual.undo();
       expect(actual.cards.single.rotation, 0);
-      await close(t);
+      await fixture.close(t);
     },
   );
 
@@ -144,7 +144,7 @@ void main() {
       expect(actual.cards.single.rect, resized);
       expect(actual.zoom, zoom);
       expectAligned();
-    await close(t);
+    await fixture.close(t);
   });
 
   testWidgets('显示全部材料 carries the view there and a touch stops it', (t) async {
@@ -183,7 +183,7 @@ void main() {
     await t.pump(const Duration(milliseconds: 300));
     expect(actual.camera, stopped);
     await g.up();
-    await close(t);
+    await fixture.close(t);
   });
 
   testWidgets('narrow canvas offers fit in the overflow menu', (t) async {
@@ -197,7 +197,7 @@ void main() {
       find.widgetWithText(PopupMenuItem<String>, '显示全部材料'),
       findsOneWidget,
     );
-    await close(t);
+    await fixture.close(t);
   });
 
   testWidgets('the AI sidebar is one glass pane with tonal content', (t) async {
@@ -223,6 +223,6 @@ void main() {
       findsOneWidget,
       reason: 'content inside the sidebar must not blur a second time',
     );
-    await close(t);
+    await fixture.close(t);
   });
 }
