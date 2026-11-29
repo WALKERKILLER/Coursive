@@ -294,7 +294,7 @@ func (l *Library) coursewareManifest(ctx context.Context, root *os.Root, course 
 		if err := checkedStudyDir(root, lec.Dir, false); err != nil {
 			return courseFileManifest{}, err
 		}
-		if err := l.WriteLectureJSON(ctx, lec.ID); err != nil {
+		if err := l.writeLectureJSONLocked(ctx, lec.ID); err != nil {
 			return courseFileManifest{}, err
 		}
 	} else if err != nil {

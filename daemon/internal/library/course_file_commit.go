@@ -262,17 +262,12 @@ func (l *Library) courseFileManifests(ctx context.Context, root *os.Root, course
 			return nil, ErrStudyInvalid
 		}
 		rel := lec.Dir + "/lecture.json"
-		previous, err := readBoundedStudyFile(ctx, root, rel)
+		manifest, previous, err := readLectureManifestFields(ctx, root, lec)
+		if errors.Is(err, os.ErrNotExist) {
+			return nil, ErrStudyInvalid
+		}
 		if err != nil {
 			return nil, err
-		}
-		var manifest map[string]json.RawMessage
-		if err := json.Unmarshal(previous, &manifest); err != nil || manifest == nil {
-			return nil, ErrStudyInvalid
-		}
-		var marker string
-		if json.Unmarshal(manifest["id"], &marker) != nil || marker != id {
-			return nil, ErrStudyInvalid
 		}
 		indexed, err := l.Store.Assets(ctx, id)
 		if err != nil {
@@ -286,22 +281,16 @@ func (l *Library) courseFileManifests(ctx context.Context, root *os.Root, course
 				indexed = append(indexed, *a)
 			}
 		}
-		files := make([]map[string]any, 0, len(indexed))
-		for _, a := range indexed {
-			files = append(files, map[string]any{
-				"kind": a.Kind, "path": strings.TrimPrefix(a.Path, lec.Dir+"/"), "bytes": a.Bytes, "meta": a.Meta,
-			})
-		}
-		b, err := json.Marshal(files)
+		b, err := json.Marshal(lectureManifestFiles(lec.Dir, indexed))
 		if err != nil {
 			return nil, err
 		}
 		manifest["files"] = b
-		after, err := json.MarshalIndent(manifest, "", "  ")
+		after, err := encodeLectureManifest(manifest)
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, courseFileManifest{path: rel, before: previous, after: append(after, '\n')})
+		out = append(out, courseFileManifest{path: rel, before: previous, after: after})
 	}
 	return out, nil
 }

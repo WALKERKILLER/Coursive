@@ -121,7 +121,7 @@ func FormatTimeline(chs []store.Chapter) string {
 func (l *Library) SaveTimeline(ctx context.Context, lectureID string, chs []store.Chapter) ([]store.Chapter, error) {
 	l.mirrorMu.Lock()
 	defer l.mirrorMu.Unlock()
-	_, lec, dir, err := l.EnsureLecture(ctx, lectureID)
+	_, lec, dir, err := l.ensureLectureLocked(ctx, lectureID)
 	if err != nil {
 		return nil, err
 	}
@@ -193,5 +193,5 @@ func (l *Library) writeTimeline(ctx context.Context, lectureID, dir string, chap
 			return err
 		}
 	}
-	return l.WriteLectureJSON(ctx, lectureID)
+	return l.writeLectureJSONLocked(ctx, lectureID)
 }

@@ -28,7 +28,7 @@ func (l *Library) ImportCourseware(ctx context.Context, lectureID, name string, 
 	if err := l.recoverMirrors(ctx); err != nil {
 		return store.Asset{}, err
 	}
-	course, lec, dir, err := l.EnsureLecture(ctx, lectureID)
+	course, lec, dir, err := l.ensureLectureLocked(ctx, lectureID)
 	if err != nil {
 		return store.Asset{}, err
 	}

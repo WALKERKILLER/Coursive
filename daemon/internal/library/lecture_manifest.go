@@ -1,0 +1,158 @@
+package library
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"os"
+	"strings"
+	"time"
+
+	"github.com/walkerkiller/coursive/daemon/internal/filecommit"
+	"github.com/walkerkiller/coursive/daemon/internal/store"
+)
+
+const lectureManifestSchema = "coursive/lecture@1"
+const lectureManifestByteLimit = 32 << 20
+
+type lectureManifest struct {
+	Schema      string                `json:"schema"`
+	ID          string                `json:"id"`
+	CourseID    string                `json:"course_id"`
+	CourseTitle string                `json:"course_title"`
+	Title       string                `json:"title"`
+	Date        string                `json:"date"`
+	BeginAt     string                `json:"begin_at"`
+	EndAt       string                `json:"end_at"`
+	Lecturer    string                `json:"lecturer"`
+	Room        string                `json:"room"`
+	DurationS   int64                 `json:"duration_seconds"`
+	Source      string                `json:"source,omitempty"`
+	URL         string                `json:"source_url"`
+	Files       []lectureManifestFile `json:"files"`
+	Notes       []string              `json:"notes"`
+	Timeline    string                `json:"timeline"`
+	UpdatedAt   string                `json:"updated_at"`
+}
+
+type lectureManifestFile struct {
+	Kind  string          `json:"kind"`
+	Path  string          `json:"path"`
+	Bytes int64           `json:"bytes"`
+	Meta  json.RawMessage `json:"meta"`
+}
+
+func lectureManifestFiles(dir string, assets []store.Asset) []lectureManifestFile {
+	files := make([]lectureManifestFile, 0, len(assets))
+	for _, a := range assets {
+		files = append(files, lectureManifestFile{Kind: a.Kind, Path: strings.TrimPrefix(a.Path, dir+"/"), Bytes: a.Bytes, Meta: a.Meta})
+	}
+	return files
+}
+
+func newLectureManifest(course store.Course, lec store.Lecture, assets []store.Asset) lectureManifest {
+	return lectureManifest{
+		Schema: lectureManifestSchema, ID: lec.ID, CourseID: lec.CourseID, CourseTitle: course.Title,
+		Title: lec.Title, Date: lec.Date, BeginAt: unixISO(lec.BeginAt), EndAt: unixISO(lec.EndAt),
+		Lecturer: lec.Lecturer, Room: lec.Room, DurationS: lec.DurationS, URL: lec.URL,
+		Files: lectureManifestFiles(lec.Dir, assets), Notes: []string{}, UpdatedAt: time.Now().Format(time.RFC3339),
+	}
+}
+
+func encodeLectureManifest(manifest any) ([]byte, error) {
+	data, err := json.MarshalIndent(manifest, "", "  ")
+	if err != nil {
+		return nil, err
+	}
+	if len(data) >= lectureManifestByteLimit {
+		return nil, ErrStudyLimit
+	}
+	return append(data, '\n'), nil
+}
+
+func readLectureManifestFields(ctx context.Context, root *os.Root, lec store.Lecture) (map[string]json.RawMessage, []byte, error) {
+	f, err := courseFileOpen(root, lec.Dir+"/lecture.json")
+	if err != nil {
+		return nil, nil, err
+	}
+	defer f.Close()
+	raw, err := readMaterialBytes(ctx, f, lectureManifestByteLimit)
+	if err != nil {
+		return nil, nil, err
+	}
+	var fields map[string]json.RawMessage
+	var id, courseID string
+	if json.Unmarshal(raw, &fields) != nil || json.Unmarshal(fields["id"], &id) != nil ||
+		json.Unmarshal(fields["course_id"], &courseID) != nil || id != lec.ID || courseID != lec.CourseID {
+		return nil, nil, ErrStudyInvalid
+	}
+	return fields, raw, nil
+}
+
+// WriteLectureJSON refreshes the portable index from committed library state.
+func (l *Library) WriteLectureJSON(ctx context.Context, lectureID string) error {
+	l.mirrorMu.Lock()
+	defer l.mirrorMu.Unlock()
+	if err := l.recoverMirrors(ctx); err != nil {
+		return err
+	}
+	return l.writeLectureJSONLocked(ctx, lectureID)
+}
+
+// Callers already holding mirrorMu refresh only after their index commit settles.
+func (l *Library) writeLectureJSONLocked(ctx context.Context, lectureID string) error {
+	lec, err := l.Store.Lecture(ctx, lectureID)
+	if err != nil || lec.Dir == "" {
+		return err
+	}
+	course, err := l.Store.Course(ctx, lec.CourseID)
+	if err != nil {
+		return err
+	}
+	assets, err := l.Store.Assets(ctx, lectureID)
+	if err != nil {
+		return err
+	}
+	notes, err := l.Store.Notes(ctx, "", lectureID)
+	if err != nil {
+		return err
+	}
+	root, err := os.OpenRoot(l.Root)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	if err := checkedStudyDir(root, lec.Dir, false); err != nil {
+		return err
+	}
+	fields, _, err := readLectureManifestFields(ctx, root, lec)
+	if errors.Is(err, os.ErrNotExist) {
+		fields = make(map[string]json.RawMessage)
+	} else if err != nil {
+		return err
+	}
+
+	manifest := newLectureManifest(course, lec, assets)
+	for _, n := range notes {
+		manifest.Notes = append(manifest.Notes, strings.TrimPrefix(n.Path, lec.Dir+"/"))
+	}
+	if _, err := root.Stat(lec.Dir + "/timeline.txt"); err == nil {
+		manifest.Timeline = "timeline.txt"
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	owned, err := json.Marshal(manifest)
+	if err != nil {
+		return err
+	}
+	// Keep fields owned by other writers and retain the precision of their JSON.
+	if err := json.Unmarshal(owned, &fields); err != nil {
+		return err
+	}
+	after, err := encodeLectureManifest(fields)
+	if err != nil {
+		return err
+	}
+	return filecommit.Replace(root, lec.Dir+"/lecture.json", bytes.NewReader(after), 0644)
+}

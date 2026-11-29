@@ -177,6 +177,12 @@ func (l *Library) lectureDirName(x store.Lecture) string {
 
 // EnsureLecture assigns stable folders for a lecture and writes metadata.
 func (l *Library) EnsureLecture(ctx context.Context, lectureID string) (store.Course, store.Lecture, string, error) {
+	l.mirrorMu.Lock()
+	defer l.mirrorMu.Unlock()
+	return l.ensureLectureLocked(ctx, lectureID)
+}
+
+func (l *Library) ensureLectureLocked(ctx context.Context, lectureID string) (store.Course, store.Lecture, string, error) {
 	lec, err := l.Store.Lecture(ctx, lectureID)
 	if err != nil {
 		return store.Course{}, store.Lecture{}, "", fmt.Errorf("lecture %s not indexed: %w", lectureID, err)
@@ -206,6 +212,12 @@ func (l *Library) EnsureLecture(ctx context.Context, lectureID string) (store.Co
 
 // EnsureCourse assigns a course its folder and returns it (relative).
 func (l *Library) EnsureCourse(ctx context.Context, courseID string) (string, error) {
+	l.mirrorMu.Lock()
+	defer l.mirrorMu.Unlock()
+	return l.ensureCourseLocked(ctx, courseID)
+}
+
+func (l *Library) ensureCourseLocked(ctx context.Context, courseID string) (string, error) {
 	c, err := l.Store.Course(ctx, courseID)
 	if err != nil {
 		return "", err
@@ -251,35 +263,6 @@ func (l *Library) writeCourseJSON(c store.Course) error {
 		"schema": "coursive/course@1", "id": c.ID, "title": c.Title, "alias": c.Alias, "teacher": c.Teacher,
 		"teachers": c.Teachers, "college": c.College, "term": c.Term,
 		"source": c.Source, "source_url": c.URL,
-	})
-}
-
-// WriteLectureJSON refreshes lecture.json, the per-lecture manifest an agent
-// reads first: identity, timing and the list of local artifacts.
-func (l *Library) WriteLectureJSON(ctx context.Context, lectureID string) error {
-	lec, err := l.Store.Lecture(ctx, lectureID)
-	if err != nil || lec.Dir == "" {
-		return err
-	}
-	c, _ := l.Store.Course(ctx, lec.CourseID)
-	assets, _ := l.Store.Assets(ctx, lectureID)
-	files := []map[string]any{}
-	for _, a := range assets {
-		rel := strings.TrimPrefix(a.Path, lec.Dir+"/")
-		files = append(files, map[string]any{"kind": a.Kind, "path": rel, "bytes": a.Bytes, "meta": a.Meta})
-	}
-	notes, _ := l.Store.Notes(ctx, "", lectureID)
-	noteFiles := []string{}
-	for _, n := range notes {
-		noteFiles = append(noteFiles, strings.TrimPrefix(n.Path, lec.Dir+"/"))
-	}
-	return writeJSON(filepath.Join(l.Abs(lec.Dir), "lecture.json"), map[string]any{
-		"schema": "coursive/lecture@1", "id": lec.ID, "course_id": lec.CourseID, "course_title": c.Title,
-		"title": lec.Title, "date": lec.Date, "begin_at": unixISO(lec.BeginAt), "end_at": unixISO(lec.EndAt),
-		"lecturer": lec.Lecturer, "room": lec.Room, "duration_seconds": lec.DurationS,
-		"source_url": lec.URL,
-		"files":      files, "notes": noteFiles, "timeline": timelineFile(l.Abs(lec.Dir)),
-		"updated_at": time.Now().Format(time.RFC3339),
 	})
 }
 

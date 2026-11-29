@@ -60,7 +60,7 @@ func (l *Library) reserveCoursewareDownload(ctx context.Context, lecture, name s
 	if err := l.recoverMirrors(ctx); err != nil {
 		return coursewareDestination{}, err
 	}
-	if _, _, _, err := l.EnsureLecture(ctx, lecture); err != nil {
+	if _, _, _, err := l.ensureLectureLocked(ctx, lecture); err != nil {
 		return coursewareDestination{}, err
 	}
 	target, err := l.coursewareDownloadDestination(ctx, lecture, name)

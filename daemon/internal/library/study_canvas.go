@@ -19,6 +19,7 @@ import (
 	"github.com/walkerkiller/coursive/daemon/internal/canvasfiles"
 	"github.com/walkerkiller/coursive/daemon/internal/filecommit"
 	"github.com/walkerkiller/coursive/daemon/internal/pluginfabric"
+	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
 
 const StudyDocumentLimit = 32 << 20
@@ -141,54 +142,79 @@ func (l *Library) studyRoot(ctx context.Context, id string) (*os.Root, string, e
 		return nil, "", e
 	}
 	fail := func(e error) (*os.Root, string, error) { root.Close(); return nil, "", e }
-	if lec.Dir == "" {
-		c, e := l.Store.Course(ctx, lec.CourseID)
-		if e != nil {
-			return fail(e)
-		}
-		if c.Dir == "" {
-			c.Dir = "courses/" + l.courseDirName(c) + "-" + fmt.Sprintf("%x", sha256.Sum256([]byte(c.ID)))[:12]
-			if e = checkedStudyDir(root, c.Dir, true); e != nil {
-				return fail(e)
-			}
-			if e = seedStudyManifest(root, c.Dir+"/course.json", "coursive/course@1", c, nil); e != nil {
-				return fail(e)
-			}
-			if e = l.Store.SetCourseDir(ctx, c.ID, c.Dir); e != nil {
-				return fail(e)
-			}
-		}
-		lec.Dir = c.Dir + "/" + l.lectureDirName(lec) + "-" + fmt.Sprintf("%x", sha256.Sum256([]byte(lec.ID)))[:12]
+	if lec.Dir != "" {
 		if e = checkedStudyDir(root, lec.Dir, true); e != nil {
 			return fail(e)
 		}
-		if e = seedStudyManifest(root, lec.Dir+"/lecture.json", "coursive/lecture@1", lec, map[string]any{"begin_at": unixISO(lec.BeginAt), "end_at": unixISO(lec.EndAt), "duration_seconds": lec.DurationS, "course_title": c.Title}); e != nil {
-			return fail(e)
-		}
-		if e = l.Store.SetLectureDir(ctx, id, lec.Dir); e != nil {
-			return fail(e)
+		if _, e = root.Lstat(lec.Dir + "/lecture.json"); !os.IsNotExist(e) {
+			if e != nil {
+				return fail(e)
+			}
+			return root, lec.Dir, nil
 		}
 	}
-	if e = checkedStudyDir(root, lec.Dir, true); e != nil {
+	dir, e := l.ensureStudyLectureDir(ctx, root, id)
+	if e != nil {
 		return fail(e)
 	}
-	return root, lec.Dir, nil
+	return root, dir, nil
+}
+
+// First use and library downloads must agree on which directory owns a lecture.
+// This follows the studyMu -> mirrorMu order used by ApplySyncFiles.
+func (l *Library) ensureStudyLectureDir(ctx context.Context, root *os.Root, id string) (string, error) {
+	l.mirrorMu.Lock()
+	defer l.mirrorMu.Unlock()
+	if err := l.recoverMirrors(ctx); err != nil {
+		return "", err
+	}
+	lec, err := l.Store.Lecture(ctx, id)
+	if err != nil {
+		return "", err
+	}
+	if lec.Dir != "" {
+		if err := checkedStudyDir(root, lec.Dir, true); err != nil {
+			return "", err
+		}
+		// An unfinished download may have registered its directory without a manifest.
+		if _, err := root.Lstat(lec.Dir + "/lecture.json"); os.IsNotExist(err) {
+			return lec.Dir, l.writeLectureJSONLocked(ctx, id)
+		} else {
+			return lec.Dir, err
+		}
+	}
+	c, err := l.Store.Course(ctx, lec.CourseID)
+	if err != nil {
+		return "", err
+	}
+	if c.Dir == "" {
+		c.Dir = "courses/" + l.courseDirName(c) + "-" + fmt.Sprintf("%x", sha256.Sum256([]byte(c.ID)))[:12]
+		if err := checkedStudyDir(root, c.Dir, true); err != nil {
+			return "", err
+		}
+		manifest := struct {
+			store.Course
+			Schema string `json:"schema"`
+		}{Course: c, Schema: "coursive/course@1"}
+		if err := seedStudyManifest(root, c.Dir+"/course.json", c.ID, manifest); err != nil {
+			return "", err
+		}
+		if err := l.Store.SetCourseDir(ctx, c.ID, c.Dir); err != nil {
+			return "", err
+		}
+	}
+	lec.Dir = c.Dir + "/" + l.lectureDirName(lec) + "-" + fmt.Sprintf("%x", sha256.Sum256([]byte(lec.ID)))[:12]
+	if err := checkedStudyDir(root, lec.Dir, true); err != nil {
+		return "", err
+	}
+	if err := seedStudyManifest(root, lec.Dir+"/lecture.json", id, newLectureManifest(c, lec, nil)); err != nil {
+		return "", err
+	}
+	return lec.Dir, l.Store.SetLectureDir(ctx, id, lec.Dir)
 }
 
 // First-use manifests keep a streamed lecture discoverable when the SQLite index is rebuilt.
-func seedStudyManifest(root *os.Root, rel, schema string, record any, extra map[string]any) error {
-	b, e := json.Marshal(record)
-	if e != nil {
-		return e
-	}
-	var m map[string]any
-	if e = json.Unmarshal(b, &m); e != nil {
-		return e
-	}
-	m["schema"] = schema
-	for k, v := range extra {
-		m[k] = v
-	}
+func seedStudyManifest(root *os.Root, rel, id string, record any) error {
 	if st, statErr := root.Lstat(rel); statErr == nil {
 		if !st.Mode().IsRegular() {
 			return ErrStudyInvalid
@@ -198,16 +224,17 @@ func seedStudyManifest(root *os.Root, rel, schema string, record any, extra map[
 			return e
 		}
 		defer f.Close()
-		var old map[string]any
-		e = json.NewDecoder(io.LimitReader(f, 1<<20)).Decode(&old)
-		if e != nil || old["id"] != m["id"] {
+		var old struct {
+			ID string `json:"id"`
+		}
+		if e := json.NewDecoder(io.LimitReader(f, 1<<20)).Decode(&old); e != nil || old.ID != id {
 			return ErrStudyInvalid
 		}
 		return nil
 	} else if !os.IsNotExist(statErr) {
 		return statErr
 	}
-	b, e = json.Marshal(m)
+	b, e := json.Marshal(record)
 	if e != nil {
 		return e
 	}

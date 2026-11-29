@@ -30,25 +30,6 @@ type courseMeta struct {
 	URL      string          `json:"source_url"`
 }
 
-type lectureMeta struct {
-	ID        string `json:"id"`
-	CourseID  string `json:"course_id"`
-	Title     string `json:"title"`
-	Date      string `json:"date"`
-	BeginAt   string `json:"begin_at"`
-	EndAt     string `json:"end_at"`
-	Lecturer  string `json:"lecturer"`
-	Room      string `json:"room"`
-	URL       string `json:"source_url"`
-	DurationS int64  `json:"duration_seconds"`
-	Files     []struct {
-		Kind  string          `json:"kind"`
-		Path  string          `json:"path"`
-		Bytes int64           `json:"bytes"`
-		Meta  json.RawMessage `json:"meta"`
-	} `json:"files"`
-}
-
 func isoUnix(s string) int64 {
 	if t, err := time.Parse(time.RFC3339, s); err == nil {
 		return t.Unix()
@@ -76,7 +57,7 @@ func (l *Library) reindexLectures(ctx context.Context) int {
 		}
 		lectures, _ := filepath.Glob(filepath.Join(filepath.Dir(cp), "*", "lecture.json"))
 		for _, lp := range lectures {
-			var lm lectureMeta
+			var lm lectureManifest
 			if !readMeta(lp, &lm) || lm.ID == "" || lm.CourseID != cm.ID {
 				continue
 			}
@@ -133,7 +114,7 @@ func (l *Library) reindexLectureText(ctx context.Context) (int, error) {
 			continue
 		}
 		manifest, err := mirrorFileBytes(root, dir+"/lecture.json")
-		var meta lectureMeta
+		var meta lectureManifest
 		if err != nil || json.Unmarshal(manifest, &meta) != nil || meta.ID != id {
 			continue
 		}

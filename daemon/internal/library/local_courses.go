@@ -150,10 +150,8 @@ func (l *Library) ImportLocalVideo(ctx context.Context, courseID, name string, i
 	checksum := hex.EncodeToString(digest.Sum(nil))
 	meta, _ := json.Marshal(map[string]any{"name": name, "uploaded": true, "sha256": checksum})
 	a := store.Asset{LectureID: id, Kind: "video", Path: lec.Dir + "/video" + ext, Bytes: n, Meta: meta}
-	manifest := map[string]any{"schema": "coursive/lecture@1", "id": id, "course_id": c.ID,
-		"course_title": c.Title, "title": title, "date": "", "begin_at": "", "end_at": "",
-		"lecturer": c.Teacher, "duration_seconds": duration, "source": "local", "source_url": "",
-		"files": []map[string]any{{"kind": "video", "path": "video" + ext, "bytes": n, "meta": json.RawMessage(meta)}}}
+	manifest := newLectureManifest(c, lec, []store.Asset{a})
+	manifest.Source = "local"
 	if err := writeJSON(l.Abs(tmp+"/lecture.json"), manifest); err != nil {
 		return store.Lecture{}, err
 	}

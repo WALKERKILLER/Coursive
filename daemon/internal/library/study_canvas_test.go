@@ -139,37 +139,55 @@ func TestStudyCanvasPositionLockVersion(t *testing.T) {
 }
 
 func TestStudyCanvasFirstUseSurvivesIndexRebuild(t *testing.T) {
-	l, _ := reviewFixture(t)
-	ctx := context.Background()
-	if e := l.Store.UpsertCourse(ctx, store.Course{ID: "stream-course", Title: "流媒体课程"}); e != nil {
-		t.Fatal(e)
-	}
-	if e := l.Store.UpsertLectures(ctx, []store.Lecture{{ID: "stream-lecture", CourseID: "stream-course", Title: "尚未下载的课次", HasPlayback: true}}); e != nil {
-		t.Fatal(e)
-	}
-	d, e := l.StudyCanvas(ctx, "stream-lecture")
-	if e != nil {
-		t.Fatal(e)
-	}
-	d, e = l.SaveStudyCanvas(ctx, "stream-lecture", d)
-	if e != nil {
-		t.Fatal(e)
-	}
-	rebuilt, e := store.Open(filepath.Join(t.TempDir(), "rebuilt.db"))
-	if e != nil {
-		t.Fatal(e)
-	}
-	defer rebuilt.Close()
-	restored, e := Open(l.Root, rebuilt)
-	if e != nil {
-		t.Fatal(e)
-	}
-	if _, e = restored.Reindex(ctx); e != nil {
-		t.Fatal(e)
-	}
-	again, e := restored.StudyCanvas(ctx, "stream-lecture")
-	if e != nil || again.Revision != d.Revision {
-		t.Fatal("streamed lecture canvas lost", e, again)
+	for name, prepared := range map[string]bool{"fresh": false, "download directory prepared": true} {
+		t.Run(name, func(t *testing.T) {
+			l, _ := reviewFixture(t)
+			ctx := context.Background()
+			if e := l.Store.UpsertCourse(ctx, store.Course{ID: "stream-course", Title: "流媒体课程"}); e != nil {
+				t.Fatal(e)
+			}
+			if e := l.Store.UpsertLectures(ctx, []store.Lecture{{ID: "stream-lecture", CourseID: "stream-course", Title: "尚未下载的课次", HasPlayback: true}}); e != nil {
+				t.Fatal(e)
+			}
+			if prepared {
+				if _, _, _, err := l.EnsureLecture(ctx, "stream-lecture"); err != nil {
+					t.Fatal(err)
+				}
+			}
+			d, e := l.StudyCanvas(ctx, "stream-lecture")
+			if e != nil {
+				t.Fatal(e)
+			}
+			d, e = l.SaveStudyCanvas(ctx, "stream-lecture", d)
+			if e != nil {
+				t.Fatal(e)
+			}
+			lecture, e := l.Store.Lecture(ctx, "stream-lecture")
+			if e != nil {
+				t.Fatal(e)
+			}
+			var manifest lectureManifest
+			if !readMeta(l.Abs(lecture.Dir+"/lecture.json"), &manifest) ||
+				manifest.Schema != lectureManifestSchema || manifest.ID != lecture.ID || manifest.Files == nil {
+				t.Fatalf("first-use lecture manifest = %+v", manifest)
+			}
+			rebuilt, e := store.Open(filepath.Join(t.TempDir(), "rebuilt.db"))
+			if e != nil {
+				t.Fatal(e)
+			}
+			defer rebuilt.Close()
+			restored, e := Open(l.Root, rebuilt)
+			if e != nil {
+				t.Fatal(e)
+			}
+			if _, e = restored.Reindex(ctx); e != nil {
+				t.Fatal(e)
+			}
+			again, e := restored.StudyCanvas(ctx, "stream-lecture")
+			if e != nil || again.Revision != d.Revision {
+				t.Fatal("streamed lecture canvas lost", e, again)
+			}
+		})
 	}
 }
 func TestStudyCanvasConcurrentSaveAndSafeAssets(t *testing.T) {

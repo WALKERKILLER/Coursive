@@ -20,7 +20,7 @@ import (
 func (l *Library) SaveTranscript(ctx context.Context, lectureID string, segs []store.Segment, engine string) error {
 	l.mirrorMu.Lock()
 	defer l.mirrorMu.Unlock()
-	c, lec, dir, err := l.EnsureLecture(ctx, lectureID)
+	c, lec, dir, err := l.ensureLectureLocked(ctx, lectureID)
 	if err != nil {
 		return err
 	}
@@ -152,7 +152,7 @@ func (l *Library) applyTranscript(ctx context.Context, lectureID string, segs []
 	if err != nil {
 		return 0, err
 	}
-	return freed, l.WriteLectureJSON(ctx, lectureID)
+	return freed, l.writeLectureJSONLocked(ctx, lectureID)
 }
 
 func punct(s string) string {

@@ -62,7 +62,7 @@ func (l *Library) SaveNote(ctx context.Context, n store.Note) (store.Note, error
 	var dir string
 	switch {
 	case n.LectureID != "":
-		c, _, d, err := l.EnsureLecture(ctx, n.LectureID)
+		c, _, d, err := l.ensureLectureLocked(ctx, n.LectureID)
 		if err != nil {
 			return n, err
 		}
@@ -73,7 +73,7 @@ func (l *Library) SaveNote(ctx context.Context, n store.Note) (store.Note, error
 			return n, err
 		}
 		if c.Dir == "" {
-			c.Dir, err = l.EnsureCourse(ctx, n.CourseID)
+			c.Dir, err = l.ensureCourseLocked(ctx, n.CourseID)
 			if err != nil {
 				return n, err
 			}
@@ -111,7 +111,7 @@ func (l *Library) SaveNote(ctx context.Context, n store.Note) (store.Note, error
 		return n, err
 	}
 	if n.LectureID != "" {
-		l.WriteLectureJSON(ctx, n.LectureID)
+		l.writeLectureJSONLocked(ctx, n.LectureID)
 	}
 	return l.Store.Note(ctx, n.ID)
 }
@@ -151,7 +151,7 @@ func (l *Library) DeleteNote(ctx context.Context, id string) error {
 		return err
 	}
 	if n.LectureID != "" {
-		l.WriteLectureJSON(ctx, n.LectureID)
+		l.writeLectureJSONLocked(ctx, n.LectureID)
 	}
 	return nil
 }
