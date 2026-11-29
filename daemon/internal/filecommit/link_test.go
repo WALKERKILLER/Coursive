@@ -29,6 +29,12 @@ func TestLinkNewUsesRetainedRootsAndDoesNotReplace(t *testing.T) {
 	if err := source.WriteFile("original", []byte("original bytes"), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	// The export retains a reader for its streaming fallback while linking.
+	reader, err := source.Open("original")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reader.Close()
 
 	publishedPath := destPath
 	if runtime.GOOS == "darwin" || runtime.GOOS == "linux" {
@@ -60,7 +66,7 @@ func TestLinkNewUsesRetainedRootsAndDoesNotReplace(t *testing.T) {
 			t.Fatalf("link appeared in replacement directory: %v", err)
 		}
 	}
-	original, err := source.Stat("original")
+	original, err := reader.Stat()
 	if err != nil {
 		t.Fatal(err)
 	}
