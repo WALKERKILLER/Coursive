@@ -392,14 +392,14 @@ func (l *Library) ExportSkill(ctx context.Context, root string) (int, error) {
 				linkOrCopy(tl, filepath.Join(raw, base+"_timeline.txt"))
 				artifacts["timeline_txt"] = filepath.Join(raw, base+"_timeline.txt")
 			}
-			if cw, _ := l.Courseware(ctx, lec.ID); len(cw) > 0 {
+			cw, err := l.Courseware(ctx, lec.ID)
+			if err != nil {
+				return n, err
+			}
+			if len(cw) > 0 {
 				mdir := filepath.Join(raw, "materials")
-				os.MkdirAll(mdir, 0o755)
-				for _, a := range cw {
-					linkOrCopy(l.Abs(a.Path), filepath.Join(mdir, filepath.Base(a.Path)))
-					if p := CoursewareInfo(a).Parse; p != nil && p.MD != "" {
-						linkOrCopy(l.Abs(p.MD), filepath.Join(mdir, filepath.Base(a.Path)+".md"))
-					}
+				if err := l.exportSkillCourseware(ctx, root, mdir, cw); err != nil {
+					return n, err
 				}
 				artifacts["materials_dir"] = mdir
 			}

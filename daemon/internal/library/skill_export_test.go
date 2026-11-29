@@ -1,0 +1,160 @@
+package library
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestSkillExportRefreshesCoursewareMarkdown(t *testing.T) {
+	l, _ := reviewFixture(t)
+	ctx := t.Context()
+	original, err := l.ImportCourseware(ctx, "one", "课件.pdf", strings.NewReader("original A"), 1024)
+	if err != nil {
+		t.Fatal(err)
+	}
+	legacy, err := l.ImportCourseware(ctx, "one", "旧课件.pdf", strings.NewReader("legacy"), 1024)
+	if err != nil {
+		t.Fatal(err)
+	}
+	legacyDir := ParsedDir(legacy.Path)
+	if _, _, err := writeCoursewareFixture(l.Abs(legacyDir), "Legacy Markdown"); err != nil {
+		t.Fatal(err)
+	}
+	if err := l.SetParse(ctx, legacy, &ParseInfo{State: "done", Pages: 3, MD: legacyDir + "/full.md"}); err != nil {
+		t.Fatal(err)
+	}
+	generate := func(heading string) string {
+		t.Helper()
+		changed, err := l.GenerateCourseware(ctx, original, 1024, func(_, out string) (int, string, error) {
+			return writeCoursewareFixture(out, heading)
+		})
+		if err != nil || !changed {
+			t.Fatalf("parse = %t, %v", changed, err)
+		}
+		asset, err := l.coursewareAt(ctx, "one", original.Path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return l.Abs(CoursewareInfo(asset).Parse.MD)
+	}
+	before := generate("Markdown A")
+	lec, err := l.Store.Lecture(ctx, "one")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dst := t.TempDir()
+	materials := filepath.Join(dst, "raw", "操作系统", l.lectureDirName(lec), "原始数据", "materials")
+	parsed := filepath.Join(materials, "课件.pdf.md")
+	read := func(file, want string) {
+		t.Helper()
+		if got, err := os.ReadFile(file); err != nil || !strings.HasPrefix(string(got), want) {
+			t.Fatalf("%s = %q, %v, want prefix %q", file, got, err, want)
+		}
+	}
+	export := func() {
+		t.Helper()
+		if n, err := l.ExportSkill(ctx, dst); err != nil || n != 1 {
+			t.Fatalf("export = %d, %v", n, err)
+		}
+	}
+
+	export()
+	read(parsed, "Markdown A")
+	read(filepath.Join(materials, "旧课件.pdf.md"), "Legacy Markdown")
+	unrelated := filepath.Join(materials, "随手记.md")
+	if err := os.WriteFile(unrelated, []byte("personal note"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	input := l.Abs(original.Path)
+	info, err := os.Stat(input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(input, []byte("original B"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(input, info.ModTime(), info.ModTime()); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(parsed, []byte("edited export"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := l.ExportSkill(ctx, dst); err == nil {
+		t.Fatal("export treated a modified companion file as a stale copy")
+	}
+	read(parsed, "edited export")
+	raw, err := os.ReadFile(before)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(parsed, raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	export()
+	if _, err := os.Stat(parsed); !os.IsNotExist(err) {
+		t.Fatalf("stale Markdown copy remained in refreshed export: %v", err)
+	}
+
+	// A previous version of the export hard-linked the derivative.
+	if err := os.Link(before, parsed); err != nil {
+		t.Fatal(err)
+	}
+	export()
+	if _, err := os.Stat(parsed); !os.IsNotExist(err) {
+		t.Fatalf("stale parse remained in refreshed export: %v", err)
+	}
+	read(filepath.Join(materials, "课件.pdf"), "original B")
+	read(before, "Markdown A")
+	read(unrelated, "personal note")
+	after := generate("Markdown B")
+	export()
+	read(parsed, "Markdown B")
+	if err := os.WriteFile(parsed, []byte("edited export"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	read(after, "Markdown B")
+	if err := os.Remove(after); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := l.ExportSkill(ctx, dst); !errors.Is(err, ErrStudyConflict) {
+		t.Fatalf("export could not verify the previous output: %v", err)
+	}
+	read(parsed, "edited export")
+}
+
+func TestSkillExportPreservesNonRegularCoursewareDestination(t *testing.T) {
+	l, _ := reviewFixture(t)
+	ctx := t.Context()
+	a, err := l.ImportCourseware(ctx, "one", "课件.pdf", strings.NewReader("courseware"), 1024)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lec, err := l.Store.Lecture(ctx, a.LectureID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dst := t.TempDir()
+	conflict := filepath.Join(dst, "raw", "操作系统", l.lectureDirName(lec), "原始数据", "materials", "课件.pdf.md")
+	if err := os.MkdirAll(conflict, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := l.ExportSkill(ctx, dst); err != nil || n != 1 {
+		t.Fatalf("an unparsed asset had no Markdown to export: %d, %v", n, err)
+	}
+	parsedDir := ParsedDir(a.Path)
+	if _, _, err := writeCoursewareFixture(l.Abs(parsedDir), "Courseware"); err != nil {
+		t.Fatal(err)
+	}
+	if err := l.SetParse(ctx, a, &ParseInfo{State: "done", Pages: 3, MD: parsedDir + "/full.md"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := l.ExportSkill(ctx, dst); err == nil {
+		t.Fatal("export reported success despite the directory at its Markdown output path")
+	}
+	if dir, err := os.Stat(conflict); err != nil || !dir.IsDir() {
+		t.Fatalf("conflicting directory disappeared: %v", err)
+	}
+}

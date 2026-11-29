@@ -182,6 +182,10 @@ func courseFileVersion(ctx context.Context, root *os.Root, rel string) (string, 
 		return "", 0, err
 	}
 	defer f.Close()
+	return hashCourseFile(ctx, f)
+}
+
+func hashCourseFile(ctx context.Context, f *os.File) (string, int64, error) {
 	h := sha256.New()
 	n, err := io.Copy(h, courseFileReader{ctx: ctx, file: f})
 	if err == nil {
