@@ -110,9 +110,13 @@ func (l *Library) SaveNote(ctx context.Context, n store.Note) (store.Note, error
 	if err != nil {
 		return n, err
 	}
-	if n.LectureID != "" {
-		l.writeLectureJSONLocked(ctx, n.LectureID)
+	var removed string
+	if old.LectureID != n.LectureID {
+		l.updateLectureNotePaths(ctx, root, old.LectureID, old.Path, "")
+	} else if old.Path != n.Path {
+		removed = old.Path
 	}
+	l.updateLectureNotePaths(ctx, root, n.LectureID, removed, n.Path)
 	return l.Store.Note(ctx, n.ID)
 }
 
@@ -150,9 +154,7 @@ func (l *Library) DeleteNote(ctx context.Context, id string) error {
 	if err != nil {
 		return err
 	}
-	if n.LectureID != "" {
-		l.writeLectureJSONLocked(ctx, n.LectureID)
-	}
+	l.updateLectureNotePaths(ctx, root, n.LectureID, n.Path, "")
 	return nil
 }
 

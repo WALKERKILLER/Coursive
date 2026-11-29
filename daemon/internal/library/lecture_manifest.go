@@ -80,6 +80,18 @@ func (l *Library) indexedLectureManifest(ctx context.Context, root *os.Root, cou
 	return manifest, nil
 }
 
+func (l *Library) lectureManifestSnapshot(ctx context.Context, root *os.Root, lec store.Lecture) (lectureManifest, error) {
+	course, err := l.Store.Course(ctx, lec.CourseID)
+	if err != nil {
+		return lectureManifest{}, err
+	}
+	assets, err := l.Store.Assets(ctx, lec.ID)
+	if err != nil {
+		return lectureManifest{}, err
+	}
+	return l.indexedLectureManifest(ctx, root, course, lec, assets)
+}
+
 func encodeLectureManifest(manifest any) ([]byte, error) {
 	data, err := json.MarshalIndent(manifest, "", "  ")
 	if err != nil {
@@ -172,15 +184,7 @@ func (l *Library) lectureTimelineManifest(ctx context.Context, root *os.Root, le
 	result := courseFileManifest{path: lec.Dir + "/lecture.json"}
 	fields, raw, err := readLectureManifestFields(ctx, root, lec)
 	if errors.Is(err, os.ErrNotExist) {
-		course, err := l.Store.Course(ctx, lec.CourseID)
-		if err != nil {
-			return result, err
-		}
-		assets, err := l.Store.Assets(ctx, lec.ID)
-		if err != nil {
-			return result, err
-		}
-		manifest, err := l.indexedLectureManifest(ctx, root, course, lec, assets)
+		manifest, err := l.lectureManifestSnapshot(ctx, root, lec)
 		if err != nil {
 			return result, err
 		}
@@ -195,6 +199,64 @@ func (l *Library) lectureTimelineManifest(ctx context.Context, root *os.Root, le
 	fields["timeline"], _ = json.Marshal(timeline)
 	result.after, err = encodeLectureManifest(fields)
 	return result, err
+}
+
+// Update the portable note index after the Markdown and SQLite have committed.
+// An unavailable manifest never turns a successful note edit into an error.
+func (l *Library) updateLectureNotePaths(ctx context.Context, root *os.Root, lectureID, removed, added string) {
+	if lectureID == "" {
+		return
+	}
+	lec, err := l.Store.Lecture(ctx, lectureID)
+	if err != nil || lec.Dir == "" || checkedStudyDir(root, lec.Dir, false) != nil {
+		return
+	}
+	fields, _, err := readLectureManifestFields(ctx, root, lec)
+	rel := lec.Dir + "/lecture.json"
+	if errors.Is(err, os.ErrNotExist) {
+		if added == "" {
+			return // A withdrawal does not initialize a manifest.
+		}
+		manifest, err := l.lectureManifestSnapshot(ctx, root, lec)
+		if err != nil {
+			return
+		}
+		data, err := encodeLectureManifest(manifest)
+		if err != nil {
+			return
+		}
+		if _, err := root.Lstat(rel); errors.Is(err, os.ErrNotExist) {
+			_ = filecommit.Replace(root, rel, bytes.NewReader(data), 0644)
+		}
+		return
+	}
+	if err != nil {
+		return
+	}
+	var paths []string
+	if declared, ok := fields["notes"]; ok && json.Unmarshal(declared, &paths) != nil {
+		return
+	}
+	count := len(paths)
+	if removed != "" {
+		removed = strings.TrimPrefix(removed, lec.Dir+"/")
+		paths = slices.DeleteFunc(paths, func(p string) bool { return p == removed })
+	}
+	changed := len(paths) != count
+	if added != "" {
+		added = strings.TrimPrefix(added, lec.Dir+"/")
+		if !slices.Contains(paths, added) {
+			paths = append(paths, added)
+			changed = true
+		}
+	}
+	if !changed {
+		return
+	}
+	fields["notes"], _ = json.Marshal(paths)
+	if data, err := encodeLectureManifest(fields); err == nil {
+		_ = filecommit.Replace(root, rel, bytes.NewReader(data), 0644)
+	}
 }
 
 // WriteLectureJSON refreshes the portable index from committed library state.
@@ -213,14 +275,6 @@ func (l *Library) writeLectureJSONLocked(ctx context.Context, lectureID string) 
 	if err != nil || lec.Dir == "" {
 		return err
 	}
-	course, err := l.Store.Course(ctx, lec.CourseID)
-	if err != nil {
-		return err
-	}
-	assets, err := l.Store.Assets(ctx, lectureID)
-	if err != nil {
-		return err
-	}
 	root, err := os.OpenRoot(l.Root)
 	if err != nil {
 		return err
@@ -236,7 +290,7 @@ func (l *Library) writeLectureJSONLocked(ctx context.Context, lectureID string) 
 		return err
 	}
 
-	manifest, err := l.indexedLectureManifest(ctx, root, course, lec, assets)
+	manifest, err := l.lectureManifestSnapshot(ctx, root, lec)
 	if err != nil {
 		return err
 	}

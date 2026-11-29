@@ -4,13 +4,146 @@ import (
 	"bytes"
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
+
+func TestLectureNotePathsPreserveIndependentManifestData(t *testing.T) {
+	l, _ := reviewFixture(t)
+	ctx := t.Context()
+	must := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	must(l.Store.UpsertLectures(ctx, []store.Lecture{{ID: "two", CourseID: "os", Title: "第二节"}}))
+	_, _, source, err := l.EnsureLecture(ctx, "one")
+	must(err)
+	_, _, target, err := l.EnsureLecture(ctx, "two")
+	must(err)
+	const remoteNote = "notes/shared.md"
+	const rawManifest = `{"id":"LECTURE","course_id":"os","files":[{"kind":"video","path":"recording.mp4","future":42}],"timeline":"timeline.txt","notes":["notes/shared.md"],"extension":{"number":9007199254740993}}`
+	for id, dir := range map[string]string{"one": source, "two": target} {
+		must(os.WriteFile(l.Abs(dir+"/lecture.json"), []byte(strings.Replace(rawManifest, "LECTURE", id, 1)), 0600))
+	}
+	assertManifest := func(dir string, want ...string) {
+		t.Helper()
+		data, err := os.ReadFile(l.Abs(dir + "/lecture.json"))
+		must(err)
+		var fields map[string]json.RawMessage
+		must(json.Unmarshal(data, &fields))
+		var notes []string
+		must(json.Unmarshal(fields["notes"], &notes))
+		if !slices.Equal(notes, want) {
+			t.Fatalf("%s note paths = %v, want %v", dir, notes, want)
+		}
+		for field, expected := range map[string]string{
+			"files":     `[{"kind":"video","path":"recording.mp4","future":42}]`,
+			"timeline":  `"timeline.txt"`,
+			"extension": `{"number":9007199254740993}`,
+		} {
+			var value bytes.Buffer
+			must(json.Compact(&value, fields[field]))
+			if value.String() != expected {
+				t.Errorf("%s changed %s to %s", dir, field, value.String())
+			}
+		}
+	}
+	note, err := l.SaveNote(ctx, store.Note{LectureID: "one", Title: "Summary", Body: "first"})
+	must(err)
+	assertManifest(source, remoteNote, strings.TrimPrefix(note.Path, source+"/"))
+
+	manifestPath := l.Abs(source + "/lecture.json")
+	stamp := time.Unix(1_600_000_000, 0)
+	must(os.Chtimes(manifestPath, stamp, stamp))
+	note.Body = "updated content"
+	note, err = l.SaveNote(ctx, note)
+	must(err)
+	info, err := os.Stat(manifestPath)
+	must(err)
+	if !info.ModTime().Equal(stamp) {
+		t.Fatal("content edit rewrote the unchanged lecture manifest")
+	}
+
+	note.Title = "Renamed summary"
+	note, err = l.SaveNote(ctx, note)
+	must(err)
+	assertManifest(source, remoteNote, strings.TrimPrefix(note.Path, source+"/"))
+
+	note.LectureID = "two"
+	note, err = l.SaveNote(ctx, note)
+	must(err)
+	assertManifest(source, remoteNote)
+	assertManifest(target, remoteNote, strings.TrimPrefix(note.Path, target+"/"))
+	must(l.DeleteNote(ctx, note.ID))
+	assertManifest(target, remoteNote)
+}
+
+func TestLectureNoteEditsSurviveAnUnreadableManifest(t *testing.T) {
+	l, _ := reviewFixture(t)
+	ctx := t.Context()
+	_, _, dir, err := l.EnsureLecture(ctx, "one")
+	if err != nil {
+		t.Fatal(err)
+	}
+	manifest := l.Abs(dir + "/lecture.json")
+	if err := os.Remove(manifest); err != nil {
+		t.Fatal(err)
+	}
+	note, err := l.SaveNote(ctx, store.Note{LectureID: "one", Title: "New note", Body: "my text"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(manifest)
+	var created lectureManifest
+	if err != nil || json.Unmarshal(data, &created) != nil || created.ID != "one" ||
+		created.Schema != lectureManifestSchema || !slices.Equal(created.Notes, []string{strings.TrimPrefix(note.Path, dir+"/")}) {
+		t.Fatalf("first note did not initialize a portable manifest: %s, %v", data, err)
+	}
+	const damaged = `{"partial"`
+	if err := os.WriteFile(manifest, []byte(damaged), 0600); err != nil {
+		t.Fatal(err)
+	}
+	note.Title, note.Body = "Renamed", "keep this edit"
+	note, err = l.SaveNote(ctx, note)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if raw, err := os.ReadFile(l.Abs(note.Path)); err != nil || !strings.Contains(string(raw), "keep this edit") {
+		t.Fatalf("edit missing from Markdown: %q, %v", raw, err)
+	}
+	if err := os.Remove(manifest); err != nil {
+		t.Fatal(err)
+	}
+	note.Body = "keep another edit"
+	note, err = l.SaveNote(ctx, note)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err = os.ReadFile(manifest)
+	if err != nil || json.Unmarshal(data, &created) != nil ||
+		!slices.Equal(created.Notes, []string{strings.TrimPrefix(note.Path, dir+"/")}) {
+		t.Fatalf("editing an existing note failed to restore its missing manifest: %s, %v", data, err)
+	}
+	if err := os.WriteFile(manifest, []byte(damaged), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := l.DeleteNote(ctx, note.ID); err != nil {
+		t.Fatal(err)
+	}
+	if raw, err := os.ReadFile(manifest); err != nil || string(raw) != damaged {
+		t.Fatalf("note edit or deletion replaced the unreadable manifest: %q, %v", raw, err)
+	}
+}
 
 func TestNoteCommitFailureKeepsDiskAndIndex(t *testing.T) {
 	for _, operation := range []string{"create", "edit", "rename", "delete"} {
