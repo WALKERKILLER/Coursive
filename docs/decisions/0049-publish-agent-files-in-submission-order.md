@@ -31,4 +31,5 @@ Separate implementations repeat permission, failure cleanup and ordering rules. 
 ## Links
 
 - [Scheduled task restart regression](../../agent/src/tasks.test.mjs)
+- [Provider settings](../../agent/src/provider-files.mjs) retain the existing Pi files and use the publication primitive for each changed document. The model pipeline orders the whole edit and runtime reload. Ordinary errors during multi-file publication restore the previous bytes where the file still contains the failed edit. An abruptly terminated process can leave a partial multi-file edit.
 - [Publication failure and recovery](../../agent/src/atomic-file.test.mjs)

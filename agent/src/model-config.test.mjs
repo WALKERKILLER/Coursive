@@ -2,13 +2,18 @@ import assert from "node:assert/strict";
 import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import test, { after } from "node:test";
+import test, { after, beforeEach } from "node:test";
 
 const dir = await mkdtemp(join(tmpdir(), "coursive-model-config-"));
 after(() => rm(dir, { recursive: true, force: true }));
 process.env.AGENT_DATA_DIR = dir;
 const { ModelPipeline } = await import("./models.mjs");
 const prefsFile = join(dir, "assistant.json");
+beforeEach(async () => {
+	await Promise.all(["assistant.json", "models.json", "keys.json", "provider-links.json"].map(
+		(name) => rm(join(dir, name), { recursive: true, force: true }),
+	));
+});
 
 test("a failed preference publication cannot change the active approval mode", async () => {
 	const pipeline = new ModelPipeline();
@@ -72,4 +77,122 @@ test("missing preferences use the default; damaged startup preferences require a
 	}
 	await pipeline.setPrefs({ approval: "ask" });
 	assert.equal(JSON.parse(await readFile(prefsFile, "utf8")).approval, "ask");
+});
+
+test("provider mutations keep independent credentials and endpoints in submission order", async () => {
+	const pipeline = new ModelPipeline();
+	pipeline.rebuild = async () => {};
+	pipeline.catalog.lookup = async () => ({});
+	const endpoint = (id) => ({ id, api: "openai-completions", baseUrl: "http://localhost:9", models: [{ id: "demo" }], catalogId: id });
+	await Promise.all([
+		pipeline.upsertProvider(endpoint("one")), pipeline.upsertProvider(endpoint("two")),
+		pipeline.setKey("one", "fixture-one"), pipeline.setKey("two", "fixture-two"),
+	]);
+	const read = async (name) => JSON.parse(await readFile(join(dir, name), "utf8"));
+	assert.deepEqual(Object.keys((await read("models.json")).providers).sort(), ["one", "two"]);
+	assert.deepEqual(Object.keys(await read("provider-links.json")).sort(), ["one", "two"]);
+	assert.deepEqual(await read("keys.json"), { one: "fixture-one", two: "fixture-two" });
+	await Promise.all([pipeline.removeProvider("one"), pipeline.upsertProvider(endpoint("three"))]);
+	assert.deepEqual(Object.keys((await read("models.json")).providers).sort(), ["three", "two"]);
+	assert.deepEqual(await read("keys.json"), { two: "fixture-two" });
+});
+
+test("a failed catalog lookup does not publish an orphan link", async () => {
+	const pipeline = new ModelPipeline();
+	const linksPath = join(dir, "provider-links.json");
+	await writeFile(linksPath, "{}");
+	pipeline.catalog.lookup = async () => { throw new Error("fixture offline"); };
+	await assert.rejects(pipeline.upsertProvider({
+		id: "offline", api: "openai-completions", baseUrl: "http://localhost:9",
+		models: [{ id: "missing" }], catalogId: "fixture",
+	}), /fixture offline/);
+	assert.equal(await readFile(linksPath, "utf8"), "{}");
+});
+
+test("removing a provider leaves all files intact if any required input is damaged", async () => {
+	const pipeline = new ModelPipeline();
+	pipeline.rebuild = async () => {};
+	const saved = { "models.json": '{"providers":{"sample":{}}}', "provider-links.json": '{"sample":{}}', "keys.json": "[" };
+	for (const [name, bytes] of Object.entries(saved)) await writeFile(join(dir, name), bytes);
+	await assert.rejects(pipeline.removeProvider("sample"));
+	for (const [name, bytes] of Object.entries(saved)) assert.equal(await readFile(join(dir, name), "utf8"), bytes);
+});
+
+test("Pi import restores exact credentials and model bytes after a later preferences failure, then retries", async () => {
+	const piDir = await mkdtemp(join(dir, "pi-"));
+	const pipeline = new ModelPipeline({ piDir });
+	let rebuilds = 0;
+	pipeline.rebuild = async () => { rebuilds++; };
+	const files = { "models.json": '{ "providers": {} }\n', "keys.json": '{ "other": "keep-fixture" }\n' };
+	for (const [name, bytes] of Object.entries(files)) await writeFile(join(dir, name), bytes);
+	await writeFile(join(piDir, "models.json"), '{"providers":{"new":{"api":"openai-completions"}}}');
+	await writeFile(join(piDir, "auth.json"), '{"new":{"type":"api_key","key":"fixture"}}');
+	await writeFile(join(piDir, "settings.json"), '{"defaultProvider":"new","defaultModel":"example"}');
+	await writeFile(prefsFile, "bad prefs");
+	await assert.rejects(pipeline.importPiCli(), /assistant.json/);
+	assert.equal(rebuilds, 0);
+	for (const [name, bytes] of Object.entries(files)) assert.equal(await readFile(join(dir, name), "utf8"), bytes);
+	await writeFile(prefsFile, '{"approval":"ask"}');
+	assert.deepEqual(await pipeline.importPiCli(), { providers: 1, keys: 1 });
+	assert.equal(rebuilds, 1);
+	assert.equal(pipeline.prefs.provider, "new");
+	assert.equal(pipeline.prefs.approval, "ask");
+	assert.deepEqual(JSON.parse(await readFile(join(dir, "keys.json"), "utf8")), { other: "keep-fixture", new: "fixture" });
+});
+
+test("a slow catalog lookup cannot overwrite externally changed models or delay approval edits", async () => {
+	const pipeline = new ModelPipeline();
+	pipeline.rebuild = async () => {};
+	let resume;
+	const paused = new Promise((resolve) => {
+		pipeline.catalog.lookup = () => new Promise((done) => {
+			resume = done;
+			resolve();
+		});
+	});
+	const saving = pipeline.upsertProvider({
+		id: "delayed", api: "openai-completions", baseUrl: "http://localhost:9",
+		models: [{ id: "demo" }], catalogId: "demo",
+	});
+	await paused;
+	const external = '{"providers":{},"editedElsewhere":true}';
+	try {
+		await writeFile(join(dir, "models.json"), external);
+		await pipeline.setPrefs({ approval: "ask" });
+	} finally {
+		resume({});
+	}
+	await assert.rejects(saving, /重试/);
+	assert.equal(await readFile(join(dir, "models.json"), "utf8"), external);
+});
+
+test("a real Pi runtime sees the saved local endpoint and its removal after restart", async () => {
+	const piDir = await mkdtemp(join(dir, "empty-pi-"));
+	const pipeline = new ModelPipeline({ piDir });
+	pipeline.catalog.lookup = async () => ({});
+	await pipeline.init();
+	await pipeline.upsertProvider({
+		id: "local-fixture", baseUrl: "http://127.0.0.1:9/v1", api: "openai-completions",
+		apiKey: "fixture-only", models: [{ id: "demo" }],
+	});
+	const restarted = new ModelPipeline({ piDir });
+	await restarted.init();
+	assert.equal(restarted.runtime.getModel("local-fixture", "demo")?.id, "demo");
+	await restarted.removeProvider("local-fixture");
+	assert.equal(restarted.runtime.getModel("local-fixture", "demo"), undefined);
+});
+
+test("rollback retains an intervening external edit and removes a newly created credentials file", async () => {
+	const { editProviderFiles } = await import("./provider-files.mjs");
+	const paths = { models: join(dir, "models.json"), keys: join(dir, "keys.json") };
+	const external = '{"providers":{},"fromSync":true}';
+	await assert.rejects(editProviderFiles(paths, ({ models, keys }) => {
+		models.providers.fixture = {};
+		keys.fixture = "temporary-fixture";
+	}, async () => {
+		await writeFile(paths.models, external);
+		throw new Error("fixture publication failure");
+	}), (e) => e instanceof AggregateError && e.errors[0].message === "fixture publication failure");
+	assert.equal(await readFile(paths.models, "utf8"), external);
+	await assert.rejects(readFile(paths.keys), { code: "ENOENT" });
 });

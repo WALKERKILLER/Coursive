@@ -4,6 +4,7 @@
 //   models.json     Pi-format custom providers (OpenAI/Anthropic/Google-compatible endpoints)
 //   keys.json       API keys for built-in providers, applied with setRuntimeApiKey (0600)
 //   assistant.json  selected provider/model/thinking level and prompt preferences
+import { editProviderFiles, providerEntries } from "./provider-files.mjs";
 import { createSerialQueue } from "./serial-queue.mjs";
 import { readStoredJSON } from "./stored-json.mjs";
 import { replaceFile } from "./atomic-file.mjs";
@@ -51,10 +52,16 @@ function validateStoredPrefs(prefs) {
 export class ModelPipeline {
 	runtime = null;
 	prefs = { ...DEFAULT_PREFS };
+	#queueProviders = createSerialQueue();
+	#piDir;
 	#queuePrefs = createSerialQueue();
 	#prefsError = null;
 	listeners = new Set();
 	catalog = new Catalog(DATA_DIR);
+
+	constructor({ piDir = PI_DIR } = {}) {
+		this.#piDir = piDir;
+	}
 
 	async init() {
 		await mkdir(DATA_DIR, { recursive: true });
@@ -152,7 +159,7 @@ export class ModelPipeline {
 			vision_ready: !!(await this.visionModel()),
 			prefs: this.prefs,
 			catalog_updated: this.catalog.fetchedAt || null,
-			pi_cli_available: !!(await readJSON(join(PI_DIR, "models.json"), null)),
+			pi_cli_available: !!(await readJSON(join(this.#piDir, "models.json"), null)),
 			error: this.#prefsError ?? rt.getError() ?? null,
 		};
 	}
@@ -180,12 +187,20 @@ export class ModelPipeline {
 		});
 	}
 
+	#updateProviders(paths, edit, afterPublish) {
+		return this.#queueProviders(async () => {
+			await mkdir(DATA_DIR, { recursive: true });
+			const result = await editProviderFiles(paths, edit, afterPublish);
+			await this.rebuild();
+			return result;
+		});
+	}
+
 	async setKey(provider, apiKey) {
-		const keys = await readJSON(KEYS, {});
-		if (apiKey) keys[provider] = apiKey;
-		else delete keys[provider];
-		await writeJSON(KEYS, keys);
-		await this.rebuild();
+		await this.#updateProviders({ keys: KEYS }, ({ keys }) => {
+			if (apiKey) keys[provider] = apiKey;
+			else delete keys[provider];
+		});
 	}
 
 	/** Add or replace a custom compatible endpoint. */
@@ -195,90 +210,82 @@ export class ModelPipeline {
 		if (!/^https?:\/\//.test(baseUrl ?? "")) throw new Error("Base URL 需以 http(s):// 开头");
 		const list = (models ?? []).filter((m) => m?.id);
 		if (!list.length) throw new Error("至少填写一个模型 ID");
-		const file = await readJSON(MODELS, { providers: {} });
-		file.providers ??= {};
-		const prev = file.providers[id] ?? {};
-		const links = await readJSON(LINKS, {});
-		if (catalogId) {
-			links[id] = { ...(links[id] ?? {}), catalogId };
-			await writeJSON(LINKS, links, 0o644);
-		}
-		const hint = catalogId ?? links[id]?.catalogId;
-		file.providers[id] = {
-			...prev,
-			baseUrl,
-			api,
-			apiKey: apiKey === undefined ? prev.apiKey : apiKey || "none",
-			...(headers && Object.keys(headers).length ? { headers } : {}),
-			models: await Promise.all(
-				list.map(async (m) => {
-					// Fill gaps from models.dev so context limits and prices are known.
-					const c = (await this.catalog.lookup(m.id, hint)) ?? {};
-					const pick = (a, b) => (a !== undefined && a !== null && a !== "" && a !== 0 ? a : b);
-					const ctx = Number(pick(m.context_window, c.context_window)) || 0;
-					const out = Number(pick(m.max_tokens, c.max_tokens)) || 0;
-					const cin = pick(m.cost_in, c.cost_in);
-					const cout = pick(m.cost_out, c.cost_out);
-					return {
-						id: m.id,
-						...(pick(m.name, c.name) && pick(m.name, c.name) !== m.id ? { name: pick(m.name, c.name) } : {}),
-						reasoning: m.reasoning ?? c.reasoning ?? false,
-						input: (m.vision ?? c.vision) ? ["text", "image"] : ["text"],
-						...(ctx ? { contextWindow: ctx } : {}),
-						...(out ? { maxTokens: out } : {}),
-						...(cin != null || cout != null
-							? {
-									cost: {
-										input: Number(cin ?? 0),
-										output: Number(cout ?? 0),
-										cacheRead: Number(pick(m.cache_read, c.cache_read) ?? 0),
-										cacheWrite: Number(pick(m.cache_write, c.cache_write) ?? 0),
-									},
-								}
-							: {}),
-					};
-				}),
-			),
-		};
-		await writeJSON(MODELS, file);
-		await this.rebuild();
+		await this.#updateProviders({ models: MODELS, links: LINKS }, async ({ models: file, links }) => {
+			const prev = Object.hasOwn(file.providers, id) ? file.providers[id] : {};
+			if (catalogId) links[id] = { ...links[id], catalogId };
+			const hint = catalogId ?? links[id]?.catalogId;
+			file.providers[id] = {
+				...prev,
+				baseUrl,
+				api,
+				apiKey: apiKey === undefined ? prev.apiKey : apiKey || "none",
+				...(headers && Object.keys(headers).length ? { headers } : {}),
+				models: await Promise.all(
+					list.map(async (m) => {
+						// Fill gaps from models.dev so context limits and prices are known.
+						const c = (await this.catalog.lookup(m.id, hint)) ?? {};
+						const pick = (a, b) => (a !== undefined && a !== null && a !== "" && a !== 0 ? a : b);
+						const ctx = Number(pick(m.context_window, c.context_window)) || 0;
+						const out = Number(pick(m.max_tokens, c.max_tokens)) || 0;
+						const cin = pick(m.cost_in, c.cost_in);
+						const cout = pick(m.cost_out, c.cost_out);
+						return {
+							id: m.id,
+							...(pick(m.name, c.name) && pick(m.name, c.name) !== m.id ? { name: pick(m.name, c.name) } : {}),
+							reasoning: m.reasoning ?? c.reasoning ?? false,
+							input: (m.vision ?? c.vision) ? ["text", "image"] : ["text"],
+							...(ctx ? { contextWindow: ctx } : {}),
+							...(out ? { maxTokens: out } : {}),
+							...(cin != null || cout != null
+								? {
+										cost: {
+											input: Number(cin ?? 0),
+											output: Number(cout ?? 0),
+											cacheRead: Number(pick(m.cache_read, c.cache_read) ?? 0),
+											cacheWrite: Number(pick(m.cache_write, c.cache_write) ?? 0),
+										},
+									}
+								: {}),
+						};
+					}),
+				),
+			};
+		});
 	}
 
 	async removeProvider(id) {
-		const file = await readJSON(MODELS, { providers: {} });
-		delete file.providers?.[id];
-		await writeJSON(MODELS, file);
-		const links = await readJSON(LINKS, {});
-		delete links[id];
-		await writeJSON(LINKS, links, 0o644);
-		await this.setKey(id, "");
+		await this.#updateProviders({ models: MODELS, links: LINKS, keys: KEYS }, ({ models, links, keys }) => {
+			delete models.providers[id];
+			delete links[id];
+			delete keys[id];
+		});
 	}
 
 	/** Copy custom providers and API keys from the Pi CLI (~/.pi/agent). */
 	async importPiCli() {
-		const src = await readJSON(join(PI_DIR, "models.json"), { providers: {} });
-		const auth = await readJSON(join(PI_DIR, "auth.json"), {});
-		const file = await readJSON(MODELS, { providers: {} });
-		file.providers = { ...(file.providers ?? {}), ...(src.providers ?? {}) };
-		await writeJSON(MODELS, file);
-		const keys = await readJSON(KEYS, {});
-		let keyCount = 0;
-		for (const [provider, cred] of Object.entries(auth ?? {})) {
-			const key = typeof cred === "string" ? cred : cred?.type === "api_key" ? (cred.key ?? cred.apiKey) : undefined;
-			if (key) {
-				keys[provider] = key;
-				keyCount++;
+		const source = (file) => readStoredJSON(join(this.#piDir, file), {});
+		let settings;
+		return this.#updateProviders({ models: MODELS, keys: KEYS }, async ({ models, keys }) => {
+			const providers = providerEntries(await source("models.json"));
+			const auth = await source("auth.json");
+			settings = await source("settings.json");
+			models.providers = { ...models.providers, ...providers };
+			let keyCount = 0;
+			for (const [id, cred] of Object.entries(auth)) {
+				const key = typeof cred === "string" ? cred : cred?.type === "api_key" ? (cred.key ?? cred.apiKey) : undefined;
+				if (key) {
+					keys[id] = key;
+					keyCount++;
+				}
 			}
-		}
-		await writeJSON(KEYS, keys);
-		const settings = await readJSON(join(PI_DIR, "settings.json"), {});
-		if (settings.defaultProvider && settings.defaultModel) {
-			await this.#savePrefs((current) => current.provider ? null : {
-				provider: settings.defaultProvider, model: settings.defaultModel,
-			}, false);
-		}
-		await this.rebuild();
-		return { providers: Object.keys(src.providers ?? {}).length, keys: keyCount };
+			return { providers: Object.keys(providers).length, keys: keyCount };
+		}, async () => {
+			if (settings.defaultProvider && settings.defaultModel) {
+				await this.#savePrefs((current) => current.provider ? null : {
+					provider: settings.defaultProvider, model: settings.defaultModel,
+				}, false);
+			}
+		});
 	}
 
 	/** List model IDs an endpoint offers (OpenAI / Anthropic / Gemini model APIs). */
