@@ -48,7 +48,9 @@ jobs:
           fi
           code="$(printf '%s\n' "${files:-}" | grep -Ev '\.md$' || true)"
           for part in daemon agent app; do
-            if [ "$all" = true ] || printf '%s\n' "$code" | grep -Eq "^(${part}/|\.github/workflows/ci\.yml$)"; then
+            pattern="^(${part}/|\.github/workflows/ci\.yml$)"
+            if [ "$part" = app ]; then pattern="$pattern|^scripts/flutter-architecture/"; fi
+            if [ "$all" = true ] || printf '%s\n' "$code" | grep -Eq "$pattern"; then
               echo "$part=true" >> "$GITHUB_OUTPUT"
             else
               echo "$part=false" >> "$GITHUB_OUTPUT"
@@ -177,6 +179,11 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get
+      - name: Flutter library dependency cycles
+        working-directory: scripts/flutter-architecture
+        run: |
+          dart pub get --enforce-lockfile
+          dart run check.dart
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
       - name: Dense canvas regression

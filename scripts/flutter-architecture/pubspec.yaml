@@ -1,0 +1,8 @@
+name: coursive_architecture
+publish_to: none
+environment:
+  sdk: ^3.13.5
+dependencies:
+  analyzer: ^10.1.0
+  collection: ^1.19.1
+  path: ^1.9.1
