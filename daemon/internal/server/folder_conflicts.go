@@ -77,6 +77,19 @@ func fileDigest(p string) (string, error) {
 }
 
 func (s *Server) folderConflict(_ http.ResponseWriter, r *http.Request) (any, error) {
+	if r.Method == http.MethodGet || s.Data == nil {
+		return s.handleFolderConflict(r)
+	}
+	var result any
+	err := s.Data.WaitForLibraryWrite(r.Context(), func() error {
+		var err error
+		result, err = s.handleFolderConflict(r)
+		return err
+	})
+	return result, dataErr(err)
+}
+
+func (s *Server) handleFolderConflict(r *http.Request) (any, error) {
 	paths, e := s.folderConflictPaths()
 	if e != nil {
 		return nil, e

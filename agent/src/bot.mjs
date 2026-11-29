@@ -5,6 +5,7 @@
 // Derived: consolidate after an idle pause or a number of turns, a capped
 // background run that may add and edit but not delete (design only).
 import { consolidationBatches } from "./consolidation-input.mjs";
+import { commitSessionKind } from "./daemon.mjs";
 import { createSerialQueue } from "./serial-queue.mjs";
 import { readStoredJSON } from "./stored-json.mjs";
 import { replaceFile } from "./atomic-file.mjs";
@@ -15,7 +16,6 @@ import { join } from "node:path";
 export const SHAPES = ["pebble", "mochi", "bean", "circle", "squircle", "capsule", "droplet", "ghost"];
 // Keys of the app's seed palette (kSeedPalette in app/lib/theme/prefs.dart), in order.
 export const COLORS = ["theme", "blue", "teal", "green", "amber", "red", "rose", "violet", "graphite"];
-export const KINDS = ["bot", "course", "chat", "task"];
 const MAX_PROPOSALS = 200;
 const MAX_RUNS = 100;
 export const PROPOSAL_TTL_MS = 7 * 86_400_000;
@@ -73,10 +73,11 @@ export function validateBotPatch(patch) {
 }
 
 export class Bot {
-	constructor(dataDir) {
+	constructor(dataDir, commitKind = commitSessionKind) {
 		this.dir = join(dataDir, "bot");
 		this.file = join(this.dir, "bot.json");
 		this.metaFile = join(dataDir, "sessions-meta.json");
+		this.commitKind = commitKind;
 		this.proposalsFile = join(this.dir, "proposals.json");
 		this.runsFile = join(this.dir, "runs.jsonl");
 		this.state = structuredClone(DEFAULT_BOT);
@@ -152,11 +153,6 @@ export class Bot {
 		this.state = state;
 	}
 
-	async #saveMeta(meta) {
-		await writePrivate(this.metaFile, meta);
-		this.meta = meta;
-	}
-
 	update(patch) {
 		const clean = validateBotPatch(patch);
 		return this.serial(async () => {
@@ -192,22 +188,21 @@ export class Bot {
 	/** {kind, course_id?} of a session; sessions without metadata are chats. */
 	kindOf(id) {
 		if (id && id === this.state.session_id) return { kind: "bot" };
-		return this.meta[id] ?? { kind: "chat" };
+		return Object.hasOwn(this.meta, id) ? this.meta[id] : { kind: "chat" };
 	}
 
 	setKind(id, entry) {
-		if (!KINDS.includes(entry.kind)) throw bad(`未知会话类型 ${entry.kind}`);
 		const kind = entry.course_id ? { kind: entry.kind, course_id: String(entry.course_id) } : { kind: entry.kind };
-		return this.serial(() => this.#saveMeta({ ...this.meta, [id]: kind }));
+		return this.serial(async () => {
+			await this.commitKind(id, kind);
+			await this.refresh();
+		});
 	}
 
-	forget(id) {
+	forget(id, logName) {
 		return this.serial(async () => {
-			if (Object.hasOwn(this.meta, id)) {
-				const meta = { ...this.meta };
-				delete meta[id];
-				await this.#saveMeta(meta);
-			}
+			await this.commitKind(id, null, logName);
+			await this.refresh();
 			if (Object.hasOwn(this.state.marks, id) || this.state.session_id === id) {
 				const marks = { ...this.state.marks };
 				delete marks[id];

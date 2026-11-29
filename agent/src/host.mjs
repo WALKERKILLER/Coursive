@@ -1,8 +1,8 @@
 // Coursive agent host: a minimal Pi agent embedded through the SDK.
 // daemon starts this process, reads "AGENT_READY <port>" and proxies /agent/*.
 import { createServer } from "node:http";
-import { mkdir, rm } from "node:fs/promises";
-import { join } from "node:path";
+import { mkdir } from "node:fs/promises";
+import { basename, join } from "node:path";
 import {
 	createAgentSession,
 	createExtensionRuntime,
@@ -625,8 +625,7 @@ route("DELETE", "/sessions/([^/]+)", async (_req, [id]) => {
 		live.delete(id);
 	}
 	const path = await sessions.find(id);
-	if (path) await rm(path, { force: true });
-	await bot.forget(id);
+	await bot.forget(id, path ? basename(path) : undefined);
 	return { ok: true };
 });
 route("POST", "/sessions/([^/]+)/abort", async (_req, [id]) => {

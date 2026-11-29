@@ -5,10 +5,25 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { consolidationBatches, turnsOf } from "./consolidation-input.mjs";
 import { Bot, Consolidator, PROPOSAL_TTL_MS, validateBotPatch } from "./bot.mjs";
+import { replaceFile } from "./atomic-file.mjs";
+import { readStoredJSON } from "./stored-json.mjs";
+
+function fixtureBot(dir) {
+	const path = join(dir, "sessions-meta.json");
+	return new Bot(dir, async (id, kind) => {
+		const meta = await readStoredJSON(path, {});
+		if (kind) {
+			await replaceFile(path, JSON.stringify({ ...meta, [id]: kind }));
+		} else if (Object.hasOwn(meta, id)) {
+			delete meta[id];
+			await replaceFile(path, JSON.stringify(meta));
+		}
+	});
+}
 
 async function fresh() {
 	const dir = await mkdtemp(join(tmpdir(), "coursive-bot-"));
-	const bot = new Bot(dir);
+	const bot = fixtureBot(dir);
 	await bot.load();
 	return { bot, dir, done: () => rm(dir, { recursive: true, force: true }) };
 }
@@ -32,7 +47,7 @@ test("a bot.json replaced on disk (data sync) is picked up, not overwritten", as
 		await bot.fresh();
 		assert.equal(bot.identity().shape, "capsule");
 		await bot.advanceMarks([{ id: "s", from: 0, to: 1 }]);
-		const again = new Bot(dir);
+		const again = fixtureBot(dir);
 		await again.load();
 		assert.deepEqual([again.identity().name, again.identity().shape, again.identity().color, again.mark("s")], ["阿布", "capsule", "green", 1]);
 	} finally {
@@ -99,7 +114,7 @@ test("identity, kinds and marks persist privately", async () => {
 		await bot.setSession("s-bot");
 		await bot.setKind("s-course", { kind: "course", course_id: 42 });
 		await bot.advanceMarks([{ id: "s-bot", from: 0, to: 3 }]);
-		const again = new Bot(dir);
+		const again = fixtureBot(dir);
 		await again.load();
 		assert.equal(again.identity().name, "阿布");
 		assert.equal(again.identity().shape, "mochi");
@@ -243,7 +258,7 @@ test("six waiting turns consolidate without the idle wait; auto off does nothing
 test("a failed write cannot publish a bot preference, session, mark, kind or proposal", async () => {
 	const { dir, done } = await fresh();
 	try {
-		const bot = new Bot(join(dir, "not-created"));
+		const bot = fixtureBot(join(dir, "not-created"));
 		await assert.rejects(bot.update({ name: "Unpublished", memory: { learn_from_courses: true } }), { code: "ENOENT" });
 		assert.equal(bot.identity().name, "小 C");
 		assert.equal(bot.identity().memory.learn_from_courses, false);
@@ -258,7 +273,7 @@ test("a failed write cannot publish a bot preference, session, mark, kind or pro
 
 		await bot.load();
 		await bot.update({ name: "Saved" });
-		const reopened = new Bot(join(dir, "not-created"));
+		const reopened = fixtureBot(join(dir, "not-created"));
 		await reopened.load();
 		assert.equal(reopened.identity().name, "Saved");
 		assert.equal(reopened.identity().memory.learn_from_courses, false);
@@ -302,7 +317,7 @@ test("forget retries just the unfinished cleanup after the identity write fails"
 			await chmod(bot.dir, 0o700);
 		}
 		await bot.forget("removed");
-		const reopened = new Bot(dir);
+		const reopened = fixtureBot(dir);
 		await reopened.load();
 		assert.equal(reopened.identity().session_id, null);
 		assert.equal(reopened.mark("removed"), 0);
@@ -399,7 +414,7 @@ test("turns omitted by the transcript limit are still pending after restart", as
 		assert.equal(first.turns, 1);
 		assert.equal(bot.mark("s"), 1);
 		assert.doesNotMatch(received[0], /BBBBB|later preference/);
-		const restarted = new Bot(dir);
+		const restarted = fixtureBot(dir);
 		await restarted.load();
 		const second = await organizer(restarted).now();
 		assert.equal(second.turns, 2);

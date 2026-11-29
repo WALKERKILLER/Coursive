@@ -498,6 +498,16 @@ func (s *Service) syncFolder(ctx context.Context) (Result, error) {
 	s.mu.Lock()
 	c := s.cfg
 	s.mu.Unlock()
+	// Export rebuilds the course caches from the global session index. Project
+	// any installed cache first so a failed refresh cannot turn into deletions.
+	if c.PendingAssistant {
+		if err := checkReady(); err != nil {
+			return result, err
+		}
+		if s.RefreshFiles(ctx, RefreshScope{}).Assistant {
+			return result, nil
+		}
+	}
 	f, e := s.folderStorage(c)
 	if e != nil {
 		return result, e

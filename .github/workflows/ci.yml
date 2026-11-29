@@ -156,6 +156,9 @@ jobs:
           cache-dependency-path: agent/package-lock.json
       - run: npm ci
         working-directory: agent
+      - name: Session index survives Go and Node interleaving
+        run: go test -race -count=1 ./internal/server -run '^TestNodeAndFolderSyncPreserveBothSessionEdits$'
+        working-directory: daemon
       - run: go build -o "$RUNNER_TEMP/coursive-daemon" ./cmd/coursive-daemon
         working-directory: daemon
       - run: node agent/scripts/review-lab-e2e.mjs --daemon "$RUNNER_TEMP/coursive-daemon"

@@ -24,6 +24,8 @@ Every conversation has a kind, kept in `<agent data>/sessions-meta.json` (0600, 
 - `task`: scheduled runs ([spec 0003](0003-scheduled-agent-tasks.md)); no bot tools.
 `GET /sessions` adds `kind`, `course_id` and `course` (title). `POST /chat` takes `{agent: "bot"}` for the bot thread or `{course_id}` to start a course agent; `session_id` continues any conversation.
 
+The assistant host uses authenticated local daemon routes `PUT /api/agent/session-metadata/{session}` with `{kind, course_id?}` and `DELETE /api/agent/session-metadata/{session}?log=<basename>`. The latter verifies the existing Pi log's session ID before deleting it and allows cleanup when the log is already missing. The daemon serializes both requests with sync and restore. A busy gate or mismatched log returns 409 before changing the index or log. The host rereads the file after a successful response. The app continues to use the existing assistant routes.
+
 ### Bot identity
 `<agent data>/bot/bot.json` (0600): `{name, shape, color, persona, session_id, memory: {auto, learn_from_courses}, marks: {<session id>: <turns consolidated>}}`.
 - `name` 1–12 characters (default 小 C); `shape` one of `pebble | mochi | bean | circle | squircle | capsule | droplet | ghost` (default `mochi`, cat ears; a saved shape outside the set loads as `mochi`); `color` one of the app's seed palette keys or `theme` (default); `persona` ≤ 500 characters, added to the bot prompt as the user's description of how it should behave.

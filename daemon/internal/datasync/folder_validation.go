@@ -136,7 +136,12 @@ func ReadFolderIndex(p string, v any) (err error) {
 	if len(b) == 0 || b[0] != '{' {
 		return errors.New("同步索引必须是 JSON 对象，不能是 null 或数组")
 	}
-	return json.Unmarshal(b, v)
+	if !json.Valid(b) {
+		return errors.New("同步索引文档格式无效")
+	}
+	decoder := json.NewDecoder(bytes.NewReader(b))
+	decoder.UseNumber()
+	return decoder.Decode(v)
 }
 
 func folderSessionID(p string) (id string, err error) {
@@ -190,7 +195,7 @@ func (s *Service) validateFolderTargets(ctx context.Context, entries map[string]
 		return nil
 	}
 	current := folderSessionMeta{}
-	if err := ReadFolderIndex(filepath.Join(s.Roots.Data, "agent", "sessions-meta.json"), &current); err != nil && !errors.Is(err, os.ErrNotExist) {
+	if err := ReadFolderIndex(s.sessionIndexPath(), &current); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
 	owners := map[string]string{}

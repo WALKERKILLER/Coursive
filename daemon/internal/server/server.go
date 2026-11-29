@@ -309,6 +309,8 @@ func (s *Server) Handler() http.Handler {
 	h("GET /api/activity/day", s.activityDay)
 	h("POST /api/activity", s.addActivity)
 	h("POST /api/agent/event", s.agentEvent)
+	h("PUT /api/agent/session-metadata/{session}", s.editAgentSession)
+	h("DELETE /api/agent/session-metadata/{session}", s.editAgentSession)
 	h("GET /api/agent/runtime", func(_ http.ResponseWriter, r *http.Request) (any, error) { return s.Runtime.Status(r.Context()), nil })
 	h("POST /api/agent/runtime/install", func(_ http.ResponseWriter, r *http.Request) (any, error) {
 		var in struct {

@@ -132,6 +132,35 @@ func (s *Server) syncConfigure(_ http.ResponseWriter, r *http.Request) (any, err
 	return st, nil
 }
 
+func (s *Server) editAgentSession(_ http.ResponseWriter, r *http.Request) (any, error) {
+	id := r.PathValue("session")
+	if id == "" || len(id) > 256 || strings.ContainsAny(id, "/\\\x00\r\n") {
+		return nil, badRequest("会话标识无效")
+	}
+	var kind *datasync.SessionKind
+	logName := ""
+	if r.Method == http.MethodPut {
+		kind = &datasync.SessionKind{}
+		if err := decode(r, kind); err != nil {
+			return nil, err
+		}
+		switch kind.Kind {
+		case "bot", "course", "chat", "task":
+		default:
+			return nil, badRequest("未知会话类型")
+		}
+	} else {
+		logName = r.URL.Query().Get("log")
+	}
+	if err := s.Data.EditSessionKind(r.Context(), id, kind, logName); err != nil {
+		if errors.Is(err, datasync.ErrSessionLogMismatch) {
+			return nil, apiError{http.StatusConflict, err.Error()}
+		}
+		return nil, dataErr(err)
+	}
+	return ok(), nil
+}
+
 func (s *Server) syncRun(resume bool) (any, error) {
 	st := s.Data.Status()
 	run := s.Data.Sync

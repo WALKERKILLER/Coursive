@@ -22,6 +22,14 @@ export async function api(method, path, body) {
 
 export const get = (path) => api("GET", path);
 
+// The daemon serializes a single conversation change with sync and restore.
+export function commitSessionKind(id, kind, logName) {
+	const path = `/api/agent/session-metadata/${encodeURIComponent(id)}`;
+	if (kind) return api("PUT", path, kind);
+	const query = logName ? `?log=${encodeURIComponent(logName)}` : "";
+	return api("DELETE", path + query);
+}
+
 /** Fetch binary content (an image) from daemon. */
 export async function fetchBytes(path, { maxBytes = Infinity, signal } = {}) {
 	const res = await fetch(BASE + path, { headers: { Authorization: `Bearer ${TOKEN}` }, signal: AbortSignal.any([signal ?? new AbortController().signal, AbortSignal.timeout(60_000)]) });

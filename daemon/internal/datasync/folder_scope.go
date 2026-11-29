@@ -13,8 +13,6 @@ import (
 	"regexp"
 	"strings"
 	"time"
-
-	"github.com/walkerkiller/coursive/daemon/internal/filecommit"
 )
 
 var tutorEventName = regexp.MustCompile("^[0-9a-f]{64}\\.json$")
@@ -158,13 +156,11 @@ func (s *Service) folderExtras(ctx context.Context, ids []string, tracked map[st
 			}
 		}
 	}
-	metaPath := filepath.Join(s.Roots.Data, "agent", "sessions-meta.json")
-	meta, err := ReadFolderSessionMetadata(metaPath)
+	meta, exists, err := s.readSessionIndex()
 	if err != nil {
-		if !errors.Is(err, os.ErrNotExist) {
-			return nil, err
-		}
-		meta = map[string]map[string]any{}
+		return nil, err
+	}
+	if !exists {
 		// Recover a first import interrupted before the server indexed it.
 		for _, course := range ids {
 			cached := filepath.Join(s.Roots.Data, "agent", "course-sessions", course+".json")
@@ -292,16 +288,12 @@ func (s *Service) MergeFolderSessionMetadata() error {
 	for _, id := range st.CourseIDs {
 		wanted[id] = true
 	}
-	agent := filepath.Join(s.Roots.Data, "agent")
-	dest := filepath.Join(agent, "sessions-meta.json")
-	meta, err := ReadFolderSessionMetadata(dest)
-	changed := errors.Is(err, os.ErrNotExist)
-	if changed {
-		meta = map[string]map[string]any{}
-	} else if err != nil {
+	meta, exists, err := s.readSessionIndex()
+	if err != nil {
 		return err
 	}
-	paths, err := folderPaths(filepath.Join(agent, "course-sessions"), ".json")
+	changed := !exists
+	paths, err := folderPaths(filepath.Join(s.Roots.Data, "agent", "course-sessions"), ".json")
 	if err != nil {
 		return err
 	}
@@ -329,14 +321,7 @@ func (s *Service) MergeFolderSessionMetadata() error {
 	if !changed {
 		return nil
 	}
-	b, err := json.Marshal(meta)
-	if err != nil {
-		return err
-	}
-	if err := os.MkdirAll(agent, 0700); err != nil {
-		return err
-	}
-	return filecommit.WriteFile(dest, b, 0600)
+	return s.writeSessionIndex(meta)
 }
 
 func safeWorkingPath(abs, root string) error {
