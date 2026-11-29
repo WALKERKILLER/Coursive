@@ -43,9 +43,10 @@ type journalEntry struct {
 }
 
 type journal struct {
-	Token   string         `json:"token"`
-	BatchID string         `json:"batch_id,omitempty"`
-	Entries []journalEntry `json:"entries"`
+	Token      string         `json:"token"`
+	BatchID    string         `json:"batch_id,omitempty"`
+	ParseStage string         `json:"parse_stage,omitempty"`
+	Entries    []journalEntry `json:"entries"`
 }
 
 // mirrorTx journals the file changes of one index transaction.
@@ -181,7 +182,7 @@ func (m *mirrorTx) save() error {
 func (m *mirrorTx) finish(ctx context.Context, err error) {
 	// SQLite may report cancellation after files were published.
 	ctx = context.WithoutCancel(ctx)
-	if len(m.j.Entries) == 0 {
+	if len(m.j.Entries) == 0 && m.j.ParseStage == "" {
 		return
 	}
 	committed := err == nil
@@ -201,11 +202,17 @@ func (m *mirrorTx) finish(ctx context.Context, err error) {
 // settleMirror is shared by normal completion and startup recovery. A token
 // recorded in SQLite proves that the published files belong to a commit.
 func (l *Library) settleMirror(ctx context.Context, j journal, committed bool) error {
+	if j.ParseStage != "" {
+		if _, err := parseStageParent(j); err != nil {
+			return err
+		}
+	}
 	if !committed {
 		var conflict, failure error
 		for i := len(j.Entries) - 1; i >= 0; i-- {
 			entry := j.Entries[i]
-			if err := l.restoreEntry(entry); err != nil {
+			disposable := j.ParseStage != "" && entry.Path == j.ParseStage+"/output"
+			if err := l.restoreEntry(entry, disposable); err != nil {
 				if errors.Is(err, ErrStudyConflict) {
 					conflict = err
 					continue
@@ -229,10 +236,15 @@ func (l *Library) settleMirror(ctx context.Context, j journal, committed bool) e
 			return syncDir(dir)
 		}
 	}
+	if j.ParseStage != "" {
+		if err := l.discardParseStage(j); err != nil {
+			return err
+		}
+	}
 	return l.dropJournal(ctx, j.Token)
 }
 
-func (l *Library) restoreEntry(e journalEntry) error {
+func (l *Library) restoreEntry(e journalEntry, disposable bool) error {
 	if e.MoveTo != "" || e.Rooted {
 		root, err := os.OpenRoot(l.Root)
 		if err != nil {
@@ -240,14 +252,19 @@ func (l *Library) restoreEntry(e journalEntry) error {
 		}
 		defer root.Close()
 		if e.MoveTo != "" {
-			if err := checkedStudyDir(root, path.Dir(e.Path), false); err != nil {
+			if err := checkedStudyDir(root, path.Dir(e.Path), false); err != nil &&
+				!(disposable && errors.Is(err, os.ErrNotExist)) {
 				return err
 			}
-			if err := checkedStudyDir(root, path.Dir(e.MoveTo), false); err != nil {
+			if err := checkedStudyDir(root, path.Dir(e.MoveTo), false); err != nil &&
+				!(disposable && errors.Is(err, os.ErrNotExist)) {
 				return err
 			}
 			beforeInfo, before := root.Lstat(e.Path)
 			afterInfo, after := root.Lstat(e.MoveTo)
+			if disposable && os.IsNotExist(before) && os.IsNotExist(after) {
+				return nil // Stage cleanup finished before the journal could be removed.
+			}
 			if before == nil && os.IsNotExist(after) {
 				return nil
 			}
@@ -312,12 +329,24 @@ func (l *Library) dropJournal(ctx context.Context, token string) error {
 
 // Called after startup recovery, under the same lock as journal publication.
 func (l *Library) pruneOrphanMirrorCommits(ctx context.Context) error {
+	root, err := os.OpenRoot(l.Root)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	lease, err := acquireCoursewareLease(root)
+	if err != nil || lease == nil {
+		return err
+	}
+	defer lease.Close()
 	entries, err := os.ReadDir(l.Abs(journalDir))
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
-	if len(entries) != 0 {
-		return nil
+	for _, d := range entries {
+		if strings.HasSuffix(d.Name(), ".json") || strings.HasSuffix(d.Name(), ".conflict") {
+			return nil
+		}
 	}
 	return l.Store.PruneOrphanMirrorCommits(ctx)
 }
@@ -325,39 +354,55 @@ func (l *Library) pruneOrphanMirrorCommits(ctx context.Context) error {
 // recoverMirrors settles journals left by an interrupted write. The caller
 // holds l.mirrorMu.
 func (l *Library) recoverMirrors(ctx context.Context) error {
-	dir := filepath.Join(l.Root, journalDir)
-	ents, err := os.ReadDir(dir)
+	ents, err := os.ReadDir(l.Abs(journalDir))
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
 	} else if err != nil {
 		return err
 	}
 	for _, d := range ents {
-		p := filepath.Join(dir, d.Name())
-		if strings.HasSuffix(d.Name(), ".conflict") {
+		token, ok := strings.CutSuffix(d.Name(), ".json")
+		if !ok {
+			// A publication can still be writing its temporary file.
 			continue
 		}
-		if !strings.HasSuffix(d.Name(), ".json") {
-			os.Remove(p) // an interrupted journal write; its file change never started
+		j, err := l.readMirrorJournal(token)
+		if errors.Is(err, os.ErrNotExist) {
 			continue
 		}
-		var j journal
-		b, err := os.ReadFile(p)
-		if err == nil {
-			err = json.Unmarshal(b, &j)
-		}
-		if err != nil || j.Token+".json" != d.Name() {
-			return fmt.Errorf("mirror journal %s: unreadable", d.Name())
-		}
-		ok, err := l.Store.MirrorCommitted(ctx, j.Token)
 		if err != nil {
 			return err
 		}
-		if err := l.settleMirror(ctx, j, ok); err != nil {
-			return fmt.Errorf("mirror journal %s: %w", j.Token, err)
+		if j.ParseStage != "" {
+			err = l.recoverParseMirror(ctx, j.Token)
+		} else {
+			err = l.recoverMirror(ctx, j)
+		}
+		if err != nil {
+			return fmt.Errorf("mirror journal %s: %w", d.Name(), err)
 		}
 	}
 	return nil
+}
+
+func (l *Library) readMirrorJournal(token string) (journal, error) {
+	var j journal
+	b, err := os.ReadFile(l.journalPath(token))
+	if err != nil {
+		return j, err
+	}
+	if err := json.Unmarshal(b, &j); err != nil || j.Token != token {
+		return j, fmt.Errorf("mirror journal %s: unreadable", token)
+	}
+	return j, nil
+}
+
+func (l *Library) recoverMirror(ctx context.Context, j journal) error {
+	ok, err := l.Store.MirrorCommitted(ctx, j.Token)
+	if err != nil {
+		return err
+	}
+	return l.settleMirror(ctx, j, ok)
 }
 
 func syncDir(dir string) error {

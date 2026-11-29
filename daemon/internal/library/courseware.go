@@ -328,23 +328,22 @@ func (l *Library) setParse(ctx context.Context, a store.Asset, p *ParseInfo, pub
 		return err
 	}
 	manifest := manifests[0]
-	mirror := l.beginMirror()
+	var mirror *mirrorTx
+	if publication == nil {
+		mirror = l.beginMirror()
+	} else {
+		mirror = publication.mirror
+	}
 	err = l.Store.CommitCourseFiles(ctx, mirror.token(), changes, nil, func() error {
 		if publication != nil {
-			if err := mirror.move(root, publication.staged, path.Dir(p.MD)); err != nil {
+			if err := mirror.move(root, mirror.j.ParseStage+"/output", path.Dir(p.MD)); err != nil {
 				return err
 			}
 		}
 		return mirror.replaceRooted(root, manifest.path, manifest.before, manifest.after)
 	})
-	mirror.finish(ctx, err)
-	if publication != nil {
-		// Recovery still needs the source directory while a move is unsettled.
-		for _, ext := range []string{".json", ".conflict"} {
-			if _, err := root.Lstat(journalDir + "/" + mirror.token() + ext); !errors.Is(err, os.ErrNotExist) {
-				publication.keepStage = true
-			}
-		}
+	if publication == nil {
+		mirror.finish(ctx, err)
 	}
 	return err
 }

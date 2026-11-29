@@ -15,8 +15,7 @@ import (
 
 type parsePublication struct {
 	inputHash string
-	staged    string
-	keepStage bool
+	mirror    *mirrorTx
 }
 
 // CoursewareNeedingParse finds unparsed files, stale outputs and missing Markdown.
@@ -66,17 +65,44 @@ func (l *Library) GenerateCourseware(ctx context.Context, a store.Asset, limit i
 	if limit <= 0 || fi.Size() > limit {
 		return false, ErrStudyLimit
 	}
-	id := NewID()
-	stage := path.Join(path.Dir(a.Path), ".parse-"+id+".tmp")
-	if err := root.Mkdir(stage, 0o700); err != nil {
+	l.mirrorMu.Lock()
+	err = l.recoverMirrors(ctx)
+	l.mirrorMu.Unlock()
+	if err != nil {
 		return false, err
 	}
-	publication := parsePublication{staged: stage + "/output"}
+	lease, err := acquireCoursewareLease(root)
+	if err != nil {
+		return false, err
+	}
+	if lease == nil {
+		return false, fmt.Errorf("%w：课件解析正在进行，请稍后重试", ErrStudyConflict)
+	}
+	defer lease.Close()
+	mirror := l.beginMirror()
+	id := mirror.token()
+	stage := parseStagePath(path.Dir(a.Path), id)
+	mirror.j.ParseStage = stage
+	if _, err := parseStageParent(mirror.j); err != nil {
+		return false, err
+	}
+	if err := vacantCoursePath(root, stage); err != nil {
+		return false, err
+	}
+	if err := mirror.save(); err != nil {
+		return false, err
+	}
+	if err := root.Mkdir(stage, 0o700); err != nil {
+		return false, errors.Join(err, l.dropJournal(context.WithoutCancel(ctx), id))
+	}
 	defer func() {
-		if !publication.keepStage {
-			root.RemoveAll(stage)
+		if mirror != nil {
+			l.mirrorMu.Lock()
+			defer l.mirrorMu.Unlock()
+			mirror.finish(ctx, err)
 		}
 	}()
+	publication := parsePublication{mirror: mirror}
 	input := path.Join(stage, path.Base(a.Path))
 	copyFile, err := root.OpenFile(input, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
@@ -96,7 +122,8 @@ func (l *Library) GenerateCourseware(ctx context.Context, a store.Asset, limit i
 		return false, err
 	}
 	publication.inputHash = fmt.Sprintf("%x", h.Sum(nil))
-	pages, mode, parseErr := parse(l.Abs(input), l.Abs(publication.staged))
+	staged := stage + "/output"
+	pages, mode, parseErr := parse(l.Abs(input), l.Abs(staged))
 	root.Remove(input)
 	if err := ctx.Err(); err != nil {
 		return false, err
@@ -113,7 +140,7 @@ func (l *Library) GenerateCourseware(ctx context.Context, a store.Asset, limit i
 		return true, parseErr
 	}
 
-	f, err := courseFileOpen(root, publication.staged+"/full.md")
+	f, err := courseFileOpen(root, staged+"/full.md")
 	if err != nil {
 		return false, err
 	}
@@ -121,7 +148,10 @@ func (l *Library) GenerateCourseware(ctx context.Context, a store.Asset, limit i
 	info := &ParseInfo{State: "done", Pages: pages, Mode: mode, At: at, MD: path.Join(ParsedDir(a.Path), id, "full.md")}
 	l.mirrorMu.Lock()
 	defer l.mirrorMu.Unlock()
-	if err := l.setParse(ctx, a, info, &publication); err != nil {
+	err = l.setParse(ctx, a, info, &publication)
+	mirror.finish(ctx, err)
+	mirror = nil
+	if err != nil {
 		return false, fmt.Errorf("保存解析状态失败，%w", err)
 	}
 	return true, nil
