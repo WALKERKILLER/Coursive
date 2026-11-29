@@ -469,11 +469,14 @@ func (l *Library) StudyCourseSource(ctx context.Context, lecture, rel string) (*
 		return nil, e
 	}
 	defer root.Close()
-	if checkedStudyDir(root, path.Dir(rel), false) != nil {
-		return nil, ErrStudyInvalid
+	if e = checkedStudyDir(root, path.Dir(rel), false); e != nil {
+		return nil, e
 	}
 	st, e := root.Lstat(rel)
-	if e != nil || !st.Mode().IsRegular() {
+	if e != nil {
+		return nil, e
+	}
+	if !st.Mode().IsRegular() {
 		return nil, ErrStudyInvalid
 	}
 	return root.Open(rel)

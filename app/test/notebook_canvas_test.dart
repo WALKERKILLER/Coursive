@@ -238,7 +238,7 @@ void main() {
     await t.pumpWidget(const SizedBox());
     final reopened = await open();
     expect(reopened.document!.strokes.length, n);
-    expect(reopened.document!.camera, camera);
+    expect(reopened.document!.camera, isNot(camera));
     await t.pumpWidget(const SizedBox());
   });
 }

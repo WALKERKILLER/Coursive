@@ -84,7 +84,7 @@ void main() {
         expect((handle(index) - corner).distance, lessThan(.01));
       }
       expect(
-        (t.getCenter(rotate) - bounds.topCenter - const Offset(0, -32))
+        (t.getCenter(rotate) - bounds.topCenter - const Offset(0, -46))
             .distance,
         lessThan(.01),
       );

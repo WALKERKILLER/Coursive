@@ -103,7 +103,7 @@ func (l *Library) LinkCourseNote(ctx context.Context, courseID, lectureID, noteI
 		return "", err
 	}
 	defer root.Close()
-	d, err := readStudy(root, dir+"/study-canvas.json")
+	d, err := readStudy(root, dir)
 	if err != nil {
 		return "", err
 	}

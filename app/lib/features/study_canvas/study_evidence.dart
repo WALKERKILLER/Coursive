@@ -477,28 +477,22 @@ extension _StudyEvidence on StudyCanvasState {
   }
 
   void _flyToEvidence(_EvidenceView view) {
-    var target = view.bounds;
-    if (target == null) return;
-    final card = view.card;
-    if (card != null && view.rects.isNotEmpty && card.type == 'pdfdoc') {
-      // Read a passage across the page's width, with the lines around it.
-      final page = _sourceBounds(card);
-      target = Rect.fromLTRB(
-        page.left,
-        math.max(page.top, target.top - page.height * .12),
-        page.right,
-        math.min(page.bottom, target.bottom + page.height * .12),
-      );
-    }
-    _frameInReadingArea(target, maxZoom: 2);
+    final target = view.bounds;
+    if (target != null) _centerInReadingArea(target);
   }
 
-  void _frameInReadingArea(Rect target, {required double maxZoom}) {
+  void _centerInReadingArea(Rect target, {bool fromStart = false}) {
     final area = _openArea();
     if (area.isEmpty || target.isEmpty) return;
-    final zoom = math.min(area.width / target.width, area.height / target.height)
-        .clamp(.05, maxZoom).toDouble();
-    _flyTo(area.center - target.center * zoom, zoom);
+    final zoom = document!.zoom;
+    final center = area.center - target.center * zoom;
+    final position = fromStart
+        ? Offset(
+            target.width * zoom > area.width ? area.left - target.left * zoom : center.dx,
+            target.height * zoom > area.height ? area.top - target.top * zoom : center.dy,
+          )
+        : center;
+    _flyTo(position, zoom);
   }
 
   /// Restores the newest view left by a citation; false when there is none.

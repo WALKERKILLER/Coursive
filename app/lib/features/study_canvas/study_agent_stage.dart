@@ -449,7 +449,7 @@ extension _StudyStage on StudyCanvasState {
     });
     _scene.value++;
     if (card.passageLinked) {
-      _frameInReadingArea(card.visualBounds, maxZoom: d.zoom);
+      _centerInReadingArea(card.visualBounds, fromStart: true);
     } else {
       _reveal(card.rect);
     }

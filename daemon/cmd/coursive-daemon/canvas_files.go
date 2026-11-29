@@ -13,7 +13,7 @@ import (
 // so the tool can recover a branch without modifying the live library.
 func canvasFiles(args []string) error {
 	if len(args) < 2 || len(args) > 3 || len(args) == 3 && args[0] != "export" {
-		return errors.New("usage: canvas-files <split|heads|export|rollback> BOARD_DIR [REVISION]")
+		return errors.New("usage: canvas-files <heads|export> BOARD_DIR [REVISION]")
 	}
 	board, e := os.OpenRoot(args[1])
 	if e != nil {
@@ -22,12 +22,8 @@ func canvasFiles(args []string) error {
 	defer board.Close()
 	var v canvasfiles.View
 	switch args[0] {
-	case "split":
-		v, e = canvasfiles.Migrate(board)
 	case "heads":
 		v, e = canvasfiles.Current(board)
-	case "rollback":
-		v, e = canvasfiles.Rollback(board)
 	case "export":
 		id := ""
 		if len(args) > 2 {

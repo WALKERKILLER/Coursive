@@ -11,6 +11,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/walkerkiller/coursive/daemon/internal/canvasfiles"
 )
 
 func TestStudyCanvasPersistenceRevisionAndLimits(t *testing.T) {
@@ -103,7 +105,13 @@ func TestStudyCanvasPositionLockVersion(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = writeStudyBytes(root, dir+"/study-canvas.json", legacy); err != nil {
+	board, err := root.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer board.Close()
+	prior, err := canvasfiles.SaveCurrent(board, "", legacy)
+	if err != nil {
 		t.Fatal(err)
 	}
 	found, err := l.StudyCanvas(ctx, "one")
@@ -119,8 +127,9 @@ func TestStudyCanvasPositionLockVersion(t *testing.T) {
 	if err != nil || saved.Version != 8 || saved.Objects[0].PositionLocked {
 		t.Fatal("version 8 unlock did not save", err)
 	}
-	backup, err := root.ReadFile(dir + "/study-canvas.pre-v8.json")
-	if err != nil || string(backup) != string(legacy) {
+	backup, err := canvasfiles.Export(board, prior.Heads[0])
+	var preserved StudyDocument
+	if err != nil || json.Unmarshal(backup.Document, &preserved) != nil || !preserved.Objects[0].PositionLocked {
 		t.Fatal("migration backup did not preserve the original", err)
 	}
 	saved.Version = 7
@@ -302,13 +311,20 @@ func TestStudyCanvasSameRevisionRemoteReplacementCannotOverwrite(t *testing.T) {
 		t.Fatal(e)
 	}
 	lec, _ := l.Store.Lecture(ctx, "one")
-	p := filepath.Join(l.Root, lec.Dir, "study-canvas.json")
-	os.WriteFile(p, b, 0600)
+	board, e := os.OpenRoot(filepath.Join(l.Root, lec.Dir))
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer board.Close()
+	other, e := canvasfiles.SaveCurrent(board, d.BaseHash, b)
+	if e != nil {
+		t.Fatal(e)
+	}
 	if _, e = l.SaveStudyCanvas(ctx, "one", d); !errors.Is(e, ErrStudyConflict) {
 		t.Fatal("same revision but different content was overwritten", e)
 	}
-	got, _ := os.ReadFile(p)
-	if string(got) != string(b) {
+	got, e := canvasfiles.Current(board)
+	if e != nil || got.Token != other.Token {
 		t.Fatal("remote content changed on rejection")
 	}
 }

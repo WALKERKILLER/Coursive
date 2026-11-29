@@ -679,7 +679,7 @@ void main() {
       const Offset(36, 42),
     );
     await t.pumpAndSettle();
-    expect(aside.rect, before.shift(const Offset(36, 42)));
+    expect(aside.rect, before.shift(const Offset(36, 42) / reopened.currentState!.document!.zoom));
     final expanded = aside.rect;
     await t.tap(find.descendant(of: frame, matching: find.byTooltip('收起')));
     await t.pumpAndSettle();

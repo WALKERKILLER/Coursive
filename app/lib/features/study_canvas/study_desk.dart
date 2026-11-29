@@ -1,5 +1,11 @@
 part of 'study_canvas.dart';
 
+String _deskDraftOrigin(Map draft) => switch (draft['origin']) {
+  'built_in' => '小 C',
+  'external' => '外部助手',
+  _ => '来源未记录',
+};
+
 extension _StudyDesk on StudyCanvasState {
   String get _deskKind => widget.standalone ? 'notebook' : 'lecture';
   String get _deskPath => '/api/desk/$_deskKind/${widget.workspaceId}';
@@ -286,7 +292,7 @@ extension _StudyDesk on StudyCanvasState {
           final region = layout.bounds;
           if (region == null) return const SizedBox.shrink();
           final point = doc.camera + region.topCenter * doc.zoom;
-          const reviewWidth = 262.0;
+          const reviewWidth = 306.0;
           final width = math.min(
             reviewWidth,
             math.max(1.0, _viewport.width - 8),
@@ -331,7 +337,10 @@ extension _StudyDesk on StudyCanvasState {
                         child: Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 8),
                           child: Text(
-                            "${(draft['operations'] as List).length} 项改动",
+                            "${_deskDraftOrigin(draft)} · ${(draft['operations'] as List).length} 项改动",
+                            style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                              color: draft['origin'] == 'external' ? colors.primary : null,
+                            ),
                           ),
                         ),
                       ),
@@ -426,6 +435,7 @@ class _DeskDialogState extends State<_DeskDialog> {
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 title: Text('${d['title']}'),
+                subtitle: Text(_deskDraftOrigin(d)),
                 trailing: Text(
                   d['decision']['state'] == 'accepted' ? '撤销' : '查看草稿',
                 ),
@@ -502,11 +512,27 @@ class _DeskLayout {
       if (old != null) lines.add((old.center, rect.center));
       include(rect);
     }
+    Offset endpoint(Rect rect, Object? side, String id) {
+      final edge = StudyCardEdge.values.where((edge) => edge.name == side).firstOrNull;
+      if (edge == null) return rect.center;
+      final card = doc.cards.where((card) => card.id == id).firstOrNull;
+      if (card != null) {
+        return StudyCardTransform(card).edgeCenter(edge) + rect.topLeft - card.rect.topLeft;
+      }
+      return switch (edge) {
+        StudyCardEdge.top => rect.topCenter,
+        StudyCardEdge.right => rect.centerRight,
+        StudyCardEdge.bottom => rect.bottomCenter,
+        StudyCardEdge.left => rect.centerLeft,
+      };
+    }
     for (final op in ops.where((o) => o['op'] == 'connect')) {
       final a = rects[op['from']], b = rects[op['to']];
       if (a != null && b != null) {
-        lines.add((a.center, b.center));
-        if (cards.isEmpty) include(Rect.fromPoints(a.center, b.center));
+        final from = endpoint(a, op['from_edge'], op['from'] as String);
+        final to = endpoint(b, op['to_edge'], op['to'] as String);
+        lines.add((from, to));
+        if (cards.isEmpty) include(Rect.fromPoints(from, to));
       }
     }
   }

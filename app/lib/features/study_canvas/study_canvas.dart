@@ -421,6 +421,7 @@ class StudyCanvasState extends State<StudyCanvas>
   DateTime? _recordingStarted;
   final _importProgress = <String, ValueNotifier<double?>>{};
   Timer? _saveTimer;
+  Timer? _cullTimer;
   Timer? _syncCheck;
   StreamSubscription? _syncSubscription;
   bool _remotePending = false, _refreshing = false;
@@ -695,12 +696,18 @@ class StudyCanvasState extends State<StudyCanvas>
         return;
       }
       final d = StudyDocument.fromJson(data as Map);
+      if (document case final previous?) {
+        d.camera = previous.camera;
+        d.zoom = previous.zoom;
+      }
       if (draft != null) {
         document?.dispose();
         d.dispose();
         _remoteDocument = data;
         _remotePending = true;
-        document = StudyDocument.fromJson(jsonDecode(draft) as Map);
+        document = StudyDocument.fromJson(jsonDecode(draft) as Map)
+          ..camera = d.camera
+          ..zoom = d.zoom;
         _adoptThreads(document!);
         document!.edit = 1;
         _savedEdit = 0;
@@ -753,15 +760,12 @@ class StudyCanvasState extends State<StudyCanvas>
       final remote = (d.inkPointCount >= 50000 && d.baseHash.isNotEmpty
           ? await widget.api.get(path, {'known':d.baseHash}) : await widget.load()) as Map;
       if (!mounted || document != d || _editingCanvas || _pointers.isNotEmpty) return;
-      if (remote['base_hash'] == d.baseHash) {
+      if ((remote['base_hash'] as String? ?? '') == d.baseHash) {
         if (!widget.standalone && !_editingCanvas && refreshNotes) {
           await _refreshLinkedNotes(d);
         }
         return;
       }
-      // Finish an edit already in progress. Its save rebases against the latest
-      // revision, so the last saved whole canvas wins (ADR 0022).
-      if (_editingCanvas) return;
       await _load(synced: remote);
     } catch (_) {
     } finally {
@@ -855,41 +859,33 @@ class StudyCanvasState extends State<StudyCanvas>
 
   Future<bool> _saveLoop(StudyDocument d) async {
     try {
-      var retries = 0;
       while (d.edit != _savedEdit) {
         final edit = d.edit;
         if (mounted) setState(() => _status = l10n.studySaving);
-        final payload = d.json();
+        final payload = d.json(includeView: false);
         Map out;
         try {
           out = await widget.save(payload) as Map;
         } on ApiError catch (e) {
-          if (e.status != 409 || retries++ >= 2) rethrow;
-          final remote = await widget.load() as Map;
+          if (e.status != 409) rethrow;
+          Map remote;
+          try {
+            remote = await widget.load() as Map;
+          } catch (_) {
+            final prefs = await SharedPreferences.getInstance();
+            await prefs.setString(widget.draftKey, jsonEncode(d.json(includeView: false)));
+            rethrow;
+          }
           if (edit == _initialMaterialsEdit && mounted) {
             // A first-open layout may race a newer canvas from another device.
             await _load(synced: remote, replacingSeed: edit);
             if (!identical(document, d)) return true;
           }
-          if (widget.standalone || remote['storage_format'] == 'parts-v1') {
-            final prefs = await SharedPreferences.getInstance();
-            await prefs.setString(widget.draftKey, jsonEncode(d.json()));
-            _remoteDocument = remote;
-            _remotePending = true;
-            rethrow;
-          }
-          // Retain the superseded saved document before replacing it.
-          await widget.api.post(
-            '/api/lectures/${widget.ctl.lectureId}/study-canvas/draft',
-            remote,
-          );
-          final remoteVersion = (remote['version'] as num).toInt();
-          if (remoteVersion > StudyDocument.currentFormatVersion)
-            throw FormatException(l10n.studyUnknownVersion);
-          d.formatVersion = math.max(d.formatVersion, remoteVersion);
-          d.revision = (remote['revision'] as num).toInt();
-          d.baseHash = remote['base_hash'] as String? ?? '';
-          continue;
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.setString(widget.draftKey, jsonEncode(d.json(includeView: false)));
+          _remoteDocument = remote;
+          _remotePending = true;
+          rethrow;
         }
         d.formatVersion = math.max(d.formatVersion, payload['version'] as int);
         d.revision = (out['revision'] as num).toInt();
@@ -1040,6 +1036,7 @@ class StudyCanvasState extends State<StudyCanvas>
     }
     _deskPoll?.cancel();
     _syncCheck?.cancel();
+    _cullTimer?.cancel();
     _disposed = true;
     _saveTimer?.cancel();
     _syncSubscription?.cancel();
@@ -1097,7 +1094,6 @@ class StudyCanvasState extends State<StudyCanvas>
   Listenable get cameraUpdates => _camera;
 
   void _queueCameraChange() {
-    document!.edit++;
     if (_cameraFrame != null) return;
     _cameraFrame = WidgetsBinding.instance.scheduleFrameCallback((_) {
       _cameraFrame = null;
@@ -1105,10 +1101,7 @@ class StudyCanvasState extends State<StudyCanvas>
     });
   }
 
-  void _cameraChanged() {
-    document!.edit++;
-    _publishCamera();
-  }
+  void _cameraChanged() => _publishCamera();
 
   void _publishCamera() {
     _camera.value++;
@@ -1118,11 +1111,9 @@ class StudyCanvasState extends State<StudyCanvas>
         !stage.contains(view.bottomRight)) {
       setState(() {});
     }
-    _saveTimer?.cancel();
-    _saveTimer = Timer(const Duration(milliseconds: 700), () {
-      if (!mounted) return;
-      setState(() {}); // Re-cull only after the gesture settles.
-      unawaited(flush(commitEditor: false));
+    _cullTimer?.cancel();
+    _cullTimer = Timer(const Duration(milliseconds: 300), () {
+      if (mounted) setState(() {}); // Re-cull once the view settles.
     });
   }
 
@@ -1190,9 +1181,14 @@ class StudyCanvasState extends State<StudyCanvas>
     final to = (centre - camera) / zoom;
     _flyStep = () {
       if (document != d) return _fly.stop();
-      final t = Motion.emphasized.transform(_fly.value);
-      d.zoom = z0 * math.pow(zoom / z0, t);
-      d.camera = centre - Offset.lerp(from, to, t)! * d.zoom;
+      if (_fly.isCompleted) {
+        d.zoom = zoom;
+        d.camera = camera;
+      } else {
+        final t = Motion.emphasized.transform(_fly.value);
+        d.zoom = z0 * math.pow(zoom / z0, t);
+        d.camera = centre - Offset.lerp(from, to, t)! * d.zoom;
+      }
       _cameraChanged();
     };
     _fly.forward(from: 0);
@@ -2280,7 +2276,7 @@ class StudyCanvasState extends State<StudyCanvas>
                 child: _canvas(d),
                 builder: (context, pinching, canvas) => GlassBackdropScope(
                   enabled: defaultTargetPlatform != TargetPlatform.android ||
-                      (!_writing && !pinching),
+                      (!_writing && !pinching && !_denseAndroidScene(d)),
                   child: canvas!,
                 ),
               ),
@@ -2351,6 +2347,9 @@ class StudyCanvasState extends State<StudyCanvas>
     _viewport.height / document!.zoom,
   );
 
+  bool _denseAndroidScene(StudyDocument d) => defaultTargetPlatform == TargetPlatform.android &&
+      (d.cards.length >= 32 || d.strokes.length >= 512);
+
   Widget _canvas(StudyDocument d) {
     final view = _visibleWorld;
     final videos = d.cards.where((c) => c.type == 'video');
@@ -2363,8 +2362,7 @@ class StudyCanvasState extends State<StudyCanvas>
     _localVideoKeys.removeWhere((id, _) => !cardIds.contains(id));
     _documentReaders.removeWhere((id, _) => !cardIds.contains(id));
     _localVideoTimes.removeWhere((id, _) => !cardIds.contains(id));
-    final denseScene = defaultTargetPlatform == TargetPlatform.android &&
-        (d.cards.length >= 32 || d.strokes.length >= 512);
+    final denseScene = _denseAndroidScene(d);
     final cachedStage = _stageRect;
     final retainStage = denseScene && cachedStage != null &&
         cachedStage.contains(view.topLeft) && cachedStage.contains(view.bottomRight) &&
@@ -2387,6 +2385,10 @@ class StudyCanvasState extends State<StudyCanvas>
     final worldRatio = math.min(pixelRatio * (denseScene ? _stageZoom : d.zoom),
         math.min(3072 / stage.longestSide,
             math.sqrt(6 * 1024 * 1024 / (stage.width * stage.height))));
+    // Keep the recorded ink sharp. The temporary gesture texture can be
+    // smaller, since the live layers reappear as soon as the gesture ends.
+    final previewRatio = math.min(worldRatio,
+      math.sqrt(1.25 * 1024 * 1024 / (stage.width * stage.height)));
     Widget cardContents(StudyCard c) {
       final child = _card(c);
       if (freezeWorld || cachedInkScene || defaultTargetPlatform != TargetPlatform.android ||
@@ -2512,8 +2514,12 @@ class StudyCanvasState extends State<StudyCanvas>
                                     ..scale(d.zoom),
                                   child: child,
                                 ),
-                                child: _PinchWorldPreview(enabled: freezeWorld, pinching: _pinching,
-                                    panning: _tool == StudyTool.pan ? _gesturing : null, ratio: worldRatio, child: Stack(
+                                child: _PinchWorldPreview(
+                                  enabled: freezeWorld,
+                                  pinching: _pinching,
+                                  panning: _tool == StudyTool.pan ? _gesturing : null,
+                                  ratio: previewRatio,
+                                  child: Stack(
                                   clipBehavior: Clip.none,
                                   children: [
                                     Positioned.fill(
@@ -3630,7 +3636,7 @@ class _PinchCardPreviewState extends State<_PinchCardPreview> {
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
     return MediaQuery(
-      data: widget.active ? media.copyWith(devicePixelRatio: widget.pixelRatio) : media,
+      data: media.copyWith(devicePixelRatio: widget.pixelRatio),
       child: SnapshotWidget(
         controller: _controller,
         mode: SnapshotMode.permissive,

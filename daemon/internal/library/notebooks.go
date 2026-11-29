@@ -26,9 +26,10 @@ func InNotebook(ctx context.Context, id string) bool {
 
 // Notebook identifies an independently opened vector canvas. CourseID is optional.
 type Notebook struct {
-	ID       string `json:"id"`
-	Title    string `json:"title"`
-	CourseID string `json:"course_id"`
+	SchemaVersion int    `json:"schemaVersion,omitempty"`
+	ID            string `json:"id"`
+	Title         string `json:"title"`
+	CourseID      string `json:"course_id"`
 }
 
 var notebookID = regexp.MustCompile("^[0-9a-f]{32}$")
@@ -85,17 +86,15 @@ func (l *Library) CreateNotebook(ctx context.Context, title, courseID string) (N
 	if err != nil {
 		return n, err
 	}
-	if err = writeStudyBytes(r, dir+"/study-canvas.json", b); err != nil {
-		return n, err
-	}
 	board, err := r.OpenRoot(dir)
 	if err != nil {
 		return n, err
 	}
 	defer board.Close()
-	if _, err = canvasfiles.Migrate(board); err != nil {
+	if _, err = canvasfiles.SaveCurrent(board, "", b); err != nil {
 		return n, err
 	}
+	n.SchemaVersion = canvasfiles.SchemaVersion
 	meta, err := json.Marshal(n)
 	if err != nil {
 		return n, err
@@ -148,11 +147,11 @@ func (l *Library) NotebookCanvas(ctx context.Context, id string, next *StudyDocu
 		return StudyDocument{}, e
 	}
 	defer r.Close()
-	if _, e = r.Lstat(dir + "/study-canvas.json"); e != nil {
+	if _, e = r.Lstat(dir + "/" + canvasfiles.Directory); e != nil {
 		return StudyDocument{}, e
 	}
 	if next == nil {
-		return readStudy(r, dir+"/study-canvas.json")
+		return readStudy(r, dir)
 	}
 	return l.saveStudy(ctx, r, dir, "", *next)
 }

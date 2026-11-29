@@ -4,12 +4,17 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
+	"os"
+	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
 	"unicode/utf16"
+
+	"github.com/walkerkiller/coursive/daemon/internal/office"
 )
 
 type StudyAnchor struct {
@@ -304,20 +309,45 @@ func (l *Library) StudyContext(ctx context.Context, id string, q StudyContextReq
 		if o.Type == "lecture" {
 			continue
 		}
+		savedPage := o.Page
 		if page := q.ObjectPages[o.ID]; page > 0 {
 			o.Page = page
 		}
 		var boxes []StudyTextBox
+		missingMedia := false
 		if o.Type == "pdfdoc" {
 			page, err := l.canvasPDFPage(ctx, id, o.Source, o.Page, InNotebook(ctx, id))
 			if err != nil {
-				return out, err
+				if !errors.Is(err, os.ErrNotExist) {
+					return out, err
+				}
+				missingMedia = true
+				if o.Page != savedPage {
+					o.Text = ""
+				}
+			} else {
+				o.Text = page.Text
+				o.Path = page.File
+				// Regions of rotated cards stay in visual coordinates.
+				if o.QuarterTurns%4 == 0 && o.Rotation == 0 {
+					boxes = page.Boxes
+				}
 			}
-			o.Text = page.Text
-			o.Path = page.File
-			// Regions on a rotated card are not in page orientation; they stay visual.
-			if o.QuarterTurns%4 == 0 && o.Rotation == 0 {
-				boxes = page.Boxes
+		}
+		officeStatus := ""
+		if o.Generation == "office-original" && o.Text == "" && budget > 0 {
+			file, err := l.StudySource(ctx, id, o.Source)
+			if err == nil {
+				o.Text, err = office.Read(ctx, file, strings.ToLower(filepath.Ext(o.Source)))
+				file.Close()
+			}
+			if ctx.Err() != nil {
+				return out, ctx.Err()
+			}
+			if err != nil {
+				officeStatus = "office_text_unavailable"
+			} else if o.Text == "" {
+				officeStatus = "office_no_text"
 			}
 		}
 		selection := q.Selection
@@ -380,19 +410,30 @@ func (l *Library) StudyContext(ctx context.Context, id string, q StudyContextReq
 			anchor.Quote = string([]rune(anchor.Quote)[:1500])
 		}
 		availability := "text"
+		if officeStatus != "" {
+			availability = officeStatus
+		}
 		if text == "" && len(anchor.Region) > 0 {
 			availability = "vision_required"
 		}
 		image := ""
 		if (o.Type == "pdf" || o.Type == "pdfdoc") || o.Type == "image" {
-			asset, e := l.StudySource(ctx, id, o.Path)
-			if e != nil {
-				return out, e
+			if !missingMedia {
+				asset, err := l.StudySource(ctx, id, o.Path)
+				if err == nil {
+					asset.Close()
+					image = o.Path
+					if strings.TrimSpace(text) == "" {
+						availability = "vision_required"
+					}
+				} else if errors.Is(err, os.ErrNotExist) {
+					missingMedia = true
+				} else {
+					return out, err
+				}
 			}
-			asset.Close()
-			image = o.Path
-			if strings.TrimSpace(text) == "" {
-				availability = "vision_required"
+			if missingMedia {
+				availability = "media_missing"
 			}
 		}
 		if o.Type == "video" {

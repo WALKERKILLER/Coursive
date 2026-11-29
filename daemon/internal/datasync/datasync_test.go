@@ -434,9 +434,7 @@ func TestAssistantDataIsKeptAside(t *testing.T) {
 func TestCanvasConversationBackupRoundTrip(t *testing.T) {
 	a, b := newDevice(t), newDevice(t)
 	files := map[string]string{
-		"library/courses/c/l/study-canvas.json":               `{"version":3,"objects":[{"id":"chat","conversation_id":"thread","x":320,"y":80}]}`,
 		"library/courses/c/l/study-conversations/thread.json": `{"version":1,"draft":"draft","turns":[{"question":"q","answer":"a","context_key":"scope"}]}`,
-		"library/courses/c/l/study-canvas.pre-v3.json":        `{"version":2}`,
 	}
 	for p, value := range files {
 		a.write(t, p, value, time.Hour)

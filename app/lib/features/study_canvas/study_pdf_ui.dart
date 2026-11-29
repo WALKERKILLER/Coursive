@@ -11,7 +11,19 @@ class _PDFBody extends StatefulWidget {
 class _PDFBodyState extends State<_PDFBody> {
   bool busy = false;
   String? error;
-  Future<void> page(int number) async {
+  String? _preview;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.card.path.isEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(page(widget.card.page, previewOnly: true));
+      });
+    }
+  }
+
+  Future<void> page(int number, {bool previewOnly = false}) async {
     if (busy || number < 1 || number > widget.card.pageCount) return;
     setState(() {
       busy = true;
@@ -23,6 +35,8 @@ class _PDFBodyState extends State<_PDFBody> {
         number,
       );
       if (!mounted) return;
+      _preview = out['file'] as String;
+      if (previewOnly) return;
       final d = widget.owner.document!;
       d.checkpoint();
       widget.card
@@ -50,7 +64,7 @@ class _PDFBodyState extends State<_PDFBody> {
               Positioned.fill(
                 child: Image(
                   image: ResizeImage(
-                    NetworkImage(widget.owner.widget.api.fileUrl(card.path)),
+                    NetworkImage(widget.owner.widget.api.fileUrl(_preview ?? card.path)),
                     width: 1500,
                     height: 1500,
                     policy: ResizeImagePolicy.fit,

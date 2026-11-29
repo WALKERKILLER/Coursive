@@ -164,73 +164,25 @@ func TestConcurrentDeleteAndStrokeEditsMergeByEntity(t *testing.T) {
 	equalDocument(t, v.Document, []byte(want))
 }
 
-func TestRollbackRetainsNewNotesAndEarlierClientChanges(t *testing.T) {
-	r := openTestStore(t)
-	if e := r.WriteFile(LegacyFile, []byte(fixture), 0600); e != nil {
-		t.Fatal(e)
-	}
-	base, e := Migrate(r)
-	if e != nil {
-		t.Fatal(e)
-	}
-	newText := strings.Replace(fixture, "original", "lesson edited after migration", 1)
-	v, e := SaveCurrent(r, base.Token, []byte(newText))
-	if e != nil {
-		t.Fatal(e)
-	}
-	other := []byte(strings.Replace(fixture, "original", "older device edit", 1))
-	if e = r.WriteFile(LegacyFile, other, 0600); e != nil {
-		t.Fatal(e)
-	}
-	if _, e = Rollback(r); e != nil {
-		t.Fatal(e)
-	}
-	live, e := r.ReadFile(LegacyFile)
-	if e != nil {
-		t.Fatal(e)
-	}
-	equalDocument(t, live, v.Document)
-	recovery, e := r.ReadFile("study-recovery/" + digest(other) + ".json")
-	if e != nil || !bytes.Equal(recovery, other) {
-		t.Fatal(e)
-	}
-	again, e := Migrate(r)
-	if e != nil || again.Token != v.Token {
-		t.Fatal(again.Token, v.Token, e)
-	}
-}
-
-func TestActivationArrivesBeforeItsParts(t *testing.T) {
+func TestCanvasWaitsForFirstRevisionParts(t *testing.T) {
 	source, target := openTestStore(t), openTestStore(t)
-	if err := source.WriteFile(LegacyFile, []byte(fixture), 0600); err != nil {
-		t.Fatal(err)
-	}
-	migrated, err := Migrate(source)
+	original, err := SaveCurrent(source, "", []byte(fixture))
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{LegacyFile, marker} {
-		data, err := source.ReadFile(name)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := target.WriteFile(name, data, 0600); err != nil {
-			t.Fatal(err)
-		}
-	}
-	view, err := Current(target)
-	if err != nil || !view.Incomplete || string(view.Document) != fixture {
-		t.Fatal(view.Incomplete, err)
-	}
-	if _, err := SaveCurrent(target, view.Token, view.Document); !errors.Is(err, ErrIncomplete) {
+	if err = target.Mkdir(Directory, 0700); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Rollback(target); !errors.Is(err, ErrIncomplete) {
+	transfer(t, source, target, "cards/")
+	if _, err = Current(target); !errors.Is(err, ErrIncomplete) {
+		t.Fatal(err)
+	}
+	if _, err = SaveCurrent(target, "", []byte(fixture)); !errors.Is(err, ErrIncomplete) {
 		t.Fatal(err)
 	}
 	transfer(t, source, target, "")
-	complete, err := Current(target)
-	if err != nil || complete.Incomplete || complete.Token != migrated.Token {
-		t.Fatal(complete.Token, err)
+	view, err := Current(target)
+	if err != nil || view.Incomplete || view.Token != original.Token {
+		t.Fatal(view, err)
 	}
 }

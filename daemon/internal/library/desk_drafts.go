@@ -10,6 +10,8 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+
+	"github.com/walkerkiller/coursive/daemon/internal/canvasfiles"
 )
 
 type DeskDecision struct {
@@ -22,23 +24,34 @@ type DeskPoint struct {
 	Y float64 `json:"y"`
 }
 type DeskOperation struct {
-	Op    string   `json:"op"`
-	ID    string   `json:"id"`
-	X     *float64 `json:"x,omitempty"`
-	Y     *float64 `json:"y,omitempty"`
-	Layer string   `json:"layer,omitempty"`
-	Title string   `json:"title,omitempty"`
-	Text  string   `json:"text,omitempty"`
-	From  string   `json:"from,omitempty"`
-	To    string   `json:"to,omitempty"`
+	Op       string   `json:"op"`
+	ID       string   `json:"id"`
+	X        *float64 `json:"x,omitempty"`
+	Y        *float64 `json:"y,omitempty"`
+	Layer    string   `json:"layer,omitempty"`
+	Title    string   `json:"title,omitempty"`
+	Text     string   `json:"text,omitempty"`
+	From     string   `json:"from,omitempty"`
+	To       string   `json:"to,omitempty"`
+	FromEdge string   `json:"from_edge,omitempty"`
+	ToEdge   string   `json:"to_edge,omitempty"`
 }
+type DeskDraftOrigin string
+
+const (
+	DeskDraftBuiltIn  DeskDraftOrigin = "built_in"
+	DeskDraftExternal DeskDraftOrigin = "external"
+)
+
 type DeskDraft struct {
-	ID         string               `json:"id"`
-	Title      string               `json:"title"`
-	Base       string               `json:"base"`
-	Operations []DeskOperation      `json:"operations"`
-	Before     map[string]DeskPoint `json:"before,omitempty"`
-	Decision   DeskDecision         `json:"decision"`
+	SchemaVersion int                  `json:"schemaVersion,omitempty"`
+	Origin        DeskDraftOrigin      `json:"origin,omitempty"`
+	ID            string               `json:"id"`
+	Title         string               `json:"title"`
+	Base          string               `json:"base"`
+	Operations    []DeskOperation      `json:"operations"`
+	Before        map[string]DeskPoint `json:"before,omitempty"`
+	Decision      DeskDecision         `json:"decision,omitzero"`
 }
 
 func deskStatus(d StudyDocument, id string) DeskDecision {
@@ -76,7 +89,7 @@ func (l *Library) DeskDrafts(ctx context.Context, id string) ([]DeskDraft, error
 		return nil, e
 	}
 	defer r.Close()
-	d, e := readStudy(r, dir+"/study-canvas.json")
+	d, e := readStudy(r, dir)
 	if e != nil {
 		return nil, e
 	}
@@ -125,7 +138,7 @@ func deskAnchoredInk(d *StudyDocument, id string) bool {
 	return slices.ContainsFunc(d.Strokes, func(s StudyStroke) bool { return s.Anchor == id })
 }
 func deskEdge(op DeskOperation) StudyConnection {
-	return StudyConnection{ID: op.ID, From: op.From, To: op.To}
+	return StudyConnection{ID: op.ID, From: op.From, To: op.To, FromEdge: op.FromEdge, ToEdge: op.ToEdge}
 }
 func deskNote(op DeskOperation) StudyObject {
 	return StudyObject{ID: op.ID, Type: "text", Layer: op.Layer, X: *op.X, Y: *op.Y, W: 360, H: 180, Title: op.Title, Text: op.Text}
@@ -142,7 +155,7 @@ func planDeskChanges(d *StudyDocument, draft *DeskDraft, capture bool) error {
 		card := deskCard(d, op.ID)
 		switch op.Op {
 		case "move", "add":
-			if op.X == nil || op.Y == nil || !finite(*op.X) || !finite(*op.Y) || op.From != "" || op.To != "" {
+			if op.X == nil || op.Y == nil || !finite(*op.X) || !finite(*op.Y) || op.From != "" || op.To != "" || op.FromEdge != "" || op.ToEdge != "" {
 				return ErrStudyInvalid
 			}
 			if op.Op == "add" {
@@ -194,7 +207,7 @@ func (l *Library) StageDeskDraft(ctx context.Context, id, task string, proposal 
 		return DeskDraft{}, e
 	}
 	defer r.Close()
-	d, e := readStudy(r, dir+"/study-canvas.json")
+	d, e := readStudy(r, dir)
 	if e != nil {
 		return DeskDraft{}, e
 	}
@@ -213,8 +226,9 @@ func (l *Library) StageDeskDraft(ctx context.Context, id, task string, proposal 
 		return DeskDraft{}, deskError("请重新读取画布后提交草稿")
 	}
 	proposal.ID = task
+	proposal.SchemaVersion = canvasfiles.SchemaVersion
 	proposal.Before = map[string]DeskPoint{}
-	proposal.Decision = DeskDecision{ID: task, State: "pending"}
+	proposal.Decision = DeskDecision{}
 	if e = planDeskChanges(&d, &proposal, true); e != nil {
 		return DeskDraft{}, e
 	}
@@ -231,6 +245,7 @@ func (l *Library) StageDeskDraft(ctx context.Context, id, task string, proposal 
 	if len(b) > 512<<10 {
 		return DeskDraft{}, ErrStudyLimit
 	}
+	proposal.Decision = deskStatus(d, task)
 	return proposal, writeStudyBytes(r, dir+"/study-drafts/"+task+".json", b)
 }
 
@@ -307,7 +322,7 @@ func (l *Library) DecideDeskDraft(ctx context.Context, id, task, action string) 
 	if e != nil {
 		return DeskDecision{}, e
 	}
-	d, e := readStudy(r, dir+"/study-canvas.json")
+	d, e := readStudy(r, dir)
 	if e != nil {
 		return DeskDecision{}, e
 	}

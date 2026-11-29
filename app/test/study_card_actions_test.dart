@@ -153,7 +153,7 @@ void main() {
     expect(sheet().json()['version'], 3);
   });
 
-  testWidgets('the material index frames a linked note above the pen dock', (t) async {
+  testWidgets('the material index starts a tall linked note without changing zoom', (t) async {
     final note = card()
       ..generation = 'markdown-annotation'
       ..expandedH = 940
@@ -168,9 +168,9 @@ void main() {
     final d = key.currentState!.document!;
     final area = t.getSize(find.byKey(const ValueKey('study-input')));
     final bounds = d.cards.single.visualBounds;
-    expect(d.zoom, lessThan(1.5));
+    expect(d.zoom, 1.5);
     expect((d.camera + bounds.topLeft * d.zoom).dy, greaterThan(60));
-    expect((d.camera + bounds.bottomRight * d.zoom).dy, lessThanOrEqualTo(area.height - 60));
+    expect((d.camera + bounds.topLeft * d.zoom).dy, lessThan(area.height - 60));
     await close(t);
   });
 

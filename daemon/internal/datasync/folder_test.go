@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 )
 
 func folderFixture(t *testing.T) (*Service, string) {
@@ -192,55 +191,6 @@ func TestFolderRejectsOutOfScopeIndexBeforeApplyingFiles(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(br, "courses/pilot/course.json")); !os.IsNotExist(err) {
 		t.Fatal("partial import before scope validation")
-	}
-}
-
-func TestFolderCanvasLatestSaveWinsWithoutBlockingConflict(t *testing.T) {
-	remote := t.TempDir()
-	a, ar := folderFixture(t)
-	b, br := folderFixture(t)
-	rel := "courses/速成/study-canvas.json"
-	writeFolderTest(t, ar, "courses/速成/course.json", `{"id":"local-pilot"}`)
-	writeFolderTest(t, ar, rel, `{"version":3,"revision":1,"strokes":[]}`)
-	configureTest(t, a, remote)
-	configureTest(t, b, remote)
-	runFolderTest(t, a)
-	runFolderTest(t, b)
-	runFolderTest(t, a)
-	earlier := `{"version":3,"revision":2,"strokes":[{"id":"earlier"}]}`
-	latest := `{"version":3,"revision":2,"strokes":[{"id":"latest"}]}`
-	writeFolderTest(t, ar, rel, earlier)
-	writeFolderTest(t, br, rel, latest)
-	at := time.Now()
-	if err := os.Chtimes(filepath.Join(ar, rel), at.Add(-time.Second), at.Add(-time.Second)); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Chtimes(filepath.Join(br, rel), at, at); err != nil {
-		t.Fatal(err)
-	}
-	runFolderTest(t, a)
-	result := runFolderTest(t, b)
-	runFolderTest(t, a)
-	runFolderTest(t, b)
-	if result.Conflicts != 0 {
-		t.Fatal("canvas blocked on manual conflict", result)
-	}
-	for _, root := range []string{ar, br} {
-		got, err := os.ReadFile(filepath.Join(root, rel))
-		if err != nil || string(got) != latest {
-			t.Fatalf("latest canvas not selected: %q %v", got, err)
-		}
-		found := false
-		filepath.WalkDir(filepath.Join(root, TrashDir), func(p string, d os.DirEntry, err error) error {
-			if err == nil && !d.IsDir() {
-				raw, _ := os.ReadFile(p)
-				found = found || string(raw) == earlier
-			}
-			return nil
-		})
-		if !found {
-			t.Fatal("superseded canvas has no recovery copy")
-		}
 	}
 }
 

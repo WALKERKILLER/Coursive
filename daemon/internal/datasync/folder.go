@@ -884,20 +884,13 @@ func (s *Service) syncFolder(ctx context.Context) (Result, error) {
 				return err
 			}
 			for _, a := range v.Alternatives {
-				backupDir := ConflictDir
-				canvas := strings.HasPrefix(p, "library/courses/") && strings.HasSuffix(p, "/study-canvas.json")
-				if canvas {
-					backupDir = TrashDir
-				}
-				dest := filepath.Join(s.Roots.Library, backupDir, "folder-"+a.Hash[:12], filepath.FromSlash(p))
+				dest := filepath.Join(s.Roots.Library, ConflictDir, "folder-"+a.Hash[:12], filepath.FromSlash(p))
 				if _, e := os.Stat(dest); os.IsNotExist(e) {
 					if e = copyAside(staged[a.Hash], dest); e != nil {
 						return e
 					}
-					if !canvas {
-						result.Conflicts++
-						result.ConflictDir = filepath.Join(s.Roots.Library, ConflictDir)
-					}
+					result.Conflicts++
+					result.ConflictDir = filepath.Join(s.Roots.Library, ConflictDir)
 				}
 			}
 			if v.Hash != hashes[p] || v.Deleted != 0 && hashes[p] != "" {

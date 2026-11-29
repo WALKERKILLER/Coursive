@@ -203,7 +203,7 @@ func (s *Server) runDeskTool(w http.ResponseWriter, r *http.Request, ctx context
 				excerpt = excerpt[:100]
 			}
 			page[c.ID] = true
-			cards = append(cards, map[string]any{"id": c.ID, "type": c.Type, "layer": c.Layer, "title": title, "summary": string(excerpt), "x": c.X, "y": c.Y, "w": c.W, "h": c.H, "anchored_ink": attached[c.ID], "locked": c.PositionLocked})
+			cards = append(cards, map[string]any{"id": c.ID, "type": c.Type, "layer": c.Layer, "title": title, "summary": string(excerpt), "x": c.X, "y": c.Y, "w": c.W, "h": c.H, "rotation": c.Rotation, "anchored_ink": attached[c.ID], "locked": c.PositionLocked})
 		}
 		edges := []library.StudyConnection{}
 		for _, edge := range d.Connections {
@@ -276,7 +276,13 @@ func (s *Server) runDeskTool(w http.ResponseWriter, r *http.Request, ctx context
 		if e := deskBody(w, r, &q); e != nil {
 			return nil, e
 		}
-		draft, e := s.Lib.StageDeskDraft(ctx, g.ID, g.Task, library.DeskDraft{Title: q.Title, Base: q.Base, Operations: q.Operations})
+		origin := library.DeskDraftBuiltIn
+		if g.View != "" {
+			origin = library.DeskDraftExternal
+		}
+		draft, e := s.Lib.StageDeskDraft(ctx, g.ID, g.Task, library.DeskDraft{
+			Title: q.Title, Base: q.Base, Operations: q.Operations, Origin: origin,
+		})
 		if e == nil && s.Bus != nil {
 			s.Bus.Publish("desk_changed", map[string]any{"kind": g.Kind, "id": g.ID, "task": g.Task, "state": draft.Decision.State})
 		}

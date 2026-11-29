@@ -395,7 +395,6 @@ func (s *Server) Handler() http.Handler {
 	h("GET /api/sync", func(http.ResponseWriter, *http.Request) (any, error) { return s.Data.Status(), nil })
 	h("PUT /api/sync", s.syncConfigure)
 	h("POST /api/sync/folder/preview", s.folderPreview)
-	h("POST /api/lectures/{id}/study-canvas/draft", s.folderDraft)
 	h("GET /api/sync/folder/conflicts", s.folderConflicts)
 	h("GET /api/sync/folder/conflicts/{conflict}", s.folderConflict)
 	h("POST /api/sync/folder/conflicts/{conflict}/resolve", s.folderConflict)

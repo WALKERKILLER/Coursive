@@ -632,9 +632,10 @@ class StudyDocument extends ChangeNotifier {
     d.revision = (m['revision'] as num).toInt();
     d.baseHash = m['base_hash'] as String? ?? '';
     d.appliedRuns = (m['applied_runs'] as List? ?? []).cast<String>().toSet();
-    final c = m['camera'] as Map;
-    d.camera = Offset(_n(c['x']), _n(c['y']));
-    d.zoom = _n(c['z'], 1).clamp(.05, 8);
+    if (m['camera'] case final Map c) {
+      d.camera = Offset(_n(c['x']), _n(c['y']));
+      d.zoom = _n(c['z'], 1).clamp(.05, 8);
+    }
     d.layers = [
       for (final a in m['layers'] as List)
         StudyLayer(
@@ -668,7 +669,7 @@ class StudyDocument extends ChangeNotifier {
     return d;
   }
   StudyDocument();
-  Map<String, dynamic> json() => {
+  Map<String, dynamic> json({bool includeView = true}) => {
     'version': math.max(
       formatVersion,
       cards.any((c) => c.positionLocked)
@@ -689,7 +690,8 @@ class StudyDocument extends ChangeNotifier {
     'revision': revision,
     if (baseHash.isNotEmpty) 'base_hash': baseHash,
     'applied_runs': appliedRuns.toList(),
-    'camera': {'x': _savedCamera.dx, 'y': _savedCamera.dy, 'z': zoom},
+    if (includeView)
+      'camera': {'x': _savedCamera.dx, 'y': _savedCamera.dy, 'z': zoom},
     'layers': layers.map((a) => a.json()).toList(),
     'objects': cards.map((a) => a.json()).toList(),
     'strokes': strokes.map((a) => a.json()).toList(),

@@ -1,7 +1,6 @@
 package library
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"os"
@@ -27,8 +26,7 @@ func TestReadingPositionMovesBetweenDevicesAndPreservesSource(t *testing.T) {
 	}
 	lec, _ := a.Store.Lecture(ctx, "one")
 	rel := filepath.Join(lec.Dir, "study-reading", material)
-	canvas := a.Abs(filepath.Join(lec.Dir, "study-canvas.json"))
-	before, err := os.ReadFile(canvas)
+	before, err := a.StudyCanvas(ctx, "one")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,8 +83,8 @@ func TestReadingPositionMovesBetweenDevicesAndPreservesSource(t *testing.T) {
 	if e != nil || len(files) != 2 {
 		t.Fatal(files, e)
 	}
-	after, _ := os.ReadFile(canvas)
-	if !bytes.Equal(before, after) {
+	after, err := a.StudyCanvas(ctx, "one")
+	if err != nil || after.BaseHash != before.BaseHash {
 		t.Fatal("reading modified canvas")
 	}
 	n, e := a.CreateNotebook(ctx, "续读测试", "")

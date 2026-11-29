@@ -1,0 +1,77 @@
+package canvasfiles
+
+import (
+	"crypto/rand"
+	"errors"
+	"os"
+)
+
+const Directory = "study-parts"
+
+func partsRoot(board *os.Root) (*os.Root, error) {
+	st, err := board.Lstat(Directory)
+	if err != nil {
+		return nil, err
+	}
+	if !st.IsDir() {
+		return nil, ErrInvalid
+	}
+	return board.OpenRoot(Directory)
+}
+
+func Current(board *os.Root) (View, error) {
+	return Export(board, "")
+}
+
+func SaveCurrent(board *os.Root, token string, raw []byte) (View, error) {
+	return saveCurrent(board, token, raw, false)
+}
+
+func SaveDeskChange(board *os.Root, token string, raw []byte) (View, error) {
+	return saveCurrent(board, token, raw, true)
+}
+
+func saveCurrent(board *os.Root, token string, raw []byte, retainInk bool) (View, error) {
+	r, err := partsRoot(board)
+	if errors.Is(err, os.ErrNotExist) && token == "" {
+		return create(board, raw)
+	}
+	if err != nil {
+		return View{}, err
+	}
+	defer r.Close()
+	return save(r, View{Token: token}, raw, retainInk)
+}
+
+// Publish a new board only after its files and its first revision exist.
+func create(board *os.Root, raw []byte) (View, error) {
+	stage := ".study-parts-" + rand.Text()
+	if err := board.Mkdir(stage, 0700); err != nil {
+		return View{}, err
+	}
+	defer board.RemoveAll(stage)
+	root, err := board.OpenRoot(stage)
+	if err != nil {
+		return View{}, err
+	}
+	view, err := Save(root, View{}, raw)
+	if err = errors.Join(err, root.Close()); err != nil {
+		return View{}, err
+	}
+	if err := board.Rename(stage, Directory); err != nil {
+		if _, statErr := board.Lstat(Directory); statErr == nil {
+			return View{}, ErrConflict
+		}
+		return View{}, err
+	}
+	return view, nil
+}
+
+func Export(board *os.Root, revision string) (View, error) {
+	r, err := partsRoot(board)
+	if err != nil {
+		return View{}, err
+	}
+	defer r.Close()
+	return ReadAt(r, revision)
+}

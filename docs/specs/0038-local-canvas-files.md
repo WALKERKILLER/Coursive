@@ -14,9 +14,19 @@ The document API continues to exchange a versioned canvas and its base hash. The
 
 The split representation has immutable, content-addressed change records. Each change names its parent revisions and the parts it updates. Card metadata, connections, plugin objects, bounded groups of strokes and Markdown bodies have separate files. The identifier of each entity survives export. A card's revision identifies the body that belongs to that revision. The reader accepts a change only when all parents and referenced files are complete and verified. A deletion is an explicit change. Concurrent versions remain recoverable, including an edit concurrent with deletion.
 
-Migration starts with a verified reconstruction on a copy and retains the original. A rollback reconstructs the latest complete changes and preserves other complete heads. Older applications keep access to an exported document. Partial transfers, unsupported formats and failed verification leave the last complete data available.
+Course and standalone canvases persist only as a split file set. The reader serves the last verified complete change during a partial transfer and refuses writes until the complete set arrives. A new lesson without a saved file set has its default canvas. Export a specific head when recovering an independently changed card.
 
 [Storage decision](../decisions/0048-versioned-canvas-parts.md) · [Independent document scope](0033-canvas-documents-and-pdf-ink.md)
+
+### Data boundaries
+
+The split store is the only canvas persistence. Each new JSON part declares `schemaVersion`. Card, edge, stroke and draft identity uses the entity ID rather than a filename or device path. The full-document API still uses `version` for the canvas feature level. Go, Flutter and the desk tools check the same [contract fixture](fixtures/canvas-schema.json).
+
+- Board state holds durable layers and document metadata. The view scale and offset, selection, hover, resize and drag previews live in memory. Changing the camera alone does not create a revision.
+- Card records separate Markdown bodies from metadata. Material descriptors distinguish originals, durable representations and course-library references. All local references are POSIX paths relative to the library. A PDF's page-image cache is hidden from backup and folder sync. Missing originals leave the card, extracted text and known source location available.
+- A location distinguishes UTF-16 ranges, millisecond spans, PDF page numbers and normalized rectangle coordinates. An edge stores both card IDs and optional local sides. Card rotation uses radians.
+- A draft file contains its proposal, captured positions and origin. Its decision exists only in the split change history. Accepting, discarding or undoing a proposal keeps existing ink blob references and bytes.
+- Verified earlier split commits retain their original hashes. The current reader projects only durable state from those commits. New commits store the versioned parts, and an old split branch remains recoverable while another device is offline.
 
 ### Canvas assistant sessions
 
@@ -34,8 +44,8 @@ Keep the canvas HTTP document format. Add versioned parts behind the library sto
 
 ## Verification
 
-Test migration and rollback with complete and interrupted transfers. Edit different cards and the same card from two offline copies, then check that edits and original ink remain recoverable. Verify canvas tool scope, draft replay and undo, and resume a Markdown passage on a second installation.
+Test split histories with complete and interrupted transfers. Edit different cards and the same card from two offline copies, then check that edits and original ink remain recoverable. Verify canvas tool scope, draft replay and undo, and resume a Markdown passage on a second installation.
 
 ## Evidence
 
-[Version history and migration tests](../../daemon/internal/canvasfiles/store_test.go) · [WebDAV conflict tests](../../daemon/internal/datasync/canvas_parts_test.go) · [Draft tests](../../daemon/internal/library/desk_drafts_test.go) · [Reading position tests](../../daemon/internal/library/study_reading_test.go) · [Canvas route tests](../../daemon/internal/server/study_canvas_test.go)
+[Version history and interrupted transfer tests](../../daemon/internal/canvasfiles/store_test.go) · [WebDAV conflict tests](../../daemon/internal/datasync/canvas_parts_test.go) · [Draft tests](../../daemon/internal/library/desk_drafts_test.go) · [Reading position tests](../../daemon/internal/library/study_reading_test.go) · [Canvas route tests](../../daemon/internal/server/study_canvas_test.go)

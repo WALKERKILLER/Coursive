@@ -437,7 +437,7 @@ extension _StudyToolbars on StudyCanvasState {
     final card = document!.cards.where((c) => c.id == selected).firstOrNull;
     if (card == null) return;
     if (card.passageLinked) {
-      _frameInReadingArea(card.visualBounds, maxZoom: document!.zoom);
+      _centerInReadingArea(card.visualBounds, fromStart: true);
       return;
     }
     document!.camera =

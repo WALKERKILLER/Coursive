@@ -1,5 +1,5 @@
 // Package canvasfiles encodes a portable study canvas as independently versioned
-// local files. Media paths and source addresses are carried through verbatim.
+// local files. References are scoped to portable workspace material.
 package canvasfiles
 
 import (
@@ -36,10 +36,11 @@ func validHash(s string) bool {
 
 type document = map[string]json.RawMessage
 type record struct {
-	id    string
-	order int
-	Value document `json:"value"`
-	Body  string   `json:"body,omitempty"`
+	SchemaVersion int `json:"schemaVersion,omitempty"`
+	id            string
+	order         int
+	Value         document `json:"value"`
+	Body          string   `json:"body,omitempty"`
 }
 
 // Parts in a change refer to immutable files by digest. A card carries the
@@ -81,7 +82,7 @@ var groups = []struct {
 	{"desk_decisions", "decisions", 65536}, {"objects", "cards", 2000}, {"connections", "edges", 20000}, {"plugin_objects", "plugins", 2000}, {"strokes", "ink", 30000},
 }
 
-func encode(raw []byte, previous View) (snapshot, error) {
+func encode(raw []byte, previous View, retainInk bool) (snapshot, error) {
 	s := newSnapshot()
 	if len(raw) > DocumentLimit || !utf8.Valid(raw) {
 		return s, ErrInvalid
@@ -94,6 +95,15 @@ func encode(raw []byte, previous View) (snapshot, error) {
 		return s, ErrInvalid
 	}
 	for _, group := range groups {
+		if group.dir == "ink" && retainInk {
+			for key, hash := range previous.parts {
+				if strings.HasPrefix(key, "ink/") || key == "orders/ink" {
+					s.parts[key] = hash
+				}
+			}
+			board[group.field] = json.RawMessage("[]")
+			continue
+		}
 		value, ok := board[group.field]
 		if !ok || bytes.Equal(bytes.TrimSpace(value), []byte("null")) {
 			continue
@@ -131,7 +141,7 @@ func encode(raw []byte, previous View) (snapshot, error) {
 			seen[id] = true
 			order = append(order, id)
 			key := digest([]byte(id))
-			r := record{Value: row}
+			r := record{SchemaVersion: SchemaVersion, Value: row}
 			if group.dir == "ink" {
 				canonical, err := json.Marshal(row)
 				if err != nil {
@@ -143,6 +153,11 @@ func encode(raw []byte, previous View) (snapshot, error) {
 					changedInk = append(changedInk, row)
 				}
 				continue
+			}
+			if group.dir == "cards" {
+				if err := writeCard(row); err != nil {
+					return s, err
+				}
 			}
 			if text, ok := row["text"]; ok && group.dir == "cards" {
 				var body string
@@ -157,13 +172,13 @@ func encode(raw []byte, previous View) (snapshot, error) {
 			}
 		}
 		if len(order) > 0 {
-			if err := s.put("orders/"+group.dir, order); err != nil {
+			if err := s.put("orders/"+group.dir, orderRecord{SchemaVersion, order}); err != nil {
 				return s, err
 			}
 		}
 		for start := 0; start < len(changedInk); start += maxInkBatch {
 			batch := changedInk[start:min(start+maxInkBatch, len(changedInk))]
-			data, err := json.Marshal(batch)
+			data, err := json.Marshal(inkRecord{SchemaVersion, batch})
 			if err != nil {
 				return s, err
 			}
@@ -177,7 +192,8 @@ func encode(raw []byte, previous View) (snapshot, error) {
 			}
 		}
 	}
-	delete(board, "base_hash")
+	removeTransientBoardFields(board)
+	board["schemaVersion"], _ = json.Marshal(SchemaVersion)
 	return s, s.put("board/state", board)
 }
 
@@ -192,6 +208,8 @@ func decode(parts map[string]string, read readBlob) ([]byte, error) {
 	if err = json.Unmarshal(b, &board); err != nil || board == nil {
 		return nil, ErrInvalid
 	}
+	removeTransientBoardFields(board)
+	delete(board, "schemaVersion")
 	total := len(b)
 	for _, g := range groups {
 		records := []record{}
@@ -202,8 +220,8 @@ func decode(parts map[string]string, read readBlob) ([]byte, error) {
 			if e != nil {
 				return nil, e
 			}
-			var ids []string
-			if json.Unmarshal(b, &ids) != nil || len(ids) > g.limit {
+			ids, err := readRows[string](b, "ids")
+			if err != nil || len(ids) > g.limit {
 				return nil, ErrInvalid
 			}
 			for i, id := range ids {
@@ -228,8 +246,8 @@ func decode(parts map[string]string, read readBlob) ([]byte, error) {
 					if total > DocumentLimit*2 {
 						return nil, ErrInvalid
 					}
-					var strokes []document
-					if json.Unmarshal(raw, &strokes) != nil || len(strokes) > maxInkBatch {
+					strokes, err := readRows[document](raw, "strokes")
+					if err != nil || len(strokes) > maxInkBatch {
 						return nil, ErrInvalid
 					}
 					batch = map[string]document{}
@@ -267,6 +285,11 @@ func decode(parts map[string]string, read readBlob) ([]byte, error) {
 				var id string
 				if json.Unmarshal(r.Value["id"], &id) != nil || key != g.dir+"/"+digest([]byte(id)) {
 					return nil, ErrInvalid
+				}
+				if g.dir == "cards" {
+					if err := readCard(r.Value); err != nil {
+						return nil, err
+					}
 				}
 				if r.Body != "" {
 					if g.dir != "cards" || !validHash(r.Body) {

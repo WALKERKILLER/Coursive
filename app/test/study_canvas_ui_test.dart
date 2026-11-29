@@ -37,8 +37,6 @@ class FixtureApi extends Api {
       responses.containsKey(path) ? responses[path] : super.get(path, query);
 
   final syncEvents = StreamController<Map<String, dynamic>>.broadcast();
-  Map? savedDraft;
-  int saveConflicts = 0;
   Completer<Map<String, dynamic>>? nextRead;
   @override
   Stream<Map<String, dynamic>> sse(
@@ -46,15 +44,6 @@ class FixtureApi extends Api {
     String method = 'GET',
     Object? body,
   }) => syncEvents.stream;
-  @override
-  Future<dynamic> post(String path, [Object? body, Duration? timeout]) async {
-    if (path.endsWith('/draft')) {
-      savedDraft = body as Map;
-      return {'ok': true};
-    }
-    return super.post(path, body, timeout);
-  }
-
   Uint8List? uploadedSnapshot;
   @override
   Future<dynamic> uploadStudyAttachment(
@@ -112,10 +101,6 @@ class FixtureApi extends Api {
     String id,
     Map<String, dynamic> document,
   ) async {
-    if (saveConflicts > 0) {
-      saveConflicts--;
-      throw ApiError(409, 'another save arrived');
-    }
     if (document['revision'] != doc['revision'] ||
         (document['base_hash'] ?? '') != (doc['base_hash'] ?? '')) {
       throw ApiError(409, 'stale canvas');
@@ -611,7 +596,6 @@ void main() {
     await t.pumpAndSettle();
     expect(key.currentState!.document!.cards.map((c) => c.id), ['lecture', 'existing']);
     expect(api.doc['revision'], 1);
-    expect(api.savedDraft, isNull);
   });
 
   testWidgets('Dropping mixed files imports supported materials once', (t) async {
@@ -1243,7 +1227,7 @@ void main() {
   }
 
   testWidgets(
-    'latest saved whole canvas refreshes and pending edits finish automatically',
+    'split canvas refreshes and retains a concurrent local draft for review',
     (t) async {
       final first = StudyDocument()..baseHash = 'old';
       final api = FixtureApi(first.json());
@@ -1284,9 +1268,11 @@ void main() {
       expect(find.text('采用另一端'), findsNothing);
       await t.pump(const Duration(seconds: 2));
       await t.pumpAndSettle();
-      expect(api.doc['objects'].single['text'], '本机未保存');
-      expect(api.savedDraft!['objects'].single['text'], '另一端再次修改');
-      expect(find.byTooltip('已保存到本机'), findsNothing);
+      expect(api.doc['objects'].single['text'], '另一端再次修改');
+      expect(key.currentState!.document!.cards.single.text, '本机未保存');
+      await t.tap(find.text('采用另一端'));
+      await t.pumpAndSettle();
+      expect(key.currentState!.document!.cards.single.text, '另一端再次修改');
       final next = StudyDocument.fromJson(api.doc)..baseHash = 'next';
       next.cards.clear();
       api.doc = next.json();
@@ -1325,7 +1311,7 @@ void main() {
     await api.syncEvents.close();
   });
 
-  testWidgets('a local edit started during a remote read finishes saving', (
+  testWidgets('a local edit started during a remote read remains a draft on conflict', (
     t,
   ) async {
     final api = FixtureApi(StudyDocument().json());
@@ -1355,12 +1341,16 @@ void main() {
     expect(key.currentState!.document!.cards.single.text, '刚刚开始写');
     await t.pump(const Duration(seconds: 2));
     await t.pumpAndSettle();
+    expect(api.doc['objects'], isEmpty);
+    expect(key.currentState!.document!.cards.single.text, '刚刚开始写');
+    await t.tap(find.text('保留本机'));
+    await t.pumpAndSettle();
     expect(api.doc['objects'].single['text'], '刚刚开始写');
     await t.pumpWidget(const SizedBox());
     await api.syncEvents.close();
   });
 
-  testWidgets('a revision retry saves a format 8 canvas without downgrading it', (
+  testWidgets('a failed canvas save preserves the local edit and remote history', (
     t,
   ) async {
     final initial = StudyDocument()..formatVersion = 8;
@@ -1371,37 +1361,15 @@ void main() {
     doc.camera = const Offset(90, 100);
     doc.changed();
 
-    expect(await key.currentState!.flush(), isTrue);
-    expect(api.savedDraft?['version'], 8);
+    expect(await key.currentState!.flush(), isFalse);
+    expect(key.currentState!.document!.formatVersion, 8);
+    expect(key.currentState!.document!.camera, const Offset(90, 100));
     expect(api.doc['version'], 8);
-    expect(api.doc['revision'], 2);
-    expect(api.doc['camera']['x'], 90);
+    expect(api.doc['revision'], 1);
 
     await t.pumpWidget(const SizedBox());
     await api.syncEvents.close();
   });
-
-  for (final conflicts in [2, 3]) {
-    testWidgets('canvas save retries are bounded after $conflicts races', (
-      t,
-    ) async {
-      final api = FixtureApi(StudyDocument().json())..saveConflicts = conflicts;
-      final key = await open(t, api);
-      final doc = key.currentState!.document!;
-      doc.camera = const Offset(90, 100);
-      doc.changed();
-      final saved = await key.currentState!.flush();
-      expect(saved, conflicts == 2);
-      expect(doc.camera, const Offset(90, 100));
-      if (saved) {
-        expect(api.doc['camera']['x'], 90);
-      } else {
-        expect(doc.edit, greaterThan(0));
-      }
-      await t.pumpWidget(const SizedBox());
-      await api.syncEvents.close();
-    });
-  }
 
   testWidgets('pen dock does not draw ink and brush choice is saved', (
     t,
@@ -1611,12 +1579,13 @@ void main() {
     'clicking a citation focuses the moved source and exposes its real excerpt',
     (t) async {
       final d = StudyDocument()
+        ..zoom = 1.3
         ..cards.addAll([
           StudyCard(
             id: 'source',
             type: 'text',
             layer: 'main',
-            rect: const Rect.fromLTWH(1800, 800, 500, 600),
+            rect: const Rect.fromLTWH(1800, 800, 1000, 1200),
             title: '原资料',
             text: '前😀后选中内容',
           ),
@@ -1646,6 +1615,7 @@ void main() {
       await t.tap(find.textContaining('TEXT · 后选中'));
       await t.pumpAndSettle();
       expect(key.currentState!.document!.camera, isNot(before));
+      expect(key.currentState!.document!.zoom, 1.3);
       // It lands like a citation: the passage lit, and a way back.
       expect(
         key.currentState!.document!.cards

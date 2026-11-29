@@ -14,9 +14,10 @@ import (
 )
 
 type change struct {
-	Version int               `json:"version"`
-	Parents []string          `json:"parents"`
-	Parts   map[string]string `json:"parts"`
+	SchemaVersion int               `json:"schemaVersion,omitempty"`
+	Version       int               `json:"version,omitempty"`
+	Parents       []string          `json:"parents"`
+	Parts         map[string]string `json:"parts"`
 }
 type revision struct {
 	id string
@@ -135,7 +136,7 @@ func history(root *os.Root) ([]revision, bool, error) {
 			return nil, false, e
 		}
 		var c change
-		if digest(b) != id || json.Unmarshal(b, &c) != nil || c.Version != 1 || len(c.Parts) > 50000 || len(c.Parents) > 4096 {
+		if digest(b) != id || json.Unmarshal(b, &c) != nil || (c.SchemaVersion < 1 && c.Version != 1) || len(c.Parts) > 50000 || len(c.Parents) > 4096 {
 			delayed = true
 			continue
 		}
@@ -285,6 +286,11 @@ func ReadAt(root *os.Root, target string) (View, error) {
 }
 
 func Save(root *os.Root, base View, raw []byte) (View, error) {
+	return save(root, base, raw, false)
+}
+
+// Desk proposals change cards and edges while keeping ink files untouched.
+func save(root *os.Root, base View, raw []byte, retainInk bool) (View, error) {
 	current, err := ReadAt(root, "")
 	if err != nil {
 		return View{}, err
@@ -295,7 +301,7 @@ func Save(root *os.Root, base View, raw []byte) (View, error) {
 	if current.Token != base.Token {
 		return View{}, ErrConflict
 	}
-	s, err := encode(raw, current)
+	s, err := encode(raw, current, retainInk)
 	if err != nil {
 		return View{}, err
 	}
@@ -340,7 +346,7 @@ func Save(root *os.Root, base View, raw []byte) (View, error) {
 			return View{}, err
 		}
 	}
-	manifest, err := json.Marshal(change{Version: 1, Parents: current.Heads, Parts: delta})
+	manifest, err := json.Marshal(change{SchemaVersion: SchemaVersion, Parents: current.Heads, Parts: delta})
 	if err != nil {
 		return View{}, err
 	}

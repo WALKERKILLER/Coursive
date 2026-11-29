@@ -41,6 +41,34 @@ func TestStudyCanvasAuthenticatedRoutes(t *testing.T) {
 		h.ServeHTTP(w, r)
 		return w
 	}
+	verifyDraftOrigin := func(t *testing.T, key, task string, want library.DeskDraftOrigin) {
+		t.Helper()
+		current := call("POST", "/desk/tool/canvas_map", "{}", key)
+		var canvas struct{ Base string }
+		if current.Code != 200 || json.Unmarshal(current.Body.Bytes(), &canvas) != nil {
+			t.Fatal("failed to read canvas", current.Code)
+		}
+		body, _ := json.Marshal(map[string]any{
+			"title":      "Review origin",
+			"base":       canvas.Base,
+			"operations": []map[string]any{{"id": "proposal-" + task, "op": "add", "title": "Notes", "layer": "main", "x": 20, "y": 20}},
+		})
+		response := call("POST", "/desk/tool/propose", string(body), key)
+		if response.Code != 200 {
+			t.Fatal("proposal failed", response.Code, response.Body.String())
+		}
+		rows := call("GET", "/api/desk/lecture/l/drafts", "", "fixture")
+		var listing []library.DeskDraft
+		if rows.Code != 200 || json.Unmarshal(rows.Body.Bytes(), &listing) != nil {
+			t.Fatal("failed to list drafts", rows.Code)
+		}
+		for _, draft := range listing {
+			if draft.ID == task && draft.Origin == want {
+				return
+			}
+		}
+		t.Fatal("missing authoritative origin", want, rows.Body.String())
+	}
 	t.Run("external client attaches only to the currently open view", func(t *testing.T) {
 		s.DeskPairFile = filepath.Join(t.TempDir(), "active-desk.json")
 		s.DeskOrigin = "http://127.0.0.1:1234"
@@ -68,7 +96,7 @@ func TestStudyCanvasAuthenticatedRoutes(t *testing.T) {
 		if json.Unmarshal(res.Body.Bytes(), &grant) != nil || grant.Key == "" {
 			t.Fatal("missing grant")
 		}
-		check("/desk/tool/canvas_map", grant.Key, 200)
+		verifyDraftOrigin(t, grant.Key, grant.Task, library.DeskDraftExternal)
 		check("/desk/tool/canvas_map", pair.Pair, 401)
 		check("/api/desk/lecture/l/drafts/"+grant.Task+"/accepted", grant.Key, 401)
 		check(second+"open", "fixture", 200)
@@ -95,6 +123,7 @@ func TestStudyCanvasAuthenticatedRoutes(t *testing.T) {
 		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &grant) != nil || grant.Key == "" {
 			t.Fatalf("grant status %d", w.Code)
 		}
+		verifyDraftOrigin(t, grant.Key, grant.Task, library.DeskDraftBuiltIn)
 		if w = call("POST", "/desk/tool/canvas_map", "{}", grant.Key); w.Code != 200 {
 			t.Fatal(w.Code, w.Body.String())
 		}
@@ -268,7 +297,7 @@ func TestStandaloneNotebookRoundTrip(t *testing.T) {
 	h = handler()
 	var reopened library.StudyDocument
 	call(t, "GET", base+"/canvas", "", 200, &reopened)
-	if reopened.Camera != d.Camera || len(reopened.Strokes) != 1 || reopened.Objects[0].Text != "class notes" {
+	if reopened.Camera == d.Camera || len(reopened.Strokes) != 1 || reopened.Objects[0].Text != "class notes" {
 		t.Fatal("lost document state")
 	}
 	var items []library.CatalogItem

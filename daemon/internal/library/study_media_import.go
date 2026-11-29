@@ -5,10 +5,13 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/walkerkiller/coursive/daemon/internal/office"
 )
 
 // Whole recordings are streamed straight into the canvas's asset directory.
@@ -60,6 +63,18 @@ func (l *Library) importOriginal(ctx context.Context, root *os.Root, dir, name, 
 	if size > limit {
 		return out, ErrStudyLimit
 	}
+	var text string
+	if kind == "text" {
+		source, err := root.Open(stage + "/" + base)
+		if err != nil {
+			return out, err
+		}
+		text, err = office.Read(ctx, source, ext)
+		source.Close()
+		if err != nil {
+			return out, fmt.Errorf("%w：%w", ErrStudyInvalid, err)
+		}
+	}
 	digest := hex.EncodeToString(hash.Sum(nil))
 	// The extension selects the viewer and is part of the material identity.
 	key := digest + ext
@@ -88,6 +103,7 @@ func (l *Library) importOriginal(ctx context.Context, root *os.Root, dir, name, 
 	card := StudyObject{ID: studyID(), DocumentID: key, Layer: "main", Type: kind, Title: Sanitize(name, "素材"), Path: dest + "/" + base, Source: dest + "/" + base, W: 600, H: 400}
 	if kind == "text" {
 		card.Generation = "office-original"
+		card.Text = text
 		card.W = 380
 		card.H = 116
 	}
