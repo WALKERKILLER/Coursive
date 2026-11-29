@@ -3,10 +3,9 @@ package library
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"errors"
+	"io/fs"
 	"os"
-	"path/filepath"
 	"strings"
 	"time"
 
@@ -16,7 +15,9 @@ import (
 // Quiz sets live in the index and are mirrored, with their attempts, to
 // quizzes/<id>.json so that rebuilding the index from files keeps them.
 
-func quizFile(id string) string { return "quizzes/" + id + ".json" }
+const quizDir = "quizzes"
+
+func quizFile(id string) string { return quizDir + "/" + id + ".json" }
 
 // SaveQuiz validates and stores a new set; the course comes from the lecture.
 func (l *Library) SaveQuiz(ctx context.Context, q store.Quiz) (store.Quiz, error) {
@@ -100,18 +101,29 @@ func (l *Library) quizMirror(m *mirrorTx) store.QuizMirror {
 }
 
 func (l *Library) reindexQuizzes(ctx context.Context) int {
-	files, _ := filepath.Glob(filepath.Join(l.Root, "quizzes", "*.json"))
+	root, err := os.OpenRoot(l.Root)
+	if err != nil {
+		return 0
+	}
+	defer root.Close()
+	if err := checkedLibraryDir(root, quizDir, false); err != nil {
+		return 0
+	}
+	files, err := fs.ReadDir(root.FS(), quizDir)
+	if err != nil {
+		return 0
+	}
 	n := 0
-	for _, p := range files {
-		b, err := os.ReadFile(p)
-		if err != nil {
+	for _, entry := range files {
+		id, isJSON := strings.CutSuffix(entry.Name(), ".json")
+		if !isJSON || id == "" || !entry.Type().IsRegular() {
 			continue
 		}
 		var f struct {
 			Quiz     store.Quiz          `json:"quiz"`
 			Attempts []store.QuizAttempt `json:"attempts"`
 		}
-		if json.Unmarshal(b, &f) != nil || f.Quiz.ID != strings.TrimSuffix(filepath.Base(p), ".json") || store.ValidateQuiz(&f.Quiz) != nil {
+		if _, err := readLibraryManifest(ctx, root, quizFile(id), &f); err != nil || f.Quiz.ID != id || store.ValidateQuiz(&f.Quiz) != nil {
 			continue
 		}
 		// Only attempts that belong to this set and grade to their stored

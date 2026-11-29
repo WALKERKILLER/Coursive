@@ -127,6 +127,27 @@ func checkedLibraryDir(root *os.Root, rel string, create bool) error {
 	return nil
 }
 
+// The caller checks that the parent directory is in its authorized scope.
+func openCheckedLibraryFile(root *os.Root, rel string) (*os.File, error) {
+	st, err := root.Lstat(rel)
+	if err != nil {
+		return nil, err
+	}
+	if !st.Mode().IsRegular() {
+		return nil, ErrStudyInvalid
+	}
+	f, err := root.Open(rel)
+	if err != nil {
+		return nil, err
+	}
+	current, err := f.Stat()
+	if err != nil || !os.SameFile(st, current) {
+		f.Close()
+		return nil, fileChanged(rel)
+	}
+	return f, nil
+}
+
 var badChars = regexp.MustCompile(`[\\/:*?"<>|\x00-\x1f]`)
 var spaces = regexp.MustCompile(`\s+`)
 

@@ -145,23 +145,7 @@ func courseFileOpen(root *os.Root, rel string) (*os.File, error) {
 	if err := checkedStudyDir(root, path.Dir(rel), false); err != nil {
 		return nil, err
 	}
-	st, err := root.Lstat(rel)
-	if err != nil {
-		return nil, err
-	}
-	if !st.Mode().IsRegular() {
-		return nil, ErrStudyInvalid
-	}
-	f, err := root.Open(rel)
-	if err != nil {
-		return nil, err
-	}
-	current, err := f.Stat()
-	if err != nil || !os.SameFile(st, current) {
-		f.Close()
-		return nil, fileChanged(rel)
-	}
-	return f, nil
+	return openCheckedLibraryFile(root, rel)
 }
 
 type courseFileReader struct {

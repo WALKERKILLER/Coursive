@@ -121,9 +121,13 @@ func validStudyID(v string) bool {
 	return len(v) > 0 && len(v) <= 100 && !strings.ContainsAny(v, "/\\\x00")
 }
 
+func isStudyDir(rel string) bool {
+	return strings.HasPrefix(rel, "courses/") || strings.HasPrefix(rel, "notebooks/")
+}
+
 // checkedStudyDir rejects symlinks, including those that remain inside the root.
 func checkedStudyDir(root *os.Root, rel string, create bool) error {
-	if !strings.HasPrefix(rel, "courses/") && !strings.HasPrefix(rel, "notebooks/") {
+	if !isStudyDir(rel) {
 		return ErrStudyInvalid
 	}
 	return checkedLibraryDir(root, rel, create)

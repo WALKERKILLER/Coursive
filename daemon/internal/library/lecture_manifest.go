@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"path"
 	"slices"
 	"strings"
 	"time"
@@ -108,7 +109,10 @@ func encodeLectureManifest(manifest any) ([]byte, error) {
 }
 
 func readLibraryManifest(ctx context.Context, root *os.Root, rel string, view any) ([]byte, error) {
-	f, err := courseFileOpen(root, rel)
+	if err := checkedLibraryDir(root, path.Dir(rel), false); err != nil {
+		return nil, err
+	}
+	f, err := openCheckedLibraryFile(root, rel)
 	if err != nil {
 		return nil, err
 	}
@@ -132,8 +136,12 @@ func readLibraryManifest(ctx context.Context, root *os.Root, rel string, view an
 }
 
 func readLectureManifestFields(ctx context.Context, root *os.Root, lec store.Lecture) (map[string]json.RawMessage, []byte, error) {
+	rel := lec.Dir + "/lecture.json"
+	if !isStudyDir(path.Dir(rel)) {
+		return nil, nil, ErrStudyInvalid
+	}
 	var fields map[string]json.RawMessage
-	raw, err := readLibraryManifest(ctx, root, lec.Dir+"/lecture.json", &fields)
+	raw, err := readLibraryManifest(ctx, root, rel, &fields)
 	if err != nil {
 		return nil, nil, err
 	}

@@ -14,7 +14,10 @@ import (
 
 func TestQuizMirrorSurvivesReindex(t *testing.T) {
 	ctx := context.Background()
-	root := t.TempDir()
+	root := filepath.Join(t.TempDir(), "Coursive [OS]")
+	if err := os.Mkdir(root, 0o700); err != nil {
+		t.Fatal(err)
+	}
 	st, err := store.Open(filepath.Join(root, "library.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -54,6 +57,42 @@ func TestQuizMirrorSurvivesReindex(t *testing.T) {
 	}
 	if _, err := os.Stat(l.Abs(quizFile(q.ID))); !os.IsNotExist(err) {
 		t.Fatal("mirror kept after delete")
+	}
+}
+
+func TestQuizReindexIgnoresSymlinkOutsideLibrary(t *testing.T) {
+	l, st := openLib(t)
+	ctx := t.Context()
+	quiz, err := l.SaveQuiz(ctx, store.Quiz{Title: "本地练习", Questions: []store.QuizQuestion{
+		{Stem: "1+1=?", Options: []store.QuizOption{{Text: "2"}, {Text: "3"}}, Answer: 0},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	foreign := quiz
+	foreign.ID = "outside"
+	document, err := json.Marshal(map[string]any{"quiz": foreign})
+	if err != nil {
+		t.Fatal(err)
+	}
+	outside := filepath.Join(t.TempDir(), "outside.json")
+	if err := os.WriteFile(outside, document, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, l.Abs(quizFile(foreign.ID))); err != nil {
+		t.Skipf("cannot create symlink for fixture: %v", err)
+	}
+	if _, err := st.DB.Exec(`DELETE FROM quizzes`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := l.Reindex(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.Quiz(ctx, quiz.ID); err != nil {
+		t.Fatalf("regular quiz did not survive rebuild: %v", err)
+	}
+	if _, err := st.Quiz(ctx, foreign.ID); !errors.Is(err, sql.ErrNoRows) {
+		t.Fatalf("quiz outside library was adopted: %v", err)
 	}
 }
 

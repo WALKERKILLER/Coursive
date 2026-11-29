@@ -190,8 +190,12 @@ func (l *Library) reindexLectureText(ctx context.Context) (int, error) {
 		if err := ctx.Err(); err != nil {
 			return count, err
 		}
+		rel := folder.Dir + "/lecture.json"
+		if !isStudyDir(path.Dir(rel)) {
+			continue
+		}
 		var meta lectureManifest
-		_, err := readLibraryManifest(ctx, root, folder.Dir+"/lecture.json", &meta)
+		_, err := readLibraryManifest(ctx, root, rel, &meta)
 		if err != nil || meta.ID != folder.ID || meta.CourseID != folder.CourseID {
 			continue
 		}
