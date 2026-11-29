@@ -3,12 +3,10 @@ package server
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"github.com/walkerkiller/coursive/daemon/internal/datasync"
 	"github.com/walkerkiller/coursive/daemon/internal/filecommit"
@@ -108,45 +106,6 @@ func (s *Server) folderPreview(_ http.ResponseWriter, r *http.Request) (any, err
 	}
 	v, e := s.Data.FolderPreview(r.Context(), in)
 	return v, dataErr(e)
-}
-
-func (s *Server) mergeFolderSessionMetadata() error {
-	if s.Data == nil || s.Data.Status().Kind != "folder" {
-		return nil
-	}
-	wanted := map[string]bool{}
-	for _, id := range s.Data.Status().CourseIDs {
-		wanted[id] = true
-	}
-	dest := filepath.Join(s.Data.Roots.Data, "agent", "sessions-meta.json")
-	meta, err := datasync.ReadFolderSessionMetadata(dest)
-	if err != nil {
-		if !errors.Is(err, os.ErrNotExist) {
-			return err
-		}
-		meta = map[string]map[string]any{}
-	}
-	paths, _ := filepath.Glob(filepath.Join(s.Data.Roots.Data, "agent", "course-sessions", "*.json"))
-	for _, p := range paths {
-		course := strings.TrimSuffix(filepath.Base(p), ".json")
-		if !wanted[course] {
-			continue
-		}
-		entries, err := datasync.ReadFolderSessionMetadata(p)
-		if err != nil {
-			return err
-		}
-		for id, v := range entries {
-			// A cache must not undo a local reassignment or claim an ordinary chat.
-			if old, exists := meta[id]; exists && old["course_id"] != course {
-				continue
-			}
-			if v["course_id"] == course {
-				meta[id] = v
-			}
-		}
-	}
-	return writeFolderIndex(dest, meta)
 }
 
 // Replace private indexes atomically so a failed write cannot leave truncated JSON.

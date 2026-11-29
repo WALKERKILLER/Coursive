@@ -21,7 +21,13 @@ import (
 
 func folderIntegratedServer(t *testing.T, exchange string) *Server {
 	t.Helper()
-	root, data := t.TempDir(), t.TempDir()
+	base := t.TempDir()
+	root, data := filepath.Join(base, "library[OS]"), filepath.Join(base, "data[OS]")
+	for _, dir := range []string{root, data} {
+		if err := os.Mkdir(dir, 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
 	st, err := store.Open(filepath.Join(root, "library.db"))
 	if err != nil {
 		t.Fatal(err)
@@ -234,6 +240,8 @@ func TestFolderImportReindexesFilesSessionsAndUserState(t *testing.T) {
 	a, b := folderIntegratedServer(t, exchange), folderIntegratedServer(t, exchange)
 	putFolderIntegration(t, a.Lib.Root, "courses/pilot/course.json", `{"id":"pilot","title":"Pilot"}`)
 	putFolderIntegration(t, a.Lib.Root, "courses/pilot/one/lecture.json", `{"id":"one","course_id":"pilot","title":"One"}`)
+	quiz := `{"quiz":{"id":"q1","course_id":"pilot","title":"Quiz"},"attempts":[]}`
+	putFolderIntegration(t, a.Lib.Root, "quizzes/q1.json", quiz)
 	putFolderIntegration(t, a.Data.Roots.Data, "agent/sessions-meta.json", `{"s1":{"kind":"course","course_id":"pilot"}}`)
 	session := "{\"type\":\"session\",\"id\":\"s1\"}\n"
 	putFolderIntegration(t, a.Data.Roots.Data, "agent/sessions/s1.jsonl", session)
@@ -275,6 +283,7 @@ func TestFolderImportReindexesFilesSessionsAndUserState(t *testing.T) {
 		t.Fatalf("metadata: %s", raw)
 	}
 	assertIntegrationBytes(t, b.Data.Roots.Data, "agent/sessions/s1.jsonl", session)
+	assertIntegrationBytes(t, b.Lib.Root, "quizzes/q1.json", quiz)
 }
 
 func TestFolderImportPrefersSyncedSlidesOverACachedRemoteListing(t *testing.T) {
@@ -465,7 +474,7 @@ func TestFolderNullPrivateIndexesReturnErrors(t *testing.T) {
 			case "sessions":
 				putFolderIntegration(t, s.Data.Roots.Data, "agent/sessions-meta.json", "null")
 				putFolderIntegration(t, s.Data.Roots.Data, "agent/course-sessions/pilot.json", `{"s1":{"kind":"course","course_id":"pilot"}}`)
-				if err := s.mergeFolderSessionMetadata(); err == nil {
+				if err := s.Data.MergeFolderSessionMetadata(); err == nil {
 					t.Fatal("null metadata accepted")
 				}
 			case "resolutions":
@@ -516,14 +525,21 @@ func TestFolderRestoreSelectedNoteKeepsBackupAndRejectsStalePreview(t *testing.T
 	}
 	assertIntegrationBytes(t, s.Lib.Root, target, "recovered")
 	assertIntegrationBytes(t, s.Lib.Root, recovery, "recovered")
-	backups, err := filepath.Glob(filepath.Join(s.Lib.Root, datasync.ConflictDir, "manual-*", "library", target))
-	if err != nil || len(backups) != 1 {
-		t.Fatal(backups, err)
+	conflicts := filepath.Join(s.Lib.Root, datasync.ConflictDir)
+	entries, err := os.ReadDir(conflicts)
+	if err != nil {
+		t.Fatal(err)
 	}
-	body, err := os.ReadFile(backups[0])
-	if err != nil || string(body) != "saved after preview" {
-		t.Fatal(string(body), err)
+	var backups []string
+	for _, entry := range entries {
+		if entry.IsDir() && strings.HasPrefix(entry.Name(), "manual-") {
+			backups = append(backups, entry.Name())
+		}
 	}
+	if len(backups) != 1 {
+		t.Fatalf("expected one manual backup: %v", backups)
+	}
+	assertIntegrationBytes(t, conflicts, filepath.Join(backups[0], "library", target), "saved after preview")
 }
 
 func TestFolderRestoreRefreshesInstalledFilesWhenAcknowledgementFails(t *testing.T) {

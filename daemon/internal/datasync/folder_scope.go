@@ -9,9 +9,12 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/walkerkiller/coursive/daemon/internal/filecommit"
 )
 
 var tutorEventName = regexp.MustCompile("^[0-9a-f]{64}\\.json$")
@@ -133,7 +136,7 @@ func (s *Service) folderExtras(ctx context.Context, ids []string, tracked map[st
 			}
 		}
 	}
-	quizzes, err := filepath.Glob(filepath.Join(s.Roots.Library, "quizzes", "*.json"))
+	quizzes, err := folderPaths(filepath.Join(s.Roots.Library, "quizzes"), ".json")
 	if err != nil {
 		return nil, err
 	}
@@ -241,7 +244,7 @@ func (s *Service) folderExtras(ctx context.Context, ids []string, tracked map[st
 // Invalid, unrelated headers are retained on disk and only block a round when
 // a selected/tracked file or an incoming destination actually depends on them.
 func (s *Service) folderSessionHeaders(ctx context.Context) (map[string]string, map[string]error, error) {
-	paths, err := filepath.Glob(filepath.Join(s.Roots.Data, "agent", "sessions", "*.jsonl"))
+	paths, err := folderPaths(filepath.Join(s.Roots.Data, "agent", "sessions"), ".jsonl")
 	if err != nil {
 		return nil, nil, err
 	}
@@ -258,6 +261,82 @@ func (s *Service) folderSessionHeaders(ctx context.Context) (map[string]string, 
 		}
 	}
 	return headers, invalid, nil
+}
+
+// The roots are user-selected paths. Treat their names literally.
+func folderPaths(dir, suffix string) ([]string, error) {
+	entries, err := os.ReadDir(dir)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var paths []string
+	for _, entry := range entries {
+		if strings.HasSuffix(entry.Name(), suffix) {
+			paths = append(paths, filepath.Join(dir, entry.Name()))
+		}
+	}
+	return paths, nil
+}
+
+// MergeFolderSessionMetadata projects the selected course caches into the
+// assistant's private index after folder sync materializes them.
+func (s *Service) MergeFolderSessionMetadata() error {
+	st := s.Status()
+	if st.Kind != "folder" {
+		return nil
+	}
+	wanted := map[string]bool{}
+	for _, id := range st.CourseIDs {
+		wanted[id] = true
+	}
+	agent := filepath.Join(s.Roots.Data, "agent")
+	dest := filepath.Join(agent, "sessions-meta.json")
+	meta, err := ReadFolderSessionMetadata(dest)
+	changed := errors.Is(err, os.ErrNotExist)
+	if changed {
+		meta = map[string]map[string]any{}
+	} else if err != nil {
+		return err
+	}
+	paths, err := folderPaths(filepath.Join(agent, "course-sessions"), ".json")
+	if err != nil {
+		return err
+	}
+	for _, p := range paths {
+		course := strings.TrimSuffix(filepath.Base(p), ".json")
+		if !wanted[course] {
+			continue
+		}
+		entries, err := ReadFolderSessionMetadata(p)
+		if err != nil {
+			return err
+		}
+		for id, v := range entries {
+			old, exists := meta[id]
+			// A cache must not undo a local reassignment or claim an ordinary chat.
+			if v["course_id"] != course || (exists && old["course_id"] != course) {
+				continue
+			}
+			if !exists || !reflect.DeepEqual(old, v) {
+				meta[id] = v
+				changed = true
+			}
+		}
+	}
+	if !changed {
+		return nil
+	}
+	b, err := json.Marshal(meta)
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(agent, 0700); err != nil {
+		return err
+	}
+	return filecommit.WriteFile(dest, b, 0600)
 }
 
 func safeWorkingPath(abs, root string) error {

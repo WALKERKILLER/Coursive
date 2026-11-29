@@ -27,8 +27,7 @@ func TestFolderSessionCacheCannotUndoLocalReassignment(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "old.json"), []byte(`{"moved":{"course_id":"old"},"ordinary":{"course_id":"old"},"received":{"course_id":"old","kind":"course"}}`), 0600); err != nil {
 		t.Fatal(err)
 	}
-	s := &Server{Data: sync}
-	if err := s.mergeFolderSessionMetadata(); err != nil {
+	if err := sync.MergeFolderSessionMetadata(); err != nil {
 		t.Fatal(err)
 	}
 	b, err := os.ReadFile(global)
@@ -41,5 +40,19 @@ func TestFolderSessionCacheCannotUndoLocalReassignment(t *testing.T) {
 	}
 	if meta["moved"]["course_id"] != "new" || meta["ordinary"]["kind"] != "chat" || meta["ordinary"]["course_id"] != "" || meta["received"]["course_id"] != "old" {
 		t.Fatalf("wrong merged metadata: %s", b)
+	}
+	before, err := os.Stat(global)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := sync.MergeFolderSessionMetadata(); err != nil {
+		t.Fatal(err)
+	}
+	after, err := os.Stat(global)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !os.SameFile(before, after) {
+		t.Fatal("an unchanged course cache replaced the assistant's metadata file")
 	}
 }

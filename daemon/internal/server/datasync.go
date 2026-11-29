@@ -78,7 +78,7 @@ func (s *Server) DataArrived(ctx context.Context, scope datasync.RefreshScope) d
 		}
 	}
 	if scope.Assistant {
-		if err := s.mergeFolderSessionMetadata(); err != nil {
+		if err := s.Data.MergeFolderSessionMetadata(); err != nil {
 			slog.Warn("merge folder conversation metadata", "err", err)
 			failed.Assistant = true
 		} else if s.Agent != nil {

@@ -178,7 +178,7 @@ func TestFolderCourseRecordsRoundTrip(t *testing.T) {
 }
 
 func TestFolderScanFailureDoesNotPublishDeletion(t *testing.T) {
-	for _, blockedKind := range []string{"directory", "file"} {
+	for _, blockedKind := range []string{"notes directory", "note file", "quizzes directory", "sessions directory"} {
 		t.Run(blockedKind, func(t *testing.T) {
 			remote := t.TempDir()
 			a, ar := folderFixture(t)
@@ -195,15 +195,25 @@ func TestFolderScanFailureDoesNotPublishDeletion(t *testing.T) {
 				t.Fatal(err)
 			}
 			blocked := filepath.Join(ar, "courses/pilot/notes")
-			if blockedKind == "file" {
+			switch blockedKind {
+			case "note file":
 				blocked = filepath.Join(blocked, "note.md")
 				writeFolderTest(t, ar, "courses/pilot/notes/note.md", "new size forces rehash")
+			case "quizzes directory":
+				blocked = filepath.Join(ar, "quizzes")
+			case "sessions directory":
+				blocked = filepath.Join(a.Roots.Data, "agent", "sessions")
+			}
+			if blockedKind != "note file" {
+				if err := os.MkdirAll(blocked, 0700); err != nil {
+					t.Fatal(err)
+				}
 			}
 			if err := os.Chmod(blocked, 0000); err != nil {
 				t.Fatal(err)
 			}
 			t.Cleanup(func() { os.Chmod(blocked, 0700) })
-			if blockedKind == "directory" {
+			if blockedKind != "note file" {
 				if _, err := os.ReadDir(blocked); err == nil {
 					t.Skip("filesystem/user does not enforce directory read permissions")
 				}
