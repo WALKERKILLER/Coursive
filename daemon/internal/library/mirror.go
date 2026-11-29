@@ -1,6 +1,7 @@
 package library
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -33,11 +34,12 @@ import (
 const journalDir = ".mirror-journal"
 
 type journalEntry struct {
-	Path    string `json:"path"` // library-relative, slash separated
-	Existed bool   `json:"existed"`
-	Old     []byte `json:"old,omitempty"`
-	MoveTo  string `json:"move_to,omitempty"`
-	Rooted  bool   `json:"rooted,omitempty"`
+	Path      string  `json:"path"` // library-relative, slash separated
+	Existed   bool    `json:"existed"`
+	Old       []byte  `json:"old,omitempty"`
+	MoveTo    string  `json:"move_to,omitempty"`
+	Rooted    bool    `json:"rooted,omitempty"`
+	AfterHash *string `json:"after_hash,omitempty"` // nil for older journals, empty for a removed file
 }
 
 type journal struct {
@@ -110,10 +112,26 @@ func (m *mirrorTx) move(root *os.Root, from, to string) error {
 }
 
 func (m *mirrorTx) replaceRooted(root *os.Root, rel string, before, after []byte) error {
-	if err := m.record(journalEntry{Path: rel, Existed: before != nil, Old: before, Rooted: true}); err != nil {
+	hash := materialHash(after)
+	if err := m.record(journalEntry{Path: rel, Existed: before != nil, Old: before, Rooted: true, AfterHash: &hash}); err != nil {
 		return err
 	}
 	return filecommit.PrivateBytes(root, rel, after)
+}
+
+// A missing file has a nil image. An existing empty file has a non-nil image.
+func mirrorFileBytes(root *os.Root, rel string) ([]byte, error) {
+	info, err := root.Lstat(rel)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() {
+		return nil, fmt.Errorf("%w: expected a regular file at %q", ErrStudyConflict, rel)
+	}
+	return root.ReadFile(rel)
 }
 
 func (m *mirrorTx) change(path string, b []byte, remove bool) (func(), error) {
@@ -209,6 +227,22 @@ func (l *Library) restoreEntry(e journalEntry) error {
 				return after
 			}
 			return fmt.Errorf("%w: ambiguous move %q to %q", ErrStudyConflict, e.Path, e.MoveTo)
+		}
+		if e.AfterHash != nil {
+			current, err := mirrorFileBytes(root, e.Path)
+			if err != nil {
+				return err
+			}
+			if (current != nil) == e.Existed && bytes.Equal(current, e.Old) {
+				return nil // change never published, or already restored
+			}
+			hash := ""
+			if current != nil {
+				hash = materialHash(current)
+			}
+			if hash != *e.AfterHash {
+				return fmt.Errorf("%w: independently changed file %q", ErrStudyConflict, e.Path)
+			}
 		}
 		if e.Existed {
 			return filecommit.PrivateBytes(root, e.Path, e.Old)

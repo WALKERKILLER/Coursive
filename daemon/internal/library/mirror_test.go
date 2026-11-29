@@ -196,3 +196,77 @@ func TestRootedRollbackAfterPartialLink(t *testing.T) {
 		t.Fatal("duplicate link survived", err)
 	}
 }
+
+func TestRootedRollbackKeepsAnIndependentEdit(t *testing.T) {
+	l, st := openLib(t)
+	root, err := os.OpenRoot(l.Root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	const rel = "courses/source.md"
+	if err := root.WriteFile(rel, []byte("original"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	m := l.beginMirror()
+	if err := m.replaceRooted(root, rel, []byte("original"), []byte("uncommitted")); err != nil {
+		t.Fatal(err)
+	}
+	if err := root.WriteFile(rel, []byte("peer edit"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Open(l.Root, st); err != nil {
+		t.Fatal(err)
+	}
+	got, err := root.ReadFile(rel)
+	if err != nil || string(got) != "peer edit" {
+		t.Fatalf("recovery replaced peer text: %q, %v", got, err)
+	}
+	if _, err := root.Stat(journalDir + "/" + m.token() + ".conflict"); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestRootedRecoveryReadsEarlierJournalAndDistinguishesEmptyFiles(t *testing.T) {
+	l, _ := openLib(t)
+	root, err := os.OpenRoot(l.Root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	const rel = "courses/empty.md"
+	if err := root.WriteFile(rel, nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	// Pre-fingerprint journals can contain an empty pre-image with no Old field.
+	old := l.beginMirror()
+	if err := old.record(journalEntry{Path: rel, Existed: true, Rooted: true}); err != nil {
+		t.Fatal(err)
+	}
+	if err := root.WriteFile(rel, []byte("interrupted"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := l.recoverMirrors(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	empty, err := root.ReadFile(rel)
+	if err != nil || len(empty) != 0 {
+		t.Fatalf("lost empty file: %q %v", empty, err)
+	}
+	m := l.beginMirror()
+	if err := m.replaceRooted(root, rel, empty, []byte("draft")); err != nil {
+		t.Fatal(err)
+	}
+	if err := root.Remove(rel); err != nil {
+		t.Fatal(err)
+	}
+	if err := l.recoverMirrors(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := root.Stat(rel); !os.IsNotExist(err) {
+		t.Fatalf("recreated independently deleted file: %v", err)
+	}
+	if _, err := root.Stat(journalDir + "/" + m.token() + ".conflict"); err != nil {
+		t.Fatal(err)
+	}
+}
