@@ -262,8 +262,7 @@ export class Bot {
 					publish = false;
 					throw e;
 				}
-				const syncBusy = p.op?.type === "course_files" && e?.status === 409 && e.message === "资料正在同步，请稍后重试";
-				if (p.state === "pending" && !syncBusy) p.state = "failed";
+				if (p.state === "pending") p.state = "failed";
 				p.result = { ...(hasReceipt ? p.result : {}), error: String(e?.message ?? e) };
 				throw e;
 			} finally {

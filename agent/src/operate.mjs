@@ -264,7 +264,9 @@ export async function runOp(op, deps, proposal) {
 			try {
 				return await deps.api("POST", `/api/material-file-batches/${enc(op.id)}/${action}`, {});
 			} catch (e) {
-				if (e instanceof Error && (!e.status || e.status >= 500)) e.keepPending = true;
+				if (e instanceof Error && (!e.status || e.status >= 500 || (e.status === 409 && e.retryable === true))) {
+					e.keepPending = true;
+				}
 				throw e;
 			}
 		}

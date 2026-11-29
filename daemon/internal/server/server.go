@@ -464,13 +464,19 @@ type apiError struct {
 
 func (e apiError) Error() string { return e.Msg }
 
+type retryableAPIError struct{ apiError }
+
 func badRequest(msg string) error { return apiError{http.StatusBadRequest, msg} }
 
 func writeErr(w http.ResponseWriter, err error) {
 	code := http.StatusInternalServerError
 	var ae apiError
+	var retry retryableAPIError
 	var se *sources.Error
 	switch {
+	case errors.As(err, &retry):
+		writeJSON(w, retry.Code, map[string]any{"error": retry.Msg, "retryable": true})
+		return
 	case errors.As(err, &ae):
 		code = ae.Code
 	case errors.As(err, &se):

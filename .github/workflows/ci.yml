@@ -156,8 +156,8 @@ jobs:
           cache-dependency-path: agent/package-lock.json
       - run: npm ci
         working-directory: agent
-      - name: Assistant indexes survive Go and Node interleaving
-        run: go test -race -count=1 ./internal/server -run '^TestNode(AndFolderSyncPreserveBothSessionEdits|TaskIndexRejectsStaleEditsAndAdmissionsAfterBackupRestore)$'
+      - name: Assistant writes and retries across Go and Node
+        run: go test -race -count=1 ./internal/server -run '^TestNode(AndFolderSyncPreserveBothSessionEdits|TaskIndexRejectsStaleEditsAndAdmissionsAfterBackupRestore|CourseFileCardDistinguishesSyncBusyFromPermanentConflict)$'
         working-directory: daemon
       - run: go build -o "$RUNNER_TEMP/coursive-daemon" ./cmd/coursive-daemon
         working-directory: daemon

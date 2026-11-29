@@ -12,7 +12,7 @@ import (
 
 func courseFileError(err error) error {
 	if errors.Is(err, datasync.ErrBusy) {
-		return apiError{http.StatusConflict, "资料正在同步，请稍后重试"}
+		return retryableAPIError{apiError{http.StatusConflict, "资料正在同步，请稍后重试"}}
 	}
 	if errors.Is(err, sql.ErrNoRows) {
 		return apiError{http.StatusNotFound, "找不到课程或资料"}

@@ -16,7 +16,12 @@ async function request(method, path, body, headers) {
 	} catch {
 		data = text;
 	}
-	if (!res.ok) throw Object.assign(new Error(data?.error ?? `daemon ${method} ${path}: HTTP ${res.status}`), { status:res.status });
+	if (!res.ok) {
+		throw Object.assign(new Error(data?.error ?? `daemon ${method} ${path}: HTTP ${res.status}`), {
+			status: res.status,
+			retryable: data?.retryable === true,
+		});
+	}
 	return data;
 }
 
