@@ -383,6 +383,7 @@ func (s *Service) configureFolder(ctx context.Context, in Settings) (Status, err
 		return Status{}, err
 	}
 	s.mu.Lock()
+	c.PendingLibraryRoot, c.PendingAssistant = s.cfg.PendingLibraryRoot, s.cfg.PendingAssistant
 	s.cfg = c
 	s.pass = pass
 	s.saveLocked()
@@ -793,8 +794,7 @@ func (s *Service) syncFolder(ctx context.Context) (Result, error) {
 		}
 	}
 	sort.Strings(keys)
-	changed := false
-	dataChanged := false
+	var libraryChanged, dataChanged bool
 	next := map[string]folderEntry{}
 
 	currentHash := func(p string) (string, error) {
@@ -906,9 +906,10 @@ func (s *Service) syncFolder(ctx context.Context) (Result, error) {
 					result.Downloaded++
 					result.Bytes += v.Size
 				}
-				changed = true
 				if folderPrivateData(p) {
 					dataChanged = true
+				} else {
+					libraryChanged = true
 				}
 			}
 			next[p] = v
@@ -920,10 +921,12 @@ func (s *Service) syncFolder(ctx context.Context) (Result, error) {
 	} else {
 		e = apply()
 	}
-	if changed && checkRoots() == nil {
+	changed := libraryChanged || dataChanged
+	var failed RefreshScope
+	if checkRoots() == nil {
 		// Even a partial apply must refresh the index; cancellation must not hide
 		// already installed files. The original error still reaches the caller.
-		s.changed(ctx, true, dataChanged)
+		failed = s.RefreshFiles(ctx, RefreshScope{Library: libraryChanged, Assistant: dataChanged})
 	}
 	if e != nil {
 		result.Partial = changed
@@ -932,6 +935,10 @@ func (s *Service) syncFolder(ctx context.Context) (Result, error) {
 	if err := checkReady(); err != nil {
 		result.Partial = changed
 		return result, err
+	}
+	if failed.Library {
+		// Course state can only be merged after lecture identities are indexed.
+		return result, nil
 	}
 
 	if s.MergeCourseState != nil {
@@ -942,7 +949,7 @@ func (s *Service) syncFolder(ctx context.Context) (Result, error) {
 					return result, e
 				}
 				if did {
-					s.changed(ctx, true, false)
+					s.RefreshFiles(ctx, RefreshScope{Library: true})
 				}
 			}
 		}

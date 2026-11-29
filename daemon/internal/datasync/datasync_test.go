@@ -50,13 +50,14 @@ func newDevice(t *testing.T) *device {
 		App:    "test",
 		Seal:   func(s string) (string, error) { return "sealed:" + s, nil },
 		Unseal: func(s string) (string, error) { return strings.TrimPrefix(s, "sealed:"), nil },
-		Changed: func(_ context.Context, lib, data bool) {
-			if lib {
+		Changed: func(_ context.Context, scope RefreshScope) RefreshScope {
+			if scope.Library {
 				d.changedLib++
 			}
-			if data {
+			if scope.Assistant {
 				d.changedData++
 			}
+			return RefreshScope{}
 		},
 	}
 	os.MkdirAll(d.Roots.Library, 0o755)
@@ -155,14 +156,15 @@ func TestWebDAVRefreshesLocallyMergedLogEvenWhenUploadIsCanceled(t *testing.T) {
 			}
 			const want = before + "{\"id\":\"local\"}\n{\"id\":\"peer\"}\n"
 			refreshes := 0
-			b.Changed = func(ctx context.Context, library, data bool) {
+			b.Changed = func(ctx context.Context, scope RefreshScope) RefreshScope {
 				refreshes++
-				if ctx.Err() != nil || library || !data || b.read(file) != want {
-					t.Errorf("refresh saw the wrong change: library=%t data=%t err=%v body=%q", library, data, ctx.Err(), b.read(file))
+				if ctx.Err() != nil || scope.Library || !scope.Assistant || b.read(file) != want {
+					t.Errorf("refresh saw the wrong change: scope=%+v err=%v body=%q", scope, ctx.Err(), b.read(file))
 				}
 				if _, ok := ctx.Deadline(); !ok {
 					t.Error("refresh has no deadline")
 				}
+				return RefreshScope{}
 			}
 			if _, err := b.Sync(ctx); (canceled && !errors.Is(err, context.Canceled)) || (!canceled && err != nil) {
 				t.Fatalf("sync error = %v", err)
@@ -171,6 +173,46 @@ func TestWebDAVRefreshesLocallyMergedLogEvenWhenUploadIsCanceled(t *testing.T) {
 				t.Fatalf("local merge = %q, refresh count = %d", b.read(file), refreshes)
 			}
 		})
+	}
+}
+
+func TestRefreshRetryOnlyReopensTheFailedScope(t *testing.T) {
+	d := newDevice(t)
+	all := RefreshScope{Library: true, Assistant: true}
+	want := RefreshScope{Library: true}
+	d.Changed = func(_ context.Context, scope RefreshScope) RefreshScope {
+		if scope != all {
+			t.Fatalf("initial refresh = %+v", scope)
+		}
+		return want
+	}
+	if failed := d.RefreshFiles(t.Context(), all); failed != want {
+		t.Fatalf("failed scopes = %+v, want %+v", failed, want)
+	}
+	d.Disconnect()
+	other := &Service{Roots: Roots{Library: t.TempDir(), Data: d.Roots.Data}}
+	other.Changed = func(_ context.Context, scope RefreshScope) RefreshScope {
+		t.Fatalf("pending refresh targeted a different library: %+v", scope)
+		return RefreshScope{}
+	}
+	other.RefreshFiles(t.Context(), RefreshScope{})
+	resumed := &device{Service: &Service{Roots: d.Roots, Seal: d.Seal, Unseal: d.Unseal}}
+	connect(t, resumed, davServer(t).URL, false)
+	calls := 0
+	resumed.Changed = func(_ context.Context, scope RefreshScope) RefreshScope {
+		calls++
+		if scope != want {
+			t.Fatalf("retry reloaded an unaffected reader: %+v", scope)
+		}
+		return RefreshScope{}
+	}
+	for range 2 {
+		if r := resumed.sync(t); r.Downloaded+r.Uploaded+r.Deleted != 0 || r.Partial || len(r.Errors) != 0 {
+			t.Fatalf("refresh changed a transfer-free WebDAV round: %+v", r)
+		}
+	}
+	if calls != 1 {
+		t.Fatalf("expected one retry across independent service instances, got %d", calls)
 	}
 }
 

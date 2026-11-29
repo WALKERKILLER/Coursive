@@ -64,25 +64,28 @@ func (s *Server) MergeUserState(ctx context.Context, b []byte) (bool, error) {
 }
 
 // DataArrived refreshes what reads files that came from another device.
-func (s *Server) DataArrived(ctx context.Context, library, data bool) {
-	if library {
+func (s *Server) DataArrived(ctx context.Context, scope datasync.RefreshScope) datasync.RefreshScope {
+	var failed datasync.RefreshScope
+	if scope.Library {
 		if _, err := s.Lib.Reindex(ctx); err != nil {
 			slog.Warn("reindex after sync", "err", err)
-		}
-		// The events the pages already reload on.
-		for _, kind := range []string{"courses_changed", "lecture_changed", "notes_changed", "schedule_changed",
-			"activity_changed", "quizzes_changed"} {
-			s.Bus.Publish(kind, map[string]string{"reason": "sync"})
+			failed.Library = true
+		} else {
+			for _, kind := range []string{"courses_changed", "lecture_changed", "notes_changed", "schedule_changed",
+				"activity_changed", "quizzes_changed"} {
+				s.Bus.Publish(kind, map[string]string{"reason": "sync"})
+			}
 		}
 	}
-	if data {
+	if scope.Assistant {
 		if err := s.mergeFolderSessionMetadata(); err != nil {
 			slog.Warn("merge folder conversation metadata", "err", err)
+			failed.Assistant = true
+		} else if s.Agent != nil {
+			s.Agent.Restart("") // the assistant reads its sessions and tasks at start
 		}
 	}
-	if data && s.Agent != nil {
-		s.Agent.Restart("") // the assistant reads its sessions and tasks at start
-	}
+	return failed
 }
 
 func (s *Server) dataExport(w http.ResponseWriter, r *http.Request) {

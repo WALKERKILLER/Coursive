@@ -41,8 +41,8 @@ type Service struct {
 	// State and MergeState carry the personal state kept in the index.
 	State      func(ctx context.Context) ([]byte, error)
 	MergeState func(ctx context.Context, b []byte) (bool, error)
-	// Changed runs after files arrived from elsewhere.
-	Changed          func(ctx context.Context, library, data bool)
+	// Changed refreshes requested readers and returns the scopes that still need work.
+	Changed          func(context.Context, RefreshScope) RefreshScope
 	Publish          func(kind string, data any)
 	Seal             func(string) (string, error)
 	Unseal           func(string) (string, error)
@@ -58,6 +58,12 @@ type Service struct {
 	progress  *Progress
 	timer     *time.Timer
 	runMu     operationGate // one sync or restore at a time
+	refreshMu sync.Mutex    // serialize refresh with manual conflict application
+}
+
+type RefreshScope struct {
+	Library   bool
+	Assistant bool
 }
 
 // A confirmed operation can wait for its turn. Periodic sync only takes an
@@ -122,21 +128,23 @@ func (s *Service) WaitForLibraryWrite(ctx context.Context, write func() error) e
 }
 
 type config struct {
-	Kind        string           `json:"kind,omitempty"`
-	LocalFolder string           `json:"local_folder,omitempty"`
-	CourseIDs   []string         `json:"course_ids,omitempty"`
-	BridgeURL   string           `json:"bridge_url,omitempty"`
-	BridgeToken string           `json:"bridge_token_sealed,omitempty"`
-	URL         string           `json:"url,omitempty"`
-	User        string           `json:"user,omitempty"`
-	Pass        string           `json:"pass_sealed,omitempty"`
-	Folder      string           `json:"folder,omitempty"`
-	Auto        bool             `json:"auto"`
-	Media       bool             `json:"media"`
-	DeviceID    string           `json:"device_id,omitempty"`
-	Base        map[string]Entry `json:"base,omitempty"` // what both sides last agreed on
-	StateHash   string           `json:"state_hash,omitempty"`
-	Last        *Result          `json:"last,omitempty"`
+	Kind               string           `json:"kind,omitempty"`
+	LocalFolder        string           `json:"local_folder,omitempty"`
+	CourseIDs          []string         `json:"course_ids,omitempty"`
+	BridgeURL          string           `json:"bridge_url,omitempty"`
+	BridgeToken        string           `json:"bridge_token_sealed,omitempty"`
+	URL                string           `json:"url,omitempty"`
+	User               string           `json:"user,omitempty"`
+	Pass               string           `json:"pass_sealed,omitempty"`
+	Folder             string           `json:"folder,omitempty"`
+	Auto               bool             `json:"auto"`
+	Media              bool             `json:"media"`
+	DeviceID           string           `json:"device_id,omitempty"`
+	Base               map[string]Entry `json:"base,omitempty"` // what both sides last agreed on
+	StateHash          string           `json:"state_hash,omitempty"`
+	Last               *Result          `json:"last,omitempty"`
+	PendingLibraryRoot string           `json:"pending_library_refresh,omitempty"`
+	PendingAssistant   bool             `json:"pending_assistant_refresh,omitempty"`
 }
 
 // Settings are the user-editable part of the sync configuration.
@@ -171,7 +179,7 @@ type Result struct {
 	ConflictDir string   `json:"conflict_dir,omitempty"`
 	Errors      []string `json:"errors,omitempty"`
 	Error       string   `json:"error,omitempty"`
-	Partial     bool     `json:"partial,omitempty"` // stopped early; the next run continues
+	Partial     bool     `json:"partial,omitempty"` // transfer or local refresh remains incomplete
 }
 
 type Status struct {
@@ -246,13 +254,52 @@ func (s *Service) publish(kind string, data any) {
 	}
 }
 
-func (s *Service) changed(ctx context.Context, library, data bool) {
-	if (library || data) && s.Changed != nil {
-		// Already installed files still need to be visible after cancellation.
-		refresh, cancel := context.WithTimeout(context.WithoutCancel(ctx), receivedRefreshTimeout)
-		defer cancel()
-		s.Changed(refresh, library, data)
+func (s *Service) pendingRefreshLocked() RefreshScope {
+	return RefreshScope{
+		Library:   s.cfg.PendingLibraryRoot == filepath.Clean(s.Roots.Library),
+		Assistant: s.cfg.PendingAssistant,
 	}
+}
+
+// RefreshFiles refreshes installed files and retries failed local work.
+func (s *Service) RefreshFiles(ctx context.Context, arrived RefreshScope) RefreshScope {
+	if s.Changed == nil {
+		return RefreshScope{}
+	}
+	s.refreshMu.Lock()
+	defer s.refreshMu.Unlock()
+	s.mu.Lock()
+	s.loadLocked()
+	pending := s.pendingRefreshLocked()
+	s.mu.Unlock()
+	scope := RefreshScope{
+		Library:   pending.Library || arrived.Library,
+		Assistant: pending.Assistant || arrived.Assistant,
+	}
+	if scope == (RefreshScope{}) {
+		return scope
+	}
+	checkRoots, err := s.Roots.retainIdentity()
+	if err != nil {
+		return scope
+	}
+	// Already installed files still need to be visible after cancellation.
+	refresh, cancel := context.WithTimeout(context.WithoutCancel(ctx), receivedRefreshTimeout)
+	defer cancel()
+	failed := s.Changed(refresh, scope)
+	if failed == pending || checkRoots() != nil {
+		return failed
+	}
+	s.mu.Lock()
+	if failed.Library {
+		s.cfg.PendingLibraryRoot = filepath.Clean(s.Roots.Library)
+	} else if pending.Library {
+		s.cfg.PendingLibraryRoot = ""
+	}
+	s.cfg.PendingAssistant = failed.Assistant
+	s.saveLocked()
+	s.mu.Unlock()
+	return failed
 }
 
 // deviceName labels this device in the remote manifest and in backups;
@@ -408,7 +455,10 @@ func (s *Service) SetAuto(auto bool) Status {
 func (s *Service) Disconnect() {
 	s.mu.Lock()
 	s.loadLocked()
-	s.cfg = config{DeviceID: s.cfg.DeviceID, Folder: "Coursive"}
+	s.cfg = config{
+		DeviceID: s.cfg.DeviceID, Folder: "Coursive", PendingLibraryRoot: s.cfg.PendingLibraryRoot,
+		PendingAssistant: s.cfg.PendingAssistant,
+	}
 	s.pass = ""
 	s.saveLocked()
 	s.mu.Unlock()

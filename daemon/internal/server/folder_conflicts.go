@@ -210,9 +210,14 @@ func (s *Server) folderConflict(_ http.ResponseWriter, r *http.Request) (any, er
 	// The working file is installed even if recording its acknowledgement fails.
 	// Refresh it after releasing the library lock, including on client disconnect.
 	if restored {
-		refreshCtx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 30*time.Second)
-		s.DataArrived(refreshCtx, true, dataChanged)
-		cancel()
+		scope := datasync.RefreshScope{Library: true, Assistant: dataChanged}
+		if s.Data != nil && s.Data.Changed != nil {
+			s.Data.RefreshFiles(r.Context(), scope)
+		} else {
+			refreshCtx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 30*time.Second)
+			s.DataArrived(refreshCtx, scope)
+			cancel()
+		}
 		if s.Data != nil {
 			s.Data.Soon(s.Ctx)
 		}

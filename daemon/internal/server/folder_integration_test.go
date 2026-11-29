@@ -89,6 +89,58 @@ func TestPartialRestoreIndexesCompletedNotes(t *testing.T) {
 	}
 }
 
+func TestFolderSyncRetriesFailedIndexWithoutDownloadingAgain(t *testing.T) {
+	exchange := t.TempDir()
+	a, b := folderIntegratedServer(t, exchange), folderIntegratedServer(t, exchange)
+	putFolderIntegration(t, a.Lib.Root, "courses/pilot/course.json", `{"id":"pilot","title":"Pilot"}`)
+	putFolderIntegration(t, a.Lib.Root, "courses/pilot/one/lecture.json", `{"id":"one","course_id":"pilot","title":"One"}`)
+	if _, err := a.Lib.Reindex(a.Ctx); err != nil {
+		t.Fatal(err)
+	}
+	note, err := a.Lib.SaveNote(a.Ctx, store.Note{ID: "retry", LectureID: "one", Title: "Review", Body: "Keep this note"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b.St.DB.Exec(`CREATE TRIGGER block_note_reindex BEFORE INSERT ON notes
+		WHEN NEW.id='retry' BEGIN SELECT RAISE(FAIL,'temporary index failure'); END;`); err != nil {
+		t.Fatal(err)
+	}
+	events, unsubscribe := b.Bus.Subscribe()
+	defer unsubscribe()
+	syncIntegrated(t, a)
+	first, err := b.Data.Sync(b.Ctx)
+	if err != nil || first.Downloaded == 0 {
+		t.Fatalf("file transfer failed: %+v, %v", first, err)
+	}
+	if raw, err := os.ReadFile(b.Lib.Abs(note.Path)); err != nil || !strings.Contains(string(raw), note.Body) {
+		t.Fatalf("expected downloaded Markdown before index retry: %q, %v", raw, err)
+	}
+	if len(first.Errors) == 0 || len(events) != 0 {
+		t.Errorf("unsuccessful refresh was reported as complete: %+v, events=%d", first, len(events))
+	}
+	if _, err := b.St.DB.Exec("DROP TRIGGER block_note_reindex"); err != nil {
+		t.Fatal(err)
+	}
+	b.Data = &datasync.Service{Roots: b.Data.Roots, ApplyFiles: b.Lib.ApplySyncFiles, CourseState: b.CourseState, MergeCourseState: b.MergeCourseState, Changed: b.DataArrived}
+	retry, err := b.Data.Sync(b.Ctx)
+	if err != nil || retry.Downloaded+retry.Deleted != 0 || len(retry.Errors) != 0 {
+		t.Fatalf("retry transferred bytes or retained a failure: %+v, %v", retry, err)
+	}
+	if got, err := b.St.Note(b.Ctx, note.ID); err != nil || got.Body != note.Body {
+		t.Fatalf("unchanged sync did not retry the index: %+v, %v", got, err)
+	}
+	if len(events) == 0 {
+		t.Fatal("successful retry did not publish page refresh events")
+	}
+	for len(events) > 0 {
+		<-events
+	}
+	syncIntegrated(t, b)
+	if len(events) != 0 {
+		t.Fatalf("successful projection ran again on idle sync: %d events", len(events))
+	}
+}
+
 func assertIntegrationBytes(t *testing.T, root, rel, want string) {
 	t.Helper()
 	b, err := os.ReadFile(filepath.Join(root, rel))

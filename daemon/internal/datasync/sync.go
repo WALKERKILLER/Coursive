@@ -167,6 +167,10 @@ func (s *Service) Sync(ctx context.Context) (Result, error) {
 	}
 	s.mu.Lock()
 	s.running, s.progress = false, nil
+	if s.pendingRefreshLocked() != (RefreshScope{}) {
+		res.Errors = append(res.Errors, "已接收的资料或会话尚未刷新，下一次同步会重试")
+		res.Partial = true
+	}
 	s.cfg.Last = &res
 	// Do not recreate a private root that disappeared during the round.
 	if checkRoots() == nil {
@@ -209,8 +213,8 @@ func (s *Service) syncOnce(ctx context.Context, checkRoots func() error) (Result
 	stateHash, remoteDirty, libChanged, err := s.syncState(ctx, c, &remote, cfg.StateHash)
 	dataChanged := false
 	defer func() {
-		if (libChanged || dataChanged) && checkRoots() == nil {
-			s.changed(ctx, libChanged, dataChanged)
+		if checkRoots() == nil {
+			s.RefreshFiles(ctx, RefreshScope{Library: libChanged, Assistant: dataChanged})
 		}
 	}()
 	if err != nil {

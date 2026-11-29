@@ -345,8 +345,8 @@ func (s *Service) Restore(ctx context.Context, id, mode string) (RestoreResult, 
 	}
 	defer zr.Close()
 	defer func() {
-		if (res.Library || res.Data) && checkRoots() == nil {
-			s.changed(ctx, res.Library, res.Data)
+		if checkRoots() == nil {
+			s.RefreshFiles(ctx, RefreshScope{Library: res.Library, Assistant: res.Data})
 		}
 	}()
 	conflicts := filepath.Join(s.Roots.Library, ConflictDir, time.Now().Format("2006-01-02_150405")+"-restore")
