@@ -110,6 +110,69 @@ func TestReindexAdoptsCopiedLectures(t *testing.T) {
 	}
 }
 
+func TestReindexDoesNotAttachOldRemoteURLToARetimedSlide(t *testing.T) {
+	l, _ := reviewFixture(t)
+	ctx := t.Context()
+	lec, err := l.Store.Lecture(ctx, "one")
+	if err != nil {
+		t.Fatal(err)
+	}
+	initial := []SlideDownload{
+		{Name: "old.jpg", TSec: 2, RemoteURL: "https://example.test/old-time"},
+		{Name: "still-remote.jpg", TSec: 5, RemoteURL: "https://example.test/keep"},
+		{Name: "older-canvas-source.jpg", TSec: 7},
+	}
+	if err := l.DownloadSlides(ctx, lec.ID, initial, func(targets []SlideDownloadTarget) error {
+		for _, target := range targets {
+			if err := os.WriteFile(target.Destination, []byte("old local frame"), 0600); err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	dir := lec.Dir + "/slides"
+	if err := os.WriteFile(l.Abs(dir+"/retimed.jpg"), []byte("new local frame"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	index := l.Abs(dir + "/index.json")
+	retimedSec, missingSec := int64(13), int64(5)
+	frame, missing := slideInventoryItem{Idx: 1, TSec: &retimedSec, File: "retimed.jpg", IsKey: true},
+		slideInventoryItem{Idx: 2, TSec: &missingSec, File: "missing.jpg"}
+	if err := writeJSON(index, slideInventory{LectureID: lec.ID, Items: []slideInventoryItem{frame, missing}}); err != nil {
+		t.Fatal(err)
+	}
+	want := []store.Slide{
+		{Idx: 1, TSec: 13, IsKey: true, Path: dir + "/retimed.jpg"},
+		{Idx: 2, TSec: 5, RemoteURL: initial[1].RemoteURL},
+	}
+	check := func() {
+		t.Helper()
+		if _, err := l.Reindex(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := l.Store.Slides(ctx, lec.ID); err != nil || !slices.Equal(got, want) {
+			t.Fatalf("slide index after reindex = %+v, %v", got, err)
+		}
+	}
+	check()
+	check()
+	if _, err := os.Stat(l.Abs(dir + "/older-canvas-source.jpg")); err != nil {
+		t.Fatalf("reindex removed a frame that might still be referenced: %v", err)
+	}
+	frame.File = "old.jpg"
+	if err := writeJSON(index, slideInventory{LectureID: lec.ID, Items: []slideInventoryItem{frame, frame}}); err != nil {
+		t.Fatal(err)
+	}
+	check()
+	frame.TSec = nil
+	if err := writeJSON(index, slideInventory{LectureID: lec.ID, Items: []slideInventoryItem{frame}}); err != nil {
+		t.Fatal(err)
+	}
+	check()
+}
+
 // A note whose file was deleted on another device leaves the index.
 func TestReindexDropsDeletedNotes(t *testing.T) {
 	ctx := context.Background()

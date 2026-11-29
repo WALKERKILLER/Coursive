@@ -214,6 +214,10 @@ func (s *Store) Timeline(ctx context.Context, lectureID string) ([]Chapter, erro
 }
 
 func (s *Store) DeleteAsset(ctx context.Context, lectureID, kind, path string) error {
-	_, err := s.DB.ExecContext(ctx, `DELETE FROM assets WHERE lecture_id=? AND kind=? AND path=?`, lectureID, kind, path)
+	return deleteAsset(ctx, s.DB, lectureID, kind, path)
+}
+
+func deleteAsset(ctx context.Context, q querier, lectureID, kind, path string) error {
+	_, err := q.ExecContext(ctx, `DELETE FROM assets WHERE lecture_id=? AND kind=? AND path=?`, lectureID, kind, path)
 	return err
 }

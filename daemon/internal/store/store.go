@@ -418,7 +418,11 @@ func replaceSlides(ctx context.Context, q querier, lectureID string, slides []Sl
 }
 
 func (s *Store) Slides(ctx context.Context, lectureID string) ([]Slide, error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT idx,t_sec,is_key,remote_url,path FROM slides WHERE lecture_id=? ORDER BY idx`, lectureID)
+	return readSlides(ctx, s.DB, lectureID)
+}
+
+func readSlides(ctx context.Context, q querier, lectureID string) ([]Slide, error) {
+	rows, err := q.QueryContext(ctx, `SELECT idx,t_sec,is_key,remote_url,path FROM slides WHERE lecture_id=? ORDER BY idx`, lectureID)
 	if err != nil {
 		return nil, err
 	}

@@ -312,7 +312,10 @@ func (l *Library) Reindex(ctx context.Context) (int, error) {
 	if err := l.recoverMirrors(ctx); err != nil {
 		return 0, err
 	}
-	count := l.reindexLectures(ctx)
+	count, err := l.reindexLectures(ctx)
+	if err != nil {
+		return count, err
+	}
 	textCount, err := l.reindexLectureText(ctx)
 	count += textCount
 	if err != nil {

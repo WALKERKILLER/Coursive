@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -105,6 +106,61 @@ func TestFolderImportReindexesFilesSessionsAndUserState(t *testing.T) {
 		t.Fatalf("metadata: %s", raw)
 	}
 	assertIntegrationBytes(t, b.Data.Roots.Data, "agent/sessions/s1.jsonl", session)
+}
+
+func TestFolderImportPrefersSyncedSlidesOverACachedRemoteListing(t *testing.T) {
+	exchange := t.TempDir()
+	a, b := folderIntegratedServer(t, exchange), folderIntegratedServer(t, exchange)
+	putFolderIntegration(t, a.Lib.Root, "courses/pilot/course.json", `{"id":"pilot","title":"Pilot"}`)
+	putFolderIntegration(t, a.Lib.Root, "courses/pilot/one/lecture.json", `{"id":"one","course_id":"pilot","title":"One"}`)
+	if _, err := a.Lib.Reindex(a.Ctx); err != nil {
+		t.Fatal(err)
+	}
+	syncIntegrated(t, a)
+	syncIntegrated(t, b)
+	remote := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Write([]byte("remote fallback"))
+	}))
+	defer remote.Close()
+	cache := []store.Slide{
+		{Idx: 1, TSec: 0, RemoteURL: remote.URL + "/first"},
+		{Idx: 2, TSec: 11, RemoteURL: remote.URL + "/second"},
+	}
+	if err := b.St.SeedRemoteSlides(b.Ctx, "one", cache); err != nil {
+		t.Fatal(err)
+	}
+	b.slideHeaders.Store("one", map[string]map[string]string{})
+	inputs := []library.SlideDownload{{Name: "first.jpg", TSec: 0}, {Name: "second.jpg", TSec: 11}}
+	if err := a.Lib.DownloadSlides(a.Ctx, "one", inputs, func(targets []library.SlideDownloadTarget) error {
+		return os.WriteFile(targets[0].Destination, []byte("local snapshot"), 0600)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	syncIntegrated(t, a)
+	syncIntegrated(t, b)
+	readFrame := func(idx, want string) {
+		t.Helper()
+		req := httptest.NewRequest(http.MethodGet, "/test/slide", nil)
+		req.SetPathValue("id", "one")
+		req.SetPathValue("idx", idx)
+		out := httptest.NewRecorder()
+		b.slideImage(out, req)
+		if out.Code != http.StatusOK || out.Body.String() != want {
+			t.Fatalf("slide %s = %d %q, want %q", idx, out.Code, out.Body.String(), want)
+		}
+	}
+	readFrame("1", "local snapshot")
+	readFrame("2", "remote fallback")
+	if _, err := a.Lib.RemoveAsset(a.Ctx, "one", "slides"); err != nil {
+		t.Fatal(err)
+	}
+	syncIntegrated(t, a)
+	syncIntegrated(t, b)
+	readFrame("1", "remote fallback")
+	lecture, err := b.St.Lecture(b.Ctx, "one")
+	if err != nil || len(lecture.Assets) != 0 {
+		t.Fatalf("reindex retained the removed slide directory: %+v, %v", lecture.Assets, err)
+	}
 }
 
 func TestFolderRestoreCannotOverwriteAnotherCourseQuiz(t *testing.T) {

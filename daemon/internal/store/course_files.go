@@ -48,7 +48,7 @@ func (s *Store) CommitCourseFiles(ctx context.Context, token string, assets []Co
 	return s.mirrorFiles(ctx, token, func(tx *sql.Tx) error {
 		for _, c := range assets {
 			if a := c.Before; a != nil {
-				if _, err := tx.ExecContext(ctx, `DELETE FROM assets WHERE lecture_id=? AND kind=? AND path=?`, a.LectureID, a.Kind, a.Path); err != nil {
+				if err := deleteAsset(ctx, tx, a.LectureID, a.Kind, a.Path); err != nil {
 					return err
 				}
 			}

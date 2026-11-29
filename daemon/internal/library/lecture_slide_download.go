@@ -16,6 +16,7 @@ import (
 
 const slideDirectory = "slides"
 const slideIndexName = "index.json"
+const slideInventorySchema = "coursive/slides@1"
 
 type SlideDownload struct {
 	Name      string
@@ -37,7 +38,7 @@ type slideInventory struct {
 
 type slideInventoryItem struct {
 	Idx   int    `json:"idx"`
-	TSec  int64  `json:"t_sec"`
+	TSec  *int64 `json:"t_sec"`
 	File  string `json:"file"`
 	IsKey bool   `json:"is_key"`
 }
@@ -188,7 +189,7 @@ func (l *Library) publishSlideDownload(ctx context.Context, root *os.Root, lectu
 	mirror := pending.mirror
 	stage := mirror.j.CoursewareStage
 	output := stage + "/output"
-	inventory := slideInventory{Schema: "coursive/slides@1", LectureID: lectureID, Items: []slideInventoryItem{}}
+	inventory := slideInventory{Schema: slideInventorySchema, LectureID: lectureID, Items: []slideInventoryItem{}}
 	slides := make([]store.Slide, 0, len(inputs))
 	var ready []string
 	var size int64
@@ -217,7 +218,7 @@ func (l *Library) publishSlideDownload(ctx context.Context, root *os.Root, lectu
 		}
 		slides = append(slides, row)
 		if row.Path != "" {
-			inventory.Items = append(inventory.Items, slideInventoryItem{Idx: row.Idx, TSec: row.TSec, IsKey: row.IsKey, File: input.Name})
+			inventory.Items = append(inventory.Items, slideInventoryItem{Idx: row.Idx, TSec: &row.TSec, IsKey: row.IsKey, File: input.Name})
 		}
 	}
 	if len(inventory.Items) == 0 {

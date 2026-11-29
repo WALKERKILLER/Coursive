@@ -3,12 +3,14 @@ package library
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"path"
 	"path/filepath"
 	"strings"
 	"time"
 
+	"github.com/walkerkiller/coursive/daemon/internal/canvasfiles"
 	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
 
@@ -16,7 +18,8 @@ import (
 // its files but not the index rows that point at them. reindexLectures
 // adopts courses, lectures, their folders, local files and slides from
 // course.json, lecture.json and slides/index.json, so the lectures show as
-// downloaded. Rows the index already has keep their fields.
+// downloaded. The index retains personal course metadata and usable remote
+// slide addresses.
 
 type courseMeta struct {
 	ID       string          `json:"id"`
@@ -42,7 +45,12 @@ func readMeta(p string, v any) bool {
 	return err == nil && json.Unmarshal(b, v) == nil
 }
 
-func (l *Library) reindexLectures(ctx context.Context) int {
+func (l *Library) reindexLectures(ctx context.Context) (int, error) {
+	root, err := os.OpenRoot(l.Root)
+	if err != nil {
+		return 0, err
+	}
+	defer root.Close()
 	count := 0
 	courses, _ := filepath.Glob(filepath.Join(l.Abs("courses"), "*", "course.json"))
 	for _, cp := range courses {
@@ -57,6 +65,9 @@ func (l *Library) reindexLectures(ctx context.Context) int {
 		}
 		lectures, _ := filepath.Glob(filepath.Join(filepath.Dir(cp), "*", "lecture.json"))
 		for _, lp := range lectures {
+			if err := ctx.Err(); err != nil {
+				return count, err
+			}
 			var lm lectureManifest
 			if !readMeta(lp, &lm) || lm.ID == "" || lm.CourseID != cm.ID {
 				continue
@@ -70,27 +81,66 @@ func (l *Library) reindexLectures(ctx context.Context) int {
 			if lec, err := l.Store.Lecture(ctx, lm.ID); err != nil || lec.Dir != dir {
 				continue // the index keeps this lecture in another folder
 			}
-			for _, f := range lm.Files {
-				p := filepath.Join(filepath.Dir(lp), filepath.FromSlash(f.Path))
-				fi, err := os.Stat(p)
-				if err != nil || strings.Contains(f.Path, "..") {
-					continue
-				}
-				a := store.Asset{LectureID: lm.ID, Kind: f.Kind, Path: dir + "/" + f.Path, Bytes: f.Bytes, Meta: f.Meta}
-				if !fi.IsDir() {
-					a.Bytes = fi.Size()
-				}
-				if l.Store.PutAsset(ctx, a) == nil {
-					count++
-				}
-				if f.Kind == "slides" {
-					l.adoptSlides(ctx, lm.ID, dir+"/"+f.Path)
-				}
+			n, err := l.reindexLectureAssets(ctx, root, lm.ID, dir, lm.Files)
+			count += n
+			if err != nil {
+				return count, err
 			}
-			l.pruneMissingCourseware(ctx, lm.ID, dir)
 		}
 	}
-	return count
+	return count, nil
+}
+
+func (l *Library) reindexLectureAssets(ctx context.Context, root *os.Root, lecture, dir string, files []lectureManifestFile) (int, error) {
+	// Only explicit inventories can withdraw a previous asset. Resolve old
+	// directories before indexing a frame that may have moved to a new one.
+	var declaredSlides map[string]bool
+	if files != nil && checkedStudyDir(root, dir, false) == nil {
+		declaredSlides = make(map[string]bool)
+		for _, file := range files {
+			if file.Kind != "slides" {
+				continue
+			}
+			if !canvasfiles.PortablePath(file.Path) {
+				declaredSlides = nil
+				break
+			}
+			declaredSlides[dir+"/"+file.Path] = true
+		}
+	}
+	if err := l.pruneMissingLectureAssets(ctx, root, lecture, dir, declaredSlides); err != nil {
+		return 0, err
+	}
+
+	count := 0
+	for _, file := range files {
+		asset := store.Asset{LectureID: lecture, Kind: file.Kind, Path: dir + "/" + file.Path, Bytes: file.Bytes, Meta: file.Meta}
+		if file.Kind == "slides" {
+			if !canvasfiles.PortablePath(file.Path) {
+				continue
+			}
+			frames, err := readSlideInventory(ctx, root, asset)
+			if err != nil {
+				continue
+			}
+			if err := l.Store.IndexSlideInventory(ctx, asset, frames); err != nil {
+				return count, err
+			}
+			count++
+			continue
+		}
+		info, err := os.Stat(l.Abs(asset.Path))
+		if err != nil || strings.Contains(file.Path, "..") {
+			continue
+		}
+		if !info.IsDir() {
+			asset.Bytes = info.Size()
+		}
+		if l.Store.PutAsset(ctx, asset) == nil {
+			count++
+		}
+	}
+	return count, nil
 }
 
 // reindexLectureText reads artifacts from the same folder the index uses for
@@ -132,39 +182,70 @@ func (l *Library) reindexLectureText(ctx context.Context) (int, error) {
 	return count, nil
 }
 
-// A peer's move or undo removes the old file and publishes the new manifest.
-func (l *Library) pruneMissingCourseware(ctx context.Context, lecture, dir string) {
-	assets, err := l.Courseware(ctx, lecture)
+// A peer can withdraw an inventory before or after its files arrive as
+// deletions. Retire a slide index only when both pieces of evidence agree.
+func (l *Library) pruneMissingLectureAssets(ctx context.Context, root *os.Root, lecture, dir string, slides map[string]bool) error {
+	assets, err := l.Store.Assets(ctx, lecture)
 	if err != nil {
-		return
+		return err
 	}
 	for _, a := range assets {
-		if strings.HasPrefix(a.Path, dir+"/courseware/") && path.Clean(a.Path) == a.Path {
-			if _, err := os.Lstat(l.Abs(a.Path)); os.IsNotExist(err) {
-				l.Store.DeleteAsset(ctx, lecture, a.Kind, a.Path)
+		switch a.Kind {
+		case "courseware":
+			if strings.HasPrefix(a.Path, dir+"/courseware/") && path.Clean(a.Path) == a.Path {
+				if _, err := os.Lstat(l.Abs(a.Path)); os.IsNotExist(err) {
+					l.Store.DeleteAsset(ctx, lecture, a.Kind, a.Path)
+				}
+			}
+		case "slides":
+			if slides == nil || slides[a.Path] || !strings.HasPrefix(a.Path, dir+"/") || !canvasfiles.PortablePath(a.Path) {
+				continue
+			}
+			err := checkedStudyDir(root, a.Path, false)
+			if err == nil {
+				_, err = root.Lstat(a.Path + "/" + slideIndexName)
+			}
+			if errors.Is(err, os.ErrNotExist) {
+				if err := l.Store.ForgetSlideInventory(ctx, a); err != nil {
+					return err
+				}
 			}
 		}
 	}
+	return nil
 }
 
-func (l *Library) adoptSlides(ctx context.Context, lectureID, rel string) {
-	if have, err := l.Store.Slides(ctx, lectureID); err != nil || len(have) > 0 {
-		return
+func readSlideInventory(ctx context.Context, root *os.Root, asset store.Asset) ([]store.Slide, error) {
+	if err := checkedStudyDir(root, asset.Path, false); err != nil {
+		return nil, err
 	}
-	var idx slideInventory
-	if !readMeta(filepath.Join(l.Abs(rel), slideIndexName), &idx) || (idx.LectureID != "" && idx.LectureID != lectureID) {
-		return
+	raw, err := readBoundedStudyFile(ctx, root, asset.Path+"/"+slideIndexName)
+	if err != nil {
+		return nil, err
 	}
-	var slides []store.Slide
-	for _, it := range idx.Items {
-		if !validSlideName(it.File) {
-			continue
+	var index slideInventory
+	if err := json.Unmarshal(raw, &index); err != nil || index.Items == nil ||
+		(index.Schema != "" && index.Schema != slideInventorySchema) ||
+		(index.LectureID != "" && index.LectureID != asset.LectureID) {
+		return nil, ErrStudyInvalid
+	}
+	seenIdx := make(map[int]bool)
+	slides := make([]store.Slide, 0, len(index.Items))
+	for _, item := range index.Items {
+		if item.Idx <= 0 || seenIdx[item.Idx] || item.TSec == nil || !validSlideName(item.File) {
+			return nil, ErrStudyInvalid
 		}
-		if _, err := os.Stat(filepath.Join(l.Abs(rel), it.File)); err == nil {
-			slides = append(slides, store.Slide{Idx: it.Idx, TSec: it.TSec, IsKey: it.IsKey, Path: rel + "/" + it.File})
+		seenIdx[item.Idx] = true
+		frame := store.Slide{Idx: item.Idx, TSec: *item.TSec, IsKey: item.IsKey}
+		rel := asset.Path + "/" + item.File
+		file, err := slideFile(root, rel)
+		if err != nil {
+			return nil, err
 		}
+		if file != nil && file.Size() > 0 {
+			frame.Path = rel
+		}
+		slides = append(slides, frame)
 	}
-	if len(slides) > 0 {
-		l.Store.ReplaceSlides(ctx, lectureID, slides)
-	}
+	return slides, nil
 }
