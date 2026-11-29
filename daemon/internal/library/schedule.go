@@ -3,7 +3,6 @@ package library
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"os"
 
 	"github.com/walkerkiller/coursive/daemon/internal/store"
@@ -30,22 +29,9 @@ func (l *Library) changeSchedule(ctx context.Context, change func(string, func([
 	if err := l.recoverMirrors(ctx); err != nil {
 		return err
 	}
-	root, err := os.OpenRoot(l.Root)
-	if err != nil {
-		return err
-	}
-	defer root.Close()
 	m := l.beginMirror()
-	err = change(m.token(), func(items []store.ScheduleItem) error {
-		before, err := mirrorFileBytes(root, scheduleSnapshot)
-		if err != nil {
-			return fmt.Errorf("无法读取日程文件: %w", err)
-		}
-		raw, err := json.MarshalIndent(map[string]any{"schema": "coursive/schedule@1", "items": items}, "", "  ")
-		if err != nil {
-			return err
-		}
-		return m.replaceRooted(root, scheduleSnapshot, before, append(raw, '\n'))
+	err := change(m.token(), func(items []store.ScheduleItem) error {
+		return m.publishJSON(scheduleSnapshot, map[string]any{"schema": "coursive/schedule@1", "items": items})
 	})
 	m.finish(ctx, err)
 	return err

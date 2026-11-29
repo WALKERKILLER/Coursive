@@ -16,7 +16,7 @@ import (
 // Quiz sets live in the index and are mirrored, with their attempts, to
 // quizzes/<id>.json so that rebuilding the index from files keeps them.
 
-func (l *Library) quizPath(id string) string { return filepath.Join(l.Root, "quizzes", id+".json") }
+func quizFile(id string) string { return "quizzes/" + id + ".json" }
 
 // SaveQuiz validates and stores a new set; the course comes from the lecture.
 func (l *Library) SaveQuiz(ctx context.Context, q store.Quiz) (store.Quiz, error) {
@@ -34,10 +34,13 @@ func (l *Library) SaveQuiz(ctx context.Context, q store.Quiz) (store.Quiz, error
 	}
 	q.ID, q.CreatedAt = NewID(), time.Now().Unix()
 	l.mirrorMu.Lock()
+	defer l.mirrorMu.Unlock()
+	if err := l.recoverMirrors(ctx); err != nil {
+		return q, err
+	}
 	m := l.beginMirror()
 	err := l.Store.PutQuizMirrored(ctx, m.token(), q, l.quizMirror(m))
 	m.finish(ctx, err)
-	l.mirrorMu.Unlock()
 	if err != nil {
 		return q, err
 	}
@@ -48,6 +51,9 @@ func (l *Library) SaveQuiz(ctx context.Context, q store.Quiz) (store.Quiz, error
 func (l *Library) AddQuizAttempt(ctx context.Context, quizID string, startedAt int64, answers []int) (store.QuizAttempt, error) {
 	l.mirrorMu.Lock()
 	defer l.mirrorMu.Unlock()
+	if err := l.recoverMirrors(ctx); err != nil {
+		return store.QuizAttempt{}, err
+	}
 	q, err := l.Store.Quiz(ctx, quizID)
 	if err != nil {
 		return store.QuizAttempt{}, err
@@ -74,8 +80,11 @@ func (l *Library) AddQuizAttempt(ctx context.Context, quizID string, startedAt i
 func (l *Library) DeleteQuiz(ctx context.Context, id string) error {
 	l.mirrorMu.Lock()
 	defer l.mirrorMu.Unlock()
+	if err := l.recoverMirrors(ctx); err != nil {
+		return err
+	}
 	m := l.beginMirror()
-	err := l.Store.DeleteQuizMirrored(ctx, m.token(), id, func() error { return m.remove(l.quizPath(id)) })
+	err := l.Store.DeleteQuizMirrored(ctx, m.token(), id, func() error { return m.publishJSON(quizFile(id), nil) })
 	m.finish(ctx, err)
 	return err
 }
@@ -84,12 +93,9 @@ func (l *Library) DeleteQuiz(ctx context.Context, id string) error {
 // of m.
 func (l *Library) quizMirror(m *mirrorTx) store.QuizMirror {
 	return func(q store.Quiz, attempts []store.QuizAttempt) error {
-		if err := os.MkdirAll(filepath.Join(l.Root, "quizzes"), 0o755); err != nil {
-			return err
-		}
 		q.Best, q.Last, q.LectureTitle = nil, nil, ""
 		q.Count, q.Attempts = len(q.Questions), len(attempts)
-		return m.replace(l.quizPath(q.ID), map[string]any{"schema": "coursive/quiz@1", "quiz": q, "attempts": attempts})
+		return m.publishJSON(quizFile(q.ID), map[string]any{"schema": "coursive/quiz@1", "quiz": q, "attempts": attempts})
 	}
 }
 

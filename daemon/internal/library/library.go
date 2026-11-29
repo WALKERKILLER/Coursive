@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -96,6 +97,34 @@ func (l *Library) Rel(abs string) string {
 		return abs
 	}
 	return filepath.ToSlash(r)
+}
+
+// checkedLibraryDir verifies every component before using a library directory.
+func checkedLibraryDir(root *os.Root, rel string, create bool) error {
+	if rel == "" || path.Clean(rel) != rel || strings.HasPrefix(rel, "/") || strings.Contains(rel, "\\") {
+		return ErrStudyInvalid
+	}
+	parts := strings.Split(rel, "/")
+	for i := range parts {
+		if parts[i] == ".." || parts[i] == "." || parts[i] == "" {
+			return ErrStudyInvalid
+		}
+		p := strings.Join(parts[:i+1], "/")
+		st, e := root.Lstat(p)
+		if os.IsNotExist(e) && create {
+			e = root.Mkdir(p, 0700)
+			if e == nil || os.IsExist(e) {
+				st, e = root.Lstat(p)
+			}
+		}
+		if e != nil {
+			return e
+		}
+		if !st.IsDir() || st.Mode()&os.ModeSymlink != 0 {
+			return ErrStudyInvalid
+		}
+	}
+	return nil
 }
 
 var badChars = regexp.MustCompile(`[\\/:*?"<>|\x00-\x1f]`)

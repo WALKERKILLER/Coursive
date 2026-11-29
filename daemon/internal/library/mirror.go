@@ -62,16 +62,32 @@ func (l *Library) journalPath(token string) string {
 	return filepath.Join(l.Root, journalDir, token+".json")
 }
 
-// replace journals a file's previous bytes before replacing it with JSON.
-func (m *mirrorTx) replace(path string, v any) error {
-	b, err := json.MarshalIndent(v, "", "  ")
+// publishJSON uses the same guarded publication as other journal files.
+func (m *mirrorTx) publishJSON(rel string, value any) error {
+	root, err := os.OpenRoot(m.l.Root)
 	if err != nil {
 		return err
 	}
-	return m.change(path, append(b, '\n'), false)
+	defer root.Close()
+	if dir := path.Dir(rel); dir != "." {
+		if err := checkedLibraryDir(root, dir, value != nil); err != nil &&
+			!(value == nil && errors.Is(err, os.ErrNotExist)) {
+			return err
+		}
+	}
+	before, err := mirrorFileBytes(root, rel)
+	if err != nil {
+		return err
+	}
+	if value == nil {
+		return m.replaceRooted(root, rel, before, nil)
+	}
+	raw, err := json.MarshalIndent(value, "", "  ")
+	if err != nil {
+		return err
+	}
+	return m.replaceRooted(root, rel, before, append(raw, '\n'))
 }
-
-func (m *mirrorTx) remove(path string) error { return m.change(path, nil, true) }
 
 func (m *mirrorTx) record(e journalEntry) error {
 	m.j.Entries = append(m.j.Entries, e)
@@ -123,6 +139,9 @@ func (m *mirrorTx) replaceRooted(root *os.Root, rel string, before, after []byte
 		return err
 	}
 	if after == nil {
+		if before == nil {
+			return nil // the delete was already reflected on disk
+		}
 		return root.Remove(rel)
 	}
 	return filecommit.PrivateBytes(root, rel, after)
@@ -141,24 +160,6 @@ func mirrorFileBytes(root *os.Root, rel string) ([]byte, error) {
 		return nil, fmt.Errorf("%w: expected a regular file at %q", ErrStudyConflict, rel)
 	}
 	return root.ReadFile(rel)
-}
-
-func (m *mirrorTx) change(path string, b []byte, remove bool) error {
-	old, err := os.ReadFile(path)
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return err
-	}
-	if err := m.record(journalEntry{Path: m.l.Rel(path), Existed: err == nil, Old: old}); err != nil {
-		return err
-	}
-	if remove {
-		if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
-			return err
-		}
-	} else if err := filecommit.WriteFile(path, b, 0644); err != nil {
-		return err
-	}
-	return nil
 }
 
 func (m *mirrorTx) save() error {

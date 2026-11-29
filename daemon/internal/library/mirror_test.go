@@ -18,7 +18,7 @@ import (
 func pendingActivity(t *testing.T, l *Library, seconds int64) *mirrorTx {
 	t.Helper()
 	m := l.beginMirror()
-	if err := m.replace(filepath.Join(l.Root, "activity.json"), map[string]any{"rows": []store.ActivityRow{{Day: "2026-10-13", Kind: "watch", Seconds: seconds}}}); err != nil {
+	if err := m.publishJSON("activity.json", map[string]any{"rows": []store.ActivityRow{{Day: "2026-10-13", Kind: "watch", Seconds: seconds}}}); err != nil {
 		t.Fatal(err)
 	}
 	return m
@@ -376,5 +376,46 @@ func TestFailedJournalRemovalRetainsCommitMarker(t *testing.T) {
 	}
 	if committed, err := st.MirrorCommitted(ctx, token); err != nil || !committed {
 		t.Fatalf("marker removed before its journal: %t, %v", committed, err)
+	}
+}
+
+func TestLegacyJournalRecoveryFollowedByActivityPublication(t *testing.T) {
+	ctx := context.Background()
+	l, st := openLib(t)
+	if err := l.AddActivity(ctx, "r1", "2026-10-13", "watch", "", "", 120, 0); err != nil {
+		t.Fatal(err)
+	}
+	const rel = "activity/2026.json"
+	before, err := os.ReadFile(l.Abs(rel))
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := l.beginMirror()
+	if err := old.record(journalEntry{Path: rel, Existed: true, Old: before}); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(l.Abs(rel), []byte(`{"rows":[]}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	reopened, err := Open(l.Root, st)
+	if err != nil {
+		t.Fatal(err)
+	}
+	restored, err := os.ReadFile(l.Abs(rel))
+	if err != nil || string(restored) != string(before) {
+		t.Fatalf("legacy journal was not restored: %q, %v", restored, err)
+	}
+	if err := reopened.AddActivity(ctx, "r2", "2026-10-13", "watch", "", "", 30, 0); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.DB.Exec("DELETE FROM activity"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := reopened.Reindex(ctx); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := st.ActivityRows(ctx)
+	if err != nil || len(rows) != 1 || rows[0].Seconds != 150 || journals(t, reopened) != 0 {
+		t.Fatalf("activity did not survive publication and rebuild: %+v, %v", rows, err)
 	}
 }

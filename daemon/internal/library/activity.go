@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
-	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -27,33 +26,16 @@ var activityYearFile = regexp.MustCompile(`^\d{4}\.json$`)
 func (l *Library) AddActivity(ctx context.Context, reportID, day, kind, courseID, lectureID string, seconds, count int64) error {
 	l.mirrorMu.Lock()
 	defer l.mirrorMu.Unlock()
-	dir := filepath.Join(l.Root, activityDir)
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := l.recoverMirrors(ctx); err != nil {
 		return err
 	}
-	file := filepath.Join(dir, day[:4]+".json")
-	if err := realActivityPath(dir, file); err != nil {
-		return err
-	}
+	year := day[:4]
 	m := l.beginMirror()
 	err := l.Store.AddActivityMirrored(ctx, m.token(), reportID, day, kind, courseID, lectureID, seconds, count, func(rows []store.ActivityRow) error {
-		return m.replace(file, map[string]any{"schema": "coursive/activity@1", "year": day[:4], "rows": rows})
+		return m.publishJSON(activityDir+"/"+year+".json", map[string]any{"schema": "coursive/activity@1", "year": year, "rows": rows})
 	})
 	m.finish(ctx, err)
 	return err
-}
-
-// realActivityPath refuses an activity directory or year file that is a
-// symlink (or not a plain directory and file), so a report never writes
-// outside the library.
-func realActivityPath(dir, file string) error {
-	if fi, err := os.Lstat(dir); err != nil || !fi.IsDir() {
-		return fmt.Errorf("%s 不是课程库里的普通目录", activityDir)
-	}
-	if fi, err := os.Lstat(file); err == nil && !fi.Mode().IsRegular() {
-		return fmt.Errorf("%s 不是普通文件", filepath.Join(activityDir, filepath.Base(file)))
-	}
-	return nil
 }
 
 // reindexActivity restores every year file, and activity.json, the single
