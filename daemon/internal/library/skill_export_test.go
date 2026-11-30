@@ -157,6 +157,214 @@ func TestSkillExportRefreshesCoursewareMarkdown(t *testing.T) {
 	read(parsed, "edited export")
 }
 
+func TestSkillExportKeepsEditedCoursewareMarkdown(t *testing.T) {
+	l, _ := reviewFixture(t)
+	ctx := t.Context()
+	a, err := l.ImportCourseware(ctx, "one", "课件.pdf", strings.NewReader("original"), 1024)
+	if err != nil {
+		t.Fatal(err)
+	}
+	publishCoursewareFixture(t, l, a, 1, map[string]string{"full.md": "Generated Markdown"})
+	lec, err := l.Store.Lecture(ctx, "one")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dst := t.TempDir()
+	if n, err := l.ExportSkill(ctx, dst); err != nil || n != 1 {
+		t.Fatalf("initial export = %d, %v", n, err)
+	}
+	derived := filepath.Join(dst, "raw", "操作系统", l.lectureDirName(lec), "原始数据", "materials", "课件.pdf.md")
+	if err := os.WriteFile(derived, []byte("My edited guide"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := l.ExportSkill(ctx, dst); !errors.Is(err, ErrStudyConflict) {
+		t.Errorf("edited output should produce a conflict: %v", err)
+	}
+	if got, err := os.ReadFile(derived); err != nil || string(got) != "My edited guide" {
+		t.Fatalf("edited output = %q, %v", got, err)
+	}
+}
+
+func TestSkillExportUpdatesOwnershipBeforeLaterConflict(t *testing.T) {
+	l, _ := reviewFixture(t)
+	ctx := t.Context()
+	a, err := l.ImportCourseware(ctx, "one", "A.pdf", strings.NewReader("first"), 1024)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := l.ImportCourseware(ctx, "one", "B.pdf", strings.NewReader("second"), 1024)
+	if err != nil {
+		t.Fatal(err)
+	}
+	publishCoursewareFixture(t, l, a, 1, map[string]string{"full.md": "first parse"})
+	publishCoursewareFixture(t, l, b, 1, map[string]string{"full.md": "second parse"})
+	lec, err := l.Store.Lecture(ctx, "one")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dst := t.TempDir()
+	raw := filepath.Join(dst, "raw", "操作系统", l.lectureDirName(lec), "原始数据")
+	outA, outB := filepath.Join(raw, "materials", "A.pdf.md"), filepath.Join(raw, "materials", "B.pdf.md")
+	check := func(file, want string) {
+		t.Helper()
+		body, err := os.ReadFile(file)
+		if err != nil || string(body) != want {
+			t.Fatalf("%s = %q, %v", file, body, err)
+		}
+	}
+	export := func() {
+		t.Helper()
+		if n, err := l.ExportSkill(ctx, dst); err != nil || n != 1 {
+			t.Fatalf("export = %d, %v", n, err)
+		}
+	}
+	export()
+
+	manifest := filepath.Join(raw, "manifest.json")
+	initial, err := os.ReadFile(manifest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	publishCoursewareFixture(t, l, a, 1, map[string]string{"full.md": "updated first parse"})
+	if err := os.WriteFile(outB, []byte("Edited second parse"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := l.ExportSkill(ctx, dst); !errors.Is(err, ErrStudyConflict) {
+		t.Fatalf("edit conflict = %v", err)
+	}
+	check(outA, "updated first parse")
+	check(outB, "Edited second parse")
+	check(manifest, string(initial))
+
+	// A restarted export can recognize the first change even though the
+	// externally consumed manifest still describes the last complete export.
+	l, err = Open(l.Root, l.Store)
+	if err != nil {
+		t.Fatal(err)
+	}
+	publishCoursewareFixture(t, l, a, 1, map[string]string{"full.md": "third first parse"})
+	if err := os.Remove(outB); err != nil {
+		t.Fatal(err)
+	}
+	export()
+	check(outA, "third first parse")
+	check(outB, "second parse")
+
+	unowned := filepath.Join(raw, "materials", "personal.md")
+	if err := os.WriteFile(unowned, []byte("personal notes"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, item := range []string{a.Path, b.Path} {
+		if _, err := l.RemoveCourseware(ctx, "one", item); err != nil {
+			t.Fatal(err)
+		}
+	}
+	export()
+	for _, file := range []string{outA, outB} {
+		if _, err := os.Stat(file); !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("owned obsolete Markdown survived: %s, %v", file, err)
+		}
+	}
+	check(unowned, "personal notes")
+	check(filepath.Join(raw, "materials", "A.pdf"), "first")
+}
+
+func TestSkillExportKeepsActiveMarkdownAfterCaseOnlyChange(t *testing.T) {
+	l, _ := reviewFixture(t)
+	ctx := t.Context()
+	old, err := l.ImportCourseware(ctx, "one", "A.pdf", strings.NewReader("PDF"), 1024)
+	if err != nil {
+		t.Fatal(err)
+	}
+	files := map[string]string{"full.md": "Markdown"}
+	publishCoursewareFixture(t, l, old, 1, files)
+	lec, err := l.Store.Lecture(ctx, "one")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dst := t.TempDir()
+	if n, err := l.ExportSkill(ctx, dst); err != nil || n != 1 {
+		t.Fatalf("initial export = %d, %v", n, err)
+	}
+	if _, err := l.RemoveCourseware(ctx, "one", old.Path); err != nil {
+		t.Fatal(err)
+	}
+	replacement, err := l.ImportCourseware(ctx, "one", "a.pdf", strings.NewReader("PDF"), 1024)
+	if err != nil {
+		t.Fatal(err)
+	}
+	publishCoursewareFixture(t, l, replacement, 1, files)
+	if n, err := l.ExportSkill(ctx, dst); err != nil || n != 1 {
+		t.Fatalf("case change export = %d, %v", n, err)
+	}
+	output := filepath.Join(dst, "raw", "操作系统", l.lectureDirName(lec), "原始数据", "materials", "a.pdf.md")
+	if body, err := os.ReadFile(output); err != nil || string(body) != files["full.md"] {
+		t.Fatalf("active Markdown = %q, %v", body, err)
+	}
+}
+
+func TestSkillExportRecognizesInterruptedPublish(t *testing.T) {
+	for _, published := range []bool{false, true} {
+		state := "target still contains old result"
+		if published {
+			state = "target contains pending result"
+		}
+		t.Run(state, func(t *testing.T) {
+			l, _ := reviewFixture(t)
+			ctx := t.Context()
+			a, err := l.ImportCourseware(ctx, "one", "A.pdf", strings.NewReader("original"), 1024)
+			if err != nil {
+				t.Fatal(err)
+			}
+			publishCoursewareFixture(t, l, a, 1, map[string]string{"full.md": "first result"})
+			lec, err := l.Store.Lecture(ctx, "one")
+			if err != nil {
+				t.Fatal(err)
+			}
+			dst := t.TempDir()
+			export := func() {
+				t.Helper()
+				if n, err := l.ExportSkill(ctx, dst); err != nil || n != 1 {
+					t.Fatalf("export = %d, %v", n, err)
+				}
+			}
+			export()
+			raw := filepath.Join(dst, "raw", "操作系统", l.lectureDirName(lec), "原始数据")
+			opened, err := os.OpenRoot(raw)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer opened.Close()
+			ownership, err := readSkillMarkdownOwnership(ctx, opened, "os", "one")
+			if err != nil {
+				t.Fatal(err)
+			}
+			const name = "A.pdf.md"
+			const pending = "second result"
+			ownership.Files[name] = skillMarkdownRevision{Published: materialHash([]byte("first result")), Pending: materialHash([]byte(pending))}
+			if err := writeRootedJSON(opened, skillMarkdownOwnershipFile, ownership); err != nil {
+				t.Fatal(err)
+			}
+			output := filepath.Join(raw, "materials", name)
+			if published {
+				if err := os.WriteFile(output, []byte(pending), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			const want = "third result"
+			publishCoursewareFixture(t, l, a, 1, map[string]string{"full.md": want})
+			export()
+			if body, err := os.ReadFile(output); err != nil || string(body) != want {
+				t.Fatalf("recovered output = %q, %v", body, err)
+			}
+			actual, err := readSkillMarkdownOwnership(ctx, opened, "os", "one")
+			if err != nil || actual.Files[name] != (skillMarkdownRevision{Published: materialHash([]byte(want))}) {
+				t.Fatalf("recovered ownership = %+v, %v", actual.Files, err)
+			}
+		})
+	}
+}
+
 func TestSkillExportPreservesNonRegularCoursewareDestination(t *testing.T) {
 	l, _ := reviewFixture(t)
 	ctx := t.Context()

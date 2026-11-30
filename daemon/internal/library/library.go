@@ -45,7 +45,7 @@ type Library struct {
 	pendingCourseBatches map[string]courseFileReceipt // protected by mirrorMu
 	artifactDownloads    map[string]struct{}          // reserved destinations, protected by mirrorMu
 
-	// exportMu keeps exports to the same vault from interleaving.
+	// exportMu keeps publication and ownership checks in local exports ordered.
 	exportMu sync.Mutex
 
 	reviewMu sync.Mutex

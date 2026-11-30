@@ -5,9 +5,11 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -18,6 +20,8 @@ import (
 // ExportSkill mirrors lectures into the course-notes workspace layout.
 // Same-volume originals can be hard-linked without making a second copy.
 func (l *Library) ExportSkill(ctx context.Context, root string) (int, error) {
+	l.exportMu.Lock()
+	defer l.exportMu.Unlock()
 	courses, err := l.Store.Courses(ctx)
 	if err != nil {
 		return 0, err
@@ -134,10 +138,10 @@ func (l *Library) exportSkillLecture(ctx context.Context, source, target *os.Roo
 	if err != nil {
 		return err
 	}
+	if err := exportSkillCourseware(ctx, source, raw, course.ID, lec.ID, assets); err != nil {
+		return err
+	}
 	if len(assets) > 0 {
-		if err := exportSkillCourseware(ctx, source, raw, assets); err != nil {
-			return err
-		}
 		artifacts["materials_dir"] = filepath.Join(rawPath, "materials")
 	}
 	return writeRootedJSON(raw, "manifest.json", map[string]any{
@@ -191,103 +195,45 @@ func exportSkillFile(ctx context.Context, source, dest *os.Root, from, name stri
 	return filecommit.Replace(dest, name, courseFileReader{ctx: ctx, file: in}, 0o644)
 }
 
-func exportSkillCourseware(ctx context.Context, source, raw *os.Root, assets []store.Asset) error {
+func exportSkillCourseware(ctx context.Context, source, raw *os.Root, course, lecture string, assets []store.Asset) error {
+	ownership, err := readSkillMarkdownOwnership(ctx, raw, course, lecture)
+	if err != nil || len(assets) == 0 && len(ownership.Files) == 0 {
+		return err
+	}
 	dir, err := openExportPath(raw, "materials")
 	if err != nil {
 		return err
 	}
 	defer dir.Close()
+	active := make(map[string]bool)
 	for _, a := range assets {
 		name := path.Base(a.Path)
-		if err := exportSkillMarkdown(ctx, source, dir, a, name+".md"); err != nil {
+		markdown := name + ".md"
+		current, err := exportSkillMarkdown(ctx, source, raw, dir, &ownership, a, markdown)
+		if err != nil {
 			return err
+		}
+		if current {
+			active[strings.ToLower(markdown)] = true
 		}
 		if err := exportSkillFile(ctx, source, dir, a.Path, name); err != nil {
 			return err
 		}
 	}
+	removed := false
+	for _, name := range slices.Sorted(maps.Keys(ownership.Files)) {
+		// A case-only filename change may still address the same file.
+		if active[strings.ToLower(name)] {
+			continue
+		}
+		if err := removeOwnedSkillMarkdown(ctx, dir, name, ownership.Files[name]); err != nil {
+			return err
+		}
+		delete(ownership.Files, name)
+		removed = true
+	}
+	if removed {
+		return writeRootedJSON(raw, skillMarkdownOwnershipFile, ownership)
+	}
 	return nil
-}
-
-func exportSkillMarkdown(ctx context.Context, source, dest *os.Root, asset store.Asset, name string) error {
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-	meta := CoursewareInfo(asset)
-	f, _, parseErr := meta.OpenParsedMarkdown(ctx, source, asset.Path)
-	if errors.Is(parseErr, ErrCoursewareUnparsed) || errors.Is(parseErr, ErrCoursewareUnverified) {
-		return nil
-	}
-	if f != nil {
-		defer f.Close()
-	}
-	info, err := dest.Lstat(name)
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return err
-	}
-	if info != nil && !info.Mode().IsRegular() {
-		return fmt.Errorf("%w: 导出的课件 Markdown 路径已被占用 %q", ErrStudyConflict, name)
-	}
-	switch {
-	case parseErr == nil:
-		return filecommit.Replace(dest, name, courseFileReader{ctx: ctx, file: f}, 0o644)
-	case errors.Is(parseErr, os.ErrNotExist):
-		if info == nil {
-			return nil
-		}
-	case errors.Is(parseErr, ErrCoursewareStale):
-		if info == nil {
-			return nil
-		}
-		err := removeStaleSkillMarkdown(ctx, source, dest, meta, asset.Path, name, info)
-		if !errors.Is(err, os.ErrNotExist) {
-			return err
-		}
-	default:
-		return parseErr
-	}
-	return fmt.Errorf("%w: 无法核对已导出的课件 Markdown %q", ErrStudyConflict, name)
-}
-
-// A stale export may be a hard link or a copy. An edited file keeps its name.
-func removeStaleSkillMarkdown(ctx context.Context, source, dest *os.Root, meta CoursewareMeta, original, name string, info os.FileInfo) error {
-	stale, err := meta.openParsedMarkdown(source, original)
-	if err != nil {
-		return err
-	}
-	defer stale.Close()
-	staleInfo, err := stale.Stat()
-	if err != nil {
-		return err
-	}
-	if !os.SameFile(info, staleInfo) {
-		exported, err := dest.Open(name)
-		if err != nil {
-			return err
-		}
-		got, _, err := hashCourseFile(ctx, exported)
-		exported.Close()
-		if err != nil {
-			return err
-		}
-		want, _, err := hashCourseFile(ctx, stale)
-		if err != nil {
-			return err
-		}
-		if got != want {
-			return fmt.Errorf("%w: 导出的课件 Markdown 已修改 %q", ErrStudyConflict, name)
-		}
-	}
-	current, err := dest.Lstat(name)
-	if err != nil {
-		return err
-	}
-	if !os.SameFile(info, current) {
-		return fileChanged(name)
-	}
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-	stale.Close()
-	return dest.Remove(name)
 }
