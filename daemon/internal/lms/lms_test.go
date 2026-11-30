@@ -1,6 +1,7 @@
 package lms
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -16,17 +17,19 @@ import (
 )
 
 type fakePlatform struct {
-	mu      sync.Mutex
-	courses []sources.LMSCourse
-	as      map[string][]sources.Assignment
-	anns    []sources.Announcement
-	files   map[string][]sources.File
-	fail    error
+	mu          sync.Mutex
+	courses     []sources.LMSCourse
+	as          map[string][]sources.Assignment
+	anns        []sources.Announcement
+	files       map[string][]sources.File
+	fail        error
+	courseReads int
 }
 
 func (f *fakePlatform) LMSCourses(context.Context) ([]sources.LMSCourse, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	f.courseReads++
 	return f.courses, f.fail
 }
 
@@ -283,6 +286,78 @@ func TestCourseDetailDoesNotMixConcurrentRefreshes(t *testing.T) {
 	}
 	if err := <-result; err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestUnreadableStateSurvivesRefreshAndCanBeRestored(t *testing.T) {
+	ctx := context.Background()
+	p := demo()
+	original, _ := newService(t, p)
+	if err := original.Sync(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := original.SetDone("lms:demo:a1", true, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := original.Hide("lms:demo:a2"); err != nil {
+		t.Fatal(err)
+	}
+	if err := original.SetLink("demo", "c1", "library", false); err != nil {
+		t.Fatal(err)
+	}
+	saved, err := os.ReadFile(original.Path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A v1 snapshot can carry additional attributes from another writer.
+	saved = append([]byte("{\n  \"extra\": true,"), saved[1:]...)
+
+	for _, tt := range []struct {
+		name, contents string
+	}{
+		{"truncated", `{"version":1,"sources":{"demo":`},
+		{"wrong entry type", `{"version":1,"sources":{"demo":{ "done": [] }}}`},
+		{"missing version", `{"sources":{}}`},
+		{"missing sources", `{"version":1}`},
+		{"null root", `null`},
+		{"null source", `{"version":1,"sources":{"demo":null}}`},
+		{"future version", `{"version":2,"sources":{}}`},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			s, _ := newService(t, p)
+			damaged := []byte(tt.contents)
+			if err := os.WriteFile(s.Path, damaged, 0600); err != nil {
+				t.Fatal(err)
+			}
+			beforeReads := p.courseReads
+			refreshErr := s.Sync(ctx)
+			after, err := os.ReadFile(s.Path)
+			if err != nil || !bytes.Equal(damaged, after) {
+				t.Fatalf("refresh replaced the unreadable state: %v", err)
+			}
+			if !errors.Is(refreshErr, errStateUnavailable) || p.courseReads != beforeReads {
+				t.Fatalf("refresh failed to stop before fetching courses: %v", refreshErr)
+			}
+			if views := s.Status(); len(views) != 1 || views[0].Error == "" || len(views[0].Courses) != 0 {
+				t.Fatalf("unexpected status for unreadable state: %+v", views)
+			}
+			if err := s.SetDone("lms:demo:a1", false, nil); !errors.Is(err, errStateUnavailable) {
+				t.Fatalf("write attempted without a readable state: %v", err)
+			}
+			if err := os.WriteFile(s.Path, saved, 0600); err != nil {
+				t.Fatal(err)
+			}
+			it, err := s.Item("lms:demo:a1")
+			if err != nil || !it.Done || it.CourseID != "library" {
+				t.Fatalf("restored overrides unavailable: %+v, %v", it, err)
+			}
+			if _, err := s.Item("lms:demo:a2"); !errors.Is(err, ErrNotFound) {
+				t.Fatalf("restored hidden assignment appeared: %v", err)
+			}
+			if views := s.Status(); len(views) != 1 || views[0].Error != "" || len(views[0].Courses) != 2 {
+				t.Fatalf("status did not recover: %+v", views)
+			}
+		})
 	}
 }
 

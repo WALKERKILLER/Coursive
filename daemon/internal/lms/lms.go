@@ -29,8 +29,9 @@ import (
 )
 
 const (
-	dueSoon   = 24 * time.Hour
-	annWindow = 30 * 24 * time.Hour
+	dueSoon      = 24 * time.Hour
+	annWindow    = 30 * 24 * time.Hour
+	stateVersion = 1
 	// Every is how often the daemon syncs learning platforms.
 	Every = 30 * time.Minute
 )
@@ -97,21 +98,41 @@ var (
 	ErrNoSource          = errors.New("没有已登录的学习平台来源")
 	ErrAssignmentChanged = errors.New("作业已变化，请重新查看")
 	errStateNotSaved     = errors.New("学习平台状态未保存，请重试")
+	errStateUnavailable  = errors.New("学习平台状态无法读取，已有文件已保留")
 )
 
-func (s *Service) loadLocked() {
+func (s *Service) loadLocked() error {
 	if s.loaded {
-		return
+		return nil
 	}
-	s.loaded = true
-	s.st = stateFile{Version: 1, Sources: map[string]*platformState{}}
-	if b, err := os.ReadFile(s.Path); err == nil {
-		json.Unmarshal(b, &s.st)
+	var state stateFile
+	b, err := os.ReadFile(s.Path)
+	switch {
+	case errors.Is(err, os.ErrNotExist):
+		if _, entryErr := os.Lstat(s.Path); !errors.Is(entryErr, os.ErrNotExist) {
+			return errStateUnavailable
+		}
+		state = stateFile{Version: stateVersion, Sources: map[string]*platformState{}}
+	case err != nil:
+		slog.Debug("lms: state read failed", "err", err)
+		return errStateUnavailable
+	default:
+		if err := json.Unmarshal(b, &state); err != nil {
+			slog.Debug("lms: state decode failed", "err", err)
+			return errStateUnavailable
+		}
+		if state.Version != stateVersion || state.Sources == nil {
+			return errStateUnavailable
+		}
+		for _, platform := range state.Sources {
+			if platform == nil {
+				return errStateUnavailable
+			}
+		}
 	}
-	if s.st.Sources == nil {
-		s.st.Sources = map[string]*platformState{}
-	}
+	s.st, s.loaded = state, true
 	s.syncing, s.errs = map[string]bool{}, map[string]string{}
+	return nil
 }
 
 func (s *Service) saveLocked() error {
@@ -194,7 +215,10 @@ func (s *Service) Sync(ctx context.Context) error {
 
 func (s *Service) syncOne(ctx context.Context, src Source) error {
 	s.mu.Lock()
-	s.loadLocked()
+	if err := s.loadLocked(); err != nil {
+		s.mu.Unlock()
+		return err
+	}
 	if s.syncing[src.ID] {
 		s.mu.Unlock()
 		return nil
@@ -370,7 +394,7 @@ func (s *Service) Status() []SourceStatus {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.loadLocked()
+	readErr := s.loadLocked()
 	ids := map[string]bool{}
 	for id := range live {
 		ids[id] = true
@@ -388,6 +412,9 @@ func (s *Service) Status() []SourceStatus {
 		st := SourceStatus{Source: id, Title: ps.Title, Syncing: s.syncing[id], Error: s.errs[id], SyncedAt: ps.SyncedAt, Courses: []CourseView{}}
 		if src, ok := live[id]; ok {
 			st.SignedIn, st.Title = true, src.Title
+		}
+		if readErr != nil {
+			st.Error = readErr.Error()
 		}
 		for _, co := range ps.Courses {
 			st.Courses = append(st.Courses, courseViewLocked(id, ps, co, now))
@@ -445,7 +472,9 @@ func itemLocked(source string, ps *platformState, co sources.LMSCourse, a source
 func (s *Service) Items() []Item {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.loadLocked()
+	if s.loadLocked() != nil {
+		return nil
+	}
 	var out []Item
 	for source, ps := range s.st.Sources {
 		for _, co := range ps.Courses {
@@ -466,7 +495,9 @@ func (s *Service) Items() []Item {
 func (s *Service) Item(id string) (Item, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.loadLocked()
+	if err := s.loadLocked(); err != nil {
+		return Item{}, err
+	}
 	source, ps, course, a, ok := s.findLocked(id)
 	if !ok || ps.Hidden[id] {
 		return Item{}, ErrNotFound
@@ -510,7 +541,9 @@ type CompletionBase struct {
 func (s *Service) SetDone(id string, done bool, base *CompletionBase) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.loadLocked()
+	if err := s.loadLocked(); err != nil {
+		return err
+	}
 	source, ps, course, a, ok := s.findLocked(id)
 	if !ok {
 		return ErrNotFound
@@ -533,7 +566,9 @@ func (s *Service) Unhide(id string) error { return s.setHidden(id, false) }
 func (s *Service) setHidden(id string, hidden bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.loadLocked()
+	if err := s.loadLocked(); err != nil {
+		return err
+	}
 	_, ps, _, _, ok := s.findLocked(id)
 	if !ok {
 		return ErrNotFound
@@ -563,7 +598,9 @@ func normName(s string) string {
 func (s *Service) AutoLink(refs []Ref) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.loadLocked()
+	if s.loadLocked() != nil {
+		return false
+	}
 	changed := false
 	for _, ps := range s.st.Sources {
 		if ps.Links == nil {
@@ -618,7 +655,9 @@ func match(name string, refs []Ref) string {
 func (s *Service) SetLink(source, course, library string, auto bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.loadLocked()
+	if err := s.loadLocked(); err != nil {
+		return err
+	}
 	ps := s.st.Sources[source]
 	found := false
 	if ps != nil {
@@ -652,7 +691,9 @@ type CourseDetail struct {
 func (s *Service) Detail(source, course string) (CourseDetail, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.loadLocked()
+	if err := s.loadLocked(); err != nil {
+		return CourseDetail{}, err
+	}
 	ps := s.st.Sources[source]
 	if ps == nil {
 		return CourseDetail{}, ErrNotFound
@@ -762,7 +803,9 @@ func SafeName(s, fallback string) string {
 func (s *Service) CourseName(source, course string) string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.loadLocked()
+	if s.loadLocked() != nil {
+		return ""
+	}
 	if ps := s.st.Sources[source]; ps != nil {
 		for _, co := range ps.Courses {
 			if co.ID == course {
@@ -777,7 +820,9 @@ func (s *Service) CourseName(source, course string) string {
 func (s *Service) LinkedCourse(source, course string) string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.loadLocked()
+	if s.loadLocked() != nil {
+		return ""
+	}
 	if ps := s.st.Sources[source]; ps != nil {
 		return ps.Links[course].Course
 	}
@@ -788,7 +833,9 @@ func (s *Service) LinkedCourse(source, course string) string {
 func (s *Service) Forget(source string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.loadLocked()
+	if s.loadLocked() != nil {
+		return
+	}
 	if _, ok := s.st.Sources[source]; ok {
 		delete(s.st.Sources, source)
 		_ = s.saveLocked()
