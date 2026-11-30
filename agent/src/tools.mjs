@@ -490,7 +490,7 @@ export function createTools(conv, pluginGroups = {}, extra = {}) {
 					doneTitle: "笔记已保存",
 					...(old ? noteRevision(note, old.body) : {
 						forceConfirm: true, lines: [course_id || "本地资料库", "创建后无法在聊天中撤销"],
-						op: { type: "save_note", note },
+						op: { type: "save_note", receipt: true, note },
 					}),
 					said: ({note: n}) => `已保存[笔记「${n.title}」](coursive://note/${enc(n.id)})，文件：${n.path}`,
 				});

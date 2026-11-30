@@ -377,14 +377,15 @@ func TestQuizOperationReceiptRollsBackAndSurvivesDeletion(t *testing.T) {
 	in := store.Quiz{Title: "操作系统练习", Source: "agent", Questions: []store.QuizQuestion{
 		{Stem: "示例？", Ref: "coursive://lecture/one?t=0", Options: []store.QuizOption{{Text: "对", Rationale: "成立"}, {Text: "错", Rationale: "不成立"}}, Answer: 0},
 	}}
-	id, err := quizOperationQuizID(operation)
+	op, err := newCreationOperation("quiz", operation)
+	id := op.id
 	if err != nil {
 		t.Fatal(err)
 	}
 	allowCommit := rejectMirrorCommit(t, st.DB, "INSERT ON quizzes")
 	_, _, err = l.SaveQuizOperation(ctx, operation, in)
 	requireMirrorCommitFailure(t, err)
-	for _, rel := range []string{quizFile(id), quizCreationPath(id)} {
+	for _, rel := range []string{quizFile(id), op.path()} {
 		if _, err := os.Stat(l.Abs(rel)); !os.IsNotExist(err) {
 			t.Fatalf("rejected commit left %s: %v", rel, err)
 		}
@@ -418,7 +419,7 @@ func TestQuizOperationReceiptRollsBackAndSurvivesDeletion(t *testing.T) {
 	if emitted, err := l.QuizOperationCreated(ctx, operation); err != nil || !emitted {
 		t.Fatalf("deleted quiz lost the receipt: %t %v", emitted, err)
 	}
-	if _, _, err := l.SaveQuizOperation(ctx, operation, in); !errors.Is(err, ErrQuizOperationUnavailable) {
+	if _, _, err := l.SaveQuizOperation(ctx, operation, in); !errors.Is(err, ErrCreationUnavailable) {
 		t.Fatalf("deleted quiz retried: %v", err)
 	}
 	if _, err := st.Quiz(ctx, id); !errors.Is(err, sql.ErrNoRows) {

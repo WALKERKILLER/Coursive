@@ -4,7 +4,6 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/walkerkiller/coursive/daemon/internal/library"
 	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
 
@@ -42,44 +41,6 @@ func (s *Server) addQuiz(_ http.ResponseWriter, r *http.Request) (any, error) {
 		return nil, quizErr(err)
 	}
 	s.quizzesChanged(q.ID)
-	return q, nil
-}
-
-func quizOperationError(err error) error {
-	switch {
-	case errors.Is(err, library.ErrQuizOperationUnavailable):
-		return apiError{http.StatusGone, err.Error()}
-	case errors.Is(err, library.ErrQuizOperationIncomplete):
-		return retryableAPIError{apiError{http.StatusConflict, err.Error()}}
-	case errors.Is(err, library.ErrStudyConflict):
-		return apiError{http.StatusConflict, "这张操作卡与原练习的记录不一致"}
-	case errors.Is(err, library.ErrStudyInvalid):
-		return badRequest("操作卡或练习记录无效")
-	default:
-		return quizErr(err)
-	}
-}
-
-func (s *Server) quizOperationStatus(_ http.ResponseWriter, r *http.Request) (any, error) {
-	created, err := s.Lib.QuizOperationCreated(r.Context(), r.PathValue("id"))
-	if err != nil {
-		return nil, quizOperationError(err)
-	}
-	return map[string]bool{"created": created}, nil
-}
-
-func (s *Server) addQuizOperation(_ http.ResponseWriter, r *http.Request) (any, error) {
-	var in store.Quiz
-	if err := decode(r, &in); err != nil {
-		return nil, err
-	}
-	q, created, err := s.Lib.SaveQuizOperation(r.Context(), r.PathValue("id"), in)
-	if err != nil {
-		return nil, quizOperationError(err)
-	}
-	if created {
-		s.quizzesChanged(q.ID)
-	}
 	return q, nil
 }
 

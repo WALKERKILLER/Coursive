@@ -332,8 +332,8 @@ func (s *Server) Handler() http.Handler {
 	})
 	h("GET /api/quizzes", s.quizzes)
 	h("POST /api/quizzes", s.addQuiz)
-	h("GET /api/quiz-operations/{id}", s.quizOperationStatus)
-	h("POST /api/quiz-operations/{id}", s.addQuizOperation)
+	h("GET /api/creation-operations/{kind}/{id}", s.creationOperationStatus)
+	h("POST /api/creation-operations/{kind}/{id}", s.applyCreationOperation)
 	h("GET /api/quizzes/{id}", s.quiz)
 	h("DELETE /api/quizzes/{id}", s.deleteQuiz)
 	h("POST /api/quizzes/{id}/attempts", s.addQuizAttempt)
@@ -957,10 +957,14 @@ func (s *Server) putNote(_ http.ResponseWriter, r *http.Request) (any, error) {
 		return nil, apiError{409, "其他设备已修改此笔记，请另存本机编辑"}
 	}
 	if err == nil {
-		s.Bus.Publish("notes_changed", map[string]string{"id": n.ID, "lecture_id": n.LectureID, "course_id": n.CourseID})
-		s.knowledgeChanged()
+		s.notesChanged(n)
 	}
 	return n, err
+}
+
+func (s *Server) notesChanged(n store.Note) {
+	s.Bus.Publish("notes_changed", map[string]string{"id": n.ID, "lecture_id": n.LectureID, "course_id": n.CourseID})
+	s.knowledgeChanged()
 }
 
 // ---- settings & library ----

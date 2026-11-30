@@ -539,38 +539,40 @@ test("workspace tools disclose irreversible writes and preserve later card moves
 	} finally {await done();}
 });
 
-test("new quiz cards recover a failed result write without creating a second quiz", async (t) => {
-	const { bot, deps, dir, done } = await setup({ approval: "ask" });
-	t.after(done);
-	const { id } = await bot.propose({ kind: "quiz", title: "练习", op: { type: "new_quiz", receipt: true, quiz: { title: "复习" } } });
-	let created = false;
-	let restore;
-	deps.api = async (method, path) => {
-		assert.equal(path, `/api/quiz-operations/${id}`);
-		if (method === "GET") return { created };
-		if (!created) {
-			created = true;
-			restore = await blockProposalFile(bot);
-		}
-		return { id: "same-quiz" };
-	};
-	await assert.rejects(applyOperationProposal(id, deps));
-	assert.equal(bot.proposal(id).state, "pending");
-	await restore();
-	const restarted = new Bot(dir);
-	await restarted.load();
-	deps.bot = restarted;
-	await assert.rejects(dismissOperationProposal(id, deps), /练习已经保存过/);
-	assert.equal((await applyOperationProposal(id, deps)).result.quiz.id, "same-quiz");
-	const oldCard = { type: "new_quiz", quiz: { title: "以前的练习" } };
-	await runOp(oldCard, { api: async (method, path) => assert.deepEqual([method, path], ["POST", "/api/quizzes"]) });
+for (const [kind, type, label] of [["quiz", "new_quiz", "练习"], ["note", "save_note", "笔记"]]) {
+	test(`new ${kind} cards recover a failed result write without creating a second copy`, async (t) => {
+		const { bot, deps, dir, done } = await setup({ approval: "ask" });
+		t.after(done);
+		const { id } = await bot.propose({ kind, title: label, op: { type, receipt: true, [kind]: { title: "复习" } } });
+		let created = false;
+		let restore;
+		deps.api = async (method, path) => {
+			assert.equal(path, `/api/creation-operations/${kind}/${id}`);
+			if (method === "GET") return { created };
+			if (!created) {
+				created = true;
+				restore = await blockProposalFile(bot);
+			}
+			return { id: "same-resource" };
+		};
+		await assert.rejects(applyOperationProposal(id, deps));
+		assert.equal(bot.proposal(id).state, "pending");
+		await restore();
+		const restarted = new Bot(dir);
+		await restarted.load();
+		deps.bot = restarted;
+		await assert.rejects(dismissOperationProposal(id, deps), new RegExp(`${label}已经保存过`));
+		assert.equal((await applyOperationProposal(id, deps)).result[kind].id, "same-resource");
+		const oldCard = { type, [kind]: { title: "以前的资料" } };
+		await runOp(oldCard, { api: async (method, path) => assert.deepEqual([method, path], kind === "quiz" ? ["POST", "/api/quizzes"] : ["PUT", "/api/notes"]) });
 
-	const unavailable = await restarted.propose({ kind: "quiz", title: "场景", op: { type: "new_quiz", receipt: true, quiz: { title: "复习" } } });
-	await assert.rejects(applyOperationProposal(unavailable.id, {
-		...deps, api: async (method, path) => {
-			assert.deepEqual([method, path], ["POST", `/api/quiz-operations/${unavailable.id}`]);
-			throw Object.assign(new Error("练习已删除"), { status: 410 });
-		},
-	}), { status: 410 });
-	assert.equal(restarted.proposal(unavailable.id).state, "failed");
-});
+		const unavailable = await restarted.propose({ kind, title: "场景", op: { type, receipt: true, [kind]: { title: "复习" } } });
+		await assert.rejects(applyOperationProposal(unavailable.id, {
+			...deps, api: async (method, path) => {
+				assert.deepEqual([method, path], ["POST", `/api/creation-operations/${kind}/${unavailable.id}`]);
+				throw Object.assign(new Error("练习已删除"), { status: 410 });
+			},
+		}), { status: 410 });
+		assert.equal(restarted.proposal(unavailable.id).state, "failed");
+	});
+}

@@ -9,7 +9,7 @@ import { isDeepStrictEqual } from "node:util";
 import { validateTask } from "./tasks.mjs";
 import { courseFileTools } from "./course-files.mjs";
 import { saveConfirmedTimeline } from "./daemon.mjs";
-import { hasOperationReceipt } from "./bot.mjs";
+import { creationKind, hasOperationReceipt } from "./bot.mjs";
 
 const bad = (message, status = 400) => Object.assign(new Error(message), { status });
 const pendingConflict = message => Object.assign(bad(message, 409), { keepPending: true });
@@ -143,15 +143,17 @@ export function dismissOperationProposal(id, deps) {
 				throw pendingConflict("暂时无法确认资料整理结果，请稍后重试。");
 			}
 		}
-		if (p.op?.type === "new_quiz" && p.op.receipt === true) {
+		const kind = creationKind(p.op);
+		if (kind) {
+			const label = kind === "note" ? "笔记" : "练习";
 			let status;
 			try {
-				status = await deps.api("GET", `/api/quiz-operations/${enc(p.id)}`);
+				status = await deps.api("GET", creationPath(kind, p.id));
 			} catch {
-				throw pendingConflict("暂时无法确认练习是否已保存，请稍后重试。");
+				throw pendingConflict(`暂时无法确认${label}是否已保存，请稍后重试。`);
 			}
-			if (status?.created === true) throw pendingConflict("练习已经保存过。请点击应用恢复这张卡的结果。");
-			if (status?.created !== false) throw pendingConflict("暂时无法确认练习是否已保存，请稍后重试。");
+			if (status?.created === true) throw pendingConflict(`${label}已经保存过。请点击应用恢复这张卡的结果。`);
+			if (status?.created !== false) throw pendingConflict(`暂时无法确认${label}是否已保存，请稍后重试。`);
 		}
 	}, proposalRefusal);
 }
@@ -161,6 +163,19 @@ export function undoOperationProposal(id, deps) {
 		if (!p.undo) throw bad("这个操作不能撤销", 409);
 		return runOp(p.undo, deps, p);
 	}, proposalRefusal);
+}
+
+const creationPath = (kind, id) => `/api/creation-operations/${kind}/${enc(id)}`;
+
+async function runCreation(kind, body, deps, proposal) {
+	if (!proposal?.id) throw bad("请先记录操作卡再保存");
+	try {
+		return await deps.api("POST", creationPath(kind, proposal.id), body);
+	} catch (error) {
+		if (error?.status === 404 || error?.status === 405) throw pendingConflict("当前 Coursive 版本不支持从操作卡恢复结果，请更新后重试。");
+		if (error instanceof Error && (!error.status || error.retryable || error.status >= 500)) error.keepPending = true;
+		throw error;
+	}
 }
 
 /**
@@ -176,6 +191,7 @@ export async function runOp(op, deps, proposal) {
 			return { app_op: op.command };
 		case "save_note": {
 			const note = op.note;
+			if (creationKind(op)) return { note: await runCreation("note", note, deps, proposal) };
 			// Older persisted revision cards always kept the title they read.
 			const input = typeof note.base_body === "string" && note.base_title === undefined
 				? { ...note, base_title: note.title } : note;
@@ -183,17 +199,8 @@ export async function runOp(op, deps, proposal) {
 		}
 		case "new_schedule":
 			return deps.api("POST", "/api/schedule", op.item);
-		case "new_quiz": {
-			if (!op.receipt) return { quiz: await deps.api("POST", "/api/quizzes", op.quiz) };
-			if (!proposal?.id) throw bad("保存练习需要先记录操作卡");
-			try {
-				return { quiz: await deps.api("POST", `/api/quiz-operations/${enc(proposal.id)}`, op.quiz) };
-			} catch (error) {
-				if (error?.status === 404 || error?.status === 405) throw pendingConflict("当前 Coursive 版本不支持练习重试，请更新后重试。");
-				if (error instanceof Error && (!error.status || error.retryable || error.status >= 500)) error.keepPending = true;
-				throw error;
-			}
-		}
+		case "new_quiz":
+			return { quiz: creationKind(op) ? await runCreation("quiz", op.quiz, deps, proposal) : await deps.api("POST", "/api/quizzes", op.quiz) };
 		case "sync_courses":
 			return { courses: ((await deps.api("GET", "/api/courses?sync=1")) ?? []).length };
 		case "delete_schedule": {

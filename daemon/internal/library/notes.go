@@ -19,9 +19,6 @@ import (
 func (l *Library) SaveNote(ctx context.Context, n store.Note) (store.Note, error) {
 	l.mirrorMu.Lock()
 	defer l.mirrorMu.Unlock()
-	if n.ID != "" && !validStudyID(n.ID) {
-		return n, ErrStudyInvalid
-	}
 	root, err := os.OpenRoot(l.Root)
 	if err != nil {
 		return n, err
@@ -30,6 +27,14 @@ func (l *Library) SaveNote(ctx context.Context, n store.Note) (store.Note, error
 	if err := l.recoverMirrors(ctx); err != nil {
 		return n, err
 	}
+	return l.saveNoteLocked(ctx, root, n, nil)
+}
+
+func (l *Library) saveNoteLocked(ctx context.Context, root *os.Root, n store.Note, creation *creationReceipt) (store.Note, error) {
+	if n.ID != "" && !validStudyID(n.ID) {
+		return n, ErrStudyInvalid
+	}
+	var err error
 	guarded := n.BaseBody != nil || n.BaseTitle != nil
 	var old store.Note
 	if n.ID == "" {
@@ -38,6 +43,9 @@ func (l *Library) SaveNote(ctx context.Context, n store.Note) (store.Note, error
 		old, err = l.Store.Note(ctx, n.ID)
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return n, err
+		}
+		if creation != nil && err == nil {
+			return n, ErrCreationIncomplete
 		}
 		if (n.CreateOnly && err == nil) || (guarded && errors.Is(err, sql.ErrNoRows)) {
 			return n, ErrStudyConflict
@@ -60,9 +68,7 @@ func (l *Library) SaveNote(ctx context.Context, n store.Note) (store.Note, error
 		}
 		n.Pinned = old.Pinned
 	}
-	if strings.TrimSpace(n.Title) == "" {
-		n.Title = "未命名笔记"
-	}
+	n.Title = noteTitle(n.Title)
 	var dir string
 	switch {
 	case n.LectureID != "":
@@ -93,6 +99,11 @@ func (l *Library) SaveNote(ctx context.Context, n store.Note) (store.Note, error
 	if err := checkedLibraryDir(root, dir, true); err != nil {
 		return n, err
 	}
+	if creation != nil {
+		if err := checkUnindexedNoteCreation(root, dir, n.ID); err != nil {
+			return n, err
+		}
+	}
 	var before []byte
 	if old.Path == n.Path {
 		before = original
@@ -107,6 +118,9 @@ func (l *Library) SaveNote(ctx context.Context, n store.Note) (store.Note, error
 		}
 		if original != nil && old.Path != n.Path {
 			return m.replaceRooted(root, old.Path, original, nil)
+		}
+		if creation != nil {
+			return m.writeJSON(creation.path(), creation, true)
 		}
 		return nil
 	})
@@ -180,6 +194,13 @@ func isNotePath(rel string) bool {
 	dir := path.Dir(rel)
 	return path.Clean(rel) == rel && !strings.Contains(rel, "\\") && strings.HasSuffix(rel, ".md") &&
 		(strings.HasPrefix(rel, "notes/") || strings.HasPrefix(dir, "courses/") && path.Base(dir) == "notes")
+}
+
+func noteTitle(title string) string {
+	if strings.TrimSpace(title) == "" {
+		return "未命名笔记"
+	}
+	return title
 }
 
 // Blank LF lines after the front matter separate it from the indexed body.

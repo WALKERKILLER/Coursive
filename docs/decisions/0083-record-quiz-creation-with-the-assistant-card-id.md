@@ -22,7 +22,7 @@ Recover one card after a lost response and keep student attempts and intentional
 
 ## Decision Outcome
 
-The assistant stores new operation cards before sending a request. The daemon derives the quiz ID from the card ID and checks the digest of the validated request. It publishes both `quizzes/<id>.json` and its receipt under `quizzes/operations/` in the existing transaction. Recovery removes both after a rejected transaction. Replaying one card returns the same quiz with its current attempts. A changed request or a missing original fails without creating a replacement. The earlier unguarded card format retains its established route.
+The assistant stores new operation cards before sending a request. The daemon derives the quiz ID from the card ID and checks the digest of the validated request. It publishes both `quizzes/<id>.json` and its receipt under `creation-receipts/quiz/` in the existing transaction. Recovery removes both after a rejected transaction. Replaying one card returns the same quiz with its current attempts. A changed request or a missing original fails without creating a replacement. The earlier unguarded card format retains its established route.
 
 ## Pros and Cons of the Options
 

@@ -72,10 +72,16 @@ export function validateBotPatch(patch) {
 	return out;
 }
 
+export function creationKind(op) {
+	if (op?.receipt !== true) return undefined;
+	if (op.type === "save_note") return "note";
+	if (op.type === "new_quiz") return "quiz";
+	return undefined;
+}
+
 // These operations have an owning service that can reconcile the same card.
 export function hasOperationReceipt(op) {
-	return op?.type === "task" || op?.type === "course_files" ||
-		(op?.type === "new_quiz" && op.receipt === true);
+	return op?.type === "task" || op?.type === "course_files" || creationKind(op) !== undefined;
 }
 
 export class Bot {
