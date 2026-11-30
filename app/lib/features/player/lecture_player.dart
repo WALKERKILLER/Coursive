@@ -316,8 +316,8 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
   /// Asks the assistant host to write the outline (one model call over the
   /// whole transcript), by main stage or, when [detailed], by topic. Errors
   /// land in [outlineError].
-  Future<void> generateOutline({bool detailed = false}) async {
-    if (outlineBusy) return;
+  Future<List<Chapter>?> generateOutline({bool detailed = false}) async {
+    if (outlineBusy) return null;
     outlineBusy = true;
     outlineError = null;
     notifyListeners();
@@ -325,15 +325,36 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
       final r = (await api.post('/agent/timeline', {
         'lecture_id': lectureId,
         'detail': detailed ? 'detailed' : 'concise',
+        'base': [for (final chapter in chapters) chapter.j],
       }, const Duration(minutes: 4)) as Map).cast<String, dynamic>();
-      chapters = jsonList(r['chapters'])
+      final saved = jsonList(r['chapters'])
           .map((e) => Chapter((e as Map).cast<String, dynamic>()))
           .toList();
+      chapters = saved;
+      return saved;
     } catch (e) {
       outlineError = '$e';
+      if (!_disposed && e is ApiError && e.status == 409) {
+        await reloadTimeline();
+      }
+      return null;
     } finally {
       outlineBusy = false;
       if (!_disposed) notifyListeners();
+    }
+  }
+
+  Future<void> restoreOutline(
+    List<Chapter> previous,
+    List<Chapter> expected,
+  ) async {
+    try {
+      await api.put('/api/lectures/$lectureId/timeline/confirmed', {
+        'base': [for (final chapter in expected) chapter.j],
+        'chapters': [for (final chapter in previous) chapter.j],
+      });
+    } finally {
+      await reloadTimeline();
     }
   }
 

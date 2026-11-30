@@ -29,6 +29,20 @@ export const api = async (method, path, body) => request(method, path, JSON.stri
 
 export const get = (path) => api("GET", path);
 
+export const timelinePath = (id) => `/api/lectures/${encodeURIComponent(id)}/timeline`;
+
+export async function saveConfirmedTimeline(request, id, text, base) {
+	if (!Array.isArray(base)) throw Object.assign(new Error("大纲缺少可核对的原版本"), { status: 409 });
+	try {
+		return await request("PUT", timelinePath(id) + "/confirmed", { text, base });
+	} catch (error) {
+		if (error.status === 404 || error.status === 405) {
+			throw Object.assign(new Error("当前 Coursive 版本不支持校验大纲版本，请更新后重试"), { status: 409 });
+		}
+		throw error;
+	}
+}
+
 // The daemon serializes a single conversation change with sync and restore.
 export function commitSessionKind(id, kind, logName) {
 	const path = `/api/agent/session-metadata/${encodeURIComponent(id)}`;

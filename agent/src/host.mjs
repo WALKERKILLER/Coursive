@@ -531,13 +531,14 @@ route("DELETE", "/transcript-review/([^/]+)", async (_req,[id]) => transcriptRev
 // POST /timeline generates and saves a lecture outline (the player's button);
 // detail is "concise" (the default) or "detailed".
 route("POST", "/timeline", async (req, _m, res) => {
-	const { lecture_id, detail } = await body(req);
+	const { lecture_id, detail, base } = await body(req);
+	if (base !== undefined && !Array.isArray(base)) throw httpError(400, "大纲原版本必须是章节列表");
 	if (!lecture_id) throw httpError(400, "缺少 lecture_id");
 	const ac = new AbortController();
 	res.on("close", () => {
 		if (!res.writableFinished) ac.abort();
 	});
-	return { chapters: await generateTimeline(pipeline, lecture_id, ac.signal, detail === "detailed" ? "detailed" : "concise") };
+	return { chapters: await generateTimeline(pipeline, lecture_id, ac.signal, detail === "detailed" ? "detailed" : "concise", base) };
 });
 
 function sessionTitle(s) {

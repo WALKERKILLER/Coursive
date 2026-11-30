@@ -1,7 +1,7 @@
 // Timeline outlines (时间轴大纲) as in the course-notes skill: one model
 // call over the (uniformly sampled) transcript, then daemon normalizes the
 // chapters so they tile the lecture from 00:00 to its end.
-import { api, get } from "./daemon.mjs";
+import { api, get, saveConfirmedTimeline, timelinePath } from "./daemon.mjs";
 import { entryFrom } from "./usage.mjs";
 
 const enc = encodeURIComponent;
@@ -78,9 +78,10 @@ ${slideTimes ? `PPT 换页时间（可作为分段参考）：${slideTimes}\n` :
  * saved chapters.
  * @param {import("./models.mjs").ModelPipeline} pipeline
  */
-export async function generateTimeline(pipeline, lectureId, signal, detail) {
+export async function generateTimeline(pipeline, lectureId, signal, detail, before) {
+	const base = before ?? await get(timelinePath(lectureId));
 	const text = await draftTimeline(pipeline, lectureId, signal, detail);
-	return api("PUT", `/api/lectures/${enc(lectureId)}/timeline`, { text });
+	return saveConfirmedTimeline(api, lectureId, text, base);
 }
 
 export async function draftTimeline(pipeline, lectureId, signal, detail = "concise") {

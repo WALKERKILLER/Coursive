@@ -8,6 +8,7 @@ import { Type } from "typebox";
 import { isDeepStrictEqual } from "node:util";
 import { validateTask } from "./tasks.mjs";
 import { courseFileTools } from "./course-files.mjs";
+import { saveConfirmedTimeline } from "./daemon.mjs";
 import { hasOperationReceipt } from "./bot.mjs";
 
 const bad = (message, status = 400) => Object.assign(new Error(message), { status });
@@ -200,9 +201,8 @@ export async function runOp(op, deps, proposal) {
 			return { app_op: {op:"canvas", action:"move", card_id:op.card_id, lecture_id:op.lecture_id, x:op.x, y:op.y, base_hash:d.base_hash ?? ""} };
 		}
 		case "save_outline": {
-			const path = `/api/lectures/${enc(op.lecture_id)}/timeline`;
-			if (JSON.stringify(await deps.api("GET", path)) !== op.base) throw bad("大纲已修改，请重新读取");
-			return { timeline: await deps.api("PUT", path, { text: op.text }), lecture_id: op.lecture_id };
+			const base = typeof op.base === "string" ? JSON.parse(op.base) : op.base;
+			return { timeline: await saveConfirmedTimeline(deps.api, op.lecture_id, op.text, base), lecture_id: op.lecture_id };
 		}
 		case "course_review":
 			return deps.api("POST", `/api/courses/${enc(op.course_id)}/review-handout`, { lecture_id: op.lecture_id, body: op.body });

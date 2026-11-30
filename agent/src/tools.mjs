@@ -6,7 +6,7 @@
 // and loaded on demand with find_tools, so tool schemas do not fill the
 // context of every request.
 import { Type } from "typebox";
-import { api, get } from "./daemon.mjs";
+import { api, get, saveConfirmedTimeline, timelinePath } from "./daemon.mjs";
 import { checkQuiz, QUIZ_PLAYBOOK } from "./practice.mjs";
 import { TASK_WRITES } from "./tasks.mjs";
 import { draftTimeline } from "./timeline.mjs";
@@ -228,17 +228,16 @@ export function createTools(conv, pluginGroups = {}, extra = {}) {
 	const core = [...CORE, ...(extra.core ?? [])];
 	const plugins = Object.entries(pluginGroups);
 	const saveOutline = async (lectureId, text, before) => {
-		const route = `/api/lectures/${enc(lectureId)}/timeline`;
-		const base = before ?? await get(route);
+		const base = before ?? await get(timelinePath(lectureId));
 		if (!extra.act) {
 			if (base.length) throw Error("覆盖大纲需要用户通过确认卡应用");
-			const chapters = await api("PUT", route, { text });
+			const chapters = await saveConfirmedTimeline(api, lectureId, text, base);
 			return { content: [{type: "text", text: `已保存 ${chapters.length} 个章节`}], details: { timeline: chapters, lecture_id: lectureId } };
 		}
 		return extra.act({
 			kind: "outline", title: base.length ? "覆盖课次大纲" : "保存课次大纲", doneTitle: "大纲已保存",
 			forceConfirm: !!base.length, lines: [lectureId, ...base.map((c) => c.title)],
-			op: { type: "save_outline", lecture_id: lectureId, text, base: JSON.stringify(base) },
+			op: { type: "save_outline", lecture_id: lectureId, text, base },
 			said: (r) => `已保存 ${r.timeline.length} 个章节`,
 		});
 	};
@@ -630,7 +629,7 @@ export function createTools(conv, pluginGroups = {}, extra = {}) {
 			description: "Read a lecture's outline (timeline chapters) if it has one.",
 			parameters: Type.Object({ lecture_id: Type.String() }),
 			execute: async (_id, { lecture_id }) => {
-				const chs = await get(`/api/lectures/${enc(lecture_id)}/timeline`);
+				const chs = await get(timelinePath(lecture_id));
 				if (!chs.length) return text("这节课还没有大纲。可以用 generate_timeline 生成。");
 				return text(chs.map((c) => `[${clock(c.start_ms)}]–[${clock(c.end_ms)}] ${c.title}`).join("\n"));
 			},
@@ -645,7 +644,7 @@ export function createTools(conv, pluginGroups = {}, extra = {}) {
 				detail: Type.Optional(Type.Union([Type.Literal("concise"), Type.Literal("detailed")])),
 			}),
 			execute: async (_id, { lecture_id, detail }, signal) => {
-				const before = await get(`/api/lectures/${enc(lecture_id)}/timeline`);
+				const before = await get(timelinePath(lecture_id));
 				if (before.length && !extra.act) throw Error("覆盖大纲需要用户通过确认卡应用");
 				const draft = await draftTimeline(conv.pipeline, lecture_id, signal, detail);
 				return saveOutline(lecture_id, draft, before);

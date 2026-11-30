@@ -71,17 +71,34 @@ class _OutlineTabState extends State<OutlineTab> with AutomaticKeepAliveClientMi
     prefs.update((p) => p.outlineDetailed = detailed);
     if (ctl.chapters.isEmpty || ctl.outlineBusy) return;
     final old = ctl.chapters;
-    await ctl.generateOutline(detailed: detailed);
+    final saved = await ctl.generateOutline(detailed: detailed);
     if (!mounted) return;
     final e = ctl.outlineError;
     if (e != null) return showSnack(context, l10n.outlineFailed(e));
-    showSnack(context, l10n.outlineRedone(detailed ? l10n.outlineDetailed : l10n.outlineConcise), action: l10n.commonUndo, onAction: () async {
-      prefs.update((p) => p.outlineDetailed = !detailed);
-      await ctl.api.put('/api/lectures/${ctl.lectureId}/timeline', {
-        'chapters': [for (final c in old) c.j],
-      });
-      ctl.reloadTimeline();
-    });
+    if (saved == null) return;
+    showSnack(
+      context,
+      l10n.outlineRedone(detailed ? l10n.outlineDetailed : l10n.outlineConcise),
+      action: l10n.commonUndo,
+      onAction: () async {
+        if (await _restoreOutline(old, saved)) {
+          prefs.update((p) => p.outlineDetailed = !detailed);
+        }
+      },
+    );
+  }
+
+  Future<bool> _restoreOutline(
+    List<Chapter> previous,
+    List<Chapter> expected,
+  ) async {
+    try {
+      await widget.ctl.restoreOutline(previous, expected);
+      return true;
+    } catch (error) {
+      if (mounted) showSnack(context, l10n.outlineFailed('$error'));
+      return false;
+    }
   }
 
   /// 精简 | 详细: the grain of the next outline (and of this one, rewritten).
@@ -168,10 +185,7 @@ class _OutlineTabState extends State<OutlineTab> with AutomaticKeepAliveClientMi
                         await ctl.deleteOutline();
                         if (!context.mounted) return;
                         showSnack(context, l10n.outlineDeleted, action: l10n.commonUndo, onAction: () async {
-                          await ctl.api.put('/api/lectures/${ctl.lectureId}/timeline', {
-                            'chapters': [for (final c in old) c.j],
-                          });
-                          ctl.reloadTimeline();
+                          await _restoreOutline(old, const []);
                         });
                       },
                 child: Text(l10n.commonDelete),

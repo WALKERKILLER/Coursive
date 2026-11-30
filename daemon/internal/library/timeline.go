@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -120,6 +121,17 @@ func FormatTimeline(chs []store.Chapter) string {
 // SaveTimeline normalizes and stores a lecture's outline as timeline.txt
 // and in the index.
 func (l *Library) SaveTimeline(ctx context.Context, lectureID string, chs []store.Chapter) ([]store.Chapter, error) {
+	return l.saveTimeline(ctx, lectureID, chs, nil)
+}
+
+func (l *Library) SaveTimelineIfCurrent(ctx context.Context, lectureID string, chs, expected []store.Chapter) ([]store.Chapter, error) {
+	if expected == nil {
+		return nil, ErrStudyInvalid
+	}
+	return l.saveTimeline(ctx, lectureID, chs, expected)
+}
+
+func (l *Library) saveTimeline(ctx context.Context, lectureID string, chs, expected []store.Chapter) ([]store.Chapter, error) {
 	l.mirrorMu.Lock()
 	defer l.mirrorMu.Unlock()
 	if err := l.recoverMirrors(ctx); err != nil {
@@ -137,7 +149,7 @@ func (l *Library) SaveTimeline(ctx context.Context, lectureID string, chs []stor
 	if err != nil {
 		return nil, err
 	}
-	if err := l.writeTimeline(ctx, lec, chs); err != nil {
+	if err := l.writeTimeline(ctx, lec, chs, expected); err != nil {
 		return nil, err
 	}
 	return chs, nil
@@ -153,14 +165,14 @@ func (l *Library) DeleteTimeline(ctx context.Context, lectureID string) error {
 	if err != nil {
 		return err
 	}
-	return l.writeTimeline(ctx, lec, nil)
+	return l.writeTimeline(ctx, lec, nil, nil)
 }
 
 // writeTimeline publishes the file and its manifest while SQLite is open.
 // The caller has recovered outstanding journals under mirrorMu.
-func (l *Library) writeTimeline(ctx context.Context, lec store.Lecture, chapters []store.Chapter) error {
+func (l *Library) writeTimeline(ctx context.Context, lec store.Lecture, chapters, expected []store.Chapter) error {
 	if lec.Dir == "" {
-		return l.Store.ReplaceTimeline(ctx, lec.ID, chapters)
+		return l.Store.ReplaceTimelineMirrored(ctx, "", lec.ID, chapters, expected, nil)
 	}
 	root, err := os.OpenRoot(l.Root)
 	if err != nil {
@@ -179,6 +191,9 @@ func (l *Library) writeTimeline(ctx context.Context, lec store.Lecture, chapters
 	if err != nil {
 		return err
 	}
+	if expected != nil && !timelineMatchesFile(before, expected) {
+		return store.ErrTimelineChanged
+	}
 	var after []byte
 	var timeline string
 	if chapters != nil {
@@ -190,7 +205,7 @@ func (l *Library) writeTimeline(ctx context.Context, lec store.Lecture, chapters
 		return err
 	}
 	m := l.beginMirror()
-	err = l.Store.ReplaceTimelineMirrored(ctx, m.token(), lec.ID, chapters, func() error {
+	err = l.Store.ReplaceTimelineMirrored(ctx, m.token(), lec.ID, chapters, expected, func() error {
 		if before != nil || after != nil {
 			if err := m.replaceRooted(root, rel, before, after); err != nil {
 				return err
@@ -200,6 +215,24 @@ func (l *Library) writeTimeline(ctx context.Context, lec store.Lecture, chapters
 	})
 	m.finish(ctx, err)
 	return err
+}
+
+func timelineMatchesFile(raw []byte, expected []store.Chapter) bool {
+	text := string(raw)
+	canonical := FormatTimeline(expected)
+	if text == canonical {
+		return true
+	}
+	parsed := ParseTimeline(text)
+	lines := 0
+	for line := range strings.SplitSeq(text, "\n") {
+		if strings.TrimSpace(line) != "" {
+			lines++
+		}
+	}
+	// The portable format stores whole seconds. Ignore line endings and
+	// accepted list formatting while keeping unrecognized file content safe.
+	return lines == len(parsed) && slices.Equal(parsed, ParseTimeline(canonical))
 }
 
 func (l *Library) reindexTimeline(ctx context.Context, root *os.Root, dir string, manifest lectureManifest) (bool, error) {

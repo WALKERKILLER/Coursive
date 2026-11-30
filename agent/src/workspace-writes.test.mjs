@@ -62,3 +62,19 @@ test("confirmed schedule removal carries the snapshot from current and stored ca
 	}), /请更新后重试/);
 	assert.equal(calls.length, 2);
 });
+
+test("outline publication uses the saved baseline without a follow-up read", async () => {
+	const base = [{ idx: 0, start_ms: 0, end_ms: 1234, title: " 原章节 " }];
+	const op = { type: "save_outline", lecture_id: "lecture", text: "00:00-00:01：新章节", base: JSON.stringify(base) };
+	const calls = [];
+	const deps = { api: async (...args) => { calls.push(args); return []; } };
+	for (const saved of [op, { ...op, base: [] }]) {
+		assert.deepEqual(await runOp(saved, deps), { timeline: [], lecture_id: "lecture" });
+	}
+	assert.deepEqual(calls, [base, []].map((expected) => ["PUT", "/api/lectures/lecture/timeline/confirmed", { text: op.text, base: expected }]));
+	await assert.rejects(runOp({ ...op, base: null }, deps), { status: 409 });
+	await assert.rejects(runOp(op, {
+		api: async () => { throw Object.assign(new Error("route missing"), { status: 404 }); },
+	}), /请更新后重试/);
+	assert.equal(calls.length, 2);
+});

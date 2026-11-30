@@ -5,6 +5,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"slices"
 	"strings"
 )
 
@@ -263,12 +264,25 @@ type Chapter struct {
 }
 
 func (s *Store) ReplaceTimeline(ctx context.Context, lectureID string, chs []Chapter) error {
-	return s.ReplaceTimelineMirrored(ctx, "", lectureID, chs, nil)
+	return s.ReplaceTimelineMirrored(ctx, "", lectureID, chs, nil, nil)
 }
 
+// ErrTimelineChanged reports an outline that no longer matches its read version.
+var ErrTimelineChanged = errors.New("大纲已变化，请重新查看")
+
 // ReplaceTimelineMirrored replaces the lecture's chapters in one transaction.
-func (s *Store) ReplaceTimelineMirrored(ctx context.Context, token, lectureID string, chs []Chapter, publish func() error) error {
+// A non-nil expected list guards the replacement, including an empty outline.
+func (s *Store) ReplaceTimelineMirrored(ctx context.Context, token, lectureID string, chs, expected []Chapter, publish func() error) error {
 	return s.mirrorFiles(ctx, token, func(tx *sql.Tx) error {
+		if expected != nil {
+			current, err := readTimeline(ctx, tx, lectureID)
+			if err != nil {
+				return err
+			}
+			if !slices.Equal(current, expected) {
+				return ErrTimelineChanged
+			}
+		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM timeline WHERE lecture_id=?`, lectureID); err != nil {
 			return err
 		}
@@ -283,7 +297,11 @@ func (s *Store) ReplaceTimelineMirrored(ctx context.Context, token, lectureID st
 }
 
 func (s *Store) Timeline(ctx context.Context, lectureID string) ([]Chapter, error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT idx,start_ms,end_ms,title FROM timeline WHERE lecture_id=? ORDER BY idx`, lectureID)
+	return readTimeline(ctx, s.DB, lectureID)
+}
+
+func readTimeline(ctx context.Context, db querier, lectureID string) ([]Chapter, error) {
+	rows, err := db.QueryContext(ctx, `SELECT idx,start_ms,end_ms,title FROM timeline WHERE lecture_id=? ORDER BY idx`, lectureID)
 	if err != nil {
 		return nil, err
 	}

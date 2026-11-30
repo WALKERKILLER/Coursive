@@ -212,19 +212,40 @@ func (s *Server) timeline(_ http.ResponseWriter, r *http.Request) (any, error) {
 }
 
 func (s *Server) putTimeline(_ http.ResponseWriter, r *http.Request) (any, error) {
+	return s.writeTimeline(r, false)
+}
+
+func (s *Server) putConfirmedTimeline(_ http.ResponseWriter, r *http.Request) (any, error) {
+	return s.writeTimeline(r, true)
+}
+
+func (s *Server) writeTimeline(r *http.Request, confirmed bool) (any, error) {
 	ctx, id := r.Context(), r.PathValue("id")
 	var in struct {
+		Base     []store.Chapter `json:"base"`
 		Chapters []store.Chapter `json:"chapters"`
 		Text     string          `json:"text"` // skill format, used when chapters is empty
 	}
 	if err := decode(r, &in); err != nil {
 		return nil, err
 	}
+	if confirmed && in.Base == nil {
+		return nil, badRequest("保存大纲需要原来的章节版本")
+	}
 	chs := in.Chapters
 	if len(chs) == 0 {
 		chs = library.ParseTimeline(in.Text)
 	}
-	out, err := s.Lib.SaveTimeline(ctx, id, chs)
+	var out []store.Chapter
+	var err error
+	if confirmed {
+		out, err = s.Lib.SaveTimelineIfCurrent(ctx, id, chs, in.Base)
+	} else {
+		out, err = s.Lib.SaveTimeline(ctx, id, chs)
+	}
+	if errors.Is(err, store.ErrTimelineChanged) {
+		return nil, apiError{http.StatusConflict, err.Error()}
+	}
 	if err != nil {
 		return nil, badRequest(err.Error())
 	}
