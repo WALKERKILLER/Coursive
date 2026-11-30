@@ -39,6 +39,34 @@ void main() {
     expect(anchor.page, 3);
     expect(anchor.objectId, 'page');
   });
+  test('a concave lasso selects whole gestures only where ink meets it', () {
+    StudyStroke dot(String id, Offset point, {String? gesture}) => StudyStroke(
+      id: id,
+      layer: 'main',
+      width: 2,
+      color: 0xff111111,
+      gesture: gesture,
+      points: [InkPoint(point, 1)],
+    );
+    final d = StudyDocument()
+      ..strokes = [
+        dot('inside', const Offset(8, 8), gesture: 'one'),
+        dot('outside-piece', const Offset(80, 80), gesture: 'one'),
+        dot('in-cutout', const Offset(40, 40)),
+        stroke('crosses', 1),
+      ];
+    expect(
+      d.strokesInPolygon(const [
+        Offset(0, 0),
+        Offset(60, 0),
+        Offset(60, 18),
+        Offset(18, 18),
+        Offset(18, 60),
+        Offset(0, 60),
+      ]),
+      {'inside', 'outside-piece', 'crosses'},
+    );
+  });
   test('painted outline selects pressure-dependent width, caps and dots', () {
     final d = StudyDocument()
       ..strokes = [stroke('wide', 1, brush: const StudyBrush(pressure: 1))];

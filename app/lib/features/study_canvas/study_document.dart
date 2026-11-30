@@ -1061,6 +1061,13 @@ class StudyDocument extends ChangeNotifier {
     final loop = Path()..addPolygon(polygon, true);
     final hit = <String>{};
     for (final s in inkIn(region).where(strokeVisible)) {
+      if (hit.contains(s.gesture) || s.points.isEmpty) continue;
+      // An ink sample inside the lasso already proves an intersection.
+      // Only edge grazes and segments crossing between samples need path ops.
+      if (s.width > 0 && s.points.any((point) => loop.contains(point.p))) {
+        hit.add(s.gesture);
+        continue;
+      }
       final intersection = Path.combine(
         PathOperation.intersect,
         loop,
