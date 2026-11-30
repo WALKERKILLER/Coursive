@@ -541,11 +541,12 @@ func (l *Library) saveStudyDecision(ctx context.Context, r *os.Root, dir, id str
 		return d, e
 	}
 	defer board.Close()
-	persist := canvasfiles.SaveCurrent
+	var v canvasfiles.View
 	if decision != nil {
-		persist = canvasfiles.SaveDeskChange
+		v, e = canvasfiles.SaveDeskChange(board, old.BaseHash, decision.ID, b)
+	} else {
+		v, e = canvasfiles.SaveCurrent(board, old.BaseHash, b)
 	}
-	v, e := persist(board, old.BaseHash, b)
 	if errors.Is(e, canvasfiles.ErrConflict) || errors.Is(e, canvasfiles.ErrIncomplete) {
 		return d, errors.Join(ErrStudyConflict, e)
 	}

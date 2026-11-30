@@ -69,6 +69,20 @@ func readFile(root *os.Root, name string, limit int64) ([]byte, error) {
 	return b, err
 }
 
+func readVerifiedPart(root *os.Root, key, hash string) ([]byte, error) {
+	if !validHash(hash) {
+		return nil, ErrInvalid
+	}
+	b, err := readFile(root, blobPath(key, hash), DocumentLimit)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return nil, err
+	}
+	if err != nil || digest(b) != hash {
+		return nil, ErrIncomplete
+	}
+	return b, nil
+}
+
 // publish uses the content hash as the final name. Replicas can deliver a
 // change record before a blob; readers continue at the last complete revision.
 func publish(root *os.Root, name string, data []byte) error {
@@ -241,15 +255,9 @@ func ReadAt(root *os.Root, target string) (View, error) {
 		}
 		var failed string
 		doc, e := decode(parts, func(key, h string) ([]byte, error) {
-			if !validHash(h) {
-				return nil, ErrInvalid
-			}
-			b, e := readFile(root, blobPath(key, h), DocumentLimit)
-			if e == nil && digest(b) == h {
-				return b, nil
-			}
-			if e != nil && !errors.Is(e, os.ErrNotExist) {
-				return nil, e
+			b, e := readVerifiedPart(root, key, h)
+			if !errors.Is(e, ErrIncomplete) {
+				return b, e
 			}
 			ownerKey := key
 			if strings.HasPrefix(key, "bodies/") {
@@ -276,11 +284,10 @@ func ReadAt(root *os.Root, target string) (View, error) {
 }
 
 func Save(root *os.Root, base View, raw []byte) (View, error) {
-	return save(root, base, raw, false)
+	return save(root, base, raw, "")
 }
 
-// Desk proposals change cards and edges while keeping ink files untouched.
-func save(root *os.Root, base View, raw []byte, retainInk bool) (View, error) {
+func save(root *os.Root, base View, raw []byte, decisionID string) (View, error) {
 	current, err := ReadAt(root, "")
 	if err != nil {
 		return View{}, err
@@ -291,9 +298,16 @@ func save(root *os.Root, base View, raw []byte, retainInk bool) (View, error) {
 	if current.Token != base.Token {
 		return View{}, ErrConflict
 	}
-	s, err := encode(raw, current, retainInk)
+	s, err := encode(raw, current, decisionID != "")
 	if err != nil {
 		return View{}, err
+	}
+	if decisionID != "" {
+		if err = preserveDeskParts(s, current, raw, decisionID, func(key, hash string) ([]byte, error) {
+			return readVerifiedPart(root, key, hash)
+		}); err != nil {
+			return View{}, err
+		}
 	}
 	delta := map[string]string{}
 	for k, v := range s.parts {
@@ -326,8 +340,13 @@ func save(root *os.Root, base View, raw []byte, retainInk bool) (View, error) {
 				return View{}, err
 			}
 			if r.Body != "" {
-				name := blobPath("bodies/"+strings.TrimPrefix(key, "cards/"), r.Body)
-				if err := publish(root, name, s.files[name]); err != nil {
+				bodyKey := "bodies/" + strings.TrimPrefix(key, "cards/")
+				name := blobPath(bodyKey, r.Body)
+				if body, staged := s.files[name]; staged {
+					if err := publish(root, name, body); err != nil {
+						return View{}, err
+					}
+				} else if _, err := readVerifiedPart(root, bodyKey, r.Body); err != nil {
 					return View{}, err
 				}
 			}

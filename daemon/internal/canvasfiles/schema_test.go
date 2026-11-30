@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"strings"
@@ -92,13 +93,76 @@ func TestDeskChangesRetainVerbatimInk(t *testing.T) {
 	for _, state := range []string{"accepted", "undone"} {
 		editor["desk_decisions"] = json.RawMessage(`[{"id":"draft-1","state":"` + state + `"}]`)
 		proposal, _ := json.Marshal(editor)
-		next, err := SaveDeskChange(root, base.Token, proposal)
+		next, err := SaveDeskChange(root, base.Token, "draft-1", proposal)
 		if err != nil || next.parts[key] != ink || !bytes.Contains(next.Document, []byte(`"future_tilt"`)) {
 			t.Fatalf("%s rewrote the ink: %v", state, err)
 		}
 		after, err := root.ReadFile(Directory + "/" + blobPath(key, ink))
 		if err != nil || !bytes.Equal(after, raw) {
 			t.Fatal("ink bytes changed", err)
+		}
+		base = next
+	}
+}
+
+func TestDeskDecisionKeepsUnrelatedSplitParts(t *testing.T) {
+	root := openTestStore(t)
+	var initial document
+	if err := json.Unmarshal(loadSchemaFixture(t), &initial); err != nil {
+		t.Fatal(err)
+	}
+	initial["objects"] = json.RawMessage(`[
+		{"id":"slide","x":41.5,"y":-2,"text":"前😀后","future_card":true,"sources":[
+			{"id":"source","kind":"pdf","location":{"page":3,"future_precise_region":{"unit":"normalized"}}}]},
+		{"id":"recording","x":730,"y":2,"future_card":true}
+	]`)
+	initial["connections"] = json.RawMessage(`[{"id":"link","from":"slide","to":"recording","future_edge":true}]`)
+	initial["plugin_objects"] = json.RawMessage(`[{"id":"widget","future_plugin":true}]`)
+	initial["desk_decisions"] = json.RawMessage(`[{"id":"older","state":"accepted","future_receipt":true}]`)
+	raw, _ := json.Marshal(initial)
+	first, err := SaveCurrent(root, "", raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	movedKey := "cards/" + digest([]byte("slide"))
+	bodyKey := "bodies/" + digest([]byte("slide"))
+	base := first
+	for i, step := range []struct {
+		id, action, x string
+	}{{"discarded-draft", "discarded", "41.5"}, {"draft", "accepted", "80"}, {"draft", "undone", "41.5"}} {
+		// The library's typed document no longer includes any of the added fields.
+		decisions := `[{"id":"older","state":"accepted"},{"id":"` + step.id + `","state":"` + step.action + `"}]`
+		if step.id == "draft" {
+			decisions = `[{"id":"discarded-draft","state":"discarded"},` + decisions[1:]
+		}
+		projected, _ := json.Marshal(document{
+			"version": json.RawMessage(`9`), "revision": json.RawMessage(fmt.Sprint(5 + i)),
+			"layers": initial["layers"], "strokes": json.RawMessage(`[]`),
+			"objects":        json.RawMessage(`[{"id":"slide","x":` + step.x + `,"y":-2,"text":"前😀后"},{"id":"recording","x":730,"y":2}]`),
+			"connections":    json.RawMessage(`[{"id":"link","from":"slide","to":"recording"}]`),
+			"plugin_objects": json.RawMessage(`[{"id":"widget"}]`),
+			"desk_decisions": json.RawMessage(decisions),
+		})
+		next, err := SaveDeskChange(root, base.Token, step.id, projected)
+		if err != nil {
+			t.Fatalf("%s: %v", step.action, err)
+		}
+		for key, hash := range base.parts {
+			if key == "board/state" || key == "orders/decisions" || key == movedKey && step.action != "discarded" || key == "decisions/"+digest([]byte(step.id)) {
+				continue
+			}
+			if next.parts[key] != hash {
+				t.Fatalf("%s replaced %s", step.action, key)
+			}
+		}
+		bodyHash := digest([]byte("前😀后"))
+		card, err := root.ReadFile(Directory + "/" + blobPath(movedKey, next.parts[movedKey]))
+		if err != nil || !bytes.Contains(card, []byte(`"future_precise_region"`)) || !bytes.Contains(card, []byte(bodyHash)) || !bytes.Contains(card, []byte(`"x":`+step.x)) {
+			t.Fatalf("%s card %s: %v", step.action, card, err)
+		}
+		body, err := root.ReadFile(Directory + "/" + blobPath(bodyKey, bodyHash))
+		if err != nil || string(body) != "前😀后" || !bytes.Contains(next.Document, []byte(`"future_board"`)) || !bytes.Contains(next.Document, []byte(`"future_receipt"`)) {
+			t.Fatalf("%s lost board data or Markdown body: %v", step.action, err)
 		}
 		base = next
 	}

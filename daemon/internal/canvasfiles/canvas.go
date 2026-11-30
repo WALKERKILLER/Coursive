@@ -24,14 +24,17 @@ func Current(board *os.Root) (View, error) {
 }
 
 func SaveCurrent(board *os.Root, token string, raw []byte) (View, error) {
-	return saveCurrent(board, token, raw, false)
+	return saveCurrent(board, token, raw, "")
 }
 
-func SaveDeskChange(board *os.Root, token string, raw []byte) (View, error) {
-	return saveCurrent(board, token, raw, true)
+func SaveDeskChange(board *os.Root, token, decisionID string, raw []byte) (View, error) {
+	if decisionID == "" {
+		return View{}, ErrInvalid
+	}
+	return saveCurrent(board, token, raw, decisionID)
 }
 
-func saveCurrent(board *os.Root, token string, raw []byte, retainInk bool) (View, error) {
+func saveCurrent(board *os.Root, token string, raw []byte, decisionID string) (View, error) {
 	r, err := partsRoot(board)
 	if errors.Is(err, os.ErrNotExist) && token == "" {
 		return create(board, raw)
@@ -40,7 +43,7 @@ func saveCurrent(board *os.Root, token string, raw []byte, retainInk bool) (View
 		return View{}, err
 	}
 	defer r.Close()
-	return save(r, View{Token: token}, raw, retainInk)
+	return save(r, View{Token: token}, raw, decisionID)
 }
 
 // Publish a new board only after its files and its first revision exist.
