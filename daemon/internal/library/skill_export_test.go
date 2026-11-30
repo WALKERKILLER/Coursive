@@ -86,7 +86,16 @@ func TestSkillExportRefreshesCoursewareMarkdown(t *testing.T) {
 		}
 	}
 	read(parsed, "Markdown A")
-	read(filepath.Join(materials, "旧课件.pdf.md"), "Legacy Markdown")
+	oldExport := filepath.Join(materials, "旧课件.pdf.md")
+	if _, err := os.Stat(oldExport); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("export published unverifiable Markdown: %v", err)
+	}
+	if err := os.WriteFile(oldExport, []byte("Edited old export"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	export()
+	read(oldExport, "Edited old export")
+	read(filepath.Join(materials, "旧课件.pdf"), "legacy")
 	unrelated := filepath.Join(materials, "随手记.md")
 	if err := os.WriteFile(unrelated, []byte("personal note"), 0o600); err != nil {
 		t.Fatal(err)
@@ -167,13 +176,7 @@ func TestSkillExportPreservesNonRegularCoursewareDestination(t *testing.T) {
 	if n, err := l.ExportSkill(ctx, dst); err != nil || n != 1 {
 		t.Fatalf("an unparsed asset had no Markdown to export: %d, %v", n, err)
 	}
-	parsedDir := ParsedDir(a.Path)
-	if _, _, err := writeCoursewareFixture(l.Abs(parsedDir), "Courseware"); err != nil {
-		t.Fatal(err)
-	}
-	if err := l.SetParse(ctx, a, &ParseInfo{State: "done", Pages: 3, MD: parsedDir + "/full.md"}); err != nil {
-		t.Fatal(err)
-	}
+	publishCoursewareFixture(t, l, a, 3, map[string]string{"full.md": "Courseware"})
 	if _, err := l.ExportSkill(ctx, dst); err == nil {
 		t.Fatal("export reported success despite the directory at its Markdown output path")
 	}

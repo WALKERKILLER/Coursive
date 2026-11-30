@@ -51,13 +51,22 @@ export async function lectureMaterials(call, lectureId, readSlide) {
   if (budgeted.length < (files ?? []).length) gaps.push("读取了 "+budgeted.length+" / "+files.length+" 份课件");
   if (!(files??[]).length) gaps.push("本节没有关联课件");
   for (const f of budgeted) {
-    const at = offset => call("GET",base+"/courseware/text?path="+enc(f.path)+"&offset="+offset+"&max=800");
+    const at = async offset => {
+      try {
+        return await call("GET",base+"/courseware/text?path="+enc(f.path)+"&offset="+offset+"&max=800");
+      } catch (error) {
+        if (error.status !== 404 && error.status !== 409) throw error;
+        gaps.push(f.name+" 未能核对原件，请重新解析后再引用");
+        return null;
+      }
+    };
     const first = await at(0);
-    if (!first.text?.trim()) continue;
+    if (!first?.text?.trim()) continue;
     const offsets = [...new Set([0,Math.max(0,Math.floor((first.total-800)/2)), Math.max(0,first.total-800)])];
     if (first.total > 2400) gaps.push(f.name+" 已抽取开头、中段和结尾");
     for (const offset of offsets) {
       const part = offset===0 ? first : await at(offset);
+      if (!part) break;
       const text = part.text?.trim();
       if (text) add("courseware",text,f.name,"coursive://courseware/"+enc(lectureId)+"?file="+enc(f.name)+"&q="+enc([...text].slice(0,28).join("")),offset);
     }

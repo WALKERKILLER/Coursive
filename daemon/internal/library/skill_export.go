@@ -215,7 +215,7 @@ func exportSkillMarkdown(ctx context.Context, source, dest *os.Root, asset store
 	}
 	meta := CoursewareInfo(asset)
 	f, _, parseErr := meta.OpenParsedMarkdown(ctx, source, asset.Path)
-	if errors.Is(parseErr, ErrCoursewareUnparsed) {
+	if errors.Is(parseErr, ErrCoursewareUnparsed) || errors.Is(parseErr, ErrCoursewareUnverified) {
 		return nil
 	}
 	if f != nil {

@@ -37,7 +37,7 @@ func Open(path string) (*Store, error) {
 		return nil, err
 	}
 	st := &Store{DB: db}
-	if err := st.ensureSourceColumns(); err != nil {
+	if err := st.ensureColumns(); err != nil {
 		db.Close()
 		return nil, err
 	}
@@ -695,6 +695,8 @@ type Job struct {
 	Error      string  `json:"error"`
 	CreatedAt  int64   `json:"created_at"`
 	UpdatedAt  int64   `json:"updated_at"`
+	// An explicit parse can refresh historical results without source digests.
+	VerifyLegacyParse bool `json:"-"`
 	// Live-only fields, filled by the scheduler.
 	Speed int64  `json:"speed"`
 	Conns int    `json:"conns"`
@@ -708,15 +710,26 @@ func (s *Store) PutJob(ctx context.Context, j Job) error {
 	if j.CreatedAt == 0 {
 		j.CreatedAt = t
 	}
-	_, err := s.DB.ExecContext(ctx, `INSERT INTO jobs(id,course_id,lecture_id,kind,title,state,done_bytes,total_bytes,progress,error,created_at,updated_at)
- VALUES(?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET state=excluded.state,done_bytes=excluded.done_bytes,
- total_bytes=excluded.total_bytes,progress=excluded.progress,error=excluded.error,title=excluded.title,updated_at=excluded.updated_at`,
-		j.ID, j.CourseID, j.LectureID, j.Kind, j.Title, j.State, j.DoneBytes, j.TotalBytes, j.Progress, j.Error, j.CreatedAt, t)
+	_, err := s.DB.ExecContext(ctx, `INSERT INTO jobs(`+jobColumns+`)
+ VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET state=excluded.state,done_bytes=excluded.done_bytes,
+ total_bytes=excluded.total_bytes,progress=excluded.progress,error=excluded.error,title=excluded.title,
+ updated_at=excluded.updated_at,verify_legacy_parse=excluded.verify_legacy_parse`,
+		j.ID, j.CourseID, j.LectureID, j.Kind, j.Title, j.State, j.DoneBytes, j.TotalBytes, j.Progress,
+		j.Error, j.CreatedAt, t, j.VerifyLegacyParse)
 	return err
 }
 
+const jobColumns = "id,course_id,lecture_id,kind,title,state,done_bytes,total_bytes,progress,error,created_at,updated_at,verify_legacy_parse"
+
+func scanJob(row interface{ Scan(...any) error }) (Job, error) {
+	var j Job
+	err := row.Scan(&j.ID, &j.CourseID, &j.LectureID, &j.Kind, &j.Title, &j.State, &j.DoneBytes, &j.TotalBytes,
+		&j.Progress, &j.Error, &j.CreatedAt, &j.UpdatedAt, &j.VerifyLegacyParse)
+	return j, err
+}
+
 func (s *Store) Jobs(ctx context.Context, states ...string) ([]Job, error) {
-	q := `SELECT id,course_id,lecture_id,kind,title,state,done_bytes,total_bytes,progress,error,created_at,updated_at FROM jobs`
+	q := "SELECT " + jobColumns + " FROM jobs"
 	var args []any
 	if len(states) > 0 {
 		q += ` WHERE state IN (?` + strings.Repeat(",?", len(states)-1) + `)`
@@ -732,8 +745,8 @@ func (s *Store) Jobs(ctx context.Context, states ...string) ([]Job, error) {
 	defer rows.Close()
 	out := []Job{}
 	for rows.Next() {
-		var j Job
-		if err := rows.Scan(&j.ID, &j.CourseID, &j.LectureID, &j.Kind, &j.Title, &j.State, &j.DoneBytes, &j.TotalBytes, &j.Progress, &j.Error, &j.CreatedAt, &j.UpdatedAt); err != nil {
+		j, err := scanJob(rows)
+		if err != nil {
 			return nil, err
 		}
 		out = append(out, j)
@@ -742,10 +755,7 @@ func (s *Store) Jobs(ctx context.Context, states ...string) ([]Job, error) {
 }
 
 func (s *Store) Job(ctx context.Context, id string) (Job, error) {
-	var j Job
-	err := s.DB.QueryRowContext(ctx, `SELECT id,course_id,lecture_id,kind,title,state,done_bytes,total_bytes,progress,error,created_at,updated_at FROM jobs WHERE id=?`, id).
-		Scan(&j.ID, &j.CourseID, &j.LectureID, &j.Kind, &j.Title, &j.State, &j.DoneBytes, &j.TotalBytes, &j.Progress, &j.Error, &j.CreatedAt, &j.UpdatedAt)
-	return j, err
+	return scanJob(s.DB.QueryRowContext(ctx, "SELECT "+jobColumns+" FROM jobs WHERE id=?", id))
 }
 
 func (s *Store) DeleteJob(ctx context.Context, id string) error {

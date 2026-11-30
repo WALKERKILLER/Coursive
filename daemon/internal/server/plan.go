@@ -273,7 +273,7 @@ func (s *Server) uploadCourseware(_ http.ResponseWriter, r *http.Request) (any, 
 	}
 	var queued bool
 	if s.MinerU != nil && s.MinerU.AutoParse() && r.URL.Query().Get("parse") != "0" {
-		_, err := s.Jobs.Enqueue(ctx, id, []string{"parse"})
+		_, err := s.Jobs.EnqueueAutoParse(ctx, id)
 		queued = err == nil
 	}
 	s.publishLecture(ctx, id, "courseware")

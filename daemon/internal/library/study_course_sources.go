@@ -127,7 +127,7 @@ func (l *Library) readCatalogStudySource(ctx context.Context, root *os.Root, ite
 			}
 			m := CoursewareInfo(a)
 			f, inputHash, err := m.OpenParsedMarkdown(ctx, root, a.Path)
-			if errors.Is(err, ErrCoursewareUnparsed) {
+			if errors.Is(err, ErrCoursewareUnparsed) || errors.Is(err, ErrCoursewareUnverified) {
 				break
 			}
 			if err != nil {
@@ -153,12 +153,6 @@ func (l *Library) readCatalogStudySource(ctx context.Context, root *os.Root, ite
 	textHash := materialHash(text)
 	if out.Representation == "file_text" {
 		originalHash = textHash
-	} else if originalHash == "" {
-		var err error
-		originalHash, _, err = courseFileVersion(ctx, root, item.Path)
-		if err != nil {
-			return out, "", err
-		}
 	}
 	out.Fingerprint = studyHash(originalHash + "/" + textHash + "/" + materialHash(pageBytes))
 	if q.Source.Fingerprint != "" && q.Source.Fingerprint != out.Fingerprint {

@@ -140,16 +140,7 @@ func TestCourseFilesOrganizeUndoAndReindex(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	parsed := ParsedDir(asset.Path) + "/full.md"
-	if err := os.MkdirAll(filepath.Dir(l.Abs(parsed)), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(l.Abs(parsed), []byte("# 讲义\n这里讲的是虚拟地址。"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if err := l.SetParse(ctx, asset, &ParseInfo{State: "done", MD: parsed, Pages: 1}); err != nil {
-		t.Fatal(err)
-	}
+	parsed := publishCoursewareFixture(t, l, asset, 1, map[string]string{"full.md": "# 讲义\n这里讲的是虚拟地址。"})
 	note, err := l.SaveNote(ctx, store.Note{CourseID: "os", Title: "我的笔记", Body: "\n\n可替换的笔记正文。", Source: "user"})
 	if err != nil {
 		t.Fatal(err)

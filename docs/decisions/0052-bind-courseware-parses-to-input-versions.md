@@ -22,7 +22,7 @@ Identify the bytes the parser receives. Keep one active result per registered as
 
 ## Decision Outcome
 
-The library makes a bounded input copy and hashes the copied bytes. It stages the output beside the original and uses the existing file journal to publish a new directory with the active Markdown path and original hash. A versioned result is eligible for current reads only while the original digest matches. Searches verify the active result when its text matches the query. Lookup of historical results without recorded digests follows the established compatibility path.
+The library makes a bounded input copy and hashes the copied bytes. It stages the output beside the original and uses the existing file journal to publish a new directory with the active Markdown path and original hash. A versioned result is eligible for current reads only while the original digest matches. Searches verify the active result when its text matches the query. The [historical-result decision](0076-require-original-versions-for-current-courseware-evidence.md) preserves direct reading and defines when these results can supply current evidence.
 
 ## Pros and Cons of the Options
 

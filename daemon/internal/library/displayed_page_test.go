@@ -3,6 +3,7 @@ package library
 import (
 	"context"
 	"os"
+	"path"
 	"strings"
 	"testing"
 )
@@ -26,19 +27,10 @@ func TestDisplayedPageAmbiguityAndRevision(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	parsed := ParsedDir(asset.Path)
-	if err = os.MkdirAll(l.Abs(parsed), 0700); err != nil {
-		t.Fatal(err)
-	}
 	const blocks = `[{"type":"text","text":"Shared heading for this chapter","page_idx":1},{"type":"text","text":"Another uniquely visible sentence about this page","page_idx":1}]`
-	index := l.Abs(parsed + "/deck_content_list.json")
-	if err = os.WriteFile(index, []byte(blocks), 0600); err != nil {
-		t.Fatal(err)
-	}
-	if err = l.SetParse(ctx, asset, &ParseInfo{State: "done", Pages: 4, MD: parsed + "/full.md"}); err != nil {
-		t.Fatal(err)
-	}
 	const ocr = "Shared heading for this chapter\nAnother uniquely visible sentence about this page"
+	md := publishCoursewareFixture(t, l, asset, 4, map[string]string{"full.md": ocr, "deck_content_list.json": blocks})
+	index := l.Abs(path.Join(path.Dir(md), "deck_content_list.json"))
 	page, err := l.DisplayedPDFPage(ctx, "one", ocr)
 	if err != nil || page == nil || page.Page != 2 || len(page.Revision) != 64 {
 		t.Fatalf("match=%v err=%v", page, err)
@@ -48,6 +40,9 @@ func TestDisplayedPageAmbiguityAndRevision(t *testing.T) {
 	}
 	if _, err = l.PreviewClassroomPage(ctx, "one", page.File, page.Revision, 2); err == nil {
 		t.Fatal("changed PDF accepted")
+	}
+	if err = os.WriteFile(l.Abs(page.File), []byte("%PDF-original"), 0o600); err != nil {
+		t.Fatal(err)
 	}
 	ambiguous := strings.TrimSuffix(blocks, "]") + "," + strings.ReplaceAll(blocks[1:], "page_idx\":1", "page_idx\":2")
 	if err = os.WriteFile(index, []byte(ambiguous), 0600); err != nil {

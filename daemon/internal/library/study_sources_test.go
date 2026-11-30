@@ -10,6 +10,7 @@ import (
 	"image/color"
 	"image/png"
 	"os"
+	"path"
 	"strings"
 	"testing"
 )
@@ -164,22 +165,17 @@ func TestParsedEvidenceDoesNotGuessPage(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	dir := ParsedDir(a.Path)
-	_ = os.MkdirAll(l.Abs(dir), 0700)
 	text := "这是一段完整的解析块原文，不能依靠前缀猜测页码。"
-	_ = os.WriteFile(l.Abs(dir+"/full.md"), []byte(text), 0600)
 	blocks, _ := json.Marshal([]map[string]any{{"text": text, "page_idx": 2, "type": "text"}})
-	_ = os.WriteFile(l.Abs(dir+"/content_list.json"), blocks, 0600)
-	if e = l.SetParse(ctx, a, &ParseInfo{State: "done", MD: dir + "/full.md"}); e != nil {
-		t.Fatal(e)
-	}
+	md := publishCoursewareFixture(t, l, a, 3, map[string]string{"full.md": text, "content_list.json": string(blocks)})
+	dir := path.Dir(md)
 	full, e := l.ReadStudyCourseSource(ctx, "one", StudySourceRead{Source: StudyCourseSource{Path: a.Path}})
 	if e != nil || full.Page != 3 || full.Representation != "parsed_markdown" {
 		t.Fatal(full, e)
 	}
-	legacyFingerprint := studyHash(studyHash("fixture-original") + "/" + studyHash(text) + "/" + studyHash(string(blocks)))
-	if full.Fingerprint != legacyFingerprint {
-		t.Fatalf("fingerprint = %s, want %s", full.Fingerprint, legacyFingerprint)
+	expectedFingerprint := studyHash(studyHash("fixture-original") + "/" + studyHash(text) + "/" + studyHash(string(blocks)))
+	if full.Fingerprint != expectedFingerprint {
+		t.Fatalf("fingerprint = %s, want %s", full.Fingerprint, expectedFingerprint)
 	}
 	partial, e := l.ReadStudyCourseSource(ctx, "one", StudySourceRead{Source: StudyCourseSource{Path: a.Path}, Limit: 16})
 	if e != nil || partial.Page != 0 {
@@ -202,18 +198,8 @@ func TestLargeParsedCoursewareCanBeReadAndResolved(t *testing.T) {
 	if err := os.Truncate(l.Abs(a.Path), size); err != nil {
 		t.Fatal(err)
 	}
-	dir := ParsedDir(a.Path)
-	if err := os.MkdirAll(l.Abs(dir), 0o700); err != nil {
-		t.Fatal(err)
-	}
 	const text = "虚拟地址通过页表转换为对应的物理地址。"
-	md := dir + "/full.md"
-	if err := os.WriteFile(l.Abs(md), []byte(text), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if err := l.SetParse(ctx, a, &ParseInfo{State: "done", MD: md}); err != nil {
-		t.Fatal(err)
-	}
+	md := publishCoursewareFixture(t, l, a, 1, map[string]string{"full.md": text})
 	hits, err := l.SearchStudyCourseSources(ctx, "one", "虚拟地址")
 	if err != nil || len(hits) != 1 || hits[0].Path != a.Path {
 		t.Fatalf("search = %+v, %v", hits, err)
@@ -263,12 +249,10 @@ func TestLargeParsedCoursewareCanBeReadAndResolved(t *testing.T) {
 		t.Fatalf("missing derivative should leave the original inspectable: %+v", info)
 	}
 
-	if err := os.WriteFile(l.Abs(md), []byte(text), 0o600); err != nil {
-		t.Fatal(err)
-	}
 	if err := os.Truncate(l.Abs(a.Path), 129<<20); err != nil {
 		t.Fatal(err)
 	}
+	md = publishCoursewareFixture(t, l, a, 1, map[string]string{"full.md": text})
 	material, err = l.ReadCourseFile(ctx, "os", a.Path, 0)
 	if err != nil {
 		t.Fatal(err)
@@ -319,22 +303,11 @@ func TestParsedPageIndexRejectsAmbiguousOrMalformedMetadata(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			dir := ParsedDir(a.Path)
-			if err := os.MkdirAll(l.Abs(dir), 0o700); err != nil {
-				t.Fatal(err)
-			}
 			files := map[string]string{"full.md": text, "content_list.json": tc.index}
 			if tc.extra != "" {
 				files["extra_content_list.json"] = tc.extra
 			}
-			for name, body := range files {
-				if err := os.WriteFile(l.Abs(dir+"/"+name), []byte(body), 0o600); err != nil {
-					t.Fatal(err)
-				}
-			}
-			if err := l.SetParse(ctx, a, &ParseInfo{State: "done", MD: dir + "/full.md"}); err != nil {
-				t.Fatal(err)
-			}
+			publishCoursewareFixture(t, l, a, 3, files)
 			hits, err := l.SearchCourseware(ctx, []string{"one"}, "虚拟地址", 10)
 			if err != nil || len(hits) != 1 || hits[0].Page != 0 || hits[0].Snippet != text {
 				t.Errorf("search should retain the passage without a page: %+v, %v", hits, err)

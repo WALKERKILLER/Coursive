@@ -66,7 +66,7 @@ func (l *Library) SearchCourseware(ctx context.Context, lectureIDs []string, que
 				if ctx.Err() != nil {
 					return nil, ctx.Err()
 				}
-				if errors.Is(err, ErrCoursewareStale) || errors.Is(err, os.ErrNotExist) {
+				if errors.Is(err, ErrCoursewareStale) || errors.Is(err, ErrCoursewareUnverified) || errors.Is(err, os.ErrNotExist) {
 					continue
 				}
 				return nil, err

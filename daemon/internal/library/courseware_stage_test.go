@@ -88,7 +88,7 @@ func TestCoursewareStageSurvivesLiveReopenAndCleansAfterProcessExit(t *testing.T
 	if b, err := os.ReadFile(l.Abs(a.Path)); err != nil || string(b) != "original input" {
 		t.Fatalf("original = %q, %v", b, err)
 	}
-	if pending, err := reopened.CoursewareNeedingParse(t.Context(), "one"); err != nil || len(pending) != 1 {
+	if pending, err := reopened.CoursewareNeedingParse(t.Context(), "one", false); err != nil || len(pending) != 1 {
 		t.Fatalf("retry candidates = %v, %v", pending, err)
 	}
 	changed, err = reopened.GenerateCourseware(t.Context(), a, 1024, func(_, output string) (int, string, error) {

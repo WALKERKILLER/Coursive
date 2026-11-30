@@ -153,6 +153,31 @@ func TestCourseFileRoutesAndFormerFileURL(t *testing.T) {
 	if w.Code != 200 || strings.Contains(w.Body.String(), markdown) {
 		t.Fatal(w.Code, w.Body.String())
 	}
+
+	// The user's earlier reading link still opens the historical Markdown.
+	legacy := library.ParsedDir(a.Path) + "/full.md"
+	const older = "Historical handout"
+	if err := os.WriteFile(lib.Abs(legacy), []byte(older), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := lib.SetParse(ctx, a, &library.ParseInfo{State: "done", MD: legacy}); err != nil {
+		t.Fatal(err)
+	}
+	file = (&url.URL{Path: "/files/" + legacy, RawQuery: "token=fixture"}).String()
+	if w := call("GET", file, "", false); w.Code != 200 || w.Body.String() != older {
+		t.Fatalf("historical reader: %d %s", w.Code, w.Body.String())
+	}
+	legacyText := "/api/lectures/l/courseware/text?path=" + url.QueryEscape(a.Path)
+	if w := call("GET", legacyText, "", true); w.Code != 409 || !strings.Contains(w.Body.String(), "重新解析") || strings.Contains(w.Body.String(), older) {
+		t.Fatalf("legacy evidence: %d %s", w.Code, w.Body.String())
+	}
+	if w := call("GET", "/api/lectures/l/transcript-review/context", "", true); w.Code != 200 || strings.Contains(w.Body.String(), older) {
+		t.Fatalf("transcript evidence: %d %s", w.Code, w.Body.String())
+	}
+	w = call("GET", base+"/read?path="+url.QueryEscape(a.Path), "", true)
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &inspected) != nil || len(inspected.Version) != 64 || strings.Contains(w.Body.String(), older) {
+		t.Fatalf("original remains inspectable: %d %s", w.Code, w.Body.String())
+	}
 }
 
 func TestNodeCourseFileCardDistinguishesSyncBusyFromPermanentConflict(t *testing.T) {

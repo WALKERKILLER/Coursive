@@ -79,7 +79,7 @@ func (l *Library) DisplayedPDFPage(ctx context.Context, lecture, ocr string) (*D
 				continue
 			}
 			revision, err := meta.checkParseInput(ctx, root, asset.Path)
-			if errors.Is(err, ErrCoursewareStale) || errors.Is(err, os.ErrNotExist) {
+			if errors.Is(err, ErrCoursewareStale) || errors.Is(err, ErrCoursewareUnverified) || errors.Is(err, os.ErrNotExist) {
 				break
 			}
 			if err != nil {
@@ -89,12 +89,6 @@ func (l *Library) DisplayedPDFPage(ctx context.Context, lecture, ocr string) (*D
 				return nil, nil
 			}
 			winner = &DisplayedPage{File: asset.Path, Name: meta.Name, Page: page, Text: text, Revision: revision}
-		}
-	}
-	if winner != nil && winner.Revision == "" {
-		winner.Revision, _, err = courseFileVersion(ctx, root, winner.File)
-		if err != nil {
-			return nil, err
 		}
 	}
 	return winner, nil

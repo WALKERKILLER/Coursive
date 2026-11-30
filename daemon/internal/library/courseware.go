@@ -44,6 +44,7 @@ type CoursewareMeta struct {
 func ParsedDir(rel string) string { return rel + ".parsed" }
 
 var ErrCoursewareUnparsed = errors.New("这个课件还没有解析")
+var ErrCoursewareUnverified = fmt.Errorf("%w：历史解析缺少原件版本，请在课件菜单中重新解析", ErrStudyConflict)
 var ErrCoursewareStale = fmt.Errorf("%w：课件原件已变化，请重新解析", ErrStudyConflict)
 
 func (m CoursewareMeta) parsedMarkdownPath(original string) (string, error) {
@@ -65,8 +66,8 @@ func (m CoursewareMeta) openParsedMarkdown(root *os.Root, original string) (*os.
 	return courseFileOpen(root, rel)
 }
 
-// OpenParsedMarkdown checks a versioned derivative against its original. Legacy
-// results have no recorded input hash. The caller owns the returned file.
+// OpenParsedMarkdown opens a derivative verified against its registered original.
+// The caller owns the returned file.
 func (m CoursewareMeta) OpenParsedMarkdown(ctx context.Context, root *os.Root, original string) (*os.File, string, error) {
 	f, err := m.openParsedMarkdown(root, original)
 	if err != nil {
@@ -82,7 +83,7 @@ func (m CoursewareMeta) OpenParsedMarkdown(ctx context.Context, root *os.Root, o
 
 func (m CoursewareMeta) checkParseInput(ctx context.Context, root *os.Root, original string) (string, error) {
 	if m.ParseInput == "" {
-		return "", nil
+		return "", ErrCoursewareUnverified
 	}
 	hash, _, err := courseFileVersion(ctx, root, original)
 	if err != nil {
