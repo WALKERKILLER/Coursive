@@ -85,11 +85,13 @@ type Service struct {
 	// Fetch downloads an address to a file.
 	Fetch func(ctx context.Context, a sources.Address, dest string) error
 
-	mu      sync.Mutex
-	st      stateFile
-	loaded  bool
-	syncing map[string]bool
-	errs    map[string]string
+	mu          sync.Mutex
+	st          stateFile
+	loaded      bool
+	syncing     map[string]uint64
+	errs        map[string]string
+	forgetCount uint64
+	forgottenAt map[string]uint64
 }
 
 var (
@@ -131,7 +133,7 @@ func (s *Service) loadLocked() error {
 		}
 	}
 	s.st, s.loaded = state, true
-	s.syncing, s.errs = map[string]bool{}, map[string]string{}
+	s.syncing, s.errs = map[string]uint64{}, map[string]string{}
 	return nil
 }
 
@@ -200,31 +202,35 @@ func (s *Service) Sync(ctx context.Context) error {
 	if s.Sources == nil {
 		return ErrNoSource
 	}
+	s.mu.Lock()
+	before := s.forgetCount
+	s.mu.Unlock()
 	srcs := s.Sources()
 	if len(srcs) == 0 {
 		return ErrNoSource
 	}
 	var errs []error
 	for _, src := range srcs {
-		if err := s.syncOne(ctx, src); err != nil {
+		if err := s.syncOne(ctx, src, before); err != nil {
 			errs = append(errs, fmt.Errorf("%s：%w", src.Title, err))
 		}
 	}
 	return errors.Join(errs...)
 }
 
-func (s *Service) syncOne(ctx context.Context, src Source) error {
+func (s *Service) syncOne(ctx context.Context, src Source, before uint64) error {
 	s.mu.Lock()
 	if err := s.loadLocked(); err != nil {
 		s.mu.Unlock()
 		return err
 	}
-	if s.syncing[src.ID] {
+	if _, running := s.syncing[src.ID]; running || s.forgottenAt[src.ID] > before {
 		s.mu.Unlock()
 		return nil
 	}
-	s.syncing[src.ID] = true
-	first := s.platformLocked(src.ID).SyncedAt == 0
+	s.syncing[src.ID] = before
+	cached := s.st.Sources[src.ID]
+	first := cached == nil || cached.SyncedAt == 0
 	s.mu.Unlock()
 	s.publish("lms_changed", map[string]string{"what": "syncing", "source": src.ID})
 
@@ -251,6 +257,10 @@ func (s *Service) syncOne(ctx context.Context, src Source) error {
 			return ctx.Err()
 		}
 		s.mu.Lock()
+		if !s.ownsSyncLocked(src.ID, before) {
+			s.mu.Unlock()
+			return nil
+		}
 		ps := s.platformLocked(src.ID)
 		changed := assignmentsChanged(ps.Assignments, as)
 		ps.Title, ps.Courses, ps.Assignments = src.Title, cs, as
@@ -272,7 +282,11 @@ func (s *Service) syncOne(ctx context.Context, src Source) error {
 		return nil
 	}()
 	s.mu.Lock()
-	s.syncing[src.ID] = false
+	if !s.ownsSyncLocked(src.ID, before) {
+		s.mu.Unlock()
+		return nil
+	}
+	delete(s.syncing, src.ID)
 	if err != nil {
 		s.errs[src.ID] = err.Error()
 	} else {
@@ -281,6 +295,11 @@ func (s *Service) syncOne(ctx context.Context, src Source) error {
 	s.mu.Unlock()
 	s.publish("lms_changed", map[string]string{"what": "synced", "source": src.ID})
 	return err
+}
+
+func (s *Service) ownsSyncLocked(source string, before uint64) bool {
+	owner, running := s.syncing[source]
+	return running && owner == before
 }
 
 func assignmentsChanged(a, b map[string][]sources.Assignment) bool {
@@ -409,7 +428,8 @@ func (s *Service) Status() []SourceStatus {
 		if ps == nil {
 			ps = &platformState{}
 		}
-		st := SourceStatus{Source: id, Title: ps.Title, Syncing: s.syncing[id], Error: s.errs[id], SyncedAt: ps.SyncedAt, Courses: []CourseView{}}
+		_, syncing := s.syncing[id]
+		st := SourceStatus{Source: id, Title: ps.Title, Syncing: syncing, Error: s.errs[id], SyncedAt: ps.SyncedAt, Courses: []CourseView{}}
 		if src, ok := live[id]; ok {
 			st.SignedIn, st.Title = true, src.Title
 		}
@@ -833,6 +853,13 @@ func (s *Service) LinkedCourse(source, course string) string {
 func (s *Service) Forget(source string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.forgottenAt == nil {
+		s.forgottenAt = map[string]uint64{}
+	}
+	s.forgetCount++
+	s.forgottenAt[source] = s.forgetCount
+	delete(s.syncing, source)
+	delete(s.errs, source)
 	if s.loadLocked() != nil {
 		return
 	}

@@ -83,6 +83,8 @@ func (s *Server) sourceRoutes(h func(string, func(http.ResponseWriter, *http.Req
 		if err := s.Sources.Uninstall(id); err != nil {
 			return nil, err
 		}
+		// The registry must drop these providers before the LMS invalidates
+		// refreshes that captured the old provider list.
 		for _, src := range forget {
 			s.LMS.Forget(src)
 		}

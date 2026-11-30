@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -51,6 +52,22 @@ func (f *fakePlatform) LMSFiles(_ context.Context, c string) ([]sources.File, er
 
 func (f *fakePlatform) LMSFileAddress(_ context.Context, fl sources.File) (sources.Address, error) {
 	return sources.Address{URL: "https://files.example/" + fl.ID}, nil
+}
+
+type pausedPlatform struct {
+	*fakePlatform
+	started chan struct{}
+	resume  chan struct{}
+}
+
+func (p *pausedPlatform) LMSCourses(ctx context.Context) ([]sources.LMSCourse, error) {
+	close(p.started)
+	select {
+	case <-p.resume:
+		return p.fakePlatform.LMSCourses(ctx)
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
 }
 
 func at(d time.Duration) *time.Time { t := time.Now().Add(d); return &t }
@@ -358,6 +375,100 @@ func TestUnreadableStateSurvivesRefreshAndCanBeRestored(t *testing.T) {
 				t.Fatalf("status did not recover: %+v", views)
 			}
 		})
+	}
+}
+
+func TestForgetInvalidatesAnInFlightRefreshWithoutAffectingAReinstalledSource(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	seed := demo()
+	s, _ := newService(t, seed)
+	if err := s.Sync(ctx); err != nil {
+		t.Fatal(err)
+	}
+	old := &pausedPlatform{fakePlatform: demo(), started: make(chan struct{}), resume: make(chan struct{})}
+	fresh := &pausedPlatform{fakePlatform: demo(), started: make(chan struct{}), resume: make(chan struct{})}
+	fresh.courses[0].Title = "New installation"
+	var providers atomic.Value
+	providers.Store([]Source{{ID: "demo", Platform: old}})
+	s.Sources = func() []Source { return providers.Load().([]Source) }
+	notifications := make(chan notify.Item, 8)
+	s.Notify = func(it notify.Item) bool { notifications <- it; return true }
+	oldDone, freshDone := make(chan error, 1), make(chan error, 1)
+	go func() { oldDone <- s.Sync(ctx) }()
+	select {
+	case <-old.started:
+	case <-ctx.Done():
+		t.Fatal("old refresh did not start")
+	}
+	providers.Store([]Source{})
+	s.Forget("demo")
+	forgotten, err := os.ReadFile(s.Path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	providers.Store([]Source{{ID: "demo", Platform: fresh}})
+	go func() { freshDone <- s.Sync(ctx) }()
+	select {
+	case <-fresh.started:
+	case err := <-freshDone:
+		t.Fatalf("reinstalled source could not start its refresh: %v", err)
+	case <-ctx.Done():
+		t.Fatal("reinstalled source did not start")
+	}
+	close(old.resume)
+	if err := <-oldDone; err != nil {
+		t.Fatal(err)
+	}
+	if status := s.Status(); len(status) != 1 || !status[0].Syncing || len(status[0].Courses) != 0 || status[0].Error != "" {
+		t.Fatalf("old refresh affected the new installation: %+v", status)
+	}
+	select {
+	case got := <-notifications:
+		t.Fatalf("old refresh published a notification: %+v", got)
+	default:
+	}
+	if after, err := os.ReadFile(s.Path); err != nil || !bytes.Equal(after, forgotten) {
+		t.Fatalf("old refresh rewrote the local snapshot: %v", err)
+	}
+	close(fresh.resume)
+	if err := <-freshDone; err != nil {
+		t.Fatal(err)
+	}
+	reopened := &Service{Path: s.Path}
+	detail, err := reopened.Detail("demo", "c1")
+	if err != nil || detail.Course.Title != "New installation" {
+		t.Fatalf("new installation did not refresh: %+v, %v", detail, err)
+	}
+}
+
+func TestForgetSkipsARemovedProviderAlreadyQueuedForRefresh(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	first := &pausedPlatform{fakePlatform: demo(), started: make(chan struct{}), resume: make(chan struct{})}
+	removed := demo()
+	var providers atomic.Value
+	providers.Store([]Source{{ID: "first", Platform: first}, {ID: "removed", Platform: removed}})
+	s := &Service{Path: filepath.Join(t.TempDir(), "lms.json"), Sources: func() []Source { return providers.Load().([]Source) }}
+	done := make(chan error, 1)
+	go func() { done <- s.Sync(ctx) }()
+	select {
+	case <-first.started:
+	case <-ctx.Done():
+		t.Fatal("first source did not start")
+	}
+	providers.Store([]Source{{ID: "first", Platform: first}})
+	s.Forget("removed")
+	close(first.resume)
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	if removed.courseReads != 0 {
+		t.Fatal("queued refresh contacted the removed provider")
+	}
+	if status := s.Status(); len(status) != 1 || status[0].Source != "first" || len(status[0].Courses) == 0 {
+		t.Fatalf("refresh of surviving source: %+v", status)
 	}
 }
 
