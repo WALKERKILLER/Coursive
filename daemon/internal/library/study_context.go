@@ -54,12 +54,15 @@ type StudyBlock struct {
 	Answer   string     `json:"answer,omitempty"`
 }
 type StudyConnection struct {
-	ID       string `json:"id"`
-	From     string `json:"from"`
-	To       string `json:"to"`
-	Label    string `json:"label"`
-	FromEdge string `json:"from_edge,omitempty"`
-	ToEdge   string `json:"to_edge,omitempty"`
+	Color     uint32 `json:"color,omitempty"`
+	Direction string `json:"direction,omitempty"`
+	ShowLabel bool   `json:"show_label,omitempty"`
+	ID        string `json:"id"`
+	From      string `json:"from"`
+	To        string `json:"to"`
+	Label     string `json:"label"`
+	FromEdge  string `json:"from_edge,omitempty"`
+	ToEdge    string `json:"to_edge,omitempty"`
 }
 type StudySelection struct {
 	ObjectID  string    `json:"object_id"`

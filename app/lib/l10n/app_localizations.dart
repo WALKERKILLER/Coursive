@@ -11164,6 +11164,48 @@ abstract class AppLocalizations {
   /// **'已保存到本机'**
   String get studySaved;
 
+  /// No description provided for @studyDefaultLineColor.
+  ///
+  /// In zh, this message translates to:
+  /// **'默认线色'**
+  String get studyDefaultLineColor;
+
+  /// No description provided for @studyConnectionFit.
+  ///
+  /// In zh, this message translates to:
+  /// **'取景这条连线'**
+  String get studyConnectionFit;
+
+  /// No description provided for @studyConnectionNone.
+  ///
+  /// In zh, this message translates to:
+  /// **'无方向'**
+  String get studyConnectionNone;
+
+  /// No description provided for @studyConnectionForward.
+  ///
+  /// In zh, this message translates to:
+  /// **'单向'**
+  String get studyConnectionForward;
+
+  /// No description provided for @studyConnectionBoth.
+  ///
+  /// In zh, this message translates to:
+  /// **'双向'**
+  String get studyConnectionBoth;
+
+  /// No description provided for @studyConnectionRemove.
+  ///
+  /// In zh, this message translates to:
+  /// **'移除关联'**
+  String get studyConnectionRemove;
+
+  /// No description provided for @studyConnectionLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'关系说明'**
+  String get studyConnectionLabel;
+
   /// No description provided for @studyPendingSave.
   ///
   /// In zh, this message translates to:
@@ -13056,7 +13098,7 @@ abstract class AppLocalizations {
   /// No description provided for @studySelectionMore.
   ///
   /// In zh, this message translates to:
-  /// **'选区工具'**
+  /// **'更多操作'**
   String get studySelectionMore;
 
   /// No description provided for @studyDuplicateCard.

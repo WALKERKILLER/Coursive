@@ -156,9 +156,13 @@ extension _StudyInteraction on StudyCanvasState {
       );
       if (outside.getBounds().isEmpty) _selection.add(c.id);
     }
-    // Selection handles and the attachment crop must show the same area,
-    // including when the region contains only part of a card or some ink.
-    final region = r;
+    _setSelectionCrop(r, polygon);
+  }
+
+  // Keep the attachment and its handles on the same area, even if the lasso
+  // intersects only part of a stroke or document.
+  void _setSelectionCrop(Rect region, List<Offset> polygon) {
+    final d = document!;
     _selectionPolygon = List<Offset>.of(polygon);
     _regionSelection = region;
     _selectionBounds = region;
@@ -172,6 +176,7 @@ extension _StudyInteraction on StudyCanvasState {
               _sourceBounds(c).overlaps(region),
         )
         .lastOrNull;
+    _detail.objectId = null;
     if (anchored != null && _selection.isEmpty) {
       _detail.objectId = anchored.id;
       _detail.region = _normalizeRegion(
@@ -487,8 +492,19 @@ extension _StudyInteraction on StudyCanvasState {
     });
   }
 
+  Rect? get _selectionMenuAnchor {
+    final crop = _selectionBounds;
+    if (crop == null) return null;
+    final ink = document!.linkedInkBounds(_detail.strokeIds);
+    var anchor = crop;
+    if (_regionCanTransform) {
+      anchor = Rect.fromLTRB(crop.left, crop.top - 54 / document!.zoom, crop.right, crop.bottom);
+    }
+    return ink == null ? anchor : anchor.expandToInclude(ink);
+  }
+
   Rect? _selectionMenuRect() {
-    final r = _selectionBounds;
+    final r = _selectionMenuAnchor;
     if (r == null) return null;
     final d = document!;
     final viewport = Rect.fromLTRB(
@@ -520,12 +536,13 @@ extension _StudyInteraction on StudyCanvasState {
     if (_tool != StudyTool.region ||
         !_selectionReady ||
         _selectionBounds == null ||
-        _selectionDragging)
+        (_selectionDragging || _transformSession != null))
       return const SizedBox.shrink();
+    final r = _selectionMenuAnchor!;
     return AnimatedBuilder(
       animation: _camera,
       builder: (context, _) {
-        final d = document!, r = _selectionBounds!;
+        final d = document!;
         final anchor = Rect.fromPoints(
           r.topLeft * d.zoom + d.camera,
           r.bottomRight * d.zoom + d.camera,
@@ -555,7 +572,10 @@ extension _StudyInteraction on StudyCanvasState {
   double _actionBarWidth(int count, double firstActionWidth) =>
       (count - 1) * _actionSize + firstActionWidth;
 
-  List<Widget> _selectionButtons() {
+  List<Widget> _selectionButtons({StudyCard? directCard}) {
+    final region = directCard == null;
+    final card = directCard ?? (_selection.length == 1
+        ? document!.cards.where((c) => _selection.contains(c.id)).firstOrNull : null);
     final ink = _detail.strokeIds.isNotEmpty;
     final duplicate = _canDuplicateSelection;
     return [
@@ -565,7 +585,7 @@ extension _StudyInteraction on StudyCanvasState {
           tooltip: l10n.studyAskHint,
           onPressed: () => unawaited(_ask()),
         ),
-      if (!widget.standalone && !ink)
+      if (region && !widget.standalone && !ink)
         _BarAction(
           icon: Icons.crop_rounded,
           tooltip: l10n.studyExcerptHint,
@@ -573,7 +593,7 @@ extension _StudyInteraction on StudyCanvasState {
               ? null
               : () => unawaited(_captureRegionCard()),
         ),
-      if ((!duplicate && !ink) || _linkStart != null)
+      if (region && ((!duplicate && !ink) || _linkStart != null))
         _BarAction(
           icon: _linkStart == null
               ? Icons.link_rounded
@@ -618,20 +638,21 @@ extension _StudyInteraction on StudyCanvasState {
               ? null
               : () => _selectionJob(_recognizeSelectedInk),
         ),
-      if (duplicate)
+      if (duplicate && !_importing && document!.editable(document!.activeLayer))
         _BarAction(
           icon: Icons.copy_all_outlined,
           tooltip: l10n.studyDuplicateCard,
           onPressed: _selectionBusy ? null : _duplicateSelection,
         ),
-      if (!widget.standalone) _snapshotDragHandle(),
-      _selectionActions(),
+      if (card != null) ..._cardSelectionActions(card),
+      if (region && !widget.standalone) _snapshotDragHandle(),
+      _selectionActions(directCard: directCard),
     ];
   }
 
-  Widget _selectionBar() => _floatingActionBar(
-    key: const ValueKey('study-selection-bar'),
-    actions: _selectionButtons(),
+  Widget _selectionBar({StudyCard? directCard}) => _floatingActionBar(
+    key: ValueKey(directCard == null ? 'study-selection-bar' : 'study-card-selection-bar'),
+    actions: _selectionButtons(directCard: directCard),
     firstActionWidth: _regionFirstActionWidth,
   );
 
@@ -1223,20 +1244,8 @@ class _InteractionFeedback extends CustomPainter {
         canvas.drawPath(path, Paint()..color = state.chrome.accentWash);
       dash(path);
     } else {
-      final r =
-          s._marquee ??
-          (s._selectionReady ? s._selectionBounds : null) ??
-          s._sourceHighlight;
-      if (r != null) {
-        final box = Rect.fromPoints(screen(r.topLeft), screen(r.bottomRight));
-        dash(Path()..addRect(box));
-        if (s._selectionReady) {
-          for (final point in studySelectionHandles(box).values) {
-            canvas.drawCircle(point, 5, Paint()..color = state.chrome.paper);
-            canvas.drawCircle(point, 5, line);
-          }
-        }
-      }
+      final r = s._marquee ?? (s._selectionReady ? null : s._sourceHighlight);
+      if (r != null) dash(Path()..addRect(Rect.fromPoints(screen(r.topLeft), screen(r.bottomRight))));
     }
     final cursor = s._eraserCursor;
     if (cursor != null &&

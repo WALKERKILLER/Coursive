@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:coursive/features/study_canvas/study_document.dart';
+
 import 'support/study_canvas.dart' as fixture;
 import 'support/study_selection.dart' show ToolsApi, settleAsync;
 
@@ -57,6 +58,104 @@ Future<void> menu(WidgetTester t, String text) async {
 }
 
 void main() {
+  testWidgets(
+    'a partial ink lasso shares one outline for cropping, dragging and transforming',
+    (t) async {
+      final document = doc()
+        ..cards.clear()
+        ..strokes = [
+          StudyStroke(
+            id: 'ink',
+            layer: 'main',
+            width: 12,
+            color: 0xff26354a,
+            points: [
+              const InkPoint(Offset(320, 250), 1),
+              const InkPoint(Offset(400, 430), 1),
+            ],
+          ),
+        ];
+      final key = await fixture.open(t, ToolsApi(document.json()));
+      final input = find.byKey(const ValueKey('study-input'));
+      final origin = t.getTopLeft(input);
+      final grip = find.byKey(const ValueKey('study-rotation-handle'));
+      final bar = find.byKey(const ValueKey('study-selection-bar'));
+      Set<Offset> cropHandles() {
+        final layer = t.widget<CustomPaint>(
+          find.byKey(const ValueKey('study-selection-outline')),
+        );
+        final canvas = TestRecordingCanvas();
+        layer.painter!.paint(canvas, t.getSize(input));
+        return {
+          for (final call in canvas.invocations)
+            if (call.invocation.memberName == #drawCircle)
+              call.invocation.positionalArguments.first as Offset,
+        };
+      }
+
+      const crop = Rect.fromLTRB(340, 355, 445, 460);
+      await select(t, crop);
+      expect(cropHandles(), hasLength(4));
+      expect(cropHandles(), contains(crop.centerLeft));
+      expect(grip, findsOneWidget);
+      expect(
+        t.getCenter(find.byKey(const ValueKey('study-resize-handle-0'))),
+        origin + crop.topLeft,
+      );
+      final feedback = t.widget<CustomPaint>(
+        find.byKey(const ValueKey('study-feedback')),
+      );
+      final recorded = TestRecordingCanvas();
+      feedback.painter!.paint(recorded, t.getSize(input));
+      expect(
+        recorded.invocations.where((c) => c.invocation.memberName == #drawPath),
+        isEmpty,
+      );
+      expect(
+        t.getRect(bar).overlaps(document.strokes.single.bounds.shift(origin)),
+        isFalse,
+      );
+      expect(find.byTooltip('更多操作'), findsOneWidget);
+      const delta = Offset(55, 30);
+      final move = await t.startGesture(
+        origin + crop.center,
+        kind: PointerDeviceKind.mouse,
+      );
+      await move.moveBy(delta);
+      await t.pump();
+      expect(cropHandles(), contains(crop.centerLeft + delta));
+      await move.cancel();
+      await t.pumpAndSettle();
+      expect(cropHandles(), contains(crop.centerLeft));
+      final second = await t.startGesture(
+        origin + crop.center,
+        kind: PointerDeviceKind.mouse,
+      );
+      await second.moveBy(delta);
+      await second.up();
+      await t.pumpAndSettle();
+      expect(cropHandles(), contains(crop.centerLeft + delta));
+      expect(bar, findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('study-card-selection-bar')),
+        findsNothing,
+      );
+      expect(grip, findsOneWidget);
+      final d = key.currentState!.document!;
+      final start = d.strokes.single.points.first.p;
+      final rotate = await t.startGesture(
+        t.getCenter(grip),
+        kind: PointerDeviceKind.mouse,
+      );
+      await rotate.moveBy(const Offset(90, 90));
+      await rotate.up();
+      await t.pumpAndSettle();
+      expect(d.strokes.single.points.first.p, isNot(start));
+      expect(cropHandles(), hasLength(4));
+      await fixture.close(t);
+    },
+  );
+
   testWidgets('filter excludes document while selecting ink', (t) async {
     final api = ToolsApi(doc().json());
     final key = await fixture.open(t, api);

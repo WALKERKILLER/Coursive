@@ -171,7 +171,7 @@ func TestStudyCanvasAuthenticatedRoutes(t *testing.T) {
 	})
 	link := library.StudyConnection{
 		ID: "fixture-edge", From: imported.Objects[0].ID, To: "connection-target",
-		FromEdge: "right", ToEdge: "top",
+		FromEdge: "right", ToEdge: "top", Color: 0xffcf7733, Direction: "both", Label: "Example", ShowLabel: true,
 	}
 	d.Connections = append(d.Connections, link)
 	b, _ := json.Marshal(d)

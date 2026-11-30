@@ -161,6 +161,42 @@ extension _StudyAgentUI on StudyCanvasState {
     d.changed();
   }
 
+  Future<void> _editConnection(StudyConnection link, Offset globalPoint) async {
+    final d = document!;
+    bool editable() =>
+        d.connections.contains(link) &&
+        [link.from, link.to].every(
+          (id) => d.cards.any((c) => c.id == id && d.editable(c.layer)),
+        );
+    if (!editable()) return;
+    final overlay =
+        Navigator.of(context).overlay!.context.findRenderObject() as RenderBox;
+    final point = overlay.globalToLocal(globalPoint);
+    final previous = link.label;
+
+    final label = await showMenu<String>(
+      context: context,
+      position: RelativeRect.fromSize(
+        Rect.fromLTWH(point.dx, point.dy, 0, 0),
+        overlay.size,
+      ),
+      requestFocus: true,
+      items: [_ConnectionEditor(previous)],
+    );
+    if (!mounted) return;
+
+    if (document != d ||
+        !editable() ||
+        link.label != previous ||
+        label == null ||
+        label == previous)
+      return;
+    d.checkpoint();
+    link.label = label;
+    link.showLabel = label.isNotEmpty;
+    d.changed();
+  }
+
   Future<void> _connectionSettings() async {
     await showModalBottomSheet<void>(
       context: context,
@@ -190,59 +226,37 @@ extension _StudyAgentUI on StudyCanvasState {
                         b != null &&
                         document!.editable(a.layer) &&
                         document!.editable(b.layer);
-                    return ListTile(
-                      title: Text(
-                        '${a?.title ?? link.from} → ${b?.title ?? link.to}',
-                      ),
-                      subtitle: link.label.isEmpty ? null : Text(link.label),
-                      onTap: editable
-                          ? () async {
-                              final input = TextEditingController(
-                                text: link.label,
-                              );
-                              final label = await showDialog<String>(
-                                context: c,
-                                builder: (d) => AlertDialog(
-                                  title: const Text('关系说明'),
-                                  content: TextField(
-                                    controller: input,
-                                    maxLength: 240,
+                    return Builder(
+                      builder: (rowContext) => ListTile(
+                        title: Text(
+                          '${a?.title ?? link.from} → ${b?.title ?? link.to}',
+                        ),
+                        subtitle: link.label.isEmpty ? null : Text(link.label),
+                        onTap: editable
+                            ? () async {
+                                final row =
+                                    rowContext.findRenderObject() as RenderBox;
+                                await _editConnection(
+                                  link,
+                                  row.localToGlobal(
+                                    row.size.center(Offset.zero),
                                   ),
-                                  actions: [
-                                    TextButton(
-                                      onPressed: () => Navigator.pop(d),
-                                      child: const Text('取消'),
-                                    ),
-                                    FilledButton(
-                                      onPressed: () =>
-                                          Navigator.pop(d, input.text),
-                                      child: const Text('保存'),
-                                    ),
-                                  ],
-                                ),
-                              );
-                              Future.delayed(
-                                const Duration(milliseconds: 400),
-                                input.dispose,
-                              );
-                              if (!mounted || label == null) return;
-                              document!.checkpoint();
-                              link.label = label;
-                              document!.changed();
-                              if (c.mounted) refresh(() {});
-                            }
-                          : null,
-                      trailing: IconButton(
-                        tooltip: '移除关联',
-                        onPressed: editable
-                            ? () {
-                                document!.checkpoint();
-                                document!.connections.remove(link);
-                                document!.changed();
-                                refresh(() {});
+                                );
+                                if (c.mounted) refresh(() {});
                               }
                             : null,
-                        icon: const Icon(Icons.link_off),
+                        trailing: IconButton(
+                          tooltip: '移除关联',
+                          onPressed: editable
+                              ? () {
+                                  document!.checkpoint();
+                                  document!.connections.remove(link);
+                                  document!.changed();
+                                  refresh(() {});
+                                }
+                              : null,
+                          icon: const Icon(Icons.link_off),
+                        ),
                       ),
                     );
                   },
@@ -256,12 +270,209 @@ extension _StudyAgentUI on StudyCanvasState {
   }
 }
 
+class _ConnectionEditor extends PopupMenuEntry<String> {
+  const _ConnectionEditor(this.label);
+  final String label;
+  @override
+  double get height => 64;
+  @override
+  bool represents(String? value) => false;
+  @override
+  State<_ConnectionEditor> createState() => _ConnectionEditorState();
+}
+
+class _ConnectionEditorState extends State<_ConnectionEditor> {
+  late String label = widget.label;
+  void save() => Navigator.of(context).pop(label.trim());
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+    child: SizedBox(
+      width: 260,
+      child: Row(
+        children: [
+          Expanded(
+            child: TextFormField(
+              autofocus: true,
+              initialValue: widget.label,
+              maxLength: 240,
+              textInputAction: TextInputAction.done,
+              decoration: InputDecoration(
+                labelText: l10n.studyConnectionLabel,
+                counterText: '',
+              ),
+              onChanged: (value) => label = value,
+              onFieldSubmitted: (_) => save(),
+            ),
+          ),
+          IconButton(
+            onPressed: save,
+            tooltip: l10n.commonSave,
+            icon: const Icon(Icons.check),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+// Keep hover repaints off the connection, ink and card layers.
+class _ConnectionSurface extends StatefulWidget {
+  const _ConnectionSurface({required this.painter, required this.hoverEnabled});
+  final _ConnectionPainter painter;
+  final bool hoverEnabled;
+
+  @override
+  State<_ConnectionSurface> createState() => _ConnectionSurfaceState();
+}
+
+class _ConnectionSurfaceState extends State<_ConnectionSurface>
+    with SingleTickerProviderStateMixin {
+  late final progress = AnimationController(
+    vsync: this,
+    duration: Motion.short2,
+  );
+  final starts = <String, double>{};
+  String? target;
+
+  double amount(String id) => ui.lerpDouble(
+    starts[id] ?? 0,
+    id == target ? 1 : 0,
+    Motion.emphasized.transform(progress.value),
+  )!;
+
+  void hover(String? next) {
+    if (next == target) return;
+    for (final id in starts.keys.toList()) {
+      final value = amount(id);
+      if (value == 0) {
+        starts.remove(id);
+      } else {
+        starts[id] = value;
+      }
+    }
+    target = next;
+    if (next != null) starts.putIfAbsent(next, () => 0);
+    if (MediaQuery.disableAnimationsOf(context)) {
+      progress.value = 1;
+    } else {
+      progress.forward(from: 0);
+    }
+  }
+
+  @override
+  void didUpdateWidget(_ConnectionSurface old) {
+    super.didUpdateWidget(old);
+    if (!widget.hoverEnabled ||
+        old.painter.stage != widget.painter.stage ||
+        old.painter.document != widget.painter.document ||
+        widget.painter.editingId != old.painter.editingId) {
+      starts.clear();
+      target = null;
+      progress.stop();
+    }
+  }
+
+  @override
+  void dispose() {
+    progress.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final base = widget.painter;
+    return MouseRegion(
+      opaque: false,
+      onExit: (_) => hover(null),
+      onHover: (e) {
+        if (!widget.hoverEnabled ||
+            e.kind != PointerDeviceKind.mouse ||
+            e.buttons != 0) {
+          return;
+        }
+        final point = e.localPosition + base.stage.topLeft;
+        final radius = 9 / base.document.zoom;
+        String? hit;
+        for (final route in base.visibleRoutes.values) {
+          if (!route.bounds.inflate(radius).contains(point)) continue;
+          if (_pathNear(route.path, point, radius)) {
+            hit = route.link.id;
+          }
+        }
+        hover(hit);
+      },
+      child: IgnorePointer(
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            RepaintBoundary(child: CustomPaint(painter: base)),
+            RepaintBoundary(
+              child: CustomPaint(
+                key: const ValueKey('study-connection-hover'),
+                painter: _HoverStrokePainter(this, base),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _HoverStrokePainter extends CustomPainter {
+  _HoverStrokePainter(this.motion, this.base) : super(repaint: motion.progress);
+  final _ConnectionSurfaceState motion;
+  final _ConnectionPainter base;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (motion.starts.isEmpty) return;
+    canvas.save();
+    canvas.translate(-base.stage.left, -base.stage.top);
+    for (final rect in base.labelRects) {
+      canvas.clipRect(rect, clipOp: ui.ClipOp.difference);
+    }
+    for (final id in motion.starts.keys) {
+      final t = motion.amount(id);
+      final route = base.visibleRoutes[id];
+      if (t <= 0 || route == null || id == base.editingId) continue;
+      final color = route.link.color == 0
+          ? base.chrome.accent
+          : Color(route.link.color);
+      canvas.drawPath(
+        route.path,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeCap = StrokeCap.round
+          ..strokeWidth = (1.8 + 1.5 * t) / base.document.zoom
+          ..color = color.withValues(alpha: .85 * t),
+      );
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_HoverStrokePainter old) => old.base != base;
+}
+
 class _ConnectionPainter extends CustomPainter {
-  _ConnectionPainter(this.document, this.stage, Listenable repaint, this.chrome)
-    : super(repaint: repaint);
+  _ConnectionPainter(
+    this.document,
+    this.stage,
+    Listenable repaint,
+    this.chrome,
+    this.editingId,
+    this.editingLabel,
+  ) : super(repaint: repaint);
   final StudyDocument document;
   final Rect stage;
   final StudyChrome chrome;
+  final String? editingId;
+  final bool editingLabel;
+  final visibleRoutes = <String, ({StudyConnection link, Path path, Rect bounds})>{};
+  final labelRects = <Rect>[];
+
   @override
   void paint(Canvas canvas, Size size) {
     final d = document,
@@ -276,15 +487,6 @@ class _ConnectionPainter extends CustomPainter {
     canvas.save();
     canvas.translate(-stage.left, -stage.top);
     final viewport = stage;
-    Offset edge(Rect r, Offset toward) {
-      final delta = toward - r.center;
-      final scale = math.min(
-        delta.dx.abs() < .001 ? double.infinity : r.width / 2 / delta.dx.abs(),
-        delta.dy.abs() < .001 ? double.infinity : r.height / 2 / delta.dy.abs(),
-      );
-      return scale.isFinite ? r.center + delta * scale : r.center;
-    }
-
     final dash = Paint()
       ..color = chrome.accent.withValues(alpha: .58)
       ..style = PaintingStyle.stroke
@@ -298,7 +500,8 @@ class _ConnectionPainter extends CustomPainter {
             ? d.linkedInkBounds(anchor.strokeIds, region: anchor.inkRegion)
             : rects[anchor.objectId];
         if (a == null || !a.expandToInclude(b).overlaps(viewport)) continue;
-        final start = edge(a, b.center), end = edge(b, a.center);
+        final start = _edgeTowards(a, b.center),
+            end = _edgeTowards(b, a.center);
         final mid = (start.dx + end.dx) / 2;
         final curve = Path()
           ..moveTo(start.dx, start.dy)
@@ -315,35 +518,56 @@ class _ConnectionPainter extends CustomPainter {
         canvas.restore();
       }
     }
-    for (final link in d.connections) {
-      final a = rects[link.from], b = rects[link.to];
-      if (a == null || b == null) continue;
-      final from = cards[link.from], to = cards[link.to];
-      final start = from != null && link.fromEdge != null
-          ? StudyCardTransform(from).edgeCenter(link.fromEdge!)
-          : edge(a, b.center);
-      final end = to != null && link.toEdge != null
-          ? StudyCardTransform(to).edgeCenter(link.toEdge!)
-          : edge(b, a.center);
-      final fixed = link.fromEdge != null && link.toEdge != null;
-      final bounds = fixed
-          ? Rect.fromPoints(start, end).inflate(120 / d.zoom)
-          : Rect.fromPoints(a.center, b.center).inflate(60);
-      if (!bounds.overlaps(viewport)) continue;
-      final midX = (start.dx + end.dx) / 2;
-      final path = fixed
-          ? _cardLinkPath(start, end, from?.rect.center, to?.rect.center, d.zoom)
-          : (Path()
-              ..moveTo(start.dx, start.dy)
-              ..cubicTo(midX, start.dy, midX, end.dy, end.dx, end.dy));
-      canvas.drawPath(
-        path,
-        Paint()
-          ..color = chrome.accent.withValues(alpha: .65)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2 / d.zoom,
-      );
-      canvas.drawCircle(end, 4 / d.zoom, Paint()..color = chrome.accent);
+    visibleRoutes.clear();
+    labelRects.clear();
+    for (final curve in _connectionPaths(d, cards, rects, viewport)) {
+      visibleRoutes[curve.link.id] = (link: curve.link, path: curve.path, bounds: curve.path.getBounds());
+      final selected = curve.link.id == editingId;
+      final color = curve.link.color == 0 ? chrome.accent : Color(curve.link.color);
+      final paint = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round;
+      if (selected) {
+        canvas.drawPath(curve.path, paint
+          ..color = color.withValues(alpha: .15)
+          ..strokeWidth = 10 / d.zoom);
+      }
+      canvas.drawPath(curve.path, paint
+        ..color = color.withValues(alpha: selected ? 1 : .74)
+        ..strokeWidth = (selected ? 3.5 : 1.8) / d.zoom);
+      final metric = curve.path.computeMetrics().firstOrNull;
+      if (metric == null) continue;
+      void arrow(double at, double sign) {
+        final t = metric.getTangentForOffset(at);
+        if (t == null) return;
+        final back = t.vector * (sign * 9 / d.zoom);
+        final base = t.position - back;
+        final side = Offset(-back.dy, back.dx) * .48;
+        canvas.drawPath(Path()..moveTo(t.position.dx,t.position.dy)
+          ..lineTo(base.dx+side.dx,base.dy+side.dy)
+          ..lineTo(base.dx-side.dx,base.dy-side.dy)..close(), Paint()..color=color);
+      }
+      if (curve.link.direction != 'none') arrow(metric.length, 1);
+      if (curve.link.direction == 'both') arrow(0, -1);
+      if (!(selected && editingLabel) && curve.link.showLabel && curve.link.label.isNotEmpty) {
+        final center = metric.getTangentForOffset(metric.length / 2)?.position;
+        if (center == null) continue;
+        final text = TextPainter(
+          text: TextSpan(text: curve.link.label, style: TextStyle(fontSize: 13, color: chrome.ink)),
+          textDirection: TextDirection.ltr, maxLines: 1, ellipsis: '…',
+        )..layout(maxWidth: 220);
+        canvas.save();
+        canvas.translate(center.dx, center.dy);
+        canvas.scale(1 / d.zoom);
+        final rect = Rect.fromCenter(center: Offset.zero, width: text.width+12, height: text.height+4);
+        labelRects.add(Rect.fromCenter(
+          center: center, width: rect.width / d.zoom, height: rect.height / d.zoom,
+        ));
+        canvas.drawRRect(RRect.fromRectAndRadius(rect, const Radius.circular(4)), Paint()..color=chrome.paper);
+        text.paint(canvas, Offset(-text.width/2,-text.height/2));
+        canvas.restore();
+        text.dispose();
+      }
     }
     canvas.restore();
   }
@@ -354,13 +578,93 @@ class _ConnectionPainter extends CustomPainter {
   bool shouldRebuildSemantics(_ConnectionPainter old) => false;
 }
 
-Path _cardLinkPath(Offset start, Offset end, Offset? from, Offset? to, double zoom) {
+Offset _edgeTowards(Rect r, Offset toward) {
+  final delta = toward - r.center;
+  final scale = math.min(
+    delta.dx.abs() < .001 ? double.infinity : r.width / 2 / delta.dx.abs(),
+    delta.dy.abs() < .001 ? double.infinity : r.height / 2 / delta.dy.abs(),
+  );
+  return scale.isFinite ? r.center + delta * scale : r.center;
+}
+
+Iterable<({StudyConnection link, Path path, Offset end})> _connectionPaths(
+  StudyDocument d,
+  Map<String, StudyCard> cards,
+  Map<String, Rect> rects,
+  Rect viewport, {Iterable<StudyConnection>? links}
+) sync* {
+  for (final link in links ?? d.connections) {
+    final a = rects[link.from], b = rects[link.to];
+    if (a == null || b == null) continue;
+    final from = cards[link.from], to = cards[link.to];
+    final start = from != null && link.fromEdge != null
+        ? StudyCardTransform(from).edgeCenter(link.fromEdge!)
+        : _edgeTowards(a, b.center);
+    final end = to != null && link.toEdge != null
+        ? StudyCardTransform(to).edgeCenter(link.toEdge!)
+        : _edgeTowards(b, a.center);
+    final fixed = link.fromEdge != null && link.toEdge != null;
+    final bounds = fixed
+        ? Rect.fromPoints(start, end).inflate(120 / d.zoom)
+        : Rect.fromPoints(a.center, b.center).inflate(60);
+    if (!bounds.overlaps(viewport)) continue;
+    final midX = (start.dx + end.dx) / 2;
+    final path = fixed
+        ? _cardLinkPath(start, end, from?.rect.center, to?.rect.center, d.zoom)
+        : (Path()
+            ..moveTo(start.dx, start.dy)
+            ..cubicTo(midX, start.dy, midX, end.dy, end.dx, end.dy));
+    yield (link: link, path: path, end: end);
+  }
+}
+
+StudyConnection? _connectionAt(StudyDocument d, Offset point) {
+  final cards = {
+    for (final c in d.cards)
+      if (c.onCanvas && d.visible(c.layer)) c.id: c,
+  };
+  final rects = {
+    for (final c in cards.values) c.id: c.visualBounds,
+    for (final o in d.pluginObjects) o.id: o.rect,
+  };
+  final radius = 10 / d.zoom;
+  final area = Rect.fromCircle(center: point, radius: radius);
+  StudyConnection? hit;
+  for (final curve in _connectionPaths(d, cards, rects, area)) {
+    if (!curve.path.getBounds().inflate(radius).contains(point)) continue;
+    if (_pathNear(curve.path, point, radius)) hit = curve.link;
+  }
+  return hit;
+}
+
+bool _pathNear(Path path, Offset point, double radius) {
+  final metric = path.computeMetrics().firstOrNull;
+  if (metric == null) return false;
+  double offset = 0;
+  while (true) {
+    final tangent = metric.getTangentForOffset(offset);
+    if (tangent == null) return false;
+    final distance = (tangent.position - point).distance;
+    if (distance <= radius) return true;
+    if (offset >= metric.length) return false;
+    offset = math.min(metric.length, offset + math.max(radius / 2, distance - radius));
+  }
+}
+
+Path _cardLinkPath(
+  Offset start,
+  Offset end,
+  Offset? from,
+  Offset? to,
+  double zoom,
+) {
   final reach = ((end - start).distance * .4).clamp(18 / zoom, 120 / zoom);
   Offset control(Offset point, Offset? center) {
     if (center == null) return point;
     final outward = point - center;
     return point + outward * (reach / math.max(.001, outward.distance));
   }
+
   final a = control(start, from), b = control(end, to);
   return Path()
     ..moveTo(start.dx, start.dy)

@@ -92,8 +92,9 @@ class StudyTransformSession {
            if (cards.contains(c.id)) c.copy(),
        ],
        originalInk = [
-         for (final s in document.strokes)
-           if (ink.contains(s.id) || cards.contains(s.anchor)) s,
+         for (final (slot, stroke) in document.strokes.indexed)
+           if (ink.contains(stroke.id) || cards.contains(stroke.anchor))
+             (slot, stroke),
        ],
        format = document.formatVersion {
     allowed = document.canRotateSelection(cards, ink);
@@ -101,12 +102,30 @@ class StudyTransformSession {
   final bool singleCard;
   final StudyDocument document;
   final List<StudyCard> originals;
-  final List<StudyStroke> originalInk;
+  final List<(int, StudyStroke)> originalInk;
+
+  int _liveSlot(int slot, String id) {
+    final strokes = document.strokes;
+    if (slot < strokes.length && strokes[slot].id == id) return slot;
+    return strokes.indexWhere((s) => s.id == id);
+  }
+
   final Offset pivot;
   final int format;
   late final bool allowed;
   double _scale = 1, _angle = 0;
   Offset _translation = Offset.zero;
+  double _cosAngle = 1, _sinAngle = 0;
+  Offset project(Offset p) {
+    final v = (p - pivot) * _scale;
+    return pivot +
+        Offset(
+          v.dx * _cosAngle - v.dy * _sinAngle,
+          v.dx * _sinAngle + v.dy * _cosAngle,
+        ) +
+        _translation;
+  }
+
   Rect? _resizedFrame;
   bool _closed = false;
   bool get changed =>
@@ -196,13 +215,8 @@ class StudyTransformSession {
     _scale = limitScale(scale);
     _angle = angle;
     _translation = translation;
-    final cs = math.cos(angle), sn = math.sin(angle);
-    Offset map(Offset p) {
-      final v = (p - pivot) * _scale;
-      return pivot +
-          Offset(v.dx * cs - v.dy * sn, v.dx * sn + v.dy * cs) +
-          translation;
-    }
+    _cosAngle = math.cos(angle);
+    _sinAngle = math.sin(angle);
 
     for (final old in originals) {
       final card = document.cards.where((c) => c.id == old.id).firstOrNull;
@@ -210,7 +224,7 @@ class StudyTransformSession {
       card.rect =
           resizedFrame ??
           Rect.fromCenter(
-            center: map(old.rect.center),
+            center: project(old.rect.center),
             width: old.rect.width * _scale,
             height: old.rect.height * _scale,
           );
@@ -224,28 +238,24 @@ class StudyTransformSession {
           ? height
           : old.expandedH * _scale;
     }
-    if (originalInk.isEmpty) return;
-    final ink = {for (final s in originalInk) s.id: s};
-    document.strokes = [
-      for (final s in document.strokes)
-        if (ink[s.id] case final old?)
-          StudyStroke(
-            id: old.id,
-            layer: old.layer,
-            points: [
-              for (final p in old.points) InkPoint(map(p.p), p.pressure),
-            ],
-            color: old.color,
-            width: old.width * _scale,
-            tool: old.tool,
-            anchor: old.anchor,
-            page: old.page,
-            gesture: old.gesture,
-            brush: old.brush,
-          )
-        else
-          s,
-    ];
+    for (final (slot, old) in originalInk) {
+      final index = _liveSlot(slot, old.id);
+      if (index < 0) continue;
+      document.strokes[index] = StudyStroke(
+        id: old.id,
+        layer: old.layer,
+        gesture: old.gesture,
+        anchor: old.anchor,
+        page: old.page,
+        color: old.color,
+        width: old.width * _scale,
+        tool: old.tool,
+        brush: old.brush,
+        points: [
+          for (final p in old.points) InkPoint(project(p.p), p.pressure),
+        ],
+      );
+    }
   }
 
   void _restore() {
@@ -258,8 +268,10 @@ class StudyTransformSession {
         c.expandedH = old.expandedH;
       }
     }
-    final ink = {for (final s in originalInk) s.id: s};
-    document.strokes = [for (final s in document.strokes) ink[s.id] ?? s];
+    for (final (slot, old) in originalInk) {
+      final index = _liveSlot(slot, old.id);
+      if (index >= 0) document.strokes[index] = old;
+    }
     document.formatVersion = format;
   }
 

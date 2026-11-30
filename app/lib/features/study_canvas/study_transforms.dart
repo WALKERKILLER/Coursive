@@ -22,8 +22,18 @@ extension _StudyTransforms on StudyCanvasState {
       session.cancel();
     else
       session.commit();
-    _selectionBounds = _boundsOfSelection();
-    if (_selectionReady) _regionSelection = _selectionBounds;
+    final crop = _regionSelection;
+    if (_selectionReady && crop != null) {
+      if (!cancel && session.allowed && session.changed) {
+        final polygon =
+            (_selectionPolygon.isEmpty ? _rectCorners(crop) : _selectionPolygon)
+                .map(session.project)
+                .toList();
+        _setSelectionCrop(_pointsBounds(polygon), polygon);
+      }
+    } else {
+      _selectionBounds = _boundsOfSelection();
+    }
     _scene.value++;
     _cursor.value++;
     if (mounted) _update(() => _rotationLabel = null);
@@ -35,19 +45,13 @@ extension _StudyTransforms on StudyCanvasState {
         _drawingPointer != null ||
         _cardLinkDrag != null)
       return;
-    final d = document!, bounds = _boundsOfSelection();
+    final d = document!,
+        bounds = _selectionReady ? _selectionBounds : _boundsOfSelection();
     if (bounds == null || !d.canRotateSelection(_selection, _detail.strokeIds))
       return;
-    final single = _selection.length == 1 && _detail.strokeIds.isEmpty
-        ? d.cards.where((c) => _selection.contains(c.id)).firstOrNull
-        : null;
+    final single = _singleFrameCard;
     final corners = single == null
-        ? [
-            bounds.topLeft,
-            bounds.topRight,
-            bounds.bottomRight,
-            bounds.bottomLeft,
-          ]
+        ? _rectCorners(bounds)
         : StudyCardTransform(single).corners;
     final local = _surfacePoint(e.position), world = _world(local);
     final pivot = corner == null ? bounds.center : corners[(corner + 2) % 4];
@@ -81,7 +85,9 @@ extension _StudyTransforms on StudyCanvasState {
     final d = document!, session = _transformSession!;
     final p = _world(_surfacePoint(e.position));
     _pointers[e.pointer] = _surfacePoint(e.position);
-    if (_transformCorner != null && session.resizesSingleCard) {
+    if (_transformCorner != null &&
+        !_selectionReady &&
+        session.resizesSingleCard) {
       session.previewCorner(_transformCorner!, p - _transformStart);
     } else if (_transformCorner != null) {
       final v = p - session.pivot;
@@ -258,27 +264,45 @@ extension _StudyTransforms on StudyCanvasState {
     ),
   );
 
+  List<Offset> _rectCorners(Rect r) => [
+    r.topLeft,
+    r.topRight,
+    r.bottomRight,
+    r.bottomLeft,
+  ];
+
+  Rect _pointsBounds(List<Offset> points) => points.fold(
+    Rect.fromPoints(points.first, points.first),
+    (bounds, p) => bounds.expandToInclude(Rect.fromPoints(p, p)),
+  );
+
+  StudyCard? get _singleFrameCard =>
+      !_selectionReady && _selection.length == 1 && _detail.strokeIds.isEmpty
+      ? document!.cards.where((c) => _selection.contains(c.id)).firstOrNull
+      : null;
+
+  bool get _regionCanTransform =>
+      !_quickAsk && document!.canRotateSelection(_selection, _detail.strokeIds);
+
   Widget _transformFrame() {
     final d = document!;
-    if (_drawingPointer != null || _quickAsk || _detail.objectId != null)
-      return const SizedBox.shrink();
-    final bounds = _boundsOfSelection();
-    if (bounds == null) return const SizedBox.shrink();
-    final single = _selection.length == 1 && _detail.strokeIds.isEmpty
-        ? d.cards.where((c) => _selection.contains(c.id)).firstOrNull
-        : null;
-    final showGrips = d.canRotateSelection(_selection, _detail.strokeIds);
-    if (!showGrips && (single?.positionLocked != true || _selectionReady)) {
+    if (_drawingPointer != null ||
+        _snapshotting ||
+        (!_selectionReady && (_quickAsk || _detail.objectId != null))) {
       return const SizedBox.shrink();
     }
-    final corners = single == null
-        ? [
-            bounds.topLeft,
-            bounds.topRight,
-            bounds.bottomRight,
-            bounds.bottomLeft,
-          ]
+    final bounds = _selectionReady ? _selectionBounds : _boundsOfSelection();
+    if (bounds == null) return const SizedBox.shrink();
+    final single = _singleFrameCard;
+    final showGrips = _regionCanTransform;
+    if (!_selectionReady && !showGrips && single?.positionLocked != true)
+      return const SizedBox.shrink();
+    final session = _transformSession;
+    var corners = single == null
+        ? _rectCorners(bounds)
         : StudyCardTransform(single).corners;
+    if (_selectionReady && session != null)
+      corners = corners.map(session.project).toList();
     // Keep the frame in screen space so its grips stay the same size.
     // Project it from the same camera update that moves the cards.
     return Positioned.fill(
@@ -286,7 +310,7 @@ extension _StudyTransforms on StudyCanvasState {
         animation: _camera,
         builder: (_, _) => _screenTransformFrame(
           d,
-          bounds,
+          _pointsBounds(corners),
           corners,
           showGrips: showGrips,
           showCorners: single?.collapsed != true,
@@ -423,10 +447,13 @@ extension _StudyTransforms on StudyCanvasState {
         Positioned.fill(
           child: IgnorePointer(
             child: CustomPaint(
+              key: const ValueKey('study-selection-outline'),
               painter: _TransformOutline(
                 points,
                 showGrips ? grip : null,
                 chrome.accent,
+                region: _selectionReady,
+                paper: chrome.paper,
                 snapped: _angleSnap.locked != null && _rotatePivot != null,
               ),
             ),
@@ -503,7 +530,16 @@ class _CardLinkPreviewPainter extends CustomPainter {
 }
 
 class _TransformOutline extends CustomPainter {
-  _TransformOutline(this.points, this.grip, this.color, {this.snapped = false});
+  _TransformOutline(
+    this.points,
+    this.grip,
+    this.color, {
+    required this.region,
+    required this.paper,
+    this.snapped = false,
+  });
+  final bool region;
+  final Color paper;
   final List<Offset> points;
   final Offset? grip;
   final Color color;
@@ -515,6 +551,18 @@ class _TransformOutline extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.5;
     canvas.drawPath(Path()..addPolygon(points, true), pen);
+    if (region) {
+      final fill = Paint()..color = paper;
+      for (var i = 0; i < points.length; i++) {
+        final mid = (points[i] + points[(i + 1) % points.length]) / 2;
+        canvas.drawCircle(mid, 4, fill);
+        canvas.drawCircle(mid, 4, pen);
+        if (grip == null) {
+          canvas.drawCircle(points[i], 4, fill);
+          canvas.drawCircle(points[i], 4, pen);
+        }
+      }
+    }
     final handle = grip;
     if (handle != null)
       canvas.drawLine((points[0] + points[1]) / 2, handle, pen);

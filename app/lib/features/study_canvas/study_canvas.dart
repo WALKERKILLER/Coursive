@@ -77,6 +77,7 @@ part 'study_audio.dart';
 part 'study_export.dart';
 part 'study_desk.dart';
 part 'study_agent_ui.dart';
+part 'study_connection_tools.dart';
 part 'study_snapshot_capture.dart';
 part 'study_source_navigation.dart';
 part 'study_agent_stage.dart';
@@ -303,6 +304,9 @@ class StudyCanvasState extends State<StudyCanvas>
   StudyAngleSnap _angleSnap = StudyAngleSnap();
   ({int pointer, StudyDocument document, StudyCard card, StudyCardEdge edge, Offset down})?
       _cardLinkDrag;
+  Offset? _connectionTapStart;
+  String? _editingConnectionId;
+  _EdgePanel? _edgePanel;
   final _cardLinkTip = ValueNotifier<Offset?>(null);
   final _readingContacts = <int>{}, _blockedTouches = <int>{};
   final _videoSurfacePointers = <int>{};
@@ -1102,6 +1106,10 @@ class StudyCanvasState extends State<StudyCanvas>
 
   bool handleKey(KeyEvent e) {
     if (e is! KeyDownEvent || document == null) return false;
+    if (e.logicalKey == LogicalKeyboardKey.escape && _editingConnectionId != null) {
+      _dismissConnection();
+      return true;
+    }
     // Typing in the composer or a card must not switch tools.
     final focus = FocusManager.instance.primaryFocus?.context;
     if (focus != null &&
@@ -1341,6 +1349,8 @@ class StudyCanvasState extends State<StudyCanvas>
 
   void _down(PointerDownEvent e) {
     final d = document!;
+    if (_editingConnectionId != null) _dismissConnection();
+    _connectionTapStart = null;
     if (_cardLinkDrag != null) return;
     // Controls remain usable by the other hand during pen contact.
     if (_overControls(e.position, includePdf: false) ||
@@ -1545,6 +1555,11 @@ class StudyCanvasState extends State<StudyCanvas>
       return;
     }
     if (card == null && !pan) {
+      if (_tool == StudyTool.select && e.buttons == kPrimaryButton &&
+          d.connections.isNotEmpty &&
+          !d.pluginObjects.any((o) => o.rect.contains(point))) {
+        _connectionTapStart = e.localPosition;
+      }
       final hadSelection = _selection.isNotEmpty ||
           _selectionReady ||
           _selectionBounds != null ||
@@ -1576,6 +1591,10 @@ class StudyCanvasState extends State<StudyCanvas>
     if (_drawingPointer == e.pointer) _realStylus(e);
     final d = document!;
     if (!_pointers.containsKey(e.pointer)) return;
+    final tapStart = _connectionTapStart;
+    if (tapStart != null && (e.localPosition - tapStart).distance > kTouchSlop) {
+      _connectionTapStart = null;
+    }
     if (_cardHoldOrigin != null) {
       final pen = e.kind == PointerDeviceKind.stylus;
       if ((e.localPosition - _cardHoldOrigin!).distance > (pen ? 6 : 8)) {
@@ -1687,7 +1706,11 @@ class StudyCanvasState extends State<StudyCanvas>
                     ),
                   )
                   .toList();
-        _setRegionSelection(to, polygon);
+        // Only the crop geometry is needed while the edge follows the pointer.
+        // Resolve card and ink membership once on release.
+        _selectionBounds = to;
+        _selectionPolygon = polygon;
+        _cursor.value++;
         _update(() {});
       } else {
         _transformSession?.preview(translation: p - _transformStart);
@@ -1734,6 +1757,13 @@ class StudyCanvasState extends State<StudyCanvas>
     _readingContacts.remove(e.pointer);
     final d = document!;
     if (!_pointers.containsKey(e.pointer)) return;
+    final tapStart = _connectionTapStart;
+    _connectionTapStart = null;
+    if (tapStart != null && e is PointerUpEvent &&
+        (e.localPosition - tapStart).distance <= kTouchSlop) {
+      final link = _connectionAt(d, _world(e.localPosition));
+      if (link != null) _update(() => _editingConnectionId = link.id);
+    }
     if (_transformSession != null && _transformPointer == null)
       _finishTransform(cancel: e is PointerCancelEvent);
     _cancelCardHold();
@@ -1837,10 +1867,12 @@ class StudyCanvasState extends State<StudyCanvas>
           e is! PointerCancelEvent) {
         _finishSelection();
       }
-      if (_selectionHandle != null &&
-          e is PointerCancelEvent &&
-          _selectionResizeStart != null) {
-        _setRegionSelection(_selectionResizeStart!, _selectionResizePolygon);
+      if (_selectionHandle != null) {
+        final cancelled = e is PointerCancelEvent;
+        _setRegionSelection(
+          cancelled ? _selectionResizeStart! : _selectionBounds!,
+          cancelled ? _selectionResizePolygon : _selectionPolygon,
+        );
       }
       // The composer's screenshot follows the resized region.
       if (_selectionHandle != null && _quickAsk && _quickImages) {
@@ -1912,6 +1944,11 @@ class StudyCanvasState extends State<StudyCanvas>
     for (final c in cards) {
       r = r.expandToInclude(c.rect);
     }
+    _fitBounds(r, animate: animate);
+  }
+
+  void _fitBounds(Rect r, {bool animate = true}) {
+    final d = document!;
     final zoom = math
         .min(
           (_viewport.width - 100) / r.width,
@@ -2408,6 +2445,7 @@ class StudyCanvasState extends State<StudyCanvas>
         _measureSelectionControls();
         _selectionToolbarDocked =
             !_snapshotting &&
+            !_selectionDragging && _transformSession == null &&
             _selectionReady &&
             !_quickAsk &&
             _tool == StudyTool.region &&
@@ -2673,16 +2711,12 @@ class StudyCanvasState extends State<StudyCanvas>
                                   clipBehavior: Clip.none,
                                   children: [
                                     Positioned.fill(
-                                      child: IgnorePointer(
-                                        child: RepaintBoundary(
-                                          child: CustomPaint(
-                                            painter: _ConnectionPainter(
-                                              d,
-                                              stage,
-                                              _scene,
-                                              chrome,
-                                            ),
-                                          ),
+                                      child: _ConnectionSurface(
+                                        hoverEnabled: _tool == StudyTool.select,
+                                        painter: _ConnectionPainter(
+                                          d, stage, _scene, chrome,
+                                          _editingConnectionId,
+                                          _edgePanel == _EdgePanel.label,
                                         ),
                                       ),
                                     ),
@@ -2913,6 +2947,8 @@ class StudyCanvasState extends State<StudyCanvas>
                     _tool == StudyTool.region ||
                     (_wholeCardSelected && _drawingPointer == null)))
               _rotationHandle(),
+            if (_editingConnectionId != null && _tool == StudyTool.select)
+              _connectionControls(d),
             _fixedTopBars(),
             _agentStage(),
             if (!widget.standalone) _reviewPanel(),

@@ -158,6 +158,100 @@ void main() {
     expect(StudyDocument.fromJson(api.doc).connections.single.toEdge, StudyCardEdge.left);
   });
 
+  testWidgets('tap a canvas relationship to edit its saved label in place', (t) async {
+    final doc = StudyDocument()
+      ..cards.addAll([
+        StudyCard(id: 'a', type: 'text', layer: 'main',
+          rect: const Rect.fromLTWH(265, 410, 240, 150), title: '讲义'),
+        StudyCard(id: 'b', type: 'text', layer: 'main',
+          rect: const Rect.fromLTWH(720, 410, 240, 150), title: '例题'),
+      ])
+      ..connections.add(StudyConnection('edge', 'a', 'b', '旧说明',
+        fromEdge: StudyCardEdge.right, toEdge: StudyCardEdge.left));
+    final api = FixtureApi(doc.json());
+    final key = await open(t, api);
+    await t.tap(find.byKey(const ValueKey('study-tool-select')));
+    await t.pumpAndSettle();
+    final d = key.currentState!.document!;
+    final origin = t.getTopLeft(find.byKey(const ValueKey('study-input')));
+    Offset midpoint() => origin + d.camera + const Offset(612, 485) * d.zoom;
+    double hoverWidth() {
+      final layer = t.widget<CustomPaint>(find.byKey(const ValueKey('study-connection-hover')));
+      final canvas = TestRecordingCanvas();
+      layer.painter!.paint(canvas, const Size(1600, 1100));
+      final path = canvas.invocations.where((call) => call.invocation.memberName == #drawPath).firstOrNull;
+      return path == null ? 0 : (path.invocation.positionalArguments.last as Paint).strokeWidth * d.zoom;
+    }
+    final mouse = await t.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: midpoint() - const Offset(0, 40));
+    await mouse.moveTo(midpoint());
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 30));
+    final entering = hoverWidth();
+    expect(entering, greaterThan(1.8));
+    await t.pump(const Duration(milliseconds: 100));
+    expect(hoverWidth(), greaterThan(entering));
+    expect(find.byTooltip('关系说明'), findsNothing);
+    await mouse.moveTo(midpoint() + const Offset(0, 42));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 30));
+    expect(hoverWidth(), inExclusiveRange(1.8, 3.3));
+    await t.pumpAndSettle();
+    expect(hoverWidth(), 0);
+    await mouse.removePointer();
+    await t.dragFrom(midpoint(), const Offset(35, 30));
+    await t.pumpAndSettle();
+    expect(find.text('关系说明'), findsNothing);
+    await t.tapAt(midpoint() + const Offset(0, 24));
+    await t.pumpAndSettle();
+    expect(find.text('关系说明'), findsNothing);
+    await t.tapAt(midpoint() + const Offset(0, 5));
+    await t.pumpAndSettle();
+    final field = find.widgetWithText(TextField, '关系说明');
+    expect(field, findsNothing);
+    await t.tap(find.byTooltip('关系说明'));
+    await t.pumpAndSettle();
+    expect(field, findsOneWidget);
+    await t.enterText(field, '这道例题用到了讲义里的定义');
+    await t.testTextInput.receiveAction(TextInputAction.done);
+    await t.pumpAndSettle();
+    expect(await key.currentState!.flush(), isTrue);
+    expect(StudyDocument.fromJson(api.doc).connections.single.label,
+        '这道例题用到了讲义里的定义');
+    await t.tapAt(midpoint());
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('关系说明'));
+    await t.pumpAndSettle();
+    await t.enterText(field, '放弃这次修改');
+    await t.tapAt(midpoint() - const Offset(0, 130));
+    await t.pumpAndSettle();
+    expect(field, findsNothing);
+    expect(d.connections.single.label, '这道例题用到了讲义里的定义');
+    await t.tap(find.byTooltip('撤销'));
+    await t.pumpAndSettle();
+    expect(d.connections.single.label, '旧说明');
+    await t.tapAt(midpoint());
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('颜色'));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('connection-color-4291786547')));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('方向'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('双向'));
+    await t.pumpAndSettle();
+    expect(await key.currentState!.flush(), isTrue);
+    final styled = StudyDocument.fromJson(api.doc).connections.single;
+    expect(styled.direction, 'both');
+    expect(styled.color, 0xffcf7733);
+    await t.tap(find.byTooltip('移除关联'));
+    await t.pumpAndSettle();
+    expect(d.connections, isEmpty);
+    await t.tap(find.byTooltip('撤销'));
+    await t.pumpAndSettle();
+    expect(d.connections.single.direction, 'both');
+  });
+
   testWidgets('legacy opt-out does not disable snap on the rotation handle', (t) async {
     SharedPreferences.setMockInitialValues({
       'study.notein-layout.v2': '{"angle_snapping":false}',

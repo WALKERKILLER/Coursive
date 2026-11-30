@@ -150,9 +150,14 @@ class StudyConnection {
     this.label, {
     this.fromEdge,
     this.toEdge,
+    this.color = 0,
+    this.direction = "forward",
+    this.showLabel = false,
   });
   final String id, from, to;
-  String label;
+  String label, direction;
+  int color;
+  bool showLabel;
   final StudyCardEdge? fromEdge, toEdge;
 
   StudyConnection copy({String? from, String? to}) => StudyConnection(
@@ -162,6 +167,9 @@ class StudyConnection {
     label,
     fromEdge: fromEdge,
     toEdge: toEdge,
+    color: color,
+    direction: direction,
+    showLabel: showLabel,
   );
 
   Map<String, dynamic> json() => {
@@ -169,6 +177,9 @@ class StudyConnection {
     'from': from,
     'to': to,
     'label': label,
+    if (color != 0) 'color': color,
+    if (direction != 'forward') 'direction': direction,
+    if (showLabel) 'show_label': true,
     if (fromEdge != null) 'from_edge': fromEdge!.name,
     if (toEdge != null) 'to_edge': toEdge!.name,
   };
@@ -177,6 +188,9 @@ class StudyConnection {
     '${m['from']}',
     '${m['to']}',
     '${m['label']}',
+    color: (m['color'] as num?)?.toInt() ?? 0,
+    direction: const {'both', 'none'}.contains(m['direction']) ? m['direction'] as String : 'forward',
+    showLabel: m['show_label'] == true,
     fromEdge: StudyCardEdge.values
         .where((edge) => edge.name == m['from_edge'])
         .firstOrNull,

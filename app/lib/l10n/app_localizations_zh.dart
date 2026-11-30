@@ -6433,6 +6433,27 @@ class AppLocalizationsZh extends AppLocalizations {
   String get studySaved => '已保存到本机';
 
   @override
+  String get studyDefaultLineColor => '默认线色';
+
+  @override
+  String get studyConnectionFit => '取景这条连线';
+
+  @override
+  String get studyConnectionNone => '无方向';
+
+  @override
+  String get studyConnectionForward => '单向';
+
+  @override
+  String get studyConnectionBoth => '双向';
+
+  @override
+  String get studyConnectionRemove => '移除关联';
+
+  @override
+  String get studyConnectionLabel => '关系说明';
+
+  @override
   String get studyPendingSave => '等待保存';
 
   @override
@@ -7514,7 +7535,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get studySelectionOrigin => '回到画布';
 
   @override
-  String get studySelectionMore => '选区工具';
+  String get studySelectionMore => '更多操作';
 
   @override
   String get studyDuplicateCard => '创建副本';

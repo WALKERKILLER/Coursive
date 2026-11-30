@@ -87,11 +87,11 @@ extension _StudySelectionTools on StudyCanvasState {
   }
 
   /// Editing actions for a selection, behind the bar's 「…」.
-  Widget _selectionActions() {
+  Widget _selectionActions({StudyCard? directCard}) {
     final content = _selection.isNotEmpty || _detail.strokeIds.isNotEmpty;
     final ink = _detail.strokeIds.isNotEmpty;
     return PopupMenuButton<String>(
-      key: const ValueKey('study-selection-actions'),
+      key: ValueKey(directCard == null ? 'study-selection-actions' : 'study-card-selection-more'),
       tooltip: l10n.studySelectionMore,
       style: _actionBarButtonStyle(context),
       enabled: !_selectionBusy,
@@ -101,43 +101,45 @@ extension _StudySelectionTools on StudyCanvasState {
       ),
       itemBuilder: (_) => [
         if (content) PopupMenuItem(value: 'export-md', child: Text(l10n.studyExportSelectedMarkdown)),
-        if (ink && !widget.standalone)
-          PopupMenuItem(value: 'excerpt', child: Text(l10n.studyExcerpt)),
-        if (content && _linkStart == null)
-          PopupMenuItem(value: 'relate', child: Text(l10n.studyRelate)),
-        if (ink) PopupMenuItem(value: 'width', child: Text(l10n.studySelectionWidth)),
-        PopupMenuItem(
-          value: 'duplicate',
-          enabled: _canDuplicateSelection,
-          child: Text(l10n.studyDuplicateCard),
-        ),
-        const PopupMenuDivider(),
-        PopupMenuItem(value: 'rotate', child: Text(l10n.studyRotateSelection)),
-        PopupMenuItem(
-          value: 'upright',
-          enabled: _selection.length == 1,
-          child: Text(l10n.studyRestoreUpright),
-        ),
-        PopupMenuItem(
-          value: 'shape',
-          enabled: ink,
-          child: Text(l10n.studyEditShape),
-        ),
-        if (_linkStart != null)
+        if (directCard == null) ...[
+          if (ink && !widget.standalone)
+            PopupMenuItem(value: 'excerpt', child: Text(l10n.studyExcerpt)),
+          if (content && _linkStart == null)
+            PopupMenuItem(value: 'relate', child: Text(l10n.studyRelate)),
+          if (ink) PopupMenuItem(value: 'width', child: Text(l10n.studySelectionWidth)),
           PopupMenuItem(
-            value: 'cancel-link',
-            child: Text(l10n.studyLinkCancel),
+            value: 'duplicate',
+            enabled: _canDuplicateSelection,
+            child: Text(l10n.studyDuplicateCard),
           ),
-        PopupMenuItem(
-          value: 'filters',
-          child: Text(l10n.studySelectionFilters),
-        ),
-        const PopupMenuDivider(),
-        PopupMenuItem(
-          value: 'delete',
-          enabled: content,
-          child: Text(l10n.commonDelete),
-        ),
+          const PopupMenuDivider(),
+          PopupMenuItem(value: 'rotate', child: Text(l10n.studyRotateSelection)),
+          PopupMenuItem(
+            value: 'upright',
+            enabled: _selection.length == 1,
+            child: Text(l10n.studyRestoreUpright),
+          ),
+          PopupMenuItem(
+            value: 'shape',
+            enabled: ink,
+            child: Text(l10n.studyEditShape),
+          ),
+          if (_linkStart != null)
+            PopupMenuItem(
+              value: 'cancel-link',
+              child: Text(l10n.studyLinkCancel),
+            ),
+          PopupMenuItem(
+            value: 'filters',
+            child: Text(l10n.studySelectionFilters),
+          ),
+          const PopupMenuDivider(),
+          PopupMenuItem(
+            value: 'delete',
+            enabled: content,
+            child: Text(l10n.commonDelete),
+          ),
+        ],
         PopupMenuItem(value: 'clear', child: Text(l10n.studySelectionClear)),
       ],
       onSelected: (value) {

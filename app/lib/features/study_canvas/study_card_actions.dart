@@ -1,15 +1,14 @@
 part of 'study_canvas.dart';
 
 extension _StudyCardActions on StudyCanvasState {
-  Widget _cardSelectionBar(StudyCard card) {
+  List<Widget> _cardSelectionActions(StudyCard card) {
     final d = document!;
     final busy = _selectionBusy || _importing;
     final destination = !busy && d.editable(d.activeLayer);
     final editable = !busy && d.canTransformCard(card);
     final removable =
         !busy && d.canRemoveCard(card);
-    final duplicable = !busy && card.duplicable;
-    final actions = [
+    return [
       if (editable &&
           destination &&
           card.type == 'image' &&
@@ -29,12 +28,6 @@ extension _StudyCardActions on StudyCanvasState {
           tooltip: l10n.studyCropFreehand,
           onPressed: () =>
               _selectionJob(() => _cropCardImage(card, free: true)),
-        ),
-      if (duplicable && destination)
-        _BarAction(
-          icon: Icons.control_point_duplicate_outlined,
-          tooltip: l10n.studyDuplicateCard,
-          onPressed: _duplicateSelection,
         ),
       if (!busy && d.editable(card.layer))
         _BarAction(
@@ -57,32 +50,13 @@ extension _StudyCardActions on StudyCanvasState {
           color: chrome.danger,
           onPressed: _deleteSelection,
         ),
-      PopupMenuButton<VoidCallback>(
-        key: const ValueKey('study-card-selection-more'),
-        icon: const Icon(Icons.more_horiz, size: 18),
-        tooltip: l10n.studySelectionMore,
-        style: _actionBarButtonStyle(context),
-        onSelected: (action) => action(),
-        itemBuilder: (_) => [
-          PopupMenuItem(
-            value: () => _selectionJob(_exportSelectionMarkdown),
-            child: Text(l10n.studyExportSelectedMarkdown),
-          ),
-          PopupMenuItem(
-            value: _clearSelection,
-            child: Text(l10n.studySelectionClear),
-          ),
-        ],
-      ),
     ];
-    return KeyedSubtree(
-      key: _cardActionsKey,
-      child: _floatingActionBar(
-        key: const ValueKey('study-card-selection-bar'),
-        actions: actions,
-      ),
-    );
   }
+
+  Widget _cardSelectionBar(StudyCard card) => KeyedSubtree(
+    key: _cardActionsKey,
+    child: _selectionBar(directCard: card),
+  );
 
   // Crop original image pixels independently of the card's canvas transform.
   // A new asset preserves the source image and ink that references its frame.
