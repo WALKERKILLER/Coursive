@@ -104,6 +104,8 @@ part 'study_plugin_ui.dart';
 
 enum StudyTool { pan, select, pen, highlighter, eraser, region }
 
+enum _RecoveryBaseRead { reopenedDraft, rejectedSave }
+
 const double _cardHeaderHeight = 36;
 const double _asideCollapsedHeight = 40;
 const double _passageActionWidth = 40;
@@ -430,6 +432,7 @@ class StudyCanvasState extends State<StudyCanvas>
   bool _remotePending = false, _refreshing = false;
   Map? _remoteDocument;
   bool _adoptingRemote = false, _keepingLocal = false;
+  _RecoveryBaseRead? _recoveryBaseRead;
   late final _recoveryDraft = StudyRecoveryDraft(widget.draftKey);
   Future<bool>? _saving;
   int _savedEdit = 0;
@@ -618,7 +621,13 @@ class StudyCanvasState extends State<StudyCanvas>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) unawaited(_refreshFromSync());
+    if (state == AppLifecycleState.resumed) {
+      if (_hasUnsavedEdits && !_remotePending && _saving == null) {
+        _saveWhenIdle();
+      } else {
+        unawaited(_refreshFromSync());
+      }
+    }
     if (state == AppLifecycleState.paused && _recordingCard != null) unawaited(_finishRecording());
     if (state != AppLifecycleState.resumed) {
       _focusedMarkdown.saveVisiblePosition();
@@ -632,11 +641,14 @@ class StudyCanvasState extends State<StudyCanvas>
     if ((state == AppLifecycleState.inactive ||
             state == AppLifecycleState.hidden ||
             state == AppLifecycleState.paused) &&
-        (_remotePending || _keepingLocal) &&
-        document != null) {
+        _hasUnsavedEdits) {
       unawaited(_checkpointRecoveryDraft(document!));
     }
   }
+
+  bool get _hasUnsavedEdits => document != null &&
+      document!.edit != _savedEdit &&
+      document!.edit != _initialMaterialsEdit;
 
   bool get _editingCanvas =>
       _textCard != null ||
@@ -700,17 +712,21 @@ class StudyCanvasState extends State<StudyCanvas>
     bool adoptingRemote = false,
   }) async {
     try {
-      final data = synced ?? await widget.load();
+      final rawDraft = !adoptingRemote && synced == null && document == null
+          ? await _recoveryDraft.read()
+          : null;
+      if (!mounted) return;
+      final data = rawDraft == null
+          ? (synced ?? await widget.load()) as Map
+          : jsonDecode(rawDraft) as Map;
       if (!mounted) return;
       if (synced == null) unawaited(_recordVisit());
-      final draft = adoptingRemote ? null : await _recoveryDraft.read();
-      if (!mounted) return;
       if (replacingSeed != null) {
         if (document?.edit != replacingSeed || _pointers.isNotEmpty || _textCard != null) return;
       } else if (synced != null && _editingCanvas) {
         return;
       }
-      final d = StudyDocument.fromJson(data as Map);
+      final d = StudyDocument.fromJson(data);
       if (adoptingRemote) {
         try {
           await _recoveryDraft.clear();
@@ -729,35 +745,23 @@ class StudyCanvasState extends State<StudyCanvas>
         d.camera = previous.camera;
         d.zoom = previous.zoom;
       }
-      if (draft != null) {
-        document?.dispose();
-        d.dispose();
-        _remoteDocument = data;
-        _remotePending = true;
-        document = StudyDocument.fromJson(jsonDecode(draft) as Map)
-          ..camera = d.camera
-          ..zoom = d.zoom;
-        _adoptThreads(document!);
-        document!.edit = 1;
-        _savedEdit = 0;
-        document!.addListener(_changed);
-        if (mounted) setState(() => _status = '已恢复本机草稿，请选择保留版本');
-        return;
-      }
       document?.dispose();
       document = d;
+      final restoring = rawDraft != null;
+      _recoveryBaseRead = restoring ? _RecoveryBaseRead.reopenedDraft : null;
+      if (restoring) d.edit = 1;
       _focusedMaterial = d.cards.where((c) => c.id == _focusedMaterial?.id).firstOrNull;
       _returnToMaterial = d.cards.where((c) => c.id == _returnToMaterial?.id).firstOrNull;
       _adoptThreads(d);
-      if (!widget.standalone && !_lessonStarted && (widget.startLesson || d.cards.any((c)=>c.lessonNote))) {
+      if (!restoring && !widget.standalone && !_lessonStarted && (widget.startLesson || d.cards.any((c)=>c.lessonNote))) {
         _lessonStarted = true;
         WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) unawaited(_openLesson(reveal:widget.startLesson)); });
       }
       d.addListener(_changed);
-      _savedEdit = d.edit;
+      _savedEdit = restoring ? 0 : d.edit;
       _initialMaterialsEdit = null;
-      if (!widget.standalone) unawaited(_refreshLinkedNotes(d));
-      if (widget.seedLessonMaterials && synced == null &&
+      if (!restoring && !widget.standalone) unawaited(_refreshLinkedNotes(d));
+      if (!restoring && widget.seedLessonMaterials && synced == null &&
           d.revision == 0 && d.baseHash.isEmpty) {
         unawaited(_seedLessonMaterials(d));
       }
@@ -771,8 +775,9 @@ class StudyCanvasState extends State<StudyCanvas>
       }
       setState(() {
         _loadError = null;
-        _status = l10n.studySaved;
+        _status = restoring ? l10n.studyPendingSave : l10n.studySaved;
       });
+      if (restoring) unawaited(flush(commitEditor: false));
     } catch (e) {
       if (adoptingRemote) {
         _showSaveError(e);
@@ -837,12 +842,6 @@ class StudyCanvasState extends State<StudyCanvas>
         }
         return;
       }
-      try {
-        await _recoveryDraft.clear();
-      } catch (error) {
-        _showSaveError(error);
-        return;
-      }
       _remoteDocument = null;
       if (mounted) setState(() {});
     } else {
@@ -858,12 +857,14 @@ class StudyCanvasState extends State<StudyCanvas>
     }
   }
 
-  Future<void> _checkpointRecoveryDraft(StudyDocument d) async {
-    if (_adoptingRemote) return;
+  Future<bool> _checkpointRecoveryDraft(StudyDocument d) async {
+    if (_adoptingRemote) return false;
     try {
       await _recoveryDraft.checkpoint(d);
+      return true;
     } catch (error) {
-      _showSaveError(error);
+      if (_isOpenDocument(d)) _showSaveError(error);
+      return false;
     }
   }
 
@@ -913,20 +914,27 @@ class StudyCanvasState extends State<StudyCanvas>
     }
   }
 
-  Future<bool> flush({bool commitEditor = true}) async {
-    if (_adoptingRemote) return false;
+  Future<bool> flush({
+    bool commitEditor = true,
+    bool allowLocalRecovery = false,
+  }) async {
+    if (_adoptingRemote || _disposed) return false;
     if (commitEditor && !await _saveText()) return false;
     if (_transformSession != null) return false;
     _saveTimer?.cancel();
     for (final key in _pdfBodies.values.toList()) {
       if (!(await key.currentState?.flush() ?? true)) return false;
     }
-    final current = _saving;
-    if (current != null) {
-      if (!await current && !_remotePending) return false;
+    while (_saving != null) {
+      final current = _saving!;
+      final saved = await current;
+      if (identical(_saving, current)) _saving = null;
+      if (!saved && !_remotePending) {
+        return allowLocalRecovery && await _checkpointBeforeLeaving();
+      }
     }
     final d = document;
-    if (_adoptingRemote) return false;
+    if (_adoptingRemote || _disposed) return false;
     if (_remotePending) {
       if (d != null) await _checkpointRecoveryDraft(d);
       return false;
@@ -935,53 +943,109 @@ class StudyCanvasState extends State<StudyCanvas>
     final future = _saveLoop(d);
     _saving = future;
     try {
-      return await future;
+      return await future ||
+          (allowLocalRecovery && await _checkpointBeforeLeaving());
     } finally {
       if (identical(_saving, future)) _saving = null;
     }
   }
 
+  Future<bool> _checkpointBeforeLeaving() async {
+    final d = document;
+    if (d == null) return false;
+    bool canLeave() => _isOpenDocument(d) &&
+        !_adoptingRemote &&
+        !_remotePending &&
+        _recoveryBaseRead != _RecoveryBaseRead.rejectedSave;
+    while (canLeave()) {
+      if (d.edit == _savedEdit) return true;
+      if (!_hasUnsavedEdits) return false;
+      final edit = d.edit;
+      if (!await _checkpointRecoveryDraft(d)) return false;
+      if (canLeave() && d.edit == edit) return true;
+    }
+    return false;
+  }
+
+  bool _isOpenDocument(StudyDocument d) =>
+      mounted && !_disposed && identical(document, d);
+
+  StudyRecoveryBase _compareRecoveryBase(StudyDocument d, Map remote) {
+    final current = StudyDocument.fromJson(remote);
+    try {
+      final match = StudyRecoveryDraft.compare(d, current);
+      _recoveryBaseRead = null;
+      _remotePending = match == StudyRecoveryBase.changed;
+      _remoteDocument = _remotePending ? remote : null;
+      if (match == StudyRecoveryBase.alreadySaved) {
+        d.revision = current.revision;
+        d.baseHash = current.baseHash;
+        d.formatVersion = math.max(d.formatVersion, current.formatVersion);
+        _savedEdit = d.edit;
+      }
+      return match;
+    } finally {
+      current.dispose();
+    }
+  }
+
   Future<bool> _saveLoop(StudyDocument d) async {
     try {
-      while (d.edit != _savedEdit) {
-        final edit = d.edit;
-        if (mounted) setState(() => _status = l10n.studySaving);
-        final payload = d.json(includeView: false);
-        Map out;
-        try {
-          out = await widget.save(payload) as Map;
-        } on ApiError catch (e) {
-          if (e.status != 409) rethrow;
-          Map remote;
+      if (_recoveryBaseRead != null) {
+        final remote = await widget.load() as Map;
+        if (!_isOpenDocument(d)) return false;
+        if (_compareRecoveryBase(d, remote) == StudyRecoveryBase.changed) {
+          setState(() => _status = l10n.studyPendingSave);
+          await _checkpointRecoveryDraft(d);
+          return false;
+        }
+      }
+      do {
+        while (d.edit != _savedEdit) {
+          if (!_isOpenDocument(d)) return false;
+          final edit = d.edit;
+          setState(() => _status = l10n.studySaving);
+          final payload = d.json(includeView: false);
+          Map out;
           try {
-            remote = await widget.load() as Map;
-          } catch (_) {
-            await _checkpointRecoveryDraft(d);
+            out = await widget.save(payload) as Map;
+          } on ApiError catch (e) {
+            if (e.status != 409 || !_isOpenDocument(d)) rethrow;
+            _recoveryBaseRead = _RecoveryBaseRead.rejectedSave;
+            final remote = await widget.load() as Map;
+            if (!_isOpenDocument(d)) return false;
+            if (edit == _initialMaterialsEdit) {
+              // A first-open layout may race a newer canvas from another device.
+              await _load(synced: remote, replacingSeed: edit);
+              if (!identical(document, d)) return true;
+              if (!_isOpenDocument(d)) return false;
+            }
+            if (_compareRecoveryBase(d, remote) == StudyRecoveryBase.alreadySaved) {
+              continue;
+            }
             rethrow;
           }
-          if (edit == _initialMaterialsEdit && mounted) {
-            // A first-open layout may race a newer canvas from another device.
-            await _load(synced: remote, replacingSeed: edit);
-            if (!identical(document, d)) return true;
-          }
-          _remoteDocument = remote;
-          _remotePending = true;
-          await _checkpointRecoveryDraft(d);
-          rethrow;
+          if (!_isOpenDocument(d)) return false;
+          d.formatVersion = math.max(d.formatVersion, payload['version'] as int);
+          d.revision = (out['revision'] as num).toInt();
+          d.baseHash = out['base_hash'] as String? ?? '';
+          _savedEdit = edit;
         }
-        d.formatVersion = math.max(d.formatVersion, payload['version'] as int);
-        d.revision = (out['revision'] as num).toInt();
-        d.baseHash = out['base_hash'] as String? ?? '';
-        _savedEdit = edit;
-      }
-      if (mounted)
-        setState(() {
-          _saveError = null;
-          _status = l10n.studySaved;
-        });
+        if (!_isOpenDocument(d)) return false;
+        await _recoveryDraft.clear();
+        if (!_isOpenDocument(d)) return false;
+      } while (d.edit != _savedEdit);
+      setState(() {
+        _saveError = null;
+        _status = l10n.studySaved;
+      });
       return true;
     } catch (e) {
+      if (!_isOpenDocument(d)) return false;
       _showSaveError(e);
+      if (_hasUnsavedEdits) {
+        await _checkpointRecoveryDraft(d);
+      }
       return false;
     }
   }
@@ -1117,7 +1181,7 @@ class StudyCanvasState extends State<StudyCanvas>
     _cullTimer?.cancel();
     _disposed = true;
     _saveTimer?.cancel();
-    if ((_remotePending || _keepingLocal) && document != null) {
+    if (_hasUnsavedEdits) {
       unawaited(_checkpointRecoveryDraft(document!));
     }
     _syncSubscription?.cancel();

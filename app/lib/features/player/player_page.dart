@@ -283,7 +283,7 @@ class _PlayerPageState extends State<PlayerPage> {
   }
 
   Future<bool> _flushCanvas() async {
-    final ok = await _canvas.currentState?.flush() ?? true;
+    final ok = await _canvas.currentState?.flush(allowLocalRecovery: true) ?? true;
     if (ok || !mounted) return ok;
     await showDialog<void>(
       context: context,

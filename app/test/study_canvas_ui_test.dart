@@ -48,16 +48,36 @@ class DropFixtureApi extends FixtureApi {
 class DelayedCanvasSaveApi extends FixtureApi {
   DelayedCanvasSaveApi(super.doc);
   Completer<void>? nextWrite;
+  Completer<void>? nextReply;
+  bool offline = false;
+  bool loseAcknowledgement = false;
+  int saveAttempts = 0;
+
+  @override
+  Future<dynamic> studyCanvas(String id) async {
+    if (offline) throw const SocketException('fixture offline');
+    return super.studyCanvas(id);
+  }
 
   @override
   Future<dynamic> saveStudyCanvas(
     String id,
     Map<String, dynamic> document,
   ) async {
+    saveAttempts++;
     final write = nextWrite;
+    final reply = nextReply;
     nextWrite = null;
+    nextReply = null;
     if (write != null) await write.future;
-    return super.saveStudyCanvas(id, document);
+    if (offline) throw const SocketException('fixture offline');
+    final saved = await super.saveStudyCanvas(id, document);
+    if (reply != null) await reply.future;
+    if (loseAcknowledgement) {
+      loseAcknowledgement = false;
+      throw const SocketException('fixture lost acknowledgement');
+    }
+    return saved;
   }
 }
 
@@ -1173,6 +1193,158 @@ void main() {
     await api.syncEvents.close();
   });
 
+  testWidgets('a disconnected canvas reopens locally and resumes on the same base', (
+    t,
+  ) async {
+    final api = DelayedCanvasSaveApi((StudyDocument()..baseHash = 'original').json());
+    var key = await open(t, api);
+    final local = key.currentState!.document!;
+    local.cards.add(StudyCard(
+      id: 'local', type: 'text', layer: 'main',
+      rect: const Rect.fromLTWH(40, 70, 300, 200), text: '断线前写的内容',
+    ));
+    local.changed();
+    api.offline = true;
+    expect(await key.currentState!.flush(commitEditor: false), isFalse);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('study-draft-fixture'), contains('断线前写的内容'));
+    expect(await key.currentState!.flush(allowLocalRecovery: true), isTrue);
+    final card = local.cards.single;
+    final frame = card.rect;
+    card.rect = Rect.fromLTWH(double.nan, frame.top, frame.width, frame.height);
+    local.changed();
+    expect(await key.currentState!.flush(allowLocalRecovery: true), isFalse);
+    card.rect = frame;
+    local.changed();
+    await close(t);
+
+    key = await open(t, api, resetPreferences: false);
+    final restored = key.currentState!.document!;
+    expect(restored.cards.single.text, '断线前写的内容');
+    expect(restored.baseHash, 'original');
+    expect(find.text('保留本机'), findsNothing);
+    restored.cards.single.text = '重开后补的内容';
+    restored.changed();
+    api.offline = false;
+    key.currentState!.didChangeAppLifecycleState(AppLifecycleState.resumed);
+    await t.pumpAndSettle();
+    expect(api.doc['objects'].single['text'], '重开后补的内容');
+    expect(prefs.getString('study-draft-fixture'), isNull);
+    await close(t);
+    await api.syncEvents.close();
+  });
+
+  testWidgets('a reopened canvas recognizes a committed save with a lost reply', (
+    t,
+  ) async {
+    final original = StudyDocument()..baseHash = 'original';
+    original.cards.add(StudyCard(
+      id: 'local', type: 'text', layer: 'main',
+      rect: const Rect.fromLTWH(40, 70, 300, 200), text: '旧正文',
+    ));
+    final api = DelayedCanvasSaveApi(original.json());
+    var key = await open(t, api);
+    final local = key.currentState!.document!;
+    local.cards.single.text = '已经由后台存下的正文';
+    local.changed();
+    api.loseAcknowledgement = true;
+    expect(await key.currentState!.flush(commitEditor: false), isFalse);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('study-draft-fixture'), isNotNull);
+    await close(t);
+
+    final baselineRead = api.nextRead = Completer<Map<String, dynamic>>();
+    key = await open(t, api, resetPreferences: false);
+    expect(key.currentState!.document!.cards.single.text, '已经由后台存下的正文');
+    expect(api.nextRead, isNull);
+    expect(prefs.getString('study-draft-fixture'), isNotNull);
+    baselineRead.complete(api.doc);
+    await t.pumpAndSettle();
+    expect(api.saveAttempts, 1);
+    expect(find.text('保留本机'), findsNothing);
+    expect(key.currentState!.document!.baseHash, api.doc['base_hash']);
+    expect(prefs.getString('study-draft-fixture'), isNull);
+    await close(t);
+    await api.syncEvents.close();
+  });
+
+  testWidgets('a closed canvas cannot clear edits from a later view', (t) async {
+    final original = StudyDocument()..baseHash = 'original';
+    original.cards.add(StudyCard(
+      id: 'local', type: 'text', layer: 'main',
+      rect: const Rect.fromLTWH(40, 70, 300, 200), text: '旧正文',
+    ));
+    final api = DelayedCanvasSaveApi(original.json());
+    var key = await open(t, api);
+    final local = key.currentState!.document!;
+    local.cards.single.text = '旧窗口的编辑';
+    local.changed();
+    final reply = api.nextReply = Completer<void>();
+    final oldFlush = key.currentState!.flush(commitEditor: false);
+    await t.pump();
+    expect(api.doc['objects'].single['text'], '旧窗口的编辑');
+    key.currentState!.didChangeAppLifecycleState(AppLifecycleState.inactive);
+    await t.pump();
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('study-draft-fixture'), contains('旧窗口的编辑'));
+    await close(t);
+
+    api.offline = true;
+    key = await open(t, api, resetPreferences: false);
+    final reopened = key.currentState!.document!;
+    reopened.cards.single.text = '新窗口的编辑';
+    reopened.changed();
+    key.currentState!.didChangeAppLifecycleState(AppLifecycleState.inactive);
+    await t.pumpAndSettle();
+    expect(prefs.getString('study-draft-fixture'), contains('新窗口的编辑'));
+    reply.complete();
+    await t.pumpAndSettle();
+    expect(await oldFlush, isFalse);
+    expect(prefs.getString('study-draft-fixture'), contains('新窗口的编辑'));
+
+    api.offline = false;
+    key.currentState!.didChangeAppLifecycleState(AppLifecycleState.resumed);
+    await t.pumpAndSettle();
+    expect(api.saveAttempts, 1);
+    expect(api.doc['objects'].single['text'], '旧窗口的编辑');
+    expect(reopened.cards.single.text, '新窗口的编辑');
+    expect(find.text('保留本机'), findsOneWidget);
+    expect(await key.currentState!.flush(allowLocalRecovery: true), isFalse);
+    await close(t);
+    await api.syncEvents.close();
+  });
+
+  testWidgets('canvas navigation waits for a known revision rejection to resolve', (
+    t,
+  ) async {
+    final first = StudyDocument()..baseHash = 'original';
+    final api = DelayedCanvasSaveApi(first.json());
+    final key = await open(t, api);
+    final local = key.currentState!.document!;
+    local.cards.add(StudyCard(
+      id: 'local', type: 'text', layer: 'main',
+      rect: const Rect.fromLTWH(40, 70, 300, 200), text: '待保存',
+    ));
+    local.changed();
+    api.doc = (StudyDocument()..baseHash = 'other-branch').json();
+    final read = api.nextRead = Completer<Map<String, dynamic>>();
+    final leave = key.currentState!.flush(allowLocalRecovery: true);
+    await t.pump();
+    read.completeError(const SocketException('fixture disconnected on refresh'));
+    expect(await leave, isFalse);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('study-draft-fixture'), contains('待保存'));
+    api.offline = true;
+    expect(await key.currentState!.flush(allowLocalRecovery: true), isFalse);
+    api.offline = false;
+    expect(await key.currentState!.flush(allowLocalRecovery: true), isFalse);
+    await t.pumpAndSettle();
+    expect(find.text('保留本机'), findsOneWidget);
+    expect(api.doc['objects'], isEmpty);
+    await close(t);
+    await api.syncEvents.close();
+  });
+
   testWidgets('canvas catches up when a sync notification is missed', (
     t,
   ) async {
@@ -1245,13 +1417,19 @@ void main() {
     api.doc = {...api.doc, 'revision': 1, 'base_hash': 'remote'};
     final doc = key.currentState!.document!;
     doc.camera = const Offset(90, 100);
+    doc.cards.add(StudyCard(
+      id: 'local', type: 'text', layer: 'main',
+      rect: const Rect.fromLTWH(40, 70, 300, 200), text: '本机新增',
+    ));
     doc.changed();
 
     expect(await key.currentState!.flush(), isFalse);
     expect(key.currentState!.document!.formatVersion, 8);
     expect(key.currentState!.document!.camera, const Offset(90, 100));
+    expect(key.currentState!.document!.cards.single.text, '本机新增');
     expect(api.doc['version'], 8);
     expect(api.doc['revision'], 1);
+    expect(api.doc['objects'], isEmpty);
 
     await t.pumpWidget(const SizedBox());
     await api.syncEvents.close();

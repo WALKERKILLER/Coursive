@@ -110,7 +110,7 @@ class _NotebookPageState extends State<_NotebookPage> {
   Future<void> close() async {
     if (leaving || (canvas.currentState?.returnFromSource() ?? false)) return;
     leaving = true;
-    if (await canvas.currentState?.flush() == false) {
+    if (await canvas.currentState?.flush(allowLocalRecovery: true) == false) {
       leaving = false;
       return;
     }
