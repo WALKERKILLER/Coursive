@@ -9,6 +9,17 @@ import (
 
 const scheduleSnapshot = "schedule.json"
 
+func (l *Library) CreateScheduleItem(ctx context.Context, item store.ScheduleItem, external []store.ScheduleItem) (store.ScheduleItem, bool, error) {
+	var out store.ScheduleItem
+	var duplicate bool
+	err := l.changeSchedule(ctx, func(token string, publish func([]store.ScheduleItem) error) error {
+		var err error
+		out, duplicate, err = l.Store.CreateScheduleItemMirrored(ctx, token, item, external, publish)
+		return err
+	})
+	return out, duplicate, err
+}
+
 func (l *Library) SaveScheduleItem(ctx context.Context, item store.ScheduleItem, before *store.ScheduleItem) error {
 	return l.changeSchedule(ctx, func(token string, publish func([]store.ScheduleItem) error) error {
 		return l.Store.SaveScheduleItemMirrored(ctx, token, item, before, publish)

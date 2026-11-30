@@ -92,3 +92,23 @@ func TestScheduleReindexRestoresOnlyLibrarySnapshot(t *testing.T) {
 		t.Fatalf("outside snapshot was imported: %v", err)
 	}
 }
+
+func TestScheduleAgentDuplicateKeepsLMSOrdering(t *testing.T) {
+	l, st := openLib(t)
+	ctx := t.Context()
+	local := store.ScheduleItem{ID: "local", Source: "user", Kind: "homework", Title: "课堂练习", CourseID: "course", DueDate: "2026-12-05", DueTime: "18:00"}
+	if err := st.PutScheduleItem(ctx, local); err != nil {
+		t.Fatal(err)
+	}
+	external := local
+	external.ID, external.Source, external.DueTime, external.URL = "assignment", "lms", "", "https://lms.example/assignment"
+	proposed := local
+	proposed.ID, proposed.Source, proposed.Title = "proposed", "agent", "课堂，练习"
+	result, duplicate, err := l.CreateScheduleItem(ctx, proposed, []store.ScheduleItem{external})
+	if err != nil || !duplicate || result != external {
+		t.Fatalf("earlier imported assignment did not win: %+v, %t, %v", result, duplicate, err)
+	}
+	if _, err := os.Stat(l.Abs(scheduleSnapshot)); !os.IsNotExist(err) || journals(t, l) != 0 {
+		t.Fatalf("matching a readonly assignment published files: %v", err)
+	}
+}

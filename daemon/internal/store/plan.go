@@ -1,6 +1,7 @@
 package store
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -28,6 +29,27 @@ type ScheduleItem struct {
 	CourseTitle string `json:"course_title"`
 	Lecture     string `json:"lecture"`
 	URL         string `json:"url,omitempty"` // web page of a learning-platform assignment
+}
+
+// CompareScheduleItems matches the date, time and creation ordering of the
+// schedule list. Equal rows keep their source order when results are combined.
+func CompareScheduleItems(a, b ScheduleItem) int {
+	if order := cmp.Compare(a.DueDate, b.DueDate); order != 0 {
+		return order
+	}
+	if order := cmp.Compare(a.DueTime, b.DueTime); order != 0 {
+		return order
+	}
+	return cmp.Compare(a.CreatedAt, b.CreatedAt)
+}
+
+func normalizedScheduleTitle(s string) string {
+	return strings.Map(func(r rune) rune {
+		if strings.ContainsRune(" \t,，。.、:：;；!！?？\"“”'‘’()（）《》", r) {
+			return -1
+		}
+		return r
+	}, s)
 }
 
 func (s *Store) PutScheduleItem(ctx context.Context, it ScheduleItem) error {
@@ -119,13 +141,59 @@ func readSchedule(ctx context.Context, db querier, q ScheduleQuery, limit int) (
 }
 
 func (s *Store) ScheduleItem(ctx context.Context, id string) (ScheduleItem, error) {
+	return readScheduleItem(ctx, s.DB, id)
+}
+
+func readScheduleItem(ctx context.Context, db querier, id string) (ScheduleItem, error) {
 	var it ScheduleItem
-	err := s.DB.QueryRowContext(ctx, `SELECT s.id,s.kind,s.title,s.detail,s.due_date,s.due_time,s.course_id,s.lecture_id,s.t_ms,s.quote,s.source,s.done,
+	err := db.QueryRowContext(ctx, `SELECT s.id,s.kind,s.title,s.detail,s.due_date,s.due_time,s.course_id,s.lecture_id,s.t_ms,s.quote,s.source,s.done,
  s.created_at,s.updated_at,COALESCE(NULLIF(c.alias,''),c.title,''),COALESCE(l.title,'')
  FROM schedule s LEFT JOIN courses c ON c.id=s.course_id LEFT JOIN lectures l ON l.id=s.lecture_id WHERE s.id=?`, id).
 		Scan(&it.ID, &it.Kind, &it.Title, &it.Detail, &it.DueDate, &it.DueTime, &it.CourseID, &it.LectureID, &it.TMs,
 			&it.Quote, &it.Source, &it.Done, &it.CreatedAt, &it.UpdatedAt, &it.CourseTitle, &it.Lecture)
 	return it, err
+}
+
+// CreateScheduleItemMirrored matches scheduled assistant entries before the
+// write, in the same transaction. Each item still belongs to exactly one scope.
+func (s *Store) CreateScheduleItemMirrored(ctx context.Context, token string, item ScheduleItem, external []ScheduleItem, publish func([]ScheduleItem) error) (ScheduleItem, bool, error) {
+	matched := errors.New("matching schedule item")
+	var existing ScheduleItem
+	err := s.mirrorSchedule(ctx, token, func(tx *sql.Tx) error {
+		if item.Source == "agent" {
+			q := ScheduleQuery{From: item.DueDate, To: item.DueDate, CourseID: item.CourseID}
+			current, err := readSchedule(ctx, tx, q, -1)
+			if err != nil {
+				return err
+			}
+			title := normalizedScheduleTitle(item.Title)
+			for _, group := range [][]ScheduleItem{current, external} {
+				for _, candidate := range group {
+					if candidate.CourseID == item.CourseID && candidate.DueDate == item.DueDate &&
+						normalizedScheduleTitle(candidate.Title) == title &&
+						(existing.ID == "" || CompareScheduleItems(candidate, existing) < 0) {
+						existing = candidate
+					}
+				}
+			}
+			if existing.ID != "" {
+				return matched
+			}
+		}
+		if err := putScheduleItem(ctx, tx, item); err != nil {
+			return err
+		}
+		var err error
+		existing, err = readScheduleItem(ctx, tx, item.ID)
+		return err
+	}, publish)
+	if errors.Is(err, matched) {
+		return existing, true, nil
+	}
+	if err != nil {
+		return ScheduleItem{}, false, err
+	}
+	return existing, false, nil
 }
 
 // SaveScheduleItemMirrored publishes a schedule snapshot with the new item

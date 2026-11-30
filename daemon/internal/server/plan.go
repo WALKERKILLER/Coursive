@@ -69,15 +69,6 @@ func checkItem(it *store.ScheduleItem) error {
 	return nil
 }
 
-func normTitle(s string) string {
-	return strings.Map(func(r rune) rune {
-		if strings.ContainsRune(" \t,，。.、:：;；!！?？\"“”'‘’()（）《》", r) {
-			return -1
-		}
-		return r
-	}, s)
-}
-
 func (s *Server) addSchedule(_ http.ResponseWriter, r *http.Request) (any, error) {
 	ctx := r.Context()
 	var it store.ScheduleItem
@@ -90,32 +81,29 @@ func (s *Server) addSchedule(_ http.ResponseWriter, r *http.Request) (any, error
 	if it.Source != "agent" {
 		it.Source = "user"
 	}
+	it.CourseID = strings.TrimSpace(it.CourseID)
 	if it.LectureID != "" && it.CourseID == "" {
 		if l, err := s.St.Lecture(ctx, it.LectureID); err == nil {
 			it.CourseID = l.CourseID
 		}
 	}
-	if it.Source == "agent" {
-		// The assistant may mark the same thing twice; keep the first.
+	var external []store.ScheduleItem
+	if it.Source == "agent" && it.CourseID != "" {
 		q := store.ScheduleQuery{From: it.DueDate, To: it.DueDate, CourseID: it.CourseID}
-		same, _ := s.St.Schedule(ctx, q)
-		same = mergeSchedule(same, s.lmsItems(ctx, q))
-		for _, x := range same {
-			if normTitle(x.Title) == normTitle(it.Title) {
-				return map[string]any{"item": x, "duplicate": true}, nil
-			}
-		}
+		external = s.lmsItems(ctx, q)
 	}
 	if it.TMs == 0 && it.LectureID == "" {
 		it.TMs = -1
 	}
 	it.ID, it.Done, it.CreatedAt = library.NewID(), false, 0
-	if err := s.Lib.SaveScheduleItem(ctx, it, nil); err != nil {
+	out, duplicate, err := s.Lib.CreateScheduleItem(ctx, it, external)
+	if err != nil {
 		return nil, err
 	}
-	out, err := s.St.ScheduleItem(ctx, it.ID)
-	s.scheduleChanged(it.ID)
-	return map[string]any{"item": out, "duplicate": false}, err
+	if !duplicate {
+		s.scheduleChanged(out.ID)
+	}
+	return map[string]any{"item": out, "duplicate": duplicate}, nil
 }
 
 func (s *Server) patchSchedule(_ http.ResponseWriter, r *http.Request) (any, error) {

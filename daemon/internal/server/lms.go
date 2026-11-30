@@ -5,7 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"path/filepath"
-	"sort"
+	"slices"
 	"time"
 
 	"github.com/walkerkiller/coursive/daemon/internal/library"
@@ -217,19 +217,7 @@ func mergeSchedule(a, b []store.ScheduleItem) []store.ScheduleItem {
 		return a
 	}
 	out := append(a, b...)
-	sort.SliceStable(out, func(i, j int) bool {
-		x, y := out[i], out[j]
-		if x.DueDate != y.DueDate {
-			return x.DueDate < y.DueDate
-		}
-		if (x.DueTime == "") != (y.DueTime == "") {
-			return x.DueTime == ""
-		}
-		if x.DueTime != y.DueTime {
-			return x.DueTime < y.DueTime
-		}
-		return x.CreatedAt < y.CreatedAt
-	})
+	slices.SortStableFunc(out, store.CompareScheduleItems)
 	return out
 }
 

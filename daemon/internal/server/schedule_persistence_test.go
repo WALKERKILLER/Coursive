@@ -110,3 +110,81 @@ INSERT INTO schedule(id,title,due_date,created_at,updated_at) SELECT printf('ite
 		t.Fatalf("last schedule item not restored: %+v, %v", restored, err)
 	}
 }
+
+func TestScheduleAgentCreateKeepsScopeAndSettlesConcurrentDuplicates(t *testing.T) {
+	s, call := scheduleFixture(t)
+	const endpoint = "/api/schedule"
+	parse := func(w *httptest.ResponseRecorder) (store.ScheduleItem, bool) {
+		t.Helper()
+		var out struct {
+			Item      store.ScheduleItem
+			Duplicate bool
+		}
+		if err := json.Unmarshal(w.Body.Bytes(), &out); w.Code != 200 || err != nil || out.Item.ID == "" {
+			t.Fatalf("POST: %d %s", w.Code, w.Body.String())
+		}
+		return out.Item, out.Duplicate
+	}
+	course, _ := parse(call(http.MethodPost, endpoint, `{"title":"期末考试","due_date":"2026-12-05","course_id":"os"}`))
+	inbound, unsubscribe := s.Bus.Subscribe()
+	defer unsubscribe()
+	start := make(chan struct{})
+	results := make(chan *httptest.ResponseRecorder, 12)
+	for range cap(results) {
+		go func() {
+			<-start
+			results <- call(http.MethodPost, endpoint, `{"title":"期末，考试","due_date":"2026-12-05","source":"agent"}`)
+		}()
+	}
+	close(start)
+	var globalID string
+	created := 0
+	all := make([]*httptest.ResponseRecorder, 0, cap(results))
+	for range cap(results) {
+		all = append(all, <-results)
+	}
+	for _, response := range all {
+		item, duplicate := parse(response)
+		if item.CourseID != "" || item.ID == course.ID || globalID != "" && item.ID != globalID {
+			t.Fatalf("created or matched an item outside the one global item: %+v", item)
+		}
+		globalID = item.ID
+		if !duplicate {
+			created++
+		}
+	}
+	if created != 1 {
+		t.Fatalf("want a single creation, got %d", created)
+	}
+	if len(inbound) != 1 {
+		t.Fatalf("want one change event, got %d", len(inbound))
+	}
+	manual, duplicate := parse(call(http.MethodPost, endpoint, `{"title":"期末考试","due_date":"2026-12-05"}`))
+	if duplicate || manual.ID == globalID || manual.ID == course.ID {
+		t.Fatalf("user creation was deduplicated: %+v", manual)
+	}
+}
+
+func TestScheduleAgentDeduplicationReadsPastPublicListLimit(t *testing.T) {
+	s, call := scheduleFixture(t)
+	_, err := s.St.DB.Exec(`WITH RECURSIVE seed(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM seed WHERE i<1000)
+INSERT INTO schedule(id,title,due_date,created_at,updated_at) SELECT printf('item-%04d',i), '占位', '2026-12-05', 1, 1 FROM seed`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	existing := store.ScheduleItem{ID: "z-target", Kind: "task", Source: "user", Title: "最后一条", DueDate: "2026-12-05", CreatedAt: 1}
+	if err = s.St.PutScheduleItem(context.Background(), existing); err != nil {
+		t.Fatal(err)
+	}
+	w := call(http.MethodPost, "/api/schedule", `{"title":"最后一条","due_date":"2026-12-05","source":"agent"}`)
+	var out struct {
+		Item      store.ScheduleItem
+		Duplicate bool
+	}
+	if err = json.Unmarshal(w.Body.Bytes(), &out); w.Code != 200 || err != nil || !out.Duplicate || out.Item.ID != existing.ID {
+		t.Fatalf("failed to match beyond the public cap: %d %s", w.Code, w.Body.String())
+	}
+	if _, err = os.Stat(s.Lib.Abs("schedule.json")); !os.IsNotExist(err) {
+		t.Fatalf("duplicate changed snapshot: %v", err)
+	}
+}
