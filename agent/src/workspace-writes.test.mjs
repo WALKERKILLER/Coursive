@@ -27,6 +27,20 @@ test("personal schedule and note edits show the change, revalidate and reverse i
 		assert.deepEqual(save.lines,["讲义","− 旧段落","+ 新段落"]);
 		assert.equal(save.undo.note.body,"旧段落");
 		assert.equal(save.undo.note.base_body,"新段落");
+		assert.equal(save.op.note.base_title, "讲义");
+		assert.equal(save.undo.note.base_title, "讲义");
+		for (const op of [save.op, save.undo]) {
+			const old = structuredClone(op);
+			delete old.note.base_title;
+			await runOp(old, { api: async (method, path, input) => {
+				assert.equal(input.base_title, "讲义");
+				return input;
+			} });
+			assert.equal(old.note.base_title, undefined);
+		}
+		delete note.body; // The daemon omits an empty body.
+		const empty = await tool("save_note").execute("empty", {note_id:"n", replace:true, title:"讲义", body:"第一段"});
+		assert.equal(empty.op.note.base_body, "");
 		const fresh=await tool("save_note").execute("3",{body:"新",title:"新笔记"});
 		assert.equal(fresh.forceConfirm,true);
 		assert.match(fresh.lines.join(" "),/无法.*撤销/);

@@ -141,6 +141,7 @@ class _NoteEditorState extends State<NoteEditor> {
       final r = await context.read<AppState>().api.put('/api/notes', {
         if (base != null) 'id': base.id,
         if (base != null) 'base_body': base.body,
+        if (base != null) 'base_title': base.title,
         'course_id': widget.note?.courseId ?? widget.courseId,
         'lecture_id': widget.note?.lectureId ?? widget.lectureId,
         'title': title.trim().isEmpty ? l10n.noteUntitled : title.trim(),

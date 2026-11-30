@@ -475,7 +475,7 @@ class _OutlineReviewState extends State<_OutlineReview> {
       final id = copy
           ? '${outlineNoteId(p)}-${DateTime.now().millisecondsSinceEpoch.toRadixString(36)}'
           : '${p['note_id'] ?? outlineNoteId(p)}';
-      String? base;
+      String? base, baseTitle;
       if (!copy) {
         Map? current;
         try {
@@ -496,15 +496,17 @@ class _OutlineReviewState extends State<_OutlineReview> {
             return;
           }
           base = body;
+          baseTitle = current['title'] as String?;
         }
       }
       if (base != md) {
         await api.put('/api/notes', {
           'id': id,
           'base_body': ?base,
+          'base_title': ?baseTitle,
           'course_id': owner.widget.ctl.lecture?.courseId ?? '',
           'lecture_id': owner.widget.ctl.lectureId,
-          'title': '${p['title']}',
+          'title': baseTitle ?? '${p['title']}',
           'body': md,
           'source': 'user',
         });

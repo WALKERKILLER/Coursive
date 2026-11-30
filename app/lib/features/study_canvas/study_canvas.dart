@@ -2022,7 +2022,10 @@ class StudyCanvasState extends State<StudyCanvas>
           return false;
         }
         final saved = await widget.api.put('/api/notes', {
-          ...current.cast<String, dynamic>(), 'body': text, 'base_body': _textBase,
+          ...current.cast<String, dynamic>(),
+          'body': text,
+          'base_body': _textBase,
+          'base_title': ?(current['title'] as String?),
         }) as Map;
         text = saved['body'] as String? ?? '';
       } catch (e) {

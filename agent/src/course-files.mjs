@@ -30,7 +30,7 @@ export async function resolveWorkspaceCourse(api, conv, requested) {
 }
 
 /** Both manual notes and generated handouts use the same checked reverse edit. */
-export function noteRevision(note, previousBody) {
+export function noteRevision(note, previousBody = "") {
 	const before = previousBody.split("\n"), after = note.body.split("\n");
 	let first = 0, oldEnd = before.length, newEnd = after.length;
 	while (first < oldEnd && first < newEnd && before[first] === after[first]) first++;
@@ -38,8 +38,8 @@ export function noteRevision(note, previousBody) {
 	return {
 		forceConfirm: true,
 		lines: [note.title, ...before.slice(first,oldEnd).map(line => "− " + line), ...after.slice(first,newEnd).map(line => "+ " + line)],
-		op: { type: "save_note", note: { ...note, base_body: previousBody } },
-		undo: { type: "save_note", note: { ...note, body: previousBody, base_body: note.body } },
+		op: { type: "save_note", note: { ...note, base_body: previousBody, base_title: note.title } },
+		undo: { type: "save_note", note: { ...note, body: previousBody, base_body: note.body, base_title: note.title } },
 	};
 }
 

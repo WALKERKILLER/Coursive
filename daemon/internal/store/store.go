@@ -608,6 +608,7 @@ func (s *Store) Search(ctx context.Context, q, courseID string, limit int) ([]Hi
 type Note struct {
 	CreateOnly bool    `json:"create_only,omitempty"`
 	BaseBody   *string `json:"base_body,omitempty"`
+	BaseTitle  *string `json:"base_title,omitempty"`
 	ID         string  `json:"id"`
 	CourseID   string  `json:"course_id"`
 	LectureID  string  `json:"lecture_id"`

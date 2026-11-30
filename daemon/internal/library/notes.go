@@ -30,6 +30,7 @@ func (l *Library) SaveNote(ctx context.Context, n store.Note) (store.Note, error
 	if err := l.recoverMirrors(ctx); err != nil {
 		return n, err
 	}
+	guarded := n.BaseBody != nil || n.BaseTitle != nil
 	var old store.Note
 	if n.ID == "" {
 		n.ID = NewID()
@@ -38,7 +39,7 @@ func (l *Library) SaveNote(ctx context.Context, n store.Note) (store.Note, error
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return n, err
 		}
-		if (n.CreateOnly && err == nil) || (n.BaseBody != nil && errors.Is(err, sql.ErrNoRows)) {
+		if (n.CreateOnly && err == nil) || (guarded && errors.Is(err, sql.ErrNoRows)) {
 			return n, ErrStudyConflict
 		}
 	}
@@ -49,9 +50,12 @@ func (l *Library) SaveNote(ctx context.Context, n store.Note) (store.Note, error
 			return n, err
 		}
 	}
-	if n.BaseBody != nil && old.ID != "" {
+	if guarded && old.ID != "" {
 		current, ok := parseNoteText(string(original))
-		if !ok || current.ID != n.ID || current.Body != noteBody(*n.BaseBody) || (n.CourseID != "" && old.CourseID != n.CourseID) || old.LectureID != n.LectureID {
+		if !ok || current.ID != n.ID || (n.CourseID != "" && old.CourseID != n.CourseID) || old.LectureID != n.LectureID {
+			return n, ErrStudyConflict
+		}
+		if n.BaseBody != nil && current.Body != noteBody(*n.BaseBody) || n.BaseTitle != nil && current.Title != *n.BaseTitle {
 			return n, ErrStudyConflict
 		}
 		n.Pinned = old.Pinned

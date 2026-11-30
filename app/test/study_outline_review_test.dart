@@ -225,7 +225,8 @@ void main() {
         isNull,
       );
 
-      // An edit updates the same note with its base.
+      // An edit updates the same note and keeps its current title.
+      api.notes['outline-$proposalId']!['title'] = '我的复习提纲';
       await t.tap(find.descendant(of: row('i3'), matching: find.text('问题')));
       await t.pump();
       await t.sendKeyEvent(LogicalKeyboardKey.keyF);
@@ -235,6 +236,8 @@ void main() {
       await t.pumpAndSettle();
       expect(api.puts.length, 2);
       expect(api.puts.last['base_body'], api.puts.first['body']);
+      expect(api.puts.last['base_title'], '我的复习提纲');
+      expect(api.puts.last['title'], '我的复习提纲');
 
       // F-06: another device changed it; nothing is overwritten.
       api.notes['outline-$proposalId']!['body'] = '另一台设备的版本';

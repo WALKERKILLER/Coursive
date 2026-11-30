@@ -481,7 +481,6 @@ export function createTools(conv, pluginGroups = {}, extra = {}) {
 				const note = {
 					id: p.note_id ?? "", title: old?.title ?? p.title, body: p.body,
 					lecture_id, course_id, source: old?.source ?? "agent",
-					...(old ? { base_body: old.body } : {}),
 				};
 				if (!extra.act) {
 					const n = await api("PUT", "/api/notes", note);

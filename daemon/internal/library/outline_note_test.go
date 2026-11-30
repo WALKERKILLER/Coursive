@@ -85,3 +85,37 @@ func TestNoteSaveAndGuardUseTheBodyOnDisk(t *testing.T) {
 		t.Fatalf("stale content accepted: %v", err)
 	}
 }
+
+func TestGuardedNoteEditPreservesConcurrentRename(t *testing.T) {
+	l, ctx := newTestLibrary(t)
+	original, err := l.SaveNote(ctx, store.Note{Title: "Original", Body: "first paragraph"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	renamed := original
+	renamed.Title = "Renamed on another device"
+	renamed, err = l.SaveNote(ctx, renamed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var stale store.Note
+	request, _ := json.Marshal(map[string]string{
+		"id": original.ID, "title": original.Title, "body": "revised paragraph",
+		"base_title": original.Title, "base_body": original.Body,
+	})
+	if err := json.Unmarshal(request, &stale); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := l.SaveNote(ctx, stale); !errors.Is(err, ErrStudyConflict) {
+		t.Fatalf("stale title accepted: %v", err)
+	}
+	indexed, err := l.Store.Note(ctx, original.ID)
+	if err != nil || indexed.Title != renamed.Title || indexed.Body != original.Body {
+		t.Fatalf("rejected edit changed the index: %+v, %v", indexed, err)
+	}
+	file, err := os.ReadFile(l.Abs(renamed.Path))
+	disk, ok := parseNoteText(string(file))
+	if err != nil || !ok || disk.Title != renamed.Title || disk.Body != original.Body {
+		t.Fatalf("rejected edit changed the Markdown: %s, %v", file, err)
+	}
+}

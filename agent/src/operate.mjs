@@ -163,8 +163,13 @@ export async function runOp(op, deps, proposal) {
 			return { app: ordinaryPrefs(op.set, "app") };
 		case "native_command":
 			return { app_op: op.command };
-		case "save_note":
-			return { note: await deps.api("PUT", "/api/notes", op.note) };
+		case "save_note": {
+			const note = op.note;
+			// Older persisted revision cards always kept the title they read.
+			const input = typeof note.base_body === "string" && note.base_title === undefined
+				? { ...note, base_title: note.title } : note;
+			return { note: await deps.api("PUT", "/api/notes", input) };
+		}
 		case "new_schedule":
 			return deps.api("POST", "/api/schedule", op.item);
 		case "new_quiz":

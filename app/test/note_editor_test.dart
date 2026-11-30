@@ -96,6 +96,7 @@ void main() {
       await tester.tap(save);
       expect(app.api.writes.last, containsPair('id', 'n1'));
       expect(app.api.writes.last, containsPair('base_body', '第一版'));
+      expect(app.api.writes.last, containsPair('base_title', '未命名笔记'));
       expect(app.api.writes.last, containsPair('title', '新标题'));
       expect(app.api.writes.last, containsPair('body', '第二版'));
       app.api.replies.last.complete({

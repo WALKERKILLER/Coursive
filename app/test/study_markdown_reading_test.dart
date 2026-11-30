@@ -108,7 +108,12 @@ class _LinkedHandoutApi extends fixture.FixtureApi {
   @override
   Future<dynamic> get(String path, [Map<String, String>? query]) async {
     if (path != '/api/notes/handout') return super.get(path, query);
-    return {'body': body, 'course_id': 'test-course', 'id': 'handout'};
+    return {
+      'body': body,
+      'title': '已重命名的讲义',
+      'course_id': 'test-course',
+      'id': 'handout',
+    };
   }
 
   @override
@@ -116,6 +121,8 @@ class _LinkedHandoutApi extends fixture.FixtureApi {
     final update = value as Map;
     expect(path, '/api/notes');
     expect(update['base_body'], body);
+    expect(update['base_title'], '已重命名的讲义');
+    expect(update['title'], '已重命名的讲义');
     body = (update['body'] as String).replaceFirst(RegExp(r'^\n+'), '');
     return {...update, 'body': body};
   }
