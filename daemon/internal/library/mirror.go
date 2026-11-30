@@ -103,6 +103,10 @@ func checkJournalLeaf(dir *os.Root, name string) error {
 
 // publishJSON uses the same guarded publication as other journal files.
 func (m *mirrorTx) publishJSON(rel string, value any) error {
+	return m.writeJSON(rel, value, false)
+}
+
+func (m *mirrorTx) writeJSON(rel string, value any, vacant bool) error {
 	root, err := os.OpenRoot(m.l.Root)
 	if err != nil {
 		return err
@@ -114,9 +118,12 @@ func (m *mirrorTx) publishJSON(rel string, value any) error {
 			return err
 		}
 	}
-	before, err := mirrorFileBytes(root, rel)
-	if err != nil {
-		return err
+	var before []byte
+	if !vacant {
+		before, err = mirrorFileBytes(root, rel)
+		if err != nil {
+			return err
+		}
 	}
 	if value == nil {
 		return m.replaceRooted(root, rel, before, nil)

@@ -74,7 +74,8 @@ export function validateBotPatch(patch) {
 
 // These operations have an owning service that can reconcile the same card.
 export function hasOperationReceipt(op) {
-	return op?.type === "task" || op?.type === "course_files";
+	return op?.type === "task" || op?.type === "course_files" ||
+		(op?.type === "new_quiz" && op.receipt === true);
 }
 
 export class Bot {

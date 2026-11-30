@@ -21,17 +21,8 @@ func quizFile(id string) string { return quizDir + "/" + id + ".json" }
 
 // SaveQuiz validates and stores a new set; the course comes from the lecture.
 func (l *Library) SaveQuiz(ctx context.Context, q store.Quiz) (store.Quiz, error) {
-	if err := store.ValidateQuiz(&q); err != nil {
+	if err := l.prepareQuiz(ctx, &q); err != nil {
 		return q, err
-	}
-	if q.LectureID != "" {
-		lec, err := l.Store.Lecture(ctx, q.LectureID)
-		if errors.Is(err, sql.ErrNoRows) {
-			return q, store.QuizError("lecture_id 不存在")
-		} else if err != nil {
-			return q, err
-		}
-		q.CourseID = lec.CourseID
 	}
 	q.ID, q.CreatedAt = NewID(), time.Now().Unix()
 	l.mirrorMu.Lock()
@@ -46,6 +37,22 @@ func (l *Library) SaveQuiz(ctx context.Context, q store.Quiz) (store.Quiz, error
 		return q, err
 	}
 	return l.Store.Quiz(ctx, q.ID)
+}
+
+func (l *Library) prepareQuiz(ctx context.Context, q *store.Quiz) error {
+	if err := store.ValidateQuiz(q); err != nil {
+		return err
+	}
+	if q.LectureID != "" {
+		lec, err := l.Store.Lecture(ctx, q.LectureID)
+		if errors.Is(err, sql.ErrNoRows) {
+			return store.QuizError("lecture_id 不存在")
+		} else if err != nil {
+			return err
+		}
+		q.CourseID = lec.CourseID
+	}
+	return nil
 }
 
 // AddQuizAttempt grades and records a finished attempt.
@@ -94,10 +101,14 @@ func (l *Library) DeleteQuiz(ctx context.Context, id string) error {
 // of m.
 func (l *Library) quizMirror(m *mirrorTx) store.QuizMirror {
 	return func(q store.Quiz, attempts []store.QuizAttempt) error {
-		q.Best, q.Last, q.LectureTitle = nil, nil, ""
-		q.Count, q.Attempts = len(q.Questions), len(attempts)
-		return m.publishJSON(quizFile(q.ID), map[string]any{"schema": "coursive/quiz@1", "quiz": q, "attempts": attempts})
+		return m.publishJSON(quizFile(q.ID), quizSnapshot(q, attempts))
 	}
+}
+
+func quizSnapshot(q store.Quiz, attempts []store.QuizAttempt) map[string]any {
+	q.Best, q.Last, q.LectureTitle = nil, nil, ""
+	q.Count, q.Attempts = len(q.Questions), len(attempts)
+	return map[string]any{"schema": "coursive/quiz@1", "quiz": q, "attempts": attempts}
 }
 
 func (l *Library) reindexQuizzes(ctx context.Context) int {

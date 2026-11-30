@@ -369,3 +369,59 @@ func TestQuizPublicationRefusesLinkedFolder(t *testing.T) {
 		t.Fatalf("quiz was written to the linked folder: %v, %v", files, err)
 	}
 }
+
+func TestQuizOperationReceiptRollsBackAndSurvivesDeletion(t *testing.T) {
+	l, st := openLib(t)
+	ctx := t.Context()
+	const operation = "quizcard123"
+	in := store.Quiz{Title: "操作系统练习", Source: "agent", Questions: []store.QuizQuestion{
+		{Stem: "示例？", Ref: "coursive://lecture/one?t=0", Options: []store.QuizOption{{Text: "对", Rationale: "成立"}, {Text: "错", Rationale: "不成立"}}, Answer: 0},
+	}}
+	id, err := quizOperationQuizID(operation)
+	if err != nil {
+		t.Fatal(err)
+	}
+	allowCommit := rejectMirrorCommit(t, st.DB, "INSERT ON quizzes")
+	_, _, err = l.SaveQuizOperation(ctx, operation, in)
+	requireMirrorCommitFailure(t, err)
+	for _, rel := range []string{quizFile(id), quizCreationPath(id)} {
+		if _, err := os.Stat(l.Abs(rel)); !os.IsNotExist(err) {
+			t.Fatalf("rejected commit left %s: %v", rel, err)
+		}
+	}
+	allowCommit()
+	q, created, err := l.SaveQuizOperation(ctx, operation, in)
+	if err != nil || !created || q.ID != id {
+		t.Fatalf("create: %+v %t %v", q, created, err)
+	}
+	if _, err := l.AddQuizAttempt(ctx, id, 0, []int{0}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.DB.Exec(`DELETE FROM quizzes`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := l.Reindex(ctx); err != nil {
+		t.Fatal(err)
+	}
+	replayed, created, err := l.SaveQuizOperation(ctx, operation, in)
+	if err != nil || created || replayed.ID != id || replayed.Attempts != 1 {
+		t.Fatalf("retry after reindex did not reuse quiz: %+v %t %v", replayed, created, err)
+	}
+	changed := in
+	changed.Title = "另一套题"
+	if _, _, err := l.SaveQuizOperation(ctx, operation, changed); !errors.Is(err, ErrStudyConflict) {
+		t.Fatalf("changed payload reused identity: %v", err)
+	}
+	if err := l.DeleteQuiz(ctx, id); err != nil {
+		t.Fatal(err)
+	}
+	if emitted, err := l.QuizOperationCreated(ctx, operation); err != nil || !emitted {
+		t.Fatalf("deleted quiz lost the receipt: %t %v", emitted, err)
+	}
+	if _, _, err := l.SaveQuizOperation(ctx, operation, in); !errors.Is(err, ErrQuizOperationUnavailable) {
+		t.Fatalf("deleted quiz retried: %v", err)
+	}
+	if _, err := st.Quiz(ctx, id); !errors.Is(err, sql.ErrNoRows) {
+		t.Fatalf("deleted quiz returned: %v", err)
+	}
+}

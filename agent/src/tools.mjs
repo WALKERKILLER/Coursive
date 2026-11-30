@@ -797,7 +797,7 @@ export function createTools(conv, pluginGroups = {}, extra = {}) {
 				if (extra.act) return extra.act({
 					kind: "quiz", title: `保存练习「${body.title}」`, doneTitle: "练习已保存",
 					lines: [`${body.questions.length} 道题`],
-					op: { type: "new_quiz", quiz: { ...body, source: "agent" } },
+					op: { type: "new_quiz", receipt: true, quiz: { ...body, source: "agent" } },
 					said: ({quiz}) => `已保存练习「${quiz.title}」`,
 				});
 				const q = await api("POST", "/api/quizzes", { ...body, source: "agent" });

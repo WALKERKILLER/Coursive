@@ -332,6 +332,8 @@ func (s *Server) Handler() http.Handler {
 	})
 	h("GET /api/quizzes", s.quizzes)
 	h("POST /api/quizzes", s.addQuiz)
+	h("GET /api/quiz-operations/{id}", s.quizOperationStatus)
+	h("POST /api/quiz-operations/{id}", s.addQuizOperation)
 	h("GET /api/quizzes/{id}", s.quiz)
 	h("DELETE /api/quizzes/{id}", s.deleteQuiz)
 	h("POST /api/quizzes/{id}/attempts", s.addQuizAttempt)

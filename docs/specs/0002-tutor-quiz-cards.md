@@ -29,7 +29,7 @@ Non-goals (first version): flashcards, free-text answers graded by a model, shar
 - New tool group `practice` loaded through `find_tools`: `create_quiz` (saves a set), `list_quizzes`, `read_quiz_results` (scores and the questions the student missed).
 - The tool description and a playbook (returned by `find_tools`, like the notes playbook) require reading the source material first, one fact per question, plausible distractors, a rationale for every option, and a `ref` for every question.
 - `create_quiz` refuses a set when: the whole-lecture transcript was not read in this conversation (more than 10% unread, as for notes; `partial: true` for a part of the lecture or a lecture without transcript); a `ref` is not a valid `coursive://` link to the same lecture; a timestamp `ref` lies outside the transcript spans read (±90 s); or with 4+ questions every answer is at the same position.
-- The tool result renders in chat as a quiz card.
+- The tool result renders in chat as a quiz card. New operation cards use a stable creation receipt. Retrying a card recovers its existing quiz and attempts. The personal library retains the receipt after quiz deletion to prevent replay from recreating it.
 
 ### UI
 - Chat quiz card: title, lecture, `10 题 · 中等`, best score if taken, primary button 开始练习.

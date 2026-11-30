@@ -143,6 +143,16 @@ export function dismissOperationProposal(id, deps) {
 				throw pendingConflict("暂时无法确认资料整理结果，请稍后重试。");
 			}
 		}
+		if (p.op?.type === "new_quiz" && p.op.receipt === true) {
+			let status;
+			try {
+				status = await deps.api("GET", `/api/quiz-operations/${enc(p.id)}`);
+			} catch {
+				throw pendingConflict("暂时无法确认练习是否已保存，请稍后重试。");
+			}
+			if (status?.created === true) throw pendingConflict("练习已经保存过。请点击应用恢复这张卡的结果。");
+			if (status?.created !== false) throw pendingConflict("暂时无法确认练习是否已保存，请稍后重试。");
+		}
 	}, proposalRefusal);
 }
 
@@ -173,8 +183,17 @@ export async function runOp(op, deps, proposal) {
 		}
 		case "new_schedule":
 			return deps.api("POST", "/api/schedule", op.item);
-		case "new_quiz":
-			return { quiz: await deps.api("POST", "/api/quizzes", op.quiz) };
+		case "new_quiz": {
+			if (!op.receipt) return { quiz: await deps.api("POST", "/api/quizzes", op.quiz) };
+			if (!proposal?.id) throw bad("保存练习需要先记录操作卡");
+			try {
+				return { quiz: await deps.api("POST", `/api/quiz-operations/${enc(proposal.id)}`, op.quiz) };
+			} catch (error) {
+				if (error?.status === 404 || error?.status === 405) throw pendingConflict("当前 Coursive 版本不支持练习重试，请更新后重试。");
+				if (error instanceof Error && (!error.status || error.retryable || error.status >= 500)) error.keepPending = true;
+				throw error;
+			}
+		}
 		case "sync_courses":
 			return { courses: ((await deps.api("GET", "/api/courses?sync=1")) ?? []).length };
 		case "delete_schedule": {
