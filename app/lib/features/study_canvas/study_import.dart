@@ -28,6 +28,19 @@ const _materialExtensions = [
   ..._recordingExtensions,
 ];
 
+Future<Uint8List?> _readClipboardImage() => Pasteboard.image;
+
+String? _clipboardImageExtension(Uint8List bytes) {
+  bool matches(List<int> signature, [int at = 0]) =>
+      bytes.length >= at + signature.length &&
+      listEquals(bytes.sublist(at, at + signature.length), signature);
+  if (matches([137, 80, 78, 71, 13, 10, 26, 10])) return 'png';
+  if (matches([255, 216, 255])) return 'jpg';
+  if (matches(ascii.encode('GIF87a')) || matches(ascii.encode('GIF89a'))) return 'gif';
+  if (matches(ascii.encode('RIFF')) && matches(ascii.encode('WEBP'), 8)) return 'webp';
+  return null;
+}
+
 class _StudyImportFile {
   _StudyImportFile(this.name, this.length, this.openRead);
   factory _StudyImportFile.local(XFile file) =>
@@ -63,9 +76,40 @@ extension _StudyImport on StudyCanvasState {
             files.add(_StudyImportFile.local(XFile(path)));
         }
         if (files.isEmpty && paths.isEmpty) {
-          final data = await Clipboard.getData(Clipboard.kTextPlain);
-          if (mounted && document == d) await _pasteLink(d, data?.text, at);
-          return;
+          Uint8List? bytes;
+          try {
+            bytes = await widget.readClipboardImage();
+          } on MissingPluginException {
+            // Some hosts provide only Flutter's text clipboard.
+          }
+          if (bytes != null && bytes.isNotEmpty) {
+            if (bytes.length > 300 << 20) throw FormatException(l10n.studyImportSizeLimit(300));
+            var ext = _clipboardImageExtension(bytes);
+            if (ext == null) {
+              // Windows clipboard bitmaps and platform-specific image encodings.
+              final codec = await ui.instantiateImageCodec(bytes);
+              try {
+                final frame = await codec.getNextFrame();
+                try {
+                  final png = await frame.image.toByteData(format: ui.ImageByteFormat.png);
+                  if (png == null) throw FormatException(l10n.studyShelfUnsupported);
+                  bytes = png.buffer.asUint8List(png.offsetInBytes, png.lengthInBytes);
+                } finally {
+                  frame.image.dispose();
+                }
+              } finally {
+                codec.dispose();
+              }
+              ext = 'png';
+            }
+            final image = bytes;
+            files.add(_StudyImportFile('${l10n.commonImage}-${studyId()}.$ext',
+                () async => image.length, () => Stream.value(image)));
+          } else {
+            final data = await Clipboard.getData(Clipboard.kTextPlain);
+            if (mounted && document == d) await _pasteLink(d, data?.text, at);
+            return;
+          }
         }
       } else if (courseware == null && dropped.isEmpty) {
         final group = XTypeGroup(
@@ -163,17 +207,6 @@ extension _StudyImport on StudyCanvasState {
     } finally {
       if (picked.isNotEmpty) await AndroidBridge.releaseCanvasMaterials(picked);
     }
-  }
-
-  Future<void> _pasteLinkFromMenu() async {
-    final d = document;
-    final data = await Clipboard.getData(Clipboard.kTextPlain);
-    if (!mounted || d == null || document != d) return;
-    if (_webAddress(data?.text) == null) {
-      _toast(l10n.studyNoWebLink);
-      return;
-    }
-    await _pasteLink(d, data?.text, null);
   }
 
   Future<void> _pasteLink(StudyDocument d, String? raw, Offset? at) async {

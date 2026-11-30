@@ -197,6 +197,7 @@ Future<GlobalKey<StudyCanvasState>> open(
   LecturePlayer? player,
   Widget? video,
   Future<List<String>> Function()? clipboard,
+  Future<Uint8List?> Function()? clipboardImage,
   Widget Function(Widget app)? wrap,
 }) async {
   if (resetPreferences) SharedPreferences.setMockInitialValues({});
@@ -219,6 +220,7 @@ Future<GlobalKey<StudyCanvasState>> open(
             ctl: player ?? FixturePlayer(),
             video: video ?? const Text('视频占位'),
             readClipboardFiles: clipboard ?? () async => [],
+            readClipboardImage: clipboardImage ?? () async => null,
             panel: const SizedBox(width: 240),
             onClassic: () {},
             onAsk: (_) {},

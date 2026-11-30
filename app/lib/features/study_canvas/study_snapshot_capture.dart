@@ -17,9 +17,11 @@ extension _StudySnapshotCapture on StudyCanvasState {
       await WidgetsBinding.instance.endOfFrame;
       if (!mounted) throw FormatException(l10n.studySelectionChanged);
     }
-    final d = document!, region = _regionSelection;
+    final single = _singleFrameCard;
+    Rect? currentRegion() => single == null ? _regionSelection : _singleFrameCard?.visualBounds;
+    final d = document!, region = currentRegion();
     if (region == null) throw FormatException(l10n.studySelectionEmpty);
-    final polygon = List<Offset>.of(_selectionPolygon);
+    final polygon = List<Offset>.of(single?.corners ?? _selectionPolygon);
     final zoom = d.zoom, camera = d.camera, edit = d.edit;
     final query = _selectedQuery();
     final cards = d.cards
@@ -46,7 +48,7 @@ extension _StudySnapshotCapture on StudyCanvasState {
           d.edit != edit ||
           d.zoom != zoom ||
           d.camera != camera ||
-          _regionSelection != region) {
+          currentRegion() != region) {
         throw FormatException(l10n.studySelectionChanged);
       }
     }

@@ -120,6 +120,7 @@ extension _StudyInteraction on StudyCanvasState {
         ? [r.topLeft, r.topRight, r.bottomRight, r.bottomLeft]
         : List<Offset>.of(_lasso);
     if (polygon.length < 3) return;
+    _groupTransform = false;
     _setRegionSelection(r, polygon);
     _quickAsk = false;
     _quickError = null;
@@ -127,7 +128,7 @@ extension _StudyInteraction on StudyCanvasState {
     if (_captureLasso) unawaited(_captureRegionCard());
   }
 
-  void _setRegionSelection(Rect r, List<Offset> polygon) {
+  void _setRegionSelection(Rect r, List<Offset> polygon, {bool keepCrop = false}) {
     final d = document!;
     _detail.clear();
     if (_selectionKinds.contains(StudySelectionKind.ink))
@@ -156,7 +157,30 @@ extension _StudyInteraction on StudyCanvasState {
       );
       if (outside.getBounds().isEmpty) _selection.add(c.id);
     }
+    if (keepCrop || _captureLasso) {
+      if (keepCrop) _selection.clear();
+      _setSelectionCrop(r, polygon);
+      _cropOnly = true;
+      return;
+    }
     _setSelectionCrop(r, polygon);
+    // Attached ink already travels with its parent card.
+    if (_selection.isNotEmpty && _detail.strokeIds.isNotEmpty) {
+      for (final stroke in d.strokes) {
+        if (_selection.contains(stroke.anchor)) _detail.strokeIds.remove(stroke.id);
+      }
+    }
+    if (_selection.length == 1 && _detail.strokeIds.isEmpty) {
+      _detail.clear();
+      final card = d.cards.firstWhere((card) => _selection.contains(card.id));
+      _selectionPolygon = card.corners;
+      _selectionBounds = _regionSelection = card.visualBounds;
+      _detail.region = _regionSelection;
+      _cropOnly = false;
+      return;
+    }
+    _cropOnly = _selection.isEmpty && _detail.strokeIds.isEmpty;
+    if (_cropOnly && _detail.objectId == null) _clearSelection();
   }
 
   // Keep the attachment and its handles on the same area, even if the lasso
@@ -169,11 +193,13 @@ extension _StudyInteraction on StudyCanvasState {
     final anchored = d.cards
         .where(
           (c) =>
-              c.type != 'conversation' &&
+              c.onCanvas && c.type != 'conversation' &&
               _selectionKinds.contains(studyCardSelectionKind(c)) &&
               d.visible(c.layer) &&
-              _sourceBounds(c).contains(region.center) &&
-              _sourceBounds(c).overlaps(region),
+              _sourceBounds(c).overlaps(region) &&
+              !Path.combine(PathOperation.intersect,
+                  Path()..addRect(_sourceBounds(c)), Path()..addPolygon(polygon, true))
+                  .getBounds().isEmpty,
         )
         .lastOrNull;
     _detail.objectId = null;
@@ -227,11 +253,13 @@ extension _StudyInteraction on StudyCanvasState {
       color: color,
       width: width,
     );
-    _selectionBounds = _boundsOfSelection() ?? to;
-    _selectionPolygon = [];
-    _regionSelection = _selectionBounds;
-    _detail.region = _selectionBounds;
-    _detail.objectId = null;
+    if (color == null && width == null) {
+      _selectionBounds = _boundsOfSelection() ?? to;
+      _selectionPolygon = [];
+      _regionSelection = _selectionBounds;
+      _detail.region = _selectionBounds;
+      _detail.objectId = null;
+    }
     _cursor.value++;
     _update(() {});
   }
@@ -304,7 +332,9 @@ extension _StudyInteraction on StudyCanvasState {
     _selectionPolygon = [];
     _regionSelection = direct ? null : _selectionBounds;
     _detail.region = _regionSelection;
-    _selectionReady = !direct;
+    _selectionReady = !direct && (_selection.length != 1 || _detail.strokeIds.isNotEmpty);
+    _cropOnly = false;
+    _groupTransform = false;
     d.changed();
   }
 
@@ -460,7 +490,7 @@ extension _StudyInteraction on StudyCanvasState {
   }
 
   bool get _showSelectionControls =>
-      _selectionReady || (_tool == StudyTool.select && _wholeCardSelected);
+      _selectionReady || ((_tool == StudyTool.select || _tool == StudyTool.region) && _wholeCardSelected);
 
   void _measureSelectionControls() {
     if (_selectionMeasurePending || !_showSelectionControls) return;
@@ -497,7 +527,7 @@ extension _StudyInteraction on StudyCanvasState {
     if (crop == null) return null;
     final ink = document!.linkedInkBounds(_detail.strokeIds);
     var anchor = crop;
-    if (_regionCanTransform) {
+    if (_regionCanTransform && (_groupTransform || _singleFrameCard != null)) {
       anchor = Rect.fromLTRB(crop.left, crop.top - 54 / document!.zoom, crop.right, crop.bottom);
     }
     return ink == null ? anchor : anchor.expandToInclude(ink);
@@ -573,9 +603,8 @@ extension _StudyInteraction on StudyCanvasState {
       (count - 1) * _actionSize + firstActionWidth;
 
   List<Widget> _selectionButtons({StudyCard? directCard}) {
-    final region = directCard == null;
-    final card = directCard ?? (_selection.length == 1
-        ? document!.cards.where((c) => _selection.contains(c.id)).firstOrNull : null);
+    final card = directCard ?? _singleFrameCard;
+    final region = card == null;
     final ink = _detail.strokeIds.isNotEmpty;
     final duplicate = _canDuplicateSelection;
     return [
@@ -604,6 +633,16 @@ extension _StudyInteraction on StudyCanvasState {
           onPressed: _selectionBusy
               ? null
               : () => _selectionJob(_linkSelection),
+        ),
+      if (region && _groupSelected && _regionCanTransform)
+        _BarAction(
+          icon: _groupTransform ? Icons.check : Icons.aspect_ratio,
+          tooltip: _groupTransform ? l10n.commonFinished : l10n.studyTransformSelection,
+          onPressed: () => _update(() {
+            _groupTransform = !_groupTransform;
+            _selectionBounds = _groupTransform ? _boundsOfSelection() : _regionSelection;
+            _cursor.value++;
+          }),
         ),
       if (ink)
         PopupMenuButton<int>(
@@ -645,8 +684,8 @@ extension _StudyInteraction on StudyCanvasState {
           onPressed: _selectionBusy ? null : _duplicateSelection,
         ),
       if (card != null) ..._cardSelectionActions(card),
-      if (region && !widget.standalone) _snapshotDragHandle(),
-      _selectionActions(directCard: directCard),
+      if (!widget.standalone) _snapshotDragHandle(),
+      _selectionActions(directCard: card),
     ];
   }
 
@@ -1246,6 +1285,14 @@ class _InteractionFeedback extends CustomPainter {
     } else {
       final r = s._marquee ?? (s._selectionReady ? null : s._sourceHighlight);
       if (r != null) dash(Path()..addRect(Rect.fromPoints(screen(r.topLeft), screen(r.bottomRight))));
+    }
+    if (s._groupSelected && !s._groupTransform && !s._quickAsk && !s._snapshotting) {
+      final points = s._selectionPolygon.isEmpty
+          ? s._rectCorners(s._selectionBounds!) : s._selectionPolygon;
+      final session = s._transformSession;
+      dash(Path()..addPolygon([
+        for (final point in points) screen(session?.project(point) ?? point),
+      ], true));
     }
     final cursor = s._eraserCursor;
     if (cursor != null &&

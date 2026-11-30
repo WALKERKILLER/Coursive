@@ -37,7 +37,7 @@ void main() {
       '$kind adjusts all four edges without moving or scaling content',
       (t) async {
         final api = SelectionApi(
-          (document()..strokes = [stroke('ink')]).json(),
+          (document()..strokes = [stroke('ink', y: 470)]).json(),
         );
         final key = await fixture.open(t, api);
         final ink = jsonEncode(key.currentState!.document!.json()['strokes']);
@@ -48,32 +48,32 @@ void main() {
         await t.pumpAndSettle();
         await t.tap(find.byTooltip('矩形框选'));
         await t.pumpAndSettle();
-        await drag(t, const Offset(180, 200), const Offset(400, 440));
+        await drag(t, const Offset(215, 250), const Offset(360, 390));
         await t.pump(
           const Duration(seconds: 1),
         ); // Palm rejection after pen lift.
         await drag(
           t,
-          const Offset(180, 300),
-          const Offset(160, 330),
+          const Offset(215, 320),
+          const Offset(210, 320),
           kind: kind,
         );
         await drag(
           t,
-          const Offset(280, 200),
-          const Offset(300, 180),
+          const Offset(287, 250),
+          const Offset(287, 245),
           kind: kind,
         );
         await drag(
           t,
-          const Offset(400, 300),
-          const Offset(420, 320),
+          const Offset(360, 320),
+          const Offset(365, 320),
           kind: kind,
         );
         await drag(
           t,
-          const Offset(280, 440),
-          const Offset(310, 460),
+          const Offset(287, 390),
+          const Offset(287, 395),
           kind: kind,
         );
         expect(
@@ -83,7 +83,7 @@ void main() {
         expect(jsonEncode(key.currentState!.document!.json()['strokes']), ink);
         await t.tap(find.byKey(const ValueKey('study-snapshot-attach')));
         await settleAsync(t);
-        expect(api.metadata.single['bounds'], [160.0, 180.0, 260.0, 280.0]);
+        expect(api.metadata.single['bounds'], [210.0, 245.0, 155.0, 150.0]);
         await t.pumpWidget(const SizedBox());
         await t.pumpAndSettle();
       },
@@ -121,7 +121,7 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.byTooltip('矩形框选'));
       await t.pumpAndSettle();
-      const selection = Rect.fromLTRB(180, 100, 700, 440);
+      const selection = Rect.fromLTRB(230, 100, 550, 360);
       await drag(t, selection.topLeft, selection.bottomRight);
       final button = find.byKey(const ValueKey('study-snapshot-attach'));
       final material = find.byKey(const ValueKey('study-selection-bar'));
@@ -130,12 +130,12 @@ void main() {
       await drag(
         t,
         selection.centerRight,
-        const Offset(740, 260),
+        const Offset(590, 230),
         cancel: true,
       );
       await t.tap(button);
       await settleAsync(t);
-      expect(api.metadata.single['bounds'], [180.0, 100.0, 520.0, 340.0]);
+      expect(api.metadata.single['bounds'], [230.0, 100.0, 320.0, 260.0]);
       await t.pumpWidget(const SizedBox());
       await t.pumpAndSettle();
     },

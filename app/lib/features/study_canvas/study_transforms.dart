@@ -25,11 +25,13 @@ extension _StudyTransforms on StudyCanvasState {
     final crop = _regionSelection;
     if (_selectionReady && crop != null) {
       if (!cancel && session.allowed && session.changed) {
-        final polygon =
+        final single = _singleFrameCard;
+        final polygon = single?.corners ??
             (_selectionPolygon.isEmpty ? _rectCorners(crop) : _selectionPolygon)
                 .map(session.project)
                 .toList();
         _setSelectionCrop(_pointsBounds(polygon), polygon);
+        if (_groupTransform && _groupSelected) _selectionBounds = _boundsOfSelection();
       }
     } else {
       _selectionBounds = _boundsOfSelection();
@@ -86,7 +88,7 @@ extension _StudyTransforms on StudyCanvasState {
     final p = _world(_surfacePoint(e.position));
     _pointers[e.pointer] = _surfacePoint(e.position);
     if (_transformCorner != null &&
-        !_selectionReady &&
+        _singleFrameCard != null &&
         session.resizesSingleCard) {
       session.previewCorner(_transformCorner!, p - _transformStart);
     } else if (_transformCorner != null) {
@@ -277,7 +279,8 @@ extension _StudyTransforms on StudyCanvasState {
   );
 
   StudyCard? get _singleFrameCard =>
-      !_selectionReady && _selection.length == 1 && _detail.strokeIds.isEmpty
+      (!_selectionReady || !_cropOnly) && _detail.objectId == null &&
+      _selection.length == 1 && _detail.strokeIds.isEmpty
       ? document!.cards.where((c) => _selection.contains(c.id)).firstOrNull
       : null;
 
@@ -291,17 +294,18 @@ extension _StudyTransforms on StudyCanvasState {
         (!_selectionReady && (_quickAsk || _detail.objectId != null))) {
       return const SizedBox.shrink();
     }
+    if (_groupSelected && (!_groupTransform || _quickAsk)) return const SizedBox.shrink();
     final bounds = _selectionReady ? _selectionBounds : _boundsOfSelection();
     if (bounds == null) return const SizedBox.shrink();
     final single = _singleFrameCard;
-    final showGrips = _regionCanTransform;
+    final showGrips = _regionCanTransform && !(_selectionReady && _cropOnly);
     if (!_selectionReady && !showGrips && single?.positionLocked != true)
       return const SizedBox.shrink();
     final session = _transformSession;
     var corners = single == null
         ? _rectCorners(bounds)
         : StudyCardTransform(single).corners;
-    if (_selectionReady && session != null)
+    if (_selectionReady && session != null && single == null)
       corners = corners.map(session.project).toList();
     // Keep the frame in screen space so its grips stay the same size.
     // Project it from the same camera update that moves the cards.
@@ -314,7 +318,7 @@ extension _StudyTransforms on StudyCanvasState {
           corners,
           showGrips: showGrips,
           showCorners: single?.collapsed != true,
-          card: !_selectionReady && _tool == StudyTool.select ? single : null,
+          card: !_quickAsk && (_tool == StudyTool.select || _tool == StudyTool.region) ? single : null,
         ),
       ),
     );
@@ -452,7 +456,7 @@ extension _StudyTransforms on StudyCanvasState {
                 points,
                 showGrips ? grip : null,
                 chrome.accent,
-                region: _selectionReady,
+                region: _selectionReady && _cropOnly,
                 paper: chrome.paper,
                 snapped: _angleSnap.locked != null && _rotatePivot != null,
               ),
@@ -468,7 +472,7 @@ extension _StudyTransforms on StudyCanvasState {
         if (_rotationLabel == null &&
             _dragCard == null &&
             _transformSession == null &&
-            card != null)
+            card != null && !_selectionReady)
           Positioned.fill(
             child: CustomSingleChildLayout(
               delegate: _FloatingLayout(screenBounds, _topBarsBottom, [

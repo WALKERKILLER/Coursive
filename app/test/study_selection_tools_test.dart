@@ -58,8 +58,48 @@ Future<void> menu(WidgetTester t, String text) async {
 }
 
 void main() {
+  testWidgets('lasso snaps to a rotated card and its corner resizes the card', (t) async {
+    final original = doc()..strokes.clear();
+    original.cards.single.rotation = .12;
+    final key = await fixture.open(t, ToolsApi(original.json()));
+    final card = key.currentState!.document!.cards.single;
+    final origin = t.getTopLeft(find.byKey(const ValueKey('study-input')));
+    await select(t, card.visualBounds.inflate(50));
+    final corner = find.byKey(const ValueKey('study-resize-handle-0'));
+    expect((t.getCenter(corner) - origin - card.corners.first).distance, lessThan(1));
+    final opposite = card.corners[2];
+    final before = card.rect;
+    await t.drag(corner, const Offset(-45, 20), kind: PointerDeviceKind.mouse);
+    await t.pumpAndSettle();
+    expect(card.rect, isNot(before));
+    expect((card.corners[2] - opposite).distance, lessThan(1));
+    await fixture.close(t);
+  });
+
+  testWidgets('mixed selection moves a card and loose ink with a single undo', (t) async {
+    final key = await fixture.open(t, ToolsApi(doc().json()));
+    final board = key.currentState!.document!;
+    final before = board.cards.single.rect;
+    final ink = board.strokes.single.points.first.p;
+    await select(t, before.inflate(25));
+    expect(find.byKey(const ValueKey('study-rotation-handle')), findsNothing);
+    final origin = t.getTopLeft(find.byKey(const ValueKey('study-input')));
+    const offset = Offset(72, 41);
+    final drag = await t.startGesture(origin + before.center, kind: PointerDeviceKind.mouse);
+    await drag.moveBy(offset);
+    await drag.up();
+    await t.pumpAndSettle();
+    expect(board.cards.single.rect, before.shift(offset));
+    expect(board.strokes.single.points.first.p, ink + offset);
+    board.undo();
+    await t.pumpAndSettle();
+    expect(board.cards.single.rect, before);
+    expect(board.strokes.single.points.first.p, ink);
+    await fixture.close(t);
+  });
+
   testWidgets(
-    'a partial ink lasso shares one outline for cropping, dragging and transforming',
+    'ink lasso drags fixed strokes and exposes transforms only on request',
     (t) async {
       final document = doc()
         ..cards.clear()
@@ -80,28 +120,10 @@ void main() {
       final origin = t.getTopLeft(input);
       final grip = find.byKey(const ValueKey('study-rotation-handle'));
       final bar = find.byKey(const ValueKey('study-selection-bar'));
-      Set<Offset> cropHandles() {
-        final layer = t.widget<CustomPaint>(
-          find.byKey(const ValueKey('study-selection-outline')),
-        );
-        final canvas = TestRecordingCanvas();
-        layer.painter!.paint(canvas, t.getSize(input));
-        return {
-          for (final call in canvas.invocations)
-            if (call.invocation.memberName == #drawCircle)
-              call.invocation.positionalArguments.first as Offset,
-        };
-      }
-
       const crop = Rect.fromLTRB(340, 355, 445, 460);
       await select(t, crop);
-      expect(cropHandles(), hasLength(4));
-      expect(cropHandles(), contains(crop.centerLeft));
-      expect(grip, findsOneWidget);
-      expect(
-        t.getCenter(find.byKey(const ValueKey('study-resize-handle-0'))),
-        origin + crop.topLeft,
-      );
+      expect(grip, findsNothing);
+      expect(find.byKey(const ValueKey('study-selection-outline')), findsNothing);
       final feedback = t.widget<CustomPaint>(
         find.byKey(const ValueKey('study-feedback')),
       );
@@ -109,13 +131,14 @@ void main() {
       feedback.painter!.paint(recorded, t.getSize(input));
       expect(
         recorded.invocations.where((c) => c.invocation.memberName == #drawPath),
-        isEmpty,
+        isNotEmpty,
       );
       expect(
         t.getRect(bar).overlaps(document.strokes.single.bounds.shift(origin)),
         isFalse,
       );
       expect(find.byTooltip('更多操作'), findsOneWidget);
+      final first = document.strokes.single.points.first.p;
       const delta = Offset(55, 30);
       final move = await t.startGesture(
         origin + crop.center,
@@ -123,10 +146,10 @@ void main() {
       );
       await move.moveBy(delta);
       await t.pump();
-      expect(cropHandles(), contains(crop.centerLeft + delta));
+
       await move.cancel();
       await t.pumpAndSettle();
-      expect(cropHandles(), contains(crop.centerLeft));
+      expect(key.currentState!.document!.strokes.single.points.first.p, first);
       final second = await t.startGesture(
         origin + crop.center,
         kind: PointerDeviceKind.mouse,
@@ -134,7 +157,9 @@ void main() {
       await second.moveBy(delta);
       await second.up();
       await t.pumpAndSettle();
-      expect(cropHandles(), contains(crop.centerLeft + delta));
+      expect(key.currentState!.document!.strokes.single.points.first.p, first + delta);
+      await t.tap(find.byTooltip(l10n.studyTransformSelection));
+      await t.pumpAndSettle();
       expect(bar, findsOneWidget);
       expect(
         find.byKey(const ValueKey('study-card-selection-bar')),
@@ -151,7 +176,7 @@ void main() {
       await rotate.up();
       await t.pumpAndSettle();
       expect(d.strokes.single.points.first.p, isNot(start));
-      expect(cropHandles(), hasLength(4));
+      expect(find.byKey(const ValueKey('study-selection-outline')), findsOneWidget);
       await fixture.close(t);
     },
   );

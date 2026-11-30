@@ -13107,6 +13107,12 @@ abstract class AppLocalizations {
   /// **'创建副本'**
   String get studyDuplicateCard;
 
+  /// No description provided for @studyTransformSelection.
+  ///
+  /// In zh, this message translates to:
+  /// **'调整大小或旋转'**
+  String get studyTransformSelection;
+
   /// No description provided for @studySelectionColor.
   ///
   /// In zh, this message translates to:

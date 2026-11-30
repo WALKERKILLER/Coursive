@@ -7541,6 +7541,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get studyDuplicateCard => '创建副本';
 
   @override
+  String get studyTransformSelection => '调整大小或旋转';
+
+  @override
   String get studySelectionColor => '选区改色';
 
   @override

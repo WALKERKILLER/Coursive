@@ -253,8 +253,8 @@ extension _StudyToolbars on StudyCanvasState {
           _fit();
         case 'record':
           unawaited(_recordingCard == null ? _startRecording() : _finishRecording());
-        case 'paste-link':
-          _pasteLinkFromMenu();
+        case 'paste':
+          unawaited(_import(fromClipboard: true));
         case 'brush':
           _advancedPenSettings();
         case 'links':
@@ -288,7 +288,7 @@ extension _StudyToolbars on StudyCanvasState {
       if (!_showZoomControls)
         PopupMenuItem(value: 'fit', child: Text(l10n.studyFit)),
       PopupMenuItem(value:'record', enabled: !_recordingTransition, child:Text(_recordingCard == null ? l10n.studyRecordStart : l10n.studyRecordStop)),
-      PopupMenuItem(value: 'paste-link', child: Text(l10n.studyPasteWebLink)),
+      PopupMenuItem(value: 'paste', child: Text(l10n.commonPaste)),
       const PopupMenuItem(value: 'brush', child: Text('画笔与橡皮设置')),
       const PopupMenuItem(value: 'links', child: Text('管理知识关联')),
       const PopupMenuItem(value: 'export', child: Text('导出画布副本')),

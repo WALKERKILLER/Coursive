@@ -4652,6 +4652,7 @@
   "studySelectionOrigin": "回到画布",
   "studySelectionMore": "更多操作",
   "studyDuplicateCard": "创建副本",
+  "studyTransformSelection": "调整大小或旋转",
   "studySelectionColor": "选区改色",
   "studySelectionWidth": "选区粗细",
   "studyOpenAIConversation": "打开 AI 对话",

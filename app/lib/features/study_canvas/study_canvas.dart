@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:desktop_drop/desktop_drop.dart';
+import 'package:pasteboard/pasteboard.dart';
 import 'package:record/record.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:crypto/crypto.dart' show sha256;
@@ -126,6 +127,7 @@ class StudyCanvas extends StatefulWidget {
     this.pdfLibraryRoot,
     this.openCanvasPDF = DockPDF.open,
     this.readClipboardFiles = readMacClipboardFiles,
+    this.readClipboardImage = _readClipboardImage,
     required this.onAsk,
     required this.onBack,
     this.fullscreen = false,
@@ -147,6 +149,7 @@ class StudyCanvas extends StatefulWidget {
     this.pdfLibraryRoot,
     this.openCanvasPDF = DockPDF.open,
     this.readClipboardFiles = readMacClipboardFiles,
+    this.readClipboardImage = _readClipboardImage,
     required this.onBack,
   }) : notebookId = id,
        title = name,
@@ -185,6 +188,7 @@ class StudyCanvas extends StatefulWidget {
   final bool seedLessonMaterials;
   final String? pdfLibraryRoot;
   final Future<List<String>> Function() readClipboardFiles;
+  final Future<Uint8List?> Function() readClipboardImage;
   final Future<DockPDF> Function(String, String) openCanvasPDF;
   final VoidCallback onBack;
   final ValueChanged<String>? onAsk;
@@ -282,6 +286,12 @@ class StudyCanvasState extends State<StudyCanvas>
   bool _selectionReady = false, _selectionDragging = false;
   bool _selectionToolbarDocked = false, _selectionMeasurePending = false;
   List<Rect> _selectionObstacles = [];
+  bool _groupTransform = false, _cropOnly = false;
+  bool get _groupSelected => _selectionReady && !_cropOnly && _selectionBounds != null &&
+      (_selection.length > 1 || _detail.strokeIds.isNotEmpty);
+  bool _insideGroup(Offset point) => _groupSelected && _selectionBounds!.contains(point) &&
+      (_groupTransform || _selectionPolygon.isEmpty ||
+          (Path()..addPolygon(_selectionPolygon, true)).contains(point));
   StudySelectionHandle? _selectionHandle;
   Rect? _selectionResizeStart;
   List<Offset> _selectionResizePolygon = [];
@@ -1431,13 +1441,15 @@ class StudyCanvasState extends State<StudyCanvas>
       inkTool: _ink || _tool == StudyTool.eraser,
       lasso: _tool == StudyTool.region,
       selectionHandle:
-          _selectionReady &&
+          _insideGroup(point) || (_cropOnly && _selectionReady &&
           _selectionBounds != null &&
-          studySelectionHandleAt(_selectionBounds!, point, 16 / d.zoom) != null,
+          studySelectionHandleAt(_selectionBounds!, point, 16 / d.zoom) != null),
       pan: pan,
     );
     _start = _last = point;
-    if (owner == StudyContactOwner.card) {
+    if (owner == StudyContactOwner.card ||
+        (owner == StudyContactOwner.selection && !_quickAsk &&
+            card != null && card == _singleFrameCard)) {
       if (card == null || !d.editable(card.layer)) return;
       if (!_selection.contains(card.id))
         _selection
@@ -1472,7 +1484,7 @@ class StudyCanvasState extends State<StudyCanvas>
     }
     if (owner == StudyContactOwner.selection) {
       final selected = _selectionReady && _selectionBounds != null;
-      final handle = selected
+      final handle = selected && _cropOnly
           ? studySelectionHandleAt(_selectionBounds!, point, 16 / d.zoom)
           : null;
       if (handle != null) {
@@ -1480,9 +1492,7 @@ class StudyCanvasState extends State<StudyCanvas>
         _selectionResizeStart = _selectionBounds;
         _selectionResizePolygon = List.of(_selectionPolygon);
         _selectionDragging = true;
-      } else if (selected &&
-          _selectionBounds!.contains(point) &&
-          (_selection.isNotEmpty || _detail.strokeIds.isNotEmpty)) {
+      } else if (_insideGroup(point)) {
         _transformSession = StudyTransformSession(
           d,
           Set.of(_selection),
@@ -1872,6 +1882,7 @@ class StudyCanvasState extends State<StudyCanvas>
         _setRegionSelection(
           cancelled ? _selectionResizeStart! : _selectionBounds!,
           cancelled ? _selectionResizePolygon : _selectionPolygon,
+          keepCrop: true,
         );
       }
       // The composer's screenshot follows the resized region.
@@ -2258,6 +2269,14 @@ class StudyCanvasState extends State<StudyCanvas>
   );
 
   Future<void> _ask() async {
+    final single = _singleFrameCard;
+    if (single != null && !_selectionReady && !widget.standalone) {
+      _selectionBounds = _regionSelection = single.visualBounds;
+      _selectionPolygon = single.corners;
+      _cropOnly = false;
+      _selectionReady = true;
+      _tool = StudyTool.region;
+    }
     if (_selectionReady &&
         _selectionBounds != null &&
         _tool == StudyTool.region) {
