@@ -20,13 +20,15 @@ Course and standalone canvases persist only as a split file set. The reader serv
 
 ### Data boundaries
 
-The split store is the only canvas persistence. Each new JSON part declares `schemaVersion`. Card, edge, stroke and draft identity uses the entity ID rather than a filename or device path. The full-document API still uses `version` for the canvas feature level. Go, Flutter and the desk tools check the same [contract fixture](fixtures/canvas-schema.json).
+The split store is the only portable canvas persistence. Each new JSON part declares `schemaVersion`. Card, edge, stroke and draft identity uses the entity ID rather than a filename or device path. The full-document API still uses `version` for the canvas feature level. Go, Flutter and the desk tools check the same [contract fixture](fixtures/canvas-schema.json).
 
 - Board state holds durable layers and document metadata. The view scale and offset, selection, hover, resize and drag previews live in memory. Changing the camera alone does not create a revision.
 - Card records separate Markdown bodies from metadata. Material descriptors distinguish originals, durable representations and course-library references. All local references are POSIX paths relative to the library. A PDF's page-image cache is hidden from backup and folder sync. Missing originals leave the card, extracted text and known source location available.
 - A location distinguishes UTF-16 ranges, millisecond spans, PDF page numbers and normalized rectangle coordinates. An edge stores both card IDs and optional local sides. Card rotation uses radians.
 - A draft file contains its proposal, captured positions and origin. Its decision exists only in the split change history. Accepting, discarding or undoing a proposal keeps existing ink blob references and bytes. Unchanged cards, edges and plug-in parts retain their existing digest. Moving a card updates its stored coordinates and keeps its Markdown and anchor data.
 - Verified earlier split commits retain their original hashes. The current reader projects only durable state from those commits. New commits store the versioned parts, and an old split branch remains recoverable while another device is offline.
+
+When a stale canvas save needs a version choice, Flutter keeps a device-private recovery snapshot of the committed edits. It checkpoints later edits during idle time and on backgrounding. Choosing the local version clears the snapshot after a successful save. Choosing the other version clears it once that version has been read and decoded. The recovery snapshot also excludes view state.
 
 ### Canvas assistant sessions
 

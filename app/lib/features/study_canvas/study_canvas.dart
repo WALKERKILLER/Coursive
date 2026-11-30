@@ -56,6 +56,7 @@ import 'package:path/path.dart' as filePath;
 import '../player/video_card_hold.dart';
 import '../practice/quiz_models.dart';
 import 'study_document.dart';
+import 'study_recovery_draft.dart';
 import 'study_query.dart';
 import 'study_visual.dart';
 import 'study_attachment.dart';
@@ -428,6 +429,8 @@ class StudyCanvasState extends State<StudyCanvas>
   StreamSubscription? _syncSubscription;
   bool _remotePending = false, _refreshing = false;
   Map? _remoteDocument;
+  bool _adoptingRemote = false, _keepingLocal = false;
+  late final _recoveryDraft = StudyRecoveryDraft(widget.draftKey);
   Future<bool>? _saving;
   int _savedEdit = 0;
   final _scene = ValueNotifier(0), _live = ValueNotifier(0);
@@ -626,6 +629,13 @@ class StudyCanvasState extends State<StudyCanvas>
     } else {
       unawaited(_configureStylus());
     }
+    if ((state == AppLifecycleState.inactive ||
+            state == AppLifecycleState.hidden ||
+            state == AppLifecycleState.paused) &&
+        (_remotePending || _keepingLocal) &&
+        document != null) {
+      unawaited(_checkpointRecoveryDraft(document!));
+    }
   }
 
   bool get _editingCanvas =>
@@ -684,13 +694,16 @@ class StudyCanvasState extends State<StudyCanvas>
     }
   }
 
-  Future<void> _load({Map? synced, int? replacingSeed}) async {
+  Future<void> _load({
+    Map? synced,
+    int? replacingSeed,
+    bool adoptingRemote = false,
+  }) async {
     try {
       final data = synced ?? await widget.load();
       if (!mounted) return;
       if (synced == null) unawaited(_recordVisit());
-      final prefs = await SharedPreferences.getInstance();
-      final draft = prefs.getString(widget.draftKey);
+      final draft = adoptingRemote ? null : await _recoveryDraft.read();
       if (!mounted) return;
       if (replacingSeed != null) {
         if (document?.edit != replacingSeed || _pointers.isNotEmpty || _textCard != null) return;
@@ -698,6 +711,20 @@ class StudyCanvasState extends State<StudyCanvas>
         return;
       }
       final d = StudyDocument.fromJson(data as Map);
+      if (adoptingRemote) {
+        try {
+          await _recoveryDraft.clear();
+        } catch (_) {
+          d.dispose();
+          rethrow;
+        }
+        if (!mounted) {
+          d.dispose();
+          return;
+        }
+        _remoteDocument = null;
+        _remotePending = false;
+      }
       if (document case final previous?) {
         d.camera = previous.camera;
         d.zoom = previous.zoom;
@@ -747,7 +774,11 @@ class StudyCanvasState extends State<StudyCanvas>
         _status = l10n.studySaved;
       });
     } catch (e) {
-      if (mounted) setState(() => _loadError = e);
+      if (adoptingRemote) {
+        _showSaveError(e);
+      } else if (mounted) {
+        setState(() => _loadError = e);
+      }
     }
   }
 
@@ -777,25 +808,71 @@ class StudyCanvasState extends State<StudyCanvas>
 
   Future<void> _resolveRemote(bool keepLocal) async {
     final remote = _remoteDocument;
-    if (remote == null) return;
+    final local = document;
+    if (remote == null ||
+        local == null ||
+        !_remotePending ||
+        _adoptingRemote ||
+        _keepingLocal) {
+      return;
+    }
     if (keepLocal) {
-      document!.revision = (remote['revision'] as num).toInt();
-      document!.baseHash = remote['base_hash'] as String? ?? '';
+      _keepingLocal = true;
+      unawaited(_checkpointRecoveryDraft(local));
+      local.revision = (remote['revision'] as num).toInt();
+      local.baseHash = remote['base_hash'] as String? ?? '';
       _remotePending = false;
-      if (!await flush()) {
+      var saved = false;
+      try {
+        saved = await flush();
+      } catch (error) {
+        _showSaveError(error);
+      } finally {
+        _keepingLocal = false;
+      }
+      if (!saved) {
         _remotePending = true;
+        if (!_disposed && identical(document, local)) {
+          await _checkpointRecoveryDraft(local);
+        }
         return;
       }
-    } else {
-      _remotePending = false;
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.remove(widget.draftKey);
-      await _load();
-    }
-    if (!_remotePending) {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.remove(widget.draftKey);
+      try {
+        await _recoveryDraft.clear();
+      } catch (error) {
+        _showSaveError(error);
+        return;
+      }
+      _remoteDocument = null;
       if (mounted) setState(() {});
+    } else {
+      _adoptingRemote = true;
+      try {
+        await _load(adoptingRemote: true);
+      } finally {
+        _adoptingRemote = false;
+        if (mounted && _remotePending && identical(document, local)) {
+          unawaited(_checkpointRecoveryDraft(local));
+        }
+      }
+    }
+  }
+
+  Future<void> _checkpointRecoveryDraft(StudyDocument d) async {
+    if (_adoptingRemote) return;
+    try {
+      await _recoveryDraft.checkpoint(d);
+    } catch (error) {
+      _showSaveError(error);
+    }
+  }
+
+  void _showSaveError(Object error) {
+    if (mounted && !_disposed) {
+      setState(() {
+        _saveError = error;
+        _status = l10n.studySaveFailed;
+      });
     }
   }
 
@@ -837,6 +914,7 @@ class StudyCanvasState extends State<StudyCanvas>
   }
 
   Future<bool> flush({bool commitEditor = true}) async {
+    if (_adoptingRemote) return false;
     if (commitEditor && !await _saveText()) return false;
     if (_transformSession != null) return false;
     _saveTimer?.cancel();
@@ -845,10 +923,14 @@ class StudyCanvasState extends State<StudyCanvas>
     }
     final current = _saving;
     if (current != null) {
-      if (!await current) return false;
+      if (!await current && !_remotePending) return false;
     }
     final d = document;
-    if (_remotePending) return false;
+    if (_adoptingRemote) return false;
+    if (_remotePending) {
+      if (d != null) await _checkpointRecoveryDraft(d);
+      return false;
+    }
     if (d == null || d.edit == _savedEdit) return true;
     final future = _saveLoop(d);
     _saving = future;
@@ -874,8 +956,7 @@ class StudyCanvasState extends State<StudyCanvas>
           try {
             remote = await widget.load() as Map;
           } catch (_) {
-            final prefs = await SharedPreferences.getInstance();
-            await prefs.setString(widget.draftKey, jsonEncode(d.json(includeView: false)));
+            await _checkpointRecoveryDraft(d);
             rethrow;
           }
           if (edit == _initialMaterialsEdit && mounted) {
@@ -883,10 +964,9 @@ class StudyCanvasState extends State<StudyCanvas>
             await _load(synced: remote, replacingSeed: edit);
             if (!identical(document, d)) return true;
           }
-          final prefs = await SharedPreferences.getInstance();
-          await prefs.setString(widget.draftKey, jsonEncode(d.json(includeView: false)));
           _remoteDocument = remote;
           _remotePending = true;
+          await _checkpointRecoveryDraft(d);
           rethrow;
         }
         d.formatVersion = math.max(d.formatVersion, payload['version'] as int);
@@ -901,11 +981,7 @@ class StudyCanvasState extends State<StudyCanvas>
         });
       return true;
     } catch (e) {
-      if (mounted)
-        setState(() {
-          _saveError = e;
-          _status = l10n.studySaveFailed;
-        });
+      _showSaveError(e);
       return false;
     }
   }
@@ -1041,6 +1117,9 @@ class StudyCanvasState extends State<StudyCanvas>
     _cullTimer?.cancel();
     _disposed = true;
     _saveTimer?.cancel();
+    if ((_remotePending || _keepingLocal) && document != null) {
+      unawaited(_checkpointRecoveryDraft(document!));
+    }
     _syncSubscription?.cancel();
     _pressureTimer?.cancel();
     _shapeTimer?.cancel();

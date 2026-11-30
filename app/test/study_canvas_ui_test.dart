@@ -45,6 +45,22 @@ class DropFixtureApi extends FixtureApi {
   }
 }
 
+class DelayedCanvasSaveApi extends FixtureApi {
+  DelayedCanvasSaveApi(super.doc);
+  Completer<void>? nextWrite;
+
+  @override
+  Future<dynamic> saveStudyCanvas(
+    String id,
+    Map<String, dynamic> document,
+  ) async {
+    final write = nextWrite;
+    nextWrite = null;
+    if (write != null) await write.future;
+    return super.saveStudyCanvas(id, document);
+  }
+}
+
 class CountingStroke extends StudyStroke {
   CountingStroke(String id)
     : super(
@@ -1009,7 +1025,7 @@ void main() {
     (t) async {
       final first = StudyDocument()..baseHash = 'old';
       final api = FixtureApi(first.json());
-      final key = await open(t, api);
+      var key = await open(t, api);
       final remote = StudyDocument()..baseHash = 'remote';
       remote.cards.add(
         StudyCard(
@@ -1048,9 +1064,56 @@ void main() {
       await t.pumpAndSettle();
       expect(api.doc['objects'].single['text'], '另一端再次修改');
       expect(key.currentState!.document!.cards.single.text, '本机未保存');
+      expect(find.text('保留本机'), findsOneWidget);
+
+      void writeInk(String id) {
+        key.currentState!.document!.addStroke(StudyStroke(
+          id: id,
+          layer: 'main',
+          points: const [
+            InkPoint(Offset(360, 440), .5),
+            InkPoint(Offset(390, 455), .6),
+          ],
+          color: 0xff000000,
+          width: 3,
+        ));
+      }
+
+      final prefs = await SharedPreferences.getInstance();
+      List<String> storedInk() => StudyDocument.fromJson(
+        jsonDecode(prefs.getString('study-draft-fixture')!) as Map,
+      ).strokes.map((stroke) => stroke.id).toList();
+      writeInk('after-conflict');
+      await t.pump(const Duration(seconds: 2));
+      await t.pumpAndSettle();
+      expect(storedInk(), ['after-conflict']);
+      writeInk('before-background');
+      key.currentState!.didChangeAppLifecycleState(AppLifecycleState.paused);
+      await t.pumpAndSettle();
+      expect(storedInk(), ['after-conflict', 'before-background']);
+      expect(api.doc['strokes'], isEmpty);
+
+      await close(t);
+      key = await open(t, api, resetPreferences: false);
+      expect(
+        key.currentState!.document!.strokes.map((stroke) => stroke.id),
+        ['after-conflict', 'before-background'],
+      );
+      final remoteRead = Completer<Map<String, dynamic>>();
+      api.nextRead = remoteRead;
+      await t.tap(find.text('采用另一端'));
+      await t.pump();
+      expect(await key.currentState!.flush(commitEditor: false), isFalse);
+      remoteRead.completeError(StateError('remote fixture unavailable'));
+      await t.pumpAndSettle();
+      expect(storedInk(), ['after-conflict', 'before-background']);
+      expect(find.text('保留本机'), findsOneWidget);
+      expect(key.currentState!.document!.cards.single.text, '本机未保存');
       await t.tap(find.text('采用另一端'));
       await t.pumpAndSettle();
       expect(key.currentState!.document!.cards.single.text, '另一端再次修改');
+      expect(key.currentState!.document!.strokes, isEmpty);
+      expect(prefs.getString('study-draft-fixture'), isNull);
       final next = StudyDocument.fromJson(api.doc)..baseHash = 'next';
       next.cards.clear();
       api.doc = next.json();
@@ -1064,6 +1127,51 @@ void main() {
       await api.syncEvents.close();
     },
   );
+
+  testWidgets('keeping the local canvas retains its draft until save succeeds', (
+    t,
+  ) async {
+    final first = StudyDocument()..baseHash = 'old';
+    final api = DelayedCanvasSaveApi(first.json());
+    final key = await open(t, api);
+    final local = key.currentState!.document!;
+    local.cards.add(
+      StudyCard(
+        id: 'local',
+        type: 'text',
+        layer: 'main',
+        rect: const Rect.fromLTWH(40, 70, 300, 200),
+        text: '本机修改',
+      ),
+    );
+    local.changed();
+    api.doc = (StudyDocument()
+      ..revision = 1
+      ..baseHash = 'remote').json();
+    await t.pump(const Duration(seconds: 2));
+    await t.pumpAndSettle();
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('study-draft-fixture'), isNotNull);
+    final write = api.nextWrite = Completer<void>();
+    await t.tap(find.text('保留本机'));
+    await t.pump();
+    expect(api.nextWrite, isNull);
+    expect(prefs.getString('study-draft-fixture'), isNotNull);
+    expect(api.doc['objects'], isEmpty);
+    local.cards.single.text = '保存期间继续写';
+    local.changed();
+    key.currentState!.didChangeAppLifecycleState(AppLifecycleState.inactive);
+    await t.pumpAndSettle();
+    final pending = jsonDecode(prefs.getString('study-draft-fixture')!) as Map;
+    expect(pending['objects'].single['text'], '保存期间继续写');
+    write.complete();
+    await t.pumpAndSettle();
+    expect(api.doc['objects'].single['text'], '保存期间继续写');
+    expect(prefs.getString('study-draft-fixture'), isNull);
+    expect(find.text('保留本机'), findsNothing);
+    await close(t);
+    await api.syncEvents.close();
+  });
 
   testWidgets('canvas catches up when a sync notification is missed', (
     t,
