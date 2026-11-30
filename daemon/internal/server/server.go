@@ -414,7 +414,8 @@ func (s *Server) Handler() http.Handler {
 		if err := decode(r, &in); err != nil {
 			return nil, err
 		}
-		return s.Data.SetAuto(in.Auto), nil
+		status, err := s.Data.SetAuto(in.Auto)
+		return status, dataErr(err)
 	})
 	h("POST /api/sync/run", func(http.ResponseWriter, *http.Request) (any, error) { return s.syncRun(false) })
 	h("POST /api/sync/folder/resume", func(http.ResponseWriter, *http.Request) (any, error) { return s.syncRun(true) })

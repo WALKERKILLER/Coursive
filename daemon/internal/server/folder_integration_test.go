@@ -61,6 +61,92 @@ func syncIntegrated(t *testing.T, s *Server) {
 	}
 }
 
+func TestSyncSettingsFailureLeavesConnectionIntact(t *testing.T) {
+	for _, action := range []string{"change directory", "disable automatic sync", "disconnect"} {
+		t.Run(action, func(t *testing.T) {
+			s := folderIntegratedServer(t, t.TempDir())
+			s.Data.SetAuto(true)
+			before := s.Data.Status()
+			if !before.Auto {
+				t.Fatal("automatic sync was not enabled for the fixture")
+			}
+			events := 0
+			s.Data.Publish = func(kind string, _ any) {
+				if kind == "sync_changed" {
+					events++
+				}
+			}
+
+			var method, path, body string
+			switch action {
+			case "change directory":
+				settings, err := json.Marshal(datasync.Settings{
+					Kind: "folder", LocalFolder: t.TempDir(), CourseIDs: before.CourseIDs,
+				})
+				if err != nil {
+					t.Fatal(err)
+				}
+				method, path, body = http.MethodPut, "/api/sync", string(settings)
+			case "disable automatic sync":
+				method, path, body = http.MethodPost, "/api/sync/auto", `{"auto":false}`
+			case "disconnect":
+				method, path = http.MethodDelete, "/api/sync"
+			}
+			handler := s.Handler()
+			request := func() *httptest.ResponseRecorder {
+				req := httptest.NewRequest(method, path, strings.NewReader(body))
+				req.Header.Set("Authorization", "Bearer "+s.Token)
+				resp := httptest.NewRecorder()
+				handler.ServeHTTP(resp, req)
+				return resp
+			}
+			config := filepath.Join(s.Data.Roots.Data, "sync.json")
+			backup := config + ".previous"
+			if err := os.Rename(config, backup); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Mkdir(config, 0700); err != nil {
+				t.Fatal(err)
+			}
+			if r := request(); r.Code != http.StatusInternalServerError || strings.Contains(r.Body.String(), config) {
+				t.Fatalf("failed save must return a safe 500: %d %s", r.Code, r.Body)
+			}
+			after := s.Data.Status()
+			if after.Configured != before.Configured || after.LocalFolder != before.LocalFolder || after.Auto != before.Auto || events != 0 {
+				t.Fatalf("failed save changed running connection: before=%+v after=%+v events=%d", before, after, events)
+			}
+			if err := os.Remove(config); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Rename(backup, config); err != nil {
+				t.Fatal(err)
+			}
+			if r := request(); r.Code != http.StatusOK {
+				t.Fatalf("retry: %d %s", r.Code, r.Body)
+			}
+			restarted := (&datasync.Service{Roots: s.Data.Roots}).Status()
+			after = s.Data.Status()
+			if restarted.Configured != after.Configured || restarted.LocalFolder != after.LocalFolder || restarted.Auto != after.Auto {
+				t.Fatalf("retry was lost after restart: saved=%+v after=%+v", restarted, after)
+			}
+			switch action {
+			case "change directory":
+				if !after.Configured || after.LocalFolder == before.LocalFolder || events != 1 {
+					t.Fatalf("new folder not installed: %+v events=%d", after, events)
+				}
+			case "disable automatic sync":
+				if !after.Configured || after.Auto || events != 0 {
+					t.Fatalf("setting not installed: %+v events=%d", after, events)
+				}
+			case "disconnect":
+				if after.Configured || after.Auto || events != 1 {
+					t.Fatalf("old connection still active: %+v events=%d", after, events)
+				}
+			}
+		})
+	}
+}
+
 func TestFolderSyncOnResumeHonorsAutoAndKeepsManualSync(t *testing.T) {
 	s := folderIntegratedServer(t, t.TempDir())
 	putFolderIntegration(t, s.Lib.Root, "courses/pilot/course.json", `{"id":"pilot","title":"OS"}`)

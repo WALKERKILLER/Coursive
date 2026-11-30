@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/url"
 	"os"
@@ -14,6 +15,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/walkerkiller/coursive/daemon/internal/filecommit"
 )
 
 const (
@@ -28,6 +31,7 @@ const (
 var (
 	ErrBusy          = errors.New("正在同步或恢复数据，请稍候")
 	ErrNotConfigured = errors.New("尚未设置 WebDAV")
+	errConfigSave    = errors.New("同步设置未保存，请重试")
 )
 
 // Service owns backups and the WebDAV sync.
@@ -239,16 +243,32 @@ func (s *Service) DeviceID() string {
 }
 
 func (s *Service) saveLocked() {
-	b, _ := json.MarshalIndent(s.cfg, "", "  ")
-	if err := writeFile(s.path(), time.Time{}, func(f *os.File) error {
-		f.Chmod(0o600)
-		_, err := f.Write(b)
-		return err
-	}); err != nil {
-		slog.Warn("datasync: save failed", "err", err)
-	} else {
-		s.newDevice = false
+	_ = s.persistConfigLocked(s.cfg)
+}
+
+func (s *Service) persistConfigLocked(next config) error {
+	b, err := json.MarshalIndent(next, "", "  ")
+	if err == nil {
+		err = os.MkdirAll(filepath.Dir(s.path()), 0755)
 	}
+	if err == nil {
+		err = filecommit.WriteFile(s.path(), b, 0600)
+	}
+	if err != nil {
+		slog.Warn("datasync: save settings failed", "err", err)
+		return errConfigSave
+	}
+	s.newDevice = false
+	return nil
+}
+
+func (s *Service) installConnectionLocked(next config, pass string) error {
+	if err := s.persistConfigLocked(next); err != nil {
+		return err
+	}
+	s.cfg, s.pass = next, pass
+	s.resetAutomaticSyncLocked()
+	return nil
 }
 
 func (s *Service) publish(kind string, data any) {
@@ -438,40 +458,48 @@ func (s *Service) Configure(ctx context.Context, in Settings) (Status, error) {
 	}
 	s.mu.Lock()
 	s.loadLocked()
-	if s.cfg.Kind == "folder" || s.cfg.URL != addr || s.cfg.Folder != folder || s.cfg.User != user {
+	next := s.cfg
+	if next.Kind == "folder" || next.URL != addr || next.Folder != folder || next.User != user {
 		// Folder manifests and WebDAV manifests acknowledge different file sets.
-		s.cfg.Base, s.cfg.StateHash, s.cfg.Last = nil, "", nil
-	}
-	if s.cfg.Media && !in.Media {
+		next.Base, next.StateHash, next.Last = nil, "", nil
+	} else if next.Media && !in.Media {
 		// Media now stay out of the sync: forget them so they are never
 		// read as deleted on this device.
-		for p := range s.cfg.Base {
+		next.Base = maps.Clone(next.Base)
+		for p := range next.Base {
 			if IsMedia(p) {
-				delete(s.cfg.Base, p)
+				delete(next.Base, p)
 			}
 		}
 	}
-	s.cfg.URL, s.cfg.User, s.cfg.Pass, s.cfg.Folder = addr, user, sealed, folder
-	s.cfg.Kind, s.cfg.LocalFolder, s.cfg.CourseIDs, s.cfg.BridgeURL, s.cfg.BridgeToken = "webdav", "", nil, "", ""
-	s.cfg.Auto, s.cfg.Media, s.pass = in.Auto, in.Media, pass
-	s.resetAutomaticSyncLocked()
-	s.saveLocked()
+	next.URL, next.User, next.Pass, next.Folder = addr, user, sealed, folder
+	next.Kind, next.LocalFolder, next.CourseIDs, next.BridgeURL, next.BridgeToken = "webdav", "", nil, "", ""
+	next.Auto, next.Media = in.Auto, in.Media
+	err = s.installConnectionLocked(next, pass)
 	s.mu.Unlock()
+	if err != nil {
+		return Status{}, err
+	}
 	s.publish("sync_changed", map[string]string{"what": "configure"})
 	return s.Status(), nil
 }
 
 // SetAuto turns automatic sync on or off without checking the account.
-func (s *Service) SetAuto(auto bool) Status {
+func (s *Service) SetAuto(auto bool) (Status, error) {
 	s.mu.Lock()
 	s.loadLocked()
-	s.cfg.Auto = auto
+	next := s.cfg
+	next.Auto = auto
+	if err := s.persistConfigLocked(next); err != nil {
+		s.mu.Unlock()
+		return Status{}, err
+	}
+	s.cfg = next
 	if !auto {
 		s.cancelPendingSyncLocked()
 	}
-	s.saveLocked()
 	s.mu.Unlock()
-	return s.Status()
+	return s.Status(), nil
 }
 
 // Disconnect forgets the account between rounds. Files on both sides stay.
@@ -482,14 +510,15 @@ func (s *Service) Disconnect() error {
 	defer s.runMu.Unlock()
 	s.mu.Lock()
 	s.loadLocked()
-	s.cfg = config{
+	next := config{
 		DeviceID: s.cfg.DeviceID, Folder: "Coursive", PendingLibraryRoot: s.cfg.PendingLibraryRoot,
 		PendingAssistant: s.cfg.PendingAssistant,
 	}
-	s.pass = ""
-	s.resetAutomaticSyncLocked()
-	s.saveLocked()
+	err := s.installConnectionLocked(next, "")
 	s.mu.Unlock()
+	if err != nil {
+		return err
+	}
 	s.publish("sync_changed", map[string]string{"what": "disconnect"})
 	return nil
 }

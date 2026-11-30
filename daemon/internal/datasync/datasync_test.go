@@ -113,6 +113,53 @@ func connect(t *testing.T, d *device, url string, media bool) {
 	}
 }
 
+func TestWebDAVSettingsFailurePreservesPendingSyncAndMediaBaseline(t *testing.T) {
+	srv := davServer(t)
+	d := newDevice(t)
+	password := "secret"
+	in := Settings{URL: srv.URL + "/dav", User: "me", Pass: &password, Auto: true, Media: true}
+	if _, err := d.Configure(t.Context(), in); err != nil {
+		t.Fatal(err)
+	}
+	const media = "library/courses/course/lecture/video.mp4"
+	d.mu.Lock()
+	d.cfg.Base = map[string]Entry{media: {}}
+	d.mu.Unlock()
+	d.Soon(t.Context())
+	d.mu.Lock()
+	pending := d.pendingSync
+	d.mu.Unlock()
+	t.Cleanup(func() {
+		d.mu.Lock()
+		defer d.mu.Unlock()
+		d.cancelPendingSyncLocked()
+	})
+	if pending == nil {
+		t.Fatal("missing pending sync")
+	}
+	if err := os.Rename(d.path(), d.path()+".previous"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(d.path(), 0700); err != nil {
+		t.Fatal(err)
+	}
+	in.Auto, in.Media, in.Pass = false, false, nil
+	if _, err := d.Configure(t.Context(), in); !errors.Is(err, errConfigSave) {
+		t.Fatalf("WebDAV settings save: %v", err)
+	}
+	if _, err := d.SetAuto(false); !errors.Is(err, errConfigSave) {
+		t.Fatalf("automatic sync settings save: %v", err)
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if !d.cfg.Auto || !d.cfg.Media || d.pendingSync != pending || d.pass != password {
+		t.Fatal("failed save changed WebDAV settings, credentials or pending sync")
+	}
+	if _, ok := d.cfg.Base[media]; !ok {
+		t.Fatal("failed save discarded the live media baseline")
+	}
+}
+
 func TestScopeKeepsSecretsAndScratchOut(t *testing.T) {
 	r := Roots{Library: "/lib", Data: "/data"}
 	for _, p := range []string{
