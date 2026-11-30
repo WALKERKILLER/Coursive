@@ -170,3 +170,76 @@ func TestPatchLMSAssignmentChecksConfirmedStateBeforeWriting(t *testing.T) {
 	reject(map[string]any{"hidden": false, "base": current}, http.StatusBadRequest)
 	send(http.MethodPatch, "lms:demo/main:missing", map[string]any{"done": true, "base": current}, http.StatusNotFound)
 }
+
+func TestLMSUserChangesStayUnappliedWhenTheStateCannotBeSaved(t *testing.T) {
+	s, _ := lmsScheduleTestServer(t, []sources.Assignment{{ID: "work", Course: "c1", Title: "Work"}})
+	if err := s.St.UpsertCourse(context.Background(), store.Course{ID: "library", Title: "Library"}); err != nil {
+		t.Fatal(err)
+	}
+	h := s.Handler()
+	const id = "lms:demo/main:work"
+	schedule := "/api/schedule/" + url.PathEscape(id)
+	path := s.LMS.Path
+	saved := path + ".saved"
+	type view struct {
+		visible, done bool
+		link          string
+	}
+	project := func(svc *lms.Service) view {
+		t.Helper()
+		item, err := svc.Item(id)
+		return view{visible: err == nil, done: item.Done, link: svc.LinkedCourse("demo/main", "c1")}
+	}
+	send := func(method, endpoint, body string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(method, endpoint, strings.NewReader(body))
+		req.Header.Set("Authorization", "Bearer test")
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, req)
+		return w
+	}
+	check := func(method, endpoint, body string, want view) {
+		t.Helper()
+		before := project(s.LMS)
+		if err := os.Rename(path, saved); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Mkdir(path, 0700); err != nil {
+			t.Fatal(err)
+		}
+		inbound, unsubscribe := s.Bus.Subscribe()
+		defer unsubscribe()
+		failed := send(method, endpoint, body)
+		if failed.Code != http.StatusInternalServerError || !strings.Contains(failed.Body.String(), "学习平台状态未保存") {
+			t.Fatalf("blocked %s %s returned %d: %s", method, endpoint, failed.Code, failed.Body.String())
+		}
+		if got := project(s.LMS); got != before {
+			t.Fatalf("failed write changed live state: got %+v, want %+v", got, before)
+		}
+		select {
+		case event := <-inbound:
+			t.Fatalf("failed write published an event: %s", event)
+		default:
+		}
+		if err := os.Remove(path); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Rename(saved, path); err != nil {
+			t.Fatal(err)
+		}
+		if got := project(&lms.Service{Path: path}); got != before {
+			t.Fatalf("failed write changed persisted state: got %+v, want %+v", got, before)
+		}
+		retry := send(method, endpoint, body)
+		if retry.Code != http.StatusOK {
+			t.Fatalf("retry %s %s returned %d: %s", method, endpoint, retry.Code, retry.Body.String())
+		}
+		if live, reloaded := project(s.LMS), project(&lms.Service{Path: path}); live != want || reloaded != want {
+			t.Fatalf("retry did not persist the change: live %+v, reloaded %+v, want %+v", live, reloaded, want)
+		}
+	}
+	check(http.MethodPatch, schedule, `{"done":true}`, view{visible: true, done: true})
+	check(http.MethodDelete, schedule, "", view{})
+	check(http.MethodPatch, schedule, `{"hidden":false}`, view{visible: true, done: true})
+	check(http.MethodPut, "/api/lms/link", `{"source":"demo/main","course":"c1","library_course":"library"}`,
+		view{visible: true, done: true, link: "library"})
+}

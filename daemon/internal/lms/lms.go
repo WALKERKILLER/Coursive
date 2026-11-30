@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -22,6 +23,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/walkerkiller/coursive/daemon/internal/filecommit"
 	"github.com/walkerkiller/coursive/daemon/internal/notify"
 	"github.com/walkerkiller/coursive/daemon/internal/sources"
 )
@@ -94,6 +96,7 @@ var (
 	// ErrNoSource means no signed-in source offers a learning platform.
 	ErrNoSource          = errors.New("没有已登录的学习平台来源")
 	ErrAssignmentChanged = errors.New("作业已变化，请重新查看")
+	errStateNotSaved     = errors.New("学习平台状态未保存，请重试")
 )
 
 func (s *Service) loadLocked() {
@@ -111,14 +114,35 @@ func (s *Service) loadLocked() {
 	s.syncing, s.errs = map[string]bool{}, map[string]string{}
 }
 
-func (s *Service) saveLocked() {
-	b, _ := json.MarshalIndent(s.st, "", "  ")
-	tmp := s.Path + ".tmp"
-	if err := os.WriteFile(tmp, b, 0o600); err != nil {
-		slog.Warn("lms: save failed", "err", err)
-		return
+func (s *Service) saveLocked() error {
+	b, err := json.MarshalIndent(s.st, "", "  ")
+	if err == nil {
+		err = filecommit.WriteFile(s.Path, b, 0o600)
 	}
-	os.Rename(tmp, s.Path)
+	if err != nil {
+		slog.Warn("lms: save failed", "err", err)
+		return errStateNotSaved
+	}
+	return nil
+}
+
+// saveOverrideLocked leaves readers and the next snapshot on the previous
+// value when a user change cannot be published.
+func saveOverrideLocked[V any](s *Service, field *map[string]V, key string, value V, keep bool) error {
+	before := *field
+	next := make(map[string]V, len(before)+1)
+	maps.Copy(next, before)
+	if keep {
+		next[key] = value
+	} else {
+		delete(next, key)
+	}
+	*field = next
+	if err := s.saveLocked(); err != nil {
+		*field = before
+		return err
+	}
+	return nil
 }
 
 func (s *Service) publish(kind string, data any) {
@@ -211,7 +235,7 @@ func (s *Service) syncOne(ctx context.Context, src Source) error {
 		}
 		ps.SyncedAt = time.Now().UnixMilli()
 		items := s.newsLocked(src.ID, ps, first)
-		s.saveLocked()
+		_ = s.saveLocked()
 		s.mu.Unlock()
 		for _, it := range items {
 			if s.Notify != nil {
@@ -491,16 +515,7 @@ func (s *Service) SetDone(id string, done bool, base *CompletionBase) error {
 			return ErrAssignmentChanged
 		}
 	}
-	if ps.Done == nil {
-		ps.Done = map[string]bool{}
-	}
-	if done == a.Submitted {
-		delete(ps.Done, id)
-	} else {
-		ps.Done[id] = done
-	}
-	s.saveLocked()
-	return nil
+	return saveOverrideLocked(s, &ps.Done, id, done, done != a.Submitted)
 }
 
 // Hide removes an assignment from the schedule; Unhide puts it back.
@@ -516,16 +531,7 @@ func (s *Service) setHidden(id string, hidden bool) error {
 	if !ok {
 		return ErrNotFound
 	}
-	if ps.Hidden == nil {
-		ps.Hidden = map[string]bool{}
-	}
-	if hidden {
-		ps.Hidden[id] = true
-	} else {
-		delete(ps.Hidden, id)
-	}
-	s.saveLocked()
-	return nil
+	return saveOverrideLocked(s, &ps.Hidden, id, true, hidden)
 }
 
 // ---- links ----
@@ -568,7 +574,7 @@ func (s *Service) AutoLink(refs []Ref) bool {
 		}
 	}
 	if changed {
-		s.saveLocked()
+		_ = s.saveLocked()
 	}
 	return changed
 }
@@ -616,16 +622,7 @@ func (s *Service) SetLink(source, course, library string, auto bool) error {
 	if !found {
 		return ErrNotFound
 	}
-	if ps.Links == nil {
-		ps.Links = map[string]Link{}
-	}
-	if auto {
-		delete(ps.Links, course)
-	} else {
-		ps.Links[course] = Link{Course: library, Manual: true}
-	}
-	s.saveLocked()
-	return nil
+	return saveOverrideLocked(s, &ps.Links, course, Link{Course: library, Manual: true}, !auto)
 }
 
 // ---- course detail and files ----
@@ -787,6 +784,6 @@ func (s *Service) Forget(source string) {
 	s.loadLocked()
 	if _, ok := s.st.Sources[source]; ok {
 		delete(s.st.Sources, source)
-		s.saveLocked()
+		_ = s.saveLocked()
 	}
 }
