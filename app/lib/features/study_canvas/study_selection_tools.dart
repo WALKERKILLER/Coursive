@@ -403,8 +403,7 @@ extension _StudySelectionTools on StudyCanvasState {
     final ink = d.strokes
         .where((s) => _detail.strokeIds.contains(s.id))
         .toList();
-    if (_selection.isNotEmpty ||
-        ink.isEmpty ||
+    if (ink.isEmpty ||
         ink.map((s) => s.gesture).toSet().length != 1 ||
         ink.any((s) => !d.editable(s.layer)))
       throw FormatException(l10n.studyShapeUnavailable);

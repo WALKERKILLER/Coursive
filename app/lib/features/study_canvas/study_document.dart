@@ -125,6 +125,24 @@ class StudyCard {
         );
   }
 
+  /// Contact with the boundary counts, including the lasso's closing segment.
+  bool touchesLasso(List<Offset> polygon, Path loop, Rect bounds) {
+    if (polygon.length < 3) return false;
+    const tolerance = 1e-7;
+    if (!visualBounds.inflate(tolerance).overlaps(bounds)) return false;
+    final frame = corners;
+    if (loop.contains(frame.first) || containsWorld(polygon.first)) return true;
+    for (var i = 0; i < polygon.length; i++) {
+      final a = polygon[i], b = polygon[(i + 1) % polygon.length];
+      for (var j = 0; j < frame.length; j++) {
+        if (_segmentsNear(a, b, frame[j], frame[(j + 1) % frame.length], tolerance)) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
   Rect get contentRect => quarterTurns.isEven
       ? rect
       : Rect.fromCenter(

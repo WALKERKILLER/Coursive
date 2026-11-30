@@ -103,19 +103,24 @@ extension _StudyConnectionTools on StudyCanvasState {
             tooltip: title,
             onPressed: action,
             icon: Icon(icon, size: 17),
-            style: IconButton.styleFrom(
-              foregroundColor: active ? chrome.accent : chrome.inkSoft,
-              backgroundColor: active
-                  ? chrome.accent.withValues(alpha: .1)
-                  : Colors.transparent,
-              padding: EdgeInsets.zero,
-              minimumSize: const Size.square(32),
-              fixedSize: const Size.square(32),
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(4),
-              ),
-            ),
+            style:
+                _canvasToolFeedback(
+                  context,
+                  color: active ? chrome.accent : chrome.inkSoft,
+                ).merge(
+                  IconButton.styleFrom(
+                    backgroundColor: active
+                        ? chrome.accent.withValues(alpha: .1)
+                        : Colors.transparent,
+                    padding: EdgeInsets.zero,
+                    minimumSize: const Size.square(32),
+                    fixedSize: const Size.square(32),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                  ),
+                ),
           );
           final directions = {
             'none': l10n.studyConnectionNone,
@@ -197,6 +202,8 @@ extension _StudyConnectionTools on StudyCanvasState {
                         for (final entry in colors.entries)
                           IconButton(
                             key: ValueKey('connection-color-${entry.key}'),
+                            style: _canvasToolFeedback(context)
+                                .copyWith(backgroundBuilder: _artworkFeedback),
                             tooltip: entry.key == 0
                                 ? l10n.studyDefaultLineColor
                                 : '#${entry.key.toRadixString(16).substring(2)}',
@@ -237,7 +244,7 @@ extension _StudyConnectionTools on StudyCanvasState {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         for (final entry in directions.entries)
-                          InkWell(
+                          _CanvasInkTool(
                             onTap: () => entry.key == link.direction
                                 ? panel(_EdgePanel.direction)
                                 : change(() => link.direction = entry.key),

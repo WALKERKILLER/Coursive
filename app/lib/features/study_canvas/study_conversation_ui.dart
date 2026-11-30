@@ -2,28 +2,24 @@ part of 'study_canvas.dart';
 
 extension _StudyModules on StudyCanvasState {
   Map<String, dynamic> _selectedQuery() {
-    final ids = {..._selection, if (_detail.objectId != null) _detail.objectId!}
-        .where(
-          (id) => document!.cards.any(
-            (c) =>
-                c.id == id &&
-                c.type != 'conversation' &&
-                document!.visible(c.layer),
-          ),
-        )
-        .take(12)
-        .toList();
+    final selected = {..._selection, if (_detail.objectId != null) _detail.objectId!};
+    final ids = [
+      for (final card in document!.cards)
+        if (selected.contains(card.id) && document!.visible(card.layer)) card.id,
+    ];
     return {
       'revision': document!.revision,
       'objects': ids,
-      'selection': _detail.json(),
+      'selection': _detail.objectId != null || _detail.strokeIds.isNotEmpty
+          ? _detail.json()
+          : <String, dynamic>{},
       'selections': {
         if (_detail.objectId?.isNotEmpty == true && _detail.strokeIds.isEmpty)
           _detail.objectId!: _detail.json(),
       },
       'object_pages': {
         for (final card in document!.cards)
-          if (ids.contains(card.id) && card.type == 'pdfdoc')
+          if (selected.contains(card.id) && document!.visible(card.layer) && card.type == 'pdfdoc')
             card.id: card.page,
       },
       'include_video': ids.contains('lecture'),
@@ -56,13 +52,15 @@ extension _StudyModules on StudyCanvasState {
         picked &&
             _regionSelection != null &&
             !newConversation &&
+            (!_hasSelectedImage || _detail.strokeIds.isNotEmpty) &&
             state?.data?['allow_images'] == true
         ? await _prepareSelectionSnapshot()
         : null;
     if (!mounted) return;
     state = _conversationKeys[_activeConversation]?.currentState;
     if (newConversation || (state == null && picked)) {
-      await _startConversation(bind: bind, snapshot: snapshot);
+      await _startConversation(bind: bind, snapshot: snapshot,
+          allowImages: picked && _hasSelectedImage, captureRegion: _detail.strokeIds.isNotEmpty);
     } else if (state != null && picked) {
       await state.bind(snapshot?.query ?? _selectedQuery(), []);
       if (snapshot != null) await state.attachSnapshot(snapshot);
@@ -529,12 +527,10 @@ class _ConversationBodyState extends State<_ConversationBody> {
     if (data == null || busy || loading) return;
     final previous = query;
     final q = query;
-    q['objects'] = {
-      <String>[
-        ...((q['objects'] as List?) ?? []).cast<String>(),
-        ...((added['objects'] as List?) ?? []).cast<String>(),
-      ],
-    }.expand((v) => v).toSet().take(12).toList();
+    q['objects'] = <String>{
+      ...((q['objects'] as List?) ?? []).cast<String>(),
+      ...((added['objects'] as List?) ?? []).cast<String>(),
+    }.toList();
     final replaced = (added['objects'] as List? ?? []).toSet();
     if (replaced.contains((q['selection'] as Map?)?['object_id'])) {
       q['selection'] = {};
@@ -659,7 +655,7 @@ class _ConversationBodyState extends State<_ConversationBody> {
         .firstOrNull;
     if (source == null) return;
     final objects = query['objects'] as List? ?? const [];
-    if (!objects.contains(id)) query['objects'] = [id, ...objects.take(11)];
+    if (!objects.contains(id)) query['objects'] = [id, ...objects];
 
     final text = source.contentText;
     final hash = source.markdownReader ? outlineNoteHash(source.text) : null;
@@ -934,6 +930,8 @@ class _ConversationBodyState extends State<_ConversationBody> {
         if (data!['allow_images'] != true) 'history_images': 'off',
         'allow_images': !reuseInkSnapshot &&
             sentAttachments.isEmpty && data!['allow_images'] == true,
+        if (data!['allow_images'] == true && (sentAttachments.isNotEmpty || reuseInkSnapshot))
+          'allow_source_images': true,
         'visuals': sentAttachments.isEmpty && data!['allow_images'] == true
             ? visuals.values.toList()
             : [],
@@ -1143,6 +1141,10 @@ class _ConversationBodyState extends State<_ConversationBody> {
   @override
   Widget build(BuildContext context) {
     final ready = data != null;
+    final sources = preview?['sources'] as List? ?? const [];
+    final hasOriginalImage = sources.any((s) =>
+        const {'pdf', 'pdfdoc', 'image'}.contains(s['kind']) &&
+        ((s['anchor'] as Map?)?['region'] as List? ?? []).isEmpty);
     final scope = ready ? '${data!['context_scope']}' : 'selected';
     return _StageView(
       owner: owner,
@@ -1164,7 +1166,7 @@ class _ConversationBodyState extends State<_ConversationBody> {
       },
       turns: ready ? turns : const [],
       asideAnswerVersion: _asideAnswerVersion,
-      sources: preview?['sources'] as List? ?? const [],
+      sources: sources,
       busy: busy,
       loading: loading || (!ready && error == null),
       live: live,
@@ -1179,11 +1181,11 @@ class _ConversationBodyState extends State<_ConversationBody> {
       onInspectSources: preview == null ? null : inspectSources,
       allowImages:
           ready &&
-              attachments.isEmpty &&
+              (attachments.isEmpty || hasOriginalImage) &&
               pendingSnapshots.isEmpty &&
               (visuals.isNotEmpty ||
                   data!['allow_images'] == true ||
-                  (preview?['sources'] as List? ?? []).any(
+                  sources.any(
                     (s) =>
                         const {
                           'pdf',
@@ -1199,7 +1201,7 @@ class _ConversationBodyState extends State<_ConversationBody> {
           : null,
       onAllowImages: (v) async {
         setState(() => data!['allow_images'] = v);
-        if (v) await captureBound();
+        if (v && attachments.isEmpty) await captureBound();
         unawaited(save());
       },
       onDraft: () {
@@ -1344,7 +1346,7 @@ class _ConversationBodyState extends State<_ConversationBody> {
               children: [
                 for (final card in owner.document!.cards.where(
                   (v) =>
-                      v.type != 'conversation' &&
+                      v.onCanvas && v.id != widget.card.id &&
                       owner.document!.visible(v.layer),
                 ))
                   CheckboxListTile(
@@ -1375,7 +1377,7 @@ class _ConversationBodyState extends State<_ConversationBody> {
     );
     if (selected == null || !mounted) return;
     data!['query'] = {
-      'objects': selected.take(12).toList(),
+      'objects': selected.toList(),
       'selection': {},
       'include_video': selected.contains('lecture'),
       'video_ms': owner.widget.playheadMs,

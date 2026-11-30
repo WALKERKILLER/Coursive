@@ -64,7 +64,8 @@ void main() {
     final key = await fixture.open(t, ToolsApi(original.json()));
     final card = key.currentState!.document!.cards.single;
     final origin = t.getTopLeft(find.byKey(const ValueKey('study-input')));
-    await select(t, card.visualBounds.inflate(50));
+    final tip = card.corners.first;
+    await select(t, Rect.fromPoints(tip - const Offset(30, 30), tip + const Offset(1, 1)));
     final corner = find.byKey(const ValueKey('study-resize-handle-0'));
     expect((t.getCenter(corner) - origin - card.corners.first).distance, lessThan(1));
     final opposite = card.corners[2];

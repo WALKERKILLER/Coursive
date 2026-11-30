@@ -72,6 +72,7 @@ type StudySelection struct {
 	StrokeIDs []string  `json:"stroke_ids"`
 }
 type StudyContextRequest struct {
+	TextOffset    int                       `json:"text_offset,omitempty"`
 	Selections    map[string]StudySelection `json:"selections,omitempty"`
 	ObjectPages   map[string]int            `json:"object_pages,omitempty"`
 	VideoRanges   map[string][]int64        `json:"video_ranges,omitempty"`
@@ -85,13 +86,14 @@ type StudyContextRequest struct {
 	ObjectVideoMs map[string]int64          `json:"object_video_ms"`
 }
 type StudyContextSource struct {
-	ID           string      `json:"id"`
-	Label        string      `json:"label"`
-	Kind         string      `json:"kind"`
-	Availability string      `json:"availability"`
-	Text         string      `json:"text"`
-	ImagePath    string      `json:"image_path,omitempty"`
-	Anchor       StudyAnchor `json:"anchor"`
+	NextTextOffset int         `json:"next_text_offset,omitempty"`
+	ID             string      `json:"id"`
+	Label          string      `json:"label"`
+	Kind           string      `json:"kind"`
+	Availability   string      `json:"availability"`
+	Text           string      `json:"text"`
+	ImagePath      string      `json:"image_path,omitempty"`
+	Anchor         StudyAnchor `json:"anchor"`
 }
 type StudyContext struct {
 	WorkspaceID string               `json:"workspace_id"`
@@ -164,7 +166,7 @@ func validateStudyContent(o StudyObject) error {
 			return bad()
 		}
 	}
-	if len(o.Blocks) > 32 || len(o.Sources) > 24 || o.Page < 0 || o.Page > 100000 || len(o.DocumentID) > 1000 || len(o.Generation) > 100 {
+	if len(o.Blocks) > 32 || len(o.Sources) > maxStudyObjects+2 || o.Page < 0 || o.Page > 100000 || len(o.DocumentID) > 1000 || len(o.Generation) > 100 {
 		return bad()
 	}
 	for _, b := range o.Blocks {
@@ -207,11 +209,11 @@ func validStudyAnchor(a StudyAnchor) bool {
 	if len(a.InkRegion) != 0 && (a.Kind != "ink" || len(a.StrokeIDs) == 0 || !validRegion(a.InkRegion, true)) {
 		return false
 	}
-	if !validStudyID(strings.TrimPrefix(a.ID, "object-")) || len(a.WorkspaceID) > 100 || (a.ObjectID != "" && !validStudyID(a.ObjectID)) || len(a.DocumentID) > 1000 || a.Start < 0 || a.End < a.Start || a.End > 1000000 || a.TimeStartMs < 0 || a.TimeEndMs < a.TimeStartMs || a.TimeEndMs > 7*24*3600*1000 || len(a.Fingerprint) > 100 || len(a.Quote) > 8000 || len(a.StrokeIDs) > 500 || !validRegion(a.Region, a.ObjectID != "") {
+	if !validStudyID(strings.TrimPrefix(a.ID, "object-")) || len(a.WorkspaceID) > 100 || (a.ObjectID != "" && !validStudyID(a.ObjectID)) || len(a.DocumentID) > 1000 || a.Start < 0 || a.End < a.Start || a.End > 1000000 || a.TimeStartMs < 0 || a.TimeEndMs < a.TimeStartMs || a.TimeEndMs > 7*24*3600*1000 || len(a.Fingerprint) > 100 || len(a.Quote) > 8000 || len(a.StrokeIDs) > maxStudyStrokes || !validRegion(a.Region, a.ObjectID != "") {
 		return false
 	}
 	switch a.Kind {
-	case "pdf", "text", "image", "video", "ink", "note", "explanation", "knowledge", "practice":
+	case "pdf", "text", "image", "video", "ink", "note", "explanation", "knowledge", "practice", "conversation":
 	default:
 		return false
 	}
@@ -241,16 +243,19 @@ func studySlice(text string, start, end int) (string, error) {
 // StudyContext resolves only explicitly reviewed, visible identifiers against one saved revision.
 func (l *Library) StudyContext(ctx context.Context, id string, q StudyContextRequest) (StudyContext, error) {
 	out := StudyContext{WorkspaceID: id, Sources: []StudyContextSource{}, EditableIDs: []string{}, ObjectIDs: []string{}}
-	if len(q.Selections) > 12 || len(q.ObjectPages) > 12 || len(q.VideoRanges) > 12 || len(q.Objects) > 12 || len(q.Selection.StrokeIDs) > 500 || q.VideoMs < 0 || q.VideoMs > 7*24*3600*1000 {
+	if len(q.Selections) > maxStudyObjects || len(q.ObjectPages) > maxStudyObjects || len(q.VideoRanges) > maxStudyObjects || len(q.Objects) > maxStudyObjects || len(q.Selection.StrokeIDs) > maxStudyStrokes || q.VideoMs < 0 || q.VideoMs > 7*24*3600*1000 {
 		return out, ErrStudyLimit
 	}
-	if len(q.ObjectVideoMs) > 12 {
+	if len(q.ObjectVideoMs) > maxStudyObjects {
 		return out, ErrStudyLimit
 	}
 	for _, ms := range q.ObjectVideoMs {
 		if ms < 0 || ms > 7*24*3600*1000 {
 			return out, ErrStudyInvalid
 		}
+	}
+	if q.TextOffset < 0 || (q.TextOffset > 0 && len(q.Objects) != 1) {
+		return out, ErrStudyInvalid
 	}
 	if InNotebook(ctx, id) && q.IncludeVideo {
 		return out, ErrStudyInvalid
@@ -271,6 +276,9 @@ func (l *Library) StudyContext(ctx context.Context, id string, q StudyContextReq
 	}
 	chosen := map[string]bool{}
 	for _, v := range q.Objects {
+		if chosen[v] {
+			return out, ErrStudyInvalid
+		}
 		chosen[v] = true
 	}
 	objects := map[string]StudyObject{}
@@ -286,7 +294,7 @@ func (l *Library) StudyContext(ctx context.Context, id string, q StudyContextReq
 		}
 	}
 	budget := 24000
-	for _, oid := range q.Objects {
+	for i, oid := range q.Objects {
 		o, ok := objects[oid]
 		if !ok || !visible[o.Layer] {
 			return out, ErrStudyInvalid
@@ -304,6 +312,23 @@ func (l *Library) StudyContext(ctx context.Context, id string, q StudyContextReq
 				return out, ErrStudyInvalid
 			}
 			o.Text, o.Title = note.Body, note.Title
+		}
+		if o.Type == "conversation" {
+			// Only a visible on-canvas aside supplies its displayed answer.
+			if o.Generation != "selection-aside" && o.Generation != "markdown-aside" {
+				return out, ErrStudyInvalid
+			}
+			thread, err := l.StudyConversation(ctx, id, o.ConversationID, nil)
+			if err != nil {
+				return out, err
+			}
+			for i := len(thread.Turns) - 1; i >= 0; i-- {
+				turn := thread.Turns[i]
+				if turn.State == "done" {
+					o.Text = strings.TrimSpace(turn.Question + "\n" + turn.Answer)
+					break
+				}
+			}
 		}
 		out.ObjectIDs = append(out.ObjectIDs, oid)
 		if o.Generation != "" && editable[o.Layer] {
@@ -394,20 +419,25 @@ func (l *Library) StudyContext(ctx context.Context, id string, q StudyContextReq
 			}
 		}
 		units := utf16.Encode([]rune(text))
-		if len(units) > budget {
-			limit := budget
-			if limit > 0 && units[limit-1] >= 0xd800 && units[limit-1] <= 0xdbff {
-				limit--
-			}
-			text = string(utf16.Decode(units[:limit]))
+		// Reserve preview space for later cards. Each can be read independently
+		// at this revision, including past the first preview window.
+		start := q.TextOffset
+		if start > len(units) || (start < len(units) && units[start] >= 0xdc00 && units[start] <= 0xdfff) {
+			return out, ErrStudyInvalid
 		}
-		budget -= len(utf16.Encode([]rune(text)))
-		if budget < 0 {
-			budget = 0
+		end := min(len(units), start+budget/(len(q.Objects)-i))
+		if end > start && end < len(units) && units[end-1] >= 0xd800 && units[end-1] <= 0xdbff {
+			end--
+		}
+		next := 0
+		if end < len(units) {
+			next = end
 		}
 		if anchor.End == 0 {
-			anchor.End = len(utf16.Encode([]rune(text)))
+			anchor.End = len(units)
 		}
+		text = string(utf16.Decode(units[start:end]))
+		budget -= end - start
 		anchor.Quote = text
 		if len([]rune(anchor.Quote)) > 1500 {
 			anchor.Quote = string([]rune(anchor.Quote)[:1500])
@@ -459,7 +489,7 @@ func (l *Library) StudyContext(ctx context.Context, id string, q StudyContextReq
 				anchor.Fingerprint = clip.Fingerprint
 			}
 		}
-		out.Sources = append(out.Sources, StudyContextSource{ID: anchor.ID, Label: o.Title, Kind: o.Type, Availability: availability, Text: text, ImagePath: image, Anchor: anchor})
+		out.Sources = append(out.Sources, StudyContextSource{NextTextOffset: next, ID: anchor.ID, Label: o.Title, Kind: o.Type, Availability: availability, Text: text, ImagePath: image, Anchor: anchor})
 	}
 	if len(q.Selection.StrokeIDs) > 0 {
 		wanted := map[string]bool{}

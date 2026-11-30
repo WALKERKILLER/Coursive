@@ -34,16 +34,14 @@ void main() {
     PointerDeviceKind.stylus,
   ]) {
     testWidgets(
-      '$kind adjusts all four edges without moving or scaling content',
+      '$kind resizes a partially selected card using its snapped corner',
       (t) async {
         final api = SelectionApi(
           (document()..strokes = [stroke('ink', y: 470)]).json(),
         );
         final key = await fixture.open(t, api);
         final ink = jsonEncode(key.currentState!.document!.json()['strokes']);
-        final original = jsonEncode(
-          key.currentState!.document!.json()['cards'],
-        );
+        final before = key.currentState!.document!.cards.first.rect;
         await t.tap(find.byKey(const ValueKey('study-tool-region')));
         await t.pumpAndSettle();
         await t.tap(find.byTooltip('矩形框选'));
@@ -52,38 +50,18 @@ void main() {
         await t.pump(
           const Duration(seconds: 1),
         ); // Palm rejection after pen lift.
-        await drag(
-          t,
-          const Offset(215, 320),
-          const Offset(210, 320),
-          kind: kind,
-        );
-        await drag(
-          t,
-          const Offset(287, 250),
-          const Offset(287, 245),
-          kind: kind,
-        );
-        await drag(
-          t,
-          const Offset(360, 320),
-          const Offset(365, 320),
-          kind: kind,
-        );
-        await drag(
-          t,
-          const Offset(287, 390),
-          const Offset(287, 395),
-          kind: kind,
-        );
-        expect(
-          jsonEncode(key.currentState!.document!.json()['cards']),
-          original,
-        );
+        final corner = find.byKey(const ValueKey('study-resize-handle-2'));
+        final g = await t.startGesture(t.getCenter(corner), kind: kind);
+        await g.moveBy(const Offset(48, 40));
+        await g.up();
+        await t.pumpAndSettle();
+        final card = key.currentState!.document!.cards.first;
+        expect(card.rect.topLeft, before.topLeft);
+        expect(card.rect.width, greaterThan(before.width));
         expect(jsonEncode(key.currentState!.document!.json()['strokes']), ink);
         await t.tap(find.byKey(const ValueKey('study-snapshot-attach')));
         await settleAsync(t);
-        expect(api.metadata.single['bounds'], [210.0, 245.0, 155.0, 150.0]);
+        expect(api.metadata.single['bounds'], [card.rect.left, card.rect.top, card.rect.width, card.rect.height]);
         await t.pumpWidget(const SizedBox());
         await t.pumpAndSettle();
       },

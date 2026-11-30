@@ -285,6 +285,9 @@ func (l *Library) StudyCanvas(ctx context.Context, id string) (StudyDocument, er
 	return readStudy(r, dir)
 }
 
+const maxStudyObjects = 2000
+const maxStudyStrokes = 30000
+
 const studyPositionLockFormat = 8
 const deskDecisionFormat = 9
 
@@ -301,7 +304,7 @@ func validateStudy(d StudyDocument, root *os.Root, dir string, standalone bool) 
 	if (d.Version < 1 || d.Version > deskDecisionFormat) || d.Revision < 0 {
 		return invalid("版本")
 	}
-	if len(d.Layers) < 1 || len(d.Layers) > 32 || len(d.Objects) > 2000 || len(d.Strokes) > 30000 {
+	if len(d.Layers) < 1 || len(d.Layers) > 32 || len(d.Objects) > maxStudyObjects || len(d.Strokes) > maxStudyStrokes {
 		return ErrStudyLimit
 	}
 	layers := map[string]bool{}
@@ -414,7 +417,7 @@ func validateStudy(d StudyDocument, root *os.Root, dir string, standalone bool) 
 	if len(d.PluginObjects) > 0 && d.Version < 5 {
 		return invalid("插件对象需要画布版本 5")
 	}
-	if len(d.Objects)+len(d.PluginObjects) > 2000 {
+	if len(d.Objects)+len(d.PluginObjects) > maxStudyObjects {
 		return ErrStudyLimit
 	}
 	for _, o := range d.PluginObjects {

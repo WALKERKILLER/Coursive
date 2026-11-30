@@ -10,8 +10,8 @@ import (
 )
 
 func (s *Server) studyAttachmentUpload(w http.ResponseWriter, r *http.Request) (any, error) {
-	r.Body = http.MaxBytesReader(w, r.Body, library.StudyAttachmentLimit+(128<<10))
-	if e := r.ParseMultipartForm(library.StudyAttachmentLimit + (128 << 10)); e != nil {
+	r.Body = http.MaxBytesReader(w, r.Body, library.StudyAttachmentLimit+library.StudySelectionMetadataLimit+(128<<10))
+	if e := r.ParseMultipartForm(library.StudyAttachmentLimit + library.StudySelectionMetadataLimit + (128 << 10)); e != nil {
 		return nil, badRequest("截图必须为不超过3MiB的PNG，请缩小选区")
 	}
 	if r.MultipartForm != nil {

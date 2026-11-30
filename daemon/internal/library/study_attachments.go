@@ -12,6 +12,7 @@ import (
 )
 
 const StudyAttachmentLimit = 3 << 20
+const StudySelectionMetadataLimit = 2 << 20
 
 // Selection is frozen before the sidebar changes the canvas viewport. Sources
 // describe provenance, never authority to read arbitrary files.
@@ -87,7 +88,7 @@ func (l *Library) SaveStudyAttachment(ctx context.Context, lecture string, r io.
 	if _, e = png.Decode(bytes.NewReader(b)); e != nil {
 		return a, ErrStudyInvalid
 	}
-	if len(selection.Bounds) != 4 || selection.Bounds[2] <= 0 || selection.Bounds[3] <= 0 || len(selection.Polygon) > 4096 || len(selection.Sources) > 24 {
+	if len(selection.Bounds) != 4 || selection.Bounds[2] <= 0 || selection.Bounds[3] <= 0 || len(selection.Polygon) > 4096 || len(selection.Sources) > maxStudyObjects+2 {
 		return a, ErrStudyInvalid
 	}
 	for _, p := range selection.Polygon {
@@ -101,7 +102,7 @@ func (l *Library) SaveStudyAttachment(ctx context.Context, lecture string, r io.
 		}
 	}
 	meta, _ := json.Marshal(selection)
-	if len(meta) > 64<<10 {
+	if len(meta) > StudySelectionMetadataLimit {
 		return a, ErrStudyLimit
 	}
 	l.studyMu.Lock()

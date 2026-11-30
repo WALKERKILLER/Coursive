@@ -201,6 +201,54 @@ void main() {
     },
   );
 
+  testWidgets('a concave open lasso binds thirteen cards and anchored ink but skips its cutout', (t) async {
+    final board = document()..cards.clear();
+    for (var i = 0; i < 13; i++) {
+      board.cards.add(StudyCard(id: 'card-$i', type: 'text', layer: 'main',
+          rect: Rect.fromLTWH(230 + i * 24, 250, 148, 80), title: 'Card $i', text: 'Content $i'));
+    }
+    board.cards.add(StudyCard(id: 'cutout', type: 'text', layer: 'main',
+        rect: const Rect.fromLTWH(430, 440, 148, 80), text: 'Outside the lasso'));
+    board.strokes.add(StudyStroke(id: 'anchored', layer: 'main', anchor: 'card-0',
+        width: 3, color: 0xff222222, points: const [
+          InkPoint(Offset(245, 285), 1), InkPoint(Offset(275, 285), 1)]));
+    final api = SelectionApi(board.json());
+    await fixture.open(t, api);
+    await selectPolygon(t, const [Offset(200, 210), Offset(760, 210),
+      Offset(760, 370), Offset(395, 370), Offset(395, 590), Offset(200, 590)]);
+    expect(find.byKey(const ValueKey('study-rotation-handle')), findsNothing);
+    await t.tap(find.text('问 AI').last);
+    await t.pumpAndSettle();
+    await t.enterText(find.byKey(const ValueKey('study-quick-question')), 'Read card 13');
+    await allowImages(t);
+    await send(t, api);
+    final ids = [for (var i = 0; i < 13; i++) 'card-$i'];
+    final query = api.request!['selection'];
+    expect(query['objects'], ids);
+    expect(query['selection']['stroke_ids'], ['anchored']);
+    final snapshot = api.metadata.single;
+    expect(snapshot['bounds'], [200, 210, 560, 380]);
+    expect((snapshot['sources'] as List).map((s) => s['object_id']).where((id) => id != ''), ids);
+    expect((api.conversations.values.single['query'] as Map)['objects'], ids);
+    await fixture.close(t);
+  });
+
+  testWidgets('grazing an image binds its whole original without a screenshot', (t) async {
+    final board = document()..cards.clear();
+    board.cards.add(StudyCard(id: 'diagram', type: 'image', layer: 'main',
+        rect: const Rect.fromLTWH(390, 310, 210, 200), title: 'Diagram'));
+    final api = SelectionApi(board.json());
+    await fixture.open(t, api);
+    await enclose(t, const Rect.fromLTRB(335, 255, 390, 310));
+    await send(t, api);
+    final query = api.request!['selection'];
+    expect(query['objects'], ['diagram']);
+    expect(query['selection']['region'], isNull);
+    expect(api.request!['allow_images'], isTrue);
+    expect(api.uploads, isEmpty);
+    await fixture.close(t);
+  });
+
   for (final images in [false, true]) {
     testWidgets('whole PDF card quick question sends with images=$images', (
       t,
@@ -252,7 +300,7 @@ void main() {
     });
   }
 
-  testWidgets('PDF region uses the rendered page between the two 36px bars', (
+  testWidgets('a lasso inside a PDF binds the entire current page', (
     t,
   ) async {
     final d = StudyDocument()
@@ -273,12 +321,11 @@ void main() {
     await fixture.open(t, api);
     await enclose(t, const Rect.fromLTRB(300, 300, 400, 400));
     await send(t, api);
-    final region = (api.request!['selection']['selection']['region'] as List)
-        .cast<num>();
-    expect(region[0], closeTo(30.5 / 261, 1e-6));
-    expect(region[1], closeTo(64 / 348, 1e-6));
-    expect(region[2], closeTo(100 / 261, 1e-6));
-    expect(region[3], closeTo(100 / 348, 1e-6));
+    final query = api.request!['selection'];
+    expect(query['objects'], ['page']);
+    expect(query['object_pages'], {'page': 3});
+    expect(query['selection']['object_id'], anyOf(isNull, isEmpty));
+    expect(query['selection']['region'], isNull);
     await t.pumpWidget(const SizedBox());
     await t.pumpAndSettle();
   });
@@ -405,12 +452,12 @@ void main() {
     },
   );
 
-  testWidgets('a partial material rectangle retains the drawn area', (t) async {
+  testWidgets('a partial single-card rectangle attaches the snapped card', (t) async {
     final api = SelectionApi(document().json());
     await fixture.open(t, api);
     await selectRect(t, const Offset(220, 260), const Offset(320, 360));
     await attachShot(t);
-    expect(api.metadata.single['bounds'], [220.0, 260.0, 100.0, 100.0]);
+    expect(api.metadata.single['bounds'], [200.0, 220.0, 180.0, 200.0]);
     await t.pumpWidget(const SizedBox());
     await t.pumpAndSettle();
   });

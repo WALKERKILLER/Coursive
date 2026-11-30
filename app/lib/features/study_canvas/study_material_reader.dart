@@ -161,9 +161,11 @@ extension _StudyMaterialReader on StudyCanvasState {
                     if (aside.passageNote && document!.editable(aside.layer) &&
                         _editingPassage != aside.id)
                       IconButton(tooltip: l10n.studyEditAnnotation,
+                    style: _canvasToolFeedback(context),
                           onPressed: () => _update(() => _editingPassage = aside.id),
                           icon: const Icon(Icons.edit_outlined)),
                     IconButton(tooltip: l10n.commonCollapse,
+                    style: _canvasToolFeedback(context),
                         onPressed: () => _update(_dismissReaderAside),
                         icon: Icon(wide ? Icons.chevron_right : Icons.expand_more)),
                   ]),

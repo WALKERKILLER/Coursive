@@ -449,7 +449,7 @@ void main() {
 
       expect(api.request?['visuals'], isEmpty);
       expect(api.selection?['objects'], ['pdf-page']);
-      expect(api.selection?['selection']['object_id'], 'pdf-page');
+      expect(api.selection?['selection']['object_id'], isEmpty);
       expect(api.selection?['selection']['stroke_ids'], ['s']);
       expect(
         key.currentState!.document!.cards

@@ -35,9 +35,11 @@ void main() {
       expect(current.strokes.last.page, 2);
       await key.currentState!.flush();
       final reopened = StudyDocument.fromJson(api.doc);
-      reopened.cards.single.page = 1;
+      expect(reopened.cards, hasLength(2));
+      expect(reopened.strokes.map((s) => s.anchor).toSet(), reopened.cards.map((c) => c.id).toSet());
+      for (final card in reopened.cards) { card.page = 1; }
       expect(reopened.strokes.where(reopened.strokeVisible), isEmpty);
-      reopened.cards.single.page = 2;
+      for (final card in reopened.cards) { card.page = 2; }
       expect(reopened.strokes.where(reopened.strokeVisible), hasLength(2));
       await fixture.close(t);
     },

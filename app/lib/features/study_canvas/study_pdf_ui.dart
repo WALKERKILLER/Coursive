@@ -94,6 +94,7 @@ class _PDFBodyState extends State<_PDFBody> {
             children: [
               IconButton(
                 tooltip: '上一页',
+                style: _canvasToolFeedback(context),
                 onPressed: busy || card.page <= 1
                     ? null
                     : () => page(card.page - 1),
@@ -105,6 +106,7 @@ class _PDFBodyState extends State<_PDFBody> {
               ),
               IconButton(
                 tooltip: '下一页',
+                style: _canvasToolFeedback(context),
                 onPressed: busy || card.page >= card.pageCount
                     ? null
                     : () => page(card.page + 1),

@@ -312,7 +312,7 @@ func (l *Library) StudyConversation(ctx context.Context, lecture, id string, nex
 	if e != nil || next == nil {
 		return old, e
 	}
-	if next.ID != id || (next.Version != 1 && next.Version != 2) || next.Version < old.Version || next.Revision < 0 || len(next.Draft) > 16000 || len(next.Turns) > 300 || len(next.Query.Objects) > 12 {
+	if next.ID != id || (next.Version != 1 && next.Version != 2) || next.Version < old.Version || next.Revision < 0 || len(next.Draft) > 16000 || len(next.Turns) > 300 || len(next.Query.Objects) > maxStudyObjects {
 		return old, ErrStudyInvalid
 	}
 	if next.Revision != old.Revision {

@@ -79,6 +79,7 @@ extension _StudyStage on StudyCanvasState {
     bool bind = true,
     bool pick = false,
     bool allowImages = false,
+    bool captureRegion = true,
     Offset? at,
     String? task,
     StudySnapshot? snapshot,
@@ -106,7 +107,7 @@ extension _StudyStage on StudyCanvasState {
               });
     // With 「看图」 off no screenshot is taken at all; with it on the region
     // is one immutable attachment, exactly as shown.
-    snapshot ??= bind && allowImages && _regionSelection != null
+    snapshot ??= bind && allowImages && captureRegion && _regionSelection != null
         ? await _prepareSelectionSnapshot()
         : null;
     if (snapshot?.query != null)

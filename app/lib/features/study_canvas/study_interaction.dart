@@ -113,18 +113,19 @@ extension _StudyInteraction on StudyCanvasState {
     });
   }
 
-  void _finishSelection() {
-    final d = document!, r = _marquee!;
-    if (r.width * d.zoom < 5 || r.height * d.zoom < 5) return;
+  void _finishSelection(Offset end) {
+    final d = document!, rectangle = Rect.fromPoints(_lasso.first, end);
     final polygon = _lassoRectangle
-        ? [r.topLeft, r.topRight, r.bottomRight, r.bottomLeft]
-        : List<Offset>.of(_lasso);
+        ? _rectCorners(rectangle)
+        : [..._lasso, if (_lasso.last != end) end];
     if (polygon.length < 3) return;
+    final r = _pointsBounds(polygon);
+    if (r.width * d.zoom < 5 || r.height * d.zoom < 5) return;
     _groupTransform = false;
     _setRegionSelection(r, polygon);
     _quickAsk = false;
     _quickError = null;
-    _quickImages = false;
+    _quickImages = _hasSelectedImage;
     if (_captureLasso) unawaited(_captureRegionCard());
   }
 
@@ -134,8 +135,6 @@ extension _StudyInteraction on StudyCanvasState {
     if (_selectionKinds.contains(StudySelectionKind.ink))
       _detail.strokeIds.addAll(d.strokesInPolygon(polygon));
     _selection.clear();
-    // A loop on a document selects ink/visual context. It only moves the entire
-    // document if the loop encloses the card, avoiding accidental PDF movement.
     final loop = Path()..addPolygon(polygon, true);
     for (final c in d.cards.where(
       (c) =>
@@ -143,32 +142,12 @@ extension _StudyInteraction on StudyCanvasState {
           d.visible(c.layer) &&
           _selectionKinds.contains(studyCardSelectionKind(c)),
     )) {
-      final frame = c.visualBounds;
-      if (frame.left < r.left ||
-          frame.top < r.top ||
-          frame.right > r.right ||
-          frame.bottom > r.bottom)
-        continue;
-      // A free lasso's bounding rectangle is not its enclosed area.
-      final outside = Path.combine(
-        PathOperation.difference,
-        Path()..addPolygon(c.corners, true),
-        loop,
-      );
-      if (outside.getBounds().isEmpty) _selection.add(c.id);
-    }
-    if (keepCrop || _captureLasso) {
-      if (keepCrop) _selection.clear();
-      _setSelectionCrop(r, polygon);
-      _cropOnly = true;
-      return;
+      if (c.touchesLasso(polygon, loop, r)) _selection.add(c.id);
     }
     _setSelectionCrop(r, polygon);
-    // Attached ink already travels with its parent card.
-    if (_selection.isNotEmpty && _detail.strokeIds.isNotEmpty) {
-      for (final stroke in d.strokes) {
-        if (_selection.contains(stroke.anchor)) _detail.strokeIds.remove(stroke.id);
-      }
+    if (keepCrop || _captureLasso) {
+      _cropOnly = true;
+      return;
     }
     if (_selection.length == 1 && _detail.strokeIds.isEmpty) {
       _detail.clear();
@@ -180,38 +159,16 @@ extension _StudyInteraction on StudyCanvasState {
       return;
     }
     _cropOnly = _selection.isEmpty && _detail.strokeIds.isEmpty;
-    if (_cropOnly && _detail.objectId == null) _clearSelection();
+    if (_cropOnly) _clearSelection();
   }
 
   // Keep the attachment and its handles on the same area, even if the lasso
   // intersects only part of a stroke or document.
   void _setSelectionCrop(Rect region, List<Offset> polygon) {
-    final d = document!;
     _selectionPolygon = List<Offset>.of(polygon);
     _regionSelection = region;
     _selectionBounds = region;
-    final anchored = d.cards
-        .where(
-          (c) =>
-              c.onCanvas && c.type != 'conversation' &&
-              _selectionKinds.contains(studyCardSelectionKind(c)) &&
-              d.visible(c.layer) &&
-              _sourceBounds(c).overlaps(region) &&
-              !Path.combine(PathOperation.intersect,
-                  Path()..addRect(_sourceBounds(c)), Path()..addPolygon(polygon, true))
-                  .getBounds().isEmpty,
-        )
-        .lastOrNull;
-    _detail.objectId = null;
-    if (anchored != null && _selection.isEmpty) {
-      _detail.objectId = anchored.id;
-      _detail.region = _normalizeRegion(
-        region.intersect(_sourceBounds(anchored)),
-        _sourceBounds(anchored),
-      );
-    } else {
-      _detail.region = region;
-    }
+    _detail.region = region;
     // A resized region is a different picture.
     _quickSnapshot = null;
     _selectionReady = true;
@@ -386,12 +343,17 @@ extension _StudyInteraction on StudyCanvasState {
     _cursor.value++;
   });
 
+  bool get _hasSelectedImage => document!.cards.any((card) =>
+      _selection.contains(card.id) &&
+      (card.type == 'image' ||
+          (const {'pdf', 'pdfdoc'}.contains(card.type) && card.text.trim().isEmpty)));
+
   /// What the selection binds, one entry per source, as the composer names it.
   List<_Bound> _boundSources() {
     final d = document!;
     return [
       for (final c in d.cards)
-        if (c.type != 'conversation' &&
+        if (c.onCanvas &&
             d.visible(c.layer) &&
             (_selection.contains(c.id) || _detail.objectId == c.id))
           _Bound(
@@ -432,7 +394,7 @@ extension _StudyInteraction on StudyCanvasState {
   /// words at least half inside it, as `studyRegionSpan` does. Null when
   /// only a run can tell (a transcript).
   bool? _readable(StudyCard c, Rect? region) {
-    if (c.type == 'lecture' || c.type == 'video') return null;
+    if (c.type == 'lecture' || c.type == 'video' || c.type == 'conversation') return null;
     if (region == null) {
       return const {'image', 'pdf'}.contains(c.type)
           ? false
@@ -461,9 +423,13 @@ extension _StudyInteraction on StudyCanvasState {
         ..region = _regionSelection;
     }
     _selection.remove(id);
+    _quickSnapshot = null;
   });
 
-  void _bindCard(String id) => _update(() => _selection.add(id));
+  void _bindCard(String id) => _update(() {
+    _selection.add(id);
+    _quickSnapshot = null;
+  });
 
   Future<void> _setQuickVision(bool on) async {
     _update(() {
@@ -622,7 +588,7 @@ extension _StudyInteraction on StudyCanvasState {
               ? null
               : () => unawaited(_captureRegionCard()),
         ),
-      if (region && ((!duplicate && !ink) || _linkStart != null))
+      if ((region && !duplicate && !ink) || (_selectionReady && _linkStart != null))
         _BarAction(
           icon: _linkStart == null
               ? Icons.link_rounded
@@ -756,7 +722,7 @@ extension _StudyInteraction on StudyCanvasState {
         d.cards
             .where(
               (c) =>
-                  c.type != 'conversation' &&
+                  c.onCanvas &&
                   d.visible(c.layer) &&
                   !_selection.contains(c.id) &&
                   _detail.objectId != c.id,
@@ -783,44 +749,50 @@ extension _StudyInteraction on StudyCanvasState {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Wrap(
-              spacing: Space.xs,
-              runSpacing: Space.xs,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                for (final b in bound)
-                  _BoundChip(
-                    bound: b,
-                    onRemove: _quickSending ? null : () => _unbind(b.id),
-                  ),
-                if (more.isNotEmpty)
-                  MenuAnchor(
-                    menuChildren: [
-                      for (final c in more.take(12))
-                        MenuItemButton(
-                          onPressed: () => _bindCard(c.id),
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 240),
-                            child: Text(
-                              c.title.isNotEmpty
-                                  ? c.title
-                                  : l10n.studyBoundCard,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+            ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: math.min(160, _viewport.height / 4)),
+              child: SingleChildScrollView(
+                child: Wrap(
+                  spacing: Space.xs,
+                  runSpacing: Space.xs,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    for (final b in bound)
+                      _BoundChip(
+                        bound: b,
+                        onRemove: _quickSending ? null : () => _unbind(b.id),
+                      ),
+                    if (more.isNotEmpty)
+                      MenuAnchor(
+                        menuChildren: [
+                          for (final c in more.take(12))
+                            MenuItemButton(
+                              onPressed: () => _bindCard(c.id),
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(maxWidth: 240),
+                                child: Text(
+                                  c.title.isNotEmpty
+                                      ? c.title
+                                      : l10n.studyBoundCard,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
                             ),
-                          ),
+                        ],
+                        builder: (context, menu, _) => IconButton(
+                          tooltip: l10n.studyBindMore,
+                          style: _canvasToolFeedback(context),
+                          visualDensity: VisualDensity.compact,
+                          onPressed: _quickSending
+                              ? null
+                              : () => menu.isOpen ? menu.close() : menu.open(),
+                          icon: const Icon(Icons.add_rounded, size: 18),
                         ),
-                    ],
-                    builder: (context, menu, _) => IconButton(
-                      tooltip: l10n.studyBindMore,
-                      visualDensity: VisualDensity.compact,
-                      onPressed: _quickSending
-                          ? null
-                          : () => menu.isOpen ? menu.close() : menu.open(),
-                      icon: const Icon(Icons.add_rounded, size: 18),
-                    ),
-                  ),
-              ],
+                      ),
+                  ],
+                ),
+              ),
             ),
             Row(
               crossAxisAlignment: CrossAxisAlignment.end,
@@ -937,6 +909,7 @@ extension _StudyInteraction on StudyCanvasState {
                 ),
                 PopupMenuButton<_QuickStudyAction>(
                   key: const ValueKey('study-quick-create'),
+                  style: _actionBarButtonStyle(context),
                   enabled: !_quickSending,
                   onSelected: (action) => _sendQuickQuestion(action: action),
                   itemBuilder: (_) => [
@@ -949,9 +922,10 @@ extension _StudyInteraction on StudyCanvasState {
                       child: Text(l10n.outlineQuick),
                     ),
                   ],
-                  child: Padding(
+                  icon: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: Space.sm),
                     child: Row(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(l10n.studyQuickCreate, style: tt.labelLarge),
                         const Icon(Icons.arrow_drop_down_rounded, size: 18),
@@ -1060,6 +1034,7 @@ class _BoundChip extends StatelessWidget {
             dimension: 30,
             child: IconButton(
               tooltip: l10n.studyBoundRemove,
+              style: _canvasToolFeedback(context),
               padding: EdgeInsets.zero,
               iconSize: 14,
               onPressed: onRemove,
@@ -1072,34 +1047,11 @@ class _BoundChip extends StatelessWidget {
   }
 }
 
-ButtonStyle _actionBarButtonStyle(BuildContext context, {Color? color}) {
-  final colors = Theme.of(context).colorScheme;
-  final normal = color ?? colors.onSurface;
-  final active = color == null
-      ? colors.primary
-      : Color.lerp(color, colors.onSurface, .24)!;
-  final foreground = WidgetStateProperty.resolveWith<Color>((states) {
-    if (states.contains(WidgetState.disabled)) {
-      return normal.withValues(alpha: .38);
-    }
-    if (states.contains(WidgetState.pressed)) {
-      return active.withValues(alpha: .72);
-    }
-    if (states.contains(WidgetState.hovered) ||
-        states.contains(WidgetState.focused)) {
-      return active;
-    }
-    return normal;
-  });
-  return ButtonStyle(
-    foregroundColor: foreground,
-    iconColor: foreground,
-    overlayColor: const WidgetStatePropertyAll(Colors.transparent),
-    splashFactory: NoSplash.splashFactory,
-    minimumSize: const WidgetStatePropertyAll(Size.zero),
-    padding: const WidgetStatePropertyAll(EdgeInsets.zero),
-  );
-}
+ButtonStyle _actionBarButtonStyle(BuildContext context, {Color? color}) =>
+    _canvasToolFeedback(context, color: color, alert: color != null).copyWith(
+      minimumSize: const WidgetStatePropertyAll(Size.zero),
+      padding: const WidgetStatePropertyAll(EdgeInsets.zero),
+    );
 
 /// One action in the floating selection bar.
 class _BarAction extends StatelessWidget {
@@ -1121,7 +1073,9 @@ class _BarAction extends StatelessWidget {
     message: tooltip,
     child: TextButton(
       onPressed: onPressed,
-      style: _actionBarButtonStyle(context, color: color),
+      style: _actionBarButtonStyle(context, color: color).copyWith(
+        textStyle: WidgetStatePropertyAll(Theme.of(context).textTheme.labelSmall),
+      ),
       child: Center(
         child: FittedBox(
           fit: BoxFit.scaleDown,
@@ -1131,7 +1085,7 @@ class _BarAction extends StatelessWidget {
               Icon(icon, size: 16),
               if (label != null) ...[
                 const SizedBox(width: 3),
-                Text(label!, style: Theme.of(context).textTheme.labelSmall),
+                Text(label!),
               ],
             ],
           ),

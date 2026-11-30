@@ -1738,8 +1738,13 @@ class StudyCanvasState extends State<StudyCanvas>
       _marquee = _lassoRectangle
           ? Rect.fromPoints(_start!, p)
           : _marquee!.expandToInclude(Rect.fromPoints(p, p));
-      if (_lasso.length < 2048 && (_lasso.last - p).distance > 2 / d.zoom)
+      if (!_lassoRectangle && (_lasso.last - p).distance > 2 / d.zoom) {
+        if (_lasso.length >= 2048) {
+          final reduced = [for (var i = 0; i < _lasso.length; i += 2) _lasso[i]];
+          _lasso..clear()..addAll(reduced);
+        }
         _lasso.add(p);
+      }
       _cursor.value++;
     }
   }
@@ -1875,7 +1880,7 @@ class StudyCanvasState extends State<StudyCanvas>
       if (_tool == StudyTool.region &&
           _marquee != null &&
           e is! PointerCancelEvent) {
-        _finishSelection();
+        _finishSelection(_world(e.localPosition));
       }
       if (_selectionHandle != null) {
         final cancelled = e is PointerCancelEvent;
@@ -2281,7 +2286,9 @@ class StudyCanvasState extends State<StudyCanvas>
         _selectionBounds != null &&
         _tool == StudyTool.region) {
       _update(() => _quickAsk = true);
-      if (_quickImages) await _previewQuickVision();
+      if (_quickImages && (!_hasSelectedImage || _detail.strokeIds.isNotEmpty)) {
+        await _previewQuickVision();
+      }
     } else {
       await _openConversation();
     }
@@ -2313,6 +2320,7 @@ class StudyCanvasState extends State<StudyCanvas>
         task: action == _QuickStudyAction.outline ? 'propose_outline' : null,
         selectionBounds: action == null ? _regionSelection : null,
         allowImages: _quickImages,
+        captureRegion: !_hasSelectedImage || _detail.strokeIds.isNotEmpty,
         snapshot: _quickImages ? _quickSnapshot : null,
       );
       if (!mounted) return;
@@ -2986,6 +2994,7 @@ class StudyCanvasState extends State<StudyCanvas>
                     children: [
                       IconButton(
                         tooltip: l10n.studyZoomOut,
+                        style: _canvasToolFeedback(context),
                         visualDensity: VisualDensity.compact,
                         onPressed: () => _zoomBy(1 / 1.2),
                         icon: const Icon(Icons.remove_rounded, size: 18),
@@ -3008,12 +3017,14 @@ class StudyCanvasState extends State<StudyCanvas>
                       ),
                       IconButton(
                         tooltip: l10n.studyZoomIn,
+                        style: _canvasToolFeedback(context),
                         visualDensity: VisualDensity.compact,
                         onPressed: () => _zoomBy(1.2),
                         icon: const Icon(Icons.add_rounded, size: 18),
                       ),
                       IconButton(
                         tooltip: l10n.studyFit,
+                        style: _canvasToolFeedback(context),
                         visualDensity: VisualDensity.compact,
                         onPressed: _fit,
                         icon: const Icon(Icons.fit_screen_outlined, size: 18),
@@ -3226,7 +3237,7 @@ class StudyCanvasState extends State<StudyCanvas>
         visualDensity: VisualDensity.compact,
         constraints: const BoxConstraints.tightFor(width: 32, height: 32),
         padding: EdgeInsets.zero,
-        color: cs.onSurfaceVariant,
+        style: _canvasToolFeedback(context, color: cs.onSurfaceVariant),
         icon: Icon(icon),
       );
       return c.passageLinked
@@ -3401,6 +3412,7 @@ class StudyCanvasState extends State<StudyCanvas>
                         if (_inlinePDF && c.type == 'pdfdoc')
                           PopupMenuButton<String>(
                             tooltip: l10n.pdfCardView,
+                            style: _canvasToolFeedback(context),
                             iconSize: 17,
                             icon: const Icon(Icons.view_carousel_outlined),
                             enabled: !_importing,

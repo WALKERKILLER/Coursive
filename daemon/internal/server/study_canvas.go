@@ -99,7 +99,7 @@ func (s *Server) studyCanvasImport(w http.ResponseWriter, r *http.Request) (any,
 
 func (s *Server) studyCanvasContext(w http.ResponseWriter, r *http.Request) (any, error) {
 	var q library.StudyContextRequest
-	if e := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10)).Decode(&q); e != nil {
+	if e := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<20)).Decode(&q); e != nil {
 		return nil, badRequest("画布上下文请求无效")
 	}
 	out, e := s.Lib.StudyContext(r.Context(), r.PathValue("id"), q)

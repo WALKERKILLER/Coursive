@@ -390,3 +390,54 @@ test('a linked recording remains clickable when the model cites only a chapter',
  assert.deepEqual(answer.evidence,[timed,chapter]);
  assert.equal(playbackLinks([],issued),'');
 });
+
+test('the thirteenth selected card can be read past the preview and cited', async () => {
+ const ids=Array.from({length:27},(_,i)=>`card-${i+1}`);
+ const sources=ids.map(id=>({id:`object-${id}`,label:id,kind:'text',availability:'text',
+  text:'preview',next_text_offset:7,anchor:{id:`object-${id}`,object_id:id,kind:'text',start:0,end:24022,fingerprint:id}}));
+ const selected={workspace_id:'L',revision:7,object_ids:ids,sources};
+ let round=0;
+ const runner=new CanvasRunner({currentModel:async()=>({id:'fixture'}),runtime:{completeSimple:async(_model,input)=>{
+  if(++round===1)return message([tool('list','get_canvas_context')]);
+  if(round===2){
+   const list=JSON.parse(input.messages.at(-1).content[0].text);
+   assert.deepEqual(list.sources.map(s=>s.label),ids);
+   return message([tool('read','read_document_selection',{source_id:'object-card-13',offset:24000})]);
+  }
+  const {passages}=JSON.parse(input.messages.at(-1).content[0].text);
+  assert.equal(passages[0].text,'第十三张卡的结尾');
+  return message([{type:'text',text:`结尾已经读到。 [[e:${passages[0].evidence_id}]]`}],'stop');
+ }}},{call:async(_method,_path,q)=>{
+  if(q.objects.length>1)return selected;
+  assert.deepEqual(q.objects,['card-13']);
+  assert.equal(q.revision,7);
+  assert.equal(q.text_offset,24000);
+  return {...selected,sources:[{...sources[12],text:'第十三张卡的结尾',next_text_offset:0}]};
+ }});
+ const start=await runner.start({lecture_id:'L',question:'第十三张卡的结尾写了什么？',selection:{objects:ids,revision:7}});
+ const result=await settled(runner,start.id);
+ assert.equal(result.state,'done',result.error);
+ assert.equal(result.evidence[0].anchor.object_id,'card-13');
+ assert.equal(result.evidence[0].anchor.start,24000);
+});
+
+test('whole-card image permission resolves the selected original and excludes cropped regions', async () => {
+ const whole={id:'object-image',kind:'image',image_path:'courses/L/original.png',label:'diagram',anchor:{id:'object-image',object_id:'image',kind:'image'}};
+ const crop={...whole,id:'object-crop',anchor:{...whole.anchor,id:'object-crop',object_id:'crop',region:[0,0,.1,.1]}};
+ let calls=0;
+ const loads=[];
+ const runner=new CanvasRunner({currentModel:async()=>({id:'fixture'}),runtime:{completeSimple:async(_model,input)=>{
+  if(!calls++)return message([tool('a','inspect_canvas_region',{source_id:whole.id}),tool('b','inspect_canvas_region',{source_id:crop.id})]);
+  const results=input.messages.filter(m=>m.role==='toolResult');
+  assert.equal(JSON.parse(results[0].content[0].text).availability,'image');
+  assert.equal(JSON.parse(results[1].content[0].text).availability,'unavailable');
+  return message([{type:'text',text:'原图中心有圆。 [[e:e1]]'}],'stop');
+ }}},{call:async()=>({workspace_id:'L',revision:1,object_ids:['image','crop'],sources:[whole,crop]}),
+  loadImage:async path=>{loads.push(path);return {bytes:Buffer.from('entire image'),mimeType:'image/png'};},
+  vision:async(_pipeline,images)=>{assert.equal(images[0].img.bytes.toString(),'entire image');return {mode:'image',content:[{type:'text',text:'原图中心有圆'}]};}});
+ const start=await runner.start({lecture_id:'L',question:'图中央是什么？',selection:{revision:1,objects:['image','crop']},allow_source_images:true});
+ const result=await settled(runner,start.id);
+ assert.equal(result.state,'done',result.error);
+ assert.deepEqual(loads,['/files/courses/L/original.png']);
+ assert.equal(result.evidence[0].anchor.object_id,'image');
+});
