@@ -3,6 +3,7 @@ package lms
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -202,6 +203,86 @@ func TestStatusDetailAndErrors(t *testing.T) {
 	s.Forget("demo")
 	if len(s.Status()) != 0 {
 		t.Fatal("forget")
+	}
+}
+
+func TestStatusDoesNotCacheAnUnsyncedSource(t *testing.T) {
+	s, _ := newService(t, demo())
+	if st := s.Status(); len(st) != 1 || !st[0].SignedIn || len(st[0].Courses) != 0 {
+		t.Fatalf("signed in, before the first refresh: %+v", st)
+	}
+	s.Sources = nil
+	if st := s.Status(); len(st) != 0 {
+		t.Fatalf("status created a cached source: %+v", st)
+	}
+}
+
+func TestCourseDetailReadsTheCachedCourseWithoutEnumeratingSources(t *testing.T) {
+	s, _ := newService(t, demo())
+	if err := s.Sync(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetDone("lms:demo:a1", true, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetLink("demo", "c1", "library", false); err != nil {
+		t.Fatal(err)
+	}
+	sourceReads := 0
+	s.Sources = func() []Source {
+		sourceReads++
+		return nil
+	}
+	d, err := s.Detail("demo", "c1")
+	if err != nil || d.Course.LibraryCourse != "library" || !d.Course.Manual || d.Course.Open != 1 ||
+		d.Course.Total != 2 || len(d.Assignments) != 2 || d.Assignments[0].ID != "a2" ||
+		d.Assignments[1].ID != "a1" || !d.Assignments[1].Done || len(d.Announcements) != 1 {
+		t.Fatalf("cached detail: %+v, %v", d, err)
+	}
+	s.Forget("demo")
+	if _, err := s.Detail("demo", "c1"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("forgotten course: %v", err)
+	}
+	if sourceReads != 0 {
+		t.Fatalf("cached detail queried the source registry %d times", sourceReads)
+	}
+}
+
+func TestCourseDetailDoesNotMixConcurrentRefreshes(t *testing.T) {
+	p := demo()
+	setVersion := func(version int) {
+		label := fmt.Sprint(version)
+		p.mu.Lock()
+		defer p.mu.Unlock()
+		p.courses = []sources.LMSCourse{{ID: "c1", Title: label}}
+		p.as["c1"] = []sources.Assignment{{ID: "a1", Title: label}}
+	}
+	setVersion(0)
+	s, _ := newService(t, p)
+	ctx := context.Background()
+	if err := s.Sync(ctx); err != nil {
+		t.Fatal(err)
+	}
+	result := make(chan error, 1)
+	go func() {
+		for version := 1; version <= 30; version++ {
+			setVersion(version)
+			if err := s.Sync(ctx); err != nil {
+				result <- err
+				return
+			}
+		}
+		result <- nil
+	}()
+	for range 200 {
+		d, err := s.Detail("demo", "c1")
+		if err != nil || len(d.Assignments) != 1 || d.Course.Title != d.Assignments[0].Title {
+			t.Errorf("detail mixed refresh versions: %+v, %v", d, err)
+			break
+		}
+	}
+	if err := <-result; err != nil {
+		t.Fatal(err)
 	}
 }
 

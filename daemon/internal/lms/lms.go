@@ -381,25 +381,32 @@ func (s *Service) Status() []SourceStatus {
 	now := time.Now()
 	out := []SourceStatus{}
 	for id := range ids {
-		ps := s.platformLocked(id)
+		ps := s.st.Sources[id]
+		if ps == nil {
+			ps = &platformState{}
+		}
 		st := SourceStatus{Source: id, Title: ps.Title, Syncing: s.syncing[id], Error: s.errs[id], SyncedAt: ps.SyncedAt, Courses: []CourseView{}}
 		if src, ok := live[id]; ok {
 			st.SignedIn, st.Title = true, src.Title
 		}
 		for _, co := range ps.Courses {
-			v := CourseView{LMSCourse: co, LibraryCourse: ps.Links[co.ID].Course, Manual: ps.Links[co.ID].Manual}
-			for _, a := range ps.Assignments[co.ID] {
-				v.Total++
-				if !doneLocked(ps, id, a) && a.DueAt != nil && a.DueAt.After(now) {
-					v.Open++
-				}
-			}
-			st.Courses = append(st.Courses, v)
+			st.Courses = append(st.Courses, courseViewLocked(id, ps, co, now))
 		}
 		out = append(out, st)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Source < out[j].Source })
 	return out
+}
+
+func courseViewLocked(source string, ps *platformState, course sources.LMSCourse, now time.Time) CourseView {
+	link, assignments := ps.Links[course.ID], ps.Assignments[course.ID]
+	view := CourseView{LMSCourse: course, LibraryCourse: link.Course, Manual: link.Manual, Total: len(assignments)}
+	for _, a := range assignments {
+		if !doneLocked(ps, source, a) && a.DueAt != nil && a.DueAt.After(now) {
+			view.Open++
+		}
+	}
+	return view
 }
 
 // ---- schedule ----
@@ -643,26 +650,26 @@ type CourseDetail struct {
 
 // Detail returns a cached course, newest deadlines first.
 func (s *Service) Detail(source, course string) (CourseDetail, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.loadLocked()
+	ps := s.st.Sources[source]
+	if ps == nil {
+		return CourseDetail{}, ErrNotFound
+	}
 	var d CourseDetail
 	found := false
-	for _, st := range s.Status() {
-		if st.Source != source {
-			continue
-		}
-		for _, v := range st.Courses {
-			if v.ID == course {
-				d.Course, found = v, true
-			}
+	for _, co := range ps.Courses {
+		if co.ID == course {
+			d.Course, found = courseViewLocked(source, ps, co, time.Now()), true
+			break
 		}
 	}
 	if !found {
 		return d, ErrNotFound
 	}
 	d.Source = source
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	ps := s.st.Sources[source]
-	d.Assignments = []AssignmentView{}
+	d.Assignments = make([]AssignmentView, 0, len(ps.Assignments[course]))
 	for _, a := range ps.Assignments[course] {
 		d.Assignments = append(d.Assignments, AssignmentView{Assignment: a, Done: doneLocked(ps, source, a)})
 	}
