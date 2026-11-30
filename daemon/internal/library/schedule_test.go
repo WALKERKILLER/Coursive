@@ -28,7 +28,7 @@ func TestScheduleCommitFailureRestoresSnapshot(t *testing.T) {
 		t.Fatal(err)
 	}
 	allowCommit := rejectMirrorCommit(t, st.DB, "DELETE ON schedule")
-	requireMirrorCommitFailure(t, l.DeleteScheduleItem(ctx, item.ID))
+	requireMirrorCommitFailure(t, l.DeleteScheduleItem(ctx, item.ID, nil))
 	after, err := os.ReadFile(file)
 	if err != nil || string(after) != string(before) || journals(t, l) != 0 {
 		t.Fatalf("failed delete changed snapshot: %q, %v", after, err)
@@ -37,7 +37,7 @@ func TestScheduleCommitFailureRestoresSnapshot(t *testing.T) {
 		t.Fatalf("failed delete changed index: %+v, %v", kept, err)
 	}
 	allowCommit()
-	if err := l.DeleteScheduleItem(ctx, item.ID); err != nil {
+	if err := l.DeleteScheduleItem(ctx, item.ID, nil); err != nil {
 		t.Fatal(err)
 	}
 	if n, err := l.Reindex(ctx); err != nil || n != 0 {

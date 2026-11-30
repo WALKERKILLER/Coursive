@@ -26,9 +26,9 @@ func (l *Library) SaveScheduleItem(ctx context.Context, item store.ScheduleItem,
 	})
 }
 
-func (l *Library) DeleteScheduleItem(ctx context.Context, id string) error {
+func (l *Library) DeleteScheduleItem(ctx context.Context, id string, before *store.ScheduleItem) error {
 	return l.changeSchedule(ctx, func(token string, publish func([]store.ScheduleItem) error) error {
-		return l.Store.DeleteScheduleItemMirrored(ctx, token, id, publish)
+		return l.Store.DeleteScheduleItemMirrored(ctx, token, id, before, publish)
 	})
 }
 

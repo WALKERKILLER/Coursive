@@ -177,9 +177,14 @@ export async function runOp(op, deps, proposal) {
 		case "sync_courses":
 			return { courses: ((await deps.api("GET", "/api/courses?sync=1")) ?? []).length };
 		case "delete_schedule": {
-			const item = (await deps.api("GET", "/api/schedule")).find((i) => i.id === op.id);
-			if (!item || item.source !== "agent" || JSON.stringify(item) !== op.base) throw bad("这条日程已修改，请重新查看");
-			return deps.api("DELETE", `/api/schedule/${enc(op.id)}`);
+			const base = typeof op.base === "string" ? JSON.parse(op.base) : op.base;
+			if (!base || base.id !== op.id || base.source !== "agent") throw bad("这条日程已修改，请重新查看", 409);
+			try {
+				return await deps.api("POST", `/api/schedule/${enc(op.id)}/confirmed-delete`, { base });
+			} catch (error) {
+				if (error.status === 404) throw bad("当前 Coursive 版本不支持这条删除指令，请更新后重试", 409);
+				throw error;
+			}
 		}
 		case "edit_schedule": {
 			const item = (await deps.api("GET", "/api/schedule")).find(row => row.id === op.id);

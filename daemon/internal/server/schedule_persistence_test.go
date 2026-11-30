@@ -188,3 +188,54 @@ INSERT INTO schedule(id,title,due_date,created_at,updated_at) SELECT printf('ite
 		t.Fatalf("duplicate changed snapshot: %v", err)
 	}
 }
+
+func TestConfirmedScheduleDeleteUsesTheCurrentDurableRow(t *testing.T) {
+	s, call := scheduleFixture(t)
+	const endpoint = "/api/schedule"
+	w := call(http.MethodPost, endpoint, `{"title":"复习","due_date":"2026-12-05","source":"agent"}`)
+	var created struct{ Item store.ScheduleItem }
+	if err := json.Unmarshal(w.Body.Bytes(), &created); w.Code != 200 || err != nil || created.Item.ID == "" {
+		t.Fatalf("POST: %d %s", w.Code, w.Body.String())
+	}
+	id := created.Item.ID
+	path := endpoint + "/" + id + "/confirmed-delete"
+	remove := func(path string, base store.ScheduleItem, want int) {
+		t.Helper()
+		body, err := json.Marshal(map[string]any{"base": base})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if w := call(http.MethodPost, path, string(body)); w.Code != want {
+			t.Fatalf("confirmed delete: got %d want %d: %s", w.Code, want, w.Body.String())
+		}
+	}
+	w = call(http.MethodPatch, endpoint+"/"+id, `{"title":"改过的复习"}`)
+	var current store.ScheduleItem
+	if err := json.Unmarshal(w.Body.Bytes(), &current); w.Code != 200 || err != nil || current.Title != "改过的复习" {
+		t.Fatalf("PATCH: %d %s", w.Code, w.Body.String())
+	}
+	file := s.Lib.Abs("schedule.json")
+	prior, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	remove(path, created.Item, http.StatusConflict)
+	if after, err := os.ReadFile(file); err != nil || string(after) != string(prior) {
+		t.Fatalf("stale deletion changed snapshot: %v", err)
+	}
+	base := current
+	base.Source = "user"
+	remove(path, base, http.StatusBadRequest)
+	remove(endpoint+"/missing/confirmed-delete", current, http.StatusBadRequest)
+	base.ID, base.Source = "lms:fixture", "agent"
+	remove(endpoint+"/lms:fixture/confirmed-delete", base, http.StatusBadRequest)
+	if w := call(http.MethodPost, path, `{"base":{"id":"`+id+`","source":"agent"}}`); w.Code != http.StatusBadRequest {
+		t.Fatalf("malformed base: %d %s", w.Code, w.Body.String())
+	}
+	current.CourseTitle = "a display value from before a course rename"
+	remove(path, current, http.StatusOK)
+	remove(path, current, http.StatusOK)
+	if rows, err := s.St.Schedule(t.Context(), store.ScheduleQuery{}); err != nil || len(rows) != 0 {
+		t.Fatalf("deleted row survived: %+v %v", rows, err)
+	}
+}

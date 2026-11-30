@@ -605,7 +605,7 @@ export function createTools(conv, pluginGroups = {}, extra = {}) {
 					return extra.act({
 						kind: "schedule", title: `删除日程「${it.title}」`, doneTitle: "日程已删除",
 						lines: [it.due_date, it.title], forceConfirm: true,
-						op: { type: "delete_schedule", id, base: JSON.stringify(it) }, said: () => `已删除「${it.title}」`,
+						op: { type: "delete_schedule", id, base: it }, said: () => `已删除「${it.title}」`,
 					});
 				}
 				if (!extra.act && it.source !== "agent") throw Error("修改原日程需要用户通过确认卡应用");

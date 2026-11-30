@@ -207,9 +207,22 @@ func (s *Store) SaveScheduleItemMirrored(ctx context.Context, token string, item
 	}, publish)
 }
 
-// DeleteScheduleItemMirrored returns sql.ErrNoRows if the item is absent.
-func (s *Store) DeleteScheduleItemMirrored(ctx context.Context, token, id string, publish func([]ScheduleItem) error) error {
+// DeleteScheduleItemMirrored verifies an assistant confirmation inside the
+// same transaction as the deletion. Manual deletion does not carry a base.
+func (s *Store) DeleteScheduleItemMirrored(ctx context.Context, token, id string, before *ScheduleItem, publish func([]ScheduleItem) error) error {
 	return s.mirrorSchedule(ctx, token, func(tx *sql.Tx) error {
+		if before != nil {
+			if before.ID != id || before.Source != "agent" {
+				return ErrScheduleChanged
+			}
+			current, err := readScheduleItem(ctx, tx, id)
+			if err != nil {
+				return err
+			}
+			if durableScheduleItem(current) != durableScheduleItem(*before) {
+				return ErrScheduleChanged
+			}
+		}
 		result, err := tx.ExecContext(ctx, `DELETE FROM schedule WHERE id=?`, id)
 		if err != nil {
 			return err
@@ -223,6 +236,11 @@ func (s *Store) DeleteScheduleItemMirrored(ctx context.Context, token, id string
 		}
 		return nil
 	}, publish)
+}
+
+func durableScheduleItem(item ScheduleItem) ScheduleItem {
+	item.CourseTitle, item.Lecture, item.URL = "", "", ""
+	return item
 }
 
 func (s *Store) mirrorSchedule(ctx context.Context, token string, change func(*sql.Tx) error, publish func([]ScheduleItem) error) error {

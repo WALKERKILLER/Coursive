@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -167,13 +168,41 @@ func (s *Server) deleteSchedule(_ http.ResponseWriter, r *http.Request) (any, er
 		s.scheduleChanged(id)
 		return ok(), nil
 	}
-	if err := s.Lib.DeleteScheduleItem(ctx, id); errors.Is(err, sql.ErrNoRows) {
+	return s.removeSchedule(ctx, id, nil)
+}
+
+func (s *Server) removeSchedule(ctx context.Context, id string, before *store.ScheduleItem) (any, error) {
+	if err := s.Lib.DeleteScheduleItem(ctx, id, before); errors.Is(err, sql.ErrNoRows) {
 		return ok(), nil
+	} else if errors.Is(err, store.ErrScheduleChanged) {
+		return nil, apiError{http.StatusConflict, err.Error()}
 	} else if err != nil {
 		return nil, err
 	}
 	s.scheduleChanged(id)
 	return ok(), nil
+}
+
+func (s *Server) deleteConfirmedSchedule(_ http.ResponseWriter, r *http.Request) (any, error) {
+	id := r.PathValue("id")
+	var in struct {
+		Base json.RawMessage `json:"base"`
+	}
+	if err := decode(r, &in); err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	var base store.ScheduleItem
+	if json.Unmarshal(in.Base, &fields) != nil || json.Unmarshal(in.Base, &base) != nil ||
+		base.ID != id || base.Source != "agent" || lms.IsItem(id) {
+		return nil, badRequest("删除日程需要有效的助手操作卡")
+	}
+	for _, field := range []string{"id", "kind", "title", "detail", "due_date", "due_time", "course_id", "lecture_id", "t_ms", "quote", "source", "done", "created_at", "updated_at"} {
+		if raw := fields[field]; raw == nil || string(raw) == "null" {
+			return nil, badRequest("删除日程需要完整的确认记录")
+		}
+	}
+	return s.removeSchedule(r.Context(), id, &base)
 }
 
 // ---- timeline ----

@@ -46,3 +46,19 @@ test("personal schedule and note edits show the change, revalidate and reverse i
 		assert.match(fresh.lines.join(" "),/无法.*撤销/);
 	} finally {globalThis.fetch=originalFetch;}
 });
+
+test("confirmed schedule removal carries the snapshot from current and stored cards", async () => {
+	const base = { id: "exam", source: "agent", title: "复习" };
+	const calls = [];
+	const deps = { api: async (...args) => { calls.push(args); return { ok: true }; } };
+	for (const snapshot of [base, JSON.stringify(base)]) {
+		const op = { type: "delete_schedule", id: base.id, base: snapshot };
+		assert.deepEqual(await runOp(op, deps), { ok: true });
+	}
+	assert.deepEqual(calls, Array.from({ length: 2 }, () => ["POST", "/api/schedule/exam/confirmed-delete", { base }]));
+	await assert.rejects(runOp({ type: "delete_schedule", id: "other", base }, deps), { status: 409 });
+	await assert.rejects(runOp({ type: "delete_schedule", id: base.id, base }, {
+		api: async () => { throw Object.assign(new Error("route missing"), { status: 404 }); },
+	}), /请更新后重试/);
+	assert.equal(calls.length, 2);
+});
