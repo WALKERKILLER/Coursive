@@ -214,10 +214,14 @@ export async function runOp(op, deps, proposal) {
 			}
 		}
 		case "edit_schedule": {
-			const item = (await deps.api("GET", "/api/schedule")).find(row => row.id === op.id);
-			if (!op.expected || !item || Object.entries(op.expected).some(([key, value]) => item[key] !== value))
-				throw bad("日程已变化或操作卡已过期，请重新查看", 409);
-			return deps.api("PATCH", `/api/schedule/${enc(op.id)}`, item.source === "lms" ? op.patch : {...op.patch, base:op.expected});
+			const base = op.expected;
+			if (!base) throw bad("日程已变化或操作卡已过期，请重新查看", 409);
+			if (base.source !== "lms") {
+				const item = (await deps.api("GET", "/api/schedule")).find(row => row.id === op.id);
+				if (!item || Object.entries(base).some(([key, value]) => item[key] !== value))
+					throw bad("日程已变化或操作卡已过期，请重新查看", 409);
+			}
+			return deps.api("PATCH", `/api/schedule/${enc(op.id)}`, { ...op.patch, base });
 		}
 		case "restore_card_position": {
 			const d = await deps.api("GET", `/api/lectures/${enc(op.lecture_id)}/study-canvas`);

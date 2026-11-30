@@ -1,12 +1,15 @@
 package server
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -28,7 +31,7 @@ func (p *lmsTestPlatform) LMSCourses(context.Context) ([]sources.LMSCourse, erro
 }
 
 func (p *lmsTestPlatform) Assignments(context.Context, string) ([]sources.Assignment, error) {
-	return p.assignments, nil
+	return slices.Clone(p.assignments), nil
 }
 
 func (p *lmsTestPlatform) Announcements(context.Context, []string, time.Time) ([]sources.Announcement, error) {
@@ -43,31 +46,32 @@ func (p *lmsTestPlatform) LMSFileAddress(context.Context, sources.File) (sources
 	return sources.Address{}, nil
 }
 
-// Marking an assignment done must be acknowledged even when the assignment is
-// not part of the due-dated schedule view. Canvas assignments without a due
-// date are visible in the platform course but not in Items(), and the local
-// override is still persisted.
-func TestPatchLMSAssignmentDoneWithoutDueDate(t *testing.T) {
-	ctx := context.Background()
+func lmsScheduleTestServer(t *testing.T, assignments []sources.Assignment) (*Server, *lmsTestPlatform) {
+	t.Helper()
 	root := t.TempDir()
 	st, err := store.Open(filepath.Join(root, "library.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer st.Close()
-	due := time.Now().Add(time.Hour)
-	platform := &lmsTestPlatform{assignments: []sources.Assignment{
-		{ID: "due", Course: "c1", Title: "Due", DueAt: &due},
-		{ID: "no-due", Course: "c1", Title: "No due"},
-	}}
-	statePath := filepath.Join(root, "lms.json")
-	svc := &lms.Service{Path: statePath, Sources: func() []lms.Source {
+	t.Cleanup(func() { st.Close() })
+	platform := &lmsTestPlatform{assignments: assignments}
+	svc := &lms.Service{Path: filepath.Join(root, "lms.json"), Sources: func() []lms.Source {
 		return []lms.Source{{ID: "demo/main", Title: "Demo", Platform: platform}}
 	}}
-	if err := svc.Sync(ctx); err != nil {
+	if err := svc.Sync(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	s := &Server{Token: "test", St: st, Bus: events.New(), LMS: svc}
+	return &Server{Token: "test", St: st, Bus: events.New(), LMS: svc}, platform
+}
+
+// Marking an assignment done must be acknowledged and persisted even when
+// the assignment is visible only in its platform course.
+func TestPatchLMSAssignmentDoneWithoutDueDate(t *testing.T) {
+	due := time.Now().Add(time.Hour)
+	s, _ := lmsScheduleTestServer(t, []sources.Assignment{
+		{ID: "due", Course: "c1", Title: "Due", DueAt: &due},
+		{ID: "no-due", Course: "c1", Title: "No due"},
+	})
 	h := s.Handler()
 	for _, id := range []string{"lms:demo/main:due", "lms:demo/main:no-due"} {
 		req := httptest.NewRequest(http.MethodPatch, "/api/schedule/"+url.PathEscape(id), strings.NewReader(`{"done":true}`))
@@ -86,11 +90,83 @@ func TestPatchLMSAssignmentDoneWithoutDueDate(t *testing.T) {
 		}
 	}
 	// The override must survive a daemon restart; the platform is not changed.
-	reloaded := &lms.Service{Path: statePath}
+	reloaded := &lms.Service{Path: s.LMS.Path}
 	for _, id := range []string{"lms:demo/main:due", "lms:demo/main:no-due"} {
 		it, err := reloaded.Item(id)
 		if err != nil || !it.Done {
 			t.Fatalf("%s: done state not persisted: %+v, %v", id, it, err)
 		}
 	}
+}
+
+func TestPatchLMSAssignmentChecksConfirmedStateBeforeWriting(t *testing.T) {
+	s, platform := lmsScheduleTestServer(t, []sources.Assignment{{ID: "work", Course: "c1", Title: "Work"}})
+	h := s.Handler()
+	id := "lms:demo/main:work"
+	send := func(method, id string, body map[string]any, want int) map[string]any {
+		t.Helper()
+		wire, err := json.Marshal(body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req := httptest.NewRequest(method, "/api/schedule/"+url.PathEscape(id), bytes.NewReader(wire))
+		req.Header.Set("Authorization", "Bearer test")
+		res := httptest.NewRecorder()
+		h.ServeHTTP(res, req)
+		if res.Code != want {
+			t.Fatalf("%s %s returned %d, want %d: %s", method, id, res.Code, want, res.Body.String())
+		}
+		var out map[string]any
+		if err := json.Unmarshal(res.Body.Bytes(), &out); err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	readState := func() []byte {
+		t.Helper()
+		b, err := os.ReadFile(s.LMS.Path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b
+	}
+	reject := func(body map[string]any, want int) {
+		t.Helper()
+		before := readState()
+		send(http.MethodPatch, id, body, want)
+		if !bytes.Equal(before, readState()) {
+			t.Fatal("rejected operation changed the persisted state")
+		}
+	}
+
+	open := send(http.MethodPatch, id, map[string]any{"done": false}, http.StatusOK)
+	applied := send(http.MethodPatch, id, map[string]any{"done": true, "base": open}, http.StatusOK)
+	if applied["done"] != true {
+		t.Fatalf("confirm did not mark assignment done: %v", applied)
+	}
+	undone := send(http.MethodPatch, id, map[string]any{"done": false, "base": applied}, http.StatusOK)
+	if undone["done"] != false {
+		t.Fatalf("undo did not restore assignment state: %v", undone)
+	}
+	reject(map[string]any{"done": false, "base": applied}, http.StatusConflict)
+
+	platform.assignments[0].Submitted = true
+	if err := s.LMS.Sync(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	reject(map[string]any{"done": true, "base": open}, http.StatusConflict)
+	current := send(http.MethodPatch, id, map[string]any{"done": false}, http.StatusOK)
+	platform.assignments[0].Title = "Renamed by provider"
+	if err := s.LMS.Sync(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	reject(map[string]any{"done": true, "base": current}, http.StatusConflict)
+	current = send(http.MethodPatch, id, map[string]any{"done": false}, http.StatusOK)
+	send(http.MethodDelete, id, nil, http.StatusOK)
+	reject(map[string]any{"done": true, "base": current}, http.StatusConflict)
+	send(http.MethodPatch, id, map[string]any{"hidden": false}, http.StatusOK)
+
+	reject(map[string]any{"done": true, "base": map[string]any{"source": "lms", "kind": "homework"}}, http.StatusBadRequest)
+	reject(map[string]any{"hidden": false, "base": current}, http.StatusBadRequest)
+	send(http.MethodPatch, "lms:demo/main:missing", map[string]any{"done": true, "base": current}, http.StatusNotFound)
 }

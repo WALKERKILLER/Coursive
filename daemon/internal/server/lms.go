@@ -77,7 +77,7 @@ func lmsErr(err error) error {
 		return nil
 	case errors.Is(err, lms.ErrNotFound):
 		return apiError{http.StatusNotFound, err.Error()}
-	case errors.Is(err, lms.ErrNoSource):
+	case errors.Is(err, lms.ErrNoSource), errors.Is(err, lms.ErrAssignmentChanged):
 		return apiError{http.StatusConflict, err.Error()}
 	}
 	return err
@@ -251,8 +251,8 @@ func (s *Server) lmsScheduleItem(ctx context.Context, id string) (store.Schedule
 	return lmsScheduleEntry(it, title), nil
 }
 
-// patchLMSItem changes only local state of an assignment: done, or
-// hidden: false to undo a delete.
+// patchLMSItem changes local completion, optionally using the confirmation
+// snapshot, or unhides an assignment.
 func (s *Server) patchLMSItem(r *http.Request, id string) (any, error) {
 	var p map[string]any
 	if err := decode(r, &p); err != nil {
@@ -260,10 +260,25 @@ func (s *Server) patchLMSItem(r *http.Request, id string) (any, error) {
 	}
 	done, isDone := p["done"].(bool)
 	hidden, isHidden := p["hidden"].(bool)
+	rawBase, hasBase := p["base"]
 	var err error
 	switch {
-	case len(p) == 1 && isDone:
-		err = s.LMS.SetDone(id, done)
+	case isDone && (len(p) == 1 || (len(p) == 2 && hasBase)):
+		var base *lms.CompletionBase
+		if hasBase {
+			snapshot, _ := rawBase.(map[string]any)
+			title, hasTitle := snapshot["title"].(string)
+			course, hasCourse := snapshot["course_id"].(string)
+			date, hasDate := snapshot["due_date"].(string)
+			at, hasTime := snapshot["due_time"].(string)
+			wasDone, hasDone := snapshot["done"].(bool)
+			if snapshot["source"] != "lms" || snapshot["kind"] != "homework" ||
+				!hasTitle || !hasCourse || !hasDate || !hasTime || !hasDone {
+				return nil, badRequest("作业确认记录无效，请重新查看")
+			}
+			base = &lms.CompletionBase{Title: title, CourseID: course, DueDate: date, DueTime: at, Done: wasDone}
+		}
+		err = s.LMS.SetDone(id, done, base)
 	case len(p) == 1 && isHidden && !hidden:
 		err = s.LMS.Unhide(id)
 	default:

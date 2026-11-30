@@ -47,6 +47,36 @@ test("personal schedule and note edits show the change, revalidate and reverse i
 	} finally {globalThis.fetch=originalFetch;}
 });
 
+test("stored learning-platform confirmation and undo use the daemon guard without a fallback", async () => {
+	const id = "lms:demo/main:work";
+	const item = { id, source: "lms", kind: "homework", title: "作业", course_id: "", due_date: "2026-12-01", due_time: "", done: false };
+	const originalFetch = globalThis.fetch;
+	globalThis.fetch = async () => Response.json([item]);
+	try {
+		const tools = createTools({}, {}, { act: async (proposal) => proposal });
+		const { forceConfirm, op, undo } = await tools.find((tool) => tool.name === "update_schedule").execute("1", { id, done: true });
+		assert.equal(forceConfirm, true);
+		const calls = [];
+		for (const saved of [op, undo]) {
+			await runOp(JSON.parse(JSON.stringify(saved)), { api: async (...args) => { calls.push(args); } });
+		}
+		const { id: _id, ...base } = item;
+		const path = `/api/schedule/${encodeURIComponent(id)}`;
+		assert.deepEqual(calls, [
+			["PATCH", path, { done: true, base }],
+			["PATCH", path, { done: false, base: { ...base, done: true } }],
+		]);
+		let attempts = 0;
+		await assert.rejects(runOp(undo, { api: async () => {
+			attempts++;
+			throw Object.assign(new Error("作业已变化，请重新查看"), { status: 409 });
+		} }), { status: 409 });
+		assert.equal(attempts, 1);
+	} finally {
+		globalThis.fetch = originalFetch;
+	}
+});
+
 test("confirmed schedule removal carries the snapshot from current and stored cards", async () => {
 	const base = { id: "exam", source: "agent", title: "复习" };
 	const calls = [];

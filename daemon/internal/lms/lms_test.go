@@ -119,10 +119,10 @@ func TestItemsDoneHide(t *testing.T) {
 	if !items[2].Done {
 		t.Fatal("submitted assignment should be done")
 	}
-	if err := s.SetDone("lms:demo:a1", true); err != nil || !s.Items()[0].Done {
+	if err := s.SetDone("lms:demo:a1", true, nil); err != nil || !s.Items()[0].Done {
 		t.Fatal("set done", err)
 	}
-	if err := s.SetDone("lms:demo:a3", false); err != nil || s.Items()[2].Done {
+	if err := s.SetDone("lms:demo:a3", false, nil); err != nil || s.Items()[2].Done {
 		t.Fatal("undo submitted", err)
 	}
 	if err := s.Hide("lms:demo:a2"); err != nil || len(s.Items()) != 2 {
@@ -131,7 +131,7 @@ func TestItemsDoneHide(t *testing.T) {
 	if err := s.Unhide("lms:demo:a2"); err != nil || len(s.Items()) != 3 {
 		t.Fatal("unhide", err)
 	}
-	if err := s.SetDone("lms:demo:missing", true); !errors.Is(err, ErrNotFound) {
+	if err := s.SetDone("lms:demo:missing", true, nil); !errors.Is(err, ErrNotFound) {
 		t.Fatal("missing", err)
 	}
 	if !IsItem("lms:demo:a1") || IsItem("todo:1") {

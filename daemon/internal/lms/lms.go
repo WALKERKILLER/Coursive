@@ -92,7 +92,8 @@ type Service struct {
 var (
 	ErrNotFound = errors.New("没有这项学习平台内容")
 	// ErrNoSource means no signed-in source offers a learning platform.
-	ErrNoSource = errors.New("没有已登录的学习平台来源")
+	ErrNoSource          = errors.New("没有已登录的学习平台来源")
+	ErrAssignmentChanged = errors.New("作业已变化，请重新查看")
 )
 
 func (s *Service) loadLocked() {
@@ -467,14 +468,28 @@ func (s *Service) findLocked(id string) (string, *platformState, string, sources
 	return "", nil, "", sources.Assignment{}, false
 }
 
-// SetDone overrides an assignment's done state locally; the platform is not changed.
-func (s *Service) SetDone(id string, done bool) error {
+// CompletionBase holds the assignment fields shown when a change was proposed.
+type CompletionBase struct {
+	Title, CourseID, DueDate, DueTime string
+	Done                              bool
+}
+
+// SetDone changes a local override. A supplied base must still match a visible
+// assignment when the override is written.
+func (s *Service) SetDone(id string, done bool, base *CompletionBase) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.loadLocked()
-	_, ps, _, a, ok := s.findLocked(id)
+	source, ps, course, a, ok := s.findLocked(id)
 	if !ok {
 		return ErrNotFound
+	}
+	if base != nil {
+		it := itemLocked(source, ps, sources.LMSCourse{ID: course}, a)
+		current := CompletionBase{Title: it.Title, CourseID: it.CourseID, DueDate: it.DueDate, DueTime: it.DueTime, Done: it.Done}
+		if ps.Hidden[id] || current != *base {
+			return ErrAssignmentChanged
+		}
 	}
 	if ps.Done == nil {
 		ps.Done = map[string]bool{}
