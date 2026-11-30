@@ -35,30 +35,17 @@ func (l *Library) SaveNoteOperation(ctx context.Context, key string, n store.Not
 	if err != nil {
 		return store.Note{}, false, err
 	}
-	l.mirrorMu.Lock()
-	defer l.mirrorMu.Unlock()
-	if err := l.recoverMirrors(ctx); err != nil {
-		return store.Note{}, false, err
-	}
-	root, err := os.OpenRoot(l.Root)
-	if err != nil {
-		return store.Note{}, false, err
-	}
-	defer root.Close()
-	matched, err := op.match(ctx, root, receipt)
-	if err != nil {
-		return store.Note{}, false, err
-	}
-	if matched {
+	replay := func(creationReceipt) (store.Note, error) {
 		saved, err := l.Store.Note(ctx, op.id)
 		if errors.Is(err, sql.ErrNoRows) {
 			err = ErrCreationUnavailable
 		}
-		return saved, false, err
+		return saved, err
 	}
-	n.ID, n.CreateOnly = op.id, true
-	saved, err := l.saveNoteLocked(ctx, root, n, &receipt)
-	return saved, err == nil, err
+	return applyCreation(ctx, l, op, receipt, replay, func(root *os.Root) (store.Note, error) {
+		n.ID, n.CreateOnly = op.id, true
+		return l.saveNoteLocked(ctx, root, n, &receipt)
+	})
 }
 
 func (l *Library) checkVacantNoteOperation(ctx context.Context, id string) error {

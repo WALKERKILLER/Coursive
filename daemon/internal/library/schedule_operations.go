@@ -45,38 +45,22 @@ func (l *Library) SaveScheduleOperation(ctx context.Context, key string, input s
 	if err != nil {
 		return ScheduleOperationResult{}, err
 	}
-	l.mirrorMu.Lock()
-	defer l.mirrorMu.Unlock()
-	if err := l.recoverMirrors(ctx); err != nil {
-		return ScheduleOperationResult{}, err
-	}
-	root, err := os.OpenRoot(l.Root)
-	if err != nil {
-		return ScheduleOperationResult{}, err
-	}
-	defer root.Close()
-	saved, err := op.read(ctx, root)
-	switch {
-	case err == nil:
-		if receipt.Request != saved.Request {
-			return ScheduleOperationResult{}, ErrStudyConflict
-		}
+	replay := func(saved creationReceipt) (ScheduleOperationResult, error) {
 		if saved.MatchedID != "" {
 			return ScheduleOperationResult{ID: saved.MatchedID, Duplicate: true}, nil
 		}
 		return ScheduleOperationResult{ID: op.id}, nil
-	case !errors.Is(err, os.ErrNotExist):
-		return ScheduleOperationResult{}, err
 	}
-	if err := l.checkVacantScheduleOperation(ctx, root, op.id); err != nil {
-		return ScheduleOperationResult{}, err
-	}
-	input.ID, input.CourseID = op.id, courseID
-	result, duplicate, err := l.createScheduleLocked(ctx, input, external, &receipt)
-	if err != nil {
-		return ScheduleOperationResult{}, err
-	}
-	return ScheduleOperationResult{ID: result.ID, Duplicate: duplicate, Created: !duplicate}, nil
+	result, published, err := applyCreation(ctx, l, op, receipt, replay, func(root *os.Root) (ScheduleOperationResult, error) {
+		if err := l.checkVacantScheduleOperation(ctx, root, op.id); err != nil {
+			return ScheduleOperationResult{}, err
+		}
+		input.ID, input.CourseID = op.id, courseID
+		row, duplicate, err := l.createScheduleLocked(ctx, input, external, &receipt)
+		return ScheduleOperationResult{ID: row.ID, Duplicate: duplicate}, err
+	})
+	result.Created = published && !result.Duplicate
+	return result, err
 }
 
 func (l *Library) checkVacantScheduleOperation(ctx context.Context, root *os.Root, id string) error {

@@ -38,44 +38,31 @@ func (l *Library) SaveQuizOperation(ctx context.Context, operation string, q sto
 	if err != nil {
 		return result, false, err
 	}
-	l.mirrorMu.Lock()
-	defer l.mirrorMu.Unlock()
-	if err = l.recoverMirrors(ctx); err != nil {
-		return result, false, err
-	}
-	root, err := os.OpenRoot(l.Root)
-	if err != nil {
-		return result, false, err
-	}
-	defer root.Close()
-	matched, err := op.match(ctx, root, receipt)
-	if err != nil {
-		return result, false, err
-	}
-	if matched {
-		result, err = l.Store.Quiz(ctx, id)
+	replay := func(creationReceipt) (store.Quiz, error) {
+		saved, err := l.Store.Quiz(ctx, id)
 		if errors.Is(err, sql.ErrNoRows) {
 			err = ErrCreationUnavailable
 		}
-		return result, false, err
+		return saved, err
 	}
-	if err := l.checkVacantQuizOperation(ctx, root, id); err != nil {
-		return result, false, err
-	}
-	q.ID, q.CreatedAt = id, time.Now().Unix()
-	m := l.beginMirror()
-	err = l.Store.PutQuizMirrored(ctx, m.token(), q, func(saved store.Quiz, attempts []store.QuizAttempt) error {
-		if err := m.writeJSON(quizFile(id), quizSnapshot(saved, attempts), true); err != nil {
-			return err
+	return applyCreation(ctx, l, op, receipt, replay, func(root *os.Root) (store.Quiz, error) {
+		if err := l.checkVacantQuizOperation(ctx, root, id); err != nil {
+			return store.Quiz{}, err
 		}
-		return m.writeJSON(op.path(), receipt, true)
+		q.ID, q.CreatedAt = id, time.Now().Unix()
+		m := l.beginMirror()
+		err := l.Store.PutQuizMirrored(ctx, m.token(), q, func(saved store.Quiz, attempts []store.QuizAttempt) error {
+			if err := m.writeJSON(quizFile(id), quizSnapshot(saved, attempts), true); err != nil {
+				return err
+			}
+			return m.writeJSON(op.path(), receipt, true)
+		})
+		m.finish(ctx, err)
+		if err != nil {
+			return store.Quiz{}, err
+		}
+		return l.Store.Quiz(ctx, id)
 	})
-	m.finish(ctx, err)
-	if err != nil {
-		return result, false, err
-	}
-	result, err = l.Store.Quiz(ctx, id)
-	return result, true, err
 }
 
 func (l *Library) checkVacantQuizOperation(ctx context.Context, root *os.Root, id string) error {

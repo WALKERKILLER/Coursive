@@ -72,18 +72,35 @@ func (op creationOperation) read(ctx context.Context, root *os.Root) (creationRe
 	return receipt, nil
 }
 
-func (op creationOperation) match(ctx context.Context, root *os.Root, expected creationReceipt) (bool, error) {
-	stored, err := op.read(ctx, root)
-	if errors.Is(err, os.ErrNotExist) {
-		return false, nil
+// applyCreation serializes lookup and publication against the mirror journal.
+// Both callbacks run under the library write lock and must not reacquire it.
+func applyCreation[T any](ctx context.Context, l *Library, op creationOperation, expected creationReceipt,
+	replay func(creationReceipt) (T, error), publish func(*os.Root) (T, error),
+) (T, bool, error) {
+	var empty T
+	l.mirrorMu.Lock()
+	defer l.mirrorMu.Unlock()
+	if err := l.recoverMirrors(ctx); err != nil {
+		return empty, false, err
 	}
+	root, err := os.OpenRoot(l.Root)
 	if err != nil {
-		return false, err
+		return empty, false, err
 	}
-	if stored != expected {
-		return false, ErrStudyConflict
+	defer root.Close()
+	stored, err := op.read(ctx, root)
+	switch {
+	case err == nil:
+		if stored.Request != expected.Request {
+			return empty, false, ErrStudyConflict
+		}
+		result, err := replay(stored)
+		return result, false, err
+	case !errors.Is(err, os.ErrNotExist):
+		return empty, false, err
 	}
-	return true, nil
+	result, err := publish(root)
+	return result, err == nil, err
 }
 
 func (l *Library) creationStatus(ctx context.Context, op creationOperation, checkVacant func(context.Context, *os.Root, string) error) (bool, error) {
