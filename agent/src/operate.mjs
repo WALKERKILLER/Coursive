@@ -145,14 +145,17 @@ export function dismissOperationProposal(id, deps) {
 		}
 		const kind = creationKind(p.op);
 		if (kind) {
-			const label = kind === "note" ? "笔记" : "练习";
+			const label = { note: "笔记", quiz: "练习", schedule: "日程" }[kind];
 			let status;
 			try {
 				status = await deps.api("GET", creationPath(kind, p.id));
 			} catch {
 				throw pendingConflict(`暂时无法确认${label}是否已保存，请稍后重试。`);
 			}
-			if (status?.created === true) throw pendingConflict(`${label}已经保存过。请点击应用恢复这张卡的结果。`);
+			if (status?.created === true) {
+				const saved = kind === "schedule" ? "这张日程卡已处理" : `${label}已经保存过`;
+				throw pendingConflict(`${saved}。请点击应用恢复这张卡的结果。`);
+			}
 			if (status?.created !== false) throw pendingConflict(`暂时无法确认${label}是否已保存，请稍后重试。`);
 		}
 	}, proposalRefusal);
@@ -198,7 +201,7 @@ export async function runOp(op, deps, proposal) {
 			return { note: await deps.api("PUT", "/api/notes", input) };
 		}
 		case "new_schedule":
-			return deps.api("POST", "/api/schedule", op.item);
+			return creationKind(op) ? runCreation("schedule", op.item, deps, proposal) : deps.api("POST", "/api/schedule", op.item);
 		case "new_quiz":
 			return { quiz: creationKind(op) ? await runCreation("quiz", op.quiz, deps, proposal) : await deps.api("POST", "/api/quizzes", op.quiz) };
 		case "sync_courses":

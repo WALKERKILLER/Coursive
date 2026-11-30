@@ -155,12 +155,13 @@ func readScheduleItem(ctx context.Context, db querier, id string) (ScheduleItem,
 	return it, err
 }
 
-// CreateScheduleItemMirrored matches scheduled assistant entries before the
-// write, in the same transaction. Each item still belongs to exactly one scope.
-func (s *Store) CreateScheduleItemMirrored(ctx context.Context, token string, item ScheduleItem, external []ScheduleItem, publish func([]ScheduleItem) error) (ScheduleItem, bool, error) {
+// CreateScheduleItemMirrored resolves a match in the transaction. A caller
+// can publish a receipt for a match without replacing the schedule snapshot.
+func (s *Store) CreateScheduleItemMirrored(ctx context.Context, token string, item ScheduleItem, external []ScheduleItem, publish func([]ScheduleItem) error, recordMatch func(ScheduleItem) error) (ScheduleItem, bool, error) {
 	matched := errors.New("matching schedule item")
 	var existing ScheduleItem
-	err := s.mirrorSchedule(ctx, token, func(tx *sql.Tx) error {
+	var duplicate bool
+	err := s.mirrored(ctx, token, func(tx *sql.Tx) error {
 		if item.Source == "agent" {
 			q := ScheduleQuery{From: item.DueDate, To: item.DueDate, CourseID: item.CourseID}
 			current, err := readSchedule(ctx, tx, q, -1)
@@ -178,7 +179,11 @@ func (s *Store) CreateScheduleItemMirrored(ctx context.Context, token string, it
 				}
 			}
 			if existing.ID != "" {
-				return matched
+				duplicate = true
+				if recordMatch == nil {
+					return matched
+				}
+				return nil
 			}
 		}
 		if err := putScheduleItem(ctx, tx, item); err != nil {
@@ -187,14 +192,19 @@ func (s *Store) CreateScheduleItemMirrored(ctx context.Context, token string, it
 		var err error
 		existing, err = readScheduleItem(ctx, tx, item.ID)
 		return err
-	}, publish)
+	}, func(tx *sql.Tx) error {
+		if duplicate {
+			return recordMatch(existing)
+		}
+		return publishScheduleRows(ctx, tx, publish)
+	})
 	if errors.Is(err, matched) {
 		return existing, true, nil
 	}
 	if err != nil {
 		return ScheduleItem{}, false, err
 	}
-	return existing, false, nil
+	return existing, duplicate, nil
 }
 
 // SaveScheduleItemMirrored publishes a schedule snapshot with the new item
@@ -246,12 +256,16 @@ func durableScheduleItem(item ScheduleItem) ScheduleItem {
 
 func (s *Store) mirrorSchedule(ctx context.Context, token string, change func(*sql.Tx) error, publish func([]ScheduleItem) error) error {
 	return s.mirrored(ctx, token, change, func(tx *sql.Tx) error {
-		items, err := readSchedule(ctx, tx, ScheduleQuery{}, -1)
-		if err != nil {
-			return err
-		}
-		return publish(items)
+		return publishScheduleRows(ctx, tx, publish)
 	})
+}
+
+func publishScheduleRows(ctx context.Context, tx *sql.Tx, publish func([]ScheduleItem) error) error {
+	items, err := readSchedule(ctx, tx, ScheduleQuery{}, -1)
+	if err != nil {
+		return err
+	}
+	return publish(items)
 }
 
 // ---- timeline ----

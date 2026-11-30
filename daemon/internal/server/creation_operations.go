@@ -32,6 +32,8 @@ func (s *Server) creationOperationStatus(_ http.ResponseWriter, r *http.Request)
 		created, err = s.Lib.NoteOperationCreated(ctx, id)
 	case "quiz":
 		created, err = s.Lib.QuizOperationCreated(ctx, id)
+	case "schedule":
+		created, err = s.Lib.ScheduleOperationCreated(ctx, id)
 	default:
 		return nil, badRequest("不支持这种操作卡")
 	}
@@ -70,6 +72,28 @@ func (s *Server) applyCreationOperation(_ http.ResponseWriter, r *http.Request) 
 			s.quizzesChanged(quiz.ID)
 		}
 		return quiz, nil
+	case "schedule":
+		input, err := readScheduleCreation(r)
+		if err != nil {
+			return nil, err
+		}
+		courseID, external := s.scheduleCreationInputs(ctx, input)
+		result, err := s.Lib.SaveScheduleOperation(ctx, id, input, courseID, external)
+		if err != nil {
+			return nil, creationOperationError(err)
+		}
+		if result.Created {
+			s.scheduleChanged(result.ID)
+		}
+		item, err := s.scheduleItemByID(ctx, result.ID)
+		if err != nil {
+			var apiErr apiError
+			if errors.As(err, &apiErr) && apiErr.Code == http.StatusNotFound {
+				return nil, creationOperationError(library.ErrCreationUnavailable)
+			}
+			return nil, err
+		}
+		return map[string]any{"item": item, "duplicate": result.Duplicate}, nil
 	default:
 		return nil, badRequest("不支持这种操作卡")
 	}

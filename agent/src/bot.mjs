@@ -76,6 +76,7 @@ export function creationKind(op) {
 	if (op?.receipt !== true) return undefined;
 	if (op.type === "save_note") return "note";
 	if (op.type === "new_quiz") return "quiz";
+	if (op.type === "new_schedule") return "schedule";
 	return undefined;
 }
 

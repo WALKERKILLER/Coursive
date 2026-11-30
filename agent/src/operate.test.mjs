@@ -539,11 +539,15 @@ test("workspace tools disclose irreversible writes and preserve later card moves
 	} finally {await done();}
 });
 
-for (const [kind, type, label] of [["quiz", "new_quiz", "练习"], ["note", "save_note", "笔记"]]) {
+for (const [kind, type, label, field, legacy] of [
+	["quiz", "new_quiz", "练习", "quiz", ["POST", "/api/quizzes"]],
+	["note", "save_note", "笔记", "note", ["PUT", "/api/notes"]],
+	["schedule", "new_schedule", "日程", "item", ["POST", "/api/schedule"]],
+]) {
 	test(`new ${kind} cards recover a failed result write without creating a second copy`, async (t) => {
 		const { bot, deps, dir, done } = await setup({ approval: "ask" });
 		t.after(done);
-		const { id } = await bot.propose({ kind, title: label, op: { type, receipt: true, [kind]: { title: "复习" } } });
+		const { id } = await bot.propose({ kind, title: label, op: { type, receipt: true, [field]: { title: "复习" } } });
 		let created = false;
 		let restore;
 		deps.api = async (method, path) => {
@@ -553,7 +557,9 @@ for (const [kind, type, label] of [["quiz", "new_quiz", "练习"], ["note", "sav
 				created = true;
 				restore = await blockProposalFile(bot);
 			}
-			return { id: "same-resource" };
+			return kind === "schedule"
+				? { item: { id: "same-resource" }, duplicate: true }
+				: { id: "same-resource" };
 		};
 		await assert.rejects(applyOperationProposal(id, deps));
 		assert.equal(bot.proposal(id).state, "pending");
@@ -561,12 +567,13 @@ for (const [kind, type, label] of [["quiz", "new_quiz", "练习"], ["note", "sav
 		const restarted = new Bot(dir);
 		await restarted.load();
 		deps.bot = restarted;
-		await assert.rejects(dismissOperationProposal(id, deps), new RegExp(`${label}已经保存过`));
-		assert.equal((await applyOperationProposal(id, deps)).result[kind].id, "same-resource");
-		const oldCard = { type, [kind]: { title: "以前的资料" } };
-		await runOp(oldCard, { api: async (method, path) => assert.deepEqual([method, path], kind === "quiz" ? ["POST", "/api/quizzes"] : ["PUT", "/api/notes"]) });
+		const settled = kind === "schedule" ? "这张日程卡已处理" : `${label}已经保存过`;
+		await assert.rejects(dismissOperationProposal(id, deps), new RegExp(settled));
+		assert.equal((await applyOperationProposal(id, deps)).result[field].id, "same-resource");
+		const oldCard = { type, [field]: { title: "以前的资料" } };
+		await runOp(oldCard, { api: async (method, path) => assert.deepEqual([method, path], legacy) });
 
-		const unavailable = await restarted.propose({ kind, title: "场景", op: { type, receipt: true, [kind]: { title: "复习" } } });
+		const unavailable = await restarted.propose({ kind, title: "场景", op: { type, receipt: true, [field]: { title: "复习" } } });
 		await assert.rejects(applyOperationProposal(unavailable.id, {
 			...deps, api: async (method, path) => {
 				assert.deepEqual([method, path], ["POST", `/api/creation-operations/${kind}/${unavailable.id}`]);

@@ -53,13 +53,16 @@ func (s *Server) schedule(_ http.ResponseWriter, r *http.Request) (any, error) {
 }
 
 func (s *Server) scheduleItem(_ http.ResponseWriter, r *http.Request) (any, error) {
-	ctx, id := r.Context(), r.PathValue("id")
+	return s.scheduleItemByID(r.Context(), r.PathValue("id"))
+}
+
+func (s *Server) scheduleItemByID(ctx context.Context, id string) (store.ScheduleItem, error) {
 	if lms.IsItem(id) {
 		return s.lmsScheduleItem(ctx, id)
 	}
 	item, err := s.St.ScheduleItem(ctx, id)
 	if errors.Is(err, sql.ErrNoRows) {
-		return nil, apiError{http.StatusNotFound, "没有这条日程"}
+		return item, apiError{http.StatusNotFound, "没有这条日程"}
 	}
 	return item, err
 }
@@ -82,33 +85,48 @@ func checkItem(it *store.ScheduleItem) error {
 	return nil
 }
 
-func (s *Server) addSchedule(_ http.ResponseWriter, r *http.Request) (any, error) {
-	ctx := r.Context()
+func readScheduleCreation(r *http.Request) (store.ScheduleItem, error) {
 	var it store.ScheduleItem
 	if err := decode(r, &it); err != nil {
-		return nil, err
+		return it, err
 	}
 	if err := checkItem(&it); err != nil {
-		return nil, err
+		return it, err
 	}
 	if it.Source != "agent" {
 		it.Source = "user"
 	}
 	it.CourseID = strings.TrimSpace(it.CourseID)
-	if it.LectureID != "" && it.CourseID == "" {
-		if l, err := s.St.Lecture(ctx, it.LectureID); err == nil {
-			it.CourseID = l.CourseID
-		}
-	}
-	var external []store.ScheduleItem
-	if it.Source == "agent" && it.CourseID != "" {
-		q := store.ScheduleQuery{From: it.DueDate, To: it.DueDate, CourseID: it.CourseID}
-		external = s.lmsItems(ctx, q)
-	}
 	if it.TMs == 0 && it.LectureID == "" {
 		it.TMs = -1
 	}
-	it.ID, it.Done, it.CreatedAt = library.NewID(), false, 0
+	it.ID, it.Done, it.CreatedAt, it.UpdatedAt = "", false, 0, 0
+	it.CourseTitle, it.Lecture, it.URL = "", "", ""
+	return it, nil
+}
+
+func (s *Server) scheduleCreationInputs(ctx context.Context, it store.ScheduleItem) (string, []store.ScheduleItem) {
+	courseID := it.CourseID
+	if it.LectureID != "" && courseID == "" {
+		if l, err := s.St.Lecture(ctx, it.LectureID); err == nil {
+			courseID = l.CourseID
+		}
+	}
+	if it.Source == "agent" && courseID != "" {
+		q := store.ScheduleQuery{From: it.DueDate, To: it.DueDate, CourseID: courseID}
+		return courseID, s.lmsItems(ctx, q)
+	}
+	return courseID, nil
+}
+
+func (s *Server) addSchedule(_ http.ResponseWriter, r *http.Request) (any, error) {
+	ctx := r.Context()
+	it, err := readScheduleCreation(r)
+	if err != nil {
+		return nil, err
+	}
+	courseID, external := s.scheduleCreationInputs(ctx, it)
+	it.ID, it.CourseID = library.NewID(), courseID
 	out, duplicate, err := s.Lib.CreateScheduleItem(ctx, it, external)
 	if err != nil {
 		return nil, err

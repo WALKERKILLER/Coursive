@@ -545,7 +545,7 @@ export function createTools(conv, pluginGroups = {}, extra = {}) {
 				if (extra.act) return extra.act({
 					kind: "schedule", title: `添加日程「${item.title}」`, doneTitle: "日程已保存",
 					lines: [`${item.due_date} ${item.due_time}`.trim()],
-					op: { type: "new_schedule", item },
+					op: { type: "new_schedule", item, receipt: true },
 					said: (r) => r.duplicate ? `日程里已有「${r.item.title}」` : `已加入日程「${r.item.title}」`,
 				});
 				const r = await api("POST", "/api/schedule", item);

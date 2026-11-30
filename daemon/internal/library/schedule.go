@@ -9,15 +9,43 @@ import (
 
 const scheduleSnapshot = "schedule.json"
 
+type scheduleFile struct {
+	Schema string               `json:"schema"`
+	Items  []store.ScheduleItem `json:"items"`
+}
+
 func (l *Library) CreateScheduleItem(ctx context.Context, item store.ScheduleItem, external []store.ScheduleItem) (store.ScheduleItem, bool, error) {
-	var out store.ScheduleItem
-	var duplicate bool
-	err := l.changeSchedule(ctx, func(token string, publish func([]store.ScheduleItem) error) error {
-		var err error
-		out, duplicate, err = l.Store.CreateScheduleItemMirrored(ctx, token, item, external, publish)
-		return err
-	})
-	return out, duplicate, err
+	l.mirrorMu.Lock()
+	defer l.mirrorMu.Unlock()
+	if err := l.recoverMirrors(ctx); err != nil {
+		return store.ScheduleItem{}, false, err
+	}
+	return l.createScheduleLocked(ctx, item, external, nil)
+}
+
+func (l *Library) createScheduleLocked(ctx context.Context, item store.ScheduleItem, external []store.ScheduleItem, receipt *creationReceipt) (store.ScheduleItem, bool, error) {
+	m := l.beginMirror()
+	publish := m.publishSchedule
+	var recordMatch func(store.ScheduleItem) error
+	if receipt != nil {
+		publish = func(items []store.ScheduleItem) error {
+			if err := m.publishSchedule(items); err != nil {
+				return err
+			}
+			return m.writeJSON(receipt.path(), receipt, true)
+		}
+		recordMatch = func(matched store.ScheduleItem) error {
+			if len(matched.ID) > maxScheduleMatchIDBytes {
+				return ErrStudyInvalid
+			}
+			alias := *receipt
+			alias.MatchedID = matched.ID
+			return m.writeJSON(alias.path(), alias, true)
+		}
+	}
+	result, duplicate, err := l.Store.CreateScheduleItemMirrored(ctx, m.token(), item, external, publish, recordMatch)
+	m.finish(ctx, err)
+	return result, duplicate, err
 }
 
 func (l *Library) SaveScheduleItem(ctx context.Context, item store.ScheduleItem, before *store.ScheduleItem) error {
@@ -40,11 +68,13 @@ func (l *Library) changeSchedule(ctx context.Context, change func(string, func([
 		return err
 	}
 	m := l.beginMirror()
-	err := change(m.token(), func(items []store.ScheduleItem) error {
-		return m.publishJSON(scheduleSnapshot, map[string]any{"schema": "coursive/schedule@1", "items": items})
-	})
+	err := change(m.token(), m.publishSchedule)
 	m.finish(ctx, err)
 	return err
+}
+
+func (m *mirrorTx) publishSchedule(items []store.ScheduleItem) error {
+	return m.publishJSON(scheduleSnapshot, scheduleFile{Schema: "coursive/schedule@1", Items: items})
 }
 
 func (l *Library) reindexSchedule(ctx context.Context) int {
@@ -53,9 +83,7 @@ func (l *Library) reindexSchedule(ctx context.Context) int {
 		return 0
 	}
 	defer root.Close()
-	var f struct {
-		Items []store.ScheduleItem `json:"items"`
-	}
+	var f scheduleFile
 	if _, err := readLibraryJSON(ctx, root, scheduleSnapshot, 0, &f); err != nil {
 		return 0
 	}

@@ -9,6 +9,7 @@ import (
 )
 
 const creationReceiptSchema = "coursive/creation-receipt@1"
+const maxScheduleMatchIDBytes = 1024
 
 var ErrCreationUnavailable = errors.New("原资料已删除或尚未同步")
 var ErrCreationIncomplete = errors.New("资料的创建记录尚未同步")
@@ -19,10 +20,11 @@ type creationOperation struct {
 }
 
 type creationReceipt struct {
-	Schema   string `json:"schema"`
-	Kind     string `json:"kind"`
-	EntityID string `json:"entity_id"`
-	Request  string `json:"request_sha256"`
+	Schema    string `json:"schema"`
+	Kind      string `json:"kind"`
+	EntityID  string `json:"entity_id"`
+	Request   string `json:"request_sha256"`
+	MatchedID string `json:"matched_id,omitempty"`
 }
 
 func newCreationOperation(kind, key string) (creationOperation, error) {
@@ -55,13 +57,16 @@ func (op creationOperation) receipt(payload any) (creationReceipt, error) {
 
 func (op creationOperation) read(ctx context.Context, root *os.Root) (creationReceipt, error) {
 	var receipt creationReceipt
-	if _, err := readLibraryJSON(ctx, root, op.path(), 4096, &receipt); err != nil {
+	if _, err := readLibraryJSON(ctx, root, op.path(), 8192, &receipt); err != nil {
 		return receipt, err
 	}
 	if receipt.Schema != creationReceiptSchema || receipt.Kind != op.kind || receipt.EntityID != op.id || len(receipt.Request) != 64 {
 		return receipt, ErrStudyInvalid
 	}
 	if _, err := hex.DecodeString(receipt.Request); err != nil {
+		return receipt, ErrStudyInvalid
+	}
+	if receipt.MatchedID != "" && (op.kind != "schedule" || receipt.MatchedID == op.id || len(receipt.MatchedID) > maxScheduleMatchIDBytes) {
 		return receipt, ErrStudyInvalid
 	}
 	return receipt, nil
