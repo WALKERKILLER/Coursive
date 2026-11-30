@@ -98,6 +98,51 @@ INSERT INTO schedule(id,title,due_date,created_at,updated_at) SELECT printf('ite
 	if err != nil || len(visible) != 1000 {
 		t.Fatalf("unexpected public list size: %d, %v", len(visible), err)
 	}
+	for _, item := range visible {
+		if item.ID == out.Item.ID {
+			t.Fatal("fixture was not beyond the capped list")
+		}
+	}
+	path := "/api/schedule/" + out.Item.ID
+	w = call(http.MethodGet, path, "")
+	var read store.ScheduleItem
+	if err := json.Unmarshal(w.Body.Bytes(), &read); w.Code != 200 || err != nil || read.ID != out.Item.ID {
+		t.Fatalf("exact GET: %d %s", w.Code, w.Body.String())
+	}
+	w = call(http.MethodGet, "/api/schedule/missing", "")
+	if w.Code != http.StatusNotFound {
+		t.Fatalf("missing GET: %d %s", w.Code, w.Body.String())
+	}
+	unauthed := httptest.NewRecorder()
+	s.Handler().ServeHTTP(unauthed, httptest.NewRequest(http.MethodGet, path, nil))
+	if unauthed.Code != http.StatusUnauthorized {
+		t.Fatalf("unauthenticated GET: %d", unauthed.Code)
+	}
+	const changedTitle = "用户移动到复习计划"
+	w = call(http.MethodPatch, path, `{"title":"`+changedTitle+`"}`)
+	if w.Code != http.StatusOK {
+		t.Fatalf("manual PATCH: %d %s", w.Code, w.Body.String())
+	}
+	file := s.Lib.Abs("schedule.json")
+	previous, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stale, err := json.Marshal(map[string]any{"done": true, "base": read})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w = call(http.MethodPatch, path, string(stale))
+	if w.Code != http.StatusConflict {
+		t.Fatalf("stale PATCH: %d %s", w.Code, w.Body.String())
+	}
+	if after, err := os.ReadFile(file); err != nil || string(after) != string(previous) {
+		t.Fatalf("stale PATCH changed persisted schedule: %v", err)
+	}
+	indexed, err := s.St.ScheduleItem(t.Context(), out.Item.ID)
+	if err != nil || indexed.Title != changedTitle || indexed.Done {
+		t.Fatalf("stale PATCH changed indexed schedule: %+v, %v", indexed, err)
+	}
 	if _, err := s.St.DB.Exec("DELETE FROM schedule"); err != nil {
 		t.Fatal(err)
 	}
@@ -106,7 +151,7 @@ INSERT INTO schedule(id,title,due_date,created_at,updated_at) SELECT printf('ite
 		t.Errorf("reindex restored %d rows, want %d: %v", n, 1001, err)
 	}
 	restored, err := s.St.ScheduleItem(context.Background(), out.Item.ID)
-	if err != nil || restored.Title != out.Item.Title {
+	if err != nil || restored.Title != changedTitle || restored.Done {
 		t.Fatalf("last schedule item not restored: %+v, %v", restored, err)
 	}
 }

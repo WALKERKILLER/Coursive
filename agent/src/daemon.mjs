@@ -29,6 +29,8 @@ export const api = async (method, path, body) => request(method, path, JSON.stri
 
 export const get = (path) => api("GET", path);
 
+export const scheduleItemPath = (id) => `/api/schedule/${encodeURIComponent(id)}`;
+
 export const timelinePath = (id) => `/api/lectures/${encodeURIComponent(id)}/timeline`;
 
 export async function saveConfirmedTimeline(request, id, text, base) {

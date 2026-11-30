@@ -6,7 +6,7 @@
 // and loaded on demand with find_tools, so tool schemas do not fill the
 // context of every request.
 import { Type } from "typebox";
-import { api, get, saveConfirmedTimeline, timelinePath } from "./daemon.mjs";
+import { api, get, saveConfirmedTimeline, scheduleItemPath, timelinePath } from "./daemon.mjs";
 import { checkQuiz, QUIZ_PLAYBOOK } from "./practice.mjs";
 import { TASK_WRITES } from "./tasks.mjs";
 import { draftTimeline } from "./timeline.mjs";
@@ -594,9 +594,8 @@ export function createTools(conv, pluginGroups = {}, extra = {}) {
 				remove: Type.Optional(Type.Boolean()),
 			}),
 			execute: async (_id, { id, remove, ...patch }) => {
-				const items = await get(`/api/schedule`);
-				const it = items.find((x) => x.id === id);
-				if (!it) throw new Error("没有这条日程");
+				const path = scheduleItemPath(id);
+				const it = await get(path);
 				if (remove) {
 					if (it.source === "lms") throw new Error("这条作业来自学习平台，不能删除；用户可以在日程页把它从日程隐藏。");
 					if (it.source !== "agent") throw new Error("这条是用户自己添加的，不能删除；请让用户在日程页处理。");
@@ -619,7 +618,7 @@ export function createTools(conv, pluginGroups = {}, extra = {}) {
 					lines: Object.entries(patch).map(([key, value]) => `${key}：${it[key]} → ${value}`),
 					op: { type: "edit_schedule", id, patch, expected }, said: () => `已更新「${it.title}」`,
 				});
-				const r = await api("PATCH", `/api/schedule/${enc(id)}`, patch);
+				const r = await api("PATCH", path, { ...patch, base: expected });
 				return text(`已更新「${r.title}」${r.due_date} ${weekday(r.due_date)}${r.done ? "（已完成）" : ""}`, { schedule: r });
 			},
 		},

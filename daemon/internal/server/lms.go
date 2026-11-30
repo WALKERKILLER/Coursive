@@ -222,13 +222,6 @@ func mergeSchedule(a, b []store.ScheduleItem) []store.ScheduleItem {
 }
 
 func (s *Server) lmsScheduleItem(ctx context.Context, id string) (store.ScheduleItem, error) {
-	for _, it := range s.lmsItems(ctx, store.ScheduleQuery{}) {
-		if it.ID == id {
-			return it, nil
-		}
-	}
-	// An assignment outside the due-dated schedule view (for example one
-	// without a due date) still needs an acknowledgement after a local change.
 	if s.LMS == nil {
 		return store.ScheduleItem{}, lmsErr(lms.ErrNotFound)
 	}
@@ -237,14 +230,11 @@ func (s *Server) lmsScheduleItem(ctx context.Context, id string) (store.Schedule
 		return store.ScheduleItem{}, lmsErr(err)
 	}
 	title := it.CourseName
-	if cs, err := s.St.Courses(ctx); err == nil {
-		for _, c := range cs {
-			if c.ID == it.CourseID {
-				title = c.Title
-				if c.Alias != "" {
-					title = c.Alias
-				}
-				break
+	if it.CourseID != "" {
+		if c, err := s.St.Course(ctx, it.CourseID); err == nil {
+			title = c.Title
+			if c.Alias != "" {
+				title = c.Alias
 			}
 		}
 	}

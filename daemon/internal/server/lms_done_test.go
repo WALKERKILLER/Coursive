@@ -139,7 +139,7 @@ func TestPatchLMSAssignmentChecksConfirmedStateBeforeWriting(t *testing.T) {
 		}
 	}
 
-	open := send(http.MethodPatch, id, map[string]any{"done": false}, http.StatusOK)
+	open := send(http.MethodGet, id, nil, http.StatusOK)
 	applied := send(http.MethodPatch, id, map[string]any{"done": true, "base": open}, http.StatusOK)
 	if applied["done"] != true {
 		t.Fatalf("confirm did not mark assignment done: %v", applied)
@@ -163,6 +163,7 @@ func TestPatchLMSAssignmentChecksConfirmedStateBeforeWriting(t *testing.T) {
 	reject(map[string]any{"done": true, "base": current}, http.StatusConflict)
 	current = send(http.MethodPatch, id, map[string]any{"done": false}, http.StatusOK)
 	send(http.MethodDelete, id, nil, http.StatusOK)
+	send(http.MethodGet, id, nil, http.StatusNotFound)
 	reject(map[string]any{"done": true, "base": current}, http.StatusConflict)
 	send(http.MethodPatch, id, map[string]any{"hidden": false}, http.StatusOK)
 

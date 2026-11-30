@@ -8,7 +8,7 @@ import { Type } from "typebox";
 import { isDeepStrictEqual } from "node:util";
 import { validateTask } from "./tasks.mjs";
 import { courseFileTools } from "./course-files.mjs";
-import { saveConfirmedTimeline } from "./daemon.mjs";
+import { saveConfirmedTimeline, scheduleItemPath } from "./daemon.mjs";
 import { creationKind, hasOperationReceipt } from "./bot.mjs";
 
 const bad = (message, status = 400) => Object.assign(new Error(message), { status });
@@ -207,7 +207,7 @@ export async function runOp(op, deps, proposal) {
 			const base = typeof op.base === "string" ? JSON.parse(op.base) : op.base;
 			if (!base || base.id !== op.id || base.source !== "agent") throw bad("这条日程已修改，请重新查看", 409);
 			try {
-				return await deps.api("POST", `/api/schedule/${enc(op.id)}/confirmed-delete`, { base });
+				return await deps.api("POST", scheduleItemPath(op.id) + "/confirmed-delete", { base });
 			} catch (error) {
 				if (error.status === 404) throw bad("当前 Coursive 版本不支持这条删除指令，请更新后重试", 409);
 				throw error;
@@ -216,12 +216,7 @@ export async function runOp(op, deps, proposal) {
 		case "edit_schedule": {
 			const base = op.expected;
 			if (!base) throw bad("日程已变化或操作卡已过期，请重新查看", 409);
-			if (base.source !== "lms") {
-				const item = (await deps.api("GET", "/api/schedule")).find(row => row.id === op.id);
-				if (!item || Object.entries(base).some(([key, value]) => item[key] !== value))
-					throw bad("日程已变化或操作卡已过期，请重新查看", 409);
-			}
-			return deps.api("PATCH", `/api/schedule/${enc(op.id)}`, { ...op.patch, base });
+			return deps.api("PATCH", scheduleItemPath(op.id), { ...op.patch, base });
 		}
 		case "restore_card_position": {
 			const d = await deps.api("GET", `/api/lectures/${enc(op.lecture_id)}/study-canvas`);

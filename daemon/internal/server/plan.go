@@ -52,6 +52,18 @@ func (s *Server) schedule(_ http.ResponseWriter, r *http.Request) (any, error) {
 	return mergeSchedule(items, s.lmsItems(r.Context(), sq)), nil
 }
 
+func (s *Server) scheduleItem(_ http.ResponseWriter, r *http.Request) (any, error) {
+	ctx, id := r.Context(), r.PathValue("id")
+	if lms.IsItem(id) {
+		return s.lmsScheduleItem(ctx, id)
+	}
+	item, err := s.St.ScheduleItem(ctx, id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, apiError{http.StatusNotFound, "没有这条日程"}
+	}
+	return item, err
+}
+
 func checkItem(it *store.ScheduleItem) error {
 	it.Title = strings.TrimSpace(it.Title)
 	switch {

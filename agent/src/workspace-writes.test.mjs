@@ -7,21 +7,33 @@ test("personal schedule and note edits show the change, revalidate and reverse i
 	const item={id:"s",source:"user",kind:"exam",course_id:"c",title:"考试",due_date:"2026-12-01",due_time:"",done:false};
 	const note={id:"n",source:"user",title:"讲义",course_id:"c",body:"旧段落"};
 	const originalFetch=globalThis.fetch;
-	globalThis.fetch=async url=>Response.json(url.endsWith("/schedule")?[item]:note);
+	const reads = [];
+	globalThis.fetch = async (url, options) => {
+		reads.push([options.method, new URL(url).pathname]);
+		return Response.json(url.endsWith("/schedule/s") ? item : note);
+	};
 	const conv={course_id:"c",lastUser:"修改讲义，调整考试日程"};
 	const tools=createTools(conv,{}, {act:async p=>({...p,content:[]})});
 	const tool=name=>tools.find(t=>t.name===name);
 	try {
 		const edit=await tool("update_schedule").execute("1",{id:"s",due_date:"2026-12-05"});
 		assert.equal(edit.forceConfirm,true);
-		const deps={api:async(method,path,patch)=>method==="GET"?[item]:Object.assign(item,patch)};
-		await runOp(edit.op,deps);
+		assert.deepEqual(reads, [["GET", "/api/schedule/s"]]);
+		const deps = { api: async (method, path, { base, ...patch }) => {
+			assert.equal(method, "PATCH");
+			assert.equal(path, "/api/schedule/s");
+			if (Object.entries(base).some(([key, value]) => item[key] !== value))
+				throw Object.assign(new Error("日程已变化"), { status: 409 });
+			return Object.assign(item, patch);
+		} };
+		await runOp(JSON.parse(JSON.stringify(edit.op)),deps);
 		assert.equal(item.due_date,"2026-12-05");
 		item.due_date="2026-12-09";
 		await assert.rejects(runOp(edit.undo,deps),/日程已变化/);
 		item.due_date="2026-12-05";
 		await runOp(edit.undo,deps);
 		assert.equal(item.due_date,"2026-12-01");
+		await assert.rejects(runOp({ ...edit.op, expected: undefined }, deps), { status: 409 });
 		const save=await tool("save_note").execute("2",{note_id:"n",replace:true,title:"讲义",body:"新段落"});
 		assert.equal(save.forceConfirm,true);
 		assert.deepEqual(save.lines,["讲义","− 旧段落","+ 新段落"]);
@@ -51,7 +63,12 @@ test("stored learning-platform confirmation and undo use the daemon guard withou
 	const id = "lms:demo/main:work";
 	const item = { id, source: "lms", kind: "homework", title: "作业", course_id: "", due_date: "2026-12-01", due_time: "", done: false };
 	const originalFetch = globalThis.fetch;
-	globalThis.fetch = async () => Response.json([item]);
+	const path = `/api/schedule/${encodeURIComponent(id)}`;
+	globalThis.fetch = async (url, options) => {
+		assert.equal(options.method, "GET");
+		assert.equal(new URL(url).pathname, path);
+		return Response.json(item);
+	};
 	try {
 		const tools = createTools({}, {}, { act: async (proposal) => proposal });
 		const { forceConfirm, op, undo } = await tools.find((tool) => tool.name === "update_schedule").execute("1", { id, done: true });
@@ -61,7 +78,6 @@ test("stored learning-platform confirmation and undo use the daemon guard withou
 			await runOp(JSON.parse(JSON.stringify(saved)), { api: async (...args) => { calls.push(args); } });
 		}
 		const { id: _id, ...base } = item;
-		const path = `/api/schedule/${encodeURIComponent(id)}`;
 		assert.deepEqual(calls, [
 			["PATCH", path, { done: true, base }],
 			["PATCH", path, { done: false, base: { ...base, done: true } }],
@@ -72,6 +88,37 @@ test("stored learning-platform confirmation and undo use the daemon guard withou
 			throw Object.assign(new Error("作业已变化，请重新查看"), { status: 409 });
 		} }), { status: 409 });
 		assert.equal(attempts, 1);
+	} finally {
+		globalThis.fetch = originalFetch;
+	}
+});
+
+test("unconfirmed schedule edits carry the baseline and refuse user-owned items", async () => {
+	const item = { id: "item", source: "user", kind: "task", course_id: "", title: "复习", due_date: "2026-12-01", due_time: "", done: false };
+	const originalFetch = globalThis.fetch;
+	const calls = [];
+	const { id, ...base } = item;
+	let conflict = true;
+	globalThis.fetch = async (url, options) => {
+		assert.equal(new URL(url).pathname, "/api/schedule/item");
+		calls.push(options.method);
+		if (options.method === "GET") return Response.json(item);
+		assert.deepEqual(JSON.parse(options.body), { done: true, base: { ...base, source: "agent" } });
+		return conflict
+			? Response.json({ error: "日程已变化" }, { status: 409 })
+			: Response.json({ ...item, done: true });
+	};
+	try {
+		const tool = createTools({}, {}).find((entry) => entry.name === "update_schedule");
+		await assert.rejects(tool.execute("1", { id, done: true }), /需要用户通过确认卡/);
+		assert.deepEqual(calls, ["GET"]);
+		item.source = "agent";
+		await assert.rejects(tool.execute("2", { id, done: true }), { status: 409 });
+		assert.deepEqual(calls, ["GET", "GET", "PATCH"]);
+		conflict = false;
+		const applied = await tool.execute("3", { id, done: true });
+		assert.equal(applied.details.schedule.done, true);
+		assert.deepEqual(calls, ["GET", "GET", "PATCH", "GET", "PATCH"]);
 	} finally {
 		globalThis.fetch = originalFetch;
 	}

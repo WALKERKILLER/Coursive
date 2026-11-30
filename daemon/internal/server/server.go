@@ -338,6 +338,7 @@ func (s *Server) Handler() http.Handler {
 	h("DELETE /api/quizzes/{id}", s.deleteQuiz)
 	h("POST /api/quizzes/{id}/attempts", s.addQuizAttempt)
 	h("GET /api/schedule", s.schedule)
+	h("GET /api/schedule/{id}", s.scheduleItem)
 	h("POST /api/schedule", s.addSchedule)
 	h("PATCH /api/schedule/{id}", s.patchSchedule)
 	h("DELETE /api/schedule/{id}", s.deleteSchedule)
