@@ -91,6 +91,7 @@ flowchart LR
 | D 画布路由 | [共享路由清单](../daemon/internal/server/testdata/canvas-library/routes.json)与 Go 注册项双向核对。Flutter 和 Node 各自经本机 HTTP 实跑 42 个客户端操作，覆盖 41 个方法与路径组合；同时核对特殊字符、认证、查询参数及关键请求体。临时改错 Go 的 Fork 路径或任一客户端的接受草稿路径，三次负例均被检出。12 次真实 Go 处理器往返另行保留。Go 格式、vet、race（23 个包）、Node 检查与 177 项测试、Flutter 分析（399 项 info）与 472 项测试、7 项仓库门禁通过。 |
 | 同步与恢复副本 | [临时库测试](../daemon/internal/datasync/recovery_test.go)用固定时钟复现连续恢复后第一份本地修改被覆盖，并复现源文件消失仍返回复制成功。同步、回收与覆盖恢复现在按轮次区分副本，读取备份源失败会返回原始错误。三个临时客户端通过本机 WebDAV 交换同名画布和三份独有笔记，逐字节核对共享正文、两份冲突稿和各自视口，随后各端空闲同步的传输和冲突均为零。专项 race 连跑三次通过。Go 格式、vet、race（23 个包）、Node 检查及 177 项、Flutter 分析（399 项 info）及 472 项、7 项门禁通过。 |
 | C 会话索引与同步 | [真实 Go/Node 回归](../daemon/internal/server/session_index_test.go)在助手读完旧快照后导入会话，核对单条分类、删除、无关旧字段及大整数。写入失败后原索引保留，修复后同一进程可重试。课程同步先持久化归属再安装会话日志，失败可重跑。三次专项 race 通过。用临时库启动发布构建的 Daemon 和小 C，经公开会话操作实际重试和删除，子进程 PID 一致，导入项保留。Go 格式、vet、race（23 个包）、Node 检查及 178 项、Flutter 分析（399 项 info）及 472 项、7 项门禁和 29 项插件端到端断言通过。[写入决策](decisions/0045-daemon-owns-session-index-writes.md) |
+| 原生交付预检 | 源码 `91bfaf8` 的 macOS App、Flutter 引擎和 Daemon 均核对了 arm64 与 x86_64。App 二进制 SHA-256 为 `cf7a069a38114b087343fa05bca760ac1477b8210db45c422e8a4650fcdc163a`。Android 候选构建的包清单为 `0.1.0 (2026120210)`，APK SHA-256 为 `ab36b81f004a55eb35b1f3020b8fe0625a980e6ae69defd07cfe59a658aa3cdc`。APK v2 签名验证通过，签名证书与连接设备的现有包相符。包内 ARM64 Daemon 与同一 NDK 处理的构建产物逐字节相同，33 个助手运行模块与源码相符。实际安装、设备文件同步和 PR 尚待交付。 |
 
 ## 交付顺序
 
