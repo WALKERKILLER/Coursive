@@ -60,6 +60,7 @@ flowchart LR
 | B 草稿审查与撤回 | [审查控制器](../app/lib/features/study_canvas/study_draft_controller.dart)统一读取、单项接受、拒绝和按提交撤回。守住写操作互斥，退出后丢弃迟到响应。[回归用例](../app/test/study_ghost_overlay_test.dart)复现服务端已接受、画布读取失败时仍显示「接受此项」。修复后可看到提交历史，同步恢复后展示正式卡片。另覆盖写前退出、并发审查、迟到读、手写落笔至撤回的坐标及压力。Flutter 分析仅有 info，草稿、手写、画布交互共 21 项定向测试通过。 |
 | B 外链笔记编辑 | [笔记读取与保存](../app/lib/features/study_canvas/study_card_notes.dart)统一课次笔记与已链接笔记的编辑读取、同步刷新、来源检查和有基线的保存。[编辑器回归](../app/test/study_markdown_reading_test.dart)先复现旧编辑读取覆盖另一端刚更新的正文。修复后迟到结果无法替换新正文；404 仅在后台刷新且卡片仍引用同一文档时清空缓存，主动编辑时提示读取失败。Flutter 分析仅有 info，Markdown 与课程笔记 17 项定向测试通过。 |
 | B 加载出口与顶栏 | [加载状态与顶栏](../app/lib/features/study_canvas/study_canvas_top_bar.dart)统一展示错误、重试与返回，持有宽窄屏布局及几何尺寸。画布只传入操作和当前宽度。顶栏、纸张设置和菜单使用本地化文案。Go 格式、vet、全量 race 通过，Node 167 项、Flutter 454 项通过，Flutter 分析仅有 info。[密集画布基准](../app/benchmark/dense_canvas_test.dart)通过，组件驱动的写入、平移、缩放 p95 分别为 10.35、15.77、7.48 毫秒；设备实测帧率留待交付验收。 |
+| B PDF 素材与批注 | [PDF 素材模块](../app/lib/features/study_canvas/study_canvas_papers.dart)管理读页、画布内共享的原生工作副本及退出清理。[笔记本回归](../app/test/notebook_canvas_test.dart)在临时库阻塞首次创建批注目录，修复前点击重试触发 Flutter 断言，且失败被永久缓存。移除阻塞文件后同一个卡片可重试、翻页并保存笔迹。服务端明确拒绝的页请求随即结束；原生降级生成的相对路径在各平台统一使用斜杠。Flutter 分析仅有 info，PDF 和笔记本 16 项定向测试通过。 |
 
 ## 交付顺序
 

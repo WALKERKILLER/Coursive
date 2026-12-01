@@ -18,7 +18,7 @@ class _PDFBodyState extends State<_PDFBody> {
       error = null;
     });
     try {
-      final out = await widget.owner._loadPDFPage(
+      final out = await widget.owner._papers.page(
         widget.card,
         number,
       );
@@ -182,7 +182,7 @@ class _CanvasPdfState extends State<_CanvasPdf> {
   Future<bool> flush() async => await _reader.currentState?.flush() ?? true;
 
   Future<DockPDF> _open() =>
-      widget.owner._openPaper(widget.root ?? widget.card);
+      widget.owner._papers.open(widget.root ?? widget.card);
 
   void _eraseLegacy(
     int page,
@@ -209,7 +209,12 @@ class _CanvasPdfState extends State<_CanvasPdf> {
       if (s.hasError)
         return Center(
           child: TextButton(
-            onPressed: () => setState(() => _opening = _open()),
+            onPressed: () {
+              final opening = _open();
+              setState(() {
+                _opening = opening;
+              });
+            },
             child: Text('${s.error}\n${l10n.commonRetry}'),
           ),
         );

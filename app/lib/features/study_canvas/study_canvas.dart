@@ -45,6 +45,7 @@ import 'study_document.dart';
 import 'study_query.dart';
 import 'study_visual.dart';
 import 'study_canvas_video.dart';
+import 'study_canvas_papers.dart';
 import 'study_canvas_top_bar.dart';
 import 'study_canvas_persistence.dart';
 import 'study_card_notes.dart';
@@ -273,34 +274,16 @@ class StudyCanvasState extends State<StudyCanvas>
           Platform.isAndroid ||
           widget.openCanvasPDF != DockPDF.open);
   final _pdfBodies = <String, GlobalKey<_CanvasPdfState>>{};
-  final _pdfFiles = <String, Future<DockPDF>>{};
+  late final _papers = StudyCanvasPapers(
+    host: () => widget.host,
+    libraryRoot: () => widget.pdfLibraryRoot,
+    openNative: widget.openCanvasPDF,
+  );
   bool _pdfPageCard(StudyCard c) =>
       _inlinePDF &&
       c.type == 'pdf' &&
       c.pdfColumn.isNotEmpty &&
       document!.cards.any((p) => p.id == c.pdfColumn && p.type == 'pdfdoc');
-  Future<DockPDF> _openPaper(StudyCard root) {
-    final base = filePath.normalize(widget.pdfLibraryRoot!);
-    final source = filePath.normalize(filePath.join(base, root.source));
-    final scope = widget.standalone
-        ? 'notebooks/${widget.host.notebookId}'
-        : widget.ctl.lecture!.dir;
-    final folder = filePath.normalize(filePath.join(base, scope, 'courseware'));
-    if (!filePath.isWithin(base, source) || !filePath.isWithin(base, folder))
-      throw StateError(l10n.pdfDockChanged);
-    final title = filePath.basenameWithoutExtension(root.title);
-    final output = filePath.join(folder, title + l10n.pdfDockSuffix + '.pdf');
-    return _pdfFiles.putIfAbsent(source + '\n' + output, () async {
-      await Directory(folder).create(recursive: true);
-      try {
-        return await widget.openCanvasPDF(source, output);
-      } catch (_) {
-        _pdfFiles.remove(source + '\n' + output);
-        rethrow;
-      }
-    });
-  }
-
   final _cardHeaderActions = <String, GlobalKey>{};
   final _composerFocus = FocusNode(debugLabel: 'study-composer');
   final _idleInput = TextEditingController();
@@ -852,15 +835,7 @@ class StudyCanvasState extends State<StudyCanvas>
     _evidenceLanding.dispose();
     _gesturing.dispose();
     _dropHint.dispose();
-    for (final file in _pdfFiles.values) {
-      unawaited(
-        file
-            .then((doc) async {
-              await doc.close();
-            })
-            .catchError((_) {}),
-      );
-    }
+    unawaited(_papers.close());
     document?.removeListener(_changed);
     document?.dispose();
     _prefixRevision.dispose();
@@ -1619,40 +1594,6 @@ class StudyCanvasState extends State<StudyCanvas>
     }
   }
 
-  Future<dynamic> _loadPDFPage(StudyCard card, int page) =>
-      widget.api.canvasPdfPage(widget.host.id, card.source, page);
-
-  Future<Map> _expandedPage(StudyCard root, int page) async {
-    try {
-      return await _loadPDFPage(root, page) as Map;
-    } catch (_) {
-      if (!_inlinePDF) rethrow;
-    }
-    final pdf = await _openPaper(root);
-    final rel = filePath.join(
-      filePath.dirname(root.source),
-      'canvas-page-$page.png',
-    );
-    final target = File(filePath.join(widget.pdfLibraryRoot!, rel));
-    await target.parent.create(recursive: true);
-    if (!await target.exists()) {
-      final tmp = File('${target.path}.${studyId()}.tmp');
-      try {
-        await tmp.writeAsBytes(await pdf.render(page), flush: true);
-        await tmp.rename(target.path);
-      } finally {
-        if (await tmp.exists()) await tmp.delete();
-      }
-    }
-    final size = pdf.sizes[page - 1];
-    return {
-      'file': rel,
-      'width': size.width,
-      'height': size.height,
-      'text': page == root.page ? root.text : '',
-    };
-  }
-
   Future<void> _expandPDFColumn(StudyCard root) async {
     if (_importing) return;
     final d = document!;
@@ -1665,7 +1606,7 @@ class StudyCanvasState extends State<StudyCanvas>
           return;
         if (d.pdfPages(root.id).any((c) => c.page == page)) continue;
         setState(() => _status = '正在展开课件 $page / ${root.pageCount} 页');
-        final data = await _expandedPage(root, page);
+        final data = await _papers.expandedPage(root, page, native: _inlinePDF);
         if (!mounted || !d.cards.contains(root) || root.pdfColumn != root.id)
           return;
         d.appendPDFPage(root, page, data);

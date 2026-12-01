@@ -3,6 +3,9 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import '../lib/features/player/pdf_dock.dart';
+import '../lib/l10n/l10n.dart';
+import '../lib/core/api.dart' show ApiError;
+import '../lib/features/study_canvas/study_canvas_papers.dart';
 import 'pdf_dock_test.dart' show TestPDF;
 
 import 'dart:ui' show PointerDeviceKind;
@@ -39,13 +42,40 @@ class _NotebookApi extends FixtureApi {
   }
 }
 
+class _DeniedPageApi extends _NotebookApi {
+  @override
+  Future<dynamic> canvasPdfPage(String id, String source, int page) async {
+    throw ApiError(403, 'denied');
+  }
+}
+
 void main() {
+  test('a rejected PDF page never opens the native renderer', () async {
+    final host = CanvasHostAdapter.notebook(_DeniedPageApi(), bookId);
+    final papers = StudyCanvasPapers(
+      host: () => host,
+      libraryRoot: () => fail('read local library after denial'),
+      openNative: (_, _) async => fail('opened native renderer after denial'),
+    );
+    final card = StudyCard(id: 'slides', type: 'pdfdoc', layer: 'main',
+        rect: const Rect.fromLTWH(0, 0, 300, 300), source: '$assetDir/source.pdf');
+    await expectLater(papers.expandedPage(card, 1, native: true),
+        throwsA(isA<ApiError>().having((e) => e.status, 'status', 403)));
+    await papers.close();
+  });
+
   testWidgets('PDF scroll and ink stay inside the canvas card', (t) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await UiPrefs.load(), api = _NotebookApi();
     final tmp = await t.runAsync(
       () => Directory.systemTemp.createTemp('coursive-card-test-'),
     );
+    final folder = Directory('${tmp!.path}/notebooks/$bookId');
+    final obstructed = File('${folder.path}/courseware');
+    await t.runAsync(() async {
+      await folder.create(recursive: true);
+      await obstructed.create();
+    });
     final pdf = TestPDF();
     final doc = StudyDocument()..zoom = 1;
     doc.cards.add(
@@ -77,7 +107,7 @@ void main() {
               key: canvasKey,
               host: CanvasHostAdapter.notebook(api, bookId),
               title: 'Canvas',
-              pdfLibraryRoot: tmp!.path,
+              pdfLibraryRoot: tmp.path,
               openCanvasPDF: (src, out) async {
                 expect(out, endsWith('courseware/Lecture · 批注版.pdf'));
                 return pdf;
@@ -88,6 +118,15 @@ void main() {
         ),
       ),
     );
+    await t.pump();
+    final retry = find.textContaining(l10n.commonRetry);
+    for (int i = 0; i < 20 && retry.evaluate().isEmpty; i++) {
+      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await t.pump();
+    }
+    expect(retry, findsOneWidget);
+    await t.runAsync(obstructed.delete);
+    await t.tap(retry);
     await t.pump();
     final reader = find.descendant(
       of: find.byKey(const ValueKey('study-card/slides')),
