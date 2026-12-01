@@ -861,6 +861,20 @@ func (s *Service) syncFolder(ctx context.Context) (Result, error) {
 				return err
 			}
 		}
+		// Establish the validated course ownership before installing session logs.
+		// A failed index commit leaves the remote generation available for retry.
+		indexes := map[string]string{}
+		for _, p := range keys {
+			v := combined[p]
+			if strings.HasPrefix(p, "course-data/") && strings.HasSuffix(p, "/metadata.json") && v.Deleted == 0 && v.Hash != hashes[p] {
+				indexes[strings.Split(p, "/")[1]] = staged[v.Hash]
+			}
+		}
+		didMerge, err := s.MergeSessionMetadata(indexes)
+		if err != nil {
+			return err
+		}
+		changed, dataChanged = didMerge, didMerge
 		for _, p := range keys {
 			if err := checkReady(); err != nil {
 				return err

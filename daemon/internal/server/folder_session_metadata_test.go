@@ -27,8 +27,7 @@ func TestFolderSessionCacheCannotUndoLocalReassignment(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "old.json"), []byte(`{"moved":{"course_id":"old"},"ordinary":{"course_id":"old"},"received":{"course_id":"old","kind":"course"}}`), 0600); err != nil {
 		t.Fatal(err)
 	}
-	s := &Server{Data: sync}
-	if err := s.mergeFolderSessionMetadata(); err != nil {
+	if _, err := sync.MergeSessionMetadata(map[string]string{"old": filepath.Join(dir, "old.json")}); err != nil {
 		t.Fatal(err)
 	}
 	b, err := os.ReadFile(global)

@@ -48,14 +48,15 @@ type Service struct {
 	CourseState      func(context.Context, []string) ([]byte, error)
 	MergeCourseState func(context.Context, []string, []byte) (bool, error)
 
-	mu       sync.Mutex
-	cfg      config
-	pass     string
-	loaded   bool
-	running  bool
-	progress *Progress
-	timer    *time.Timer
-	runMu    sync.Mutex // one sync or restore at a time
+	mu             sync.Mutex
+	cfg            config
+	pass           string
+	loaded         bool
+	running        bool
+	progress       *Progress
+	timer          *time.Timer
+	sessionIndexMu sync.Mutex // a manual recovery and a host edit can overlap
+	runMu          sync.Mutex // one sync or restore at a time
 }
 
 type config struct {
@@ -173,6 +174,16 @@ func (s *Service) changed(ctx context.Context, library, data bool) {
 	if (library || data) && s.Changed != nil {
 		s.Changed(ctx, library, data)
 	}
+}
+
+// ApplyRecovery holds the same sync exclusion as a backup restore while a
+// conflict is revalidated and installed into the working library.
+func (s *Service) ApplyRecovery(apply func() error) error {
+	if !s.runMu.TryLock() {
+		return ErrBusy
+	}
+	defer s.runMu.Unlock()
+	return apply()
 }
 
 // deviceName labels this device in the remote manifest and in backups;

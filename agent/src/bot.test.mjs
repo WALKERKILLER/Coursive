@@ -1,13 +1,27 @@
 import assert from "node:assert/strict";
-import { mkdtemp, rm, stat, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { Bot, Consolidator, PROPOSAL_TTL_MS, consolidationBatch, globalConsolidationCandidates, TRANSCRIPT_CHARS, turnsOf, validateBotPatch } from "./bot.mjs";
 
+// The server integration suite exercises the real private HTTP writer. Bot
+// unit cases supply the persisted result of the one-entry request.
+function unitBot(dir) {
+	const path = join(dir, "sessions-meta.json");
+	return new Bot(dir, async (id, entry) => {
+		let meta = {};
+		try { meta = JSON.parse(await readFile(path, "utf8")); }
+		catch (err) { if (err.code !== "ENOENT") throw err; }
+		if (entry === null) delete meta[id];
+		else meta[id] = entry;
+		await writeFile(path, JSON.stringify(meta), { mode: 0o600 });
+	});
+}
+
 async function fresh() {
 	const dir = await mkdtemp(join(tmpdir(), "coursive-bot-"));
-	const bot = new Bot(dir);
+	const bot = unitBot(dir);
 	await bot.load();
 	return { bot, dir, done: () => rm(dir, { recursive: true, force: true }) };
 }
@@ -31,7 +45,7 @@ test("a bot.json replaced on disk (data sync) is picked up, not overwritten", as
 		await bot.fresh();
 		assert.equal(bot.identity().shape, "capsule");
 		await bot.setMarks({ s: 1 });
-		const again = new Bot(dir);
+		const again = unitBot(dir);
 		await again.load();
 		assert.deepEqual([again.identity().name, again.identity().shape, again.identity().color, again.mark("s")], ["阿布", "capsule", "green", 1]);
 	} finally {
@@ -48,7 +62,7 @@ test("identity, kinds and marks persist privately", async () => {
 		await bot.setSession("s-bot");
 		await bot.setKind("s-course", { kind: "course", course_id: 42 });
 		await bot.setMarks({ "s-bot": 3 });
-		const again = new Bot(dir);
+		const again = unitBot(dir);
 		await again.load();
 		assert.equal(again.identity().name, "阿布");
 		assert.equal(again.identity().shape, "mochi");
@@ -194,7 +208,7 @@ test("only the first independent free chat becomes the startup thread", async (t
 	await bot.recordSession("scheduled", {kind: "task"});
 	assert.equal(bot.identity().session_id, null);
 	await Promise.all(["first", "second"].map(id => bot.recordSession(id, {kind: "chat"})));
-	const reopened = new Bot(dir);
+	const reopened = unitBot(dir);
 	await reopened.load();
 	assert.equal(reopened.identity().session_id, "first");
 	assert.deepEqual(reopened.kindOf("second"), {kind: "chat"});
@@ -228,7 +242,7 @@ test("consolidation resumes at the first deferred turn after a restart", async t
 	assert.match(received[0].text, /first:/);
 	assert.doesNotMatch(received[0].text, /second:|older turn/);
 	assert.equal(received[0].evidenceSince, 50);
-	const reopened = new Bot(dir);
+	const reopened = unitBot(dir);
 	await reopened.load();
 	const next = await runner(reopened).now();
 	assert.deepEqual([next.sessions, next.turns, reopened.mark("recent"), reopened.mark("older")], [2, 2, 2, 1]);
@@ -283,4 +297,17 @@ test("a late consolidation result retains progress synced during the model call"
 	});
 	await run.now();
 	assert.equal(bot.mark("s"), 5);
+});
+
+test("a malformed synced index retains the last readable conversation scopes", async t => {
+	const { bot, dir, done } = await fresh();
+	t.after(done);
+	await bot.setKind("lesson", { kind: "course", course_id: "fixture" });
+	for (const bad of [null, [], { lesson: null }, { lesson: [] }]) {
+		await writeFile(join(dir, "sessions-meta.json"), JSON.stringify(bad));
+		await bot.fresh();
+		assert.deepEqual(bot.kindOf("lesson"), { kind: "course", course_id: "fixture" });
+		await assert.rejects(unitBot(dir).load(), /session index/);
+	}
+	assert.deepEqual(bot.kindOf("constructor"), { kind: "chat" });
 });

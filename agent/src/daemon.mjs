@@ -1,6 +1,19 @@
 // Minimal client for the daemon daemon API (the agent's only data source).
 const BASE = process.env.COURSIVE_URL ?? "http://127.0.0.1:0";
 const TOKEN = process.env.COURSIVE_TOKEN ?? "";
+const sessionIndexKey = process.env.COURSIVE_SESSION_INDEX_KEY ?? "";
+delete process.env.COURSIVE_SESSION_INDEX_KEY; // Child tools inherit no index credential.
+
+export async function editSessionIndex(id, entry) {
+	const response = await fetch(BASE + "/api/agent/session-index/" + encodeURIComponent(id), {
+		method: entry === null ? "DELETE" : "PUT",
+		headers: { Authorization: `Bearer ${TOKEN}`, "X-Coursive-Session-Index": sessionIndexKey, "Content-Type": "application/json" },
+		body: entry === null ? undefined : JSON.stringify(entry),
+		redirect: "error",
+		signal: AbortSignal.timeout(60_000),
+	});
+	await requireSuccess(response);
+}
 
 // Only the error envelope is common. Successful binary responses stay streamed.
 async function requireSuccess(response, fallback = `HTTP ${response.status}`) {

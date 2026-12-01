@@ -141,7 +141,7 @@ func TestFolderNullPrivateIndexesReturnErrors(t *testing.T) {
 			case "sessions":
 				putFolderIntegration(t, s.Data.Roots.Data, "agent/sessions-meta.json", "null")
 				putFolderIntegration(t, s.Data.Roots.Data, "agent/course-sessions/pilot.json", `{"s1":{"kind":"course","course_id":"pilot"}}`)
-				if err := s.mergeFolderSessionMetadata(); err == nil {
+				if _, err := s.Data.MergeSessionMetadata(map[string]string{"pilot": filepath.Join(s.Data.Roots.Data, "agent/course-sessions/pilot.json")}); err == nil {
 					t.Fatal("null metadata accepted")
 				}
 			case "resolutions":

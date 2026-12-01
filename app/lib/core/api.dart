@@ -124,6 +124,10 @@ class Api {
       _send('PATCH', path, body: body);
   Future<dynamic> delete(String path) => _send('DELETE', path);
 
+  /// The host removes the session and updates its private daemon index.
+  Future<dynamic> deleteAssistantSession(String id) =>
+      delete('/agent/sessions/${Uri.encodeComponent(id)}');
+
   String canvasPath(String id) => '/api/canvases/${Uri.encodeComponent(id)}';
 
   Future<dynamic> applyCanvasDraft(String id,String draft,{List<String>? operations}) =>

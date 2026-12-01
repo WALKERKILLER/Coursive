@@ -484,7 +484,7 @@ class AssistantController extends ChangeNotifier {
   }
 
   Future<void> deleteSession(String id) async {
-    await app.api.delete('/agent/sessions/$id');
+    await app.api.deleteAssistantSession(id);
     sessions.removeWhere((s) => s.id == id);
     if (sessionId == id) newPlainChat();
     notifyListeners();

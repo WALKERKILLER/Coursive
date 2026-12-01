@@ -4,6 +4,7 @@
 // Source: RikkaHub "Dreaming" memory consolidation — https://github.com/rikkahub/rikkahub/pull/2130
 // Derived: consolidate after an idle pause or a number of turns, a capped
 // background run that may add and edit but not delete (design only).
+import { editSessionIndex } from "./daemon.mjs";
 import { sessionAccess } from "./assistant-scope.mjs";
 import { randomBytes } from "node:crypto";
 import { chmod, mkdir, readFile, rename, stat, writeFile } from "node:fs/promises";
@@ -28,6 +29,15 @@ async function readJSON(path, fallback) {
 		if (e.code === "ENOENT") return fallback;
 		throw e;
 	}
+}
+
+async function readSessionIndex(path) {
+	const meta = await readJSON(path, {});
+	const record = value => value !== null && typeof value === "object" && !Array.isArray(value);
+	if (!record(meta) || Object.entries(meta).some(([id, entry]) => !id || !record(entry))) {
+		throw new Error("Invalid assistant session index");
+	}
+	return meta;
 }
 
 async function writePrivate(path, value) {
@@ -82,7 +92,8 @@ export function validateBotPatch(patch) {
 }
 
 export class Bot {
-	constructor(dataDir) {
+	constructor(dataDir, writeSessionEntry = editSessionIndex) {
+		this.persistSessionEntry = writeSessionEntry;
 		this.dir = join(dataDir, "bot");
 		this.file = join(this.dir, "bot.json");
 		this.metaFile = join(dataDir, "sessions-meta.json");
@@ -131,7 +142,7 @@ export class Bot {
 		this.state = { ...structuredClone(DEFAULT_BOT), ...saved, memory: { ...DEFAULT_BOT.memory, ...(saved.memory ?? {}) }, marks: saved.marks ?? {} };
 		// Shapes retired from the set fall back to the default body.
 		if (!SHAPES.includes(this.state.shape)) this.state.shape = DEFAULT_BOT.shape;
-		this.meta = await readJSON(this.metaFile, {});
+		this.meta = await readSessionIndex(this.metaFile);
 		this.proposals = await readJSON(this.proposalsFile, []);
 		this.seen = seen;
 	}
@@ -182,7 +193,7 @@ export class Bot {
 	/** {kind, course_id?} of a session; sessions without metadata are chats. */
 	kindOf(id) {
 		if (id && id === this.state.session_id) return { kind: "bot" };
-		return this.meta[id] ?? { kind: "chat" };
+		return Object.hasOwn(this.meta, id) ? this.meta[id] : { kind: "chat" };
 	}
 
 	recordSession(id, entry) {
@@ -191,20 +202,24 @@ export class Bot {
 		return this.setKind(id, entry);
 	}
 
+	async writeSessionEntry(id, entry) {
+		await this.persistSessionEntry(id, entry);
+		this.meta = await readSessionIndex(this.metaFile);
+	}
+
 	setKind(id, entry) {
 		if (!KINDS.includes(entry.kind)) throw bad(`未知会话类型 ${entry.kind}`);
 		return this.serial(async () => {
-			this.meta[id] = entry.course_id ? { kind: entry.kind, course_id: String(entry.course_id) } : { kind: entry.kind };
-			await writePrivate(this.metaFile, this.meta);
+			const value = entry.course_id ? { kind: entry.kind, course_id: String(entry.course_id) } : { kind: entry.kind };
+			await this.writeSessionEntry(id, value);
 		});
 	}
 
 	forget(id) {
 		return this.serial(async () => {
-			delete this.meta[id];
+			await this.writeSessionEntry(id, null);
 			delete this.state.marks[id];
 			if (this.state.session_id === id) this.state.session_id = null;
-			await writePrivate(this.metaFile, this.meta);
 			await this.save();
 		});
 	}

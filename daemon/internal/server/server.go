@@ -44,7 +44,8 @@ import (
 var Version = "0.1.0"
 
 type Server struct {
-	Token string
+	Token           string
+	SessionIndexKey string // Private to the supervised assistant process.
 	// Sources runs the installed source plugins.
 	Sources *sources.Registry
 	// Market lists source plugins from the plugin index and installs them.
@@ -319,6 +320,8 @@ func (s *Server) Handler() http.Handler {
 	h("GET /api/activity", s.activity)
 	h("GET /api/activity/day", s.activityDay)
 	h("POST /api/activity", s.addActivity)
+	h("PUT /api/agent/session-index/{id}", s.editSessionIndex)
+	h("DELETE /api/agent/session-index/{id}", s.editSessionIndex)
 	h("POST /api/agent/event", s.agentEvent)
 	h("GET /api/agent/runtime", func(_ http.ResponseWriter, r *http.Request) (any, error) { return s.Runtime.Status(r.Context()), nil })
 	h("POST /api/agent/runtime/install", func(_ http.ResponseWriter, r *http.Request) (any, error) {

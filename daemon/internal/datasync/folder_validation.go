@@ -366,8 +366,14 @@ func (s *Service) validateFolderTargets(ctx context.Context, entries map[string]
 // ReadFolderSessionMetadata rejects missing/null entries instead of treating
 // a damaged ownership index as instructions to release sessions.
 func ReadFolderSessionMetadata(p string) (map[string]map[string]any, error) {
+	var raw json.RawMessage
+	if err := ReadFolderIndex(p, &raw); err != nil {
+		return nil, err
+	}
 	entries := map[string]map[string]any{}
-	if err := ReadFolderIndex(p, &entries); err != nil {
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.UseNumber()
+	if err := decoder.Decode(&entries); err != nil {
 		return nil, err
 	}
 	for id, v := range entries {

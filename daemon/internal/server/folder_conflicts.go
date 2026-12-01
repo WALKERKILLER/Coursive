@@ -159,7 +159,7 @@ func (s *Server) folderConflict(_ http.ResponseWriter, r *http.Request) (any, er
 	// Serialize restore with local saves and received-file application. Check the
 	// expected revision and ownership inside the same lock as the replacement.
 	restored := false
-	e = s.Lib.ApplySyncFiles(func() error {
+	install := func() error {
 		if err := r.Context().Err(); err != nil {
 			return err
 		}
@@ -206,8 +206,22 @@ func (s *Server) folderConflict(_ http.ResponseWriter, r *http.Request) (any, er
 			return err
 		}
 		restored = true
+		if len(parts) == 4 && parts[1] == "course-data" && parts[3] == "metadata.json" {
+			if _, err := s.Data.MergeSessionMetadata(map[string]string{parts[2]: target}); err != nil {
+				return err
+			}
+		}
 		return s.markFolderConflict(r.PathValue("conflict"))
-	})
+	}
+	apply := func() error { return s.Lib.ApplySyncFiles(install) }
+	if s.Data != nil {
+		e = s.Data.ApplyRecovery(apply)
+		if errors.Is(e, datasync.ErrBusy) {
+			return nil, dataErr(e)
+		}
+	} else {
+		e = apply()
+	}
 	// The working file is installed even if recording its acknowledgement fails.
 	// Refresh it after releasing the library lock, including on client disconnect.
 	if restored {
