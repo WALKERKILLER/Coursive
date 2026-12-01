@@ -8,7 +8,59 @@ import '../lib/features/study_canvas/study_document.dart';
 import 'study_canvas_ui_test.dart' as fixture;
 import 'study_handwriting_test.dart' show sheet, close;
 
+class _VideoApi extends fixture.FixtureApi {
+  _VideoApi(super.doc);
+  final playback = <Uri>[];
+
+  @override
+  String canvasMediaUrl(String id, String object) {
+    playback.add(Uri.parse(super.canvasMediaUrl(id, object)));
+    throw StateError('Offline');
+  }
+}
+
 void main() {
+  for (final imported in [false, true]) {
+    testWidgets(
+      'a visible video keeps its poster until scoped playback (imported=$imported)',
+      (t) async {
+        final card = StudyCard(
+          id: 'clip',
+          type: 'video',
+          layer: 'main',
+          rect: const Rect.fromLTWH(300, 220, 420, 280),
+          source: 'study-assets/poster.png',
+          path: imported ? 'study-assets/video.mp4' : '',
+          originalPath: 'courses/pack/lecture/video.mp4',
+        );
+        final api = _VideoApi((sheet()..cards.add(card)).json());
+        await fixture.open(t, api);
+        expect(api.playback, isEmpty);
+        expect(
+          find.byWidgetPredicate(
+            (w) =>
+                w is Image &&
+                w.image is NetworkImage &&
+                (w.image as NetworkImage).url == api.fileUrl(card.source),
+          ),
+          findsOneWidget,
+        );
+        await t.tap(find.byTooltip('播放 (空格)'));
+        await t.pumpAndSettle();
+        expect(api.playback.single.pathSegments, [
+          'api',
+          'canvases',
+          'lec:fixture',
+          'media-file',
+          'clip',
+        ]);
+        expect(api.playback.single.queryParameters['token'], 'fixture');
+        expect(find.textContaining('无法播放此视频'), findsOneWidget);
+        await close(t);
+      },
+    );
+  }
+
   testWidgets(
     'video title moves, picture writes, playback controls retain their input',
     (t) async {

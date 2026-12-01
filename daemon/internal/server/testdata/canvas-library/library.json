@@ -1,0 +1,11 @@
+{
+  "notebook": {"id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","title":"Reading desk","course_id":"pack"},
+  "board": {"schemaVersion":1,"version":6,"revision":8,"camera":{"x":2,"y":3,"z":1},"layers":[{"id":"main","name":"Notes","visible":true}]},
+  "cards": [
+    {"schemaVersion":1,"value":{"id":"reading","type":"text","layer":"main","generation":"linked-note","document_id":"source-note","text":"","title":"Handout","x":20,"y":60,"w":480,"h":320,"rotation":0.5}},
+    {"schemaVersion":1,"value":{"id":"clip","type":"video","layer":"main","title":"Clip","x":530,"y":60,"w":360,"h":260,"source":"notebooks/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/study-assets/cover.png","original_path":"courses/pack/lecture/clip.mp4","source_lecture_id":"lecture"}}
+  ],
+  "ink": {"schemaVersion":1,"strokes":[{"id":"hand","anchor":"reading","layer":"main","tool":"pen","color":4281545523,"width":2.5,"points":[[20.25,17.5,0.17],[32,19,0.83]]}]},
+  "note":{"id":"source-note","lecture_id":"lecture","title":"Handout","body":"spectralfixture"},
+  "draft":{"schemaVersion":1,"origin":"external","id":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","title":"Review","operations":[{"op":"add","id":"extra","x":205,"y":35,"layer":"main","title":"Check","text":"Pending"}]}
+}

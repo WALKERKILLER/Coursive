@@ -490,14 +490,11 @@ func (l *Library) saveStudy(ctx context.Context, h CanvasHandle, d StudyDocument
 	}
 	for _, object := range d.Objects {
 		if id != "" && object.Type == "video" && object.OriginalPath != "" && object.Path == "" {
-			f, err := l.StudyCourseSource(ctx, id, object.OriginalPath)
+			f, err := l.openOriginalVideo(ctx, h, object)
 			if err != nil {
-				if err := l.validateCanvasProvenance(ctx, h, StudyDocument{Objects: []StudyObject{object}}); err != nil {
-					return d, err
-				}
-			} else {
-				f.Close()
+				return d, err
 			}
+			f.Close()
 		}
 	}
 	if e = validateStudy(d, r, dir, id == ""); e != nil {

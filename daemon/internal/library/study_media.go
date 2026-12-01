@@ -3,9 +3,9 @@ package library
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
-	"path"
 	"path/filepath"
 	"strings"
 )
@@ -15,6 +15,22 @@ type StudyMediaClip struct {
 	ImagePath    string `json:"image_path,omitempty"`
 	Fingerprint  string `json:"fingerprint"`
 	Availability string `json:"availability"`
+}
+
+// A lecture may reference its legacy course directory or an explicitly mounted
+// pack. Saving the reference and opening the stream use the same ownership check.
+func (l *Library) openOriginalVideo(ctx context.Context, h CanvasHandle, card StudyObject) (*os.File, error) {
+	if h.LectureID != "" {
+		f, err := l.StudyCourseSource(ctx, h.LectureID, card.OriginalPath)
+		if err == nil || !errors.Is(err, ErrStudyInvalid) {
+			return f, err
+		}
+	}
+	check := l.canvasSourceCheck(ctx, h)
+	if err := check(card.OriginalPath, card.SourceLectureID); err != nil {
+		return nil, err
+	}
+	return h.Root.Open(card.OriginalPath)
 }
 
 // Only a saved, explicit video object (or its lecture's indexed local video) may be processed.
@@ -33,32 +49,12 @@ func (l *Library) studyMediaFile(ctx context.Context, lecture, object string) (*
 		}
 		if o.Type == "video" {
 			if o.Path == "" && o.OriginalPath != "" {
-				if raw, ok := strings.CutPrefix(canvas, "lec:"); ok {
-					return l.StudyCourseSource(ctx, raw, o.OriginalPath)
-				}
-				handle, err := l.resolveCanvas(ctx, canvas)
+				h, err := l.resolveCanvas(ctx, canvas)
 				if err != nil {
 					return nil, err
 				}
-				defer handle.Root.Close()
-				items, err := l.packCatalog(ctx, handle.PackIDs)
-				if err != nil {
-					return nil, err
-				}
-				for _, item := range items {
-					if item.Path != o.OriginalPath {
-						continue
-					}
-					if err := checkedStudyDir(handle.Root, path.Dir(item.Path), false); err != nil {
-						return nil, err
-					}
-					st, err := handle.Root.Lstat(item.Path)
-					if err != nil || !st.Mode().IsRegular() {
-						return nil, ErrStudyInvalid
-					}
-					return handle.Root.Open(item.Path)
-				}
-				return nil, ErrStudyInvalid
+				defer h.Root.Close()
+				return l.openOriginalVideo(ctx, h, o)
 			}
 			return l.CanvasSource(ctx, canvas, o.Path)
 		}

@@ -534,9 +534,9 @@ func (l *Library) canvasPackIDs(ctx context.Context, id string) ([]string, error
 }
 
 // Source paths are checked against the mounted packs, independently of the card's display text.
-func (l *Library) validateCanvasProvenance(ctx context.Context, h CanvasHandle, d StudyDocument) error {
+func (l *Library) canvasSourceCheck(ctx context.Context, h CanvasHandle) func(rel, lecture string) error {
 	var catalog map[string]CatalogItem
-	check := func(rel, lecture string) error {
+	return func(rel, lecture string) error {
 		if lecture != "" {
 			lec, err := l.Store.Lecture(ctx, lecture)
 			if err != nil || !slices.Contains(h.PackIDs, lec.CourseID) {
@@ -571,6 +571,10 @@ func (l *Library) validateCanvasProvenance(ctx context.Context, h CanvasHandle, 
 		}
 		return nil
 	}
+}
+
+func (l *Library) validateCanvasProvenance(ctx context.Context, h CanvasHandle, d StudyDocument) error {
+	check := l.canvasSourceCheck(ctx, h)
 	for _, o := range d.Objects {
 		if err := check(o.OriginalPath, o.SourceLectureID); err != nil {
 			return err

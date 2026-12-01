@@ -50,6 +50,8 @@ flowchart LR
 | P0-2 外链笔记 | 两种笔记卡共用[外链笔记接口](study-canvas.md)。[库回归](../daemon/internal/library/canvas_note_test.go)覆盖正文变更、索引、证据指纹、记忆摘录、独立 Fork、越权引用和并发编辑。[界面回归](../app/test/study_markdown_reading_test.dart)从卡片菜单编辑 Markdown，核对正文写入、空正文同步和迟到的旧响应。Go 格式、vet 和 race 通过（22 个有测试的包），Node 167 项通过，Flutter 分析通过（393 项 info）、测试 440 项通过、1 项跳过，6 项仓库门禁通过。 |
 | P0-3 侧车兼容 | [匿名回归](../daemon/internal/library/study_legacy_draft_test.go)在修复前分别复现超大草稿导致列表失败、旧草稿离线导入失败和损坏元数据阻断目录。修复后同一组用例验证读取不改写旧稿、接受与拒绝分别持久化、重复接受、撤回、冲突时整批保留，以及离线导入后仍可审查。Go 格式、vet 和 race 通过（22 个有测试的包），Node 167 项、Flutter 441 项以及仓库 6 项门禁通过，Flutter 分析仅有 info。 |
 | 同步与笔记的锁顺序 | 同步在等待镜像写入完成时会占用画布锁，而笔记保存和重建索引需要按相反顺序取得这两把锁。[并发回归](../daemon/internal/library/mirror_test.go)在修改前两秒超时，改为先取得镜像锁后三次 race 回归均通过，Go 全量格式、vet、race 及仓库门禁通过。 |
+| P0-4 视频 | [视频组件测试](../app/test/study_video_hold_test.dart)复现首屏自动初始化播放器覆盖封面、导入视频绕过卡片路由。独立视频组件在打开时由画布刷新已保存引用。课次卡保存和播放跨包视频使用相同归属校验，解除挂载后流接口返回 404。 |
+| P0-5 匿名资料库 | [公开接口回归](../daemon/internal/server/canvas_library_fixture_test.go)使用[合成资料](../daemon/internal/server/testdata/canvas-library/library.json)覆盖分片笔记本列出、打开、保存、旧路由重开、草稿、记忆、合并检索、封面、视频 Range、改名置顶和删除。校验删除后保留源笔记与视频；通过带认证的本地 HTTP 服务实际解码 5 帧 H.264。Go 格式、vet 和 race 通过（22 个有测试的包），Node 167 项、Flutter 443 项和 6 项仓库门禁通过，Flutter 分析仅有 info。 |
 
 ## 交付顺序
 

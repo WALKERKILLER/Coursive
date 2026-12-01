@@ -10,8 +10,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/rendering.dart';
-import 'package:media_kit/media_kit.dart';
-import 'package:media_kit_video/media_kit_video.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:window_manager/window_manager.dart';
@@ -46,6 +44,7 @@ import '../practice/quiz.dart';
 import 'study_document.dart';
 import 'study_query.dart';
 import 'study_visual.dart';
+import 'study_canvas_video.dart';
 import 'study_attachment.dart';
 import 'study_pdf_column.dart';
 import 'study_shape.dart';
@@ -388,7 +387,7 @@ class StudyCanvasState extends State<StudyCanvas>
   final _capture = GlobalKey();
   final _dockKey = GlobalKey(), _zoomKey = GlobalKey();
   String? _previewVideoId;
-  final _localVideoKeys = <String, GlobalKey<_LocalVideoState>>{};
+  final _localVideoKeys = <String, GlobalKey<StudyCanvasVideoState>>{};
   final _localVideoTimes = <String, int>{};
   Rect? _regionSelection, _sourceHighlight;
   void _update(VoidCallback action) => setState(action);
@@ -2205,7 +2204,7 @@ class StudyCanvasState extends State<StudyCanvas>
 
   Widget _canvas(StudyDocument d) {
     final view = _visibleWorld;
-    _previewVideoId = d.cards.where((card) => card.type == 'video' && !card.collapsed &&
+    _previewVideoId = d.cards.where((card) => card.type == 'video' && card.source.isEmpty && !card.collapsed &&
         d.visible(card.layer) && card.visualBounds.overlaps(view)).firstOrNull?.id;
     final cardIds = d.cards.map((c) => c.id).toSet();
     _cardHeaderActions.removeWhere((id, _) => !cardIds.contains(id));
@@ -3017,21 +3016,18 @@ class StudyCanvasState extends State<StudyCanvas>
                       'video' => _snapshotVideo(
                         c,
                         _videoInput(
-                          _LocalVideo(
+                          StudyCanvasVideo(
                             key: _localVideoKeys.putIfAbsent(
                               c.id,
-                              () => GlobalKey<_LocalVideoState>(),
+                              () => GlobalKey<StudyCanvasVideoState>(),
                             ),
-                            url: c.path.isEmpty
-                                ? widget.api.canvasMediaUrl(
-                                    widget.host.id,
-                                    c.id,
-                                  )
-                                : widget.api.fileUrl(c.path),
+                            resolveMedia: () async {
+                              if (!await flush() || !mounted || document != d || !d.cards.contains(c)) return null;
+                              return widget.api.canvasMediaUrl(widget.host.id, c.id);
+                            },
                             posterUrl: c.source.isNotEmpty
                                 ? widget.api.fileUrl(c.source)
                                 : null,
-                            prepare: flush,
                             preview: _previewVideoId == c.id || _bookmarks.lastOrNull?.video == c.id,
                             initialMs: _localVideoTimes[c.id] ?? 0,
                             onPosition: (ms) => _localVideoTimes[c.id] = ms,
@@ -3124,165 +3120,6 @@ class StudyCanvasState extends State<StudyCanvas>
       ),
     );
   }
-}
-
-class _LocalVideo extends StatefulWidget {
-  const _LocalVideo({
-    super.key,
-    required this.url,
-    this.posterUrl,
-    required this.initialMs,
-    required this.prepare,
-    required this.preview,
-    required this.onPosition,
-  });
-  final String url;
-  final String? posterUrl;
-  final int initialMs;
-  final bool preview;
-  final Future<bool> Function() prepare;
-  final ValueChanged<int> onPosition;
-  @override
-  State<_LocalVideo> createState() => _LocalVideoState();
-}
-
-class _LocalVideoState extends State<_LocalVideo> {
-  late final player = Player();
-  late final controller = VideoController(player);
-  StreamSubscription? _errors;
-  StreamSubscription? _positions;
-  bool _failed = false;
-  Future<bool>? _ready;
-  bool get isPlaying => _ready != null && player.state.playing;
-  int? get positionMs => _ready == null ? null : player.state.position.inMilliseconds;
-
-  @override
-  void initState() {
-    super.initState();
-    if (widget.preview) _ensureOpen();
-  }
-
-  @override
-  void didUpdateWidget(covariant _LocalVideo old) {
-    super.didUpdateWidget(old);
-    if (widget.preview && _ready == null) _ensureOpen();
-  }
-
-  Future<bool> _ensureOpen() => _ready ??= _subscribeAndOpen();
-  Future<bool> _subscribeAndOpen() {
-    _errors = player.stream.error.listen((error) {
-      if (mounted) setState(() => _failed = true);
-    });
-    _positions = player.stream.position.listen(
-      (p) => widget.onPosition(p.inMilliseconds),
-    );
-    return _open();
-  }
-
-  Future<bool> _open() async {
-    try {
-      // The media route resolves saved canvas objects. Publishing the reference
-      // must finish before the player requests its authenticated URL.
-      if (!await widget.prepare()) throw const FormatException('Save failed');
-      if (!mounted) return false;
-      await controller.platform.future;
-      if (!mounted) return false;
-      await player.open(Media(widget.url), play: false);
-      if (mounted && widget.initialMs > 0)
-        await player.seek(Duration(milliseconds: widget.initialMs));
-      return mounted && !_failed;
-    } catch (_) {
-      if (mounted) setState(() => _failed = true);
-      return false;
-    }
-  }
-
-  Future<void> seekPaused(int milliseconds) async {
-    final pending = _ensureOpen();
-    if (mounted) setState(() {});
-    if (!await pending || !mounted || _failed)
-      throw FormatException(l10n.studyVideoUnavailable);
-    await player.seek(Duration(milliseconds: milliseconds));
-    await player.pause();
-  }
-
-  @override
-  void dispose() {
-    _errors?.cancel();
-    _positions?.cancel();
-    if (_ready != null) unawaited(player.dispose());
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => _ready == null
-      ? Stack(
-          fit: StackFit.expand,
-          children: [
-            if (widget.posterUrl != null && widget.posterUrl!.isNotEmpty)
-              Image.network(
-                widget.posterUrl!,
-                fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => const SizedBox.shrink(),
-              ),
-            Center(
-              child: Material(
-                color: Colors.black.withValues(alpha: 0.45),
-                shape: const CircleBorder(),
-                child: IconButton(
-                  tooltip: l10n.playerPlayTooltip,
-                  color: Colors.white,
-                  icon: const Icon(Icons.play_arrow_rounded),
-                  onPressed: () async {
-                    final pending = _ensureOpen();
-                    setState(() {});
-                    if (await pending && mounted) await player.play();
-                  },
-                ),
-              ),
-            ),
-          ],
-        )
-      : !_failed
-      ? MaterialDesktopVideoControlsTheme(
-          normal: const MaterialDesktopVideoControlsThemeData(
-            modifyVolumeOnScroll: false,
-            playAndPauseOnTap: false,
-            toggleFullscreenOnDoublePress: false,
-            primaryButtonBar: [],
-            topButtonBar: [],
-            buttonBarHeight: 48,
-            seekBarContainerHeight: 36,
-            bottomButtonBarMargin: EdgeInsets.zero,
-          ),
-          fullscreen: const MaterialDesktopVideoControlsThemeData(),
-          child: MaterialVideoControlsTheme(
-            normal: const MaterialVideoControlsThemeData(
-              volumeGesture: false,
-              brightnessGesture: false,
-              seekGesture: false,
-              seekOnDoubleTap: false,
-              speedUpOnLongPress: false,
-              primaryButtonBar: [],
-              topButtonBar: [],
-              bottomButtonBar: [
-                MaterialPlayOrPauseButton(),
-                MaterialPositionIndicator(),
-                Spacer(),
-                MaterialFullscreenButton(),
-              ],
-              buttonBarHeight: 48,
-              seekBarContainerHeight: 36,
-              bottomButtonBarMargin: EdgeInsets.zero,
-            ),
-            fullscreen: const MaterialVideoControlsThemeData(),
-            child: VideoCardHoldRegion(
-              bottomControlsHeight: 84,
-              child: Video(controller: controller),
-            ),
-          ),
-        )
-      : Center(child: Text(l10n.studyLocalVideoError));
 }
 
 /// The paper colour as shown: in dark mode each paper keeps a trace of its
