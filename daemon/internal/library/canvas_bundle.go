@@ -135,6 +135,9 @@ func (l *Library) snapshotBundle(ctx context.Context, h CanvasHandle, withMedia 
 	prefix := h.Dir + "/study-assets/"
 	for i := range doc.Objects {
 		c := &doc.Objects[i]
+		if err := l.snapshotCardNote(ctx, h, c); err != nil {
+			return out, err
+		}
 		if c.Type == "lecture" && withMedia && h.LectureID != "" {
 			assets, e := l.Store.Assets(ctx, h.LectureID)
 			if e != nil {

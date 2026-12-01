@@ -162,3 +162,22 @@ func (s *Server) notebookAsset(w http.ResponseWriter, r *http.Request) (any, err
 	out, e := s.Lib.ImportNotebookAsset(r.Context(), r.PathValue("id"), r.URL.Query().Get("name"), http.MaxBytesReader(w, r.Body, library.StudyAssetLimit+1), r.URL.Query().Get("paged") == "1")
 	return out, studyError(e)
 }
+
+func (s *Server) canvasCardNote(_ http.ResponseWriter, r *http.Request) (any, error) {
+	var edit *library.CanvasNoteEdit
+	if r.Method == http.MethodPut {
+		edit = &library.CanvasNoteEdit{}
+		if err := decode(r, edit); err != nil {
+			return nil, err
+		}
+	}
+	n, err := s.Lib.CanvasCardNote(r.Context(), r.PathValue("id"), r.PathValue("card"), edit)
+	if err != nil {
+		return nil, studyError(err)
+	}
+	if edit != nil {
+		s.Bus.Publish("notes_changed", map[string]string{"id": n.ID, "lecture_id": n.LectureID, "course_id": n.CourseID})
+		s.knowledgeChanged()
+	}
+	return map[string]string{"id": n.ID, "body": n.Body}, nil
+}

@@ -35,6 +35,9 @@ func (l *Library) captureBundleFork(ctx context.Context, out *bundleSnapshot, op
 		return os.ErrNotExist
 	}
 	c := d.Objects[index]
+	if err := l.snapshotCardNote(ctx, h, &c); err != nil {
+		return err
+	}
 	m, err := readMemory(h)
 	if err != nil {
 		return err

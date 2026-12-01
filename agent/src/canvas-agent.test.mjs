@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { CanvasRunner, CanvasToolScope, CANVAS_TOOLS } from './canvas-agent.mjs';
+import { executeMemoryTool } from './canvas-memory-tools.mjs';
 import { seeCanvasImages } from './vision.mjs';
 
 const context=()=>({workspace_id:'L',revision:7,object_ids:['pdf','generated'],editable_ids:['generated'],sources:[
@@ -342,4 +343,18 @@ test('explicit handout requests submit host-issued evidence and proposals only a
  assert.equal(submitted.length,1);assert.equal(submitted[0].evidence[0].anchor.page,3);
  assert.equal(submitted[0].evidence[0].anchor.quote,'计算 cache miss 的代价。');
  assert.equal(submitted[0].author.kind,'builtin');assert.equal(submitted[0].base_revision,7);
+});
+
+test('card memory returns only the requested note excerpt without granting evidence', async () => {
+  const scope = new CanvasToolScope(context());
+  const options = {canvas:'lec:L', scope, wholeCanvas:false, call: async () => ({
+    cards:{}, source_excerpts:{pdf:'计算 cache miss 的代价。', other:'outside selection'},
+  })};
+  const result = await executeMemoryTool('get_canvas_map', {level:'card', card_id:'pdf'}, options);
+  assert.deepEqual(result, {card_id:'pdf', memory:null, source_excerpt:'计算 cache miss 的代价。'});
+  assert.equal(scope.seen.size, 0);
+  const partial = {...options, call: async () => ({cards:{}, source_excerpts:{pdf:'another paragraph'}})};
+  assert.deepEqual(await executeMemoryTool('get_canvas_map', {level:'card', card_id:'pdf'}, partial),
+    {card_id:'pdf', memory:null});
+  await assert.rejects(executeMemoryTool('get_canvas_map', {level:'card', card_id:'other'}, options));
 });

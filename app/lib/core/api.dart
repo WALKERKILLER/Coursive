@@ -171,6 +171,15 @@ class Api {
       patch(canvasPath(id), changes);
   Future<dynamic> deleteCanvas(String id, {bool onlyEmpty=false}) =>
       _send('DELETE',canvasPath(id), query:onlyEmpty ? {'only_empty':'1'} : null);
+  String _cardNotePath(String id, String card) =>
+      '${canvasPath(id)}/cards/${Uri.encodeComponent(card)}/note';
+  Future<Map> readCanvasCardNote(String id, String card) async =>
+      await get(_cardNotePath(id, card)) as Map;
+  Future<Map> saveCanvasCardNote(String id, String card, String documentId,
+          String baseBody, String body) async =>
+      await put(_cardNotePath(id, card), {
+        'document_id': documentId, 'base_body': baseBody, 'body': body,
+      }) as Map;
   Future<dynamic> readCanvasDocument(String id) => get('${canvasPath(id)}/document');
   Future<dynamic> saveCanvasDocument(String id, Map document) => put('${canvasPath(id)}/document', document);
   Future<dynamic> readCanvasViewport(String id) => get('${canvasPath(id)}/viewport');

@@ -374,6 +374,20 @@ func NewID() string {
 func (l *Library) SaveNote(ctx context.Context, n store.Note) (store.Note, error) {
 	l.mirrorMu.Lock()
 	defer l.mirrorMu.Unlock()
+	n, err := l.saveNoteLocked(ctx, n)
+	if err == nil {
+		l.invalidateCanvasNotes()
+	}
+	return n, err
+}
+
+func (l *Library) invalidateCanvasNotes() {
+	l.studyMu.Lock()
+	l.canvasIndexDirty = true
+	l.studyMu.Unlock()
+}
+
+func (l *Library) saveNoteLocked(ctx context.Context, n store.Note) (store.Note, error) {
 	if n.CreateOnly && n.ID != "" {
 		if _, err := l.Store.Note(ctx, n.ID); err == nil {
 			return n, ErrStudyConflict
@@ -429,7 +443,7 @@ func (l *Library) SaveNote(ctx context.Context, n store.Note) (store.Note, error
 	}
 	fm := fmt.Sprintf("---\nschema: coursive/note@1\nid: %s\ntitle: %q\ncourse_id: %q\nlecture_id: %q\nsource: %s\nupdated_at: %s\n---\n\n",
 		n.ID, n.Title, n.CourseID, n.LectureID, orDefault(n.Source, "user"), time.Now().Format(time.RFC3339))
-	if err := writeFileAtomicNote(l.Abs(n.Path), []byte(fm+strings.TrimLeft(n.Body, "\n"))); err != nil {
+	if err := writeFileAtomicNote(l.Abs(n.Path), []byte(fm+n.Body)); err != nil {
 		return n, err
 	}
 	if oldPath != "" && oldPath != n.Path {
@@ -445,6 +459,8 @@ func (l *Library) SaveNote(ctx context.Context, n store.Note) (store.Note, error
 }
 
 func (l *Library) DeleteNote(ctx context.Context, id string) error {
+	l.mirrorMu.Lock()
+	defer l.mirrorMu.Unlock()
 	n, err := l.Store.Note(ctx, id)
 	if err != nil {
 		return err
@@ -458,6 +474,7 @@ func (l *Library) DeleteNote(ctx context.Context, id string) error {
 	if n.LectureID != "" {
 		l.WriteLectureJSON(ctx, n.LectureID)
 	}
+	l.invalidateCanvasNotes()
 	return nil
 }
 
@@ -622,7 +639,10 @@ func parseNote(p string) (store.Note, bool) {
 	if end < 0 {
 		return store.Note{}, false
 	}
-	n := store.Note{Body: strings.TrimLeft(s[4+end+4:], "\n")}
+	// One newline closes the delimiter line and one separates the Markdown.
+	// Preserve any further leading blank lines as part of the editable body.
+	body := strings.TrimPrefix(s[4+end+4:], "\n")
+	n := store.Note{Body: strings.TrimPrefix(body, "\n")}
 	for _, ln := range strings.Split(s[4:4+end], "\n") {
 		k, v, ok := strings.Cut(ln, ":")
 		if !ok {

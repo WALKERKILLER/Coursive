@@ -480,6 +480,9 @@ class StudyCanvasState extends State<StudyCanvas>
     });
     _syncSubscription = widget.api.sse('/api/events').listen((e) {
       final trace = e['data'];
+      if (e['type'] == 'notes_changed' && trace is Map && trace['id'] is String && document != null) {
+        unawaited(_refreshCardNotes(document!, noteId: trace['id'] as String));
+      }
       if (trace is Map && trace['canvas_id']==widget.host.id && ['canvas_draft_changed','canvas_draft_applied','canvas_changed'].contains(e['type'])) {
         if(['canvas_draft_changed','canvas_draft_applied'].contains(e['type'])||trace['commit_id']!=null)unawaited(_readDrafts());
         if(e['type']=='canvas_changed'&&trace['commit_id']!=null&&!_reviewingGhost)unawaited(_refreshFromSync());
@@ -490,6 +493,8 @@ class StudyCanvasState extends State<StudyCanvas>
       }
       if (e['type'] == 'sync_done' &&
           ((e['data'] as Map?)?['downloaded'] as num? ?? 0) > 0) {
+        final d = document;
+        if (d != null) unawaited(_refreshCardNotes(d));
         unawaited(_refreshFromSync());
       }
     }, onError: (_) {});
@@ -566,9 +571,7 @@ class StudyCanvasState extends State<StudyCanvas>
         document!.edit = 1;
         _savedEdit = 0;
         document!.addListener(_changed);
-        if (document!.cards.any((c) => c.linkedNote && c.text.isEmpty)) {
-          unawaited(_hydrateLinkedNotes(document!));
-        }
+        unawaited(_refreshCardNotes(document!));
         if (mounted) setState(() => _status = '已恢复本机草稿，请选择保留版本');
         return;
       }
@@ -579,9 +582,7 @@ class StudyCanvasState extends State<StudyCanvas>
         _lessonStarted = true;
         WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) unawaited(_openLesson(reveal:widget.startLesson)); });
       }
-      if (d.cards.any((c) => c.linkedNote && c.text.isEmpty)) {
-        unawaited(_hydrateLinkedNotes(d));
-      }
+      unawaited(_refreshCardNotes(d));
       if (!_startConsumed) {
         _startConsumed = true;
         WidgetsBinding.instance.addPostFrameCallback((_) async {
@@ -604,24 +605,33 @@ class StudyCanvasState extends State<StudyCanvas>
     }
   }
 
-  Future<void> _hydrateLinkedNotes(StudyDocument d) async {
-    final linked = d.cards.where((c) => c.linkedNote && c.text.isEmpty).toList();
-    if (linked.isEmpty) return;
-    var updated = false;
-    for (final c in linked) {
+  // Only the newest outstanding read may update a card in this document.
+  final _cardNoteReads = Expando<Object>();
+
+  Future<void> _refreshCardNotes(StudyDocument d, {String? noteId}) async {
+    final cards = d.cards.where((c) =>
+        c.externalNote && (noteId == null || c.documentId == noteId)).toList();
+    for (final c in cards) {
+      if (!mounted || document != d) return;
+      final request = Object();
+      final reference = c.documentId, previous = c.text;
+      _cardNoteReads[c] = request;
+      String body;
       try {
-        final note = await widget.api.get(
-          '/api/notes/${Uri.encodeComponent(c.documentId)}',
-        ) as Map;
-        if (!mounted || document != d) return;
-        final body = note['body'];
-        if (body is String && body.isNotEmpty) {
-          c.text = body;
-          updated = true;
-        }
-      } catch (_) {}
-    }
-    if (updated && mounted && document == d) {
+        final note = await widget.api.readCanvasCardNote(widget.host.id, c.id);
+        if (note['id'] != reference || note['body'] is! String) continue;
+        body = note['body'] as String;
+      } on ApiError catch (e) {
+        if (e.status != 404) continue;
+        body = '';
+      } catch (_) {
+        continue;
+      }
+      if (!mounted || document != d) return;
+      if (_cardNoteReads[c] != request || c.documentId != reference ||
+          !d.cards.contains(c) || c.text != previous || c.text == body) continue;
+      _rebaseMarkdownNotes(c, body);
+      c.text = body;
       setState(() => _cardTextEpoch++);
     }
   }
@@ -1843,6 +1853,31 @@ class StudyCanvasState extends State<StudyCanvas>
   }
 
   Future<void> _text([StudyCard? card, TextRange? passage]) async {
+    final reference = card?.documentId;
+    if (card != null && card.externalNote) {
+      final d = document;
+      try {
+        if (!await flush()) {
+          if (mounted) _toast(l10n.studyPendingSave);
+          return;
+        }
+        if (!mounted || document != d || d == null || !d.cards.contains(card)) return;
+        final note = await widget.api.readCanvasCardNote(widget.host.id, card.id);
+        if (!mounted || document != d || !d.cards.contains(card)) return;
+        if (note['id'] != reference || reference != card.documentId || note['body'] is! String) {
+          _toast(l10n.studySelectionChanged);
+          return;
+        }
+        _cardNoteReads[card] = null;
+        final body = note['body'] as String;
+        _rebaseMarkdownNotes(card, body);
+        setState(() { card.text = body; _cardTextEpoch++; });
+      } catch (e) {
+        if (mounted) _toast('$e');
+        return;
+      }
+    }
+    if (!mounted) return;
     final original = card?.text;
     final input = TextEditingController(text: original ?? '');
     if (passage != null &&
@@ -1896,17 +1931,12 @@ class StudyCanvasState extends State<StudyCanvas>
       _toast(l10n.studyLocked);
       return;
     }
-    if (card?.lessonNote == true || card?.linkedNote == true) {
+    if (card != null && card.externalNote) {
       try {
-        final path = '/api/notes/${Uri.encodeComponent(card!.documentId)}';
-        final current = await widget.api.get(path) as Map;
-        if (card.lessonNote && current['lecture_id'] != widget.ctl.lectureId) {
-          throw StateError(l10n.studySelectionChanged);
-        }
-        if (current['body'] != original) throw StateError(l10n.studySelectionChanged);
-        await widget.api.put('/api/notes', {...current.cast<String,dynamic>(),'body':text,'base_body':original});
+        await widget.api.saveCanvasCardNote(widget.host.id, card.id, reference!, original!, text);
       } catch (e) { if (mounted) _toast('$e'); return; }
-      if (!mounted || document != d || !d.cards.contains(card)) return;
+      if (!mounted || document != d || !d.cards.contains(card) || reference != card.documentId) return;
+      _cardNoteReads[card] = null;
     } else {
       d.checkpoint();
     }

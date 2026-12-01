@@ -2,7 +2,9 @@ package library
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
+	"errors"
 	"github.com/walkerkiller/coursive/daemon/internal/store"
 	"io"
 	"log"
@@ -13,7 +15,7 @@ import (
 	"strings"
 )
 
-func canvasIndex(h CanvasHandle, d StudyDocument, m StudyMemory) store.CanvasIndex {
+func (l *Library) canvasIndex(ctx context.Context, h CanvasHandle, d StudyDocument, m StudyMemory) (store.CanvasIndex, error) {
 	c := store.CanvasIndex{ID: h.CanonicalID, Kind: h.Kind, Title: h.meta.Title, LectureID: h.LectureID, Dir: h.Dir, Packs: h.meta.PackIDs, Pinned: h.meta.Pinned, UpdatedAt: h.meta.UpdatedAt, LastOpenedAt: h.meta.LastOpenedAt}
 	if st, err := h.Root.Stat(h.Dir + "/study-canvas.json"); err == nil {
 		c.UpdatedAt = max(c.UpdatedAt, st.ModTime().Unix())
@@ -35,6 +37,13 @@ func canvasIndex(h CanvasHandle, d StudyDocument, m StudyMemory) store.CanvasInd
 	}
 	for _, o := range d.Objects {
 		title, body := o.Title, studyText(o)
+		if o.externalNote() {
+			n, err := l.cardNote(ctx, h, o)
+			if err != nil && !errors.Is(err, sql.ErrNoRows) {
+				return c, err
+			}
+			body = n.Body
+		}
 		if o.Widget != nil {
 			if title == "" {
 				title = o.Widget.Fallback.Title
@@ -46,11 +55,15 @@ func canvasIndex(h CanvasHandle, d StudyDocument, m StudyMemory) store.CanvasInd
 	for _, o := range d.PluginObjects {
 		add(o.ID, o.Type, o.Content.Title, o.Content.Text, nil)
 	}
-	return c
+	return c, nil
 }
 
 func (l *Library) indexCanvas(ctx context.Context, h CanvasHandle, d StudyDocument, m StudyMemory) error {
-	err := l.Store.ReplaceCanvasIndexes(ctx, []store.CanvasIndex{canvasIndex(h, d, m)}, false)
+	index, err := l.canvasIndex(ctx, h, d, m)
+	if err != nil {
+		return err
+	}
+	err = l.Store.ReplaceCanvasIndexes(ctx, []store.CanvasIndex{index}, false)
 	if err != nil {
 		l.canvasIndexDirty = true
 	}
@@ -97,7 +110,11 @@ func (l *Library) rebuildCanvasIndex(ctx context.Context) (int, error) {
 			var m StudyMemory
 			m, err = readMemory(h)
 			if err == nil {
-				indexes = append(indexes, canvasIndex(h, d, m))
+				var index store.CanvasIndex
+				index, err = l.canvasIndex(ctx, h, d, m)
+				if err == nil {
+					indexes = append(indexes, index)
+				}
 			}
 		}
 		h.Root.Close()

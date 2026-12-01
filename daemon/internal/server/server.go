@@ -218,6 +218,8 @@ func (s *Server) Handler() http.Handler {
 	h("GET /api/canvases/{id}/memory", s.canvasMemory)
 	h("PUT /api/canvases/{id}/memory", s.canvasMemory)
 	h("PATCH /api/canvases/{id}/memory/cards/{card}", s.canvasMemory)
+	h("GET /api/canvases/{id}/cards/{card}/note", s.canvasCardNote)
+	h("PUT /api/canvases/{id}/cards/{card}/note", s.canvasCardNote)
 	h("POST /api/canvases/{id}/fork-card", s.forkCard)
 	h("GET /api/canvases", s.listCanvases)
 	h("POST /api/canvases", s.createCanvas)

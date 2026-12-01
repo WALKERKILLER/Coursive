@@ -34,7 +34,11 @@ PDF 模块标题栏的「在画布展开为一列」将各页按页码竖向铺�
 | 保存 | `PUT /api/lectures/{id}/study-canvas` | 完整文档及读取的 revision；返回递增后的 revision |
 | 文件导入 | `POST /api/lectures/{id}/study-canvas/assets?name=...` | 原始文件字节；返回 `objects` 卡片数组 |
 | 课件导入 | `POST /api/lectures/{id}/study-canvas/assets?path=...` | 当前课次内的原课件相对路径；返回同一对象结构 |
+| 读取外链笔记卡 | `GET /api/canvases/{id}/cards/{card}/note` | 返回笔记的 `id`、Markdown `body`，空正文返回空字符串 |
+| 编辑外链笔记卡 | `PUT /api/canvases/{id}/cards/{card}/note` | 传入 `document_id`、读到的完整 `base_body` 和新 `body`。正文或引用已变更返回 409，找不到卡片或无权引用笔记返回 404 |
 | 导出预览 | `POST /api/export/pdf-preview?page=n` | 应用即将保存的 PDF 字节（不超过 40 MiB）；返回该页 PNG、页数与尺寸，不保存文件。仅供应用使用，Node 客户端不调用 |
+
+标记为 `lesson-note` 或 `linked-note` 的文本卡通过 `document_id` 引用笔记。显示、编辑、检索和原文引用均使用笔记正文。画布记忆响应中的 `source_excerpts` 为可见外链卡提供最多 240 个 Unicode 码点的正文摘录，用户编辑的摘要独立保存。卡片 Fork 与离线导出复制当时的 Markdown 正文。已打开的画布收到 `notes_changed` 后按笔记 ID 刷新对应卡片。
 
 客户端读取 version 1–8，默认保存 version 3，包含 camera 的 x/y/z、layers、objects、strokes 和 connections；有旋转图片时保存 version 4，有插件对象时保存 version 5；自由旋转使用 version 6，整体内容缩放通过 version 7 的 `content_scale` 保存，旧卡片默认比例 1。位置锁定使用 version 8 的 `position_locked`。读取含锁定字段的候选版旧文档时，下次保存升级为 8，并保留 `study-canvas.pre-v8.json`。解除锁定后文档保留格式 8。缩放与输入契约见[统一变换规范](specs/0034-canvas-gesture-and-uniform-scale.md)。新字段定义见[多模态对象](multimodal-canvas.md)。不支持新版格式的旧应用拒绝更高版本，回退前须保留新版画布或恢复备份，不能用旧版覆盖新版文档。卡片记录 id/type/layer、x/y/w/h、title/text 及库内 path/source；笔迹记录 id/layer/anchor、tool/color/width 和 `[x,y,pressure]` 点列。导入素材引用只允许本课次 study-assets 内的常规文件；课程视频引用通过课程归属校验解析其他课次的本地视频；目录与文件符号链接均拒绝。所有接口使用现有 coursive-daemon 认证，Node 客户端同步声明接口；模型只返回回答与来源，完整画布文档由 Flutter 验证并保存。
 

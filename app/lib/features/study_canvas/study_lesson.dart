@@ -19,22 +19,6 @@ extension _StudyLesson on StudyCanvasState {
     _update(() => _lessonBusy = true);
     if (reveal && _lessonState.isEmpty) _toast(l10n.lessonLoading);
     try {
-      if (!reveal) {
-        // The canvas cache remains readable offline. Refresh real note bodies
-        // even when the teaching plugin has subsequently been disabled.
-        for (final c in d.cards.where((c) => c.lessonNote).toList()) {
-          final note =
-              await widget.api.get('/api/notes/${c.documentId}') as Map;
-          if (!mounted || document != d) return;
-          if (note['lecture_id'] == widget.ctl.lectureId &&
-              note['body'] is String &&
-              c.text != note['body']) {
-            _rebaseMarkdownNotes(c, note['body'] as String);
-            c.text = note['body'] as String;
-            d.changed();
-          }
-        }
-      }
       var result = await _lessonRequest(reveal ? 'open' : 'status');
       if (!mounted || document != d) return;
       if (result['branches'] is List) {

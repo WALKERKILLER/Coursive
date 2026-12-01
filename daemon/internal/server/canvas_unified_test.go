@@ -59,7 +59,27 @@ func TestCanvasRoutesShareOneDocumentAndConflictBoundary(t *testing.T) {
 		var d library.StudyDocument
 		call("GET", old, nil, 200, &d)
 		d.Strokes = append(d.Strokes, library.StudyStroke{ID: "human", Layer: "main", Tool: "pen", Width: 2, Points: [][3]float64{{7, 12, .5}}})
+		note, err := lib.SaveNote(context.Background(), store.Note{Title: "Fixture", Body: "source", LectureID: "lesson"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		d.Objects = append(d.Objects, library.StudyObject{ID: "linked", Type: "text", Layer: "main", W: 300, H: 200, Generation: "linked-note", DocumentID: note.ID})
 		call("PUT", base+"/document", d, 200, nil)
+		cardPath := base + "/cards/linked/note"
+		var current map[string]string
+		call("GET", cardPath, nil, 200, &current)
+		if current["id"] != note.ID || current["body"] != "source" {
+			t.Fatal(current)
+		}
+		edit := map[string]string{"document_id": note.ID, "base_body": "source", "body": ""}
+		call("PUT", cardPath, edit, 200, &current)
+		call("PUT", cardPath, edit, 409, nil)
+		current = nil
+		call("GET", cardPath, nil, 200, &current)
+		if body, ok := current["body"]; !ok || body != "" {
+			t.Fatal(current)
+		}
+		call("GET", base+"/cards/missing/note", nil, 404, nil)
 		call("PUT", old, d, 409, nil)
 		call("GET", old, nil, 200, &d)
 		if len(d.Strokes) != 1 || d.Strokes[0].Points[0][0] != 7 {

@@ -130,10 +130,11 @@ class StudyCard {
   List<StudyAnchor> sources;
   Map<String, String> responses;
   bool get lessonNote => type == 'text' && generation == 'lesson-note' && RegExp(r'^lesson-[0-9a-f]{32}$').hasMatch(documentId);
+  bool get externalNote => lessonNote || linkedNote;
   bool get linkedNote => type == 'text' && generation == 'linked-note' && documentId.isNotEmpty;
   bool get markdownReader =>
       type == 'text' &&
-      (lessonNote || linkedNote || pinnedAnswer || generation == 'lecture-reference' ||
+      (externalNote || generation == 'markdown' || pinnedAnswer || generation == 'lecture-reference' ||
           source.toLowerCase().endsWith('.md') ||
           source.toLowerCase().endsWith('.markdown'));
   bool get passageAside => type == 'conversation' && generation == 'markdown-aside';

@@ -25,7 +25,14 @@ export async function executeMemoryTool(name, args, {call, canvas, scope, wholeC
       if(!Number.isInteger(offset)||offset<0||offset>2000)throw Error('画布偏移无效');
       return {clusters:memory.clusters.slice(offset,offset+16).map(c=>({id:c.id,title:c.title,summary:c.summary.slice(0,500),card_ids:c.card_ids.slice(0,24)})),total:memory.clusters.length};
     }
-    if(args.level==='card')return {card_id:args.card_id,memory:memory.cards[args.card_id]??null};
+    if(args.level==='card'){
+      const excerpt = memory.source_excerpts?.[args.card_id];
+      const visible = typeof excerpt === 'string' && (wholeCanvas ||
+        [...scope.sources.values()].some(s => s.anchor?.object_id === args.card_id &&
+          typeof s.text === 'string' && s.text.includes(excerpt)));
+      return {card_id:args.card_id, memory:memory.cards[args.card_id]??null,
+        ...(visible ? {source_excerpt:excerpt} : {})};
+    }
     throw Error('画布记忆层级无效');
   }
   if(name==='unified_search'){

@@ -47,6 +47,7 @@ flowchart LR
 | 首轮测绘 | 先处理无出口的画布状态和分片数据读取。匿名夹具由格式生成；从真实库仅核对目录、键、类型、哈希及父子关系。 |
 | P0-1 页面出口 | 在 [Flutter 组件测试](../app/test/study_canvas_ui_test.dart) 中挂起文档读取，再让它失败。修复前找不到返回键；修复后加载和错误状态均可触发页面原有的退出处理，重试后恢复画布。Flutter 分析和画布界面测试 26 项通过。 |
 | P0-1 分片文档 | [读取策略](decisions/0044-split-notebook-read-compatibility.md)以现有文档优先。匿名分片夹具在修复前列出 0 张卡；修复后旧接口与统一接口可读取分片正文与附着笔迹。显式保存后重开，坐标、压力与历史决定保真。损坏块、陈旧保存和未解决的分支冲突均有回归用例。 |
+| P0-2 外链笔记 | 两种笔记卡共用[外链笔记接口](study-canvas.md)。[库回归](../daemon/internal/library/canvas_note_test.go)覆盖正文变更、索引、证据指纹、记忆摘录、独立 Fork、越权引用和并发编辑。[界面回归](../app/test/study_markdown_reading_test.dart)从卡片菜单编辑 Markdown，核对正文写入、空正文同步和迟到的旧响应。Go 格式、vet 和 race 通过（22 个有测试的包），Node 167 项通过，Flutter 分析通过（393 项 info）、测试 440 项通过、1 项跳过，6 项仓库门禁通过。 |
 
 ## 交付顺序
 

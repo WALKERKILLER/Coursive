@@ -282,6 +282,7 @@ func (l *Library) canvasContext(ctx context.Context, canvas, id string, q StudyC
 		}
 	}
 	budget := 24000
+	var noteCanvas CanvasHandle
 	for _, oid := range q.Objects {
 		o, ok := objects[oid]
 		if !ok || !visible[o.Layer] {
@@ -315,6 +316,20 @@ func (l *Library) canvasContext(ctx context.Context, canvas, id string, q StudyC
 			selection = scoped
 		}
 		text := studyText(o)
+		if o.externalNote() {
+			if noteCanvas.Root == nil {
+				noteCanvas, e = l.resolveCanvas(ctx, canvas)
+				if e != nil {
+					return out, e
+				}
+				defer noteCanvas.Root.Close()
+			}
+			n, err := l.cardNote(ctx, noteCanvas, o)
+			if err != nil {
+				return out, err
+			}
+			text = n.Body
+		}
 		anchor := StudyAnchor{ID: "object-" + o.ID, WorkspaceID: id, ObjectID: o.ID, Kind: o.Type, DocumentID: o.DocumentID, Page: o.Page, SourceLectureID: o.SourceLectureID, OriginalPath: o.OriginalPath, Fingerprint: studyHash(text)}
 		// Paged PDF cards still use the PDF source-anchor contract.
 		if anchor.Kind == "pdfdoc" {

@@ -3,6 +3,7 @@ package library
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"io"
@@ -34,12 +35,13 @@ type MemoryCluster struct {
 	Relations []string `json:"relations"`
 }
 type StudyMemory struct {
-	SchemaVersion int                   `json:"schema_version"`
-	Revision      int64                 `json:"revision"`
-	CanvasID      string                `json:"canvas_id"`
-	Brief         CanvasBrief           `json:"brief"`
-	Clusters      []MemoryCluster       `json:"clusters"`
-	Cards         map[string]CardMemory `json:"cards"`
+	SourceExcerpts map[string]string     `json:"source_excerpts,omitempty"` // Read-only projection of visible external note cards.
+	SchemaVersion  int                   `json:"schema_version"`
+	Revision       int64                 `json:"revision"`
+	CanvasID       string                `json:"canvas_id"`
+	Brief          CanvasBrief           `json:"brief"`
+	Clusters       []MemoryCluster       `json:"clusters"`
+	Cards          map[string]CardMemory `json:"cards"`
 }
 
 func readMemory(h CanvasHandle) (StudyMemory, error) {
@@ -73,6 +75,7 @@ func readMemory(h CanvasHandle) (StudyMemory, error) {
 	if err = json.Unmarshal(b, &m); err != nil {
 		return m, err
 	}
+	m.SourceExcerpts = nil
 	if m.SchemaVersion != 1 || m.CanvasID != h.CanonicalID || m.Cards == nil {
 		return m, ErrStudyInvalid
 	}
@@ -207,8 +210,7 @@ func (l *Library) CanvasMemory(ctx context.Context, id string, next *StudyMemory
 		return empty, err
 	}
 	if next == nil && patch == nil {
-		projectMemory(&m, d)
-		return m, nil
+		return l.projectCanvasMemory(ctx, h, d, m)
 	}
 	existing := m.Clusters
 	projectMemory(&m, d)
@@ -248,11 +250,46 @@ func (l *Library) CanvasMemory(ctx context.Context, id string, next *StudyMemory
 		return empty, err
 	}
 	l.refreshCanvasIndex(ctx, h, &d)
+	return l.projectCanvasMemory(ctx, h, d, m)
+}
+
+func (l *Library) projectCanvasMemory(ctx context.Context, h CanvasHandle, d StudyDocument, m StudyMemory) (StudyMemory, error) {
 	projectMemory(&m, d)
+	m.SourceExcerpts = nil
+	visible := make(map[string]bool, len(d.Layers))
+	for _, layer := range d.Layers {
+		visible[layer.ID] = layer.Visible
+	}
+	for _, c := range d.Objects {
+		if !visible[c.Layer] || !c.externalNote() {
+			continue
+		}
+		n, err := l.cardNote(ctx, h, c)
+		if errors.Is(err, sql.ErrNoRows) {
+			continue
+		}
+		if err != nil {
+			return StudyMemory{}, err
+		}
+		if m.SourceExcerpts == nil {
+			m.SourceExcerpts = make(map[string]string)
+		}
+		excerpt := n.Body
+		count := 0
+		for offset := range excerpt {
+			if count == 240 {
+				excerpt = excerpt[:offset]
+				break
+			}
+			count++
+		}
+		m.SourceExcerpts[c.ID] = excerpt
+	}
 	return m, nil
 }
 
 func writeMemory(h CanvasHandle, m StudyMemory) error {
+	m.SourceExcerpts = nil
 	b, err := json.Marshal(m)
 	if err != nil {
 		return err

@@ -175,6 +175,9 @@ func (l *Library) prepareFork(ctx context.Context, src, dst CanvasHandle, doc St
 	if card.ID == "" {
 		return out, os.ErrNotExist
 	}
+	if err = l.snapshotCardNote(ctx, src, &card); err != nil {
+		return out, err
+	}
 	if len(doc.Objects)+len(doc.PluginObjects) >= 2000 {
 		return out, ErrStudyLimit
 	}

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
@@ -68,11 +69,73 @@ class _AsideApi extends fixture.FixtureApi {
   };
 }
 
+class _CardNoteApi extends fixture.FixtureApi {
+  _CardNoteApi(super.doc);
+  String body = imported().text;
+  Completer<Map>? nextNoteRead;
+  final edits = <List<String>>[];
+
+  @override
+  Future<Map> readCanvasCardNote(String id, String card) async {
+    expect([id, card], ['lec:fixture', 'md']);
+    final read = nextNoteRead;
+    nextNoteRead = null;
+    return read == null ? {'id':'source-note', 'body':body} : read.future;
+  }
+
+  @override
+  Future<Map> saveCanvasCardNote(String id, String card, String documentId,
+      String baseBody, String nextBody) async {
+    expect(baseBody, body);
+    edits.add([id, card, documentId, baseBody, nextBody]);
+    body = nextBody;
+    return {'id': documentId, 'body': body};
+  }
+}
+
 Finder annotationInput() => find.descendant(
   of: find.byType(TextFormField),
   matching: find.byType(TextField),
 );
 void main() {
+  testWidgets('linked Markdown reads and edits the scoped note and ignores late refreshes', (t) async {
+    final card = imported('')..generation = 'linked-note'..documentId = 'source-note';
+    final api = _CardNoteApi((sheet()..cards.add(card)).json());
+    final pending = Completer<Map>();
+    api.nextNoteRead = pending;
+    final key = await fixture.open(t, api);
+    final current = key.currentState!.document!.cards.single;
+    expect(current.text, isEmpty);
+    void changed() => api.syncEvents.add({
+      'type': 'notes_changed', 'data': {'id':'source-note'},
+    });
+    changed();
+    await t.pumpAndSettle();
+    expect(current.text, api.body);
+    pending.complete({'id':'source-note', 'body':'stale'});
+    await t.pumpAndSettle();
+    expect(current.text, api.body);
+    await t.tap(find.byIcon(Icons.more_horiz_rounded).first);
+    await t.pumpAndSettle();
+    await t.tap(find.text('编辑 Markdown'));
+    await t.pumpAndSettle();
+    final editor = find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextField));
+    final original = api.body;
+    expect(t.widget<TextField>(editor).controller!.text, original);
+    await t.enterText(editor, 'new body');
+    await t.tap(find.text('保存').last);
+    await t.pumpAndSettle();
+    expect(api.edits.single, ['lec:fixture','md','source-note',original,'new body']);
+    expect(current.text, 'new body');
+    expect(await key.currentState!.flush(), isTrue);
+    expect(StudyDocument.fromJson(api.doc).cards.single.text, isEmpty);
+    api.body = '';
+    changed();
+    await t.pumpAndSettle();
+    expect(current.text, isEmpty);
+    await close(t);
+  });
+
   test('recognizes daemon asset suffix even after a title change', () {
     expect(imported('assets/source.md').readerCard, isTrue);
     expect(StudyCard.fromJson(imported().json()).markdownReader, isTrue);

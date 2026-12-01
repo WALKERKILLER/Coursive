@@ -106,6 +106,8 @@ extension _CanvasMemories on StudyCanvasState {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(card.title),
+                if ((memory['source_excerpts'] as Map?)?[card.id] case final String excerpt)
+                  ListTile(title: Text(l10n.studyExcerpt), subtitle: Text(excerpt)),
                 TextFormField(
                   initialValue: summary,
                   decoration: InputDecoration(
