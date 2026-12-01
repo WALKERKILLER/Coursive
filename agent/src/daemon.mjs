@@ -70,7 +70,10 @@ export const canvasRunPath = (id = '') => `/agent/canvas/runs${id ? `/${encodeUR
 export const saveStudyCanvas = (id, document) => api('PUT', studyCanvasPath(id), document);
 export const importStudyCourseware = (id, path) => api('POST', `${studyCanvasPath(id)}/assets?path=${encodeURIComponent(path)}`, {});
 export async function importStudyAsset(id, name, bytes) {
-	const response = await fetch(`${BASE}${studyCanvasPath(id)}/assets?name=${encodeURIComponent(name)}`, {
+	return uploadAssetAt(studyCanvasPath(id),name,bytes);
+}
+async function uploadAssetAt(base,name,bytes) {
+	const response = await fetch(`${BASE}${base}/assets?name=${encodeURIComponent(name)}`, {
 		method: 'POST', headers: { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/octet-stream' }, body: bytes, signal: AbortSignal.timeout(180_000),
 	});
 	const value = await response.json();
@@ -99,8 +102,11 @@ export const searchStudySources = (lecture,query) => api('POST',`${studyCanvasPa
 export const readStudySource = (lecture,source,offset=0,limit=12000) => api('POST',`${studyCanvasPath(lecture)}/sources/read`,{source,offset,limit});
 export const resolveStudySource = (lecture,source) => api('POST',`${studyCanvasPath(lecture)}/sources/resolve`,{source});
 export async function uploadStudyAttachment(lecture,bytes,selection){
+ return uploadAttachmentAt(studyCanvasPath(lecture),bytes,selection);
+}
+async function uploadAttachmentAt(base,bytes,selection) {
  const form=new FormData();form.append('image',new Blob([bytes],{type:'image/png'}),'selection.png');form.append('selection',JSON.stringify(selection));
- const response=await fetch(`${BASE}${studyCanvasPath(lecture)}/attachments`,{method:'POST',headers:{Authorization:`Bearer ${TOKEN}`},body:form,signal:AbortSignal.timeout(60000)});
+ const response=await fetch(`${BASE}${base}/attachments`,{method:'POST',headers:{Authorization:`Bearer ${TOKEN}`},body:form,signal:AbortSignal.timeout(60000)});
  const result=await response.json();if(!response.ok)throw new Error(result.error??`HTTP ${response.status}`);return result;
 }
 
@@ -119,3 +125,51 @@ export async function importNotebookAsset(id, name, bytes, {paged = false} = {})
 
 // Keep object metadata such as content_scale and position_locked when
 // forwarding the complete canvas document.
+
+export const canvasPath = (id) => `/api/canvases/${encodeURIComponent(id)}`;
+export const listCanvases = (filters = {}) => get(`/api/canvases?${new URLSearchParams(filters)}`);
+export const createCanvas = (options = {}) => api('POST', '/api/canvases', options);
+export const patchCanvas = (id, changes) => api('PATCH', canvasPath(id), changes);
+export const deleteCanvas = (id, {onlyEmpty=false}={}) => api('DELETE', canvasPath(id)+(onlyEmpty?'?only_empty=1':''));
+export const readCanvasDocument = (id) => get(`${canvasPath(id)}/document`);
+export const saveCanvasDocument = (id, document) => api('PUT', `${canvasPath(id)}/document`, document);
+export const readCanvasViewport = (id) => get(`${canvasPath(id)}/viewport`);
+export const saveCanvasViewport = (id, viewport) => api('PUT', `${canvasPath(id)}/viewport`, viewport);
+export const importCanvasAsset = (id,name,bytes) => uploadAssetAt(canvasPath(id),name,bytes);
+export const attachCanvasLecture = (id,pack,lecture) => api('POST',`${canvasPath(id)}/materials/attach`,{pack_id:pack,lecture_id:lecture});
+export const attachCanvasMaterial = (id,pack,path) => api('POST',`${canvasPath(id)}/materials/attach`,{pack_id:pack,path});
+export const importCanvasMaterial = (id,path) => api('POST',`${canvasPath(id)}/material`,{path});
+export const readCanvasPDFPage = (id,source,page) => get(`${canvasPath(id)}/pdf-page?${new URLSearchParams({source,page})}`);
+export const readCanvasContext = (id,selection) => api('POST',`${canvasPath(id)}/context`,selection);
+export const canvasConversation = (id,conversation) => get(`${canvasPath(id)}/conversations/${encodeURIComponent(conversation)}`);
+export const saveCanvasConversation = (id,conversation,data) => api('PUT',`${canvasPath(id)}/conversations/${encodeURIComponent(conversation)}`,data);
+export const uploadCanvasAttachment = (id,bytes,selection) => uploadAttachmentAt(canvasPath(id),bytes,selection);
+export const readCanvasAttachment = (id,attachment) => get(`${canvasPath(id)}/attachments/${encodeURIComponent(attachment)}`);
+export const canvasAttachmentImagePath = (id,attachment) => `${canvasPath(id)}/attachments/${encodeURIComponent(attachment)}/image`;
+export const searchCanvasSources = (id,query) => api('POST',`${canvasPath(id)}/sources/search`,{query});
+export const readCanvasSource = (id,source,offset=0,limit=12000) => api('POST',`${canvasPath(id)}/sources/read`,{source,offset,limit});
+export const resolveCanvasSource = (id,source) => api('POST',`${canvasPath(id)}/sources/resolve`,{source});
+
+export const prepareCanvasMedia = (id,request) => api('POST',`${canvasPath(id)}/media`,request);
+export const canvasMediaTask = (id,task) => get(`${canvasPath(id)}/media/${encodeURIComponent(task)}`);
+export const cancelCanvasMedia = (id,task) => api('DELETE',`${canvasPath(id)}/media/${encodeURIComponent(task)}`);
+export const canvasMediaFilePath = (id,object) => `${canvasPath(id)}/media-file/${encodeURIComponent(object)}`;
+
+export const applyCanvasDraft = (id,draft,ids) => api('POST',canvasPath(id)+'/drafts/'+encodeURIComponent(draft)+'/apply',{accept_op_ids:ids});
+export const listCanvasCommits = id => get(canvasPath(id)+'/commits');
+export const revertCanvasCommit = (id,commit) => api('POST',canvasPath(id)+'/commits/'+encodeURIComponent(commit)+'/revert',{});
+export const listCanvasSidebarThreads = id => get(canvasPath(id)+'/conversations');
+export const exportCanvasBundle = (id,withMedia=false) => fetchBytes(canvasPath(id)+'/bundle?media='+(withMedia?'1':'0'),{maxBytes:1024**3});
+export async function importCanvasBundle(bytes){
+ const res=await fetch(BASE+'/api/canvases/import-bundle',{method:'POST',headers:{Authorization:'Bearer '+TOKEN,'Content-Type':'application/octet-stream'},body:bytes,signal:AbortSignal.timeout(600000)});
+ const body=await res.json();if(!res.ok)throw Object.assign(Error(body.error??'Canvas import failed'),{status:res.status});return body;
+}
+export const listCanvasDrafts = id => get(canvasPath(id)+'/drafts');
+export const createCanvasDraft = (id,draft) => api('POST',canvasPath(id)+'/drafts',draft);
+export const rejectCanvasDraft = (id,draft,ids) => api('POST',canvasPath(id)+'/drafts/'+encodeURIComponent(draft)+'/reject',{reject_op_ids:ids});
+export const reportCanvasTrace = (id,event) => api('POST',canvasPath(id)+'/trace',event);
+export const unifiedSearch = (q,filters={}) => get('/api/unified-search?' + new URLSearchParams({q,...filters}));
+export const readCanvasMemory = (id) => get(canvasPath(id)+'/memory');
+export const saveCanvasMemory = (id,data) => api('PUT',canvasPath(id)+'/memory',data);
+export const patchCardMemory = (id,card,data) => api('PATCH',canvasPath(id)+'/memory/cards/'+encodeURIComponent(card),data);
+export const forkCard = (id,request) => api('POST',canvasPath(id)+'/fork-card',request);

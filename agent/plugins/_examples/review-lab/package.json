@@ -5,7 +5,7 @@
 	"description": "Example v3 plugin: a review-card page, a course slot, a canvas tool, an agent tool and an approved write",
 	"license": "MIT",
 	"type": "module",
-	"files": ["index.mjs", "README.md"],
+	"files": ["index.mjs", "README.md", "skills"],
 	"coursive": {
 		"id": "review-lab",
 		"title": "复习卡实验室",
@@ -14,7 +14,7 @@
 		"icon": "style",
 		"categories": ["review"],
 		"api": "^3.0.0",
-		"runtime": [{ "kind": "pi", "entry": "index.mjs" }],
+		"runtime": [{ "kind": "pi", "entry": "index.mjs", "skills": ["skills"] }],
 		"provides": [{ "service": "review.generate", "version": "1.0.0" }],
 		"permissions": ["library.read", "library.write"],
 		"examples": ["把这节课的要点做成复习卡"],

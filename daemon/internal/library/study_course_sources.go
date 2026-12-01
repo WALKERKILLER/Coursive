@@ -50,12 +50,27 @@ func RuneOffsetUTF16(text string, offset int) (int, error) {
 func catalogStudySource(it CatalogItem) StudyCourseSource {
 	return StudyCourseSource{ID: studyHash(it.Path), Path: it.Path, LectureID: it.LectureID, Lecture: it.Lecture, Label: it.Name, Kind: it.FileType, Availability: "unparsed", OffsetUnit: "rune"}
 }
-func (l *Library) studyCourseCatalog(ctx context.Context, lecture string) ([]CatalogItem, error) {
-	lec, e := l.Store.Lecture(ctx, lecture)
-	if e != nil {
-		return nil, e
+func (l *Library) canvasCatalog(ctx context.Context, id string) ([]CatalogItem, error) {
+	packs, err := l.canvasPackIDs(ctx, id)
+	if err != nil {
+		return nil, err
 	}
-	return l.CourseCatalog(ctx, lec.CourseID)
+	return l.packCatalog(ctx, packs)
+}
+func (l *Library) packCatalog(ctx context.Context, packs []string) ([]CatalogItem, error) {
+	var items []CatalogItem
+	for _, p := range packs {
+		batch, err := l.CourseCatalog(ctx, p)
+		if err != nil {
+			return nil, err
+		}
+		for _, item := range batch {
+			if item.CanvasID == "" {
+				items = append(items, item)
+			}
+		}
+	}
+	return items, nil
 }
 func readBoundedStudyFile(root *os.Root, rel string) ([]byte, error) {
 	if path.Clean(rel) != rel || checkedStudyDir(root, path.Dir(rel), false) != nil {
@@ -76,6 +91,9 @@ func readBoundedStudyFile(root *os.Root, rel string) ([]byte, error) {
 	return io.ReadAll(io.LimitReader(f, (32<<20)+1))
 }
 func (l *Library) ReadStudyCourseSource(ctx context.Context, lecture string, q StudySourceRead) (StudyCourseSource, error) {
+	return l.ReadCanvasSource(ctx, "lec:"+lecture, q)
+}
+func (l *Library) ReadCanvasSource(ctx context.Context, canvas string, q StudySourceRead) (StudyCourseSource, error) {
 	var out StudyCourseSource
 	if q.Offset < 0 || q.Limit < 0 {
 		return out, ErrStudyInvalid
@@ -83,7 +101,7 @@ func (l *Library) ReadStudyCourseSource(ctx context.Context, lecture string, q S
 	if q.Limit == 0 || q.Limit > 12000 {
 		q.Limit = 12000
 	}
-	items, e := l.studyCourseCatalog(ctx, lecture)
+	items, e := l.canvasCatalog(ctx, canvas)
 	if e != nil {
 		return out, e
 	}
@@ -224,6 +242,9 @@ func (l *Library) ReadStudyCourseSource(ctx context.Context, lecture string, q S
 	return out, nil
 }
 func (l *Library) ResolveStudyCourseSource(ctx context.Context, lecture string, q StudySourceRead) (StudyCourseSource, error) {
+	return l.ResolveCanvasSource(ctx, "lec:"+lecture, q)
+}
+func (l *Library) ResolveCanvasSource(ctx context.Context, canvas string, q StudySourceRead) (StudyCourseSource, error) {
 	if q.Source.Fingerprint == "" || q.Source.End <= q.Source.Offset {
 		return StudyCourseSource{}, ErrStudyInvalid
 	}
@@ -232,21 +253,38 @@ func (l *Library) ResolveStudyCourseSource(ctx context.Context, lecture string, 
 	if q.Limit > 12000 {
 		return StudyCourseSource{}, ErrStudyInvalid
 	}
-	out, e := l.ReadStudyCourseSource(ctx, lecture, q)
+	out, e := l.ReadCanvasSource(ctx, canvas, q)
 	if e == nil && (out.Availability != "readable" || out.End != q.Source.End) {
 		return out, ErrStudyConflict
 	}
 	return out, e
 }
 func (l *Library) SearchStudyCourseSources(ctx context.Context, lecture, query string) ([]StudyCourseSource, error) {
+	return l.SearchCanvasSources(ctx, "lec:"+lecture, query)
+}
+func (l *Library) SearchCanvasSources(ctx context.Context, canvas, query string) ([]StudyCourseSource, error) {
 	if len([]rune(query)) > 500 {
 		return nil, ErrStudyInvalid
 	}
-	lec, e := l.Store.Lecture(ctx, lecture)
-	if e != nil {
-		return nil, e
+	packs, err := l.canvasPackIDs(ctx, canvas)
+	if err != nil {
+		return nil, err
 	}
-	items, e := l.studyCourseCatalog(ctx, lecture)
+	out := []StudyCourseSource{}
+	for _, pack := range packs {
+		hits, err := l.searchPackSources(ctx, pack, query)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, hits[:min(len(hits), 12-len(out))]...)
+		if len(out) == 12 {
+			break
+		}
+	}
+	return out, nil
+}
+func (l *Library) searchPackSources(ctx context.Context, pack, query string) ([]StudyCourseSource, error) {
+	items, e := l.CourseCatalog(ctx, pack)
 	if e != nil {
 		return nil, e
 	}
@@ -267,7 +305,7 @@ func (l *Library) SearchStudyCourseSources(ctx context.Context, lecture, query s
 			out = append(out, s)
 		}
 	}
-	lectures, e := l.Store.Lectures(ctx, lec.CourseID)
+	lectures, e := l.Store.Lectures(ctx, pack)
 	if e != nil {
 		return nil, e
 	}
@@ -290,7 +328,7 @@ func (l *Library) SearchStudyCourseSources(ctx context.Context, lecture, query s
 				add(s)
 			}
 		}
-		hits2, e := l.Store.Search(ctx, query, lec.CourseID, 12)
+		hits2, e := l.Store.Search(ctx, query, pack, 12)
 		if e != nil {
 			return nil, e
 		}

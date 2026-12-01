@@ -99,9 +99,9 @@ extension _StudySelectionTools on StudyCanvasState {
         size: 17,
       ),
       itemBuilder: (_) => [
-        if (ink && !widget.standalone)
+        if (ink)
           PopupMenuItem(value: 'excerpt', child: Text(l10n.studyExcerpt)),
-        if (content && !widget.standalone && _linkStart == null)
+        if (content && _linkStart == null)
           PopupMenuItem(value: 'relate', child: Text(l10n.studyRelate)),
         if (ink) PopupMenuItem(value: 'width', child: Text(l10n.studySelectionWidth)),
         PopupMenuItem(
@@ -214,7 +214,7 @@ extension _StudySelectionTools on StudyCanvasState {
     if (!await flush()) throw FormatException(l10n.studySelectionChanged);
     if (!mounted) return [];
     query['revision'] = document!.revision;
-    final context = await widget.api.studyContext(widget.ctl.lectureId, query);
+    final context = await widget.api.canvasContext(widget.host.id, query);
     return [
       for (final s in context['sources'] as List? ?? [])
         StudyAnchor.fromJson(s['anchor'] as Map),
@@ -306,8 +306,8 @@ extension _StudySelectionTools on StudyCanvasState {
     _checkSelectionEdit(d, edit);
     final sources = await _selectionSources(query);
     _checkSelectionEdit(d, edit);
-    final imported = await widget.api.importStudyAsset(
-      widget.ctl.lectureId,
+    final imported = await widget.api.importCanvasAsset(
+      widget.host.id,
       'selection-${studyId()}.png',
       Stream.value(bytes),
       bytes.length,
@@ -538,7 +538,7 @@ extension _StudySelectionTools on StudyCanvasState {
       builder: (_) => _InkRecognitionDialog(
         api: widget.api,
         request: {
-          'lecture_id': widget.ctl.lectureId,
+          if (widget.standalone) 'canvas_id': widget.host.id else 'lecture_id': widget.ctl.lectureId,
           'question': l10n.studyRecognizePrompt,
           'selection': query,
           'allow_images': true,

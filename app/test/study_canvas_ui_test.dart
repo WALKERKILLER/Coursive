@@ -25,7 +25,44 @@ import '../lib/theme/theme.dart';
 class FixtureApi extends Api {
   FixtureApi(this.doc) : super('http://127.0.0.1:9', 'fixture');
   Map<String, dynamic> doc;
+  @override
+  Future<dynamic> canvasSidebarThreads(String id) async => [];
+  @override
+  Future<dynamic> listCanvasDrafts(String id) async => [];
+  @override
+  Future<dynamic> canvasCommits(String id) async => [];
   final syncEvents = StreamController<Map<String, dynamic>>.broadcast();
+  @override
+  Future<dynamic> canvasContext(String id, Map query) => studyContext(id.split(':').last, Map<String,dynamic>.from(query));
+  @override
+  Future<dynamic> canvasConversation(String id, String conversation) => studyConversation(id.split(':').last, conversation);
+  @override
+  Future<dynamic> saveCanvasConversation(String id, String conversation, Map data) => saveStudyConversation(id.split(':').last, conversation, data);
+  @override
+  Future<dynamic> uploadCanvasAttachment(String id, Uint8List bytes, Map selection) => uploadStudyAttachment(id.split(':').last, bytes, selection);
+  @override
+  Future<dynamic> canvasPdfPage(String id,String source,int page) => studyPDFPage(id.split(':').last,source,page);
+  @override
+  Future<dynamic> importCanvasAsset(String id,String name,Stream<List<int>> bytes,int size) => importStudyAsset(id.split(':').last,name,bytes,size);
+  @override
+  Future<dynamic> importCanvasMaterial(String id,String path) => importStudyMaterial(id.split(':').last,path);
+  @override
+  Future<dynamic> resolveCanvasSource(String id,Map source) => resolveStudySource(id.split(':').last,source);
+  @override
+  Future<dynamic> prepareCanvasMedia(String id,Map query)=>prepareStudyMedia(id.split(':').last,query);
+  @override
+  Future<dynamic> canvasMediaTask(String id,String task)=>studyMediaTask(id.split(':').last,task);
+  @override
+  Future<dynamic> cancelCanvasMedia(String id,String task)=>cancelStudyMedia(id.split(':').last,task);
+  Map? viewport;
+  @override
+  Future<dynamic> readCanvasViewport(String id) async => viewport ?? {};
+  @override
+  Future<dynamic> saveCanvasViewport(String id, Map next) async => viewport = next;
+  @override
+  Future<dynamic> readCanvasDocument(String id) => studyCanvas(id.split(':').last);
+  @override
+  Future<dynamic> saveCanvasDocument(String id, Map document) => saveStudyCanvas(id.split(':').last, Map<String,dynamic>.from(document));
   Map? savedDraft;
   int saveConflicts = 0;
   Completer<Map<String, dynamic>>? nextRead;
@@ -623,6 +660,7 @@ void main() {
       await t.pumpWidget(const SizedBox());
       await t.pumpAndSettle();
       // Previously saved overlapping collapsed controls must also recover.
+      api.viewport = null; // A canvas opened for the first time inherits the legacy dock layout.
       SharedPreferences.setMockInitialValues({
         'study.notein-layout.v2': jsonEncode({
           for (final name in ['pens', 'tools', 'modules', 'ai'])
@@ -975,14 +1013,16 @@ void main() {
     final key = await open(t, api);
     api.doc = {...api.doc, 'revision': 1, 'base_hash': 'remote'};
     final doc = key.currentState!.document!;
-    doc.camera = const Offset(90, 100);
+    doc.cards.add(StudyCard(id:'new',type:'text',layer:'main',title:'local',rect:const Rect.fromLTWH(0,0,220,160)));
+    doc.camera = const Offset(90,100);
     doc.changed();
 
     expect(await key.currentState!.flush(), isTrue);
     expect(api.savedDraft?['version'], 8);
     expect(api.doc['version'], 8);
     expect(api.doc['revision'], 2);
-    expect(api.doc['camera']['x'], 90);
+    expect(api.doc['camera']['x'], 40);
+      expect(api.doc['objects'].single['title'],'local');
 
     await t.pumpWidget(const SizedBox());
     await api.syncEvents.close();
@@ -995,13 +1035,15 @@ void main() {
       final api = FixtureApi(StudyDocument().json())..saveConflicts = conflicts;
       final key = await open(t, api);
       final doc = key.currentState!.document!;
-      doc.camera = const Offset(90, 100);
+      doc.cards.add(StudyCard(id:'new',type:'text',layer:'main',title:'local',rect:const Rect.fromLTWH(0,0,220,160)));
+    doc.camera = const Offset(90,100);
       doc.changed();
       final saved = await key.currentState!.flush();
       expect(saved, conflicts == 2);
       expect(doc.camera, const Offset(90, 100));
       if (saved) {
-        expect(api.doc['camera']['x'], 90);
+        expect(api.doc['camera']['x'], 40);
+      expect(api.doc['objects'].single['title'],'local');
       } else {
         expect(doc.edit, greaterThan(0));
       }

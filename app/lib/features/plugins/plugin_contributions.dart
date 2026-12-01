@@ -15,6 +15,11 @@ import 'plugin_actions.dart';
 /// matches `SLOT_TARGETS` in agent/src/plugins.mjs, which refuses any other
 /// target at install (docs/specs/0032-ui-extension-protocol.md).
 const uiSlotCatalog = {
+  'pack.sources': UiSlotMode.list,
+  'canvas.live_cards': UiSlotMode.list,
+  'agent.skills': UiSlotMode.list,
+  'schedule.playbooks': UiSlotMode.list,
+  'export.compilers': UiSlotMode.list,
   'course.detail.sections': UiSlotMode.list,
   'canvas.toolbar.tools': UiSlotMode.list,
 };
@@ -166,12 +171,15 @@ class PluginDeclarativeView extends StatefulWidget {
     required this.viewId,
     required this.document,
     this.hostContext = const {},
+    this.initialState, this.onStatePatch,
     this.call,
   });
 
   final String pluginId, viewId;
   final Map<String, dynamic> document;
   final Map<String, dynamic> hostContext;
+  final Map<String,dynamic>? initialState;
+  final ValueChanged<Map<String,dynamic>>? onStatePatch;
 
   /// The daemon call; null uses the app's API.
   final ApiCall? call;
@@ -190,7 +198,7 @@ class _PluginDeclarativeViewState extends State<PluginDeclarativeView> {
     _client = PluginActionClient(
       call: widget.call ?? context.read<AppState>().api.call,
       onStatePatch: (patch) {
-        if (mounted) setState(() => _state = patch.state);
+        if (mounted){setState(() => _state = patch.state);widget.onStatePatch?.call(patch.state); }
       },
       onNavigation: _open,
       onViewPatch: (patch) {
@@ -208,7 +216,7 @@ class _PluginDeclarativeViewState extends State<PluginDeclarativeView> {
   Future<void> _reload() async {
     try {
       final view = await _client.readState(widget.pluginId, widget.viewId);
-      if (mounted) setState(() => _state = view.state);
+      if (mounted) setState(() => _state = widget.initialState??view.state);
     } catch (_) {
       // The document still renders; its bindings stay empty until an action.
     }

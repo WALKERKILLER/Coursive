@@ -334,9 +334,7 @@ export const CONSOLIDATE_PROMPT = `你在整理一个学习助手的长期记忆
 目标：只记录以后还用得上的稳定信息。
 - profile.md：用户亲口说的、关于自己的稳定事实（年级、专业、学习目标、在修的课）。
 - preferences.md：仅保存用户明确表示跨课程适用的偏好。观察到的习惯先限本课，经用户确认后再推广。不要根据提问次数推断掌握程度；旧错题不能推翻用户更正。
-- courses/<课程id>.md：用户在某门课上的学习情况（薄弱点、进度、老师的要求）。
 - routines/<名>.md：用户多次要求或教给助手的做法，写成 front matter（title、when 写什么时候用）加步骤。
-- notes/<名>.md：其他值得长期记住的事。
 规则：
 - 先 memory_list，修改前先 memory_read，用 memory_edit 或带 base_hash 的 memory_write 更新，不要重复已有内容。
 - 不记录一次性的问题、课程内容本身、助手说的话，也不要记录密码、证件号、银行卡号、手机号、密钥。

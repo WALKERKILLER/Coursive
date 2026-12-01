@@ -57,7 +57,7 @@ extension _StudyMarkdownEditing on StudyCanvasState {
     final content = CoursiveMarkdown(
       body,
       lectureId: widget.standalone ? '' : widget.ctl.lectureId,
-      onRef: widget.standalone ? null : (ref) => _openMarkdownReference(ref),
+      onRef: widget.standalone ? (ref) => openRef(context,ref,lectureId:card.sourceLectureId) : _openMarkdownReference,
       linkDecorationStyle: TextDecorationStyle.dashed,
       baseDir: card.originalPath.isEmpty
           ? ''
@@ -191,7 +191,7 @@ extension _StudyMarkdownEditing on StudyCanvasState {
       StudyAnchor(
         id: passage.locator,
         objectId: source.id,
-        workspaceId: widget.ctl.lectureId,
+        workspaceId: widget.host.workspaceId,
         kind: source.type,
         start: passage.range?.start ?? 0,
         end: passage.range?.end ?? 0,

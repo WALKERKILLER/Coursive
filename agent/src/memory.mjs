@@ -164,6 +164,8 @@ export class MemoryStore {
 	}
 
 	async save(path, content, old, evidenceSince, correction=false) {
+        if (!PINNED.includes(path) && !path.startsWith("routines/")) throw bad("学科记忆请保存到对应画布的卡片记忆，旧课程记忆仍可读取。");
+
 		if (evidenceSince !== undefined) {
 			try {
 				const updated = Number(await readFile(join(this.dir,path+".edited"),"utf8"));
@@ -275,7 +277,8 @@ export function learningMemoryTool(store, conv, onChange) {
 			if (!line || quote!==line || line.length>350 || /[\r\n]/.test(line)) throw bad("请用一句话明确说明想记住的偏好。");
 			const global=/^(?:请)?(?:记住[，,:： ]*)?(?:我(?:学什么|所有课|每门课)|以后|今后|无论哪门课|所有课程|跨课程|请一直|always\b)/i.test(line);
 			if (scope==="global" ? !global : !/(这门课|这节课|本课|我想|希望|记住|我喜欢|prefer|remember)/i.test(line)) throw bad("请先确认这项偏好的适用范围。");
-			const path=scope==="global"?"preferences.md":courseMemoryPath(conv.course_id);
+			if(scope!=="global")throw bad("请在对应画布的卡片记忆中保存本课目标。");
+            const path="preferences.md";
 			if(!path) throw bad("请从课程会话设置本课目标。");
 			const content=await store.current(path) ?? "";
 			const entry="- "+line;
@@ -302,6 +305,7 @@ export function memoryTools(store, { allowDelete = true, onChange = () => {}, ev
 		return text(`已${{ created: "新建", updated: "更新", appended: "追加到", deleted: "删除" }[r.action]} ${r.path}${r.hash ? `（版本 ${r.hash}）` : ""}`, { memory: r });
 	};
 	const pathParam = Type.String({ description: "profile.md | preferences.md | routines/<slug>.md | courses/<course_id>.md | notes/<slug>.md" });
+	const writePath = Type.String({description:"profile.md | preferences.md | routines/<slug>.md"});
 	const tools = [
 		{
 			name: "memory_list",
@@ -328,21 +332,21 @@ export function memoryTools(store, { allowDelete = true, onChange = () => {}, ev
 			label: "写入记忆",
 			description:
 				"Create a memory file, or replace one (pass base_hash from memory_read). Start with front matter: ---\\ntitle: …\\ndescription: …\\n--- (routines also `when: …`). Never store secrets, ID or card numbers, phone numbers or passwords.",
-			parameters: Type.Object({ path: pathParam, content: Type.String(), base_hash: Type.Optional(Type.String()) }),
+			parameters: Type.Object({ path: writePath, content: Type.String(), base_hash: Type.Optional(Type.String()) }),
 			execute: async (_id, { path, content, base_hash }) => changed(await store.write(path, content, base_hash, evidenceSince)),
 		},
 		{
 			name: "memory_edit",
 			label: "修改记忆",
 			description: "Replace one exact passage in a memory file (it must occur once).",
-			parameters: Type.Object({ path: pathParam, old: Type.String(), new: Type.String(), base_hash: Type.Optional(Type.String()) }),
+			parameters: Type.Object({ path: writePath, old: Type.String(), new: Type.String(), base_hash: Type.Optional(Type.String()) }),
 			execute: async (_id, p) => changed(await store.edit(p.path, p.old, p.new, p.base_hash, evidenceSince)),
 		},
 		{
 			name: "memory_append",
 			label: "追加记忆",
 			description: "Append lines to a memory file, creating it if needed.",
-			parameters: Type.Object({ path: pathParam, text: Type.String() }),
+			parameters: Type.Object({ path: writePath, text: Type.String() }),
 			execute: async (_id, { path, text: t }) => changed(await store.append(path, t, evidenceSince)),
 		},
 	];

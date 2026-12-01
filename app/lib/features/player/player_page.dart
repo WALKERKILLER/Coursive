@@ -53,9 +53,10 @@ void seekOrOpen(BuildContext context, String lectureId, int seconds) {
 }
 
 class PlayerPage extends StatefulWidget {
-  const PlayerPage({super.key, required this.lectureId, this.startMs});
+  const PlayerPage({super.key, required this.lectureId, this.focusCard,this.startMs});
   final String lectureId;
   final int? startMs;
+  final String? focusCard;
   @override
   State<PlayerPage> createState() => _PlayerPageState();
 }
@@ -66,7 +67,7 @@ class _PlayerPageState extends State<PlayerPage> {
   final _focus = FocusNode(debugLabel: 'player');
   bool _fullscreen = false;
   // The classic player opens first; the canvas is entered on request.
-  bool _canvasMode = false, _allowPop = false, _startLesson = false;
+  bool _canvasMode = true, _allowPop = false, _startLesson = false;
   final _canvas = GlobalKey<StudyCanvasState>();
   bool _panel = true;
   StreamSubscription? _sub;
@@ -93,7 +94,7 @@ class _PlayerPageState extends State<PlayerPage> {
     ctl.addListener(_onCtl);
     ctl.load().then((_) {
       if (!mounted) return;
-      if (widget.startMs != null) ctl.seekTo(widget.startMs!);
+      if (widget.startMs != null && ctl.sources.isNotEmpty) ctl.seekTo(widget.startMs!);
       _hub.value = ctl;
     });
     _sub = app.events.listen((e) {
@@ -253,6 +254,17 @@ class _PlayerPageState extends State<PlayerPage> {
       return;
     }
     if (!await _flushCanvas() || !mounted) return;
+    if (_canvasMode) {
+      unawaited(
+        context
+            .read<AppState>()
+            .api
+            .patchCanvas('lec:${widget.lectureId}', {
+              'last_opened_at': DateTime.now().millisecondsSinceEpoch ~/ 1000,
+            })
+            .catchError((_) {}),
+      );
+    }
     setState(() => _allowPop = true);
     Navigator.of(context).pop();
   }
@@ -260,19 +272,26 @@ class _PlayerPageState extends State<PlayerPage> {
   Future<bool> _flushCanvas() async {
     final ok = await _canvas.currentState?.flush() ?? true;
     if (ok || !mounted) return ok;
-    await showDialog<void>(
+    final discard = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
         title: Text(l10n.studyUnsaved),
         content: Text(l10n.studyUnsavedBody),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(c),
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(c).colorScheme.error,
+            ),
+            onPressed: () => Navigator.pop(c, true),
+            child: Text(l10n.studyDiscardAndLeave),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
             child: Text(l10n.studyKeepEditing),
           ),
           FilledButton(
             onPressed: () {
-              Navigator.pop(c);
+              Navigator.pop(c, false);
               _canvas.currentState?.exportRecovery();
             },
             child: Text(l10n.studyExportRecovery),
@@ -280,7 +299,7 @@ class _PlayerPageState extends State<PlayerPage> {
         ],
       ),
     );
-    return false;
+    return discard == true;
   }
 
   Future<void> _classic() async {
@@ -303,12 +322,12 @@ class _PlayerPageState extends State<PlayerPage> {
       builder: (context, _) {
         final l = ctl.lecture;
         Widget body;
-        if (ctl.loading) {
+        if (ctl.loading && (!_canvasMode || l == null)) {
           body = ColoredBox(
             color: Colors.black,
             child: CenteredLoader(label: l10n.playerPreparing),
           );
-        } else if (ctl.loadError != null) {
+        } else if (ctl.loadError != null && (!_canvasMode || l == null)) {
           body = Scaffold(
             appBar: AppBar(),
             body: ErrorState(error: ctl.loadError!, onRetry: ctl.load),
@@ -340,12 +359,12 @@ class _PlayerPageState extends State<PlayerPage> {
               prefs: context.watch<UiPrefs>(),
               fullscreen: _fullscreen,
               child: StudyCanvas(
-                key: _canvas,
+                key: _canvas, focusCard:widget.focusCard,
                 startLesson: _startLesson,
                 pdfLibraryRoot: context.read<AppState>().daemon.libraryRoot,
                 api: ctl.api,
                 ctl: ctl,
-                video: view,
+                video: ctl.sources.isNotEmpty ? view : Center(child:Text(ctl.loading ? l10n.playerPreparing : l10n.playerNoVideo)),
                 panel: panel,
                 fullscreen: _fullscreen,
                 onClassic: _classic,

@@ -139,7 +139,8 @@ class StudyBlock {
 }
 
 class StudyConnection {
-  StudyConnection(this.id, this.from, this.to, this.label);
+  StudyConnection(this.id, this.from, this.to, this.label, {this.commitId, this.fromEdge, this.toEdge});
+  final String? commitId, fromEdge, toEdge;
   final String id, from, to;
   String label;
   Map<String, dynamic> json() => {
@@ -147,12 +148,14 @@ class StudyConnection {
     'from': from,
     'to': to,
     'label': label,
+    'commit_id': ?commitId, 'from_edge': ?fromEdge, 'to_edge': ?toEdge,
   };
   factory StudyConnection.fromJson(Map m) => StudyConnection(
     '${m['id']}',
     '${m['from']}',
     '${m['to']}',
     '${m['label']}',
+    commitId: m['commit_id'] as String?, fromEdge: m['from_edge'] as String?, toEdge: m['to_edge'] as String?,
   );
 }
 

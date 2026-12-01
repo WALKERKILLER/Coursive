@@ -68,7 +68,10 @@ export function validateTask(input, old = {}) {
 	if (!(budget >= 0.01 && budget <= 5)) throw bad("单次费用上限应在 $0.01–$5 之间");
 	const writes = t.writes ?? [];
 	if (!Array.isArray(writes) || writes.some((w) => !(w in TASK_WRITES))) throw bad(`writes 只能包含 ${Object.keys(TASK_WRITES).join("、")}`);
+    const skill=t.canvas_skill;
+    if(skill!=null&&(!/^[a-z][a-z0-9-]{1,31}$/.test(skill.plugin_id)||typeof skill.skill!=="string"||!skill.skill.trim()||skill.skill.length>120||typeof skill.canvas_id!=="string"||! /^(?:lec:.{1,512}|nb:[a-f0-9]{32})$/.test(skill.canvas_id)))throw bad("画布技能无效");
 	return {
+		...(skill?{canvas_skill:{plugin_id:skill.plugin_id,skill:skill.skill,canvas_id:skill.canvas_id}}:{}),
 		id: old.id ?? `${new Date().toLocaleDateString("sv-SE").replaceAll("-", "")}-${randomBytes(4).toString("hex")}`,
 		name,
 		prompt,

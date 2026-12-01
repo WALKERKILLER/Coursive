@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
+	"strings"
 )
 
 type StudyMediaClip struct {
@@ -17,7 +19,11 @@ type StudyMediaClip struct {
 
 // Only a saved, explicit video object (or its lecture's indexed local video) may be processed.
 func (l *Library) studyMediaFile(ctx context.Context, lecture, object string) (*os.File, error) {
-	d, e := l.StudyCanvas(ctx, lecture)
+	canvas := lecture
+	if !strings.HasPrefix(canvas, "nb:") && !strings.HasPrefix(canvas, "lec:") {
+		canvas = "lec:" + canvas
+	}
+	d, e := l.CanvasDocument(ctx, canvas, nil)
 	if e != nil {
 		return nil, e
 	}
@@ -27,18 +33,43 @@ func (l *Library) studyMediaFile(ctx context.Context, lecture, object string) (*
 		}
 		if o.Type == "video" {
 			if o.Path == "" && o.OriginalPath != "" {
-				return l.StudyCourseSource(ctx, lecture, o.OriginalPath)
+				if raw, ok := strings.CutPrefix(canvas, "lec:"); ok {
+					return l.StudyCourseSource(ctx, raw, o.OriginalPath)
+				}
+				handle, err := l.resolveCanvas(ctx, canvas)
+				if err != nil {
+					return nil, err
+				}
+				defer handle.Root.Close()
+				items, err := l.packCatalog(ctx, handle.PackIDs)
+				if err != nil {
+					return nil, err
+				}
+				for _, item := range items {
+					if item.Path != o.OriginalPath {
+						continue
+					}
+					if err := checkedStudyDir(handle.Root, path.Dir(item.Path), false); err != nil {
+						return nil, err
+					}
+					st, err := handle.Root.Lstat(item.Path)
+					if err != nil || !st.Mode().IsRegular() {
+						return nil, ErrStudyInvalid
+					}
+					return handle.Root.Open(item.Path)
+				}
+				return nil, ErrStudyInvalid
 			}
-			return l.StudySource(ctx, lecture, o.Path)
+			return l.CanvasSource(ctx, canvas, o.Path)
 		}
-		if o.Type == "lecture" {
-			assets, e := l.Store.Assets(ctx, lecture)
+		if raw, ok := strings.CutPrefix(canvas, "lec:"); o.Type == "lecture" && ok {
+			assets, e := l.Store.Assets(ctx, raw)
 			if e != nil {
 				return nil, e
 			}
 			for _, a := range assets {
 				if a.Kind == "video" {
-					return l.StudySource(ctx, lecture, a.Path)
+					return l.StudySource(ctx, raw, a.Path)
 				}
 			}
 		}
@@ -58,7 +89,7 @@ func (l *Library) studyClipKey(ctx context.Context, lecture, object string, from
 		f.Close()
 		return nil, "", e
 	}
-	key := studyHash(fmt.Sprintf("%s|%s|%d|%d|%d|%d", lecture, object, st.Size(), st.ModTime().UnixNano(), from, to))
+	key := studyHash(fmt.Sprintf("%s|%s|%d|%d|%d|%d", strings.TrimPrefix(lecture, "lec:"), object, st.Size(), st.ModTime().UnixNano(), from, to))
 	return f, key, nil
 }
 func (l *Library) CachedStudyClip(ctx context.Context, lecture, object string, from, to int64) (StudyMediaClip, bool) {
@@ -70,7 +101,7 @@ func (l *Library) CachedStudyClip(ctx context.Context, lecture, object string, f
 	f.Close()
 	l.studyMu.Lock()
 	defer l.studyMu.Unlock()
-	r, dir, e := l.studyRoot(ctx, lecture)
+	r, dir, e := l.mediaCacheRoot(ctx, lecture)
 	if e != nil {
 		return out, false
 	}
@@ -103,7 +134,7 @@ func (l *Library) PrepareStudyClip(ctx context.Context, lecture, object string, 
 	}
 	l.studyMu.Lock()
 	defer l.studyMu.Unlock()
-	r, dir, e := l.studyRoot(ctx, lecture)
+	r, dir, e := l.mediaCacheRoot(ctx, lecture)
 	if e != nil {
 		return out, e
 	}
@@ -132,4 +163,11 @@ func (l *Library) PrepareStudyClip(ctx context.Context, lecture, object string, 
 	}
 	e = writeStudyBytes(r, dir+"/"+key+".json", b)
 	return out, e
+}
+
+func (l *Library) mediaCacheRoot(ctx context.Context, id string) (*os.Root, string, error) {
+	if strings.HasPrefix(id, "lec:") || strings.HasPrefix(id, "nb:") {
+		return l.canvasRoot(ctx, id)
+	}
+	return l.studyRoot(ctx, id)
 }

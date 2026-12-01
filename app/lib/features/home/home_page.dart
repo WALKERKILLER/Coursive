@@ -4,26 +4,19 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../core/api.dart';
 import '../../core/app_state.dart';
 import '../../core/format.dart';
+import '../../widgets/states.dart';
 import '../../core/hitokoto.dart';
-import '../../core/models.dart';
 import '../../core/profile.dart';
 import '../../shell.dart';
 import '../../theme/tokens.dart';
-import '../../widgets/course_visuals.dart';
-import '../../widgets/horizontal_scroller.dart';
 import '../../widgets/organic_shapes.dart';
-import '../../widgets/states.dart';
 import '../../widgets/user_avatar.dart';
 import '../activity/activity_page.dart';
-import '../courses/course_card.dart';
-import '../courses/course_page.dart';
 import '../notifications/notification_center.dart';
-import '../player/player_page.dart';
 import 'first_course.dart';
-import '../settings/settings_page.dart';
+import 'canvas_start.dart';
 import '../profile/profile_dialog.dart';
 import '../schedule/schedule_page.dart';
 import '../schedule/schedule_store.dart';
@@ -37,38 +30,7 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
-  List<Lecture> _recent = [];
-  StreamSubscription? _sub;
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
-    _sub = context.read<AppState>().events.listen((e) {
-      if (e['type'] == 'lecture_changed' || e['type'] == 'notes_changed')
-        _load();
-    });
-  }
-
-  @override
-  void dispose() {
-    _sub?.cancel();
-    super.dispose();
-  }
-
-  Future<void> _load() async {
-    final api = context.read<AppState>().api;
-    try {
-      final r = jsonList(await api.get('/api/recent'));
-      if (!mounted) return;
-      setState(() {
-        _recent = r
-            .map((e) => Lecture((e as Map).cast<String, dynamic>()))
-            .toList();
-      });
-    } catch (_) {}
-  }
-
+  int _gridRevision = 0;
   String _greeting() {
     final h = DateTime.now().hour;
     if (h < 5) return l10n.homeGreetingNight;
@@ -81,18 +43,8 @@ class _HomePageState extends State<HomePage> {
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
-    final cs = Theme.of(context).colorScheme;
     final compact = context.isCompact;
     final pad = compact ? Space.lg : Space.xl;
-    final latestTerm = app.courses.isEmpty
-        ? ''
-        : app.courses
-              .map((c) => c.term)
-              .reduce((a, b) => a.compareTo(b) > 0 ? a : b);
-    final termCourses =
-        app.courses.where((c) => c.term == latestTerm && !c.hidden).toList()
-          ..sort((a, b) => b.lastLearnAt.compareTo(a.lastLearnAt));
-    final active = app.sortedJobs.where((j) => j.active).take(3).toList();
     final now = DateTime.now();
     // Without any course, starting one is the whole point of the page.
     final first =
@@ -100,7 +52,8 @@ class _HomePageState extends State<HomePage> {
 
     return RefreshIndicator(
       onRefresh: () async {
-        await Future.wait([app.loadCourses(sync: true), _load()]);
+        await app.loadCourses(sync: true);
+        if (mounted) setState(() => _gridRevision++);
       },
       child: CustomScrollView(
         slivers: [
@@ -124,18 +77,8 @@ class _HomePageState extends State<HomePage> {
           SliverToBoxAdapter(
             child: ContentWidth(
               child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: pad),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton.icon(
-                    onPressed: () {
-                      SettingsNav.open('diagnostics');
-                      ShellScope.of(context).goTo(Tabs.settings);
-                    },
-                    icon: const Icon(Icons.checklist_rounded),
-                    label: Text(l10n.setupTitle),
-                  ),
-                ),
+                padding: EdgeInsets.fromLTRB(pad, 0, pad, Space.sm),
+                child: CanvasGrid(key: ValueKey(_gridRevision)),
               ),
             ),
           ),
@@ -191,141 +134,6 @@ class _HomePageState extends State<HomePage> {
               ),
             ),
           ),
-          if (_recent.isNotEmpty) ...[
-            _header(context, l10n.homeContinueWatching, pad),
-            SliverToBoxAdapter(
-              child: ContentWidth(
-                child: Padding(
-                  padding: EdgeInsets.symmetric(horizontal: pad - 4),
-                  child: SizedBox(
-                    height: 200,
-                    child: HorizontalScroller(
-                      carousel: true,
-                      itemExtent: 280,
-                      builder: (c) => CarouselView(
-                        controller: c as CarouselController,
-                        itemExtent: 280,
-                        shrinkExtent: 180,
-                        itemSnapping: true,
-                        backgroundColor: cs.surfaceContainer,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(Corners.xl),
-                        ),
-                        onTap: (i) =>
-                            Navigator.of(context, rootNavigator: true).push(
-                              MaterialPageRoute(
-                                builder: (_) =>
-                                    PlayerPage(lectureId: _recent[i].id),
-                              ),
-                            ),
-                        children: [
-                          for (final l in _recent)
-                            _ContinueCard(
-                              lecture: l,
-                              course: app.course(l.courseId),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
-          if (active.isNotEmpty) ...[
-            _header(
-              context,
-              l10n.homeDownloading,
-              pad,
-              action: TextButton(
-                onPressed: () => ShellScope.of(context).goTo(Tabs.downloads),
-                child: Text(l10n.commonAll),
-              ),
-            ),
-            SliverToBoxAdapter(
-              child: ContentWidth(
-                child: Padding(
-                  padding: EdgeInsets.symmetric(horizontal: pad),
-                  child: Card(
-                    child: Column(
-                      children: [
-                        for (final j in active)
-                          ListTile(
-                            leading: Icon(_kindIcon(j.kind)),
-                            title: Text(
-                              j.title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            subtitle: Padding(
-                              padding: const EdgeInsets.only(top: Space.xs),
-                              child: JobProgressLine(job: j),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
-          if (!first)
-            _header(
-              context,
-              latestTerm.isEmpty
-                  ? l10n.commonCourses
-                  : l10n.homeThisTermCourses,
-              pad,
-              action: TextButton(
-                onPressed: () => ShellScope.of(context).goTo(Tabs.courses),
-                child: Text(l10n.homeAllCourses),
-              ),
-            ),
-          if (first)
-            ...const <Widget>[]
-          else if (app.coursesLoading && app.courses.isEmpty)
-            const SliverToBoxAdapter(
-              child: Padding(
-                padding: EdgeInsets.all(Space.xxl),
-                child: CenteredLoader(),
-              ),
-            )
-          else if (app.coursesError != null && app.courses.isEmpty)
-            SliverToBoxAdapter(
-              child: ErrorState(
-                error: app.coursesError!,
-                onRetry: () => app.loadCourses(sync: true),
-              ),
-            )
-          else
-            SliverPadding(
-              padding: EdgeInsets.symmetric(horizontal: pad),
-              sliver: SliverToBoxAdapter(
-                child: ContentWidth(
-                  child: LayoutBuilder(
-                    builder: (context, c) {
-                      final cols = (c.maxWidth / 300).floor().clamp(1, 4);
-                      final items = termCourses.take(cols * 2).toList();
-                      return Wrap(
-                        spacing: Space.md,
-                        runSpacing: Space.md,
-                        children: [
-                          for (final course in items)
-                            SizedBox(
-                              width:
-                                  (c.maxWidth - Space.md * (cols - 1)) / cols,
-                              child: CourseCard(
-                                course: course,
-                                onTap: () => _openCourse(context, course),
-                              ),
-                            ),
-                        ],
-                      );
-                    },
-                  ),
-                ),
-              ),
-            ),
           SliverToBoxAdapter(
             child: SizedBox(
               height: Space.huge + MediaQuery.paddingOf(context).bottom,
@@ -357,19 +165,7 @@ class _HomePageState extends State<HomePage> {
     ),
   );
 
-  void _openCourse(BuildContext context, Course c) =>
-      Navigator.of(context)
-          .push(MaterialPageRoute(builder: (_) => CoursePage(courseId: c.id)));
 }
-
-IconData _kindIcon(String k) => switch (k) {
-  'video' => Icons.movie_outlined,
-  'slides' => Icons.slideshow_outlined,
-  'courseware' => Icons.attach_file_rounded,
-  'transcript' => Icons.subject_rounded,
-  'parse' => Icons.document_scanner_outlined,
-  _ => Icons.download_outlined,
-};
 
 /// Greeting header: the user's avatar and nickname with a line of 一言.
 class _Welcome extends StatelessWidget {
@@ -690,134 +486,4 @@ class _QuoteMarkPainter extends CustomPainter {
   @override
   bool shouldRepaint(_QuoteMarkPainter o) =>
       o.morph != morph || o.turn != turn || o.fill != fill;
-}
-
-class _ContinueCard extends StatelessWidget {
-  const _ContinueCard({required this.lecture, required this.course});
-  final Lecture lecture;
-  final Course? course;
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final tt = Theme.of(context).textTheme;
-    final dur = lecture.durationS * 1000;
-    final p = dur > 0 ? (lecture.positionMs / dur).clamp(0.0, 1.0) : 0.0;
-    final scheme = course == null ? cs : courseScheme(context, course!);
-    final fallback = course == null
-        ? ColoredBox(color: scheme.primaryContainer)
-        : CourseArt(course: course!, layout: 3);
-    // Carousel items shrink while scrolling; hide secondary text when narrow.
-    return LayoutBuilder(
-      builder: (context, box) {
-        final roomy = box.maxWidth > 220;
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  lecture.thumb.isNotEmpty
-                      ? Image.network(
-                          lecture.thumb,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, _, _) => fallback,
-                        )
-                      : fallback,
-                  const DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.center,
-                        end: Alignment.bottomCenter,
-                        colors: [Colors.transparent, Colors.black45],
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    left: Space.md,
-                    bottom: Space.sm,
-                    child: Container(
-                      width: 36,
-                      height: 36,
-                      decoration: ShapeDecoration(
-                        color: scheme.primaryContainer,
-                        shape: const StarBorder(
-                          points: 8,
-                          innerRadiusRatio: 0.86,
-                          pointRounding: 0.6,
-                          valleyRounding: 0.4,
-                        ),
-                      ),
-                      child: Icon(
-                        Icons.play_arrow_rounded,
-                        size: 22,
-                        color: scheme.onPrimaryContainer,
-                      ),
-                    ),
-                  ),
-                  if (roomy)
-                    Positioned(
-                      right: Space.md,
-                      bottom: Space.md,
-                      child: Text(
-                        '${fmtClock(lecture.positionMs)} / ${fmtClock(dur)}',
-                        style: tt.labelSmall?.copyWith(
-                          color: Colors.white,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            LinearProgressIndicator(
-              value: p,
-              minHeight: 3,
-              color: scheme.primary,
-              backgroundColor: scheme.primaryContainer,
-              borderRadius: BorderRadius.zero,
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                Space.md,
-                Space.sm,
-                Space.md,
-                Space.md,
-              ),
-              child: Row(
-                children: [
-                  if (course != null) ...[
-                    CourseGlyph(course: course!, size: 22),
-                    const SizedBox(width: Space.sm),
-                  ],
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          course?.title ?? '',
-                          style: tt.labelMedium?.copyWith(
-                            color: cs.onSurfaceVariant,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        Text(
-                          lecture.shortTitle,
-                          style: tt.titleSmall,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        );
-      },
-    );
-  }
 }

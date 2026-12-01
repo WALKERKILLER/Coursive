@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, rm, stat } from "node:fs/promises";
+import { mkdtemp, rm, stat, mkdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -50,18 +50,18 @@ test("writes need the version that was read, and conflicts return the current te
 test("edit replaces exactly one passage; append creates and extends", async () => {
 	const { s, done } = await store();
 	try {
-		await s.append("notes/habits.md", "- 喜欢 1.5 倍速");
-		await s.append("notes/habits.md", "- 先看大纲");
-		assert.equal((await s.read("notes/habits.md")).content, "- 喜欢 1.5 倍速\n- 先看大纲\n");
-		await assert.rejects(s.edit("notes/habits.md", "不存在", "x"), /没有找到/);
-		await s.append("notes/habits.md", "- 先看大纲");
-		await assert.rejects(s.edit("notes/habits.md", "先看大纲", "x"), /出现了 2 次/);
-		await s.edit("notes/habits.md", "1.5 倍速", "2 倍速");
-		assert.match((await s.read("notes/habits.md")).content, /2 倍速/);
-		await assert.rejects(s.append("notes/habits.md", "手机 13812345678"), /手机号/);
-		await assert.rejects(s.write("notes/big.md", "x".repeat(MAX_FILE + 1)), /16 KB/);
-		await s.remove("notes/habits.md");
-		await assert.rejects(s.read("notes/habits.md"), (e) => e.status === 404);
+		await s.append("routines/habits.md", "- 喜欢 1.5 倍速");
+		await s.append("routines/habits.md", "- 先看大纲");
+		assert.equal((await s.read("routines/habits.md")).content, "- 喜欢 1.5 倍速\n- 先看大纲\n");
+		await assert.rejects(s.edit("routines/habits.md", "不存在", "x"), /没有找到/);
+		await s.append("routines/habits.md", "- 先看大纲");
+		await assert.rejects(s.edit("routines/habits.md", "先看大纲", "x"), /出现了 2 次/);
+		await s.edit("routines/habits.md", "1.5 倍速", "2 倍速");
+		assert.match((await s.read("routines/habits.md")).content, /2 倍速/);
+		await assert.rejects(s.append("routines/habits.md", "手机 13812345678"), /手机号/);
+		await assert.rejects(s.write("routines/big.md", "x".repeat(MAX_FILE + 1)), /16 KB/);
+		await s.remove("routines/habits.md");
+		await assert.rejects(s.read("routines/habits.md"), (e) => e.status === 404);
 	} finally {
 		await done();
 	}
@@ -71,7 +71,8 @@ test("the prompt pins profile and preferences and indexes the rest, routines fir
 	const { s, done } = await store();
 	try {
 		assert.equal(await s.prompt(), "");
-		await s.write("notes/zz.md", "---\ntitle: 杂项\ndescription: 零碎\n---\n");
+		await mkdir(join(s.dir,"notes"));
+        await writeFile(join(s.dir,"notes/zz.md"), "---\ntitle: 杂项\ndescription: 零碎\n---\n");
 		await s.write("routines/review.md", "---\ntitle: 周复习\nwhen: 周日晚上\n---\n步骤");
 		await s.write("preferences.md", "回答简短");
 		await s.write("profile.md", "土木大三");
@@ -90,8 +91,8 @@ test("the prompt pins profile and preferences and indexes the rest, routines fir
 test("concurrent appends are all kept", async () => {
 	const { s, done } = await store();
 	try {
-		await Promise.all(Array.from({ length: 20 }, (_, i) => s.append("notes/log.md", `- ${i}`)));
-		assert.equal((await s.read("notes/log.md")).content.trim().split("\n").length, 20);
+		await Promise.all(Array.from({ length: 20 }, (_, i) => s.append("routines/log.md", `- ${i}`)));
+		assert.equal((await s.read("routines/log.md")).content.trim().split("\n").length, 20);
 	} finally {
 		await done();
 	}
@@ -105,11 +106,11 @@ test("tools report changes and consolidation gets no delete", async () => {
 		assert.ok(tools.some((t) => t.name === "memory_delete"));
 		assert.ok(!memoryTools(s, { allowDelete: false }).some((t) => t.name === "memory_delete"));
 		const by = Object.fromEntries(tools.map((t) => [t.name, t]));
-		const r = await by.memory_write.execute("1", { path: "notes/a.md", content: "hi" });
-		assert.match(r.content[0].text, /已新建 notes\/a\.md/);
-		const read = await by.memory_read.execute("2", { path: "notes/a.md" });
+		const r = await by.memory_write.execute("1", { path: "routines/a.md", content: "hi" });
+		assert.match(r.content[0].text, /已新建 routines\/a\.md/);
+		const read = await by.memory_read.execute("2", { path: "routines/a.md" });
 		assert.match(read.content[0].text, new RegExp(hashOf("hi")));
-		await by.memory_delete.execute("3", { path: "notes/a.md" });
+		await by.memory_delete.execute("3", { path: "routines/a.md" });
 		assert.deepEqual(seen, ["created", "deleted"]);
 	} finally {
 		await done();
@@ -120,8 +121,10 @@ test("course conversations read global preferences and only their own course", a
 	const { s, done } = await store();
 	try {
 		await s.write("preferences.md", "先画时间线");
-		await s.write("courses/os.md", "自己整理的考点");
-		await s.write(courseMemoryPath("本地课程 A"), "互斥复习");
+		await mkdir(join(s.dir,"courses"));
+        await assert.rejects(s.write("courses/os.md","new"),/画布/);
+        await writeFile(join(s.dir,"courses/os.md"), "自己整理的考点");
+		await writeFile(join(s.dir,courseMemoryPath("本地课程 A")), "互斥复习");
 
 		const os = await s.prompt({ pinnedOnly: true, courseId: "os" });
 		assert.match(os, /先画时间线/);

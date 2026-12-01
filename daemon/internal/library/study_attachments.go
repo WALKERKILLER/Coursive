@@ -60,9 +60,12 @@ func readStudyAttachment(root *os.Root, dir, id string) (StudyAttachment, []byte
 	return a, b, nil
 }
 func (l *Library) StudyAttachment(ctx context.Context, lecture, id string) (StudyAttachment, []byte, error) {
+	return l.CanvasAttachment(ctx, "lec:"+lecture, id)
+}
+func (l *Library) CanvasAttachment(ctx context.Context, canvas, id string) (StudyAttachment, []byte, error) {
 	l.studyMu.Lock()
 	defer l.studyMu.Unlock()
-	root, dir, e := l.studyRoot(ctx, lecture)
+	root, dir, e := l.canvasRoot(ctx, canvas)
 	if e != nil {
 		return StudyAttachment{}, nil, e
 	}
@@ -70,6 +73,15 @@ func (l *Library) StudyAttachment(ctx context.Context, lecture, id string) (Stud
 	return readStudyAttachment(root, dir, id)
 }
 func (l *Library) SaveStudyAttachment(ctx context.Context, lecture string, r io.Reader, selection StudySnapshotSelection) (StudyAttachment, error) {
+	return l.saveCanvasAttachment(ctx, "lec:"+lecture, lecture, r, selection)
+}
+func (l *Library) SaveCanvasAttachment(ctx context.Context, canvas string, r io.Reader, selection StudySnapshotSelection) (StudyAttachment, error) {
+	if notebookID.MatchString(canvas) {
+		canvas = "nb:" + canvas
+	}
+	return l.saveCanvasAttachment(ctx, canvas, canvas, r, selection)
+}
+func (l *Library) saveCanvasAttachment(ctx context.Context, canvas, workspace string, r io.Reader, selection StudySnapshotSelection) (StudyAttachment, error) {
 	var a StudyAttachment
 	b, e := io.ReadAll(io.LimitReader(r, StudyAttachmentLimit+1))
 	if e != nil {
@@ -94,7 +106,7 @@ func (l *Library) SaveStudyAttachment(ctx context.Context, lecture string, r io.
 		}
 	}
 	for _, s := range selection.Sources {
-		if s.WorkspaceID != "" && s.WorkspaceID != lecture {
+		if s.WorkspaceID != "" && s.WorkspaceID != workspace {
 			return a, ErrStudyInvalid
 		}
 	}
@@ -104,7 +116,7 @@ func (l *Library) SaveStudyAttachment(ctx context.Context, lecture string, r io.
 	}
 	l.studyMu.Lock()
 	defer l.studyMu.Unlock()
-	root, dir, e := l.studyRoot(ctx, lecture)
+	root, dir, e := l.canvasRoot(ctx, canvas)
 	if e != nil {
 		return a, e
 	}

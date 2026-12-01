@@ -40,7 +40,12 @@ test('tool loop keeps answers in chat and rejects hallucinated write calls',asyn
  const runner=new CanvasRunner(pipeline,{call:async(...args)=>{requests.push(args);return context();}});
  const start=await runner.start({lecture_id:'L',question:'结合老师讲解解释选区',selection:{revision:7}});
  const r=await settled(runner,start.id);assert.equal(r.state,'done');assert.equal(r.operations.length,0);
- assert.equal(requests.length,1);assert.equal(requests[0][0],'POST');assert(requests[0][1].endsWith('/context'));
+ assert.equal(requests.filter(([,path])=>!path.endsWith('/trace')).length,1);
+ assert(requests[0][1].endsWith('/context'));
+ const events=requests.filter(([,path])=>path.endsWith('/trace')).map(([, ,e])=>e);
+ assert.deepEqual(events.map(e=>e.state),['reading','done','reading','done','reading','done']);
+ assert.equal(events[2].object_id,'pdf');
+ assert(!requests.some(([,path])=>path.endsWith('/drafts')));
  assert.equal(r.sources[0].page,3);assert.deepEqual(r.sources.map(s=>s.id),['pdf-selection','video-window']);assert.match(r.answer,/对话/);
 });
 test('cancellation aborts an active provider request without canvas operations',async()=>{
@@ -291,4 +296,50 @@ test('geographic access denial is not reported as an expired credential',()=>{
  assert.match(canvasModelError({message:'403 unsupported_country_region_territory private-key'}),/网络地区/);
  assert.match(canvasModelError({status:403,message:'private-key forbidden'}),/访问权限/);
  assert.match(canvasModelError({status:401,message:'private-key'}),/授权失效/);
+});
+
+test('notebook questions resolve the canonical canvas without reading lecture memory', async () => {
+  const canvas = 'nb:' + 'a'.repeat(32);
+  const paths = [];
+  const runner = new CanvasRunner({
+    currentModel: async () => ({id: 'fixture'}),
+    runtime: {completeSimple: async () => message([{type: 'text', text: 'A notebook answer.'}], 'stop')},
+  }, {
+    call: async (method, path) => {
+      paths.push([method, path]);
+      return {...context(), workspace_id: canvas};
+    },
+    learningContext: async () => {throw new Error('notebook used lecture memory');},
+  });
+  const job = await runner.start({canvas_id: canvas, question: 'Question', selection: {}});
+  assert.equal((await settled(runner, job.id)).state, 'done');
+  assert.deepEqual(paths, [['POST', '/api/canvases/' + encodeURIComponent(canvas) + '/context']]);
+  await assert.rejects(runner.start({canvas_id: canvas, lecture_id: 'L', question: 'Q', selection:{}}));
+  await runner.close();
+});
+
+test('explicit handout requests submit host-issued evidence and proposals only after a real read', async () => {
+ const submitted=[];
+ let round=0;
+ const good={title:'cache',operations:[{op_id:'review',op:'add',card:{id:'card-1',title:'Cache',text:'计算 cache miss 的代价。[[e:e1]]'},evidence_ids:['e1']}]};
+ const pipeline={currentModel:async()=>({id:'fixture'}),runtime:{completeSimple:async(_model,run)=>{
+  assert(run.tools.some(t=>t.name==='propose_draft'));
+  round++;
+  if(round===1)return message([tool('map','get_canvas_map',{level:'brief'}),tool('read','read_document_selection',{source_id:'pdf-selection'})]);
+  if(round===2)return message([tool('bad','propose_draft',{...good,operations:[{...good.operations[0],evidence_ids:['e999']}]})]);
+  if(round===3){assert(run.messages.at(-1).isError);return message([tool('ok','propose_draft',good)]);}
+  return message([{type:'text',text:'草稿已提交。'}],'stop');
+ }}};
+ const runner=new CanvasRunner(pipeline,{call:async(_method,path,body)=>{
+  if(path.endsWith('/memory'))return {brief:{goal:'test'},clusters:[],cards:{}};
+  if(path.endsWith('/drafts')){submitted.push(body);return {draft_id:'d',status:'pending'};}
+  if(path.endsWith('/context'))return context();
+  assert(path.endsWith('/trace'));return {};
+ }});
+ const job=await runner.start({lecture_id:'L',question:'铺讲义',selection:{revision:7}});
+ const view=await settled(runner,job.id);
+ assert.equal(view.state,'done');assert.equal(view.draft_id,'d');
+ assert.equal(submitted.length,1);assert.equal(submitted[0].evidence[0].anchor.page,3);
+ assert.equal(submitted[0].evidence[0].anchor.quote,'计算 cache miss 的代价。');
+ assert.equal(submitted[0].author.kind,'builtin');assert.equal(submitted[0].base_revision,7);
 });

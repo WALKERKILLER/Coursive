@@ -446,7 +446,7 @@ class _CoursePageState extends State<CoursePage> {
                                       ? _sel.remove(l.id)
                                       : _sel.add(l.id),
                                 );
-                            } else if (l.hasPlayback) {
+                            } else {
                               _open(l);
                             }
                           },
@@ -873,6 +873,8 @@ class _LectureTileState extends State<_LectureTile> {
                           ],
                         ),
                       ),
+                      if (!widget.selecting) IconButton(tooltip:l10n.canvasOpenMaterial,icon:const Icon(Icons.gesture),
+                        onPressed:()=>chooseCanvasForMaterial(context,widget.lecture.courseId,'',widget.lecture.shortTitle,lecture:widget.lecture.id)),
                       if (!widget.selecting && !disabled) ...[
                         IconButton(
                           tooltip: l10n.commonDownload,

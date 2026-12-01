@@ -64,13 +64,13 @@ test("explicit preference scopes, corrections, forgetting and historic evidence"
  const m=new MemoryStore(dir);await m.init();
  const conv={course_id:"os",lastUser:"这门课我想先弄懂调度"};
  const remember=learningMemoryTool(m,conv);
- await remember.execute("1",{scope:"course",quote:conv.lastUser});
+ await assert.rejects(remember.execute("1",{scope:"course",quote:conv.lastUser}),/画布/);
  await assert.rejects(remember.execute("2",{scope:"global",quote:conv.lastUser}),/范围/);
  conv.lastUser="以后都先举例";await remember.execute("3",{scope:"global",quote:conv.lastUser});
- assert.match(await m.prompt({pinnedOnly:true,courseId:"os"}),/调度/);
+ assert.doesNotMatch(await m.prompt({pinnedOnly:true,courseId:"os"}),/调度/);
  assert.doesNotMatch(await m.prompt({pinnedOnly:true,courseId:"english"}),/调度/);
  assert.match(await m.prompt({pinnedOnly:true,courseId:"english"}),/先举例/);
- const path="courses/os.md";await m.write(path,"新目标",hashOf(await m.current(path)));
+ const path="routines/os.md";await m.write(path,"原目标");await m.write(path,"新目标",hashOf(await m.current(path)));
  const auto=memoryTools(m,{allowDelete:false,evidenceSince:1}).find(t=>t.name==="memory_append");
  await assert.rejects(auto.execute("4",{path,text:"旧判断"}),/手动更正/);
  await m.remove(path);await assert.rejects(auto.execute("5",{path,text:"旧判断"}),/手动更正/);

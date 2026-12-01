@@ -376,6 +376,10 @@ class _SettingsPageState extends State<SettingsPage> {
                 onChanged: (_) => setState(() {}),
               ),
               const SizedBox(height: Space.lg),
+              if (compact && q.isEmpty) Wrap(children:[
+                TextButton.icon(onPressed:()=>ShellScope.of(context).goTo(Tabs.downloads),icon:const Icon(Icons.download_outlined),label:Text(l10n.commonDownload)),
+                TextButton.icon(onPressed:()=>ShellScope.of(context).goTo(Tabs.plugins),icon:const Icon(Icons.extension_outlined),label:Text(l10n.commonPlugins)),
+              ]),
               if (q.isEmpty)
                 for (final c in _categories)
                   _CategoryTile(

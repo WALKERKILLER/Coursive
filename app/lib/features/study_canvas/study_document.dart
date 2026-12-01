@@ -43,6 +43,8 @@ class StudyCard {
     required this.type,
     required this.layer,
     required this.rect,
+    this.widget,
+    this.origin, this.commitId = '',
     this.title = '',
     this.text = '',
     this.path = '',
@@ -71,6 +73,8 @@ class StudyCard {
        blocks = blocks ?? [],
        sources = sources ?? [];
   final String id, type;
+  final Map<String,dynamic>? widget, origin;
+  final String commitId;
   String layer, title, text, path, source;
   Rect rect;
   String documentId, generation, conversationId, sourceLectureId, originalPath;
@@ -126,9 +130,10 @@ class StudyCard {
   List<StudyAnchor> sources;
   Map<String, String> responses;
   bool get lessonNote => type == 'text' && generation == 'lesson-note' && RegExp(r'^lesson-[0-9a-f]{32}$').hasMatch(documentId);
+  bool get linkedNote => type == 'text' && generation == 'linked-note' && documentId.isNotEmpty;
   bool get markdownReader =>
       type == 'text' &&
-      (lessonNote || pinnedAnswer ||
+      (lessonNote || linkedNote || pinnedAnswer || generation == 'lecture-reference' ||
           source.toLowerCase().endsWith('.md') ||
           source.toLowerCase().endsWith('.markdown'));
   bool get passageAside => type == 'conversation' && generation == 'markdown-aside';
@@ -172,6 +177,8 @@ class StudyCard {
       _n(m['w'], 600),
       _n(m['h'], 440),
     ),
+    origin: (m['origin'] as Map?)?.cast<String,dynamic>(), commitId:m['commit_id'] as String? ?? '',
+    widget: (m['widget'] as Map?)?.cast<String,dynamic>(),
     title: '${m['title'] ?? ''}',
     text: '${m['text'] ?? ''}',
     path: '${m['path'] ?? ''}',
@@ -207,6 +214,8 @@ class StudyCard {
     type: type,
     layer: layer,
     rect: rect,
+    origin: origin == null ? null : Map.of(origin!),commitId:commitId,
+    widget: widget == null ? null : jsonDecode(jsonEncode(widget)) as Map<String,dynamic>,
     title: title,
     text: text,
     path: path,
@@ -235,13 +244,16 @@ class StudyCard {
   Map<String, dynamic> json() => {
     'id': id,
     'type': type,
+    if (widget != null) 'widget': widget,
+    if (origin != null) 'origin':origin,
+    if (commitId.isNotEmpty) 'commit_id':commitId,
     'layer': layer,
     'x': rect.left,
     'y': rect.top,
     'w': rect.width,
     'h': rect.height,
     'title': title,
-    'text': text,
+    'text': linkedNote ? '' : text,
     'path': path,
     'source': source,
     'document_id': documentId,
@@ -492,7 +504,7 @@ class _StudySnapshot {
 }
 
 class StudyDocument extends ChangeNotifier {
-  static const currentFormatVersion = 8;
+  static const currentFormatVersion = 9;
   static const _positionLockFormat = 8;
   int revision = 0, edit = 0, formatVersion = 3;
 
@@ -589,7 +601,7 @@ class StudyDocument extends ChangeNotifier {
   Map<String, dynamic> json() => {
     'version': math.max(
       formatVersion,
-      cards.any((c) => c.positionLocked)
+      cards.any((c) => c.widget != null) ? 9 : cards.any((c) => c.positionLocked)
           ? _positionLockFormat
           : cards.any((c) => c.contentScale != 1)
           ? 7

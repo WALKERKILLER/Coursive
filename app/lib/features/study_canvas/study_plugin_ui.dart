@@ -74,7 +74,7 @@ extension _StudyPlugins on StudyCanvasState {
   Map<String, dynamic> _pluginContext(String pluginId) {
     final d = document!, centre = _world(_viewport.center(Offset.zero));
     return {
-      'lecture_id': widget.ctl.lectureId,
+      if (widget.standalone) 'canvas_id': widget.host.id else 'lecture_id': widget.ctl.lectureId,
       'canvas_revision': d.pluginRevision,
       'canvas_x': centre.dx,
       'canvas_y': centre.dy,

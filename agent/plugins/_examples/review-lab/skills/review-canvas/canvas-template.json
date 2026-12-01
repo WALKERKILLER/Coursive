@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "cards": [
+    {"type":"explanation","title":"复习讲义","text":"{{skill}}\n\n{{source}}"},
+    {"type":"widget","title":"概念练习","text":"先想一想，再翻看答案。","object_type":"concept","summary":"写下概念、一个例子，再对照材料核对。","state":{"view_id":"deck","prompt":"这个概念如何应用？","revealed":false}},
+    {"type":"practice","title":"自测","text":"不看资料，用一段话解释这个概念，并给出一个反例。"}
+  ]
+}

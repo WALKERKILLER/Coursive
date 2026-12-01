@@ -43,15 +43,19 @@ type Library struct {
 	// exportMu keeps exports to the same vault from interleaving.
 	exportMu sync.Mutex
 
-	reviewMu sync.Mutex
-	studyMu  sync.Mutex
+	reviewMu         sync.Mutex
+	studyMu          sync.Mutex
+	canvasIndexDirty bool
+	parsedMu         sync.Mutex
+	parsedFiles      map[string]parsedSearchFile
+	parsedBytes      int
 }
 
 func Open(root string, st *store.Store) (*Library, error) {
 	if err := os.MkdirAll(filepath.Join(root, "courses"), 0o755); err != nil {
 		return nil, err
 	}
-	l := &Library{Root: root, Store: st, tpl: DefaultTemplates}
+	l := &Library{Root: root, Store: st, tpl: DefaultTemplates, canvasIndexDirty: true}
 	l.writeReadme()
 	l.mirrorMu.Lock()
 	if err := l.recoverMirrors(context.Background()); err != nil {
@@ -533,7 +537,14 @@ func (l *Library) Reindex(ctx context.Context) (int, error) {
 		}
 		return nil
 	})
-	return count + l.reindexSchedule(ctx) + l.reindexActivity(ctx) + l.reindexQuizzes(ctx), err
+	if err != nil {
+		return count, err
+	}
+	count += l.reindexSchedule(ctx) + l.reindexActivity(ctx) + l.reindexQuizzes(ctx)
+	l.studyMu.Lock()
+	defer l.studyMu.Unlock()
+	n, err := l.rebuildCanvasIndex(ctx)
+	return count + n, err
 }
 
 var srtTime = regexp.MustCompile(`(\d+):(\d+):(\d+)[,.](\d+)\s*-->\s*(\d+):(\d+):(\d+)[,.](\d+)`)

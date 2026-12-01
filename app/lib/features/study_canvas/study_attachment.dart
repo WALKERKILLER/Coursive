@@ -27,7 +27,9 @@ class StudySnapshot {
     error = null;
     try {
       attachment = Map<String, dynamic>.from(
-        await api.uploadStudyAttachment(lecture, bytes, selection) as Map,
+        (lecture.startsWith('nb:') || lecture.startsWith('lec:')
+            ? await api.uploadCanvasAttachment(lecture, bytes, selection)
+            : await api.uploadStudyAttachment(lecture, bytes, selection)) as Map,
       );
       return attachment!;
     } catch (e) {

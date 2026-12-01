@@ -2,12 +2,13 @@
 // plugins as Pi inline extensions with a permission-gated Coursive API.
 // Contract: docs/specs/0004-plugin-platform.md; why Pi extensions:
 // docs/decisions/0005-plugins-as-pi-extensions-with-declarative-views.md
+import { validateCanvasTemplate } from "./canvas-skills.mjs";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { spawn as spawnProcess, execFile } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
 import { chmod, cp, lstat, mkdir, readdir, readFile, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
-import { extname, isAbsolute, join, normalize, relative, resolve, sep } from "node:path";
+import { dirname, extname, isAbsolute, join, normalize, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { problems, satisfiesApi, trimDotSlash } from "./plugin-manifest.mjs";
@@ -33,7 +34,7 @@ const SCOPES = ["note", "course", "library", "schedule"];
 // Slot targets the app has an outlet for, with the mode the host gives each
 // (docs/specs/0032-ui-extension-protocol.md, uiSlotCatalog in
 // app/lib/core/ui_slots.dart). An entry for any other target would never show.
-export const SLOT_TARGETS = { "course.detail.sections": "list", "canvas.toolbar.tools": "list" };
+export const SLOT_TARGETS = { "pack.sources":"list","canvas.live_cards":"list","agent.skills":"list","schedule.playbooks":"list","export.compilers":"list", "course.detail.sections": "list", "canvas.toolbar.tools": "list" };
 
 const bad = (message, status = 400) => Object.assign(new Error(message), { status });
 const PRIVATE = 0o600;
@@ -855,7 +856,7 @@ export class PluginHost {
 					rec.error = `更新后需要新权限：${missing.map((p) => PERMISSIONS[p]).join("、")}`;
 					continue;
 				}
-				rec.skills = await readSkills(dir, rec.manifest.skills);
+				rec.skills = await readSkills(dir, rec.manifest.skills,id);
 				if (!rec.manifest.agent) continue;
 				rec.coursive = this.coursiveApi(rec);
 				const mod = await import(`${pathToFileURL(join(dir, rec.manifest.agent)).href}?g=${this.generation}`);
@@ -1231,7 +1232,7 @@ export async function webIndex(dir, root) {
 	return Object.fromEntries((await readWeb(dir, root)).map((f) => [f.path, f.sha256]));
 }
 
-async function readSkills(dir, paths) {
+async function readSkills(dir, paths,plugin) {
 	const out = [];
 	for (const p of paths) {
 		const base = join(dir, p);
@@ -1245,10 +1246,20 @@ async function readSkills(dir, paths) {
 			throw new Error(`找不到技能 ${p}`);
 		}
 		for (const f of files) {
-			const text = await readFile(f, "utf8");
+			const root=await realpath(dir);
+            const actual=await realpath(f);
+            if (!actual.startsWith(root+sep)||(await stat(actual)).size>256*1024)throw Error("技能文件无效");
+            const text=await readFile(actual,"utf8");
+            let template;
+            const templateFile=join(dirname(actual),"canvas-template.json");
+            try{
+              const st=await lstat(templateFile);
+              if(!st.isFile()||st.size>96*1024)throw Error("画布模板文件无效");
+              template=validateCanvasTemplate(JSON.parse(await readFile(templateFile,"utf8")),plugin);
+            }catch(e){if(e.code!=="ENOENT")throw e;}
 			const fm = /^---\n([\s\S]*?)\n---\n?/.exec(text);
 			const field = (k) => fm && new RegExp(`^${k}:\\s*(.+)$`, "m").exec(fm[1])?.[1].trim().replace(/^["']|["']$/g, "");
-			out.push({ name: field("name") || p, description: field("description") || "", body: (fm ? text.slice(fm[0].length) : text).trim() });
+			out.push({ template,name: field("name") || p, description: field("description") || "", body: (fm ? text.slice(fm[0].length) : text).trim() });
 		}
 	}
 	return out;

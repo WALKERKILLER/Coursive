@@ -1,0 +1,29 @@
+// The pi model and the external MCP server expose exactly these schemas.
+const str = {type:"string"};
+const integer = {type:"integer",minimum:0};
+const object = (properties,required=[]) => ({type:"object",properties,required,additionalProperties:false});
+const side = {type:"string",enum:["top","right","bottom","left"]};
+const operation = object({
+ op:{type:"string",enum:["add","move","connect"]}, id:str,
+ x:{type:"number"}, y:{type:"number"}, layer:str, title:str, text:str, from:str, to:str, from_edge:side, to_edge:side,
+},["op","id"]);
+const selection = {card:str,revision:integer,start:integer,end:integer,page:integer,from_ms:integer,to_ms:integer,
+ region:{type:"array",items:{type:"number"},minItems:4,maxItems:4}};
+export const deskTools = [
+ {name:"canvas_map",description:"Read visible card titles, positions, summaries, layers and relationships. Each connection gives the source and destination card IDs and, when set, their local edges. An omitted direction means forward; both and none describe two-way and undirected relationships. The optional color and show_label fields control appearance. Use base for proposals and revision for reading. Paginate with offset.",inputSchema:object({offset:integer})},
+ {name:"source_slice",description:"Read a visible card at a revision. Text offsets are UTF-16, PDF page numbers start at 1, recording ranges are milliseconds. To inspect the one user-approved selection image, pass image=true.",inputSchema:object({...selection,image:{type:"boolean"}})},
+ {name:"locate",description:"Move the open canvas to a verified card or source range.",inputSchema:object(selection,["card","revision"])},
+ {name:"propose",description:"Stage one reviewable batch. Move: id,x,y. Add: new id,layer,title,text,x,y. Connect: new id,from,to and optional from_edge,to_edge. Use existing visible editable layers. Only the user can accept.",inputSchema:object({title:str,base:str,operations:{type:"array",items:operation,minItems:1,maxItems:80}},["title","base","operations"])},
+];
+export function deskClient(url, key) {
+ const origin = new URL(url);
+ if (origin.protocol !== "http:" || !["127.0.0.1","[::1]"].includes(origin.hostname) || !key) throw new Error("画布会话未授权");
+ return async (name,args,signal) => {
+  if(!deskTools.some(t=>t.name===name)) throw new Error("未知的画布操作");
+  const res=await fetch(new URL("/desk/tool/"+name,origin),{method:"POST",redirect:"error",headers:{Authorization:"Bearer "+key,"Content-Type":"application/json"},signal,body:JSON.stringify(args)});
+  const result=await res.json();
+  if(!res.ok)throw Object.assign(new Error(result.error??"画布操作失败"),{status:res.status});
+  if(result.mimeType==="image/png" && typeof result.data==="string")return [{type:"image",mimeType:result.mimeType,data:result.data}];
+  return [{type:"text",text:JSON.stringify(result)}];
+ };
+}

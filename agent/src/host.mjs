@@ -1,5 +1,8 @@
 // Coursive agent host: a minimal Pi agent embedded through the SDK.
 // daemon starts this process, reads "AGENT_READY <port>" and proxies /agent/*.
+import { availableCanvasSkills,runCanvasSkill } from "./canvas-skills.mjs";
+import { CanvasDeskGateway } from "./canvas-desk.mjs";
+import { fetchBytes } from "./daemon.mjs";
 import { createServer } from "node:http";
 import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
@@ -23,7 +26,7 @@ import { fmtStamp, TASK_WRITES, TaskScheduler } from "./tasks.mjs";
 import { httpError, readJson, replyError } from "./http.mjs";
 import { entryFrom, UsageLedger } from "./usage.mjs";
 import { Bot, CONSOLIDATE_CALLS, CONSOLIDATE_PROMPT, CONSOLIDATE_TIMEOUT_MS, Consolidator, transcriptOf, turnsOf } from "./bot.mjs";
-import { MemoryStore, memoryTools, learningMemoryTool, courseMemoryPath } from "./memory.mjs";
+import { MemoryStore, memoryTools, learningMemoryTool } from "./memory.mjs";
 import { MEMORY_GROUP, OPERATE_GROUP, operateTools, runOp, SETTINGS } from "./operate.mjs";
 import { CAPABILITY_GROUP, capabilityTools, createCapabilityInspector, pluginHostRegistry } from "./capabilities.mjs";
 import { Sessions } from "./sessions.mjs";
@@ -33,6 +36,11 @@ const CWD = process.env.LIBRARY_ROOT ?? process.cwd();
 const SESSIONS = join(DATA_DIR, "sessions");
 await mkdir(SESSIONS, { recursive: true });
 const sessions = new Sessions(SESSIONS, CWD);
+
+if (process.env.COURSIVE_OPENAI_USB_PORT) {
+	const { enableOpenAIUSBProxy } = await import("./openai-usb-proxy.mjs");
+	await enableOpenAIUSBProxy(Number(process.env.COURSIVE_OPENAI_USB_PORT));
+}
 
 const pipeline = new ModelPipeline();
 await pipeline.init();
@@ -90,23 +98,24 @@ const OPERATE_RULES = `操作应用：
 const BOT_RULES = `作为常驻 bot，你和用户长期相处：记得用户告诉过你的事，也能代用户在应用里完成操作。
 记忆：
 - <memory> 是你记得的关于用户的事，回答时自然地用上，不必复述。
-- 只有用户明确要你记住、忘掉或更正某件事时才修改记忆（find_tools(groups:["memory"])），先读后改；其他的由后台沉淀自动整理。
+- 学科内容保存在对应画布的卡片记忆。只有用户明确要你记住、忘掉或更正全局偏好时才修改全局记忆（find_tools(groups:["memory"])），先读后改；其他的由后台沉淀自动整理。
 - 记忆里不保存密码、证件号、银行卡号、手机号、密钥。`;
 
 /** The system prompt of a conversation for its kind, with memory and plugins. */
 async function systemPrompt(conv) {
 	const parts = [];
-	if (conv.kind === "bot") {
-		const id = bot.identity();
-		parts.push(`你是「${id.name}」，Coursive 的常驻 bot，帮助学生学习录播课程。`, BODY, BOT_RULES, OPERATE_RULES);
+	const id = bot.identity();
+	if (conv.kind === "bot" || conv.kind === "chat") {
+		parts.push(`你是「${id.name}」，Coursive 的常驻学习助手，帮助学生学习课程与整理画布。`, BODY, BOT_RULES, OPERATE_RULES);
 		if (id.persona) parts.push(`用户希望你这样相处：${id.persona}`);
 		const mem = await memory.prompt();
 		if (mem) parts.push(`<memory>\n${mem}\n</memory>`);
 	} else {
 		if (conv.kind === "course" && conv.course_id) {
 			parts.push(
-				`你是课程「${conv.course ?? conv.course_id}」（course_id ${conv.course_id}）的课程助手，帮助学生学习这门课的录像。本对话只围绕这门课：找节次、读文字稿、笔记、大纲、练习都默认限定在这门课，用户明确提到别的课程时再换。`,
+				`你是「${id.name}」，当前聚焦于资料包「${conv.course ?? conv.course_id}」（course_id ${conv.course_id}），帮助学生学习这门课的资料与录像。本对话默认围绕这门课：找节次、读文字稿、笔记、大纲、练习都默认限定在这门课，用户明确提到别的课程时再换。`,
 			);
+			if (id.persona) parts.push(`用户希望你这样相处：${id.persona}`);
 		} else {
 			parts.push(SYSTEM.slice(0, SYSTEM.indexOf("\n")));
 		}
@@ -222,7 +231,7 @@ const opDeps = {
  */
 const capabilities = createCapabilityInspector({ registry: pluginHostRegistry(plugins) });
 
-/** The bot's and course agents' own tools for createTools; memory is the bot's alone. */
+/** The bot's and course agents' own tools for createTools. */
 function extraTools(conv) {
 	if (conv.kind === "task") return {};
 	const operate = operateTools(opDeps);
@@ -230,9 +239,6 @@ function extraTools(conv) {
 	if (conv.kind === "course") {
 		const remember=learningMemoryTool(memory, conv, r=>botEvent({kind:"memory_changed",path:r.path,action:r.action}));
 		return {tools:[...operate,...inspect,remember],groups:{operate:OPERATE_GROUP,capabilities:CAPABILITY_GROUP},core:["open_page",remember.name]};
-	}
-	if (conv.kind !== "bot") {
-		return { tools: [...operate, ...inspect], groups: { operate: OPERATE_GROUP, capabilities: CAPABILITY_GROUP }, core: ["open_page"] };
 	}
 	return {
 		tools: [...operate, ...memoryTools(memory, { onChange: (r) => botEvent({ kind: "memory_changed", path: r.path, action: r.action }) }), ...inspect],
@@ -483,6 +489,11 @@ route("GET", "/catalog/providers/([^/]+)/models", async (_req, [id]) => ({
 route("POST", "/import/pi", async () => ({ imported: await pipeline.importPiCli(), models: await pipeline.describe() }));
 
 // User-triggered review is a fixed workflow, not a chat-tool write capability.
+route("GET","/canvas/skills",async()=>availableCanvasSkills(plugins));
+route("POST","/canvas/skills/run",async req=>runCanvasSkill(plugins,api,await readJson(req,8192)));
+const canvasDesk=new CanvasDeskGateway(api,{readImage:path=>fetchBytes(path,{maxBytes:3<<20})});
+route("POST","/canvas/desk",async req=>{const q=await readJson(req,2048);return canvasDesk.open(q.canvas_id,q.attachment_id);});
+route("DELETE","/canvas/desk/([a-f0-9]{64})",async(_req,[session])=>{await canvasDesk.close(session);return {closed:true};});
 route("POST", "/canvas/runs", async req => canvasRunner.start(await readJson(req, 2 << 20)));
 route("GET", "/canvas/runs/([^/]+)", async (_req,[id]) => canvasRunner.status(decodeURIComponent(id)));
 route("DELETE", "/canvas/runs/([^/]+)", async (_req,[id]) => canvasRunner.cancel(decodeURIComponent(id)));
@@ -680,7 +691,7 @@ route("POST", "/chat", async (req, _m, res) => {
 			s.setSessionName(message.trim().replace(/\s+/g, " ").slice(0, 40));
 		}
 		emit("done", { stats: sessionStats(s) });
-		if (conv.kind === "bot" || bot.state.memory.learn_from_courses) consolidator.touch().catch(() => {});
+		if (conv.kind === "bot" || conv.kind === "chat" || bot.state.memory.learn_from_courses) consolidator.touch().catch(() => {});
 	} catch (e) {
 		emit("error", { message: String(e?.message ?? e) });
 	} finally {
@@ -729,6 +740,7 @@ const TASK_TIMEOUT_MS = 15 * 60_000;
 
 // Runs a task as a new conversation with no user present.
 async function runTask(task, signal) {
+ if(task.canvas_skill){const draft=await runCanvasSkill(plugins,api,task.canvas_skill,{scheduled:true,signal});return {status:"ok",summary:draft.title+" · "+draft.draft_id,cost:0};}
 	const conv = await openConversation(undefined, { kind: "task" });
 	const s = conv.session;
 	Object.assign(conv, { purpose: "task", taskId: task.id, busy: true, calls: 0, context: null, lastUser: task.prompt, writes: task.writes ?? [] });
@@ -813,7 +825,7 @@ async function consolidationCandidates() {
 	const list = (await sessions.list()).filter((x) => x.modified >= week).sort((a, b) => b.modified - a.modified);
 	for (const info of list.slice(0, 20)) {
 		const k = bot.kindOf(info.id);
-		if (k.kind === "task" || (k.kind !== "bot" && !learn)) continue;
+		if (k.kind === "task" || (k.kind === "course" && !learn)) continue;
 		if (live.get(info.id)?.busy) continue;
 		const sm = sessions.open(info.path);
 		const messages = sm.getBranch().filter((e) => e.type === "message").map((e) => e.message);
@@ -824,7 +836,7 @@ async function consolidationCandidates() {
 }
 
 /** One consolidation run: a memory-only Pi session kept in memory. */
-async function consolidate(transcript, allowedCoursePath, evidenceSince) {
+async function consolidate(transcript, evidenceSince) {
 	const model = await pipeline.currentModel();
 	if (!model) throw new Error("所选模型不可用，请在设置中检查对应服务的登录或重新选择模型。");
 	const changes = new Map();
@@ -835,8 +847,7 @@ async function consolidate(transcript, allowedCoursePath, evidenceSince) {
 	}).map((t) => ({
 		...t,
 		execute: async (...args) => {
-			const path=args[1]?.path;
-			if (allowedCoursePath && (path !== allowedCoursePath || t.name === "memory_list")) throw Error("本轮整理仅限当前课程记忆。");
+
 			if (++calls > CONSOLIDATE_CALLS) throw new Error(`已达到 ${CONSOLIDATE_CALLS} 次工具调用上限，请直接总结。`);
 			return t.execute(...args);
 		},
@@ -862,7 +873,7 @@ async function consolidate(transcript, allowedCoursePath, evidenceSince) {
 	});
 	const timer = setTimeout(() => session.abort().catch(() => {}), CONSOLIDATE_TIMEOUT_MS);
 	try {
-		const current = allowedCoursePath ? await memory.current(allowedCoursePath) : await memory.prompt();
+		const current = await memory.prompt();
 		await session.prompt(`<current_memory>\n${current || "（还没有记忆）"}\n</current_memory>\n\n<transcripts>\n${transcript}</transcripts>\n\n按规则整理记忆。`);
 		const last = [...session.messages].reverse().find((m) => m.role === "assistant");
 		if (last?.stopReason === "error") throw new Error(last.errorMessage ?? "模型出错");
@@ -877,17 +888,8 @@ async function consolidate(transcript, allowedCoursePath, evidenceSince) {
 
 const consolidator = new Consolidator(bot, { candidates: consolidationCandidates, run:async (_text,convs)=>{
 	const result={changes:[],cost:0,summary:""};
-	const groups = new Map();
-	for (const conversation of convs) {
-		const path = conversation.kind === "course" ? courseMemoryPath(conversation.course_id) : "";
-		if (conversation.kind === "course" && !path) throw Error("课程记忆缺少课程编号");
-		if (!groups.has(path)) groups.set(path, []);
-		groups.get(path).push(conversation);
-	}
-	for(const [path,items] of groups) {
-		const current=await consolidate((path ? "只整理 "+path+"。先读取该文件，若不存在可以新建。\n" : "")+transcriptOf(items),path, Math.min(...items.flatMap(c=>c.turns.map(t=>t.at ?? 0))));
-		result.changes.push(...current.changes); result.cost+=current.cost; result.summary+=current.summary+" ";
-	}
+    const items=convs.filter(c=>c.kind!=="course");
+    if(items.length) return consolidate(transcriptOf(items),Math.min(...items.flatMap(c=>c.turns.map(t=>t.at??0))));
 	return result;
 }, notify: botEvent });
 
@@ -997,7 +999,7 @@ for (const sig of ["SIGINT", "SIGTERM"]) {
 		server.close();
 		// Finished model calls reach the ledger and plugin cleanups (spawned
 		// processes) run first; daemon allows 5 s before killing us.
-		await Promise.race([Promise.allSettled([canvasRunner.close(),transcriptReviewer.close().then(() => usage.flush()), plugins.close()]), new Promise((r) => setTimeout(r, 3000))]);
+		await Promise.race([Promise.allSettled([canvasDesk.close(),canvasRunner.close(),transcriptReviewer.close().then(() => usage.flush()), plugins.close()]), new Promise((r) => setTimeout(r, 3000))]);
 		process.exit(0);
 	});
 }

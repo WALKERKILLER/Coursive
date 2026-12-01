@@ -268,6 +268,8 @@ extension _StudyInteraction on StudyCanvasState {
     for (final card in cards) {
       final copy = StudyCard.fromJson({
         ...card.json(),
+        'commit_id': '',
+        'origin': null,
         'id': cardIds[card.id],
         'pdf_column': cardIds[card.pdfColumn] ?? '',
         'layer': d.activeLayer,
@@ -534,20 +536,19 @@ extension _StudyInteraction on StudyCanvasState {
     );
   }
 
-  double _barWidth(int count) => count * 44.0 + (widget.standalone ? 0 : 14);
+  double _barWidth(int count) => count * 44.0 + 14;
 
   List<Widget> _selectionButtons() {
     final ink = _detail.strokeIds.isNotEmpty;
     final duplicate = _canDuplicateSelection;
     return [
-      if (!widget.standalone)
-        _BarAction(
+      _BarAction(
           label: l10n.studyAskAI,
           icon: Icons.auto_awesome_outlined,
           tooltip: l10n.studyAskHint,
           onPressed: () => unawaited(_ask()),
         ),
-      if (!widget.standalone && !ink)
+      if (!ink)
         _BarAction(
           icon: Icons.crop_rounded,
           tooltip: l10n.studyExcerptHint,
@@ -555,7 +556,7 @@ extension _StudyInteraction on StudyCanvasState {
               ? null
               : () => unawaited(_captureRegionCard()),
         ),
-      if (!widget.standalone && ((!duplicate && !ink) || _linkStart != null))
+      if ((!duplicate && !ink) || _linkStart != null)
         _BarAction(
           icon: _linkStart == null
               ? Icons.link_rounded
@@ -591,7 +592,7 @@ extension _StudyInteraction on StudyCanvasState {
             _transformSelection(r, r, color: c);
           },
         ),
-      if (ink && !widget.standalone)
+      if (ink)
         _BarAction(
           icon: Icons.text_fields,
           tooltip: l10n.studyRecognizeInk,
@@ -605,7 +606,7 @@ extension _StudyInteraction on StudyCanvasState {
           tooltip: l10n.studyDuplicateCard,
           onPressed: _selectionBusy ? null : _duplicateSelection,
         ),
-      if (!widget.standalone) _snapshotDragHandle(),
+      _snapshotDragHandle(),
       _selectionActions(),
     ];
   }
@@ -643,7 +644,7 @@ extension _StudyInteraction on StudyCanvasState {
                 children: [
                   for (final (i, action) in actions.indexed)
                     SizedBox(
-                      width: i == 0 && !widget.standalone ? 58 : 44,
+                      width: i == 0 ? 58 : 44,
                       height: 44,
                       child: action,
                     ),

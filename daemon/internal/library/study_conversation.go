@@ -7,6 +7,7 @@ import (
 	"os"
 	"path"
 	"regexp"
+	"sort"
 	"strings"
 )
 
@@ -268,12 +269,15 @@ func readStudyConversation(root *os.Root, name, id string) (StudyConversation, e
 	return out, e
 }
 func (l *Library) StudyConversation(ctx context.Context, lecture, id string, next *StudyConversation) (StudyConversation, error) {
+	return l.CanvasConversation(ctx, "lec:"+lecture, id, next)
+}
+func (l *Library) CanvasConversation(ctx context.Context, canvas, id string, next *StudyConversation) (StudyConversation, error) {
 	if !validStudyID(id) {
 		return StudyConversation{}, ErrStudyInvalid
 	}
 	l.studyMu.Lock()
 	defer l.studyMu.Unlock()
-	root, dir, e := l.studyRoot(ctx, lecture)
+	root, dir, e := l.canvasRoot(ctx, canvas)
 	if e != nil {
 		return StudyConversation{}, e
 	}
@@ -322,7 +326,7 @@ func (l *Library) StudyConversation(ctx context.Context, lecture, id string, nex
 			return old, e
 		}
 		seen[t.ID] = true
-		if t.Task != "" && t.Task != "propose_outline" {
+		if t.Task != "" && t.Task != "propose_outline" && t.Task != "propose_draft" {
 			return old, ErrStudyInvalid
 		}
 		switch t.State {
@@ -362,15 +366,22 @@ func (l *Library) StudyConversation(ctx context.Context, lecture, id string, nex
 // Course material selection must resolve an indexed file in the workspace's own course.
 // Original bytes are never changed. External imports still use the existing managed asset boundary.
 func (l *Library) ImportStudyMaterial(ctx context.Context, lecture, rel string) (StudyImport, error) {
+	return l.ImportCanvasMaterial(ctx, "lec:"+lecture, rel)
+}
+func (l *Library) ImportCanvasMaterial(ctx context.Context, canvas, rel string) (StudyImport, error) {
+	h, e := l.resolveCanvas(ctx, canvas)
+	if e != nil {
+		return StudyImport{}, e
+	}
+	defer h.Root.Close()
+	items, e := l.packCatalog(ctx, h.PackIDs)
+	if e != nil {
+		return StudyImport{}, e
+	}
+	return importPackFile(ctx, h.Root, h.Dir, items, rel)
+}
+func importPackFile(ctx context.Context, root *os.Root, dir string, items []CatalogItem, rel string) (StudyImport, error) {
 	var out StudyImport
-	lec, e := l.Store.Lecture(ctx, lecture)
-	if e != nil {
-		return out, e
-	}
-	items, e := l.CourseCatalog(ctx, lec.CourseID)
-	if e != nil {
-		return out, e
-	}
 	var item *CatalogItem
 	for i := range items {
 		if items[i].Path == rel {
@@ -381,11 +392,6 @@ func (l *Library) ImportStudyMaterial(ctx context.Context, lecture, rel string) 
 	if item == nil {
 		return out, fmt.Errorf("%w：资料不属于当前课程", ErrStudyInvalid)
 	}
-	root, e := os.OpenRoot(l.Root)
-	if e != nil {
-		return out, e
-	}
-	defer root.Close()
 	if path.Clean(rel) != rel || strings.Contains(rel, "\\") || checkedStudyDir(root, path.Dir(rel), false) != nil {
 		return out, ErrStudyInvalid
 	}
@@ -401,7 +407,7 @@ func (l *Library) ImportStudyMaterial(ctx context.Context, lecture, rel string) 
 		return out, e
 	}
 	defer f.Close()
-	out, e = l.ImportStudyModule(ctx, lecture, path.Base(item.Path), f)
+	out, e = importAssetAt(ctx, root, dir, path.Base(item.Path), f, true)
 	if e == nil {
 		for i := range out.Objects {
 			out.Objects[i].SourceLectureID = item.LectureID
@@ -445,4 +451,52 @@ func (l *Library) StudyCourseSource(ctx context.Context, lecture, rel string) (*
 }
 func (l *Library) StudyVideoSource(ctx context.Context, lecture, object string) (*os.File, error) {
 	return l.studyMediaFile(ctx, lecture, object)
+}
+
+// Sidebar conversations are stored entirely in their conversation sidecars.
+// Legacy on-canvas conversation cards continue to address the same content.
+func (l *Library) SidebarConversations(ctx context.Context, id string) ([]string, error) {
+	l.studyMu.Lock()
+	defer l.studyMu.Unlock()
+	root, dir, err := l.canvasRoot(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	defer root.Close()
+	rel := dir + "/study-conversations"
+	out := []string{}
+	if err = checkedStudyDir(root, rel, false); os.IsNotExist(err) {
+		return out, nil
+	} else if err != nil {
+		return nil, err
+	}
+	f, err := root.Open(rel)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	entries, err := f.ReadDir(-1)
+	if err != nil {
+		return nil, err
+	}
+	for _, entry := range entries {
+		name := entry.Name()
+		if !strings.HasPrefix(name, "sidebar-") || !strings.HasSuffix(name, ".json") {
+			continue
+		}
+		id := strings.TrimSuffix(name, ".json")
+		if !validStudyID(id) || strings.Contains(id, ".") {
+			continue
+		}
+		info, err := entry.Info()
+		if err != nil {
+			return nil, err
+		}
+		if !info.Mode().IsRegular() {
+			return nil, ErrStudyInvalid
+		}
+		out = append(out, id)
+	}
+	sort.Strings(out)
+	return out, nil
 }

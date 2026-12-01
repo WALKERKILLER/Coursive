@@ -124,6 +124,88 @@ class Api {
       _send('PATCH', path, body: body);
   Future<dynamic> delete(String path) => _send('DELETE', path);
 
+  String canvasPath(String id) => '/api/canvases/${Uri.encodeComponent(id)}';
+
+  Future<dynamic> applyCanvasDraft(String id,String draft,{List<String>? operations}) =>
+      post('${canvasPath(id)}/drafts/${Uri.encodeComponent(draft)}/apply',{'accept_op_ids':?operations});
+  Future<dynamic> canvasCommits(String id) => get('${canvasPath(id)}/commits');
+  Future<dynamic> revertCanvasCommit(String id,String commit) => post('${canvasPath(id)}/commits/${Uri.encodeComponent(commit)}/revert');
+  Future<dynamic> canvasSidebarThreads(String id) => get('${canvasPath(id)}/conversations');
+  Future<int> exportCanvasBundle(String id,File dest,{bool withMedia=false}) =>
+      download('${canvasPath(id)}/bundle',{'media':withMedia?'1':'0'},dest);
+  Future<dynamic> importCanvasBundle(Stream<List<int>> data,int length) =>
+      upload('/api/canvases/import-bundle',{},data,length);
+  Future<dynamic> listCanvasDrafts(String id) => get('${canvasPath(id)}/drafts');
+  Future<dynamic> createCanvasDraft(String id, Map<String,dynamic> data) => post('${canvasPath(id)}/drafts',data);
+  Future<dynamic> rejectCanvasDraft(String id, String draft, {List<String>? operations}) =>
+      post('${canvasPath(id)}/drafts/${Uri.encodeComponent(draft)}/reject',{'reject_op_ids':?operations});
+
+  Future<dynamic> reportCanvasTrace(String id, Map<String,dynamic> event) =>
+      post('${canvasPath(id)}/trace',event);
+
+  Future<dynamic> unifiedSearch(String q,{String? canvasId,String? packId,int limit=40}) =>
+      get('/api/unified-search',{'q':q,'canvas_id':?canvasId,'pack_id':?packId,'limit':'$limit'});
+  Future<dynamic> canvasMemory(String id) => get('${canvasPath(id)}/memory');
+  Future<dynamic> saveCanvasMemory(String id, Map data) => put('${canvasPath(id)}/memory',data);
+  Future<dynamic> patchCardMemory(String id,String card,Map data) =>
+      patch('${canvasPath(id)}/memory/cards/${Uri.encodeComponent(card)}',data);
+  Future<dynamic> forkCard(String id,String source,String card,double x,double y) =>
+      post('${canvasPath(id)}/fork-card',{'source_canvas_id':source,'source_card_id':card,'x':x,'y':y});
+
+  Future<dynamic> listCanvases({String? packId, String? query, int? limit}) =>
+      get('/api/canvases', {
+        if (packId != null) 'pack_id': packId,
+        if (query != null) 'q': query,
+        if (limit != null) 'limit': limit.toString(),
+      });
+
+  Future<dynamic> createCanvas({String? title, List<String>? packIds, List<String>? initialFiles, String? lectureId}) =>
+      post('/api/canvases', {
+        if (title != null) 'title': title,
+        if (packIds != null) 'pack_ids': packIds,
+        if (lectureId != null) 'lecture_id': lectureId,
+        if (initialFiles != null) 'initial_files': initialFiles,
+      });
+
+  Future<dynamic> patchCanvas(String id, Map<String, dynamic> changes) =>
+      patch(canvasPath(id), changes);
+  Future<dynamic> deleteCanvas(String id, {bool onlyEmpty=false}) =>
+      _send('DELETE',canvasPath(id), query:onlyEmpty ? {'only_empty':'1'} : null);
+  Future<dynamic> readCanvasDocument(String id) => get('${canvasPath(id)}/document');
+  Future<dynamic> saveCanvasDocument(String id, Map document) => put('${canvasPath(id)}/document', document);
+  Future<dynamic> readCanvasViewport(String id) => get('${canvasPath(id)}/viewport');
+  Future<dynamic> saveCanvasViewport(String id, Map viewport) => put('${canvasPath(id)}/viewport', viewport);
+
+  Future<dynamic> prepareCanvasMedia(String id,Map query) => post('${canvasPath(id)}/media',query);
+  Future<dynamic> canvasMediaTask(String id,String task) => get('${canvasPath(id)}/media/${Uri.encodeComponent(task)}');
+  Future<dynamic> cancelCanvasMedia(String id,String task) => delete('${canvasPath(id)}/media/${Uri.encodeComponent(task)}');
+  String canvasMediaUrl(String id,String object) => uri('${canvasPath(id)}/media-file/${Uri.encodeComponent(object)}',{'token':token}).toString();
+
+  Future<dynamic> canvasContext(String id, Map selection) => post('${canvasPath(id)}/context', selection);
+  Future<dynamic> importCanvasAsset(String id, String name, Stream<List<int>> bytes, int length) =>
+      upload('${canvasPath(id)}/assets', {'name': name}, bytes, length);
+  Future<dynamic> attachCanvasLecture(String id,String pack,String lecture) =>
+      post('${canvasPath(id)}/materials/attach',{'pack_id':pack,'lecture_id':lecture});
+  Future<dynamic> attachCanvasMaterial(String id,String pack,String path) =>
+      post('${canvasPath(id)}/materials/attach',{'pack_id':pack,'path':path});
+  Future<dynamic> importCanvasMaterial(String id, String path) => post('${canvasPath(id)}/material', {'path': path});
+  Future<dynamic> canvasPdfPage(String id, String source, int page) =>
+      get('${canvasPath(id)}/pdf-page', {'source': source, 'page': page.toString()});
+  Future<dynamic> canvasConversation(String id, String conversation) =>
+      get('${canvasPath(id)}/conversations/${Uri.encodeComponent(conversation)}');
+  Future<dynamic> saveCanvasConversation(String id, String conversation, Map data) =>
+      put('${canvasPath(id)}/conversations/${Uri.encodeComponent(conversation)}', data);
+  Future<dynamic> uploadCanvasAttachment(String id, Uint8List bytes, Map selection) =>
+      _uploadAttachment('${canvasPath(id)}/attachments', bytes, selection);
+  Future<dynamic> readCanvasAttachment(String id, String attachment) =>
+      get('${canvasPath(id)}/attachments/${Uri.encodeComponent(attachment)}');
+  String canvasAttachmentUrl(String id,String attachment) =>
+      uri('${canvasPath(id)}/attachments/${Uri.encodeComponent(attachment)}/image', {'token':token}).toString();
+  Future<dynamic> searchCanvasSources(String id,String q) => post('${canvasPath(id)}/sources/search', {'query':q});
+  Future<dynamic> readCanvasSource(String id,Map source,{int offset=0,int limit=12000}) =>
+      post('${canvasPath(id)}/sources/read',{'source':source,'offset':offset,'limit':limit});
+  Future<dynamic> resolveCanvasSource(String id,Map source) => post('${canvasPath(id)}/sources/resolve',{'source':source});
+
   Future<dynamic> previewFolderSync(Map<String, dynamic> settings) =>
       post('/api/sync/folder/preview', settings);
   Future<dynamic> configureFolderSync(Map<String, dynamic> settings) =>
@@ -149,14 +231,10 @@ class Api {
     String lecture,
     Uint8List bytes,
     Map selection,
-  ) async {
-    final request =
-        http.MultipartRequest(
-            'POST',
-            uri(
-              '/api/lectures/${Uri.encodeComponent(lecture)}/study-canvas/attachments',
-            ),
-          )
+  ) => _uploadAttachment('/api/lectures/${Uri.encodeComponent(lecture)}/study-canvas/attachments', bytes, selection);
+
+  Future<dynamic> _uploadAttachment(String path, Uint8List bytes, Map selection) async {
+    final request = http.MultipartRequest('POST', uri(path))
           ..headers['Authorization'] = 'Bearer $token'
           ..fields['selection'] = jsonEncode(selection)
           ..files.add(
@@ -238,6 +316,10 @@ class Api {
       );
   Future<dynamic> startCanvasRun(Map<String, dynamic> request) =>
       post('/agent/canvas/runs', request);
+  Future<dynamic> openExternalCanvas(String id,{String? attachment}) => post('/agent/canvas/desk',{'canvas_id':id,'attachment_id':?attachment});
+  Future<dynamic> closeExternalCanvas(String session) => delete('/agent/canvas/desk/${Uri.encodeComponent(session)}');
+  Future<dynamic> canvasSkills() => get('/agent/canvas/skills');
+  Future<dynamic> runCanvasSkill(Map<String,dynamic> skill) => post('/agent/canvas/skills/run',skill);
   Future<dynamic> canvasRun(String id) =>
       get('/agent/canvas/runs/${Uri.encodeComponent(id)}');
   Future<dynamic> cancelCanvasRun(String id) =>

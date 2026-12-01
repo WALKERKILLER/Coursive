@@ -180,28 +180,21 @@ func renderStudyPage(ctx context.Context, source, output string, page int, files
 	return out, nil
 }
 func (l *Library) StudyPDFPage(ctx context.Context, lecture, source string, page int) (StudyPDFPage, error) {
-	return l.canvasPDFPage(ctx, lecture, source, page, false)
+	return l.CanvasPDFPage(ctx, "lec:"+lecture, source, page)
 }
 
 func (l *Library) NotebookPDFPage(ctx context.Context, id, source string, page int) (StudyPDFPage, error) {
-	return l.canvasPDFPage(ctx, id, source, page, true)
+	return l.CanvasPDFPage(ctx, "nb:"+id, source, page)
 }
 
-func (l *Library) canvasPDFPage(ctx context.Context, id, source string, page int, notebook bool) (StudyPDFPage, error) {
+func (l *Library) CanvasPDFPage(ctx context.Context, id, source string, page int) (StudyPDFPage, error) {
 	var out StudyPDFPage
 	if page < 1 || page > 5000 || path.Base(source) != "source.pdf" {
 		return out, ErrStudyInvalid
 	}
-	var root *os.Root
-	var canvasDir string
-	var e error
-	if notebook {
-		root, canvasDir, e = l.notebookRoot(id)
-	} else {
-		l.studyMu.Lock()
-		root, canvasDir, e = l.studyRoot(ctx, id)
-		l.studyMu.Unlock()
-	}
+	l.studyMu.Lock()
+	root, canvasDir, e := l.canvasRoot(ctx, id)
+	l.studyMu.Unlock()
 	if e != nil {
 		return out, e
 	}
@@ -216,12 +209,26 @@ func (l *Library) canvasPDFPage(ctx context.Context, id, source string, page int
 	defer f.Close()
 	dir := path.Dir(source)
 	cached := dir + "/page-" + strconv.Itoa(page) + ".json"
-	if b, e := root.ReadFile(cached); e == nil && len(b) < 2<<20 {
-		if json.Unmarshal(b, &out) == nil && out.File == dir+"/page-"+strconv.Itoa(page)+".png" {
-			if _, e = root.Stat(out.File); e == nil {
-				return out, nil
+	if st, err := root.Lstat(cached); err == nil {
+		if !st.Mode().IsRegular() {
+			return out, ErrStudyInvalid
+		}
+		if st.Size() < 2<<20 {
+			b, err := root.ReadFile(cached)
+			if err != nil {
+				return out, err
+			}
+			if json.Unmarshal(b, &out) == nil && out.File == dir+"/page-"+strconv.Itoa(page)+".png" {
+				if img, err := root.Lstat(out.File); err == nil {
+					if !img.Mode().IsRegular() {
+						return out, ErrStudyInvalid
+					}
+					return out, nil
+				}
 			}
 		}
+	} else if !os.IsNotExist(err) {
+		return out, err
 	}
 	temp, e := os.MkdirTemp("", "coursive-pdf-page-")
 	if e != nil {

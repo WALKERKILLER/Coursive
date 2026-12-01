@@ -188,7 +188,7 @@ extension _StudyEvidence on StudyCanvasState {
     }
     // A course passage is checked against its file when it is followed.
     if (evidence['course_source'] is Map) return const _EvidenceView(null, []);
-    if (a.workspaceId.isNotEmpty && a.workspaceId != widget.ctl.lectureId) {
+    if (a.workspaceId.isNotEmpty && a.workspaceId != widget.host.id && a.workspaceId != widget.host.workspaceId) {
       return _EvidenceView.invalid(l10n.studyEvidenceOtherLecture);
     }
     if (a.kind == 'ink') {
@@ -307,8 +307,8 @@ extension _StudyEvidence on StudyCanvasState {
     Map? page;
     if (view.page > 0 && card != null) {
       try {
-        page = await widget.api.studyPDFPage(
-          widget.ctl.lectureId,
+        page = await widget.api.canvasPdfPage(
+          widget.host.id,
           card.source,
           view.page,
         ) as Map;

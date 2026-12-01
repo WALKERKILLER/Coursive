@@ -15,6 +15,17 @@ StudyStroke line({String layer = 'main', String anchor = ''}) => StudyStroke(
   width: 3,
 );
 void main() {
+  test('widget fallback and independent state survive copying and saving', () {
+    final original = StudyDocument()..cards.add(StudyCard(id:'widget1',type:'widget',layer:'main',
+      rect:const Rect.fromLTWH(0,0,100,100),widget:{'plugin_id':'lab','object_type':'lab.demo',
+      'schema_version':1,'state':{'value':2},'fallback':{'title':'Demo','summary':'Two values'}}));
+    final saved = original.json();
+    expect(saved['version'], 9);
+    final restored = StudyDocument.fromJson(saved).cards.last;
+    (restored.copy().widget!['state'] as Map)['value'] = 3;
+    expect(restored.widget!['state'], {'value':2});
+    expect(restored.json()['widget'], original.cards.last.widget);
+  });
   test(
     'long translucent markers remain one path after saving and reopening',
     () {

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:gpt_markdown/gpt_markdown.dart';
@@ -20,6 +21,7 @@ import '../../widgets/states.dart';
 import '../../widgets/user_avatar.dart';
 import '../courses/course_page.dart';
 import '../courses/download_sheet.dart';
+import '../home/canvas_start.dart';
 import '../../widgets/coursive_markdown.dart';
 import '../library/note_reader.dart';
 import '../player/player_page.dart';
@@ -276,7 +278,6 @@ class _AssistantPanelState extends State<AssistantPanel> {
   Widget _header(BuildContext context, AssistantController a) {
     final tt = Theme.of(context).textTheme;
     final cs = Theme.of(context).colorScheme;
-    final isBot = a.view == 'bot';
     final course = a.course ?? a.pendingCourse;
     return Padding(
       padding: const EdgeInsets.fromLTRB(Space.sm, Space.sm, Space.sm, Space.xs),
@@ -296,57 +297,70 @@ class _AssistantPanelState extends State<AssistantPanel> {
           ),
           const SizedBox(width: Space.xs),
           Expanded(
-            child: AssistantViewSwitch(
-              botName: a.botName,
-              view: a.view,
-              onChanged: a.busy
-                  ? null
-                  : (v) {
-                      setState(() => _history = false);
-                      v == 'bot' ? a.showBot() : a.showSessions();
-                    },
+            child: InkWell(
+              borderRadius: BorderRadius.circular(Corners.sm),
+              onTap: () => Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => const BotPage())),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: Space.xs, vertical: 2),
+                child: Text(
+                  a.botName,
+                  style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
             ),
           ),
-          if (!isBot) IconButton(tooltip: l10n.chatNewSession, onPressed: a.busy ? null : a.newChat, icon: const Icon(Icons.add_comment_outlined)),
-          if (!widget.embedded)
           IconButton(
-            tooltip: widget.docked ? l10n.commonCollapse : l10n.commonClose,
+            tooltip: l10n.chatAllSessions,
+            isSelected: _history,
+            visualDensity: VisualDensity.compact,
             onPressed: () {
-              if (widget.docked) {
-                context.read<UiPrefs>().update((p) => p.assistantDocked = false);
-              } else {
-                Navigator.of(context).maybePop();
-              }
+              setState(() => _history = !_history);
+              if (_history) a.refreshSessions();
             },
-            icon: Icon(widget.docked ? Icons.last_page_rounded : Icons.close_rounded, color: cs.onSurfaceVariant),
+            icon: const Icon(Icons.history_rounded),
           ),
+          IconButton(
+            tooltip: l10n.chatNewSession,
+            visualDensity: VisualDensity.compact,
+            onPressed: a.busy
+                ? null
+                : () {
+                    setState(() => _history = false);
+                    a.newPlainChat();
+                  },
+            icon: const Icon(Icons.add_comment_outlined),
+          ),
+          if (!widget.embedded)
+            IconButton(
+              tooltip: widget.docked ? l10n.commonCollapse : l10n.commonClose,
+              visualDensity: VisualDensity.compact,
+              onPressed: () {
+                if (widget.docked) {
+                  context.read<UiPrefs>().update((p) => p.assistantDocked = false);
+                } else {
+                  Navigator.of(context).maybePop();
+                }
+              },
+              icon: Icon(widget.docked ? Icons.last_page_rounded : Icons.close_rounded, color: cs.onSurfaceVariant),
+            ),
         ]),
         const SizedBox(height: Space.xs),
         Row(children: [
-          if (!isBot)
-            IconButton(
-              tooltip: l10n.chatAllSessions,
-              isSelected: _history,
-              visualDensity: VisualDensity.compact,
-              onPressed: () {
-                setState(() => _history = !_history);
-                if (_history) a.refreshSessions();
-              },
-              icon: const Icon(Icons.forum_outlined),
-            )
-          else
-            const SizedBox(width: Space.sm),
-          if (!isBot && course != null)
+          const SizedBox(width: Space.sm),
+          if (course != null)
             Flexible(
               child: Padding(
                 padding: const EdgeInsets.only(right: Space.sm),
-                child: Chip(
-                  avatar: Icon(Icons.school_outlined, size: 16, color: cs.onSecondaryContainer),
-                  label: Text(course.title.isEmpty ? l10n.courseAssistant : course.title, overflow: TextOverflow.ellipsis),
+                child: InputChip(
+                  avatar: Icon(Icons.folder_outlined, size: 16, color: cs.onSecondaryContainer),
+                  label: Text(course.title.isEmpty ? l10n.canvasSourcePacks : course.title, overflow: TextOverflow.ellipsis),
                   backgroundColor: cs.secondaryContainer,
                   labelStyle: tt.labelMedium?.copyWith(color: cs.onSecondaryContainer),
                   side: BorderSide.none,
                   visualDensity: VisualDensity.compact,
+                  onDeleted: a.busy ? null : a.newPlainChat,
                 ),
               ),
             ),
@@ -378,22 +392,22 @@ class _AssistantPanelState extends State<AssistantPanel> {
     );
   }
 
-  /// Course agents grouped by course, then other chats and scheduled runs.
+  /// All conversations with 小 C: general chats first, then course-scoped chats and scheduled runs.
   Widget _sessionList(BuildContext context, AssistantController a) {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     final groups = <String, List<ChatSession>>{};
-    for (final s in a.sessions.where((s) => s.kind != 'bot')) {
+    for (final s in a.sessions) {
       final g = switch (s.kind) {
-        'course' => s.course.isEmpty ? l10n.courseAssistant : s.course,
+        'course' => s.course.isEmpty ? l10n.canvasSourcePacks : s.course,
         'task' => l10n.commonScheduledTasks,
-        _ => l10n.chatOtherSessions,
+        _ => l10n.chatSessions,
       };
       groups.putIfAbsent(g, () => []).add(s);
     }
     final order = [
-      ...groups.keys.where((k) => k != l10n.chatOtherSessions && k != l10n.commonScheduledTasks),
-      if (groups.containsKey(l10n.chatOtherSessions)) l10n.chatOtherSessions,
+      if (groups.containsKey(l10n.chatSessions)) l10n.chatSessions,
+      ...groups.keys.where((k) => k != l10n.chatSessions && k != l10n.commonScheduledTasks),
       if (groups.containsKey(l10n.commonScheduledTasks)) l10n.commonScheduledTasks,
     ];
     if (order.isEmpty) return Center(child: Text(l10n.chatNoSessions, style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant)));
@@ -488,64 +502,43 @@ class _AssistantPanelState extends State<AssistantPanel> {
     final tt = Theme.of(context).textTheme;
     final screen = context.watch<ScreenContext>().value;
     final inPlayer = context.watch<PlayerHub>().value != null;
-    final isBot = a.view == 'bot';
     final course = a.pendingCourse ?? a.course;
-    final suggestions = isBot
-        ? [
-            if (inPlayer) l10n.suggestSpeed,
-            if ((screen['course_id'] ?? '').isNotEmpty) l10n.suggestDownloadRecent,
-            l10n.suggestBiggerText,
-            l10n.suggestRemember,
-            l10n.suggestWeeklyReview,
-            l10n.suggestPauseDownloads,
-          ]
-        : [
-            if (inPlayer) ...[l10n.suggestSummarizeLecture, l10n.suggestReviewNotes, l10n.suggestConceptElsewhere],
-            if (!inPlayer && course != null) ...[l10n.suggestCourseRecent, l10n.suggestUnwatched, l10n.suggestQuizCourse],
-            l10n.suggestWhatCanYouDo,
-            l10n.suggestRecentUnwatched,
-            l10n.suggestSearchMidterm,
-          ];
-    final (title, body) = isBot
-        ? (l10n.botIntroTitle(a.botName), l10n.botIntroBody)
-        : course != null
-            ? (l10n.courseAssistantTitle(course.title.isEmpty ? l10n.commonCourses : l10n.courseTitleQuoted(course.title)), l10n.courseAssistantIntro(a.botName))
-            : (l10n.chatWelcomeTitle, l10n.chatWelcomeBody);
+    final suggestions = [
+      if (inPlayer) ...[l10n.suggestSummarizeLecture, l10n.suggestReviewNotes],
+      if (!inPlayer && course != null) ...[l10n.suggestCourseRecent, l10n.suggestUnwatched, l10n.suggestQuizCourse],
+      if ((screen['course_id'] ?? '').isNotEmpty) l10n.suggestDownloadRecent,
+      l10n.suggestWeeklyReview,
+      l10n.suggestRecentUnwatched,
+      l10n.suggestSearchMidterm,
+      l10n.suggestRemember,
+    ];
+    final (title, body) = course != null
+        ? (l10n.courseAssistantTitle(course.title.isEmpty ? l10n.canvasSourcePacks : l10n.courseTitleQuoted(course.title)), l10n.courseAssistantIntro(a.botName))
+        : (l10n.botIntroTitle(a.botName), l10n.botIntroBody);
     return ListView(padding: const EdgeInsets.all(Space.xl), children: [
       const SizedBox(height: Space.lg),
       Center(
-        child: isBot
-            ? GestureDetector(
-                onTap: () => Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => const BotPage())),
-                child: BotAvatar(size: 112, shape: a.botShape, color: a.botColor, mood: a.mood),
-              )
-            : Container(
-                width: 72,
-                height: 72,
-                decoration: ShapeDecoration(
-                  color: course != null ? cs.secondaryContainer : cs.tertiaryContainer,
-                  shape: const StarBorder(points: 6, innerRadiusRatio: 0.72, pointRounding: 0.6, valleyRounding: 0.4),
-                ),
-                child: Icon(course != null ? Icons.school_rounded : Icons.auto_awesome_rounded,
-                    color: course != null ? cs.onSecondaryContainer : cs.onTertiaryContainer, size: 30),
-              ),
+        child: GestureDetector(
+          onTap: () => Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => const BotPage())),
+          child: BotAvatar(size: 112, shape: a.botShape, color: a.botColor, mood: a.mood),
+        ),
       ),
       const SizedBox(height: Space.lg),
       Text(title, style: tt.headlineSmall, textAlign: TextAlign.center),
       const SizedBox(height: Space.xs),
       Text(body, style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant, height: 1.5), textAlign: TextAlign.center),
-      if (!isBot && course == null && (screen['course_id'] ?? '').isNotEmpty) ...[
+      if (course == null && (screen['course_id'] ?? '').isNotEmpty) ...[
         const SizedBox(height: Space.md),
         Center(
           child: FilledButton.tonalIcon(
             onPressed: () => a.openCourseAgent(screen['course_id']!, screen['course'] ?? '', fresh: true),
-            icon: const Icon(Icons.school_outlined, size: 18),
+            icon: const Icon(Icons.folder_outlined, size: 18),
             label: Text(l10n.chatSwitchCourse(screen['course'] ?? l10n.chatCurrentCourse), overflow: TextOverflow.ellipsis),
           ),
         ),
       ],
       const SizedBox(height: Space.xl),
-      for (final s in suggestions.take(isBot ? 4 : 5))
+      for (final s in suggestions.take(4))
         Padding(
           padding: const EdgeInsets.only(bottom: Space.sm),
           child: Material(
@@ -594,6 +587,16 @@ class _AssistantPanelState extends State<AssistantPanel> {
           Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
             _PlusMenu(
               context_: {'session_id': a.sessionId},
+              onMentionPack: (title) {
+                final prefix = _input.text.isEmpty || _input.text.endsWith(' ')
+                    ? ''
+                    : ' ';
+                _input.text = '${_input.text}$prefix@$title ';
+                _input.selection = TextSelection.collapsed(
+                  offset: _input.text.length,
+                );
+                _focus.requestFocus();
+              },
               onPrompt: (p) {
                 if (a.busy) return;
                 a.send(p);
@@ -804,19 +807,52 @@ class AssistantViewSwitch extends StatelessWidget {
 /// The composer's "+" menu: plugin actions for the chat, and the way to
 /// manage plugins.
 class _PlusMenu extends StatelessWidget {
-  const _PlusMenu({required this.context_, required this.onPrompt});
+  const _PlusMenu({
+    required this.context_,
+    required this.onPrompt,
+    required this.onMentionPack,
+  });
   final Map<String, dynamic> context_;
   final ValueChanged<String> onPrompt;
+  final ValueChanged<String> onMentionPack;
 
   @override
   Widget build(BuildContext context) {
     final store = context.watch<PluginStore>();
+    final packs = context
+        .watch<AppState>()
+        .courses
+        .where((c) => !c.hidden)
+        .toList();
     final entries = store.entries('actions', surface: 'composer.plus');
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     return MenuAnchor(
       alignmentOffset: const Offset(0, 4),
       menuChildren: [
+        MenuItemButton(
+          leadingIcon: const Icon(Icons.attach_file_rounded, size: 20),
+          onPressed: () async {
+            final files = await openFiles();
+            if (context.mounted && files.isNotEmpty) {
+              await importCanvasFiles(context, files);
+            }
+          },
+          child: Text(l10n.chatPickFileToCanvas),
+        ),
+        if (packs.isNotEmpty)
+          SubmenuButton(
+            leadingIcon: const Icon(Icons.alternate_email_rounded, size: 20),
+            menuChildren: [
+              for (final c in packs)
+                MenuItemButton(
+                  onPressed: () => onMentionPack(c.title),
+                  child: Text(c.title),
+                ),
+            ],
+            child: Text(l10n.chatMentionPack),
+          ),
+        const Divider(height: Space.sm),
         for (final e in entries)
           MenuItemButton(
             leadingIcon: Icon(pluginIcon(e.icon), size: 20),

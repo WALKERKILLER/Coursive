@@ -14468,6 +14468,396 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'角度吸附'**
   String get studyAngleSnapping;
+
+  /// No description provided for @cardMemory.
+  ///
+  /// In zh, this message translates to:
+  /// **'卡片记忆'**
+  String get cardMemory;
+
+  /// No description provided for @canvasOriginalMaterial.
+  ///
+  /// In zh, this message translates to:
+  /// **'原始资料'**
+  String get canvasOriginalMaterial;
+
+  /// No description provided for @canvasFork.
+  ///
+  /// In zh, this message translates to:
+  /// **'带血缘复制到当前画布'**
+  String get canvasFork;
+
+  /// No description provided for @canvasNoMatches.
+  ///
+  /// In zh, this message translates to:
+  /// **'没有匹配结果'**
+  String get canvasNoMatches;
+
+  /// No description provided for @canvasOtherMatches.
+  ///
+  /// In zh, this message translates to:
+  /// **'其他资料包与画布'**
+  String get canvasOtherMatches;
+
+  /// No description provided for @canvasOrigin.
+  ///
+  /// In zh, this message translates to:
+  /// **'回到原卡片'**
+  String get canvasOrigin;
+
+  /// No description provided for @cardMemorySummary.
+  ///
+  /// In zh, this message translates to:
+  /// **'记忆摘要'**
+  String get cardMemorySummary;
+
+  /// No description provided for @cardMemoryMastery.
+  ///
+  /// In zh, this message translates to:
+  /// **'掌握度'**
+  String get cardMemoryMastery;
+
+  /// No description provided for @cardMemoryQuestions.
+  ///
+  /// In zh, this message translates to:
+  /// **'待解疑问（每行一条）'**
+  String get cardMemoryQuestions;
+
+  /// No description provided for @cardMemoryUnknown.
+  ///
+  /// In zh, this message translates to:
+  /// **'未评估'**
+  String get cardMemoryUnknown;
+
+  /// No description provided for @cardMemoryLearning.
+  ///
+  /// In zh, this message translates to:
+  /// **'学习中'**
+  String get cardMemoryLearning;
+
+  /// No description provided for @cardMemoryReview.
+  ///
+  /// In zh, this message translates to:
+  /// **'待复习'**
+  String get cardMemoryReview;
+
+  /// No description provided for @cardMemoryMastered.
+  ///
+  /// In zh, this message translates to:
+  /// **'已掌握'**
+  String get cardMemoryMastered;
+
+  /// No description provided for @canvasUnifiedSearch.
+  ///
+  /// In zh, this message translates to:
+  /// **'搜索卡片与原始资料'**
+  String get canvasUnifiedSearch;
+
+  /// No description provided for @canvasOpenMaterial.
+  ///
+  /// In zh, this message translates to:
+  /// **'在画布中打开'**
+  String get canvasOpenMaterial;
+
+  /// No description provided for @canvasCardCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 张卡片'**
+  String canvasCardCount(int count);
+
+  /// No description provided for @canvasStartNew.
+  ///
+  /// In zh, this message translates to:
+  /// **'新建画布'**
+  String get canvasStartNew;
+
+  /// No description provided for @canvasStartBlank.
+  ///
+  /// In zh, this message translates to:
+  /// **'空白画布'**
+  String get canvasStartBlank;
+
+  /// No description provided for @canvasUntitled.
+  ///
+  /// In zh, this message translates to:
+  /// **'未命名画布'**
+  String get canvasUntitled;
+
+  /// No description provided for @canvasMaterials.
+  ///
+  /// In zh, this message translates to:
+  /// **'资料'**
+  String get canvasMaterials;
+
+  /// No description provided for @canvasSourcePacks.
+  ///
+  /// In zh, this message translates to:
+  /// **'资料包'**
+  String get canvasSourcePacks;
+
+  /// No description provided for @canvasArchiveTerms.
+  ///
+  /// In zh, this message translates to:
+  /// **'归档学期'**
+  String get canvasArchiveTerms;
+
+  /// No description provided for @canvasAllFiles.
+  ///
+  /// In zh, this message translates to:
+  /// **'文件与索引'**
+  String get canvasAllFiles;
+
+  /// No description provided for @canvasStartHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'拖入文件、输入 @资料包 和学习意图，或交代一项任务'**
+  String get canvasStartHint;
+
+  /// No description provided for @canvasStartFile.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择文件'**
+  String get canvasStartFile;
+
+  /// No description provided for @canvasStartSubmit.
+  ///
+  /// In zh, this message translates to:
+  /// **'开始'**
+  String get canvasStartSubmit;
+
+  /// No description provided for @canvasDesk.
+  ///
+  /// In zh, this message translates to:
+  /// **'最近画布'**
+  String get canvasDesk;
+
+  /// No description provided for @canvasReviewOpen.
+  ///
+  /// In zh, this message translates to:
+  /// **'去复习画布'**
+  String get canvasReviewOpen;
+
+  /// No description provided for @canvasPackUnknown.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法找到该资料包，请从资料列表选择'**
+  String get canvasPackUnknown;
+
+  /// No description provided for @canvasAllPacks.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部资料包'**
+  String get canvasAllPacks;
+
+  /// No description provided for @canvasTaskSent.
+  ///
+  /// In zh, this message translates to:
+  /// **'任务已交给助手'**
+  String get canvasTaskSent;
+
+  /// No description provided for @canvasStartFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法打开画布'**
+  String get canvasStartFailed;
+
+  /// No description provided for @canvasChoosePack.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择资料包'**
+  String get canvasChoosePack;
+
+  /// No description provided for @canvasStartIntent.
+  ///
+  /// In zh, this message translates to:
+  /// **'学习意图'**
+  String get canvasStartIntent;
+
+  /// No description provided for @canvasDraftCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 个待审草稿'**
+  String canvasDraftCount(int count);
+
+  /// No description provided for @ghostAccept.
+  ///
+  /// In zh, this message translates to:
+  /// **'接受此项'**
+  String get ghostAccept;
+
+  /// No description provided for @ghostReject.
+  ///
+  /// In zh, this message translates to:
+  /// **'拒绝此项'**
+  String get ghostReject;
+
+  /// No description provided for @ghostAcceptAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部接受'**
+  String get ghostAcceptAll;
+
+  /// No description provided for @ghostRejectAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部拒绝'**
+  String get ghostRejectAll;
+
+  /// No description provided for @ghostHistory.
+  ///
+  /// In zh, this message translates to:
+  /// **'AI 提案历史'**
+  String get ghostHistory;
+
+  /// No description provided for @ghostRevert.
+  ///
+  /// In zh, this message translates to:
+  /// **'撤销本次 AI 提案（保留手写）'**
+  String get ghostRevert;
+
+  /// No description provided for @ghostReverted.
+  ///
+  /// In zh, this message translates to:
+  /// **'已撤回'**
+  String get ghostReverted;
+
+  /// No description provided for @ghostOffscreen.
+  ///
+  /// In zh, this message translates to:
+  /// **'视野外有 {count} 张草稿 · 去看看'**
+  String ghostOffscreen(int count);
+
+  /// No description provided for @ghostConnect.
+  ///
+  /// In zh, this message translates to:
+  /// **'连接外部 Agent 到此画布'**
+  String get ghostConnect;
+
+  /// No description provided for @ghostDisconnect.
+  ///
+  /// In zh, this message translates to:
+  /// **'断开外部 Agent'**
+  String get ghostDisconnect;
+
+  /// No description provided for @ghostConnected.
+  ///
+  /// In zh, this message translates to:
+  /// **'外部 Agent 已可读取此画布并提交草稿'**
+  String get ghostConnected;
+
+  /// No description provided for @canvasBundleExport.
+  ///
+  /// In zh, this message translates to:
+  /// **'导出画布包'**
+  String get canvasBundleExport;
+
+  /// No description provided for @canvasBundleLight.
+  ///
+  /// In zh, this message translates to:
+  /// **'轻量包（省略视频）'**
+  String get canvasBundleLight;
+
+  /// No description provided for @canvasBundleMedia.
+  ///
+  /// In zh, this message translates to:
+  /// **'包含本机视频'**
+  String get canvasBundleMedia;
+
+  /// No description provided for @canvasBundleSaved.
+  ///
+  /// In zh, this message translates to:
+  /// **'画布包已保存'**
+  String get canvasBundleSaved;
+
+  /// No description provided for @canvasSkills.
+  ///
+  /// In zh, this message translates to:
+  /// **'画布技能'**
+  String get canvasSkills;
+
+  /// No description provided for @canvasSkillsEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'启用带画布模板的技能后，可在这里使用。'**
+  String get canvasSkillsEmpty;
+
+  /// No description provided for @canvasPickTarget.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择目标画布'**
+  String get canvasPickTarget;
+
+  /// No description provided for @canvasShowAnswer.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看提示'**
+  String get canvasShowAnswer;
+
+  /// No description provided for @canvasHideAnswer.
+  ///
+  /// In zh, this message translates to:
+  /// **'收起提示'**
+  String get canvasHideAnswer;
+
+  /// No description provided for @navCanvas.
+  ///
+  /// In zh, this message translates to:
+  /// **'画布'**
+  String get navCanvas;
+
+  /// No description provided for @canvasDropOrBlank.
+  ///
+  /// In zh, this message translates to:
+  /// **'空白或拖入文件'**
+  String get canvasDropOrBlank;
+
+  /// No description provided for @chatPickFileToCanvas.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择文件新建画布'**
+  String get chatPickFileToCanvas;
+
+  /// No description provided for @chatMentionPack.
+  ///
+  /// In zh, this message translates to:
+  /// **'引用资料包'**
+  String get chatMentionPack;
+
+  /// No description provided for @studyDiscardAndLeave.
+  ///
+  /// In zh, this message translates to:
+  /// **'不保存并退出'**
+  String get studyDiscardAndLeave;
+
+  /// No description provided for @canvasPin.
+  ///
+  /// In zh, this message translates to:
+  /// **'置顶'**
+  String get canvasPin;
+
+  /// No description provided for @canvasUnpin.
+  ///
+  /// In zh, this message translates to:
+  /// **'取消置顶'**
+  String get canvasUnpin;
+
+  /// No description provided for @canvasDeleteTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'删除画布'**
+  String get canvasDeleteTitle;
+
+  /// No description provided for @canvasDeleteBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'确定要删除「{title}」吗？此操作无法撤销。'**
+  String canvasDeleteBody(String title);
+
+  /// No description provided for @canvasDeleteLectureBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'确定要清除「{title}」的画布内容吗？原课程录像与课件文件会保留。'**
+  String canvasDeleteLectureBody(String title);
 }
 
 class _AppLocalizationsDelegate

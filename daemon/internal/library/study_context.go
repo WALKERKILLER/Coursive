@@ -48,10 +48,13 @@ type StudyBlock struct {
 	Answer   string     `json:"answer,omitempty"`
 }
 type StudyConnection struct {
-	ID    string `json:"id"`
-	From  string `json:"from"`
-	To    string `json:"to"`
-	Label string `json:"label"`
+	CommitID string `json:"commit_id,omitempty"`
+	FromEdge string `json:"from_edge,omitempty"`
+	ToEdge   string `json:"to_edge,omitempty"`
+	ID       string `json:"id"`
+	From     string `json:"from"`
+	To       string `json:"to"`
+	Label    string `json:"label"`
 }
 type StudySelection struct {
 	ObjectID  string    `json:"object_id"`
@@ -226,6 +229,16 @@ func studySlice(text string, start, end int) (string, error) {
 
 // StudyContext resolves only explicitly reviewed, visible identifiers against one saved revision.
 func (l *Library) StudyContext(ctx context.Context, id string, q StudyContextRequest) (StudyContext, error) {
+	return l.canvasContext(ctx, "lec:"+id, id, q)
+}
+func (l *Library) CanvasContext(ctx context.Context, canvas string, q StudyContextRequest) (StudyContext, error) {
+	if notebookID.MatchString(canvas) {
+		canvas = "nb:" + canvas
+	}
+	return l.canvasContext(ctx, canvas, canvas, q)
+}
+func (l *Library) canvasContext(ctx context.Context, canvas, id string, q StudyContextRequest) (StudyContext, error) {
+	lecture, hasLecture := strings.CutPrefix(canvas, "lec:")
 	out := StudyContext{WorkspaceID: id, Sources: []StudyContextSource{}, EditableIDs: []string{}, ObjectIDs: []string{}}
 	if len(q.Selections) > 12 || len(q.ObjectPages) > 12 || len(q.VideoRanges) > 12 || len(q.Objects) > 12 || len(q.Selection.StrokeIDs) > 500 || q.VideoMs < 0 || q.VideoMs > 7*24*3600*1000 {
 		return out, ErrStudyLimit
@@ -238,7 +251,7 @@ func (l *Library) StudyContext(ctx context.Context, id string, q StudyContextReq
 			return out, ErrStudyInvalid
 		}
 	}
-	d, e := l.StudyCanvas(ctx, id)
+	d, e := l.CanvasDocument(ctx, canvas, nil)
 	if e != nil {
 		return out, e
 	}
@@ -286,7 +299,7 @@ func (l *Library) StudyContext(ctx context.Context, id string, q StudyContextReq
 		}
 		var boxes []StudyTextBox
 		if o.Type == "pdfdoc" {
-			page, err := l.StudyPDFPage(ctx, id, o.Source, o.Page)
+			page, err := l.CanvasPDFPage(ctx, canvas, o.Source, o.Page)
 			if err != nil {
 				return out, err
 			}
@@ -362,7 +375,7 @@ func (l *Library) StudyContext(ctx context.Context, id string, q StudyContextReq
 		}
 		image := ""
 		if (o.Type == "pdf" || o.Type == "pdfdoc") || o.Type == "image" {
-			asset, e := l.StudySource(ctx, id, o.Path)
+			asset, e := l.CanvasSource(ctx, canvas, o.Path)
 			if e != nil {
 				return out, e
 			}
@@ -385,7 +398,7 @@ func (l *Library) StudyContext(ctx context.Context, id string, q StudyContextReq
 				return out, ErrStudyInvalid
 			}
 			image = ""
-			if clip, ok := l.CachedStudyClip(ctx, id, o.ID, anchor.TimeStartMs, anchor.TimeEndMs); ok {
+			if clip, ok := l.CachedStudyClip(ctx, canvas, o.ID, anchor.TimeStartMs, anchor.TimeEndMs); ok {
 				text = clip.Text
 				image = clip.ImagePath
 				availability = clip.Availability
@@ -417,6 +430,9 @@ func (l *Library) StudyContext(ctx context.Context, id string, q StudyContextReq
 		out.Sources = append(out.Sources, StudyContextSource{ID: a.ID, Label: "选中的手写与圈画", Kind: "ink", Availability: "vision_required", Anchor: a})
 	}
 	if q.IncludeVideo {
+		if !hasLecture {
+			return out, ErrStudyInvalid
+		}
 		from, to := q.FromMs, q.ToMs
 		if to == 0 {
 			from = int64(math.Max(0, float64(q.VideoMs-45000)))
@@ -425,7 +441,7 @@ func (l *Library) StudyContext(ctx context.Context, id string, q StudyContextReq
 		if from < 0 || to <= from || to-from > 180000 || to > 7*24*3600*1000 {
 			return out, ErrStudyInvalid
 		}
-		segments, e := l.Store.Segments(ctx, id, from, to)
+		segments, e := l.Store.Segments(ctx, lecture, from, to)
 		if e != nil {
 			return out, e
 		}
@@ -444,7 +460,7 @@ func (l *Library) StudyContext(ctx context.Context, id string, q StudyContextReq
 		}
 		image := ""
 		fingerprint := studyHash(text)
-		if clip, ok := l.CachedStudyClip(ctx, id, "lecture", from, to); ok {
+		if clip, ok := l.CachedStudyClip(ctx, lecture, "lecture", from, to); ok {
 			image = clip.ImagePath
 			if text == "" {
 				text = clip.Text

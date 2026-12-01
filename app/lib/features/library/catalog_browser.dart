@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/format.dart';
 import '../../l10n/l10n.dart';
+import 'notebooks.dart';
 import '../../theme/tokens.dart';
 
 String catalogCategoryLabel(String category) => switch (category) {
@@ -183,7 +184,10 @@ class _CatalogBrowserState extends State<CatalogBrowser> {
                           fmtBytes((item['bytes'] as num?) ?? 0),
                         ].join(' · '),
                       ),
-                      trailing: const Icon(Icons.open_in_new_rounded, size: 18),
+                      trailing: (item['course_id'] as String? ?? '').isEmpty || (item['canvas_id'] as String? ?? '').isNotEmpty
+                          ? const Icon(Icons.open_in_new_rounded,size:18)
+                          : IconButton(tooltip:l10n.canvasOpenMaterial,icon:const Icon(Icons.gesture),
+                            onPressed:()=>chooseCanvasForMaterial(context,item['course_id'],item['path'],item['name'])) ,
                       onTap: () => widget.onOpen(item),
                     ),
                 ],

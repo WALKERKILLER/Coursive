@@ -9,11 +9,15 @@ const studyZoomInset = Space.md;
 const studyZoomWidth = 172.0;
 
 extension _StudyStage on StudyCanvasState {
-  List<StudyCard> get _threads =>
-      document?.cards
-          .where((c) => c.type == 'conversation' && !c.passageAside)
-          .toList() ??
-      [];
+  List<StudyCard> get _threads => [...?document?.cards.where((c)=>c.type=='conversation'&&!c.passageAside),..._sidebarCards.values];
+  StudyCard _sidebarCard(String id)=>StudyCard(id:id,type:'conversation',layer:'main',conversationId:id,rect:Rect.zero,title:l10n.studyThreadTitle(_threads.length+1));
+  Future<void> _loadSidebarCards() async {
+    try{
+      final ids=await widget.api.canvasSidebarThreads(widget.host.id) as List;
+      if(!mounted||ids.isEmpty)return;
+      _update((){for(final id in ids.whereType<String>()){_sidebarCards.putIfAbsent(id,()=>_sidebarCard(id));}});
+    }catch(_){}
+  }
 
   Widget _agentStage() {
     final threads = {for (final c in _threads) c.id: c};
@@ -47,7 +51,7 @@ extension _StudyStage on StudyCanvasState {
               owner: this,
               active: true,
               input: _idleInput,
-              onSend: (text) => _startConversation(send: text),
+              onSend: (text) => _startConversation(send: text,sideOnly:true),
               onPickSources: () => _startConversation(pick: true),
               onDrop: (id) {
                 _selection
@@ -64,7 +68,7 @@ extension _StudyStage on StudyCanvasState {
 
   /// Retain conversation identities and histories without moving saved objects.
   void _adoptThreads(StudyDocument d) {
-    if (!d.cards.any((c) => c.id == _activeConversation)) {
+    if (!_sidebarCards.containsKey(_activeConversation) && !d.cards.any((c) => c.id == _activeConversation)) {
       _activeConversation = d.cards
           .where((c) => c.type == 'conversation' && !c.passageAside)
           .lastOrNull
@@ -77,6 +81,7 @@ extension _StudyStage on StudyCanvasState {
   Future<void> _startConversation({
     String? send,
     bool bind = true,
+    bool sideOnly = false,
     bool pick = false,
     bool allowImages = false,
     Offset? at,
@@ -110,7 +115,7 @@ extension _StudyStage on StudyCanvasState {
       query = Map<String, dynamic>.from(snapshot!.query!);
     final draft = passageAnchor == null ? _idleInput.text : '';
     if (!mounted) return;
-    final card = StudyCard(
+    final card = sideOnly ? _sidebarCard('sidebar-${studyId()}') : StudyCard(
       id: studyId(),
       type: 'conversation',
       layer: beside?.layer ?? d.activeLayer,
@@ -126,9 +131,7 @@ extension _StudyStage on StudyCanvasState {
           : '${l10n.studyHandoutAside} · ${passageAnchor.quote.characters.take(40)}',
       conversationId: studyId(),
     );
-    d.checkpoint();
-    d.cards.add(card);
-    d.changed();
+    if(sideOnly){_sidebarCards[card.id]=card;}else{d.checkpoint();d.cards.add(card);d.changed();}
     _initialConversations[card.id] = {
       'query': query,
       'visuals': <Map<String, dynamic>>[],
@@ -440,8 +443,8 @@ class _ThreadNodeState extends State<_ThreadNode> {
 
   Future<void> _read() async {
     try {
-      final value = await owner.widget.api.studyConversation(
-        owner.widget.ctl.lectureId,
+      final value = await owner.widget.api.canvasConversation(
+        owner.widget.host.id,
         widget.card.conversationId,
       );
       final turns = (value as Map)['turns'] as List? ?? const [];
@@ -1285,8 +1288,8 @@ class _StageViewState extends State<_StageView>
     );
   }
 
-  String _shotUrl(Map attachment) => owner.widget.api.studyAttachmentUrl(
-    owner.widget.ctl.lectureId,
+  String _shotUrl(Map attachment) => owner.widget.api.canvasAttachmentUrl(
+    owner.widget.host.id,
     '${attachment['id']}',
   );
 

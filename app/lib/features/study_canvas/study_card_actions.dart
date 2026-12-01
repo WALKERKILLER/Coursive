@@ -136,19 +136,7 @@ extension _StudyCardActions on StudyCanvasState {
       final cropped = await _renderCardCrop(image, points, free: free);
       _checkSelectionEdit(d, edit);
       final filename = 'crop-${studyId()}.png';
-      final out = widget.standalone
-          ? await widget.api.upload(
-              '/api/notebooks/${widget.notebookId}/assets',
-              {'name': filename},
-              Stream.value(cropped),
-              cropped.length,
-            )
-          : await widget.api.importStudyAsset(
-              widget.ctl.lectureId,
-              filename,
-              Stream.value(cropped),
-              cropped.length,
-            );
+      final out = await widget.api.importCanvasAsset(widget.host.id, filename, Stream.value(cropped), cropped.length);
       _checkSelectionEdit(d, edit);
       final copy = StudyCard.fromJson((out['objects'] as List).single as Map);
       copy

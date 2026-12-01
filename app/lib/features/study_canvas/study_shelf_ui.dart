@@ -32,7 +32,7 @@ extension _StudyShelf on StudyCanvasState {
 
   void _toggleShelf([_ShelfTab? tab]) => _update(() {
     _shelfTab = _shelfTab == null || (tab != null && tab != _shelfTab)
-        ? (tab ?? _shelfShown ?? _ShelfTab.transcript)
+        ? (tab ?? _shelfShown ?? (widget.standalone ? _ShelfTab.files : _ShelfTab.transcript))
         : null;
     _shelfShown = _shelfTab ?? _shelfShown;
   });
@@ -196,7 +196,7 @@ extension _StudyShelf on StudyCanvasState {
           id: studyId(),
           objectId: 'lecture',
           kind: 'video',
-          workspaceId: widget.ctl.lectureId,
+          workspaceId: widget.host.workspaceId,
           timeStartMs: first.startMs,
           timeEndMs: math.max(first.startMs, last.endMs),
           quote: quote.substring(0, math.min(200, quote.length)),
@@ -435,12 +435,12 @@ class _ShelfState extends State<_Shelf> {
     if (widget.tab == _ShelfTab.files &&
         _files == null &&
         _filesError == null) {
-      final course = ctl.lecture?.courseId;
-      if (course == null) return;
-      owner.widget.api
-          .libraryCatalog(courseId: course)
+      final packs = owner.widget.standalone ? owner.widget.packIds :
+          [if (ctl.lecture?.courseId case final id?) id];
+      Future.wait([for(final pack in packs) owner.widget.api.libraryCatalog(courseId:pack)])
+          .then((lists)=>[for(final list in lists) ...list as List])
           .then((v) {
-            if (mounted) setState(() => _files = (v as List).cast<Map>());
+            if (mounted) setState(() => _files = v.cast<Map>());
           })
           .catchError((Object e) {
             if (mounted) setState(() => _filesError = e);
@@ -523,7 +523,7 @@ class _ShelfState extends State<_Shelf> {
             child: Row(
               children: [
                 Expanded(child: Text(l10n.studyShelf, style: tt.titleMedium)),
-                IconButton(
+                if (!owner.widget.standalone) IconButton(
                   tooltip: l10n.studyShelfPanel,
                   onPressed: owner._openPlayerPanel,
                   icon: const Icon(Icons.view_sidebar_outlined, size: 20),
@@ -554,7 +554,7 @@ class _ShelfState extends State<_Shelf> {
             child: Row(
               children: [
                 for (final MapEntry(key: tab, value: (label, icon))
-                    in labels.entries)
+                    in labels.entries.where((e)=> !owner.widget.standalone || e.key == _ShelfTab.files || e.key == _ShelfTab.threads))
                   Expanded(
                     child: Semantics(
                       selected: widget.tab == tab,
@@ -815,7 +815,7 @@ class _ShelfState extends State<_Shelf> {
   }
 
   Widget _fileStacks(BuildContext context) {
-    if (ctl.lecture?.courseId == null) return _empty(l10n.studyShelfNoCourse);
+    if (owner.widget.standalone ? owner.widget.packIds.isEmpty : ctl.lecture?.courseId == null) return _empty(l10n.studyShelfNoCourse);
     if (_filesError != null) {
       return _empty(
         l10n.studyShelfLoadFailed('$_filesError'),
@@ -831,7 +831,7 @@ class _ShelfState extends State<_Shelf> {
     // This lecture's files first, then one stack per kind of material.
     final groups = <String, List<Map>>{};
     for (final f in files) {
-      final key = f['lecture_id'] == ctl.lectureId
+      final key = !owner.widget.standalone && f['lecture_id'] == ctl.lectureId
           ? l10n.studyShelfThisLecture
           : '${f['category'] ?? ''}'.isEmpty
           ? l10n.studyShelfFiles

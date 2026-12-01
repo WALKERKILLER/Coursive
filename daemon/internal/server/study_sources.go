@@ -26,11 +26,19 @@ func (s *Server) studyAttachmentUpload(w http.ResponseWriter, r *http.Request) (
 	if e = json.Unmarshal([]byte(r.FormValue("selection")), &selection); e != nil {
 		return nil, badRequest("选区元数据无效")
 	}
-	out, e := s.Lib.SaveStudyAttachment(r.Context(), r.PathValue("id"), f, selection)
+	save := s.Lib.SaveStudyAttachment
+	if strings.HasPrefix(r.URL.Path, "/api/canvases/") {
+		save = s.Lib.SaveCanvasAttachment
+	}
+	out, e := save(r.Context(), r.PathValue("id"), f, selection)
 	return out, studyError(e)
 }
 func (s *Server) studyAttachmentRead(w http.ResponseWriter, r *http.Request) (any, error) {
-	out, b, e := s.Lib.StudyAttachment(r.Context(), r.PathValue("id"), r.PathValue("attachment"))
+	read := s.Lib.StudyAttachment
+	if strings.HasPrefix(r.URL.Path, "/api/canvases/") {
+		read = s.Lib.CanvasAttachment
+	}
+	out, b, e := read(r.Context(), r.PathValue("id"), r.PathValue("attachment"))
 	if e != nil {
 		return nil, studyError(e)
 	}
@@ -51,7 +59,11 @@ func (s *Server) studyCourseSources(w http.ResponseWriter, r *http.Request) (any
 		if e := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192)).Decode(&q); e != nil {
 			return nil, badRequest("检索请求无效")
 		}
-		out, e := s.Lib.SearchStudyCourseSources(r.Context(), r.PathValue("id"), q.Query)
+		run := s.Lib.SearchStudyCourseSources
+		if strings.HasPrefix(r.URL.Path, "/api/canvases/") {
+			run = s.Lib.SearchCanvasSources
+		}
+		out, e := run(r.Context(), r.PathValue("id"), q.Query)
 		return out, studyError(e)
 	}
 	var q library.StudySourceRead
@@ -59,9 +71,17 @@ func (s *Server) studyCourseSources(w http.ResponseWriter, r *http.Request) (any
 		return nil, badRequest("来源请求无效")
 	}
 	if strings.HasSuffix(r.URL.Path, "/resolve") {
-		out, e := s.Lib.ResolveStudyCourseSource(r.Context(), r.PathValue("id"), q)
+		run := s.Lib.ResolveStudyCourseSource
+		if strings.HasPrefix(r.URL.Path, "/api/canvases/") {
+			run = s.Lib.ResolveCanvasSource
+		}
+		out, e := run(r.Context(), r.PathValue("id"), q)
 		return out, studyError(e)
 	}
-	out, e := s.Lib.ReadStudyCourseSource(r.Context(), r.PathValue("id"), q)
+	run := s.Lib.ReadStudyCourseSource
+	if strings.HasPrefix(r.URL.Path, "/api/canvases/") {
+		run = s.Lib.ReadCanvasSource
+	}
+	out, e := run(r.Context(), r.PathValue("id"), q)
 	return out, studyError(e)
 }

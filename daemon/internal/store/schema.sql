@@ -231,3 +231,62 @@ CREATE TABLE IF NOT EXISTS mirror_commits (
   token TEXT PRIMARY KEY,
   at    INTEGER NOT NULL
 );
+
+-- Derived canvas and card indexes. The canonical documents stay on disk.
+CREATE TABLE IF NOT EXISTS canvases (
+  id             TEXT PRIMARY KEY,          -- nb:<hex> | lec:<lecture_id>
+  kind           TEXT NOT NULL CHECK (kind IN ('notebook','lecture')),
+  title          TEXT NOT NULL DEFAULT '',
+  pack_ids_json  TEXT NOT NULL DEFAULT '[]',
+  lecture_id     TEXT NOT NULL DEFAULT '',
+  pinned         INTEGER NOT NULL DEFAULT 0,
+  card_count     INTEGER NOT NULL DEFAULT 0,
+  pending_drafts INTEGER NOT NULL DEFAULT 0,
+  dir            TEXT NOT NULL DEFAULT '',
+  updated_at     INTEGER NOT NULL DEFAULT 0,
+  last_opened_at INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS canvases_by_recent ON canvases(pinned DESC, last_opened_at DESC, updated_at DESC);
+
+CREATE TABLE IF NOT EXISTS canvas_packs (
+  canvas_id TEXT NOT NULL REFERENCES canvases(id) ON DELETE CASCADE,
+  pack_id   TEXT NOT NULL,
+  PRIMARY KEY (canvas_id, pack_id)
+);
+CREATE INDEX IF NOT EXISTS canvas_packs_by_pack ON canvas_packs(pack_id);
+
+-- 画布卡片与 L1 记忆全文索引（与 segments_fts / notes_fts 共同支撑统一检索）
+CREATE TABLE IF NOT EXISTS canvas_cards (
+  canvas_id      TEXT NOT NULL REFERENCES canvases(id) ON DELETE CASCADE,
+  card_id        TEXT NOT NULL,
+  card_type      TEXT NOT NULL DEFAULT '',
+  title          TEXT NOT NULL DEFAULT '',
+  body           TEXT NOT NULL DEFAULT '',
+  memory_summary TEXT NOT NULL DEFAULT '',
+  concepts_text  TEXT NOT NULL DEFAULT '',
+  mastery        TEXT NOT NULL DEFAULT 'unknown',
+  origin_canvas  TEXT NOT NULL DEFAULT '',
+  origin_card    TEXT NOT NULL DEFAULT '',
+  updated_at     INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (canvas_id, card_id)
+);
+
+CREATE VIRTUAL TABLE IF NOT EXISTS canvas_cards_fts USING fts5(
+  title, body, memory_summary, concepts_text,
+  content='canvas_cards', content_rowid='rowid', tokenize='trigram'
+);
+
+CREATE TRIGGER IF NOT EXISTS canvas_cards_ai AFTER INSERT ON canvas_cards BEGIN
+  INSERT INTO canvas_cards_fts(rowid,title,body,memory_summary,concepts_text)
+    VALUES(new.rowid,new.title,new.body,new.memory_summary,new.concepts_text);
+END;
+CREATE TRIGGER IF NOT EXISTS canvas_cards_ad AFTER DELETE ON canvas_cards BEGIN
+  INSERT INTO canvas_cards_fts(canvas_cards_fts,rowid,title,body,memory_summary,concepts_text)
+    VALUES('delete',old.rowid,old.title,old.body,old.memory_summary,old.concepts_text);
+END;
+CREATE TRIGGER IF NOT EXISTS canvas_cards_au AFTER UPDATE ON canvas_cards BEGIN
+  INSERT INTO canvas_cards_fts(canvas_cards_fts,rowid,title,body,memory_summary,concepts_text)
+    VALUES('delete',old.rowid,old.title,old.body,old.memory_summary,old.concepts_text);
+  INSERT INTO canvas_cards_fts(rowid,title,body,memory_summary,concepts_text)
+    VALUES(new.rowid,new.title,new.body,new.memory_summary,new.concepts_text);
+END;

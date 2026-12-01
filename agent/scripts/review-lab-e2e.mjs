@@ -18,6 +18,7 @@ import { join, resolve } from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 
+import { activeDeskClient } from "../src/desk-connection.mjs";
 const agentDir = fileURLToPath(new URL("..", import.meta.url));
 const plugin = join(agentDir, "plugins", "_examples", "review-lab");
 
@@ -32,7 +33,7 @@ async function main() {
 	const root = await mkdtemp(join(tmpdir(), "review-lab-e2e-"));
 	const token = randomBytes(16).toString("hex");
 	const daemon = spawn(resolve(bin), ["-data", join(root, "data"), "-library", join(root, "lib"), "-node", process.execPath, "-agent", join(agentDir, "src", "host.mjs")], {
-		env: { ...process.env, COURSIVE_TOKEN: token },
+		env: { ...process.env, COURSIVE_TOKEN: token, XDG_DATA_HOME: join(root,"xdg") },
 		stdio: ["ignore", "pipe", "pipe"],
 	});
 	let logs = "";
@@ -48,7 +49,7 @@ async function main() {
 			daemon.on("exit", (code) => fail(new Error(`daemon exited with ${code}`)));
 			setTimeout(() => fail(new Error("daemon did not start in 30 s")), 30_000);
 		});
-		await run(`http://127.0.0.1:${port}`, token);
+		await run(`http://127.0.0.1:${port}`, token,root);
 		console.log("review-lab e2e: OK");
 	} catch (e) {
 		console.error(`review-lab e2e: ${e.message}\n--- daemon log tail ---\n${logs}`);
@@ -60,7 +61,7 @@ async function main() {
 	}
 }
 
-async function run(base, token) {
+async function run(base, token,root) {
 	const call = async (method, path, body) => {
 		const res = await fetch(base + path, {
 			method,
@@ -97,7 +98,37 @@ async function run(base, token) {
 	step("the canvas tool is published", listed.contributes.slots[1]?.target === "canvas.toolbar.tools", listed.contributes);
 	step("the agent sees its tool", listed.tools.some((t) => t.name === "review-lab__make_cards"), listed.tools);
 
-	const opened = await action("open");
+	const canvas=await ok("POST","/api/canvases",{title:"Skill workspace"});
+    const canvasPath="/api/canvases/"+encodeURIComponent(canvas.id);
+    const skills=await ok("GET","/agent/canvas/skills");
+    const skill=skills.find(s=>s.plugin_id==="review-lab"&&s.skill==="review-canvas");
+    step("installed skill joins the canvas menu",!!skill,skills);
+    const q={...skill,canvas_id:canvas.id};
+    const draft=await ok("POST","/agent/canvas/skills/run",q);
+    step("skill stages a handout, widget and quiz",draft.operations.map(o=>o.card.type).join()==="explanation,widget,practice",draft.operations);
+    step("staging a skill leaves the canvas empty",(await ok("GET",canvasPath+"/document")).objects.length===0);
+    const acceptedSkill=await ok("POST",canvasPath+"/drafts/"+draft.draft_id+"/apply",{});
+    step("accepting a skill produces one reversible commit",!!acceptedSkill.commit.commit_id,acceptedSkill);
+    const task=await ok("POST","/agent/tasks",{name:"Review session",prompt:"Draft review",schedule:{type:"daily",time:"12:00"},canvas_skill:q});
+    await ok("POST","/agent/tasks/"+task.id+"/run",{});
+    let runs=[];
+    for(let i=0;i<100&&!runs.length;i++){await new Promise(r=>setTimeout(r,50));runs=await ok("GET","/agent/tasks/"+task.id+"/runs");}
+    step("scheduled template uses the same draft inbox",runs[0]?.status==="ok" && (await ok("GET",canvasPath+"/drafts")).some(d=>d.author.kind==="scheduled"),runs);
+    await ok("DELETE","/agent/tasks/"+task.id);
+    const headers={authorization:"Bearer "+token};
+    const bundle=await fetch(base+canvasPath+"/bundle",{headers});
+    if(!bundle.ok)throw Error("bundle export "+bundle.status);
+    const restored=await fetch(base+"/api/canvases/import-bundle",{method:"POST",headers,body:await bundle.arrayBuffer()});
+    if(!restored.ok)throw Error("bundle import "+restored.status+" "+await restored.text());
+    const imported=await restored.json();
+    step("offline copy preserves accepted cards and pending schedule",imported.card_count===3&&imported.pending_drafts===1,imported);
+    const grant=await ok("POST","/agent/canvas/desk",{canvas_id:imported.id});
+    const mcp=activeDeskClient(join(root,"xdg","coursive","active-desk.json"));
+    const map=JSON.parse((await mcp("canvas_map",{}))[0].text);
+    const proposedByMcp=JSON.parse((await mcp("propose",{base:map.base,title:"Resume",operations:[{op:"add",id:"continued",title:"Next",text:"Continue here",layer:"main"}]}))[0].text);
+    step("external MCP can continue the restored workspace",proposedByMcp.status==="pending",proposedByMcp);
+    await ok("DELETE","/agent/canvas/desk/"+grant.session);
+    const opened = await action("open");
 	step("the slot button opens the page", opened.result?.navigation?.route === "deck", opened);
 	const pinned = await action("pin", { viewId: "canvas-pin", args: { revision: 0, lecture_id: "lecture-1", x: 0, y: 0 } });
 	const batch = pinned.result?.viewPatch?.patch?.canvas;
@@ -127,7 +158,10 @@ async function run(base, token) {
 	step("an applied proposal never runs twice", again.error?.code === "proposal_settled" && (await ok("GET", "/api/notes")).length === 1, again);
 
 	await ok("PUT", "/agent/plugins/review-lab", { enabled: false });
-	const off = await action("next", { viewId: "deck", contextRevision: 2 });
+	const dormant=(await ok("GET",canvasPath+"/document")).objects.find(c=>c.type==="widget");
+    step("disabling keeps the widget state and fallback",dormant.widget.fallback.summary.length>0 && dormant.widget.state.view_id==="deck",dormant);
+    step("disabled skills cannot submit drafts",(await call("POST","/agent/canvas/skills/run",q)).status!==200);
+    const off = await action("next", { viewId: "deck", contextRevision: 2 });
 	step("disabling cuts its actions off", off.error?.code === "plugin_inactive", off);
 	await ok("PUT", "/agent/plugins/review-lab", { enabled: true });
 	const back = await ok("GET", "/api/plugin-actions/state?pluginId=review-lab&viewId=deck");

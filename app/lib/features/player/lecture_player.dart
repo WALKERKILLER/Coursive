@@ -32,7 +32,10 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
     required this.api,
     required this.lectureId,
     required this.prefs,
-  }) {
+  });
+
+  void _bindMedia() {
+    if (_subs.isNotEmpty || _disposed) return;
     _subs.addAll([
       player.stream.position.listen((p) {
         position.value = p;
@@ -104,7 +107,8 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
     lectureId: lectureId,
   );
 
-  final player = Player(
+  Player? _nativePlayer;
+  Player get player => _nativePlayer ??= Player(
     configuration: const PlayerConfiguration(
       title: 'Coursive',
       bufferSize: 64 * 1024 * 1024,
@@ -188,6 +192,10 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
       final pb = d['playback'];
       final resumeMs = pb is Map ? (pb['position_ms'] as num? ?? 0).toInt() : 0;
 
+      if (_disposed) return;
+      // The canvas can open as soon as its lecture metadata is available.
+      notifyListeners();
+      unawaited(_loadSide());
       media = LectureMedia(
         (await api.get('/api/lectures/$lectureId/media') as Map)
             .cast<String, dynamic>(),
@@ -212,7 +220,9 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
           ),
         );
       }
+      if (_disposed) return;
       if (sources.isEmpty) throw StateError(l10n.playerNoVideo);
+      _bindMedia();
       sourceIdx = 0;
       if (media!.duration > 0) duration = Duration(seconds: media!.duration);
       loading = false;
@@ -228,7 +238,6 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
       resumedFrom = start;
       await _open(source!, Duration(milliseconds: start));
       await player.setRate(prefs.defaultSpeed);
-      unawaited(_loadSide());
     } catch (e) {
       loading = false;
       loadError = e;
@@ -588,7 +597,7 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
       s.cancel();
     }
     await pip?.dispose();
-    await player.dispose();
+    await _nativePlayer?.dispose();
     seekEvents.dispose();
     position.dispose();
     buffer.dispose();

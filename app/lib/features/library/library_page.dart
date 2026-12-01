@@ -21,7 +21,8 @@ import '../../shell.dart';
 import 'catalog_browser.dart';
 
 class LibraryPage extends StatefulWidget {
-  const LibraryPage({super.key});
+  const LibraryPage({super.key,this.query});
+  final String? query;
   @override
   State<LibraryPage> createState() => _LibraryPageState();
 }
@@ -38,8 +39,14 @@ class _LibraryPageState extends State<LibraryPage> {
   bool _searching = false;
   int _searchVersion = 0;
   @override
+  void didUpdateWidget(LibraryPage old) {
+    super.didUpdateWidget(old);
+    if (widget.query!=null && old.query!=widget.query){_q.text=widget.query!;_query(_q.text);}
+  }
+  @override
   void initState() {
     super.initState();
+    if(widget.query?.isNotEmpty==true){_q.text=widget.query!;_query(_q.text);}
     _load();
     _sub = context.read<AppState>().events.listen((e) {
       if (['notes_changed', 'lecture_changed'].contains(e['type'])) _load();
@@ -116,7 +123,7 @@ class _LibraryPageState extends State<LibraryPage> {
 
   void _open(Map<String, dynamic> item) {
     if (item['canvas_id'] != null) {
-      openNotebook(context, item['canvas_id'] as String, item['name'] as String);
+      openNotebook(context, item['canvas_id'] as String, item['name'] as String,packIds:[if ((item['course_id'] as String? ?? '').isNotEmpty) item['course_id'] as String]);
       return;
     }
     if ('${item['note_id'] ?? ''}'.isNotEmpty) {
@@ -144,7 +151,7 @@ class _LibraryPageState extends State<LibraryPage> {
       value: {'screen': l10n.screenLibrary},
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        floatingActionButton: PageFab(
+        floatingActionButton: widget.query!=null?null:PageFab(
           child: FloatingActionButton.extended(
             heroTag: null,
             onPressed: () => createDocument(context, _courseId),
@@ -154,7 +161,7 @@ class _LibraryPageState extends State<LibraryPage> {
         ),
         body: CustomScrollView(
           slivers: [
-            SliverToBoxAdapter(
+            if(widget.query==null) SliverToBoxAdapter(
               child: padded(
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

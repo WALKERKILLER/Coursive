@@ -8276,4 +8276,209 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get studyAngleSnapping => '角度吸附';
+
+  @override
+  String get cardMemory => '卡片记忆';
+
+  @override
+  String get canvasOriginalMaterial => '原始资料';
+
+  @override
+  String get canvasFork => '带血缘复制到当前画布';
+
+  @override
+  String get canvasNoMatches => '没有匹配结果';
+
+  @override
+  String get canvasOtherMatches => '其他资料包与画布';
+
+  @override
+  String get canvasOrigin => '回到原卡片';
+
+  @override
+  String get cardMemorySummary => '记忆摘要';
+
+  @override
+  String get cardMemoryMastery => '掌握度';
+
+  @override
+  String get cardMemoryQuestions => '待解疑问（每行一条）';
+
+  @override
+  String get cardMemoryUnknown => '未评估';
+
+  @override
+  String get cardMemoryLearning => '学习中';
+
+  @override
+  String get cardMemoryReview => '待复习';
+
+  @override
+  String get cardMemoryMastered => '已掌握';
+
+  @override
+  String get canvasUnifiedSearch => '搜索卡片与原始资料';
+
+  @override
+  String get canvasOpenMaterial => '在画布中打开';
+
+  @override
+  String canvasCardCount(int count) {
+    return '$count 张卡片';
+  }
+
+  @override
+  String get canvasStartNew => '新建画布';
+
+  @override
+  String get canvasStartBlank => '空白画布';
+
+  @override
+  String get canvasUntitled => '未命名画布';
+
+  @override
+  String get canvasMaterials => '资料';
+
+  @override
+  String get canvasSourcePacks => '资料包';
+
+  @override
+  String get canvasArchiveTerms => '归档学期';
+
+  @override
+  String get canvasAllFiles => '文件与索引';
+
+  @override
+  String get canvasStartHint => '拖入文件、输入 @资料包 和学习意图，或交代一项任务';
+
+  @override
+  String get canvasStartFile => '选择文件';
+
+  @override
+  String get canvasStartSubmit => '开始';
+
+  @override
+  String get canvasDesk => '最近画布';
+
+  @override
+  String get canvasReviewOpen => '去复习画布';
+
+  @override
+  String get canvasPackUnknown => '无法找到该资料包，请从资料列表选择';
+
+  @override
+  String get canvasAllPacks => '全部资料包';
+
+  @override
+  String get canvasTaskSent => '任务已交给助手';
+
+  @override
+  String get canvasStartFailed => '无法打开画布';
+
+  @override
+  String get canvasChoosePack => '选择资料包';
+
+  @override
+  String get canvasStartIntent => '学习意图';
+
+  @override
+  String canvasDraftCount(int count) {
+    return '$count 个待审草稿';
+  }
+
+  @override
+  String get ghostAccept => '接受此项';
+
+  @override
+  String get ghostReject => '拒绝此项';
+
+  @override
+  String get ghostAcceptAll => '全部接受';
+
+  @override
+  String get ghostRejectAll => '全部拒绝';
+
+  @override
+  String get ghostHistory => 'AI 提案历史';
+
+  @override
+  String get ghostRevert => '撤销本次 AI 提案（保留手写）';
+
+  @override
+  String get ghostReverted => '已撤回';
+
+  @override
+  String ghostOffscreen(int count) {
+    return '视野外有 $count 张草稿 · 去看看';
+  }
+
+  @override
+  String get ghostConnect => '连接外部 Agent 到此画布';
+
+  @override
+  String get ghostDisconnect => '断开外部 Agent';
+
+  @override
+  String get ghostConnected => '外部 Agent 已可读取此画布并提交草稿';
+
+  @override
+  String get canvasBundleExport => '导出画布包';
+
+  @override
+  String get canvasBundleLight => '轻量包（省略视频）';
+
+  @override
+  String get canvasBundleMedia => '包含本机视频';
+
+  @override
+  String get canvasBundleSaved => '画布包已保存';
+
+  @override
+  String get canvasSkills => '画布技能';
+
+  @override
+  String get canvasSkillsEmpty => '启用带画布模板的技能后，可在这里使用。';
+
+  @override
+  String get canvasPickTarget => '选择目标画布';
+
+  @override
+  String get canvasShowAnswer => '查看提示';
+
+  @override
+  String get canvasHideAnswer => '收起提示';
+
+  @override
+  String get navCanvas => '画布';
+
+  @override
+  String get canvasDropOrBlank => '空白或拖入文件';
+
+  @override
+  String get chatPickFileToCanvas => '选择文件新建画布';
+
+  @override
+  String get chatMentionPack => '引用资料包';
+
+  @override
+  String get studyDiscardAndLeave => '不保存并退出';
+
+  @override
+  String get canvasPin => '置顶';
+
+  @override
+  String get canvasUnpin => '取消置顶';
+
+  @override
+  String get canvasDeleteTitle => '删除画布';
+
+  @override
+  String canvasDeleteBody(String title) {
+    return '确定要删除「$title」吗？此操作无法撤销。';
+  }
+
+  @override
+  String canvasDeleteLectureBody(String title) {
+    return '确定要清除「$title」的画布内容吗？原课程录像与课件文件会保留。';
+  }
 }

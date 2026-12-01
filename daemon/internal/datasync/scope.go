@@ -37,7 +37,7 @@ func libraryFile(rel string, withMedia bool) bool {
 	}
 	base := path.Base(rel)
 	switch {
-	case strings.HasPrefix(rel, "library.db"),
+	case base == "viewport.local.json", base == "study-transaction.local.json", strings.HasPrefix(base, "study-transaction.local.json."), strings.HasPrefix(rel, "library.db"),
 		strings.HasSuffix(base, ".part"), strings.HasSuffix(base, ".tmp"), strings.HasSuffix(base, ".moving"):
 		return false
 	case IsMedia(rel):

@@ -325,7 +325,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
 /// What the user is looking at, shared with the assistant.
 class ScreenContext extends ChangeNotifier {
-  Map<String, String> value = {'screen': l10n.screenHome};
+  Map<String, String> value = {'screen': l10n.navCanvas};
   void set(Map<String, String> v) {
     if (mapEquals(v, value)) return;
     value = v;

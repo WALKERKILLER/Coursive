@@ -166,10 +166,8 @@ extension _StudyToolbars on StudyCanvasState {
   List<Widget> _navigationActions() => [
     _topAction('返回', Icons.arrow_back, widget.onBack),
     _topAction('页面与材料', Icons.view_sidebar_outlined, _pageIndex),
-    if (!widget.standalone)
-      _topAction(l10n.studyOpenAIConversation, Icons.forum_outlined, _ask, key: const ValueKey('study-ai-tab')),
-    if (!widget.standalone)
-      _topAction(
+    _topAction(l10n.studyOpenAIConversation, Icons.forum_outlined, _ask, key: const ValueKey('study-ai-tab')),
+    _topAction(
         l10n.studyShelf,
         Icons.inventory_2_outlined,
         () => _toggleShelf(),
@@ -238,6 +236,16 @@ extension _StudyToolbars on StudyCanvasState {
     ),
     onSelected: (v) {
       switch (v) {
+        case 'skills':
+          unawaited(_openCanvasSkills());
+        case 'bundle':
+          unawaited(_exportBundle());
+        case 'desk':
+          unawaited(_toggleExternalDesk());
+        case 'search':
+          _searchCanvas();
+        case 'rename':
+          unawaited(_renameCanvas());
         case 'lesson':
           unawaited(_openLesson());
         case 'course':
@@ -264,9 +272,14 @@ extension _StudyToolbars on StudyCanvasState {
       PopupMenuItem(
         enabled: false,
         child: Text(
-          widget.title ?? widget._player?.lecture?.shortTitle ?? '学习画布',
+          _canvasTitle ?? widget.title ?? widget._player?.lecture?.shortTitle ?? '学习画布',
         ),
       ),
+      PopupMenuItem(value:'skills',child:Text(l10n.canvasSkills)),
+      PopupMenuItem(value:'bundle',child:Text(l10n.canvasBundleExport)),
+      PopupMenuItem(value:'desk',child:Text(_externalDesk==null?l10n.ghostConnect:l10n.ghostDisconnect)),
+      PopupMenuItem(value:'search',child:Text(l10n.canvasUnifiedSearch)),
+      PopupMenuItem(value:'rename',child:Text(l10n.commonRename)),
       if (_saveError != null)
         PopupMenuItem(value: 'save', child: Text(l10n.studySaveFailed))
       else if (_status != l10n.studySaved)
@@ -290,6 +303,20 @@ extension _StudyToolbars on StudyCanvasState {
       ],
     ],
   );
+
+  Future<void> _renameCanvas() async {
+    String value = _canvasTitle ?? widget.title ?? widget._player?.lecture?.shortTitle ?? '';
+    final title=await showDialog<String>(context:context,builder:(dialog)=>AlertDialog(
+      title:Text(l10n.commonRename),content:TextFormField(initialValue:value,maxLength:100,
+        autofocus:true,onChanged:(v)=>value=v.trim(),onFieldSubmitted:(v){if(v.trim().isNotEmpty)Navigator.pop(dialog,v.trim());}),
+      actions:[TextButton(onPressed:()=>Navigator.pop(dialog),child:Text(l10n.commonCancel)),
+        FilledButton(onPressed:(){if(value.isNotEmpty)Navigator.pop(dialog,value);},child:Text(l10n.commonSave))]));
+    if(title==null || !mounted)return;
+    try {
+      await widget.api.patchCanvas(widget.host.id,{'title':title});
+      if(mounted) _update(()=>_canvasTitle=title);
+    } catch(e){if(mounted)_toast('$e');}
+  }
 
   Future<void> _paperSettings() async {
     await showDialog<void>(

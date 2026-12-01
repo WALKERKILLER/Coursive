@@ -20,9 +20,15 @@ func TestMergeUserState(t *testing.T) {
 	a.SavePlayback(ctx, "L1", Playback{PositionMs: 1000, Speed: 1})
 	a.AddBookmark(ctx, Bookmark{LectureID: "L1", TMs: 500, Label: "公式"})
 	b.SavePlayback(ctx, "L2", Playback{PositionMs: 2000, Speed: 1.5})
-	b.DB.Exec(`UPDATE playback SET updated_at=updated_at-100`)
+
 	b.SavePlayback(ctx, "L1", Playback{PositionMs: 9000, Speed: 1})
-	b.DB.Exec(`UPDATE playback SET updated_at=updated_at-50 WHERE lecture_id='L1'`) // older than a's
+	// These represent two device clocks with a known ordering, independent of disk latency.
+	if _, err := a.DB.ExecContext(ctx, `UPDATE playback SET updated_at=1700000000050 WHERE lecture_id='L1'`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b.DB.ExecContext(ctx, `UPDATE playback SET updated_at=1700000000000 WHERE lecture_id='L1'`); err != nil {
+		t.Fatal(err)
+	}
 
 	sa, err := a.ExportUserState(ctx)
 	if err != nil {

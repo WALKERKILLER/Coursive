@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"github.com/walkerkiller/coursive/daemon/internal/library"
@@ -14,7 +15,7 @@ import (
 )
 
 func studyError(e error) error {
-	if errors.Is(e, os.ErrNotExist) {
+	if errors.Is(e, os.ErrNotExist) || errors.Is(e, sql.ErrNoRows) {
 		return apiError{404, "文档不存在"}
 	}
 	if errors.Is(e, library.ErrStudyConflict) {
@@ -41,13 +42,14 @@ func (s *Server) createNotebook(w http.ResponseWriter, r *http.Request) (any, er
 }
 func (s *Server) studyCanvas(w http.ResponseWriter, r *http.Request) (any, error) {
 	id := r.PathValue("id")
-	standalone := strings.HasPrefix(r.URL.Path, "/api/notebooks/")
+	switch {
+	case strings.HasPrefix(r.URL.Path, "/api/notebooks/"):
+		id = "nb:" + id
+	case strings.HasPrefix(r.URL.Path, "/api/lectures/"):
+		id = "lec:" + id
+	}
 	if r.Method == "GET" {
-		if standalone {
-			d, e := s.Lib.NotebookCanvas(r.Context(), id, nil)
-			return d, studyError(e)
-		}
-		d, e := s.Lib.StudyCanvas(r.Context(), id)
+		d, e := s.Lib.CanvasDocument(r.Context(), id, nil)
 		return d, studyError(e)
 	}
 	var d library.StudyDocument
@@ -58,14 +60,11 @@ func (s *Server) studyCanvas(w http.ResponseWriter, r *http.Request) (any, error
 	if e = json.Unmarshal(b, &d); e != nil {
 		return nil, badRequest("画布 JSON 无效")
 	}
-	if standalone {
-		d, e = s.Lib.NotebookCanvas(r.Context(), id, &d)
-	} else {
-		d, e = s.Lib.SaveStudyCanvas(r.Context(), id, d)
-	}
+	d, e = s.Lib.CanvasDocument(r.Context(), id, &d)
 	if e != nil {
 		return nil, studyError(e)
 	}
+	s.Bus.Publish("canvas_changed", map[string]any{"canvas_id": id, "revision": d.Revision})
 	return d, nil
 }
 func (s *Server) studyCanvasImport(w http.ResponseWriter, r *http.Request) (any, error) {
@@ -91,7 +90,11 @@ func (s *Server) studyCanvasContext(w http.ResponseWriter, r *http.Request) (any
 	if e := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10)).Decode(&q); e != nil {
 		return nil, badRequest("画布上下文请求无效")
 	}
-	out, e := s.Lib.StudyContext(r.Context(), r.PathValue("id"), q)
+	run := s.Lib.StudyContext
+	if strings.HasPrefix(r.URL.Path, "/api/canvases/") {
+		run = s.Lib.CanvasContext
+	}
+	out, e := run(r.Context(), r.PathValue("id"), q)
 	return out, studyError(e)
 }
 
@@ -103,7 +106,11 @@ func (s *Server) studyConversation(w http.ResponseWriter, r *http.Request) (any,
 			return nil, badRequest("对话数据无效或过大")
 		}
 	}
-	out, e := s.Lib.StudyConversation(r.Context(), r.PathValue("id"), r.PathValue("conversation"), next)
+	run := s.Lib.StudyConversation
+	if strings.HasPrefix(r.URL.Path, "/api/canvases/") {
+		run = s.Lib.CanvasConversation
+	}
+	out, e := run(r.Context(), r.PathValue("id"), r.PathValue("conversation"), next)
 	return out, studyError(e)
 }
 func (s *Server) studyMaterial(w http.ResponseWriter, r *http.Request) (any, error) {
@@ -113,7 +120,11 @@ func (s *Server) studyMaterial(w http.ResponseWriter, r *http.Request) (any, err
 	if e := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192)).Decode(&q); e != nil {
 		return nil, badRequest("资料引用无效")
 	}
-	out, e := s.Lib.ImportStudyMaterial(r.Context(), r.PathValue("id"), q.Path)
+	run := s.Lib.ImportStudyMaterial
+	if strings.HasPrefix(r.URL.Path, "/api/canvases/") {
+		run = s.Lib.ImportCanvasMaterial
+	}
+	out, e := run(r.Context(), r.PathValue("id"), q.Path)
 	return out, studyError(e)
 }
 

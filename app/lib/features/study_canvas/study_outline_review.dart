@@ -503,7 +503,7 @@ class _OutlineReviewState extends State<_OutlineReview> {
           'id': id,
           'base_body': ?base,
           'course_id': owner.widget.ctl.lecture?.courseId ?? '',
-          'lecture_id': owner.widget.ctl.lectureId,
+          if (owner.widget.standalone) 'canvas_id': owner.widget.host.id else 'lecture_id': owner.widget.ctl.lectureId,
           'title': '${p['title']}',
           'body': md,
           'source': 'user',

@@ -1,6 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:file_selector/file_selector.dart';
+
+import '../../core/api.dart';
+import '../player/player_page.dart';
+
 import 'package:provider/provider.dart';
 
 import '../../core/app_state.dart';
@@ -13,88 +18,160 @@ import 'note_reader.dart';
 
 // Independent documents share the editor and identity across both entry points.
 // Design: docs/decisions/0038-independent-canvas-documents.md.
-Future<void> createDocument(BuildContext context, String courseId) async {
-  final canvas = await showModalBottomSheet<bool>(
-    context: context,
-    showDragHandle: true,
-    builder: (sheet) => SafeArea(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          ListTile(
-            leading: const Icon(Icons.edit_note),
-            title: Text(l10n.documentMarkdown),
-            onTap: () => Navigator.pop(sheet, false),
-          ),
-          ListTile(
-            leading: const Icon(Icons.gesture),
-            title: Text(l10n.documentCanvas),
-            onTap: () => Navigator.pop(sheet, true),
-          ),
-        ],
-      ),
-    ),
-  );
-  if (canvas == null || !context.mounted) return;
-  if (!canvas) {
-    await Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => NotePage(courseId: courseId)),
-    );
-    return;
-  }
-  String title = '';
-  final name = await showDialog<String>(
-    context: context,
-    builder: (dialog) => StatefulBuilder(
-      builder: (_, update) => AlertDialog(
-        title: Text(l10n.documentCanvasTitle),
-        content: TextField(
-          autofocus: true,
-          maxLength: 100,
-          onChanged: (v) => update(() => title = v.trim()),
-          onSubmitted: (_) {
-            if (title.isNotEmpty) Navigator.pop(dialog, title);
-          },
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialog),
-            child: Text(l10n.commonCancel),
-          ),
-          FilledButton(
-            onPressed: title.isEmpty
-                ? null
-                : () => Navigator.pop(dialog, title),
-            child: Text(l10n.documentCreate),
-          ),
-        ],
-      ),
-    ),
-  );
-  if (name == null || !context.mounted) return;
+Future<void> createDocument(BuildContext context, String courseId) =>
+    startCanvas(context, packIds: [if (courseId.isNotEmpty) courseId]);
+
+Future<void> startCanvas(
+  BuildContext context, {
+  String? title,
+  List<String> packIds = const [],
+  List<XFile> files = const [],
+  String intent = '',
+  List<String> initialPaths = const [],
+}) async {
+  final api = context.read<AppState>().api;
   try {
-    final created = await context.read<AppState>().api.post('/api/notebooks', {
-      'title': name,
-      'course_id': courseId,
-    });
-    if (context.mounted)
-      await openNotebook(context, created['id'] as String, name);
+    final created = await api.createCanvas(
+      title: title,
+      packIds: packIds,
+      initialFiles: initialPaths,
+    ) as Map;
+    if (!context.mounted) return;
+    await openNotebook(
+      context,
+      created['id'] as String,
+      created['title'] as String,
+      packIds: packIds,
+      files: files,
+      intent: intent,
+      discardIfEmpty: title == null,
+    );
   } catch (e) {
     if (context.mounted) showSnack(context, '$e');
   }
 }
 
-Future<void> openNotebook(BuildContext context, String id, String title) =>
-    Navigator.of(context, rootNavigator: true).push(
-      MaterialPageRoute(
-        builder: (_) => _NotebookPage(id: id, title: title),
+void touchCanvasOpened(BuildContext context, String canonicalId) {
+  final api = context.read<AppState>().api;
+  unawaited(
+    api
+        .patchCanvas(canonicalId, {
+          'last_opened_at': DateTime.now().millisecondsSinceEpoch ~/ 1000,
+        })
+        .catchError((_) {}),
+  );
+}
+
+Future<void> openCanvasSummary(BuildContext context, Map canvas,{String? focusCard}) async {
+  final id = canvas['id'] as String;
+  touchCanvasOpened(context, id);
+  if (id.startsWith('lec:')) {
+    await Navigator.of(context, rootNavigator: true).push(
+      MaterialPageRoute(builder: (_) => PlayerPage(lectureId: id.substring(4),focusCard:focusCard)),
+    );
+    return;
+  }
+  await openNotebook(
+    context,
+    id,
+    canvas['title'] as String,
+    packIds: List<String>.from(canvas['pack_ids'] ?? []),focusCard:focusCard,
+  );
+}
+
+Future<void> openNotebook(
+  BuildContext context,
+  String id,
+  String title, {
+  List<String> packIds = const [],
+  List<XFile> files = const [],
+  String intent = '',
+  bool discardIfEmpty = false,
+  String? focusCard,
+}) => Navigator.of(context, rootNavigator: true).push(
+  MaterialPageRoute(
+    builder: (_) => _NotebookPage(
+      id: id.startsWith('nb:') ? id.substring(3) : id,
+      title: title,
+      packIds: packIds,
+      files: files,
+      intent: intent,
+      discardIfEmpty: discardIfEmpty,focusCard:focusCard,
+    ),
+  ),
+);
+
+Future<void> chooseCanvasForMaterial(
+  BuildContext context,
+  String pack,
+  String rel,
+  String name, {
+  String? lecture,
+}) async {
+  final api = context.read<AppState>().api;
+  try {
+    final items = (await api.listCanvases() as List).cast<Map>();
+    if (!context.mounted) return;
+    final id = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheet) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.add),
+              title: Text(l10n.canvasStartNew),
+              onTap: () => Navigator.pop(sheet, ''),
+            ),
+            for (final c in items)
+              ListTile(
+                leading: const Icon(Icons.gesture),
+                title: Text(c['title']),
+                onTap: () => Navigator.pop(sheet, c['id']),
+              ),
+          ],
+        ),
       ),
     );
+    if (!context.mounted || id == null) return;
+    if (id.isEmpty) {
+      if (lecture == null) {
+        await startCanvas(
+          context,
+          title: name,
+          packIds: [pack],
+          initialPaths: [rel],
+        );
+      } else {
+        final canvas = await api.createCanvas(lectureId: lecture);
+        if (context.mounted) await openCanvasSummary(context, canvas);
+      }
+    } else {
+      final canvas = lecture == null
+          ? await api.attachCanvasMaterial(id, pack, rel)
+          : await api.attachCanvasLecture(id, pack, lecture);
+      if (context.mounted) await openCanvasSummary(context, canvas);
+    }
+  } catch (e) {
+    if (context.mounted) showSnack(context, '$e');
+  }
+}
 
 class _NotebookPage extends StatefulWidget {
-  const _NotebookPage({required this.id, required this.title});
-  final String id, title;
+  const _NotebookPage({
+    required this.id,
+    required this.title,
+    required this.files,
+    required this.packIds,
+    required this.intent,
+    required this.discardIfEmpty, this.focusCard,
+  });
+  final String id, title, intent;
+  final List<String> packIds;
+  final List<XFile> files;
+  final bool discardIfEmpty;
+  final String? focusCard;
   @override
   State<_NotebookPage> createState() => _NotebookPageState();
 }
@@ -105,9 +182,64 @@ class _NotebookPageState extends State<_NotebookPage> {
   Future<void> close() async {
     if (leaving) return;
     leaving = true;
-    if (await canvas.currentState?.flush() == false) {
-      leaving = false;
-      return;
+    final flushed = await canvas.currentState?.flush() ?? true;
+    if (!flushed) {
+      if (!mounted) return;
+      final discard = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: Text(l10n.studyUnsaved),
+          content: Text(l10n.studyUnsavedBody),
+          actions: [
+            TextButton(
+              style: TextButton.styleFrom(
+                foregroundColor: Theme.of(c).colorScheme.error,
+              ),
+              onPressed: () => Navigator.pop(c, true),
+              child: Text(l10n.studyDiscardAndLeave),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(c, false),
+              child: Text(l10n.studyKeepEditing),
+            ),
+            FilledButton(
+              onPressed: () {
+                Navigator.pop(c, false);
+                canvas.currentState?.exportRecovery();
+              },
+              child: Text(l10n.studyExportRecovery),
+            ),
+          ],
+        ),
+      );
+      if (discard != true) {
+        leaving = false;
+        return;
+      }
+    }
+    if (!mounted) return;
+    var discarded = false;
+    if (widget.discardIfEmpty) {
+      try {
+        await context.read<AppState>().api.deleteCanvas(
+          'nb:${widget.id}',
+          onlyEmpty: true,
+        );
+        discarded = true;
+      } on ApiError catch (e) {
+        if (e.status != 409 && e.status != 404) {
+          if (mounted) showSnack(context, '$e');
+          leaving = false;
+          return;
+        }
+      } catch (e) {
+        if (mounted) showSnack(context, '$e');
+        leaving = false;
+        return;
+      }
+    }
+    if (mounted && !discarded) {
+      touchCanvasOpened(context, 'nb:${widget.id}');
     }
     if (mounted) Navigator.pop(context);
   }
@@ -123,10 +255,13 @@ class _NotebookPageState extends State<_NotebookPage> {
         prefs: context.watch<UiPrefs>(),
         child: StudyCanvas.notebook(
           pdfLibraryRoot: context.read<AppState>().daemon.libraryRoot,
-          key: canvas,
+          key: canvas,focusCard:widget.focusCard,
           api: context.read<AppState>().api,
           id: widget.id,
           name: widget.title,
+          initialFiles: widget.files,
+          packIds: widget.packIds,
+          initialIntent: widget.intent,
           onBack: close,
         ),
       ),
@@ -149,7 +284,9 @@ class _CourseDocumentsState extends State<CourseDocuments> {
     super.initState();
     documents = load();
     events = context.read<AppState>().events.listen((e) {
-      if (e['type'] == 'notes_changed' || e['type'] == 'sync_done')
+      if (e['type'] == 'canvas_changed' ||
+          e['type'] == 'notes_changed' ||
+          e['type'] == 'sync_done')
         setState(() => documents = load());
     });
   }
@@ -159,7 +296,7 @@ class _CourseDocumentsState extends State<CourseDocuments> {
     final q = {'course_id': widget.courseId};
     final lists = await Future.wait([
       api.get('/api/notes', q),
-      api.get('/api/notebooks', q),
+      api.listCanvases(packId: widget.courseId),
     ]);
     return [
       for (final n in lists[0] as List? ?? [])
@@ -183,6 +320,16 @@ class _CourseDocumentsState extends State<CourseDocuments> {
             child: Text(
               l10n.courseDocuments,
               style: Theme.of(context).textTheme.titleMedium,
+            ),
+          ),
+          IconButton(
+            tooltip: l10n.documentMarkdown,
+            icon: const Icon(Icons.edit_note),
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => NotePage(courseId: widget.courseId),
+              ),
             ),
           ),
           TextButton.icon(
@@ -210,7 +357,7 @@ class _CourseDocumentsState extends State<CourseDocuments> {
                   ),
                   title: Text(n['title'] as String),
                   onTap: () => n['canvas'] == true
-                      ? openNotebook(context, n['id'], n['title'])
+                      ? openCanvasSummary(context, n)
                       : Navigator.push(
                           context,
                           MaterialPageRoute(

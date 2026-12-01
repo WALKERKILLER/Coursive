@@ -85,6 +85,7 @@ The app finds the daemon through `COURSIVE_DAEMON`, `COURSIVE_AGENT` and `COURSI
 ## Seams
 
 - **Daemon HTTP API**: the only interface between the app or the agent host and user data. Routes live in `daemon/internal/server`; a route or JSON field change updates both clients, [api.dart](../app/lib/core/api.dart) and [daemon.mjs](../agent/src/daemon.mjs), in the same change.
+- **Canvas identity and view state**: The daemon resolves `lec:<lecture_id>` and `nb:<notebook_id>` (including legacy bare notebook IDs) against the existing library directories. Both legacy document routes and `/api/canvases/{id}/document` share the revision and content-hash check. Pack membership and titles live in notebook metadata or the lecture's `canvas-meta.json`. `viewport.local.json` stores this device's camera, collapsed cards and docks. Viewport writes bypass sync scheduling and the file is excluded from transfer and restore.
 - **Plugin manifest**: a plugin is a package whose manifest declares contributions — agent tools and skills, views, actions, and sources — and the permissions they need. The daemon owns install state and consent; each contribution runs in the runtime that owns it ([spec 0025](specs/0025-plugin-marketplace.md)).
 - **Source-provider protocol**: versioned JSON-RPC 2.0 over a provider's stdin and stdout. Providers sign in, list courses and lectures, and resolve media; the daemon stores their secrets and performs every download ([spec 0024](specs/0024-source-provider-plugins.md)).
 - **Plugin index and mirrors**: a signed `index.json` and a mirror list published from [coursive-plugins](https://github.com/WALKERKILLER/coursive-plugins); mirrors are untrusted transports.
@@ -112,6 +113,12 @@ The app finds the daemon through `COURSIVE_DAEMON`, `COURSIVE_AGENT` and `COURSI
 - Glass (`GlassSurface`) is reserved for chrome that floats over content: the phone dock and its assistant button, the tablet and desktop rail, canvas docks, the canvas composer and shelf. Pages, cards and lists stay tonal Material 3 surfaces. On phones the dock floats over the tab's root page, shrinks to the current tab while the page scrolls down and hides on pushed pages and while the keyboard is open. Its selection is a lens inset 4 dp in the pill with the pill's corner less the inset, so the two stay concentric; pressing and sliding along the dock carries the lens under the finger with a tick per tab and selects on release. Root pages add `MediaQuery.paddingOf(context).bottom` to their last scroll padding so content clears the dock. The rail pins its leading and trailing controls; on short windows the brand hides, then labels give way to tooltips, then destinations scroll with a fade at the edge that has more.
 - User-visible text comes from `app/lib/l10n/app_zh.arb` (`l10n.<key>`, placeholders for values) rather than string literals in widgets; edit the ARB file and run `flutter gen-l10n`. Copy names UI elements and paths in 「」, starts failures with 无法, and calls this device 本机.
 
+Home, Materials, Schedule and Tasks are the four primary destinations. Downloads, Plugins and Settings are auxiliary destinations. The rail and compact dock share the same tab navigators. New Canvas opens a notebook directly. Home also accepts local files, a mounted pack with an initial question, or a task for the existing assistant session. An untitled notebook may be discarded on exit only after the daemon checks its document and sidecars under the study lock.
+
+Both canvas hosts read and save through the canvas ID. Moving the camera, folding a card or docking a tool saves the local viewport after 800 ms of inactivity. The legacy shared camera remains readable. Material attachment validates the pack and publishes against the latest saved document so it preserves handwriting saved during conversion.
+
+Canvas documents and their adjacent `study-memory.json` are authoritative. The four SQLite canvas tables index mounted packs, card bodies and L1 summaries for unified search alongside transcripts, notes and parsed courseware. Reindex reconstructs these tables from both existing directory layouts. A fork receives a fresh object ID, copied relative assets and independent memory. Its origin records the source canvas, card and revision.
+
 ## Change procedure
 
 1. Trace the current owners of the flow you change.
@@ -119,3 +126,15 @@ The app finds the daemon through `COURSIVE_DAEMON`, `COURSIVE_AGENT` and `COURSI
 3. Record durable design choices in [docs/decisions/](../docs/decisions/) when genuine alternatives exist.
 4. Update this document and the owning module docs in the same change.
 5. Run the gates; add the smallest sufficient evidence for the behavior and risk, not tests for line count.
+
+### 画布 Agent 与草稿审查
+
+侧栏与本机外部 MCP 共用画布上下文、证据和草稿协议。侧栏问答保存在会话侧车。外部工具通过画布菜单配对，仅能读取已授权画布的可见对象，用户在画布上逐项接受或拒绝草稿。运行中的阅读事件经 SSE 广播，接收端独立绘制阅读光。
+
+待审操作存入 `study-drafts/`，接受后在画布及 `study-commits/` 记录批次归属与反向修改。写入中断时，Daemon 以文档版本对应的哈希决定如何恢复本机临时事务。Flutter 序列化的笔迹点是世界坐标，旋转时已随卡片变换。撤回只清除被删卡片的笔迹归属和页码，逐点保留坐标、压力及笔刷。草稿和阅读光均由独立的 Flutter 重绘边界承载。
+
+### 技能、活卡片与离线画布包
+
+插件宿主在已启用技能的 Markdown 旁读取可选的 `canvas-template.json`。画布和定时页使用同一套声明式模板，生成待审的普通卡、交互卡与练习卡。模板只能为所属插件创建交互卡。资料包来源、画布活卡片、Agent 技能、定时剧本和导出编译器有固定的宿主插槽。旧版课程与工具栏插槽继续解析。启用插件时按声明使用原生、声明式或经许可的沙箱 WebView，停用后显示落盘摘要与 L0 来源。
+
+画布菜单导出 `.coursive`，首页接收文件拖放。包内以相对路径保存画布、记忆、待审草稿、历史与衍生资产，清单记录逐文件 SHA-256。轻量导出把视频留为保留原卡 ID 的静态卡片，原笔迹仍有锚点。导入校验后在新笔记本目录中原子发布。未接受的跨画布 Fork 携带源卡快照，可在另一台离线设备继续审核。

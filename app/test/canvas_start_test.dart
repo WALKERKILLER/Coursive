@@ -1,0 +1,294 @@
+import 'dart:typed_data';
+
+import 'package:desktop_drop/desktop_drop.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../lib/core/app_state.dart';
+import '../lib/core/daemon_service.dart';
+import '../lib/core/models.dart';
+import '../lib/core/profile.dart';
+import '../lib/core/plugins.dart';
+import '../lib/features/assistant/task_inbox.dart';
+import '../lib/features/schedule/schedule_store.dart';
+import '../lib/features/schedule/schedule_widgets.dart';
+import '../lib/shell.dart';
+import '../lib/features/player/player_page.dart';
+
+
+import '../lib/widgets/glass_rail.dart';
+import '../lib/features/assistant/assistant_controller.dart';
+import '../lib/features/assistant/assistant_panel.dart';
+import '../lib/features/home/canvas_start.dart';
+import '../lib/features/materials/materials_page.dart';
+import '../lib/features/study_canvas/study_canvas.dart';
+import '../lib/features/study_canvas/study_document.dart';
+import '../lib/l10n/l10n.dart';
+import '../lib/theme/prefs.dart';
+import 'study_canvas_ui_test.dart' show FixtureApi;
+
+class _Api extends FixtureApi {
+  _Api() : super(StudyDocument().json());
+  @override
+  Future<dynamic> get(String path, [Map<String, String>? query]) async {
+    if (path == '/api/lectures/fixture')
+      return {
+        'lecture': {
+          'id': 'fixture',
+          'title': 'Lecture',
+          'dir': 'courses/fixture',
+        },
+      };
+    if (path == '/api/lectures/fixture/media') return {'streams': []};
+    return super.get(path, query);
+  }
+
+  final bundles=<int>[];
+  @override Future<dynamic> importCanvasBundle(Stream<List<int>> data,int length) async {
+    await for(final bytes in data){bundles.addAll(bytes);}
+    return {'id':'nb:0123456789abcdef0123456789abcdef','title':'Pack'};
+  }
+  final created = <String?>[];
+  final removed = <String>[];
+  final seenPacks = <String>[];
+  @override
+  Future<dynamic> listCanvases({String? packId, String? query, int? limit}) async => [];
+  @override
+  Future<dynamic> createCanvas({
+    String? title,
+    List<String>? packIds,
+    List<String>? initialFiles,
+    String? lectureId,
+  }) async {
+    created.add(title);
+    return {
+      'id': 'nb:0123456789abcdef0123456789abcdef',
+      'title': title ?? l10n.canvasUntitled,
+    };
+  }
+
+  @override
+  Future<dynamic> deleteCanvas(String id, {bool onlyEmpty = false}) async {
+    expect(onlyEmpty, isTrue);
+    removed.add(id);
+    return {};
+  }
+
+  @override
+  Future<dynamic> libraryCatalog({String? courseId}) async {
+    seenPacks.add(courseId!);
+    return [];
+  }
+
+  @override
+  Future<dynamic> importCanvasAsset(
+    String id,
+    String name,
+    Stream<List<int>> bytes,
+    int size,
+  ) async => {
+    'objects': [
+      StudyCard(
+        id: 'file',
+        type: 'text',
+        title: name,
+        layer: 'main',
+        rect: const Rect.fromLTWH(0, 0, 200, 200),
+      ).json(),
+    ],
+  };
+}
+
+class _App extends AppState {
+  _App(this.api) : super(DaemonService());
+  @override
+  final _Api api;
+}
+
+class _Agent extends AssistantController {
+  _Agent(AppState app) : super(app, ScreenContext(), PlayerHub());
+  final tasks = <String>[];
+  @override
+  bool get ready => true;
+  @override
+  Future<void> showBot() async {}
+  @override
+  Future<void> send(String text) async {
+    tasks.add(text);
+  }
+}
+
+Future<(_Api, _Agent)> pump(WidgetTester t, Widget body) async {
+  SharedPreferences.setMockInitialValues({});
+  final prefs = await UiPrefs.load(), api = _Api(), app = _App(api);
+  app.courses = [
+    Course({'id': 'new', 'title': 'Current Pack', 'term': '2026'}),
+    Course({'id': 'old', 'title': 'History Pack', 'term': '2025'}),
+  ];
+  final agent = _Agent(app);
+  final profile = await UserProfile.load()
+    ..showQuote = false;
+  addTearDown(agent.dispose);
+  t.view.physicalSize = const Size(1200, 900);
+  t.view.devicePixelRatio = 1;
+  addTearDown(t.view.reset);
+  await t.pumpWidget(
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider<UserProfile>.value(value: profile),
+        ChangeNotifierProvider(create: (_) => ScreenContext()),
+        ChangeNotifierProvider(create: (_) => PlayerHub()),
+        ChangeNotifierProvider(create: (_) => PluginStore(app)),
+        ChangeNotifierProvider(create: (_) => ScheduleStore(app)),
+        ChangeNotifierProvider(create: (_) => ScheduleFocus()),
+        ChangeNotifierProvider(create: (_) => TaskInbox(app)),
+        ChangeNotifierProvider<AppState>.value(value: app),
+        ChangeNotifierProvider<AssistantController>.value(value: agent),
+        ChangeNotifierProvider<UiPrefs>.value(value: prefs),
+      ],
+      child: MaterialApp(home: Scaffold(body: body)),
+    ),
+  );
+  await t.pump();
+  return (api, agent);
+}
+
+void main() {
+  testWidgets(
+    'lecture opens its canvas even when no playable recording exists',
+    (t) async {
+      await pump(t, const PlayerPage(lectureId: 'fixture'));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 400));
+      expect(find.byType(StudyCanvas), findsOneWidget);
+      await t.pumpWidget(const SizedBox());
+    },
+  );
+  testWidgets(
+    'desktop shell switches four main and three auxiliary destinations',
+    (t) async {
+      await pump(t, const AppShell());
+      await t.pump();
+      final rail = find.byKey(const ValueKey('shell-rail'));
+      expect(t.widget<GlassNavRail>(rail).items, hasLength(4));
+      expect(find.byType(AssistantPanel), findsOneWidget);
+      for (final entry in [
+        (l10n.canvasMaterials, Tabs.materials),
+        (l10n.commonSchedule, Tabs.schedule),
+        (l10n.navTasks, Tabs.tasks),
+        (l10n.commonDownload, Tabs.downloads),
+        (l10n.commonPlugins, Tabs.plugins),
+        (l10n.commonSettings, Tabs.settings),
+        (l10n.navCanvas, Tabs.home),
+      ]) {
+        final target = find.descendant(
+          of: rail,
+          matching: find.byTooltip(entry.$1),
+        );
+        if (target.evaluate().isNotEmpty) {
+          await t.tap(target.first);
+        } else {
+          await t.tap(
+            find.descendant(of: rail, matching: find.text(entry.$1)).first,
+          );
+        }
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 400));
+        expect(ShellNav.current, entry.$2);
+      }
+      await t.tap(find.text(l10n.canvasStartNew).first);
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 450));
+      expect(find.byType(StudyCanvas), findsOneWidget);
+      await t.pumpWidget(const SizedBox());
+    },
+  );
+  testWidgets('blank opens directly and closing requests conditional discard', (
+    t,
+  ) async {
+    final (api, _) = await pump(t, const CanvasGrid());
+    await t.pumpAndSettle();
+    await t.tap(find.text(l10n.canvasStartNew));
+    await t.pumpAndSettle();
+    expect(find.byType(Dialog), findsNothing);
+    expect(find.byType(StudyCanvas), findsOneWidget);
+    expect(api.created, [null]);
+    await t.tap(find.byTooltip('返回').first);
+    await t.pumpAndSettle();
+    expect(api.removed, hasLength(1));
+    expect(find.byType(StudyCanvas), findsNothing);
+  });
+  testWidgets('assistant button stays top-right and re-docks the right pane', (t) async {
+    await pump(t, const AppShell());
+    await t.pump();
+    expect(find.byType(AssistantPanel), findsOneWidget);
+    expect(find.byType(AssistantViewSwitch), findsNothing);
+    expect(find.byTooltip(l10n.chatAllSessions), findsOneWidget);
+    expect(find.byTooltip(l10n.chatNewSession), findsOneWidget);
+    final element = t.element(find.byType(AppShell));
+    final agent = element.read<AssistantController>();
+    await t.tap(find.byTooltip(l10n.chatNewSession));
+    await t.pump();
+    expect(agent.view, 'sessions');
+    element.read<UiPrefs>().update((p) => p.assistantDocked = false);
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 500));
+    expect(find.byType(AssistantPanel), findsNothing);
+    final rightPill = find.byKey(const ValueKey('shell-assistant-right'));
+    expect(rightPill, findsOneWidget);
+    expect(t.getCenter(rightPill).dx, greaterThan(900));
+    expect(t.getCenter(rightPill).dy, lessThan(120));
+    await t.tap(rightPill);
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 500));
+    expect(element.read<UiPrefs>().assistantDocked, isTrue);
+    expect(agent.view, 'sessions');
+    expect(find.byType(AssistantPanel), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+  });
+  testWidgets('a .coursive drop opens the imported workspace exactly once',(t)async{
+    final (api,_)=await pump(t,const CanvasGrid());
+    await t.pumpAndSettle();
+    t.widget<DropTarget>(find.byType(DropTarget)).onDragDone!(DropDoneDetails(files:[DropItemFile.fromData(Uint8List.fromList([80,75]),name:'Pack.coursive',path:'Pack.coursive')],globalPosition:Offset.zero,localPosition:Offset.zero));
+    await t.pumpAndSettle();
+    expect(api.created,isEmpty);expect(api.bundles,[80,75]);expect(find.byKey(const ValueKey('study-input')),findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+  });
+  testWidgets('a dropped file supplies a canvas title and an imported card', (
+    t,
+  ) async {
+    final (api, _) = await pump(t, const CanvasGrid());
+    await t.pumpAndSettle();
+    t.widget<DropTarget>(find.byType(DropTarget)).onDragDone!(
+      DropDoneDetails(
+        files: [
+          DropItemFile.fromData(
+            Uint8List.fromList([65]),
+            name: 'Review.md',
+            path: 'Review.md',
+          ),
+        ],
+        globalPosition: Offset.zero,
+        localPosition: Offset.zero,
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(api.created, ['Review']);
+    expect(api.doc['objects'].single['title'], 'Review.md');
+    await t.pumpWidget(const SizedBox());
+  });
+  testWidgets('old terms open on demand while the current term is visible', (
+    t,
+  ) async {
+    await pump(t, const MaterialsPage());
+    expect(find.text('Current Pack'), findsOneWidget);
+    expect(find.text('History Pack'), findsNothing);
+    await t.tap(find.text(l10n.canvasArchiveTerms));
+    await t.pumpAndSettle();
+    await t.tap(find.text('2025'));
+    await t.pumpAndSettle();
+    expect(find.text('History Pack'), findsOneWidget);
+  });
+}

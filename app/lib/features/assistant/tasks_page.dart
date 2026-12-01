@@ -10,6 +10,7 @@ import '../../widgets/states.dart';
 import 'assistant_controller.dart';
 import 'assistant_panel.dart';
 import 'task_inbox.dart';
+import '../plugins/canvas_skills.dart';
 import '../../l10n/l10n.dart';
 
 // Scheduled assistant tasks (docs/specs/0003-scheduled-agent-tasks.md).
@@ -156,6 +157,14 @@ class _TasksPageState extends State<TasksPage> {
     }
   }
 
+  Future<void> _pickSkill() async {
+    try{
+      final choice=await pickCanvasSkill(context,context.read<AppState>().api);
+      if(choice==null||!mounted)return;
+      await _edit({'canvas_skill':choice,'name':choice['description'],'prompt':choice['description']});
+    }catch(e){if(mounted)showSnack(context,'$e');}
+  }
+
   Future<void> _edit([Map<String, dynamic>? template]) async {
     final saved = await showTaskEditor(context, template: template, api: _call);
     if (saved == null) return;
@@ -259,6 +268,7 @@ class _TasksPageState extends State<TasksPage> {
               onSelectionChanged: (v) => setState(() => _view = v.first),
             ),
             const Spacer(),
+            IconButton(tooltip:l10n.canvasSkills,onPressed:_pickSkill,icon:const Icon(Icons.extension_outlined)),
             add,
           ]),
         ]),
@@ -960,6 +970,7 @@ class _TaskEditorState extends State<_TaskEditor> {
       'name': _name.text.trim(),
       'prompt': _prompt.text.trim(),
       'schedule': _schedule,
+      if(_src['canvas_skill']!=null)'canvas_skill':_src['canvas_skill'],
       'budget_usd': double.tryParse(_budget.text.trim()) ?? -1,
       'catch_up': _catchUp,
       'writes': _writes.toList()..sort(),

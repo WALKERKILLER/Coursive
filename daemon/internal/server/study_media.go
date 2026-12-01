@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 )
@@ -27,6 +28,17 @@ var studyMediaTasks = struct {
 	jobs map[string]*studyMediaTask
 }{jobs: map[string]*studyMediaTask{}}
 
+func studyMediaOwner(r *http.Request) string {
+	id := r.PathValue("id")
+	if strings.HasPrefix(r.URL.Path, "/api/lectures/") {
+		return "lec:" + id
+	}
+	if !strings.HasPrefix(id, "lec:") && !strings.HasPrefix(id, "nb:") {
+		return "nb:" + id
+	}
+	return id
+}
+
 func (s *Server) studyMedia(w http.ResponseWriter, r *http.Request) (any, error) {
 	var q struct {
 		ObjectID   string `json:"object_id"`
@@ -39,7 +51,7 @@ func (s *Server) studyMedia(w http.ResponseWriter, r *http.Request) (any, error)
 		studyMediaTasks.Lock()
 		defer studyMediaTasks.Unlock()
 		j := studyMediaTasks.jobs[r.PathValue("media")]
-		if j == nil || j.owner != s || j.lecture != r.PathValue("id") {
+		if j == nil || j.owner != s || j.lecture != studyMediaOwner(r) {
 			return nil, apiError{404, "片段任务不存在，请重试"}
 		}
 		if r.Method == "DELETE" {
@@ -77,7 +89,7 @@ func (s *Server) studyMedia(w http.ResponseWriter, r *http.Request) (any, error)
 		base = context.Background()
 	}
 	ctx, cancel := context.WithTimeout(base, 150*time.Second)
-	job := &studyMediaTask{owner: s, lecture: r.PathValue("id"), id: id, state: "running", message: "读取选定的短片段", cancel: cancel}
+	job := &studyMediaTask{owner: s, lecture: studyMediaOwner(r), id: id, state: "running", message: "读取选定的短片段", cancel: cancel}
 	studyMediaTasks.jobs[id] = job
 	go func() {
 		defer cancel()
@@ -152,7 +164,7 @@ func (s *Server) studyMedia(w http.ResponseWriter, r *http.Request) (any, error)
 }
 
 func (s *Server) studyMediaFile(w http.ResponseWriter, r *http.Request) {
-	f, e := s.Lib.StudyVideoSource(r.Context(), r.PathValue("id"), r.PathValue("object"))
+	f, e := s.Lib.StudyVideoSource(r.Context(), studyMediaOwner(r), r.PathValue("object"))
 	if e != nil {
 		http.Error(w, "视频文件不可用", 404)
 		return

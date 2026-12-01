@@ -486,16 +486,16 @@ class UpcomingSchedule extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final store = context.watch<ScheduleStore>();
-    final items = store.upcoming().take(4).toList();
+    final items = store.upcoming().take(2).toList();
     if (items.isEmpty) return const SizedBox.shrink();
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     final course = context.read<AppState>();
     return LayoutBuilder(builder: (context, c) {
-      final cols = (c.maxWidth / 260).floor().clamp(1, 4);
+      final cols = (c.maxWidth / 260).floor().clamp(1, 2);
       final w = (c.maxWidth - Space.md * (cols - 1)) / cols;
       return Wrap(spacing: Space.md, runSpacing: Space.md, children: [
-        for (final it in items.take(cols * (cols == 1 ? 3 : 1)))
+        for (final it in items)
           SizedBox(
             width: w,
             child: Material(

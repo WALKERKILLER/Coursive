@@ -183,6 +183,8 @@ class DaemonService extends ChangeNotifier {
     ], env: {
       'COURSIVE_TOKEN': token,
       if (ws.device.isNotEmpty) 'COURSIVE_DEVICE': ws.device,
+      if (const int.fromEnvironment('COURSIVE_OPENAI_USB_PORT') > 0)
+        'COURSIVE_OPENAI_USB_PORT': const String.fromEnvironment('COURSIVE_OPENAI_USB_PORT'),
     });
     await _launch(exe, args, env);
   }

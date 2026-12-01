@@ -27,7 +27,7 @@ extension _StudyModules on StudyCanvasState {
             card.id: card.page,
       },
       'include_video': ids.contains('lecture'),
-      'video_ms': widget.ctl.position.value.inMilliseconds,
+      'video_ms': widget._player?.position.value.inMilliseconds ?? 0,
       'object_video_ms': {
         for (final id in ids)
           if (_localVideoTimes.containsKey(id)) id: _localVideoTimes[id],
@@ -122,10 +122,15 @@ extension _StudyModules on StudyCanvasState {
         _paperColor = _paperColors.containsKey(data['paper_color'])
             ? data['paper_color'] as int
             : 0xffffffff;
-        _dockSmall = data['pens_small'] == true;
+
+        if (!_hasLocalDock) {
+          _dockSmall = data['pens_small'] == true;
+          _penPlacement = StudyDockPlacement.parse(data['pens'], _penPlacement);
+          _aiPlacement = StudyDockPlacement.parse(data['ai'], _aiPlacement);
+        }
         _angleSnapping = data['angle_snapping'] != false;
-        _penPlacement = StudyDockPlacement.parse(data['pens'], _penPlacement);
-        _aiPlacement = StudyDockPlacement.parse(data['ai'], _aiPlacement);
+
+
       });
     } catch (_) {
       /* Layout preferences are independent of the course document. */
@@ -133,15 +138,13 @@ extension _StudyModules on StudyCanvasState {
   }
 
   Future<void> _saveLayout() async {
+    _scheduleViewport();
     final p = await SharedPreferences.getInstance();
     await p.setString(
       'study.notein-layout.v2',
       jsonEncode({
         'paper': _paperStyle,
         'paper_color': _paperColor,
-        'pens': _penPlacement.json(),
-        'ai': _aiPlacement.json(),
-        'pens_small': _dockSmall,
         'angle_snapping': _angleSnapping,
       }),
     );
@@ -357,8 +360,8 @@ class _ConversationBodyState extends State<_ConversationBody> {
 
   Future<void> load() async {
     try {
-      final value = await owner.widget.api.studyConversation(
-        owner.widget.ctl.lectureId,
+      final value = await owner.widget.api.canvasConversation(
+        owner.widget.host.id,
         widget.card.conversationId,
       );
       if (!mounted) return;
@@ -398,6 +401,7 @@ class _ConversationBodyState extends State<_ConversationBody> {
         if (!mounted) return;
         if (initial['send'] is String) {
           data!['allow_images'] = initial['allow_images'] == true;
+          if (owner.widget.initialIntent == initial['send'] && owner.widget.packIds.isNotEmpty) data!['context_scope'] = 'course';
           input.text = initial['send'] as String;
           await start(task: initial['task'] as String?);
         } else if (initial['pick'] == true) {
@@ -431,8 +435,8 @@ class _ConversationBodyState extends State<_ConversationBody> {
     saving = saving.catchError((_) {}).then((_) async {
       snapshot['revision'] = data!['revision'];
       try {
-        final out = await owner.widget.api.saveStudyConversation(
-          owner.widget.ctl.lectureId,
+        final out = await owner.widget.api.saveCanvasConversation(
+          owner.widget.host.id,
           widget.card.conversationId,
           snapshot,
         );
@@ -462,7 +466,7 @@ class _ConversationBodyState extends State<_ConversationBody> {
     try {
       final attachment = await snapshot.upload(
         owner.widget.api,
-        owner.widget.ctl.lectureId,
+        owner.widget.host.id,
       );
       if (!mounted) return;
       pendingSnapshots.remove(snapshot);
@@ -559,8 +563,8 @@ class _ConversationBodyState extends State<_ConversationBody> {
         visualFingerprints.removeWhere((id, _) => !visuals.containsKey(id));
         if (!await save() || !mounted) return true;
       }
-      final out = await owner.widget.api.studyContext(
-        owner.widget.ctl.lectureId,
+      final out = await owner.widget.api.canvasContext(
+        owner.widget.host.id,
         q,
       );
       if (mounted)
@@ -847,7 +851,7 @@ class _ConversationBodyState extends State<_ConversationBody> {
           ? '「${passage.quote}」\n$question'
           : question;
       final out = await owner.widget.api.startCanvasRun({
-        'lecture_id': owner.widget.ctl.lectureId,
+        if (owner.widget.standalone) 'canvas_id': owner.widget.host.id else 'lecture_id': owner.widget.ctl.lectureId,
         'conversation_id': widget.card.conversationId,
         'task': ?task,
         'turn_id': turn['id'],
@@ -1307,7 +1311,7 @@ class _ConversationBodyState extends State<_ConversationBody> {
       'objects': selected.take(12).toList(),
       'selection': {},
       'include_video': selected.contains('lecture'),
-      'video_ms': owner.widget.ctl.position.value.inMilliseconds,
+      'video_ms': owner.widget._player?.position.value.inMilliseconds ?? 0,
       'object_video_ms': {
         for (final id in selected)
           if (owner._localVideoTimes.containsKey(id))

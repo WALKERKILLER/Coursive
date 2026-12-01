@@ -4,17 +4,24 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"io"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
+	"time"
 )
 
 // Notebook identifies an independently opened vector canvas. CourseID is optional.
 type Notebook struct {
-	ID       string `json:"id"`
-	Title    string `json:"title"`
-	CourseID string `json:"course_id"`
+	SchemaVersion int      `json:"schema_version,omitempty"`
+	PackIDs       []string `json:"pack_ids"`
+	Pinned        bool     `json:"pinned"`
+	CreatedAt     int64    `json:"created_at,omitempty"`
+	UpdatedAt     int64    `json:"updated_at,omitempty"`
+	LastOpenedAt  int64    `json:"last_opened_at,omitempty"`
+	ID            string   `json:"id"`
+	Title         string   `json:"title"`
+	CourseID      string   `json:"course_id"`
 }
 
 var notebookID = regexp.MustCompile("^[0-9a-f]{32}$")
@@ -28,32 +35,39 @@ func readNotebook(root *os.Root, id string) (Notebook, error) {
 	if err := checkedStudyDir(root, dir, false); err != nil {
 		return n, err
 	}
-	f, err := root.OpenFile(dir+"/notebook.json", os.O_RDONLY, 0)
-	if err != nil {
-		return n, err
-	}
-	defer f.Close()
-	if err = json.NewDecoder(io.LimitReader(f, 8192)).Decode(&n); err != nil {
+	if err := readCanvasJSON(root, dir+"/notebook.json", &n); err != nil {
 		return n, err
 	}
 	if n.ID != id {
+		return n, ErrStudyInvalid
+	}
+	if n.PackIDs == nil {
+		n.PackIDs = []string{}
+		if n.CourseID != "" {
+			n.PackIDs = append(n.PackIDs, n.CourseID)
+		}
+	}
+	if !validPackIDs(n.PackIDs) {
 		return n, ErrStudyInvalid
 	}
 	return n, nil
 }
 
 func (l *Library) CreateNotebook(ctx context.Context, title, courseID string) (Notebook, error) {
-	l.studyMu.Lock()
-	defer l.studyMu.Unlock()
-	title = strings.TrimSpace(title)
-	n := Notebook{ID: studyID(), Title: title, CourseID: courseID}
-	if title == "" || len(title) > 512 {
+	packs := []string{}
+	if courseID != "" {
+		packs = append(packs, courseID)
+	}
+	return l.createNotebook(ctx, title, packs, nil)
+}
+func (l *Library) createNotebook(ctx context.Context, title string, packs, files []string) (Notebook, error) {
+	now := time.Now().Unix()
+	n := Notebook{SchemaVersion: 2, ID: studyID(), Title: strings.TrimSpace(title), CreatedAt: now, UpdatedAt: now, LastOpenedAt: now}
+	if n.Title == "" || len(n.Title) > 512 {
 		return n, ErrStudyInvalid
 	}
-	if courseID != "" {
-		if _, err := l.Store.Course(ctx, courseID); err != nil {
-			return n, err
-		}
+	if err := l.setCanvasPacks(ctx, &n, packs); err != nil {
+		return n, err
 	}
 	r, err := os.OpenRoot(l.Root)
 	if err != nil {
@@ -61,24 +75,49 @@ func (l *Library) CreateNotebook(ctx context.Context, title, courseID string) (N
 	}
 	defer r.Close()
 	dir := "notebooks/" + n.ID
-	if err = checkedStudyDir(r, dir, true); err != nil {
+	stage := "notebooks/.create-" + n.ID
+	if err = checkedStudyDir(r, stage, true); err != nil {
+		return n, err
+	}
+	defer r.RemoveAll(stage)
+	cards, err := l.prepareCanvasFiles(ctx, r, stage, packs, files)
+	if err != nil {
 		return n, err
 	}
 	d := emptyStudy()
-	d.Objects = []StudyObject{}
+	d.Objects = cards
 	d.Camera.Z = 1
+	if err = validateStudy(d, r, stage, true); err != nil {
+		return n, err
+	}
+	relocateCanvasAssets(d.Objects, stage, dir)
 	b, err := json.Marshal(d)
 	if err != nil {
 		return n, err
 	}
-	if err = writeStudyBytes(r, dir+"/study-canvas.json", b); err != nil {
+	if err = writeStudyBytes(r, stage+"/study-canvas.json", b); err != nil {
 		return n, err
 	}
 	meta, err := json.Marshal(n)
 	if err != nil {
 		return n, err
 	}
-	return n, writeStudyBytes(r, dir+"/notebook.json", meta)
+	if err = writeStudyBytes(r, stage+"/notebook.json", meta); err != nil {
+		return n, err
+	}
+	l.studyMu.Lock()
+	defer l.studyMu.Unlock()
+	if _, err = r.Lstat(dir); !errors.Is(err, os.ErrNotExist) {
+		if err == nil {
+			err = ErrStudyConflict
+		}
+		return n, err
+	}
+	if err = r.Rename(stage, dir); err != nil {
+		return n, err
+	}
+	l.refreshCanvasIndex(ctx, CanvasHandle{CanonicalID: "nb:" + n.ID, Kind: "notebook", Root: r, Dir: dir, PackIDs: n.PackIDs, meta: n}, &d)
+	return n, nil
 }
 
 func (l *Library) Notebooks(courseID string) ([]Notebook, error) {
@@ -88,6 +127,16 @@ func (l *Library) Notebooks(courseID string) ([]Notebook, error) {
 		return nil, err
 	}
 	defer r.Close()
+	st, err := r.Lstat("notebooks")
+	if errors.Is(err, os.ErrNotExist) {
+		return out, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if !st.IsDir() {
+		return nil, ErrStudyInvalid
+	}
 	f, err := r.Open("notebooks")
 	if errors.Is(err, os.ErrNotExist) {
 		return out, nil
@@ -111,7 +160,7 @@ func (l *Library) Notebooks(courseID string) ([]Notebook, error) {
 		if e != nil {
 			return nil, e
 		}
-		if courseID == "" || courseID == n.CourseID {
+		if courseID == "" || slices.Contains(n.PackIDs, courseID) {
 			out = append(out, n)
 		}
 	}
@@ -119,30 +168,5 @@ func (l *Library) Notebooks(courseID string) ([]Notebook, error) {
 }
 
 func (l *Library) NotebookCanvas(ctx context.Context, id string, next *StudyDocument) (StudyDocument, error) {
-	l.studyMu.Lock()
-	defer l.studyMu.Unlock()
-	r, dir, e := l.notebookRoot(id)
-	if e != nil {
-		return StudyDocument{}, e
-	}
-	defer r.Close()
-	if _, e = r.Lstat(dir + "/study-canvas.json"); e != nil {
-		return StudyDocument{}, e
-	}
-	if next == nil {
-		return readStudy(r, dir+"/study-canvas.json")
-	}
-	return l.saveStudy(ctx, r, dir, "", *next)
-}
-
-func (l *Library) notebookRoot(id string) (*os.Root, string, error) {
-	r, e := os.OpenRoot(l.Root)
-	if e != nil {
-		return nil, "", e
-	}
-	if _, e = readNotebook(r, id); e != nil {
-		r.Close()
-		return nil, "", e
-	}
-	return r, "notebooks/" + id, nil
+	return l.CanvasDocument(ctx, "nb:"+id, next)
 }
