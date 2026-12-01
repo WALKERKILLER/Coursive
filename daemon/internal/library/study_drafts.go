@@ -122,14 +122,11 @@ func pendingDrafts(h CanvasHandle) ([]CanvasDraft, error) {
 func (l *Library) ListDrafts(ctx context.Context, canvas string) ([]CanvasDraft, error) {
 	l.studyMu.Lock()
 	defer l.studyMu.Unlock()
-	h, err := l.resolveCanvas(ctx, canvas)
+	h, err := l.openCanvasLocked(ctx, canvas)
 	if err != nil {
 		return nil, err
 	}
 	defer h.Root.Close()
-	if err = recoverCanvasTransaction(h); err != nil {
-		return nil, err
-	}
 	return pendingDrafts(h)
 }
 
@@ -189,14 +186,11 @@ func validateDraft(d CanvasDraft) error {
 func (l *Library) CreateDraft(ctx context.Context, canvas string, d CanvasDraft) (CanvasDraft, error) {
 	l.studyMu.Lock()
 	defer l.studyMu.Unlock()
-	h, err := l.resolveCanvas(ctx, canvas)
+	h, err := l.openCanvasLocked(ctx, canvas)
 	if err != nil {
 		return CanvasDraft{}, err
 	}
 	defer h.Root.Close()
-	if err = recoverCanvasTransaction(h); err != nil {
-		return CanvasDraft{}, err
-	}
 	doc, err := readStudy(h.Root, h.Dir+"/study-canvas.json")
 	if err != nil {
 		return CanvasDraft{}, err
@@ -294,14 +288,11 @@ func (d *CanvasDraft) updateStatus() {
 func (l *Library) RejectDraft(ctx context.Context, canvas, id string, ids []string) (CanvasDraft, error) {
 	l.studyMu.Lock()
 	defer l.studyMu.Unlock()
-	h, err := l.resolveCanvas(ctx, canvas)
+	h, err := l.openCanvasLocked(ctx, canvas)
 	if err != nil {
 		return CanvasDraft{}, err
 	}
 	defer h.Root.Close()
-	if err = recoverCanvasTransaction(h); err != nil {
-		return CanvasDraft{}, err
-	}
 	d, err := readDraft(h, id)
 	if err != nil {
 		return d, err

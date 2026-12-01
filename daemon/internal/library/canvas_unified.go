@@ -134,17 +134,29 @@ func (l *Library) resolveCanvas(ctx context.Context, id string) (CanvasHandle, e
 	return CanvasHandle{CanonicalID: "nb:" + raw, Kind: "notebook", Root: root, Dir: "notebooks/" + raw, PackIDs: n.PackIDs, meta: n}, nil
 }
 
+// openCanvasLocked finishes an interrupted document/sidecar publication before
+// the caller reads or mutates their state. The caller holds studyMu throughout
+// the operation and closes Root. File-only lookups use resolveCanvas.
+func (l *Library) openCanvasLocked(ctx context.Context, id string) (CanvasHandle, error) {
+	h, err := l.resolveCanvas(ctx, id)
+	if err != nil {
+		return CanvasHandle{}, err
+	}
+	if err := recoverCanvasTransaction(h); err != nil {
+		h.Root.Close()
+		return CanvasHandle{}, err
+	}
+	return h, nil
+}
+
 func (l *Library) CanvasDocument(ctx context.Context, id string, next *StudyDocument) (StudyDocument, error) {
 	l.studyMu.Lock()
 	defer l.studyMu.Unlock()
-	h, err := l.resolveCanvas(ctx, id)
+	h, err := l.openCanvasLocked(ctx, id)
 	if err != nil {
 		return StudyDocument{}, err
 	}
 	defer h.Root.Close()
-	if err = recoverCanvasTransaction(h); err != nil {
-		return StudyDocument{}, err
-	}
 	rel := h.Dir + "/study-canvas.json"
 	if next == nil {
 		return readStudy(h.Root, rel)
@@ -317,7 +329,7 @@ func (l *Library) listCanvases(ctx context.Context, pack, q string, limit int) (
 	}
 	out := []CanvasSummary{}
 	add := func(id string) error {
-		h, err := l.resolveCanvas(ctx, id)
+		h, err := l.openCanvasLocked(ctx, id)
 		if err != nil {
 			return err
 		}
@@ -398,7 +410,7 @@ func (l *Library) listCanvases(ctx context.Context, pack, q string, limit int) (
 func (l *Library) PatchCanvas(ctx context.Context, id string, patch CanvasPatch) (CanvasSummary, error) {
 	l.studyMu.Lock()
 	defer l.studyMu.Unlock()
-	h, err := l.resolveCanvas(ctx, id)
+	h, err := l.openCanvasLocked(ctx, id)
 	if err != nil {
 		return CanvasSummary{}, err
 	}
@@ -461,7 +473,9 @@ func (l *Library) CreateCanvas(ctx context.Context, title string, packs []string
 		if err != nil {
 			return CanvasSummary{}, err
 		}
-		h, err := l.resolveCanvas(ctx, "nb:"+n.ID)
+		l.studyMu.Lock()
+		defer l.studyMu.Unlock()
+		h, err := l.openCanvasLocked(ctx, "nb:"+n.ID)
 		if err != nil {
 			return CanvasSummary{}, err
 		}

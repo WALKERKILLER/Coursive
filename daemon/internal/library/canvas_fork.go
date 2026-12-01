@@ -57,16 +57,13 @@ func (l *Library) ForkCard(ctx context.Context, id string, q ForkRequest) (out F
 	// Asset copying can take seconds. Only serialize the short publication step.
 	l.studyMu.Lock()
 	defer l.studyMu.Unlock()
-	current, err := l.resolveCanvas(ctx, dst.CanonicalID)
+	current, err := l.openCanvasLocked(ctx, dst.CanonicalID)
 	if err != nil {
 		return out, err
 	}
 	defer current.Root.Close()
 	if current.Dir != dst.Dir {
 		return out, ErrStudyConflict
-	}
-	if err = recoverCanvasTransaction(current); err != nil {
-		return out, err
 	}
 	latest, err := readStudy(current.Root, current.Dir+"/study-canvas.json")
 	if err != nil {
@@ -356,7 +353,7 @@ func (p preparedFork) addTo(d *StudyDocument, commit string) {
 }
 
 func (l *Library) forkDraftCard(ctx context.Context, h CanvasHandle, d *StudyDocument, mem *StudyMemory, op DraftOperation, commit string) (*StudyMemory, func(), error) {
-	src, err := l.resolveCanvas(ctx, op.Fork.SourceCanvasID)
+	src, err := l.openCanvasLocked(ctx, op.Fork.SourceCanvasID)
 	if err != nil {
 		return mem, nil, err
 	}

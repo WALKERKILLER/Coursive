@@ -107,7 +107,7 @@ func (l *Library) attachCanvasFiles(ctx context.Context, canvas, title string, p
 	}
 	l.studyMu.Lock()
 	defer l.studyMu.Unlock()
-	current, err := l.resolveCanvas(ctx, h.CanonicalID)
+	current, err := l.openCanvasLocked(ctx, h.CanonicalID)
 	if err != nil {
 		return empty, err
 	}

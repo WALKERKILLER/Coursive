@@ -56,14 +56,11 @@ func (l *Library) CanvasCardNote(ctx context.Context, canvas, card string, edit 
 	}
 	l.studyMu.Lock()
 	defer l.studyMu.Unlock()
-	h, err := l.resolveCanvas(ctx, canvas)
+	h, err := l.openCanvasLocked(ctx, canvas)
 	if err != nil {
 		return store.Note{}, err
 	}
 	defer h.Root.Close()
-	if err = recoverCanvasTransaction(h); err != nil {
-		return store.Note{}, err
-	}
 	d, err := readStudy(h.Root, h.Dir+"/study-canvas.json")
 	if err != nil {
 		return store.Note{}, err

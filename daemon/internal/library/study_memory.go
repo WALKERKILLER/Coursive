@@ -193,14 +193,11 @@ func (l *Library) CanvasMemory(ctx context.Context, id string, next *StudyMemory
 	l.studyMu.Lock()
 	defer l.studyMu.Unlock()
 	var empty StudyMemory
-	h, err := l.resolveCanvas(ctx, id)
+	h, err := l.openCanvasLocked(ctx, id)
 	if err != nil {
 		return empty, err
 	}
 	defer h.Root.Close()
-	if err = recoverCanvasTransaction(h); err != nil {
-		return empty, err
-	}
 	d, err := readStudy(h.Root, h.Dir+"/study-canvas.json")
 	if err != nil {
 		return empty, err

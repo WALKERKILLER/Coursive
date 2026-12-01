@@ -53,6 +53,7 @@ flowchart LR
 | P0-4 视频 | [视频组件测试](../app/test/study_video_hold_test.dart)复现首屏自动初始化播放器覆盖封面、导入视频绕过卡片路由。独立视频组件在打开时由画布刷新已保存引用。课次卡保存和播放跨包视频使用相同归属校验，解除挂载后流接口返回 404。 |
 | P0-5 匿名资料库 | [公开接口回归](../daemon/internal/server/canvas_library_fixture_test.go)使用[合成资料](../daemon/internal/server/testdata/canvas-library/library.json)覆盖分片笔记本列出、打开、保存、旧路由重开、草稿、记忆、合并检索、封面、视频 Range、改名置顶和删除。校验删除后保留源笔记与视频；通过带认证的本地 HTTP 服务实际解码 5 帧 H.264。Go 格式、vet 和 race 通过（22 个有测试的包），Node 167 项、Flutter 443 项和 6 项仓库门禁通过，Flutter 分析仅有 info。 |
 | P0-1 页面级退出 | [导航回归](../app/test/canvas_start_test.dart)经首页新建入口复现 4 个失败用例。加载中和读取失败均可直接返回；网络挂起时页面先退出，清理失败在列表提示；冲突时可继续编辑或明确放弃，笔记本和本机恢复草稿都保留。两种画布宿主共用保存失败确认。Go 格式、vet 和 race 通过，Node 167 项、Flutter 447 项通过，Flutter 分析仅有 393 项 info。 |
+| A 中断事务恢复 | [中断夹具](../daemon/internal/library/study_drafts_test.go)模拟文档已换新、侧车尚未更新。修复前首页列表与置顶响应都把已接受草稿计为待审。六种首次访问入口独立恢复同一状态；历史中只留下一个提交，随后撤回仍保留人类笔迹。复用调用方已持有的画布锁；慢速素材准备完成后在发布前复核。Go 格式、vet、全量 race 通过，六入口定向 race 连跑三次通过。 |
 
 ## 交付顺序
 

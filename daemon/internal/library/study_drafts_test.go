@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -175,21 +176,54 @@ func TestRecoverAcceptedDraftAfterDocumentRename(t *testing.T) {
 	defer h.Root.Close()
 	tx := canvasTransaction{Before: doc.BaseHash, After: current.BaseHash, Commit: *committed.Commit, Draft: committed.Draft}
 	raw, _ := json.Marshal(tx)
-	if err = writeStudyBytes(h.Root, h.Dir+"/"+canvasWAL, raw); err != nil {
-		t.Fatal(err)
-	}
-	if err = h.Root.Remove(h.Dir + "/study-commits/" + tx.Commit.ID + ".json"); err != nil {
-		t.Fatal(err)
-	}
-	if err = writeDraft(h, draft); err != nil {
-		t.Fatal(err)
-	}
-	history, err := l.ListCommits(ctx, id)
-	if err != nil || len(history) != 1 {
-		t.Fatal(history, err)
-	}
-	if pending, err := l.ListDrafts(ctx, id); err != nil || len(pending) != 0 {
-		t.Fatal(pending, err)
+	for _, first := range []string{"list", "patch", "document", "drafts", "memory", "history"} {
+		t.Run(first, func(t *testing.T) {
+			if err := writeStudyBytes(h.Root, h.Dir+"/"+canvasWAL, raw); err != nil {
+				t.Fatal(err)
+			}
+			if err := h.Root.Remove(h.Dir + "/study-commits/" + tx.Commit.ID + ".json"); err != nil {
+				t.Fatal(err)
+			}
+			if err := writeDraft(h, draft); err != nil {
+				t.Fatal(err)
+			}
+			switch first {
+			case "list":
+				list, err := l.ListCanvases(ctx, "", "recovery", 0)
+				if err != nil || len(list) != 1 || list[0].PendingDrafts != 0 {
+					t.Errorf("list after restart: %+v, %v", list, err)
+				}
+			case "patch":
+				pinned := true
+				summary, err := l.PatchCanvas(ctx, id, CanvasPatch{Pinned: &pinned})
+				if err != nil || !summary.Pinned || summary.PendingDrafts != 0 {
+					t.Errorf("patch after restart: %+v, %v", summary, err)
+				}
+			case "document":
+				if _, err := l.CanvasDocument(ctx, id, nil); err != nil {
+					t.Fatal(err)
+				}
+			case "drafts":
+				if pending, err := l.ListDrafts(ctx, id); err != nil || len(pending) != 0 {
+					t.Fatal(pending, err)
+				}
+			case "memory":
+				if _, err := l.CanvasMemory(ctx, id, nil, "", nil); err != nil {
+					t.Fatal(err)
+				}
+			case "history":
+				if _, err := l.ListCommits(ctx, id); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if _, err := h.Root.Lstat(h.Dir + "/" + canvasWAL); !errors.Is(err, os.ErrNotExist) {
+				t.Errorf("journal after first access: %v", err)
+			}
+			history, err := l.ListCommits(ctx, id)
+			if err != nil || len(history) != 1 || history[0].ID != tx.Commit.ID {
+				t.Fatal(history, err)
+			}
+		})
 	}
 	current.Strokes = []StudyStroke{{ID: "pen", Layer: "main", Anchor: "a", Tool: "pen", Color: 10, Width: 1, Points: [][3]float64{{49, 39, .5}}}}
 	current, err = l.CanvasDocument(ctx, id, &current)

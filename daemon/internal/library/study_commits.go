@@ -182,6 +182,7 @@ func (l *Library) publishCanvasTransaction(ctx context.Context, h CanvasHandle, 
 	saved, saveErr := l.saveStudy(ctx, h, d)
 	err = recoverCanvasTransaction(h)
 	if saveErr != nil || err != nil {
+		l.canvasIndexDirty = true
 		return 0, errors.Join(saveErr, err)
 	}
 	if tx.Memory != nil {
@@ -193,14 +194,11 @@ func (l *Library) publishCanvasTransaction(ctx context.Context, h CanvasHandle, 
 func (l *Library) ListCommits(ctx context.Context, id string) ([]CanvasCommit, error) {
 	l.studyMu.Lock()
 	defer l.studyMu.Unlock()
-	h, err := l.resolveCanvas(ctx, id)
+	h, err := l.openCanvasLocked(ctx, id)
 	if err != nil {
 		return nil, err
 	}
 	defer h.Root.Close()
-	if err = recoverCanvasTransaction(h); err != nil {
-		return nil, err
-	}
 	result := []CanvasCommit{}
 	dir := h.Dir + "/study-commits"
 	if err = checkedStudyDir(h.Root, dir, false); errors.Is(err, os.ErrNotExist) {
@@ -258,14 +256,11 @@ func (l *Library) ApplyDraft(ctx context.Context, canvas, id string, ids []strin
 	var result DraftResult
 	l.studyMu.Lock()
 	defer l.studyMu.Unlock()
-	h, err := l.resolveCanvas(ctx, canvas)
+	h, err := l.openCanvasLocked(ctx, canvas)
 	if err != nil {
 		return result, err
 	}
 	defer h.Root.Close()
-	if err = recoverCanvasTransaction(h); err != nil {
-		return result, err
-	}
 	draft, err := readDraft(h, id)
 	if err != nil {
 		return result, err
@@ -412,14 +407,11 @@ func (l *Library) RevertCommit(ctx context.Context, canvas, id string) (DraftRes
 	var result DraftResult
 	l.studyMu.Lock()
 	defer l.studyMu.Unlock()
-	h, err := l.resolveCanvas(ctx, canvas)
+	h, err := l.openCanvasLocked(ctx, canvas)
 	if err != nil {
 		return result, err
 	}
 	defer h.Root.Close()
-	if err = recoverCanvasTransaction(h); err != nil {
-		return result, err
-	}
 	c, err := readCommit(h, id)
 	if err != nil {
 		return result, err
