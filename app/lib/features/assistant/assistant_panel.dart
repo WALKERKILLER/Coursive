@@ -177,7 +177,7 @@ class _AssistantPanelState extends State<AssistantPanel> {
   void _send() {
     final a = context.read<AssistantController>();
     final t = _input.text;
-    if (t.trim().isEmpty || a.busy) return;
+    if (t.trim().isEmpty || a.busy || a.loadingSession) return;
     _input.clear();
     a.send(t);
     _toBottom();
@@ -278,7 +278,7 @@ class _AssistantPanelState extends State<AssistantPanel> {
   Widget _header(BuildContext context, AssistantController a) {
     final tt = Theme.of(context).textTheme;
     final cs = Theme.of(context).colorScheme;
-    final course = a.course ?? a.pendingCourse;
+    final course = a.course;
     return Padding(
       padding: const EdgeInsets.fromLTRB(Space.sm, Space.sm, Space.sm, Space.xs),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -502,7 +502,7 @@ class _AssistantPanelState extends State<AssistantPanel> {
     final tt = Theme.of(context).textTheme;
     final screen = context.watch<ScreenContext>().value;
     final inPlayer = context.watch<PlayerHub>().value != null;
-    final course = a.pendingCourse ?? a.course;
+    final course = a.course;
     final suggestions = [
       if (inPlayer) ...[l10n.suggestSummarizeLecture, l10n.suggestReviewNotes],
       if (!inPlayer && course != null) ...[l10n.suggestCourseRecent, l10n.suggestUnwatched, l10n.suggestQuizCourse],
@@ -598,7 +598,7 @@ class _AssistantPanelState extends State<AssistantPanel> {
                 _focus.requestFocus();
               },
               onPrompt: (p) {
-                if (a.busy) return;
+                if (a.busy || a.loadingSession) return;
                 a.send(p);
                 _toBottom();
               },
@@ -638,7 +638,7 @@ class _AssistantPanelState extends State<AssistantPanel> {
                     : IconButton.filled(
                         key: const ValueKey('send'),
                         tooltip: l10n.chatSend,
-                        onPressed: _input.text.trim().isEmpty ? null : _send,
+                        onPressed: a.loadingSession || _input.text.trim().isEmpty ? null : _send,
                         icon: const Icon(Icons.arrow_upward_rounded),
                       ),
               ),
@@ -752,56 +752,6 @@ void _setApproval(BuildContext context, AssistantController a, String mode) {
   a.setApproval(mode).catchError((Object _) {
     if (context.mounted) showSnack(context, l10n.approvalFailed);
   });
-}
-
-/// Switches the assistant between the bot and the session list. Both names
-/// show in full where they fit; on a narrower panel (a long bot name, large
-/// text) the segments become icons with tooltips rather than cutting the
-/// name off.
-class AssistantViewSwitch extends StatelessWidget {
-  const AssistantViewSwitch({super.key, required this.botName, required this.view, required this.onChanged});
-  final String botName;
-
-  /// 'bot' or 'sessions'.
-  final String view;
-  final ValueChanged<String>? onChanged;
-
-  /// Horizontal padding and borders of the two compact segments.
-  static const _chrome = 2 * 2 * Space.lg + 3;
-
-  @override
-  Widget build(BuildContext context) {
-    final style = Theme.of(context).textTheme.labelLarge;
-    final scaler = MediaQuery.textScalerOf(context);
-    double width(String t) {
-      final p = TextPainter(text: TextSpan(text: t, style: style), textDirection: Directionality.of(context), textScaler: scaler, maxLines: 1)..layout();
-      final w = p.width;
-      p.dispose();
-      return w;
-    }
-
-    return LayoutBuilder(builder: (context, box) {
-      final labels = box.maxWidth >= width(botName) + width(l10n.chatSessions) + _chrome;
-      return Align(
-        alignment: AlignmentDirectional.centerStart,
-        child: SegmentedButton<String>(
-          showSelectedIcon: false,
-          style: const ButtonStyle(visualDensity: VisualDensity.compact, tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-          segments: labels
-              ? [
-                  ButtonSegment(value: 'bot', label: Text(botName, maxLines: 1, softWrap: false)),
-                  ButtonSegment(value: 'sessions', label: Text(l10n.chatSessions, maxLines: 1, softWrap: false)),
-                ]
-              : [
-                  ButtonSegment(value: 'bot', icon: const Icon(Icons.smart_toy_outlined), tooltip: botName),
-                  ButtonSegment(value: 'sessions', icon: const Icon(Icons.forum_outlined), tooltip: l10n.chatSessions),
-                ],
-          selected: {view},
-          onSelectionChanged: onChanged == null ? null : (v) => onChanged!(v.first),
-        ),
-      );
-    });
-  }
 }
 
 /// The composer's "+" menu: plugin actions for the chat, and the way to

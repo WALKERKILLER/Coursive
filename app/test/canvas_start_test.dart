@@ -117,8 +117,6 @@ class _Agent extends AssistantController {
   @override
   bool get ready => true;
   @override
-  Future<void> showBot() async {}
-  @override
   Future<void> send(String text) async {
     tasks.add(text);
   }
@@ -349,14 +347,16 @@ void main() {
     await pump(t, const AppShell());
     await t.pump();
     expect(find.byType(AssistantPanel), findsOneWidget);
-    expect(find.byType(AssistantViewSwitch), findsNothing);
+    expect(find.byType(SegmentedButton<String>), findsNothing);
     expect(find.byTooltip(l10n.chatAllSessions), findsOneWidget);
     expect(find.byTooltip(l10n.chatNewSession), findsOneWidget);
     final element = t.element(find.byType(AppShell));
     final agent = element.read<AssistantController>();
     await t.tap(find.byTooltip(l10n.chatNewSession));
     await t.pump();
-    expect(agent.view, 'sessions');
+    expect(agent.sessionId, isNull);
+    expect(agent.course, isNull);
+    await agent.openCourseAgent('pack', 'Pack', fresh: true);
     element.read<UiPrefs>().update((p) => p.assistantDocked = false);
     await t.pump();
     await t.pump(const Duration(milliseconds: 500));
@@ -369,7 +369,7 @@ void main() {
     await t.pump();
     await t.pump(const Duration(milliseconds: 500));
     expect(element.read<UiPrefs>().assistantDocked, isTrue);
-    expect(agent.view, 'sessions');
+    expect(agent.course?.id, 'pack');
     expect(find.byType(AssistantPanel), findsOneWidget);
     await t.pumpWidget(const SizedBox());
   });
