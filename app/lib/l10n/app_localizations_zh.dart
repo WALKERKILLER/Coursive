@@ -6405,6 +6405,63 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get studyPaperWhite => '白色';
+
+  @override
+  String get studyPaperCream => '米色';
+
+  @override
+  String get studyPaperGreen => '浅绿';
+
+  @override
+  String get studyPaperGray => '浅灰';
+
+  @override
+  String get studyPagesAndMaterials => '页面与材料';
+
+  @override
+  String get studyInsertTextNote => '插入文字笔记';
+
+  @override
+  String get studyInsertFile => '插入图片、PDF 或文件';
+
+  @override
+  String get studyPaperBackground => '纸张背景';
+
+  @override
+  String get studyCanvasMenu => '画布菜单';
+
+  @override
+  String get studyCourseMaterials => '课程资料';
+
+  @override
+  String get studyAiChat => 'AI 对话';
+
+  @override
+  String get studyBrushSettings => '画笔与橡皮设置';
+
+  @override
+  String get studyManageLinks => '管理知识关联';
+
+  @override
+  String get studyExportCanvasCopy => '导出画布副本';
+
+  @override
+  String get studyPaperBlank => '空白';
+
+  @override
+  String get studyPaperRuled => '横线';
+
+  @override
+  String get studyPaperDots => '点阵';
+
+  @override
+  String get studyPaperGrid => '方格';
+
+  @override
+  String get studyPaperTint => '底色';
+
+  @override
   String get studyOpening => '正在打开画布';
 
   @override

@@ -83,7 +83,7 @@ extension _StudyPenPalette on StudyCanvasState {
     children: (vertical) => [
       if (!_dockSmall) ...[
         _action(
-          '画笔与橡皮设置',
+          l10n.studyBrushSettings,
           Icons.palette_outlined,
           () => _advancedPenSettings(eraser: _tool == StudyTool.eraser),
           compact: true,

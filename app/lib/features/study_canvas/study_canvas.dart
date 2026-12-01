@@ -45,6 +45,7 @@ import 'study_document.dart';
 import 'study_query.dart';
 import 'study_visual.dart';
 import 'study_canvas_video.dart';
+import 'study_canvas_top_bar.dart';
 import 'study_canvas_persistence.dart';
 import 'study_card_notes.dart';
 export 'study_canvas_persistence.dart' show CanvasHostAdapter;
@@ -2057,27 +2058,7 @@ class StudyCanvasState extends State<StudyCanvas>
     final d = document;
     final error = _loadError;
     if (d == null || error != null) {
-      return SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            BackButton(onPressed: widget.onBack),
-            Expanded(
-              child: Center(
-                child: error == null
-                    ? CircularProgressIndicator(semanticsLabel: l10n.studyOpening)
-                    : Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(l10n.studyOpenError(error.toString())),
-                          TextButton(onPressed: _load, child: Text(l10n.commonRetry)),
-                        ],
-                      ),
-              ),
-            ),
-          ],
-        ),
-      );
+      return StudyCanvasOpening(error: error, onBack: widget.onBack, onRetry: _load);
     }
     _enabledPlugins = _activePlugins();
     _hasCanvasTools = _canvasToolContributions(context).isNotEmpty;
@@ -2496,7 +2477,15 @@ class StudyCanvasState extends State<StudyCanvas>
                     _tool == StudyTool.region ||
                     (_wholeCardSelected && _drawingPointer == null)))
               _rotationHandle(),
-            _fixedTopBars(),
+            StudyCanvasTopBar(
+              width: _viewport.width,
+              barKey: _topBarKey,
+              toolsKey: _toolbarKey,
+              navigationKey: _moduleKey,
+              navigationActions: _navigationActions(),
+              toolbarActions: _toolbarActions(),
+              menu: _canvasMenu(),
+            ),
             _agentStage(),
             if (!widget.standalone) _reviewPanel(),
             if (!_selectionToolbarDocked) _selectionToolbar(),

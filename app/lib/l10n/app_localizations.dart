@@ -11116,6 +11116,120 @@ abstract class AppLocalizations {
   /// **'审校模型：{model}'**
   String reviewModel(String model);
 
+  /// No description provided for @studyPaperWhite.
+  ///
+  /// In zh, this message translates to:
+  /// **'白色'**
+  String get studyPaperWhite;
+
+  /// No description provided for @studyPaperCream.
+  ///
+  /// In zh, this message translates to:
+  /// **'米色'**
+  String get studyPaperCream;
+
+  /// No description provided for @studyPaperGreen.
+  ///
+  /// In zh, this message translates to:
+  /// **'浅绿'**
+  String get studyPaperGreen;
+
+  /// No description provided for @studyPaperGray.
+  ///
+  /// In zh, this message translates to:
+  /// **'浅灰'**
+  String get studyPaperGray;
+
+  /// No description provided for @studyPagesAndMaterials.
+  ///
+  /// In zh, this message translates to:
+  /// **'页面与材料'**
+  String get studyPagesAndMaterials;
+
+  /// No description provided for @studyInsertTextNote.
+  ///
+  /// In zh, this message translates to:
+  /// **'插入文字笔记'**
+  String get studyInsertTextNote;
+
+  /// No description provided for @studyInsertFile.
+  ///
+  /// In zh, this message translates to:
+  /// **'插入图片、PDF 或文件'**
+  String get studyInsertFile;
+
+  /// No description provided for @studyPaperBackground.
+  ///
+  /// In zh, this message translates to:
+  /// **'纸张背景'**
+  String get studyPaperBackground;
+
+  /// No description provided for @studyCanvasMenu.
+  ///
+  /// In zh, this message translates to:
+  /// **'画布菜单'**
+  String get studyCanvasMenu;
+
+  /// No description provided for @studyCourseMaterials.
+  ///
+  /// In zh, this message translates to:
+  /// **'课程资料'**
+  String get studyCourseMaterials;
+
+  /// No description provided for @studyAiChat.
+  ///
+  /// In zh, this message translates to:
+  /// **'AI 对话'**
+  String get studyAiChat;
+
+  /// No description provided for @studyBrushSettings.
+  ///
+  /// In zh, this message translates to:
+  /// **'画笔与橡皮设置'**
+  String get studyBrushSettings;
+
+  /// No description provided for @studyManageLinks.
+  ///
+  /// In zh, this message translates to:
+  /// **'管理知识关联'**
+  String get studyManageLinks;
+
+  /// No description provided for @studyExportCanvasCopy.
+  ///
+  /// In zh, this message translates to:
+  /// **'导出画布副本'**
+  String get studyExportCanvasCopy;
+
+  /// No description provided for @studyPaperBlank.
+  ///
+  /// In zh, this message translates to:
+  /// **'空白'**
+  String get studyPaperBlank;
+
+  /// No description provided for @studyPaperRuled.
+  ///
+  /// In zh, this message translates to:
+  /// **'横线'**
+  String get studyPaperRuled;
+
+  /// No description provided for @studyPaperDots.
+  ///
+  /// In zh, this message translates to:
+  /// **'点阵'**
+  String get studyPaperDots;
+
+  /// No description provided for @studyPaperGrid.
+  ///
+  /// In zh, this message translates to:
+  /// **'方格'**
+  String get studyPaperGrid;
+
+  /// No description provided for @studyPaperTint.
+  ///
+  /// In zh, this message translates to:
+  /// **'底色'**
+  String get studyPaperTint;
+
   /// No description provided for @studyOpening.
   ///
   /// In zh, this message translates to:
