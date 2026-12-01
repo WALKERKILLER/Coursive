@@ -2,6 +2,28 @@
 const BASE = process.env.COURSIVE_URL ?? "http://127.0.0.1:0";
 const TOKEN = process.env.COURSIVE_TOKEN ?? "";
 
+// Only the error envelope is common. Successful binary responses stay streamed.
+async function requireSuccess(response, fallback = `HTTP ${response.status}`) {
+	if (response.ok) return;
+	let message = fallback;
+	try {
+		const chunks = [];
+		let size = 0;
+		for await (const chunk of response.body) {
+			size += chunk.length;
+			if (size > 64 * 1024) break;
+			chunks.push(chunk);
+		}
+		if (size <= 64 * 1024) {
+			const error = JSON.parse(Buffer.concat(chunks).toString())?.error;
+			if (typeof error === "string" && error.length) message = error;
+		}
+	} catch {
+		// Proxies can return an empty, interrupted or non-JSON body.
+	}
+	throw Object.assign(new Error(message), { status: response.status });
+}
+
 export async function api(method, path, body) {
 	const res = await fetch(BASE + path, {
 		method,
@@ -9,6 +31,7 @@ export async function api(method, path, body) {
 		body: body === undefined ? undefined : JSON.stringify(body),
 		signal: AbortSignal.timeout(60_000),
 	});
+	await requireSuccess(res, `daemon ${method} ${path}: HTTP ${res.status}`);
 	const text = await res.text();
 	let data;
 	try {
@@ -16,7 +39,6 @@ export async function api(method, path, body) {
 	} catch {
 		data = text;
 	}
-	if (!res.ok) throw Object.assign(new Error(data?.error ?? `daemon ${method} ${path}: HTTP ${res.status}`), { status:res.status });
 	return data;
 }
 
@@ -25,13 +47,7 @@ export const get = (path) => api("GET", path);
 /** Fetch binary content (an image) from daemon. */
 export async function fetchBytes(path, { maxBytes = Infinity, signal } = {}) {
 	const res = await fetch(BASE + path, { headers: { Authorization: `Bearer ${TOKEN}` }, signal: AbortSignal.any([signal ?? new AbortController().signal, AbortSignal.timeout(60_000)]) });
-	if (!res.ok) {
-		let msg = `HTTP ${res.status}`;
-		try {
-			msg = (await res.json()).error ?? msg;
-		} catch {}
-		throw new Error(msg);
-	}
+	await requireSuccess(res);
 	const chunks = [];
 	let size = 0;
 	for await (const chunk of res.body) {
@@ -52,9 +68,8 @@ export async function importLocalVideo(course, name, bytes) {
 	const response = await fetch(`${BASE}/api/courses/${encodeURIComponent(course)}/local-videos?name=${encodeURIComponent(name)}`, {
 		method: 'POST', headers: {Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/octet-stream'}, body: bytes, signal: AbortSignal.timeout(600_000),
 	});
-	const result = await response.json();
-	if (!response.ok) throw new Error(result.error ?? `HTTP ${response.status}`);
-	return result;
+	await requireSuccess(response);
+	return response.json();
 }
 export const readStudyConversation = (lecture,id) => get(`${studyCanvasPath(lecture)}/conversations/${encodeURIComponent(id)}`);
 export const saveStudyConversation = (lecture,id,data) => api('PUT',`${studyCanvasPath(lecture)}/conversations/${encodeURIComponent(id)}`,data);
@@ -76,9 +91,8 @@ async function uploadAssetAt(base,name,bytes) {
 	const response = await fetch(`${BASE}${base}/assets?name=${encodeURIComponent(name)}`, {
 		method: 'POST', headers: { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/octet-stream' }, body: bytes, signal: AbortSignal.timeout(180_000),
 	});
-	const value = await response.json();
-	if (!response.ok) throw new Error(value.error ?? `HTTP ${response.status}`);
-	return value;
+	await requireSuccess(response);
+	return response.json();
 }
 export const transcriptReviewPath = (id) => `/api/lectures/${encodeURIComponent(id)}/transcript-review`;
 export const readTranscriptReview = (id) => get(transcriptReviewPath(id));
@@ -107,7 +121,8 @@ export async function uploadStudyAttachment(lecture,bytes,selection){
 async function uploadAttachmentAt(base,bytes,selection) {
  const form=new FormData();form.append('image',new Blob([bytes],{type:'image/png'}),'selection.png');form.append('selection',JSON.stringify(selection));
  const response=await fetch(`${BASE}${base}/attachments`,{method:'POST',headers:{Authorization:`Bearer ${TOKEN}`},body:form,signal:AbortSignal.timeout(60000)});
- const result=await response.json();if(!response.ok)throw new Error(result.error??`HTTP ${response.status}`);return result;
+ await requireSuccess(response);
+ return response.json();
 }
 
 // Human-created notebooks are independent of lecture workspaces.
@@ -118,9 +133,8 @@ export const saveNotebookCanvas = (id, document) => api('PUT', '/api/notebooks/'
 export const notebookPDFPage = (id, source, page) => get(`/api/notebooks/${encodeURIComponent(id)}/pdf-page?${new URLSearchParams({source, page:String(page)})}`);
 export async function importNotebookAsset(id, name, bytes, {paged = false} = {}) {
  const response = await fetch(`${BASE}/api/notebooks/${encodeURIComponent(id)}/assets?name=${encodeURIComponent(name)}${paged ? "&paged=1" : ""}`, {method:'POST',headers:{Authorization:`Bearer ${TOKEN}`,'Content-Type':'application/octet-stream'},body:bytes, signal:AbortSignal.timeout(180_000)});
- const result = await response.json();
- if (!response.ok) throw new Error(result.error ?? `HTTP ${response.status}`);
- return result;
+ await requireSuccess(response);
+ return response.json();
 }
 
 // Keep object metadata such as content_scale and position_locked when
@@ -166,7 +180,8 @@ export const listCanvasSidebarThreads = id => get(canvasPath(id)+'/conversations
 export const exportCanvasBundle = (id,withMedia=false) => fetchBytes(canvasPath(id)+'/bundle?media='+(withMedia?'1':'0'),{maxBytes:1024**3});
 export async function importCanvasBundle(bytes){
  const res=await fetch(BASE+'/api/canvases/import-bundle',{method:'POST',headers:{Authorization:'Bearer '+TOKEN,'Content-Type':'application/octet-stream'},body:bytes,signal:AbortSignal.timeout(600000)});
- const body=await res.json();if(!res.ok)throw Object.assign(Error(body.error??'Canvas import failed'),{status:res.status});return body;
+ await requireSuccess(res);
+ return res.json();
 }
 export const listCanvasDrafts = id => get(canvasPath(id)+'/drafts');
 export const createCanvasDraft = (id, draft, baseHash) =>
