@@ -43,6 +43,21 @@ for (const [, method, path] of host.matchAll(/^route\(\s*"(\w+)"\s*,\s*"([^"]+)"
 }
 
 const errors = [];
+// Both client suites execute each named operation against a loopback server.
+// Comparing with the registration table also detects a newly uncovered route.
+const canvasFixture = JSON.parse(await readFile(
+  join(root, 'daemon/internal/server/testdata/canvas-library/routes.json'), 'utf8',
+));
+const coveredCanvas = new Set(Object.values(canvasFixture.routes));
+const registeredCanvas = new Set(routes
+  .filter(r => r.path === '/api/canvases' || r.path.startsWith('/api/canvases/'))
+  .map(r => r.method + ' ' + r.path));
+for (const route of registeredCanvas) {
+  if (!coveredCanvas.has(route)) errors.push(`canvas route missing from client fixture: ${route}`);
+}
+for (const route of coveredCanvas) {
+  if (!registeredCanvas.has(route)) errors.push(`unregistered canvas route in client fixture: ${route}`);
+}
 const calls = new Set();
 for (const {code, path: file} of [...app, ...agent]) {
   // Skip computed paths: a literal prefix by itself is not a request.
@@ -94,6 +109,7 @@ if (process.argv.includes('--inventory')) {
   }
   console.log(JSON.stringify({
     coreSubscriptions,
+    canvasOperations: canvasFixture.routes,
     routes: routes.map(r => r.method + ' ' + r.path).sort(),
     directCalls: [...calls].sort(),
     goWire,

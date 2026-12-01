@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('../', import.meta.url));
 for (const args of [
   ['scripts/check-api-contracts.mjs'],
+  ['--test', 'agent/src/canvas-routes.test.mjs'],
   ['--experimental-vm-modules', 'scripts/check-agent-imports.mjs'],
 ]) {
   const result = spawnSync(process.execPath, args, { cwd: root, stdio: 'inherit' });
