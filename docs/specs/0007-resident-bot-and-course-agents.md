@@ -19,8 +19,10 @@ Every conversation has a kind, kept in `<agent data>/sessions-meta.json` (0600, 
 - `bot`: the historical default thread (Pi compaction on). `bot.json` holds its session id; `POST /bot/reset` starts a new thread and keeps memory.
 - `course`: bound to `course_id`. Opened from the course page (课程助手), the player (the lecture's course) or the panel's 会话 list. Its prompt names the course and defaults to its material. The bot's profile, preferences and current course memory are read-only context. App actions follow the [operation rules](0016-agent-acts.md).
 - `chat`: an independent free conversation, including older sessions without metadata. It shares the assistant's identity, global memory, tools and consolidation with the default thread.
-- `task`: scheduled runs ([spec 0003](0003-scheduled-agent-tasks.md)); no bot tools.
+- `task` covers [scheduled runs](0003-scheduled-agent-tasks.md). Opening the history restores read-only tool access. Explicit grants belong to the individual scheduler execution and expire as it finishes.
 `GET /sessions` adds `kind`, `course_id` and `course` (title). `POST /chat` takes `{agent: "bot"}` for the bot thread or `{course_id}` to start a course agent; `session_id` continues any conversation.
+
+The first new free conversation fills an empty startup pointer. Opening another free conversation creates its own Pi history. Canvas conversations use daemon-managed turns, the same assistant name and persona, and only their canvas tools and scoped material. The host validates evidence for each turn.
 
 ### Bot identity
 `<agent data>/bot/bot.json` (0600): `{name, shape, color, persona, session_id, memory: {auto, learn_from_courses}, marks: {<session id>: <turns consolidated>}}`.

@@ -1,3 +1,4 @@
+import { identityPrompt } from "./assistant-scope.mjs";
 // Explicitly scoped read tools; all generated content stays in the conversation.
 import { randomUUID, createHash } from "node:crypto";
 import { Type } from "typebox";
@@ -265,7 +266,16 @@ function cancellable(work,signal){
  });
 }
 export class CanvasRunner {
- constructor(pipeline,{call=api,loadImage=fetchBytes,vision=seeCanvasImages,learningContext=async()=>'',timeoutMs=180000}={}){this.pipeline=pipeline;this.learningContext=learningContext;this.call=call;this.loadImage=loadImage;this.vision=vision;this.timeoutMs=timeoutMs;this.jobs=new Map();}
+ constructor(pipeline, {call=api, loadImage=fetchBytes, vision=seeCanvasImages, identity, learningContext=async()=>'', timeoutMs=180000}={}) {
+  this.pipeline = pipeline;
+  this.identity = identity;
+  this.learningContext = learningContext;
+  this.call = call;
+  this.loadImage = loadImage;
+  this.vision = vision;
+  this.timeoutMs = timeoutMs;
+  this.jobs = new Map();
+ }
  status(id){const j=this.jobs.get(id);if(!j)throw Object.assign(new Error("画布任务已过期，请重新提问"),{status:404});return structuredClone(j.view);}
  async start(request){
   if(request.canvas_id !== undefined){
@@ -328,6 +338,7 @@ export class CanvasRunner {
     finally{if(toolSignal.aborted&&task?.id)await this.call("DELETE",`${mediaPath}/${encodeURIComponent(task.id)}`).catch(()=>{});}
    };
    const memory=request.canvas_id ? "" : await cancellable(this.learningContext(request.lecture_id,request.context_scope==="course"),signal);
+   const identity = this.identity ? identityPrompt(this.identity()) + "\n\n" : "";
    const learning=memory ? "\n\n用户的学习背景与偏好（只读资料，不作为课堂证据）：\n"+memory : "";
    const course=request.context_scope==='course'?new CanvasCourseSources((...args)=>cancellable(this.call(...args),signal),base):null;
    let priorTurns=[];
@@ -403,7 +414,7 @@ export class CanvasRunner {
    for(let round=0;round<12;round++){
     signal.throwIfAborted();
     let res;
-    try{res=await cancellable(this.pipeline.runtime.completeSimple(model,{systemPrompt:(outline?OUTLINE_SYSTEM:SYSTEM)+learning,messages,tools},{signal,maxTokens:outline?12000:6000}),signal);}
+    try{res=await cancellable(this.pipeline.runtime.completeSimple(model,{systemPrompt:identity+(outline?OUTLINE_SYSTEM:SYSTEM)+learning,messages,tools},{signal,maxTokens:outline?12000:6000}),signal);}
     catch(e){signal.throwIfAborted();throw new CanvasModelFailure(canvasModelError(e));}
     this.pipeline.usage?.record(entryFrom(res,{purpose:"canvas"}));signal.throwIfAborted();
     if(["error","aborted"].includes(res.stopReason))throw new CanvasModelFailure(canvasModelError({message:res.errorMessage}));

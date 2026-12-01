@@ -155,8 +155,9 @@ export class Bot {
 		});
 	}
 
-	setSession(id) {
+	setSession(id, { ifEmpty = false } = {}) {
 		return this.serial(async () => {
+			if (ifEmpty && this.state.session_id) return;
 			this.state.session_id = id;
 			await this.save();
 		});
@@ -179,6 +180,12 @@ export class Bot {
 	kindOf(id) {
 		if (id && id === this.state.session_id) return { kind: "bot" };
 		return this.meta[id] ?? { kind: "chat" };
+	}
+
+	recordSession(id, entry) {
+		if (entry.kind === "chat") return this.setSession(id, { ifEmpty: true });
+		if (entry.kind === "bot") return this.setSession(id);
+		return this.setKind(id, entry);
 	}
 
 	setKind(id, entry) {

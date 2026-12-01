@@ -29,6 +29,7 @@ import { Bot, CONSOLIDATE_CALLS, CONSOLIDATE_PROMPT, CONSOLIDATE_TIMEOUT_MS, Con
 import { MemoryStore, memoryTools, learningMemoryTool } from "./memory.mjs";
 import { MEMORY_GROUP, OPERATE_GROUP, operateTools, runOp, SETTINGS } from "./operate.mjs";
 import { CAPABILITY_GROUP, capabilityTools, createCapabilityInspector, pluginHostRegistry } from "./capabilities.mjs";
+import { identityPrompt, sessionAccess } from "./assistant-scope.mjs";
 import { Sessions } from "./sessions.mjs";
 
 const TOKEN = process.env.COURSIVE_TOKEN ?? "";
@@ -61,7 +62,7 @@ const bot = new Bot(DATA_DIR);
 await bot.load();
 const memory = new MemoryStore(join(DATA_DIR, "bot", "memory"));
 await memory.init();
-const canvasRunner = new CanvasRunner(pipeline, { learningContext:async (lectureId, includeCourse)=>{
+const canvasRunner = new CanvasRunner(pipeline, { identity: () => bot.identity(), learningContext:async (lectureId, includeCourse)=>{
 	const meta = includeCourse ? await api("GET","/api/lectures/"+encodeURIComponent(lectureId)) : null;
 	return memory.prompt({pinnedOnly:true, courseId:meta?.course?.id});
 } });
@@ -69,8 +70,7 @@ const canvasRunner = new CanvasRunner(pipeline, { learningContext:async (lecture
 let appState = null;
 const botEvent = (data) => api("POST", "/api/agent/event", { type: "bot_event", data }).catch(() => {});
 
-const SYSTEM = `你是 Coursive 的常驻助手，帮助学生学习录播课程。
-你能做的：介绍应用功能、查看课程与节次、阅读转写稿、看 PPT 与课件、全文搜索、整理与保存笔记、生成时间轴大纲、标记日程、出复习题。
+const BODY = `你能做的：介绍应用功能、查看课程与节次、阅读转写稿、看 PPT 与课件、全文搜索、整理与保存笔记、生成时间轴大纲、标记日程、出复习题。
 工具：
 - 起初只有核心工具（current_context、read_transcript、search_library、suggest_actions、find_tools）。需要别的能力时先调用 find_tools 加载工具组：course（课程与节次）、notes（笔记，会一并加载 PPT 与课件工具并给出写笔记流程）、schedule（日程）、outline（时间轴大纲）、materials（查看 PPT、搜索与阅读课件）、practice（练习题，会一并加载 PPT 与课件工具并给出出题流程）、help（应用功能说明）。加载后在本对话中一直可用，不要重复加载。
 - 每轮最多调用 ${TURN_TOOL_BUDGET} 次工具。长文字稿按需分页读取，先用 search_library 或大纲定位，不要一次读完整节课。
@@ -86,7 +86,6 @@ const SYSTEM = `你是 Coursive 的常驻助手，帮助学生学习录播课程
 - 公式用 LaTeX：行内 $...$，独立公式 $$...$$；引用课堂内容附时间戳。
 - 回答简洁、中文为主；专有名词可保留英文。不要索要或复述密码。`;
 
-const BODY = SYSTEM.slice(SYSTEM.indexOf("\n") + 1);
 
 // Operating the app (docs/specs/0016-agent-acts.md), for every kind but scheduled tasks.
 const OPERATE_RULES = `操作应用：
@@ -103,29 +102,19 @@ const BOT_RULES = `作为常驻 bot，你和用户长期相处：记得用户告
 
 /** The system prompt of a conversation for its kind, with memory and plugins. */
 async function systemPrompt(conv) {
-	const parts = [];
-	const id = bot.identity();
-	if (conv.kind === "bot" || conv.kind === "chat") {
-		parts.push(`你是「${id.name}」，Coursive 的常驻学习助手，帮助学生学习课程与整理画布。`, BODY, BOT_RULES, OPERATE_RULES);
-		if (id.persona) parts.push(`用户希望你这样相处：${id.persona}`);
+	const parts = [identityPrompt(bot.identity()), BODY];
+	if (conv.scope === "global") {
+		parts.push(BOT_RULES, OPERATE_RULES);
 		const mem = await memory.prompt();
 		if (mem) parts.push(`<memory>\n${mem}\n</memory>`);
-	} else {
-		if (conv.kind === "course" && conv.course_id) {
-			parts.push(
-				`你是「${id.name}」，当前聚焦于资料包「${conv.course ?? conv.course_id}」（course_id ${conv.course_id}），帮助学生学习这门课的资料与录像。本对话默认围绕这门课：找节次、读文字稿、笔记、大纲、练习都默认限定在这门课，用户明确提到别的课程时再换。`,
-			);
-			if (id.persona) parts.push(`用户希望你这样相处：${id.persona}`);
-		} else {
-			parts.push(SYSTEM.slice(0, SYSTEM.indexOf("\n")));
-		}
-		parts.push(BODY);
-		if (conv.kind==="course") parts.push("用户明确提出本课目标或长期偏好时用 remember_learning_request 原句保存。偶尔追问表示关注。只有用户本人作答才能评估掌握情况。");
-		if (conv.kind !== "task") {
-			parts.push(OPERATE_RULES);
-			const mem = await memory.prompt({ pinnedOnly: true, courseId: conv.kind === "course" ? conv.course_id : undefined });
-			if (mem) parts.push(`用户背景、偏好与当前课程记录（只读资料）：\n${mem}`);
-		}
+	} else if (conv.scope === "pack") {
+		parts.push(
+			`当前聚焦于资料包「${conv.course ?? conv.course_id}」（course_id ${conv.course_id}）。找节次、读文字稿、笔记、大纲、练习默认限定在这门课，用户明确提到别的课程时再换。`,
+			"用户明确提出本课目标或长期偏好时用 remember_learning_request 原句保存。偶尔追问表示关注。只有用户本人作答才能评估掌握情况。",
+			OPERATE_RULES,
+		);
+		const mem = await memory.prompt({ pinnedOnly: true, courseId: conv.course_id });
+		if (mem) parts.push(`用户背景、偏好与当前课程记录（只读资料）：\n${mem}`);
 	}
 	if (conv.pluginLines?.length) parts.push(`已启用的插件（按需用 find_tools 加载）：\n${conv.pluginLines.join("\n")}`);
 	if (pipeline.prefs.persona) parts.push(`用户偏好：${pipeline.prefs.persona}`);
@@ -233,10 +222,10 @@ const capabilities = createCapabilityInspector({ registry: pluginHostRegistry(pl
 
 /** The bot's and course agents' own tools for createTools. */
 function extraTools(conv) {
-	if (conv.kind === "task") return {};
+	if (conv.scope === "scheduled") return {};
 	const operate = operateTools(opDeps);
 	const inspect = capabilityTools(capabilities);
-	if (conv.kind === "course") {
+	if (conv.scope === "pack") {
 		const remember=learningMemoryTool(memory, conv, r=>botEvent({kind:"memory_changed",path:r.path,action:r.action}));
 		return {tools:[...operate,...inspect,remember],groups:{operate:OPERATE_GROUP,capabilities:CAPABILITY_GROUP},core:["open_page",remember.name]};
 	}
@@ -296,7 +285,7 @@ async function openConversation(id, init = { kind: "chat" }) {
 		// Ledger attribution; scheduled runs set purpose "task" and taskId.
 		purpose: "chat",
 		taskId: null,
-		...(id ? bot.kindOf(id) : init),
+		...sessionAccess(id ? bot.kindOf(id) : init),
 		// find_tools: declare more tools from the next model call on.
 		load(names) {
 			const active = conv.session.getActiveToolNames();
@@ -318,8 +307,10 @@ async function openConversation(id, init = { kind: "chat" }) {
 		customTools: createTools(conv, resources.groups, extraTools(conv)),
 	});
 	conv.session = session;
-	if (!id && conv.kind === "bot") await bot.setSession(session.sessionId);
-	else if (!id && conv.kind !== "chat") await bot.setKind(session.sessionId, { kind: conv.kind, course_id: conv.course_id });
+	if (!id) {
+		await bot.recordSession(session.sessionId, conv);
+		conv.kind = bot.kindOf(session.sessionId).kind;
+	}
 	if (resources.hasExtensions) {
 		await session.bindExtensions({ onError: (e) => console.error(`plugin ${e.extensionPath}: ${e.error}`) });
 	}
@@ -691,7 +682,7 @@ route("POST", "/chat", async (req, _m, res) => {
 			s.setSessionName(message.trim().replace(/\s+/g, " ").slice(0, 40));
 		}
 		emit("done", { stats: sessionStats(s) });
-		if (conv.kind === "bot" || conv.kind === "chat" || bot.state.memory.learn_from_courses) consolidator.touch().catch(() => {});
+		if (conv.scope === "global" || (conv.scope === "pack" && bot.state.memory.learn_from_courses)) consolidator.touch().catch(() => {});
 	} catch (e) {
 		emit("error", { message: String(e?.message ?? e) });
 	} finally {
@@ -743,7 +734,7 @@ async function runTask(task, signal) {
  if(task.canvas_skill){const draft=await runCanvasSkill(plugins,api,task.canvas_skill,{scheduled:true,signal});return {status:"ok",summary:draft.title+" · "+draft.draft_id,cost:0};}
 	const conv = await openConversation(undefined, { kind: "task" });
 	const s = conv.session;
-	Object.assign(conv, { purpose: "task", taskId: task.id, busy: true, calls: 0, context: null, lastUser: task.prompt, writes: task.writes ?? [] });
+	Object.assign(conv, { purpose: "task", taskId: task.id, busy: true, calls: 0, context: null, lastUser: task.prompt });
 	const allowed = (task.writes ?? []).map((w) => TASK_WRITES[w]);
 	s.setSessionName(`定时 · ${task.name} · ${fmtStamp(Date.now())}`);
 	let cost = 0;
@@ -765,6 +756,7 @@ async function runTask(task, signal) {
 	}, TASK_TIMEOUT_MS);
 	let failure = null;
 	try {
+		conv.writes = task.writes ?? [];
 		await s.prompt(
 			contextBlock({ run: "定时任务（无人值守）" }) +
 				`这是定时任务「${task.name}」的一次自动运行，没有用户在场回答问题：不要提问，也不要等待确认，直接完成。\n` +
@@ -778,6 +770,7 @@ async function runTask(task, signal) {
 		clearTimeout(timer);
 		signal.removeEventListener("abort", stop);
 		unsub();
+		conv.writes = [];
 		conv.busy = false;
 	}
 	const last = [...s.messages].reverse().find((m) => m.role === "assistant");

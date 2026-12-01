@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { sessionAccess } from "./assistant-scope.mjs";
 import { createTools } from "./tools.mjs";
 import { due, nextRun, prevRun, TaskScheduler, validateTask } from "./tasks.mjs";
 
@@ -188,4 +189,13 @@ test("a failed skipped-run record still saves handled times and runs due tasks",
 	} finally {
 		await rm(dir, { recursive: true, force: true });
 	}
+});
+
+test("reopening a scheduled history restores read-only tools from its stored kind", async () => {
+	const conv = sessionAccess({ kind: "task", writes: ["notes"] });
+	const note = createTools(conv).find(tool => tool.name === "save_note");
+	await assert.rejects(note.execute("request", {title: "fixture", body: "fixture"}), /没有被允许/);
+	assert.equal(sessionAccess({kind: "chat"}).scope, sessionAccess({kind: "bot"}).scope);
+	assert.deepEqual(sessionAccess({kind: "course", course_id: "pack"}), {kind: "course", course_id: "pack", scope: "pack"});
+	assert.throws(() => sessionAccess({kind: "unknown"}));
 });

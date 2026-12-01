@@ -358,3 +358,24 @@ test('card memory returns only the requested note excerpt without granting evide
     {card_id:'pdf', memory:null});
   await assert.rejects(executeMemoryTool('get_canvas_map', {level:'card', card_id:'other'}, options));
 });
+
+test('notebook answers use the shared assistant identity and only selected material', async () => {
+ let prompt, memoryReads = 0;
+ const pipeline = {currentModel: async () => ({id: 'fixture'}), runtime: {
+  completeSimple: async (_model, request) => {
+   prompt = request.systemPrompt;
+   return message([{type: 'text', text: '回答'}], 'stop');
+  }
+ }};
+ const runner = new CanvasRunner(pipeline, {
+  call: async () => context(),
+  identity: () => ({name: '测试伙伴', persona: '分步讲解', session_id: 'private-session-marker'}),
+  learningContext: async () => { memoryReads++; return 'private-memory-marker'; }
+ });
+ const job = await runner.start({canvas_id: 'nb:' + 'a'.repeat(32), question: '解释', selection: {}});
+ assert.equal((await settled(runner, job.id)).state, 'done');
+ assert.match(prompt, /测试伙伴/);
+ assert.match(prompt, /分步讲解/);
+ assert.doesNotMatch(prompt, /private-.*-marker/);
+ assert.equal(memoryReads, 0);
+});

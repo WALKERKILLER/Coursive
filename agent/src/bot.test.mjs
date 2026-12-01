@@ -183,3 +183,18 @@ test("six waiting turns consolidate without the idle wait; auto off does nothing
 		await done();
 	}
 });
+
+test("only the first independent free chat becomes the startup thread", async (t) => {
+	const { bot, dir, done } = await fresh();
+	t.after(done);
+	await bot.recordSession("pack", {kind: "course", course_id: "p"});
+	await bot.recordSession("scheduled", {kind: "task"});
+	assert.equal(bot.identity().session_id, null);
+	await Promise.all(["first", "second"].map(id => bot.recordSession(id, {kind: "chat"})));
+	const reopened = new Bot(dir);
+	await reopened.load();
+	assert.equal(reopened.identity().session_id, "first");
+	assert.deepEqual(reopened.kindOf("second"), {kind: "chat"});
+	assert.deepEqual(reopened.kindOf("pack"), {kind: "course", course_id: "p"});
+	assert.deepEqual(reopened.kindOf("scheduled"), {kind: "task"});
+});
