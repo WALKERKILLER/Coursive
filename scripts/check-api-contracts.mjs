@@ -63,16 +63,33 @@ if (!routes.length || !calls.size || !events.length || !handled.size) errors.pus
 for (const type of events) if (!handled.has(type)) errors.push(`chat event without Flutter handler: ${type}`);
 for (const type of handled) if (!events.includes(type)) errors.push(`Flutter handles unissued chat event: ${type}`);
 
+// The daemon relays only admitted Agent events to /api/events. Each admitted
+// kind has a concrete host publisher and a Flutter subscription.
+const relay = server.find(f => f.path.endsWith('/agent_event.go'))?.code ?? '';
+const admission = relay.match(/var agentEvents\s*=\s*map\[string\]bool\s*\{([^}]*)\}/)?.[1] ?? '';
+const admitted = new Set([...admission.matchAll(/"([a-z_]+)"\s*:\s*true/g)].map(m => m[1]));
+const published = new Set([...host.matchAll(/api\(\s*["']POST["']\s*,\s*["']\/api\/agent\/event["']\s*,\s*\{\s*type:\s*["']([a-z_]+)["']/g)].map(m => m[1]));
+const subscriptions = new Set(app.flatMap(({code}) =>
+  [...code.matchAll(/\[['"]type['"]\]\s*(?:==|!=)\s*['"]([a-z_]+)['"]/g)].map(m => m[1])
+));
+if (!admitted.size || !published.size) errors.push('Agent event relay registration or publisher missing');
+for (const kind of published) if (!admitted.has(kind)) errors.push(`Agent event rejected by daemon: ${kind}`);
+for (const kind of admitted) {
+  if (!published.has(kind)) errors.push(`admitted Agent event without publisher: ${kind}`);
+  if (!subscriptions.has(kind)) errors.push(`admitted Agent event without Flutter subscriber: ${kind}`);
+}
+
 if (process.argv.includes('--inventory')) {
   console.log(JSON.stringify({
     routes: routes.map(r => r.method + ' ' + r.path).sort(),
     directCalls: [...calls].sort(),
     chatEvents: events,
+    relayedAgentEvents: [...admitted].sort(),
   }, null, 2));
 }
 if (errors.length) {
   console.error(errors.join('\n'));
   process.exitCode = 1;
 } else if (!process.argv.includes('--inventory')) {
-  console.log(`check-api-contracts: OK (${routes.length} routes, ${calls.size} literal requests, ${events.length} chat events)`);
+  console.log(`check-api-contracts: OK (${routes.length} routes, ${calls.size} literal requests, ${events.length} chat events, ${admitted.size} relayed Agent events)`);
 }

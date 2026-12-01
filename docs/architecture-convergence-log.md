@@ -76,6 +76,7 @@ flowchart LR
 | P0 本机视口损坏 | [临时笔记本回归](../daemon/internal/library/canvas_unified_test.go)先复现 7 种偏好内容导致错误或无效缩放，再逐项验证读取时采用文档视图，损坏文件与共享文档逐字节保留。超限和符号链接仍报错。Go 格式、vet、全量 race（22 个包）、Node 检查和 172 项测试、Flutter 分析（398 项 info）和 465 项测试、7 项仓库门禁通过。 |
 | D 二进制传输错误 | [Node 本机 HTTP 回归](../agent/src/daemon.test.mjs)验证 7 个客户端入口，包括普通请求、图像、附件与素材上传、视频及画布包导入。守住服务端 JSON 错误和状态；HTML、空值、错误字段类型异常与超长响应体可回退到 HTTP 状态摘要。错误体最多保留 64 KiB。Node 检查和 173 项测试通过，仓库 7 项门禁通过。 |
 | B 设备视口与退出 | [组件回归](../app/test/study_viewport_save_test.dart)覆盖视口保存失败后继续编辑和退出、退出期间新增手写、串行保存较新视图时清除旧错误。退出时可分别识别视口与内容失败。首轮全套发现恢复图片选区重试超时，干净视口跳过异步等待后，选区和视口 15 项、安装 Poppler 的全套 468 项通过。分析返回 0，400 项 info（2 项来自按现有测试夹具 URI 导入相同模型）。Go 格式、vet、race 22 个包、Node 173 项、仓库 7 项通过。[密集画布基准](../app/benchmark/dense_canvas_test.dart)写入、平移、缩放 p95 分别为 7.97、9.53、4.82 毫秒，测量范围是组件驱动。 |
+| D 三端事件中继 | [服务端测试](../daemon/internal/server/agent_event_test.go)复现空值被广播及嵌套整数 9007199254740993 被舍入。现在只转发通过验证的原始 JSON 对象，对无效载荷返回 HTTP 400。[门禁](../scripts/check-api-contracts.mjs)比对 Node 发布、Go 准入和 Flutter 订阅的 3 种中继事件；分别修改每端词条的临时负例均失败。Go 格式、vet、全量 race（22 个包），Node 检查及 173 项、Flutter 分析及 468 项、7 项门禁通过。 |
 
 ## 交付顺序
 
