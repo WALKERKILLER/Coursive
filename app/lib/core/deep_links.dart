@@ -4,8 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:window_manager/window_manager.dart';
 
-import '../features/player/player_page.dart';
-
 /// The app's root navigator, so links from other programs can open screens.
 final rootNavigatorKey = GlobalKey<NavigatorState>();
 
@@ -16,7 +14,7 @@ final rootNavigatorKey = GlobalKey<NavigatorState>();
 class DeepLinks {
   static const _channel = MethodChannel('coursive/links');
   static final _pending = <Uri>[];
-  static bool _ready = false;
+  static void Function(BuildContext, String, int?)? _openLecture;
 
   static Future<void> start() async {
     _channel.setMethodCallHandler((call) async {
@@ -30,10 +28,10 @@ class DeepLinks {
     }
   }
 
-  /// Called once the signed-in shell is showing.
-  static void ready() {
-    if (_ready) return;
-    _ready = true;
+  /// The root shell supplies navigation when the local library is ready.
+  static void ready(void Function(BuildContext, String, int?) openLecture) {
+    if (_openLecture != null) return;
+    _openLecture = openLecture;
     _flush();
   }
 
@@ -46,18 +44,15 @@ class DeepLinks {
 
   static void _flush() {
     final context = rootNavigatorKey.currentContext;
-    if (!_ready || context == null) return;
+    final open = _openLecture;
+    if (open == null || context == null) return;
     final links = List.of(_pending);
     _pending.clear();
     for (final uri in links) {
       if (uri.host != 'lecture' || uri.pathSegments.isEmpty) continue;
       final id = uri.pathSegments.first;
       final t = int.tryParse(uri.queryParameters['t'] ?? '');
-      if (t != null) {
-        seekOrOpen(context, id, t);
-      } else {
-        Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => PlayerPage(lectureId: id)));
-      }
+      open(context, id, t);
     }
     if (links.isNotEmpty && (Platform.isLinux || Platform.isWindows || Platform.isMacOS)) {
       windowManager.show();

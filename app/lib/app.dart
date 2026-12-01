@@ -6,6 +6,7 @@ import 'core/app_state.dart';
 import 'core/deep_links.dart';
 import 'core/daemon_service.dart';
 import 'features/assistant/tasks_page.dart';
+import 'features/player/player_page.dart';
 import 'features/setup/workspace_setup_page.dart';
 import 'shell.dart';
 import 'theme/prefs.dart';
@@ -74,6 +75,16 @@ class CoursiveApp extends StatelessWidget {
   }
 }
 
+void _openLectureLink(BuildContext context, String lectureId, int? seconds) {
+  if (seconds != null) {
+    seekOrOpen(context, lectureId, seconds);
+    return;
+  }
+  Navigator.of(context, rootNavigator: true).push(
+    MaterialPageRoute(builder: (_) => PlayerPage(lectureId: lectureId)),
+  );
+}
+
 /// Workspace setup → daemon error → shell, with a fade-through between them.
 /// Nothing asks to sign in: sources sign in from 课程 → 来源 once installed.
 class RootGate extends StatelessWidget {
@@ -107,7 +118,7 @@ class RootGate extends StatelessWidget {
       );
     } else {
       child = const AppShell(key: ValueKey('shell'));
-      WidgetsBinding.instance.addPostFrameCallback((_) => DeepLinks.ready());
+      WidgetsBinding.instance.addPostFrameCallback((_) => DeepLinks.ready(_openLectureLink));
     }
     return AnimatedSwitcher(
       duration: Motion.long2,

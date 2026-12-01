@@ -2,10 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../features/plugins/plugin_views.dart' show runPluginEntry;
 import '../l10n/l10n.dart';
 import '../widgets/states.dart';
-import '../theme/tokens.dart';
 import 'plugins.dart';
 
 /// One page a plugin contributes. The route id is stable across plugin
@@ -235,57 +233,6 @@ class PluginFallbackPage extends StatelessWidget {
         title: page.title,
         body: message ?? l10n.pluginViewUnsupported,
       ),
-    );
-  }
-}
-
-/// Lists the pages contributed by active plugins and opens them through the
-/// host outlet. This is the mobile extension center and the desktop launcher
-/// until the rail learns to pin plugin pages.
-class PluginPageLauncher extends StatelessWidget {
-  const PluginPageLauncher({super.key, required this.store});
-
-  final PluginStore store;
-
-  @override
-  Widget build(BuildContext context) {
-    final pages = [
-      for (final entry in store.entries('pages'))
-        (entry, PluginPageContribution.fromEntry(entry)),
-    ];
-    if (pages.isEmpty) return const SizedBox.shrink();
-    final tt = Theme.of(context).textTheme;
-    final cs = Theme.of(context).colorScheme;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(Space.md, Space.md, 0, Space.sm),
-          child: Text(
-            l10n.pluginPages,
-            style: tt.labelLarge?.copyWith(color: cs.onSurfaceVariant),
-          ),
-        ),
-        for (final (entry, page) in pages)
-          ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: Space.md),
-            leading: Icon(pluginIcon(page.icon), color: cs.primary),
-            title: Text(page.title),
-            subtitle: Text(
-              page.pluginId,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            trailing: const Icon(Icons.chevron_right_rounded),
-            onTap: () => page.hostRendered
-                ? Navigator.of(context, rootNavigator: true).push(
-                    MaterialPageRoute(
-                      builder: (_) => PluginPageOutlet(page: page),
-                    ),
-                  )
-                : runPluginEntry(context, entry, const {}),
-          ),
-      ],
     );
   }
 }

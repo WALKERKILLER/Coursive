@@ -5,6 +5,7 @@ import 'package:coursive/core/app_state.dart';
 import 'package:coursive/core/daemon_service.dart';
 import 'package:coursive/core/plugin_navigation.dart';
 import 'package:coursive/core/plugins.dart';
+import 'package:coursive/features/plugins/plugins_page.dart' show PluginPageLauncher;
 
 PluginPageContribution _page(
   String id, {
