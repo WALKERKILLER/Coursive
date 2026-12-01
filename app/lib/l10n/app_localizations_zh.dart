@@ -1681,14 +1681,14 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get taskTemplateReviewPrompt =>
-      '看看今天有哪些课的转写已经完成，为每节课写一份简明的复盘笔记并保存：核心概念、关键公式与例题、老师强调的要点，附时间戳。没有新课就简单说明。';
+      '看看今天有哪些课的转写已经完成，在本次会话中逐节列出复盘要点：核心概念、关键公式与例题、老师强调的要点，附时间戳。没有新课就简单说明。';
 
   @override
   String get taskTemplateQuizName => '每周一出一组复习题';
 
   @override
   String get taskTemplateQuizPrompt =>
-      '回顾上周转写过的课程，为每门课出一组 10 道中等难度的选择题并保存为练习，重点覆盖上周的新内容。';
+      '回顾上周转写过的课程，为每门课在本次会话中列出 10 道中等难度的选择题，重点覆盖上周的新内容。';
 
   @override
   String get taskTemplateDeadlinesName => '每天早上汇总近期截止';
@@ -1719,11 +1719,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get commonWeekly => '每周';
 
   @override
-  String get tasksAllowLabel => '允许它';
+  String get tasksAllowLabel => '保留的写入权限';
 
   @override
-  String get tasksAllowHint =>
-      '运行时只允许勾选的写入；都不选则只读，结果写在总结里。任务读到的转写稿、课件等资料不能让它做别的修改。';
+  String get tasksDraftReview => '技能生成的草稿会出现在画布中，接受后才会加入画布内容。';
 
   @override
   String get tasksLimits => '限制';

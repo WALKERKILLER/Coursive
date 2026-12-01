@@ -701,7 +701,7 @@ class _TaskDetailViewState extends State<TaskDetailView> {
             Icon(writes.isEmpty ? Icons.lock_outline_rounded : Icons.edit_note_rounded, size: 18, color: cs.onSurfaceVariant),
             const SizedBox(width: Space.sm),
             Expanded(
-              child: Text(writes.isEmpty ? l10n.tasksReadOnly : l10n.tasksAllowed(writes.join(l10n.listSeparator)), style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
+              child: Text(t['canvas_skill'] != null ? l10n.tasksDraftReview : writes.isEmpty ? l10n.tasksReadOnly : l10n.tasksAllowed(writes.join(l10n.listSeparator)), style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
             ),
           ]),
           const SizedBox(height: Space.xl),
@@ -875,8 +875,7 @@ class _TemplateCard extends StatelessWidget {
   }
 }
 
-/// Ready-made tasks offered when the list is empty.
-/// What a run may change (the agent's TASK_WRITES); other writes are refused.
+/// Write grants saved by previous app versions.
 final kTaskWrites = {
   'notes': (l10n.tasksWriteNotes, Icons.edit_note_rounded),
   'schedule': (l10n.tasksWriteSchedule, Icons.event_available_outlined),
@@ -884,21 +883,20 @@ final kTaskWrites = {
 };
 
 class TaskTemplate {
-  const TaskTemplate(this.name, this.icon, this.prompt, this.schedule, this.writes);
+  const TaskTemplate(this.name, this.icon, this.prompt, this.schedule);
   final String name, prompt;
   final IconData icon;
   final Map<String, Object> schedule;
-  final List<String> writes;
-  Map<String, dynamic> toJson() => {'name': name, 'prompt': prompt, 'schedule': schedule, 'writes': writes};
+  Map<String, dynamic> toJson() => {'name': name, 'prompt': prompt, 'schedule': schedule};
 }
 
 final kTaskTemplates = [
   TaskTemplate(l10n.taskTemplateReviewName, Icons.nightlight_outlined,
-      l10n.taskTemplateReviewPrompt, {'type': 'daily', 'time': '21:30'}, ['notes']),
+      l10n.taskTemplateReviewPrompt, {'type': 'daily', 'time': '21:30'}),
   TaskTemplate(l10n.taskTemplateQuizName, Icons.quiz_outlined,
-      l10n.taskTemplateQuizPrompt, {'type': 'weekly', 'days': [1], 'time': '08:00'}, ['quiz']),
+      l10n.taskTemplateQuizPrompt, {'type': 'weekly', 'days': [1], 'time': '08:00'}),
   TaskTemplate(l10n.taskTemplateDeadlinesName, Icons.event_note_outlined,
-      l10n.taskTemplateDeadlinesPrompt, {'type': 'daily', 'time': '08:00'}, []),
+      l10n.taskTemplateDeadlinesPrompt, {'type': 'daily', 'time': '08:00'}),
 ];
 
 /// Creates or edits a task; returns the saved task.
@@ -935,7 +933,10 @@ class _TaskEditorState extends State<_TaskEditor> {
   late Set<int> _days = {for (final d in ((_src['schedule'] as Map?)?['days'] as List? ?? const [1])) (d as num).toInt()};
   late DateTime _once = DateTime.tryParse('${(_src['schedule'] as Map?)?['at'] ?? ''}') ?? DateTime.now().add(const Duration(hours: 1));
   late bool _catchUp = _src['catch_up'] != false;
-  late final Set<String> _writes = {for (final w in (_src['writes'] as List? ?? const [])) '$w'};
+  late final Set<String> _originalWrites = {
+    for (final w in (widget.task?['writes'] as List? ?? const [])) '$w',
+  };
+  late final Set<String> _writes = {..._originalWrites};
   bool _saving = false;
   String? _error;
 
@@ -1035,9 +1036,6 @@ class _TaskEditorState extends State<_TaskEditor> {
                   _type = '${t.schedule['type']}';
                   _time = _parseTime('${t.schedule['time']}');
                   if (t.schedule['days'] case final List d) _days = {for (final x in d) x as int};
-                  _writes
-                    ..clear()
-                    ..addAll(t.writes);
                 }),
               ),
           ]),
@@ -1080,20 +1078,23 @@ class _TaskEditorState extends State<_TaskEditor> {
           if (_type == 'once') OutlinedButton.icon(onPressed: _pickDate, icon: const Icon(Icons.calendar_today_outlined, size: 18), label: Text(l10n.dateMonthDay(_once.month, _once.day))),
           OutlinedButton.icon(onPressed: _pickTime, icon: const Icon(Icons.schedule_rounded, size: 18), label: Text(_type == 'once' ? _hm(_once) : _hhmm)),
         ]),
-        label(l10n.tasksAllowLabel),
-        Wrap(spacing: Space.sm, runSpacing: Space.sm, children: [
-          for (final MapEntry(key: k, value: (name, icon)) in kTaskWrites.entries)
-            FilterChip(
-              avatar: Icon(icon, size: 18),
-              label: Text(name),
-              selected: _writes.contains(k),
-              onSelected: (on) => setState(() => on ? _writes.add(k) : _writes.remove(k)),
-            ),
-        ]),
-        Padding(
-          padding: const EdgeInsets.only(top: Space.xs),
-          child: Text(l10n.tasksAllowHint, style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
-        ),
+        if (_originalWrites.isNotEmpty && _src['canvas_skill'] == null) ...[
+          label(l10n.tasksAllowLabel),
+          Wrap(spacing: Space.sm, runSpacing: Space.sm, children: [
+            for (final MapEntry(key: k, value: (name, icon)) in kTaskWrites.entries)
+              if (_originalWrites.contains(k))
+                FilterChip(
+                  avatar: Icon(icon, size: 18),
+                  label: Text(name),
+                  selected: _writes.contains(k),
+                  onSelected: (on) => setState(() => on ? _writes.add(k) : _writes.remove(k)),
+                ),
+          ]),
+        ] else
+          Padding(
+            padding: const EdgeInsets.only(top: Space.md),
+            child: Text(_src['canvas_skill'] == null ? l10n.tasksReadOnly : l10n.tasksDraftReview),
+          ),
         label(l10n.tasksLimits),
         TextField(
           controller: _budget,

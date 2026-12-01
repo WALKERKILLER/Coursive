@@ -61,26 +61,17 @@ flowchart LR
 | B 外链笔记编辑 | [笔记读取与保存](../app/lib/features/study_canvas/study_card_notes.dart)统一课次笔记与已链接笔记的编辑读取、同步刷新、来源检查和有基线的保存。[编辑器回归](../app/test/study_markdown_reading_test.dart)先复现旧编辑读取覆盖另一端刚更新的正文。修复后迟到结果无法替换新正文；404 仅在后台刷新且卡片仍引用同一文档时清空缓存，主动编辑时提示读取失败。Flutter 分析仅有 info，Markdown 与课程笔记 17 项定向测试通过。 |
 | B 加载出口与顶栏 | [加载状态与顶栏](../app/lib/features/study_canvas/study_canvas_top_bar.dart)统一展示错误、重试与返回，持有宽窄屏布局及几何尺寸。画布只传入操作和当前宽度。顶栏、纸张设置和菜单使用本地化文案。Go 格式、vet、全量 race 通过，Node 167 项、Flutter 454 项通过，Flutter 分析仅有 info。[密集画布基准](../app/benchmark/dense_canvas_test.dart)通过，组件驱动的写入、平移、缩放 p95 分别为 10.35、15.77、7.48 毫秒；设备实测帧率留待交付验收。 |
 | B PDF 素材与批注 | [PDF 素材模块](../app/lib/features/study_canvas/study_canvas_papers.dart)管理读页、画布内共享的原生工作副本及退出清理。[笔记本回归](../app/test/notebook_canvas_test.dart)在临时库阻塞首次创建批注目录，修复前点击重试触发 Flutter 断言，且失败被永久缓存。移除阻塞文件后同一个卡片可重试、翻页并保存笔迹。服务端明确拒绝的页请求随即结束；原生降级生成的相对路径在各平台统一使用斜杠。Flutter 分析仅有 info，PDF 和笔记本 16 项定向测试通过。 |
-
 | C 单小 C 会话切换 | [会话回归](../app/test/assistant_sessions_test.dart)复现并修复迟到的旧会话响应覆盖新消息、停止上一轮时取消下一轮回复。移除双视图切换，历史、新对话和资料包共用一次选择；同一资料包仅在首轮传入绑定。侧栏收起和展开保留当前会话。Go 格式、vet、全量 race 通过，Node 167 项、Flutter 459 项通过，Flutter 分析仅有 397 项 info。 |
-
 | C 会话身份及权限 | [普通会话测试](../agent/src/bot.test.mjs)复现重启指针缺失，验证两次并发建聊各自保留历史且只有首个成为启动目标。[画布协议测试](../agent/src/canvas-agent.test.mjs)验证请求使用小 C 的名称、人设；笔记本不会读取全局记忆或传入身份中的其他字段。[定时工具回归](../agent/src/tasks.test.mjs)验证重新打开历史只读，运行时的授权随本次任务结束。Node 检查和 170 项测试通过。 |
-
 | B 恢复草稿的本机视口 | [页面回归](../app/test/canvas_start_test.dart)复现重开草稿时侧车摄像机 (25, 72) 被文档摄像机 (40, 70) 覆盖。加载时先确定展示哪份文档，再对它应用本机位置、缩放和折叠。选择远端后保留屏幕当前视口；失败后恢复草稿和重试出口仍可用。39 项画布和导航定向测试通过。 |
-
 | E 导航回执与个人资料 | [操作回执测试](../app/test/bot_test.dart)复现进入画布页却提示「已打开 首页」。兼容旧目标 home、courses、library，回执显示实际页签；个人资料与转写提示更新，移除 7 个已无调用的旧入口词条，重新生成本地化。Go 格式、vet、全量 race，Node 170 项、Flutter 460 项及 6 项仓库门禁通过。Flutter 分析仅有 397 项 info。 |
-
 | D 画布 HTTP 契约 | [共享请求与响应](../daemon/internal/server/testdata/canvas-library/http.json)由 [Go 临时库](../daemon/internal/server/canvas_library_fixture_test.go)、[Flutter](../app/test/canvas_http_test.dart) 和 [Node](../agent/src/canvas-http.test.mjs) 分别验证。7 次顺序请求覆盖清空笔记、旧基线返回 409、重读空正文、恢复正文、带小数与折叠状态的视口读写。客户端核对认证头、方法、路径、请求体、解码后的响应与错误状态，Go 在分片笔记本上重放。同批三端定向测试与仓库 6 项门禁通过。 |
-
 | D SSE 帧边界 | [网络回归](../app/test/api_events_test.dart)经临时 HTTP 服务逐字节发送含中文的 SSE。修复前代理使用 CRLF 时丢失文本、只收到结束帧。Flutter 现在按行拼合 data 字段，接受 LF、CRLF 与无空格字段，跳过心跳、坏帧和未结束帧。画布 HTTP、会话及 SSE 共 8 项定向测试通过。 |
-
 | F Agent 依赖边界 | [模块门禁](../scripts/check-agent-imports.mjs)由 Node 自身解析静态 import 与 re-export。首次运行报告画布编排与资料包读取双向依赖。两边改用[来源文本处理](../agent/src/canvas-source-text.mjs)后，33 个运行时模块通过检查，Node 171 项测试通过。CI 对每次变更运行此检查；实验性 VM 模块仅用于静态解析。 |
-
 | F Flutter 核心依赖 | [AST 门禁](../app/test/core_dependencies_test.dart)在修改前指出两条核心层到功能页的依赖。由应用外壳注册课次导航，插件界面负责执行启动项，核心层只接收链接、提供注册表与通用宿主。[链接回归](../app/test/lecture_links_test.dart)验证带时间戳及无时间戳的启动链接按顺序各交付一次。Go 格式、vet、全量 race（22 个包），Node 171 项，Flutter 464 项通过；Flutter 分析仅有 398 项 info。一次并行测试中 Flutter 报缺少内置 shader，独立重跑相关 14 项和全套均通过。 |
-
 | F 中文界面文案 | [差异检查](../app/tool/check_ui_strings.dart)用 Dart AST 对照基线统计直接展示的字符串，覆盖 Text、SelectableText、提示、标签和无障碍文案。CI 对照 PR 基线；本地可在 app 目录运行 `dart tool/check_ui_strings.dart HEAD`。[回归](../app/test/ui_strings_gate_test.dart)验证新增标签、插值和条件表达式会报出文件与行号，注释和数据键不计入。已用本地开发分支公共祖先核对 89 个修改过的 Dart 文件。间接通过变量传递的文字仍需代码复审。 |
-
 | D/F 路由与事件清单 | [契约检查](../scripts/check-api-contracts.mjs)从注册与调用代码读取 198 个 Go HTTP 方法及路径和 67 个 Agent 路由，核对两个客户端合计 79 种直接字面量请求、小 C 发出的 11 种聊天事件及 Flutter 对应处理。运行时加 `--inventory` 可输出完整清单。临时负例分别更改 HTTP 方法和事件名，检查均失败。CI 对任一端的改动执行静态检查，公共画布夹具改动触发全部三端测试；Go 测试任务确保 ffprobe 可用。动态构造的请求另由 HTTP 夹具验证。 |
+| C 定时任务授权 | [调度器测试](../agent/src/tasks.test.mjs)与[模板测试](../app/test/tasks_test.dart)先复现新任务取得直接写权限，再验证小 C、复习模板和手工创建均只读，重启后既有授权只能缩减。匿名插件端到端验证定时技能能提交独立草稿，由用户接受。Go 格式、vet、race（22 个包）、Node 检查及 172 项测试、Flutter 分析（398 项 info）及 465 项测试、6 项仓库门禁全部通过。 |
 
 ## 交付顺序
 

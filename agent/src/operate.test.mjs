@@ -212,7 +212,9 @@ test("tasks and plugins are created and switched at once with undo", async () =>
 	const { tools, bot, done } = await setup();
 	try {
 		await assert.rejects(tools.create_task.execute("1", { name: "x", prompt: "y", schedule: { type: "daily", time: "25:00" } }), /HH:MM/);
-		const r = await tools.create_task.execute("2", { name: "周复习", prompt: "复习本周课程", schedule: { type: "weekly", days: [7], time: "20:00" }, writes: ["notes"] });
+		const task = { name: "周复习", prompt: "复习本周课程", schedule: { type: "weekly", days: [7], time: "20:00" } };
+		await assert.rejects(tools.create_task.execute("2", {...task, writes: ["notes"]}), {status: 400});
+		const r = await tools.create_task.execute("2", task);
 		assert.deepEqual(bot.proposal(r.details.app.proposal_id).undo, { type: "delete_task", id: "t1" });
 		await assert.rejects(tools.toggle_plugin.execute("3", { id: "ghost", enabled: true }), /没有安装/);
 		const same = await tools.toggle_plugin.execute("4", { id: "demo", enabled: true });

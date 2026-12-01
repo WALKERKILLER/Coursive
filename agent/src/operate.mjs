@@ -494,12 +494,11 @@ export function operateTools(deps) {
 			name: "create_task",
 			label: "创建定时任务",
 			description:
-				"Create a scheduled assistant task. schedule: {type: daily, time: HH:MM} | {type: weekly, days: [1-7], time} | {type: once, at: YYYY-MM-DDTHH:MM}. writes ⊂ notes, schedule, quiz. budget_usd 0.01–5 (default 0.2). The user can undo.",
+				"Create a scheduled assistant task. schedule: {type: daily, time: HH:MM} | {type: weekly, days: [1-7], time} | {type: once, at: YYYY-MM-DDTHH:MM}. The run is read-only and returns its answer in run history. budget_usd 0.01–5 (default 0.2). The user can undo.",
 			parameters: Type.Object({
 				name: Type.String(),
 				prompt: Type.String(),
 				schedule: Type.Object({ type: lit(["daily", "weekly", "once"]), time: Type.Optional(Type.String()), days: Type.Optional(Type.Array(Type.Number())), at: Type.Optional(Type.String()) }),
-				writes: Type.Optional(Type.Array(lit(["notes", "schedule", "quiz"]))),
 				budget_usd: Type.Optional(Type.Number()),
 			}),
 			execute: async (_id, p) => {
@@ -510,7 +509,7 @@ export function operateTools(deps) {
 					kind: "task",
 					title: `创建定时任务「${t.name}」`,
 					doneTitle: `已创建定时任务「${t.name}」`,
-					lines: [when, t.prompt.slice(0, 120), `可写入：${t.writes.length ? t.writes.join("、") : "无"} · 上限 $${t.budget_usd}`],
+					lines: [when, t.prompt.slice(0, 120), `只读 · 上限 $${t.budget_usd}`],
 					op: { type: "task", task: input },
 					undo: (r) => ({ type: "delete_task", id: r.task_id }),
 					said: () => `已创建定时任务「${t.name}」（${when}），用户可以在任务页修改`,
