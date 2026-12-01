@@ -1,0 +1,9 @@
+[
+  {"operation":"readCanvasCardNote","method":"GET","path":"/api/canvases/nb:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cards/reading/note","status":200,"response":{"id":"source-note","body":"spectralfixture"}},
+  {"operation":"saveCanvasCardNote","method":"PUT","path":"/api/canvases/nb:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cards/reading/note","body":{"document_id":"source-note","base_body":"spectralfixture","body":""},"status":200,"response":{"id":"source-note","body":""}},
+  {"operation":"saveCanvasCardNote","method":"PUT","path":"/api/canvases/nb:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cards/reading/note","body":{"document_id":"source-note","base_body":"spectralfixture","body":"late"},"status":409,"response":{"error":"画布已被另一个窗口修改，请保留当前副本并重新打开"}},
+  {"operation":"readCanvasCardNote","method":"GET","path":"/api/canvases/nb:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cards/reading/note","status":200,"response":{"id":"source-note","body":""}},
+  {"operation":"saveCanvasCardNote","method":"PUT","path":"/api/canvases/nb:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cards/reading/note","body":{"document_id":"source-note","base_body":"","body":"spectralfixture"},"status":200,"response":{"id":"source-note","body":"spectralfixture"}},
+  {"operation":"saveCanvasViewport","method":"PUT","path":"/api/canvases/nb:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/viewport","body":{"camera":{"x":-2.5,"y":7,"z":1.25},"collapsed_ids":["reading"],"dock_state":{"small":true}},"status":200,"response":{"camera":{"x":-2.5,"y":7,"z":1.25},"collapsed_ids":["reading"],"dock_state":{"small":true}}},
+  {"operation":"readCanvasViewport","method":"GET","path":"/api/canvases/nb:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/viewport","status":200,"response":{"camera":{"x":-2.5,"y":7,"z":1.25},"collapsed_ids":["reading"],"dock_state":{"small":true}}}
+]

@@ -102,7 +102,11 @@ func TestArchivedNotebookThroughAuthenticatedCanvasAPI(t *testing.T) {
 	h := (&Server{Token: "fixture", Lib: lib, St: st, Bus: events.New(), Agent: &agent.Supervisor{}}).Handler()
 	request := func(method, path string, body any, headers http.Header, want int) *httptest.ResponseRecorder {
 		t.Helper()
-		r := httptest.NewRequest(method, path, bytes.NewReader(encode(body)))
+		var payload []byte
+		if body != nil {
+			payload = encode(body)
+		}
+		r := httptest.NewRequest(method, path, bytes.NewReader(payload))
 		if headers != nil {
 			r.Header = headers.Clone()
 		} else {
@@ -129,6 +133,21 @@ func TestArchivedNotebookThroughAuthenticatedCanvasAPI(t *testing.T) {
 	get(base+"/document", &doc)
 	if doc.BaseHash != head || doc.Revision != 8 || doc.Objects[0].Text != "" || doc.Objects[0].DocumentID != seed.Note.ID {
 		t.Fatal(doc)
+	}
+	// Replay the same wire exchanges observed by both client adapter tests.
+	var exchanges []struct {
+		Method, Path   string
+		Body, Response any
+		Status         int
+	}
+	check(json.Unmarshal(fixture("http.json"), &exchanges))
+	for _, step := range exchanges {
+		w := request(step.Method, step.Path, step.Body, nil, step.Status)
+		var got any
+		check(json.Unmarshal(w.Body.Bytes(), &got))
+		if !reflect.DeepEqual(got, step.Response) {
+			t.Fatalf("%s %s: got %v, want %v", step.Method, step.Path, got, step.Response)
+		}
 	}
 	path := filepath.Join(root, dir, "study-canvas.json")
 	if _, err := os.Stat(path); !os.IsNotExist(err) {

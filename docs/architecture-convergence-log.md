@@ -70,6 +70,8 @@ flowchart LR
 
 | E 导航回执与个人资料 | [操作回执测试](../app/test/bot_test.dart)复现进入画布页却提示「已打开 首页」。兼容旧目标 home、courses、library，回执显示实际页签；个人资料与转写提示更新，移除 7 个已无调用的旧入口词条，重新生成本地化。Go 格式、vet、全量 race，Node 170 项、Flutter 460 项及 6 项仓库门禁通过。Flutter 分析仅有 397 项 info。 |
 
+| D 画布 HTTP 契约 | [共享请求与响应](../daemon/internal/server/testdata/canvas-library/http.json)由 [Go 临时库](../daemon/internal/server/canvas_library_fixture_test.go)、[Flutter](../app/test/canvas_http_test.dart) 和 [Node](../agent/src/canvas-http.test.mjs) 分别验证。7 次顺序请求覆盖清空笔记、旧基线返回 409、重读空正文、恢复正文、带小数与折叠状态的视口读写。客户端核对认证头、方法、路径、请求体、解码后的响应与错误状态，Go 在分片笔记本上重放。同批三端定向测试与仓库 6 项门禁通过。 |
+
 ## 交付顺序
 
 P0 和 A–F 的全量验收通过后，以最终验收的 Mac 版本为基准，原位更新 Mac、Windows 和 Android。分别记录安装版本、启动状态及课程、笔记本、手写与同步文件的核验结果。先比较各设备的文件清单，保留各端独有修改，处理分歧后再同步。设备凭据、视口与本机设置各端独立。三端验收之后，推送工作分支并向开发分支提交 PR。PR 附各批次验证证据及三端结果。
