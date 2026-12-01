@@ -136,11 +136,6 @@ func (l *Library) CanvasDocument(ctx context.Context, id string, next *StudyDocu
 		return StudyDocument{}, err
 	}
 	rel := h.Dir + "/study-canvas.json"
-	if h.Kind == "notebook" {
-		if _, err = h.Root.Lstat(rel); err != nil {
-			return StudyDocument{}, err
-		}
-	}
 	if next == nil {
 		return readStudy(h.Root, rel)
 	}
@@ -281,16 +276,10 @@ func (h CanvasHandle) summary() (CanvasSummary, error) {
 	s := CanvasSummary{ID: h.CanonicalID, Kind: h.Kind, Title: n.Title, PackIDs: n.PackIDs, Pinned: n.Pinned, UpdatedAt: n.UpdatedAt, LastOpenedAt: n.LastOpenedAt}
 	rel := h.Dir + "/study-canvas.json"
 	st, err := h.Root.Lstat(rel)
+	if errors.Is(err, os.ErrNotExist) && h.Kind == "notebook" {
+		st, err = h.Root.Lstat(h.Dir + "/notebook.json")
+	}
 	if err != nil {
-		if errors.Is(err, os.ErrNotExist) && h.Kind == "notebook" {
-			if drafts, derr := pendingDrafts(h); derr == nil {
-				s.PendingDrafts = len(drafts)
-			}
-			if nst, nerr := h.Root.Lstat(h.Dir + "/notebook.json"); nerr == nil {
-				s.UpdatedAt = max(s.UpdatedAt, nst.ModTime().Unix())
-			}
-			return s, nil
-		}
 		return s, err
 	}
 	d, err := readStudy(h.Root, rel)
@@ -498,7 +487,7 @@ func (l *Library) deleteCanvas(ctx context.Context, id string, onlyEmpty bool) e
 			return ErrStudyConflict
 		}
 		// Preserve sidecars an older client cannot interpret when considering an automatic deletion.
-		for _, name := range []string{"study-drafts", "study-conversations", "study-memory.json", "study-assets"} {
+		for _, name := range []string{"study-drafts", "study-conversations", "study-memory.json", "study-assets", "study-parts"} {
 			if _, err := h.Root.Lstat(h.Dir + "/" + name); err == nil {
 				return ErrStudyConflict
 			} else if !errors.Is(err, os.ErrNotExist) {

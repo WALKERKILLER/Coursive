@@ -204,8 +204,7 @@ func (l *Library) snapshotBundle(ctx context.Context, h CanvasHandle, withMedia 
 		}
 		return err
 	}
-	doc.BaseHash = ""
-	raw, err := bundleJSON(doc)
+	raw, err := storedStudyBytes(doc)
 	if err != nil {
 		return out, err
 	}

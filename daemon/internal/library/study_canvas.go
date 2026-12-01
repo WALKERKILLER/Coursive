@@ -105,6 +105,8 @@ type StudyStroke struct {
 
 // StudyDocument is a lecture-local vector document, not a Markdown note. See spec 0019.
 type StudyDocument struct {
+	deskDecisions []json.RawMessage // Older file format, retained on disk across client saves.
+
 	BaseHash    string            `json:"base_hash,omitempty"`
 	Version     int               `json:"version"`
 	Revision    int64             `json:"revision"`
@@ -245,9 +247,21 @@ func seedStudyManifest(root *os.Root, rel, schema string, record any, extra map[
 	}
 	return writeStudyBytes(root, rel, b)
 }
+func storedStudyBytes(d StudyDocument) ([]byte, error) {
+	d.BaseHash = ""
+	return json.Marshal(struct {
+		StudyDocument
+		Decisions []json.RawMessage `json:"desk_decisions,omitempty"`
+	}{d, d.deskDecisions})
+}
+
 func readStudy(root *os.Root, rel string) (StudyDocument, error) {
 	st, e := root.Lstat(rel)
 	if os.IsNotExist(e) {
+		dir := path.Dir(rel)
+		if id, ok := strings.CutPrefix(dir, "notebooks/"); ok && notebookID.MatchString(id) {
+			return readSplitNotebook(root, dir)
+		}
 		return emptyStudy(), nil
 	}
 	if e != nil {
@@ -268,8 +282,13 @@ func readStudy(root *os.Root, rel string) (StudyDocument, error) {
 	if len(b) > StudyDocumentLimit {
 		return StudyDocument{}, ErrStudyLimit
 	}
-	var d StudyDocument
-	e = json.Unmarshal(b, &d)
+	var stored struct {
+		StudyDocument
+		Decisions []json.RawMessage `json:"desk_decisions"`
+	}
+	e = json.Unmarshal(b, &stored)
+	d := stored.StudyDocument
+	d.deskDecisions = stored.Decisions
 	if e != nil {
 		return d, fmt.Errorf("画布文件无法读取：%w", e)
 	}
@@ -496,6 +515,9 @@ func (l *Library) saveStudy(ctx context.Context, h CanvasHandle, d StudyDocument
 	}
 	if old.Version < d.Version && old.Revision > 0 {
 		previous, err := r.ReadFile(dir + "/study-canvas.json")
+		if errors.Is(err, os.ErrNotExist) && h.Kind == "notebook" {
+			previous, err = storedStudyBytes(old)
+		}
 		if err != nil {
 			return d, err
 		}
@@ -509,8 +531,8 @@ func (l *Library) saveStudy(ctx context.Context, h CanvasHandle, d StudyDocument
 		}
 	}
 	d.Revision++
-	d.BaseHash = ""
-	b, e := json.Marshal(d)
+	d.deskDecisions = old.deskDecisions
+	b, e := storedStudyBytes(d)
 	if e != nil {
 		return d, e
 	}

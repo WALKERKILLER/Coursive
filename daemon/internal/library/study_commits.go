@@ -163,7 +163,7 @@ func (l *Library) publishCanvasTransaction(ctx context.Context, h CanvasHandle, 
 	after := d
 	after.Revision++
 	after.BaseHash = ""
-	bytes, err := json.Marshal(after)
+	bytes, err := storedStudyBytes(after)
 	if err != nil {
 		return 0, err
 	}

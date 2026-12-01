@@ -84,9 +84,8 @@ func (l *Library) createNotebook(ctx context.Context, title string, packs, files
 	if err != nil {
 		return n, err
 	}
-	d := emptyStudy()
+	d := emptyNotebook()
 	d.Objects = cards
-	d.Camera.Z = 1
 	if err = validateStudy(d, r, stage, true); err != nil {
 		return n, err
 	}
