@@ -200,7 +200,7 @@ test("automatic task creation saves the card first and cannot recreate a manuall
 	assert.deepEqual(deps.tasks.list(), []);
 });
 
-test("automatic task creation rechecks approval and never starts a task with writes before confirmation", async (t) => {
+test("automatic task creation rechecks approval and refuses new write grants", async (t) => {
 	const { bot, deps, dir, prefs, tools, done } = await setup();
 	t.after(done);
 	deps.tasks = createTaskStore(dir);
@@ -215,11 +215,8 @@ test("automatic task creation rechecks approval and never starts a task with wri
 	assert.deepEqual(deps.tasks.list(), []);
 	bot.propose = propose;
 	prefs.approval = "auto";
-	const withWrites = await tools.create_task.execute("needs-approval", { ...taskInput, writes: ["notes"] });
-	assert.equal(withWrites.details.proposal.state, "pending");
+	await assert.rejects(tools.create_task.execute("needs-approval", { ...taskInput, writes: ["notes"] }), { status: 400 });
 	assert.deepEqual(deps.tasks.list(), []);
-	await applyOperationProposal(withWrites.details.proposal.id, deps);
-	assert.deepEqual(deps.tasks.list().map(task => task.writes), [["notes"]]);
 });
 
 test("a replaced task card cannot substitute a different operation during automatic creation", async (t) => {
@@ -507,7 +504,9 @@ test("tasks are undoable and plugin authorization is user-only", async () => {
 	const { tools, bot, done } = await setup();
 	try {
 		await assert.rejects(tools.create_task.execute("1", { name: "x", prompt: "y", schedule: { type: "daily", time: "25:00" } }), /HH:MM/);
-		const r = await tools.create_task.execute("2", { name: "周复习", prompt: "复习本周课程", schedule: { type: "weekly", days: [7], time: "20:00" } });
+		const task = { name: "周复习", prompt: "复习本周课程", schedule: { type: "weekly", days: [7], time: "20:00" } };
+		await assert.rejects(tools.create_task.execute("2", {...task, writes: ["notes"]}), {status: 400});
+		const r = await tools.create_task.execute("2", task);
 		assert.deepEqual(bot.proposal(r.details.app.proposal_id).undo, { type: "delete_task", id: "t1" });
 		assert.equal(tools.toggle_plugin, undefined);
 	} finally {
