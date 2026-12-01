@@ -115,6 +115,33 @@ func TestScopeKeepsSecretsAndScratchOut(t *testing.T) {
 	}
 }
 
+func TestDraftSidecarAloneNotifiesReceivingDevice(t *testing.T) {
+	srv := davServer(t)
+	a, b := newDevice(t), newDevice(t)
+	connect(t, a, srv.URL, false)
+	connect(t, b, srv.URL, false)
+	const document = "library/notebooks/notebook/study-canvas.json"
+	const draft = "library/notebooks/notebook/study-drafts/proposal.json"
+	const body = `{"revision":7,"objects":[]}`
+	a.write(t, document, body, time.Hour)
+	a.sync(t)
+	b.sync(t)
+	before := b.changedLib
+	a.write(t, draft, `{"draft_id":"proposal"}`, 0)
+	a.sync(t)
+	if res := b.sync(t); res.Downloaded != 1 || b.changedLib != before+1 || b.read(document) != body {
+		t.Fatalf("sidecar arrival = %+v, library notifications %d", res, b.changedLib-before)
+	}
+	local, _ := a.Roots.Abs(draft)
+	if err := os.Remove(local); err != nil {
+		t.Fatal(err)
+	}
+	a.sync(t)
+	if res := b.sync(t); res.Deleted != 1 || res.Downloaded != 0 || b.changedLib != before+2 || b.read(document) != body || b.read(draft) != "<missing>" {
+		t.Fatalf("sidecar removal = %+v, library notifications %d", res, b.changedLib-before)
+	}
+}
+
 func TestWebDAVSyncBetweenDevices(t *testing.T) {
 	srv := davServer(t)
 	a, b := newDevice(t), newDevice(t)

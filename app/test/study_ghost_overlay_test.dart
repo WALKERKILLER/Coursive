@@ -215,6 +215,42 @@ void main() {
     },
   );
 
+  testWidgets(
+    'library sync refreshes pending review without changing the open document',
+    (t) async {
+      final api = _DraftApi()..pending = false;
+      final key = await open(t, api);
+      final document = key.currentState!.document!;
+      final original = jsonDecode(jsonEncode(document.json()));
+      api.pending = true;
+      api.syncEvents.add({
+        'type': 'sync_done',
+        'data': {'uploaded': 1, 'downloaded': 0},
+      });
+      await t.pumpAndSettle();
+      expect(find.byTooltip(l10n.ghostAccept), findsNothing);
+
+      const received = {
+        'type': 'notes_changed',
+        'data': {'reason': 'sync'},
+      };
+      api.syncEvents.add(received);
+      await t.pumpAndSettle();
+      expect(find.byTooltip(l10n.ghostAccept), findsOneWidget);
+      expect(api.accepted, isFalse);
+      expect(document.json(), original);
+
+      api.pending = false;
+      api.syncEvents.add(received);
+      await t.pumpAndSettle();
+      expect(find.byTooltip(l10n.ghostAccept), findsNothing);
+      expect(key.currentState!.document, same(document));
+      expect(document.json(), original);
+      await t.pumpWidget(const SizedBox());
+      await api.syncEvents.close();
+    },
+  );
+
   testWidgets('a remote offscreen draft waits for user navigation', (t) async {
     final api = _DraftApi(x: 9000), key = await open(t, api);
     final camera = key.currentState!.document!.camera;

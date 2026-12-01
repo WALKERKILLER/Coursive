@@ -440,8 +440,15 @@ class StudyCanvasState extends State<StudyCanvas>
     });
     _syncSubscription = widget.api.sse('/api/events').listen((e) {
       final trace = e['data'];
-      if (e['type'] == 'notes_changed' && trace is Map && trace['id'] is String && document != null) {
-        unawaited(_cardNotes.refresh(document!, noteId: trace['id'] as String));
+      if (e['type'] == 'notes_changed' && trace is Map) {
+        final note = trace['id'];
+        final current = document;
+        if (note is String && current != null) {
+          unawaited(_cardNotes.refresh(current, noteId: note));
+        } else if (note == null && trace['reason'] == 'sync') {
+          // Received library files can change review state without a new document revision.
+          unawaited(_draftReview.refresh());
+        }
       }
       if (trace is Map && trace['canvas_id']==widget.host.id && ['canvas_draft_changed','canvas_draft_applied','canvas_changed'].contains(e['type'])) {
         if(['canvas_draft_changed','canvas_draft_applied'].contains(e['type'])||trace['commit_id']!=null)unawaited(_draftReview.refresh());
