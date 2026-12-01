@@ -58,6 +58,7 @@ flowchart LR
 | A 目录与记忆索引 | 列表和索引共用一次锁内遍历，重建索引时每份文档解析一次。画布句柄持有统一的分片读取入口和唯一的挂载资料包清单。[记忆回归](../daemon/internal/library/study_memory_test.go)复现记忆 JSON 类型错误导致整库搜索失败，验证局部损坏时仍可检索正文、保存编辑、恢复原记忆；坏文件字节保留。[挂载回归](../daemon/internal/library/canvas_note_test.go)复现解除挂载后卡片仍命中原笔记，验证移除及重新挂载后立即更新。Go 格式、vet、全量 race、Node 167 项、Flutter 447 项和 6 项仓库门禁通过，Flutter 分析仅有 info。 |
 | B 画布保存与冲突恢复 | 两种画布入口共用宿主适配器和[持久化控制器](../app/lib/features/study_canvas/study_canvas_persistence.dart)。[笔记本回归](../app/test/canvas_start_test.dart)在修复前复现两种失败。保留本机编辑后重新读取已保存正文、共享视口和折叠尺寸，并核对本机视口。采用远端时模拟断网，验证恢复文件字节保留、可继续选择或返回；重试成功后才清理草稿。Go 格式、vet 和全量 race 通过，Node 167 项、Flutter 449 项通过，Flutter 分析仅有 392 项 info。 |
 | B 草稿审查与撤回 | [审查控制器](../app/lib/features/study_canvas/study_draft_controller.dart)统一读取、单项接受、拒绝和按提交撤回。守住写操作互斥，退出后丢弃迟到响应。[回归用例](../app/test/study_ghost_overlay_test.dart)复现服务端已接受、画布读取失败时仍显示「接受此项」。修复后可看到提交历史，同步恢复后展示正式卡片。另覆盖写前退出、并发审查、迟到读、手写落笔至撤回的坐标及压力。Flutter 分析仅有 info，草稿、手写、画布交互共 21 项定向测试通过。 |
+| B 外链笔记编辑 | [笔记读取与保存](../app/lib/features/study_canvas/study_card_notes.dart)统一课次笔记与已链接笔记的编辑读取、同步刷新、来源检查和有基线的保存。[编辑器回归](../app/test/study_markdown_reading_test.dart)先复现旧编辑读取覆盖另一端刚更新的正文。修复后迟到结果无法替换新正文；404 仅在后台刷新且卡片仍引用同一文档时清空缓存，主动编辑时提示读取失败。Flutter 分析仅有 info，Markdown 与课程笔记 17 项定向测试通过。 |
 
 ## 交付顺序
 

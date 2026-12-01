@@ -8,9 +8,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gpt_markdown/gpt_markdown.dart' show LinkTextSpan;
 
+import '../lib/core/api.dart' show ApiError;
+import '../lib/features/study_canvas/study_card_notes.dart';
 import '../lib/features/study_canvas/outline_document.dart';
 import '../lib/features/study_canvas/study_document.dart';
 import '../lib/widgets/coursive_markdown.dart';
+import '../lib/l10n/l10n.dart';
 import 'study_canvas_ui_test.dart' as fixture;
 import 'study_handwriting_test.dart' show close, sheet;
 import 'study_pdf_column_test.dart' as pdf;
@@ -117,7 +120,7 @@ void main() {
     expect(current.text, api.body);
     await t.tap(find.byIcon(Icons.more_horiz_rounded).first);
     await t.pumpAndSettle();
-    await t.tap(find.text('编辑 Markdown'));
+    await t.tap(find.text(l10n.studyEditMarkdown));
     await t.pumpAndSettle();
     final editor = find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextField));
     final original = api.body;
@@ -134,6 +137,60 @@ void main() {
     await t.pumpAndSettle();
     expect(current.text, isEmpty);
     await close(t);
+  });
+
+  testWidgets('a late editor read cannot replace the newer linked note body', (t) async {
+    final card = imported('')..generation = 'linked-note'..documentId = 'source-note';
+    final api = _CardNoteApi((sheet()..cards.add(card)).json());
+    final key = await fixture.open(t, api);
+    final current = key.currentState!.document!.cards.single;
+    await t.tap(find.byIcon(Icons.more_horiz_rounded).first);
+    await t.pumpAndSettle();
+    final old = Completer<Map>();
+    api.nextNoteRead = old;
+    await t.tap(find.text(l10n.studyEditMarkdown));
+    await t.pumpAndSettle();
+    expect(api.nextNoteRead, isNull);
+    api.body = 'changed on another device';
+    api.syncEvents.add({'type': 'notes_changed', 'data': {'id': 'source-note'}});
+    await t.pumpAndSettle();
+    expect(current.text, api.body);
+    old.complete({'id': 'source-note', 'body': 'old editor response'});
+    await t.pumpAndSettle();
+    expect(current.text, api.body);
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(api.edits, isEmpty);
+    await close(t);
+  });
+
+  test('only a current background 404 clears a linked note', () async {
+    final card = imported()..generation = 'linked-note'..documentId = 'source-note';
+    final doc = sheet()..cards.add(card);
+    final api = _CardNoteApi(doc.json());
+    final notes = StudyCardNotes(api, 'lec:fixture', (d) => d == doc,
+        (card, body) => card.text = body);
+    final cached = card.text;
+    final old = Completer<Map>();
+    api.nextNoteRead = old;
+    final stale = notes.refresh(doc);
+    card.documentId = 'different-note';
+    old.completeError(ApiError(404, 'not found'));
+    await stale;
+    expect(card.text, cached);
+
+    card.documentId = 'source-note';
+    final missing = Completer<Map>();
+    api.nextNoteRead = missing;
+    final editing = expectLater(notes.openEditor(doc, card), throwsA(isA<ApiError>()));
+    missing.completeError(ApiError(404, 'not found'));
+    await editing;
+    expect(card.text, cached);
+    final removed = Completer<Map>();
+    api.nextNoteRead = removed;
+    final refreshed = notes.refresh(doc);
+    removed.completeError(ApiError(404, 'not found'));
+    await refreshed;
+    expect(card.text, isEmpty);
   });
 
   test('recognizes daemon asset suffix even after a title change', () {
@@ -208,7 +265,7 @@ void main() {
     ]);
     expect(raw, imported().text);
     await selectWord(t, 12, 19);
-    await t.tap(find.text('编辑 Markdown'));
+    await t.tap(find.text(l10n.studyEditMarkdown));
     await t.pumpAndSettle();
     final editor = find.descendant(
       of: find.byType(AlertDialog),

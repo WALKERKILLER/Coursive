@@ -46,6 +46,7 @@ import 'study_query.dart';
 import 'study_visual.dart';
 import 'study_canvas_video.dart';
 import 'study_canvas_persistence.dart';
+import 'study_card_notes.dart';
 export 'study_canvas_persistence.dart' show CanvasHostAdapter;
 import 'study_attachment.dart';
 import 'study_pdf_column.dart';
@@ -456,7 +457,7 @@ class StudyCanvasState extends State<StudyCanvas>
     _syncSubscription = widget.api.sse('/api/events').listen((e) {
       final trace = e['data'];
       if (e['type'] == 'notes_changed' && trace is Map && trace['id'] is String && document != null) {
-        unawaited(_refreshCardNotes(document!, noteId: trace['id'] as String));
+        unawaited(_cardNotes.refresh(document!, noteId: trace['id'] as String));
       }
       if (trace is Map && trace['canvas_id']==widget.host.id && ['canvas_draft_changed','canvas_draft_applied','canvas_changed'].contains(e['type'])) {
         if(['canvas_draft_changed','canvas_draft_applied'].contains(e['type'])||trace['commit_id']!=null)unawaited(_draftReview.refresh());
@@ -469,7 +470,7 @@ class StudyCanvasState extends State<StudyCanvas>
       if (e['type'] == 'sync_done' &&
           ((e['data'] as Map?)?['downloaded'] as num? ?? 0) > 0) {
         final d = document;
-        if (d != null) unawaited(_refreshCardNotes(d));
+        if (d != null) unawaited(_cardNotes.refresh(d));
         unawaited(_refreshFromSync());
       }
     }, onError: (_) {});
@@ -541,7 +542,7 @@ class StudyCanvasState extends State<StudyCanvas>
         document!.edit = 1;
         _persistence.loaded(data, document!, recovered: true);
         document!.addListener(_changed);
-        unawaited(_refreshCardNotes(document!));
+        unawaited(_cardNotes.refresh(document!));
         setState(() {
           _loadError = null;
           _status = l10n.canvasRecoveredDraft;
@@ -555,7 +556,7 @@ class StudyCanvasState extends State<StudyCanvas>
         _lessonStarted = true;
         WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) unawaited(_openLesson(reveal:widget.startLesson)); });
       }
-      unawaited(_refreshCardNotes(d));
+      unawaited(_cardNotes.refresh(d));
       if (!_startConsumed) {
         _startConsumed = true;
         WidgetsBinding.instance.addPostFrameCallback((_) async {
@@ -590,36 +591,18 @@ class StudyCanvasState extends State<StudyCanvas>
     }
   }
 
-  // Only the newest outstanding read may update a card in this document.
-  final _cardNoteReads = Expando<Object>();
-
-  Future<void> _refreshCardNotes(StudyDocument d, {String? noteId}) async {
-    final cards = d.cards.where((c) =>
-        c.externalNote && (noteId == null || c.documentId == noteId)).toList();
-    for (final c in cards) {
-      if (!mounted || document != d) return;
-      final request = Object();
-      final reference = c.documentId, previous = c.text;
-      _cardNoteReads[c] = request;
-      String body;
-      try {
-        final note = await widget.api.readCanvasCardNote(widget.host.id, c.id);
-        if (note['id'] != reference || note['body'] is! String) continue;
-        body = note['body'] as String;
-      } on ApiError catch (e) {
-        if (e.status != 404) continue;
-        body = '';
-      } catch (_) {
-        continue;
-      }
-      if (!mounted || document != d) return;
-      if (_cardNoteReads[c] != request || c.documentId != reference ||
-          !d.cards.contains(c) || c.text != previous || c.text == body) continue;
-      _rebaseMarkdownNotes(c, body);
-      c.text = body;
-      setState(() => _cardTextEpoch++);
-    }
-  }
+  late final _cardNotes = StudyCardNotes(
+    widget.api,
+    widget.host.id,
+    (doc) => mounted && document == doc,
+    (card, body) {
+      _rebaseMarkdownNotes(card, body);
+      setState(() {
+        card.text = body;
+        _cardTextEpoch++;
+      });
+    },
+  );
 
   Future<void> _refreshFromSync() async {
     if (_refreshing || !mounted) return;
@@ -1811,17 +1794,12 @@ class StudyCanvasState extends State<StudyCanvas>
           if (mounted) _toast(l10n.studyPendingSave);
           return;
         }
-        if (!mounted || document != d || d == null || !d.cards.contains(card)) return;
-        final note = await widget.api.readCanvasCardNote(widget.host.id, card.id);
-        if (!mounted || document != d || !d.cards.contains(card)) return;
-        if (note['id'] != reference || reference != card.documentId || note['body'] is! String) {
-          _toast(l10n.studySelectionChanged);
+        if (!mounted || d == null) return;
+        if (!await _cardNotes.openEditor(d, card)) {
+          if (mounted) _toast(l10n.studySelectionChanged);
           return;
         }
-        _cardNoteReads[card] = null;
-        final body = note['body'] as String;
-        _rebaseMarkdownNotes(card, body);
-        setState(() { card.text = body; _cardTextEpoch++; });
+        if (!mounted || document != d || !d.cards.contains(card)) return;
       } catch (e) {
         if (mounted) _toast('$e');
         return;
@@ -1883,17 +1861,20 @@ class StudyCanvasState extends State<StudyCanvas>
     }
     if (card != null && card.externalNote) {
       try {
-        await widget.api.saveCanvasCardNote(widget.host.id, card.id, reference!, original!, text);
+        if (!await _cardNotes.save(d, card, reference!, original!, text)) {
+          if (mounted) _toast(l10n.studySelectionChanged);
+          return;
+        }
+        if (!mounted || document != d || !d.cards.contains(card)) return;
       } catch (e) { if (mounted) _toast('$e'); return; }
-      if (!mounted || document != d || !d.cards.contains(card) || reference != card.documentId) return;
-      _cardNoteReads[card] = null;
     } else {
       d.checkpoint();
+      if (card != null) {
+        _rebaseMarkdownNotes(card, text);
+        card.text = text;
+      }
     }
-    if (card != null) {
-      _rebaseMarkdownNotes(card, text);
-      card.text = text;
-    } else {
+    if (card == null) {
       final p = _world(_viewport.center(Offset.zero));
       final c = StudyCard(
         id: studyId(),
