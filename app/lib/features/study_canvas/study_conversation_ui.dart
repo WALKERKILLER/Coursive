@@ -27,7 +27,7 @@ extension _StudyModules on StudyCanvasState {
             card.id: card.page,
       },
       'include_video': ids.contains('lecture'),
-      'video_ms': widget._player?.position.value.inMilliseconds ?? 0,
+      'video_ms': widget.host.player?.position.value.inMilliseconds ?? 0,
       'object_video_ms': {
         for (final id in ids)
           if (_localVideoTimes.containsKey(id)) id: _localVideoTimes[id],
@@ -1311,7 +1311,7 @@ class _ConversationBodyState extends State<_ConversationBody> {
       'objects': selected.take(12).toList(),
       'selection': {},
       'include_video': selected.contains('lecture'),
-      'video_ms': owner.widget._player?.position.value.inMilliseconds ?? 0,
+      'video_ms': owner.widget.host.player?.position.value.inMilliseconds ?? 0,
       'object_video_ms': {
         for (final id in selected)
           if (owner._localVideoTimes.containsKey(id))

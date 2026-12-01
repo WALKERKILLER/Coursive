@@ -158,7 +158,7 @@ class _CanvasPdfState extends State<_CanvasPdf> {
   }
   void _seek(){ _pendingMs=_linked?.positionMs; _scheduleFollow(); }
   void _bind(){
-    final next=widget.root==null && widget.card.originalPath.endsWith('_课件截图版.pdf') ? widget.owner.widget._player : null;
+    final next=widget.root==null && widget.card.originalPath.endsWith('_课件截图版.pdf') ? widget.owner.widget.host.player : null;
     if(identical(next,_linked)) return;
     _linked?.seekEvents.removeListener(_seek);
     _linked?.removeListener(_scheduleFollow);

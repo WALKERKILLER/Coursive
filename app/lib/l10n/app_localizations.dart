@@ -14655,6 +14655,24 @@ abstract class AppLocalizations {
   /// **'任务已交给助手'**
   String get canvasTaskSent;
 
+  /// No description provided for @canvasRecoveredDraft.
+  ///
+  /// In zh, this message translates to:
+  /// **'已恢复本机草稿，请选择保留版本'**
+  String get canvasRecoveredDraft;
+
+  /// No description provided for @canvasKeepLocalDraft.
+  ///
+  /// In zh, this message translates to:
+  /// **'保留本机'**
+  String get canvasKeepLocalDraft;
+
+  /// No description provided for @canvasUseRemoteDraft.
+  ///
+  /// In zh, this message translates to:
+  /// **'采用另一端'**
+  String get canvasUseRemoteDraft;
+
   /// No description provided for @canvasCleanupFailed.
   ///
   /// In zh, this message translates to:

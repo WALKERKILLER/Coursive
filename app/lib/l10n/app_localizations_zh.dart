@@ -8373,6 +8373,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get canvasTaskSent => '任务已交给助手';
 
   @override
+  String get canvasRecoveredDraft => '已恢复本机草稿，请选择保留版本';
+
+  @override
+  String get canvasKeepLocalDraft => '保留本机';
+
+  @override
+  String get canvasUseRemoteDraft => '采用另一端';
+
+  @override
   String canvasCleanupFailed(String error) {
     return '未能清理空画布：$error';
   }

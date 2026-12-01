@@ -278,6 +278,73 @@ void main() {
     expect(api.removed, isEmpty);
     expect(prefs.getString(key), draft);
   });
+  testWidgets('a failed remote choice leaves the recovered notebook available for retry', (t) async {
+    final (api, _) = await pump(t, const CanvasGrid());
+    const key = 'notebook-draft-0123456789abcdef0123456789abcdef';
+    final prefs = await SharedPreferences.getInstance();
+    final local = StudyDocument()
+      ..cards.add(StudyCard(id: 'draft', type: 'text', layer: 'main',
+          rect: const Rect.fromLTWH(20, 20, 300, 150))..text = 'unsaved edit');
+    final draft = jsonEncode(local.json());
+    await prefs.setString(key, draft);
+    await t.tap(find.text(l10n.canvasStartNew));
+    await t.pumpAndSettle();
+    final state = t.state<StudyCanvasState>(find.byType(StudyCanvas));
+    final read = Completer<Map<String, dynamic>>();
+    api.nextRead = read;
+    await t.tap(find.text(l10n.canvasUseRemoteDraft));
+    await t.pump();
+    read.completeError(StateError('offline'));
+    await t.pumpAndSettle();
+    expect(prefs.getString(key), draft);
+    expect(state.document!.cards.single.text, 'unsaved edit');
+    expect(find.text(l10n.canvasUseRemoteDraft), findsOneWidget);
+    await t.tap(find.text(l10n.canvasUseRemoteDraft));
+    await t.pumpAndSettle();
+    expect(state.document!.cards, isEmpty);
+    expect(prefs.getString(key), isNull);
+    await t.pumpWidget(const SizedBox());
+  });
+  testWidgets('keeping notebook edits preserves the latest shared view and the local view', (t) async {
+    final (api, _) = await pump(t, const CanvasGrid());
+    final original = StudyDocument()
+      ..cards.add(StudyCard(id: 'card', type: 'text', layer: 'main',
+          rect: const Rect.fromLTWH(40, 50, 320, 300)));
+    api.doc = original.json();
+    api.viewport = {'camera': {'x': 12, 'y': 34, 'z': 1}, 'collapsed_ids': []};
+    await t.tap(find.text(l10n.canvasStartNew));
+    await t.pumpAndSettle();
+    final canvas = t.state<StudyCanvasState>(find.byType(StudyCanvas));
+    final local = canvas.document!;
+    local.cards.single.text = 'local edit';
+    local.changed();
+    final remote = StudyDocument.fromJson(api.doc)
+      ..revision = 1
+      ..baseHash = 'remote'
+      ..camera = const Offset(250, 150);
+    remote.cards.single
+      ..collapsed = true
+      ..expandedH = 300
+      ..rect = const Rect.fromLTWH(40, 50, 320, 60);
+    api.doc = remote.json();
+    expect(await canvas.flush(), isFalse);
+    await t.pumpAndSettle();
+    await t.tap(find.text(l10n.canvasKeepLocalDraft));
+    await t.pumpAndSettle();
+    expect(api.doc['revision'], 2);
+    expect(api.doc['camera'], remote.json()['camera']);
+    final saved = api.doc['objects'].single;
+    expect(saved['text'], 'local edit');
+    expect(saved['collapsed'], isTrue);
+    expect(saved['h'], 60);
+    expect(saved['expanded_h'], 300);
+    expect(local.camera, const Offset(12, 34));
+    expect(local.cards.single.collapsed, isFalse);
+    expect(local.cards.single.rect.height, 300);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('notebook-draft-0123456789abcdef0123456789abcdef'), isNull);
+    await t.pumpWidget(const SizedBox());
+  });
   testWidgets('assistant button stays top-right and re-docks the right pane', (t) async {
     await pump(t, const AppShell());
     await t.pump();

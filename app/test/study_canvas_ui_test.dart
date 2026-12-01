@@ -239,8 +239,7 @@ Future<GlobalKey<StudyCanvasState>> open(
           prefs: prefs,
           child: StudyCanvas(
             key: key,
-            api: api,
-            ctl: player ?? FixturePlayer(),
+            host: CanvasHostAdapter.lecture(api, player ?? FixturePlayer()),
             video: video ?? const Text('视频占位'),
             readClipboardFiles: clipboard ?? () async => [],
             panel: const SizedBox(width: 240),

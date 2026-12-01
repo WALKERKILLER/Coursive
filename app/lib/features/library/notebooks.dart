@@ -227,12 +227,11 @@ class _NotebookPageState extends State<_NotebookPage> {
     child: Scaffold(
       body: StudyCanvasSurface(
         prefs: context.watch<UiPrefs>(),
-        child: StudyCanvas.notebook(
+        child: StudyCanvas(
           pdfLibraryRoot: context.read<AppState>().daemon.libraryRoot,
           key: canvas,focusCard:widget.focusCard,
-          api: context.read<AppState>().api,
-          id: widget.id,
-          name: widget.title,
+          host: CanvasHostAdapter.notebook(context.read<AppState>().api, widget.id),
+          title: widget.title,
           initialFiles: widget.files,
           packIds: widget.packIds,
           initialIntent: widget.intent,

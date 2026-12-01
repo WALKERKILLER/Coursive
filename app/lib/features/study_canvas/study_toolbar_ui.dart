@@ -209,14 +209,14 @@ extension _StudyToolbars on StudyCanvasState {
           key: const ValueKey('study-plugins'),
         ),
       _topAction('纸张背景', Icons.wallpaper_outlined, _paperSettings),
-      if (_remotePending) ...[
+      if (_persistence.hasConflict) ...[
         TextButton(
-          onPressed: () => _resolveRemote(true),
-          child: const Text('保留本机'),
+          onPressed: !_resolvingConflict ? () => _resolveRemote(true) : null,
+          child: Text(l10n.canvasKeepLocalDraft),
         ),
         TextButton(
-          onPressed: () => _resolveRemote(false),
-          child: const Text('采用另一端'),
+          onPressed: !_resolvingConflict ? () => _resolveRemote(false) : null,
+          child: Text(l10n.canvasUseRemoteDraft),
         ),
       ],
     ];
@@ -272,7 +272,7 @@ extension _StudyToolbars on StudyCanvasState {
       PopupMenuItem(
         enabled: false,
         child: Text(
-          _canvasTitle ?? widget.title ?? widget._player?.lecture?.shortTitle ?? '学习画布',
+          _canvasTitle ?? widget.title ?? widget.host.player?.lecture?.shortTitle ?? l10n.studyTitle,
         ),
       ),
       PopupMenuItem(value:'skills',child:Text(l10n.canvasSkills)),
@@ -305,7 +305,7 @@ extension _StudyToolbars on StudyCanvasState {
   );
 
   Future<void> _renameCanvas() async {
-    String value = _canvasTitle ?? widget.title ?? widget._player?.lecture?.shortTitle ?? '';
+    String value = _canvasTitle ?? widget.title ?? widget.host.player?.lecture?.shortTitle ?? '';
     final title=await showDialog<String>(context:context,builder:(dialog)=>AlertDialog(
       title:Text(l10n.commonRename),content:TextFormField(initialValue:value,maxLength:100,
         autofocus:true,onChanged:(v)=>value=v.trim(),onFieldSubmitted:(v){if(v.trim().isNotEmpty)Navigator.pop(dialog,v.trim());}),

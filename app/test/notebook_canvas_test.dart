@@ -73,11 +73,10 @@ void main() {
         home: Scaffold(
           body: StudyCanvasSurface(
             prefs: prefs,
-            child: StudyCanvas.notebook(
+            child: StudyCanvas(
               key: canvasKey,
-              api: api,
-              id: bookId,
-              name: 'Canvas',
+              host: CanvasHostAdapter.notebook(api, bookId),
+              title: 'Canvas',
               pdfLibraryRoot: tmp!.path,
               openCanvasPDF: (src, out) async {
                 expect(out, endsWith('courseware/Lecture · 批注版.pdf'));
@@ -202,11 +201,10 @@ void main() {
           home: Scaffold(
             body: StudyCanvasSurface(
               prefs: prefs,
-              child: StudyCanvas.notebook(
+              child: StudyCanvas(
                 key: key,
-                api: api,
-                id: bookId,
-                name: 'Test',
+                host: CanvasHostAdapter.notebook(api, bookId),
+                title: 'Test',
                 onBack: () {},
               ),
             ),

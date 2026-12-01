@@ -45,6 +45,8 @@ import 'study_document.dart';
 import 'study_query.dart';
 import 'study_visual.dart';
 import 'study_canvas_video.dart';
+import 'study_canvas_persistence.dart';
+export 'study_canvas_persistence.dart' show CanvasHostAdapter;
 import 'study_attachment.dart';
 import 'study_pdf_column.dart';
 import 'study_shape.dart';
@@ -90,68 +92,34 @@ part 'study_plugin_ui.dart';
 
 enum StudyTool { pan, select, pen, highlighter, eraser, region }
 
-class CanvasHostAdapter {
-  const CanvasHostAdapter(this.api, {this.notebookId, this.player});
-  final Api api;
-  final String? notebookId;
-  final LecturePlayer? player;
-  String get id => notebookId == null ? 'lec:${player!.lectureId}' : 'nb:$notebookId';
-  String get workspaceId => player?.lectureId ?? id;
-}
-
 class StudyCanvas extends StatefulWidget {
   const StudyCanvas({
     super.key,
-    required this.api,
-    required LecturePlayer ctl,
-    required this.video,
-    required this.panel,
-    required this.onClassic,
-    this.pdfLibraryRoot,this.focusCard,
+    required this.host,
+    required this.onBack,
+    this.title,
+    this.initialFiles = const [],
+    this.packIds = const [],
+    this.initialIntent = '',
+    this.video = const SizedBox.shrink(),
+    this.panel = const SizedBox.shrink(),
+    this.onClassic,
+    this.onAsk,
+    this.pdfLibraryRoot,
+    this.focusCard,
     this.openCanvasPDF = DockPDF.open,
     this.readClipboardFiles = readMacClipboardFiles,
-    required this.onAsk,
-    required this.onBack,
     this.fullscreen = false,
     this.startLesson = false,
-  }) : _player = ctl,
-       initialFiles = const [], initialIntent = '', packIds = const [],
-       notebookId = null,
-       title = null;
-
-  const StudyCanvas.notebook({
-    super.key,
-    required this.api,
-    required String id,
-    required String name,
-    this.initialFiles = const [], this.packIds = const [], this.initialIntent = '',
-    this.pdfLibraryRoot,this.focusCard,
-    this.openCanvasPDF = DockPDF.open,
-    this.readClipboardFiles = readMacClipboardFiles,
-    required this.onBack,
-  }) : notebookId = id,
-       title = name,
-       _player = null,
-       video = const SizedBox.shrink(),
-       panel = const SizedBox.shrink(),
-       onAsk = null,
-       onClassic = null,
-       fullscreen = false,
-       startLesson = false;
-  final String? notebookId, title,focusCard;
+  });
+  final CanvasHostAdapter host;
+  final String? title, focusCard;
   final List<XFile> initialFiles;
   final List<String> packIds;
   final String initialIntent;
-  CanvasHostAdapter get host => CanvasHostAdapter(api, notebookId: notebookId, player: _player);
-  bool get standalone => notebookId != null;
-  String get draftKey => standalone
-      ? 'notebook-draft-$notebookId'
-      : 'study-draft-${ctl.lectureId}';
-  Future<dynamic> load() => api.readCanvasDocument(host.id);
-  Future<dynamic> save(Map<String, dynamic> document) => api.saveCanvasDocument(host.id, document);
-  final Api api;
-  final LecturePlayer? _player;
-  LecturePlayer get ctl => _player!;
+  bool get standalone => host.standalone;
+  Api get api => host.api;
+  LecturePlayer get ctl => host.player!;
   final Widget video, panel;
   final VoidCallback? onClassic;
   final String? pdfLibraryRoot;
@@ -180,6 +148,7 @@ class StudyCanvasState extends State<StudyCanvas>
   int _markdownMarksEdit = -1;
   Map<String, Map<int, List<_MarkdownMark>>> _markdownMarks = {};
   Object? _loadError, _saveError;
+  bool _resolvingConflict = false;
 
   /// Enabled plugins and whether one offers a canvas tool, read in [build].
   Set<String> _enabledPlugins = const {};
@@ -303,7 +272,7 @@ class StudyCanvasState extends State<StudyCanvas>
     final base = filePath.normalize(widget.pdfLibraryRoot!);
     final source = filePath.normalize(filePath.join(base, root.source));
     final scope = widget.standalone
-        ? 'notebooks/${widget.notebookId}'
+        ? 'notebooks/${widget.host.notebookId}'
         : widget.ctl.lecture!.dir;
     final folder = filePath.normalize(filePath.join(base, scope, 'courseware'));
     if (!filePath.isWithin(base, source) || !filePath.isWithin(base, folder))
@@ -372,17 +341,13 @@ class StudyCanvasState extends State<StudyCanvas>
   final _dropHint = ValueNotifier<Rect?>(null);
   String _status = l10n.studyOpening;
   bool _importing = false, _disposed = false;
-  Timer? _saveTimer, _viewportTimer;
+  final _persistence = StudyCanvasPersistence();
+  Timer? _viewportTimer;
   bool _viewportDirty = false, _startConsumed = false, _hasLocalDock = false;
-  Map _sharedCamera = {};
-  Set<String> _sharedCollapsed = {};
   Future<void>? _viewportWrite;
   Timer? _syncCheck;
   StreamSubscription? _syncSubscription;
-  bool _remotePending = false, _refreshing = false;
-  Map? _remoteDocument;
-  Future<bool>? _saving;
-  int _savedEdit = 0;
+  bool _refreshing = false;
   final _scene = ValueNotifier(0), _live = ValueNotifier(0);
   final _selection = <String>{};
   final _detail = StudySelection();
@@ -536,8 +501,7 @@ class StudyCanvasState extends State<StudyCanvas>
       _lessonBusy ||
       _importing ||
       _selectionBusy ||
-      (document != null && document!.edit != _savedEdit) ||
-      _saving != null ||
+      (document != null && _persistence.hasChanges(document!)) ||
       _drawingPointer != null ||
       _erasing ||
       _dragCard != null ||
@@ -547,34 +511,33 @@ class StudyCanvasState extends State<StudyCanvas>
   bool get _wholeCardSelected =>
       _selection.isNotEmpty && _detail.objectId == null;
 
-  Future<void> _load({Map? synced}) async {
+  Future<bool> _load({Map? synced, bool useRemote = false}) async {
     try {
-      final data = synced ?? await widget.load();
-      if (!mounted) return;
-      final prefs = await SharedPreferences.getInstance();
-      final draft = prefs.getString(widget.draftKey);
-      if (!mounted) return;
-      if (synced != null && _editingCanvas) return;
-      final d = StudyDocument.fromJson(data as Map);
+      final data = synced ?? await widget.host.load();
+      if (!mounted) return false;
+      final draft = useRemote ? null : await widget.host.recoveryDraft();
+      if (!mounted) return false;
+      if (synced != null && _editingCanvas) return false;
+      final d = StudyDocument.fromJson(data);
       final view = synced == null ? await widget.api.readCanvasViewport(widget.host.id) as Map
           : _viewportData(document ?? d);
-      if (!mounted || synced != null && _editingCanvas) { d.dispose(); return; }
-      _sharedCamera = Map.from(data['camera'] as Map);
-      _sharedCollapsed = {for(final card in d.cards) if(card.collapsed) card.id};
+      if (!mounted || synced != null && _editingCanvas) { d.dispose(); return false; }
       _applyViewport(d, view);
       if (draft != null) {
-        document?.dispose();
         d.dispose();
-        _remoteDocument = data;
-        _remotePending = true;
-        document = StudyDocument.fromJson(jsonDecode(draft) as Map);
+        final recovered = StudyDocument.fromJson(jsonDecode(draft) as Map);
+        document?.dispose();
+        document = recovered;
         _adoptThreads(document!);
         document!.edit = 1;
-        _savedEdit = 0;
+        _persistence.loaded(data, document!, recovered: true);
         document!.addListener(_changed);
         unawaited(_refreshCardNotes(document!));
-        if (mounted) setState(() => _status = '已恢复本机草稿，请选择保留版本');
-        return;
+        setState(() {
+          _loadError = null;
+          _status = l10n.canvasRecoveredDraft;
+        });
+        return true;
       }
       document?.dispose();
       document = d;
@@ -596,13 +559,25 @@ class StudyCanvasState extends State<StudyCanvas>
         });
       }
       d.addListener(_changed);
-      _savedEdit = d.edit;
+      _persistence.loaded(data, d, recovered: false);
       setState(() {
         _loadError = null;
+        _saveError = null;
         _status = l10n.studySaved;
       });
+      return true;
     } catch (e) {
-      if (mounted) setState(() => _loadError = e);
+      if (mounted) {
+        setState(() {
+          if (useRemote && document != null) {
+            _saveError = e;
+            _status = l10n.studySaveFailed;
+          } else {
+            _loadError = e;
+          }
+        });
+      }
+      return false;
     }
   }
 
@@ -641,7 +616,7 @@ class StudyCanvasState extends State<StudyCanvas>
     if (_refreshing || !mounted) return;
     _refreshing = true;
     try {
-      final remote = await widget.load() as Map;
+      final remote = await widget.host.load();
       final d = document;
       if (d == null || !mounted) return;
       if ((remote['base_hash'] ?? '') == d.baseHash && remote['revision'] == d.revision) return;
@@ -656,26 +631,18 @@ class StudyCanvasState extends State<StudyCanvas>
   }
 
   Future<void> _resolveRemote(bool keepLocal) async {
-    final remote = _remoteDocument;
-    if (remote == null) return;
-    if (keepLocal) {
-      document!.revision = (remote['revision'] as num).toInt();
-      document!.baseHash = remote['base_hash'] as String? ?? '';
-      _remotePending = false;
-      if (!await flush()) {
-        _remotePending = true;
-        return;
-      }
-    } else {
-      _remotePending = false;
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.remove(widget.draftKey);
-      await _load();
-    }
-    if (!_remotePending) {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.remove(widget.draftKey);
-      if (mounted) setState(() {});
+    if (_resolvingConflict) return;
+    final host = widget.host;
+    setState(() => _resolvingConflict = true);
+    try {
+      final resolved = keepLocal
+          ? await _persistence.keepLocal(document!, flush)
+          : await _load(useRemote: true);
+      if (resolved) await host.clearDraft();
+    } catch (e) {
+      if (mounted) setState(() => _saveError = e);
+    } finally {
+      if (mounted) setState(() => _resolvingConflict = false);
     }
   }
 
@@ -690,8 +657,10 @@ class StudyCanvasState extends State<StudyCanvas>
       if (_selectionBounds == null && _detail.objectId == null)
         _selectionReady = false;
     }
-    _saveTimer?.cancel();
-    _saveTimer = Timer(const Duration(milliseconds: 1000), _saveWhenIdle);
+    _persistence.scheduleSave(
+      busy: () => _drawingPointer != null || _erasing || _dragCard != null,
+      flush: flush,
+    );
     _scene.value++;
     if (_status != l10n.studyPendingSave ||
         (!_committingPlainInk && !_erasing)) {
@@ -699,17 +668,9 @@ class StudyCanvasState extends State<StudyCanvas>
     }
   }
 
-  void _saveWhenIdle() {
-    if (_drawingPointer != null || _erasing || _dragCard != null) {
-      _saveTimer = Timer(const Duration(seconds: 1), _saveWhenIdle);
-    } else {
-      unawaited(flush());
-    }
-  }
-
   Future<CanvasExit> prepareToLeave() async {
     try {
-      if (await flush()) return CanvasExit.saved;
+      if (!_resolvingConflict && await flush()) return CanvasExit.saved;
     } catch (_) {
       // Offer the same recovery choices when a nested editor cannot flush.
     }
@@ -747,75 +708,16 @@ class StudyCanvasState extends State<StudyCanvas>
   Future<bool> flush() async {
     if (_transformSession != null) return false;
     if (_viewportDirty || _viewportWrite != null) await _flushViewport();
-    _saveTimer?.cancel();
+    _persistence.cancelScheduledSave();
     for (final key in _pdfBodies.values.toList()) {
       if (!(await key.currentState?.flush() ?? true)) return false;
     }
-    final current = _saving;
-    if (current != null) {
-      if (!await current) return false;
-    }
     final d = document;
-    if (_remotePending) return false;
-    if (d == null || d.edit == _savedEdit) return true;
-    final future = _saveLoop(d);
-    _saving = future;
+    if (_persistence.hasConflict) return false;
+    if (d == null || !_persistence.hasChanges(d)) return true;
     try {
-      return await future;
-    } finally {
-      if (identical(_saving, future)) _saving = null;
-    }
-  }
-
-  Future<bool> _saveLoop(StudyDocument d) async {
-    try {
-      var retries = 0;
-      while (d.edit != _savedEdit) {
-        final edit = d.edit;
-        if (mounted) setState(() => _status = l10n.studySaving);
-        final payload = d.json()..['camera'] = _sharedCamera;
-        for (final card in payload['objects'] as List) {
-          if (card['pdf_column'] != null) continue;
-          final shared = _sharedCollapsed.contains(card['id']);
-          if (shared != card['collapsed']) {
-            if (shared) card['expanded_h'] = card['h'];
-            card['h'] = shared ? 60.0 : card['expanded_h'];
-            card['collapsed'] = shared;
-          }
-        }
-        Map out;
-        try {
-          out = await widget.save(payload) as Map;
-        } on ApiError catch (e) {
-          if (e.status != 409 || retries++ >= 2) rethrow;
-          final remote = await widget.load() as Map;
-          if (widget.standalone) {
-            final prefs = await SharedPreferences.getInstance();
-            await prefs.setString(widget.draftKey, jsonEncode(d.json()));
-            _remoteDocument = remote;
-            _remotePending = true;
-            rethrow;
-          }
-          // Retain the superseded saved document before replacing it.
-          await widget.api.post(
-            '/api/lectures/${widget.ctl.lectureId}/study-canvas/draft',
-            remote,
-          );
-          final remoteVersion = (remote['version'] as num).toInt();
-          if (remoteVersion > StudyDocument.currentFormatVersion)
-            throw FormatException(l10n.studyUnknownVersion);
-          _sharedCamera = Map.from(remote['camera'] as Map);
-          _sharedCollapsed = {for(final c in remote['objects'] as List) if(c['collapsed']==true) c['id'] as String};
-          d.formatVersion = math.max(d.formatVersion, remoteVersion);
-          d.revision = (remote['revision'] as num).toInt();
-          d.baseHash = remote['base_hash'] as String? ?? '';
-          continue;
-        }
-        d.formatVersion = math.max(d.formatVersion, payload['version'] as int);
-        d.revision = (out['revision'] as num).toInt();
-        d.baseHash = out['base_hash'] as String? ?? '';
-        _savedEdit = edit;
-      }
+      if (mounted) setState(() => _status = l10n.studySaving);
+      await _persistence.save(widget.host, d);
       if (mounted)
         setState(() {
           _saveError = null;
@@ -934,7 +836,7 @@ class StudyCanvasState extends State<StudyCanvas>
     _syncCheck?.cancel();
     unawaited(_flushViewport());
     _disposed = true;
-    _saveTimer?.cancel();
+    _persistence.cancelScheduledSave();
     _syncSubscription?.cancel();
     if(_ghostPointer!=null&&_ghostRoute!=null)GestureBinding.instance.pointerRouter.removeRoute(_ghostPointer!,_ghostRoute!);
     if(_externalDesk case final session?)unawaited(widget.api.closeExternalCanvas(session).catchError((_)=>null));
@@ -1225,7 +1127,7 @@ class StudyCanvasState extends State<StudyCanvas>
         pivot: card.rect.center,
       );
       _transformStart = point;
-      _saveTimer?.cancel();
+      _persistence.cancelScheduledSave();
       setState(() {});
       return;
     }
@@ -2147,7 +2049,7 @@ class StudyCanvasState extends State<StudyCanvas>
   Future<void> exportRecovery() async {
     if (document == null) return;
     final dest = await getSaveLocation(
-      suggestedName: '学习画布-${widget.notebookId ?? widget.ctl.lectureId}.json',
+      suggestedName: '${l10n.studyTitle}-${widget.host.notebookId ?? widget.ctl.lectureId}.json',
     );
     if (dest == null || !mounted) return;
     try {

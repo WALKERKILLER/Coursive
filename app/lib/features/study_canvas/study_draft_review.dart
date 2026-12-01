@@ -72,7 +72,7 @@ extension _DraftReview on StudyCanvasState {
         );
         if (result['commit'] == null) return false;
         if (!mounted) return false;
-        await _load(synced: await widget.load() as Map);
+        await _load(synced: await widget.host.load());
       } else {
         await widget.api.rejectCanvasDraft(
           widget.host.id,
@@ -117,7 +117,7 @@ extension _DraftReview on StudyCanvasState {
       if (!await flush()) return;
       await widget.api.revertCanvasCommit(widget.host.id, id);
       if (!mounted) return;
-      await _load(synced: await widget.load() as Map);
+      await _load(synced: await widget.host.load());
       await _readDrafts();
     } catch (e) {
       if (mounted) _toast('$e');

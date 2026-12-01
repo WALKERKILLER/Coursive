@@ -66,7 +66,7 @@ extension _StudyTransforms on StudyCanvasState {
     _pointers[e.pointer] = local;
     if (e.kind == PointerDeviceKind.touch) _touchPointers.add(e.pointer);
     _gesturing.value = true;
-    _saveTimer?.cancel();
+    _persistence.cancelScheduledSave();
     _update(() {});
   }
 

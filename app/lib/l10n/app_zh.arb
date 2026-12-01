@@ -5109,6 +5109,9 @@
   "canvasPackUnknown": "无法找到该资料包，请从资料列表选择",
   "canvasAllPacks": "全部资料包",
   "canvasTaskSent": "任务已交给助手",
+  "canvasRecoveredDraft": "已恢复本机草稿，请选择保留版本",
+  "canvasKeepLocalDraft": "保留本机",
+  "canvasUseRemoteDraft": "采用另一端",
   "canvasCleanupFailed": "未能清理空画布：{error}",
   "@canvasCleanupFailed": {
     "placeholders": { "error": { "type": "String" } }
