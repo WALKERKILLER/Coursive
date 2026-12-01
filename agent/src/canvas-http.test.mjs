@@ -28,6 +28,11 @@ test("canvas HTTP adapters match the daemon's authenticated library fixture", as
 	for (const step of cases) {
 		const {document_id, base_body, body} = step.body ?? {};
 		const calls = {
+			readCanvasDocument: () => api.readCanvasDocument(id),
+			readCanvasMemory: () => api.readCanvasMemory(id),
+			listCanvasDrafts: () => api.listCanvasDrafts(id),
+			listCanvasCommits: () => api.listCanvasCommits(id),
+			listCanvasSidebarThreads: () => api.listCanvasSidebarThreads(id),
 			readCanvasCardNote: () => api.readCanvasCardNote(id, "reading"),
 			saveCanvasCardNote: () => api.saveCanvasCardNote(id, "reading", document_id, base_body, body),
 			readCanvasViewport: () => api.readCanvasViewport(id),

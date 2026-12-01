@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:coursive/core/api.dart';
+import 'package:coursive/features/study_canvas/study_document.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -33,6 +34,11 @@ void main() {
     for (final step in cases) {
       final body = step['body'];
       final call = switch (step['operation']) {
+        'readCanvasDocument' => api.readCanvasDocument(id),
+        'readCanvasMemory' => api.canvasMemory(id),
+        'listCanvasDrafts' => api.listCanvasDrafts(id),
+        'listCanvasCommits' => api.canvasCommits(id),
+        'listCanvasSidebarThreads' => api.canvasSidebarThreads(id),
         'readCanvasCardNote' => api.readCanvasCardNote(id, 'reading'),
         'saveCanvasCardNote' => api.saveCanvasCardNote(
           id,
@@ -46,7 +52,30 @@ void main() {
         _ => throw StateError('Unknown operation: ${step['operation']}'),
       };
       if (step['status'] < 400) {
-        expect(await call, step['response']);
+        final response = await call;
+        expect(response, step['response']);
+        if (step['operation'] == 'readCanvasDocument') {
+          final document = StudyDocument.fromJson(response as Map);
+          addTearDown(document.dispose);
+          final saved = document.json();
+          for (final key in ['base_hash', 'revision', 'camera', 'layers']) {
+            expect(saved[key], response[key], reason: key);
+          }
+          for (final group in ['objects', 'strokes']) {
+            final originals = response[group] as List;
+            final serialized = saved[group] as List;
+            expect(serialized, hasLength(originals.length));
+            for (var i = 0; i < originals.length; i++) {
+              for (final key in (originals[i] as Map).keys) {
+                expect(
+                  serialized[i][key],
+                  originals[i][key],
+                  reason: '$group[$i].$key',
+                );
+              }
+            }
+          }
+        }
       } else {
         await expectLater(
           call,

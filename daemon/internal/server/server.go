@@ -1108,7 +1108,7 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Accel-Buffering", "no")
 	ch, unsub := s.Bus.Subscribe()
 	defer unsub()
-	hello, _ := json.Marshal(map[string]any{"type": "hello", "data": map[string]any{"sources": s.sourceState(), "agent": s.Agent.Status()}})
+	hello, _ := json.Marshal(events.Event{Type: "hello", Data: map[string]any{"sources": s.sourceState(), "agent": s.Agent.Status()}})
 	fmt.Fprintf(w, "data: %s\n\n", hello)
 	fl.Flush()
 	ping := time.NewTicker(20 * time.Second)

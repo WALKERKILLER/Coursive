@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -8,7 +9,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/walkerkiller/coursive/daemon/internal/agent"
 	"github.com/walkerkiller/coursive/daemon/internal/events"
+	"github.com/walkerkiller/coursive/daemon/internal/sources"
 )
 
 func TestAgentEventTypes(t *testing.T) {
@@ -71,5 +74,32 @@ func TestAgentEventPreservesNumbersInNestedPayload(t *testing.T) {
 		}
 	default:
 		t.Fatal("no relayed event")
+	}
+}
+
+func TestAuthenticatedEventStreamOpensWithHello(t *testing.T) {
+	s := &Server{Token: "fixture", Bus: events.New(), Sources: &sources.Registry{}, Agent: &agent.Supervisor{}}
+	ctx, stop := context.WithCancel(context.Background())
+	stop() // End the subscription after its initial frame.
+	r := httptest.NewRequestWithContext(ctx, "GET", "/api/events", nil)
+	r.Header.Set("Authorization", "Bearer fixture")
+	w := httptest.NewRecorder()
+	s.Handler().ServeHTTP(w, r)
+	if w.Code != 200 || w.Header().Get("Content-Type") != "text/event-stream" {
+		t.Fatal(w.Code, w.Header())
+	}
+	payload, ok := strings.CutPrefix(w.Body.String(), "data: ")
+	if !ok || !strings.HasSuffix(payload, "\n\n") {
+		t.Fatal("incomplete SSE frame", payload)
+	}
+	var frame struct {
+		Type string
+		Data struct{ Agent, Sources map[string]any }
+	}
+	if err := json.Unmarshal([]byte(payload), &frame); err != nil {
+		t.Fatal(err)
+	}
+	if frame.Type != "hello" || frame.Data.Sources["installed"] != float64(0) || frame.Data.Agent["state"] != "" {
+		t.Fatal(frame)
 	}
 }

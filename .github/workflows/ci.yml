@@ -71,6 +71,12 @@ jobs:
         with:
           node-version: 24
       - run: node scripts/run-gates.mjs
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: daemon/go.mod
+          cache: false
+      - name: Check daemon event publishers against Flutter subscriptions
+        run: node scripts/check-api-contracts.mjs --inventory > "$RUNNER_TEMP/coursive-contracts.json"
       - name: Release rules
         run: node --test scripts/release.test.mjs
       - name: Brand exports match the master

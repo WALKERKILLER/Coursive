@@ -1,6 +1,7 @@
 // Inspect the production registration tables and direct, literal HTTP calls.
 // Parameterized adapters are also exercised on the wire by the three-client
 // fixture in daemon/internal/server/testdata/canvas-library.
+import { execFileSync } from 'node:child_process';
 import { readdir, readFile } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -80,9 +81,22 @@ for (const kind of admitted) {
 }
 
 if (process.argv.includes('--inventory')) {
+  const goWire = JSON.parse(execFileSync('go', ['run', './daemon/cmd/coursive-contracts/main.go'], {
+    cwd: root, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024,
+  }));
+  const appState = app.find(f => f.path.endsWith('/core/app_state.dart')).code;
+  const dispatch = appState.match(/void _onEvent\([^]*?switch\s*\(e\['type'\]\)\s*\{([^]*?)\n    \}/)?.[1] ?? '';
+  const coreSubscriptions = [...dispatch.matchAll(/case '([a-z_]+)'\s*:/g)].map(m => m[1]).sort();
+  if (!coreSubscriptions.length) errors.push('core Flutter event dispatch missing');
+  const emitted = new Set(goWire.eventPublications.filter(s => s.type === 'literal').map(s => s.name));
+  for (const kind of coreSubscriptions) {
+    if (!emitted.has(kind) && !admitted.has(kind)) errors.push(`core Flutter subscription without daemon publisher: ${kind}`);
+  }
   console.log(JSON.stringify({
+    coreSubscriptions,
     routes: routes.map(r => r.method + ' ' + r.path).sort(),
     directCalls: [...calls].sort(),
+    goWire,
     chatEvents: events,
     relayedAgentEvents: [...admitted].sort(),
   }, null, 2));
