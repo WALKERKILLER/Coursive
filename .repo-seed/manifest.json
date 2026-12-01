@@ -295,6 +295,12 @@
       "category": "meta",
       "capability": "community",
       "userModified": true
+    },
+    {
+      "path": "scripts/verify-product-contracts.mjs",
+      "sha256": "c598bd9a8aa2c58b2b0e72acdab857623cbc1cf1e57db9fd33cd77816bbfe982",
+      "category": "gate",
+      "userModified": true
     }
   ],
   "artifactPolicy": {

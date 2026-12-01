@@ -72,6 +72,7 @@ flowchart LR
 | F 中文界面文案 | [差异检查](../app/tool/check_ui_strings.dart)用 Dart AST 对照基线统计直接展示的字符串，覆盖 Text、SelectableText、提示、标签和无障碍文案。CI 对照 PR 基线；本地可在 app 目录运行 `dart tool/check_ui_strings.dart HEAD`。[回归](../app/test/ui_strings_gate_test.dart)验证新增标签、插值和条件表达式会报出文件与行号，注释和数据键不计入。已用本地开发分支公共祖先核对 89 个修改过的 Dart 文件。间接通过变量传递的文字仍需代码复审。 |
 | D/F 路由与事件清单 | [契约检查](../scripts/check-api-contracts.mjs)从注册与调用代码读取 198 个 Go HTTP 方法及路径和 67 个 Agent 路由，核对两个客户端合计 79 种直接字面量请求、小 C 发出的 11 种聊天事件及 Flutter 对应处理。运行时加 `--inventory` 可输出完整清单。临时负例分别更改 HTTP 方法和事件名，检查均失败。CI 对任一端的改动执行静态检查，公共画布夹具改动触发全部三端测试；Go 测试任务确保 ffprobe 可用。动态构造的请求另由 HTTP 夹具验证。 |
 | C 定时任务授权 | [调度器测试](../agent/src/tasks.test.mjs)与[模板测试](../app/test/tasks_test.dart)先复现新任务取得直接写权限，再验证小 C、复习模板和手工创建均只读，重启后既有授权只能缩减。匿名插件端到端验证定时技能能提交独立草稿，由用户接受。Go 格式、vet、race（22 个包）、Node 检查及 172 项测试、Flutter 分析（398 项 info）及 465 项测试、6 项仓库门禁全部通过。 |
+| F 本地与 CI 门禁 | [项目门禁](../scripts/verify-product-contracts.mjs)已登记到仓库门禁清单。一次执行可核对 265 个路由、79 种直接请求、11 种聊天事件和 33 个 Agent 模块。隔离夹具分别让两项检查之一失败，两次都执行了另一项并使总门禁返回 1，两项成功时返回 0。仓库的 7 项门禁通过。 |
 
 ## 交付顺序
 
