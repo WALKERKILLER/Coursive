@@ -74,6 +74,8 @@ flowchart LR
 
 | D SSE 帧边界 | [网络回归](../app/test/api_events_test.dart)经临时 HTTP 服务逐字节发送含中文的 SSE。修复前代理使用 CRLF 时丢失文本、只收到结束帧。Flutter 现在按行拼合 data 字段，接受 LF、CRLF 与无空格字段，跳过心跳、坏帧和未结束帧。画布 HTTP、会话及 SSE 共 8 项定向测试通过。 |
 
+| F Agent 依赖边界 | [模块门禁](../scripts/check-agent-imports.mjs)由 Node 自身解析静态 import 与 re-export。首次运行报告画布编排与资料包读取双向依赖。两边改用[来源文本处理](../agent/src/canvas-source-text.mjs)后，33 个运行时模块通过检查，Node 171 项测试通过。CI 对每次变更运行此检查；实验性 VM 模块仅用于静态解析。 |
+
 ## 交付顺序
 
 P0 和 A–F 的全量验收通过后，以最终验收的 Mac 版本为基准，原位更新 Mac、Windows 和 Android。分别记录安装版本、启动状态及课程、笔记本、手写与同步文件的核验结果。先比较各设备的文件清单，保留各端独有修改，处理分歧后再同步。设备凭据、视口与本机设置各端独立。三端验收之后，推送工作分支并向开发分支提交 PR。PR 附各批次验证证据及三端结果。

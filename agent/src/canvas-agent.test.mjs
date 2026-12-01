@@ -131,7 +131,8 @@ test('restored conversation can be estimated by the shipped SDK before a follow-
  });
 
 // Grounded answers (spec 0027): the host issues every citation ID.
-import { assembleAnswer, documentPassages, transcriptLines, stripMarkers } from './canvas-agent.mjs';
+import { documentPassages } from "./canvas-source-text.mjs";
+import { assembleAnswer, transcriptLines, stripMarkers } from './canvas-agent.mjs';
 test('passages keep UTF-16 offsets for Chinese and emoji text',()=>{
  const text='缓存命中 😀 很快。未命中时需要读取主存！Why? It is slower.';
  const parts=documentPassages(text);

@@ -71,6 +71,8 @@ jobs:
         with:
           node-version: 24
       - run: node scripts/run-gates.mjs
+      - name: Agent runtime dependency boundaries
+        run: node --experimental-vm-modules scripts/check-agent-imports.mjs
       - name: Release rules
         run: node --test scripts/release.test.mjs
       - name: Brand exports match the master
