@@ -49,6 +49,7 @@ flowchart LR
 | P0-1 分片文档 | [读取策略](decisions/0044-split-notebook-read-compatibility.md)以现有文档优先。匿名分片夹具在修复前列出 0 张卡；修复后旧接口与统一接口可读取分片正文与附着笔迹。显式保存后重开，坐标、压力与历史决定保真。损坏块、陈旧保存和未解决的分支冲突均有回归用例。 |
 | P0-2 外链笔记 | 两种笔记卡共用[外链笔记接口](study-canvas.md)。[库回归](../daemon/internal/library/canvas_note_test.go)覆盖正文变更、索引、证据指纹、记忆摘录、独立 Fork、越权引用和并发编辑。[界面回归](../app/test/study_markdown_reading_test.dart)从卡片菜单编辑 Markdown，核对正文写入、空正文同步和迟到的旧响应。Go 格式、vet 和 race 通过（22 个有测试的包），Node 167 项通过，Flutter 分析通过（393 项 info）、测试 440 项通过、1 项跳过，6 项仓库门禁通过。 |
 | P0-3 侧车兼容 | [匿名回归](../daemon/internal/library/study_legacy_draft_test.go)在修复前分别复现超大草稿导致列表失败、旧草稿离线导入失败和损坏元数据阻断目录。修复后同一组用例验证读取不改写旧稿、接受与拒绝分别持久化、重复接受、撤回、冲突时整批保留，以及离线导入后仍可审查。Go 格式、vet 和 race 通过（22 个有测试的包），Node 167 项、Flutter 441 项以及仓库 6 项门禁通过，Flutter 分析仅有 info。 |
+| 同步与笔记的锁顺序 | 同步在等待镜像写入完成时会占用画布锁，而笔记保存和重建索引需要按相反顺序取得这两把锁。[并发回归](../daemon/internal/library/mirror_test.go)在修改前两秒超时，改为先取得镜像锁后三次 race 回归均通过，Go 全量格式、vet、race 及仓库门禁通过。 |
 
 ## 交付顺序
 

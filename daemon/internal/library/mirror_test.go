@@ -114,3 +114,40 @@ func TestReindexWaitsForMirroredWrites(t *testing.T) {
 	l.mirrorMu.Unlock()
 	<-done
 }
+
+func TestSyncWaitingForMirrorAllowsCanvasReads(t *testing.T) {
+	l, _ := reviewFixture(t)
+	ctx := context.Background()
+	l.mirrorMu.Lock() // a note save still needs the canvas lock to refresh its index
+	started, synced := make(chan struct{}), make(chan struct{})
+	go func() {
+		close(started)
+		l.ApplySyncFiles(func() error { return nil })
+		close(synced)
+	}()
+	<-started
+	select {
+	case <-synced:
+		l.mirrorMu.Unlock()
+		t.Fatal("sync ran during a mirrored write")
+	case <-time.After(50 * time.Millisecond):
+	}
+	read := make(chan error, 1)
+	go func() {
+		_, err := l.CanvasDocument(ctx, "lec:one", nil)
+		read <- err
+	}()
+	select {
+	case err := <-read:
+		l.mirrorMu.Unlock()
+		<-synced
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(2 * time.Second):
+		l.mirrorMu.Unlock()
+		<-synced
+		<-read
+		t.Fatal("sync holds the canvas lock while waiting for the mirror")
+	}
+}

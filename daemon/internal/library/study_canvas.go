@@ -803,9 +803,9 @@ func openStudySource(r *os.Root, dir, rel string) (*os.File, error) {
 }
 
 func (l *Library) ApplySyncFiles(fn func() error) error {
-	l.studyMu.Lock()
-	defer l.studyMu.Unlock()
 	l.mirrorMu.Lock()
 	defer l.mirrorMu.Unlock()
+	l.studyMu.Lock()
+	defer l.studyMu.Unlock()
 	return fn()
 }

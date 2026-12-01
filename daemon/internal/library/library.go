@@ -38,6 +38,7 @@ type Library struct {
 	tpl   Templates
 
 	// mirrorMu serializes mirrored writes, recovery and Reindex (mirror.go).
+	// Operations that also need studyMu acquire mirrorMu first.
 	mirrorMu sync.Mutex
 
 	// exportMu keeps exports to the same vault from interleaving.
