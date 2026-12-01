@@ -24,14 +24,14 @@ import '../../l10n/l10n.dart';
 // player and preferences.
 
 final kOpenTargets = <String, String>{
-  'home': l10n.screenHome,
-  'courses': l10n.commonCourses,
-  'course': l10n.commonCourses,
+  'home': l10n.navCanvas,
+  'courses': l10n.canvasMaterials,
+  'course': l10n.canvasSourcePacks,
   'lecture': l10n.commonLecture,
   'note': l10n.commonNotes,
   'schedule': l10n.commonSchedule,
   'downloads': l10n.commonDownload,
-  'library': l10n.screenLibrary,
+  'library': l10n.canvasMaterials,
   'sources': l10n.sourcesTitle,
   'lms': l10n.lmsTitle,
   'tasks': l10n.commonScheduledTasks,
@@ -39,7 +39,7 @@ final kOpenTargets = <String, String>{
   'settings': l10n.commonSettings,
   'activity': l10n.commonActivity,
   'usage': l10n.commonUsage,
-  'bot': 'Bot',
+  'bot': l10n.commonAssistant,
 };
 
 const _tabTargets = {

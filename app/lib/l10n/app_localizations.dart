@@ -460,12 +460,6 @@ abstract class AppLocalizations {
   /// **'{month}月{day}日 周{value}'**
   String dateMonthDayWeek(Object month, Object day, Object value);
 
-  /// No description provided for @screenHome.
-  ///
-  /// In zh, this message translates to:
-  /// **'首页'**
-  String get screenHome;
-
   /// No description provided for @termAutumn.
   ///
   /// In zh, this message translates to:
@@ -1231,7 +1225,7 @@ abstract class AppLocalizations {
   /// No description provided for @downloadNeedsFfmpeg.
   ///
   /// In zh, this message translates to:
-  /// **'请先在首页「功能准备」检查并安装 ffmpeg'**
+  /// **'转写前请先安装 ffmpeg'**
   String get downloadNeedsFfmpeg;
 
   /// No description provided for @downloadNoCourseware.
@@ -8395,7 +8389,7 @@ abstract class AppLocalizations {
   /// No description provided for @profileShowQuote.
   ///
   /// In zh, this message translates to:
-  /// **'首页显示一言'**
+  /// **'在画布页显示一言'**
   String get profileShowQuote;
 
   /// No description provided for @profileShowQuoteHint.
@@ -14685,12 +14679,6 @@ abstract class AppLocalizations {
   /// **'新建画布'**
   String get canvasStartNew;
 
-  /// No description provided for @canvasStartBlank.
-  ///
-  /// In zh, this message translates to:
-  /// **'空白画布'**
-  String get canvasStartBlank;
-
   /// No description provided for @canvasUntitled.
   ///
   /// In zh, this message translates to:
@@ -14720,24 +14708,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'文件与索引'**
   String get canvasAllFiles;
-
-  /// No description provided for @canvasStartHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'拖入文件、输入 @资料包 和学习意图，或交代一项任务'**
-  String get canvasStartHint;
-
-  /// No description provided for @canvasStartFile.
-  ///
-  /// In zh, this message translates to:
-  /// **'选择文件'**
-  String get canvasStartFile;
-
-  /// No description provided for @canvasStartSubmit.
-  ///
-  /// In zh, this message translates to:
-  /// **'开始'**
-  String get canvasStartSubmit;
 
   /// No description provided for @canvasDesk.
   ///
@@ -14793,23 +14763,11 @@ abstract class AppLocalizations {
   /// **'未能清理空画布：{error}'**
   String canvasCleanupFailed(String error);
 
-  /// No description provided for @canvasStartFailed.
-  ///
-  /// In zh, this message translates to:
-  /// **'无法打开画布'**
-  String get canvasStartFailed;
-
   /// No description provided for @canvasChoosePack.
   ///
   /// In zh, this message translates to:
   /// **'选择资料包'**
   String get canvasChoosePack;
-
-  /// No description provided for @canvasStartIntent.
-  ///
-  /// In zh, this message translates to:
-  /// **'学习意图'**
-  String get canvasStartIntent;
 
   /// No description provided for @canvasDraftCount.
   ///

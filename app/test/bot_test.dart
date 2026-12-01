@@ -5,6 +5,8 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:coursive/features/assistant/bot_avatar.dart';
 import 'package:coursive/features/assistant/bot_page.dart';
+import 'package:coursive/features/assistant/bot_ops.dart';
+import 'package:coursive/l10n/l10n.dart';
 import 'package:coursive/features/assistant/bot_widgets.dart';
 import 'package:coursive/theme/prefs.dart';
 import 'package:coursive/widgets/organic_shapes.dart';
@@ -18,6 +20,16 @@ Widget _host(Widget child, {bool reduceMotion = false}) => MaterialApp(
     );
 
 void main() {
+  test('navigation receipts use the current tab labels for legacy targets', () {
+    for (final entry in {
+      'home': l10n.navCanvas,
+      'courses': l10n.canvasMaterials,
+      'library': l10n.canvasMaterials,
+    }.entries) {
+      expect(appOpLabel({'op': 'open', 'target': entry.key}), l10n.botOpened(entry.value));
+    }
+  });
+
   test('every bot shape is a smooth profile without lobes or creases', () {
     for (final e in kBotShapes.values) {
       final r = shapeRadii(e.$1);

@@ -156,7 +156,6 @@
       "value": {}
     }
   },
-  "screenHome": "首页",
   "termAutumn": "{y} 秋",
   "@termAutumn": {
     "placeholders": {
@@ -416,7 +415,7 @@
     }
   },
   "downloadSavedToLibrary": "文件保存在课程库里，按课程与日期整理",
-  "downloadNeedsFfmpeg": "请先在首页「功能准备」检查并安装 ffmpeg",
+  "downloadNeedsFfmpeg": "转写前请先安装 ffmpeg",
   "downloadNoCourseware": "平台不提供课件。在播放器的「资料 → 课件」里上传，MinerU 会解析成可检索的文字。",
   "downloadDeleteVideoAfterAsr": "已开启「转写完成后删除视频」：视频会在文字稿生成后被删除",
   "downloadDeleteLocalVideoAfterAsr": "已开启「转写完成后删除视频」：本地已有的视频会在转写完成后删除",
@@ -2818,7 +2817,7 @@
   "profileShuffle": "换一批",
   "profileShape": "轮廓",
   "profileBackground": "底色",
-  "profileShowQuote": "首页显示一言",
+  "profileShowQuote": "在画布页显示一言",
   "profileShowQuoteHint": "欢迎语下方展示一句文学、诗词或哲思",
   "profileChangeAvatar": "更换头像",
   "profileBackgroundIndex": "底色 {index}",
@@ -5114,15 +5113,11 @@
   "canvasCardCount": "{count} 张卡片",
   "@canvasCardCount": {"placeholders":{"count":{"type":"int"}}},
   "canvasStartNew": "新建画布",
-  "canvasStartBlank": "空白画布",
   "canvasUntitled": "未命名画布",
   "canvasMaterials": "资料",
   "canvasSourcePacks": "资料包",
   "canvasArchiveTerms": "归档学期",
   "canvasAllFiles": "文件与索引",
-  "canvasStartHint": "拖入文件、输入 @资料包 和学习意图，或交代一项任务",
-  "canvasStartFile": "选择文件",
-  "canvasStartSubmit": "开始",
   "canvasDesk": "最近画布",
   "canvasReviewOpen": "去复习画布",
   "canvasPackUnknown": "无法找到该资料包，请从资料列表选择",
@@ -5135,9 +5130,7 @@
   "@canvasCleanupFailed": {
     "placeholders": { "error": { "type": "String" } }
   },
-  "canvasStartFailed": "无法打开画布",
   "canvasChoosePack": "选择资料包",
-  "canvasStartIntent": "学习意图",
   "canvasDraftCount": "{count} 个待审草稿",
   "@canvasDraftCount": {"placeholders": {"count": {"type": "int"}}},
   "ghostAccept": "接受此项",

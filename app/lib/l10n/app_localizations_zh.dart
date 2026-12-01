@@ -227,9 +227,6 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get screenHome => '首页';
-
-  @override
   String termAutumn(Object y) {
     return '$y 秋';
   }
@@ -664,7 +661,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get downloadSavedToLibrary => '文件保存在课程库里，按课程与日期整理';
 
   @override
-  String get downloadNeedsFfmpeg => '请先在首页「功能准备」检查并安装 ffmpeg';
+  String get downloadNeedsFfmpeg => '转写前请先安装 ffmpeg';
 
   @override
   String get downloadNoCourseware =>
@@ -4756,7 +4753,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get profileBackground => '底色';
 
   @override
-  String get profileShowQuote => '首页显示一言';
+  String get profileShowQuote => '在画布页显示一言';
 
   @override
   String get profileShowQuoteHint => '欢迎语下方展示一句文学、诗词或哲思';
@@ -8388,9 +8385,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get canvasStartNew => '新建画布';
 
   @override
-  String get canvasStartBlank => '空白画布';
-
-  @override
   String get canvasUntitled => '未命名画布';
 
   @override
@@ -8404,15 +8398,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get canvasAllFiles => '文件与索引';
-
-  @override
-  String get canvasStartHint => '拖入文件、输入 @资料包 和学习意图，或交代一项任务';
-
-  @override
-  String get canvasStartFile => '选择文件';
-
-  @override
-  String get canvasStartSubmit => '开始';
 
   @override
   String get canvasDesk => '最近画布';
@@ -8444,13 +8429,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get canvasStartFailed => '无法打开画布';
-
-  @override
   String get canvasChoosePack => '选择资料包';
-
-  @override
-  String get canvasStartIntent => '学习意图';
 
   @override
   String canvasDraftCount(int count) {
