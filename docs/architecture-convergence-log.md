@@ -87,6 +87,7 @@ flowchart LR
 | B 跨端草稿 | [两端 WebDAV 回归](../daemon/internal/datasync/datasync_test.go)仅传入或删除笔记本草稿，验证接收端资料变更通知与正文保真；删除轮次的下载数为零。[画布组件回归](../app/test/study_ghost_overlay_test.dart)修复前找不到待审项。现在打开的画布收到资料变更通知后重读提案和提交历史，纯上传仍保持原状。草稿到达和移除时，文档实例与序列化内容均保留，接受操作仍由用户触发。Go 格式、vet、全量 race（23 个包）、Node 检查及 176 项测试、Flutter 分析（400 项 info）及 469 项测试、7 项仓库门禁通过。 |
 | E 课次加载、错误与退出 | [课次路由回归](../app/test/canvas_start_test.dart)先复现请求挂起时缺返回键，以及退出时通知播放器监听者引发的界面异常。现在加载、失败和重试共用返回入口，迟到结果不会恢复已关闭页面。600×280 窗口中，长错误详情曾溢出 420 像素。共用空态与错误态现在支持滚动；[滚动列表回归](../app/test/states_test.dart)实际点击长列表底部的重试。Go 格式、vet、全量 race（23 个包）、Node 检查及 176 项、Flutter 测试 471 项、7 项仓库门禁通过。最终 Flutter 分析返回 0，399 项 info。 |
 | B 段落批注与状态测绘 | [阅读器回归](../app/test/study_markdown_reading_test.dart)的 16 项基线通过；缓存归入阅读器后，全量 Flutter 471 项通过。静态清单的最小库含同名遮蔽、普通读取、纯写、复合赋值、自增和集合引用，4 个字段的声明位置与引用文件均与预期一致。含未解析引用的负例返回失败。Go 格式、vet、全量 race（23 个包）、Node 检查及 176 项、Flutter 分析（399 项 info）、7 项仓库门禁通过。 |
+| 本地发布构建验证 | 源码 `035c648` 在临时目录完成 macOS Release 资源构建。用 `lipo` 核对 `App.framework` 与 `FlutterMacOS.framework` 均有 x86_64 和 arm64，Flutter 资源清单 5,304 字节。本次 App 二进制 SHA-256 为 `71ff35464f94183557ce8b41d9a8d97b5bf8723780b62f1102bd80bb1a0f87b1`。[插件端到端用例](../agent/scripts/review-lab-e2e.mjs)连接由该源码构建的临时 daemon，29 项断言通过，进程退出码 0。设备安装及实际手写帧率留待三端交付核验。 |
 
 ## 交付顺序
 
