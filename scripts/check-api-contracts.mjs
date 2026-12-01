@@ -1,0 +1,78 @@
+// Inspect the production registration tables and direct, literal HTTP calls.
+// Parameterized adapters are also exercised on the wire by the three-client
+// fixture in daemon/internal/server/testdata/canvas-library.
+import { readdir, readFile } from 'node:fs/promises';
+import { join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+async function sources(dir, include) {
+  const base = join(root, dir);
+  const entries = await readdir(base, { recursive: true, withFileTypes: true });
+  const files = entries.filter(e => e.isFile() && include(e.name));
+  return Promise.all(files.map(async e => {
+    const path = join(e.parentPath, e.name);
+    return {path: relative(root, path), code: await readFile(path, 'utf8')};
+  }));
+}
+
+const [server, app, agent] = await Promise.all([
+  sources('daemon/internal/server', n => n.endsWith('.go') && !n.endsWith('_test.go')),
+  sources('app/lib', n => n.endsWith('.dart') && !n.startsWith('app_localizations')),
+  sources('agent/src', n => n.endsWith('.mjs') && !n.endsWith('.test.mjs')),
+]);
+const host = agent.find(f => f.path.endsWith('host.mjs')).code;
+const controller = app.find(f => f.path.endsWith('assistant_controller.dart')).code;
+const routes = [];
+function add(method, path, pattern) {
+  routes.push({method, path, matcher: new RegExp('^' + pattern + '$')});
+}
+for (const {code} of server) {
+  for (const [, method, path] of code.matchAll(/^\s*(?:h|mux\.HandleFunc)\(\s*"(GET|POST|PUT|PATCH|DELETE) ([^"]+)"/gm)) {
+    const pattern = path.split('/').map(part => {
+      if (/^\{\w+\.\.\.\}$/.test(part)) return '.+';
+      if (/^\{\w+\}$/.test(part)) return '[^/]+';
+      return part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    }).join('/');
+    add(method, path, pattern);
+  }
+}
+for (const [, method, path] of host.matchAll(/^route\(\s*"(\w+)"\s*,\s*"([^"]+)"/gm)) {
+  add(method, '/agent' + path, '/agent' + path);
+}
+
+const errors = [];
+const calls = new Set();
+for (const {code, path: file} of [...app, ...agent]) {
+  // Skip computed paths: a literal prefix by itself is not a request.
+  const direct = /\b(get|put|post|patch|delete|api|call)\(\s*(?:["'](GET|DELETE|POST|PATCH|PUT)["']\s*,\s*)?["'`](\/(?:api|agent)\/[\w/-]+)(?:\?[^"'`]*)?["'`]\s*[,)]/g;
+  for (const match of code.matchAll(direct)) {
+    const method = (match[2] || match[1]).toUpperCase();
+    const path = match[3];
+    calls.add(method + ' ' + path);
+    if (!routes.some(r => r.method === method && r.matcher.test(path))) {
+      errors.push(`${file}: unregistered ${method} ${path}`);
+    }
+  }
+}
+
+const events = [...new Set([...host.matchAll(/\bemit\("([a-z_]+)"/g)].map(m => m[1]))].sort();
+const consumer = controller.match(/switch\s*\(e\['type'\]\)\s*\{([\s\S]*?)\n    \}/)?.[1];
+const handled = new Set([...(consumer ?? '').matchAll(/case '([a-z_]+)'\s*:/g)].map(m => m[1]));
+if (!routes.length || !calls.size || !events.length || !handled.size) errors.push('registration or consumer table missing');
+for (const type of events) if (!handled.has(type)) errors.push(`chat event without Flutter handler: ${type}`);
+for (const type of handled) if (!events.includes(type)) errors.push(`Flutter handles unissued chat event: ${type}`);
+
+if (process.argv.includes('--inventory')) {
+  console.log(JSON.stringify({
+    routes: routes.map(r => r.method + ' ' + r.path).sort(),
+    directCalls: [...calls].sort(),
+    chatEvents: events,
+  }, null, 2));
+}
+if (errors.length) {
+  console.error(errors.join('\n'));
+  process.exitCode = 1;
+} else if (!process.argv.includes('--inventory')) {
+  console.log(`check-api-contracts: OK (${routes.length} routes, ${calls.size} literal requests, ${events.length} chat events)`);
+}

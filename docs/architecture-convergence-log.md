@@ -80,6 +80,8 @@ flowchart LR
 
 | F 中文界面文案 | [差异检查](../app/tool/check_ui_strings.dart)用 Dart AST 对照基线统计直接展示的字符串，覆盖 Text、SelectableText、提示、标签和无障碍文案。CI 对照 PR 基线；本地可在 app 目录运行 `dart tool/check_ui_strings.dart HEAD`。[回归](../app/test/ui_strings_gate_test.dart)验证新增标签、插值和条件表达式会报出文件与行号，注释和数据键不计入。已用本地开发分支公共祖先核对 89 个修改过的 Dart 文件。间接通过变量传递的文字仍需代码复审。 |
 
+| D/F 路由与事件清单 | [契约检查](../scripts/check-api-contracts.mjs)从注册与调用代码读取 198 个 Go HTTP 方法及路径和 67 个 Agent 路由，核对两个客户端合计 79 种直接字面量请求、小 C 发出的 11 种聊天事件及 Flutter 对应处理。运行时加 `--inventory` 可输出完整清单。临时负例分别更改 HTTP 方法和事件名，检查均失败。CI 对任一端的改动执行静态检查，公共画布夹具改动触发全部三端测试；Go 测试任务确保 ffprobe 可用。动态构造的请求另由 HTTP 夹具验证。 |
+
 ## 交付顺序
 
 P0 和 A–F 的全量验收通过后，以最终验收的 Mac 版本为基准，原位更新 Mac、Windows 和 Android。分别记录安装版本、启动状态及课程、笔记本、手写与同步文件的核验结果。先比较各设备的文件清单，保留各端独有修改，处理分歧后再同步。设备凭据、视口与本机设置各端独立。三端验收之后，推送工作分支并向开发分支提交 PR。PR 附各批次验证证据及三端结果。

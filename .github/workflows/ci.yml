@@ -48,7 +48,7 @@ jobs:
           fi
           code="$(printf '%s\n' "${files:-}" | grep -Ev '\.md$' || true)"
           for part in daemon agent app; do
-            if [ "$all" = true ] || printf '%s\n' "$code" | grep -Eq "^(${part}/|\.github/workflows/ci\.yml$)"; then
+            if [ "$all" = true ] || printf '%s\n' "$code" | grep -Eq "^(${part}/|daemon/internal/server/testdata/canvas-library/|\.github/workflows/ci\.yml$)"; then
               echo "$part=true" >> "$GITHUB_OUTPUT"
             else
               echo "$part=false" >> "$GITHUB_OUTPUT"
@@ -71,6 +71,8 @@ jobs:
         with:
           node-version: 24
       - run: node scripts/run-gates.mjs
+      - name: HTTP routes and chat event compatibility
+        run: node scripts/check-api-contracts.mjs
       - name: Agent runtime dependency boundaries
         run: node --experimental-vm-modules scripts/check-agent-imports.mjs
       - name: Release rules
@@ -97,6 +99,12 @@ jobs:
         run: |
           unformatted="$(gofmt -l .)"
           if [ -n "$unformatted" ]; then echo "$unformatted"; exit 1; fi
+      - name: Media fixture decoder
+        run: |
+          if ! command -v ffprobe >/dev/null; then
+            sudo apt-get update && sudo apt-get install -y ffmpeg
+          fi
+          ffprobe -version
       - run: go vet ./...
       - run: go test -count=1 -race ./...
       - run: go build -trimpath -ldflags='-s -w' -o bin/coursive-daemon ./cmd/coursive-daemon
