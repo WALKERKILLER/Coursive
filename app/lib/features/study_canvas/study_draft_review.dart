@@ -5,7 +5,7 @@ extension _DraftReview on StudyCanvasState {
     try{
       final skill=await pickCanvasSkill(context,widget.api,canvas:widget.host.id);
       if(skill==null||!mounted||!await flush())return;
-      await widget.api.runCanvasSkill({...skill,if(_selection.length==1)'card_id':_selection.first});await _readDrafts();
+      await widget.api.runCanvasSkill({...skill,if(_selection.length==1)'card_id':_selection.first});await _draftReview.refresh();
     }catch(e){if(mounted)_toast('$e');}
   }
 
@@ -34,60 +34,9 @@ extension _DraftReview on StudyCanvasState {
     }catch(e){if(mounted)_toast('$e');}
   }
 
-  Future<void> _readDrafts() async {
-    final seq = ++_draftRead;
-    try {
-      final raw = await Future.wait([
-        widget.api.listCanvasDrafts(widget.host.id),
-        widget.api.canvasCommits(widget.host.id),
-      ]);
-      if (!mounted || seq != _draftRead) return;
-      final drafts = (raw[0] as List).whereType<Map>().toList(),
-          commits = (raw[1] as List).whereType<Map>().toList();
-      if (drafts.isEmpty &&
-          commits.isEmpty &&
-          _drafts.isEmpty &&
-          _commits.isEmpty)
-        return;
-      _update(() {
-        _drafts = drafts;
-        _commits = commits;
-      });
-    } catch (e) {
-      if (mounted && _drafts.isNotEmpty) _toast('$e');
-    }
-  }
-
-  Future<bool> _reviewGhost(String draft, String? op, bool accept) async {
-    if (_reviewingGhost || _drawingPointer != null) return false;
-    _update(() => _reviewingGhost = true);
-    try {
-      if (!await flush()) return false;
-      final ids = op == null ? null : [op];
-      if (accept) {
-        final result = await widget.api.applyCanvasDraft(
-          widget.host.id,
-          draft,
-          operations: ids,
-        );
-        if (result['commit'] == null) return false;
-        if (!mounted) return false;
-        await _load(synced: await widget.host.load());
-      } else {
-        await widget.api.rejectCanvasDraft(
-          widget.host.id,
-          draft,
-          operations: ids,
-        );
-      }
-      await _readDrafts();
-      return true;
-    } catch (e) {
-      if (mounted) _toast('$e');
-      return false;
-    } finally {
-      if (mounted) _update(() => _reviewingGhost = false);
-    }
+  Future<bool> _reviewGhost(String draft, String? op, bool accept) {
+    if (_drawingPointer != null) return Future.value(false);
+    return _draftReview.review(draft, op, accept);
   }
 
   Future<void> _showDraftHistory() async {
@@ -98,7 +47,7 @@ extension _DraftReview on StudyCanvasState {
           shrinkWrap: true,
           children: [
             ListTile(title: Text(l10n.ghostHistory)),
-            for (final c in _commits)
+            for (final c in _draftReview.commits)
               ListTile(
                 title: Text('${c['author']['label']} · ${c['title']}'),
                 subtitle: Text(
@@ -111,25 +60,13 @@ extension _DraftReview on StudyCanvasState {
         ),
       ),
     );
-    if (id == null || !mounted || _reviewingGhost) return;
-    _update(() => _reviewingGhost = true);
-    try {
-      if (!await flush()) return;
-      await widget.api.revertCanvasCommit(widget.host.id, id);
-      if (!mounted) return;
-      await _load(synced: await widget.host.load());
-      await _readDrafts();
-    } catch (e) {
-      if (mounted) _toast('$e');
-    } finally {
-      if (mounted) _update(() => _reviewingGhost = false);
-    }
+    if (id != null && mounted) await _draftReview.revert(id);
   }
 
   // The platform keeps routing this pointer after the ghost has disappeared.
   // Snapshot the view and brush at down, then save the complete gesture once.
   void _beginGhostStroke(Map draft, Map op, PointerDownEvent down) {
-    if (_ghostPointer != null || _reviewingGhost || _drawingPointer != null)
+    if (_ghostPointer != null || _draftReview.busy || _drawingPointer != null)
       return;
     final d = document,
         box = _inputSurface.currentContext?.findRenderObject() as RenderBox?;
@@ -191,12 +128,12 @@ extension _DraftReview on StudyCanvasState {
   }
 
   Widget _ghosts(StudyDocument d) => GhostDraftOverlay(
-    drafts: _drafts,
+    drafts: _draftReview.drafts,
     document: d,
     camera: _camera,
     review: _reviewGhost,
     history: _showDraftHistory,
-    hasHistory: _commits.isNotEmpty,
+    hasHistory: _draftReview.commits.isNotEmpty,
     evidence: _followEvidence,
     focus: (r) =>
         _flyTo(_viewport.center(Offset.zero) - r.center * d.zoom, d.zoom),

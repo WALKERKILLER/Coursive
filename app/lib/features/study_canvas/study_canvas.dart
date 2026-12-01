@@ -55,6 +55,7 @@ import 'outline_pdf.dart';
 import 'reading_glow.dart';
 import 'study_trace_overlay.dart';
 import 'study_ghost_overlay.dart';
+import 'study_draft_controller.dart';
 import 'study_live_card.dart';
 import '../plugins/canvas_skills.dart';
 import 'study_selection_geometry.dart';
@@ -218,10 +219,18 @@ class StudyCanvasState extends State<StudyCanvas>
   String? _rotationLabel;
   bool _angleSnapping = true;
   StudyAngleSnap _angleSnap = StudyAngleSnap();
-  List<Map> _drafts=[], _commits=[];
+  late final _draftReview = StudyDraftController(
+    api: widget.api,
+    canvas: widget.host.id,
+    flush: flush,
+    reloadDocument: () async {
+      final remote = await widget.host.load();
+      return mounted && await _load(synced: remote);
+    },
+    changed: () => setState(() {}),
+    reportError: (error) => _toast('$error'),
+  );
   String? _externalDesk;
-  int _draftRead=0;
-  bool _reviewingGhost=false;
   int? _ghostPointer;
   PointerRoute? _ghostRoute;
   final _canvasTraces = CanvasReadingTraces();
@@ -432,7 +441,7 @@ class StudyCanvasState extends State<StudyCanvas>
     }
     if (widget.standalone) _tool = StudyTool.pen;
     _load();
-    unawaited(_readDrafts());
+    unawaited(_draftReview.refresh());
     unawaited(_loadSidebarCards());
     _syncCheck = Timer.periodic(const Duration(seconds: 5), (_) {
       final lifecycle = WidgetsBinding.instance.lifecycleState;
@@ -450,8 +459,8 @@ class StudyCanvasState extends State<StudyCanvas>
         unawaited(_refreshCardNotes(document!, noteId: trace['id'] as String));
       }
       if (trace is Map && trace['canvas_id']==widget.host.id && ['canvas_draft_changed','canvas_draft_applied','canvas_changed'].contains(e['type'])) {
-        if(['canvas_draft_changed','canvas_draft_applied'].contains(e['type'])||trace['commit_id']!=null)unawaited(_readDrafts());
-        if(e['type']=='canvas_changed'&&trace['commit_id']!=null&&!_reviewingGhost)unawaited(_refreshFromSync());
+        if(['canvas_draft_changed','canvas_draft_applied'].contains(e['type'])||trace['commit_id']!=null)unawaited(_draftReview.refresh());
+        if(e['type']=='canvas_changed'&&trace['commit_id']!=null&&!_draftReview.busy)unawaited(_refreshFromSync());
       }
       if (e['type'] == 'canvas_trace' && trace is Map && trace['canvas_id'] == widget.host.id) {
         _canvasTraces.update(trace);
@@ -836,6 +845,7 @@ class StudyCanvasState extends State<StudyCanvas>
     _syncCheck?.cancel();
     unawaited(_flushViewport());
     _disposed = true;
+    _draftReview.dispose();
     _persistence.cancelScheduledSave();
     _syncSubscription?.cancel();
     if(_ghostPointer!=null&&_ghostRoute!=null)GestureBinding.instance.pointerRouter.removeRoute(_ghostPointer!,_ghostRoute!);
@@ -2491,7 +2501,7 @@ class StudyCanvasState extends State<StudyCanvas>
               ),
             _assetDropTarget(),
             _dropOutline(),
-            if (_reviewingGhost) const Positioned.fill(child: AbsorbPointer(child: SizedBox.expand())),
+            if (_draftReview.busy) const Positioned.fill(child: AbsorbPointer(child: SizedBox.expand())),
             Positioned.fill(child: _ghosts(d)),
             _HoldCue(at: _holdCue),
             _DockGroup(

@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../lib/features/study_canvas/study_document.dart';
+import '../lib/features/study_canvas/study_draft_controller.dart';
 import '../lib/l10n/l10n.dart';
 import 'study_canvas_ui_test.dart' show FixtureApi, open;
 
@@ -107,7 +108,76 @@ class _DraftApi extends FixtureApi {
   }
 }
 
+class _DelayedDraftApi extends _DraftApi {
+  Completer<List>? delayed;
+  @override
+  Future<dynamic> listCanvasDrafts(String id) {
+    final read = delayed;
+    delayed = null;
+    return read?.future ?? super.listCanvasDrafts(id);
+  }
+}
+
 void main() {
+  test(
+    'review ignores older reads and serializes decisions before writing',
+    () async {
+      final api = _DelayedDraftApi();
+      final save = Completer<bool>();
+      final controller = StudyDraftController(
+        api: api,
+        canvas: 'nb:review',
+        flush: () => save.future,
+        reloadDocument: () async => true,
+        changed: () {},
+        reportError: (e) => fail('$e'),
+      );
+      await controller.refresh();
+      expect(controller.drafts.single['draft_id'], 'd');
+      final old = Completer<List>();
+      api.delayed = old;
+      final stale = controller.refresh();
+      final accept = controller.review('d', 'one', true);
+      expect(await controller.review('d', 'one', false), isFalse);
+      expect(await controller.revert('c'), isFalse);
+      expect(api.pending, isTrue);
+      save.complete(true);
+      expect(await accept, isTrue);
+      expect(controller.commits.single['commit_id'], 'c');
+      old.complete([
+        {'draft_id': 'old'},
+      ]);
+      await stale;
+      expect(controller.drafts, isEmpty);
+      expect(controller.commits.single['commit_id'], 'c');
+      controller.dispose();
+    },
+  );
+
+  test(
+    'closing while flushing never starts a review or publishes late state',
+    () async {
+      final api = _DraftApi();
+      final save = Completer<bool>();
+      var changes = 0;
+      final controller = StudyDraftController(
+        api: api,
+        canvas: 'nb:review',
+        flush: () => save.future,
+        reloadDocument: () async => true,
+        changed: () => changes++,
+        reportError: (e) => fail('$e'),
+      );
+      final accept = controller.review('d', 'one', true);
+      controller.dispose();
+      final before = changes;
+      save.complete(true);
+      expect(await accept, isFalse);
+      expect(api.pending, isTrue);
+      expect(changes, before);
+    },
+  );
+
   testWidgets(
     'single accept and reject are separate from the editable document',
     (t) async {
@@ -122,6 +192,29 @@ void main() {
       expect(api.doc['revision'], 0);
     },
   );
+  testWidgets(
+    'a confirmed commit retires the ghost even when the document reload fails',
+    (t) async {
+      final api = _DraftApi(), key = await open(t, api);
+      final read = Completer<Map<String, dynamic>>();
+      api.nextRead = read;
+      await t.tap(find.byTooltip(l10n.ghostAccept));
+      await t.pump();
+      expect(api.accepted, isTrue);
+      read.completeError(StateError('offline after commit'));
+      await t.pumpAndSettle();
+      expect(find.byTooltip(l10n.ghostAccept), findsNothing);
+      expect(find.byTooltip(l10n.ghostHistory), findsOneWidget);
+      api.syncEvents.add({
+        'type': 'sync_done',
+        'data': {'downloaded': 1},
+      });
+      await t.pumpAndSettle();
+      expect(key.currentState!.document!.cards.single.id, 'ghost');
+      await t.pumpWidget(const SizedBox());
+    },
+  );
+
   testWidgets('a remote offscreen draft waits for user navigation', (t) async {
     final api = _DraftApi(x: 9000), key = await open(t, api);
     final camera = key.currentState!.document!.camera;
