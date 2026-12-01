@@ -11512,6 +11512,30 @@ abstract class AppLocalizations {
   /// **'无法读取图片，请重新导入'**
   String get studyImageFailed;
 
+  /// No description provided for @studyViewportUnsaved.
+  ///
+  /// In zh, this message translates to:
+  /// **'本机画布视图尚未保存'**
+  String get studyViewportUnsaved;
+
+  /// No description provided for @studyViewportUnsavedBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'画布内容已保存。现在退出，下次打开时可能会恢复到上一次的视图。'**
+  String get studyViewportUnsavedBody;
+
+  /// No description provided for @studyExpandPenBox.
+  ///
+  /// In zh, this message translates to:
+  /// **'展开笔盒'**
+  String get studyExpandPenBox;
+
+  /// No description provided for @studyCollapsePenBox.
+  ///
+  /// In zh, this message translates to:
+  /// **'收起笔盒'**
+  String get studyCollapsePenBox;
+
   /// No description provided for @studyUnsaved.
   ///
   /// In zh, this message translates to:

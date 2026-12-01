@@ -36,6 +36,48 @@ class CanvasHostAdapter {
       (await SharedPreferences.getInstance()).remove(_draftKey);
 }
 
+/// Serializes this device's view independently of shared document revisions.
+class DeviceViewportPersistence {
+  Timer? _timer;
+  int _generation = 0;
+  int _queuedGeneration = 0;
+  int _savedGeneration = 0;
+  Future<bool> _lastWrite = Future.value(true);
+  Object? error;
+  bool get isSaved => _generation == _savedGeneration;
+
+  void schedule(void Function() onIdle) {
+    _generation++;
+    _timer?.cancel();
+    _timer = Timer(const Duration(milliseconds: 800), onIdle);
+  }
+
+  Future<bool> flush(CanvasHostAdapter host, Map Function() snapshot) {
+    _timer?.cancel();
+    final generation = _generation;
+    if (generation == _queuedGeneration) return _lastWrite;
+    final view = snapshot();
+    _queuedGeneration = generation;
+    _lastWrite = _lastWrite.then((_) async {
+      try {
+        await host.api.saveCanvasViewport(host.id, view);
+        _savedGeneration = generation;
+        if (_generation == generation) error = null;
+        return true;
+      } catch (e) {
+        if (_generation == generation) {
+          error = e;
+          _queuedGeneration = -1; // Retry the current view on the next flush.
+        }
+        return false;
+      }
+    });
+    return _lastWrite;
+  }
+
+  void cancelTimer() => _timer?.cancel();
+}
+
 /// Owns the shared document baseline. Pan, zoom and card folding belong to the
 /// device and are never taken from the displayed document when saving edits.
 class StudyCanvasPersistence {

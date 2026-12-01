@@ -121,7 +121,7 @@ extension _StudyToolbars on StudyCanvasState {
   }
 
   Widget _canvasMenu() => PopupMenuButton<String>(
-    tooltip: _saveError == null ? l10n.studyCanvasMenu : l10n.studySaveFailed,
+    tooltip: !_hasSaveError ? l10n.studyCanvasMenu : l10n.studySaveFailed,
     padding: EdgeInsets.zero,
     style: IconButton.styleFrom(
       minimumSize: const Size(32, 32),
@@ -130,7 +130,7 @@ extension _StudyToolbars on StudyCanvasState {
     icon: Icon(
       Icons.more_horiz,
       size: 20,
-      color: _saveError == null ? null : Theme.of(context).colorScheme.error,
+      color: !_hasSaveError ? null : Theme.of(context).colorScheme.error,
     ),
     onSelected: (v) {
       switch (v) {
@@ -178,7 +178,7 @@ extension _StudyToolbars on StudyCanvasState {
       PopupMenuItem(value:'desk',child:Text(_externalDesk==null?l10n.ghostConnect:l10n.ghostDisconnect)),
       PopupMenuItem(value:'search',child:Text(l10n.canvasUnifiedSearch)),
       PopupMenuItem(value:'rename',child:Text(l10n.commonRename)),
-      if (_saveError != null)
+      if (_hasSaveError)
         PopupMenuItem(value: 'save', child: Text(l10n.studySaveFailed))
       else if (_status != l10n.studySaved)
         PopupMenuItem(enabled: false, child: Text(_status)),

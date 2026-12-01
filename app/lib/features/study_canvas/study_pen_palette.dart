@@ -72,7 +72,7 @@ extension _StudyPenPalette on StudyCanvasState {
     centerHandle: true,
     onChanged: (p) => _moveDock('pens', p),
     trailing: _action(
-      _dockSmall ? '展开笔盒' : '收起笔盒',
+      _dockSmall ? l10n.studyExpandPenBox : l10n.studyCollapsePenBox,
       _dockSmall ? Icons.draw_outlined : Icons.keyboard_arrow_down,
       () {
         _update(() => _dockSmall = !_dockSmall);

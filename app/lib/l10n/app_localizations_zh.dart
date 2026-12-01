@@ -6602,6 +6602,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get studyImageFailed => '无法读取图片，请重新导入';
 
   @override
+  String get studyViewportUnsaved => '本机画布视图尚未保存';
+
+  @override
+  String get studyViewportUnsavedBody => '画布内容已保存。现在退出，下次打开时可能会恢复到上一次的视图。';
+
+  @override
+  String get studyExpandPenBox => '展开笔盒';
+
+  @override
+  String get studyCollapsePenBox => '收起笔盒';
+
+  @override
   String get studyUnsaved => '画布尚未保存';
 
   @override

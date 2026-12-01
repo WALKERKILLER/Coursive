@@ -336,9 +336,9 @@ class StudyCanvasState extends State<StudyCanvas>
   String _status = l10n.studyOpening;
   bool _importing = false, _disposed = false;
   final _persistence = StudyCanvasPersistence();
-  Timer? _viewportTimer;
-  bool _viewportDirty = false, _startConsumed = false, _hasLocalDock = false;
-  Future<void>? _viewportWrite;
+  final _deviceView = DeviceViewportPersistence();
+  bool _startConsumed = false, _hasLocalDock = false;
+  bool get _hasSaveError => _saveError != null || _deviceView.error != null;
   Timer? _syncCheck;
   StreamSubscription? _syncSubscription;
   bool _refreshing = false;
@@ -633,8 +633,16 @@ class StudyCanvasState extends State<StudyCanvas>
   }
 
   Future<CanvasExit> prepareToLeave() async {
+    var viewOnly = false;
     try {
-      if (!_resolvingConflict && await flush()) return CanvasExit.saved;
+      while (mounted && !_resolvingConflict && await flush()) {
+        if (document == null || _deviceView.isSaved) return CanvasExit.saved;
+        if (_deviceView.error != null) {
+          viewOnly = true;
+          break;
+        }
+        // The view moved while saving the document. Drain that newer view too.
+      }
     } catch (_) {
       // Offer the same recovery choices when a nested editor cannot flush.
     }
@@ -642,8 +650,8 @@ class StudyCanvasState extends State<StudyCanvas>
     final discard = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: Text(l10n.studyUnsaved),
-        content: Text(l10n.studyUnsavedBody),
+        title: Text(viewOnly ? l10n.studyViewportUnsaved : l10n.studyUnsaved),
+        content: Text(viewOnly ? l10n.studyViewportUnsavedBody : l10n.studyUnsavedBody),
         actions: [
           TextButton(
             style: TextButton.styleFrom(
@@ -656,7 +664,7 @@ class StudyCanvasState extends State<StudyCanvas>
             onPressed: () => Navigator.pop(c, false),
             child: Text(l10n.studyKeepEditing),
           ),
-          FilledButton(
+          if (!viewOnly) FilledButton(
             onPressed: () {
               Navigator.pop(c, false);
               exportRecovery();
@@ -669,9 +677,13 @@ class StudyCanvasState extends State<StudyCanvas>
     return discard == true ? CanvasExit.discard : CanvasExit.stay;
   }
 
+  // Content operations depend on the document save. Exit also checks the device view.
   Future<bool> flush() async {
     if (_transformSession != null) return false;
-    if (_viewportDirty || _viewportWrite != null) await _flushViewport();
+    if (!_deviceView.isSaved) {
+      await _flushViewport();
+      if (_transformSession != null) return false;
+    }
     _persistence.cancelScheduledSave();
     for (final key in _pdfBodies.values.toList()) {
       if (!(await key.currentState?.flush() ?? true)) return false;
@@ -863,30 +875,22 @@ class StudyCanvasState extends State<StudyCanvas>
     }
   }
 
-  Future<void> _flushViewport() {
-    _viewportTimer?.cancel();
-    if (!_viewportDirty || document == null) return _viewportWrite ?? Future.value();
-    _viewportDirty = false;
-    final payload = _viewportData(document!);
-    final host = widget.host;
-    final pending = (_viewportWrite ?? Future<void>.value()).then((_) async {
-      try {
-        await host.api.saveCanvasViewport(host.id, payload);
-      } catch (e) {
-        if(mounted && !_disposed) {
-          _viewportDirty = true;
-          setState(() => _saveError = e);
-        }
-      }
-    });
-    _viewportWrite = pending;
-    return pending.whenComplete(() {if (identical(_viewportWrite,pending)) _viewportWrite = null;});
+  Future<bool> _flushViewport() async {
+    final d = document;
+    if (d == null) {
+      _deviceView.cancelTimer();
+      return true;
+    }
+    final hadError = _deviceView.error != null;
+    final saved = await _deviceView.flush(widget.host, () => _viewportData(d));
+    if (mounted && !_disposed && hadError != (_deviceView.error != null)) {
+      setState(() {});
+    }
+    return saved;
   }
 
   void _scheduleViewport() {
-    _viewportDirty = true;
-    _viewportTimer?.cancel();
-    _viewportTimer = Timer(const Duration(milliseconds:800), () {
+    _deviceView.schedule(() {
       if (!mounted) return;
       setState(() {});
       unawaited(_flushViewport());
