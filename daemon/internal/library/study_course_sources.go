@@ -90,9 +90,6 @@ func readBoundedStudyFile(root *os.Root, rel string) ([]byte, error) {
 	defer f.Close()
 	return io.ReadAll(io.LimitReader(f, (32<<20)+1))
 }
-func (l *Library) ReadStudyCourseSource(ctx context.Context, lecture string, q StudySourceRead) (StudyCourseSource, error) {
-	return l.ReadCanvasSource(ctx, "lec:"+lecture, q)
-}
 func (l *Library) ReadCanvasSource(ctx context.Context, canvas string, q StudySourceRead) (StudyCourseSource, error) {
 	var out StudyCourseSource
 	if q.Offset < 0 || q.Limit < 0 {
@@ -241,9 +238,6 @@ func (l *Library) ReadCanvasSource(ctx context.Context, canvas string, q StudySo
 	}
 	return out, nil
 }
-func (l *Library) ResolveStudyCourseSource(ctx context.Context, lecture string, q StudySourceRead) (StudyCourseSource, error) {
-	return l.ResolveCanvasSource(ctx, "lec:"+lecture, q)
-}
 func (l *Library) ResolveCanvasSource(ctx context.Context, canvas string, q StudySourceRead) (StudyCourseSource, error) {
 	if q.Source.Fingerprint == "" || q.Source.End <= q.Source.Offset {
 		return StudyCourseSource{}, ErrStudyInvalid
@@ -258,9 +252,6 @@ func (l *Library) ResolveCanvasSource(ctx context.Context, canvas string, q Stud
 		return out, ErrStudyConflict
 	}
 	return out, e
-}
-func (l *Library) SearchStudyCourseSources(ctx context.Context, lecture, query string) ([]StudyCourseSource, error) {
-	return l.SearchCanvasSources(ctx, "lec:"+lecture, query)
 }
 func (l *Library) SearchCanvasSources(ctx context.Context, canvas, query string) ([]StudyCourseSource, error) {
 	if len([]rune(query)) > 500 {

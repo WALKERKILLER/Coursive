@@ -59,9 +59,6 @@ func readStudyAttachment(root *os.Root, dir, id string) (StudyAttachment, []byte
 	}
 	return a, b, nil
 }
-func (l *Library) StudyAttachment(ctx context.Context, lecture, id string) (StudyAttachment, []byte, error) {
-	return l.CanvasAttachment(ctx, "lec:"+lecture, id)
-}
 func (l *Library) CanvasAttachment(ctx context.Context, canvas, id string) (StudyAttachment, []byte, error) {
 	l.studyMu.Lock()
 	defer l.studyMu.Unlock()

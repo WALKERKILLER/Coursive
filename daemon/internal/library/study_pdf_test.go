@@ -118,7 +118,7 @@ func TestStudyPagedPDFRealSelectionAndRestore(t *testing.T) {
 		t.Fatal(e)
 	}
 	defer f.Close()
-	out, e := l.ImportStudyModule(ctx, "one", "two.pdf", f)
+	out, e := l.ImportCanvasAsset(ctx, "lec:one", "two.pdf", f, true)
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -136,7 +136,7 @@ func TestStudyPagedPDFRealSelectionAndRestore(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	second, e := l.StudyPDFPage(ctx, "one", first.Source, 2)
+	second, e := l.CanvasPDFPage(ctx, "lec:one", first.Source, 2)
 	if e != nil || !strings.Contains(second.Text, "Second") || len(second.Boxes) == 0 {
 		t.Fatal(e, second)
 	}
@@ -173,7 +173,7 @@ func TestStudyPagedPDFRealSelectionAndRestore(t *testing.T) {
 	if _, e = l.SaveStudyCanvas(ctx, "one", d); e != nil {
 		t.Fatal("PDF source reference rejected on save", e)
 	}
-	if _, e = l.StudyPDFPage(ctx, "one", first.Source, 3); e == nil {
+	if _, e = l.CanvasPDFPage(ctx, "lec:one", first.Source, 3); e == nil {
 		t.Fatal("accepted out-of-range page")
 	}
 }
@@ -197,7 +197,7 @@ func TestNotebookPagedPDFImportSaveAndReopen(t *testing.T) {
 		t.Fatal(e)
 	}
 	defer f.Close()
-	imported, e := l.ImportNotebookAsset(ctx, book.ID, "sample.pdf", f, true)
+	imported, e := l.ImportCanvasAsset(ctx, "nb:"+book.ID, "sample.pdf", f, true)
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -221,11 +221,11 @@ func TestNotebookPagedPDFImportSaveAndReopen(t *testing.T) {
 	if e != nil || reopened.Revision != saved.Revision || len(reopened.Objects) != 1 || reopened.Objects[0].Source != card.Source {
 		t.Fatal(e, reopened)
 	}
-	second, e := l.NotebookPDFPage(ctx, book.ID, card.Source, 2)
+	second, e := l.CanvasPDFPage(ctx, "nb:"+book.ID, card.Source, 2)
 	if e != nil || !strings.Contains(second.Text, "Second") {
 		t.Fatal(e, second)
 	}
-	if _, e = l.NotebookPDFPage(ctx, other.ID, card.Source, 2); !errors.Is(e, ErrStudyInvalid) {
+	if _, e = l.CanvasPDFPage(ctx, "nb:"+other.ID, card.Source, 2); !errors.Is(e, ErrStudyInvalid) {
 		t.Fatal("cross-notebook read", e)
 	}
 	foreign, e := l.NotebookCanvas(ctx, other.ID, nil)

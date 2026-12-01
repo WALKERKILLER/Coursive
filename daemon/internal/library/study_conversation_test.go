@@ -27,26 +27,26 @@ func TestStudyConversationIsolationCASAndUpgradeBackup(t *testing.T) {
 	file := filepath.Join(l.Root, lec.Dir, "study-canvas.json")
 	original, _ := os.ReadFile(file)
 	for _, id := range []string{"first", "second"} {
-		c, e := l.StudyConversation(ctx, "one", id, nil)
+		c, e := l.CanvasConversation(ctx, "lec:one", id, nil)
 		if e != nil {
 			t.Fatal(e)
 		}
 		c.Draft = "only " + id
 		c.Turns = []StudyTurn{{ID: "turn", Question: "question " + id, Answer: "answer", State: "done", ContextKey: id}}
-		saved, e := l.StudyConversation(ctx, "one", id, &c)
+		saved, e := l.CanvasConversation(ctx, "lec:one", id, &c)
 		if e != nil || saved.Revision != 1 {
 			t.Fatal(e, saved)
 		}
 		c.Revision = 0
-		if _, e = l.StudyConversation(ctx, "one", id, &c); !errors.Is(e, ErrStudyConflict) {
+		if _, e = l.CanvasConversation(ctx, "lec:one", id, &c); !errors.Is(e, ErrStudyConflict) {
 			t.Fatal("stale chat overwrote history", e)
 		}
 	}
-	first, e := l.StudyConversation(ctx, "one", "first", nil)
+	first, e := l.CanvasConversation(ctx, "lec:one", "first", nil)
 	if e != nil || first.Draft != "only first" {
 		t.Fatal(e, first)
 	}
-	if _, e = l.StudyConversation(ctx, "one", "../escape", nil); e == nil {
+	if _, e = l.CanvasConversation(ctx, "lec:one", "../escape", nil); e == nil {
 		t.Fatal("accepted traversal")
 	}
 	before.Version = 3
@@ -92,7 +92,7 @@ func TestCourseMaterialScopeAndOriginalBytes(t *testing.T) {
 	if !found {
 		t.Fatal("missing material", lec)
 	}
-	out, e := l.ImportStudyMaterial(ctx, "one", rel)
+	out, e := l.ImportCanvasMaterial(ctx, "lec:one", rel)
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -104,7 +104,7 @@ func TestCourseMaterialScopeAndOriginalBytes(t *testing.T) {
 		t.Fatal("original modified")
 	}
 	for _, p := range []string{"../../secret.txt", "courses/not-in-course/material.txt"} {
-		if _, e = l.ImportStudyMaterial(ctx, "one", p); e == nil {
+		if _, e = l.ImportCanvasMaterial(ctx, "lec:one", p); e == nil {
 			t.Fatal("accepted foreign reference")
 		}
 	}
@@ -137,12 +137,12 @@ func TestStudyConversationValidatesGroundedResults(t *testing.T) {
 	ctx := context.Background()
 	anchor := `{"id":"object-pdf","object_id":"pdf","kind":"pdf","page":2,"start":4,"end":12}`
 	save := func(id, result string) error {
-		c, e := l.StudyConversation(ctx, "one", id, nil)
+		c, e := l.CanvasConversation(ctx, "lec:one", id, nil)
 		if e != nil {
 			t.Fatal(e)
 		}
 		c.Turns = []StudyTurn{{ID: "turn", Question: "q", Answer: "a", State: "done", Result: json.RawMessage(result)}}
-		_, e = l.StudyConversation(ctx, "one", id, &c)
+		_, e = l.CanvasConversation(ctx, "lec:one", id, &c)
 		return e
 	}
 	good := `{"schema_version":2,"sources":[],"evidence":[{"id":"e1","source_id":"object-pdf","kind":"exact_text","status":"verified","label":"第 2 页","anchor":` + anchor + `}],"suggestions":[{"kind":"open_source","evidence_id":"e1"},{"kind":"ask_followup","text":"再举一个例子"}]}`
@@ -197,12 +197,12 @@ func TestStudyConversationValidatesOutlineProposals(t *testing.T) {
 	fact := `{"id":"i1","kind":"fact","text":"矩阵乘法不交换","evidence_ids":["e1"],"review":"pending"}`
 	mark := `{"id":"i2","kind":"unresolved_mark","text":"第 6 页旁的勾","review":"needs_interpretation","source_id":"selected-ink","anchor":` + ink + `}`
 	save := func(id string, turn StudyTurn) error {
-		c, e := l.StudyConversation(ctx, "one", id, nil)
+		c, e := l.CanvasConversation(ctx, "lec:one", id, nil)
 		if e != nil {
 			t.Fatal(e)
 		}
 		c.Turns = []StudyTurn{turn}
-		_, e = l.StudyConversation(ctx, "one", id, &c)
+		_, e = l.CanvasConversation(ctx, "lec:one", id, &c)
 		return e
 	}
 	turn := func(result string) StudyTurn {
@@ -226,7 +226,7 @@ func TestStudyConversationValidatesOutlineProposals(t *testing.T) {
 	if e = save("good-shared", turn(string(shared))); e != nil {
 		t.Fatal("host outline rejected", e)
 	}
-	c, e := l.StudyConversation(ctx, "one", "good-draft", nil)
+	c, e := l.CanvasConversation(ctx, "lec:one", "good-draft", nil)
 	if e != nil || c.Turns[0].Task != "propose_outline" || !strings.Contains(string(c.Turns[0].Result), `"unresolved_mark"`) {
 		t.Fatal("outline turn not kept", e, c.Turns)
 	}

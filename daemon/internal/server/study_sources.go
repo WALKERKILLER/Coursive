@@ -34,11 +34,7 @@ func (s *Server) studyAttachmentUpload(w http.ResponseWriter, r *http.Request) (
 	return out, studyError(e)
 }
 func (s *Server) studyAttachmentRead(w http.ResponseWriter, r *http.Request) (any, error) {
-	read := s.Lib.StudyAttachment
-	if strings.HasPrefix(r.URL.Path, "/api/canvases/") {
-		read = s.Lib.CanvasAttachment
-	}
-	out, b, e := read(r.Context(), r.PathValue("id"), r.PathValue("attachment"))
+	out, b, e := s.Lib.CanvasAttachment(r.Context(), canvasRouteID(r), r.PathValue("attachment"))
 	if e != nil {
 		return nil, studyError(e)
 	}
@@ -59,11 +55,7 @@ func (s *Server) studyCourseSources(w http.ResponseWriter, r *http.Request) (any
 		if e := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192)).Decode(&q); e != nil {
 			return nil, badRequest("检索请求无效")
 		}
-		run := s.Lib.SearchStudyCourseSources
-		if strings.HasPrefix(r.URL.Path, "/api/canvases/") {
-			run = s.Lib.SearchCanvasSources
-		}
-		out, e := run(r.Context(), r.PathValue("id"), q.Query)
+		out, e := s.Lib.SearchCanvasSources(r.Context(), canvasRouteID(r), q.Query)
 		return out, studyError(e)
 	}
 	var q library.StudySourceRead
@@ -71,17 +63,9 @@ func (s *Server) studyCourseSources(w http.ResponseWriter, r *http.Request) (any
 		return nil, badRequest("来源请求无效")
 	}
 	if strings.HasSuffix(r.URL.Path, "/resolve") {
-		run := s.Lib.ResolveStudyCourseSource
-		if strings.HasPrefix(r.URL.Path, "/api/canvases/") {
-			run = s.Lib.ResolveCanvasSource
-		}
-		out, e := run(r.Context(), r.PathValue("id"), q)
+		out, e := s.Lib.ResolveCanvasSource(r.Context(), canvasRouteID(r), q)
 		return out, studyError(e)
 	}
-	run := s.Lib.ReadStudyCourseSource
-	if strings.HasPrefix(r.URL.Path, "/api/canvases/") {
-		run = s.Lib.ReadCanvasSource
-	}
-	out, e := run(r.Context(), r.PathValue("id"), q)
+	out, e := s.Lib.ReadCanvasSource(r.Context(), canvasRouteID(r), q)
 	return out, studyError(e)
 }

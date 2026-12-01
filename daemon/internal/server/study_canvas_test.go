@@ -74,6 +74,16 @@ func TestStudyCanvasAuthenticatedRoutes(t *testing.T) {
 	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &scope) != nil || len(scope.Sources) != 1 || scope.Sources[0].Text != "local" {
 		t.Fatal("actual selection", w.Code, w.Body.String())
 	}
+	var unified library.StudyContext
+	w = call("POST", "/api/canvases/lec:l/context", string(q), "fixture")
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &unified) != nil || len(unified.Sources) != 1 {
+		t.Fatalf("canonical context: %d %s", w.Code, w.Body)
+	}
+	if scope.WorkspaceID != "l" || scope.Sources[0].Anchor.WorkspaceID != "l" ||
+		unified.WorkspaceID != "lec:l" || unified.Sources[0].Anchor.WorkspaceID != "lec:l" ||
+		scope.Sources[0].Text != unified.Sources[0].Text || scope.Sources[0].Anchor.Fingerprint != unified.Sources[0].Anchor.Fingerprint {
+		t.Fatalf("legacy and canonical evidence: %+v, %+v", scope, unified)
+	}
 	if w = call("POST", "/api/lectures/other/study-canvas/context", string(q), "fixture"); w.Code != 409 {
 		t.Fatal("cross-lecture context", w.Code)
 	}
@@ -105,6 +115,10 @@ func TestStudyCanvasAuthenticatedRoutes(t *testing.T) {
 	}
 	if w = call("GET", conversation, "", "fixture"); w.Code != 200 || !strings.Contains(w.Body.String(), "my draft") {
 		t.Fatal("chat restore", w.Body.String())
+	}
+	otherView := call("GET", "/api/canvases/lec:l/conversations/chat", "", "fixture")
+	if otherView.Code != 200 || otherView.Body.String() != w.Body.String() {
+		t.Fatalf("conversation through canonical route: %d %s", otherView.Code, otherView.Body)
 	}
 	if w = call("GET", "/api/lectures/other/study-canvas/conversations/chat", "", "fixture"); w.Code != 200 || strings.Contains(w.Body.String(), "my draft") {
 		t.Fatal("chat scope", w.Body.String())
@@ -218,6 +232,13 @@ func TestStandaloneNotebookRoundTrip(t *testing.T) {
 		call(t, "GET", base+query, "", 200, &page)
 		if page.Count != 2 || !strings.Contains(page.Text, "Second page") {
 			t.Fatalf("unexpected page: %+v", page)
+		}
+		for _, id := range []string{n.ID, "nb:" + n.ID} {
+			var canonical library.StudyPDFPage
+			call(t, "GET", "/api/canvases/"+id+query, "", 200, &canonical)
+			if !reflect.DeepEqual(page, canonical) {
+				t.Fatalf("page differs for %s", id)
+			}
 		}
 		var other library.Notebook
 		call(t, "POST", "/api/notebooks", `{"title":"Other"}`, 200, &other)

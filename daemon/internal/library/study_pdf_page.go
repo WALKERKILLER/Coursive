@@ -179,13 +179,6 @@ func renderStudyPage(ctx context.Context, source, output string, page int, files
 	}
 	return out, nil
 }
-func (l *Library) StudyPDFPage(ctx context.Context, lecture, source string, page int) (StudyPDFPage, error) {
-	return l.CanvasPDFPage(ctx, "lec:"+lecture, source, page)
-}
-
-func (l *Library) NotebookPDFPage(ctx context.Context, id, source string, page int) (StudyPDFPage, error) {
-	return l.CanvasPDFPage(ctx, "nb:"+id, source, page)
-}
 
 func (l *Library) CanvasPDFPage(ctx context.Context, id, source string, page int) (StudyPDFPage, error) {
 	var out StudyPDFPage

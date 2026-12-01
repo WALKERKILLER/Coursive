@@ -572,12 +572,6 @@ type StudyImport struct {
 func (l *Library) ImportStudyAsset(ctx context.Context, id, name string, reader io.Reader) (StudyImport, error) {
 	return l.ImportCanvasAsset(ctx, "lec:"+id, name, reader, false)
 }
-func (l *Library) ImportStudyModule(ctx context.Context, id, name string, reader io.Reader) (StudyImport, error) {
-	return l.ImportCanvasAsset(ctx, "lec:"+id, name, reader, true)
-}
-func (l *Library) ImportNotebookAsset(ctx context.Context, id, name string, reader io.Reader, paged bool) (StudyImport, error) {
-	return l.ImportCanvasAsset(ctx, "nb:"+id, name, reader, paged)
-}
 func (l *Library) ImportCanvasAsset(ctx context.Context, id, name string, reader io.Reader, paged bool) (StudyImport, error) {
 	l.studyMu.Lock()
 	r, dir, e := l.canvasRoot(ctx, id)

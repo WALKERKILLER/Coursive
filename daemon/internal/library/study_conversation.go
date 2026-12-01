@@ -268,9 +268,6 @@ func readStudyConversation(root *os.Root, name, id string) (StudyConversation, e
 	}
 	return out, e
 }
-func (l *Library) StudyConversation(ctx context.Context, lecture, id string, next *StudyConversation) (StudyConversation, error) {
-	return l.CanvasConversation(ctx, "lec:"+lecture, id, next)
-}
 func (l *Library) CanvasConversation(ctx context.Context, canvas, id string, next *StudyConversation) (StudyConversation, error) {
 	if !validStudyID(id) {
 		return StudyConversation{}, ErrStudyInvalid
@@ -365,9 +362,6 @@ func (l *Library) CanvasConversation(ctx context.Context, canvas, id string, nex
 
 // Course material selection must resolve an indexed file in the workspace's own course.
 // Original bytes are never changed. External imports still use the existing managed asset boundary.
-func (l *Library) ImportStudyMaterial(ctx context.Context, lecture, rel string) (StudyImport, error) {
-	return l.ImportCanvasMaterial(ctx, "lec:"+lecture, rel)
-}
 func (l *Library) ImportCanvasMaterial(ctx context.Context, canvas, rel string) (StudyImport, error) {
 	h, e := l.resolveCanvas(ctx, canvas)
 	if e != nil {

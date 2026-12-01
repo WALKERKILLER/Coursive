@@ -1,7 +1,6 @@
 package server
 
 import (
-	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -40,14 +39,23 @@ func (s *Server) createNotebook(w http.ResponseWriter, r *http.Request) (any, er
 	}
 	return n, studyError(e)
 }
-func (s *Server) studyCanvas(w http.ResponseWriter, r *http.Request) (any, error) {
+
+// Legacy routes encode the canvas kind in the path. Unified routes accept
+// canonical IDs and retain the bare notebook ID alias in document events.
+func canvasRouteID(r *http.Request) string {
 	id := r.PathValue("id")
 	switch {
-	case strings.HasPrefix(r.URL.Path, "/api/notebooks/"):
-		id = "nb:" + id
 	case strings.HasPrefix(r.URL.Path, "/api/lectures/"):
-		id = "lec:" + id
+		return "lec:" + id
+	case strings.HasPrefix(r.URL.Path, "/api/notebooks/"):
+		return "nb:" + id
+	default:
+		return id
 	}
+}
+
+func (s *Server) studyCanvas(w http.ResponseWriter, r *http.Request) (any, error) {
+	id := canvasRouteID(r)
 	if r.Method == "GET" {
 		d, e := s.Lib.CanvasDocument(r.Context(), id, nil)
 		return d, studyError(e)
@@ -81,7 +89,7 @@ func (s *Server) studyCanvasImport(w http.ResponseWriter, r *http.Request) (any,
 		reader = f
 		name = path.Base(rel)
 	}
-	out, e := s.Lib.ImportStudyModule(r.Context(), id, name, reader)
+	out, e := s.Lib.ImportCanvasAsset(r.Context(), canvasRouteID(r), name, reader, true)
 	return out, studyError(e)
 }
 
@@ -106,11 +114,7 @@ func (s *Server) studyConversation(w http.ResponseWriter, r *http.Request) (any,
 			return nil, badRequest("对话数据无效或过大")
 		}
 	}
-	run := s.Lib.StudyConversation
-	if strings.HasPrefix(r.URL.Path, "/api/canvases/") {
-		run = s.Lib.CanvasConversation
-	}
-	out, e := run(r.Context(), r.PathValue("id"), r.PathValue("conversation"), next)
+	out, e := s.Lib.CanvasConversation(r.Context(), canvasRouteID(r), r.PathValue("conversation"), next)
 	return out, studyError(e)
 }
 func (s *Server) studyMaterial(w http.ResponseWriter, r *http.Request) (any, error) {
@@ -120,26 +124,16 @@ func (s *Server) studyMaterial(w http.ResponseWriter, r *http.Request) (any, err
 	if e := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192)).Decode(&q); e != nil {
 		return nil, badRequest("资料引用无效")
 	}
-	run := s.Lib.ImportStudyMaterial
-	if strings.HasPrefix(r.URL.Path, "/api/canvases/") {
-		run = s.Lib.ImportCanvasMaterial
-	}
-	out, e := run(r.Context(), r.PathValue("id"), q.Path)
+	out, e := s.Lib.ImportCanvasMaterial(r.Context(), canvasRouteID(r), q.Path)
 	return out, studyError(e)
 }
 
-func (s *Server) notebookPDFPage(w http.ResponseWriter, r *http.Request) (any, error) {
-	return canvasPDFPage(r, s.Lib.NotebookPDFPage)
-}
-func (s *Server) studyPDFPage(w http.ResponseWriter, r *http.Request) (any, error) {
-	return canvasPDFPage(r, s.Lib.StudyPDFPage)
-}
-func canvasPDFPage(r *http.Request, load func(context.Context, string, string, int) (library.StudyPDFPage, error)) (any, error) {
+func (s *Server) canvasPDFPage(_ http.ResponseWriter, r *http.Request) (any, error) {
 	page, e := strconv.Atoi(r.URL.Query().Get("page"))
 	if e != nil {
 		return nil, badRequest("页码无效")
 	}
-	out, e := load(r.Context(), r.PathValue("id"), r.URL.Query().Get("source"), page)
+	out, e := s.Lib.CanvasPDFPage(r.Context(), canvasRouteID(r), r.URL.Query().Get("source"), page)
 	return out, studyError(e)
 }
 
@@ -153,13 +147,8 @@ func (s *Server) exportPDFPreview(w http.ResponseWriter, r *http.Request) (any, 
 	return out, studyError(e)
 }
 
-func (s *Server) studyVideoFile(w http.ResponseWriter, r *http.Request) (any, error) {
-	s.studyMediaFile(w, r)
-	return nil, nil
-}
-
 func (s *Server) notebookAsset(w http.ResponseWriter, r *http.Request) (any, error) {
-	out, e := s.Lib.ImportNotebookAsset(r.Context(), r.PathValue("id"), r.URL.Query().Get("name"), http.MaxBytesReader(w, r.Body, library.StudyAssetLimit+1), r.URL.Query().Get("paged") == "1")
+	out, e := s.Lib.ImportCanvasAsset(r.Context(), canvasRouteID(r), r.URL.Query().Get("name"), http.MaxBytesReader(w, r.Body, library.StudyAssetLimit+1), r.URL.Query().Get("paged") == "1")
 	return out, studyError(e)
 }
 

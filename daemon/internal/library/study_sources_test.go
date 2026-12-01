@@ -40,12 +40,12 @@ func TestSnapshotImmutabilityAndConversationV2(t *testing.T) {
 			t.Fatal("invalid image accepted")
 		}
 	}
-	c, e := l.StudyConversation(ctx, "one", "test", nil)
+	c, e := l.CanvasConversation(ctx, "lec:one", "test", nil)
 	if e != nil {
 		t.Fatal(e)
 	}
 	c.Draft = "legacy"
-	c, e = l.StudyConversation(ctx, "one", "test", &c)
+	c, e = l.CanvasConversation(ctx, "lec:one", "test", &c)
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -54,7 +54,7 @@ func TestSnapshotImmutabilityAndConversationV2(t *testing.T) {
 	c.Version = 2
 	c.ContextScope = "course"
 	c.DraftAttachments = []StudyAttachment{a}
-	c, e = l.StudyConversation(ctx, "one", "test", &c)
+	c, e = l.CanvasConversation(ctx, "lec:one", "test", &c)
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -64,32 +64,32 @@ func TestSnapshotImmutabilityAndConversationV2(t *testing.T) {
 	}
 	c.DraftAttachments = nil
 	c.Turns = []StudyTurn{{ID: "turn", Question: "q", State: "done", ContextScope: "course", Attachments: []StudyAttachment{a}}}
-	c, e = l.StudyConversation(ctx, "one", "test", &c)
+	c, e = l.CanvasConversation(ctx, "lec:one", "test", &c)
 	if e != nil {
 		t.Fatal(e)
 	}
-	reopened, e := l.StudyConversation(ctx, "one", "test", nil)
+	reopened, e := l.CanvasConversation(ctx, "lec:one", "test", nil)
 	if e != nil || reopened.Turns[0].Attachments[0].SHA256 != a.SHA256 {
 		t.Fatal(reopened, e)
 	}
-	_, actual, e := l.StudyAttachment(ctx, "one", a.ID)
+	_, actual, e := l.CanvasAttachment(ctx, "lec:one", a.ID)
 	if e != nil || !bytes.Equal(actual, pngBytes) {
 		t.Fatal("pixels changed", e)
 	}
 	c.Version = 1
-	if _, e = l.StudyConversation(ctx, "one", "test", &c); !errors.Is(e, ErrStudyInvalid) {
+	if _, e = l.CanvasConversation(ctx, "lec:one", "test", &c); !errors.Is(e, ErrStudyInvalid) {
 		t.Fatal("downgrade", e)
 	}
 	c.Version = 2
 	c.Turns[0].Attachments[0].Width++
-	if _, e = l.StudyConversation(ctx, "one", "test", &c); e == nil {
+	if _, e = l.CanvasConversation(ctx, "lec:one", "test", &c); e == nil {
 		t.Fatal("forged metadata accepted")
 	}
-	if _, _, e = l.StudyAttachment(ctx, "one", "../escape"); e == nil {
+	if _, _, e = l.CanvasAttachment(ctx, "lec:one", "../escape"); e == nil {
 		t.Fatal("traversal")
 	}
 	_ = os.WriteFile(l.Abs(a.Resource), []byte("changed"), 0600)
-	if _, _, e = l.StudyAttachment(ctx, "one", a.ID); !errors.Is(e, ErrStudyConflict) {
+	if _, _, e = l.CanvasAttachment(ctx, "lec:one", a.ID); !errors.Is(e, ErrStudyConflict) {
 		t.Fatal("corrupt hash", e)
 	}
 }
@@ -102,19 +102,19 @@ func TestCourseEvidenceIsolationUnicodeAndChange(t *testing.T) {
 	if e := os.WriteFile(l.Abs(rel), []byte(body), 0600); e != nil {
 		t.Fatal(e)
 	}
-	hits, e := l.SearchStudyCourseSources(ctx, "one", "缓存")
+	hits, e := l.SearchCanvasSources(ctx, "lec:one", "缓存")
 	if e != nil || len(hits) == 0 {
 		t.Fatal(hits, e)
 	}
 	source := StudyCourseSource{Path: rel}
-	out, e := l.ReadStudyCourseSource(ctx, "one", StudySourceRead{Source: source, Offset: 1, Limit: 4})
+	out, e := l.ReadCanvasSource(ctx, "lec:one", StudySourceRead{Source: source, Offset: 1, Limit: 4})
 	if e != nil || out.Text != "😀计算机" || out.OffsetUnit != "rune" || out.NextOffset != 5 || out.Page != 0 {
 		t.Fatal(out, e)
 	}
 	if offset, e := RuneOffsetUTF16(body, 2); e != nil || offset != 3 {
 		t.Fatal(offset, e)
 	}
-	if _, e = l.ResolveStudyCourseSource(ctx, "one", StudySourceRead{Source: out}); e != nil {
+	if _, e = l.ResolveCanvasSource(ctx, "lec:one", StudySourceRead{Source: out}); e != nil {
 		t.Fatal(e)
 	}
 	// Saved citations retain the verified identity/range; text is fetched again.
@@ -122,13 +122,13 @@ func TestCourseEvidenceIsolationUnicodeAndChange(t *testing.T) {
 	ref.Text = ""
 	ref.Snippet = ""
 	result, _ := json.Marshal(map[string]any{"citations": []any{map[string]any{"id": "e1", "number": 1, "label": "source", "source": ref}}})
-	c, _ := l.StudyConversation(ctx, "one", "citation-history", nil)
+	c, _ := l.CanvasConversation(ctx, "lec:one", "citation-history", nil)
 	c.Version = 2
 	c.Turns = []StudyTurn{{ID: "answer", Question: "q", State: "done", Result: result}}
-	if _, e = l.StudyConversation(ctx, "one", c.ID, &c); e != nil {
+	if _, e = l.CanvasConversation(ctx, "lec:one", c.ID, &c); e != nil {
 		t.Fatal("compact citation save", e)
 	}
-	resolved, e := l.ResolveStudyCourseSource(ctx, "one", StudySourceRead{Source: ref})
+	resolved, e := l.ResolveCanvasSource(ctx, "lec:one", StudySourceRead{Source: ref})
 	if e != nil || resolved.Text != out.Text {
 		t.Fatal("compact citation resolve", resolved, e)
 	}
@@ -137,22 +137,22 @@ func TestCourseEvidenceIsolationUnicodeAndChange(t *testing.T) {
 	}
 	_ = l.Store.UpsertLectures(ctx, []store.Lecture{{ID: "two", CourseID: "other", Title: "second"}})
 	_, _, _, _ = l.EnsureLecture(ctx, "two")
-	if _, e = l.ReadStudyCourseSource(ctx, "two", StudySourceRead{Source: source}); e == nil {
+	if _, e = l.ReadCanvasSource(ctx, "lec:two", StudySourceRead{Source: source}); e == nil {
 		t.Fatal("cross course")
 	}
-	if _, _, e = l.StudyAttachment(ctx, "two", "missing"); e == nil {
+	if _, _, e = l.CanvasAttachment(ctx, "lec:two", "missing"); e == nil {
 		t.Fatal("cross lecture snapshot")
 	}
 	if e = os.WriteFile(l.Abs(rel), []byte(body+"changed"), 0600); e != nil {
 		t.Fatal(e)
 	}
-	if _, e = l.ResolveStudyCourseSource(ctx, "one", StudySourceRead{Source: out}); !errors.Is(e, ErrStudyConflict) {
+	if _, e = l.ResolveCanvasSource(ctx, "lec:one", StudySourceRead{Source: out}); !errors.Is(e, ErrStudyConflict) {
 		t.Fatal("stale evidence", e)
 	}
 	if e = os.Remove(l.Abs(rel)); e != nil {
 		t.Fatal(e)
 	}
-	if _, e = l.ResolveStudyCourseSource(ctx, "one", StudySourceRead{Source: out}); e == nil {
+	if _, e = l.ResolveCanvasSource(ctx, "lec:one", StudySourceRead{Source: out}); e == nil {
 		t.Fatal("deleted evidence")
 	}
 }
@@ -172,16 +172,16 @@ func TestParsedEvidenceDoesNotGuessPage(t *testing.T) {
 	if e = l.SetParse(ctx, a, &ParseInfo{State: "done", MD: dir + "/full.md"}); e != nil {
 		t.Fatal(e)
 	}
-	full, e := l.ReadStudyCourseSource(ctx, "one", StudySourceRead{Source: StudyCourseSource{Path: a.Path}})
+	full, e := l.ReadCanvasSource(ctx, "lec:one", StudySourceRead{Source: StudyCourseSource{Path: a.Path}})
 	if e != nil || full.Page != 3 || full.Representation != "parsed_markdown" {
 		t.Fatal(full, e)
 	}
-	partial, e := l.ReadStudyCourseSource(ctx, "one", StudySourceRead{Source: StudyCourseSource{Path: a.Path}, Limit: 16})
+	partial, e := l.ReadCanvasSource(ctx, "lec:one", StudySourceRead{Source: StudyCourseSource{Path: a.Path}, Limit: 16})
 	if e != nil || partial.Page != 0 {
 		t.Fatal("heuristic page", partial, e)
 	}
 	_ = os.WriteFile(l.Abs(dir+"/content_list.json"), []byte("[]"), 0600)
-	if _, e = l.ResolveStudyCourseSource(ctx, "one", StudySourceRead{Source: full}); !errors.Is(e, ErrStudyConflict) {
+	if _, e = l.ResolveCanvasSource(ctx, "lec:one", StudySourceRead{Source: full}); !errors.Is(e, ErrStudyConflict) {
 		t.Fatal("page mapping changed", e)
 	}
 }
@@ -191,7 +191,7 @@ func TestTranscriptEvidenceStartsAtActualHitAndBoundsVideoTime(t *testing.T) {
 	ctx := context.Background()
 	lec, _ := l.Store.Lecture(ctx, "one")
 	_ = os.WriteFile(l.Abs(lec.Dir+"/recording.mp4"), []byte("local video fixture"), 0600)
-	hits, e := l.SearchStudyCourseSources(ctx, "one", "TLB")
+	hits, e := l.SearchCanvasSources(ctx, "lec:one", "TLB")
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -205,14 +205,14 @@ func TestTranscriptEvidenceStartsAtActualHitAndBoundsVideoTime(t *testing.T) {
 	if source.Path == "" || source.Offset == 0 {
 		t.Fatal("missing actual hit offset", hits)
 	}
-	out, e := l.ReadStudyCourseSource(ctx, "one", StudySourceRead{Source: source, Offset: source.Offset})
+	out, e := l.ReadCanvasSource(ctx, "lec:one", StudySourceRead{Source: source, Offset: source.Offset})
 	if e != nil || out.TimeStartMs != segs[1].StartMs || out.VideoPath == "" {
 		t.Fatal(out, e)
 	}
-	if _, e = l.ResolveStudyCourseSource(ctx, "one", StudySourceRead{Source: out}); e != nil {
+	if _, e = l.ResolveCanvasSource(ctx, "lec:one", StudySourceRead{Source: out}); e != nil {
 		t.Fatal(e)
 	}
-	short, e := l.ReadStudyCourseSource(ctx, "one", StudySourceRead{Source: source, Offset: source.Offset, Limit: 1})
+	short, e := l.ReadCanvasSource(ctx, "lec:one", StudySourceRead{Source: source, Offset: source.Offset, Limit: 1})
 	if e != nil || short.TimeStartMs != 0 || short.VideoPath != "" {
 		t.Fatal("timestamp advertised without words", short, e)
 	}
@@ -223,11 +223,11 @@ func TestTranscriptReadTimeCoversLaterQuotedSentences(t *testing.T) {
 	ctx := context.Background()
 	lec, _ := l.Store.Lecture(ctx, "one")
 	_ = os.WriteFile(l.Abs(lec.Dir+"/recording.mp4"), []byte("local video"), 0600)
-	out, e := l.ReadStudyCourseSource(ctx, "one", StudySourceRead{Source: StudyCourseSource{Path: lec.Dir + "/transcript.md", TimeStartMs: segs[0].StartMs}})
+	out, e := l.ReadCanvasSource(ctx, "lec:one", StudySourceRead{Source: StudyCourseSource{Path: lec.Dir + "/transcript.md", TimeStartMs: segs[0].StartMs}})
 	if e != nil || out.TimeStartMs != segs[0].StartMs || out.TimeEndMs != segs[1].EndMs || out.VideoPath == "" {
 		t.Fatal(out, e)
 	}
-	resolved, e := l.ResolveStudyCourseSource(ctx, "one", StudySourceRead{Source: out})
+	resolved, e := l.ResolveCanvasSource(ctx, "lec:one", StudySourceRead{Source: out})
 	if e != nil || resolved.TimeEndMs != out.TimeEndMs {
 		t.Fatal(resolved, e)
 	}

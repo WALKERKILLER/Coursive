@@ -29,10 +29,7 @@ var studyMediaTasks = struct {
 }{jobs: map[string]*studyMediaTask{}}
 
 func studyMediaOwner(r *http.Request) string {
-	id := r.PathValue("id")
-	if strings.HasPrefix(r.URL.Path, "/api/lectures/") {
-		return "lec:" + id
-	}
+	id := canvasRouteID(r)
 	if !strings.HasPrefix(id, "lec:") && !strings.HasPrefix(id, "nb:") {
 		return "nb:" + id
 	}
@@ -163,17 +160,18 @@ func (s *Server) studyMedia(w http.ResponseWriter, r *http.Request) (any, error)
 	return map[string]any{"id": id, "state": "running"}, nil
 }
 
-func (s *Server) studyMediaFile(w http.ResponseWriter, r *http.Request) {
+func (s *Server) studyMediaFile(w http.ResponseWriter, r *http.Request) (any, error) {
 	f, e := s.Lib.StudyVideoSource(r.Context(), studyMediaOwner(r), r.PathValue("object"))
 	if e != nil {
 		http.Error(w, "视频文件不可用", 404)
-		return
+		return nil, nil
 	}
 	defer f.Close()
 	st, e := f.Stat()
 	if e != nil {
 		http.Error(w, "视频文件不可用", 404)
-		return
+		return nil, nil
 	}
 	http.ServeContent(w, r, st.Name(), st.ModTime(), f)
+	return nil, nil
 }
