@@ -119,6 +119,19 @@ func TestReindexRepairsChangedMirrorAfterFileIsMovedAside(t *testing.T) {
 			t.Fatalf("%s after rollback: %q, %v", rel, data, err)
 		}
 	}
+	if err := root.WriteFile(name, []byte("uncommitted"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	var pending *MirrorRepairPending
+	if _, err := l.RepairAndReindex(ctx); !errors.As(err, &pending) {
+		t.Fatalf("repair used an occupied path: %v", err)
+	}
+	if data, err := root.ReadFile(name); err != nil || string(data) != "uncommitted" {
+		t.Fatalf("repair changed an occupied file: %q, %v", data, err)
+	}
+	if err := root.WriteFile(name, []byte("peer edit"), 0600); err != nil {
+		t.Fatal(err)
+	}
 	if err := root.WriteFile(alreadyRestored, []byte("later edit"), 0600); err != nil {
 		t.Fatal(err)
 	}

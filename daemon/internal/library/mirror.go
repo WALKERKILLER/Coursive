@@ -362,8 +362,12 @@ func (l *Library) restoreEntry(ctx context.Context, e journalEntry, stage string
 		if (current != nil) == e.Existed && bytes.Equal(current, e.Old) {
 			return nil // change never published, or already restored
 		}
-		if repair && current == nil && e.Existed {
-			// The user can move a conflicting version aside and retry.
+		if repair {
+			// A retained conflict may have been edited since rollback stopped.
+			// Manual repair only publishes to a vacant path.
+			if current != nil || !e.Existed {
+				return fileChanged(e.Path)
+			}
 			err := filecommit.Create(root, e.Path, bytes.NewReader(e.Old), 0600)
 			if errors.Is(err, os.ErrExist) {
 				return fileChanged(e.Path)
