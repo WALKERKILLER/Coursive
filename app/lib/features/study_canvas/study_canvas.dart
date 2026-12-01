@@ -2093,18 +2093,31 @@ class StudyCanvasState extends State<StudyCanvas>
   @override
   Widget build(BuildContext context) {
     if (widget.fullscreen) return widget.video;
-    if (_loadError != null)
-      return Center(
+    final d = document;
+    final error = _loadError;
+    if (d == null || error != null) {
+      return SafeArea(
         child: Column(
-          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('画布打开失败：$_loadError'),
-            TextButton(onPressed: _load, child: const Text('重试')),
+            BackButton(onPressed: widget.onBack),
+            Expanded(
+              child: Center(
+                child: error == null
+                    ? CircularProgressIndicator(semanticsLabel: l10n.studyOpening)
+                    : Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(l10n.studyOpenError(error.toString())),
+                          TextButton(onPressed: _load, child: Text(l10n.commonRetry)),
+                        ],
+                      ),
+              ),
+            ),
           ],
         ),
       );
-    final d = document;
-    if (d == null) return const Center(child: CircularProgressIndicator());
+    }
     _enabledPlugins = _activePlugins();
     _hasCanvasTools = _canvasToolContributions(context).isNotEmpty;
     return LayoutBuilder(

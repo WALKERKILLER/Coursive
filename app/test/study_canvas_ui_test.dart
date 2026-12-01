@@ -221,6 +221,8 @@ Future<GlobalKey<StudyCanvasState>> open(
   Widget? video,
   Future<List<String>> Function()? clipboard,
   Widget Function(Widget app)? wrap,
+  VoidCallback? onBack,
+  bool settle = true,
 }) async {
   if (resetPreferences) SharedPreferences.setMockInitialValues({});
   final prefs = await UiPrefs.load();
@@ -244,14 +246,14 @@ Future<GlobalKey<StudyCanvasState>> open(
             panel: const SizedBox(width: 240),
             onClassic: () {},
             onAsk: (_) {},
-            onBack: () {},
+            onBack: onBack ?? () {},
           ),
         ),
       ),
     ),
   );
   await t.pumpWidget(wrap == null ? app : wrap(app));
-  await t.pumpAndSettle();
+  if (settle) await t.pumpAndSettle();
   return key;
 }
 
@@ -276,6 +278,24 @@ class CountingStroke extends StudyStroke {
 }
 
 void main() {
+  testWidgets('canvas can exit during loading and after a failed read, then retry', (t) async {
+    final read = Completer<Map<String, dynamic>>();
+    final api = FixtureApi(StudyDocument().json())..nextRead = read;
+    var exits = 0;
+    final key = await open(t, api, onBack: () => exits++, settle: false);
+    await t.tap(find.byType(BackButton));
+    expect(exits, 1);
+    read.completeError(StateError('offline'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('offline'), findsOneWidget);
+    await t.tap(find.byType(BackButton));
+    expect(exits, 2);
+    await t.tap(find.text('重试'));
+    await t.pumpAndSettle();
+    expect(key.currentState!.document, isNotNull);
+    expect(find.textContaining('offline'), findsNothing);
+  });
+
   testWidgets(
     'Command V reads Finder only on the active canvas outside text entry',
     (t) async {
