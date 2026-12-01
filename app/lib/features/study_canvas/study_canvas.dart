@@ -512,35 +512,30 @@ class StudyCanvasState extends State<StudyCanvas>
       final draft = useRemote ? null : await widget.host.recoveryDraft();
       if (!mounted) return false;
       if (synced != null && _editingCanvas) return false;
-      final d = StudyDocument.fromJson(data);
-      final view = synced == null ? await widget.api.readCanvasViewport(widget.host.id) as Map
-          : _viewportData(document ?? d);
-      if (!mounted || synced != null && _editingCanvas) { d.dispose(); return false; }
+      final current = document;
+      final view = current == null
+          ? await widget.api.readCanvasViewport(widget.host.id) as Map
+          : _viewportData(current);
+      if (!mounted || synced != null && _editingCanvas) return false;
+      final d = StudyDocument.fromJson(draft == null ? data : jsonDecode(draft) as Map);
       _applyViewport(d, view);
-      if (draft != null) {
-        d.dispose();
-        final recovered = StudyDocument.fromJson(jsonDecode(draft) as Map);
-        document?.dispose();
-        document = recovered;
-        _adoptThreads(document!);
-        document!.edit = 1;
-        _persistence.loaded(data, document!, recovered: true);
-        document!.addListener(_changed);
-        unawaited(_cardNotes.refresh(document!));
-        setState(() {
-          _loadError = null;
-          _status = l10n.canvasRecoveredDraft;
-        });
-        return true;
-      }
+      if (draft != null) d.edit = 1;
+      _persistence.loaded(data, d, recovered: draft != null);
       document?.dispose();
       document = d;
       _adoptThreads(d);
+      d.addListener(_changed);
+      unawaited(_cardNotes.refresh(d));
+      setState(() {
+        _loadError = null;
+        _saveError = null;
+        _status = draft == null ? l10n.studySaved : l10n.canvasRecoveredDraft;
+      });
+      if (draft != null) return true;
       if (!widget.standalone && !_lessonStarted && (widget.startLesson || d.cards.any((c)=>c.lessonNote))) {
         _lessonStarted = true;
         WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) unawaited(_openLesson(reveal:widget.startLesson)); });
       }
-      unawaited(_cardNotes.refresh(d));
       if (!_startConsumed) {
         _startConsumed = true;
         WidgetsBinding.instance.addPostFrameCallback((_) async {
@@ -552,13 +547,6 @@ class StudyCanvasState extends State<StudyCanvas>
           }
         });
       }
-      d.addListener(_changed);
-      _persistence.loaded(data, d, recovered: false);
-      setState(() {
-        _loadError = null;
-        _saveError = null;
-        _status = l10n.studySaved;
-      });
       return true;
     } catch (e) {
       if (mounted) {

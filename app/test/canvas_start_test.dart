@@ -285,9 +285,14 @@ void main() {
           rect: const Rect.fromLTWH(20, 20, 300, 150))..text = 'unsaved edit');
     final draft = jsonEncode(local.json());
     await prefs.setString(key, draft);
+    api.viewport = {'camera': {'x': 25, 'y': 72, 'z': 1.5}, 'collapsed_ids': ['draft']};
     await t.tap(find.text(l10n.canvasStartNew));
     await t.pumpAndSettle();
     final state = t.state<StudyCanvasState>(find.byType(StudyCanvas));
+    expect(state.document!.camera, const Offset(25, 72));
+    expect(state.document!.zoom, 1.5);
+    expect(state.document!.cards.single.collapsed, isTrue);
+    state.document!.camera = const Offset(81, 42);
     final read = Completer<Map<String, dynamic>>();
     api.nextRead = read;
     await t.tap(find.text(l10n.canvasUseRemoteDraft));
@@ -300,6 +305,7 @@ void main() {
     await t.tap(find.text(l10n.canvasUseRemoteDraft));
     await t.pumpAndSettle();
     expect(state.document!.cards, isEmpty);
+    expect(state.document!.camera, const Offset(81, 42));
     expect(prefs.getString(key), isNull);
     await t.pumpWidget(const SizedBox());
   });
