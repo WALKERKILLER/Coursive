@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path"
 	"slices"
@@ -76,14 +77,17 @@ func checkCourseBatchConflict(root *os.Root, id string) error {
 		return err
 	}
 	defer dir.Close()
-	_, err = dir.Lstat(id + ".conflict")
-	if errors.Is(err, os.ErrNotExist) {
-		return nil
-	}
+	entries, err := fs.ReadDir(dir.FS(), ".")
 	if err != nil {
 		return err
 	}
-	return fileChanged("恢复时发现路径冲突，已保留文件")
+	for _, entry := range entries {
+		stem, retained := strings.CutSuffix(entry.Name(), ".conflict")
+		if retained && (stem == id || strings.HasPrefix(stem, id+".")) {
+			return fileChanged("文件已保留。请在资料库运行「从文件重建索引」，查看冲突路径并重试恢复")
+		}
+	}
+	return nil
 }
 
 func (l *Library) CourseFileBatchState(ctx context.Context, id string) (string, error) {

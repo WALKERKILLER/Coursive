@@ -161,6 +161,44 @@ func TestMirrorRecoveryAfterCrash(t *testing.T) {
 	}
 }
 
+func TestLegacyMirrorRestoresTopLevelAndNestedFiles(t *testing.T) {
+	l, _ := openLib(t)
+	ctx := t.Context()
+	if err := os.Mkdir(l.Abs("quizzes"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	for _, rel := range []string{"schedule.json", "quizzes/new.json"} {
+		if err := os.WriteFile(l.Abs(rel), []byte("uncommitted"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	m := l.beginMirror()
+	m.j.Entries = []journalEntry{{Path: "schedule.json", Existed: true, Old: []byte("previous")}, {Path: "quizzes/new.json"}}
+	if err := m.save(); err != nil {
+		t.Fatal(err)
+	}
+	if err := l.recoverMirrors(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if data, err := os.ReadFile(l.Abs("schedule.json")); string(data) != "previous" || err != nil {
+		t.Fatalf("schedule restored as %q, %v", data, err)
+	}
+	if _, err := os.Stat(l.Abs("quizzes/new.json")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("uncommitted file: %v", err)
+	}
+}
+
+func TestJournalPathValidation(t *testing.T) {
+	for _, name := range []string{"", ".", "courses//lesson/notes.md", "courses\\lesson\\notes.md"} {
+		if journalPathValid(name) {
+			t.Errorf("accepted nonportable journal name %q", name)
+		}
+	}
+	if !journalPathValid("courses/lesson/week..1.md") {
+		t.Fatal("portable name containing dots rejected")
+	}
+}
+
 func TestReindexIgnoresUnfinishedMirror(t *testing.T) {
 	ctx := context.Background()
 	l, st := openLib(t)
@@ -234,7 +272,7 @@ func TestAmbiguousMoveRetainsBothFilesAndRecoversOtherWrites(t *testing.T) {
 	if _, err := root.Stat("courses/c/temporary.md"); !os.IsNotExist(err) {
 		t.Fatal("unrelated rollback", err)
 	}
-	if _, err := root.Stat(journalDir + "/" + m.j.BatchID + ".conflict"); err != nil {
+	if _, err := root.Stat(journalDir + "/" + m.j.BatchID + "." + m.token() + ".conflict"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := l.CommitCourseFileBatch(ctx, m.j.BatchID, false); !errors.Is(err, ErrStudyConflict) {

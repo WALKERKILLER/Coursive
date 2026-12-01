@@ -232,7 +232,7 @@ func TestSlideDownloadRecoverySettlesAnAddedFrame(t *testing.T) {
 			}
 			if alreadyRestored {
 				for i := len(mirror.j.Entries) - 1; i >= 0; i-- {
-					if err := l.restoreEntry(ctx, mirror.j.Entries[i], stage); err != nil {
+					if err := l.restoreEntry(ctx, mirror.j.Entries[i], stage, false); err != nil {
 						t.Fatal(err)
 					}
 				}

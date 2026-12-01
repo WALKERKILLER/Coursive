@@ -432,10 +432,24 @@ func orDefault(s, d string) string {
 // and notes from files on disk, so the database can always be deleted and
 // regenerated.
 func (l *Library) Reindex(ctx context.Context) (int, error) {
+	return l.reindex(ctx, false)
+}
+
+// RepairAndReindex retries retained rollbacks before importing files.
+func (l *Library) RepairAndReindex(ctx context.Context) (int, error) {
+	return l.reindex(ctx, true)
+}
+
+func (l *Library) reindex(ctx context.Context, repair bool) (int, error) {
 	l.mirrorMu.Lock()
 	defer l.mirrorMu.Unlock()
 	if err := l.recoverMirrors(ctx); err != nil {
 		return 0, err
+	}
+	if repair {
+		if err := l.repairMirrorConflicts(ctx); err != nil {
+			return 0, err
+		}
 	}
 	count, err := l.reindexLectures(ctx)
 	if err != nil {

@@ -258,7 +258,11 @@ func (s *Server) Handler() http.Handler {
 	h("PATCH /api/lectures/{id}/transcript-review", s.transcriptReview)
 	h("GET /api/lectures/{id}/transcript-review/context", s.transcriptReviewContext)
 	h("POST /api/library/reindex", func(_ http.ResponseWriter, r *http.Request) (any, error) {
-		n, err := s.Lib.Reindex(r.Context())
+		n, err := s.Lib.RepairAndReindex(r.Context())
+		var pending *library.MirrorRepairPending
+		if errors.As(err, &pending) {
+			return nil, apiError{http.StatusConflict, pending.Error()}
+		}
 		return map[string]int{"indexed": n}, err
 	})
 	h("POST /api/library/export", s.export)

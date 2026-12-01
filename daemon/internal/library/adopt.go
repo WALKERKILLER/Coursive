@@ -124,11 +124,11 @@ func (l *Library) reindexLectureAssets(ctx context.Context, root *os.Root, lectu
 		if file.Kind == "transcript" && file.Path == transcriptSRT {
 			continue // The SRT reader installs the segments with this asset.
 		}
+		if !canvasfiles.PortablePath(file.Path) {
+			continue
+		}
 		asset := store.Asset{LectureID: lecture.ID, Kind: file.Kind, Path: lecture.Dir + "/" + file.Path, Bytes: file.Bytes, Meta: file.Meta}
 		if file.Kind == "slides" {
-			if !canvasfiles.PortablePath(file.Path) {
-				continue
-			}
 			frames, err := readSlideInventory(ctx, root, asset)
 			if err != nil {
 				continue
@@ -140,9 +140,6 @@ func (l *Library) reindexLectureAssets(ctx context.Context, root *os.Root, lectu
 			continue
 		}
 		if file.Kind == "video" || file.Kind == "transcript" {
-			if !canvasfiles.PortablePath(file.Path) {
-				continue
-			}
 			f, err := courseFileOpen(root, asset.Path)
 			if err != nil {
 				continue
@@ -159,8 +156,11 @@ func (l *Library) reindexLectureAssets(ctx context.Context, root *os.Root, lectu
 			count++
 			continue
 		}
-		info, err := os.Stat(l.Abs(asset.Path))
-		if err != nil || strings.Contains(file.Path, "..") {
+		if err := checkedStudyDir(root, path.Dir(asset.Path), false); err != nil {
+			continue
+		}
+		info, err := root.Lstat(asset.Path)
+		if err != nil || (!info.Mode().IsRegular() && !info.IsDir()) {
 			continue
 		}
 		if !info.IsDir() {
@@ -233,10 +233,8 @@ func (l *Library) pruneMissingLectureAssets(ctx context.Context, root *os.Root, 
 	for _, a := range assets {
 		switch a.Kind {
 		case "courseware":
-			if strings.HasPrefix(a.Path, dir+"/courseware/") && path.Clean(a.Path) == a.Path {
-				if _, err := os.Lstat(l.Abs(a.Path)); os.IsNotExist(err) {
-					l.Store.DeleteAsset(ctx, lecture.ID, a.Kind, a.Path)
-				}
+			if strings.HasPrefix(a.Path, dir+"/courseware/") && canvasfiles.PortablePath(a.Path) && missingLectureFile(root, a.Path) {
+				l.Store.DeleteAsset(ctx, lecture.ID, a.Kind, a.Path)
 			}
 		case "slides":
 			if declared == nil || declared[a.Path] != "" || !lectureContainsAsset(dir, a.Path) {

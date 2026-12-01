@@ -2,6 +2,7 @@ package library
 
 import (
 	"bytes"
+	"errors"
 	"os"
 	"path"
 	"strings"
@@ -163,7 +164,7 @@ func TestCoursewareRemovalRecoversInterruptedSettlement(t *testing.T) {
 			switch scenario {
 			case "already restored":
 				for i := len(mirror.j.Entries) - 1; i >= 0; i-- {
-					if err := l.restoreEntry(ctx, mirror.j.Entries[i], mirror.j.CoursewareStage); err != nil {
+					if err := l.restoreEntry(ctx, mirror.j.Entries[i], mirror.j.CoursewareStage, false); err != nil {
 						t.Fatal(err)
 					}
 				}
@@ -203,7 +204,22 @@ func TestCoursewareRemovalRecoversInterruptedSettlement(t *testing.T) {
 				if _, err := root.Lstat(journalDir + "/" + mirror.token() + ".conflict"); err != nil {
 					t.Fatal("missing conflict journal", err)
 				}
-				return
+				var pending *MirrorRepairPending
+				if _, err := l.RepairAndReindex(ctx); !errors.As(err, &pending) || !strings.Contains(pending.Error(), staged) {
+					t.Fatalf("staged path was not reported: %v", err)
+				}
+				savedEdit := path.Join(lec.Dir, "saved-edit.pdf")
+				if err := root.Rename(a.Path, savedEdit); err != nil {
+					t.Fatal(err)
+				}
+				if _, err := l.RepairAndReindex(ctx); err != nil {
+					t.Fatal(err)
+				}
+				for rel, want := range map[string]string{a.Path: "original", savedEdit: "independent edit"} {
+					if data, err := root.ReadFile(rel); err != nil || string(data) != want {
+						t.Fatalf("file %q after repair: %q, %v", rel, data, err)
+					}
+				}
 			default:
 				if data, err := root.ReadFile(a.Path); err != nil || string(data) != "original" {
 					t.Fatalf("recovered original = %q, %v", data, err)

@@ -55,6 +55,53 @@ func TestReindexAdoptsRealFoldersBeforeLinkedCopies(t *testing.T) {
 	}
 }
 
+func TestReindexCoursewareRequiresRealLocalEntries(t *testing.T) {
+	lib := portableReindexFixture(t, t.TempDir())
+	const lecture = "courses/z-course/z-lesson"
+	const real = "courseware/week..1.pdf"
+	if err := os.Mkdir(lib.Abs(lecture+"/courseware"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(lib.Abs(lecture+"/"+real), []byte("handout"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	links := map[string]string{"courseware/alias.pdf": real, "linked-courseware": "courseware"}
+	for name, target := range links {
+		if err := os.Symlink(lib.Abs(lecture+"/"+target), lib.Abs(lecture+"/"+name)); err != nil {
+			if runtime.GOOS == "windows" {
+				t.Skipf("creating a symbolic link is unavailable: %v", err)
+			}
+			t.Fatal(err)
+		}
+	}
+	if err := writeJSON(lib.Abs(lecture+"/lecture.json"), lectureManifest{
+		ID: "lesson", CourseID: "course", Title: "Lesson",
+		Files: []lectureManifestFile{
+			{Path: real, Kind: "courseware", Bytes: 100},
+			{Path: "courseware/alias.pdf", Kind: "courseware"},
+			{Path: "linked-courseware", Kind: "courseware"},
+			{Path: "linked-courseware/week..1.pdf", Kind: "courseware"},
+			{Path: "courseware", Kind: "material", Bytes: 81},
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := lib.Reindex(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	assets, err := lib.Store.Assets(t.Context(), "lesson")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sizes := make(map[string]int64)
+	for _, asset := range assets {
+		sizes[asset.Path] = asset.Bytes
+	}
+	if len(sizes) != 2 || sizes[lecture+"/"+real] != 7 || sizes[lecture+"/courseware"] != 81 {
+		t.Fatalf("indexed assets: %+v", assets)
+	}
+}
+
 func portableReindexFixture(t *testing.T, root string) *Library {
 	t.Helper()
 	st, err := store.Open(filepath.Join(t.TempDir(), "library.db"))

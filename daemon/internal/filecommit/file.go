@@ -14,6 +14,17 @@ import (
 // Replace stages content beside name and syncs and closes it before publication.
 // The caller owns directory creation, conflict resolution and directory fsync.
 func Replace(root *os.Root, name string, content io.Reader, mode fs.FileMode) error {
+	return publish(root, name, content, mode, root.Rename)
+}
+
+// Create publishes complete content only if the destination is vacant.
+func Create(root *os.Root, name string, content io.Reader, mode fs.FileMode) error {
+	return publish(root, name, content, mode, func(from, to string) error {
+		return MoveNew(root, from, to)
+	})
+}
+
+func publish(root *os.Root, name string, content io.Reader, mode fs.FileMode, commit func(string, string) error) error {
 	tmp := filepath.Join(filepath.Dir(name), ".publish-"+rand.Text()+".tmp")
 	f, err := root.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, mode)
 	if err != nil {
@@ -27,7 +38,7 @@ func Replace(root *os.Root, name string, content io.Reader, mode fs.FileMode) er
 	if err = errors.Join(err, f.Close()); err != nil {
 		return err
 	}
-	return root.Rename(tmp, name)
+	return commit(tmp, name)
 }
 
 func PrivateBytes(root *os.Root, name string, data []byte) error {

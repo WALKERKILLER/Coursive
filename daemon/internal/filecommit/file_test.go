@@ -86,3 +86,33 @@ func TestReadersSeeOldFileWhileReplacementIsBeingWritten(t *testing.T) {
 		t.Fatalf("read after publication: %q, %v", after, err)
 	}
 }
+
+func TestCreatePreservesFileThatArrivesDuringPublication(t *testing.T) {
+	root, err := os.OpenRoot(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	reader, writer := io.Pipe()
+	defer writer.Close()
+	done := make(chan error, 1)
+	go func() {
+		defer reader.Close()
+		done <- Create(root, "note", reader, 0600)
+	}()
+	if _, err := io.WriteString(writer, "restored"); err != nil {
+		t.Fatal(err)
+	}
+	if err := root.WriteFile("note", []byte("independent edit"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := writer.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-done; !errors.Is(err, os.ErrExist) {
+		t.Fatalf("create reported %v", err)
+	}
+	if data, err := root.ReadFile("note"); err != nil || string(data) != "independent edit" {
+		t.Fatalf("created over an independent edit: %q, %v", data, err)
+	}
+}

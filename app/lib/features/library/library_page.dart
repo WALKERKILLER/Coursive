@@ -298,11 +298,29 @@ class _LibraryPageState extends State<LibraryPage> {
                                       );
                                     if (mounted) await _load();
                                   } catch (e) {
-                                    if (context.mounted)
+                                    if (!context.mounted) return;
+                                    if (e is ApiError && e.status == 409) {
+                                      await showDialog<void>(
+                                        context: context,
+                                        builder: (context) => AlertDialog(
+                                          scrollable: true,
+                                          title: Text(l10n.libraryReindex),
+                                          content: SelectableText(e.message),
+                                          actions: [
+                                            TextButton(
+                                              onPressed: () =>
+                                                  Navigator.of(context).pop(),
+                                              child: Text(l10n.commonClose),
+                                            ),
+                                          ],
+                                        ),
+                                      );
+                                    } else {
                                       showSnack(
                                         context,
                                         l10n.libraryReindexFailed(e),
                                       );
+                                    }
                                   }
                                 },
                                 icon: const Icon(Icons.manage_history_rounded),
