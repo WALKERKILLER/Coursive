@@ -89,6 +89,7 @@ flowchart LR
 | B 段落批注与状态测绘 | [阅读器回归](../app/test/study_markdown_reading_test.dart)的 16 项基线通过；缓存归入阅读器后，全量 Flutter 471 项通过。静态清单的最小库含同名遮蔽、普通读取、纯写、复合赋值、自增和集合引用，4 个字段的声明位置与引用文件均与预期一致。含未解析引用的负例返回失败。Go 格式、vet、全量 race（23 个包）、Node 检查及 176 项、Flutter 分析（399 项 info）、7 项仓库门禁通过。 |
 | 本地发布构建验证 | 源码 `035c648` 在临时目录完成 macOS Release 资源构建。用 `lipo` 核对 `App.framework` 与 `FlutterMacOS.framework` 均有 x86_64 和 arm64，Flutter 资源清单 5,304 字节。本次 App 二进制 SHA-256 为 `71ff35464f94183557ce8b41d9a8d97b5bf8723780b62f1102bd80bb1a0f87b1`。[插件端到端用例](../agent/scripts/review-lab-e2e.mjs)连接由该源码构建的临时 daemon，29 项断言通过，进程退出码 0。设备安装及实际手写帧率留待三端交付核验。 |
 | D 画布路由 | [共享路由清单](../daemon/internal/server/testdata/canvas-library/routes.json)与 Go 注册项双向核对。Flutter 和 Node 各自经本机 HTTP 实跑 42 个客户端操作，覆盖 41 个方法与路径组合；同时核对特殊字符、认证、查询参数及关键请求体。临时改错 Go 的 Fork 路径或任一客户端的接受草稿路径，三次负例均被检出。12 次真实 Go 处理器往返另行保留。Go 格式、vet、race（23 个包）、Node 检查与 177 项测试、Flutter 分析（399 项 info）与 472 项测试、7 项仓库门禁通过。 |
+| 同步与恢复副本 | [临时库测试](../daemon/internal/datasync/recovery_test.go)用固定时钟复现连续恢复后第一份本地修改被覆盖，并复现源文件消失仍返回复制成功。同步、回收与覆盖恢复现在按轮次区分副本，读取备份源失败会返回原始错误。三个临时客户端通过本机 WebDAV 交换同名画布和三份独有笔记，逐字节核对共享正文、两份冲突稿和各自视口，随后各端空闲同步的传输和冲突均为零。专项 race 连跑三次通过。Go 格式、vet、race（23 个包）、Node 检查及 177 项、Flutter 分析（399 项 info）及 472 项、7 项门禁通过。 |
 
 ## 交付顺序
 

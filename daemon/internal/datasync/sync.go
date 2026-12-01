@@ -264,7 +264,7 @@ func (s *Service) syncOnce(ctx context.Context) (Result, error) {
 	}
 	sort.Slice(ops, func(i, j int) bool { return ops[i].path < ops[j].path })
 
-	stamp := time.Now().Format("2006-01-02_150405")
+	stamp := recoveryStamp()
 	conflictRoot := filepath.Join(s.Roots.Library, ConflictDir, stamp)
 	trashRoot := filepath.Join(s.Roots.Library, TrashDir, stamp)
 
