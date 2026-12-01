@@ -78,6 +78,8 @@ flowchart LR
 
 | F Flutter 核心依赖 | [AST 门禁](../app/test/core_dependencies_test.dart)在修改前指出两条核心层到功能页的依赖。由应用外壳注册课次导航，插件界面负责执行启动项，核心层只接收链接、提供注册表与通用宿主。[链接回归](../app/test/lecture_links_test.dart)验证带时间戳及无时间戳的启动链接按顺序各交付一次。Go 格式、vet、全量 race（22 个包），Node 171 项，Flutter 464 项通过；Flutter 分析仅有 398 项 info。一次并行测试中 Flutter 报缺少内置 shader，独立重跑相关 14 项和全套均通过。 |
 
+| F 中文界面文案 | [差异检查](../app/tool/check_ui_strings.dart)用 Dart AST 对照基线统计直接展示的字符串，覆盖 Text、SelectableText、提示、标签和无障碍文案。CI 对照 PR 基线；本地可在 app 目录运行 `dart tool/check_ui_strings.dart HEAD`。[回归](../app/test/ui_strings_gate_test.dart)验证新增标签、插值和条件表达式会报出文件与行号，注释和数据键不计入。已用本地开发分支公共祖先核对 89 个修改过的 Dart 文件。间接通过变量传递的文字仍需代码复审。 |
+
 ## 交付顺序
 
 P0 和 A–F 的全量验收通过后，以最终验收的 Mac 版本为基准，原位更新 Mac、Windows 和 Android。分别记录安装版本、启动状态及课程、笔记本、手写与同步文件的核验结果。先比较各设备的文件清单，保留各端独有修改，处理分歧后再同步。设备凭据、视口与本机设置各端独立。三端验收之后，推送工作分支并向开发分支提交 PR。PR 附各批次验证证据及三端结果。
