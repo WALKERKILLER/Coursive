@@ -1,6 +1,7 @@
 package server
 
 import (
+	"bytes"
 	"encoding/json"
 	"net/http"
 )
@@ -26,10 +27,11 @@ func (s *Server) agentEvent(_ http.ResponseWriter, r *http.Request) (any, error)
 	if len(in.Data) > 64<<10 {
 		return nil, badRequest("data 过大")
 	}
-	var data map[string]any
-	if err := json.Unmarshal(in.Data, &data); err != nil {
+	// The request decoder validated the JSON. Keep nested numbers intact on the bus.
+	data := bytes.TrimSpace(in.Data)
+	if len(data) == 0 || data[0] != '{' {
 		return nil, badRequest("data 应为对象")
 	}
-	s.Bus.Publish(in.Type, data)
+	s.Bus.Publish(in.Type, in.Data)
 	return ok(), nil
 }
