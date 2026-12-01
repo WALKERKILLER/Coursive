@@ -164,6 +164,8 @@ class StudyCanvas extends StatefulWidget {
   State<StudyCanvas> createState() => StudyCanvasState();
 }
 
+enum CanvasExit { saved, discard, stay }
+
 class StudyCanvasState extends State<StudyCanvas>
     with WidgetsBindingObserver, TickerProviderStateMixin {
   Future<void> openLesson() => _openLesson();
@@ -703,6 +705,43 @@ class StudyCanvasState extends State<StudyCanvas>
     } else {
       unawaited(flush());
     }
+  }
+
+  Future<CanvasExit> prepareToLeave() async {
+    try {
+      if (await flush()) return CanvasExit.saved;
+    } catch (_) {
+      // Offer the same recovery choices when a nested editor cannot flush.
+    }
+    if (!mounted) return CanvasExit.stay;
+    final discard = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(l10n.studyUnsaved),
+        content: Text(l10n.studyUnsavedBody),
+        actions: [
+          TextButton(
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(c).colorScheme.error,
+            ),
+            onPressed: () => Navigator.pop(c, true),
+            child: Text(l10n.studyDiscardAndLeave),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: Text(l10n.studyKeepEditing),
+          ),
+          FilledButton(
+            onPressed: () {
+              Navigator.pop(c, false);
+              exportRecovery();
+            },
+            child: Text(l10n.studyExportRecovery),
+          ),
+        ],
+      ),
+    );
+    return discard == true ? CanvasExit.discard : CanvasExit.stay;
   }
 
   Future<bool> flush() async {

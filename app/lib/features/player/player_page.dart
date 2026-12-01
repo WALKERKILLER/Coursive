@@ -269,38 +269,8 @@ class _PlayerPageState extends State<PlayerPage> {
     Navigator.of(context).pop();
   }
 
-  Future<bool> _flushCanvas() async {
-    final ok = await _canvas.currentState?.flush() ?? true;
-    if (ok || !mounted) return ok;
-    final discard = await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: Text(l10n.studyUnsaved),
-        content: Text(l10n.studyUnsavedBody),
-        actions: [
-          TextButton(
-            style: TextButton.styleFrom(
-              foregroundColor: Theme.of(c).colorScheme.error,
-            ),
-            onPressed: () => Navigator.pop(c, true),
-            child: Text(l10n.studyDiscardAndLeave),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(c, false),
-            child: Text(l10n.studyKeepEditing),
-          ),
-          FilledButton(
-            onPressed: () {
-              Navigator.pop(c, false);
-              _canvas.currentState?.exportRecovery();
-            },
-            child: Text(l10n.studyExportRecovery),
-          ),
-        ],
-      ),
-    );
-    return discard == true;
-  }
+  Future<bool> _flushCanvas() async =>
+      await _canvas.currentState?.prepareToLeave() != CanvasExit.stay;
 
   Future<void> _classic() async {
     if (!await _flushCanvas() || !mounted) return;

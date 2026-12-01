@@ -52,7 +52,10 @@ Future<void> startCanvas(
 }
 
 void touchCanvasOpened(BuildContext context, String canonicalId) {
-  final api = context.read<AppState>().api;
+  _recordOpened(context.read<AppState>().api, canonicalId);
+}
+
+void _recordOpened(Api api, String canonicalId) {
   unawaited(
     api
         .patchCanvas(canonicalId, {
@@ -88,18 +91,35 @@ Future<void> openNotebook(
   String intent = '',
   bool discardIfEmpty = false,
   String? focusCard,
-}) => Navigator.of(context, rootNavigator: true).push(
-  MaterialPageRoute(
-    builder: (_) => _NotebookPage(
-      id: id.startsWith('nb:') ? id.substring(3) : id,
-      title: title,
-      packIds: packIds,
-      files: files,
-      intent: intent,
-      discardIfEmpty: discardIfEmpty,focusCard:focusCard,
+}) async {
+  final api = context.read<AppState>().api;
+  final canonicalId = id.startsWith('nb:') ? id : 'nb:$id';
+  final checkEmpty = await Navigator.of(context, rootNavigator: true).push<bool>(
+    MaterialPageRoute(
+      builder: (_) => _NotebookPage(
+        id: canonicalId.substring(3),
+        title: title,
+        packIds: packIds,
+        files: files,
+        intent: intent,
+        discardIfEmpty: discardIfEmpty,
+        focusCard: focusCard,
+      ),
     ),
-  ),
-);
+  );
+  if (checkEmpty != true) return;
+  try {
+    await api.deleteCanvas(canonicalId, onlyEmpty: true);
+  } on ApiError catch (e) {
+    if (e.status == 409) {
+      _recordOpened(api, canonicalId);
+    } else if (e.status != 404 && context.mounted) {
+      showSnack(context, l10n.canvasCleanupFailed(e.toString()));
+    }
+  } catch (e) {
+    if (context.mounted) showSnack(context, l10n.canvasCleanupFailed(e.toString()));
+  }
+}
 
 Future<void> chooseCanvasForMaterial(
   BuildContext context,
@@ -182,66 +202,20 @@ class _NotebookPageState extends State<_NotebookPage> {
   Future<void> close() async {
     if (leaving) return;
     leaving = true;
-    final flushed = await canvas.currentState?.flush() ?? true;
-    if (!flushed) {
-      if (!mounted) return;
-      final discard = await showDialog<bool>(
-        context: context,
-        builder: (c) => AlertDialog(
-          title: Text(l10n.studyUnsaved),
-          content: Text(l10n.studyUnsavedBody),
-          actions: [
-            TextButton(
-              style: TextButton.styleFrom(
-                foregroundColor: Theme.of(c).colorScheme.error,
-              ),
-              onPressed: () => Navigator.pop(c, true),
-              child: Text(l10n.studyDiscardAndLeave),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(c, false),
-              child: Text(l10n.studyKeepEditing),
-            ),
-            FilledButton(
-              onPressed: () {
-                Navigator.pop(c, false);
-                canvas.currentState?.exportRecovery();
-              },
-              child: Text(l10n.studyExportRecovery),
-            ),
-          ],
-        ),
-      );
-      if (discard != true) {
-        leaving = false;
-        return;
-      }
+    final editor = canvas.currentState;
+    if (editor?.document == null) {
+      Navigator.pop(context);
+      return;
     }
+    final choice = await editor!.prepareToLeave();
     if (!mounted) return;
-    var discarded = false;
-    if (widget.discardIfEmpty) {
-      try {
-        await context.read<AppState>().api.deleteCanvas(
-          'nb:${widget.id}',
-          onlyEmpty: true,
-        );
-        discarded = true;
-      } on ApiError catch (e) {
-        if (e.status != 409 && e.status != 404) {
-          if (mounted) showSnack(context, '$e');
-          leaving = false;
-          return;
-        }
-      } catch (e) {
-        if (mounted) showSnack(context, '$e');
-        leaving = false;
-        return;
-      }
+    if (choice == CanvasExit.stay) {
+      leaving = false;
+      return;
     }
-    if (mounted && !discarded) {
-      touchCanvasOpened(context, 'nb:${widget.id}');
-    }
-    if (mounted) Navigator.pop(context);
+    final checkEmpty = widget.discardIfEmpty && choice == CanvasExit.saved;
+    if (!checkEmpty) touchCanvasOpened(context, 'nb:${widget.id}');
+    Navigator.pop(context, checkEmpty);
   }
 
   @override

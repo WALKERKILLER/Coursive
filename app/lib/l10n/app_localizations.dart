@@ -14655,6 +14655,12 @@ abstract class AppLocalizations {
   /// **'任务已交给助手'**
   String get canvasTaskSent;
 
+  /// No description provided for @canvasCleanupFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'未能清理空画布：{error}'**
+  String canvasCleanupFailed(String error);
+
   /// No description provided for @canvasStartFailed.
   ///
   /// In zh, this message translates to:

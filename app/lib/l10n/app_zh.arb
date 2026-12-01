@@ -5109,6 +5109,10 @@
   "canvasPackUnknown": "无法找到该资料包，请从资料列表选择",
   "canvasAllPacks": "全部资料包",
   "canvasTaskSent": "任务已交给助手",
+  "canvasCleanupFailed": "未能清理空画布：{error}",
+  "@canvasCleanupFailed": {
+    "placeholders": { "error": { "type": "String" } }
+  },
   "canvasStartFailed": "无法打开画布",
   "canvasChoosePack": "选择资料包",
   "canvasStartIntent": "学习意图",

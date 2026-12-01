@@ -8373,6 +8373,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get canvasTaskSent => '任务已交给助手';
 
   @override
+  String canvasCleanupFailed(String error) {
+    return '未能清理空画布：$error';
+  }
+
+  @override
   String get canvasStartFailed => '无法打开画布';
 
   @override

@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:desktop_drop/desktop_drop.dart';
@@ -52,6 +54,7 @@ class _Api extends FixtureApi {
   }
   final created = <String?>[];
   final removed = <String>[];
+  Completer<void>? discard;
   final seenPacks = <String>[];
   @override
   Future<dynamic> listCanvases({String? packId, String? query, int? limit}) async => [];
@@ -73,6 +76,7 @@ class _Api extends FixtureApi {
   Future<dynamic> deleteCanvas(String id, {bool onlyEmpty = false}) async {
     expect(onlyEmpty, isTrue);
     removed.add(id);
+    await discard?.future;
     return {};
   }
 
@@ -219,6 +223,60 @@ void main() {
     await t.pumpAndSettle();
     expect(api.removed, hasLength(1));
     expect(find.byType(StudyCanvas), findsNothing);
+  });
+  for (final failed in [false, true]) {
+    testWidgets('can leave an unread new notebook (failed: $failed)', (t) async {
+      final (api, _) = await pump(t, const CanvasGrid());
+      final read = Completer<Map<String, dynamic>>();
+      api.nextRead = read;
+      await t.tap(find.text(l10n.canvasStartNew));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 400));
+      if (failed) {
+        read.completeError(StateError('offline'));
+        await t.pumpAndSettle();
+      }
+      await t.tap(find.byType(BackButton));
+      await t.pumpAndSettle();
+      expect(find.byType(StudyCanvas), findsNothing);
+      expect(api.removed, isEmpty);
+      if (!failed) read.complete(api.doc);
+      await t.pump();
+    });
+  }
+  testWidgets('a delayed or failed empty check cannot trap the user', (t) async {
+    final (api, _) = await pump(t, const CanvasGrid());
+    await t.tap(find.text(l10n.canvasStartNew));
+    await t.pumpAndSettle();
+    api.discard = Completer<void>();
+    await t.tap(find.byTooltip('返回').first);
+    await t.pumpAndSettle();
+    expect(find.byType(StudyCanvas), findsNothing);
+    expect(api.removed, hasLength(1));
+    api.discard!.completeError(StateError('offline'));
+    await t.pumpAndSettle();
+    expect(find.byType(SnackBar), findsOneWidget);
+  });
+  testWidgets('leaving a recovery conflict preserves the notebook and draft', (t) async {
+    final (api, _) = await pump(t, const CanvasGrid());
+    const key = 'notebook-draft-0123456789abcdef0123456789abcdef';
+    final prefs = await SharedPreferences.getInstance();
+    final draft = jsonEncode(api.doc);
+    await prefs.setString(key, draft);
+    await t.tap(find.text(l10n.canvasStartNew));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('返回').first);
+    await t.pumpAndSettle();
+    await t.tap(find.text(l10n.studyKeepEditing));
+    await t.pumpAndSettle();
+    expect(find.byType(StudyCanvas), findsOneWidget);
+    await t.tap(find.byTooltip('返回').first);
+    await t.pumpAndSettle();
+    await t.tap(find.text(l10n.studyDiscardAndLeave));
+    await t.pumpAndSettle();
+    expect(find.byType(StudyCanvas), findsNothing);
+    expect(api.removed, isEmpty);
+    expect(prefs.getString(key), draft);
   });
   testWidgets('assistant button stays top-right and re-docks the right pane', (t) async {
     await pump(t, const AppShell());
