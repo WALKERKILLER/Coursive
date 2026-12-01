@@ -240,7 +240,7 @@ func (l *Library) snapshotBundle(ctx context.Context, h CanvasHandle, withMedia 
 			if err != nil {
 				return err
 			}
-			if info.Size() > StudyDocumentLimit {
+			if info.Size() > StudyDocumentLimit || dir == "study-drafts" && info.Size() > 128<<10 {
 				return ErrStudyLimit
 			}
 			raw, err := h.Root.ReadFile(file)
@@ -248,9 +248,9 @@ func (l *Library) snapshotBundle(ctx context.Context, h CanvasHandle, withMedia 
 				return err
 			}
 			if dir == "study-drafts" {
-				var draft CanvasDraft
-				if json.Unmarshal(raw, &draft) != nil {
-					return ErrStudyInvalid
+				draft, decodeErr := decodeStoredDraft(raw, strings.TrimSuffix(rel, ".json"), h.CanonicalID)
+				if decodeErr != nil {
+					return decodeErr
 				}
 				for i := range draft.Operations {
 					op := &draft.Operations[i]
@@ -441,27 +441,22 @@ func (l *Library) ImportCanvasBundle(ctx context.Context, r io.ReaderAt, size in
 			if strings.Contains(rel, "/") || !validStudyID(strings.TrimSuffix(rel, ".json")) {
 				return out, ErrStudyInvalid
 			}
-			b, err := read(name, final, StudyDocumentLimit)
+			limit := int64(StudyDocumentLimit)
+			if dir == "drafts" {
+				limit = 128 << 10
+			}
+			b, err := read(name, final, limit)
 			if err != nil {
 				return out, err
 			}
 			localID := strings.TrimSuffix(rel, ".json")
 			switch dir {
 			case "drafts":
-				var draft CanvasDraft
-				if json.Unmarshal(b, &draft) != nil || draft.ID != localID || !notebookID.MatchString(localID) || draft.SchemaVersion != 1 {
-					return out, ErrStudyInvalid
-				}
-				draft.BaseRevision = d.Revision
-				draft.CanvasID = h.CanonicalID
-				if err = validateDraft(draft, d); err != nil {
+				draft, err := decodeStoredDraft(b, localID, h.CanonicalID)
+				if err != nil {
 					return out, err
 				}
-				for _, op := range draft.Operations {
-					if !slices.Contains([]string{"pending", "rejected", "accepted"}, op.Status) {
-						return out, ErrStudyInvalid
-					}
-				}
+				draft.BaseRevision = d.Revision
 				b, err = json.Marshal(draft)
 				if err != nil {
 					return out, err

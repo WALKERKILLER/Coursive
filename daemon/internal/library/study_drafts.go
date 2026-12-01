@@ -34,6 +34,7 @@ type CanvasDraft struct {
 	SchemaVersion int              `json:"schema_version"`
 	ID            string           `json:"draft_id"`
 	CanvasID      string           `json:"canvas_id"`
+	BaseHash      string           `json:"base_hash,omitempty"`
 	BaseRevision  int64            `json:"base_revision"`
 	Author        DraftAuthor      `json:"author"`
 	Title         string           `json:"title"`
@@ -52,13 +53,11 @@ func readDraft(h CanvasHandle, id string) (CanvasDraft, error) {
 	if err := checkedStudyDir(h.Root, dir, false); err != nil {
 		return d, err
 	}
-	if err := readCanvasJSON(h.Root, dir+"/"+id+".json", &d); err != nil {
+	var raw json.RawMessage
+	if err := readCanvasJSON(h.Root, dir+"/"+id+".json", &raw); err != nil {
 		return d, err
 	}
-	if d.ID != id || d.CanvasID != h.CanonicalID || d.SchemaVersion != 1 {
-		return d, ErrStudyInvalid
-	}
-	return d, nil
+	return decodeStoredDraft(raw, id, h.CanonicalID)
 }
 
 func writeDraft(h CanvasHandle, d CanvasDraft) error {
@@ -97,12 +96,12 @@ func pendingDrafts(h CanvasHandle) ([]CanvasDraft, error) {
 	}
 	for _, file := range names {
 		id, ok := strings.CutSuffix(file.Name(), ".json")
-		if !ok {
+		if !ok || !notebookID.MatchString(id) {
 			continue
 		}
 		d, err := readDraft(h, id)
 		if err != nil {
-			if errors.Is(err, ErrStudyInvalid) {
+			if unavailableCanvasEntry(err) {
 				continue
 			}
 			return nil, err
@@ -134,9 +133,9 @@ func (l *Library) ListDrafts(ctx context.Context, canvas string) ([]CanvasDraft,
 	return pendingDrafts(h)
 }
 
-func validateDraft(d CanvasDraft, doc StudyDocument) error {
-	if d.BaseRevision != doc.Revision {
-		return ErrStudyConflict
+func validateDraft(d CanvasDraft) error {
+	if d.BaseHash != "" && !partHash(d.BaseHash) {
+		return ErrStudyInvalid
 	}
 	if !slices.Contains([]string{"builtin", "external_mcp", "plugin", "scheduled"}, d.Author.Kind) || !validStudyID(d.Author.ID) || strings.TrimSpace(d.Author.Label) == "" || len(d.Author.Label) > 120 || strings.TrimSpace(d.Title) == "" || len(d.Title) > 500 || len(d.Operations) < 1 || len(d.Operations) > 64 {
 		return ErrStudyInvalid
@@ -207,7 +206,10 @@ func (l *Library) CreateDraft(ctx context.Context, canvas string, d CanvasDraft)
 			return CanvasDraft{}, ErrStudyInvalid
 		}
 	}
-	if err = validateDraft(d, doc); err != nil {
+	if d.BaseRevision != doc.Revision || d.BaseHash != "" && d.BaseHash != doc.BaseHash {
+		return CanvasDraft{}, ErrStudyConflict
+	}
+	if err = validateDraft(d); err != nil {
 		return CanvasDraft{}, err
 	}
 	pending, err := pendingDrafts(h)

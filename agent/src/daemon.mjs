@@ -169,7 +169,8 @@ export async function importCanvasBundle(bytes){
  const body=await res.json();if(!res.ok)throw Object.assign(Error(body.error??'Canvas import failed'),{status:res.status});return body;
 }
 export const listCanvasDrafts = id => get(canvasPath(id)+'/drafts');
-export const createCanvasDraft = (id,draft) => api('POST',canvasPath(id)+'/drafts',draft);
+export const createCanvasDraft = (id, draft, baseHash) =>
+  api('POST', canvasPath(id)+'/drafts', baseHash === undefined ? draft : {...draft, base_hash:baseHash});
 export const rejectCanvasDraft = (id,draft,ids) => api('POST',canvasPath(id)+'/drafts/'+encodeURIComponent(draft)+'/reject',{reject_op_ids:ids});
 export const reportCanvasTrace = (id,event) => api('POST',canvasPath(id)+'/trace',event);
 export const unifiedSearch = (q,filters={}) => get('/api/unified-search?' + new URLSearchParams({q,...filters}));

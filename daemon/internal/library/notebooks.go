@@ -38,7 +38,7 @@ func readNotebook(root *os.Root, id string) (Notebook, error) {
 	if err := readCanvasJSON(root, dir+"/notebook.json", &n); err != nil {
 		return n, err
 	}
-	if n.ID != id {
+	if n.ID != id || n.SchemaVersion < 0 || n.SchemaVersion > 2 {
 		return n, ErrStudyInvalid
 	}
 	if n.PackIDs == nil {
@@ -153,7 +153,7 @@ func (l *Library) Notebooks(courseID string) ([]Notebook, error) {
 			continue
 		}
 		n, e := readNotebook(r, entry.Name())
-		if errors.Is(e, os.ErrNotExist) {
+		if unavailableCanvasEntry(e) {
 			continue
 		}
 		if e != nil {

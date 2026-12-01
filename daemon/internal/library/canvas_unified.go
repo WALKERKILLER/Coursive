@@ -51,6 +51,16 @@ func readCanvasJSON(root *os.Root, rel string, out any) error {
 	return json.Unmarshal(b, out)
 }
 
+// Scans isolate a missing or damaged entry. Direct reads retain the original
+// error; a failed directory read or other filesystem I/O error aborts the scan.
+func unavailableCanvasEntry(err error) bool {
+	var syntax *json.SyntaxError
+	var typ *json.UnmarshalTypeError
+	return errors.Is(err, os.ErrNotExist) || errors.Is(err, ErrStudyInvalid) ||
+		errors.Is(err, ErrStudyLimit) || errors.Is(err, ErrStudyConflict) ||
+		errors.As(err, &syntax) || errors.As(err, &typ)
+}
+
 func validPackIDs(ids []string) bool {
 	if len(ids) > 128 {
 		return false
@@ -329,7 +339,7 @@ func (l *Library) listCanvases(ctx context.Context, pack, q string, limit int) (
 		return nil, err
 	}
 	for _, n := range notes {
-		if err = add("nb:" + n.ID); err != nil {
+		if err = add("nb:" + n.ID); err != nil && !unavailableCanvasEntry(err) {
 			return nil, err
 		}
 	}
@@ -362,7 +372,7 @@ func (l *Library) listCanvases(ctx context.Context, pack, q string, limit int) (
 			} else if err != nil {
 				return nil, err
 			}
-			if err := add("lec:" + lec.ID); err != nil {
+			if err := add("lec:" + lec.ID); err != nil && !unavailableCanvasEntry(err) {
 				return nil, err
 			}
 		}

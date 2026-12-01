@@ -136,7 +136,8 @@ class Api {
   Future<dynamic> importCanvasBundle(Stream<List<int>> data,int length) =>
       upload('/api/canvases/import-bundle',{},data,length);
   Future<dynamic> listCanvasDrafts(String id) => get('${canvasPath(id)}/drafts');
-  Future<dynamic> createCanvasDraft(String id, Map<String,dynamic> data) => post('${canvasPath(id)}/drafts',data);
+  Future<dynamic> createCanvasDraft(String id, Map<String, dynamic> data, {String? baseHash}) =>
+      post('${canvasPath(id)}/drafts', {...data, 'base_hash': ?baseHash});
   Future<dynamic> rejectCanvasDraft(String id, String draft, {List<String>? operations}) =>
       post('${canvasPath(id)}/drafts/${Uri.encodeComponent(draft)}/reject',{'reject_op_ids':?operations});
 
