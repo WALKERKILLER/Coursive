@@ -168,6 +168,10 @@ extension _StudyBrushUI on StudyCanvasState {
 
   void _chooseTool(StudyTool tool) {
     if (_editingConnectionId != null) _dismissConnection();
+    if (_connectionPress != null && tool != _tool) {
+      _connectionPress = null;
+      _clearCardLink();
+    }
     if (_tool == tool &&
         (tool == StudyTool.pen ||
             tool == StudyTool.highlighter ||

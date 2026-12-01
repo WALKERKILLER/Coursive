@@ -396,7 +396,7 @@ class _ConnectionSurfaceState extends State<_ConnectionSurface>
         String? hit;
         for (final route in base.visibleRoutes.values) {
           if (!route.bounds.inflate(radius).contains(point)) continue;
-          if (_pathNear(route.path, point, radius)) {
+          if (_pathHit(route.path, point, radius) != null) {
             hit = route.link.id;
           }
         }
@@ -464,12 +464,14 @@ class _ConnectionPainter extends CustomPainter {
     this.chrome,
     this.editingId,
     this.editingLabel,
+    this.draggingId,
   ) : super(repaint: repaint);
   final StudyDocument document;
   final Rect stage;
   final StudyChrome chrome;
   final String? editingId;
   final bool editingLabel;
+  final String? draggingId;
   final visibleRoutes = <String, ({StudyConnection link, Path path, Rect bounds})>{};
   final labelRects = <Rect>[];
 
@@ -521,6 +523,7 @@ class _ConnectionPainter extends CustomPainter {
     visibleRoutes.clear();
     labelRects.clear();
     for (final curve in _connectionPaths(d, cards, rects, viewport)) {
+      if (curve.link.id == draggingId) continue;
       visibleRoutes[curve.link.id] = (link: curve.link, path: curve.path, bounds: curve.path.getBounds());
       final selected = curve.link.id == editingId;
       final color = curve.link.color == 0 ? chrome.accent : Color(curve.link.color);
@@ -537,18 +540,7 @@ class _ConnectionPainter extends CustomPainter {
         ..strokeWidth = (selected ? 3.5 : 1.8) / d.zoom);
       final metric = curve.path.computeMetrics().firstOrNull;
       if (metric == null) continue;
-      void arrow(double at, double sign) {
-        final t = metric.getTangentForOffset(at);
-        if (t == null) return;
-        final back = t.vector * (sign * 9 / d.zoom);
-        final base = t.position - back;
-        final side = Offset(-back.dy, back.dx) * .48;
-        canvas.drawPath(Path()..moveTo(t.position.dx,t.position.dy)
-          ..lineTo(base.dx+side.dx,base.dy+side.dy)
-          ..lineTo(base.dx-side.dx,base.dy-side.dy)..close(), Paint()..color=color);
-      }
-      if (curve.link.direction != 'none') arrow(metric.length, 1);
-      if (curve.link.direction == 'both') arrow(0, -1);
+      _drawConnectionArrows(canvas, metric, curve.link.direction, color, d.zoom);
       if (!(selected && editingLabel) && curve.link.showLabel && curve.link.label.isNotEmpty) {
         final center = metric.getTangentForOffset(metric.length / 2)?.position;
         if (center == null) continue;
@@ -618,7 +610,10 @@ Iterable<({StudyConnection link, Path path, Offset end})> _connectionPaths(
   }
 }
 
-StudyConnection? _connectionAt(StudyDocument d, Offset point) {
+({StudyConnection link, bool fromEnd, Offset fixedPoint})? _connectionAt(
+  StudyDocument d,
+  Offset point,
+) {
   final cards = {
     for (final c in d.cards)
       if (c.onCanvas && d.visible(c.layer)) c.id: c,
@@ -629,26 +624,85 @@ StudyConnection? _connectionAt(StudyDocument d, Offset point) {
   };
   final radius = 10 / d.zoom;
   final area = Rect.fromCircle(center: point, radius: radius);
-  StudyConnection? hit;
+  ({StudyConnection link, bool fromEnd, Offset fixedPoint})? hit;
+  double nearest = double.infinity;
   for (final curve in _connectionPaths(d, cards, rects, area)) {
     if (!curve.path.getBounds().inflate(radius).contains(point)) continue;
-    if (_pathNear(curve.path, point, radius)) hit = curve.link;
+    final position = _pathHit(curve.path, point, radius);
+    if (position == null || position.distanceSquared > nearest) continue;
+    nearest = position.distanceSquared;
+    final metric = position.metric;
+    final fromEnd = position.offset < metric.length / 2;
+    hit = (
+      link: curve.link,
+      fromEnd: fromEnd,
+      fixedPoint: metric.getTangentForOffset(fromEnd ? metric.length : 0)!.position,
+    );
   }
   return hit;
 }
 
-bool _pathNear(Path path, Offset point, double radius) {
+({ui.PathMetric metric, double offset, double distanceSquared})? _pathHit(
+  Path path,
+  Offset point,
+  double radius,
+) {
   final metric = path.computeMetrics().firstOrNull;
-  if (metric == null) return false;
+  if (metric == null || metric.length == 0) return null;
+  double? closest;
+  double distanceSquared = radius * radius;
   double offset = 0;
-  while (true) {
-    final tangent = metric.getTangentForOffset(offset);
-    if (tangent == null) return false;
-    final distance = (tangent.position - point).distance;
-    if (distance <= radius) return true;
-    if (offset >= metric.length) return false;
-    offset = math.min(metric.length, offset + math.max(radius / 2, distance - radius));
+  var start = metric.getTangentForOffset(0)!.position;
+  while (offset < metric.length) {
+    // A distant section cannot enter the hit radius before this arc step.
+    final step = math.max(radius / 2, (start - point).distance - radius);
+    final next = math.min(metric.length, offset + step);
+    final end = metric.getTangentForOffset(next)!.position;
+    final segment = end - start;
+    final towards = point - start;
+    final fraction = segment == Offset.zero
+        ? 0.0
+        : ((towards.dx * segment.dx + towards.dy * segment.dy) /
+                  segment.distanceSquared)
+              .clamp(0.0, 1.0);
+    final distance = (start + segment * fraction - point).distanceSquared;
+    if (distance <= distanceSquared) {
+      distanceSquared = distance;
+      closest = offset + (next - offset) * fraction;
+    }
+    offset = next;
+    start = end;
   }
+  return closest == null
+      ? null
+      : (metric: metric, offset: closest, distanceSquared: distanceSquared);
+}
+
+void _drawConnectionArrows(
+  Canvas canvas,
+  ui.PathMetric metric,
+  String direction,
+  Color color,
+  double zoom,
+) {
+  void arrow(double at, double sign) {
+    final t = metric.getTangentForOffset(at);
+    if (t == null) return;
+    final back = t.vector * (sign * 9 / zoom);
+    final base = t.position - back;
+    final side = Offset(-back.dy, back.dx) * .48;
+    canvas.drawPath(
+      Path()
+        ..moveTo(t.position.dx, t.position.dy)
+        ..lineTo(base.dx + side.dx, base.dy + side.dy)
+        ..lineTo(base.dx - side.dx, base.dy - side.dy)
+        ..close(),
+      Paint()..color = color,
+    );
+  }
+
+  if (direction != 'none') arrow(metric.length, 1);
+  if (direction == 'both') arrow(0, -1);
 }
 
 Path _cardLinkPath(

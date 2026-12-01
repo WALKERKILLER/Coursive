@@ -2,7 +2,87 @@ part of 'study_canvas.dart';
 
 enum _EdgePanel { label, color, direction }
 
+class _ConnectionPress {
+  _ConnectionPress(this.pointer, this.down, this.link, this.slop);
+  final int pointer;
+  final Offset down;
+  final StudyConnection link;
+  final double slop;
+  bool dragged = false;
+}
+
 extension _StudyConnectionTools on StudyCanvasState {
+  String? get _draggingConnectionId => _cardLinkTip.value == null
+      ? null
+      : _cardLinkDrag?.reconnect?.link.id;
+
+  StudyCard? _editableConnectionCard(StudyDocument d, String id) => d.cards
+      .where((c) => c.id == id && c.onCanvas && d.editable(c.layer))
+      .firstOrNull;
+
+  bool _beginConnectionPress(PointerDownEvent e, StudyDocument d, Offset point) {
+    if (e.buttons != kPrimaryButton ||
+        e.kind == PointerDeviceKind.invertedStylus ||
+        d.connections.isEmpty ||
+        d.pluginObjects.any((o) => o.rect.contains(point))) {
+      return false;
+    }
+    final hit = _connectionAt(d, point);
+    if (hit == null) return false;
+    final link = hit.link;
+    _connectionPress = _ConnectionPress(
+      e.pointer,
+      e.position,
+      link,
+      e.kind == PointerDeviceKind.touch ? kTouchSlop : 6,
+    );
+    final from = _editableConnectionCard(d, link.from);
+    final to = _editableConnectionCard(d, link.to);
+    if (from != null && to != null) {
+      final fixed = hit.fromEnd ? to : from;
+      final edge = hit.fromEnd ? link.toEdge : link.fromEdge;
+      _cardLinkDrag = (
+        pointer: e.pointer,
+        document: d,
+        card: fixed,
+        edge: edge ?? _nearestCardEdge(StudyCardTransform(fixed), hit.fixedPoint),
+        down: e.position,
+        reconnect: (link: link, fromEnd: hit.fromEnd),
+      );
+    }
+    return true;
+  }
+
+  bool _moveConnectionPress(PointerMoveEvent e) {
+    final press = _connectionPress;
+    if (press == null || press.pointer != e.pointer) return false;
+    _pointers[e.pointer] = e.localPosition;
+    final started =
+        !press.dragged && (e.position - press.down).distance >= press.slop;
+    if (started) press.dragged = true;
+    if (press.dragged && _cardLinkDrag?.pointer == e.pointer) {
+      _cardLinkTip.value = e.localPosition;
+      if (started) _update(() {});
+    }
+    return true;
+  }
+
+  void _endConnectionPress(PointerEvent e) {
+    final press = _connectionPress;
+    if (press == null || press.pointer != e.pointer) return;
+    _connectionPress = null;
+    if (press.dragged) {
+      _endCardLink(e);
+    } else {
+      _clearCardLink();
+      if (e is PointerUpEvent &&
+          (e.position - press.down).distance < press.slop &&
+          document!.connections.contains(press.link)) {
+        _update(() => _editingConnectionId = press.link.id);
+      }
+    }
+  }
+
   void _dismissConnection() => _update(() {
     _editingConnectionId = null;
     _edgePanel = null;

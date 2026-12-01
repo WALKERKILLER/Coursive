@@ -160,13 +160,18 @@ class StudyConnection {
   bool showLabel;
   final StudyCardEdge? fromEdge, toEdge;
 
-  StudyConnection copy({String? from, String? to}) => StudyConnection(
+  StudyConnection copy({
+    String? from,
+    String? to,
+    StudyCardEdge? fromEdge,
+    StudyCardEdge? toEdge,
+  }) => StudyConnection(
     id,
     from ?? this.from,
     to ?? this.to,
     label,
-    fromEdge: fromEdge,
-    toEdge: toEdge,
+    fromEdge: fromEdge ?? this.fromEdge,
+    toEdge: toEdge ?? this.toEdge,
     color: color,
     direction: direction,
     showLabel: showLabel,

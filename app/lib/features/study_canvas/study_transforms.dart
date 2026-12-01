@@ -144,6 +144,7 @@ extension _StudyTransforms on StudyCanvasState {
       card: card,
       edge: edge,
       down: e.position,
+      reconnect: null,
     );
     _cardLinkTip.value = _surfacePoint(e.position);
   }
@@ -164,27 +165,22 @@ extension _StudyTransforms on StudyCanvasState {
           !card.visualBounds.inflate(radius).contains(point))
         continue;
       final transform = StudyCardTransform(card);
-      StudyCardEdge nearest(Offset to) => StudyCardEdge.values.reduce(
-        (a, b) =>
-            (transform.edgeCenter(a) - to).distanceSquared <=
-                (transform.edgeCenter(b) - to).distanceSquared
-            ? a
-            : b,
-      );
-      final precise = nearest(point);
+      final precise = _nearestCardEdge(transform, point);
       if ((transform.edgeCenter(precise) - point).distance <= radius) {
         return (card: card, edge: precise);
       }
       if (card.containsWorld(point)) {
-        return (card: card, edge: nearest(sourcePoint));
+        return (card: card, edge: _nearestCardEdge(transform, sourcePoint));
       }
     }
     return null;
   }
 
   void _clearCardLink() {
+    final repaint = _draggingConnectionId != null;
     _cardLinkDrag = null;
     _cardLinkTip.value = null;
+    if (repaint) _update(() {});
   }
 
   void _endCardLink(PointerEvent e) {
@@ -196,32 +192,46 @@ extension _StudyTransforms on StudyCanvasState {
         (e.position - drag.down).distance < 6 ||
         document != d ||
         !d.cards.contains(drag.card) ||
-        !d.editable(drag.card.layer) ||
-        d.connections.length >= 4000)
+        !d.editable(drag.card.layer))
       return;
+    final reconnect = drag.reconnect;
+    final link = reconnect?.link;
+    final index = link == null ? -1 : d.connections.indexOf(link);
+    if (link == null && d.connections.length >= 4000) return;
+    if (link != null &&
+        (index < 0 ||
+            _editableConnectionCard(d, link.from) == null ||
+            _editableConnectionCard(d, link.to) == null)) {
+      return;
+    }
     final drop = _surfacePoint(e.position);
     if (!(Offset.zero & _viewport).contains(drop)) return;
     final target = _cardLinkTarget(d, drag.card, drag.edge, _world(drop));
     if (target == null) return;
-    if (d.connections.any(
-      (c) =>
-          c.from == drag.card.id &&
-          c.fromEdge == drag.edge &&
-          c.to == target.card.id &&
-          c.toEdge == target.edge,
-    ))
-      return;
+    final moveFrom = reconnect?.fromEnd == true;
+    final from = moveFrom ? target.card.id : drag.card.id;
+    final to = moveFrom ? drag.card.id : target.card.id;
+    final fromEdge = moveFrom ? target.edge : drag.edge;
+    final toEdge = moveFrom ? drag.edge : target.edge;
+    bool matches(StudyConnection c) =>
+        c.from == from &&
+        c.to == to &&
+        c.fromEdge == fromEdge &&
+        c.toEdge == toEdge;
+    if (d.connections.any(matches)) return;
     d.checkpoint();
-    d.connections.add(
-      StudyConnection(
-        studyId(),
-        drag.card.id,
-        target.card.id,
-        '',
-        fromEdge: drag.edge,
-        toEdge: target.edge,
-      ),
-    );
+    if (link == null) {
+      d.connections.add(
+        StudyConnection(studyId(), from, to, '', fromEdge: fromEdge, toEdge: toEdge),
+      );
+    } else {
+      d.connections[index] = link.copy(
+        from: from,
+        to: to,
+        fromEdge: fromEdge,
+        toEdge: toEdge,
+      );
+    }
     d.changed();
     _scene.value++;
     unawaited(flush());
@@ -239,25 +249,32 @@ extension _StudyTransforms on StudyCanvasState {
           }
           Offset screen(Offset p) => p * d.zoom + d.camera;
           final target = _cardLinkTarget(d, drag.card, drag.edge, _world(tip));
-          final start = screen(
+          final fixed = screen(
             StudyCardTransform(drag.card).edgeCenter(drag.edge),
           );
-          final end = target == null
+          final moving = target == null
               ? tip
               : screen(StudyCardTransform(target.card).edgeCenter(target.edge));
+          final fixedCenter = screen(drag.card.rect.center);
+          final movingCenter = target == null
+              ? null
+              : screen(target.card.rect.center);
+          final reverse = drag.reconnect?.fromEnd == true;
+          final path = reverse
+              ? _cardLinkPath(moving, fixed, movingCenter, fixedCenter, 1)
+              : _cardLinkPath(fixed, moving, fixedCenter, movingCenter, 1);
+          final link = drag.reconnect?.link;
           return RepaintBoundary(
             child: CustomPaint(
+              key: const ValueKey('study-card-link-preview'),
               painter: _CardLinkPreviewPainter(
-                _cardLinkPath(
-                  start,
-                  end,
-                  screen(drag.card.rect.center),
-                  target == null ? null : screen(target.card.rect.center),
-                  1,
-                ),
-                end,
-                chrome.accent,
+                path,
+                moving,
+                link == null || link.color == 0
+                    ? chrome.accent
+                    : Color(link.color),
                 target != null,
+                link?.direction ?? 'none',
               ),
             ),
           );
@@ -463,7 +480,6 @@ extension _StudyTransforms on StudyCanvasState {
             ),
           ),
         ),
-        _cardLinkPreview(d),
         if (showGrips && showCorners)
           for (var i = 0; i < 4; i++) handle(points[i], corner: i),
         if (hasPorts)
@@ -510,12 +526,28 @@ extension _StudyTransforms on StudyCanvasState {
   }
 }
 
+StudyCardEdge _nearestCardEdge(StudyCardTransform transform, Offset point) =>
+    StudyCardEdge.values.reduce(
+      (a, b) =>
+          (transform.edgeCenter(a) - point).distanceSquared <=
+              (transform.edgeCenter(b) - point).distanceSquared
+          ? a
+          : b,
+    );
+
 class _CardLinkPreviewPainter extends CustomPainter {
-  _CardLinkPreviewPainter(this.path, this.tip, this.color, this.snapped);
+  _CardLinkPreviewPainter(
+    this.path,
+    this.tip,
+    this.color,
+    this.snapped,
+    this.direction,
+  );
   final Path path;
   final Offset tip;
   final Color color;
   final bool snapped;
+  final String direction;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -527,6 +559,10 @@ class _CardLinkPreviewPainter extends CustomPainter {
         ..color = color.withValues(alpha: .75),
     );
     canvas.drawCircle(tip, snapped ? 6 : 3, Paint()..color = color);
+    final metric = path.computeMetrics().firstOrNull;
+    if (metric != null) {
+      _drawConnectionArrows(canvas, metric, direction, color, 1);
+    }
   }
 
   @override

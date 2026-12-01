@@ -312,9 +312,15 @@ class StudyCanvasState extends State<StudyCanvas>
   double _rotationRaw = 0, _rotationBase = 0;
   String? _rotationLabel;
   StudyAngleSnap _angleSnap = StudyAngleSnap();
-  ({int pointer, StudyDocument document, StudyCard card, StudyCardEdge edge, Offset down})?
-      _cardLinkDrag;
-  Offset? _connectionTapStart;
+  ({
+    int pointer,
+    StudyDocument document,
+    StudyCard card,
+    StudyCardEdge edge,
+    Offset down,
+    ({StudyConnection link, bool fromEnd})? reconnect,
+  })? _cardLinkDrag;
+  _ConnectionPress? _connectionPress;
   String? _editingConnectionId;
   _EdgePanel? _edgePanel;
   final _cardLinkTip = ValueNotifier<Offset?>(null);
@@ -1136,6 +1142,7 @@ class StudyCanvasState extends State<StudyCanvas>
     // Esc steps back one level: composer, selection, then a followed citation.
     if (k == LogicalKeyboardKey.escape) {
       if (_cardLinkDrag != null) {
+        _connectionPress = null;
         _clearCardLink();
         return true;
       }
@@ -1360,8 +1367,13 @@ class StudyCanvasState extends State<StudyCanvas>
   void _down(PointerDownEvent e) {
     final d = document!;
     if (_editingConnectionId != null) _dismissConnection();
-    _connectionTapStart = null;
-    if (_cardLinkDrag != null) return;
+    final linkDrag = _cardLinkDrag;
+    if (linkDrag != null &&
+        (linkDrag.reconnect == null ||
+            e.kind != PointerDeviceKind.touch ||
+            !_touchPointers.contains(linkDrag.pointer))) {
+      return;
+    }
     // Controls remain usable by the other hand during pen contact.
     if (_overControls(e.position, includePdf: false) ||
         _videoControlPointers.contains(e.pointer))
@@ -1400,6 +1412,8 @@ class StudyCanvasState extends State<StudyCanvas>
     _pointers[e.pointer] = e.localPosition;
     if (e.kind == PointerDeviceKind.touch) _touchPointers.add(e.pointer);
     if (_touchPointers.length == 2 && _drawingPointer == null) {
+      _connectionPress = null;
+      if (linkDrag != null) _clearCardLink();
       final selecting = _selectionDragging || _marquee != null;
       _finishTransform();
       _marquee = null;
@@ -1433,6 +1447,13 @@ class StudyCanvasState extends State<StudyCanvas>
             HardwareKeyboard.instance.logicalKeysPressed.contains(
               LogicalKeyboardKey.space,
             ));
+    if (_tool == StudyTool.select &&
+        !pan &&
+        card == null &&
+        _beginConnectionPress(e, d, point)) {
+      _clearSelection();
+      return;
+    }
     final owner = studyContactOwner(
       kind: e.kind,
       header: header,
@@ -1565,11 +1586,6 @@ class StudyCanvasState extends State<StudyCanvas>
       return;
     }
     if (card == null && !pan) {
-      if (_tool == StudyTool.select && e.buttons == kPrimaryButton &&
-          d.connections.isNotEmpty &&
-          !d.pluginObjects.any((o) => o.rect.contains(point))) {
-        _connectionTapStart = e.localPosition;
-      }
       final hadSelection = _selection.isNotEmpty ||
           _selectionReady ||
           _selectionBounds != null ||
@@ -1601,10 +1617,7 @@ class StudyCanvasState extends State<StudyCanvas>
     if (_drawingPointer == e.pointer) _realStylus(e);
     final d = document!;
     if (!_pointers.containsKey(e.pointer)) return;
-    final tapStart = _connectionTapStart;
-    if (tapStart != null && (e.localPosition - tapStart).distance > kTouchSlop) {
-      _connectionTapStart = null;
-    }
+    if (_moveConnectionPress(e)) return;
     if (_cardHoldOrigin != null) {
       final pen = e.kind == PointerDeviceKind.stylus;
       if ((e.localPosition - _cardHoldOrigin!).distance > (pen ? 6 : 8)) {
@@ -1772,13 +1785,7 @@ class StudyCanvasState extends State<StudyCanvas>
     _readingContacts.remove(e.pointer);
     final d = document!;
     if (!_pointers.containsKey(e.pointer)) return;
-    final tapStart = _connectionTapStart;
-    _connectionTapStart = null;
-    if (tapStart != null && e is PointerUpEvent &&
-        (e.localPosition - tapStart).distance <= kTouchSlop) {
-      final link = _connectionAt(d, _world(e.localPosition));
-      if (link != null) _update(() => _editingConnectionId = link.id);
-    }
+    _endConnectionPress(e);
     if (_transformSession != null && _transformPointer == null)
       _finishTransform(cancel: e is PointerCancelEvent);
     _cancelCardHold();
@@ -2739,11 +2746,13 @@ class StudyCanvasState extends State<StudyCanvas>
                                   children: [
                                     Positioned.fill(
                                       child: _ConnectionSurface(
-                                        hoverEnabled: _tool == StudyTool.select,
+                                        hoverEnabled: _tool == StudyTool.select &&
+                                            _draggingConnectionId == null,
                                         painter: _ConnectionPainter(
                                           d, stage, _scene, chrome,
                                           _editingConnectionId,
                                           _edgePanel == _EdgePanel.label,
+                                          _draggingConnectionId,
                                         ),
                                       ),
                                     ),
@@ -2974,6 +2983,7 @@ class StudyCanvasState extends State<StudyCanvas>
                     _tool == StudyTool.region ||
                     (_wholeCardSelected && _drawingPointer == null)))
               _rotationHandle(),
+            _cardLinkPreview(d),
             if (_editingConnectionId != null && _tool == StudyTool.select)
               _connectionControls(d),
             _fixedTopBars(),

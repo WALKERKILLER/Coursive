@@ -252,6 +252,129 @@ void main() {
     expect(d.connections.single.direction, 'both');
   });
 
+  testWidgets('dragging either half of a relationship reconnects that end', (
+    t,
+  ) async {
+    final doc = StudyDocument()
+      ..cards.addAll([
+        StudyCard(
+          id: 'a', type: 'text', layer: 'main', title: '原起点',
+          rect: const Rect.fromLTWH(265, 410, 240, 150),
+        ),
+        StudyCard(
+          id: 'b', type: 'text', layer: 'main', title: '原终点',
+          rect: const Rect.fromLTWH(720, 410, 240, 150),
+        ),
+        StudyCard(
+          id: 'c', type: 'text', layer: 'main', title: '新卡片',
+          rect: const Rect.fromLTWH(490, 650, 240, 130),
+        ),
+      ])
+      ..connections.add(StudyConnection(
+        'edge', 'a', 'b', '保留说明',
+        color: 0xff458669, direction: 'both', showLabel: true,
+      ));
+    final api = FixtureApi(doc.json());
+    final key = await open(t, api);
+    await t.tap(find.byKey(const ValueKey('study-tool-select')));
+    await t.pumpAndSettle();
+    final d = key.currentState!.document!;
+    final origin = t.getTopLeft(find.byKey(const ValueKey('study-input')));
+    Offset screen(Offset point) => origin + d.camera + point * d.zoom;
+    final preview = find.byKey(const ValueKey('study-card-link-preview'));
+    const firstHalf = Offset(552, 485), secondHalf = Offset(675, 485);
+    const drop = Offset(610, 650);
+
+    final initialZoom = d.zoom;
+    final firstTouch = await t.startGesture(screen(firstHalf));
+    await firstTouch.moveBy(const Offset(0, 24));
+    await t.pump();
+    expect(preview, findsOneWidget);
+    final secondTouch = await t.startGesture(screen(const Offset(647, 584)));
+    await secondTouch.moveBy(const Offset(24, 30));
+    await t.pump();
+    expect(preview, findsNothing);
+    expect(d.zoom, greaterThan(initialZoom));
+    await secondTouch.up();
+    await firstTouch.up();
+    await t.pumpAndSettle();
+    expect(d.connections.single.from, 'a');
+    expect(d.canUndo, isFalse);
+    final camera = (d.camera, d.zoom);
+
+    final mouse = await t.startGesture(
+      screen(firstHalf),
+      kind: PointerDeviceKind.mouse,
+    );
+    // Crossing the midpoint during the drag keeps the endpoint chosen at down.
+    await mouse.moveTo(screen(secondHalf));
+    await mouse.moveTo(screen(drop));
+    await t.pump();
+    expect(preview, findsOneWidget);
+    final previewCanvas = TestRecordingCanvas();
+    t.widget<CustomPaint>(preview).painter!.paint(previewCanvas, t.getSize(preview));
+    final stroke = previewCanvas.invocations.firstWhere(
+      (call) => call.invocation.memberName == #drawPath,
+    );
+    final curve = (stroke.invocation.positionalArguments.first as Path)
+        .computeMetrics().single;
+    final fixed = screen(const Offset(720, 485)) - t.getTopLeft(preview);
+    expect((curve.getTangentForOffset(curve.length)!.position - fixed).distance,
+        lessThan(0.01));
+    expect((d.camera, d.zoom), camera);
+    expect(d.connections.single.from, 'a');
+    await mouse.up();
+    await t.pumpAndSettle();
+    expect(preview, findsNothing);
+    expect(await key.currentState!.flush(), isTrue);
+    final saved = StudyDocument.fromJson(api.doc).connections.single;
+    expect((saved.from, saved.fromEdge), ('c', StudyCardEdge.top));
+    expect((saved.to, saved.toEdge), ('b', StudyCardEdge.left));
+    expect(
+      (saved.id, saved.label, saved.color, saved.direction, saved.showLabel),
+      ('edge', '保留说明', 0xff458669, 'both', true),
+    );
+
+    await t.tap(find.byTooltip('撤销'));
+    await t.pumpAndSettle();
+    expect((d.connections.single.from, d.connections.single.to), ('a', 'b'));
+    expect(d.connections.single.fromEdge, isNull);
+    expect(d.connections.single.toEdge, isNull);
+    expect(d.canUndo, isFalse);
+
+    final cancelled = await t.startGesture(screen(secondHalf));
+    await cancelled.moveTo(screen(drop));
+    await cancelled.cancel();
+    await t.pumpAndSettle();
+    expect(preview, findsNothing);
+    expect(d.connections.single.to, 'b');
+    expect(d.canUndo, isFalse);
+
+    final invalid = await t.startGesture(screen(secondHalf));
+    await invalid.moveTo(screen(const Offset(610, 580)));
+    await invalid.up();
+    await t.pumpAndSettle();
+    expect(d.connections.single.to, 'b');
+    expect(d.canUndo, isFalse);
+    expect((d.camera, d.zoom), camera);
+
+    final finger = await t.startGesture(screen(secondHalf));
+    await finger.moveTo(screen(drop));
+    await finger.up();
+    await t.pumpAndSettle();
+    expect((d.connections.single.from, d.connections.single.fromEdge),
+        ('a', StudyCardEdge.right));
+    expect((d.connections.single.to, d.connections.single.toEdge),
+        ('c', StudyCardEdge.top));
+    expect((d.camera, d.zoom), camera);
+
+    final blank = await t.startGesture(screen(const Offset(610, 330)));
+    await blank.moveBy(const Offset(40, 20));
+    await blank.up();
+    await t.pumpAndSettle();
+    expect(d.camera, camera.$1 + const Offset(40, 20));
+  });
+
   testWidgets('legacy opt-out does not disable snap on the rotation handle', (t) async {
     SharedPreferences.setMockInitialValues({
       'study.notein-layout.v2': '{"angle_snapping":false}',
