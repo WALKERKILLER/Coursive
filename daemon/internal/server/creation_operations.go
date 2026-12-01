@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"errors"
 	"net/http"
 
@@ -33,7 +34,12 @@ func (s *Server) creationOperationStatus(_ http.ResponseWriter, r *http.Request)
 	case "quiz":
 		created, err = s.Lib.QuizOperationCreated(ctx, id)
 	case "schedule":
-		created, err = s.Lib.ScheduleOperationCreated(ctx, id)
+		var target string
+		target, err = s.Lib.ScheduleOperationTarget(ctx, id)
+		if err == nil && target != "" {
+			_, err = s.scheduleCreationItem(ctx, target)
+			created = err == nil
+		}
 	default:
 		return nil, badRequest("不支持这种操作卡")
 	}
@@ -85,16 +91,21 @@ func (s *Server) applyCreationOperation(_ http.ResponseWriter, r *http.Request) 
 		if result.Created {
 			s.scheduleChanged(result.ID)
 		}
-		item, err := s.scheduleItemByID(ctx, result.ID)
+		item, err := s.scheduleCreationItem(ctx, result.ID)
 		if err != nil {
-			var apiErr apiError
-			if errors.As(err, &apiErr) && apiErr.Code == http.StatusNotFound {
-				return nil, creationOperationError(library.ErrCreationUnavailable)
-			}
-			return nil, err
+			return nil, creationOperationError(err)
 		}
 		return map[string]any{"item": item, "duplicate": result.Duplicate}, nil
 	default:
 		return nil, badRequest("不支持这种操作卡")
 	}
+}
+
+func (s *Server) scheduleCreationItem(ctx context.Context, id string) (store.ScheduleItem, error) {
+	item, err := s.scheduleItemByID(ctx, id)
+	var apiErr apiError
+	if errors.As(err, &apiErr) && apiErr.Code == http.StatusNotFound {
+		err = library.ErrCreationUnavailable
+	}
+	return item, err
 }

@@ -103,20 +103,28 @@ func applyCreation[T any](ctx context.Context, l *Library, op creationOperation,
 	return result, err == nil, err
 }
 
-func (l *Library) creationStatus(ctx context.Context, op creationOperation, checkVacant func(context.Context, *os.Root, string) error) (bool, error) {
+// creationTarget resolves the exact resource recorded by a receipt. An empty
+// ID means the card has not created or matched a resource.
+func (l *Library) creationTarget(ctx context.Context, op creationOperation, checkVacant func(context.Context, *os.Root, string) error) (string, error) {
 	l.mirrorMu.Lock()
 	defer l.mirrorMu.Unlock()
 	if err := l.recoverMirrors(ctx); err != nil {
-		return false, err
+		return "", err
 	}
 	root, err := os.OpenRoot(l.Root)
 	if err != nil {
-		return false, err
+		return "", err
 	}
 	defer root.Close()
-	_, err = op.read(ctx, root)
+	receipt, err := op.read(ctx, root)
 	if errors.Is(err, os.ErrNotExist) {
-		return false, checkVacant(ctx, root, op.id)
+		return "", checkVacant(ctx, root, op.id)
 	}
-	return err == nil, err
+	if err != nil {
+		return "", err
+	}
+	if receipt.MatchedID != "" {
+		return receipt.MatchedID, nil
+	}
+	return receipt.EntityID, nil
 }

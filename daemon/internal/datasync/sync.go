@@ -198,6 +198,10 @@ func (s *Service) syncOnce(ctx context.Context, checkRoots func() error) (Result
 	var res Result
 	s.mu.Lock()
 	cfg := s.cfg
+	if cfg.Pass != "" && s.pass == "" {
+		s.mu.Unlock()
+		return res, errStoredPassword
+	}
 	base := make(map[string]Entry, len(cfg.Base))
 	for k, v := range cfg.Base {
 		base[k] = v

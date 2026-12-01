@@ -81,7 +81,7 @@ func TestScheduleOperationReplaysCreatedAndMatchedRowsByID(t *testing.T) {
 			if w := call(http.MethodPost, route, body); w.Code != http.StatusGone {
 				t.Fatalf("removed row replay: %d %s", w.Code, w.Body.String())
 			}
-			if w := call(http.MethodGet, route, ""); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"created":true`) {
+			if w := call(http.MethodGet, route, ""); w.Code != http.StatusGone {
 				t.Fatalf("settled status: %d %s", w.Code, w.Body.String())
 			}
 			rows, err := s.St.Schedule(t.Context(), store.ScheduleQuery{})

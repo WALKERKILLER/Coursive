@@ -5,9 +5,29 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
+
+func TestFolderIndexScanRejectsLinkedRecords(t *testing.T) {
+	root := t.TempDir()
+	const index = "quizzes"
+	writeFolderTest(t, root, index+"/quiz.json", "{}")
+	paths, err := folderPaths(root, index, ".json")
+	if err != nil || len(paths) != 1 || filepath.Base(paths[0]) != "quiz.json" {
+		t.Fatalf("scan regular index: %v %v", paths, err)
+	}
+	if err := os.Symlink("quiz.json", filepath.Join(root, index, "alias.json")); err != nil {
+		if runtime.GOOS == "windows" {
+			t.Skipf("creating symlinks requires privileges: %v", err)
+		}
+		t.Fatal(err)
+	}
+	if paths, err := folderPaths(root, index, ".json"); err == nil || len(paths) != 0 {
+		t.Fatalf("scan accepted an alias: %v %v", paths, err)
+	}
+}
 
 func folderFixture(t *testing.T) (*Service, string) {
 	t.Helper()

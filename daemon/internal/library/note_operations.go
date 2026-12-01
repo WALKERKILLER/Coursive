@@ -16,9 +16,14 @@ func (l *Library) NoteOperationCreated(ctx context.Context, key string) (bool, e
 	if err != nil {
 		return false, err
 	}
-	return l.creationStatus(ctx, op, func(ctx context.Context, _ *os.Root, id string) error {
+	id, err := l.creationTarget(ctx, op, func(ctx context.Context, _ *os.Root, id string) error {
 		return l.checkVacantNoteOperation(ctx, id)
 	})
+	if err != nil || id == "" {
+		return false, err
+	}
+	_, err = l.noteCreationItem(ctx, id)
+	return err == nil, err
 }
 
 // SaveNoteOperation replays a new assistant note by its confirmation card.
@@ -35,17 +40,21 @@ func (l *Library) SaveNoteOperation(ctx context.Context, key string, n store.Not
 	if err != nil {
 		return store.Note{}, false, err
 	}
-	replay := func(creationReceipt) (store.Note, error) {
-		saved, err := l.Store.Note(ctx, op.id)
-		if errors.Is(err, sql.ErrNoRows) {
-			err = ErrCreationUnavailable
-		}
-		return saved, err
+	replay := func(saved creationReceipt) (store.Note, error) {
+		return l.noteCreationItem(ctx, saved.EntityID)
 	}
 	return applyCreation(ctx, l, op, receipt, replay, func(root *os.Root) (store.Note, error) {
 		n.ID, n.CreateOnly = op.id, true
 		return l.saveNoteLocked(ctx, root, n, &receipt)
 	})
+}
+
+func (l *Library) noteCreationItem(ctx context.Context, id string) (store.Note, error) {
+	saved, err := l.Store.Note(ctx, id)
+	if errors.Is(err, sql.ErrNoRows) {
+		err = ErrCreationUnavailable
+	}
+	return saved, err
 }
 
 func (l *Library) checkVacantNoteOperation(ctx context.Context, id string) error {

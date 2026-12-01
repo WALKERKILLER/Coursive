@@ -218,11 +218,11 @@ func (s *Service) folderStorage(c config) (*folderStorage, error) {
 		pass := ""
 		if c.Pass != "" {
 			if s.Unseal == nil {
-				return nil, errors.New("缺少本机凭证解密器")
+				return nil, errStoredPassword
 			}
 			var e error
-			if pass, e = s.Unseal(c.Pass); e != nil {
-				return nil, e
+			if pass, e = s.Unseal(c.Pass); e != nil || pass == "" {
+				return nil, errStoredPassword
 			}
 		}
 		dav, e := s.client(c.URL, c.Folder, c.User, pass)
@@ -293,7 +293,10 @@ func (s *Service) configureFolder(ctx context.Context, in Settings) (Status, err
 			return Status{}, err
 		}
 		c.URL, c.Folder, c.User = norm, folder, strings.TrimSpace(in.User)
-		pass = s.webdavPassword(c.URL, c.User, in.Pass)
+		pass, err = s.webdavPassword(c.URL, c.User, in.Pass)
+		if err != nil {
+			return Status{}, err
+		}
 		root, err := s.client(norm, "", c.User, pass)
 		if err != nil {
 			return Status{}, err
@@ -1018,7 +1021,11 @@ func (s *Service) FolderPreview(ctx context.Context, in Settings) (map[string]an
 				return nil, err
 			}
 			cfg.URL, cfg.Folder, cfg.User = norm, folder, strings.TrimSpace(in.User)
-			if pass := s.webdavPassword(cfg.URL, cfg.User, in.Pass); pass != "" {
+			pass, err := s.webdavPassword(cfg.URL, cfg.User, in.Pass)
+			if err != nil {
+				return nil, err
+			}
+			if pass != "" {
 				if s.Seal == nil {
 					return nil, errors.New("无法保护账号密码")
 				}

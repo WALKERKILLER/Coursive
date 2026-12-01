@@ -416,8 +416,8 @@ func TestQuizOperationReceiptRollsBackAndSurvivesDeletion(t *testing.T) {
 	if err := l.DeleteQuiz(ctx, id); err != nil {
 		t.Fatal(err)
 	}
-	if emitted, err := l.QuizOperationCreated(ctx, operation); err != nil || !emitted {
-		t.Fatalf("deleted quiz lost the receipt: %t %v", emitted, err)
+	if available, err := l.QuizOperationCreated(ctx, operation); !errors.Is(err, ErrCreationUnavailable) || available {
+		t.Fatalf("deleted quiz reported available: %t %v", available, err)
 	}
 	if _, _, err := l.SaveQuizOperation(ctx, operation, in); !errors.Is(err, ErrCreationUnavailable) {
 		t.Fatalf("deleted quiz retried: %v", err)

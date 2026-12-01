@@ -31,6 +31,10 @@ func acquireArtifactLease(root *os.Root, kind coursewareStageKind, parent string
 	if kind == slideDownloadStage {
 		leasePath = fmt.Sprintf(".slides-download-%x.lock", sha256.Sum256([]byte(parent)))
 	}
+	return acquireLibraryLease(root, leasePath)
+}
+
+func acquireLibraryLease(root *os.Root, leasePath string) (*os.File, error) {
 	info, err := root.Lstat(leasePath)
 	if err == nil && !info.Mode().IsRegular() {
 		return nil, ErrStudyInvalid
@@ -42,7 +46,7 @@ func acquireArtifactLease(root *os.Root, kind coursewareStageKind, parent string
 	if err != nil {
 		return nil, err
 	}
-	locked, err := lockCoursewareLease(f)
+	locked, err := lockLibraryLease(f)
 	if !locked {
 		f.Close()
 		return nil, err

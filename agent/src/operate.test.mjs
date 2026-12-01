@@ -8,7 +8,7 @@ import { replaceFile } from "./atomic-file.mjs";
 import { TaskScheduler } from "./tasks.mjs";
 import {
 	applyOperationProposal, checkSetting, dismissOperationProposal, MAX_DOWNLOAD,
-	operateTools, runOp, SETTINGS, undoOperationProposal,
+	operateTools, operationAct, runOp, SETTINGS, undoOperationProposal,
 } from "./operate.mjs";
 
 async function setup(over = {}) {
@@ -83,6 +83,43 @@ async function blockProposalFile(bot) {
 		await rename(previous, file);
 	};
 }
+
+test("a failed proposal publication leaves an ordinary card pending in memory and on reopen", async (t) => {
+	const { bot, dir, done } = await setup();
+	t.after(done);
+	const { id } = await bot.propose({ kind: "app", title: "缩放", op: { type: "app", set: { textScale: 1.2 } } });
+	let restore;
+	try {
+		await assert.rejects(bot.transition(id, ["pending"], "applied", async () => {
+			restore = await blockProposalFile(bot);
+			return { app: { textScale: 1.2 } };
+		}));
+		assert.equal(bot.proposal(id).state, "pending");
+		assert.equal(bot.proposal(id).result, undefined);
+	} finally {
+		await restore?.();
+	}
+	const reopened = new Bot(dir);
+	await reopened.load();
+	assert.equal(reopened.proposal(id).state, "pending");
+});
+
+test("automatic apply keeps the operation error if a refreshed snapshot has lost the card", async (t) => {
+	const { bot, deps, done } = await setup({ approval: "auto" });
+	t.after(done);
+	const original = Object.assign(new Error("原始操作错误"), { status: 503 });
+	deps.api = async () => {
+		await replaceFile(bot.proposalsFile, "[]");
+		throw original;
+	};
+	await assert.rejects(operationAct(deps)({
+		kind: "quiz",
+		title: "复习",
+		doneTitle: "已生成复习题",
+		said: () => "已生成",
+		op: { type: "new_quiz", receipt: true, quiz: { title: "复习" } },
+	}), (error) => error === original);
+});
 
 test("applying the same task card after a lost proposal result does not create a second task", async (t) => {
 	const { bot, deps, dir, tools, done } = await setup({ approval: "ask" });
@@ -574,6 +611,14 @@ for (const [kind, type, label, field, legacy] of [
 		await runOp(oldCard, { api: async (method, path) => assert.deepEqual([method, path], legacy) });
 
 		const unavailable = await restarted.propose({ kind, title: "场景", op: { type, receipt: true, [field]: { title: "复习" } } });
+		const dismissible = await restarted.propose({ kind, title: "已移除", op: { type, receipt: true, [field]: { title: "复习" } } });
+		const closed = await dismissOperationProposal(dismissible.id, {
+			...deps, api: async (method, path) => {
+				assert.deepEqual([method, path], ["GET", `/api/creation-operations/${kind}/${dismissible.id}`]);
+				throw Object.assign(new Error("原资料已移除"), { status: 410 });
+			},
+		});
+		assert.equal(closed.state, "dismissed");
 		await assert.rejects(applyOperationProposal(unavailable.id, {
 			...deps, api: async (method, path) => {
 				assert.deepEqual([method, path], ["POST", `/api/creation-operations/${kind}/${unavailable.id}`]);

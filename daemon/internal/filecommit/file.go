@@ -9,7 +9,22 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 )
+
+const tempPrefix, tempSuffix = ".publish-", ".tmp"
+
+// IsPublicationTemp identifies the staging files owned by this publisher.
+func IsPublicationTemp(name string) bool {
+	token, ok := strings.CutPrefix(name, tempPrefix)
+	if !ok {
+		return false
+	}
+	token, ok = strings.CutSuffix(token, tempSuffix)
+	return ok && len(token) >= 26 && strings.IndexFunc(token, func(r rune) bool {
+		return (r < 'A' || r > 'Z') && (r < '2' || r > '7')
+	}) < 0
+}
 
 // Replace stages content beside name and syncs and closes it before publication.
 // The caller owns directory creation, conflict resolution and directory fsync.
@@ -25,7 +40,7 @@ func Create(root *os.Root, name string, content io.Reader, mode fs.FileMode) err
 }
 
 func publish(root *os.Root, name string, content io.Reader, mode fs.FileMode, commit func(string, string) error) error {
-	tmp := filepath.Join(filepath.Dir(name), ".publish-"+rand.Text()+".tmp")
+	tmp := filepath.Join(filepath.Dir(name), tempPrefix+rand.Text()+tempSuffix)
 	f, err := root.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, mode)
 	if err != nil {
 		return err

@@ -10,13 +10,17 @@ import (
 	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
 
-// QuizOperationCreated reads the receipt even if the student removed the quiz.
 func (l *Library) QuizOperationCreated(ctx context.Context, operation string) (bool, error) {
 	op, err := newCreationOperation("quiz", operation)
 	if err != nil {
 		return false, err
 	}
-	return l.creationStatus(ctx, op, l.checkVacantQuizOperation)
+	id, err := l.creationTarget(ctx, op, l.checkVacantQuizOperation)
+	if err != nil || id == "" {
+		return false, err
+	}
+	_, err = l.quizCreationItem(ctx, id)
+	return err == nil, err
 }
 
 // SaveQuizOperation publishes a stable quiz and its receipt in the same
@@ -38,12 +42,8 @@ func (l *Library) SaveQuizOperation(ctx context.Context, operation string, q sto
 	if err != nil {
 		return result, false, err
 	}
-	replay := func(creationReceipt) (store.Quiz, error) {
-		saved, err := l.Store.Quiz(ctx, id)
-		if errors.Is(err, sql.ErrNoRows) {
-			err = ErrCreationUnavailable
-		}
-		return saved, err
+	replay := func(saved creationReceipt) (store.Quiz, error) {
+		return l.quizCreationItem(ctx, saved.EntityID)
 	}
 	return applyCreation(ctx, l, op, receipt, replay, func(root *os.Root) (store.Quiz, error) {
 		if err := l.checkVacantQuizOperation(ctx, root, id); err != nil {
@@ -63,6 +63,14 @@ func (l *Library) SaveQuizOperation(ctx context.Context, operation string, q sto
 		}
 		return l.Store.Quiz(ctx, id)
 	})
+}
+
+func (l *Library) quizCreationItem(ctx context.Context, id string) (store.Quiz, error) {
+	saved, err := l.Store.Quiz(ctx, id)
+	if errors.Is(err, sql.ErrNoRows) {
+		err = ErrCreationUnavailable
+	}
+	return saved, err
 }
 
 func (l *Library) checkVacantQuizOperation(ctx context.Context, root *os.Root, id string) error {

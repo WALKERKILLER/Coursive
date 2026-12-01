@@ -134,7 +134,7 @@ func (s *Service) folderExtras(ctx context.Context, ids []string, tracked map[st
 			}
 		}
 	}
-	quizzes, err := folderPaths(filepath.Join(s.Roots.Library, "quizzes"), ".json")
+	quizzes, err := folderPaths(s.Roots.Library, "quizzes", ".json")
 	if err != nil {
 		return nil, err
 	}
@@ -240,7 +240,7 @@ func (s *Service) folderExtras(ctx context.Context, ids []string, tracked map[st
 // Invalid, unrelated headers are retained on disk and only block a round when
 // a selected/tracked file or an incoming destination actually depends on them.
 func (s *Service) folderSessionHeaders(ctx context.Context) (map[string]string, map[string]error, error) {
-	paths, err := folderPaths(filepath.Join(s.Roots.Data, "agent", "sessions"), ".jsonl")
+	paths, err := folderPaths(s.Roots.Data, filepath.Join("agent", "sessions"), ".jsonl")
 	if err != nil {
 		return nil, nil, err
 	}
@@ -260,7 +260,11 @@ func (s *Service) folderSessionHeaders(ctx context.Context) (map[string]string, 
 }
 
 // The roots are user-selected paths. Treat their names literally.
-func folderPaths(dir, suffix string) ([]string, error) {
+func folderPaths(root, rel, suffix string) ([]string, error) {
+	dir := filepath.Join(root, rel)
+	if err := safeWorkingPath(dir, root); err != nil {
+		return nil, err
+	}
 	entries, err := os.ReadDir(dir)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, nil
@@ -271,6 +275,13 @@ func folderPaths(dir, suffix string) ([]string, error) {
 	var paths []string
 	for _, entry := range entries {
 		if strings.HasSuffix(entry.Name(), suffix) {
+			info, err := entry.Info()
+			if err != nil {
+				return nil, err
+			}
+			if !info.Mode().IsRegular() {
+				return nil, fmt.Errorf("同步索引条目必须是常规文件：%s", entry.Name())
+			}
 			paths = append(paths, filepath.Join(dir, entry.Name()))
 		}
 	}
@@ -293,7 +304,7 @@ func (s *Service) MergeFolderSessionMetadata() error {
 		return err
 	}
 	changed := !exists
-	paths, err := folderPaths(filepath.Join(s.Roots.Data, "agent", "course-sessions"), ".json")
+	paths, err := folderPaths(s.Roots.Data, filepath.Join("agent", "course-sessions"), ".json")
 	if err != nil {
 		return err
 	}

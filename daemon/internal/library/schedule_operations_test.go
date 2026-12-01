@@ -65,7 +65,7 @@ func TestScheduleOperationWaitsForReceiptOfAnUnindexedItem(t *testing.T) {
 	if _, err := st.DB.ExecContext(ctx, "DELETE FROM schedule"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := l.ScheduleOperationCreated(ctx, key); !errors.Is(err, ErrCreationIncomplete) {
+	if _, err := l.ScheduleOperationTarget(ctx, key); !errors.Is(err, ErrCreationIncomplete) {
 		t.Fatalf("status accepted a partial sync: %v", err)
 	}
 	if _, err := l.SaveScheduleOperation(ctx, key, input, "", nil); !errors.Is(err, ErrCreationIncomplete) {

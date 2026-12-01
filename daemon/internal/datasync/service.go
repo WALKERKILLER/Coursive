@@ -29,9 +29,10 @@ const (
 )
 
 var (
-	ErrBusy          = errors.New("正在同步或恢复数据，请稍候")
-	ErrNotConfigured = errors.New("尚未设置 WebDAV")
-	errConfigSave    = errors.New("同步设置未保存，请重试")
+	ErrBusy           = errors.New("正在同步或恢复数据，请稍候")
+	ErrNotConfigured  = errors.New("尚未设置 WebDAV")
+	errStoredPassword = errors.New("无法读取已保存的 WebDAV 密码，请重新填写")
+	errConfigSave     = errors.New("同步设置未保存，请重试")
 )
 
 // Service owns backups and the WebDAV sync.
@@ -218,7 +219,9 @@ func (s *Service) loadLocked() {
 		json.Unmarshal(b, &s.cfg)
 	}
 	if s.cfg.Pass != "" && s.Unseal != nil {
-		s.pass, _ = s.Unseal(s.cfg.Pass)
+		if pass, err := s.Unseal(s.cfg.Pass); err == nil {
+			s.pass = pass
+		}
 	}
 	s.newDevice = s.cfg.DeviceID == ""
 	if s.newDevice {
@@ -344,7 +347,7 @@ func (s *Service) Status() Status {
 	if kind == "" {
 		kind = "webdav"
 	}
-	return Status{Kind: kind, LocalFolder: c.LocalFolder, CourseIDs: c.CourseIDs, Configured: c.configured(), URL: c.URL, User: c.User, HasPassword: s.pass != "", Folder: c.Folder,
+	return Status{Kind: kind, LocalFolder: c.LocalFolder, CourseIDs: c.CourseIDs, Configured: c.configured(), URL: c.URL, User: c.User, HasPassword: c.Pass != "", Folder: c.Folder,
 		Auto: c.Auto, Media: c.Media, Device: s.deviceName(), Files: len(c.Base), Running: s.running,
 		Progress: s.progress, Last: c.Last}
 }
@@ -355,10 +358,22 @@ func normalize(raw, folder string) (string, string, error) {
 	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
 		return "", "", errors.New("请填写以 https:// 或 http:// 开头的 WebDAV 地址")
 	}
-	if !strings.HasSuffix(u.Path, "/") {
-		u.Path += "/"
+	for _, segment := range strings.Split(u.EscapedPath(), "/") {
+		decoded, _ := url.PathUnescape(segment)
+		if decoded != segment && (decoded == "." || decoded == "..") {
+			return "", "", errors.New("WebDAV 地址不能包含转义的路径跳转")
+		}
 	}
-	u.RawQuery, u.Fragment, u.User = "", "", nil
+	// Resolve literal dot segments without treating an escaped slash as a
+	// separator. The credential key and outgoing request share this URL.
+	u = (&url.URL{}).ResolveReference(u)
+	escaped := u.EscapedPath()
+	if !strings.HasSuffix(escaped, "/") {
+		escaped += "/"
+	}
+	u.Path, _ = url.PathUnescape(escaped)
+	u.RawPath = escaped
+	u.RawQuery, u.Fragment, u.User, u.ForceQuery = "", "", nil, false
 	folder = strings.Trim(strings.ReplaceAll(strings.TrimSpace(folder), "\\", "/"), "/")
 	if folder == "" {
 		folder = "Coursive"
@@ -396,17 +411,20 @@ func (s *Service) client(rawURL, folder, user, pass string) (*Client, error) {
 }
 
 // Saved credentials belong to the normalized base address and account.
-func (s *Service) webdavPassword(address, user string, supplied *string) string {
+func (s *Service) webdavPassword(address, user string, supplied *string) (string, error) {
 	if supplied != nil {
-		return *supplied
+		return *supplied, nil
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.loadLocked()
 	if s.cfg.URL == address && s.cfg.User == user {
-		return s.pass
+		if s.cfg.Pass != "" && s.pass == "" {
+			return "", errStoredPassword
+		}
+		return s.pass, nil
 	}
-	return ""
+	return "", nil
 }
 
 // Configure checks and installs a connection between sync and restore rounds.
@@ -429,7 +447,10 @@ func (s *Service) Configure(ctx context.Context, in Settings) (Status, error) {
 		return Status{}, err
 	}
 	user := strings.TrimSpace(in.User)
-	pass := s.webdavPassword(addr, user, in.Pass)
+	pass, err := s.webdavPassword(addr, user, in.Pass)
+	if err != nil {
+		return Status{}, err
+	}
 	root, err := s.client(addr, "", user, pass)
 	if err != nil {
 		return Status{}, err

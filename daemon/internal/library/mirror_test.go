@@ -2,6 +2,7 @@ package library
 
 import (
 	"context"
+	"crypto/rand"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -103,7 +104,53 @@ func (l *Library) journalPath(token string) string {
 func journals(t *testing.T, l *Library) int {
 	t.Helper()
 	ents, _ := os.ReadDir(filepath.Join(l.Root, journalDir))
-	return len(ents)
+	count := 0
+	for _, entry := range ents {
+		if strings.HasSuffix(entry.Name(), ".json") || strings.HasSuffix(entry.Name(), ".conflict") {
+			count++
+		}
+	}
+	return count
+}
+
+func TestJournalRecoveryPrunesOnlyAbandonedPublicationTemps(t *testing.T) {
+	l, _ := openLib(t)
+	dir, err := l.openMirrorJournal(true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer dir.Close()
+	temp := ".publish-" + rand.Text() + ".tmp"
+	for _, name := range []string{temp, "manual.tmp", "retained.conflict"} {
+		if err := dir.WriteFile(name, []byte("fixture"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	lease, err := acquireLibraryLease(dir, journalPublicationLease)
+	if err != nil || lease == nil {
+		t.Fatalf("take publication lease: %v", err)
+	}
+	defer lease.Close()
+	if err := l.recoverMirrors(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := dir.Lstat(temp); err != nil {
+		t.Fatalf("active publication was removed: %v", err)
+	}
+	if err := lease.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := l.recoverMirrors(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := dir.Lstat(temp); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("abandoned publication remained: %v", err)
+	}
+	for _, name := range []string{"manual.tmp", "retained.conflict"} {
+		if data, err := dir.ReadFile(name); err != nil || string(data) != "fixture" {
+			t.Fatalf("recovery changed %s: %q %v", name, data, err)
+		}
+	}
 }
 
 func TestMirrorFailedCommitRestoresFile(t *testing.T) {

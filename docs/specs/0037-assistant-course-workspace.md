@@ -20,7 +20,7 @@ Changing or undoing completion for a learning-platform assignment passes the sav
 
 The host reads the exact record with `GET /api/schedule/{id}` when preparing a schedule proposal. Hidden assignments and absent IDs are unavailable. Apply and undo each send the saved `base` through the schedule patch route. Conflicts require preparing a new operation.
 
-New schedule cards use the creation operation endpoint. The receipt records either the new row's stable ID or the exact existing row selected by schedule deduplication. A retry reads that row by ID. A hidden, deleted or unavailable row cannot cause the same card to create another one.
+New schedule cards use the creation operation endpoint. The receipt records either the new row's stable ID or the exact existing row selected by schedule deduplication. A retry reads that row by ID. A hidden, deleted or unavailable row cannot cause the same card to create another one. When the exact resource recorded for a note, quiz or schedule card is unavailable, the creation status returns HTTP 410. The assistant lets the user dismiss that card.
 
 Course review saves an editable Markdown note under the course’s selected lecture, then pins one reference to it on the chosen lecture canvas. The canonical note and card have stable identities. Retry repairs a missing card, preserves existing content and reports a conflict if the target identity belongs to another object. Card geometry and existing ink remain user-owned. The model organizes course material and writes the explanation using verified source IDs. The host produces the links. The user can change the teaching instructions from assistant preferences. When only part of the course is readable, the handout identifies its coverage.
 

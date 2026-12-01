@@ -40,9 +40,10 @@ func TestQuizOperationHTTPRecoversTheSameQuiz(t *testing.T) {
 	if w := call(http.MethodDelete, "/api/quizzes/"+id, ""); w.Code != 200 {
 		t.Fatalf("delete: %d %s", w.Code, w.Body.String())
 	}
-	status(true)
-	if w := call(http.MethodPost, endpoint, data); w.Code != http.StatusGone {
-		t.Fatalf("retry after manual delete: %d %s", w.Code, w.Body.String())
+	for _, method := range []string{http.MethodGet, http.MethodPost} {
+		if w := call(method, endpoint, data); w.Code != http.StatusGone {
+			t.Fatalf("%s after manual delete: %d %s", method, w.Code, w.Body.String())
+		}
 	}
 }
 
@@ -65,6 +66,12 @@ func TestNoteCreationHTTPReplaysTheEditedNote(t *testing.T) {
 	recovered := save(http.MethodPost, endpoint, proposal)
 	if recovered != edited || !strings.Contains(recovered.Path, "我改的标题") {
 		t.Fatalf("did not preserve current note: %+v vs %+v", recovered, edited)
+	}
+	if w := call(http.MethodDelete, "/api/notes/"+first.ID, ""); w.Code != http.StatusOK {
+		t.Fatalf("delete: %d %s", w.Code, w.Body.String())
+	}
+	if w := call(http.MethodGet, endpoint, ""); w.Code != http.StatusGone {
+		t.Fatalf("note status after delete: %d %s", w.Code, w.Body.String())
 	}
 	if w := call(http.MethodPost, "/api/creation-operations/unknown/stablecard2", proposal); w.Code != http.StatusBadRequest {
 		t.Fatalf("unexpected create kind: %d", w.Code)

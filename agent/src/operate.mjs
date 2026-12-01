@@ -149,7 +149,8 @@ export function dismissOperationProposal(id, deps) {
 			let status;
 			try {
 				status = await deps.api("GET", creationPath(kind, p.id));
-			} catch {
+			} catch (error) {
+				if (error?.status === 410) return;
 				throw pendingConflict(`暂时无法确认${label}是否已保存，请稍后重试。`);
 			}
 			if (status?.created === true) {
@@ -351,8 +352,14 @@ export function operationAct(deps) {
 				result = applied.result;
 				view = { id, undoable: applied.undoable };
 			} catch (error) {
-				const pending = bot.proposal(id);
-				if (pending.state !== "pending" || !isDeepStrictEqual(pending.op, p.op) || recordedTaskId(pending)) throw error;
+				const readCard = () => {
+					try { return bot.proposal(id); }
+					catch { return null; }
+				};
+				// If the snapshot is temporarily unreadable, the last saved card
+				// can still be used. A successful refresh may have removed it.
+				const pending = await bot.serial(readCard).catch(readCard);
+				if (pending?.state !== "pending" || !isDeepStrictEqual(pending.op, p.op) || recordedTaskId(pending)) throw error;
 				return text("操作已留在卡片里。请在原卡确认结果，无需再次发起。", { proposal: bot.view(pending) });
 			}
 		} else {

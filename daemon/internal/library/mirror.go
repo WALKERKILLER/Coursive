@@ -35,6 +35,7 @@ import (
 // treated as uncommitted: the previous file returns.
 
 const journalDir = ".mirror-journal"
+const journalPublicationLease = ".publish.lock"
 
 type journalEntry struct {
 	Path      string  `json:"path"` // library-relative, slash separated
@@ -228,6 +229,14 @@ func (m *mirrorTx) save() error {
 }
 
 func writeMirrorJournal(dir *os.Root, name string, j journal) error {
+	lease, err := acquireLibraryLease(dir, journalPublicationLease)
+	if err != nil {
+		return err
+	}
+	if lease == nil {
+		return fileChanged(journalDir)
+	}
+	defer lease.Close()
 	if err := checkJournalLeaf(dir, name); err != nil {
 		return err
 	}
@@ -525,10 +534,12 @@ func (l *Library) recoverMirrors(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	if err := pruneJournalPublications(dir, ents); err != nil {
+		log.Printf("prune mirror journal publications: %v", err)
+	}
 	for _, d := range ents {
 		token, ok := strings.CutSuffix(d.Name(), ".json")
 		if !ok {
-			// A publication can still be writing its temporary file.
 			continue
 		}
 		j, err := readMirrorJournal(dir, token)
@@ -548,6 +559,40 @@ func (l *Library) recoverMirrors(ctx context.Context) error {
 		}
 	}
 	return nil
+}
+
+func pruneJournalPublications(dir *os.Root, entries []fs.DirEntry) error {
+	var abandoned []string
+	for _, d := range entries {
+		if d.Type().IsRegular() && filecommit.IsPublicationTemp(d.Name()) {
+			abandoned = append(abandoned, d.Name())
+		}
+	}
+	if len(abandoned) == 0 {
+		return nil
+	}
+	// mirrorMu coordinates this Library instance. The lease also excludes
+	// an active journal publication by a second process.
+	lease, err := acquireLibraryLease(dir, journalPublicationLease)
+	if err != nil || lease == nil {
+		return err
+	}
+	defer lease.Close()
+	for _, name := range abandoned {
+		info, err := dir.Lstat(name)
+		if errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		if info.Mode().IsRegular() {
+			if err := dir.Remove(name); err != nil && !errors.Is(err, os.ErrNotExist) {
+				return err
+			}
+		}
+	}
+	return syncDirectory(dir.Open("."))
 }
 
 func readMirrorJournal(dir *os.Root, token string) (journal, error) {

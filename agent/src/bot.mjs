@@ -257,7 +257,7 @@ export class Bot {
 			const current = this.proposal(id);
 			// Keep the original card available until the transition is durable.
 			const hasReceipt = hasOperationReceipt(current.op);
-			const p = hasReceipt ? { ...current } : current;
+			const p = { ...current };
 			if (!from.includes(p.state)) throw bad(refusal(p.state), 409);
 			let publish = true;
 			try {
@@ -275,7 +275,7 @@ export class Bot {
 				throw e;
 			} finally {
 				if (publish) {
-					const proposals = p === current ? this.proposals : this.proposals.map((item) => item === current ? p : item);
+					const proposals = this.proposals.map((item) => item === current ? p : item);
 					await writePrivate(this.proposalsFile, proposals);
 					this.proposals = proposals;
 				}

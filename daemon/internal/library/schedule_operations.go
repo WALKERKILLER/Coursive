@@ -23,12 +23,12 @@ type scheduleOperationRequest struct {
 	TMs                                                               int64
 }
 
-func (l *Library) ScheduleOperationCreated(ctx context.Context, key string) (bool, error) {
+func (l *Library) ScheduleOperationTarget(ctx context.Context, key string) (string, error) {
 	op, err := newCreationOperation("schedule", key)
 	if err != nil {
-		return false, err
+		return "", err
 	}
-	return l.creationStatus(ctx, op, l.checkVacantScheduleOperation)
+	return l.creationTarget(ctx, op, l.checkVacantScheduleOperation)
 }
 
 // SaveScheduleOperation records the row created or matched for the card. A
