@@ -245,12 +245,6 @@
       "code": {}
     }
   },
-  "workspaceFfmpegFailed": "安装 ffmpeg 失败：{e}",
-  "@workspaceFfmpegFailed": {
-    "placeholders": {
-      "e": {}
-    }
-  },
   "commonLoading": "加载中",
   "courseDownloadedKind": "已下载{label}",
   "@courseDownloadedKind": {
@@ -320,8 +314,6 @@
   "loginSignInAgain": "重新登录",
   "loginSignIn": "登录",
   "commonPassword": "密码",
-  "commonShowPassword": "显示密码",
-  "commonHidePassword": "隐藏密码",
   "homeGreetingNight": "夜深了",
   "homeGreetingMorning": "早上好",
   "homeGreetingNoon": "中午好",
@@ -331,12 +323,8 @@
   "commonSchedule": "日程",
   "commonActivity": "学习足迹",
   "homeStatistics": "统计",
-  "homeContinueWatching": "继续观看",
-  "homeDownloading": "正在下载",
   "commonAll": "全部",
   "commonCourses": "课程",
-  "homeThisTermCourses": "本学期课程",
-  "homeAllCourses": "全部课程",
   "homeFirstCourseTitle": "添加第一门课",
   "homeFirstCourseBody": "从本机导入课堂录像，或连接学校的课程平台，就能开始看课、记笔记和复习。",
   "homeFirstCourseConnect": "连接课程平台",
@@ -835,35 +823,9 @@
     }
   },
   "screenLibrary": "资料库",
-  "libraryWriteNote": "写笔记",
-  "librarySearchTitle": "全文搜索所有文字稿与笔记",
-  "librarySearchHint": "例如：傅里叶变换、期中、作业",
   "libraryAllCourses": "所有课程",
-  "librarySearchEmpty": "没有找到“{value}”",
-  "@librarySearchEmpty": {
-    "placeholders": {
-      "value": {}
-    }
-  },
-  "librarySearchEmptyBody": "只有转写过的课和笔记可以被搜索。",
-  "librarySearchCount": "{length} 条结果",
-  "@librarySearchCount": {
-    "placeholders": {
-      "length": {}
-    }
-  },
-  "libraryNotesCount": "笔记 · {length}",
-  "@libraryNotesCount": {
-    "placeholders": {
-      "length": {}
-    }
-  },
-  "libraryNotesEmptyHint": "在播放器里边看边记，或让助手根据文字稿整理笔记。",
-  "libraryNotesEmpty": "这门课还没有笔记。",
   "commonUncategorized": "未归类",
   "libraryStatLocal": "节课在本地",
-  "libraryStatSegments": "句文字稿",
-  "libraryLayoutHint": "每节课一个文件夹：video.mp4、slides/、courseware/、transcript.md/.srt、lecture.json。根目录的 README.md 说明了结构，方便 AI 工具直接阅读；library.db 是可重建的索引。",
   "commonOpenFolder": "打开文件夹",
   "libraryReindexed": "已重建索引，{value} 节课",
   "@libraryReindexed": {
@@ -1340,7 +1302,6 @@
   "chatNewSession": "新会话",
   "commonCollapse": "收起",
   "chatAllSessions": "全部会话",
-  "chatOtherSessions": "其他对话",
   "chatNoSessions": "还没有会话",
   "chatSessionMeta": "{value} · {messages} 条",
   "@chatSessionMeta": {
@@ -1354,19 +1315,14 @@
   "assistantSetupModel": "先配置一个模型",
   "assistantSetupModelBody": "助手通过 Pi SDK 调用你自己的模型服务。填入 API Key，或导入 Pi CLI 的配置。",
   "assistantSetupModelAction": "配置模型",
-  "suggestSpeed": "把播放速度调到 1.5 倍",
   "suggestDownloadRecent": "下载这门课最近三节的视频和转写",
-  "suggestBiggerText": "把界面字号调大一点",
   "suggestRemember": "记住：我更喜欢先给结论的简短回答",
   "suggestWeeklyReview": "每周日晚上帮我复习本周的课",
-  "suggestPauseDownloads": "暂停所有下载",
   "suggestSummarizeLecture": "总结这节课到目前为止讲了什么",
   "suggestReviewNotes": "把这节课整理成一份复习笔记",
-  "suggestConceptElsewhere": "刚才提到的概念在哪些课里出现过？",
   "suggestCourseRecent": "这门课最近几节讲了什么？",
   "suggestUnwatched": "帮我挑出还没看的课",
   "suggestQuizCourse": "出一组题考考我这门课的重点",
-  "suggestWhatCanYouDo": "这个 App 能帮我做什么？",
   "suggestRecentUnwatched": "最近有哪些课还没看？",
   "suggestSearchMidterm": "在我的课程库里搜索「期中」",
   "botIntroTitle": "我是 {botName}",
@@ -1394,8 +1350,6 @@
       "botName": {}
     }
   },
-  "chatWelcomeTitle": "有什么可以帮你？",
-  "chatWelcomeBody": "我能读取课表、文字稿和笔记，帮你整理内容、定位知识点。下载由你点按钮决定。",
   "chatSwitchCourse": "改为「{value}」的课程助手",
   "@chatSwitchCourse": {
     "placeholders": {
@@ -1490,7 +1444,6 @@
   "gptLoginPortBusy": "本机登录端口 1455 正被占用，请结束其他登录后重试。",
   "gptLoginFailed": "登录未完成，请检查网络后重试",
   "modelPrefsSaveFailed": "模型设置保存失败，请重新选择后再发送。",
-  "modelPrefsRetry": "模型设置保存失败，请重试。",
   "modelsImportPi": "导入 Pi CLI 配置",
   "modelsCatalogUpdated": "已更新 models.dev 目录",
   "modelsUpdateCatalog": "更新 models.dev 目录",
@@ -2536,9 +2489,6 @@
   "diagNotStarted": "没有启动",
   "commonStarting": "正在启动",
   "diagWorkspace": "Linux 工作区",
-  "diagFfmpegOk": "已找到 ffmpeg（还需配置识别渠道）",
-  "diagFfmpegMissingWorkspace": "未安装，转写需要它",
-  "diagFfmpegMissing": "未找到，请用系统的包管理器安装后重启后台",
   "diagAgentRunningNode": "运行中 · Node.js {value}",
   "@diagAgentRunningNode": {
     "placeholders": {
@@ -2688,7 +2638,6 @@
   "streamTeacher": "教师",
   "streamStudent": "学生",
   "settingsStreamHint": "自动：优先屏幕（含 PPT），没有时用第一个画面。",
-  "profileEditTooltip": "编辑昵称和头像",
   "settingsAbout": "关于",
   "settingsAboutHint": "版本、更新和反馈",
   "aboutVersion": "版本 {value}",
@@ -3719,13 +3668,6 @@
       "value2": {}
     }
   },
-  "assignmentGradedScore": "已批改 · {value} 分",
-  "@assignmentGradedScore": {
-    "placeholders": {
-      "value": {}
-    }
-  },
-  "assignmentGraded": "已批改",
   "assignmentMissing": "已截止 · 未提交",
   "assignmentTimeLeft": "还剩 {value}",
   "@assignmentTimeLeft": {
@@ -3772,7 +3714,6 @@
   "workspaceUninstallNote": "需要联网。卸载应用会删除工作区和其中的课程库；可以先在「设置 → 数据与同步」导出备份。",
   "workspaceConnecting": "正在连接镜像…",
   "workspaceFfmpegInstalled": "已安装 ffmpeg。",
-  "navCourses": "课程列表",
   "navTasks": "定时",
   "shellProfileTooltip": "{value} · 个人资料",
   "@shellProfileTooltip": {
@@ -3881,9 +3822,6 @@
   "aboutRewardBody": "觉得 Coursive 有用，可以用微信扫码赞赏。",
   "aboutRewardPhoneHint": "在本机上可以先截屏，再在微信「扫一扫」里从相册识别。",
   "aboutRewardImage": "微信赞赏码",
-  "toolPrepareDownload": "准备下载",
-  "toolPrepareTask": "准备定时任务",
-  "toolPreparePlugin": "准备开关插件",
   "catalogCourseware": "课件",
   "catalogHomework": "作业",
   "catalogLab": "Lab / 实验",
@@ -4033,33 +3971,21 @@
   "studyTextHint": "写下思考，或粘贴 Markdown…",
   "studyLocked": "图层已锁定或隐藏",
   "studyTextCard": "文字笔记",
-  "studyAskTitle": "向课程助手提问",
   "studyAskHint": "助手会收到所选卡片的文字和视频时间点",
-  "studyAskSubmit": "提问",
   "studyLayers": "图层",
   "studyAddLayer": "添加图层",
   "studyToggleVisible": "显示或隐藏",
   "studyToggleLocked": "锁定或解锁",
   "studyRecoverySaved": "已导出恢复文件；素材仍在本机课程目录",
-  "studyClassic": "使用传统播放器",
-  "studyBack": "返回课程",
   "studyTitle": "学习画布",
-  "studyPlayer": "播放器",
-  "studySidebar": "课程资料与助手",
-  "studySelectTool": "选择 V",
-  "studyHandTool": "移动 H",
-  "studyPenTool": "钢笔 D",
+  "studyBallpointPen": "圆珠笔",
+  "studyFountainPen": "钢笔",
+  "studyPencil": "铅笔",
+  "studySoftBrush": "软笔",
   "studyHighlighter": "荧光笔",
-  "studyEraser": "橡皮 E",
   "studyRedo": "重做",
-  "studyImport": "导入",
-  "studyCourseware": "放入课程资料",
-  "studyNewText": "添加文字",
   "studyAskAI": "问 AI",
-  "studyRemoveCards": "移除所选卡片（素材文件保留）",
   "studyExportRecovery": "导出恢复文件",
-  "studyWriteHint": "触控笔 / 鼠标书写 · 手指移动画布",
-  "studyMoveHint": "拖动卡片标题移动 · 右下角缩放 · ⌘/Ctrl + 滚轮缩放",
   "studyZoomOut": "缩小",
   "studyZoomIn": "放大",
   "studyFit": "显示全部材料",
@@ -4100,14 +4026,6 @@
     "placeholders": {
       "number": {
         "type": "int"
-      }
-    }
-  },
-  "studyPenWidth": "笔宽 {width}",
-  "@studyPenWidth": {
-    "placeholders": {
-      "width": {
-        "type": "String"
       }
     }
   },
@@ -4179,7 +4097,6 @@
   "folderSyncSubtitle": "选择课程，把学习成果同步到 NAS",
   "folderSyncUsingCourseSync": "当前按课程同步；整库 WebDAV 同步尚未启用",
   "folderSyncSettingsGroup": "课程同步",
-  "studyConversationEmpty": "围绕指定资料持续提问，回答和整理结果都保留在此对话中。",
   "studyOpenCanvas": "打开画布",
   "studyExitCanvas": "退出画布",
   "studyThreadTitle": "对话 {n}",
@@ -4201,15 +4118,6 @@
   "studyThreadEmpty": "还没有提问",
   "studyThreadOpen": "继续",
   "studyThreadNew": "新对话",
-  "studyStageCollapse": "收起对话",
-  "studyStageExpand": "展开对话（{count} 轮）",
-  "@studyStageExpand": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "studyStageTitle": "从画布上的资料问起",
   "studyStageBody": "选中卡片、圈出一段笔迹，或把卡片拖进输入框，回答会以这些资料为依据。",
   "studyIdeaSummary": "概括这一页的要点",
@@ -4281,7 +4189,6 @@
   "studyCardExpand": "展开模块",
   "studyCardCollapse": "折叠模块",
   "studyCardFoldColumn": "收起整列",
-  "studyCardSelectText": "选择文档文字",
   "studyCardEditKnowledge": "编辑知识卡片",
   "studyCardDelete": "删除模块",
   "studyCardAsk": "加入对话，或拖进输入框",
@@ -4660,8 +4567,6 @@
   "studyRecognizePrompt": "请调用 inspect_canvas_region 查看 selected-ink 中的手写内容，并只输出逐字转录的文字，保留换行。不要解答、解释、添加标题或引用；不能辨认的字写作[无法辨认]。",
   "studyRecognizeWorking": "正在识别手写…",
   "studyRecognizeFailed": "识别未完成，请检查模型配置后重试",
-  "studyLinkStart": "设为链接起点",
-  "studyLinkFinish": "连接到此选区",
   "studyLinkCancel": "取消待连接起点",
   "studyLinkPending": "已记住起点，请圈选另一处，再选“连接到此选区”",
   "studyLinkTitle": "选区链接",
@@ -4692,8 +4597,6 @@
   "studyVisualPayloadTooLarge": "选区图像过大，请缩小选区后重试",
   "studyVisualReadFailed": "选区原图读取失败，请确认资料已下载后重试",
   "studyVisualFileTooLarge": "选区原图超过 8 MiB，请缩小图片后重试",
-  "studySelectionClipped": "选区有一部分在屏幕外，请缩小画布让选区完整显示后重试",
-  "setupTitle": "功能准备",
   "setupIntro": "看在线视频无需先下载整段录像，也不需要转写组件。离线学习需下载；转写会复用本地录像，没有时获取临时音视频。以下检查互相独立，可按需要配置。",
   "setupRecheck": "重新检查",
   "setupUnknown": "未检查成功，请重新检查",
@@ -4812,7 +4715,6 @@
   "studyExcerptHint": "把选区截成带来源的卡片",
   "studyRelate": "关联",
   "studyRelateHint": "设为关联起点，再圈选另一处连接",
-  "studyRelateHere": "连到这里",
   "studyRelateHereHint": "从关联起点连到这处选区",
   "studySelectionClear": "取消选择",
   "studyQuickHint": "问问选中的内容…",
@@ -5073,12 +4975,8 @@
   "studyShot": "选区截图",
   "documentCreate": "新建",
   "documentMarkdown": "文字笔记",
-  "documentCanvas": "无限画布",
-  "documentCanvasTitle": "画布名称",
   "documentUngrouped": "未归入课程",
   "courseDocuments": "笔记与画布",
-  "pdfDockCanvasRead": "在卡片内滚动阅读",
-  "pdfDockOpen": "并排批注 PDF",
   "pdfDockCropped": "此 PDF 已裁剪，可在原页书写",
   "pdfDockMargin": "右侧白边",
   "pdfDockPen": "鼠标书写",
@@ -5086,7 +4984,6 @@
   "pdfDockSaving": "正在写入 PDF…",
   "pdfDockSaved": "已保存到批注版 PDF",
   "pdfDockHint": "笔或鼠标书写，触控或滚轮翻页",
-  "pdfDockChoose": "选择本机 PDF…",
   "pdfDockSuffix": " · 批注版",
   "pdfCardEraser": "橡皮擦",
   "pdfCardPrevious": "上一页",
@@ -5123,10 +5020,6 @@
   "canvasArchiveTerms": "归档学期",
   "canvasAllFiles": "文件与索引",
   "canvasDesk": "最近画布",
-  "canvasReviewOpen": "去复习画布",
-  "canvasPackUnknown": "无法找到该资料包，请从资料列表选择",
-  "canvasAllPacks": "全部资料包",
-  "canvasTaskSent": "任务已交给助手",
   "canvasRecoveredDraft": "已恢复本机草稿，请选择保留版本",
   "canvasKeepLocalDraft": "保留本机",
   "canvasUseRemoteDraft": "采用另一端",
@@ -5134,7 +5027,6 @@
   "@canvasCleanupFailed": {
     "placeholders": { "error": { "type": "String" } }
   },
-  "canvasChoosePack": "选择资料包",
   "canvasDraftCount": "{count} 个待审草稿",
   "@canvasDraftCount": {"placeholders": {"count": {"type": "int"}}},
   "ghostAccept": "接受此项",

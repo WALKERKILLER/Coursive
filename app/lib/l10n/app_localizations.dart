@@ -658,12 +658,6 @@ abstract class AppLocalizations {
   /// **'apt-get 退出码 {code}'**
   String workspaceAptExit(Object code);
 
-  /// No description provided for @workspaceFfmpegFailed.
-  ///
-  /// In zh, this message translates to:
-  /// **'安装 ffmpeg 失败：{e}'**
-  String workspaceFfmpegFailed(Object e);
-
   /// No description provided for @commonLoading.
   ///
   /// In zh, this message translates to:
@@ -892,18 +886,6 @@ abstract class AppLocalizations {
   /// **'密码'**
   String get commonPassword;
 
-  /// No description provided for @commonShowPassword.
-  ///
-  /// In zh, this message translates to:
-  /// **'显示密码'**
-  String get commonShowPassword;
-
-  /// No description provided for @commonHidePassword.
-  ///
-  /// In zh, this message translates to:
-  /// **'隐藏密码'**
-  String get commonHidePassword;
-
   /// No description provided for @homeGreetingNight.
   ///
   /// In zh, this message translates to:
@@ -958,18 +940,6 @@ abstract class AppLocalizations {
   /// **'统计'**
   String get homeStatistics;
 
-  /// No description provided for @homeContinueWatching.
-  ///
-  /// In zh, this message translates to:
-  /// **'继续观看'**
-  String get homeContinueWatching;
-
-  /// No description provided for @homeDownloading.
-  ///
-  /// In zh, this message translates to:
-  /// **'正在下载'**
-  String get homeDownloading;
-
   /// No description provided for @commonAll.
   ///
   /// In zh, this message translates to:
@@ -981,18 +951,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'课程'**
   String get commonCourses;
-
-  /// No description provided for @homeThisTermCourses.
-  ///
-  /// In zh, this message translates to:
-  /// **'本学期课程'**
-  String get homeThisTermCourses;
-
-  /// No description provided for @homeAllCourses.
-  ///
-  /// In zh, this message translates to:
-  /// **'全部课程'**
-  String get homeAllCourses;
 
   /// No description provided for @homeFirstCourseTitle.
   ///
@@ -2332,65 +2290,11 @@ abstract class AppLocalizations {
   /// **'资料库'**
   String get screenLibrary;
 
-  /// No description provided for @libraryWriteNote.
-  ///
-  /// In zh, this message translates to:
-  /// **'写笔记'**
-  String get libraryWriteNote;
-
-  /// No description provided for @librarySearchTitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'全文搜索所有文字稿与笔记'**
-  String get librarySearchTitle;
-
-  /// No description provided for @librarySearchHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'例如：傅里叶变换、期中、作业'**
-  String get librarySearchHint;
-
   /// No description provided for @libraryAllCourses.
   ///
   /// In zh, this message translates to:
   /// **'所有课程'**
   String get libraryAllCourses;
-
-  /// No description provided for @librarySearchEmpty.
-  ///
-  /// In zh, this message translates to:
-  /// **'没有找到“{value}”'**
-  String librarySearchEmpty(Object value);
-
-  /// No description provided for @librarySearchEmptyBody.
-  ///
-  /// In zh, this message translates to:
-  /// **'只有转写过的课和笔记可以被搜索。'**
-  String get librarySearchEmptyBody;
-
-  /// No description provided for @librarySearchCount.
-  ///
-  /// In zh, this message translates to:
-  /// **'{length} 条结果'**
-  String librarySearchCount(Object length);
-
-  /// No description provided for @libraryNotesCount.
-  ///
-  /// In zh, this message translates to:
-  /// **'笔记 · {length}'**
-  String libraryNotesCount(Object length);
-
-  /// No description provided for @libraryNotesEmptyHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'在播放器里边看边记，或让助手根据文字稿整理笔记。'**
-  String get libraryNotesEmptyHint;
-
-  /// No description provided for @libraryNotesEmpty.
-  ///
-  /// In zh, this message translates to:
-  /// **'这门课还没有笔记。'**
-  String get libraryNotesEmpty;
 
   /// No description provided for @commonUncategorized.
   ///
@@ -2403,18 +2307,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'节课在本地'**
   String get libraryStatLocal;
-
-  /// No description provided for @libraryStatSegments.
-  ///
-  /// In zh, this message translates to:
-  /// **'句文字稿'**
-  String get libraryStatSegments;
-
-  /// No description provided for @libraryLayoutHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'每节课一个文件夹：video.mp4、slides/、courseware/、transcript.md/.srt、lecture.json。根目录的 README.md 说明了结构，方便 AI 工具直接阅读；library.db 是可重建的索引。'**
-  String get libraryLayoutHint;
 
   /// No description provided for @commonOpenFolder.
   ///
@@ -4000,12 +3892,6 @@ abstract class AppLocalizations {
   /// **'全部会话'**
   String get chatAllSessions;
 
-  /// No description provided for @chatOtherSessions.
-  ///
-  /// In zh, this message translates to:
-  /// **'其他对话'**
-  String get chatOtherSessions;
-
   /// No description provided for @chatNoSessions.
   ///
   /// In zh, this message translates to:
@@ -4048,23 +3934,11 @@ abstract class AppLocalizations {
   /// **'配置模型'**
   String get assistantSetupModelAction;
 
-  /// No description provided for @suggestSpeed.
-  ///
-  /// In zh, this message translates to:
-  /// **'把播放速度调到 1.5 倍'**
-  String get suggestSpeed;
-
   /// No description provided for @suggestDownloadRecent.
   ///
   /// In zh, this message translates to:
   /// **'下载这门课最近三节的视频和转写'**
   String get suggestDownloadRecent;
-
-  /// No description provided for @suggestBiggerText.
-  ///
-  /// In zh, this message translates to:
-  /// **'把界面字号调大一点'**
-  String get suggestBiggerText;
 
   /// No description provided for @suggestRemember.
   ///
@@ -4078,12 +3952,6 @@ abstract class AppLocalizations {
   /// **'每周日晚上帮我复习本周的课'**
   String get suggestWeeklyReview;
 
-  /// No description provided for @suggestPauseDownloads.
-  ///
-  /// In zh, this message translates to:
-  /// **'暂停所有下载'**
-  String get suggestPauseDownloads;
-
   /// No description provided for @suggestSummarizeLecture.
   ///
   /// In zh, this message translates to:
@@ -4095,12 +3963,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'把这节课整理成一份复习笔记'**
   String get suggestReviewNotes;
-
-  /// No description provided for @suggestConceptElsewhere.
-  ///
-  /// In zh, this message translates to:
-  /// **'刚才提到的概念在哪些课里出现过？'**
-  String get suggestConceptElsewhere;
 
   /// No description provided for @suggestCourseRecent.
   ///
@@ -4119,12 +3981,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'出一组题考考我这门课的重点'**
   String get suggestQuizCourse;
-
-  /// No description provided for @suggestWhatCanYouDo.
-  ///
-  /// In zh, this message translates to:
-  /// **'这个 App 能帮我做什么？'**
-  String get suggestWhatCanYouDo;
 
   /// No description provided for @suggestRecentUnwatched.
   ///
@@ -4167,18 +4023,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'这个会话只围绕这门课：讲解、找知识点、整理笔记、出题。关于你的偏好来自 {botName} 的记忆。'**
   String courseAssistantIntro(Object botName);
-
-  /// No description provided for @chatWelcomeTitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'有什么可以帮你？'**
-  String get chatWelcomeTitle;
-
-  /// No description provided for @chatWelcomeBody.
-  ///
-  /// In zh, this message translates to:
-  /// **'我能读取课表、文字稿和笔记，帮你整理内容、定位知识点。下载由你点按钮决定。'**
-  String get chatWelcomeBody;
 
   /// No description provided for @chatSwitchCourse.
   ///
@@ -4479,12 +4323,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'模型选择未能保存，请重新选择模型后发送'**
   String get modelPrefsSaveFailed;
-
-  /// No description provided for @modelPrefsRetry.
-  ///
-  /// In zh, this message translates to:
-  /// **'模型设置保存失败，请重试。'**
-  String get modelPrefsRetry;
 
   /// No description provided for @modelsImportPi.
   ///
@@ -7348,24 +7186,6 @@ abstract class AppLocalizations {
   /// **'Linux 工作区'**
   String get diagWorkspace;
 
-  /// No description provided for @diagFfmpegOk.
-  ///
-  /// In zh, this message translates to:
-  /// **'已找到 ffmpeg（还需配置识别渠道）'**
-  String get diagFfmpegOk;
-
-  /// No description provided for @diagFfmpegMissingWorkspace.
-  ///
-  /// In zh, this message translates to:
-  /// **'未安装，转写需要它'**
-  String get diagFfmpegMissingWorkspace;
-
-  /// No description provided for @diagFfmpegMissing.
-  ///
-  /// In zh, this message translates to:
-  /// **'未找到，请用系统的包管理器安装后重启后台'**
-  String get diagFfmpegMissing;
-
   /// No description provided for @diagAgentRunningNode.
   ///
   /// In zh, this message translates to:
@@ -7983,12 +7803,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'自动：优先屏幕（含 PPT），没有时用第一个画面。'**
   String get settingsStreamHint;
-
-  /// No description provided for @profileEditTooltip.
-  ///
-  /// In zh, this message translates to:
-  /// **'编辑昵称和头像'**
-  String get profileEditTooltip;
 
   /// No description provided for @settingsAbout.
   ///
@@ -10522,18 +10336,6 @@ abstract class AppLocalizations {
     Object value2,
   );
 
-  /// No description provided for @assignmentGradedScore.
-  ///
-  /// In zh, this message translates to:
-  /// **'已批改 · {value} 分'**
-  String assignmentGradedScore(Object value);
-
-  /// No description provided for @assignmentGraded.
-  ///
-  /// In zh, this message translates to:
-  /// **'已批改'**
-  String get assignmentGraded;
-
   /// No description provided for @assignmentMissing.
   ///
   /// In zh, this message translates to:
@@ -10623,12 +10425,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'已安装 ffmpeg。'**
   String get workspaceFfmpegInstalled;
-
-  /// No description provided for @navCourses.
-  ///
-  /// In zh, this message translates to:
-  /// **'课程列表'**
-  String get navCourses;
 
   /// No description provided for @navTasks.
   ///
@@ -10887,24 +10683,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'微信赞赏码'**
   String get aboutRewardImage;
-
-  /// No description provided for @toolPrepareDownload.
-  ///
-  /// In zh, this message translates to:
-  /// **'准备下载'**
-  String get toolPrepareDownload;
-
-  /// No description provided for @toolPrepareTask.
-  ///
-  /// In zh, this message translates to:
-  /// **'准备定时任务'**
-  String get toolPrepareTask;
-
-  /// No description provided for @toolPreparePlugin.
-  ///
-  /// In zh, this message translates to:
-  /// **'准备开关插件'**
-  String get toolPreparePlugin;
 
   /// No description provided for @catalogCourseware.
   ///
@@ -11326,23 +11104,11 @@ abstract class AppLocalizations {
   /// **'文字笔记'**
   String get studyTextCard;
 
-  /// No description provided for @studyAskTitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'向课程助手提问'**
-  String get studyAskTitle;
-
   /// No description provided for @studyAskHint.
   ///
   /// In zh, this message translates to:
   /// **'助手会收到所选卡片的文字和视频时间点'**
   String get studyAskHint;
-
-  /// No description provided for @studyAskSubmit.
-  ///
-  /// In zh, this message translates to:
-  /// **'提问'**
-  String get studyAskSubmit;
 
   /// No description provided for @studyLayers.
   ///
@@ -11374,53 +11140,35 @@ abstract class AppLocalizations {
   /// **'已导出恢复文件；素材仍在本机课程目录'**
   String get studyRecoverySaved;
 
-  /// No description provided for @studyClassic.
-  ///
-  /// In zh, this message translates to:
-  /// **'使用传统播放器'**
-  String get studyClassic;
-
-  /// No description provided for @studyBack.
-  ///
-  /// In zh, this message translates to:
-  /// **'返回课程'**
-  String get studyBack;
-
   /// No description provided for @studyTitle.
   ///
   /// In zh, this message translates to:
   /// **'学习画布'**
   String get studyTitle;
 
-  /// No description provided for @studyPlayer.
+  /// No description provided for @studyBallpointPen.
   ///
   /// In zh, this message translates to:
-  /// **'播放器'**
-  String get studyPlayer;
+  /// **'圆珠笔'**
+  String get studyBallpointPen;
 
-  /// No description provided for @studySidebar.
+  /// No description provided for @studyFountainPen.
   ///
   /// In zh, this message translates to:
-  /// **'课程资料与助手'**
-  String get studySidebar;
+  /// **'钢笔'**
+  String get studyFountainPen;
 
-  /// No description provided for @studySelectTool.
+  /// No description provided for @studyPencil.
   ///
   /// In zh, this message translates to:
-  /// **'选择 V'**
-  String get studySelectTool;
+  /// **'铅笔'**
+  String get studyPencil;
 
-  /// No description provided for @studyHandTool.
+  /// No description provided for @studySoftBrush.
   ///
   /// In zh, this message translates to:
-  /// **'移动 H'**
-  String get studyHandTool;
-
-  /// No description provided for @studyPenTool.
-  ///
-  /// In zh, this message translates to:
-  /// **'钢笔 D'**
-  String get studyPenTool;
+  /// **'软笔'**
+  String get studySoftBrush;
 
   /// No description provided for @studyHighlighter.
   ///
@@ -11428,35 +11176,11 @@ abstract class AppLocalizations {
   /// **'荧光笔'**
   String get studyHighlighter;
 
-  /// No description provided for @studyEraser.
-  ///
-  /// In zh, this message translates to:
-  /// **'橡皮 E'**
-  String get studyEraser;
-
   /// No description provided for @studyRedo.
   ///
   /// In zh, this message translates to:
   /// **'重做'**
   String get studyRedo;
-
-  /// No description provided for @studyImport.
-  ///
-  /// In zh, this message translates to:
-  /// **'导入'**
-  String get studyImport;
-
-  /// No description provided for @studyCourseware.
-  ///
-  /// In zh, this message translates to:
-  /// **'放入课程资料'**
-  String get studyCourseware;
-
-  /// No description provided for @studyNewText.
-  ///
-  /// In zh, this message translates to:
-  /// **'添加文字'**
-  String get studyNewText;
 
   /// No description provided for @studyAskAI.
   ///
@@ -11464,29 +11188,11 @@ abstract class AppLocalizations {
   /// **'问 AI'**
   String get studyAskAI;
 
-  /// No description provided for @studyRemoveCards.
-  ///
-  /// In zh, this message translates to:
-  /// **'移除所选卡片（素材文件保留）'**
-  String get studyRemoveCards;
-
   /// No description provided for @studyExportRecovery.
   ///
   /// In zh, this message translates to:
   /// **'导出恢复文件'**
   String get studyExportRecovery;
-
-  /// No description provided for @studyWriteHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'触控笔 / 鼠标书写 · 手指移动画布'**
-  String get studyWriteHint;
-
-  /// No description provided for @studyMoveHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'拖动卡片标题移动 · 右下角缩放 · ⌘/Ctrl + 滚轮缩放'**
-  String get studyMoveHint;
 
   /// No description provided for @studyZoomOut.
   ///
@@ -11577,12 +11283,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'图层 {number}'**
   String studyLayerName(int number);
-
-  /// No description provided for @studyPenWidth.
-  ///
-  /// In zh, this message translates to:
-  /// **'笔宽 {width}'**
-  String studyPenWidth(String width);
 
   /// No description provided for @studyDefaultLayer.
   ///
@@ -11847,12 +11547,6 @@ abstract class AppLocalizations {
   /// **'课程同步'**
   String get folderSyncSettingsGroup;
 
-  /// No description provided for @studyConversationEmpty.
-  ///
-  /// In zh, this message translates to:
-  /// **'围绕指定资料持续提问，回答和整理结果都保留在此对话中。'**
-  String get studyConversationEmpty;
-
   /// No description provided for @studyOpenCanvas.
   ///
   /// In zh, this message translates to:
@@ -11906,18 +11600,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'新对话'**
   String get studyThreadNew;
-
-  /// No description provided for @studyStageCollapse.
-  ///
-  /// In zh, this message translates to:
-  /// **'收起对话'**
-  String get studyStageCollapse;
-
-  /// No description provided for @studyStageExpand.
-  ///
-  /// In zh, this message translates to:
-  /// **'展开对话（{count} 轮）'**
-  String studyStageExpand(int count);
 
   /// No description provided for @studyStageTitle.
   ///
@@ -12128,12 +11810,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'收起整列'**
   String get studyCardFoldColumn;
-
-  /// No description provided for @studyCardSelectText.
-  ///
-  /// In zh, this message translates to:
-  /// **'选择文档文字'**
-  String get studyCardSelectText;
 
   /// No description provided for @studyCardEditKnowledge.
   ///
@@ -13173,18 +12849,6 @@ abstract class AppLocalizations {
   /// **'识别未完成，请检查模型配置后重试'**
   String get studyRecognizeFailed;
 
-  /// No description provided for @studyLinkStart.
-  ///
-  /// In zh, this message translates to:
-  /// **'设为链接起点'**
-  String get studyLinkStart;
-
-  /// No description provided for @studyLinkFinish.
-  ///
-  /// In zh, this message translates to:
-  /// **'连接到此选区'**
-  String get studyLinkFinish;
-
   /// No description provided for @studyLinkCancel.
   ///
   /// In zh, this message translates to:
@@ -13280,18 +12944,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'选区原图超过 8 MiB，请缩小图片后重试'**
   String get studyVisualFileTooLarge;
-
-  /// No description provided for @studySelectionClipped.
-  ///
-  /// In zh, this message translates to:
-  /// **'选区有一部分在屏幕外，请缩小画布让选区完整显示后重试'**
-  String get studySelectionClipped;
-
-  /// No description provided for @setupTitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'功能准备'**
-  String get setupTitle;
 
   /// No description provided for @setupIntro.
   ///
@@ -13604,12 +13256,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'设为关联起点，再圈选另一处连接'**
   String get studyRelateHint;
-
-  /// No description provided for @studyRelateHere.
-  ///
-  /// In zh, this message translates to:
-  /// **'连到这里'**
-  String get studyRelateHere;
 
   /// No description provided for @studyRelateHereHint.
   ///
@@ -14451,18 +14097,6 @@ abstract class AppLocalizations {
   /// **'文字笔记'**
   String get documentMarkdown;
 
-  /// No description provided for @documentCanvas.
-  ///
-  /// In zh, this message translates to:
-  /// **'无限画布'**
-  String get documentCanvas;
-
-  /// No description provided for @documentCanvasTitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'画布名称'**
-  String get documentCanvasTitle;
-
   /// No description provided for @documentUngrouped.
   ///
   /// In zh, this message translates to:
@@ -14474,18 +14108,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'笔记与画布'**
   String get courseDocuments;
-
-  /// No description provided for @pdfDockCanvasRead.
-  ///
-  /// In zh, this message translates to:
-  /// **'在卡片内滚动阅读'**
-  String get pdfDockCanvasRead;
-
-  /// No description provided for @pdfDockOpen.
-  ///
-  /// In zh, this message translates to:
-  /// **'并排批注 PDF'**
-  String get pdfDockOpen;
 
   /// No description provided for @pdfDockCropped.
   ///
@@ -14528,12 +14150,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'笔或鼠标书写，触控或滚轮翻页'**
   String get pdfDockHint;
-
-  /// No description provided for @pdfDockChoose.
-  ///
-  /// In zh, this message translates to:
-  /// **'选择本机 PDF…'**
-  String get pdfDockChoose;
 
   /// No description provided for @pdfDockSuffix.
   ///
@@ -14739,30 +14355,6 @@ abstract class AppLocalizations {
   /// **'最近画布'**
   String get canvasDesk;
 
-  /// No description provided for @canvasReviewOpen.
-  ///
-  /// In zh, this message translates to:
-  /// **'去复习画布'**
-  String get canvasReviewOpen;
-
-  /// No description provided for @canvasPackUnknown.
-  ///
-  /// In zh, this message translates to:
-  /// **'无法找到该资料包，请从资料列表选择'**
-  String get canvasPackUnknown;
-
-  /// No description provided for @canvasAllPacks.
-  ///
-  /// In zh, this message translates to:
-  /// **'全部资料包'**
-  String get canvasAllPacks;
-
-  /// No description provided for @canvasTaskSent.
-  ///
-  /// In zh, this message translates to:
-  /// **'任务已交给助手'**
-  String get canvasTaskSent;
-
   /// No description provided for @canvasRecoveredDraft.
   ///
   /// In zh, this message translates to:
@@ -14786,12 +14378,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'未能清理空画布：{error}'**
   String canvasCleanupFailed(String error);
-
-  /// No description provided for @canvasChoosePack.
-  ///
-  /// In zh, this message translates to:
-  /// **'选择资料包'**
-  String get canvasChoosePack;
 
   /// No description provided for @canvasDraftCount.
   ///

@@ -167,7 +167,7 @@ class StudyCanvasState extends State<StudyCanvas>
   StudyBrush _brush = const StudyBrush(), _gestureBrush = const StudyBrush();
   double _gestureWidth = 3, _eraserSize = 18;
   int _gestureColor = 0xff25344a, _presetIndex = 0;
-  List<StudyPenPreset> _presets = StudyPenPreset.defaults();
+  List<StudyPenPreset> _presets = StudyPenPreset.defaults(_brushNames);
   String _eraserMode = 'partial', _paperStyle = 'ruled';
   int _paperColor = 0xffffffff;
   StudyDockPlacement _penPlacement = const StudyDockPlacement(

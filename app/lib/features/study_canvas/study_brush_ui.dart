@@ -1,11 +1,11 @@
 part of 'study_canvas.dart';
 
-const _brushNames = {
-  'ballpoint': '圆珠笔',
-  'fountain': '钢笔',
-  'pencil': '铅笔',
-  'brush': '软笔',
-  'highlighter': '荧光笔',
+Map<String, String> get _brushNames => {
+  'ballpoint': l10n.studyBallpointPen,
+  'fountain': l10n.studyFountainPen,
+  'pencil': l10n.studyPencil,
+  'brush': l10n.studySoftBrush,
+  'highlighter': l10n.studyHighlighter,
 };
 const _penPalette = [
   0xff26354a,

@@ -85,28 +85,28 @@ class StudyPenPreset {
     StudyBrush.fromJson(m['brush'] as Map? ?? {}),
     shapeAssist: m['shape_assist'] != false,
   );
-  static List<StudyPenPreset> defaults() => [
-    StudyPenPreset('钢笔', 0xff26354a, 3, const StudyBrush()),
+  static List<StudyPenPreset> defaults(Map<String, String> familyNames) => [
+    StudyPenPreset(familyNames['fountain']!, 0xff26354a, 3, const StudyBrush()),
     StudyPenPreset(
-      '圆珠笔',
+      familyNames['ballpoint']!,
       0xff6254d7,
       2,
       const StudyBrush(family: 'ballpoint', pressure: 0),
     ),
     StudyPenPreset(
-      '铅笔',
+      familyNames['pencil']!,
       0xff4d5969,
       4,
       const StudyBrush(family: 'pencil', opacity: .9),
     ),
     StudyPenPreset(
-      '软笔',
+      familyNames['brush']!,
       0xffd65360,
       7,
       const StudyBrush(family: 'brush', pressure: .9, smoothing: .35),
     ),
     StudyPenPreset(
-      '荧光笔',
+      familyNames['highlighter']!,
       0xffffd34f,
       22,
       const StudyBrush(

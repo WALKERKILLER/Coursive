@@ -349,11 +349,6 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String workspaceFfmpegFailed(Object e) {
-    return '安装 ffmpeg 失败：$e';
-  }
-
-  @override
   String get commonLoading => '加载中';
 
   @override
@@ -480,12 +475,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get commonPassword => '密码';
 
   @override
-  String get commonShowPassword => '显示密码';
-
-  @override
-  String get commonHidePassword => '隐藏密码';
-
-  @override
   String get homeGreetingNight => '夜深了';
 
   @override
@@ -513,22 +502,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get homeStatistics => '统计';
 
   @override
-  String get homeContinueWatching => '继续观看';
-
-  @override
-  String get homeDownloading => '正在下载';
-
-  @override
   String get commonAll => '全部';
 
   @override
   String get commonCourses => '课程';
-
-  @override
-  String get homeThisTermCourses => '本学期课程';
-
-  @override
-  String get homeAllCourses => '全部课程';
 
   @override
   String get homeFirstCourseTitle => '添加第一门课';
@@ -1309,53 +1286,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get screenLibrary => '资料库';
 
   @override
-  String get libraryWriteNote => '写笔记';
-
-  @override
-  String get librarySearchTitle => '全文搜索所有文字稿与笔记';
-
-  @override
-  String get librarySearchHint => '例如：傅里叶变换、期中、作业';
-
-  @override
   String get libraryAllCourses => '所有课程';
-
-  @override
-  String librarySearchEmpty(Object value) {
-    return '没有找到“$value”';
-  }
-
-  @override
-  String get librarySearchEmptyBody => '只有转写过的课和笔记可以被搜索。';
-
-  @override
-  String librarySearchCount(Object length) {
-    return '$length 条结果';
-  }
-
-  @override
-  String libraryNotesCount(Object length) {
-    return '笔记 · $length';
-  }
-
-  @override
-  String get libraryNotesEmptyHint => '在播放器里边看边记，或让助手根据文字稿整理笔记。';
-
-  @override
-  String get libraryNotesEmpty => '这门课还没有笔记。';
 
   @override
   String get commonUncategorized => '未归类';
 
   @override
   String get libraryStatLocal => '节课在本地';
-
-  @override
-  String get libraryStatSegments => '句文字稿';
-
-  @override
-  String get libraryLayoutHint =>
-      '每节课一个文件夹：video.mp4、slides/、courseware/、transcript.md/.srt、lecture.json。根目录的 README.md 说明了结构，方便 AI 工具直接阅读；library.db 是可重建的索引。';
 
   @override
   String get commonOpenFolder => '打开文件夹';
@@ -2235,9 +2172,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get chatAllSessions => '全部会话';
 
   @override
-  String get chatOtherSessions => '其他对话';
-
-  @override
   String get chatNoSessions => '还没有会话';
 
   @override
@@ -2262,13 +2196,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get assistantSetupModelAction => '配置模型';
 
   @override
-  String get suggestSpeed => '把播放速度调到 1.5 倍';
-
-  @override
   String get suggestDownloadRecent => '下载这门课最近三节的视频和转写';
-
-  @override
-  String get suggestBiggerText => '把界面字号调大一点';
 
   @override
   String get suggestRemember => '记住：我更喜欢先给结论的简短回答';
@@ -2277,16 +2205,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get suggestWeeklyReview => '每周日晚上帮我复习本周的课';
 
   @override
-  String get suggestPauseDownloads => '暂停所有下载';
-
-  @override
   String get suggestSummarizeLecture => '总结这节课到目前为止讲了什么';
 
   @override
   String get suggestReviewNotes => '把这节课整理成一份复习笔记';
-
-  @override
-  String get suggestConceptElsewhere => '刚才提到的概念在哪些课里出现过？';
 
   @override
   String get suggestCourseRecent => '这门课最近几节讲了什么？';
@@ -2296,9 +2218,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get suggestQuizCourse => '出一组题考考我这门课的重点';
-
-  @override
-  String get suggestWhatCanYouDo => '这个 App 能帮我做什么？';
 
   @override
   String get suggestRecentUnwatched => '最近有哪些课还没看？';
@@ -2329,12 +2248,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String courseAssistantIntro(Object botName) {
     return '这个会话只围绕这门课：讲解、找知识点、整理笔记、出题。关于你的偏好来自 $botName 的记忆。';
   }
-
-  @override
-  String get chatWelcomeTitle => '有什么可以帮你？';
-
-  @override
-  String get chatWelcomeBody => '我能读取课表、文字稿和笔记，帮你整理内容、定位知识点。下载由你点按钮决定。';
 
   @override
   String chatSwitchCourse(Object value) {
@@ -2501,9 +2414,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get modelPrefsSaveFailed => '模型选择未能保存，请重新选择模型后发送';
-
-  @override
-  String get modelPrefsRetry => '模型设置保存失败，请重试。';
 
   @override
   String get modelsImportPi => '导入 Pi CLI 配置';
@@ -4190,15 +4100,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get diagWorkspace => 'Linux 工作区';
 
   @override
-  String get diagFfmpegOk => '已找到 ffmpeg（还需配置识别渠道）';
-
-  @override
-  String get diagFfmpegMissingWorkspace => '未安装，转写需要它';
-
-  @override
-  String get diagFfmpegMissing => '未找到，请用系统的包管理器安装后重启后台';
-
-  @override
   String diagAgentRunningNode(Object value) {
     return '运行中 · Node.js $value';
   }
@@ -4524,9 +4425,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get settingsStreamHint => '自动：优先屏幕（含 PPT），没有时用第一个画面。';
-
-  @override
-  String get profileEditTooltip => '编辑昵称和头像';
 
   @override
   String get settingsAbout => '关于';
@@ -6046,14 +5944,6 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String assignmentGradedScore(Object value) {
-    return '已批改 · $value 分';
-  }
-
-  @override
-  String get assignmentGraded => '已批改';
-
-  @override
   String get assignmentMissing => '已截止 · 未提交';
 
   @override
@@ -6111,9 +6001,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get workspaceFfmpegInstalled => '已安装 ffmpeg。';
-
-  @override
-  String get navCourses => '课程列表';
 
   @override
   String get navTasks => '定时';
@@ -6267,15 +6154,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get aboutRewardImage => '微信赞赏码';
-
-  @override
-  String get toolPrepareDownload => '准备下载';
-
-  @override
-  String get toolPrepareTask => '准备定时任务';
-
-  @override
-  String get toolPreparePlugin => '准备开关插件';
 
   @override
   String get catalogCourseware => '课件';
@@ -6509,13 +6387,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get studyTextCard => '文字笔记';
 
   @override
-  String get studyAskTitle => '向课程助手提问';
-
-  @override
   String get studyAskHint => '助手会收到所选卡片的文字和视频时间点';
-
-  @override
-  String get studyAskSubmit => '提问';
 
   @override
   String get studyLayers => '图层';
@@ -6533,61 +6405,31 @@ class AppLocalizationsZh extends AppLocalizations {
   String get studyRecoverySaved => '已导出恢复文件；素材仍在本机课程目录';
 
   @override
-  String get studyClassic => '使用传统播放器';
-
-  @override
-  String get studyBack => '返回课程';
-
-  @override
   String get studyTitle => '学习画布';
 
   @override
-  String get studyPlayer => '播放器';
+  String get studyBallpointPen => '圆珠笔';
 
   @override
-  String get studySidebar => '课程资料与助手';
+  String get studyFountainPen => '钢笔';
 
   @override
-  String get studySelectTool => '选择 V';
+  String get studyPencil => '铅笔';
 
   @override
-  String get studyHandTool => '移动 H';
-
-  @override
-  String get studyPenTool => '钢笔 D';
+  String get studySoftBrush => '软笔';
 
   @override
   String get studyHighlighter => '荧光笔';
 
   @override
-  String get studyEraser => '橡皮 E';
-
-  @override
   String get studyRedo => '重做';
-
-  @override
-  String get studyImport => '导入';
-
-  @override
-  String get studyCourseware => '放入课程资料';
-
-  @override
-  String get studyNewText => '添加文字';
 
   @override
   String get studyAskAI => '问 AI';
 
   @override
-  String get studyRemoveCards => '移除所选卡片（素材文件保留）';
-
-  @override
   String get studyExportRecovery => '导出恢复文件';
-
-  @override
-  String get studyWriteHint => '触控笔 / 鼠标书写 · 手指移动画布';
-
-  @override
-  String get studyMoveHint => '拖动卡片标题移动 · 右下角缩放 · ⌘/Ctrl + 滚轮缩放';
 
   @override
   String get studyZoomOut => '缩小';
@@ -6640,11 +6482,6 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String studyLayerName(int number) {
     return '图层 $number';
-  }
-
-  @override
-  String studyPenWidth(String width) {
-    return '笔宽 $width';
   }
 
   @override
@@ -6791,9 +6628,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get folderSyncSettingsGroup => '课程同步';
 
   @override
-  String get studyConversationEmpty => '围绕指定资料持续提问，回答和整理结果都保留在此对话中。';
-
-  @override
   String get studyOpenCanvas => '打开画布';
 
   @override
@@ -6829,14 +6663,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get studyThreadNew => '新对话';
-
-  @override
-  String get studyStageCollapse => '收起对话';
-
-  @override
-  String studyStageExpand(int count) {
-    return '展开对话（$count 轮）';
-  }
 
   @override
   String get studyStageTitle => '从画布上的资料问起';
@@ -6956,9 +6782,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get studyCardFoldColumn => '收起整列';
-
-  @override
-  String get studyCardSelectText => '选择文档文字';
 
   @override
   String get studyCardEditKnowledge => '编辑知识卡片';
@@ -7568,12 +7391,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get studyRecognizeFailed => '识别未完成，请检查模型配置后重试';
 
   @override
-  String get studyLinkStart => '设为链接起点';
-
-  @override
-  String get studyLinkFinish => '连接到此选区';
-
-  @override
   String get studyLinkCancel => '取消待连接起点';
 
   @override
@@ -7624,12 +7441,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get studyVisualFileTooLarge => '选区原图超过 8 MiB，请缩小图片后重试';
-
-  @override
-  String get studySelectionClipped => '选区有一部分在屏幕外，请缩小画布让选区完整显示后重试';
-
-  @override
-  String get setupTitle => '功能准备';
 
   @override
   String get setupIntro =>
@@ -7810,9 +7621,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get studyRelateHint => '设为关联起点，再圈选另一处连接';
-
-  @override
-  String get studyRelateHere => '连到这里';
 
   @override
   String get studyRelateHereHint => '从关联起点连到这处选区';
@@ -8268,22 +8076,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get documentMarkdown => '文字笔记';
 
   @override
-  String get documentCanvas => '无限画布';
-
-  @override
-  String get documentCanvasTitle => '画布名称';
-
-  @override
   String get documentUngrouped => '未归入课程';
 
   @override
   String get courseDocuments => '笔记与画布';
-
-  @override
-  String get pdfDockCanvasRead => '在卡片内滚动阅读';
-
-  @override
-  String get pdfDockOpen => '并排批注 PDF';
 
   @override
   String get pdfDockCropped => '此 PDF 已裁剪，可在原页书写';
@@ -8305,9 +8101,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get pdfDockHint => '笔或鼠标书写，触控或滚轮翻页';
-
-  @override
-  String get pdfDockChoose => '选择本机 PDF…';
 
   @override
   String get pdfDockSuffix => ' · 批注版';
@@ -8414,18 +8207,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get canvasDesk => '最近画布';
 
   @override
-  String get canvasReviewOpen => '去复习画布';
-
-  @override
-  String get canvasPackUnknown => '无法找到该资料包，请从资料列表选择';
-
-  @override
-  String get canvasAllPacks => '全部资料包';
-
-  @override
-  String get canvasTaskSent => '任务已交给助手';
-
-  @override
   String get canvasRecoveredDraft => '已恢复本机草稿，请选择保留版本';
 
   @override
@@ -8438,9 +8219,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String canvasCleanupFailed(String error) {
     return '未能清理空画布：$error';
   }
-
-  @override
-  String get canvasChoosePack => '选择资料包';
 
   @override
   String canvasDraftCount(int count) {
