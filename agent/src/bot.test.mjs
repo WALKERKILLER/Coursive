@@ -3,7 +3,7 @@ import { mkdtemp, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { Bot, Consolidator, PROPOSAL_TTL_MS, transcriptOf, turnsOf, validateBotPatch } from "./bot.mjs";
+import { Bot, Consolidator, PROPOSAL_TTL_MS, consolidationBatch, globalConsolidationCandidates, TRANSCRIPT_CHARS, turnsOf, validateBotPatch } from "./bot.mjs";
 
 async function fresh() {
 	const dir = await mkdtemp(join(tmpdir(), "coursive-bot-"));
@@ -110,14 +110,17 @@ test("turns drop context blocks, thinking and tool results", () => {
 		{ user: "以后回答短一点", assistant: "好的" },
 		{ user: "第二个问题", assistant: "" },
 	]);
-	const t = transcriptOf([{ id: "a", title: "A", turns }]);
-	assert.doesNotMatch(t, /secret plan|tool output|page: course/);
-	const long = transcriptOf(
-		Array.from({ length: 10 }, (_, i) => ({ id: `${i}`, title: `${i}`, turns: [{ user: "x".repeat(5000), assistant: "y" }] })),
-		12_000,
-	);
-	assert.ok(long.length <= 12_000);
-	assert.match(long, /截断/);
+	const batch = consolidationBatch([{ id: "a", title: "A", start: 0, turns }]);
+	assert.doesNotMatch(batch.transcript, /secret plan|tool output|page: course/);
+	const long = consolidationBatch([{id: "big", start: 0, turns: [
+		{user: "📝".repeat(TRANSCRIPT_CHARS), assistant: ""},
+		{user: "next turn", assistant: ""},
+	]}]);
+	assert.equal(long.marks.get("big"), 1);
+	assert.ok(long.transcript.length <= TRANSCRIPT_CHARS);
+	assert.ok(long.transcript.isWellFormed());
+	assert.match(long.transcript, /截断/);
+	assert.doesNotMatch(long.transcript, /next turn/);
 });
 
 test("consolidation runs once at a time, moves marks only on success and logs", async () => {
@@ -130,7 +133,7 @@ test("consolidation runs once at a time, moves marks only on success and logs", 
 		const c = new Consolidator(
 			bot,
 			{
-				candidates: async () => waiting,
+				candidates: async () => waiting.map(c => ({...c, start: bot.mark(c.id)})),
 				run: async (transcript) => {
 					calls++;
 					assert.match(transcript, /我是土木的/);
@@ -170,7 +173,7 @@ test("six waiting turns consolidate without the idle wait; auto off does nothing
 	try {
 		let runs = 0;
 		const six = Array.from({ length: 6 }, () => ({ user: "u", assistant: "a" }));
-		const c = new Consolidator(bot, { candidates: async () => [{ id: "s", title: "t", turns: six }], run: async () => (runs++, { changes: [] }), notify: () => {} }, { idleMs: 60_000, turns: 6 });
+		const c = new Consolidator(bot, { candidates: async () => [{ id: "s", title: "t", start: 0, turns: six }], run: async () => (runs++, { changes: [] }), notify: () => {} }, { idleMs: 60_000, turns: 6 });
 		await c.touch();
 		await c.running;
 		assert.equal(runs, 1);
@@ -197,4 +200,87 @@ test("only the first independent free chat becomes the startup thread", async (t
 	assert.deepEqual(reopened.kindOf("second"), {kind: "chat"});
 	assert.deepEqual(reopened.kindOf("pack"), {kind: "course", course_id: "p"});
 	assert.deepEqual(reopened.kindOf("scheduled"), {kind: "task"});
+});
+
+test("consolidation resumes at the first deferred turn after a restart", async t => {
+	const { bot, dir, done } = await fresh();
+	t.after(done);
+	const source = [
+		{id: "recent", turns: [
+			{user: "first:" + "a".repeat(15000), assistant: "", at: 50},
+			{user: "second:" + "b".repeat(15000), assistant: "", at: 40},
+		]},
+		{id: "older", turns: [{user: "older turn", assistant: "", at: 20}]},
+	];
+	const received = [];
+	function runner(state) {
+		return new Consolidator(state, {
+			candidates: async () => source.map(c => ({...c, start: state.mark(c.id), turns: c.turns.slice(state.mark(c.id))})),
+			run: async (text, evidenceSince) => {
+				received.push({text, evidenceSince});
+				return {changes: []};
+			},
+			notify() {},
+		});
+	}
+	const first = await runner(bot).now();
+	assert.deepEqual([first.sessions, first.turns, bot.mark("recent"), bot.mark("older")], [1, 1, 1, 0]);
+	assert.match(received[0].text, /first:/);
+	assert.doesNotMatch(received[0].text, /second:|older turn/);
+	assert.equal(received[0].evidenceSince, 50);
+	const reopened = new Bot(dir);
+	await reopened.load();
+	const next = await runner(reopened).now();
+	assert.deepEqual([next.sessions, next.turns, reopened.mark("recent"), reopened.mark("older")], [2, 2, 2, 1]);
+	assert.match(received[1].text, /second:/);
+	assert.match(received[1].text, /older turn/);
+	assert.equal(received[1].evidenceSince, 20);
+});
+
+test("global consolidation never opens scoped or busy branches, including when pack learning is enabled", async t => {
+	const { bot, done } = await fresh();
+	t.after(done);
+	await bot.update({memory: {learn_from_courses: true}});
+	await bot.setKind("pack", {kind: "course", course_id: "algebra"});
+	await bot.setKind("recurring", {kind: "task"});
+	const now = Date.now();
+	const ids = ["pack", "recurring", "busy", "free"];
+	const opened = [];
+	const sessions = {
+		list: async () => ids.map((id, i) => ({id, modified: now - i, path: id})),
+		open(path) {
+			opened.push(path);
+			assert.equal(path, "free");
+			return {getBranch: () => [{type: "message", message: {role: "user", content: "my own goal", timestamp: now}}]};
+		},
+	};
+	const run = new Consolidator(bot, {
+		candidates: () => globalConsolidationCandidates(bot, sessions, id => id === "busy", info => info.id),
+		run: async (text, evidenceSince) => {
+			assert.match(text, /my own goal/);
+			assert.equal(evidenceSince, now);
+			return {changes: []};
+		},
+		notify() {},
+	});
+	const result = await run.now();
+	assert.deepEqual(opened, ["free"]);
+	assert.equal(result.turns, 1);
+	assert.deepEqual(ids.map(id => bot.mark(id)), [0, 0, 0, 1]);
+});
+
+
+test("a late consolidation result retains progress synced during the model call", async t => {
+	const {bot, done} = await fresh();
+	t.after(done);
+	const run = new Consolidator(bot, {
+		candidates: async () => [{id: "s", start: 0, turns: [{user: "one", assistant: "ok"}]}],
+		run: async () => {
+			await bot.setMarks({s: 5});
+			return {changes: []};
+		},
+		notify() {},
+	});
+	await run.now();
+	assert.equal(bot.mark("s"), 5);
 });

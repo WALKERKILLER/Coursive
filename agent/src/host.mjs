@@ -25,7 +25,7 @@ import { api } from "./daemon.mjs";
 import { fmtStamp, TASK_WRITES, TaskScheduler } from "./tasks.mjs";
 import { httpError, readJson, replyError } from "./http.mjs";
 import { entryFrom, UsageLedger } from "./usage.mjs";
-import { Bot, CONSOLIDATE_CALLS, CONSOLIDATE_PROMPT, CONSOLIDATE_TIMEOUT_MS, Consolidator, transcriptOf, turnsOf } from "./bot.mjs";
+import { Bot, CONSOLIDATE_CALLS, CONSOLIDATE_PROMPT, CONSOLIDATE_TIMEOUT_MS, Consolidator, globalConsolidationCandidates } from "./bot.mjs";
 import { MemoryStore, memoryTools, learningMemoryTool } from "./memory.mjs";
 import { MEMORY_GROUP, OPERATE_GROUP, operateTools, runOp, SETTINGS } from "./operate.mjs";
 import { CAPABILITY_GROUP, capabilityTools, createCapabilityInspector, pluginHostRegistry } from "./capabilities.mjs";
@@ -682,7 +682,7 @@ route("POST", "/chat", async (req, _m, res) => {
 			s.setSessionName(message.trim().replace(/\s+/g, " ").slice(0, 40));
 		}
 		emit("done", { stats: sessionStats(s) });
-		if (conv.scope === "global" || (conv.scope === "pack" && bot.state.memory.learn_from_courses)) consolidator.touch().catch(() => {});
+		if (conv.scope === "global") consolidator.touch().catch(() => {});
 	} catch (e) {
 		emit("error", { message: String(e?.message ?? e) });
 	} finally {
@@ -809,25 +809,6 @@ route("GET", "/tasks/([^/]+)/runs", async (_req, [id]) => {
 
 // ---- the bot: identity, memory, consolidation, proposals ----
 
-/** Conversations with turns after their consolidation mark that the switches allow. */
-async function consolidationCandidates() {
-	const learn = bot.state.memory.learn_from_courses;
-	const week = Date.now() - 7 * 86_400_000;
-	const names = await courseNames();
-	const out = [];
-	const list = (await sessions.list()).filter((x) => x.modified >= week).sort((a, b) => b.modified - a.modified);
-	for (const info of list.slice(0, 20)) {
-		const k = bot.kindOf(info.id);
-		if (k.kind === "task" || (k.kind === "course" && !learn)) continue;
-		if (live.get(info.id)?.busy) continue;
-		const sm = sessions.open(info.path);
-		const messages = sm.getBranch().filter((e) => e.type === "message").map((e) => e.message);
-		const turns = turnsOf(messages).slice(bot.mark(info.id));
-		if (turns.length) out.push({ id: info.id, kind: k.kind, title: sessionTitle(info), course_id:k.course_id, course: k.course_id ? names.get(k.course_id) : undefined, turns });
-	}
-	return out;
-}
-
 /** One consolidation run: a memory-only Pi session kept in memory. */
 async function consolidate(transcript, evidenceSince) {
 	const model = await pipeline.currentModel();
@@ -879,12 +860,11 @@ async function consolidate(transcript, evidenceSince) {
 	}
 }
 
-const consolidator = new Consolidator(bot, { candidates: consolidationCandidates, run:async (_text,convs)=>{
-	const result={changes:[],cost:0,summary:""};
-    const items=convs.filter(c=>c.kind!=="course");
-    if(items.length) return consolidate(transcriptOf(items),Math.min(...items.flatMap(c=>c.turns.map(t=>t.at??0))));
-	return result;
-}, notify: botEvent });
+const consolidator = new Consolidator(bot, {
+	candidates: () => globalConsolidationCandidates(bot, sessions, id => live.get(id)?.busy, sessionTitle),
+	run: consolidate,
+	notify: botEvent,
+});
 
 async function botView() {
 	await bot.fresh();
