@@ -33,9 +33,11 @@ import 'study_canvas_ui_test.dart' show FixtureApi;
 
 class _Api extends FixtureApi {
   _Api() : super(StudyDocument().json());
+  Completer<void>? lectureRead;
   @override
   Future<dynamic> get(String path, [Map<String, String>? query]) async {
-    if (path == '/api/lectures/fixture')
+    if (path == '/api/lectures/fixture') {
+      if (lectureRead != null) await lectureRead!.future;
       return {
         'lecture': {
           'id': 'fixture',
@@ -43,6 +45,7 @@ class _Api extends FixtureApi {
           'dir': 'courses/fixture',
         },
       };
+    }
     if (path == '/api/lectures/fixture/media') return {'streams': []};
     return super.get(path, query);
   }
@@ -158,6 +161,38 @@ Future<(_Api, _Agent)> pump(WidgetTester t, Widget body) async {
 }
 
 void main() {
+  testWidgets('lecture can be closed while its metadata retry is pending', (t) async {
+    final (api, _) = await pump(t, const Text('library'));
+    api.lectureRead = Completer<void>();
+    final parent = t.element(find.text('library'));
+    Navigator.of(parent).push(
+      MaterialPageRoute<void>(builder: (_) => const PlayerPage(lectureId: 'fixture')),
+    );
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 400));
+    expect(find.text(l10n.playerPreparing), findsOneWidget);
+    t.view.physicalSize = const Size(600, 280);
+    api.lectureRead!.completeError(StateError(List.filled(18, 'offline').join('\n')));
+    await t.pumpAndSettle();
+    expect(find.byType(BackButton), findsOneWidget);
+    expect(t.takeException(), isNull);
+
+    api.lectureRead = Completer<void>();
+    await t.ensureVisible(find.text(l10n.commonRetry));
+    await t.tap(find.text(l10n.commonRetry));
+    await t.pump();
+    expect(find.text(l10n.playerPreparing), findsOneWidget);
+    await t.tap(find.byType(BackButton));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 400));
+    expect(find.text('library'), findsOneWidget);
+    api.lectureRead!.complete();
+    await t.pumpAndSettle();
+    expect(find.byType(PlayerPage), findsNothing);
+    expect(parent.read<PlayerHub>().value, isNull);
+    expect(t.takeException(), isNull);
+  });
+
   testWidgets(
     'lecture opens its canvas even when no playable recording exists',
     (t) async {

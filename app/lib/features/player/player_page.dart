@@ -66,7 +66,6 @@ class _PlayerPageState extends State<PlayerPage> {
   final _view = GlobalKey<PlayerViewState>();
   final _focus = FocusNode(debugLabel: 'player');
   bool _fullscreen = false;
-  // The classic player opens first; the canvas is entered on request.
   bool _canvasMode = true, _allowPop = false, _startLesson = false;
   final _canvas = GlobalKey<StudyCanvasState>();
   bool _panel = true;
@@ -146,7 +145,7 @@ class _PlayerPageState extends State<PlayerPage> {
     _holdTimer?.cancel();
     _focus.dispose();
     ctl.removeListener(_onCtl);
-    if (_hub.value == ctl) _hub.value = null;
+    _hub.detach(ctl);
     if (_fullscreen) _setFullscreen(false);
     ctl.close();
     super.dispose();
@@ -292,16 +291,12 @@ class _PlayerPageState extends State<PlayerPage> {
       builder: (context, _) {
         final l = ctl.lecture;
         Widget body;
-        if (ctl.loading && (!_canvasMode || l == null)) {
-          body = ColoredBox(
-            color: Colors.black,
-            child: CenteredLoader(label: l10n.playerPreparing),
-          );
-        } else if (ctl.loadError != null && (!_canvasMode || l == null)) {
-          body = Scaffold(
-            appBar: AppBar(),
-            body: ErrorState(error: ctl.loadError!, onRetry: ctl.load),
-          );
+        AppBar? appBar;
+        if ((!_canvasMode || l == null) && (ctl.loading || ctl.loadError != null)) {
+          appBar = AppBar(leading: BackButton(onPressed: _leave));
+          body = ctl.loading
+              ? CenteredLoader(label: l10n.playerPreparing)
+              : ErrorState(error: ctl.loadError!, onRetry: ctl.load);
         } else {
           final view = PlayerView(
             key: _view,
@@ -419,6 +414,7 @@ class _PlayerPageState extends State<PlayerPage> {
               autofocus: true,
               onKeyEvent: _onKey,
               child: Scaffold(
+                appBar: appBar,
                 backgroundColor: _fullscreen
                     ? Colors.black
                     : cs.surfaceContainer,

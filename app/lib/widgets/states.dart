@@ -32,7 +32,8 @@ class EmptyState extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     return Center(
-      child: Padding(
+      child: SingleChildScrollView(
+        primary: false,
         padding: const EdgeInsets.all(Space.xxl),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 360),

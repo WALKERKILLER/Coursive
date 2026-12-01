@@ -342,4 +342,19 @@ abstract class PlayerHandle {
 
 class PlayerHub extends ValueNotifier<PlayerHandle?> {
   PlayerHub() : super(null);
+  bool _disposed = false;
+
+  void detach(PlayerHandle player) {
+    // Route disposal runs while Flutter locks the widget tree.
+    if (!identical(value, player)) return;
+    scheduleMicrotask(() {
+      if (!_disposed && identical(value, player)) value = null;
+    });
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
 }
