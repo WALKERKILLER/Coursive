@@ -26,15 +26,18 @@ class _MarkdownPassage {
 
 typedef _MarkdownMark = ({StudyAnchor anchor, bool highlight});
 
-extension _StudyMarkdownEditing on StudyCanvasState {
-  List<_MarkdownMark> _marksFor(StudyCard card, int block) {
-    final d = document!;
-    if (!identical(_markdownMarksDocument, d) || _markdownMarksEdit != d.edit) {
-      _markdownMarksDocument = d;
-      _markdownMarksEdit = d.edit;
-      _markdownMarks = {};
-      for (final linked in d.cards) {
-        if (!linked.passageLinked || !d.visible(linked.layer)) continue;
+class _MarkdownPassageMarks {
+  StudyDocument? _document;
+  int _edit = -1;
+  final _byCard = <String, Map<int, List<_MarkdownMark>>>{};
+
+  List<_MarkdownMark> forBlock(StudyDocument document, String cardId, int block) {
+    if (!identical(_document, document) || _edit != document.edit) {
+      _document = document;
+      _edit = document.edit;
+      _byCard.clear();
+      for (final linked in document.cards) {
+        if (!linked.passageLinked || !document.visible(linked.layer)) continue;
         for (final anchor in linked.sources) {
           final parts = anchor.id.split('-');
           if (parts.length != 4 ||
@@ -44,15 +47,17 @@ extension _StudyMarkdownEditing on StudyCanvasState {
           }
           final section = int.tryParse(parts[1]);
           if (section == null) continue;
-          (_markdownMarks[anchor.objectId] ??= {})
+          (_byCard[anchor.objectId] ??= {})
               .putIfAbsent(section - 1, () => [])
               .add((anchor: anchor, highlight: linked.passageNote));
         }
       }
     }
-    return _markdownMarks[card.id]?[block] ?? const [];
+    return _byCard[cardId]?[block] ?? const [];
   }
+}
 
+extension _StudyMarkdownEditing on StudyCanvasState {
   Widget _markdownPassage(StudyCard card, String body, {int block = -1}) {
     final content = CoursiveMarkdown(
       body,
@@ -72,7 +77,7 @@ extension _StudyMarkdownEditing on StudyCanvasState {
         _tool == StudyTool.select && !_pdfPinching && !_snapshotting;
     final marks = _snapshotting
         ? const <_MarkdownMark>[]
-        : _marksFor(card, block);
+        : _passageMarks.forBlock(document!, card.id, block);
     if (!selectable && marks.isEmpty) return content;
     return _SelectableMarkdownPassage(
       key: ValueKey('markdown/${card.id}/$block'),

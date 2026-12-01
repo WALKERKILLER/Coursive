@@ -26,6 +26,10 @@ flowchart LR
 | 路由、事件与序列化 | [Go 路由](../daemon/internal/server/server.go)、[Flutter 客户端](../app/lib/core/api.dart)、[Node 客户端](../agent/src/daemon.mjs) | 追踪客户端实际引用的请求、响应和事件分支。 |
 | 门禁 | [共享入口](../scripts/run-gates.mjs)和三端标准测试入口 | 仓库治理文件由 repo-seed 管理，产品契约回归须通过常规测试入口运行。 |
 
+从 `app/` 执行 `dart run tool/canvas_state_inventory.dart` 可列出 `StudyCanvasState` 每个显式字段的声明位置，以及本 Dart 库内引用它的文件。清单按分析器解析到的字段身份统计，包含赋值与自增。通过字段修改集合或控制器内容也算一次字段引用。[清单工具](../app/tool/canvas_state_inventory.dart)
+
+本轮梳理时，199 个字段中有 163 个被其他 part 引用。三个 Markdown 段落批注缓存字段只由阅读器使用，现由每个画布各自持有一个阅读器缓存对象，按文档身份与本地编辑次数刷新。迁出后共有 197 个字段，161 个被 23 个 part 引用。正文 `document`、视口尺寸 `_viewport`、工具选择 `_tool` 的引用分别分布在 22、14、13 个库内文件。[批注读取](../app/lib/features/study_canvas/study_markdown_reader.dart)
+
 ## 缺陷与批次
 
 | 项目 | 已观察的行为与偏差 | 验收证据 |
@@ -82,6 +86,7 @@ flowchart LR
 | D 字段、状态与三端往返 | [Go 源码清单](../daemon/cmd/coursive-contracts/main.go)按文件、行号和所属符号输出 2,098 个结构字段声明、675 个 map 键、121 个 HTTP 状态使用点、79 个事件发布位置、1 个反向代理和 2 个自定义 JSON 方法。包含内部类型及动态表达式。CI 核对 Flutter 核心分发的 8 种事件；分别改错发布端和订阅端，两次均报错。[共用 HTTP 夹具](../daemon/internal/server/testdata/canvas-library/http.json)扩为 12 次请求。运行真实 Go 处理器并用两个客户端重放；Dart 模型再次序列化后核对所有夹具卡片和手写字段，包括旋转、锚点、逐点压力与外链。Go 格式、vet、race（23 个包）、Node 检查及 176 项、Flutter 分析（400 项 info）及 468 项、7 项仓库门禁全部通过。 |
 | B 跨端草稿 | [两端 WebDAV 回归](../daemon/internal/datasync/datasync_test.go)仅传入或删除笔记本草稿，验证接收端资料变更通知与正文保真；删除轮次的下载数为零。[画布组件回归](../app/test/study_ghost_overlay_test.dart)修复前找不到待审项。现在打开的画布收到资料变更通知后重读提案和提交历史，纯上传仍保持原状。草稿到达和移除时，文档实例与序列化内容均保留，接受操作仍由用户触发。Go 格式、vet、全量 race（23 个包）、Node 检查及 176 项测试、Flutter 分析（400 项 info）及 469 项测试、7 项仓库门禁通过。 |
 | E 课次加载、错误与退出 | [课次路由回归](../app/test/canvas_start_test.dart)先复现请求挂起时缺返回键，以及退出时通知播放器监听者引发的界面异常。现在加载、失败和重试共用返回入口，迟到结果不会恢复已关闭页面。600×280 窗口中，长错误详情曾溢出 420 像素。共用空态与错误态现在支持滚动；[滚动列表回归](../app/test/states_test.dart)实际点击长列表底部的重试。Go 格式、vet、全量 race（23 个包）、Node 检查及 176 项、Flutter 测试 471 项、7 项仓库门禁通过。最终 Flutter 分析返回 0，399 项 info。 |
+| B 段落批注与状态测绘 | [阅读器回归](../app/test/study_markdown_reading_test.dart)的 16 项基线通过；缓存归入阅读器后，全量 Flutter 471 项通过。静态清单的最小库含同名遮蔽、普通读取、纯写、复合赋值、自增和集合引用，4 个字段的声明位置与引用文件均与预期一致。含未解析引用的负例返回失败。Go 格式、vet、全量 race（23 个包）、Node 检查及 176 项、Flutter 分析（399 项 info）、7 项仓库门禁通过。 |
 
 ## 交付顺序
 

@@ -148,9 +148,7 @@ class StudyCanvasState extends State<StudyCanvas>
   /// Dark paper: ink and paper are toned for the dark scheme.
   bool get _dark => Theme.of(context).brightness == Brightness.dark;
   StudyDocument? document;
-  StudyDocument? _markdownMarksDocument;
-  int _markdownMarksEdit = -1;
-  Map<String, Map<int, List<_MarkdownMark>>> _markdownMarks = {};
+  final _passageMarks = _MarkdownPassageMarks();
   Object? _loadError, _saveError;
   bool _resolvingConflict = false;
 
