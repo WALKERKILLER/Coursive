@@ -30,7 +30,7 @@ func TestUnifiedCanvasLegacyMetadataAndLocalViewport(t *testing.T) {
 			t.Fatal(err)
 		}
 		h.Root.Close()
-		if len(h.PackIDs) != 1 || h.PackIDs[0] != "os" {
+		if len(h.meta.PackIDs) != 1 || h.meta.PackIDs[0] != "os" {
 			t.Fatal(h)
 		}
 	}

@@ -191,7 +191,7 @@ func (l *Library) CreateDraft(ctx context.Context, canvas string, d CanvasDraft)
 		return CanvasDraft{}, err
 	}
 	defer h.Root.Close()
-	doc, err := readStudy(h.Root, h.Dir+"/study-canvas.json")
+	doc, err := h.document()
 	if err != nil {
 		return CanvasDraft{}, err
 	}

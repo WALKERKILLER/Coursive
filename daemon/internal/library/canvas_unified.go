@@ -20,7 +20,6 @@ type CanvasHandle struct {
 	Root        *os.Root
 	Dir         string
 	LectureID   string
-	PackIDs     []string
 	meta        Notebook
 }
 
@@ -116,7 +115,7 @@ func (l *Library) resolveCanvas(ctx context.Context, id string) (CanvasHandle, e
 			root.Close()
 			return h, ErrStudyInvalid
 		}
-		return CanvasHandle{CanonicalID: id, Kind: "lecture", Root: root, Dir: dir, LectureID: lecture, PackIDs: n.PackIDs, meta: n}, nil
+		return CanvasHandle{CanonicalID: id, Kind: "lecture", Root: root, Dir: dir, LectureID: lecture, meta: n}, nil
 	}
 	raw := strings.TrimPrefix(id, "nb:")
 	if !notebookID.MatchString(raw) {
@@ -131,7 +130,7 @@ func (l *Library) resolveCanvas(ctx context.Context, id string) (CanvasHandle, e
 		root.Close()
 		return h, err
 	}
-	return CanvasHandle{CanonicalID: "nb:" + raw, Kind: "notebook", Root: root, Dir: "notebooks/" + raw, PackIDs: n.PackIDs, meta: n}, nil
+	return CanvasHandle{CanonicalID: "nb:" + raw, Kind: "notebook", Root: root, Dir: "notebooks/" + raw, meta: n}, nil
 }
 
 // openCanvasLocked finishes an interrupted document/sidecar publication before
@@ -157,16 +156,15 @@ func (l *Library) CanvasDocument(ctx context.Context, id string, next *StudyDocu
 		return StudyDocument{}, err
 	}
 	defer h.Root.Close()
-	rel := h.Dir + "/study-canvas.json"
 	if next == nil {
-		return readStudy(h.Root, rel)
+		return h.document()
 	}
 	if h.Kind == "notebook" {
 		if err := l.validateCanvasProvenance(ctx, h, *next); err != nil {
 			return StudyDocument{}, err
 		}
 	}
-	old, err := readStudy(h.Root, rel)
+	old, err := h.document()
 	if err != nil {
 		return StudyDocument{}, err
 	}
@@ -261,7 +259,7 @@ func (l *Library) CanvasViewport(ctx context.Context, id string, next *CanvasVie
 	if err := readCanvasJSON(h.Root, rel, &v); !errors.Is(err, os.ErrNotExist) {
 		return v, err
 	}
-	d, err := readStudy(h.Root, h.Dir+"/study-canvas.json")
+	d, err := h.document()
 	if err != nil {
 		return v, err
 	}
@@ -293,101 +291,49 @@ type CanvasPatch struct {
 	LastOpenedAt *int64    `json:"last_opened_at"`
 }
 
-func (h CanvasHandle) summary() (CanvasSummary, error) {
-	n := h.meta
-	s := CanvasSummary{ID: h.CanonicalID, Kind: h.Kind, Title: n.Title, PackIDs: n.PackIDs, Pinned: n.Pinned, UpdatedAt: n.UpdatedAt, LastOpenedAt: n.LastOpenedAt}
-	rel := h.Dir + "/study-canvas.json"
-	st, err := h.Root.Lstat(rel)
+func (h CanvasHandle) updatedAt() (int64, error) {
+	st, err := h.Root.Lstat(h.Dir + "/study-canvas.json")
 	if errors.Is(err, os.ErrNotExist) && h.Kind == "notebook" {
 		st, err = h.Root.Lstat(h.Dir + "/notebook.json")
 	}
 	if err != nil {
-		return s, err
+		return 0, err
 	}
-	d, err := readStudy(h.Root, rel)
-	if err != nil {
-		return s, err
-	}
+	return max(h.meta.UpdatedAt, st.ModTime().Unix()), nil
+}
+
+func (h CanvasHandle) summary(d StudyDocument) (CanvasSummary, error) {
+	n := h.meta
+	s := CanvasSummary{ID: h.CanonicalID, Kind: h.Kind, Title: n.Title, PackIDs: n.PackIDs, Pinned: n.Pinned, LastOpenedAt: n.LastOpenedAt}
 	drafts, err := pendingDrafts(h)
 	if err != nil {
 		return s, err
 	}
 	s.PendingDrafts = len(drafts)
 	s.CardCount = len(d.Objects) + len(d.PluginObjects)
-	s.UpdatedAt = max(s.UpdatedAt, st.ModTime().Unix())
+	s.UpdatedAt, err = h.updatedAt()
 	return s, err
 }
 
 func (l *Library) ListCanvases(ctx context.Context, pack, q string, limit int) ([]CanvasSummary, error) {
 	l.studyMu.Lock()
 	defer l.studyMu.Unlock()
-	return l.listCanvases(ctx, pack, q, limit)
-}
-func (l *Library) listCanvases(ctx context.Context, pack, q string, limit int) ([]CanvasSummary, error) {
 	if limit < 0 {
 		return nil, ErrStudyInvalid
 	}
 	out := []CanvasSummary{}
-	add := func(id string) error {
-		h, err := l.openCanvasLocked(ctx, id)
-		if err != nil {
-			return err
-		}
-		defer h.Root.Close()
-		if pack != "" && !slices.Contains(h.PackIDs, pack) || !strings.Contains(strings.ToLower(h.meta.Title), strings.ToLower(q)) {
-			return nil
-		}
-		s, err := h.summary()
-		if errors.Is(err, os.ErrNotExist) && h.Kind == "lecture" {
+	err := l.walkCanvasDocumentsLocked(ctx, pack, q, func(h CanvasHandle, d StudyDocument) error {
+		summary, err := h.summary(d)
+		if unavailableCanvasEntry(err) {
 			return nil
 		}
 		if err == nil {
-			out = append(out, s)
+			out = append(out, summary)
 		}
 		return err
-	}
-	notes, err := l.Notebooks(pack)
+	})
 	if err != nil {
 		return nil, err
-	}
-	for _, n := range notes {
-		if err = add("nb:" + n.ID); err != nil && !unavailableCanvasEntry(err) {
-			return nil, err
-		}
-	}
-	root, err := os.OpenRoot(l.Root)
-	if err != nil {
-		return nil, err
-	}
-	defer root.Close()
-	courses, err := l.Store.Courses(ctx)
-	if err != nil {
-		return nil, err
-	}
-	for _, c := range courses {
-		lectures, err := l.Store.Lectures(ctx, c.ID)
-		if err != nil {
-			return nil, err
-		}
-		for _, lec := range lectures {
-			if lec.Dir == "" {
-				continue
-			}
-			if err := checkedStudyDir(root, lec.Dir, false); err != nil {
-				if errors.Is(err, os.ErrNotExist) {
-					continue
-				}
-				return nil, err
-			}
-			if _, err := root.Lstat(lec.Dir + "/study-canvas.json"); errors.Is(err, os.ErrNotExist) {
-				continue
-			} else if err != nil {
-				return nil, err
-			}
-			if err := add("lec:" + lec.ID); err != nil && !unavailableCanvasEntry(err) {
-				return nil, err
-			}
-		}
 	}
 	sort.Slice(out, func(i, j int) bool {
 		if out[i].Pinned != out[j].Pinned {
@@ -405,6 +351,77 @@ func (l *Library) listCanvases(ctx context.Context, pack, q string, limit int) (
 		out = out[:limit]
 	}
 	return out, nil
+}
+
+// The caller holds studyMu. A visit borrows the open root and a document read
+// after journal recovery. Directory and visitor I/O errors abort the scan.
+func (l *Library) walkCanvasDocumentsLocked(ctx context.Context, pack, q string, visit func(CanvasHandle, StudyDocument) error) error {
+	q = strings.ToLower(q)
+	add := func(id string) error {
+		h, err := l.openCanvasLocked(ctx, id)
+		if unavailableCanvasEntry(err) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		defer h.Root.Close()
+		if pack != "" && !slices.Contains(h.meta.PackIDs, pack) || !strings.Contains(strings.ToLower(h.meta.Title), q) {
+			return nil
+		}
+		d, err := h.document()
+		if unavailableCanvasEntry(err) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		return visit(h, d)
+	}
+	notes, err := l.Notebooks(pack)
+	if err != nil {
+		return err
+	}
+	for _, n := range notes {
+		if err = add("nb:" + n.ID); err != nil {
+			return err
+		}
+	}
+	root, err := os.OpenRoot(l.Root)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	courses, err := l.Store.Courses(ctx)
+	if err != nil {
+		return err
+	}
+	for _, c := range courses {
+		lectures, err := l.Store.Lectures(ctx, c.ID)
+		if err != nil {
+			return err
+		}
+		for _, lec := range lectures {
+			if lec.Dir == "" {
+				continue
+			}
+			if err := checkedStudyDir(root, lec.Dir, false); err != nil {
+				if errors.Is(err, os.ErrNotExist) {
+					continue
+				}
+				return err
+			}
+			if _, err := root.Lstat(lec.Dir + "/study-canvas.json"); errors.Is(err, os.ErrNotExist) {
+				continue
+			} else if err != nil {
+				return err
+			}
+			if err := add("lec:" + lec.ID); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 func (l *Library) PatchCanvas(ctx context.Context, id string, patch CanvasPatch) (CanvasSummary, error) {
@@ -449,7 +466,11 @@ func (l *Library) patchCanvas(ctx context.Context, h CanvasHandle, p CanvasPatch
 		rel = h.Dir + "/canvas-meta.json"
 	}
 	h.meta = n
-	s, err := h.summary()
+	doc, err := h.document()
+	if err != nil {
+		return CanvasSummary{}, err
+	}
+	s, err := h.summary(doc)
 	if err != nil {
 		return s, err
 	}
@@ -459,7 +480,7 @@ func (l *Library) patchCanvas(ctx context.Context, h CanvasHandle, p CanvasPatch
 	}
 	err = writeStudyBytes(h.Root, rel, b)
 	if err == nil {
-		l.refreshCanvasIndex(ctx, h, nil)
+		l.refreshCanvasIndex(ctx, h, doc)
 	}
 	return s, err
 }
@@ -480,7 +501,11 @@ func (l *Library) CreateCanvas(ctx context.Context, title string, packs []string
 			return CanvasSummary{}, err
 		}
 		defer h.Root.Close()
-		return h.summary()
+		doc, err := h.document()
+		if err != nil {
+			return CanvasSummary{}, err
+		}
+		return h.summary(doc)
 	}
 	return l.attachCanvasFiles(ctx, "lec:"+lecture, title, packs, files, "", "")
 }
@@ -503,7 +528,7 @@ func (l *Library) deleteCanvas(ctx context.Context, id string, onlyEmpty bool) e
 		if h.Kind != "notebook" || h.meta.Title != "未命名画布" {
 			return ErrStudyConflict
 		}
-		d, err := readStudy(h.Root, h.Dir+"/study-canvas.json")
+		d, err := h.document()
 		if err != nil {
 			return err
 		}
@@ -544,7 +569,7 @@ func (l *Library) canvasPackIDs(ctx context.Context, id string) ([]string, error
 		return nil, err
 	}
 	defer h.Root.Close()
-	return h.PackIDs, nil
+	return h.meta.PackIDs, nil
 }
 
 // Source paths are checked against the mounted packs, independently of the card's display text.
@@ -553,7 +578,7 @@ func (l *Library) canvasSourceCheck(ctx context.Context, h CanvasHandle) func(re
 	return func(rel, lecture string) error {
 		if lecture != "" {
 			lec, err := l.Store.Lecture(ctx, lecture)
-			if err != nil || !slices.Contains(h.PackIDs, lec.CourseID) {
+			if err != nil || !slices.Contains(h.meta.PackIDs, lec.CourseID) {
 				return ErrStudyInvalid
 			}
 		}
@@ -563,7 +588,7 @@ func (l *Library) canvasSourceCheck(ctx context.Context, h CanvasHandle) func(re
 		if !strings.HasPrefix(rel, h.Dir+"/study-assets/") {
 			if catalog == nil {
 				catalog = map[string]CatalogItem{}
-				items, err := l.packCatalog(ctx, h.PackIDs)
+				items, err := l.packCatalog(ctx, h.meta.PackIDs)
 				if err != nil {
 					return err
 				}

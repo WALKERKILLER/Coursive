@@ -368,7 +368,7 @@ func (l *Library) ImportCanvasMaterial(ctx context.Context, canvas, rel string) 
 		return StudyImport{}, e
 	}
 	defer h.Root.Close()
-	items, e := l.packCatalog(ctx, h.PackIDs)
+	items, e := l.packCatalog(ctx, h.meta.PackIDs)
 	if e != nil {
 		return StudyImport{}, e
 	}

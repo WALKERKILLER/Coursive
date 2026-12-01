@@ -155,3 +155,41 @@ func TestExternalCardRejectsForeignNoteAcrossProjections(t *testing.T) {
 		t.Fatalf("foreign fork: %v", err)
 	}
 }
+
+func TestChangingMountedPacksRefreshesIndexedNoteText(t *testing.T) {
+	l, _ := reviewFixture(t)
+	ctx := context.Background()
+	id, doc := memoryCanvas(t, l, "workspace", []string{"os"})
+	note, err := l.SaveNote(ctx, store.Note{LectureID: "one", Title: "Material", Body: "mountedbody"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc.Objects[0].Generation = "linked-note"
+	doc.Objects[0].DocumentID = note.ID
+	if _, err := l.CanvasDocument(ctx, id, &doc); err != nil {
+		t.Fatal(err)
+	}
+	check := func(want bool) {
+		t.Helper()
+		hits, err := l.UnifiedSearch(ctx, note.Body, id, "", 20)
+		if err != nil {
+			t.Fatal(err)
+		}
+		found := false
+		for _, hit := range hits {
+			if hit.CanvasID == id && hit.CardID == "a" {
+				found = true
+			}
+		}
+		if found != want {
+			t.Fatalf("card indexed = %v, want %v, hits: %+v", found, want, hits)
+		}
+	}
+	check(true)
+	for _, packs := range [][]string{{}, {"os"}} {
+		if _, err := l.PatchCanvas(ctx, id, CanvasPatch{PackIDs: &packs}); err != nil {
+			t.Fatal(err)
+		}
+		check(len(packs) > 0)
+	}
+}

@@ -198,7 +198,7 @@ func (l *Library) CanvasMemory(ctx context.Context, id string, next *StudyMemory
 		return empty, err
 	}
 	defer h.Root.Close()
-	d, err := readStudy(h.Root, h.Dir+"/study-canvas.json")
+	d, err := h.document()
 	if err != nil {
 		return empty, err
 	}
@@ -246,7 +246,7 @@ func (l *Library) CanvasMemory(ctx context.Context, id string, next *StudyMemory
 	if err = writeMemory(h, m); err != nil {
 		return empty, err
 	}
-	l.refreshCanvasIndex(ctx, h, &d)
+	l.refreshCanvasIndex(ctx, h, d)
 	return l.projectCanvasMemory(ctx, h, d, m)
 }
 

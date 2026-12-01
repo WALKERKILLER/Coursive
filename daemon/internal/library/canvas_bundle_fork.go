@@ -26,7 +26,7 @@ func (l *Library) captureBundleFork(ctx context.Context, out *bundleSnapshot, op
 		return err
 	}
 	defer h.Root.Close()
-	d, err := readStudy(h.Root, h.Dir+"/study-canvas.json")
+	d, err := h.document()
 	if err != nil {
 		return err
 	}

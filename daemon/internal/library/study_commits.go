@@ -98,7 +98,7 @@ func recoverCanvasTransaction(h CanvasHandle) error {
 	if tx.Commit.CanvasID != h.CanonicalID || !notebookID.MatchString(tx.Commit.ID) {
 		return ErrStudyInvalid
 	}
-	doc, err := readStudy(h.Root, h.Dir+"/study-canvas.json")
+	doc, err := h.document()
 	if err != nil {
 		return err
 	}
@@ -186,7 +186,7 @@ func (l *Library) publishCanvasTransaction(ctx context.Context, h CanvasHandle, 
 		return 0, errors.Join(saveErr, err)
 	}
 	if tx.Memory != nil {
-		l.refreshCanvasIndex(ctx, h, &saved)
+		l.refreshCanvasIndex(ctx, h, saved)
 	}
 	return saved.Revision, nil
 }
@@ -269,7 +269,7 @@ func (l *Library) ApplyDraft(ctx context.Context, canvas, id string, ids []strin
 	if err != nil {
 		return result, err
 	}
-	d, err := readStudy(h.Root, h.Dir+"/study-canvas.json")
+	d, err := h.document()
 	if err != nil {
 		return result, err
 	}
@@ -393,7 +393,7 @@ func (l *Library) ApplyDraft(ctx context.Context, canvas, id string, ids []strin
 	result.Revision, err = l.publishCanvasTransaction(ctx, h, d, canvasTransaction{Draft: &draft, Commit: c, Memory: memory})
 	// A committed document may still need sidecar recovery on an I/O failure.
 	if err != nil {
-		if current, e := readStudy(h.Root, h.Dir+"/study-canvas.json"); e != nil || current.Revision != d.Revision {
+		if current, e := h.document(); e != nil || current.Revision != d.Revision {
 			installed = true
 		}
 		return result, err
@@ -416,7 +416,7 @@ func (l *Library) RevertCommit(ctx context.Context, canvas, id string) (DraftRes
 	if err != nil {
 		return result, err
 	}
-	d, err := readStudy(h.Root, h.Dir+"/study-canvas.json")
+	d, err := h.document()
 	if err != nil {
 		return result, err
 	}

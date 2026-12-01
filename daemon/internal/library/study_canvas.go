@@ -255,12 +255,12 @@ func storedStudyBytes(d StudyDocument) ([]byte, error) {
 	}{d, d.deskDecisions})
 }
 
-func readStudy(root *os.Root, rel string) (StudyDocument, error) {
+func (h CanvasHandle) document() (StudyDocument, error) {
+	root, rel := h.Root, h.Dir+"/study-canvas.json"
 	st, e := root.Lstat(rel)
 	if os.IsNotExist(e) {
-		dir := path.Dir(rel)
-		if id, ok := strings.CutPrefix(dir, "notebooks/"); ok && notebookID.MatchString(id) {
-			return readSplitNotebook(root, dir)
+		if h.Kind == "notebook" {
+			return readSplitNotebook(root, h.Dir)
 		}
 		return emptyStudy(), nil
 	}
@@ -481,7 +481,7 @@ func (l *Library) SaveStudyCanvas(ctx context.Context, id string, d StudyDocumen
 
 func (l *Library) saveStudy(ctx context.Context, h CanvasHandle, d StudyDocument) (StudyDocument, error) {
 	r, dir, id := h.Root, h.Dir, h.LectureID
-	old, e := readStudy(r, dir+"/study-canvas.json")
+	old, e := h.document()
 	if e != nil {
 		return d, e
 	}
@@ -540,7 +540,7 @@ func (l *Library) saveStudy(ctx context.Context, h CanvasHandle, d StudyDocument
 	sum := sha256.Sum256(b)
 	d.BaseHash = hex.EncodeToString(sum[:])
 	if e == nil {
-		l.refreshCanvasIndex(ctx, h, &d)
+		l.refreshCanvasIndex(ctx, h, d)
 	}
 	return d, e
 }

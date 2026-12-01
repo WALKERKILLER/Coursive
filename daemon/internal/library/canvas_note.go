@@ -33,7 +33,7 @@ func (l *Library) cardNote(ctx context.Context, h CanvasHandle, o StudyObject) (
 	if o.Generation == "lesson-note" && n.LectureID == "" {
 		return store.Note{}, sql.ErrNoRows
 	}
-	if n.CourseID != "" && n.CourseID != h.meta.CourseID && !slices.Contains(h.PackIDs, n.CourseID) {
+	if n.CourseID != "" && n.CourseID != h.meta.CourseID && !slices.Contains(h.meta.PackIDs, n.CourseID) {
 		return store.Note{}, sql.ErrNoRows
 	}
 	return n, nil
@@ -61,7 +61,7 @@ func (l *Library) CanvasCardNote(ctx context.Context, canvas, card string, edit 
 		return store.Note{}, err
 	}
 	defer h.Root.Close()
-	d, err := readStudy(h.Root, h.Dir+"/study-canvas.json")
+	d, err := h.document()
 	if err != nil {
 		return store.Note{}, err
 	}

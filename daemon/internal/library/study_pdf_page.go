@@ -186,11 +186,12 @@ func (l *Library) CanvasPDFPage(ctx context.Context, id, source string, page int
 		return out, ErrStudyInvalid
 	}
 	l.studyMu.Lock()
-	root, canvasDir, e := l.canvasRoot(ctx, id)
+	h, e := l.resolveCanvas(ctx, id)
 	l.studyMu.Unlock()
 	if e != nil {
 		return out, e
 	}
+	root, canvasDir := h.Root, h.Dir
 	defer root.Close()
 	if !strings.HasPrefix(source, canvasDir+"/study-assets/") {
 		return out, ErrStudyInvalid
@@ -258,7 +259,7 @@ func (l *Library) CanvasPDFPage(ctx context.Context, id, source string, page int
 	}
 	var candidates []cachedPage
 	pinned := map[string]bool{out.File: true}
-	if doc, err := readStudy(root, canvasDir+"/study-canvas.json"); err == nil {
+	if doc, err := h.document(); err == nil {
 		for _, o := range doc.Objects {
 			pinned[o.Path] = true
 		}

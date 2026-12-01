@@ -123,7 +123,7 @@ func (l *Library) snapshotBundle(ctx context.Context, h CanvasHandle, withMedia 
 	if err := recoverCanvasTransaction(h); err != nil {
 		return out, err
 	}
-	doc, err := readStudy(h.Root, h.Dir+"/study-canvas.json")
+	doc, err := h.document()
 	if err != nil {
 		return out, err
 	}
@@ -361,7 +361,7 @@ func (l *Library) ImportCanvasBundle(ctx context.Context, r io.ReaderAt, size in
 	}
 	now := time.Now().Unix()
 	n := Notebook{ID: id, Title: manifest.Title, PackIDs: []string{}, SchemaVersion: 2, CreatedAt: now, UpdatedAt: now, LastOpenedAt: now}
-	h := CanvasHandle{CanonicalID: "nb:" + id, Kind: "notebook", Root: root, Dir: stage, PackIDs: n.PackIDs, meta: n}
+	h := CanvasHandle{CanonicalID: "nb:" + id, Kind: "notebook", Root: root, Dir: stage, meta: n}
 	rewrite := func(folder, field, s string) (string, error) {
 		if domainPath(field) && localAbsolute(s) {
 			return "", ErrStudyInvalid
@@ -533,6 +533,10 @@ func (l *Library) ImportCanvasBundle(ctx context.Context, r io.ReaderAt, size in
 		return out, err
 	}
 	h.Dir = final
-	l.refreshCanvasIndex(ctx, h, nil)
-	return h.summary()
+	doc, err := h.document()
+	if err != nil {
+		return out, err
+	}
+	l.refreshCanvasIndex(ctx, h, doc)
+	return h.summary(doc)
 }

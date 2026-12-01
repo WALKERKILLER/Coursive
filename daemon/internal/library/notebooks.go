@@ -115,7 +115,7 @@ func (l *Library) createNotebook(ctx context.Context, title string, packs, files
 	if err = r.Rename(stage, dir); err != nil {
 		return n, err
 	}
-	l.refreshCanvasIndex(ctx, CanvasHandle{CanonicalID: "nb:" + n.ID, Kind: "notebook", Root: r, Dir: dir, PackIDs: n.PackIDs, meta: n}, &d)
+	l.refreshCanvasIndex(ctx, CanvasHandle{CanonicalID: "nb:" + n.ID, Kind: "notebook", Root: r, Dir: dir, meta: n}, d)
 	return n, nil
 }
 

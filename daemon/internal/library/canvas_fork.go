@@ -41,7 +41,7 @@ func (l *Library) ForkCard(ctx context.Context, id string, q ForkRequest) (out F
 	}
 	defer dst.Root.Close()
 
-	doc, err := readStudy(dst.Root, dst.Dir+"/study-canvas.json")
+	doc, err := dst.document()
 	if err != nil {
 		return out, err
 	}
@@ -65,7 +65,7 @@ func (l *Library) ForkCard(ctx context.Context, id string, q ForkRequest) (out F
 	if current.Dir != dst.Dir {
 		return out, ErrStudyConflict
 	}
-	latest, err := readStudy(current.Root, current.Dir+"/study-canvas.json")
+	latest, err := current.document()
 	if err != nil {
 		return out, err
 	}
@@ -158,7 +158,7 @@ func (l *Library) prepareFork(ctx context.Context, src, dst CanvasHandle, doc St
 	if src.CanonicalID == dst.CanonicalID {
 		return out, ErrStudyInvalid
 	}
-	original, err := readStudy(src.Root, src.Dir+"/study-canvas.json")
+	original, err := src.document()
 	if err != nil {
 		return out, err
 	}

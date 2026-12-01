@@ -31,7 +31,7 @@ func (l *Library) CheckCanvasTrace(ctx context.Context, id string, t CanvasTrace
 	defer h.Root.Close()
 	t.CanvasID = h.CanonicalID
 	if t.ObjectID != "" {
-		doc, err := readStudy(h.Root, h.Dir+"/study-canvas.json")
+		doc, err := h.document()
 		if err != nil {
 			return t, err
 		}

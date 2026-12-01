@@ -211,3 +211,66 @@ func TestUnifiedParsedCoursewareAndNotes(t *testing.T) {
 		t.Fatal(hits, e)
 	}
 }
+
+func TestSearchRetainsReadableCardsWithDamagedMemory(t *testing.T) {
+	l, _ := reviewFixture(t)
+	ctx := context.Background()
+	id, doc := memoryCanvas(t, l, "first notebook", nil)
+	other, _ := memoryCanvas(t, l, "second notebook", nil)
+	if _, err := l.CanvasMemory(ctx, id, nil, "a", json.RawMessage(`{"summary":"verifiedmemory"}`)); err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(l.Root, "notebooks", strings.TrimPrefix(id, "nb:"), "study-memory.json")
+	original, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	damaged := []byte(`{"cards":{"a":{"summary":"unverifiedsummary"}},"schema_version":"bad"}`)
+	if err := os.WriteFile(file, damaged, 0600); err != nil {
+		t.Fatal(err)
+	}
+	checkHits := func(query string, want ...string) {
+		t.Helper()
+		hits, err := l.UnifiedSearch(ctx, query, "", "", 20)
+		if err != nil || len(hits) != len(want) {
+			t.Fatalf("%q: %+v, %v", query, hits, err)
+		}
+		found := map[string]bool{}
+		for _, hit := range hits {
+			if hit.Kind == "card" && hit.CardID == "a" {
+				found[hit.CanvasID] = true
+			}
+		}
+		for _, id := range want {
+			if !found[id] {
+				t.Fatalf("%q: missing %s in %+v", query, id, hits)
+			}
+		}
+	}
+	if _, err := l.Reindex(ctx); err != nil {
+		t.Fatal(err)
+	}
+	checkHits("trigram", id, other)
+	checkHits("unverifiedsummary")
+	checkHits("verifiedmemory")
+	doc.Objects[0].Text = "editedbody"
+	if _, err := l.CanvasDocument(ctx, id, &doc); err != nil {
+		t.Fatal(err)
+	}
+	checkHits("editedbody", id)
+	checkHits("trigram", other)
+	if _, err := l.CanvasMemory(ctx, id, nil, "", nil); err == nil {
+		t.Fatal("damaged memory was returned as valid")
+	}
+	if actual, err := os.ReadFile(file); err != nil || !bytes.Equal(actual, damaged) {
+		t.Fatalf("damaged memory changed: %q, %v", actual, err)
+	}
+	if err := os.WriteFile(file, original, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := l.Reindex(ctx); err != nil {
+		t.Fatal(err)
+	}
+	checkHits("verifiedmemory", id)
+	checkHits("editedbody", id)
+}

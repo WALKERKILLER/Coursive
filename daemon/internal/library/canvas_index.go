@@ -15,10 +15,20 @@ import (
 	"strings"
 )
 
-func (l *Library) canvasIndex(ctx context.Context, h CanvasHandle, d StudyDocument, m StudyMemory) (store.CanvasIndex, error) {
-	c := store.CanvasIndex{ID: h.CanonicalID, Kind: h.Kind, Title: h.meta.Title, LectureID: h.LectureID, Dir: h.Dir, Packs: h.meta.PackIDs, Pinned: h.meta.Pinned, UpdatedAt: h.meta.UpdatedAt, LastOpenedAt: h.meta.LastOpenedAt}
-	if st, err := h.Root.Stat(h.Dir + "/study-canvas.json"); err == nil {
-		c.UpdatedAt = max(c.UpdatedAt, st.ModTime().Unix())
+func (l *Library) canvasIndex(ctx context.Context, h CanvasHandle, d StudyDocument) (store.CanvasIndex, error) {
+	c := store.CanvasIndex{ID: h.CanonicalID, Kind: h.Kind, Title: h.meta.Title, LectureID: h.LectureID, Dir: h.Dir, Packs: h.meta.PackIDs, Pinned: h.meta.Pinned, LastOpenedAt: h.meta.LastOpenedAt}
+	updated, err := h.updatedAt()
+	if err != nil {
+		return c, err
+	}
+	c.UpdatedAt = updated
+	m, err := readMemory(h)
+	if err != nil {
+		if !unavailableCanvasEntry(err) {
+			return c, err
+		}
+		// Never index fields partially decoded from an invalid sidecar.
+		m = StudyMemory{}
 	}
 	add := func(id, kind, title, body string, origin *StudyOrigin) {
 		mem := m.Cards[id]
@@ -58,33 +68,12 @@ func (l *Library) canvasIndex(ctx context.Context, h CanvasHandle, d StudyDocume
 	return c, nil
 }
 
-func (l *Library) indexCanvas(ctx context.Context, h CanvasHandle, d StudyDocument, m StudyMemory) error {
-	index, err := l.canvasIndex(ctx, h, d, m)
-	if err != nil {
-		return err
-	}
-	err = l.Store.ReplaceCanvasIndexes(ctx, []store.CanvasIndex{index}, false)
-	if err != nil {
-		l.canvasIndexDirty = true
-	}
-	return err
-}
-
 // A failed cache update must not turn a successfully persisted stroke into a failed write.
 // Queries retry the complete index before serving results.
-func (l *Library) refreshCanvasIndex(ctx context.Context, h CanvasHandle, d *StudyDocument) {
-	var err error
-	if d == nil {
-		var doc StudyDocument
-		doc, err = readStudy(h.Root, h.Dir+"/study-canvas.json")
-		d = &doc
-	}
+func (l *Library) refreshCanvasIndex(ctx context.Context, h CanvasHandle, d StudyDocument) {
+	index, err := l.canvasIndex(ctx, h, d)
 	if err == nil {
-		var memory StudyMemory
-		memory, err = readMemory(h)
-		if err == nil {
-			err = l.indexCanvas(ctx, h, *d, memory)
-		}
+		err = l.Store.ReplaceCanvasIndexes(ctx, []store.CanvasIndex{index}, false)
 	}
 	if err != nil {
 		l.canvasIndexDirty = true
@@ -95,32 +84,16 @@ func (l *Library) refreshCanvasIndex(ctx context.Context, h CanvasHandle, d *Stu
 // Called with studyMu held so a concurrent save cannot be overwritten by an older scan.
 func (l *Library) rebuildCanvasIndex(ctx context.Context) (int, error) {
 	l.canvasIndexDirty = true
-	list, err := l.listCanvases(ctx, "", "", 0)
+	var indexes []store.CanvasIndex
+	err := l.walkCanvasDocumentsLocked(ctx, "", "", func(h CanvasHandle, d StudyDocument) error {
+		index, err := l.canvasIndex(ctx, h, d)
+		if err == nil {
+			indexes = append(indexes, index)
+		}
+		return err
+	})
 	if err != nil {
 		return 0, err
-	}
-	indexes := make([]store.CanvasIndex, 0, len(list))
-	for _, s := range list {
-		h, err := l.resolveCanvas(ctx, s.ID)
-		if err != nil {
-			return 0, err
-		}
-		d, err := readStudy(h.Root, h.Dir+"/study-canvas.json")
-		if err == nil {
-			var m StudyMemory
-			m, err = readMemory(h)
-			if err == nil {
-				var index store.CanvasIndex
-				index, err = l.canvasIndex(ctx, h, d, m)
-				if err == nil {
-					indexes = append(indexes, index)
-				}
-			}
-		}
-		h.Root.Close()
-		if err != nil {
-			return 0, err
-		}
 	}
 	if err = l.Store.ReplaceCanvasIndexes(ctx, indexes, true); err != nil {
 		return 0, err
@@ -155,7 +128,7 @@ func (l *Library) UnifiedSearch(ctx context.Context, q, canvas, pack string, lim
 			return nil, err
 		}
 		canvas = h.CanonicalID
-		packs = h.PackIDs
+		packs = h.meta.PackIDs
 		h.Root.Close()
 	}
 	l.studyMu.Unlock()

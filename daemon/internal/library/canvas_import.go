@@ -70,7 +70,8 @@ func (l *Library) attachCanvasFiles(ctx context.Context, canvas, title string, p
 		return empty, err
 	}
 	defer h.Root.Close()
-	effective := h.PackIDs
+	originalPacks := h.meta.PackIDs
+	effective := originalPacks
 	patch := CanvasPatch{}
 	if addPack != "" && !slices.Contains(effective, addPack) {
 		packs = append(slices.Clone(effective), addPack)
@@ -112,14 +113,15 @@ func (l *Library) attachCanvasFiles(ctx context.Context, canvas, title string, p
 		return empty, err
 	}
 	defer current.Root.Close()
-	if current.Dir != h.Dir || !slices.Equal(current.PackIDs, h.PackIDs) {
+	if current.Dir != h.Dir || !slices.Equal(current.meta.PackIDs, originalPacks) {
 		return empty, ErrStudyConflict
 	}
-	current.PackIDs = effective
+	current.meta.PackIDs = h.meta.PackIDs
+	current.meta.CourseID = h.meta.CourseID
 	now := time.Now().Unix()
 	patch.LastOpenedAt = &now
 	rel := current.Dir + "/study-canvas.json"
-	d, err := readStudy(current.Root, rel)
+	d, err := current.document()
 	if err != nil {
 		return empty, err
 	}
@@ -167,6 +169,7 @@ func (l *Library) attachCanvasFiles(ctx context.Context, canvas, title string, p
 	if err == nil {
 		return s, nil
 	}
+	l.canvasIndexDirty = true
 	var restore error
 	if before == nil {
 		restore = current.Root.Remove(rel)
