@@ -217,6 +217,23 @@ type CanvasViewport struct {
 	DockState    CanvasDockState `json:"dock_state"`
 }
 
+func (v CanvasViewport) valid() bool {
+	if !finite(v.Camera.X) || !finite(v.Camera.Y) || !finite(v.Camera.Z) || v.Camera.Z < 0.05 || v.Camera.Z > 8 || len(v.CollapsedIDs) > 2000 {
+		return false
+	}
+	for _, dock := range []*CanvasDockPlacement{v.DockState.Pen, v.DockState.Agent} {
+		if dock != nil && (!slices.Contains([]string{"left", "right", "top", "bottom"}, dock.Edge) || !finite(dock.Offset) || dock.Offset < 0 || dock.Offset > 1) {
+			return false
+		}
+	}
+	for _, key := range v.CollapsedIDs {
+		if !validStudyID(key) {
+			return false
+		}
+	}
+	return true
+}
+
 func (l *Library) CanvasViewport(ctx context.Context, id string, next *CanvasViewport) (CanvasViewport, error) {
 	l.studyMu.Lock()
 	defer l.studyMu.Unlock()
@@ -229,18 +246,8 @@ func (l *Library) CanvasViewport(ctx context.Context, id string, next *CanvasVie
 	rel := h.Dir + "/viewport.local.json"
 	if next != nil {
 		v = *next
-		if !finite(v.Camera.X) || !finite(v.Camera.Y) || !finite(v.Camera.Z) || v.Camera.Z < 0.05 || v.Camera.Z > 8 || len(v.CollapsedIDs) > 2000 {
+		if !v.valid() {
 			return v, ErrStudyInvalid
-		}
-		for _, dock := range []*CanvasDockPlacement{v.DockState.Pen, v.DockState.Agent} {
-			if dock != nil && (!slices.Contains([]string{"left", "right", "top", "bottom"}, dock.Edge) || !finite(dock.Offset) || dock.Offset < 0 || dock.Offset > 1) {
-				return v, ErrStudyInvalid
-			}
-		}
-		for _, key := range v.CollapsedIDs {
-			if !validStudyID(key) {
-				return v, ErrStudyInvalid
-			}
 		}
 		b, err := json.Marshal(v)
 		if err != nil {
@@ -256,7 +263,14 @@ func (l *Library) CanvasViewport(ctx context.Context, id string, next *CanvasVie
 		}
 		return v, writeStudyBytes(h.Root, rel, b)
 	}
-	if err := readCanvasJSON(h.Root, rel, &v); !errors.Is(err, os.ErrNotExist) {
+	err = readCanvasJSON(h.Root, rel, &v)
+	if err == nil && v.valid() {
+		return v, nil
+	}
+	// A damaged preference can use the shared view. File access errors stay visible.
+	var syntax *json.SyntaxError
+	var typ *json.UnmarshalTypeError
+	if err != nil && !errors.Is(err, os.ErrNotExist) && !errors.As(err, &syntax) && !errors.As(err, &typ) {
 		return v, err
 	}
 	d, err := h.document()

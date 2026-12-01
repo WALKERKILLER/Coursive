@@ -80,6 +80,53 @@ func TestUnifiedCanvasLegacyMetadataAndLocalViewport(t *testing.T) {
 	}
 }
 
+func TestDamagedViewportFallsBackWithoutRewritingNotebook(t *testing.T) {
+	l, _ := reviewFixture(t)
+	ctx := context.Background()
+	n, err := l.CreateNotebook(ctx, "local view", "os")
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, err := l.CanvasDocument(ctx, n.ID, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.Camera = StudyCamera{X: 31, Y: -17, Z: 1.25}
+	if _, err = l.CanvasDocument(ctx, n.ID, &d); err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(l.Root, "notebooks", n.ID)
+	docPath := filepath.Join(dir, "study-canvas.json")
+	viewPath := filepath.Join(dir, "viewport.local.json")
+	before, err := os.ReadFile(docPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, raw := range []string{"", `{"camera":`, `null`, `[]`, `{"camera":{"x":"bad","z":1}}`, `{"camera":{"z":9}}`, `{"camera":{"z":1},"dock_state":{"agent":{"edge":"invalid"}}}`} {
+		if err := os.WriteFile(viewPath, []byte(raw), 0600); err != nil {
+			t.Fatal(err)
+		}
+		view, err := l.CanvasViewport(ctx, n.ID, nil)
+		if err != nil || view.Camera != d.Camera {
+			t.Errorf("viewport %q: got %v, %v", raw, view, err)
+		}
+		after, err := os.ReadFile(viewPath)
+		if err != nil || string(after) != raw {
+			t.Fatal("viewport changed on read", err)
+		}
+	}
+	if err := os.WriteFile(viewPath, bytes.Repeat([]byte{' '}, (128<<10)+1), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := l.CanvasViewport(ctx, n.ID, nil); !errors.Is(err, ErrStudyLimit) {
+		t.Fatalf("oversized viewport: %v", err)
+	}
+	after, err := os.ReadFile(docPath)
+	if err != nil || !bytes.Equal(before, after) {
+		t.Fatal("shared document changed on read", err)
+	}
+}
+
 func TestUnifiedCanvasTwoPacksAndConversation(t *testing.T) {
 	l, _ := reviewFixture(t)
 	ctx := context.Background()
