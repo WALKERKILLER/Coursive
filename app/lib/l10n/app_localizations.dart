@@ -11766,7 +11766,7 @@ abstract class AppLocalizations {
   /// No description provided for @studyCardAsk.
   ///
   /// In zh, this message translates to:
-  /// **'加入对话，或拖进输入框'**
+  /// **'就这张卡提问'**
   String get studyCardAsk;
 
   /// No description provided for @studyCardMore.

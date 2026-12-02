@@ -112,7 +112,7 @@ extension _StudyStage on StudyCanvasState {
   }) async {
     final d = document;
     if (d == null) return;
-    final inline = passageAnchor != null || selectionBounds != null;
+    final inline = beside != null || selectionBounds != null;
     final layer = beside?.layer ?? d.activeLayer;
     final edit = d.edit;
     if (inline && (!d.editable(layer) || d.cards.length >= 2000)) {
@@ -145,19 +145,21 @@ extension _StudyStage on StudyCanvasState {
     final List<StudyAnchor> anchors;
     if (passageAnchor != null) {
       anchors = [passageAnchor];
-    } else if (selectionBounds != null) {
+    } else if (inline) {
       final sources = snapshot == null
           ? await _selectionSources(query)
           : (snapshot.selection['sources'] as List).whereType<Map>().map(StudyAnchor.fromJson);
       // Plugin and grouping objects need not supply a persistable source anchor.
       const supported = {'pdf', 'text', 'image', 'video', 'ink', 'note', 'explanation', 'knowledge', 'practice'};
       anchors = sources.where((source) => supported.contains(source.kind)).toList();
-      if (!mounted || !identical(document, d) || d.edit != edit || _selectionBounds != selectionBounds) {
+      if (!mounted || !identical(document, d) || d.edit != edit ||
+          (selectionBounds != null && _selectionBounds != selectionBounds) ||
+          (beside != null && !d.cards.contains(beside))) {
         throw FormatException(l10n.studySelectionChanged);
       }
       if (anchors.isEmpty) throw FormatException(l10n.studySelectionNeedsSource);
       final ink = anchors.where((anchor) => anchor.kind == 'ink').firstOrNull;
-      if (ink != null) {
+      if (ink != null && selectionBounds != null) {
         final bounds = d.linkedInkBounds(ink.strokeIds);
         final crop = bounds?.intersect(selectionBounds);
         anchors.remove(ink);
@@ -182,7 +184,7 @@ extension _StudyStage on StudyCanvasState {
         generation: 'markdown-aside',
         sources: anchors,
         rect: _placeNear(beside?.visualBounds ?? selectionBounds, const Size(440, 440)),
-        title: '${l10n.studyHandoutAside} · ${(passageAnchor?.quote ?? send ?? '').characters.take(40)}',
+        title: '${l10n.studyHandoutAside} · ${(passageAnchor?.quote ?? beside?.title ?? send ?? '').characters.take(40)}',
         conversationId: studyId(),
       );
       d.checkpoint();
@@ -374,7 +376,8 @@ extension _StudyStage on StudyCanvasState {
     final quoted = excerpts.isEmpty
         ? ''
         : '\n\n讲义来源摘录\n${excerpts.join('\n\n')}';
-    return _startConversation(
+    return _selectionJob(() => _startConversation(
+      beside: card,
       sourceQuery: {
         'revision': d.revision,
         'objects': [card.id],
@@ -383,7 +386,7 @@ extension _StudyStage on StudyCanvasState {
       send: review
           ? '${l10n.studyHandoutReviewPrompt}\n\n题目\n$question\n\n我的作答\n$answer$quoted'
           : null,
-    );
+    ));
   }
 
   /// A free place beside [source] (right, below, then left), clear of cards

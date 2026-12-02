@@ -2611,8 +2611,8 @@ class StudyCanvasState extends State<StudyCanvas>
           _update(() { _editingPassage = c.id; _passageEditCheckpoint = null; });
         }),
       if (compactHeader && c.type != 'conversation')
-        (c.passageNote ? l10n.studyThreadNew : l10n.studyCardAsk, Icons.add_comment_outlined,
-            () => _chooseConversation(c, newConversation: c.passageNote)),
+        (l10n.studyCardAsk, Icons.add_comment_outlined,
+            () => _askAboutCard(c)),
       if (compactHeader && c.type == 'lecture')
         (l10n.studyShelfFromVideo, Icons.subtitles_outlined, () => _toggleShelf(_ShelfTab.transcript)),
       if (d.editable(c.layer)) (l10n.commonRename, Icons.drive_file_rename_outline, () => _renameCard(c)),
@@ -2844,14 +2844,9 @@ class StudyCanvasState extends State<StudyCanvas>
                               ),
                             ),
                             child: action(
-                              c.passageNote
-                                  ? l10n.studyThreadNew
-                                  : l10n.studyCardAsk,
+                              l10n.studyCardAsk,
                               Icons.add_comment_outlined,
-                              () => _chooseConversation(
-                                c,
-                                newConversation: c.passageNote,
-                              ),
+                              () => _askAboutCard(c),
                             ),
                           ),
                         if (more.isNotEmpty)

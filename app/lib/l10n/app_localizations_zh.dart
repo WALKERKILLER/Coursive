@@ -6758,7 +6758,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get studyCardDelete => '删除模块';
 
   @override
-  String get studyCardAsk => '加入对话，或拖进输入框';
+  String get studyCardAsk => '就这张卡提问';
 
   @override
   String get studyCardMore => '更多';

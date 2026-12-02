@@ -4176,7 +4176,7 @@
   "studyCardFoldColumn": "收起整列",
   "studyCardEditKnowledge": "编辑知识卡片",
   "studyCardDelete": "删除模块",
-  "studyCardAsk": "加入对话，或拖进输入框",
+  "studyCardAsk": "就这张卡提问",
   "studyCardMore": "更多",
   "studyCardPdfPage": "{title} · 第 {page}/{count} 页",
   "@studyCardPdfPage": {

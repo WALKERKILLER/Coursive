@@ -207,3 +207,5 @@ Flutter 全量 512 项通过，替换了原先针对独立审核面板的用例�
 自动沉淀和课程学习均开启时，宿主可以从学生已经完成的一轮对话中摘取学习问题，向对应画布投递待审草稿。定期恢复只遍历最近一周的课程文件，对照 Pi 文件头和当前分支核验会话。每次最多读取 20 个近期课程会话、每个会话最近 6 个符合条件的问题。旧笔记本的 `course_id` 沿用现有兼容适配。目标多义时跳过，选中的目标在投递前保存。关闭开关、恢复中断、接受后编辑、拒绝后重试以及六个请求并发均已用合成资料验证。[投递决策](decisions/0048-course-review-draft-delivery.md)、[宿主回归](../agent/src/course-review.test.mjs)与[原始 HTTP 回归](../daemon/internal/server/course_review_test.go)
 
 Go 格式与 vet 通过，23 个有测试的包通过竞态检查。Agent 检查及 191 项测试、Flutter 全量 512 项测试、7 项仓库门禁和 Review Lab 的 30 项断言通过。Flutter 分析余 408 项 info。
+
+点卡片顶栏的「就这张卡提问」会在旁边放置可移动的旁问便签。核对讲义自测会带上学生此刻的原回答、题目和已核实的摘文。两种入口均保留 Daemon 返回的来源定位，重开时按会话 ID 读取原问题。相关 Flutter 专项 43 项、全量 512 项通过。[注释顶栏](../app/test/study_markdown_reading_test.dart)与[讲义自测](../app/test/study_quick_question_test.dart)

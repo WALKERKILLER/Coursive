@@ -62,6 +62,12 @@ class _AsideApi extends fixture.FixtureApi {
     if ((query['objects'] as List?)?.contains('md') == true) {
       (result['sources'] as List).single['anchor'] = {'object_id': 'md'};
     }
+    if ((query['objects'] as List?)?.contains('annotation') == true) {
+      (result['sources'] as List).single['anchor'] = {
+        'id': 'object-annotation', 'kind': 'text', 'object_id': 'annotation',
+        'workspace_id': 'fixture', 'fingerprint': 'original-note',
+      };
+    }
     return result;
   }
 
@@ -544,7 +550,7 @@ void main() {
   });
 
   testWidgets(
-    'annotation header opens a fresh AI conversation without sending',
+    'annotation header opens an unsent aside bound to the annotation',
     (t) async {
       final handout = imported();
       final firstWord = handout.text.indexOf('process');
@@ -572,20 +578,23 @@ void main() {
       final frame = find.byKey(const ValueKey('study-card/annotation'));
       Finder inCard(Finder matching) =>
           find.descendant(of: frame, matching: matching);
-      for (final label in ['返回原文', '编辑注释', '新对话', '更多']) {
+      for (final label in ['返回原文', '编辑注释', l10n.studyCardAsk, '更多']) {
         expect(inCard(find.byTooltip(label)), findsOneWidget);
       }
       expect(inCard(find.byIcon(Icons.notes_rounded)), findsNothing);
       expect(inCard(find.byIcon(Icons.drag_indicator_rounded)), findsNothing);
 
       final d = key.currentState!.document!;
-      for (var i = 0; i < 2; i++) {
-        await t.tap(inCard(find.byTooltip('新对话')));
-        await t.pumpAndSettle();
-      }
-      expect(d.cards.where((c) => c.type == 'conversation'), isEmpty);
-      expect(api.conversations.keys, hasLength(2));
-      expect(api.conversations.keys, everyElement(startsWith('sidebar-')));
+      await t.tap(inCard(find.byTooltip(l10n.studyCardAsk)));
+      await t.pumpAndSettle();
+      final aside = d.cards.singleWhere((c) => c.passageAside);
+      expect(aside.sources.single.objectId, 'annotation');
+      expect(aside.sources.single.fingerprint, 'original-note');
+      expect(api.conversations.keys, [aside.conversationId]);
+      expect(find.byKey(const ValueKey('study-ai-close')), findsNothing);
+      await key.currentState!.flush();
+      final saved = StudyDocument.fromJson(api.doc).cards.singleWhere((c) => c.passageAside);
+      expect(saved.sources.single.json(), aside.sources.single.json());
       expect(api.request, isNull);
       await close(t);
     },

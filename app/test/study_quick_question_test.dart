@@ -311,6 +311,13 @@ void main() {
       expect(api.request?['question'], contains('不同进程在不同时间片运行'));
       expect(api.request?['question'], contains('Content 0'));
       expect(api.selection?['objects'], [card.id]);
+      final aside = key.currentState!.document!.cards.singleWhere((c) => c.passageAside);
+      expect(aside.sources.single.objectId, card.id);
+      await key.currentState!.flush();
+      final saved = StudyDocument.fromJson(api.doc).cards.singleWhere((c) => c.passageAside);
+      final turn = (api.conversations[saved.conversationId]!['turns'] as List).single;
+      expect(turn['question'], contains('为什么单核也能并发'));
+      expect(turn['question'], contains('不同进程在不同时间片运行'));
       expect(card.responses['1'], '不同进程在不同时间片运行');
       await t.pumpWidget(const SizedBox());
       await t.pump(const Duration(seconds: 2));

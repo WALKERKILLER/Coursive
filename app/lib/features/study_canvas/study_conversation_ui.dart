@@ -77,19 +77,15 @@ extension _StudyModules on StudyCanvasState {
     _composerFocus.requestFocus();
   }
 
-  /// Bind the card to the current conversation or a new one.
-  Future<void> _chooseConversation(
-    StudyCard source, {
-    bool newConversation = false,
-  }) async {
+  Future<void> _askAboutCard(StudyCard source) => _selectionJob(() async {
     _selection
       ..clear()
       ..add(source.id);
     _detail.clear();
     _regionSelection = null;
     _selectionPolygon = [];
-    await _openConversation(newConversation: newConversation);
-  }
+    await _startConversation(beside: source, sourceQuery: _selectedQuery());
+  });
 
   Future<void> _courseMaterials() async {
     final course = widget.ctl.lecture?.courseId;
