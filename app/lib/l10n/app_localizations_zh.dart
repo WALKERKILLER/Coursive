@@ -8186,6 +8186,9 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get canvasDraftReceiptMissing => '尚未收到草稿回执，请查看画布上的待审草稿。';
+
+  @override
   String get canvasWritesNeedReview => '画布修改需确认';
 
   @override

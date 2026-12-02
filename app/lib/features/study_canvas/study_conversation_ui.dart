@@ -884,6 +884,7 @@ class _ConversationBodyState extends State<_ConversationBody> {
       await save();
       await poll(turn);
     } catch (e) {
+      runId = null;
       turn['state'] = 'error';
       turn['error'] = '$e';
       if (mounted)
@@ -988,7 +989,7 @@ class _ConversationBodyState extends State<_ConversationBody> {
       setState(() => data!['allow_images'] = images);
       if (images) await captureBound();
     }
-    await start(question: l10n.outlineAsk, task: 'propose_outline');
+    await start(question: l10n.outlineAsk, task: 'propose_draft');
   }
 
   Future<void> stop() async {
@@ -1008,6 +1009,10 @@ class _ConversationBodyState extends State<_ConversationBody> {
       if (!mounted) return;
       setState(() => live = out as Map);
       if (out['state'] == 'done') {
+        if (turn['task'] == 'propose_draft' && (out['draft_id'] is! String || (out['draft_id'] as String).isEmpty)) {
+          throw FormatException(l10n.canvasDraftReceiptMissing);
+        }
+        if (out['draft_id'] is String) unawaited(owner._draftReview.refresh());
         turn['answer'] = out['answer'];
         turn['context_key'] = out['context_key'];
         turn['state'] = 'done';
@@ -1039,6 +1044,7 @@ class _ConversationBodyState extends State<_ConversationBody> {
         pollTimer = Timer(const Duration(milliseconds: 700), () => poll(turn));
       }
     } catch (e) {
+      runId = null;
       turn['state'] = 'error';
       turn['error'] = '$e';
       if (mounted) setState(() => busy = false);

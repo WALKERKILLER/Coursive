@@ -8,8 +8,6 @@ export const MEMORY_CANVAS_TOOLS = [
     parameters:Type.Object({level:Type.Union(['brief','clusters','card'].map(k=>Type.Literal(k))), card_id:Type.Optional(id), offset:Type.Optional(Type.Integer({minimum:0,maximum:2000}))},{additionalProperties:false})},
   {name:'unified_search',description:'检索本次画布或已授权资料包，结果是导航线索。',
     parameters:Type.Object({query:short},{additionalProperties:false})},
-  {name:'update_card_memory',description:'为本轮已读卡片保存简短归纳或待解问题。',
-    parameters:Type.Object({card_id:id,summary:Type.Optional(Type.String({maxLength:4000})),open_questions:Type.Optional(Type.Array(short,{maxItems:16}))},{additionalProperties:false})},
 ];
 
 export async function executeMemoryTool(name, args, {call, canvas, scope, wholeCanvas, course}) {
@@ -39,15 +37,6 @@ export async function executeMemoryTool(name, args, {call, canvas, scope, wholeC
     if(typeof args.query!=='string'||!args.query.trim()||args.query.length>500)throw Error('检索词无效');
     const hits=await call('GET','/api/unified-search?'+new URLSearchParams({q:args.query,canvas_id:canvas,limit:'40'}));
     return {hits:hits.filter(h=>h.tier===1?(wholeCanvas||allowed.has(h.card_id)):course&&(h.tier===2||h.tier===3)).slice(0,12)};
-  }
-  if(name==='update_card_memory'){
-    if(![...scope.seen].some(id=>scope.sources.get(id)?.anchor?.object_id===args.card_id))throw Error('仅可更新本轮已读取卡片的记忆');
-    const patch={};
-    if(typeof args.summary==='string' && args.summary.length<=4000)patch.summary=args.summary;
-    if(Array.isArray(args.open_questions)&&args.open_questions.length<=16&&args.open_questions.every(q=>typeof q==='string'&&q.length<=500))patch.open_questions=args.open_questions;
-    if(!Object.keys(patch).length)throw Error('卡片记忆无效');
-    await call('PATCH',base+'/memory/cards/'+encodeURIComponent(args.card_id),patch);
-    return {card_id:args.card_id,updated:true};
   }
   throw Error('未知的画布工具');
 }

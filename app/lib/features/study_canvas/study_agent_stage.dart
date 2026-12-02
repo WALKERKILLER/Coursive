@@ -980,7 +980,7 @@ class _StageViewState extends State<_StageView>
     final sources = ((raw['result'] as Map?)?['sources'] as List?) ?? const [];
     final evidence = studyTurnEvidence(raw);
     final conversation = widget.thread?.conversationId ?? '';
-    final pin = raw['state'] == 'done'
+    final pin = raw['state'] == 'done' && raw['task'] != 'propose_draft'
         ? _PinButton(
             key: ValueKey('study-pin-answer-${raw['id']}'),
             pinned: owner._pinnedCard(raw, conversation, widget.turns),

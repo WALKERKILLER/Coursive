@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../lib/features/study_canvas/study_document.dart';
+import 'package:coursive/l10n/l10n.dart';
 import 'study_canvas_ui_test.dart' as fixture;
 import 'study_selection_tools_test.dart' show settleAsync;
 
@@ -18,6 +19,16 @@ class SelectionApi extends fixture.FixtureApi {
   final metadata = <Map>[];
   bool failUpload = false;
   Map<String, dynamic>? answerResult;
+  @override
+  Future<dynamic> listCanvasDrafts(String id) async {
+    if (request?['task'] != 'propose_draft' || answerResult?['draft_id'] == null) return [];
+    return [{
+      'draft_id':answerResult!['draft_id'], 'title':'Review', 'author':{'label':'Resident'},
+      'operations':[{'op':'add','op_id':'review','status':'pending','card':{
+        'id':'suggested', 'type':'text','layer':'main','title':'Review','x':100,'y':160,'w':240,'h':180,
+      }}],
+    }];
+  }
   @override
   Future<dynamic> canvasRun(String id) async =>
       answerResult ?? await super.canvasRun(id);
@@ -168,34 +179,47 @@ StudyDocument document() => StudyDocument()
   ];
 
 void main() {
-  testWidgets(
-    'selected material becomes a resumable handout with an independent review',
-    (t) async {
-      final api = SelectionApi(document().json())
-        ..answerResult = {
-          'state': 'done',
-          'answer': '# 进程调度\n\n## 概念\n核心是轮流运行。\n\n## 自测\n为什么单核也能并发？\n\n## 下一步\n尝试举出一个例子。',
-          'sources': [
-            {
-              'id': 'source-p0',
-              'workspace_id': 'fixture',
-              'kind': 'text',
-              'object_id': 'p0',
-              'start': 0,
-              'end': 9,
-              'quote': 'Content 0',
-            },
-          ],
-          'trace': [],
-        };
+  for (final action in [l10n.studyQuickHandout, l10n.outlineQuick]) {
+    testWidgets('$action submits a draft from the selected sources without opening another panel', (t) async {
+      final api = SelectionApi(document().json())..answerResult = {'state':'done','draft_id':'d','answer':'Prepared'};
       final key = await fixture.open(t, api);
       await enclose(t, const Rect.fromLTRB(180, 200, 402, 436));
       await t.tap(find.byKey(const ValueKey('study-quick-create')));
       await t.pumpAndSettle();
-      await t.tap(find.text('生成讲义'));
+      await t.tap(find.text(action));
       await t.pumpAndSettle();
       expect(api.request?['question'], contains('Explain this page'));
+      expect(api.request?['task'], 'propose_draft');
+      expect(api.request?['selection']['objects'], ['p0']);
       expect(api.uploads, isEmpty);
+      final cards = key.currentState!.document!.cards;
+      expect(cards.where((c) => c.type != 'conversation').map((c) => c.id), ['p0','p1','p2']);
+      expect(cards.last.passageAside, isTrue);
+      expect(find.byKey(const ValueKey('outline-title')), findsNothing);
+      expect(find.text('留在画布'), findsNothing);
+      expect(find.byKey(const ValueKey('ghost-review')), findsOneWidget);
+      await t.pumpWidget(const SizedBox());
+      await t.pumpAndSettle();
+    });
+  }
+
+  testWidgets(
+    'a handout saved by a previous version can still be pinned, answered and reviewed',
+    (t) async {
+      final api = SelectionApi(document().json());
+      api.conversations['sidebar-saved'] = {
+        'id':'sidebar-saved', 'revision':1, 'version':2, 'draft':'',
+        'query':{'objects':['p0'], 'selection':{}, 'include_video':false},
+        'turns':[{
+          'id':'old-turn', 'state':'done', 'question':l10n.studyHandoutPrompt,
+          'answer':'# 进程调度\n\n## 概念\n核心是轮流运行。\n\n## 自测\n为什么单核也能并发？\n\n## 下一步\n尝试举出一个例子。',
+          'result':{'sources':[{'id':'source-p0','workspace_id':'fixture','kind':'text','object_id':'p0',
+            'start':0,'end':9,'quote':'Content 0'}]},
+        }],
+      };
+      final key = await fixture.open(t, api);
+      await t.tap(find.byKey(const ValueKey('study-ai-tab')));
+      await t.pumpAndSettle();
       await t.tap(find.text('留在画布'));
       await t.pumpAndSettle();
       final card = key.currentState!.document!.cards.singleWhere(

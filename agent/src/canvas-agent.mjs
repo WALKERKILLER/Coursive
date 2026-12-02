@@ -226,6 +226,7 @@ export function assembleOutline(raw,scope,{lecture_id="",conversation_id="",turn
 
 const PUBLIC_ERROR="模型请求失败，请检查模型服务与网络后重试";
 class CanvasModelFailure extends Error {}
+class CanvasDraftDeliveryError extends Error {}
 // Never return raw SDK errors: provider payloads may contain credentials.
 export function canvasModelError(error) {
  const status=Number(error?.status??error?.statusCode);
@@ -391,8 +392,8 @@ export class CanvasRunner {
    const outline=request.task==="propose_outline";
    const canvas=request.canvas_id??'lec:'+request.lecture_id;
    const proposal=!!job.resident||requestsCanvasDraft(request);
-   const memoryTools=job.resident?MEMORY_CANVAS_TOOLS.filter(t=>t.name!=="update_card_memory"):MEMORY_CANVAS_TOOLS;
-   const tools=[...(proposal?[PROPOSE_DRAFT]:[]),...CANVAS_TOOLS,...(course&&!outline?COURSE_TOOLS:[]),...(!outline?memoryTools:[])];
+   const wholeCanvas = !!course || (proposal && !request.selection.objects?.length && !context.sources.length);
+   const tools=[...(proposal?[PROPOSE_DRAFT]:[]),...CANVAS_TOOLS,...(course&&!outline?COURSE_TOOLS:[]),...(!outline?MEMORY_CANVAS_TOOLS:[])];
    const shareTrace=async (name,args,state)=>{
     const source=scope.sources.get(args?.source_id);
     const object=source?.anchor?.object_id??(scope.objects.has(args?.card_id)?args.card_id:undefined);
@@ -402,7 +403,7 @@ export class CanvasRunner {
    const history=job.resident?job.resident.history(view.context_key):outline?[]:conversationMessages(priorTurns,view.context_key,{course:!!course});
    const instructions=job.resident?SYSTEM+"\n只有用户要求在画布上生成或修改内容时才提交待确认草稿。普通提问仅在对话中回答。":outline?OUTLINE_SYSTEM:SYSTEM;
    const messages=[...history,{role:"user",timestamp:Date.now(),content:[{type:"text",text:request.question},...snapshotContent]}];
-   let calls=0,quoteRepairs=0;
+   let calls=0,quoteRepairs=0,draftReminder=false;
    for(let round=0;round<12;round++){
     signal.throwIfAborted();
     let res;
@@ -418,6 +419,13 @@ export class CanvasRunner {
      view.answer=draft.answer;view.evidence=draft.evidence;view.outline_proposal=draft.proposal;view.suggestions=[];
      view.sources=context.sources.filter(s=>scope.seen.has(s.id)).map(s=>({...s.anchor,label:s.label}));
      view.operations=[];view.state="done";return;
+    }
+    if (!toolCalls.length && request.task === 'propose_draft' && !view.draft_id) {
+     if (draftReminder) throw new Error('画布草稿尚未提交，无法确认生成结果');
+     draftReminder = true;
+     messages.push({role:'user', timestamp:Date.now(), content:[{type:'text',
+       text:'当前没有待确认草稿。请用 propose_draft 提交可审核的卡片，来源只引用本轮已读证据。'}]});
+     continue;
     }
     if(!toolCalls.length){
      const raw=res.content.filter(c=>c.type==="text").map(c=>c.text).join("");
@@ -448,14 +456,25 @@ export class CanvasRunner {
       if(t.name==='propose_draft'){
        if(view.draft_id)throw new Error('本轮已提交草稿');
        const payload=hostCanvasDraft(t.arguments,{scope,author:{id:'c',kind:'builtin',label:'内置·小 C'},revision:context.revision,checkQuotes:invalidQuotations});
-       const draft=await cancellable(this.call('POST','/api/canvases/'+encodeURIComponent(canvas)+'/drafts',payload),signal);
+       let draft;
+       try {
+        draft = await cancellable(this.call('POST','/api/canvases/'+encodeURIComponent(canvas)+'/drafts',payload),signal);
+       } catch (error) {
+        signal.throwIfAborted();
+        if (error.status >= 400 && error.status < 500) throw error;
+        throw new CanvasDraftDeliveryError('画布草稿回执未收到，请查看待审列表');
+       }
+       if (typeof draft?.draft_id !== 'string' || !draft.draft_id || draft.status !== 'pending' ||
+           draft.canvas_id && draft.canvas_id !== canvas) {
+        throw new CanvasDraftDeliveryError('画布草稿回执无效，请查看待审列表');
+       }
        view.draft_id=draft.draft_id;
        result={content:[{type:'text',text:JSON.stringify({draft_id:draft.draft_id,status:draft.status})}]};
       }else if(MEMORY_CANVAS_TOOLS.some(def=>def.name===t.name)){
-       const value=await executeMemoryTool(t.name,t.arguments,{call:(...args)=>cancellable(this.call(...args),signal),canvas,scope,wholeCanvas:!!course||(job.resident?request.selection.objects.length===0&&!context.sources.length:proposal),course:!!course});
+       const value=await executeMemoryTool(t.name,t.arguments,{call:(...args)=>cancellable(this.call(...args),signal),canvas,scope,wholeCanvas,course:!!course});
        result={content:[{type:'text',text:neutralize(JSON.stringify(value))}]};
       }else result=await scope.execute(t.name,t.arguments,signal);
-     }catch(e){signal.throwIfAborted();isError=true;result={content:[{type:"text",text:String(e.message).slice(0,500)}]};trace(t.name,"error");}
+     }catch(e){signal.throwIfAborted();if(e instanceof CanvasDraftDeliveryError)throw e;isError=true;result={content:[{type:"text",text:String(e.message).slice(0,500)}]};trace(t.name,"error");}
      finally{if(allowed)await shareTrace(t.name,t.arguments,"done");}
      messages.push({role:"toolResult",toolCallId:t.id,toolName:t.name,content:result.content,isError,timestamp:Date.now()});
     }

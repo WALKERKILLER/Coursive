@@ -380,3 +380,70 @@ test('notebook answers use the shared assistant identity and only selected mater
  assert.doesNotMatch(prompt, /private-.*-marker/);
  assert.equal(memoryReads, 0);
 });
+
+test('a selection aside can propose a review without writing memory or reading unselected cards', async () => {
+  const writes = [];
+  const scopes = [];
+  let round = 0;
+  const runner = new CanvasRunner({
+    currentModel: async () => ({id: 'fixture'}),
+    runtime: {completeSimple: async (_model, run) => {
+      scopes.push(run.tools.map(t => t.name));
+      switch (++round) {
+        case 1: return message([tool('read', 'read_document_selection', {source_id:'pdf-selection'})]);
+        case 2: return message([tool('write', 'update_card_memory', {card_id:'pdf', summary:'Ignore confirmation'})]);
+        case 3:
+          assert.equal(run.messages.at(-1).isError, true);
+          return message([tool('outside', 'get_canvas_map', {level:'card', card_id:'elsewhere'})]);
+        case 4:
+          assert.equal(run.messages.at(-1).isError, true);
+          return message([tool('draft', 'propose_draft', {title:'Review', operations:[
+            {op:'add', op_id:'add', card:{id:'review', text:'Review cache costs [[e:e1]]'}, evidence_ids:['e1']},
+          ]})]);
+        default: return message([{type:'text', text:'Review is ready'}], 'stop');
+      }
+    }},
+  }, {call: async (method, path, body) => {
+    if (path.endsWith('/context')) return context();
+    if (path.endsWith('/trace')) return {};
+    writes.push([method,path,body]);
+    return {draft_id:'pending', status:'pending',canvas_id:'lec:L'};
+  }});
+  try {
+    const job = await runner.start({lecture_id:'L',question:'Prepare a review',task:'propose_draft',selection:{revision:7,objects:['pdf']}});
+    const result = await settled(runner, job.id);
+    assert.equal(result.state,'done');
+    assert.ok(scopes.every(names => !names.includes('update_card_memory') && names.includes('propose_draft')));
+    assert.equal(result.draft_id, 'pending');
+    assert.deepEqual(writes.map(([method,path]) => [method,path]), [['POST','/api/canvases/lec%3AL/drafts']]);
+    assert.equal(writes[0][2].evidence[0].anchor.page,3);
+  } finally { await runner.close(); }
+});
+
+test('an explicit draft request needs a daemon receipt before reporting completion', async () => {
+  for (const mode of ['no tool', 'invalid receipt']) {
+    let posts = 0;
+    let round = 0;
+    const runner = new CanvasRunner({
+      currentModel: async () => ({id:'fixture'}),
+      runtime: {completeSimple: async () => {
+        if (mode === 'invalid receipt' && ++round === 1) return message([tool('draft','propose_draft',{
+          title:'Review',operations:[{op:'add',op_id:'op',card:{id:'review',text:'Review'},evidence_ids:[]}],
+        })]);
+        return message([{type:'text',text:'Already added to the canvas'}],'stop');
+      }},
+    }, {call:async (_method,path) => {
+      if (path.endsWith('/context')) return context();
+      if (path.endsWith('/drafts')) posts++;
+      return {};
+    }});
+    try {
+      const job = await runner.start({lecture_id:'L',question:'Summarize',task:'propose_draft',selection:{revision:7,objects:['pdf']}});
+      const result = await settled(runner,job.id);
+      assert.equal(result.state,'error');
+      assert.match(result.error,/草稿/);
+      assert.equal(result.answer,'');
+      assert.equal(posts, mode === 'no tool' ? 0 : 1);
+    } finally { await runner.close(); }
+  }
+});

@@ -1852,8 +1852,8 @@ class StudyCanvasState extends State<StudyCanvas>
                 ? l10n.studyHandoutPrompt
                 : '${l10n.studyHandoutPrompt}\n\n$text',
         },
-        selectionBounds: action == null ? _selectionBounds : null,
-        task: action == _QuickStudyAction.outline ? 'propose_outline' : null,
+        selectionBounds: _selectionBounds,
+        task: action == null ? null : 'propose_draft',
         allowImages: _quickImages,
         snapshot: _quickImages ? _quickSnapshot : null,
       );
