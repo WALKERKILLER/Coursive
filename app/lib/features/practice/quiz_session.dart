@@ -18,30 +18,32 @@ import '../../l10n/l10n.dart';
 /// Loads or saves practice data; a seam for widget tests.
 typedef QuizFetch = Future<dynamic> Function(String method, String path, [Object? body]);
 
-/// Full-screen practice: one question at a time, feedback after each answer,
-/// and a summary at the end. With [only], retakes just those questions and
-/// records no attempt.
-class PracticePage extends StatefulWidget {
-  const PracticePage({super.key, required this.quizId, this.only, this.fetch});
+/// Expands a saved quiz where the learner opened it, keeping its parent route.
+class QuizSessionCard extends StatefulWidget {
+  const QuizSessionCard({super.key, required this.quizId, required this.preview, this.fetch});
   final String quizId;
-  final List<int>? only;
+  final Widget Function(VoidCallback open) preview;
   final QuizFetch? fetch;
+
   @override
-  State<PracticePage> createState() => _PracticePageState();
+  State<QuizSessionCard> createState() => _QuizSessionCardState();
 }
 
-class _PracticePageState extends State<PracticePage> {
+class _QuizSessionCardState extends State<QuizSessionCard> with AutomaticKeepAliveClientMixin {
+  bool _open = false;
+
   Quiz? _quiz;
   Object? _error;
-  late final List<int> _order;
+  List<int> _order = [];
+  bool _retake = false;
   var _pos = 0;
   final _answers = <int, int>{}; // question index → chosen option
   final _hints = <int>{};
-  final _started = DateTime.now();
+  var _started = DateTime.now();
   DateTime? _finishedAt;
   bool _reviewing = false; // looking back at a question from the summary
   QuizScore? _best;
-  bool _saving = false;
+  bool _saving = false, _loading = false;
   final _focus = FocusNode(debugLabel: 'practice');
 
   QuizFetch get _fetch =>
@@ -52,9 +54,40 @@ class _PracticePageState extends State<PracticePage> {
       };
 
   @override
-  void initState() {
-    super.initState();
-    _load();
+  bool get wantKeepAlive => _open || _quiz != null && _finishedAt == null;
+
+  void _expand(bool open) {
+    setState(() => _open = open);
+    updateKeepAlive();
+    if (open && _quiz == null && !_loading) {
+      _started = DateTime.now();
+      _load();
+    }
+  }
+
+  void _reset() {
+    _quiz = null;
+    _best = null;
+    _error = null;
+    _order = [];
+    _answers.clear();
+    _hints.clear();
+    _pos = 0;
+    _finishedAt = null;
+    _reviewing = false;
+    _retake = false;
+    _saving = false;
+    _loading = false;
+    _open = false;
+  }
+
+  @override
+  void didUpdateWidget(QuizSessionCard old) {
+    super.didUpdateWidget(old);
+    if (old.quizId != widget.quizId) {
+      _reset();
+      updateKeepAlive();
+    }
   }
 
   @override
@@ -64,16 +97,23 @@ class _PracticePageState extends State<PracticePage> {
   }
 
   Future<void> _load() async {
+    final id = widget.quizId;
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     try {
-      final q = Quiz(((await _fetch('GET', '/api/quizzes/${widget.quizId}')) as Map).cast<String, dynamic>());
-      if (!mounted) return;
+      final q = Quiz(((await _fetch('GET', '/api/quizzes/${Uri.encodeComponent(id)}')) as Map).cast<String, dynamic>());
+      if (!mounted || widget.quizId != id) return;
       setState(() {
         _quiz = q;
-        _order = widget.only?.where((i) => i >= 0 && i < q.questions.length).toList() ?? [for (var i = 0; i < q.questions.length; i++) i];
+        _order = [for (var i = 0; i < q.questions.length; i++) i];
         _best = q.best;
       });
     } catch (e) {
-      if (mounted) setState(() => _error = e);
+      if (mounted && widget.quizId == id) setState(() => _error = e);
+    } finally {
+      if (mounted && widget.quizId == id) _loading = false;
     }
   }
 
@@ -99,7 +139,7 @@ class _PracticePageState extends State<PracticePage> {
 
   Future<void> _finish() async {
     setState(() => _finishedAt = DateTime.now());
-    if (widget.only != null) return;
+    if (_retake) return;
     final q = _quiz!;
     setState(() => _saving = true);
     try {
@@ -108,11 +148,11 @@ class _PracticePageState extends State<PracticePage> {
         'answers': [for (var i = 0; i < q.questions.length; i++) _answers[i] ?? -1],
       });
       final best = (r as Map)['best'];
-      if (mounted && best is Map) setState(() => _best = QuizScore(best));
+      if (mounted && identical(q, _quiz) && best is Map) setState(() => _best = QuizScore(best));
     } catch (e) {
-      if (mounted) showSnack(context, l10n.practiceScoreNotSaved(e));
+      if (mounted && identical(q, _quiz)) showSnack(context, l10n.practiceScoreNotSaved(e));
     } finally {
-      if (mounted) setState(() => _saving = false);
+      if (mounted && identical(q, _quiz)) setState(() => _saving = false);
     }
   }
 
@@ -128,7 +168,7 @@ class _PracticePageState extends State<PracticePage> {
   }
 
   KeyEventResult _key(FocusNode _, KeyEvent e) {
-    if (e is! KeyDownEvent || _quiz == null || _done) return KeyEventResult.ignored;
+    if (e is! KeyDownEvent || _order.isEmpty || _done) return KeyEventResult.ignored;
     final k = e.logicalKey;
     final digit = const [
       LogicalKeyboardKey.digit1,
@@ -152,20 +192,37 @@ class _PracticePageState extends State<PracticePage> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
+    if (!_open) return widget.preview(() => _expand(true));
     final q = _quiz;
     final Widget body;
     if (q == null) {
       body = _error == null ? const CenteredLoader() : ErrorState(error: _error!, onRetry: _load);
+    } else if (_order.isEmpty) {
+      body = Center(child: Text(l10n.quizNone));
     } else if (_done) {
       body = _Summary(
         quiz: q,
         order: _order,
         answers: _answers,
         elapsed: _finishedAt!.difference(_started),
-        best: widget.only == null ? _best : null,
+        best: _retake ? null : _best,
         saving: _saving,
-        retake: widget.only != null,
-        onRetryWrong: (wrong) => Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => PracticePage(quizId: q.id, only: wrong, fetch: widget.fetch))),
+        retake: _retake,
+        onClose: () {
+          setState(_reset);
+          updateKeepAlive();
+        },
+        onRetryWrong: (wrong) => setState(() {
+          _order = wrong;
+          _retake = true;
+          _started = DateTime.now();
+          _finishedAt = null;
+          _reviewing = false;
+          _pos = 0;
+          _answers.clear();
+          _hints.clear();
+        }),
         onMore: () => askInSheet(context, l10n.promptRetryWrong(q.title, q.id)),
         onReview: (i) => setState(() {
           _reviewing = true;
@@ -192,46 +249,44 @@ class _PracticePageState extends State<PracticePage> {
     }
     final reduce = context.watch<UiPrefs>().reduceMotion;
     final answered = _quiz == null ? 0 : _order.where(_answers.containsKey).length;
-    return ActivityRegion(
-      kind: 'practice',
-      lectureId: q?.lectureId ?? '',
-      child: Focus(
-        focusNode: _focus,
-        autofocus: true,
-        onKeyEvent: _key,
-        child: Scaffold(
-          appBar: AppBar(
-            leading: IconButton(tooltip: l10n.commonClose, onPressed: () => Navigator.maybePop(context), icon: const Icon(Icons.close_rounded)),
-            title: Text(q == null ? l10n.commonPractice : (widget.only != null ? l10n.practiceRetryTitle(q.title) : q.title), maxLines: 1, overflow: TextOverflow.ellipsis),
-            actions: [
-              if (q != null && !_done)
-                Padding(
-                  padding: const EdgeInsets.only(right: Space.lg),
-                  child: Text('${_pos + 1} / ${_order.length}',
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
+    return Material(
+      borderRadius: Corners.all(Corners.lg),
+      clipBehavior: Clip.antiAlias,
+      color: Theme.of(context).colorScheme.surfaceContainerLow,
+      child: SizedBox(
+        height: math.min(720, MediaQuery.sizeOf(context).height * .76),
+        child: ActivityRegion(
+          kind: 'practice',
+          lectureId: q?.lectureId ?? '',
+          child: Focus(
+            focusNode: _focus,
+            autofocus: true,
+            onKeyEvent: _key,
+            child: Column(children: [
+              ListTile(
+                title: Text(q == null ? l10n.commonPractice : (_retake ? l10n.practiceRetryTitle(q.title) : q.title),
+                    maxLines: 1, overflow: TextOverflow.ellipsis),
+                subtitle: _order.isEmpty || _done ? null : Text('${_pos + 1} / ${_order.length}'),
+                trailing: IconButton(tooltip: l10n.commonCollapse, onPressed: () => _expand(false), icon: const Icon(Icons.expand_less_rounded)),
+              ),
+              if (_order.isNotEmpty && !_done)
+                TweenAnimationBuilder<double>(
+                  tween: Tween(end: answered / _order.length),
+                  duration: reduce ? Duration.zero : Motion.medium2,
+                  curve: Motion.emphasized,
+                  builder: (_, v, _) => LinearProgressIndicator(value: v),
                 ),
-            ],
-            bottom: q == null || _done
-                ? null
-                : PreferredSize(
-                    preferredSize: const Size.fromHeight(4),
-                    child: TweenAnimationBuilder<double>(
-                      tween: Tween(end: answered / math.max(1, _order.length)),
-                      duration: reduce ? Duration.zero : Motion.medium2,
-                      curve: Motion.emphasized,
-                      builder: (_, v, _) => LinearProgressIndicator(value: v),
-                    ),
-                  ),
-          ),
-          body: AnimatedSwitcher(
-            duration: reduce ? Duration.zero : Motion.medium2,
-            switchInCurve: Motion.emphasizedDecelerate,
-            switchOutCurve: Motion.emphasizedAccelerate,
-            transitionBuilder: (child, a) => FadeTransition(
-              opacity: a,
-              child: SlideTransition(position: Tween(begin: const Offset(0.04, 0), end: Offset.zero).animate(a), child: child),
-            ),
-            child: KeyedSubtree(key: ValueKey(q == null ? 'load' : _done ? 'done' : 'q$_current'), child: body),
+              Expanded(child: AnimatedSwitcher(
+                duration: reduce ? Duration.zero : Motion.medium2,
+                switchInCurve: Motion.emphasizedDecelerate,
+                switchOutCurve: Motion.emphasizedAccelerate,
+                transitionBuilder: (child, a) => FadeTransition(
+                  opacity: a,
+                  child: SlideTransition(position: Tween(begin: const Offset(0.04, 0), end: Offset.zero).animate(a), child: child),
+                ),
+                child: KeyedSubtree(key: ValueKey(_order.isEmpty ? 'load' : _done ? 'done' : 'q$_current'), child: body),
+              )),
+            ]),
           ),
         ),
       ),
@@ -273,13 +328,13 @@ class _QuestionView extends StatelessWidget {
     final x = quiz.questions[index];
     final answered = chosen != null;
     final ref = CoursiveRef.parse(x.ref);
-    return ListView(padding: const EdgeInsets.fromLTRB(0, Space.xl, 0, Space.xxxl), children: [
+    return ListView(primary: false, padding: const EdgeInsets.fromLTRB(0, Space.xl, 0, Space.xxxl), children: [
       ContentWidth(
         max: 720,
         child: Padding(
           padding: context.isCompact ? Space.pageCompact : Space.page,
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Row(children: [
+            Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
               Text(l10n.practiceQuestionNumber(number), style: tt.labelLarge?.copyWith(color: cs.primary)),
               if (x.topic.isNotEmpty) ...[
                 const SizedBox(width: Space.sm),
@@ -327,7 +382,7 @@ class _QuestionView extends StatelessWidget {
                     : TextButton.icon(onPressed: onHint, icon: const Icon(Icons.lightbulb_outline_rounded, size: 18), label: Text(l10n.practiceHint)),
               ),
             const SizedBox(height: Space.lg),
-            Row(children: [
+            Wrap(spacing: Space.xs, runSpacing: Space.xs, alignment: WrapAlignment.end, children: [
               if (answered) ...[
                 TextButton.icon(onPressed: onExplain, icon: const Icon(Icons.forum_outlined, size: 18), label: Text(l10n.practiceExplain)),
                 if (ref != null)
@@ -337,7 +392,6 @@ class _QuestionView extends StatelessWidget {
                     label: Text(l10n.practiceSource),
                   ),
               ],
-              const Spacer(),
               if (onPrev != null) IconButton(tooltip: l10n.practicePrevious, onPressed: onPrev, icon: const Icon(Icons.arrow_back_rounded)),
               const SizedBox(width: Space.xs),
               if (reviewing && !last) ...[
@@ -435,6 +489,7 @@ class _Summary extends StatelessWidget {
     required this.saving,
     required this.retake,
     required this.onRetryWrong,
+    required this.onClose,
     required this.onMore,
     required this.onReview,
   });
@@ -445,7 +500,7 @@ class _Summary extends StatelessWidget {
   final QuizScore? best;
   final bool saving, retake;
   final ValueChanged<List<int>> onRetryWrong;
-  final VoidCallback onMore;
+  final VoidCallback onMore, onClose;
   final ValueChanged<int> onReview;
 
   @override
@@ -465,7 +520,7 @@ class _Summary extends StatelessWidget {
     final time = secs < 60 ? l10n.durationSeconds(secs) : '${fmtMinutes(secs ~/ 60)}${secs % 60 == 0 ? '' : l10n.practiceSecondsSuffix(secs % 60)}';
     final figs = const [FontFeature.tabularFigures()];
 
-    return ListView(padding: const EdgeInsets.fromLTRB(0, Space.xxl, 0, Space.xxxl), children: [
+    return ListView(primary: false, padding: const EdgeInsets.fromLTRB(0, Space.xxl, 0, Space.xxxl), children: [
       ContentWidth(
         max: 720,
         child: Padding(
@@ -495,7 +550,7 @@ class _Summary extends StatelessWidget {
                 OutlinedButton.icon(onPressed: () => onRetryWrong(wrong), icon: const Icon(Icons.replay_rounded), label: Text(l10n.practiceRetryWrong(wrong.length))),
                 if (!retake) OutlinedButton.icon(onPressed: onMore, icon: const Icon(Icons.auto_awesome_outlined), label: Text(l10n.practiceMoreOnWrong)),
               ],
-              FilledButton(onPressed: () => Navigator.maybePop(context), child: Text(l10n.commonFinished)),
+              FilledButton(onPressed: saving ? null : onClose, child: Text(l10n.commonFinished)),
             ]),
             if (topics.length > 1) ...[
               const SizedBox(height: Space.xxl),

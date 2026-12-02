@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:coursive/features/practice/practice_page.dart';
+import 'package:coursive/features/practice/quiz_session.dart';
 import 'package:coursive/theme/prefs.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -58,9 +58,14 @@ void main() {
 
     await tester.pumpWidget(ChangeNotifierProvider.value(
       value: prefs,
-      child: MaterialApp(home: PracticePage(quizId: 'z1', fetch: fetch)),
+      child: MaterialApp(home: Scaffold(body: QuizSessionCard(quizId: 'z1', fetch: fetch,
+          preview: (open) => TextButton(onPressed: open, child: const Text('Open saved quiz'))))),
     ));
     await tester.pumpAndSettle();
+    final parent = ModalRoute.of(tester.element(find.text('Open saved quiz')));
+    await tester.tap(find.text('Open saved quiz'));
+    await tester.pumpAndSettle();
+    expect(ModalRoute.of(tester.element(find.text('1 / 2'))), same(parent));
     expect(find.text('1 / 2'), findsOneWidget);
 
     // Next is disabled until an answer is chosen.
@@ -75,6 +80,13 @@ void main() {
     expect(find.text('正确答案'), findsOneWidget);
     expect(find.text('矩形窗的傅里叶变换'), findsOneWidget); // rationales revealed
     expect(find.text('查看出处'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('收起'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Open saved quiz'));
+    await tester.pumpAndSettle();
+    expect(find.text('你的选择'), findsOneWidget);
+    expect(posted, isEmpty);
 
     await tester.tap(find.text('下一题'));
     await tester.pumpAndSettle();
@@ -98,6 +110,10 @@ void main() {
     await tester.tap(find.text('完成'));
     await tester.pumpAndSettle();
     expect(find.text('重做完成'), findsOneWidget);
+    expect(ModalRoute.of(tester.element(find.text('重做完成'))), same(parent));
+    await tester.tap(find.text('完成'));
+    await tester.pumpAndSettle();
+    expect(find.text('Open saved quiz'), findsOneWidget);
     expect(posted, hasLength(1)); // retakes are not recorded
   });
 }

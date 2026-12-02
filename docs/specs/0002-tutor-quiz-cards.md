@@ -6,7 +6,7 @@ Status: Implemented
 ## Intent
 Self-testing is the most effective way to study a lecture. Like NotebookLM's quizzes, the assistant should generate practice questions grounded in the lecture's transcript, slides, courseware and notes, and the student should answer them in a focused card view and review mistakes.
 
-Outcome: a new assistant write target, quiz sets, with a chat card and a full-screen practice view, and scores feeding the activity heatmap.
+Outcome: a new assistant write target, quiz sets, with a chat card and an inline practice view, and scores feeding the activity heatmap.
 
 This widens the assistant's write boundary (today: notes, schedule marks, outlines) to include quiz sets; nothing else changes about what the assistant may write.
 
@@ -34,7 +34,7 @@ Non-goals (first version): flashcards, free-text answers graded by a model, shar
 ### UI
 - Chat quiz card: title, lecture, `10 题 · 中等`, best score if taken, primary button 开始练习.
 - Player side panel: 出题练习… in the transcript menu (next to 让助手整理笔记) and a 练习 section under the notes tab listing the lecture's sets with an 出题 button; both open a sheet with 题量 5 / 10 / 15, 难度 简单 / 中等 / 困难, and an optional 侧重 text field; it sends a templated request to the assistant.
-- Practice view (full screen, max content width 720 dp):
+- Practice view (inside the originating card, max content width 720 dp):
   - top: close, title, `3 / 10` and a linear progress indicator;
   - question card: stem, options as full-width outlined option rows with letter badges, 提示 text button revealing the hint;
   - after selecting: the chosen row turns error or primary container with an icon, the correct row is marked, each option shows its rationale; buttons 讲解 (asks the assistant to explain this question with the student's choice, shown in an assistant sheet over the practice view) and 查看出处 (opens the `ref` in the player or reader);
@@ -57,6 +57,6 @@ Non-goals (first version): flashcards, free-text answers graded by a model, shar
 ## Evidence
 - Store: [quiz.go](../../daemon/internal/store/quiz.go) with [quiz_test.go](../../daemon/internal/store/quiz_test.go) (validation cases including size limits, grading, a list that skips the questions, the set cap, best and last scores, activity counts and day detail, delete with attempts); mirror [library/quiz.go](../../daemon/internal/library/quiz.go) with [quiz_test.go](../../daemon/internal/library/quiz_test.go) (unknown lecture, restore by reindex, invalid attempts skipped on reindex, attempts replaced by the file's on reindex, file removed on delete, set kept when the file cannot be removed, set and attempt not kept when the file write fails, an attempt on a deleted set refused, an interrupted delete restored on open); [quiz_mirror_test.go](../../daemon/internal/store/quiz_mirror_test.go) (a failed commit keeps the set and its attempts and restores the file); handlers [server/quiz.go](../../daemon/internal/server/quiz.go).
 - Agent: [practice.mjs](../../agent/src/practice.mjs) (ref parsing including malformed escapes, grounding checks, playbook) with [practice.test.mjs](../../agent/src/practice.test.mjs); tools `create_quiz`, `list_quizzes`, `read_quiz_results` in [tools.mjs](../../agent/src/tools.mjs); system prompt in [host.mjs](../../agent/src/host.mjs).
-- App: [quiz.dart](../../app/lib/features/practice/quiz.dart) (models, card, list, generation sheet, assistant sheet), [practice_page.dart](../../app/lib/features/practice/practice_page.dart); [practice_test.dart](../../app/test/practice_test.dart) drives hint, wrong and right answers (tap and keyboard), the recorded answers, the summary and an unrecorded retake.
+- App: [quiz.dart](../../app/lib/features/practice/quiz.dart) (models, card, list, generation sheet, assistant sheet), [quiz_session.dart](../../app/lib/features/practice/quiz_session.dart) (in-card questions, scores and retakes); [practice_test.dart](../../app/test/practice_test.dart) drives hint, wrong and right answers (tap and keyboard), the recorded answers, the summary and an unrecorded retake.
 - Live check (2026-10-14, coursive-daemon API): an agent set without `ref` was rejected with the question number; a valid set got the course and lecture title and wrote `quizzes/<id>.json`; a wrong-length attempt returned 400; a correct attempt returned the best score and showed in today's activity day; deleting removed the rows, the file and the day's count.
 - Not verified: an end-to-end generation by a live model (it spends the user's tokens; the grounding checks are unit-tested) and the visual design.

@@ -491,13 +491,18 @@ class _AssistantPanelState extends State<AssistantPanel> {
           reverse: true,
           padding: const EdgeInsets.fromLTRB(Space.lg, Space.md, Space.lg, Space.lg),
           itemCount: msgs.length,
+          findChildIndexCallback: (key) {
+            if (key is! ObjectKey) return null;
+            final index = msgs.indexWhere((m) => identical(m, key.value));
+            return index < 0 ? null : index;
+          },
           itemBuilder: (context, i) {
             final m = msgs[i];
             final isLast = i == 0;
-            return m.role == 'user'
+            return KeyedSubtree(key: ObjectKey(m), child: m.role == 'user'
                 ? _UserBubble(text: m.text)
                 : _AssistantTurn(msg: m, last: isLast, onAction: runAction,
-                    onEvidence: widget.canvas?['id'] == m.evidenceCanvas ? widget.onCanvasEvidence : null, onRetry: isLast && !m.streaming ? () => a.retryLast(canvas: widget.canvas) : null);
+                    onEvidence: widget.canvas?['id'] == m.evidenceCanvas ? widget.onCanvasEvidence : null, onRetry: isLast && !m.streaming ? () => a.retryLast(canvas: widget.canvas) : null));
           },
         ),
       ),

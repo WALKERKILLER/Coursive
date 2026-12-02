@@ -14,7 +14,7 @@ import '../../widgets/states.dart';
 import '../courses/course_page.dart';
 import '../library/note_reader.dart';
 import '../player/player_page.dart';
-import '../practice/practice_page.dart';
+import '../practice/quiz_session.dart';
 import '../../l10n/l10n.dart';
 
 /// Timed kinds in display order.
@@ -476,12 +476,12 @@ class _DaySheet extends StatelessWidget {
             if (attempts.isNotEmpty) ...[
               _subheader(context, l10n.commonPractice),
               for (final a in attempts)
-                ListTile(
+                QuizSessionCard(quizId: '${a['quiz_id']}', preview: (start) => ListTile(
                   leading: const Icon(Icons.quiz_outlined),
                   title: Text('${a['title']}', maxLines: 1, overflow: TextOverflow.ellipsis),
                   trailing: Text('${a['correct']}/${a['total']}', style: tt.titleSmall?.copyWith(fontFeatures: const [FontFeature.tabularFigures()])),
-                  onTap: () => open(PracticePage(quizId: '${a['quiz_id']}')),
-                ),
+                  onTap: start,
+                )),
             ],
             if (notes.isNotEmpty) ...[
               _subheader(context, l10n.commonNotes),

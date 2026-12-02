@@ -9,7 +9,7 @@ import '../../theme/tokens.dart';
 import '../../widgets/states.dart';
 import '../assistant/assistant_controller.dart';
 import '../assistant/assistant_panel.dart';
-import 'practice_page.dart';
+import 'quiz_session.dart';
 import '../../l10n/l10n.dart';
 
 // Practice quizzes (docs/specs/0002-tutor-quiz-cards.md).
@@ -81,12 +81,10 @@ Future<void> askInSheet(BuildContext context, String prompt) async {
     showSnack(context, a.busy ? l10n.quizAssistantBusy : l10n.quizAssistantNotReady);
     return;
   }
-  unawaited(a.send(prompt));
-  await showAssistantSheet(context);
+  final panel = context.findAncestorWidgetOfExactType<AssistantPanel>();
+  unawaited(a.send(prompt, canvas: panel?.canvas));
+  if (panel == null) await showAssistantSheet(context);
 }
-
-Future<void> openPractice(BuildContext context, String quizId) =>
-    Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => PracticePage(quizId: quizId)));
 
 /// A practice set: in chat after the assistant writes one, under a lecture and
 /// in the library. With [live] it loads the latest scores and follows changes.
@@ -144,7 +142,6 @@ class _QuizCardState extends State<QuizCard> {
     final tt = Theme.of(context).textTheme;
     final q = _quiz;
     final score = _gone ? l10n.commonDeleted : (q.best == null ? l10n.quizNone : l10n.quizBestAttempts(q.best!.label, q.attempts));
-    final start = _gone ? null : () => openPractice(context, q.id);
     final icon = Container(
       width: 40,
       height: 40,
@@ -157,12 +154,12 @@ class _QuizCardState extends State<QuizCard> {
       Text(q.meta, maxLines: 1, overflow: TextOverflow.ellipsis, style: tt.bodySmall?.copyWith(color: cs.onTertiaryContainer.withValues(alpha: 0.8))),
       Text(score, style: tt.labelMedium?.copyWith(color: cs.onTertiaryContainer, fontFeatures: const [FontFeature.tabularFigures()])),
     ]);
-    return Material(
+    return QuizSessionCard(quizId: q.id, preview: (open) => Material(
       color: cs.tertiaryContainer,
       borderRadius: Corners.all(Corners.lg),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: start,
+        onTap: _gone ? null : open,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(Space.lg, Space.md, Space.md, Space.md),
           child: widget.dense
@@ -174,14 +171,14 @@ class _QuizCardState extends State<QuizCard> {
                     alignment: Alignment.centerRight,
                     child: FilledButton(
                       style: FilledButton.styleFrom(backgroundColor: cs.tertiary, foregroundColor: cs.onTertiary),
-                      onPressed: start,
+                      onPressed: _gone ? null : open,
                       child: Text(q.attempts == 0 ? l10n.quizStart : l10n.quizAgain),
                     ),
                   ),
                 ]),
         ),
       ),
-    );
+    ));
   }
 }
 
