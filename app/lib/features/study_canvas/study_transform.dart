@@ -81,7 +81,17 @@ class StudyCardTransform {
 /// Selected geometry is previewed from one snapshot. No edit or history entry
 /// is published until commit; PDF-native annotations are not part of this data.
 class StudyTransformSession {
-  StudyTransformSession(
+  factory StudyTransformSession(
+    StudyDocument document,
+    Set<String> cards,
+    Set<String> ink, {
+    required Offset pivot,
+  }) {
+    final members = document.groupSelection(cards, ink);
+    return StudyTransformSession._(document, members.cards, members.ink, pivot: pivot);
+  }
+
+  StudyTransformSession._(
     this.document,
     Set<String> cards,
     Set<String> ink, {

@@ -388,6 +388,7 @@ extension _StudyMaterialReader on StudyCanvasState {
           )
         : null;
     void closeAside() => _update(() => _reader.aside = null);
+    if (card.groupFrame) return _groupReader(d, card);
     if (card.needsOriginalPreview) {
       return _OriginalPreview(
         key: ObjectKey(card),

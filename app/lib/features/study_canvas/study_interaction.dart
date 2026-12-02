@@ -225,18 +225,26 @@ extension _StudyInteraction on StudyCanvasState {
     final d = document!;
     final bounds = _selectionBounds ?? _boundsOfSelection();
     if (bounds == null) return;
+    final group = d.cards.any((c) => c.groupFrame && _selection.contains(c.id));
+    final members = d.groupSelection(_selection, _detail.strokeIds);
+    if (group && d.cards.any((c) => members.cards.contains(c.id) && !c.duplicable)) {
+      _toast(l10n.studyGroupNoDuplicate);
+      return;
+    }
     final cards = d.cards
-        .where((c) => _selection.contains(c.id) && c.duplicable)
+        .where((c) => members.cards.contains(c.id) && c.duplicable)
         .toList();
     final cardIds = {for (final c in cards) c.id: studyId()};
     final ink = d.strokes
         .where(
           (s) =>
-              _detail.strokeIds.contains(s.id) || cardIds.containsKey(s.anchor),
+              members.ink.contains(s.id) || cardIds.containsKey(s.anchor),
         )
         .toList();
     if (cards.isEmpty && ink.isEmpty) return;
-    if (d.cards.length + cards.length > 2000 ||
+    final links = group ? d.connections.where((link) =>
+        cardIds.containsKey(link.from) && cardIds.containsKey(link.to)).toList() : <StudyConnection>[];
+    if (d.cards.length + cards.length > 2000 || d.connections.length + links.length > 4000 ||
         d.strokes.length + ink.length > 29000 ||
         d.inkPointCount + ink.fold<int>(0, (n, s) => n + s.points.length) >
             490000) {
@@ -249,7 +257,8 @@ extension _StudyInteraction on StudyCanvasState {
     }
     d.checkpoint();
     final direct = _tool != StudyTool.region;
-    final delta = _visibleWorld.contains(bounds.center)
+    final delta = group ? _placeNear(bounds, bounds.size).topLeft - bounds.topLeft :
+        _visibleWorld.contains(bounds.center)
         ? Offset(28 / d.zoom, 28 / d.zoom)
         : _visibleWorld.center - bounds.center;
     final gestureIds = {for (final s in ink) s.gesture: studyId()};
@@ -286,6 +295,12 @@ extension _StudyInteraction on StudyCanvasState {
         _detail.strokeIds.add(copy.id);
       }
     }
+    for (final link in links) {
+      d.connections.add(StudyConnection.fromJson({
+        ...link.json(), 'id': studyId(), 'commit_id': null,
+        'from': cardIds[link.from], 'to': cardIds[link.to],
+      }));
+    }
     _tool = direct ? StudyTool.select : StudyTool.region;
     _selectionBounds = _boundsOfSelection();
     _selectionPolygon = [];
@@ -310,6 +325,7 @@ extension _StudyInteraction on StudyCanvasState {
         .toSet();
     final selected = Set<String>.of(cards);
     cards.addAll(d.cards.where((c) => selected.contains(c.pdfColumn)).map((c) => c.id));
+    final frames = d.cards.where((c) => c.groupFrame && cards.contains(c.id)).map((c) => c.id).toSet();
     final ink = d.strokes
         .where(
           (s) =>
@@ -320,6 +336,15 @@ extension _StudyInteraction on StudyCanvasState {
         .toSet();
     if (cards.isEmpty && ink.isEmpty) return;
     d.checkpoint();
+    if (frames.isNotEmpty) {
+      for (var i = 0; i < d.strokes.length; i++) {
+        final stroke = d.strokes[i];
+        if (frames.contains(stroke.anchor)) {
+          d.strokes[i] = StudyStroke.fromJson({...stroke.json(), 'anchor':'', 'page':0});
+          ink.remove(stroke.id);
+        }
+      }
+    }
     if (cards.contains('lecture') && !widget.standalone) unawaited(widget.ctl.pause());
     d.cards.removeWhere((c) => cards.contains(c.id));
     d.strokes.removeWhere((s) => ink.contains(s.id));

@@ -139,7 +139,7 @@ extension _StudyConnectionTools on StudyCanvasState {
           );
           // Keep the controls near the visible line even when an endpoint is offscreen.
           final top = curve.path.getBounds().top * d.zoom + d.camera.dy;
-          final width = editable ? 164.0 : 36.0;
+          final width = editable ? 196.0 : 68.0;
           final bar = inside(
             Offset(
               anchor.dx - width / 2,
@@ -244,6 +244,8 @@ extension _StudyConnectionTools on StudyCanvasState {
                             () => panel(_EdgePanel.color),
                             active: _edgePanel == _EdgePanel.color,
                           ),
+                        button(l10n.studyConnectionReader, Icons.open_in_full_rounded,
+                          () => _readConnection(d, link)),
                         button(
                           l10n.studyConnectionFit,
                           Icons.zoom_out_map,

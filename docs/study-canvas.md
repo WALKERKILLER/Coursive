@@ -63,3 +63,5 @@ PDF 模块标题栏的「在画布展开为一列」将各页按页码竖向铺�
 ## Independent documents and PDF annotation
 
 The library and course views create Markdown notes or independent canvases without a recording. Both entry points open the same stored document ID. PDF cards provide paged, expanded and vertical reading, with embedded ink and right margins in vertical mode. Native working-copy requirements, preservation rules, version compatibility and notebook sync limitations are defined in [the canvas/PDF contract](specs/0033-canvas-documents-and-pdf-ink.md).
+
+在工具栏选择「分组框」可放入空框；先圈选再选择「用分组框围住选区」可围住已有材料。拖动框的标题会带动同层框内卡片和笔迹，单独拖出卡片即可移出分组。框的「展开阅览」列出成员及它们之间的连线。复制分组会复制其中可复制的卡片、笔迹及内部连线。移除框会保留内容。[分组与旧格式兼容](decisions/0050-spatial-canvas-groups.md)

@@ -112,6 +112,8 @@ extension _StudySelectionTools on StudyCanvasState {
             child: Text(l10n.studyDuplicateCard),
           ),
           const PopupMenuDivider(),
+          if (content)
+            PopupMenuItem(value: 'group', child: Text(l10n.studyGroupSelection)),
           PopupMenuItem(value: 'rotate', child: Text(l10n.studyRotateSelection)),
           PopupMenuItem(
             value: 'upright',
@@ -143,6 +145,8 @@ extension _StudySelectionTools on StudyCanvasState {
       ],
       onSelected: (value) {
         switch (value) {
+          case 'group':
+            _makeGroupFrame();
           case 'duplicate':
             _duplicateSelection();
           case 'rotate':

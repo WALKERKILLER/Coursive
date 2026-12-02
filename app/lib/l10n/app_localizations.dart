@@ -11152,6 +11152,48 @@ abstract class AppLocalizations {
   /// **'显示全部材料'**
   String get studyFit;
 
+  /// No description provided for @studyGroupNoDuplicate.
+  ///
+  /// In zh, this message translates to:
+  /// **'框内含有主录像或旁问便签，无法复制整个分组。'**
+  String get studyGroupNoDuplicate;
+
+  /// No description provided for @studyGroupFrame.
+  ///
+  /// In zh, this message translates to:
+  /// **'分组框'**
+  String get studyGroupFrame;
+
+  /// No description provided for @studyGroupSelection.
+  ///
+  /// In zh, this message translates to:
+  /// **'用分组框围住选区'**
+  String get studyGroupSelection;
+
+  /// No description provided for @studyUngroup.
+  ///
+  /// In zh, this message translates to:
+  /// **'解散分组'**
+  String get studyUngroup;
+
+  /// No description provided for @studyGroupLayers.
+  ///
+  /// In zh, this message translates to:
+  /// **'请选择同一图层中的卡片和手写。'**
+  String get studyGroupLayers;
+
+  /// No description provided for @studyGroupEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'把同一图层的卡片移入框内，即可在这里查看。'**
+  String get studyGroupEmpty;
+
+  /// No description provided for @studyConnectionReader.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看连线'**
+  String get studyConnectionReader;
+
   /// No description provided for @studySearchPaper.
   ///
   /// In zh, this message translates to:

@@ -100,6 +100,7 @@ part 'study_passage_layout.dart';
 part 'study_conversation_ui.dart';
 part 'study_pdf_ui.dart';
 part 'study_paper_focus.dart';
+part 'study_group_frame.dart';
 part 'study_toolbar_ui.dart';
 part 'study_edge_dock.dart';
 part 'study_theme.dart';
@@ -387,9 +388,7 @@ class StudyCanvasState extends State<StudyCanvas>
   bool _trackpadReading = false;
   bool _overReader(Offset local) {
     final point = _world(local);
-    final card = document!.cards
-        .where((c) => document!.visible(c.layer) && c.containsWorld(point))
-        .lastOrNull;
+    final card = document!.cardAt(point);
     return card != null &&
         !card.collapsed &&
         card.readingSurface &&
@@ -1039,14 +1038,7 @@ class StudyCanvasState extends State<StudyCanvas>
         _videoControlPointers.contains(e.pointer))
       return;
     final point = _world(e.localPosition);
-    final card = d.cards
-        .where(
-          (c) =>
-              c.onCanvas &&
-              d.visible(c.layer) &&
-              c.containsWorld(point),
-        )
-        .lastOrNull;
+    final card = d.cardAt(point);
     final actions = card == null
         ? null
         : _cardHeaderActions[card.id]?.currentContext?.findRenderObject()
@@ -2256,7 +2248,7 @@ class StudyCanvasState extends State<StudyCanvas>
                                         ),
                                       ),
                                     ),
-                                    for (final c in d.cards.where(
+                                    for (final c in d.cardPaintOrder.where(
                                       (a) =>
                                           a.onCanvas &&
                                           d.visible(a.layer) &&
@@ -2286,7 +2278,7 @@ class StudyCanvasState extends State<StudyCanvas>
                                                     height:
                                                         c.contentRect.height /
                                                         c.contentScale,
-                                                    child: _keepCardBody(c)
+                                                    child: c.groupFrame ? _groupFrame(c) : _keepCardBody(c)
                                                         ? _card(c)
                                                         : _overviewCard(c),
                                                   ),

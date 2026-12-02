@@ -16,6 +16,7 @@ export 'study_brush.dart';
 export 'study_plugin_objects.dart';
 
 part 'study_stroke_index.dart';
+part 'study_group_geometry.dart';
 
 String studyId() =>
     '${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}-${_nextId++}';
@@ -49,7 +50,7 @@ class _PassageFrame {
 }
 
 /// The reading surface is independent of the on-disk object type and generation.
-enum StudyCardFamily { note, paper, recording, image, liveCard, aside, file }
+enum StudyCardFamily { note, paper, recording, image, group, liveCard, aside, file }
 
 class StudyCard {
   StudyCard({
@@ -206,6 +207,7 @@ class StudyCard {
     const tolerance = 1e-7;
     if (!visualBounds.inflate(tolerance).overlaps(bounds)) return false;
     final frame = corners;
+    if (groupFrame) return frame.every(loop.contains);
     if (loop.contains(frame.first) || containsWorld(polygon.first)) return true;
     for (var i = 0; i < polygon.length; i++) {
       final a = polygon[i], b = polygon[(i + 1) % polygon.length];
@@ -232,8 +234,10 @@ class StudyCard {
   List<StudyBlock> blocks;
   List<StudyAnchor> sources;
   Map<String, String> responses;
+  bool get groupFrame => type == 'text' && generation == 'group-frame';
   bool get fileCard => type == 'text' && generation == 'file-original';
   StudyCardFamily get family => switch (type) {
+    'text' when groupFrame => StudyCardFamily.group,
     'text' when fileCard => StudyCardFamily.file,
     'text' when officeOriginal && const {'.ppt', '.pptx'}.any(source.toLowerCase().endsWith) => StudyCardFamily.paper,
     'text' || 'note' || 'explanation' || 'knowledge' || 'practice' =>

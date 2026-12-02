@@ -285,6 +285,7 @@ extension _StudyToolbars on StudyCanvasState {
       ),
       _divider(false, compact: true),
       _topAction(l10n.studyInsertTextNote, Icons.text_fields, () => _text()),
+      _topAction(l10n.studyGroupFrame, Icons.crop_landscape, _makeGroupFrame),
       _topAction(l10n.studyInsertFile, Icons.image_outlined, () => _import()),
       _divider(false, compact: true),
       _topAction(l10n.studyLayers, Icons.layers_outlined, _layers),

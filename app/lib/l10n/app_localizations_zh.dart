@@ -6409,6 +6409,27 @@ class AppLocalizationsZh extends AppLocalizations {
   String get studyFit => '显示全部材料';
 
   @override
+  String get studyGroupNoDuplicate => '框内含有主录像或旁问便签，无法复制整个分组。';
+
+  @override
+  String get studyGroupFrame => '分组框';
+
+  @override
+  String get studyGroupSelection => '用分组框围住选区';
+
+  @override
+  String get studyUngroup => '解散分组';
+
+  @override
+  String get studyGroupLayers => '请选择同一图层中的卡片和手写。';
+
+  @override
+  String get studyGroupEmpty => '把同一图层的卡片移入框内，即可在这里查看。';
+
+  @override
+  String get studyConnectionReader => '查看连线';
+
+  @override
   String get studySearchPaper => '搜索 PDF 全文';
 
   @override
