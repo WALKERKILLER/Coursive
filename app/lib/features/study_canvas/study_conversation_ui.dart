@@ -43,7 +43,7 @@ extension _StudyModules on StudyCanvasState {
     bool bind = true,
   }) async {
     final d = document;
-    if (d == null || !d.editable(d.activeLayer)) return;
+    if (d == null) return;
     final picked =
         bind &&
         (_selection.isNotEmpty ||
@@ -63,6 +63,8 @@ extension _StudyModules on StudyCanvasState {
     state = _conversationKeys[_activeConversation]?.currentState;
     if (newConversation || (state == null && picked)) {
       await _startConversation(bind: bind, snapshot: snapshot);
+    } else if (state == null && _activeConversation == null) {
+      _activeConversation = _threads.lastOrNull?.id;
     } else if (state != null && picked) {
       await state.bind(snapshot?.query ?? _selectedQuery(), []);
       if (snapshot != null) await state.attachSnapshot(snapshot);
@@ -321,12 +323,12 @@ class _ConversationBody extends StatefulWidget {
   const _ConversationBody({
     super.key,
     required this.owner,
-    required this.card,
+    required this.thread,
     required this.active,
     this.initial,
   });
   final StudyCanvasState owner;
-  final StudyCard card;
+  final _CanvasThread thread;
   final bool active;
   final Map? initial;
   @override
@@ -351,7 +353,7 @@ class _ConversationBodyState extends State<_ConversationBody> {
       jsonDecode(jsonEncode(data!['query'])) as Map<String, dynamic>;
   List get turns => data!['turns'] as List;
   StudyAnchor? get _asideAnchor =>
-      widget.card.passageAside ? widget.card.sources.firstOrNull : null;
+      widget.thread.passage;
   @override
   void initState() {
     super.initState();
@@ -362,7 +364,7 @@ class _ConversationBodyState extends State<_ConversationBody> {
     try {
       final value = await owner.widget.api.canvasConversation(
         owner.widget.host.id,
-        widget.card.conversationId,
+        widget.thread.conversationId,
       );
       if (!mounted) return;
       data = Map<String, dynamic>.from(value as Map);
@@ -382,7 +384,6 @@ class _ConversationBodyState extends State<_ConversationBody> {
         }
       }
       setState(() {});
-      _summarize();
       if (generatedDraft) {
         await save();
         if (!mounted) return;
@@ -397,7 +398,7 @@ class _ConversationBodyState extends State<_ConversationBody> {
         if (initial['snapshot'] is StudySnapshot)
           await attachSnapshot(initial['snapshot'] as StudySnapshot);
         // The first question typed on the idle stage, or 「选择参考资料」.
-        owner._initialConversations.remove(widget.card.id);
+        owner._initialConversations.remove(widget.thread.id);
         if (!mounted) return;
         if (initial['send'] is String) {
           data!['allow_images'] = initial['allow_images'] == true;
@@ -414,20 +415,9 @@ class _ConversationBodyState extends State<_ConversationBody> {
     }
   }
 
-  /// Tells this conversation's node how far it went.
-  void _summarize() {
-    if (data == null || owner._disposed) return;
-    owner._threadSummary[widget.card.id] = {
-      'turns': turns.length,
-      'last': turns.isEmpty ? '' : '${(turns.last as Map)['question'] ?? ''}',
-    };
-    owner._threadTick.value++;
-  }
-
   Future<bool> save() async {
     saveTimer?.cancel();
     if (data == null) return false;
-    _summarize();
     bool ok = true;
     final snapshot = jsonDecode(jsonEncode(data!)) as Map;
     snapshot['draft'] = input.text;
@@ -437,7 +427,7 @@ class _ConversationBodyState extends State<_ConversationBody> {
       try {
         final out = await owner.widget.api.saveCanvasConversation(
           owner.widget.host.id,
-          widget.card.conversationId,
+          widget.thread.conversationId,
           snapshot,
         );
         data!['revision'] = out['revision'];
@@ -852,7 +842,7 @@ class _ConversationBodyState extends State<_ConversationBody> {
           : question;
       final out = await owner.widget.api.startCanvasRun({
         if (owner.widget.standalone) 'canvas_id': owner.widget.host.id else 'lecture_id': owner.widget.ctl.lectureId,
-        'conversation_id': widget.card.conversationId,
+        'conversation_id': widget.thread.conversationId,
         'task': ?task,
         'turn_id': turn['id'],
         'question': agentQuestion,
@@ -1027,7 +1017,7 @@ class _ConversationBodyState extends State<_ConversationBody> {
         await save();
         // A finished draft opens for review; nothing is written until then.
         if (mounted && outlineProposal(turn) != null) {
-          owner._openReview(widget.card.id, '${turn['id']}');
+          owner._openReview(widget.thread.id, '${turn['id']}');
         }
       } else if (out['state'] == 'error' || out['state'] == 'cancelled') {
         turn['state'] = out['state'];
@@ -1074,7 +1064,7 @@ class _ConversationBodyState extends State<_ConversationBody> {
     return _StageView(
       owner: owner,
       active: widget.active,
-      thread: widget.card,
+      thread: widget.thread,
       input: input,
       attachments: ready ? attachments : const [],
       pendingSnapshots: pendingSnapshots,

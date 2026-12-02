@@ -539,7 +539,7 @@ extension _StudyEvidence on StudyCanvasState {
       _selection
         ..clear()
         ..addAll(mark.selection.where((id) => d.cards.any((c) => c.id == id)));
-      if (d.cards.any((c) => c.id == mark.thread)) {
+      if (_threads.any((t) => t.id == mark.thread)) {
         _activeConversation = mark.thread;
       }
       final r = mark.region;

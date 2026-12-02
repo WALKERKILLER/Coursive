@@ -422,13 +422,9 @@ void main() {
         await t.tap(inCard(find.byTooltip('新对话')));
         await t.pumpAndSettle();
       }
-      expect(
-        d.cards
-            .where((c) => c.type == 'conversation')
-            .map((c) => c.conversationId)
-            .toSet(),
-        hasLength(2),
-      );
+      expect(d.cards.where((c) => c.type == 'conversation'), isEmpty);
+      expect(api.conversations.keys, hasLength(2));
+      expect(api.conversations.keys, everyElement(startsWith('sidebar-')));
       expect(api.request, isNull);
       await close(t);
     },

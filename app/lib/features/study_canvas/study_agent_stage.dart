@@ -8,15 +8,44 @@ part of 'study_canvas.dart';
 const studyZoomInset = Space.md;
 const studyZoomWidth = 172.0;
 
+/// General chats live in conversation files. Older documents can use a distinct
+/// object ID for their history entry. Only a passage aside has canvas geometry.
+class _CanvasThread {
+  const _CanvasThread(this.id, this.conversationId, this.title, [this.aside]);
+
+  factory _CanvasThread.fromCard(StudyCard card) => _CanvasThread(
+    card.id, card.conversationId, card.title, card.passageAside ? card : null,
+  );
+
+  final String id, conversationId, title;
+  final StudyCard? aside;
+  StudyAnchor? get passage => aside?.sources.firstOrNull;
+}
+
 extension _StudyStage on StudyCanvasState {
-  List<StudyCard> get _threads => [...?document?.cards.where((c)=>c.type=='conversation'&&!c.passageAside),..._sidebarCards.values];
-  StudyCard _sidebarCard(String id)=>StudyCard(id:id,type:'conversation',layer:'main',conversationId:id,rect:Rect.zero,title:l10n.studyThreadTitle(_threads.length+1));
-  Future<void> _loadSidebarCards() async {
-    try{
-      final ids=await widget.api.canvasSidebarThreads(widget.host.id) as List;
-      if(!mounted||ids.isEmpty)return;
-      _update((){for(final id in ids.whereType<String>()){_sidebarCards.putIfAbsent(id,()=>_sidebarCard(id));}});
-    }catch(_){}
+  List<_CanvasThread> get _threads {
+    final legacy = document?.cards.where(
+      (card) => card.type == 'conversation' && !card.passageAside,
+    ).map(_CanvasThread.fromCard) ?? const <_CanvasThread>[];
+    final known = legacy.map((thread) => thread.conversationId).toSet();
+    return [...legacy, ..._sidebarThreads.values.where((t) => !known.contains(t.conversationId))];
+  }
+
+  _CanvasThread _sidebarThread(String id) =>
+      _CanvasThread(id, id, l10n.studyThreadTitle(_threads.length + 1));
+
+  Future<void> _loadSidebarThreads() async {
+    try {
+      final ids = await widget.api.canvasSidebarThreads(widget.host.id) as List;
+      if (!mounted || ids.isEmpty) return;
+      _update(() {
+        for (final id in ids.whereType<String>()) {
+          _sidebarThreads.putIfAbsent(id, () => _sidebarThread(id));
+        }
+      });
+    } on Exception {
+      // The threads embedded in older canvas documents are still available.
+    }
   }
 
   Widget _agentStage() {
@@ -39,19 +68,19 @@ extension _StudyStage on StudyCanvasState {
                     () => GlobalKey<_ConversationBodyState>(),
                   ),
                   owner: this,
-                  card: threads[id]!,
+                  thread: threads[id]!,
                   initial: _initialConversations[id],
                   active: id == _activeConversation,
                 ),
               ),
             ),
-          if (_activeConversation == null)
+          if (_activeConversation == null && _stageOpen)
             _StageView(
               key: const ValueKey('study-stage-idle'),
               owner: this,
               active: true,
               input: _idleInput,
-              onSend: (text) => _startConversation(send: text,sideOnly:true),
+              onSend: (text) => _startConversation(send: text),
               onPickSources: () => _startConversation(pick: true),
               onDrop: (id) {
                 _selection
@@ -66,25 +95,11 @@ extension _StudyStage on StudyCanvasState {
     );
   }
 
-  /// Retain conversation identities and histories without moving saved objects.
-  void _adoptThreads(StudyDocument d) {
-    if (!_sidebarCards.containsKey(_activeConversation) && !d.cards.any((c) => c.id == _activeConversation)) {
-      _activeConversation = d.cards
-          .where((c) => c.type == 'conversation' && !c.passageAside)
-          .lastOrNull
-          ?.id;
-    }
-  }
-
-  /// Starts a conversation node bound to the current selection; [send]
-  /// asks its first question once the node has loaded.
   Future<void> _startConversation({
     String? send,
     bool bind = true,
-    bool sideOnly = false,
     bool pick = false,
     bool allowImages = false,
-    Offset? at,
     String? task,
     StudySnapshot? snapshot,
     Map<String, dynamic>? sourceQuery,
@@ -92,8 +107,9 @@ extension _StudyStage on StudyCanvasState {
     StudyAnchor? passageAnchor,
   }) async {
     final d = document;
-    if (d == null || !d.editable(beside?.layer ?? d.activeLayer)) return;
-    if (d.cards.length >= 2000) {
+    if (d == null) return;
+    if (passageAnchor != null && !d.editable(beside?.layer ?? d.activeLayer)) return;
+    if (passageAnchor != null && d.cards.length >= 2000) {
       _toast(l10n.studyCardLimit);
       return;
     }
@@ -114,25 +130,28 @@ extension _StudyStage on StudyCanvasState {
     if (snapshot?.query != null)
       query = Map<String, dynamic>.from(snapshot!.query!);
     final draft = passageAnchor == null ? _idleInput.text : '';
-    if (!mounted) return;
-    final card = sideOnly ? _sidebarCard('sidebar-${studyId()}') : StudyCard(
-      id: studyId(),
-      type: 'conversation',
-      layer: beside?.layer ?? d.activeLayer,
-      generation: passageAnchor == null ? '' : 'markdown-aside',
-      sources: [if (passageAnchor != null) passageAnchor],
-      rect: beside != null
-          ? _placeNear(beside.visualBounds, const Size(440, 440))
-          : at == null
-          ? _freeSpot(const Size(300, 200))
-          : Rect.fromCenter(center: at, width: 300, height: 200),
-      title: passageAnchor == null
-          ? l10n.studyThreadTitle(_threads.length + 1)
-          : '${l10n.studyHandoutAside} · ${passageAnchor.quote.characters.take(40)}',
-      conversationId: studyId(),
-    );
-    if(sideOnly){_sidebarCards[card.id]=card;}else{d.checkpoint();d.cards.add(card);d.changed();}
-    _initialConversations[card.id] = {
+    if (!mounted || !identical(d, document)) return;
+    final _CanvasThread thread;
+    if (passageAnchor == null) {
+      final id = 'sidebar-${studyId()}';
+      thread = _sidebarThreads[id] = _sidebarThread(id);
+    } else {
+      final card = StudyCard(
+        id: studyId(),
+        type: 'conversation',
+        layer: beside?.layer ?? d.activeLayer,
+        generation: 'markdown-aside',
+        sources: [passageAnchor],
+        rect: _placeNear(beside?.visualBounds, const Size(440, 440)),
+        title: '${l10n.studyHandoutAside} · ${passageAnchor.quote.characters.take(40)}',
+        conversationId: studyId(),
+      );
+      d.checkpoint();
+      d.cards.add(card);
+      d.changed();
+      thread = _CanvasThread.fromCard(card);
+    }
+    _initialConversations[thread.id] = {
       'query': query,
       'visuals': <Map<String, dynamic>>[],
       'snapshot': snapshot,
@@ -142,13 +161,13 @@ extension _StudyStage on StudyCanvasState {
       'task': ?task,
       if (pick) 'pick': true,
     };
-    if (card.passageAside) {
+    if (thread.aside case final card?) {
       _revealCard(card);
       return;
     }
     _idleInput.clear();
     _update(() {
-      _activeConversation = card.id;
+      _activeConversation = thread.id;
       _stageOpen = true;
     });
   }
@@ -420,124 +439,6 @@ extension _StudyStage on StudyCanvasState {
   }
 }
 
-/// A conversation on the canvas: its name, how far it went, and the last
-/// question. Opening it brings the conversation to the stage.
-class _ThreadNode extends StatefulWidget {
-  const _ThreadNode({required this.owner, required this.card});
-  final StudyCanvasState owner;
-  final StudyCard card;
-
-  @override
-  State<_ThreadNode> createState() => _ThreadNodeState();
-}
-
-class _ThreadNodeState extends State<_ThreadNode> {
-  StudyCanvasState get owner => widget.owner;
-
-  @override
-  void initState() {
-    super.initState();
-    // A mounted conversation reports its own summary; others are read once.
-    if (!owner._threadSummary.containsKey(widget.card.id)) unawaited(_read());
-  }
-
-  Future<void> _read() async {
-    try {
-      final value = await owner.widget.api.canvasConversation(
-        owner.widget.host.id,
-        widget.card.conversationId,
-      );
-      final turns = (value as Map)['turns'] as List? ?? const [];
-      if (!mounted || owner._threadSummary.containsKey(widget.card.id)) return;
-      owner._threadSummary[widget.card.id] = {
-        'turns': turns.length,
-        'last': turns.isEmpty ? '' : '${(turns.last as Map)['question'] ?? ''}',
-      };
-      owner._threadTick.value++;
-    } catch (_) {}
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final tt = Theme.of(context).textTheme;
-    return ValueListenableBuilder<int>(
-      valueListenable: owner._threadTick,
-      builder: (context, _, _) {
-        final active = owner._activeConversation == widget.card.id;
-        final summary = owner._threadSummary[widget.card.id];
-        final count = summary?['turns'] as int? ?? 0;
-        final last = '${summary?['last'] ?? ''}';
-        return InkWell(
-          onTap: () => owner._activateThread(widget.card.id),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-              Space.lg,
-              Space.md,
-              Space.lg,
-              Space.sm,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    if (active) ...[
-                      DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: cs.primary,
-                          shape: BoxShape.circle,
-                        ),
-                        child: const SizedBox.square(dimension: 8),
-                      ),
-                      const SizedBox(width: Space.sm),
-                    ],
-                    Expanded(
-                      child: Text(
-                        active
-                            ? l10n.studyThreadActive
-                            : l10n.studyThreadTurns(count),
-                        style: tt.labelMedium?.copyWith(
-                          color: active ? cs.primary : cs.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: Space.sm),
-                Expanded(
-                  child: Text(
-                    active
-                        ? l10n.studyThreadActiveHint
-                        : last.isEmpty
-                        ? l10n.studyThreadEmpty
-                        : last,
-                    style: tt.bodyMedium?.copyWith(
-                      color: active ? cs.onSurfaceVariant : cs.onSurface,
-                      height: 1.45,
-                    ),
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                if (!active)
-                  Align(
-                    alignment: AlignmentDirectional.centerEnd,
-                    child: TextButton.icon(
-                      onPressed: () => owner._activateThread(widget.card.id),
-                      icon: const Icon(Icons.south_rounded, size: 16),
-                      label: Text(l10n.studyThreadOpen),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-}
-
 /// Icons for the kinds of material a conversation can read.
 IconData _sourceIcon(Map source) => switch ('${source['kind']}') {
   'video' => Icons.smart_display_outlined,
@@ -638,7 +539,7 @@ class _StageView extends StatefulWidget {
   final TextEditingController input;
   final ValueChanged<String> onSend;
   final ValueChanged<String> onDrop;
-  final StudyCard? thread;
+  final _CanvasThread? thread;
   final List turns, sources;
   final bool busy, loading;
   final Map? live;
@@ -766,8 +667,8 @@ class _StageViewState extends State<_StageView>
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     _claim();
-    if (widget.thread?.passageAside == true) {
-      final anchor = widget.thread!.sources.firstOrNull;
+    if (widget.thread?.aside != null) {
+      final anchor = widget.thread!.passage;
       return LayoutBuilder(
         builder: (context, bounds) => Padding(
           padding: const EdgeInsets.all(Space.sm),
@@ -1296,9 +1197,7 @@ class _StageViewState extends State<_StageView>
   Widget _composerPane(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
-    final passage = widget.thread?.passageAside == true
-        ? widget.thread!.sources.firstOrNull
-        : null;
+    final passage = widget.thread?.passage;
     final sources = widget.sources.cast<Map>().where(
       (s) =>
           passage == null ||
@@ -1311,7 +1210,7 @@ class _StageViewState extends State<_StageView>
         if (details.data is! String && details.data is! StudySelectionDrop)
           return false;
         if (widget.loading ||
-            (widget.thread?.passageAside == true &&
+            (widget.thread?.aside != null &&
                 details.data is StudySelectionDrop))
           return false;
         setState(() => _hover = true);
@@ -2420,7 +2319,7 @@ class _OutlineCard extends StatelessWidget {
   const _OutlineCard({required this.owner, required this.turn, this.thread});
   final StudyCanvasState owner;
   final Map turn;
-  final StudyCard? thread;
+  final _CanvasThread? thread;
 
   @override
   Widget build(BuildContext context) {

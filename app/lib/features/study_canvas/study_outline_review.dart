@@ -564,7 +564,7 @@ class _OutlineReviewState extends State<_OutlineReview> {
     final title = '${proposal['title']}'.trim();
     owner._pinAnswer(
       widget.turn,
-      widget.conversation.widget.card.conversationId,
+      widget.conversation.widget.thread.conversationId,
       text: _markdown,
       title: title,
     );
@@ -1445,7 +1445,7 @@ class _OutlineReviewState extends State<_OutlineReview> {
     final tt = Theme.of(context).textTheme;
     final accepted = proposal['state'] == 'accepted';
     final dirty = _dirty;
-    final conversation = widget.conversation.widget.card.conversationId;
+    final conversation = widget.conversation.widget.thread.conversationId;
     final status =
         _error ??
         _notice ??

@@ -26,7 +26,8 @@ class FixtureApi extends Api {
   FixtureApi(this.doc) : super('http://127.0.0.1:9', 'fixture');
   Map<String, dynamic> doc;
   @override
-  Future<dynamic> canvasSidebarThreads(String id) async => [];
+  Future<dynamic> canvasSidebarThreads(String id) async =>
+      conversations.keys.where((key) => key.startsWith('sidebar-')).toList();
   @override
   Future<dynamic> listCanvasDrafts(String id) async => [];
   @override
@@ -1157,7 +1158,7 @@ void main() {
       await t.tap(find.byTooltip('发送'));
       await t.pumpAndSettle();
       expect(find.text('尚未配置模型，请到设置添加'), findsOneWidget);
-      expect(key.currentState!.document!.cards.length, 2);
+      expect(key.currentState!.document!.cards.single.id, 'text');
       expect(api.conversations.values.single['turns'], isNotEmpty);
 
       await t.pumpWidget(const SizedBox());

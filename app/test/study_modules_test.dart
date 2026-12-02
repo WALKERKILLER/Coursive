@@ -9,6 +9,14 @@ import 'study_canvas_ui_test.dart' as fixture;
 class AnswerApi extends fixture.FixtureApi {
   AnswerApi(super.doc, {this.sources = const []});
   final List<Map<String, dynamic>> sources;
+  final historyReads = <String>[];
+
+  @override
+  Future<dynamic> canvasConversation(String id, String conversation) {
+    historyReads.add(conversation);
+    return super.canvasConversation(id, conversation);
+  }
+
   @override
   Future<dynamic> canvasRun(String id) async => {
     'id': id,
@@ -78,6 +86,30 @@ void main() {
     );
   });
 
+  testWidgets('opening legacy canvas reads chat history only on request', (t) async {
+    final doc = StudyDocument()..cards.add(StudyCard(
+      id: 'old-object',
+      type: 'conversation',
+      layer: 'main',
+      rect: const Rect.fromLTWH(400, 100, 300, 200),
+      title: 'Saved discussion',
+      conversationId: 'separate-history',
+    ));
+    final api = AnswerApi(doc.json());
+    final state = await fixture.open(t, api);
+    expect(api.historyReads, isEmpty);
+    expect(find.text('Saved discussion'), findsNothing);
+    expect(find.byKey(const ValueKey('study-card/old-object')), findsNothing);
+    await t.tap(find.byKey(const ValueKey('study-ai-tab')));
+    await t.pumpAndSettle();
+    expect(api.historyReads, ['separate-history']);
+    expect(find.text('Saved discussion'), findsOneWidget);
+    expect(state.currentState!.document!.cards.single.json(), doc.cards.single.json());
+    expect(api.conversations, isEmpty);
+    await t.pumpWidget(const SizedBox());
+    await t.pumpAndSettle();
+  });
+
   testWidgets('subtitles drag from the shelf onto the canvas as cited cards', (
     t,
   ) async {
@@ -117,15 +149,18 @@ void main() {
     expect((chapterCard.rect.center - world).distance, lessThan(80));
     await t.tap(find.byKey(const ValueKey('study-shelf-threads')));
     await t.pumpAndSettle();
-    await t.tap(find.byTooltip('放到画布').first);
+    final savedEdit = d.edit;
+    await t.tap(find.widgetWithText(ListTile, '新对话'));
     await t.pumpAndSettle();
-    expect(d.cards.where((c) => c.type == 'conversation'), hasLength(1));
+    expect(d.edit, savedEdit);
+    expect(d.cards.where((c) => c.type == 'conversation'), isEmpty);
+    expect(api.conversations.keys.single, startsWith('sidebar-'));
     await t.pumpWidget(const SizedBox());
     await t.pumpAndSettle();
   });
 
   testWidgets(
-    'independent conversation modules persist drafts; ordinary answers are not errors',
+    'chat sidecars persist drafts and history without inserting canvas objects',
     (t) async {
       final api = AnswerApi(StudyDocument().json());
       final key = await fixture.open(t, api);
@@ -159,8 +194,9 @@ void main() {
         key.currentState!.document!.cards
             .where((c) => c.type == 'conversation')
             .length,
-        2,
+        0,
       );
+      expect(api.conversations, hasLength(2));
       expect(api.request!['selection']['include_video'], false);
       expect(
         key.currentState!.document!.cards.any((c) => c.id == 'forbidden'),
@@ -211,12 +247,9 @@ void main() {
         findsOneWidget,
       );
       // History is available in the sidebar without visible conversation cards.
-      final threads = reopened.currentState!.document!.cards
-          .where((c) => c.type == 'conversation')
-          .toList();
-      await t.tap(find.text(threads.last.title));
+      await t.tap(find.text('对话 2'));
       await t.pumpAndSettle();
-      await t.tap(find.widgetWithText(MenuItemButton, threads.first.title));
+      await t.tap(find.widgetWithText(MenuItemButton, '对话 1'));
       await t.pumpAndSettle();
       expect(
         t

@@ -249,7 +249,7 @@ class StudyCanvasState extends State<StudyCanvas>
 
   final _topBarKey = GlobalKey();
   final _moduleKey = GlobalKey(), _toolbarKey = GlobalKey();
-  final _sidebarCards=<String,StudyCard>{};
+  final _sidebarThreads = <String, _CanvasThread>{};
   final _conversationKeys = <String, GlobalKey<_ConversationBodyState>>{};
   final _initialConversations = <String, Map>{};
   String? _activeConversation;
@@ -258,8 +258,6 @@ class StudyCanvasState extends State<StudyCanvas>
   final _liveThreads = <String>{};
 
   /// Last known turn count and question per conversation, for thread nodes.
-  final _threadSummary = <String, Map>{};
-  final _threadTick = ValueNotifier(0);
   final _stageKeys = <GlobalKey>{};
   bool get _inlinePDF =>
       widget.pdfLibraryRoot != null &&
@@ -418,7 +416,7 @@ class StudyCanvasState extends State<StudyCanvas>
     if (widget.standalone) _tool = StudyTool.pen;
     _load();
     unawaited(_draftReview.refresh());
-    unawaited(_loadSidebarCards());
+    unawaited(_loadSidebarThreads());
     _syncCheck = Timer.periodic(const Duration(seconds: 5), (_) {
       final lifecycle = WidgetsBinding.instance.lifecycleState;
       if (lifecycle == AppLifecycleState.paused ||
@@ -520,7 +518,6 @@ class StudyCanvasState extends State<StudyCanvas>
       _persistence.loaded(data, d, recovered: draft != null);
       document?.dispose();
       document = d;
-      _adoptThreads(d);
       d.addListener(_changed);
       unawaited(_cardNotes.refresh(d));
       setState(() {
@@ -536,7 +533,7 @@ class StudyCanvasState extends State<StudyCanvas>
           if(widget.focusCard case final id?) _locateMemoryCard(id);
           if (widget.initialFiles.isNotEmpty) await _import(provided: widget.initialFiles);
           if (mounted && widget.initialIntent.isNotEmpty) {
-            await _startConversation(send: widget.initialIntent, bind: false, task: 'propose_draft',sideOnly:true);
+            await _startConversation(send: widget.initialIntent, bind: false, task: 'propose_draft');
           }
         });
       }
@@ -819,7 +816,6 @@ class StudyCanvasState extends State<StudyCanvas>
     _holdCue.dispose();
     _camera.dispose();
     _cursor.dispose();
-    _threadTick.dispose();
     _composerFocus.dispose();
     _idleInput.dispose();
     _quickInput.dispose();
@@ -2803,14 +2799,13 @@ class StudyCanvasState extends State<StudyCanvas>
                       'pdfdoc' => _PDFBody(owner: this, card: c),
                       'conversation' when c.passageAside => _ConversationBody(
                         key: _conversationKeys.putIfAbsent(c.id, () => GlobalKey<_ConversationBodyState>()),
-                        owner: this, card: c, active: false,
+                        owner: this, thread: _CanvasThread.fromCard(c), active: false,
                         initial: _initialConversations[c.id] ?? (c.sources.isEmpty ? null : {
                           'query': _passageQuery(c.sources.first),
                           'visuals': <Map<String,dynamic>>[],
                         }),
                       ),
                       'text' when c.passageNote && _editingPassage == c.id => _passageEditor(c),
-                      'conversation' => _ThreadNode(owner: this, card: c),
                       'lecture' => Column(
                         children: [
                           Expanded(

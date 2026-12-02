@@ -14,7 +14,7 @@ class StudyAsset {
     this.size = const Size(420, 320),
   });
 
-  /// segments, file, quiz, note, thread or new-thread.
+  /// segments, file, quiz or note.
   final String kind;
   final String title;
   final Object? data;
@@ -115,21 +115,6 @@ extension _StudyShelf on StudyCanvasState {
     switch (a.kind) {
       case 'file':
         await _import(courseware: a.data as String, wholeCourse: true, at: at);
-        return;
-      case 'new-thread':
-        await _startConversation(bind: false, at: at);
-        return;
-      case 'thread':
-        final card = d.cards.where((c) => c.id == a.data).firstOrNull;
-        if (card == null) return;
-        d.checkpoint();
-        card.rect = Rect.fromCenter(
-          center: at,
-          width: card.rect.width,
-          height: card.rect.height,
-        );
-        d.changed();
-        _activateThread(card.id);
         return;
     }
     StudyCard? card;
@@ -1035,39 +1020,20 @@ class _ShelfState extends State<_Shelf> {
   }
 
   Widget _threadList(BuildContext context) {
-    const fresh = StudyAsset('new-thread', '', size: Size(300, 200));
     return ListView(
       padding: const EdgeInsets.fromLTRB(Space.sm, 0, Space.sm, Space.lg),
       children: [
-        _drag(
-          StudyAsset('new-thread', l10n.studyThreadNew, size: fresh.size),
-          Icons.add_comment_outlined,
-          ListTile(
-            leading: const Icon(Icons.add_comment_outlined),
-            title: Text(l10n.studyThreadNew),
-            subtitle: Text(l10n.studyShelfThreadHint),
-            trailing: _place(fresh),
-          ),
+        ListTile(
+          leading: const Icon(Icons.add_comment_outlined),
+          title: Text(l10n.studyThreadNew),
+          onTap: () => owner._startConversation(bind: false),
         ),
         for (final t in owner._threads)
-          _drag(
-            StudyAsset('thread', t.title, data: t.id, size: t.rect.size),
-            Icons.forum_outlined,
-            ListTile(
-              leading: Icon(
-                Icons.forum_outlined,
-                color: t.id == owner._activeConversation
-                    ? Theme.of(context).colorScheme.primary
-                    : null,
-              ),
-              title: Text(t.title),
-              subtitle: Text(
-                l10n.studyThreadTurns(
-                  owner._threadSummary[t.id]?['turns'] as int? ?? 0,
-                ),
-              ),
-              onTap: () => owner._activateThread(t.id),
-            ),
+          ListTile(
+            leading: const Icon(Icons.forum_outlined),
+            selected: t.id == owner._activeConversation,
+            title: Text(t.title),
+            onTap: () => owner._activateThread(t.id),
           ),
       ],
     );
