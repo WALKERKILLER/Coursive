@@ -121,11 +121,12 @@ extension _StudyWorkspaceSurface on StudyCanvasState {
                                 builder: (_, child) => Transform(
                                   alignment: Alignment.topLeft,
                                   transform: Matrix4.identity()
-                                    ..translate(
+                                    ..translateByDouble(
                                       d.camera.dx + stage.left * d.zoom,
                                       d.camera.dy + stage.top * d.zoom,
+                                      0, 1,
                                     )
-                                    ..scale(d.zoom),
+                                    ..scaleByDouble(d.zoom, d.zoom, d.zoom, 1),
                                   child: child,
                                 ),
                                 child: Stack(

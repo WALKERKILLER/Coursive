@@ -302,8 +302,9 @@ class StudyTransformSession {
       );
       if (originals.any((c) => (c.contentScale * _scale - 1).abs() > 1e-9)) {
         document.formatVersion = math.max(format, 7);
-      } else if (_angle != 0 && originals.isNotEmpty)
+      } else if (_angle != 0 && originals.isNotEmpty) {
         document.formatVersion = math.max(format, 6);
+      }
       document.changed();
     }
     _closed = true;

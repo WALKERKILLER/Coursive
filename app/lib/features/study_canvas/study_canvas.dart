@@ -44,7 +44,7 @@ import '../player/pdf_dock.dart';
 import '../assistant/assistant_controller.dart';
 import '../assistant/assistant_panel.dart';
 
-import 'package:path/path.dart' as filePath;
+import 'package:path/path.dart' as file_path;
 
 import '../player/video_card_hold.dart';
 import '../practice/quiz.dart';

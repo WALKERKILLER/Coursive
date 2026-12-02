@@ -1343,8 +1343,8 @@ void main() {
         t
             .getSemantics(find.byKey(const ValueKey('study-tool-eraser')))
             .getSemanticsData()
-            .hasFlag(ui.SemanticsFlag.isSelected),
-        isFalse,
+            .flagsCollection.isSelected,
+        isNot(ui.Tristate.isTrue),
       );
       await t.pumpWidget(const SizedBox());
       await api.syncEvents.close();

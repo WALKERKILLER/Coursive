@@ -430,7 +430,7 @@ extension _StudyMaterialReader on StudyCanvasState {
             : card.sourceLectureId,
         baseDir: card.originalPath.isEmpty
             ? ''
-            : filePath.posix.dirname(card.originalPath),
+            : file_path.posix.dirname(card.originalPath),
         onRef: (ref) => _followMaterialReference(card, ref),
         decorate: (text, offset, child) => _markdownPassage(
           card,

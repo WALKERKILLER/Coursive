@@ -89,6 +89,7 @@ extension _StudyCardActions on StudyCanvasState {
     }
     try {
       _checkSelectionEdit(d, edit);
+      if (!mounted) return;
       final points = await showDialog<List<Offset>>(
         context: context,
         builder: (_) => _CardCropDialog(image: image, free: free),

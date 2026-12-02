@@ -293,11 +293,11 @@ extension _StudyFileImport on StudyCanvasState {
     required String mime,
     required Future<void> Function(File) write,
   }) async {
-    final filename = filePath.posix.basename(filePath.windows.basename(name));
+    final filename = file_path.posix.basename(file_path.windows.basename(name));
     if (defaultTargetPlatform == TargetPlatform.android) {
       final temp = await Directory.systemTemp.createTemp('coursive-export-');
       try {
-        final file = File(filePath.join(temp.path, 'export'));
+        final file = File(file_path.join(temp.path, 'export'));
         await write(file);
         if (!mounted) return false;
         return await AndroidBridge.saveAs(

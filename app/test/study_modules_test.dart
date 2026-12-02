@@ -56,11 +56,11 @@ class ShelfPlayer extends fixture.FixturePlayer {
       }),
   ];
   @override
-  final chapters = [
+  List<Chapter> get chapters => [
     Chapter({'idx': 0, 'start_ms': 0, 'end_ms': 12000, 'title': '存储层次'}),
   ];
   @override
-  final notes = <Note>[];
+  List<Note> get notes => const [];
   int? sought;
   @override
   int segmentAt(int ms) => segments.lastIndexWhere((s) => s.startMs <= ms);

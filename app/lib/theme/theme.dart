@@ -163,12 +163,21 @@ ThemeData buildTheme(ColorScheme cs, UiPrefs p) {
       style: SegmentedButton.styleFrom(visualDensity: VisualDensity.standard),
     ),
     sliderTheme: SliderThemeData(
-      year2023: false,
+      trackShape: const GappedSliderTrackShape(),
+      thumbShape: const HandleThumbShape(),
+      valueIndicatorShape: const RoundedRectSliderValueIndicatorShape(),
+      tickMarkShape: const RoundSliderTickMarkShape(tickMarkRadius: 2),
+      thumbSize: WidgetStateProperty.resolveWith((states) =>
+        Size(states.contains(WidgetState.pressed) || states.contains(WidgetState.focused) ? 2 : 4, 44)),
+      trackGap: 6,
       trackHeight: 12,
       inactiveTrackColor: cs.secondaryContainer,
     ),
     progressIndicatorTheme: ProgressIndicatorThemeData(
-      year2023: false,
+      strokeAlign: CircularProgressIndicator.strokeAlignInside,
+      strokeCap: StrokeCap.round,
+      circularTrackPadding: const EdgeInsets.all(4),
+      borderRadius: BorderRadius.circular(2),
       linearTrackColor: cs.secondaryContainer,
       circularTrackColor: cs.secondaryContainer,
     ),

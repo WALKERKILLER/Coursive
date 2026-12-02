@@ -105,7 +105,7 @@ class _App extends AppState {
   Future<void> loadCourses({bool sync = false, bool quiet = false}) async {}
 }
 
-Future<_App> pump(WidgetTester tester, MarketApi api) async {
+Future<void> pump(WidgetTester tester, MarketApi api) async {
   tester.view.physicalSize = const Size(1000, 1200);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -122,7 +122,6 @@ Future<_App> pump(WidgetTester tester, MarketApi api) async {
     ),
   );
   await tester.pumpAndSettle();
-  return app;
 }
 
 void main() {

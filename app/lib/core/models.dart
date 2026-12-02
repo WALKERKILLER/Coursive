@@ -249,8 +249,8 @@ class Hit {
   String get snippet => _s(j['snippet']);
 }
 
-class Stream_ {
-  Stream_(this.j);
+class LectureStream {
+  LectureStream(this.j);
   final Map<String, dynamic> j;
   String get label => _s(j['label']);
   String get url => _s(j['url']);
@@ -260,8 +260,8 @@ class Stream_ {
 class LectureMedia {
   LectureMedia(this.j);
   final Map<String, dynamic> j;
-  List<Stream_> get streams => ((j['streams'] as List?) ?? [])
-      .map((e) => Stream_(e as Map<String, dynamic>))
+  List<LectureStream> get streams => ((j['streams'] as List?) ?? [])
+      .map((e) => LectureStream(e as Map<String, dynamic>))
       .toList();
   int get duration => _i(j['duration']);
   Map<String, String> get headers => ((j['headers'] as Map?) ?? {}).map(

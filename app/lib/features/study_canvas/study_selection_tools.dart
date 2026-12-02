@@ -547,6 +547,7 @@ extension _StudySelectionTools on StudyCanvasState {
       throw FormatException(l10n.studySelectionImageLimit);
     }
     _checkSelectionEdit(d, edit);
+    if (!mounted) return;
     final result = await showDialog<String>(
       barrierDismissible: false,
       context: context,

@@ -296,17 +296,17 @@ class DockStrokeList extends ListBase<DockStroke> {
   @override set length(int value) { _all.length = value; _pages = null; }
   @override DockStroke operator [](int index) => _all[index];
   @override void operator []=(int index, DockStroke value) { _all[index] = value; _pages = null; }
-  @override void add(DockStroke value) {
-    _all.add(value);
+  @override void add(DockStroke element) {
+    _all.add(element);
     final pages = _pages;
-    if (pages != null) (pages[value.page] ??= []).add(value);
+    if (pages != null) (pages[element.page] ??= []).add(element);
   }
-  @override void addAll(Iterable<DockStroke> values) {
-    for (final value in values) { add(value); }
+  @override void addAll(Iterable<DockStroke> iterable) {
+    for (final element in iterable) { add(element); }
   }
-  @override void insert(int index, DockStroke value) { _all.insert(index, value); _pages = null; }
-  @override void insertAll(int index, Iterable<DockStroke> values) { _all.insertAll(index, values); _pages = null; }
-  @override void replaceRange(int start, int end, Iterable<DockStroke> values) { _all.replaceRange(start, end, values); _pages = null; }
+  @override void insert(int index, DockStroke element) { _all.insert(index, element); _pages = null; }
+  @override void insertAll(int index, Iterable<DockStroke> iterable) { _all.insertAll(index, iterable); _pages = null; }
+  @override void replaceRange(int start, int end, Iterable<DockStroke> newContents) { _all.replaceRange(start, end, newContents); _pages = null; }
 }
 
 class DockStroke {

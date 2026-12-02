@@ -40,17 +40,17 @@ extension _OriginalMaterial on StudyCanvasState {
       final rel = card.source;
       if (root == null ||
           scope == null ||
-          !filePath.posix.isWithin('$scope/study-assets', rel) ||
-          filePath.posix.normalize(rel) != rel ||
+          !file_path.posix.isWithin('$scope/study-assets', rel) ||
+          file_path.posix.normalize(rel) != rel ||
           rel.contains('\\') ||
           rel.contains(':') ||
-          filePath.posix.isAbsolute(rel)) {
+          file_path.posix.isAbsolute(rel)) {
         throw FormatException(l10n.studyEvidenceMissing);
       }
       final base = await Directory(root).resolveSymbolicLinks();
-      final path = filePath.joinAll([base, ...filePath.posix.split(rel)]);
+      final path = file_path.joinAll([base, ...file_path.posix.split(rel)]);
       final file = File(path);
-      if (!filePath.equals(await file.resolveSymbolicLinks(), path)) {
+      if (!file_path.equals(await file.resolveSymbolicLinks(), path)) {
         throw FormatException(l10n.studyEvidenceMissing);
       }
       if (!mounted || document != doc || !doc.cards.contains(card)) return;

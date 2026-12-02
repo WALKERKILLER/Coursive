@@ -52,8 +52,8 @@ class StudyCanvasVideoState extends State<StudyCanvasVideo> {
   }
 
   @override
-  void didUpdateWidget(covariant StudyCanvasVideo old) {
-    super.didUpdateWidget(old);
+  void didUpdateWidget(covariant StudyCanvasVideo oldWidget) {
+    super.didUpdateWidget(oldWidget);
     _preparePreview();
   }
 

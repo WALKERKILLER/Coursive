@@ -85,11 +85,11 @@ class PlayerViewState extends State<PlayerView> {
     _bump();
   }
   @override
-  void didUpdateWidget(PlayerView old){
-    super.didUpdateWidget(old);
-    if(old.ctl!=ctl){
-      old.ctl.removeListener(_playState);
-      old.ctl.detachView();
+  void didUpdateWidget(PlayerView oldWidget){
+    super.didUpdateWidget(oldWidget);
+    if(oldWidget.ctl!=ctl){
+      oldWidget.ctl.removeListener(_playState);
+      oldWidget.ctl.detachView();
       ctl.attachView();
       ctl.addListener(_playState);
       _wasPlaying=ctl.playing;

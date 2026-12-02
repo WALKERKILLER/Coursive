@@ -82,6 +82,7 @@ extension _StudySnapshotCapture on StudyCanvasState {
             : (query['object_video_ms'] as Map)[c.id] as int;
         final bytes = await _recordingFrame(c, ms, check);
         check();
+        if (!mounted) throw FormatException(l10n.studySelectionChanged);
         await precacheImage(MemoryImage(bytes), context);
         check();
         _captureSession.frames[c.id] = bytes;

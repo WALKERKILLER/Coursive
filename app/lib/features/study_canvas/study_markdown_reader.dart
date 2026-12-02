@@ -69,7 +69,7 @@ extension _StudyMarkdownEditing on StudyCanvasState {
       linkDecorationStyle: TextDecorationStyle.dashed,
       baseDir: card.originalPath.isEmpty
           ? ''
-          : filePath.posix.dirname(card.originalPath),
+          : file_path.posix.dirname(card.originalPath),
       style: TextStyle(
         fontSize: 16,
         height: 1.55,
