@@ -6,11 +6,14 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"path"
 	"slices"
 	"sort"
 	"strconv"
 	"strings"
 	"unicode/utf16"
+
+	"github.com/walkerkiller/coursive/daemon/internal/office"
 )
 
 type StudyAnchor struct {
@@ -350,6 +353,23 @@ func (l *Library) canvasContext(ctx context.Context, canvas, id string, q StudyC
 				boxes = page.Boxes
 			}
 		}
+		availability := "text"
+		if o.Type == "text" && o.Generation == "office-original" && o.Text == "" && budget > 0 {
+			original, err := l.CanvasSource(ctx, canvas, o.Source)
+			if err == nil {
+				o.Text, err = office.Read(ctx, original, strings.ToLower(path.Ext(o.Source)))
+				original.Close()
+			}
+			if ctx.Err() != nil {
+				return out, ctx.Err()
+			}
+			switch {
+			case err != nil:
+				availability = "office_text_unavailable"
+			case o.Text == "":
+				availability = "office_no_text"
+			}
+		}
 		selection := q.Selection
 		if scoped, ok := q.Selections[o.ID]; ok {
 			selection = scoped
@@ -404,7 +424,6 @@ func (l *Library) canvasContext(ctx context.Context, canvas, id string, q StudyC
 				text = ""
 			}
 		}
-		availability := "text"
 		if text == "" && len(anchor.Region) > 0 {
 			availability = "vision_required"
 		}

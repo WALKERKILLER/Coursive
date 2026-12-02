@@ -2,6 +2,8 @@
 
 本文定义原生学习画布的使用和存储接口。接入约束见[规格 0019](specs/0019-lecture-study-canvas.md)，渲染选择见[决策 0019](decisions/0016-native-lecture-study-canvas.md)。
 
+Word（DOC、DOCX）和 PowerPoint（PPT、PPTX）导入时保留原文件。画布读取 Word 正文或按演示顺序读取幻灯片文字。SRT 与 VTT 保留原字幕文本。提取实现及合成夹具来自本仓库提交 `969e008`。[提取器](../daemon/internal/office/text.go)与[四种格式的集成测试](../daemon/internal/library/study_office_test.go)
+
 ## 学习界面
 
 课程的「开始学习」及课次播放入口直接打开学习画布。带时间戳的课次链接打开对应录像的专注阅览器。点击录像卡顶栏的展开按钮可以播放录像、查看字幕与时间轴、把当前画面或字幕放回画布。返回后恢复原视口。录像卡已从画布移除时，仍可从课次链接观看原录像。画布的导航、工具栏与笔盒布局见[画笔与橡皮](drawing-controls.md)。

@@ -223,6 +223,7 @@ class StudyCard {
   List<StudyAnchor> sources;
   Map<String, String> responses;
   StudyCardFamily get family => switch (type) {
+    'text' when officeOriginal && const {'.ppt', '.pptx'}.any(source.toLowerCase().endsWith) => StudyCardFamily.paper,
     'text' || 'note' || 'explanation' || 'knowledge' || 'practice' =>
       StudyCardFamily.note,
     'pdfdoc' || 'pdf' => StudyCardFamily.paper,
@@ -236,9 +237,11 @@ class StudyCard {
   bool get lessonNote => type == 'text' && generation == 'lesson-note' && RegExp(r'^lesson-[0-9a-f]{32}$').hasMatch(documentId);
   bool get externalNote => lessonNote || linkedNote;
   bool get linkedNote => type == 'text' && generation == 'linked-note' && documentId.isNotEmpty;
+  bool get officeOriginal => type == 'text' &&
+      (generation == 'office-original' || generation == 'office-edited');
   bool get markdownReader =>
       type == 'text' &&
-      (externalNote || generation == 'markdown' || pinnedAnswer || generation == 'lecture-reference' ||
+      (externalNote || officeOriginal || generation == 'markdown' || pinnedAnswer || generation == 'lecture-reference' ||
           source.toLowerCase().endsWith('.md') ||
           source.toLowerCase().endsWith('.markdown'));
   bool get passageAside => type == 'conversation' && generation == 'markdown-aside';

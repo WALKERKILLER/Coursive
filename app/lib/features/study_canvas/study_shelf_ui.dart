@@ -847,7 +847,7 @@ class _ShelfState extends State<_Shelf> {
   }
 
   Widget _fileDrag(Map f, Widget child) {
-    final supported = _studyImportable.contains('${f['file_type']}');
+    final supported = canvasMaterialExtensions.contains('${f['file_type']}');
     if (!supported) {
       return Tooltip(
         message: l10n.studyShelfUnsupported,
@@ -914,7 +914,7 @@ class _ShelfState extends State<_Shelf> {
                   f,
                   InkWell(
                     borderRadius: BorderRadius.circular(Corners.md),
-                    onTap: _studyImportable.contains('${f['file_type']}')
+                    onTap: canvasMaterialExtensions.contains('${f['file_type']}')
                         ? () => owner._placeAsset(
                             StudyAsset(
                               'file',
@@ -1037,22 +1037,7 @@ class _ShelfState extends State<_Shelf> {
 }
 
 /// File types the canvas can import (mirrors the importer's accepted types).
-const _studyImportable = {
-  'pdf',
-  'png',
-  'jpg',
-  'jpeg',
-  'gif',
-  'webp',
-  'txt',
-  'md',
-  'markdown',
-  'mp4',
-  'mov',
-  'm4v',
-  'webm',
-  'mkv',
-};
+
 
 /// A stack of up to five files fanned like paper in a hand. Hovering opens
 /// the fan and lifts the file under the pointer; that file drags straight

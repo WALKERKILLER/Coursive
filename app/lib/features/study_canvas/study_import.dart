@@ -111,22 +111,6 @@ extension _StudyFileImport on StudyCanvasState {
     }
   }
 
-  static const _fileExtensions = [
-    'pdf',
-    'png',
-    'jpg',
-    'jpeg',
-    'gif',
-    'webp',
-    'txt',
-    'md',
-    'markdown',
-    'mp4',
-    'mov',
-    'm4v',
-    'webm',
-    'mkv',
-  ];
 
   Future<void> _import({
     String? courseware,
@@ -157,7 +141,7 @@ extension _StudyFileImport on StudyCanvasState {
         for (final path in paths.toSet()) {
           final suffix = filePath.extension(path).toLowerCase();
           if (suffix.length > 1 &&
-              _fileExtensions.contains(suffix.substring(1)) &&
+              canvasMaterialExtensions.contains(suffix.substring(1)) &&
               await FileSystemEntity.type(path) == FileSystemEntityType.file) {
             files.add(_StudyImportFile.local(XFile(path)));
           }
@@ -174,7 +158,7 @@ extension _StudyFileImport on StudyCanvasState {
       } else if (courseware == null) {
         if (defaultTargetPlatform == TargetPlatform.android) {
           picked = await AndroidBridge.pickCanvasMaterials(
-            _fileExtensions,
+            canvasMaterialExtensions,
             multiple: true,
           );
           files.addAll(
@@ -191,7 +175,7 @@ extension _StudyFileImport on StudyCanvasState {
             acceptedTypeGroups: [
               XTypeGroup(
                 label: l10n.studyMaterials,
-                extensions: _fileExtensions,
+                extensions: canvasMaterialExtensions,
               ),
             ],
           );

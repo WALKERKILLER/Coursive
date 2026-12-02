@@ -16,6 +16,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/walkerkiller/coursive/daemon/internal/office"
 	"github.com/walkerkiller/coursive/daemon/internal/pluginfabric"
 )
 
@@ -602,12 +603,14 @@ func importAssetAt(ctx context.Context, r *os.Root, dir, name string, reader io.
 		kind = "image"
 	case ".pdf":
 		kind = "pdf"
-	case ".txt", ".md", ".markdown":
+	case ".doc", ".docx", ".ppt", ".pptx":
+		kind = "office"
+	case ".txt", ".md", ".markdown", ".srt", ".vtt":
 		kind = "text"
 	case ".mp4", ".mov", ".m4v", ".webm", ".mkv":
 		kind = "video"
 	default:
-		return out, fmt.Errorf("%w：支持 PDF、图片、TXT/Markdown 和视频", ErrStudyInvalid)
+		return out, fmt.Errorf("%w：支持 PDF、Word、PowerPoint、图片、文本、字幕和视频", ErrStudyInvalid)
 	}
 	temp, e := os.MkdirTemp("", "coursive-study-import-")
 	if e != nil {
@@ -635,6 +638,22 @@ func importAssetAt(ctx context.Context, r *os.Root, dir, name string, reader io.
 	}
 	object := StudyObject{ID: studyID(), Type: kind, Layer: "main", W: 600, H: 440, Title: Sanitize(name, "素材")}
 	switch kind {
+	case "office":
+		input, err := os.Open(source)
+		if err != nil {
+			return out, err
+		}
+		text, err := office.Read(ctx, input, ext)
+		err = errors.Join(err, input.Close())
+		if err != nil {
+			if ctx.Err() != nil {
+				return out, ctx.Err()
+			}
+			return out, fmt.Errorf("%w：%w", ErrStudyInvalid, err)
+		}
+		object.Type, object.Generation = "text", "office-original"
+		object.Text, object.Path = text, "source"+ext
+		out.Objects = []StudyObject{object}
 	case "text":
 		b, e := os.ReadFile(source)
 		if e != nil {

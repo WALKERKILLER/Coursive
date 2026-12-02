@@ -7,6 +7,12 @@ import 'package:http/http.dart' as http;
 
 import '../l10n/l10n.dart';
 
+/// File-picker and course-shelf formats accepted by the canvas assets endpoint.
+const canvasMaterialExtensions = <String>[
+  'pdf', 'png', 'jpg', 'jpeg', 'gif', 'webp', 'txt', 'md', 'markdown',
+  'mp4', 'mov', 'm4v', 'webm', 'mkv', 'doc', 'docx', 'ppt', 'pptx', 'srt', 'vtt',
+];
+
 class ApiError implements Exception {
   ApiError(this.status, this.message, {this.captcha = false});
   final int status;

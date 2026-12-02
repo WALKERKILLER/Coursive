@@ -1862,6 +1862,7 @@ class StudyCanvasState extends State<StudyCanvas>
       d.checkpoint();
       if (card != null) {
         _rebaseMarkdownNotes(card, text);
+        if (card.generation == 'office-original' && card.text != text) card.generation = 'office-edited';
         card.text = text;
       }
     }
