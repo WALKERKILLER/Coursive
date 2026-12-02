@@ -14370,7 +14370,7 @@ abstract class AppLocalizations {
   /// No description provided for @canvasOtherMatches.
   ///
   /// In zh, this message translates to:
-  /// **'其他资料包与画布'**
+  /// **'其他课程与画布'**
   String get canvasOtherMatches;
 
   /// No description provided for @canvasOrigin.
@@ -14460,7 +14460,7 @@ abstract class AppLocalizations {
   /// No description provided for @canvasSourcePacks.
   ///
   /// In zh, this message translates to:
-  /// **'资料包'**
+  /// **'课程资料'**
   String get canvasSourcePacks;
 
   /// No description provided for @canvasArchiveTerms.
@@ -14670,7 +14670,7 @@ abstract class AppLocalizations {
   /// No description provided for @chatMentionPack.
   ///
   /// In zh, this message translates to:
-  /// **'引用资料包'**
+  /// **'引用课程资料'**
   String get chatMentionPack;
 
   /// No description provided for @studyDiscardAndLeave.
@@ -14804,6 +14804,114 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'展开未完成：{error}。已展开的页面和笔迹已保留，可点击“继续展开整列”重试'**
   String studyPageColumnInterrupted(String error);
+
+  /// No description provided for @folderNew.
+  ///
+  /// In zh, this message translates to:
+  /// **'新建文件夹'**
+  String get folderNew;
+
+  /// No description provided for @folderMovePath.
+  ///
+  /// In zh, this message translates to:
+  /// **'移到文件夹内的新路径'**
+  String get folderMovePath;
+
+  /// No description provided for @folderInvalidName.
+  ///
+  /// In zh, this message translates to:
+  /// **'文件名无效'**
+  String get folderInvalidName;
+
+  /// No description provided for @folderUpload.
+  ///
+  /// In zh, this message translates to:
+  /// **'导入文件'**
+  String get folderUpload;
+
+  /// No description provided for @folderRefresh.
+  ///
+  /// In zh, this message translates to:
+  /// **'刷新文件夹'**
+  String get folderRefresh;
+
+  /// No description provided for @folderSearch.
+  ///
+  /// In zh, this message translates to:
+  /// **'搜索文件名或文本内容'**
+  String get folderSearch;
+
+  /// No description provided for @folderCourseSources.
+  ///
+  /// In zh, this message translates to:
+  /// **'课程来源'**
+  String get folderCourseSources;
+
+  /// No description provided for @folderEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'文件夹为空'**
+  String get folderEmpty;
+
+  /// No description provided for @folderNoResults.
+  ///
+  /// In zh, this message translates to:
+  /// **'没有匹配的文件'**
+  String get folderNoResults;
+
+  /// No description provided for @folderMove.
+  ///
+  /// In zh, this message translates to:
+  /// **'移动或重命名'**
+  String get folderMove;
+
+  /// No description provided for @folderRefineSearch.
+  ///
+  /// In zh, this message translates to:
+  /// **'已显示前 200 项，请缩小搜索范围'**
+  String get folderRefineSearch;
+
+  /// No description provided for @folderRoot.
+  ///
+  /// In zh, this message translates to:
+  /// **'画布文件夹'**
+  String get folderRoot;
+
+  /// No description provided for @folderBatchAdded.
+  ///
+  /// In zh, this message translates to:
+  /// **'已放入文件夹，可在素材抽屉中选择要放到画布上的文件。'**
+  String get folderBatchAdded;
+
+  /// No description provided for @folderList.
+  ///
+  /// In zh, this message translates to:
+  /// **'文件夹'**
+  String get folderList;
+
+  /// No description provided for @folderOpenCanvas.
+  ///
+  /// In zh, this message translates to:
+  /// **'进入画布'**
+  String get folderOpenCanvas;
+
+  /// No description provided for @folderSchoolSync.
+  ///
+  /// In zh, this message translates to:
+  /// **'学校同步'**
+  String get folderSchoolSync;
+
+  /// No description provided for @canvasNewTab.
+  ///
+  /// In zh, this message translates to:
+  /// **'新建分页'**
+  String get canvasNewTab;
+
+  /// No description provided for @canvasTabs.
+  ///
+  /// In zh, this message translates to:
+  /// **'画布分页'**
+  String get canvasTabs;
 }
 
 class _AppLocalizationsDelegate

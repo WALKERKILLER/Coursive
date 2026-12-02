@@ -67,3 +67,10 @@ Future<bool> revealPath(String path) async {
   }
   return openPath(FileSystemEntity.isDirectorySync(path) ? path : p.dirname(path));
 }
+
+
+bool revealsStudyOriginal(String file) => !Platform.isAndroid &&
+    const {'.app','.exe','.com','.bat','.cmd','.lnk','.url','.desktop','.command','.ps1','.vbs','.msi','.scr','.scf','.hta','.sh'}.contains(p.extension(file).toLowerCase());
+
+Future<bool> openStudyOriginal(String file) =>
+    revealsStudyOriginal(file) ? revealPath(file) : openPath(file);

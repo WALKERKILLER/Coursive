@@ -120,6 +120,8 @@ void main() {
     final key = await fixture.open(t, api, player: player);
     await t.tap(find.byKey(const ValueKey('study-open-shelf')));
     await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('study-shelf-transcript')));
+    await t.pumpAndSettle();
     expect(find.text('存储层次'), findsOneWidget);
     // Tapping a line seeks; ＋ places it in view.
     await t.tap(find.text('未命中要访问主存'));

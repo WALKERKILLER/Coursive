@@ -35,6 +35,7 @@ import '../../widgets/reading_selection_menu.dart';
 import '../../l10n/l10n.dart';
 import '../player/lecture_player.dart';
 import '../materials/unified_search.dart';
+import '../library/canvas_folder_browser.dart';
 import '../library/note_reader.dart' show openRef;
 import '../plugins/canvas_fallback.dart';
 import '../plugins/plugin_actions.dart' show PluginViewPatch;
@@ -56,6 +57,7 @@ import 'study_transform_gesture.dart';
 import 'study_canvas_camera.dart';
 import 'study_aside_composer.dart';
 import 'study_selection_capture.dart';
+import 'study_page_tabs.dart';
 import 'study_document.dart';
 import 'study_query.dart';
 import 'study_visual.dart';
@@ -155,11 +157,13 @@ class StudyCanvas extends StatefulWidget {
     this.openRecording = false,
     this.pdfLibraryRoot,
     this.focusCard,
+    this.onSelectTab,
     this.openCanvasPDF = DockPDF.open,
     this.readClipboardFiles = readMacClipboardFiles,
     this.readClipboardImage = _readClipboardImage,
     this.fullscreen = false,
   });
+  final ValueChanged<Map>? onSelectTab;
   final CanvasHostAdapter host;
   final String? title, focusCard;
   final List<XFile> initialFiles;

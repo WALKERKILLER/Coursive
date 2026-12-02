@@ -6,7 +6,7 @@ extension _StudyShelf on StudyCanvasState {
   bool get _shelfSide => _view.size.width >= 720;
 
   void _toggleShelf([_ShelfTab? tab]) => _update(() =>
-    _drawer.toggle(tab, widget.standalone ? _ShelfTab.files : _ShelfTab.transcript));
+    _drawer.toggle(tab, _ShelfTab.files));
 
   Widget _shelf() {
     final tab = _drawer.tab;
@@ -84,6 +84,9 @@ extension _StudyShelf on StudyCanvasState {
     }
     at ??= _world(_view.size.center(Offset.zero));
     switch (a.kind) {
+      case 'folder-file':
+        await _import(folderFile:a.data as String, at:at);
+        return;
       case 'file':
         await _import(courseware: a.data as String, wholeCourse: true, at: at);
         return;

@@ -253,6 +253,8 @@ extension _StudyToolbars on StudyCanvasState {
 
   List<Widget> _navigationActions() => [
     _topAction(l10n.commonBack, Icons.arrow_back, widget.onBack),
+    if (_view.size.width < 1080 && widget.onSelectTab != null)
+      CanvasPageTabs(api: widget.api, id: widget.host.id, select: widget.onSelectTab!),
     _topAction(l10n.studyPagesAndMaterials, Icons.view_sidebar_outlined, _pageIndex),
     _topAction(
         l10n.studyShelf,

@@ -1,0 +1,159 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+
+import '../../core/api.dart';
+import '../../core/models.dart';
+import '../../l10n/l10n.dart';
+import '../sources/sources_page.dart';
+import 'canvas_folder_browser.dart';
+import 'notebooks.dart';
+
+class CanvasFolders extends StatefulWidget {
+  const CanvasFolders({
+    super.key,
+    required this.api,
+    required this.courses,
+    required this.libraryRoot,
+  });
+  final Api api;
+  final List<Course> courses;
+  final String? libraryRoot;
+  @override
+  State<CanvasFolders> createState() => _CanvasFoldersState();
+}
+
+class _CanvasFoldersState extends State<CanvasFolders> {
+  List<Map>? _canvases;
+  Object? _error;
+  Map? _current;
+  bool _opening = false;
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_list());
+  }
+
+  Future<void> _list() async {
+    try {
+      final rows = (await widget.api.listCanvases() as List).cast<Map>();
+      if (mounted)
+        setState(() {
+          _canvases = rows;
+          _error = null;
+        });
+    } catch (e) {
+      if (mounted) setState(() => _error = e);
+    }
+  }
+
+  Future<void> _open(Map item, {bool canvas = false}) async {
+    if (_opening) return;
+    setState(() => _opening = true);
+    try {
+      final target = item['course'] == null
+          ? item
+          : await widget.api.courseCanvasHome(item['course'] as String);
+      if (!mounted) return;
+      if (canvas) {
+        await openCanvasSummary(context, target);
+        await _list();
+      } else {
+        setState(() => _current = target);
+      }
+    } catch (e) {
+      if (mounted)
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('$e')));
+    } finally {
+      if (mounted) setState(() => _opening = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final current = _current;
+    if (current != null) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              BackButton(
+                onPressed: () {
+                  setState(() => _current = null);
+                  _list();
+                },
+              ),
+              Expanded(
+                child: Text(
+                  current['title'] as String,
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+              ),
+              TextButton.icon(
+                onPressed: () => _open(current, canvas: true),
+                icon: const Icon(Icons.dashboard_outlined),
+                label: Text(l10n.folderOpenCanvas),
+              ),
+            ],
+          ),
+          SizedBox(
+            height: MediaQuery.sizeOf(context).height * .58,
+            child: CanvasFolderBrowser(
+              key: ValueKey(current['id']),
+              api: widget.api,
+              canvas: current['id'] as String,
+              libraryRoot: widget.libraryRoot,
+            ),
+          ),
+        ],
+      );
+    }
+    final folders = [
+      for (final c in widget.courses) {'course': c.id, 'title': c.title},
+      for (final n in _canvases ?? const <Map>[])
+        if (n['kind'] == 'notebook' && n['home_course_id'] == null) n,
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                l10n.folderList,
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+            ),
+            TextButton.icon(
+              onPressed: () => Navigator.of(context)
+                  .push(MaterialPageRoute(builder: (_) => const SourcesPage())),
+              icon: const Icon(Icons.sync),
+              label: Text(l10n.folderSchoolSync),
+            ),
+          ],
+        ),
+        if (_opening || _canvases == null && _error == null)
+          const LinearProgressIndicator(),
+        if (_error != null)
+          TextButton(
+            onPressed: _list,
+            child: Text(l10n.catalogLoadFailed('$_error')),
+          ),
+        if (folders.isEmpty && _canvases != null) Text(l10n.folderEmpty),
+        for (final item in folders)
+          ListTile(
+            leading: const Icon(Icons.folder_outlined),
+            title: Text(item['title'] as String),
+            onTap: () => _open(item),
+            trailing: IconButton(
+              tooltip: l10n.folderOpenCanvas,
+              onPressed: () => _open(item, canvas: true),
+              icon: const Icon(Icons.dashboard_outlined),
+            ),
+          ),
+      ],
+    );
+  }
+}

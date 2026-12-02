@@ -13,6 +13,7 @@ import '../../l10n/l10n.dart';
 import '../../theme/prefs.dart';
 import '../../widgets/states.dart';
 import '../study_canvas/study_canvas.dart';
+import '../study_canvas/study_page_tabs.dart';
 import '../study_canvas/study_canvas_surface.dart';
 import 'note_reader.dart';
 
@@ -65,12 +66,19 @@ void _recordOpened(Api api, String canonicalId) {
   );
 }
 
-Future<void> openCanvasSummary(BuildContext context, Map canvas,{String? focusCard}) async {
+Future<void> openCanvasSummary(
+  BuildContext context,
+  Map canvas, {
+  String? focusCard,
+}) async {
   final id = canvas['id'] as String;
   touchCanvasOpened(context, id);
   if (id.startsWith('lec:')) {
     await Navigator.of(context, rootNavigator: true).push(
-      MaterialPageRoute(builder: (_) => LectureCanvasPage(lectureId: id.substring(4),focusCard:focusCard)),
+      MaterialPageRoute(
+        builder: (_) =>
+            LectureCanvasPage(lectureId: id.substring(4), focusCard: focusCard),
+      ),
     );
     return;
   }
@@ -78,7 +86,8 @@ Future<void> openCanvasSummary(BuildContext context, Map canvas,{String? focusCa
     context,
     id,
     canvas['title'] as String,
-    packIds: List<String>.from(canvas['pack_ids'] ?? []),focusCard:focusCard,
+    packIds: List<String>.from(canvas['pack_ids'] ?? []),
+    focusCard: focusCard,
   );
 }
 
@@ -94,19 +103,20 @@ Future<void> openNotebook(
 }) async {
   final api = context.read<AppState>().api;
   final canonicalId = id.startsWith('nb:') ? id : 'nb:$id';
-  final checkEmpty = await Navigator.of(context, rootNavigator: true).push<bool>(
-    MaterialPageRoute(
-      builder: (_) => _NotebookPage(
-        id: canonicalId.substring(3),
-        title: title,
-        packIds: packIds,
-        files: files,
-        intent: intent,
-        discardIfEmpty: discardIfEmpty,
-        focusCard: focusCard,
-      ),
-    ),
-  );
+  final checkEmpty = await Navigator.of(context, rootNavigator: true)
+      .push<bool>(
+        MaterialPageRoute(
+          builder: (_) => _NotebookPage(
+            id: canonicalId.substring(3),
+            title: title,
+            packIds: packIds,
+            files: files,
+            intent: intent,
+            discardIfEmpty: discardIfEmpty,
+            focusCard: focusCard,
+          ),
+        ),
+      );
   if (checkEmpty != true) return;
   try {
     await api.deleteCanvas(canonicalId, onlyEmpty: true);
@@ -117,7 +127,8 @@ Future<void> openNotebook(
       showSnack(context, l10n.canvasCleanupFailed(e.toString()));
     }
   } catch (e) {
-    if (context.mounted) showSnack(context, l10n.canvasCleanupFailed(e.toString()));
+    if (context.mounted)
+      showSnack(context, l10n.canvasCleanupFailed(e.toString()));
   }
 }
 
@@ -185,7 +196,8 @@ class _NotebookPage extends StatefulWidget {
     required this.files,
     required this.packIds,
     required this.intent,
-    required this.discardIfEmpty, this.focusCard,
+    required this.discardIfEmpty,
+    this.focusCard,
   });
   final String id, title, intent;
   final List<String> packIds;
@@ -197,7 +209,26 @@ class _NotebookPage extends StatefulWidget {
 }
 
 class _NotebookPageState extends State<_NotebookPage> {
-  final canvas = GlobalKey<StudyCanvasState>();
+  final _pages = CanvasPageSession();
+  GlobalKey<StudyCanvasState> get canvas => _pages.editor;
+  String get activeId => _pages.active?['id'] as String? ?? 'nb:${widget.id}';
+  Future<void> _select(Map tab) async {
+    if (tab['id'] == activeId) return;
+    final id = tab['id'] as String;
+    if (id.startsWith('lec:')) {
+      if (await canvas.currentState?.prepareToLeave() == CanvasExit.stay ||
+          !mounted)
+        return;
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(
+          builder: (_) => LectureCanvasPage(lectureId: id.substring(4)),
+        ),
+      );
+    } else {
+      await _pages.select(tab, attached: () => mounted, update: setState);
+    }
+  }
+
   bool leaving = false;
   Future<void> close() async {
     if (leaving) return;
@@ -213,8 +244,9 @@ class _NotebookPageState extends State<_NotebookPage> {
       leaving = false;
       return;
     }
-    final checkEmpty = widget.discardIfEmpty && choice == CanvasExit.saved;
-    if (!checkEmpty) touchCanvasOpened(context, 'nb:${widget.id}');
+    final checkEmpty =
+        widget.discardIfEmpty && !_pages.switched && choice == CanvasExit.saved;
+    if (!checkEmpty) touchCanvasOpened(context, activeId);
     Navigator.pop(context, checkEmpty);
   }
 
@@ -229,12 +261,17 @@ class _NotebookPageState extends State<_NotebookPage> {
         prefs: context.watch<UiPrefs>(),
         child: StudyCanvas(
           pdfLibraryRoot: context.read<AppState>().daemon.libraryRoot,
-          key: canvas,focusCard:widget.focusCard,
-          host: CanvasHostAdapter.notebook(context.read<AppState>().api, widget.id),
-          title: widget.title,
-          initialFiles: widget.files,
+          key: canvas,
+          focusCard: _pages.switched ? null : widget.focusCard,
+          onSelectTab: _select,
+          host: CanvasHostAdapter.notebook(
+            context.read<AppState>().api,
+            activeId.substring(3),
+          ),
+          title: _pages.active?['title'] as String? ?? widget.title,
+          initialFiles: _pages.switched ? const [] : widget.files,
           packIds: widget.packIds,
-          initialIntent: widget.intent,
+          initialIntent: _pages.switched ? '' : widget.intent,
           onBack: close,
         ),
       ),

@@ -380,7 +380,11 @@ extension _StudyWorkspaceSurface on StudyCanvasState {
               toolsKey: _chromeLayout.toolbarKey,
               navigationKey: _chromeLayout.moduleKey,
               navigationActions: _navigationActions(),
-              toolbarActions: _toolbarActions(),
+              toolbarActions: [
+                if (_view.size.width >= 1080 && widget.onSelectTab != null)
+                  CanvasPageTabs(api: widget.api, id: widget.host.id, select: widget.onSelectTab!, expanded: true),
+                ..._toolbarActions(),
+              ],
               menu: _canvasMenu(),
               assistant: _assistantCapsule(),
             ),

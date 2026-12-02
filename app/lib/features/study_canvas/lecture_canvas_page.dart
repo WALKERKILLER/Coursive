@@ -16,12 +16,13 @@ import '../player/lecture_player.dart';
 import '../player/player_view.dart';
 import '../player/side_panel.dart';
 import 'study_canvas.dart';
+import 'study_page_tabs.dart';
 import 'study_canvas_surface.dart';
 import '../../l10n/l10n.dart';
 
 /// The page route of each open player, so a seek can bring it back on top.
 final _playerRoutes =
-    Expando<({ModalRoute<dynamic> route, GlobalKey<StudyCanvasState> canvas})>(
+    Expando<({ModalRoute<dynamic> route, VoidCallback showRecording})>(
       'lectureRoute',
     );
 
@@ -39,7 +40,7 @@ void seekOrOpen(BuildContext context, String lectureId, int seconds) {
   if (p != null && (lectureId.isEmpty || p.lectureId == lectureId)) {
     p.seekTo(seconds * 1000);
     revealPlayer(p);
-    _playerRoutes[p]?.canvas.currentState?.openLectureReader(showTools: false);
+    _playerRoutes[p]?.showRecording();
     return;
   }
   if (lectureId.isEmpty) {
@@ -74,7 +75,36 @@ class _LectureCanvasPageState extends State<LectureCanvasPage> {
   final _focus = FocusNode(debugLabel: 'player');
   bool _fullscreen = false;
   bool _allowPop = false;
-  final _canvas = GlobalKey<StudyCanvasState>();
+  final _pages = CanvasPageSession();
+  GlobalKey<StudyCanvasState> get _canvas => _pages.editor;
+  String get _primaryId => 'lec:${widget.lectureId}';
+  bool _resumeRecording = false;
+
+  void _revealRecording() {
+    if (_pages.active != null && _pages.active!['id'] != _primaryId) {
+      unawaited(
+        _selectTab({
+          'id': _primaryId,
+          'title': ctl.lecture?.title ?? '',
+        }, resumeRecording: true),
+      );
+    } else {
+      _canvas.currentState?.openLectureReader(showTools: false);
+    }
+  }
+
+  Future<void> _selectTab(Map tab, {bool resumeRecording = false}) async {
+    if (tab['id'] == (_pages.active?['id'] ?? _primaryId)) return;
+    await _pages.select(
+      tab,
+      attached: () => mounted,
+      update: (change) => setState(() {
+        change();
+        _resumeRecording = resumeRecording;
+      }),
+    );
+  }
+
   StreamSubscription? _sub;
   late final PlayerHub _hub;
   bool _resumeShown = false;
@@ -131,7 +161,8 @@ class _LectureCanvasPageState extends State<LectureCanvasPage> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     final route = ModalRoute.of(context);
-    if (route != null) _playerRoutes[ctl] = (route: route, canvas: _canvas);
+    if (route != null)
+      _playerRoutes[ctl] = (route: route, showRecording: _revealRecording);
   }
 
   void _onCtl() {
@@ -303,28 +334,44 @@ class _LectureCanvasPageState extends State<LectureCanvasPage> {
           body = StudyCanvasSurface(
             prefs: context.watch<UiPrefs>(),
             fullscreen: _fullscreen,
-            child: StudyCanvas(
-              key: _canvas,
-              focusCard: widget.focusCard,
-              openRecording: widget.startMs != null,
-              pdfLibraryRoot: context.read<AppState>().daemon.libraryRoot,
-              host: CanvasHostAdapter.lecture(ctl.api, ctl),
-              video: ctl.sources.isNotEmpty
-                  ? video
-                  : Center(
-                      child: Text(
-                        ctl.mediaLoading
-                            ? l10n.playerPreparing
-                            : l10n.playerNoVideo,
-                      ),
+            child: (_pages.active?['id'] as String?)?.startsWith('nb:') == true
+                ? StudyCanvas(
+                    key: _canvas,
+                    host: CanvasHostAdapter.notebook(
+                      ctl.api,
+                      (_pages.active!['id'] as String).substring(3),
                     ),
-              panel: PlayerSidePanel(
-                ctl: ctl,
-                onAsk: (text) => _canvas.currentState?.askAboutLecture(text),
-              ),
-              fullscreen: _fullscreen,
-              onBack: _leave,
-            ),
+                    pdfLibraryRoot: context.read<AppState>().daemon.libraryRoot,
+                    title: _pages.active!['title'] as String,
+                    onSelectTab: _selectTab,
+                    onBack: _leave,
+                  )
+                : StudyCanvas(
+                    key: _canvas,
+                    onSelectTab: _selectTab,
+                    focusCard: _pages.switched ? null : widget.focusCard,
+                    openRecording:
+                        _resumeRecording ||
+                        !_pages.switched && widget.startMs != null,
+                    pdfLibraryRoot: context.read<AppState>().daemon.libraryRoot,
+                    host: CanvasHostAdapter.lecture(ctl.api, ctl),
+                    video: ctl.sources.isNotEmpty
+                        ? video
+                        : Center(
+                            child: Text(
+                              ctl.mediaLoading
+                                  ? l10n.playerPreparing
+                                  : l10n.playerNoVideo,
+                            ),
+                          ),
+                    panel: PlayerSidePanel(
+                      ctl: ctl,
+                      onAsk: (text) =>
+                          _canvas.currentState?.askAboutLecture(text),
+                    ),
+                    fullscreen: _fullscreen,
+                    onBack: _leave,
+                  ),
           );
         }
         return PopScope(

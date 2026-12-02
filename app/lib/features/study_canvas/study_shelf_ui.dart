@@ -316,7 +316,13 @@ class _ShelfState extends State<_Shelf> {
                 key: ValueKey(widget.tab),
                 child: switch (widget.tab) {
                   _ShelfTab.transcript => _transcriptList(context),
-                  _ShelfTab.files => _fileStacks(context),
+                  _ShelfTab.files => CanvasFolderBrowser(
+                    api:owner.widget.api,canvas:owner.widget.host.id,libraryRoot:owner.widget.pdfLibraryRoot,
+                    active:owner._drawer.tab==_ShelfTab.files,
+                    onPlace:(rel)=>owner._placeAsset(StudyAsset('folder-file',filePath.posix.basename(rel),data:rel)),
+                    dragFile:(rel,tile)=>_drag(StudyAsset('folder-file',filePath.posix.basename(rel),data:rel),Icons.insert_drive_file_outlined,tile),
+                    legacy:owner.widget.standalone?null:_fileStacks(context),
+                  ),
                   _ShelfTab.practice => _practiceList(context),
                   _ShelfTab.notes => _noteList(context),
                   _ShelfTab.threads => _threadList(context),

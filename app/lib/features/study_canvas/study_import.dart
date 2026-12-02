@@ -71,6 +71,9 @@ extension _StudyFileImport on StudyCanvasState {
         !_importing &&
         ModalRoute.isCurrentOf(context) == true,
     onDragDone: (event) {
+      final drawer = _drawer.key.currentContext?.findRenderObject() as RenderBox?;
+      if (_drawer.tab==_ShelfTab.files && drawer!=null && drawer.hasSize &&
+          drawer.size.contains(drawer.globalToLocal(event.globalPosition))) return;
       final files = event.files.whereType<DropItemFile>().toList();
       if (files.isNotEmpty) {
         unawaited(_importDroppedFiles(files, _world(event.localPosition)));
@@ -114,6 +117,7 @@ extension _StudyFileImport on StudyCanvasState {
 
   Future<void> _import({
     String? courseware,
+    String? folderFile,
     bool wholeCourse = false,
     List<XFile>? provided,
     bool fromClipboard = false,
@@ -152,7 +156,7 @@ extension _StudyFileImport on StudyCanvasState {
           if (image == null) return;
           files.add(image);
         }
-      } else if (courseware == null) {
+      } else if (courseware == null && folderFile == null) {
         if (defaultTargetPlatform == TargetPlatform.android) {
           picked = await AndroidBridge.pickCanvasMaterials(
             const [],
@@ -173,12 +177,27 @@ extension _StudyFileImport on StudyCanvasState {
         }
       }
       if (!mounted || document != d) return;
+      // A drop on a specific board position is an explicit placement.
+      if (files.length > 1 && at == null && !fromClipboard) {
+        final failures=<String>[];
+        for (final file in files) {
+          if(!mounted||document!=d)return;
+          try {
+            await widget.api.uploadCanvasFile(widget.host.id,file.name,file.openRead(),await file.length());
+          }catch(e){failures.add('${file.name} · $e');}
+        }
+        if(mounted&&document==d) {
+          _update(()=>_drawer.tab=_drawer.lastTab=_ShelfTab.files);
+          _toast(failures.isEmpty?l10n.folderBatchAdded:l10n.studyImportError(failures.join('\n')));
+        }
+        return;
+      }
       final center = at ?? _world(_view.size.center(Offset.zero));
       var y = center.dy - (at == null ? 120 : 60);
       final failures = <String>[];
       // A library reference produces one batch; copied files produce one each.
       for (final file in <_StudyImportFile?>[
-        if (courseware != null) null,
+        if (courseware != null || folderFile != null) null,
         ...files,
       ]) {
         if (!mounted || document != d) return;
@@ -195,6 +214,8 @@ extension _StudyFileImport on StudyCanvasState {
               file.openRead(),
               length,
             );
+          } else if (folderFile != null) {
+            out = await widget.api.placeCanvasFile(widget.host.id, folderFile);
           } else {
             out = wholeCourse || widget.standalone
                 ? await widget.api.importCanvasMaterial(

@@ -19,9 +19,10 @@ import 'note_reader.dart';
 import 'notebooks.dart';
 import '../../shell.dart';
 import 'catalog_browser.dart';
+import 'canvas_folders.dart';
 
 class LibraryPage extends StatefulWidget {
-  const LibraryPage({super.key,this.query});
+  const LibraryPage({super.key, this.query});
   final String? query;
   @override
   State<LibraryPage> createState() => _LibraryPageState();
@@ -41,12 +42,19 @@ class _LibraryPageState extends State<LibraryPage> {
   @override
   void didUpdateWidget(LibraryPage old) {
     super.didUpdateWidget(old);
-    if (widget.query!=null && old.query!=widget.query){_q.text=widget.query!;_query(_q.text);}
+    if (widget.query != null && old.query != widget.query) {
+      _q.text = widget.query!;
+      _query(_q.text);
+    }
   }
+
   @override
   void initState() {
     super.initState();
-    if(widget.query?.isNotEmpty==true){_q.text=widget.query!;_query(_q.text);}
+    if (widget.query?.isNotEmpty == true) {
+      _q.text = widget.query!;
+      _query(_q.text);
+    }
     _load();
     _sub = context.read<AppState>().events.listen((e) {
       if (['notes_changed', 'lecture_changed'].contains(e['type'])) _load();
@@ -123,7 +131,15 @@ class _LibraryPageState extends State<LibraryPage> {
 
   void _open(Map<String, dynamic> item) {
     if (item['canvas_id'] != null) {
-      openNotebook(context, item['canvas_id'] as String, item['name'] as String,packIds:[if ((item['course_id'] as String? ?? '').isNotEmpty) item['course_id'] as String]);
+      openNotebook(
+        context,
+        item['canvas_id'] as String,
+        item['name'] as String,
+        packIds: [
+          if ((item['course_id'] as String? ?? '').isNotEmpty)
+            item['course_id'] as String,
+        ],
+      );
       return;
     }
     if ('${item['note_id'] ?? ''}'.isNotEmpty) {
@@ -151,52 +167,57 @@ class _LibraryPageState extends State<LibraryPage> {
       value: {'screen': l10n.screenLibrary},
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        floatingActionButton: widget.query!=null?null:PageFab(
-          child: FloatingActionButton.extended(
-            heroTag: null,
-            onPressed: () => createDocument(context, _courseId),
-            icon: const Icon(Icons.add),
-            label: Text(l10n.documentCreate),
-          ),
-        ),
-        body: CustomScrollView(
-          slivers: [
-            if(widget.query==null) SliverToBoxAdapter(
-              child: padded(
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const SizedBox(height: Space.lg),
-                    Text(l10n.screenLibrary, style: tt.headlineLarge),
-                    const SizedBox(height: Space.lg),
-                    SearchBar(
-                      controller: _q,
-                      hintText: l10n.catalogSearchHint,
-                      leading: _searching
-                          ? const SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.manage_search_rounded),
-                      onChanged: _query,
-                      onSubmitted: (_) => _search(),
-                      trailing: [
-                        if (_q.text.isNotEmpty)
-                          IconButton(
-                            icon: const Icon(Icons.close_rounded),
-                            onPressed: () {
-                              _q.clear();
-                              _query('');
-                              _search();
-                            },
-                          ),
-                      ],
-                    ),
-                  ],
+        floatingActionButton: widget.query != null
+            ? null
+            : PageFab(
+                child: FloatingActionButton.extended(
+                  heroTag: null,
+                  onPressed: () => createDocument(context, _courseId),
+                  icon: const Icon(Icons.add),
+                  label: Text(l10n.documentCreate),
                 ),
               ),
-            ),
+        body: CustomScrollView(
+          slivers: [
+            if (widget.query == null)
+              SliverToBoxAdapter(
+                child: padded(
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SizedBox(height: Space.lg),
+                      Text(l10n.screenLibrary, style: tt.headlineLarge),
+                      const SizedBox(height: Space.lg),
+                      SearchBar(
+                        controller: _q,
+                        hintText: l10n.catalogSearchHint,
+                        leading: _searching
+                            ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.manage_search_rounded),
+                        onChanged: _query,
+                        onSubmitted: (_) => _search(),
+                        trailing: [
+                          if (_q.text.isNotEmpty)
+                            IconButton(
+                              icon: const Icon(Icons.close_rounded),
+                              onPressed: () {
+                                _q.clear();
+                                _query('');
+                                _search();
+                              },
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             if (_error != null)
               SliverToBoxAdapter(
                 child: padded(
@@ -213,7 +234,18 @@ class _LibraryPageState extends State<LibraryPage> {
               ),
             if (_items == null && _error == null)
               const SliverToBoxAdapter(child: LinearProgressIndicator()),
-            if (_items != null)
+            if (widget.query == null && _q.text.trim().isEmpty)
+              SliverToBoxAdapter(
+                child: padded(
+                  CanvasFolders(
+                    api: context.read<AppState>().api,
+                    courses: context.watch<AppState>().courses,
+                    libraryRoot: context.read<AppState>().daemon.libraryRoot,
+                  ),
+                ),
+              ),
+            if (_items != null &&
+                (_q.text.trim().isNotEmpty || widget.query != null))
               SliverToBoxAdapter(
                 child: padded(
                   CatalogBrowser(
@@ -326,7 +358,11 @@ class _LibraryPageState extends State<LibraryPage> {
                   ),
                 ),
               ),
-            SliverToBoxAdapter(child: SizedBox(height: 96 + MediaQuery.paddingOf(context).bottom)),
+            SliverToBoxAdapter(
+              child: SizedBox(
+                height: 96 + MediaQuery.paddingOf(context).bottom,
+              ),
+            ),
           ],
         ),
       ),

@@ -1,33 +1,11 @@
 part of 'study_canvas.dart';
 
 extension _OriginalMaterial on StudyCanvasState {
-  // A runnable attachment can be inspected in the desktop file manager.
-  bool _revealOriginal(StudyCard card) =>
-      !Platform.isAndroid &&
-      const {
-        '.app',
-        '.exe',
-        '.com',
-        '.bat',
-        '.cmd',
-        '.lnk',
-        '.url',
-        '.desktop',
-        '.command',
-        '.ps1',
-        '.vbs',
-        '.msi',
-        '.scr',
-        '.scf',
-        '.hta',
-        '.sh',
-      }.contains(filePath.posix.extension(card.source).toLowerCase());
-
   Widget _fileCardBody(StudyCard card) => Center(
     child: TextButton.icon(
       icon: const Icon(Icons.insert_drive_file_outlined),
       label: Text(
-        _revealOriginal(card)
+        revealsStudyOriginal(card.source)
             ? l10n.commonOpenInFileManager
             : l10n.coursewareOpenOriginal,
       ),
@@ -72,9 +50,7 @@ extension _OriginalMaterial on StudyCanvasState {
       if (!filePath.equals(await file.resolveSymbolicLinks(), path))
         throw FormatException(l10n.studyEvidenceMissing);
       if (!mounted || document != doc || !doc.cards.contains(card)) return;
-      final opened = _revealOriginal(card)
-          ? await revealPath(path)
-          : await openPath(path);
+      final opened = await openStudyOriginal(path);
       if (!opened && mounted) _toast(l10n.studyEvidenceMissing);
     } catch (e) {
       if (mounted) _toast('$e');

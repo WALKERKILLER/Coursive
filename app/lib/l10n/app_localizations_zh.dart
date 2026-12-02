@@ -8213,7 +8213,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get canvasNoMatches => '没有匹配结果';
 
   @override
-  String get canvasOtherMatches => '其他资料包与画布';
+  String get canvasOtherMatches => '其他课程与画布';
 
   @override
   String get canvasOrigin => '回到原卡片';
@@ -8260,7 +8260,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get canvasMaterials => '资料';
 
   @override
-  String get canvasSourcePacks => '资料包';
+  String get canvasSourcePacks => '课程资料';
 
   @override
   String get canvasArchiveTerms => '归档学期';
@@ -8371,7 +8371,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get chatPickFileToCanvas => '选择文件新建画布';
 
   @override
-  String get chatMentionPack => '引用资料包';
+  String get chatMentionPack => '引用课程资料';
 
   @override
   String get studyDiscardAndLeave => '不保存并退出';
@@ -8444,4 +8444,58 @@ class AppLocalizationsZh extends AppLocalizations {
   String studyPageColumnInterrupted(String error) {
     return '展开未完成：$error。已展开的页面和笔迹已保留，可点击“继续展开整列”重试';
   }
+
+  @override
+  String get folderNew => '新建文件夹';
+
+  @override
+  String get folderMovePath => '移到文件夹内的新路径';
+
+  @override
+  String get folderInvalidName => '文件名无效';
+
+  @override
+  String get folderUpload => '导入文件';
+
+  @override
+  String get folderRefresh => '刷新文件夹';
+
+  @override
+  String get folderSearch => '搜索文件名或文本内容';
+
+  @override
+  String get folderCourseSources => '课程来源';
+
+  @override
+  String get folderEmpty => '文件夹为空';
+
+  @override
+  String get folderNoResults => '没有匹配的文件';
+
+  @override
+  String get folderMove => '移动或重命名';
+
+  @override
+  String get folderRefineSearch => '已显示前 200 项，请缩小搜索范围';
+
+  @override
+  String get folderRoot => '画布文件夹';
+
+  @override
+  String get folderBatchAdded => '已放入文件夹，可在素材抽屉中选择要放到画布上的文件。';
+
+  @override
+  String get folderList => '文件夹';
+
+  @override
+  String get folderOpenCanvas => '进入画布';
+
+  @override
+  String get folderSchoolSync => '学校同步';
+
+  @override
+  String get canvasNewTab => '新建分页';
+
+  @override
+  String get canvasTabs => '画布分页';
 }
