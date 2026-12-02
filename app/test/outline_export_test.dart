@@ -7,8 +7,8 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 
-import '../lib/features/study_canvas/outline_document.dart';
-import '../lib/features/study_canvas/outline_pdf.dart';
+import 'package:coursive/features/study_canvas/outline_document.dart';
+import 'package:coursive/features/study_canvas/outline_pdf.dart';
 
 Map fixture() => jsonDecode(
   File('../daemon/internal/library/testdata/outline-turn-result.json')

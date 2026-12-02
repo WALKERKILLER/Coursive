@@ -5,15 +5,15 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:coursive/l10n/l10n.dart';
-import '../lib/widgets/md_reader.dart';
+import 'package:coursive/widgets/md_reader.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../lib/core/api.dart';
-import '../lib/features/study_canvas/outline_document.dart';
-import '../lib/features/study_canvas/study_canvas.dart';
-import '../lib/features/study_canvas/study_document.dart';
+import 'package:coursive/core/api.dart';
+import 'package:coursive/features/study_canvas/outline_document.dart';
+import 'package:coursive/features/study_canvas/study_canvas.dart';
+import 'package:coursive/features/study_canvas/study_document.dart';
 import 'study_canvas_ui_test.dart' as fixture;
 import 'study_grounded_answers_test.dart' as grounded;
 

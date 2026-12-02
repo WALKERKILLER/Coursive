@@ -1,15 +1,15 @@
 import 'dart:async';
 import 'dart:typed_data';
 
-import '../lib/core/models.dart';
+import 'package:coursive/core/models.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../lib/features/study_canvas/study_document.dart';
-import '../lib/features/study_canvas/study_live_card.dart';
-import '../lib/l10n/l10n.dart';
-import '../lib/widgets/md_reader.dart';
+import 'package:coursive/features/study_canvas/study_document.dart';
+import 'package:coursive/features/study_canvas/study_live_card.dart';
+import 'package:coursive/l10n/l10n.dart';
+import 'package:coursive/widgets/md_reader.dart';
 import 'study_canvas_ui_test.dart' as fixture;
 import 'study_handwriting_test.dart' show close, sheet;
 

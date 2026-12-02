@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
-import '../lib/features/player/playback_focus.dart';
+import 'package:coursive/features/player/playback_focus.dart';
 
 void main() {
   test('a slow pause must finish, and only the latest ready request starts', () async {

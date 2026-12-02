@@ -1,7 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../lib/core/android_bridge.dart';
+import 'package:coursive/core/android_bridge.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

@@ -2,12 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
-import '../lib/core/app_state.dart';
-import '../lib/core/daemon_service.dart';
-import '../lib/core/plugins.dart';
-import '../lib/features/study_canvas/study_document.dart';
-import '../lib/features/study_canvas/study_live_card.dart';
-import '../lib/l10n/l10n.dart';
+import 'package:coursive/core/app_state.dart';
+import 'package:coursive/core/daemon_service.dart';
+import 'package:coursive/core/plugins.dart';
+import 'package:coursive/features/study_canvas/study_document.dart';
+import 'package:coursive/features/study_canvas/study_live_card.dart';
+import 'package:coursive/l10n/l10n.dart';
 
 class _Store extends PluginStore {
   _Store() : super(AppState(DaemonService()));

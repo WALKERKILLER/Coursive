@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../lib/features/study_canvas/study_document.dart';
+import 'package:coursive/features/study_canvas/study_document.dart';
 import '../test/study_canvas_ui_test.dart' as fixture;
 
 // Run with flutter test benchmark/dense_canvas_test.dart --reporter expanded.

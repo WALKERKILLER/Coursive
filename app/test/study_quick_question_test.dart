@@ -8,7 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../lib/features/study_canvas/study_document.dart';
+import 'package:coursive/features/study_canvas/study_document.dart';
 import 'package:coursive/l10n/l10n.dart';
 import 'study_canvas_ui_test.dart' as fixture;
 import 'study_selection_tools_test.dart' show settleAsync;

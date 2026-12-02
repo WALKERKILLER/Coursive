@@ -5,8 +5,8 @@ import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
 
-import '../lib/features/study_canvas/study_document.dart';
-import '../lib/features/study_canvas/study_transform.dart';
+import 'package:coursive/features/study_canvas/study_document.dart';
+import 'package:coursive/features/study_canvas/study_transform.dart';
 
 void main() {
   test('saved anchored points follow a quarter turn and free rotation in world space', () {

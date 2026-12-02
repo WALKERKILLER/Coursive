@@ -4,9 +4,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../lib/core/api.dart';
-import '../lib/features/player/lecture_player.dart';
-import '../lib/theme/prefs.dart';
+import 'package:coursive/core/api.dart';
+import 'package:coursive/features/player/lecture_player.dart';
+import 'package:coursive/theme/prefs.dart';
 
 class _Events extends Fake implements PlayerStream {
   @override

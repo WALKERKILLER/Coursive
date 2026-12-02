@@ -12,18 +12,18 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../lib/core/api.dart';
-import '../lib/core/models.dart';
-import '../lib/features/player/lecture_player.dart';
-import '../lib/features/study_canvas/study_canvas.dart';
-import '../lib/features/study_canvas/study_document.dart';
-import '../lib/features/study_canvas/study_canvas_surface.dart';
-import '../lib/features/study_canvas/study_transform.dart';
-import '../lib/widgets/md_reader.dart';
-import '../lib/widgets/timestamp_links.dart';
-import '../lib/theme/glass.dart';
-import '../lib/theme/prefs.dart';
-import '../lib/theme/theme.dart';
+import 'package:coursive/core/api.dart';
+import 'package:coursive/core/models.dart';
+import 'package:coursive/features/player/lecture_player.dart';
+import 'package:coursive/features/study_canvas/study_canvas.dart';
+import 'package:coursive/features/study_canvas/study_document.dart';
+import 'package:coursive/features/study_canvas/study_canvas_surface.dart';
+import 'package:coursive/features/study_canvas/study_transform.dart';
+import 'package:coursive/widgets/md_reader.dart';
+import 'package:coursive/widgets/timestamp_links.dart';
+import 'package:coursive/theme/glass.dart';
+import 'package:coursive/theme/prefs.dart';
+import 'package:coursive/theme/theme.dart';
 
 class FixtureApi extends Api {
   FixtureApi(this.doc) : super('http://127.0.0.1:9', 'fixture');

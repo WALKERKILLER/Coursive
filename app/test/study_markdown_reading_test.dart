@@ -8,12 +8,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gpt_markdown/gpt_markdown.dart' show LinkTextSpan;
 
-import '../lib/core/api.dart' show ApiError;
-import '../lib/features/study_canvas/study_card_notes.dart';
-import '../lib/features/study_canvas/outline_document.dart';
-import '../lib/features/study_canvas/study_document.dart';
-import '../lib/widgets/coursive_markdown.dart';
-import '../lib/l10n/l10n.dart';
+import 'package:coursive/core/api.dart' show ApiError;
+import 'package:coursive/features/study_canvas/study_card_notes.dart';
+import 'package:coursive/features/study_canvas/outline_document.dart';
+import 'package:coursive/features/study_canvas/study_document.dart';
+import 'package:coursive/widgets/coursive_markdown.dart';
+import 'package:coursive/l10n/l10n.dart';
 import 'study_canvas_ui_test.dart' as fixture;
 import 'study_handwriting_test.dart' show close, sheet;
 import 'study_pdf_column_test.dart' as pdf;

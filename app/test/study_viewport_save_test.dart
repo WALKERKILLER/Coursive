@@ -1,8 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 
-import '../lib/features/study_canvas/study_document.dart';
-import '../lib/features/study_canvas/study_canvas.dart' show CanvasExit;
+import 'package:coursive/features/study_canvas/study_document.dart';
+import 'package:coursive/features/study_canvas/study_canvas.dart' show CanvasExit;
 
 import 'package:coursive/l10n/l10n.dart';
 import 'package:flutter/material.dart';

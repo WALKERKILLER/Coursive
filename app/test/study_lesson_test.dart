@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../lib/core/api.dart' show ApiError;
-import '../lib/features/study_canvas/study_document.dart';
-import '../lib/l10n/l10n.dart';
+import 'package:coursive/core/api.dart' show ApiError;
+import 'package:coursive/features/study_canvas/study_document.dart';
+import 'package:coursive/l10n/l10n.dart';
 import 'study_canvas_ui_test.dart' as fixture;
 import 'study_handwriting_test.dart' show sheet, stroke;
 

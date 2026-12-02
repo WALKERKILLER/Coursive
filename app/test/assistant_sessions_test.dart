@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 
-import '../lib/core/app_state.dart';
-import '../lib/features/assistant/assistant_controller.dart';
+import 'package:coursive/core/app_state.dart';
+import 'package:coursive/features/assistant/assistant_controller.dart';
 import 'assistant_preferences_test.dart' show FakeApi, FakeApp;
 
 class _SessionApi extends FakeApi {

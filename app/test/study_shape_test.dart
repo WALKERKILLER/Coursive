@@ -6,8 +6,8 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../lib/features/study_canvas/study_document.dart';
-import '../lib/features/study_canvas/study_shape.dart';
+import 'package:coursive/features/study_canvas/study_document.dart';
+import 'package:coursive/features/study_canvas/study_shape.dart';
 import 'study_canvas_ui_test.dart' as fixture;
 import 'study_pdf_column_test.dart' as pdf;
 import 'study_handwriting_test.dart' show close, saveReviewImage;

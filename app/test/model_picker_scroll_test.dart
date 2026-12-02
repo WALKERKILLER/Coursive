@@ -1,18 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
-import '../lib/features/settings/models_page.dart';
-import '../lib/features/assistant/assistant_controller.dart';
-import '../lib/core/app_state.dart';
-import '../lib/core/plugins.dart';
-import '../lib/core/profile.dart';
-import '../lib/theme/prefs.dart';
-import '../lib/l10n/l10n.dart';
+import 'package:coursive/features/settings/models_page.dart';
+import 'package:coursive/features/assistant/assistant_controller.dart';
+import 'package:coursive/core/app_state.dart';
+import 'package:coursive/core/plugins.dart';
+import 'package:coursive/core/profile.dart';
+import 'package:coursive/theme/prefs.dart';
+import 'package:coursive/l10n/l10n.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'study_canvas_ui_test.dart' as canvas;
 
-import '../lib/features/study_canvas/study_document.dart';
+import 'package:coursive/features/study_canvas/study_document.dart';
 
 import 'assistant_preferences_test.dart' show FakeApi, FakeApp;
 

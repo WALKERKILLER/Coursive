@@ -9,28 +9,28 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../lib/core/app_state.dart';
-import '../lib/core/daemon_service.dart';
-import '../lib/core/models.dart';
-import '../lib/core/profile.dart';
-import '../lib/core/plugins.dart';
-import '../lib/features/assistant/task_inbox.dart';
-import '../lib/features/schedule/schedule_store.dart';
-import '../lib/features/schedule/schedule_widgets.dart';
-import '../lib/shell.dart';
-import '../lib/features/player/player_page.dart';
+import 'package:coursive/core/app_state.dart';
+import 'package:coursive/core/daemon_service.dart';
+import 'package:coursive/core/models.dart';
+import 'package:coursive/core/profile.dart';
+import 'package:coursive/core/plugins.dart';
+import 'package:coursive/features/assistant/task_inbox.dart';
+import 'package:coursive/features/schedule/schedule_store.dart';
+import 'package:coursive/features/schedule/schedule_widgets.dart';
+import 'package:coursive/shell.dart';
+import 'package:coursive/features/player/player_page.dart';
 
 
-import '../lib/widgets/glass_rail.dart';
-import '../lib/features/assistant/assistant_controller.dart';
-import '../lib/features/assistant/assistant_panel.dart';
-import '../lib/features/home/canvas_start.dart';
-import '../lib/features/library/notebooks.dart' show openNotebook;
-import '../lib/features/materials/materials_page.dart';
-import '../lib/features/study_canvas/study_canvas.dart';
-import '../lib/features/study_canvas/study_document.dart';
-import '../lib/l10n/l10n.dart';
-import '../lib/theme/prefs.dart';
+import 'package:coursive/widgets/glass_rail.dart';
+import 'package:coursive/features/assistant/assistant_controller.dart';
+import 'package:coursive/features/assistant/assistant_panel.dart';
+import 'package:coursive/features/home/canvas_start.dart';
+import 'package:coursive/features/library/notebooks.dart' show openNotebook;
+import 'package:coursive/features/materials/materials_page.dart';
+import 'package:coursive/features/study_canvas/study_canvas.dart';
+import 'package:coursive/features/study_canvas/study_document.dart';
+import 'package:coursive/l10n/l10n.dart';
+import 'package:coursive/theme/prefs.dart';
 import 'study_canvas_ui_test.dart' show FixtureApi;
 
 class _Api extends FixtureApi {

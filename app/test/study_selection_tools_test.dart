@@ -1,4 +1,4 @@
-import '../lib/l10n/l10n.dart';
+import 'package:coursive/l10n/l10n.dart';
 
 import 'dart:convert';
 import 'dart:typed_data';
@@ -7,7 +7,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../lib/features/study_canvas/study_document.dart';
+import 'package:coursive/features/study_canvas/study_document.dart';
 import 'study_canvas_ui_test.dart' as fixture;
 
 class ToolsApi extends fixture.FixtureApi {
