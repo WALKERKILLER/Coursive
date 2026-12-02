@@ -479,6 +479,10 @@ Future<(CoursewareFile, String)> loadParsedCourseware(Api api, String lectureId,
   final list = jsonList(await api.get('/api/lectures/$lectureId/courseware')).map((e) => CoursewareFile((e as Map).cast<String, dynamic>()));
   final f = list.where((x) => x.path == file || x.name == file).firstOrNull;
   if (f == null) throw Exception(l10n.coursewareGone);
+  return readPreparedCourseware(api, f);
+}
+
+Future<(CoursewareFile, String)> readPreparedCourseware(Api api, CoursewareFile f) async {
   if (!f.parsed) throw Exception(l10n.coursewareNotParsed);
   final res = await http.get(Uri.parse(api.fileUrl(f.mdPath)));
   if (res.statusCode != 200) throw Exception(l10n.coursewareReadFailed(res.statusCode));
@@ -545,11 +549,12 @@ class _CoursewareSourceState extends State<CoursewareSource> {
 }
 
 /// Full-window reader for a parsed courseware file, with contents and search.
-Future<void> openCoursewareReader(BuildContext context, CoursewareFile file, {required String lectureId, String query = ''}) =>
-    Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => _CoursewareReaderPage(file: file, lectureId: lectureId, query: query)));
+Future<void> openCoursewareReader(BuildContext context, CoursewareFile file, {required String lectureId, String query = '', Api? preparedBy}) =>
+    Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => _CoursewareReaderPage(file: file, lectureId: lectureId, query: query, preparedBy: preparedBy)));
 
 class _CoursewareReaderPage extends StatefulWidget {
-  const _CoursewareReaderPage({required this.file, required this.lectureId, required this.query});
+  const _CoursewareReaderPage({required this.file, required this.lectureId, required this.query, this.preparedBy});
+  final Api? preparedBy;
   final CoursewareFile file;
   final String lectureId, query;
   @override
@@ -557,7 +562,9 @@ class _CoursewareReaderPage extends StatefulWidget {
 }
 
 class _CoursewareReaderPageState extends State<_CoursewareReaderPage> {
-  late final _data = loadParsedCourseware(context.read<AppState>().api, widget.lectureId, widget.file.path);
+  late final _data = widget.preparedBy == null
+      ? loadParsedCourseware(context.read<AppState>().api, widget.lectureId, widget.file.path)
+      : readPreparedCourseware(widget.preparedBy!, widget.file);
   final _reader = MdReaderController();
   bool _search = false;
 

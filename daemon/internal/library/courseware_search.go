@@ -3,9 +3,10 @@ package library
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"os"
 	"path"
-	"path/filepath"
+
 	"regexp"
 	"sort"
 	"strings"
@@ -45,11 +46,16 @@ func (l *Library) SearchCourseware(ctx context.Context, lectureIDs []string, que
 			if m.Parse == nil || m.Parse.State != "done" || m.Parse.MD == "" {
 				continue
 			}
-			b, err := os.ReadFile(l.Abs(m.Parse.MD))
+			file, err := l.OpenParsedCourseware(a)
 			if err != nil {
 				continue
 			}
-			pages := loadPages(filepath.Dir(l.Abs(m.Parse.MD)))
+			b, err := io.ReadAll(io.LimitReader(file, 64<<20))
+			file.Close()
+			if err != nil {
+				continue
+			}
+			pages := l.parsedPages(path.Dir(m.Parse.MD))
 			for _, h := range searchBlocks(string(b), terms) {
 				h.LectureID, h.File, h.Name = id, a.Path, m.Name
 				dir := path.Dir(m.Parse.MD)
@@ -136,18 +142,44 @@ type pageIndex []struct {
 	Page int    `json:"page_idx"`
 }
 
-func loadPages(dir string) pageIndex {
-	ms, _ := filepath.Glob(filepath.Join(dir, "*content_list.json"))
-	if len(ms) == 0 {
-		return nil
-	}
-	b, err := os.ReadFile(ms[0])
+func (l *Library) parsedPages(rel string) pageIndex {
+	r, err := os.OpenRoot(l.Root)
 	if err != nil {
 		return nil
 	}
-	var p pageIndex
-	json.Unmarshal(b, &p)
-	return p
+	defer r.Close()
+	dir, err := openMaterialDirectory(r, rel)
+	if err != nil {
+		return nil
+	}
+	defer dir.Close()
+	f, err := dir.Open(".")
+	if err != nil {
+		return nil
+	}
+	defer f.Close()
+	names, err := f.Readdirnames(-1)
+	if err != nil {
+		return nil
+	}
+	sort.Strings(names)
+	for _, n := range names {
+		if !strings.HasSuffix(n, "content_list.json") {
+			continue
+		}
+		entry, err := openPublicMaterial(dir, n)
+		if err != nil {
+			return nil
+		}
+		var pages pageIndex
+		err = json.NewDecoder(io.LimitReader(entry, 32<<20)).Decode(&pages)
+		entry.Close()
+		if err == nil {
+			return pages
+		}
+		return nil
+	}
+	return nil
 }
 
 func squash(s string) string {

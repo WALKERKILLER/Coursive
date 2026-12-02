@@ -76,6 +76,7 @@ if (canvasFixture.routes.readCanvasOriginal !== 'GET /api/canvases/{id}/cards/{c
 for (const [operation, route] of Object.entries({
   uploadCanvasFile: 'POST /api/canvases/{id}/folder/file',
   readCanvasFile: 'GET /api/canvases/{id}/folder/file',
+  parseFolderPDF: 'POST /api/canvases/{id}/folder/parse',
   placeCanvasFile: 'POST /api/canvases/{id}/folder/place',
 })) {
   if (canvasFixture.routes[operation] !== route) errors.push(`invalid folder route for ${operation}`);

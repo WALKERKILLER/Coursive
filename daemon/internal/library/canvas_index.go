@@ -163,7 +163,7 @@ func (l *Library) UnifiedSearch(ctx context.Context, q, canvas, pack string, lim
 			return nil, err
 		}
 		var meta CoursewareMeta
-		if seen[rel] || json.Unmarshal([]byte(raw), &meta) != nil || meta.Parse == nil || dir == "" || !strings.HasPrefix(rel, dir+"/") || path.Clean(rel) != rel || meta.Parse.MD != ParsedDir(rel)+"/full.md" {
+		if seen[rel] || json.Unmarshal([]byte(raw), &meta) != nil || meta.Parse == nil || dir == "" || !strings.HasPrefix(rel, dir+"/") || path.Clean(rel) != rel || !ownedParsePath(rel, meta.Parse.MD) {
 			continue
 		}
 		if checkedStudyDir(root, path.Dir(meta.Parse.MD), false) != nil {

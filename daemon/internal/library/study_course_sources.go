@@ -140,7 +140,7 @@ func (l *Library) ReadCanvasSource(ctx context.Context, canvas string, q StudySo
 				continue
 			}
 			m := CoursewareInfo(a)
-			if m.Parse != nil && m.Parse.State == "done" && strings.HasPrefix(m.Parse.MD, ParsedDir(item.Path)+"/") {
+			if m.Parse != nil && m.Parse.State == "done" && ownedParsePath(item.Path, m.Parse.MD) {
 				text, e = readBoundedStudyFile(root, m.Parse.MD)
 				if directory, err := root.Open(path.Dir(m.Parse.MD)); err == nil {
 					entries, _ := directory.ReadDir(-1)

@@ -186,6 +186,7 @@ export const createCanvasTab = (id, title) => api("POST", `${canvasPath(id)}/tab
 export const listCanvasFolder = (id, path = "", q = "") => get(`${canvasPath(id)}/folder?${new URLSearchParams(q ? {path, q} : {path})}`);
 export const createCanvasFolder = (id, path) => api("POST", `${canvasPath(id)}/folder`, {path});
 export const moveCanvasFile = (id, path, to) => api("PATCH", `${canvasPath(id)}/folder`, {path, to});
+export const parseFolderPDF = (id, path) => api("POST", `${canvasPath(id)}/folder/parse`, {path});
 export const placeCanvasFile = (id, path) => api("POST", `${canvasPath(id)}/folder/place`, {path});
 
 const folderFilePath = (id, path) => `${canvasPath(id)}/folder/file?${new URLSearchParams({path})}`;

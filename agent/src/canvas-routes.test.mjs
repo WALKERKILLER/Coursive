@@ -37,6 +37,7 @@ test("each canvas adapter sends the registered method and encoded path", async (
 		moveCanvasFile: () => api.moveCanvasFile(id, source, "notes/book.pdf"),
 		readCanvasFile: async () => (await api.readCanvasFile(id, source)).cancel(),
 		uploadCanvasFile: () => api.uploadCanvasFile(id, source, bytes),
+		parseFolderPDF: () => api.parseFolderPDF(id, source),
 		placeCanvasFile: () => api.placeCanvasFile(id, source),
 		readCanvasDocument: () => api.readCanvasDocument(id),
 		saveCanvasDocument: () => api.saveCanvasDocument(id, {}),

@@ -8,7 +8,9 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	"github.com/walkerkiller/coursive/daemon/internal/store"
@@ -37,7 +39,32 @@ type CoursewareMeta struct {
 }
 
 // ParsedDir is where a courseware file's Markdown and images go.
-func ParsedDir(rel string) string { return rel + ".parsed" }
+func ParsedDir(rel string) string {
+	return path.Join(path.Dir(rel), ".coursive", "mineru", path.Base(rel))
+}
+
+var parseKey = regexp.MustCompile("^[0-9a-f]{64}$")
+
+func ownedParsePath(asset, md string) bool {
+	if md == asset+".parsed/full.md" || md == ParsedDir(asset)+"/full.md" {
+		return true
+	}
+	parent := path.Dir(md)
+	return path.Base(md) == "full.md" && path.Dir(parent) == ParsedDir(asset) && parseKey.MatchString(path.Base(parent))
+}
+
+func (l *Library) OpenParsedCourseware(a store.Asset) (*os.File, error) {
+	m := CoursewareInfo(a)
+	if !validMaterialPath(a.Path, false) || !strings.HasPrefix(a.Path, "courses/") || m.Parse == nil || !ownedParsePath(a.Path, m.Parse.MD) {
+		return nil, ErrStudyInvalid
+	}
+	r, err := os.OpenRoot(l.Root)
+	if err != nil {
+		return nil, err
+	}
+	defer r.Close()
+	return openPublicMaterial(r, m.Parse.MD)
+}
 
 // ImportCourseware copies an uploaded document into the lecture's
 // courseware/ folder and indexes it.
@@ -99,6 +126,15 @@ func (l *Library) Courseware(ctx context.Context, lectureID string) ([]store.Ass
 	out := []store.Asset{}
 	for _, a := range as {
 		if a.Kind == "courseware" {
+			meta := CoursewareInfo(a)
+			if meta.Parse != nil && meta.Parse.State == "done" {
+				if f, err := l.OpenParsedCourseware(a); err == nil {
+					f.Close()
+				} else {
+					meta.Parse = nil
+					a.Meta, _ = json.Marshal(meta)
+				}
+			}
 			out = append(out, a)
 		}
 	}

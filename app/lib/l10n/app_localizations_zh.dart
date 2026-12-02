@@ -8479,6 +8479,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get folderRefineSearch => '已显示前 200 项，请缩小搜索范围';
 
   @override
+  String get folderParsePDF => '用 MinerU 解析 PDF';
+
+  @override
+  String get folderParseDescription =>
+      '首次解析会将这个 PDF 发送给 MinerU。结果保存在本机，之后可以直接阅读。';
+
+  @override
   String get folderRoot => '画布文件夹';
 
   @override

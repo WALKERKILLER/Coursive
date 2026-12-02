@@ -72,6 +72,7 @@ void main() {
         'moveCanvasFile': () => api.moveCanvasFile(id, source, 'notes/book.pdf'),
         'uploadCanvasFile': () => api.uploadCanvasFile(id, source, Stream.value(bytes), bytes.length),
         'readCanvasFile': () async => (await api.readCanvasFile(id, source)).stream.drain<void>(),
+        'parseFolderPDF': () => api.parseFolderPDF(id, source),
         'placeCanvasFile': () => api.placeCanvasFile(id, source),
         'readCanvasDocument': () => api.readCanvasDocument(id),
         'saveCanvasDocument': () => api.saveCanvasDocument(id, {}),

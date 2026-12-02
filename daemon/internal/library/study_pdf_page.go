@@ -202,27 +202,40 @@ func (l *Library) CanvasPDFPage(ctx context.Context, id, source string, page int
 	}
 	defer f.Close()
 	dir := path.Dir(source)
-	cached := dir + "/page-" + strconv.Itoa(page) + ".json"
-	if st, err := root.Lstat(cached); err == nil {
-		if !st.Mode().IsRegular() {
-			return out, ErrStudyInvalid
+	// The raster is also the saved portable card preview. Rebuildable geometry
+	// and text stay in the local cache; old per-asset metadata is still readable.
+	cacheDir := canvasDir + "/.coursive/pdf/" + studyHash(source)
+	leaf := "page-" + strconv.Itoa(page) + ".json"
+	cached := cacheDir + "/" + leaf
+	for _, metadata := range []string{cached, dir + "/" + leaf} {
+		parent, err := openMaterialDirectory(root, path.Dir(metadata))
+		if os.IsNotExist(err) {
+			continue
 		}
-		if st.Size() < 2<<20 {
-			b, err := root.ReadFile(cached)
-			if err != nil {
-				return out, err
-			}
-			if json.Unmarshal(b, &out) == nil && out.File == dir+"/page-"+strconv.Itoa(page)+".png" {
-				if img, err := root.Lstat(out.File); err == nil {
-					if !img.Mode().IsRegular() {
-						return out, ErrStudyInvalid
-					}
-					return out, nil
+		if err != nil {
+			return out, err
+		}
+		file, err := openPublicMaterial(parent, leaf)
+		parent.Close()
+		if os.IsNotExist(err) {
+			continue
+		}
+		if err != nil {
+			return out, err
+		}
+		b, err := io.ReadAll(io.LimitReader(file, 2<<20))
+		file.Close()
+		if err != nil {
+			return out, err
+		}
+		if len(b) < 2<<20 && json.Unmarshal(b, &out) == nil && out.File == dir+"/page-"+strconv.Itoa(page)+".png" {
+			if img, err := root.Lstat(out.File); err == nil {
+				if !img.Mode().IsRegular() {
+					return out, ErrStudyInvalid
 				}
+				return out, nil
 			}
 		}
-	} else if !os.IsNotExist(err) {
-		return out, err
 	}
 	temp, e := os.MkdirTemp("", "coursive-pdf-page-")
 	if e != nil {
@@ -250,6 +263,12 @@ func (l *Library) CanvasPDFPage(ctx context.Context, id, source string, page int
 	if e != nil {
 		return out, e
 	}
+	if e = checkedStudyDir(root, canvasDir, false); e != nil {
+		return out, e
+	}
+	if e = checkedStudyDir(root, cacheDir, true); e != nil {
+		return out, e
+	}
 	e = writeStudyBytes(root, cached, b)
 	// Keep the current saved page and at most 32 recent page images in this document's cache.
 	entries, _ := fs.ReadDir(root.FS(), dir)
@@ -274,7 +293,7 @@ func (l *Library) CanvasPDFPage(ctx context.Context, id, source string, page int
 	sort.Slice(candidates, func(i, j int) bool { return candidates[i].at > candidates[j].at })
 	for i := 32; i < len(candidates); i++ {
 		root.Remove(dir + "/" + candidates[i].name)
-		root.Remove(dir + "/" + strings.TrimSuffix(candidates[i].name, ".png") + ".json")
+		root.Remove(cacheDir + "/" + strings.TrimSuffix(candidates[i].name, ".png") + ".json")
 	}
 
 	return out, e

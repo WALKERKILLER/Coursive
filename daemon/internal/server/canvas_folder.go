@@ -102,3 +102,17 @@ func (s *Server) placeFolderMaterial(_ http.ResponseWriter, r *http.Request) (an
 	out, err := s.Lib.PlaceFolderMaterial(r.Context(), r.PathValue("id"), req.Path)
 	return out, materialError(err)
 }
+
+func (s *Server) parseFolderPDF(_ http.ResponseWriter, r *http.Request) (any, error) {
+	var req struct {
+		Path string `json:"path"`
+	}
+	if err := decodeStrict(r.Body, 8192, &req); err != nil {
+		return nil, badRequest("无效的素材路径")
+	}
+	if s.MinerU == nil {
+		return nil, apiError{503, "课件解析不可用"}
+	}
+	info, err := s.Lib.PrepareFolderPDF(r.Context(), r.PathValue("id"), req.Path, s.MinerU)
+	return info, materialError(err)
+}

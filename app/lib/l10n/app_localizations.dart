@@ -14871,6 +14871,18 @@ abstract class AppLocalizations {
   /// **'已显示前 200 项，请缩小搜索范围'**
   String get folderRefineSearch;
 
+  /// No description provided for @folderParsePDF.
+  ///
+  /// In zh, this message translates to:
+  /// **'用 MinerU 解析 PDF'**
+  String get folderParsePDF;
+
+  /// No description provided for @folderParseDescription.
+  ///
+  /// In zh, this message translates to:
+  /// **'首次解析会将这个 PDF 发送给 MinerU。结果保存在本机，之后可以直接阅读。'**
+  String get folderParseDescription;
+
   /// No description provided for @folderRoot.
   ///
   /// In zh, this message translates to:

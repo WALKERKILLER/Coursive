@@ -4,7 +4,6 @@ import (
 	"errors"
 	"io"
 	"net/http"
-	"os"
 	"strings"
 
 	"github.com/walkerkiller/coursive/daemon/internal/library"
@@ -92,11 +91,6 @@ func (s *Server) transcriptReviewContext(_ http.ResponseWriter, r *http.Request)
 			add("note:"+n.ID, n.Title, full.Body)
 		}
 	}
-	root, e := os.OpenRoot(s.Lib.Root)
-	if e != nil {
-		return nil, e
-	}
-	defer root.Close()
 	assets, e := s.Lib.Courseware(ctx, id)
 	if e != nil {
 		return nil, e
@@ -109,7 +103,7 @@ func (s *Server) transcriptReviewContext(_ http.ResponseWriter, r *http.Request)
 		if m.Parse == nil || m.Parse.State != "done" || m.Parse.MD == "" {
 			continue
 		}
-		f, err := root.Open(m.Parse.MD)
+		f, err := s.Lib.OpenParsedCourseware(a)
 		if err != nil {
 			continue
 		}

@@ -221,6 +221,9 @@ class Api {
     return response;
   }
 
+  Future<Map> parseFolderPDF(String id, String path) async =>
+      await post('${canvasPath(id)}/folder/parse', {'path': path}, const Duration(minutes: 20)) as Map;
+
   Future<Map> placeCanvasFile(String id, String path) async =>
       await post('${canvasPath(id)}/folder/place', {'path': path}) as Map;
 

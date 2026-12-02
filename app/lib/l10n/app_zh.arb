@@ -5111,6 +5111,8 @@
   "folderNoResults": "没有匹配的文件",
   "folderMove": "移动或重命名",
   "folderRefineSearch": "已显示前 200 项，请缩小搜索范围",
+  "folderParsePDF": "用 MinerU 解析 PDF",
+  "folderParseDescription": "首次解析会将这个 PDF 发送给 MinerU。结果保存在本机，之后可以直接阅读。",
   "folderRoot": "画布文件夹",
   "folderBatchAdded": "已放入文件夹，可在素材抽屉中选择要放到画布上的文件。",
   "folderList": "文件夹",

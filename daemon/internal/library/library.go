@@ -44,6 +44,7 @@ type Library struct {
 	// exportMu keeps exports to the same vault from interleaving.
 	exportMu sync.Mutex
 
+	materialParses   sync.Map
 	materialMu       sync.Mutex
 	enrolledCourses  map[string]bool
 	reviewMu         sync.Mutex

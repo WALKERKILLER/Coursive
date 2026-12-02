@@ -242,6 +242,7 @@ func (s *Server) Handler() http.Handler {
 	h("GET /api/canvases/{id}/folder/file", s.canvasFolderFile)
 	h("POST /api/canvases/{id}/folder/file", s.canvasFolderFile)
 	h("POST /api/canvases/{id}/folder/place", s.placeFolderMaterial)
+	h("POST /api/canvases/{id}/folder/parse", s.parseFolderPDF)
 	h("GET /api/canvases/{id}/document", s.studyCanvas)
 	h("PUT /api/canvases/{id}/document", s.studyCanvas)
 	h("GET /api/canvases/{id}/viewport", s.canvasViewport)
@@ -1165,6 +1166,24 @@ func (s *Server) files(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rel := path.Clean("/" + r.PathValue("rel"))
+	if file, derived, err := s.Lib.OpenDerivedMaterial(strings.TrimPrefix(rel, "/")); derived {
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		defer file.Close()
+		info, err := file.Stat()
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		if strings.HasSuffix(rel, "/full.md") {
+			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		}
+		http.ServeContent(w, r, path.Base(rel), info.ModTime(), file)
+		return
+	}
 	if file, material, err := s.Lib.OpenLegacyFolderMaterial(strings.TrimPrefix(rel, "/")); material {
 		if err != nil {
 			http.NotFound(w, r)

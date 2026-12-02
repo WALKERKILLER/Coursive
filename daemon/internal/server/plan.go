@@ -2,8 +2,8 @@ package server
 
 import (
 	"context"
+	"io"
 	"net/http"
-	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -289,7 +289,12 @@ func (s *Server) coursewareText(_ http.ResponseWriter, r *http.Request) (any, er
 		if m.Parse == nil || m.Parse.State != "done" {
 			return nil, badRequest("这个课件还没有解析")
 		}
-		b, err := os.ReadFile(s.Lib.Abs(m.Parse.MD))
+		f, err := s.Lib.OpenParsedCourseware(a)
+		if err != nil {
+			return nil, err
+		}
+		defer f.Close()
+		b, err := io.ReadAll(io.LimitReader(f, 64<<20))
 		if err != nil {
 			return nil, err
 		}

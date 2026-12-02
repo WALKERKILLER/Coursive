@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 )
@@ -102,12 +103,24 @@ func (l *Library) CachedStudyClip(ctx context.Context, lecture, object string, f
 		return out, false
 	}
 	defer r.Close()
-	b, e := r.ReadFile(dir + "/.study-cache/" + key + ".json")
-	if e != nil || len(b) > 100000 {
-		return out, false
+	for _, sub := range []string{"/.coursive/media/", "/.study-cache/"} {
+		rel := dir + sub + key + ".json"
+		if err := checkedStudyDir(r, path.Dir(rel), false); errors.Is(err, os.ErrNotExist) {
+			continue
+		} else if err != nil {
+			return out, false
+		}
+		if err := readCanvasJSON(r, rel, &out); errors.Is(err, os.ErrNotExist) {
+			continue
+		} else if err != nil {
+			return out, false
+		}
+		if out.ImagePath != "" && out.ImagePath != dir+sub+key+".png" {
+			return StudyMediaClip{}, false
+		}
+		return out, true
 	}
-	e = json.Unmarshal(b, &out)
-	return out, e == nil
+	return out, false
 }
 func (l *Library) PrepareStudyClip(ctx context.Context, lecture, object string, from, to int64, render func(context.Context, *os.File, string) (StudyMediaClip, error)) (StudyMediaClip, error) {
 	var out StudyMediaClip
@@ -135,7 +148,7 @@ func (l *Library) PrepareStudyClip(ctx context.Context, lecture, object string, 
 		return out, e
 	}
 	defer r.Close()
-	dir += "/.study-cache"
+	dir += "/.coursive/media"
 	if e = checkedStudyDir(r, dir, true); e != nil {
 		return out, e
 	}

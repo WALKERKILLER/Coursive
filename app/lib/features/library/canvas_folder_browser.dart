@@ -11,6 +11,8 @@ import 'package:path/path.dart' as path;
 import '../../core/android_bridge.dart';
 import '../../core/api.dart';
 import '../../core/open_path.dart';
+import '../../core/models.dart';
+import 'note_reader.dart';
 import '../../l10n/l10n.dart';
 
 /// The drawer and the library page browse the same daemon-owned directory.
@@ -61,7 +63,8 @@ class _CanvasFolderBrowserState extends State<CanvasFolderBrowser>
   void _listen() {
     _events = widget.api.sse('/api/events').listen((event) {
       if (event['type'] == 'canvas_folder_changed' ||
-          event['type'] == 'lecture_changed' || event['type'] == 'sync_done')
+          event['type'] == 'lecture_changed' ||
+          event['type'] == 'sync_done')
         _schedule();
     }, onError: (_) {});
     unawaited(_load());
@@ -306,6 +309,39 @@ class _CanvasFolderBrowserState extends State<CanvasFolderBrowser>
     if (failures.isNotEmpty && mounted) _report(failures.join('\n'));
   });
 
+  Future<void> _parsePDF(String relative) async {
+    final api = widget.api, canvas = widget.canvas;
+    final proceed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l10n.folderParsePDF),
+        content: Text(l10n.folderParseDescription),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(l10n.commonCancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(l10n.folderParsePDF),
+          ),
+        ],
+      ),
+    );
+    if (proceed != true || !mounted || widget.canvas != canvas) return;
+    Map? result;
+    await _work(() async {
+      result = await api.parseFolderPDF(canvas, relative);
+    });
+    if (!mounted || widget.canvas != canvas || result == null) return;
+    final file = CoursewareFile({
+      'name': path.posix.basename(relative),
+      'path': relative,
+      'parse': result,
+    });
+    await openCoursewareReader(context, file, lectureId: '', preparedBy: api);
+  }
+
   Future<void> _open(String relative) => _work(() async {
     final root = widget.libraryRoot;
     if (root == null || _libraryDir.isEmpty)
@@ -460,11 +496,18 @@ class _CanvasFolderBrowserState extends State<CanvasFolderBrowser>
                           onSelected: (action) {
                             if (action == 'move') {
                               _move(rel);
+                            } else if (action == 'parse') {
+                              _parsePDF(rel);
                             } else {
                               widget.onPlace?.call(rel);
                             }
                           },
                           itemBuilder: (_) => [
+                            if (!isDir && rel.toLowerCase().endsWith('.pdf'))
+                              PopupMenuItem(
+                                value: 'parse',
+                                child: Text(l10n.folderParsePDF),
+                              ),
                             if (!isDir && widget.onPlace != null)
                               PopupMenuItem(
                                 value: 'place',

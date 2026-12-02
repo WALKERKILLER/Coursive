@@ -618,7 +618,7 @@ func (m *Manager) runParse(ctx context.Context, j store.Job, p progressFn) error
 	var failed []string
 	for i, a := range todo {
 		name := library.CoursewareInfo(a).Name
-		pages, mode, err := m.MinerU.Parse(ctx, m.Lib.Abs(a.Path), m.Lib.Abs(library.ParsedDir(a.Path)), func(stage string, frac float64) {
+		info, err := m.Lib.PrepareCourseware(ctx, a, m.MinerU, func(stage string, frac float64) {
 			p(func(j *store.Job) {
 				j.Stage = name + " · " + stage
 				j.Progress = (float64(i) + min(frac, 1)) / float64(len(todo))
@@ -627,12 +627,11 @@ func (m *Manager) runParse(ctx context.Context, j store.Job, p progressFn) error
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
-		info := &library.ParseInfo{State: "done", Pages: pages, Mode: mode, At: time.Now().Unix(), MD: library.ParsedDir(a.Path) + "/full.md"}
 		if err != nil {
-			info = &library.ParseInfo{State: "failed", Mode: mode, Error: err.Error(), At: time.Now().Unix()}
+			info = library.ParseInfo{State: "failed", Error: err.Error(), At: time.Now().Unix()}
 			failed = append(failed, name+"："+err.Error())
 		}
-		m.Lib.SetParse(ctx, a, info)
+		m.Lib.SetParse(ctx, a, &info)
 		m.Bus.Publish("lecture_changed", map[string]string{"lecture_id": j.LectureID, "course_id": j.CourseID})
 	}
 	if len(failed) > 0 {
