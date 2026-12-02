@@ -14,6 +14,8 @@ import '../assistant/assistant_controller.dart';
 import '../plugins/plugins_page.dart';
 import '../profile/profile_dialog.dart';
 import '../../shell.dart';
+import '../../shell_layout.dart';
+import '../home/home_page.dart';
 import '../assistant/bot_avatar.dart';
 import '../assistant/bot_page.dart';
 import '../assistant/runtime_setup.dart';
@@ -504,6 +506,11 @@ class _SettingsPageState extends State<SettingsPage> {
           icon: Icons.play_circle_outline_rounded,
           children: [_PlayerSettings()],
         ),
+        SettingsGroup(
+          title: l10n.homeLayoutSettings,
+          icon: Icons.dashboard_customize_outlined,
+          children: const [_LayoutSettings()],
+        ),
       ],
       'assistant' => [
         SettingsGroup(
@@ -818,6 +825,39 @@ class _AccountSection extends StatelessWidget {
 }
 
 /// The settings rows for sources and their learning platforms.
+/// Entries for the home dashboard, the rail and the dock layouts.
+class _LayoutSettings extends StatelessWidget {
+  const _LayoutSettings();
+
+  @override
+  Widget build(BuildContext context) {
+    Widget tile(IconData icon, String title, String body, VoidCallback onTap, {bool chevron = true}) => ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: Icon(icon),
+      title: Text(title),
+      subtitle: Text(body),
+      trailing: chevron ? const Icon(Icons.chevron_right_rounded) : null,
+      onTap: onTap,
+    );
+    return Column(children: [
+      tile(Icons.dashboard_outlined, l10n.homeLayoutEditHome, l10n.homeLayoutEditHomeBody, () {
+        ShellNav.goTo(Tabs.home);
+        HomePage.editing.value = true;
+      }),
+      tile(Icons.view_sidebar_outlined, l10n.navEditRail, l10n.navEditRailBody,
+          () => showNavEditor(context, NavTarget.rail)),
+      tile(Icons.call_to_action_outlined, l10n.navEditDock, l10n.navEditDockBody,
+          () => showNavEditor(context, NavTarget.dock)),
+      tile(Icons.restart_alt_rounded, l10n.homeLayoutResetAll, l10n.homeLayoutResetAllBody, () {
+        final prefs = context.read<UiPrefs>();
+        NavLayout.reset(prefs);
+        prefs.update((p) => p.homeTiles = null);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.homeLayoutReset)));
+      }, chevron: false),
+    ]);
+  }
+}
+
 class _SourcesEntry extends StatelessWidget {
   const _SourcesEntry();
   @override

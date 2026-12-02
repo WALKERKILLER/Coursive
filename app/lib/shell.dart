@@ -24,6 +24,7 @@ import 'features/profile/profile_dialog.dart';
 import 'features/schedule/schedule_page.dart';
 import 'features/schedule/schedule_store.dart';
 import 'features/settings/settings_page.dart';
+import 'shell_layout.dart';
 import 'features/sources/sources_page.dart';
 import 'theme/glass.dart';
 import 'theme/prefs.dart';
@@ -35,8 +36,8 @@ import 'widgets/states.dart';
 import 'widgets/user_avatar.dart';
 import 'l10n/l10n.dart';
 
-class _Dest {
-  const _Dest(this.label, this.icon, this.selected, this.screen);
+class ShellDestination {
+  const ShellDestination(this.label, this.icon, this.selected, this.screen);
   final String label;
   final IconData icon;
   final IconData selected;
@@ -47,17 +48,22 @@ class _Dest {
 abstract final class Tabs {
   static const home=0, materials=1, schedule=2, tasks=3, downloads=4, plugins=5, settings=6;
   static const courses=materials, library=materials;
+
+  /// Stable names of the tabs, as the layout preferences store them.
+  static const names = ['home', 'materials', 'schedule', 'tasks', 'downloads', 'plugins', 'settings'];
 }
-final _dests = [
-  _Dest(l10n.navCanvas,Icons.grid_view_outlined,Icons.grid_view_rounded,l10n.navCanvas),
-  _Dest(l10n.canvasMaterials,Icons.folder_outlined,Icons.folder,l10n.canvasMaterials),
-  _Dest(l10n.commonSchedule,Icons.event_note_outlined,Icons.event_note,l10n.commonSchedule),
-  _Dest(l10n.navTasks,Icons.schedule_outlined,Icons.schedule,l10n.commonScheduledTasks),
-  _Dest(l10n.commonDownload,Icons.download_outlined,Icons.download,l10n.screenDownloads),
-  _Dest(l10n.commonPlugins,Icons.extension_outlined,Icons.extension,l10n.commonPlugins),
-  _Dest(l10n.commonSettings,Icons.tune_outlined,Icons.tune,l10n.commonSettings),
+
+/// The shell's destinations, by tab index.
+final shellDestinations = [
+  ShellDestination(l10n.navCanvas,Icons.grid_view_outlined,Icons.grid_view_rounded,l10n.navCanvas),
+  ShellDestination(l10n.canvasMaterials,Icons.folder_outlined,Icons.folder,l10n.canvasMaterials),
+  ShellDestination(l10n.commonSchedule,Icons.event_note_outlined,Icons.event_note,l10n.commonSchedule),
+  ShellDestination(l10n.navTasks,Icons.schedule_outlined,Icons.schedule,l10n.commonScheduledTasks),
+  ShellDestination(l10n.commonDownload,Icons.download_outlined,Icons.download,l10n.screenDownloads),
+  ShellDestination(l10n.commonPlugins,Icons.extension_outlined,Icons.extension,l10n.commonPlugins),
+  ShellDestination(l10n.commonSettings,Icons.tune_outlined,Icons.tune,l10n.commonSettings),
 ];
-const _barTabs=[Tabs.home,Tabs.materials,Tabs.schedule,Tabs.tasks,Tabs.settings];
+final _dests = shellDestinations;
 
 /// Lets any page switch tabs (e.g. "see all downloads").
 class ShellScope extends InheritedWidget {
@@ -272,9 +278,10 @@ class _AppShellState extends State<AppShell> {
 
     if (sc == SizeClass.compact) {
       final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
-      final selected = _barTabs.contains(_index)
-          ? _barTabs.indexOf(_index)
-          : _barTabs.indexOf(Tabs.settings);
+      final barTabs = NavLayout.dock(prefs);
+      final selected = barTabs.contains(_index)
+          ? barTabs.indexOf(_index)
+          : barTabs.indexOf(Tabs.settings);
       return Scaffold(
         body: ValueListenableBuilder<int>(
           valueListenable: _depths[_index],
@@ -325,9 +332,9 @@ class _AppShellState extends State<AppShell> {
                         selected: selected,
                         minimized: _dockSmall,
                         onExpand: () => setState(() => _dockSmall = false),
-                        onSelected: (b) => _select(_barTabs[b]),
+                        onSelected: (b) => _select(barTabs[b]),
                         items: [
-                          for (final i in _barTabs)
+                          for (final i in barTabs)
                             GlassNavItem(
                               icon: icon(i, false),
                               selectedIcon: icon(i, true),
@@ -348,6 +355,8 @@ class _AppShellState extends State<AppShell> {
 
     final docked =
         sc.index >= SizeClass.expanded.index && prefs.assistantDocked;
+    final railOrder = NavLayout.railOrder(prefs);
+    final railMain = railOrder.take(NavLayout.railMain(prefs)).toList();
     return Scaffold(
       body: Row(
         children: [
@@ -358,14 +367,18 @@ class _AppShellState extends State<AppShell> {
               Space.xs,
               Space.lg,
             ),
-            child: GlassNavRail(
+            // Right-click (or hold, on touch) to rearrange the rail.
+            child: GestureDetector(
+              onSecondaryTap: () => showNavEditor(context, NavTarget.rail),
+              onLongPress: () => showNavEditor(context, NavTarget.rail),
+              child: GlassNavRail(
               key: const ValueKey('shell-rail'),
-              selected: _index < 4 ? _index : -1,
-              onSelected: _select,
+              selected: railMain.indexOf(_index),
+              onSelected: (i) => _select(railMain[i]),
               brand: const _BrandMark(),
               trailing: Column(
                 children: [
-                  for (var i = Tabs.downloads; i <= Tabs.settings; i++)
+                  for (final i in railOrder.skip(railMain.length))
                     IconButton(
                       isSelected: i == _index,
                       tooltip: _dests[i].label,
@@ -385,13 +398,14 @@ class _AppShellState extends State<AppShell> {
                 ],
               ),
               items: [
-                for (var i = 0; i < 4; i++)
+                for (final i in railMain)
                   GlassNavItem(
                     icon: icon(i, false),
                     selectedIcon: icon(i, true),
                     label: _dests[i].label,
                   ),
               ],
+            ),
             ),
           ),
           Expanded(

@@ -451,8 +451,7 @@ void main() {
     await pump(t, const MaterialsPage());
     expect(find.text('Current Pack'), findsOneWidget);
     expect(find.text('History Pack'), findsNothing);
-    await t.tap(find.text(l10n.canvasArchiveTerms));
-    await t.pumpAndSettle();
+    // An older term folds under its own header.
     await t.tap(find.text('2025'));
     await t.pumpAndSettle();
     expect(find.text('History Pack'), findsOneWidget);

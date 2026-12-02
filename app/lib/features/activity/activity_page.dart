@@ -131,12 +131,52 @@ mixin _LiveActivity<T extends StatefulWidget> on State<T> {
   }
 }
 
+/// Recent activity as loaded by [ActivityCard], for drawing it another way.
+class ActivitySnapshot {
+  ActivitySnapshot(this.data, this.today, this.fetch);
+
+  /// Null while loading.
+  final ActivityData? data;
+  final DateTime today;
+  final ActivityFetch? fetch;
+
+  int? get weekMinutes => data?.minutesSince(weekStart(today), today);
+  String get week => data == null ? '—' : fmtMinutes(weekMinutes!);
+  String get streak => data == null ? '—' : l10n.commonDays(data!.current);
+  String get longest => data == null ? '—' : l10n.activityLongestDays(data!.longest);
+
+  /// The weeks up to today that fit [width] at [cell] size.
+  Widget heatmap(BuildContext context, {required double width, double cell = 12}) {
+    final weeks = ContributionHeatmap.weeksFor(width, cell: cell);
+    final d = data;
+    return ContributionHeatmap(
+      from: weekStart(today).subtract(Duration(days: (weeks - 1) * 7)),
+      to: today,
+      today: today,
+      cell: cell,
+      value: (day) => d?.on(day).intensity ?? 0,
+      describe: (day) => (d?.on(day) ?? ActivityDay.empty).describe(day),
+      tooltip: (day) => (d?.on(day) ?? ActivityDay.empty).tooltip(day),
+      onTap: (day) => showActivityDay(context, day, fetch: fetch),
+    );
+  }
+
+  /// The cell size at which seven weekdays and the month row fit [height].
+  static double cellFor(double height, {double max = 12}) =>
+      ((height - ContributionHeatmap.monthHeight - 6 * ContributionHeatmap.gap) / 7)
+          .clamp(5.0, max)
+          .floorToDouble();
+}
+
 /// Home card 学习足迹: as many recent weeks as fit, with this week's time and
 /// streaks.
 class ActivityCard extends StatefulWidget {
-  const ActivityCard({super.key, this.fetch, this.today});
+  const ActivityCard({super.key, this.fetch, this.today, this.builder});
   final ActivityFetch? fetch;
   final DateTime? today;
+
+  /// Draws the loaded activity in place of the card, e.g. in a home tile.
+  final Widget Function(BuildContext context, ActivitySnapshot activity)? builder;
   @override
   State<ActivityCard> createState() => _ActivityCardState();
 }
@@ -167,6 +207,9 @@ class _ActivityCardState extends State<ActivityCard> with _LiveActivity {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     final d = _data;
+    if (widget.builder case final b?) {
+      return b(context, ActivitySnapshot(d, _today, widget.fetch));
+    }
     return Container(
       padding: const EdgeInsets.fromLTRB(Space.xl, Space.lg, Space.xl, Space.lg),
       decoration: BoxDecoration(color: cs.surfaceContainerLow, borderRadius: Corners.all(Corners.xl)),

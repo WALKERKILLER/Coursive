@@ -6,10 +6,13 @@ import '../../widgets/course_visuals.dart';
 import '../../l10n/l10n.dart';
 
 class CourseCard extends StatefulWidget {
-  const CourseCard({super.key, required this.course, required this.onTap, this.onMenu});
+  const CourseCard({super.key, required this.course, required this.onTap, this.onMenu, this.fill = false});
   final Course course;
   final VoidCallback onTap;
   final void Function(Offset globalPos)? onMenu;
+
+  /// The cover takes whatever height the card is given beyond its text.
+  final bool fill;
 
   @override
   State<CourseCard> createState() => _CourseCardState();
@@ -49,11 +52,9 @@ class _CourseCardState extends State<CourseCard> {
                   },
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               // Generative cover: the course's organic signature, morphing on hover.
-              Padding(
-                padding: const EdgeInsets.fromLTRB(Space.xs, Space.xs, Space.xs, 0),
-                child: SizedBox(
-                  height: 108,
-                  child: Stack(fit: StackFit.expand, children: [
+              _cover(
+                fill: widget.fill,
+                child: Stack(fit: StackFit.expand, children: [
                     Hero(
                       tag: 'art-${c.id}',
                       child: ClipRRect(
@@ -78,7 +79,6 @@ class _CourseCardState extends State<CourseCard> {
                       ]),
                     ),
                   ]),
-                ),
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(Space.lg, Space.md, Space.lg, Space.lg),
@@ -113,6 +113,14 @@ class _CourseCardState extends State<CourseCard> {
       ),
     );
   }
+}
+
+Widget _cover({required bool fill, required Widget child}) {
+  final cover = Padding(
+    padding: const EdgeInsets.fromLTRB(Space.xs, Space.xs, Space.xs, 0),
+    child: fill ? child : SizedBox(height: 108, child: child),
+  );
+  return fill ? Expanded(child: cover) : cover;
 }
 
 class _Tag extends StatelessWidget {
