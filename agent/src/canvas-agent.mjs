@@ -267,6 +267,12 @@ export class CanvasRunner {
   if(request.task!==undefined&&!["answer","propose_outline","propose_draft"].includes(request.task))throw new Error("未知的画布任务");
   if(request.turn_id!==undefined)requireText(request.turn_id,100);
   if(!request.selection||typeof request.selection!=="object")throw new Error("缺少已审阅的画布选择");
+  const selected = request.selection.objects ?? [];
+  if (!Array.isArray(selected) || selected.length +
+      (request.selection.selection?.stroke_ids?.length ? 1 : 0) +
+      (request.selection.include_video && !selected.includes('lecture') ? 1 : 0) > 24) {
+    throw new Error("一次最多引用 24 个画布来源，请缩小选区");
+  }
   if([...this.jobs.values()].filter(j=>["preparing","running"].includes(j.view.state)).length>=2)throw new Error("已有两个画布任务，请稍后");
   if((request.visuals?.length??0)>2)throw new Error("每次最多两张选区图像");
   for(const image of request.visuals??[]){

@@ -135,7 +135,7 @@ Future<void> enclose(WidgetTester t, Rect rect) async {
 
 /// 「看图」 in the quick composer, which takes the screenshot to preview.
 Future<void> allowImages(WidgetTester t) async {
-  await t.tap(find.text('看图'));
+  await t.tap(find.widgetWithText(FilterChip, l10n.studyAllowImages));
   await settleAsync(t);
 }
 
@@ -179,6 +179,63 @@ StudyDocument document() => StudyDocument()
   ];
 
 void main() {
+  testWidgets('an oversized selection keeps the question and creates no attachments or conversations', (t) async {
+    final board = document()..cards.clear();
+    for (var i = 0; i < 25; i++) {
+      board.cards.add(StudyCard(
+        id: 'card-$i', type: 'text', layer: 'main',
+        rect: Rect.fromLTWH(220 + i * 10, 250, 148, 80),
+        title: 'Card $i', text: 'Source $i',
+      ));
+    }
+    final api = SelectionApi(board.json());
+    final key = await fixture.open(t, api);
+    await enclose(t, const Rect.fromLTRB(185, 200, 650, 370));
+    await t.tap(find.byTooltip('发送问题'));
+    await t.pumpAndSettle();
+    expect(find.textContaining(l10n.studySelectionSourceLimit), findsOneWidget);
+    expect(find.text('Explain this page'), findsOneWidget);
+    expect(api.request, isNull);
+    expect(api.uploads, isEmpty);
+    expect(api.conversations, isEmpty);
+    expect(key.currentState!.document!.cards, hasLength(25));
+    await t.pumpWidget(const SizedBox());
+    await t.pumpAndSettle();
+  });
+
+  testWidgets('a concave open lasso binds thirteen cards and anchored ink but skips its cutout', (t) async {
+    final board = document()..cards.clear();
+    for (var i = 0; i < 13; i++) {
+      board.cards.add(StudyCard(id: 'card-$i', type: 'text', layer: 'main',
+          rect: Rect.fromLTWH(230 + i * 24, 250, 148, 80), title: 'Card $i', text: 'Content $i'));
+    }
+    board.cards.add(StudyCard(id: 'cutout', type: 'text', layer: 'main',
+        rect: const Rect.fromLTWH(430, 440, 148, 80), text: 'Outside the lasso'));
+    board.strokes.add(StudyStroke(id: 'anchored', layer: 'main', anchor: 'card-0',
+        width: 3, color: 0xff222222, points: const [
+          InkPoint(Offset(245, 285), 1), InkPoint(Offset(275, 285), 1)]));
+    final api = SelectionApi(board.json());
+    await fixture.open(t, api);
+    await selectPolygon(t, const [Offset(200, 210), Offset(760, 210),
+      Offset(760, 370), Offset(395, 370), Offset(395, 590), Offset(200, 590)]);
+    expect(find.byKey(const ValueKey('study-rotation-handle')), findsNothing);
+    await t.tap(find.text('问 AI').last);
+    await t.pumpAndSettle();
+    await t.enterText(find.byKey(const ValueKey('study-quick-question')), 'Read card 13');
+    await allowImages(t);
+    await send(t, api);
+    final ids = [for (var i = 0; i < 13; i++) 'card-$i'];
+    final query = api.request!['selection'];
+    expect(query['objects'], ids);
+    expect(query['selection']['stroke_ids'], ['anchored']);
+    final snapshot = api.metadata.single;
+    expect(snapshot['bounds'], [200, 210, 560, 380]);
+    expect((snapshot['sources'] as List).map((s) => s['object_id']).where((id) => id != ''), ids);
+    expect((api.conversations.values.single['query'] as Map)['objects'], ids);
+    await t.pumpWidget(const SizedBox());
+    await t.pumpAndSettle();
+  });
+
   for (final action in [l10n.studyQuickHandout, l10n.outlineQuick]) {
     testWidgets('$action submits a draft from the selected sources without opening another panel', (t) async {
       final api = SelectionApi(document().json())..answerResult = {'state':'done','draft_id':'d','answer':'Prepared'};

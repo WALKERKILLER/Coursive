@@ -447,3 +447,16 @@ test('an explicit draft request needs a daemon receipt before reporting completi
     } finally { await runner.close(); }
   }
 });
+
+test('selection size includes grouped ink and a separately requested lecture before a job starts', async () => {
+ const runner = new CanvasRunner({});
+ const objects = Array.from({length:24}, (_, i) => 'card-' + i);
+ for (const selection of [
+   {objects:[...objects, 'extra']},
+   {objects, selection:{stroke_ids:['a','b']}},
+   {objects, include_video:true},
+ ]) {
+   await assert.rejects(runner.start({lecture_id:'L',question:'Review',selection}), /24/);
+ }
+ assert.equal(runner.jobs.size,0);
+});

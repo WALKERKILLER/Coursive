@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -80,6 +81,34 @@ type StudyContextRequest struct {
 	ToMs          int64                     `json:"to_ms"`
 	ObjectVideoMs map[string]int64          `json:"object_video_ms"`
 }
+
+// Context, snapshots and on-canvas asides share the same source envelope.
+const maxStudySources = 24
+
+func (q StudyContextRequest) sourceCount() int {
+	count := len(q.Objects)
+	if len(q.Selection.StrokeIDs) > 0 {
+		count++ // All selected strokes form one anchored source.
+	}
+	if q.IncludeVideo && !slices.Contains(q.Objects, "lecture") {
+		count++
+	}
+	return count
+}
+
+// studyTextPrefix preserves complete Unicode characters and reports UTF-16 units.
+func studyTextPrefix(text string, limit int) (string, int) {
+	used := 0
+	for offset, r := range text {
+		width := utf16.RuneLen(r)
+		if used+width > limit {
+			return text[:offset], used
+		}
+		used += width
+	}
+	return text, used
+}
+
 type StudyContextSource struct {
 	ID           string      `json:"id"`
 	Label        string      `json:"label"`
@@ -160,7 +189,7 @@ func validateStudyContent(o StudyObject) error {
 			return bad()
 		}
 	}
-	if len(o.Blocks) > 32 || len(o.Sources) > 24 || o.Page < 0 || o.Page > 100000 || len(o.DocumentID) > 1000 || len(o.Generation) > 100 {
+	if len(o.Blocks) > 32 || len(o.Sources) > maxStudySources || o.Page < 0 || o.Page > 100000 || len(o.DocumentID) > 1000 || len(o.Generation) > 100 {
 		return bad()
 	}
 	for _, b := range o.Blocks {
@@ -247,10 +276,10 @@ func (l *Library) CanvasContext(ctx context.Context, canvas string, q StudyConte
 func (l *Library) canvasContext(ctx context.Context, canvas, id string, q StudyContextRequest) (StudyContext, error) {
 	lecture, hasLecture := strings.CutPrefix(canvas, "lec:")
 	out := StudyContext{WorkspaceID: id, Sources: []StudyContextSource{}, EditableIDs: []string{}, ObjectIDs: []string{}}
-	if len(q.Selections) > 12 || len(q.ObjectPages) > 12 || len(q.VideoRanges) > 12 || len(q.Objects) > 12 || len(q.Selection.StrokeIDs) > 500 || q.VideoMs < 0 || q.VideoMs > 7*24*3600*1000 {
+	if len(q.Selections) > maxStudySources || len(q.ObjectPages) > maxStudySources || len(q.VideoRanges) > maxStudySources || q.sourceCount() > maxStudySources || len(q.Selection.StrokeIDs) > 500 || q.VideoMs < 0 || q.VideoMs > 7*24*3600*1000 {
 		return out, ErrStudyLimit
 	}
-	if len(q.ObjectVideoMs) > 12 {
+	if len(q.ObjectVideoMs) > maxStudySources {
 		return out, ErrStudyLimit
 	}
 	for _, ms := range q.ObjectVideoMs {
@@ -274,6 +303,9 @@ func (l *Library) canvasContext(ctx context.Context, canvas, id string, q StudyC
 	}
 	chosen := map[string]bool{}
 	for _, v := range q.Objects {
+		if chosen[v] {
+			return out, ErrStudyInvalid
+		}
 		chosen[v] = true
 	}
 	objects := map[string]StudyObject{}
@@ -290,7 +322,7 @@ func (l *Library) canvasContext(ctx context.Context, canvas, id string, q StudyC
 	}
 	budget := 24000
 	var noteCanvas CanvasHandle
-	for _, oid := range q.Objects {
+	for i, oid := range q.Objects {
 		o, ok := objects[oid]
 		if !ok || !visible[o.Layer] {
 			return out, ErrStudyInvalid
@@ -372,25 +404,6 @@ func (l *Library) canvasContext(ctx context.Context, canvas, id string, q StudyC
 				text = ""
 			}
 		}
-		units := utf16.Encode([]rune(text))
-		if len(units) > budget {
-			limit := budget
-			if limit > 0 && units[limit-1] >= 0xd800 && units[limit-1] <= 0xdbff {
-				limit--
-			}
-			text = string(utf16.Decode(units[:limit]))
-		}
-		budget -= len(utf16.Encode([]rune(text)))
-		if budget < 0 {
-			budget = 0
-		}
-		if anchor.End == 0 {
-			anchor.End = len(utf16.Encode([]rune(text)))
-		}
-		anchor.Quote = text
-		if len([]rune(anchor.Quote)) > 1500 {
-			anchor.Quote = string([]rune(anchor.Quote)[:1500])
-		}
 		availability := "text"
 		if text == "" && len(anchor.Region) > 0 {
 			availability = "vision_required"
@@ -427,9 +440,23 @@ func (l *Library) canvasContext(ctx context.Context, canvas, id string, q StudyC
 				anchor.Fingerprint = clip.Fingerprint
 			}
 		}
+		// Share the bounded excerpt among the remaining selected objects.
+		remaining := len(q.Objects) - i
+		if q.IncludeVideo && !slices.Contains(q.Objects[i:], "lecture") {
+			remaining++
+		}
+		text, used := studyTextPrefix(text, budget/remaining)
+		budget -= used
+		if anchor.End == 0 && o.Type != "video" {
+			anchor.End = used
+		}
+		anchor.Quote, _ = studyTextPrefix(text, 1500)
 		out.Sources = append(out.Sources, StudyContextSource{ID: anchor.ID, Label: o.Title, Kind: o.Type, Availability: availability, Text: text, ImagePath: image, Anchor: anchor})
 	}
 	if len(q.Selection.StrokeIDs) > 0 {
+		if len(out.Sources) >= maxStudySources {
+			return out, ErrStudyLimit
+		}
 		wanted := map[string]bool{}
 		for _, v := range q.Selection.StrokeIDs {
 			wanted[v] = true
@@ -452,6 +479,9 @@ func (l *Library) canvasContext(ctx context.Context, canvas, id string, q StudyC
 		out.Sources = append(out.Sources, StudyContextSource{ID: a.ID, Label: "选中的手写与圈画", Kind: "ink", Availability: "vision_required", Anchor: a})
 	}
 	if q.IncludeVideo {
+		if len(out.Sources) >= maxStudySources {
+			return out, ErrStudyLimit
+		}
 		if !hasLecture {
 			return out, ErrStudyInvalid
 		}
@@ -490,6 +520,7 @@ func (l *Library) canvasContext(ctx context.Context, canvas, id string, q StudyC
 				fingerprint = clip.Fingerprint
 			}
 		}
+		text, _ = studyTextPrefix(text, budget)
 		a := StudyAnchor{ID: "lecture-video", WorkspaceID: id, ObjectID: "lecture", Kind: "video", TimeStartMs: from, TimeEndMs: to, Fingerprint: fingerprint}
 		out.Sources = append(out.Sources, StudyContextSource{ID: a.ID, Label: "当前课程视频的邻近讲解", Kind: "video", Availability: availability, Text: text, ImagePath: image, Anchor: a})
 	}

@@ -7253,6 +7253,9 @@ class AppLocalizationsZh extends AppLocalizations {
       '已移除失效或已隐藏的资料引用。请确认参考资料后再发送；如需手写截图，请重新框选。';
 
   @override
+  String get studySelectionSourceLimit => '一次最多引用 24 个来源。所选笔迹合计为一个来源，请缩小选区后重试。';
+
+  @override
   String get studySelectionNeedsSource => '请圈选卡片、资料内容或笔迹后再附图提问';
 
   @override

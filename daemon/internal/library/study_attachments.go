@@ -94,7 +94,7 @@ func (l *Library) saveCanvasAttachment(ctx context.Context, canvas, workspace st
 	if _, e = png.Decode(bytes.NewReader(b)); e != nil {
 		return a, ErrStudyInvalid
 	}
-	if len(selection.Bounds) != 4 || selection.Bounds[2] <= 0 || selection.Bounds[3] <= 0 || len(selection.Polygon) > 4096 || len(selection.Sources) > 24 {
+	if len(selection.Bounds) != 4 || selection.Bounds[2] <= 0 || selection.Bounds[3] <= 0 || len(selection.Polygon) > 4096 || len(selection.Sources) > maxStudySources {
 		return a, ErrStudyInvalid
 	}
 	for _, p := range selection.Polygon {

@@ -196,6 +196,7 @@ class Api {
   Future<dynamic> cancelCanvasMedia(String id,String task) => delete('${canvasPath(id)}/media/${Uri.encodeComponent(task)}');
   String canvasMediaUrl(String id,String object) => uri('${canvasPath(id)}/media-file/${Uri.encodeComponent(object)}',{'token':token}).toString();
 
+  /// The selection may bind up to 24 sources, including grouped ink.
   Future<dynamic> canvasContext(String id, Map selection) => post('${canvasPath(id)}/context', selection);
   Future<dynamic> importCanvasAsset(String id, String name, Stream<List<int>> bytes, int length) =>
       upload('${canvasPath(id)}/assets', {'name': name}, bytes, length);

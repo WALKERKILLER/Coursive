@@ -183,3 +183,7 @@ Go 格式、vet 和 race 通过，含 23 个有测试的包。Agent 检查和 18
 读写系统文件时，桌面画布支持多文件拖放和按顺序落卡。Android 通过系统文件选择器按 256 KiB 分块上传，文件长度未知时按流发送，取消和读取异常都会释放句柄。`2d972c9` 的系统导出已接入恢复 JSON、插件对象和画布包。[导入传输测试](../app/test/api_upload_test.dart)、[Android 流测试](../app/test/android_material_stream_test.dart)、[取消与保存测试](../app/test/notebook_canvas_test.dart)
 
 阅读器批次 Flutter 全量通过 503 项，密集画布测试通过 2 项，书写、选卡平移和缩放 P95 分别为 3.118、8.093 和 2.825 ms。资料导入批次 Flutter 全量通过 508 项，Android ARM64 Kotlin 编译通过。Review Lab 在合成库完成 30 项端到端断言。以上帧时来自组件基准。
+
+补入 `687d4ea` 的凹形套索回归。13 张选中的卡片及附着笔迹都能进入旁问和截图，缺口中的卡片不进入请求。每次最多 24 个来源，笔迹合计占一个。超过上限时保留已输入的问题；客户端不会创建会话或上传截图。Daemon 对来源正文合计保留 24,000 个 UTF-16 单元，按剩余来源分配，避免后选卡片拿不到摘文。[旁问组件测试](../app/test/study_quick_question_test.dart)与[正文预算测试](../daemon/internal/library/study_context_test.go)
+
+Go 格式、vet 与 23 个包的竞态测试通过。Agent 检查及 185 项测试、Flutter 全量 510 项、7 项仓库门禁和 Review Lab 均通过。Flutter 分析余 405 项 info。该批次的组件基准中，书写、选卡平移和缩放 P95 分别为 3.184、7.142 和 2.760 ms。

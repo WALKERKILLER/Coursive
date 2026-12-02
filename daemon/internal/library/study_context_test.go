@@ -3,9 +3,11 @@ package library
 import (
 	"context"
 	"errors"
+	"fmt"
 	"github.com/walkerkiller/coursive/daemon/internal/store"
 	"strings"
 	"testing"
+	"unicode/utf16"
 )
 
 func TestStudyContextSelectionTimesAndVisibility(t *testing.T) {
@@ -147,5 +149,56 @@ func TestStudyInkAnchorRetainsOnlyNormalizedStrokeCrop(t *testing.T) {
 	a.InkRegion = nil
 	if !validStudyAnchor(a) {
 		t.Fatal("legacy whole-stroke anchor rejected")
+	}
+}
+
+func TestLargeLassoSharesExcerptBudgetAndEnforcesSourceEnvelope(t *testing.T) {
+	l, _ := reviewFixture(t)
+	ctx := context.Background()
+	doc, err := l.StudyCanvas(ctx, "one")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids := []string{}
+	for i := 0; i < 25; i++ {
+		id := fmt.Sprintf("card-%d", i)
+		ids = append(ids, id)
+		doc.Objects = append(doc.Objects, StudyObject{ID: id, Type: "text", Layer: "main", W: 200, H: 120, Text: strings.Repeat("A😀", 1200)})
+	}
+	doc, err = l.SaveStudyCanvas(ctx, "one", doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	query := StudyContextRequest{Objects: ids[:24], Revision: doc.Revision}
+	result, err := l.StudyContext(ctx, "one", query)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(result.Sources) != 24 {
+		t.Fatalf("wanted all selected sources, got %d", len(result.Sources))
+	}
+	total := 0
+	for i, src := range result.Sources {
+		total += len(utf16.Encode([]rune(src.Text)))
+		if src.Anchor.ObjectID != ids[i] || src.Text == "" || !strings.HasPrefix(doc.Objects[len(doc.Objects)-25+i].Text, src.Text) || !strings.HasPrefix(src.Text, src.Anchor.Quote) {
+			t.Fatalf("source %d lost its literal excerpt", i)
+		}
+	}
+	if total > 24000 {
+		t.Fatalf("spent %d UTF-16 units", total)
+	}
+	query.Objects = ids
+	if _, err := l.StudyContext(ctx, "one", query); !errors.Is(err, ErrStudyLimit) {
+		t.Fatalf("25th source: %v", err)
+	}
+	query.Objects = ids[:24]
+	query.Selection.StrokeIDs = []string{"stroke"}
+	if _, err := l.StudyContext(ctx, "one", query); !errors.Is(err, ErrStudyLimit) {
+		t.Fatalf("25th (ink) source: %v", err)
+	}
+	query.Selection.StrokeIDs = nil
+	query.IncludeVideo = true
+	if _, err := l.StudyContext(ctx, "one", query); !errors.Is(err, ErrStudyLimit) {
+		t.Fatalf("25th (recording) source: %v", err)
 	}
 }

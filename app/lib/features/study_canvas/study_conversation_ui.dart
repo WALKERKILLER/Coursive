@@ -11,7 +11,6 @@ extension _StudyModules on StudyCanvasState {
                 document!.visible(c.layer),
           ),
         )
-        .take(12)
         .toList();
     return {
       'revision': document!.revision,
@@ -487,11 +486,9 @@ class _ConversationBodyState extends State<_ConversationBody> {
     final previous = query;
     final q = query;
     q['objects'] = {
-      <String>[
-        ...((q['objects'] as List?) ?? []).cast<String>(),
-        ...((added['objects'] as List?) ?? []).cast<String>(),
-      ],
-    }.expand((v) => v).toSet().take(12).toList();
+      ...((q['objects'] as List?) ?? []).cast<String>(),
+      ...((added['objects'] as List?) ?? []).cast<String>(),
+    }.toList();
     final replaced = (added['objects'] as List? ?? []).toSet();
     if (replaced.contains((q['selection'] as Map?)?['object_id'])) {
       q['selection'] = {};
@@ -524,6 +521,10 @@ class _ConversationBodyState extends State<_ConversationBody> {
       ...?q['object_video_ms'] as Map?,
       ...?added['object_video_ms'] as Map?,
     };
+    if (studySourceCount(q) > maxStudySources) {
+      owner._toast(l10n.studySelectionSourceLimit);
+      return;
+    }
     visuals.removeWhere((id, _) => studyVisualBindingChanged(id, previous, q));
     visualFingerprints.removeWhere((id, _) => !visuals.containsKey(id));
     data!['query'] = q;
@@ -1314,8 +1315,12 @@ class _ConversationBodyState extends State<_ConversationBody> {
       ),
     );
     if (selected == null || !mounted) return;
+    if (selected.length > maxStudySources) {
+      owner._toast(l10n.studySelectionSourceLimit);
+      return;
+    }
     data!['query'] = {
-      'objects': selected.take(12).toList(),
+      'objects': selected.toList(),
       'selection': {},
       'include_video': selected.contains('lecture'),
       'video_ms': owner.widget.host.player?.position.value.inMilliseconds ?? 0,

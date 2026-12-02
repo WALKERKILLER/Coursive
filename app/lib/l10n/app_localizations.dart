@@ -12585,6 +12585,12 @@ abstract class AppLocalizations {
   /// **'已移除失效或已隐藏的资料引用。请确认参考资料后再发送；如需手写截图，请重新框选。'**
   String get studyReferencesRemoved;
 
+  /// No description provided for @studySelectionSourceLimit.
+  ///
+  /// In zh, this message translates to:
+  /// **'一次最多引用 24 个来源。所选笔迹合计为一个来源，请缩小选区后重试。'**
+  String get studySelectionSourceLimit;
+
   /// No description provided for @studySelectionNeedsSource.
   ///
   /// In zh, this message translates to:

@@ -141,7 +141,7 @@ extension _StudyFileImport on StudyCanvasState {
       _toast(l10n.studyPickLayer);
       return;
     }
-    setState(() {
+    _update(() {
       _importing = true;
       _status = l10n.studyImporting;
     });
@@ -283,7 +283,7 @@ extension _StudyFileImport on StudyCanvasState {
         }
       }
       if (mounted) {
-        setState(() {
+        _update(() {
           _importing = false;
           if (_saveError == null) _status = l10n.studySaved;
         });

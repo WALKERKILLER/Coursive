@@ -193,6 +193,10 @@ extension _StudyToolbars on StudyCanvasState {
     if (doc == null) return;
     // Capture text offsets before the dialog takes keyboard focus.
     final selection = jsonDecode(jsonEncode(_selectedQuery())) as Map<String, dynamic>;
+    if (studySourceCount(selection) > maxStudySources) {
+      _toast(l10n.studySelectionSourceLimit);
+      return;
+    }
     final edit = doc.edit;
     if (!await flush() || !mounted || document != doc || doc.edit != edit) return;
     selection['revision'] = doc.revision;

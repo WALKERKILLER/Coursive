@@ -2,6 +2,15 @@ import 'dart:convert';
 
 import 'study_document.dart';
 
+const maxStudySources = 24;
+
+int studySourceCount(Map query) {
+  final objects = query['objects'] as List? ?? const [];
+  final ink = (query['selection']?['stroke_ids'] as List?)?.isNotEmpty == true;
+  return objects.length + (ink ? 1 : 0) +
+      (query['include_video'] == true && !objects.contains('lecture') ? 1 : 0);
+}
+
 /// Drop stale live references without rewriting historical answers or citations.
 Map<String, dynamic> reconcileStudyQuery(
   Map<String, dynamic> query,

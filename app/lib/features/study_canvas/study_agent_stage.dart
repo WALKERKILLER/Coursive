@@ -130,6 +130,11 @@ extension _StudyStage on StudyCanvasState {
                 'selection': <String, dynamic>{},
                 'include_video': false,
               });
+    if (studySourceCount(query) > maxStudySources) {
+      if (selectionBounds != null) throw FormatException(l10n.studySelectionSourceLimit);
+      _toast(l10n.studySelectionSourceLimit);
+      return;
+    }
     // With 「看图」 off no screenshot is taken at all; with it on the region
     // is one immutable attachment, exactly as shown.
     snapshot ??= bind && allowImages && captureRegion && _regionSelection != null

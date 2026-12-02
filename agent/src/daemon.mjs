@@ -188,6 +188,7 @@ export const attachCanvasLecture = (id,pack,lecture) => api('POST',`${canvasPath
 export const attachCanvasMaterial = (id,pack,path) => api('POST',`${canvasPath(id)}/materials/attach`,{pack_id:pack,path});
 export const importCanvasMaterial = (id,path) => api('POST',`${canvasPath(id)}/material`,{path});
 export const readCanvasPDFPage = (id,source,page) => get(`${canvasPath(id)}/pdf-page?${new URLSearchParams({source,page})}`);
+// The daemon validates the full selection (24 sources including grouped ink).
 export const readCanvasContext = (id,selection) => api('POST',`${canvasPath(id)}/context`,selection);
 export const canvasConversation = (id,conversation) => get(`${canvasPath(id)}/conversations/${encodeURIComponent(conversation)}`);
 export const saveCanvasConversation = (id,conversation,data) => api('PUT',`${canvasPath(id)}/conversations/${encodeURIComponent(conversation)}`,data);

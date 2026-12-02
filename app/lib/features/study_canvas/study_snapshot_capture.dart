@@ -24,6 +24,7 @@ extension _StudySnapshotCapture on StudyCanvasState {
     final polygon = List<Offset>.of(single?.corners ?? _selectionPolygon);
     final zoom = d.zoom, camera = d.camera, edit = d.edit;
     final query = _selectedQuery();
+    if (studySourceCount(query) > maxStudySources) throw FormatException(l10n.studySelectionSourceLimit);
     final selectedIds = (query['objects'] as List).toSet();
     final selectedInk = Set.of(_detail.strokeIds);
     final cards = d.cards.where((card) => selectedIds.contains(card.id));
