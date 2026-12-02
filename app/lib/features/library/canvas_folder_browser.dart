@@ -61,7 +61,7 @@ class _CanvasFolderBrowserState extends State<CanvasFolderBrowser>
   void _listen() {
     _events = widget.api.sse('/api/events').listen((event) {
       if (event['type'] == 'canvas_folder_changed' ||
-          event['type'] == 'sync_done')
+          event['type'] == 'lecture_changed' || event['type'] == 'sync_done')
         _schedule();
     }, onError: (_) {});
     unawaited(_load());

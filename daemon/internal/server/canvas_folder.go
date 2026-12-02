@@ -28,6 +28,11 @@ func materialError(err error) error {
 func (s *Server) canvasFolder(w http.ResponseWriter, r *http.Request) (any, error) {
 	id := r.PathValue("id")
 	if r.Method == http.MethodGet {
+		if r.URL.Query().Get("path") == "" {
+			if err := s.Lib.RefreshCourseMaterials(r.Context(), id); err != nil {
+				return nil, materialError(err)
+			}
+		}
 		var out library.CanvasFolderListing
 		var err error
 		if term := r.URL.Query().Get("q"); term != "" {

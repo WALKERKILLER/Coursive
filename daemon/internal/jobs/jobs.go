@@ -456,7 +456,12 @@ func (m *Manager) runVideo(ctx context.Context, j store.Job, p progressFn) error
 		return err
 	}
 	meta, _ := json.Marshal(map[string]any{"stream": s.Label, "duration": media.Duration})
-	m.St.PutAsset(ctx, store.Asset{LectureID: j.LectureID, Kind: "video", Path: rel, Bytes: fi.Size(), Meta: meta})
+	if err := m.St.PutAsset(ctx, store.Asset{LectureID: j.LectureID, Kind: "video", Path: rel, Bytes: fi.Size(), Meta: meta}); err != nil {
+		return err
+	}
+	if err := m.Lib.PublishDownloadedMaterial(ctx, j.LectureID, rel, true); err != nil {
+		return err
+	}
 	m.St.SetLectureMedia(ctx, j.LectureID, media.Duration, s.Thumb)
 	return m.Lib.WriteLectureJSON(ctx, j.LectureID)
 }
@@ -576,9 +581,17 @@ func (m *Manager) runCourseware(ctx context.Context, j store.Job, p progressFn) 
 		if err != nil {
 			return err
 		}
-		fi, _ := os.Stat(m.Lib.Abs(rel))
+		fi, err := os.Stat(m.Lib.Abs(rel))
+		if err != nil {
+			return err
+		}
 		meta, _ := json.Marshal(map[string]any{"name": cw.Name})
-		m.St.PutAsset(ctx, store.Asset{LectureID: j.LectureID, Kind: "courseware", Path: rel, Bytes: fi.Size(), Meta: meta})
+		if err := m.St.PutAsset(ctx, store.Asset{LectureID: j.LectureID, Kind: "courseware", Path: rel, Bytes: fi.Size(), Meta: meta}); err != nil {
+			return err
+		}
+		if err := m.Lib.PublishDownloadedMaterial(ctx, j.LectureID, rel, false); err != nil {
+			return err
+		}
 	}
 	return m.Lib.WriteLectureJSON(ctx, j.LectureID)
 }

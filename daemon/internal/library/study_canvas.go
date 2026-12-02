@@ -825,6 +825,9 @@ func openStudySource(r *os.Root, dir, rel string) (*os.File, error) {
 }
 
 func (l *Library) ApplySyncFiles(fn func() error) error {
+	l.materialMu.Lock()
+	defer l.materialMu.Unlock()
+	l.enrolledCourses = nil
 	l.mirrorMu.Lock()
 	defer l.mirrorMu.Unlock()
 	l.studyMu.Lock()
