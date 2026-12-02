@@ -159,24 +159,95 @@ func TestAuthRequiredMarksSourceExpired(t *testing.T) {
 }
 
 func TestCrashingProviderStopsAfterFiveFailuresAndRestarts(t *testing.T) {
+	for _, mode := range []string{"crash", "crash-after-init"} {
+		t.Run(mode, func(t *testing.T) {
+			r, _ := newRegistry(t)
+			p := install(t, r, mode)
+			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			defer cancel()
+			for i := 1; i <= maxFailures; i++ {
+				if mode == "crash-after-init" {
+					if _, err := p.ensure(ctx); err != nil {
+						t.Fatalf("start %d: %v", i, err)
+					}
+				}
+				p.mu.Lock()
+				run := p.run
+				p.mu.Unlock()
+				if err := p.Call(ctx, "courses.list", struct{}{}, nil); err == nil {
+					t.Fatal("call to a crashing provider succeeded")
+				}
+				if run != nil {
+					select {
+					case <-run.done:
+					case <-ctx.Done():
+						t.Fatalf("process %d was not reaped", i)
+					}
+				}
+				want := Stopped
+				if i == maxFailures {
+					want = Failed
+				}
+				if s := p.Snapshot(); s.Process != want || s.Error == "" {
+					t.Fatalf("after %d crashes: got %+v, want %s", i, s, want)
+				}
+			}
+			if err := p.Call(ctx, "courses.list", struct{}{}, nil); err == nil || !strings.Contains(err.Error(), "重新启动") {
+				t.Fatalf("failed source should ask for a restart: %v", err)
+			}
+			if err := os.WriteFile(filepath.Join(p.DataDir, "mode"), []byte("ok"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			p.Restart()
+			if _, err := p.Courses(ctx); err != nil {
+				t.Fatalf("after restart: %v", err)
+			}
+		})
+	}
+}
+
+func TestRestartDuringHandshakeDoesNotChargeTheNextProvider(t *testing.T) {
+	defaultInitTimeout := initTimeout
+	initTimeout = 30 * time.Second
+	t.Cleanup(func() { initTimeout = defaultInitTimeout })
 	r, _ := newRegistry(t)
-	p := install(t, r, "crash")
-	ctx := context.Background()
-	for i := 0; i < maxFailures; i++ {
-		if err := p.Call(ctx, "courses.list", struct{}{}, nil); err == nil {
-			t.Fatal("call to a crashing provider succeeded")
+	p := install(t, r, "hang")
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	first := make(chan error, 1)
+	go func() { first <- p.Call(ctx, "courses.list", struct{}{}, nil) }()
+	for {
+		if _, err := os.Stat(filepath.Join(p.DataDir, "initializing")); err == nil {
+			break
+		}
+		select {
+		case <-ctx.Done():
+			t.Fatal("provider did not enter initialization")
+		case <-time.After(time.Millisecond):
 		}
 	}
-	if s := p.Snapshot(); s.Process != Failed || s.Error == "" {
-		t.Fatalf("after %d crashes: %+v", maxFailures, s)
+	canceled, stop := context.WithCancel(ctx)
+	stop()
+	if err := p.Call(canceled, "courses.list", struct{}{}, nil); !errors.Is(err, context.Canceled) {
+		t.Fatalf("waiting caller: %v", err)
 	}
-	if err := p.Call(ctx, "courses.list", struct{}{}, nil); err == nil || !strings.Contains(err.Error(), "重新启动") {
-		t.Fatalf("failed source should ask for a restart: %v", err)
+	if err := os.WriteFile(filepath.Join(p.DataDir, "mode"), []byte("ok"), 0o600); err != nil {
+		t.Fatal(err)
 	}
-	os.WriteFile(filepath.Join(p.DataDir, "mode"), []byte("ok"), 0o600)
 	p.Restart()
 	if _, err := p.Courses(ctx); err != nil {
-		t.Fatalf("after restart: %v", err)
+		t.Fatal(err)
+	}
+	select {
+	case err := <-first:
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("superseded provider: %v", err)
+		}
+	case <-ctx.Done():
+		t.Fatal("superseded handshake did not return")
+	}
+	if s := p.Snapshot(); s.Process != Ready || s.Error != "" {
+		t.Fatalf("current provider: %+v", s)
 	}
 }
 
