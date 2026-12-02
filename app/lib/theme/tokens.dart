@@ -36,6 +36,9 @@ abstract final class Corners {
 /// M3 motion tokens. Springs are approximated with emphasized curves where
 /// Flutter components expect durations.
 abstract final class Motion {
+  static Duration durationOf(BuildContext context, Duration duration) =>
+      MediaQuery.disableAnimationsOf(context) ? Duration.zero : duration;
+
   static const Curve emphasized = Cubic(0.2, 0, 0, 1);
   static const Curve emphasizedDecelerate = Cubic(0.05, 0.7, 0.1, 1);
   static const Curve emphasizedAccelerate = Cubic(0.3, 0, 0.8, 0.15);

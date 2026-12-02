@@ -88,12 +88,13 @@ class _PlayerPageState extends State<PlayerPage> {
     ctl = LecturePlayer(
       api: app.api,
       lectureId: widget.lectureId,
+      initialPositionMs: widget.startMs,
+      opensInCanvas: _canvasMode && widget.startMs == null,
       prefs: context.read<UiPrefs>(),
     );
     ctl.addListener(_onCtl);
     ctl.load().then((_) {
       if (!mounted) return;
-      if (widget.startMs != null && ctl.sources.isNotEmpty) ctl.seekTo(widget.startMs!);
       _hub.value = ctl;
     });
     _sub = app.events.listen((e) {
@@ -205,7 +206,7 @@ class _PlayerPageState extends State<PlayerPage> {
     if (e is! KeyDownEvent && e is! KeyRepeatEvent)
       return KeyEventResult.ignored;
     if (k == LogicalKeyboardKey.space || k == LogicalKeyboardKey.keyK) {
-      if (e is KeyDownEvent) ctl.player.playOrPause();
+      if (e is KeyDownEvent) ctl.togglePlayback();
     } else if (k == LogicalKeyboardKey.arrowLeft ||
         k == LogicalKeyboardKey.keyJ) {
       v?.seekBy(-prefs.seekStepSec);

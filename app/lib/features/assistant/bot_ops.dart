@@ -87,9 +87,9 @@ abstract final class BotOps {
         if (h is! LecturePlayer) return;
         switch (op['action']) {
           case 'play':
-            h.player.play();
+            h.play();
           case 'pause':
-            h.player.pause();
+            h.pause();
           case 'seek':
             h.seekTo(((op['seconds'] as num?) ?? 0).round() * 1000);
           case 'speed':
