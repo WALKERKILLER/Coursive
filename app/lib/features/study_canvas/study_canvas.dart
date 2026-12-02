@@ -39,7 +39,6 @@ import '../plugins/canvas_fallback.dart';
 import '../plugins/plugin_actions.dart' show PluginViewPatch;
 import '../plugins/plugin_contributions.dart' show PluginViewPatchScope;
 import '../player/pdf_dock.dart';
-import '../settings/models_page.dart' show AssistantModelButton;
 import '../assistant/assistant_controller.dart';
 import '../assistant/assistant_panel.dart';
 
@@ -81,7 +80,10 @@ part 'study_draft_review.dart';
 part 'study_memory_ui.dart';
 part 'study_snapshot_capture.dart';
 part 'study_source_navigation.dart';
-part 'study_agent_stage.dart';
+part 'study_canvas_threads.dart';
+part 'study_conversation_view.dart';
+part 'study_conversation_sources.dart';
+part 'study_conversation_widgets.dart';
 part 'study_shelf_ui.dart';
 part 'study_brush_ui.dart';
 part 'study_interaction.dart';
@@ -181,10 +183,6 @@ class StudyCanvasState extends State<StudyCanvas>
   StudyDockPlacement _penPlacement = const StudyDockPlacement(
     StudyDockEdge.bottom,
   );
-  StudyDockPlacement _aiPlacement = const StudyDockPlacement(
-    StudyDockEdge.right,
-    .34,
-  );
   String? _canvasTitle;
   String? _editingPassage, _passageEditCheckpoint;
   bool _dockSmall = false;
@@ -283,13 +281,8 @@ class StudyCanvasState extends State<StudyCanvas>
   final _sidebarThreads = <String, _CanvasThread>{};
   final _conversationKeys = <String, GlobalKey<_ConversationBodyState>>{};
   final _initialConversations = <String, Map>{};
-  String? _activeConversation;
+  String? _archiveThread;
 
-  /// Conversations mounted this session; a hidden one keeps its run going.
-  final _liveThreads = <String>{};
-
-  /// Last known turn count and question per conversation, for thread nodes.
-  final _stageKeys = <GlobalKey>{};
   bool get _inlinePDF =>
       widget.pdfLibraryRoot != null &&
       (Platform.isMacOS ||
@@ -309,12 +302,7 @@ class StudyCanvasState extends State<StudyCanvas>
       document!.cards.any((p) => p.id == c.pdfColumn && p.type == 'pdfdoc');
   final _reader = _StudyReaderPosition();
   final _cardHeaderActions = <String, GlobalKey>{};
-  final _composerFocus = FocusNode(debugLabel: 'study-composer');
-  final _idleInput = TextEditingController();
-
-  /// True while a stroke, pan or drag is under way; the stage steps back.
-  final _gesturing = ValueNotifier(false);
-  bool _stageOpen = false;
+  bool _archiveOpen = false;
   bool _quickAsk = false, _quickSending = false, _quickImages = false;
   String? _quickError;
   final _quickInput = TextEditingController();
@@ -426,7 +414,7 @@ class StudyCanvasState extends State<StudyCanvas>
   // Repainting the ink is sufficient between consecutive strokes on the same
   // surface. A selection, sidebar, history change or tool switch needs chrome.
   bool _sameInkSurface(String anchor) =>
-      !_selectionReady && !_wholeCardSelected && !_quickAsk && !_stageOpen &&
+      !_selectionReady && !_wholeCardSelected && !_quickAsk && !_archiveOpen &&
       _shelfTab == null &&
       (anchor.isEmpty ? _selection.isEmpty :
           _selection.length == 1 && _selection.contains(anchor) && _detail.objectId == anchor);
@@ -654,6 +642,10 @@ class StudyCanvasState extends State<StudyCanvas>
   }
 
   Future<CanvasExit> prepareToLeave() async {
+    if (_archiveOpen && _reader.current == null) {
+      _closeArchive();
+      return CanvasExit.stay;
+    }
     if (_reader.current != null) {
       _closeMaterialReader();
       return CanvasExit.stay;
@@ -776,6 +768,12 @@ class StudyCanvasState extends State<StudyCanvas>
 
   bool handleKey(KeyEvent e) {
     if (e is! KeyDownEvent || document == null) return false;
+    if (_archiveOpen && _reader.current == null) {
+      if (e.logicalKey != LogicalKeyboardKey.escape) return false;
+      if (ModalRoute.of(context)?.isCurrent != true) return false;
+      _closeArchive();
+      return true;
+    }
     if (_reader.current != null) {
       if (e.logicalKey != LogicalKeyboardKey.escape) return false;
       _closeMaterialReader();
@@ -866,14 +864,11 @@ class StudyCanvasState extends State<StudyCanvas>
     _holdCue.dispose();
     _camera.dispose();
     _cursor.dispose();
-    _composerFocus.dispose();
-    _idleInput.dispose();
     _quickInput.dispose();
     _evidenceFocus.dispose();
     _evidenceSweep.dispose();
     _evidenceLanding.dispose();
     _cardLinkTip.dispose();
-    _gesturing.dispose();
     _dropHint.dispose();
     unawaited(_papers.close());
     document?.removeListener(_changed);
@@ -894,7 +889,7 @@ class StudyCanvasState extends State<StudyCanvas>
   Map<String,dynamic> _viewportData(StudyDocument d) => {
     'camera': {'x': d.camera.dx, 'y':d.camera.dy, 'z':d.zoom},
     'collapsed_ids': [for(final c in d.cards) if(c.collapsed) c.id],
-    'dock_state': {'small':_dockSmall, 'pen':_penPlacement.json(), 'agent':_aiPlacement.json()},
+    'dock_state': {'small':_dockSmall, 'pen':_penPlacement.json()},
   };
 
   void _applyViewport(StudyDocument d, Map view) {
@@ -915,7 +910,6 @@ class StudyCanvasState extends State<StudyCanvas>
       _hasLocalDock = true;
       _dockSmall = dock['small'] == true;
       _penPlacement = StudyDockPlacement.parse(dock['pen'], _penPlacement);
-      _aiPlacement = StudyDockPlacement.parse(dock['agent'], _aiPlacement);
     }
   }
 
@@ -973,7 +967,6 @@ class StudyCanvasState extends State<StudyCanvas>
       _toolbarKey,
       _topBarKey,
       _shelfKey,
-      ..._stageKeys,
       if (includePdf)
         for (final entry in _pdfBodies.entries)
           if (!_selectsPdf(entry.key) &&
@@ -1275,7 +1268,6 @@ class StudyCanvasState extends State<StudyCanvas>
       }
     }
     _pointers[e.pointer] = e.localPosition;
-    if (!_gesturing.value) _gesturing.value = true;
     if (_pointers.length == 2 &&
         _pinchDistance != null &&
         _drawingPointer == null) {
@@ -1449,7 +1441,6 @@ class StudyCanvasState extends State<StudyCanvas>
     _pressureOrigin = null;
     _pressureStart = null;
     _pointers.remove(e.pointer);
-    if (_pointers.isEmpty) _gesturing.value = false;
     if (e is PointerCancelEvent && _drawingPointer == e.pointer) {
       _resetShape();
       _points = [];
@@ -1907,7 +1898,7 @@ class StudyCanvasState extends State<StudyCanvas>
         await _previewQuickVision();
       }
     } else {
-      await _openConversation();
+      await _openAssistantCapsule();
     }
   }
 
@@ -1924,7 +1915,7 @@ class StudyCanvasState extends State<StudyCanvas>
           _detail.strokeIds.isEmpty) {
         throw FormatException(l10n.studySelectionNeedsSource);
       }
-      await _startConversation(
+      await _startAside(
         send: switch (action) {
           null => text,
           _QuickStudyAction.outline =>
@@ -2105,16 +2096,10 @@ class StudyCanvasState extends State<StudyCanvas>
     );
   }
 
-  void _moveDock(String id, StudyDockPlacement next) {
-    setState(() {
-      switch (id) {
-        case 'ai':
-          _aiPlacement = next;
-          _stageOpen = true;
-        default:
-          _penPlacement = next;
-          _dockSmall = false;
-      }
+  void _movePenDock(StudyDockPlacement next) {
+    _update(() {
+      _penPlacement = next;
+      _dockSmall = false;
     });
     unawaited(_saveLayout());
   }
@@ -2498,7 +2483,6 @@ class StudyCanvasState extends State<StudyCanvas>
               menu: _canvasMenu(),
               assistant: _assistantCapsule(),
             ),
-            _agentStage(),
             if (_snapshotDrag != null && !_snapshotting) _newAsideDropTarget(),
             if (!_selectionToolbarDocked) _selectionToolbar(),
             _shelf(),
@@ -2554,6 +2538,7 @@ class StudyCanvasState extends State<StudyCanvas>
                   ),
                 ),
               ),
+            _conversationArchive(),
           ],
         ),
       ),
@@ -2907,7 +2892,7 @@ class StudyCanvasState extends State<StudyCanvas>
                       'pdfdoc' => _PDFBody(owner: this, card: c),
                       'conversation' when c.passageAside => _ConversationBody(
                         key: _conversationKeys.putIfAbsent(c.id, () => GlobalKey<_ConversationBodyState>()),
-                        owner: this, thread: _CanvasThread.fromCard(c), active: false,
+                        owner: this, thread: _CanvasThread.fromCard(c),
                         initial: _initialConversations[c.id],
                       ),
                       'text' when c.passageNote => SingleChildScrollView(

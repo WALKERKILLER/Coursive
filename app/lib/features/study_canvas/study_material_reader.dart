@@ -265,7 +265,7 @@ extension _StudyMaterialReader on StudyCanvasState {
                 ),
                 owner: this,
                 thread: _CanvasThread.fromCard(aside),
-                active: true,
+
                 initial: _initialConversations[aside.id],
               ),
         closeAside: () => _update(() => _reader.aside = null),

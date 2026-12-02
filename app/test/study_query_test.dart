@@ -10,6 +10,8 @@ import 'study_canvas_ui_test.dart' as fixture;
 class StaleConversationApi extends fixture.FixtureApi {
   StaleConversationApi(super.doc);
   @override
+  Future<dynamic> canvasSidebarThreads(String id) async => ['sidebar-saved'];
+  @override
   Future<dynamic> studyConversation(String lecture, String id) async => {
     'version': 1,
     'revision': 2,
@@ -151,9 +153,7 @@ void main() {
         }
         final api = StaleLectureApi(d.json());
         await fixture.open(t, api);
-        await t.tap(find.byTooltip('画布菜单'));
-        await t.pumpAndSettle();
-        await t.tap(find.widgetWithText(PopupMenuItem<String>, 'AI 对话'));
+        await fixture.openHistory(t, id: 'sidebar-saved', resume: true);
         await t.pumpAndSettle();
         expect(api.request, isNull);
         expect(api.conversations.values.single['draft'], '保留我的问题');
@@ -243,9 +243,7 @@ void main() {
         );
       final api = StaleConversationApi(d.json());
       final key = await fixture.open(t, api);
-      await t.tap(find.byTooltip('画布菜单'));
-      await t.pumpAndSettle();
-      await t.tap(find.widgetWithText(PopupMenuItem<String>, 'AI 对话'));
+      await fixture.openHistory(t, id: 'sidebar-saved', resume: true);
       await t.pumpAndSettle();
       expect(find.text('无效的学习画布'), findsNothing);
       expect(find.textContaining('已移除失效'), findsOneWidget);

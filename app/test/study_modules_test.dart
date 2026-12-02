@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -100,10 +102,10 @@ void main() {
     expect(api.historyReads, isEmpty);
     expect(find.text('Saved discussion'), findsNothing);
     expect(find.byKey(const ValueKey('study-card/old-object')), findsNothing);
-    await t.tap(find.byKey(const ValueKey('study-ai-tab')));
+    await fixture.openHistory(t);
     await t.pumpAndSettle();
     expect(api.historyReads, ['separate-history']);
-    expect(find.text('Saved discussion'), findsOneWidget);
+    expect(find.text('Saved discussion').hitTestable(), findsOneWidget);
     expect(state.currentState!.document!.cards.single.json(), doc.cards.single.json());
     expect(api.conversations, isEmpty);
     await t.pumpWidget(const SizedBox());
@@ -150,208 +152,90 @@ void main() {
     await t.tap(find.byKey(const ValueKey('study-shelf-threads')));
     await t.pumpAndSettle();
     final savedEdit = d.edit;
-    await t.tap(find.widgetWithText(ListTile, '新对话'));
-    await t.pumpAndSettle();
+    expect(find.widgetWithText(ListTile, '新对话'), findsNothing);
     expect(d.edit, savedEdit);
     expect(d.cards.where((c) => c.type == 'conversation'), isEmpty);
-    expect(api.conversations.keys.single, startsWith('sidebar-'));
+    expect(api.conversations, isEmpty);
     await t.pumpWidget(const SizedBox());
     await t.pumpAndSettle();
   });
 
-  testWidgets(
-    'chat sidecars persist drafts and history without inserting canvas objects',
-    (t) async {
-      final api = AnswerApi(StudyDocument().json());
-      final key = await fixture.open(t, api);
-      expect(find.byTooltip('课程资料'), findsNothing);
-      await t.tap(find.byTooltip('画布菜单'));
-      await t.pumpAndSettle();
-      expect(
-        find.widgetWithText(PopupMenuItem<String>, '课程资料'),
-        findsOneWidget,
-      );
-      await t.tap(find.widgetWithText(PopupMenuItem<String>, 'AI 对话'));
-      await t.pumpAndSettle();
-      await t.enterText(find.byType(TextField).last, 'first draft');
-      await t.pump(const Duration(seconds: 1));
-      await t.pumpAndSettle();
-      await t.tap(find.byTooltip('画布菜单'));
-      await t.pumpAndSettle();
-      await t.tap(find.widgetWithText(PopupMenuItem<String>, 'AI 对话'));
-      await t.pumpAndSettle();
-      await t.enterText(find.byType(TextField).last, 'second question');
-      await t.tap(find.byTooltip('发送').last);
-      await t.pumpAndSettle();
-      expect(
-        find.textContaining(
-          'Model transport fixture answer',
-          findRichText: true,
-        ),
-        findsOneWidget,
-      );
-      expect(
-        key.currentState!.document!.cards
-            .where((c) => c.type == 'conversation')
-            .length,
-        0,
-      );
-      expect(api.conversations, hasLength(2));
-      expect(api.request!['selection']['include_video'], false);
-      expect(
-        key.currentState!.document!.cards.any((c) => c.id == 'forbidden'),
-        false,
-      );
-      expect(find.text('预览并应用画布操作'), findsNothing);
-      expect(
-        api.conversations.values.any((c) => c['draft'] == 'first draft'),
-        true,
-      );
-      expect(
-        api.conversations.values.any(
-          (c) => (c['turns'] as List).any((v) => v['state'] == 'done'),
-        ),
-        true,
-      );
-      await key.currentState!.flush();
-      await t.pumpWidget(const SizedBox());
-      await t.pumpAndSettle();
-      for (final conversation in api.conversations.values) {
-        for (final turn in conversation['turns'] as List) {
-          turn['state'] = 'pending';
-          turn['result'] = {
-            'operations': [
-              {'op': 'create', 'id': 'legacy-card'},
-            ],
-            'sources': [],
-          };
-        }
-      }
-      final reopened = await fixture.open(t, api);
-      expect(find.byTooltip('发送'), findsNothing);
-      await t.tap(find.byKey(const ValueKey('study-ai-tab')));
-      await t.pumpAndSettle();
-      expect(find.text('预览并应用画布操作'), findsNothing);
-      expect(find.text('历史画布操作已停用，回答仍保留在对话中。'), findsOneWidget);
-      expect(
-        reopened.currentState!.document!.cards.any(
-          (c) => c.id == 'legacy-card',
-        ),
-        false,
-      );
-      expect(
-        find.textContaining(
-          'Model transport fixture answer',
-          findRichText: true,
-        ),
-        findsOneWidget,
-      );
-      // History is available in the sidebar without visible conversation cards.
-      await t.tap(find.text('对话 2'));
-      await t.pumpAndSettle();
-      await t.tap(find.widgetWithText(MenuItemButton, '对话 1'));
-      await t.pumpAndSettle();
-      expect(
-        t
-            .widgetList<TextField>(find.byType(TextField))
-            .any((v) => v.controller?.text == 'first draft'),
-        true,
-      );
-      await t.pumpWidget(const SizedBox());
-      await t.pumpAndSettle();
-    },
-  );
-  testWidgets(
-    'sidebar preserves drafts, yields canvas input and pins only on request',
-    (t) async {
-      final doc = StudyDocument()
-        ..camera = Offset.zero
-        ..zoom = 1
-        ..cards.add(
-          StudyCard(
-            id: 'text',
-            type: 'text',
-            layer: 'main',
-            rect: const Rect.fromLTWH(100, 150, 300, 200),
-            text: '课程原文',
-          ),
-        );
-      final api = AnswerApi(
-        doc.json(),
-        sources: [
-          {'kind': 'text', 'object_id': 'text', 'quote': '课程原文'},
-        ],
-      );
-      final key = await fixture.open(t, api);
-      await t.tap(find.byKey(const ValueKey('study-ai-tab')));
-      await t.pumpAndSettle();
-      await t.enterText(find.byType(TextField).last, '保留这份草稿');
-      await t.tap(find.byKey(const ValueKey('study-ai-close')));
-      await t.pumpAndSettle();
-      expect(find.byTooltip('发送'), findsNothing);
-      final camera = key.currentState!.document!.camera;
-      await t.dragFrom(const Offset(1300, 600), const Offset(-100, 40));
-      await t.pumpAndSettle();
-      expect(
-        key.currentState!.document!.camera,
-        isNot(camera),
-        reason: 'An offstage sidebar must not intercept canvas gestures',
-      );
-      await t.tap(find.byKey(const ValueKey('study-ai-tab')));
-      await t.pumpAndSettle();
-      expect(
-        t.widget<TextField>(find.byType(TextField).last).controller!.text,
-        '保留这份草稿',
-      );
-      await t.tap(find.byTooltip('发送'));
-      await t.pumpAndSettle();
-      final d = key.currentState!.document!;
-      expect(d.cards.where((c) => c.type == 'text'), hasLength(1));
-      await t.tap(find.text('留在画布'));
-      await t.pumpAndSettle();
-      final pinned = d.cards.last;
-      expect(pinned.type, 'text');
-      expect(pinned.text, 'Model transport fixture answer');
-      expect(pinned.sources.single.objectId, 'text');
-      expect(find.byTooltip('发送'), findsNothing);
-      await key.currentState!.flush();
-      expect(StudyDocument.fromJson(api.doc).cards.last.text, pinned.text);
-      // The answer now leads back to its card instead of pinning a copy.
-      await t.tap(find.byKey(const ValueKey('study-ai-tab')));
-      await t.pumpAndSettle();
-      expect(find.text('留在画布'), findsNothing);
-      await t.tap(find.text('已在画布 · 查看'));
-      await t.pumpAndSettle();
-      expect(d.cards.where((c) => c.type == 'text'), hasLength(2));
-      expect(find.byTooltip('发送'), findsNothing);
-      d.undo();
-      await t.pumpAndSettle();
-      expect(d.cards.any((c) => c.id == pinned.id), false);
-      expect(api.conversations.values.single['turns'], hasLength(1));
-      await t.pumpWidget(const SizedBox());
-      await t.pumpAndSettle();
-    },
-  );
-
-  testWidgets('the agent stage fits a phone in dark mode', (t) async {
+  testWidgets('archived sidecars retain independent drafts, attachments and inert legacy operations', (t) async {
     final api = AnswerApi(StudyDocument().json());
-    await fixture.open(t, api, brightness: Brightness.dark);
-    t.view.physicalSize = const Size(400, 800);
+    final sidecar = {
+      'version': 2, 'revision': 5, 'id': 'sidebar-first', 'draft': 'first draft',
+      'query': {'objects': [], 'selection': {}, 'include_video': false},
+      'turns': [{
+        'id': 'legacy', 'question': 'old question', 'answer': 'archived answer', 'state': 'pending',
+        'result': {'operations': [{'op':'create', 'id':'forbidden'}], 'sources': []},
+      }],
+    };
+    api.conversations['sidebar-first'] = jsonDecode(jsonEncode(sidecar)) as Map;
+    api.conversations['sidebar-next'] = {
+      ...sidecar, 'id':'sidebar-next', 'draft':'another draft',
+      'turns': [{'id':'lost', 'state':'running', 'question':'interrupted question'}],
+    };
+    final original = jsonEncode(api.conversations);
+    final key = await fixture.open(t, api);
+    await fixture.openHistory(t, id: 'sidebar-next');
+    expect(find.text('another draft'), findsOneWidget);
+    expect(find.text('interrupted question'), findsOneWidget);
+    expect(find.byTooltip('发送'), findsNothing);
+    await t.tap(find.descendant(of: find.byKey(const ValueKey('study-conversation-archive')), matching: find.byType(BackButton)));
     await t.pumpAndSettle();
-    expect(t.takeException(), isNull);
-    await t.tap(find.byKey(const ValueKey('study-ai-tab')));
+    await fixture.openHistory(t, id: 'sidebar-first');
+    expect(find.text('first draft'), findsOneWidget);
+    expect(find.text('历史画布操作已停用，回答仍保留在对话中。'), findsOneWidget);
+    expect(find.textContaining('archived answer', findRichText:true), findsOneWidget);
+    expect(find.text('预览并应用画布操作'), findsNothing);
+    expect(jsonEncode(api.conversations), original);
+    expect(key.currentState!.document!.cards, isEmpty);
+    await t.tap(find.byKey(const ValueKey('study-archive-resume')));
     await t.pumpAndSettle();
-    final send = t.getRect(find.byTooltip('发送'));
-    expect(send.right, lessThanOrEqualTo(400));
-    expect(send.bottom, lessThanOrEqualTo(800));
-    await t.enterText(find.byType(TextField).last, 'phone question');
+    final aside = key.currentState!.document!.cards.single;
+    expect(aside.passageAside, isTrue);
+    expect(aside.conversationId, 'sidebar-first');
+    expect(t.widget<TextField>(find.byType(TextField).last).controller!.text, 'first draft');
+    await t.enterText(find.byType(TextField).last, 'new question');
     await t.tap(find.byTooltip('发送'));
     await t.pumpAndSettle();
+    expect(find.textContaining('Model transport fixture answer', findRichText:true), findsOneWidget);
+    expect(api.request!['selection']['include_video'], false);
+    expect(key.currentState!.document!.cards.single, same(aside));
+    expect(api.conversations['sidebar-first']!['turns'], hasLength(2));
+    final next = jsonDecode(original)['sidebar-next'];
+    expect(api.conversations['sidebar-next'], next);
+    await key.currentState!.flush();
+    await t.pumpWidget(const SizedBox());
+    await t.pumpAndSettle();
+    final reopened = await fixture.open(t, api);
+    await fixture.openHistory(t, id:'sidebar-first', resume:true);
+    expect(reopened.currentState!.document!.cards.single.id, aside.id);
+    await t.pumpWidget(const SizedBox());
+    await t.pumpAndSettle();
+  });
+
+  testWidgets('history on a narrow dark canvas preserves the viewport, strokes and unsent text', (t) async {
+    final doc = StudyDocument()..strokes.add(StudyStroke(id:'ink',layer:'main',width:3,color:0xff000000,
+      points:const [InkPoint(Offset(90,130),.3),InkPoint(Offset(135,188),.8)]));
+    final api = AnswerApi(doc.json());
+    api.conversations['sidebar-phone'] = {'version':2,'revision':3,'id':'sidebar-phone','draft':'still here',
+      'query':{'objects':[]},'turns':[]};
+    final state = await fixture.open(t, api, brightness: Brightness.dark);
+    t.view.physicalSize = const Size(400, 800);
+    await t.pumpAndSettle();
+    final snapshot = jsonEncode(state.currentState!.document!.json());
+    await fixture.openHistory(t);
+    final archive = find.byKey(const ValueKey('study-conversation-archive'));
+    expect(t.getSize(archive).width, 400);
+    expect(find.byKey(const ValueKey('study-archive-resume')).hitTestable(), findsOneWidget);
+    expect(find.text('still here'), findsOneWidget);
+    expect(find.byTooltip('发送'), findsNothing);
+    expect(await state.currentState!.prepareToLeave(), CanvasExit.stay);
+    await t.pumpAndSettle();
+    expect(archive, findsNothing);
+    expect(jsonEncode(state.currentState!.document!.json()), snapshot);
     expect(t.takeException(), isNull);
-    expect(
-      find.textContaining('Model transport fixture answer', findRichText: true),
-      findsOneWidget,
-    );
     await t.pumpWidget(const SizedBox());
     await t.pumpAndSettle();
   });

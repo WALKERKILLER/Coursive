@@ -11523,6 +11523,60 @@ abstract class AppLocalizations {
   /// **'{count, plural, =0{还没有提问} other{{count} 轮问答}}'**
   String studyThreadTurns(int count);
 
+  /// No description provided for @studyArchiveContinue.
+  ///
+  /// In zh, this message translates to:
+  /// **'在旁问中继续'**
+  String get studyArchiveContinue;
+
+  /// No description provided for @studyAnswerTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'AI 解答'**
+  String get studyAnswerTitle;
+
+  /// No description provided for @studyAnswerPinned.
+  ///
+  /// In zh, this message translates to:
+  /// **'已留在画布，可移动、编辑或撤销'**
+  String get studyAnswerPinned;
+
+  /// No description provided for @studyAnswerPin.
+  ///
+  /// In zh, this message translates to:
+  /// **'留在画布'**
+  String get studyAnswerPin;
+
+  /// No description provided for @studyAnswerShowPinned.
+  ///
+  /// In zh, this message translates to:
+  /// **'已在画布 · 查看'**
+  String get studyAnswerShowPinned;
+
+  /// No description provided for @studyHandoutExcerpts.
+  ///
+  /// In zh, this message translates to:
+  /// **'讲义来源摘录'**
+  String get studyHandoutExcerpts;
+
+  /// No description provided for @studyHandoutQuestion.
+  ///
+  /// In zh, this message translates to:
+  /// **'题目'**
+  String get studyHandoutQuestion;
+
+  /// No description provided for @studyHandoutMyAnswer.
+  ///
+  /// In zh, this message translates to:
+  /// **'我的作答'**
+  String get studyHandoutMyAnswer;
+
+  /// No description provided for @studyArchiveDraft.
+  ///
+  /// In zh, this message translates to:
+  /// **'未发送的草稿'**
+  String get studyArchiveDraft;
+
   /// No description provided for @studyThreadEmpty.
   ///
   /// In zh, this message translates to:

@@ -4,6 +4,11 @@ import 'package:provider/provider.dart';
 import '../lib/features/settings/models_page.dart';
 import '../lib/features/assistant/assistant_controller.dart';
 import '../lib/core/app_state.dart';
+import '../lib/core/plugins.dart';
+import '../lib/core/profile.dart';
+import '../lib/theme/prefs.dart';
+import '../lib/l10n/l10n.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'study_canvas_ui_test.dart' as canvas;
 
@@ -13,10 +18,15 @@ import 'assistant_preferences_test.dart' show FakeApi, FakeApp;
 
 void main() {
   testWidgets(
-    'canvas sidebar offers the same usable model picker without overflow',
+    'the resident capsule opens the shared model picker without overflow',
     (t) async {
-      final api = FakeApi(), owner = FakeApp(FakeApi());
-      final a = AssistantController(FakeApp(api), ScreenContext(), PlayerHub());
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await UiPrefs.load();
+      final profile = await UserProfile.load();
+      final api = FakeApi();
+      final owner = FakeApp(api);
+      final a = AssistantController(owner, ScreenContext(), PlayerHub());
+      a.messages = [ChatMessage.user('Recent question')];
       a.models = {
         'providers': [],
         'selected': {'provider': 'demo', 'model': 'demo-model'},
@@ -24,23 +34,32 @@ void main() {
       await canvas.open(
         t,
         canvas.FixtureApi(StudyDocument().json()),
-        wrap: (child) => ChangeNotifierProvider.value(value: a, child: child),
+        wrap: (child) => MultiProvider(providers: [
+          ChangeNotifierProvider<AssistantController>.value(value:a),
+          ChangeNotifierProvider<AppState>.value(value:owner),
+          ChangeNotifierProvider<ScreenContext>.value(value:a.screen),
+          ChangeNotifierProvider<PlayerHub>.value(value:a.players),
+          ChangeNotifierProvider<UiPrefs>.value(value:prefs),
+          ChangeNotifierProvider<UserProfile>.value(value:profile),
+          ChangeNotifierProvider(create: (_) => PluginStore(owner)),
+        ],child:child),
       );
-      await t.tap(find.byKey(const ValueKey('study-ai-tab')));
-      await t.pumpAndSettle();
-      expect(
-        find.byKey(const ValueKey('assistant-model-picker')),
-        findsOneWidget,
-      );
-      expect(t.takeException(), isNull);
-      await t.tap(find.byKey(const ValueKey('assistant-model-picker')));
+      await t.tap(find.byKey(const ValueKey('study-assistant-capsule')));
+      await t.pump();
+      await t.pump(const Duration(milliseconds:400));
+      await t.tap(find.text('demo-model'));
+      await t.pump();
+      await t.pump(const Duration(milliseconds:400));
+      await t.tap(find.text(l10n.modelsSearchAll));
       await t.pump();
       api.read!.complete(a.models);
-      await t.pumpAndSettle();
+      await t.pump();
+      await t.pump(const Duration(milliseconds:400));
       expect(find.byType(SearchBar), findsOneWidget);
       expect(t.takeException(), isNull);
       await t.pumpWidget(const SizedBox());
-      await t.pumpAndSettle();
+      await t.pump();
+      await t.pump(const Duration(milliseconds:400));
       a.dispose();
       owner.dispose();
     },

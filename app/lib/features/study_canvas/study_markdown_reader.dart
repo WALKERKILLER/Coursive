@@ -111,7 +111,7 @@ extension _StudyMarkdownEditing on StudyCanvasState {
       onPassageMissing: () => _toast(l10n.studyEvidenceStale),
       aside: (p) {
         final anchor = _passageAnchor(card, p);
-        _startConversation(
+        _startAside(
           beside: card,
           passageAnchor: anchor,
           sourceQuery: _passageQuery(anchor),

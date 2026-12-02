@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Superseded by [0049](0049-resident-canvas-chat-and-archived-conversations.md)
 Class: feature
 
 ## Context and Problem Statement

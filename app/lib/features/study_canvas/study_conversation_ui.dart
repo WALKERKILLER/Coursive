@@ -35,48 +35,6 @@ extension _StudyModules on StudyCanvasState {
     };
   }
 
-  /// Brings the agent forward. With [newConversation] a new conversation
-  /// node starts; otherwise the selection joins the one on stage, or starts
-  /// one when nothing is on stage yet.
-  Future<void> _openConversation({
-    bool newConversation = false,
-    bool bind = true,
-  }) async {
-    final d = document;
-    if (d == null) return;
-    final picked =
-        bind &&
-        (_selection.isNotEmpty ||
-            _detail.objectId != null ||
-            _regionSelection != null);
-    var state = _conversationKeys[_activeConversation]?.currentState;
-    // With 「看图」 on the region joins as one immutable screenshot; a new
-    // conversation starts with it off, so nothing is captured.
-    final snapshot =
-        picked &&
-            _regionSelection != null &&
-            !newConversation &&
-            state?.data?['allow_images'] == true
-        ? await _prepareSelectionSnapshot()
-        : null;
-    if (!mounted) return;
-    state = _conversationKeys[_activeConversation]?.currentState;
-    if (newConversation || (state == null && picked)) {
-      await _startConversation(bind: bind, snapshot: snapshot);
-    } else if (state == null && _activeConversation == null) {
-      _activeConversation = _threads.lastOrNull?.id;
-    } else if (state != null && picked) {
-      await state.bind(snapshot?.query ?? _selectedQuery(), []);
-      if (snapshot != null) await state.attachSnapshot(snapshot);
-    }
-    if (!mounted) return;
-    _update(() {
-      _tool = StudyTool.select;
-      _stageOpen = true;
-    });
-    _composerFocus.requestFocus();
-  }
-
   Future<void> _askAboutCard(StudyCard source) => _selectionJob(() async {
     _selection
       ..clear()
@@ -84,7 +42,7 @@ extension _StudyModules on StudyCanvasState {
     _detail.clear();
     _regionSelection = null;
     _selectionPolygon = [];
-    await _startConversation(beside: source, sourceQuery: _selectedQuery());
+    await _startAside(beside: source, sourceQuery: _selectedQuery());
   });
 
   Future<void> _courseMaterials() async {
@@ -124,7 +82,6 @@ extension _StudyModules on StudyCanvasState {
         if (!_hasLocalDock) {
           _dockSmall = data['pens_small'] == true;
           _penPlacement = StudyDockPlacement.parse(data['pens'], _penPlacement);
-          _aiPlacement = StudyDockPlacement.parse(data['ai'], _aiPlacement);
         }
 
 
@@ -318,12 +275,10 @@ class _ConversationBody extends StatefulWidget {
     super.key,
     required this.owner,
     required this.thread,
-    required this.active,
     this.initial,
   });
   final StudyCanvasState owner;
   final _CanvasThread thread;
-  final bool active;
   final Map? initial;
   @override
   State<_ConversationBody> createState() => _ConversationBodyState();
@@ -361,7 +316,8 @@ class _ConversationBodyState extends State<_ConversationBody> {
         widget.thread.conversationId,
       );
       if (!mounted) return;
-      data = Map<String, dynamic>.from(value as Map);
+      final archive = widget.thread.aside == null;
+      data = archive ? jsonDecode(jsonEncode(value)) as Map<String, dynamic> : Map<String, dynamic>.from(value as Map);
       data!['draft_attachments'] ??= <dynamic>[];
       data!['context_scope'] ??= 'selected';
       final draft = '${data!['draft'] ?? ''}', passage = _asideAnchor;
@@ -380,6 +336,7 @@ class _ConversationBodyState extends State<_ConversationBody> {
         }
       }
       setState(() {});
+      if (archive) return;
       if (generatedDraft || interrupted) {
         await save();
         if (!mounted) return;
@@ -393,15 +350,12 @@ class _ConversationBodyState extends State<_ConversationBody> {
         );
         if (initial['snapshot'] is StudySnapshot)
           await attachSnapshot(initial['snapshot'] as StudySnapshot);
-        // The first question typed on the idle stage, or 「选择参考资料」.
         owner._initialConversations.remove(widget.thread.id);
         if (!mounted) return;
         if (initial['send'] is String) {
           data!['allow_images'] = initial['allow_images'] == true;
           input.text = initial['send'] as String;
           await start(task: initial['task'] as String?);
-        } else if (initial['pick'] == true) {
-          await pickSources();
         }
       } else {
         // A synced card may arrive before its conversation file. Use the
@@ -1061,7 +1015,7 @@ class _ConversationBodyState extends State<_ConversationBody> {
       unawaited(
         owner.widget.api.cancelCanvasRun(runId!).catchError((_) => null),
       );
-    if (data != null && needsSave) unawaited(save());
+    if (data != null && needsSave && widget.thread.aside != null) unawaited(save());
     input.dispose();
     super.dispose();
   }
@@ -1070,9 +1024,9 @@ class _ConversationBodyState extends State<_ConversationBody> {
   Widget build(BuildContext context) {
     final ready = data != null;
     final scope = ready ? '${data!['context_scope']}' : 'selected';
-    return _StageView(
+    return _ConversationView(
       owner: owner,
-      active: widget.active,
+      onResume: ready && widget.thread.aside == null ? () => owner._resumeArchivedThread(widget.thread, query) : null,
       thread: widget.thread,
       input: input,
       attachments: ready ? attachments : const [],

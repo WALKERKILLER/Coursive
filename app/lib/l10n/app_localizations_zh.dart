@@ -6624,6 +6624,33 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get studyArchiveContinue => '在旁问中继续';
+
+  @override
+  String get studyAnswerTitle => 'AI 解答';
+
+  @override
+  String get studyAnswerPinned => '已留在画布，可移动、编辑或撤销';
+
+  @override
+  String get studyAnswerPin => '留在画布';
+
+  @override
+  String get studyAnswerShowPinned => '已在画布 · 查看';
+
+  @override
+  String get studyHandoutExcerpts => '讲义来源摘录';
+
+  @override
+  String get studyHandoutQuestion => '题目';
+
+  @override
+  String get studyHandoutMyAnswer => '我的作答';
+
+  @override
+  String get studyArchiveDraft => '未发送的草稿';
+
+  @override
   String get studyThreadEmpty => '还没有提问';
 
   @override

@@ -1023,17 +1023,13 @@ class _ShelfState extends State<_Shelf> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(Space.sm, 0, Space.sm, Space.lg),
       children: [
-        ListTile(
-          leading: const Icon(Icons.add_comment_outlined),
-          title: Text(l10n.studyThreadNew),
-          onTap: () => owner._startConversation(bind: false),
-        ),
         for (final t in owner._threads)
           ListTile(
             leading: const Icon(Icons.forum_outlined),
-            selected: t.id == owner._activeConversation,
+            key: ValueKey('study-history/${t.id}'),
+            selected: t.id == owner._archiveThread,
             title: Text(t.title),
-            onTap: () => owner._activateThread(t.id),
+            onTap: () => owner._openArchive(t),
           ),
       ],
     );

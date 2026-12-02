@@ -116,7 +116,7 @@ class _ViewMark {
   _ViewMark({
     required this.camera,
     required this.zoom,
-    required this.stageOpen,
+    required this.archiveOpen,
     required this.selection,
     this.focus,
     this.thread,
@@ -125,7 +125,7 @@ class _ViewMark {
   });
   final Offset camera;
   final double zoom;
-  final bool stageOpen;
+  final bool archiveOpen;
   final Set<String> selection;
 
   /// The conversation on stage and how far its messages were scrolled.
@@ -315,10 +315,10 @@ extension _StudyEvidence on StudyCanvasState {
     final mark = _ViewMark(
       camera: d.camera,
       zoom: d.zoom,
-      stageOpen: _stageOpen,
+      archiveOpen: _archiveOpen,
       selection: {..._selection},
-      thread: _activeConversation,
-      scroll: switch (_messageScroll[_activeConversation]) {
+      thread: _archiveThread,
+      scroll: switch (_messageScroll[_archiveThread]) {
         final c? when c.hasClients => c.offset,
         _ => null,
       },
@@ -388,10 +388,7 @@ extension _StudyEvidence on StudyCanvasState {
       disposition: UnfocusDisposition.previouslyFocusedChild,
     );
     _update(() {
-      // A narrow window gives the whole view to the source until the return.
-      if (_viewport.width < 720) {
-        _stageOpen = false;
-      }
+      _archiveOpen = false;
       if (markdownPassage) _tool = StudyTool.select;
       _selection.clear();
       _regionSelection = null;
@@ -407,20 +404,12 @@ extension _StudyEvidence on StudyCanvasState {
   /// The part of the window that shows the canvas, without the sidebar,
   /// the top controls and the pen dock.
   Rect _openArea() {
-    var area = Rect.fromLTRB(
+    return Rect.fromLTRB(
       Space.lg,
       _topBarsBottom + Space.xxxl,
       _viewport.width - Space.lg,
       _viewport.height - Space.huge,
     );
-    if (_stageOpen && _viewport.width >= 720) {
-      final w =
-          math.min(420.0, math.max(240.0, _viewport.width - 16)) + Space.lg;
-      area = _aiPlacement.edge == StudyDockEdge.left
-          ? Rect.fromLTRB(area.left + w, area.top, area.right, area.bottom)
-          : Rect.fromLTRB(area.left, area.top, area.right - w, area.bottom);
-    }
-    return area;
   }
 
   void _flyToEvidence(_EvidenceView view) {
@@ -492,12 +481,12 @@ extension _StudyEvidence on StudyCanvasState {
     _evidenceLanding.reset();
     _evidenceFocus.value = null;
     _update(() {
-      _stageOpen = mark.stageOpen;
+      _archiveOpen = mark.archiveOpen;
       _selection
         ..clear()
         ..addAll(mark.selection.where((id) => d.cards.any((c) => c.id == id)));
       if (_threads.any((t) => t.id == mark.thread)) {
-        _activeConversation = mark.thread;
+        _archiveThread = mark.thread;
       }
       final r = mark.region;
       if (r != null) {
@@ -846,7 +835,7 @@ class _Provenance extends StatelessWidget {
   final StudyCanvasState owner;
   final List<Map> evidence;
   final List suggestions;
-  final ValueChanged<String> onFollowup;
+  final ValueChanged<String>? onFollowup;
 
   /// Starts 「整理为复习提纲」 after the learner confirms its sources.
   final VoidCallback? onOutline;
@@ -885,7 +874,7 @@ class _Provenance extends StatelessWidget {
             onPressed: () =>
                 unawaited(owner._followEvidence(byId[s['evidence_id']]!)),
           )
-        else if (s['kind'] == 'ask_followup' && '${s['text'] ?? ''}'.isNotEmpty)
+        else if (onFollowup != null && s['kind'] == 'ask_followup' && '${s['text'] ?? ''}'.isNotEmpty)
           ActionChip(
             avatar: const Icon(
               Icons.subdirectory_arrow_right_rounded,
@@ -901,7 +890,7 @@ class _Provenance extends StatelessWidget {
             ),
             tooltip: l10n.studySuggestFollowupHint,
             visualDensity: VisualDensity.compact,
-            onPressed: () => onFollowup('${s['text']}'),
+            onPressed: () => onFollowup!('${s['text']}'),
           )
         else if (s['kind'] == 'propose_outline' && onOutline != null)
           ActionChip(

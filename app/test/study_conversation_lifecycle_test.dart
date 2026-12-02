@@ -42,10 +42,12 @@ class SaveApi extends fixture.FixtureApi {
 }
 
 Future<void> openConversation(WidgetTester t, SaveApi api) async {
+  api.conversations['sidebar-lifecycle'] = {
+    'id':'sidebar-lifecycle', 'version':2, 'revision':1, 'draft':'',
+    'query':{'objects':[], 'selection':{}}, 'turns':[],
+  };
   await fixture.open(t, api);
-  await t.tap(find.byTooltip('画布菜单'));
-  await t.pumpAndSettle();
-  await t.tap(find.widgetWithText(PopupMenuItem<String>, 'AI 对话'));
+  await fixture.openHistory(t, resume: true);
   await t.pumpAndSettle();
   await t.enterText(find.byType(TextField).last, '保留这个问题');
 }
@@ -90,13 +92,17 @@ void main() {
         'turns': [],
       };
       await fixture.open(t, api);
-      await t.tap(find.byKey(const ValueKey('study-ai-tab')));
+      await fixture.openHistory(t, resume: true);
       await t.pumpAndSettle();
       await t.tap(find.byTooltip('发送').last);
       await t.pump();
       expect(api.entered, true);
       await t.enterText(find.byType(TextField).last, 'next draft');
-      await t.tap(find.byTooltip('停止').last);
+      final stop = find.byTooltip('停止').last.hitTestable();
+      for (var frame = 0; frame < 20 && stop.evaluate().isEmpty; frame++) {
+        await t.pump(const Duration(milliseconds: 16));
+      }
+      await t.tap(stop);
       await t.pump();
       api.gate!.complete();
       await t.pumpAndSettle();
@@ -109,7 +115,7 @@ void main() {
       await t.pumpAndSettle();
       api.gate = null;
       await fixture.open(t, api);
-      await t.tap(find.byKey(const ValueKey('study-ai-tab')));
+      await fixture.openHistory(t, resume: true);
       await t.pumpAndSettle();
       expect(
         t.widget<TextField>(find.byType(TextField).last).controller!.text,
@@ -229,7 +235,11 @@ void main() {
       await openConversation(t, api);
       await t.tap(find.byTooltip('发送').last);
       await t.pump();
-      await t.tap(find.byTooltip('停止').last);
+      final stop = find.byTooltip('停止').last.hitTestable();
+      for (var frame = 0; frame < 20 && stop.evaluate().isEmpty; frame++) {
+        await t.pump(const Duration(milliseconds: 16));
+      }
+      await t.tap(stop);
       await t.pump();
       api.gate!.complete();
       await t.pumpAndSettle();

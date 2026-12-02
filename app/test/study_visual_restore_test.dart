@@ -126,7 +126,7 @@ class RestoredApi extends fixture.FixtureApi {
 Future<void> submit(WidgetTester t, RestoredApi api) async {
   await t.runAsync(() async {
     await t.tap(find.byTooltip('发送').last);
-    for (var i = 0; i < 80 && api.request == null && !api.fail; i++) {
+    for (var i = 0; i < 80 && api.request == null && (!api.fail || find.textContaining('图像读取失败').evaluate().isEmpty); i++) {
       await t.pump();
       await Future<void>.delayed(const Duration(milliseconds: 10));
     }
@@ -170,7 +170,7 @@ void main() {
   ) async {
     final api = RestoredApi();
     await fixture.open(t, api);
-    await t.tap(find.byKey(const ValueKey('study-ai-tab')));
+    await fixture.openHistory(t, resume: true);
     await t.pumpAndSettle();
     await submit(t, api);
     expect(api.loads, 1);
@@ -201,7 +201,7 @@ void main() {
   ) async {
     final api = RestoredApi();
     final key = await fixture.open(t, api);
-    await t.tap(find.byKey(const ValueKey('study-ai-tab')));
+    await fixture.openHistory(t, resume: true);
     await t.pumpAndSettle();
     await submit(t, api);
     expect(api.loads, 1);
@@ -230,7 +230,7 @@ void main() {
   testWidgets('failed crop recovery keeps draft and permits retry', (t) async {
     final api = RestoredApi()..fail = true;
     await fixture.open(t, api);
-    await t.tap(find.byKey(const ValueKey('study-ai-tab')));
+    await fixture.openHistory(t, resume: true);
     await t.pumpAndSettle();
     await submit(t, api);
     expect(api.request, isNull);
@@ -253,7 +253,7 @@ void main() {
     final api = RestoredApi();
     api.conversations['saved']!['allow_images'] = false;
     await fixture.open(t, api);
-    await t.tap(find.byKey(const ValueKey('study-ai-tab')));
+    await fixture.openHistory(t, resume: true);
     await t.pumpAndSettle();
     expect(find.text('看图'), findsOneWidget);
     await t.tap(
@@ -271,7 +271,7 @@ void main() {
     (t) async {
       final api = RestoredApi()..gate = Completer<Uint8List>();
       await fixture.open(t, api);
-      await t.tap(find.byKey(const ValueKey('study-ai-tab')));
+      await fixture.openHistory(t, resume: true);
       await t.pumpAndSettle();
       await t.tap(find.byTooltip('发送').last);
       await t.pump();
@@ -301,7 +301,7 @@ void main() {
   ) async {
     final api = RestoredApi()..gate = Completer<Uint8List>();
     await fixture.open(t, api);
-    await t.tap(find.byKey(const ValueKey('study-ai-tab')));
+    await fixture.openHistory(t, resume: true);
     await t.pumpAndSettle();
     await t.tap(find.byTooltip('发送').last);
     await t.pump();
@@ -331,7 +331,7 @@ void main() {
     (t) async {
       final api = RestoredApi()..followQuery = true;
       await fixture.open(t, api);
-      await t.tap(find.byKey(const ValueKey('study-ai-tab')));
+      await fixture.openHistory(t, resume: true);
       await t.pumpAndSettle();
       await submit(t, api);
       expect(api.request?['visuals'], hasLength(1));
@@ -358,7 +358,7 @@ void main() {
   ) async {
     final api = RestoredApi()..gate = Completer<Uint8List>();
     await fixture.open(t, api);
-    await t.tap(find.byKey(const ValueKey('study-ai-tab')));
+    await fixture.openHistory(t, resume: true);
     await t.pumpAndSettle();
     await t.tap(find.byTooltip('发送').last);
     await t.pump();
@@ -378,7 +378,7 @@ void main() {
     (t) async {
       final api = RestoredApi();
       await fixture.open(t, api);
-      await t.tap(find.byKey(const ValueKey('study-ai-tab')));
+      await fixture.openHistory(t, resume: true);
       await t.pumpAndSettle();
       await submit(t, api);
       expect(api.request?['visuals'], hasLength(1));

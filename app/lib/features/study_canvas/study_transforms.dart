@@ -74,7 +74,6 @@ extension _StudyTransforms on StudyCanvasState {
     _rotatePivot = corner == null ? pivot : null;
     _pointers[e.pointer] = local;
     if (e.kind == PointerDeviceKind.touch) _touchPointers.add(e.pointer);
-    _gesturing.value = true;
     _persistence.cancelScheduledSave();
     _update(() {});
   }

@@ -4100,6 +4100,15 @@
       }
     }
   },
+  "studyArchiveContinue": "在旁问中继续",
+  "studyAnswerTitle": "AI 解答",
+  "studyAnswerPinned": "已留在画布，可移动、编辑或撤销",
+  "studyAnswerPin": "留在画布",
+  "studyAnswerShowPinned": "已在画布 · 查看",
+  "studyHandoutExcerpts": "讲义来源摘录",
+  "studyHandoutQuestion": "题目",
+  "studyHandoutMyAnswer": "我的作答",
+  "studyArchiveDraft": "未发送的草稿",
   "studyThreadEmpty": "还没有提问",
   "studyThreadOpen": "继续",
   "studyThreadNew": "新对话",

@@ -173,7 +173,7 @@ class FixtureApi extends Api {
             'label': '所选笔迹',
             'availability': 'vision_required',
             'text': '',
-            'anchor': {...selected, 'fingerprint': 'fixture-ink'},
+            'anchor': {...selected, 'kind':'ink', 'id':'selected-ink', 'fingerprint': 'fixture-ink'},
           },
         ],
       };
@@ -185,7 +185,7 @@ class FixtureApi extends Api {
           'label': '所选原文',
           'text': '真实选择',
           'availability': 'text',
-          'anchor': {'object_id': 'text'},
+          'anchor': {...selected, 'kind':'text', 'id':'object-text', 'object_id': 'text'},
         },
       ],
     };
@@ -228,6 +228,25 @@ class FixturePlayer implements LecturePlayer {
   final position = ValueNotifier(const Duration(seconds: 530));
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// Opens history through the visible shelf. Continuing explicitly places or
+/// reveals the movable aside backed by that historical conversation.
+Future<void> openHistory(WidgetTester t, {String? id, bool resume = false}) async {
+  await t.tap(find.byKey(const ValueKey('study-open-shelf')));
+  await t.pumpAndSettle();
+  await t.tap(find.byKey(const ValueKey('study-shelf-threads')));
+  await t.pumpAndSettle();
+  final tile = id == null
+      ? find.byWidgetPredicate((w) => w is ListTile && w.key is ValueKey<String> &&
+          (w.key! as ValueKey<String>).value.startsWith('study-history/'))
+      : find.byKey(ValueKey('study-history/$id'));
+  await t.tap(tile);
+  await t.pumpAndSettle();
+  if (resume) {
+    await t.tap(find.byKey(const ValueKey('study-archive-resume')));
+    await t.pumpAndSettle();
+  }
 }
 
 Future<GlobalKey<StudyCanvasState>> open(
@@ -926,7 +945,7 @@ void main() {
       final button = find.byKey(const ValueKey('study-video-shelf'));
       expect(find.descendant(of: button, matching: find.byIcon(Icons.subtitles_outlined)), findsOneWidget);
       expect(find.byTooltip('问 AI'), findsNothing);
-      expect(find.byKey(const ValueKey('study-ai-tab')), findsOneWidget);
+      expect(find.byKey(const ValueKey('study-assistant-capsule')), findsOneWidget);
       await t.tap(find.byKey(const ValueKey('study-tool-select')));
       await t.pumpAndSettle();
       await t.tap(button);
@@ -1121,13 +1140,8 @@ void main() {
       await t.pumpAndSettle();
       expect(find.byTooltip('收起笔盒'), findsOneWidget);
 
-      await t.tap(find.byKey(const ValueKey('study-ai-tab')));
-      await t.pumpAndSettle();
-      expect(find.byTooltip('发送'), findsOneWidget);
-      // Fixed navigation remains available above the open sidebar.
-      expect(find.byTooltip('页面与材料').hitTestable(), findsOneWidget);
-      await t.tap(find.byKey(const ValueKey('study-ai-close')));
-      await t.pumpAndSettle();
+      expect(find.byKey(const ValueKey('study-assistant-capsule')), findsOneWidget);
+      expect(find.byTooltip('发送'), findsNothing);
       expect(find.byTooltip('页面与材料').hitTestable(), findsOneWidget);
       void separated() {
         final rects = [
@@ -1159,12 +1173,12 @@ void main() {
       expect(t.takeException(), isNull);
       t.view.physicalSize = const Size(1600, 1100);
       await t.pumpAndSettle();
-      final aiRect = t.getRect(find.byKey(const ValueKey('study-ai-tab')));
+      final aiRect = t.getRect(find.byKey(const ValueKey('study-assistant-capsule')));
       expect(jsonEncode(key.currentState!.document!.json()), original);
       await t.pumpWidget(const SizedBox());
       await t.pumpAndSettle();
       await open(t, api, resetPreferences: false);
-      expect(t.getRect(find.byKey(const ValueKey('study-ai-tab'))), aiRect);
+      expect(t.getRect(find.byKey(const ValueKey('study-assistant-capsule'))), aiRect);
       await t.pumpWidget(const SizedBox());
       await t.pumpAndSettle();
       // Previously saved overlapping collapsed controls must also recover.
@@ -1378,7 +1392,7 @@ void main() {
       readable(find.byTooltip('画笔与橡皮设置'), 3);
       readable(find.byTooltip('画布菜单'), 3);
       readable(find.byTooltip('插入图片、PDF 或文件'), 3);
-      readable(find.byKey(const ValueKey('study-ai-tab')), 3);
+      readable(find.byKey(const ValueKey('study-open-shelf')), 3);
       expect(
         t
             .widget<IconButton>(find.widgetWithIcon(IconButton, Icons.undo))
@@ -1626,27 +1640,26 @@ void main() {
         );
       final api = FixtureApi(d.json());
       final key = await open(t, api);
-      final selectable = t.widget<SelectableText>(
-        find.byWidgetPredicate(
-          (w) => w is SelectableText && w.data == '前😀后选中内容',
-        ),
-      );
-      selectable.onSelectionChanged!(
-        const TextSelection(baseOffset: 3, extentOffset: 6),
-        SelectionChangedCause.drag,
-      );
-      await t.tap(find.byKey(const ValueKey('study-ai-tab')));
+      final text = find.byWidgetPredicate((w) => w is SelectableText && w.data == '前😀后选中内容');
+      final editor = t.state<EditableTextState>(find.descendant(of: text, matching: find.byType(EditableText)));
+      await t.tap(text);
+      editor.userUpdateTextEditingValue(editor.textEditingValue.copyWith(
+        selection: const TextSelection(baseOffset:3, extentOffset:6),
+      ), SelectionChangedCause.drag);
+      editor.showToolbar();
+      await t.pumpAndSettle();
+      await t.tap(find.text('旁问').hitTestable());
       await t.pumpAndSettle();
       expect(api.selection?['objects'], ['text']);
       expect(api.selection?['selection']['start'], 3);
       expect(api.selection?['selection']['end'], 6);
       expect(api.selection?['include_video'], false);
-      expect(find.text('所选原文'), findsOneWidget);
+      expect(key.currentState!.document!.cards.last.sources.single.quote, '后选中');
       await t.enterText(find.byType(TextField).last, '解释选区');
       await t.tap(find.byTooltip('发送'));
       await t.pumpAndSettle();
       expect(find.text('尚未配置模型，请到设置添加'), findsOneWidget);
-      expect(key.currentState!.document!.cards.single.id, 'text');
+      expect(key.currentState!.document!.cards.where((c) => c.type != 'conversation').single.id, 'text');
       expect(api.conversations.values.single['turns'], isNotEmpty);
 
       await t.pumpWidget(const SizedBox());
@@ -1709,30 +1722,29 @@ void main() {
     );
     await t.pumpAndSettle();
     expect(key.currentState!.document!.strokes, isNotEmpty);
-    await t.runAsync(() async {
-      await t.tap(find.byKey(const ValueKey('study-ai-tab')));
-      for (var i = 0; i < 80 && api.selection == null; i++) {
-        await t.pump();
-        await Future<void>.delayed(const Duration(milliseconds: 10));
-      }
-    });
+    await t.tap(find.byKey(const ValueKey('study-tool-region')));
     await t.pumpAndSettle();
-    // 「看图」 is off, so nothing was captured yet.
+    await t.tap(find.byTooltip('矩形框选'));
+    await t.pumpAndSettle();
+    final drag = await t.startGesture(const Offset(370, 320), kind: ui.PointerDeviceKind.stylus);
+    await drag.moveTo(const Offset(590, 470));
+    await drag.up();
+    await t.pumpAndSettle();
+    await t.tap(find.text('问 AI').last);
+    await t.pumpAndSettle();
     expect(api.uploadedSnapshot, isNull);
-    // Opting in takes the screenshot, outside the fake clock.
+    await t.enterText(find.byKey(const ValueKey('study-quick-question')), '解释这条实际笔迹');
     await t.runAsync(() async {
       await t.tap(find.text('看图'));
-      for (var i = 0; i < 80 && api.uploadedSnapshot == null; i++) {
+      for (var i = 0; i < 80 && find.byKey(const ValueKey('study-quick-shot')).evaluate().isEmpty; i++) {
         await t.pump();
         await Future<void>.delayed(const Duration(milliseconds: 10));
       }
     });
     await t.pumpAndSettle();
-    await t.enterText(find.byType(TextField).last, '解释这条实际笔迹');
-    // Real raster readback must run outside the widget test's fake clock.
     await t.runAsync(() async {
-      await t.tap(find.byTooltip('发送'));
-      for (var i = 0; i < 80; i++) {
+      await t.tap(find.byTooltip('发送问题'));
+      for (var i = 0; i < 80 && api.request == null; i++) {
         await t.pump();
         await Future<void>.delayed(const Duration(milliseconds: 10));
       }

@@ -226,7 +226,7 @@ extension _StudySnapshotCapture on StudyCanvasState {
       if (bounds == null || bounds != _selectionBounds || document?.revision != snapshot.query?['revision']) {
         throw FormatException(l10n.studySelectionChanged);
       }
-      await _startConversation(snapshot: snapshot, selectionBounds: bounds);
+      await _startAside(snapshot: snapshot, selectionBounds: bounds);
       if (mounted) _update(() {
         _selectionReady = false;
         _tool = StudyTool.select;

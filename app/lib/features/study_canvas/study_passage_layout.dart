@@ -7,6 +7,32 @@ const _passageActionWidth = 40.0;
 extension _PassageLayout on StudyCanvasState {
   Widget _selectableCardText(StudyCard c) => SelectableText(
     c.text,
+    contextMenuBuilder: (_, editor) {
+      final selection = editor.textEditingValue.selection;
+      final text = c.text;
+      final valid = selection.isValid && !selection.isCollapsed && selection.end <= text.length &&
+          selection.end - selection.start <= 2000;
+      return AdaptiveTextSelectionToolbar.buttonItems(
+        anchors: editor.contextMenuAnchors,
+        buttonItems: [
+          if (valid) ContextMenuButtonItem(label: l10n.studyHandoutAside, onPressed: () {
+            ContextMenuController.removeAny();
+            if (c.text != text || document?.cards.contains(c) != true) {
+              _toast(l10n.studyEvidenceStale);
+              return;
+            }
+            final anchor = _passageAnchor(c, _MarkdownPassage(
+              selection.textInside(text), 'md-0-${selection.start}-${selection.end}',
+              outlineNoteHash(text), selection,
+            ));
+            unawaited(_selectionJob(() => _startAside(
+              beside: c, passageAnchor: anchor, sourceQuery: _passageQuery(anchor),
+            )));
+          }),
+          ...editor.contextMenuButtonItems,
+        ],
+      );
+    },
     onSelectionChanged: (selection, cause) {
       if (!selection.isCollapsed) {
         _selection

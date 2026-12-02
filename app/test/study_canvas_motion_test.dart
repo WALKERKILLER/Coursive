@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../lib/features/study_canvas/study_document.dart';
-import '../lib/theme/glass.dart';
 import 'study_canvas_ui_test.dart' as fixture;
 import 'study_handwriting_test.dart' show sheet, close;
 
@@ -200,29 +199,19 @@ void main() {
     await close(t);
   });
 
-  testWidgets('the AI sidebar is one glass pane with tonal content', (t) async {
-    final d = sheet();
-    await fixture.open(t, fixture.FixtureApi(d.json()));
-    await t.tap(find.byKey(const ValueKey('study-ai-tab')));
-    await t.pump();
-    await t.pump(const Duration(milliseconds: 80));
-    // It slides in rather than appearing at once.
-    final opacity = t.widget<FadeTransition>(
-      find
-          .ancestor(
-            of: find.byKey(const ValueKey('study-ai-close')),
-            matching: find.byType(FadeTransition),
-          )
-          .first,
-    );
-    expect(opacity.opacity.value, inExclusiveRange(0, 1));
+  testWidgets('opening the archive takes no drawing input and preserves the camera', (t) async {
+    final api = fixture.FixtureApi(sheet().json());
+    api.conversations['sidebar-move'] = {'revision':1,'draft':'unsent','query':{},'turns':[]};
+    final state = await fixture.open(t, api);
+    final doc = state.currentState!.document!;
+    final before = (doc.camera,doc.zoom,doc.edit);
+    await fixture.openHistory(t);
+    final archive = find.byKey(const ValueKey('study-conversation-archive'));
+    expect(t.getSize(archive), t.getSize(find.byType(Scaffold).first));
+    await t.dragFrom(const Offset(1100, 450), const Offset(-170, 54), kind: PointerDeviceKind.stylus);
     await t.pumpAndSettle();
-    final field = find.byType(TextField).last;
-    expect(
-      find.ancestor(of: field, matching: find.byType(GlassSurface)),
-      findsOneWidget,
-      reason: 'content inside the sidebar must not blur a second time',
-    );
+    expect((doc.camera,doc.zoom,doc.edit), before);
+    expect(find.byTooltip('发送'), findsNothing);
     await close(t);
   });
 }

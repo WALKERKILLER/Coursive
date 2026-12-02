@@ -76,7 +76,7 @@ Future<TrayApi> openWith(WidgetTester t, int n) async {
     'turns': [],
   };
   await fixture.open(t, api);
-  await t.tap(find.byKey(const ValueKey('study-ai-tab')));
+  await fixture.openHistory(t, resume: true);
   await t.pumpAndSettle();
   return api;
 }

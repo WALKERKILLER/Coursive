@@ -70,7 +70,7 @@ extension _StudyPenPalette on StudyCanvasState {
     placement: _penPlacement,
     thickness: _penPlacement.vertical ? 36 : 42,
     centerHandle: true,
-    onChanged: (p) => _moveDock('pens', p),
+    onChanged: _movePenDock,
     trailing: _action(
       _dockSmall ? l10n.studyExpandPenBox : l10n.studyCollapsePenBox,
       _dockSmall ? Icons.draw_outlined : Icons.keyboard_arrow_down,

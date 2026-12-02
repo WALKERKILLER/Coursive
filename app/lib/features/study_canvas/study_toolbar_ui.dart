@@ -250,7 +250,6 @@ extension _StudyToolbars on StudyCanvasState {
   List<Widget> _navigationActions() => [
     _topAction(l10n.commonBack, Icons.arrow_back, widget.onBack),
     _topAction(l10n.studyPagesAndMaterials, Icons.view_sidebar_outlined, _pageIndex),
-    _topAction(l10n.studyOpenAIConversation, Icons.forum_outlined, _ask, key: const ValueKey('study-ai-tab')),
     _topAction(
         l10n.studyShelf,
         Icons.inventory_2_outlined,
@@ -336,8 +335,6 @@ extension _StudyToolbars on StudyCanvasState {
           _courseMaterials();
         case 'video':
           _videoModules();
-        case 'chat':
-          _openConversation(newConversation: true, bind: false);
         case 'save':
           flush();
         case 'fit':
@@ -372,7 +369,6 @@ extension _StudyToolbars on StudyCanvasState {
       if (!widget.standalone) ...[
         PopupMenuItem(value: 'course', child: Text(l10n.studyCourseMaterials)),
         PopupMenuItem(value: 'video', child: Text(l10n.assetVideo)),
-        PopupMenuItem(value: 'chat', child: Text(l10n.studyAiChat)),
         const PopupMenuDivider(),
       ],
       if (!_showZoomControls)

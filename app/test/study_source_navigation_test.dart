@@ -138,7 +138,7 @@ void main() {
             ),
           );
         }
-        await t.tap(find.byKey(const ValueKey('study-ai-tab')));
+        await fixture.openHistory(t);
         await t.pumpAndSettle();
         if (concurrent) api.gate = Completer<void>();
         await follow(t, 1);
@@ -153,6 +153,8 @@ void main() {
                 .id,
             'legacy-excerpt',
           );
+          expect(key.currentState!.returnFromSource(), isTrue);
+          await t.pumpAndSettle();
         }
         await follow(t, 2);
         await t.pump();
@@ -184,7 +186,7 @@ void main() {
     (t) async {
       final api = NavigationApi();
       final key = await fixture.open(t, api);
-      await t.tap(find.byKey(const ValueKey('study-ai-tab')));
+      await fixture.openHistory(t);
       await t.pumpAndSettle();
       // Saved links load as numbered citations, never as raw links.
       expect(find.textContaining('coursive://citation'), findsNothing);
@@ -216,9 +218,8 @@ void main() {
   ) async {
     final api = NavigationApi();
     final key = await fixture.open(t, api);
-    await t.tap(find.byKey(const ValueKey('study-ai-tab')));
+    await fixture.openHistory(t);
     await t.pumpAndSettle();
-    await t.tap(find.byKey(const ValueKey('study-tool-select')));
     await follow(t, 1);
     await t.pump();
     await t.pump(const Duration(milliseconds: 50));
@@ -239,11 +240,11 @@ void main() {
   });
 
   testWidgets(
-    'cross lecture citation reuses excerpt; consecutive returns preserve edits and draft',
+    'cross lecture citation reuses excerpt; returning to history preserves edits and the unsent draft',
     (t) async {
       final api = NavigationApi();
       final key = await fixture.open(t, api);
-      await t.tap(find.byKey(const ValueKey('study-ai-tab')));
+      await fixture.openHistory(t);
       await t.pumpAndSettle();
       final d = key.currentState!.document!;
       final start = d.camera;
@@ -256,16 +257,14 @@ void main() {
       );
       final first = d.cards.where((c) => c.type == 'text').single;
       expect(first.sourceLectureId, 'lecture-1');
-      final camera1 = d.camera;
       final origin = t.getTopLeft(find.byKey(const ValueKey('study-input')));
       final screen = origin + first.rect.center * d.zoom + d.camera;
-      expect(screen.dx, lessThan(t.getTopLeft(find.byType(TextField).last).dx));
+      expect(t.getRect(find.byKey(const ValueKey('study-input'))).contains(screen), isTrue);
+      expect(key.currentState!.returnFromSource(), isTrue);
+      await t.pumpAndSettle();
       await follow(t, 2);
       await t.pumpAndSettle();
       first.text = 'User edit while viewing another source';
-      expect(key.currentState!.returnFromSource(), isTrue);
-      await t.pumpAndSettle();
-      expect((d.camera - camera1).distance, lessThan(1));
       expect(key.currentState!.returnFromSource(), isTrue);
       await t.pumpAndSettle();
       expect((d.camera - start).distance, lessThan(1));
@@ -273,8 +272,8 @@ void main() {
       expect(d.cards.where((c) => c.type == 'text'), hasLength(2));
       expect(first.text, 'User edit while viewing another source');
       expect(
-        t.widget<TextField>(find.byType(TextField).last).controller!.text,
-        'still here',
+        find.widgetWithText(SelectableText, 'still here'),
+        findsOneWidget,
       );
       await follow(t, 1);
       await t.pumpAndSettle();
@@ -291,7 +290,7 @@ void main() {
     (t) async {
       final api = NavigationApi()..unavailable = true;
       final key = await fixture.open(t, api);
-      await t.tap(find.byKey(const ValueKey('study-ai-tab')));
+      await fixture.openHistory(t);
       await t.pumpAndSettle();
       final d = key.currentState!.document!,
           before = key.currentState!.document!.camera;

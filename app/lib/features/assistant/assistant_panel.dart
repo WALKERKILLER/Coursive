@@ -943,11 +943,6 @@ class _ModelChip extends StatelessWidget {
         ],
         const Divider(),
         MenuItemButton(
-          leadingIcon: const Icon(Icons.search_rounded, size: 18),
-          onPressed: () => showModelPicker(context),
-          child: Text(l10n.modelsSearchAll),
-        ),
-        MenuItemButton(
           leadingIcon: const Icon(Icons.tune_rounded, size: 18),
           onPressed: () => Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => const ModelsPage())),
           child: Text(l10n.modelsSettings),

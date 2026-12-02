@@ -107,7 +107,7 @@ Future<GlobalKey<StudyCanvasState>> openWith(
     'turns': turns,
   };
   final key = await fixture.open(t, a, player: player);
-  await t.tap(find.byKey(const ValueKey('study-ai-tab')));
+  await fixture.openHistory(t);
   await t.pumpAndSettle();
   return key;
 }
@@ -224,7 +224,7 @@ void main() {
   });
 
   testWidgets(
-    'hover previews without moving; a click flies clear of the sidebar and Esc returns',
+    'hover previews without moving; a click opens the source across the full canvas and Esc returns',
     (t) async {
       final key = await openWith(t, [
         turn('t1', '命中更快 [[e:e1]]，远处也提到 [[e:e2]][[e:e9]]。', [
@@ -260,8 +260,8 @@ void main() {
       expect(shown.top, greaterThanOrEqualTo(0));
       expect(
         shown.right,
-        lessThanOrEqualTo(1600 - 420),
-        reason: 'not under the sidebar',
+        lessThanOrEqualTo(1600),
+        reason: 'source is inside the full-width canvas',
       );
       expect(d.canUndo, undo, reason: 'following a citation is not an edit');
 
@@ -270,7 +270,10 @@ void main() {
       expect(d.camera, camera);
       expect(d.zoom, zoom);
       expect(find.byKey(const ValueKey('study-return')), findsNothing);
-      expect(s.handleKey(escape), isFalse, reason: 'nothing left to return to');
+      expect(find.byKey(const ValueKey('study-conversation-archive')), findsOneWidget);
+      expect(s.handleKey(escape), isTrue, reason: 'close the restored history');
+      await t.pumpAndSettle();
+      expect(s.handleKey(escape), isFalse);
       await close(t);
     },
   );
@@ -440,7 +443,7 @@ void main() {
       expect(pinned.text, '同样的回答');
       expect(pinned.sources.single.objectId, 'text');
       expect(pinned.rect.overlaps(d.cards.first.rect.inflate(16)), isFalse);
-      await t.tap(find.byKey(const ValueKey('study-ai-tab')));
+      await fixture.openHistory(t);
       await t.pumpAndSettle();
       expect(find.text('留在画布'), findsOneWidget, reason: 't2 is its own answer');
       pinned.text = '我改写了它';

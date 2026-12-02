@@ -275,7 +275,7 @@ void main() {
         }],
       };
       final key = await fixture.open(t, api);
-      await t.tap(find.byKey(const ValueKey('study-ai-tab')));
+      await fixture.openHistory(t);
       await t.pumpAndSettle();
       await t.tap(find.text('留在画布'));
       await t.pumpAndSettle();
