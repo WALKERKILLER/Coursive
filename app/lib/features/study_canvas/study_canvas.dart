@@ -77,7 +77,6 @@ part 'study_shelf_ui.dart';
 part 'study_brush_ui.dart';
 part 'study_interaction.dart';
 part 'study_markdown_reader.dart';
-part 'study_lesson.dart';
 part 'study_conversation_ui.dart';
 part 'study_pdf_ui.dart';
 part 'study_toolbar_ui.dart';
@@ -114,7 +113,6 @@ class StudyCanvas extends StatefulWidget {
     this.openCanvasPDF = DockPDF.open,
     this.readClipboardFiles = readMacClipboardFiles,
     this.fullscreen = false,
-    this.startLesson = false,
   });
   final CanvasHostAdapter host;
   final String? title, focusCard;
@@ -131,7 +129,7 @@ class StudyCanvas extends StatefulWidget {
   final Future<DockPDF> Function(String, String) openCanvasPDF;
   final VoidCallback onBack;
   final ValueChanged<String>? onAsk;
-  final bool fullscreen, startLesson;
+  final bool fullscreen;
   @override
   State<StudyCanvas> createState() => StudyCanvasState();
 }
@@ -140,8 +138,6 @@ enum CanvasExit { saved, discard, stay }
 
 class StudyCanvasState extends State<StudyCanvas>
     with WidgetsBindingObserver, TickerProviderStateMixin {
-  Future<void> openLesson() => _openLesson();
-
   /// Theme-derived chrome colours for the whole workspace.
   StudyChrome get chrome => StudyChrome.of(context);
 
@@ -410,9 +406,6 @@ class StudyCanvasState extends State<StudyCanvas>
 
   final _inkCurve = InkCurve();
   int _pointBudget = 20000;
-  Map<String,dynamic> _lessonState = {};
-  bool _lessonBusy = false, _lessonStarted = false;
-  Future<void> _lessonWrites = Future.value();
   Size _viewport = const Size(1000, 700);
 
   @override
@@ -497,7 +490,6 @@ class StudyCanvasState extends State<StudyCanvas>
 
   bool get _editingCanvas =>
       _transformSession != null ||
-      _lessonBusy ||
       _importing ||
       _selectionBusy ||
       (document != null && _persistence.hasChanges(document!)) ||
@@ -537,10 +529,6 @@ class StudyCanvasState extends State<StudyCanvas>
         _status = draft == null ? l10n.studySaved : l10n.canvasRecoveredDraft;
       });
       if (draft != null) return true;
-      if (!widget.standalone && !_lessonStarted && (widget.startLesson || d.cards.any((c)=>c.lessonNote))) {
-        _lessonStarted = true;
-        WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) unawaited(_openLesson(reveal:widget.startLesson)); });
-      }
       if (!_startConsumed) {
         _startConsumed = true;
         WidgetsBinding.instance.addPostFrameCallback((_) async {
@@ -2893,7 +2881,6 @@ class StudyCanvasState extends State<StudyCanvas>
                           ),
                         ),
                       ),
-                      'text' when c.lessonNote => _lessonReader(c),
                       'text' when c.readerCard => SingleChildScrollView(
                         key: PageStorageKey('study-reader/${c.id}'),
                         primary: false,

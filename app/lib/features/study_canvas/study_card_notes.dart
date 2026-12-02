@@ -53,6 +53,8 @@ class StudyCardNotes {
       body = note['body'] as String;
     } on ApiError catch (e) {
       if (e.status != 404 || editing) rethrow;
+      // Historical lesson cards store a readable copy inside the canvas.
+      if (card.lessonNote) return false;
       body = '';
     }
     if (_reads[card] != read ||

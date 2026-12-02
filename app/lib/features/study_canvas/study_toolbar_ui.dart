@@ -144,8 +144,6 @@ extension _StudyToolbars on StudyCanvasState {
           _searchCanvas();
         case 'rename':
           unawaited(_renameCanvas());
-        case 'lesson':
-          unawaited(_openLesson());
         case 'course':
           _courseMaterials();
         case 'video':
@@ -183,8 +181,6 @@ extension _StudyToolbars on StudyCanvasState {
       else if (_status != l10n.studySaved)
         PopupMenuItem(enabled: false, child: Text(_status)),
       if (!widget.standalone) ...[
-        if (context.read<PluginStore?>()?.supportsLessonStudy == true)
-          PopupMenuItem(value: 'lesson', child: Text(l10n.lessonStudyStart)),
         PopupMenuItem(value: 'course', child: Text(l10n.studyCourseMaterials)),
         PopupMenuItem(value: 'video', child: Text(l10n.assetVideo)),
         PopupMenuItem(value: 'chat', child: Text(l10n.studyAiChat)),
