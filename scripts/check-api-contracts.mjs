@@ -71,6 +71,15 @@ if (residentChat.start_intent?.task !== 'propose_draft' || residentChat.start_in
 if (canvasFixture.routes.readCanvasOriginal !== 'GET /api/canvases/{id}/cards/{card}/original') {
   errors.push('original file lookup must use the owning canvas and card');
 }
+// Folder browsing, raw file streaming and explicit placement have separate
+// contracts. A batch upload must never double as a canvas document write.
+for (const [operation, route] of Object.entries({
+  uploadCanvasFile: 'POST /api/canvases/{id}/folder/file',
+  readCanvasFile: 'GET /api/canvases/{id}/folder/file',
+  placeCanvasFile: 'POST /api/canvases/{id}/folder/place',
+})) {
+  if (canvasFixture.routes[operation] !== route) errors.push(`invalid folder route for ${operation}`);
+}
 const calls = new Set();
 for (const {code, path: file} of [...app, ...agent]) {
   // Skip computed paths: a literal prefix by itself is not a request.

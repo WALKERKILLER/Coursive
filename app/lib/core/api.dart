@@ -193,6 +193,31 @@ class Api {
       await put(_cardNotePath(id, card), {
         'document_id': documentId, 'base_body': baseBody, 'body': body,
       }) as Map;
+  Future<Map> listCanvasFolder(String id, [String path = '']) async =>
+      await get('${canvasPath(id)}/folder', {'path': path}) as Map;
+
+  Future<Map> createCanvasFolder(String id, String path) async =>
+      await post('${canvasPath(id)}/folder', {'path': path}) as Map;
+
+  Future<Map> moveCanvasFile(String id, String path, String to) async =>
+      await patch('${canvasPath(id)}/folder', {'path': path, 'to': to}) as Map;
+
+  Future<dynamic> uploadCanvasFile(String id, String path, Stream<List<int>> bytes, int length) =>
+      upload('${canvasPath(id)}/folder/file', {'path': path}, bytes, length);
+
+  Future<http.StreamedResponse> readCanvasFile(String id, String path) async {
+    final req = http.Request('GET', uri('${canvasPath(id)}/folder/file', {'path': path}))
+      ..headers['Authorization'] = 'Bearer $token';
+    final response = await req.send();
+    if (response.statusCode != 200) {
+      throw ApiError(response.statusCode, await response.stream.bytesToString());
+    }
+    return response;
+  }
+
+  Future<Map> placeCanvasFile(String id, String path) async =>
+      await post('${canvasPath(id)}/folder/place', {'path': path}) as Map;
+
   Future<dynamic> readCanvasDocument(String id) => get('${canvasPath(id)}/document');
   /// Saves card header titles, edge anchors and connector styles with the document.
   Future<dynamic> saveCanvasDocument(String id, Map document) => put('${canvasPath(id)}/document', document);

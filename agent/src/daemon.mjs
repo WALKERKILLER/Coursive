@@ -179,6 +179,27 @@ export const readCanvasOriginal = (id, card) => get(`${canvasPath(id)}/cards/${e
 export const readCanvasCardNote = (id, card) => get(cardNotePath(id, card));
 export const saveCanvasCardNote = (id, card, documentId, baseBody, body) =>
   api('PUT', cardNotePath(id, card), {document_id: documentId, base_body: baseBody, body});
+export const listCanvasFolder = (id, path = "") => get(`${canvasPath(id)}/folder?${new URLSearchParams({path})}`);
+export const createCanvasFolder = (id, path) => api("POST", `${canvasPath(id)}/folder`, {path});
+export const moveCanvasFile = (id, path, to) => api("PATCH", `${canvasPath(id)}/folder`, {path, to});
+export const placeCanvasFile = (id, path) => api("POST", `${canvasPath(id)}/folder/place`, {path});
+
+const folderFilePath = (id, path) => `${canvasPath(id)}/folder/file?${new URLSearchParams({path})}`;
+export async function readCanvasFile(id, path) {
+	const response = await fetch(BASE + folderFilePath(id, path), {
+		headers: {Authorization: `Bearer ${requestToken()}`}, redirect: "error",
+	});
+	await requireSuccess(response);
+	return response.body;
+}
+export async function uploadCanvasFile(id, path, bytes) {
+	const response = await fetch(BASE + folderFilePath(id, path), {
+		method: "POST", headers: {Authorization: `Bearer ${requestToken()}`, "Content-Type": "application/octet-stream"},
+		body: bytes, duplex: "half", redirect: "error",
+	});
+	await requireSuccess(response);
+	return response.json();
+}
 export const readCanvasDocument = (id) => get(`${canvasPath(id)}/document`);
 // Preserve header_title, edge anchors, connector styles and commit_id on round trips.
 export const saveCanvasDocument = (id, document) => api('PUT', `${canvasPath(id)}/document`, document);

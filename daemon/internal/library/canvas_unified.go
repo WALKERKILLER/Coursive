@@ -550,7 +550,7 @@ func (l *Library) deleteCanvas(ctx context.Context, id string, onlyEmpty bool) e
 			return ErrStudyConflict
 		}
 		// Preserve sidecars an older client cannot interpret when considering an automatic deletion.
-		for _, name := range []string{"study-drafts", "study-conversations", "study-memory.json", "study-assets", "study-parts"} {
+		for _, name := range []string{"study-drafts", "study-conversations", "study-memory.json", "study-assets", "study-parts", "materials"} {
 			if _, err := h.Root.Lstat(h.Dir + "/" + name); err == nil {
 				return ErrStudyConflict
 			} else if !errors.Is(err, os.ErrNotExist) {

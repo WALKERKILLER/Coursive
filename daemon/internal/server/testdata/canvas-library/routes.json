@@ -16,6 +16,12 @@
     "createCanvas": "POST /api/canvases",
     "patchCanvas": "PATCH /api/canvases/{id}",
     "deleteCanvas": "DELETE /api/canvases/{id}",
+    "listCanvasFolder": "GET /api/canvases/{id}/folder",
+    "createCanvasFolder": "POST /api/canvases/{id}/folder",
+    "moveCanvasFile": "PATCH /api/canvases/{id}/folder",
+    "uploadCanvasFile": "POST /api/canvases/{id}/folder/file",
+    "readCanvasFile": "GET /api/canvases/{id}/folder/file",
+    "placeCanvasFile": "POST /api/canvases/{id}/folder/place",
     "readCanvasDocument": "GET /api/canvases/{id}/document",
     "saveCanvasDocument": "PUT /api/canvases/{id}/document",
     "readCanvasViewport": "GET /api/canvases/{id}/viewport",
@@ -57,6 +63,9 @@
     "resolveCanvasSource": "POST /api/canvases/{id}/sources/resolve"
   },
   "queries": {
+    "listCanvasFolder": {"path":"notes"},
+    "readCanvasFile": {"path":"lectures/A + B.pdf"},
+    "uploadCanvasFile": {"path":"lectures/A + B.pdf"},
     "listCanvases": {"pack_id":"pack-A","q":"线索 +?#","limit":"7"},
     "deleteCanvas": {"only_empty":"1"},
     "exportCanvasBundle": {"media":"1"},
@@ -64,6 +73,9 @@
     "readCanvasPDFPage": {"source":"lectures/A + B.pdf","page":"3"}
   },
   "bodies": {
+    "createCanvasFolder": {"path":"notes"},
+    "moveCanvasFile": {"path":"lectures/A + B.pdf","to":"notes/book.pdf"},
+    "placeCanvasFile": {"path":"lectures/A + B.pdf"},
     "stageCourseReview": {"canvas_id":"lec:one","session_id":"s1","turn_id":"u1","text":"Why study this?"},
     "createCanvasDraft": {"title":"Review","base_hash":"fixture-hash"},
     "applyCanvasDraft": {"accept_op_ids":[]},

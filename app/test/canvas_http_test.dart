@@ -19,7 +19,7 @@ void main() {
       final text = await utf8.decoder.bind(request).join();
       received.add({
         'method': request.method,
-        'path': '/${request.uri.pathSegments.join('/')}',
+        'path': '/${request.uri.pathSegments.join('/')}${request.uri.hasQuery ? '?${request.uri.query}' : ''}',
         'auth': request.headers.value(HttpHeaders.authorizationHeader),
         if (text.isNotEmpty) 'body': jsonDecode(text),
       });
@@ -34,6 +34,9 @@ void main() {
     for (final step in cases) {
       final body = step['body'];
       final call = switch (step['operation']) {
+        'createCanvasFolder' => api.createCanvasFolder(id, body['path']),
+        'listCanvasFolder' => api.listCanvasFolder(id, 'notes'),
+        'moveCanvasFile' => api.moveCanvasFile(id, body['path'], body['to']),
         'readCanvasDocument' => api.readCanvasDocument(id),
         'readCanvasMemory' => api.canvasMemory(id),
         'listCanvasDrafts' => api.listCanvasDrafts(id),

@@ -233,6 +233,12 @@ func (s *Server) Handler() http.Handler {
 	h("POST /api/canvases", s.createCanvas)
 	h("PATCH /api/canvases/{id}", s.patchCanvas)
 	h("DELETE /api/canvases/{id}", s.deleteCanvas)
+	h("GET /api/canvases/{id}/folder", s.canvasFolder)
+	h("POST /api/canvases/{id}/folder", s.canvasFolder)
+	h("PATCH /api/canvases/{id}/folder", s.canvasFolder)
+	h("GET /api/canvases/{id}/folder/file", s.canvasFolderFile)
+	h("POST /api/canvases/{id}/folder/file", s.canvasFolderFile)
+	h("POST /api/canvases/{id}/folder/place", s.placeFolderMaterial)
 	h("GET /api/canvases/{id}/document", s.studyCanvas)
 	h("PUT /api/canvases/{id}/document", s.studyCanvas)
 	h("GET /api/canvases/{id}/viewport", s.canvasViewport)
@@ -1156,6 +1162,15 @@ func (s *Server) files(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rel := path.Clean("/" + r.PathValue("rel"))
+	if file, material, err := s.Lib.OpenLegacyFolderMaterial(strings.TrimPrefix(rel, "/")); material {
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		defer file.Close()
+		s.serveMaterialFile(w, r, file, path.Base(rel))
+		return
+	}
 	abs := s.Lib.Abs(strings.TrimPrefix(rel, "/"))
 	if !strings.HasPrefix(abs, filepath.Clean(s.Lib.Root)+string(filepath.Separator)) {
 		http.NotFound(w, r)
