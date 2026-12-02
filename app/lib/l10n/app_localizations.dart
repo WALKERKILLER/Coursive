@@ -10984,6 +10984,12 @@ abstract class AppLocalizations {
   /// **'学习材料'**
   String get studyMaterials;
 
+  /// No description provided for @studyPickerBusy.
+  ///
+  /// In zh, this message translates to:
+  /// **'请先在已打开的文件选择器中完成选择'**
+  String get studyPickerBusy;
+
   /// No description provided for @studyPickLayer.
   ///
   /// In zh, this message translates to:

@@ -179,3 +179,7 @@ Go 格式、vet 和 race 通过，含 23 个有测试的包。Agent 检查和 18
 `6b317b8` 的讲义、录像跳转与外链笔记编辑已接入当前画布。画布上的时间引用定位到录像并暂停，专注阅览中的时间引用从指定秒数播放。返回时恢复原讲义的搜索、滚动位置和画布视口。同一课程内的附件只有与主录像路径一致时才使用课堂时间轴。编辑外链笔记途中遇到同步刷新，按卡片 ID、类型、生成方式、外链 ID 和原正文重新校验，已有并发修改时保留远端正文。[录像与返回测试](../app/test/study_canvas_ui_test.dart)及[段落定位与并发编辑测试](../app/test/study_markdown_reading_test.dart)
 
 对照还覆盖了 `53eb445` 的时间戳播放、`2dcfafe` 与 `4d3aaa6` 的旁问卡折叠布局，以及 `969e008` 的资料导入。Office 转换和通用文件落盘须经过当前 Daemon 的素材契约，安排在 Wave 2 的文件卡和 Wave 3 的素材抽屉中验收。参考分支的分片写入、冲突恢复和凭据实现未移植。
+
+读写系统文件时，桌面画布支持多文件拖放和按顺序落卡。Android 通过系统文件选择器按 256 KiB 分块上传，文件长度未知时按流发送，取消和读取异常都会释放句柄。`2d972c9` 的系统导出已接入恢复 JSON、插件对象和画布包。[导入传输测试](../app/test/api_upload_test.dart)、[Android 流测试](../app/test/android_material_stream_test.dart)、[取消与保存测试](../app/test/notebook_canvas_test.dart)
+
+阅读器批次 Flutter 全量通过 503 项，密集画布测试通过 2 项，书写、选卡平移和缩放 P95 分别为 3.118、8.093 和 2.825 ms。资料导入批次 Flutter 全量通过 508 项，Android ARM64 Kotlin 编译通过。Review Lab 在合成库完成 30 项端到端断言。以上帧时来自组件基准。

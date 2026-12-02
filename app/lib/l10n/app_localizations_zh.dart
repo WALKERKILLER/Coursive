@@ -6325,6 +6325,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get studyMaterials => '学习材料';
 
   @override
+  String get studyPickerBusy => '请先在已打开的文件选择器中完成选择';
+
+  @override
   String get studyPickLayer => '请先选择可编辑的图层';
 
   @override

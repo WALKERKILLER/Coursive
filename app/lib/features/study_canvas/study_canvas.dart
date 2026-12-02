@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:pasteboard/pasteboard.dart';
+import 'package:desktop_drop/desktop_drop.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/foundation.dart';
@@ -16,6 +17,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:window_manager/window_manager.dart';
 
 import '../../core/api.dart';
+import '../../core/android_bridge.dart';
 import '../../core/clipboard_files.dart';
 import '../../core/ink_curve.dart';
 import '../../core/format.dart';
@@ -1701,107 +1703,6 @@ class StudyCanvasState extends State<StudyCanvas>
     }
   }
 
-  static const _fileExtensions = [
-    'pdf', 'png', 'jpg', 'jpeg', 'gif', 'webp', 'txt', 'md', 'markdown',
-    'mp4', 'mov', 'm4v', 'webm', 'mkv',
-  ];
-
-  Future<void> _import({
-    String? courseware,
-    bool wholeCourse = false,
-    List<XFile>? provided,
-    bool fromClipboard = false,
-    Offset? at,
-  }) async {
-    if (_importing) return;
-    final d = document!;
-    if (!d.editable(d.activeLayer)) {
-      _toast(l10n.studyPickLayer);
-      return;
-    }
-    setState(() {
-      _importing = true;
-      _status = l10n.studyImporting;
-    });
-    try {
-      final files = <_StudyImportFile>[];
-      if (provided != null) {
-        files.addAll(provided.map(_StudyImportFile.local));
-      } else if (fromClipboard) {
-        final paths = Platform.isMacOS ? await widget.readClipboardFiles() : <String>[];
-        for (final path in paths.toSet()) {
-          final suffix = filePath.extension(path).toLowerCase();
-          if (suffix.length > 1 && _fileExtensions.contains(suffix.substring(1)) &&
-              await FileSystemEntity.type(path) == FileSystemEntityType.file) {
-            files.add(_StudyImportFile.local(XFile(path)));
-          }
-        }
-        if (files.isEmpty) {
-          if (paths.isNotEmpty) {
-            if (mounted) _toast(l10n.studyShelfUnsupported);
-            return;
-          }
-          final image = await _clipboardFile(widget.readClipboardImage);
-          if (image == null) return;
-          files.add(image);
-        }
-      } else if (courseware == null) {
-        final file = await openFile(acceptedTypeGroups: [
-          XTypeGroup(label: l10n.studyMaterials, extensions: _fileExtensions),
-        ]);
-        if (file == null) return;
-        files.add(_StudyImportFile.local(file));
-      }
-      if (!mounted || document != d) return;
-      final center = at ?? _world(_viewport.center(Offset.zero));
-      var y = center.dy - (at == null ? 120 : 60);
-      final failures = <String>[];
-      // A library reference produces one batch; copied files produce one each.
-      for (final file in <_StudyImportFile?>[if (courseware != null) null, ...files]) {
-        if (!mounted || document != d) return;
-        try {
-          final dynamic out;
-          if (file != null) {
-            final length = await file.length();
-            if (length > 300 << 20) throw FormatException(l10n.studyFileTooLarge);
-            out = await widget.api.importCanvasAsset(widget.host.id,
-                    file.name, file.openRead(), length);
-          } else {
-            out = wholeCourse || widget.standalone
-                ? await widget.api.importCanvasMaterial(widget.host.id, courseware!)
-                : await widget.api.importStudyCourseware(widget.ctl.lectureId, courseware!);
-          }
-          if (!mounted || document != d) return;
-          if (!d.editable(d.activeLayer)) throw StateError(l10n.studyPickLayer);
-          final cards = [for (final a in out['objects'] as List) StudyCard.fromJson(a as Map)];
-          if (cards.isEmpty) throw FormatException(l10n.studyShelfUnsupported);
-          if (cards.length + d.cards.length > 2000) throw FormatException(l10n.studyCardLimit);
-          d.checkpoint();
-          for (final c in cards) {
-            c.layer = d.activeLayer;
-            c.rect = Rect.fromLTWH(center.dx - 160, y, c.rect.width, c.rect.height);
-            y += c.rect.height + 36;
-          }
-          d.cards.addAll(cards);
-          _selection..clear()..add(cards.first.id);
-          d.changed();
-          _tool = StudyTool.select;
-          if (!await flush()) break;
-        } catch (e) {
-          failures.add(file == null ? '$e' : '${file.name} · $e');
-        }
-      }
-      if (mounted && failures.isNotEmpty) _toast(l10n.studyImportError(failures.join('\n')));
-    } catch (e) {
-      if (mounted) _toast(l10n.studyImportError('$e'));
-    } finally {
-      if (mounted) setState(() {
-        _importing = false;
-        if (_saveError == null) _status = l10n.studySaved;
-      });
-    }
-  }
-
   String _cardHeader(StudyCard card) {
     if (card.headerTitle.isNotEmpty) return card.headerTitle;
     if (card.passageNote) {
@@ -2149,13 +2050,14 @@ class StudyCanvasState extends State<StudyCanvas>
 
   Future<void> exportRecovery() async {
     if (document == null) return;
-    final dest = await getSaveLocation(
-      suggestedName: '${l10n.studyTitle}-${widget.host.notebookId ?? widget.ctl.lectureId}.json',
-    );
-    if (dest == null || !mounted) return;
     try {
-      await File(dest.path).writeAsString(jsonEncode(document!.json()));
-      _toast(l10n.studyRecoverySaved);
+      final body = jsonEncode(document!.json());
+      final saved = await _exportCanvasFile(
+        name: '${l10n.studyTitle}-${widget.host.notebookId ?? widget.ctl.lectureId}.json',
+        mime: 'application/json',
+        write: (file) async { await file.writeAsString(body); },
+      );
+      if (saved && mounted) _toast(l10n.studyRecoverySaved);
     } catch (e) {
       _toast(l10n.studyExportError('$e'));
     }
@@ -2193,7 +2095,7 @@ class StudyCanvasState extends State<StudyCanvas>
                 enabled:
                     defaultTargetPlatform != TargetPlatform.android ||
                     !_writing,
-                child: _withMaterialReader(d, _canvas(d)),
+                child: _withMaterialReader(d, _fileDropTarget(_canvas(d))),
               ),
             ),
             if (_selectionToolbarDocked)

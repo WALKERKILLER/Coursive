@@ -16,9 +16,12 @@ extension _DraftReview on StudyCanvasState {
       SimpleDialogOption(onPressed:()=>Navigator.pop(ctx,true),child:Text(l10n.canvasBundleMedia)),
     ]));
     if(include==null||!mounted||!await flush())return;
-    final dest=await getSaveLocation(suggestedName:'${filePath.basename(_canvasTitle??widget.title??'canvas')}.coursive');
-    if(dest==null||!mounted)return;
-    try{await widget.api.exportCanvasBundle(widget.host.id,File(dest.path),withMedia:include);if(mounted)_toast(l10n.canvasBundleSaved);}
+    try {
+      final saved = await _exportCanvasFile(name: '${_canvasTitle ?? widget.title ?? 'canvas'}.coursive',
+          mime: 'application/octet-stream',
+          write: (file) async { await widget.api.exportCanvasBundle(widget.host.id, file, withMedia: include); });
+      if (saved && mounted) _toast(l10n.canvasBundleSaved);
+    }
     catch(e){if(mounted)_toast('$e');}
   }
 

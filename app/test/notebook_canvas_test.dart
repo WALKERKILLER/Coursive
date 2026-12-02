@@ -1,4 +1,6 @@
 import 'dart:io';
+import 'dart:convert';
+import 'package:flutter/services.dart';
 
 import 'package:flutter/material.dart';
 
@@ -50,6 +52,62 @@ class _DeniedPageApi extends _NotebookApi {
 }
 
 void main() {
+  testWidgets('Android canvas recovery uses the document picker', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await UiPrefs.load();
+    final canvasKey = GlobalKey<StudyCanvasState>();
+    const channel = MethodChannel('coursive/android');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    final exports = <File>[];
+    var save = false;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      expect(call.method, 'saveAs');
+      expect(call.arguments['name'], '学习画布-$bookId.json');
+      expect(call.arguments['mime'], 'application/json');
+      final exported = File(call.arguments['path'] as String);
+      expect(
+        jsonDecode(exported.readAsStringSync()),
+        canvasKey.currentState!.document!.json(),
+      );
+      exports.add(exported);
+      return save;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: StudyCanvasSurface(
+            prefs: prefs,
+            child: StudyCanvas(
+              key: canvasKey,
+              host: CanvasHostAdapter.notebook(_NotebookApi(), bookId),
+              title: 'Canvas',
+              onBack: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    Future<void> export() async {
+      await tester.runAsync(() => canvasKey.currentState!.exportRecovery());
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(exports.last.existsSync(), isFalse);
+    }
+
+    await export();
+    expect(find.byType(SnackBar), findsNothing);
+    save = true;
+    await export();
+    expect(find.byType(SnackBar), findsOneWidget);
+    expect(exports, hasLength(2));
+    expect(exports.first.path, isNot(exports.last.path));
+  }, variant: const TargetPlatformVariant({TargetPlatform.android}));
+
   test('a rejected PDF page never opens the native renderer', () async {
     final host = CanvasHostAdapter.notebook(_DeniedPageApi(), bookId);
     final papers = StudyCanvasPapers(

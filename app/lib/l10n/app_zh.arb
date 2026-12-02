@@ -3946,6 +3946,7 @@
   "studyLayerUnavailable": "当前图层已隐藏或锁定",
   "studyInkLimit": "本画布笔迹已接近上限，请另建课次画布",
   "studyMaterials": "学习材料",
+  "studyPickerBusy": "请先在已打开的文件选择器中完成选择",
   "studyPickLayer": "请先选择可编辑的图层",
   "studyImporting": "正在导入并处理素材…",
   "studyFileTooLarge": "文件超过 300 MiB，请拆分后导入",

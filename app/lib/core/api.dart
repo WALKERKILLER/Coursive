@@ -386,8 +386,8 @@ class Api {
   ) async {
     final req = _UploadRequest(uri(path, query), data)
       ..headers['Authorization'] = 'Bearer $token'
-      ..headers['Content-Type'] = 'application/octet-stream'
-      ..contentLength = length;
+      ..headers['Content-Type'] = 'application/octet-stream';
+    if (length >= 0) req.contentLength = length;
     final res = await http.Response.fromStream(
       await _client.send(req).timeout(const Duration(minutes: 10)),
     );

@@ -40,6 +40,23 @@ void main() {
     expect(length, bytes.length);
     expect(body, bytes);
   });
+  test('an unknown-length canvas upload streams every chunk', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    final received = server.first.then((request) async {
+      final data = await request.fold(<int>[], (body, chunk) => body..addAll(chunk));
+      final length = request.contentLength;
+      request.response.write('{}');
+      await request.response.close();
+      return (length, data);
+    });
+    final api = Api('http://127.0.0.1:${server.port}', 'test');
+    await api.importCanvasAsset('lec:sample', 'sample.mp4', Stream.fromIterable([[1, 2], [3, 4]]), -1);
+    final (length, bytes) = await received;
+    expect(length, -1);
+    expect(bytes, [1, 2, 3, 4]);
+  });
+
   test('a file read error completes the upload with an error', () async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     addTearDown(() => server.close(force: true));

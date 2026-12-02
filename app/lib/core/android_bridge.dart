@@ -8,6 +8,14 @@ abstract final class AndroidBridge {
       _ch.invokeMethod<T>('pdfNotes', {'op': op, 'source': source, 'output': output, 'page': page, 'edit': edit, 'requestId':requestId});
   static Future<void> cancelPDFNotes(int requestId) => _ch.invokeMethod<void>('cancelPDFNotes', {'requestId':requestId});
 
+  static Future<List<AndroidMaterial>> pickCanvasMaterials(List<String> extensions, {required bool multiple}) async {
+    final rows = await _ch.invokeListMethod<dynamic>('pickCanvasMaterials', {'extensions': extensions, 'multiple': multiple});
+    return [for (final row in rows ?? const []) AndroidMaterial(row['id'] as String, row['name'] as String, row['length'] as int?)];
+  }
+
+  static Future<void> releaseCanvasMaterials(Iterable<AndroidMaterial> files) =>
+      _ch.invokeMethod<void>('releaseCanvasMaterials', {'ids': [for (final file in files) file.id]});
+
   /// nativeLibraryDir, filesDir, cacheDir, abi, sdk.
   static Future<Map<String, dynamic>> info() async =>
       _info ??= (await _ch.invokeMapMethod<String, dynamic>('info'))!;
@@ -48,4 +56,22 @@ abstract final class AndroidBridge {
   /// Keeps the app running in the background with a notification.
   static Future<void> keepAlive(bool on, {String? text}) =>
       _ch.invokeMethod('keepAlive', {'on': on, 'text': text});
+}
+
+class AndroidMaterial {
+  const AndroidMaterial(this.id, this.name, this.length);
+  final String id, name;
+  final int? length;
+
+  Stream<List<int>> openRead() async* {
+    try {
+      while (true) {
+        final bytes = await AndroidBridge._ch.invokeMethod<Uint8List>('nextMaterialChunk', {'id': id});
+        if (bytes == null) return;
+        yield bytes;
+      }
+    } finally {
+      await AndroidBridge.releaseCanvasMaterials([this]);
+    }
+  }
 }
