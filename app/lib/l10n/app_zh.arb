@@ -5055,5 +5055,6 @@
   "studyConnectionBoth": "双向",
   "studyConnectionRemove": "移除关联",
   "studyConnectionLabel": "关系说明",
-  "studyTransformSelection": "调整大小或旋转"
+  "studyTransformSelection": "调整大小或旋转",
+  "studyOpenMaterial": "展开阅读或播放"
 }

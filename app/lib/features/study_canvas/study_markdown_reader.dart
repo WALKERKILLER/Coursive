@@ -14,8 +14,11 @@ class _MarkdownPassage {
 
   bool matches(StudyAnchor anchor) {
     if (anchor.quote != quote) return false;
-    if (anchor.fingerprint == fingerprint) return anchor.id == locator;
-    if (anchor.fingerprint == 'source-$fingerprint' && range != null) {
+    if (anchor.fingerprint == fingerprint && !fingerprint.startsWith('source-')) {
+      return anchor.id == locator;
+    }
+    final hash = fingerprint.replaceFirst(RegExp(r'^source-'), '');
+    if (range != null && (anchor.fingerprint == hash || anchor.fingerprint == 'source-$hash')) {
       return anchor.start == range!.start && anchor.end == range!.end;
     }
     // An edit before a repeated word can make an old offset refer to another
@@ -58,11 +61,11 @@ class _MarkdownPassageMarks {
 }
 
 extension _StudyMarkdownEditing on StudyCanvasState {
-  Widget _markdownPassage(StudyCard card, String body, {int block = -1}) {
-    final content = CoursiveMarkdown(
+  Widget _markdownPassage(StudyCard card, String body, {int block = -1, int? sectionOffset, Widget? rendered}) {
+    final content = rendered ?? CoursiveMarkdown(
       body,
       lectureId: widget.standalone ? '' : widget.ctl.lectureId,
-      onRef: widget.standalone ? (ref) => openRef(context,ref,lectureId:card.sourceLectureId) : _openMarkdownReference,
+      onRef: (ref) => _followMaterialReference(card, ref),
       linkDecorationStyle: TextDecorationStyle.dashed,
       baseDir: card.originalPath.isEmpty
           ? ''
@@ -74,7 +77,7 @@ extension _StudyMarkdownEditing on StudyCanvasState {
       ),
     );
     final selectable =
-        _tool == StudyTool.select && !_pdfPinching && !_snapshotting;
+        (_tool == StudyTool.select || sectionOffset != null) && !_pdfPinching && !_snapshotting;
     final marks = _snapshotting
         ? const <_MarkdownMark>[]
         : _passageMarks.forBlock(document!, card.id, block);
@@ -83,6 +86,7 @@ extension _StudyMarkdownEditing on StudyCanvasState {
       key: ValueKey('markdown/${card.id}/$block'),
       card: card,
       block: block,
+      sectionOffset: sectionOffset,
       body: body,
       selectable: selectable,
       marks: marks,
@@ -117,24 +121,7 @@ extension _StudyMarkdownEditing on StudyCanvasState {
     );
   }
 
-  void _openMarkdownReference(CoursiveRef ref) {
-    final lectureId = widget.ctl.lectureId;
-    if (ref is TimeRef &&
-        (ref.lectureId.isEmpty || ref.lectureId == lectureId)) {
-      widget.ctl.seekTo(ref.seconds * 1000);
-      final d = document!;
-      final video = d.cards
-          .where((c) => c.type == 'lecture' && d.visible(c.layer))
-          .firstOrNull;
-      if (video != null) {
-        _revealCard(video);
-      } else {
-        widget.onClassic?.call();
-      }
-      return;
-    }
-    openRef(context, ref, lectureId: lectureId);
-  }
+
 
   // Keep exact anchors in the unchanged prefix and suffix of a source edit.
   // An annotation whose passage was replaced keeps its original quotation.
@@ -279,6 +266,7 @@ class _SelectableMarkdownPassage extends StatefulWidget {
     super.key,
     required this.card,
     required this.block,
+    this.sectionOffset,
     required this.body,
     required this.selectable,
     required this.marks,
@@ -295,6 +283,7 @@ class _SelectableMarkdownPassage extends StatefulWidget {
   final StudyCard card;
   final String body;
   final int block;
+  final int? sectionOffset;
   final bool selectable;
   final List<_MarkdownMark> marks;
   final Widget child;
@@ -471,8 +460,8 @@ class _SelectableMarkdownPassageState
   }
 
   TextRange? _renderedRange(StudyAnchor anchor, String rendered) {
-    final hash = _fingerprint ??= outlineNoteHash(widget.body);
-    if (anchor.fingerprint == hash) {
+    final hash = _fingerprint ??= outlineNoteHash(widget.sectionOffset == null ? widget.body : widget.card.text);
+    if (widget.sectionOffset == null && anchor.fingerprint == hash) {
       final parts = anchor.id.split('-');
       final start = int.tryParse(parts.elementAtOrNull(2) ?? '');
       final end = int.tryParse(parts.elementAtOrNull(3) ?? '');
@@ -509,16 +498,17 @@ class _SelectableMarkdownPassageState
     return null;
   }
 
-  int get _sourceBase => widget.block < 0
+  int get _sourceBase => widget.sectionOffset ?? (widget.block < 0
       ? 0
       : widget.card.blocks
             .take(widget.block)
-            .fold<int>(0, (n, b) => n + b.plainText.length + 1);
+            .fold<int>(0, (n, b) => n + b.plainText.length + 1));
 
   @override
   void didUpdateWidget(_SelectableMarkdownPassage old) {
     super.didUpdateWidget(old);
-    if (old.body != widget.body) {
+    if (old.body != widget.body || old.sectionOffset != widget.sectionOffset ||
+        old.card.text != widget.card.text) {
       _fingerprint = null;
       _lastPassage = null;
       _quote = '';
@@ -567,7 +557,9 @@ class _SelectableMarkdownPassageState
     return _lastPassage = _MarkdownPassage(
       _quote,
       locator,
-      _fingerprint ??= outlineNoteHash(body),
+      widget.sectionOffset == null
+          ? _fingerprint ??= outlineNoteHash(body)
+          : 'source-${_fingerprint ??= outlineNoteHash(widget.card.text)}',
       exact,
     );
   }

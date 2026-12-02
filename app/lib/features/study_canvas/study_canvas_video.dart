@@ -75,9 +75,14 @@ class StudyCanvasVideoState extends State<StudyCanvasVideo> {
 
   Future<void> pause() async => _session?.pause();
 
-  Future<void> play({int? ticket}) async {
+  Future<void> play({int? ticket, int? at}) async {
     final request = ticket ?? PlaybackFocus.instance.request();
-    if (await _ensureOpen() && mounted) await _session?.play(ticket: request);
+    if (!await _ensureOpen() || !mounted || !PlaybackFocus.instance.current(request)) return;
+    if (at == null) {
+      await _session?.play(ticket: request);
+    } else {
+      await _session?.playFrom(at, ticket: request);
+    }
   }
 
   Future<void> seekPaused(int milliseconds) async {

@@ -24,6 +24,9 @@ import '../../core/plugins.dart';
 import '../../core/ui_slots.dart';
 import '../../theme/glass.dart';
 import '../../theme/tokens.dart';
+import '../../widgets/md_reader.dart';
+import '../player/playback_focus.dart';
+import '../player/player_view.dart' show EmbeddedVideoPreview;
 import '../../widgets/coursive_markdown.dart';
 import '../../widgets/pickers.dart';
 import '../../widgets/reading_selection_menu.dart';
@@ -82,6 +85,7 @@ part 'study_shelf_ui.dart';
 part 'study_brush_ui.dart';
 part 'study_interaction.dart';
 part 'study_connection_tools.dart';
+part 'study_material_reader.dart';
 part 'study_markdown_reader.dart';
 part 'study_conversation_ui.dart';
 part 'study_pdf_ui.dart';
@@ -301,6 +305,7 @@ class StudyCanvasState extends State<StudyCanvas>
       c.type == 'pdf' &&
       c.pdfColumn.isNotEmpty &&
       document!.cards.any((p) => p.id == c.pdfColumn && p.type == 'pdfdoc');
+  final _reader = _StudyReaderPosition();
   final _cardHeaderActions = <String, GlobalKey>{};
   final _composerFocus = FocusNode(debugLabel: 'study-composer');
   final _idleInput = TextEditingController();
@@ -364,7 +369,6 @@ class StudyCanvasState extends State<StudyCanvas>
   final _detail = StudySelection();
   final _capture = GlobalKey();
   final _dockKey = GlobalKey(), _zoomKey = GlobalKey();
-  String? _previewVideoId;
   final _localVideoKeys = <String, GlobalKey<StudyCanvasVideoState>>{};
   final _localVideoTimes = <String, int>{};
   Rect? _regionSelection, _sourceHighlight;
@@ -543,6 +547,7 @@ class StudyCanvasState extends State<StudyCanvas>
       _persistence.loaded(data, d, recovered: draft != null);
       document?.dispose();
       document = d;
+      _reader.recordings.clear();
       d.addListener(_changed);
       unawaited(_cardNotes.refresh(d));
       setState(() {
@@ -648,6 +653,10 @@ class StudyCanvasState extends State<StudyCanvas>
   }
 
   Future<CanvasExit> prepareToLeave() async {
+    if (_reader.current != null) {
+      _closeMaterialReader();
+      return CanvasExit.stay;
+    }
     var viewOnly = false;
     try {
       while (mounted && !_resolvingConflict && await flush()) {
@@ -736,7 +745,7 @@ class StudyCanvasState extends State<StudyCanvas>
         !_commandOnly() ||
         !mounted ||
         document == null ||
-        widget.fullscreen ||
+        widget.fullscreen || _reader.current != null ||
         ModalRoute.of(context)?.isCurrent != true) {
       return KeyEventResult.ignored;
     }
@@ -766,6 +775,11 @@ class StudyCanvasState extends State<StudyCanvas>
 
   bool handleKey(KeyEvent e) {
     if (e is! KeyDownEvent || document == null) return false;
+    if (_reader.current != null) {
+      if (e.logicalKey != LogicalKeyboardKey.escape) return false;
+      _closeMaterialReader();
+      return true;
+    }
     if (e.logicalKey == LogicalKeyboardKey.escape && _editingConnectionId != null) {
       _dismissConnection();
       return true;
@@ -1841,20 +1855,30 @@ class StudyCanvasState extends State<StudyCanvas>
   }
 
   Future<void> _text([StudyCard? card, TextRange? passage]) async {
-    final reference = card?.documentId;
+    final identity = (card?.id, card?.type, card?.documentId, card?.generation);
+    StudyCard? resolve(StudyDocument? doc) => doc?.cards.where((c) =>
+      (c.id, c.type, c.documentId, c.generation) == identity &&
+      doc.visible(c.layer) && doc.editable(c.layer)).firstOrNull;
+
     if (card != null && card.externalNote) {
-      final d = document;
       try {
         if (!await flush()) {
           if (mounted) _toast(l10n.studyPendingSave);
           return;
         }
-        if (!mounted || d == null) return;
-        if (!await _cardNotes.openEditor(d, card)) {
+        if (!mounted) return;
+        final doc = document, target = resolve(document);
+        if (doc == null || target == null ||
+            !await _cardNotes.openEditor(doc, target)) {
           if (mounted) _toast(l10n.studySelectionChanged);
           return;
         }
-        if (!mounted || document != d || !d.cards.contains(card)) return;
+        if (!mounted) return;
+        card = resolve(document);
+        if (card == null || card.text != target.text) {
+          _toast(l10n.studySelectionChanged);
+          return;
+        }
       } catch (e) {
         if (mounted) _toast('$e');
         return;
@@ -1901,10 +1925,14 @@ class StudyCanvasState extends State<StudyCanvas>
     // Dialog animations can retain the input after the route result completes.
     Future.delayed(const Duration(milliseconds: 400), input.dispose);
     if (!mounted || text == null) return;
-    final d = document!;
-    if (card != null && (!d.cards.contains(card) || card.text != original)) {
-      _toast(l10n.studySelectionChanged);
-      return;
+    final d = document;
+    if (d == null) return;
+    if (card != null) {
+      card = resolve(d);
+      if (card == null || card.text != original) {
+        _toast(l10n.studySelectionChanged);
+        return;
+      }
     }
     if (utf8.encode(text).length > 800000) {
       _toast(l10n.studyFileTooLarge);
@@ -1916,11 +1944,25 @@ class StudyCanvasState extends State<StudyCanvas>
     }
     if (card != null && card.externalNote) {
       try {
-        if (!await _cardNotes.save(d, card, reference!, original!, text)) {
-          if (mounted) _toast(l10n.studySelectionChanged);
+        final saved = await _cardNotes.save(d, card, identity.$3!, original!, text);
+        if (!mounted) return;
+        final live = resolve(document);
+        if (live == null) {
+          _toast(l10n.studySelectionChanged);
           return;
         }
-        if (!mounted || document != d || !d.cards.contains(card)) return;
+        if (!identical(live, card)) {
+          // A sync may replace the object while the daemon commits the note.
+          // Read the canonical body once instead of replaying the write.
+          if (!await _cardNotes.openEditor(document!, live) || live.text != text) {
+            if (mounted) _toast(l10n.studySelectionChanged);
+          }
+          return;
+        }
+        if (!saved) {
+          _toast(l10n.studySelectionChanged);
+          return;
+        }
       } catch (e) { if (mounted) _toast('$e'); return; }
     } else {
       d.checkpoint();
@@ -2151,11 +2193,11 @@ class StudyCanvasState extends State<StudyCanvas>
                 enabled:
                     defaultTargetPlatform != TargetPlatform.android ||
                     !_writing,
-                child: _canvas(d),
+                child: _withMaterialReader(d, _canvas(d)),
               ),
             ),
             if (_selectionToolbarDocked)
-              SizedBox(height: 56, child: _selectionToolbar(docked: true)),
+              if (_reader.current == null) SizedBox(height: 56, child: _selectionToolbar(docked: true)),
           ],
         );
       },
@@ -2184,9 +2226,7 @@ class StudyCanvasState extends State<StudyCanvas>
   );
 
   Widget _canvas(StudyDocument d) {
-    final view = _visibleWorld;
-    _previewVideoId = d.cards.where((card) => card.type == 'video' && card.source.isEmpty && !card.collapsed &&
-        d.visible(card.layer) && card.visualBounds.overlaps(view)).firstOrNull?.id;
+    _reader.retainCards(d);
     final cardIds = d.cards.map((c) => c.id).toSet();
     _cardHeaderActions.removeWhere((id, _) => !cardIds.contains(id));
     _pdfBodies.removeWhere((id, _) => !cardIds.contains(id));
@@ -2658,8 +2698,14 @@ class StudyCanvasState extends State<StudyCanvas>
           icon: Icon(icon),
         );
     final pdfColumn = c.type == 'pdfdoc' && c.pdfColumn.isNotEmpty;
+    final compactHeader = c.rect.width < 240;
     // Rare actions live in one menu so the header never runs out of room.
     final more = <(String, IconData, VoidCallback?)>[
+      if (compactHeader && c.type != 'conversation')
+        (c.passageNote ? l10n.studyThreadNew : l10n.studyCardAsk, Icons.add_comment_outlined,
+            () => _chooseConversation(c, newConversation: c.passageNote)),
+      if (compactHeader && c.type == 'lecture')
+        (l10n.studyShelfFromVideo, Icons.subtitles_outlined, () => _toggleShelf(_ShelfTab.transcript)),
       if (d.editable(c.layer)) (l10n.commonRename, Icons.drive_file_rename_outline, () => _renameCard(c)),
       (l10n.cardMemory,Icons.psychology_outlined,()=>_cardMemory(c)),
       if(c.origin case final origin?) (l10n.canvasOrigin,Icons.call_split,()=>openCardLocation(context,widget.api,origin['canvas_id'],origin['card_id'])),
@@ -2733,7 +2779,7 @@ class StudyCanvasState extends State<StudyCanvas>
               height: 36,
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  color: c.type == 'lecture'
+                  color: (c.type == 'lecture' || c.type == 'video')
                       ? chrome.accentSoft
                       : Colors.transparent,
                   border: Border(
@@ -2745,7 +2791,7 @@ class StudyCanvasState extends State<StudyCanvas>
                 child: Row(
                   children: [
                     const SizedBox(width: Space.md),
-                    if (c.type != 'text') ...[
+                    if (!compactHeader && c.type != 'text') ...[
                       Icon(
                         switch (c.type) {
                           'lecture' || 'video' => Icons.smart_display_outlined,
@@ -2785,6 +2831,13 @@ class StudyCanvasState extends State<StudyCanvas>
                       ),
                       mainAxisSize: MainAxisSize.min,
                       children: [
+                        if (!compactHeader && c.type == 'lecture')
+                          KeyedSubtree(
+                            key: const ValueKey('study-video-shelf'),
+                            child: action(l10n.studyShelfFromVideo, Icons.subtitles_outlined, () => _toggleShelf(_ShelfTab.transcript)),
+                          ),
+                        if (_canOpenMaterial(c))
+                          action(l10n.studyOpenMaterial, Icons.open_in_full_rounded, () => _openMaterialReader(c)),
                         if (_inlinePDF && c.type == 'pdfdoc')
                           PopupMenuButton<String>(
                             tooltip: l10n.pdfCardView,
@@ -2842,7 +2895,7 @@ class StudyCanvasState extends State<StudyCanvas>
                               _passageEditCheckpoint = null;
                             }),
                           ),
-                        if (c.type != 'conversation')
+                        if (!compactHeader && c.type != 'conversation')
                           Draggable<String>(
                             data: c.id,
                             feedback: Material(
@@ -2921,7 +2974,7 @@ class StudyCanvasState extends State<StudyCanvas>
                     ignoring:
                         _tool == StudyTool.region ||
                         (_tool == StudyTool.pan && c.readingSurface),
-                    child: switch (c.type) {
+                    child: _readerOwnsBody(c) ? const SizedBox.shrink() : switch (c.type) {
                       'widget' => StudyLiveCard(card:c,canvas:widget.host.id,locate:_focusSource,stateChanged:(patch){
                         final live=c.widget;if(live==null)return;
                         final state=Map<String,dynamic>.from(live['state'] as Map);
@@ -2945,33 +2998,7 @@ class StudyCanvasState extends State<StudyCanvas>
                         initial: _initialConversations[c.id],
                       ),
                       'text' when c.passageNote && _editingPassage == c.id => _passageEditor(c),
-                      'lecture' => Column(
-                        children: [
-                          Expanded(
-                            child: _snapshotVideo(c, _videoInput(widget.video)),
-                          ),
-                          TextButton.icon(
-                            key: const ValueKey('study-video-shelf'),
-                            style: TextButton.styleFrom(
-                              minimumSize: const Size(0, 48),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 10,
-                              ),
-                            ),
-                            onPressed: () => _toggleShelf(_ShelfTab.transcript),
-                            icon: const Icon(
-                              Icons.subtitles_outlined,
-                              size: 16,
-                            ),
-                            label: Text(
-                              l10n.studyShelfFromVideo,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ],
-                      ),
+                      'lecture' => _snapshotVideo(c, _videoInput(widget.video)),
                       'pdf' when _pdfPageCard(c) => _CanvasPdf(
                         key: _pdfBodies.putIfAbsent(
                           c.id,
@@ -2994,29 +3021,7 @@ class StudyCanvasState extends State<StudyCanvas>
                         errorBuilder: (_, error, stack) =>
                             Center(child: Text(l10n.studyImageFailed)),
                       ),
-                      'video' => _snapshotVideo(
-                        c,
-                        _videoInput(
-                          StudyCanvasVideo(
-                            api: widget.api,
-                            title: _cardHeader(c),
-                            key: _localVideoKeys.putIfAbsent(
-                              c.id,
-                              () => GlobalKey<StudyCanvasVideoState>(),
-                            ),
-                            resolveMedia: () async {
-                              if (!await flush() || !mounted || document != d || !d.cards.contains(c)) return null;
-                              return widget.api.canvasMediaUrl(widget.host.id, c.id);
-                            },
-                            posterUrl: c.source.isNotEmpty
-                                ? widget.api.fileUrl(c.source)
-                                : null,
-                            preview: _previewVideoId == c.id || _bookmarks.lastOrNull?.video == c.id,
-                            initialMs: _localVideoTimes[c.id] ?? 0,
-                            onPosition: (ms) => _localVideoTimes[c.id] = ms,
-                          ),
-                        ),
-                      ),
+                      'video' => _recordingSurface(d, c),
                       'text' when c.readerCard => SingleChildScrollView(
                         key: PageStorageKey('study-reader/${c.id}'),
                         primary: false,

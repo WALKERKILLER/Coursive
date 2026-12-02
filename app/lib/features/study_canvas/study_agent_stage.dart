@@ -454,6 +454,12 @@ extension _StudyStage on StudyCanvasState {
 
   /// Selects a pinned card and carries the view to it.
   void _revealCard(StudyCard card) {
+    if (_reader.current != null && card.passageAside &&
+        card.sources.any((source) => source.objectId == _reader.current)) {
+      _update(() => _reader.aside = card.id);
+      return;
+    }
+    _reader.current = _reader.previous = _reader.aside = null;
     _update(() {
       _selection
         ..clear()

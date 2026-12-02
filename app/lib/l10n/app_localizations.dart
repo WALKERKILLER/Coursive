@@ -14558,6 +14558,12 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'调整大小或旋转'**
   String get studyTransformSelection;
+
+  /// No description provided for @studyOpenMaterial.
+  ///
+  /// In zh, this message translates to:
+  /// **'展开阅读或播放'**
+  String get studyOpenMaterial;
 }
 
 class _AppLocalizationsDelegate

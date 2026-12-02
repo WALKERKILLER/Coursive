@@ -8315,4 +8315,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get studyTransformSelection => '调整大小或旋转';
+
+  @override
+  String get studyOpenMaterial => '展开阅读或播放';
 }

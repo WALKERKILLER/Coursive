@@ -366,6 +366,7 @@ extension _StudyEvidence on StudyCanvasState {
         widget.ctl.seekTo(a.timeStartMs);
         unawaited(widget.ctl.pause());
       } else {
+        _reader.localVideo = card.id;
         final local = _localVideoKeys[card.id]?.currentState;
         mark.videoBefore =
             local?.positionMs ??
@@ -490,8 +491,7 @@ extension _StudyEvidence on StudyCanvasState {
     final video = d.cards.where((c) => c.id == mark.video).firstOrNull;
     if (video != null) {
       if (video.type == 'lecture') {
-        final player = widget.ctl.player;
-        if (!player.state.playing &&
+        if (!widget.ctl.playing &&
             (widget.ctl.position.value.inMilliseconds - mark.videoAt).abs() <=
                 1500) {
           widget.ctl.seekTo(mark.videoBefore);

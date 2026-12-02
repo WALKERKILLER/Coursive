@@ -30,11 +30,11 @@ StudyCard imported([String source = 'assets/source.MARKDOWN']) => StudyCard(
       '# CPU\n\n**process** and process\n\n${List.filled(18, '阅读下一段').join('\n\n')}',
 );
 
-Future<void> selectWord(WidgetTester t, int from, int to) async {
+Future<void> selectWord(WidgetTester t, int from, int to, {int occurrence = 0}) async {
   final paragraph = t.renderObject<RenderParagraph>(
     find
         .byWidgetPredicate((w) => w is RichText && w.text.toPlainText() == line)
-        .first,
+        .at(occurrence),
   );
   final rect = paragraph.getBoxesForSelection(
     TextSelection(baseOffset: from, extentOffset: to),
@@ -101,6 +101,51 @@ Finder annotationInput() => find.descendant(
   matching: find.byType(TextField),
 );
 void main() {
+  testWidgets('an expanded handout anchors the aside to the selected heading occurrence', (t) async {
+    final card = imported()..text = '# First\n\n$line\n\n## Second\n\n$line';
+    final api = _AsideApi((sheet()..cards.add(card)).json());
+    final key = await fixture.open(t, api);
+    await t.tap(find.byTooltip(l10n.studyOpenMaterial));
+    await t.pumpAndSettle();
+    await selectWord(t, 12, 19, occurrence: 1);
+    await t.tap(find.text(l10n.studyHandoutAside));
+    await t.pumpAndSettle();
+    final aside = key.currentState!.document!.cards.singleWhere((c) => c.passageAside);
+    final anchor = aside.sources.single;
+    expect(anchor.start, card.text.lastIndexOf('process'));
+    expect(anchor.end, anchor.start + 7);
+    expect(anchor.fingerprint, 'source-${outlineNoteHash(card.text)}');
+    expect(find.widgetWithText(AppBar, card.title), findsOneWidget);
+    await close(t);
+  });
+
+  for (final remoteEdit in [false, true]) {
+    testWidgets('linked Markdown checks its original body after a canvas reload (remote edit $remoteEdit)', (t) async {
+      final card = imported('')..generation = 'linked-note'..documentId = 'source-note';
+      final api = _CardNoteApi((sheet()..cards.add(card)).json());
+      final key = await fixture.open(t, api);
+      final before = key.currentState!.document!.cards.single;
+      await t.tap(find.byIcon(Icons.more_horiz_rounded).first);
+      await t.pumpAndSettle();
+      await t.tap(find.text(l10n.studyEditMarkdown));
+      await t.pumpAndSettle();
+      final input = find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextField));
+      await t.enterText(input, 'local changes');
+      if (remoteEdit) api.body = 'remote changes';
+      api.doc = {...api.doc, 'revision': 7, 'base_hash': 'remote-7'};
+      api.syncEvents.add({'type': 'sync_done', 'data': {'downloaded': 1}});
+      await t.pumpAndSettle();
+      final live = key.currentState!.document!.cards.single;
+      expect(live, isNot(same(before)));
+      await t.tap(find.text(l10n.commonSave).last);
+      await t.pumpAndSettle();
+      expect(api.edits.length, remoteEdit ? 0 : 1);
+      expect(live.text, remoteEdit ? 'remote changes' : 'local changes');
+      expect(api.body, live.text);
+      await close(t);
+    });
+  }
+
   testWidgets('a standalone notebook keeps a selected passage and its answer on the same canvas', (t) async {
     const notebook = '0123456789abcdef0123456789abcdef';
     final api = _AsideApi((sheet()..cards.add(imported())).json());
