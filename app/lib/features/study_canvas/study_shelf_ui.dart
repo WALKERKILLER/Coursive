@@ -28,19 +28,15 @@ enum _ShelfTab { transcript, files, practice, notes, threads }
 extension _StudyShelf on StudyCanvasState {
   /// The shelf sits beside the canvas on wide windows and above the bottom
   /// edge on phones, where dragging needs a long press.
-  bool get _shelfSide => _viewport.width >= 720;
+  bool get _shelfSide => _view.size.width >= 720;
 
-  void _toggleShelf([_ShelfTab? tab]) => _update(() {
-    _shelfTab = _shelfTab == null || (tab != null && tab != _shelfTab)
-        ? (tab ?? _shelfShown ?? (widget.standalone ? _ShelfTab.files : _ShelfTab.transcript))
-        : null;
-    _shelfShown = _shelfTab ?? _shelfShown;
-  });
+  void _toggleShelf([_ShelfTab? tab]) => _update(() =>
+    _drawer.toggle(tab, widget.standalone ? _ShelfTab.files : _ShelfTab.transcript));
 
   Widget _shelf() {
-    final tab = _shelfTab;
+    final tab = _drawer.tab;
     // Built once first opened, so it can slide away with its content.
-    final shown = tab ?? _shelfShown;
+    final shown = tab ?? _drawer.lastTab;
     if (shown == null) return const SizedBox.shrink();
     final side = _shelfSide;
     final top = math.max(
@@ -55,12 +51,12 @@ extension _StudyShelf on StudyCanvasState {
       top: side ? top : null,
       bottom: side
           ? Space.xxxl + Space.lg
-          : (tab == null ? -_viewport.height : Space.sm),
-      height: side ? null : math.min(480, _viewport.height * .62),
+          : (tab == null ? -_view.size.height : Space.sm),
+      height: side ? null : math.min(480, _view.size.height * .62),
       width: side ? 340 : null,
       child: IgnorePointer(
         ignoring: tab == null,
-        child: _Shelf(key: _shelfKey, owner: this, tab: shown),
+        child: _Shelf(key: _drawer.key, owner: this, tab: shown),
       ),
     );
   }
@@ -74,15 +70,15 @@ extension _StudyShelf on StudyCanvasState {
         if (box == null) return;
         final p = box.globalToLocal(e.offset);
         final s = e.data.size * document!.zoom;
-        _dropHint.value = Rect.fromCenter(
+        _drawer.dropHint.value = Rect.fromCenter(
           center: p,
           width: s.width,
           height: s.height,
         );
       },
-      onLeave: (_) => _dropHint.value = null,
+      onLeave: (_) => _drawer.dropHint.value = null,
       onAcceptWithDetails: (e) {
-        _dropHint.value = null;
+        _drawer.dropHint.value = null;
         final box =
             _inputSurface.currentContext?.findRenderObject() as RenderBox?;
         if (box == null) return;
@@ -95,7 +91,7 @@ extension _StudyShelf on StudyCanvasState {
   Widget _dropOutline() => Positioned.fill(
     child: IgnorePointer(
       child: ValueListenableBuilder<Rect?>(
-        valueListenable: _dropHint,
+        valueListenable: _drawer.dropHint,
         builder: (context, rect, _) => CustomPaint(
           painter: _DropOutline(rect, Theme.of(context).colorScheme.primary),
         ),
@@ -111,7 +107,7 @@ extension _StudyShelf on StudyCanvasState {
       _toast(l10n.studyPickLayer);
       return;
     }
-    at ??= _world(_viewport.center(Offset.zero));
+    at ??= _world(_view.size.center(Offset.zero));
     switch (a.kind) {
       case 'file':
         await _import(courseware: a.data as String, wholeCourse: true, at: at);
@@ -515,7 +511,7 @@ class _ShelfState extends State<_Shelf> {
                 ),
                 IconButton(
                   tooltip: l10n.commonClose,
-                  onPressed: () => owner._update(() => owner._shelfTab = null),
+                  onPressed: () => owner._update(() => owner._drawer.tab = null),
                   icon: const Icon(Icons.close_rounded, size: 20),
                 ),
               ],
@@ -548,7 +544,7 @@ class _ShelfState extends State<_Shelf> {
                         key: ValueKey('study-shelf-${tab.name}'),
                         radius: 28,
                         onTap: () => owner._update(
-                          () => owner._shelfTab = owner._shelfShown = tab,
+                          () => owner._drawer.tab = owner._drawer.lastTab = tab,
                         ),
                         child: Column(
                           children: [
@@ -1027,7 +1023,7 @@ class _ShelfState extends State<_Shelf> {
           ListTile(
             leading: const Icon(Icons.forum_outlined),
             key: ValueKey('study-history/${t.id}'),
-            selected: t.id == owner._archiveThread,
+            selected: t.id == owner._archive.current,
             title: Text(t.title),
             onTap: () => owner._openArchive(t),
           ),

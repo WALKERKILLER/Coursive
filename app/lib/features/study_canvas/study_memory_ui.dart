@@ -45,7 +45,7 @@ extension _CanvasMemories on StudyCanvasState {
                       onFork: (hit) async {
                         if (!await flush() || !mounted || !dialog.mounted)
                           return;
-                        final dest = _world(_viewport.center(Offset.zero));
+                        final dest = _world(_view.size.center(Offset.zero));
                         try {
                           final out = await widget.api.forkCard(
                             widget.host.id,

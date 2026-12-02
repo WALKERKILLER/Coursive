@@ -224,11 +224,11 @@ extension _StudySelectionTools on StudyCanvasState {
     Rect region, {
     List<Offset> polygon = const [],
   }) async {
-    _update(() => _visibility.capture = region);
+    _update(() => _view.visibility.capture = region);
     try {
       return await _paintRegion(region, polygon);
     } finally {
-      if (mounted) _update(() => _visibility.capture = null);
+      if (mounted) _update(() => _view.visibility.capture = null);
     }
   }
 
@@ -237,7 +237,7 @@ extension _StudySelectionTools on StudyCanvasState {
     await WidgetsBinding.instance.endOfFrame;
     if (!mounted) throw FormatException(l10n.studySelectionChanged);
     final boundary =
-        _capture.currentContext?.findRenderObject() as RenderRepaintBoundary?;
+        _captureSession.boundary.currentContext?.findRenderObject() as RenderRepaintBoundary?;
     if (boundary == null) throw FormatException(l10n.studyCaptureOutside);
     final screen = Rect.fromLTWH(
       region.left * d.zoom + d.camera.dx,

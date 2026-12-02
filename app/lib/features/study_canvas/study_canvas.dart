@@ -53,12 +53,14 @@ import 'study_eraser_gesture.dart';
 import 'study_canvas_selection.dart';
 import 'study_canvas_contacts.dart';
 import 'study_transform_gesture.dart';
+import 'study_canvas_camera.dart';
+import 'study_aside_composer.dart';
+import 'study_selection_capture.dart';
 import 'study_document.dart';
 import 'study_query.dart';
 import 'study_visual.dart';
 import 'study_canvas_video.dart';
 import 'study_canvas_papers.dart';
-import 'study_viewport.dart';
 import 'study_image_reader.dart';
 import 'study_paper_reader.dart';
 import 'study_canvas_top_bar.dart';
@@ -87,6 +89,10 @@ export '../../widgets/coursive_markdown.dart' show studyEvidenceMarkdown;
 export 'study_pen_settings.dart' show StudyTool;
 
 part 'study_connection_gesture.dart';
+part 'study_chat_archive.dart';
+part 'study_citation_navigation.dart';
+part 'study_material_drawer.dart';
+part 'study_control_layout.dart';
 part 'study_import.dart';
 part 'study_agent_ui.dart';
 part 'study_draft_review.dart';
@@ -179,6 +185,13 @@ class StudyCanvasState extends State<StudyCanvas>
   final _contacts = StudyCanvasContacts();
   final _grip = StudyTransformGesture();
   final _edges = _StudyConnectionGesture();
+  late final _view = StudyCanvasCamera(this);
+  final _composer = StudyAsideComposer();
+  final _captureSession = StudySelectionCapture();
+  final _archive = _CanvasConversationArchive();
+  late final _citations = _StudyCitationNavigation(this);
+  final _drawer = _StudyMaterialDrawer();
+  final _chromeLayout = _StudyControlLayout();
   StudyDocument? document;
   final _passageMarks = _MarkdownPassageMarks();
   Object? _loadError, _saveError;
@@ -190,28 +203,11 @@ class StudyCanvasState extends State<StudyCanvas>
 
   String _paperStyle = 'ruled';
   int _paperColor = 0xffffffff;
-  StudyDockPlacement _penPlacement = const StudyDockPlacement(
-    StudyDockEdge.bottom,
-  );
+
   String? _canvasTitle;
   String? _editingPassage, _passageEditCheckpoint;
-  bool _dockSmall = false;
-  final _penItemKeys = <int, GlobalKey>{};
-  final _eraserKey = GlobalKey();
 
-  final _camera = ValueNotifier(0), _cursor = ValueNotifier(0);
-
-  /// Carries the view to a new place instead of cutting to it; see [_flyTo].
-  late final _fly = AnimationController(vsync: this, duration: Motion.long2)
-    ..addListener(() => _flyStep?.call());
-  void Function()? _flyStep;
-
-  final _selectionMenuKey = GlobalKey();
-  final _cardActionsKey = GlobalKey();
-  final _visibility = StudyViewport();
-
-  bool _selectionToolbarDocked = false, _selectionMeasurePending = false;
-  List<Rect> _selectionObstacles = [];
+  final _cursor = ValueNotifier(0);
 
   late final _draftReview = StudyDraftController(
     api: widget.api,
@@ -232,20 +228,13 @@ class StudyCanvasState extends State<StudyCanvas>
   final _inputSurface = GlobalKey();
   StreamSubscription? _stylusEvents;
 
-  final _topBarKey = GlobalKey();
-  final _moduleKey = GlobalKey(), _toolbarKey = GlobalKey();
-  final _sidebarThreads = <String, _CanvasThread>{};
-  final _conversationKeys = <String, GlobalKey<_ConversationBodyState>>{};
-  final _initialConversations = <String, Map>{};
-  String? _archiveThread;
-
   bool get _inlinePDF =>
       widget.pdfLibraryRoot != null &&
       (Platform.isMacOS ||
           Platform.isWindows ||
           Platform.isAndroid ||
           widget.openCanvasPDF != DockPDF.open);
-  final _pdfBodies = <String, GlobalKey<_CanvasPdfState>>{};
+
   late final _papers = StudyCanvasPapers(
     host: () => widget.host,
     libraryRoot: () => widget.pdfLibraryRoot,
@@ -257,63 +246,19 @@ class StudyCanvasState extends State<StudyCanvas>
       c.pdfColumn.isNotEmpty &&
       document!.cards.any((p) => p.id == c.pdfColumn && p.type == 'pdfdoc');
   final _reader = _StudyReaderPosition();
-  final _cardHeaderActions = <String, GlobalKey>{};
-  bool _archiveOpen = false;
-  bool _quickAsk = false, _quickSending = false, _quickImages = false;
-  String? _quickError;
-  final _quickInput = TextEditingController();
-  final _sourceNavigations = <String, Future<void>>{};
-  final _messageScroll = <String?, ScrollController>{};
-  bool _snapshotting = false, _snapshotPreparing = false;
-  StudySelectionDrop? _snapshotDrag;
-  final _snapshotFrames = <String, Uint8List>{};
 
-  /// The screenshot previewed in the quick composer once 「看图」 is on.
-  StudySnapshot? _quickSnapshot;
-  bool _quickCapturing = false;
-
-  /// Views left by following citations, newest last; see [_goBack].
-  final _bookmarks = <_ViewMark>[];
-
-  /// The outline under review and, on a narrow window, whether the review
-  /// steps down to show the source.
-
-  /// The review item last pointed at or focused.
-
-  /// The citation under the pointer or keyboard focus, or the one just followed.
-  final _evidenceFocus = ValueNotifier<Map?>(null);
-  late final _evidenceSweep = AnimationController(
-    vsync: this,
-    duration: Motion.medium2,
-  );
-  late final _evidenceLanding = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 2400),
-  );
-
-  /// The open 课次素材 tab, or null when the shelf is away.
-  _ShelfTab? _shelfTab, _shelfShown;
-  final _shelfKey = GlobalKey();
-
-  /// Where a dragged shelf item would land, in canvas pixels.
-  final _dropHint = ValueNotifier<Rect?>(null);
   String _status = l10n.studyOpening;
   bool _importing = false, _disposed = false;
   final _persistence = StudyCanvasPersistence();
   final _deviceView = DeviceViewportPersistence();
   String? _pendingStartIntent;
-  bool _startConsumed = false, _hasLocalDock = false;
+  bool _startConsumed = false;
   bool get _hasSaveError => _saveError != null || _deviceView.error != null;
   Timer? _syncCheck;
   StreamSubscription? _syncSubscription;
   bool _refreshing = false;
   final _scene = ValueNotifier(0);
 
-  final _capture = GlobalKey();
-  final _dockKey = GlobalKey(), _zoomKey = GlobalKey();
-  final _localVideoKeys = <String, GlobalKey<StudyCanvasVideoState>>{};
-  final _localVideoTimes = <String, int>{};
-  Rect? _sourceHighlight;
   void _update(VoidCallback action) => setState(action);
 
   bool _overReader(Offset local) {
@@ -325,12 +270,6 @@ class StudyCanvasState extends State<StudyCanvas>
         StudyCardTransform(card).toLocal(point).dy >= 36;
   }
 
-  bool _onPdf(Offset global) => _pdfBodies.values.any((key) {
-    final box = key.currentContext?.findRenderObject() as RenderBox?;
-    return box != null &&
-        box.hasSize &&
-        box.size.contains(box.globalToLocal(global));
-  });
   void _clearPaperCursor() {
     if (_eraser.cursor != null) {
       _eraser.cursor = null;
@@ -343,12 +282,10 @@ class StudyCanvasState extends State<StudyCanvas>
   // Repainting the ink is sufficient between consecutive strokes on the same
   // surface. A selection, sidebar, history change or tool switch needs chrome.
   bool _sameInkSurface(String anchor) =>
-      !_selected.ready && !_selected.wholeCardSelected && !_quickAsk && !_archiveOpen &&
-      _shelfTab == null &&
+      !_selected.ready && !_selected.wholeCardSelected && !_composer.open && !_archive.open &&
+      _drawer.tab == null &&
       (anchor.isEmpty ? _selected.cardIds.isEmpty :
           _selected.cardIds.length == 1 && _selected.cardIds.contains(anchor) && _selected.detail.objectId == anchor);
-
-  Size _viewport = const Size(1000, 700);
 
   @override
   void initState() {
@@ -570,7 +507,7 @@ class StudyCanvasState extends State<StudyCanvas>
   }
 
   Future<CanvasExit> prepareToLeave() async {
-    if (_archiveOpen && !_reader.isOpen) {
+    if (_archive.open && !_reader.isOpen) {
       _closeArchive();
       return CanvasExit.stay;
     }
@@ -630,7 +567,7 @@ class StudyCanvasState extends State<StudyCanvas>
       if (_grip.session != null) return false;
     }
     _persistence.cancelScheduledSave();
-    for (final key in _pdfBodies.values.toList()) {
+    for (final key in _reader.pdfBodies.values.toList()) {
       if (!(await key.currentState?.flush() ?? true)) return false;
     }
     if (!await _papers.flushIdle()) return false;
@@ -697,7 +634,7 @@ class StudyCanvasState extends State<StudyCanvas>
 
   bool handleKey(KeyEvent e) {
     if (e is! KeyDownEvent || document == null) return false;
-    if (_archiveOpen && !_reader.isOpen) {
+    if (_archive.open && !_reader.isOpen) {
       if (e.logicalKey != LogicalKeyboardKey.escape) return false;
       if (ModalRoute.of(context)?.isCurrent != true) return false;
       _closeArchive();
@@ -727,8 +664,8 @@ class StudyCanvasState extends State<StudyCanvas>
         _clearCardLink();
         return true;
       }
-      if (_quickAsk) {
-        _update(() => _quickAsk = false);
+      if (_composer.open) {
+        _update(() => _composer.open = false);
         return true;
       }
       if (_selected.ready || _selected.cardIds.isNotEmpty) {
@@ -745,7 +682,7 @@ class StudyCanvasState extends State<StudyCanvas>
             k == LogicalKeyboardKey.numpadEnter) &&
         _palette.tool == StudyTool.region &&
         _selected.ready &&
-        !_quickAsk) {
+        !_composer.open) {
       unawaited(_ask());
       return true;
     }
@@ -786,16 +723,13 @@ class StudyCanvasState extends State<StudyCanvas>
     _canvasTraces.dispose();
     _eraser.cancelPressureHold();
     unawaited(_stylusEvents?.cancel());
-    _fly.dispose();
     _contacts.dispose();
-    _camera.dispose();
+    _view.dispose();
     _cursor.dispose();
-    _quickInput.dispose();
-    _evidenceFocus.dispose();
-    _evidenceSweep.dispose();
-    _evidenceLanding.dispose();
+    _composer.input.dispose();
+    _citations.dispose();
     _edges.tip.dispose();
-    _dropHint.dispose();
+    _drawer.dropHint.dispose();
     unawaited(_papers.close());
     document?.removeListener(_changed);
     document?.dispose();
@@ -809,7 +743,7 @@ class StudyCanvasState extends State<StudyCanvas>
   Map<String,dynamic> _viewportData(StudyDocument d) => {
     'camera': {'x': d.camera.dx, 'y':d.camera.dy, 'z':d.zoom},
     'collapsed_ids': [for(final c in d.cards) if(c.collapsed) c.id],
-    'dock_state': {'small':_dockSmall, 'pen':_penPlacement.json()},
+    'dock_state': {'small':_chromeLayout.dockSmall, 'pen':_chromeLayout.penPlacement.json()},
   };
 
   void _applyViewport(StudyDocument d, Map view) {
@@ -827,9 +761,9 @@ class StudyCanvasState extends State<StudyCanvas>
     }
     final dock = view['dock_state'] as Map?;
     if(dock != null && dock.isNotEmpty){
-      _hasLocalDock = true;
-      _dockSmall = dock['small'] == true;
-      _penPlacement = StudyDockPlacement.parse(dock['pen'], _penPlacement);
+      _chromeLayout.hasLocalDock = true;
+      _chromeLayout.dockSmall = dock['small'] == true;
+      _chromeLayout.penPlacement = StudyDockPlacement.parse(dock['pen'], _chromeLayout.penPlacement);
     }
   }
 
@@ -857,8 +791,8 @@ class StudyCanvasState extends State<StudyCanvas>
 
   void _cameraChanged() {
     _scheduleViewport();
-    _camera.value++;
-    if (_visibility.needsLayout(_visibleWorld, document!.zoom)) {
+    _view.revision.value++;
+    if (_view.visibility.needsLayout(_visibleWorld, document!.zoom)) {
       setState(() {});
     }
   }
@@ -875,16 +809,10 @@ class StudyCanvasState extends State<StudyCanvas>
     bool includePdf = true,
   }) {
     for (final key in [
-      _dockKey,
-      _zoomKey,
-      _selectionMenuKey,
-      _cardActionsKey,
-      _moduleKey,
-      _toolbarKey,
-      _topBarKey,
-      _shelfKey,
+      ..._chromeLayout.controls,
+      _drawer.key,
       if (includePdf)
-        for (final entry in _pdfBodies.entries)
+        for (final entry in _reader.pdfBodies.entries)
           if (!_selectsPdf(entry.key) &&
               (entry.value.currentState?.widget.root == null || expandedInk))
             entry.value,
@@ -898,33 +826,12 @@ class StudyCanvasState extends State<StudyCanvas>
     return false;
   }
 
-  /// Moves the view to [camera] at [zoom] along one eased path. The point
-  /// at the centre of the window travels in a straight line while the zoom
-  /// changes geometrically, so the way there stays readable. Any touch,
-  /// wheel or zoom stops it where it is.
-  void _flyTo(Offset camera, double zoom) {
-    final d = document!;
-    _fly.stop();
-    if (MediaQuery.disableAnimationsOf(context) ||
-        ((d.camera - camera).distance < 1 && (d.zoom - zoom).abs() < .001)) {
-      d
-        ..zoom = zoom
-        ..camera = camera;
-      _cameraChanged();
-      return;
-    }
-    final centre = _viewport.center(Offset.zero);
-    final z0 = d.zoom, from = (centre - d.camera) / z0;
-    final to = (centre - camera) / zoom;
-    _flyStep = () {
-      if (document != d) return _fly.stop();
-      final t = Motion.emphasized.transform(_fly.value);
-      d.zoom = z0 * math.pow(zoom / z0, t);
-      d.camera = centre - Offset.lerp(from, to, t)! * d.zoom;
-      _cameraChanged();
-    };
-    _fly.forward(from: 0);
-  }
+  void _flyTo(Offset camera, double zoom) => _view.flyTo(
+    document!, camera, zoom,
+    reduceMotion: MediaQuery.disableAnimationsOf(context),
+    isCurrent: (d) => document == d,
+    changed: _cameraChanged,
+  );
 
   void _down(PointerDownEvent e) {
     final d = document!;
@@ -944,7 +851,7 @@ class StudyCanvasState extends State<StudyCanvas>
     final card = d.cardAt(point);
     final actions = card == null
         ? null
-        : _cardHeaderActions[card.id]?.currentContext?.findRenderObject()
+        : _reader.cardHeaderActions[card.id]?.currentContext?.findRenderObject()
               as RenderBox?;
     if (actions != null &&
         actions.hasSize &&
@@ -958,7 +865,7 @@ class StudyCanvasState extends State<StudyCanvas>
     }
     _contacts.cancelCardHold();
     _stroke.recordStylusSample(e);
-    _fly.stop();
+    _view.fly.stop();
     if (_stroke.drawingPointer != null && _stroke.drawingPointer != e.pointer) return;
     final stylus =
         e.kind == PointerDeviceKind.stylus ||
@@ -1021,7 +928,7 @@ class StudyCanvasState extends State<StudyCanvas>
     );
     _contacts.start = _contacts.last = point;
     if (owner == StudyContactOwner.card ||
-        (owner == StudyContactOwner.selection && !_quickAsk &&
+        (owner == StudyContactOwner.selection && !_composer.open &&
             card != null && card == _singleFrameCard)) {
       if (card == null || !d.editable(card.layer)) return;
       if (!_selected.cardIds.contains(card.id))
@@ -1405,7 +1312,7 @@ class StudyCanvasState extends State<StudyCanvas>
         );
       }
       // The composer's screenshot follows the resized region.
-      if (_selected.handle != null && _quickAsk && _quickImages) {
+      if (_selected.handle != null && _composer.open && _composer.allowImages) {
         unawaited(_previewQuickVision());
       }
       _selected.handle = null;
@@ -1439,7 +1346,7 @@ class StudyCanvasState extends State<StudyCanvas>
             !HardwareKeyboard.instance.isControlPressed))
       return;
     GestureBinding.instance.pointerSignalResolver.register(e, (_) {
-      _fly.stop();
+      _view.fly.stop();
       final d = document!;
       if (HardwareKeyboard.instance.isMetaPressed ||
           HardwareKeyboard.instance.isControlPressed) {
@@ -1454,10 +1361,10 @@ class StudyCanvasState extends State<StudyCanvas>
   }
 
   void _zoomBy(double factor) {
-    _fly.stop();
+    _view.fly.stop();
     final d = document!,
-        center = _viewport.center(Offset.zero),
-        p = _world(_viewport.center(Offset.zero));
+        center = _view.size.center(Offset.zero),
+        p = _world(_view.size.center(Offset.zero));
     d.zoom = (d.zoom * factor).clamp(.05, 8);
     d.camera = center - p * d.zoom;
     _cameraChanged();
@@ -1480,12 +1387,12 @@ class StudyCanvasState extends State<StudyCanvas>
   void _fitBounds(Rect r) {
     final zoom = math
         .min(
-          (_viewport.width - 100) / r.width,
-          (_viewport.height - 100) / r.height,
+          (_view.size.width - 100) / r.width,
+          (_view.size.height - 100) / r.height,
         )
         .clamp(.05, 1.5)
         .toDouble();
-    _flyTo(_viewport.center(Offset.zero) - r.center * zoom, zoom);
+    _flyTo(_view.size.center(Offset.zero) - r.center * zoom, zoom);
   }
 
   void _toast(String s) {
@@ -1733,7 +1640,7 @@ class StudyCanvasState extends State<StudyCanvas>
       }
     }
     if (card == null) {
-      final p = _world(_viewport.center(Offset.zero));
+      final p = _world(_view.size.center(Offset.zero));
       final c = StudyCard(
         id: studyId(),
         type: 'text',
@@ -1763,8 +1670,8 @@ class StudyCanvasState extends State<StudyCanvas>
     if (_selected.ready &&
         _selected.bounds != null &&
         _palette.tool == StudyTool.region) {
-      _update(() => _quickAsk = true);
-      if (_quickImages && (!_hasSelectedImage || _selected.detail.strokeIds.isNotEmpty)) {
+      _update(() => _composer.open = true);
+      if (_composer.allowImages && (!_hasSelectedImage || _selected.detail.strokeIds.isNotEmpty)) {
         await _previewQuickVision();
       }
     } else {
@@ -1773,11 +1680,11 @@ class StudyCanvasState extends State<StudyCanvas>
   }
 
   Future<void> _sendQuickQuestion({_QuickStudyAction? action}) async {
-    final text = _quickInput.text.trim();
-    if ((text.isEmpty && action == null) || _quickSending) return;
+    final text = _composer.input.text.trim();
+    if ((text.isEmpty && action == null) || _composer.sending) return;
     _update(() {
-      _quickSending = true;
-      _quickError = null;
+      _composer.sending = true;
+      _composer.error = null;
     });
     try {
       if (_selected.cardIds.isEmpty &&
@@ -1797,22 +1704,19 @@ class StudyCanvasState extends State<StudyCanvas>
         },
         selectionBounds: _selected.bounds,
         task: action == null ? null : 'propose_draft',
-        allowImages: _quickImages,
+        allowImages: _composer.allowImages,
         captureRegion: !_hasSelectedImage || _selected.detail.strokeIds.isNotEmpty,
-        snapshot: _quickImages ? _quickSnapshot : null,
+        snapshot: _composer.allowImages ? _composer.snapshot : null,
       );
       if (!mounted) return;
-      _quickInput.clear();
       _update(() {
-        _quickAsk = false;
-        _quickImages = false;
-        _quickSnapshot = null;
+        _composer.sent();
         _palette.tool = StudyTool.select;
       });
     } catch (e) {
-      if (mounted) _update(() => _quickError = l10n.studyQuickSendFailed('$e'));
+      if (mounted) _update(() => _composer.error = l10n.studyQuickSendFailed('$e'));
     } finally {
-      if (mounted) _update(() => _quickSending = false);
+      if (mounted) _update(() => _composer.sending = false);
     }
   }
 
@@ -1826,7 +1730,7 @@ class StudyCanvasState extends State<StudyCanvas>
       _reader.current = card?.id;
       _reader.previous = _reader.aside = null;
       _reader.lectureTools = showTools;
-      _shelfTab = null;
+      _drawer.tab = null;
     });
   }
 
@@ -1948,18 +1852,18 @@ class StudyCanvasState extends State<StudyCanvas>
     _hasCanvasTools = _canvasToolContributions(context).isNotEmpty;
     return LayoutBuilder(
       builder: (_, size) {
-        _viewport = Size(size.maxWidth, size.maxHeight);
+        _view.size = Size(size.maxWidth, size.maxHeight);
         _measureSelectionControls();
-        _selectionToolbarDocked =
-            !_snapshotting &&
+        _chromeLayout.selectionToolbarDocked =
+            !_captureSession.rendering &&
             !_selected.dragging && _grip.session == null &&
             _selected.ready &&
-            !_quickAsk &&
+            !_composer.open &&
             _palette.tool == StudyTool.region &&
             _selected.bounds != null &&
             _selectionMenuRect() == null;
-        if (_selectionToolbarDocked) {
-          _viewport = Size(size.maxWidth, math.max(0, size.maxHeight - 56));
+        if (_chromeLayout.selectionToolbarDocked) {
+          _view.size = Size(size.maxWidth, math.max(0, size.maxHeight - 56));
         }
         return Column(
           children: [
@@ -1971,7 +1875,7 @@ class StudyCanvasState extends State<StudyCanvas>
                 child: _withMaterialReader(d, _fileDropTarget(_canvas(d))),
               ),
             ),
-            if (_selectionToolbarDocked)
+            if (_chromeLayout.selectionToolbarDocked)
               if (!_reader.isOpen) SizedBox(height: 56, child: _selectionToolbar(docked: true)),
           ],
         );
@@ -1981,8 +1885,8 @@ class StudyCanvasState extends State<StudyCanvas>
 
   void _movePenDock(StudyDockPlacement next) {
     _update(() {
-      _penPlacement = next;
-      _dockSmall = false;
+      _chromeLayout.penPlacement = next;
+      _chromeLayout.dockSmall = false;
     });
     unawaited(_saveLayout());
   }
@@ -1990,18 +1894,18 @@ class StudyCanvasState extends State<StudyCanvas>
   Rect get _visibleWorld => Rect.fromLTWH(
     -document!.camera.dx / document!.zoom,
     -document!.camera.dy / document!.zoom,
-    _viewport.width / document!.zoom,
-    _viewport.height / document!.zoom,
+    _view.size.width / document!.zoom,
+    _view.size.height / document!.zoom,
   );
 
   Widget _canvas(StudyDocument d) {
     _reader.retainCards(d);
     final cardIds = d.cards.map((c) => c.id).toSet();
-    _cardHeaderActions.removeWhere((id, _) => !cardIds.contains(id));
-    _pdfBodies.removeWhere((id, _) => !cardIds.contains(id));
-    _localVideoKeys.removeWhere((id, _) => !cardIds.contains(id));
-    _localVideoTimes.removeWhere((id, _) => !cardIds.contains(id));
-    final stage = _visibility.layout(_visibleWorld, d.zoom);
+    _reader.cardHeaderActions.removeWhere((id, _) => !cardIds.contains(id));
+    _reader.pdfBodies.removeWhere((id, _) => !cardIds.contains(id));
+    _reader.localVideoKeys.removeWhere((id, _) => !cardIds.contains(id));
+    _reader.localVideoTimes.removeWhere((id, _) => !cardIds.contains(id));
+    final stage = _view.visibility.layout(_visibleWorld, d.zoom);
     return RepaintBoundary(
       key: _inputSurface,
       child: ClipRect(
@@ -2014,7 +1918,7 @@ class StudyCanvasState extends State<StudyCanvas>
               behavior: HitTestBehavior.translucent,
               onPointerHover: (e) {
                 _trackStylusPresence(e);
-                if (_onPdf(e.position)) {
+                if (_reader.onPdf(e.position)) {
                   _clearPaperCursor();
                   return;
                 }
@@ -2035,7 +1939,7 @@ class StudyCanvasState extends State<StudyCanvas>
                   return;
                 _contacts.trackpadReading =
                     _palette.tool != StudyTool.pan && _overReader(e.localPosition);
-                _fly.stop();
+                _view.fly.stop();
                 _contacts.pinchZoom = d.zoom;
                 _contacts.pinchWorld = _world(e.localPosition);
                 _contacts.panCamera = d.camera;
@@ -2066,7 +1970,7 @@ class StudyCanvasState extends State<StudyCanvas>
                   children: [
                     Positioned.fill(
                       child: RepaintBoundary(
-                        key: _capture,
+                        key: _captureSession.boundary,
                         child: Stack(
                           fit: StackFit.expand,
                           clipBehavior: Clip.none,
@@ -2076,7 +1980,7 @@ class StudyCanvasState extends State<StudyCanvas>
                                 child: CustomPaint(
                                   painter: _Paper(
                                     document: d,
-                                    repaint: _camera,
+                                    repaint: _view.revision,
                                     style: _paperStyle,
                                     color: _paperColor,
                                     scheme: Theme.of(context).colorScheme,
@@ -2092,7 +1996,7 @@ class StudyCanvasState extends State<StudyCanvas>
                               width: stage.width,
                               height: stage.height,
                               child: AnimatedBuilder(
-                                animation: _camera,
+                                animation: _view.revision,
                                 builder: (_, child) => Transform(
                                   alignment: Alignment.topLeft,
                                   transform: Matrix4.identity()
@@ -2286,7 +2190,7 @@ class StudyCanvasState extends State<StudyCanvas>
                                       repaint: Listenable.merge([
                                         _stroke.live,
                                         _scene,
-                                        _camera,
+                                        _view.revision,
                                       ]),
                                     ),
                                   ),
@@ -2304,13 +2208,13 @@ class StudyCanvasState extends State<StudyCanvas>
                             key: const ValueKey('study-feedback'),
                             painter: _InteractionFeedback(
                               this,
-                              Listenable.merge([_cursor, _scene, _camera]),
+                              Listenable.merge([_cursor, _scene, _view.revision]),
                             ),
                           ),
                         ),
                       ),
                     ),
-                    Positioned.fill(child: CanvasTraceOverlay(traces: _canvasTraces, document: d, camera: _camera)),
+                    Positioned.fill(child: CanvasTraceOverlay(traces: _canvasTraces, document: d, camera: _view.revision)),
                     Positioned.fill(
                       child: IgnorePointer(
                         child: RepaintBoundary(
@@ -2353,24 +2257,24 @@ class StudyCanvasState extends State<StudyCanvas>
             if (_edges.editing != null && _palette.tool == StudyTool.select)
               _connectionControls(d),
             StudyCanvasTopBar(
-              width: _viewport.width,
-              barKey: _topBarKey,
-              toolsKey: _toolbarKey,
-              navigationKey: _moduleKey,
+              width: _view.size.width,
+              barKey: _chromeLayout.topBarKey,
+              toolsKey: _chromeLayout.toolbarKey,
+              navigationKey: _chromeLayout.moduleKey,
               navigationActions: _navigationActions(),
               toolbarActions: _toolbarActions(),
               menu: _canvasMenu(),
               assistant: _assistantCapsule(),
             ),
-            if (_snapshotDrag != null && !_snapshotting) _newAsideDropTarget(),
-            if (!_selectionToolbarDocked) _selectionToolbar(),
+            if (_captureSession.drag != null && !_captureSession.rendering) _newAsideDropTarget(),
+            if (!_chromeLayout.selectionToolbarDocked) _selectionToolbar(),
             _shelf(),
             if (_showZoomControls)
               Positioned(
                 right: studyZoomInset,
                 bottom: studyZoomInset,
                 child: GlassSurface(
-                  key: _zoomKey,
+                  key: _chromeLayout.zoomKey,
                   radius: Corners.full,
                   padding: const EdgeInsets.symmetric(horizontal: Space.xxs),
                   child: Row(
@@ -2384,7 +2288,7 @@ class StudyCanvasState extends State<StudyCanvas>
                         icon: const Icon(Icons.remove_rounded, size: 18),
                       ),
                       ValueListenableBuilder<int>(
-                        valueListenable: _camera,
+                        valueListenable: _view.revision,
                         builder: (_, value, child) => SizedBox(
                           width: 44,
                           child: Text(
@@ -2444,11 +2348,11 @@ class StudyCanvasState extends State<StudyCanvas>
   bool _keepCardBody(StudyCard card) {
     if (_runningAside(card)) return true;
     if (_reader.isOpen && card.type != 'text' && card.type != 'conversation') return false;
-    return _visibility.showsDetail(card.visualBounds);
+    return _view.visibility.showsDetail(card.visualBounds);
   }
 
   bool _runningAside(StudyCard card) =>
-      card.passageAside && _conversationKeys[card.id]?.currentState?.busy == true;
+      card.passageAside && _archive.bodies[card.id]?.currentState?.busy == true;
 
   Widget _overviewCard(StudyCard card) {
     final chrome = StudyChrome.of(context);
@@ -2479,7 +2383,7 @@ class StudyCanvasState extends State<StudyCanvas>
 
   Widget _card(StudyCard c) {
     final d = document!,
-        selected = !_snapshotting && _selected.cardIds.contains(c.id),
+        selected = !_captureSession.rendering && _selected.cardIds.contains(c.id),
         chrome = StudyChrome.of(context),
         cs = Theme.of(context).colorScheme;
     final shape = RoundedSuperellipseBorder(
@@ -2632,7 +2536,7 @@ class StudyCanvasState extends State<StudyCanvas>
                       ),
                     ),
                     Row(
-                      key: _cardHeaderActions.putIfAbsent(
+                      key: _reader.cardHeaderActions.putIfAbsent(
                         c.id,
                         () => GlobalKey(),
                       ),
@@ -2778,7 +2682,7 @@ class StudyCanvasState extends State<StudyCanvas>
                   offstage: c.collapsed,
                   child: IgnorePointer(
                     ignoring:
-                        (_palette.tool == StudyTool.region && !(_snapshotDrag != null && c.passageAside)) ||
+                        (_palette.tool == StudyTool.region && !(_captureSession.drag != null && c.passageAside)) ||
                         (_palette.tool == StudyTool.pan && c.readingSurface),
                     child: _readerOwnsBody(c) || (c.collapsed && !c.passageAside)
                         ? const SizedBox.shrink()

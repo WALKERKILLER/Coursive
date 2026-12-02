@@ -127,7 +127,7 @@ extension _StudyTransforms on StudyCanvasState {
         _contacts.pointers.isNotEmpty ||
         !d.editable(card.layer))
       return;
-    _fly.stop();
+    _view.fly.stop();
     _edges.drag = (
       pointer: e.pointer,
       document: d,
@@ -192,7 +192,7 @@ extension _StudyTransforms on StudyCanvasState {
       return;
     }
     final drop = _surfacePoint(e.position);
-    if (!(Offset.zero & _viewport).contains(drop)) return;
+    if (!(Offset.zero & _view.size).contains(drop)) return;
     final target = _cardLinkTarget(d, drag.card, drag.edge, _world(drop));
     if (target == null) return;
     final moveFrom = reconnect?.fromEnd == true;
@@ -289,16 +289,16 @@ extension _StudyTransforms on StudyCanvasState {
       : null;
 
   bool get _regionCanTransform =>
-      !_quickAsk && document!.canRotateSelection(_selected.cardIds, _selected.detail.strokeIds);
+      !_composer.open && document!.canRotateSelection(_selected.cardIds, _selected.detail.strokeIds);
 
   Widget _transformFrame() {
     final d = document!;
     if (_stroke.drawingPointer != null ||
-        _snapshotting ||
-        (!_selected.ready && (_quickAsk || _selected.detail.objectId != null))) {
+        _captureSession.rendering ||
+        (!_selected.ready && (_composer.open || _selected.detail.objectId != null))) {
       return const SizedBox.shrink();
     }
-    if (_selected.groupSelected && (!_selected.groupTransform || _quickAsk)) return const SizedBox.shrink();
+    if (_selected.groupSelected && (!_selected.groupTransform || _composer.open)) return const SizedBox.shrink();
     final bounds = _selected.ready ? _selected.bounds : _boundsOfSelection();
     if (bounds == null) return const SizedBox.shrink();
     final single = _singleFrameCard;
@@ -315,14 +315,14 @@ extension _StudyTransforms on StudyCanvasState {
     // Project it from the same camera update that moves the cards.
     return Positioned.fill(
       child: AnimatedBuilder(
-        animation: _camera,
+        animation: _view.revision,
         builder: (_, _) => _screenTransformFrame(
           d,
           _pointsBounds(corners),
           corners,
           showGrips: showGrips,
           showCorners: single?.collapsed != true,
-          card: !_quickAsk && (_palette.tool == StudyTool.select || _palette.tool == StudyTool.region) ? single : null,
+          card: !_composer.open && (_palette.tool == StudyTool.select || _palette.tool == StudyTool.region) ? single : null,
         ),
       ),
     );
@@ -340,7 +340,7 @@ extension _StudyTransforms on StudyCanvasState {
       bounds.topLeft * d.zoom + d.camera,
       bounds.bottomRight * d.zoom + d.camera,
     );
-    if (!screenBounds.overlaps(Offset.zero & _viewport)) {
+    if (!screenBounds.overlaps(Offset.zero & _view.size)) {
       return const SizedBox.shrink();
     }
     final points = corners.map((p) => p * d.zoom + d.camera).toList();
@@ -479,7 +479,7 @@ extension _StudyTransforms on StudyCanvasState {
           Positioned.fill(
             child: CustomSingleChildLayout(
               delegate: _FloatingLayout(screenBounds, _topBarsBottom, [
-                ..._selectionObstacles,
+                ..._chromeLayout.selectionObstacles,
                 if (showGrips) ...[
                   Rect.fromCircle(center: grip, radius: hitRadius),
                   if (showCorners)

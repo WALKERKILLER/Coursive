@@ -173,7 +173,7 @@ extension _StudyFileImport on StudyCanvasState {
         }
       }
       if (!mounted || document != d) return;
-      final center = at ?? _world(_viewport.center(Offset.zero));
+      final center = at ?? _world(_view.size.center(Offset.zero));
       var y = center.dy - (at == null ? 120 : 60);
       final failures = <String>[];
       // A library reference produces one batch; copied files produce one each.

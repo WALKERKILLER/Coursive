@@ -84,10 +84,10 @@ extension _StudySnapshotCapture on StudyCanvasState {
         check();
         await precacheImage(MemoryImage(bytes), context);
         check();
-        _snapshotFrames[c.id] = bytes;
+        _captureSession.frames[c.id] = bytes;
       }
       check();
-      _update(() => _snapshotting = true);
+      _update(() => _captureSession.rendering = true);
       final bytes = await _regionImage(region, polygon: polygon);
       check();
       if (bytes.length > 3 * 1024 * 1024) {
@@ -99,8 +99,11 @@ extension _StudySnapshotCapture on StudyCanvasState {
         'sources': sources.map((a) => a.json()).toList(),
       }, query: query);
     } finally {
-      _snapshotFrames.clear();
-      if (mounted) _update(() => _snapshotting = false);
+      if (mounted) {
+        _update(_captureSession.finishRender);
+      } else {
+        _captureSession.finishRender();
+      }
     }
   }
 
@@ -108,11 +111,11 @@ extension _StudySnapshotCapture on StudyCanvasState {
     fit: StackFit.expand,
     children: [
       child,
-      if (_snapshotting && _snapshotFrames[card.id] != null)
+      if (_captureSession.rendering && _captureSession.frames[card.id] != null)
         Positioned.fill(
           child: ColoredBox(
             color: Colors.black,
-            child: Image.memory(_snapshotFrames[card.id]!, fit: BoxFit.contain),
+            child: Image.memory(_captureSession.frames[card.id]!, fit: BoxFit.contain),
           ),
         ),
     ],
@@ -123,7 +126,7 @@ extension _StudySnapshotCapture on StudyCanvasState {
     top: _topBarsBottom + Space.sm,
     child: DragTarget<StudySelectionDrop>(
       key: const ValueKey('study-new-aside-drop'),
-      onWillAcceptWithDetails: (details) => identical(details.data, _snapshotDrag),
+      onWillAcceptWithDetails: (details) => identical(details.data, _captureSession.drag),
       onAcceptWithDetails: (details) => unawaited(_acceptSnapshot(details.data)),
       builder: (_, candidates, _) => Chip(
         avatar: const Icon(Icons.add_comment_outlined),
@@ -137,30 +140,30 @@ extension _StudySnapshotCapture on StudyCanvasState {
     final drop = StudySelectionDrop();
     return Draggable<StudySelectionDrop>(
       data: drop,
-      maxSimultaneousDrags: _selected.busy || _snapshotPreparing ? 0 : 1,
+      maxSimultaneousDrags: _selected.busy || _captureSession.preparing ? 0 : 1,
       onDragStarted: () {
         _update(() {
-          _snapshotPreparing = true;
-          _snapshotDrag = drop;
+          _captureSession.preparing = true;
+          _captureSession.drag = drop;
         });
         drop.snapshot = _prepareSelectionSnapshot();
         // Catch immediately even when the user drops outside the composer.
         drop.snapshot!.then(
           (_) {
             if (mounted) {
-              _update(() => _snapshotPreparing = false);
+              _update(() => _captureSession.preparing = false);
             }
           },
           onError: (Object e) {
             if (mounted) {
-              _update(() => _snapshotPreparing = false);
+              _update(() => _captureSession.preparing = false);
               _toast('$e');
             }
           },
         );
       },
       onDragEnd: (_) {
-        if (mounted) _update(() => _snapshotDrag = null);
+        if (mounted) _update(() => _captureSession.drag = null);
       },
       feedback: GlassSurface(
         radius: Corners.full,
@@ -183,20 +186,20 @@ extension _StudySnapshotCapture on StudyCanvasState {
         key: const ValueKey('study-snapshot-attach'),
         tooltip: l10n.studySnapshotDrag,
         style: _canvasToolFeedback(context),
-        onPressed: _selected.busy || _snapshotPreparing
+        onPressed: _selected.busy || _captureSession.preparing
             ? null
             : () => _selectionJob(() async {
-                _update(() => _snapshotPreparing = true);
+                _update(() => _captureSession.preparing = true);
                 try {
                   await _acceptSnapshot(
                     StudySelectionDrop()
                       ..snapshot = _prepareSelectionSnapshot(),
                   );
                 } finally {
-                  if (mounted) _update(() => _snapshotPreparing = false);
+                  if (mounted) _update(() => _captureSession.preparing = false);
                 }
               }),
-        icon: _snapshotPreparing
+        icon: _captureSession.preparing
             ? const ReadingOrb()
             : const Icon(Icons.add_photo_alternate_outlined, size: 16),
       ),

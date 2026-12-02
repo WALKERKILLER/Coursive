@@ -79,13 +79,13 @@ class _ConversationViewState extends State<_ConversationView> {
   void initState() {
     super.initState();
     if (widget.thread.aside == null)
-      owner._messageScroll[widget.thread.id] = _messages;
+      owner._archive.messageScroll[widget.thread.id] = _messages;
   }
 
   @override
   void dispose() {
-    if (owner._messageScroll[widget.thread.id] == _messages)
-      owner._messageScroll.remove(widget.thread.id);
+    if (owner._archive.messageScroll[widget.thread.id] == _messages)
+      owner._archive.messageScroll.remove(widget.thread.id);
     _focus.dispose();
     _messages.dispose();
     super.dispose();
@@ -283,7 +283,7 @@ class _ConversationViewState extends State<_ConversationView> {
             alignment: AlignmentDirectional.centerEnd,
             child: ConstrainedBox(
               constraints: BoxConstraints(
-                maxWidth: owner._viewport.width < 600 ? 280 : 460,
+                maxWidth: owner._view.size.width < 600 ? 280 : 460,
               ),
               child: _Well(
                 radius: _innerRadius,
@@ -535,7 +535,7 @@ class _ConversationViewState extends State<_ConversationView> {
       onAcceptWithDetails: (v) {
         setState(() => _hover = false);
         if (v.data case final StudySelectionDrop drop) {
-          final state = owner._conversationKeys[widget.thread.id]?.currentState;
+          final state = owner._archive.bodies[widget.thread.id]?.currentState;
           if (state != null)
             unawaited(owner._acceptSnapshot(drop, recipient: state));
         } else {

@@ -108,7 +108,7 @@ extension _StudyConnectionTools on StudyCanvasState {
         cards.length == 2 && cards.values.every((c) => d.editable(c.layer));
     return Positioned.fill(
       child: AnimatedBuilder(
-        animation: _camera,
+        animation: _view.revision,
         builder: (_, __) {
           final curve = _connectionPaths(
             d,
@@ -123,7 +123,7 @@ extension _StudyConnectionTools on StudyCanvasState {
               ?.position;
           if (middle == null) return const SizedBox.shrink();
           final anchor = middle * d.zoom + d.camera;
-          final view = Offset.zero & _viewport;
+          final view = Offset.zero & _view.size;
           if (!curve!.path
               .getBounds()
               .inflate(12 / d.zoom)

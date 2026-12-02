@@ -77,8 +77,8 @@ extension _StudyMarkdownEditing on StudyCanvasState {
       ),
     );
     final selectable =
-        (_palette.tool == StudyTool.select || sectionOffset != null) && !_contacts.pdfPinching && !_snapshotting;
-    final marks = _snapshotting
+        (_palette.tool == StudyTool.select || sectionOffset != null) && !_contacts.pdfPinching && !_captureSession.rendering;
+    final marks = _captureSession.rendering
         ? const <_MarkdownMark>[]
         : _passageMarks.forBlock(document!, card.id, block);
     if (!selectable && marks.isEmpty) return content;
@@ -107,7 +107,7 @@ extension _StudyMarkdownEditing on StudyCanvasState {
             c.sources.any((a) => a.objectId == card.id && p.matches(a)),
       ),
       reveal: _revealCard,
-      evidence: _evidenceFocus,
+      evidence: _citations.focus,
       onPassageMissing: () => _toast(l10n.studyEvidenceStale),
       aside: (p) {
         final anchor = _passageAnchor(card, p);

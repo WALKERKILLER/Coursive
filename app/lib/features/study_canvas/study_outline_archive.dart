@@ -2,7 +2,7 @@ part of 'study_canvas.dart';
 
 extension _ArchivedOutlines on StudyCanvasState {
   Future<void> _readOutline(_CanvasThread thread, Map turn) async {
-    final history = _conversationKeys[thread.id]?.currentState;
+    final history = _archive.bodies[thread.id]?.currentState;
     if (history == null || outlineProposal(turn) == null) return;
     await showDialog<void>(
       context: context,

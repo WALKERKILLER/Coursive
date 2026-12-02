@@ -30,7 +30,7 @@ extension _StudyModules on StudyCanvasState {
       'video_ms': widget.host.player?.position.value.inMilliseconds ?? 0,
       'object_video_ms': {
         for (final id in ids)
-          if (_localVideoTimes.containsKey(id)) id: _localVideoTimes[id],
+          if (_reader.localVideoTimes.containsKey(id)) id: _reader.localVideoTimes[id],
       },
     };
   }
@@ -79,9 +79,9 @@ extension _StudyModules on StudyCanvasState {
             ? data['paper_color'] as int
             : 0xffffffff;
 
-        if (!_hasLocalDock) {
-          _dockSmall = data['pens_small'] == true;
-          _penPlacement = StudyDockPlacement.parse(data['pens'], _penPlacement);
+        if (!_chromeLayout.hasLocalDock) {
+          _chromeLayout.dockSmall = data['pens_small'] == true;
+          _chromeLayout.penPlacement = StudyDockPlacement.parse(data['pens'], _chromeLayout.penPlacement);
         }
 
 
@@ -134,7 +134,7 @@ extension _StudyModules on StudyCanvasState {
         return;
       }
       document!.camera =
-          _viewport.center(Offset.zero) - card.rect.center * document!.zoom;
+          _view.size.center(Offset.zero) - card.rect.center * document!.zoom;
       _cameraChanged();
     }
   }
@@ -341,7 +341,7 @@ class _ConversationBodyState extends State<_ConversationBody> {
         );
         if (initial['snapshot'] is StudySnapshot)
           await attachSnapshot(initial['snapshot'] as StudySnapshot);
-        owner._initialConversations.remove(widget.thread.id);
+        owner._archive.initialData.remove(widget.thread.id);
         if (!mounted) return;
         if (initial['send'] is String) {
           data!['allow_images'] = initial['allow_images'] == true;
@@ -1262,8 +1262,8 @@ class _ConversationBodyState extends State<_ConversationBody> {
       'video_ms': owner.widget.host.player?.position.value.inMilliseconds ?? 0,
       'object_video_ms': {
         for (final id in selected)
-          if (owner._localVideoTimes.containsKey(id))
-            id: owner._localVideoTimes[id],
+          if (owner._reader.localVideoTimes.containsKey(id))
+            id: owner._reader.localVideoTimes[id],
       },
     };
     visuals.clear();

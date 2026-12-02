@@ -14,7 +14,7 @@ const _quickColors = [
 ];
 
 extension _StudyPenPalette on StudyCanvasState {
-  int get _penRotation => switch (_penPlacement.edge) {
+  int get _penRotation => switch (_chromeLayout.penPlacement.edge) {
     StudyDockEdge.left => 1,
     StudyDockEdge.right => 3,
     StudyDockEdge.top => 2,
@@ -66,22 +66,22 @@ extension _StudyPenPalette on StudyCanvasState {
     dragIcon: Icons.draw_outlined,
     label: '笔盒',
     scale: 1.15,
-    surfaceKey: _dockKey,
-    placement: _penPlacement,
-    thickness: _penPlacement.vertical ? 36 : 42,
+    surfaceKey: _chromeLayout.dockKey,
+    placement: _chromeLayout.penPlacement,
+    thickness: _chromeLayout.penPlacement.vertical ? 36 : 42,
     centerHandle: true,
     onChanged: _movePenDock,
     trailing: _action(
-      _dockSmall ? l10n.studyExpandPenBox : l10n.studyCollapsePenBox,
-      _dockSmall ? Icons.draw_outlined : Icons.keyboard_arrow_down,
+      _chromeLayout.dockSmall ? l10n.studyExpandPenBox : l10n.studyCollapsePenBox,
+      _chromeLayout.dockSmall ? Icons.draw_outlined : Icons.keyboard_arrow_down,
       () {
-        _update(() => _dockSmall = !_dockSmall);
+        _update(() => _chromeLayout.dockSmall = !_chromeLayout.dockSmall);
         unawaited(_saveLayout());
       },
       compact: true,
     ),
     children: (vertical) => [
-      if (!_dockSmall) ...[
+      if (!_chromeLayout.dockSmall) ...[
         _action(
           l10n.studyBrushSettings,
           Icons.palette_outlined,
@@ -95,7 +95,7 @@ extension _StudyPenPalette on StudyCanvasState {
             key: i == 0
                 ? const ValueKey('study-tool-pen')
                 : ValueKey('study-pen-$i'),
-            anchor: _penItemKeys.putIfAbsent(i, GlobalKey.new),
+            anchor: _chromeLayout.penItemKeys.putIfAbsent(i, GlobalKey.new),
             selected: i == _palette.presetIndex && _palette.isInk,
             pick: () {
               if (i == _palette.presetIndex && _palette.isInk && !_selected.wholeCardSelected)
@@ -118,7 +118,7 @@ extension _StudyPenPalette on StudyCanvasState {
           vertical: vertical,
           label: '橡皮：再点设置',
           key: const ValueKey('study-tool-eraser'),
-          anchor: _eraserKey,
+          anchor: _chromeLayout.eraserKey,
           selected: _palette.tool == StudyTool.eraser,
           pick: () => _chooseTool(StudyTool.eraser),
           settings: () => _penSettings(eraser: true),
@@ -397,14 +397,14 @@ extension _StudyPenPalette on StudyCanvasState {
 
   Future<void> _penSettings({bool eraser = false}) async {
     final box =
-        (eraser ? _eraserKey : _penItemKeys[_palette.presetIndex])?.currentContext
+        (eraser ? _chromeLayout.eraserKey : _chromeLayout.penItemKeys[_palette.presetIndex])?.currentContext
                 ?.findRenderObject()
             as RenderBox?;
-    final dock = _dockKey.currentContext?.findRenderObject() as RenderBox?;
+    final dock = _chromeLayout.dockKey.currentContext?.findRenderObject() as RenderBox?;
     final target = box ?? dock;
     final rect = target == null
         ? Rect.fromCenter(
-            center: _viewport.center(Offset.zero),
+            center: _view.size.center(Offset.zero),
             width: 40,
             height: 40,
           )
@@ -437,14 +437,14 @@ extension _StudyPenPalette on StudyCanvasState {
                 size.height - 48,
               );
           final x =
-              (_penPlacement.edge == StudyDockEdge.left
+              (_chromeLayout.penPlacement.edge == StudyDockEdge.left
                       ? rect.right + 12
-                      : _penPlacement.edge == StudyDockEdge.right
+                      : _chromeLayout.penPlacement.edge == StudyDockEdge.right
                       ? rect.left - width - 12
                       : rect.center.dx - width / 2)
                   .clamp(12.0, math.max(12.0, size.width - width - 12));
           final y =
-              (_penPlacement.edge == StudyDockEdge.top
+              (_chromeLayout.penPlacement.edge == StudyDockEdge.top
                       ? rect.bottom + 12
                       : rect.top - height - 12)
                   .clamp(

@@ -122,9 +122,9 @@ extension _StudyInteraction on StudyCanvasState {
     if (r.width * d.zoom < 5 || r.height * d.zoom < 5) return;
     _selected.groupTransform = false;
     _setRegionSelection(r, polygon);
-    _quickAsk = false;
-    _quickError = null;
-    _quickImages = _hasSelectedImage;
+    _composer.open = false;
+    _composer.error = null;
+    _composer.allowImages = _hasSelectedImage;
     if (_selected.captureLasso) unawaited(_captureRegionCard());
   }
 
@@ -165,7 +165,7 @@ extension _StudyInteraction on StudyCanvasState {
   // intersects only part of a stroke or document.
   void _setSelectionCrop(Rect region, List<Offset> polygon) {
     _selected.setCrop(region, polygon);
-    _quickSnapshot = null;
+    _composer.snapshot = null;
     _cursor.value++;
   }
 
@@ -355,7 +355,7 @@ extension _StudyInteraction on StudyCanvasState {
 
   void _clearSelection() => _update(() {
     _selected.clear();
-    _quickAsk = false;
+    _composer.open = false;
     _cursor.value++;
   });
 
@@ -439,35 +439,35 @@ extension _StudyInteraction on StudyCanvasState {
         ..region = _selected.region;
     }
     _selected.cardIds.remove(id);
-    _quickSnapshot = null;
+    _composer.snapshot = null;
   });
 
   void _bindCard(String id) => _update(() {
     _selected.cardIds.add(id);
-    _quickSnapshot = null;
+    _composer.snapshot = null;
   });
 
   Future<void> _setQuickVision(bool on) async {
     _update(() {
-      _quickImages = on;
-      _quickError = null;
+      _composer.allowImages = on;
+      _composer.error = null;
     });
-    if (on && _quickSnapshot == null) await _previewQuickVision();
+    if (on && _composer.snapshot == null) await _previewQuickVision();
   }
 
   /// Takes the screenshot 「看图」 will send, so the learner sees it first.
   Future<void> _previewQuickVision() async {
-    if (_quickCapturing) return;
-    _update(() => _quickCapturing = true);
+    if (_composer.capturing) return;
+    _update(() => _composer.capturing = true);
     try {
       final shot = await _prepareSelectionSnapshot();
-      if (mounted && _quickImages) _update(() => _quickSnapshot = shot);
+      if (mounted && _composer.allowImages) _update(() => _composer.snapshot = shot);
     } catch (e) {
-      if (mounted && _quickImages) {
-        _update(() => _quickError = l10n.studyQuickSendFailed('$e'));
+      if (mounted && _composer.allowImages) {
+        _update(() => _composer.error = l10n.studyQuickSendFailed('$e'));
       }
     } finally {
-      if (mounted) _update(() => _quickCapturing = false);
+      if (mounted) _update(() => _composer.capturing = false);
     }
   }
 
@@ -475,19 +475,19 @@ extension _StudyInteraction on StudyCanvasState {
       _selected.ready || ((_palette.tool == StudyTool.select || _palette.tool == StudyTool.region) && _selected.wholeCardSelected);
 
   void _measureSelectionControls() {
-    if (_selectionMeasurePending || !_showSelectionControls) return;
-    _selectionMeasurePending = true;
+    if (_chromeLayout.selectionMeasurePending || !_showSelectionControls) return;
+    _chromeLayout.selectionMeasurePending = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _selectionMeasurePending = false;
+      _chromeLayout.selectionMeasurePending = false;
       if (!mounted || !_showSelectionControls) return;
       final surface =
           _inputSurface.currentContext?.findRenderObject() as RenderBox?;
       if (surface == null || !surface.hasSize) return;
       final obstacles = <Rect>[];
       for (final key in [
-        _dockKey,
-        _zoomKey,
-        _shelfKey,
+        _chromeLayout.dockKey,
+        _chromeLayout.zoomKey,
+        _drawer.key,
       ]) {
         final box = key.currentContext?.findRenderObject() as RenderBox?;
         if (box != null && box.hasSize && box.attached) {
@@ -496,8 +496,8 @@ extension _StudyInteraction on StudyCanvasState {
           );
         }
       }
-      if (!listEquals(obstacles, _selectionObstacles)) {
-        _update(() => _selectionObstacles = obstacles);
+      if (!listEquals(obstacles, _chromeLayout.selectionObstacles)) {
+        _update(() => _chromeLayout.selectionObstacles = obstacles);
       }
     });
   }
@@ -520,8 +520,8 @@ extension _StudyInteraction on StudyCanvasState {
     final viewport = Rect.fromLTRB(
       12,
       _topBarsBottom + 12,
-      math.max(12, _viewport.width - 12),
-      math.max(_topBarsBottom + 12, _viewport.height - 12),
+      math.max(12, _view.size.width - 12),
+      math.max(_topBarsBottom + 12, _view.size.height - 12),
     );
     final size = Size(
       math.min(
@@ -536,7 +536,7 @@ extension _StudyInteraction on StudyCanvasState {
         r.bottomRight * d.zoom + d.camera,
       ),
       viewport,
-      _selectionObstacles,
+      _chromeLayout.selectionObstacles,
       size,
     );
     return position == null ? null : position & size;
@@ -550,7 +550,7 @@ extension _StudyInteraction on StudyCanvasState {
       return const SizedBox.shrink();
     final r = _selectionMenuAnchor!;
     return AnimatedBuilder(
-      animation: _camera,
+      animation: _view.revision,
       builder: (context, _) {
         final d = document!;
         final anchor = Rect.fromPoints(
@@ -558,8 +558,8 @@ extension _StudyInteraction on StudyCanvasState {
           r.bottomRight * d.zoom + d.camera,
         );
         final child = _Appear(
-          key: _selectionMenuKey,
-          child: _quickAsk ? _quickComposer(context) : _selectionBar(),
+          key: _chromeLayout.selectionMenuKey,
+          child: _composer.open ? _quickComposer(context) : _selectionBar(),
         );
         // No room beside the selection: the bar waits below the canvas.
         if (docked) return Center(child: child);
@@ -568,7 +568,7 @@ extension _StudyInteraction on StudyCanvasState {
             delegate: _FloatingLayout(
               anchor,
               _topBarsBottom,
-              _selectionObstacles,
+              _chromeLayout.selectionObstacles,
             ),
             child: child,
           ),
@@ -686,7 +686,7 @@ extension _StudyInteraction on StudyCanvasState {
       height: _actionSize,
       width: math.min(
         _actionBarWidth(actions.length, firstActionWidth),
-        math.max(0, _viewport.width - 24),
+        math.max(0, _view.size.width - 24),
       ),
       child: Stack(
         alignment: Alignment.center,
@@ -749,7 +749,7 @@ extension _StudyInteraction on StudyCanvasState {
           );
     return SizedBox(
       key: const ValueKey('study-quick-composer'),
-      width: math.min(380.0, _viewport.width - 24),
+      width: math.min(380.0, _view.size.width - 24),
       child: GlassSurface(
         radius: Corners.lg,
         depth: GlassDepth.float,
@@ -764,7 +764,7 @@ extension _StudyInteraction on StudyCanvasState {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             ConstrainedBox(
-              constraints: BoxConstraints(maxHeight: math.min(160, _viewport.height / 4)),
+              constraints: BoxConstraints(maxHeight: math.min(160, _view.size.height / 4)),
               child: SingleChildScrollView(
                 child: Wrap(
                   spacing: Space.xs,
@@ -774,7 +774,7 @@ extension _StudyInteraction on StudyCanvasState {
                     for (final b in bound)
                       _BoundChip(
                         bound: b,
-                        onRemove: _quickSending ? null : () => _unbind(b.id),
+                        onRemove: _composer.sending ? null : () => _unbind(b.id),
                       ),
                     if (more.isNotEmpty)
                       MenuAnchor(
@@ -798,7 +798,7 @@ extension _StudyInteraction on StudyCanvasState {
                           tooltip: l10n.studyBindMore,
                           style: _canvasToolFeedback(context),
                           visualDensity: VisualDensity.compact,
-                          onPressed: _quickSending
+                          onPressed: _composer.sending
                               ? null
                               : () => menu.isOpen ? menu.close() : menu.open(),
                           icon: const Icon(Icons.add_rounded, size: 18),
@@ -818,14 +818,14 @@ extension _StudyInteraction on StudyCanvasState {
                       if (e is KeyDownEvent &&
                           e.logicalKey == LogicalKeyboardKey.escape) {
                         // The draft stays for the next 「问 AI」.
-                        _update(() => _quickAsk = false);
+                        _update(() => _composer.open = false);
                         return KeyEventResult.handled;
                       }
                       return KeyEventResult.ignored;
                     },
                     child: TextField(
                       key: const ValueKey('study-quick-question'),
-                      controller: _quickInput,
+                      controller: _composer.input,
                       autofocus: true,
                       maxLength: 4000,
                       style: tt.bodyLarge,
@@ -847,8 +847,8 @@ extension _StudyInteraction on StudyCanvasState {
                 ),
                 IconButton.filled(
                   tooltip: '发送问题',
-                  onPressed: _quickSending ? null : _sendQuickQuestion,
-                  icon: _quickSending
+                  onPressed: _composer.sending ? null : _sendQuickQuestion,
+                  icon: _composer.sending
                       ? SizedBox.square(
                           dimension: 18,
                           child: Icon(
@@ -864,27 +864,27 @@ extension _StudyInteraction on StudyCanvasState {
               children: [
                 FilterChip(
                   avatar: Icon(
-                    _quickImages
+                    _composer.allowImages
                         ? Icons.visibility_outlined
                         : Icons.visibility_off_outlined,
                     size: 16,
                   ),
                   label: Text(l10n.studyAllowImages),
                   tooltip: l10n.studyAllowImagesHint,
-                  selected: _quickImages,
+                  selected: _composer.allowImages,
                   showCheckmark: false,
                   visualDensity: VisualDensity.compact,
-                  onSelected: _quickSending
+                  onSelected: _composer.sending
                       ? null
                       : (v) => unawaited(_setQuickVision(v)),
                 ),
                 const SizedBox(width: Space.sm),
-                if (_quickImages && (_quickCapturing || _quickSnapshot != null))
+                if (_composer.allowImages && (_composer.capturing || _composer.snapshot != null))
                   // The exact pixels that will be sent, lit while taken.
                   ReadingGlow(
-                    active: _quickCapturing,
+                    active: _composer.capturing,
                     radius: Corners.xs,
-                    child: _quickSnapshot == null
+                    child: _composer.snapshot == null
                         ? SizedBox(
                             width: 48,
                             height: 36,
@@ -903,7 +903,7 @@ extension _StudyInteraction on StudyCanvasState {
                                 borderRadius: BorderRadius.circular(Corners.xs),
                               ),
                               child: Image.memory(
-                                _quickSnapshot!.bytes,
+                                _composer.snapshot!.bytes,
                                 key: const ValueKey('study-quick-shot'),
                                 height: 36,
                                 fit: BoxFit.contain,
@@ -924,7 +924,7 @@ extension _StudyInteraction on StudyCanvasState {
                 PopupMenuButton<_QuickStudyAction>(
                   key: const ValueKey('study-quick-create'),
                   style: _actionBarButtonStyle(context),
-                  enabled: !_quickSending,
+                  enabled: !_composer.sending,
                   onSelected: (action) => _sendQuickQuestion(action: action),
                   itemBuilder: (_) => [
                     PopupMenuItem(
@@ -949,7 +949,7 @@ extension _StudyInteraction on StudyCanvasState {
                 ),
               ],
             ),
-            if (unreadable && !_quickImages)
+            if (unreadable && !_composer.allowImages)
               Padding(
                 padding: const EdgeInsets.only(top: Space.xs),
                 child: Text(
@@ -958,11 +958,11 @@ extension _StudyInteraction on StudyCanvasState {
                   style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
                 ),
               ),
-            if (_quickError != null)
+            if (_composer.error != null)
               Padding(
                 padding: const EdgeInsets.only(top: Space.xs),
                 child: Text(
-                  _quickError!,
+                  _composer.error!,
                   key: const ValueKey('study-quick-error'),
                   style: tt.bodySmall?.copyWith(color: cs.error),
                 ),
@@ -1251,10 +1251,10 @@ class _InteractionFeedback extends CustomPainter {
         canvas.drawPath(path, Paint()..color = state.chrome.accentWash);
       dash(path);
     } else {
-      final r = s._selected.marquee ?? (s._selected.ready ? null : s._sourceHighlight);
+      final r = s._selected.marquee ?? (s._selected.ready ? null : s._citations.highlight);
       if (r != null) dash(Path()..addRect(Rect.fromPoints(screen(r.topLeft), screen(r.bottomRight))));
     }
-    if (s._selected.groupSelected && !s._selected.groupTransform && !s._quickAsk && !s._snapshotting) {
+    if (s._selected.groupSelected && !s._selected.groupTransform && !s._composer.open && !s._captureSession.rendering) {
       final points = s._selected.polygon.isEmpty
           ? s._rectCorners(s._selected.bounds!) : s._selected.polygon;
       final session = s._grip.session;

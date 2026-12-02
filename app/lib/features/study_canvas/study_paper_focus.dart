@@ -26,7 +26,7 @@ extension _StudyPaperFocus on StudyCanvasState {
       read: (number) async => (await read(number))['text'] as String? ?? '',
       navigation: (query, first) async {
         if (native) {
-          final state = _pdfBodies[card.id]?.currentState;
+          final state = _reader.pdfBodies[card.id]?.currentState;
           if (state == null) throw FormatException(l10n.pdfDockChanged);
           return (await state._opening).navigation(query, first);
         }
@@ -53,7 +53,7 @@ extension _StudyPaperFocus on StudyCanvasState {
       jump: (number) async {
         if (!active() || !paged) return;
         if (native) {
-          final dock = _pdfBodies[card.id]?.currentState?._reader.currentState;
+          final dock = _reader.pdfBodies[card.id]?.currentState?._reader.currentState;
           if (dock == null || !dock.jumpToPage(number))
             throw FormatException(l10n.pdfDockChanged);
         } else {

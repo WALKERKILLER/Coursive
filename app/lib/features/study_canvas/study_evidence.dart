@@ -259,10 +259,10 @@ extension _StudyEvidence on StudyCanvasState {
 
   /// Hover and keyboard focus show the cited material; nothing moves.
   void _previewEvidence(Map? evidence) {
-    if (identical(_evidenceFocus.value, evidence)) return;
-    _evidenceLanding.reset();
-    _evidenceFocus.value = evidence;
-    if (evidence != null) _evidenceSweep.forward(from: 0);
+    if (identical(_citations.focus.value, evidence)) return;
+    _citations.landing.reset();
+    _citations.focus.value = evidence;
+    if (evidence != null) _citations.sweep.forward(from: 0);
   }
 
   /// Validates, remembers the current view and carries it to [evidence].
@@ -315,10 +315,10 @@ extension _StudyEvidence on StudyCanvasState {
     final mark = _ViewMark(
       camera: d.camera,
       zoom: d.zoom,
-      archiveOpen: _archiveOpen,
+      archiveOpen: _archive.open,
       selection: {..._selected.cardIds},
-      thread: _archiveThread,
-      scroll: switch (_messageScroll[_archiveThread]) {
+      thread: _archive.current,
+      scroll: switch (_archive.messageScroll[_archive.current]) {
         final c? when c.hasClients => c.offset,
         _ => null,
       },
@@ -368,22 +368,22 @@ extension _StudyEvidence on StudyCanvasState {
         unawaited(widget.ctl.showFrameAt(a.timeStartMs));
       } else {
         _reader.showFrame(card.id);
-        final local = _localVideoKeys[card.id]?.currentState;
+        final local = _reader.localVideoKeys[card.id]?.currentState;
         mark.videoBefore =
             local?.positionMs ??
-            _localVideoTimes[card.id] ??
+            _reader.localVideoTimes[card.id] ??
             0;
-        _localVideoTimes[card.id] = a.timeStartMs;
+        _reader.localVideoTimes[card.id] = a.timeStartMs;
       }
     }
-    _bookmarks.add(mark);
-    if (_bookmarks.length > 10) _bookmarks.removeAt(0);
+    _citations.bookmarks.add(mark);
+    if (_citations.bookmarks.length > 10) _citations.bookmarks.removeAt(0);
     // Keys go back to the canvas so Esc and Alt+← return from here.
     FocusManager.instance.primaryFocus?.unfocus(
       disposition: UnfocusDisposition.previouslyFocusedChild,
     );
     _update(() {
-      _archiveOpen = false;
+      _archive.open = false;
       if (markdownPassage) _palette.tool = StudyTool.select;
       _selected.cardIds.clear();
       _selected.region = null;
@@ -391,9 +391,9 @@ extension _StudyEvidence on StudyCanvasState {
     });
     _scene.value++;
     _flyToEvidence(view);
-    _evidenceFocus.value = evidence;
-    _evidenceSweep.forward(from: 0);
-    _evidenceLanding.forward(from: 0);
+    _citations.focus.value = evidence;
+    _citations.sweep.forward(from: 0);
+    _citations.landing.forward(from: 0);
   }
 
   /// The part of the window that shows the canvas, without the sidebar,
@@ -402,8 +402,8 @@ extension _StudyEvidence on StudyCanvasState {
     return Rect.fromLTRB(
       Space.lg,
       _topBarsBottom + Space.xxxl,
-      _viewport.width - Space.lg,
-      _viewport.height - Space.huge,
+      _view.size.width - Space.lg,
+      _view.size.height - Space.huge,
     );
   }
 
@@ -437,8 +437,8 @@ extension _StudyEvidence on StudyCanvasState {
   /// (https://www.zotero.org/support/kb/keyboard_shortcuts).
   bool _goBack() {
     final d = document;
-    if (d == null || _bookmarks.isEmpty) return false;
-    final mark = _bookmarks.removeLast();
+    if (d == null || _citations.bookmarks.isEmpty) return false;
+    final mark = _citations.bookmarks.removeLast();
     final card = d.cards.where((c) => c.id == mark.card).firstOrNull;
     final page = mark.page;
     // Only a page the learner has not turned since is turned back.
@@ -459,27 +459,27 @@ extension _StudyEvidence on StudyCanvasState {
           unawaited(widget.ctl.showFrameAt(mark.videoBefore));
         }
       } else {
-        final local = _localVideoKeys[video.id]?.currentState;
+        final local = _reader.localVideoKeys[video.id]?.currentState;
         final at =
             local?.positionMs ??
-            _localVideoTimes[video.id] ??
+            _reader.localVideoTimes[video.id] ??
             mark.videoAt;
         if (local?.isPlaying != true &&
             (at - mark.videoAt).abs() <= 1500) {
-          _localVideoTimes[video.id] = mark.videoBefore;
+          _reader.localVideoTimes[video.id] = mark.videoBefore;
           _reader.showFrame(video.id);
         }
       }
     }
-    _evidenceLanding.reset();
-    _evidenceFocus.value = null;
+    _citations.landing.reset();
+    _citations.focus.value = null;
     _update(() {
-      _archiveOpen = mark.archiveOpen;
+      _archive.open = mark.archiveOpen;
       _selected.cardIds
         ..clear()
         ..addAll(mark.selection.where((id) => d.cards.any((c) => c.id == id)));
       if (_threads.any((t) => t.id == mark.thread)) {
-        _archiveThread = mark.thread;
+        _archive.current = mark.thread;
       }
       final r = mark.region;
       if (r != null) {
@@ -505,7 +505,7 @@ extension _StudyEvidence on StudyCanvasState {
     // The messages scroll back to the answer the citation was in.
     if (mark.scroll case final offset?) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        final c = _messageScroll[mark.thread];
+        final c = _archive.messageScroll[mark.thread];
         if (c != null && c.hasClients) {
           c.jumpTo(offset.clamp(0, c.position.maxScrollExtent));
         }
@@ -554,8 +554,8 @@ class _CitationMarkState extends State<_CitationMark> {
     open ? _portal.show() : _portal.hide();
     if (open) {
       owner._previewEvidence(widget.evidence);
-    } else if (owner._evidenceFocus.value == widget.evidence &&
-        !owner._evidenceLanding.isAnimating) {
+    } else if (owner._citations.focus.value == widget.evidence &&
+        !owner._citations.landing.isAnimating) {
       owner._previewEvidence(null);
     }
     setState(() {});
@@ -584,9 +584,9 @@ class _CitationMarkState extends State<_CitationMark> {
 
   @override
   void dispose() {
-    if (owner._evidenceFocus.value == widget.evidence &&
-        !owner._evidenceLanding.isAnimating) {
-      owner._evidenceFocus.value = null;
+    if (owner._citations.focus.value == widget.evidence &&
+        !owner._citations.landing.isAnimating) {
+      owner._citations.focus.value = null;
     }
     super.dispose();
   }
@@ -932,22 +932,22 @@ class _EvidencePainter extends CustomPainter {
   _EvidencePainter(this.s)
     : super(
         repaint: Listenable.merge([
-          s._camera,
+          s._view.revision,
           s._scene,
-          s._evidenceFocus,
-          s._evidenceSweep,
-          s._evidenceLanding,
+          s._citations.focus,
+          s._citations.sweep,
+          s._citations.landing,
         ]),
       );
   final StudyCanvasState s;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final evidence = s._evidenceFocus.value, d = s.document;
+    final evidence = s._citations.focus.value, d = s.document;
     if (evidence == null || d == null) return;
     final view = s._evidenceView(evidence);
     if (view.problem != null || view.bounds == null) return;
-    final landing = s._evidenceLanding;
+    final landing = s._citations.landing;
     // A followed citation stays lit while the eye settles, then fades.
     final fade = landing.value == 0
         ? 1.0
@@ -956,7 +956,7 @@ class _EvidencePainter extends CustomPainter {
                 ((landing.value - .65) / .35).clamp(0, 1),
               );
     if (fade <= 0) return;
-    final sweep = Motion.emphasizedDecelerate.transform(s._evidenceSweep.value);
+    final sweep = Motion.emphasizedDecelerate.transform(s._citations.sweep.value);
     final accent = s.chrome.accent;
     Rect screen(Rect r) => Rect.fromPoints(
       r.topLeft * d.zoom + d.camera,

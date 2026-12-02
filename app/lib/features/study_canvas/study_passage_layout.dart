@@ -90,7 +90,7 @@ extension _PassageLayout on StudyCanvasState {
         card.collapsed ||
         card.expandedH > 0 ||
         _reader.aside == card.id ||
-        _snapshotting ||
+        _captureSession.rendering ||
         _grip.session != null) {
       return;
     }

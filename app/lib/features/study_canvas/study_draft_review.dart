@@ -133,13 +133,13 @@ extension _DraftReview on StudyCanvasState {
   Widget _ghosts(StudyDocument d) => GhostDraftOverlay(
     drafts: _draftReview.drafts,
     document: d,
-    camera: _camera,
+    camera: _view.revision,
     review: _reviewGhost,
     history: _showDraftHistory,
     hasHistory: _draftReview.commits.isNotEmpty,
     evidence: _followEvidence,
     focus: (r) =>
-        _flyTo(_viewport.center(Offset.zero) - r.center * d.zoom, d.zoom),
+        _flyTo(_view.size.center(Offset.zero) - r.center * d.zoom, d.zoom),
     hoverEvidence: (ev, on) => _canvasTraces.update({
       'run_id': 'ghost-preview',
       'author': ev['label'],

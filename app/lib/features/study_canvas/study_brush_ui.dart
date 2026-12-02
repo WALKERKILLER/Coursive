@@ -186,8 +186,8 @@ extension _StudyBrushUI on StudyCanvasState {
       _selected.detail.objectId = null;
       _selected.detail.region = null;
       _selected.bounds = _boundsOfSelection();
-      _quickAsk = false;
-      _quickSnapshot = null;
+      _composer.open = false;
+      _composer.snapshot = null;
     }
     _selected.ready = false;
     _cursor.value++;
@@ -223,12 +223,12 @@ extension _StudyBrushUI on StudyCanvasState {
       context: context,
       barrierColor: Colors.black.withValues(alpha: .08),
       builder: (context) => Dialog(
-        alignment: _penPlacement.alignment,
+        alignment: _chromeLayout.penPlacement.alignment,
         insetPadding: EdgeInsets.only(
-          left: _penPlacement.edge == StudyDockEdge.left ? 76 : 12,
-          right: _penPlacement.edge == StudyDockEdge.right ? 76 : 12,
-          top: _penPlacement.edge == StudyDockEdge.top ? 76 : 24,
-          bottom: _penPlacement.edge == StudyDockEdge.bottom ? 76 : 24,
+          left: _chromeLayout.penPlacement.edge == StudyDockEdge.left ? 76 : 12,
+          right: _chromeLayout.penPlacement.edge == StudyDockEdge.right ? 76 : 12,
+          top: _chromeLayout.penPlacement.edge == StudyDockEdge.top ? 76 : 24,
+          bottom: _chromeLayout.penPlacement.edge == StudyDockEdge.bottom ? 76 : 24,
         ),
         child: SizedBox(
           width: math.min(400, MediaQuery.sizeOf(context).width - 100),

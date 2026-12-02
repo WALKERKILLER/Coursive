@@ -74,7 +74,7 @@ extension _StudyGroupFrame on StudyCanvasState {
                   ),
                 ),
                 Row(
-                  key: _cardHeaderActions.putIfAbsent(frame.id, GlobalKey.new),
+                  key: _reader.cardHeaderActions.putIfAbsent(frame.id, GlobalKey.new),
                   children: [
                     IconButton(
                       tooltip: l10n.studyOpenMaterial,

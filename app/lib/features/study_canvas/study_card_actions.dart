@@ -54,7 +54,7 @@ extension _StudyCardActions on StudyCanvasState {
   }
 
   Widget _cardSelectionBar(StudyCard card) => KeyedSubtree(
-    key: _cardActionsKey,
+    key: _chromeLayout.cardActionsKey,
     child: _selectionBar(directCard: card),
   );
 

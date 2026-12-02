@@ -1,6 +1,16 @@
 part of 'study_canvas.dart';
 
 class _StudyReaderPosition {
+  final pdfBodies = <String, GlobalKey<_CanvasPdfState>>{};
+  final cardHeaderActions = <String, GlobalKey>{};
+  final localVideoKeys = <String, GlobalKey<StudyCanvasVideoState>>{};
+  final localVideoTimes = <String, int>{};
+  bool onPdf(Offset global) => pdfBodies.values.any((key) {
+    final box = key.currentContext?.findRenderObject() as RenderBox?;
+    return box != null &&
+        box.hasSize &&
+        box.size.contains(box.globalToLocal(global));
+  });
   String? current, previous, aside, localVideo;
   int? playbackTicket;
   ({String id, int ticket})? stillFrame;
@@ -126,7 +136,7 @@ extension _StudyMaterialReader on StudyCanvasState {
     });
     await WidgetsBinding.instance.endOfFrame;
     if (mounted && focus.current(ticket) && _reader.localVideo == c.id) {
-      await _localVideoKeys[c.id]?.currentState?.play(ticket: ticket, at: at);
+      await _reader.localVideoKeys[c.id]?.currentState?.play(ticket: ticket, at: at);
     }
   }
 
@@ -153,7 +163,7 @@ extension _StudyMaterialReader on StudyCanvasState {
                         errorBuilder: (_, _, _) => const SizedBox.shrink(),
                       ),
                 durationMs: info?.duration ?? 0,
-                positionMs: _localVideoTimes[c.id] ?? info?.position ?? 0,
+                positionMs: _reader.localVideoTimes[c.id] ?? info?.position ?? 0,
                 onPlay: () => _openVideoCard(d, c, expand: false),
                 onExpand: () => _openVideoCard(d, c, expand: true),
                 onSeek: (ms) => _openVideoCard(d, c, expand: false, at: ms),
@@ -169,7 +179,7 @@ extension _StudyMaterialReader on StudyCanvasState {
         StudyCanvasVideo(
           api: widget.api,
           title: _cardHeader(c),
-          key: _localVideoKeys.putIfAbsent(
+          key: _reader.localVideoKeys.putIfAbsent(
             c.id,
             () => GlobalKey<StudyCanvasVideoState>(),
           ),
@@ -184,9 +194,9 @@ extension _StudyMaterialReader on StudyCanvasState {
           },
           posterUrl: c.source.isNotEmpty ? widget.api.fileUrl(c.source) : null,
           preview: true,
-          initialMs: _localVideoTimes[c.id] ?? 0,
+          initialMs: _reader.localVideoTimes[c.id] ?? 0,
           takeFrameRequest: () => _reader.takeFrame(c.id),
-          onPosition: (ms) => _localVideoTimes[c.id] = ms,
+          onPosition: (ms) => _reader.localVideoTimes[c.id] = ms,
         ),
       ),
     );
@@ -218,20 +228,20 @@ extension _StudyMaterialReader on StudyCanvasState {
       },
     ),
     'pdfdoc' when _inlinePDF && !c.collapsed => _CanvasPdf(
-      key: _pdfBodies.putIfAbsent(c.id, () => GlobalKey<_CanvasPdfState>()),
+      key: _reader.pdfBodies.putIfAbsent(c.id, () => GlobalKey<_CanvasPdfState>()),
       owner: this,
       card: c,
     ),
     'pdfdoc' when _inlinePDF => const SizedBox.shrink(),
     'pdfdoc' => _PDFBody(owner: this, card: c),
     'conversation' when c.passageAside => _ConversationBody(
-      key: _conversationKeys.putIfAbsent(
+      key: _archive.bodies.putIfAbsent(
         c.id,
         () => GlobalKey<_ConversationBodyState>(),
       ),
       owner: this,
       thread: _CanvasThread.fromCard(c),
-      initial: _initialConversations[c.id],
+      initial: _archive.initialData[c.id],
     ),
     'text' when c.passageNote => SingleChildScrollView(
       primary: false,
@@ -247,7 +257,7 @@ extension _StudyMaterialReader on StudyCanvasState {
     ),
     'lecture' => _snapshotVideo(c, _videoInput(widget.video)),
     'pdf' when _pdfPageCard(c) => _CanvasPdf(
-      key: _pdfBodies.putIfAbsent(c.id, () => GlobalKey<_CanvasPdfState>()),
+      key: _reader.pdfBodies.putIfAbsent(c.id, () => GlobalKey<_CanvasPdfState>()),
       owner: this,
       card: c,
       root: document!.cards.firstWhere((p) => p.id == c.pdfColumn),
@@ -333,7 +343,7 @@ extension _StudyMaterialReader on StudyCanvasState {
           'lecture') {
         unawaited(widget.host.player?.pause());
       } else {
-        unawaited(_localVideoKeys[current]?.currentState?.pause());
+        unawaited(_reader.localVideoKeys[current]?.currentState?.pause());
       }
     }
     _update(() {
@@ -378,13 +388,13 @@ extension _StudyMaterialReader on StudyCanvasState {
             aside.passageAside &&
             aside.sources.any((s) => s.objectId == card.id)
         ? _ConversationBody(
-            key: _conversationKeys.putIfAbsent(
+            key: _archive.bodies.putIfAbsent(
               aside.id,
               () => GlobalKey<_ConversationBodyState>(),
             ),
             owner: this,
             thread: _CanvasThread.fromCard(aside),
-            initial: _initialConversations[aside.id],
+            initial: _archive.initialData[aside.id],
           )
         : null;
     void closeAside() => _update(() => _reader.aside = null);
@@ -450,7 +460,7 @@ extension _StudyMaterialReader on StudyCanvasState {
         _focusImage(card),
       StudyCardFamily.paper when card.type == 'pdfdoc' && _inlinePDF =>
         _CanvasPdf(
-          key: _pdfBodies.putIfAbsent(
+          key: _reader.pdfBodies.putIfAbsent(
             card.id,
             () => GlobalKey<_CanvasPdfState>(),
           ),
@@ -567,8 +577,8 @@ extension _StudyMaterialReader on StudyCanvasState {
     final request = Object();
     final ms = source.type == 'lecture'
         ? widget.ctl.position.value.inMilliseconds
-        : _localVideoKeys[source.id]?.currentState?.positionMs ??
-              _localVideoTimes[source.id] ??
+        : _reader.localVideoKeys[source.id]?.currentState?.positionMs ??
+              _reader.localVideoTimes[source.id] ??
               0;
     final stamp = (source.path, source.originalPath, source.sourceLectureId);
     _update(() => _reader.frameRequest = request);
@@ -817,7 +827,7 @@ extension _StudyMaterialReader on StudyCanvasState {
           await player.playFrom(at, ticket: ticket);
         }
       } else {
-        await _localVideoKeys[card.id]?.currentState?.play(
+        await _reader.localVideoKeys[card.id]?.currentState?.play(
           ticket: ticket,
           at: at,
         );

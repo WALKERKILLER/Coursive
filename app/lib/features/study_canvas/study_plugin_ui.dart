@@ -72,7 +72,7 @@ extension _StudyPlugins on StudyCanvasState {
   /// batch is checked against, the centre of the view in canvas units and the
   /// plugin's own objects. Nothing of another plugin is passed.
   Map<String, dynamic> _pluginContext(String pluginId) {
-    final d = document!, centre = _world(_viewport.center(Offset.zero));
+    final d = document!, centre = _world(_view.size.center(Offset.zero));
     return {
       if (widget.standalone) 'canvas_id': widget.host.id else 'lecture_id': widget.ctl.lectureId,
       'canvas_revision': d.pluginRevision,
@@ -135,7 +135,7 @@ extension _StudyPlugins on StudyCanvasState {
                         onTap: () {
                           Navigator.pop(sheet);
                           _flyTo(
-                            _viewport.center(Offset.zero) -
+                            _view.size.center(Offset.zero) -
                                 o.rect.center * d.zoom,
                             d.zoom,
                           );

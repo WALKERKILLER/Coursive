@@ -172,8 +172,8 @@ extension _StudyToolbars on StudyCanvasState {
   }) =>
       _action(label, icon, action, key: key, selected: selected, compact: true);
 
-  bool get _showZoomControls => _viewport.width >= 600;
-  double get _topBarsBottom => StudyCanvasTopBar.bottomFor(_viewport.width);
+  bool get _showZoomControls => _view.size.width >= 600;
+  double get _topBarsBottom => StudyCanvasTopBar.bottomFor(_view.size.width);
 
   Widget _assistantCapsule() => Selector<AssistantController?, String?>(
     selector: (_, assistant) => assistant?.botName,
@@ -259,7 +259,7 @@ extension _StudyToolbars on StudyCanvasState {
         Icons.inventory_2_outlined,
         () => _toggleShelf(),
         key: const ValueKey('study-open-shelf'),
-        selected: _shelfTab != null,
+        selected: _drawer.tab != null,
       ),
   ];
 
@@ -536,7 +536,7 @@ extension _StudyToolbars on StudyCanvasState {
     final card = document!.cards.where((c) => c.id == selected).firstOrNull;
     if (card == null) return;
     document!.camera =
-        _viewport.center(Offset.zero) - card.rect.center * document!.zoom;
+        _view.size.center(Offset.zero) - card.rect.center * document!.zoom;
     _cameraChanged();
   }
 }

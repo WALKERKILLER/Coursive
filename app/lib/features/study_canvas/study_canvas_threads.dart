@@ -34,7 +34,7 @@ extension _CanvasThreads on StudyCanvasState {
     final known = legacy.map((thread) => thread.conversationId).toSet();
     return [
       ...legacy,
-      ..._sidebarThreads.values.where((t) => !known.contains(t.conversationId)),
+      ..._archive.threads.values.where((t) => !known.contains(t.conversationId)),
     ];
   }
 
@@ -47,7 +47,7 @@ extension _CanvasThreads on StudyCanvasState {
       if (!mounted || ids.isEmpty) return;
       _update(() {
         for (final id in ids.whereType<String>()) {
-          _sidebarThreads.putIfAbsent(id, () => _sidebarThread(id));
+          _archive.threads.putIfAbsent(id, () => _sidebarThread(id));
         }
       });
     } on Exception {
@@ -56,16 +56,16 @@ extension _CanvasThreads on StudyCanvasState {
   }
 
   Widget _conversationArchive() {
-    if (_archiveThread == null) return const SizedBox.shrink();
-    final thread = _threads.where((t) => t.id == _archiveThread).firstOrNull;
+    if (_archive.current == null) return const SizedBox.shrink();
+    final thread = _threads.where((t) => t.id == _archive.current).firstOrNull;
     if (thread == null) return const SizedBox.shrink();
     return Positioned.fill(
       child: Offstage(
-        offstage: !_archiveOpen,
+        offstage: !_archive.open,
         child: TickerMode(
-          enabled: _archiveOpen,
+          enabled: _archive.open,
           child: _ConversationBody(
-            key: _conversationKeys.putIfAbsent(
+            key: _archive.bodies.putIfAbsent(
               thread.id,
               () => GlobalKey<_ConversationBodyState>(),
             ),
@@ -77,10 +77,7 @@ extension _CanvasThreads on StudyCanvasState {
     );
   }
 
-  void _closeArchive() => _update(() {
-    _archiveOpen = false;
-    _archiveThread = null;
-  });
+  void _closeArchive() => _update(_archive.close);
 
   /// Reuse the sidecar (including unsent text and image attachments). Opening
   /// history never creates a card. Only this explicit action places the aside.
@@ -242,7 +239,7 @@ extension _CanvasThreads on StudyCanvasState {
     d.cards.add(card);
     d.changed();
     final thread = _CanvasThread.fromCard(card);
-    _initialConversations[thread.id] = {
+    _archive.initialData[thread.id] = {
       'query': query,
       'visuals': <Map<String, dynamic>>[],
       'snapshot': snapshot,
@@ -347,7 +344,7 @@ extension _CanvasThreads on StudyCanvasState {
     d.changed();
     // Pinning is an explicit placement action; carry the view to the card.
     _reveal(rect);
-    _update(() => _archiveOpen = false);
+    _update(() => _archive.open = false);
     FocusManager.instance.primaryFocus?.unfocus();
     _toast(l10n.studyAnswerPinned);
   }
@@ -472,7 +469,7 @@ extension _CanvasThreads on StudyCanvasState {
     final d = document!;
     final view = _visibleWorld.deflate(64 / d.zoom);
     if (view.contains(rect.topLeft) && view.contains(rect.bottomRight)) return;
-    _flyTo(_viewport.center(Offset.zero) - rect.center * d.zoom, d.zoom);
+    _flyTo(_view.size.center(Offset.zero) - rect.center * d.zoom, d.zoom);
   }
 
   /// The card a turn was pinned as, found by its generation; edits keep the
@@ -515,15 +512,15 @@ extension _CanvasThreads on StudyCanvasState {
       _selected.cardIds
         ..clear()
         ..add(card.id);
-      _archiveOpen = false;
+      _archive.open = false;
     });
     _scene.value++;
     _reveal(card.rect);
   }
 
   void _openArchive(_CanvasThread thread) => _update(() {
-    _shelfTab = null;
-    _archiveThread = thread.id;
-    _archiveOpen = true;
+    _drawer.tab = null;
+    _archive.current = thread.id;
+    _archive.open = true;
   });
 }

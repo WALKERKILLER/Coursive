@@ -19,12 +19,12 @@ extension _StudySourceNavigation on StudyCanvasState {
     final source = Map<String, dynamic>.from(evidence['course_source'] as Map);
     final key =
         '${source['id']}:${source['fingerprint']}:${source['offset']}:${source['end']}';
-    return _sourceNavigations.putIfAbsent(
+    return _citations.pending.putIfAbsent(
       key,
       () => _resolveCourseEvidence(
         evidence,
         source,
-      ).whenComplete(() => _sourceNavigations.remove(key)),
+      ).whenComplete(() => _citations.pending.remove(key)),
     );
   }
 
