@@ -4,6 +4,7 @@ import 'package:coursive/core/api.dart';
 import 'package:coursive/features/library/note_reader.dart';
 import 'package:coursive/widgets/md_reader.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:coursive/widgets/coursive_markdown.dart';
@@ -44,6 +45,37 @@ cost = "$5"  # [00:10] stays code
 ''';
 
 void main() {
+  testWidgets('a table follows only citations and recording intervals in the saved evidence', (t) async {
+    const url = 'coursive://lecture/L3?v=1&t=4798&start_ms=4798000&end_ms=4802000';
+    final evidence = <Map>[{
+      'id':'e1', 'kind':'timestamped_transcript', 'status':'verified', 'teaching_ref':url,
+      'anchor':{'source_lecture_id':'L3', 'time_start_ms':4798000, 'time_end_ms':4802000},
+    }];
+    final followed = <Map>[];
+    final links = studyEvidenceLinks(evidence, followed.add);
+    expect(links.keys, unorderedEquals(['coursive-evidence:e1', url]));
+    final changedUrl = url.replaceFirst('4802000', '4809000');
+    final forged = {...evidence.single, 'teaching_ref':changedUrl};
+    expect(studyEvidenceLinks([forged], followed.add).keys, ['coursive-evidence:e1']);
+    await t.pumpWidget(MaterialApp(home: Scaffold(body: CoursiveMarkdown(
+      studyEvidenceMarkdown('| Source | Listen |\n|---|---|\n| [[e:e1]] | [01:19:58]($url) |\n| Altered | [changed]($changedUrl) |', evidence),
+      evidenceLinks:links,
+      onRef: (_) => fail('an unchecked recording interval fell through to ordinary navigation'),
+    ))));
+    Future<void> tapLabel(String text) async {
+      final paragraph = t.renderObject<RenderParagraph>(find.byWidgetPredicate(
+          (w) => w is RichText && w.text.toPlainText() == text));
+      final box = paragraph.getBoxesForSelection(TextSelection(baseOffset: 0, extentOffset:text.length)).first;
+      await t.tapAt(paragraph.localToGlobal(box.toRect().center));
+    }
+    await tapLabel('1');
+    await t.pump();
+    expect(followed, [evidence.single], reason:'the numbered source in a table must be tappable');
+    await tapLabel('01:19:58');
+    await tapLabel('changed');
+    await t.pump();
+    expect(followed, [evidence.single, evidence.single]);
+  });
   testWidgets('courseware reader omits registered external text actions', (t) async {
     final messenger = t.binding.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(SystemChannels.processText, (_) async => {

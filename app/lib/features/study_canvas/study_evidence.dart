@@ -171,6 +171,9 @@ extension _StudyEvidence on StudyCanvasState {
     if ((evidence['status'] ?? 'verified') != 'verified') {
       return _EvidenceView.invalid(l10n.studyEvidenceStale);
     }
+    if (a.objectId.isEmpty && StudyRecordingCitation.fromEvidence(evidence) != null) {
+      return const _EvidenceView(null, []);
+    }
     // A course passage is checked against its file when it is followed.
     if (evidence['course_source'] is Map) return const _EvidenceView(null, []);
     if (a.workspaceId.isNotEmpty && a.workspaceId != widget.host.id && a.workspaceId != widget.host.workspaceId) {
@@ -269,6 +272,12 @@ extension _StudyEvidence on StudyCanvasState {
     if (d == null) return;
     if (evidence['course_source'] is Map) {
       return _followCourseEvidence(evidence);
+    }
+    final anchor = evidence['anchor'];
+    final historical = StudyRecordingCitation.fromEvidence(evidence);
+    if (historical != null && anchor is Map && (anchor['object_id'] ?? '') == '') {
+      await _followHistoricalRecording(d, historical);
+      return;
     }
     var view = _evidenceView(evidence);
     if (view.problem != null) {

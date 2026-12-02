@@ -1114,6 +1114,7 @@ class _StageViewState extends State<_StageView>
                         ? CoursiveMarkdown(answer)
                         : CoursiveMarkdown(
                             studyEvidenceMarkdown(answer, evidence),
+                            evidenceLinks: studyEvidenceLinks(evidence, owner._followEvidence),
                             evidenceBuilder: (id, _) {
                               final i = evidence.indexWhere(
                                 (e) => '${e['id']}' == id,

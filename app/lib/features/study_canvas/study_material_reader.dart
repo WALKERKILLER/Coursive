@@ -10,8 +10,9 @@ class _StudyReaderPosition {
     if (current == null &&
         previous == null &&
         aside == null &&
-        localVideo == null)
+        localVideo == null) {
       return;
+    }
     final visible = {
       for (final card in d.cards)
         if (d.visible(card.layer) && card.onCanvas) card.id,
@@ -362,6 +363,44 @@ extension _StudyMaterialReader on StudyCanvasState {
       }
     }
     openRef(context, ref, lectureId: lecture);
+  }
+
+  Future<void> _followHistoricalRecording(StudyDocument d, StudyRecordingCitation citation) async {
+    final id = citation.lecture, ticket = _reader.playbackTicket = PlaybackFocus.instance.request();
+    bool current() => mounted && identical(document, d) && PlaybackFocus.instance.current(ticket) &&
+        ModalRoute.isCurrentOf(context) != false;
+    final base = '/api/lectures/${Uri.encodeComponent(id)}';
+    try {
+      var recording = _primaryRecording(d, id);
+      if (recording == null) {
+        final details = await widget.api.get(base) as Map;
+        if (!current()) return;
+        final path = (details['assets'] as List? ?? []).whereType<Map>()
+            .where((a) => a['kind'] == 'video').firstOrNull?['path'];
+        recording = d.cards.where((c) => c.type == 'video' && d.visible(c.layer) &&
+            c.sourceLectureId == id && c.originalPath.isNotEmpty && c.originalPath == path).firstOrNull;
+        final course = widget.host.player?.lecture?.courseId;
+        if (recording == null && (course == null || course.isEmpty || details['lecture']?['course_id'] != course)) {
+          _toast(l10n.studyEvidenceMissing);
+          return;
+        }
+      }
+      final lines = await widget.api.get('$base/transcript', {
+        'from_ms': '${citation.from}', 'to_ms': '${citation.to}',
+      }) as List;
+      if (!current()) return;
+      if (!citation.matchesTranscript(lines)) {
+        _toast(l10n.studyEvidenceStale);
+        return;
+      }
+      if (recording != null && d.cards.contains(recording) && d.visible(recording.layer)) {
+        await _followRecording(d, recording, citation.from, ticket: ticket);
+      } else if (mounted && recording == null) {
+        openRef(context, TimeRef(id, citation.from ~/ 1000), lectureId: widget.host.player?.lectureId ?? '');
+      }
+    } catch (_) {
+      if (current()) _toast(l10n.studyEvidenceMissing);
+    }
   }
 
   Future<void> _followRecording(

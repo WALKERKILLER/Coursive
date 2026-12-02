@@ -177,6 +177,61 @@ String studyEvidenceMarkdown(String answer, List evidence) {
   });
 }
 
+/// Original recording links stored by early course-workspace builds.
+class StudyRecordingCitation {
+  const StudyRecordingCitation(this.url, this.lecture, this.from, this.to, this.quote);
+  final String url, lecture, quote;
+  final int from, to;
+
+  static StudyRecordingCitation? fromEvidence(Map entry) {
+    final raw = entry['teaching_ref'];
+    if (raw is! String || entry['kind'] != 'timestamped_transcript' || entry['status'] != 'verified') return null;
+    final uri = Uri.tryParse(raw);
+    if (uri == null || uri.scheme != 'coursive' || uri.host != 'lecture' || uri.pathSegments.length != 1) return null;
+    final params = uri.queryParameters;
+    final source = entry['course_source'] ?? entry['anchor'];
+    if (source is! Map || params['v'] != '1') return null;
+    final lecture = source['lecture_id'] ?? source['source_lecture_id'];
+    final from = int.tryParse(params['start_ms'] ?? ''), to = int.tryParse(params['end_ms'] ?? '');
+    if (lecture is! String || lecture.isEmpty || lecture != uri.pathSegments.single ||
+        from == null || to == null || from < 0 || to <= from || to - from > 300000) {
+      return null;
+    }
+    final quote = params['q'] ?? '';
+    if (quote.isNotEmpty && source['quote'] is String && quote != source['quote']) return null;
+    final timed = source['time_end_ms'] is num && source['time_end_ms'] > 0;
+    if (timed) {
+      if (from != source['time_start_ms'] || to != source['time_end_ms']) return null;
+    } else if (quote.isEmpty || quote != source['quote']) {
+      return null;
+    }
+    return StudyRecordingCitation(raw, lecture, from, to, quote);
+  }
+
+  bool matchesTranscript(List segments) {
+    final lines = segments.whereType<Map>().where((s) {
+      final at = s['start_ms'];
+      return at is int && at >= from && at < to;
+    }).toList();
+    if (lines.isEmpty || lines.first['start_ms'] != from || quote.isEmpty) return false;
+    return lines.map((s) => (s['text'] as String? ?? '').trim()).join('\n').contains(quote);
+  }
+}
+
+/// Table links take the same action as numbered citations in running text.
+Map<String, VoidCallback> studyEvidenceLinks(Iterable<Map> evidence, ValueChanged<Map> follow) {
+  final links = <String, VoidCallback>{};
+  for (final entry in evidence) {
+    final id = entry['id'];
+    if (id is! String || !RegExp(r'^e\d{1,3}$').hasMatch(id)) continue;
+    void open() => follow(entry);
+    links['$_evidenceScheme$id'] = open;
+    final recording = StudyRecordingCitation.fromEvidence(entry);
+    if (recording != null) links[recording.url] = open;
+  }
+  return links;
+}
+
 /// The app's Markdown renderer for chat, notes and parsed courseware: LaTeX
 /// (inline at text size, display formulas scrolling sideways when wide),
 /// tappable timestamps and references, and images from the course library.
@@ -193,6 +248,7 @@ class CoursiveMarkdown extends StatelessWidget {
     this.animation = GptMarkdownAnimation.none,
     this.codeBuilder,
     this.evidenceBuilder,
+    this.evidenceLinks,
     this.linkDecorationStyle,
   });
 
@@ -216,6 +272,12 @@ class CoursiveMarkdown extends StatelessWidget {
 
   /// Renders a `coursive-evidence:<id>` link (a host-issued citation) inline.
   final Widget Function(String id, String label)? evidenceBuilder;
+  final Map<String, VoidCallback>? evidenceLinks;
+
+  bool _groundedRecording(String url) {
+    if (evidenceLinks == null || !url.startsWith('coursive://lecture/')) return false;
+    return Uri.tryParse(url)?.queryParameters.containsKey('start_ms') ?? false;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -239,7 +301,12 @@ class CoursiveMarkdown extends StatelessWidget {
         ),
       ),
       onLinkTap: (url, _) {
-        if (url.startsWith(_evidenceScheme)) return;
+        final follow = evidenceLinks?[url];
+        if (follow != null) {
+          follow();
+          return;
+        }
+        if (url.startsWith(_evidenceScheme) || _groundedRecording(url)) return;
         final ref = CoursiveRef.parse(url);
         ref != null && onRef != null ? onRef!(ref) : openPlainLink(context, url);
       },
@@ -247,6 +314,7 @@ class CoursiveMarkdown extends StatelessWidget {
         if (evidenceBuilder != null && d.url.startsWith(_evidenceScheme)) {
           return WidgetSpan(alignment: PlaceholderAlignment.middle, child: evidenceBuilder!(d.url.substring(_evidenceScheme.length), d.label));
         }
+        if (_groundedRecording(d.url)) return d.defaultSpan();
         final ref = CoursiveRef.parse(d.url);
         if (ref == null || onRef == null) {
           return d.defaultSpan(

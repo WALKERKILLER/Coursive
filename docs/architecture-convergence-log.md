@@ -191,3 +191,7 @@ Go 格式、vet 与 23 个包的竞态测试通过。Agent 检查及 185 项测�
 吸收 `2dcfafe`、`4d3aaa6` 的按内容调整高度与紧凑折叠行为。展开和折叠沿用本机视口侧车。旋转后的注释保留共享几何与手写点，折叠中的旁问继续接收回答。覆盖旧文档中已折叠的卡片，以及本机折叠后编辑其他卡片并重开画布。针对 `5da5788` 的并发改名场景，当前 Daemon 在持锁后读取笔记标题，已用合成外链笔记验证另一端改名后保存正文仍保留新文件名。[文档与问答回归](../app/test/study_markdown_reading_test.dart)、[变换回归](../app/test/study_transform_test.dart)、[外链笔记回归](../daemon/internal/library/canvas_note_test.go)
 
 本批次 Go 格式、vet 与 23 个包的竞态测试、Agent 检查及 185 项测试、Flutter 全量 514 项均通过。Flutter 分析余 405 项 info。
+
+吸收 `e97c5d6` 的回答表格回听。点击表格中的编号或回听时间，都使用该次回答已经签发的来源。旧课程工作区把时间区间写在 `teaching_ref` 中，打开前会在当前课程或已有录像卡的范围内逐字核对该段字幕；区间被替换、或字幕已修改时不会跳转。参考分支会搜索关联课程资料的行为继续遵守当前用户选择的课程权限。[表格回归](../app/test/coursive_markdown_test.dart)与[原文失效回归](../app/test/study_grounded_answers_test.dart)
+
+参考分支整合后 Flutter 全量 517 项通过，静态分析余 404 项 info。本轮 49 个变更 Dart 文件的界面文案检查通过。组件基准的书写、选中卡片平移和缩放 P95 分别为 3.526、6.393 和 2.878 ms。

@@ -4,6 +4,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:coursive/l10n/l10n.dart';
 import 'package:media_kit/media_kit.dart';
 
 import '../lib/features/study_canvas/study_canvas.dart';
@@ -167,7 +168,42 @@ class SeekPlayer extends fixture.FixturePlayer {
   }
 }
 
+class _HistoricalTranscriptApi extends fixture.FixtureApi {
+  _HistoricalTranscriptApi(super.doc, this.currentQuote);
+  final String currentQuote;
+  int transcriptReads = 0;
+  @override
+  Future<dynamic> get(String path, [Map<String,String>? query]) async {
+    if (path != '/api/lectures/fixture/transcript') return super.get(path, query);
+    expect(query, {'from_ms':'512300','to_ms':'515800'});
+    transcriptReads++;
+    return [{'start_ms':512300,'end_ms':515800,'text':currentQuote}];
+  }
+}
+
 void main() {
+  for (final stale in [false, true]) {
+    testWidgets('historical recording evidence re-reads its interval before seeking (stale $stale)', (t) async {
+      const quote = 'original words';
+      final link = Uri(scheme:'coursive',host:'lecture',path:'/fixture',queryParameters:{
+        'v':'1','t':'512','q':quote,'start_ms':'512300','end_ms':'515800',
+      }).toString();
+      final doc = canvas()..cards.add(StudyCard(id:'lecture',type:'lecture',layer:'main',
+          rect:const Rect.fromLTWH(1200,150,480,300)));
+      final api = _HistoricalTranscriptApi(doc.json(), stale ? 'revised words' : quote);
+      final player = SeekPlayer();
+      await openWith(t, [turn('t1','Listen [[e:e1]]', [{
+        'id':'e1','source_id':'ref-fixture','kind':'timestamped_transcript','status':'verified',
+        'teaching_ref':link,'anchor':{'id':'ref-fixture','kind':'video','source_lecture_id':'fixture','quote':quote},
+      }])], doc:doc,api:api,player:player);
+      await t.tap(marks().first, kind:PointerDeviceKind.mouse);
+      await t.pumpAndSettle();
+      expect(api.transcriptReads, 1);
+      expect(player.seeks, stale ? isEmpty : [512300]);
+      if (stale) expect(find.text(l10n.studyEvidenceStale), findsOneWidget);
+      await close(t);
+    });
+  }
   test('markers become numbered links and pinned identities stay bounded', () {
     expect(
       studyEvidenceMarkdown('a [[e:e2]] b [[e:e1]][[e:e7]]', [

@@ -1074,6 +1074,17 @@ class _AssistantTurn extends StatelessWidget {
   final ValueChanged<Map<String, dynamic>> onAction;
   final VoidCallback? onRetry;
 
+  void _followEvidence(BuildContext context, Map entry) {
+    if (onEvidence != null) {
+      onEvidence!(entry);
+      return;
+    }
+    showDialog<void>(context: context, builder: (_) => AlertDialog(
+      title: Text('${entry['label'] ?? l10n.sourcesTitle}'),
+      content: SelectableText('${entry['anchor']?['quote'] ?? ''}'),
+    ));
+  }
+
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
@@ -1131,24 +1142,16 @@ class _AssistantTurn extends StatelessWidget {
           if (b.text.isNotEmpty) {
             children.add(CoursiveMarkdown(
               msg.evidenceCanvas == null ? b.text : studyEvidenceMarkdown(b.text, msg.evidence),
+              evidenceLinks: msg.evidenceCanvas == null ? null :
+                  studyEvidenceLinks(msg.evidence, (entry) => _followEvidence(context, entry)),
               evidenceBuilder: msg.evidenceCanvas == null ? null : (id, _) {
                 final i = msg.evidence.indexWhere((entry) => entry['id'] == id);
                 if (i < 0) return const SizedBox.shrink();
                 final entry = msg.evidence[i];
-                final label = '${entry['label'] ?? l10n.sourcesTitle}';
                 return RefChip(
                   icon: Icons.format_quote_rounded,
                   label: '${i + 1}',
-                  onTap: () {
-                    if (onEvidence != null) {
-                      onEvidence!(entry);
-                    } else {
-                      showDialog<void>(context: context, builder: (_) => AlertDialog(
-                        title: Text(label),
-                        content: SelectableText('${entry['anchor']?['quote'] ?? ''}'),
-                      ));
-                    }
-                  },
+                  onTap: () => _followEvidence(context, entry),
                 );
               },
               style: tt.bodyMedium?.copyWith(height: 1.65),
