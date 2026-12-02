@@ -681,8 +681,6 @@ void main() {
   ) async {
     final api = SelectionApi(document().json());
     final key = await fixture.open(t, api);
-    await t.tap(find.byKey(const ValueKey('study-ai-tab')));
-    await t.pumpAndSettle();
     await selectPolygon(t, const [
       Offset(180, 180),
       Offset(400, 180),
@@ -695,12 +693,49 @@ void main() {
     final g = await t.startGesture(t.getCenter(handle));
     await g.moveBy(const Offset(20, 10));
     await settleAsync(t);
-    await g.moveTo(t.getCenter(find.byType(TextField).last));
+    expect(api.uploads, isEmpty);
+    expect(api.conversations, isEmpty);
+    await g.moveTo(t.getCenter(find.byKey(const ValueKey('study-new-aside-drop'))));
     await t.pump();
     await g.up();
     await settleAsync(t);
     expect(api.conversations.values.single['draft_attachments'], hasLength(1));
+    final aside = key.currentState!.document!.cards.singleWhere((c) => c.passageAside);
+    expect(api.conversations.keys, [aside.conversationId]);
+    expect(aside.sources.single.objectId, 'p0');
     expect(key.currentState!.document!.cards.first.rect, before);
+    await t.pumpWidget(const SizedBox());
+    await t.pumpAndSettle();
+  });
+
+  testWidgets('dropping outside cancels and dropping on an existing aside attaches only there', (t) async {
+    final d = document()..cards.add(StudyCard(
+      id: 'aside', type: 'conversation', layer: 'main', conversationId: 'existing',
+      title: 'Question', generation: 'markdown-aside',
+      rect: const Rect.fromLTWH(780, 240, 440, 440),
+      sources: [StudyAnchor(id:'object-p1', objectId:'p1', kind:'text')],
+    ));
+    final api = SelectionApi(d.json());
+    final key = await fixture.open(t, api);
+    await selectRect(t, const Offset(180, 200), const Offset(400, 440));
+    final handle = find.byKey(const ValueKey('study-snapshot-attach'));
+    Future<void> dropAt(Offset point) async {
+      final drag = await t.startGesture(t.getCenter(handle));
+      await drag.moveBy(const Offset(20, 0));
+      await settleAsync(t);
+      await drag.moveTo(point);
+      await t.pump();
+      await drag.up();
+      await settleAsync(t);
+    }
+    await dropAt(const Offset(690, 550));
+    expect(api.uploads, isEmpty);
+    final input = find.descendant(
+      of: find.byKey(const ValueKey('study-card/aside')), matching: find.byType(TextField));
+    await dropAt(t.getCenter(input));
+    expect(api.metadata.single['sources'].single['object_id'], 'p0');
+    expect(api.conversations['existing']?['draft_attachments'], hasLength(1));
+    expect(key.currentState!.document!.cards.where((c) => c.passageAside), hasLength(1));
     await t.pumpWidget(const SizedBox());
     await t.pumpAndSettle();
   });

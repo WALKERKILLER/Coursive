@@ -209,3 +209,5 @@ Flutter 全量 512 项通过，替换了原先针对独立审核面板的用例�
 Go 格式与 vet 通过，23 个有测试的包通过竞态检查。Agent 检查及 191 项测试、Flutter 全量 512 项测试、7 项仓库门禁和 Review Lab 的 30 项断言通过。Flutter 分析余 408 项 info。
 
 点卡片顶栏的「就这张卡提问」会在旁边放置可移动的旁问便签。核对讲义自测会带上学生此刻的原回答、题目和已核实的摘文。两种入口均保留 Daemon 返回的来源定位，重开时按会话 ID 读取原问题。相关 Flutter 专项 43 项、全量 512 项通过。[注释顶栏](../app/test/study_markdown_reading_test.dart)与[讲义自测](../app/test/study_quick_question_test.dart)
+
+选区截图可以拖到现有旁问，也可以另起一张旁问便签。投递前复核画布版本、选区范围和来源，取消拖动时丢弃临时截图。专项通过，Flutter 全量通过 513 项，分析余 406 项 info。[截图拖放测试](../app/test/study_quick_question_test.dart)

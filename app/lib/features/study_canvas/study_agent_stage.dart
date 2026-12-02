@@ -177,6 +177,7 @@ extension _StudyStage on StudyCanvasState {
       final id = 'sidebar-${studyId()}';
       thread = _sidebarThreads[id] = _sidebarThread(id);
     } else {
+      final topic = (passageAnchor?.quote ?? beside?.title ?? send ?? '').trim();
       final card = StudyCard(
         id: studyId(),
         type: 'conversation',
@@ -184,7 +185,7 @@ extension _StudyStage on StudyCanvasState {
         generation: 'markdown-aside',
         sources: anchors,
         rect: _placeNear(beside?.visualBounds ?? selectionBounds, const Size(440, 440)),
-        title: '${l10n.studyHandoutAside} · ${(passageAnchor?.quote ?? beside?.title ?? send ?? '').characters.take(40)}',
+        title: topic.isEmpty ? l10n.studyHandoutAside : '${l10n.studyHandoutAside} · ${topic.characters.take(40)}',
         conversationId: studyId(),
       );
       d.checkpoint();
@@ -1263,20 +1264,21 @@ class _StageViewState extends State<_StageView>
       onWillAcceptWithDetails: (details) {
         if (details.data is! String && details.data is! StudySelectionDrop)
           return false;
-        if (widget.loading ||
-            (widget.thread?.aside != null &&
-                details.data is StudySelectionDrop))
+        if (widget.loading || widget.busy || (details.data is StudySelectionDrop && widget.thread?.aside == null)) {
           return false;
+        }
         setState(() => _hover = true);
         return true;
       },
       onLeave: (_) => setState(() => _hover = false),
       onAcceptWithDetails: (v) {
         setState(() => _hover = false);
-        if (v.data is StudySelectionDrop)
-          owner._acceptSnapshot(v.data as StudySelectionDrop);
-        else
+        if (v.data case final StudySelectionDrop drop) {
+          final state = owner._conversationKeys[widget.thread!.id]?.currentState;
+          if (state != null) unawaited(owner._acceptSnapshot(drop, recipient: state));
+        } else {
           widget.onDrop(v.data as String);
+        }
       },
       builder: (context, _, _) => _Well(
         key: _composer,

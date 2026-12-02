@@ -8016,7 +8016,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get studySourcesHide => '收起资料列表';
 
   @override
-  String get studySnapshotDrag => '拖入对话，附上选区截图';
+  String get studySnapshotDrag => '将选区截图加入旁问';
+
+  @override
+  String get studySnapshotNewAside => '新建旁问';
 
   @override
   String get studySnapshotVideoFailed => '无法取得选区中的视频画面，请检查本地视频和 ffmpeg 后重试';

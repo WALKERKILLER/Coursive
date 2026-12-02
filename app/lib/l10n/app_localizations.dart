@@ -13980,8 +13980,14 @@ abstract class AppLocalizations {
   /// No description provided for @studySnapshotDrag.
   ///
   /// In zh, this message translates to:
-  /// **'拖入对话，附上选区截图'**
+  /// **'将选区截图加入旁问'**
   String get studySnapshotDrag;
+
+  /// No description provided for @studySnapshotNewAside.
+  ///
+  /// In zh, this message translates to:
+  /// **'新建旁问'**
+  String get studySnapshotNewAside;
 
   /// No description provided for @studySnapshotVideoFailed.
   ///

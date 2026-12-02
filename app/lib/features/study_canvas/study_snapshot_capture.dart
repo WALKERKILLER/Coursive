@@ -124,22 +124,37 @@ extension _StudySnapshotCapture on StudyCanvasState {
     ],
   );
 
+  Widget _newAsideDropTarget() => PositionedDirectional(
+    end: Space.md,
+    top: _topBarsBottom + Space.sm,
+    child: DragTarget<StudySelectionDrop>(
+      key: const ValueKey('study-new-aside-drop'),
+      onWillAcceptWithDetails: (details) => identical(details.data, _snapshotDrag),
+      onAcceptWithDetails: (details) => unawaited(_acceptSnapshot(details.data)),
+      builder: (_, candidates, _) => Chip(
+        avatar: const Icon(Icons.add_comment_outlined),
+        label: Text(l10n.studySnapshotNewAside),
+        backgroundColor: candidates.isEmpty ? null : Theme.of(context).colorScheme.secondaryContainer,
+      ),
+    ),
+  );
+
   Widget _snapshotDragHandle() {
     final drop = StudySelectionDrop();
     return Draggable<StudySelectionDrop>(
       data: drop,
       maxSimultaneousDrags: _selectionBusy || _snapshotPreparing ? 0 : 1,
       onDragStarted: () {
-        _update(() => _snapshotPreparing = true);
+        _update(() {
+          _snapshotPreparing = true;
+          _snapshotDrag = drop;
+        });
         drop.snapshot = _prepareSelectionSnapshot();
         // Catch immediately even when the user drops outside the composer.
         drop.snapshot!.then(
           (_) {
             if (mounted) {
-              _update(() {
-                _stageOpen = true;
-                _snapshotPreparing = false;
-              });
+              _update(() => _snapshotPreparing = false);
             }
           },
           onError: (Object e) {
@@ -149,6 +164,9 @@ extension _StudySnapshotCapture on StudyCanvasState {
             }
           },
         );
+      },
+      onDragEnd: (_) {
+        if (mounted) _update(() => _snapshotDrag = null);
       },
       feedback: GlassSurface(
         radius: Corners.full,
@@ -180,7 +198,6 @@ extension _StudySnapshotCapture on StudyCanvasState {
                     StudySelectionDrop()
                       ..snapshot = _prepareSelectionSnapshot(),
                   );
-                  if (mounted) _update(() => _stageOpen = true);
                 } finally {
                   if (mounted) _update(() => _snapshotPreparing = false);
                 }
@@ -192,18 +209,28 @@ extension _StudySnapshotCapture on StudyCanvasState {
     );
   }
 
-  Future<void> _acceptSnapshot(StudySelectionDrop drop) async {
+  Future<void> _acceptSnapshot(StudySelectionDrop drop, {_ConversationBodyState? recipient}) async {
     try {
       final pending = drop.snapshot;
       if (pending == null) return;
       final snapshot = await pending;
       if (!mounted) return;
-      var state = _conversationKeys[_activeConversation]?.currentState;
-      if (state == null) {
-        await _startConversation(bind: false, snapshot: snapshot);
-      } else {
-        await state.attachSnapshot(snapshot);
+      if (recipient != null) {
+        if (recipient.mounted && !recipient.busy) await recipient.attachSnapshot(snapshot);
+        return;
       }
+      final bounds = switch (snapshot.selection['bounds']) {
+        [num x, num y, num w, num h] => Rect.fromLTWH(x.toDouble(), y.toDouble(), w.toDouble(), h.toDouble()),
+        _ => null,
+      };
+      if (bounds == null || bounds != _selectionBounds || document?.revision != snapshot.query?['revision']) {
+        throw FormatException(l10n.studySelectionChanged);
+      }
+      await _startConversation(snapshot: snapshot, selectionBounds: bounds);
+      if (mounted) _update(() {
+        _selectionReady = false;
+        _tool = StudyTool.select;
+      });
     } catch (e) {
       if (mounted) _toast('$e');
     }

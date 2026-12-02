@@ -321,6 +321,7 @@ class StudyCanvasState extends State<StudyCanvas>
   final _sourceNavigations = <String, Future<void>>{};
   final _messageScroll = <String?, ScrollController>{};
   bool _snapshotting = false, _snapshotPreparing = false;
+  StudySelectionDrop? _snapshotDrag;
   final _snapshotFrames = <String, Uint8List>{};
   List<Offset> _selectionPolygon = [];
 
@@ -2496,6 +2497,7 @@ class StudyCanvasState extends State<StudyCanvas>
               assistant: _assistantCapsule(),
             ),
             _agentStage(),
+            if (_snapshotDrag != null && !_snapshotting) _newAsideDropTarget(),
             if (!_selectionToolbarDocked) _selectionToolbar(),
             _shelf(),
             if (_showZoomControls)
@@ -2881,7 +2883,7 @@ class StudyCanvasState extends State<StudyCanvas>
                   offstage: c.collapsed,
                   child: IgnorePointer(
                     ignoring:
-                        _tool == StudyTool.region ||
+                        (_tool == StudyTool.region && !(_snapshotDrag != null && c.passageAside)) ||
                         (_tool == StudyTool.pan && c.readingSurface),
                     child: _readerOwnsBody(c) ? const SizedBox.shrink() : switch (c.type) {
                       'widget' => StudyLiveCard(card:c,canvas:widget.host.id,locate:_focusSource,stateChanged:(patch){
