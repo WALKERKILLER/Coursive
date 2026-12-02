@@ -365,20 +365,15 @@ extension _StudyEvidence on StudyCanvasState {
         ..videoAt = a.timeStartMs;
       if (card.type == 'lecture') {
         mark.videoBefore = widget.ctl.position.value.inMilliseconds;
-        widget.ctl.seekTo(a.timeStartMs);
-        unawaited(widget.ctl.pause());
+        unawaited(widget.ctl.showFrameAt(a.timeStartMs));
       } else {
-        _reader.localVideo = card.id;
+        _reader.showFrame(card.id);
         final local = _localVideoKeys[card.id]?.currentState;
         mark.videoBefore =
             local?.positionMs ??
             _localVideoTimes[card.id] ??
             0;
         _localVideoTimes[card.id] = a.timeStartMs;
-        // A player still opening seeks once it is ready.
-        if (local != null) {
-          unawaited(local.seekPaused(a.timeStartMs).catchError((_) {}));
-        }
       }
     }
     _bookmarks.add(mark);
@@ -461,7 +456,7 @@ extension _StudyEvidence on StudyCanvasState {
         if (!widget.ctl.playing &&
             (widget.ctl.position.value.inMilliseconds - mark.videoAt).abs() <=
                 1500) {
-          widget.ctl.seekTo(mark.videoBefore);
+          unawaited(widget.ctl.showFrameAt(mark.videoBefore));
         }
       } else {
         final local = _localVideoKeys[video.id]?.currentState;
@@ -472,9 +467,7 @@ extension _StudyEvidence on StudyCanvasState {
         if (local?.isPlaying != true &&
             (at - mark.videoAt).abs() <= 1500) {
           _localVideoTimes[video.id] = mark.videoBefore;
-          if (local != null) {
-            unawaited(local.seekPaused(mark.videoBefore).catchError((_) {}));
-          }
+          _reader.showFrame(video.id);
         }
       }
     }

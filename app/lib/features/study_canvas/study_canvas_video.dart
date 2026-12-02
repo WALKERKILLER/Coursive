@@ -20,6 +20,7 @@ class StudyCanvasVideo extends StatefulWidget {
     required this.resolveMedia,
     this.posterUrl,
     required this.initialMs,
+    this.takeFrameRequest,
     required this.preview,
     required this.onPosition,
   });
@@ -28,6 +29,7 @@ class StudyCanvasVideo extends StatefulWidget {
   final Future<String?> Function() resolveMedia;
   final String? posterUrl;
   final int initialMs;
+  final int? Function()? takeFrameRequest;
   final bool preview;
   final ValueChanged<int> onPosition;
   @override
@@ -36,7 +38,7 @@ class StudyCanvasVideo extends StatefulWidget {
 
 class StudyCanvasVideoState extends State<StudyCanvasVideo> {
   LecturePlayer? _session;
-  StreamSubscription? _positions;
+  void _positionChanged() => widget.onPosition(_session!.positionMs);
   bool _failed = false, _fullscreen = false;
   Future<bool>? _ready;
   bool get isPlaying => _session?.playing == true;
@@ -45,13 +47,23 @@ class StudyCanvasVideoState extends State<StudyCanvasVideo> {
   @override
   void initState() {
     super.initState();
-    if (widget.preview) _ensureOpen();
+    _preparePreview();
   }
 
   @override
   void didUpdateWidget(covariant StudyCanvasVideo old) {
     super.didUpdateWidget(old);
-    if (widget.preview && _ready == null) _ensureOpen();
+    _preparePreview();
+  }
+
+  void _preparePreview() {
+    if (!widget.preview) return;
+    final ticket = widget.takeFrameRequest?.call();
+    if (ticket == null) {
+      _ensureOpen();
+    } else {
+      unawaited(_showFrame(widget.initialMs, ticket));
+    }
   }
 
   Future<bool> _ensureOpen() => _ready ??= _open();
@@ -63,7 +75,7 @@ class StudyCanvasVideoState extends State<StudyCanvasVideo> {
       final prefs = context.read<UiPrefs?>() ?? await UiPrefs.load();
       if (!mounted) return false;
       final ctl = _session ??= LecturePlayer(api: widget.api, lectureId: '', prefs: prefs);
-      _positions ??= ctl.player.stream.position.listen((p) => widget.onPosition(p.inMilliseconds));
+      ctl.position.addListener(_positionChanged);
       await ctl.openMaterial(Source(label: widget.title, uri: uri, local: true), widget.initialMs);
       if (mounted) setState(() {});
       return mounted && !_failed;
@@ -85,18 +97,15 @@ class StudyCanvasVideoState extends State<StudyCanvasVideo> {
     }
   }
 
-  Future<void> seekPaused(int milliseconds) async {
-    final pending = _ensureOpen();
-    if (mounted) setState(() {});
-    if (!await pending || !mounted || _failed)
-      throw FormatException(l10n.studyVideoUnavailable);
-    await _session!.player.seek(Duration(milliseconds: milliseconds));
-    await _session!.pause();
+  Future<void> _showFrame(int ms, int ticket) async {
+    if (await _ensureOpen() && mounted && PlaybackFocus.instance.current(ticket)) {
+      await _session!.showFrameAt(ms, ticket: ticket);
+    }
   }
 
   @override
   void dispose() {
-    _positions?.cancel();
+    _session?.position.removeListener(_positionChanged);
     if (_session case final ctl?) unawaited(ctl.close());
     super.dispose();
   }
@@ -133,6 +142,7 @@ class StudyCanvasVideoState extends State<StudyCanvasVideo> {
           ? const SizedBox.shrink()
           : PlayerView(
               ctl: _session!,
+              posterUrl: widget.posterUrl,
               embedded: true,
               fullscreen: false,
               onBack: null,

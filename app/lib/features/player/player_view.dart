@@ -30,12 +30,14 @@ class PlayerView extends StatefulWidget {
     required this.fullscreen,
     required this.onFullscreen,
     required this.onBack,
+    this.posterUrl,
     this.panelOpen,
     this.onTogglePanel,
     this.onCanvas,
     this.embedded = false,
   });
   final LecturePlayer ctl;
+  final String? posterUrl;
   final bool fullscreen, embedded;
   final VoidCallback onFullscreen;
   final VoidCallback? onBack;
@@ -71,6 +73,7 @@ class PlayerViewState extends State<PlayerView> {
   void initState() {
     super.initState();
     _wasPlaying=ctl.playing;
+    ctl.attachView();
     ctl.addListener(_playState);
     _bump();
   }
@@ -86,6 +89,8 @@ class PlayerViewState extends State<PlayerView> {
     super.didUpdateWidget(old);
     if(old.ctl!=ctl){
       old.ctl.removeListener(_playState);
+      old.ctl.detachView();
+      ctl.attachView();
       ctl.addListener(_playState);
       _wasPlaying=ctl.playing;
       _bump();
@@ -95,6 +100,7 @@ class PlayerViewState extends State<PlayerView> {
   @override
   void dispose() {
     ctl.removeListener(_playState);
+    ctl.detachView();
     _hide?.cancel();
     _toastTimer?.cancel();
     _resumeTimer?.cancel();
@@ -181,12 +187,11 @@ class PlayerViewState extends State<PlayerView> {
           fit: StackFit.expand,
           children: [
             const ColoredBox(color: Colors.black),
-            Video(
-              controller: ctl.video,
-              controls: NoVideoControls,
-              fill: Colors.black,
-              wakelock: true,
-            ),
+            if (ctl.video != null && ctl.pipIdx == null)
+              Video(controller: ctl.video!, controls: NoVideoControls,
+                  fill: Colors.black, wakelock: true)
+            else
+              _poster(),
             // Picture gestures sit below the playback controls.
             VideoCardHoldRegion(
               child: GestureDetector(
@@ -277,9 +282,9 @@ class PlayerViewState extends State<PlayerView> {
               ),
             ),
             // Picture-in-picture second view
-            if (ctl.pipVideo != null)
+            if (ctl.pipIdx != null && ctl.video != null)
               _PipWindow(
-                controller: ctl.pipVideo!,
+                controller: ctl.video!,
                 label: ctl.sources[ctl.pipIdx!].label,
                 onClose: () => ctl.setPip(null),
               ),
@@ -532,6 +537,17 @@ class PlayerViewState extends State<PlayerView> {
         ]),
       ),
     );
+  }
+
+  Widget _poster() {
+    if (ctl.floatingBackdrop case final bytes?) {
+      return Image.memory(bytes, fit: BoxFit.contain);
+    }
+    final slide = ctl.slideAt(ctl.positionMs);
+    final url = widget.posterUrl ?? (slide < 0 ? null : ctl.api.fileUrl(ctl.slides[slide].path));
+    if (url == null) return const SizedBox.shrink();
+    return Image.network(url, fit: BoxFit.contain, cacheWidth: 640,
+        errorBuilder: (_, _, _) => const SizedBox.shrink());
   }
 
   Widget _sourcePicker(BuildContext context) {

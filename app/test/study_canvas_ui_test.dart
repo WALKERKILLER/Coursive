@@ -208,6 +208,11 @@ class FixtureApi extends Api {
 class FixturePlayer implements LecturePlayer {
   bool pausedAfterCitation = false;
   @override
+  Future<void> showFrameAt(int ms, {int? ticket}) async {
+    seekTo(ms);
+    await pause();
+  }
+  @override
   bool playing = false;
   int? requestedPlayback, seekedMs;
   @override

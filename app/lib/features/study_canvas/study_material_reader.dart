@@ -3,6 +3,20 @@ part of 'study_canvas.dart';
 class _StudyReaderPosition {
   String? current, previous, aside, localVideo;
   int? playbackTicket;
+  ({String id, int ticket})? stillFrame;
+
+  void showFrame(String id) {
+    localVideo = id;
+    stillFrame = (id: id, ticket: PlaybackFocus.instance.request());
+  }
+
+  int? takeFrame(String id) {
+    final request = stillFrame;
+    if (request == null || request.id != id) return null;
+    stillFrame = null;
+    return request.ticket;
+  }
+
   bool lectureTools = false, libraryRecording = false;
   bool get isOpen => current != null || libraryRecording;
   Object? frameRequest;
@@ -171,6 +185,7 @@ extension _StudyMaterialReader on StudyCanvasState {
           posterUrl: c.source.isNotEmpty ? widget.api.fileUrl(c.source) : null,
           preview: true,
           initialMs: _localVideoTimes[c.id] ?? 0,
+          takeFrameRequest: () => _reader.takeFrame(c.id),
           onPosition: (ms) => _localVideoTimes[c.id] = ms,
         ),
       ),

@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:coursive/l10n/l10n.dart';
-import 'package:media_kit/media_kit.dart';
 
 import '../lib/features/study_canvas/study_canvas.dart';
 import '../lib/features/study_canvas/study_document.dart';
@@ -144,23 +143,8 @@ class PagedApi extends fixture.FixtureApi {
   };
 }
 
-class FakeMedia implements Player {
-  bool paused = false;
-  @override
-  PlayerState get state => const PlayerState();
-  @override
-  Future<void> pause() async => paused = true;
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
 class SeekPlayer extends fixture.FixturePlayer {
-  final fake = FakeMedia();
   final seeks = <int>[];
-  @override
-  Player get player => fake;
-  @override
-  Future<void> pause() => fake.pause();
   @override
   void seekTo(int ms) {
     seeks.add(ms);
@@ -413,7 +397,7 @@ void main() {
       await t.tap(marks().first, kind: PointerDeviceKind.mouse);
       await t.pumpAndSettle();
       expect(player.seeks, [512000]);
-      expect(player.fake.paused, isTrue);
+      expect(player.pausedAfterCitation, isTrue);
       expect(key.currentState!.handleKey(escape), isTrue);
       await t.pumpAndSettle();
       expect(player.seeks, [512000, 530000]);
