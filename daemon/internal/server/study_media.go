@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -90,25 +91,39 @@ func (s *Server) studyMedia(w http.ResponseWriter, r *http.Request) (any, error)
 	studyMediaTasks.jobs[id] = job
 	go func() {
 		defer cancel()
-		result, e := s.Lib.PrepareStudyClip(ctx, job.lecture, q.ObjectID, q.From, q.To, func(ctx context.Context, f *os.File, temp string) (library.StudyMediaClip, error) {
+		result, e := s.Lib.PrepareStudyClip(ctx, job.lecture, q.ObjectID, q.From, q.To, q.Frame, q.Transcribe, func(ctx context.Context, f *os.File, temp string) (library.StudyMediaClip, error) {
 			var out library.StudyMediaClip
 			if _, e := exec.LookPath("ffmpeg"); e != nil {
 				return out, fmt.Errorf("请在设置 → 诊断安装 ffmpeg")
+			}
+			// Windows has no /dev/fd and Go does not support ExtraFiles there.
+			// FFmpeg's fd protocol seeks the validated file supplied on standard input.
+			input := "/dev/fd/3"
+			if runtime.GOOS == "windows" {
+				input = "fd:"
+			} else if runtime.GOOS == "android" {
+				input = "/proc/self/fd/3"
 			}
 			run := func(args ...string) error {
 				if _, e := f.Seek(0, 0); e != nil {
 					return e
 				}
 				cmd := exec.CommandContext(ctx, "ffmpeg", args...)
-				cmd.ExtraFiles = []*os.File{f}
+				if runtime.GOOS == "windows" {
+					cmd.Stdin = f
+				} else {
+					cmd.ExtraFiles = []*os.File{f}
+				}
 				if e := cmd.Run(); e != nil {
 					return fmt.Errorf("视频片段提取失败或已取消")
 				}
 				return nil
 			}
 			if q.Frame {
-				if e := run("-v", "error", "-ss", fmt.Sprintf("%.3f", float64(q.From)/1000), "-i", "/dev/fd/3", "-frames:v", "1", "-vf", "scale=640:-2", "-y", filepath.Join(temp, "frame.png")); e == nil {
+				if e := run("-v", "error", "-ss", fmt.Sprintf("%.3f", float64(q.From)/1000), "-i", input, "-frames:v", "1", "-vf", "scale=640:-2", "-y", filepath.Join(temp, "frame.png")); e == nil {
 					out.ImagePath = "frame.png"
+				} else if !q.Transcribe {
+					return out, e
 				}
 			}
 			if q.Transcribe {
@@ -126,7 +141,7 @@ func (s *Server) studyMedia(w http.ResponseWriter, r *http.Request) (any, error)
 					return out, fmt.Errorf("请在设置中启用一个转录服务或本地语音模型")
 				}
 				audio := filepath.Join(temp, "clip.wav")
-				if e := run("-v", "error", "-ss", fmt.Sprintf("%.3f", float64(q.From)/1000), "-i", "/dev/fd/3", "-t", fmt.Sprintf("%.3f", float64(q.To-q.From)/1000), "-vn", "-ac", "1", "-ar", "16000", "-y", audio); e != nil {
+				if e := run("-v", "error", "-ss", fmt.Sprintf("%.3f", float64(q.From)/1000), "-i", input, "-t", fmt.Sprintf("%.3f", float64(q.To-q.From)/1000), "-vn", "-ac", "1", "-ar", "16000", "-y", audio); e != nil {
 					return out, e
 				}
 				us, _, e := s.Jobs.ASR.Transcribe(ctx, audio, nil)

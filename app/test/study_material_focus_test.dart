@@ -98,7 +98,44 @@ class LegacyOfficeApi extends fixture.FixtureApi {
   }
 }
 
+class ClipPlayer extends fixture.FixturePlayer {
+  @override
+  Duration get duration => const Duration(seconds: 12);
+}
+
+class ClipApi extends fixture.FixtureApi {
+  ClipApi(super.doc);
+  final requests = <Map>[];
+  @override
+  Future<dynamic> prepareCanvasMedia(String id, Map query) async {
+    requests.add(query);
+    return {'id': 'clip'};
+  }
+
+  @override
+  Future<dynamic> canvasMediaTask(String id, String task) async => {
+    'state': 'done', 'result': {'text': '[320–450 ms] test audio'},
+  };
+}
+
 void main() {
+  testWidgets('a silent recording opens normally and transcribes only the requested interval', (t) async {
+    final api = ClipApi((sheet()..cards.add(sample('lecture'))).json());
+    final canvas = (await fixture.open(t, api, player: ClipPlayer()..seekTo(320))).currentState!;
+    await t.tap(find.byTooltip(l10n.studyOpenMaterial));
+    await t.pumpAndSettle();
+    expect(api.requests, isEmpty);
+    await t.tap(find.byTooltip(l10n.studyTranscribeClip));
+    await t.pumpAndSettle();
+    expect(find.text('[320–450 ms] test audio'), findsOneWidget);
+    expect(api.requests.single, {
+      'object_id': 'sample', 'from_ms': 320, 'to_ms': 12000, 'frame': false, 'transcribe': true,
+    });
+    expect(canvas.document!.edit, 0);
+    await t.tap(find.text(l10n.commonClose));
+    await t.pumpAndSettle();
+    await close(t);
+  });
   testWidgets(
     'reading a legacy Office original hydrates only the display, including after undo',
     (t) async {

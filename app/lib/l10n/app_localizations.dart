@@ -11985,6 +11985,18 @@ abstract class AppLocalizations {
   /// **'对话'**
   String get studyShelfThreads;
 
+  /// No description provided for @studyTranscribeClip.
+  ///
+  /// In zh, this message translates to:
+  /// **'转写当前位置起的 30 秒'**
+  String get studyTranscribeClip;
+
+  /// No description provided for @studyClipNoSpeech.
+  ///
+  /// In zh, this message translates to:
+  /// **'这段录像没有识别到语音'**
+  String get studyClipNoSpeech;
+
   /// No description provided for @studySaveRecordingFrame.
   ///
   /// In zh, this message translates to:

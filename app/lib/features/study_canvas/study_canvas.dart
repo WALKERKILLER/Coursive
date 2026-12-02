@@ -121,6 +121,7 @@ part 'study_brush_ui.dart';
 part 'study_interaction.dart';
 part 'study_connection_tools.dart';
 part 'study_material_reader.dart';
+part 'study_clip_transcript.dart';
 part 'study_original_reader.dart';
 part 'study_block_editor.dart';
 part 'study_markdown_reader.dart';

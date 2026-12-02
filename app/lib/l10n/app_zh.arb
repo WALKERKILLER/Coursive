@@ -4221,6 +4221,8 @@
   "studyShelfPractice": "练习",
   "studyShelfNotes": "笔记",
   "studyShelfThreads": "对话",
+  "studyTranscribeClip": "转写当前位置起的 30 秒",
+  "studyClipNoSpeech": "这段录像没有识别到语音",
   "studySaveRecordingFrame": "把当前画面放到画布",
   "studySaveCaption": "把当前字幕放到画布",
   "studyNoCaptionAtTime": "当前位置没有字幕",

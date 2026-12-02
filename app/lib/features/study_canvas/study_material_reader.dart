@@ -521,6 +521,12 @@ extension _StudyMaterialReader on StudyCanvasState {
                 ? () => _extractCaption(d, card)
                 : null,
           ),
+        if (card.type == 'video' || card.type == 'lecture' && widget.ctl.segments.isEmpty)
+          IconButton(
+            tooltip: l10n.studyTranscribeClip,
+            icon: const Icon(Icons.record_voice_over_outlined),
+            onPressed: () => _transcribeClip(d, card),
+          ),
         if (card.type == 'lecture') _lectureToolsButton(),
       ],
       body: switch (card.type) {

@@ -42,6 +42,7 @@ class StudyCanvasVideoState extends State<StudyCanvasVideo> {
   bool _failed = false, _fullscreen = false;
   Future<bool>? _ready;
   bool get isPlaying => _session?.playing == true;
+  int get durationMs => _session?.duration.inMilliseconds ?? 0;
   int? get positionMs => _session?.positionMs;
 
   @override

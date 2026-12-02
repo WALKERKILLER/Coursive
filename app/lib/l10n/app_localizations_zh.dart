@@ -6873,6 +6873,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get studyShelfThreads => '对话';
 
   @override
+  String get studyTranscribeClip => '转写当前位置起的 30 秒';
+
+  @override
+  String get studyClipNoSpeech => '这段录像没有识别到语音';
+
+  @override
   String get studySaveRecordingFrame => '把当前画面放到画布';
 
   @override
