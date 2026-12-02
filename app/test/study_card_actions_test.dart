@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -37,6 +38,73 @@ class _CropApi extends ToolsApi {
 }
 
 void main() {
+  testWidgets('canvas tools highlight only their glyphs and retain their full touch targets', (t) async {
+    final capture = GlobalKey();
+    final key = await fixture.open(
+      t,
+      fixture.FixtureApi((sheet()..cards.add(card())).json()),
+      capture: capture,
+    );
+    await selectCard(t, key.currentState!.document!.cards.single);
+    final boundary =
+        capture.currentContext!.findRenderObject() as RenderRepaintBoundary;
+    Future<List<int>> pixels(List<Offset> points) async => (await t.runAsync(() async {
+      final image = await boundary.toImage();
+      try {
+        final bytes = (await image.toByteData(format: ui.ImageByteFormat.rawRgba))!;
+        return [
+          for (final point in points)
+            bytes.getUint32((point.dy.floor() * image.width + point.dx.floor()) * 4),
+        ];
+      } finally {
+        image.dispose();
+      }
+    }))!;
+
+    final more = find.byKey(const ValueKey('study-card-selection-more'));
+    final mouse = await t.createGesture(kind: ui.PointerDeviceKind.mouse);
+    const away = Offset(1300, 400);
+    await mouse.addPointer(location: away);
+    for (final button in [
+      more,
+      find.byKey(const ValueKey('study-snapshot-attach')),
+      find.byTooltip('收起笔盒'),
+    ]) {
+      final bounds = t.getRect(button);
+      final center = boundary.globalToLocal(bounds.center);
+      final glyph = [
+        for (var y = -6; y <= 6; y++)
+          for (var x = -6; x <= 6; x++) center + Offset(x.toDouble(), y.toDouble()),
+      ];
+      final points = [
+        ...glyph,
+        for (final offset in const [Offset(-14, 0), Offset(14, 0), Offset(0, -18), Offset(0, 18)])
+          center + offset,
+      ];
+      final before = await pixels(points);
+      await mouse.moveTo(bounds.center);
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 240));
+      final hover = await pixels(points);
+      expect(hover.take(glyph.length), isNot(orderedEquals(before.take(glyph.length))),
+          reason: 'the glyph must visibly respond in $button');
+      expect(hover.skip(glyph.length), orderedEquals(before.skip(glyph.length)),
+          reason: 'the surrounding toolbar and paper must stay clear in $button');
+      await mouse.moveTo(away);
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 240));
+      expect(await pixels(points), before);
+    }
+    // The invisible part of the 44 dp target still accepts a touch.
+    final bounds = t.getRect(more);
+    await t.tapAt(Offset(bounds.center.dx, bounds.top + 3));
+    await t.pumpAndSettle();
+    expect(find.text('取消选择'), findsOneWidget);
+    await mouse.removePointer();
+    await t.pumpWidget(const SizedBox());
+    await t.pumpAndSettle();
+  });
+
   testWidgets('the card toolbar locks and unlocks a saved position', (t) async {
     final api = fixture.FixtureApi((sheet()..cards.add(card())).json());
     final key = await fixture.open(t, api);

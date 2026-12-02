@@ -102,6 +102,7 @@ extension _StudyStage on StudyCanvasState {
     bool bind = true,
     bool pick = false,
     bool allowImages = false,
+    bool captureRegion = true,
     String? task,
     StudySnapshot? snapshot,
     Map<String, dynamic>? sourceQuery,
@@ -131,7 +132,7 @@ extension _StudyStage on StudyCanvasState {
               });
     // With 「看图」 off no screenshot is taken at all; with it on the region
     // is one immutable attachment, exactly as shown.
-    snapshot ??= bind && allowImages && _regionSelection != null
+    snapshot ??= bind && allowImages && captureRegion && _regionSelection != null
         ? await _prepareSelectionSnapshot()
         : null;
     if (snapshot?.query != null)
@@ -150,6 +151,15 @@ extension _StudyStage on StudyCanvasState {
         throw FormatException(l10n.studySelectionChanged);
       }
       if (anchors.isEmpty) throw FormatException(l10n.studySelectionNeedsSource);
+      final ink = anchors.where((anchor) => anchor.kind == 'ink').firstOrNull;
+      if (ink != null) {
+        final bounds = d.linkedInkBounds(ink.strokeIds);
+        final crop = bounds?.intersect(selectionBounds);
+        anchors.remove(ink);
+        anchors.insert(0, bounds != null && crop != null && !crop.isEmpty && crop != bounds
+            ? StudyAnchor.fromJson(ink.json(), inkRegion: _normalizeRegion(crop, bounds))
+            : ink);
+      }
     } else {
       anchors = const [];
     }

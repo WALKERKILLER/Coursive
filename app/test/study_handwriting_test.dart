@@ -453,6 +453,7 @@ void main() {
           points: [
             const InkPoint(Offset(300, 350), .5),
             const InkPoint(Offset(500, 350), .5),
+            const InkPoint(Offset(665, 350), .5),
           ],
         ),
       );
@@ -476,9 +477,20 @@ void main() {
       });
       await t.pumpAndSettle();
       expect(api.request?['question'], '解释选区');
+      final aside = key.currentState!.document!.cards.singleWhere((card) => card.passageAside);
+      expect(aside.sources.first.kind, 'ink');
+      final anchor = StudyAnchor.fromJson(aside.sources.first.json());
+      expect(anchor.strokeIds, ['s']);
+      expect(anchor.inkRegion!.right, lessThan(.8));
+      final doc = key.currentState!.document!;
+      final target = doc.linkedInkBounds(anchor.strokeIds, region: anchor.inkRegion)!;
+      expect(target.right, closeTo(530, 2));
+      expect(doc.linkedInkBounds(anchor.strokeIds)!.right, greaterThan(660));
+      expect(api.uploads, isEmpty);
+
       expect(api.request?['visuals'], isEmpty);
       expect(api.selection?['objects'], ['pdf-page']);
-      expect(api.selection?['selection']['object_id'], 'pdf-page');
+      expect(api.selection?['selection']['object_id'], isEmpty);
       expect(api.selection?['selection']['stroke_ids'], ['s']);
       expect(
         key.currentState!.document!.cards

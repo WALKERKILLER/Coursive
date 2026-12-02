@@ -5047,5 +5047,13 @@
   "canvasDeleteBody": "确定要删除「{title}」吗？此操作无法撤销。",
   "@canvasDeleteBody": {"placeholders": {"title": {"type": "String"}}},
   "canvasDeleteLectureBody": "确定要清除「{title}」的画布内容吗？原课程录像与课件文件会保留。",
-  "@canvasDeleteLectureBody": {"placeholders": {"title": {"type": "String"}}}
+  "@canvasDeleteLectureBody": {"placeholders": {"title": {"type": "String"}}},
+  "studyDefaultLineColor": "默认线色",
+  "studyConnectionFit": "取景这条连线",
+  "studyConnectionNone": "无方向",
+  "studyConnectionForward": "单向",
+  "studyConnectionBoth": "双向",
+  "studyConnectionRemove": "移除关联",
+  "studyConnectionLabel": "关系说明",
+  "studyTransformSelection": "调整大小或旋转"
 }

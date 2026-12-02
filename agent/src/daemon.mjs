@@ -179,6 +179,7 @@ export const readCanvasCardNote = (id, card) => get(cardNotePath(id, card));
 export const saveCanvasCardNote = (id, card, documentId, baseBody, body) =>
   api('PUT', cardNotePath(id, card), {document_id: documentId, base_body: baseBody, body});
 export const readCanvasDocument = (id) => get(`${canvasPath(id)}/document`);
+// Preserve header_title, edge anchors, connector styles and commit_id on round trips.
 export const saveCanvasDocument = (id, document) => api('PUT', `${canvasPath(id)}/document`, document);
 export const readCanvasViewport = (id) => get(`${canvasPath(id)}/viewport`);
 export const saveCanvasViewport = (id, viewport) => api('PUT', `${canvasPath(id)}/viewport`, viewport);

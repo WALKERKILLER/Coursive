@@ -163,3 +163,15 @@ Flutter 全量 477 项通过，静态分析余 392 项 info。
 在选区提交「生成讲义」或「整理为复习提纲」时，回答留在旁问便签，生成的卡片进入幽灵草稿。Agent 以 Daemon 返回的待审回执确认投递。模型只回答“已生成”时，该次请求会报告缺少回执。旁问和全局小 C 都通过只读工具查询画布记忆。两端的回归分别核对了选区权限、引文来源、旧讲义作答和接受前的画布对象。[Agent 回归](../agent/src/canvas-agent.test.mjs)与[选区入口回归](../app/test/study_quick_question_test.dart)
 
 Go 格式、vet 和 race 通过，含 23 个有测试的包。Agent 检查和 184 项测试通过。Flutter 全量 479 项通过，静态分析还有 392 项 info。Review Lab 在临时资料库完成 30 项端到端断言。
+
+### 参考分支的画布交互验收
+
+参考范围为 `4b55a57..3fa4b57`，共 140 个提交。以下记录对应本地产品收敛分支。文件上传、文档保存、视口、同步和草稿审批沿用 Phase 1 的入口。
+
+| 参考提交 | 落入当前分支的行为 | 验证入口 |
+| --- | --- | --- |
+| `6fad6a0`、`ad3318f`、`d3e69c4`、`687d4ea` | 套索触及一张卡片时贴合卡框。多卡和笔迹保留套索轮廓。点卡与套索使用同一套操作。粘贴的图片经画布素材接口上传。 | [套索几何](../app/test/study_selection_geometry_test.dart)、[选区与笔迹](../app/test/study_selection_tools_test.dart)、[粘贴图片](../app/test/study_card_paste_test.dart) |
+| `0a0a369`、`0d91296` | 四边连线、拖动重连、取消拖动、旋转吸附。连接保留宿主签发的提交标识、端点和样式。 | [画布交互](../app/test/study_canvas_ui_test.dart)、[文档往返](../daemon/internal/library/study_canvas_test.go) |
+| `30c926b`、`c801fc4`、`9160b67` | 课程录像和导入录像共用播放控件。异步切换先等待上一播放器暂停，随后核对播放请求是否仍有效。标题可独立重命名，移除录像卡可撤销。 | [播放交接](../app/test/playback_focus_test.dart)、[海报与播放](../app/test/study_video_hold_test.dart) |
+
+只选择部分笔迹时，旁问记住相对笔迹范围。重开文档后可以回到原来的局部。画布继续保存世界坐标和原始压力。[手写回归](../app/test/study_handwriting_test.dart)

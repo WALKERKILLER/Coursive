@@ -358,7 +358,24 @@ void main() {
     });
   }
 
-  testWidgets('PDF region uses the rendered page between the two 36px bars', (
+  testWidgets('grazing an image binds its whole original without a screenshot', (t) async {
+    final board = document()..cards.clear();
+    board.cards.add(StudyCard(id: 'diagram', type: 'image', layer: 'main',
+        rect: const Rect.fromLTWH(390, 310, 210, 200), title: 'Diagram'));
+    final api = SelectionApi(board.json());
+    await fixture.open(t, api);
+    await enclose(t, const Rect.fromLTRB(335, 255, 390, 310));
+    await send(t, api);
+    final query = api.request!['selection'];
+    expect(query['objects'], ['diagram']);
+    expect(query['selection']['region'], isNull);
+    expect(api.request!['allow_images'], isTrue);
+    expect(api.uploads, isEmpty);
+    await t.pumpWidget(const SizedBox());
+    await t.pumpAndSettle();
+  });
+
+  testWidgets('a lasso inside a PDF binds the entire current page', (
     t,
   ) async {
     final d = StudyDocument()
@@ -379,12 +396,11 @@ void main() {
     await fixture.open(t, api);
     await enclose(t, const Rect.fromLTRB(300, 300, 400, 400));
     await send(t, api);
-    final region = (api.request!['selection']['selection']['region'] as List)
-        .cast<num>();
-    expect(region[0], closeTo(30.5 / 261, 1e-6));
-    expect(region[1], closeTo(64 / 348, 1e-6));
-    expect(region[2], closeTo(100 / 261, 1e-6));
-    expect(region[3], closeTo(100 / 348, 1e-6));
+    final query = api.request!['selection'];
+    expect(query['objects'], ['page']);
+    expect(query['object_pages'], {'page': 3});
+    expect(query['selection']['object_id'], anyOf(isNull, isEmpty));
+    expect(query['selection']['region'], isNull);
     await t.pumpWidget(const SizedBox());
     await t.pumpAndSettle();
   });
@@ -426,7 +442,7 @@ void main() {
   });
 
   testWidgets(
-    'an empty lasso keeps the question instead of silently asking without sources',
+    'empty lasso dismisses without creating a question',
     (t) async {
       final api = SelectionApi(
         (StudyDocument()
@@ -435,19 +451,10 @@ void main() {
             .json(),
       );
       await fixture.open(t, api);
-      await enclose(t, const Rect.fromLTRB(200, 200, 450, 450));
-      await send(t, api);
+      await selectRect(t, const Offset(200, 200), const Offset(450, 450));
+      expect(find.byKey(const ValueKey('study-selection-bar')), findsNothing);
       expect(api.request, isNull);
       expect(api.conversations, isEmpty);
-      expect(
-        t
-            .widget<TextField>(
-              find.byKey(const ValueKey('study-quick-question')),
-            )
-            .controller!
-            .text,
-        'Explain this page',
-      );
       await t.pumpWidget(const SizedBox());
       await t.pumpAndSettle();
     },
@@ -506,41 +513,33 @@ void main() {
         Offset(150, 750),
         Offset(150, 150),
       ]);
-      await t.tap(find.byKey(const ValueKey('study-selection-actions')));
-      await t.pumpAndSettle();
-      expect(
-        t
-            .widget<PopupMenuItem<String>>(
-              find.widgetWithText(PopupMenuItem<String>, '创建副本'),
-            )
-            .enabled,
-        isFalse,
-      );
+      expect(find.byKey(const ValueKey('study-selection-bar')), findsNothing);
+      expect(find.byKey(const ValueKey('study-selection-outline')), findsNothing);
       await t.pumpWidget(const SizedBox());
       await t.pumpAndSettle();
     },
   );
 
   testWidgets(
-    'default rectangle captures the drawn area without snapping to selected objects',
+    'single-card selection captures the actual card edges',
     (t) async {
       final api = SelectionApi(document().json());
       await fixture.open(t, api);
       await selectRect(t, const Offset(180, 200), const Offset(400, 440));
       await attachShot(t);
-      expect(api.metadata.single['bounds'], [180.0, 200.0, 220.0, 240.0]);
+      expect(api.metadata.single['bounds'], [200.0, 220.0, 180.0, 200.0]);
       expect(api.metadata.single['polygon'], [
-        [180.0, 200.0],
-        [400.0, 200.0],
-        [400.0, 440.0],
-        [180.0, 440.0],
+        [200.0, 220.0],
+        [380.0, 220.0],
+        [380.0, 420.0],
+        [200.0, 420.0],
       ]);
       final image = await decode(t, api.uploads.single);
       final rgba = (await t.runAsync(() => image.toByteData()))!.buffer
           .asUint8List();
       expect(rgba[3], 255);
       expect(rgba[rgba.length - 1], 255);
-      expect(image.width / image.height, closeTo(220 / 240, .01));
+      expect(image.width / image.height, closeTo(180 / 200, .01));
       image.dispose();
       // Attaching starts a conversation with the shot, scope unchanged.
       final saved = api.conversations.values.single;
@@ -551,12 +550,12 @@ void main() {
     },
   );
 
-  testWidgets('a partial material rectangle retains the drawn area', (t) async {
+  testWidgets('a partial single-card rectangle attaches the snapped card', (t) async {
     final api = SelectionApi(document().json());
     await fixture.open(t, api);
     await selectRect(t, const Offset(220, 260), const Offset(320, 360));
     await attachShot(t);
-    expect(api.metadata.single['bounds'], [220.0, 260.0, 100.0, 100.0]);
+    expect(api.metadata.single['bounds'], [200.0, 220.0, 180.0, 200.0]);
     await t.pumpWidget(const SizedBox());
     await t.pumpAndSettle();
   });

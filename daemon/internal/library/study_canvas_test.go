@@ -287,3 +287,55 @@ func TestStudyCanvasSameRevisionRemoteReplacementCannotOverwrite(t *testing.T) {
 		t.Fatal("remote content changed on rejection")
 	}
 }
+
+func TestConnectionsSurviveCanvasSaveAndLegacyRead(t *testing.T) {
+	l, _ := reviewFixture(t)
+	ctx := context.Background()
+	doc, err := l.StudyCanvas(ctx, "one")
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc.Objects[0].HeaderTitle = "Recording"
+	doc.Objects = append(doc.Objects, StudyObject{ID: "card", Type: "text", Layer: "main", W: 200, H: 130})
+	link := StudyConnection{ID: "edge", From: "lecture", To: "card", FromEdge: "right", ToEdge: "left", Label: "Chapter", Direction: "both", Color: 0xff555555, ShowLabel: true}
+	saved, err := l.CanvasDocument(ctx, "lec:one", &doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	draft, err := l.CreateDraft(ctx, "lec:one", CanvasDraft{
+		BaseRevision: saved.Revision, Title: "Link", Author: DraftAuthor{Kind: "builtin", ID: "c", Label: "C"},
+		Operations: []DraftOperation{{ID: "connect", Kind: "connect", Connection: &link}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	applied, err := l.ApplyDraft(ctx, "lec:one", draft.ID, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	link.CommitID = applied.Commit.ID
+	saved, err = l.CanvasDocument(ctx, "lec:one", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	link.ToEdge = "bottom"
+	saved.Connections[0] = link
+	saved, err = l.CanvasDocument(ctx, "lec:one", &saved)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reopened, err := l.StudyCanvas(ctx, "one")
+	if err != nil || len(reopened.Connections) != 1 || reopened.Connections[0] != link || reopened.Objects[0].HeaderTitle != "Recording" {
+		t.Fatalf("reopened connector or header changed: %+v, %v", reopened, err)
+	}
+	for _, invalid := range []StudyConnection{
+		{ID: "new-edge", From: "lecture", To: "card", FromEdge: "top"},
+		{ID: "new-edge", From: "lecture", To: "card", FromEdge: "middle", ToEdge: "left"},
+		{ID: "new-edge", From: "lecture", To: "card", Direction: "invalid"},
+	} {
+		saved.Connections = []StudyConnection{invalid}
+		if _, err := l.SaveStudyCanvas(ctx, "one", saved); !errors.Is(err, ErrStudyInvalid) {
+			t.Fatalf("accepted invalid connector %+v: %v", invalid, err)
+		}
+	}
+}

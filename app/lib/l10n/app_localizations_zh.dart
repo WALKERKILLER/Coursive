@@ -8291,4 +8291,28 @@ class AppLocalizationsZh extends AppLocalizations {
   String canvasDeleteLectureBody(String title) {
     return '确定要清除「$title」的画布内容吗？原课程录像与课件文件会保留。';
   }
+
+  @override
+  String get studyDefaultLineColor => '默认线色';
+
+  @override
+  String get studyConnectionFit => '取景这条连线';
+
+  @override
+  String get studyConnectionNone => '无方向';
+
+  @override
+  String get studyConnectionForward => '单向';
+
+  @override
+  String get studyConnectionBoth => '双向';
+
+  @override
+  String get studyConnectionRemove => '移除关联';
+
+  @override
+  String get studyConnectionLabel => '关系说明';
+
+  @override
+  String get studyTransformSelection => '调整大小或旋转';
 }

@@ -7,6 +7,114 @@ Map<int, String> get _paperColors => {
   0xffeef0f4: l10n.studyPaperGray,
 };
 
+/// Only the foreground reacts. A selection action has a 44 dp hit target
+/// over a 32 dp surface, so painting the target would spill onto the paper.
+ButtonStyle _canvasToolFeedback(
+  BuildContext context, {
+  Color? color,
+  bool alert = false,
+}) {
+  final scheme = Theme.of(context).colorScheme;
+  final normal = color ?? scheme.onSurface;
+  final active = alert
+      ? Color.lerp(normal, scheme.onSurface, .24)!
+      : scheme.primary;
+  final foreground = WidgetStateProperty.resolveWith<Color>((states) {
+    if (states.contains(WidgetState.disabled)) {
+      return normal.withValues(alpha: .38);
+    }
+    if (states.contains(WidgetState.pressed)) {
+      return active.withValues(alpha: .72);
+    }
+    if (states.contains(WidgetState.hovered) ||
+        states.contains(WidgetState.focused)) {
+      return active;
+    }
+    return normal;
+  });
+  return ButtonStyle(
+    iconColor: foreground,
+    foregroundColor: foreground,
+    overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+    splashFactory: NoSplash.splashFactory,
+    animationDuration: MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 100),
+  );
+}
+
+/// Pens, swatches and width samples already encode information in their colour.
+Widget _artworkFeedback(
+  BuildContext context,
+  Set<WidgetState> states,
+  Widget? child,
+) {
+  final focused = states.contains(WidgetState.focused);
+  final opacity = states.contains(WidgetState.pressed)
+      ? .72
+      : states.contains(WidgetState.hovered)
+      ? .82
+      : 1.0;
+  return DecoratedBox(
+    position: DecorationPosition.foreground,
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(4),
+      border: focused
+          ? Border.all(color: Theme.of(context).colorScheme.primary)
+          : null,
+    ),
+    child: AnimatedOpacity(
+      opacity: opacity,
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 100),
+      child: child,
+    ),
+  );
+}
+
+/// Feed the same InkWell states to the custom-painted pen controls.
+class _CanvasInkTool extends StatefulWidget {
+  const _CanvasInkTool({
+    this.inkKey,
+    required this.onTap,
+    this.onLongPress,
+    required this.child,
+  });
+  final Key? inkKey;
+  final VoidCallback onTap;
+  final VoidCallback? onLongPress;
+  final Widget child;
+
+  @override
+  State<_CanvasInkTool> createState() => _CanvasInkToolState();
+}
+
+class _CanvasInkToolState extends State<_CanvasInkTool> {
+  final states = WidgetStatesController();
+  @override
+  void dispose() {
+    states.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      ValueListenableBuilder<Set<WidgetState>>(
+        valueListenable: states,
+        builder: _artworkFeedback,
+        child: InkWell(
+          key: widget.inkKey,
+          statesController: states,
+          overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+          splashFactory: NoSplash.splashFactory,
+          onTap: widget.onTap,
+          onLongPress: widget.onLongPress,
+          child: widget.child,
+        ),
+      );
+}
+
 // Layout and interaction reference: Notein 1.2.607.0 on the user's tablet.
 // Independently drawn controls; provenance is retained in drawing-controls.md.
 extension _StudyToolbars on StudyCanvasState {
@@ -25,14 +133,20 @@ extension _StudyToolbars on StudyCanvasState {
       tooltip: label,
       onPressed: action,
       isSelected: selected,
-      style: IconButton.styleFrom(
-        minimumSize: compact ? const Size(32, 32) : const Size(40, 40),
-        padding: EdgeInsets.all(compact ? 5 : 8),
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        backgroundColor: selected ? cs.secondaryContainer : Colors.transparent,
-        foregroundColor: selected ? cs.onSecondaryContainer : cs.onSurface,
-        disabledForegroundColor: cs.onSurface.withValues(alpha: .38),
-      ),
+      style:
+          _canvasToolFeedback(
+            context,
+            color: selected ? cs.onSecondaryContainer : cs.onSurface,
+          ).merge(
+            IconButton.styleFrom(
+              minimumSize: compact ? const Size(32, 32) : const Size(40, 40),
+              padding: EdgeInsets.all(compact ? 5 : 8),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              backgroundColor: selected
+                  ? cs.secondaryContainer
+                  : Colors.transparent,
+            ),
+          ),
       icon: Icon(icon, size: compact ? 20 : 22),
     );
   }
@@ -188,6 +302,8 @@ extension _StudyToolbars on StudyCanvasState {
           unawaited(_toggleExternalDesk());
         case 'search':
           _searchCanvas();
+        case 'paste':
+          unawaited(_import(fromClipboard: true));
         case 'rename':
           unawaited(_renameCanvas());
         case 'course':
@@ -222,6 +338,7 @@ extension _StudyToolbars on StudyCanvasState {
       PopupMenuItem(value:'desk',child:Text(_externalDesk==null?l10n.ghostConnect:l10n.ghostDisconnect)),
       PopupMenuItem(value:'search',child:Text(l10n.canvasUnifiedSearch)),
       PopupMenuItem(value:'rename',child:Text(l10n.commonRename)),
+      PopupMenuItem(value: 'paste', child: Text(l10n.commonPaste)),
       if (_hasSaveError)
         PopupMenuItem(value: 'save', child: Text(l10n.studySaveFailed))
       else if (_status != l10n.studySaved)

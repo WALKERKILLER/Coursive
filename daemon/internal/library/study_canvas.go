@@ -68,6 +68,7 @@ type StudyObject struct {
 	Y               float64           `json:"y"`
 	W               float64           `json:"w"`
 	H               float64           `json:"h"`
+	HeaderTitle     string            `json:"header_title,omitempty"`
 	Title           string            `json:"title"`
 	Text            string            `json:"text,omitempty"`
 	Path            string            `json:"path,omitempty"`
@@ -355,7 +356,7 @@ func validateStudy(d StudyDocument, root *os.Root, dir string, standalone bool) 
 		if a.PDFColumn != "" && !validStudyID(a.PDFColumn) {
 			return invalid("PDF 列标识")
 		}
-		if !validStudyID(a.ID) || ids[a.ID] || !layers[a.Layer] || !finite(a.X) || !finite(a.Y) || !finite(a.W) || !finite(a.H) || a.W < 24 || a.H < 24 || a.W > 100000 || a.H > 100000 || len(a.Title) > 960 || len(a.Text) > 800000 || !utf8.ValidString(a.Text) || !asset(a.Path) || !asset(a.Source) {
+		if !validStudyID(a.ID) || ids[a.ID] || !layers[a.Layer] || !finite(a.X) || !finite(a.Y) || !finite(a.W) || !finite(a.H) || a.W < 24 || a.H < 24 || a.W > 100000 || a.H > 100000 || len(a.HeaderTitle) > 960 || len(a.Title) > 960 || len(a.Text) > 800000 || !utf8.ValidString(a.Text) || !asset(a.Path) || !asset(a.Source) {
 			return invalid("卡片或素材引用")
 		}
 		if a.Type == "conversation" && !validStudyID(a.ConversationID) {
@@ -413,9 +414,6 @@ func validateStudy(d StudyDocument, root *os.Root, dir string, standalone bool) 
 	if standalone && lectures != 0 {
 		return invalid("独立画布包含录课")
 	}
-	if !standalone && lectures != 1 {
-		return invalid("须保留一张课次视频卡片")
-	}
 	n := 0
 	for _, a := range d.Strokes {
 		if !validStudyID(a.ID) || ids[a.ID] || !layers[a.Layer] || a.Width < 0.1 || a.Width > 200 || !finite(a.Width) || (a.Tool != "pen" && a.Tool != "highlighter") || len(a.Points) < 1 {
@@ -467,9 +465,22 @@ func validateStudy(d StudyDocument, root *os.Root, dir string, standalone bool) 
 	if len(d.Connections) > 4000 {
 		return ErrStudyLimit
 	}
+	validEdge := func(edge string) bool {
+		switch edge {
+		case "", "top", "right", "bottom", "left":
+			return true
+		}
+		return false
+	}
 	for _, c := range d.Connections {
 		if !validStudyID(c.ID) || ids[c.ID] || !objects[c.From] || !objects[c.To] || c.From == c.To || len(c.Label) > 960 {
 			return invalid("知识关联")
+		}
+		if c.Direction != "" && c.Direction != "forward" && c.Direction != "both" && c.Direction != "none" {
+			return invalid("连线方向")
+		}
+		if !validEdge(c.FromEdge) || !validEdge(c.ToEdge) || (c.FromEdge == "") != (c.ToEdge == "") {
+			return invalid("连线端点")
 		}
 		ids[c.ID] = true
 	}

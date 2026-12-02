@@ -38,10 +38,12 @@ void main() {
         expect(api.playback, isEmpty);
         expect(
           find.byWidgetPredicate(
-            (w) =>
-                w is Image &&
-                w.image is NetworkImage &&
-                (w.image as NetworkImage).url == api.fileUrl(card.source),
+            (w) {
+              if (w is! Image) return false;
+              final provider = w.image;
+              final image = provider is ResizeImage ? provider.imageProvider : provider;
+              return image is NetworkImage && image.url == api.fileUrl(card.source);
+            },
           ),
           findsOneWidget,
         );

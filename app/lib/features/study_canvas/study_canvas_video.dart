@@ -1,21 +1,30 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:media_kit/media_kit.dart';
-import 'package:media_kit_video/media_kit_video.dart';
+import 'package:provider/provider.dart';
+
+import '../../core/api.dart';
+import '../../theme/prefs.dart';
+import '../player/lecture_player.dart';
+import '../player/playback_focus.dart';
+import '../player/player_view.dart';
 
 import '../../l10n/l10n.dart';
-import '../player/video_card_hold.dart';
+
 
 class StudyCanvasVideo extends StatefulWidget {
   const StudyCanvasVideo({
     super.key,
+    required this.api,
+    required this.title,
     required this.resolveMedia,
     this.posterUrl,
     required this.initialMs,
     required this.preview,
     required this.onPosition,
   });
+  final Api api;
+  final String title;
   final Future<String?> Function() resolveMedia;
   final String? posterUrl;
   final int initialMs;
@@ -26,55 +35,37 @@ class StudyCanvasVideo extends StatefulWidget {
 }
 
 class StudyCanvasVideoState extends State<StudyCanvasVideo> {
-  Player? _player;
-  VideoController? _controller;
-  StreamSubscription? _errors;
+  LecturePlayer? _session;
   StreamSubscription? _positions;
-  bool _failed = false;
+  bool _failed = false, _fullscreen = false;
   Future<bool>? _ready;
-  bool get isPlaying => _player?.state.playing ?? false;
-  int? get positionMs => _player?.state.position.inMilliseconds;
+  bool get isPlaying => _session?.playing == true;
+  int? get positionMs => _session?.positionMs;
 
   @override
   void initState() {
     super.initState();
-    if (widget.preview) _schedulePreview();
+    if (widget.preview) _ensureOpen();
   }
 
   @override
   void didUpdateWidget(covariant StudyCanvasVideo old) {
     super.didUpdateWidget(old);
-    if (widget.preview && !old.preview) _schedulePreview();
-  }
-
-  void _schedulePreview() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && widget.preview) unawaited(_ensureOpen());
-    });
+    if (widget.preview && _ready == null) _ensureOpen();
   }
 
   Future<bool> _ensureOpen() => _ready ??= _open();
-
   Future<bool> _open() async {
     try {
-      final url = await widget.resolveMedia();
+      final uri = await widget.resolveMedia();
+      if (uri == null) throw FormatException(l10n.studyVideoUnavailable);
       if (!mounted) return false;
-      if (url == null) throw StateError('Video source unavailable');
-      final player = _player = Player();
-      final controller = _controller = VideoController(player);
-      _errors = player.stream.error.listen((_) {
-        if (mounted) setState(() => _failed = true);
-      });
-      _positions = player.stream.position.listen((position) {
-        if (mounted) widget.onPosition(position.inMilliseconds);
-      });
-      setState(() {});
-      await controller.platform.future;
+      final prefs = context.read<UiPrefs?>() ?? await UiPrefs.load();
       if (!mounted) return false;
-      await player.open(Media(url), play: false);
-      if (mounted && widget.initialMs > 0) {
-        await player.seek(Duration(milliseconds: widget.initialMs));
-      }
+      final ctl = _session ??= LecturePlayer(api: widget.api, lectureId: '', prefs: prefs);
+      _positions ??= ctl.player.stream.position.listen((p) => widget.onPosition(p.inMilliseconds));
+      await ctl.openMaterial(Source(label: widget.title, uri: uri, local: true), widget.initialMs);
+      if (mounted) setState(() {});
       return mounted && !_failed;
     } catch (_) {
       if (mounted) setState(() => _failed = true);
@@ -82,91 +73,65 @@ class StudyCanvasVideoState extends State<StudyCanvasVideo> {
     }
   }
 
+  Future<void> pause() async => _session?.pause();
+
+  Future<void> play({int? ticket}) async {
+    final request = ticket ?? PlaybackFocus.instance.request();
+    if (await _ensureOpen() && mounted) await _session?.play(ticket: request);
+  }
+
   Future<void> seekPaused(int milliseconds) async {
     final pending = _ensureOpen();
     if (mounted) setState(() {});
     if (!await pending || !mounted || _failed)
       throw FormatException(l10n.studyVideoUnavailable);
-    await _player!.seek(Duration(milliseconds: milliseconds));
-    if (mounted) await _player!.pause();
+    await _session!.player.seek(Duration(milliseconds: milliseconds));
+    await _session!.pause();
   }
 
   @override
   void dispose() {
-    _errors?.cancel();
     _positions?.cancel();
-    final player = _player;
-    if (player != null) unawaited(player.dispose());
+    if (_session case final ctl?) unawaited(ctl.close());
     super.dispose();
   }
 
+  Future<void> _openFullscreen() async {
+    if (_fullscreen || _session == null) return;
+    setState(() => _fullscreen = true);
+    try {
+      await Navigator.of(context).push(MaterialPageRoute<void>(
+        fullscreenDialog: true,
+        builder: (route) => Scaffold(backgroundColor: Colors.black, body: PlayerView(
+          ctl: _session!, fullscreen: true,
+          onBack: () => Navigator.pop(route), onFullscreen: () => Navigator.pop(route),
+        )),
+      ));
+    } finally {
+      if (mounted) setState(() => _fullscreen = false);
+    }
+  }
+
   @override
-  Widget build(BuildContext context) => _failed
-      ? Center(child: Text(l10n.studyLocalVideoError))
-      : _controller == null
-      ? Stack(
-          fit: StackFit.expand,
-          children: [
-            if (widget.posterUrl != null && widget.posterUrl!.isNotEmpty)
-              Image.network(
-                widget.posterUrl!,
-                fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => const SizedBox.shrink(),
-              ),
-            Center(
-              child: Material(
-                color: Colors.black.withValues(alpha: 0.45),
-                shape: const CircleBorder(),
-                child: IconButton(
-                  tooltip: l10n.playerPlayTooltip,
-                  color: Colors.white,
-                  icon: const Icon(Icons.play_arrow_rounded),
-                  onPressed: () async {
-                    final pending = _ensureOpen();
-                    setState(() {});
-                    if (await pending && mounted) await _player!.play();
-                  },
-                ),
-              ),
-            ),
-          ],
+  Widget build(BuildContext context) => _ready == null
+      ? EmbeddedVideoPreview(
+          poster: widget.posterUrl == null ? null : Image.network(widget.posterUrl!,
+              fit: BoxFit.contain, cacheWidth: 448,
+              errorBuilder: (_, _, _) => const SizedBox.shrink()),
+          onPlay: play,
+          onExpand: () async {
+            if (await _ensureOpen() && mounted) await _openFullscreen();
+          },
         )
-      : MaterialDesktopVideoControlsTheme(
-          normal: const MaterialDesktopVideoControlsThemeData(
-            modifyVolumeOnScroll: false,
-            playAndPauseOnTap: false,
-            toggleFullscreenOnDoublePress: false,
-            primaryButtonBar: [],
-            topButtonBar: [],
-            buttonBarHeight: 48,
-            seekBarContainerHeight: 36,
-            bottomButtonBarMargin: EdgeInsets.zero,
-          ),
-          fullscreen: const MaterialDesktopVideoControlsThemeData(),
-          child: MaterialVideoControlsTheme(
-            normal: const MaterialVideoControlsThemeData(
-              volumeGesture: false,
-              brightnessGesture: false,
-              seekGesture: false,
-              seekOnDoubleTap: false,
-              speedUpOnLongPress: false,
-              primaryButtonBar: [],
-              topButtonBar: [],
-              bottomButtonBar: [
-                MaterialPlayOrPauseButton(),
-                MaterialPositionIndicator(),
-                Spacer(),
-                MaterialFullscreenButton(),
-              ],
-              buttonBarHeight: 48,
-              seekBarContainerHeight: 36,
-              bottomButtonBarMargin: EdgeInsets.zero,
-            ),
-            fullscreen: const MaterialVideoControlsThemeData(),
-            child: VideoCardHoldRegion(
-              bottomControlsHeight: 84,
-              child: Video(controller: _controller!),
-            ),
-          ),
-        );
+      : !_failed
+      ? _session == null || _fullscreen
+          ? const SizedBox.shrink()
+          : PlayerView(
+              ctl: _session!,
+              embedded: true,
+              fullscreen: false,
+              onBack: null,
+              onFullscreen: _openFullscreen,
+            )
+      : Center(child: Text(l10n.studyLocalVideoError));
 }

@@ -18,6 +18,7 @@ import '../lib/features/player/lecture_player.dart';
 import '../lib/features/study_canvas/study_canvas.dart';
 import '../lib/features/study_canvas/study_document.dart';
 import '../lib/features/study_canvas/study_canvas_surface.dart';
+import '../lib/features/study_canvas/study_transform.dart';
 import '../lib/theme/glass.dart';
 import '../lib/theme/prefs.dart';
 import '../lib/theme/theme.dart';
@@ -198,6 +199,9 @@ class FixtureApi extends Api {
 }
 
 class FixturePlayer implements LecturePlayer {
+  bool pausedAfterCitation = false;
+  @override
+  Future<void> pause() async { pausedAfterCitation = true; }
   @override
   final lectureId = 'fixture';
   @override
@@ -222,6 +226,7 @@ Future<GlobalKey<StudyCanvasState>> open(
   String? notebook,
   Widget? video,
   Future<List<String>> Function()? clipboard,
+  Future<Uint8List?> Function()? clipboardImage,
   Widget Function(Widget app)? wrap,
   VoidCallback? onBack,
   bool settle = true,
@@ -245,6 +250,7 @@ Future<GlobalKey<StudyCanvasState>> open(
                 ? CanvasHostAdapter.lecture(api, player ?? FixturePlayer())
                 : CanvasHostAdapter.notebook(api, notebook),
             video: video ?? const Text('视频占位'),
+            readClipboardImage: clipboardImage ?? () async => null,
             readClipboardFiles: clipboard ?? () async => [],
             panel: const SizedBox(width: 240),
             onClassic: () {},
@@ -281,6 +287,338 @@ class CountingStroke extends StudyStroke {
 }
 
 void main() {
+  testWidgets('card ports save the chosen relationship and undo it', (t) async {
+    final doc = StudyDocument()
+      ..cards.addAll([
+        StudyCard(id: 'source', type: 'text', layer: 'main',
+          rect: const Rect.fromLTWH(265, 410, 240, 150), title: '源材料'),
+        StudyCard(id: 'target', type: 'text', layer: 'main',
+          rect: const Rect.fromLTWH(720, 410, 240, 150), title: '目标材料')
+          ..rotation = .27,
+      ]);
+    final api = FixtureApi(doc.json());
+    final key = await open(t, api);
+    await t.tap(find.byKey(const ValueKey('study-tool-select')));
+    await t.pumpAndSettle();
+    await t.tap(find.text('源材料'));
+    await t.pumpAndSettle();
+    final ports = {
+      for (final edge in StudyCardEdge.values)
+        edge: find.byKey(ValueKey('study-card-link-${edge.name}')),
+    };
+    for (final port in ports.values) {
+      expect(port.hitTestable(), findsOneWidget);
+    }
+    final top = t.getCenter(ports[StudyCardEdge.top]!);
+    final rotation = t.getCenter(find.byKey(const ValueKey('study-rotation-handle')));
+    expect(rotation.dy, lessThan(top.dy - 30));
+    final right = t.getCenter(ports[StudyCardEdge.right]!);
+    final current = key.currentState!.document!;
+    final source = StudyCardTransform(current.cards.firstWhere((c) => c.id == 'source'));
+    final target = StudyCardTransform(current.cards.firstWhere((c) => c.id == 'target'));
+    final drop = right + (target.edgeCenter(StudyCardEdge.left) -
+        source.edgeCenter(StudyCardEdge.right)) * current.zoom;
+    final drag = await t.startGesture(right);
+    await drag.moveTo(drop);
+    await t.pump();
+    expect(api.doc['connections'], isEmpty);
+    await drag.up();
+    await t.pumpAndSettle();
+    final link = StudyDocument.fromJson(api.doc).connections.single;
+    expect((link.from, link.fromEdge), ('source', StudyCardEdge.right));
+    expect((link.to, link.toEdge), ('target', StudyCardEdge.left));
+    final pending = await t.startGesture(t.getCenter(ports[StudyCardEdge.top]!));
+    await pending.moveBy(const Offset(0, -140));
+    await pending.cancel();
+    await t.pumpAndSettle();
+    expect(api.doc['connections'], hasLength(1));
+    await t.tap(find.byTooltip('撤销'));
+    await t.pumpAndSettle();
+    expect(current.connections, isEmpty);
+    expect(await key.currentState!.flush(), isTrue);
+    expect(api.doc['connections'], isEmpty);
+    await t.tap(find.byTooltip('重做'));
+    await t.pumpAndSettle();
+    expect(await key.currentState!.flush(), isTrue);
+    expect(StudyDocument.fromJson(api.doc).connections.single.toEdge, StudyCardEdge.left);
+  });
+
+  testWidgets('tap a canvas relationship to edit its saved label in place', (t) async {
+    final doc = StudyDocument()
+      ..cards.addAll([
+        StudyCard(id: 'a', type: 'text', layer: 'main',
+          rect: const Rect.fromLTWH(265, 410, 240, 150), title: '讲义'),
+        StudyCard(id: 'b', type: 'text', layer: 'main',
+          rect: const Rect.fromLTWH(720, 410, 240, 150), title: '例题'),
+      ])
+      ..connections.add(StudyConnection('edge', 'a', 'b', '旧说明',
+        fromEdge: StudyCardEdge.right, toEdge: StudyCardEdge.left));
+    final api = FixtureApi(doc.json());
+    final key = await open(t, api);
+    await t.tap(find.byKey(const ValueKey('study-tool-select')));
+    await t.pumpAndSettle();
+    final d = key.currentState!.document!;
+    final origin = t.getTopLeft(find.byKey(const ValueKey('study-input')));
+    Offset midpoint() => origin + d.camera + const Offset(612, 485) * d.zoom;
+    double hoverWidth() {
+      final layer = t.widget<CustomPaint>(find.byKey(const ValueKey('study-connection-hover')));
+      final canvas = TestRecordingCanvas();
+      layer.painter!.paint(canvas, const Size(1600, 1100));
+      final path = canvas.invocations.where((call) => call.invocation.memberName == #drawPath).firstOrNull;
+      return path == null ? 0 : (path.invocation.positionalArguments.last as Paint).strokeWidth * d.zoom;
+    }
+    final mouse = await t.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: midpoint() - const Offset(0, 40));
+    await mouse.moveTo(midpoint());
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 30));
+    final entering = hoverWidth();
+    expect(entering, greaterThan(1.8));
+    await t.pump(const Duration(milliseconds: 100));
+    expect(hoverWidth(), greaterThan(entering));
+    expect(find.byTooltip('关系说明'), findsNothing);
+    await mouse.moveTo(midpoint() + const Offset(0, 42));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 30));
+    expect(hoverWidth(), inExclusiveRange(1.8, 3.3));
+    await t.pumpAndSettle();
+    expect(hoverWidth(), 0);
+    await mouse.removePointer();
+    await t.dragFrom(midpoint(), const Offset(35, 30));
+    await t.pumpAndSettle();
+    expect(find.text('关系说明'), findsNothing);
+    await t.tapAt(midpoint() + const Offset(0, 24));
+    await t.pumpAndSettle();
+    expect(find.text('关系说明'), findsNothing);
+    await t.tapAt(midpoint() + const Offset(0, 5));
+    await t.pumpAndSettle();
+    final field = find.widgetWithText(TextField, '关系说明');
+    expect(field, findsNothing);
+    await t.tap(find.byTooltip('关系说明'));
+    await t.pumpAndSettle();
+    expect(field, findsOneWidget);
+    await t.enterText(field, '这道例题用到了讲义里的定义');
+    await t.testTextInput.receiveAction(TextInputAction.done);
+    await t.pumpAndSettle();
+    expect(await key.currentState!.flush(), isTrue);
+    expect(StudyDocument.fromJson(api.doc).connections.single.label,
+        '这道例题用到了讲义里的定义');
+    await t.tapAt(midpoint());
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('关系说明'));
+    await t.pumpAndSettle();
+    await t.enterText(field, '放弃这次修改');
+    await t.tapAt(midpoint() - const Offset(0, 130));
+    await t.pumpAndSettle();
+    expect(field, findsNothing);
+    expect(d.connections.single.label, '这道例题用到了讲义里的定义');
+    await t.tap(find.byTooltip('撤销'));
+    await t.pumpAndSettle();
+    expect(d.connections.single.label, '旧说明');
+    await t.tapAt(midpoint());
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('颜色'));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('connection-color-4291786547')));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('方向'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('双向'));
+    await t.pumpAndSettle();
+    expect(await key.currentState!.flush(), isTrue);
+    final styled = StudyDocument.fromJson(api.doc).connections.single;
+    expect(styled.direction, 'both');
+    expect(styled.color, 0xffcf7733);
+    await t.tap(find.byTooltip('移除关联'));
+    await t.pumpAndSettle();
+    expect(d.connections, isEmpty);
+    await t.tap(find.byTooltip('撤销'));
+    await t.pumpAndSettle();
+    expect(d.connections.single.direction, 'both');
+  });
+
+  testWidgets('dragging either half of a relationship reconnects that end', (
+    t,
+  ) async {
+    final doc = StudyDocument()
+      ..cards.addAll([
+        StudyCard(
+          id: 'a', type: 'text', layer: 'main', title: '原起点',
+          rect: const Rect.fromLTWH(265, 410, 240, 150),
+        ),
+        StudyCard(
+          id: 'b', type: 'text', layer: 'main', title: '原终点',
+          rect: const Rect.fromLTWH(720, 410, 240, 150),
+        ),
+        StudyCard(
+          id: 'c', type: 'text', layer: 'main', title: '新卡片',
+          rect: const Rect.fromLTWH(490, 650, 240, 130),
+        ),
+      ])
+      ..connections.add(StudyConnection(
+        'edge', 'a', 'b', '保留说明',
+        color: 0xff458669, direction: 'both', showLabel: true,
+      ));
+    final api = FixtureApi(doc.json());
+    final key = await open(t, api);
+    await t.tap(find.byKey(const ValueKey('study-tool-select')));
+    await t.pumpAndSettle();
+    final d = key.currentState!.document!;
+    final origin = t.getTopLeft(find.byKey(const ValueKey('study-input')));
+    Offset screen(Offset point) => origin + d.camera + point * d.zoom;
+    final preview = find.byKey(const ValueKey('study-card-link-preview'));
+    const firstHalf = Offset(552, 485), secondHalf = Offset(675, 485);
+    const drop = Offset(610, 650);
+
+    final initialZoom = d.zoom;
+    final firstTouch = await t.startGesture(screen(firstHalf));
+    await firstTouch.moveBy(const Offset(0, 24));
+    await t.pump();
+    expect(preview, findsOneWidget);
+    final secondTouch = await t.startGesture(screen(const Offset(647, 584)));
+    await secondTouch.moveBy(const Offset(24, 30));
+    await t.pump();
+    expect(preview, findsNothing);
+    expect(d.zoom, greaterThan(initialZoom));
+    await secondTouch.up();
+    await firstTouch.up();
+    await t.pumpAndSettle();
+    expect(d.connections.single.from, 'a');
+    expect(d.canUndo, isFalse);
+    final camera = (d.camera, d.zoom);
+
+    final mouse = await t.startGesture(
+      screen(firstHalf),
+      kind: PointerDeviceKind.mouse,
+    );
+    // Crossing the midpoint during the drag keeps the endpoint chosen at down.
+    await mouse.moveTo(screen(secondHalf));
+    await mouse.moveTo(screen(drop));
+    await t.pump();
+    expect(preview, findsOneWidget);
+    final previewCanvas = TestRecordingCanvas();
+    t.widget<CustomPaint>(preview).painter!.paint(previewCanvas, t.getSize(preview));
+    final stroke = previewCanvas.invocations.firstWhere(
+      (call) => call.invocation.memberName == #drawPath,
+    );
+    final curve = (stroke.invocation.positionalArguments.first as Path)
+        .computeMetrics().single;
+    final fixed = screen(const Offset(720, 485)) - t.getTopLeft(preview);
+    expect((curve.getTangentForOffset(curve.length)!.position - fixed).distance,
+        lessThan(0.01));
+    expect((d.camera, d.zoom), camera);
+    expect(d.connections.single.from, 'a');
+    await mouse.up();
+    await t.pumpAndSettle();
+    expect(preview, findsNothing);
+    expect(await key.currentState!.flush(), isTrue);
+    final saved = StudyDocument.fromJson(api.doc).connections.single;
+    expect((saved.from, saved.fromEdge), ('c', StudyCardEdge.top));
+    expect((saved.to, saved.toEdge), ('b', StudyCardEdge.left));
+    expect(
+      (saved.id, saved.label, saved.color, saved.direction, saved.showLabel),
+      ('edge', '保留说明', 0xff458669, 'both', true),
+    );
+
+    await t.tap(find.byTooltip('撤销'));
+    await t.pumpAndSettle();
+    expect((d.connections.single.from, d.connections.single.to), ('a', 'b'));
+    expect(d.connections.single.fromEdge, isNull);
+    expect(d.connections.single.toEdge, isNull);
+    expect(d.canUndo, isFalse);
+
+    final cancelled = await t.startGesture(screen(secondHalf));
+    await cancelled.moveTo(screen(drop));
+    await cancelled.cancel();
+    await t.pumpAndSettle();
+    expect(preview, findsNothing);
+    expect(d.connections.single.to, 'b');
+    expect(d.canUndo, isFalse);
+
+    final invalid = await t.startGesture(screen(secondHalf));
+    await invalid.moveTo(screen(const Offset(610, 580)));
+    await invalid.up();
+    await t.pumpAndSettle();
+    expect(d.connections.single.to, 'b');
+    expect(d.canUndo, isFalse);
+    expect((d.camera, d.zoom), camera);
+
+    final finger = await t.startGesture(screen(secondHalf));
+    await finger.moveTo(screen(drop));
+    await finger.up();
+    await t.pumpAndSettle();
+    expect((d.connections.single.from, d.connections.single.fromEdge),
+        ('a', StudyCardEdge.right));
+    expect((d.connections.single.to, d.connections.single.toEdge),
+        ('c', StudyCardEdge.top));
+    expect((d.camera, d.zoom), camera);
+
+    final blank = await t.startGesture(screen(const Offset(610, 330)));
+    await blank.moveBy(const Offset(40, 20));
+    await blank.up();
+    await t.pumpAndSettle();
+    expect(d.camera, camera.$1 + const Offset(40, 20));
+  });
+
+  testWidgets('legacy opt-out does not disable snap on the rotation handle', (t) async {
+    SharedPreferences.setMockInitialValues({
+      'study.notein-layout.v2': '{"angle_snapping":false}',
+    });
+    final doc = StudyDocument()..cards.add(StudyCard(id: 'rotate-card',
+      type: 'text', layer: 'main', title: '旋转测试',
+      rect: const Rect.fromLTWH(300, 400, 240, 160)));
+    final key = await open(t, FixtureApi(doc.json()), resetPreferences: false);
+    await t.tap(find.byKey(const ValueKey('study-tool-select')));
+    await t.pumpAndSettle();
+    await t.tap(find.text('旋转测试'));
+    await t.pumpAndSettle();
+    final top = t.getCenter(find.byKey(const ValueKey('study-card-link-top')));
+    final bottom = t.getCenter(find.byKey(const ValueKey('study-card-link-bottom')));
+    final pivot = (top + bottom) / 2;
+    final grip = t.getCenter(find.byKey(const ValueKey('study-rotation-handle')));
+    final drag = await t.startGesture(grip, kind: PointerDeviceKind.mouse);
+    final v = grip - pivot;
+    final card = key.currentState!.document!.cards.singleWhere((c) => c.id == 'rotate-card');
+    await drag.moveTo(pivot + Offset(-v.dy * .25, v.dy));
+    await t.pump();
+    expect(card.rotation, greaterThan(.2));
+    await drag.moveTo(pivot + Offset(-v.dy * .05, v.dy));
+    await drag.up();
+    await t.pumpAndSettle();
+    expect(card.rotation, 0);
+  });
+
+  testWidgets('the primary recording header supports rename, delete and undo', (t) async {
+    final player = FixturePlayer();
+    final doc = StudyDocument()..cards.add(StudyCard(id: 'lecture', type: 'lecture',
+        layer: 'main', rect: const Rect.fromLTWH(40, 120, 450, 280), title: '课程视频'));
+    final api = FixtureApi(doc.json());
+    final canvas = await open(t, api, player: player);
+    Future<void> menu() async {
+      await t.tap(find.byTooltip('更多').first);
+      await t.pumpAndSettle();
+    }
+    await menu();
+    await t.tap(find.text('重命名'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextFormField), '进程与线程');
+    await t.tap(find.text('保存'));
+    await t.pumpAndSettle();
+    expect(find.text('进程与线程'), findsOneWidget);
+    final current = canvas.currentState!.document!;
+    expect(StudyDocument.fromJson(current.json()).cards.single.headerTitle, '进程与线程');
+    expect(current.cards.single.title, '课程视频');
+    await menu();
+    await t.tap(find.text('删除模块'));
+    await t.pumpAndSettle();
+    expect(current.cards, isEmpty);
+    expect(player.pausedAfterCitation, isTrue);
+    await t.tap(find.byTooltip('撤销'));
+    await t.pumpAndSettle();
+    expect(find.text('进程与线程'), findsOneWidget);
+  });
+
+
   testWidgets('canvas can exit during loading and after a failed read, then retry', (t) async {
     final read = Completer<Map<String, dynamic>>();
     final api = FixtureApi(StudyDocument().json())..nextRead = read;

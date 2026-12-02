@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:pasteboard/pasteboard.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/foundation.dart';
@@ -70,6 +71,7 @@ import 'package:val_latex_flutter/val_latex_flutter.dart' hide Segment;
 
 export '../../widgets/coursive_markdown.dart' show studyEvidenceMarkdown;
 
+part 'study_import.dart';
 part 'study_agent_ui.dart';
 part 'study_draft_review.dart';
 part 'study_memory_ui.dart';
@@ -79,6 +81,7 @@ part 'study_agent_stage.dart';
 part 'study_shelf_ui.dart';
 part 'study_brush_ui.dart';
 part 'study_interaction.dart';
+part 'study_connection_tools.dart';
 part 'study_markdown_reader.dart';
 part 'study_conversation_ui.dart';
 part 'study_pdf_ui.dart';
@@ -115,6 +118,7 @@ class StudyCanvas extends StatefulWidget {
     this.focusCard,
     this.openCanvasPDF = DockPDF.open,
     this.readClipboardFiles = readMacClipboardFiles,
+    this.readClipboardImage = _readClipboardImage,
     this.fullscreen = false,
   });
   final CanvasHostAdapter host;
@@ -128,6 +132,7 @@ class StudyCanvas extends StatefulWidget {
   final Widget video, panel;
   final VoidCallback? onClassic;
   final String? pdfLibraryRoot;
+  final Future<Uint8List?> Function() readClipboardImage;
   final Future<List<String>> Function() readClipboardFiles;
   final Future<DockPDF> Function(String, String) openCanvasPDF;
   final VoidCallback onBack;
@@ -198,6 +203,12 @@ class StudyCanvasState extends State<StudyCanvas>
   bool _selectionReady = false, _selectionDragging = false;
   bool _selectionToolbarDocked = false, _selectionMeasurePending = false;
   List<Rect> _selectionObstacles = [];
+  bool _groupTransform = false, _cropOnly = false;
+  bool get _groupSelected => _selectionReady && !_cropOnly && _selectionBounds != null &&
+      (_selection.length > 1 || _detail.strokeIds.isNotEmpty);
+  bool _insideGroup(Offset point) => _groupSelected && _selectionBounds!.contains(point) &&
+      (_groupTransform || _selectionPolygon.isEmpty ||
+          (Path()..addPolygon(_selectionPolygon, true)).contains(point));
   StudySelectionHandle? _selectionHandle;
   Rect? _selectionResizeStart;
   List<Offset> _selectionResizePolygon = [];
@@ -217,7 +228,6 @@ class StudyCanvasState extends State<StudyCanvas>
   Offset _transformStart = Offset.zero, _transformVector = Offset.zero;
   double _rotationRaw = 0, _rotationBase = 0;
   String? _rotationLabel;
-  bool _angleSnapping = true;
   StudyAngleSnap _angleSnap = StudyAngleSnap();
   late final _draftReview = StudyDraftController(
     api: widget.api,
@@ -234,6 +244,18 @@ class StudyCanvasState extends State<StudyCanvas>
   int? _ghostPointer;
   PointerRoute? _ghostRoute;
   final _canvasTraces = CanvasReadingTraces();
+  ({
+    int pointer,
+    StudyDocument document,
+    StudyCard card,
+    StudyCardEdge edge,
+    Offset down,
+    ({StudyConnection link, bool fromEnd})? reconnect,
+  })? _cardLinkDrag;
+  _ConnectionPress? _connectionPress;
+  String? _editingConnectionId;
+  _EdgePanel? _edgePanel;
+  final _cardLinkTip = ValueNotifier<Offset?>(null);
   final _readingContacts = <int>{}, _blockedTouches = <int>{};
   final _videoSurfacePointers = <int>{};
   final _videoControlPointers = <int>{};
@@ -413,7 +435,7 @@ class StudyCanvasState extends State<StudyCanvas>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    if (Platform.isMacOS) {
+    if (Platform.isMacOS || Platform.isWindows || Platform.isLinux) {
       FocusManager.instance.addEarlyKeyEventHandler(_onFilePaste);
     }
     if (widget.standalone) _tool = StudyTool.pen;
@@ -735,14 +757,19 @@ class StudyCanvasState extends State<StudyCanvas>
       // ignore: deprecated_member_use
       ...RawKeyboard.instance.keysPressed,
     });
-    return pressed.contains(LogicalKeyboardKey.meta) &&
+    final modifier = Platform.isMacOS ? LogicalKeyboardKey.meta : LogicalKeyboardKey.control;
+    return pressed.contains(modifier) &&
         !pressed.contains(LogicalKeyboardKey.shift) &&
-        !pressed.contains(LogicalKeyboardKey.control) &&
+        !pressed.contains(Platform.isMacOS ? LogicalKeyboardKey.control : LogicalKeyboardKey.meta) &&
         !pressed.contains(LogicalKeyboardKey.alt);
   }
 
   bool handleKey(KeyEvent e) {
     if (e is! KeyDownEvent || document == null) return false;
+    if (e.logicalKey == LogicalKeyboardKey.escape && _editingConnectionId != null) {
+      _dismissConnection();
+      return true;
+    }
     // Typing in the composer or a card must not switch tools.
     final focus = FocusManager.instance.primaryFocus?.context;
     if (focus != null &&
@@ -753,6 +780,11 @@ class StudyCanvasState extends State<StudyCanvas>
     final keys = HardwareKeyboard.instance;
     // Esc steps back one level: composer, selection, then a followed citation.
     if (k == LogicalKeyboardKey.escape) {
+      if (_cardLinkDrag != null) {
+        _connectionPress = null;
+        _clearCardLink();
+        return true;
+      }
       if (_quickAsk) {
         _update(() => _quickAsk = false);
         return true;
@@ -798,7 +830,7 @@ class StudyCanvasState extends State<StudyCanvas>
   void dispose() {
     _cancelCardHold();
     unawaited(_titlebar(false));
-    if (Platform.isMacOS) {
+    if (Platform.isMacOS || Platform.isWindows || Platform.isLinux) {
       FocusManager.instance.removeEarlyKeyEventHandler(_onFilePaste);
     }
     WidgetsBinding.instance.removeObserver(this);
@@ -825,6 +857,7 @@ class StudyCanvasState extends State<StudyCanvas>
     _evidenceFocus.dispose();
     _evidenceSweep.dispose();
     _evidenceLanding.dispose();
+    _cardLinkTip.dispose();
     _gesturing.dispose();
     _dropHint.dispose();
     unawaited(_papers.close());
@@ -837,6 +870,9 @@ class StudyCanvasState extends State<StudyCanvas>
   }
 
   Offset _world(Offset p) => (p - document!.camera) / document!.zoom;
+  StudyTool get _brushTool => _brush.family == 'highlighter'
+      ? StudyTool.highlighter
+      : StudyTool.pen;
   bool get _ink => _tool == StudyTool.pen || _tool == StudyTool.highlighter;
   bool get _writing =>
       _ink || _tool == StudyTool.eraser || _tool == StudyTool.region;
@@ -975,6 +1011,14 @@ class StudyCanvasState extends State<StudyCanvas>
 
   void _down(PointerDownEvent e) {
     final d = document!;
+    if (_editingConnectionId != null) _dismissConnection();
+    final linkDrag = _cardLinkDrag;
+    if (linkDrag != null &&
+        (linkDrag.reconnect == null ||
+            e.kind != PointerDeviceKind.touch ||
+            !_touchPointers.contains(linkDrag.pointer))) {
+      return;
+    }
     // Controls remain usable by the other hand during pen contact.
     if (_overControls(e.position, includePdf: false) ||
         _videoControlPointers.contains(e.pointer))
@@ -1012,6 +1056,8 @@ class StudyCanvasState extends State<StudyCanvas>
     _pointers[e.pointer] = e.localPosition;
     if (e.kind == PointerDeviceKind.touch) _touchPointers.add(e.pointer);
     if (_touchPointers.length == 2 && _drawingPointer == null) {
+      _connectionPress = null;
+      if (linkDrag != null) _clearCardLink();
       _finishTransform();
       _marquee = null;
       _lasso.clear();
@@ -1043,6 +1089,13 @@ class StudyCanvasState extends State<StudyCanvas>
             HardwareKeyboard.instance.logicalKeysPressed.contains(
               LogicalKeyboardKey.space,
             ));
+    if (_tool == StudyTool.select &&
+        !pan &&
+        card == null &&
+        _beginConnectionPress(e, d, point)) {
+      _clearSelection();
+      return;
+    }
     final owner = studyContactOwner(
       kind: e.kind,
       header: header,
@@ -1051,13 +1104,15 @@ class StudyCanvasState extends State<StudyCanvas>
       inkTool: _ink || _tool == StudyTool.eraser,
       lasso: _tool == StudyTool.region,
       selectionHandle:
-          _selectionReady &&
+          _insideGroup(point) || (_cropOnly && _selectionReady &&
           _selectionBounds != null &&
-          studySelectionHandleAt(_selectionBounds!, point, 16 / d.zoom) != null,
+          studySelectionHandleAt(_selectionBounds!, point, 16 / d.zoom) != null),
       pan: pan,
     );
     _start = _last = point;
-    if (owner == StudyContactOwner.card) {
+    if (owner == StudyContactOwner.card ||
+        (owner == StudyContactOwner.selection && !_quickAsk &&
+            card != null && card == _singleFrameCard)) {
       if (card == null || !d.editable(card.layer)) return;
       if (!_selection.contains(card.id))
         _selection
@@ -1092,7 +1147,7 @@ class StudyCanvasState extends State<StudyCanvas>
     }
     if (owner == StudyContactOwner.selection) {
       final selected = _selectionReady && _selectionBounds != null;
-      final handle = selected
+      final handle = selected && _cropOnly
           ? studySelectionHandleAt(_selectionBounds!, point, 16 / d.zoom)
           : null;
       if (handle != null) {
@@ -1100,9 +1155,7 @@ class StudyCanvasState extends State<StudyCanvas>
         _selectionResizeStart = _selectionBounds;
         _selectionResizePolygon = List.of(_selectionPolygon);
         _selectionDragging = true;
-      } else if (selected &&
-          _selectionBounds!.contains(point) &&
-          (_selection.isNotEmpty || _detail.strokeIds.isNotEmpty)) {
+      } else if (_insideGroup(point)) {
         _transformSession = StudyTransformSession(
           d,
           Set.of(_selection),
@@ -1196,6 +1249,7 @@ class StudyCanvasState extends State<StudyCanvas>
     if (_drawingPointer == e.pointer) _realStylus(e);
     final d = document!;
     if (!_pointers.containsKey(e.pointer)) return;
+    if (_moveConnectionPress(e)) return;
     if (_cardHoldOrigin != null) {
       final pen = e.kind == PointerDeviceKind.stylus;
       if ((e.localPosition - _cardHoldOrigin!).distance > (pen ? 6 : 8)) {
@@ -1307,7 +1361,11 @@ class StudyCanvasState extends State<StudyCanvas>
                     ),
                   )
                   .toList();
-        _setRegionSelection(to, polygon);
+        // Only the crop geometry is needed while the edge follows the pointer.
+        // Resolve card and ink membership once on release.
+        _selectionBounds = to;
+        _selectionPolygon = polygon;
+        _cursor.value++;
         _update(() {});
       } else {
         _transformSession?.preview(translation: p - _transformStart);
@@ -1325,8 +1383,13 @@ class StudyCanvasState extends State<StudyCanvas>
       _marquee = _lassoRectangle
           ? Rect.fromPoints(_start!, p)
           : _marquee!.expandToInclude(Rect.fromPoints(p, p));
-      if (_lasso.length < 2048 && (_lasso.last - p).distance > 2 / d.zoom)
+      if (!_lassoRectangle && (_lasso.last - p).distance > 2 / d.zoom) {
+        if (_lasso.length >= 2048) {
+          final reduced = [for (var i = 0; i < _lasso.length; i += 2) _lasso[i]];
+          _lasso..clear()..addAll(reduced);
+        }
         _lasso.add(p);
+      }
       _cursor.value++;
     }
   }
@@ -1354,6 +1417,7 @@ class StudyCanvasState extends State<StudyCanvas>
     _readingContacts.remove(e.pointer);
     final d = document!;
     if (!_pointers.containsKey(e.pointer)) return;
+    _endConnectionPress(e);
     if (_transformSession != null && _transformPointer == null)
       _finishTransform(cancel: e is PointerCancelEvent);
     _cancelCardHold();
@@ -1455,12 +1519,15 @@ class StudyCanvasState extends State<StudyCanvas>
       if (_tool == StudyTool.region &&
           _marquee != null &&
           e is! PointerCancelEvent) {
-        _finishSelection();
+        _finishSelection(_world(e.localPosition));
       }
-      if (_selectionHandle != null &&
-          e is PointerCancelEvent &&
-          _selectionResizeStart != null) {
-        _setRegionSelection(_selectionResizeStart!, _selectionResizePolygon);
+      if (_selectionHandle != null) {
+        final cancelled = e is PointerCancelEvent;
+        _setRegionSelection(
+          cancelled ? _selectionResizeStart! : _selectionBounds!,
+          cancelled ? _selectionResizePolygon : _selectionPolygon,
+          keepCrop: true,
+        );
       }
       // The composer's screenshot follows the resized region.
       if (_selectionHandle != null && _quickAsk && _quickImages) {
@@ -1488,6 +1555,7 @@ class StudyCanvasState extends State<StudyCanvas>
 
   void _scroll(PointerSignalEvent e) {
     if (e is! PointerScrollEvent ||
+        _cardLinkDrag != null ||
         _drawingPointer != null ||
         _overControls(e.position, includePdf: _tool != StudyTool.pan) ||
         (_tool == StudyTool.select &&
@@ -1531,6 +1599,10 @@ class StudyCanvasState extends State<StudyCanvas>
     for (final c in cards) {
       r = r.expandToInclude(c.rect);
     }
+    _fitBounds(r);
+  }
+
+  void _fitBounds(Rect r) {
     final zoom = math
         .min(
           (_viewport.width - 100) / r.width,
@@ -1638,35 +1710,40 @@ class StudyCanvasState extends State<StudyCanvas>
       _status = l10n.studyImporting;
     });
     try {
-      final files = <XFile>[];
+      final files = <_StudyImportFile>[];
       if (provided != null) {
-        files.addAll(provided);
+        files.addAll(provided.map(_StudyImportFile.local));
       } else if (fromClipboard) {
-        final paths = await widget.readClipboardFiles();
+        final paths = Platform.isMacOS ? await widget.readClipboardFiles() : <String>[];
         for (final path in paths.toSet()) {
           final suffix = filePath.extension(path).toLowerCase();
           if (suffix.length > 1 && _fileExtensions.contains(suffix.substring(1)) &&
               await FileSystemEntity.type(path) == FileSystemEntityType.file) {
-            files.add(XFile(path));
+            files.add(_StudyImportFile.local(XFile(path)));
           }
         }
         if (files.isEmpty) {
-          if (mounted && paths.isNotEmpty) _toast(l10n.studyShelfUnsupported);
-          return;
+          if (paths.isNotEmpty) {
+            if (mounted) _toast(l10n.studyShelfUnsupported);
+            return;
+          }
+          final image = await _clipboardFile(widget.readClipboardImage);
+          if (image == null) return;
+          files.add(image);
         }
       } else if (courseware == null) {
         final file = await openFile(acceptedTypeGroups: [
           XTypeGroup(label: l10n.studyMaterials, extensions: _fileExtensions),
         ]);
         if (file == null) return;
-        files.add(file);
+        files.add(_StudyImportFile.local(file));
       }
       if (!mounted || document != d) return;
       final center = at ?? _world(_viewport.center(Offset.zero));
       var y = center.dy - (at == null ? 120 : 60);
       final failures = <String>[];
       // A library reference produces one batch; copied files produce one each.
-      for (final file in <XFile?>[if (courseware != null) null, ...files]) {
+      for (final file in <_StudyImportFile?>[if (courseware != null) null, ...files]) {
         if (!mounted || document != d) return;
         try {
           final dynamic out;
@@ -1709,6 +1786,58 @@ class StudyCanvasState extends State<StudyCanvas>
         if (_saveError == null) _status = l10n.studySaved;
       });
     }
+  }
+
+  String _cardHeader(StudyCard card) {
+    if (card.headerTitle.isNotEmpty) return card.headerTitle;
+    if (card.passageNote) {
+      final quote = card.sources.firstOrNull?.quote.trim();
+      if (quote != null && quote.isNotEmpty) {
+        return quote.replaceAll(RegExp(r'\s+'), ' ').characters.take(60).toString();
+      }
+    }
+    if (card.type == 'pdf' && card.pdfColumn.isNotEmpty) {
+      return l10n.studyCardPdfPage(card.title, card.page, card.pageCount);
+    }
+    return card.title;
+  }
+
+  Future<String?> _askCardTitle(String initial) async {
+    var title = initial;
+    return showDialog<String>(
+      context: context,
+      builder: (ctx) {
+        void submit() {
+          final value = title.trim();
+          if (value.isNotEmpty && value.runes.length <= 240) Navigator.pop(ctx, value);
+        }
+        return StatefulBuilder(builder: (context, rebuild) => AlertDialog(
+          title: Text(l10n.commonRename),
+          content: TextFormField(
+            initialValue: initial,
+            autofocus: true,
+            maxLength: 240,
+            onChanged: (value) => rebuild(() => title = value),
+            onFieldSubmitted: (_) => submit(),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(l10n.commonCancel)),
+            FilledButton(onPressed: title.trim().isEmpty || title.trim().runes.length > 240 ? null : submit, child: Text(l10n.commonSave)),
+          ],
+        ));
+      },
+    );
+  }
+
+  Future<void> _renameCard(StudyCard card) async {
+    final d = document!;
+    final initial = _cardHeader(card);
+    final value = await _askCardTitle(initial);
+    if (!mounted || document != d || !d.cards.contains(card) || !d.editable(card.layer) ||
+        value == null || value == initial) return;
+    d.checkpoint();
+    card.headerTitle = value;
+    d.changed();
   }
 
   Future<void> _text([StudyCard? card, TextRange? passage]) async {
@@ -1819,11 +1948,22 @@ class StudyCanvasState extends State<StudyCanvas>
   }
 
   Future<void> _ask() async {
+    final single = _singleFrameCard;
+    if (single != null && !_selectionReady) {
+      _selectionBounds = _regionSelection = single.visualBounds;
+      _selectionPolygon = single.corners;
+      _cropOnly = false;
+      _selectionReady = true;
+      _tool = StudyTool.region;
+    }
+
     if (_selectionReady &&
         _selectionBounds != null &&
         _tool == StudyTool.region) {
       _update(() => _quickAsk = true);
-      if (_quickImages) await _previewQuickVision();
+      if (_quickImages && (!_hasSelectedImage || _detail.strokeIds.isNotEmpty)) {
+        await _previewQuickVision();
+      }
     } else {
       await _openConversation();
     }
@@ -1855,6 +1995,7 @@ class StudyCanvasState extends State<StudyCanvas>
         selectionBounds: _selectionBounds,
         task: action == null ? null : 'propose_draft',
         allowImages: _quickImages,
+        captureRegion: !_hasSelectedImage || _detail.strokeIds.isNotEmpty,
         snapshot: _quickImages ? _quickSnapshot : null,
       );
       if (!mounted) return;
@@ -1994,6 +2135,7 @@ class StudyCanvasState extends State<StudyCanvas>
         _measureSelectionControls();
         _selectionToolbarDocked =
             !_snapshotting &&
+            !_selectionDragging && _transformSession == null &&
             _selectionReady &&
             !_quickAsk &&
             _tool == StudyTool.region &&
@@ -2080,7 +2222,8 @@ class StudyCanvasState extends State<StudyCanvas>
               onPointerCancel: _up,
               onPointerSignal: _scroll,
               onPointerPanZoomStart: (e) {
-                if (_drawingPointer != null ||
+                if (_cardLinkDrag != null ||
+                    _drawingPointer != null ||
                     _erasing ||
                     _overControls(e.position, includePdf: false))
                   return;
@@ -2157,16 +2300,14 @@ class StudyCanvasState extends State<StudyCanvas>
                                   clipBehavior: Clip.none,
                                   children: [
                                     Positioned.fill(
-                                      child: IgnorePointer(
-                                        child: RepaintBoundary(
-                                          child: CustomPaint(
-                                            painter: _ConnectionPainter(
-                                              d,
-                                              stage,
-                                              _scene,
-                                              chrome,
-                                            ),
-                                          ),
+                                      child: _ConnectionSurface(
+                                        hoverEnabled: _tool == StudyTool.select &&
+                                            _draggingConnectionId == null,
+                                        painter: _ConnectionPainter(
+                                          d, stage, _scene, chrome,
+                                          _editingConnectionId,
+                                          _edgePanel == _EdgePanel.label,
+                                          _draggingConnectionId,
                                         ),
                                       ),
                                     ),
@@ -2403,6 +2544,9 @@ class StudyCanvasState extends State<StudyCanvas>
                     _tool == StudyTool.region ||
                     (_wholeCardSelected && _drawingPointer == null)))
               _rotationHandle(),
+            _cardLinkPreview(d),
+            if (_editingConnectionId != null && _tool == StudyTool.select)
+              _connectionControls(d),
             StudyCanvasTopBar(
               width: _viewport.width,
               barKey: _topBarKey,
@@ -2430,6 +2574,7 @@ class StudyCanvasState extends State<StudyCanvas>
                     children: [
                       IconButton(
                         tooltip: l10n.studyZoomOut,
+                        style: _canvasToolFeedback(context),
                         visualDensity: VisualDensity.compact,
                         onPressed: () => _zoomBy(1 / 1.2),
                         icon: const Icon(Icons.remove_rounded, size: 18),
@@ -2452,12 +2597,14 @@ class StudyCanvasState extends State<StudyCanvas>
                       ),
                       IconButton(
                         tooltip: l10n.studyZoomIn,
+                        style: _canvasToolFeedback(context),
                         visualDensity: VisualDensity.compact,
                         onPressed: () => _zoomBy(1.2),
                         icon: const Icon(Icons.add_rounded, size: 18),
                       ),
                       IconButton(
                         tooltip: l10n.studyFit,
+                        style: _canvasToolFeedback(context),
                         visualDensity: VisualDensity.compact,
                         onPressed: _fit,
                         icon: const Icon(Icons.fit_screen_outlined, size: 18),
@@ -2513,6 +2660,7 @@ class StudyCanvasState extends State<StudyCanvas>
     final pdfColumn = c.type == 'pdfdoc' && c.pdfColumn.isNotEmpty;
     // Rare actions live in one menu so the header never runs out of room.
     final more = <(String, IconData, VoidCallback?)>[
+      if (d.editable(c.layer)) (l10n.commonRename, Icons.drive_file_rename_outline, () => _renameCard(c)),
       (l10n.cardMemory,Icons.psychology_outlined,()=>_cardMemory(c)),
       if(c.origin case final origin?) (l10n.canvasOrigin,Icons.call_split,()=>openCardLocation(context,widget.api,origin['canvas_id'],origin['card_id'])),
       if (!c.generated)
@@ -2552,17 +2700,11 @@ class StudyCanvasState extends State<StudyCanvas>
           Icons.edit_outlined,
           () => _text(c),
         ),
-      if (c.type != 'lecture' && !pdfColumn && d.canTransformCard(c))
+      if (d.canRemoveCard(c))
         (
           l10n.studyCardDelete,
           Icons.delete_outline_rounded,
-          () {
-            d.checkpoint();
-            d.cards.removeWhere((v) => v.id == c.id);
-            d.connections.removeWhere((v) => v.from == c.id || v.to == c.id);
-            d.strokes.removeWhere((v) => v.anchor == c.id);
-            d.changed();
-          },
+          () => _removeCards({c.id}),
         ),
     ];
     return IgnorePointer(
@@ -2624,17 +2766,11 @@ class StudyCanvasState extends State<StudyCanvas>
                     ],
                     Expanded(
                       child: Tooltip(
-                        message: c.title,
+                        message: _cardHeader(c),
                         ignorePointer: true,
                         waitDuration: const Duration(milliseconds: 600),
                         child: Text(
-                          c.type == 'pdf' && c.pdfColumn.isNotEmpty
-                              ? l10n.studyCardPdfPage(
-                                  c.title,
-                                  c.page,
-                                  c.pageCount,
-                                )
-                              : c.title,
+                          _cardHeader(c),
                           style: Theme.of(context).textTheme.labelLarge
                               ?.copyWith(color: chrome.ink),
                           maxLines: 1,
@@ -2652,6 +2788,7 @@ class StudyCanvasState extends State<StudyCanvas>
                         if (_inlinePDF && c.type == 'pdfdoc')
                           PopupMenuButton<String>(
                             tooltip: l10n.pdfCardView,
+                            style: _canvasToolFeedback(context),
                             iconSize: 17,
                             icon: const Icon(Icons.view_carousel_outlined),
                             enabled: !_importing,
@@ -2731,7 +2868,7 @@ class StudyCanvasState extends State<StudyCanvas>
                                         maxWidth: 220,
                                       ),
                                       child: Text(
-                                        c.title,
+                                        _cardHeader(c),
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                       ),
@@ -2861,6 +2998,8 @@ class StudyCanvasState extends State<StudyCanvas>
                         c,
                         _videoInput(
                           StudyCanvasVideo(
+                            api: widget.api,
+                            title: _cardHeader(c),
                             key: _localVideoKeys.putIfAbsent(
                               c.id,
                               () => GlobalKey<StudyCanvasVideoState>(),

@@ -87,60 +87,58 @@ extension _StudySelectionTools on StudyCanvasState {
   }
 
   /// Editing actions for a selection, behind the bar's 「…」.
-  Widget _selectionActions() {
+  Widget _selectionActions({StudyCard? directCard}) {
     final content = _selection.isNotEmpty || _detail.strokeIds.isNotEmpty;
     final ink = _detail.strokeIds.isNotEmpty;
     return PopupMenuButton<String>(
-      key: const ValueKey('study-selection-actions'),
+      key: ValueKey(directCard == null ? 'study-selection-actions' : 'study-card-selection-more'),
       tooltip: l10n.studySelectionMore,
+      style: _actionBarButtonStyle(context),
       enabled: !_selectionBusy,
       icon: Icon(
         _selectionBusy ? Icons.hourglass_top : Icons.more_horiz,
         size: 17,
       ),
       itemBuilder: (_) => [
-        if (ink)
-          PopupMenuItem(value: 'excerpt', child: Text(l10n.studyExcerpt)),
-        if (content && _linkStart == null)
-          PopupMenuItem(value: 'relate', child: Text(l10n.studyRelate)),
-        if (ink) PopupMenuItem(value: 'width', child: Text(l10n.studySelectionWidth)),
-        PopupMenuItem(
-          value: 'duplicate',
-          enabled: _canDuplicateSelection,
-          child: Text(l10n.studyDuplicateCard),
-        ),
-        const PopupMenuDivider(),
-        PopupMenuItem(value: 'rotate', child: Text(l10n.studyRotateSelection)),
-        PopupMenuItem(
-          value: 'upright',
-          enabled: _selection.length == 1,
-          child: Text(l10n.studyRestoreUpright),
-        ),
-        CheckedPopupMenuItem(
-          value: 'angle-snap',
-          checked: _angleSnapping,
-          child: Text(l10n.studyAngleSnapping),
-        ),
-        PopupMenuItem(
-          value: 'shape',
-          enabled: ink,
-          child: Text(l10n.studyEditShape),
-        ),
-        if (_linkStart != null)
+        if (directCard == null) ...[
+          if (ink)
+            PopupMenuItem(value: 'excerpt', child: Text(l10n.studyExcerpt)),
+          if (content && _linkStart == null)
+            PopupMenuItem(value: 'relate', child: Text(l10n.studyRelate)),
+          if (ink) PopupMenuItem(value: 'width', child: Text(l10n.studySelectionWidth)),
           PopupMenuItem(
-            value: 'cancel-link',
-            child: Text(l10n.studyLinkCancel),
+            value: 'duplicate',
+            enabled: _canDuplicateSelection,
+            child: Text(l10n.studyDuplicateCard),
           ),
-        PopupMenuItem(
-          value: 'filters',
-          child: Text(l10n.studySelectionFilters),
-        ),
-        const PopupMenuDivider(),
-        PopupMenuItem(
-          value: 'delete',
-          enabled: content,
-          child: Text(l10n.commonDelete),
-        ),
+          const PopupMenuDivider(),
+          PopupMenuItem(value: 'rotate', child: Text(l10n.studyRotateSelection)),
+          PopupMenuItem(
+            value: 'upright',
+            enabled: _selection.length == 1,
+            child: Text(l10n.studyRestoreUpright),
+          ),
+          PopupMenuItem(
+            value: 'shape',
+            enabled: ink,
+            child: Text(l10n.studyEditShape),
+          ),
+          if (_linkStart != null)
+            PopupMenuItem(
+              value: 'cancel-link',
+              child: Text(l10n.studyLinkCancel),
+            ),
+          PopupMenuItem(
+            value: 'filters',
+            child: Text(l10n.studySelectionFilters),
+          ),
+          const PopupMenuDivider(),
+          PopupMenuItem(
+            value: 'delete',
+            enabled: content,
+            child: Text(l10n.commonDelete),
+          ),
+        ],
         PopupMenuItem(value: 'clear', child: Text(l10n.studySelectionClear)),
       ],
       onSelected: (value) {
@@ -162,9 +160,6 @@ extension _StudySelectionTools on StudyCanvasState {
             session.commit();
             _scene.value++;
             _update(() {});
-          case 'angle-snap':
-            _update(() => _angleSnapping = !_angleSnapping);
-            unawaited(_saveLayout());
           case 'shape':
             _selectionJob(_editSelectedShape);
           case 'excerpt':
@@ -405,8 +400,7 @@ extension _StudySelectionTools on StudyCanvasState {
     final ink = d.strokes
         .where((s) => _detail.strokeIds.contains(s.id))
         .toList();
-    if (_selection.isNotEmpty ||
-        ink.isEmpty ||
+    if (ink.isEmpty ||
         ink.map((s) => s.gesture).toSet().length != 1 ||
         ink.any((s) => !d.editable(s.layer)))
       throw FormatException(l10n.studyShapeUnavailable);

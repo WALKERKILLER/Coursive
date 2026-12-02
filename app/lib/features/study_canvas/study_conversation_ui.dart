@@ -16,7 +16,8 @@ extension _StudyModules on StudyCanvasState {
     return {
       'revision': document!.revision,
       'objects': ids,
-      'selection': _detail.json(),
+      'selection': _detail.objectId != null || _detail.strokeIds.isNotEmpty
+          ? _detail.json() : <String, dynamic>{},
       'selections': {
         if (_detail.objectId?.isNotEmpty == true && _detail.strokeIds.isEmpty)
           _detail.objectId!: _detail.json(),
@@ -130,7 +131,6 @@ extension _StudyModules on StudyCanvasState {
           _penPlacement = StudyDockPlacement.parse(data['pens'], _penPlacement);
           _aiPlacement = StudyDockPlacement.parse(data['ai'], _aiPlacement);
         }
-        _angleSnapping = data['angle_snapping'] != false;
 
 
       });
@@ -147,7 +147,6 @@ extension _StudyModules on StudyCanvasState {
       jsonEncode({
         'paper': _paperStyle,
         'paper_color': _paperColor,
-        'angle_snapping': _angleSnapping,
       }),
     );
   }

@@ -27,6 +27,7 @@ type StudyAnchor struct {
 	TimeEndMs       int64     `json:"time_end_ms,omitempty"`
 	Fingerprint     string    `json:"fingerprint,omitempty"`
 	Quote           string    `json:"quote,omitempty"`
+	InkRegion       []float64 `json:"ink_region,omitempty"`
 	Region          []float64 `json:"region,omitempty"`
 	StrokeIDs       []string  `json:"stroke_ids,omitempty"`
 }
@@ -48,13 +49,16 @@ type StudyBlock struct {
 	Answer   string     `json:"answer,omitempty"`
 }
 type StudyConnection struct {
-	CommitID string `json:"commit_id,omitempty"`
-	FromEdge string `json:"from_edge,omitempty"`
-	ToEdge   string `json:"to_edge,omitempty"`
-	ID       string `json:"id"`
-	From     string `json:"from"`
-	To       string `json:"to"`
-	Label    string `json:"label"`
+	Color     uint32 `json:"color,omitempty"`
+	Direction string `json:"direction,omitempty"`
+	ShowLabel bool   `json:"show_label,omitempty"`
+	CommitID  string `json:"commit_id,omitempty"`
+	FromEdge  string `json:"from_edge,omitempty"`
+	ToEdge    string `json:"to_edge,omitempty"`
+	ID        string `json:"id"`
+	From      string `json:"from"`
+	To        string `json:"to"`
+	Label     string `json:"label"`
 }
 type StudySelection struct {
 	ObjectID  string    `json:"object_id"`
@@ -196,6 +200,9 @@ func validateStudyContent(o StudyObject) error {
 }
 
 func validStudyAnchor(a StudyAnchor) bool {
+	if len(a.InkRegion) != 0 && (a.Kind != "ink" || len(a.StrokeIDs) == 0 || !validRegion(a.InkRegion, true)) {
+		return false
+	}
 	if !validStudyID(strings.TrimPrefix(a.ID, "object-")) || len(a.WorkspaceID) > 100 || (a.ObjectID != "" && !validStudyID(a.ObjectID)) || len(a.DocumentID) > 1000 || a.Start < 0 || a.End < a.Start || a.End > 1000000 || a.TimeStartMs < 0 || a.TimeEndMs < a.TimeStartMs || a.TimeEndMs > 7*24*3600*1000 || len(a.Fingerprint) > 100 || len(a.Quote) > 8000 || len(a.StrokeIDs) > 500 || !validRegion(a.Region, a.ObjectID != "") {
 		return false
 	}

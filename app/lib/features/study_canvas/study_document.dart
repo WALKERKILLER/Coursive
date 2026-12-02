@@ -45,6 +45,7 @@ class StudyCard {
     required this.rect,
     this.widget,
     this.origin, this.commitId = '',
+    this.headerTitle = '',
     this.title = '',
     this.text = '',
     this.path = '',
@@ -75,7 +76,7 @@ class StudyCard {
   final String id, type;
   final Map<String,dynamic>? widget, origin;
   final String commitId;
-  String layer, title, text, path, source;
+  String layer, title, headerTitle, text, path, source;
   Rect rect;
   String documentId, generation, conversationId, sourceLectureId, originalPath;
   String pdfColumn;
@@ -113,6 +114,24 @@ class StudyCard {
           Rect.fromPoints(points.first, points.first),
           (r, p) => r.expandToInclude(Rect.fromPoints(p, p)),
         );
+  }
+
+  /// Contact with the boundary counts, including the lasso's closing segment.
+  bool touchesLasso(List<Offset> polygon, Path loop, Rect bounds) {
+    if (polygon.length < 3) return false;
+    const tolerance = 1e-7;
+    if (!visualBounds.inflate(tolerance).overlaps(bounds)) return false;
+    final frame = corners;
+    if (loop.contains(frame.first) || containsWorld(polygon.first)) return true;
+    for (var i = 0; i < polygon.length; i++) {
+      final a = polygon[i], b = polygon[(i + 1) % polygon.length];
+      for (var j = 0; j < frame.length; j++) {
+        if (_segmentsNear(a, b, frame[j], frame[(j + 1) % frame.length], tolerance)) {
+          return true;
+        }
+      }
+    }
+    return false;
   }
 
   Rect get contentRect => quarterTurns.isEven
@@ -180,6 +199,7 @@ class StudyCard {
     ),
     origin: (m['origin'] as Map?)?.cast<String,dynamic>(), commitId:m['commit_id'] as String? ?? '',
     widget: (m['widget'] as Map?)?.cast<String,dynamic>(),
+    headerTitle: '${m['header_title'] ?? ''}',
     title: '${m['title'] ?? ''}',
     text: '${m['text'] ?? ''}',
     path: '${m['path'] ?? ''}',
@@ -217,6 +237,7 @@ class StudyCard {
     rect: rect,
     origin: origin == null ? null : Map.of(origin!),commitId:commitId,
     widget: widget == null ? null : jsonDecode(jsonEncode(widget)) as Map<String,dynamic>,
+    headerTitle: headerTitle,
     title: title,
     text: text,
     path: path,
@@ -253,6 +274,7 @@ class StudyCard {
     'y': rect.top,
     'w': rect.width,
     'h': rect.height,
+    if (headerTitle.isNotEmpty) 'header_title': headerTitle,
     'title': title,
     'text': linkedNote ? '' : text,
     'path': path,
@@ -492,7 +514,7 @@ class _StudySnapshot {
       cards = d.cards.map((a) => a.copy()).toList(),
       connections = [
         for (final link in d.connections)
-          StudyConnection(link.id, link.from, link.to, link.label),
+          link.copy(),
       ],
       strokes = d._ink.snapshot(),
       pluginObjects = List.of(d.pluginObjects);
@@ -522,6 +544,22 @@ class StudyDocument extends ChangeNotifier {
   _IndexedStrokes _ink = _IndexedStrokes(const []);
   List<StudyStroke> get strokes => _ink;
   set strokes(List<StudyStroke> value) => _ink = _IndexedStrokes(value);
+  Rect? linkedInkBounds(Iterable<String> ids, {Rect? region}) {
+    Rect? bounds;
+    for (final id in ids) {
+      final stroke = _ink.byId(id);
+      if (stroke == null || !visible(stroke.layer)) return null;
+      bounds = bounds?.expandToInclude(stroke.bounds) ?? stroke.bounds;
+    }
+    if (bounds == null || region == null) return bounds;
+    return Rect.fromLTWH(
+      bounds.left + region.left * bounds.width,
+      bounds.top + region.top * bounds.height,
+      region.width * bounds.width,
+      region.height * bounds.height,
+    ).intersect(bounds);
+  }
+
   int get inkPointCount => _ink.pointCount;
   Iterable<StudyStroke> inkIn(Rect area) =>
       _ink.intersecting(area).map((i) => _ink[i]);
@@ -553,6 +591,13 @@ class StudyDocument extends ChangeNotifier {
           !inkOnCard(card.id).any(
             (s) => layers.any((l) => l.id == s.layer && l.locked),
           ));
+  bool canRemoveCard(StudyCard card) {
+    bool removable(StudyCard c) => canTransformCard(c) &&
+        inkOnCard(c.id).every((stroke) => editable(stroke.layer));
+    return removable(card) && (card.pdfColumn != card.id ||
+        cards.where((c) => c.pdfColumn == card.id).every(removable));
+  }
+
   factory StudyDocument.fromJson(Map m) {
     final version = m['version'];
     if (version is! int || version < 1 || version > currentFormatVersion) {
@@ -666,7 +711,7 @@ class StudyDocument extends ChangeNotifier {
     strokes = s.strokes;
     connections = [
       for (final link in s.connections)
-        StudyConnection(link.id, link.from, link.to, link.label),
+        link.copy(),
     ];
     if (s.pluginObjects.length != pluginObjects.length ||
         Iterable.generate(pluginObjects.length)
@@ -1147,6 +1192,13 @@ class StudyDocument extends ChangeNotifier {
     final loop = Path()..addPolygon(polygon, true);
     final hit = <String>{};
     for (final s in inkIn(region).where(strokeVisible)) {
+      if (hit.contains(s.gesture) || s.points.isEmpty) continue;
+      // An ink sample inside the lasso already proves an intersection.
+      // Only edge grazes and segments crossing between samples need path ops.
+      if (s.width > 0 && s.points.any((point) => loop.contains(point.p))) {
+        hit.add(s.gesture);
+        continue;
+      }
       final intersection = Path.combine(
         PathOperation.intersect,
         loop,

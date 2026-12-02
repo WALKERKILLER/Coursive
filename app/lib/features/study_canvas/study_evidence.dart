@@ -177,15 +177,10 @@ extension _StudyEvidence on StudyCanvasState {
       return _EvidenceView.invalid(l10n.studyEvidenceOtherLecture);
     }
     if (a.kind == 'ink') {
-      final ink = d.strokes
-          .where((s) => a.strokeIds.contains(s.id) && d.visible(s.layer))
-          .toList();
-      if (ink.isEmpty || ink.length != a.strokeIds.length) {
-        return _EvidenceView.invalid(l10n.studyEvidenceStale);
-      }
-      return _EvidenceView(null, [
-        ink.map((s) => s.bounds).reduce((x, y) => x.expandToInclude(y)),
-      ]);
+      final bounds = d.linkedInkBounds(a.strokeIds, region: a.inkRegion);
+      return bounds == null
+          ? _EvidenceView.invalid(l10n.studyEvidenceStale)
+          : _EvidenceView(null, [bounds]);
     }
     final card = _evidenceCard(a);
     if (card == null || !d.visible(card.layer)) {
@@ -369,7 +364,7 @@ extension _StudyEvidence on StudyCanvasState {
       if (card.type == 'lecture') {
         mark.videoBefore = widget.ctl.position.value.inMilliseconds;
         widget.ctl.seekTo(a.timeStartMs);
-        unawaited(widget.ctl.player.pause());
+        unawaited(widget.ctl.pause());
       } else {
         final local = _localVideoKeys[card.id]?.currentState;
         mark.videoBefore =
