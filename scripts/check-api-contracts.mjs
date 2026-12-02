@@ -64,6 +64,9 @@ const residentChat = JSON.parse(await readFile(
 if (!routes.some(r => r.method === residentChat.method && r.path === residentChat.route)) {
   errors.push('resident canvas chat fixture has no registered host route');
 }
+if (residentChat.start_intent?.task !== 'propose_draft' || residentChat.start_intent?.context_scope !== 'course') {
+  errors.push('resident canvas start fixture must request a pending draft from mounted materials');
+}
 const calls = new Set();
 for (const {code, path: file} of [...app, ...agent]) {
   // Skip computed paths: a literal prefix by itself is not a request.

@@ -358,6 +358,7 @@ class StudyCanvasState extends State<StudyCanvas>
   bool _importing = false, _disposed = false;
   final _persistence = StudyCanvasPersistence();
   final _deviceView = DeviceViewportPersistence();
+  String? _pendingStartIntent;
   bool _startConsumed = false, _hasLocalDock = false;
   bool get _hasSaveError => _saveError != null || _deviceView.error != null;
   Timer? _syncCheck;
@@ -562,7 +563,8 @@ class StudyCanvasState extends State<StudyCanvas>
           if(widget.focusCard case final id?) _locateMemoryCard(id);
           if (widget.initialFiles.isNotEmpty) await _import(provided: widget.initialFiles);
           if (mounted && widget.initialIntent.isNotEmpty) {
-            await _startConversation(send: widget.initialIntent, bind: false, task: 'propose_draft');
+            _pendingStartIntent = widget.initialIntent;
+            await _openAssistantCapsule(submitIntent: true);
           }
         });
       }

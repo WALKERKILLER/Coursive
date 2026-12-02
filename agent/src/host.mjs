@@ -20,7 +20,7 @@ import { bundledPluginsDir, PluginHost } from "./plugins.mjs";
 import { generateTimeline } from "./timeline.mjs";
 import { TranscriptReviewer } from "./transcript-review.mjs";
 import { runLessonStudy } from "./lesson-study.mjs";
-import { canvasChatRequest,runResidentCanvasTurn } from "./canvas-chat.mjs";
+import { canvasChatRequest,residentCanvasBinding,runResidentCanvasTurn } from "./canvas-chat.mjs";
 import { CanvasRunner } from "./canvas-agent.mjs";
 import { api } from "./daemon.mjs";
 import { fmtStamp, TaskScheduler } from "./tasks.mjs";
@@ -396,7 +396,7 @@ function messageView(m) {
 			.map((c) => c.text)
 			.join("");
 		return { role: "user",
-			...(m.coursiveCanvas?.selection ? {canvas: {id: m.coursiveCanvas.id, selection: m.coursiveCanvas.selection}} : {}),
+			...(m.coursiveCanvas?.selection ? {canvas: residentCanvasBinding(m.coursiveCanvas)} : {}),
 			text: t.replace(/^<context>[\s\S]*?<\/context>\n\n/, "") };
 	}
 	if (m.role === "assistant") {

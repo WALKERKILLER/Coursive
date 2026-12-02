@@ -5,7 +5,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {SessionManager} from '@earendil-works/pi-coding-agent';
 import {CanvasRunner} from './canvas-agent.mjs';
-import {canvasChatRequest, residentCanvasHistory, runResidentCanvasTurn} from './canvas-chat.mjs';
+import {canvasChatRequest, residentCanvasBinding, residentCanvasHistory, runResidentCanvasTurn} from './canvas-chat.mjs';
 
 const fixture = JSON.parse(await readFile(new URL('../../daemon/internal/server/testdata/canvas-library/resident-chat.json', import.meta.url)));
 const binding = fixture.request.canvas;
@@ -77,6 +77,17 @@ test('invalid bindings cannot select another route, inject history or send unapp
   assert.equal(request.history, undefined);
   assert.equal(request.allow_images, undefined);
   assert.equal(request.task, undefined);
+});
+
+test('a canvas start intent can request a pending draft from its mounted materials', () => {
+  const start = {...binding, ...fixture.start_intent, pack_ids:['unrelated'], history:['extra']};
+  const request = canvasChatRequest(start, question);
+  assert.deepEqual(request, {canvas_id:binding.id, selection:binding.selection, question, model_choice:undefined,
+    task:'propose_draft', context_scope:'course'});
+  assert.deepEqual(residentCanvasBinding({...start, key:'internal'}), {...binding, ...fixture.start_intent});
+  const ordinary = canvasChatRequest({...binding, context_scope:'course'}, question);
+  assert.equal(ordinary.context_scope, undefined);
+  assert.equal(ordinary.task, undefined);
 });
 
 test('a cancelled resident turn never appends a late model reply', async () => {

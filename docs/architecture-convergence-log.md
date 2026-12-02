@@ -211,3 +211,5 @@ Go 格式与 vet 通过，23 个有测试的包通过竞态检查。Agent 检查
 点卡片顶栏的「就这张卡提问」会在旁边放置可移动的旁问便签。核对讲义自测会带上学生此刻的原回答、题目和已核实的摘文。两种入口均保留 Daemon 返回的来源定位，重开时按会话 ID 读取原问题。相关 Flutter 专项 43 项、全量 512 项通过。[注释顶栏](../app/test/study_markdown_reading_test.dart)与[讲义自测](../app/test/study_quick_question_test.dart)
 
 选区截图可以拖到现有旁问，也可以另起一张旁问便签。投递前复核画布版本、选区范围和来源，取消拖动时丢弃临时截图。专项通过，Flutter 全量通过 513 项，分析余 406 项 info。[截图拖放测试](../app/test/study_quick_question_test.dart)
+
+带学习意图打开画布时，原有小 C 全局会话负责生成待审草稿。进入画布时界面保持收起。进入前停在定时任务会话、助手暂未就绪、编辑问题后收起再展开，以及第二轮普通提问均有回归覆盖。Flutter 全量 515 项通过，Agent 检查及 192 项测试通过，静态分析余 407 项 info。[启动回归](../app/test/canvas_start_test.dart)与[宿主绑定测试](../agent/src/canvas-chat.test.mjs)

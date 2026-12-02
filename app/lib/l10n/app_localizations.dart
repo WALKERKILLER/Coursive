@@ -14361,6 +14361,12 @@ abstract class AppLocalizations {
   /// **'尚未收到草稿回执，请查看画布上的待审草稿。'**
   String get canvasDraftReceiptMissing;
 
+  /// No description provided for @canvasAssistantPending.
+  ///
+  /// In zh, this message translates to:
+  /// **'小 C 暂时无法接收画布请求。就绪后可从右上角继续。'**
+  String get canvasAssistantPending;
+
   /// No description provided for @canvasWritesNeedReview.
   ///
   /// In zh, this message translates to:

@@ -25,6 +25,7 @@ import '../lib/widgets/glass_rail.dart';
 import '../lib/features/assistant/assistant_controller.dart';
 import '../lib/features/assistant/assistant_panel.dart';
 import '../lib/features/home/canvas_start.dart';
+import '../lib/features/library/notebooks.dart' show openNotebook;
 import '../lib/features/materials/materials_page.dart';
 import '../lib/features/study_canvas/study_canvas.dart';
 import '../lib/features/study_canvas/study_document.dart';
@@ -37,6 +38,9 @@ class _Api extends FixtureApi {
   Completer<void>? lectureRead;
   @override
   Future<dynamic> get(String path, [Map<String, String>? query]) async {
+    if (path == '/agent/sessions/resident' || path == '/agent/sessions/scheduled') {
+      return {'kind': path.endsWith('resident') ? 'bot' : 'task', 'messages': []};
+    }
     if (path == '/api/lectures/fixture') {
       if (lectureRead != null) await lectureRead!.future;
       return {
@@ -132,12 +136,13 @@ class _Agent extends AssistantController {
   final tasks = <String>[];
   Map<String, dynamic>? sentCanvas;
   @override
-  bool get ready => true;
+  bool get ready => available;
+  bool available = true;
   @override
-  Future<void> send(String text, {Map<String, dynamic>? canvas}) async {
+  Future<void> send(String text, {Map<String, dynamic>? canvas, VoidCallback? onStarted}) async {
     sentCanvas = canvas;
     tasks.add(text);
-    if (canvas != null) await super.send(text, canvas: canvas);
+    if (canvas != null) await super.send(text, canvas: canvas, onStarted: onStarted);
   }
 }
 
@@ -320,6 +325,66 @@ void main() {
     await t.pumpWidget(const SizedBox());
     await t.pump(const Duration(seconds: 3));
   });
+
+  for (final available in [true, false]) {
+    testWidgets('a canvas start intent stays in the resident session (ready: $available)', (t) async {
+      // The resident avatar continues to animate while its dialog is open.
+      Future<void> animateRoute() async {
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 400));
+        await t.pump();
+      }
+
+      final (api, agent) = await pump(t, const Text('library'));
+      await agent.openSession('resident');
+      await agent.openSession('scheduled');
+      agent.available = available;
+      unawaited(openNotebook(t.element(find.text('library')), '0123456789abcdef0123456789abcdef',
+        'Review', packIds: const ['math'], intent: 'Prepare a review'));
+      await animateRoute();
+      expect(find.byType(AssistantPanel), findsNothing);
+      expect(find.byKey(const ValueKey('study-stage-idle')), findsNothing);
+      expect(api.doc['objects'], isEmpty);
+      if (!available) {
+        expect(api.lastChat, isNull);
+        agent.available = true;
+        await t.tap(find.byKey(const ValueKey('study-assistant-capsule')));
+        await animateRoute();
+        final field = find.descendant(of: find.byType(AssistantPanel), matching: find.byType(TextField)).last;
+        expect(t.widget<TextField>(field).controller!.text, 'Prepare a review');
+        await t.enterText(field, 'Review the examples');
+        await t.tap(find.byTooltip(l10n.commonCollapse));
+        await animateRoute();
+        await t.tap(find.byKey(const ValueKey('study-assistant-capsule')));
+        await animateRoute();
+        expect(t.widget<TextField>(field).controller!.text, 'Review the examples');
+        await t.tap(find.byTooltip(l10n.chatSend));
+        await animateRoute();
+      }
+      final wire = jsonDecode(File('../daemon/internal/server/testdata/canvas-library/resident-chat.json').readAsStringSync());
+      final request = api.lastChat!['request'] as Map;
+      expect(request['session_id'], 'resident');
+      expect(request['message'], available ? 'Prepare a review' : 'Review the examples');
+      for (final key in ['task', 'context_scope']) {
+        expect(request['canvas'][key], wire['start_intent'][key]);
+      }
+      expect(request['canvas']['selection']['objects'], isEmpty);
+      expect(api.conversations, isEmpty);
+      expect(api.doc['objects'], isEmpty);
+      if (!available) {
+        final field = find.descendant(of: find.byType(AssistantPanel), matching: find.byType(TextField)).last;
+        await t.enterText(field, 'One more question');
+        await t.pump();
+        await t.tap(find.byTooltip(l10n.chatSend));
+        await animateRoute();
+        expect(api.lastChat!['request']['message'], 'One more question');
+        expect(api.lastChat!['request']['canvas']['task'], isNull);
+        expect(api.lastChat!['request']['canvas']['context_scope'], isNull);
+      }
+      await t.pumpWidget(const SizedBox());
+      await t.pump(const Duration(seconds: 3));
+    });
+  }
 
   testWidgets('blank opens directly and closing requests conditional discard', (
     t,

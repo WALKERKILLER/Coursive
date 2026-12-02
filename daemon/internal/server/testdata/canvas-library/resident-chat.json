@@ -12,5 +12,6 @@
         "selection": {"object_id": "source", "start": 7, "end": 11}
       }
     }
-  }
+  },
+  "start_intent": {"task": "propose_draft", "context_scope": "course"}
 }

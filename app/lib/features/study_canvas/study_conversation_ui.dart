@@ -398,7 +398,6 @@ class _ConversationBodyState extends State<_ConversationBody> {
         if (!mounted) return;
         if (initial['send'] is String) {
           data!['allow_images'] = initial['allow_images'] == true;
-          if (owner.widget.initialIntent == initial['send'] && owner.widget.packIds.isNotEmpty) data!['context_scope'] = 'course';
           input.text = initial['send'] as String;
           await start(task: initial['task'] as String?);
         } else if (initial['pick'] == true) {

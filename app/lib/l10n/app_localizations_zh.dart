@@ -8212,6 +8212,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get canvasDraftReceiptMissing => '尚未收到草稿回执，请查看画布上的待审草稿。';
 
   @override
+  String get canvasAssistantPending => '小 C 暂时无法接收画布请求。就绪后可从右上角继续。';
+
+  @override
   String get canvasWritesNeedReview => '画布修改需确认';
 
   @override

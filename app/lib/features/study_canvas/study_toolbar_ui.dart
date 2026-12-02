@@ -188,7 +188,7 @@ extension _StudyToolbars on StudyCanvasState {
     ),
   );
 
-  Future<void> _openAssistantCapsule() async {
+  Future<void> _openAssistantCapsule({bool submitIntent = false}) async {
     final doc = document;
     if (doc == null) return;
     // Capture text offsets before the dialog takes keyboard focus.
@@ -200,7 +200,27 @@ extension _StudyToolbars on StudyCanvasState {
     final edit = doc.edit;
     if (!await flush() || !mounted || document != doc || doc.edit != edit) return;
     selection['revision'] = doc.revision;
+    final assistant = context.read<AssistantController?>();
+    if (assistant == null || !await assistant.prepareCanvasChat()) {
+      if (mounted) _toast(l10n.canvasAssistantPending);
+      return;
+    }
+    if (!mounted || document != doc || doc.edit != edit) return;
     final binding = {'id': widget.host.id, 'selection': selection};
+    final startRequest = {
+      ...binding, 'task': 'propose_draft',
+      if (widget.packIds.isNotEmpty) 'context_scope': 'course',
+    };
+    if (submitIntent) {
+      final intent = _pendingStartIntent;
+      if (intent == null) return;
+      await assistant.send(intent, canvas: startRequest, onStarted: () => _pendingStartIntent = null);
+      if (mounted) {
+        if (_pendingStartIntent != null) _toast(l10n.canvasAssistantPending);
+        await _draftReview.refresh();
+      }
+      return;
+    }
     await showDialog<void>(
       context: context,
       barrierColor: Colors.transparent,
@@ -213,6 +233,8 @@ extension _StudyToolbars on StudyCanvasState {
           height: math.min(680, MediaQuery.sizeOf(dialog).height - 32),
           child: AssistantPanel(
             docked: true, embedded: true, canvas: binding,
+            startIntent: _pendingStartIntent, startRequest: startRequest,
+            onIntentChanged: (text) => _pendingStartIntent = text,
             canvasTitle: _canvasTitle ?? widget.title ?? widget.host.player?.lecture?.shortTitle,
             onCollapse: () => Navigator.pop(dialog),
             onCanvasEvidence: (evidence) {

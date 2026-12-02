@@ -2,6 +2,15 @@
 // the session history. Tools and evidence belong to this one frozen selection.
 import { stripMarkers } from './canvas-agent.mjs';
 
+function draftIntentFields(binding) {
+  if (binding.task !== 'propose_draft') return {};
+  return {task: 'propose_draft', ...(binding.context_scope === 'course' && {context_scope: 'course'})};
+}
+
+export function residentCanvasBinding(canvas) {
+  return {id: canvas.id, selection: canvas.selection, ...draftIntentFields(canvas)};
+}
+
 export function canvasChatRequest(binding, question, modelChoice) {
   const id = binding?.id;
   const notebook = typeof id === 'string' && /^nb:[a-f0-9]{32}$/.test(id);
@@ -15,6 +24,7 @@ export function canvasChatRequest(binding, question, modelChoice) {
   return {
     ...(notebook ? {canvas_id: id} : {lecture_id: id.slice(4)}),
     question, model_choice: modelChoice, selection,
+    ...draftIntentFields(binding),
   };
 }
 
@@ -48,7 +58,7 @@ export async function runResidentCanvasTurn(runner, session, request, signal) {
   if (result.state !== 'done') throw new Error(result.error);
   const binding = {id: canvas, key: result.context_key};
   const user = {role: 'user', content: request.question, timestamp,
-    coursiveCanvas: {...binding, selection: request.selection}};
+    coursiveCanvas: {...binding, selection: request.selection, ...draftIntentFields(request)}};
   const reply = {...resident.completion, role: 'assistant',
     content: [{type: 'text', text: result.answer}], stopReason: 'stop', coursiveCanvas: binding,
     coursiveEvidence: result.evidence};

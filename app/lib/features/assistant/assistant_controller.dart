@@ -270,6 +270,23 @@ class AssistantController extends ChangeNotifier {
 
   // An explicit selection supersedes outstanding startup and history reads.
   int _selection = 0;
+  String _sessionKind = 'chat';
+  String? _lastGlobalSession;
+
+  bool get _globalSession => _sessionKind == 'chat' || _sessionKind == 'bot';
+
+  Future<bool> prepareCanvasChat() async {
+    if (loadingSession) return false;
+    if (_globalSession) return true;
+    if (busy) return false;
+    final id = _lastGlobalSession ?? bot['session_id'] as String?;
+    if (id == null || id.isEmpty) {
+      newPlainChat();
+      return true;
+    }
+    await openSession(id);
+    return !_disposed && sessionId == id && !loadingSession && _globalSession;
+  }
   ({String id, String title})? course;
 
   bool composerFocused = false;
@@ -419,6 +436,8 @@ class AssistantController extends ChangeNotifier {
   }
 
   int _select({String? id, ({String id, String title})? pack, bool loading = false}) {
+    if (_globalSession && sessionId != null) _lastGlobalSession = sessionId;
+    _sessionKind = id != null ? 'loading' : pack == null ? 'chat' : 'course';
     final selection = ++_selection;
     sessionId = id;
     course = pack;
@@ -483,6 +502,7 @@ class AssistantController extends ChangeNotifier {
       messages = _fromHistory(jsonList(r['messages']));
       stats = (r['stats'] as Map?)?.cast<String, dynamic>();
       final cid = '${r['course_id'] ?? ''}';
+      _sessionKind = '${r['kind'] ?? (cid.isEmpty ? 'chat' : 'course')}';
       course = cid.isEmpty ? null : (id: cid, title: '${r['course'] ?? ''}');
     } catch (e) {
       if (_disposed || selection != _selection) return;
@@ -496,6 +516,7 @@ class AssistantController extends ChangeNotifier {
     await app.api.deleteAssistantSession(id);
     sessions.removeWhere((s) => s.id == id);
     if (sessionId == id) newPlainChat();
+    if (_lastGlobalSession == id) _lastGlobalSession = null;
     notifyListeners();
   }
 
@@ -550,12 +571,13 @@ class AssistantController extends ChangeNotifier {
     return c;
   }
 
-  Future<void> send(String text, {Map<String, dynamic>? canvas}) async {
+  Future<void> send(String text, {Map<String, dynamic>? canvas, VoidCallback? onStarted}) async {
     final msg = text.trim();
     if (msg.isEmpty || loadingSession || busy || !ready) return;
+    if (canvas != null && !_globalSession && !await prepareCanvasChat()) return;
     final selection = _selection;
     await _preferenceWrite;
-    if (_disposed || selection != _selection || busy) return;
+    if (_disposed || selection != _selection || busy || !ready || loadingSession || canvas != null && !_globalSession) return;
     if (_selection == 0) _selection++;
     if (_preferenceError != null) {
       final reply = ChatMessage.assistant()..error = l10n.modelPrefsSaveFailed;
@@ -568,6 +590,7 @@ class AssistantController extends ChangeNotifier {
         ? players.value?.lectureId ?? '' : canvasId.startsWith('lec:') ? canvasId.substring(4) : '');
     final reply = ChatMessage.assistant()..streaming = true;
     messages = [...messages, ChatMessage.user(msg, canvas: canvas), reply];
+    onStarted?.call();
     final done = _turnDone = Completer<void>();
     _stream = app.api.sse('/agent/chat', method: 'POST', body: {
       'session_id': ?sessionId,
@@ -594,6 +617,7 @@ class AssistantController extends ChangeNotifier {
     switch (e['type']) {
       case 'start':
         sessionId = '${e['session_id']}';
+        _sessionKind = e['kind'] as String? ?? _sessionKind;
         r.model = e['model']?.toString();
         if (e['kind'] == 'bot') bot = {...bot, 'session_id': sessionId};
       case 'block':

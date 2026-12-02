@@ -124,12 +124,15 @@ Future<void> showAssistantSheet(BuildContext context) => showModalBottomSheet(
 /// Resident assistant: docked beside the shell on wide windows, full screen on
 /// phones, and as a tab inside the player.
 class AssistantPanel extends StatefulWidget {
-  const AssistantPanel({super.key, required this.docked, this.embedded = false, this.canvas, this.canvasTitle, this.onCollapse, this.onCanvasEvidence});
+  const AssistantPanel({super.key, required this.docked, this.embedded = false, this.canvas, this.canvasTitle, this.onCollapse, this.onCanvasEvidence, this.startIntent, this.startRequest, this.onIntentChanged});
   final bool docked;
   final Map<String, dynamic>? canvas;
   final String? canvasTitle;
   final VoidCallback? onCollapse;
   final ValueChanged<Map>? onCanvasEvidence;
+  final String? startIntent;
+  final Map<String, dynamic>? startRequest;
+  final ValueChanged<String?>? onIntentChanged;
 
   /// Inside another surface (player tab): no close/undock controls.
   final bool embedded;
@@ -140,7 +143,8 @@ class AssistantPanel extends StatefulWidget {
 
 class _AssistantPanelState extends State<AssistantPanel> {
   final _scroll = ScrollController();
-  final _input = TextEditingController();
+  late final _input = TextEditingController(text: widget.startIntent);
+  late bool _startingCanvas = widget.startIntent != null;
   final _focus = FocusNode();
   bool _history = false;
   bool _atBottom = true;
@@ -181,9 +185,13 @@ class _AssistantPanelState extends State<AssistantPanel> {
   void _send() {
     final a = context.read<AssistantController>();
     final t = _input.text;
-    if (t.trim().isEmpty || a.busy || a.loadingSession) return;
-    _input.clear();
-    a.send(t, canvas: widget.canvas);
+    if (t.trim().isEmpty || a.busy || a.loadingSession || !a.ready) return;
+    final intentChanged = widget.onIntentChanged;
+    unawaited(a.send(t, canvas: _startingCanvas ? widget.startRequest : widget.canvas, onStarted: () {
+      if (_startingCanvas) intentChanged?.call(null);
+      _startingCanvas = false;
+      if (mounted && _input.text == t) _input.clear();
+    }));
     _toBottom();
   }
 
@@ -404,6 +412,7 @@ class _AssistantPanelState extends State<AssistantPanel> {
     final tt = Theme.of(context).textTheme;
     final groups = <String, List<ChatSession>>{};
     for (final s in a.sessions) {
+      if (widget.canvas != null && {'course', 'task'}.contains(s.kind)) continue;
       final g = switch (s.kind) {
         'course' => s.course.isEmpty ? l10n.canvasSourcePacks : s.course,
         'task' => l10n.commonScheduledTasks,
@@ -539,7 +548,7 @@ class _AssistantPanelState extends State<AssistantPanel> {
       Text(title, style: tt.headlineSmall, textAlign: TextAlign.center),
       const SizedBox(height: Space.xs),
       Text(body, style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant, height: 1.5), textAlign: TextAlign.center),
-      if (course == null && (screen['course_id'] ?? '').isNotEmpty) ...[
+      if (widget.canvas == null && course == null && (screen['course_id'] ?? '').isNotEmpty) ...[
         const SizedBox(height: Space.md),
         Center(
           child: FilledButton.tonalIcon(
@@ -626,6 +635,7 @@ class _AssistantPanelState extends State<AssistantPanel> {
                 },
                 child: TextField(
                   controller: _input,
+                  onChanged: (text) { if (_startingCanvas) widget.onIntentChanged?.call(text); },
                   focusNode: _focus,
                   minLines: 1,
                   maxLines: 6,
