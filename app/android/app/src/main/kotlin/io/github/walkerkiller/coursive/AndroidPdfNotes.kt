@@ -19,6 +19,8 @@ import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAnnotationMarkup
 import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAppearanceDictionary
 import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDAppearanceStream
 import com.tom_roush.pdfbox.pdmodel.interactive.annotation.PDBorderStyleDictionary
+import com.tom_roush.pdfbox.text.PDFTextStripper
+import com.tom_roush.pdfbox.pdmodel.interactive.documentnavigation.outline.PDOutlineItem
 import com.tom_roush.pdfbox.rendering.PDFRenderer
 import io.flutter.plugin.common.MethodCall
 import java.io.ByteArrayOutputStream
@@ -151,10 +153,54 @@ internal object AndroidPdfNotes {
         page.annotations.add(mark)
     }
 
+    private fun navigation(doc: PDDocument, request: Map<*, *>): Map<String, Any> {
+        val count = doc.numberOfPages
+        require(!doc.isEncrypted && count in 1..5000)
+        val query = (request["query"] as? String).orEmpty().trim()
+        require(query.length <= 200)
+        val items = mutableListOf<Map<String, Any>>()
+        if (query.isEmpty()) {
+            val pending = java.util.ArrayDeque<PDOutlineItem>()
+            val seen = mutableSetOf<Any>()
+            doc.documentCatalog.documentOutline?.firstChild?.let { pending.add(it) }
+            while (pending.isNotEmpty() && seen.size < 500 && !Thread.currentThread().isInterrupted) {
+                val item = pending.pop()
+                if (!seen.add(item.cosObject)) continue
+                val page = item.findDestinationPage(doc)?.let { doc.pages.indexOf(it) } ?: -1
+                if (page in 0 until count) items.add(mapOf("page" to page+1, "title" to item.title.orEmpty().take(200)))
+                item.nextSibling?.let { pending.push(it) }
+                item.firstChild?.let { pending.push(it) }
+            }
+            return mapOf("items" to items, "next" to 0)
+        }
+        val first = request["from"] as? Int ?: 1
+        require(first in 1..count)
+        val last = minOf(count, first+15)
+        val stripper = PDFTextStripper()
+        for (page in first..last) {
+            if (Thread.currentThread().isInterrupted) throw InterruptedException()
+            stripper.startPage = page
+            stripper.endPage = page
+            val text = stripper.getText(doc)
+            val index = text.indexOf(query, ignoreCase = true)
+            if (index >= 0) {
+                val title = text.substring(maxOf(0,index-36), minOf(text.length,index+query.length+60)).replace('\n',' ')
+                items.add(mapOf("page" to page, "title" to title))
+            }
+        }
+        return mapOf("items" to items, "next" to if (last < count) last+1 else 0)
+    }
+
     fun run(context: Context, call: MethodCall): Any {
         PDFBoxResourceLoader.init(context.applicationContext)
         val source = File(call.argument<String>("source")!!).canonicalFile
         val op = call.argument<String>("op")
+        if (op == "navigation") {
+            require(source.name == "opening.pdf" && source.parentFile?.name?.startsWith("coursive-pdf-view-") == true
+                && source.toPath().startsWith(context.cacheDir.canonicalFile.toPath()))
+            val request = call.argument<Map<String, Any>>("edit").orEmpty()
+            return load(context, source).use { navigation(it, request) }
+        }
         if (op == "render") {
             val page = call.argument<Int>("page")!! - 1
             return load(context, source).use { doc ->

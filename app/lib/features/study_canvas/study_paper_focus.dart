@@ -1,0 +1,121 @@
+part of 'study_canvas.dart';
+
+extension _StudyPaperFocus on StudyCanvasState {
+  Widget _paperReader(StudyDocument d, StudyCard card, Widget body) {
+    final paged = card.type == 'pdfdoc';
+    final native = paged && _inlinePDF;
+    final page = paged ? math.max(1, card.page) : 1;
+    final count = paged ? math.max(page, card.pageCount) : 1;
+
+    Future<Map> read(int number) async {
+      if (!paged) return {'text': card.text};
+      return _papers.page(card, number);
+    }
+
+    bool active() =>
+        mounted &&
+        document == d &&
+        d.cards.contains(card) &&
+        _reader.current == card.id;
+
+    return StudyPaperReader(
+      key: ValueKey('study-paper-reader/${card.id}'),
+      body: body,
+      page: page,
+      count: count,
+      read: (number) async => (await read(number))['text'] as String? ?? '',
+      navigation: (query, first) async {
+        if (native) {
+          final state = _pdfBodies[card.id]?.currentState;
+          if (state == null) throw FormatException(l10n.pdfDockChanged);
+          return (await state._opening).navigation(query, first);
+        }
+        if (query.isEmpty) return {'items': [], 'next': 0};
+        final text = (await read(first))['text'] as String? ?? '';
+        final match = RegExp(
+          RegExp.escape(query),
+          caseSensitive: false,
+        ).firstMatch(text);
+        return {
+          'items': [
+            if (match != null)
+              {
+                'page': first,
+                'title': text.substring(
+                  math.max(0, match.start - 36),
+                  math.min(text.length, match.end + 60),
+                ),
+              },
+          ],
+          'next': first < count ? first + 1 : 0,
+        };
+      },
+      jump: (number) async {
+        if (!active() || !paged) return;
+        if (native) {
+          final dock = _pdfBodies[card.id]?.currentState?._reader.currentState;
+          if (dock == null || !dock.jumpToPage(number))
+            throw FormatException(l10n.pdfDockChanged);
+        } else {
+          final data = await read(number);
+          if (!active()) return;
+          card
+            ..path = data['file'] as String
+            ..text = data['text'] as String
+            ..textBoxes = (data['boxes'] as List? ?? const []).cast<Map>()
+            ..pageAspect = (data['width'] as num) / (data['height'] as num);
+        }
+        if (card.page != number) {
+          card.page = number;
+          d.changed();
+        }
+      },
+      useSelection: (number, range, quote, ask) async {
+        if (quote.length > 1500)
+          throw FormatException(l10n.studyPaperExcerptLimit);
+        final actualPage = paged ? number : math.max(1, card.page);
+        final query = <String, dynamic>{
+          'objects': [card.id],
+          'object_pages': {card.id: actualPage},
+          'include_video': false,
+          'selection': {
+            'object_id': card.id,
+            'start': range.start,
+            'end': range.end,
+          },
+        };
+        final anchors = await _selectionSources(query);
+        final a = anchors.singleOrNull;
+        if (!active() ||
+            !d.editable(card.layer) ||
+            a == null ||
+            a.objectId != card.id ||
+            a.kind != 'pdf' ||
+            a.page != actualPage ||
+            a.start != range.start ||
+            a.end != range.end ||
+            a.quote != quote) {
+          throw FormatException(l10n.studySelectionChanged);
+        }
+        if (ask) {
+          await _startAside(beside: card, passageAnchor: a, sourceQuery: query);
+          return;
+        }
+        if (d.cards.length >= 2000) throw FormatException(l10n.studyCardLimit);
+        d.checkpoint();
+        d.cards.add(
+          StudyCard(
+            id: studyId(),
+            type: 'text',
+            layer: card.layer,
+            rect: _placeNear(card.visualBounds, const Size(360, 200)),
+            title: l10n.studyExcerpt,
+            text: quote,
+            sources: [a],
+          ),
+        );
+        d.changed();
+      },
+    );
+  }
+}

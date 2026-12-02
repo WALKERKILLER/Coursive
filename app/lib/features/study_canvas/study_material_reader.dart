@@ -512,7 +512,11 @@ extension _StudyMaterialReader on StudyCanvasState {
           ),
         if (card.type == 'lecture') _lectureToolsButton(),
       ],
-      body: card.type == 'lecture' ? _lectureReadingBody(body) : body,
+      body: switch (card.type) {
+        'lecture' => _lectureReadingBody(body),
+        'pdfdoc' || 'pdf' => _paperReader(d, card, body),
+        _ => body,
+      },
     );
   }
 
