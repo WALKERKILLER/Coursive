@@ -55,6 +55,7 @@ Future<void> selectWord(WidgetTester t, int from, int to, {int occurrence = 0}) 
 
 class _AsideApi extends fixture.FixtureApi {
   _AsideApi(super.doc);
+  Completer<Map>? pendingAnswer;
   @override
   Future<dynamic> studyContext(String id, Map<String, dynamic> query) async {
     final result = await super.studyContext(id, query) as Map;
@@ -65,7 +66,7 @@ class _AsideApi extends fixture.FixtureApi {
   }
 
   @override
-  Future<dynamic> canvasRun(String id) async => {
+  Future<dynamic> canvasRun(String id) async => pendingAnswer?.future ?? {
     'state': 'done',
     'answer': '旁问回答：${request!['question']}',
     'context_key': 'test',
@@ -101,6 +102,91 @@ Finder annotationInput() => find.descendant(
   matching: find.byType(TextField),
 );
 void main() {
+  testWidgets('a folded aside finishes its pending answer without resizing or losing its sources', (t) async {
+    final api = _AsideApi((sheet()..cards.add(imported())).json());
+    final key = await fixture.open(t, api);
+    await selectWord(t, 0, 7);
+    await t.tap(find.text(l10n.studyHandoutAside));
+    await t.pumpAndSettle();
+    final card = key.currentState!.document!.cards.singleWhere((c) => c.passageAside);
+    final frame = find.byKey(ValueKey('study-card/${card.id}'));
+    Finder within(Finder f) => find.descendant(of: frame, matching: f);
+    final answer = api.pendingAnswer = Completer<Map>();
+    await t.enterText(within(find.byType(TextField)), 'Explain this process');
+    await t.tap(within(find.byTooltip('发送')));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 800));
+    expect(api.request?['question'], 'Explain this process');
+    await t.tap(within(find.byTooltip(l10n.studyCardCollapse)));
+    await t.pump();
+    final folded = card.rect;
+    expect(folded.height, 40);
+    expect(within(find.byType(TextField)), findsNothing);
+    final raw = card.json();
+    answer.complete({'state': 'done', 'answer': List.filled(45, 'Long answer.').join('\n'), 'context_key': 'ready'});
+    await t.pumpAndSettle();
+    expect(card.rect, folded);
+    expect(card.json(), raw);
+    expect(api.conversations[card.conversationId]?['turns'].single['state'], 'done');
+    await t.tap(within(find.byTooltip(l10n.studyCardExpand)));
+    await t.pumpAndSettle();
+    expect(card.rect.height, inInclusiveRange(300, 440));
+    expect(card.sources.single.quote, 'process');
+    expect(within(find.byType(TextField)), findsOneWidget);
+    await close(t);
+  });
+
+  for (final legacyFold in [false, true]) {
+    testWidgets('folding and fitting short annotations preserve shared geometry (legacy fold $legacyFold)', (t) async {
+      final note = StudyCard(
+        id: 'short-note', type: 'text', generation: 'markdown-annotation',
+        title: 'Memo', layer: 'main', text: 'One line',
+        rect: Rect.fromLTWH(190, 180, 410, legacyFold ? 60 : 350),
+        collapsed: legacyFold, expandedH: legacyFold ? 350 : 0,
+      );
+      final board = sheet()..cards.add(note);
+      final raw = note.json();
+      final api = _AsideApi(board.json());
+      final state = (await fixture.open(t, api)).currentState!;
+      final doc = state.document!;
+      final card = doc.cards.singleWhere((c) => c.id == note.id);
+      final frame = find.byKey(ValueKey('study-card/${note.id}'));
+      Finder action(String name) => find.descendant(of: frame, matching: find.byTooltip(name));
+      if (legacyFold) {
+        expect(card.rect.size.height, 40);
+        await t.tap(action(l10n.studyCardExpand));
+        await t.pumpAndSettle();
+        expect(card.rect.size, const Size(410, 350));
+      } else {
+        expect(card.rect.height, inInclusiveRange(60, 119));
+      }
+      expect(card.rect.topLeft, note.rect.topLeft);
+      expect(card.json(), raw);
+      await t.tap(action(l10n.studyCardCollapse));
+      await t.pumpAndSettle();
+      expect(card.rect.width, lessThan(300));
+      expect(card.rect.height, 40);
+      expect(card.rect.topLeft, note.rect.topLeft);
+      expect(await state.flush(), isTrue);
+      expect(api.viewport!['collapsed_ids'], contains(note.id));
+      expect(doc.edit, 0);
+      doc.cards.add(StudyCard(id:'unrelated', type:'text', layer:'main', rect:const Rect.fromLTWH(80, 500, 220, 100)));
+      doc.changed();
+      expect(await state.flush(), isTrue);
+      expect((api.doc['objects'] as List).singleWhere((c) => c['id'] == note.id), raw);
+      await close(t);
+      final reopened = (await fixture.open(t, api)).currentState!.document!;
+      final restored = reopened.cards.singleWhere((c) => c.id == note.id);
+      expect(restored.collapsed, isTrue);
+      expect(restored.rect, card.rect);
+      await t.tap(action(l10n.studyCardExpand));
+      await t.pumpAndSettle();
+      expect(restored.rect.width, note.rect.width);
+      expect(restored.json(), raw);
+      await close(t);
+    });
+  }
+
   testWidgets('an expanded handout anchors the aside to the selected heading occurrence', (t) async {
     final card = imported()..text = '# First\n\n$line\n\n## Second\n\n$line';
     final api = _AsideApi((sheet()..cards.add(card)).json());

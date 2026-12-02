@@ -187,3 +187,7 @@ Go 格式、vet 和 race 通过，含 23 个有测试的包。Agent 检查和 18
 补入 `687d4ea` 的凹形套索回归。13 张选中的卡片及附着笔迹都能进入旁问和截图，缺口中的卡片不进入请求。每次最多 24 个来源，笔迹合计占一个。超过上限时保留已输入的问题；客户端不会创建会话或上传截图。Daemon 对来源正文合计保留 24,000 个 UTF-16 单元，按剩余来源分配，避免后选卡片拿不到摘文。[旁问组件测试](../app/test/study_quick_question_test.dart)与[正文预算测试](../daemon/internal/library/study_context_test.go)
 
 Go 格式、vet 与 23 个包的竞态测试通过。Agent 检查及 185 项测试、Flutter 全量 510 项、7 项仓库门禁和 Review Lab 均通过。Flutter 分析余 405 项 info。该批次的组件基准中，书写、选卡平移和缩放 P95 分别为 3.184、7.142 和 2.760 ms。
+
+吸收 `2dcfafe`、`4d3aaa6` 的按内容调整高度与紧凑折叠行为。展开和折叠沿用本机视口侧车。旋转后的注释保留共享几何与手写点，折叠中的旁问继续接收回答。覆盖旧文档中已折叠的卡片，以及本机折叠后编辑其他卡片并重开画布。针对 `5da5788` 的并发改名场景，当前 Daemon 在持锁后读取笔记标题，已用合成外链笔记验证另一端改名后保存正文仍保留新文件名。[文档与问答回归](../app/test/study_markdown_reading_test.dart)、[变换回归](../app/test/study_transform_test.dart)、[外链笔记回归](../daemon/internal/library/canvas_note_test.go)
+
+本批次 Go 格式、vet 与 23 个包的竞态测试、Agent 检查及 185 项测试、Flutter 全量 514 项均通过。Flutter 分析余 405 项 info。

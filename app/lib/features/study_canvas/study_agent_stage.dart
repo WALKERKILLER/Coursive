@@ -673,7 +673,7 @@ class _StageViewState extends State<_StageView>
   /// Loops the flow while the agent works; after an answer, one pass
   /// carries a light along the cited threads.
   void _sync({bool pulse = false}) {
-    if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
+    if (widget.thread?.aside != null || (MediaQuery.maybeDisableAnimationsOf(context) ?? false)) {
       _looping = false;
       _flow.value = 0;
       return;
@@ -712,18 +712,22 @@ class _StageViewState extends State<_StageView>
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     _claim();
-    if (widget.thread?.aside != null) {
+    if (widget.thread?.aside case final card?) {
       final anchor = widget.thread!.passage;
+      if (card.collapsed && owner._reader.aside != card.id) return const SizedBox.shrink();
       return LayoutBuilder(
-        builder: (context, bounds) => Padding(
+        builder: (context, bounds) => _PassageMeasure(
+          onHeight: (h) => owner._fitPassage(card, h),
+          child: Padding(
           padding: const EdgeInsets.all(Space.sm),
           child: Column(
+            mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(
+              Flexible(
                 child: widget.turns.isEmpty
-                    ? Align(
-                        alignment: Alignment.topLeft,
+                    ? SingleChildScrollView(
+                        primary: false,
                         child: Text(
                           anchor?.quote ?? '',
                           maxLines: 4,
@@ -744,9 +748,10 @@ class _StageViewState extends State<_StageView>
                 constraints: BoxConstraints(
                   maxHeight: math.max(0.0, bounds.maxHeight * .60 - 16),
                 ),
-                child: SingleChildScrollView(child: _composerPane(context)),
+                child: SingleChildScrollView(primary: false, child: _composerPane(context)),
               ),
             ],
+          ),
           ),
         ),
       );

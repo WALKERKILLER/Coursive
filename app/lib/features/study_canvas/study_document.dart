@@ -37,6 +37,17 @@ class StudyLayer {
   };
 }
 
+/// Exact shared coordinates plus the device projection at the time it was fitted.
+class _PassageFrame {
+  const _PassageFrame(this.shared, this.display, this.scale, this.turns, this.rotation, this.folded);
+  final Rect shared, display;
+  final double scale, rotation;
+  final int turns;
+  final bool folded;
+
+  Size get layoutSize => (turns.isEven ? shared.size : shared.size.flipped) / scale;
+}
+
 class StudyCard {
   StudyCard({
     required this.id,
@@ -78,6 +89,66 @@ class StudyCard {
   final String commitId;
   String layer, title, headerTitle, text, path, source;
   Rect rect;
+  // The shared frame before a passage was fitted or folded on this device.
+  // Dimensions are in card layout units so a group scale applies only once.
+  _PassageFrame? _passageFrame;
+
+  Rect _frameAtSize(Size size, Rect from) {
+    final current = quarterTurns.isEven ? from.size : from.size.flipped;
+    final next = size * contentScale;
+    if (current == next) return from;
+    final delta = Offset((next.width - current.width) / 2, (next.height - current.height) / 2);
+    final angle = rotation + quarterTurns * math.pi / 2;
+    final shift = Offset(delta.dx * math.cos(angle) - delta.dy * math.sin(angle),
+        delta.dx * math.sin(angle) + delta.dy * math.cos(angle));
+    return Rect.fromCenter(center: from.center + shift,
+        width: quarterTurns.isEven ? next.width : next.height,
+        height: quarterTurns.isEven ? next.height : next.width);
+  }
+
+  Rect get _sharedFrame {
+    final base = _passageFrame;
+    if (base == null) return rect;
+    if (contentScale == base.scale && rotation == base.rotation && quarterTurns == base.turns &&
+        rect.size == base.display.size) {
+      // Avoid round-tripping an unchanged position through trigonometry on save.
+      return base.shared.shift(rect.topLeft - base.display.topLeft);
+    }
+    return _frameAtSize(base.layoutSize, rect);
+  }
+
+  Size get passageOpenSize {
+    final base = _passageFrame;
+    final size = base?.layoutSize ?? contentRect.size / contentScale;
+    if (!(base?.folded ?? collapsed)) return size;
+    return Size(size.width, expandedH > 0 ? expandedH / contentScale : (passageAside ? 160 : 120));
+  }
+
+  void displayPassage(Size size, {required bool folded}) {
+    final shared = _sharedFrame, sharedFold = _passageFrame?.folded ?? collapsed;
+    rect = _frameAtSize(size, shared);
+    _passageFrame = _PassageFrame(shared, rect, contentScale, quarterTurns, rotation, sharedFold);
+    collapsed = folded;
+  }
+
+  void resizePassageFrom(StudyCard original) {
+    _passageFrame = original._passageFrame;
+    final base = _passageFrame;
+    if (base == null) return;
+    final before = original.contentRect.size / original.contentScale;
+    final after = contentRect.size / contentScale;
+    if (before == after) return;
+    if (!collapsed && (after.height - before.height).abs() > .5) {
+      // An explicit vertical resize sets the user's preferred open height.
+      _passageFrame = null;
+    } else {
+      final size = Size(
+        math.max(24, base.layoutSize.width + after.width - before.width),
+        math.max(24, base.layoutSize.height + after.height - before.height),
+      );
+      _passageFrame = _PassageFrame(_frameAtSize(size, rect), rect, contentScale, quarterTurns, rotation, base.folded);
+    }
+  }
   String documentId, generation, conversationId, sourceLectureId, originalPath;
   String pdfColumn;
   bool pdfPaged;
@@ -262,18 +333,21 @@ class StudyCard {
     blocks: [for (final block in blocks) block.copy()],
     sources: List.of(sources),
     responses: Map.of(responses),
-  );
-  Map<String, dynamic> json() => {
+  ).._passageFrame = _passageFrame;
+  Map<String, dynamic> json() {
+    final base = _passageFrame;
+    final frame = _sharedFrame;
+    return {
     'id': id,
     'type': type,
     if (widget != null) 'widget': widget,
     if (origin != null) 'origin':origin,
     if (commitId.isNotEmpty) 'commit_id':commitId,
     'layer': layer,
-    'x': rect.left,
-    'y': rect.top,
-    'w': rect.width,
-    'h': rect.height,
+    'x': frame.left,
+    'y': frame.top,
+    'w': frame.width,
+    'h': frame.height,
     if (headerTitle.isNotEmpty) 'header_title': headerTitle,
     'title': title,
     'text': linkedNote ? '' : text,
@@ -290,7 +364,7 @@ class StudyCard {
     'original_path': originalPath,
     if (pdfColumn.isNotEmpty) 'pdf_column': pdfColumn,
     if (pdfPaged) 'pdf_paged': true,
-    'collapsed': collapsed,
+    'collapsed': base?.folded ?? collapsed,
     if (positionLocked) 'position_locked': true,
     'expanded_h': expandedH,
     if (rotation != 0) 'rotation': rotation,
@@ -299,7 +373,8 @@ class StudyCard {
     'responses': responses,
     'blocks': blocks.map((b) => b.json()).toList(),
     'sources': sources.map((a) => a.json()).toList(),
-  };
+    };
+  }
 }
 
 class InkPoint {

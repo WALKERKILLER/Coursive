@@ -230,6 +230,7 @@ class StudyTransformSession {
           );
       card.contentScale = old.contentScale * _scale;
       card.rotation = studyAngle(old.rotation + angle);
+      if (resizedFrame != null && old.passageLinked) card.resizePassageFrom(old);
       final height = card.contentRect.height;
       card.expandedH =
           resizedFrame != null &&
@@ -266,6 +267,7 @@ class StudyTransformSession {
         c.rotation = old.rotation;
         c.contentScale = old.contentScale;
         c.expandedH = old.expandedH;
+        if (c.passageLinked) c.resizePassageFrom(old);
       }
     }
     for (final (slot, old) in originalInk) {

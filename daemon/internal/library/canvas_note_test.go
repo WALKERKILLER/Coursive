@@ -76,8 +76,15 @@ func TestExternalCardTextFollowsNoteAcrossSearchAndEvidence(t *testing.T) {
 	}
 	previous, replacement := note.Body, "\nsource changed"
 	edit := &CanvasNoteEdit{DocumentID: note.ID, BaseBody: &previous, Body: &replacement}
-	if _, err = l.CanvasCardNote(ctx, "lec:one", "linked-note", edit); err != nil {
+	// A second device may rename the note while the canvas editor is open.
+	note.Title = "Renamed in the library"
+	renamed, err := l.SaveNote(ctx, note)
+	if err != nil {
 		t.Fatal(err)
+	}
+	saved, err := l.CanvasCardNote(ctx, "lec:one", "linked-note", edit)
+	if err != nil || saved.Title != renamed.Title || saved.Path != renamed.Path || saved.Body != replacement {
+		t.Fatalf("canvas edit lost concurrent rename: %+v, %v", saved, err)
 	}
 	if _, err = l.CanvasCardNote(ctx, "lec:one", "lesson-note", edit); !errors.Is(err, ErrStudyConflict) {
 		t.Fatalf("stale edit: %v", err)

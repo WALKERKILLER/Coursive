@@ -89,6 +89,7 @@ part 'study_interaction.dart';
 part 'study_connection_tools.dart';
 part 'study_material_reader.dart';
 part 'study_markdown_reader.dart';
+part 'study_passage_layout.dart';
 part 'study_conversation_ui.dart';
 part 'study_pdf_ui.dart';
 part 'study_toolbar_ui.dart';
@@ -905,9 +906,10 @@ class StudyCanvasState extends State<StudyCanvas>
       d.zoom = (camera['z'] as num).toDouble();
     }
     final collapsed = (view['collapsed_ids'] as List?)?.toSet();
-    if(collapsed != null) {
-      for(final c in d.cards) {
-        if(c.pdfColumn.isEmpty && c.collapsed != collapsed.contains(c.id)) _setCardCollapsed(c, !c.collapsed);
+    for (final c in d.cards) {
+      final folded = collapsed?.contains(c.id) ?? c.collapsed;
+      if (c.pdfColumn.isEmpty && (c.collapsed != folded || (c.passageLinked && folded))) {
+        _setCardCollapsed(c, folded);
       }
     }
     final dock = view['dock_state'] as Map?;
@@ -2562,6 +2564,10 @@ class StudyCanvasState extends State<StudyCanvas>
   }
 
   void _setCardCollapsed(StudyCard card, bool collapsed) {
+    if (card.passageLinked) {
+      _foldPassage(card, collapsed);
+      return;
+    }
     if (collapsed) card.expandedH = card.rect.height;
     final minHeight = card.type == 'conversation' ? 160.0 : 240.0;
     card
@@ -2588,8 +2594,8 @@ class StudyCanvasState extends State<StudyCanvas>
         width: selected ? 2 : 1,
       ),
     );
-    Widget action(String tooltip, IconData icon, VoidCallback? onPressed) =>
-        IconButton(
+    Widget action(String tooltip, IconData icon, VoidCallback? onPressed) {
+      final button = IconButton(
           tooltip: tooltip,
           onPressed: onPressed,
           iconSize: 16,
@@ -2599,10 +2605,18 @@ class StudyCanvasState extends State<StudyCanvas>
           color: cs.onSurfaceVariant,
           icon: Icon(icon),
         );
+      return c.passageLinked ? SizedBox(width: _passageActionWidth, child: button) : button;
+    }
     final pdfColumn = c.type == 'pdfdoc' && c.pdfColumn.isNotEmpty;
-    final compactHeader = c.rect.width < 240;
+    final compactHeader = c.contentRect.width / c.contentScale < 240 || (c.passageLinked && c.collapsed);
+    final fitPassage = c.passageLinked && !c.collapsed && c.expandedH <= 0;
     // Rare actions live in one menu so the header never runs out of room.
     final more = <(String, IconData, VoidCallback?)>[
+      if (compactHeader && c.passageNote)
+        (l10n.studyEditAnnotation, Icons.edit_outlined, () {
+          if (c.collapsed) _togglePassage(c);
+          _update(() { _editingPassage = c.id; _passageEditCheckpoint = null; });
+        }),
       if (compactHeader && c.type != 'conversation')
         (c.passageNote ? l10n.studyThreadNew : l10n.studyCardAsk, Icons.add_comment_outlined,
             () => _chooseConversation(c, newConversation: c.passageNote)),
@@ -2620,7 +2634,7 @@ class StudyCanvasState extends State<StudyCanvas>
             Icons.link,
             () => _focusSource(source),
           ),
-      if (!pdfColumn && c.quarterTurns == 0)
+      if (!pdfColumn && !c.passageLinked && c.quarterTurns == 0)
         (
           c.collapsed ? l10n.studyCardExpand : l10n.studyCardCollapse,
           c.collapsed ? Icons.unfold_more_rounded : Icons.unfold_less_rounded,
@@ -2782,7 +2796,11 @@ class StudyCanvasState extends State<StudyCanvas>
                             Icons.reply_rounded,
                             () => _focusSource(c.sources.first),
                           ),
-                        if (c.passageNote)
+                        if (c.passageLinked)
+                          action(c.collapsed ? l10n.studyCardExpand : l10n.studyCardCollapse,
+                              c.collapsed ? Icons.unfold_more_rounded : Icons.unfold_less_rounded,
+                              () => _togglePassage(c)),
+                        if (c.passageNote && !compactHeader)
                           action(
                             _editingPassage == c.id
                                 ? l10n.commonSave
@@ -2868,8 +2886,9 @@ class StudyCanvasState extends State<StudyCanvas>
             ),
             Expanded(
               child: OverflowBox(
-                minHeight: c.collapsed ? math.max(480, c.expandedH) - 56 : null,
-                maxHeight: c.collapsed ? math.max(480, c.expandedH) - 56 : null,
+                alignment: c.passageLinked ? Alignment.topCenter : Alignment.center,
+                minHeight: fitPassage ? 0 : c.collapsed ? math.max(480, c.expandedH) - 56 : null,
+                maxHeight: fitPassage ? _passageMaxHeight - _passageHeaderHeight : c.collapsed ? math.max(480, c.expandedH) - 56 : null,
                 child: Offstage(
                   offstage: c.collapsed,
                   child: IgnorePointer(
@@ -2899,7 +2918,16 @@ class StudyCanvasState extends State<StudyCanvas>
                         owner: this, thread: _CanvasThread.fromCard(c), active: false,
                         initial: _initialConversations[c.id],
                       ),
-                      'text' when c.passageNote && _editingPassage == c.id => _passageEditor(c),
+                      'text' when c.passageNote => SingleChildScrollView(
+                        primary: false,
+                        child: _PassageMeasure(
+                          onHeight: (h) => _fitPassage(c, h),
+                          child: _editingPassage == c.id ? _passageEditor(c) : Padding(
+                            padding: const EdgeInsets.all(Space.md),
+                            child: _selectableCardText(c),
+                          ),
+                        ),
+                      ),
                       'lecture' => _snapshotVideo(c, _videoInput(widget.video)),
                       'pdf' when _pdfPageCard(c) => _CanvasPdf(
                         key: _pdfBodies.putIfAbsent(
@@ -2962,36 +2990,14 @@ class StudyCanvasState extends State<StudyCanvas>
                       _ => SingleChildScrollView(
                         key: ValueKey('${c.id}:$_cardTextEpoch'),
                         padding: const EdgeInsets.all(20),
-                        child: Align(
-                          alignment: Alignment.topLeft,
-                          child: SelectableText(
-                            c.text,
-                            onSelectionChanged: (selection, cause) {
-                              if (!selection.isCollapsed) {
-                                _selection
-                                  ..clear()
-                                  ..add(c.id);
-                                _detail.clear();
-                                _detail
-                                  ..objectId = c.id
-                                  ..start = selection.start
-                                  ..end = selection.end;
-                              }
-                            },
-                            style: TextStyle(
-                              fontSize: 16,
-                              height: 1.65,
-                              color: chrome.paperInk,
-                            ),
-                          ),
-                        ),
+                        child: Align(alignment: Alignment.topLeft, child: _selectableCardText(c)),
                       ),
                     },
                   ),
                 ),
               ),
             ),
-            SizedBox(
+            if (!c.passageLinked) SizedBox(
               height: 16,
               child: Align(
                 alignment: Alignment.bottomRight,

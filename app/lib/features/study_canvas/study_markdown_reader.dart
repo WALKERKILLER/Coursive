@@ -242,9 +242,10 @@ extension _StudyMarkdownEditing on StudyCanvasState {
       key: ObjectKey(card),
       initialValue: card.text,
       autofocus: true,
-      expands: true,
+      minLines: 1,
       maxLines: null,
       maxLength: 2000,
+      buildCounter: (_, {required currentLength, required isFocused, maxLength}) => null,
       textAlignVertical: TextAlignVertical.top,
       decoration: InputDecoration.collapsed(hintText: l10n.studyAnnotationHint),
       onChanged: (value) {

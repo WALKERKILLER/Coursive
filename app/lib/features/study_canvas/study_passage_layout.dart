@@ -1,0 +1,113 @@
+part of 'study_canvas.dart';
+
+const _passageHeaderHeight = 36.0;
+const _passageMaxHeight = 440.0;
+const _passageActionWidth = 40.0;
+
+extension _PassageLayout on StudyCanvasState {
+  Widget _selectableCardText(StudyCard c) => SelectableText(
+    c.text,
+    onSelectionChanged: (selection, cause) {
+      if (!selection.isCollapsed) {
+        _selection
+          ..clear()
+          ..add(c.id);
+        _detail.clear();
+        _detail
+          ..objectId = c.id
+          ..start = selection.start
+          ..end = selection.end;
+      }
+    },
+    style: TextStyle(
+      fontSize: 16,
+      height: 1.65,
+      color: StudyChrome.of(context).paperInk,
+    ),
+  );
+
+  void _foldPassage(StudyCard card, bool folded) {
+    final open = card.passageOpenSize;
+    if (!folded) {
+      card.displayPassage(open, folded: false);
+      return;
+    }
+    final title = TextPainter(
+      text: TextSpan(
+        text: _cardHeader(card),
+        style: Theme.of(context).textTheme.labelLarge,
+      ),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout(maxWidth: 288);
+    final actions = 2 + (card.sources.isEmpty ? 0 : 1);
+    final width =
+        Space.md +
+        Space.sm +
+        actions * _passageActionWidth +
+        title.width.ceilToDouble() +
+        2;
+    title.dispose();
+    card.displayPassage(Size(math.min(width, open.width), 40), folded: true);
+  }
+
+  void _togglePassage(StudyCard card) {
+    _update(() => _foldPassage(card, !card.collapsed));
+    _scheduleViewport();
+    _scene.value++;
+  }
+
+  void _fitPassage(StudyCard card, double bodyHeight) {
+    if (!mounted ||
+        !document!.cards.contains(card) ||
+        card.collapsed ||
+        card.expandedH > 0 ||
+        _reader.aside == card.id ||
+        _snapshotting ||
+        _transformSession != null) {
+      return;
+    }
+    final height = (_passageHeaderHeight + bodyHeight)
+        .clamp(card.passageAside ? 120.0 : 60.0, _passageMaxHeight)
+        .toDouble();
+    final size = card.contentRect.size / card.contentScale;
+    if ((size.height - height).abs() <= .5) return;
+    _update(() {
+      card.displayPassage(Size(size.width, height), folded: false);
+      if (_selection.contains(card.id)) _selectionBounds = _boundsOfSelection();
+    });
+    _scene.value++;
+  }
+}
+
+/// Measures the naturally laid out body rather than the canvas's clipped frame.
+class _PassageMeasure extends SingleChildRenderObjectWidget {
+  const _PassageMeasure({required this.onHeight, required super.child});
+  final ValueChanged<double> onHeight;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _PassageMeasureBox(onHeight);
+
+  @override
+  void updateRenderObject(BuildContext context, _PassageMeasureBox box) =>
+      box.onHeight = onHeight;
+}
+
+class _PassageMeasureBox extends RenderProxyBox {
+  _PassageMeasureBox(this.onHeight);
+  ValueChanged<double> onHeight;
+  double? lastHeight;
+
+  @override
+  void performLayout() {
+    super.performLayout();
+    final height = size.height;
+    if (lastHeight == height) return;
+    lastHeight = height;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (attached && lastHeight == height) onHeight(height);
+    });
+  }
+}

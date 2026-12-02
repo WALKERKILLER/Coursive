@@ -8,6 +8,25 @@ import '../lib/features/study_canvas/study_transform.dart';
 import '../lib/features/study_canvas/study_input_router.dart';
 
 void main() {
+  test('folding a rotated passage leaves its shared frame and anchored ink exact', () {
+    final card = StudyCard(id:'note', type:'text', generation:'markdown-annotation', layer:'main',
+        rect:const Rect.fromLTWH(157.3, 38.2, 213.25, 418.625), rotation:math.pi / 127, quarterTurns:1, contentScale:1.3);
+    final doc = StudyDocument()..cards.add(card);
+    final stroke = StudyStroke(id:'ink', layer:'main', anchor:card.id, width:2, color:0xff111111,
+        points:const [InkPoint(Offset(252.5, 30.75), .35), InkPoint(Offset(251.75, 38), .83)]);
+    doc.strokes.add(stroke);
+    final original = card.json(), ink = stroke.json(), open = card.passageOpenSize;
+    final corner = StudyCardTransform(card).toWorld(Offset.zero);
+    for (var i = 0; i < 4; i++) {
+      card.displayPassage(const Size(180, 40), folded:true);
+      expect((StudyCardTransform(card).toWorld(Offset.zero) - corner).distance, lessThan(1e-9));
+      expect(card.json(), original);
+      card.displayPassage(open, folded:false);
+    }
+    expect(card.copy().json(), original);
+    expect(stroke.json(), ink);
+    expect(doc.edit, 0);
+  });
   double rad(double n) => n * math.pi / 180;
   test(
     '45-degree attraction has 4/7 degree hysteresis and wraps through zero',
