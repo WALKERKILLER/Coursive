@@ -875,6 +875,8 @@ func (s *Service) syncFolder(ctx context.Context) (Result, error) {
 			return err
 		}
 		changed, dataChanged = didMerge, didMerge
+		var removedDirs []string
+		defer func() { s.Roots.pruneMaterialFolders(removedDirs) }()
 		for _, p := range keys {
 			if err := checkReady(); err != nil {
 				return err
@@ -928,6 +930,9 @@ func (s *Service) syncFolder(ctx context.Context) (Result, error) {
 				if v.Deleted != 0 {
 					if e = os.Remove(abs); e != nil && !os.IsNotExist(e) {
 						return e
+					}
+					if isMaterialMarker(p) {
+						removedDirs = append(removedDirs, p)
 					}
 					result.Deleted++
 				} else {

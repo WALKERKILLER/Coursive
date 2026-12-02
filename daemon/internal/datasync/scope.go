@@ -12,6 +12,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/walkerkiller/coursive/daemon/internal/materialtree"
 )
 
 // Paths inside an archive or the sync tree are slash separated and start
@@ -30,6 +32,9 @@ func IsMedia(rel string) bool { return media[strings.ToLower(path.Ext(rel))] }
 // carrying: not the index (rebuilt from the files), not hidden working
 // folders (.cache, .mirror-journal, sync conflicts), not partial downloads.
 func libraryFile(rel string, withMedia bool) bool {
+	if materialtree.IsMarker(rel) {
+		return true
+	}
 	for _, seg := range strings.Split(rel, "/") {
 		if strings.HasPrefix(seg, ".") {
 			return false
@@ -155,6 +160,9 @@ func (r Roots) ScanLibrary(withMedia bool) ([]File, error) {
 		if err != nil {
 			return err
 		}
+		if materialtree.IsMarker(rel) && fi.Size() != 0 {
+			return fmt.Errorf("资料目录标记包含额外数据：%s", rel)
+		}
 		out = append(out, File{Path: "library/" + rel, Abs: p, Size: fi.Size(), ModTime: fi.ModTime()})
 		return nil
 	})
@@ -276,4 +284,38 @@ func (r Roots) retainIdentity() (func() error, error) {
 		}
 		return nil
 	}, nil
+}
+
+func isMaterialMarker(archivePath string) bool {
+	rel, ok := strings.CutPrefix(archivePath, "library/")
+	return ok && materialtree.IsMarker(rel)
+}
+
+// Only a directory explicitly described by a deleted marker may disappear.
+// rmdir refuses concurrent local files, including another directory marker.
+func (r Roots) pruneMaterialFolders(markers []string) {
+	if len(markers) == 0 {
+		return
+	}
+	root, err := os.OpenRoot(r.Library)
+	if err != nil {
+		return
+	}
+	defer root.Close()
+	sort.Slice(markers, func(i, j int) bool { return len(markers[i]) > len(markers[j]) })
+	for _, marker := range markers {
+		if !isMaterialMarker(marker) {
+			continue
+		}
+		abs, ok := r.Abs(marker)
+		if !ok || safeWorkingPath(abs, r.Library) != nil {
+			continue
+		}
+		dir := filepath.Dir(filepath.FromSlash(strings.TrimPrefix(marker, "library/")))
+		parent, err := root.Open(filepath.Dir(dir))
+		if err == nil {
+			removeEmptyDirectoryAt(parent, filepath.Base(dir))
+			parent.Close()
+		}
+	}
 }

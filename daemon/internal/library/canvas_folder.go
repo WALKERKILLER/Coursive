@@ -11,6 +11,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/walkerkiller/coursive/daemon/internal/materialtree"
 )
 
 // The public tree contains originals. Study documents and internal sidecars
@@ -139,6 +141,9 @@ func initializeMaterialFolder(parent *os.Root, course bool) error {
 		if err := parent.Mkdir(stage+"/"+name, 0700); err != nil {
 			return err
 		}
+		if err := parent.WriteFile(stage+"/"+name+"/"+materialtree.Marker, nil, 0600); err != nil {
+			return err
+		}
 	}
 	return folderConflict(moveMaterialEntry(parent, stage, parent, "materials"))
 }
@@ -229,7 +234,15 @@ func (l *Library) CreateMaterialDirectory(ctx context.Context, id, rel string) (
 		return item, err
 	}
 	defer parent.Close()
-	err = parent.Mkdir(path.Base(rel), 0700)
+	stage := ".folder-" + studyID()
+	if err := parent.Mkdir(stage, 0700); err != nil {
+		return item, err
+	}
+	defer parent.RemoveAll(stage)
+	if err := parent.WriteFile(stage+"/"+materialtree.Marker, nil, 0600); err != nil {
+		return item, err
+	}
+	err = moveMaterialEntry(parent, stage, parent, path.Base(rel))
 	return CanvasFolderItem{Path: rel, Directory: true}, folderConflict(err)
 }
 

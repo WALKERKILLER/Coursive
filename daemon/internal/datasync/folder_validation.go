@@ -72,6 +72,9 @@ func validateFolderTransfer(entries map[string]folderEntry, local map[string]str
 		if strings.HasSuffix(p, "/memory.md.edited") {
 			limit = 32
 		}
+		if isMaterialMarker(p) {
+			limit = 0
+		}
 		if v.Deleted == 0 {
 			if err := add(v.Entry, v.Hash != local[p], limit); err != nil {
 				return err

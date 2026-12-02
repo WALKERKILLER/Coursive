@@ -128,6 +128,9 @@ func (s *Service) Export(ctx context.Context, w io.Writer, withMedia bool) error
 		if err != nil {
 			return err
 		}
+		if isMaterialMarker(f.Path) {
+			continue
+		}
 		src, err := os.Open(f.Abs)
 		if err != nil {
 			continue // deleted since the scan
@@ -279,7 +282,7 @@ func (s *Service) Inspect(id string) (Preview, error) {
 			continue
 		}
 		abs, ok := s.Roots.Abs(f.Name)
-		if !ok {
+		if !ok || isMaterialMarker(f.Name) && f.UncompressedSize64 != 0 {
 			pv.Skipped++
 			continue
 		}
@@ -352,7 +355,7 @@ func (s *Service) Restore(ctx context.Context, id, mode string) (RestoreResult, 
 			continue
 		}
 		abs, ok := s.Roots.Abs(f.Name)
-		if !ok || f.Name == manifestName {
+		if !ok || f.Name == manifestName || isMaterialMarker(f.Name) && f.UncompressedSize64 != 0 {
 			continue
 		}
 		size := int64(f.UncompressedSize64)

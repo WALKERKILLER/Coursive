@@ -197,6 +197,11 @@ func (s *Service) syncOnce(ctx context.Context) (Result, error) {
 	if err != nil {
 		return res, err
 	}
+	for p, entry := range remote.Files {
+		if isMaterialMarker(p) && entry.Size != 0 {
+			return res, errors.New("资料目录标记必须为空")
+		}
+	}
 	local, hashes, err := s.localFiles(ctx, cfg.Media)
 	if err != nil {
 		return res, err
@@ -280,6 +285,7 @@ func (s *Service) syncOnce(ctx context.Context) (Result, error) {
 	prog := Progress{Step: "同步文件", Total: len(ops)}
 	s.setProgress(&prog)
 
+	var removedDirs []string
 	work := make(chan op)
 	var wg sync.WaitGroup
 	for range workers {
@@ -322,6 +328,9 @@ func (s *Service) syncOnce(ctx context.Context) (Result, error) {
 					}
 				}
 				if out.err == nil {
+					if out.kind == opDeleteLocal && isMaterialMarker(o.path) {
+						removedDirs = append(removedDirs, o.path)
+					}
 					switch out.kind {
 					case opUpload:
 						res.Uploaded++
@@ -352,6 +361,7 @@ func (s *Service) syncOnce(ctx context.Context) (Result, error) {
 	}
 	close(work)
 	wg.Wait()
+	s.Roots.pruneMaterialFolders(removedDirs)
 
 	var commitErr error
 	if remoteDirty {
@@ -523,6 +533,10 @@ func (s *Service) upload(ctx context.Context, c *Client, p, abs string) (Entry, 
 		if err != nil {
 			f.Close()
 			return nil, 0, err
+		}
+		if isMaterialMarker(p) && fi.Size() != 0 {
+			f.Close()
+			return nil, 0, errors.New("资料目录标记必须为空")
 		}
 		h.Reset()
 		e = Entry{Size: fi.Size(), MTime: fi.ModTime().UnixMilli()}

@@ -234,7 +234,7 @@ func TestArchivedNotebookThroughAuthenticatedCanvasAPI(t *testing.T) {
 	}
 	// The fixture created a user folder earlier. Deleting its notebook must leave that folder intact.
 	request("DELETE", base, nil, nil, 409)
-	check(os.Remove(filepath.Join(root, dir, "materials", "lectures")))
+	check(os.RemoveAll(filepath.Join(root, dir, "materials", "lectures")))
 	request("DELETE", base, nil, nil, 200)
 	get(catalog, &list)
 	if len(list) != 0 {
