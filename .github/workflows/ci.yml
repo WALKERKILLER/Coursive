@@ -224,14 +224,13 @@ jobs:
       - name: Linux build dependencies
         timeout-minutes: 15
         run: |
-          # The runner's Azure mirror sometimes trickles at a few dozen kB/s
-          # for many minutes (actions/runner-images#14823): give each try a
-          # deadline and fall back to the main archive.
+          # Retry slow Azure and regional EC2 mirrors against the main archive
+          # (actions/runner-images#14823).
           pkgs="clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libmpv-dev"
           deps() { sudo timeout 180 apt-get update -q && sudo timeout 300 apt-get install -y -q --no-install-recommends $pkgs; }
           deps || {
             for f in /etc/apt/apt-mirrors.txt /etc/apt/sources.list /etc/apt/sources.list.d/*; do
-              [ -f "$f" ] && sudo sed -i 's#azure\.archive\.ubuntu\.com#archive.ubuntu.com#g' "$f"
+              [ -f "$f" ] && sudo sed -E -i 's#(https?://)(azure|[a-z0-9-]+\.ec2)\.archive\.ubuntu\.com/#\1archive.ubuntu.com/#g' "$f"
             done
             deps
           }
