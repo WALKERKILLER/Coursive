@@ -287,6 +287,7 @@ func (l *Library) CanvasViewport(ctx context.Context, id string, next *CanvasVie
 }
 
 type CanvasSummary struct {
+	HomeCourseID  string   `json:"home_course_id,omitempty"`
 	ID            string   `json:"id"`
 	Kind          string   `json:"kind"`
 	Title         string   `json:"title"`
@@ -337,7 +338,15 @@ func (l *Library) ListCanvases(ctx context.Context, pack, q string, limit int) (
 	}
 	out := []CanvasSummary{}
 	err := l.walkCanvasDocumentsLocked(ctx, pack, q, func(h CanvasHandle, d StudyDocument) error {
+		binding, e := readFolderBinding(h)
+		if unavailableCanvasEntry(e) || binding.Parent != "" {
+			return nil
+		}
+		if e != nil {
+			return e
+		}
 		summary, err := h.summary(d)
+		summary.HomeCourseID = binding.Course
 		if unavailableCanvasEntry(err) {
 			return nil
 		}
@@ -550,7 +559,7 @@ func (l *Library) deleteCanvas(ctx context.Context, id string, onlyEmpty bool) e
 			return ErrStudyConflict
 		}
 		// Preserve sidecars an older client cannot interpret when considering an automatic deletion.
-		for _, name := range []string{"study-drafts", "study-conversations", "study-memory.json", "study-assets", "study-parts", "materials"} {
+		for _, name := range []string{"study-drafts", "study-conversations", "study-memory.json", "study-assets", "study-parts"} {
 			if _, err := h.Root.Lstat(h.Dir + "/" + name); err == nil {
 				return ErrStudyConflict
 			} else if !errors.Is(err, os.ErrNotExist) {
@@ -561,7 +570,16 @@ func (l *Library) deleteCanvas(ctx context.Context, id string, onlyEmpty bool) e
 	if h.Kind == "lecture" {
 		err = h.Root.Remove(h.Dir + "/study-canvas.json")
 	} else {
-		err = h.Root.RemoveAll(h.Dir)
+		tabs, err := l.tabsOf(h)
+		if err != nil {
+			return err
+		}
+		if len(tabs.Tabs) > 1 {
+			return ErrStudyConflict
+		}
+		if err := removeNotebookKeepingMaterials(h); err != nil {
+			return err
+		}
 	}
 	if err == nil {
 		if _, e := l.Store.DB.ExecContext(ctx, "DELETE FROM canvases WHERE id=?", h.CanonicalID); e != nil {

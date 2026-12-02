@@ -61,8 +61,15 @@ func (l *Library) CreateNotebook(ctx context.Context, title, courseID string) (N
 	return l.createNotebook(ctx, title, packs, nil)
 }
 func (l *Library) createNotebook(ctx context.Context, title string, packs, files []string) (Notebook, error) {
+	return l.createBoundNotebook(ctx, title, packs, files, canvasFolderBinding{})
+}
+
+func (l *Library) createBoundNotebook(ctx context.Context, title string, packs, files []string, binding canvasFolderBinding) (Notebook, error) {
 	now := time.Now().Unix()
 	n := Notebook{SchemaVersion: 2, ID: studyID(), Title: strings.TrimSpace(title), CreatedAt: now, UpdatedAt: now, LastOpenedAt: now}
+	if id := binding.notebookID(); id != "" {
+		n.ID = id
+	}
 	if n.Title == "" || len(n.Title) > 512 {
 		return n, ErrStudyInvalid
 	}
@@ -75,7 +82,7 @@ func (l *Library) createNotebook(ctx context.Context, title string, packs, files
 	}
 	defer r.Close()
 	dir := "notebooks/" + n.ID
-	stage := "notebooks/.create-" + n.ID
+	stage := "notebooks/.create-" + studyID()
 	if err = checkedStudyDir(r, stage, true); err != nil {
 		return n, err
 	}
@@ -104,8 +111,27 @@ func (l *Library) createNotebook(ctx context.Context, title string, packs, files
 	if err = writeStudyBytes(r, stage+"/notebook.json", meta); err != nil {
 		return n, err
 	}
+	if binding != (canvasFolderBinding{}) {
+		raw, err := json.Marshal(binding)
+		if err != nil {
+			return n, err
+		}
+		if err = writeStudyBytes(r, stage+"/canvas-folder.json", raw); err != nil {
+			return n, err
+		}
+	}
 	l.studyMu.Lock()
 	defer l.studyMu.Unlock()
+	if binding.Parent != "" {
+		parent, _, err := l.folderOwner(ctx, binding.Parent)
+		if err != nil {
+			return n, err
+		}
+		parent.Root.Close()
+		if parent.CanonicalID != binding.Parent {
+			return n, ErrStudyInvalid
+		}
+	}
 	if _, err = r.Lstat(dir); !errors.Is(err, os.ErrNotExist) {
 		if err == nil {
 			err = ErrStudyConflict

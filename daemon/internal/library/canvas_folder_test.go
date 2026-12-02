@@ -148,3 +148,114 @@ func TestCanvasFolderRefusesPeersSymlinksAndConcurrentReplacement(t *testing.T) 
 		t.Fatalf("leaked hidden or linked entry: %+v, %v", list, err)
 	}
 }
+
+func TestCourseMainAndTabsShareOnlyMaterials(t *testing.T) {
+	l, _ := reviewFixture(t)
+	ctx := context.Background()
+	home, err := l.CourseCanvasHome(ctx, "os")
+	if err != nil {
+		t.Fatal(err)
+	}
+	again, err := l.CourseCanvasHome(ctx, "os")
+	if err != nil || again != home {
+		t.Fatalf("changed home %+v %v", again, err)
+	}
+	tab, err := l.CreateCanvasTab(ctx, home.ID, "midterm")
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := l.CreateCanvasTab(ctx, tab.ID, "final")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tabs, err := l.CanvasTabs(ctx, other.ID)
+	if err != nil || tabs.Owner != home.ID || len(tabs.Tabs) != 3 || tabs.Tabs[0] != home {
+		t.Fatalf("%+v %v", tabs, err)
+	}
+	root, err := l.CanvasFolder(ctx, tab.ID, "")
+	if err != nil || len(root.Items) != 3 || root.Owner != home.ID || !strings.HasPrefix(root.LibraryDir, "courses/") {
+		t.Fatalf("%+v %v", root, err)
+	}
+	if _, err = l.UploadFolderMaterial(ctx, tab.ID, "课件/syllabus.txt", strings.NewReader("Summary of memory systems")); err != nil {
+		t.Fatal(err)
+	}
+	hits, err := l.SearchCanvasFolder(ctx, home.ID, "", "MEMORY")
+	if err != nil || len(hits.Items) != 1 || hits.Items[0].Path != "课件/syllabus.txt" {
+		t.Fatalf("%+v %v", hits, err)
+	}
+	main, err := l.CanvasDocument(ctx, home.ID, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	board, err := l.CanvasDocument(ctx, tab.ID, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	board.Strokes = []StudyStroke{{ID: "pencil", Layer: "main", Tool: "pen", Width: 2, Points: [][3]float64{{12.5, 7, .35}}}}
+	if _, err = l.CanvasDocument(ctx, tab.ID, &board); err != nil {
+		t.Fatal(err)
+	}
+	still, err := l.CanvasDocument(ctx, home.ID, nil)
+	if err != nil || len(still.Strokes) != 0 || still.Revision != main.Revision {
+		t.Fatalf("tab wrote to main board: %v", err)
+	}
+	boards, err := l.ListCanvases(ctx, "", "", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range boards {
+		if c.ID == tab.ID || c.ID == other.ID {
+			t.Fatalf("tab leaked into main canvas list: %s", c.ID)
+		}
+	}
+	if _, err = l.MoveFolderMaterial(ctx, home.ID, "课件", "handouts"); err != nil {
+		t.Fatal(err)
+	}
+	view, err := l.CanvasFolder(ctx, tab.ID, "handouts")
+	if err != nil || len(view.Items) != 1 {
+		t.Fatalf("stale drawer %+v %v", view, err)
+	}
+	// The folder binding is separate from notebook.json, and authenticates its parent by ID.
+	rel := filepath.Join(l.Root, "notebooks", strings.TrimPrefix(tab.ID, "nb:"), "canvas-folder.json")
+	if err = os.WriteFile(rel, []byte(`{"parent":"nb:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","nonce":"00000000000000000000000000000000"}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = l.CanvasFolder(ctx, tab.ID, ""); !errors.Is(err, ErrStudyInvalid) {
+		t.Fatalf("accepted forged parent %v", err)
+	}
+}
+
+func TestDeleteCanvasProtectsPagesAndOriginals(t *testing.T) {
+	l, _ := reviewFixture(t)
+	ctx := context.Background()
+	n, err := l.CreateNotebook(ctx, "未命名画布", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tab, err := l.CreateCanvasTab(ctx, n.ID, "page")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := l.DeleteCanvas(ctx, n.ID); !errors.Is(err, ErrStudyConflict) {
+		t.Fatalf("orphaned child: %v", err)
+	}
+	if err := l.DeleteCanvas(ctx, tab.ID); err != nil {
+		t.Fatal(err)
+	}
+	folder, err := l.CanvasFolder(ctx, n.ID, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := l.UploadFolderMaterial(ctx, n.ID, "outline.md", strings.NewReader("original")); err != nil {
+		t.Fatal(err)
+	}
+	if err := l.DeleteCanvas(ctx, n.ID); !errors.Is(err, ErrStudyConflict) {
+		t.Fatalf("lost material: %v", err)
+	}
+	if err := os.Remove(filepath.Join(l.Root, folder.LibraryDir, "outline.md")); err != nil {
+		t.Fatal(err)
+	}
+	if err := l.DiscardEmptyCanvas(ctx, n.ID); err != nil {
+		t.Fatalf("empty drawer blocked discard: %v", err)
+	}
+}

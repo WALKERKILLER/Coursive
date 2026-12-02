@@ -232,6 +232,9 @@ func TestArchivedNotebookThroughAuthenticatedCanvasAPI(t *testing.T) {
 	if len(list) != 1 || !list[0].Pinned || list[0].LastOpenedAt != 12345 || list[0].Title != "Edited desk" {
 		t.Fatal(list)
 	}
+	// The fixture created a user folder earlier. Deleting its notebook must leave that folder intact.
+	request("DELETE", base, nil, nil, 409)
+	check(os.Remove(filepath.Join(root, dir, "materials", "lectures")))
 	request("DELETE", base, nil, nil, 200)
 	get(catalog, &list)
 	if len(list) != 0 {

@@ -28,7 +28,13 @@ func materialError(err error) error {
 func (s *Server) canvasFolder(w http.ResponseWriter, r *http.Request) (any, error) {
 	id := r.PathValue("id")
 	if r.Method == http.MethodGet {
-		out, err := s.Lib.CanvasFolder(r.Context(), id, r.URL.Query().Get("path"))
+		var out library.CanvasFolderListing
+		var err error
+		if term := r.URL.Query().Get("q"); term != "" {
+			out, err = s.Lib.SearchCanvasFolder(r.Context(), id, r.URL.Query().Get("path"), term)
+		} else {
+			out, err = s.Lib.CanvasFolder(r.Context(), id, r.URL.Query().Get("path"))
+		}
 		return out, materialError(err)
 	}
 	var req struct {

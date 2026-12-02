@@ -50,7 +50,7 @@ const canvasFixture = JSON.parse(await readFile(
 ));
 const coveredCanvas = new Set(Object.values(canvasFixture.routes));
 const registeredCanvas = new Set(routes
-  .filter(r => r.path === '/api/canvases' || r.path.startsWith('/api/canvases/') || r.path === '/api/courses/{id}/review-drafts')
+  .filter(r => r.path === '/api/canvases' || r.path.startsWith('/api/canvases/') || ['/api/courses/{id}/review-drafts','/api/courses/{id}/canvas-home'].includes(r.path))
   .map(r => r.method + ' ' + r.path));
 for (const route of registeredCanvas) {
   if (!coveredCanvas.has(route)) errors.push(`canvas route missing from client fixture: ${route}`);

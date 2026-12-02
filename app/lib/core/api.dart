@@ -193,8 +193,14 @@ class Api {
       await put(_cardNotePath(id, card), {
         'document_id': documentId, 'base_body': baseBody, 'body': body,
       }) as Map;
-  Future<Map> listCanvasFolder(String id, [String path = '']) async =>
-      await get('${canvasPath(id)}/folder', {'path': path}) as Map;
+  Future<Map> courseCanvasHome(String id) async =>
+      await post('/api/courses/${Uri.encodeComponent(id)}/canvas-home') as Map;
+  Future<Map> canvasTabs(String id) async => await get('${canvasPath(id)}/tabs') as Map;
+  Future<Map> createCanvasTab(String id, String title) async =>
+      await post('${canvasPath(id)}/tabs', {'title': title}) as Map;
+
+  Future<Map> listCanvasFolder(String id, [String path = '', String query = '']) async =>
+      await get('${canvasPath(id)}/folder', {'path': path, if (query.isNotEmpty) 'q': query}) as Map;
 
   Future<Map> createCanvasFolder(String id, String path) async =>
       await post('${canvasPath(id)}/folder', {'path': path}) as Map;

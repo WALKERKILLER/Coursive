@@ -170,6 +170,7 @@ export async function importNotebookAsset(id, name, bytes, {paged = false} = {})
 // forwarding the complete canvas document.
 
 export const canvasPath = (id) => `/api/canvases/${encodeURIComponent(id)}`;
+// Primary course notebooks carry home_course_id in their summaries.
 export const listCanvases = (filters = {}) => get(`/api/canvases?${new URLSearchParams(filters)}`);
 export const createCanvas = (options = {}) => api('POST', '/api/canvases', options);
 export const patchCanvas = (id, changes) => api('PATCH', canvasPath(id), changes);
@@ -179,7 +180,10 @@ export const readCanvasOriginal = (id, card) => get(`${canvasPath(id)}/cards/${e
 export const readCanvasCardNote = (id, card) => get(cardNotePath(id, card));
 export const saveCanvasCardNote = (id, card, documentId, baseBody, body) =>
   api('PUT', cardNotePath(id, card), {document_id: documentId, base_body: baseBody, body});
-export const listCanvasFolder = (id, path = "") => get(`${canvasPath(id)}/folder?${new URLSearchParams({path})}`);
+export const courseCanvasHome = id => api("POST", `/api/courses/${encodeURIComponent(id)}/canvas-home`, {});
+export const canvasTabs = id => get(`${canvasPath(id)}/tabs`);
+export const createCanvasTab = (id, title) => api("POST", `${canvasPath(id)}/tabs`, {title});
+export const listCanvasFolder = (id, path = "", q = "") => get(`${canvasPath(id)}/folder?${new URLSearchParams(q ? {path, q} : {path})}`);
 export const createCanvasFolder = (id, path) => api("POST", `${canvasPath(id)}/folder`, {path});
 export const moveCanvasFile = (id, path, to) => api("PATCH", `${canvasPath(id)}/folder`, {path, to});
 export const placeCanvasFile = (id, path) => api("POST", `${canvasPath(id)}/folder/place`, {path});

@@ -18,6 +18,7 @@ import (
 
 	"github.com/walkerkiller/coursive/daemon/internal/office"
 	"github.com/walkerkiller/coursive/daemon/internal/pluginfabric"
+	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
 
 const StudyDocumentLimit = 32 << 20
@@ -167,6 +168,23 @@ func checkedStudyDir(root *os.Root, rel string, create bool) error {
 	}
 	return nil
 }
+func (l *Library) canvasCourseDir(ctx context.Context, root *os.Root, c store.Course) (string, error) {
+	if c.Dir != "" {
+		if !strings.HasPrefix(c.Dir, "courses/") {
+			return "", ErrStudyInvalid
+		}
+		return c.Dir, nil
+	}
+	c.Dir = "courses/" + l.courseDirName(c) + "-" + fmt.Sprintf("%x", sha256.Sum256([]byte(c.ID)))[:12]
+	if err := checkedStudyDir(root, c.Dir, true); err != nil {
+		return "", err
+	}
+	if err := seedStudyManifest(root, c.Dir+"/course.json", "coursive/course@1", c, nil); err != nil {
+		return "", err
+	}
+	return c.Dir, l.Store.SetCourseDir(ctx, c.ID, c.Dir)
+}
+
 func (l *Library) studyRoot(ctx context.Context, id string) (*os.Root, string, error) {
 	lec, e := l.Store.Lecture(ctx, id)
 	if e != nil {
@@ -182,17 +200,9 @@ func (l *Library) studyRoot(ctx context.Context, id string) (*os.Root, string, e
 		if e != nil {
 			return fail(e)
 		}
-		if c.Dir == "" {
-			c.Dir = "courses/" + l.courseDirName(c) + "-" + fmt.Sprintf("%x", sha256.Sum256([]byte(c.ID)))[:12]
-			if e = checkedStudyDir(root, c.Dir, true); e != nil {
-				return fail(e)
-			}
-			if e = seedStudyManifest(root, c.Dir+"/course.json", "coursive/course@1", c, nil); e != nil {
-				return fail(e)
-			}
-			if e = l.Store.SetCourseDir(ctx, c.ID, c.Dir); e != nil {
-				return fail(e)
-			}
+		c.Dir, e = l.canvasCourseDir(ctx, root, c)
+		if e != nil {
+			return fail(e)
 		}
 		lec.Dir = c.Dir + "/" + l.lectureDirName(lec) + "-" + fmt.Sprintf("%x", sha256.Sum256([]byte(lec.ID)))[:12]
 		if e = checkedStudyDir(root, lec.Dir, true); e != nil {

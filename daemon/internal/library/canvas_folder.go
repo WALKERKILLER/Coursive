@@ -22,9 +22,11 @@ type CanvasFolderItem struct {
 }
 
 type CanvasFolderListing struct {
-	Owner string             `json:"owner_canvas_id"`
-	Path  string             `json:"path"`
-	Items []CanvasFolderItem `json:"items"`
+	LibraryDir string             `json:"library_dir"`
+	Truncated  bool               `json:"truncated,omitempty"`
+	Owner      string             `json:"owner_canvas_id"`
+	Path       string             `json:"path"`
+	Items      []CanvasFolderItem `json:"items"`
 }
 
 func validMaterialPath(rel string, allowRoot bool) bool {
@@ -84,21 +86,61 @@ func openMaterialDirectory(root *os.Root, rel string) (*os.Root, error) {
 
 // The caller holds studyMu. Material operations never publish a canvas edit.
 func (l *Library) canvasFolderRoot(ctx context.Context, id string) (*os.Root, string, error) {
-	h, err := l.resolveCanvas(ctx, id)
+	h, binding, err := l.folderOwner(ctx, id)
 	if err != nil {
 		return nil, "", err
 	}
 	defer h.Root.Close()
-	parent, err := openMaterialDirectory(h.Root, h.Dir)
+	dir, owner, course := h.Dir, h.CanonicalID, binding.Course
+	if h.Kind == "lecture" {
+		lec, err := l.Store.Lecture(ctx, h.LectureID)
+		if err != nil {
+			return nil, "", err
+		}
+		course = lec.CourseID
+	}
+	if course != "" {
+		c, err := l.Store.Course(ctx, course)
+		if err != nil {
+			return nil, "", err
+		}
+		dir, err = l.canvasCourseDir(ctx, h.Root, c)
+		if err != nil {
+			return nil, "", err
+		}
+		owner = "nb:" + boundNotebookID("course", course, "")
+	}
+	parent, err := openMaterialDirectory(h.Root, dir)
 	if err != nil {
 		return nil, "", err
 	}
 	defer parent.Close()
-	if err = parent.Mkdir("materials", 0700); err != nil && !errors.Is(err, os.ErrExist) {
+	if _, err = parent.Lstat("materials"); errors.Is(err, os.ErrNotExist) {
+		if err = initializeMaterialFolder(parent, course != ""); err != nil {
+			return nil, "", err
+		}
+	} else if err != nil {
 		return nil, "", err
 	}
 	root, err := openMaterialDirectory(parent, "materials")
-	return root, h.CanonicalID, err
+	return root, owner, err
+}
+
+func initializeMaterialFolder(parent *os.Root, course bool) error {
+	if !course {
+		return folderConflict(parent.Mkdir("materials", 0700))
+	}
+	stage := ".materials-" + studyID()
+	if err := parent.Mkdir(stage, 0700); err != nil {
+		return err
+	}
+	defer parent.RemoveAll(stage)
+	for _, name := range []string{"录像", "课件", "作业与考试"} {
+		if err := parent.Mkdir(stage+"/"+name, 0700); err != nil {
+			return err
+		}
+	}
+	return folderConflict(moveMaterialEntry(parent, stage, parent, "materials"))
 }
 
 func (l *Library) CanvasFolder(ctx context.Context, id, rel string) (CanvasFolderListing, error) {
@@ -107,8 +149,8 @@ func (l *Library) CanvasFolder(ctx context.Context, id, rel string) (CanvasFolde
 		return out, ErrStudyInvalid
 	}
 	l.studyMu.Lock()
-	defer l.studyMu.Unlock()
 	root, owner, err := l.canvasFolderRoot(ctx, id)
+	l.studyMu.Unlock()
 	if err != nil {
 		return out, err
 	}
@@ -127,7 +169,11 @@ func (l *Library) CanvasFolder(ctx context.Context, id, rel string) (CanvasFolde
 	if err != nil {
 		return out, err
 	}
-	out = CanvasFolderListing{Owner: owner, Path: rel, Items: []CanvasFolderItem{}}
+	relative := l.Rel(root.Name())
+	if !validMaterialPath(relative, false) {
+		return out, ErrStudyInvalid
+	}
+	out = CanvasFolderListing{Owner: owner, LibraryDir: relative, Path: rel, Items: []CanvasFolderItem{}}
 	for _, entry := range entries {
 		key := path.Join(rel, entry.Name())
 		if !validMaterialPath(key, false) || entry.Type()&os.ModeSymlink != 0 {
@@ -209,8 +255,8 @@ func (l *Library) OpenLegacyFolderMaterial(rel string) (*os.File, bool, error) {
 	if len(parts) >= 3 && parts[0] == "notebooks" && notebookID.MatchString(parts[1]) && parts[2] == "materials" {
 		at = 2
 	}
-	if len(parts) >= 4 && parts[0] == "courses" {
-		for i := 3; i < len(parts); i++ {
+	if len(parts) >= 3 && parts[0] == "courses" {
+		for i := 2; i < len(parts); i++ {
 			if parts[i] == "materials" {
 				at = i
 				break
@@ -385,4 +431,36 @@ func moveMaterialEntry(src *os.Root, from string, dst *os.Root, to string) error
 	}
 	defer b.Close()
 	return renameMaterialExclusive(a, from, b, to)
+}
+
+// Never recurse into materials during a notebook deletion. The kernel's
+// non-recursive rmdir also protects a Finder upload racing this operation.
+func removeNotebookKeepingMaterials(h CanvasHandle) error {
+	dir, err := openMaterialDirectory(h.Root, h.Dir)
+	if err != nil {
+		return err
+	}
+	defer dir.Close()
+	if info, err := dir.Lstat("materials"); err == nil {
+		if !info.IsDir() {
+			return ErrStudyConflict
+		}
+		if err := dir.Remove("materials"); err != nil {
+			return ErrStudyConflict
+		}
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	entries, err := fs.ReadDir(dir.FS(), ".")
+	if err != nil {
+		return err
+	}
+	for _, entry := range entries {
+		if entry.Name() != "materials" {
+			if err := dir.RemoveAll(entry.Name()); err != nil {
+				return err
+			}
+		}
+	}
+	return h.Root.Remove(h.Dir)
 }

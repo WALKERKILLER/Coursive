@@ -16,6 +16,9 @@
     "createCanvas": "POST /api/canvases",
     "patchCanvas": "PATCH /api/canvases/{id}",
     "deleteCanvas": "DELETE /api/canvases/{id}",
+    "courseCanvasHome": "POST /api/courses/{id}/canvas-home",
+    "canvasTabs": "GET /api/canvases/{id}/tabs",
+    "createCanvasTab": "POST /api/canvases/{id}/tabs",
     "listCanvasFolder": "GET /api/canvases/{id}/folder",
     "createCanvasFolder": "POST /api/canvases/{id}/folder",
     "moveCanvasFile": "PATCH /api/canvases/{id}/folder",
@@ -73,6 +76,7 @@
     "readCanvasPDFPage": {"source":"lectures/A + B.pdf","page":"3"}
   },
   "bodies": {
+    "createCanvasTab": {"title":"Midterm"},
     "createCanvasFolder": {"path":"notes"},
     "moveCanvasFile": {"path":"lectures/A + B.pdf","to":"notes/book.pdf"},
     "placeCanvasFile": {"path":"lectures/A + B.pdf"},
