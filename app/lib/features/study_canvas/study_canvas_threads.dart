@@ -524,3 +524,68 @@ extension _CanvasThreads on StudyCanvasState {
     _archive.open = true;
   });
 }
+
+extension _StudyAsideSubmission on StudyCanvasState {
+  Future<void> _ask() async {
+    final single = _singleFrameCard;
+    if (single != null && !_selected.ready) {
+      _selected.bounds = _selected.region = single.visualBounds;
+      _selected.polygon = single.corners;
+      _selected.cropOnly = false;
+      _selected.ready = true;
+      _palette.tool = StudyTool.region;
+    }
+
+    if (_selected.ready &&
+        _selected.bounds != null &&
+        _palette.tool == StudyTool.region) {
+      _update(() => _composer.open = true);
+      if (_composer.allowImages && (!_hasSelectedImage || _selected.detail.strokeIds.isNotEmpty)) {
+        await _previewQuickVision();
+      }
+    } else {
+      await _openAssistantCapsule();
+    }
+  }
+
+  Future<void> _sendQuickQuestion({_QuickStudyAction? action}) async {
+    final text = _composer.input.text.trim();
+    if ((text.isEmpty && action == null) || _composer.sending) return;
+    _update(() {
+      _composer.sending = true;
+      _composer.error = null;
+    });
+    try {
+      if (_selected.cardIds.isEmpty &&
+          _selected.detail.objectId == null &&
+          _selected.detail.strokeIds.isEmpty) {
+        throw FormatException(l10n.studySelectionNeedsSource);
+      }
+      await _startAside(
+        send: switch (action) {
+          null => text,
+          _QuickStudyAction.outline =>
+            text.isEmpty ? l10n.outlineAsk : '${l10n.outlineAsk}：$text',
+          _QuickStudyAction.handout =>
+            text.isEmpty
+                ? l10n.studyHandoutPrompt
+                : '${l10n.studyHandoutPrompt}\n\n$text',
+        },
+        selectionBounds: _selected.bounds,
+        task: action == null ? null : 'propose_draft',
+        allowImages: _composer.allowImages,
+        captureRegion: !_hasSelectedImage || _selected.detail.strokeIds.isNotEmpty,
+        snapshot: _composer.allowImages ? _composer.snapshot : null,
+      );
+      if (!mounted) return;
+      _update(() {
+        _composer.sent();
+        _palette.tool = StudyTool.select;
+      });
+    } catch (e) {
+      if (mounted) _update(() => _composer.error = l10n.studyQuickSendFailed('$e'));
+    } finally {
+      if (mounted) _update(() => _composer.sending = false);
+    }
+  }
+}

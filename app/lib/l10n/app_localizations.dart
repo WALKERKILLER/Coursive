@@ -14780,6 +14780,30 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'展开阅读或播放'**
   String get studyOpenMaterial;
+
+  /// No description provided for @studySendQuestion.
+  ///
+  /// In zh, this message translates to:
+  /// **'发送问题'**
+  String get studySendQuestion;
+
+  /// No description provided for @studyExpandPageColumn.
+  ///
+  /// In zh, this message translates to:
+  /// **'在画布展开为一列'**
+  String get studyExpandPageColumn;
+
+  /// No description provided for @studyResumePageColumn.
+  ///
+  /// In zh, this message translates to:
+  /// **'继续展开整列'**
+  String get studyResumePageColumn;
+
+  /// No description provided for @studyPageColumnInterrupted.
+  ///
+  /// In zh, this message translates to:
+  /// **'展开未完成：{error}。已展开的页面和笔迹已保留，可点击“继续展开整列”重试'**
+  String studyPageColumnInterrupted(String error);
 }
 
 class _AppLocalizationsDelegate

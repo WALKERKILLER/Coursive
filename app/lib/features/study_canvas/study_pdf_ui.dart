@@ -311,3 +311,74 @@ class _LegacyPageInk extends CustomPainter {
       paper != old.paper || center != old.center || angle != old.angle ||
       !listEquals(strokes, old.strokes);
 }
+
+extension _StudyPDFLayout on StudyCanvasState {
+  Future<void> _setPDFView(StudyCard c, String view) async {
+    if (_importing ||
+        !await flush() ||
+        !mounted ||
+        !document!.cards.contains(c))
+      return;
+    if (view == 'column') {
+      await _expandPDFColumn(c);
+      return;
+    }
+    try {
+      if (c.pdfColumn.isNotEmpty)
+        document!.collapsePDFColumn(c.id);
+      else
+        document!.checkpoint();
+      c.pdfPaged = view == 'paged';
+      if (c.collapsed) {
+        c.collapsed = false;
+        c.rect = Rect.fromLTWH(
+          c.rect.left,
+          c.rect.top,
+          c.rect.width,
+          math.max(240, c.expandedH),
+        );
+      }
+      document!.changed();
+      await flush();
+    } catch (e) {
+      if (mounted) _toast('$e');
+    }
+  }
+
+  Future<void> _expandPDFColumn(StudyCard root) async {
+    if (_importing) return;
+    final d = document!;
+    _update(() => _importing = true);
+    try {
+      d.beginPDFColumn(root);
+      if (!await flush()) return;
+      for (var page = 1; page <= root.pageCount; page++) {
+        if (!mounted || !d.cards.contains(root) || root.pdfColumn != root.id)
+          return;
+        if (d.pdfPages(root.id).any((c) => c.page == page)) continue;
+        _update(() => _status = '正在展开课件 $page / ${root.pageCount} 页');
+        final data = await _papers.expandedPage(root, page, native: _inlinePDF);
+        if (!mounted || !d.cards.contains(root) || root.pdfColumn != root.id)
+          return;
+        d.appendPDFPage(root, page, data);
+        if (!await flush()) return;
+      }
+    } catch (e) {
+      if (mounted) _toast(l10n.studyPageColumnInterrupted('$e'));
+    } finally {
+      if (mounted)
+        _update(() {
+          _importing = false;
+        });
+    }
+  }
+
+  Future<void> _collapsePDFColumn(String id) async {
+    try {
+      document!.collapsePDFColumn(id);
+      await flush();
+    } catch (e) {
+      if (mounted) _toast('$e');
+    }
+  }
+}

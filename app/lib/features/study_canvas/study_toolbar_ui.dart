@@ -540,3 +540,85 @@ extension _StudyToolbars on StudyCanvasState {
     _cameraChanged();
   }
 }
+
+extension _StudyLayerMenu on StudyCanvasState {
+  void _layers() {
+    showModalBottomSheet(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, update) => SafeArea(
+          child: SizedBox(
+            height: 330,
+            child: Column(
+              children: [
+                ListTile(
+                  title: Text(l10n.studyLayers),
+                  trailing: IconButton(
+                    tooltip: l10n.studyAddLayer,
+                    icon: const Icon(Icons.add),
+                    onPressed: () {
+                      final d = document!;
+                      if (d.layers.length >= 32) return;
+                      d.checkpoint();
+                      final l = StudyLayer(
+                        studyId(),
+                        l10n.studyLayerName(d.layers.length + 1),
+                      );
+                      d.layers.add(l);
+                      d.activeLayer = l.id;
+                      d.changed();
+                      update(() {});
+                    },
+                  ),
+                ),
+                Expanded(
+                  child: ListView(
+                    children: [
+                      for (final l in document!.layers)
+                        ListTile(
+                          selected: document!.activeLayer == l.id,
+                          title: Text(l.name),
+                          onTap: () {
+                            _update(() => document!.activeLayer = l.id);
+                            update(() {});
+                          },
+                          leading: IconButton(
+                            tooltip: l10n.studyToggleVisible,
+                            icon: Icon(
+                              l.visible
+                                  ? Icons.visibility_outlined
+                                  : Icons.visibility_off_outlined,
+                            ),
+                            onPressed: () {
+                              document!.checkpoint();
+                              l.visible = !l.visible;
+                              document!.changed();
+                              update(() {});
+                            },
+                          ),
+                          trailing: IconButton(
+                            tooltip: l10n.studyToggleLocked,
+                            icon: Icon(
+                              l.locked
+                                  ? Icons.lock_outline
+                                  : Icons.lock_open_outlined,
+                            ),
+                            onPressed: () {
+                              document!.checkpoint();
+                              l.locked = !l.locked;
+                              document!.changed();
+                              update(() {});
+                            },
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

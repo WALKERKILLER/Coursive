@@ -8430,4 +8430,18 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get studyOpenMaterial => '展开阅读或播放';
+
+  @override
+  String get studySendQuestion => '发送问题';
+
+  @override
+  String get studyExpandPageColumn => '在画布展开为一列';
+
+  @override
+  String get studyResumePageColumn => '继续展开整列';
+
+  @override
+  String studyPageColumnInterrupted(String error) {
+    return '展开未完成：$error。已展开的页面和笔迹已保留，可点击“继续展开整列”重试';
+  }
 }

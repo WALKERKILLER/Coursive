@@ -5094,5 +5094,10 @@
   "studyBlockListInput": "每行一项",
   "studyBlockTableInput": "首行为列名，用 Tab 分隔单元格",
   "studyBlockInvalid": "内容超过限制或表格列数不一致",
-  "studyOpenMaterial": "展开阅读或播放"
+  "studyOpenMaterial": "展开阅读或播放",
+  "studySendQuestion": "发送问题",
+  "studyExpandPageColumn": "在画布展开为一列",
+  "studyResumePageColumn": "继续展开整列",
+  "studyPageColumnInterrupted": "展开未完成：{error}。已展开的页面和笔迹已保留，可点击“继续展开整列”重试",
+  "@studyPageColumnInterrupted": {"placeholders": {"error": {"type": "String"}}}
 }

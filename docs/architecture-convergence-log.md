@@ -241,3 +241,9 @@ PDF 阅览器可按书签或页码跳转，打开搜索后才读取全文，并�
 分组框用旋转后的四角判断卡片是否在组内。平移、旋转和缩放同组卡片与手写时只记一次撤销。解散分组保留卡片、连线与原来的手写坐标。专注阅览可从分组进入成员或连线，再返回原来的视口。[分组决策](decisions/0050-spatial-canvas-groups.md)与[分组回归](../app/test/study_group_frame_test.dart)
 
 Wave 2 全量 Flutter 531 项通过，静态分析余 450 项 info。Go 格式、vet 与 23 个包的竞态测试通过，Agent 检查与 192 项测试、Review Lab 的 30 项断言通过。密集画布组件基准中，书写、选卡平移、缩放 P95 为 2.839、8.278、2.489 ms。画布目录共 68 个 Dart 文件、29,345 行，最大文件 3,109 行。状态盘点记录 188 个显式字段，其中 160 个跨 part 使用。
+
+### Wave 3 画布控制器与表面拆分
+
+画笔设置与真实采样分开保存。单笔控制器负责压感插值、预览预测和缓存分块，选区控制器保存轮廓和卡片 ID。一次指针事件仍沿原来的顺序同步处理。相机动画与可见范围、旁问输入、截图和来源跳转各自管理生命周期。文档类型、笔迹绘制、画布表面和会话运行按职责拆成独立文件。[笔迹采样](../app/lib/features/study_canvas/study_stroke_input.dart)、[选区控制器](../app/lib/features/study_canvas/study_canvas_selection.dart)、[视口控制器](../app/lib/features/study_canvas/study_canvas_camera.dart)
+
+用同一份 analyzer 盘点工具复查，State 显式字段 49 个，跨 part 字段 44 个。最大文件 991 行，主入口 840 行。全量 Flutter 531 项通过；本地化检查通过 105 个变更文件。
