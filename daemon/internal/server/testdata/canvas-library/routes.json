@@ -10,6 +10,8 @@
     "object": "video-clip"
   },
   "routes": {
+    "courseReviewTarget": "GET /api/courses/{id}/review-drafts",
+    "stageCourseReview": "POST /api/courses/{id}/review-drafts",
     "listCanvases": "GET /api/canvases",
     "createCanvas": "POST /api/canvases",
     "patchCanvas": "PATCH /api/canvases/{id}",
@@ -61,6 +63,7 @@
     "readCanvasPDFPage": {"source":"lectures/A + B.pdf","page":"3"}
   },
   "bodies": {
+    "stageCourseReview": {"canvas_id":"lec:one","session_id":"s1","turn_id":"u1","text":"Why study this?"},
     "createCanvasDraft": {"title":"Review","base_hash":"fixture-hash"},
     "applyCanvasDraft": {"accept_op_ids":[]},
     "rejectCanvasDraft": {"reject_op_ids":["op-one"]},

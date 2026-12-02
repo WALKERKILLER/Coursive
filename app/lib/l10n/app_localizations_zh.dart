@@ -1837,10 +1837,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get memoryAutoHint => '对话停下两分钟、或攒够六轮后，在后台整理记忆';
 
   @override
-  String get memoryFromCourses => '从课程会话中学习';
+  String get memoryFromCourses => '从课程对话生成复习草稿';
 
   @override
-  String get memoryFromCoursesHint => '课程助手里的对话也参与沉淀';
+  String get memoryFromCoursesHint => '开启自动沉淀后，课程里的学习问题会送到对应画布，由你选择是否保留。';
 
   @override
   String get botRestartTitle => '重新开始对话？';

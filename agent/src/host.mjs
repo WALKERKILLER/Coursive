@@ -2,7 +2,7 @@
 // daemon starts this process, reads "AGENT_READY <port>" and proxies /agent/*.
 import { availableCanvasSkills,runCanvasSkill } from "./canvas-skills.mjs";
 import { CanvasDeskGateway } from "./canvas-desk.mjs";
-import { fetchBytes, withScheduledAccess } from "./daemon.mjs";
+import { courseReviewTarget, stageCourseReview, fetchBytes, withScheduledAccess } from "./daemon.mjs";
 import { createServer } from "node:http";
 import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
@@ -31,6 +31,7 @@ import { MemoryStore, memoryTools, learningMemoryTool } from "./memory.mjs";
 import { MEMORY_GROUP, OPERATE_GROUP, operateTools, runOp, SETTINGS } from "./operate.mjs";
 import { CAPABILITY_GROUP, capabilityTools, createCapabilityInspector, pluginHostRegistry } from "./capabilities.mjs";
 import { identityPrompt, sessionAccess } from "./assistant-scope.mjs";
+import { CourseReviews } from "./course-review.mjs";
 import { Sessions } from "./sessions.mjs";
 
 const TOKEN = process.env.COURSIVE_TOKEN ?? "";
@@ -134,6 +135,12 @@ async function refreshPrompt(conv) {
 
 /** @type {Map<string, any>} conversations by session id; declared here for plugin tool guards */
 const live = new Map();
+const courseReviews = new CourseReviews(bot, sessions, withScheduledAccess,
+	{target: courseReviewTarget, stage: stageCourseReview}, id => live.get(id)?.busy);
+const reviewFailure = () => console.error("Course review delivery deferred");
+const reviewTimer = setInterval(() => courseReviews.recover().catch(reviewFailure), 30 * 60_000);
+reviewTimer.unref();
+
 
 const plugins = new PluginHost({
 	dataDir: DATA_DIR,
@@ -705,6 +712,7 @@ route("POST", "/chat", async (req, _m, res) => {
 		}
 		emit("done", { stats: sessionStats(s) });
 		if (conv.scope === "global") consolidator.touch().catch(() => {});
+		if (conv.scope === "pack") courseReviews.afterTurn(conv, context).catch(reviewFailure);
 	} catch (e) {
 		emit("error", { message: String(e?.message ?? e) });
 	} finally {
@@ -897,7 +905,9 @@ async function botView() {
 
 route("GET", "/bot", botView);
 route("PUT", "/bot", async (req) => {
+	const before = bot.state.memory.auto && bot.state.memory.learn_from_courses;
 	await bot.update(await body(req));
+	if (!before && bot.state.memory.auto && bot.state.memory.learn_from_courses) courseReviews.recover().catch(reviewFailure);
 	return botView();
 });
 route("POST", "/bot/reset", async () => {
@@ -921,6 +931,7 @@ route("PUT", "/bot/memory/file", async (req) => {
 });
 route("DELETE", "/bot/memory/file", async (req) => memory.remove(new URL(req.url, "http://x").searchParams.get("path")));
 route("POST", "/bot/memory/consolidate", async () => {
+	courseReviews.recover().catch(reviewFailure);
 	consolidator.now().catch((e) => console.error(`consolidate: ${e.message}`));
 	return botView();
 });
@@ -991,6 +1002,7 @@ for (const sig of ["SIGINT", "SIGTERM"]) {
 		if (stopping) return;
 		stopping = true;
 		for (const c of live.values()) c.session.dispose();
+		clearInterval(reviewTimer);
 		consolidator.stop();
 		server.close();
 		// Finished model calls reach the ledger and plugin cleanups (spawned

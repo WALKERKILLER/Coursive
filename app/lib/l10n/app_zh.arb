@@ -1145,8 +1145,8 @@
   "memoryRunsEmpty": "还没有沉淀过。对话结束两分钟后会自动整理。",
   "memoryAuto": "自动沉淀",
   "memoryAutoHint": "对话停下两分钟、或攒够六轮后，在后台整理记忆",
-  "memoryFromCourses": "从课程会话中学习",
-  "memoryFromCoursesHint": "课程助手里的对话也参与沉淀",
+  "memoryFromCourses": "从课程对话生成复习草稿",
+  "memoryFromCoursesHint": "开启自动沉淀后，课程里的学习问题会送到对应画布，由你选择是否保留。",
   "botRestartTitle": "重新开始对话？",
   "botRestartBody": "{botName} 的对话会从头开始，记忆保留。",
   "@botRestartBody": {

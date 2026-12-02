@@ -3265,13 +3265,13 @@ abstract class AppLocalizations {
   /// No description provided for @memoryFromCourses.
   ///
   /// In zh, this message translates to:
-  /// **'从课程会话中学习'**
+  /// **'从课程对话生成复习草稿'**
   String get memoryFromCourses;
 
   /// No description provided for @memoryFromCoursesHint.
   ///
   /// In zh, this message translates to:
-  /// **'课程助手里的对话也参与沉淀'**
+  /// **'开启自动沉淀后，课程里的学习问题会送到对应画布，由你选择是否保留。'**
   String get memoryFromCoursesHint;
 
   /// No description provided for @botRestartTitle.

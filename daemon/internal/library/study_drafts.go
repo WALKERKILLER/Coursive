@@ -195,6 +195,10 @@ func (l *Library) CreateDraft(ctx context.Context, canvas string, d CanvasDraft)
 	if err != nil {
 		return CanvasDraft{}, err
 	}
+	return createDraftLocked(h, doc, d, studyID())
+}
+
+func createDraftLocked(h CanvasHandle, doc StudyDocument, d CanvasDraft, id string) (CanvasDraft, error) {
 	for _, op := range d.Operations {
 		if op.ForkSnapshot != "" {
 			return CanvasDraft{}, ErrStudyInvalid
@@ -203,7 +207,7 @@ func (l *Library) CreateDraft(ctx context.Context, canvas string, d CanvasDraft)
 	if d.BaseRevision != doc.Revision || d.BaseHash != "" && d.BaseHash != doc.BaseHash {
 		return CanvasDraft{}, ErrStudyConflict
 	}
-	if err = validateDraft(d); err != nil {
+	if err := validateDraft(d); err != nil {
 		return CanvasDraft{}, err
 	}
 	pending, err := pendingDrafts(h)
@@ -214,7 +218,7 @@ func (l *Library) CreateDraft(ctx context.Context, canvas string, d CanvasDraft)
 		return CanvasDraft{}, ErrStudyLimit
 	}
 	d.SchemaVersion = 1
-	d.ID = studyID()
+	d.ID = id
 	d.CanvasID = h.CanonicalID
 	d.Status = "pending"
 	d.CreatedAt = time.Now().Unix()

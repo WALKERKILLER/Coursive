@@ -134,6 +134,8 @@ func (s *Server) Handler() http.Handler {
 	h("POST /api/courses/{id}/local-videos", s.importLocalVideo)
 	h("PATCH /api/courses/{id}", s.patchCourse)
 	h("GET /api/courses/{id}/lectures", s.lectures)
+	h("GET /api/courses/{id}/review-drafts", s.courseReviewDrafts)
+	h("POST /api/courses/{id}/review-drafts", s.courseReviewDrafts)
 	h("GET /api/lectures/{id}", s.lecture)
 	h("GET /api/lectures/{id}/media", s.media)
 	h("GET /api/lectures/{id}/slides", s.slides)

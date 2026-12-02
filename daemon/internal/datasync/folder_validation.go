@@ -125,6 +125,10 @@ func ReadFolderIndex(p string, v any) (err error) {
 		return err
 	}
 	defer f.Close()
+	return decodeFolderIndex(f, v)
+}
+
+func decodeFolderIndex(f io.Reader, v any) error {
 	b, err := io.ReadAll(io.LimitReader(f, folderRecordLimit+1))
 	if err != nil {
 		return err

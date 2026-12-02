@@ -23,6 +23,8 @@ test("each canvas adapter sends the registered method and encoded path", async (
 	const source = "lectures/A + B.pdf";
 	const bytes = Buffer.from([1, 2, 3]);
 	const calls = {
+		courseReviewTarget: () => api.courseReviewTarget(id),
+		stageCourseReview: () => api.stageCourseReview(id, {canvas_id:"lec:one", session_id:"s1", turn_id:"u1", text:"Why study this?"}),
 		listCanvases: () => api.listCanvases({pack_id:"pack-A", q:"线索 +?#", limit:7}),
 		createCanvas: () => api.createCanvas(),
 		patchCanvas: () => api.patchCanvas(id, {}),

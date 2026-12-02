@@ -21,6 +21,7 @@ func scheduledRoute(pattern string) bool {
 		"GET /api/lectures/{id}/timeline", "GET /api/lectures/{id}/transcript",
 		"GET /api/lectures/{id}/courseware", "GET /api/lectures/{id}/courseware/text",
 		"GET /api/lectures/{id}/courseware/search", "GET /files/{rel...}",
+		"GET /api/courses/{id}/review-drafts", "POST /api/courses/{id}/review-drafts",
 		"GET /api/recent", "GET /api/search", "GET /api/notes", "GET /api/notes/{id}",
 		"GET /api/activity", "GET /api/activity/day", "GET /api/quizzes", "GET /api/quizzes/{id}",
 		"GET /api/schedule", "GET /api/canvases/{id}/document", "POST /api/canvases/{id}/context",

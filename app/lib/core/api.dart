@@ -139,6 +139,12 @@ class Api {
       download('${canvasPath(id)}/bundle',{'media':withMedia?'1':'0'},dest);
   Future<dynamic> importCanvasBundle(Stream<List<int>> data,int length) =>
       upload('/api/canvases/import-bundle',{},data,length);
+  Future<dynamic> courseReviewTarget(String course) =>
+      get('/api/courses/${Uri.encodeComponent(course)}/review-drafts');
+  Future<dynamic> stageCourseReview(String course, String canvas, String session, String turn, String text) =>
+      post('/api/courses/${Uri.encodeComponent(course)}/review-drafts', {
+        'canvas_id': canvas, 'session_id': session, 'turn_id': turn, 'text': text,
+      });
   Future<dynamic> listCanvasDrafts(String id) => get('${canvasPath(id)}/drafts');
   Future<dynamic> createCanvasDraft(String id, Map<String, dynamic> data, {String? baseHash}) =>
       post('${canvasPath(id)}/drafts', {...data, 'base_hash': ?baseHash});

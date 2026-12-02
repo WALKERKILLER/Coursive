@@ -99,3 +99,67 @@ func (s *Service) editSessionMetadata(edit func(map[string]map[string]any) (bool
 	})
 	return err == nil, err
 }
+
+// WithCourseReview serializes delivery with a course restore or session edit.
+// The host serializes local preference updates with the same delivery.
+func (s *Service) WithCourseReview(ctx context.Context, session, course string, stage func() error) (bool, error) {
+	s.runMu.Lock()
+	defer s.runMu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return false, err
+	}
+	root, err := os.OpenRoot(s.Roots.Data)
+	if err != nil {
+		return false, err
+	}
+	defer root.Close()
+	readIndex := func(rel string, dest any) error {
+		if err := safeWorkingPath(filepath.Join(s.Roots.Data, rel), s.Roots.Data); err != nil {
+			return err
+		}
+		st, err := root.Lstat(rel)
+		if err != nil {
+			return err
+		}
+		if !st.Mode().IsRegular() {
+			return errors.New("invalid course review index")
+		}
+		f, err := root.Open(rel)
+		if err != nil {
+			return err
+		}
+		defer f.Close()
+		return decodeFolderIndex(f, dest)
+	}
+	var settings struct {
+		Memory struct {
+			Auto  bool `json:"auto"`
+			Learn bool `json:"learn_from_courses"`
+		} `json:"memory"`
+	}
+	settings.Memory.Auto = true // Same default as the resident bot for older files.
+	if err := readIndex("agent/bot/bot.json", &settings); err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return false, nil
+		}
+		return false, err
+	}
+	if !settings.Memory.Auto || !settings.Memory.Learn {
+		return false, nil
+	}
+	var meta map[string]struct {
+		Kind   string `json:"kind"`
+		Course string `json:"course_id"`
+	}
+	err = readIndex("agent/sessions-meta.json", &meta)
+	if errors.Is(err, os.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if meta[session].Kind != "course" || meta[session].Course != course {
+		return false, nil
+	}
+	return true, stage()
+}

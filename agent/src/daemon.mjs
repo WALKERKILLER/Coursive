@@ -214,6 +214,9 @@ export async function importCanvasBundle(bytes){
  await requireSuccess(res);
  return res.json();
 }
+const courseReviewPath = course => '/api/courses/' + encodeURIComponent(course) + '/review-drafts';
+export const courseReviewTarget = course => get(courseReviewPath(course));
+export const stageCourseReview = (course, proposal) => api('POST', courseReviewPath(course), proposal);
 export const listCanvasDrafts = id => get(canvasPath(id)+'/drafts');
 export const createCanvasDraft = (id, draft, baseHash) =>
   api('POST', canvasPath(id)+'/drafts', baseHash === undefined ? draft : {...draft, base_hash:baseHash});

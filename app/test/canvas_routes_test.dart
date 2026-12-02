@@ -57,6 +57,8 @@ void main() {
       const source = 'lectures/A + B.pdf';
       final bytes = Uint8List.fromList([1, 2, 3]);
       final calls = <String, Future<dynamic> Function()>{
+        'courseReviewTarget': () => api.courseReviewTarget(id),
+        'stageCourseReview': () => api.stageCourseReview(id, 'lec:one', 's1', 'u1', 'Why study this?'),
         'listCanvases': () =>
             api.listCanvases(packId: 'pack-A', query: '线索 +?#', limit: 7),
         'createCanvas': () => api.createCanvas(),
