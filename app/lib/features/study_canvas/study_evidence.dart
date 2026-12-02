@@ -118,7 +118,6 @@ class _ViewMark {
     required this.zoom,
     required this.stageOpen,
     required this.selection,
-    this.reviewPeek = false,
     this.focus,
     this.thread,
     this.scroll,
@@ -126,7 +125,7 @@ class _ViewMark {
   });
   final Offset camera;
   final double zoom;
-  final bool stageOpen, reviewPeek;
+  final bool stageOpen;
   final Set<String> selection;
 
   /// The conversation on stage and how far its messages were scrolled.
@@ -318,7 +317,6 @@ extension _StudyEvidence on StudyCanvasState {
       zoom: d.zoom,
       stageOpen: _stageOpen,
       selection: {..._selection},
-      reviewPeek: _reviewPeek,
       thread: _activeConversation,
       scroll: switch (_messageScroll[_activeConversation]) {
         final c? when c.hasClients => c.offset,
@@ -338,12 +336,7 @@ extension _StudyEvidence on StudyCanvasState {
         ),
         _ => null,
       },
-      // A click on a citation in the review leaves no node focused; the
-      // item it was clicked in is where the learner returns.
-      focus: switch (FocusManager.instance.primaryFocus) {
-        final FocusScopeNode _ when _review != null => _reviewFocus,
-        final node => node,
-      },
+      focus: FocusManager.instance.primaryFocus,
     );
     if (page != null && card != null) {
       mark
@@ -398,7 +391,6 @@ extension _StudyEvidence on StudyCanvasState {
       // A narrow window gives the whole view to the source until the return.
       if (_viewport.width < 720) {
         _stageOpen = false;
-        if (_review != null) _reviewPeek = true;
       }
       if (markdownPassage) _tool = StudyTool.select;
       _selection.clear();
@@ -421,29 +413,6 @@ extension _StudyEvidence on StudyCanvasState {
       _viewport.width - Space.lg,
       _viewport.height - Space.huge,
     );
-    // The open review takes its side, or the bottom of a narrow window.
-    if (_reviewRect case final r?) {
-      area = _reviewNarrow
-          ? Rect.fromLTRB(
-              area.left,
-              area.top,
-              area.right,
-              math.min(area.bottom, r.top - Space.sm),
-            )
-          : r.center.dx < _viewport.width / 2
-          ? Rect.fromLTRB(
-              math.max(area.left, r.right + Space.lg),
-              area.top,
-              area.right,
-              area.bottom,
-            )
-          : Rect.fromLTRB(
-              area.left,
-              area.top,
-              math.min(area.right, r.left - Space.lg),
-              area.bottom,
-            );
-    }
     if (_stageOpen && _viewport.width >= 720) {
       final w =
           math.min(420.0, math.max(240.0, _viewport.width - 16)) + Space.lg;
@@ -524,7 +493,6 @@ extension _StudyEvidence on StudyCanvasState {
     _evidenceFocus.value = null;
     _update(() {
       _stageOpen = mark.stageOpen;
-      _reviewPeek = mark.reviewPeek;
       _selection
         ..clear()
         ..addAll(mark.selection.where((id) => d.cards.any((c) => c.id == id)));

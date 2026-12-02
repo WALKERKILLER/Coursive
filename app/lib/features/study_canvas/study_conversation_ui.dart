@@ -1030,10 +1030,6 @@ class _ConversationBodyState extends State<_ConversationBody> {
         runId = null;
         setState(() => busy = false);
         await save();
-        // A finished draft opens for review; nothing is written until then.
-        if (mounted && outlineProposal(turn) != null) {
-          owner._openReview(widget.thread.id, '${turn['id']}');
-        }
       } else if (out['state'] == 'error' || out['state'] == 'cancelled') {
         turn['state'] = out['state'];
         turn['error'] = out['error'];

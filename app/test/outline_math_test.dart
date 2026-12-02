@@ -4,8 +4,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:val_latex_flutter/val_latex_flutter.dart';
 
 import '../lib/features/study_canvas/outline_document.dart';
+import '../lib/widgets/md_reader.dart';
 import 'study_grounded_answers_test.dart' as grounded;
-import 'study_outline_review_test.dart' as review;
+import 'study_outline_archive_test.dart' as review;
 
 String runs(String text) =>
     [for (final r in outlineInline(text)) '${r.kind.name}:${r.text}']
@@ -34,21 +35,21 @@ void main() {
     (items[2] as Map)['text'] = r'为什么 $t_{miss}=t_{hit}+p$ 成立？';
     await review.openReview(t, turn: turn);
     final math = find.descendant(
-      of: review.row('i3'),
+      of: find.byType(MarkdownReader),
       matching: find.byType(Math),
     );
-    expect(math, findsOneWidget);
+    expect(math, findsWidgets);
     expect(
       find.descendant(
-        of: review.row('i3'),
+        of: find.byType(MarkdownReader),
         matching: find.textContaining(r'$t_'),
       ),
       findsNothing,
     );
     expect(
       find.descendant(
-        of: review.row('i3'),
-        matching: find.textContaining('成立'),
+        of: find.byType(MarkdownReader),
+        matching: find.textContaining('成立', findRichText: true),
       ),
       findsOneWidget,
     );

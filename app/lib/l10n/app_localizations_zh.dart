@@ -7929,6 +7929,20 @@ class AppLocalizationsZh extends AppLocalizations {
   String get outlineCardDraft => '草稿';
 
   @override
+  String get outlineReadArchived => '阅读提纲';
+
+  @override
+  String get outlineSuggestCard => '加入待审画布草稿';
+
+  @override
+  String outlineDraftFailed(String error) {
+    return '无法提交提纲草稿：$error';
+  }
+
+  @override
+  String get outlineDraftSent => '提纲已加入待审草稿';
+
+  @override
   String get outlineOpenReview => '审核提纲';
 
   @override

@@ -2383,11 +2383,9 @@ class _OutlineCard extends StatelessWidget {
     );
     final sections = (p['sections'] as List? ?? const []).length;
     final saved = p['state'] == 'accepted';
-    final open = owner._review?.turn == '${turn['id']}';
     return _Well(
       radius: _innerRadius,
       color: _wellOf(cs),
-      outline: open ? cs.primary.withValues(alpha: .5) : null,
       padding: const EdgeInsets.fromLTRB(
         Space.lg,
         Space.md,
@@ -2443,9 +2441,9 @@ class _OutlineCard extends StatelessWidget {
               key: ValueKey('study-outline-review-${turn['id']}'),
               onPressed: thread == null
                   ? null
-                  : () => owner._openReview(thread!.id, '${turn['id']}'),
+                  : () => owner._readOutline(thread!, turn),
               icon: const Icon(Icons.rate_review_outlined, size: 18),
-              label: Text(l10n.outlineOpenReview),
+              label: Text(l10n.outlineReadArchived),
             ),
           ),
         ],

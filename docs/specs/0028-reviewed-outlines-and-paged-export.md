@@ -19,17 +19,15 @@ This extends [0027](0027-grounded-canvas-answers.md): evidence IDs, the read-onl
 - An item has `kind` `fact` (must cite issued evidence), `summary`, `question` or `unresolved_mark`, its `text`, at most 24 `evidence_ids` and a `review` of `pending`, `confirmed`, `to_check` or `needs_interpretation`. A mark carries the ink or image `source_id` and anchor it came from and a learner `choice` (`mastered`, `key`, `review`, `custom` with `choice_text`, `keep`); until chosen it is `needs_interpretation`. Selected ink the run never saw becomes such a mark instead of a guess.
 - The host keeps only issued evidence (at most 120 per outline), clips text, maps unknown kinds to `summary` and trims the draft to the 300 KB result budget. A reply that is not an outline is an error with no draft. The daemon validates all of this when the conversation is saved.
 
-### Review
+### Reading a saved outline
 
-- The outline opens in a review panel on the side away from the assistant dock (at most 400 dp, 42 % of the window); below 720 dp it is a bottom sheet that shrinks to a 76 dp peek while a citation is being viewed. Nothing on the canvas changes.
-- Each item can be confirmed (A), flagged 待查 (F), edited (Enter, E), split at the caret, merged, moved between sections (drag or Alt+↑/↓), deleted or added; headings and levels are editable. Ctrl/⌘+Z undoes the last 60 changes. Changes are kept in the conversation after 500 ms and survive switching conversations and restarts.
-- A mark shows its real ink or image thumbnail and offers 已掌握 / 重点 / 待复习 / 自定义 / 保持原样; it never becomes a fact by default. Evidence that no longer resolves shows 「依据已失效」 and can only be kept as 待查 or have the stale citation removed.
-- Citations behave as in 0027: hover previews, click navigates, the back action returns to the same item with keyboard focus.
+New handouts and outlines from the canvas arrive in the pending draft tray. A saved version 1 outline opens on demand from its conversation in the full-window Markdown reader. The reader displays the learner's saved choices, unresolved marks, conflicts, and source status. It supports contents, search, and return to the canvas at its original position. Opening or closing it leaves the proposal and its handwritten sources intact.
 
-### Saving as a note
+### Saving as a note or a draft card
 
-- 「保存为笔记」 writes `PUT /api/notes` with the stable ID `outline-<proposal_id>`: it reads the note first, sends the last saved body as `base_body`, then marks the proposal `accepted` with `note_id` and `note_hash` (FNV-1a 64). A retry after a lost response updates the same note. A 409, or a note changed elsewhere, shows the conflict, keeps the other edit and offers 「另存一份」. The canvas document is never written.
-- 「留在画布」 pins the outline through the 0027 pin path.
+Saving a note uses the stable ID `outline-<proposal_id>`. A new note is written with `create_only`. A retry that finds the same body reuses the note. An existing note with a different body is preserved and the reader offers a separate copy. After the note exists, the conversation records the note ID, body hash and accepted state.
+
+The reader can submit the Markdown to the existing canvas draft endpoint. The request includes the current revision, a stable destination card ID and the verified evidence still available to this operation. The canvas receives the card when the learner accepts the draft.
 
 ### Export
 
@@ -39,15 +37,15 @@ This extends [0027](0027-grounded-canvas-answers.md): evidence IDs, the read-onl
 
 ## Plan
 
-Host outline task and assembly; daemon proposal validation and the preview route (app-only, the assistant host does not call it); app review panel, note save and PDF builder with a subset Noto Sans SC. A shared fixture `daemon/internal/library/testdata/outline-turn-result.json` is written by the host test and read by Go and Flutter.
+Host outline task and assembly; daemon proposal validation and the preview route (app-only, the assistant host does not call it); app archive reader, note save and PDF builder with a subset Noto Sans SC. A shared fixture `daemon/internal/library/testdata/outline-turn-result.json` is written by the host test and read by Go and Flutter.
 
 ## Verification
 
-Go validates good, resolved and accepted proposals and rejects malformed ones, saves notes idempotently with conflicts, and renders preview bytes without keeping files. Node covers issued-only evidence, unread ink, the size budget with 40 passages and 15 marks, scope and history isolation, malformed replies and the shared fixture. Flutter covers review actions, marks, stale evidence, save and conflict, close and Esc, citation follow and return with focus, the narrow peek, Markdown output and a Poppler-checked PDF.
+Go validates good, resolved and accepted proposals and rejects malformed ones, saves notes idempotently with conflicts, and renders preview bytes without keeping files. Node covers issued-only evidence, unread ink, the size budget with 40 passages and 15 marks, scope and history isolation, malformed replies and the shared fixture. Flutter covers archived marks and stale evidence, note save and conflict, a lost draft receipt, close and Esc, Markdown output and a Poppler-checked PDF.
 
 ## Evidence
 
 - Go: [study_conversation_test.go](../../daemon/internal/library/study_conversation_test.go) (`TestStudyConversationValidatesOutlineProposals`), [outline_note_test.go](../../daemon/internal/library/outline_note_test.go), [pdf_preview_test.go](../../daemon/internal/library/pdf_preview_test.go).
 - Node: [canvas-agent.test.mjs](../../agent/src/canvas-agent.test.mjs) (outline tests and the shared fixture).
-- Flutter: [study_outline_review_test.dart](../../app/test/study_outline_review_test.dart) and [outline_export_test.dart](../../app/test/outline_export_test.dart), which checks a seven-section A4 outline with Chinese, math and code through Poppler: text layer, contents pages matching headings, no stranded headings, footer page numbers and different bytes for Letter.
+- Flutter: [study_outline_archive_test.dart](../../app/test/study_outline_archive_test.dart) and [outline_export_test.dart](../../app/test/outline_export_test.dart), which checks a seven-section A4 outline with Chinese, math and code through Poppler: text layer, contents pages matching headings, no stranded headings, footer page numbers and different bytes for Letter.
 - Not observed yet: outline quality with a real model, an Android tablet, an external PDF reader opened from the file manager, screen readers and Windows or macOS saves.

@@ -30,7 +30,6 @@ import '../../widgets/md_reader.dart';
 import '../player/playback_focus.dart';
 import '../player/player_view.dart' show EmbeddedVideoPreview;
 import '../../widgets/coursive_markdown.dart';
-import '../../widgets/pickers.dart';
 import '../../widgets/reading_selection_menu.dart';
 import '../../l10n/l10n.dart';
 import '../player/lecture_player.dart';
@@ -102,7 +101,7 @@ part 'study_selection_tools.dart';
 part 'study_card_actions.dart';
 part 'study_transforms.dart';
 part 'study_evidence.dart';
-part 'study_outline_review.dart';
+part 'study_outline_archive.dart';
 part 'study_outline_export.dart';
 part 'study_plugin_ui.dart';
 
@@ -334,12 +333,8 @@ class StudyCanvasState extends State<StudyCanvas>
 
   /// The outline under review and, on a narrow window, whether the review
   /// steps down to show the source.
-  _ReviewTarget? _review;
-  bool _reviewPeek = false;
-  final _reviewKey = GlobalKey();
 
   /// The review item last pointed at or focused.
-  FocusNode? _reviewFocus;
 
   /// The citation under the pointer or keyboard focus, or the one just followed.
   final _evidenceFocus = ValueNotifier<Map?>(null);
@@ -430,7 +425,7 @@ class StudyCanvasState extends State<StudyCanvas>
   // surface. A selection, sidebar, history change or tool switch needs chrome.
   bool _sameInkSurface(String anchor) =>
       !_selectionReady && !_wholeCardSelected && !_quickAsk && !_stageOpen &&
-      _review == null && _shelfTab == null &&
+      _shelfTab == null &&
       (anchor.isEmpty ? _selection.isEmpty :
           _selection.length == 1 && _selection.contains(anchor) && _detail.objectId == anchor);
 
@@ -971,7 +966,6 @@ class StudyCanvasState extends State<StudyCanvas>
       _zoomKey,
       _selectionMenuKey,
       _cardActionsKey,
-      _reviewKey,
       _moduleKey,
       _toolbarKey,
       _topBarKey,
@@ -2502,7 +2496,6 @@ class StudyCanvasState extends State<StudyCanvas>
               assistant: _assistantCapsule(),
             ),
             _agentStage(),
-            if (!widget.standalone) _reviewPanel(),
             if (!_selectionToolbarDocked) _selectionToolbar(),
             _shelf(),
             if (_showZoomControls)

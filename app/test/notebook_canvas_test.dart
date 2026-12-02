@@ -178,11 +178,17 @@ void main() {
     );
     await t.pump();
     final retry = find.textContaining(l10n.commonRetry);
-    for (int i = 0; i < 20 && retry.evaluate().isEmpty; i++) {
-      await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
-      await t.pump();
+    // The fixture uses the real filesystem. Pump frames until the renderer
+    // publishes its state, even when other suites are competing for disk I/O.
+    Future<void> waitForReaderState(Finder state) async {
+      final elapsed = Stopwatch()..start();
+      while (state.evaluate().isEmpty && elapsed.elapsed < const Duration(seconds: 10)) {
+        await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+        await t.pump();
+      }
+      expect(state, findsOneWidget);
     }
-    expect(retry, findsOneWidget);
+    await waitForReaderState(retry);
     await t.runAsync(obstructed.delete);
     await t.tap(retry);
     await t.pump();
@@ -190,13 +196,7 @@ void main() {
       of: find.byKey(const ValueKey('study-card/slides')),
       matching: find.byType(PDFDock),
     );
-    for (int i = 0; i < 20 && reader.evaluate().isEmpty; i++) {
-      await t.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 20)),
-      );
-      await t.pump();
-    }
-    expect(reader, findsOneWidget);
+    await waitForReaderState(reader);
     final list = find.descendant(of: reader, matching: find.byType(ListView));
     final before = canvasKey.currentState!.document!.camera;
     await t.drag(list, const Offset(0, -210), kind: PointerDeviceKind.touch);

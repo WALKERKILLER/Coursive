@@ -13827,6 +13827,30 @@ abstract class AppLocalizations {
   /// **'草稿'**
   String get outlineCardDraft;
 
+  /// No description provided for @outlineReadArchived.
+  ///
+  /// In zh, this message translates to:
+  /// **'阅读提纲'**
+  String get outlineReadArchived;
+
+  /// No description provided for @outlineSuggestCard.
+  ///
+  /// In zh, this message translates to:
+  /// **'加入待审画布草稿'**
+  String get outlineSuggestCard;
+
+  /// No description provided for @outlineDraftFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法提交提纲草稿：{error}'**
+  String outlineDraftFailed(String error);
+
+  /// No description provided for @outlineDraftSent.
+  ///
+  /// In zh, this message translates to:
+  /// **'提纲已加入待审草稿'**
+  String get outlineDraftSent;
+
   /// No description provided for @outlineOpenReview.
   ///
   /// In zh, this message translates to:

@@ -472,12 +472,15 @@ class _FocusedMarkdown extends StatefulWidget {
     required this.close,
     required this.closeAside,
     this.aside,
+    this.actions = const [],
+    this.footer,
   });
   final String title, body, lectureId, baseDir;
   final ValueChanged<CoursiveRef> onRef;
   final Widget Function(String, int, Widget) decorate;
   final VoidCallback close, closeAside;
-  final Widget? aside;
+  final Widget? aside, footer;
+  final List<Widget> actions;
 
   @override
   State<_FocusedMarkdown> createState() => _FocusedMarkdownState();
@@ -508,6 +511,7 @@ class _FocusedMarkdownState extends State<_FocusedMarkdown> {
         leading: BackButton(onPressed: widget.close),
         title: Text(widget.title),
         actions: [
+          ...widget.actions,
           if (!wide && _doc.headings.isNotEmpty)
             IconButton(
               icon: const Icon(Icons.toc),
@@ -528,6 +532,7 @@ class _FocusedMarkdownState extends State<_FocusedMarkdown> {
           ),
         ],
       ),
+      bottomNavigationBar: widget.footer,
       body: Column(
         children: [
           if (_searching)

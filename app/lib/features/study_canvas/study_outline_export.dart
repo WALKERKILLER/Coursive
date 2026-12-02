@@ -1,6 +1,38 @@
 part of 'study_canvas.dart';
 
 extension _StudyOutlineExport on StudyCanvasState {
+  /// Citations whose material no longer validates on the canvas.
+  Set<String> _staleEvidence(List<Map> evidence) => {
+    if (document != null)
+      for (final e in evidence)
+        if (_evidenceView(e).problem != null) '${e['id']}',
+  };
+
+  OutlineExport _outlineExport(Map turn) {
+    final evidence = studyTurnEvidence(turn) ?? const [];
+    return outlineExport(
+      outlineProposal(turn)!,
+      evidence,
+      stale: _staleEvidence(evidence),
+      lectureId: widget.host.player?.lectureId ?? '',
+    );
+  }
+
+  /// The selected ink a mark points at, still on a visible layer.
+  List<StudyStroke> _markInk(Map item) {
+    final ids = {
+      for (final id
+          in (item['anchor'] as Map?)?['stroke_ids'] as List? ?? const [])
+        '$id',
+    };
+    final d = document;
+    if (ids.isEmpty || d == null) return const [];
+    return d.strokes
+        .where((s) => ids.contains(s.id) && d.visible(s.layer))
+        .toList();
+  }
+
+
   /// Draws [child] offscreen at [scale] and returns it as PNG, sized in
   /// logical pixels (points in the PDF).
   Future<OutlineImage?> _rasterize(Widget child, {double scale = 4}) async {
@@ -101,6 +133,7 @@ extension _StudyOutlineExport on StudyCanvasState {
         doc: doc,
         api: widget.api,
         images: _outlineImages(doc),
+        export: (name, mime, bytes) => _exportCanvasFile(name:name, mime:mime, write:(file) => file.writeAsBytes(bytes,flush:true)),
         markdown: () => outlineMarkdown(_outlineExport(turn)),
       ),
     );
@@ -116,11 +149,13 @@ class _OutlinePdfDialog extends StatefulWidget {
     required this.api,
     required this.images,
     required this.markdown,
+    required this.export,
   });
   final OutlineExport doc;
   final Api api;
   final Future<Map<String, OutlineImage>> images;
   final String Function() markdown;
+  final Future<bool> Function(String, String, List<int>) export;
 
   @override
   State<_OutlinePdfDialog> createState() => _OutlinePdfDialogState();
@@ -214,30 +249,14 @@ class _OutlinePdfDialogState extends State<_OutlinePdfDialog> {
   }
 
   Future<void> _save({bool markdown = false}) async {
-    final name = widget.doc.title;
-    final path = await pickSavePath(
-      context,
-      suggestedName: '$name.${markdown ? 'md' : 'pdf'}',
-      type: markdown
-          ? const XTypeGroup(label: 'Markdown', extensions: ['md'])
-          : const XTypeGroup(label: 'PDF', extensions: ['pdf']),
-    );
-    if (path == null || !mounted) return;
+    final name = '${widget.doc.title}.${markdown ? 'md' : 'pdf'}';
+    final bytes = markdown ? utf8.encode(widget.markdown()) : _bytes;
+    if (bytes == null) return;
     try {
-      if (markdown) {
-        await File(path).writeAsString(widget.markdown(), flush: true);
-      } else {
-        await File(path).writeAsBytes(_bytes!, flush: true);
-      }
-      if (mounted) setState(() => _notice = l10n.outlineExportSaved(path));
-    } on FileSystemException catch (e) {
-      if (mounted) {
-        setState(
-          () => _error = l10n.outlineExportFailed(
-            e.osError?.message ?? e.message,
-          ),
-        );
-      }
+      final saved = await widget.export(name, markdown ? 'text/markdown' : 'application/pdf', bytes);
+      if (saved && mounted) setState(() => _notice = l10n.outlineExportSaved(name));
+    } catch (e) {
+      if (mounted) setState(() => _error = l10n.outlineExportFailed('$e'));
     }
   }
 
@@ -506,4 +525,39 @@ class _RenderBaselineProbe extends RenderProxyBox {
       child?.getDistanceToBaseline(TextBaseline.alphabetic, onlyReal: true),
     );
   }
+}
+
+class _InkThumbPainter extends CustomPainter {
+  _InkThumbPainter(this.strokes);
+  final List<StudyStroke> strokes;
+
+  @override
+  void paint(Canvas canvas, Size size) =>
+      paintStudyInk(canvas, size, strokes, inset: 5);
+
+  @override
+  bool shouldRepaint(_InkThumbPainter old) => old.strokes != strokes;
+}
+
+/// Draws [strokes] fitted into [size], keeping their proportions.
+void paintStudyInk(
+  Canvas canvas,
+  Size size,
+  List<StudyStroke> strokes, {
+  double inset = 0,
+}) {
+  if (strokes.isEmpty) return;
+  final b = strokes.map((s) => s.bounds).reduce((a, c) => a.expandToInclude(c));
+  final scale = math.min(
+    (size.width - 2 * inset) / math.max(b.width, 1),
+    (size.height - 2 * inset) / math.max(b.height, 1),
+  );
+  canvas.save();
+  canvas.translate(size.width / 2, size.height / 2);
+  canvas.scale(scale);
+  canvas.translate(-b.center.dx, -b.center.dy);
+  for (final s in strokes) {
+    s.paint(canvas);
+  }
+  canvas.restore();
 }
