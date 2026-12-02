@@ -54,8 +54,7 @@ type Provider struct {
 	Changed func()
 
 	mu        sync.Mutex
-	cmd       *exec.Cmd
-	conn      *conn
+	run       *providerRun
 	init      *InitResult
 	state     string
 	lastErr   string
@@ -63,7 +62,14 @@ type Provider struct {
 	notBefore time.Time
 	auth      Auth
 	secrets   map[string]bool
-	stopping  bool
+}
+
+// A run owns one child from startup through exit. The handshake publishes conn.
+type providerRun struct {
+	process *os.Process
+	conn    *conn
+	started chan struct{}
+	done    chan struct{}
 }
 
 // Snapshot is a provider's public state.
@@ -133,50 +139,79 @@ func (p *Provider) Call(ctx context.Context, method string, params, out any) err
 
 // Restart clears a failed provider so the next call starts it again.
 func (p *Provider) Restart() {
-	p.Stop()
-	p.mu.Lock()
-	p.failures, p.notBefore, p.lastErr, p.state = nil, time.Time{}, "", Stopped
-	p.mu.Unlock()
-	p.changed()
+	p.stop(true)
 }
 
 // Stop ends the process, if running.
 func (p *Provider) Stop() {
+	p.stop(false)
+}
+
+func (p *Provider) stop(reset bool) {
 	p.mu.Lock()
-	cmd := p.cmd
-	p.stopping = true
+	var child *os.Process
+	if p.run != nil {
+		child = p.run.process
+		p.run, p.state = nil, Stopped
+	}
+	if reset {
+		p.failures, p.notBefore, p.lastErr, p.state = nil, time.Time{}, "", Stopped
+	}
 	p.mu.Unlock()
-	if cmd != nil && cmd.Process != nil {
-		cmd.Process.Kill()
+	if child != nil {
+		child.Kill()
+	}
+	if reset {
+		p.changed()
 	}
 }
 
 func (p *Provider) ensure(ctx context.Context) (*conn, error) {
-	p.mu.Lock()
-	if p.conn != nil {
-		select {
-		case <-p.conn.closed:
-		default:
-			c := p.conn
+	for {
+		p.mu.Lock()
+		run := p.run
+		switch {
+		case run != nil:
+			next := run.started
+			var child *os.Process
+			if c := run.conn; c != nil {
+				select {
+				case <-c.closed:
+					next, child = run.done, run.process
+				default:
+					p.mu.Unlock()
+					return c, nil
+				}
+			}
 			p.mu.Unlock()
-			return c, nil
+			if child != nil {
+				child.Kill()
+			}
+			select {
+			case <-next:
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			}
+		case p.state == Failed:
+			msg := p.lastErr
+			p.mu.Unlock()
+			return nil, errorf(KindUnavailable, "来源「%s」已停止：%s。请在插件页重新启动", p.Title, msg)
+		case time.Now().Before(p.notBefore):
+			delay := time.Until(p.notBefore)
+			p.mu.Unlock()
+			select {
+			case <-time.After(delay):
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			}
+		default:
+			run = &providerRun{started: make(chan struct{}), done: make(chan struct{})}
+			p.run, p.state = run, Starting
+			p.mu.Unlock()
+			p.changed()
+			return p.start(ctx, run)
 		}
 	}
-	if p.state == Failed {
-		msg := p.lastErr
-		p.mu.Unlock()
-		return nil, errorf(KindUnavailable, "来源「%s」已停止：%s。请在插件页重新启动", p.Title, msg)
-	}
-	wait := time.Until(p.notBefore)
-	p.mu.Unlock()
-	if wait > 0 {
-		select {
-		case <-ctx.Done():
-			return nil, ctx.Err()
-		case <-time.After(wait):
-		}
-	}
-	return p.start(ctx)
 }
 
 func providerEnv() []string {
@@ -194,23 +229,10 @@ func providerEnv() []string {
 	return env
 }
 
-func (p *Provider) start(ctx context.Context) (*conn, error) {
-	p.mu.Lock()
-	if p.conn != nil {
-		select {
-		case <-p.conn.closed:
-		default:
-			c := p.conn
-			p.mu.Unlock()
-			return c, nil
-		}
-	}
-	p.state, p.stopping = Starting, false
-	p.mu.Unlock()
-	p.changed()
-
+func (p *Provider) start(ctx context.Context, run *providerRun) (*conn, error) {
+	defer close(run.started)
 	if err := os.MkdirAll(p.DataDir, 0o700); err != nil {
-		return nil, p.fail(err.Error())
+		return nil, p.finish(run, err.Error())
 	}
 	cmd := exec.Command(p.Exe)
 	cmd.Dir, cmd.Env = p.DataDir, providerEnv()
@@ -218,35 +240,19 @@ func (p *Provider) start(ctx context.Context) (*conn, error) {
 	stdout, _ := cmd.StdoutPipe()
 	stderr, _ := cmd.StderrPipe()
 	if err := cmd.Start(); err != nil {
-		return nil, p.fail("无法启动：" + err.Error())
+		return nil, p.finish(run, "无法启动："+err.Error())
+	}
+	p.mu.Lock()
+	current := p.run == run
+	run.process = cmd.Process
+	p.mu.Unlock()
+	if !current {
+		cmd.Process.Kill()
+		cmd.Wait()
+		return nil, p.finish(run, "")
 	}
 	c := newConn(stdout, stdin, p.serve)
-	p.mu.Lock()
-	p.cmd, p.conn = cmd, c
-	p.mu.Unlock()
 	go p.logStderr(stderr)
-	go func() {
-		err := cmd.Wait()
-		c.close(errorf(KindUnavailable, "来源「%s」已退出", p.Title))
-		p.mu.Lock()
-		intentional := p.stopping || p.cmd != cmd
-		if p.cmd == cmd {
-			p.cmd, p.conn = nil, nil
-			if p.state == Ready || p.state == Starting {
-				p.state = Stopped
-			}
-		}
-		p.mu.Unlock()
-		if !intentional {
-			msg := "进程意外退出"
-			if err != nil {
-				msg += "：" + err.Error()
-			}
-			p.fail(msg)
-		}
-		p.changed()
-	}()
-
 	ictx, cancel := context.WithTimeout(ctx, initTimeout)
 	defer cancel()
 	var in InitResult
@@ -255,29 +261,53 @@ func (p *Provider) start(ctx context.Context) (*conn, error) {
 		err = errorf(KindInvalid, "协议版本 %q 不受支持（需要 %s）", in.Protocol, ProtocolVersion)
 	}
 	if err != nil {
-		p.mu.Lock()
-		p.stopping = true
-		p.mu.Unlock()
 		cmd.Process.Kill()
-		return nil, p.fail("初始化失败：" + err.Error())
+		cmd.Wait()
+		return nil, p.finish(run, "初始化失败："+err.Error())
 	}
-	p.mu.Lock()
-	p.init, p.state, p.lastErr = &in, Ready, ""
-	p.mu.Unlock()
 
 	var a Auth
-	if err := c.call(ictx, "auth.status", struct{}{}, &a); err == nil {
-		p.setAuth(a)
-	} else {
-		p.changed()
+	authErr := c.call(ictx, "auth.status", struct{}{}, &a)
+	p.mu.Lock()
+	current = p.run == run
+	if current {
+		p.init, p.state, p.lastErr, run.conn = &in, Ready, "", c
+		if authErr == nil {
+			if a.State == "" {
+				a.State = SignedOut
+			}
+			p.auth = a
+		}
 	}
+	p.mu.Unlock()
+	if !current {
+		cmd.Process.Kill()
+		cmd.Wait()
+		return nil, p.finish(run, "")
+	}
+	go func() {
+		err := cmd.Wait()
+		c.close(errorf(KindUnavailable, "来源「%s」已退出", p.Title))
+		msg := "进程意外退出"
+		if err != nil {
+			msg += "：" + err.Error()
+		}
+		p.finish(run, msg)
+	}()
+	p.changed()
 	return c, nil
 }
 
-// fail records a failure, arms the backoff and, past the limit, stops the source.
-func (p *Provider) fail(msg string) error {
-	now := time.Now()
+// Startup reaps failed handshakes. Only an initialized child gets an exit watcher.
+func (p *Provider) finish(run *providerRun, msg string) error {
 	p.mu.Lock()
+	close(run.done)
+	if p.run != run {
+		p.mu.Unlock()
+		return context.Canceled
+	}
+	p.run = nil
+	now := time.Now()
 	recent := p.failures[:0]
 	for _, t := range p.failures {
 		if now.Sub(t) < failureWindow {
