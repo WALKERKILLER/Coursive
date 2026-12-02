@@ -94,12 +94,6 @@ func (s *Server) placeFolderMaterial(_ http.ResponseWriter, r *http.Request) (an
 	if err := decodeStrict(r.Body, 8192, &req); err != nil {
 		return nil, badRequest("无效的素材路径")
 	}
-	id := r.PathValue("id")
-	file, err := s.Lib.OpenFolderMaterial(r.Context(), id, req.Path)
-	if err != nil {
-		return nil, materialError(err)
-	}
-	defer file.Close()
-	out, err := s.Lib.ImportCanvasAsset(r.Context(), id, path.Base(req.Path), file, true)
+	out, err := s.Lib.PlaceFolderMaterial(r.Context(), r.PathValue("id"), req.Path)
 	return out, materialError(err)
 }

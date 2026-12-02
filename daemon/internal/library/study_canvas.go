@@ -606,29 +606,7 @@ func (l *Library) ImportCanvasAsset(ctx context.Context, id, name string, reader
 }
 func importAssetAt(ctx context.Context, r *os.Root, dir, name string, reader io.Reader, paged bool) (StudyImport, error) {
 	var out StudyImport
-	ext := strings.ToLower(filepath.Ext(name))
-	kind := ""
-	switch ext {
-	case ".png", ".jpg", ".jpeg", ".webp", ".gif":
-		kind = "image"
-	case ".pdf":
-		kind = "pdf"
-	case ".doc", ".docx", ".ppt", ".pptx":
-		kind = "office"
-	case ".txt", ".md", ".markdown", ".srt", ".vtt":
-		kind = "text"
-	case ".mp4", ".mov", ".m4v", ".webm", ".mkv":
-		kind = "video"
-	default:
-		kind = "file"
-		// Keep the stored leaf portable; the user's display name belongs to the card.
-		if len(ext) > 20 || strings.Trim(ext, ".abcdefghijklmnopqrstuvwxyz0123456789_+-") != "" {
-			ext = ".bin"
-		}
-		if ext == "." {
-			ext = ""
-		}
-	}
+	kind, ext := studyImportKind(name)
 	temp, e := os.MkdirTemp("", "coursive-study-import-")
 	if e != nil {
 		return out, e

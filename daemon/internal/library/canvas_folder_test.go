@@ -45,12 +45,7 @@ func TestCanvasFolderOriginalSurvivesPlacementRenameAndCardRemoval(t *testing.T)
 	if err != nil || after.Revision != d.Revision || len(after.Objects) != 0 {
 		t.Fatalf("upload changed canvas: %v", err)
 	}
-	f, err := l.OpenFolderMaterial(ctx, n.ID, rel)
-	if err != nil {
-		t.Fatal(err)
-	}
-	imported, err := l.ImportCanvasAsset(ctx, n.ID, "example.bin", f, true)
-	f.Close()
+	imported, err := l.PlaceFolderMaterial(ctx, n.ID, rel)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -257,5 +252,36 @@ func TestDeleteCanvasProtectsPagesAndOriginals(t *testing.T) {
 	}
 	if err := l.DiscardEmptyCanvas(ctx, n.ID); err != nil {
 		t.Fatalf("empty drawer blocked discard: %v", err)
+	}
+}
+
+func TestFolderVideoSnapshotIsIndependentOfTheMutableOriginal(t *testing.T) {
+	l, _ := reviewFixture(t)
+	ctx := context.Background()
+	n, err := l.CreateNotebook(ctx, "Video", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := l.UploadFolderMaterial(ctx, n.ID, "lecture.mp4", strings.NewReader("frame")); err != nil {
+		t.Fatal(err)
+	}
+	placed, err := l.PlaceFolderMaterial(ctx, n.ID, "lecture.mp4")
+	if err != nil {
+		t.Fatal(err)
+	}
+	card := placed.Objects[0]
+	if card.Type != "video" || card.Source != card.Path {
+		t.Fatalf("%+v", card)
+	}
+	folder, err := l.CanvasFolder(ctx, n.ID, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(l.Abs(folder.LibraryDir+"/lecture.mp4"), []byte("later"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(l.Abs(card.Source))
+	if err != nil || string(data) != "frame" {
+		t.Fatalf("snapshot: %q %v", data, err)
 	}
 }
