@@ -8,6 +8,24 @@ import '../player/pdf_dock.dart';
 import 'study_canvas_persistence.dart';
 import 'study_document.dart';
 
+class StudyPaperLease {
+  StudyPaperLease(this.document, this._release);
+  final Future<DockPDF> document;
+  Future<void> Function()? _release;
+
+  Future<void> release() async {
+    final action = _release;
+    _release = null;
+    await action?.call();
+  }
+}
+
+class _SharedPaper {
+  _SharedPaper(this.document);
+  final Future<DockPDF> document;
+  int readers = 0;
+}
+
 /// A canvas shares one native working copy between a PDF card and its pages.
 class StudyCanvasPapers {
   StudyCanvasPapers({
@@ -19,7 +37,8 @@ class StudyCanvasPapers {
   final CanvasHostAdapter Function() host;
   final String? Function() libraryRoot;
   final Future<DockPDF> Function(String, String) openNative;
-  final _files = <(String, String), Future<DockPDF>>{};
+  final _files = <(String, String), _SharedPaper>{};
+  final _closing = <(String, String), Future<void>>{};
   bool _closed = false;
 
   Future<Map> page(StudyCard card, int number) async {
@@ -28,7 +47,7 @@ class StudyCanvasPapers {
         as Map;
   }
 
-  Future<DockPDF> open(StudyCard card) async {
+  StudyPaperLease acquire(StudyCard card) {
     if (_closed) throw StateError(l10n.pdfDockChanged);
     final canvas = host(), root = libraryRoot();
     final scope = canvas.standalone
@@ -49,15 +68,55 @@ class StudyCanvasPapers {
     final title = path.basenameWithoutExtension(card.title);
     final output = path.join(folder, '$title${l10n.pdfDockSuffix}.pdf');
     final key = (source, output);
-    return _files.putIfAbsent(key, () async {
-      try {
+    final shared = _files.putIfAbsent(key, () {
+      final previous = _closing[key];
+      return _SharedPaper(() async {
+        await previous;
         await Directory(folder).create(recursive: true);
-        return await openNative(source, output);
-      } catch (_) {
-        _files.remove(key);
-        rethrow;
-      }
+        return openNative(source, output);
+      }());
     });
+    shared.readers++;
+    return StudyPaperLease(shared.document, () async {
+      shared.readers--;
+      await _retire(key, shared);
+    });
+  }
+
+  Future<bool> _retire((String, String) key, _SharedPaper shared) async {
+    if (shared.readers != 0 || _files[key] != shared) return true;
+    late final DockPDF pdf;
+    try {
+      pdf = await shared.document;
+    } catch (_) {
+      if (_files[key] == shared) _files.remove(key);
+      return true;
+    }
+    try {
+      while (shared.readers == 0 && pdf.dirty) {
+        await pdf.save();
+      }
+    } catch (_) {
+      // Keep unsaved ink available when the reader returns to retry the save.
+      return false;
+    }
+    if (shared.readers != 0 || _files[key] != shared) return true;
+    _files.remove(key);
+    final closing = _closing[key] = pdf.close();
+    try {
+      await closing;
+      return true;
+    } finally {
+      if (_closing[key] == closing) _closing.remove(key);
+    }
+  }
+
+  Future<bool> flushIdle() async {
+    final results = await Future.wait([
+      for (final entry in _files.entries.toList())
+        if (entry.value.readers == 0) _retire(entry.key, entry.value),
+    ]);
+    return results.every((ok) => ok);
   }
 
   Future<Map> expandedPage(
@@ -77,43 +136,39 @@ class StudyCanvasPapers {
     final base = libraryRoot();
     if (base == null || card.source != reference)
       throw StateError(l10n.pdfDockChanged);
-    final pdf = await open(card);
-    final relative = path.posix.join(
-      path.posix.dirname(reference),
-      'canvas-page-$number.png',
-    );
-    final target = File(path.joinAll([base, ...path.posix.split(relative)]));
-    await target.parent.create(recursive: true);
-    if (!await target.exists()) {
-      final tmp = File('${target.path}.${studyId()}.tmp');
-      try {
-        await tmp.writeAsBytes(await pdf.render(number), flush: true);
-        await tmp.rename(target.path);
-      } finally {
-        if (await tmp.exists()) await tmp.delete();
+    final lease = acquire(card);
+    try {
+      final pdf = await lease.document;
+      final relative = path.posix.join(
+        path.posix.dirname(reference),
+        'canvas-page-$number.png',
+      );
+      final target = File(path.joinAll([base, ...path.posix.split(relative)]));
+      await target.parent.create(recursive: true);
+      if (!await target.exists()) {
+        final tmp = File('${target.path}.${studyId()}.tmp');
+        try {
+          await tmp.writeAsBytes(await pdf.render(number), flush: true);
+          await tmp.rename(target.path);
+        } finally {
+          if (await tmp.exists()) await tmp.delete();
+        }
       }
+      final size = pdf.sizes[number - 1];
+      return {
+        'file': relative,
+        'width': size.width,
+        'height': size.height,
+        'text': number == card.page ? card.text : '',
+      };
+    } finally {
+      await lease.release();
     }
-    final size = pdf.sizes[number - 1];
-    return {
-      'file': relative,
-      'width': size.width,
-      'height': size.height,
-      'text': number == card.page ? card.text : '',
-    };
   }
 
   Future<void> close() async {
     _closed = true;
-    final pending = _files.values.toList();
-    _files.clear();
-    await Future.wait(
-      pending.map((file) async {
-        try {
-          await (await file).close();
-        } catch (_) {
-          // Opening or closing failed after the canvas left the route.
-        }
-      }),
-    );
+    await flushIdle();
+    await Future.wait(_closing.values.toList());
   }
 }

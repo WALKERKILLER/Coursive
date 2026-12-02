@@ -108,6 +108,37 @@ void main() {
     expect(exports.first.path, isNot(exports.last.path));
   }, variant: const TargetPlatformVariant({TargetPlatform.android}));
 
+  test('a PDF and expanded page release one shared native copy after saving its last stroke', () async {
+    final root = await Directory.systemTemp.createTemp('coursive-paper-');
+    addTearDown(() => root.delete(recursive: true));
+    final copies = <TestPDF>[];
+    final papers = StudyCanvasPapers(
+      host: () => CanvasHostAdapter.notebook(_NotebookApi(), bookId),
+      libraryRoot: () => root.path,
+      openNative: (source, output) async {
+        final pdf = TestPDF();
+        copies.add(pdf);
+        return pdf;
+      },
+    );
+    final card = StudyCard(id: 'book', type: 'pdfdoc', layer: 'main',
+      rect: Rect.zero, source: '$assetDir/source.pdf', title: 'File');
+    final first = papers.acquire(card), second = papers.acquire(card);
+    final pdf = await first.document;
+    expect(await second.document, same(pdf));
+    pdf.strokes.add(DockStroke(1, [Offset.zero, const Offset(.3, .6)]));
+    await first.release();
+    expect(pdf.cache.existsSync(), isTrue);
+    await second.release();
+    expect(pdf.savedCount, 1);
+    expect(pdf.cache.existsSync(), isFalse);
+    final reopened = papers.acquire(card);
+    expect(await reopened.document, isNot(same(pdf)));
+    expect(copies.length, 2);
+    await reopened.release();
+    await papers.close();
+  });
+
   test('a rejected PDF page never opens the native renderer', () async {
     final host = CanvasHostAdapter.notebook(_DeniedPageApi(), bookId);
     final papers = StudyCanvasPapers(

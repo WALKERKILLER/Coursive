@@ -8,6 +8,43 @@ import 'study_canvas_ui_test.dart' as fixture;
 import 'study_handwriting_test.dart' show sheet, close;
 
 void main() {
+  testWidgets('zooming out unmounts the card contents and restores them at the same world position', (t) async {
+    final d = sheet()..cards.add(StudyCard(
+      id: 'page', type: 'text', title: 'Title', text: 'Visible text contents',
+      layer: 'main', rect: const Rect.fromLTWH(120, 160, 480, 340),
+    ));
+    final key = await fixture.open(t, fixture.FixtureApi(d.json()));
+    final actual = key.currentState!.document!;
+    final page = find.byKey(const ValueKey('study-card/page'));
+    final body = find.descendant(of: page, matching: find.text('Visible text contents', findRichText: true));
+    final overview = find.byKey(const ValueKey('study-overview/page'));
+    expect(body, findsOneWidget);
+    final initial = actual.cards.single.rect;
+    final focus = t.getCenter(page);
+    final gesture = await t.createGesture(kind: PointerDeviceKind.trackpad);
+    await gesture.panZoomStart(focus);
+    await gesture.panZoomUpdate(focus, scale: .22);
+    await t.pump();
+    expect(overview, findsOneWidget);
+    expect(body, findsNothing);
+    await gesture.panZoomUpdate(focus, scale: .32);
+    await t.pump();
+    expect(overview, findsOneWidget);
+    await gesture.panZoomUpdate(focus, scale: 1);
+    await t.pump();
+    expect(body, findsOneWidget);
+    expect(actual.cards.single.rect, initial);
+    await gesture.panZoomUpdate(focus, pan: const Offset(-2400, 0));
+    await t.pump();
+    expect(page, findsNothing);
+    await gesture.panZoomUpdate(focus, pan: Offset.zero);
+    await t.pump();
+    expect(body, findsOneWidget);
+    await gesture.panZoomEnd();
+    expect(actual.canUndo, isFalse);
+    await close(t);
+  });
+
   testWidgets(
     'a selected text card rotates continuously with its handle and undo restores it',
     (t) async {

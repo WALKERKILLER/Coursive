@@ -52,6 +52,7 @@ import 'study_query.dart';
 import 'study_visual.dart';
 import 'study_canvas_video.dart';
 import 'study_canvas_papers.dart';
+import 'study_viewport.dart';
 import 'study_canvas_top_bar.dart';
 import 'study_canvas_persistence.dart';
 import 'study_card_notes.dart';
@@ -201,7 +202,8 @@ class StudyCanvasState extends State<StudyCanvas>
   final _holdCue = ValueNotifier<Offset?>(null);
   final _selectionMenuKey = GlobalKey();
   final _cardActionsKey = GlobalKey();
-  Rect? _stageRect, _selectionBounds;
+  final _visibility = StudyViewport();
+  Rect? _selectionBounds;
   Offset? _eraserCursor, _pressureOrigin, _pressureStart;
   double _cursorRadius = 18, _pressureThreshold = .8;
   bool _pressureEraser = true, _temporaryEraser = false;
@@ -710,6 +712,7 @@ class StudyCanvasState extends State<StudyCanvas>
     for (final key in _pdfBodies.values.toList()) {
       if (!(await key.currentState?.flush() ?? true)) return false;
     }
+    if (!await _papers.flushIdle()) return false;
     final d = document;
     if (_persistence.hasConflict) return false;
     if (d == null || !_persistence.hasChanges(d)) return true;
@@ -943,13 +946,9 @@ class StudyCanvasState extends State<StudyCanvas>
   void _cameraChanged() {
     _scheduleViewport();
     _camera.value++;
-    final stage = _stageRect, view = _visibleWorld;
-    if (stage == null ||
-        !stage.contains(view.topLeft) ||
-        !stage.contains(view.bottomRight)) {
+    if (_visibility.needsLayout(_visibleWorld, document!.zoom)) {
       setState(() {});
     }
-
   }
 
   bool _selectsPdf(String id) =>
@@ -2137,10 +2136,7 @@ class StudyCanvasState extends State<StudyCanvas>
     _pdfBodies.removeWhere((id, _) => !cardIds.contains(id));
     _localVideoKeys.removeWhere((id, _) => !cardIds.contains(id));
     _localVideoTimes.removeWhere((id, _) => !cardIds.contains(id));
-    final stage = _visibleWorld.inflate(
-      math.max(_viewport.width, _viewport.height) / d.zoom,
-    );
-    _stageRect = stage;
+    final stage = _visibility.layout(_visibleWorld, d.zoom);
     return RepaintBoundary(
       key: _inputSurface,
       child: ClipRect(
@@ -2184,7 +2180,8 @@ class StudyCanvasState extends State<StudyCanvas>
                     _pinchZoom == null ||
                     _panCamera == null)
                   return;
-                if (_trackpadReading && e.scale == 1) return;
+                if (e.scale != 1) _trackpadReading = false;
+                if (_trackpadReading) return;
                 d.zoom = (_pinchZoom! * e.scale).clamp(.05, 8);
                 d.camera = e.localPosition + e.pan - _pinchWorld! * d.zoom;
                 _cameraChanged();
@@ -2260,11 +2257,7 @@ class StudyCanvasState extends State<StudyCanvas>
                                       (a) =>
                                           a.onCanvas &&
                                           d.visible(a.layer) &&
-                                          (a.type == 'lecture' ||
-                                              (a.passageAside && _conversationKeys[a.id]?.currentState?.busy == true) ||
-                                              (a.type == 'video' &&
-                                                  _localVideoKeys[a.id]?.currentState?.isPlaying == true) ||
-                                              a.visualBounds.overlaps(stage)),
+                                          (a.visualBounds.overlaps(stage) || _runningAside(a)),
                                     ))
                                       Positioned.fromRect(
                                         key: ValueKey('study-card/${c.id}'),
@@ -2290,7 +2283,9 @@ class StudyCanvasState extends State<StudyCanvas>
                                                     height:
                                                         c.contentRect.height /
                                                         c.contentScale,
-                                                    child: _card(c),
+                                                    child: _keepCardBody(c)
+                                                        ? _card(c)
+                                                        : _overviewCard(c),
                                                   ),
                                                 ),
                                               ),
@@ -2579,6 +2574,42 @@ class StudyCanvasState extends State<StudyCanvas>
         card.rect.width,
         collapsed ? 60 : math.max(minHeight, card.expandedH),
       );
+  }
+
+  bool _keepCardBody(StudyCard card) {
+    if (_runningAside(card)) return true;
+    if (_reader.isOpen && card.type != 'text' && card.type != 'conversation') return false;
+    return _visibility.showsDetail(card.visualBounds);
+  }
+
+  bool _runningAside(StudyCard card) =>
+      card.passageAside && _conversationKeys[card.id]?.currentState?.busy == true;
+
+  Widget _overviewCard(StudyCard card) {
+    final chrome = StudyChrome.of(context);
+    return DecoratedBox(
+      key: ValueKey('study-overview/${card.id}'),
+      decoration: BoxDecoration(
+        color: chrome.paper,
+        borderRadius: BorderRadius.circular(Corners.lg),
+        border: Border.all(color: _selection.contains(card.id) ? chrome.accent : chrome.line),
+      ),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Center(child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: Space.md),
+            child: Text(_cardHeader(card), maxLines: 2, overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineSmall),
+          )),
+          Align(alignment: Alignment.topRight, child: IconButton(
+            tooltip: l10n.studyOpenMaterial,
+            icon: const Icon(Icons.open_in_full_rounded),
+            onPressed: () => _openMaterialReader(card),
+          )),
+        ],
+      ),
+    );
   }
 
   Widget _card(StudyCard c) {
@@ -2884,7 +2915,9 @@ class StudyCanvasState extends State<StudyCanvas>
                     ignoring:
                         (_tool == StudyTool.region && !(_snapshotDrag != null && c.passageAside)) ||
                         (_tool == StudyTool.pan && c.readingSurface),
-                    child: _readerOwnsBody(c) ? const SizedBox.shrink() : _inlineMaterial(d, c, fitPassage: fitPassage),
+                    child: _readerOwnsBody(c) || (c.collapsed && !c.passageAside)
+                        ? const SizedBox.shrink()
+                        : _inlineMaterial(d, c, fitPassage: fitPassage),
                   ),
                 ),
               ),
