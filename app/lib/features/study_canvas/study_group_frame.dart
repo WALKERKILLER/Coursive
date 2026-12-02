@@ -43,7 +43,7 @@ extension _StudyGroupFrame on StudyCanvasState {
     d.changed();
     _clearSelection();
     _update(() {
-      _tool = StudyTool.select;
+      _palette.tool = StudyTool.select;
       _selection.add(frame.id);
     });
   }

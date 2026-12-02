@@ -38,7 +38,7 @@ extension _DraftReview on StudyCanvasState {
   }
 
   Future<bool> _reviewGhost(String draft, String? op, bool accept) {
-    if (_drawingPointer != null) return Future.value(false);
+    if (_stroke.drawingPointer != null) return Future.value(false);
     return _draftReview.review(draft, op, accept);
   }
 
@@ -69,7 +69,7 @@ extension _DraftReview on StudyCanvasState {
   // The platform keeps routing this pointer after the ghost has disappeared.
   // Snapshot the view and brush at down, then save the complete gesture once.
   void _beginGhostStroke(Map draft, Map op, PointerDownEvent down) {
-    if (_ghostPointer != null || _draftReview.busy || _drawingPointer != null)
+    if (_ghostPointer != null || _draftReview.busy || _stroke.drawingPointer != null)
       return;
     final d = document,
         box = _inputSurface.currentContext?.findRenderObject() as RenderBox?;
@@ -77,11 +77,11 @@ extension _DraftReview on StudyCanvasState {
     final offset = box.localToGlobal(Offset.zero),
         camera = d.camera,
         zoom = d.zoom;
-    final brush = _brush,
-        color = _color,
-        width = _penWidth,
+    final brush = _palette.brush,
+        color = _palette.color,
+        width = _palette.penWidth,
         layer = d.activeLayer;
-    final tool = _tool == StudyTool.highlighter ? 'highlighter' : 'pen';
+    final tool = _palette.tool == StudyTool.highlighter ? 'highlighter' : 'pen';
     final points = <InkPoint>[];
     void add(PointerEvent e) {
       final p = (e.position - offset - camera) / zoom;

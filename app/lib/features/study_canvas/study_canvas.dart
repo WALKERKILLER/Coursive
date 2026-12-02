@@ -20,7 +20,7 @@ import '../../core/api.dart';
 import '../../core/open_path.dart';
 import '../../core/android_bridge.dart';
 import '../../core/clipboard_files.dart';
-import '../../core/ink_curve.dart';
+
 import '../../core/format.dart';
 import '../../core/models.dart';
 import '../../core/plugins.dart';
@@ -47,6 +47,9 @@ import 'package:path/path.dart' as filePath;
 
 import '../player/video_card_hold.dart';
 import '../practice/quiz.dart';
+import 'study_pen_settings.dart';
+import 'study_stroke_input.dart';
+import 'study_eraser_gesture.dart';
 import 'study_document.dart';
 import 'study_query.dart';
 import 'study_visual.dart';
@@ -77,6 +80,8 @@ import 'study_input_router.dart';
 import 'package:val_latex_flutter/val_latex_flutter.dart' hide Segment;
 
 export '../../widgets/coursive_markdown.dart' show studyEvidenceMarkdown;
+
+export 'study_pen_settings.dart' show StudyTool;
 
 part 'study_import.dart';
 part 'study_agent_ui.dart';
@@ -114,8 +119,6 @@ part 'study_evidence.dart';
 part 'study_outline_archive.dart';
 part 'study_outline_export.dart';
 part 'study_plugin_ui.dart';
-
-enum StudyTool { pan, select, pen, highlighter, eraser, region }
 
 class StudyCanvas extends StatefulWidget {
   const StudyCanvas({
@@ -165,6 +168,9 @@ class StudyCanvasState extends State<StudyCanvas>
 
   /// Dark paper: ink and paper are toned for the dark scheme.
   bool get _dark => Theme.of(context).brightness == Brightness.dark;
+  final _palette = StudyPenPalette(_brushNames);
+  final _stroke = StudyStrokeInput();
+  final _eraser = StudyEraserGesture();
   StudyDocument? document;
   final _passageMarks = _MarkdownPassageMarks();
   Object? _loadError, _saveError;
@@ -173,18 +179,8 @@ class StudyCanvasState extends State<StudyCanvas>
   /// Enabled plugins and whether one offers a canvas tool, read in [build].
   Set<String> _enabledPlugins = const {};
   bool _hasCanvasTools = false;
-  StudyTool _tool = StudyTool.select;
-  int _color = 0xff25344a;
-  double _penWidth = 3;
-  final _normalWidths = <double>[1, 3, 6];
-  final _highlightWidths = <double>[12, 22, 32];
-  List<double> get _widthSlots =>
-      _brush.family == 'highlighter' ? _highlightWidths : _normalWidths;
-  StudyBrush _brush = const StudyBrush(), _gestureBrush = const StudyBrush();
-  double _gestureWidth = 3, _eraserSize = 18;
-  int _gestureColor = 0xff25344a, _presetIndex = 0;
-  List<StudyPenPreset> _presets = StudyPenPreset.defaults(_brushNames);
-  String _eraserMode = 'partial', _paperStyle = 'ruled';
+
+  String _paperStyle = 'ruled';
   int _paperColor = 0xffffffff;
   StudyDockPlacement _penPlacement = const StudyDockPlacement(
     StudyDockEdge.bottom,
@@ -194,7 +190,7 @@ class StudyCanvasState extends State<StudyCanvas>
   bool _dockSmall = false;
   final _penItemKeys = <int, GlobalKey>{};
   final _eraserKey = GlobalKey();
-  final _eraserLasso = <Offset>[], _lasso = <Offset>[];
+  final _lasso = <Offset>[];
   final _camera = ValueNotifier(0), _cursor = ValueNotifier(0);
 
   /// Carries the view to a new place instead of cutting to it; see [_flyTo].
@@ -208,9 +204,7 @@ class StudyCanvasState extends State<StudyCanvas>
   final _cardActionsKey = GlobalKey();
   final _visibility = StudyViewport();
   Rect? _selectionBounds;
-  Offset? _eraserCursor, _pressureOrigin, _pressureStart;
-  double _cursorRadius = 18, _pressureThreshold = .8;
-  bool _pressureEraser = true, _temporaryEraser = false;
+
   bool _selectionReady = false, _selectionDragging = false;
   bool _selectionToolbarDocked = false, _selectionMeasurePending = false;
   List<Rect> _selectionObstacles = [];
@@ -228,8 +222,7 @@ class StudyCanvasState extends State<StudyCanvas>
   bool _selectionBusy = false;
   List<StudyAnchor>? _linkStart;
   Rect? _linkStartBounds;
-  Timer? _pressureTimer;
-  Timer? _shapeTimer;
+
   Timer? _cardHoldTimer;
   Offset? _cardHoldOrigin;
   Offset? _rotatePivot;
@@ -272,16 +265,6 @@ class StudyCanvasState extends State<StudyCanvas>
   final _videoControlPointers = <int>{};
   final _inputSurface = GlobalKey();
   StreamSubscription? _stylusEvents;
-  Timer? _predictionExpiry;
-  bool _predictionEnabled = true, _penButtons = true;
-  List<InkPoint> _predicted = [];
-  int _acceptedPredictions = 0;
-  int? _lastRealStylusTime;
-  Offset _lastRealStylusPosition = Offset.zero;
-  Offset? _shapeHoldOrigin, _shapeHandle;
-  StudyShape? _shape;
-  List<InkPoint>? _shapePreview;
-  int _pressureKeep = 0;
 
   final _topBarKey = GlobalKey();
   final _moduleKey = GlobalKey(), _toolbarKey = GlobalKey();
@@ -359,7 +342,7 @@ class StudyCanvasState extends State<StudyCanvas>
   Timer? _syncCheck;
   StreamSubscription? _syncSubscription;
   bool _refreshing = false;
-  final _scene = ValueNotifier(0), _live = ValueNotifier(0);
+  final _scene = ValueNotifier(0);
   final _selection = <String>{};
   final _detail = StudySelection();
   final _capture = GlobalKey();
@@ -370,18 +353,7 @@ class StudyCanvasState extends State<StudyCanvas>
   void _update(VoidCallback action) => setState(action);
   final _pointers = <int, Offset>{};
   final _touchPointers = <int>{}, _stylusPointers = <int>{};
-  List<InkPoint> _points = [];
-  final List<StudyStroke> _prefix = [];
-  int _prefixEnd = 0;
-  final _prefixRevision = ValueNotifier<int>(0);
-  void _clearPrefix() {
-    _prefixEnd = 0;
-    if (_prefix.isEmpty) return;
-    _prefix.clear();
-    _prefixRevision.value++;
-  }
 
-  String _anchor = '';
   Offset? _start, _last;
   Offset? _panCamera;
   bool _pdfPinching = false;
@@ -402,8 +374,8 @@ class StudyCanvasState extends State<StudyCanvas>
         box.size.contains(box.globalToLocal(global));
   });
   void _clearPaperCursor() {
-    if (_eraserCursor != null) {
-      _eraserCursor = null;
+    if (_eraser.cursor != null) {
+      _eraser.cursor = null;
       _cursor.value++;
     }
   }
@@ -411,11 +383,10 @@ class StudyCanvasState extends State<StudyCanvas>
   Rect? _marquee;
   String? _dragCard;
   int _cardTextEpoch = 0;
-  bool _erasing = false;
+
   double? _pinchDistance, _pinchZoom;
   Offset? _pinchWorld;
-  int? _drawingPointer;
-  bool _committingPlainInk = false;
+
   // Repainting the ink is sufficient between consecutive strokes on the same
   // surface. A selection, sidebar, history change or tool switch needs chrome.
   bool _sameInkSurface(String anchor) =>
@@ -424,8 +395,6 @@ class StudyCanvasState extends State<StudyCanvas>
       (anchor.isEmpty ? _selection.isEmpty :
           _selection.length == 1 && _selection.contains(anchor) && _detail.objectId == anchor);
 
-  final _inkCurve = InkCurve();
-  int _pointBudget = 20000;
   Size _viewport = const Size(1000, 700);
 
   @override
@@ -435,7 +404,7 @@ class StudyCanvasState extends State<StudyCanvas>
     if (Platform.isMacOS || Platform.isWindows || Platform.isLinux) {
       FocusManager.instance.addEarlyKeyEventHandler(_onFilePaste);
     }
-    if (widget.standalone) _tool = StudyTool.pen;
+    if (widget.standalone) _palette.tool = StudyTool.pen;
     _load();
     unawaited(_draftReview.refresh());
     unawaited(_loadSidebarThreads());
@@ -501,8 +470,8 @@ class StudyCanvasState extends State<StudyCanvas>
     if (state != AppLifecycleState.resumed) {
       _finishTransform(cancel: true);
       _cancelCardHold();
-      _cancelShapeHold();
-      _clearPrediction();
+      _stroke.cancelShapeHold();
+      _stroke.clearPrediction();
     } else {
       unawaited(_configureStylus());
     }
@@ -513,8 +482,8 @@ class StudyCanvasState extends State<StudyCanvas>
       _importing ||
       _selectionBusy ||
       (document != null && _persistence.hasChanges(document!)) ||
-      _drawingPointer != null ||
-      _erasing ||
+      _stroke.drawingPointer != null ||
+      _eraser.active ||
       _dragCard != null ||
       _rotatePivot != null ||
       _pdfPinching;
@@ -640,12 +609,12 @@ class StudyCanvasState extends State<StudyCanvas>
         _selectionReady = false;
     }
     _persistence.scheduleSave(
-      busy: () => _drawingPointer != null || _erasing || _dragCard != null,
+      busy: () => _stroke.drawingPointer != null || _eraser.active || _dragCard != null,
       flush: flush,
     );
     _scene.value++;
     if (_status != l10n.studyPendingSave ||
-        (!_committingPlainInk && !_erasing)) {
+        (!_stroke.committingPlainInk && !_eraser.active)) {
       setState(() => _status = l10n.studyPendingSave);
     }
   }
@@ -824,7 +793,7 @@ class StudyCanvasState extends State<StudyCanvas>
     }
     if ((k == LogicalKeyboardKey.enter ||
             k == LogicalKeyboardKey.numpadEnter) &&
-        _tool == StudyTool.region &&
+        _palette.tool == StudyTool.region &&
         _selectionReady &&
         !_quickAsk) {
       unawaited(_ask());
@@ -866,9 +835,7 @@ class StudyCanvasState extends State<StudyCanvas>
     if(_ghostPointer!=null&&_ghostRoute!=null)GestureBinding.instance.pointerRouter.removeRoute(_ghostPointer!,_ghostRoute!);
     if(_externalDesk case final session?)unawaited(widget.api.closeExternalCanvas(session).catchError((_)=>null));
     _canvasTraces.dispose();
-    _pressureTimer?.cancel();
-    _shapeTimer?.cancel();
-    _predictionExpiry?.cancel();
+    _eraser.cancelPressureHold();
     unawaited(_stylusEvents?.cancel());
     _fly.dispose();
     _holdCue.dispose();
@@ -883,19 +850,13 @@ class StudyCanvasState extends State<StudyCanvas>
     unawaited(_papers.close());
     document?.removeListener(_changed);
     document?.dispose();
-    _prefixRevision.dispose();
     _scene.dispose();
-    _live.dispose();
+    _stroke.dispose();
     super.dispose();
   }
 
   Offset _world(Offset p) => (p - document!.camera) / document!.zoom;
-  StudyTool get _brushTool => _brush.family == 'highlighter'
-      ? StudyTool.highlighter
-      : StudyTool.pen;
-  bool get _ink => _tool == StudyTool.pen || _tool == StudyTool.highlighter;
-  bool get _writing =>
-      _ink || _tool == StudyTool.eraser || _tool == StudyTool.region;
+
   Map<String,dynamic> _viewportData(StudyDocument d) => {
     'camera': {'x': d.camera.dx, 'y':d.camera.dy, 'z':d.zoom},
     'collapsed_ids': [for(final c in d.cards) if(c.collapsed) c.id],
@@ -954,8 +915,8 @@ class StudyCanvasState extends State<StudyCanvas>
   }
 
   bool _selectsPdf(String id) =>
-      _tool == StudyTool.region ||
-      (_tool == StudyTool.select &&
+      _palette.tool == StudyTool.region ||
+      (_palette.tool == StudyTool.select &&
           _selection.contains(id) &&
           _detail.objectId == null);
 
@@ -1054,15 +1015,15 @@ class StudyCanvasState extends State<StudyCanvas>
       return;
     }
     _cancelCardHold();
-    _realStylus(e);
+    _stroke.recordStylusSample(e);
     _fly.stop();
-    if (_drawingPointer != null && _drawingPointer != e.pointer) return;
+    if (_stroke.drawingPointer != null && _stroke.drawingPointer != e.pointer) return;
     final stylus =
         e.kind == PointerDeviceKind.stylus ||
         e.kind == PointerDeviceKind.invertedStylus;
     _pointers[e.pointer] = e.localPosition;
     if (e.kind == PointerDeviceKind.touch) _touchPointers.add(e.pointer);
-    if (_touchPointers.length == 2 && _drawingPointer == null) {
+    if (_touchPointers.length == 2 && _stroke.drawingPointer == null) {
       _connectionPress = null;
       if (linkDrag != null) _clearCardLink();
       _finishTransform();
@@ -1088,15 +1049,15 @@ class StudyCanvasState extends State<StudyCanvas>
         (card.type == 'pdfdoc' || _pdfPageCard(card)) &&
         !header;
     final reading = card != null && !header && (paper || card.readerCard ||
-        card.type == 'text' || (_tool == StudyTool.select && card.readingSurface));
+        card.type == 'text' || (_palette.tool == StudyTool.select && card.readingSurface));
     final pan =
-        _tool == StudyTool.pan ||
+        _palette.tool == StudyTool.pan ||
         e.buttons == kMiddleMouseButton ||
         (e.kind == PointerDeviceKind.mouse &&
             HardwareKeyboard.instance.logicalKeysPressed.contains(
               LogicalKeyboardKey.space,
             ));
-    if (_tool == StudyTool.select &&
+    if (_palette.tool == StudyTool.select &&
         !pan &&
         card == null &&
         _beginConnectionPress(e, d, point)) {
@@ -1108,8 +1069,8 @@ class StudyCanvasState extends State<StudyCanvas>
       header: header,
       paper: paper,
       reading: reading,
-      inkTool: _ink || _tool == StudyTool.eraser,
-      lasso: _tool == StudyTool.region,
+      inkTool: _palette.isInk || _palette.tool == StudyTool.eraser,
+      lasso: _palette.tool == StudyTool.region,
       selectionHandle:
           _insideGroup(point) || (_cropOnly && _selectionReady &&
           _selectionBounds != null &&
@@ -1187,13 +1148,13 @@ class StudyCanvasState extends State<StudyCanvas>
       return;
     }
     if (owner == StudyContactOwner.ink) {
-      final switchToPen = _tool == StudyTool.select && stylus;
-      if (switchToPen) _tool = StudyTool.pen;
+      final switchToPen = _palette.tool == StudyTool.select && stylus;
+      if (switchToPen) _palette.tool = StudyTool.pen;
       final temporary =
           e.kind == PointerDeviceKind.invertedStylus ||
-          (_penButtons && stylus && (e.buttons & kPrimaryStylusButton) != 0);
-      if (_tool == StudyTool.eraser || temporary) {
-        _temporaryEraser = temporary;
+          (_palette.penButtons && stylus && (e.buttons & kPrimaryStylusButton) != 0);
+      if (_palette.tool == StudyTool.eraser || temporary) {
+        _eraser.temporary = temporary;
         _beginErase(e, point);
         return;
       }
@@ -1206,21 +1167,21 @@ class StudyCanvasState extends State<StudyCanvas>
         _toast(l10n.studyInkLimit);
         return;
       }
-      _pointBudget = math.min(20000, 499900 - used);
-      _drawingPointer = e.pointer;
-      _pressureStart = e.localPosition;
-      _resetShape();
-      _gestureBrush = _brush;
-      _gestureWidth = _penWidth;
-      _gestureColor = _color;
-      _inkCurve.reset();
-      _points = [InkPoint(point, _pressure(e))];
-      _clearPrefix();
-      _anchor = card?.id ?? '';
+      _stroke.pointBudget = math.min(20000, 499900 - used);
+      _stroke.drawingPointer = e.pointer;
+      _eraser.pressureStart = e.localPosition;
+      _stroke.resetShape();
+      _stroke.gestureBrush = _palette.brush;
+      _stroke.gestureWidth = _palette.penWidth;
+      _stroke.gestureColor = _palette.color;
+      _stroke.curve.reset();
+      _stroke.points = [InkPoint(point, _pressure(e))];
+      _stroke.clearPrefix();
+      _stroke.anchor = card?.id ?? '';
       _watchPressure(e);
       _watchShape(e);
-      _live.value++;
-      if (switchToPen || !_sameInkSurface(_anchor)) setState(() {});
+      _stroke.live.value++;
+      if (switchToPen || !_sameInkSurface(_stroke.anchor)) setState(() {});
       return;
     }
     if (e.kind == PointerDeviceKind.mouse && card != null && !pan) {
@@ -1253,7 +1214,7 @@ class StudyCanvasState extends State<StudyCanvas>
       : .7;
   void _move(PointerMoveEvent e) {
     _trackStylusPresence(e);
-    if (_drawingPointer == e.pointer) _realStylus(e);
+    if (_stroke.drawingPointer == e.pointer) _stroke.recordStylusSample(e);
     final d = document!;
     if (!_pointers.containsKey(e.pointer)) return;
     if (_moveConnectionPress(e)) return;
@@ -1269,7 +1230,7 @@ class StudyCanvasState extends State<StudyCanvas>
     _pointers[e.pointer] = e.localPosition;
     if (_pointers.length == 2 &&
         _pinchDistance != null &&
-        _drawingPointer == null) {
+        _stroke.drawingPointer == null) {
       final p = _pointers.values.toList();
       d.zoom =
           (_pinchZoom! * (p[0] - p[1]).distance / math.max(1, _pinchDistance!))
@@ -1287,54 +1248,22 @@ class StudyCanvasState extends State<StudyCanvas>
       _cameraChanged();
       return;
     }
-    if (_drawingPointer == e.pointer) {
-      if (_shape != null) {
+    if (_stroke.drawingPointer == e.pointer) {
+      if (_stroke.shape != null) {
         _adjustShape(p);
         return;
       }
       _watchPressure(e);
       _watchShape(e);
-      final previous = _points.last,
-          delta = (p - previous.p) * (1 - _gestureBrush.smoothing * .7);
-      if (delta.distance < .4 / d.zoom || _points.length >= _pointBudget)
-        return;
-      final pressure = _pressure(e);
-      _inkCurve.append(previous.p, previous.p + delta, d.zoom, (position, t) {
-        _points.add(InkPoint(position, previous.pressure + (pressure - previous.pressure) * t));
-      }, limit: _pointBudget - _points.length, maxStep: _gestureBrush.family == 'highlighter' ? double.infinity : 4);
-      // Painting translucent chunks separately leaves dark bands at their joins.
-      while (_gestureBrush.family != 'highlighter' &&
-          _points.length - _prefixEnd > 65) {
-        _prefix.add(
-          StudyStroke(
-            id: studyId(),
-            layer: d.activeLayer,
-            points: _points.sublist(_prefixEnd, _prefixEnd + 65),
-            color: _gestureColor,
-            width: _gestureWidth,
-            brush: _gestureBrush,
-            tool: _tool == StudyTool.highlighter ? 'highlighter' : 'pen',
-            anchor: _anchor,
-            page:
-                d.cards
-                    .where((c) => c.id == _anchor && c.type == 'pdfdoc')
-                    .firstOrNull
-                    ?.page ??
-                0,
-          ),
-        );
-        _prefixEnd += 64;
-        _prefixRevision.value++;
-      }
-      _live.value++;
+      _stroke.appendSample(d, p, _pressure(e), highlighter: _palette.tool == StudyTool.highlighter);
       return;
     }
-    if (_erasing) {
+    if (_eraser.active) {
       _updateEraserCursor(e.localPosition);
-      if (_eraserMode == 'lasso') {
-        if (_eraserLasso.length < 1024 &&
-            (_eraserLasso.last - p).distance > 3 / d.zoom)
-          _eraserLasso.add(p);
+      if (_palette.eraserMode == 'lasso') {
+        if (_eraser.lasso.length < 1024 &&
+            (_eraser.lasso.last - p).distance > 3 / d.zoom)
+          _eraser.lasso.add(p);
         _cursor.value++;
       } else {
         _eraseAt(_last!, p);
@@ -1407,7 +1336,7 @@ class StudyCanvasState extends State<StudyCanvas>
   }
 
   Widget _videoInput(Widget child) => VideoCardHoldScope(
-    writing: _writing,
+    writing: _palette.usesDrawingSurface,
     onSurfaceDown: (e) => _videoSurfacePointers.add(e.pointer),
     onControlDown: (e) => _videoControlPointers.add(e.pointer),
     onSurfaceEnd: (e) {
@@ -1430,52 +1359,51 @@ class StudyCanvasState extends State<StudyCanvas>
     _touchPointers.remove(e.pointer);
     if (_pdfPinching && _touchPointers.isEmpty)
       setState(() => _pdfPinching = false);
-    if (_drawingPointer == e.pointer) {
-      _clearPrediction();
-      _lastRealStylusTime = null;
-      _cancelShapeHold();
+    if (_stroke.drawingPointer == e.pointer) {
+      _stroke.clearPrediction();
+      _stroke.lastRealStylusTime = null;
+      _stroke.cancelShapeHold();
     }
-    _pressureTimer?.cancel();
-    _pressureTimer = null;
-    _pressureOrigin = null;
-    _pressureStart = null;
+    _eraser.cancelPressureHold();
+    _eraser.pressureOrigin = null;
+    _eraser.pressureStart = null;
     _pointers.remove(e.pointer);
-    if (e is PointerCancelEvent && _drawingPointer == e.pointer) {
-      _resetShape();
-      _points = [];
-      _clearPrefix();
-      _drawingPointer = null;
+    if (e is PointerCancelEvent && _stroke.drawingPointer == e.pointer) {
+      _stroke.resetShape();
+      _stroke.points = [];
+      _stroke.clearPrefix();
+      _stroke.drawingPointer = null;
       _scene.value++;
-      _live.value++;
+      _stroke.live.value++;
     }
     var repaintInkOnly = false;
-    if (_drawingPointer == e.pointer) {
+    if (_stroke.drawingPointer == e.pointer) {
       final d = document!;
-      repaintInkOnly = d.canUndo && !d.canRedo && _sameInkSurface(_anchor);
-      if (_shape == null && _points.isNotEmpty && _points.length < _pointBudget) {
-        final last = _points.last, tip = _world(e.localPosition);
+      repaintInkOnly = d.canUndo && !d.canRedo && _sameInkSurface(_stroke.anchor);
+      if (_stroke.shape == null && _stroke.points.isNotEmpty && _stroke.points.length < _stroke.pointBudget) {
+        final last = _stroke.points.last, tip = _world(e.localPosition);
         if ((tip - last.p).distance * d.zoom > .4) {
-          _inkCurve.append(last.p, tip, d.zoom, (p, t) {
-            _points.add(InkPoint(p, last.pressure));
-          }, limit: _pointBudget - _points.length);
+          _stroke.curve.append(last.p, tip, d.zoom, (p, t) {
+            _stroke.points.add(InkPoint(p, last.pressure));
+          }, limit: _stroke.pointBudget - _stroke.points.length);
         }
       }
       final firstNew = d.strokes.length;
-      _committingPlainInk = repaintInkOnly;
+      _stroke.committingPlainInk = repaintInkOnly;
       try {
         d.addStroke(
           StudyStroke(
             id: studyId(),
             layer: d.activeLayer,
-            points: List.of(_points),
-            color: _gestureColor,
-            width: _gestureWidth,
-            brush: _gestureBrush,
-            tool: _tool == StudyTool.highlighter ? 'highlighter' : 'pen',
-            anchor: _anchor,
+            points: List.of(_stroke.points),
+            color: _stroke.gestureColor,
+            width: _stroke.gestureWidth,
+            brush: _stroke.gestureBrush,
+            tool: _palette.tool == StudyTool.highlighter ? 'highlighter' : 'pen',
+            anchor: _stroke.anchor,
             page:
                 d.cards
-                    .where((c) => c.id == _anchor && c.type == 'pdfdoc')
+                    .where((c) => c.id == _stroke.anchor && c.type == 'pdfdoc')
                     .firstOrNull
                     ?.page ??
                 0,
@@ -1483,7 +1411,7 @@ class StudyCanvasState extends State<StudyCanvas>
         );
         _commitShape(firstNew);
       } finally {
-        _committingPlainInk = false;
+        _stroke.committingPlainInk = false;
       }
       final added = d.strokes.getRange(firstNew, d.strokes.length);
       _detail.clear();
@@ -1495,7 +1423,7 @@ class StudyCanvasState extends State<StudyCanvas>
       _selectionPolygon = [];
       _regionSelection = region;
       _selection.clear();
-      final anchored = d.cards.where((c) => c.id == _anchor).firstOrNull;
+      final anchored = d.cards.where((c) => c.id == _stroke.anchor).firstOrNull;
       if (anchored != null) {
         _selection.add(anchored.id);
         _detail.objectId = anchored.id;
@@ -1504,12 +1432,12 @@ class StudyCanvasState extends State<StudyCanvas>
       } else {
         _detail.region = region;
       }
-      _points = [];
-      _clearPrefix();
-      _drawingPointer = null;
-      _resetShape();
+      _stroke.points = [];
+      _stroke.clearPrefix();
+      _stroke.drawingPointer = null;
+      _stroke.resetShape();
       _scene.value++;
-      _live.value++;
+      _stroke.live.value++;
     }
     if (_pointers.length == 1 && _pinchDistance != null) {
       _pinchDistance = null;
@@ -1517,11 +1445,11 @@ class StudyCanvasState extends State<StudyCanvas>
       _start = _pointers.values.single;
     }
     if (_pointers.isEmpty) {
-      if (_erasing && _eraserMode == 'lasso' && e is! PointerCancelEvent) {
-        d.eraseLasso(_eraserLasso);
-        _eraserLasso.clear();
+      if (_eraser.active && _palette.eraserMode == 'lasso' && e is! PointerCancelEvent) {
+        d.eraseLasso(_eraser.lasso);
+        _eraser.lasso.clear();
       }
-      if (_tool == StudyTool.region &&
+      if (_palette.tool == StudyTool.region &&
           _marquee != null &&
           e is! PointerCancelEvent) {
         _finishSelection(_world(e.localPosition));
@@ -1542,16 +1470,16 @@ class StudyCanvasState extends State<StudyCanvas>
       _selectionResizeStart = null;
       _selectionResizePolygon = [];
       _selectionDragging = false;
-      _temporaryEraser = false;
-      _eraserCursor = null;
+      _eraser.temporary = false;
+      _eraser.cursor = null;
       _cursor.value++;
       _lasso.clear();
-      _eraserLasso.clear();
+      _eraser.lasso.clear();
       _panCamera = null;
       _start = _last = null;
       _marquee = null;
       _dragCard = null;
-      _erasing = false;
+      _eraser.active = false;
       _pinchDistance = null;
       _scene.value++;
       if (!repaintInkOnly) setState(() {});
@@ -1561,9 +1489,9 @@ class StudyCanvasState extends State<StudyCanvas>
   void _scroll(PointerSignalEvent e) {
     if (e is! PointerScrollEvent ||
         _cardLinkDrag != null ||
-        _drawingPointer != null ||
-        _overControls(e.position, includePdf: _tool != StudyTool.pan) ||
-        (_tool == StudyTool.select &&
+        _stroke.drawingPointer != null ||
+        _overControls(e.position, includePdf: _palette.tool != StudyTool.pan) ||
+        (_palette.tool == StudyTool.select &&
             _overReader(e.localPosition) &&
             !HardwareKeyboard.instance.isMetaPressed &&
             !HardwareKeyboard.instance.isControlPressed))
@@ -1887,12 +1815,12 @@ class StudyCanvasState extends State<StudyCanvas>
       _selectionPolygon = single.corners;
       _cropOnly = false;
       _selectionReady = true;
-      _tool = StudyTool.region;
+      _palette.tool = StudyTool.region;
     }
 
     if (_selectionReady &&
         _selectionBounds != null &&
-        _tool == StudyTool.region) {
+        _palette.tool == StudyTool.region) {
       _update(() => _quickAsk = true);
       if (_quickImages && (!_hasSelectedImage || _detail.strokeIds.isNotEmpty)) {
         await _previewQuickVision();
@@ -1937,7 +1865,7 @@ class StudyCanvasState extends State<StudyCanvas>
         _quickAsk = false;
         _quickImages = false;
         _quickSnapshot = null;
-        _tool = StudyTool.select;
+        _palette.tool = StudyTool.select;
       });
     } catch (e) {
       if (mounted) _update(() => _quickError = l10n.studyQuickSendFailed('$e'));
@@ -2085,7 +2013,7 @@ class StudyCanvasState extends State<StudyCanvas>
             !_selectionDragging && _transformSession == null &&
             _selectionReady &&
             !_quickAsk &&
-            _tool == StudyTool.region &&
+            _palette.tool == StudyTool.region &&
             _selectionBounds != null &&
             _selectionMenuRect() == null;
         if (_selectionToolbarDocked) {
@@ -2097,7 +2025,7 @@ class StudyCanvasState extends State<StudyCanvas>
               child: GlassBackdropScope(
                 enabled:
                     defaultTargetPlatform != TargetPlatform.android ||
-                    !_writing,
+                    !_palette.usesDrawingSurface,
                 child: _withMaterialReader(d, _fileDropTarget(_canvas(d))),
               ),
             ),
@@ -2148,7 +2076,7 @@ class StudyCanvasState extends State<StudyCanvas>
                   _clearPaperCursor();
                   return;
                 }
-                if (_tool == StudyTool.eraser ||
+                if (_palette.tool == StudyTool.eraser ||
                     e.kind == PointerDeviceKind.invertedStylus)
                   _updateEraserCursor(e.localPosition);
               },
@@ -2159,12 +2087,12 @@ class StudyCanvasState extends State<StudyCanvas>
               onPointerSignal: _scroll,
               onPointerPanZoomStart: (e) {
                 if (_cardLinkDrag != null ||
-                    _drawingPointer != null ||
-                    _erasing ||
+                    _stroke.drawingPointer != null ||
+                    _eraser.active ||
                     _overControls(e.position, includePdf: false))
                   return;
                 _trackpadReading =
-                    _tool != StudyTool.pan && _overReader(e.localPosition);
+                    _palette.tool != StudyTool.pan && _overReader(e.localPosition);
                 _fly.stop();
                 _pinchZoom = d.zoom;
                 _pinchWorld = _world(e.localPosition);
@@ -2187,7 +2115,7 @@ class StudyCanvasState extends State<StudyCanvas>
               },
               child: MouseRegion(
                 onExit: (_) {
-                  _eraserCursor = null;
+                  _eraser.cursor = null;
                   _cursor.value++;
                 },
                 child: Stack(
@@ -2238,7 +2166,7 @@ class StudyCanvasState extends State<StudyCanvas>
                                   children: [
                                     Positioned.fill(
                                       child: _ConnectionSurface(
-                                        hoverEnabled: _tool == StudyTool.select &&
+                                        hoverEnabled: _palette.tool == StudyTool.select &&
                                             _draggingConnectionId == null,
                                         painter: _ConnectionPainter(
                                           d, stage, _scene, chrome,
@@ -2301,12 +2229,12 @@ class StudyCanvasState extends State<StudyCanvas>
                                         child: IgnorePointer(
                                           child: ValueListenableBuilder<int>(
                                             valueListenable: preview
-                                                ? _prefixRevision
+                                                ? _stroke.prefixRevision
                                                 : _scene,
                                             builder: (_, __, ___) {
                                               final ink = _InkScene.visible(
                                                 d,
-                                                preview ? _prefix : d.inkIn(stage),
+                                                preview ? _stroke.prefix : d.inkIn(stage),
                                                 stage,
                                                 _inlinePDF,
                                                 _dark,
@@ -2376,45 +2304,45 @@ class StudyCanvasState extends State<StudyCanvas>
                                     painter: _InkTail(
                                       document: d,
                                       points: () =>
-                                          _shapePreview ??
-                                          (_predicted.isEmpty
-                                              ? _points
+                                          _stroke.shapePreview ??
+                                          (_stroke.predicted.isEmpty
+                                              ? _stroke.points
                                               : [
-                                                  ..._points.skip(_prefixEnd),
-                                                  ..._predicted,
+                                                  ..._stroke.points.skip(_stroke.prefixEnd),
+                                                  ..._stroke.predicted,
                                                 ]),
                                       start: () =>
-                                          _predicted.isEmpty ? _prefixEnd : 0,
+                                          _stroke.predicted.isEmpty ? _stroke.prefixEnd : 0,
                                       color: () =>
                                           _dark &&
                                               !studyOnPrintedPage(
                                                 d.cards
                                                     .where(
-                                                      (c) => c.id == _anchor,
+                                                      (c) => c.id == _stroke.anchor,
                                                     )
                                                     .firstOrNull
                                                     ?.type,
                                               )
                                           ? inkOnDark(
-                                              _gestureColor,
-                                              _tool == StudyTool.highlighter
+                                              _stroke.gestureColor,
+                                              _palette.tool == StudyTool.highlighter
                                                   ? 'highlighter'
                                                   : 'pen',
                                             )
-                                          : _gestureColor,
-                                      width: () => _gestureWidth,
-                                      brush: () => _gestureBrush,
+                                          : _stroke.gestureColor,
+                                      width: () => _stroke.gestureWidth,
+                                      brush: () => _stroke.gestureBrush,
                                       darkPaper: () =>
                                           _dark &&
                                           !studyOnPrintedPage(
                                             d.cards
-                                                .where((c) => c.id == _anchor)
+                                                .where((c) => c.id == _stroke.anchor)
                                                 .firstOrNull
                                                 ?.type,
                                           ),
-                                      tool: () => _tool,
+                                      tool: () => _palette.tool,
                                       repaint: Listenable.merge([
-                                        _live,
+                                        _stroke.live,
                                         _scene,
                                         _camera,
                                       ]),
@@ -2474,13 +2402,13 @@ class StudyCanvasState extends State<StudyCanvas>
                 _penDock(),
               ],
             ),
-            if (_tool != StudyTool.pan &&
-                (_tool == StudyTool.select ||
-                    _tool == StudyTool.region ||
-                    (_wholeCardSelected && _drawingPointer == null)))
+            if (_palette.tool != StudyTool.pan &&
+                (_palette.tool == StudyTool.select ||
+                    _palette.tool == StudyTool.region ||
+                    (_wholeCardSelected && _stroke.drawingPointer == null)))
               _rotationHandle(),
             _cardLinkPreview(d),
-            if (_editingConnectionId != null && _tool == StudyTool.select)
+            if (_editingConnectionId != null && _palette.tool == StudyTool.select)
               _connectionControls(d),
             StudyCanvasTopBar(
               width: _viewport.width,
@@ -2908,8 +2836,8 @@ class StudyCanvasState extends State<StudyCanvas>
                   offstage: c.collapsed,
                   child: IgnorePointer(
                     ignoring:
-                        (_tool == StudyTool.region && !(_snapshotDrag != null && c.passageAside)) ||
-                        (_tool == StudyTool.pan && c.readingSurface),
+                        (_palette.tool == StudyTool.region && !(_snapshotDrag != null && c.passageAside)) ||
+                        (_palette.tool == StudyTool.pan && c.readingSurface),
                     child: _readerOwnsBody(c) || (c.collapsed && !c.passageAside)
                         ? const SizedBox.shrink()
                         : _inlineMaterial(d, c, fitPassage: fitPassage),

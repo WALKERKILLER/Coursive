@@ -49,26 +49,18 @@ extension _StudyStylus on StudyCanvasState {
     if (defaultTargetPlatform != TargetPlatform.android) return;
     try {
       await const MethodChannel('coursive/stylus').invokeMethod('configure', {
-        'prediction': _predictionEnabled,
-        'buttons': _penButtons,
+        'prediction': _palette.predictionEnabled,
+        'buttons': _palette.penButtons,
       });
     } on MissingPluginException catch (_) {
       // Older desktop/test shells still support ordinary pressure input.
     } on PlatformException catch (_) {}
   }
 
-  void _clearPrediction() {
-    _predictionExpiry?.cancel();
-    _predictionExpiry = null;
-    if (_predicted.isEmpty) return;
-    _predicted = [];
-    _live.value++;
-  }
-
   void _stylusEvent(dynamic value) {
     if (!mounted || value is! Map) return;
     if (value['type'] == 'clear') {
-      _clearPrediction();
+      _stroke.clearPrediction();
       return;
     }
     if (ModalRoute.of(context)?.isCurrent == false ||
@@ -76,9 +68,9 @@ extension _StudyStylus on StudyCanvasState {
       return;
     if (value['type'] == 'toggleEraser') {
       // A button pressed while drawing must not change a stroke's tool halfway.
-      if (!_penButtons || _pointers.isNotEmpty || document == null) return;
-      if (_tool == StudyTool.eraser) {
-        _pickPen(_presetIndex);
+      if (!_palette.penButtons || _pointers.isNotEmpty || document == null) return;
+      if (_palette.tool == StudyTool.eraser) {
+        _pickPen(_palette.presetIndex);
       } else {
         _chooseTool(StudyTool.eraser);
       }
@@ -86,18 +78,18 @@ extension _StudyStylus on StudyCanvasState {
       return;
     }
     if (value['type'] != 'prediction' ||
-        !_predictionEnabled ||
-        _drawingPointer == null ||
-        _shape != null ||
-        _points.isEmpty ||
-        _lastRealStylusTime != value['time'] ||
-        !_ink)
+        !_palette.predictionEnabled ||
+        _stroke.drawingPointer == null ||
+        _stroke.shape != null ||
+        _stroke.points.isEmpty ||
+        _stroke.lastRealStylusTime != value['time'] ||
+        !_palette.isInk)
       return;
     final box = _inputSurface.currentContext?.findRenderObject() as RenderBox?;
     final x = value['x'], y = value['y'], samples = value['points'];
     if (box == null || x is! num || y is! num || samples is! List) return;
     final actual = Offset(x.toDouble(), y.toDouble());
-    if ((actual - _lastRealStylusPosition).distance > 3) return;
+    if ((actual - _stroke.lastRealStylusPosition).distance > 3) return;
     final preview = <InkPoint>[];
     for (final sample in samples.take(8)) {
       if (sample is! List ||
@@ -116,22 +108,14 @@ extension _StudyStylus on StudyCanvasState {
         ),
       );
     }
-    _clearPrediction();
-    _predicted = preview;
-    if (preview.isNotEmpty) _acceptedPredictions++;
-    _live.value++;
+    _stroke.clearPrediction();
+    _stroke.predicted = preview;
+    if (preview.isNotEmpty) _stroke.acceptedPredictions++;
+    _stroke.live.value++;
     // A stopped pen cannot leave a predicted hook on screen indefinitely.
-    _predictionExpiry = Timer(const Duration(milliseconds: 48), () {
-      if (mounted) _clearPrediction();
+    _stroke.predictionExpiry = Timer(const Duration(milliseconds: 48), () {
+      if (mounted) _stroke.clearPrediction();
     });
-  }
-
-  void _realStylus(PointerEvent e) {
-    _clearPrediction();
-    _lastRealStylusTime = e.kind == PointerDeviceKind.stylus
-        ? e.timeStamp.inMilliseconds
-        : null;
-    _lastRealStylusPosition = e.position;
   }
 
   Future<void> _stylusSettings() async {
@@ -161,10 +145,10 @@ extension _StudyStylus on StudyCanvasState {
                     contentPadding: EdgeInsets.zero,
                     title: const Text('笔迹预测'),
                     subtitle: const Text('只改善笔尖预览，保存真实笔迹'),
-                    value: _predictionEnabled,
+                    value: _palette.predictionEnabled,
                     onChanged: (v) {
-                      change(() => _predictionEnabled = v);
-                      _clearPrediction();
+                      change(() => _palette.predictionEnabled = v);
+                      _stroke.clearPrediction();
                       unawaited(_configureStylus());
                       unawaited(_saveBrushSettings());
                     },
@@ -178,7 +162,7 @@ extension _StudyStylus on StudyCanvasState {
                     style: const TextStyle(fontSize: 12),
                   ),
                   Text(
-                    '本页接收 $_acceptedPredictions 帧；引擎输出 ${status['previewFrames'] ?? 0} 帧（华为 ${status['vendorFrames'] ?? 0} / AndroidX ${status['fallbackFrames'] ?? 0}）；按钮 ${status['buttonEvents'] ?? 0} 次',
+                    '本页接收 ${_stroke.acceptedPredictions} 帧；引擎输出 ${status['previewFrames'] ?? 0} 帧（华为 ${status['vendorFrames'] ?? 0} / AndroidX ${status['fallbackFrames'] ?? 0}）；按钮 ${status['buttonEvents'] ?? 0} 次',
                     style: const TextStyle(fontSize: 12),
                   ),
                 ],
@@ -186,9 +170,9 @@ extension _StudyStylus on StudyCanvasState {
                   contentPadding: EdgeInsets.zero,
                   title: const Text('笔按钮切换橡皮'),
                   subtitle: const Text('悬空按键切换；按住侧键落笔临时擦除。需要设备上报标准笔按钮事件。'),
-                  value: _penButtons,
+                  value: _palette.penButtons,
                   onChanged: (v) {
-                    change(() => _penButtons = v);
+                    change(() => _palette.penButtons = v);
                     unawaited(_configureStylus());
                     unawaited(_saveBrushSettings());
                   },

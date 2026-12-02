@@ -384,7 +384,7 @@ extension _StudyEvidence on StudyCanvasState {
     );
     _update(() {
       _archiveOpen = false;
-      if (markdownPassage) _tool = StudyTool.select;
+      if (markdownPassage) _palette.tool = StudyTool.select;
       _selection.clear();
       _regionSelection = null;
       _selectionReady = false;

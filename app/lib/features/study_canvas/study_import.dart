@@ -232,7 +232,7 @@ extension _StudyFileImport on StudyCanvasState {
             ..clear()
             ..add(cards.first.id);
           d.changed();
-          _tool = StudyTool.select;
+          _palette.tool = StudyTool.select;
           if (!await flush()) break;
         } catch (e) {
           failures.add(file == null ? '$e' : '${file.name} · $e');

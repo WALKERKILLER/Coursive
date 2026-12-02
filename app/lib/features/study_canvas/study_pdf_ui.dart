@@ -237,9 +237,9 @@ class _CanvasPdfState extends State<_CanvasPdf> {
         freezeScroll: widget.owner._pdfPinching,
         embedded: true,
         shapeAssist:
-            widget.owner._presets[widget.owner._presetIndex].shapeAssist,
-        pressureThreshold: widget.owner._pressureEraser
-            ? widget.owner._pressureThreshold
+            widget.owner._palette.presets[widget.owner._palette.presetIndex].shapeAssist,
+        pressureThreshold: widget.owner._palette.pressureEraser
+            ? widget.owner._palette.pressureThreshold
             : null,
         canvasZoom: widget.owner.document!.zoom * widget.card.contentScale,
         pdf: s.data!,
@@ -247,16 +247,16 @@ class _CanvasPdfState extends State<_CanvasPdf> {
         firstPage: widget.card.page,
         singlePage: widget.root == null ? null : widget.card.page,
         allowMouseInk:
-            widget.owner._ink ||
-            widget.owner._tool == StudyTool.eraser,
-        erasing: widget.owner._tool == StudyTool.eraser,
-        inkColor: Color(widget.owner._color)
-            .withValues(alpha: widget.owner._brush.opacity),
-        penWidth: widget.owner._penWidth,
-        squareTip: widget.owner._brush.squareTip,
-        marker: widget.owner._brush.family == 'highlighter',
-        eraseMode: widget.owner._eraserMode,
-        eraseRadius: widget.owner._eraserSize / (widget.owner.document!.zoom * widget.card.contentScale),
+            widget.owner._palette.isInk ||
+            widget.owner._palette.tool == StudyTool.eraser,
+        erasing: widget.owner._palette.tool == StudyTool.eraser,
+        inkColor: Color(widget.owner._palette.color)
+            .withValues(alpha: widget.owner._palette.brush.opacity),
+        penWidth: widget.owner._palette.penWidth,
+        squareTip: widget.owner._palette.brush.squareTip,
+        marker: widget.owner._palette.brush.family == 'highlighter',
+        eraseMode: widget.owner._palette.eraserMode,
+        eraseRadius: widget.owner._palette.eraserSize / (widget.owner.document!.zoom * widget.card.contentScale),
         onTool: (eraser) =>
             widget.owner._chooseTool(eraser ? StudyTool.eraser : StudyTool.pen),
         onEraseLegacy: _eraseLegacy,

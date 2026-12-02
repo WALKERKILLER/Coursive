@@ -335,7 +335,7 @@ extension _StudySelectionTools on StudyCanvasState {
     _update(() {
       _captureLasso = false;
       _selectionReady = false;
-      _tool = StudyTool.select;
+      _palette.tool = StudyTool.select;
       _selection
         ..clear()
         ..add(card.id);

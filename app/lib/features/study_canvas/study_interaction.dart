@@ -4,17 +4,17 @@ enum _QuickStudyAction { handout, outline }
 
 extension _StudyInteraction on StudyCanvasState {
   void _updateEraserCursor(Offset local) {
-    _eraserCursor = local;
-    _cursorRadius = _eraserSize;
+    _eraser.cursor = local;
+    _eraser.cursorRadius = _palette.eraserSize;
     _cursor.value++;
   }
 
   void _eraseAt(Offset a, Offset b) {
     final d = document!;
-    if (_eraserMode == 'stroke') {
-      d.eraseWhole(a, b, _eraserSize / d.zoom);
+    if (_palette.eraserMode == 'stroke') {
+      d.eraseWhole(a, b, _palette.eraserSize / d.zoom);
     } else {
-      d.erase(a, b, _eraserSize / d.zoom);
+      d.erase(a, b, _palette.eraserSize / d.zoom);
     }
   }
 
@@ -24,7 +24,7 @@ extension _StudyInteraction on StudyCanvasState {
   }
 
   void _startErase(Offset local, Offset p) {
-    _erasing = true;
+    _eraser.active = true;
     if (_selectionReady || _selection.isNotEmpty) {
       _update(() {
         _selectionReady = false;
@@ -34,9 +34,9 @@ extension _StudyInteraction on StudyCanvasState {
     _regionSelection = null;
     _detail.clear();
     _last = p;
-    _eraserLasso.clear();
-    if (_eraserMode == 'lasso') {
-      _eraserLasso.add(p);
+    _eraser.lasso.clear();
+    if (_palette.eraserMode == 'lasso') {
+      _eraser.lasso.add(p);
     } else {
       _eraseAt(p, p);
     }
@@ -46,54 +46,53 @@ extension _StudyInteraction on StudyCanvasState {
   // Erase is a press-and-hold at touchdown. Once the pen has travelled,
   // endpoint holds belong to shape recognition, even with heavy pressure.
   void _watchPressure(PointerEvent e) {
-    if (_pressureStart != null &&
-        (e.localPosition - _pressureStart!).distance > 6) {
-      _pressureStart = null;
+    if (_eraser.pressureStart != null &&
+        (e.localPosition - _eraser.pressureStart!).distance > 6) {
+      _eraser.pressureStart = null;
     }
-    if (_pressureStart == null ||
-        !_pressureEraser ||
-        _shape != null ||
+    if (_eraser.pressureStart == null ||
+        !_palette.pressureEraser ||
+        _stroke.shape != null ||
         e.kind != PointerDeviceKind.stylus ||
         e.pressureMax <= e.pressureMin ||
-        _pressure(e) < _pressureThreshold) {
-      _pressureTimer?.cancel();
-      _pressureTimer = null;
-      _pressureOrigin = null;
+        _pressure(e) < _palette.pressureThreshold) {
+      _eraser.cancelPressureHold();
+      _eraser.pressureOrigin = null;
       return;
     }
-    if (_pressureOrigin != null &&
-        (e.localPosition - _pressureOrigin!).distance <= 6)
+    if (_eraser.pressureOrigin != null &&
+        (e.localPosition - _eraser.pressureOrigin!).distance <= 6)
       return;
-    _pressureTimer?.cancel();
-    _pressureOrigin = e.localPosition;
-    _pressureKeep = math.max(0, _points.length - 1);
+    _eraser.pressureTimer?.cancel();
+    _eraser.pressureOrigin = e.localPosition;
+    _eraser.pressureKeep = math.max(0, _stroke.points.length - 1);
     final pointer = e.pointer;
-    _pressureTimer = Timer(const Duration(milliseconds: 380), () {
-      _pressureTimer = null;
-      if (!mounted || _drawingPointer != pointer || _pressureOrigin == null)
+    _eraser.pressureTimer = Timer(const Duration(milliseconds: 380), () {
+      _eraser.pressureTimer = null;
+      if (!mounted || _stroke.drawingPointer != pointer || _eraser.pressureOrigin == null)
         return;
       final local = _pointers[pointer];
       if (local == null) return;
       final d = document!;
       _cancelCardHold();
-      _resetShape();
+      _stroke.resetShape();
       d.checkpoint();
       // Keep writing before the hold; remove only the stationary trigger tail.
-      if (_pressureKeep > 1) {
+      if (_eraser.pressureKeep > 1) {
         d.strokes.addAll(
           StudyDocument.chunks(
             StudyStroke(
               id: studyId(),
               layer: d.activeLayer,
-              points: _points.take(_pressureKeep).toList(),
-              color: _gestureColor,
-              width: _gestureWidth,
-              brush: _gestureBrush,
-              tool: _tool == StudyTool.highlighter ? 'highlighter' : 'pen',
-              anchor: _anchor,
+              points: _stroke.points.take(_eraser.pressureKeep).toList(),
+              color: _stroke.gestureColor,
+              width: _stroke.gestureWidth,
+              brush: _stroke.gestureBrush,
+              tool: _palette.tool == StudyTool.highlighter ? 'highlighter' : 'pen',
+              anchor: _stroke.anchor,
               page:
                   d.cards
-                      .where((c) => c.id == _anchor && c.type == 'pdfdoc')
+                      .where((c) => c.id == _stroke.anchor && c.type == 'pdfdoc')
                       .firstOrNull
                       ?.page ??
                   0,
@@ -102,13 +101,13 @@ extension _StudyInteraction on StudyCanvasState {
         );
         d.changed();
       }
-      _points = [];
-      _clearPrefix();
-      _drawingPointer = null;
-      _temporaryEraser = true;
+      _stroke.points = [];
+      _stroke.clearPrefix();
+      _stroke.drawingPointer = null;
+      _eraser.temporary = true;
       _startErase(local, _world(local));
       _scene.value++;
-      _live.value++;
+      _stroke.live.value++;
       unawaited(HapticFeedback.selectionClick());
     });
   }
@@ -256,7 +255,7 @@ extension _StudyInteraction on StudyCanvasState {
       return;
     }
     d.checkpoint();
-    final direct = _tool != StudyTool.region;
+    final direct = _palette.tool != StudyTool.region;
     final delta = group ? _placeNear(bounds, bounds.size).topLeft - bounds.topLeft :
         _visibleWorld.contains(bounds.center)
         ? Offset(28 / d.zoom, 28 / d.zoom)
@@ -301,7 +300,7 @@ extension _StudyInteraction on StudyCanvasState {
         'from': cardIds[link.from], 'to': cardIds[link.to],
       }));
     }
-    _tool = direct ? StudyTool.select : StudyTool.region;
+    _palette.tool = direct ? StudyTool.select : StudyTool.region;
     _selectionBounds = _boundsOfSelection();
     _selectionPolygon = [];
     _regionSelection = direct ? null : _selectionBounds;
@@ -482,7 +481,7 @@ extension _StudyInteraction on StudyCanvasState {
   }
 
   bool get _showSelectionControls =>
-      _selectionReady || ((_tool == StudyTool.select || _tool == StudyTool.region) && _wholeCardSelected);
+      _selectionReady || ((_palette.tool == StudyTool.select || _palette.tool == StudyTool.region) && _wholeCardSelected);
 
   void _measureSelectionControls() {
     if (_selectionMeasurePending || !_showSelectionControls) return;
@@ -553,7 +552,7 @@ extension _StudyInteraction on StudyCanvasState {
   }
 
   Widget _selectionToolbar({bool docked = false}) {
-    if (_tool != StudyTool.region ||
+    if (_palette.tool != StudyTool.region ||
         !_selectionReady ||
         _selectionBounds == null ||
         (_selectionDragging || _transformSession != null))
@@ -1254,10 +1253,10 @@ class _InteractionFeedback extends CustomPainter {
       }
     }
 
-    final loop = s._erasing ? s._eraserLasso : s._lasso;
-    if (loop.length > 1 && !(s._lassoRectangle && !s._erasing)) {
-      final path = Path()..addPolygon(loop.map(screen).toList(), s._erasing);
-      if (s._erasing)
+    final loop = s._eraser.active ? s._eraser.lasso : s._lasso;
+    if (loop.length > 1 && !(s._lassoRectangle && !s._eraser.active)) {
+      final path = Path()..addPolygon(loop.map(screen).toList(), s._eraser.active);
+      if (s._eraser.active)
         canvas.drawPath(path, Paint()..color = state.chrome.accentWash);
       dash(path);
     } else {
@@ -1272,18 +1271,18 @@ class _InteractionFeedback extends CustomPainter {
         for (final point in points) screen(session?.project(point) ?? point),
       ], true));
     }
-    final cursor = s._eraserCursor;
+    final cursor = s._eraser.cursor;
     if (cursor != null &&
-        (s._tool == StudyTool.eraser || s._temporaryEraser) &&
-        s._eraserMode != 'lasso') {
+        (s._palette.tool == StudyTool.eraser || s._eraser.temporary) &&
+        s._palette.eraserMode != 'lasso') {
       canvas.drawCircle(
         cursor,
-        s._cursorRadius,
+        s._eraser.cursorRadius,
         Paint()..color = state.chrome.paper.withValues(alpha: .24),
       );
       canvas.drawCircle(
         cursor,
-        s._cursorRadius,
+        s._eraser.cursorRadius,
         Paint()
           ..color = state.chrome.paper
           ..style = PaintingStyle.stroke
@@ -1291,13 +1290,13 @@ class _InteractionFeedback extends CustomPainter {
       );
       canvas.drawCircle(
         cursor,
-        s._cursorRadius,
+        s._eraser.cursorRadius,
         Paint()
           ..color = state.chrome.inkSoft
           ..style = PaintingStyle.stroke
           ..strokeWidth = 1.3,
       );
-      if (s._temporaryEraser)
+      if (s._eraser.temporary)
         canvas.drawCircle(cursor, 2, Paint()..color = accent);
     }
   }

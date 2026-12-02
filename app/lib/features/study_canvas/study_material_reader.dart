@@ -647,7 +647,7 @@ extension _StudyMaterialReader on StudyCanvasState {
     image: NetworkImage(widget.api.fileUrl(card.path)),
     document: document!, card: card,
     border: _selection.contains(card.id) ? 2 : 1,
-    color: _color, width: _penWidth, brush: _brush, pressure: _pressure,
+    color: _palette.color, width: _palette.penWidth, brush: _palette.brush, pressure: _pressure,
     onLimit: () => _toast(l10n.studyInkLimit),
   );
 

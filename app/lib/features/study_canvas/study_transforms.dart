@@ -44,7 +44,7 @@ extension _StudyTransforms on StudyCanvasState {
 
   void _beginGrip(PointerDownEvent e, {int? corner}) {
     if (_transformSession != null ||
-        _drawingPointer != null ||
+        _stroke.drawingPointer != null ||
         _cardLinkDrag != null)
       return;
     final d = document!,
@@ -131,7 +131,7 @@ extension _StudyTransforms on StudyCanvasState {
     final d = document!;
     if (e.buttons != kPrimaryButton ||
         _cardLinkDrag != null ||
-        _drawingPointer != null ||
+        _stroke.drawingPointer != null ||
         _transformSession != null ||
         _pointers.isNotEmpty ||
         !d.editable(card.layer))
@@ -305,7 +305,7 @@ extension _StudyTransforms on StudyCanvasState {
 
   Widget _transformFrame() {
     final d = document!;
-    if (_drawingPointer != null ||
+    if (_stroke.drawingPointer != null ||
         _snapshotting ||
         (!_selectionReady && (_quickAsk || _detail.objectId != null))) {
       return const SizedBox.shrink();
@@ -334,7 +334,7 @@ extension _StudyTransforms on StudyCanvasState {
           corners,
           showGrips: showGrips,
           showCorners: single?.collapsed != true,
-          card: !_quickAsk && (_tool == StudyTool.select || _tool == StudyTool.region) ? single : null,
+          card: !_quickAsk && (_palette.tool == StudyTool.select || _palette.tool == StudyTool.region) ? single : null,
         ),
       ),
     );

@@ -78,34 +78,34 @@ extension _StudyBrushUI on StudyCanvasState {
           }
         }
 
-        restoreWidths('quick_widths', _normalWidths, 20);
-        restoreWidths('highlight_widths', _highlightWidths, 80);
-        _presets = values;
-        _presetIndex = ((data['selected'] as num? ?? 0).toInt()).clamp(
+        restoreWidths('quick_widths', _palette.normalWidths, 20);
+        restoreWidths('highlight_widths', _palette.highlightWidths, 80);
+        _palette.presets = values;
+        _palette.presetIndex = ((data['selected'] as num? ?? 0).toInt()).clamp(
           0,
           values.length - 1,
         );
-        _eraserSize = ((data['eraser_size'] as num? ?? 18).toDouble()).clamp(
+        _palette.eraserSize = ((data['eraser_size'] as num? ?? 18).toDouble()).clamp(
           3,
           100,
         );
-        _pressureEraser = data['pressure_eraser'] != false;
-        _predictionEnabled = data['prediction'] != false;
-        _penButtons = data['pen_buttons'] != false;
-        _pressureThreshold =
+        _palette.pressureEraser = data['pressure_eraser'] != false;
+        _palette.predictionEnabled = data['prediction'] != false;
+        _palette.penButtons = data['pen_buttons'] != false;
+        _palette.pressureThreshold =
             ((data['pressure_threshold'] as num? ?? .8).toDouble()).clamp(
               .55,
               .98,
             );
-        _eraserMode =
+        _palette.eraserMode =
             const {'partial', 'stroke', 'lasso'}.contains(data['eraser_mode'])
             ? '${data['eraser_mode']}'
             : 'partial';
-        final pen = _presets[_presetIndex];
-        _brush = pen.brush;
-        if (_ink) _tool = _brushTool;
-        _color = pen.color;
-        _penWidth = pen.width;
+        final pen = _palette.presets[_palette.presetIndex];
+        _palette.brush = pen.brush;
+        if (_palette.isInk) _palette.tool = _palette.brushTool;
+        _palette.color = pen.color;
+        _palette.penWidth = pen.width;
       });
       unawaited(_configureStylus());
     } catch (_) {
@@ -114,29 +114,29 @@ extension _StudyBrushUI on StudyCanvasState {
   }
 
   Future<void> _saveBrushSettings() async {
-    final p = _presets[_presetIndex];
+    final p = _palette.presets[_palette.presetIndex];
     if (_brushNames.values.contains(p.name)) {
-      p.name = _brushNames[_brush.family]!;
+      p.name = _brushNames[_palette.brush.family]!;
     }
     p
-      ..color = _color
-      ..width = _penWidth
-      ..brush = _brush;
+      ..color = _palette.color
+      ..width = _palette.penWidth
+      ..brush = _palette.brush;
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(
         'study.brush-presets.v1',
         jsonEncode({
-          'presets': _presets.map((p) => p.json()).toList(),
-          'selected': _presetIndex,
-          'quick_widths': _normalWidths,
-          'highlight_widths': _highlightWidths,
-          'eraser_size': _eraserSize,
-          'eraser_mode': _eraserMode,
-          'pressure_eraser': _pressureEraser,
-          'prediction': _predictionEnabled,
-          'pen_buttons': _penButtons,
-          'pressure_threshold': _pressureThreshold,
+          'presets': _palette.presets.map((p) => p.json()).toList(),
+          'selected': _palette.presetIndex,
+          'quick_widths': _palette.normalWidths,
+          'highlight_widths': _palette.highlightWidths,
+          'eraser_size': _palette.eraserSize,
+          'eraser_mode': _palette.eraserMode,
+          'pressure_eraser': _palette.pressureEraser,
+          'prediction': _palette.predictionEnabled,
+          'pen_buttons': _palette.penButtons,
+          'pressure_threshold': _palette.pressureThreshold,
         }),
       );
     } catch (_) {
@@ -154,36 +154,31 @@ extension _StudyBrushUI on StudyCanvasState {
         _scene.value++;
       }
       _selectionReady = false;
-      _eraserCursor = null;
+      _eraser.cursor = null;
       _cursor.value++;
-      _presetIndex = index;
-      final p = _presets[index];
-      _color = p.color;
-      _penWidth = p.width;
-      _brush = p.brush;
-      _tool = _brushTool;
+      _palette.selectPreset(index);
     });
     unawaited(_saveBrushSettings());
   }
 
   void _chooseTool(StudyTool tool) {
     if (_editingConnectionId != null) _dismissConnection();
-    if (_connectionPress != null && tool != _tool) {
+    if (_connectionPress != null && tool != _palette.tool) {
       _connectionPress = null;
       _clearCardLink();
     }
-    if (_tool == tool &&
+    if (_palette.tool == tool &&
         (tool == StudyTool.pen ||
             tool == StudyTool.highlighter ||
             tool == StudyTool.eraser)) {
-      if (_ink && _wholeCardSelected) {
-        _pickPen(_presetIndex);
+      if (_palette.isInk && _wholeCardSelected) {
+        _pickPen(_palette.presetIndex);
         return;
       }
       _penSettings(eraser: tool == StudyTool.eraser);
       return;
     }
-    _eraserCursor = null;
+    _eraser.cursor = null;
     if (_selectionReady && tool == StudyTool.select) {
       // Keep the entity IDs for the grips. The crop belonged to the lasso.
       _regionSelection = null;
@@ -197,7 +192,7 @@ extension _StudyBrushUI on StudyCanvasState {
     _selectionReady = false;
     _cursor.value++;
     if (tool == StudyTool.pen || tool == StudyTool.highlighter) {
-      final index = _presets.indexWhere(
+      final index = _palette.presets.indexWhere(
         (p) =>
             (p.brush.family == 'highlighter') ==
             (tool == StudyTool.highlighter),
@@ -207,22 +202,22 @@ extension _StudyBrushUI on StudyCanvasState {
         return;
       }
     }
-    _update(() => _tool = tool);
+    _update(() => _palette.tool = tool);
   }
 
   void _quickPen({int? color, double? width}) {
     // Color and width controls resume the selected pen, including after erasing.
-    _pickPen(_presetIndex);
+    _pickPen(_palette.presetIndex);
     _update(() {
-      if (color != null) _color = color;
-      if (width != null) _penWidth = width;
+      if (color != null) _palette.color = color;
+      if (width != null) _palette.penWidth = width;
     });
     unawaited(_saveBrushSettings());
   }
 
   Future<void> _advancedPenSettings({bool eraser = false, int tab = 0}) async {
     final hex = TextEditingController(
-      text: (_color & 0xffffff).toRadixString(16).padLeft(6, '0').toUpperCase(),
+      text: (_palette.color & 0xffffff).toRadixString(16).padLeft(6, '0').toUpperCase(),
     );
     await showDialog<void>(
       context: context,
@@ -289,35 +284,35 @@ extension _StudyBrushUI on StudyCanvasState {
                             ),
                             const Spacer(),
                             TextButton.icon(
-                              onPressed: _presets.length >= 20
+                              onPressed: _palette.presets.length >= 20
                                   ? null
                                   : () => change(() {
-                                      _presets.add(
+                                      _palette.presets.add(
                                         StudyPenPreset(
-                                          '${_brushNames[_brush.family]} ${_presets.length + 1}',
-                                          _color,
-                                          _penWidth,
-                                          _brush,
-                                          shapeAssist: _presets[_presetIndex]
+                                          '${_brushNames[_palette.brush.family]} ${_palette.presets.length + 1}',
+                                          _palette.color,
+                                          _palette.penWidth,
+                                          _palette.brush,
+                                          shapeAssist: _palette.presets[_palette.presetIndex]
                                               .shapeAssist,
                                         ),
                                       );
-                                      _presetIndex = _presets.length - 1;
+                                      _palette.presetIndex = _palette.presets.length - 1;
                                     }),
                               icon: const Icon(Icons.add, size: 16),
-                              label: Text('收藏 ${_presets.length}/20'),
+                              label: Text('收藏 ${_palette.presets.length}/20'),
                             ),
                             IconButton(
                               tooltip: '删除当前收藏',
-                              onPressed: _presets.length <= 1
+                              onPressed: _palette.presets.length <= 1
                                   ? null
                                   : () => change(() {
-                                      _presets.removeAt(_presetIndex);
-                                      _presetIndex = 0;
-                                      final p = _presets.first;
-                                      _color = p.color;
-                                      _penWidth = p.width;
-                                      _brush = p.brush;
+                                      _palette.presets.removeAt(_palette.presetIndex);
+                                      _palette.presetIndex = 0;
+                                      final p = _palette.presets.first;
+                                      _palette.color = p.color;
+                                      _palette.penWidth = p.width;
+                                      _palette.brush = p.brush;
                                     }),
                               icon: const Icon(Icons.delete_outline, size: 19),
                             ),
@@ -336,9 +331,9 @@ extension _StudyBrushUI on StudyCanvasState {
                         height: 100,
                         child: CustomPaint(
                           painter: _BrushPreview(
-                            _color,
-                            _penWidth,
-                            _brush,
+                            _palette.color,
+                            _palette.penWidth,
+                            _palette.brush,
                             chrome,
                           ),
                           child: Center(
@@ -374,17 +369,17 @@ extension _StudyBrushUI on StudyCanvasState {
                                     children: [
                                       for (final entry in _brushNames.entries)
                                         ChoiceChip(
-                                          selected: _brush.family == entry.key,
+                                          selected: _palette.brush.family == entry.key,
                                           label: Text(entry.value),
                                           onSelected: (_) => change(() {
-                                            _brush = _brush.copyWith(
+                                            _palette.brush = _palette.brush.copyWith(
                                               family: entry.key,
                                               opacity:
                                                   entry.key == 'highlighter'
                                                   ? 0.35
                                                   : 1,
                                             );
-                                            _tool = entry.key == 'highlighter'
+                                            _palette.tool = entry.key == 'highlighter'
                                                 ? StudyTool.highlighter
                                                 : StudyTool.pen;
                                           }),
@@ -396,36 +391,36 @@ extension _StudyBrushUI on StudyCanvasState {
                                     contentPadding: EdgeInsets.zero,
                                     title: const Text('一笔成形'),
                                     subtitle: const Text('画完停住约 0.7 秒；继续按住可调整'),
-                                    value: _presets[_presetIndex].shapeAssist,
+                                    value: _palette.presets[_palette.presetIndex].shapeAssist,
                                     onChanged: (v) => change(
-                                      () => _presets[_presetIndex].shapeAssist =
+                                      () => _palette.presets[_palette.presetIndex].shapeAssist =
                                           v,
                                     ),
                                   ),
                                   slider(
                                     '不透明度',
-                                    _brush.opacity,
+                                    _palette.brush.opacity,
                                     .05,
                                     1,
-                                    (v) => _brush = _brush.copyWith(opacity: v),
+                                    (v) => _palette.brush = _palette.brush.copyWith(opacity: v),
                                   ),
                                   slider(
                                     '压感响应',
-                                    _brush.pressure,
+                                    _palette.brush.pressure,
                                     0,
                                     1,
                                     (v) =>
-                                        _brush = _brush.copyWith(pressure: v),
+                                        _palette.brush = _palette.brush.copyWith(pressure: v),
                                   ),
                                   slider(
                                     '平滑程度',
-                                    _brush.smoothing,
+                                    _palette.brush.smoothing,
                                     0,
                                     1,
                                     (v) =>
-                                        _brush = _brush.copyWith(smoothing: v),
+                                        _palette.brush = _palette.brush.copyWith(smoothing: v),
                                   ),
-                                  if (_brush.family == 'highlighter')
+                                  if (_palette.brush.family == 'highlighter')
                                     SegmentedButton<bool>(
                                       segments: const [
                                         ButtonSegment(
@@ -437,9 +432,9 @@ extension _StudyBrushUI on StudyCanvasState {
                                           label: Text('平头'),
                                         ),
                                       ],
-                                      selected: {_brush.squareTip},
+                                      selected: {_palette.brush.squareTip},
                                       onSelectionChanged: (s) => change(
-                                        () => _brush = _brush.copyWith(
+                                        () => _palette.brush = _palette.brush.copyWith(
                                           squareTip: s.first,
                                         ),
                                       ),
@@ -468,7 +463,7 @@ extension _StudyBrushUI on StudyCanvasState {
                                       for (final color in _penPalette)
                                         InkWell(
                                           onTap: () => change(() {
-                                            _color = color;
+                                            _palette.color = color;
                                             hex.text = (color & 0xffffff)
                                                 .toRadixString(16)
                                                 .padLeft(6, '0')
@@ -481,13 +476,13 @@ extension _StudyBrushUI on StudyCanvasState {
                                               color: Color(color),
                                               shape: BoxShape.circle,
                                               border: Border.all(
-                                                width: _color == color ? 3 : 1,
-                                                color: _color == color
+                                                width: _palette.color == color ? 3 : 1,
+                                                color: _palette.color == color
                                                     ? chrome.accent
                                                     : chrome.line,
                                               ),
                                             ),
-                                            child: _color == color
+                                            child: _palette.color == color
                                                 ? Icon(
                                                     Icons.check,
                                                     size: 18,
@@ -516,7 +511,7 @@ extension _StudyBrushUI on StudyCanvasState {
                                       if (RegExp(r'^[0-9a-fA-F]{6}$')
                                           .hasMatch(v))
                                         change(
-                                          () => _color =
+                                          () => _palette.color =
                                               0xff000000 |
                                               int.parse(v, radix: 16),
                                         );
@@ -546,20 +541,20 @@ extension _StudyBrushUI on StudyCanvasState {
                                       ])
                                         ChoiceChip(
                                           selected:
-                                              (_penWidth - width).abs() < .05,
+                                              (_palette.penWidth - width).abs() < .05,
                                           label: Text('${width.toInt()}'),
                                           onSelected: (_) =>
-                                              change(() => _penWidth = width),
+                                              change(() => _palette.penWidth = width),
                                         ),
                                     ],
                                   ),
                                   const SizedBox(height: 24),
                                   slider(
                                     '笔刷粗细',
-                                    _penWidth,
+                                    _palette.penWidth,
                                     .2,
                                     80,
-                                    (v) => _penWidth = v,
+                                    (v) => _palette.penWidth = v,
                                   ),
                                   Text(
                                     '宽度使用画布坐标；缩放画布时已有笔迹保持比例。',
@@ -593,10 +588,10 @@ extension _StudyBrushUI on StudyCanvasState {
                                         label: Text('圈选整笔'),
                                       ),
                                     ],
-                                    selected: {_eraserMode},
+                                    selected: {_palette.eraserMode},
                                     onSelectionChanged: (s) => change(() {
-                                      _eraserMode = s.first;
-                                      _tool = StudyTool.eraser;
+                                      _palette.eraserMode = s.first;
+                                      _palette.tool = StudyTool.eraser;
                                     }),
                                   ),
                                   const SizedBox(height: 16),
@@ -606,25 +601,25 @@ extension _StudyBrushUI on StudyCanvasState {
                                     subtitle: const Text(
                                       '落笔时原地重压停留，临时擦除；画出笔迹后停留用于成形',
                                     ),
-                                    value: _pressureEraser,
+                                    value: _palette.pressureEraser,
                                     onChanged: (v) =>
-                                        change(() => _pressureEraser = v),
+                                        change(() => _palette.pressureEraser = v),
                                   ),
-                                  if (_pressureEraser)
+                                  if (_palette.pressureEraser)
                                     slider(
                                       '触发压力（越小越灵敏）',
-                                      _pressureThreshold,
+                                      _palette.pressureThreshold,
                                       .55,
                                       .98,
-                                      (v) => _pressureThreshold = v,
+                                      (v) => _palette.pressureThreshold = v,
                                     ),
                                   const SizedBox(height: 16),
                                   slider(
                                     '橡皮半径',
-                                    _eraserSize,
+                                    _palette.eraserSize,
                                     3,
                                     100,
-                                    (v) => _eraserSize = v,
+                                    (v) => _palette.eraserSize = v,
                                   ),
                                   Text(
                                     '整笔模式会移除同一次落笔的全部分段；圈选模式在抬笔后擦除圈内笔画。锁定或隐藏图层保持不变。',

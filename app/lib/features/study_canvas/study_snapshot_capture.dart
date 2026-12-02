@@ -223,7 +223,7 @@ extension _StudySnapshotCapture on StudyCanvasState {
       await _startAside(snapshot: snapshot, selectionBounds: bounds);
       if (mounted) _update(() {
         _selectionReady = false;
-        _tool = StudyTool.select;
+        _palette.tool = StudyTool.select;
       });
     } catch (e) {
       if (mounted) _toast('$e');
