@@ -247,3 +247,11 @@ Wave 2 全量 Flutter 531 项通过，静态分析余 450 项 info。Go 格式�
 画笔设置与真实采样分开保存。单笔控制器负责压感插值、预览预测和缓存分块，选区控制器保存轮廓和卡片 ID。一次指针事件仍沿原来的顺序同步处理。相机动画与可见范围、旁问输入、截图和来源跳转各自管理生命周期。文档类型、笔迹绘制、画布表面和会话运行按职责拆成独立文件。[笔迹采样](../app/lib/features/study_canvas/study_stroke_input.dart)、[选区控制器](../app/lib/features/study_canvas/study_canvas_selection.dart)、[视口控制器](../app/lib/features/study_canvas/study_canvas_camera.dart)
 
 用同一份 analyzer 盘点工具复查，State 显式字段 49 个，跨 part 字段 44 个。最大文件 991 行，主入口 840 行。全量 Flutter 531 项通过；本地化检查通过 105 个变更文件。
+
+### Wave 3 素材文件夹与验收
+
+资料页和画布抽屉指向同一目录。学校下载按类型归档，用户可以建子目录、移动和改名。下载被中断时，恢复会核对发布记录。教师替换同名文件时，用户已经整理过的版本保留。新增分页共享素材目录，各页按需读取自己的画布。显式成卡时保存独立快照，删卡后可以从原目录再次打开原件。[目录决策](decisions/0051-canvas-material-folders.md)、[学校下载回归](../daemon/internal/library/course_materials_test.go)、[文件夹端到端测试](../scripts/canvas-folder-e2e.mjs)
+
+扫描 PDF 在用户选择解析后才准备正文。同一原件在不同分页共用私有缓存，删除缓存可重新生成。打开录像可直接播放，用户可以从当前位置转写最多 30 秒。已生成的帧与转写结果可分别复用。空目录通过零字节标记同步，目录中还留有本地文件时会保留。[解析与缓存回归](../daemon/internal/library/material_parse_test.go)、[录像回归](../app/test/study_material_focus_test.dart)、[目录同步回归](../daemon/internal/datasync/canvas_viewport_test.go)
+
+Wave 3 在两个独立的合成资料库上验证目录移动。真实 Daemon 端到端用例通过，覆盖批量入夹、成卡、全文搜索、移动、删卡后原件的逐字节比较和分页隔离。Go 格式、vet 与 23 个包的竞态测试通过。Agent 检查及 192 项测试、Review Lab 的 30 项断言、Flutter 全量 534 项、110 个变更 Dart 文件的文案检查及 7 项仓库门禁通过。分析剩余 467 项 info。画布目录 97 个文件、30,033 行，最长 997 行。状态字段 49 个，其中 44 个跨 part。密集画布组件基准书写、选卡平移、缩放 P95 为 2.663、7.084、2.903 ms。
