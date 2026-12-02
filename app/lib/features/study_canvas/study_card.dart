@@ -23,7 +23,7 @@ class StudyCard {
     this.origin, this.commitId = '',
     this.headerTitle = '',
     this.title = '',
-    this._text = '',
+    String text = '',
     this.path = '',
     this.source = '',
     this.documentId = '',
@@ -46,20 +46,21 @@ class StudyCard {
     List<StudyBlock>? blocks,
     List<StudyAnchor>? sources,
     Map<String, String>? responses,
-  }) : responses = responses ?? {},
+  }) : _storedText = text,
+       responses = responses ?? {},
        blocks = blocks ?? [],
        sources = sources ?? [];
   final String id, type;
   final Map<String,dynamic>? widget, origin;
   final String commitId;
   String layer, title, headerTitle, path, source;
-  String _text;
+  String _storedText;
   String? _originalPreview;
-  String get text => _originalPreview ?? _text;
-  set text(String value) { _originalPreview = null; _text = value; }
+  String get text => _originalPreview ?? _storedText;
+  set text(String value) { _originalPreview = null; _storedText = value; }
 
   bool get needsOriginalPreview => generation == 'office-original' &&
-      _text.isEmpty && _originalPreview == null;
+      _storedText.isEmpty && _originalPreview == null;
   void showOriginalPreview(String body) {
     if (needsOriginalPreview) _originalPreview = body;
   }
@@ -304,7 +305,7 @@ class StudyCard {
     widget: widget == null ? null : jsonDecode(jsonEncode(widget)) as Map<String,dynamic>,
     headerTitle: headerTitle,
     title: title,
-    text: _text,
+    text: _storedText,
     path: path,
     source: source,
     documentId: documentId,
@@ -345,7 +346,7 @@ class StudyCard {
     'h': frame.height,
     if (headerTitle.isNotEmpty) 'header_title': headerTitle,
     'title': title,
-    'text': linkedNote ? '' : _text,
+    'text': linkedNote ? '' : _storedText,
     'path': path,
     'source': source,
     'document_id': documentId,
