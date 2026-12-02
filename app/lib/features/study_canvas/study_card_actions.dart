@@ -3,7 +3,7 @@ part of 'study_canvas.dart';
 extension _StudyCardActions on StudyCanvasState {
   List<Widget> _cardSelectionActions(StudyCard card) {
     final d = document!;
-    final busy = _selectionBusy || _importing;
+    final busy = _selected.busy || _importing;
     final destination = !busy && d.editable(d.activeLayer);
     final editable = !busy && d.canTransformCard(card);
     final removable =
@@ -108,7 +108,7 @@ extension _StudyCardActions on StudyCanvasState {
         ..rect = _placeNear(card.visualBounds, copy.rect.size);
       d.checkpoint();
       d.cards.add(copy);
-      _selection
+      _selected.cardIds
         ..clear()
         ..add(copy.id);
       d.changed();

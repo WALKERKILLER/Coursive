@@ -10,7 +10,7 @@ extension _StudySelectionTools on StudyCanvasState {
   };
 
   Future<void> _editSelectionFilters() async {
-    final chosen = Set.of(_selectionKinds);
+    final chosen = Set.of(_selected.kinds);
     final applied = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
@@ -44,13 +44,13 @@ extension _StudySelectionTools on StudyCanvasState {
     );
     if (!mounted || applied != true) return;
     _update(() {
-      _selectionKinds
+      _selected.kinds
         ..clear()
         ..addAll(chosen);
-      _selection.clear();
-      _detail.clear();
-      _selectionReady = false;
-      _selectionBounds = _regionSelection = null;
+      _selected.cardIds.clear();
+      _selected.detail.clear();
+      _selected.ready = false;
+      _selected.bounds = _selected.region = null;
       _cursor.value++;
     });
     final prefs = await SharedPreferences.getInstance();
@@ -61,9 +61,9 @@ extension _StudySelectionTools on StudyCanvasState {
   }
 
   bool get _canDuplicateSelection =>
-      _detail.strokeIds.isNotEmpty ||
+      _selected.detail.strokeIds.isNotEmpty ||
       document!.cards.any(
-        (c) => _selection.contains(c.id) && c.duplicable,
+        (c) => _selected.cardIds.contains(c.id) && c.duplicable,
       );
 
   Future<void> _setSelectionWidth() async {
@@ -80,30 +80,30 @@ extension _StudySelectionTools on StudyCanvasState {
         ],
       ),
     );
-    if (!mounted || w == null || _selectionBounds == null) return;
-    final r = _selectionBounds!;
+    if (!mounted || w == null || _selected.bounds == null) return;
+    final r = _selected.bounds!;
     document!.checkpoint();
     _transformSelection(r, r, width: w);
   }
 
   /// Editing actions for a selection, behind the bar's 「…」.
   Widget _selectionActions({StudyCard? directCard}) {
-    final content = _selection.isNotEmpty || _detail.strokeIds.isNotEmpty;
-    final ink = _detail.strokeIds.isNotEmpty;
+    final content = _selected.cardIds.isNotEmpty || _selected.detail.strokeIds.isNotEmpty;
+    final ink = _selected.detail.strokeIds.isNotEmpty;
     return PopupMenuButton<String>(
       key: ValueKey(directCard == null ? 'study-selection-actions' : 'study-card-selection-more'),
       tooltip: l10n.studySelectionMore,
       style: _actionBarButtonStyle(context),
-      enabled: !_selectionBusy,
+      enabled: !_selected.busy,
       icon: Icon(
-        _selectionBusy ? Icons.hourglass_top : Icons.more_horiz,
+        _selected.busy ? Icons.hourglass_top : Icons.more_horiz,
         size: 17,
       ),
       itemBuilder: (_) => [
         if (directCard == null) ...[
           if (ink)
             PopupMenuItem(value: 'excerpt', child: Text(l10n.studyExcerpt)),
-          if (content && _linkStart == null)
+          if (content && _edges.linkStart == null)
             PopupMenuItem(value: 'relate', child: Text(l10n.studyRelate)),
           if (ink) PopupMenuItem(value: 'width', child: Text(l10n.studySelectionWidth)),
           PopupMenuItem(
@@ -117,7 +117,7 @@ extension _StudySelectionTools on StudyCanvasState {
           PopupMenuItem(value: 'rotate', child: Text(l10n.studyRotateSelection)),
           PopupMenuItem(
             value: 'upright',
-            enabled: _selection.length == 1,
+            enabled: _selected.cardIds.length == 1,
             child: Text(l10n.studyRestoreUpright),
           ),
           PopupMenuItem(
@@ -125,7 +125,7 @@ extension _StudySelectionTools on StudyCanvasState {
             enabled: ink,
             child: Text(l10n.studyEditShape),
           ),
-          if (_linkStart != null)
+          if (_edges.linkStart != null)
             PopupMenuItem(
               value: 'cancel-link',
               child: Text(l10n.studyLinkCancel),
@@ -153,10 +153,10 @@ extension _StudySelectionTools on StudyCanvasState {
             _selectionJob(_rotateSelected);
           case 'upright':
             final d = document!;
-            final card = d.cards.where((c) => _selection.contains(c.id)).single;
+            final card = d.cards.where((c) => _selected.cardIds.contains(c.id)).single;
             final session = StudyTransformSession(
               d,
-              Set.of(_selection),
+              Set.of(_selected.cardIds),
               {},
               pivot: card.rect.center,
             );
@@ -174,8 +174,8 @@ extension _StudySelectionTools on StudyCanvasState {
             unawaited(_setSelectionWidth());
           case 'cancel-link':
             _update(() {
-              _linkStart = null;
-              _linkStartBounds = null;
+              _edges.linkStart = null;
+              _edges.linkStartBounds = null;
             });
           case 'filters':
             _editSelectionFilters();
@@ -189,14 +189,14 @@ extension _StudySelectionTools on StudyCanvasState {
   }
 
   Future<void> _selectionJob(Future<void> Function() work) async {
-    if (_selectionBusy || document == null) return;
-    _update(() => _selectionBusy = true);
+    if (_selected.busy || document == null) return;
+    _update(() => _selected.busy = true);
     try {
       await work();
     } catch (e) {
       if (mounted) _toast(l10n.studySelectionError('$e'));
     } finally {
-      if (mounted) _update(() => _selectionBusy = false);
+      if (mounted) _update(() => _selected.busy = false);
     }
   }
 
@@ -307,7 +307,7 @@ extension _StudySelectionTools on StudyCanvasState {
   }
 
   Future<void> _captureRegionCard() => _selectionJob(() async {
-    final d = document!, edit = d.edit, region = _regionSelection;
+    final d = document!, edit = d.edit, region = _selected.region;
     if (region == null) throw FormatException(l10n.studySelectionEmpty);
     final query = _selectedQuery();
     final bytes = await _regionImage(region);
@@ -333,10 +333,10 @@ extension _StudySelectionTools on StudyCanvasState {
     d.cards.add(card);
     d.changed();
     _update(() {
-      _captureLasso = false;
-      _selectionReady = false;
+      _selected.captureLasso = false;
+      _selected.ready = false;
       _palette.tool = StudyTool.select;
-      _selection
+      _selected.cardIds
         ..clear()
         ..add(card.id);
     });
@@ -347,21 +347,21 @@ extension _StudySelectionTools on StudyCanvasState {
   });
 
   Future<void> _linkSelection() async {
-    final d = document!, edit = d.edit, bounds = _regionSelection;
+    final d = document!, edit = d.edit, bounds = _selected.region;
     if (bounds == null) throw FormatException(l10n.studySelectionEmpty);
     final sources = await _selectionSources(_selectedQuery());
     _checkSelectionEdit(d, edit);
     if (sources.isEmpty) throw FormatException(l10n.studySelectionEmpty);
-    if (_linkStart == null) {
-      _linkStart = sources;
-      _linkStartBounds = bounds;
+    if (_edges.linkStart == null) {
+      _edges.linkStart = sources;
+      _edges.linkStartBounds = bounds;
       _toast(l10n.studyLinkPending);
       return;
     }
     bool exists(StudyAnchor a) => a.kind == 'ink'
         ? a.strokeIds.every((id) => d.strokes.any((s) => s.id == id))
         : d.cards.any((c) => c.id == a.objectId);
-    if (!_linkStart!.every(exists))
+    if (!_edges.linkStart!.every(exists))
       throw FormatException(l10n.studySelectionChanged);
     StudyCard endpoint(Rect at, List<StudyAnchor> targets) => StudyCard(
       id: studyId(),
@@ -372,16 +372,16 @@ extension _StudySelectionTools on StudyCanvasState {
       blocks: [StudyBlock(type: 'paragraph', text: l10n.studyLinkDescription)],
       sources: targets,
     );
-    final a = endpoint(_linkStartBounds!, sources),
-        b = endpoint(bounds, _linkStart!);
+    final a = endpoint(_edges.linkStartBounds!, sources),
+        b = endpoint(bounds, _edges.linkStart!);
     d.checkpoint();
     d.cards.addAll([a, b]);
     d.connections.add(
       StudyConnection(studyId(), a.id, b.id, l10n.studyLinkTitle),
     );
     d.changed();
-    _linkStart = null;
-    _linkStartBounds = null;
+    _edges.linkStart = null;
+    _edges.linkStartBounds = null;
     await flush();
   }
 
@@ -389,20 +389,20 @@ extension _StudySelectionTools on StudyCanvasState {
 
   Future<void> _rotateSelected() async {
     final d = document!;
-    if (!d.canRotateSelection(_selection, _detail.strokeIds))
+    if (!d.canRotateSelection(_selected.cardIds, _selected.detail.strokeIds))
       throw FormatException(l10n.studyRotateUnsupported);
     final bounds = _boundsOfSelection();
     if (bounds == null) return;
     d.rotateSelection(
-      Set.of(_selection),
-      Set.of(_detail.strokeIds),
+      Set.of(_selected.cardIds),
+      Set.of(_selected.detail.strokeIds),
       bounds.center,
     );
     _update(() {
-      _selectionPolygon = [];
-      _selectionBounds = _regionSelection = _boundsOfSelection();
-      _detail.region = _regionSelection;
-      _detail.objectId = null;
+      _selected.polygon = [];
+      _selected.bounds = _selected.region = _boundsOfSelection();
+      _selected.detail.region = _selected.region;
+      _selected.detail.objectId = null;
       _cursor.value++;
     });
     await flush();
@@ -411,7 +411,7 @@ extension _StudySelectionTools on StudyCanvasState {
   Future<void> _editSelectedShape() async {
     final d = document!, edit = d.edit;
     final ink = d.strokes
-        .where((s) => _detail.strokeIds.contains(s.id))
+        .where((s) => _selected.detail.strokeIds.contains(s.id))
         .toList();
     if (ink.isEmpty ||
         ink.map((s) => s.gesture).toSet().length != 1 ||
@@ -419,7 +419,7 @@ extension _StudySelectionTools on StudyCanvasState {
       throw FormatException(l10n.studyShapeUnavailable);
     if (d.strokes
         .where((s) => s.gesture == ink.first.gesture)
-        .any((s) => !d.editable(s.layer) || !_detail.strokeIds.contains(s.id)))
+        .any((s) => !d.editable(s.layer) || !_selected.detail.strokeIds.contains(s.id)))
       throw FormatException(l10n.studyShapeUnavailable);
     final points = <Offset>[];
     for (final s in ink) {
@@ -457,11 +457,11 @@ extension _StudySelectionTools on StudyCanvasState {
     d.strokes.addAll(chunks);
     d.changed();
     _update(() {
-      _detail.strokeIds
+      _selected.detail.strokeIds
         ..clear()
         ..addAll(chunks.map((s) => s.id));
-      _selectionPolygon = [];
-      _selectionBounds = _regionSelection = _boundsOfSelection();
+      _selected.polygon = [];
+      _selected.bounds = _selected.region = _boundsOfSelection();
       _cursor.value++;
     });
     await flush();
@@ -470,7 +470,7 @@ extension _StudySelectionTools on StudyCanvasState {
   Future<void> _recognizeSelectedInk() async {
     final d = document!, edit = d.edit;
     final ink = d.strokes
-        .where((s) => _detail.strokeIds.contains(s.id) && d.strokeVisible(s))
+        .where((s) => _selected.detail.strokeIds.contains(s.id) && d.strokeVisible(s))
         .toList();
     if (ink.isEmpty) throw FormatException(l10n.studySelectionEmpty);
     final query = <String, dynamic>{

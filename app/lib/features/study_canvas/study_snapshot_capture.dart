@@ -46,15 +46,15 @@ extension _StudySnapshotCapture on StudyCanvasState {
       if (!mounted) throw FormatException(l10n.studySelectionChanged);
     }
     final single = _singleFrameCard;
-    Rect? currentRegion() => single == null ? _regionSelection : _singleFrameCard?.visualBounds;
+    Rect? currentRegion() => single == null ? _selected.region : _singleFrameCard?.visualBounds;
     final d = document!, region = currentRegion();
     if (region == null) throw FormatException(l10n.studySelectionEmpty);
-    final polygon = List<Offset>.of(single?.corners ?? _selectionPolygon);
+    final polygon = List<Offset>.of(single?.corners ?? _selected.polygon);
     final zoom = d.zoom, camera = d.camera, edit = d.edit;
     final query = _selectedQuery();
     if (studySourceCount(query) > maxStudySources) throw FormatException(l10n.studySelectionSourceLimit);
     final selectedIds = (query['objects'] as List).toSet();
-    final selectedInk = Set.of(_detail.strokeIds);
+    final selectedInk = Set.of(_selected.detail.strokeIds);
     final cards = d.cards.where((card) => selectedIds.contains(card.id));
     void check() {
       if (!mounted ||
@@ -63,7 +63,7 @@ extension _StudySnapshotCapture on StudyCanvasState {
           d.zoom != zoom ||
           d.camera != camera ||
           currentRegion() != region ||
-          !setEquals(selectedInk, _detail.strokeIds) ||
+          !setEquals(selectedInk, _selected.detail.strokeIds) ||
           !setEquals(selectedIds, (_selectedQuery()['objects'] as List).toSet())) {
         throw FormatException(l10n.studySelectionChanged);
       }
@@ -137,7 +137,7 @@ extension _StudySnapshotCapture on StudyCanvasState {
     final drop = StudySelectionDrop();
     return Draggable<StudySelectionDrop>(
       data: drop,
-      maxSimultaneousDrags: _selectionBusy || _snapshotPreparing ? 0 : 1,
+      maxSimultaneousDrags: _selected.busy || _snapshotPreparing ? 0 : 1,
       onDragStarted: () {
         _update(() {
           _snapshotPreparing = true;
@@ -183,7 +183,7 @@ extension _StudySnapshotCapture on StudyCanvasState {
         key: const ValueKey('study-snapshot-attach'),
         tooltip: l10n.studySnapshotDrag,
         style: _canvasToolFeedback(context),
-        onPressed: _selectionBusy || _snapshotPreparing
+        onPressed: _selected.busy || _snapshotPreparing
             ? null
             : () => _selectionJob(() async {
                 _update(() => _snapshotPreparing = true);
@@ -217,12 +217,12 @@ extension _StudySnapshotCapture on StudyCanvasState {
         [num x, num y, num w, num h] => Rect.fromLTWH(x.toDouble(), y.toDouble(), w.toDouble(), h.toDouble()),
         _ => null,
       };
-      if (bounds == null || bounds != _selectionBounds || document?.revision != snapshot.query?['revision']) {
+      if (bounds == null || bounds != _selected.bounds || document?.revision != snapshot.query?['revision']) {
         throw FormatException(l10n.studySelectionChanged);
       }
       await _startAside(snapshot: snapshot, selectionBounds: bounds);
       if (mounted) _update(() {
-        _selectionReady = false;
+        _selected.ready = false;
         _palette.tool = StudyTool.select;
       });
     } catch (e) {

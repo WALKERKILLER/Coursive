@@ -316,23 +316,23 @@ extension _StudyEvidence on StudyCanvasState {
       camera: d.camera,
       zoom: d.zoom,
       archiveOpen: _archiveOpen,
-      selection: {..._selection},
+      selection: {..._selected.cardIds},
       thread: _archiveThread,
       scroll: switch (_messageScroll[_archiveThread]) {
         final c? when c.hasClients => c.offset,
         _ => null,
       },
-      region: switch (_regionSelection) {
-        final r? when _selectionReady => (
+      region: switch (_selected.region) {
+        final r? when _selected.ready => (
           region: r,
-          bounds: _selectionBounds,
-          polygon: List.of(_selectionPolygon),
+          bounds: _selected.bounds,
+          polygon: List.of(_selected.polygon),
           detail: StudySelection()
-            ..objectId = _detail.objectId
-            ..start = _detail.start
-            ..end = _detail.end
-            ..region = _detail.region
-            ..strokeIds.addAll(_detail.strokeIds),
+            ..objectId = _selected.detail.objectId
+            ..start = _selected.detail.start
+            ..end = _selected.detail.end
+            ..region = _selected.detail.region
+            ..strokeIds.addAll(_selected.detail.strokeIds),
         ),
         _ => null,
       },
@@ -385,9 +385,9 @@ extension _StudyEvidence on StudyCanvasState {
     _update(() {
       _archiveOpen = false;
       if (markdownPassage) _palette.tool = StudyTool.select;
-      _selection.clear();
-      _regionSelection = null;
-      _selectionReady = false;
+      _selected.cardIds.clear();
+      _selected.region = null;
+      _selected.ready = false;
     });
     _scene.value++;
     _flyToEvidence(view);
@@ -475,7 +475,7 @@ extension _StudyEvidence on StudyCanvasState {
     _evidenceFocus.value = null;
     _update(() {
       _archiveOpen = mark.archiveOpen;
-      _selection
+      _selected.cardIds
         ..clear()
         ..addAll(mark.selection.where((id) => d.cards.any((c) => c.id == id)));
       if (_threads.any((t) => t.id == mark.thread)) {
@@ -484,22 +484,22 @@ extension _StudyEvidence on StudyCanvasState {
       final r = mark.region;
       if (r != null) {
         final detail = r.detail;
-        _detail
+        _selected.detail
           ..objectId = d.cards.any((c) => c.id == detail.objectId)
               ? detail.objectId
               : null
           ..start = detail.start
           ..end = detail.end
           ..region = detail.region;
-        _detail.strokeIds
+        _selected.detail.strokeIds
           ..clear()
           ..addAll(
             detail.strokeIds.where((id) => d.strokes.any((s) => s.id == id)),
           );
-        _regionSelection = r.region;
-        _selectionBounds = r.bounds ?? r.region;
-        _selectionPolygon = r.polygon;
-        _selectionReady = true;
+        _selected.region = r.region;
+        _selected.bounds = r.bounds ?? r.region;
+        _selected.polygon = r.polygon;
+        _selected.ready = true;
       }
     });
     // The messages scroll back to the answer the citation was in.

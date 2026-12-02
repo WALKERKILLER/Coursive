@@ -167,7 +167,7 @@ extension _CanvasThreads on StudyCanvasState {
     }
     // With 「看图」 off no screenshot is taken at all; with it on the region
     // is one immutable attachment, exactly as shown.
-    snapshot ??= allowImages && captureRegion && _regionSelection != null
+    snapshot ??= allowImages && captureRegion && _selected.region != null
         ? await _prepareSelectionSnapshot()
         : null;
     if (snapshot?.query != null)
@@ -199,7 +199,7 @@ extension _CanvasThreads on StudyCanvasState {
       if (!mounted ||
           !identical(document, d) ||
           d.edit != edit ||
-          (selectionBounds != null && _selectionBounds != selectionBounds) ||
+          (selectionBounds != null && _selected.bounds != selectionBounds) ||
           (beside != null && !d.cards.contains(beside))) {
         throw FormatException(l10n.studySelectionChanged);
       }
@@ -512,7 +512,7 @@ extension _CanvasThreads on StudyCanvasState {
     }
     _reader.current = _reader.previous = _reader.aside = null;
     _update(() {
-      _selection
+      _selected.cardIds
         ..clear()
         ..add(card.id);
       _archiveOpen = false;

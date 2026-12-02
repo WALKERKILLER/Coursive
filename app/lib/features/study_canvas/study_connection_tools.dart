@@ -12,9 +12,6 @@ class _ConnectionPress {
 }
 
 extension _StudyConnectionTools on StudyCanvasState {
-  String? get _draggingConnectionId => _cardLinkTip.value == null
-      ? null
-      : _cardLinkDrag?.reconnect?.link.id;
 
   StudyCard? _editableConnectionCard(StudyDocument d, String id) => d.cards
       .where((c) => c.id == id && c.onCanvas && d.editable(c.layer))
@@ -30,7 +27,7 @@ extension _StudyConnectionTools on StudyCanvasState {
     final hit = _connectionAt(d, point);
     if (hit == null) return false;
     final link = hit.link;
-    _connectionPress = _ConnectionPress(
+    _edges.press = _ConnectionPress(
       e.pointer,
       e.position,
       link,
@@ -41,7 +38,7 @@ extension _StudyConnectionTools on StudyCanvasState {
     if (from != null && to != null) {
       final fixed = hit.fromEnd ? to : from;
       final edge = hit.fromEnd ? link.toEdge : link.fromEdge;
-      _cardLinkDrag = (
+      _edges.drag = (
         pointer: e.pointer,
         document: d,
         card: fixed,
@@ -54,23 +51,23 @@ extension _StudyConnectionTools on StudyCanvasState {
   }
 
   bool _moveConnectionPress(PointerMoveEvent e) {
-    final press = _connectionPress;
+    final press = _edges.press;
     if (press == null || press.pointer != e.pointer) return false;
-    _pointers[e.pointer] = e.localPosition;
+    _contacts.pointers[e.pointer] = e.localPosition;
     final started =
         !press.dragged && (e.position - press.down).distance >= press.slop;
     if (started) press.dragged = true;
-    if (press.dragged && _cardLinkDrag?.pointer == e.pointer) {
-      _cardLinkTip.value = e.localPosition;
+    if (press.dragged && _edges.drag?.pointer == e.pointer) {
+      _edges.tip.value = e.localPosition;
       if (started) _update(() {});
     }
     return true;
   }
 
   void _endConnectionPress(PointerEvent e) {
-    final press = _connectionPress;
+    final press = _edges.press;
     if (press == null || press.pointer != e.pointer) return;
-    _connectionPress = null;
+    _edges.press = null;
     if (press.dragged) {
       _endCardLink(e);
     } else {
@@ -78,19 +75,19 @@ extension _StudyConnectionTools on StudyCanvasState {
       if (e is PointerUpEvent &&
           (e.position - press.down).distance < press.slop &&
           document!.connections.contains(press.link)) {
-        _update(() => _editingConnectionId = press.link.id);
+        _update(() => _edges.editing = press.link.id);
       }
     }
   }
 
   void _dismissConnection() => _update(() {
-    _editingConnectionId = null;
-    _edgePanel = null;
+    _edges.editing = null;
+    _edges.panel = null;
   });
 
   Widget _connectionControls(StudyDocument d) {
     final link = d.connections
-        .where((c) => c.id == _editingConnectionId)
+        .where((c) => c.id == _edges.editing)
         .firstOrNull;
     if (link == null) return const SizedBox.shrink();
     final cards = {
@@ -156,12 +153,12 @@ extension _StudyConnectionTools on StudyCanvasState {
               return;
             d.checkpoint();
             action();
-            _update(() => _edgePanel = null);
+            _update(() => _edges.panel = null);
             d.changed();
           }
 
           void panel(_EdgePanel next) =>
-              _update(() => _edgePanel = _edgePanel == next ? null : next);
+              _update(() => _edges.panel = _edges.panel == next ? null : next);
           final chrome = StudyChrome.of(context);
           Widget surface(Widget child) => Material(
             color: chrome.paper,
@@ -242,7 +239,7 @@ extension _StudyConnectionTools on StudyCanvasState {
                             l10n.commonColor,
                             Icons.palette_outlined,
                             () => panel(_EdgePanel.color),
-                            active: _edgePanel == _EdgePanel.color,
+                            active: _edges.panel == _EdgePanel.color,
                           ),
                         button(l10n.studyConnectionReader, Icons.open_in_full_rounded,
                           () => _readConnection(d, link)),
@@ -260,21 +257,21 @@ extension _StudyConnectionTools on StudyCanvasState {
                                 ? Icons.remove
                                 : Icons.arrow_forward,
                             () => panel(_EdgePanel.direction),
-                            active: _edgePanel == _EdgePanel.direction,
+                            active: _edges.panel == _EdgePanel.direction,
                           ),
                         if (editable)
                           button(
                             l10n.studyConnectionLabel,
                             Icons.edit_outlined,
                             () => panel(_EdgePanel.label),
-                            active: _edgePanel == _EdgePanel.label,
+                            active: _edges.panel == _EdgePanel.label,
                           ),
                       ],
                     ),
                   ),
                 ),
               ),
-              if (_edgePanel == _EdgePanel.color && editable)
+              if (_edges.panel == _EdgePanel.color && editable)
                 at(
                   inside(bar + const Offset(0, 39), 200, 32),
                   surface(
@@ -318,7 +315,7 @@ extension _StudyConnectionTools on StudyCanvasState {
                     ),
                   ),
                 ),
-              if (_edgePanel == _EdgePanel.direction && editable)
+              if (_edges.panel == _EdgePanel.direction && editable)
                 at(
                   inside(bar + const Offset(75, 39), 96, 108),
                   surface(
@@ -352,7 +349,7 @@ extension _StudyConnectionTools on StudyCanvasState {
                     ),
                   ),
                 ),
-              if (_edgePanel == _EdgePanel.label && editable)
+              if (_edges.panel == _EdgePanel.label && editable)
                 at(
                   inside(
                     Offset(

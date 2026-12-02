@@ -35,11 +35,11 @@ extension _PassageLayout on StudyCanvasState {
     },
     onSelectionChanged: (selection, cause) {
       if (!selection.isCollapsed) {
-        _selection
+        _selected.cardIds
           ..clear()
           ..add(c.id);
-        _detail.clear();
-        _detail
+        _selected.detail.clear();
+        _selected.detail
           ..objectId = c.id
           ..start = selection.start
           ..end = selection.end;
@@ -91,7 +91,7 @@ extension _PassageLayout on StudyCanvasState {
         card.expandedH > 0 ||
         _reader.aside == card.id ||
         _snapshotting ||
-        _transformSession != null) {
+        _grip.session != null) {
       return;
     }
     final height = (_passageHeaderHeight + bodyHeight)
@@ -101,7 +101,7 @@ extension _PassageLayout on StudyCanvasState {
     if ((size.height - height).abs() <= .5) return;
     _update(() {
       card.displayPassage(Size(size.width, height), folded: false);
-      if (_selection.contains(card.id)) _selectionBounds = _boundsOfSelection();
+      if (_selected.cardIds.contains(card.id)) _selected.bounds = _boundsOfSelection();
     });
     _scene.value++;
   }

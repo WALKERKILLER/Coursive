@@ -4,7 +4,7 @@ extension _StudyShapeInteraction on StudyCanvasState {
 
   void _watchShape(PointerEvent event) {
     if (!_palette.presets[_palette.presetIndex].shapeAssist ||
-        _cardHoldTimer != null ||
+        _contacts.cardHoldTimer != null ||
         _eraser.pressureTimer != null ||
         _stroke.shape != null ||
         !_palette.isInk) {
@@ -28,7 +28,7 @@ extension _StudyShapeInteraction on StudyCanvasState {
       final shape = recognizeStudyShape([
         for (final p in _stroke.points) p.p,
       ], zoom: document!.zoom);
-      final local = _pointers[pointer];
+      final local = _contacts.pointers[pointer];
       if (shape == null || local == null) return;
       _stroke.clearPrediction();
       _stroke.shape = shape;

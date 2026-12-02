@@ -98,7 +98,7 @@ extension _StudyPenPalette on StudyCanvasState {
             anchor: _penItemKeys.putIfAbsent(i, GlobalKey.new),
             selected: i == _palette.presetIndex && _palette.isInk,
             pick: () {
-              if (i == _palette.presetIndex && _palette.isInk && !_wholeCardSelected)
+              if (i == _palette.presetIndex && _palette.isInk && !_selected.wholeCardSelected)
                 _penSettings();
               else
                 _pickPen(i);
@@ -138,20 +138,20 @@ extension _StudyPenPalette on StudyCanvasState {
             '自由套索',
             Icons.gesture,
             () => _update(() {
-              _lassoRectangle = false;
-              _captureLasso = false;
+              _selected.lassoRectangle = false;
+              _selected.captureLasso = false;
             }),
-            selected: !_lassoRectangle && !_captureLasso,
+            selected: !_selected.lassoRectangle && !_selected.captureLasso,
             compact: true,
           ),
           _action(
             '矩形框选',
             Icons.crop_free,
             () => _update(() {
-              _lassoRectangle = true;
-              _captureLasso = false;
+              _selected.lassoRectangle = true;
+              _selected.captureLasso = false;
             }),
-            selected: _lassoRectangle && !_captureLasso,
+            selected: _selected.lassoRectangle && !_selected.captureLasso,
             compact: true,
           ),
           if (!widget.standalone)
@@ -159,10 +159,10 @@ extension _StudyPenPalette on StudyCanvasState {
               l10n.studyCaptureLasso,
               Icons.screenshot,
               () => _update(() {
-                _lassoRectangle = true;
-                _captureLasso = true;
+                _selected.lassoRectangle = true;
+                _selected.captureLasso = true;
               }),
-              selected: _captureLasso,
+              selected: _selected.captureLasso,
               compact: true,
             ),
           _action(

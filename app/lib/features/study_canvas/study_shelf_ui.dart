@@ -138,7 +138,7 @@ extension _StudyShelf on StudyCanvasState {
     d.cards.add(card);
     d.changed();
     _update(
-      () => _selection
+      () => _selected.cardIds
         ..clear()
         ..add(card!.id),
     );

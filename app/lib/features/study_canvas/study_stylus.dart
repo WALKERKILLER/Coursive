@@ -1,7 +1,6 @@
 part of 'study_canvas.dart';
 
 extension _StudyStylus on StudyCanvasState {
-  bool get _touchBlocked => _stylusPointers.isNotEmpty;
 
   void _trackStylusPresence(PointerEvent e) {
     if (e.kind != PointerDeviceKind.stylus &&
@@ -9,23 +8,20 @@ extension _StudyStylus on StudyCanvasState {
       return;
     if (e is PointerHoverEvent) return;
     if (e is PointerUpEvent || e is PointerCancelEvent) {
-      _stylusPointers.remove(e.pointer);
+      _contacts.stylusPointers.remove(e.pointer);
       return;
     }
     if (e is! PointerDownEvent) return;
-    _stylusPointers.add(e.pointer);
+    _contacts.stylusPointers.add(e.pointer);
     _finishTransform();
-    _blockedTouches.addAll(_touchPointers);
-    for (final pointer in _touchPointers) _pointers.remove(pointer);
-    _touchPointers.clear();
-    _readingContacts.clear();
-    if (_pdfPinching) _update(() => _pdfPinching = false);
-    _cancelCardHold();
-    _panCamera = null;
-    _pinchDistance = _pinchZoom = null;
-    _pinchWorld = null;
-    _dragCard = null;
-    _start = _last = null;
+    _contacts.claimStylus();
+    if (_contacts.pdfPinching) _update(() => _contacts.pdfPinching = false);
+    _contacts.cancelCardHold();
+    _contacts.panCamera = null;
+    _contacts.pinchDistance = _contacts.pinchZoom = null;
+    _contacts.pinchWorld = null;
+    _grip.draggedCard = null;
+    _contacts.start = _contacts.last = null;
   }
 
   Future<void> _startStylus() async {
@@ -68,7 +64,7 @@ extension _StudyStylus on StudyCanvasState {
       return;
     if (value['type'] == 'toggleEraser') {
       // A button pressed while drawing must not change a stroke's tool halfway.
-      if (!_palette.penButtons || _pointers.isNotEmpty || document == null) return;
+      if (!_palette.penButtons || _contacts.pointers.isNotEmpty || document == null) return;
       if (_palette.tool == StudyTool.eraser) {
         _pickPen(_palette.presetIndex);
       } else {

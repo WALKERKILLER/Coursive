@@ -5,9 +5,9 @@ extension _StudyGroupFrame on StudyCanvasState {
     final d = document!;
     final layers = <String>{
       for (final card in d.cards)
-        if (_selection.contains(card.id)) card.layer,
+        if (_selected.cardIds.contains(card.id)) card.layer,
       for (final stroke in d.strokes)
-        if (_detail.strokeIds.contains(stroke.id)) stroke.layer,
+        if (_selected.detail.strokeIds.contains(stroke.id)) stroke.layer,
     };
     if (layers.length > 1) {
       _toast(l10n.studyGroupLayers);
@@ -44,7 +44,7 @@ extension _StudyGroupFrame on StudyCanvasState {
     _clearSelection();
     _update(() {
       _palette.tool = StudyTool.select;
-      _selection.add(frame.id);
+      _selected.cardIds.add(frame.id);
     });
   }
 
@@ -114,7 +114,7 @@ extension _StudyGroupFrame on StudyCanvasState {
               ? null
               : () {
                   _clearSelection();
-                  _selection.add(frame.id);
+                  _selected.cardIds.add(frame.id);
                   _duplicateSelection();
                 },
         ),

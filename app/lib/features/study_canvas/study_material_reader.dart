@@ -267,7 +267,7 @@ extension _StudyMaterialReader on StudyCanvasState {
     'text' when c.readerCard => SingleChildScrollView(
       key: PageStorageKey('study-reader/${c.id}'),
       primary: false,
-      physics: _pdfPinching ? const NeverScrollableScrollPhysics() : null,
+      physics: _contacts.pdfPinching ? const NeverScrollableScrollPhysics() : null,
       padding: const EdgeInsets.all(18),
       child: _markdownPassage(c, c.text),
     ),
@@ -646,7 +646,7 @@ extension _StudyMaterialReader on StudyCanvasState {
     key: ValueKey('study-image-reader/${card.id}'),
     image: NetworkImage(widget.api.fileUrl(card.path)),
     document: document!, card: card,
-    border: _selection.contains(card.id) ? 2 : 1,
+    border: _selected.cardIds.contains(card.id) ? 2 : 1,
     color: _palette.color, width: _palette.penWidth, brush: _palette.brush, pressure: _pressure,
     onLimit: () => _toast(l10n.studyInkLimit),
   );

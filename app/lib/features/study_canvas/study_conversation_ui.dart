@@ -2,7 +2,7 @@ part of 'study_canvas.dart';
 
 extension _StudyModules on StudyCanvasState {
   Map<String, dynamic> _selectedQuery() {
-    final ids = {..._selection, if (_detail.objectId != null) _detail.objectId!}
+    final ids = {..._selected.cardIds, if (_selected.detail.objectId != null) _selected.detail.objectId!}
         .where(
           (id) => document!.cards.any(
             (c) =>
@@ -15,11 +15,11 @@ extension _StudyModules on StudyCanvasState {
     return {
       'revision': document!.revision,
       'objects': ids,
-      'selection': _detail.objectId != null || _detail.strokeIds.isNotEmpty
-          ? _detail.json() : <String, dynamic>{},
+      'selection': _selected.detail.objectId != null || _selected.detail.strokeIds.isNotEmpty
+          ? _selected.detail.json() : <String, dynamic>{},
       'selections': {
-        if (_detail.objectId?.isNotEmpty == true && _detail.strokeIds.isEmpty)
-          _detail.objectId!: _detail.json(),
+        if (_selected.detail.objectId?.isNotEmpty == true && _selected.detail.strokeIds.isEmpty)
+          _selected.detail.objectId!: _selected.detail.json(),
       },
       'object_pages': {
         for (final card in document!.cards)
@@ -36,12 +36,12 @@ extension _StudyModules on StudyCanvasState {
   }
 
   Future<void> _askAboutCard(StudyCard source) => _selectionJob(() async {
-    _selection
+    _selected.cardIds
       ..clear()
       ..add(source.id);
-    _detail.clear();
-    _regionSelection = null;
-    _selectionPolygon = [];
+    _selected.detail.clear();
+    _selected.region = null;
+    _selected.polygon = [];
     await _startAside(beside: source, sourceQuery: _selectedQuery());
   });
 
@@ -596,10 +596,10 @@ class _ConversationBodyState extends State<_ConversationBody> {
   /// that selection; otherwise crops are rebuilt or reported at send.
   Future<void> captureBound() async {
     final bound = query['selection'];
-    if (owner._regionSelection == null ||
+    if (owner._selected.region == null ||
         bound is! Map ||
         bound.isEmpty ||
-        jsonEncode(bound) != jsonEncode(owner._detail.json())) {
+        jsonEncode(bound) != jsonEncode(owner._selected.detail.json())) {
       return;
     }
     try {
@@ -1085,11 +1085,11 @@ class _ConversationBodyState extends State<_ConversationBody> {
       },
       onDrop: (id) {
         if (!ready || !owner.document!.cards.any((c) => c.id == id)) return;
-        owner._selection
+        owner._selected.cardIds
           ..clear()
           ..add(id);
-        owner._detail.clear();
-        owner._regionSelection = null;
+        owner._selected.detail.clear();
+        owner._selected.region = null;
         bind(owner._selectedQuery(), []);
       },
     );

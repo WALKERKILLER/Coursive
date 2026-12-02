@@ -7,7 +7,7 @@ extension _CanvasMemories on StudyCanvasState {
       _toast(l10n.canvasNoMatches);
       return;
     }
-    _selection
+    _selected.cardIds
       ..clear()
       ..add(id);
     _revealCard(card);

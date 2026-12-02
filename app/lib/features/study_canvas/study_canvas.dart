@@ -50,6 +50,9 @@ import '../practice/quiz.dart';
 import 'study_pen_settings.dart';
 import 'study_stroke_input.dart';
 import 'study_eraser_gesture.dart';
+import 'study_canvas_selection.dart';
+import 'study_canvas_contacts.dart';
+import 'study_transform_gesture.dart';
 import 'study_document.dart';
 import 'study_query.dart';
 import 'study_visual.dart';
@@ -83,6 +86,7 @@ export '../../widgets/coursive_markdown.dart' show studyEvidenceMarkdown;
 
 export 'study_pen_settings.dart' show StudyTool;
 
+part 'study_connection_gesture.dart';
 part 'study_import.dart';
 part 'study_agent_ui.dart';
 part 'study_draft_review.dart';
@@ -171,6 +175,10 @@ class StudyCanvasState extends State<StudyCanvas>
   final _palette = StudyPenPalette(_brushNames);
   final _stroke = StudyStrokeInput();
   final _eraser = StudyEraserGesture();
+  final _selected = CanvasSelectionController();
+  final _contacts = StudyCanvasContacts();
+  final _grip = StudyTransformGesture();
+  final _edges = _StudyConnectionGesture();
   StudyDocument? document;
   final _passageMarks = _MarkdownPassageMarks();
   Object? _loadError, _saveError;
@@ -190,7 +198,7 @@ class StudyCanvasState extends State<StudyCanvas>
   bool _dockSmall = false;
   final _penItemKeys = <int, GlobalKey>{};
   final _eraserKey = GlobalKey();
-  final _lasso = <Offset>[];
+
   final _camera = ValueNotifier(0), _cursor = ValueNotifier(0);
 
   /// Carries the view to a new place instead of cutting to it; see [_flyTo].
@@ -198,41 +206,13 @@ class StudyCanvasState extends State<StudyCanvas>
     ..addListener(() => _flyStep?.call());
   void Function()? _flyStep;
 
-  /// Where a finger rests on a card while the hold to move it runs.
-  final _holdCue = ValueNotifier<Offset?>(null);
   final _selectionMenuKey = GlobalKey();
   final _cardActionsKey = GlobalKey();
   final _visibility = StudyViewport();
-  Rect? _selectionBounds;
 
-  bool _selectionReady = false, _selectionDragging = false;
   bool _selectionToolbarDocked = false, _selectionMeasurePending = false;
   List<Rect> _selectionObstacles = [];
-  bool _groupTransform = false, _cropOnly = false;
-  bool get _groupSelected => _selectionReady && !_cropOnly && _selectionBounds != null &&
-      (_selection.length > 1 || _detail.strokeIds.isNotEmpty);
-  bool _insideGroup(Offset point) => _groupSelected && _selectionBounds!.contains(point) &&
-      (_groupTransform || _selectionPolygon.isEmpty ||
-          (Path()..addPolygon(_selectionPolygon, true)).contains(point));
-  StudySelectionHandle? _selectionHandle;
-  Rect? _selectionResizeStart;
-  List<Offset> _selectionResizePolygon = [];
-  bool _lassoRectangle = false, _captureLasso = false;
-  final _selectionKinds = StudySelectionKind.values.toSet();
-  bool _selectionBusy = false;
-  List<StudyAnchor>? _linkStart;
-  Rect? _linkStartBounds;
 
-  Timer? _cardHoldTimer;
-  Offset? _cardHoldOrigin;
-  Offset? _rotatePivot;
-  double _rotateLast = 0;
-  StudyTransformSession? _transformSession;
-  int? _transformPointer, _transformCorner;
-  Offset _transformStart = Offset.zero, _transformVector = Offset.zero;
-  double _rotationRaw = 0, _rotationBase = 0;
-  String? _rotationLabel;
-  StudyAngleSnap _angleSnap = StudyAngleSnap();
   late final _draftReview = StudyDraftController(
     api: widget.api,
     canvas: widget.host.id,
@@ -248,21 +228,7 @@ class StudyCanvasState extends State<StudyCanvas>
   int? _ghostPointer;
   PointerRoute? _ghostRoute;
   final _canvasTraces = CanvasReadingTraces();
-  ({
-    int pointer,
-    StudyDocument document,
-    StudyCard card,
-    StudyCardEdge edge,
-    Offset down,
-    ({StudyConnection link, bool fromEnd})? reconnect,
-  })? _cardLinkDrag;
-  _ConnectionPress? _connectionPress;
-  String? _editingConnectionId;
-  _EdgePanel? _edgePanel;
-  final _cardLinkTip = ValueNotifier<Offset?>(null);
-  final _readingContacts = <int>{}, _blockedTouches = <int>{};
-  final _videoSurfacePointers = <int>{};
-  final _videoControlPointers = <int>{};
+
   final _inputSurface = GlobalKey();
   StreamSubscription? _stylusEvents;
 
@@ -301,7 +267,6 @@ class StudyCanvasState extends State<StudyCanvas>
   bool _snapshotting = false, _snapshotPreparing = false;
   StudySelectionDrop? _snapshotDrag;
   final _snapshotFrames = <String, Uint8List>{};
-  List<Offset> _selectionPolygon = [];
 
   /// The screenshot previewed in the quick composer once 「看图」 is on.
   StudySnapshot? _quickSnapshot;
@@ -343,21 +308,14 @@ class StudyCanvasState extends State<StudyCanvas>
   StreamSubscription? _syncSubscription;
   bool _refreshing = false;
   final _scene = ValueNotifier(0);
-  final _selection = <String>{};
-  final _detail = StudySelection();
+
   final _capture = GlobalKey();
   final _dockKey = GlobalKey(), _zoomKey = GlobalKey();
   final _localVideoKeys = <String, GlobalKey<StudyCanvasVideoState>>{};
   final _localVideoTimes = <String, int>{};
-  Rect? _regionSelection, _sourceHighlight;
+  Rect? _sourceHighlight;
   void _update(VoidCallback action) => setState(action);
-  final _pointers = <int, Offset>{};
-  final _touchPointers = <int>{}, _stylusPointers = <int>{};
 
-  Offset? _start, _last;
-  Offset? _panCamera;
-  bool _pdfPinching = false;
-  bool _trackpadReading = false;
   bool _overReader(Offset local) {
     final point = _world(local);
     final card = document!.cardAt(point);
@@ -380,20 +338,15 @@ class StudyCanvasState extends State<StudyCanvas>
     }
   }
 
-  Rect? _marquee;
-  String? _dragCard;
   int _cardTextEpoch = 0;
-
-  double? _pinchDistance, _pinchZoom;
-  Offset? _pinchWorld;
 
   // Repainting the ink is sufficient between consecutive strokes on the same
   // surface. A selection, sidebar, history change or tool switch needs chrome.
   bool _sameInkSurface(String anchor) =>
-      !_selectionReady && !_wholeCardSelected && !_quickAsk && !_archiveOpen &&
+      !_selected.ready && !_selected.wholeCardSelected && !_quickAsk && !_archiveOpen &&
       _shelfTab == null &&
-      (anchor.isEmpty ? _selection.isEmpty :
-          _selection.length == 1 && _selection.contains(anchor) && _detail.objectId == anchor);
+      (anchor.isEmpty ? _selected.cardIds.isEmpty :
+          _selected.cardIds.length == 1 && _selected.cardIds.contains(anchor) && _selected.detail.objectId == anchor);
 
   Size _viewport = const Size(1000, 700);
 
@@ -469,7 +422,7 @@ class StudyCanvasState extends State<StudyCanvas>
     if (state == AppLifecycleState.resumed) unawaited(_refreshFromSync());
     if (state != AppLifecycleState.resumed) {
       _finishTransform(cancel: true);
-      _cancelCardHold();
+      _contacts.cancelCardHold();
       _stroke.cancelShapeHold();
       _stroke.clearPrediction();
     } else {
@@ -478,18 +431,15 @@ class StudyCanvasState extends State<StudyCanvas>
   }
 
   bool get _editingCanvas =>
-      _transformSession != null ||
+      _grip.session != null ||
       _importing ||
-      _selectionBusy ||
+      _selected.busy ||
       (document != null && _persistence.hasChanges(document!)) ||
       _stroke.drawingPointer != null ||
       _eraser.active ||
-      _dragCard != null ||
-      _rotatePivot != null ||
-      _pdfPinching;
-
-  bool get _wholeCardSelected =>
-      _selection.isNotEmpty && _detail.objectId == null;
+      _grip.draggedCard != null ||
+      _grip.rotatePivot != null ||
+      _contacts.pdfPinching;
 
   Future<bool> _load({Map? synced, bool useRemote = false}) async {
     try {
@@ -599,17 +549,17 @@ class StudyCanvasState extends State<StudyCanvas>
 
   void _changed() {
     if (_disposed) return;
-    if (_selectionReady) {
+    if (_selected.ready) {
       final strokes = document!.strokes.map((s) => s.id).toSet();
       final cards = document!.cards.map((c) => c.id).toSet();
-      _detail.strokeIds.removeWhere((id) => !strokes.contains(id));
-      _selection.removeWhere((id) => !cards.contains(id));
-      _selectionBounds = _regionSelection ?? _boundsOfSelection();
-      if (_selectionBounds == null && _detail.objectId == null)
-        _selectionReady = false;
+      _selected.detail.strokeIds.removeWhere((id) => !strokes.contains(id));
+      _selected.cardIds.removeWhere((id) => !cards.contains(id));
+      _selected.bounds = _selected.region ?? _boundsOfSelection();
+      if (_selected.bounds == null && _selected.detail.objectId == null)
+        _selected.ready = false;
     }
     _persistence.scheduleSave(
-      busy: () => _stroke.drawingPointer != null || _eraser.active || _dragCard != null,
+      busy: () => _stroke.drawingPointer != null || _eraser.active || _grip.draggedCard != null,
       flush: flush,
     );
     _scene.value++;
@@ -674,10 +624,10 @@ class StudyCanvasState extends State<StudyCanvas>
 
   // Content operations depend on the document save. Exit also checks the device view.
   Future<bool> flush() async {
-    if (_transformSession != null) return false;
+    if (_grip.session != null) return false;
     if (!_deviceView.isSaved) {
       await _flushViewport();
-      if (_transformSession != null) return false;
+      if (_grip.session != null) return false;
     }
     _persistence.cancelScheduledSave();
     for (final key in _pdfBodies.values.toList()) {
@@ -758,7 +708,7 @@ class StudyCanvasState extends State<StudyCanvas>
       _closeMaterialReader();
       return true;
     }
-    if (e.logicalKey == LogicalKeyboardKey.escape && _editingConnectionId != null) {
+    if (e.logicalKey == LogicalKeyboardKey.escape && _edges.editing != null) {
       _dismissConnection();
       return true;
     }
@@ -772,8 +722,8 @@ class StudyCanvasState extends State<StudyCanvas>
     final keys = HardwareKeyboard.instance;
     // Esc steps back one level: composer, selection, then a followed citation.
     if (k == LogicalKeyboardKey.escape) {
-      if (_cardLinkDrag != null) {
-        _connectionPress = null;
+      if (_edges.drag != null) {
+        _edges.press = null;
         _clearCardLink();
         return true;
       }
@@ -781,7 +731,7 @@ class StudyCanvasState extends State<StudyCanvas>
         _update(() => _quickAsk = false);
         return true;
       }
-      if (_selectionReady || _selection.isNotEmpty) {
+      if (_selected.ready || _selected.cardIds.isNotEmpty) {
         _clearSelection();
         return true;
       }
@@ -794,7 +744,7 @@ class StudyCanvasState extends State<StudyCanvas>
     if ((k == LogicalKeyboardKey.enter ||
             k == LogicalKeyboardKey.numpadEnter) &&
         _palette.tool == StudyTool.region &&
-        _selectionReady &&
+        _selected.ready &&
         !_quickAsk) {
       unawaited(_ask());
       return true;
@@ -820,7 +770,6 @@ class StudyCanvasState extends State<StudyCanvas>
 
   @override
   void dispose() {
-    _cancelCardHold();
     unawaited(_titlebar(false));
     if (Platform.isMacOS || Platform.isWindows || Platform.isLinux) {
       FocusManager.instance.removeEarlyKeyEventHandler(_onFilePaste);
@@ -838,14 +787,14 @@ class StudyCanvasState extends State<StudyCanvas>
     _eraser.cancelPressureHold();
     unawaited(_stylusEvents?.cancel());
     _fly.dispose();
-    _holdCue.dispose();
+    _contacts.dispose();
     _camera.dispose();
     _cursor.dispose();
     _quickInput.dispose();
     _evidenceFocus.dispose();
     _evidenceSweep.dispose();
     _evidenceLanding.dispose();
-    _cardLinkTip.dispose();
+    _edges.tip.dispose();
     _dropHint.dispose();
     unawaited(_papers.close());
     document?.removeListener(_changed);
@@ -917,8 +866,8 @@ class StudyCanvasState extends State<StudyCanvas>
   bool _selectsPdf(String id) =>
       _palette.tool == StudyTool.region ||
       (_palette.tool == StudyTool.select &&
-          _selection.contains(id) &&
-          _detail.objectId == null);
+          _selected.cardIds.contains(id) &&
+          _selected.detail.objectId == null);
 
   bool _overControls(
     Offset global, {
@@ -947,13 +896,6 @@ class StudyCanvasState extends State<StudyCanvas>
         return true;
     }
     return false;
-  }
-
-  void _cancelCardHold() {
-    _cardHoldTimer?.cancel();
-    _cardHoldTimer = null;
-    _cardHoldOrigin = null;
-    _holdCue.value = null;
   }
 
   /// Moves the view to [camera] at [zoom] along one eased path. The point
@@ -986,17 +928,17 @@ class StudyCanvasState extends State<StudyCanvas>
 
   void _down(PointerDownEvent e) {
     final d = document!;
-    if (_editingConnectionId != null) _dismissConnection();
-    final linkDrag = _cardLinkDrag;
+    if (_edges.editing != null) _dismissConnection();
+    final linkDrag = _edges.drag;
     if (linkDrag != null &&
         (linkDrag.reconnect == null ||
             e.kind != PointerDeviceKind.touch ||
-            !_touchPointers.contains(linkDrag.pointer))) {
+            !_contacts.touchPointers.contains(linkDrag.pointer))) {
       return;
     }
     // Controls remain usable by the other hand during pen contact.
     if (_overControls(e.position, includePdf: false) ||
-        _videoControlPointers.contains(e.pointer))
+        _contacts.videoControlPointers.contains(e.pointer))
       return;
     final point = _world(e.localPosition);
     final card = d.cardAt(point);
@@ -1010,35 +952,35 @@ class StudyCanvasState extends State<StudyCanvas>
       return;
     _trackStylusPresence(e);
     if (e.kind == PointerDeviceKind.touch &&
-        (_touchBlocked || _blockedTouches.contains(e.pointer))) {
-      _blockedTouches.add(e.pointer);
+        (_contacts.touchBlocked || _contacts.blockedTouches.contains(e.pointer))) {
+      _contacts.blockedTouches.add(e.pointer);
       return;
     }
-    _cancelCardHold();
+    _contacts.cancelCardHold();
     _stroke.recordStylusSample(e);
     _fly.stop();
     if (_stroke.drawingPointer != null && _stroke.drawingPointer != e.pointer) return;
     final stylus =
         e.kind == PointerDeviceKind.stylus ||
         e.kind == PointerDeviceKind.invertedStylus;
-    _pointers[e.pointer] = e.localPosition;
-    if (e.kind == PointerDeviceKind.touch) _touchPointers.add(e.pointer);
-    if (_touchPointers.length == 2 && _stroke.drawingPointer == null) {
-      _connectionPress = null;
+    _contacts.pointers[e.pointer] = e.localPosition;
+    if (e.kind == PointerDeviceKind.touch) _contacts.touchPointers.add(e.pointer);
+    if (_contacts.touchPointers.length == 2 && _stroke.drawingPointer == null) {
+      _edges.press = null;
       if (linkDrag != null) _clearCardLink();
       _finishTransform();
-      _marquee = null;
-      _lasso.clear();
-      _selectionDragging = false;
-      final touches = _touchPointers.map((id) => _pointers[id]!).toList();
-      _pinchDistance = (touches.first - touches.last).distance;
-      _pinchZoom = d.zoom;
-      _pinchWorld = _world((touches.first + touches.last) / 2);
-      _panCamera = null;
-      setState(() => _pdfPinching = true);
+      _selected.marquee = null;
+      _selected.lasso.clear();
+      _selected.dragging = false;
+      final touches = _contacts.touchPointers.map((id) => _contacts.pointers[id]!).toList();
+      _contacts.pinchDistance = (touches.first - touches.last).distance;
+      _contacts.pinchZoom = d.zoom;
+      _contacts.pinchWorld = _world((touches.first + touches.last) / 2);
+      _contacts.panCamera = null;
+      setState(() => _contacts.pdfPinching = true);
       return;
     }
-    if (_pointers.length > 1) return;
+    if (_contacts.pointers.length > 1) return;
     final local = card == null
         ? Offset.zero
         : StudyCardTransform(card).toLocal(point);
@@ -1072,76 +1014,76 @@ class StudyCanvasState extends State<StudyCanvas>
       inkTool: _palette.isInk || _palette.tool == StudyTool.eraser,
       lasso: _palette.tool == StudyTool.region,
       selectionHandle:
-          _insideGroup(point) || (_cropOnly && _selectionReady &&
-          _selectionBounds != null &&
-          studySelectionHandleAt(_selectionBounds!, point, 16 / d.zoom) != null),
+          _selected.insideGroup(point) || (_selected.cropOnly && _selected.ready &&
+          _selected.bounds != null &&
+          studySelectionHandleAt(_selected.bounds!, point, 16 / d.zoom) != null),
       pan: pan,
     );
-    _start = _last = point;
+    _contacts.start = _contacts.last = point;
     if (owner == StudyContactOwner.card ||
         (owner == StudyContactOwner.selection && !_quickAsk &&
             card != null && card == _singleFrameCard)) {
       if (card == null || !d.editable(card.layer)) return;
-      if (!_selection.contains(card.id))
-        _selection
+      if (!_selected.cardIds.contains(card.id))
+        _selected.cardIds
           ..clear()
           ..add(card.id);
-      _detail.clear();
-      _selectionReady = false;
-      _regionSelection = null;
-      _selectionPolygon = [];
-      _selectionBounds = null;
+      _selected.detail.clear();
+      _selected.ready = false;
+      _selected.region = null;
+      _selected.polygon = [];
+      _selected.bounds = null;
       if (!d.canTransformCard(card)) {
         setState(() {});
         return;
       }
-      _dragCard = card.id;
-      _transformSession = StudyTransformSession(
+      _grip.draggedCard = card.id;
+      _grip.session = StudyTransformSession(
         d,
-        Set.of(_selection),
+        Set.of(_selected.cardIds),
         {},
         pivot: card.rect.center,
       );
-      _transformStart = point;
+      _grip.start = point;
       _persistence.cancelScheduledSave();
       setState(() {});
       return;
     }
     if (owner == StudyContactOwner.paper ||
         owner == StudyContactOwner.reading) {
-      _readingContacts.add(e.pointer);
-      _start = _last = null;
+      _contacts.readingContacts.add(e.pointer);
+      _contacts.start = _contacts.last = null;
       return;
     }
     if (owner == StudyContactOwner.selection) {
-      final selected = _selectionReady && _selectionBounds != null;
-      final handle = selected && _cropOnly
-          ? studySelectionHandleAt(_selectionBounds!, point, 16 / d.zoom)
+      final selected = _selected.ready && _selected.bounds != null;
+      final handle = selected && _selected.cropOnly
+          ? studySelectionHandleAt(_selected.bounds!, point, 16 / d.zoom)
           : null;
       if (handle != null) {
-        _selectionHandle = handle;
-        _selectionResizeStart = _selectionBounds;
-        _selectionResizePolygon = List.of(_selectionPolygon);
-        _selectionDragging = true;
-      } else if (_insideGroup(point)) {
-        _transformSession = StudyTransformSession(
+        _selected.handle = handle;
+        _selected.resizeStart = _selected.bounds;
+        _selected.resizePolygon = List.of(_selected.polygon);
+        _selected.dragging = true;
+      } else if (_selected.insideGroup(point)) {
+        _grip.session = StudyTransformSession(
           d,
-          Set.of(_selection),
-          Set.of(_detail.strokeIds),
-          pivot: _selectionBounds!.center,
+          Set.of(_selected.cardIds),
+          Set.of(_selected.detail.strokeIds),
+          pivot: _selected.bounds!.center,
         );
-        _transformStart = point;
-        _selectionDragging = true;
+        _grip.start = point;
+        _selected.dragging = true;
       } else {
-        _selectionReady = false;
-        _selectionBounds = null;
-        _detail.clear();
-        _selection.clear();
-        _regionSelection = null;
-        _lasso
+        _selected.ready = false;
+        _selected.bounds = null;
+        _selected.detail.clear();
+        _selected.cardIds.clear();
+        _selected.region = null;
+        _selected.lasso
           ..clear()
           ..add(point);
-        _marquee = Rect.fromPoints(point, point);
+        _selected.marquee = Rect.fromPoints(point, point);
       }
       _scene.value++;
       setState(() {});
@@ -1185,22 +1127,22 @@ class StudyCanvasState extends State<StudyCanvas>
       return;
     }
     if (e.kind == PointerDeviceKind.mouse && card != null && !pan) {
-      _selection
+      _selected.cardIds
         ..clear()
         ..add(card.id);
-      _detail.clear();
-      _regionSelection = null;
+      _selected.detail.clear();
+      _selected.region = null;
       setState(() {});
       return;
     }
     if (card == null && !pan) {
-      _selection.clear();
-      _detail.clear();
-      _selectionReady = false;
-      _selectionBounds = null;
+      _selected.cardIds.clear();
+      _selected.detail.clear();
+      _selected.ready = false;
+      _selected.bounds = null;
     }
-    _panCamera = d.camera;
-    _start = e.localPosition;
+    _contacts.panCamera = d.camera;
+    _contacts.start = e.localPosition;
     _scene.value++;
     setState(() {});
   }
@@ -1216,35 +1158,35 @@ class StudyCanvasState extends State<StudyCanvas>
     _trackStylusPresence(e);
     if (_stroke.drawingPointer == e.pointer) _stroke.recordStylusSample(e);
     final d = document!;
-    if (!_pointers.containsKey(e.pointer)) return;
+    if (!_contacts.pointers.containsKey(e.pointer)) return;
     if (_moveConnectionPress(e)) return;
-    if (_cardHoldOrigin != null) {
+    if (_contacts.cardHoldOrigin != null) {
       final pen = e.kind == PointerDeviceKind.stylus;
-      if ((e.localPosition - _cardHoldOrigin!).distance > (pen ? 6 : 8)) {
-        _cancelCardHold();
-      } else if (!pen && _panCamera == null) {
-        _pointers[e.pointer] = e.localPosition;
+      if ((e.localPosition - _contacts.cardHoldOrigin!).distance > (pen ? 6 : 8)) {
+        _contacts.cancelCardHold();
+      } else if (!pen && _contacts.panCamera == null) {
+        _contacts.pointers[e.pointer] = e.localPosition;
         return;
       }
     }
-    _pointers[e.pointer] = e.localPosition;
-    if (_pointers.length == 2 &&
-        _pinchDistance != null &&
+    _contacts.pointers[e.pointer] = e.localPosition;
+    if (_contacts.pointers.length == 2 &&
+        _contacts.pinchDistance != null &&
         _stroke.drawingPointer == null) {
-      final p = _pointers.values.toList();
+      final p = _contacts.pointers.values.toList();
       d.zoom =
-          (_pinchZoom! * (p[0] - p[1]).distance / math.max(1, _pinchDistance!))
+          (_contacts.pinchZoom! * (p[0] - p[1]).distance / math.max(1, _contacts.pinchDistance!))
               .clamp(.05, 8);
-      d.camera = (p[0] + p[1]) / 2 - _pinchWorld! * d.zoom;
+      d.camera = (p[0] + p[1]) / 2 - _contacts.pinchWorld! * d.zoom;
       _cameraChanged();
       return;
     }
-    if (_pointers.length > 1) return;
-    if (_readingContacts.contains(e.pointer)) return;
+    if (_contacts.pointers.length > 1) return;
+    if (_contacts.readingContacts.contains(e.pointer)) return;
     final p = _world(e.localPosition);
-    if (_pdfPinching) return;
-    if (_panCamera != null) {
-      d.camera = _panCamera! + e.localPosition - _start!;
+    if (_contacts.pdfPinching) return;
+    if (_contacts.panCamera != null) {
+      d.camera = _contacts.panCamera! + e.localPosition - _contacts.start!;
       _cameraChanged();
       return;
     }
@@ -1266,23 +1208,23 @@ class StudyCanvasState extends State<StudyCanvas>
           _eraser.lasso.add(p);
         _cursor.value++;
       } else {
-        _eraseAt(_last!, p);
+        _eraseAt(_contacts.last!, p);
       }
-      _last = p;
+      _contacts.last = p;
       return;
     }
-    if (_selectionDragging && _selectionBounds != null) {
-      if (_selectionHandle != null) {
+    if (_selected.dragging && _selected.bounds != null) {
+      if (_selected.handle != null) {
         final to = studyResizeSelection(
-          _selectionResizeStart!,
-          _selectionHandle!,
-          p - _start!,
+          _selected.resizeStart!,
+          _selected.handle!,
+          p - _contacts.start!,
           24 / d.zoom,
         );
-        final original = _selectionResizeStart!;
-        final polygon = _selectionResizePolygon.isEmpty
+        final original = _selected.resizeStart!;
+        final polygon = _selected.resizePolygon.isEmpty
             ? [to.topLeft, to.topRight, to.bottomRight, to.bottomLeft]
-            : _selectionResizePolygon
+            : _selected.resizePolygon
                   .map(
                     (point) => Offset(
                       to.left +
@@ -1298,67 +1240,67 @@ class StudyCanvasState extends State<StudyCanvas>
                   .toList();
         // Only the crop geometry is needed while the edge follows the pointer.
         // Resolve card and ink membership once on release.
-        _selectionBounds = to;
-        _selectionPolygon = polygon;
+        _selected.bounds = to;
+        _selected.polygon = polygon;
         _cursor.value++;
         _update(() {});
       } else {
-        _transformSession?.preview(translation: p - _transformStart);
+        _grip.session?.preview(translation: p - _grip.start);
         _scene.value++;
         setState(() {});
       }
-      _last = p;
+      _contacts.last = p;
       return;
     }
-    if (_dragCard != null) {
+    if (_grip.draggedCard != null) {
       _moveHeldCard(p);
       return;
     }
-    if (_marquee != null) {
-      _marquee = _lassoRectangle
-          ? Rect.fromPoints(_start!, p)
-          : _marquee!.expandToInclude(Rect.fromPoints(p, p));
-      if (!_lassoRectangle && (_lasso.last - p).distance > 2 / d.zoom) {
-        if (_lasso.length >= 2048) {
-          final reduced = [for (var i = 0; i < _lasso.length; i += 2) _lasso[i]];
-          _lasso..clear()..addAll(reduced);
+    if (_selected.marquee != null) {
+      _selected.marquee = _selected.lassoRectangle
+          ? Rect.fromPoints(_contacts.start!, p)
+          : _selected.marquee!.expandToInclude(Rect.fromPoints(p, p));
+      if (!_selected.lassoRectangle && (_selected.lasso.last - p).distance > 2 / d.zoom) {
+        if (_selected.lasso.length >= 2048) {
+          final reduced = [for (var i = 0; i < _selected.lasso.length; i += 2) _selected.lasso[i]];
+          _selected.lasso..clear()..addAll(reduced);
         }
-        _lasso.add(p);
+        _selected.lasso.add(p);
       }
       _cursor.value++;
     }
   }
 
   void _moveHeldCard(Offset p) {
-    _transformSession?.preview(translation: p - _transformStart);
+    _grip.session?.preview(translation: p - _grip.start);
     _scene.value++;
     setState(() {});
   }
 
   Widget _videoInput(Widget child) => VideoCardHoldScope(
     writing: _palette.usesDrawingSurface,
-    onSurfaceDown: (e) => _videoSurfacePointers.add(e.pointer),
-    onControlDown: (e) => _videoControlPointers.add(e.pointer),
+    onSurfaceDown: (e) => _contacts.videoSurfacePointers.add(e.pointer),
+    onControlDown: (e) => _contacts.videoControlPointers.add(e.pointer),
     onSurfaceEnd: (e) {
-      _videoSurfacePointers.remove(e.pointer);
-      _videoControlPointers.remove(e.pointer);
+      _contacts.videoSurfacePointers.remove(e.pointer);
+      _contacts.videoControlPointers.remove(e.pointer);
     },
     child: child,
   );
 
   void _up(PointerEvent e) {
     _trackStylusPresence(e);
-    _blockedTouches.remove(e.pointer);
-    _readingContacts.remove(e.pointer);
+    _contacts.blockedTouches.remove(e.pointer);
+    _contacts.readingContacts.remove(e.pointer);
     final d = document!;
-    if (!_pointers.containsKey(e.pointer)) return;
+    if (!_contacts.pointers.containsKey(e.pointer)) return;
     _endConnectionPress(e);
-    if (_transformSession != null && _transformPointer == null)
+    if (_grip.session != null && _grip.pointer == null)
       _finishTransform(cancel: e is PointerCancelEvent);
-    _cancelCardHold();
-    _touchPointers.remove(e.pointer);
-    if (_pdfPinching && _touchPointers.isEmpty)
-      setState(() => _pdfPinching = false);
+    _contacts.cancelCardHold();
+    _contacts.touchPointers.remove(e.pointer);
+    if (_contacts.pdfPinching && _contacts.touchPointers.isEmpty)
+      setState(() => _contacts.pdfPinching = false);
     if (_stroke.drawingPointer == e.pointer) {
       _stroke.clearPrediction();
       _stroke.lastRealStylusTime = null;
@@ -1367,7 +1309,7 @@ class StudyCanvasState extends State<StudyCanvas>
     _eraser.cancelPressureHold();
     _eraser.pressureOrigin = null;
     _eraser.pressureStart = null;
-    _pointers.remove(e.pointer);
+    _contacts.pointers.remove(e.pointer);
     if (e is PointerCancelEvent && _stroke.drawingPointer == e.pointer) {
       _stroke.resetShape();
       _stroke.points = [];
@@ -1414,23 +1356,23 @@ class StudyCanvasState extends State<StudyCanvas>
         _stroke.committingPlainInk = false;
       }
       final added = d.strokes.getRange(firstNew, d.strokes.length);
-      _detail.clear();
-      _detail.strokeIds.addAll(added.map((s) => s.id));
+      _selected.detail.clear();
+      _selected.detail.strokeIds.addAll(added.map((s) => s.id));
       var region = added
           .map((s) => s.bounds)
           .reduce((a, b) => a.expandToInclude(b))
           .inflate(16);
-      _selectionPolygon = [];
-      _regionSelection = region;
-      _selection.clear();
+      _selected.polygon = [];
+      _selected.region = region;
+      _selected.cardIds.clear();
       final anchored = d.cards.where((c) => c.id == _stroke.anchor).firstOrNull;
       if (anchored != null) {
-        _selection.add(anchored.id);
-        _detail.objectId = anchored.id;
+        _selected.cardIds.add(anchored.id);
+        _selected.detail.objectId = anchored.id;
         region = region.intersect(_sourceBounds(anchored));
-        _detail.region = _normalizeRegion(region, _sourceBounds(anchored));
+        _selected.detail.region = _normalizeRegion(region, _sourceBounds(anchored));
       } else {
-        _detail.region = region;
+        _selected.detail.region = region;
       }
       _stroke.points = [];
       _stroke.clearPrefix();
@@ -1439,48 +1381,48 @@ class StudyCanvasState extends State<StudyCanvas>
       _scene.value++;
       _stroke.live.value++;
     }
-    if (_pointers.length == 1 && _pinchDistance != null) {
-      _pinchDistance = null;
-      _panCamera = d.camera;
-      _start = _pointers.values.single;
+    if (_contacts.pointers.length == 1 && _contacts.pinchDistance != null) {
+      _contacts.pinchDistance = null;
+      _contacts.panCamera = d.camera;
+      _contacts.start = _contacts.pointers.values.single;
     }
-    if (_pointers.isEmpty) {
+    if (_contacts.pointers.isEmpty) {
       if (_eraser.active && _palette.eraserMode == 'lasso' && e is! PointerCancelEvent) {
         d.eraseLasso(_eraser.lasso);
         _eraser.lasso.clear();
       }
       if (_palette.tool == StudyTool.region &&
-          _marquee != null &&
+          _selected.marquee != null &&
           e is! PointerCancelEvent) {
         _finishSelection(_world(e.localPosition));
       }
-      if (_selectionHandle != null) {
+      if (_selected.handle != null) {
         final cancelled = e is PointerCancelEvent;
         _setRegionSelection(
-          cancelled ? _selectionResizeStart! : _selectionBounds!,
-          cancelled ? _selectionResizePolygon : _selectionPolygon,
+          cancelled ? _selected.resizeStart! : _selected.bounds!,
+          cancelled ? _selected.resizePolygon : _selected.polygon,
           keepCrop: true,
         );
       }
       // The composer's screenshot follows the resized region.
-      if (_selectionHandle != null && _quickAsk && _quickImages) {
+      if (_selected.handle != null && _quickAsk && _quickImages) {
         unawaited(_previewQuickVision());
       }
-      _selectionHandle = null;
-      _selectionResizeStart = null;
-      _selectionResizePolygon = [];
-      _selectionDragging = false;
+      _selected.handle = null;
+      _selected.resizeStart = null;
+      _selected.resizePolygon = [];
+      _selected.dragging = false;
       _eraser.temporary = false;
       _eraser.cursor = null;
       _cursor.value++;
-      _lasso.clear();
+      _selected.lasso.clear();
       _eraser.lasso.clear();
-      _panCamera = null;
-      _start = _last = null;
-      _marquee = null;
-      _dragCard = null;
+      _contacts.panCamera = null;
+      _contacts.start = _contacts.last = null;
+      _selected.marquee = null;
+      _grip.draggedCard = null;
       _eraser.active = false;
-      _pinchDistance = null;
+      _contacts.pinchDistance = null;
       _scene.value++;
       if (!repaintInkOnly) setState(() {});
     }
@@ -1488,7 +1430,7 @@ class StudyCanvasState extends State<StudyCanvas>
 
   void _scroll(PointerSignalEvent e) {
     if (e is! PointerScrollEvent ||
-        _cardLinkDrag != null ||
+        _edges.drag != null ||
         _stroke.drawingPointer != null ||
         _overControls(e.position, includePdf: _palette.tool != StudyTool.pan) ||
         (_palette.tool == StudyTool.select &&
@@ -1801,7 +1743,7 @@ class StudyCanvasState extends State<StudyCanvas>
         text: text,
       );
       d.cards.add(c);
-      _selection
+      _selected.cardIds
         ..clear()
         ..add(c.id);
     }
@@ -1810,19 +1752,19 @@ class StudyCanvasState extends State<StudyCanvas>
 
   Future<void> _ask() async {
     final single = _singleFrameCard;
-    if (single != null && !_selectionReady) {
-      _selectionBounds = _regionSelection = single.visualBounds;
-      _selectionPolygon = single.corners;
-      _cropOnly = false;
-      _selectionReady = true;
+    if (single != null && !_selected.ready) {
+      _selected.bounds = _selected.region = single.visualBounds;
+      _selected.polygon = single.corners;
+      _selected.cropOnly = false;
+      _selected.ready = true;
       _palette.tool = StudyTool.region;
     }
 
-    if (_selectionReady &&
-        _selectionBounds != null &&
+    if (_selected.ready &&
+        _selected.bounds != null &&
         _palette.tool == StudyTool.region) {
       _update(() => _quickAsk = true);
-      if (_quickImages && (!_hasSelectedImage || _detail.strokeIds.isNotEmpty)) {
+      if (_quickImages && (!_hasSelectedImage || _selected.detail.strokeIds.isNotEmpty)) {
         await _previewQuickVision();
       }
     } else {
@@ -1838,9 +1780,9 @@ class StudyCanvasState extends State<StudyCanvas>
       _quickError = null;
     });
     try {
-      if (_selection.isEmpty &&
-          _detail.objectId == null &&
-          _detail.strokeIds.isEmpty) {
+      if (_selected.cardIds.isEmpty &&
+          _selected.detail.objectId == null &&
+          _selected.detail.strokeIds.isEmpty) {
         throw FormatException(l10n.studySelectionNeedsSource);
       }
       await _startAside(
@@ -1853,10 +1795,10 @@ class StudyCanvasState extends State<StudyCanvas>
                 ? l10n.studyHandoutPrompt
                 : '${l10n.studyHandoutPrompt}\n\n$text',
         },
-        selectionBounds: _selectionBounds,
+        selectionBounds: _selected.bounds,
         task: action == null ? null : 'propose_draft',
         allowImages: _quickImages,
-        captureRegion: !_hasSelectedImage || _detail.strokeIds.isNotEmpty,
+        captureRegion: !_hasSelectedImage || _selected.detail.strokeIds.isNotEmpty,
         snapshot: _quickImages ? _quickSnapshot : null,
       );
       if (!mounted) return;
@@ -2010,11 +1952,11 @@ class StudyCanvasState extends State<StudyCanvas>
         _measureSelectionControls();
         _selectionToolbarDocked =
             !_snapshotting &&
-            !_selectionDragging && _transformSession == null &&
-            _selectionReady &&
+            !_selected.dragging && _grip.session == null &&
+            _selected.ready &&
             !_quickAsk &&
             _palette.tool == StudyTool.region &&
-            _selectionBounds != null &&
+            _selected.bounds != null &&
             _selectionMenuRect() == null;
         if (_selectionToolbarDocked) {
           _viewport = Size(size.maxWidth, math.max(0, size.maxHeight - 56));
@@ -2086,32 +2028,32 @@ class StudyCanvasState extends State<StudyCanvas>
               onPointerCancel: _up,
               onPointerSignal: _scroll,
               onPointerPanZoomStart: (e) {
-                if (_cardLinkDrag != null ||
+                if (_edges.drag != null ||
                     _stroke.drawingPointer != null ||
                     _eraser.active ||
                     _overControls(e.position, includePdf: false))
                   return;
-                _trackpadReading =
+                _contacts.trackpadReading =
                     _palette.tool != StudyTool.pan && _overReader(e.localPosition);
                 _fly.stop();
-                _pinchZoom = d.zoom;
-                _pinchWorld = _world(e.localPosition);
-                _panCamera = d.camera;
+                _contacts.pinchZoom = d.zoom;
+                _contacts.pinchWorld = _world(e.localPosition);
+                _contacts.panCamera = d.camera;
               },
               onPointerPanZoomUpdate: (e) {
-                if (_pinchWorld == null ||
-                    _pinchZoom == null ||
-                    _panCamera == null)
+                if (_contacts.pinchWorld == null ||
+                    _contacts.pinchZoom == null ||
+                    _contacts.panCamera == null)
                   return;
-                if (e.scale != 1) _trackpadReading = false;
-                if (_trackpadReading) return;
-                d.zoom = (_pinchZoom! * e.scale).clamp(.05, 8);
-                d.camera = e.localPosition + e.pan - _pinchWorld! * d.zoom;
+                if (e.scale != 1) _contacts.trackpadReading = false;
+                if (_contacts.trackpadReading) return;
+                d.zoom = (_contacts.pinchZoom! * e.scale).clamp(.05, 8);
+                d.camera = e.localPosition + e.pan - _contacts.pinchWorld! * d.zoom;
                 _cameraChanged();
               },
               onPointerPanZoomEnd: (_) {
-                _pinchWorld = null;
-                _panCamera = null;
+                _contacts.pinchWorld = null;
+                _contacts.panCamera = null;
               },
               child: MouseRegion(
                 onExit: (_) {
@@ -2167,12 +2109,12 @@ class StudyCanvasState extends State<StudyCanvas>
                                     Positioned.fill(
                                       child: _ConnectionSurface(
                                         hoverEnabled: _palette.tool == StudyTool.select &&
-                                            _draggingConnectionId == null,
+                                            _edges.draggingConnectionId == null,
                                         painter: _ConnectionPainter(
                                           d, stage, _scene, chrome,
-                                          _editingConnectionId,
-                                          _edgePanel == _EdgePanel.label,
-                                          _draggingConnectionId,
+                                          _edges.editing,
+                                          _edges.panel == _EdgePanel.label,
+                                          _edges.draggingConnectionId,
                                         ),
                                       ),
                                     ),
@@ -2395,7 +2337,7 @@ class StudyCanvasState extends State<StudyCanvas>
             _dropOutline(),
             if (_draftReview.busy) const Positioned.fill(child: AbsorbPointer(child: SizedBox.expand())),
             Positioned.fill(child: _ghosts(d)),
-            _HoldCue(at: _holdCue),
+            _HoldCue(at: _contacts.holdCue),
             _DockGroup(
               topInset: _topBarsBottom + 8,
               children: [
@@ -2405,10 +2347,10 @@ class StudyCanvasState extends State<StudyCanvas>
             if (_palette.tool != StudyTool.pan &&
                 (_palette.tool == StudyTool.select ||
                     _palette.tool == StudyTool.region ||
-                    (_wholeCardSelected && _stroke.drawingPointer == null)))
+                    (_selected.wholeCardSelected && _stroke.drawingPointer == null)))
               _rotationHandle(),
             _cardLinkPreview(d),
-            if (_editingConnectionId != null && _palette.tool == StudyTool.select)
+            if (_edges.editing != null && _palette.tool == StudyTool.select)
               _connectionControls(d),
             StudyCanvasTopBar(
               width: _viewport.width,
@@ -2515,7 +2457,7 @@ class StudyCanvasState extends State<StudyCanvas>
       decoration: BoxDecoration(
         color: chrome.paper,
         borderRadius: BorderRadius.circular(Corners.lg),
-        border: Border.all(color: _selection.contains(card.id) ? chrome.accent : chrome.line),
+        border: Border.all(color: _selected.cardIds.contains(card.id) ? chrome.accent : chrome.line),
       ),
       child: Stack(
         fit: StackFit.expand,
@@ -2537,7 +2479,7 @@ class StudyCanvasState extends State<StudyCanvas>
 
   Widget _card(StudyCard c) {
     final d = document!,
-        selected = !_snapshotting && _selection.contains(c.id),
+        selected = !_snapshotting && _selected.cardIds.contains(c.id),
         chrome = StudyChrome.of(context),
         cs = Theme.of(context).colorScheme;
     final shape = RoundedSuperellipseBorder(

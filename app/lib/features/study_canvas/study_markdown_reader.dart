@@ -77,7 +77,7 @@ extension _StudyMarkdownEditing on StudyCanvasState {
       ),
     );
     final selectable =
-        (_palette.tool == StudyTool.select || sectionOffset != null) && !_pdfPinching && !_snapshotting;
+        (_palette.tool == StudyTool.select || sectionOffset != null) && !_contacts.pdfPinching && !_snapshotting;
     final marks = _snapshotting
         ? const <_MarkdownMark>[]
         : _passageMarks.forBlock(document!, card.id, block);

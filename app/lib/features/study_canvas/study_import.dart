@@ -228,7 +228,7 @@ extension _StudyFileImport on StudyCanvasState {
             y += c.rect.height + 36;
           }
           d.cards.addAll(cards);
-          _selection
+          _selected.cardIds
             ..clear()
             ..add(cards.first.id);
           d.changed();

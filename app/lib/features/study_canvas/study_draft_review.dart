@@ -5,7 +5,7 @@ extension _DraftReview on StudyCanvasState {
     try{
       final skill=await pickCanvasSkill(context,widget.api,canvas:widget.host.id);
       if(skill==null||!mounted||!await flush())return;
-      await widget.api.runCanvasSkill({...skill,if(_selection.length==1)'card_id':_selection.first});await _draftReview.refresh();
+      await widget.api.runCanvasSkill({...skill,if(_selected.cardIds.length==1)'card_id':_selected.cardIds.first});await _draftReview.refresh();
     }catch(e){if(mounted)_toast('$e');}
   }
 

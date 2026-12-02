@@ -41,7 +41,7 @@ extension _StudyBrushUI on StudyCanvasState {
       if (!mounted) return;
       final kinds = prefs.getStringList('study.selection.kinds');
       if (kinds != null)
-        _selectionKinds
+        _selected.kinds
           ..clear()
           ..addAll(
             StudySelectionKind.values.where((k) => kinds.contains(k.name)),
@@ -146,14 +146,14 @@ extension _StudyBrushUI on StudyCanvasState {
 
   void _pickPen(int index) {
     _update(() {
-      if (_wholeCardSelected) {
-        _selection.clear();
-        _detail.clear();
-        _selectionBounds = null;
-        _regionSelection = null;
+      if (_selected.wholeCardSelected) {
+        _selected.cardIds.clear();
+        _selected.detail.clear();
+        _selected.bounds = null;
+        _selected.region = null;
         _scene.value++;
       }
-      _selectionReady = false;
+      _selected.ready = false;
       _eraser.cursor = null;
       _cursor.value++;
       _palette.selectPreset(index);
@@ -162,16 +162,16 @@ extension _StudyBrushUI on StudyCanvasState {
   }
 
   void _chooseTool(StudyTool tool) {
-    if (_editingConnectionId != null) _dismissConnection();
-    if (_connectionPress != null && tool != _palette.tool) {
-      _connectionPress = null;
+    if (_edges.editing != null) _dismissConnection();
+    if (_edges.press != null && tool != _palette.tool) {
+      _edges.press = null;
       _clearCardLink();
     }
     if (_palette.tool == tool &&
         (tool == StudyTool.pen ||
             tool == StudyTool.highlighter ||
             tool == StudyTool.eraser)) {
-      if (_palette.isInk && _wholeCardSelected) {
+      if (_palette.isInk && _selected.wholeCardSelected) {
         _pickPen(_palette.presetIndex);
         return;
       }
@@ -179,17 +179,17 @@ extension _StudyBrushUI on StudyCanvasState {
       return;
     }
     _eraser.cursor = null;
-    if (_selectionReady && tool == StudyTool.select) {
+    if (_selected.ready && tool == StudyTool.select) {
       // Keep the entity IDs for the grips. The crop belonged to the lasso.
-      _regionSelection = null;
-      _selectionPolygon = [];
-      _detail.objectId = null;
-      _detail.region = null;
-      _selectionBounds = _boundsOfSelection();
+      _selected.region = null;
+      _selected.polygon = [];
+      _selected.detail.objectId = null;
+      _selected.detail.region = null;
+      _selected.bounds = _boundsOfSelection();
       _quickAsk = false;
       _quickSnapshot = null;
     }
-    _selectionReady = false;
+    _selected.ready = false;
     _cursor.value++;
     if (tool == StudyTool.pen || tool == StudyTool.highlighter) {
       final index = _palette.presets.indexWhere(
