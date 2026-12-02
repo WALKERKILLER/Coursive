@@ -11,13 +11,6 @@ export const CATCH_UP_MS = 12 * 3600_000;
 export const LATE_MS = 5 * 60_000;
 export const RUNS_KEPT = 50;
 
-/**
- * Grants stored by older versions. During a scheduled run, write
- * tools outside them are refused (WRITE_TOOLS in tools.mjs), so material the
- * run reads cannot talk it into other changes.
- */
-export const TASK_WRITES = { notes: "保存笔记与大纲", schedule: "标记与修改日程", quiz: "创建练习" };
-
 const pad = (n) => String(n).padStart(2, "0");
 const at = (day, time) => {
 	const [h, m] = time.split(":").map(Number);
@@ -66,9 +59,8 @@ export function validateTask(input, old = {}) {
 	}
 	const budget = t.budget_usd === undefined ? 0.2 : Number(t.budget_usd);
 	if (!(budget >= 0.01 && budget <= 5)) throw bad("单次费用上限应在 $0.01–$5 之间");
-	const writes = t.writes ?? [];
-	if (!Array.isArray(writes) || writes.some(w => typeof w !== "string" || !Object.hasOwn(TASK_WRITES, w))) throw bad(`writes 只能包含 ${Object.keys(TASK_WRITES).join("、")}`);
-	if (writes.some(w => !old.writes?.includes(w))) throw bad("新定时任务只读，已有任务只能保留或移除原有写入权限");
+	const writes = input.writes ?? [];
+	if (!Array.isArray(writes) || writes.length) throw bad("定时任务只读，writes 必须为空数组");
     const skill=t.canvas_skill;
     if(skill!=null&&(!/^[a-z][a-z0-9-]{1,31}$/.test(skill.plugin_id)||typeof skill.skill!=="string"||!skill.skill.trim()||skill.skill.length>120||typeof skill.canvas_id!=="string"||! /^(?:lec:.{1,512}|nb:[a-f0-9]{32})$/.test(skill.canvas_id)))throw bad("画布技能无效");
 	return {
@@ -79,7 +71,7 @@ export function validateTask(input, old = {}) {
 		schedule,
 		enabled: t.enabled !== false,
 		budget_usd: Math.round(budget * 100) / 100,
-		writes: [...new Set(writes)].sort(),
+		writes: [],
 		catch_up: t.catch_up !== false,
 		created_at: old.created_at ?? Date.now(),
 		// The scheduled time last handled (ran or skipped), so a time runs once.
@@ -160,7 +152,8 @@ export class TaskScheduler {
 
 	async load() {
 		try {
-			this.tasks = JSON.parse(await readFile(this.file, "utf8")).tasks ?? [];
+			const stored = JSON.parse(await readFile(this.file, "utf8"));
+			this.tasks = (stored.tasks ?? []).map(task => ({ ...task, writes: [] }));
 		} catch {
 			this.tasks = [];
 		}

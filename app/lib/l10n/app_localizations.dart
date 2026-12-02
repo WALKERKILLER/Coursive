@@ -2752,12 +2752,6 @@ abstract class AppLocalizations {
   /// **'只读：结果写在总结里，不改动课程库'**
   String get tasksReadOnly;
 
-  /// No description provided for @tasksAllowed.
-  ///
-  /// In zh, this message translates to:
-  /// **'允许：{value}'**
-  String tasksAllowed(Object value);
-
   /// No description provided for @tasksPrompt.
   ///
   /// In zh, this message translates to:
@@ -2829,24 +2823,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'从空白开始'**
   String get tasksFromBlank;
-
-  /// No description provided for @tasksWriteNotes.
-  ///
-  /// In zh, this message translates to:
-  /// **'保存笔记与大纲'**
-  String get tasksWriteNotes;
-
-  /// No description provided for @tasksWriteSchedule.
-  ///
-  /// In zh, this message translates to:
-  /// **'标记与修改日程'**
-  String get tasksWriteSchedule;
-
-  /// No description provided for @tasksWriteQuizzes.
-  ///
-  /// In zh, this message translates to:
-  /// **'创建练习'**
-  String get tasksWriteQuizzes;
 
   /// No description provided for @taskTemplateReviewName.
   ///
@@ -2925,12 +2901,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'每周'**
   String get commonWeekly;
-
-  /// No description provided for @tasksAllowLabel.
-  ///
-  /// In zh, this message translates to:
-  /// **'保留的写入权限'**
-  String get tasksAllowLabel;
 
   /// No description provided for @tasksDraftReview.
   ///

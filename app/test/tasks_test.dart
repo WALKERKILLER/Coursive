@@ -66,12 +66,13 @@ void main() {
   }
 
   testWidgets('wide window: list beside detail, toggle and run history', (tester) async {
-    final calls = await pumpPage(tester, const Size(1200, 900), [nightly(), morning()], history());
+    final legacy = {...nightly(), 'writes': ['quiz', 'notes']};
+    final calls = await pumpPage(tester, const Size(1200, 900), [legacy, morning()], history());
     expect(find.text('任务 2'), findsOneWidget);
     expect(find.text('每晚复盘'), findsNWidgets(2)); // list row and detail header
     expect(find.text(r'超出费用上限 · 昨天 21:30 · $0.21'), findsOneWidget); // row
     expect(find.text('超出费用上限 · 昨天 21:30'), findsOneWidget); // detail history
-    expect(find.text('只读：结果写在总结里，不改动课程库'), findsOneWidget); // a task without writes
+    expect(find.text('只读：结果写在总结里，不改动课程库'), findsOneWidget); // historical grants do not authorize writes
 
     await tester.tap(find.text('早间截止'));
     await tester.pumpAndSettle();

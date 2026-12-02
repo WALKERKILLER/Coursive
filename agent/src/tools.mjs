@@ -8,7 +8,6 @@
 import { Type } from "typebox";
 import { api, get } from "./daemon.mjs";
 import { checkQuiz, QUIZ_PLAYBOOK } from "./practice.mjs";
-import { TASK_WRITES } from "./tasks.mjs";
 import { generateTimeline } from "./timeline.mjs";
 import { seeImages } from "./vision.mjs";
 
@@ -806,27 +805,27 @@ export function createTools(conv, pluginGroups = {}, extra = {}) {
 
 export const TURN_TOOL_BUDGET = 24;
 
-/** Tools that change the library, by the task permission (TASK_WRITES) allowing them. */
-export const WRITE_TOOLS = {
-	save_note: "notes",
-	save_timeline: "notes",
-	generate_timeline: "notes",
-	mark_schedule: "schedule",
-	update_schedule: "schedule",
-	create_quiz: "quiz",
-};
+// Categories explain a rejected tool call to the assistant in a scheduled run.
+const WRITE_TOOLS = new Map([
+	["save_note", "保存笔记与大纲"],
+	["save_timeline", "保存笔记与大纲"],
+	["generate_timeline", "保存笔记与大纲"],
+	["mark_schedule", "标记与修改日程"],
+	["update_schedule", "标记与修改日程"],
+	["create_quiz", "创建练习"],
+]);
 const MAX_RESULT_CHARS = 16000;
 
-// guard enforces the per-turn call budget, a scheduled run's allowed writes
+// guard enforces the per-turn call budget, read-only scheduled runs
 // (conv.writes; unset in chats) and caps result size.
 export function guard(conv, tool) {
 	const run = tool.execute;
 	return {
 		...tool,
 		execute: async (id, params, signal, ...rest) => {
-			const kind = WRITE_TOOLS[tool.name];
-			if (conv.writes && kind && !conv.writes.includes(kind)) {
-				throw new Error(`这个定时任务没有被允许「${TASK_WRITES[kind]}」，${tool.name} 已拒绝。不要再尝试写入，把结果写在总结里。`);
+			const kind = WRITE_TOOLS.get(tool.name);
+			if (conv.writes && kind) {
+				throw new Error(`这个定时任务没有被允许「${kind}」，${tool.name} 已拒绝。不要再尝试写入，把结果写在总结里。`);
 			}
 			conv.calls = (conv.calls ?? 0) + 1;
 			if (conv.calls > TURN_TOOL_BUDGET) {

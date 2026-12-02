@@ -43,7 +43,7 @@ test("due respects the catch-up window and runs a time once", () => {
 test("validation", () => {
 	const ok = { name: "每晚复盘", prompt: "复盘今天的课", schedule: daily };
 	assert.equal(validateTask(ok).budget_usd, 0.2);
-	assert.deepEqual(validateTask(ok).writes, []); // read-only unless the user allows writes
+	assert.deepEqual(validateTask(ok).writes, []); // all scheduled runs are read-only
 	assert.throws(() => validateTask({ ...ok, writes: ["quiz"] }), e => e.status === 400);
 	assert.deepEqual(validateTask({ ...ok, schedule: { type: "weekly", days: [5, 1, 1, 9], time: "08:00" } }).schedule.days, [1, 5]);
 	for (const [bad, msg] of [
@@ -67,7 +67,7 @@ test("validation", () => {
 
 test("a run refuses write tools its task does not allow", async () => {
 	const tool = (conv, name) => createTools(conv).find((t) => t.name === name);
-	const run = { writes: ["quiz"], calls: 0 };
+	const run = { writes: ["quiz", "notes", "schedule"], calls: 0 };
 	await assert.rejects(tool(run, "save_note").execute("1", { title: "x", body: "y" }), /没有被允许「保存笔记与大纲」/);
 	await assert.rejects(tool(run, "mark_schedule").execute("1", {}), /没有被允许「标记与修改日程」/);
 	assert.equal(run.calls, 0); // refused before anything ran
@@ -201,20 +201,31 @@ test("reopening a scheduled history restores read-only tools from its stored kin
 });
 
 
-test("old task grants survive restart and can only be reduced", async t => {
+test("legacy grants never reach a scheduled or manual run after restart", async t => {
 	const dir = await mkdtemp(join(tmpdir(), "task-grants-"));
 	t.after(() => rm(dir, {recursive: true, force: true}));
 	const legacy = {...validateTask({name: "fixture", prompt: "read", schedule: daily}), writes: ["quiz", "notes"]};
-	await writeFile(join(dir, "tasks.json"), JSON.stringify({tasks: [legacy]}));
-	const tasks = new TaskScheduler(dir, async () => ({status: "ok"}));
-	await tasks.load();
-	await assert.rejects(tasks.create({...legacy, id: legacy.id}), {status: 400});
-	assert.deepEqual((await tasks.update(legacy.id, {name: "edited"})).writes, ["notes", "quiz"]);
-	await assert.rejects(tasks.update(legacy.id, {writes: ["notes", "schedule"]}), {status: 400});
-	assert.deepEqual((await tasks.update(legacy.id, {writes: ["notes", "notes"]})).writes, ["notes"]);
-	await tasks.update(legacy.id, {writes: []});
-	const reopened = new TaskScheduler(dir, async () => ({status: "ok"}));
+	const file = join(dir, "tasks.json");
+	await writeFile(file, JSON.stringify({tasks: [legacy]}));
+	const received = [];
+	const runner = async task => {
+		received.push(task.writes);
+		return {status: "ok"};
+	};
+	const scheduler = new TaskScheduler(dir, runner, {now: () => D("2026-10-14T21:31")});
+	await scheduler.load();
+	await scheduler.tick();
+	await until(() => scheduler.runsOf(legacy.id).length === 1);
+	assert.deepEqual(received, [[]]);
+	assert.deepEqual(scheduler.list()[0].writes, []);
+	assert.deepEqual((await scheduler.update(legacy.id, {name: "edited"})).writes, []);
+	await assert.rejects(scheduler.update(legacy.id, {writes: ["notes"]}), {status: 400});
+
+	const reopened = new TaskScheduler(dir, runner);
 	await reopened.load();
-	assert.deepEqual(reopened.get(legacy.id).writes, []);
-	await assert.rejects(reopened.update(legacy.id, {writes: ["notes"]}), {status: 400});
+	reopened.runNow(legacy.id);
+	await until(() => reopened.runsOf(legacy.id).length === 2);
+	assert.deepEqual(received, [[], []]);
+	assert.equal(reopened.get(legacy.id).name, "edited");
+	assert.deepEqual(reopened.get(legacy.id).schedule, legacy.schedule);
 });

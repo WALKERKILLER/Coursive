@@ -1557,11 +1557,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tasksReadOnly => '只读：结果写在总结里，不改动课程库';
 
   @override
-  String tasksAllowed(Object value) {
-    return '允许：$value';
-  }
-
-  @override
   String get tasksPrompt => '任务内容';
 
   @override
@@ -1605,15 +1600,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tasksFromBlank => '从空白开始';
 
   @override
-  String get tasksWriteNotes => '保存笔记与大纲';
-
-  @override
-  String get tasksWriteSchedule => '标记与修改日程';
-
-  @override
-  String get tasksWriteQuizzes => '创建练习';
-
-  @override
   String get taskTemplateReviewName => '每晚复盘今天的课';
 
   @override
@@ -1654,9 +1640,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get commonWeekly => '每周';
-
-  @override
-  String get tasksAllowLabel => '保留的写入权限';
 
   @override
   String get tasksDraftReview => '技能生成的草稿会出现在画布中，接受后才会加入画布内容。';

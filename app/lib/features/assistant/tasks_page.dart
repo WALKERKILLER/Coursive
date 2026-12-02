@@ -629,7 +629,6 @@ class _TaskDetailViewState extends State<TaskDetailView> {
     final last = _runs.isEmpty ? null : _runs.first;
     final tile = widget.embedded ? cs.surfaceContainer : cs.surfaceContainerLow;
     final pad = context.isCompact ? Space.lg : Space.xl;
-    final writes = [for (final w in (t['writes'] as List? ?? const [])) kTaskWrites['$w']?.$1 ?? '$w'];
     return ListView(padding: EdgeInsets.fromLTRB(pad, widget.embedded ? Space.xl : Space.sm, pad, Space.xxxl), children: [
       ContentWidth(
         max: 760,
@@ -698,10 +697,10 @@ class _TaskDetailViewState extends State<TaskDetailView> {
           ]),
           const SizedBox(height: Space.md),
           Row(children: [
-            Icon(writes.isEmpty ? Icons.lock_outline_rounded : Icons.edit_note_rounded, size: 18, color: cs.onSurfaceVariant),
+            Icon(Icons.lock_outline_rounded, size: 18, color: cs.onSurfaceVariant),
             const SizedBox(width: Space.sm),
             Expanded(
-              child: Text(t['canvas_skill'] != null ? l10n.tasksDraftReview : writes.isEmpty ? l10n.tasksReadOnly : l10n.tasksAllowed(writes.join(l10n.listSeparator)), style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
+              child: Text(t['canvas_skill'] != null ? l10n.tasksDraftReview : l10n.tasksReadOnly, style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
             ),
           ]),
           const SizedBox(height: Space.xl),
@@ -875,13 +874,6 @@ class _TemplateCard extends StatelessWidget {
   }
 }
 
-/// Write grants saved by previous app versions.
-final kTaskWrites = {
-  'notes': (l10n.tasksWriteNotes, Icons.edit_note_rounded),
-  'schedule': (l10n.tasksWriteSchedule, Icons.event_available_outlined),
-  'quiz': (l10n.tasksWriteQuizzes, Icons.quiz_outlined),
-};
-
 class TaskTemplate {
   const TaskTemplate(this.name, this.icon, this.prompt, this.schedule);
   final String name, prompt;
@@ -933,10 +925,6 @@ class _TaskEditorState extends State<_TaskEditor> {
   late Set<int> _days = {for (final d in ((_src['schedule'] as Map?)?['days'] as List? ?? const [1])) (d as num).toInt()};
   late DateTime _once = DateTime.tryParse('${(_src['schedule'] as Map?)?['at'] ?? ''}') ?? DateTime.now().add(const Duration(hours: 1));
   late bool _catchUp = _src['catch_up'] != false;
-  late final Set<String> _originalWrites = {
-    for (final w in (widget.task?['writes'] as List? ?? const [])) '$w',
-  };
-  late final Set<String> _writes = {..._originalWrites};
   bool _saving = false;
   String? _error;
 
@@ -974,7 +962,7 @@ class _TaskEditorState extends State<_TaskEditor> {
       if(_src['canvas_skill']!=null)'canvas_skill':_src['canvas_skill'],
       'budget_usd': double.tryParse(_budget.text.trim()) ?? -1,
       'catch_up': _catchUp,
-      'writes': _writes.toList()..sort(),
+      'writes': const <String>[],
     };
     try {
       final id = widget.task?['id'];
@@ -1078,23 +1066,10 @@ class _TaskEditorState extends State<_TaskEditor> {
           if (_type == 'once') OutlinedButton.icon(onPressed: _pickDate, icon: const Icon(Icons.calendar_today_outlined, size: 18), label: Text(l10n.dateMonthDay(_once.month, _once.day))),
           OutlinedButton.icon(onPressed: _pickTime, icon: const Icon(Icons.schedule_rounded, size: 18), label: Text(_type == 'once' ? _hm(_once) : _hhmm)),
         ]),
-        if (_originalWrites.isNotEmpty && _src['canvas_skill'] == null) ...[
-          label(l10n.tasksAllowLabel),
-          Wrap(spacing: Space.sm, runSpacing: Space.sm, children: [
-            for (final MapEntry(key: k, value: (name, icon)) in kTaskWrites.entries)
-              if (_originalWrites.contains(k))
-                FilterChip(
-                  avatar: Icon(icon, size: 18),
-                  label: Text(name),
-                  selected: _writes.contains(k),
-                  onSelected: (on) => setState(() => on ? _writes.add(k) : _writes.remove(k)),
-                ),
-          ]),
-        ] else
-          Padding(
-            padding: const EdgeInsets.only(top: Space.md),
-            child: Text(_src['canvas_skill'] == null ? l10n.tasksReadOnly : l10n.tasksDraftReview),
-          ),
+        Padding(
+          padding: const EdgeInsets.only(top: Space.md),
+          child: Text(_src['canvas_skill'] == null ? l10n.tasksReadOnly : l10n.tasksDraftReview),
+        ),
         label(l10n.tasksLimits),
         TextField(
           controller: _budget,
