@@ -56,3 +56,34 @@ Map<String, dynamic> reconcileStudyQuery(
   }
   return out;
 }
+
+/// Recovers a missing sidecar's local scope from anchors on an existing aside.
+Map<String, dynamic> studyAsideQuery(List<StudyAnchor> anchors) {
+  final objects = {for (final a in anchors) if (a.objectId.isNotEmpty) a.objectId};
+  final ink = anchors.where((a) => a.strokeIds.isNotEmpty).firstOrNull;
+  final selections = <String, Map<String, dynamic>>{};
+  for (final a in anchors) {
+    if (a.objectId.isEmpty || a.strokeIds.isNotEmpty) continue;
+    if (a.region != null || a.id.startsWith('md-') && a.end > a.start) {
+      selections[a.objectId] = {
+        'object_id': a.objectId,
+        if (a.region != null) 'region': a.json()['region'],
+        if (a.id.startsWith('md-') && a.end > a.start) ...{'start': a.start, 'end': a.end},
+      };
+    }
+  }
+  return {
+    'objects': objects.toList(),
+    'selection': ink == null ? selections.values.firstOrNull ?? <String, dynamic>{} : {
+      'object_id': ink.objectId, 'stroke_ids': ink.strokeIds,
+      if (ink.region != null) 'region': ink.json()['region'],
+    },
+    'selections': selections,
+    'object_pages': {for (final a in anchors) if (a.kind == 'pdf' && a.page > 0) a.objectId: a.page},
+    'include_video': objects.contains('lecture'),
+    for (final a in anchors)
+      if (a.objectId == 'lecture' && a.timeEndMs > a.timeStartMs) ...{'from_ms': a.timeStartMs, 'to_ms': a.timeEndMs},
+    'video_ranges': {for (final a in anchors) if (a.kind == 'video' && a.objectId != 'lecture' && a.timeEndMs > a.timeStartMs)
+      a.objectId: [a.timeStartMs, a.timeEndMs]},
+  };
+}

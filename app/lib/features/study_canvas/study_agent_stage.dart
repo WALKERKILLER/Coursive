@@ -19,7 +19,9 @@ class _CanvasThread {
 
   final String id, conversationId, title;
   final StudyCard? aside;
-  StudyAnchor? get passage => aside?.sources.firstOrNull;
+  // Markdown text selections carry an md- locator and literal UTF-16 offsets.
+  // Lasso anchors use the daemon's source IDs and retain their own region query.
+  StudyAnchor? get passage => aside?.sources.where((a) => a.id.startsWith('md-')).firstOrNull;
 }
 
 extension _StudyStage on StudyCanvasState {
@@ -105,12 +107,17 @@ extension _StudyStage on StudyCanvasState {
     Map<String, dynamic>? sourceQuery,
     StudyCard? beside,
     StudyAnchor? passageAnchor,
+    Rect? selectionBounds,
   }) async {
     final d = document;
     if (d == null) return;
-    if (passageAnchor != null && !d.editable(beside?.layer ?? d.activeLayer)) return;
-    if (passageAnchor != null && d.cards.length >= 2000) {
-      _toast(l10n.studyCardLimit);
+    final inline = passageAnchor != null || selectionBounds != null;
+    final layer = beside?.layer ?? d.activeLayer;
+    final edit = d.edit;
+    if (inline && (!d.editable(layer) || d.cards.length >= 2000)) {
+      final reason = d.editable(layer) ? l10n.studyCardLimit : l10n.studyLocked;
+      if (selectionBounds != null) throw FormatException(reason);
+      _toast(reason);
       return;
     }
     var query =
@@ -129,21 +136,38 @@ extension _StudyStage on StudyCanvasState {
         : null;
     if (snapshot?.query != null)
       query = Map<String, dynamic>.from(snapshot!.query!);
-    final draft = passageAnchor == null ? _idleInput.text : '';
+    final List<StudyAnchor> anchors;
+    if (passageAnchor != null) {
+      anchors = [passageAnchor];
+    } else if (selectionBounds != null) {
+      final sources = snapshot == null
+          ? await _selectionSources(query)
+          : (snapshot.selection['sources'] as List).whereType<Map>().map(StudyAnchor.fromJson);
+      // Plugin and grouping objects need not supply a persistable source anchor.
+      const supported = {'pdf', 'text', 'image', 'video', 'ink', 'note', 'explanation', 'knowledge', 'practice'};
+      anchors = sources.where((source) => supported.contains(source.kind)).toList();
+      if (!mounted || !identical(document, d) || d.edit != edit || _selectionBounds != selectionBounds) {
+        throw FormatException(l10n.studySelectionChanged);
+      }
+      if (anchors.isEmpty) throw FormatException(l10n.studySelectionNeedsSource);
+    } else {
+      anchors = const [];
+    }
+    final draft = inline ? '' : _idleInput.text;
     if (!mounted || !identical(d, document)) return;
     final _CanvasThread thread;
-    if (passageAnchor == null) {
+    if (!inline) {
       final id = 'sidebar-${studyId()}';
       thread = _sidebarThreads[id] = _sidebarThread(id);
     } else {
       final card = StudyCard(
         id: studyId(),
         type: 'conversation',
-        layer: beside?.layer ?? d.activeLayer,
+        layer: layer,
         generation: 'markdown-aside',
-        sources: [passageAnchor],
-        rect: _placeNear(beside?.visualBounds, const Size(440, 440)),
-        title: '${l10n.studyHandoutAside} · ${passageAnchor.quote.characters.take(40)}',
+        sources: anchors,
+        rect: _placeNear(beside?.visualBounds ?? selectionBounds, const Size(440, 440)),
+        title: '${l10n.studyHandoutAside} · ${(passageAnchor?.quote ?? send ?? '').characters.take(40)}',
         conversationId: studyId(),
       );
       d.checkpoint();

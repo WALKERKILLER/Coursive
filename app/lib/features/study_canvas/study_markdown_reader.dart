@@ -105,16 +105,14 @@ extension _StudyMarkdownEditing on StudyCanvasState {
       reveal: _revealCard,
       evidence: _evidenceFocus,
       onPassageMissing: () => _toast(l10n.studyEvidenceStale),
-      aside: widget.standalone
-          ? null
-          : (p) {
-              final anchor = _passageAnchor(card, p);
-              _startConversation(
-                beside: card,
-                passageAnchor: anchor,
-                sourceQuery: _passageQuery(anchor),
-              );
-            },
+      aside: (p) {
+        final anchor = _passageAnchor(card, p);
+        _startConversation(
+          beside: card,
+          passageAnchor: anchor,
+          sourceQuery: _passageQuery(anchor),
+        );
+      },
       child: content,
     );
   }
@@ -306,7 +304,8 @@ class _SelectableMarkdownPassage extends StatefulWidget {
   final VoidCallback onPassageMissing;
   final StudyCard? Function(_MarkdownPassage) findNote;
   final void Function(_MarkdownPassage, StudyCard?) annotate;
-  final ValueChanged<_MarkdownPassage>? aside, edit;
+  final ValueChanged<_MarkdownPassage> aside;
+  final ValueChanged<_MarkdownPassage>? edit;
   @override
   State<_SelectableMarkdownPassage> createState() =>
       _SelectableMarkdownPassageState();
@@ -666,12 +665,12 @@ class _SelectableMarkdownPassageState
                 widget.annotate(p, note);
               },
             ),
-          if (p != null && widget.aside != null)
+          if (p != null)
             ContextMenuButtonItem(
               label: l10n.studyHandoutAside,
               onPressed: () {
                 dismiss();
-                widget.aside!(p);
+                widget.aside(p);
               },
             ),
           if (p != null)

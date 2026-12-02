@@ -376,15 +376,17 @@ class _ConversationBodyState extends State<_ConversationBody> {
           passage != null &&
           draft == '「${passage.quote}」\n${l10n.studyPassageQuestion}';
       input.text = generatedDraft ? '' : draft;
+      var interrupted = false;
       for (final t in turns) {
         studyUpgradeCitations(t as Map);
         if (t['state'] == 'running' || t['state'] == 'preparing') {
+          interrupted = true;
           t['state'] = 'interrupted';
           t['error'] = l10n.studyTurnReopened;
         }
       }
       setState(() {});
-      if (generatedDraft) {
+      if (generatedDraft || interrupted) {
         await save();
         if (!mounted) return;
       }
@@ -408,8 +410,14 @@ class _ConversationBodyState extends State<_ConversationBody> {
         } else if (initial['pick'] == true) {
           await pickSources();
         }
-      } else
-        await refreshContext();
+      } else {
+        // A synced card may arrive before its conversation file. Use the
+        // persisted source anchors for a preview until the sidecar arrives.
+        final aside = widget.thread.aside;
+        final missing = aside != null && data!['revision'] == 0;
+        if (missing) data!['query'] = studyAsideQuery(aside.sources);
+        await refreshContext(persistRepair: !missing);
+      }
     } catch (e) {
       if (mounted) setState(() => error = '$e');
     }
@@ -419,15 +427,17 @@ class _ConversationBodyState extends State<_ConversationBody> {
     saveTimer?.cancel();
     if (data == null) return false;
     bool ok = true;
+    final host = owner.widget.host;
+    final conversation = widget.thread.conversationId;
     final snapshot = jsonDecode(jsonEncode(data!)) as Map;
     snapshot['draft'] = input.text;
     snapshot['version'] = 2;
     saving = saving.catchError((_) {}).then((_) async {
       snapshot['revision'] = data!['revision'];
       try {
-        final out = await owner.widget.api.saveCanvasConversation(
-          owner.widget.host.id,
-          widget.thread.conversationId,
+        final out = await host.api.saveCanvasConversation(
+          host.id,
+          conversation,
           snapshot,
         );
         data!['revision'] = out['revision'];
@@ -526,7 +536,7 @@ class _ConversationBodyState extends State<_ConversationBody> {
     await refreshContext();
   }
 
-  Future<bool> refreshContext() async {
+  Future<bool> refreshContext({bool persistRepair = true}) async {
     if (data == null || !mounted) return false;
     bool repaired = false;
     setState(() => loading = true);
@@ -551,7 +561,7 @@ class _ConversationBodyState extends State<_ConversationBody> {
           (id, _) => studyVisualBindingChanged(id, previous, q),
         );
         visualFingerprints.removeWhere((id, _) => !visuals.containsKey(id));
-        if (!await save() || !mounted) return true;
+        if (persistRepair && (!await save() || !mounted)) return true;
       }
       final out = await owner.widget.api.canvasContext(
         owner.widget.host.id,
@@ -1038,6 +1048,7 @@ class _ConversationBodyState extends State<_ConversationBody> {
 
   @override
   void dispose() {
+    var needsSave = saveTimer?.isActive == true;
     saveTimer?.cancel();
     pollTimer?.cancel();
     _stopRequested = true;
@@ -1045,6 +1056,7 @@ class _ConversationBodyState extends State<_ConversationBody> {
       for (final turn in turns) {
         if (turn['state'] == 'preparing' || turn['state'] == 'running') {
           turn['state'] = 'interrupted';
+          needsSave = true;
         }
       }
     }
@@ -1052,7 +1064,7 @@ class _ConversationBodyState extends State<_ConversationBody> {
       unawaited(
         owner.widget.api.cancelCanvasRun(runId!).catchError((_) => null),
       );
-    if (data != null) unawaited(save());
+    if (data != null && needsSave) unawaited(save());
     input.dispose();
     super.dispose();
   }

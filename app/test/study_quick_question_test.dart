@@ -26,6 +26,14 @@ class SelectionApi extends fixture.FixtureApi {
     selection = query;
     return {
       'sources': [
+        if (((query['selection'] as Map?)?['stroke_ids'] as List? ?? []).isNotEmpty)
+          {
+            'id': 'selected-ink', 'kind': 'ink', 'availability': 'vision_required',
+            'anchor': {
+              ...query['selection'] as Map, 'id': 'selected-ink', 'kind': 'ink',
+              'workspace_id': id, 'fingerprint': 'original-ink',
+            },
+          },
         for (final id in query['objects'] as List? ?? [])
           {
             'id': 'object-$id',
@@ -290,7 +298,7 @@ void main() {
           ),
         );
       final api = SelectionApi(d.json());
-      await fixture.open(t, api);
+      final key = await fixture.open(t, api);
       await enclose(t, const Rect.fromLTRB(180, 180, 620, 640));
       if (images) {
         await allowImages(t);
@@ -315,7 +323,12 @@ void main() {
         expect(api.uploads, isEmpty);
         expect(api.request!['attachments'], isEmpty);
       }
-      expect(api.conversations, hasLength(1));
+      final aside = key.currentState!.document!.cards.singleWhere((c) => c.passageAside);
+      expect(aside.rect.overlaps(d.cards.first.rect), isFalse);
+      expect(aside.sources.single.objectId, 'page');
+      expect(api.conversations.keys, [aside.conversationId]);
+      expect(find.byKey(const ValueKey('study-stage-idle')), findsNothing);
+      expect(find.descendant(of: find.byKey(ValueKey('study-card/${aside.id}')), matching: find.byType(TextField)), findsOneWidget);
       await t.pumpWidget(const SizedBox());
       await t.pumpAndSettle();
     });
@@ -348,6 +361,42 @@ void main() {
     expect(region[1], closeTo(64 / 348, 1e-6));
     expect(region[2], closeTo(100 / 261, 1e-6));
     expect(region[3], closeTo(100 / 348, 1e-6));
+    await t.pumpWidget(const SizedBox());
+    await t.pumpAndSettle();
+  });
+
+  testWidgets('an ink-only question stays beside the strokes when its sidecar arrives separately', (t) async {
+    final d = StudyDocument()
+      ..camera = Offset.zero
+      ..zoom = 1
+      ..strokes.add(StudyStroke(
+        id: 'ink', layer: 'main', width: 3, color: 0xff222222,
+        points: const [InkPoint(Offset(250, 240), .15), InkPoint(Offset(315, 330), .94)],
+      ));
+    final before = d.strokes.single.json();
+    final api = SelectionApi(d.json());
+    final key = await fixture.open(t, api);
+    await enclose(t, const Rect.fromLTRB(210, 200, 360, 372));
+    await send(t, api);
+    final aside = key.currentState!.document!.cards.single;
+    expect(aside.sources.single.strokeIds, ['ink']);
+    expect(aside.sources.single.region, const Rect.fromLTRB(210, 200, 360, 372));
+    expect(api.request?['selection']['selection']['stroke_ids'], ['ink']);
+    expect(api.uploads, isEmpty);
+    expect(await key.currentState!.flush(), isTrue);
+    await t.pumpWidget(const SizedBox());
+    await t.pumpAndSettle();
+    final history = api.conversations.remove(aside.conversationId)!;
+    final restored = await fixture.open(t, api);
+    expect(api.selection?['selection']['stroke_ids'], ['ink']);
+    expect(api.selection?['selection']['region'], [210, 200, 150, 172]);
+    expect(restored.currentState!.document!.strokes.single.json(), before);
+    await t.pumpWidget(const SizedBox());
+    await t.pumpAndSettle();
+    expect(api.conversations, isEmpty, reason: 'previewing the card must leave space for its synced conversation');
+    api.conversations[aside.conversationId] = history;
+    await fixture.open(t, api);
+    expect(api.conversations[aside.conversationId]?['turns'], hasLength(1));
     await t.pumpWidget(const SizedBox());
     await t.pumpAndSettle();
   });

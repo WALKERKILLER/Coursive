@@ -101,6 +101,36 @@ Finder annotationInput() => find.descendant(
   matching: find.byType(TextField),
 );
 void main() {
+  testWidgets('a standalone notebook keeps a selected passage and its answer on the same canvas', (t) async {
+    const notebook = '0123456789abcdef0123456789abcdef';
+    final api = _AsideApi((sheet()..cards.add(imported())).json());
+    final key = await fixture.open(t, api, notebook: notebook);
+    await t.tap(find.byKey(const ValueKey('study-tool-select')));
+    await t.pumpAndSettle();
+    await selectWord(t, 12, 19);
+    await t.tap(find.text(l10n.studyHandoutAside));
+    await t.pumpAndSettle();
+    final card = key.currentState!.document!.cards.singleWhere((c) => c.passageAside);
+    final anchor = card.sources.single;
+    expect(anchor.workspaceId, 'nb:$notebook');
+    expect(anchor.objectId, 'md');
+    expect(anchor.start, imported().text.lastIndexOf('process'));
+    expect(api.request, isNull);
+    final frame = find.byKey(ValueKey('study-card/${card.id}'));
+    await t.enterText(find.descendant(of: frame, matching: find.byType(TextField)), 'Explain this occurrence');
+    await t.tap(find.descendant(of: frame, matching: find.byTooltip(l10n.studySend)));
+    await t.pumpAndSettle();
+    expect(api.request?['canvas_id'], 'nb:$notebook');
+    expect(api.request?.containsKey('lecture_id'), isFalse);
+    expect(api.request?['selection']['selection'], {'object_id': 'md', 'start': anchor.start, 'end': anchor.end});
+    expect(await key.currentState!.flush(), isTrue);
+    await close(t);
+    await fixture.open(t, api, notebook: notebook);
+    expect(find.descendant(of: frame, matching: find.textContaining('旁问回答', findRichText: true)), findsWidgets);
+    expect(api.conversations[card.conversationId]?['turns'], hasLength(1));
+    await close(t);
+  });
+
   testWidgets('linked Markdown reads and edits the scoped note and ignores late refreshes', (t) async {
     final card = imported('')..generation = 'linked-note'..documentId = 'source-note';
     final api = _CardNoteApi((sheet()..cards.add(card)).json());

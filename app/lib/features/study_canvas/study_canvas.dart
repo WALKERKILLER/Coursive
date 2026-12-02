@@ -1852,6 +1852,7 @@ class StudyCanvasState extends State<StudyCanvas>
                 ? l10n.studyHandoutPrompt
                 : '${l10n.studyHandoutPrompt}\n\n$text',
         },
+        selectionBounds: action == null ? _selectionBounds : null,
         task: action == _QuickStudyAction.outline ? 'propose_outline' : null,
         allowImages: _quickImages,
         snapshot: _quickImages ? _quickSnapshot : null,
@@ -2804,10 +2805,7 @@ class StudyCanvasState extends State<StudyCanvas>
                       'conversation' when c.passageAside => _ConversationBody(
                         key: _conversationKeys.putIfAbsent(c.id, () => GlobalKey<_ConversationBodyState>()),
                         owner: this, thread: _CanvasThread.fromCard(c), active: false,
-                        initial: _initialConversations[c.id] ?? (c.sources.isEmpty ? null : {
-                          'query': _passageQuery(c.sources.first),
-                          'visuals': <Map<String,dynamic>>[],
-                        }),
+                        initial: _initialConversations[c.id],
                       ),
                       'text' when c.passageNote && _editingPassage == c.id => _passageEditor(c),
                       'lecture' => Column(
