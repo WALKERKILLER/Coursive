@@ -6409,6 +6409,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get studyFit => '显示全部材料';
 
   @override
+  String get studyImageAnnotate => '在图片上手写';
+
+  @override
   String get studyImageFailed => '无法读取图片，请重新导入';
 
   @override

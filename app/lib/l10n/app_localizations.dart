@@ -11152,6 +11152,12 @@ abstract class AppLocalizations {
   /// **'显示全部材料'**
   String get studyFit;
 
+  /// No description provided for @studyImageAnnotate.
+  ///
+  /// In zh, this message translates to:
+  /// **'在图片上手写'**
+  String get studyImageAnnotate;
+
   /// No description provided for @studyImageFailed.
   ///
   /// In zh, this message translates to:

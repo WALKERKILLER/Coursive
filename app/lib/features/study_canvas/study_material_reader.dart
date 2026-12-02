@@ -637,14 +637,13 @@ extension _StudyMaterialReader on StudyCanvasState {
     _revealCard(card);
   }
 
-  Widget _focusImage(StudyCard card) => InteractiveViewer(
-    child: Center(
-      child: Image.network(
-        widget.api.fileUrl(card.path),
-        fit: BoxFit.contain,
-        errorBuilder: (_, _, _) => Text(l10n.studyEvidenceMissing),
-      ),
-    ),
+  Widget _focusImage(StudyCard card) => StudyImageReader(
+    key: ValueKey('study-image-reader/${card.id}'),
+    image: NetworkImage(widget.api.fileUrl(card.path)),
+    document: document!, card: card,
+    border: _selection.contains(card.id) ? 2 : 1,
+    color: _color, width: _penWidth, brush: _brush, pressure: _pressure,
+    onLimit: () => _toast(l10n.studyInkLimit),
   );
 
   Future<void> _followMaterialReference(

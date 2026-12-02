@@ -3974,6 +3974,7 @@
   "studyZoomOut": "缩小",
   "studyZoomIn": "放大",
   "studyFit": "显示全部材料",
+  "studyImageAnnotate": "在图片上手写",
   "studyImageFailed": "无法读取图片，请重新导入",
   "studyViewportUnsaved": "本机画布视图尚未保存",
   "studyViewportUnsavedBody": "画布内容已保存。现在退出，下次打开时可能会恢复到上一次的视图。",

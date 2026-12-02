@@ -53,6 +53,7 @@ import 'study_visual.dart';
 import 'study_canvas_video.dart';
 import 'study_canvas_papers.dart';
 import 'study_viewport.dart';
+import 'study_image_reader.dart';
 import 'study_canvas_top_bar.dart';
 import 'study_canvas_persistence.dart';
 import 'study_card_notes.dart';
