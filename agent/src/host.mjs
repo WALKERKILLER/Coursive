@@ -2,7 +2,7 @@
 // daemon starts this process, reads "AGENT_READY <port>" and proxies /agent/*.
 import { availableCanvasSkills,runCanvasSkill } from "./canvas-skills.mjs";
 import { CanvasDeskGateway } from "./canvas-desk.mjs";
-import { fetchBytes } from "./daemon.mjs";
+import { fetchBytes, withScheduledAccess } from "./daemon.mjs";
 import { createServer } from "node:http";
 import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
@@ -731,7 +731,10 @@ const TASK_TIMEOUT_MS = 15 * 60_000;
 
 // Runs a task as a new conversation with no user present.
 async function runTask(task, signal) {
- if(task.canvas_skill){const draft=await runCanvasSkill(plugins,api,task.canvas_skill,{scheduled:true,signal});return {status:"ok",summary:draft.title+" · "+draft.draft_id,cost:0};}
+	if (task.canvas_skill) {
+		const draft = await withScheduledAccess(() => runCanvasSkill(plugins, api, task.canvas_skill, { scheduled: true, signal }));
+		return { status: "ok", summary: draft.title + " · " + draft.draft_id, cost: 0 };
+	}
 	const conv = await openConversation(undefined, { kind: "task" });
 	const s = conv.session;
 	Object.assign(conv, { purpose: "task", taskId: task.id, busy: true, calls: 0, context: null, lastUser: task.prompt });

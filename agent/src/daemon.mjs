@@ -1,13 +1,29 @@
 // Minimal client for the daemon daemon API (the agent's only data source).
+import { AsyncLocalStorage } from "node:async_hooks";
+
 const BASE = process.env.COURSIVE_URL ?? "http://127.0.0.1:0";
 const TOKEN = process.env.COURSIVE_TOKEN ?? "";
 const sessionIndexKey = process.env.COURSIVE_SESSION_INDEX_KEY ?? "";
 delete process.env.COURSIVE_SESSION_INDEX_KEY; // Child tools inherit no index credential.
 
+const scheduledToken = process.env.COURSIVE_SCHEDULED_TOKEN;
+delete process.env.COURSIVE_SCHEDULED_TOKEN;
+const scheduledAccess = new AsyncLocalStorage();
+
+export function withScheduledAccess(run) {
+	return scheduledAccess.run(true, run);
+}
+
+function requestToken() {
+	if (!scheduledAccess.getStore()) return TOKEN;
+	if (!scheduledToken) throw new Error("Scheduled daemon credential unavailable");
+	return scheduledToken;
+}
+
 export async function editSessionIndex(id, entry) {
 	const response = await fetch(BASE + "/api/agent/session-index/" + encodeURIComponent(id), {
 		method: entry === null ? "DELETE" : "PUT",
-		headers: { Authorization: `Bearer ${TOKEN}`, "X-Coursive-Session-Index": sessionIndexKey, "Content-Type": "application/json" },
+		headers: { Authorization: `Bearer ${requestToken()}`, "X-Coursive-Session-Index": sessionIndexKey, "Content-Type": "application/json" },
 		body: entry === null ? undefined : JSON.stringify(entry),
 		redirect: "error",
 		signal: AbortSignal.timeout(60_000),
@@ -40,7 +56,7 @@ async function requireSuccess(response, fallback = `HTTP ${response.status}`) {
 export async function api(method, path, body) {
 	const res = await fetch(BASE + path, {
 		method,
-		headers: { Authorization: `Bearer ${TOKEN}`, "Content-Type": "application/json" },
+		headers: { Authorization: `Bearer ${requestToken()}`, "Content-Type": "application/json" },
 		body: body === undefined ? undefined : JSON.stringify(body),
 		signal: AbortSignal.timeout(60_000),
 	});
@@ -59,7 +75,7 @@ export const get = (path) => api("GET", path);
 
 /** Fetch binary content (an image) from daemon. */
 export async function fetchBytes(path, { maxBytes = Infinity, signal } = {}) {
-	const res = await fetch(BASE + path, { headers: { Authorization: `Bearer ${TOKEN}` }, signal: AbortSignal.any([signal ?? new AbortController().signal, AbortSignal.timeout(60_000)]) });
+	const res = await fetch(BASE + path, { headers: { Authorization: `Bearer ${requestToken()}` }, signal: AbortSignal.any([signal ?? new AbortController().signal, AbortSignal.timeout(60_000)]) });
 	await requireSuccess(res);
 	const chunks = [];
 	let size = 0;
@@ -79,7 +95,7 @@ export const libraryCatalog = (courseId) => get('/api/library/catalog'+(courseId
 export const createLocalCourse = (title, teacher = '') => api('POST', '/api/local-courses', {title, teacher});
 export async function importLocalVideo(course, name, bytes) {
 	const response = await fetch(`${BASE}/api/courses/${encodeURIComponent(course)}/local-videos?name=${encodeURIComponent(name)}`, {
-		method: 'POST', headers: {Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/octet-stream'}, body: bytes, signal: AbortSignal.timeout(600_000),
+		method: 'POST', headers: {Authorization: `Bearer ${requestToken()}`, 'Content-Type': 'application/octet-stream'}, body: bytes, signal: AbortSignal.timeout(600_000),
 	});
 	await requireSuccess(response);
 	return response.json();
@@ -102,7 +118,7 @@ export async function importStudyAsset(id, name, bytes) {
 }
 async function uploadAssetAt(base,name,bytes) {
 	const response = await fetch(`${BASE}${base}/assets?name=${encodeURIComponent(name)}`, {
-		method: 'POST', headers: { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/octet-stream' }, body: bytes, signal: AbortSignal.timeout(180_000),
+		method: 'POST', headers: { Authorization: `Bearer ${requestToken()}`, 'Content-Type': 'application/octet-stream' }, body: bytes, signal: AbortSignal.timeout(180_000),
 	});
 	await requireSuccess(response);
 	return response.json();
@@ -133,7 +149,7 @@ export async function uploadStudyAttachment(lecture,bytes,selection){
 }
 async function uploadAttachmentAt(base,bytes,selection) {
  const form=new FormData();form.append('image',new Blob([bytes],{type:'image/png'}),'selection.png');form.append('selection',JSON.stringify(selection));
- const response=await fetch(`${BASE}${base}/attachments`,{method:'POST',headers:{Authorization:`Bearer ${TOKEN}`},body:form,signal:AbortSignal.timeout(60000)});
+ const response=await fetch(`${BASE}${base}/attachments`,{method:'POST',headers:{Authorization:`Bearer ${requestToken()}`},body:form,signal:AbortSignal.timeout(60000)});
  await requireSuccess(response);
  return response.json();
 }
@@ -145,7 +161,7 @@ export const readNotebookCanvas = (id) => get('/api/notebooks/' + encodeURICompo
 export const saveNotebookCanvas = (id, document) => api('PUT', '/api/notebooks/' + encodeURIComponent(id) + '/canvas', document);
 export const notebookPDFPage = (id, source, page) => get(`/api/notebooks/${encodeURIComponent(id)}/pdf-page?${new URLSearchParams({source, page:String(page)})}`);
 export async function importNotebookAsset(id, name, bytes, {paged = false} = {}) {
- const response = await fetch(`${BASE}/api/notebooks/${encodeURIComponent(id)}/assets?name=${encodeURIComponent(name)}${paged ? "&paged=1" : ""}`, {method:'POST',headers:{Authorization:`Bearer ${TOKEN}`,'Content-Type':'application/octet-stream'},body:bytes, signal:AbortSignal.timeout(180_000)});
+ const response = await fetch(`${BASE}/api/notebooks/${encodeURIComponent(id)}/assets?name=${encodeURIComponent(name)}${paged ? "&paged=1" : ""}`, {method:'POST',headers:{Authorization:`Bearer ${requestToken()}`,'Content-Type':'application/octet-stream'},body:bytes, signal:AbortSignal.timeout(180_000)});
  await requireSuccess(response);
  return response.json();
 }
@@ -192,7 +208,7 @@ export const revertCanvasCommit = (id,commit) => api('POST',canvasPath(id)+'/com
 export const listCanvasSidebarThreads = id => get(canvasPath(id)+'/conversations');
 export const exportCanvasBundle = (id,withMedia=false) => fetchBytes(canvasPath(id)+'/bundle?media='+(withMedia?'1':'0'),{maxBytes:1024**3});
 export async function importCanvasBundle(bytes){
- const res=await fetch(BASE+'/api/canvases/import-bundle',{method:'POST',headers:{Authorization:'Bearer '+TOKEN,'Content-Type':'application/octet-stream'},body:bytes,signal:AbortSignal.timeout(600000)});
+ const res=await fetch(BASE+'/api/canvases/import-bundle',{method:'POST',headers:{Authorization:'Bearer '+requestToken(),'Content-Type':'application/octet-stream'},body:bytes,signal:AbortSignal.timeout(600000)});
  await requireSuccess(res);
  return res.json();
 }

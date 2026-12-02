@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -143,4 +144,42 @@ func (l *Library) RemoveCourseware(ctx context.Context, lectureID, rel string) (
 		return freed, l.WriteLectureJSON(ctx, lectureID)
 	}
 	return 0, fmt.Errorf("没有这个课件")
+}
+
+// OpenCourseImage serves unattended vision tools only regular image files in
+// the courses tree. General media playback has its own authenticated surface.
+func (l *Library) OpenCourseImage(rel string) (*os.File, error) {
+	if !strings.HasPrefix(rel, "courses/") || !fs.ValidPath(rel) || strings.ContainsAny(rel, "\\:") {
+		return nil, ErrStudyInvalid
+	}
+	switch strings.ToLower(filepath.Ext(rel)) {
+	case ".jpg", ".jpeg", ".png", ".webp", ".gif", ".avif", ".bmp", ".tif", ".tiff":
+	default:
+		return nil, ErrStudyInvalid
+	}
+	dir, err := os.OpenRoot(l.Root)
+	if err != nil {
+		return nil, err
+	}
+	parts := strings.Split(rel, "/")
+	for _, part := range parts[:len(parts)-1] {
+		info, err := dir.Lstat(part)
+		if err != nil || !info.IsDir() {
+			dir.Close()
+			return nil, ErrStudyInvalid
+		}
+		child, err := dir.OpenRoot(part)
+		dir.Close()
+		if err != nil {
+			return nil, err
+		}
+		actual, err := child.Stat(".")
+		if err != nil || !os.SameFile(info, actual) {
+			child.Close()
+			return nil, ErrStudyInvalid
+		}
+		dir = child
+	}
+	defer dir.Close()
+	return openRegular(dir, parts[len(parts)-1])
 }

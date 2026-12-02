@@ -30,6 +30,9 @@ func (s *Server) canvasDrafts(w http.ResponseWriter, r *http.Request) (any, erro
 		if decoder.Decode(&d) != nil {
 			return nil, badRequest("草稿无效")
 		}
+		if isScheduled(r.Context()) {
+			d.Author.Kind = "scheduled"
+		}
 		result, err = s.Lib.CreateDraft(r.Context(), canvas, d)
 	}
 	if err != nil {

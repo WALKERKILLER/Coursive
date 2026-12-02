@@ -109,11 +109,14 @@ async function run(base, token,root) {
     step("staging a skill leaves the canvas empty",(await ok("GET",canvasPath+"/document")).objects.length===0);
     const acceptedSkill=await ok("POST",canvasPath+"/drafts/"+draft.draft_id+"/apply",{});
     step("accepting a skill produces one reversible commit",!!acceptedSkill.commit.commit_id,acceptedSkill);
+    const beforeSchedule = await ok("GET", canvasPath + "/document");
     const task=await ok("POST","/agent/tasks",{name:"Review session",prompt:"Draft review",schedule:{type:"daily",time:"12:00"},canvas_skill:q});
     await ok("POST","/agent/tasks/"+task.id+"/run",{});
     let runs=[];
     for(let i=0;i<100&&!runs.length;i++){await new Promise(r=>setTimeout(r,50));runs=await ok("GET","/agent/tasks/"+task.id+"/runs");}
     step("scheduled template uses the same draft inbox",runs[0]?.status==="ok" && (await ok("GET",canvasPath+"/drafts")).some(d=>d.author.kind==="scheduled"),runs);
+    const afterSchedule = await ok("GET", canvasPath + "/document");
+    step("scheduled run preserves the full accepted document and revision", JSON.stringify(afterSchedule) === JSON.stringify(beforeSchedule));
     await ok("DELETE","/agent/tasks/"+task.id);
     const headers={authorization:"Bearer "+token};
     const bundle=await fetch(base+canvasPath+"/bundle",{headers});

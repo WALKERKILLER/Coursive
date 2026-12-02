@@ -6,7 +6,7 @@
 // and loaded on demand with find_tools, so tool schemas do not fill the
 // context of every request.
 import { Type } from "typebox";
-import { api, get } from "./daemon.mjs";
+import { api, get, withScheduledAccess } from "./daemon.mjs";
 import { checkQuiz, QUIZ_PLAYBOOK } from "./practice.mjs";
 import { generateTimeline } from "./timeline.mjs";
 import { seeImages } from "./vision.mjs";
@@ -824,14 +824,17 @@ export function guard(conv, tool) {
 		...tool,
 		execute: async (id, params, signal, ...rest) => {
 			const kind = WRITE_TOOLS.get(tool.name);
-			if (conv.writes && kind) {
+			const scheduled = conv.scope === "scheduled" || Boolean(conv.writes);
+			if (scheduled && kind) {
 				throw new Error(`这个定时任务没有被允许「${kind}」，${tool.name} 已拒绝。不要再尝试写入，把结果写在总结里。`);
 			}
 			conv.calls = (conv.calls ?? 0) + 1;
 			if (conv.calls > TURN_TOOL_BUDGET) {
 				throw new Error(`本轮已调用 ${TURN_TOOL_BUDGET} 次工具，已达上限。请基于已获得的信息直接回答，并告诉用户还缺什么。`);
 			}
-			const r = await run(id, params, signal, ...rest);
+			const r = scheduled
+				? await withScheduledAccess(() => run(id, params, signal, ...rest))
+				: await run(id, params, signal, ...rest);
 			for (const c of r.content ?? []) {
 				if (c.type === "text" && c.text.length > MAX_RESULT_CHARS) {
 					c.text = `${c.text.slice(0, MAX_RESULT_CHARS)}\n…(结果过长，已截断；请缩小范围或分页读取)`;

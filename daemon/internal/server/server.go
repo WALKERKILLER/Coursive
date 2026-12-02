@@ -45,6 +45,7 @@ var Version = "0.1.0"
 
 type Server struct {
 	Token           string
+	ScheduledToken  string // Scoped to unattended study reads and pending proposals.
 	SessionIndexKey string // Private to the supervised assistant process.
 	// Sources runs the installed source plugins.
 	Sources *sources.Registry
@@ -106,7 +107,7 @@ func (s *Server) Handler() http.Handler {
 				writeErr(w, err)
 				return
 			}
-			if s.Data != nil && r.Pattern != "PUT /api/canvases/{id}/viewport" && r.Pattern != "POST /api/canvases/{id}/trace" && r.Method != "GET" && !strings.HasPrefix(r.URL.Path, "/api/sync") && !strings.HasPrefix(r.URL.Path, "/api/data") {
+			if s.Data != nil && (!isScheduled(r.Context()) || r.Pattern == "POST /api/canvases/{id}/drafts") && r.Pattern != "PUT /api/canvases/{id}/viewport" && r.Pattern != "POST /api/canvases/{id}/trace" && r.Method != "GET" && !strings.HasPrefix(r.URL.Path, "/api/sync") && !strings.HasPrefix(r.URL.Path, "/api/data") {
 				s.Data.Soon(s.Ctx)
 			}
 			if v != nil {
@@ -434,7 +435,7 @@ func (s *Server) Handler() http.Handler {
 }
 
 // auth accepts the token as a Bearer header or ?token= (for media players).
-func (s *Server) auth(next http.Handler) http.Handler {
+func (s *Server) auth(next *http.ServeMux) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/api/health" {
 			next.ServeHTTP(w, r)
@@ -444,7 +445,14 @@ func (s *Server) auth(next http.Handler) http.Handler {
 		if tok == "" {
 			tok = r.URL.Query().Get("token")
 		}
-		if subtle.ConstantTimeCompare([]byte(tok), []byte(s.Token)) != 1 {
+		if s.ScheduledToken != "" && subtle.ConstantTimeCompare([]byte(tok), []byte(s.ScheduledToken)) == 1 {
+			_, pattern := next.Handler(r)
+			if !scheduledRoute(pattern) {
+				writeJSON(w, http.StatusForbidden, map[string]string{"error": "scheduled task cannot perform this operation"})
+				return
+			}
+			r = r.WithContext(context.WithValue(r.Context(), scheduledRequestKey{}, true))
+		} else if subtle.ConstantTimeCompare([]byte(tok), []byte(s.Token)) != 1 {
 			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized"})
 			return
 		}
@@ -510,7 +518,7 @@ func (s *Server) courses(_ http.ResponseWriter, r *http.Request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if len(s.Sources.SignedIn()) == 0 {
+	if isScheduled(ctx) || len(s.Sources.SignedIn()) == 0 {
 		return s.markRefreshable(cs), nil
 	}
 	if r.URL.Query().Get("sync") == "1" || len(cs) == 0 {
@@ -554,7 +562,7 @@ func (s *Server) lectures(_ http.ResponseWriter, r *http.Request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if r.URL.Query().Get("sync") == "1" || len(ls) == 0 {
+	if !isScheduled(ctx) && (r.URL.Query().Get("sync") == "1" || len(ls) == 0) {
 		if err := s.syncLectures(ctx, id); err != nil && len(ls) == 0 {
 			return nil, err
 		}
@@ -741,7 +749,7 @@ func (s *Server) lectureSlides(ctx context.Context, id string) ([]store.Slide, e
 		for i, sn := range snaps {
 			sl = append(sl, store.Slide{Idx: i + 1, TSec: sn.TSec, IsKey: sn.Key, RemoteURL: sn.URL})
 		}
-		if len(sl) > 0 {
+		if len(sl) > 0 && !isScheduled(ctx) {
 			s.St.ReplaceSlides(ctx, id, sl)
 		}
 	}
@@ -800,7 +808,11 @@ func (s *Server) slideImage(w http.ResponseWriter, r *http.Request) {
 		}
 		w.Header().Set("Cache-Control", "private, max-age=86400")
 		if x.Path != "" {
-			if abs := s.Lib.Abs(x.Path); fileExists(abs) {
+			if isScheduled(ctx) {
+				if s.serveCourseImage(w, r, x.Path) {
+					return
+				}
+			} else if abs := s.Lib.Abs(x.Path); fileExists(abs) {
 				http.ServeFile(w, r, abs)
 				return
 			}
@@ -1131,6 +1143,12 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) files(w http.ResponseWriter, r *http.Request) {
+	if isScheduled(r.Context()) {
+		if !s.serveCourseImage(w, r, r.PathValue("rel")) {
+			http.NotFound(w, r)
+		}
+		return
+	}
 	rel := path.Clean("/" + r.PathValue("rel"))
 	abs := s.Lib.Abs(strings.TrimPrefix(rel, "/"))
 	if !strings.HasPrefix(abs, filepath.Clean(s.Lib.Root)+string(filepath.Separator)) {

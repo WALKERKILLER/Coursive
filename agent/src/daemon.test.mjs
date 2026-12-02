@@ -52,3 +52,33 @@ test('daemon HTTP failures retain their status across JSON, binary and upload ad
     }
   }
 });
+
+test('parallel scheduled and interactive requests use separate credentials', async t => {
+  const server = createServer((req, res) => res.end(JSON.stringify(req.headers.authorization)));
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const env = ['COURSIVE_URL', 'COURSIVE_TOKEN', 'COURSIVE_SCHEDULED_TOKEN'];
+  const previous = env.map(key => process.env[key]);
+  try {
+    process.env.COURSIVE_URL = 'http://127.0.0.1:' + server.address().port;
+    process.env.COURSIVE_TOKEN = 'interactive-fixture';
+    process.env.COURSIVE_SCHEDULED_TOKEN = 'scheduled-fixture';
+    const client = await import('./daemon.mjs?scoped-access-test');
+    assert.equal(process.env.COURSIVE_SCHEDULED_TOKEN, undefined);
+    const results = await Promise.all([
+      client.withScheduledAccess(async () => {
+        await new Promise(resolve => setImmediate(resolve));
+        return client.get('/api/notes');
+      }),
+      client.get('/api/notes'),
+    ]);
+    assert.deepEqual(results, ['Bearer scheduled-fixture', 'Bearer interactive-fixture']);
+    const missing = await import('./daemon.mjs?missing-scheduled-test');
+    await assert.rejects(missing.withScheduledAccess(() => missing.get('/api/notes')), /credential unavailable/);
+  } finally {
+    env.forEach((key, i) => {
+      if (previous[i] === undefined) delete process.env[key];
+      else process.env[key] = previous[i];
+    });
+  }
+});
