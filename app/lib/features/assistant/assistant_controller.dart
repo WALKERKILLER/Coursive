@@ -37,8 +37,17 @@ class ChatBlock {
 }
 
 class ChatMessage {
-  ChatMessage.user(this.text) : role = 'user';
-  ChatMessage.assistant() : role = 'assistant', text = '';
+  ChatMessage.user(this.text, {this.canvas}) : role = 'user';
+  ChatMessage.assistant() : role = 'assistant', text = '', canvas = null;
+  final Map<String, dynamic>? canvas;
+
+  String? evidenceCanvas;
+  List<Map> evidence = const [];
+  void readEvidence(Map data) {
+    if (data['canvas_id'] is! String || data['evidence'] is! List) return;
+    evidenceCanvas = data['canvas_id'] as String;
+    evidence = (data['evidence'] as List).whereType<Map>().toList();
+  }
 
   final String role;
   final String text;
@@ -496,10 +505,11 @@ class AssistantController extends ChangeNotifier {
     for (final m in raw.whereType<Map>()) {
       switch (m['role']) {
         case 'user':
-          out.add(ChatMessage.user('${m['text'] ?? ''}'));
+          out.add(ChatMessage.user('${m['text'] ?? ''}', canvas: (m['canvas'] as Map?)?.cast<String, dynamic>()));
         case 'assistant':
           // Consecutive assistant/tool messages render as one turn.
           final turn = out.isNotEmpty && out.last.role == 'assistant' ? out.last : (ChatMessage.assistant()..also(out.add));
+          turn.readEvidence(m);
           for (final b in jsonList(m['blocks']).whereType<Map>()) {
             switch (b['type']) {
               case 'text':
@@ -540,7 +550,7 @@ class AssistantController extends ChangeNotifier {
     return c;
   }
 
-  Future<void> send(String text) async {
+  Future<void> send(String text, {Map<String, dynamic>? canvas}) async {
     final msg = text.trim();
     if (msg.isEmpty || loadingSession || busy || !ready) return;
     final selection = _selection;
@@ -553,16 +563,18 @@ class AssistantController extends ChangeNotifier {
       notifyListeners();
       return;
     }
-    ActivityTracker.instance?.count('ask', lectureId: players.value?.lectureId ?? '');
+    final canvasId = canvas?['id'] as String?;
+    ActivityTracker.instance?.count('ask', lectureId: canvasId == null
+        ? players.value?.lectureId ?? '' : canvasId.startsWith('lec:') ? canvasId.substring(4) : '');
     final reply = ChatMessage.assistant()..streaming = true;
-    messages = [...messages, ChatMessage.user(msg), reply];
+    messages = [...messages, ChatMessage.user(msg, canvas: canvas), reply];
     final done = _turnDone = Completer<void>();
     _stream = app.api.sse('/agent/chat', method: 'POST', body: {
       'session_id': ?sessionId,
       if (sessionId == null) 'course_id': ?course?.id,
       if (selected case final choice?) 'model_choice': {'provider':choice['provider'],'model':choice['model']},
       'message': msg,
-      'context': _context(),
+      if (canvas == null) 'context': _context() else 'canvas': canvas,
     }).listen(
       (e) { if (_turnDone == done) _onEvent(reply, e); },
       onError: (Object e) {
@@ -589,6 +601,7 @@ class AssistantController extends ChangeNotifier {
         r.blocks.add(e['kind'] == 'thinking' ? ChatBlock.thinking() : ChatBlock.text());
         r.status = null;
       case 'text':
+        r.readEvidence(e);
         final b = r.lastBlock;
         if (b == null || b.kind != 'text') r.blocks.add(ChatBlock.text());
         r.lastBlock!.text += '${e['delta']}';
@@ -690,10 +703,10 @@ class AssistantController extends ChangeNotifier {
   }
 
   /// Regenerate: resend the last user message in a fresh turn.
-  Future<void> retryLast() async {
+  Future<void> retryLast({Map<String, dynamic>? canvas}) async {
     final last = messages.lastWhere((m) => m.role == 'user', orElse: () => ChatMessage.user(''));
     if (last.text.isEmpty) return;
-    await send(last.text);
+    await send(last.text, canvas: last.canvas ?? canvas);
   }
 
   @override

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:desktop_drop/desktop_drop.dart';
@@ -48,6 +49,18 @@ class _Api extends FixtureApi {
     }
     if (path == '/api/lectures/fixture/media') return {'streams': []};
     return super.get(path, query);
+  }
+
+  Map? lastChat;
+  @override
+  Stream<Map<String, dynamic>> sse(String path, {String method = 'GET', Object? body}) {
+    if (path != '/agent/chat') return super.sse(path, method: method, body: body);
+    lastChat = {'route': path, 'method': method, 'request': body};
+    return Stream.fromIterable([
+      {'type':'start', 'session_id':'shared-session'},
+      {'type':'text', 'delta':'Selection received'},
+      {'type':'done'},
+    ]);
   }
 
   final bundles=<int>[];
@@ -117,11 +130,14 @@ class _App extends AppState {
 class _Agent extends AssistantController {
   _Agent(AppState app) : super(app, ScreenContext(), PlayerHub());
   final tasks = <String>[];
+  Map<String, dynamic>? sentCanvas;
   @override
   bool get ready => true;
   @override
-  Future<void> send(String text) async {
+  Future<void> send(String text, {Map<String, dynamic>? canvas}) async {
+    sentCanvas = canvas;
     tasks.add(text);
+    if (canvas != null) await super.send(text, canvas: canvas);
   }
 }
 
@@ -242,6 +258,69 @@ void main() {
       await t.pumpWidget(const SizedBox());
     },
   );
+  testWidgets('canvas capsule overlays the same session and freezes its selection', (t) async {
+    final (api, agent) = await pump(t, const CanvasGrid());
+    agent.sessionId = 'shared-session';
+    agent.messages = [ChatMessage.user('Previous conversation')];
+    final original = StudyDocument()..cards.add(StudyCard(
+      id: 'source', type: 'text', layer: 'main', text: 'Select this source',
+      rect: const Rect.fromLTWH(120, 120, 420, 220),
+    ));
+    api.doc = original.json();
+    api.viewport = {'camera': {'x': 0, 'y': 0, 'z': 1}};
+    await t.tap(find.text(l10n.canvasStartNew));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 400));
+    await t.pumpAndSettle();
+    final surface = find.byType(StudyCanvas);
+    final state = t.state<StudyCanvasState>(surface);
+    final before = (t.getRect(surface), state.document!.camera, state.document!.zoom);
+    expect(find.byType(AssistantPanel), findsNothing);
+    final text = t.widget<SelectableText>(find.byWidgetPredicate((w) => w is SelectableText && w.data == 'Select this source'));
+    text.onSelectionChanged!(const TextSelection(baseOffset: 7, extentOffset: 11), SelectionChangedCause.drag);
+    final capsule = find.byKey(const ValueKey('study-assistant-capsule'));
+    expect(t.getCenter(capsule).dx, greaterThan(900));
+    await t.tap(capsule);
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 400));
+    expect(find.byType(AssistantPanel), findsOneWidget);
+    expect(find.text('Previous conversation'), findsOneWidget);
+    await t.enterText(find.descendant(of: find.byType(AssistantPanel), matching: find.byType(TextField)).last, 'Explain this');
+    await t.pump();
+    await t.tap(find.descendant(of: find.byType(AssistantPanel), matching: find.byIcon(Icons.arrow_upward_rounded)));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 400));
+    expect(agent.tasks, ['Explain this']);
+    expect(agent.sentCanvas?['id'], 'nb:0123456789abcdef0123456789abcdef');
+    expect(agent.sentCanvas?['selection']['objects'], ['source']);
+    expect(agent.sentCanvas?['selection']['selection']['start'], 7);
+    expect(agent.sentCanvas?['selection']['selection']['end'], 11);
+    expect(agent.sentCanvas?['selection']['revision'], state.document!.revision);
+    final wire = jsonDecode(File('../daemon/internal/server/testdata/canvas-library/resident-chat.json').readAsStringSync()) as Map;
+    expect(api.lastChat?['route'], wire['route']);
+    expect(api.lastChat?['method'], wire['method']);
+    final payload = api.lastChat?['request'] as Map;
+    expect(payload['session_id'], wire['request']['session_id']);
+    expect(payload['message'], wire['request']['message']);
+    expect(payload.containsKey('context'), isFalse);
+    final selected = wire['request']['canvas']['selection'] as Map;
+    expect(payload['canvas']['id'], wire['request']['canvas']['id']);
+    expect(payload['canvas']['selection']['revision'], selected['revision']);
+    expect(payload['canvas']['selection']['objects'], selected['objects']);
+    for (final entry in (selected['selection'] as Map).entries) {
+      expect(payload['canvas']['selection']['selection'][entry.key], entry.value);
+    }
+    await t.tap(find.byTooltip(l10n.commonCollapse));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 400));
+    expect((t.getRect(surface), state.document!.camera, state.document!.zoom), before);
+    expect(find.byType(AssistantPanel), findsNothing);
+    expect(agent.sessionId, 'shared-session');
+    expect(state.document!.cards.single.id, 'source');
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 3));
+  });
+
   testWidgets('blank opens directly and closing requests conditional discard', (
     t,
   ) async {

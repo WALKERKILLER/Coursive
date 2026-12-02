@@ -124,8 +124,12 @@ Future<void> showAssistantSheet(BuildContext context) => showModalBottomSheet(
 /// Resident assistant: docked beside the shell on wide windows, full screen on
 /// phones, and as a tab inside the player.
 class AssistantPanel extends StatefulWidget {
-  const AssistantPanel({super.key, required this.docked, this.embedded = false});
+  const AssistantPanel({super.key, required this.docked, this.embedded = false, this.canvas, this.canvasTitle, this.onCollapse, this.onCanvasEvidence});
   final bool docked;
+  final Map<String, dynamic>? canvas;
+  final String? canvasTitle;
+  final VoidCallback? onCollapse;
+  final ValueChanged<Map>? onCanvasEvidence;
 
   /// Inside another surface (player tab): no close/undock controls.
   final bool embedded;
@@ -179,7 +183,7 @@ class _AssistantPanelState extends State<AssistantPanel> {
     final t = _input.text;
     if (t.trim().isEmpty || a.busy || a.loadingSession) return;
     _input.clear();
-    a.send(t);
+    a.send(t, canvas: widget.canvas);
     _toBottom();
   }
 
@@ -332,7 +336,9 @@ class _AssistantPanelState extends State<AssistantPanel> {
                   },
             icon: const Icon(Icons.add_comment_outlined),
           ),
-          if (!widget.embedded)
+          if (widget.onCollapse != null)
+            IconButton(tooltip: l10n.commonCollapse, onPressed: widget.onCollapse, icon: const Icon(Icons.close_rounded))
+          else if (!widget.embedded)
             IconButton(
               tooltip: widget.docked ? l10n.commonCollapse : l10n.commonClose,
               visualDensity: VisualDensity.compact,
@@ -490,7 +496,8 @@ class _AssistantPanelState extends State<AssistantPanel> {
             final isLast = i == 0;
             return m.role == 'user'
                 ? _UserBubble(text: m.text)
-                : _AssistantTurn(msg: m, last: isLast, onAction: runAction, onRetry: isLast && !m.streaming ? a.retryLast : null);
+                : _AssistantTurn(msg: m, last: isLast, onAction: runAction,
+                    onEvidence: widget.canvas?['id'] == m.evidenceCanvas ? widget.onCanvasEvidence : null, onRetry: isLast && !m.streaming ? () => a.retryLast(canvas: widget.canvas) : null);
           },
         ),
       ),
@@ -568,7 +575,7 @@ class _AssistantPanelState extends State<AssistantPanel> {
     final tt = Theme.of(context).textTheme;
     final screen = context.watch<ScreenContext>().value;
     final player = context.watch<PlayerHub>().value;
-    final ctxLabel = player != null ? l10n.chatContextPlaying : l10n.chatContextScreen(screen['course'] ?? screen['screen'] ?? '');
+    final ctxLabel = widget.canvas != null ? l10n.chatContextScreen(widget.canvasTitle ?? l10n.studyTitle) : player != null ? l10n.chatContextPlaying : l10n.chatContextScreen(screen['course'] ?? screen['screen'] ?? '');
     return Padding(
       padding: const EdgeInsets.fromLTRB(Space.md, Space.xs, Space.md, Space.md),
       child: Container(
@@ -581,7 +588,10 @@ class _AssistantPanelState extends State<AssistantPanel> {
             const SizedBox(width: 4),
             Expanded(child: Text(ctxLabel, style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant), maxLines: 1, overflow: TextOverflow.ellipsis)),
             const SizedBox(width: Space.sm),
-            ApprovalModeChip(mode: a.approval, onChanged: (m) => _setApproval(context, a, m)),
+            if (widget.canvas == null)
+              ApprovalModeChip(mode: a.approval, onChanged: (m) => _setApproval(context, a, m))
+            else
+              Text(l10n.canvasWritesNeedReview, style: tt.labelSmall),
           ]),
           _ModeChips(context_: {'session_id': a.sessionId}),
           Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -599,7 +609,7 @@ class _AssistantPanelState extends State<AssistantPanel> {
               },
               onPrompt: (p) {
                 if (a.busy || a.loadingSession) return;
-                a.send(p);
+                a.send(p, canvas: widget.canvas);
                 _toBottom();
               },
             ),
@@ -607,7 +617,7 @@ class _AssistantPanelState extends State<AssistantPanel> {
               child: CallbackShortcuts(
                 bindings: {
                   const SingleActivator(LogicalKeyboardKey.enter): _send,
-                  const SingleActivator(LogicalKeyboardKey.tab, shift: true): () => _setApproval(context, a, a.approval == 'ask' ? 'auto' : 'ask'),
+                  if (widget.canvas == null) const SingleActivator(LogicalKeyboardKey.tab, shift: true): () => _setApproval(context, a, a.approval == 'ask' ? 'auto' : 'ask'),
                 },
                 child: TextField(
                   controller: _input,
@@ -1052,8 +1062,9 @@ class _UserBubble extends StatelessWidget {
 }
 
 class _AssistantTurn extends StatelessWidget {
-  const _AssistantTurn({required this.msg, required this.last, required this.onAction, this.onRetry});
+  const _AssistantTurn({required this.msg, required this.last, required this.onAction, this.onRetry, this.onEvidence});
   final ChatMessage msg;
+  final ValueChanged<Map>? onEvidence;
   final bool last;
   final ValueChanged<Map<String, dynamic>> onAction;
   final VoidCallback? onRetry;
@@ -1114,7 +1125,27 @@ class _AssistantTurn extends StatelessWidget {
         default:
           if (b.text.isNotEmpty) {
             children.add(CoursiveMarkdown(
-              b.text,
+              msg.evidenceCanvas == null ? b.text : studyEvidenceMarkdown(b.text, msg.evidence),
+              evidenceBuilder: msg.evidenceCanvas == null ? null : (id, _) {
+                final i = msg.evidence.indexWhere((entry) => entry['id'] == id);
+                if (i < 0) return const SizedBox.shrink();
+                final entry = msg.evidence[i];
+                final label = '${entry['label'] ?? l10n.sourcesTitle}';
+                return RefChip(
+                  icon: Icons.format_quote_rounded,
+                  label: '${i + 1}',
+                  onTap: () {
+                    if (onEvidence != null) {
+                      onEvidence!(entry);
+                    } else {
+                      showDialog<void>(context: context, builder: (_) => AlertDialog(
+                        title: Text(label),
+                        content: SelectableText('${entry['anchor']?['quote'] ?? ''}'),
+                      ));
+                    }
+                  },
+                );
+              },
               style: tt.bodyMedium?.copyWith(height: 1.65),
               lectureId: ctxLecture,
               onRef: (r) => r is LectureRef

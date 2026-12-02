@@ -3,21 +3,6 @@ part of 'study_canvas.dart';
 // Grounded answers: numbered citations, the view a citation leads to and the
 // way back. Contract: docs/specs/0027-grounded-canvas-answers.md.
 
-final _evidenceMarker = RegExp(r'\[\[e:([A-Za-z0-9_-]{1,12})\]\]');
-
-/// Replaces host-issued markers with numbered links in the order of
-/// [evidence]; a marker without kept evidence is dropped.
-String studyEvidenceMarkdown(String answer, List evidence) {
-  final order = {
-    for (var i = 0; i < evidence.length; i++)
-      '${(evidence[i] as Map)['id']}': i + 1,
-  };
-  return answer.replaceAllMapped(_evidenceMarker, (m) {
-    final n = order[m[1]];
-    return n == null ? '' : '[$n](coursive-evidence:${m[1]})';
-  });
-}
-
 /// The answer as a reader keeps it: no markers.
 String studyPlainAnswer(String answer) =>
     answer.replaceAll(RegExp(r'\[\[(?:e|next):[^\]\n]*\]\]'), '');

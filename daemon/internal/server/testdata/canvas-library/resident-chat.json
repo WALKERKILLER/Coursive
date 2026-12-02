@@ -1,0 +1,16 @@
+{
+  "method": "POST",
+  "route": "/agent/chat",
+  "request": {
+    "session_id": "shared-session",
+    "message": "Explain this",
+    "canvas": {
+      "id": "nb:0123456789abcdef0123456789abcdef",
+      "selection": {
+        "revision": 0,
+        "objects": ["source"],
+        "selection": {"object_id": "source", "start": 7, "end": 11}
+      }
+    }
+  }
+}

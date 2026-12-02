@@ -20,6 +20,7 @@ import { bundledPluginsDir, PluginHost } from "./plugins.mjs";
 import { generateTimeline } from "./timeline.mjs";
 import { TranscriptReviewer } from "./transcript-review.mjs";
 import { runLessonStudy } from "./lesson-study.mjs";
+import { canvasChatRequest,runResidentCanvasTurn } from "./canvas-chat.mjs";
 import { CanvasRunner } from "./canvas-agent.mjs";
 import { api } from "./daemon.mjs";
 import { fmtStamp, TaskScheduler } from "./tasks.mjs";
@@ -387,11 +388,14 @@ function messageView(m) {
 			.filter((c) => c.type === "text")
 			.map((c) => c.text)
 			.join("");
-		return { role: "user", text: t.replace(/^<context>[\s\S]*?<\/context>\n\n/, "") };
+		return { role: "user",
+			...(m.coursiveCanvas?.selection ? {canvas: {id: m.coursiveCanvas.id, selection: m.coursiveCanvas.selection}} : {}),
+			text: t.replace(/^<context>[\s\S]*?<\/context>\n\n/, "") };
 	}
 	if (m.role === "assistant") {
 		return {
 			role: "assistant",
+			...(m.coursiveEvidence ? {evidence: m.coursiveEvidence, canvas_id: m.coursiveCanvas.id} : {}),
 			blocks: m.content.map((c) =>
 				c.type === "text"
 					? { type: "text", text: c.text }
@@ -587,6 +591,8 @@ route("POST", "/sessions/([^/]+)/compact", async (_req, [id]) => {
 route("DELETE", "/sessions/([^/]+)", async (_req, [id]) => {
 	const c = live.get(id);
 	if (c) {
+		c.canvasTurn?.abort();
+		await c.canvasTurn?.done?.catch(() => {});
 		await c.session.abort().catch(() => {});
 		c.session.dispose();
 		live.delete(id);
@@ -597,14 +603,17 @@ route("DELETE", "/sessions/([^/]+)", async (_req, [id]) => {
 	return { ok: true };
 });
 route("POST", "/sessions/([^/]+)/abort", async (_req, [id]) => {
-	await live.get(id)?.session.abort();
+	const conv = live.get(id);
+	conv?.canvasTurn?.abort();
+	await conv?.session.abort();
 	return { ok: true };
 });
 
 // POST /chat streams Server-Sent Events for one prompt.
 route("POST", "/chat", async (req, _m, res) => {
-	const { session_id, message, context, agent, course_id, model_choice } = await body(req);
+	const { session_id, message, context, agent, course_id, model_choice, canvas } = await body(req);
 	if (!message?.trim()) throw httpError(400, "消息为空");
+	const binding = canvas === undefined ? null : canvasChatRequest(canvas, message.trim(), model_choice);
 	let conv;
 	if (session_id) conv = await openConversation(session_id);
 	else if (agent === "bot") {
@@ -613,6 +622,7 @@ route("POST", "/chat", async (req, _m, res) => {
 	} else if (course_id) conv = await openConversation(undefined, { kind: "course", course_id: String(course_id) });
 	else conv = await openConversation(undefined, { kind: "chat" });
 	const s = conv.session;
+	if (binding && conv.scope !== "global") throw httpError(403, "请在小 C 的全局对话中打开画布选区");
 	if (conv.busy) throw httpError(409, "这个对话正在回复中");
 	conv.busy = true;
 	conv.context = context ?? null;
@@ -673,11 +683,23 @@ route("POST", "/chat", async (req, _m, res) => {
 		}
 	});
 	const onClose = () => {
-		if (!res.writableFinished) s.abort().catch(() => {});
+		if (!res.writableFinished) {
+			conv.canvasTurn?.abort();
+			s.abort().catch(() => {});
+		}
 	};
 	res.on("close", onClose);
 	try {
-		await s.prompt(contextBlock(context) + message.trim());
+		if (binding) {
+			const turn = conv.canvasTurn = new AbortController();
+			if (res.destroyed) turn.abort();
+			turn.done = runResidentCanvasTurn(canvasRunner, s, binding, turn.signal);
+			const reply = await turn.done;
+			emit("text", {delta: reply.content[0].text, evidence: reply.coursiveEvidence, canvas_id: canvas.id});
+			emit("message_end", {usage: messageView(reply).usage});
+		} else {
+			await s.prompt(contextBlock(context) + message.trim());
+		}
 		if (pipeline.prefs.autoTitle && !s.sessionManager?.getSessionName?.() && s.messages.length <= 4) {
 			s.setSessionName(message.trim().replace(/\s+/g, " ").slice(0, 40));
 		}
@@ -688,6 +710,7 @@ route("POST", "/chat", async (req, _m, res) => {
 	} finally {
 		unsub();
 		res.off("close", onClose);
+		conv.canvasTurn = null;
 		conv.busy = false;
 		res.end();
 	}

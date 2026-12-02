@@ -162,6 +162,21 @@ String _prepareText(String s, String lectureId) {
   return buf.toString();
 }
 
+final _evidenceMarker = RegExp(r'\[\[e:([A-Za-z0-9_-]{1,12})\]\]');
+
+/// Replaces host-issued markers with numbered links in the order of
+/// [evidence]; a marker without kept evidence is dropped.
+String studyEvidenceMarkdown(String answer, List evidence) {
+  final order = {
+    for (var i = 0; i < evidence.length; i++)
+      '${(evidence[i] as Map)['id']}': i + 1,
+  };
+  return answer.replaceAllMapped(_evidenceMarker, (m) {
+    final n = order[m[1]];
+    return n == null ? '' : '[$n](coursive-evidence:${m[1]})';
+  });
+}
+
 /// The app's Markdown renderer for chat, notes and parsed courseware: LaTeX
 /// (inline at text size, display formulas scrolling sideways when wide),
 /// tappable timestamps and references, and images from the course library.

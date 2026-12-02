@@ -55,12 +55,14 @@ class StudyCanvasTopBar extends StatelessWidget {
     required this.navigationActions,
     required this.toolbarActions,
     required this.menu,
+    this.assistant,
   });
 
   final double width;
   final Key barKey, navigationKey, toolsKey;
   final List<Widget> navigationActions, toolbarActions;
   final Widget menu;
+  final Widget? assistant;
 
   static const double height = 36;
   static double get _inset => Platform.isMacOS ? 28 : Space.sm;
@@ -109,8 +111,9 @@ class StudyCanvasTopBar extends StatelessWidget {
       navigationActions.take(1).toList(),
       navigationActions.skip(1).toList(),
     ], key: navigationKey);
-    final actions = _topButtons('actions', [
-      [menu],
+    final actions = Row(mainAxisSize: MainAxisSize.min, children: [
+      ?assistant,
+      _topButtons('actions', [[menu]]),
     ]);
     final tools = GlassSurface(
       key: toolsKey,

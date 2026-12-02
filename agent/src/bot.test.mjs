@@ -265,13 +265,18 @@ test("global consolidation never opens scoped or busy branches, including when p
 		open(path) {
 			opened.push(path);
 			assert.equal(path, "free");
-			return {getBranch: () => [{type: "message", message: {role: "user", content: "my own goal", timestamp: now}}]};
+			return {getBranch: () => [
+				{type: "message", message: {role: "user", content: "my own goal", timestamp: now}},
+				{type: "message", message: {role: "user", content: "canvas question", coursiveCanvas: {id: "lec:algebra"}}},
+				{type: "message", message: {role: "assistant", content: "canvas answer", coursiveCanvas: {id: "lec:algebra"}}},
+			]};
 		},
 	};
 	const run = new Consolidator(bot, {
 		candidates: () => globalConsolidationCandidates(bot, sessions, id => id === "busy", info => info.id),
 		run: async (text, evidenceSince) => {
 			assert.match(text, /my own goal/);
+			assert.doesNotMatch(text, /canvas question|canvas answer/);
 			assert.equal(evidenceSince, now);
 			return {changes: []};
 		},

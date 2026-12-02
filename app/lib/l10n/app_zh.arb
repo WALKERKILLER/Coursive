@@ -5011,6 +5011,7 @@
   "@canvasCleanupFailed": {
     "placeholders": { "error": { "type": "String" } }
   },
+  "canvasWritesNeedReview": "画布修改需确认",
   "canvasDraftCount": "{count} 个待审草稿",
   "@canvasDraftCount": {"placeholders": {"count": {"type": "int"}}},
   "ghostAccept": "接受此项",

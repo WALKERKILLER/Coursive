@@ -58,6 +58,12 @@ for (const route of registeredCanvas) {
 for (const route of coveredCanvas) {
   if (!registeredCanvas.has(route)) errors.push(`unregistered canvas route in client fixture: ${route}`);
 }
+const residentChat = JSON.parse(await readFile(
+  join(root, 'daemon/internal/server/testdata/canvas-library/resident-chat.json'), 'utf8',
+));
+if (!routes.some(r => r.method === residentChat.method && r.path === residentChat.route)) {
+  errors.push('resident canvas chat fixture has no registered host route');
+}
 const calls = new Set();
 for (const {code, path: file} of [...app, ...agent]) {
   // Skip computed paths: a literal prefix by itself is not a request.

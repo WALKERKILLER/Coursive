@@ -346,7 +346,7 @@ export async function globalConsolidationCandidates(bot, sessions, isBusy, title
 		const kind = bot.kindOf(info.id);
 		if (!KINDS.includes(kind.kind) || sessionAccess(kind).scope !== "global" || isBusy(info.id)) continue;
 		const entries = sessions.open(info.path).getBranch();
-		const messages = entries.filter(e => e.type === "message").map(e => e.message);
+		const messages = entries.filter(e => e.type === "message" && !e.message.coursiveCanvas).map(e => e.message);
 		const start = bot.mark(info.id);
 		const turns = turnsOf(messages).slice(start);
 		if (turns.length) pending.push({id: info.id, title: titleOf(info), start, turns});

@@ -8186,6 +8186,9 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get canvasWritesNeedReview => '画布修改需确认';
+
+  @override
   String canvasDraftCount(int count) {
     return '$count 个待审草稿';
   }

@@ -36,6 +36,7 @@ import '../plugins/plugin_contributions.dart' show PluginViewPatchScope;
 import '../player/pdf_dock.dart';
 import '../settings/models_page.dart' show AssistantModelButton;
 import '../assistant/assistant_controller.dart';
+import '../assistant/assistant_panel.dart';
 
 import 'package:path/path.dart' as filePath;
 
@@ -66,6 +67,8 @@ import 'study_transform.dart';
 import 'study_input_router.dart';
 
 import 'package:val_latex_flutter/val_latex_flutter.dart' hide Segment;
+
+export '../../widgets/coursive_markdown.dart' show studyEvidenceMarkdown;
 
 part 'study_agent_ui.dart';
 part 'study_draft_review.dart';
@@ -2407,6 +2410,7 @@ class StudyCanvasState extends State<StudyCanvas>
               navigationActions: _navigationActions(),
               toolbarActions: _toolbarActions(),
               menu: _canvasMenu(),
+              assistant: _assistantCapsule(),
             ),
             _agentStage(),
             if (!widget.standalone) _reviewPanel(),

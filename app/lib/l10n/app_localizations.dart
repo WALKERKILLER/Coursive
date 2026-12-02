@@ -14313,6 +14313,12 @@ abstract class AppLocalizations {
   /// **'未能清理空画布：{error}'**
   String canvasCleanupFailed(String error);
 
+  /// No description provided for @canvasWritesNeedReview.
+  ///
+  /// In zh, this message translates to:
+  /// **'画布修改需确认'**
+  String get canvasWritesNeedReview;
+
   /// No description provided for @canvasDraftCount.
   ///
   /// In zh, this message translates to:

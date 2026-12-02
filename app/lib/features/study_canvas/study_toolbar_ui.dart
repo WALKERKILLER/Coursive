@@ -61,6 +61,52 @@ extension _StudyToolbars on StudyCanvasState {
   bool get _showZoomControls => _viewport.width >= 600;
   double get _topBarsBottom => StudyCanvasTopBar.bottomFor(_viewport.width);
 
+  Widget _assistantCapsule() => Selector<AssistantController?, String?>(
+    selector: (_, assistant) => assistant?.botName,
+    builder: (_, name, _) => TextButton.icon(
+      key: const ValueKey('study-assistant-capsule'),
+      onPressed: name == null ? null : _openAssistantCapsule,
+      icon: const Icon(Icons.smart_toy_outlined, size: 16),
+      label: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 64),
+        child: Text(name ?? l10n.botDefaultName, maxLines: 1, overflow: TextOverflow.ellipsis),
+      ),
+    ),
+  );
+
+  Future<void> _openAssistantCapsule() async {
+    final doc = document;
+    if (doc == null) return;
+    // Capture text offsets before the dialog takes keyboard focus.
+    final selection = jsonDecode(jsonEncode(_selectedQuery())) as Map<String, dynamic>;
+    final edit = doc.edit;
+    if (!await flush() || !mounted || document != doc || doc.edit != edit) return;
+    selection['revision'] = doc.revision;
+    final binding = {'id': widget.host.id, 'selection': selection};
+    await showDialog<void>(
+      context: context,
+      barrierColor: Colors.transparent,
+      builder: (dialog) => Dialog(
+        alignment: Alignment.topRight,
+        insetPadding: const EdgeInsets.all(Space.sm),
+        clipBehavior: Clip.antiAlias,
+        child: SizedBox(
+          width: 420,
+          height: math.min(680, MediaQuery.sizeOf(dialog).height - 32),
+          child: AssistantPanel(
+            docked: true, embedded: true, canvas: binding,
+            canvasTitle: _canvasTitle ?? widget.title ?? widget.host.player?.lecture?.shortTitle,
+            onCollapse: () => Navigator.pop(dialog),
+            onCanvasEvidence: (evidence) {
+              Navigator.pop(dialog);
+              unawaited(_followEvidence(evidence));
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
   List<Widget> _navigationActions() => [
     _topAction(l10n.commonBack, Icons.arrow_back, widget.onBack),
     _topAction(l10n.studyPagesAndMaterials, Icons.view_sidebar_outlined, _pageIndex),
