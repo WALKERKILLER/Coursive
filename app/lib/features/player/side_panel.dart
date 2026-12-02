@@ -19,26 +19,22 @@ import '../schedule/schedule_widgets.dart';
 import 'lecture_player.dart';
 import 'outline_tab.dart';
 import 'transcript_review.dart';
-import 'player_page.dart';
+import '../study_canvas/lecture_canvas_page.dart';
 import '../library/note_reader.dart';
 import '../plugins/plugin_views.dart';
 import '../practice/quiz.dart';
 import '../../widgets/coursive_markdown.dart';
 import '../../l10n/l10n.dart';
 
-/// Outline / transcript / materials / notes (and the assistant) beside or
+/// Outline / transcript / materials / notes beside or
 /// below the video.
 class PlayerSidePanel extends StatefulWidget {
   const PlayerSidePanel({
     super.key,
     required this.ctl,
     this.onAsk,
-    this.assistant,
   });
   final LecturePlayer ctl;
-
-  /// Embedded assistant shown as the last tab.
-  final Widget? assistant;
 
   /// Hands a prompt to the assistant.
   final ValueChanged<String>? onAsk;
@@ -54,10 +50,9 @@ class _PlayerSidePanelState extends State<PlayerSidePanel>
     'transcript',
     'materials',
     'notes',
-    'assistant',
   ];
   late final _tabs = TabController(
-    length: widget.assistant == null ? 4 : 5,
+    length: _names.length,
     vsync: this,
   );
 
@@ -77,11 +72,6 @@ class _PlayerSidePanelState extends State<PlayerSidePanel>
     final i = _names.indexOf(widget.ctl.panelTab.value ?? '');
     if (i >= 0 && i < _tabs.length) _tabs.animateTo(i);
     widget.ctl.panelTab.value = null;
-  }
-
-  void _ask(String text) {
-    if (widget.assistant != null) _tabs.animateTo(4);
-    widget.onAsk?.call(text);
   }
 
   @override
@@ -152,8 +142,6 @@ class _PlayerSidePanelState extends State<PlayerSidePanel>
                         ),
                         height: 44,
                       ),
-                      if (widget.assistant != null)
-                        Tab(text: l10n.commonAssistant, height: 44),
                     ],
                   ),
                 ),
@@ -176,11 +164,10 @@ class _PlayerSidePanelState extends State<PlayerSidePanel>
                 OutlineTab(ctl: ctl),
                 _TranscriptTab(
                   ctl: ctl,
-                  onAsk: widget.onAsk == null ? null : _ask,
+                  onAsk: widget.onAsk,
                 ),
                 _MaterialsTab(ctl: ctl),
-                _NotesTab(ctl: ctl, onAsk: widget.onAsk == null ? null : _ask),
-                ?widget.assistant,
+                _NotesTab(ctl: ctl, onAsk: widget.onAsk),
               ],
             ),
           ),

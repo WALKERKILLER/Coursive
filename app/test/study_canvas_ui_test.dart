@@ -255,6 +255,7 @@ Future<GlobalKey<StudyCanvasState>> open(
   GlobalKey? capture,
   Brightness brightness = Brightness.light,
   bool resetPreferences = true,
+  bool openRecording = false,
   LecturePlayer? player,
   String? notebook,
   Widget? video,
@@ -279,6 +280,7 @@ Future<GlobalKey<StudyCanvasState>> open(
           prefs: prefs,
           child: StudyCanvas(
             key: key,
+            openRecording: openRecording,
             host: notebook == null
                 ? CanvasHostAdapter.lecture(api, player ?? FixturePlayer())
                 : CanvasHostAdapter.notebook(api, notebook),
@@ -286,8 +288,6 @@ Future<GlobalKey<StudyCanvasState>> open(
             readClipboardImage: clipboardImage ?? () async => null,
             readClipboardFiles: clipboard ?? () async => [],
             panel: const SizedBox(width: 240),
-            onClassic: () {},
-            onAsk: (_) {},
             onBack: onBack ?? () {},
           ),
         ),

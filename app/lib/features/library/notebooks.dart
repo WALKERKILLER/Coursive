@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:file_selector/file_selector.dart';
 
 import '../../core/api.dart';
-import '../player/player_page.dart';
+import '../study_canvas/lecture_canvas_page.dart';
 
 import 'package:provider/provider.dart';
 
@@ -70,7 +70,7 @@ Future<void> openCanvasSummary(BuildContext context, Map canvas,{String? focusCa
   touchCanvasOpened(context, id);
   if (id.startsWith('lec:')) {
     await Navigator.of(context, rootNavigator: true).push(
-      MaterialPageRoute(builder: (_) => PlayerPage(lectureId: id.substring(4),focusCard:focusCard)),
+      MaterialPageRoute(builder: (_) => LectureCanvasPage(lectureId: id.substring(4),focusCard:focusCard)),
     );
     return;
   }

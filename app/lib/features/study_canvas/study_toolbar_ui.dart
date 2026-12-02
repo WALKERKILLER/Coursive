@@ -188,11 +188,11 @@ extension _StudyToolbars on StudyCanvasState {
     ),
   );
 
-  Future<void> _openAssistantCapsule({bool submitIntent = false}) async {
+  Future<void> _openAssistantCapsule({bool submitIntent = false, String? prompt, Map<String, dynamic>? sourceQuery}) async {
     final doc = document;
     if (doc == null) return;
     // Capture text offsets before the dialog takes keyboard focus.
-    final selection = jsonDecode(jsonEncode(_selectedQuery())) as Map<String, dynamic>;
+    final selection = jsonDecode(jsonEncode(sourceQuery ?? _selectedQuery())) as Map<String, dynamic>;
     if (studySourceCount(selection) > maxStudySources) {
       _toast(l10n.studySelectionSourceLimit);
       return;
@@ -220,6 +220,10 @@ extension _StudyToolbars on StudyCanvasState {
         await _draftReview.refresh();
       }
       return;
+    }
+    if (prompt != null) {
+      await assistant.send(prompt, canvas: binding);
+      if (!mounted || document != doc) return;
     }
     await showDialog<void>(
       context: context,
@@ -345,8 +349,6 @@ extension _StudyToolbars on StudyCanvasState {
           _connectionSettings();
         case 'export':
           exportRecovery();
-        case 'classic':
-          widget.onClassic?.call();
       }
     },
     itemBuilder: (_) => [
@@ -376,10 +378,6 @@ extension _StudyToolbars on StudyCanvasState {
       PopupMenuItem(value: 'brush', child: Text(l10n.studyBrushSettings)),
       PopupMenuItem(value: 'links', child: Text(l10n.studyManageLinks)),
       PopupMenuItem(value: 'export', child: Text(l10n.studyExportCanvasCopy)),
-      if (!widget.standalone) ...[
-        const PopupMenuDivider(),
-        PopupMenuItem(value: 'classic', child: Text(l10n.studyExitCanvas)),
-      ],
     ],
   );
 

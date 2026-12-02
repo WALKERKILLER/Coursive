@@ -11493,12 +11493,6 @@ abstract class AppLocalizations {
   /// **'打开画布'**
   String get studyOpenCanvas;
 
-  /// No description provided for @studyExitCanvas.
-  ///
-  /// In zh, this message translates to:
-  /// **'退出画布'**
-  String get studyExitCanvas;
-
   /// No description provided for @studyThreadTitle.
   ///
   /// In zh, this message translates to:
@@ -11901,10 +11895,28 @@ abstract class AppLocalizations {
   /// **'对话'**
   String get studyShelfThreads;
 
+  /// No description provided for @studySaveRecordingFrame.
+  ///
+  /// In zh, this message translates to:
+  /// **'把当前画面放到画布'**
+  String get studySaveRecordingFrame;
+
+  /// No description provided for @studySaveCaption.
+  ///
+  /// In zh, this message translates to:
+  /// **'把当前字幕放到画布'**
+  String get studySaveCaption;
+
+  /// No description provided for @studyNoCaptionAtTime.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前位置没有字幕'**
+  String get studyNoCaptionAtTime;
+
   /// No description provided for @studyShelfPanel.
   ///
   /// In zh, this message translates to:
-  /// **'打开播放器侧栏'**
+  /// **'字幕与时间轴'**
   String get studyShelfPanel;
 
   /// No description provided for @studyShelfNow.

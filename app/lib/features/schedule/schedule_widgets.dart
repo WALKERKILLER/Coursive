@@ -8,7 +8,7 @@ import '../../shell.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/horizontal_scroller.dart';
 import '../../widgets/states.dart';
-import '../player/player_page.dart';
+import '../study_canvas/lecture_canvas_page.dart';
 import '../plugins/plugin_views.dart';
 import '../../widgets/coursive_markdown.dart' show openPlainLink;
 import 'schedule_store.dart';

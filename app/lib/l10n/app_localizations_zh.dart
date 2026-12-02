@@ -6599,9 +6599,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get studyOpenCanvas => '打开画布';
 
   @override
-  String get studyExitCanvas => '退出画布';
-
-  @override
   String studyThreadTitle(Object n) {
     return '对话 $n';
   }
@@ -6829,7 +6826,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get studyShelfThreads => '对话';
 
   @override
-  String get studyShelfPanel => '打开播放器侧栏';
+  String get studySaveRecordingFrame => '把当前画面放到画布';
+
+  @override
+  String get studySaveCaption => '把当前字幕放到画布';
+
+  @override
+  String get studyNoCaptionAtTime => '当前位置没有字幕';
+
+  @override
+  String get studyShelfPanel => '字幕与时间轴';
 
   @override
   String get studyShelfNow => '回到正在播放';

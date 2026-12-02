@@ -121,8 +121,7 @@ class StudyCanvas extends StatefulWidget {
     this.initialIntent = '',
     this.video = const SizedBox.shrink(),
     this.panel = const SizedBox.shrink(),
-    this.onClassic,
-    this.onAsk,
+    this.openRecording = false,
     this.pdfLibraryRoot,
     this.focusCard,
     this.openCanvasPDF = DockPDF.open,
@@ -139,13 +138,12 @@ class StudyCanvas extends StatefulWidget {
   Api get api => host.api;
   LecturePlayer get ctl => host.player!;
   final Widget video, panel;
-  final VoidCallback? onClassic;
+  final bool openRecording;
   final String? pdfLibraryRoot;
   final Future<Uint8List?> Function() readClipboardImage;
   final Future<List<String>> Function() readClipboardFiles;
   final Future<DockPDF> Function(String, String) openCanvasPDF;
   final VoidCallback onBack;
-  final ValueChanged<String>? onAsk;
   final bool fullscreen;
   @override
   State<StudyCanvas> createState() => StudyCanvasState();
@@ -549,7 +547,11 @@ class StudyCanvasState extends State<StudyCanvas>
         _startConsumed = true;
         WidgetsBinding.instance.addPostFrameCallback((_) async {
           if (!mounted) return;
-          if(widget.focusCard case final id?) _locateMemoryCard(id);
+          if (widget.focusCard case final id?) {
+            _locateMemoryCard(id);
+          } else if (widget.openRecording) {
+            openLectureReader(showTools: false);
+          }
           if (widget.initialFiles.isNotEmpty) await _import(provided: widget.initialFiles);
           if (mounted && widget.initialIntent.isNotEmpty) {
             _pendingStartIntent = widget.initialIntent;
@@ -643,11 +645,11 @@ class StudyCanvasState extends State<StudyCanvas>
   }
 
   Future<CanvasExit> prepareToLeave() async {
-    if (_archiveOpen && _reader.current == null) {
+    if (_archiveOpen && !_reader.isOpen) {
       _closeArchive();
       return CanvasExit.stay;
     }
-    if (_reader.current != null) {
+    if (_reader.isOpen) {
       _closeMaterialReader();
       return CanvasExit.stay;
     }
@@ -739,7 +741,7 @@ class StudyCanvasState extends State<StudyCanvas>
         !_commandOnly() ||
         !mounted ||
         document == null ||
-        widget.fullscreen || _reader.current != null ||
+        widget.fullscreen || _reader.isOpen ||
         ModalRoute.of(context)?.isCurrent != true) {
       return KeyEventResult.ignored;
     }
@@ -769,13 +771,13 @@ class StudyCanvasState extends State<StudyCanvas>
 
   bool handleKey(KeyEvent e) {
     if (e is! KeyDownEvent || document == null) return false;
-    if (_archiveOpen && _reader.current == null) {
+    if (_archiveOpen && !_reader.isOpen) {
       if (e.logicalKey != LogicalKeyboardKey.escape) return false;
       if (ModalRoute.of(context)?.isCurrent != true) return false;
       _closeArchive();
       return true;
     }
-    if (_reader.current != null) {
+    if (_reader.isOpen) {
       if (e.logicalKey != LogicalKeyboardKey.escape) return false;
       _closeMaterialReader();
       return true;
@@ -1947,17 +1949,30 @@ class StudyCanvasState extends State<StudyCanvas>
     }
   }
 
-  /// The player's full side panel (outline, AI tools) as a dialog.
-  void _openPlayerPanel() => showDialog<void>(
-    context: context,
-    builder: (_) => Dialog(
-      child: SizedBox(
-        width: 480,
-        height: math.min(600, _viewport.height - 48),
-        child: widget.panel,
-      ),
-    ),
-  );
+  /// Opens the lecture's own reading tools at the primary recording.
+  void openLectureReader({bool showTools = true}) {
+    final d = document, player = widget.host.player;
+    if (d == null || player == null) return;
+    final card = _primaryRecording(d, player.lectureId);
+    _update(() {
+      _reader.libraryRecording = card == null;
+      _reader.current = card?.id;
+      _reader.previous = _reader.aside = null;
+      _reader.lectureTools = showTools;
+      _shelfTab = null;
+    });
+  }
+
+  Future<void> askAboutLecture(String text) async {
+    final d = document, player = widget.host.player;
+    if (d == null || player == null) return;
+    final card = _primaryRecording(d, player.lectureId);
+    if (!_reader.libraryRecording && (card == null || _reader.current != card.id)) return;
+    await _openAssistantCapsule(prompt: text, sourceQuery: {
+      'objects': [if (card != null && !_reader.libraryRecording) card.id], 'include_video': true,
+      'video_ms': player.position.value.inMilliseconds,
+    });
+  }
 
   void _layers() {
     showModalBottomSheet(
@@ -2090,7 +2105,7 @@ class StudyCanvasState extends State<StudyCanvas>
               ),
             ),
             if (_selectionToolbarDocked)
-              if (_reader.current == null) SizedBox(height: 56, child: _selectionToolbar(docked: true)),
+              if (!_reader.isOpen) SizedBox(height: 56, child: _selectionToolbar(docked: true)),
           ],
         );
       },

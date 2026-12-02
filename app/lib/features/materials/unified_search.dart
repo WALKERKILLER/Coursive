@@ -8,7 +8,7 @@ import '../../widgets/coursive_markdown.dart';
 import '../../widgets/states.dart';
 import '../library/note_reader.dart';
 import '../library/notebooks.dart';
-import '../player/player_page.dart';
+import '../study_canvas/lecture_canvas_page.dart';
 
 Future<void> openCardLocation(
   BuildContext context,

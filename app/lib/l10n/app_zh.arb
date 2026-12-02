@@ -4083,7 +4083,6 @@
   "folderSyncUsingCourseSync": "当前按课程同步；整库 WebDAV 同步尚未启用",
   "folderSyncSettingsGroup": "课程同步",
   "studyOpenCanvas": "打开画布",
-  "studyExitCanvas": "退出画布",
   "studyThreadTitle": "对话 {n}",
   "@studyThreadTitle": {
     "placeholders": {
@@ -4206,7 +4205,10 @@
   "studyShelfPractice": "练习",
   "studyShelfNotes": "笔记",
   "studyShelfThreads": "对话",
-  "studyShelfPanel": "打开播放器侧栏",
+  "studySaveRecordingFrame": "把当前画面放到画布",
+  "studySaveCaption": "把当前字幕放到画布",
+  "studyNoCaptionAtTime": "当前位置没有字幕",
+  "studyShelfPanel": "字幕与时间轴",
   "studyShelfNow": "回到正在播放",
   "studyShelfNoTranscript": "这节课还没有字幕",
   "studyShelfNoFiles": "这门课还没有本机资料。可以先在资料库下载，或用「插入图片、PDF 或文件」导入。",

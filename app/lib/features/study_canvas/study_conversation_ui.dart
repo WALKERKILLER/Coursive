@@ -128,7 +128,11 @@ extension _StudyModules on StudyCanvasState {
     if (action == 'import') await _import();
     if (action == 'course') await _courseMaterials();
     if (action == 'lecture') {
-      final card = document!.cards.firstWhere((c) => c.type == 'lecture');
+      final card = _primaryRecording(document!, widget.ctl.lectureId);
+      if (card == null) {
+        openLectureReader(showTools: false);
+        return;
+      }
       document!.camera =
           _viewport.center(Offset.zero) - card.rect.center * document!.zoom;
       _cameraChanged();

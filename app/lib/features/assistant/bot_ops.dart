@@ -11,7 +11,7 @@ import '../courses/course_page.dart';
 import '../library/note_reader.dart';
 import '../lms/lms_page.dart';
 import '../player/lecture_player.dart';
-import '../player/player_page.dart';
+import '../study_canvas/lecture_canvas_page.dart';
 import '../schedule/schedule_widgets.dart';
 import '../settings/settings_page.dart';
 import '../sources/sources_page.dart';
@@ -140,7 +140,7 @@ abstract final class BotOps {
         pushTab(Tabs.courses, const LmsPage());
       case 'lecture':
         final t = (op['t'] as num?)?.round();
-        pushRoot(PlayerPage(lectureId: '${op['lecture_id']}', startMs: t == null ? null : t * 1000));
+        pushRoot(LectureCanvasPage(lectureId: '${op['lecture_id']}', startMs: t == null ? null : t * 1000));
       case 'activity':
         pushRoot(const ActivityPage());
       case 'usage':

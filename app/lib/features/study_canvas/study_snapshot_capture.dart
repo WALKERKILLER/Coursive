@@ -1,6 +1,34 @@
 part of 'study_canvas.dart';
 
 extension _StudySnapshotCapture on StudyCanvasState {
+  Future<Uint8List> _recordingFrame(StudyCard card, int ms, VoidCallback check) async {
+    final api = widget.api, canvas = widget.host.id;
+    final task = await api.prepareCanvasMedia(canvas, {
+      'object_id': card.id, 'from_ms': ms, 'to_ms': ms + 1,
+      'frame': true, 'transcribe': false,
+    });
+    final id = task['id'] as String;
+    final deadline = DateTime.now().add(const Duration(seconds: 150));
+    try {
+      while (true) {
+        check();
+        final current = await api.canvasMediaTask(canvas, id);
+        check();
+        if (current['state'] == 'done') {
+          final path = current['result']?['image_path'];
+          if (path is! String || path.isEmpty) throw FormatException(l10n.studySnapshotVideoFailed);
+          return await api.studyImageBytes(path);
+        }
+        if (current['state'] != 'running' || DateTime.now().isAfter(deadline)) {
+          throw FormatException(l10n.studySnapshotVideoFailed);
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 250));
+      }
+    } finally {
+      await api.cancelCanvasMedia(canvas, id);
+    }
+  }
+
   Future<StudySnapshot> _prepareSelectionSnapshot() async {
     // An IME can shrink the canvas after the selection was made. Restore the
     // reading viewport before measuring/rasterising it; do not move the camera.
@@ -52,45 +80,11 @@ extension _StudySnapshotCapture on StudyCanvasState {
         final ms = c.type == 'lecture'
             ? query['video_ms'] as int
             : (query['object_video_ms'] as Map)[c.id] as int;
-        final task = await widget.api.prepareCanvasMedia(widget.host.id, {
-          'object_id': c.id,
-          'from_ms': ms,
-          'to_ms': ms + 1,
-          'frame': true,
-          'transcribe': false,
-        });
-        final deadline = DateTime.now().add(const Duration(seconds: 150));
-        try {
-          while (true) {
-            check();
-            final current = await widget.api.canvasMediaTask(
-              widget.host.id,
-              '${task['id']}',
-            );
-            if (current['state'] == 'done') {
-              final file = '${current['result']?['image_path'] ?? ''}';
-              if (file.isEmpty) {
-                throw FormatException(l10n.studySnapshotVideoFailed);
-              }
-              final bytes = await widget.api.studyImageBytes(file);
-              check();
-              final provider = MemoryImage(bytes);
-              await precacheImage(provider, context);
-              _snapshotFrames[c.id] = bytes;
-              break;
-            }
-            if (current['state'] != 'running' ||
-                DateTime.now().isAfter(deadline)) {
-              throw FormatException(l10n.studySnapshotVideoFailed);
-            }
-            await Future<void>.delayed(const Duration(milliseconds: 250));
-          }
-        } finally {
-          await widget.api.cancelCanvasMedia(
-            widget.host.id,
-            '${task['id']}',
-          );
-        }
+        final bytes = await _recordingFrame(c, ms, check);
+        check();
+        await precacheImage(MemoryImage(bytes), context);
+        check();
+        _snapshotFrames[c.id] = bytes;
       }
       check();
       _update(() => _snapshotting = true);

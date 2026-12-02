@@ -16,7 +16,7 @@ import '../../widgets/coursive_markdown.dart';
 import '../../widgets/md_reader.dart';
 import '../../widgets/report_screen.dart';
 import '../../widgets/states.dart';
-import '../player/player_page.dart';
+import '../study_canvas/lecture_canvas_page.dart';
 import '../plugins/plugin_views.dart';
 import 'note_editor.dart';
 import '../../l10n/l10n.dart';
@@ -154,7 +154,7 @@ class _NotePageState extends State<NotePage> {
               if (n != null && n.lectureId.isNotEmpty)
                 IconButton(
                   tooltip: l10n.noteOpenLecture,
-                  onPressed: () => Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => PlayerPage(lectureId: n.lectureId))),
+                  onPressed: () => Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => LectureCanvasPage(lectureId: n.lectureId))),
                   icon: const Icon(Icons.ondemand_video_rounded),
                 ),
               if (n != null)
@@ -654,7 +654,7 @@ class _CoursewareReaderPageState extends State<_CoursewareReaderPage> {
 /// player and library files in the viewer or the system's app.
 void openRef(BuildContext context, CoursiveRef ref, {String lectureId = '', void Function(TimeRef)? onSeek}) {
   if (ref is LectureRef) {
-    Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => PlayerPage(lectureId: ref.lectureId)));
+    Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => LectureCanvasPage(lectureId: ref.lectureId)));
     return;
   }
   if (ref is FileRef) {

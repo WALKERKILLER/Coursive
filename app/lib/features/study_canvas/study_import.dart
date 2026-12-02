@@ -67,7 +67,7 @@ Future<_StudyImportFile?> _clipboardFile(
 extension _StudyFileImport on StudyCanvasState {
   Widget _fileDropTarget(Widget canvas) => DropTarget(
     enable:
-        _reader.current == null &&
+        !_reader.isOpen &&
         !_importing &&
         ModalRoute.isCurrentOf(context) == true,
     onDragDone: (event) {

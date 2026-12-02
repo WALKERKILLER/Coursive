@@ -12,7 +12,7 @@ The scope is pen and highlighter input, erasing, undo and redo, pan and zoom, mo
 
 ## Contract
 
-The course study entry and existing lecture/deep-link navigation open the same PlayerPage route with the same lecture identity and starting playback position. The canvas contains the existing native video player, retains the existing progress tracking, subtitles and fullscreen behavior, and offers a way to return to the conventional player layout.
+Course and lecture routes open the lecture canvas. Timestamp links preserve the lecture identity and starting position in its focused recording reader. The canvas and reader share the native player, progress, subtitles and fullscreen controls. Returning from a reader preserves the canvas viewport. A recording removed from the canvas remains accessible through its lecture link.
 
 Each lecture owns one independent canvas document. The document records a version, a revision, camera coordinates, layers, material objects and vector strokes. The first visit creates a canvas containing that lecture's video. The owner can rename its card using an optional `header_title`, or remove the card and undo the removal. Its source recording stays in the library. Loading failure displays a recoverable error and does not overwrite stored content. Saves are serialized and use revision checks; a conflicting revision is reported instead of silently replacing another editor's work. Closing the study page waits for pending saves or offers recovery when saving fails.
 

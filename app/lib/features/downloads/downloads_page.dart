@@ -14,7 +14,7 @@ import '../../theme/tokens.dart';
 import '../../widgets/course_visuals.dart';
 import '../../widgets/report_screen.dart';
 import '../../widgets/states.dart';
-import '../player/player_page.dart';
+import '../study_canvas/lecture_canvas_page.dart';
 import '../../l10n/l10n.dart';
 
 class DownloadsPage extends StatefulWidget {
@@ -474,7 +474,7 @@ class _LocalViewState extends State<_LocalView> {
                       child: InkWell(
                         borderRadius: BorderRadius.circular(Corners.md),
                         onTap: list.any((x) => x.kind == 'video')
-                            ? () => Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => PlayerPage(lectureId: entry.key)))
+                            ? () => Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => LectureCanvasPage(lectureId: entry.key)))
                             : null,
                         child: Padding(
                           padding: const EdgeInsets.fromLTRB(Space.lg, Space.md, Space.sm, Space.md),
@@ -625,7 +625,7 @@ class _JobTile extends StatelessWidget {
           onTap: selecting
               ? onPick
               : done && job.kind == 'video'
-                  ? () => Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => PlayerPage(lectureId: job.lectureId)))
+                  ? () => Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => LectureCanvasPage(lectureId: job.lectureId)))
                   : null,
           onLongPress: selecting ? null : onPick,
           child: Padding(

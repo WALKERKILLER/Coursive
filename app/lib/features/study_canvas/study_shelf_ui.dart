@@ -144,7 +144,7 @@ extension _StudyShelf on StudyCanvasState {
     );
   }
 
-  StudyCard _transcriptCard(List<Segment> all, Offset at) {
+  StudyCard _transcriptCard(List<Segment> all, Offset at, {String objectId = 'lecture'}) {
     // Eight lines a paragraph, within the 32 blocks a card holds.
     final segments = all.take(256).toList();
     final blocks = <StudyBlock>[
@@ -179,7 +179,7 @@ extension _StudyShelf on StudyCanvasState {
       sources: [
         StudyAnchor(
           id: studyId(),
-          objectId: 'lecture',
+          objectId: objectId,
           kind: 'video',
           workspaceId: widget.host.workspaceId,
           timeStartMs: first.startMs,
@@ -510,7 +510,7 @@ class _ShelfState extends State<_Shelf> {
                 Expanded(child: Text(l10n.studyShelf, style: tt.titleMedium)),
                 if (!owner.widget.standalone) IconButton(
                   tooltip: l10n.studyShelfPanel,
-                  onPressed: owner._openPlayerPanel,
+                  onPressed: owner.openLectureReader,
                   icon: const Icon(Icons.view_sidebar_outlined, size: 20),
                 ),
                 IconButton(

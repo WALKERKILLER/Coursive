@@ -24,7 +24,7 @@ import '../courses/download_sheet.dart';
 import '../home/canvas_start.dart';
 import '../../widgets/coursive_markdown.dart';
 import '../library/note_reader.dart';
-import '../player/player_page.dart';
+import '../study_canvas/lecture_canvas_page.dart';
 import '../plugins/plugin_views.dart';
 import '../plugins/plugins_page.dart';
 import '../practice/quiz.dart';
@@ -220,14 +220,14 @@ class _AssistantPanelState extends State<AssistantPanel> {
           revealPlayer(p);
         } else if (lectureId.isNotEmpty) {
           leaveFullscreenPanel();
-          root.push(MaterialPageRoute(builder: (_) => PlayerPage(lectureId: lectureId, startMs: (secs ?? 0) * 1000)));
+          root.push(MaterialPageRoute(builder: (_) => LectureCanvasPage(lectureId: lectureId, startMs: (secs ?? 0) * 1000)));
         } else {
           showSnack(context, l10n.playerNoLectureAtTime);
         }
       case 'open_lecture':
         if (lectureId.isEmpty) return showSnack(context, l10n.botNoLecture);
         leaveFullscreenPanel();
-        root.push(MaterialPageRoute(builder: (_) => PlayerPage(lectureId: lectureId, startMs: secs == null ? null : secs * 1000)));
+        root.push(MaterialPageRoute(builder: (_) => LectureCanvasPage(lectureId: lectureId, startMs: secs == null ? null : secs * 1000)));
       case 'open_course':
         if (courseId.isEmpty) return showSnack(context, l10n.botNoCourse);
         leaveFullscreenPanel();

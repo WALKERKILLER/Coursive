@@ -3,6 +3,9 @@ part of 'study_canvas.dart';
 class _StudyReaderPosition {
   String? current, previous, aside, localVideo;
   int? playbackTicket;
+  bool lectureTools = false, libraryRecording = false;
+  bool get isOpen => current != null || libraryRecording;
+  Object? frameRequest;
   final recordings =
       <String, Future<({String path, int duration, int position})?>>{};
 
@@ -281,6 +284,7 @@ extension _StudyMaterialReader on StudyCanvasState {
   };
 
   bool _readerOwnsBody(StudyCard card) =>
+      (_reader.libraryRecording && card.type == 'lecture') ||
       _reader.aside == card.id ||
       ((_reader.current == card.id || _reader.previous == card.id) &&
           !(card.type == 'text' && !card.passageNote));
@@ -293,13 +297,19 @@ extension _StudyMaterialReader on StudyCanvasState {
     }
     _update(() {
       _reader.current = card.id;
+      _reader.lectureTools = false;
       _reader.previous = _reader.aside = null;
     });
   }
 
   void _closeMaterialReader() {
+    if (_reader.libraryRecording) {
+      _update(() => _reader.libraryRecording = false);
+      return;
+    }
     final current = _reader.current;
     if (current == null) return;
+    _reader.frameRequest = null;
     PlaybackFocus.instance.cancel(_reader.playbackTicket);
     _reader.playbackTicket = null;
     if (_reader.previous != null) {
@@ -326,7 +336,16 @@ extension _StudyMaterialReader on StudyCanvasState {
     return Stack(
       fit: StackFit.expand,
       children: [
-        Offstage(offstage: focused != null, child: canvas),
+        Offstage(offstage: _reader.isOpen, child: canvas),
+        if (_reader.libraryRecording)
+          _MaterialFocusScaffold(
+            title: widget.host.player?.lecture?.shortTitle ?? l10n.assetVideo,
+            close: _closeMaterialReader,
+            aside: null,
+            closeAside: () {},
+            actions: [_lectureToolsButton()],
+            body: _lectureReadingBody(widget.video),
+          ),
         for (final card in [?previous, ?focused])
           Offstage(
             key: ValueKey('study-focus/${card.id}'),
@@ -433,8 +452,148 @@ extension _StudyMaterialReader on StudyCanvasState {
       close: _closeMaterialReader,
       aside: inlineAside,
       closeAside: closeAside,
-      body: body,
+      actions: [
+        if (card.family == StudyCardFamily.recording)
+          IconButton(
+            tooltip: l10n.studySaveRecordingFrame,
+            icon: const Icon(Icons.add_photo_alternate_outlined),
+            onPressed: _reader.frameRequest == null && d.editable(d.activeLayer)
+                ? () => _extractRecordingFrame(d, card)
+                : null,
+          ),
+        if (card.type == 'lecture')
+          IconButton(
+            tooltip: l10n.studySaveCaption,
+            icon: const Icon(Icons.post_add),
+            onPressed: d.editable(d.activeLayer)
+                ? () => _extractCaption(d, card)
+                : null,
+          ),
+        if (card.type == 'lecture') _lectureToolsButton(),
+      ],
+      body: card.type == 'lecture' ? _lectureReadingBody(body) : body,
     );
+  }
+
+  Widget _lectureToolsButton() => IconButton(
+    tooltip: l10n.studyShelfPanel,
+    icon: const Icon(Icons.subtitles_outlined),
+    isSelected: _reader.lectureTools,
+    onPressed: () =>
+        _update(() => _reader.lectureTools = !_reader.lectureTools),
+  );
+
+  Widget _lectureReadingBody(Widget video) {
+    if (!_reader.lectureTools) return video;
+    return LayoutBuilder(
+      builder: (_, size) {
+        final wide = size.maxWidth >= 800;
+        return Flex(
+          direction: wide ? Axis.horizontal : Axis.vertical,
+          children: [
+            Expanded(flex: wide ? 2 : 1, child: video),
+            Expanded(child: widget.panel),
+          ],
+        );
+      },
+    );
+  }
+
+  void _extractCaption(StudyDocument d, StudyCard source) {
+    final ctl = widget.ctl, ms = widget.ctl.position.value.inMilliseconds;
+    final index = ctl.segmentAt(ms);
+    if (index < 0 ||
+        index >= ctl.segments.length ||
+        ctl.segments[index].endMs <= ms) {
+      _toast(l10n.studyNoCaptionAtTime);
+      return;
+    }
+    final caption = ctl.segments[index];
+    final card = _transcriptCard(
+      [caption],
+      source.rect.center,
+      objectId: source.id,
+    );
+    _placeRecordingExcerpt(d, card);
+  }
+
+  Future<void> _extractRecordingFrame(StudyDocument d, StudyCard source) async {
+    final request = Object();
+    final ms = source.type == 'lecture'
+        ? widget.ctl.position.value.inMilliseconds
+        : _localVideoKeys[source.id]?.currentState?.positionMs ??
+              _localVideoTimes[source.id] ??
+              0;
+    final stamp = (source.path, source.originalPath, source.sourceLectureId);
+    _update(() => _reader.frameRequest = request);
+    void check() {
+      if (!mounted ||
+          document != d ||
+          !d.cards.contains(source) ||
+          !d.visible(source.layer) ||
+          _reader.current != source.id ||
+          _reader.frameRequest != request ||
+          (source.path, source.originalPath, source.sourceLectureId) != stamp) {
+        throw FormatException(l10n.studySelectionChanged);
+      }
+      if (!d.editable(d.activeLayer))
+        throw FormatException(l10n.studyPickLayer);
+      if (d.cards.length >= 2000) throw FormatException(l10n.studyCardLimit);
+    }
+
+    try {
+      check();
+      final bytes = await _recordingFrame(source, ms, check);
+      check();
+      final result = await widget.api.importCanvasAsset(
+        widget.host.id,
+        'frame-$ms.png',
+        Stream.value(bytes),
+        bytes.length,
+      );
+      check();
+      final card = StudyCard.fromJson(
+        (result['objects'] as List).single as Map,
+      );
+      if (card.type != 'image')
+        throw FormatException(l10n.studySnapshotVideoFailed);
+      card.sources = [
+        StudyAnchor(
+          id: studyId(),
+          objectId: source.id,
+          kind: 'video',
+          workspaceId: widget.host.workspaceId,
+          timeStartMs: ms,
+          timeEndMs: ms + 1,
+        ),
+      ];
+      _placeRecordingExcerpt(d, card);
+    } catch (e) {
+      if (mounted &&
+          _reader.frameRequest == request &&
+          _reader.current == source.id)
+        _toast('$e');
+    } finally {
+      if (mounted && _reader.frameRequest == request)
+        _update(() => _reader.frameRequest = null);
+    }
+  }
+
+  void _placeRecordingExcerpt(StudyDocument d, StudyCard card) {
+    if (!d.editable(d.activeLayer)) {
+      _toast(l10n.studyPickLayer);
+      return;
+    }
+    if (d.cards.length >= 2000) {
+      _toast(l10n.studyCardLimit);
+      return;
+    }
+    card.layer = d.activeLayer;
+    card.rect = _freeSpot(card.rect.size);
+    d.checkpoint();
+    d.cards.add(card);
+    d.changed();
+    _revealCard(card);
   }
 
   Widget _focusImage(StudyCard card) => InteractiveViewer(
