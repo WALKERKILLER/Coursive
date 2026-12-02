@@ -48,6 +48,9 @@ class _PassageFrame {
   Size get layoutSize => (turns.isEven ? shared.size : shared.size.flipped) / scale;
 }
 
+/// The reading surface is independent of the on-disk object type and generation.
+enum StudyCardFamily { note, paper, recording, image, liveCard, aside, file }
+
 class StudyCard {
   StudyCard({
     required this.id,
@@ -219,6 +222,17 @@ class StudyCard {
   List<StudyBlock> blocks;
   List<StudyAnchor> sources;
   Map<String, String> responses;
+  StudyCardFamily get family => switch (type) {
+    'text' || 'note' || 'explanation' || 'knowledge' || 'practice' =>
+      StudyCardFamily.note,
+    'pdfdoc' || 'pdf' => StudyCardFamily.paper,
+    'lecture' || 'video' => StudyCardFamily.recording,
+    'image' => StudyCardFamily.image,
+    'conversation' => StudyCardFamily.aside,
+    'widget' => StudyCardFamily.liveCard,
+    _ => StudyCardFamily.file,
+  };
+
   bool get lessonNote => type == 'text' && generation == 'lesson-note' && RegExp(r'^lesson-[0-9a-f]{32}$').hasMatch(documentId);
   bool get externalNote => lessonNote || linkedNote;
   bool get linkedNote => type == 'text' && generation == 'linked-note' && documentId.isNotEmpty;

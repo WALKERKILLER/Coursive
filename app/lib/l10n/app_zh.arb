@@ -4183,7 +4183,6 @@
   "studyCardExpand": "展开模块",
   "studyCardCollapse": "折叠模块",
   "studyCardFoldColumn": "收起整列",
-  "studyCardEditKnowledge": "编辑知识卡片",
   "studyCardDelete": "删除模块",
   "studyCardAsk": "就这张卡提问",
   "studyCardMore": "更多",
@@ -5074,5 +5073,8 @@
   "studyConnectionRemove": "移除关联",
   "studyConnectionLabel": "关系说明",
   "studyTransformSelection": "调整大小或旋转",
+  "studyBlockListInput": "每行一项",
+  "studyBlockTableInput": "首行为列名，用 Tab 分隔单元格",
+  "studyBlockInvalid": "内容超过限制或表格列数不一致",
   "studyOpenMaterial": "展开阅读或播放"
 }

@@ -174,16 +174,119 @@ extension _StudyMaterialReader on StudyCanvasState {
     );
   }
 
-  bool _canOpenMaterial(StudyCard card) =>
-      card.markdownReader ||
-      const {'image', 'pdf', 'pdfdoc', 'lecture', 'video'}.contains(card.type);
+  Widget _inlineMaterial(
+    StudyDocument d,
+    StudyCard c, {
+    bool fitPassage = false,
+  }) => switch (c.type) {
+    'widget' => StudyLiveCard(
+      card: c,
+      canvas: widget.host.id,
+      locate: _focusSource,
+      stateChanged: (patch) {
+        final live = c.widget;
+        if (live == null ||
+            document != d ||
+            !d.cards.contains(c) ||
+            !d.editable(c.layer))
+          return;
+        final state = Map<String, dynamic>.from(live['state'] as Map);
+        final next = {...state, ...patch, 'view_id': state['view_id']};
+        if (jsonEncode(next).length > 16000) return;
+        document!.checkpoint();
+        live['state'] = next;
+        document!.changed();
+      },
+    ),
+    'pdfdoc' when _inlinePDF && !c.collapsed => _CanvasPdf(
+      key: _pdfBodies.putIfAbsent(c.id, () => GlobalKey<_CanvasPdfState>()),
+      owner: this,
+      card: c,
+    ),
+    'pdfdoc' when _inlinePDF => const SizedBox.shrink(),
+    'pdfdoc' => _PDFBody(owner: this, card: c),
+    'conversation' when c.passageAside => _ConversationBody(
+      key: _conversationKeys.putIfAbsent(
+        c.id,
+        () => GlobalKey<_ConversationBodyState>(),
+      ),
+      owner: this,
+      thread: _CanvasThread.fromCard(c),
+      initial: _initialConversations[c.id],
+    ),
+    'text' when c.passageNote => SingleChildScrollView(
+      primary: false,
+      child: _PassageMeasure(
+        onHeight: (h) => _fitPassage(c, h),
+        child: _editingPassage == c.id
+            ? _passageEditor(c)
+            : Padding(
+                padding: const EdgeInsets.all(Space.md),
+                child: _selectableCardText(c),
+              ),
+      ),
+    ),
+    'lecture' => _snapshotVideo(c, _videoInput(widget.video)),
+    'pdf' when _pdfPageCard(c) => _CanvasPdf(
+      key: _pdfBodies.putIfAbsent(c.id, () => GlobalKey<_CanvasPdfState>()),
+      owner: this,
+      card: c,
+      root: document!.cards.firstWhere((p) => p.id == c.pdfColumn),
+    ),
+    'image' || 'pdf' => Image(
+      image: ResizeImage(
+        NetworkImage(widget.api.fileUrl(c.path)),
+        width: 1500,
+        height: 1500,
+        policy: ResizeImagePolicy.fit,
+      ),
+      fit: BoxFit.contain,
+      errorBuilder: (_, error, stack) =>
+          Center(child: Text(l10n.studyImageFailed)),
+    ),
+    'video' => _recordingSurface(d, c),
+    'text' when c.readerCard => SingleChildScrollView(
+      key: PageStorageKey('study-reader/${c.id}'),
+      primary: false,
+      physics: _pdfPinching ? const NeverScrollableScrollPhysics() : null,
+      padding: const EdgeInsets.all(18),
+      child: _markdownPassage(c, c.text),
+    ),
+    'note' || 'explanation' || 'knowledge' || 'practice' => KeyedSubtree(
+      key: ValueKey('${c.id}:$_cardTextEpoch'),
+      child: _KnowledgeBody(
+        card: c,
+        markdown: c.handout
+            ? (index, body) => _markdownPassage(c, body, block: index)
+            : null,
+        onSource: _focusSource,
+        editable: d.editable(c.layer),
+        onBeginAnswer: d.checkpoint,
+        onExercise: c.handout
+            ? (index, review) => _askAboutHandout(c, index, review: review)
+            : null,
+        onAnswer: (i, value) {
+          if (d.editable(c.layer)) {
+            c.responses['$i'] = value;
+            d.changed();
+          }
+        },
+      ),
+    ),
+    _ => SingleChildScrollView(
+      key: ValueKey('${c.id}:$_cardTextEpoch'),
+      padding: const EdgeInsets.all(20),
+      child: Align(alignment: Alignment.topLeft, child: _selectableCardText(c)),
+    ),
+  };
 
   bool _readerOwnsBody(StudyCard card) =>
       _reader.aside == card.id ||
-      (_reader.current == card.id && !card.markdownReader);
+      ((_reader.current == card.id || _reader.previous == card.id) &&
+          !(card.type == 'text' && !card.passageNote));
 
   void _openMaterialReader(StudyCard card) {
-    if (!_canOpenMaterial(card)) return;
+    if (!card.onCanvas) return;
     if (card.type == 'video') {
       unawaited(_openVideoCard(document!, card, expand: true));
       return;
@@ -235,7 +338,22 @@ extension _StudyMaterialReader on StudyCanvasState {
   }
 
   Widget _materialPage(StudyDocument d, StudyCard card, StudyCard? aside) {
-    if (card.markdownReader) {
+    final inlineAside =
+        aside != null &&
+            aside.passageAside &&
+            aside.sources.any((s) => s.objectId == card.id)
+        ? _ConversationBody(
+            key: _conversationKeys.putIfAbsent(
+              aside.id,
+              () => GlobalKey<_ConversationBodyState>(),
+            ),
+            owner: this,
+            thread: _CanvasThread.fromCard(aside),
+            initial: _initialConversations[aside.id],
+          )
+        : null;
+    void closeAside() => _update(() => _reader.aside = null);
+    if (card.type == 'text') {
       return _FocusedMarkdown(
         title: _cardHeader(card),
         body: card.text,
@@ -253,63 +371,81 @@ extension _StudyMaterialReader on StudyCanvasState {
           rendered: child,
           sectionOffset: offset,
         ),
-        aside:
-            aside == null ||
-                !aside.passageAside ||
-                !aside.sources.any((s) => s.objectId == card.id)
-            ? null
-            : _ConversationBody(
-                key: _conversationKeys.putIfAbsent(
-                  aside.id,
-                  () => GlobalKey<_ConversationBodyState>(),
-                ),
-                owner: this,
-                thread: _CanvasThread.fromCard(aside),
-
-                initial: _initialConversations[aside.id],
-              ),
-        closeAside: () => _update(() => _reader.aside = null),
+        actions: [
+          if (d.editable(card.layer))
+            IconButton(
+              tooltip: l10n.studyEditText,
+              icon: const Icon(Icons.edit_outlined),
+              onPressed: () => _text(card),
+            ),
+        ],
+        aside: inlineAside,
+        closeAside: closeAside,
       );
     }
-    final body = switch (card.type) {
-      'lecture' => widget.video,
-      'video' => _recordingSurface(d, card),
-      'pdfdoc' when _inlinePDF => _CanvasPdf(
-        key: _pdfBodies.putIfAbsent(
-          card.id,
-          () => GlobalKey<_CanvasPdfState>(),
-        ),
-        owner: this,
-        card: card,
-      ),
-      'pdfdoc' => _PDFBody(owner: this, card: card),
-      'pdf' when _pdfPageCard(card) => _CanvasPdf(
-        key: _pdfBodies.putIfAbsent(
-          card.id,
-          () => GlobalKey<_CanvasPdfState>(),
-        ),
-        owner: this,
-        card: card,
-        root: d.cards.firstWhere((c) => c.id == card.pdfColumn),
-      ),
-      _ => InteractiveViewer(
-        child: Center(
-          child: Image.network(
-            widget.api.fileUrl(card.path),
-            fit: BoxFit.contain,
-            errorBuilder: (_, _, _) => Text(l10n.studyEvidenceMissing),
+    final body = switch (card.family) {
+      StudyCardFamily.image => _focusImage(card),
+      StudyCardFamily.paper when card.type == 'pdf' && !_pdfPageCard(card) =>
+        _focusImage(card),
+      StudyCardFamily.paper when card.type == 'pdfdoc' && _inlinePDF =>
+        _CanvasPdf(
+          key: _pdfBodies.putIfAbsent(
+            card.id,
+            () => GlobalKey<_CanvasPdfState>(),
           ),
+          owner: this,
+          card: card,
         ),
-      ),
+      StudyCardFamily.recording when card.type == 'lecture' => widget.video,
+      _ => _inlineMaterial(d, card),
     };
-    return Scaffold(
-      appBar: AppBar(
-        leading: BackButton(onPressed: _closeMaterialReader),
-        title: Text(_cardHeader(card)),
-      ),
-      body: SizedBox.expand(child: body),
+    if (card.generated) {
+      return _StructuredNoteReader(
+        card: card,
+        title: _cardHeader(card),
+        body: body,
+        aside: inlineAside,
+        close: _closeMaterialReader,
+        closeAside: closeAside,
+        editable: d.editable(card.layer),
+        save: (base, blocks) {
+          final live = document?.cards
+              .where((c) => c.id == card.id)
+              .firstOrNull;
+          if (live == null ||
+              !document!.editable(live.layer) ||
+              _blockRevision(live) != base) {
+            _toast(l10n.studySelectionChanged);
+            return false;
+          }
+          if (jsonEncode(live.blocks.map((b) => b.json()).toList()) !=
+              jsonEncode(blocks.map((b) => b.json()).toList())) {
+            document!.checkpoint();
+            live.blocks = blocks;
+            document!.changed();
+          }
+          return true;
+        },
+      );
+    }
+    return _MaterialFocusScaffold(
+      title: _cardHeader(card),
+      close: _closeMaterialReader,
+      aside: inlineAside,
+      closeAside: closeAside,
+      body: body,
     );
   }
+
+  Widget _focusImage(StudyCard card) => InteractiveViewer(
+    child: Center(
+      child: Image.network(
+        widget.api.fileUrl(card.path),
+        fit: BoxFit.contain,
+        errorBuilder: (_, _, _) => Text(l10n.studyEvidenceMissing),
+      ),
+    ),
+  );
 
   Future<void> _followMaterialReference(
     StudyCard source,
@@ -365,9 +501,16 @@ extension _StudyMaterialReader on StudyCanvasState {
     openRef(context, ref, lectureId: lecture);
   }
 
-  Future<void> _followHistoricalRecording(StudyDocument d, StudyRecordingCitation citation) async {
-    final id = citation.lecture, ticket = _reader.playbackTicket = PlaybackFocus.instance.request();
-    bool current() => mounted && identical(document, d) && PlaybackFocus.instance.current(ticket) &&
+  Future<void> _followHistoricalRecording(
+    StudyDocument d,
+    StudyRecordingCitation citation,
+  ) async {
+    final id = citation.lecture,
+        ticket = _reader.playbackTicket = PlaybackFocus.instance.request();
+    bool current() =>
+        mounted &&
+        identical(document, d) &&
+        PlaybackFocus.instance.current(ticket) &&
         ModalRoute.isCurrentOf(context) != false;
     final base = '/api/lectures/${Uri.encodeComponent(id)}';
     try {
@@ -375,28 +518,48 @@ extension _StudyMaterialReader on StudyCanvasState {
       if (recording == null) {
         final details = await widget.api.get(base) as Map;
         if (!current()) return;
-        final path = (details['assets'] as List? ?? []).whereType<Map>()
-            .where((a) => a['kind'] == 'video').firstOrNull?['path'];
-        recording = d.cards.where((c) => c.type == 'video' && d.visible(c.layer) &&
-            c.sourceLectureId == id && c.originalPath.isNotEmpty && c.originalPath == path).firstOrNull;
+        final path = (details['assets'] as List? ?? [])
+            .whereType<Map>()
+            .where((a) => a['kind'] == 'video')
+            .firstOrNull?['path'];
+        recording = d.cards
+            .where(
+              (c) =>
+                  c.type == 'video' &&
+                  d.visible(c.layer) &&
+                  c.sourceLectureId == id &&
+                  c.originalPath.isNotEmpty &&
+                  c.originalPath == path,
+            )
+            .firstOrNull;
         final course = widget.host.player?.lecture?.courseId;
-        if (recording == null && (course == null || course.isEmpty || details['lecture']?['course_id'] != course)) {
+        if (recording == null &&
+            (course == null ||
+                course.isEmpty ||
+                details['lecture']?['course_id'] != course)) {
           _toast(l10n.studyEvidenceMissing);
           return;
         }
       }
       final lines = await widget.api.get('$base/transcript', {
-        'from_ms': '${citation.from}', 'to_ms': '${citation.to}',
+        'from_ms': '${citation.from}',
+        'to_ms': '${citation.to}',
       }) as List;
       if (!current()) return;
       if (!citation.matchesTranscript(lines)) {
         _toast(l10n.studyEvidenceStale);
         return;
       }
-      if (recording != null && d.cards.contains(recording) && d.visible(recording.layer)) {
+      if (recording != null &&
+          d.cards.contains(recording) &&
+          d.visible(recording.layer)) {
         await _followRecording(d, recording, citation.from, ticket: ticket);
       } else if (mounted && recording == null) {
-        openRef(context, TimeRef(id, citation.from ~/ 1000), lectureId: widget.host.player?.lectureId ?? '');
+        openRef(
+          context,
+          TimeRef(id, citation.from ~/ 1000),
+          lectureId: widget.host.player?.lectureId ?? '',
+        );
       }
     } catch (_) {
       if (current()) _toast(l10n.studyEvidenceMissing);
@@ -506,33 +669,33 @@ class _FocusedMarkdownState extends State<_FocusedMarkdown> {
   @override
   Widget build(BuildContext context) {
     final wide = MediaQuery.sizeOf(context).width >= 800;
-    return Scaffold(
-      appBar: AppBar(
-        leading: BackButton(onPressed: widget.close),
-        title: Text(widget.title),
-        actions: [
-          ...widget.actions,
-          if (!wide && _doc.headings.isNotEmpty)
-            IconButton(
-              icon: const Icon(Icons.toc),
-              tooltip: l10n.commonContents,
-              onPressed: () => showModalBottomSheet<void>(
-                context: context,
-                builder: (sheet) => ReaderToc(
-                  doc: _doc,
-                  controller: _controller,
-                  onPicked: () => Navigator.pop(sheet),
-                ),
+    return _MaterialFocusScaffold(
+      title: widget.title,
+      close: widget.close,
+      aside: widget.aside,
+      closeAside: widget.closeAside,
+      actions: [
+        ...widget.actions,
+        if (!wide && _doc.headings.isNotEmpty)
+          IconButton(
+            icon: const Icon(Icons.toc),
+            tooltip: l10n.commonContents,
+            onPressed: () => showModalBottomSheet<void>(
+              context: context,
+              builder: (sheet) => ReaderToc(
+                doc: _doc,
+                controller: _controller,
+                onPicked: () => Navigator.pop(sheet),
               ),
             ),
-          IconButton(
-            icon: const Icon(Icons.search_rounded),
-            tooltip: l10n.readerFindHint,
-            onPressed: () => setState(() => _searching = !_searching),
           ),
-        ],
-      ),
-      bottomNavigationBar: widget.footer,
+        IconButton(
+          icon: const Icon(Icons.search_rounded),
+          tooltip: l10n.readerFindHint,
+          onPressed: () => setState(() => _searching = !_searching),
+        ),
+      ],
+      footer: widget.footer,
       body: Column(
         children: [
           if (_searching)
@@ -562,20 +725,53 @@ class _FocusedMarkdownState extends State<_FocusedMarkdown> {
               ],
             ),
           ),
-          if (widget.aside case final aside?)
-            Flexible(
-              child: Column(
-                children: [
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: CloseButton(onPressed: widget.closeAside),
-                  ),
-                  Expanded(child: aside),
-                ],
-              ),
-            ),
         ],
       ),
     );
   }
+}
+
+class _MaterialFocusScaffold extends StatelessWidget {
+  const _MaterialFocusScaffold({
+    required this.title,
+    required this.close,
+    required this.body,
+    required this.aside,
+    required this.closeAside,
+    this.actions = const [],
+    this.footer,
+  });
+
+  final String title;
+  final VoidCallback close, closeAside;
+  final Widget body;
+  final Widget? aside, footer;
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      leading: BackButton(onPressed: close),
+      title: Text(title),
+      actions: actions,
+    ),
+    bottomNavigationBar: footer,
+    body: Column(
+      children: [
+        Expanded(child: SizedBox.expand(child: body)),
+        if (aside case final content?)
+          Flexible(
+            child: Column(
+              children: [
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: CloseButton(onPressed: closeAside),
+                ),
+                Expanded(child: content),
+              ],
+            ),
+          ),
+      ],
+    ),
+  );
 }

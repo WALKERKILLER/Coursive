@@ -11805,12 +11805,6 @@ abstract class AppLocalizations {
   /// **'收起整列'**
   String get studyCardFoldColumn;
 
-  /// No description provided for @studyCardEditKnowledge.
-  ///
-  /// In zh, this message translates to:
-  /// **'编辑知识卡片'**
-  String get studyCardEditKnowledge;
-
   /// No description provided for @studyCardDelete.
   ///
   /// In zh, this message translates to:
@@ -14660,6 +14654,24 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'调整大小或旋转'**
   String get studyTransformSelection;
+
+  /// No description provided for @studyBlockListInput.
+  ///
+  /// In zh, this message translates to:
+  /// **'每行一项'**
+  String get studyBlockListInput;
+
+  /// No description provided for @studyBlockTableInput.
+  ///
+  /// In zh, this message translates to:
+  /// **'首行为列名，用 Tab 分隔单元格'**
+  String get studyBlockTableInput;
+
+  /// No description provided for @studyBlockInvalid.
+  ///
+  /// In zh, this message translates to:
+  /// **'内容超过限制或表格列数不一致'**
+  String get studyBlockInvalid;
 
   /// No description provided for @studyOpenMaterial.
   ///

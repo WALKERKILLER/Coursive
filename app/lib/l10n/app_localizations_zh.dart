@@ -6779,9 +6779,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get studyCardFoldColumn => '收起整列';
 
   @override
-  String get studyCardEditKnowledge => '编辑知识卡片';
-
-  @override
   String get studyCardDelete => '删除模块';
 
   @override
@@ -8368,6 +8365,15 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get studyTransformSelection => '调整大小或旋转';
+
+  @override
+  String get studyBlockListInput => '每行一项';
+
+  @override
+  String get studyBlockTableInput => '首行为列名，用 Tab 分隔单元格';
+
+  @override
+  String get studyBlockInvalid => '内容超过限制或表格列数不一致';
 
   @override
   String get studyOpenMaterial => '展开阅读或播放';

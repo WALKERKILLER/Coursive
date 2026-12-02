@@ -89,6 +89,7 @@ part 'study_brush_ui.dart';
 part 'study_interaction.dart';
 part 'study_connection_tools.dart';
 part 'study_material_reader.dart';
+part 'study_block_editor.dart';
 part 'study_markdown_reader.dart';
 part 'study_passage_layout.dart';
 part 'study_conversation_ui.dart';
@@ -2632,12 +2633,6 @@ class StudyCanvasState extends State<StudyCanvas>
           Icons.vertical_align_center_rounded,
           _importing ? null : () => _collapsePDFColumn(c.pdfColumn),
         ),
-      if (c.generated)
-        (
-          l10n.studyCardEditKnowledge,
-          Icons.edit_outlined,
-          () => _editKnowledge(c),
-        ),
       if (c.type == 'text' && !c.passageNote)
         (
           c.markdownReader ? l10n.studyEditMarkdown : l10n.studyEditText,
@@ -2677,7 +2672,7 @@ class StudyCanvasState extends State<StudyCanvas>
               height: 36,
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  color: (c.type == 'lecture' || c.type == 'video')
+                  color: c.family == StudyCardFamily.recording
                       ? chrome.accentSoft
                       : Colors.transparent,
                   border: Border(
@@ -2734,8 +2729,7 @@ class StudyCanvasState extends State<StudyCanvas>
                             key: const ValueKey('study-video-shelf'),
                             child: action(l10n.studyShelfFromVideo, Icons.subtitles_outlined, () => _toggleShelf(_ShelfTab.transcript)),
                           ),
-                        if (_canOpenMaterial(c))
-                          action(l10n.studyOpenMaterial, Icons.open_in_full_rounded, () => _openMaterialReader(c)),
+                        action(l10n.studyOpenMaterial, Icons.open_in_full_rounded, () => _openMaterialReader(c)),
                         if (_inlinePDF && c.type == 'pdfdoc')
                           PopupMenuButton<String>(
                             tooltip: l10n.pdfCardView,
@@ -2872,104 +2866,7 @@ class StudyCanvasState extends State<StudyCanvas>
                     ignoring:
                         (_tool == StudyTool.region && !(_snapshotDrag != null && c.passageAside)) ||
                         (_tool == StudyTool.pan && c.readingSurface),
-                    child: _readerOwnsBody(c) ? const SizedBox.shrink() : switch (c.type) {
-                      'widget' => StudyLiveCard(card:c,canvas:widget.host.id,locate:_focusSource,stateChanged:(patch){
-                        final live=c.widget;if(live==null)return;
-                        final state=Map<String,dynamic>.from(live['state'] as Map);
-                        final next={...state,...patch,'view_id':state['view_id']};
-                        if(jsonEncode(next).length>16000)return;
-                        document!.checkpoint();live['state']=next;document!.changed();
-                      }),
-                      'pdfdoc' when _inlinePDF && !c.collapsed => _CanvasPdf(
-                        key: _pdfBodies.putIfAbsent(
-                          c.id,
-                          () => GlobalKey<_CanvasPdfState>(),
-                        ),
-                        owner: this,
-                        card: c,
-                      ),
-                      'pdfdoc' when _inlinePDF => const SizedBox.shrink(),
-                      'pdfdoc' => _PDFBody(owner: this, card: c),
-                      'conversation' when c.passageAside => _ConversationBody(
-                        key: _conversationKeys.putIfAbsent(c.id, () => GlobalKey<_ConversationBodyState>()),
-                        owner: this, thread: _CanvasThread.fromCard(c),
-                        initial: _initialConversations[c.id],
-                      ),
-                      'text' when c.passageNote => SingleChildScrollView(
-                        primary: false,
-                        child: _PassageMeasure(
-                          onHeight: (h) => _fitPassage(c, h),
-                          child: _editingPassage == c.id ? _passageEditor(c) : Padding(
-                            padding: const EdgeInsets.all(Space.md),
-                            child: _selectableCardText(c),
-                          ),
-                        ),
-                      ),
-                      'lecture' => _snapshotVideo(c, _videoInput(widget.video)),
-                      'pdf' when _pdfPageCard(c) => _CanvasPdf(
-                        key: _pdfBodies.putIfAbsent(
-                          c.id,
-                          () => GlobalKey<_CanvasPdfState>(),
-                        ),
-                        owner: this,
-                        card: c,
-                        root: document!.cards.firstWhere(
-                          (p) => p.id == c.pdfColumn,
-                        ),
-                      ),
-                      'image' || 'pdf' => Image(
-                        image: ResizeImage(
-                          NetworkImage(widget.api.fileUrl(c.path)),
-                          width: 1500,
-                          height: 1500,
-                          policy: ResizeImagePolicy.fit,
-                        ),
-                        fit: BoxFit.contain,
-                        errorBuilder: (_, error, stack) =>
-                            Center(child: Text(l10n.studyImageFailed)),
-                      ),
-                      'video' => _recordingSurface(d, c),
-                      'text' when c.readerCard => SingleChildScrollView(
-                        key: PageStorageKey('study-reader/${c.id}'),
-                        primary: false,
-                        physics: _pdfPinching
-                            ? const NeverScrollableScrollPhysics()
-                            : null,
-                        padding: const EdgeInsets.all(18),
-                        child: _markdownPassage(c, c.text),
-                      ),
-                      'note' ||
-                      'explanation' ||
-                      'knowledge' ||
-                      'practice' => KeyedSubtree(
-                        key: ValueKey('${c.id}:$_cardTextEpoch'),
-                        child: _KnowledgeBody(
-                          card: c,
-                          markdown: c.handout
-                              ? (index, body) =>
-                                    _markdownPassage(c, body, block: index)
-                              : null,
-                          onSource: _focusSource,
-                          editable: d.editable(c.layer),
-                          onBeginAnswer: d.checkpoint,
-                          onExercise: c.handout
-                              ? (index, review) =>
-                                    _askAboutHandout(c, index, review: review)
-                              : null,
-                          onAnswer: (i, value) {
-                            if (d.editable(c.layer)) {
-                              c.responses['$i'] = value;
-                              d.changed();
-                            }
-                          },
-                        ),
-                      ),
-                      _ => SingleChildScrollView(
-                        key: ValueKey('${c.id}:$_cardTextEpoch'),
-                        padding: const EdgeInsets.all(20),
-                        child: Align(alignment: Alignment.topLeft, child: _selectableCardText(c)),
-                      ),
-                    },
+                    child: _readerOwnsBody(c) ? const SizedBox.shrink() : _inlineMaterial(d, c, fitPassage: fitPassage),
                   ),
                 ),
               ),

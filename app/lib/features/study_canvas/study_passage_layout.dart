@@ -67,7 +67,7 @@ extension _PassageLayout on StudyCanvasState {
       textScaler: MediaQuery.textScalerOf(context),
       maxLines: 1,
     )..layout(maxWidth: 288);
-    final actions = 2 + (card.sources.isEmpty ? 0 : 1);
+    final actions = 3 + (card.sources.isEmpty ? 0 : 1);
     final width =
         Space.md +
         Space.sm +
