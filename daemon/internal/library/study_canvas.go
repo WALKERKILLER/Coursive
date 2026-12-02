@@ -610,7 +610,14 @@ func importAssetAt(ctx context.Context, r *os.Root, dir, name string, reader io.
 	case ".mp4", ".mov", ".m4v", ".webm", ".mkv":
 		kind = "video"
 	default:
-		return out, fmt.Errorf("%w：支持 PDF、Word、PowerPoint、图片、文本、字幕和视频", ErrStudyInvalid)
+		kind = "file"
+		// Keep the stored leaf portable; the user's display name belongs to the card.
+		if len(ext) > 20 || strings.Trim(ext, ".abcdefghijklmnopqrstuvwxyz0123456789_+-") != "" {
+			ext = ".bin"
+		}
+		if ext == "." {
+			ext = ""
+		}
 	}
 	temp, e := os.MkdirTemp("", "coursive-study-import-")
 	if e != nil {
@@ -633,11 +640,17 @@ func importAssetAt(ctx context.Context, r *os.Root, dir, name string, reader io.
 	if n > StudyAssetLimit {
 		return out, ErrStudyLimit
 	}
-	if n == 0 {
+	if n == 0 && kind != "file" {
 		return out, fmt.Errorf("%w：空文件", ErrStudyInvalid)
 	}
 	object := StudyObject{ID: studyID(), Type: kind, Layer: "main", W: 600, H: 440, Title: Sanitize(name, "素材")}
 	switch kind {
+	case "file":
+		// Older clients can still render, move and save this card.
+		object.Type, object.Generation = "text", "file-original"
+		object.Path = "source" + ext
+		object.W, object.H = 340, 112
+		out.Objects = []StudyObject{object}
 	case "office":
 		input, err := os.Open(source)
 		if err != nil {

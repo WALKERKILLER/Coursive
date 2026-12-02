@@ -175,6 +175,7 @@ export const createCanvas = (options = {}) => api('POST', '/api/canvases', optio
 export const patchCanvas = (id, changes) => api('PATCH', canvasPath(id), changes);
 export const deleteCanvas = (id, {onlyEmpty=false}={}) => api('DELETE', canvasPath(id)+(onlyEmpty?'?only_empty=1':''));
 const cardNotePath = (id, card) => `${canvasPath(id)}/cards/${encodeURIComponent(card)}/note`;
+export const readCanvasOriginal = (id, card) => get(`${canvasPath(id)}/cards/${encodeURIComponent(card)}/original`);
 export const readCanvasCardNote = (id, card) => get(cardNotePath(id, card));
 export const saveCanvasCardNote = (id, card, documentId, baseBody, body) =>
   api('PUT', cardNotePath(id, card), {document_id: documentId, base_body: baseBody, body});

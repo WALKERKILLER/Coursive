@@ -24,6 +24,7 @@
     "saveCanvasMemory": "PUT /api/canvases/{id}/memory",
     "patchCardMemory": "PATCH /api/canvases/{id}/memory/cards/{card}",
     "forkCard": "POST /api/canvases/{id}/fork-card",
+    "readCanvasOriginal": "GET /api/canvases/{id}/cards/{card}/original",
     "readCanvasCardNote": "GET /api/canvases/{id}/cards/{card}/note",
     "saveCanvasCardNote": "PUT /api/canvases/{id}/cards/{card}/note",
     "listCanvasDrafts": "GET /api/canvases/{id}/drafts",

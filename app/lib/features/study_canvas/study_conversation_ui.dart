@@ -233,7 +233,7 @@ class _CourseMaterialsState extends State<_CourseMaterials> {
                                 '${item['file_type']} ${item['lecture_id'] == widget.current ? ' · 当前课次' : ''}',
                               ),
                               trailing:
-                                  canvasMaterialExtensions.contains(item['file_type'])
+                                  (item['path'] as String?)?.isNotEmpty == true
                                   ? TextButton(
                                       onPressed: () =>
                                           Navigator.pop(context, item['path']),

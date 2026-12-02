@@ -72,6 +72,7 @@ void main() {
         'saveCanvasMemory': () => api.saveCanvasMemory(id, {}),
         'patchCardMemory': () => api.patchCardMemory(id, card, {}),
         'forkCard': () => api.forkCard(id, id, card, 1, 2),
+        'readCanvasOriginal': () => api.readCanvasOriginal(id, card),
         'readCanvasCardNote': () => api.readCanvasCardNote(id, card),
         'saveCanvasCardNote': () =>
             api.saveCanvasCardNote(id, card, 'note', '', 'updated'),

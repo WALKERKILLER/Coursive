@@ -847,7 +847,7 @@ class _ShelfState extends State<_Shelf> {
   }
 
   Widget _fileDrag(Map f, Widget child) {
-    final supported = canvasMaterialExtensions.contains('${f['file_type']}');
+    final supported = (f['path'] as String?)?.isNotEmpty == true;
     if (!supported) {
       return Tooltip(
         message: l10n.studyShelfUnsupported,
@@ -914,7 +914,7 @@ class _ShelfState extends State<_Shelf> {
                   f,
                   InkWell(
                     borderRadius: BorderRadius.circular(Corners.md),
-                    onTap: canvasMaterialExtensions.contains('${f['file_type']}')
+                    onTap: (f['path'] as String?)?.isNotEmpty == true
                         ? () => owner._placeAsset(
                             StudyAsset(
                               'file',

@@ -139,10 +139,7 @@ extension _StudyFileImport on StudyCanvasState {
             ? await widget.readClipboardFiles()
             : <String>[];
         for (final path in paths.toSet()) {
-          final suffix = filePath.extension(path).toLowerCase();
-          if (suffix.length > 1 &&
-              canvasMaterialExtensions.contains(suffix.substring(1)) &&
-              await FileSystemEntity.type(path) == FileSystemEntityType.file) {
+          if (await FileSystemEntity.type(path, followLinks: false) == FileSystemEntityType.file) {
             files.add(_StudyImportFile.local(XFile(path)));
           }
         }
@@ -158,7 +155,7 @@ extension _StudyFileImport on StudyCanvasState {
       } else if (courseware == null) {
         if (defaultTargetPlatform == TargetPlatform.android) {
           picked = await AndroidBridge.pickCanvasMaterials(
-            canvasMaterialExtensions,
+            const [],
             multiple: true,
           );
           files.addAll(
@@ -171,14 +168,7 @@ extension _StudyFileImport on StudyCanvasState {
             ),
           );
         } else {
-          final selected = await openFiles(
-            acceptedTypeGroups: [
-              XTypeGroup(
-                label: l10n.studyMaterials,
-                extensions: canvasMaterialExtensions,
-              ),
-            ],
-          );
+          final selected = await openFiles();
           files.addAll(selected.map(_StudyImportFile.local));
         }
       }

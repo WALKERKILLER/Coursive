@@ -37,6 +37,7 @@ test("each canvas adapter sends the registered method and encoded path", async (
 		saveCanvasMemory: () => api.saveCanvasMemory(id, {}),
 		patchCardMemory: () => api.patchCardMemory(id, card, {}),
 		forkCard: () => api.forkCard(id, {source_canvas_id:id, source_card_id:card, x:1, y:2}),
+		readCanvasOriginal: () => api.readCanvasOriginal(id, card),
 		readCanvasCardNote: () => api.readCanvasCardNote(id, card),
 		saveCanvasCardNote: () => api.saveCanvasCardNote(id, card, "note", "", "updated"),
 		listCanvasDrafts: () => api.listCanvasDrafts(id),

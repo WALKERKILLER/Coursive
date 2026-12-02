@@ -33,6 +33,7 @@ test("canvas HTTP adapters match the daemon's authenticated library fixture", as
 			listCanvasDrafts: () => api.listCanvasDrafts(id),
 			listCanvasCommits: () => api.listCanvasCommits(id),
 			listCanvasSidebarThreads: () => api.listCanvasSidebarThreads(id),
+			readCanvasOriginal: () => api.readCanvasOriginal(id, "reading"),
 			readCanvasCardNote: () => api.readCanvasCardNote(id, "reading"),
 			saveCanvasCardNote: () => api.saveCanvasCardNote(id, "reading", document_id, base_body, body),
 			readCanvasViewport: () => api.readCanvasViewport(id),

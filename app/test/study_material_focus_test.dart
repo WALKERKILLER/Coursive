@@ -85,7 +85,59 @@ class FrameApi extends fixture.FixtureApi {
   }
 }
 
+class LegacyOfficeApi extends fixture.FixtureApi {
+  LegacyOfficeApi(super.doc);
+  var reads = 0;
+  @override
+  Future<Map> readCanvasOriginal(String id, String card) async {
+    reads++;
+    return {
+      'source': 'study-assets/source.ppt',
+      'body': '### First slide\n\nLegacy slide',
+    };
+  }
+}
+
 void main() {
+  testWidgets(
+    'reading a legacy Office original hydrates only the display, including after undo',
+    (t) async {
+      final card = sample('text')
+        ..generation = 'office-original'
+        ..source = 'study-assets/source.ppt';
+      final api = LegacyOfficeApi((sheet()..cards.add(card)).json());
+      final state = (await fixture.open(t, api)).currentState!;
+      final doc = state.document!;
+      final before = doc.cards.single.json();
+      expect(api.reads, 0);
+      await t.tap(find.byTooltip(l10n.studyOpenMaterial));
+      await t.pumpAndSettle();
+      expect(api.reads, 1);
+      expect(doc.cards.single.text, contains('Legacy slide'));
+      expect(doc.cards.single.json(), before);
+      expect(doc.cards.single.copy().json(), before);
+      expect(doc.edit, 0);
+      expect(find.byType(MarkdownReader), findsOneWidget);
+      await t.tap(find.byTooltip(l10n.studyEditText));
+      await t.pumpAndSettle();
+      await t.enterText(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.byType(TextField),
+        ),
+        '',
+      );
+      await t.tap(find.text(l10n.commonSave));
+      await t.pumpAndSettle();
+      expect(doc.cards.single.text, '');
+      expect(doc.cards.single.generation, 'office-edited');
+      doc.undo();
+      await t.pumpAndSettle();
+      expect(doc.cards.single.json(), before);
+      await close(t);
+    },
+  );
+
   testWidgets(
     'a timestamp link still opens the recording after its canvas card was removed',
     (t) async {

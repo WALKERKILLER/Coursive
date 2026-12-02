@@ -7,12 +7,6 @@ import 'package:http/http.dart' as http;
 
 import '../l10n/l10n.dart';
 
-/// File-picker and course-shelf formats accepted by the canvas assets endpoint.
-const canvasMaterialExtensions = <String>[
-  'pdf', 'png', 'jpg', 'jpeg', 'gif', 'webp', 'txt', 'md', 'markdown',
-  'mp4', 'mov', 'm4v', 'webm', 'mkv', 'doc', 'docx', 'ppt', 'pptx', 'srt', 'vtt',
-];
-
 class ApiError implements Exception {
   ApiError(this.status, this.message, {this.captcha = false});
   final int status;
@@ -190,6 +184,8 @@ class Api {
       _send('DELETE',canvasPath(id), query:onlyEmpty ? {'only_empty':'1'} : null);
   String _cardNotePath(String id, String card) =>
       '${canvasPath(id)}/cards/${Uri.encodeComponent(card)}/note';
+  Future<Map> readCanvasOriginal(String id, String card) async =>
+      await get('${canvasPath(id)}/cards/${Uri.encodeComponent(card)}/original') as Map;
   Future<Map> readCanvasCardNote(String id, String card) async =>
       await get(_cardNotePath(id, card)) as Map;
   Future<Map> saveCanvasCardNote(String id, String card, String documentId,

@@ -182,6 +182,7 @@ extension _StudyMaterialReader on StudyCanvasState {
     StudyCard c, {
     bool fitPassage = false,
   }) => switch (c.type) {
+    'text' when c.fileCard => _fileCardBody(c),
     'widget' => StudyLiveCard(
       card: c,
       canvas: widget.host.id,
@@ -287,7 +288,7 @@ extension _StudyMaterialReader on StudyCanvasState {
       (_reader.libraryRecording && card.type == 'lecture') ||
       _reader.aside == card.id ||
       ((_reader.current == card.id || _reader.previous == card.id) &&
-          !(card.type == 'text' && !card.passageNote));
+          !(card.type == 'text' && !card.fileCard && !card.passageNote));
 
   void _openMaterialReader(StudyCard card) {
     if (!card.onCanvas) return;
@@ -372,7 +373,26 @@ extension _StudyMaterialReader on StudyCanvasState {
           )
         : null;
     void closeAside() => _update(() => _reader.aside = null);
-    if (card.type == 'text') {
+    if (card.needsOriginalPreview) {
+      return _OriginalPreview(
+        key: ObjectKey(card),
+        title: _cardHeader(card),
+        close: _closeMaterialReader,
+        read: () => widget.api.readCanvasOriginal(widget.host.id, card.id),
+        install: (data) {
+          if (!mounted ||
+              document != d ||
+              !d.cards.contains(card) ||
+              _reader.current != card.id ||
+              data['source'] != card.source ||
+              data['body'] is! String)
+            return false;
+          _update(() => card.showOriginalPreview(data['body'] as String));
+          return true;
+        },
+      );
+    }
+    if (card.type == 'text' && !card.fileCard) {
       return _FocusedMarkdown(
         title: _cardHeader(card),
         body: card.text,
@@ -391,6 +411,12 @@ extension _StudyMaterialReader on StudyCanvasState {
           sectionOffset: offset,
         ),
         actions: [
+          if (card.officeOriginal)
+            IconButton(
+              tooltip: l10n.coursewareOpenOriginal,
+              icon: const Icon(Icons.open_in_new),
+              onPressed: () => _openOriginal(d, card),
+            ),
           if (d.editable(card.layer))
             IconButton(
               tooltip: l10n.studyEditText,

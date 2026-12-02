@@ -354,6 +354,9 @@ func (l *Library) canvasContext(ctx context.Context, canvas, id string, q StudyC
 			}
 		}
 		availability := "text"
+		if o.Type == "text" && o.Generation == "file-original" {
+			availability = "file_metadata"
+		}
 		if o.Type == "text" && o.Generation == "office-original" && o.Text == "" && budget > 0 {
 			original, err := l.CanvasSource(ctx, canvas, o.Source)
 			if err == nil {

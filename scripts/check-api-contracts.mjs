@@ -67,6 +67,10 @@ if (!routes.some(r => r.method === residentChat.method && r.path === residentCha
 if (residentChat.start_intent?.task !== 'propose_draft' || residentChat.start_intent?.context_scope !== 'course') {
   errors.push('resident canvas start fixture must request a pending draft from mounted materials');
 }
+// Keep original-file reads scoped to a stored object, including for encoded IDs.
+if (canvasFixture.routes.readCanvasOriginal !== 'GET /api/canvases/{id}/cards/{card}/original') {
+  errors.push('original file lookup must use the owning canvas and card');
+}
 const calls = new Set();
 for (const {code, path: file} of [...app, ...agent]) {
   // Skip computed paths: a literal prefix by itself is not a request.

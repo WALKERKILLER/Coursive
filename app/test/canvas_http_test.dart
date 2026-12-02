@@ -39,6 +39,7 @@ void main() {
         'listCanvasDrafts' => api.listCanvasDrafts(id),
         'listCanvasCommits' => api.canvasCommits(id),
         'listCanvasSidebarThreads' => api.canvasSidebarThreads(id),
+        'readCanvasOriginal' => api.readCanvasOriginal(id, 'reading'),
         'readCanvasCardNote' => api.readCanvasCardNote(id, 'reading'),
         'saveCanvasCardNote' => api.saveCanvasCardNote(
           id,

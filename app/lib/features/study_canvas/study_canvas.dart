@@ -17,6 +17,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:window_manager/window_manager.dart';
 
 import '../../core/api.dart';
+import '../../core/open_path.dart';
 import '../../core/android_bridge.dart';
 import '../../core/clipboard_files.dart';
 import '../../core/ink_curve.dart';
@@ -89,6 +90,7 @@ part 'study_brush_ui.dart';
 part 'study_interaction.dart';
 part 'study_connection_tools.dart';
 part 'study_material_reader.dart';
+part 'study_original_reader.dart';
 part 'study_block_editor.dart';
 part 'study_markdown_reader.dart';
 part 'study_passage_layout.dart';
@@ -2649,7 +2651,7 @@ class StudyCanvasState extends State<StudyCanvas>
           Icons.vertical_align_center_rounded,
           _importing ? null : () => _collapsePDFColumn(c.pdfColumn),
         ),
-      if (c.type == 'text' && !c.passageNote)
+      if (c.type == 'text' && !c.fileCard && !c.passageNote)
         (
           c.markdownReader ? l10n.studyEditMarkdown : l10n.studyEditText,
           Icons.edit_outlined,

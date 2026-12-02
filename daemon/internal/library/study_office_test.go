@@ -65,6 +65,20 @@ func TestNotebookOfficeAndTranscriptKeepOriginal(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	for _, o := range d.Objects {
+		if o.Title != "sample.doc" {
+			continue
+		}
+		before := d.Revision
+		original, err := l.CanvasCardOriginal(t.Context(), "nb:"+n.ID, o.ID)
+		if err != nil || original.Body == nil || !strings.Contains(*original.Body, expected[o.Title]) {
+			t.Fatalf("preview: %v %v", original, err)
+		}
+		stored, err := l.NotebookCanvas(t.Context(), n.ID, nil)
+		if err != nil || stored.Revision != before || stored.Objects[cardIndex(stored, o.ID)].Text != "" {
+			t.Fatal("preview changed the canvas", err)
+		}
+	}
 	view, err := l.CanvasContext(t.Context(), "nb:"+n.ID, StudyContextRequest{Objects: ids, Revision: d.Revision})
 	if err != nil || len(view.Sources) != len(expected) {
 		t.Fatal(view, err)
@@ -76,5 +90,56 @@ func TestNotebookOfficeAndTranscriptKeepOriginal(t *testing.T) {
 	}
 	if _, err := l.ImportCanvasAsset(t.Context(), "nb:"+n.ID, "broken.docx", strings.NewReader("invalid document"), true); !errors.Is(err, ErrStudyInvalid) {
 		t.Fatal("invalid upload was accepted", err)
+	}
+}
+
+func TestGenericFileCardKeepsBytesWhenRemoved(t *testing.T) {
+	l, _ := reviewFixture(t)
+	book, err := l.CreateNotebook(t.Context(), "Files", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	canvas := "nb:" + book.ID
+	d, err := l.NotebookCanvas(t.Context(), book.ID, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, item := range []struct {
+		name string
+		data []byte
+	}{
+		{"example.go", []byte("package example\n")}, {"archive.zip", []byte{0x50, 0x4b, 0x03, 0x04}},
+		{"LICENSE", nil}, {"recording.flac", []byte("fLaC")}, {"notes.xlsx", []byte("workbook")},
+	} {
+		out, err := l.ImportCanvasAsset(t.Context(), canvas, item.name, bytes.NewReader(item.data), true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		card := out.Objects[0]
+		if card.Type != "text" || card.Generation != "file-original" || card.Title != item.name ||
+			card.Source != card.Path || card.Text != "" {
+			t.Fatalf("wrong fallback: %+v", card)
+		}
+		d.Objects = append(d.Objects, card)
+		d, err = l.NotebookCanvas(t.Context(), book.ID, &d)
+		if err != nil {
+			t.Fatal(err)
+		}
+		original, err := l.CanvasCardOriginal(t.Context(), canvas, card.ID)
+		if err != nil || original.Source != card.Source || original.Size != int64(len(item.data)) || original.Body != nil {
+			t.Fatalf("wrong original for %s: %+v %v", item.name, original, err)
+		}
+		d.Objects = d.Objects[:len(d.Objects)-1]
+		d, err = l.NotebookCanvas(t.Context(), book.ID, &d)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := l.CanvasCardOriginal(t.Context(), canvas, card.ID); !errors.Is(err, os.ErrNotExist) {
+			t.Fatal(err)
+		}
+		stored, err := os.ReadFile(filepath.Join(l.Root, original.Source))
+		if err != nil || !bytes.Equal(stored, item.data) {
+			t.Fatalf("lost original: %v", err)
+		}
 	}
 }

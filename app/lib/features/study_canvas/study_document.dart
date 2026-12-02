@@ -61,7 +61,7 @@ class StudyCard {
     this.origin, this.commitId = '',
     this.headerTitle = '',
     this.title = '',
-    this.text = '',
+    String text = '',
     this.path = '',
     this.source = '',
     this.documentId = '',
@@ -84,13 +84,23 @@ class StudyCard {
     List<StudyBlock>? blocks,
     List<StudyAnchor>? sources,
     Map<String, String>? responses,
-  }) : responses = responses ?? {},
+  }) : _text = text, responses = responses ?? {},
        blocks = blocks ?? [],
        sources = sources ?? [];
   final String id, type;
   final Map<String,dynamic>? widget, origin;
   final String commitId;
-  String layer, title, headerTitle, text, path, source;
+  String layer, title, headerTitle, path, source;
+  String _text;
+  String? _originalPreview;
+  String get text => _originalPreview ?? _text;
+  set text(String value) { _originalPreview = null; _text = value; }
+
+  bool get needsOriginalPreview => generation == 'office-original' &&
+      _text.isEmpty && _originalPreview == null;
+  void showOriginalPreview(String body) {
+    if (needsOriginalPreview) _originalPreview = body;
+  }
   Rect rect;
   // The shared frame before a passage was fitted or folded on this device.
   // Dimensions are in card layout units so a group scale applies only once.
@@ -222,7 +232,9 @@ class StudyCard {
   List<StudyBlock> blocks;
   List<StudyAnchor> sources;
   Map<String, String> responses;
+  bool get fileCard => type == 'text' && generation == 'file-original';
   StudyCardFamily get family => switch (type) {
+    'text' when fileCard => StudyCardFamily.file,
     'text' when officeOriginal && const {'.ppt', '.pptx'}.any(source.toLowerCase().endsWith) => StudyCardFamily.paper,
     'text' || 'note' || 'explanation' || 'knowledge' || 'practice' =>
       StudyCardFamily.note,
@@ -327,7 +339,7 @@ class StudyCard {
     widget: widget == null ? null : jsonDecode(jsonEncode(widget)) as Map<String,dynamic>,
     headerTitle: headerTitle,
     title: title,
-    text: text,
+    text: _text,
     path: path,
     source: source,
     documentId: documentId,
@@ -350,7 +362,8 @@ class StudyCard {
     blocks: [for (final block in blocks) block.copy()],
     sources: List.of(sources),
     responses: Map.of(responses),
-  ).._passageFrame = _passageFrame;
+  ).._passageFrame = _passageFrame
+   .._originalPreview = _originalPreview;
   Map<String, dynamic> json() {
     final base = _passageFrame;
     final frame = _sharedFrame;
@@ -367,7 +380,7 @@ class StudyCard {
     'h': frame.height,
     if (headerTitle.isNotEmpty) 'header_title': headerTitle,
     'title': title,
-    'text': linkedNote ? '' : text,
+    'text': linkedNote ? '' : _text,
     'path': path,
     'source': source,
     'document_id': documentId,
