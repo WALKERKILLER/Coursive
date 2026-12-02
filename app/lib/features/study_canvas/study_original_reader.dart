@@ -19,8 +19,9 @@ extension _OriginalMaterial on StudyCanvasState {
       if (!await flush() ||
           !mounted ||
           document != doc ||
-          !doc.cards.contains(card))
+          !doc.cards.contains(card)) {
         return;
+      }
       final original = await widget.api.readCanvasOriginal(
         widget.host.id,
         card.id,
@@ -29,8 +30,9 @@ extension _OriginalMaterial on StudyCanvasState {
           document != doc ||
           !doc.cards.contains(card) ||
           !doc.visible(card.layer) ||
-          original['source'] != card.source)
+          original['source'] != card.source) {
         return;
+      }
       final scope = widget.standalone
           ? 'notebooks/${widget.host.notebookId}'
           : widget.ctl.lecture?.dir;
@@ -42,13 +44,15 @@ extension _OriginalMaterial on StudyCanvasState {
           filePath.posix.normalize(rel) != rel ||
           rel.contains('\\') ||
           rel.contains(':') ||
-          filePath.posix.isAbsolute(rel))
+          filePath.posix.isAbsolute(rel)) {
         throw FormatException(l10n.studyEvidenceMissing);
+      }
       final base = await Directory(root).resolveSymbolicLinks();
       final path = filePath.joinAll([base, ...filePath.posix.split(rel)]);
       final file = File(path);
-      if (!filePath.equals(await file.resolveSymbolicLinks(), path))
+      if (!filePath.equals(await file.resolveSymbolicLinks(), path)) {
         throw FormatException(l10n.studyEvidenceMissing);
+      }
       if (!mounted || document != doc || !doc.cards.contains(card)) return;
       final opened = await openStudyOriginal(path);
       if (!opened && mounted) _toast(l10n.studyEvidenceMissing);
@@ -78,8 +82,9 @@ class _OriginalPreviewState extends State<_OriginalPreview> {
   late Future<void> _loading = _load();
   Future<void> _load() async {
     final data = await widget.read();
-    if (mounted && !widget.install(data))
+    if (mounted && !widget.install(data)) {
       throw FormatException(l10n.studySelectionChanged);
+    }
   }
 
   @override

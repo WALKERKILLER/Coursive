@@ -14,8 +14,9 @@ class StudyAngleSnap {
       locked = null;
       return angle;
     }
-    if (locked != null && (angle - locked!).abs() <= 7 * math.pi / 180)
+    if (locked != null && (angle - locked!).abs() <= 7 * math.pi / 180) {
       return locked!;
+    }
     final nearest = (angle / (math.pi / 4)).round() * math.pi / 4;
     locked = (angle - nearest).abs() <= 4 * math.pi / 180 ? nearest : null;
     return locked ?? angle;
@@ -219,8 +220,9 @@ class StudyTransformSession {
         !scale.isFinite ||
         !angle.isFinite ||
         !translation.dx.isFinite ||
-        !translation.dy.isFinite)
+        !translation.dy.isFinite) {
       return;
+    }
     _resizedFrame = resizedFrame;
     _scale = limitScale(scale);
     _angle = angle;
@@ -298,9 +300,9 @@ class StudyTransformSession {
         translation: _translation,
         resizedFrame: _resizedFrame,
       );
-      if (originals.any((c) => (c.contentScale * _scale - 1).abs() > 1e-9))
+      if (originals.any((c) => (c.contentScale * _scale - 1).abs() > 1e-9)) {
         document.formatVersion = math.max(format, 7);
-      else if (_angle != 0 && originals.isNotEmpty)
+      } else if (_angle != 0 && originals.isNotEmpty)
         document.formatVersion = math.max(format, 6);
       document.changed();
     }

@@ -114,11 +114,13 @@ class _LibraryPageState extends State<LibraryPage> {
             .toList(),
       );
     } catch (e) {
-      if (mounted && version == _searchVersion)
+      if (mounted && version == _searchVersion) {
         showSnack(context, l10n.searchFailed(e));
+      }
     } finally {
-      if (mounted && version == _searchVersion)
+      if (mounted && version == _searchVersion) {
         setState(() => _searching = false);
+      }
     }
   }
 
@@ -333,18 +335,20 @@ class _LibraryPageState extends State<LibraryPage> {
                                         .read<AppState>()
                                         .api
                                         .post('/api/library/reindex');
-                                    if (context.mounted)
+                                    if (context.mounted) {
                                       showSnack(
                                         context,
                                         l10n.libraryReindexed(r['indexed']),
                                       );
+                                    }
                                     if (mounted) await _load();
                                   } catch (e) {
-                                    if (context.mounted)
+                                    if (context.mounted) {
                                       showSnack(
                                         context,
                                         l10n.libraryReindexFailed(e),
                                       );
+                                    }
                                   }
                                 },
                                 icon: const Icon(Icons.manage_history_rounded),
@@ -383,8 +387,9 @@ class _HitTile extends StatelessWidget {
     final re = RegExp('«(.*?)»');
     var at = 0;
     for (final m in re.allMatches(hit.snippet)) {
-      if (m.start > at)
+      if (m.start > at) {
         spans.add(TextSpan(text: hit.snippet.substring(at, m.start)));
+      }
       spans.add(
         TextSpan(
           text: m[1],

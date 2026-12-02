@@ -273,8 +273,9 @@ class _InteractionFeedback extends CustomPainter {
     final loop = s._eraser.active ? s._eraser.lasso : s._selected.lasso;
     if (loop.length > 1 && !(s._selected.lassoRectangle && !s._eraser.active)) {
       final path = Path()..addPolygon(loop.map(screen).toList(), s._eraser.active);
-      if (s._eraser.active)
+      if (s._eraser.active) {
         canvas.drawPath(path, Paint()..color = state.chrome.accentWash);
+      }
       dash(path);
     } else {
       final r = s._selected.marquee ?? (s._selected.ready ? null : s._citations.highlight);
@@ -313,8 +314,9 @@ class _InteractionFeedback extends CustomPainter {
           ..style = PaintingStyle.stroke
           ..strokeWidth = 1.3,
       );
-      if (s._eraser.temporary)
+      if (s._eraser.temporary) {
         canvas.drawCircle(cursor, 2, Paint()..color = accent);
+      }
     }
   }
 

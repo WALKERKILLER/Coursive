@@ -18,12 +18,14 @@ StudyContactOwner studyContactOwner({
   final pen =
       kind == PointerDeviceKind.stylus ||
       kind == PointerDeviceKind.invertedStylus;
-  if (lasso && (pen || kind == PointerDeviceKind.mouse || selectionHandle))
+  if (lasso && (pen || kind == PointerDeviceKind.mouse || selectionHandle)) {
     return StudyContactOwner.selection;
+  }
   if (pen) return paper ? StudyContactOwner.paper : StudyContactOwner.ink;
   if (header) return StudyContactOwner.card;
-  if (kind == PointerDeviceKind.mouse && inkTool)
+  if (kind == PointerDeviceKind.mouse && inkTool) {
     return paper ? StudyContactOwner.paper : StudyContactOwner.ink;
+  }
   if (reading) return StudyContactOwner.reading;
   return StudyContactOwner.camera;
 }

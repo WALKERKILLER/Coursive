@@ -94,7 +94,7 @@ void main() {
         'method': step['method'],
         'path': step['path'],
         'auth': 'Bearer fixture',
-        if (body != null) 'body': body,
+        'body': ?body,
       });
     }
     expect(received, hasLength(cases.length));

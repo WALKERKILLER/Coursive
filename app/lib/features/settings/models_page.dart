@@ -499,11 +499,12 @@ class _ModelPickerState extends State<_ModelPicker> {
                                   });
                                   if (context.mounted) Navigator.pop(context);
                                 } catch (_) {
-                                  if (mounted)
+                                  if (mounted) {
                                     setState(() {
                                       _saving = false;
                                       _error = l10n.modelsSwitchFailed;
                                     });
+                                  }
                                 }
                               },
                             ),

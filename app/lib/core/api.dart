@@ -165,17 +165,17 @@ class Api {
 
   Future<dynamic> listCanvases({String? packId, String? query, int? limit}) =>
       get('/api/canvases', {
-        if (packId != null) 'pack_id': packId,
-        if (query != null) 'q': query,
+        'pack_id': ?packId,
+        'q': ?query,
         if (limit != null) 'limit': limit.toString(),
       });
 
   Future<dynamic> createCanvas({String? title, List<String>? packIds, List<String>? initialFiles, String? lectureId}) =>
       post('/api/canvases', {
-        if (title != null) 'title': title,
-        if (packIds != null) 'pack_ids': packIds,
-        if (lectureId != null) 'lecture_id': lectureId,
-        if (initialFiles != null) 'initial_files': initialFiles,
+        'title': ?title,
+        'pack_ids': ?packIds,
+        'lecture_id': ?lectureId,
+        'initial_files': ?initialFiles,
       });
 
   Future<dynamic> patchCanvas(String id, Map<String, dynamic> changes) =>
@@ -307,8 +307,9 @@ class Api {
         .timeout(const Duration(seconds: 60));
     final text = await response.stream.bytesToString();
     final result = jsonDecode(text);
-    if (response.statusCode >= 400)
+    if (response.statusCode >= 400) {
       throw ApiError(response.statusCode, '${result['error']}');
+    }
     return result;
   }
 
@@ -441,13 +442,14 @@ class Api {
     } catch (_) {
       out = text;
     }
-    if (res.statusCode >= 400)
+    if (res.statusCode >= 400) {
       throw ApiError(
         res.statusCode,
         out is Map && out['error'] != null
             ? '${out['error']}'
             : 'HTTP ${res.statusCode}',
       );
+    }
     return out;
   }
 
@@ -486,8 +488,9 @@ class Api {
       await tmp.delete().catchError((_) => tmp);
       rethrow;
     }
-    if (await dest.exists())
+    if (await dest.exists()) {
       await dest.delete(); // Windows cannot rename over a file
+    }
     await tmp.rename(dest.path);
     return n;
   }

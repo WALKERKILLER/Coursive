@@ -394,8 +394,9 @@ class _SelectableMarkdownPassageState
     final anchor = StudyAnchor.fromJson(evidence!['anchor'] as Map);
     if (anchor.objectId != widget.card.id ||
         !anchor.id.startsWith('md-${widget.block + 1}-') ||
-        anchor.quote.isEmpty)
+        anchor.quote.isEmpty) {
       return;
+    }
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted ||
@@ -707,8 +708,9 @@ class _SelectableMarkdownPassageState
           if (event.kind != PointerDeviceKind.mouse) return;
           // Desktop SelectionArea normally only shows a menu on secondary click.
           WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (!mounted || _quote.isEmpty || _area.currentState == null)
+            if (!mounted || _quote.isEmpty || _area.currentState == null) {
               return;
+            }
             final region = _area.currentState!.selectableRegion;
             if (!_range.registered || _range.selection.range == null) return;
             final anchors = region.contextMenuAnchors;
@@ -818,4 +820,111 @@ class _MarkdownPassagePainter extends CustomPainter {
       old.lineColor != lineColor ||
       old.highlightColor != highlightColor ||
       !listEquals(old.marks, marks);
+}
+
+class _FocusedMarkdown extends StatefulWidget {
+  const _FocusedMarkdown({
+    required this.title,
+    required this.body,
+    required this.lectureId,
+    required this.baseDir,
+    required this.onRef,
+    required this.decorate,
+    required this.close,
+    required this.closeAside,
+    this.aside,
+    this.actions = const [],
+    this.footer,
+  });
+  final String title, body, lectureId, baseDir;
+  final ValueChanged<CoursiveRef> onRef;
+  final Widget Function(String, int, Widget) decorate;
+  final VoidCallback close, closeAside;
+  final Widget? aside, footer;
+  final List<Widget> actions;
+
+  @override
+  State<_FocusedMarkdown> createState() => _FocusedMarkdownState();
+}
+
+class _FocusedMarkdownState extends State<_FocusedMarkdown> {
+  final _controller = MdReaderController();
+  late MdDoc _doc = MdDoc(widget.body);
+  bool _searching = false;
+
+  @override
+  void didUpdateWidget(_FocusedMarkdown old) {
+    super.didUpdateWidget(old);
+    if (old.body != widget.body) _doc = MdDoc(widget.body);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final wide = MediaQuery.sizeOf(context).width >= 800;
+    return _MaterialFocusScaffold(
+      title: widget.title,
+      close: widget.close,
+      aside: widget.aside,
+      closeAside: widget.closeAside,
+      actions: [
+        ...widget.actions,
+        if (!wide && _doc.headings.isNotEmpty)
+          IconButton(
+            icon: const Icon(Icons.toc),
+            tooltip: l10n.commonContents,
+            onPressed: () => showModalBottomSheet<void>(
+              context: context,
+              builder: (sheet) => ReaderToc(
+                doc: _doc,
+                controller: _controller,
+                onPicked: () => Navigator.pop(sheet),
+              ),
+            ),
+          ),
+        IconButton(
+          icon: const Icon(Icons.search_rounded),
+          tooltip: l10n.readerFindHint,
+          onPressed: () => setState(() => _searching = !_searching),
+        ),
+      ],
+      footer: widget.footer,
+      body: Column(
+        children: [
+          if (_searching)
+            ReaderSearchBar(
+              doc: _doc,
+              controller: _controller,
+              onClose: () => setState(() => _searching = false),
+            ),
+          Expanded(
+            child: Row(
+              children: [
+                if (wide && _doc.headings.isNotEmpty)
+                  SizedBox(
+                    width: 212,
+                    child: ReaderToc(doc: _doc, controller: _controller),
+                  ),
+                Expanded(
+                  child: MarkdownReader(
+                    doc: _doc,
+                    controller: _controller,
+                    lectureId: widget.lectureId,
+                    baseDir: widget.baseDir,
+                    onRef: widget.onRef,
+                    decorateSection: widget.decorate,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

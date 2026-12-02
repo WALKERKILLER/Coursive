@@ -114,8 +114,9 @@ class RestoredApi extends fixture.FixtureApi {
       (item['anchor'] as Map).remove('region');
       if (selected is Map &&
           selected['object_id'] == 'page' &&
-          selected['region'] != null)
+          selected['region'] != null) {
         item['anchor']['region'] = selected['region'];
+      }
     }
     return {
       'sources': (query['objects'] as List).contains('page') ? [item] : [],

@@ -61,16 +61,18 @@ extension _StudyInteraction on StudyCanvasState {
       return;
     }
     if (_eraser.pressureOrigin != null &&
-        (e.localPosition - _eraser.pressureOrigin!).distance <= 6)
+        (e.localPosition - _eraser.pressureOrigin!).distance <= 6) {
       return;
+    }
     _eraser.pressureTimer?.cancel();
     _eraser.pressureOrigin = e.localPosition;
     _eraser.pressureKeep = math.max(0, _stroke.points.length - 1);
     final pointer = e.pointer;
     _eraser.pressureTimer = Timer(const Duration(milliseconds: 380), () {
       _eraser.pressureTimer = null;
-      if (!mounted || _stroke.drawingPointer != pointer || _eraser.pressureOrigin == null)
+      if (!mounted || _stroke.drawingPointer != pointer || _eraser.pressureOrigin == null) {
         return;
+      }
       final local = _contacts.pointers[pointer];
       if (local == null) return;
       final d = document!;
@@ -131,8 +133,9 @@ extension _StudyInteraction on StudyCanvasState {
   void _setRegionSelection(Rect r, List<Offset> polygon, {bool keepCrop = false}) {
     final d = document!;
     _selected.detail.clear();
-    if (_selected.kinds.contains(StudySelectionKind.ink))
+    if (_selected.kinds.contains(StudySelectionKind.ink)) {
       _selected.detail.strokeIds.addAll(d.strokesInPolygon(polygon));
+    }
     _selected.cardIds.clear();
     final loop = Path()..addPolygon(polygon, true);
     for (final c in d.cards.where(
@@ -195,8 +198,9 @@ extension _StudyInteraction on StudyCanvasState {
         )
         .map((s) => s.id)
         .toSet();
-    if (_selected.cardIds.isNotEmpty && color == null && width == null)
+    if (_selected.cardIds.isNotEmpty && color == null && width == null) {
       d.transformCards(_selected.cardIds, from, to);
+    }
     d.transformInk(
       color != null || width != null ? _selected.detail.strokeIds : ink,
       from,
@@ -546,8 +550,9 @@ extension _StudyInteraction on StudyCanvasState {
     if (_palette.tool != StudyTool.region ||
         !_selected.ready ||
         _selected.bounds == null ||
-        (_selected.dragging || _grip.session != null))
+        (_selected.dragging || _grip.session != null)) {
       return const SizedBox.shrink();
+    }
     final r = _selectionMenuAnchor!;
     return AnimatedBuilder(
       animation: _view.revision,

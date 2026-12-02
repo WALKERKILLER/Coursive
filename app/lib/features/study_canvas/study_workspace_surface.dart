@@ -41,8 +41,9 @@ extension _StudyWorkspaceSurface on StudyCanvasState {
                   return;
                 }
                 if (_palette.tool == StudyTool.eraser ||
-                    e.kind == PointerDeviceKind.invertedStylus)
+                    e.kind == PointerDeviceKind.invertedStylus) {
                   _updateEraserCursor(e.localPosition);
+                }
               },
               onPointerDown: _down,
               onPointerMove: _move,
@@ -53,8 +54,9 @@ extension _StudyWorkspaceSurface on StudyCanvasState {
                 if (_edges.drag != null ||
                     _stroke.drawingPointer != null ||
                     _eraser.active ||
-                    _overControls(e.position, includePdf: false))
+                    _overControls(e.position, includePdf: false)) {
                   return;
+                }
                 _contacts.trackpadReading =
                     _palette.tool != StudyTool.pan && _overReader(e.localPosition);
                 _view.fly.stop();
@@ -65,8 +67,9 @@ extension _StudyWorkspaceSurface on StudyCanvasState {
               onPointerPanZoomUpdate: (e) {
                 if (_contacts.pinchWorld == null ||
                     _contacts.pinchZoom == null ||
-                    _contacts.panCamera == null)
+                    _contacts.panCamera == null) {
                   return;
+                }
                 if (e.scale != 1) _contacts.trackpadReading = false;
                 if (_contacts.trackpadReading) return;
                 d.zoom = (_contacts.pinchZoom! * e.scale).clamp(.05, 8);
@@ -195,7 +198,7 @@ extension _StudyWorkspaceSurface on StudyCanvasState {
                                             valueListenable: preview
                                                 ? _stroke.prefixRevision
                                                 : _scene,
-                                            builder: (_, __, ___) {
+                                            builder: (_, _, _) {
                                               final ink = _InkScene.visible(
                                                 d,
                                                 preview ? _stroke.prefix : d.inkIn(stage),

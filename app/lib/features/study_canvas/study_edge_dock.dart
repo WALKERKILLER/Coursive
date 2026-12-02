@@ -411,8 +411,9 @@ class _DockGroupLayout extends MultiChildLayoutDelegate {
     for (final id in ids) {
       final state = group.docks[id]!;
       final child = layoutChild(id, BoxConstraints.loose(size));
-      if (state._center == null)
+      if (state._center == null) {
         state._settledSizes[state.widget.placement.vertical] = child;
+      }
       final placement = state._target ?? state.widget.placement;
       final docked = studyDockRect(
         size,

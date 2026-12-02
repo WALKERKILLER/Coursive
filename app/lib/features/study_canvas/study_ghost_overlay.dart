@@ -93,8 +93,9 @@ class GhostDraftOverlay extends StatelessWidget {
                 final rect = ghostRect(op, world);
                 if (rect == null) continue;
                 final bounds = project(rect), raw = op['card'] as Map? ?? {};
-                if (raw['id'] is String)
+                if (raw['id'] is String) {
                   centers[raw['id'] as String] = bounds.center;
+                }
                 if (!screen.overlaps(bounds)) {
                   offscreen.add(rect);
                   continue;
@@ -116,8 +117,9 @@ class GhostDraftOverlay extends StatelessWidget {
                         if (e.kind == PointerDeviceKind.stylus &&
                             (op['op'] == 'add' ||
                                 op['op'] == 'add_widget' ||
-                                op['op'] == 'fork_card'))
+                                op['op'] == 'fork_card')) {
                           pen(draft, op, e);
+                        }
                       },
                       child: CustomPaint(
                         foregroundPainter: _GhostBorder(scheme.primary),

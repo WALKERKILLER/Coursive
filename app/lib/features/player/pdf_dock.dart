@@ -88,7 +88,7 @@ class DockPDF {
           for (final pair in mark['points'])
             Offset((pair[0] as num).toDouble(), (pair[1] as num).toDouble()),
         ];
-        if (points.isNotEmpty)
+        if (points.isNotEmpty) {
           pdf.strokes.add(
             DockStroke(
               page,
@@ -99,6 +99,7 @@ class DockPDF {
               marker: mark['marker'] == true,
             ),
           );
+        }
       }
       pdf._saved = List.of(pdf.strokes);
       pdf.savedCount = pdf.strokes.length;
@@ -526,8 +527,9 @@ class PDFDockState extends State<PDFDock> with WidgetsBindingObserver {
     if (widget.singlePage != null ||
         number < 1 ||
         number > pdf.sizes.length ||
-        writing)
+        writing) {
       return false;
+    }
     if (widget.horizontal) {
       if (!_pages.hasClients) return false;
       _pages.jumpToPage(number - 1);
@@ -604,8 +606,9 @@ class PDFDockState extends State<PDFDock> with WidgetsBindingObserver {
     if (!identical(oldWidget.pdf, pdf)) {
       _saveTimer?.cancel();
       _saveTimer = null;
-      if (_saving == null && oldWidget.pdf.dirty)
+      if (_saving == null && oldWidget.pdf.dirty) {
         unawaited(_drain(oldWidget.pdf));
+      }
       _saving = null;
       _error = null;
     }
@@ -646,8 +649,9 @@ class PDFDockState extends State<PDFDock> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    if (widget.singlePage case final int page)
+    if (widget.singlePage case final int page) {
       return Center(child: _sheet(page - 1));
+    }
     return Material(
       color: Theme.of(context).colorScheme.surface,
       child: Column(
@@ -670,15 +674,14 @@ class PDFDockState extends State<PDFDock> with WidgetsBindingObserver {
                     : Tooltip(
                         message: pdf.output,
                         child: Text(
-                          path
+                          '${path
                                   .basenameWithoutExtension(pdf.output)
                                   .replaceFirst(
                                     RegExp(
                                       '${RegExp.escape(l10n.pdfDockSuffix)}\$',
                                     ),
                                     '',
-                                  ) +
-                              '.pdf',
+                                  )}.pdf',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -965,12 +968,14 @@ class _PDFSheetState extends State<_PDFSheet> {
     final preview = _preview;
     if (preview == null ||
         _processed == live.length ||
-        (_mode == 'lasso' && !end))
+        (_mode == 'lasso' && !end)) {
       return;
+    }
     final section = _processed == 0 ? live : live.sublist(_processed - 1);
     _processed = live.length;
-    if (preview.apply(InkEraser(section, _paper, _radius, _mode)))
+    if (preview.apply(InkEraser(section, _paper, _radius, _mode))) {
       _marks.value++;
+    }
   }
 
   void _queueFrame() {
@@ -992,8 +997,9 @@ class _PDFSheetState extends State<_PDFSheet> {
     _shapeHold = null;
     _shape = null;
     _shapeTip = _holdAt = _downAt = null;
-    if (_frame != null)
+    if (_frame != null) {
       SchedulerBinding.instance.cancelFrameCallbackWithId(_frame!);
+    }
     _frame = null;
     pointer = null;
     _preview = null;
@@ -1005,8 +1011,9 @@ class _PDFSheetState extends State<_PDFSheet> {
 
   @override
   void dispose() {
-    if (_frame != null)
+    if (_frame != null) {
       SchedulerBinding.instance.cancelFrameCallbackWithId(_frame!);
+    }
     _pressureHold?.cancel();
     _shapeHold?.cancel();
     _motion.dispose();
@@ -1038,17 +1045,19 @@ class _PDFSheetState extends State<_PDFSheet> {
                     child: FutureBuilder<Uint8List>(
                       future: image,
                       builder: (ctx, s) {
-                        if (s.hasError)
+                        if (s.hasError) {
                           return TextButton(
                             onPressed: () => setState(
                               () => image = pdf.render(widget.number),
                             ),
                             child: Text(l10n.commonRetry),
                           );
-                        if (!s.hasData)
+                        }
+                        if (!s.hasData) {
                           return const Center(
                             child: CircularProgressIndicator.adaptive(),
                           );
+                        }
                         return Image.memory(
                           s.data!,
                           fit: BoxFit.fill,
@@ -1104,8 +1113,9 @@ class _PDFSheetState extends State<_PDFSheet> {
                               e.kind != PointerDeviceKind.invertedStylus &&
                               !((widget.mousePen || widget.erasing) &&
                                   e.kind == PointerDeviceKind.mouse &&
-                                  e.buttons == kPrimaryButton)))
+                                  e.buttons == kPrimaryButton))) {
                         return;
+                      }
                       pointer = e.pointer;
                       erase =
                           widget.erasing ||
@@ -1247,7 +1257,7 @@ class _LivePageInk extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     _DockInk(
-      [if (sheet.active case final mark?) mark],
+      [?sheet.active],
       w,
       h,
       cursor,
@@ -1312,7 +1322,7 @@ class _DockInk extends CustomPainter {
           ..strokeWidth = 1,
       );
     }
-    if (cursor case final Offset p)
+    if (cursor case final Offset p) {
       canvas.drawCircle(
         Offset(p.dx * w, p.dy * h),
         radius,
@@ -1320,6 +1330,7 @@ class _DockInk extends CustomPainter {
           ..style = PaintingStyle.stroke
           ..color = Colors.grey,
       );
+    }
   }
 
   @override
@@ -1329,8 +1340,9 @@ class _DockInk extends CustomPainter {
         old.w != w ||
         old.h != h ||
         old.start != start ||
-        (old.end ?? old.lines.length) != limit)
+        (old.end ?? old.lines.length) != limit) {
       return true;
+    }
     if (identical(lines, old.lines)) return false;
     for (var i = start; i < limit; i++) {
       if (!identical(lines[i], old.lines[i])) return true;

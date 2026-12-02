@@ -38,7 +38,7 @@ class _SessionApi extends FakeApi {
   void finish(String id, {String? pack}) =>
       reads['/agent/sessions/$id']!.complete({
         'kind': pack == null ? 'chat' : 'course',
-        if (pack != null) 'course_id': pack,
+        'course_id': ?pack,
         'stats': {'topic': id},
         'messages': [
           {'role': 'user', 'text': id},

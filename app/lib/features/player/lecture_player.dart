@@ -205,8 +205,9 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
       final d = (await api.get('/api/lectures/$lectureId') as Map)
           .cast<String, dynamic>();
       lecture = Lecture((d['lecture'] as Map).cast<String, dynamic>());
-      if (d['course'] is Map)
+      if (d['course'] is Map) {
         course = Course((d['course'] as Map).cast<String, dynamic>());
+      }
       bookmarks = jsonList(d['bookmarks'])
           .map((e) => Bookmark((e as Map).cast<String, dynamic>()))
           .toList();

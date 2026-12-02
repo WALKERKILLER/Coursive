@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:file_selector/file_selector.dart';
@@ -64,8 +63,9 @@ class _CanvasFolderBrowserState extends State<CanvasFolderBrowser>
     _events = widget.api.sse('/api/events').listen((event) {
       if (event['type'] == 'canvas_folder_changed' ||
           event['type'] == 'lecture_changed' ||
-          event['type'] == 'sync_done')
+          event['type'] == 'sync_done') {
         _schedule();
+      }
     }, onError: (_) {});
     unawaited(_load());
   }
@@ -152,8 +152,9 @@ class _CanvasFolderBrowserState extends State<CanvasFolderBrowser>
       );
       final directory = Directory(local);
       if (!path.isWithin(base, local) ||
-          !path.equals(await directory.resolveSymbolicLinks(), local))
+          !path.equals(await directory.resolveSymbolicLinks(), local)) {
         return;
+      }
       if (!mounted || generation != _watchGeneration) return;
       _files = directory.watch().listen(
         (_) => _schedule(),
@@ -230,8 +231,9 @@ class _CanvasFolderBrowserState extends State<CanvasFolderBrowser>
   Future<void> _mkdir() async {
     final canvas = widget.canvas, dir = _dir;
     final name = await _prompt(l10n.folderNew, '');
-    if (name == null || name.isEmpty || !mounted || widget.canvas != canvas)
+    if (name == null || name.isEmpty || !mounted || widget.canvas != canvas) {
       return;
+    }
     await _work(() async {
       await widget.api.createCanvasFolder(canvas, _join(dir, name));
     });
@@ -244,8 +246,9 @@ class _CanvasFolderBrowserState extends State<CanvasFolderBrowser>
         target.isEmpty ||
         target == source ||
         !mounted ||
-        widget.canvas != canvas)
+        widget.canvas != canvas) {
       return;
+    }
     await _work(() async {
       await widget.api.moveCanvasFile(canvas, source, target);
     });
@@ -262,8 +265,9 @@ class _CanvasFolderBrowserState extends State<CanvasFolderBrowser>
       Future<int> Function() length,
     ) async {
       try {
-        if (path.posix.basename(name) != name || name.contains('\\'))
+        if (path.posix.basename(name) != name || name.contains('\\')) {
           throw FormatException(l10n.folderInvalidName);
+        }
         final size = await length();
         await api.uploadCanvasFile(canvas, _join(dir, name), read(), size);
       } catch (e) {
@@ -281,8 +285,9 @@ class _CanvasFolderBrowserState extends State<CanvasFolderBrowser>
           await add(item.name, item.openRead, () async => item.length ?? -1);
         }
       } finally {
-        if (picked.isNotEmpty)
+        if (picked.isNotEmpty) {
           await AndroidBridge.releaseCanvasMaterials(picked);
+        }
       }
     } else {
       final files = provided ?? await openFiles();
@@ -294,15 +299,17 @@ class _CanvasFolderBrowserState extends State<CanvasFolderBrowser>
               f.extraAppleBookmark != null) {
             if (await DesktopDrop.instance.startAccessingSecurityScopedResource(
               bookmark: f.extraAppleBookmark!,
-            ))
+            )) {
               access = f.extraAppleBookmark;
+            }
           }
           await add(f.name, f.openRead, f.length);
         } finally {
-          if (access != null)
+          if (access != null) {
             await DesktopDrop.instance.stopAccessingSecurityScopedResource(
               bookmark: access,
             );
+          }
         }
       }
     }
@@ -344,8 +351,9 @@ class _CanvasFolderBrowserState extends State<CanvasFolderBrowser>
 
   Future<void> _open(String relative) => _work(() async {
     final root = widget.libraryRoot;
-    if (root == null || _libraryDir.isEmpty)
+    if (root == null || _libraryDir.isEmpty) {
       throw StateError(l10n.studyEvidenceMissing);
+    }
     // Recheck the owning folder and canonical local path before handing a file to the OS.
     final api = widget.api, id = widget.canvas;
     final current = await api.listCanvasFolder(
@@ -372,8 +380,9 @@ class _CanvasFolderBrowserState extends State<CanvasFolderBrowser>
         !path.equals(await File(local).resolveSymbolicLinks(), local)) {
       throw StateError(l10n.studyEvidenceMissing);
     }
-    if (!(await openStudyOriginal(local)))
+    if (!(await openStudyOriginal(local))) {
       throw StateError(l10n.studyEvidenceMissing);
+    }
   });
 
   @override

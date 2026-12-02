@@ -47,7 +47,9 @@ extension _StudyCardEditing on StudyCanvasState {
     final initial = _cardHeader(card);
     final value = await _askCardTitle(initial);
     if (!mounted || document != d || !d.cards.contains(card) || !d.editable(card.layer) ||
-        value == null || value == initial) return;
+        value == null || value == initial) {
+      return;
+    }
     d.checkpoint();
     card.headerTitle = value;
     d.changed();

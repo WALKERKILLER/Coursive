@@ -134,8 +134,9 @@ class StudyCanvasPapers {
     }
     if (_closed) throw StateError(l10n.pdfDockChanged);
     final base = libraryRoot();
-    if (base == null || card.source != reference)
+    if (base == null || card.source != reference) {
       throw StateError(l10n.pdfDockChanged);
+    }
     final lease = acquire(card);
     try {
       final pdf = await lease.document;

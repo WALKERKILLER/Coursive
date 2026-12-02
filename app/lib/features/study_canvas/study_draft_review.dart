@@ -69,8 +69,9 @@ extension _DraftReview on StudyCanvasState {
   // The platform keeps routing this pointer after the ghost has disappeared.
   // Snapshot the view and brush at down, then save the complete gesture once.
   void _beginGhostStroke(Map draft, Map op, PointerDownEvent down) {
-    if (_ghostPointer != null || _draftReview.busy || _stroke.drawingPointer != null)
+    if (_ghostPointer != null || _draftReview.busy || _stroke.drawingPointer != null) {
       return;
+    }
     final d = document,
         box = _inputSurface.currentContext?.findRenderObject() as RenderBox?;
     if (d == null || box == null) return;

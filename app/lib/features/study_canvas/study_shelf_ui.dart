@@ -139,7 +139,7 @@ class _ShelfState extends State<_Shelf> {
         _files == null &&
         _filesError == null) {
       final packs = owner.widget.standalone ? owner.widget.packIds :
-          [if (ctl.lecture?.courseId case final id?) id];
+          [?ctl.lecture?.courseId];
       Future.wait([for(final pack in packs) owner.widget.api.libraryCatalog(courseId:pack)])
           .then((lists)=>[for(final list in lists) ...list as List])
           .then((v) {
@@ -680,8 +680,9 @@ class _ShelfState extends State<_Shelf> {
       );
     }
     final quizzes = _quizzes;
-    if (quizzes == null)
+    if (quizzes == null) {
       return const Center(child: CircularProgressIndicator());
+    }
     if (quizzes.isEmpty) return _empty(l10n.studyShelfNoPractice);
     return ListView(
       padding: const EdgeInsets.fromLTRB(Space.sm, 0, Space.sm, Space.lg),

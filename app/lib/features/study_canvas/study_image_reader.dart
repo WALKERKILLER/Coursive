@@ -118,15 +118,17 @@ class _StudyImageReaderState extends State<StudyImageReader> {
       ),
       card.rotation + card.quarterTurns * math.pi / 2,
     );
-    if (_points.isNotEmpty && (_points.last.p - world).distanceSquared < .01)
+    if (_points.isNotEmpty && (_points.last.p - world).distanceSquared < .01) {
       return;
+    }
     _points.add(InkPoint(world, widget.pressure(event)));
     _paint.changed();
   }
 
   void _begin(PointerDownEvent event, Size size, Rect paper) {
-    if (!_drawing || _pointer != null || event.buttons != kPrimaryButton)
+    if (!_drawing || _pointer != null || event.buttons != kPrimaryButton) {
       return;
+    }
     final d = widget.document;
     if (!d.editable(widget.card.layer) || !d.editable(d.activeLayer)) return;
     if (d.strokes.length >= 29000 || d.inkPointCount >= 490000) {

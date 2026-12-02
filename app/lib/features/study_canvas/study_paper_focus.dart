@@ -54,8 +54,9 @@ extension _StudyPaperFocus on StudyCanvasState {
         if (!active() || !paged) return;
         if (native) {
           final dock = _reader.pdfBodies[card.id]?.currentState?._reader.currentState;
-          if (dock == null || !dock.jumpToPage(number))
+          if (dock == null || !dock.jumpToPage(number)) {
             throw FormatException(l10n.pdfDockChanged);
+          }
         } else {
           final data = await read(number);
           if (!active()) return;
@@ -71,8 +72,9 @@ extension _StudyPaperFocus on StudyCanvasState {
         }
       },
       useSelection: (number, range, quote, ask) async {
-        if (quote.length > 1500)
+        if (quote.length > 1500) {
           throw FormatException(l10n.studyPaperExcerptLimit);
+        }
         final actualPage = paged ? number : math.max(1, card.page);
         final query = <String, dynamic>{
           'objects': [card.id],

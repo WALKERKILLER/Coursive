@@ -78,14 +78,16 @@ class _ConversationViewState extends State<_ConversationView> {
   @override
   void initState() {
     super.initState();
-    if (widget.thread.aside == null)
+    if (widget.thread.aside == null) {
       owner._archive.messageScroll[widget.thread.id] = _messages;
+    }
   }
 
   @override
   void dispose() {
-    if (owner._archive.messageScroll[widget.thread.id] == _messages)
+    if (owner._archive.messageScroll[widget.thread.id] == _messages) {
       owner._archive.messageScroll.remove(widget.thread.id);
+    }
     _focus.dispose();
     _messages.dispose();
     super.dispose();
@@ -102,8 +104,9 @@ class _ConversationViewState extends State<_ConversationView> {
     final cs = Theme.of(context).colorScheme;
     if (widget.thread.aside case final card?) {
       final anchor = widget.thread.passage;
-      if (card.collapsed && owner._reader.aside != card.id)
+      if (card.collapsed && owner._reader.aside != card.id) {
         return const SizedBox.shrink();
+      }
       return LayoutBuilder(
         builder: (context, bounds) => _PassageMeasure(
           onHeight: (h) => owner._fitPassage(card, h),
@@ -520,8 +523,9 @@ class _ConversationViewState extends State<_ConversationView> {
         widget.onContextScope != null || widget.contextScope == 'course';
     return DragTarget<Object>(
       onWillAcceptWithDetails: (details) {
-        if (details.data is! String && details.data is! StudySelectionDrop)
+        if (details.data is! String && details.data is! StudySelectionDrop) {
           return false;
+        }
         if (widget.loading ||
             widget.busy ||
             (details.data is StudySelectionDrop &&
@@ -536,8 +540,9 @@ class _ConversationViewState extends State<_ConversationView> {
         setState(() => _hover = false);
         if (v.data case final StudySelectionDrop drop) {
           final state = owner._archive.bodies[widget.thread.id]?.currentState;
-          if (state != null)
+          if (state != null) {
             unawaited(owner._acceptSnapshot(drop, recipient: state));
+          }
         } else {
           widget.onDrop(v.data as String);
         }

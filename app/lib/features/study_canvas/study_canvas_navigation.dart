@@ -83,8 +83,9 @@ extension _StudyCanvasNavigation on StudyCanvasState {
       final box = key.currentContext?.findRenderObject() as RenderBox?;
       if (box != null &&
           box.hasSize &&
-          box.size.contains(box.globalToLocal(global)))
+          box.size.contains(box.globalToLocal(global))) {
         return true;
+      }
     }
     return false;
   }
@@ -104,8 +105,9 @@ extension _StudyCanvasNavigation on StudyCanvasState {
         (_palette.tool == StudyTool.select &&
             _overReader(e.localPosition) &&
             !HardwareKeyboard.instance.isMetaPressed &&
-            !HardwareKeyboard.instance.isControlPressed))
+            !HardwareKeyboard.instance.isControlPressed)) {
       return;
+    }
     GestureBinding.instance.pointerSignalResolver.register(e, (_) {
       _view.fly.stop();
       final d = document!;

@@ -320,8 +320,9 @@ class StudyCanvasState extends State<StudyCanvas>
           lifecycle == AppLifecycleState.hidden ||
           lifecycle == AppLifecycleState.detached ||
           !mounted ||
-          ModalRoute.of(context)?.isCurrent == false)
+          ModalRoute.of(context)?.isCurrent == false) {
         return;
+      }
       unawaited(_refreshFromSync());
     });
     _syncSubscription = widget.api.sse('/api/events').listen((e) {
@@ -363,8 +364,9 @@ class StudyCanvasState extends State<StudyCanvas>
       await windowManager.setTitleBarStyle(
         canvas ? TitleBarStyle.hidden : TitleBarStyle.normal,
       );
-      if (canvas && !mounted)
+      if (canvas && !mounted) {
         await windowManager.setTitleBarStyle(TitleBarStyle.normal);
+      }
     } on PlatformException catch (_) {
       // Window chrome is optional; canvas navigation remains in the toolbar.
     } on MissingPluginException catch (_) {}
@@ -508,8 +510,9 @@ class StudyCanvasState extends State<StudyCanvas>
       _selected.detail.strokeIds.removeWhere((id) => !strokes.contains(id));
       _selected.cardIds.removeWhere((id) => !cards.contains(id));
       _selected.bounds = _selected.region ?? _boundsOfSelection();
-      if (_selected.bounds == null && _selected.detail.objectId == null)
+      if (_selected.bounds == null && _selected.detail.objectId == null) {
         _selected.ready = false;
+      }
     }
     _persistence.scheduleSave(
       busy: () => _stroke.drawingPointer != null || _eraser.active || _grip.draggedCard != null,
@@ -593,18 +596,20 @@ class StudyCanvasState extends State<StudyCanvas>
     try {
       if (mounted) setState(() => _status = l10n.studySaving);
       await _persistence.save(widget.host, d);
-      if (mounted)
+      if (mounted) {
         setState(() {
           _saveError = null;
           _status = l10n.studySaved;
         });
+      }
       return true;
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         setState(() {
           _saveError = e;
           _status = l10n.studySaveFailed;
         });
+      }
       return false;
     }
   }
@@ -669,8 +674,9 @@ class StudyCanvasState extends State<StudyCanvas>
     final focus = FocusManager.instance.primaryFocus?.context;
     if (focus != null &&
         (focus.widget is EditableText ||
-            focus.findAncestorWidgetOfExactType<EditableText>() != null))
+            focus.findAncestorWidgetOfExactType<EditableText>() != null)) {
       return false;
+    }
     final k = e.logicalKey;
     final keys = HardwareKeyboard.instance;
     // Esc steps back one level: composer, selection, then a followed citation.
@@ -755,8 +761,9 @@ class StudyCanvasState extends State<StudyCanvas>
   }
 
   void _toast(String s) {
-    if (mounted)
+    if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s)));
+    }
   }
 
   /// Opens the lecture's own reading tools at the primary recording.

@@ -13,11 +13,11 @@ Color studyPaperTone(int color, ColorScheme cs) =>
 class _Paper extends CustomPainter {
   _Paper({
     this.document,
-    Listenable? repaint,
+    super.repaint,
     this.style = 'ruled',
     this.color = 0xffffffff,
     this.scheme,
-  }) : super(repaint: repaint);
+  });
   final String style;
   final int color;
   final StudyDocument? document;
@@ -99,12 +99,14 @@ class _InkScene extends CustomPainter {
     for (final stroke in strokes) {
       if (!stroke.bounds.overlaps(viewport) ||
           !layers.contains(stroke.layer) ||
-          inCard.contains(stroke.anchor))
+          inCard.contains(stroke.anchor)) {
         continue;
+      }
       final card = cards[stroke.anchor];
       if (card != null &&
-          (card.collapsed || (stroke.page != 0 && stroke.page != card.page)))
+          (card.collapsed || (stroke.page != 0 && stroke.page != card.page))) {
         continue;
+      }
       visible.add((stroke, dark && !printed.contains(stroke.anchor)));
     }
     return visible;

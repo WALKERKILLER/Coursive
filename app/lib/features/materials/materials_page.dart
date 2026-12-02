@@ -38,8 +38,9 @@ class _MaterialsPageState extends State<MaterialsPage> {
     for (final c in courses) {
       if (!('${c.title} ${c.teacher}'.toLowerCase()).contains(
         query.toLowerCase(),
-      ))
+      )) {
         continue;
+      }
       if (c.isLocal ||
           c.pinned ||
           c.term == terms.lastOrNull ||

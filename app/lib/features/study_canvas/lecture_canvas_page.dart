@@ -29,8 +29,9 @@ final _playerRoutes =
 /// Closes the pages that cover [p]'s player (a note or practice opened from it).
 void revealPlayer(PlayerHandle p) {
   final r = _playerRoutes[p]?.route;
-  if (r != null && r.isActive && !r.isCurrent)
+  if (r != null && r.isActive && !r.isCurrent) {
     r.navigator?.popUntil((x) => x == r);
+  }
 }
 
 /// Seeks the open player when it shows [lectureId] (any lecture when empty)
@@ -161,16 +162,18 @@ class _LectureCanvasPageState extends State<LectureCanvasPage> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     final route = ModalRoute.of(context);
-    if (route != null)
+    if (route != null) {
       _playerRoutes[ctl] = (route: route, showRecording: _revealRecording);
+    }
   }
 
   void _onCtl() {
     if (_resumeShown ||
         ctl.loading ||
         ctl.resumedFrom <= 0 ||
-        widget.startMs != null)
+        widget.startMs != null) {
       return;
+    }
     _resumeShown = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -218,8 +221,9 @@ class _LectureCanvasPageState extends State<LectureCanvasPage> {
 
   KeyEventResult _onKey(FocusNode node, KeyEvent e) {
     if (_typing()) return KeyEventResult.ignored;
-    if (!_fullscreen && (_canvas.currentState?.handleKey(e) ?? false))
+    if (!_fullscreen && (_canvas.currentState?.handleKey(e) ?? false)) {
       return KeyEventResult.handled;
+    }
     final prefs = context.read<UiPrefs>();
     final k = e.logicalKey;
     final v = _view.currentState;
@@ -241,8 +245,9 @@ class _LectureCanvasPageState extends State<LectureCanvasPage> {
       }
       return KeyEventResult.handled;
     }
-    if (e is! KeyDownEvent && e is! KeyRepeatEvent)
+    if (e is! KeyDownEvent && e is! KeyRepeatEvent) {
       return KeyEventResult.ignored;
+    }
     if (k == LogicalKeyboardKey.space || k == LogicalKeyboardKey.keyK) {
       if (e is KeyDownEvent) ctl.togglePlayback();
     } else if (k == LogicalKeyboardKey.arrowLeft ||
@@ -272,11 +277,12 @@ class _LectureCanvasPageState extends State<LectureCanvasPage> {
       prefs.update((p) => p.showSubtitles = !p.showSubtitles);
     } else if (k == LogicalKeyboardKey.keyB && e is KeyDownEvent) {
       ctl.addBookmark().then((b) {
-        if (b != null)
+        if (b != null) {
           v?.toast(
             l10n.playerBookmarkAdded(fmtClock(b.tMs)),
             Icons.bookmark_added_rounded,
           );
+        }
       });
     } else if (k == LogicalKeyboardKey.keyP && e is KeyDownEvent) {
       _canvas.currentState?.openLectureReader();

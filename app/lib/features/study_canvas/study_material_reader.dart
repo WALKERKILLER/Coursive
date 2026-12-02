@@ -217,8 +217,9 @@ extension _StudyMaterialReader on StudyCanvasState {
         if (live == null ||
             document != d ||
             !d.cards.contains(c) ||
-            !d.editable(c.layer))
+            !d.editable(c.layer)) {
           return;
+        }
         final state = Map<String, dynamic>.from(live['state'] as Map);
         final next = {...state, ...patch, 'view_id': state['view_id']};
         if (jsonEncode(next).length > 16000) return;
@@ -411,8 +412,9 @@ extension _StudyMaterialReader on StudyCanvasState {
               !d.cards.contains(card) ||
               _reader.current != card.id ||
               data['source'] != card.source ||
-              data['body'] is! String)
+              data['body'] is! String) {
             return false;
+          }
           _update(() => card.showOriginalPreview(data['body'] as String));
           return true;
         },
@@ -598,8 +600,9 @@ extension _StudyMaterialReader on StudyCanvasState {
           (source.path, source.originalPath, source.sourceLectureId) != stamp) {
         throw FormatException(l10n.studySelectionChanged);
       }
-      if (!d.editable(d.activeLayer))
+      if (!d.editable(d.activeLayer)) {
         throw FormatException(l10n.studyPickLayer);
+      }
       if (d.cards.length >= 2000) throw FormatException(l10n.studyCardLimit);
     }
 
@@ -617,8 +620,9 @@ extension _StudyMaterialReader on StudyCanvasState {
       final card = StudyCard.fromJson(
         (result['objects'] as List).single as Map,
       );
-      if (card.type != 'image')
+      if (card.type != 'image') {
         throw FormatException(l10n.studySnapshotVideoFailed);
+      }
       card.sources = [
         StudyAnchor(
           id: studyId(),
@@ -633,11 +637,13 @@ extension _StudyMaterialReader on StudyCanvasState {
     } catch (e) {
       if (mounted &&
           _reader.frameRequest == request &&
-          _reader.current == source.id)
+          _reader.current == source.id) {
         _toast('$e');
+      }
     } finally {
-      if (mounted && _reader.frameRequest == request)
+      if (mounted && _reader.frameRequest == request) {
         _update(() => _reader.frameRequest = null);
+      }
     }
   }
 
@@ -841,113 +847,6 @@ extension _StudyMaterialReader on StudyCanvasState {
     } catch (_) {
       if (mounted && focus.current(ticket)) _toast(l10n.studyVideoUnavailable);
     }
-  }
-}
-
-class _FocusedMarkdown extends StatefulWidget {
-  const _FocusedMarkdown({
-    required this.title,
-    required this.body,
-    required this.lectureId,
-    required this.baseDir,
-    required this.onRef,
-    required this.decorate,
-    required this.close,
-    required this.closeAside,
-    this.aside,
-    this.actions = const [],
-    this.footer,
-  });
-  final String title, body, lectureId, baseDir;
-  final ValueChanged<CoursiveRef> onRef;
-  final Widget Function(String, int, Widget) decorate;
-  final VoidCallback close, closeAside;
-  final Widget? aside, footer;
-  final List<Widget> actions;
-
-  @override
-  State<_FocusedMarkdown> createState() => _FocusedMarkdownState();
-}
-
-class _FocusedMarkdownState extends State<_FocusedMarkdown> {
-  final _controller = MdReaderController();
-  late MdDoc _doc = MdDoc(widget.body);
-  bool _searching = false;
-
-  @override
-  void didUpdateWidget(_FocusedMarkdown old) {
-    super.didUpdateWidget(old);
-    if (old.body != widget.body) _doc = MdDoc(widget.body);
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final wide = MediaQuery.sizeOf(context).width >= 800;
-    return _MaterialFocusScaffold(
-      title: widget.title,
-      close: widget.close,
-      aside: widget.aside,
-      closeAside: widget.closeAside,
-      actions: [
-        ...widget.actions,
-        if (!wide && _doc.headings.isNotEmpty)
-          IconButton(
-            icon: const Icon(Icons.toc),
-            tooltip: l10n.commonContents,
-            onPressed: () => showModalBottomSheet<void>(
-              context: context,
-              builder: (sheet) => ReaderToc(
-                doc: _doc,
-                controller: _controller,
-                onPicked: () => Navigator.pop(sheet),
-              ),
-            ),
-          ),
-        IconButton(
-          icon: const Icon(Icons.search_rounded),
-          tooltip: l10n.readerFindHint,
-          onPressed: () => setState(() => _searching = !_searching),
-        ),
-      ],
-      footer: widget.footer,
-      body: Column(
-        children: [
-          if (_searching)
-            ReaderSearchBar(
-              doc: _doc,
-              controller: _controller,
-              onClose: () => setState(() => _searching = false),
-            ),
-          Expanded(
-            child: Row(
-              children: [
-                if (wide && _doc.headings.isNotEmpty)
-                  SizedBox(
-                    width: 212,
-                    child: ReaderToc(doc: _doc, controller: _controller),
-                  ),
-                Expanded(
-                  child: MarkdownReader(
-                    doc: _doc,
-                    controller: _controller,
-                    lectureId: widget.lectureId,
-                    baseDir: widget.baseDir,
-                    onRef: widget.onRef,
-                    decorateSection: widget.decorate,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
   }
 }
 

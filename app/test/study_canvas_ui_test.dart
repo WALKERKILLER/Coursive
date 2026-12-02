@@ -3,7 +3,6 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
@@ -1605,8 +1604,9 @@ void main() {
         final i = (y * image.width + x) * 4;
         if (pixels.getUint8(i) < 120 &&
             pixels.getUint8(i + 1) < 120 &&
-            pixels.getUint8(i + 2) < 120)
+            pixels.getUint8(i + 2) < 120) {
           dark++;
+        }
       }
     }
     image.dispose();
@@ -1771,8 +1771,9 @@ void main() {
     for (var i = 0; i < pixels.lengthInBytes; i += 4) {
       if (pixels.getUint8(i) < 120 &&
           pixels.getUint8(i + 1) < 120 &&
-          pixels.getUint8(i + 2) < 120)
+          pixels.getUint8(i + 2) < 120) {
         dark++;
+      }
     }
     expect(dark, greaterThan(10), reason: '选区附件必须包含实际画出的深色笔迹');
     frame.image.dispose();

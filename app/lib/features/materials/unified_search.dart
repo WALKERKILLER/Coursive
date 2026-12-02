@@ -20,8 +20,9 @@ Future<void> openCardLocation(
     final summary = await api.patchCanvas(canvas, {
       'last_opened_at': DateTime.now().millisecondsSinceEpoch ~/ 1000,
     });
-    if (context.mounted)
+    if (context.mounted) {
       await openCanvasSummary(context, summary, focusCard: card);
+    }
   } catch (e) {
     if (context.mounted) showSnack(context, '$e');
   }
@@ -63,8 +64,9 @@ class _UnifiedResultsState extends State<UnifiedResults> {
     super.didUpdateWidget(old);
     if (old.query != widget.query ||
         old.canvas != widget.canvas ||
-        old.pack != widget.pack)
+        old.pack != widget.pack) {
       schedule();
+    }
   }
 
   void schedule() {
@@ -81,17 +83,19 @@ class _UnifiedResultsState extends State<UnifiedResults> {
           canvasId: widget.canvas,
           packId: widget.pack,
         ) as List).cast<Map>();
-        if (mounted && token == version)
+        if (mounted && token == version) {
           setState(() {
             hits = rows;
             loading = false;
           });
+        }
       } catch (e) {
-        if (mounted && token == version)
+        if (mounted && token == version) {
           setState(() {
             error = e;
             loading = false;
           });
+        }
       }
     });
   }
@@ -155,11 +159,12 @@ class _UnifiedResultsState extends State<UnifiedResults> {
   @override
   Widget build(BuildContext context) {
     if (loading) return const Center(child: CircularProgressIndicator());
-    if (error != null)
+    if (error != null) {
       return TextButton(
         onPressed: () => setState(schedule),
         child: Text(l10n.commonRetry),
       );
+    }
     if (hits.isEmpty) return Center(child: Text(l10n.canvasNoMatches));
     final scoped = widget.canvas != null || widget.pack != null;
     return ListView(

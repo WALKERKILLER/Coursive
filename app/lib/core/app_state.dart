@@ -19,8 +19,9 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         api
             .get('/api/sync')
             .then((s) {
-              if (s is Map && s['kind'] == 'folder' && s['configured'] == true)
+              if (s is Map && s['kind'] == 'folder' && s['configured'] == true) {
                 return api.post('/api/sync/run');
+              }
               return null;
             })
             .catchError((_) {

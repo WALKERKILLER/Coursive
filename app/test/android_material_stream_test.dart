@@ -48,8 +48,9 @@ void main() {
   test('provider error releases the selected stream', () async {
     var closed = false;
     messenger.setMockMethodCallHandler(channel, (call) async {
-      if (call.method == 'nextMaterialChunk')
+      if (call.method == 'nextMaterialChunk') {
         throw PlatformException(code: 'read');
+      }
       if (call.method == 'releaseCanvasMaterials') closed = true;
       return null;
     });

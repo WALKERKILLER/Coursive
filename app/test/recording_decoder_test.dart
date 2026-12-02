@@ -64,7 +64,7 @@ class _LectureApi extends Api {
   _LectureApi() : super('http://127.0.0.1:9', '');
   @override
   Future<dynamic> get(String path, [Map<String, String>? query]) async {
-    if (path.endsWith('/media'))
+    if (path.endsWith('/media')) {
       return {
         'streams': [
           {'label': 'Main', 'url': 'memory://one'},
@@ -72,10 +72,12 @@ class _LectureApi extends Api {
         ],
         'duration': 600,
       };
-    if (path == '/api/lectures/course')
+    }
+    if (path == '/api/lectures/course') {
       return {
         'lecture': {'id': 'course'},
       };
+    }
     return [];
   }
 

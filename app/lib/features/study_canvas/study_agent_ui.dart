@@ -59,8 +59,9 @@ extension _StudyAgentUI on StudyCanvasState {
         !editable() ||
         link.label != previous ||
         label == null ||
-        label == previous)
+        label == previous) {
       return;
+    }
     d.checkpoint();
     link.label = label;
     link.showLabel = label.isNotEmpty;
@@ -690,8 +691,8 @@ class _KnowledgeBody extends StatelessWidget {
               style: const TextStyle(fontWeight: FontWeight.w600),
             ),
             _StudyAnswer(
-              key: ValueKey('${card.id}/answer/${index}'),
-              value: card.responses['${index}'] ?? '',
+              key: ValueKey('${card.id}/answer/$index'),
+              value: card.responses['$index'] ?? '',
               enabled: editable,
               onBegin: onBeginAnswer,
               onChanged: (v) => onAnswer(index, v),

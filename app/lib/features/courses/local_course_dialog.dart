@@ -117,8 +117,9 @@ class _LocalCourseDialogState extends State<LocalCourseDialog> {
           );
           _course = '${course['id']}';
         } catch (e) {
-          if (mounted)
+          if (mounted) {
             setState(() => _error = l10n.localCourseCreateFailed('$e'));
+          }
           return;
         }
         if (!mounted) return;

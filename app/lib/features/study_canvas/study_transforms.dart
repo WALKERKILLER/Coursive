@@ -36,12 +36,14 @@ extension _StudyTransforms on StudyCanvasState {
   void _beginGrip(PointerDownEvent e, {int? corner}) {
     if (_grip.session != null ||
         _stroke.drawingPointer != null ||
-        _edges.drag != null)
+        _edges.drag != null) {
       return;
+    }
     final d = document!,
         bounds = _selected.ready ? _selected.bounds : _boundsOfSelection();
-    if (bounds == null || !d.canRotateSelection(_selected.cardIds, _selected.detail.strokeIds))
+    if (bounds == null || !d.canRotateSelection(_selected.cardIds, _selected.detail.strokeIds)) {
       return;
+    }
     final single = _singleFrameCard;
     final corners = single == null
         ? _rectCorners(bounds)
@@ -101,8 +103,9 @@ extension _StudyTransforms on StudyCanvasState {
       session.preview(angle: snapped - _grip.rotationBase);
       if (_grip.angleSnap.locked != null &&
           before != _grip.angleSnap.locked &&
-          e.kind != PointerDeviceKind.mouse)
+          e.kind != PointerDeviceKind.mouse) {
         unawaited(HapticFeedback.selectionClick());
+      }
       final degrees = studyAngle(snapped) * 180 / math.pi;
       _grip.rotationLabel =
           '${(degrees.abs() == 180 ? 180 : degrees).toStringAsFixed(1)}°';
@@ -113,8 +116,9 @@ extension _StudyTransforms on StudyCanvasState {
   }
 
   void _endGrip(PointerEvent e) {
-    if (_grip.pointer == e.pointer)
+    if (_grip.pointer == e.pointer) {
       _finishTransform(cancel: e is PointerCancelEvent);
+    }
     _up(_surfaceEvent(e));
   }
 
@@ -125,8 +129,9 @@ extension _StudyTransforms on StudyCanvasState {
         _stroke.drawingPointer != null ||
         _grip.session != null ||
         _contacts.pointers.isNotEmpty ||
-        !d.editable(card.layer))
+        !d.editable(card.layer)) {
       return;
+    }
     _view.fly.stop();
     _edges.drag = (
       pointer: e.pointer,
@@ -152,8 +157,9 @@ extension _StudyTransforms on StudyCanvasState {
       if (card.id == source.id ||
           !card.onCanvas ||
           !d.editable(card.layer) ||
-          !card.visualBounds.inflate(radius).contains(point))
+          !card.visualBounds.inflate(radius).contains(point)) {
         continue;
+      }
       final transform = StudyCardTransform(card);
       final precise = _nearestCardEdge(transform, point);
       if ((transform.edgeCenter(precise) - point).distance <= radius) {
@@ -179,8 +185,9 @@ extension _StudyTransforms on StudyCanvasState {
         (e.position - drag.down).distance < 6 ||
         document != d ||
         !d.cards.contains(drag.card) ||
-        !d.editable(drag.card.layer))
+        !d.editable(drag.card.layer)) {
       return;
+    }
     final reconnect = drag.reconnect;
     final link = reconnect?.link;
     final index = link == null ? -1 : d.connections.indexOf(link);
@@ -303,14 +310,16 @@ extension _StudyTransforms on StudyCanvasState {
     if (bounds == null) return const SizedBox.shrink();
     final single = _singleFrameCard;
     final showGrips = _regionCanTransform && !(_selected.ready && _selected.cropOnly);
-    if (!_selected.ready && !showGrips && single?.positionLocked != true)
+    if (!_selected.ready && !showGrips && single?.positionLocked != true) {
       return const SizedBox.shrink();
+    }
     final session = _grip.session;
     var corners = single == null
         ? _rectCorners(bounds)
         : StudyCardTransform(single).corners;
-    if (_selected.ready && session != null && single == null)
+    if (_selected.ready && session != null && single == null) {
       corners = corners.map(session.project).toList();
+    }
     // Keep the frame in screen space so its grips stay the same size.
     // Project it from the same camera update that moves the cards.
     return Positioned.fill(
@@ -591,8 +600,9 @@ class _TransformOutline extends CustomPainter {
       }
     }
     final handle = grip;
-    if (handle != null)
+    if (handle != null) {
       canvas.drawLine((points[0] + points[1]) / 2, handle, pen);
+    }
     if (snapped && handle != null) {
       final centre = (points[0] + points[2]) / 2;
       canvas.drawLine(

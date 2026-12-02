@@ -334,10 +334,11 @@ class ReviewedTranscriptText extends StatelessWidget {
     try {
       await onDismiss('${a['id']}');
     } catch (e) {
-      if (context.mounted)
+      if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(l10n.reviewLoadFailed(e.toString()))),
         );
+      }
     }
   }
 }

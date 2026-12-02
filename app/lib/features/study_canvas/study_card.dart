@@ -23,7 +23,7 @@ class StudyCard {
     this.origin, this.commitId = '',
     this.headerTitle = '',
     this.title = '',
-    String text = '',
+    this._text = '',
     this.path = '',
     this.source = '',
     this.documentId = '',
@@ -46,7 +46,7 @@ class StudyCard {
     List<StudyBlock>? blocks,
     List<StudyAnchor>? sources,
     Map<String, String>? responses,
-  }) : _text = text, responses = responses ?? {},
+  }) : responses = responses ?? {},
        blocks = blocks ?? [],
        sources = sources ?? [];
   final String id, type;

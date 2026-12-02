@@ -74,10 +74,11 @@ void main() {
     Map? saved;
     Future<dynamic> call(String m, String p, [Object? body]) async {
       if (m == 'PUT') saved = body as Map;
-      if (p.endsWith('/preview'))
+      if (p.endsWith('/preview')) {
         return {
           'courses': {'pilot': '操作系统速成'},
         };
+      }
       return {
         'kind': 'folder',
         'configured': true,

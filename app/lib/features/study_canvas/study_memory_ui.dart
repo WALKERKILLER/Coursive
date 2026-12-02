@@ -43,8 +43,9 @@ extension _CanvasMemories on StudyCanvasState {
                         _locateMemoryCard(id);
                       },
                       onFork: (hit) async {
-                        if (!await flush() || !mounted || !dialog.mounted)
+                        if (!await flush() || !mounted || !dialog.mounted) {
                           return;
+                        }
                         final dest = _world(_view.size.center(Offset.zero));
                         try {
                           final out = await widget.api.forkCard(
@@ -154,8 +155,9 @@ extension _CanvasMemories on StudyCanvasState {
           ],
         ),
       );
-      if (accept == true && changes.isNotEmpty && mounted)
+      if (accept == true && changes.isNotEmpty && mounted) {
         await widget.api.patchCardMemory(widget.host.id, card.id, changes);
+      }
     } catch (e) {
       if (mounted) _toast('$e');
     }

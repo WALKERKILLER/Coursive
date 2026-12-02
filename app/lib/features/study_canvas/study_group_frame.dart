@@ -94,8 +94,9 @@ extension _StudyGroupFrame on StudyCanvasState {
   void _openGroupMember(StudyCard group, StudyCard member) {
     if (member.groupFrame && member == group) return;
     _openMaterialReader(member);
-    if (_reader.current == member.id || member.type == 'video')
+    if (_reader.current == member.id || member.type == 'video') {
       _reader.previous = group.id;
+    }
   }
 
   Widget _groupReader(StudyDocument d, StudyCard frame) {
@@ -198,8 +199,9 @@ extension _StudyGroupFrame on StudyCanvasState {
     if (chosen == null ||
         !mounted ||
         document != d ||
-        !d.cards.contains(chosen))
+        !d.cards.contains(chosen)) {
       return;
+    }
     if (group != null) {
       _openGroupMember(group, chosen);
     } else {

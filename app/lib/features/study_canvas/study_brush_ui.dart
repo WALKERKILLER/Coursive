@@ -40,12 +40,13 @@ extension _StudyBrushUI on StudyCanvasState {
       final prefs = await SharedPreferences.getInstance();
       if (!mounted) return;
       final kinds = prefs.getStringList('study.selection.kinds');
-      if (kinds != null)
+      if (kinds != null) {
         _selected.kinds
           ..clear()
           ..addAll(
             StudySelectionKind.values.where((k) => kinds.contains(k.name)),
           );
+      }
       final raw = prefs.getString('study.brush-presets.v1');
       if (!mounted || raw == null || raw.length > 32000) return;
       final data = jsonDecode(raw) as Map;
@@ -72,8 +73,9 @@ extension _StudyBrushUI on StudyCanvasState {
           if (widths is List && widths.length == slots.length) {
             for (var i = 0; i < slots.length; i++) {
               final value = widths[i];
-              if (value is num && value.isFinite)
+              if (value is num && value.isFinite) {
                 slots[i] = value.toDouble().clamp(.2, maximum);
+              }
             }
           }
         }
@@ -509,12 +511,13 @@ extension _StudyBrushUI on StudyCanvasState {
                                     ),
                                     onChanged: (v) {
                                       if (RegExp(r'^[0-9a-fA-F]{6}$')
-                                          .hasMatch(v))
+                                          .hasMatch(v)) {
                                         change(
                                           () => _palette.color =
                                               0xff000000 |
                                               int.parse(v, radix: 16),
                                         );
+                                      }
                                     },
                                   ),
                                 ],

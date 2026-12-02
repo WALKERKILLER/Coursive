@@ -249,8 +249,9 @@ class StudyDocument extends ChangeNotifier {
     ];
     if (s.pluginObjects.length != pluginObjects.length ||
         Iterable.generate(pluginObjects.length)
-            .any((i) => !identical(s.pluginObjects[i], pluginObjects[i])))
+            .any((i) => !identical(s.pluginObjects[i], pluginObjects[i]))) {
       pluginRevision++;
+    }
     pluginObjects = List.of(s.pluginObjects);
     if (!layers.any((a) => a.id == activeLayer)) activeLayer = layers.first.id;
     changed();
@@ -289,16 +290,18 @@ class StudyDocument extends ChangeNotifier {
             pluginObjects.length +
             batch.created.length -
             batch.deleted.length >
-        2000)
+        2000) {
       throw const FormatException('画布对象数量超过限制');
+    }
     return batch;
   }
 
   /// Commits a checked batch as one undo entry. A batch checked before
   /// another change to the plugin objects is refused whole.
   void commitPluginBatch(StudyPluginBatch batch) {
-    if (batch.revision != pluginRevision)
+    if (batch.revision != pluginRevision) {
       throw const FormatException('画布已改变，请重新读取后再试');
+    }
     final updated = {for (final o in batch.updated) o.id: o};
     final deleted = {for (final o in batch.deleted) o.id};
     checkpoint();
@@ -342,17 +345,20 @@ class StudyDocument extends ChangeNotifier {
           final stroke = strokes
               .where((s) => s.id == entry.key.substring(4))
               .firstOrNull;
-          if (stroke == null || jsonEncode(stroke.json()) != entry.value)
+          if (stroke == null || jsonEncode(stroke.json()) != entry.value) {
             throw const FormatException('引用的笔迹已改变，请重新生成');
+          }
           continue;
         }
         final card = cards.where((c) => c.id == entry.key).firstOrNull;
-        if (card == null || card.contentStamp != entry.value)
+        if (card == null || card.contentStamp != entry.value) {
           throw const FormatException("引用资料或待修改内容已改变，请重新生成");
+        }
       }
     }
-    if (expectedContents == null && edit != expectedEdit)
+    if (expectedContents == null && edit != expectedEdit) {
       throw const FormatException('画布在生成期间已改变，请重新生成以免覆盖你的编辑');
+    }
     if (!editable(activeLayer)) throw const FormatException('请先选择可编辑图层');
     final ops = result['operations'] as List;
     if (ops.length > 20) throw const FormatException('单次最多 20 个画布操作');
@@ -374,8 +380,9 @@ class StudyDocument extends ChangeNotifier {
     ];
     List<StudyBlock> blocks(Map op) {
       final values = op['blocks'] as List? ?? [];
-      if (values.isEmpty || values.length > 32)
+      if (values.isEmpty || values.length > 32) {
         throw const FormatException('卡片内容结构无效');
+      }
       final out = [for (final v in values) StudyBlock.fromJson(v as Map)];
       for (final b in out) {
         if (!const {
@@ -409,8 +416,9 @@ class StudyDocument extends ChangeNotifier {
         final r = Rect.fromLTWH(p.dx, p.dy, 520, 440);
         if (!next.any(
           (c) => visible(c.layer) && c.rect.inflate(16).overlaps(r),
-        ))
+        )) {
           return r;
+        }
       }
       throw const FormatException('附近空间不足，请移动到画布空白处重试');
     }
@@ -428,8 +436,9 @@ class StudyDocument extends ChangeNotifier {
               'knowledge',
               'practice',
             }.contains(type) ||
-            title.length > 240)
+            title.length > 240) {
           throw const FormatException('生成卡片标识或类型无效');
+        }
         next.add(
           StudyCard(
             id: id,
@@ -449,8 +458,9 @@ class StudyDocument extends ChangeNotifier {
         if (c == null ||
             !c.generated ||
             !editable(c.layer) ||
-            !allowedEdits.contains(c.id))
+            !allowedEdits.contains(c.id)) {
           throw const FormatException('只能修改本次选中的可编辑知识卡片');
+        }
         final title = '${op['title']}';
         if (title.length > 240) throw const FormatException('标题过长');
         final cited = citations(op)
@@ -468,15 +478,17 @@ class StudyDocument extends ChangeNotifier {
         if (from == to ||
             !next.any((c) => c.id == from && editable(c.layer)) ||
             !next.any((c) => c.id == to && editable(c.layer)) ||
-            label.length > 240)
+            label.length > 240) {
           throw const FormatException('关联对象或标签无效');
+        }
         links.add(StudyConnection('${op['id']}', from, to, label));
       } else if (kind != 'focus') {
         throw const FormatException('未知画布操作');
       }
     }
-    if (next.length > 2000 || links.length > 4000)
+    if (next.length > 2000 || links.length > 4000) {
       throw const FormatException('画布对象数量超过限制');
+    }
     if (ops.any((o) => o['op'] != 'focus')) {
       checkpoint();
       appliedRuns.add('${result['id']}');
@@ -662,11 +674,13 @@ class StudyDocument extends ChangeNotifier {
   bool eraseWhole(Offset a, Offset b, double radius) {
     final hit = Rect.fromPoints(a, b).inflate(radius), gestures = <String>{};
     for (final s in inkIn(hit)) {
-      if (!editable(s.layer) || !strokeVisible(s))
+      if (!editable(s.layer) || !strokeVisible(s)) {
         continue;
+      }
       if (s.points.length == 1 &&
-          _distanceToSegment(s.points.first.p, a, b) <= radius + s.width / 2)
+          _distanceToSegment(s.points.first.p, a, b) <= radius + s.width / 2) {
         gestures.add(s.gesture);
+      }
       for (var i = 1; i < s.points.length; i++) {
         if (_segmentsNear(
           s.points[i - 1].p,
@@ -691,15 +705,17 @@ class StudyDocument extends ChangeNotifier {
   bool eraseLasso(List<Offset> polygon) {
     if (polygon.length < 3) return false;
     var bounds = Rect.fromPoints(polygon.first, polygon.first);
-    for (final p in polygon)
+    for (final p in polygon) {
       bounds = bounds.expandToInclude(Rect.fromPoints(p, p));
+    }
     bool inside(Offset p) {
       var yes = false;
       for (var i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
         final a = polygon[i], b = polygon[j];
         if ((a.dy > p.dy) != (b.dy > p.dy) &&
-            p.dx < (b.dx - a.dx) * (p.dy - a.dy) / (b.dy - a.dy) + a.dx)
+            p.dx < (b.dx - a.dx) * (p.dy - a.dy) / (b.dy - a.dy) + a.dx) {
           yes = !yes;
+        }
       }
       return yes;
     }
@@ -708,8 +724,9 @@ class StudyDocument extends ChangeNotifier {
     for (final s in inkIn(bounds)) {
       if (editable(s.layer) &&
           strokeVisible(s) &&
-          s.points.any((p) => inside(p.p)))
+          s.points.any((p) => inside(p.p))) {
         hit.add(s.gesture);
+      }
     }
     if (hit.isEmpty) return false;
     strokes.removeWhere((s) => editable(s.layer) && hit.contains(s.gesture));
@@ -721,8 +738,9 @@ class StudyDocument extends ChangeNotifier {
   Set<String> strokesInPolygon(List<Offset> polygon) {
     if (polygon.length < 3) return {};
     var region = Rect.fromPoints(polygon.first, polygon.first);
-    for (final p in polygon)
+    for (final p in polygon) {
       region = region.expandToInclude(Rect.fromPoints(p, p));
+    }
     final loop = Path()..addPolygon(polygon, true);
     final hit = <String>{};
     for (final s in inkIn(region).where(strokeVisible)) {
@@ -874,10 +892,12 @@ Path studyStrokeOutline(StudyStroke stroke) {
       end + normal,
       start + normal,
     ], true);
-    if (!square || stroke.tool == 'highlighter' && i > 1)
+    if (!square || stroke.tool == 'highlighter' && i > 1) {
       outline.addOval(Rect.fromCircle(center: a.p, radius: radius));
-    if (!square || stroke.tool == 'highlighter' && i < points.length - 1)
+    }
+    if (!square || stroke.tool == 'highlighter' && i < points.length - 1) {
       outline.addOval(Rect.fromCircle(center: b.p, radius: radius));
+    }
   }
   return outline;
 }

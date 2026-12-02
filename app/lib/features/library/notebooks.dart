@@ -127,8 +127,9 @@ Future<void> openNotebook(
       showSnack(context, l10n.canvasCleanupFailed(e.toString()));
     }
   } catch (e) {
-    if (context.mounted)
+    if (context.mounted) {
       showSnack(context, l10n.canvasCleanupFailed(e.toString()));
+    }
   }
 }
 
@@ -217,8 +218,9 @@ class _NotebookPageState extends State<_NotebookPage> {
     final id = tab['id'] as String;
     if (id.startsWith('lec:')) {
       if (await canvas.currentState?.prepareToLeave() == CanvasExit.stay ||
-          !mounted)
+          !mounted) {
         return;
+      }
       Navigator.of(context).pushReplacement(
         MaterialPageRoute(
           builder: (_) => LectureCanvasPage(lectureId: id.substring(4)),
@@ -296,8 +298,9 @@ class _CourseDocumentsState extends State<CourseDocuments> {
     events = context.read<AppState>().events.listen((e) {
       if (e['type'] == 'canvas_changed' ||
           e['type'] == 'notes_changed' ||
-          e['type'] == 'sync_done')
+          e['type'] == 'sync_done') {
         setState(() => documents = load());
+      }
     });
   }
 
@@ -352,11 +355,12 @@ class _CourseDocumentsState extends State<CourseDocuments> {
       FutureBuilder<List<Map>>(
         future: documents,
         builder: (_, snap) {
-          if (snap.hasError)
+          if (snap.hasError) {
             return TextButton(
               onPressed: () => setState(() => documents = load()),
               child: Text(l10n.commonRetry),
             );
+          }
           return Column(
             children: [
               for (final n in snap.data ?? <Map>[])

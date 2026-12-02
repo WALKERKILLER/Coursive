@@ -13,8 +13,9 @@ extension _StudyPointerInput on StudyCanvasState {
     }
     // Controls remain usable by the other hand during pen contact.
     if (_overControls(e.position, includePdf: false) ||
-        _contacts.videoControlPointers.contains(e.pointer))
+        _contacts.videoControlPointers.contains(e.pointer)) {
       return;
+    }
     final point = _world(e.localPosition);
     final card = d.cardAt(point);
     final actions = card == null
@@ -23,8 +24,9 @@ extension _StudyPointerInput on StudyCanvasState {
               as RenderBox?;
     if (actions != null &&
         actions.hasSize &&
-        actions.size.contains(actions.globalToLocal(e.position)))
+        actions.size.contains(actions.globalToLocal(e.position))) {
       return;
+    }
     _trackStylusPresence(e);
     if (e.kind == PointerDeviceKind.touch &&
         (_contacts.touchBlocked || _contacts.blockedTouches.contains(e.pointer))) {
@@ -99,10 +101,11 @@ extension _StudyPointerInput on StudyCanvasState {
         (owner == StudyContactOwner.selection && !_composer.open &&
             card != null && card == _singleFrameCard)) {
       if (card == null || !d.editable(card.layer)) return;
-      if (!_selected.cardIds.contains(card.id))
+      if (!_selected.cardIds.contains(card.id)) {
         _selected.cardIds
           ..clear()
           ..add(card.id);
+      }
       _selected.detail.clear();
       _selected.ready = false;
       _selected.region = null;
@@ -279,8 +282,9 @@ extension _StudyPointerInput on StudyCanvasState {
       _updateEraserCursor(e.localPosition);
       if (_palette.eraserMode == 'lasso') {
         if (_eraser.lasso.length < 1024 &&
-            (_eraser.lasso.last - p).distance > 3 / d.zoom)
+            (_eraser.lasso.last - p).distance > 3 / d.zoom) {
           _eraser.lasso.add(p);
+        }
         _cursor.value++;
       } else {
         _eraseAt(_contacts.last!, p);
@@ -370,12 +374,14 @@ extension _StudyPointerInput on StudyCanvasState {
     final d = document!;
     if (!_contacts.pointers.containsKey(e.pointer)) return;
     _endConnectionPress(e);
-    if (_grip.session != null && _grip.pointer == null)
+    if (_grip.session != null && _grip.pointer == null) {
       _finishTransform(cancel: e is PointerCancelEvent);
+    }
     _contacts.cancelCardHold();
     _contacts.touchPointers.remove(e.pointer);
-    if (_contacts.pdfPinching && _contacts.touchPointers.isEmpty)
+    if (_contacts.pdfPinching && _contacts.touchPointers.isEmpty) {
       _update(() => _contacts.pdfPinching = false);
+    }
     if (_stroke.drawingPointer == e.pointer) {
       _stroke.clearPrediction();
       _stroke.lastRealStylusTime = null;

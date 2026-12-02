@@ -71,8 +71,9 @@ class _IndexedStrokes extends ListBase<StudyStroke> {
       if (_blocks[block].bounds?.overlaps(area) != true) continue;
       final end = math.min((block + 1) * _blockSize, length);
       for (var i = block * _blockSize; i < end; i++) {
-        if (_items[i].points.isNotEmpty && _items[i].bounds.overlaps(area))
+        if (_items[i].points.isNotEmpty && _items[i].bounds.overlaps(area)) {
           yield i;
+        }
       }
     }
   }

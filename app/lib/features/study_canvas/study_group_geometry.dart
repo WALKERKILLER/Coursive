@@ -9,8 +9,9 @@ extension StudyGroupGeometry on StudyDocument {
   StudyCard? cardAt(Offset point) {
     StudyCard? header;
     for (final card in cards.reversed) {
-      if (!card.onCanvas || !visible(card.layer) || !card.containsWorld(point))
+      if (!card.onCanvas || !visible(card.layer) || !card.containsWorld(point)) {
         continue;
+      }
       if (!card.groupFrame) return card;
       final local = card.contentPoint(point) - card.contentRect.topLeft;
       if (local.dy <= 36 * card.contentScale) header ??= card;

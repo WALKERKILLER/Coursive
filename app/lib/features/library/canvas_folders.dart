@@ -37,11 +37,12 @@ class _CanvasFoldersState extends State<CanvasFolders> {
   Future<void> _list() async {
     try {
       final rows = (await widget.api.listCanvases() as List).cast<Map>();
-      if (mounted)
+      if (mounted) {
         setState(() {
           _canvases = rows;
           _error = null;
         });
+      }
     } catch (e) {
       if (mounted) setState(() => _error = e);
     }
@@ -62,9 +63,10 @@ class _CanvasFoldersState extends State<CanvasFolders> {
         setState(() => _current = target);
       }
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text('$e')));
+      }
     } finally {
       if (mounted) setState(() => _opening = false);
     }

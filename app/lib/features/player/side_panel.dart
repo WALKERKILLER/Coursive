@@ -61,10 +61,11 @@ class _PlayerSidePanelState extends State<PlayerSidePanel>
     super.initState();
     widget.ctl.panelTab.addListener(_onRequest);
     // A tab asked for while the panel was hidden (collapsed, fullscreen).
-    if (widget.ctl.panelTab.value != null)
+    if (widget.ctl.panelTab.value != null) {
       WidgetsBinding.instance.addPostFrameCallback(
         (_) => mounted ? _onRequest() : null,
       );
+    }
   }
 
   void _onRequest() {
@@ -625,8 +626,9 @@ class _TranscriptTabState extends State<_TranscriptTab>
     if (!_follow ||
         i < 0 ||
         _q.text.isNotEmpty ||
-        DateTime.now().difference(_userScrolled) < const Duration(seconds: 5))
+        DateTime.now().difference(_userScrolled) < const Duration(seconds: 5)) {
       return;
+    }
     _reveal(i);
   }
 
@@ -704,11 +706,12 @@ class _TranscriptTabState extends State<_TranscriptTab>
           lectureId: ctl.lectureId,
           call: ctl.api.call,
           onChanged: (r, visible) {
-            if (mounted)
+            if (mounted) {
               setState(() {
                 _review = r;
                 _showReview = visible;
               });
+            }
           },
         ),
         Padding(
@@ -887,11 +890,12 @@ class _TranscriptTabState extends State<_TranscriptTab>
                                               ctl.lectureId,
                                               id,
                                             );
-                                        if (mounted)
+                                        if (mounted) {
                                           setState(
                                             () => _review = (r as Map)
                                                 .cast<String, dynamic>(),
                                           );
+                                        }
                                       },
                                     ),
                                     for (final it

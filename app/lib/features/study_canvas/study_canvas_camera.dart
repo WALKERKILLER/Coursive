@@ -2,7 +2,6 @@ import 'dart:math' as math;
 
 import 'package:flutter/animation.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/rendering.dart';
 
 import '../../theme/tokens.dart';
 import 'study_document.dart';

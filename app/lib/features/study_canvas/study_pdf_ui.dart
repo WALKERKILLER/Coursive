@@ -217,7 +217,7 @@ class _CanvasPdfState extends State<_CanvasPdf> {
   Widget build(BuildContext context) => FutureBuilder<DockPDF>(
     future: _opening,
     builder: (context, s) {
-      if (s.hasError)
+      if (s.hasError) {
         return Center(
           child: TextButton(
             onPressed: () {
@@ -229,6 +229,7 @@ class _CanvasPdfState extends State<_CanvasPdf> {
             child: Text('${s.error}\n${l10n.commonRetry}'),
           ),
         );
+      }
       if (!s.hasData) return const Center(child: CircularProgressIndicator());
       _doc = s.data!;
       _scheduleFollow();
@@ -317,17 +318,19 @@ extension _StudyPDFLayout on StudyCanvasState {
     if (_importing ||
         !await flush() ||
         !mounted ||
-        !document!.cards.contains(c))
+        !document!.cards.contains(c)) {
       return;
+    }
     if (view == 'column') {
       await _expandPDFColumn(c);
       return;
     }
     try {
-      if (c.pdfColumn.isNotEmpty)
+      if (c.pdfColumn.isNotEmpty) {
         document!.collapsePDFColumn(c.id);
-      else
+      } else {
         document!.checkpoint();
+      }
       c.pdfPaged = view == 'paged';
       if (c.collapsed) {
         c.collapsed = false;
@@ -353,23 +356,26 @@ extension _StudyPDFLayout on StudyCanvasState {
       d.beginPDFColumn(root);
       if (!await flush()) return;
       for (var page = 1; page <= root.pageCount; page++) {
-        if (!mounted || !d.cards.contains(root) || root.pdfColumn != root.id)
+        if (!mounted || !d.cards.contains(root) || root.pdfColumn != root.id) {
           return;
+        }
         if (d.pdfPages(root.id).any((c) => c.page == page)) continue;
         _update(() => _status = '正在展开课件 $page / ${root.pageCount} 页');
         final data = await _papers.expandedPage(root, page, native: _inlinePDF);
-        if (!mounted || !d.cards.contains(root) || root.pdfColumn != root.id)
+        if (!mounted || !d.cards.contains(root) || root.pdfColumn != root.id) {
           return;
+        }
         d.appendPDFPage(root, page, data);
         if (!await flush()) return;
       }
     } catch (e) {
       if (mounted) _toast(l10n.studyPageColumnInterrupted('$e'));
     } finally {
-      if (mounted)
+      if (mounted) {
         _update(() {
           _importing = false;
         });
+      }
     }
   }
 

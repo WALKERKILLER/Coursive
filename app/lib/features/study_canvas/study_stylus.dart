@@ -4,8 +4,9 @@ extension _StudyStylus on StudyCanvasState {
 
   void _trackStylusPresence(PointerEvent e) {
     if (e.kind != PointerDeviceKind.stylus &&
-        e.kind != PointerDeviceKind.invertedStylus)
+        e.kind != PointerDeviceKind.invertedStylus) {
       return;
+    }
     if (e is PointerHoverEvent) return;
     if (e is PointerUpEvent || e is PointerCancelEvent) {
       _contacts.stylusPointers.remove(e.pointer);
@@ -60,8 +61,9 @@ extension _StudyStylus on StudyCanvasState {
       return;
     }
     if (ModalRoute.of(context)?.isCurrent == false ||
-        WidgetsBinding.instance.lifecycleState == AppLifecycleState.paused)
+        WidgetsBinding.instance.lifecycleState == AppLifecycleState.paused) {
       return;
+    }
     if (value['type'] == 'toggleEraser') {
       // A button pressed while drawing must not change a stroke's tool halfway.
       if (!_palette.penButtons || _contacts.pointers.isNotEmpty || document == null) return;
@@ -79,8 +81,9 @@ extension _StudyStylus on StudyCanvasState {
         _stroke.shape != null ||
         _stroke.points.isEmpty ||
         _stroke.lastRealStylusTime != value['time'] ||
-        !_palette.isInk)
+        !_palette.isInk) {
       return;
+    }
     final box = _inputSurface.currentContext?.findRenderObject() as RenderBox?;
     final x = value['x'], y = value['y'], samples = value['points'];
     if (box == null || x is! num || y is! num || samples is! List) return;
@@ -90,8 +93,9 @@ extension _StudyStylus on StudyCanvasState {
     for (final sample in samples.take(8)) {
       if (sample is! List ||
           sample.length != 3 ||
-          sample.any((v) => v is! num || !v.isFinite))
+          sample.any((v) => v is! num || !v.isFinite)) {
         continue;
+      }
       final p = Offset(
         (sample[0] as num).toDouble(),
         (sample[1] as num).toDouble(),

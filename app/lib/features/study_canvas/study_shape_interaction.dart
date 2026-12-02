@@ -12,8 +12,9 @@ extension _StudyShapeInteraction on StudyCanvasState {
       return;
     }
     if (_stroke.shapeHoldOrigin != null &&
-        (event.localPosition - _stroke.shapeHoldOrigin!).distance <= 6)
+        (event.localPosition - _stroke.shapeHoldOrigin!).distance <= 6) {
       return;
+    }
     _stroke.cancelShapeHold();
     _stroke.shapeHoldOrigin = event.localPosition;
     final pointer = event.pointer;
@@ -23,8 +24,9 @@ extension _StudyShapeInteraction on StudyCanvasState {
           _stroke.drawingPointer != pointer ||
           _eraser.pressureTimer != null ||
           ModalRoute.of(context)?.isCurrent == false ||
-          _stroke.points.length < 3)
+          _stroke.points.length < 3) {
         return;
+      }
       final shape = recognizeStudyShape([
         for (final p in _stroke.points) p.p,
       ], zoom: document!.zoom);

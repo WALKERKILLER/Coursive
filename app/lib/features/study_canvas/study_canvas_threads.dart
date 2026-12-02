@@ -157,8 +157,9 @@ extension _CanvasThreads on StudyCanvasState {
     }
     var query = sourceQuery ?? _selectedQuery();
     if (studySourceCount(query) > maxStudySources) {
-      if (selectionBounds != null)
+      if (selectionBounds != null) {
         throw FormatException(l10n.studySelectionSourceLimit);
+      }
       _toast(l10n.studySelectionSourceLimit);
       return;
     }
@@ -167,8 +168,9 @@ extension _CanvasThreads on StudyCanvasState {
     snapshot ??= allowImages && captureRegion && _selected.region != null
         ? await _prepareSelectionSnapshot()
         : null;
-    if (snapshot?.query != null)
+    if (snapshot?.query != null) {
       query = Map<String, dynamic>.from(snapshot!.query!);
+    }
     final List<StudyAnchor> anchors;
     if (passageAnchor != null) {
       anchors = [passageAnchor];
@@ -200,8 +202,9 @@ extension _CanvasThreads on StudyCanvasState {
           (beside != null && !d.cards.contains(beside))) {
         throw FormatException(l10n.studySelectionChanged);
       }
-      if (anchors.isEmpty)
+      if (anchors.isEmpty) {
         throw FormatException(l10n.studySelectionNeedsSource);
+      }
       final ink = anchors.where((anchor) => anchor.kind == 'ink').firstOrNull;
       if (ink != null && selectionBounds != null) {
         final bounds = d.linkedInkBounds(ink.strokeIds);
@@ -376,8 +379,9 @@ extension _CanvasThreads on StudyCanvasState {
       final question = text.substring(section.end, end).trim();
       if (question.isEmpty || question.length > 1000) continue;
       final prose = text.substring(offset, section.start).trim();
-      if (prose.isNotEmpty)
+      if (prose.isNotEmpty) {
         blocks.add(StudyBlock(type: 'paragraph', text: prose));
+      }
       blocks.add(StudyBlock(type: 'exercise', text: question));
       questions++;
       offset = end;

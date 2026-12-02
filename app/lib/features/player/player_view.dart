@@ -199,8 +199,9 @@ class PlayerViewState extends State<PlayerView> {
                 onTapUp: (details) {
                   if (cardHold?.writing == true &&
                       (details.kind == PointerDeviceKind.stylus ||
-                          details.kind == PointerDeviceKind.invertedStylus))
+                          details.kind == PointerDeviceKind.invertedStylus)) {
                     return;
+                  }
                   if (mobile) {
                     setState(() => _controls = !_controls);
                     if (_controls) _bump();
@@ -271,8 +272,9 @@ class PlayerViewState extends State<PlayerView> {
                     : null,
                 onPanEnd: mobile && cardHold == null
                     ? (_) {
-                        if (_dragSeekMs != null)
+                        if (_dragSeekMs != null) {
                           ctl.seekTo(_dragSeekMs!.round());
+                        }
                         setState(() {
                           _dragSeekMs = null;
                           _dragVol = null;
@@ -731,11 +733,12 @@ class PlayerViewState extends State<PlayerView> {
                         tooltip: l10n.playerBookmarkTooltip,
                         onPressed: () async {
                           final b = await ctl.addBookmark();
-                          if (b != null)
+                          if (b != null) {
                             toast(
                               l10n.playerBookmarkAdded(fmtClock(b.tMs)),
                               Icons.bookmark_added_rounded,
                             );
+                          }
                         },
                         color: white,
                         icon: const Icon(Icons.bookmark_add_outlined),

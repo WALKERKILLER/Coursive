@@ -203,7 +203,9 @@ void main() {
       final original = d.cards.single.rect,
           point = d.strokes.single.points.first.p;
       final s = StudyTransformSession(d, {'card'}, {}, pivot: Offset.zero);
-      for (var n = 0; n < 500; n++) s.preview(scale: 1.2, angle: .2);
+      for (var n = 0; n < 500; n++) {
+        s.preview(scale: 1.2, angle: .2);
+      }
       final after = d.strokes.single.points.first.p;
       s.preview(scale: 1.2, angle: .2);
       expect(d.strokes.single.points.first.p, after);

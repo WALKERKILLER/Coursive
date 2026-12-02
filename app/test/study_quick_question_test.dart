@@ -1,6 +1,5 @@
 // Real widget rasterization and snapshot lifecycle; no claim of model quality.
 import 'dart:convert';
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart';
@@ -338,8 +337,9 @@ void main() {
       messenger.setMockMethodCallHandler(SystemChannels.textInput, (
         call,
       ) async {
-        if (call.method == 'TextInput.hide')
+        if (call.method == 'TextInput.hide') {
           t.view.viewInsets = const FakeViewPadding();
+        }
         return null;
       });
       addTearDown(() {

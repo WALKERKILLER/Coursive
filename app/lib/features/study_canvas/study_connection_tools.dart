@@ -109,7 +109,7 @@ extension _StudyConnectionTools on StudyCanvasState {
     return Positioned.fill(
       child: AnimatedBuilder(
         animation: _view.revision,
-        builder: (_, __) {
+        builder: (_, _) {
           final curve = _connectionPaths(
             d,
             cards,
@@ -149,8 +149,9 @@ extension _StudyConnectionTools on StudyCanvasState {
             80,
           );
           void change(VoidCallback action) {
-            if (document != d || !d.connections.contains(link) || !editable)
+            if (document != d || !d.connections.contains(link) || !editable) {
               return;
+            }
             d.checkpoint();
             action();
             _update(() => _edges.panel = null);

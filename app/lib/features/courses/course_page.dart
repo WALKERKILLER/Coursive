@@ -52,8 +52,9 @@ class _CoursePageState extends State<CoursePage> {
       final d = e['data'];
       if (e['type'] == 'lecture_changed' &&
           d is Map &&
-          d['course_id'] == widget.courseId)
+          d['course_id'] == widget.courseId) {
         _load(quiet: true);
+      }
     });
   }
 
@@ -440,12 +441,13 @@ class _CoursePageState extends State<CoursePage> {
                           selected: _sel.contains(l.id),
                           onTap: () {
                             if (_selecting) {
-                              if (l.hasPlayback)
+                              if (l.hasPlayback) {
                                 setState(
                                   () => _sel.contains(l.id)
                                       ? _sel.remove(l.id)
                                       : _sel.add(l.id),
                                 );
+                              }
                             } else {
                               _open(l);
                             }

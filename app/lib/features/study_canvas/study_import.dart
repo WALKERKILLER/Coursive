@@ -73,7 +73,9 @@ extension _StudyFileImport on StudyCanvasState {
     onDragDone: (event) {
       final drawer = _drawer.key.currentContext?.findRenderObject() as RenderBox?;
       if (_drawer.tab==_ShelfTab.files && drawer!=null && drawer.hasSize &&
-          drawer.size.contains(drawer.globalToLocal(event.globalPosition))) return;
+          drawer.size.contains(drawer.globalToLocal(event.globalPosition))) {
+        return;
+      }
       final files = event.files.whereType<DropItemFile>().toList();
       if (files.isNotEmpty) {
         unawaited(_importDroppedFiles(files, _world(event.localPosition)));

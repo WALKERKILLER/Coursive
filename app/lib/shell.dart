@@ -242,18 +242,23 @@ class _AppShellState extends State<AppShell> {
     Widget icon(int i, bool sel) {
       final d = _dests[i];
       final ic = Icon(sel ? d.selected : d.icon);
-      if (i == Tabs.downloads && downloads > 0)
+      if (i == Tabs.downloads && downloads > 0) {
         return Badge.count(count: downloads, child: ic);
-      if (i == Tabs.schedule && dueSoon > 0)
+      }
+      if (i == Tabs.schedule && dueSoon > 0) {
         return Badge.count(count: dueSoon, child: ic);
-      if (i == Tabs.tasks && unread > 0)
+      }
+      if (i == Tabs.tasks && unread > 0) {
         return Badge.count(count: unread, child: ic);
-      if (i == Tabs.plugins && attention > 0)
+      }
+      if (i == Tabs.plugins && attention > 0) {
         return Badge.count(count: attention, child: ic);
+      }
       if (i == Tabs.settings &&
           sc == SizeClass.compact &&
-          unread + attention > 0)
+          unread + attention > 0) {
         return Badge(child: ic);
+      }
       return ic;
     }
 

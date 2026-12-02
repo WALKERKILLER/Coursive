@@ -216,7 +216,11 @@ Future<void> action(WidgetTester t, String label, {bool settle=true}) async {
   await t.tap(find.byKey(const ValueKey('archived-outline-actions')));
   await t.pumpAndSettle();
   await t.tap(find.text(label).last);
-  if (settle) await t.pumpAndSettle(); else await t.pump();
+  if (settle) {
+    await t.pumpAndSettle();
+  } else {
+    await t.pump();
+  }
 }
 
 void main() {

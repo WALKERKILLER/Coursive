@@ -17,11 +17,12 @@ extension _StudyConversationRun on _ConversationBodyState {
       await context.read<AssistantController?>()?.waitForPreferences();
       repaired = await refreshContext();
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         _redraw(() {
           busy = false;
           error = '$e';
         });
+      }
       return;
     }
     if (repaired || preview == null || !mounted || _stopRequested) {
@@ -30,8 +31,9 @@ extension _StudyConversationRun on _ConversationBodyState {
     }
     if (sentAttachments.isEmpty && data!['allow_images'] == true) {
       try {
-        if (visuals.length > 2)
+        if (visuals.length > 2) {
           throw FormatException(l10n.studySelectionImageLimit);
+        }
         for (final source in preview!['sources'] as List) {
           final id = '${source['id']}';
           if (visuals.containsKey(id) &&
@@ -57,8 +59,9 @@ extension _StudyConversationRun on _ConversationBodyState {
           }
           final region = (source['anchor'] as Map?)?['region'] as List?;
           if (!visuals.containsKey(id) && region != null && region.isNotEmpty) {
-            if (visuals.length >= 2)
+            if (visuals.length >= 2) {
               throw FormatException(l10n.studySelectionImageLimit);
+            }
             final objectId = source['anchor']['object_id'];
             final card = owner.document!.cards
                 .where((c) => c.id == objectId)
@@ -81,11 +84,12 @@ extension _StudyConversationRun on _ConversationBodyState {
           }
         }
       } catch (e) {
-        if (mounted)
+        if (mounted) {
           _redraw(() {
             busy = false;
             error = '$e';
           });
+        }
         return;
       }
     }
@@ -199,11 +203,12 @@ extension _StudyConversationRun on _ConversationBodyState {
       runId = null;
       turn['state'] = 'error';
       turn['error'] = '$e';
-      if (mounted)
+      if (mounted) {
         _redraw(() {
           busy = false;
           error = '$e';
         });
+      }
       await save();
     }
   }

@@ -224,10 +224,12 @@ extension _StudySnapshotCapture on StudyCanvasState {
         throw FormatException(l10n.studySelectionChanged);
       }
       await _startAside(snapshot: snapshot, selectionBounds: bounds);
-      if (mounted) _update(() {
+      if (mounted) {
+        _update(() {
         _selected.ready = false;
         _palette.tool = StudyTool.select;
       });
+      }
     } catch (e) {
       if (mounted) _toast('$e');
     }

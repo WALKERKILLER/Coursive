@@ -22,8 +22,9 @@ class CanvasPageSession {
     try {
       final previous = editor.currentState;
       if (previous != null &&
-          await previous.prepareToLeave() == CanvasExit.stay)
+          await previous.prepareToLeave() == CanvasExit.stay) {
         return;
+      }
       if (!attached()) return;
       update(() {
         active = target;
@@ -102,9 +103,10 @@ class _CanvasPageTabsState extends State<CanvasPageTabs> {
       await _refresh();
       if (mounted) widget.select(tab);
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text('$e')));
+      }
     }
   }
 

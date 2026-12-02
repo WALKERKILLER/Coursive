@@ -59,8 +59,9 @@ extension _StudyModules on StudyCanvasState {
         current: widget.ctl.lectureId,
       ),
     );
-    if (chosen != null && mounted)
+    if (chosen != null && mounted) {
       await _import(courseware: chosen, wholeCourse: true);
+    }
   }
 
   Future<void> _loadLayout() async {
@@ -179,8 +180,9 @@ class _CourseMaterialsState extends State<_CourseMaterials> {
   Widget build(BuildContext context) {
     final groups = <String, List<Map>>{};
     for (final item in items ?? <Map>[]) {
-      if (!'${item['name']}'.toLowerCase().contains(filter.toLowerCase()))
+      if (!'${item['name']}'.toLowerCase().contains(filter.toLowerCase())) {
         continue;
+      }
       final group = '${item['lecture'] ?? '课程公共资料'}';
       (groups[group] ??= []).add(item);
     }
@@ -339,8 +341,9 @@ class _ConversationBodyState extends State<_ConversationBody> {
           Map<String, dynamic>.from(initial['query'] as Map),
           (initial['visuals'] as List).cast<Map<String, dynamic>>(),
         );
-        if (initial['snapshot'] is StudySnapshot)
+        if (initial['snapshot'] is StudySnapshot) {
           await attachSnapshot(initial['snapshot'] as StudySnapshot);
+        }
         owner._archive.initialData.remove(widget.thread.id);
         if (!mounted) return;
         if (initial['send'] is String) {
@@ -382,8 +385,9 @@ class _ConversationBodyState extends State<_ConversationBody> {
         data!['version'] = 2;
       } catch (e) {
         ok = false;
-        if (mounted)
+        if (mounted) {
           setState(() => error = l10n.studyConversationSaveFailed('$e'));
+        }
       }
     });
     await saving;
@@ -408,8 +412,9 @@ class _ConversationBodyState extends State<_ConversationBody> {
       );
       if (!mounted) return;
       pendingSnapshots.remove(snapshot);
-      if (!attachments.any((a) => a['id'] == attachment['id']))
+      if (!attachments.any((a) => a['id'] == attachment['id'])) {
         attachments.add(attachment);
+      }
       await save();
     } catch (e) {
       if (mounted) setState(() => error = '$e');
@@ -441,8 +446,9 @@ class _ConversationBodyState extends State<_ConversationBody> {
     ]) {
       (q[key] as Map?)?.removeWhere((id, _) => replaced.contains(id));
     }
-    if ((added['selection'] as Map?)?.isNotEmpty == true)
+    if ((added['selection'] as Map?)?.isNotEmpty == true) {
       q['selection'] = added['selection'];
+    }
     if (added['include_video'] == true) {
       q['include_video'] = true;
       q['video_ms'] = added['video_ms'];
@@ -481,8 +487,9 @@ class _ConversationBodyState extends State<_ConversationBody> {
     bool repaired = false;
     setState(() => loading = true);
     try {
-      if (!await owner.flush())
+      if (!await owner.flush()) {
         throw FormatException(l10n.studyConversationUnsaved);
+      }
       if (!mounted || owner.document == null) return false;
       final previous = query;
       final d = owner.document!;
@@ -507,7 +514,7 @@ class _ConversationBodyState extends State<_ConversationBody> {
         owner.widget.host.id,
         q,
       );
-      if (mounted)
+      if (mounted) {
         setState(() {
           preview = out as Map;
           final ids = (preview!['sources'] as List)
@@ -517,20 +524,23 @@ class _ConversationBodyState extends State<_ConversationBody> {
           visualFingerprints.removeWhere((id, _) => !visuals.containsKey(id));
           for (final source in preview!['sources'] as List) {
             final id = '${source['id']}';
-            if (visuals.containsKey(id))
+            if (visuals.containsKey(id)) {
               visualFingerprints.putIfAbsent(
                 id,
                 () => _fingerprint(source as Map),
               );
+            }
           }
           error = null;
         });
+      }
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         setState(() {
           error = '$e';
           preview = null;
         });
+      }
     } finally {
       if (mounted) setState(() => loading = false);
     }
@@ -616,8 +626,9 @@ class _ConversationBodyState extends State<_ConversationBody> {
     if (source['id'] == 'lecture-video') q['include_video'] = false;
     q['objects'] = (q['objects'] as List? ?? []).where((v) => v != id).toList();
     if (source['id'] == 'selected-ink' ||
-        (q['selection'] as Map?)?['object_id'] == id)
+        (q['selection'] as Map?)?['object_id'] == id) {
       q['selection'] = {};
+    }
     (q['selections'] as Map?)?.remove(id);
     (q['object_pages'] as Map?)?.remove(id);
     visuals.remove(source['id']);
@@ -645,10 +656,11 @@ class _ConversationBodyState extends State<_ConversationBody> {
         }
       }
     }
-    if (busy && runId != null)
+    if (busy && runId != null) {
       unawaited(
         owner.widget.api.cancelCanvasRun(runId!).catchError((_) => null),
       );
+    }
     if (data != null && needsSave && widget.thread.aside != null) unawaited(save());
     input.dispose();
     super.dispose();

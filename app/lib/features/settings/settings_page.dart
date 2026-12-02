@@ -1278,12 +1278,13 @@ class _VisionModelTile extends StatelessWidget {
     final options = <(String, String, String)>[];
     for (final p in jsonList(a.models?['providers']).whereType<Map>()) {
       for (final m in jsonList(p['models']).whereType<Map>()) {
-        if (m['available'] == true && m['vision'] == true)
+        if (m['available'] == true && m['vision'] == true) {
           options.add((
             '${p['id']}/${m['id']}',
             '${m['name'] ?? m['id']}',
             '${p['name'] ?? p['id']}',
           ));
+        }
       }
     }
     final picked = await showModalBottomSheet<String>(

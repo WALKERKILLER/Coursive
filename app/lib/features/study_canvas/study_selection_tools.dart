@@ -201,8 +201,9 @@ extension _StudySelectionTools on StudyCanvasState {
   }
 
   void _checkSelectionEdit(StudyDocument d, int edit) {
-    if (!mounted || document != d || d.edit != edit)
+    if (!mounted || document != d || d.edit != edit) {
       throw FormatException(l10n.studySelectionChanged);
+    }
     if (!d.editable(d.activeLayer)) throw FormatException(l10n.studyLocked);
     if (d.cards.length >= 1998) throw FormatException(l10n.studyCardLimit);
   }
@@ -248,8 +249,9 @@ extension _StudySelectionTools on StudyCanvasState {
     if (screen.width < 2 ||
         screen.height < 2 ||
         !(Offset.zero & boundary.size).inflate(.5).contains(screen.topLeft) ||
-        !(Offset.zero & boundary.size).inflate(.5).contains(screen.bottomRight))
+        !(Offset.zero & boundary.size).inflate(.5).contains(screen.bottomRight)) {
       throw FormatException(l10n.studyCaptureOutside);
+    }
     final ratio = _selectionRasterRatio(boundary.size);
     final full = await boundary.toImage(pixelRatio: ratio);
     try {
@@ -263,7 +265,7 @@ extension _StudySelectionTools on StudyCanvasState {
       );
       final recorder = ui.PictureRecorder();
       final canvas = Canvas(recorder);
-      if (polygon.length >= 3)
+      if (polygon.length >= 3) {
         canvas.clipPath(
           Path()..addPolygon(
             polygon
@@ -277,6 +279,7 @@ extension _StudySelectionTools on StudyCanvasState {
             true,
           ),
         );
+      }
       canvas.drawImageRect(
         full,
         Rect.fromLTWH(
@@ -361,8 +364,9 @@ extension _StudySelectionTools on StudyCanvasState {
     bool exists(StudyAnchor a) => a.kind == 'ink'
         ? a.strokeIds.every((id) => d.strokes.any((s) => s.id == id))
         : d.cards.any((c) => c.id == a.objectId);
-    if (!_edges.linkStart!.every(exists))
+    if (!_edges.linkStart!.every(exists)) {
       throw FormatException(l10n.studySelectionChanged);
+    }
     StudyCard endpoint(Rect at, List<StudyAnchor> targets) => StudyCard(
       id: studyId(),
       type: 'knowledge',
@@ -389,8 +393,9 @@ extension _StudySelectionTools on StudyCanvasState {
 
   Future<void> _rotateSelected() async {
     final d = document!;
-    if (!d.canRotateSelection(_selected.cardIds, _selected.detail.strokeIds))
+    if (!d.canRotateSelection(_selected.cardIds, _selected.detail.strokeIds)) {
       throw FormatException(l10n.studyRotateUnsupported);
+    }
     final bounds = _boundsOfSelection();
     if (bounds == null) return;
     d.rotateSelection(
@@ -415,12 +420,14 @@ extension _StudySelectionTools on StudyCanvasState {
         .toList();
     if (ink.isEmpty ||
         ink.map((s) => s.gesture).toSet().length != 1 ||
-        ink.any((s) => !d.editable(s.layer)))
+        ink.any((s) => !d.editable(s.layer))) {
       throw FormatException(l10n.studyShapeUnavailable);
+    }
     if (d.strokes
         .where((s) => s.gesture == ink.first.gesture)
-        .any((s) => !d.editable(s.layer) || !_selected.detail.strokeIds.contains(s.id)))
+        .any((s) => !d.editable(s.layer) || !_selected.detail.strokeIds.contains(s.id))) {
       throw FormatException(l10n.studyShapeUnavailable);
+    }
     final points = <Offset>[];
     for (final s in ink) {
       for (final p in s.points) {
@@ -536,8 +543,9 @@ extension _StudySelectionTools on StudyCanvasState {
       }
       if (bytes.length <= 450000) break;
     }
-    if (bytes == null || bytes.length > 450000)
+    if (bytes == null || bytes.length > 450000) {
       throw FormatException(l10n.studySelectionImageLimit);
+    }
     _checkSelectionEdit(d, edit);
     final result = await showDialog<String>(
       barrierDismissible: false,
@@ -607,11 +615,12 @@ class _InkRecognitionDialogState extends State<_InkRecognitionDialog> {
       }
       await _poll();
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         setState(() {
           error = '$e';
           busy = false;
         });
+      }
     }
   }
 
@@ -635,11 +644,12 @@ class _InkRecognitionDialogState extends State<_InkRecognitionDialog> {
         timer = Timer(const Duration(milliseconds: 700), _poll);
       }
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         setState(() {
           error = '$e';
           busy = false;
         });
+      }
     }
   }
 
@@ -647,8 +657,9 @@ class _InkRecognitionDialogState extends State<_InkRecognitionDialog> {
   void dispose() {
     stopped = true;
     timer?.cancel();
-    if (!finished && run != null)
+    if (!finished && run != null) {
       unawaited(widget.api.cancelCanvasRun(run!).catchError((_) => null));
+    }
     text.dispose();
     super.dispose();
   }
@@ -750,16 +761,19 @@ class _ShapeAnchorDialogState extends State<_ShapeAnchorDialog> {
                     var target = world(e.localPosition);
                     for (final p in anchors) {
                       if (p == old) continue;
-                      if ((p.dx - target.dx).abs() * scale < 6)
+                      if ((p.dx - target.dx).abs() * scale < 6) {
                         target = Offset(p.dx, target.dy);
-                      if ((p.dy - target.dy).abs() * scale < 6)
+                      }
+                      if ((p.dy - target.dy).abs() * scale < 6) {
                         target = Offset(target.dx, p.dy);
+                      }
                     }
                     if (!ellipse &&
                         anchors.any(
                           (p) => p != old && (p - target).distance * scale < 4,
-                        ))
+                        )) {
                       return;
+                    }
                     setState(() {
                       if (ellipse) {
                         final box = Rect.fromPoints(
@@ -770,8 +784,9 @@ class _ShapeAnchorDialogState extends State<_ShapeAnchorDialog> {
                           anchors[1 - drag!],
                           target,
                         );
-                        if (next.width < 4 / scale || next.height < 4 / scale)
+                        if (next.width < 4 / scale || next.height < 4 / scale) {
                           return;
+                        }
                         points = [
                           for (final p in points)
                             Offset(
