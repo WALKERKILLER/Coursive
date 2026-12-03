@@ -200,17 +200,9 @@ class StudyDocument extends ChangeNotifier {
     if (s.tool == 'highlighter' || s.points.length <= 65) return [s];
     return [
       for (var i = 0; i < s.points.length - 1; i += 64)
-        StudyStroke(
+        s.copyWith(
           id: '${s.id}-$i',
-          layer: s.layer,
           points: s.points.sublist(i, math.min(i + 65, s.points.length)),
-          color: s.color,
-          width: s.width,
-          tool: s.tool,
-          anchor: s.anchor,
-          page: s.page,
-          gesture: s.gesture,
-          brush: s.brush,
         ),
     ];
   }
@@ -334,17 +326,9 @@ class StudyDocument extends ChangeNotifier {
     strokes = [
       for (final s in strokes)
         if (movable.contains(s.anchor))
-          StudyStroke(
-            id: s.id,
-            layer: s.layer,
+          s.copyWith(
             points: [for (final p in s.points) InkPoint(move(p.p), p.pressure)],
-            color: s.color,
             width: s.width * math.sqrt(sx * sy),
-            tool: s.tool,
-            anchor: s.anchor,
-            page: s.page,
-            gesture: s.gesture,
-            brush: s.brush,
           )
         else
           s,
@@ -408,16 +392,7 @@ class StudyDocument extends ChangeNotifier {
     strokes = [
       for (final s in strokes)
         if (inkIds.contains(s.id) || cardIds.contains(s.anchor))
-          StudyStroke(
-            id: s.id,
-            layer: s.layer,
-            anchor: s.anchor,
-            page: s.page,
-            gesture: s.gesture,
-            tool: s.tool,
-            brush: s.brush,
-            color: s.color,
-            width: s.width,
+          s.copyWith(
             points: [for (final p in s.points) InkPoint(turn(p.p), p.pressure)],
           )
         else
@@ -449,17 +424,9 @@ class StudyDocument extends ChangeNotifier {
       }
       replacements.add((i, [
         for (final fragment in fragments)
-          StudyStroke(
+          s.copyWith(
             id: studyId(),
-            layer: s.layer,
             points: fragment,
-            color: s.color,
-            width: s.width,
-            tool: s.tool,
-            anchor: s.anchor,
-            page: s.page,
-            gesture: s.gesture,
-            brush: s.brush,
           ),
       ]));
     }
@@ -594,14 +561,7 @@ class StudyDocument extends ChangeNotifier {
         if (ids.contains(s.id) && editable(s.layer))
           (() {
             touched = true;
-            return StudyStroke(
-              id: s.id,
-              layer: s.layer,
-              anchor: s.anchor,
-              page: s.page,
-              gesture: s.gesture,
-              tool: s.tool,
-              brush: s.brush,
+            return s.copyWith(
               color: color ?? s.color,
               width: (width ?? s.width * math.sqrt(sx * sy)).clamp(.2, 80),
               points: [

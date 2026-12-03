@@ -30,6 +30,29 @@ class StudyStroke {
   final int color;
   final double width;
   final StudyBrush? brush;
+
+  StudyStroke copyWith({
+    String? id,
+    String? layer,
+    String? anchor,
+    int? page,
+    String? gesture,
+    List<InkPoint>? points,
+    double? width,
+    int? color,
+  }) => StudyStroke(
+    id: id ?? this.id,
+    layer: layer ?? this.layer,
+    anchor: anchor ?? this.anchor,
+    page: page ?? this.page,
+    gesture: gesture ?? this.gesture,
+    points: points ?? this.points,
+    width: width ?? this.width,
+    color: color ?? this.color,
+    tool: tool,
+    brush: brush,
+  );
+
   late final Rect bounds = points.fold<Rect>(
     Rect.fromCircle(center: points.first.p, radius: width),
     (r, p) => r.expandToInclude(Rect.fromCircle(center: p.p, radius: width)),

@@ -197,7 +197,10 @@ extension _StudyPointerInput on StudyCanvasState {
       _stroke.curve.reset();
       _stroke.points = [InkPoint(point, _pressure(e))];
       _stroke.clearPrefix();
+      _stroke.layer = d.activeLayer;
+      _stroke.tool = _palette.tool == StudyTool.highlighter ? 'highlighter' : 'pen';
       _stroke.anchor = card?.id ?? '';
+      _stroke.page = card?.type == 'pdf' ? card!.page : 0;
       _watchPressure(e);
       _watchShape(e);
       _stroke.live.value++;
@@ -275,7 +278,7 @@ extension _StudyPointerInput on StudyCanvasState {
       }
       _watchPressure(e);
       _watchShape(e);
-      _stroke.appendSample(d, p, _pressure(e), highlighter: _palette.tool == StudyTool.highlighter);
+      _stroke.appendSample(d, p, _pressure(e));
       return;
     }
     if (_eraser.active) {
@@ -414,24 +417,7 @@ extension _StudyPointerInput on StudyCanvasState {
       final firstNew = d.strokes.length;
       _stroke.committingPlainInk = repaintInkOnly;
       try {
-        d.addStroke(
-          StudyStroke(
-            id: studyId(),
-            layer: d.activeLayer,
-            points: List.of(_stroke.points),
-            color: _stroke.gestureColor,
-            width: _stroke.gestureWidth,
-            brush: _stroke.gestureBrush,
-            tool: _palette.tool == StudyTool.highlighter ? 'highlighter' : 'pen',
-            anchor: _stroke.anchor,
-            page:
-                d.cards
-                    .where((c) => c.id == _stroke.anchor && c.type == 'pdf')
-                    .firstOrNull
-                    ?.page ??
-                0,
-          ),
-        );
+        d.addStroke(_stroke.strokeFor(List.of(_stroke.points)));
         _commitShape(firstNew);
       } finally {
         _stroke.committingPlainInk = false;

@@ -48,6 +48,30 @@ class PDFApi extends fixture.FixtureApi {
 }
 
 void main() {
+  testWidgets('a stroke keeps the PDF page and layer where the pen landed', (t) async {
+    final original = StudyDocument()
+      ..cards.add(pdf())
+      ..layers.add(StudyLayer('other', 'Other'));
+    final key = await fixture.open(t, PDFApi(original.json()));
+    await t.tap(find.byKey(const ValueKey('study-tool-pen')));
+    await t.pumpAndSettle();
+    final doc = key.currentState!.document!, card = doc.cards.single;
+    final origin = t.getTopLeft(find.byKey(const ValueKey('study-input')));
+    final start = origin + doc.camera + card.rect.center * doc.zoom;
+    final pen = await t.startGesture(start, kind: ui.PointerDeviceKind.stylus);
+    await pen.moveBy(const Offset(35, 0));
+    card.page = 3;
+    doc.activeLayer = 'other';
+    await pen.moveBy(const Offset(70, 5));
+    await pen.up();
+    await t.pumpAndSettle();
+    final stored = StudyDocument.fromJson(doc.json()).strokes;
+    expect(stored, isNotEmpty);
+    expect(stored.every((s) => s.anchor == card.id && s.page == 2 && s.layer == 'main'), isTrue);
+    await t.pumpWidget(const SizedBox());
+    await t.pumpAndSettle();
+  });
+
   test(
     'erasing legacy PDF ink keeps pressure after rotation, save and undo',
     () {

@@ -34,6 +34,22 @@ class StudyStrokeInput {
   }
 
   String anchor = '';
+  int page = 0;
+  String layer = 'main';
+  String tool = 'pen';
+
+  StudyStroke strokeFor(List<InkPoint> samples) => StudyStroke(
+    id: studyId(),
+    layer: layer,
+    points: samples,
+    color: gestureColor,
+    width: gestureWidth,
+    brush: gestureBrush,
+    tool: tool,
+    anchor: anchor,
+    page: page,
+  );
+
   int? drawingPointer;
   bool committingPlainInk = false;
   final curve = InkCurve();
@@ -70,9 +86,8 @@ class StudyStrokeInput {
   void appendSample(
     StudyDocument d,
     Offset p,
-    double pressure, {
-    required bool highlighter,
-  }) {
+    double pressure,
+  ) {
     final previous = points.last,
         delta = (p - previous.p) * (1 - gestureBrush.smoothing * .7);
     if (delta.distance < .4 / d.zoom || points.length >= pointBudget) return;
@@ -95,24 +110,7 @@ class StudyStrokeInput {
     // Painting translucent chunks separately leaves dark bands at their joins.
     while (gestureBrush.family != 'highlighter' &&
         points.length - prefixEnd > 65) {
-      prefix.add(
-        StudyStroke(
-          id: studyId(),
-          layer: d.activeLayer,
-          points: points.sublist(prefixEnd, prefixEnd + 65),
-          color: gestureColor,
-          width: gestureWidth,
-          brush: gestureBrush,
-          tool: highlighter ? 'highlighter' : 'pen',
-          anchor: anchor,
-          page:
-              d.cards
-                  .where((c) => c.id == anchor && c.type == 'pdf')
-                  .firstOrNull
-                  ?.page ??
-              0,
-        ),
-      );
+      prefix.add(strokeFor(points.sublist(prefixEnd, prefixEnd + 65)));
       prefixEnd += 64;
       prefixRevision.value++;
     }

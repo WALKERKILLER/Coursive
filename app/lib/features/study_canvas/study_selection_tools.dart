@@ -444,16 +444,8 @@ extension _StudySelectionTools on StudyCanvasState {
     if (!mounted || changed == null) return;
     _checkSelectionEdit(d, edit);
     final original = ink.first;
-    final replacement = StudyStroke(
+    final replacement = original.copyWith(
       id: original.gesture,
-      layer: original.layer,
-      gesture: original.gesture,
-      anchor: original.anchor,
-      page: original.page,
-      tool: original.tool,
-      brush: original.brush,
-      width: original.width,
-      color: original.color,
       points: [
         for (final p in changed) InkPoint(p, original.points.first.pressure),
       ],

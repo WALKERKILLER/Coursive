@@ -62,18 +62,7 @@ extension _StudyShapeInteraction on StudyCanvasState {
     d.strokes.removeRange(firstNew, d.strokes.length);
     d.strokes.addAll(
       StudyDocument.chunks(
-        StudyStroke(
-          id: original.gesture,
-          gesture: original.gesture,
-          layer: original.layer,
-          points: _stroke.shapePreview!,
-          color: original.color,
-          width: original.width,
-          brush: original.brush,
-          tool: original.tool,
-          anchor: original.anchor,
-          page: original.page,
-        ),
+        original.copyWith(id: original.gesture, points: _stroke.shapePreview!),
       ),
     );
     d.changed();

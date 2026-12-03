@@ -241,16 +241,8 @@ class StudyTransformSession {
     for (final (slot, old) in originalInk) {
       final index = _liveSlot(slot, old.id);
       if (index < 0) continue;
-      document.strokes[index] = StudyStroke(
-        id: old.id,
-        layer: old.layer,
-        gesture: old.gesture,
-        anchor: old.anchor,
-        page: old.page,
-        color: old.color,
+      document.strokes[index] = old.copyWith(
         width: old.width * _scale,
-        tool: old.tool,
-        brush: old.brush,
         points: [
           for (final p in old.points) InkPoint(project(p.p), p.pressure),
         ],

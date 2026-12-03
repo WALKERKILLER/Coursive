@@ -28,12 +28,9 @@ StudyStroke _reanchor(
   Rect to,
 ) {
   final sx = to.width / from.width, sy = to.height / from.height;
-  return StudyStroke(
-    id: s.id,
-    layer: s.layer,
+  return s.copyWith(
     anchor: anchor,
     page: page,
-    gesture: s.gesture,
     points: [
       for (final p in s.points)
         InkPoint(
@@ -44,10 +41,7 @@ StudyStroke _reanchor(
           p.pressure,
         ),
     ],
-    color: s.color,
     width: s.width * math.sqrt(sx * sy),
-    tool: s.tool,
-    brush: s.brush,
   );
 }
 
@@ -103,16 +97,8 @@ extension StudyPDFColumn on StudyDocument {
       touched = true;
       for (final f in fragments) {
         next.add(
-          StudyStroke(
+          s.copyWith(
             id: studyId(),
-            layer: s.layer,
-            anchor: s.anchor,
-            page: s.page,
-            color: s.color,
-            width: s.width,
-            gesture: s.gesture,
-            brush: s.brush,
-            tool: s.tool,
             points: f,
           ),
         );

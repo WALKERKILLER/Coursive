@@ -83,22 +83,7 @@ extension _StudyInteraction on StudyCanvasState {
       if (_eraser.pressureKeep > 1) {
         d.strokes.addAll(
           StudyDocument.chunks(
-            StudyStroke(
-              id: studyId(),
-              layer: d.activeLayer,
-              points: _stroke.points.take(_eraser.pressureKeep).toList(),
-              color: _stroke.gestureColor,
-              width: _stroke.gestureWidth,
-              brush: _stroke.gestureBrush,
-              tool: _palette.tool == StudyTool.highlighter ? 'highlighter' : 'pen',
-              anchor: _stroke.anchor,
-              page:
-                  d.cards
-                      .where((c) => c.id == _stroke.anchor && c.type == 'pdf')
-                      .firstOrNull
-                      ?.page ??
-                  0,
-            ),
+            _stroke.strokeFor(_stroke.points.take(_eraser.pressureKeep).toList()),
           ),
         );
         d.changed();
@@ -275,17 +260,12 @@ extension _StudyInteraction on StudyCanvasState {
       _selected.cardIds.add(copy.id);
     }
     for (final s in ink) {
-      final copy = StudyStroke(
+      final copy = s.copyWith(
         id: studyId(),
         layer: d.activeLayer,
         gesture: gestureIds[s.gesture],
         anchor: cardIds[s.anchor] ?? s.anchor,
-        page: s.page,
         points: [for (final p in s.points) InkPoint(p.p + delta, p.pressure)],
-        color: s.color,
-        width: s.width,
-        tool: s.tool,
-        brush: s.brush,
       );
       d.strokes.add(copy);
       if (!direct || !_selected.cardIds.contains(copy.anchor)) {
@@ -338,7 +318,7 @@ extension _StudyInteraction on StudyCanvasState {
       for (var i = 0; i < d.strokes.length; i++) {
         final stroke = d.strokes[i];
         if (frames.contains(stroke.anchor)) {
-          d.strokes[i] = StudyStroke.fromJson({...stroke.json(), 'anchor':'', 'page':0});
+          d.strokes[i] = stroke.copyWith(anchor: '', page: 0);
           ink.remove(stroke.id);
         }
       }
