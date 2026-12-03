@@ -361,27 +361,61 @@ func TestAttachMaterialMountsPackAndKeepsExistingCards(t *testing.T) {
 	}
 }
 
-func TestListCanvasesToleratesSplitNotebookAndLegacyDraft(t *testing.T) {
+func TestSplitNotebookIsIsolatedFromActiveCanvases(t *testing.T) {
 	l, _ := reviewFixture(t)
 	ctx := context.Background()
-	n, err := l.CreateNotebook(ctx, "NLP", "")
+	good, _ := memoryCanvas(t, l, "Active", nil)
+	n, err := l.CreateNotebook(ctx, "未命名画布", "")
 	if err != nil {
 		t.Fatal(err)
 	}
+	id := "nb:" + n.ID
 	dir := filepath.Join(l.Root, "notebooks", n.ID)
-	if err = os.Remove(filepath.Join(dir, "study-canvas.json")); err != nil {
+	main := filepath.Join(dir, "study-canvas.json")
+	doc, err := os.ReadFile(main)
+	if err != nil {
 		t.Fatal(err)
 	}
-	draftDir := filepath.Join(dir, "study-drafts")
-	if err = os.MkdirAll(draftDir, 0700); err != nil {
+	if err = os.Remove(main); err != nil {
 		t.Fatal(err)
 	}
-	legacy := []byte(`{"schemaVersion":1,"origin":"external","id":"e2acb28f2eceaa17735c9d5465189be2","title":"Legacy","operations":[]}`)
-	if err = os.WriteFile(filepath.Join(draftDir, "e2acb28f2eceaa17735c9d5465189be2.json"), legacy, 0600); err != nil {
+	blank, err := l.CanvasDocument(ctx, id, nil)
+	if err != nil || len(blank.Layers) != 1 || len(blank.Objects) != 0 || blank.Camera.Z != 1 {
+		t.Fatalf("new, empty notebook: %+v, %v", blank, err)
+	}
+	parts := filepath.Join(dir, "study-parts")
+	if err := os.Mkdir(parts, 0700); err != nil {
 		t.Fatal(err)
 	}
-	list, err := l.ListCanvases(ctx, "", "", 0)
-	if err != nil || len(list) != 1 || list[0].Title != "NLP" {
-		t.Fatalf("got %+v, err %v", list, err)
+	original := filepath.Join(parts, "original")
+	if err := os.WriteFile(original, []byte("legacy contents"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, next := range []*StudyDocument{nil, &blank} {
+		if _, err := l.CanvasDocument(ctx, id, next); !errors.Is(err, ErrStudyInvalid) {
+			t.Fatalf("split document opened or saved: %v", err)
+		}
+	}
+	list, err := l.ListCanvases(ctx, "", "", 100)
+	if err != nil || len(list) != 1 || list[0].ID != good {
+		t.Fatalf("catalog: %+v, %v", list, err)
+	}
+	if err := l.DiscardEmptyCanvas(ctx, id); err == nil {
+		t.Fatal("discarded split notebook")
+	}
+	if _, err := os.Stat(main); !os.IsNotExist(err) {
+		t.Fatalf("a blank document was published: %v", err)
+	}
+	if err := os.WriteFile(main, doc, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := l.CanvasDocument(ctx, id, nil); err != nil {
+		t.Fatalf("canonical document beside retired data: %v", err)
+	}
+	if err := l.DeleteCanvas(ctx, id); !errors.Is(err, ErrStudyConflict) {
+		t.Fatalf("delete with archived files: %v", err)
+	}
+	if raw, err := os.ReadFile(original); err != nil || string(raw) != "legacy contents" {
+		t.Fatal("original file changed", err)
 	}
 }

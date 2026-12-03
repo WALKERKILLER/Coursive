@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -58,6 +59,28 @@ func readDraft(h CanvasHandle, id string) (CanvasDraft, error) {
 		return d, err
 	}
 	return decodeStoredDraft(raw, id, h.CanonicalID)
+}
+
+func decodeStoredDraft(raw []byte, id, canvas string) (CanvasDraft, error) {
+	var d CanvasDraft
+	if len(raw) > 128<<10 {
+		return d, ErrStudyLimit
+	}
+	if !notebookID.MatchString(id) || json.Unmarshal(raw, &d) != nil {
+		return d, ErrStudyInvalid
+	}
+	if d.ID != id || d.CanvasID != canvas || d.SchemaVersion != 1 {
+		return d, ErrStudyInvalid
+	}
+	if err := validateDraft(d); err != nil {
+		return d, err
+	}
+	for _, op := range d.Operations {
+		if !slices.Contains([]string{"pending", "accepted", "rejected"}, op.Status) || op.Kind == "fork_card" && op.Card == nil {
+			return d, ErrStudyInvalid
+		}
+	}
+	return d, nil
 }
 
 func writeDraft(h CanvasHandle, d CanvasDraft) error {
@@ -130,8 +153,10 @@ func (l *Library) ListDrafts(ctx context.Context, canvas string) ([]CanvasDraft,
 	return pendingDrafts(h)
 }
 
+var draftBaseHash = regexp.MustCompile("^[0-9a-f]{64}$")
+
 func validateDraft(d CanvasDraft) error {
-	if d.BaseHash != "" && !partHash(d.BaseHash) {
+	if d.BaseHash != "" && !draftBaseHash.MatchString(d.BaseHash) {
 		return ErrStudyInvalid
 	}
 	if !slices.Contains([]string{"builtin", "external_mcp", "plugin", "scheduled"}, d.Author.Kind) || !validStudyID(d.Author.ID) || strings.TrimSpace(d.Author.Label) == "" || len(d.Author.Label) > 120 || strings.TrimSpace(d.Title) == "" || len(d.Title) > 500 || len(d.Operations) < 1 || len(d.Operations) > 64 {

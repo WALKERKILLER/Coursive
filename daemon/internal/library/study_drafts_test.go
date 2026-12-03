@@ -238,3 +238,68 @@ func TestRecoverAcceptedDraftAfterDocumentRename(t *testing.T) {
 		t.Fatal(got.Strokes, err)
 	}
 }
+
+func TestUnscopedAndForeignStoredDraftsCannotBeApplied(t *testing.T) {
+	l, _ := reviewFixture(t)
+	ctx := context.Background()
+	canvas, doc := memoryCanvas(t, l, "Inbox", nil)
+	foreign, _ := memoryCanvas(t, l, "Other", nil)
+	current, err := l.CreateDraft(ctx, canvas, CanvasDraft{
+		BaseRevision: doc.Revision, Title: "Review", Author: DraftAuthor{Kind: "external_mcp", ID: "external", Label: "External"},
+		Operations: []DraftOperation{{ID: "add", Kind: "add", Card: &StudyObject{ID: "extra", Type: "markdown", Layer: "main", W: 300, H: 200}}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, owner := range []string{"", foreign, "legacy"} {
+		d := current
+		d.ID, d.CanvasID = studyID(), owner
+		raw, err := json.Marshal(d)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if owner == "legacy" {
+			raw, err = json.Marshal(map[string]any{"schemaVersion": 1, "origin": "external", "id": d.ID, "base": doc.BaseHash,
+				"title": "Archive", "operations": []map[string]any{{"op": "add", "id": "extra", "x": 1, "y": 2, "layer": "main", "title": "Add", "text": "Pending"}}})
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+		path := filepath.Join(l.Root, "notebooks", canvas[3:], "study-drafts", d.ID+".json")
+		if err := os.WriteFile(path, raw, 0600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := l.ApplyDraft(ctx, canvas, d.ID, nil); !errors.Is(err, ErrStudyInvalid) {
+			t.Fatalf("applied draft with owner %q: %v", owner, err)
+		}
+		if got, err := os.ReadFile(path); err != nil || !bytes.Equal(got, raw) {
+			t.Fatal("modified unsupported draft", err)
+		}
+	}
+	list, err := l.ListDrafts(ctx, canvas)
+	if err != nil || len(list) != 1 || list[0].ID != current.ID {
+		t.Fatal(list, err)
+	}
+	got, err := l.CanvasDocument(ctx, canvas, nil)
+	if err != nil || got.BaseHash != doc.BaseHash {
+		t.Fatal("unsupported draft changed canvas", err)
+	}
+}
+
+func TestDamagedNotebookMetadataLeavesHealthyRecordsAvailable(t *testing.T) {
+	l, _ := reviewFixture(t)
+	ctx := context.Background()
+	good, _ := memoryCanvas(t, l, "Healthy", nil)
+	bad, _ := memoryCanvas(t, l, "Damaged", nil)
+	path := filepath.Join(l.Root, "notebooks", bad[3:], "notebook.json")
+	if err := os.WriteFile(path, []byte("{"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	list, err := l.ListCanvases(ctx, "", "", 50)
+	if err != nil || len(list) != 1 || list[0].ID != good {
+		t.Fatal(list, err)
+	}
+	if _, err = l.CanvasDocument(ctx, bad, nil); err == nil {
+		t.Fatal("corrupt metadata opened")
+	}
+}

@@ -454,6 +454,11 @@ func removeNotebookKeepingMaterials(h CanvasHandle) error {
 		return err
 	}
 	defer dir.Close()
+	if _, err := dir.Lstat("study-parts"); err == nil {
+		return ErrStudyConflict
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
 	if info, err := dir.Lstat("materials"); err == nil {
 		if !info.IsDir() {
 			return ErrStudyConflict
@@ -469,7 +474,7 @@ func removeNotebookKeepingMaterials(h CanvasHandle) error {
 		return err
 	}
 	for _, entry := range entries {
-		if entry.Name() != "materials" {
+		if entry.Name() != "materials" && entry.Name() != "study-parts" {
 			if err := dir.RemoveAll(entry.Name()); err != nil {
 				return err
 			}

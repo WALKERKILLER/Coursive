@@ -1,7 +1,7 @@
 # Read content-addressed notebook history at the document boundary
 
 ## Status
-Accepted
+Superseded by [0052](0052-canonical-canvas-format.md)
 
 Class: architecture
 
@@ -24,4 +24,4 @@ On-demand replay preserves read-only discovery and has a bounded cost until the 
 
 ## Links
 - [Independent canvas documents](0038-independent-canvas-documents.md)
-- [Recovery and round-trip tests](../../daemon/internal/library/study_parts_test.go)
+- [Isolation of archived notebooks](../../daemon/internal/library/canvas_unified_test.go)

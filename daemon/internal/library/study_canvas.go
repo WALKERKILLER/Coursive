@@ -288,11 +288,12 @@ func (h CanvasHandle) document() (StudyDocument, error) {
 	st, e := root.Lstat(rel)
 	if os.IsNotExist(e) {
 		if h.Kind == "notebook" {
-			doc, err := readSplitNotebook(root, h.Dir)
-			if err == nil {
-				err = doc.checkFormat()
+			if _, err := root.Lstat(h.Dir + "/study-parts"); err == nil {
+				return StudyDocument{}, fmt.Errorf("%w：不支持的分片画布", ErrStudyInvalid)
+			} else if !errors.Is(err, os.ErrNotExist) {
+				return StudyDocument{}, err
 			}
-			return doc, err
+			return emptyNotebook(), nil
 		}
 		return emptyStudy(h.LectureID), nil
 	}
@@ -565,9 +566,6 @@ func (l *Library) saveStudy(ctx context.Context, h CanvasHandle, d StudyDocument
 	}
 	if old.Version < d.Version && old.Revision > 0 {
 		previous, err := r.ReadFile(dir + "/study-canvas.json")
-		if errors.Is(err, os.ErrNotExist) && h.Kind == "notebook" {
-			previous, err = storedStudyBytes(old)
-		}
 		if err != nil {
 			return d, err
 		}

@@ -24,6 +24,13 @@ type Notebook struct {
 	CourseID      string   `json:"course_id"`
 }
 
+func emptyNotebook() StudyDocument {
+	d := emptyStudy("")
+	d.Camera.Z = 1
+	d.Objects = []StudyObject{}
+	return d
+}
+
 var notebookID = regexp.MustCompile("^[0-9a-f]{32}$")
 
 func readNotebook(root *os.Root, id string) (Notebook, error) {

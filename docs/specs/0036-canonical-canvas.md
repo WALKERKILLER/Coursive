@@ -16,13 +16,15 @@ Canvas documents use markdown, PDF document, video, image, group, file and aside
 
 A Markdown card with a `note_id` reads its body from that note within the canvas’s course scope. Saving an edit checks the same note ID and the last-read body. The board stores the reference only. Forks and offline bundles snapshot the authorized body.
 
-All canvas operations address the canvas ID. The library skips an unrecognized document or returns an explicit unavailable state for that document. Discovery and failed opens preserve the original bytes. A fresh document must be distinguishable from an old one before writing. Other canvases, ordinary course files and lesson metadata remain accessible when an old canvas is present. Historical parts are never replayed.
+All canvas operations address the canvas ID. The library skips an unrecognized document or returns an explicit unavailable state for that document. Discovery and failed opens preserve the original bytes. A fresh document must be distinguishable from an old one before writing. Other canvases, ordinary course files and lesson metadata remain accessible when an old canvas is present. A notebook containing only split history is excluded from discovery. A materialized document beside that history remains readable. Notebook deletion preserves the archived directory.
 
 A PDF import retains its original file and renders the first page. An extracted page uses the same `pdf` card type with `page_only` and a one-based page number. A column arranges cards on one board. Fixed pages keep their page number when detached or forked, including when resolving quoted text.
 
 Practice takes place in Markdown or assistant chat. Existing quiz records remain available to plugins and the activity report.
 
 Opening chat history reads the sidebar conversation file on demand. Placing an aside creates a geometric card with a conversation ID. Pinning an answer creates a Markdown card with its sources. A fork of an aside snapshots the discussion as Markdown.
+
+Stored drafts must identify their owning canvas and match their filename. Unsupported drafts remain on disk and cannot be accepted.
 
 ## Plan
 
@@ -34,4 +36,4 @@ Use temporary libraries with current and retired documents beside original cours
 
 ## Evidence
 
-Pending implementation.
+The [notebook isolation test](../../daemon/internal/library/canvas_unified_test.go) checks that discovery skips a split-only notebook, a neighboring canvas opens, and archived files survive a deletion request. The [draft tests](../../daemon/internal/library/study_drafts_test.go) exercise current, unscoped and foreign draft files. The [authenticated fixture](../../daemon/internal/server/canvas_library_fixture_test.go) reads and saves a materialized board with pressure-sensitive ink, a course recording and a referenced note.

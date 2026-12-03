@@ -22,7 +22,7 @@ import (
 	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
 
-func TestArchivedNotebookThroughAuthenticatedCanvasAPI(t *testing.T) {
+func TestNotebookThroughAuthenticatedCanvasAPI(t *testing.T) {
 	const catalog = "/api/canvases"
 	const id = "nb:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 	const dir = "notebooks/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
@@ -55,16 +55,9 @@ func TestArchivedNotebookThroughAuthenticatedCanvasAPI(t *testing.T) {
 		return b
 	}
 	hash := func(b []byte) string { return fmt.Sprintf("%x", sha256.Sum256(b)) }
-	part := func(name string, raw []byte) string {
-		digest := hash(raw)
-		put(dir+"/study-parts/"+name+"/"+digest+".json", raw)
-		return digest
-	}
 	var seed struct {
-		Notebook, Board, Ink json.RawMessage
-		Cards                []json.RawMessage
-		Note                 store.Note
-		Draft                map[string]any
+		Notebook, Document, Draft json.RawMessage
+		Note                      store.Note
 	}
 	check(json.Unmarshal(fixture("library.json"), &seed))
 	st, err := store.Open(filepath.Join(root, "library.db"))
@@ -83,22 +76,9 @@ func TestArchivedNotebookThroughAuthenticatedCanvasAPI(t *testing.T) {
 	put(original, video)
 	put(dir+"/study-assets/cover.png", poster)
 	put(dir+"/notebook.json", seed.Notebook)
-	parts := map[string]string{"board/state": part("board/state", seed.Board)}
-	var order []string
-	for _, raw := range seed.Cards {
-		var card struct{ Value library.StudyObject }
-		check(json.Unmarshal(raw, &card))
-		key := "cards/" + hash([]byte(card.Value.ID))
-		parts[key] = part(key, raw)
-		order = append(order, card.Value.ID)
-	}
-	key := "ink/" + hash([]byte("group"))
-	parts[key] = part(key, seed.Ink)
-	parts["orders/cards"] = part("orders/cards", encode(order))
-	parts["orders/ink"] = part("orders/ink", []byte(`{"schemaVersion":1,"ids":["hand"]}`))
-	head := part("changes", encode(map[string]any{"schemaVersion": 1, "parents": []string{}, "parts": parts}))
-	seed.Draft["base"] = head
-	put(dir+"/study-drafts/"+draftID+".json", encode(seed.Draft))
+	head := hash(seed.Document)
+	put(dir+"/study-canvas.json", seed.Document)
+	put(dir+"/study-drafts/"+draftID+".json", seed.Draft)
 	h := (&Server{Token: "fixture", Lib: lib, St: st, Bus: events.New(), Agent: &agent.Supervisor{}}).Handler()
 	request := func(method, path string, body any, headers http.Header, want int) *httptest.ResponseRecorder {
 		t.Helper()
@@ -150,14 +130,14 @@ func TestArchivedNotebookThroughAuthenticatedCanvasAPI(t *testing.T) {
 		}
 	}
 	path := filepath.Join(root, dir, "study-canvas.json")
-	if _, err := os.Stat(path); !os.IsNotExist(err) {
-		t.Fatal("opening split data created a document", err)
+	if !bytes.Equal(read(path), seed.Document) {
+		t.Fatal("opening the notebook modified its document")
 	}
 	doc.Objects[1].Title = "Reviewed clip"
 	request("PUT", base+"/document", doc, nil, 200)
 	request("PUT", base+"/document", doc, nil, 409)
 	var saved library.StudyDocument
-	get("/api/notebooks/"+id[3:]+"/canvas", &saved)
+	get(base+"/document", &saved)
 	if saved.Revision != 9 || !reflect.DeepEqual(saved.Strokes, doc.Strokes) || !reflect.DeepEqual(saved.Objects, doc.Objects) {
 		t.Fatal(saved)
 	}
