@@ -238,7 +238,9 @@ func TestOfflinePendingForkHasSelfContainedCardAndMemory(t *testing.T) {
 	ctx := context.Background()
 	source, doc := memoryCanvas(t, l, "source", nil)
 	target, dst := memoryCanvas(t, l, "target", nil)
-	doc.Strokes = []StudyStroke{{ID: "writing", Layer: "main", Anchor: "a", Tool: "pen", Width: 2, Points: [][3]float64{{4, 3, .75}}}}
+	doc.Objects[0].DocumentID = "source-material"
+	doc.Objects[0].Rotation = .25
+	doc.Strokes = []StudyStroke{{ID: "writing", Layer: "main", Anchor: "a", Tool: "pen", Width: 2, Points: [][3]float64{{4, 3, .75}, {9, 6, .43}}}}
 	if _, err := l.CanvasDocument(ctx, source, &doc); err != nil {
 		t.Fatal(err)
 	}
@@ -253,11 +255,57 @@ func TestOfflinePendingForkHasSelfContainedCardAndMemory(t *testing.T) {
 	if err = l.ExportCanvasBundle(ctx, target, false, &buf); err != nil {
 		t.Fatal(err)
 	}
+	live, err := l.ApplyDraft(ctx, target, draft.ID, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	placed, err := l.CanvasDocument(ctx, target, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	liveCard := placed.Objects[len(placed.Objects)-1]
+	if liveCard.DocumentID != liveCard.ID || liveCard.CommitID != live.Commit.ID {
+		t.Fatalf("reviewed fork did not receive its placed document ID: %+v", liveCard)
+	}
 	other, _ := reviewFixture(t)
 	imported, err := other.ImportCanvasBundle(ctx, bytes.NewReader(buf.Bytes()), int64(buf.Len()))
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Run("retired snapshot leaves the draft pending", func(t *testing.T) {
+		h, err := other.resolveCanvas(ctx, imported.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer h.Root.Close()
+		pending, err := readDraft(h, draft.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		rel := pending.Operations[0].ForkSnapshot
+		raw, err := h.Root.ReadFile(rel)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var snap forkSnapshot
+		if err = json.Unmarshal(raw, &snap); err != nil {
+			t.Fatal(err)
+		}
+		snap.Version--
+		retired, err := json.Marshal(snap)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = writeStudyBytes(h.Root, rel, retired); err != nil {
+			t.Fatal(err)
+		}
+		if _, err = other.ApplyDraft(ctx, imported.ID, draft.ID, nil); !errors.Is(err, ErrStudyInvalid) {
+			t.Fatalf("applying a retired snapshot: %v", err)
+		}
+		if err = writeStudyBytes(h.Root, rel, raw); err != nil {
+			t.Fatal(err)
+		}
+	})
 	applied, err := other.ApplyDraft(ctx, imported.ID, draft.ID, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -267,7 +315,11 @@ func TestOfflinePendingForkHasSelfContainedCardAndMemory(t *testing.T) {
 		t.Fatal(err)
 	}
 	card := got.Objects[len(got.Objects)-1]
-	if card.Origin == nil || card.Origin.CanvasID != source || card.CommitID != applied.Commit.ID || got.Strokes[0].Points[0] != [3]float64{104, 203, .75} {
+	if card.Origin == nil || card.Origin.CanvasID != source || card.CommitID != applied.Commit.ID ||
+		card.ID != liveCard.ID || card.DocumentID != card.ID || card.Rotation != .25 || liveCard.Rotation != card.Rotation ||
+		got.Strokes[0].Anchor != card.ID || placed.Strokes[0].Anchor != liveCard.ID ||
+		!reflect.DeepEqual(got.Strokes[0].Points, placed.Strokes[0].Points) ||
+		!reflect.DeepEqual(got.Strokes[0].Points, [][3]float64{{104, 203, .75}, {109, 206, .43}}) {
 		t.Fatal(card, got.Strokes)
 	}
 	mem, err := other.CanvasMemory(ctx, imported.ID, nil, "", nil)
