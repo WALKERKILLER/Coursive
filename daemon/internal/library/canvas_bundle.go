@@ -116,6 +116,36 @@ func walkBundleFiles(h CanvasHandle, rel string, visit func(string, fs.DirEntry)
 	})
 }
 
+// A board and a pending fork both carry a local recording, a checked course
+// original, or a readable placeholder. Return any course file to package.
+func (l *Library) bundleRecording(ctx context.Context, h CanvasHandle, c *StudyObject, withMedia bool) (string, error) {
+	if c.Type != "video" {
+		return "", nil
+	}
+	if withMedia {
+		switch {
+		case c.Path != "":
+			return "", nil
+		case c.courseStream():
+			f, rel, err := l.openIndexedRecording(ctx, h, c.SourceLectureID)
+			if err == nil {
+				return rel, f.Close()
+			}
+			if !errors.Is(err, os.ErrNotExist) {
+				return "", err
+			}
+		case c.OriginalPath != "":
+			return c.OriginalPath, l.validateCanvasProvenance(ctx, h, StudyDocument{Objects: []StudyObject{*c}})
+		}
+	}
+	c.Type, c.Generation = "markdown", "offline-video"
+	c.Path, c.Source = "", ""
+	if c.Text == "" {
+		c.Text = c.Title
+	}
+	return "", nil
+}
+
 func (l *Library) snapshotBundle(ctx context.Context, h CanvasHandle, withMedia bool) (bundleSnapshot, error) {
 	l.studyMu.Lock()
 	defer l.studyMu.Unlock()
@@ -138,48 +168,13 @@ func (l *Library) snapshotBundle(ctx context.Context, h CanvasHandle, withMedia 
 		if err := l.snapshotCardNote(ctx, h, c); err != nil {
 			return out, err
 		}
-		if c.courseStream() && withMedia {
-			if err := l.canvasSourceCheck(ctx, h)("", c.SourceLectureID); err != nil {
-				return out, err
-			}
-			assets, e := l.Store.Assets(ctx, c.SourceLectureID)
-			if e != nil {
-				return out, e
-			}
-			for _, a := range assets {
-				if a.Kind != "video" {
-					continue
-				}
-				f, e := l.CanvasSource(ctx, "lec:"+c.SourceLectureID, a.Path)
-				if os.IsNotExist(e) {
-					continue
-				}
-				if e != nil {
-					return out, e
-				}
-				f.Close()
-				member := "assets/media/" + studyHash(a.Path)[:16] + path.Ext(a.Path)
-				out.files[member] = a.Path
-				c.Path = member
-				break
-			}
+		file, err := l.bundleRecording(ctx, h, c, withMedia)
+		if err != nil {
+			return out, err
 		}
-		if c.Type == "video" && withMedia && c.Path == "" && c.OriginalPath != "" {
-			if err := l.validateCanvasProvenance(ctx, h, StudyDocument{Objects: []StudyObject{*c}}); err != nil {
-				return out, err
-			}
-			member := "assets/media/" + studyHash(c.OriginalPath)[:16] + path.Ext(c.OriginalPath)
-			out.files[member] = c.OriginalPath
-			c.Path = member
-		}
-		if c.Type == "video" && (!withMedia || c.Path == "") {
-			c.Type = "markdown"
-			c.Generation = "offline-video"
-			c.Path = ""
-			c.Source = ""
-			if c.Text == "" {
-				c.Text = c.Title
-			}
+		if file != "" {
+			c.Path = "assets/media/" + studyHash(file)[:16] + path.Ext(file)
+			out.files[c.Path] = file
 		}
 		c.OriginalPath = ""
 		c.SourceLectureID = ""

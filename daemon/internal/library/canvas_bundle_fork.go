@@ -52,14 +52,12 @@ func (l *Library) captureBundleFork(ctx context.Context, out *bundleSnapshot, op
 		}
 	}
 	folder := "assets/fork-snapshots/" + studyID()
-	if c.Type == "video" && (!withMedia || c.Path == "" && c.OriginalPath == "") {
-		c.Type = "markdown"
-		c.Generation = "offline-video"
-		c.Path = ""
-		c.Source = ""
-		if c.Text == "" {
-			c.Text = c.Title
-		}
+	original, err := l.bundleRecording(ctx, h, &c, withMedia)
+	if err != nil {
+		return err
+	}
+	if original != "" {
+		c.Path = original
 	}
 	if c.Type == "aside" {
 		var conv StudyConversation
@@ -75,18 +73,12 @@ func (l *Library) captureBundleFork(ctx context.Context, out *bundleSnapshot, op
 		c.Type = "markdown"
 		c.ConversationID = ""
 	}
-	if c.Type == "video" && c.Path == "" {
-		if err := l.validateCanvasProvenance(ctx, h, StudyDocument{Objects: []StudyObject{c}}); err != nil {
-			return err
-		}
-		c.Path = c.OriginalPath
-	}
 	for _, field := range []*string{&c.Path, &c.Source} {
 		rel := *field
 		if rel == "" {
 			continue
 		}
-		if !strings.HasPrefix(rel, h.Dir+"/study-assets/") && !(rel == c.OriginalPath && c.Type == "video") {
+		if !strings.HasPrefix(rel, h.Dir+"/study-assets/") && rel != original {
 			return ErrStudyInvalid
 		}
 		target := folder + "/" + studyHash(rel)[:16] + path.Ext(rel)

@@ -6,13 +6,16 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"os"
+	"path"
 	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
 
 	"github.com/walkerkiller/coursive/daemon/internal/portable"
+	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
 
 func TestCanvasBundleOpensOfflineWithInkMemoryAssetAndDraft(t *testing.T) {
@@ -85,6 +88,98 @@ func TestCanvasBundleOpensOfflineWithInkMemoryAssetAndDraft(t *testing.T) {
 			t.Fatal(accepted, err)
 		}
 	}
+}
+
+func TestExportCourseRecordingIncludesIndexedVideoOnBoardAndInPendingFork(t *testing.T) {
+	l, _ := reviewFixture(t)
+	ctx := t.Context()
+	lec, err := l.Store.Lecture(ctx, "one")
+	if err != nil {
+		t.Fatal(err)
+	}
+	missing := path.Join(lec.Dir, "a-missing.mp4")
+	original := path.Join(lec.Dir, "b-recording.mp4")
+	for _, file := range []string{missing, original} {
+		if err := l.Store.PutAsset(ctx, store.Asset{LectureID: "one", Kind: "video", Path: file}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const content = "recorded lecture fixture"
+	if err := os.WriteFile(l.Abs(original), []byte(content), 0600); err != nil {
+		t.Fatal(err)
+	}
+	target, dst := memoryCanvas(t, l, "target", nil)
+	req := ForkRequest{SourceCanvasID: "lec:one", SourceCardID: "lecture", X: 40, Y: 50}
+	draft, err := l.CreateDraft(ctx, target, CanvasDraft{
+		Title: "Review recording", BaseRevision: dst.Revision, Author: DraftAuthor{ID: "p", Kind: "plugin", Label: "P"},
+		Operations: []DraftOperation{{ID: "fork", Kind: "fork_card", Fork: &req}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		name, canvas string
+		includeMedia bool
+	}{
+		{"forkWithMedia", target, true},
+		{"boardWithMedia", "lec:one", true},
+		{"forkWithoutMedia", target, false},
+		{"boardWithoutMedia", "lec:one", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var buf bytes.Buffer
+			if err := l.ExportCanvasBundle(ctx, tc.canvas, tc.includeMedia, &buf); err != nil {
+				t.Fatal(err)
+			}
+			receiver, _ := reviewFixture(t)
+			canvas, err := receiver.ImportCanvasBundle(ctx, bytes.NewReader(buf.Bytes()), int64(buf.Len()))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if tc.canvas == target {
+				if _, err := receiver.ApplyDraft(ctx, canvas.ID, draft.ID, nil); err != nil {
+					t.Fatal(err)
+				}
+			}
+			doc, err := receiver.CanvasDocument(ctx, canvas.ID, nil)
+			if err != nil || len(doc.Objects) == 0 {
+				t.Fatalf("imported document: %v", err)
+			}
+			card := doc.Objects[len(doc.Objects)-1]
+			if !tc.includeMedia {
+				if card.Type != "markdown" || card.Generation != "offline-video" || bufContainsRecording(t, buf.Bytes()) {
+					t.Fatalf("media omitted: %+v", card)
+				}
+				return
+			}
+			if card.Type != "video" || card.SourceLectureID != "" || card.OriginalPath != "" {
+				t.Fatalf("not a self-contained recording: %+v", card)
+			}
+			f, err := receiver.CanvasVideoSource(ctx, canvas.ID, card.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer f.Close()
+			got, err := io.ReadAll(f)
+			if err != nil || string(got) != content {
+				t.Fatalf("recording bytes: %q, %v", got, err)
+			}
+		})
+	}
+}
+
+func bufContainsRecording(t *testing.T, data []byte) bool {
+	t.Helper()
+	z, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, file := range z.File {
+		if strings.HasSuffix(file.Name, ".mp4") {
+			return true
+		}
+	}
+	return false
 }
 
 func TestRetiredBundleLeavesNotebookDirectoryUnchanged(t *testing.T) {

@@ -99,6 +99,33 @@ func (l *Library) openOriginalVideo(ctx context.Context, h CanvasHandle, card St
 	return h.Root.Open(card.OriginalPath)
 }
 
+// Find a downloaded recording in the mounted lecture. A download removed on
+// this device can still have an index entry ahead of a usable second angle.
+func (l *Library) openIndexedRecording(ctx context.Context, h CanvasHandle, lecture string) (*os.File, string, error) {
+	if err := l.canvasSourceCheck(ctx, h)("", lecture); err != nil {
+		return nil, "", err
+	}
+	root, dir, err := l.canvasRoot(ctx, "lec:"+lecture)
+	if err != nil {
+		return nil, "", err
+	}
+	defer root.Close()
+	assets, err := l.Store.Assets(ctx, lecture)
+	if err != nil {
+		return nil, "", err
+	}
+	for _, a := range assets {
+		if a.Kind != "video" {
+			continue
+		}
+		f, err := openStudySource(root, dir, a.Path)
+		if !errors.Is(err, os.ErrNotExist) {
+			return f, a.Path, err
+		}
+	}
+	return nil, "", os.ErrNotExist
+}
+
 // Only a saved, explicit video object (or its lecture's indexed local video) may be processed.
 func (l *Library) CanvasVideoSource(ctx context.Context, canvas, object string) (*os.File, error) {
 	d, e := l.CanvasDocument(ctx, canvas, nil)
@@ -121,17 +148,9 @@ func (l *Library) CanvasVideoSource(ctx context.Context, canvas, object string) 
 		}
 		defer h.Root.Close()
 		if o.courseStream() {
-			if err := l.canvasSourceCheck(ctx, h)("", o.SourceLectureID); err != nil {
-				return nil, err
-			}
-			assets, err := l.Store.Assets(ctx, o.SourceLectureID)
-			if err != nil {
-				return nil, err
-			}
-			for _, asset := range assets {
-				if asset.Kind == "video" {
-					return l.CanvasSource(ctx, "lec:"+o.SourceLectureID, asset.Path)
-				}
+			f, _, err := l.openIndexedRecording(ctx, h, o.SourceLectureID)
+			if !errors.Is(err, os.ErrNotExist) {
+				return f, err
 			}
 			break
 		}
