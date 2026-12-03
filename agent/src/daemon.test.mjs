@@ -38,7 +38,6 @@ test('daemon HTTP failures retain their status across JSON, binary and upload ad
     () => client.importLocalVideo('pack', 'clip', bytes),
     () => client.importCanvasAsset('canvas', 'asset', bytes),
     () => client.uploadCanvasAttachment('canvas', bytes, {}),
-    () => client.importNotebookAsset('book', 'asset', bytes),
     () => client.importCanvasBundle(bytes),
   ];
   for (const call of calls) {

@@ -48,9 +48,9 @@ func TestSnapshotMultipartAndCourseEvidenceHTTP(t *testing.T) {
 	form := multipart.NewWriter(&body)
 	part, _ := form.CreateFormFile("image", "selection.png")
 	_, _ = part.Write(pixels.Bytes())
-	_ = form.WriteField("selection", `{"bounds":[0,0,12,9],"sources":[{"workspace_id":"one"}]}`)
+	_ = form.WriteField("selection", `{"bounds":[0,0,12,9],"sources":[{"workspace_id":"lec:one"}]}`)
 	_ = form.Close()
-	base := "/api/lectures/one/study-canvas"
+	base := "/api/canvases/lec:one"
 	w := call("POST", base+"/attachments", form.FormDataContentType(), body.Bytes())
 	if w.Code != 200 {
 		t.Fatal(w.Code, w.Body.String())
@@ -59,34 +59,24 @@ func TestSnapshotMultipartAndCourseEvidenceHTTP(t *testing.T) {
 	if e = json.Unmarshal(w.Body.Bytes(), &a); e != nil {
 		t.Fatal(e)
 	}
-	const unified = "/api/canvases/lec:one"
-	// The two upload routes validate the workspace spelling used to issue the selection.
-	if got := call("POST", unified+"/attachments", form.FormDataContentType(), body.Bytes()); got.Code != 400 {
-		t.Fatalf("legacy anchor on canonical upload: %d", got.Code)
+	foreign := bytes.Replace(body.Bytes(), []byte(`"workspace_id":"lec:one"`), []byte(`"workspace_id":"lec:two"`), 1)
+	if got := call("POST", base+"/attachments", form.FormDataContentType(), foreign); got.Code != 400 {
+		t.Fatalf("foreign anchor on upload: %d", got.Code)
 	}
-	for _, owner := range []string{base, unified} {
-		w = call("GET", owner+"/attachments/"+a.ID+"/image", "", nil)
-		if w.Code != 200 || !bytes.Equal(w.Body.Bytes(), pixels.Bytes()) || w.Header().Get("Content-Type") != "image/png" || w.Header().Get("ETag") != `"`+a.SHA256+`"` {
-			t.Fatalf("%s attachment: %d", owner, w.Code)
-		}
+	w = call("GET", base+"/attachments/"+a.ID+"/image", "", nil)
+	if w.Code != 200 || !bytes.Equal(w.Body.Bytes(), pixels.Bytes()) || w.Header().Get("Content-Type") != "image/png" || w.Header().Get("ETag") != `"`+a.SHA256+`"` {
+		t.Fatalf("attachment: %d", w.Code)
 	}
-	if w = call("GET", "/api/lectures/two/study-canvas/attachments/"+a.ID+"/image", "", nil); w.Code == 200 {
+	if w = call("GET", "/api/canvases/lec:two/attachments/"+a.ID+"/image", "", nil); w.Code == 200 {
 		t.Fatal("snapshot leaked to another lecture")
 	}
 	other, _ := st.Lecture(ctx, "two")
 	rel := other.Dir + "/evidence.txt"
 	_ = os.WriteFile(lib.Abs(rel), []byte("真实跨课次来源 😀"), 0600)
-	// Both routes must return the same result, including evidence offsets and fingerprints.
-	both := func(endpoint string, query []byte) *httptest.ResponseRecorder {
-		t.Helper()
-		legacy := call("POST", base+endpoint, "application/json", query)
-		canonical := call("POST", unified+endpoint, "application/json", query)
-		if legacy.Code != canonical.Code || !bytes.Equal(legacy.Body.Bytes(), canonical.Body.Bytes()) {
-			t.Fatalf("%s: legacy %d %s, canonical %d %s", endpoint, legacy.Code, legacy.Body, canonical.Code, canonical.Body)
-		}
-		return legacy
+	source := func(endpoint string, query []byte) *httptest.ResponseRecorder {
+		return call("POST", base+endpoint, "application/json", query)
 	}
-	w = both("/sources/search", []byte(`{"query":"跨课次"}`))
+	w = source("/sources/search", []byte(`{"query":"跨课次"}`))
 	if w.Code != 200 {
 		t.Fatal(w.Body.String())
 	}
@@ -96,14 +86,14 @@ func TestSnapshotMultipartAndCourseEvidenceHTTP(t *testing.T) {
 		t.Fatal(hits)
 	}
 	query, _ := json.Marshal(library.StudySourceRead{Source: hits[0], Limit: 12000})
-	w = both("/sources/read", query)
+	w = source("/sources/read", query)
 	if w.Code != 200 {
 		t.Fatal(w.Body.String())
 	}
 	var evidence library.StudyCourseSource
 	_ = json.Unmarshal(w.Body.Bytes(), &evidence)
 	query, _ = json.Marshal(library.StudySourceRead{Source: evidence})
-	w = both("/sources/resolve", query)
+	w = source("/sources/resolve", query)
 	if w.Code != 200 {
 		t.Fatal(w.Code, w.Body.String())
 	}
@@ -111,19 +101,17 @@ func TestSnapshotMultipartAndCourseEvidenceHTTP(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, owner := range []string{base, unified} {
-		w = call("POST", owner+"/material", "application/json", material)
-		var imported library.StudyImport
-		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &imported) != nil || len(imported.Objects) != 1 {
-			t.Fatalf("%s material import: %d %s", owner, w.Code, w.Body)
-		}
-		card := imported.Objects[0]
-		if card.Text != evidence.Text || card.OriginalPath != rel || card.SourceLectureID != "two" {
-			t.Fatalf("%s returned wrong material: %+v", owner, card)
-		}
+	w = call("POST", base+"/material", "application/json", material)
+	var imported library.StudyImport
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &imported) != nil || len(imported.Objects) != 1 {
+		t.Fatalf("%s material import: %d %s", base, w.Code, w.Body)
+	}
+	card := imported.Objects[0]
+	if card.Text != evidence.Text || card.OriginalPath != rel || card.SourceLectureID != "two" {
+		t.Fatalf("%s returned wrong material: %+v", base, card)
 	}
 	_ = os.WriteFile(lib.Abs(rel), []byte("changed"), 0600)
-	w = both("/sources/resolve", query)
+	w = source("/sources/resolve", query)
 	if w.Code != 409 {
 		t.Fatal("changed source", w.Code, w.Body.String())
 	}

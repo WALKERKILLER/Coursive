@@ -49,37 +49,11 @@ class FixtureApi extends Api {
   @override
   Future<dynamic> canvasCommits(String id) async => [];
   final syncEvents = StreamController<Map<String, dynamic>>.broadcast();
-  @override
-  Future<dynamic> canvasContext(String id, Map query) => studyContext(id.split(':').last, Map<String,dynamic>.from(query));
-  @override
-  Future<dynamic> canvasConversation(String id, String conversation) => studyConversation(id.split(':').last, conversation);
-  @override
-  Future<dynamic> saveCanvasConversation(String id, String conversation, Map data) => saveStudyConversation(id.split(':').last, conversation, data);
-  @override
-  Future<dynamic> uploadCanvasAttachment(String id, Uint8List bytes, Map selection) => uploadStudyAttachment(id.split(':').last, bytes, selection);
-  @override
-  Future<dynamic> canvasPdfPage(String id,String source,int page) => studyPDFPage(id.split(':').last,source,page);
-  @override
-  Future<dynamic> importCanvasAsset(String id,String name,Stream<List<int>> bytes,int size) => importStudyAsset(id.split(':').last,name,bytes,size);
-  @override
-  Future<dynamic> importCanvasMaterial(String id,String path) => importStudyMaterial(id.split(':').last,path);
-  @override
-  Future<dynamic> resolveCanvasSource(String id,Map source) => resolveStudySource(id.split(':').last,source);
-  @override
-  Future<dynamic> prepareCanvasMedia(String id,Map query)=>prepareStudyMedia(id.split(':').last,query);
-  @override
-  Future<dynamic> canvasMediaTask(String id,String task)=>studyMediaTask(id.split(':').last,task);
-  @override
-  Future<dynamic> cancelCanvasMedia(String id,String task)=>cancelStudyMedia(id.split(':').last,task);
   Map? viewport;
   @override
   Future<dynamic> readCanvasViewport(String id) async => viewport ?? {};
   @override
   Future<dynamic> saveCanvasViewport(String id, Map next) async => viewport = next;
-  @override
-  Future<dynamic> readCanvasDocument(String id) => studyCanvas(id.split(':').last);
-  @override
-  Future<dynamic> saveCanvasDocument(String id, Map document) => saveStudyCanvas(id.split(':').last, Map<String,dynamic>.from(document));
   Map? savedDraft;
   int saveConflicts = 0;
   Completer<Map<String, dynamic>>? nextRead;
@@ -91,7 +65,7 @@ class FixtureApi extends Api {
   }) => syncEvents.stream;
   @override
   Future<dynamic> post(String path, [Object? body, Duration? timeout]) async {
-    if (path.endsWith('/draft')) {
+    if (path.endsWith('/recovery-copy')) {
       savedDraft = body as Map;
       return {'ok': true};
     }
@@ -100,7 +74,7 @@ class FixtureApi extends Api {
 
   Uint8List? uploadedSnapshot;
   @override
-  Future<dynamic> uploadStudyAttachment(
+  Future<dynamic> uploadCanvasAttachment(
     String lecture,
     Uint8List bytes,
     Map selection,
@@ -121,7 +95,7 @@ class FixtureApi extends Api {
   Map? request;
   final conversations = <String, Map>{};
   @override
-  Future<dynamic> studyConversation(String lecture, String id) async =>
+  Future<dynamic> canvasConversation(String lecture, String id) async =>
       conversations[id] ??
       {
         'version': 1,
@@ -132,7 +106,7 @@ class FixtureApi extends Api {
         'turns': [],
       };
   @override
-  Future<dynamic> saveStudyConversation(
+  Future<dynamic> saveCanvasConversation(
     String lecture,
     String id,
     Map data,
@@ -144,16 +118,16 @@ class FixtureApi extends Api {
   }
 
   @override
-  Future<dynamic> studyCanvas(String id) async {
+  Future<dynamic> readCanvasDocument(String id) async {
     final read = nextRead;
     nextRead = null;
     return read == null ? doc : read.future;
   }
 
   @override
-  Future<dynamic> saveStudyCanvas(
+  Future<dynamic> saveCanvasDocument(
     String id,
-    Map<String, dynamic> document,
+    Map document,
   ) async {
     if (saveConflicts > 0) {
       saveConflicts--;
@@ -169,7 +143,7 @@ class FixtureApi extends Api {
   }
 
   @override
-  Future<dynamic> studyContext(String id, Map<String, dynamic> query) async {
+  Future<dynamic> canvasContext(String id, Map query) async {
     selection = query;
     final selected = query['selection'] as Map? ?? {};
     if ((selected['stroke_ids'] as List? ?? []).isNotEmpty) {

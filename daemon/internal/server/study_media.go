@@ -30,7 +30,7 @@ var studyMediaTasks = struct {
 }{jobs: map[string]*studyMediaTask{}}
 
 func studyMediaOwner(r *http.Request) string {
-	id := canvasRouteID(r)
+	id := r.PathValue("id")
 	if !strings.HasPrefix(id, "lec:") && !strings.HasPrefix(id, "nb:") {
 		return "nb:" + id
 	}

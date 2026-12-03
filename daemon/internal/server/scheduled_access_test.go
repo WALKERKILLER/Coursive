@@ -47,8 +47,8 @@ func TestScheduledCredentialCanStageButOnlyUserCanApply(t *testing.T) {
 	}
 	for _, target := range []struct{ method, path string }{
 		{"PUT", base + "/document"}, {"POST", base + "/drafts/" + d.ID + "/apply"}, {"POST", base + "/drafts/" + d.ID + "/reject"},
-		{"POST", base + "/commits/old/revert"}, {"PATCH", base + "/memory/cards/old"}, {"PUT", "/api/lectures/old/study-canvas"},
-		{"PUT", "/api/notebooks/old/canvas"}, {"PUT", "/api/notes"}, {"POST", "/api/schedule"}, {"POST", "/api/quizzes"},
+		{"POST", base + "/recovery-copy"}, {"POST", base + "/commits/old/revert"}, {"PATCH", base + "/memory/cards/old"},
+		{"PUT", "/api/notes"}, {"POST", "/api/schedule"}, {"POST", "/api/quizzes"},
 		{"GET", "/api/lectures/old/media"}, {"POST", "/agent/tasks"}, {"GET", "/api/data/export"},
 	} {
 		request(s.ScheduledToken, target.method, target.path, "{}", 403)

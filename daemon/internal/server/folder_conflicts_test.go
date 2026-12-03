@@ -2,7 +2,9 @@ package server
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
+	"fmt"
 	"github.com/walkerkiller/coursive/daemon/internal/datasync"
 	"github.com/walkerkiller/coursive/daemon/internal/events"
 	"github.com/walkerkiller/coursive/daemon/internal/library"
@@ -81,33 +83,65 @@ func TestCanvasReplacementRecoveryDoesNotRequireConflictChoice(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := &Server{Token: "fixture", St: st, Lib: lib, Bus: events.New(), Ctx: ctx}
-	body := `{"version":3,"revision":4,"strokes":[]}`
-	r := httptest.NewRequest("POST", "/api/lectures/l/study-canvas/draft", strings.NewReader(body))
-	r.Header.Set("Authorization", "Bearer fixture")
-	w := httptest.NewRecorder()
-	s.Handler().ServeHTTP(w, r)
-	if w.Code != 200 {
-		t.Fatal(w.Code, w.Body.String())
+	const body = `{"revision":4, "strokes":[{"id":"ink","anchor":"rotated","points":[[20.25,17.5,0.17],[32,19,0.83]]}]}`
+	handler := s.Handler()
+	save := func(id, payload string, want int) {
+		t.Helper()
+		r := httptest.NewRequest("POST", "/api/canvases/"+id+"/recovery-copy", strings.NewReader(payload))
+		r.Header.Set("Authorization", "Bearer fixture")
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, r)
+		if w.Code != want {
+			t.Fatalf("recovery %s: got %d, want %d: %s", id, w.Code, want, w.Body)
+		}
 	}
-	found := false
-	err = filepath.WalkDir(filepath.Join(root, datasync.TrashDir), func(p string, d os.DirEntry, err error) error {
+	book, err := lib.CreateNotebook(ctx, "Desk", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	lec, err := st.Lecture(ctx, "l")
+	if err != nil {
+		t.Fatal(err)
+	}
+	save("lec:missing", body, 404)
+	save("lec:l", "{", 400)
+	copyRoot := filepath.Join(root, datasync.TrashDir, fmt.Sprintf("canvas-draft-%x", sha256.Sum256([]byte(body))), "library")
+	for _, owner := range []struct{ id, dir string }{{"lec:l", lec.Dir}, {"nb:" + book.ID, "notebooks/" + book.ID}} {
+		before, err := lib.CanvasDocument(ctx, owner.id, nil)
 		if err != nil {
-			return err
+			t.Fatal(err)
 		}
-		if !d.IsDir() {
-			b, e := os.ReadFile(p)
-			if e != nil {
-				return e
-			}
-			found = found || string(b) == body
+		save(owner.id, body, 200)
+		save(owner.id, body, 200)
+		file := filepath.Join(copyRoot, owner.dir, "study-canvas.json")
+		if b, err := os.ReadFile(file); err != nil || string(b) != body {
+			t.Fatal("recovery copy differs from submitted bytes", err)
 		}
-		return nil
-	})
-	if err != nil || !found {
-		t.Fatal("replacement has no byte-identical recovery copy", err)
+		after, err := lib.CanvasDocument(ctx, owner.id, nil)
+		if err != nil || before.BaseHash != after.BaseHash || before.Revision != after.Revision {
+			t.Fatal("copy changed the live board", err)
+		}
+		if err := os.WriteFile(file, []byte(strings.Repeat("x", len(body))), 0600); err != nil {
+			t.Fatal(err)
+		}
+		save(owner.id, body, 409)
+		if b, err := os.ReadFile(file); err != nil || string(b) != strings.Repeat("x", len(body)) {
+			t.Fatal("changed recovery copy was overwritten", err)
+		}
 	}
-	rows, err := s.folderConflicts(nil, r)
+	rows, err := s.folderConflicts(nil, nil)
 	if err != nil || len(rows.([]map[string]any)) != 0 {
 		t.Fatal("recovery incorrectly requires a conflict choice", rows, err)
+	}
+	if err := os.Rename(filepath.Join(root, datasync.TrashDir), filepath.Join(root, "saved")); err != nil {
+		t.Fatal(err)
+	}
+	outside := t.TempDir()
+	if err := os.Symlink(outside, filepath.Join(root, datasync.TrashDir)); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	save("lec:l", body, 400)
+	if entries, err := os.ReadDir(outside); err != nil || len(entries) != 0 {
+		t.Fatal("recovery copy followed a symlink", err)
 	}
 }

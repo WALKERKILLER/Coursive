@@ -103,6 +103,10 @@ func (l *Library) CourseCatalog(ctx context.Context, courseID string) ([]Catalog
 		if e != nil {
 			return nil, e
 		}
+		lectureDirs := make(map[string]bool, len(lectures))
+		for _, lecture := range lectures {
+			lectureDirs[lecture.Dir] = true
+		}
 		err = fs.WalkDir(root.FS(), c.Dir, func(rel string, d fs.DirEntry, walkErr error) error {
 			if e := ctx.Err(); e != nil {
 				return e
@@ -115,6 +119,12 @@ func (l *Library) CourseCatalog(ctx context.Context, courseID string) ([]Catalog
 			}
 			name := d.Name()
 			if d.IsDir() {
+				if lectureDirs[path.Dir(rel)] {
+					switch name {
+					case "study-assets", "study-parts", "study-drafts", "study-commits", "study-conversations":
+						return fs.SkipDir
+					}
+				}
 				if strings.HasPrefix(name, ".") || strings.HasSuffix(name, ".parsed") || name == "cache" || name == "node_modules" {
 					return fs.SkipDir
 				}

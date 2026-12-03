@@ -88,7 +88,7 @@ extension _StudyShelf on StudyCanvasState {
         await _import(folderFile:a.data as String, at:at);
         return;
       case 'file':
-        await _import(courseware: a.data as String, wholeCourse: true, at: at);
+        await _import(courseware: a.data as String, at: at);
         return;
     }
     StudyCard? card;

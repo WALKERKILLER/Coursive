@@ -56,8 +56,10 @@ func TestCanvasRoutesShareOneDocumentAndConflictBoundary(t *testing.T) {
 		if lecture == "" {
 			old = "/api/notebooks/" + created.ID[3:] + "/canvas"
 		}
+		call("GET", old, nil, 404, nil)
+		call("PUT", old, nil, 404, nil)
 		var d library.StudyDocument
-		call("GET", old, nil, 200, &d)
+		call("GET", base+"/document", nil, 200, &d)
 		d.Strokes = append(d.Strokes, library.StudyStroke{ID: "human", Layer: "main", Tool: "pen", Width: 2, Points: [][3]float64{{7, 12, .5}}})
 		note, err := lib.SaveNote(context.Background(), store.Note{Title: "Fixture", Body: "source", LectureID: "lesson"})
 		if err != nil {
@@ -80,13 +82,13 @@ func TestCanvasRoutesShareOneDocumentAndConflictBoundary(t *testing.T) {
 			t.Fatal(current)
 		}
 		call("GET", base+"/cards/missing/note", nil, 404, nil)
-		call("PUT", old, d, 409, nil)
-		call("GET", old, nil, 200, &d)
+		call("PUT", base+"/document", d, 409, nil)
+		call("GET", base+"/document", nil, 200, &d)
 		if len(d.Strokes) != 1 || d.Strokes[0].Points[0][0] != 7 {
 			t.Fatal(d.Strokes)
 		}
 		call("PUT", base+"/viewport", map[string]any{"camera": map[string]any{"x": 84, "y": 31, "z": 1}}, 200, nil)
-		call("PUT", old, d, 200, nil)
+		call("PUT", base+"/document", d, 200, nil)
 		call("PUT", base+"/document", d, 409, nil)
 		var view library.CanvasViewport
 		call("GET", base+"/viewport", nil, 200, &view)

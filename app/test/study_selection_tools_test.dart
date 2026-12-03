@@ -15,7 +15,7 @@ class ToolsApi extends fixture.FixtureApi {
   Uint8List? uploaded;
   int starts = 0;
   @override
-  Future<dynamic> importStudyAsset(
+  Future<dynamic> importCanvasAsset(
     String id,
     String name,
     Stream<List<int>> data,
@@ -39,7 +39,7 @@ class ToolsApi extends fixture.FixtureApi {
   }
 
   @override
-  Future<dynamic> studyContext(String id, Map<String, dynamic> q) async => {
+  Future<dynamic> canvasContext(String id, Map q) async => {
     'sources': [
       for (final key in q['objects'] as List? ?? [])
         {

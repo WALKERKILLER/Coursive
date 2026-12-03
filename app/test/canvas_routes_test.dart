@@ -75,6 +75,7 @@ void main() {
         'parseFolderPDF': () => api.parseFolderPDF(id, source),
         'placeCanvasFile': () => api.placeCanvasFile(id, source),
         'readCanvasDocument': () => api.readCanvasDocument(id),
+        'saveCanvasRecoveryCopy': () => api.saveCanvasRecoveryCopy(id, {}),
         'saveCanvasDocument': () => api.saveCanvasDocument(id, {}),
         'readCanvasViewport': () => api.readCanvasViewport(id),
         'saveCanvasViewport': () => api.saveCanvasViewport(id, {}),

@@ -1,6 +1,7 @@
 package library
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
@@ -16,6 +17,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/walkerkiller/coursive/daemon/internal/datasync"
 	"github.com/walkerkiller/coursive/daemon/internal/office"
 	"github.com/walkerkiller/coursive/daemon/internal/pluginfabric"
 	"github.com/walkerkiller/coursive/daemon/internal/store"
@@ -595,6 +597,57 @@ func (l *Library) saveStudy(ctx context.Context, h CanvasHandle, d StudyDocument
 	}
 	return d, e
 }
+
+// SaveCanvasRecoveryCopy preserves the submitted bytes before a conflicting edit is retried.
+func (l *Library) SaveCanvasRecoveryCopy(ctx context.Context, id string, raw []byte) error {
+	if len(raw) > StudyDocumentLimit {
+		return ErrStudyLimit
+	}
+	if !json.Valid(raw) {
+		return ErrStudyInvalid
+	}
+	l.studyMu.Lock()
+	defer l.studyMu.Unlock()
+	h, err := l.resolveCanvas(ctx, id)
+	if err != nil {
+		return err
+	}
+	dir := h.Root
+	defer func() { dir.Close() }()
+	digest := sha256.Sum256(raw)
+	folder := path.Join(datasync.TrashDir, "canvas-draft-"+hex.EncodeToString(digest[:]), "library", h.Dir)
+	for _, part := range strings.Split(folder, "/") {
+		next, err := childMaterialDirectory(dir, part)
+		if err != nil {
+			return err
+		}
+		dir.Close()
+		dir = next
+	}
+	const name = "study-canvas.json"
+	if info, err := dir.Lstat(name); err == nil {
+		if !info.Mode().IsRegular() || info.Size() != int64(len(raw)) {
+			return ErrStudyConflict
+		}
+		file, err := dir.Open(name)
+		if err != nil {
+			return err
+		}
+		defer file.Close()
+		hash := sha256.New()
+		if _, err = io.Copy(hash, io.LimitReader(file, StudyDocumentLimit+1)); err != nil {
+			return err
+		}
+		if !bytes.Equal(hash.Sum(nil), digest[:]) {
+			return ErrStudyConflict
+		}
+		return nil
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	return writeStudyBytes(dir, name, raw)
+}
+
 func writeStudyBytes(r *os.Root, rel string, b []byte) error {
 	tmp := rel + "." + studyID() + ".tmp"
 	f, e := r.OpenFile(tmp, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)

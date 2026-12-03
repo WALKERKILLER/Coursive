@@ -32,7 +32,7 @@ class SelectionApi extends fixture.FixtureApi {
   Future<dynamic> canvasRun(String id) async =>
       answerResult ?? await super.canvasRun(id);
   @override
-  Future<dynamic> studyContext(String id, Map<String, dynamic> query) async {
+  Future<dynamic> canvasContext(String id, Map query) async {
     selection = query;
     return {
       'sources': [
@@ -63,7 +63,7 @@ class SelectionApi extends fixture.FixtureApi {
   }
 
   @override
-  Future<dynamic> uploadStudyAttachment(
+  Future<dynamic> uploadCanvasAttachment(
     String lecture,
     Uint8List bytes,
     Map selection,

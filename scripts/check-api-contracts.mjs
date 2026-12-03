@@ -43,6 +43,11 @@ for (const [, method, path] of host.matchAll(/^route\(\s*"(\w+)"\s*,\s*"([^"]+)"
 }
 
 const errors = [];
+for (const {method, path} of routes) {
+  if (/^\/api\/(notebooks(?:\/|$)|lectures\/[^/]+\/study-canvas(?:\/|$))/.test(path)) {
+    errors.push(`retired canvas route registered: ${method} ${path}`);
+  }
+}
 // Both client suites execute each named operation against a loopback server.
 // Comparing with the registration table also detects a newly uncovered route.
 const canvasFixture = JSON.parse(await readFile(

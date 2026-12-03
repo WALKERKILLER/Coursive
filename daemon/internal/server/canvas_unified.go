@@ -76,9 +76,8 @@ func (s *Server) canvasViewport(w http.ResponseWriter, r *http.Request) (any, er
 func (s *Server) canvasAsset(w http.ResponseWriter, r *http.Request) (any, error) {
 	id := r.PathValue("id")
 	q := r.URL.Query()
-	if rel := q.Get("path"); rel != "" {
-		v, err := s.Lib.ImportCanvasMaterial(r.Context(), id, rel)
-		return v, studyError(err)
+	if q.Has("path") {
+		return nil, studyError(library.ErrStudyInvalid)
 	}
 	out, err := s.Lib.ImportCanvasAsset(r.Context(), id, q.Get("name"), http.MaxBytesReader(w, r.Body, library.StudyAssetLimit+1))
 	return out, studyError(err)

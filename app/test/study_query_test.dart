@@ -12,7 +12,7 @@ class StaleConversationApi extends fixture.FixtureApi {
   @override
   Future<dynamic> canvasSidebarThreads(String id) async => ['sidebar-saved'];
   @override
-  Future<dynamic> studyConversation(String lecture, String id) async => {
+  Future<dynamic> canvasConversation(String lecture, String id) async => {
     'version': 1,
     'revision': 2,
     'id': id,
@@ -25,11 +25,11 @@ class StaleConversationApi extends fixture.FixtureApi {
     'turns': [],
   };
   @override
-  Future<dynamic> studyContext(String id, Map<String, dynamic> query) async {
+  Future<dynamic> canvasContext(String id, Map query) async {
     if ((query['objects'] as List).contains('deleted-card')) {
       throw Exception('无效的学习画布');
     }
-    return super.studyContext(id, query);
+    return super.canvasContext(id, query);
   }
 }
 
@@ -49,8 +49,8 @@ Map<String, dynamic> lectureQuery() => {
 class StaleLectureApi extends StaleConversationApi {
   StaleLectureApi(super.doc);
   @override
-  Future<dynamic> studyConversation(String lecture, String id) async => {
-    ...await super.studyConversation(lecture, id) as Map,
+  Future<dynamic> canvasConversation(String lecture, String id) async => {
+    ...await super.canvasConversation(lecture, id) as Map,
     'query': lectureQuery(),
   };
 }

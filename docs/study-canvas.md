@@ -36,10 +36,11 @@ PDF 模块标题栏的「在画布展开为一列」将各页按页码竖向铺�
 
 | 操作 | 接口 | 输入与结果 |
 | --- | --- | --- |
-| 读取 | `GET /api/lectures/{id}/study-canvas` | 返回文档；无文档时返回 revision 0 的初始视频画布 |
-| 保存 | `PUT /api/lectures/{id}/study-canvas` | 完整文档及读取的 revision；返回递增后的 revision |
-| 文件导入 | `POST /api/lectures/{id}/study-canvas/assets?name=...` | 原始文件字节；返回 `objects` 卡片数组 |
-| 课件导入 | `POST /api/lectures/{id}/study-canvas/assets?path=...` | 当前课次内的原课件相对路径；返回同一对象结构 |
+| 读取画布 | `GET /api/canvases/{id}/document` | 返回画布文档及修订号 |
+| 保存画布 | `PUT /api/canvases/{id}/document` | 校验读取时的修订号与内容哈希，返回新的修订号 |
+| 保存冲突副本 | `POST /api/canvases/{id}/recovery-copy` | 在对应画布的恢复目录保留收到的原始字节 |
+| 导入文件 | `POST /api/canvases/{id}/assets?name=...` | 接收文件字节，返回可放置的卡片 |
+| 导入课件 | `POST /api/canvases/{id}/material` | 接收已关联课程资料的相对路径 `path`，返回可放置的卡片 |
 | 读取外链笔记卡 | `GET /api/canvases/{id}/cards/{card}/note` | 返回笔记的 `id`、Markdown `body`，空正文返回空字符串 |
 | 编辑外链笔记卡 | `PUT /api/canvases/{id}/cards/{card}/note` | 传入 `document_id`、读到的完整 `base_body` 和新 `body`。正文或引用已变更返回 409，找不到卡片或无权引用笔记返回 404 |
 | 导出预览 | `POST /api/export/pdf-preview?page=n` | 应用即将保存的 PDF 字节（不超过 40 MiB）；返回该页 PNG、页数与尺寸，不保存文件。仅供应用使用，Node 客户端不调用 |

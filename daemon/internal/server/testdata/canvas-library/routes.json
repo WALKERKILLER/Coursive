@@ -27,6 +27,7 @@
     "parseFolderPDF": "POST /api/canvases/{id}/folder/parse",
     "placeCanvasFile": "POST /api/canvases/{id}/folder/place",
     "readCanvasDocument": "GET /api/canvases/{id}/document",
+    "saveCanvasRecoveryCopy": "POST /api/canvases/{id}/recovery-copy",
     "saveCanvasDocument": "PUT /api/canvases/{id}/document",
     "readCanvasViewport": "GET /api/canvases/{id}/viewport",
     "saveCanvasViewport": "PUT /api/canvases/{id}/viewport",

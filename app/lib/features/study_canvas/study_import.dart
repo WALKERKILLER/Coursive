@@ -120,7 +120,6 @@ extension _StudyFileImport on StudyCanvasState {
   Future<void> _import({
     String? courseware,
     String? folderFile,
-    bool wholeCourse = false,
     List<XFile>? provided,
     bool fromClipboard = false,
     Offset? at,
@@ -219,15 +218,7 @@ extension _StudyFileImport on StudyCanvasState {
           } else if (folderFile != null) {
             out = await widget.api.placeCanvasFile(widget.host.id, folderFile);
           } else {
-            out = wholeCourse || widget.standalone
-                ? await widget.api.importCanvasMaterial(
-                    widget.host.id,
-                    courseware!,
-                  )
-                : await widget.api.importStudyCourseware(
-                    widget.ctl.lectureId,
-                    courseware!,
-                  );
+            out = await widget.api.importCanvasMaterial(widget.host.id, courseware!);
           }
           if (!mounted || document != d) return;
           if (!d.editable(d.activeLayer)) throw StateError(l10n.studyPickLayer);

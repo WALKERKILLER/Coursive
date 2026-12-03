@@ -68,16 +68,16 @@ class NavigationApi extends fixture.FixtureApi {
   Completer<void>? gate;
   Completer<void>? saveGate;
   @override
-  Future<dynamic> saveStudyCanvas(
+  Future<dynamic> saveCanvasDocument(
     String id,
-    Map<String, dynamic> document,
+    Map document,
   ) async {
     if (saveGate != null) await saveGate!.future;
-    return super.saveStudyCanvas(id, document);
+    return super.saveCanvasDocument(id, document);
   }
 
   @override
-  Future<dynamic> resolveStudySource(String lecture, Map source) async {
+  Future<dynamic> resolveCanvasSource(String lecture, Map source) async {
     resolves++;
     if (gate != null) await gate!.future;
     if (unavailable) throw Exception('source changed');

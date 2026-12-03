@@ -101,25 +101,11 @@ export async function importLocalVideo(course, name, bytes) {
 	return response.json();
 }
 export const settingsPath = "/api/settings";
-export const readStudyConversation = (lecture,id) => get(`${studyCanvasPath(lecture)}/conversations/${encodeURIComponent(id)}`);
-export const saveStudyConversation = (lecture,id,data) => api('PUT',`${studyCanvasPath(lecture)}/conversations/${encodeURIComponent(id)}`,data);
-export const importStudyMaterial = (lecture,path) => api('POST',`${studyCanvasPath(lecture)}/material`,{path});
-// The human UI saves documents; scoped canvas tools only read bound sources (spec 0021).
-export const studyCanvasPath = (id) => `/api/lectures/${encodeURIComponent(id)}/study-canvas`;
-export const readStudyCanvas = (lecture) => readCanvasDocument(`lec:${lecture}`);
-export const readStudyContext = (id, selection) => api('POST',`${studyCanvasPath(id)}/context`,selection);
 // Dedicated, selection-scoped canvas runs; these helpers do not extend general chat tools.
 export function isCanvasRunTask(task = "answer") {
 	return task === "answer" || task === "propose_draft";
 }
 export const canvasRunPath = (id = '') => `/agent/canvas/runs${id ? `/${encodeURIComponent(id)}` : ''}`;
-// Pass through version-4 objects[].quarter_turns, sources and page-bound ink;
-// the daemon validates transforms and format-8 position locks and rejects downgrades.
-export const saveStudyCanvas = (id, document) => saveCanvasDocument(`lec:${id}`, document);
-export const importStudyCourseware = (id, path) => api('POST', `${studyCanvasPath(id)}/assets?path=${encodeURIComponent(path)}`, {});
-export async function importStudyAsset(id, name, bytes) {
-	return uploadAssetAt(studyCanvasPath(id),name,bytes);
-}
 async function uploadAssetAt(base,name,bytes) {
 	const response = await fetch(`${BASE}${base}/assets?name=${encodeURIComponent(name)}`, {
 		method: 'POST', headers: { Authorization: `Bearer ${requestToken()}`, 'Content-Type': 'application/octet-stream' }, body: bytes, signal: AbortSignal.timeout(180_000),
@@ -132,46 +118,15 @@ export const readTranscriptReview = (id) => get(transcriptReviewPath(id));
 export const saveTranscriptReview = (id, review) => api('PUT',transcriptReviewPath(id),review);
 export const dismissTranscriptSuggestion = (id, suggestionId) => api('PATCH',transcriptReviewPath(id),{suggestion_id:suggestionId});
 
-export const readStudyPDFPage = (id,source,page) => get(`${studyCanvasPath(id)}/pdf-page?source=${encodeURIComponent(source)}&page=${page}`);
-
-export const prepareStudyMedia = (id,query) => api('POST',`${studyCanvasPath(id)}/media`,query);
-export const readStudyMediaTask = (id,task) => get(`${studyCanvasPath(id)}/media/${encodeURIComponent(task)}`);
-export const cancelStudyMediaTask = (id,task) => api('DELETE',`${studyCanvasPath(id)}/media/${encodeURIComponent(task)}`);
-
-export const studyMediaFilePath = (id,object) => `${studyCanvasPath(id)}/media-file/${encodeURIComponent(object)}`;
-
 // Folder sync configuration is user-operated; assistant access is read-only.
 export async function folderSyncStatus() { return api("GET", "/api/sync"); }
 
-// Version-2 snapshots and course-only evidence. No general assistant permission change.
-export const readStudyAttachment = (lecture,id) => get(`${studyCanvasPath(lecture)}/attachments/${encodeURIComponent(id)}`);
-export const searchStudySources = (lecture,query) => api('POST',`${studyCanvasPath(lecture)}/sources/search`,{query});
-export const readStudySource = (lecture,source,offset=0,limit=12000) => api('POST',`${studyCanvasPath(lecture)}/sources/read`,{source,offset,limit});
-export const resolveStudySource = (lecture,source) => api('POST',`${studyCanvasPath(lecture)}/sources/resolve`,{source});
-export async function uploadStudyAttachment(lecture,bytes,selection){
- return uploadAttachmentAt(studyCanvasPath(lecture),bytes,selection);
-}
 async function uploadAttachmentAt(base,bytes,selection) {
  const form=new FormData();form.append('image',new Blob([bytes],{type:'image/png'}),'selection.png');form.append('selection',JSON.stringify(selection));
  const response=await fetch(`${BASE}${base}/attachments`,{method:'POST',headers:{Authorization:`Bearer ${requestToken()}`},body:form,signal:AbortSignal.timeout(60000)});
  await requireSuccess(response);
  return response.json();
 }
-
-// Human-created notebooks are independent of lecture workspaces.
-export const listNotebooks = (courseId = '') => get('/api/notebooks?course_id=' + encodeURIComponent(courseId));
-export const createNotebook = (title, course_id = '') => api('POST', '/api/notebooks', { title, course_id });
-export const readNotebookCanvas = (id) => get('/api/notebooks/' + encodeURIComponent(id) + '/canvas');
-export const saveNotebookCanvas = (id, document) => api('PUT', '/api/notebooks/' + encodeURIComponent(id) + '/canvas', document);
-export const notebookPDFPage = (id, source, page) => get(`/api/notebooks/${encodeURIComponent(id)}/pdf-page?${new URLSearchParams({source, page:String(page)})}`);
-export async function importNotebookAsset(id, name, bytes) {
- const response = await fetch(`${BASE}/api/notebooks/${encodeURIComponent(id)}/assets?name=${encodeURIComponent(name)}`, {method:'POST',headers:{Authorization:`Bearer ${requestToken()}`,'Content-Type':'application/octet-stream'},body:bytes, signal:AbortSignal.timeout(180_000)});
- await requireSuccess(response);
- return response.json();
-}
-
-// Keep object metadata such as content_scale and position_locked when
-// forwarding the complete canvas document.
 
 export function isCanvasId(id) {
   if (typeof id !== 'string') return false;
@@ -220,6 +175,7 @@ export async function uploadCanvasFile(id, path, bytes) {
 }
 export const readCanvasDocument = (id) => get(`${canvasPath(id)}/document`);
 // A placed aside carries conversation_id. The conversation sidecar owns its history.
+export const saveCanvasRecoveryCopy = (id, document) => api('POST', `${canvasPath(id)}/recovery-copy`, document);
 export const saveCanvasDocument = (id, document) => api('PUT', `${canvasPath(id)}/document`, document);
 export const readCanvasViewport = (id) => get(`${canvasPath(id)}/viewport`);
 export const saveCanvasViewport = (id, viewport) => api('PUT', `${canvasPath(id)}/viewport`, viewport);

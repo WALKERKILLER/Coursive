@@ -36,8 +36,8 @@ class _AsideApi extends fixture.FixtureApi {
   _AsideApi(super.doc);
   Completer<Map>? pendingAnswer;
   @override
-  Future<dynamic> studyContext(String id, Map<String, dynamic> query) async {
-    final result = await super.studyContext(id, query) as Map;
+  Future<dynamic> canvasContext(String id, Map query) async {
+    final result = await super.canvasContext(id, query) as Map;
     if ((query['objects'] as List?)?.contains('md') == true) {
       (result['sources'] as List).single['anchor'] = {'object_id': 'md'};
     }

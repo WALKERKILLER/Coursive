@@ -60,7 +60,7 @@ extension _StudyModules on StudyCanvasState {
       ),
     );
     if (chosen != null && mounted) {
-      await _import(courseware: chosen, wholeCourse: true);
+      await _import(courseware: chosen);
     }
   }
 

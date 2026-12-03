@@ -28,16 +28,16 @@ const assetDir = 'notebooks/$bookId/study-assets/abc';
 class _NotebookApi extends FixtureApi {
   _NotebookApi() : super(StudyDocument().json());
   @override
-  Future<dynamic> get(String path, [Map<String, String>? query]) async {
-    expect(path, '/api/notebooks/$bookId/canvas');
+  Future<dynamic> readCanvasDocument(String id) async {
+    expect(id, 'nb:$bookId');
     return doc;
   }
 
   @override
-  Future<dynamic> put(String path, Object body) async {
-    expect(path, '/api/notebooks/$bookId/canvas');
+  Future<dynamic> saveCanvasDocument(String id, Map body) async {
+    expect(id, 'nb:$bookId');
     return doc = {
-      ...body as Map<String, dynamic>,
+      ...Map<String, dynamic>.from(body),
       'revision': (doc['revision'] as int) + 1,
       'base_hash': 'saved',
     };

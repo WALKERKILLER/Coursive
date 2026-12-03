@@ -27,7 +27,7 @@ class TrayApi extends fixture.FixtureApi {
   bool running = false;
 
   @override
-  Future<dynamic> studyContext(String id, Map<String, dynamic> query) async {
+  Future<dynamic> canvasContext(String id, Map query) async {
     selection = query;
     return {
       'sources': [

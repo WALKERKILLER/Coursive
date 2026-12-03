@@ -41,7 +41,7 @@ class PDFApi extends fixture.FixtureApi {
   PDFApi(super.doc);
   int? fail;
   @override
-  Future<dynamic> studyPDFPage(String id, String source, int number) async {
+  Future<dynamic> canvasPdfPage(String id, String source, int number) async {
     if (number == fail) throw StateError('temporary renderer failure');
     return page(number);
   }

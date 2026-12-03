@@ -14,7 +14,7 @@ class _ClipboardApi extends fixture.FixtureApi {
   final names = <String>[];
 
   @override
-  Future<dynamic> importStudyAsset(
+  Future<dynamic> importCanvasAsset(
     String lecture, String name, Stream<List<int>> data, int length,
   ) async {
     names.add(name);

@@ -120,7 +120,7 @@ Future<void> close(WidgetTester t) async {
 class PagedApi extends fixture.FixtureApi {
   PagedApi(super.doc);
   @override
-  Future<dynamic> studyPDFPage(String id, String source, int page) async => {
+  Future<dynamic> canvasPdfPage(String id, String source, int page) async => {
     'file': 'page-$page.png',
     'width': 600,
     'height': 800,

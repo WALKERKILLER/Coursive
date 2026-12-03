@@ -99,7 +99,7 @@ class RestoredApi extends fixture.FixtureApi {
   }
 
   @override
-  Future<dynamic> studyContext(String id, Map<String, dynamic> query) async {
+  Future<dynamic> canvasContext(String id, Map query) async {
     final item = source();
     if (followQuery) {
       final selected =

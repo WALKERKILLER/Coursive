@@ -26,6 +26,8 @@ Opening chat history reads the sidebar conversation file on demand. Placing an a
 
 Both chat entrances send the current `canvas_id`. A lecture canvas can read its lesson memory. Notebook questions use their reviewed canvas context. A pending-draft receipt must identify the canvas that received it.
 
+Before retrying a conflicting lecture edit, the app records the fetched board through `POST /api/canvases/{id}/recovery-copy`. The daemon keeps the exact request bytes in the owning canvas’s recovery directory. A retry reuses an identical copy.
+
 Stored drafts must identify their owning canvas and match their filename. Unsupported drafts remain on disk and cannot be accepted.
 
 ## Plan

@@ -27,7 +27,7 @@ class SaveApi extends fixture.FixtureApi {
   }
 
   @override
-  Future<dynamic> saveStudyConversation(
+  Future<dynamic> saveCanvasConversation(
     String lecture,
     String id,
     Map data,
@@ -37,7 +37,7 @@ class SaveApi extends fixture.FixtureApi {
       if (gate != null) await gate!.future;
       if (fail) throw ApiError(503, 'temporary save failure');
     }
-    return super.saveStudyConversation(lecture, id, data);
+    return super.saveCanvasConversation(lecture, id, data);
   }
 }
 

@@ -197,10 +197,7 @@ class StudyCanvasPersistence {
           await prefs.setString(host._draftKey, jsonEncode(doc.json()));
           rethrow;
         }
-        await host.api.post(
-          '/api/lectures/${host.player!.lectureId}/study-canvas/draft',
-          remote,
-        );
+        await host.api.saveCanvasRecoveryCopy(host.id, remote);
         _rebase(doc, remote);
         continue;
       }
