@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -89,17 +90,71 @@ Future<void> createBlankCanvas(BuildContext context, String courseId) async {
   }
 }
 
-Future<void> openNotebook(BuildContext context, String id, String title, {String? initialCardId}) =>
-    Navigator.of(context, rootNavigator: true).push(
-      MaterialPageRoute(
-        builder: (_) => _NotebookPage(id: id, title: title, initialCardId: initialCardId),
-      ),
+/// Creates a notebook and opens it. Without a title the notebook is
+/// untitled and removed again if it is left empty.
+Future<void> startCanvas(
+  BuildContext context, {
+  String? title,
+  List<String> packIds = const [],
+  List<XFile> files = const [],
+}) async {
+  try {
+    final created = await context.read<AppState>().api.createCanvas(
+      title: title,
+      packIds: packIds,
+    ) as Map;
+    if (!context.mounted) return;
+    await openNotebook(
+      context,
+      created['id'] as String,
+      created['title'] as String,
+      files: files,
+      discardIfEmpty: title == null && files.isEmpty,
     );
+  } catch (e) {
+    if (context.mounted) showSnack(context, '$e');
+  }
+}
+
+Future<void> openNotebook(
+  BuildContext context,
+  String id,
+  String title, {
+  String? initialCardId,
+  List<XFile> files = const [],
+  bool discardIfEmpty = false,
+}) async {
+  final api = context.read<AppState>().api;
+  final raw = id.startsWith('nb:') ? id.substring(3) : id;
+  final settled = await Navigator.of(context, rootNavigator: true).push<bool>(
+    MaterialPageRoute(
+      builder: (_) => _NotebookPage(
+        id: raw,
+        title: title,
+        initialCardId: initialCardId,
+        files: files,
+      ),
+    ),
+  );
+  // The daemon keeps the notebook unless it is still untitled and blank; a
+  // local recovery draft also keeps it.
+  if (discardIfEmpty && settled == true) {
+    try {
+      await api.deleteCanvas('nb:$raw', onlyEmpty: true);
+    } catch (_) {}
+  }
+}
 
 class _NotebookPage extends StatefulWidget {
-  const _NotebookPage({required this.id, required this.title, this.initialCardId});
+  const _NotebookPage({
+    required this.id,
+    required this.title,
+    this.initialCardId,
+    this.files = const [],
+  });
   final String? initialCardId;
   final String id, title;
+  final List<XFile> files;
   @override
   State<_NotebookPage> createState() => _NotebookPageState();
 }
@@ -114,7 +169,9 @@ class _NotebookPageState extends State<_NotebookPage> {
       leaving = false;
       return;
     }
-    if (mounted) Navigator.pop(context);
+    if (mounted) {
+      Navigator.pop(context, canvas.currentState?.settled ?? false);
+    }
   }
 
   @override
@@ -133,6 +190,7 @@ class _NotebookPageState extends State<_NotebookPage> {
           id: widget.id,
           name: widget.title,
           initialCardId: widget.initialCardId,
+          initialFiles: widget.files,
           onBack: close,
         ),
       ),

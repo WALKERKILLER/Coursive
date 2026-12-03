@@ -138,7 +138,8 @@ class StudyCanvas extends StatefulWidget {
     this.seedLessonMaterials = false,
   }) : _player = ctl,
        notebookId = null,
-       title = null;
+       title = null,
+       initialFiles = const [];
 
   const StudyCanvas.notebook({
     super.key,
@@ -146,6 +147,7 @@ class StudyCanvas extends StatefulWidget {
     required String id,
     required String name,
     this.initialCardId,
+    this.initialFiles = const [],
     this.pdfLibraryRoot,
     this.openCanvasPDF = DockPDF.open,
     this.readClipboardFiles = readMacClipboardFiles,
@@ -194,6 +196,9 @@ class StudyCanvas extends StatefulWidget {
   final ValueChanged<String>? onAsk;
   final bool fullscreen, startLesson;
   final String? initialCardId;
+
+  /// Files dropped on the home screen to start this canvas with.
+  final List<XFile> initialFiles;
   final VoidCallback? onInitialCardShown;
   @override
   State<StudyCanvas> createState() => StudyCanvasState();
@@ -666,6 +671,11 @@ class StudyCanvasState extends State<StudyCanvas>
     }
   }
 
+  /// Whether everything shown is saved on the daemon, with nothing kept only
+  /// in a local recovery draft.
+  bool get settled =>
+      document != null && _loadError == null && !_hasUnsavedEdits && !_remotePending;
+
   bool get _hasUnsavedEdits => document != null &&
       document!.edit != _savedEdit &&
       document!.edit != _initialMaterialsEdit;
@@ -713,6 +723,7 @@ class StudyCanvasState extends State<StudyCanvas>
   }
 
   bool _visitRecorded = false;
+  bool _initialFilesImported = false;
 
   Future<void> _recordVisit() async {
     if (_visitRecorded) return;
@@ -784,6 +795,12 @@ class StudyCanvasState extends State<StudyCanvas>
       if (!restoring && widget.seedLessonMaterials && synced == null &&
           d.revision == 0 && d.baseHash.isEmpty) {
         unawaited(_seedLessonMaterials(d));
+      }
+      if (!restoring && !_initialFilesImported && widget.initialFiles.isNotEmpty) {
+        _initialFilesImported = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && document == d) unawaited(_import(dropped: widget.initialFiles));
+        });
       }
       final initial = widget.initialCardId;
       if (initial != null) {

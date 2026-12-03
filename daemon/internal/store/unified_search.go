@@ -1,0 +1,64 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"strings"
+)
+
+// UnifiedHit is one search result. Tier ranks the canvas's own course first.
+type UnifiedHit struct {
+	Kind      string `json:"kind"`
+	Tier      int    `json:"tier"`
+	CanvasID  string `json:"canvas_id,omitempty"`
+	CardID    string `json:"card_id,omitempty"`
+	PackID    string `json:"pack_id,omitempty"`
+	LectureID string `json:"lecture_id,omitempty"`
+	NoteID    string `json:"note_id,omitempty"`
+	Path      string `json:"path,omitempty"`
+	Title     string `json:"title"`
+	Snippet   string `json:"snippet"`
+	StartMs   int64  `json:"start_ms,omitempty"`
+	Offset    int    `json:"offset,omitempty"`
+}
+
+// UnifiedSearch matches transcripts, notes and course material names; hits in
+// pack come first.
+func (s *Store) UnifiedSearch(ctx context.Context, q, pack string, limit int) ([]UnifiedHit, error) {
+	match := "\"" + strings.ReplaceAll(q, "\"", "\"\"") + "\""
+	segWhere := "g.rowid IN (SELECT rowid FROM segments_fts WHERE segments_fts MATCH :match)"
+	noteWhere := "n.rowid IN (SELECT rowid FROM notes_fts WHERE notes_fts MATCH :match)"
+	if len([]rune(q)) < 3 {
+		// The trigram index needs three characters.
+		segWhere = "instr(lower(g.text),lower(:query))>0"
+		noteWhere = "instr(lower(n.title||' '||n.body),lower(:query))>0"
+	}
+	query := `WITH hits(kind,tier,pack_id,lecture_id,note_id,path,title,snippet,start_ms) AS (
+ SELECT 'transcript',CASE WHEN l.course_id=:pack THEN 3 ELSE 4 END,l.course_id,l.id,'','',l.title,g.text,g.start_ms
+ FROM segments g JOIN lectures l ON l.id=g.lecture_id WHERE ` + segWhere + `
+ UNION ALL SELECT 'note',CASE WHEN n.course_id=:pack THEN 3 ELSE 4 END,n.course_id,n.lecture_id,n.id,'',n.title,n.body,0
+ FROM notes n WHERE ` + noteWhere + `
+ UNION ALL SELECT 'courseware',CASE WHEN l.course_id=:pack THEN 3 ELSE 4 END,l.course_id,l.id,'',a.path,COALESCE(json_extract(a.meta_json,'$.name'),a.path),'',0
+ FROM assets a JOIN lectures l ON l.id=a.lecture_id WHERE a.kind IN ('courseware','material') AND instr(lower(a.path||' '||COALESCE(json_extract(a.meta_json,'$.name'),'')),lower(:query))>0
+ )
+ SELECT kind,tier,pack_id,lecture_id,note_id,path,title,substr(snippet,max(1,instr(lower(snippet),lower(:query))-32),180),start_ms
+ FROM hits ORDER BY tier,CASE WHEN instr(lower(title),lower(:query))>0 THEN 0 ELSE 1 END,kind,title,start_ms LIMIT :limit`
+	args := []any{sql.Named("pack", pack), sql.Named("query", q), sql.Named("limit", limit)}
+	if len([]rune(q)) >= 3 {
+		args = append(args, sql.Named("match", match))
+	}
+	rows, err := s.DB.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	hits := []UnifiedHit{}
+	for rows.Next() {
+		var h UnifiedHit
+		if err = rows.Scan(&h.Kind, &h.Tier, &h.PackID, &h.LectureID, &h.NoteID, &h.Path, &h.Title, &h.Snippet, &h.StartMs); err != nil {
+			return nil, err
+		}
+		hits = append(hits, h)
+	}
+	return hits, rows.Err()
+}

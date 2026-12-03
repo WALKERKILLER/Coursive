@@ -124,6 +124,35 @@ class Api {
       _send('PATCH', path, body: body);
   Future<dynamic> delete(String path) => _send('DELETE', path);
 
+  // Canvases use canonical ids: nb:<notebook> or lec:<lecture>.
+  String canvasPath(String id) => '/api/canvases/${Uri.encodeComponent(id)}';
+  Future<dynamic> listCanvases({String? packId, String? query, int? limit}) =>
+      get('/api/canvases', {
+        'pack_id': ?packId,
+        'q': ?query,
+        if (limit != null) 'limit': '$limit',
+      });
+  Future<dynamic> createCanvas({String? title, List<String>? packIds}) =>
+      post('/api/canvases', {'title': ?title, 'pack_ids': ?packIds});
+  Future<dynamic> patchCanvas(String id, Map<String, dynamic> changes) =>
+      patch(canvasPath(id), changes);
+  Future<dynamic> deleteCanvas(String id, {bool onlyEmpty = false}) => _send(
+    'DELETE',
+    canvasPath(id),
+    query: onlyEmpty ? {'only_empty': '1'} : null,
+  );
+  Future<dynamic> unifiedSearch(
+    String q, {
+    String? canvasId,
+    String? packId,
+    int limit = 40,
+  }) => get('/api/unified-search', {
+    'q': q,
+    'canvas_id': ?canvasId,
+    'pack_id': ?packId,
+    'limit': '$limit',
+  });
+
   Future<dynamic> previewFolderSync(Map<String, dynamic> settings) =>
       post('/api/sync/folder/preview', settings);
   Future<dynamic> configureFolderSync(Map<String, dynamic> settings) =>
@@ -406,7 +435,9 @@ class Api {
             return;
           }
           final fields = <String>[];
-          final lines = res.stream.transform(utf8.decoder).transform(const LineSplitter());
+          final lines = res.stream
+              .transform(utf8.decoder)
+              .transform(const LineSplitter());
           await for (final line in lines) {
             if (line.startsWith('data:')) {
               fields.add(line.substring(line.startsWith('data: ') ? 6 : 5));

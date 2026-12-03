@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import 'core/app_state.dart';
@@ -14,16 +15,17 @@ import 'features/assistant/bot_avatar.dart';
 import 'features/assistant/bot_ops.dart';
 import 'features/assistant/task_inbox.dart';
 import 'features/assistant/tasks_page.dart';
-import 'features/courses/courses_page.dart';
+import 'features/materials/materials_page.dart';
 import 'features/downloads/downloads_page.dart';
 import 'features/home/home_page.dart';
-import 'features/library/library_page.dart';
+import 'features/library/notebooks.dart';
 import 'features/notifications/notification_center.dart';
 import 'features/plugins/plugins_page.dart';
 import 'features/profile/profile_dialog.dart';
 import 'features/schedule/schedule_page.dart';
 import 'features/schedule/schedule_store.dart';
 import 'features/settings/settings_page.dart';
+import 'shell_layout.dart';
 import 'features/sources/sources_page.dart';
 import 'theme/glass.dart';
 import 'theme/prefs.dart';
@@ -35,75 +37,7 @@ import 'widgets/states.dart';
 import 'widgets/user_avatar.dart';
 import 'l10n/l10n.dart';
 
-class _Dest {
-  const _Dest(this.label, this.icon, this.selected, this.screen);
-  final String label;
-  final IconData icon;
-  final IconData selected;
-  final String screen;
-}
-
-final _dests = [
-  _Dest(
-    l10n.screenHome,
-    Icons.home_outlined,
-    Icons.home_rounded,
-    l10n.screenHome,
-  ),
-  _Dest(
-    l10n.commonCourses,
-    Icons.school_outlined,
-    Icons.school_rounded,
-    l10n.navCourses,
-  ),
-  _Dest(
-    l10n.commonSchedule,
-    Icons.event_note_outlined,
-    Icons.event_note_rounded,
-    l10n.commonSchedule,
-  ),
-  _Dest(
-    l10n.commonDownload,
-    Icons.download_outlined,
-    Icons.download_rounded,
-    l10n.screenDownloads,
-  ),
-  _Dest(
-    l10n.screenLibrary,
-    Icons.auto_stories_outlined,
-    Icons.auto_stories_rounded,
-    l10n.screenLibrary,
-  ),
-  _Dest(
-    l10n.navTasks,
-    Icons.schedule_outlined,
-    Icons.schedule_rounded,
-    l10n.commonScheduledTasks,
-  ),
-  _Dest(
-    l10n.commonPlugins,
-    Icons.extension_outlined,
-    Icons.extension_rounded,
-    l10n.commonPlugins,
-  ),
-  _Dest(
-    l10n.commonSettings,
-    Icons.tune_outlined,
-    Icons.tune_rounded,
-    l10n.commonSettings,
-  ),
-];
-
-/// The bottom bar leaves out 定时 and 插件, reached from 设置 and the
-/// assistant there.
-const _barTabs = [
-  Tabs.home,
-  Tabs.courses,
-  Tabs.schedule,
-  Tabs.downloads,
-  Tabs.library,
-  Tabs.settings,
-];
+final _dests = shellDestinations;
 
 class AppShell extends StatefulWidget {
   const AppShell({super.key});
@@ -183,10 +117,9 @@ class _AppShellState extends State<AppShell> {
 
   Widget _root(int i) => switch (i) {
     Tabs.home => const HomePage(),
-    Tabs.courses => const CoursesPage(),
+    Tabs.materials => const Material(child: MaterialsPage()),
     Tabs.schedule => const SchedulePage(),
     Tabs.downloads => const DownloadsPage(),
-    Tabs.library => const LibraryPage(),
     Tabs.tasks => const TasksPage(),
     Tabs.plugins => const PluginsPage(),
     _ => const SettingsPage(),
@@ -208,6 +141,13 @@ class _AppShellState extends State<AppShell> {
 
   @override
   Widget build(BuildContext context) {
+    return CallbackShortcuts(bindings:{
+      const SingleActivator(LogicalKeyboardKey.keyN,meta:true):()=>createDocument(context,''),
+      const SingleActivator(LogicalKeyboardKey.keyN,control:true):()=>createDocument(context,''),
+    },child:Focus(autofocus:true,child:_layout(context)));
+  }
+
+  Widget _layout(BuildContext context){
     final sc = context.sizeClass;
     final app = context.watch<AppState>();
     final prefs = context.watch<UiPrefs>();
@@ -272,9 +212,10 @@ class _AppShellState extends State<AppShell> {
 
     if (sc == SizeClass.compact) {
       final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
-      final selected = _barTabs.contains(_index)
-          ? _barTabs.indexOf(_index)
-          : _barTabs.indexOf(Tabs.settings);
+      final barTabs = NavLayout.dock(prefs);
+      final selected = barTabs.contains(_index)
+          ? barTabs.indexOf(_index)
+          : barTabs.indexOf(Tabs.settings);
       return Scaffold(
         body: ValueListenableBuilder<int>(
           valueListenable: _depths[_index],
@@ -303,6 +244,9 @@ class _AppShellState extends State<AppShell> {
                     ),
                   ),
                 ),
+                if(show) Positioned(right:Space.md,bottom:clear+Space.sm,child:PageFabClearance(child:FloatingActionButton(
+                  heroTag:null,tooltip:l10n.canvasStartNew,onPressed:()=>createDocument(context,''),child:const Icon(Icons.add),
+                ))),
                 Positioned(
                   left: Space.lg,
                   right: Space.lg,
@@ -322,9 +266,9 @@ class _AppShellState extends State<AppShell> {
                         selected: selected,
                         minimized: _dockSmall,
                         onExpand: () => setState(() => _dockSmall = false),
-                        onSelected: (b) => _select(_barTabs[b]),
+                        onSelected: (b) => _select(barTabs[b]),
                         items: [
-                          for (final i in _barTabs)
+                          for (final i in barTabs)
                             GlassNavItem(
                               icon: icon(i, false),
                               selectedIcon: icon(i, true),
@@ -345,6 +289,8 @@ class _AppShellState extends State<AppShell> {
 
     final docked =
         sc.index >= SizeClass.expanded.index && prefs.assistantDocked;
+    final railOrder = NavLayout.railOrder(prefs);
+    final railMain = railOrder.take(NavLayout.railMain(prefs)).toList();
     return Scaffold(
       body: Row(
         children: [
@@ -355,14 +301,24 @@ class _AppShellState extends State<AppShell> {
               Space.xs,
               Space.lg,
             ),
-            child: GlassNavRail(
+            // Right-click (or hold, on touch) to rearrange the rail.
+            child: GestureDetector(
+              onSecondaryTap: () => showNavEditor(context, NavTarget.rail),
+              onLongPress: () => showNavEditor(context, NavTarget.rail),
+              child: GlassNavRail(
               key: const ValueKey('shell-rail'),
-              selected: _index,
-              onSelected: _select,
+              selected: railMain.indexOf(_index),
+              onSelected: (i) => _select(railMain[i]),
               brand: const _BrandMark(),
-              leading: docked ? null : const _AssistantFab(compact: false),
               trailing: Column(
                 children: [
+                  for (final i in railOrder.skip(railMain.length))
+                    IconButton(
+                      isSelected: i == _index,
+                      tooltip: _dests[i].label,
+                      icon: icon(i, i == _index),
+                      onPressed: () => _select(i),
+                    ),
                   const NotificationBell(),
                   const SizedBox(height: Space.sm),
                   Tooltip(
@@ -376,13 +332,14 @@ class _AppShellState extends State<AppShell> {
                 ],
               ),
               items: [
-                for (var i = 0; i < _dests.length; i++)
+                for (final i in railMain)
                   GlassNavItem(
                     icon: icon(i, false),
                     selectedIcon: icon(i, true),
                     label: _dests[i].label,
                   ),
               ],
+            ),
             ),
           ),
           Expanded(
@@ -396,13 +353,25 @@ class _AppShellState extends State<AppShell> {
                 borderRadius: BorderRadius.circular(Corners.xl),
                 child: ColoredBox(
                   color: cs.surfaceContainerLowest,
-                  child: content,
+                  child: Stack(
+                    children: [
+                      Positioned.fill(child: content),
+                      if (!docked)
+                        const Positioned(
+                          right: Space.md,
+                          top: Space.md,
+                          child: _AssistantTopRightPill(
+                            key: ValueKey('shell-assistant-right'),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ),
           ),
           AnimatedSize(
-            duration: Motion.durationOf(context, Motion.medium4),
+            duration: Motion.medium4,
             curve: Motion.emphasized,
             child: docked
                 ? Padding(
@@ -495,10 +464,7 @@ class _AssistantDockButton extends StatelessWidget {
           child: InkWell(
             key: const ValueKey('shell-assistant'),
             customBorder: const CircleBorder(),
-            onTap: () {
-              openAssistantPanel(context);
-              if (a.view != 'bot') a.showBot();
-            },
+            onTap: () => openAssistantPanel(context),
             child: Center(
               child: BotAvatar(
                 size: 40,
@@ -615,40 +581,139 @@ class _BrandPainter extends CustomPainter {
   bool shouldRepaint(_BrandPainter o) => o.fill != fill || o.ring != ring;
 }
 
-/// The bot on the rail and the compact layout's floating button: tap to
-/// open it.
-class _AssistantFab extends StatelessWidget {
-  const _AssistantFab({required this.compact});
-  final bool compact;
+/// Wraps a page's own floating action button. On phones the assistant's
+/// button sits in the same corner; while a wrapped button shows on the
+/// current tab and route, the assistant's moves up above it.
+class PageFab extends StatefulWidget {
+  const PageFab({super.key, this.visible = true, required this.child});
+
+  /// False while the page keeps the button but hides it (e.g. scaled to zero).
+  final bool visible;
+  final Widget child;
+
+  /// Height of the wrapped buttons (standard and extended FABs).
+  static const double height = 56;
+
+  /// Whether some page's button shows now.
+  static final shown = ValueNotifier(false);
+  static final _showing = <_PageFabState>{};
+
+  @override
+  State<PageFab> createState() => _PageFabState();
+}
+
+class _PageFabState extends State<PageFab> {
+  bool _on = false;
+
+  void _report(bool on) {
+    if (on == _on) return;
+    _on = on;
+    on ? PageFab._showing.add(this) : PageFab._showing.remove(this);
+    // Reported after the frame: the shell's button may not rebuild during this build.
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => PageFab.shown.value = PageFab._showing.isNotEmpty,
+    );
+  }
+
+  @override
+  void dispose() {
+    _report(false);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Hidden tabs run with tickers off; covered routes are not current.
+    _report(
+      widget.visible &&
+          TickerMode.valuesOf(context).enabled &&
+          (ModalRoute.isCurrentOf(context) ?? true),
+    );
+    return widget.child;
+  }
+}
+
+/// Holds the shell's own floating button clear of a page's: the page's keeps
+/// the corner and this one rises above it on the same right edge.
+class PageFabClearance extends StatelessWidget {
+  const PageFabClearance({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<bool>(
+    valueListenable: PageFab.shown,
+    builder: (context, up, child) => AnimatedPadding(
+      padding: EdgeInsets.only(bottom: up ? PageFab.height + Space.md : 0),
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : Motion.medium2,
+      curve: Motion.emphasized,
+      child: child,
+    ),
+    child: child,
+  );
+}
+
+/// Clean top-right pill button that re-expands the docked assistant panel in
+/// the exact same top-right position where the collapse button sits.
+class _AssistantTopRightPill extends StatelessWidget {
+  const _AssistantTopRightPill({super.key});
 
   @override
   Widget build(BuildContext context) {
     final a = context.watch<AssistantController>();
     final cs = Theme.of(context).colorScheme;
+    final tt = Theme.of(context).textTheme;
     return Semantics(
+      button: true,
       label: l10n.botMoodLabel(a.botName, kBotMoodLabels[a.mood]!),
-      child: FloatingActionButton(
-        heroTag: 'assistant',
-        tooltip: a.botName,
-        backgroundColor: cs.surfaceContainerHigh,
-        elevation: compact ? null : 0,
-        onPressed: () {
-          openAssistantPanel(context);
-          if (a.view != 'bot') a.showBot();
-        },
-        child: BotAvatar(
-          size: 44,
-          shape: a.botShape,
-          color: a.botColor,
-          mood: a.mood,
-          followPointer: false,
+      child: Tooltip(
+        message: a.botName,
+        child: Material(
+          color: cs.surfaceContainerLowest.withValues(alpha: 0.96),
+          elevation: 2,
+          shadowColor: cs.shadow.withValues(alpha: 0.14),
+          shape: StadiumBorder(
+            side: BorderSide(color: cs.outlineVariant.withValues(alpha: 0.65)),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => openAssistantPanel(context),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                Space.xs + 2,
+                Space.xs,
+                Space.md,
+                Space.xs,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  BotAvatar(
+                    size: 28,
+                    shape: a.botShape,
+                    color: a.botColor,
+                    mood: a.mood,
+                    followPointer: false,
+                  ),
+                  const SizedBox(width: Space.xs + 2),
+                  Text(
+                    a.botName,
+                    style: tt.labelLarge?.copyWith(
+                      color: cs.primary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
       ),
     );
   }
 }
 
-/// Shown while a source's sign-in has expired; opens its sign-in sheet.
 class _ExpiredBanner extends StatelessWidget {
   const _ExpiredBanner({required this.source});
   final Source source;
