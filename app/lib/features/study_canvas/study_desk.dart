@@ -6,6 +6,21 @@ String _deskDraftOrigin(Map draft) => switch (draft['origin']) {
   _ => '来源未记录',
 };
 
+/// Who proposed a decided draft, what became of it and when.
+String _deskDecisionLabel(Map draft) {
+  final decision = draft['decision'] as Map;
+  final at = (decision['at'] as num? ?? 0).toInt();
+  final kept = (decision['retained'] as List? ?? []).length;
+  return [
+    _deskDraftOrigin(draft),
+    if (decision['state'] == 'accepted') l10n.deskApplied,
+    if (decision['state'] == 'undone')
+      kept == 0 ? l10n.commonUndone : l10n.deskUndoneKept(kept),
+    if (at > 0 && decision['state'] != 'pending')
+      fmtRelative(DateTime.fromMillisecondsSinceEpoch(at * 1000)),
+  ].join(' · ');
+}
+
 extension _StudyDesk on StudyCanvasState {
   String get _deskKind => widget.standalone ? 'notebook' : 'lecture';
   String get _deskPath => '/api/desk/$_deskKind/${widget.workspaceId}';
@@ -435,10 +450,13 @@ class _DeskDialogState extends State<_DeskDialog> {
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 title: Text('${d['title']}'),
-                subtitle: Text(_deskDraftOrigin(d)),
-                trailing: Text(
-                  d['decision']['state'] == 'accepted' ? '撤销' : '查看草稿',
-                ),
+                subtitle: Text(_deskDecisionLabel(d)),
+                trailing: Text(switch (d['decision']['state']) {
+                  'accepted' => l10n.commonUndo,
+                  'undone' => l10n.commonUndone,
+                  _ => '查看草稿',
+                }),
+                enabled: d['decision']['state'] != 'undone',
                 onTap: () => Navigator.pop(context, (
                   d['decision']['state'] == 'accepted' ? 'undone' : 'preview',
                   d['id'] as String,

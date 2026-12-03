@@ -11560,6 +11560,18 @@ abstract class AppLocalizations {
   /// **'打开来源卡片'**
   String get studyCardOrigin;
 
+  /// No description provided for @deskApplied.
+  ///
+  /// In zh, this message translates to:
+  /// **'已应用'**
+  String get deskApplied;
+
+  /// No description provided for @deskUndoneKept.
+  ///
+  /// In zh, this message translates to:
+  /// **'已撤销，保留 {count} 项后续修改'**
+  String deskUndoneKept(int count);
+
   /// No description provided for @studyCardMemory.
   ///
   /// In zh, this message translates to:

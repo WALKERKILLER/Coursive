@@ -42,5 +42,5 @@
     "tool": "pen", "color": 4278190080, "width": 2.5, "points": [[20, 30, 0.2], [22.1, 31, 0.9]],
     "future_tilt": [0.5, 0.75]
   }],
-  "desk_decisions": [{"id": "draft-1", "state": "accepted"}]
+  "desk_decisions": [{"id": "draft-1", "state": "accepted", "at": 1767225600}]
 }

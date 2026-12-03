@@ -1,6 +1,7 @@
 package library
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -10,6 +11,7 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/walkerkiller/coursive/daemon/internal/canvasfiles"
 	"github.com/walkerkiller/coursive/daemon/internal/filecommit"
@@ -19,6 +21,8 @@ type DeskDecision struct {
 	ID       string   `json:"id"`
 	State    string   `json:"state"`
 	Retained []string `json:"retained,omitempty"`
+	// At is when the state was last decided, in Unix seconds.
+	At int64 `json:"at,omitempty"`
 }
 type DeskPoint struct {
 	X float64 `json:"x"`
@@ -117,11 +121,24 @@ func (l *Library) DeskDrafts(ctx context.Context, id string) ([]DeskDraft, error
 			return nil, e
 		}
 		draft.Decision = deskStatus(d, task)
-		if draft.Decision.State == "pending" || draft.Decision.State == "accepted" {
+		if draft.Decision.State != "discarded" {
 			ret = append(ret, draft)
 		}
 	}
-	slices.SortFunc(ret, func(a, b DeskDraft) int { return strings.Compare(a.ID, b.ID) })
+	// Pending drafts first, then the decided ones from the latest.
+	slices.SortFunc(ret, func(a, b DeskDraft) int {
+		pa, pb := a.Decision.State == "pending", b.Decision.State == "pending"
+		switch {
+		case pa != pb:
+			if pa {
+				return -1
+			}
+			return 1
+		case a.Decision.At != b.Decision.At:
+			return cmp.Compare(b.Decision.At, a.Decision.At)
+		}
+		return strings.Compare(a.ID, b.ID)
+	})
 	return ret, nil
 }
 func deskCard(d *StudyDocument, id string) *StudyObject {
@@ -352,7 +369,7 @@ func (l *Library) DecideDeskDraft(ctx context.Context, id, task, action string) 
 	default:
 		return state, ErrStudyInvalid
 	}
-	state.State = action
+	state.State, state.At = action, time.Now().Unix()
 	lecture := id
 	if InNotebook(ctx, id) {
 		lecture = ""
