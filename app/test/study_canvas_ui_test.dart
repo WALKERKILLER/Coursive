@@ -905,10 +905,9 @@ void main() {
       var reads = 0;
       final doc = StudyDocument()
         ..cards.add(StudyCard(
-          id: 'practice', type: 'practice', layer: 'main',
+          id: 'annotation', type: 'markdown', layer: 'main',
           rect: const Rect.fromLTWH(130, 60, 520, 650), title: '自测',
-          generation: 'fixture-run',
-          blocks: [StudyBlock(type: 'exercise', text: '操作系统', answer: '答案')],
+          generation: 'markdown-annotation',
         ));
       final key = await open(t, FixtureApi(doc.json()), clipboard: () async {
         reads++;
@@ -928,7 +927,9 @@ void main() {
       expect(reads, 0);
       await paste();
       expect(reads, 1);
-      final field = find.widgetWithText(TextField, '我的作答');
+      await t.tap(find.byTooltip(l10n.studyEditAnnotation));
+      await t.pumpAndSettle();
+      final field = find.byType(TextField);
       await t.tap(field);
       await t.pumpAndSettle();
       await paste();
@@ -1737,48 +1738,6 @@ void main() {
       await t.pumpAndSettle();
     },
   );
-  testWidgets('exercise responses persist and undo refreshes the editor', (
-    t,
-  ) async {
-    final d = StudyDocument()
-      ..cards.add(
-        StudyCard(
-          id: 'practice',
-          type: 'practice',
-          layer: 'main',
-          rect: const Rect.fromLTWH(130, 60, 520, 650),
-          title: '自测',
-          generation: 'fixture-run',
-          blocks: [
-            StudyBlock(
-              type: 'exercise',
-              text: '为什么 miss 更慢？',
-              answer: '需要访问主存',
-            ),
-          ],
-        ),
-      );
-    final api = FixtureApi(d.json());
-    final key = await open(t, api);
-    final input = find.widgetWithText(TextField, '我的作答');
-    await t.tap(input);
-    await t.enterText(input, '需要访问下一层存储');
-    await t.pumpAndSettle();
-    expect(
-      key.currentState!.document!.cards.single.responses['0'],
-      '需要访问下一层存储',
-    );
-    await key.currentState!.flush();
-    expect(
-      StudyDocument.fromJson(api.doc).cards.single.responses['0'],
-      '需要访问下一层存储',
-    );
-    key.currentState!.document!.undo();
-    await t.pumpAndSettle();
-    expect(t.widget<TextField>(input).controller!.text, '');
-    await t.pumpWidget(const SizedBox());
-    await t.pumpAndSettle();
-  });
   testWidgets('drawn ink is attached as one bounded real PNG after 「看图」', (
     t,
   ) async {
@@ -1863,12 +1822,12 @@ void main() {
           ),
           StudyCard(
             id: 'answer',
-            type: 'explanation',
+            type: 'markdown',
             layer: 'main',
             rect: const Rect.fromLTWH(130, 60, 520, 440),
             title: '协议卡',
             generation: 'protocol-fixture',
-            blocks: [StudyBlock(type: 'paragraph', text: '引用导航测试')],
+            text: '引用导航测试',
             sources: [
               StudyAnchor(
                 id: 'object-source',
@@ -1884,7 +1843,9 @@ void main() {
         ]);
       final key = await open(t, FixtureApi(d.json()));
       final before = key.currentState!.document!.camera;
-      await t.tap(find.textContaining('TEXT · 后选中'));
+      await t.tap(find.byTooltip(l10n.studyCardMore).hitTestable().first);
+      await t.pumpAndSettle();
+      await t.tap(find.text(l10n.studySelectionSource('后选中')));
       await t.pumpAndSettle();
       expect(key.currentState!.document!.camera, isNot(before));
       // It lands like a citation: the passage lit, and a way back.

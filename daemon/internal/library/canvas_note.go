@@ -95,8 +95,6 @@ func (l *Library) snapshotCardNote(ctx context.Context, h CanvasHandle, c *Study
 		return err
 	}
 	c.Text = n.Body
-	c.Blocks = nil
-	c.Responses = nil
 	c.Generation = "markdown"
 	c.DocumentID = ""
 	c.Source = ""

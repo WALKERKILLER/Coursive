@@ -8,8 +8,6 @@ import (
 	"math"
 	"path"
 	"slices"
-	"sort"
-	"strconv"
 	"strings"
 	"unicode/utf16"
 
@@ -41,16 +39,6 @@ type StudyBrush struct {
 	Pressure  float64 `json:"pressure"`
 	Smoothing float64 `json:"smoothing"`
 	SquareTip bool    `json:"square_tip"`
-}
-type StudyBlock struct {
-	Type     string     `json:"type"`
-	Text     string     `json:"text,omitempty"`
-	Items    []string   `json:"items,omitempty"`
-	Columns  []string   `json:"columns,omitempty"`
-	Rows     [][]string `json:"rows,omitempty"`
-	Language string     `json:"language,omitempty"`
-	Hint     string     `json:"hint,omitempty"`
-	Answer   string     `json:"answer,omitempty"`
 }
 type StudyConnection struct {
 	Color     uint32 `json:"color,omitempty"`
@@ -130,40 +118,6 @@ type StudyContext struct {
 }
 
 func studyHash(s string) string { return fmt.Sprintf("%x", sha256.Sum256([]byte(s))) }
-func studyText(o StudyObject) string {
-	if len(o.Blocks) == 0 {
-		return o.Text
-	}
-	lines := []string{}
-	for _, b := range o.Blocks {
-		parts := append([]string{b.Text}, b.Items...)
-		parts = append(parts, strings.Join(b.Columns, " | "))
-		for _, r := range b.Rows {
-			parts = append(parts, strings.Join(r, " | "))
-		}
-		parts = append(parts, b.Hint, b.Answer)
-		nonempty := []string{}
-		for _, v := range parts {
-			if v != "" {
-				nonempty = append(nonempty, v)
-			}
-		}
-		lines = append(lines, strings.Join(nonempty, "\n"))
-	}
-	text := strings.Join(lines, "\n")
-	if len(o.Responses) > 0 {
-		keys := []string{}
-		for k := range o.Responses {
-			keys = append(keys, k)
-		}
-		sort.Strings(keys)
-		text += "\n用户作答"
-		for _, k := range keys {
-			text += "\n" + k + ": " + o.Responses[k]
-		}
-	}
-	return text
-}
 func validRegion(r []float64, normalized bool) bool {
 	if len(r) == 0 {
 		return true
@@ -183,45 +137,8 @@ func validRegion(r []float64, normalized bool) bool {
 }
 func validateStudyContent(o StudyObject) error {
 	bad := func() error { return fmt.Errorf("%w：知识结构或来源无效", ErrStudyInvalid) }
-	if len(o.Responses) > 32 {
+	if len(o.Sources) > maxStudySources || o.Page < 0 || o.Page > 100000 || len(o.DocumentID) > 1000 || len(o.Generation) > 100 {
 		return bad()
-	}
-	for k, v := range o.Responses {
-		i, e := strconv.Atoi(k)
-		if e != nil || i < 0 || i >= len(o.Blocks) || o.Blocks[i].Type != "exercise" || len(v) > 16000 {
-			return bad()
-		}
-	}
-	if len(o.Blocks) > 32 || len(o.Sources) > maxStudySources || o.Page < 0 || o.Page > 100000 || len(o.DocumentID) > 1000 || len(o.Generation) > 100 {
-		return bad()
-	}
-	for _, b := range o.Blocks {
-		switch b.Type {
-		case "heading", "paragraph", "list", "steps", "table", "code", "math", "exercise":
-		default:
-			return bad()
-		}
-		if len(b.Text)+len(b.Hint)+len(b.Answer) > 48000 || len(b.Items) > 30 || len(b.Columns) > 8 || len(b.Rows) > 30 || len(b.Language) > 80 {
-			return bad()
-		}
-		for _, v := range append(append([]string{}, b.Items...), b.Columns...) {
-			if len(v) > 8000 {
-				return bad()
-			}
-		}
-		if b.Type == "table" && len(b.Columns) == 0 {
-			return bad()
-		}
-		for _, row := range b.Rows {
-			if len(row) != len(b.Columns) {
-				return bad()
-			}
-			for _, v := range row {
-				if len(v) > 8000 {
-					return bad()
-				}
-			}
-		}
 	}
 	for _, a := range o.Sources {
 		if !validStudyAnchor(a) {
@@ -239,7 +156,7 @@ func validStudyAnchor(a StudyAnchor) bool {
 		return false
 	}
 	switch a.Kind {
-	case "file", "group", "pdf", "text", "image", "video", "ink", "note", "explanation", "knowledge", "practice":
+	case "file", "group", "pdf", "text", "image", "video", "ink":
 	default:
 		return false
 	}
@@ -377,7 +294,7 @@ func (l *Library) canvasContext(ctx context.Context, canvas, id string, q StudyC
 		if scoped, ok := q.Selections[o.ID]; ok {
 			selection = scoped
 		}
-		text := studyText(o)
+		text := o.Text
 		if o.externalNote() {
 			if noteCanvas.Root == nil {
 				noteCanvas, e = l.resolveCanvas(ctx, canvas)

@@ -15,6 +15,14 @@ StudyStroke line({String layer = 'main', String anchor = ''}) => StudyStroke(
   width: 3,
 );
 void main() {
+  test('a retired card cannot be opened as an empty editable document', () {
+    final old = StudyDocument().json()
+      ..['objects'] = [
+        {'id': 'old', 'type': 'practice', 'blocks': [{'type': 'exercise', 'text': 'saved work'}]},
+      ];
+    expect(() => StudyDocument.fromJson(old), throwsFormatException);
+  });
+
   test('widget fallback and independent state survive copying and saving', () {
     final original = StudyDocument()..cards.add(StudyCard(id:'widget1',type:'widget',layer:'main',
       rect:const Rect.fromLTWH(0,0,100,100),widget:{'plugin_id':'lab','object_type':'lab.demo',

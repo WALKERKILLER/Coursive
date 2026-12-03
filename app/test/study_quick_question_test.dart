@@ -260,7 +260,7 @@ void main() {
   }
 
   testWidgets(
-    'a handout saved by a previous version can still be pinned, answered and reviewed',
+    'pinning a handout retains its full Markdown and source after reopening',
     (t) async {
       final api = SelectionApi(document().json());
       api.conversations['sidebar-saved'] = {
@@ -278,46 +278,16 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.text('留在画布'));
       await t.pumpAndSettle();
-      final card = key.currentState!.document!.cards.singleWhere(
-        (c) => c.handout,
-      );
+      final card = key.currentState!.document!.cards.singleWhere((c) => c.pinnedAnswer);
+      final turn = (api.conversations['sidebar-saved']!['turns'] as List).single;
       expect(card.title, '进程调度');
-      expect(card.blocks.map((b) => b.type), [
-        'paragraph',
-        'exercise',
-        'paragraph',
-      ]);
+      expect(card.type, 'markdown');
+      expect(card.text, turn['answer']);
       expect(card.sources.single.objectId, 'p0');
-      final review = find.widgetWithText(TextButton, '核对作答');
-      expect(t.widget<TextButton>(review).onPressed, isNull);
-      final input = find.descendant(
-        of: find.byKey(ValueKey('${card.id}/answer/1')),
-        matching: find.byType(TextField),
-      );
-      await t.ensureVisible(input);
-      await t.enterText(input, '不同进程在不同时间片运行');
-      await t.pumpAndSettle();
-      await key.currentState!.flush();
-      expect(
-        StudyDocument.fromJson(api.doc).cards
-            .singleWhere((c) => c.handout)
-            .responses['1'],
-        '不同进程在不同时间片运行',
-      );
-      await t.ensureVisible(review);
-      await t.tap(review);
-      await t.pumpAndSettle();
-      expect(api.request?['question'], contains('不同进程在不同时间片运行'));
-      expect(api.request?['question'], contains('Content 0'));
-      expect(api.selection?['objects'], [card.id]);
-      final aside = key.currentState!.document!.cards.singleWhere((c) => c.passageAside);
-      expect(aside.sources.single.objectId, card.id);
-      await key.currentState!.flush();
-      final saved = StudyDocument.fromJson(api.doc).cards.singleWhere((c) => c.passageAside);
-      final turn = (api.conversations[saved.conversationId]!['turns'] as List).single;
-      expect(turn['question'], contains('为什么单核也能并发'));
-      expect(turn['question'], contains('不同进程在不同时间片运行'));
-      expect(card.responses['1'], '不同进程在不同时间片运行');
+      expect(await key.currentState!.flush(), isTrue);
+      final reopened = StudyDocument.fromJson(api.doc).cards.singleWhere((c) => c.pinnedAnswer);
+      expect(reopened.text, turn['answer']);
+      expect(reopened.sources.single.quote, 'Content 0');
       await t.pumpWidget(const SizedBox());
       await t.pump(const Duration(seconds: 2));
     },

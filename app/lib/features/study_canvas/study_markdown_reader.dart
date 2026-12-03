@@ -32,9 +32,9 @@ typedef _MarkdownMark = ({StudyAnchor anchor, bool highlight});
 class _MarkdownPassageMarks {
   StudyDocument? _document;
   int _edit = -1;
-  final _byCard = <String, Map<int, List<_MarkdownMark>>>{};
+  final _byCard = <String, List<_MarkdownMark>>{};
 
-  List<_MarkdownMark> forBlock(StudyDocument document, String cardId, int block) {
+  List<_MarkdownMark> forCard(StudyDocument document, String cardId) {
     if (!identical(_document, document) || _edit != document.edit) {
       _document = document;
       _edit = document.edit;
@@ -48,20 +48,18 @@ class _MarkdownPassageMarks {
               anchor.quote.isEmpty) {
             continue;
           }
-          final section = int.tryParse(parts[1]);
-          if (section == null) continue;
-          (_byCard[anchor.objectId] ??= {})
-              .putIfAbsent(section - 1, () => [])
-              .add((anchor: anchor, highlight: linked.passageNote));
+          if (parts[1] == '0') {
+            (_byCard[anchor.objectId] ??= []).add((anchor: anchor, highlight: linked.passageNote));
+          }
         }
       }
     }
-    return _byCard[cardId]?[block] ?? const [];
+    return _byCard[cardId] ?? const [];
   }
 }
 
 extension _StudyMarkdownEditing on StudyCanvasState {
-  Widget _markdownPassage(StudyCard card, String body, {int block = -1, int? sectionOffset, Widget? rendered}) {
+  Widget _markdownPassage(StudyCard card, String body, {int? sectionOffset, Widget? rendered}) {
     final content = rendered ?? CoursiveMarkdown(
       body,
       lectureId: widget.standalone ? '' : widget.ctl.lectureId,
@@ -80,12 +78,11 @@ extension _StudyMarkdownEditing on StudyCanvasState {
         (_palette.tool == StudyTool.select || sectionOffset != null) && !_contacts.pdfPinching && !_captureSession.rendering;
     final marks = _captureSession.rendering
         ? const <_MarkdownMark>[]
-        : _passageMarks.forBlock(document!, card.id, block);
+        : _passageMarks.forCard(document!, card.id);
     if (!selectable && marks.isEmpty) return content;
     return _SelectableMarkdownPassage(
-      key: ValueKey('markdown/${card.id}/$block'),
+      key: ValueKey('markdown/${card.id}'),
       card: card,
-      block: block,
       sectionOffset: sectionOffset,
       body: body,
       selectable: selectable,
@@ -267,7 +264,6 @@ class _SelectableMarkdownPassage extends StatefulWidget {
   const _SelectableMarkdownPassage({
     super.key,
     required this.card,
-    required this.block,
     this.sectionOffset,
     required this.body,
     required this.selectable,
@@ -285,7 +281,6 @@ class _SelectableMarkdownPassage extends StatefulWidget {
   });
   final StudyCard card;
   final String body;
-  final int block;
   final int? sectionOffset;
   final bool selectable;
   final List<_MarkdownMark> marks;
@@ -396,7 +391,7 @@ class _SelectableMarkdownPassageState
     if (evidence?['anchor'] is! Map) return;
     final anchor = StudyAnchor.fromJson(evidence!['anchor'] as Map);
     if (anchor.objectId != widget.card.id ||
-        !anchor.id.startsWith('md-${widget.block + 1}-') ||
+        !anchor.id.startsWith('md-0-') ||
         anchor.quote.isEmpty) {
       return;
     }
@@ -503,11 +498,7 @@ class _SelectableMarkdownPassageState
     return null;
   }
 
-  int get _sourceBase => widget.sectionOffset ?? (widget.block < 0
-      ? 0
-      : widget.card.blocks
-            .take(widget.block)
-            .fold<int>(0, (n, b) => n + b.plainText.length + 1));
+  int get _sourceBase => widget.sectionOffset ?? 0;
 
   @override
   void didUpdateWidget(_SelectableMarkdownPassage old) {
@@ -541,12 +532,11 @@ class _SelectableMarkdownPassageState
     if (r == null || _quote.trim().isEmpty || _quote.length > 2000) return null;
     final start = math.min(r.startOffset, r.endOffset),
         end = math.max(r.startOffset, r.endOffset);
-    final locator = 'md-${widget.block + 1}-$start-$end';
+    final locator = 'md-0-$start-$end';
     final previous = _lastPassage;
     if (previous != null &&
         previous.quote == _quote &&
-        previous.locator == locator &&
-        widget.block < 0) {
+        previous.locator == locator) {
       return previous;
     }
     final body = widget.body;

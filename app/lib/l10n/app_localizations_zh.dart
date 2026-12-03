@@ -4628,12 +4628,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get activityTranscriptsHeader => '完成转写';
 
   @override
-  String get practiceHint => '提示';
-
-  @override
-  String get practiceCorrectAnswer => '正确答案';
-
-  @override
   String get assistantPromptBusy => '助手正在回复，请稍后再试';
 
   @override
@@ -5857,15 +5851,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get studyAnswerShowPinned => '已在画布 · 查看';
 
   @override
-  String get studyHandoutExcerpts => '讲义来源摘录';
-
-  @override
-  String get studyHandoutQuestion => '题目';
-
-  @override
-  String get studyHandoutMyAnswer => '我的作答';
-
-  @override
   String get studyArchiveDraft => '未发送的草稿';
 
   @override
@@ -6582,7 +6567,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get studyLinkTitle => '选区链接';
 
   @override
-  String get studyLinkDescription => '点击下方来源定位到关联选区';
+  String get studyLinkDescription => '在卡片菜单中选择来源，跳转到关联选区。';
 
   @override
   String get studySelectionChanged => '操作期间画布已改变，请重新选择后重试';
@@ -6872,16 +6857,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get studyBackToPassage => '返回原文';
-
-  @override
-  String get studyHandoutReview => '核对作答';
-
-  @override
-  String get studyHandoutContinue => '继续阅读';
-
-  @override
-  String get studyHandoutReviewPrompt =>
-      '请核对我对这道讲义自测的作答。指出我写对的一步和需要补的一步，用讲义与原文依据说明。没有依据的细节请指出，不要替我改写作答。';
 
   @override
   String get outlineConfirmTitle => '整理为复习提纲';
@@ -7234,15 +7209,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get studyTransformSelection => '调整大小或旋转';
-
-  @override
-  String get studyBlockListInput => '每行一项';
-
-  @override
-  String get studyBlockTableInput => '首行为列名，用 Tab 分隔单元格';
-
-  @override
-  String get studyBlockInvalid => '内容超过限制或表格列数不一致';
 
   @override
   String get studyOpenMaterial => '展开阅读或播放';

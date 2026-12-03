@@ -312,7 +312,7 @@ extension _StudyMaterialReader on StudyCanvasState {
           Center(child: Text(l10n.studyImageFailed)),
     ),
     'video' => _recordingSurface(d, c),
-    'markdown' when c.readerCard => SingleChildScrollView(
+    'markdown' => SingleChildScrollView(
       key: PageStorageKey('study-reader/${c.id}'),
       primary: false,
       physics: _contacts.pdfPinching
@@ -320,27 +320,6 @@ extension _StudyMaterialReader on StudyCanvasState {
           : null,
       padding: const EdgeInsets.all(18),
       child: _markdownPassage(c, c.text),
-    ),
-    'note' || 'explanation' || 'knowledge' || 'practice' => KeyedSubtree(
-      key: ValueKey('${c.id}:$_cardTextEpoch'),
-      child: _KnowledgeBody(
-        card: c,
-        markdown: c.handout
-            ? (index, body) => _markdownPassage(c, body, block: index)
-            : null,
-        onSource: _focusSource,
-        editable: d.editable(c.layer),
-        onBeginAnswer: d.checkpoint,
-        onExercise: c.handout
-            ? (index, review) => _askAboutHandout(c, index, review: review)
-            : null,
-        onAnswer: (i, value) {
-          if (d.editable(c.layer)) {
-            c.responses['$i'] = value;
-            d.changed();
-          }
-        },
-      ),
     ),
     _ => SingleChildScrollView(
       key: ValueKey('${c.id}:$_cardTextEpoch'),
@@ -506,35 +485,6 @@ extension _StudyMaterialReader on StudyCanvasState {
         ),
       _ => _inlineMaterial(d, card),
     };
-    if (card.generated) {
-      return _StructuredNoteReader(
-        card: card,
-        title: _cardHeader(card),
-        body: body,
-        aside: inlineAside,
-        close: _closeMaterialReader,
-        closeAside: closeAside,
-        editable: d.editable(card.layer),
-        save: (base, blocks) {
-          final live = document?.cards
-              .where((c) => c.id == card.id)
-              .firstOrNull;
-          if (live == null ||
-              !document!.editable(live.layer) ||
-              _blockRevision(live) != base) {
-            _toast(l10n.studySelectionChanged);
-            return false;
-          }
-          if (jsonEncode(live.blocks.map((b) => b.json()).toList()) !=
-              jsonEncode(blocks.map((b) => b.json()).toList())) {
-            document!.checkpoint();
-            live.blocks = blocks;
-            document!.changed();
-          }
-          return true;
-        },
-      );
-    }
     return _MaterialFocusScaffold(
       title: _cardHeader(card),
       close: _closeMaterialReader,

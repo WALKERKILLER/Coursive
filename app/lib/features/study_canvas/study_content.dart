@@ -83,63 +83,6 @@ class StudyAnchor {
   }
 }
 
-class StudyBlock {
-  StudyBlock({
-    required this.type,
-    this.text = '',
-    this.items = const [],
-    this.columns = const [],
-    this.rows = const [],
-    this.language = '',
-    this.hint = '',
-    this.answer = '',
-  });
-  final String type;
-  String text, language, hint, answer;
-  List<String> items, columns;
-  List<List<String>> rows;
-  Map<String, dynamic> json() => {
-    'type': type,
-    'text': text,
-    'items': items,
-    'columns': columns,
-    'rows': rows,
-    'language': language,
-    'hint': hint,
-    'answer': answer,
-  };
-  factory StudyBlock.fromJson(Map m) => StudyBlock(
-    type: '${m['type']}',
-    text: '${m['text'] ?? ''}',
-    items: (m['items'] as List? ?? []).cast<String>(),
-    columns: (m['columns'] as List? ?? []).cast<String>(),
-    rows: [
-      for (final r in m['rows'] as List? ?? []) (r as List).cast<String>(),
-    ],
-    language: '${m['language'] ?? ''}',
-    hint: '${m['hint'] ?? ''}',
-    answer: '${m['answer'] ?? ''}',
-  );
-  StudyBlock copy() => StudyBlock(
-    type: type,
-    text: text,
-    items: items,
-    columns: columns,
-    rows: List.of(rows),
-    language: language,
-    hint: hint,
-    answer: answer,
-  );
-  String get plainText => [
-    text,
-    ...items,
-    columns.join(' | '),
-    ...rows.map((r) => r.join(' | ')),
-    hint,
-    answer,
-  ].where((s) => s.isNotEmpty).join('\n');
-}
-
 enum StudyCardEdge { top, right, bottom, left }
 
 class StudyConnection {

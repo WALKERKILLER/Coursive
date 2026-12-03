@@ -97,7 +97,8 @@ void main() {
         d.cards.add(
           StudyCard(
             id: id,
-            type: id == 'lecture' ? 'lecture' : 'video',
+            type: id == 'lecture' ? 'video' : 'markdown',
+            sourceLectureId: id == 'lecture' ? 'fixture' : '',
             layer: id == 'lecture' && state == 'hidden' ? 'hidden' : 'main',
             rect: const Rect.fromLTWH(0, 0, 200, 100),
           ),

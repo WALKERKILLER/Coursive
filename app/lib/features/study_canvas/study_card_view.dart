@@ -97,11 +97,12 @@ extension _StudyCardView on StudyCanvasState {
       if (d.editable(c.layer)) (l10n.commonRename, Icons.drive_file_rename_outline, () => _renameCard(c)),
       (l10n.cardMemory,Icons.psychology_outlined,()=>_cardMemory(c)),
       if(c.origin case final origin?) (l10n.canvasOrigin,Icons.call_split,()=>openCardLocation(context,widget.api,origin['canvas_id'],origin['card_id'])),
-      if (!c.generated)
-        for (final source in c.sources.skip(c.passageLinked ? 1 : 0))
+      for (final source in c.sources.skip(c.passageLinked ? 1 : 0))
           (
             l10n.studySelectionSource(
-              source.page > 0 ? '${source.kind} · ${source.page}' : source.kind,
+              source.quote.isNotEmpty
+                  ? source.quote.characters.take(56).toString()
+                  : source.page > 0 ? '${source.kind} · ${source.page}' : source.kind,
             ),
             Icons.link,
             () => _focusSource(source),
@@ -179,10 +180,6 @@ extension _StudyCardView on StudyCanvasState {
                           'video' => Icons.smart_display_outlined,
                           'conversation' => Icons.forum_outlined,
                           'image' => Icons.image_outlined,
-                          'note' ||
-                          'explanation' ||
-                          'knowledge' => Icons.lightbulb_outline_rounded,
-                          'practice' => Icons.quiz_outlined,
                           _ => Icons.description_outlined,
                         },
                         size: 16,

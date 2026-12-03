@@ -46,7 +46,7 @@ func (l *Library) canvasIndex(ctx context.Context, h CanvasHandle, d StudyDocume
 		c.Cards = append(c.Cards, row)
 	}
 	for _, o := range d.Objects {
-		title, body := o.Title, studyText(o)
+		title, body := o.Title, o.Text
 		if o.externalNote() {
 			n, err := l.cardNote(ctx, h, o)
 			if err != nil && !errors.Is(err, sql.ErrNoRows) {

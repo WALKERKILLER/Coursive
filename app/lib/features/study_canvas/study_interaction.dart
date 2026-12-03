@@ -418,7 +418,7 @@ extension _StudyInteraction on StudyCanvasState {
     if (region == null) {
       return const {'image', 'pdf'}.contains(c.type)
           ? false
-          : c.contentText.trim().isNotEmpty;
+          : c.text.trim().isNotEmpty;
     }
     if (c.type != 'pdfdoc' || c.quarterTurns % 4 != 0) return false;
     double n(Object? v) => v is num && v.isFinite ? v.toDouble() : 0;

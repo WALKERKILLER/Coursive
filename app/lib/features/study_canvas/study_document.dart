@@ -741,11 +741,7 @@ enum StudySelectionKind { ink, text, document, video, other }
 
 StudySelectionKind studyCardSelectionKind(StudyCard card) =>
     switch (card.type) {
-      'markdown' ||
-      'note' ||
-      'explanation' ||
-      'knowledge' ||
-      'practice' => StudySelectionKind.text,
+      'markdown' => StudySelectionKind.text,
       'pdfdoc' || 'pdf' || 'image' => StudySelectionKind.document,
       'video' => StudySelectionKind.video,
       _ => StudySelectionKind.other,

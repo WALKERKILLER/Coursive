@@ -57,41 +57,39 @@ type StudyOrigin struct {
 	ForkedAt int64  `json:"forked_at"`
 }
 type StudyObject struct {
-	Origin          *StudyOrigin      `json:"origin,omitempty"`
-	CommitID        string            `json:"commit_id,omitempty"`
-	Widget          *StudyWidget      `json:"widget,omitempty"`
-	ContentScale    float64           `json:"content_scale,omitempty"`
-	Rotation        float64           `json:"rotation,omitempty"`
-	QuarterTurns    int               `json:"quarter_turns,omitempty"`
-	ID              string            `json:"id"`
-	Type            string            `json:"type"`
-	Layer           string            `json:"layer"`
-	X               float64           `json:"x"`
-	Y               float64           `json:"y"`
-	W               float64           `json:"w"`
-	H               float64           `json:"h"`
-	HeaderTitle     string            `json:"header_title,omitempty"`
-	Title           string            `json:"title"`
-	Text            string            `json:"text,omitempty"`
-	Path            string            `json:"path,omitempty"`
-	Source          string            `json:"source,omitempty"`
-	DocumentID      string            `json:"document_id,omitempty"`
-	Page            int               `json:"page,omitempty"`
-	PageCount       int               `json:"page_count,omitempty"`
-	PageAspect      float64           `json:"page_aspect,omitempty"`
-	TextBoxes       []StudyTextBox    `json:"text_boxes,omitempty"`
-	Generation      string            `json:"generation,omitempty"`
-	Blocks          []StudyBlock      `json:"blocks,omitempty"`
-	Sources         []StudyAnchor     `json:"sources,omitempty"`
-	Responses       map[string]string `json:"responses,omitempty"`
-	ConversationID  string            `json:"conversation_id,omitempty"`
-	Collapsed       bool              `json:"collapsed,omitempty"`
-	PositionLocked  bool              `json:"position_locked,omitempty"`
-	ExpandedH       float64           `json:"expanded_h,omitempty"`
-	SourceLectureID string            `json:"source_lecture_id,omitempty"`
-	OriginalPath    string            `json:"original_path,omitempty"`
-	PDFPaged        bool              `json:"pdf_paged,omitempty"`
-	PDFColumn       string            `json:"pdf_column,omitempty"`
+	Origin          *StudyOrigin   `json:"origin,omitempty"`
+	CommitID        string         `json:"commit_id,omitempty"`
+	Widget          *StudyWidget   `json:"widget,omitempty"`
+	ContentScale    float64        `json:"content_scale,omitempty"`
+	Rotation        float64        `json:"rotation,omitempty"`
+	QuarterTurns    int            `json:"quarter_turns,omitempty"`
+	ID              string         `json:"id"`
+	Type            string         `json:"type"`
+	Layer           string         `json:"layer"`
+	X               float64        `json:"x"`
+	Y               float64        `json:"y"`
+	W               float64        `json:"w"`
+	H               float64        `json:"h"`
+	HeaderTitle     string         `json:"header_title,omitempty"`
+	Title           string         `json:"title"`
+	Text            string         `json:"text,omitempty"`
+	Path            string         `json:"path,omitempty"`
+	Source          string         `json:"source,omitempty"`
+	DocumentID      string         `json:"document_id,omitempty"`
+	Page            int            `json:"page,omitempty"`
+	PageCount       int            `json:"page_count,omitempty"`
+	PageAspect      float64        `json:"page_aspect,omitempty"`
+	TextBoxes       []StudyTextBox `json:"text_boxes,omitempty"`
+	Generation      string         `json:"generation,omitempty"`
+	Sources         []StudyAnchor  `json:"sources,omitempty"`
+	ConversationID  string         `json:"conversation_id,omitempty"`
+	Collapsed       bool           `json:"collapsed,omitempty"`
+	PositionLocked  bool           `json:"position_locked,omitempty"`
+	ExpandedH       float64        `json:"expanded_h,omitempty"`
+	SourceLectureID string         `json:"source_lecture_id,omitempty"`
+	OriginalPath    string         `json:"original_path,omitempty"`
+	PDFPaged        bool           `json:"pdf_paged,omitempty"`
+	PDFColumn       string         `json:"pdf_column,omitempty"`
 }
 type StudyStroke struct {
 	ID      string       `json:"id"`
@@ -288,7 +286,11 @@ func (h CanvasHandle) document() (StudyDocument, error) {
 	st, e := root.Lstat(rel)
 	if os.IsNotExist(e) {
 		if h.Kind == "notebook" {
-			return readSplitNotebook(root, h.Dir)
+			doc, err := readSplitNotebook(root, h.Dir)
+			if err == nil {
+				err = doc.checkFormat()
+			}
+			return doc, err
 		}
 		return emptyStudy(h.LectureID), nil
 	}
@@ -320,6 +322,9 @@ func (h CanvasHandle) document() (StudyDocument, error) {
 	if e != nil {
 		return d, fmt.Errorf("画布文件无法读取：%w", e)
 	}
+	if err := d.checkFormat(); err != nil {
+		return StudyDocument{}, err
+	}
 	sum := sha256.Sum256(b)
 	d.BaseHash = hex.EncodeToString(sum[:])
 	return d, nil
@@ -331,9 +336,27 @@ func (l *Library) StudyCanvas(ctx context.Context, id string) (StudyDocument, er
 const studyPositionLockFormat = 8
 const studyWidgetFormat = 9
 
+// Reject a retired format before a client can round-trip and discard its fields.
+func (d StudyDocument) checkFormat() error {
+	if d.Version < 1 || d.Version > studyWidgetFormat {
+		return fmt.Errorf("%w：不支持的画布版本", ErrStudyInvalid)
+	}
+	for _, card := range d.Objects {
+		switch card.Type {
+		case "markdown", "file", "group", "image", "pdf", "pdfdoc", "video", "conversation", "widget":
+		default:
+			return fmt.Errorf("%w：不支持的卡片类型", ErrStudyInvalid)
+		}
+	}
+	return nil
+}
+
 func validateStudy(d StudyDocument, root *os.Root, dir string) error {
 	invalid := func(s string) error { return fmt.Errorf("%w：%s", ErrStudyInvalid, s) }
-	if (d.Version < 1 || d.Version > studyWidgetFormat) || d.Revision < 0 || !finite(d.Camera.X) || !finite(d.Camera.Y) || !finite(d.Camera.Z) || d.Camera.Z < 0.05 || d.Camera.Z > 8 {
+	if err := d.checkFormat(); err != nil {
+		return err
+	}
+	if d.Revision < 0 || !finite(d.Camera.X) || !finite(d.Camera.Y) || !finite(d.Camera.Z) || d.Camera.Z < 0.05 || d.Camera.Z > 8 {
 		return invalid("版本或视图")
 	}
 	if len(d.Layers) < 1 || len(d.Layers) > 32 || len(d.Objects) > 2000 || len(d.Strokes) > 30000 {
@@ -403,14 +426,8 @@ func validateStudy(d StudyDocument, root *os.Root, dir string) error {
 				return fmt.Errorf("%w：%v", ErrStudyInvalid, err)
 			}
 		}
-		switch a.Type {
-		case "file":
-			if a.Source == "" || a.Path != a.Source || a.Text != "" || len(a.Blocks) != 0 || a.Generation != "" {
-				return invalid("文件卡的素材引用")
-			}
-		case "group", "widget", "pdfdoc", "conversation", "markdown", "image", "pdf", "video", "note", "explanation", "knowledge", "practice":
-		default:
-			return invalid("卡片类型")
+		if a.Type == "file" && (a.Source == "" || a.Path != a.Source || a.Text != "" || a.Generation != "") {
+			return invalid("文件卡的素材引用")
 		}
 		if a.Page < 0 || a.PageCount < 0 || a.PageCount > 5000 || len(a.TextBoxes) > 20000 {
 			return invalid("文档页码或文字位置")

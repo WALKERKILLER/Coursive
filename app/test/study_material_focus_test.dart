@@ -213,7 +213,7 @@ void main() {
       await t.tap(find.byTooltip(l10n.studySaveCaption));
       await t.pumpAndSettle();
       final note = canvas.document!.cards.last;
-      expect(note.contentText, contains('Exact caption'));
+      expect(note.text, contains('Exact caption'));
       final anchor = note.sources.single;
       expect(
         [anchor.objectId, anchor.timeStartMs, anchor.timeEndMs],
@@ -298,63 +298,6 @@ void main() {
       expect((doc.camera, doc.zoom), camera);
       expect(doc.cards.single.generation, isEmpty);
       expect(doc.cards.single.type, 'markdown');
-      await close(t);
-    },
-  );
-
-  testWidgets(
-    'focused exercise retains its answers, escaped table cells and code on edit',
-    (t) async {
-      final card = sample('practice')
-        ..blocks = [
-          StudyBlock(type: 'exercise', text: 'What?', answer: 'Expected'),
-          StudyBlock(
-            type: 'table',
-            columns: ['A', 'B'],
-            rows: [
-              ['a\tb', 'line\nnext'],
-            ],
-          ),
-          StudyBlock(type: 'code', language: 'go', text: 'func run() {}'),
-        ]
-        ..responses = {'0': 'Old answer'};
-      final key = await fixture.open(
-        t,
-        fixture.FixtureApi((sheet()..cards.add(card)).json()),
-      );
-      final doc = key.currentState!.document!;
-      await t.tap(find.byTooltip(l10n.studyOpenMaterial));
-      await t.pumpAndSettle();
-      expect(find.byType(DataTable, skipOffstage: false), findsOneWidget);
-      expect(
-        t.widget<TextField>(find.byType(TextField)).controller!.text,
-        'Old answer',
-      );
-      await t.enterText(find.byType(TextField), 'New answer');
-      await t.tap(find.byTooltip(l10n.commonEdit));
-      await t.pumpAndSettle();
-      final fields = find.byType(TextFormField);
-      await t.enterText(fields.first, 'Changed question');
-      await t.enterText(fields.at(3), 'First\tB\na\\tb\tline\\nnext');
-      await t.tap(find.text(l10n.commonSave));
-      await t.pumpAndSettle();
-      final result = doc.cards.single;
-      expect(result.responses, {'0': 'New answer'});
-      expect(result.blocks.first.text, 'Changed question');
-      expect(result.blocks[1].columns, ['First', 'B']);
-      expect(result.blocks[1].rows, card.blocks[1].rows);
-      expect(result.blocks.last.json(), card.blocks.last.json());
-      expect(result.type, 'practice');
-      await t.tap(find.byTooltip(l10n.commonEdit));
-      await t.pumpAndSettle();
-      await t.enterText(fields.first, 'Stale edit');
-      result.blocks.first.text = 'Elsewhere';
-      doc.changed();
-      await t.pump();
-      await t.tap(find.text(l10n.commonSave));
-      await t.pumpAndSettle();
-      expect(result.blocks.first.text, 'Elsewhere');
-      expect(fields, findsWidgets);
       await close(t);
     },
   );

@@ -63,7 +63,7 @@ extension _StudySourceNavigation on StudyCanvasState {
                           // Legacy cards omitted the end offset. Reuse only an
                           // unchanged full excerpt, never a shorter prefix.
                           c.documentId == legacyIdentity &&
-                              c.contentText == text)
+                              c.text == text)
                     : c.type == (video ? 'video' : 'pdfdoc')),
           )
           .firstOrNull;

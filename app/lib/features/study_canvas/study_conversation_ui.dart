@@ -560,7 +560,7 @@ class _ConversationBodyState extends State<_ConversationBody> {
     final objects = query['objects'] as List? ?? const [];
     if (!objects.contains(id)) query['objects'] = [id, ...objects.take(11)];
 
-    final text = source.contentText;
+    final text = source.text;
     final hash = source.markdownReader ? studyTextFingerprint(source.text) : null;
     final exact =
         passage.start >= 0 &&

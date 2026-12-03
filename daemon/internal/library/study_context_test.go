@@ -81,12 +81,12 @@ func TestStudyContextSelectionTimesAndVisibility(t *testing.T) {
 	}
 }
 
-func TestStudyKnowledgeAndBrushPersistence(t *testing.T) {
+func TestStudyMarkdownAndBrushPersistence(t *testing.T) {
 	l, _ := reviewFixture(t)
 	ctx := context.Background()
 	d, _ := l.StudyCanvas(ctx, "one")
 	d.Version = 2
-	d.Objects = append(d.Objects, StudyObject{ID: "generated", Type: "practice", Layer: "main", X: 900, W: 520, H: 440, Title: "练习", Generation: "run-id", Blocks: []StudyBlock{{Type: "exercise", Text: "缓存命中和失效的路径有何不同？", Hint: "访问层级", Answer: "失效需访问下一层。"}}, Sources: []StudyAnchor{{ID: "video", WorkspaceID: "one", ObjectID: "lecture", Kind: "video", TimeStartMs: 512000, TimeEndMs: 550000}}})
+	d.Objects = append(d.Objects, StudyObject{ID: "generated", Type: "markdown", Layer: "main", X: 900, W: 520, H: 440, Title: "练习", Text: "## 缓存命中与失效\n失效需访问下一层。", Sources: []StudyAnchor{{ID: "video", WorkspaceID: "one", ObjectID: "lecture", Kind: "video", TimeStartMs: 512000, TimeEndMs: 550000}}})
 	d.Connections = []StudyConnection{{ID: "link", From: "lecture", To: "generated", Label: "讲解依据"}}
 	d.Strokes = []StudyStroke{{ID: "s", Gesture: "gesture", Layer: "main", Tool: "pen", Width: 3, Color: 0xff111111, Points: [][3]float64{{1, 2, .5}}, Brush: &StudyBrush{Family: "pencil", Opacity: .6, Pressure: .8, Smoothing: .2}}}
 	d, e := l.SaveStudyCanvas(ctx, "one", d)
@@ -94,7 +94,7 @@ func TestStudyKnowledgeAndBrushPersistence(t *testing.T) {
 		t.Fatal(e)
 	}
 	restored, e := l.StudyCanvas(ctx, "one")
-	if e != nil || restored.Version != 2 || restored.Objects[1].Blocks[0].Answer == "" || restored.Objects[1].Sources[0].TimeStartMs != 512000 || len(restored.Connections) != 1 || restored.Strokes[0].Brush.Family != "pencil" || restored.Strokes[0].Gesture != "gesture" {
+	if e != nil || restored.Version != 2 || restored.Objects[1].Text != d.Objects[1].Text || restored.Objects[1].Sources[0].TimeStartMs != 512000 || len(restored.Connections) != 1 || restored.Strokes[0].Brush.Family != "pencil" || restored.Strokes[0].Gesture != "gesture" {
 		t.Fatal(e, restored)
 	}
 	restored.Connections[0].To = "missing"

@@ -210,7 +210,7 @@ export async function uploadCanvasFile(id, path, bytes) {
 	return response.json();
 }
 export const readCanvasDocument = (id) => get(`${canvasPath(id)}/document`);
-// Preserve header_title, edge anchors, connector styles and commit_id on round trips.
+// Markdown is stored in text. Whole-document saves also carry sources, connections and commit_id.
 export const saveCanvasDocument = (id, document) => api('PUT', `${canvasPath(id)}/document`, document);
 export const readCanvasViewport = (id) => get(`${canvasPath(id)}/viewport`);
 export const saveCanvasViewport = (id, viewport) => api('PUT', `${canvasPath(id)}/viewport`, viewport);

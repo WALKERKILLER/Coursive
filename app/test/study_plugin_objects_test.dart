@@ -169,7 +169,7 @@ void main() {
   test('a stale, invalid or foreign batch commits nothing', () {
     final d = withObjects([object('mine'), object('theirs', plugin: 'lab-two')])
       ..cards.add(
-        StudyCard(id: 'card-1', type: 'note', layer: 'main', rect: Rect.zero),
+        StudyCard(id: 'card-1', type: 'markdown', layer: 'main', rect: Rect.zero),
       );
     final before = jsonEncode(d.json());
     void refused(Map batch, String why) {

@@ -193,7 +193,7 @@ extension _StudyEvidence on StudyCanvasState {
       return _EvidenceView(card, const [], page: a.page);
     }
     if (evidence['kind'] == 'exact_text' && a.end > a.start) {
-      final text = card.type == 'pdfdoc' ? card.text : card.contentText;
+      final text = card.text;
       if (a.end > text.length ||
           (a.quote.isNotEmpty && text.substring(a.start, a.end) != a.quote)) {
         return _EvidenceView.invalid(l10n.studyEvidenceStale);
@@ -286,7 +286,7 @@ extension _StudyEvidence on StudyCanvasState {
     final a = StudyAnchor.fromJson(evidence['anchor'] as Map? ?? const {});
     final card = view.card;
     final markdownPassage = a.id.startsWith('md-') &&
-        (card?.markdownReader == true || card?.handout == true);
+        card?.markdownReader == true;
     if (markdownPassage && card!.collapsed) {
       d.checkpoint();
       _setCardCollapsed(card, false);

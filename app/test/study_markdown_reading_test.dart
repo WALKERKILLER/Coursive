@@ -344,7 +344,7 @@ void main() {
   });
 
   test('Markdown cards retain the same reader across file suffixes and a save', () {
-    expect(imported('assets/source.md').readerCard, isTrue);
+    expect(imported('assets/source.md').markdownReader, isTrue);
     expect(StudyCard.fromJson(imported().json()).markdownReader, isTrue);
     expect(imported('assets/source.txt').markdownReader, isTrue);
   });
@@ -660,7 +660,7 @@ void main() {
             .json(),
       );
       final key = await fixture.open(t, api);
-      final source = find.byKey(const ValueKey('markdown/md/-1'));
+      final source = find.byKey(const ValueKey('markdown/md'));
       final overlay = find
           .descendant(
             of: source,
@@ -796,7 +796,7 @@ void main() {
       expect(find.text('返回原处'), findsNothing);
       final paint = find
           .descendant(
-            of: find.byKey(const ValueKey('markdown/md/-1')),
+            of: find.byKey(const ValueKey('markdown/md')),
             matching: find.byWidgetPredicate(
               (widget) =>
                   widget is CustomPaint && widget.foregroundPainter != null,

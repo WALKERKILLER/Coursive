@@ -84,7 +84,6 @@ import 'study_selection_geometry.dart';
 import 'study_transform.dart';
 import 'study_input_router.dart';
 
-import 'package:val_latex_flutter/val_latex_flutter.dart' hide Segment;
 
 export '../../widgets/coursive_markdown.dart' show studyEvidenceMarkdown;
 
@@ -123,7 +122,6 @@ part 'study_connection_tools.dart';
 part 'study_material_reader.dart';
 part 'study_clip_transcript.dart';
 part 'study_original_reader.dart';
-part 'study_block_editor.dart';
 part 'study_markdown_reader.dart';
 part 'study_passage_layout.dart';
 part 'study_conversation_ui.dart';

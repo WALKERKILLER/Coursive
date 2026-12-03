@@ -43,12 +43,8 @@ class StudyCard {
     this.quarterTurns = 0,
     this.rotation = 0,
     this.contentScale = 1,
-    List<StudyBlock>? blocks,
     List<StudyAnchor>? sources,
-    Map<String, String>? responses,
   }) : _storedText = text,
-       responses = responses ?? {},
-       blocks = blocks ?? [],
        sources = sources ?? [];
   final String id, type;
   final Map<String,dynamic>? widget, origin;
@@ -193,16 +189,13 @@ class StudyCard {
       mapWorld(p, -rotation - quarterTurns * math.pi / 2);
   bool containsWorld(Offset p) => rect.contains(mapWorld(p, -rotation));
   List<Map> textBoxes;
-  List<StudyBlock> blocks;
   List<StudyAnchor> sources;
-  Map<String, String> responses;
   bool get groupFrame => type == 'group';
   StudyCardFamily get family => switch (type) {
     'group' => StudyCardFamily.group,
     'file' => StudyCardFamily.file,
     'markdown' when officeOriginal && const {'.ppt', '.pptx'}.any(source.toLowerCase().endsWith) => StudyCardFamily.paper,
-    'markdown' || 'note' || 'explanation' || 'knowledge' || 'practice' =>
-      StudyCardFamily.note,
+    'markdown' => StudyCardFamily.note,
     'pdfdoc' || 'pdf' => StudyCardFamily.paper,
     'video' => StudyCardFamily.recording,
     'image' => StudyCardFamily.image,
@@ -223,66 +216,54 @@ class StudyCard {
   bool get onCanvas => type != 'conversation' || passageAside;
   bool get courseStream => type == 'video' && sourceLectureId.isNotEmpty && path.isEmpty && originalPath.isEmpty;
   bool get duplicable => type != 'conversation';
-  bool get readerCard => generated || markdownReader;
   bool get readingSurface =>
-      readerCard || passageAside || type == 'markdown' || type == 'pdf' || type == 'pdfdoc';
+      passageAside || type == 'markdown' || type == 'pdf' || type == 'pdfdoc';
   bool get pinnedAnswer =>
-      (type == 'markdown' || type == 'practice') &&
+      type == 'markdown' &&
       generation.startsWith('canvas-turn:');
-  bool get handout => type == 'practice' && pinnedAnswer;
-  bool get generated =>
-      const {'note', 'explanation', 'knowledge', 'practice'}.contains(type);
-  String get contentText {
-    final value = generated ? blocks.map((b) => b.plainText).join('\n') : text;
-    final keys = responses.keys.toList()..sort();
-    return responses.isEmpty
-        ? value
-        : '$value\n用户作答\n${keys.map((k) => '$k: ${responses[k]}').join('\n')}';
+  factory StudyCard.fromJson(Map m) {
+    const kinds = {'markdown', 'file', 'group', 'image', 'pdf', 'pdfdoc', 'video', 'conversation', 'widget'};
+    if (!kinds.contains(m['type'])) throw FormatException(l10n.studyUnknownVersion);
+    return StudyCard(
+      id: '${m['id']}',
+      type: '${m['type']}',
+      layer: '${m['layer']}',
+      rect: Rect.fromLTWH(
+        _n(m['x']),
+        _n(m['y']),
+        _n(m['w'], 600),
+        _n(m['h'], 440),
+      ),
+      origin: (m['origin'] as Map?)?.cast<String,dynamic>(), commitId:m['commit_id'] as String? ?? '',
+      widget: (m['widget'] as Map?)?.cast<String,dynamic>(),
+      headerTitle: '${m['header_title'] ?? ''}',
+      title: '${m['title'] ?? ''}',
+      text: '${m['text'] ?? ''}',
+      path: '${m['path'] ?? ''}',
+      source: '${m['source'] ?? ''}',
+      documentId: '${m['document_id'] ?? m['source'] ?? ''}',
+      page: (m['page'] as num? ?? 0).toInt(),
+      pageCount: (m['page_count'] as num? ?? 0).toInt(),
+      pageAspect: _n(m['page_aspect'], .75),
+      textBoxes: (m['text_boxes'] as List? ?? []).cast<Map>(),
+      generation: '${m['generation'] ?? ''}',
+      conversationId: '${m['conversation_id'] ?? ''}',
+      sourceLectureId: '${m['source_lecture_id'] ?? ''}',
+      originalPath: '${m['original_path'] ?? ''}',
+      pdfColumn: '${m['pdf_column'] ?? ''}',
+      pdfPaged: m['pdf_paged'] == true,
+      collapsed: m['collapsed'] == true,
+      positionLocked: m['position_locked'] == true,
+      expandedH: _n(m['expanded_h']),
+      rotation: _n(m['rotation']),
+      contentScale: _n(m['content_scale'], 1),
+      quarterTurns: (m['quarter_turns'] as num? ?? 0).toInt(),
+      sources: [
+        for (final a in m['sources'] as List? ?? [])
+          StudyAnchor.fromJson(a as Map),
+      ],
+    );
   }
-
-  factory StudyCard.fromJson(Map m) => StudyCard(
-    id: '${m['id']}',
-    type: '${m['type']}',
-    layer: '${m['layer']}',
-    rect: Rect.fromLTWH(
-      _n(m['x']),
-      _n(m['y']),
-      _n(m['w'], 600),
-      _n(m['h'], 440),
-    ),
-    origin: (m['origin'] as Map?)?.cast<String,dynamic>(), commitId:m['commit_id'] as String? ?? '',
-    widget: (m['widget'] as Map?)?.cast<String,dynamic>(),
-    headerTitle: '${m['header_title'] ?? ''}',
-    title: '${m['title'] ?? ''}',
-    text: '${m['text'] ?? ''}',
-    path: '${m['path'] ?? ''}',
-    source: '${m['source'] ?? ''}',
-    documentId: '${m['document_id'] ?? m['source'] ?? ''}',
-    page: (m['page'] as num? ?? 0).toInt(),
-    pageCount: (m['page_count'] as num? ?? 0).toInt(),
-    pageAspect: _n(m['page_aspect'], .75),
-    textBoxes: (m['text_boxes'] as List? ?? []).cast<Map>(),
-    generation: '${m['generation'] ?? ''}',
-    conversationId: '${m['conversation_id'] ?? ''}',
-    sourceLectureId: '${m['source_lecture_id'] ?? ''}',
-    originalPath: '${m['original_path'] ?? ''}',
-    pdfColumn: '${m['pdf_column'] ?? ''}',
-    pdfPaged: m['pdf_paged'] == true,
-    collapsed: m['collapsed'] == true,
-    positionLocked: m['position_locked'] == true,
-    expandedH: _n(m['expanded_h']),
-    rotation: _n(m['rotation']),
-    contentScale: _n(m['content_scale'], 1),
-    quarterTurns: (m['quarter_turns'] as num? ?? 0).toInt(),
-    responses: Map<String, String>.from(m['responses'] as Map? ?? {}),
-    blocks: [
-      for (final b in m['blocks'] as List? ?? []) StudyBlock.fromJson(b as Map),
-    ],
-    sources: [
-      for (final a in m['sources'] as List? ?? [])
-        StudyAnchor.fromJson(a as Map),
-    ],
-  );
   StudyCard copy() => StudyCard(
     id: id,
     type: type,
@@ -312,9 +293,7 @@ class StudyCard {
     quarterTurns: quarterTurns,
     rotation: rotation,
     contentScale: contentScale,
-    blocks: [for (final block in blocks) block.copy()],
     sources: List.of(sources),
-    responses: Map.of(responses),
   ).._passageFrame = _passageFrame
    .._originalPreview = _originalPreview;
   Map<String, dynamic> json() {
@@ -353,8 +332,6 @@ class StudyCard {
     if (rotation != 0) 'rotation': rotation,
     if (contentScale != 1) 'content_scale': contentScale,
     if (quarterTurns != 0) 'quarter_turns': quarterTurns,
-    'responses': responses,
-    'blocks': blocks.map((b) => b.json()).toList(),
     'sources': sources.map((a) => a.json()).toList(),
     };
   }

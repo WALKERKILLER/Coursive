@@ -231,7 +231,7 @@ class Api {
       await post('${canvasPath(id)}/folder/place', {'path': path}) as Map;
 
   Future<dynamic> readCanvasDocument(String id) => get('${canvasPath(id)}/document');
-  /// Saves card header titles, edge anchors and connector styles with the document.
+  /// Card prose lives in text. Sources and connections are stored separately.
   Future<dynamic> saveCanvasDocument(String id, Map document) => put('${canvasPath(id)}/document', document);
   Future<dynamic> readCanvasViewport(String id) => get('${canvasPath(id)}/viewport');
   Future<dynamic> saveCanvasViewport(String id, Map viewport) => put('${canvasPath(id)}/viewport', viewport);

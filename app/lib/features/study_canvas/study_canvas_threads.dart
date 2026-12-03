@@ -187,10 +187,8 @@ extension _CanvasThreads on StudyCanvasState {
         'image',
         'video',
         'ink',
-        'note',
-        'explanation',
-        'knowledge',
-        'practice',
+        'file',
+        'group',
       };
       anchors = sources
           .where((source) => supported.contains(source.kind))
@@ -282,18 +280,11 @@ extension _CanvasThreads on StudyCanvasState {
         : null;
   }
 
-  /// Keeps an answer, or a reviewed outline's [text], as an editable card
-  /// linked to its turn and its sources.
-  void _pinAnswer(
-    Map turn,
-    String conversation, {
-    String? text,
-    String? title,
-  }) {
+  void _pinAnswer(Map turn, String conversation) {
     final d = document;
-    final answer = (text ?? studyPlainAnswer('${turn['answer'] ?? ''}')).trim();
+    final answer = studyPlainAnswer('${turn['answer'] ?? ''}').trim();
     if (d == null || answer.isEmpty || !d.editable(d.activeLayer)) return;
-    final pinned = _pinnedCard(turn, conversation, const []);
+    final pinned = _pinnedCard(turn, conversation);
     if (pinned != null) {
       _revealCard(pinned);
       return;
@@ -303,18 +294,10 @@ extension _CanvasThreads on StudyCanvasState {
       return;
     }
     final question = '${turn['question'] ?? l10n.studyAnswerTitle}';
-    var cardTitle = title ?? question;
-    var cardText = answer;
-    var blocks = <StudyBlock>[];
-    if (title == null && _handoutBrief(question) != null) {
-      cardTitle = l10n.studyQuickHandout;
-      final heading = RegExp(r'^# +([^\n]+)\n').firstMatch(answer);
-      if (heading != null && answer.substring(heading.end).trim().isNotEmpty) {
-        cardTitle = heading.group(1)!.trim();
-        cardText = answer.substring(heading.end).trimLeft();
-      }
-      blocks = _handoutBlocks(cardText);
-    }
+    final heading = RegExp(r'^# +([^\n]+)').firstMatch(answer);
+    final cardTitle = _handoutBrief(question) == null
+        ? question
+        : heading?.group(1)?.trim() ?? l10n.studyQuickHandout;
     // Course passages have no card here until followed; the pin keeps the
     // canvas sources it can lead back to.
     final evidence = studyTurnEvidence(turn)
@@ -334,12 +317,11 @@ extension _CanvasThreads on StudyCanvasState {
     d.cards.add(
       StudyCard(
         id: studyId(),
-        type: blocks.isEmpty ? 'markdown' : 'practice',
+        type: 'markdown',
         layer: d.activeLayer,
         rect: rect,
         title: cardTitle.characters.take(60).toString(),
-        text: blocks.isEmpty ? cardText : '',
-        blocks: blocks,
+        text: answer,
         generation: studyPinGeneration(conversation, '${turn['id']}'),
         sources: anchors,
       ),
@@ -350,86 +332,6 @@ extension _CanvasThreads on StudyCanvasState {
     _update(() => _archive.open = false);
     FocusManager.instance.primaryFocus?.unfocus();
     _toast(l10n.studyAnswerPinned);
-  }
-
-  List<StudyBlock> _handoutBlocks(String text) {
-    final sections = <RegExpMatch>[];
-    String? fence;
-    final lines = RegExp(r'^ {0,3}(`{3,}|~{3,}|## )[^\n]*', multiLine: true);
-    for (final line in lines.allMatches(text)) {
-      final prefix = line.group(1)!;
-      if (fence == null && prefix == '## ') {
-        sections.add(line);
-      } else if (prefix != '## ') {
-        if (fence == null) {
-          fence = prefix;
-        } else if (prefix.startsWith(fence) &&
-            line.group(0)!.trim() == prefix) {
-          fence = null;
-        }
-      }
-    }
-    final blocks = <StudyBlock>[];
-    var offset = 0;
-    var questions = 0;
-    for (var i = 0; i < sections.length && questions < 2; i++) {
-      final section = sections[i];
-      if (section.group(0)!.trim() != '## 自测') continue;
-      final end = i + 1 < sections.length ? sections[i + 1].start : text.length;
-      final question = text.substring(section.end, end).trim();
-      if (question.isEmpty || question.length > 1000) continue;
-      final prose = text.substring(offset, section.start).trim();
-      if (prose.isNotEmpty) {
-        blocks.add(StudyBlock(type: 'paragraph', text: prose));
-      }
-      blocks.add(StudyBlock(type: 'exercise', text: question));
-      questions++;
-      offset = end;
-    }
-    if (blocks.isEmpty) return blocks;
-    final rest = text.substring(offset).trim();
-    if (rest.isNotEmpty) blocks.add(StudyBlock(type: 'paragraph', text: rest));
-    // An unusually long answer still fits a text card if it exceeds the
-    // existing per-block budget on practice cards.
-    if (blocks.any((b) => utf8.encode(b.text).length > 48000)) return [];
-    return blocks;
-  }
-
-  Future<void> _askAboutHandout(
-    StudyCard card,
-    int index, {
-    required bool review,
-  }) {
-    final question = card.blocks[index].text;
-    final answer = card.responses['$index']?.trim() ?? '';
-    final d = document!;
-    final excerpts = card.sources
-        .where((a) {
-          if (a.quote.isEmpty || a.end <= a.start) return false;
-          final view = _evidenceView({
-            'kind': 'exact_text',
-            'anchor': a.json(),
-          });
-          return view.problem == null && view.page == 0;
-        })
-        .take(3)
-        .map((a) => a.quote.characters.take(300).toString());
-    final quoted = excerpts.isEmpty
-        ? ''
-        : '\n\n${l10n.studyHandoutExcerpts}\n${excerpts.join('\n\n')}';
-    return _selectionJob(
-      () => _startAside(
-        beside: card,
-        sourceQuery: {
-          'revision': d.revision,
-          'objects': [card.id],
-          'selection': <String, dynamic>{},
-        },
-        send: review
-            ? '${l10n.studyHandoutReviewPrompt}\n\n${l10n.studyHandoutQuestion}\n$question\n\n${l10n.studyHandoutMyAnswer}\n$answer$quoted'
-            : null,
-      ),
-    );
   }
 
   /// A free place beside [source] (right, below, then left), clear of cards
@@ -476,31 +378,9 @@ extension _CanvasThreads on StudyCanvasState {
     _flyTo(_view.size.center(Offset.zero) - rect.center * d.zoom, d.zoom);
   }
 
-  /// The card a turn was pinned as, found by its generation; edits keep the
-  /// link. Cards pinned before generations match by text only when that
-  /// answer occurs once in [turns].
-  StudyCard? _pinnedCard(Map turn, String conversation, List turns) {
-    final d = document;
-    if (d == null) return null;
+  StudyCard? _pinnedCard(Map turn, String conversation) {
     final generation = studyPinGeneration(conversation, '${turn['id']}');
-    final linked = d.cards
-        .where((c) => c.pinnedAnswer && c.generation == generation)
-        .lastOrNull;
-    if (linked != null || turns.isEmpty) return linked;
-    final answer = '${turn['answer'] ?? ''}'.trim();
-    final same = turns.where(
-      (t) => '${(t as Map)['answer'] ?? ''}'.trim() == answer,
-    );
-    if (answer.isEmpty || same.length != 1) return null;
-    final plain = studyPlainAnswer(answer).trim();
-    return d.cards
-        .where(
-          (c) =>
-              c.type == 'markdown' &&
-              c.generation.isEmpty &&
-              (c.text == answer || c.text == plain),
-        )
-        .lastOrNull;
+    return document?.cards.where((card) => card.pinnedAnswer && card.generation == generation).lastOrNull;
   }
 
   /// Selects a pinned card and carries the view to it.

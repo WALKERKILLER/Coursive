@@ -5,7 +5,7 @@ IconData _sourceIcon(Map source) => switch ('${source['kind']}') {
   'video' => Icons.smart_display_outlined,
   'ink' => Icons.gesture_rounded,
   'image' || 'region' || 'visual' => Icons.crop_rounded,
-  'text' || 'note' => Icons.notes_rounded,
+  'text' || 'markdown' => Icons.notes_rounded,
   _ => Icons.description_outlined,
 };
 

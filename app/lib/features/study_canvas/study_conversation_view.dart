@@ -272,7 +272,7 @@ class _ConversationViewState extends State<_ConversationView> {
     final pin = raw['state'] == 'done' && raw['task'] != 'propose_draft'
         ? _PinButton(
             key: ValueKey('study-pin-answer-${raw['id']}'),
-            pinned: owner._pinnedCard(raw, conversation, widget.turns),
+            pinned: owner._pinnedCard(raw, conversation),
             onPin: () => owner._pinAnswer(raw, conversation),
             onShow: (card) => owner._revealCard(card),
           )

@@ -13,6 +13,45 @@ import (
 	"testing"
 )
 
+func TestRetiredCanvasCannotReplaceCourseMaterials(t *testing.T) {
+	l, _ := reviewFixture(t)
+	ctx := t.Context()
+	good, current := memoryCanvas(t, l, "Healthy", nil)
+	lecture, err := l.Store.Lecture(ctx, "one")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(l.Root, filepath.FromSlash(lecture.Dir))
+	original := filepath.Join(dir, "lecture.mp4")
+	if err := os.WriteFile(original, []byte("original recording"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	board := filepath.Join(dir, "study-canvas.json")
+	for _, raw := range []string{
+		`{"version":3,"objects":[{"type":"practice","blocks":[{"type":"exercise","text":"original prompt"}]}]}`,
+		`{"version":100,"objects":[],"future_field":"unique content"}`,
+	} {
+		if err := os.WriteFile(board, []byte(raw), 0600); err != nil {
+			t.Fatal(err)
+		}
+		list, err := l.ListCanvases(ctx, "", "", 50)
+		if err != nil || len(list) != 1 || list[0].ID != good {
+			t.Fatalf("healthy neighbor unavailable: %+v, %v", list, err)
+		}
+		for _, next := range []*StudyDocument{nil, &current} {
+			if _, err := l.CanvasDocument(ctx, "lec:one", next); !errors.Is(err, ErrStudyInvalid) {
+				t.Fatalf("retired canvas opened or written: %v", err)
+			}
+		}
+		for path, want := range map[string]string{board: raw, original: "original recording"} {
+			got, err := os.ReadFile(path)
+			if err != nil || string(got) != want {
+				t.Fatalf("%s changed: %v", filepath.Base(path), err)
+			}
+		}
+	}
+}
+
 func TestStudyCanvasPersistenceRevisionAndLimits(t *testing.T) {
 	l, _ := reviewFixture(t)
 	ctx := context.Background()

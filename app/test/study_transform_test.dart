@@ -155,10 +155,9 @@ void main() {
   test('single media and aside frames resize each axis independently', () {
     for (final type in [
       'image',
-      'lecture',
       'video',
       'pdfdoc',
-      'note',
+      'markdown',
       'conversation',
     ]) {
       final d = StudyDocument();

@@ -8157,18 +8157,6 @@ abstract class AppLocalizations {
   /// **'完成转写'**
   String get activityTranscriptsHeader;
 
-  /// No description provided for @practiceHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'提示'**
-  String get practiceHint;
-
-  /// No description provided for @practiceCorrectAnswer.
-  ///
-  /// In zh, this message translates to:
-  /// **'正确答案'**
-  String get practiceCorrectAnswer;
-
   /// No description provided for @assistantPromptBusy.
   ///
   /// In zh, this message translates to:
@@ -10273,24 +10261,6 @@ abstract class AppLocalizations {
   /// **'已在画布 · 查看'**
   String get studyAnswerShowPinned;
 
-  /// No description provided for @studyHandoutExcerpts.
-  ///
-  /// In zh, this message translates to:
-  /// **'讲义来源摘录'**
-  String get studyHandoutExcerpts;
-
-  /// No description provided for @studyHandoutQuestion.
-  ///
-  /// In zh, this message translates to:
-  /// **'题目'**
-  String get studyHandoutQuestion;
-
-  /// No description provided for @studyHandoutMyAnswer.
-  ///
-  /// In zh, this message translates to:
-  /// **'我的作答'**
-  String get studyHandoutMyAnswer;
-
   /// No description provided for @studyArchiveDraft.
   ///
   /// In zh, this message translates to:
@@ -11530,7 +11500,7 @@ abstract class AppLocalizations {
   /// No description provided for @studyLinkDescription.
   ///
   /// In zh, this message translates to:
-  /// **'点击下方来源定位到关联选区'**
+  /// **'在卡片菜单中选择来源，跳转到关联选区。'**
   String get studyLinkDescription;
 
   /// No description provided for @studySelectionChanged.
@@ -12048,24 +12018,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'返回原文'**
   String get studyBackToPassage;
-
-  /// No description provided for @studyHandoutReview.
-  ///
-  /// In zh, this message translates to:
-  /// **'核对作答'**
-  String get studyHandoutReview;
-
-  /// No description provided for @studyHandoutContinue.
-  ///
-  /// In zh, this message translates to:
-  /// **'继续阅读'**
-  String get studyHandoutContinue;
-
-  /// No description provided for @studyHandoutReviewPrompt.
-  ///
-  /// In zh, this message translates to:
-  /// **'请核对我对这道讲义自测的作答。指出我写对的一步和需要补的一步，用讲义与原文依据说明。没有依据的细节请指出，不要替我改写作答。'**
-  String get studyHandoutReviewPrompt;
 
   /// No description provided for @outlineConfirmTitle.
   ///
@@ -12738,24 +12690,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'调整大小或旋转'**
   String get studyTransformSelection;
-
-  /// No description provided for @studyBlockListInput.
-  ///
-  /// In zh, this message translates to:
-  /// **'每行一项'**
-  String get studyBlockListInput;
-
-  /// No description provided for @studyBlockTableInput.
-  ///
-  /// In zh, this message translates to:
-  /// **'首行为列名，用 Tab 分隔单元格'**
-  String get studyBlockTableInput;
-
-  /// No description provided for @studyBlockInvalid.
-  ///
-  /// In zh, this message translates to:
-  /// **'内容超过限制或表格列数不一致'**
-  String get studyBlockInvalid;
 
   /// No description provided for @studyOpenMaterial.
   ///
