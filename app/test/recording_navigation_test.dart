@@ -1,7 +1,7 @@
 import 'package:coursive/core/api.dart';
 import 'package:coursive/core/models.dart';
 import 'package:coursive/features/player/lecture_player.dart';
-import 'package:coursive/features/player/recording_navigation.dart';
+import 'package:coursive/features/player/seek_bar.dart';
 import 'package:coursive/l10n/l10n.dart';
 import 'package:coursive/theme/prefs.dart';
 import 'package:flutter/material.dart';

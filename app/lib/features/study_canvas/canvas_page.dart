@@ -410,7 +410,6 @@ class _CanvasPageState extends State<CanvasPage> {
                           : PlayerView(
                               key: _view,
                               ctl: ctl,
-                              embedded: !_fullscreen,
                               fullscreen: _fullscreen,
                               onFullscreen: () => _setFullscreen(!_fullscreen),
                               onBack: _leave,

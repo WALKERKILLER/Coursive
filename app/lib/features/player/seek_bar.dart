@@ -1,107 +1,235 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/format.dart';
+import '../../l10n/l10n.dart';
 import '../../theme/tokens.dart';
 import '../schedule/schedule_store.dart';
 import '../schedule/schedule_widgets.dart';
 import 'lecture_player.dart';
 
-/// Progress bar split into outline chapters, with buffered range, slide
-/// ticks, bookmark and schedule marks, and a hover preview of the slide and
-/// chapter at that moment.
-class SeekBar extends StatefulWidget {
-  const SeekBar({super.key, required this.ctl, this.onInteract});
-  final LecturePlayer ctl;
-  final VoidCallback? onInteract;
-  @override
-  State<SeekBar> createState() => _SeekBarState();
+/// Jump within the current recording without replacing its canvas or decoder.
+Future<void> navigateRecording(
+  BuildContext context,
+  LecturePlayer player,
+) async {
+  final transcripts = player.segments;
+  final chapters = player.chapters;
+  if (transcripts.isEmpty && chapters.isEmpty) return;
+  final sections = [
+    if (chapters.isNotEmpty)
+      (
+        label: l10n.commonOutline,
+        count: chapters.length,
+        item: (int i) => (chapters[i].startMs, chapters[i].title),
+      ),
+    if (transcripts.isNotEmpty)
+      (
+        label: l10n.studyShelfTranscript,
+        count: transcripts.length,
+        item: (int i) => (transcripts[i].startMs, transcripts[i].text),
+      ),
+  ];
+  final position = await showModalBottomSheet<int>(
+    context: context,
+    showDragHandle: true,
+    builder: (context) => SafeArea(
+      child: DefaultTabController(
+        length: sections.length,
+        child: Column(
+          children: [
+            TabBar(
+              tabs: [for (final section in sections) Tab(text: section.label)],
+            ),
+            Expanded(
+              child: TabBarView(
+                children: [
+                  for (final section in sections)
+                    ListView.builder(
+                      itemCount: section.count,
+                      itemBuilder: (context, i) {
+                        final (at, text) = section.item(i);
+                        return ListTile(
+                          leading: Text(fmtClock(at)),
+                          title: Text(text),
+                          onTap: () => Navigator.pop(context, at),
+                        );
+                      },
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+  if (position != null && context.mounted) await player.seek(position);
 }
 
-class _SeekBarState extends State<SeekBar> {
-  double? _hoverX;
-  double? _dragFrac;
-  double _width = 1;
+/// One seek gesture for the poster and active player. Only the active track
+/// subscribes to playback and displays lecture annotations.
+class RecordingSeekBar extends StatefulWidget {
+  const RecordingSeekBar({
+    super.key,
+    required this.positionMs,
+    required this.durationMs,
+    required ValueChanged<int> this.onSeek,
+  }) : player = null,
+       onInteract = null;
+  const RecordingSeekBar.active(LecturePlayer this.player, {super.key, this.onInteract})
+    : positionMs = 0,
+      durationMs = 0,
+      onSeek = null;
 
-  int get _durMs => widget.ctl.duration.inMilliseconds;
+  final int positionMs, durationMs;
+  final ValueChanged<int>? onSeek;
+  final LecturePlayer? player;
+  final VoidCallback? onInteract;
 
-  double _frac(double x) => (x / _width).clamp(0.0, 1.0);
+  @override
+  State<RecordingSeekBar> createState() => _RecordingSeekBarState();
+}
+
+class _RecordingSeekBarState extends State<RecordingSeekBar> {
+  double? _drag, _hoverX;
+
+  @override
+  void didUpdateWidget(RecordingSeekBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.player != oldWidget.player) _drag = _hoverX = null;
+  }
+
+  void _cancelDrag() {
+    if (_drag != null) setState(() => _drag = null);
+  }
 
   @override
   Widget build(BuildContext context) {
-    final ctl = widget.ctl;
-    final cs = Theme.of(context).colorScheme;
-    final active = _hoverX != null || _dragFrac != null;
-    final marks = context.watch<ScheduleStore>().forLecture(ctl.lectureId).where((it) => it.tMs >= 0).toList();
-    return LayoutBuilder(builder: (context, c) {
-      _width = c.maxWidth;
+    final player = widget.player;
+    if (player == null) return _track(widget.durationMs, widget.positionMs, widget.onSeek!);
+    final items = context.watch<ScheduleStore>().forLecture(player.lectureId);
+    return ListenableBuilder(
+      listenable: player,
+      builder: (context, _) {
+        final duration = player.duration.inMilliseconds;
+        final slides = [
+          if (duration > 0)
+            for (final s in player.slides)
+              if (s.isKey) s.tSec * 1000 / duration,
+        ];
+        final bookmarks = [
+          if (duration > 0)
+            for (final b in player.bookmarks) b.tMs / duration,
+        ];
+        final chapters = [
+          if (duration > 0)
+            for (final c in player.chapters.skip(1)) c.startMs / duration,
+        ];
+        final marks = [
+          if (duration > 0)
+            for (final it in items)
+              if (it.tMs >= 0) (it.tMs / duration, KindStyle.of(context, it.kind).accent),
+        ];
+        return ListenableBuilder(
+          listenable: Listenable.merge([player.position, player.buffer]),
+          builder: (context, _) => _track(
+            duration,
+            player.positionMs,
+            player.seekTo,
+            buffered: duration > 0 ? player.buffer.value.inMilliseconds / duration : 0,
+            slides: slides,
+            bookmarks: bookmarks,
+            chapters: chapters,
+            marks: marks,
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _track(
+    int duration,
+    int position,
+    ValueChanged<int> seek, {
+    double buffered = 0,
+    List<double> slides = const [],
+    List<double> bookmarks = const [],
+    List<double> chapters = const [],
+    List<(double, Color)> marks = const [],
+  }) => LayoutBuilder(
+    builder: (context, bounds) {
+      final width = bounds.maxWidth;
+      double fraction(double x) => width > 0 ? (x / width).clamp(0.0, 1.0) : 0;
+      void dragTo(Offset point) {
+        widget.onInteract?.call();
+        setState(() => _drag = fraction(point.dx));
+      }
+
+      final hover = _hoverX == null ? null : fraction(_hoverX!);
+      final preview = _drag ?? hover;
       return MouseRegion(
-        cursor: SystemMouseCursors.click,
-        onHover: (e) => setState(() => _hoverX = e.localPosition.dx),
-        onExit: (_) => setState(() => _hoverX = null),
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onHorizontalDragStart: (d) {
-            widget.onInteract?.call();
-            setState(() => _dragFrac = _frac(d.localPosition.dx));
-          },
-          onHorizontalDragUpdate: (d) {
-            widget.onInteract?.call();
-            setState(() => _dragFrac = _frac(d.localPosition.dx));
-          },
-          onHorizontalDragEnd: (_) {
-            if (_dragFrac != null && _durMs > 0) ctl.seekTo((_dragFrac! * _durMs).round());
-            setState(() => _dragFrac = null);
-          },
-          onTapUp: (d) {
-            widget.onInteract?.call();
-            if (_durMs > 0) ctl.seekTo((_frac(d.localPosition.dx) * _durMs).round());
-          },
-          child: SizedBox(
-            height: 32,
-            child: Stack(clipBehavior: Clip.none, children: [
-              Positioned.fill(
-                child: ValueListenableBuilder(
-                  valueListenable: ctl.position,
-                  builder: (context, pos, _) => ValueListenableBuilder(
-                    valueListenable: ctl.buffer,
-                    builder: (context, buf, _) => AnimatedBuilder(
-                      animation: ctl,
-                      builder: (context, _) => CustomPaint(
-                        painter: _BarPainter(
-                          played: _dragFrac ?? (_durMs > 0 ? pos.inMilliseconds / _durMs : 0),
-                          buffered: _durMs > 0 ? buf.inMilliseconds / _durMs : 0,
-                          slides: _durMs > 0 ? [for (final s in ctl.slides) if (s.isKey) s.tSec * 1000 / _durMs] : const [],
-                          bookmarks: _durMs > 0 ? [for (final b in ctl.bookmarks) b.tMs / _durMs] : const [],
-                          chapters: _durMs > 0 ? [for (final c in ctl.chapters.skip(1)) c.startMs / _durMs] : const [],
-                          marks: _durMs > 0 ? [for (final it in marks) (it.tMs / _durMs, KindStyle.of(context, it.kind).accent)] : const [],
-                          hover: _hoverX == null ? null : _frac(_hoverX!),
-                          thick: active,
-                          cs: cs,
-                        ),
+        cursor: duration > 0 ? SystemMouseCursors.click : MouseCursor.defer,
+        onHover: widget.player == null ? null : (e) => setState(() => _hoverX = e.localPosition.dx),
+        onExit: (_) {
+          if (_hoverX != null) setState(() => _hoverX = null);
+        },
+        child: Listener(
+          // Flutter ends an accepted drag on pointer cancellation as well as on lift.
+          onPointerCancel: (_) => _cancelDrag(),
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTapUp: (e) {
+              widget.onInteract?.call();
+              if (duration > 0) seek((duration * fraction(e.localPosition.dx)).round());
+            },
+            onHorizontalDragStart: (e) => dragTo(e.localPosition),
+            onHorizontalDragUpdate: (e) => dragTo(e.localPosition),
+            onHorizontalDragCancel: _cancelDrag,
+            onHorizontalDragEnd: (_) {
+              if (_drag case final value? when duration > 0) seek((duration * value).round());
+              _cancelDrag();
+            },
+            child: SizedBox(
+              height: 32,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Positioned.fill(
+                    child: CustomPaint(
+                      painter: _BarPainter(
+                        played: _drag ?? (duration > 0 ? position / duration : 0),
+                        buffered: buffered,
+                        slides: slides,
+                        bookmarks: bookmarks,
+                        chapters: chapters,
+                        marks: marks,
+                        hover: hover,
+                        thick: preview != null,
+                        cs: Theme.of(context).colorScheme,
                       ),
                     ),
                   ),
-                ),
+                  if (widget.player != null && preview != null && duration > 0)
+                    _preview(context, widget.player!, preview, width),
+                ],
               ),
-              if ((_dragFrac != null || _hoverX != null) && _durMs > 0) _preview(context),
-            ]),
+            ),
           ),
         ),
       );
-    });
-  }
+    },
+  );
 
-  Widget _preview(BuildContext context) {
-    final ctl = widget.ctl;
-    final f = _dragFrac ?? _frac(_hoverX!);
-    final ms = (f * _durMs).round();
+  Widget _preview(BuildContext context, LecturePlayer ctl, double f, double width) {
+    final ms = (f * ctl.duration.inMilliseconds).round();
     final si = ctl.slideAt(ms);
     final slide = si >= 0 ? ctl.slides[si] : null;
     final ci = ctl.chapterAt(ms);
     final chapter = ci >= 0 ? ctl.chapters[ci].title : null;
     const w = 176.0;
-    final left = (f * _width - w / 2).clamp(0.0, (_width - w).clamp(0.0, double.infinity));
+    final left = (f * width - w / 2).clamp(0.0, (width - w).clamp(0.0, double.infinity));
     final tt = Theme.of(context).textTheme;
     return Positioned(
       left: left,
@@ -134,41 +262,6 @@ class _SeekBarState extends State<SeekBar> {
       ),
     );
   }
-}
-
-/// The same track and playhead as the active player, usable before decoding.
-class RecordingSeekBar extends StatefulWidget {
-  const RecordingSeekBar({super.key, required this.positionMs, required this.durationMs, required this.onSeek});
-  final int positionMs, durationMs;
-  final ValueChanged<int> onSeek;
-
-  @override
-  State<RecordingSeekBar> createState() => _RecordingSeekBarState();
-}
-
-class _RecordingSeekBarState extends State<RecordingSeekBar> {
-  double? _drag;
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(builder: (context, bounds) {
-    double fraction(double x) => (x / bounds.maxWidth).clamp(0.0, 1.0);
-    void seek(double value) => widget.onSeek((value * widget.durationMs).round());
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTapUp: (e) => seek(fraction(e.localPosition.dx)),
-      onHorizontalDragStart: (e) => setState(() => _drag = fraction(e.localPosition.dx)),
-      onHorizontalDragUpdate: (e) => setState(() => _drag = fraction(e.localPosition.dx)),
-      onHorizontalDragCancel: () => setState(() => _drag = null),
-      onHorizontalDragEnd: (_) {
-        if (_drag case final value?) seek(value);
-        setState(() => _drag = null);
-      },
-      child: CustomPaint(size: Size(bounds.maxWidth, 32), painter: _BarPainter(
-        played: _drag ?? (widget.durationMs > 0 ? widget.positionMs / widget.durationMs : 0.0), buffered: 0,
-        slides: const [], bookmarks: const [], chapters: const [], marks: const [],
-        hover: null, thick: _drag != null, cs: Theme.of(context).colorScheme,
-      )),
-    );
-  });
 }
 
 class _BarPainter extends CustomPainter {
@@ -249,9 +342,9 @@ class _BarPainter extends CustomPainter {
       o.buffered != buffered ||
       o.hover != hover ||
       o.thick != thick ||
-      o.slides.length != slides.length ||
-      o.bookmarks.length != bookmarks.length ||
-      o.chapters.length != chapters.length ||
-      o.marks.length != marks.length ||
+      !listEquals(o.slides, slides) ||
+      !listEquals(o.bookmarks, bookmarks) ||
+      !listEquals(o.chapters, chapters) ||
+      !listEquals(o.marks, marks) ||
       o.cs != cs;
 }

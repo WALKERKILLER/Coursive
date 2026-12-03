@@ -11,7 +11,6 @@ import '../../theme/prefs.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/loading.dart';
 import 'lecture_player.dart';
-import 'recording_navigation.dart';
 import 'seek_bar.dart';
 import 'video_card_hold.dart';
 import '../../l10n/l10n.dart';
@@ -32,11 +31,10 @@ class PlayerView extends StatefulWidget {
     required this.onFullscreen,
     required this.onBack,
     this.posterUrl,
-    this.embedded = false,
   });
   final LecturePlayer ctl;
   final String? posterUrl;
-  final bool fullscreen, embedded;
+  final bool fullscreen;
   final VoidCallback onFullscreen;
   final VoidCallback? onBack;
 
@@ -291,7 +289,7 @@ class PlayerViewState extends State<PlayerView> {
               Positioned(
                 left: 24,
                 right: 24,
-                bottom: widget.embedded ? 10 : (showUi ? 152 : 28),
+                bottom: !widget.fullscreen ? 10 : (showUi ? 152 : 28),
                 child: IgnorePointer(
                   child: _Subtitle(
                     ctl: ctl,
@@ -373,7 +371,7 @@ class PlayerViewState extends State<PlayerView> {
               duration: Motion.durationOf(context, Motion.medium2),
               curve: Motion.emphasized,
               left: Space.lg,
-              bottom: widget.embedded ? 44 : (showUi ? 152 : Space.lg),
+              bottom: !widget.fullscreen ? 44 : (showUi ? 152 : Space.lg),
               child: AnimatedSwitcher(
                 duration: Motion.durationOf(context, Motion.medium2),
                 switchInCurve: Motion.emphasizedDecelerate,
@@ -402,7 +400,7 @@ class PlayerViewState extends State<PlayerView> {
                       ),
               ),
             ),
-            if (!widget.embedded) ...[
+            if (widget.fullscreen) ...[
               _fade(
                 showUi,
                 Align(
@@ -418,11 +416,11 @@ class PlayerViewState extends State<PlayerView> {
           ],
         );
         return MouseRegion(
-          cursor: widget.embedded || showUi
+          cursor: !widget.fullscreen || showUi
               ? MouseCursor.defer
               : SystemMouseCursors.none,
           onHover: (_) => _bump(),
-          child: widget.embedded
+          child: !widget.fullscreen
               ? _EmbeddedVideoFrame(picture: picture, controls: controls)
               : picture,
         );
@@ -565,7 +563,7 @@ class PlayerViewState extends State<PlayerView> {
   Widget _bottomBar(BuildContext context, UiPrefs prefs) {
     return DecoratedBox(
       decoration: BoxDecoration(
-        gradient: widget.embedded
+        gradient: !widget.fullscreen
             ? null
             : const LinearGradient(
                 begin: Alignment.bottomCenter,
@@ -575,17 +573,17 @@ class PlayerViewState extends State<PlayerView> {
       ),
       child: SafeArea(
         top: false,
-        bottom: !widget.embedded,
+        bottom: widget.fullscreen,
         child: Padding(
-          padding: widget.embedded
+          padding: !widget.fullscreen
               ? const EdgeInsets.fromLTRB(Space.sm, 0, Space.sm, Space.xs)
               : const EdgeInsets.fromLTRB(Space.lg, Space.xxl, Space.lg, Space.sm),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (!widget.embedded && ctl.chapters.isNotEmpty) _chapterChip(context),
+              if (widget.fullscreen && ctl.chapters.isNotEmpty) _chapterChip(context),
               _RecordingControls(
-                track: SeekBar(ctl: ctl, onInteract: _bump),
+                track: RecordingSeekBar.active(ctl, onInteract: _bump),
                 clock: ValueListenableBuilder(
                   valueListenable: ctl.position,
                   builder: (_, p, _) =>
@@ -615,7 +613,7 @@ class PlayerViewState extends State<PlayerView> {
                   _menuOpen = false;
                   _bump();
                 },
-                extra: widget.embedded
+                extra: !widget.fullscreen
                     ? const []
                     : [
                         IconButton(

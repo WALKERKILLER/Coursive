@@ -35,7 +35,7 @@ import '../../widgets/coursive_markdown.dart';
 import '../../widgets/reading_selection_menu.dart';
 import '../../l10n/l10n.dart';
 import '../player/lecture_player.dart';
-import '../player/recording_navigation.dart';
+import '../player/seek_bar.dart';
 import '../materials/unified_search.dart';
 import '../library/canvas_folder_browser.dart';
 import '../courseware/course_files.dart';

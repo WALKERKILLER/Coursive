@@ -175,7 +175,6 @@ class StudyCanvasVideoState extends State<StudyCanvasVideo> {
             : PlayerView(
                 ctl: _session!,
                 posterUrl: widget.posterUrl,
-                embedded: true,
                 fullscreen: false,
                 onBack: null,
                 onFullscreen: _openFullscreen,
