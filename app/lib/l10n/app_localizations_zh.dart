@@ -7230,4 +7230,260 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get canvasTabs => '画布分页';
+
+  @override
+  String get coursesSortRecent => '最近学习';
+
+  @override
+  String get coursesSortName => '名称';
+
+  @override
+  String get coursesSortProgress => '学习进度';
+
+  @override
+  String get coursesSortLectures => '课次数量';
+
+  @override
+  String get coursesSortTerm => '学期';
+
+  @override
+  String get coursesSortCustom => '自定义顺序';
+
+  @override
+  String get coursesSortReverse => '倒序';
+
+  @override
+  String get coursesPinnedFirst => '置顶的排在前面';
+
+  @override
+  String get coursesView => '显示方式';
+
+  @override
+  String get coursesViewCards => '卡片';
+
+  @override
+  String get coursesViewList => '列表';
+
+  @override
+  String get coursesSizeSmall => '小卡片';
+
+  @override
+  String get coursesSizeMedium => '中卡片';
+
+  @override
+  String get coursesSizeLarge => '大卡片';
+
+  @override
+  String get coursesGroupByTerm => '按学期分组';
+
+  @override
+  String get coursesPinnedSection => '已置顶';
+
+  @override
+  String coursesCount(int count) {
+    return '$count 门课程';
+  }
+
+  @override
+  String get coursesDragHint => '拖动卡片即可调整顺序';
+
+  @override
+  String get coursesHoldHint => '按住卡片拖动即可调整顺序';
+
+  @override
+  String get navEditTitle => '自定义导航';
+
+  @override
+  String get navEditRail => '侧边栏';
+
+  @override
+  String get navEditDock => '底栏';
+
+  @override
+  String get navEditRailHint => '拖动调整顺序。四个主导航在上方，下载、插件和设置在底部，各组内可以排序。';
+
+  @override
+  String get navEditDockHint => '底栏放三到五个页面，拖动排序。设置始终保留，其余页面从设置进入。';
+
+  @override
+  String get navEditSettingsStays => '设置始终在底栏';
+
+  @override
+  String get navEditRailBody => '右键点侧边栏也能打开';
+
+  @override
+  String get navEditDockBody => '选择手机底栏的页面和顺序';
+
+  @override
+  String get layoutReset => '恢复默认';
+
+  @override
+  String get homeLayoutSettings => '首页与导航';
+
+  @override
+  String get homeLayoutEditHome => '编辑首页';
+
+  @override
+  String get homeLayoutEditHomeBody => '拖动排列模块、调整大小，按住或右键模块也能进入';
+
+  @override
+  String get homeLayoutResetAll => '恢复默认布局';
+
+  @override
+  String get homeLayoutResetAllBody => '首页、侧边栏和底栏回到初始布局';
+
+  @override
+  String get homeModuleGreeting => '问候';
+
+  @override
+  String get homeModuleQuote => '一言';
+
+  @override
+  String get homeModuleContinue => '继续学习';
+
+  @override
+  String get homeModuleDownloads => '下载';
+
+  @override
+  String get homeModuleQuick => '快捷操作';
+
+  @override
+  String get homeModuleCourses => '本学期课程';
+
+  @override
+  String get homeModuleGreetingBody => '头像、日期和问候语';
+
+  @override
+  String get homeModuleQuoteBody => '一句话，点引号换一句';
+
+  @override
+  String get homeModuleCanvasesBody => '最近打开的画布，可拖入文件新建';
+
+  @override
+  String get homeModuleContinueBody => '最近看过的课，接着上次的进度';
+
+  @override
+  String get homeModuleUpNextBody => '两周内要交的作业和日程';
+
+  @override
+  String get homeModuleDownloadsBody => '正在进行的下载和进度';
+
+  @override
+  String get homeModuleQuickBody => '新建画布、导入文件、助手和日程';
+
+  @override
+  String get homeModuleActivityBody => '本周学习时长、连续天数和热力图';
+
+  @override
+  String get homeModuleCoursesBody => '本学期最近学过的课程';
+
+  @override
+  String homeTileRemove(String title) {
+    return '移除「$title」';
+  }
+
+  @override
+  String get homeSizeSmall => '小方块';
+
+  @override
+  String get homeSizeTall => '竖条';
+
+  @override
+  String get homeSizeWide => '长条';
+
+  @override
+  String get homeSizeLarge => '大方块';
+
+  @override
+  String get homeSizeBanner => '横幅';
+
+  @override
+  String get homeSizeHero => '大横幅';
+
+  @override
+  String homeTodayDue(int count) {
+    return '今天还有 $count 项待办';
+  }
+
+  @override
+  String get homeTodayClear => '今天没有待办';
+
+  @override
+  String get homeResume => '继续播放';
+
+  @override
+  String get homeTileResize => '调整大小';
+
+  @override
+  String get homeTileEarlier => '前移';
+
+  @override
+  String get homeTileLater => '后移';
+
+  @override
+  String get homeImportFiles => '导入文件';
+
+  @override
+  String get homeCustomize => '自定义首页';
+
+  @override
+  String get homeContinueEmpty => '还没有看过的课';
+
+  @override
+  String get homeUpNextEmpty => '两周内没有安排';
+
+  @override
+  String get homeDownloadsActive => '个下载进行中';
+
+  @override
+  String get homeDownloadsIdle => '没有进行中的下载';
+
+  @override
+  String get homeCoursesEmpty => '还没有课程';
+
+  @override
+  String get homeLayoutReset => '首页已恢复默认布局';
+
+  @override
+  String get homeEditTitle => '编辑首页';
+
+  @override
+  String get homeEditHint => '拖动模块排列，点右下角调整大小，点左上角移除。按 Esc 完成。';
+
+  @override
+  String get homeEditHintTouch => '按住模块拖动排列，点右下角调整大小，点左上角移除。';
+
+  @override
+  String get homeNoTiles => '首页还没有模块';
+
+  @override
+  String get homeAddModule => '添加模块';
+
+  @override
+  String get homeAllModulesShown => '所有模块都已在首页上';
+
+  @override
+  String get canvasDropToStart => '松手开始新画布';
+
+  @override
+  String get canvasFirstHint => '空白开始，或把 PDF、视频、笔记拖进来';
+
+  @override
+  String get canvasLectureBadge => '课次';
+
+  @override
+  String courseLectureCount(Object lectureTotal) {
+    return '$lectureTotal 节';
+  }
+
+  @override
+  String coursesNoMatch(Object text) {
+    return '没有匹配“$text”的课程';
+  }
+
+  @override
+  String get coursesAllHidden => '课程都已隐藏';
+
+  @override
+  String get coursesSync => '从来源同步课程';
 }

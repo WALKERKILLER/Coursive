@@ -3212,7 +3212,13 @@
   "courseFileNameSearch": "搜索文件名",
   "courseSharedFiles": "课程公共资料",
   "courseCurrentFiles": "{lecture} · 当前课次",
-  "@courseCurrentFiles": {"placeholders": {"lecture": {"type": "String"}}},
+  "@courseCurrentFiles": {
+    "placeholders": {
+      "lecture": {
+        "type": "String"
+      }
+    }
+  },
   "studyOpenRecording": "打开本课录像",
   "studyCourseMaterials": "课程资料",
   "studyPenBox": "笔盒",
@@ -3304,7 +3310,13 @@
   "studyPaperText": "选择本页文字",
   "studyGoToPage": "跳到页码",
   "studyPaperPage": "第 {page} 页",
-  "@studyPaperPage": {"placeholders":{"page":{"type":"int"}}},
+  "@studyPaperPage": {
+    "placeholders": {
+      "page": {
+        "type": "int"
+      }
+    }
+  },
   "studyPaperNoText": "这页没有可选文字。",
   "studyPaperNoMatch": "没有找到匹配的文字。",
   "studyPaperExcerptLimit": "每次最多摘录 1500 个字符。",
@@ -4064,7 +4076,13 @@
   "studyHandoutPrompt": "把本轮选中的材料做成一张可以自学的 Markdown 讲义。用一个简短的一级标题开头。先解释关键概念，再给一个分步例子，提示易错点。讲解告一段落时用独立二级标题「自测」接一道简答题，只写题干；之后可以继续下一个二级标题的讲解。每张卡最多两道题，资料不足可省略。课堂内容引用本轮实际读到的原文，补充例子注明是示例。不要给自测答案，也不要用代码围栏包住整张讲义。",
   "studyHandoutAside": "旁问",
   "studyOpenPassageAside": "打开旁问 {index}",
-  "@studyOpenPassageAside": { "placeholders": { "index": { "type": "int" } } },
+  "@studyOpenPassageAside": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
   "studyBackToPassage": "返回原文",
   "outlineConfirmTitle": "整理为复习提纲",
   "outlineConfirmBody": "助手将根据所选资料整理提纲。审核并接受后，提纲会加入画布。",
@@ -4118,7 +4136,16 @@
   "pdfCardNext": "下一页",
   "pdfCardReload": "重载此页",
   "studyExpandingPage": "正在展开课件 {page} / {total} 页",
-  "@studyExpandingPage": {"placeholders": {"page": {"type": "int"}, "total": {"type": "int"}}},
+  "@studyExpandingPage": {
+    "placeholders": {
+      "page": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "pdfCardView": "PDF 视图",
   "pdfCardColumns": "展开为一列",
   "pdfCardPaged": "左右翻页",
@@ -4126,24 +4153,30 @@
   "modelsSwitchFailed": "模型切换未保存，请检查连接后重试",
   "studyRestoreUpright": "恢复正向",
   "modelPrefsSaveFailed": "模型选择未能保存，请重新选择模型后发送",
-  "cardMemory":"卡片记忆",
-  "canvasOriginalMaterial":"原始资料",
-  "canvasFork":"带血缘复制到当前画布",
-  "canvasNoMatches":"没有匹配结果",
-  "canvasOtherMatches":"其他课程与画布",
-  "canvasOrigin":"回到原卡片",
-  "cardMemorySummary":"记忆摘要",
-  "cardMemoryMastery":"掌握度",
-  "cardMemoryQuestions":"待解疑问（每行一条）",
-  "cardMemoryUnknown":"未评估",
-  "cardMemoryLearning":"学习中",
-  "cardMemoryReview":"待复习",
-  "cardMemoryMastered":"已掌握",
-  "canvasUnifiedSearch":"搜索卡片与原始资料",
+  "cardMemory": "卡片记忆",
+  "canvasOriginalMaterial": "原始资料",
+  "canvasFork": "带血缘复制到当前画布",
+  "canvasNoMatches": "没有匹配结果",
+  "canvasOtherMatches": "其他课程与画布",
+  "canvasOrigin": "回到原卡片",
+  "cardMemorySummary": "记忆摘要",
+  "cardMemoryMastery": "掌握度",
+  "cardMemoryQuestions": "待解疑问（每行一条）",
+  "cardMemoryUnknown": "未评估",
+  "cardMemoryLearning": "学习中",
+  "cardMemoryReview": "待复习",
+  "cardMemoryMastered": "已掌握",
+  "canvasUnifiedSearch": "搜索卡片与原始资料",
   "courseLectureCanvas": "打开本课次画布",
-  "canvasOpenMaterial":"在画布中打开",
+  "canvasOpenMaterial": "在画布中打开",
   "canvasCardCount": "{count} 张卡片",
-  "@canvasCardCount": {"placeholders":{"count":{"type":"int"}}},
+  "@canvasCardCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "canvasStartNew": "新建画布",
   "canvasUntitled": "未命名画布",
   "canvasMaterials": "资料",
@@ -4154,13 +4187,23 @@
   "canvasUseRemoteDraft": "采用另一端",
   "canvasCleanupFailed": "未能清理空画布：{error}",
   "@canvasCleanupFailed": {
-    "placeholders": { "error": { "type": "String" } }
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
   },
   "canvasDraftReceiptMissing": "尚未收到草稿回执，请查看画布上的待审草稿。",
   "canvasAssistantPending": "小 C 暂时无法接收画布请求。就绪后可从右上角继续。",
   "canvasWritesNeedReview": "画布修改需确认",
   "canvasDraftCount": "{count} 个待审草稿",
-  "@canvasDraftCount": {"placeholders": {"count": {"type": "int"}}},
+  "@canvasDraftCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "ghostAccept": "接受此项",
   "ghostReject": "拒绝此项",
   "ghostAcceptAll": "全部接受",
@@ -4169,7 +4212,13 @@
   "ghostRevert": "撤销本次 AI 提案（保留手写）",
   "ghostReverted": "已撤回",
   "ghostOffscreen": "视野外有 {count} 张草稿 · 去看看",
-  "@ghostOffscreen": {"placeholders": {"count": {"type": "int"}}},
+  "@ghostOffscreen": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "ghostConnect": "连接外部 Agent 到此画布",
   "ghostDisconnect": "断开外部 Agent",
   "ghostConnected": "外部 Agent 已可读取此画布并提交草稿",
@@ -4191,9 +4240,21 @@
   "canvasUnpin": "取消置顶",
   "canvasDeleteTitle": "删除画布",
   "canvasDeleteBody": "确定要删除「{title}」吗？此操作无法撤销。",
-  "@canvasDeleteBody": {"placeholders": {"title": {"type": "String"}}},
+  "@canvasDeleteBody": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "canvasDeleteLectureBody": "确定要清除「{title}」的画布内容吗？原课程录像与课件文件会保留。",
-  "@canvasDeleteLectureBody": {"placeholders": {"title": {"type": "String"}}},
+  "@canvasDeleteLectureBody": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "studyDefaultLineColor": "默认线色",
   "studyConnectionFit": "取景这条连线",
   "studyConnectionNone": "无方向",
@@ -4207,7 +4268,13 @@
   "studyExpandPageColumn": "在画布展开为一列",
   "studyResumePageColumn": "继续展开整列",
   "studyPageColumnInterrupted": "展开未完成：{error}。已展开的页面和笔迹已保留，可点击“继续展开整列”重试",
-  "@studyPageColumnInterrupted": {"placeholders": {"error": {"type": "String"}}},
+  "@studyPageColumnInterrupted": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
   "folderNew": "新建文件夹",
   "folderMovePath": "移到文件夹内的新路径",
   "folderInvalidName": "文件名无效",
@@ -4227,5 +4294,118 @@
   "folderOpenCanvas": "进入画布",
   "folderSchoolSync": "学校同步",
   "canvasNewTab": "新建分页",
-  "canvasTabs": "画布分页"
+  "canvasTabs": "画布分页",
+  "coursesSortRecent": "最近学习",
+  "coursesSortName": "名称",
+  "coursesSortProgress": "学习进度",
+  "coursesSortLectures": "课次数量",
+  "coursesSortTerm": "学期",
+  "coursesSortCustom": "自定义顺序",
+  "coursesSortReverse": "倒序",
+  "coursesPinnedFirst": "置顶的排在前面",
+  "coursesView": "显示方式",
+  "coursesViewCards": "卡片",
+  "coursesViewList": "列表",
+  "coursesSizeSmall": "小卡片",
+  "coursesSizeMedium": "中卡片",
+  "coursesSizeLarge": "大卡片",
+  "coursesGroupByTerm": "按学期分组",
+  "coursesPinnedSection": "已置顶",
+  "coursesCount": "{count} 门课程",
+  "@coursesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "coursesDragHint": "拖动卡片即可调整顺序",
+  "coursesHoldHint": "按住卡片拖动即可调整顺序",
+  "navEditTitle": "自定义导航",
+  "navEditRail": "侧边栏",
+  "navEditDock": "底栏",
+  "navEditRailHint": "拖动调整顺序。四个主导航在上方，下载、插件和设置在底部，各组内可以排序。",
+  "navEditDockHint": "底栏放三到五个页面，拖动排序。设置始终保留，其余页面从设置进入。",
+  "navEditSettingsStays": "设置始终在底栏",
+  "navEditRailBody": "右键点侧边栏也能打开",
+  "navEditDockBody": "选择手机底栏的页面和顺序",
+  "layoutReset": "恢复默认",
+  "homeLayoutSettings": "首页与导航",
+  "homeLayoutEditHome": "编辑首页",
+  "homeLayoutEditHomeBody": "拖动排列模块、调整大小，按住或右键模块也能进入",
+  "homeLayoutResetAll": "恢复默认布局",
+  "homeLayoutResetAllBody": "首页、侧边栏和底栏回到初始布局",
+  "homeModuleGreeting": "问候",
+  "homeModuleQuote": "一言",
+  "homeModuleContinue": "继续学习",
+  "homeModuleDownloads": "下载",
+  "homeModuleQuick": "快捷操作",
+  "homeModuleCourses": "本学期课程",
+  "homeModuleGreetingBody": "头像、日期和问候语",
+  "homeModuleQuoteBody": "一句话，点引号换一句",
+  "homeModuleCanvasesBody": "最近打开的画布，可拖入文件新建",
+  "homeModuleContinueBody": "最近看过的课，接着上次的进度",
+  "homeModuleUpNextBody": "两周内要交的作业和日程",
+  "homeModuleDownloadsBody": "正在进行的下载和进度",
+  "homeModuleQuickBody": "新建画布、导入文件、助手和日程",
+  "homeModuleActivityBody": "本周学习时长、连续天数和热力图",
+  "homeModuleCoursesBody": "本学期最近学过的课程",
+  "homeTileRemove": "移除「{title}」",
+  "@homeTileRemove": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "homeSizeSmall": "小方块",
+  "homeSizeTall": "竖条",
+  "homeSizeWide": "长条",
+  "homeSizeLarge": "大方块",
+  "homeSizeBanner": "横幅",
+  "homeSizeHero": "大横幅",
+  "homeTodayDue": "今天还有 {count} 项待办",
+  "@homeTodayDue": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeTodayClear": "今天没有待办",
+  "homeResume": "继续播放",
+  "homeTileResize": "调整大小",
+  "homeTileEarlier": "前移",
+  "homeTileLater": "后移",
+  "homeImportFiles": "导入文件",
+  "homeCustomize": "自定义首页",
+  "homeContinueEmpty": "还没有看过的课",
+  "homeUpNextEmpty": "两周内没有安排",
+  "homeDownloadsActive": "个下载进行中",
+  "homeDownloadsIdle": "没有进行中的下载",
+  "homeCoursesEmpty": "还没有课程",
+  "homeLayoutReset": "首页已恢复默认布局",
+  "homeEditTitle": "编辑首页",
+  "homeEditHint": "拖动模块排列，点右下角调整大小，点左上角移除。按 Esc 完成。",
+  "homeEditHintTouch": "按住模块拖动排列，点右下角调整大小，点左上角移除。",
+  "homeNoTiles": "首页还没有模块",
+  "homeAddModule": "添加模块",
+  "homeAllModulesShown": "所有模块都已在首页上",
+  "canvasDropToStart": "松手开始新画布",
+  "canvasFirstHint": "空白开始，或把 PDF、视频、笔记拖进来",
+  "canvasLectureBadge": "课次",
+  "courseLectureCount": "{lectureTotal} 节",
+  "@courseLectureCount": {
+    "placeholders": {
+      "lectureTotal": {}
+    }
+  },
+  "coursesNoMatch": "没有匹配“{text}”的课程",
+  "@coursesNoMatch": {
+    "placeholders": {
+      "text": {}
+    }
+  },
+  "coursesAllHidden": "课程都已隐藏",
+  "coursesSync": "从来源同步课程"
 }

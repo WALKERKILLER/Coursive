@@ -59,6 +59,35 @@ class UiPrefs extends ChangeNotifier {
   double subtitleScale = 1.0;
   bool showSubtitles = true;
 
+
+  // Layout, each null until customized (features/home/home_layout.dart,
+  // shell_layout.dart).
+  /// The home dashboard's tiles in order, as `module:WxH`.
+  List<String>? homeTiles;
+
+  /// The desktop rail's destinations in order; the four main destinations carry
+  /// labels, the rest sit as icons at its foot.
+  List<String>? railOrder;
+
+
+  /// The phone dock's destinations in order.
+  List<String>? dockTabs;
+
+  // The course collection (features/courses/course_collection.dart).
+  /// A [CourseSort] name; `custom` follows [courseOrder].
+  String courseSort = 'recent';
+  bool courseReverse = false;
+  bool coursePinnedFirst = true;
+
+  /// `cards` or `list`; cards come in sizes 0–2.
+  String courseView = 'cards';
+  int courseSize = 1;
+  bool courseGroup = false;
+  bool courseShowHidden = false;
+
+  /// Course ids in the user's own order.
+  List<String>? courseOrder;
+
   void _read() {
     final raw = _sp.getString('ui');
     if (raw == null) return;
@@ -93,6 +122,18 @@ class UiPrefs extends ChangeNotifier {
     slideFollow = m['slideFollow'] ?? true;
     subtitleScale = (m['subtitleScale'] ?? 1.0).toDouble();
     showSubtitles = m['showSubtitles'] ?? true;
+    homeTiles = (m['homeTiles'] as List?)?.cast<String>().toList();
+    railOrder = (m['railOrder'] as List?)?.cast<String>().toList();
+
+    dockTabs = (m['dockTabs'] as List?)?.cast<String>().toList();
+    courseSort = m['courseSort'] ?? 'recent';
+    courseReverse = m['courseReverse'] ?? false;
+    coursePinnedFirst = m['coursePinnedFirst'] ?? true;
+    courseView = m['courseView'] ?? 'cards';
+    courseSize = ((m['courseSize'] ?? 1) as int).clamp(0, 2);
+    courseGroup = m['courseGroup'] ?? false;
+    courseShowHidden = m['courseShowHidden'] ?? false;
+    courseOrder = (m['courseOrder'] as List?)?.cast<String>().toList();
   }
 
   Map<String, dynamic> _toJson() => {
@@ -119,6 +160,18 @@ class UiPrefs extends ChangeNotifier {
         'slideFollow': slideFollow,
         'subtitleScale': subtitleScale,
         'showSubtitles': showSubtitles,
+        'homeTiles': homeTiles,
+        'railOrder': railOrder,
+
+        'dockTabs': dockTabs,
+        'courseSort': courseSort,
+        'courseReverse': courseReverse,
+        'coursePinnedFirst': coursePinnedFirst,
+        'courseView': courseView,
+        'courseSize': courseSize,
+        'courseGroup': courseGroup,
+        'courseShowHidden': courseShowHidden,
+        'courseOrder': courseOrder,
       };
 
   /// The preferences as stored (the assistant reads its registry keys).

@@ -7,6 +7,8 @@ import '../../l10n/l10n.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/report_screen.dart';
 import '../courses/local_course_dialog.dart';
+import '../courses/course_collection.dart';
+import '../../theme/prefs.dart';
 import '../library/canvas_folders.dart';
 import 'unified_search.dart';
 
@@ -19,11 +21,12 @@ class MaterialsPage extends StatefulWidget {
 
 class _MaterialsPageState extends State<MaterialsPage> {
   String _query = '';
-  bool _showHidden = false;
+
 
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
+    final prefs = context.watch<UiPrefs>();
     final hidden = app.courses.where((course) => course.hidden).length;
     return ReportScreen(
       value: {'screen': l10n.screenLibrary},
@@ -44,9 +47,9 @@ class _MaterialsPageState extends State<MaterialsPage> {
                 if (hidden > 0)
                   IconButton(
                     tooltip: l10n.coursesShowHidden,
-                    isSelected: _showHidden,
+                    isSelected: prefs.courseShowHidden,
                     icon: const Icon(Icons.visibility_off_outlined),
-                    onPressed: () => setState(() => _showHidden = !_showHidden),
+                    onPressed: () => prefs.update((p) => p.courseShowHidden = !p.courseShowHidden),
                   ),
                 const SizedBox(width: Space.sm),
                 FilledButton.icon(
@@ -64,8 +67,9 @@ class _MaterialsPageState extends State<MaterialsPage> {
                     child: CanvasFolders(
                       api: app.api,
                       courses: app.courses
-                          .where((course) => _showHidden || !course.hidden)
+                          .where((course) => prefs.courseShowHidden || !course.hidden)
                           .toList(),
+                      courseFolders: (open) => CourseCollection(openFolder: open),
                       libraryRoot: app.daemon.libraryRoot,
                     ),
                   )
@@ -74,7 +78,7 @@ class _MaterialsPageState extends State<MaterialsPage> {
                     query: _query,
                     courses: [
                       for (final course in app.courses)
-                        if ((_showHidden || !course.hidden) &&
+                        if ((prefs.courseShowHidden || !course.hidden) &&
                             '${course.title} ${course.teacher}'
                                 .toLowerCase()
                                 .contains(_query.toLowerCase()))

@@ -201,6 +201,21 @@ Future<void> _pumpCourse(WidgetTester tester, _DownloadApp app) async {
   await tester.pumpAndSettle();
 }
 
+Future<void> _pumpMaterials(WidgetTester tester) async {
+  SharedPreferences.setMockInitialValues({});
+  final prefs = await UiPrefs.load();
+  await tester.pumpWidget(
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider<AppState>(create: (_) => _App(LocalApi())),
+        ChangeNotifierProvider(create: (_) => ScreenContext()),
+        ChangeNotifierProvider<UiPrefs>.value(value: prefs),
+      ],
+      child: const MaterialApp(home: Scaffold(body: MaterialsPage())),
+    ),
+  );
+}
+
 void main() {
   for (final ownListed in [false, true]) {
     testWidgets(
@@ -353,16 +368,7 @@ void main() {
   });
 
   testWidgets('an empty course list starts a local course', (tester) async {
-    final app = _App(LocalApi());
-    await tester.pumpWidget(
-      ChangeNotifierProvider<AppState>.value(
-        value: app,
-        child: ChangeNotifierProvider(
-          create: (_) => ScreenContext(),
-          child: const MaterialApp(home: Scaffold(body: MaterialsPage())),
-        ),
-      ),
-    );
+    await _pumpMaterials(tester);
     await tester.pumpAndSettle();
     expect(find.text(l10n.folderSchoolSync), findsOneWidget);
     expect(find.byType(SearchBar), findsOneWidget);
@@ -378,15 +384,7 @@ void main() {
     tester.view.physicalSize = const Size(400, 860);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(
-      ChangeNotifierProvider<AppState>.value(
-        value: _App(LocalApi()),
-        child: ChangeNotifierProvider(
-          create: (_) => ScreenContext(),
-          child: const MaterialApp(home: Scaffold(body: MaterialsPage())),
-        ),
-      ),
-    );
+    await _pumpMaterials(tester);
     await tester.tap(find.widgetWithText(FilledButton, '新建课程'));
     await tester.pumpAndSettle();
     expect(find.byType(BottomSheet), findsOneWidget);

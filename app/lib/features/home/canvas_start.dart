@@ -3,7 +3,11 @@ import 'dart:math' as math;
 
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:file_selector/file_selector.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import '../../core/models.dart';
+import '../../widgets/course_visuals.dart';
+import '../../widgets/organic_shapes.dart';
 import 'package:path/path.dart' as path;
 import 'package:provider/provider.dart';
 
@@ -48,7 +52,10 @@ Future<void> importCanvasFiles(BuildContext context, List<XFile> files) async {
 }
 
 class CanvasGrid extends StatefulWidget {
-  const CanvasGrid({super.key});
+  const CanvasGrid({super.key, this.dense = false});
+
+  /// One row of compact cards, for a strip too low for paper-like ones.
+  final bool dense;
   @override
   State<CanvasGrid> createState() => _CanvasGridState();
 }
@@ -114,16 +121,18 @@ class _CanvasGridState extends State<CanvasGrid> {
 
   Future<void> _rename(Map item) async {
     final id = item['id'] as String;
-    final ctl = TextEditingController(text: '${item['title'] ?? ''}');
+    final initial = '${item['title'] ?? ''}';
+    var name = initial;
     final next = await showDialog<String>(
       context: context,
       builder: (c) => AlertDialog(
         title: Text(l10n.commonRename),
-        content: TextField(
-          controller: ctl,
+        content: TextFormField(
+          initialValue: initial,
+          onChanged: (value) => name = value,
           autofocus: true,
           maxLength: 100,
-          onSubmitted: (v) => Navigator.pop(c, v.trim()),
+          onFieldSubmitted: (v) => Navigator.pop(c, v.trim()),
         ),
         actions: [
           TextButton(
@@ -131,13 +140,12 @@ class _CanvasGridState extends State<CanvasGrid> {
             child: Text(l10n.commonCancel),
           ),
           FilledButton(
-            onPressed: () => Navigator.pop(c, ctl.text.trim()),
+            onPressed: () => Navigator.pop(c, name.trim()),
             child: Text(l10n.commonSave),
           ),
         ],
       ),
     );
-    ctl.dispose();
     if (!mounted || next == null || next.isEmpty || next == item['title']) {
       return;
     }
@@ -196,8 +204,6 @@ class _CanvasGridState extends State<CanvasGrid> {
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
-    final cs = Theme.of(context).colorScheme;
-    final tt = Theme.of(context).textTheme;
     return DropTarget(
       onDragEntered: (_) => setState(() => hovering = true),
       onDragExited: (_) => setState(() => hovering = false),
@@ -205,94 +211,104 @@ class _CanvasGridState extends State<CanvasGrid> {
         setState(() => hovering = false);
         if (detail.files.isNotEmpty) _importFiles(detail.files);
       },
-      child: AnimatedContainer(
-        duration: Motion.short4,
-        decoration: hovering
-            ? BoxDecoration(
-                color: cs.primaryContainer.withValues(alpha: 0.28),
-                borderRadius: BorderRadius.circular(Corners.lg),
-              )
-            : null,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(l10n.canvasDesk, style: tt.titleLarge),
-            const SizedBox(height: Space.md),
-            FutureBuilder<List>(
-              future: canvases,
-              builder: (context, snap) {
-                final items = [null, ...?snap.data];
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SizedBox(
-                      height: 168,
-                      child: HorizontalScroller(
-                        builder: (controller) => ListView.separated(
-                          controller: controller,
-                          scrollDirection: Axis.horizontal,
-                          padding: const EdgeInsets.symmetric(vertical: 2),
-                          itemCount: items.length,
-                          separatorBuilder: (_, _) =>
-                              const SizedBox(width: Space.md),
-                          itemBuilder: (context, i) {
-                            final item = items[i];
-                            return SizedBox(
-                              width: 210,
-                              height: 164,
-                              child: item == null
-                                  ? _NewCanvasCard(
-                                      hovering: hovering,
-                                      working: working,
-                                      onTap: () async {
-                                        await startCanvas(context);
-                                        refresh();
-                                      },
-                                    )
-                                  : _CanvasPreviewCard(
-                                      item: item as Map,
-                                      app: app,
-                                      onTap: () async {
-                                        await openCanvasSummary(context, item);
-                                        refresh();
-                                      },
-                                      onPin: () => _togglePin(item),
-                                      onRename: () => _rename(item),
-                                      onDelete: () => _delete(item),
-                                    ),
-                            );
-                          },
-                        ),
-                      ),
+      child: LayoutBuilder(
+        builder: (context, box) {
+          // Cards keep a paper-like ratio within whatever height they get.
+          final dense = widget.dense;
+          final h = box.maxHeight.isFinite
+              ? box.maxHeight
+              : (dense ? 64.0 : 196.0);
+          final w = dense ? 228.0 : (h * 1.08).clamp(176.0, 232.0);
+          final first = dense ? 176.0 : w;
+          return FutureBuilder<List>(
+            future: canvases,
+            builder: (context, snap) {
+              final loading =
+                  snap.connectionState != ConnectionState.done && !snap.hasData;
+              final items = snap.data ?? const [];
+              final count =
+                  1 + (loading ? 2 : items.length) + (snap.hasError ? 1 : 0);
+              return SizedBox(
+                height: h,
+                child: HorizontalScroller(
+                  builder: (controller) => ListView.separated(
+                    controller: controller,
+                    scrollDirection: Axis.horizontal,
+                    padding: EdgeInsets.only(
+                      right: Space.lg,
+                      top: dense ? 0 : 2,
+                      bottom: dense ? 0 : 2,
                     ),
-                    if (snap.hasError)
-                      Padding(
-                        padding: const EdgeInsets.only(top: Space.sm),
-                        child: TextButton.icon(
-                          onPressed: refresh,
-                          icon: const Icon(Icons.refresh_rounded, size: 16),
-                          label: Text(l10n.commonRetry),
+                    itemCount: count,
+                    separatorBuilder: (_, _) => const SizedBox(width: Space.md),
+                    itemBuilder: (context, i) {
+                      if (i == 0) {
+                        return SizedBox(
+                          width: first,
+                          child: _NewCanvasCard(
+                            dense: dense,
+                            dropping: hovering,
+                            working: working,
+                            empty: !loading && items.isEmpty,
+                            onTap: () async {
+                              await startCanvas(context);
+                              refresh();
+                            },
+                          ),
+                        );
+                      }
+                      if (loading) {
+                        return SizedBox(width: w, child: const _CardSkeleton());
+                      }
+                      if (i > items.length) {
+                        return Center(
+                          child: TextButton.icon(
+                            onPressed: refresh,
+                            icon: const Icon(Icons.refresh_rounded, size: 16),
+                            label: Text(l10n.commonRetry),
+                          ),
+                        );
+                      }
+                      final item = items[i - 1] as Map;
+                      return SizedBox(
+                        width: w,
+                        child: _CanvasPreviewCard(
+                          key: ValueKey(item['id']),
+                          dense: dense,
+                          item: item,
+                          app: app,
+                          onTap: () async {
+                            await openCanvasSummary(context, item);
+                            refresh();
+                          },
+                          onPin: () => _togglePin(item),
+                          onRename: () => _rename(item),
+                          onDelete: () => _delete(item),
                         ),
-                      ),
-                  ],
-                );
-              },
-            ),
-          ],
-        ),
+                      );
+                    },
+                  ),
+                ),
+              );
+            },
+          );
+        },
       ),
     );
   }
 }
 
+/// Starts a canvas: a solid primary tile whose organic mark blooms under the
+/// pointer and grows to take files dragged over the desk.
 class _NewCanvasCard extends StatefulWidget {
   const _NewCanvasCard({
-    required this.hovering,
+    this.dense = false,
+    required this.dropping,
     required this.working,
+    required this.empty,
     required this.onTap,
   });
-  final bool hovering;
-  final bool working;
+  final bool dense, dropping, working, empty;
   final VoidCallback onTap;
 
   @override
@@ -300,73 +316,138 @@ class _NewCanvasCard extends StatefulWidget {
 }
 
 class _NewCanvasCardState extends State<_NewCanvasCard> {
-  bool _hover = false;
+  bool _hover = false, _down = false;
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
-    final active = _hover || widget.hovering;
+    final drop = widget.dropping;
+    final lit = _hover || drop;
+    final bg = drop ? cs.primary : cs.primaryContainer;
+    final fg = drop ? cs.onPrimary : cs.onPrimaryContainer;
+    final dense = widget.dense;
+    final markSize = dense ? 40.0 : 52.0;
+    Widget mark(double t) => Transform.rotate(
+      angle: t * math.pi / 4,
+      child: CustomPaint(
+        size: Size.square(markSize),
+        painter: _BlobPainter(
+          morphRadii(OrganicShape.cookie9, OrganicShape.clover4, t * 0.7),
+          drop ? cs.onPrimary : cs.primary,
+        ),
+        child: SizedBox.square(
+          dimension: markSize,
+          child: Transform.rotate(
+            angle: -t * math.pi / 4,
+            child: widget.working
+                ? Padding(
+                    padding: EdgeInsets.all(markSize * 0.29),
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.5,
+                      color: drop ? cs.primary : cs.onPrimary,
+                    ),
+                  )
+                : Icon(
+                    drop ? Icons.file_download_rounded : Icons.add_rounded,
+                    size: markSize * 0.54,
+                    color: drop ? cs.primary : cs.onPrimary,
+                  ),
+          ),
+        ),
+      ),
+    );
+    Widget label() => Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          drop ? l10n.canvasDropToStart : l10n.canvasStartNew,
+          style: (dense ? tt.titleSmall : tt.titleMedium)?.copyWith(
+            color: fg,
+            fontWeight: FontWeight.w600,
+          ),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        const SizedBox(height: 2),
+        Text(
+          widget.empty ? l10n.canvasFirstHint : l10n.canvasDropOrBlank,
+          style: tt.bodySmall?.copyWith(color: fg.withValues(alpha: 0.78)),
+          maxLines: dense ? 1 : 2,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ],
+    );
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _hover = true),
       onExit: (_) => setState(() => _hover = false),
-      child: CustomPaint(
-        foregroundPainter: _DashedRRectPainter(
-          color: cs.primary.withValues(alpha: active ? 0.55 : 0.28),
-          radius: Corners.lg,
-        ),
-        child: Material(
-          color: active
-              ? cs.primaryContainer.withValues(alpha: 0.42)
-              : cs.surfaceContainerLow.withValues(alpha: 0.72),
-          borderRadius: BorderRadius.circular(Corners.lg),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: widget.working ? null : widget.onTap,
-            child: Padding(
-              padding: const EdgeInsets.all(Space.md),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
+      child: AnimatedScale(
+        scale: _down ? 0.96 : 1,
+        duration: Motion.short4,
+        curve: Motion.emphasized,
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(end: lit ? 1 : 0),
+          duration: Motion.long2,
+          curve: Motion.emphasized,
+          builder: (context, t, _) => Material(
+            color: Color.lerp(cs.primaryContainer, bg, drop ? 1 : 0),
+            borderRadius: BorderRadius.circular(
+              (dense ? Corners.lg : Corners.lgIncreased) + t * 8,
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: widget.working ? null : widget.onTap,
+              onTapDown: (_) => setState(() => _down = true),
+              onTapCancel: () => setState(() => _down = false),
+              onTapUp: (_) => setState(() => _down = false),
+              child: Stack(
                 children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: cs.primaryContainer,
-                      shape: BoxShape.circle,
-                    ),
-                    child: widget.working
-                        ? Padding(
-                            padding: const EdgeInsets.all(10),
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: cs.onPrimaryContainer,
-                            ),
-                          )
-                        : Icon(
-                            Icons.add_rounded,
-                            color: cs.onPrimaryContainer,
-                            size: 22,
+                  // A large soft shape drifting in from the corner.
+                  Positioned(
+                    right: (dense ? -56 : -40) + t * 10,
+                    top: (dense ? -52 : -36) + t * 8,
+                    child: Transform.rotate(
+                      angle: t * math.pi / 6,
+                      child: CustomPaint(
+                        size: const Size.square(140),
+                        painter: _BlobPainter(
+                          morphRadii(
+                            OrganicShape.cookie9,
+                            OrganicShape.softBurst,
+                            t,
                           ),
-                  ),
-                  const SizedBox(height: Space.sm),
-                  Text(
-                    l10n.canvasStartNew,
-                    style: tt.titleSmall?.copyWith(
-                      color: cs.primary,
-                      fontWeight: FontWeight.w600,
+                          (drop ? cs.onPrimary : cs.primary).withValues(
+                            alpha: 0.12 + t * 0.06,
+                          ),
+                        ),
+                      ),
                     ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    l10n.canvasDropOrBlank,
-                    style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                  if (dense)
+                    Positioned.fill(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: Space.md,
+                        ),
+                        child: Row(
+                          children: [
+                            mark(t),
+                            const SizedBox(width: Space.md),
+                            Expanded(child: label()),
+                          ],
+                        ),
+                      ),
+                    )
+                  else
+                    Padding(
+                      padding: const EdgeInsets.all(Space.lg),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [mark(t), const Spacer(), label()],
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -377,8 +458,56 @@ class _NewCanvasCardState extends State<_NewCanvasCard> {
   }
 }
 
+class _BlobPainter extends CustomPainter {
+  _BlobPainter(this.radii, this.color);
+  final Float64List radii;
+  final Color color;
+  @override
+  void paint(Canvas canvas, Size size) => canvas.drawPath(
+    shapePath(radii, Offset.zero & size),
+    Paint()..color = color,
+  );
+  @override
+  bool shouldRepaint(_BlobPainter o) =>
+      o.color != color || !listEquals(o.radii, radii);
+}
+
+class _CardSkeleton extends StatelessWidget {
+  const _CardSkeleton();
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: cs.surfaceContainerHigh.withValues(alpha: 0.6),
+        borderRadius: BorderRadius.circular(Corners.lgIncreased),
+      ),
+    );
+  }
+}
+
+/// A colour scheme of its own for each canvas: its course's, or one grown
+/// from a hue its title picks, so the desk reads at a glance.
+final _schemes = <(int, Brightness), ColorScheme>{};
+
+ColorScheme _canvasScheme(BuildContext context, String title, Course? course) {
+  if (course != null) return courseScheme(context, course);
+  final theme = Theme.of(context);
+  final hue = (title.hashCode.abs() % 12) * 30;
+  return _schemes.putIfAbsent(
+    (hue, theme.brightness),
+    () => ColorScheme.fromSeed(
+      seedColor: HSLColor.fromAHSL(1, hue.toDouble(), 0.5, 0.45).toColor(),
+      brightness: theme.brightness,
+      dynamicSchemeVariant: DynamicSchemeVariant.tonalSpot,
+    ),
+  );
+}
+
 class _CanvasPreviewCard extends StatefulWidget {
   const _CanvasPreviewCard({
+    super.key,
+    this.dense = false,
     required this.item,
     required this.app,
     required this.onTap,
@@ -386,6 +515,7 @@ class _CanvasPreviewCard extends StatefulWidget {
     required this.onRename,
     required this.onDelete,
   });
+  final bool dense;
   final Map item;
   final AppState app;
   final VoidCallback onTap;
@@ -398,7 +528,7 @@ class _CanvasPreviewCard extends StatefulWidget {
 }
 
 class _CanvasPreviewCardState extends State<_CanvasPreviewCard> {
-  bool _hover = false;
+  bool _hover = false, _down = false;
 
   void _handleAction(String action) {
     switch (action) {
@@ -411,9 +541,35 @@ class _CanvasPreviewCardState extends State<_CanvasPreviewCard> {
     }
   }
 
-  Future<void> _showContextMenu(BuildContext context, Offset globalPos) async {
+  List<PopupMenuEntry<String>> _menu(ColorScheme cs) {
     final pinned = widget.item['pinned'] == true;
-    final cs = Theme.of(context).colorScheme;
+    Widget row(IconData icon, String label, [Color? color]) => Row(
+      children: [
+        Icon(icon, size: 18, color: color),
+        const SizedBox(width: Space.sm),
+        Text(label, style: color == null ? null : TextStyle(color: color)),
+      ],
+    );
+    return [
+      PopupMenuItem(
+        value: 'pin',
+        child: row(
+          pinned ? Icons.push_pin_outlined : Icons.push_pin_rounded,
+          pinned ? l10n.canvasUnpin : l10n.canvasPin,
+        ),
+      ),
+      PopupMenuItem(
+        value: 'rename',
+        child: row(Icons.edit_outlined, l10n.commonRename),
+      ),
+      PopupMenuItem(
+        value: 'delete',
+        child: row(Icons.delete_outline_rounded, l10n.commonDelete, cs.error),
+      ),
+    ];
+  }
+
+  Future<void> _showContextMenu(BuildContext context, Offset globalPos) async {
     final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
     final action = await showMenu<String>(
       context: context,
@@ -421,41 +577,7 @@ class _CanvasPreviewCardState extends State<_CanvasPreviewCard> {
         globalPos & const Size(1, 1),
         Offset.zero & overlay.size,
       ),
-      items: [
-        PopupMenuItem(
-          value: 'pin',
-          child: Row(
-            children: [
-              Icon(
-                pinned ? Icons.push_pin_outlined : Icons.push_pin_rounded,
-                size: 18,
-              ),
-              const SizedBox(width: Space.sm),
-              Text(pinned ? l10n.canvasUnpin : l10n.canvasPin),
-            ],
-          ),
-        ),
-        PopupMenuItem(
-          value: 'rename',
-          child: Row(
-            children: [
-              const Icon(Icons.edit_outlined, size: 18),
-              const SizedBox(width: Space.sm),
-              Text(l10n.commonRename),
-            ],
-          ),
-        ),
-        PopupMenuItem(
-          value: 'delete',
-          child: Row(
-            children: [
-              Icon(Icons.delete_outline_rounded, size: 18, color: cs.error),
-              const SizedBox(width: Space.sm),
-              Text(l10n.commonDelete, style: TextStyle(color: cs.error)),
-            ],
-          ),
-        ),
-      ],
+      items: _menu(Theme.of(context).colorScheme),
     );
     if (action != null) _handleAction(action);
   }
@@ -470,20 +592,90 @@ class _CanvasPreviewCardState extends State<_CanvasPreviewCard> {
     final drafts = item['pending_drafts'] as int? ?? 0;
     final pinned = item['pinned'] == true;
     final isLecture = item['kind'] == 'lecture';
-    final packNames = [
+    final packs = [
       for (final id in (item['pack_ids'] as List?) ?? const [])
-        widget.app.course('$id')?.title ?? '$id',
+        widget.app.course('$id'),
     ];
+    final course = packs.whereType<Course>().firstOrNull;
+    final packName =
+        course?.title ??
+        (packs.isEmpty ? null : '${(item['pack_ids'] as List).first}');
     final lastOpened = (item['last_opened_at'] as num?)?.toInt() ?? 0;
     final updated = (item['updated_at'] as num?)?.toInt() ?? 0;
     final updatedSec = lastOpened > 0 ? lastOpened : updated;
     final updatedLabel = updatedSec > 0
         ? fmtRelative(DateTime.fromMillisecondsSinceEpoch(updatedSec * 1000))
         : '';
-    final leftMeta = packNames.isNotEmpty
-        ? packNames.first
-        : l10n.canvasCardCount(cardCount);
-    final seed = title.hashCode.abs();
+    final scheme = _canvasScheme(context, title, course);
+    final meta = [
+      packName ?? l10n.canvasCardCount(cardCount),
+      if (updatedLabel.isNotEmpty) updatedLabel,
+    ].join(' · ');
+
+    // A row: the desk in a small square, then its title and what it holds.
+    Widget dense(double h) => Padding(
+      padding: const EdgeInsets.all(Space.sm),
+      child: Row(
+        children: [
+          AspectRatio(
+            aspectRatio: 1,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(Corners.md),
+              child: CustomPaint(
+                painter: _DeskThumbPainter(
+                  scheme: scheme,
+                  cardCount: cardCount,
+                  seed: title.hashCode.abs(),
+                  lecture: isLecture,
+                  lift: h,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: Space.md),
+          Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    if (pinned) ...[
+                      Icon(
+                        Icons.push_pin_rounded,
+                        size: 14,
+                        color: scheme.primary,
+                      ),
+                      const SizedBox(width: 3),
+                    ],
+                    Flexible(
+                      child: Text(
+                        title,
+                        style: tt.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: Color.lerp(cs.onSurface, scheme.primary, h),
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  drafts > 0 ? l10n.canvasDraftCount(drafts) : meta,
+                  style: tt.bodySmall?.copyWith(
+                    color: drafts > 0 ? scheme.tertiary : cs.onSurfaceVariant,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
 
     return MouseRegion(
       cursor: SystemMouseCursors.click,
@@ -491,267 +683,194 @@ class _CanvasPreviewCardState extends State<_CanvasPreviewCard> {
       onExit: (_) => setState(() => _hover = false),
       child: GestureDetector(
         onSecondaryTapUp: (d) => _showContextMenu(context, d.globalPosition),
-        child: AnimatedContainer(
+        child: AnimatedScale(
+          scale: _down ? 0.97 : 1,
           duration: Motion.short4,
-          decoration: BoxDecoration(
-            color: cs.surfaceContainerLowest,
-            borderRadius: BorderRadius.circular(Corners.lg),
-            border: Border.all(
-              color: _hover
-                  ? cs.primary.withValues(alpha: 0.36)
-                  : cs.outlineVariant.withValues(alpha: 0.55),
-            ),
-            boxShadow: _hover
-                ? [
-                    BoxShadow(
-                      color: cs.shadow.withValues(alpha: 0.08),
-                      blurRadius: 16,
-                      offset: const Offset(0, 6),
-                    ),
-                  ]
-                : null,
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: Material(
-            color: Colors.transparent,
-            child: InkWell(
-              onTap: widget.onTap,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  SizedBox(
-                    height: 92,
-                    child: Stack(
-                      children: [
-                        Positioned.fill(
-                          child: CustomPaint(
-                            painter: _MiniCanvasThumbPainter(
-                              bg: cs.surfaceContainerLow.withValues(alpha: 0.55),
-                              dot: cs.outlineVariant.withValues(alpha: 0.45),
-                              cardFill: cs.surfaceContainerLowest,
-                              cardBorder: cs.outlineVariant.withValues(
-                                alpha: 0.65,
+          curve: Motion.emphasized,
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(end: _hover ? 1 : 0),
+            duration: Motion.medium4,
+            curve: Motion.emphasized,
+            builder: (context, h, _) => Transform.translate(
+              offset: Offset(0, -3 * h),
+              child: Material(
+                color: Color.lerp(
+                  cs.surfaceContainerLowest,
+                  scheme.surfaceContainerLowest,
+                  0.5,
+                ),
+                elevation: h * 4,
+                shadowColor: scheme.shadow.withValues(alpha: 0.35),
+                borderRadius: BorderRadius.circular(
+                  widget.dense ? Corners.lg : Corners.lgIncreased,
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: widget.onTap,
+                  onTapDown: (_) => setState(() => _down = true),
+                  onTapCancel: () => setState(() => _down = false),
+                  onTapUp: (_) => setState(() => _down = false),
+                  child: widget.dense
+                      ? dense(h)
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Expanded(
+                              child: Stack(
+                                children: [
+                                  Positioned.fill(
+                                    child: CustomPaint(
+                                      painter: _DeskThumbPainter(
+                                        scheme: scheme,
+                                        cardCount: cardCount,
+                                        seed: title.hashCode.abs(),
+                                        lecture: isLecture,
+                                        lift: h,
+                                      ),
+                                    ),
+                                  ),
+                                  if (pinned)
+                                    Positioned(
+                                      top: Space.sm,
+                                      left: Space.sm,
+                                      child: _Pill(
+                                        color: scheme.primary,
+                                        child: Icon(
+                                          Icons.push_pin_rounded,
+                                          size: 13,
+                                          color: scheme.onPrimary,
+                                        ),
+                                      ),
+                                    ),
+                                  if (isLecture)
+                                    Positioned(
+                                      left: Space.sm,
+                                      bottom: Space.sm,
+                                      child: _Pill(
+                                        color: scheme.tertiaryContainer,
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(
+                                              Icons.play_arrow_rounded,
+                                              size: 14,
+                                              color: scheme.onTertiaryContainer,
+                                            ),
+                                            const SizedBox(width: 2),
+                                            Text(
+                                              l10n.canvasLectureBadge,
+                                              style: tt.labelSmall?.copyWith(
+                                                color:
+                                                    scheme.onTertiaryContainer,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  if (drafts > 0)
+                                    Positioned(
+                                      right: Space.sm,
+                                      bottom: Space.sm,
+                                      child: _Pill(
+                                        color: scheme.tertiary,
+                                        child: Text(
+                                          l10n.canvasDraftCount(drafts),
+                                          style: tt.labelSmall?.copyWith(
+                                            color: scheme.onTertiary,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  Positioned(
+                                    top: Space.xs,
+                                    right: Space.xs,
+                                    child: AnimatedOpacity(
+                                      opacity: h,
+                                      duration: Duration.zero,
+                                      child: IgnorePointer(
+                                        ignoring: !_hover,
+                                        child: Material(
+                                          color: cs.surfaceContainerLowest
+                                              .withValues(alpha: 0.92),
+                                          shape: const CircleBorder(),
+                                          clipBehavior: Clip.antiAlias,
+                                          child: PopupMenuButton<String>(
+                                            tooltip: l10n.commonMore,
+                                            padding: EdgeInsets.zero,
+                                            iconSize: 18,
+                                            constraints: const BoxConstraints(
+                                              minWidth: 28,
+                                              minHeight: 28,
+                                            ),
+                                            onSelected: _handleAction,
+                                            itemBuilder: (_) => _menu(cs),
+                                            icon: Icon(
+                                              Icons.more_horiz_rounded,
+                                              color: cs.onSurfaceVariant,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
-                              accent: isLecture
-                                  ? cs.tertiaryContainer
-                                  : cs.primaryContainer,
-                              accentLine: isLecture ? cs.tertiary : cs.primary,
-                              cardCount: cardCount,
-                              seed: seed,
                             ),
-                          ),
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(
+                                Space.md,
+                                Space.sm,
+                                Space.md,
+                                Space.md,
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    title,
+                                    style: tt.titleSmall?.copyWith(
+                                      fontWeight: FontWeight.w600,
+                                      color: Color.lerp(
+                                        cs.onSurface,
+                                        scheme.primary,
+                                        h,
+                                      ),
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  const SizedBox(height: 3),
+                                  Row(
+                                    children: [
+                                      Container(
+                                        width: 8,
+                                        height: 8,
+                                        decoration: BoxDecoration(
+                                          color: scheme.primary,
+                                          shape: BoxShape.circle,
+                                        ),
+                                      ),
+                                      const SizedBox(width: Space.xs + 2),
+                                      Expanded(
+                                        child: Text(
+                                          meta,
+                                          style: tt.bodySmall?.copyWith(
+                                            color: cs.onSurfaceVariant,
+                                          ),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
                         ),
-                        if (pinned)
-                          Positioned(
-                            top: Space.xs + 2,
-                            left: Space.xs + 2,
-                            child: Container(
-                              padding: const EdgeInsets.all(4),
-                              decoration: BoxDecoration(
-                                color: cs.surfaceContainerLowest.withValues(
-                                  alpha: 0.9,
-                                ),
-                                shape: BoxShape.circle,
-                              ),
-                              child: Icon(
-                                Icons.push_pin_rounded,
-                                size: 12,
-                                color: cs.primary,
-                              ),
-                            ),
-                          ),
-                        if (drafts > 0 && !_hover)
-                          Positioned(
-                            top: Space.xs + 2,
-                            right: Space.xs + 2,
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 7,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: cs.tertiaryContainer,
-                                borderRadius: BorderRadius.circular(
-                                  Corners.full,
-                                ),
-                              ),
-                              child: Text(
-                                l10n.canvasDraftCount(drafts),
-                                style: tt.labelSmall?.copyWith(
-                                  color: cs.onTertiaryContainer,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                          ),
-                        Positioned(
-                          top: Space.xs,
-                          right: Space.xs,
-                          child: AnimatedOpacity(
-                            opacity: _hover ? 1 : 0,
-                            duration: Motion.short3,
-                            child: IgnorePointer(
-                              ignoring: !_hover,
-                              child: Material(
-                                color: cs.surfaceContainerLowest.withValues(
-                                  alpha: 0.92,
-                                ),
-                                shape: const CircleBorder(),
-                                clipBehavior: Clip.antiAlias,
-                                child: PopupMenuButton<String>(
-                                  padding: EdgeInsets.zero,
-                                  iconSize: 18,
-                                  constraints: const BoxConstraints(
-                                    minWidth: 28,
-                                    minHeight: 28,
-                                  ),
-                                  onSelected: _handleAction,
-                                  itemBuilder: (_) => [
-                                    PopupMenuItem(
-                                      value: 'pin',
-                                      child: Row(
-                                        children: [
-                                          Icon(
-                                            pinned
-                                                ? Icons.push_pin_outlined
-                                                : Icons.push_pin_rounded,
-                                            size: 18,
-                                          ),
-                                          const SizedBox(width: Space.sm),
-                                          Text(
-                                            pinned
-                                                ? l10n.canvasUnpin
-                                                : l10n.canvasPin,
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    PopupMenuItem(
-                                      value: 'rename',
-                                      child: Row(
-                                        children: [
-                                          const Icon(
-                                            Icons.edit_outlined,
-                                            size: 18,
-                                          ),
-                                          const SizedBox(width: Space.sm),
-                                          Text(l10n.commonRename),
-                                        ],
-                                      ),
-                                    ),
-                                    PopupMenuItem(
-                                      value: 'delete',
-                                      child: Row(
-                                        children: [
-                                          Icon(
-                                            Icons.delete_outline_rounded,
-                                            size: 18,
-                                            color: cs.error,
-                                          ),
-                                          const SizedBox(width: Space.sm),
-                                          Text(
-                                            l10n.commonDelete,
-                                            style: TextStyle(color: cs.error),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                  icon: Icon(
-                                    Icons.more_horiz_rounded,
-                                    color: cs.onSurfaceVariant,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                        if (cardCount > 0)
-                          Positioned(
-                            bottom: Space.xs + 2,
-                            right: Space.xs + 2,
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 7,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: cs.surfaceContainerLowest.withValues(
-                                  alpha: 0.9,
-                                ),
-                                borderRadius: BorderRadius.circular(Corners.sm),
-                                border: Border.all(
-                                  color: cs.outlineVariant.withValues(
-                                    alpha: 0.4,
-                                  ),
-                                ),
-                              ),
-                              child: Text(
-                                l10n.canvasCardCount(cardCount),
-                                style: tt.labelSmall?.copyWith(
-                                  color: cs.onSurfaceVariant,
-                                ),
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                  Divider(
-                    height: 1,
-                    thickness: 1,
-                    color: cs.outlineVariant.withValues(alpha: 0.35),
-                  ),
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: Space.md,
-                        vertical: Space.sm,
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            title,
-                            style: tt.titleSmall?.copyWith(
-                              fontWeight: FontWeight.w600,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          const SizedBox(height: 3),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  leftMeta,
-                                  style: tt.bodySmall?.copyWith(
-                                    color: cs.onSurfaceVariant,
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                              if (updatedLabel.isNotEmpty) ...[
-                                const SizedBox(width: Space.xs),
-                                Text(
-                                  updatedLabel,
-                                  style: tt.bodySmall?.copyWith(
-                                    color: cs.onSurfaceVariant.withValues(
-                                      alpha: 0.85,
-                                    ),
-                                  ),
-                                  maxLines: 1,
-                                ),
-                              ],
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
           ),
@@ -761,136 +880,146 @@ class _CanvasPreviewCardState extends State<_CanvasPreviewCard> {
   }
 }
 
-class _DashedRRectPainter extends CustomPainter {
-  _DashedRRectPainter({required this.color, required this.radius});
+class _Pill extends StatelessWidget {
+  const _Pill({required this.color, required this.child});
   final Color color;
-  final double radius;
-
+  final Widget child;
   @override
-  void paint(Canvas canvas, Size size) {
-    final rrect = RRect.fromRectAndRadius(
-      (Offset.zero & size).deflate(0.75),
-      Radius.circular(radius),
-    );
-    final path = Path()..addRRect(rrect);
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.3;
-    const dash = 5.0;
-    const gap = 4.0;
-    for (final metric in path.computeMetrics()) {
-      var dist = 0.0;
-      while (dist < metric.length) {
-        final next = math.min(dist + dash, metric.length);
-        canvas.drawPath(metric.extractPath(dist, next), paint);
-        dist += dash + gap;
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_DashedRRectPainter o) =>
-      o.color != color || o.radius != radius;
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+    decoration: BoxDecoration(
+      color: color,
+      borderRadius: BorderRadius.circular(Corners.full),
+    ),
+    child: child,
+  );
 }
 
-class _MiniCanvasThumbPainter extends CustomPainter {
-  _MiniCanvasThumbPainter({
-    required this.bg,
-    required this.dot,
-    required this.cardFill,
-    required this.cardBorder,
-    required this.accent,
-    required this.accentLine,
+/// The canvas in miniature, in its own colours: a sheet of paper with a few
+/// cards on it — as many as the canvas holds, up to four — joined by a
+/// thread of ink. Hovered, the cards rise off the paper at different depths.
+class _DeskThumbPainter extends CustomPainter {
+  _DeskThumbPainter({
+    required this.scheme,
     required this.cardCount,
     required this.seed,
+    required this.lecture,
+    required this.lift,
   });
-  final Color bg, dot, cardFill, cardBorder, accent, accentLine;
+  final ColorScheme scheme;
   final int cardCount, seed;
+  final bool lecture;
+  final double lift;
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.drawRect(Offset.zero & size, Paint()..color = bg);
-    final dotPaint = Paint()..color = dot;
-    for (var x = 10.0; x < size.width; x += 14) {
-      for (var y = 10.0; y < size.height; y += 14) {
-        canvas.drawCircle(Offset(x, y), 1.0, dotPaint);
+    final s = scheme;
+    final r = Offset.zero & size;
+    canvas.drawRect(r, Paint()..color = s.surfaceContainerHigh);
+    // A faint grid of dots, like the canvas itself.
+    final dot = Paint()..color = s.outlineVariant.withValues(alpha: 0.55);
+    for (var x = 9.0; x < size.width; x += 13) {
+      for (var y = 9.0; y < size.height; y += 13) {
+        canvas.drawCircle(Offset(x, y), 0.9, dot);
       }
     }
-    final fill = Paint()..color = cardFill;
-    final border = Paint()
-      ..color = cardBorder
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1;
-    final bar = Paint()..color = accent;
-    final stroke = Paint()
-      ..color = accentLine.withValues(alpha: 0.45)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.4
-      ..strokeCap = StrokeCap.round;
-
-    final variant = seed % 3;
-    final leftCard = RRect.fromRectAndRadius(
-      Rect.fromLTWH(14, 14, size.width * 0.36, 44),
-      const Radius.circular(6),
+    // A soft organic wash in one corner.
+    final rnd = math.Random(seed);
+    final wash = size.height * 1.1;
+    canvas.save();
+    canvas.translate(
+      rnd.nextBool() ? size.width - wash * 0.55 : -wash * 0.45,
+      size.height - wash * 0.5,
     );
-    canvas.drawRRect(leftCard, fill);
-    canvas.drawRRect(leftCard, border);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(20, 22, size.width * 0.2, 5),
-        const Radius.circular(2.5),
+    canvas.drawPath(
+      shapePath(
+        shapeRadii(OrganicShape.cookie7),
+        Offset.zero & Size.square(wash),
+        rotation: rnd.nextDouble(),
       ),
-      bar,
+      Paint()..color = s.primaryContainer.withValues(alpha: 0.7),
     );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(20, 32, size.width * 0.25, 4),
-        const Radius.circular(2),
-      ),
-      Paint()..color = dot,
-    );
+    canvas.restore();
 
-    if (cardCount > 1 || variant != 2) {
-      final rightCard = RRect.fromRectAndRadius(
-        Rect.fromLTWH(
-          size.width * 0.56,
-          variant == 0 ? 18 : 26,
-          size.width * 0.32,
-          36,
-        ),
-        const Radius.circular(6),
+    final n = cardCount <= 0 ? 1 : math.min(cardCount, 4);
+    final fills = [
+      s.surfaceContainerLowest,
+      s.secondaryContainer,
+      s.tertiaryContainer,
+      s.primaryContainer,
+    ];
+    final rects = <RRect>[];
+    for (var i = 0; i < n; i++) {
+      final w = size.width * (0.3 + rnd.nextDouble() * 0.16);
+      final h = size.height * (0.28 + rnd.nextDouble() * 0.16);
+      final x =
+          size.width * 0.08 +
+          (size.width * 0.84 - w) * ((i + rnd.nextDouble() * 0.6) / n);
+      final y =
+          size.height * 0.12 + (size.height * 0.68 - h) * rnd.nextDouble();
+      final depth = 0.5 + i * 0.35;
+      final rr = RRect.fromRectAndRadius(
+        Rect.fromLTWH(x, y - lift * 4 * depth, w, h),
+        const Radius.circular(7),
       );
-      canvas.drawRRect(rightCard, Paint()..color = accent.withValues(alpha: 0.5));
-      canvas.drawRRect(rightCard, border);
-
-      final link = Path()
-        ..moveTo(leftCard.right + 2, leftCard.center.dy)
-        ..cubicTo(
-          leftCard.right + 14,
-          leftCard.center.dy,
-          rightCard.left - 14,
-          rightCard.center.dy,
-          rightCard.left - 2,
-          rightCard.center.dy,
-        );
-      canvas.drawPath(link, stroke);
+      rects.add(rr);
+      // Shadow grows as the card rises.
+      canvas.drawRRect(
+        rr.shift(Offset(0, 1.5 + lift * 3 * depth)),
+        Paint()
+          ..color = s.shadow.withValues(alpha: 0.10 + lift * 0.08)
+          ..maskFilter = MaskFilter.blur(
+            BlurStyle.normal,
+            2 + lift * 3 * depth,
+          ),
+      );
+      canvas.drawRRect(rr, Paint()..color = fills[i % fills.length]);
+      // A heading bar and a line of text on each card.
+      final bar = i == 0 && lecture ? s.tertiary : s.primary;
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(rr.left + 7, rr.top + 7, rr.width * 0.5, 4.5),
+          const Radius.circular(2.25),
+        ),
+        Paint()..color = bar.withValues(alpha: 0.8),
+      );
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(rr.left + 7, rr.top + 16, rr.width * 0.68, 3.5),
+          const Radius.circular(1.75),
+        ),
+        Paint()..color = s.outline.withValues(alpha: 0.35),
+      );
     }
-
-    if (variant == 0 || cardCount > 3) {
-      final ink = Path()
-        ..moveTo(18, size.height - 16)
-        ..quadraticBezierTo(
-          size.width * 0.34,
-          size.height - 26,
-          size.width * 0.54,
-          size.height - 14,
+    // A hand-drawn thread through the cards.
+    if (rects.length > 1) {
+      final ink = Paint()
+        ..color = s.primary.withValues(alpha: 0.55)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.6
+        ..strokeCap = StrokeCap.round;
+      final path = Path()
+        ..moveTo(rects.first.center.dx, rects.first.bottom - 4);
+      for (final rr in rects.skip(1)) {
+        final p = path.getBounds().bottomRight;
+        path.cubicTo(
+          p.dx + 16,
+          p.dy + 18,
+          rr.left - 14,
+          rr.bottom + 10,
+          rr.center.dx,
+          rr.bottom - 4,
         );
-      canvas.drawPath(ink, stroke..strokeWidth = 1.8);
+      }
+      canvas.drawPath(path, ink);
     }
   }
 
   @override
-  bool shouldRepaint(_MiniCanvasThumbPainter o) =>
-      o.bg != bg || o.cardCount != cardCount || o.seed != seed;
+  bool shouldRepaint(_DeskThumbPainter o) =>
+      o.scheme != scheme ||
+      o.cardCount != cardCount ||
+      o.seed != seed ||
+      o.lift != lift ||
+      o.lecture != lecture;
 }

@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -19,12 +20,13 @@ import 'package:coursive/features/schedule/schedule_store.dart';
 import 'package:coursive/features/schedule/schedule_widgets.dart';
 import 'package:coursive/shell.dart';
 import 'package:coursive/features/study_canvas/canvas_page.dart';
-
-
 import 'package:coursive/widgets/glass_rail.dart';
 import 'package:coursive/features/assistant/assistant_controller.dart';
 import 'package:coursive/features/assistant/assistant_panel.dart';
 import 'package:coursive/features/home/canvas_start.dart';
+import 'package:coursive/features/home/home_layout.dart';
+import 'package:coursive/features/home/home_modules.dart';
+import 'package:coursive/features/courses/course_page.dart';
 import 'package:coursive/features/library/notebooks.dart' show openNotebook;
 import 'package:coursive/features/materials/materials_page.dart';
 import 'package:coursive/features/study_canvas/study_canvas.dart';
@@ -33,14 +35,18 @@ import 'package:coursive/l10n/l10n.dart';
 import 'package:coursive/theme/prefs.dart';
 import 'study_canvas_ui_test.dart' show FixtureApi, selectMarkdownText;
 
-class _Api extends FixtureApi {
-  _Api() : super(StudyDocument().json());
+class CanvasStartFixtureApi extends FixtureApi {
+  CanvasStartFixtureApi() : super(StudyDocument().json());
   Completer<void>? lectureRead;
+  final recent = <Map<String, dynamic>>[];
+  final canvasRows = <Map<String, dynamic>>[];
+  final patches = <Map<String, dynamic>>[];
   @override
   Future<dynamic> get(String path, [Map<String, String>? query]) async {
     if (path == '/agent/sessions/resident' || path == '/agent/sessions/scheduled') {
       return {'kind': path.endsWith('resident') ? 'bot' : 'task', 'messages': []};
     }
+    if (path == '/api/recent') return recent;
     if (path == '/api/lectures/fixture') {
       if (lectureRead != null) await lectureRead!.future;
       return {
@@ -77,7 +83,15 @@ class _Api extends FixtureApi {
   Completer<void>? discard;
   final seenPacks = <String>[];
   @override
-  Future<dynamic> listCanvases({String? packId, String? query, int? limit}) async => [];
+  Future<dynamic> listCanvases({String? packId, String? query, int? limit}) async => canvasRows;
+
+  @override
+  Future<dynamic> patchCanvas(String id, Map<String, dynamic> changes) async {
+    final row = canvasRows.where((row) => row['id'] == id).firstOrNull ?? {'id': id};
+    row.addAll(changes);
+    patches.add(changes);
+    return row;
+  }
   @override
   Future<dynamic> createCanvas({
     String? title,
@@ -94,7 +108,11 @@ class _Api extends FixtureApi {
 
   @override
   Future<dynamic> deleteCanvas(String id, {bool onlyEmpty = false}) async {
-    expect(onlyEmpty, isTrue);
+    if (!onlyEmpty) {
+      final count = canvasRows.length;
+      canvasRows.removeWhere((row) => row['id'] == id);
+      expect(canvasRows, hasLength(count - 1));
+    }
     removed.add(id);
     await discard?.future;
     return {};
@@ -128,7 +146,7 @@ class _Api extends FixtureApi {
 class _App extends AppState {
   _App(this.api) : super(DaemonService());
   @override
-  final _Api api;
+  final CanvasStartFixtureApi api;
 }
 
 class _Agent extends AssistantController {
@@ -146,9 +164,10 @@ class _Agent extends AssistantController {
   }
 }
 
-Future<(_Api, _Agent)> pump(WidgetTester t, Widget body) async {
+Future<(CanvasStartFixtureApi, _Agent)> pump(WidgetTester t, Widget body, {void Function(CanvasStartFixtureApi)? seed}) async {
   SharedPreferences.setMockInitialValues({});
-  final prefs = await UiPrefs.load(), api = _Api(), app = _App(api);
+  final prefs = await UiPrefs.load(), api = CanvasStartFixtureApi(), app = _App(api);
+  seed?.call(api);
   app.courses = [
     Course({'id': 'new', 'title': 'Current Pack', 'term': '2026'}),
     Course({'id': 'old', 'title': 'History Pack', 'term': '2025'}),
@@ -182,6 +201,76 @@ Future<(_Api, _Agent)> pump(WidgetTester t, Widget body) async {
 }
 
 void main() {
+  Widget tile(HomeModule module) => SizedBox(
+    width: 700,
+    height: 350,
+    child: Builder(builder: (context) =>
+        buildHomeModule(context, HomeTile(module, const TileSize(2, 2)))),
+  );
+
+  testWidgets('Continue opens the current canvas and requests its recording reader', (t) async {
+    await pump(t, tile(HomeModule.continueWatching), seed: (api) {
+      api.recent.add({'id': 'fixture', 'course_id': 'new', 'title': 'Recording A'});
+    });
+    await t.tap(find.text('Recording A'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 400));
+    final page = t.widget<CanvasPage>(find.byType(CanvasPage));
+    expect((page.id, page.focusRecording), ('lec:fixture', true));
+    await t.pump(const Duration(milliseconds: 500));
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('This term opens its course detail and All selects Materials', (t) async {
+    await pump(t, tile(HomeModule.courses));
+    final selected = <int>[];
+    final detach = ShellNav.attach([], selected.add, () => Tabs.home);
+    addTearDown(detach);
+    expect(find.text('History Pack'), findsNothing);
+    await t.tap(find.text(l10n.commonAll));
+    expect(selected, [Tabs.materials]);
+    await t.tap(find.text('Current Pack'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 400));
+    expect(t.widget<CoursePage>(find.byType(CoursePage)).courseId, 'new');
+    await t.pump(const Duration(milliseconds: 500));
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('recent canvas hover and context menu patch and delete the same canvas', (t) async {
+    const id = 'nb:0123456789abcdef0123456789abcdef';
+    final (api, _) = await pump(t, tile(HomeModule.canvases), seed: (api) {
+      api.canvasRows.add({'id': id, 'kind': 'notebook', 'title': 'Revision board'});
+    });
+    final mouse = await t.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer();
+    await mouse.moveTo(t.getCenter(find.text('Revision board')));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip(l10n.commonMore));
+    await t.pumpAndSettle();
+    await t.tap(find.text(l10n.canvasPin));
+    await t.pumpAndSettle();
+    expect(api.patches.single, {'pinned': true});
+    Future<void> contextMenu(String title) async {
+      await t.tapAt(t.getCenter(find.text(title)), buttons: kSecondaryMouseButton);
+      await t.pumpAndSettle();
+    }
+    await contextMenu('Revision board');
+    await t.tap(find.text(l10n.commonRename));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField), 'Renamed board');
+    await t.testTextInput.receiveAction(TextInputAction.done);
+    await t.pumpAndSettle();
+    expect(api.patches.last, {'title': 'Renamed board'});
+    await contextMenu('Renamed board');
+    await t.tap(find.text(l10n.commonDelete));
+    await t.pumpAndSettle();
+    await t.tap(find.widgetWithText(FilledButton, l10n.commonDelete));
+    await t.pumpAndSettle();
+    expect(api.removed, [id]);
+    expect(find.text('Renamed board'), findsNothing);
+    await mouse.removePointer();
+  });
   testWidgets('lecture can be closed while its metadata retry is pending', (t) async {
     final (api, _) = await pump(t, const Text('library'));
     api.lectureRead = Completer<void>();

@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import 'core/app_state.dart';
 import 'core/models.dart';
 import 'core/plugins.dart';
+import 'core/shell_navigation.dart';
 import 'features/assistant/assistant_controller.dart';
 import 'features/assistant/assistant_panel.dart';
 import 'features/assistant/bot_avatar.dart';
@@ -25,6 +26,7 @@ import 'features/schedule/schedule_page.dart';
 import 'features/schedule/schedule_store.dart';
 import 'features/settings/settings_page.dart';
 import 'features/sources/sources_page.dart';
+import 'shell_layout.dart';
 import 'theme/glass.dart';
 import 'theme/prefs.dart';
 import 'theme/tokens.dart';
@@ -35,69 +37,7 @@ import 'widgets/states.dart';
 import 'widgets/user_avatar.dart';
 import 'l10n/l10n.dart';
 
-class _Dest {
-  const _Dest(this.label, this.icon, this.selected, this.screen);
-  final String label;
-  final IconData icon;
-  final IconData selected;
-  final String screen;
-}
-
-/// Tab indices, shared with pages that switch tabs.
-abstract final class Tabs {
-  static const home=0, materials=1, schedule=2, tasks=3, downloads=4, plugins=5, settings=6;
-  static const courses=materials, library=materials;
-}
-final _dests = [
-  _Dest(l10n.navCanvas,Icons.grid_view_outlined,Icons.grid_view_rounded,l10n.navCanvas),
-  _Dest(l10n.canvasMaterials,Icons.folder_outlined,Icons.folder,l10n.canvasMaterials),
-  _Dest(l10n.commonSchedule,Icons.event_note_outlined,Icons.event_note,l10n.commonSchedule),
-  _Dest(l10n.navTasks,Icons.schedule_outlined,Icons.schedule,l10n.commonScheduledTasks),
-  _Dest(l10n.commonDownload,Icons.download_outlined,Icons.download,l10n.screenDownloads),
-  _Dest(l10n.commonPlugins,Icons.extension_outlined,Icons.extension,l10n.commonPlugins),
-  _Dest(l10n.commonSettings,Icons.tune_outlined,Icons.tune,l10n.commonSettings),
-];
-const _barTabs=[Tabs.home,Tabs.materials,Tabs.schedule,Tabs.tasks,Tabs.settings];
-
-/// Lets any page switch tabs (e.g. "see all downloads").
-class ShellScope extends InheritedWidget {
-  const ShellScope({super.key, required this.goTo, required super.child});
-  final void Function(int index) goTo;
-  static ShellScope of(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<ShellScope>()!;
-  @override
-  bool updateShouldNotify(ShellScope old) => false;
-}
-
-/// Navigation for widgets outside the tab navigators (the assistant panel).
-abstract final class ShellNav {
-  static void Function(int)? _goTo;
-  static int Function()? _current;
-  static List<GlobalKey<NavigatorState>> _keys = const [];
-
-  static void goTo(int tab) => _goTo?.call(tab);
-
-  /// The selected tab.
-  static int get current => _current?.call() ?? Tabs.home;
-
-  /// Pops the page on top of [tab]'s navigator.
-  static void pop(int tab) {
-    if (tab < _keys.length) _keys[tab].currentState?.maybePop();
-  }
-
-  /// Switches to [tab] and opens [page] on top of it.
-  static void push(int tab, Widget page) {
-    _goTo?.call(tab);
-    if (tab >= _keys.length) return;
-    void go() =>
-        _keys[tab].currentState?.push(MaterialPageRoute(builder: (_) => page));
-    if (_keys[tab].currentState != null) {
-      go();
-    } else {
-      WidgetsBinding.instance.addPostFrameCallback((_) => go());
-    }
-  }
-}
+export 'core/shell_navigation.dart';
 
 class AppShell extends StatefulWidget {
   const AppShell({super.key});
@@ -107,15 +47,16 @@ class AppShell extends StatefulWidget {
 
 class _AppShellState extends State<AppShell> {
   int _index = 0;
+  late final VoidCallback _detachNav;
   final _navKeys = List.generate(
-    _dests.length,
+    shellDestinations.length,
     (_) => GlobalKey<NavigatorState>(),
   );
   final _built = <int>{0};
 
   /// Pages pushed above each tab's root; the phone dock shows on roots only
   /// (M3: navigation bar on primary pages, toolbars on the ones below).
-  late final _depths = List.generate(_dests.length, (_) => ValueNotifier(0));
+  late final _depths = List.generate(shellDestinations.length, (_) => ValueNotifier(0));
   late final _observers = [for (final d in _depths) _DepthObserver(d)];
 
   /// The phone dock shrinks to the current tab while a page scrolls down.
@@ -130,9 +71,7 @@ class _AppShellState extends State<AppShell> {
   @override
   void initState() {
     super.initState();
-    ShellNav._goTo = _select;
-    ShellNav._current = () => _index;
-    ShellNav._keys = _navKeys;
+    _detachNav = ShellNav.attach(_navKeys, _select, () => _index);
     // Plugin notices (coursive.notify) show wherever the user is.
     _notices = context.read<PluginStore>().notices.listen((m) {
       if (mounted) showSnack(context, m);
@@ -165,6 +104,7 @@ class _AppShellState extends State<AppShell> {
 
   @override
   void dispose() {
+    _detachNav();
     _notices?.cancel();
     _botOps?.cancel();
     _daemonNotes?.cancel();
@@ -196,7 +136,7 @@ class _AppShellState extends State<AppShell> {
       _dockSmall = false;
     });
     context.read<TaskInbox>().viewing = i == Tabs.tasks;
-    context.read<ScreenContext>().set({'screen': _dests[i].screen});
+    context.read<ScreenContext>().set({'screen': shellDestinations[i].screen});
   }
 
   @override
@@ -221,7 +161,7 @@ class _AppShellState extends State<AppShell> {
     final stack = Stack(
       fit: StackFit.expand,
       children: [
-        for (var i = 0; i < _dests.length; i++)
+        for (var i = 0; i < shellDestinations.length; i++)
           if (_built.contains(i))
             _TabSlot(
               key: ValueKey(i),
@@ -240,7 +180,7 @@ class _AppShellState extends State<AppShell> {
     );
 
     Widget icon(int i, bool sel) {
-      final d = _dests[i];
+      final d = shellDestinations[i];
       final ic = Icon(sel ? d.selected : d.icon);
       if (i == Tabs.downloads && downloads > 0) {
         return Badge.count(count: downloads, child: ic);
@@ -277,9 +217,10 @@ class _AppShellState extends State<AppShell> {
 
     if (sc == SizeClass.compact) {
       final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
-      final selected = _barTabs.contains(_index)
-          ? _barTabs.indexOf(_index)
-          : _barTabs.indexOf(Tabs.settings);
+      final barTabs = NavLayout.dock(prefs);
+      final selected = barTabs.contains(_index)
+          ? barTabs.indexOf(_index)
+          : barTabs.indexOf(Tabs.settings);
       return Scaffold(
         body: ValueListenableBuilder<int>(
           valueListenable: _depths[_index],
@@ -330,13 +271,13 @@ class _AppShellState extends State<AppShell> {
                         selected: selected,
                         minimized: _dockSmall,
                         onExpand: () => setState(() => _dockSmall = false),
-                        onSelected: (b) => _select(_barTabs[b]),
+                        onSelected: (b) => _select(barTabs[b]),
                         items: [
-                          for (final i in _barTabs)
+                          for (final i in barTabs)
                             GlassNavItem(
                               icon: icon(i, false),
                               selectedIcon: icon(i, true),
-                              label: _dests[i].label,
+                              label: shellDestinations[i].label,
                             ),
                         ],
                         accessory: const _AssistantDockButton(),
@@ -351,6 +292,8 @@ class _AppShellState extends State<AppShell> {
       );
     }
 
+    final rail = NavLayout.railOrder(prefs);
+    final primary = rail.take(NavLayout.railDefaultMain).toList();
     final docked =
         sc.index >= SizeClass.expanded.index && prefs.assistantDocked;
     return Scaffold(
@@ -363,40 +306,44 @@ class _AppShellState extends State<AppShell> {
               Space.xs,
               Space.lg,
             ),
-            child: GlassNavRail(
-              key: const ValueKey('shell-rail'),
-              selected: _index < 4 ? _index : -1,
-              onSelected: _select,
-              brand: const _BrandMark(),
-              trailing: Column(
-                children: [
-                  for (var i = Tabs.downloads; i <= Tabs.settings; i++)
-                    IconButton(
-                      isSelected: i == _index,
-                      tooltip: _dests[i].label,
-                      icon: icon(i, i == _index),
-                      onPressed: () => _select(i),
+            child: GestureDetector(
+              onSecondaryTap: () => showNavEditor(context, NavTarget.rail),
+              onLongPress: () => showNavEditor(context, NavTarget.rail),
+              child: GlassNavRail(
+                key: const ValueKey('shell-rail'),
+                selected: primary.indexOf(_index),
+                onSelected: (i) => _select(primary[i]),
+                brand: const _BrandMark(),
+                trailing: Column(
+                  children: [
+                    for (final i in rail.skip(primary.length))
+                      IconButton(
+                        isSelected: i == _index,
+                        tooltip: shellDestinations[i].label,
+                        icon: icon(i, i == _index),
+                        onPressed: () => _select(i),
+                      ),
+                    const NotificationBell(),
+                    const SizedBox(height: Space.sm),
+                    Tooltip(
+                      message: l10n.shellProfileTooltip(userDisplayName(context)),
+                      child: InkWell(
+                        customBorder: const CircleBorder(),
+                        onTap: () => showProfileDialog(context),
+                        child: const UserAvatar(size: 40),
+                      ),
                     ),
-                  const NotificationBell(),
-                  const SizedBox(height: Space.sm),
-                  Tooltip(
-                    message: l10n.shellProfileTooltip(userDisplayName(context)),
-                    child: InkWell(
-                      customBorder: const CircleBorder(),
-                      onTap: () => showProfileDialog(context),
-                      child: const UserAvatar(size: 40),
+                  ],
+                ),
+                items: [
+                  for (final i in primary)
+                    GlassNavItem(
+                      icon: icon(i, false),
+                      selectedIcon: icon(i, true),
+                      label: shellDestinations[i].label,
                     ),
-                  ),
                 ],
               ),
-              items: [
-                for (var i = 0; i < 4; i++)
-                  GlassNavItem(
-                    icon: icon(i, false),
-                    selectedIcon: icon(i, true),
-                    label: _dests[i].label,
-                  ),
-              ],
             ),
           ),
           Expanded(

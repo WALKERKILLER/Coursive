@@ -243,7 +243,7 @@ class _CoursePageState extends State<CoursePage> {
                         icon: const Icon(Icons.more_vert),
                         onPressed: () {
                           final box = button.findRenderObject() as RenderBox;
-                          _showCourseMenu(
+                          showCourseMenu(
                             context,
                             course,
                             box.localToGlobal(
@@ -483,7 +483,7 @@ class _CoursePageState extends State<CoursePage> {
   }
 }
 
-Future<void> _showCourseMenu(BuildContext context, Course c, Offset pos) async {
+Future<void> showCourseMenu(BuildContext context, Course c, Offset pos) async {
   final app = context.read<AppState>();
   final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
   final v = await showMenu<String>(

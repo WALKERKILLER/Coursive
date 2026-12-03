@@ -18,7 +18,9 @@ class CanvasFolders extends StatefulWidget {
     required this.api,
     required this.courses,
     required this.libraryRoot,
+    this.courseFolders,
   });
+  final Widget Function(ValueChanged<Course> open)? courseFolders;
   final Api api;
   final List<Course> courses;
   final String? libraryRoot;
@@ -100,6 +102,13 @@ class _CanvasFoldersState extends State<CanvasFolders> {
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
               ),
+              if (_currentCourse != null)
+                IconButton(
+                  tooltip: l10n.screenCourse,
+                  onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                    builder: (_) => CoursePage(courseId: _currentCourse!))),
+                  icon: const Icon(Icons.school_outlined),
+                ),
               TextButton.icon(
                 onPressed: () => _open(current, canvas: true),
                 icon: const Icon(Icons.dashboard_outlined),
@@ -123,7 +132,7 @@ class _CanvasFoldersState extends State<CanvasFolders> {
       );
     }
     final folders = [
-      for (final c in widget.courses)
+      if (widget.courseFolders == null) for (final c in widget.courses)
         {
           'course': c.id,
           'title': c.title,
@@ -158,7 +167,9 @@ class _CanvasFoldersState extends State<CanvasFolders> {
             onPressed: _list,
             child: Text(l10n.catalogLoadFailed('$_error')),
           ),
-        if (folders.isEmpty && _canvases != null) Text(l10n.folderEmpty),
+        if (widget.courseFolders case final buildFolders?)
+          buildFolders((course) => _open({'course': course.id, 'title': course.title})),
+        if (folders.isEmpty && widget.courses.isEmpty && _canvases != null) Text(l10n.folderEmpty),
         for (final item in folders)
           ListTile(
             leading: Icon(

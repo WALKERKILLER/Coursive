@@ -150,6 +150,8 @@ class CourseArtPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    // The textures step by a fraction of the height: none would never end.
+    if (size.isEmpty) return;
     final w = size.width, h = size.height;
     final bg = spec.containerOf(s);
     final fill = spec.fillOf(s);

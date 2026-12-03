@@ -12756,6 +12756,498 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'画布分页'**
   String get canvasTabs;
+
+  /// No description provided for @coursesSortRecent.
+  ///
+  /// In zh, this message translates to:
+  /// **'最近学习'**
+  String get coursesSortRecent;
+
+  /// No description provided for @coursesSortName.
+  ///
+  /// In zh, this message translates to:
+  /// **'名称'**
+  String get coursesSortName;
+
+  /// No description provided for @coursesSortProgress.
+  ///
+  /// In zh, this message translates to:
+  /// **'学习进度'**
+  String get coursesSortProgress;
+
+  /// No description provided for @coursesSortLectures.
+  ///
+  /// In zh, this message translates to:
+  /// **'课次数量'**
+  String get coursesSortLectures;
+
+  /// No description provided for @coursesSortTerm.
+  ///
+  /// In zh, this message translates to:
+  /// **'学期'**
+  String get coursesSortTerm;
+
+  /// No description provided for @coursesSortCustom.
+  ///
+  /// In zh, this message translates to:
+  /// **'自定义顺序'**
+  String get coursesSortCustom;
+
+  /// No description provided for @coursesSortReverse.
+  ///
+  /// In zh, this message translates to:
+  /// **'倒序'**
+  String get coursesSortReverse;
+
+  /// No description provided for @coursesPinnedFirst.
+  ///
+  /// In zh, this message translates to:
+  /// **'置顶的排在前面'**
+  String get coursesPinnedFirst;
+
+  /// No description provided for @coursesView.
+  ///
+  /// In zh, this message translates to:
+  /// **'显示方式'**
+  String get coursesView;
+
+  /// No description provided for @coursesViewCards.
+  ///
+  /// In zh, this message translates to:
+  /// **'卡片'**
+  String get coursesViewCards;
+
+  /// No description provided for @coursesViewList.
+  ///
+  /// In zh, this message translates to:
+  /// **'列表'**
+  String get coursesViewList;
+
+  /// No description provided for @coursesSizeSmall.
+  ///
+  /// In zh, this message translates to:
+  /// **'小卡片'**
+  String get coursesSizeSmall;
+
+  /// No description provided for @coursesSizeMedium.
+  ///
+  /// In zh, this message translates to:
+  /// **'中卡片'**
+  String get coursesSizeMedium;
+
+  /// No description provided for @coursesSizeLarge.
+  ///
+  /// In zh, this message translates to:
+  /// **'大卡片'**
+  String get coursesSizeLarge;
+
+  /// No description provided for @coursesGroupByTerm.
+  ///
+  /// In zh, this message translates to:
+  /// **'按学期分组'**
+  String get coursesGroupByTerm;
+
+  /// No description provided for @coursesPinnedSection.
+  ///
+  /// In zh, this message translates to:
+  /// **'已置顶'**
+  String get coursesPinnedSection;
+
+  /// No description provided for @coursesCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'{count} 门课程'**
+  String coursesCount(int count);
+
+  /// No description provided for @coursesDragHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'拖动卡片即可调整顺序'**
+  String get coursesDragHint;
+
+  /// No description provided for @coursesHoldHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'按住卡片拖动即可调整顺序'**
+  String get coursesHoldHint;
+
+  /// No description provided for @navEditTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'自定义导航'**
+  String get navEditTitle;
+
+  /// No description provided for @navEditRail.
+  ///
+  /// In zh, this message translates to:
+  /// **'侧边栏'**
+  String get navEditRail;
+
+  /// No description provided for @navEditDock.
+  ///
+  /// In zh, this message translates to:
+  /// **'底栏'**
+  String get navEditDock;
+
+  /// No description provided for @navEditRailHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'拖动调整顺序。四个主导航在上方，下载、插件和设置在底部，各组内可以排序。'**
+  String get navEditRailHint;
+
+  /// No description provided for @navEditDockHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'底栏放三到五个页面，拖动排序。设置始终保留，其余页面从设置进入。'**
+  String get navEditDockHint;
+
+  /// No description provided for @navEditSettingsStays.
+  ///
+  /// In zh, this message translates to:
+  /// **'设置始终在底栏'**
+  String get navEditSettingsStays;
+
+  /// No description provided for @navEditRailBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'右键点侧边栏也能打开'**
+  String get navEditRailBody;
+
+  /// No description provided for @navEditDockBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择手机底栏的页面和顺序'**
+  String get navEditDockBody;
+
+  /// No description provided for @layoutReset.
+  ///
+  /// In zh, this message translates to:
+  /// **'恢复默认'**
+  String get layoutReset;
+
+  /// No description provided for @homeLayoutSettings.
+  ///
+  /// In zh, this message translates to:
+  /// **'首页与导航'**
+  String get homeLayoutSettings;
+
+  /// No description provided for @homeLayoutEditHome.
+  ///
+  /// In zh, this message translates to:
+  /// **'编辑首页'**
+  String get homeLayoutEditHome;
+
+  /// No description provided for @homeLayoutEditHomeBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'拖动排列模块、调整大小，按住或右键模块也能进入'**
+  String get homeLayoutEditHomeBody;
+
+  /// No description provided for @homeLayoutResetAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'恢复默认布局'**
+  String get homeLayoutResetAll;
+
+  /// No description provided for @homeLayoutResetAllBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'首页、侧边栏和底栏回到初始布局'**
+  String get homeLayoutResetAllBody;
+
+  /// No description provided for @homeModuleGreeting.
+  ///
+  /// In zh, this message translates to:
+  /// **'问候'**
+  String get homeModuleGreeting;
+
+  /// No description provided for @homeModuleQuote.
+  ///
+  /// In zh, this message translates to:
+  /// **'一言'**
+  String get homeModuleQuote;
+
+  /// No description provided for @homeModuleContinue.
+  ///
+  /// In zh, this message translates to:
+  /// **'继续学习'**
+  String get homeModuleContinue;
+
+  /// No description provided for @homeModuleDownloads.
+  ///
+  /// In zh, this message translates to:
+  /// **'下载'**
+  String get homeModuleDownloads;
+
+  /// No description provided for @homeModuleQuick.
+  ///
+  /// In zh, this message translates to:
+  /// **'快捷操作'**
+  String get homeModuleQuick;
+
+  /// No description provided for @homeModuleCourses.
+  ///
+  /// In zh, this message translates to:
+  /// **'本学期课程'**
+  String get homeModuleCourses;
+
+  /// No description provided for @homeModuleGreetingBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'头像、日期和问候语'**
+  String get homeModuleGreetingBody;
+
+  /// No description provided for @homeModuleQuoteBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'一句话，点引号换一句'**
+  String get homeModuleQuoteBody;
+
+  /// No description provided for @homeModuleCanvasesBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'最近打开的画布，可拖入文件新建'**
+  String get homeModuleCanvasesBody;
+
+  /// No description provided for @homeModuleContinueBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'最近看过的课，接着上次的进度'**
+  String get homeModuleContinueBody;
+
+  /// No description provided for @homeModuleUpNextBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'两周内要交的作业和日程'**
+  String get homeModuleUpNextBody;
+
+  /// No description provided for @homeModuleDownloadsBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在进行的下载和进度'**
+  String get homeModuleDownloadsBody;
+
+  /// No description provided for @homeModuleQuickBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'新建画布、导入文件、助手和日程'**
+  String get homeModuleQuickBody;
+
+  /// No description provided for @homeModuleActivityBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'本周学习时长、连续天数和热力图'**
+  String get homeModuleActivityBody;
+
+  /// No description provided for @homeModuleCoursesBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'本学期最近学过的课程'**
+  String get homeModuleCoursesBody;
+
+  /// No description provided for @homeTileRemove.
+  ///
+  /// In zh, this message translates to:
+  /// **'移除「{title}」'**
+  String homeTileRemove(String title);
+
+  /// No description provided for @homeSizeSmall.
+  ///
+  /// In zh, this message translates to:
+  /// **'小方块'**
+  String get homeSizeSmall;
+
+  /// No description provided for @homeSizeTall.
+  ///
+  /// In zh, this message translates to:
+  /// **'竖条'**
+  String get homeSizeTall;
+
+  /// No description provided for @homeSizeWide.
+  ///
+  /// In zh, this message translates to:
+  /// **'长条'**
+  String get homeSizeWide;
+
+  /// No description provided for @homeSizeLarge.
+  ///
+  /// In zh, this message translates to:
+  /// **'大方块'**
+  String get homeSizeLarge;
+
+  /// No description provided for @homeSizeBanner.
+  ///
+  /// In zh, this message translates to:
+  /// **'横幅'**
+  String get homeSizeBanner;
+
+  /// No description provided for @homeSizeHero.
+  ///
+  /// In zh, this message translates to:
+  /// **'大横幅'**
+  String get homeSizeHero;
+
+  /// No description provided for @homeTodayDue.
+  ///
+  /// In zh, this message translates to:
+  /// **'今天还有 {count} 项待办'**
+  String homeTodayDue(int count);
+
+  /// No description provided for @homeTodayClear.
+  ///
+  /// In zh, this message translates to:
+  /// **'今天没有待办'**
+  String get homeTodayClear;
+
+  /// No description provided for @homeResume.
+  ///
+  /// In zh, this message translates to:
+  /// **'继续播放'**
+  String get homeResume;
+
+  /// No description provided for @homeTileResize.
+  ///
+  /// In zh, this message translates to:
+  /// **'调整大小'**
+  String get homeTileResize;
+
+  /// No description provided for @homeTileEarlier.
+  ///
+  /// In zh, this message translates to:
+  /// **'前移'**
+  String get homeTileEarlier;
+
+  /// No description provided for @homeTileLater.
+  ///
+  /// In zh, this message translates to:
+  /// **'后移'**
+  String get homeTileLater;
+
+  /// No description provided for @homeImportFiles.
+  ///
+  /// In zh, this message translates to:
+  /// **'导入文件'**
+  String get homeImportFiles;
+
+  /// No description provided for @homeCustomize.
+  ///
+  /// In zh, this message translates to:
+  /// **'自定义首页'**
+  String get homeCustomize;
+
+  /// No description provided for @homeContinueEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'还没有看过的课'**
+  String get homeContinueEmpty;
+
+  /// No description provided for @homeUpNextEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'两周内没有安排'**
+  String get homeUpNextEmpty;
+
+  /// No description provided for @homeDownloadsActive.
+  ///
+  /// In zh, this message translates to:
+  /// **'个下载进行中'**
+  String get homeDownloadsActive;
+
+  /// No description provided for @homeDownloadsIdle.
+  ///
+  /// In zh, this message translates to:
+  /// **'没有进行中的下载'**
+  String get homeDownloadsIdle;
+
+  /// No description provided for @homeCoursesEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'还没有课程'**
+  String get homeCoursesEmpty;
+
+  /// No description provided for @homeLayoutReset.
+  ///
+  /// In zh, this message translates to:
+  /// **'首页已恢复默认布局'**
+  String get homeLayoutReset;
+
+  /// No description provided for @homeEditTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'编辑首页'**
+  String get homeEditTitle;
+
+  /// No description provided for @homeEditHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'拖动模块排列，点右下角调整大小，点左上角移除。按 Esc 完成。'**
+  String get homeEditHint;
+
+  /// No description provided for @homeEditHintTouch.
+  ///
+  /// In zh, this message translates to:
+  /// **'按住模块拖动排列，点右下角调整大小，点左上角移除。'**
+  String get homeEditHintTouch;
+
+  /// No description provided for @homeNoTiles.
+  ///
+  /// In zh, this message translates to:
+  /// **'首页还没有模块'**
+  String get homeNoTiles;
+
+  /// No description provided for @homeAddModule.
+  ///
+  /// In zh, this message translates to:
+  /// **'添加模块'**
+  String get homeAddModule;
+
+  /// No description provided for @homeAllModulesShown.
+  ///
+  /// In zh, this message translates to:
+  /// **'所有模块都已在首页上'**
+  String get homeAllModulesShown;
+
+  /// No description provided for @canvasDropToStart.
+  ///
+  /// In zh, this message translates to:
+  /// **'松手开始新画布'**
+  String get canvasDropToStart;
+
+  /// No description provided for @canvasFirstHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'空白开始，或把 PDF、视频、笔记拖进来'**
+  String get canvasFirstHint;
+
+  /// No description provided for @canvasLectureBadge.
+  ///
+  /// In zh, this message translates to:
+  /// **'课次'**
+  String get canvasLectureBadge;
+
+  /// No description provided for @courseLectureCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'{lectureTotal} 节'**
+  String courseLectureCount(Object lectureTotal);
+
+  /// No description provided for @coursesNoMatch.
+  ///
+  /// In zh, this message translates to:
+  /// **'没有匹配“{text}”的课程'**
+  String coursesNoMatch(Object text);
+
+  /// No description provided for @coursesAllHidden.
+  ///
+  /// In zh, this message translates to:
+  /// **'课程都已隐藏'**
+  String get coursesAllHidden;
+
+  /// No description provided for @coursesSync.
+  ///
+  /// In zh, this message translates to:
+  /// **'从来源同步课程'**
+  String get coursesSync;
 }
 
 class _AppLocalizationsDelegate
