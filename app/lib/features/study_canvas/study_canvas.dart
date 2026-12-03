@@ -98,6 +98,7 @@ part 'study_shape_interaction.dart';
 part 'study_stylus.dart';
 part 'study_selection_tools.dart';
 part 'study_card_actions.dart';
+part 'study_card_fork.dart';
 part 'study_transforms.dart';
 part 'study_evidence.dart';
 part 'study_outline_review.dart';
@@ -3289,6 +3290,8 @@ class StudyCanvasState extends State<StudyCanvas>
     // Rare actions live in one menu so the header never runs out of room.
     final more = <(String, IconData, VoidCallback?)>[
       (l10n.commonRename, Icons.drive_file_rename_outline, () => _renameCard(c)),
+      if (c.origin case final origin?)
+        (l10n.studyCardOrigin, Icons.call_split_rounded, () => _openOrigin(origin)),
       if (!c.generated)
         for (final source in c.sources.skip(c.passageLinked ? 1 : 0))
           (

@@ -230,6 +230,7 @@ func (s *Server) Handler() http.Handler {
 	h("DELETE /api/canvases/{id}", s.deleteCanvas)
 	mux.HandleFunc("GET /api/canvases/{id}/bundle", s.canvasBundle)
 	h("POST /api/canvases/import-bundle", s.importCanvasBundle)
+	h("POST /api/canvases/{id}/fork-card", s.forkCard)
 	h("GET /api/unified-search", s.unifiedSearch)
 	h("POST /api/notebooks/{id}/assets", s.notebookAsset)
 	h("GET /api/notebooks/{id}/pdf-page", s.notebookPDFPage)

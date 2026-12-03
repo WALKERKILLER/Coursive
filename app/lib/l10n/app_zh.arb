@@ -4078,6 +4078,17 @@
       }
     }
   },
+  "studyForkCard": "从其他画布添加卡片…",
+  "studyForkCardHint": "搜索其他画布上的卡片",
+  "studyForkCardFailed": "无法添加卡片：{error}",
+  "@studyForkCardFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "studyCardOrigin": "打开来源卡片",
   "studyExportError": "无法导出：{error}",
   "@studyExportError": {
     "placeholders": {
