@@ -641,14 +641,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get commonMore => '更多';
 
   @override
-  String get courseLoadingSchedule => '正在读取课表';
-
-  @override
-  String courseLectureTotal(Object length) {
-    return '$length 节课';
-  }
-
-  @override
   String get courseNewestFirst => '最新在前';
 
   @override

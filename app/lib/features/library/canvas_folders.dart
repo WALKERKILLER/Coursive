@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/api.dart';
 import '../../core/models.dart';
+import '../../widgets/course_visuals.dart';
 import '../../l10n/l10n.dart';
 import '../sources/sources_page.dart';
 import '../courses/course_page.dart';
@@ -122,7 +123,12 @@ class _CanvasFoldersState extends State<CanvasFolders> {
       );
     }
     final folders = [
-      for (final c in widget.courses) {'course': c.id, 'title': c.title},
+      for (final c in widget.courses)
+        {
+          'course': c.id,
+          'title': c.title,
+          'color': courseScheme(context, c).primary,
+        },
       for (final n in _canvases ?? const <Map>[])
         if (n['kind'] == 'notebook' && n['home_course_id'] == null) n,
     ];
@@ -155,7 +161,10 @@ class _CanvasFoldersState extends State<CanvasFolders> {
         if (folders.isEmpty && _canvases != null) Text(l10n.folderEmpty),
         for (final item in folders)
           ListTile(
-            leading: const Icon(Icons.folder_outlined),
+            leading: Icon(
+              Icons.folder_outlined,
+              color: item['color'] as Color?,
+            ),
             title: Text(item['title'] as String),
             onTap: () => _open(item),
             trailing: Row(

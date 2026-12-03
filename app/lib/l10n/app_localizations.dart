@@ -1186,18 +1186,6 @@ abstract class AppLocalizations {
   /// **'更多'**
   String get commonMore;
 
-  /// No description provided for @courseLoadingSchedule.
-  ///
-  /// In zh, this message translates to:
-  /// **'正在读取课表'**
-  String get courseLoadingSchedule;
-
-  /// No description provided for @courseLectureTotal.
-  ///
-  /// In zh, this message translates to:
-  /// **'{length} 节课'**
-  String courseLectureTotal(Object length);
-
   /// No description provided for @courseNewestFirst.
   ///
   /// In zh, this message translates to:

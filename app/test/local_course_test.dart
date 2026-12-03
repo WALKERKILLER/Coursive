@@ -9,6 +9,10 @@ import 'package:coursive/core/app_state.dart';
 import 'package:coursive/core/daemon_service.dart';
 import 'package:coursive/core/models.dart';
 import 'package:coursive/features/materials/materials_page.dart';
+import 'package:coursive/features/courses/course_page.dart';
+import 'package:coursive/core/plugins.dart';
+import 'package:coursive/theme/prefs.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:coursive/features/courses/local_course_dialog.dart';
 import 'package:provider/provider.dart';
 import 'package:coursive/l10n/l10n.dart';
@@ -92,7 +96,80 @@ Future<void> pumpDialog(
   );
 }
 
+class _CourseApi extends LocalApi {
+  @override
+  Future<dynamic> get(String path, [Map<String, String>? query]) async {
+    if (path == '/api/courses/os/lectures') {
+      return {
+        'course': {'id': 'os', 'title': 'OS'},
+        'lectures': [
+          for (final (id, ready, local) in [
+            ('downloaded', true, true),
+            ('remote', true, false),
+            ('unavailable', false, false),
+          ])
+            {
+              'id': id,
+              'title': id,
+              'course_id': 'os',
+              'has_playback': ready,
+              'assets': [if (local) 'video'],
+            },
+        ],
+      };
+    }
+    if (path == '/api/notes') return [];
+    if (path == '/api/settings') return {};
+    throw StateError(path);
+  }
+
+  @override
+  Future<dynamic> call(String method, String path, [Object? body]) async =>
+      path == '/api/lms' ? {'sources': []} : throw StateError(path);
+}
+
+class _DownloadApp extends AppState {
+  _DownloadApp() : super(DaemonService());
+  @override
+  final api = _CourseApi();
+  List<String> queued = [];
+  @override
+  Future<List<Job>> enqueue(List<String> lectureIds, List<String> kinds) async {
+    queued = [...lectureIds];
+    return [];
+  }
+}
+
 void main() {
+  testWidgets(
+    'course folder batch download queues only missing playable recordings',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final app = _DownloadApp();
+      final prefs = await UiPrefs.load();
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider<AppState>.value(value: app),
+            ChangeNotifierProvider(create: (_) => ScreenContext()),
+            ChangeNotifierProvider<UiPrefs>.value(value: prefs),
+            ChangeNotifierProvider(create: (_) => PluginStore(app)),
+          ],
+          child: const MaterialApp(home: CoursePage(courseId: 'os')),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.courseBatchDownload));
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.courseSelectedCount(1)), findsOneWidget);
+      await tester.tap(find.text(l10n.courseDownloadSelected(1)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.downloadStart));
+      await tester.pumpAndSettle();
+      expect(app.queued, ['remote']);
+    },
+  );
+
   testWidgets(
     'local course creation validates name and resumes remaining uploads',
     (tester) async {

@@ -400,13 +400,6 @@
   "courseAssistant": "课程助手",
   "courseRefreshSchedule": "刷新课表",
   "commonMore": "更多",
-  "courseLoadingSchedule": "正在读取课表",
-  "courseLectureTotal": "{length} 节课",
-  "@courseLectureTotal": {
-    "placeholders": {
-      "length": {}
-    }
-  },
   "courseNewestFirst": "最新在前",
   "courseOldestFirst": "第一节在前",
   "courseBatchDownload": "批量下载",

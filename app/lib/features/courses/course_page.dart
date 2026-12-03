@@ -21,7 +21,6 @@ import '../plugins/plugin_views.dart';
 import 'download_sheet.dart';
 import 'local_course_dialog.dart';
 import '../../l10n/l10n.dart';
-import '../../shell.dart';
 
 class CoursePage extends StatefulWidget {
   const CoursePage({super.key, required this.courseId});
@@ -76,6 +75,11 @@ class _CoursePageState extends State<CoursePage> {
         _lectures = jsonList(r['lectures'])
             .map((e) => Lecture((e as Map).cast<String, dynamic>()))
             .toList();
+        final available = _lectures
+            .where((lecture) => lecture.hasPlayback)
+            .map((lecture) => lecture.id)
+            .toSet();
+        _sel.retainAll(available);
         _error = null;
       });
     } catch (e) {
@@ -91,61 +95,61 @@ class _CoursePageState extends State<CoursePage> {
   }
 
   void _open(Lecture l) => Navigator.of(context, rootNavigator: true)
-      .push(MaterialPageRoute(builder: (_) => CanvasPage(focusRecording: true, id: 'lec:${l.id}')))
+      .push(
+        MaterialPageRoute(
+          builder: (_) =>
+              CanvasPage(focusRecording: l.hasPlayback, id: 'lec:${l.id}'),
+        ),
+      )
       .then((_) => _load(quiet: true));
+
+  void _toggleLecture(String id) => setState(() {
+    if (!_sel.remove(id)) _sel.add(id);
+  });
 
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     final course = app.course(widget.courseId) ?? _course;
-    final base = Theme.of(context);
-    final s = course == null ? base.colorScheme : courseScheme(context, course);
-    final tt = base.textTheme;
-    final compact = context.isCompact;
-    final pad = compact ? Space.lg : Space.xl;
-
     final prefs = context.watch<UiPrefs>();
     final newestFirst = course?.isLocal == true
         ? _localNewestFirst
         : prefs.lecturesNewestFirst;
-    // Lectures are numbered from the first to the last, whichever way they are shown.
     final ordered = [..._lectures]
       ..sort(
-        (a, b) => a.beginAt != b.beginAt
-            ? a.beginAt - b.beginAt
-            : a.id.compareTo(b.id),
+        (a, b) => a.beginAt == b.beginAt
+            ? a.id.compareTo(b.id)
+            : a.beginAt.compareTo(b.beginAt),
       );
-    final ordinal = {for (final (i, l) in ordered.indexed) l.id: i + 1};
-    final list = newestFirst ? ordered.reversed.toList() : ordered;
-    final playable = list.where((l) => l.hasPlayback).toList();
-    final local = list.where((l) => l.assets.isNotEmpty).length;
-    // Resume where the student left off: the last lecture with progress if
-    // unfinished, else the next playable one; first lecture when untouched.
-    final chrono = ordered.where((l) => l.hasPlayback).toList();
-    Lecture? resume;
-    final lastIdx = chrono.lastIndexWhere((l) => l.positionMs > 0);
-    if (lastIdx < 0) {
-      resume = chrono.isEmpty ? null : chrono.first;
-    } else {
-      final l = chrono[lastIdx];
-      final done = l.durationS > 0 && l.positionMs >= l.durationS * 900;
-      resume = done
-          ? (lastIdx + 1 < chrono.length ? chrono[lastIdx + 1] : null)
-          : l;
-    }
-    // Interleave month headings with lectures.
+    final ordinals = {
+      for (final (index, lecture) in ordered.indexed) lecture.id: index + 1,
+    };
+    final playable = ordered.where((lecture) => lecture.hasPlayback).toList();
+    final selection = playable
+        .where((lecture) => _sel.contains(lecture.id))
+        .toList();
+    final allSelected =
+        playable.isNotEmpty && selection.length == playable.length;
+    final last = playable.lastIndexWhere((lecture) => lecture.positionMs > 0);
+    final resumeIndex = last < 0
+        ? 0
+        : playable[last].durationS > 0 &&
+              playable[last].positionMs >= playable[last].durationS * 900
+        ? last + 1
+        : last;
+    final resume = resumeIndex < playable.length ? playable[resumeIndex] : null;
     final rows = <Object>[];
     String? month;
-    for (final l in list) {
-      final d = l.begin;
-      final m = course?.isLocal == true
+    for (final lecture in newestFirst ? ordered.reversed : ordered) {
+      final date = lecture.begin;
+      final group = course?.isLocal == true
           ? l10n.localCourse
-          : d == null
+          : date == null
           ? l10n.courseUnscheduled
-          : l10n.dateYearMonth(d.year, d.month);
-      if (m != month) rows.add(m);
-      month = m;
-      rows.add(l);
+          : l10n.dateYearMonth(date.year, date.month);
+      if (group != month) rows.add(group);
+      month = group;
+      rows.add(lecture);
     }
 
     return ReportScreen(
@@ -154,785 +158,305 @@ class _CoursePageState extends State<CoursePage> {
         'course_id': widget.courseId,
         if (course != null) 'course': course.title,
       },
-      child: Theme(
-        data: base.copyWith(
-          colorScheme: base.colorScheme.copyWith(
-            primary: s.primary,
-            primaryContainer: s.primaryContainer,
-            onPrimaryContainer: s.onPrimaryContainer,
-            secondaryContainer: s.secondaryContainer,
-            onSecondaryContainer: s.onSecondaryContainer,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(
+            _selecting
+                ? l10n.courseSelectedCount(selection.length)
+                : course?.title ?? '',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
+          leading: _selecting
+              ? CloseButton(onPressed: () => setState(_sel.clear))
+              : null,
+          actions: _selecting
+              ? [
+                  TextButton(
+                    onPressed: () => setState(() {
+                      _sel.clear();
+                      if (!allSelected) {
+                        _sel.addAll(playable.map((lecture) => lecture.id));
+                      }
+                    }),
+                    child: Text(
+                      allSelected
+                          ? l10n.commonDeselectAll
+                          : l10n.commonSelectAll,
+                    ),
+                  ),
+                ]
+              : [
+                  if (course?.isLocal == true)
+                    IconButton(
+                      tooltip: l10n.localVideosAdd,
+                      icon: const Icon(Icons.video_call_outlined),
+                      onPressed: () async {
+                        await openLocalCourseDialog(
+                          context,
+                          app.api,
+                          courseId: widget.courseId,
+                        );
+                        if (!mounted) return;
+                        await _load();
+                        await app.loadCourses(quiet: true);
+                      },
+                    ),
+                  if (course != null)
+                    IconButton(
+                      tooltip: l10n.courseAssistant,
+                      icon: const Icon(Icons.forum_outlined),
+                      onPressed: () => openCourseAssistant(
+                        context,
+                        widget.courseId,
+                        course.title,
+                      ),
+                    ),
+                  IconButton(
+                    tooltip: l10n.courseRefreshSchedule,
+                    icon: const Icon(Icons.sync_rounded),
+                    onPressed: _syncing ? null : () => _load(sync: true),
+                  ),
+                  if (course != null) ...[
+                    PluginMenuButton(
+                      surface: 'course.menu',
+                      exportScope: 'course',
+                      context_: {'course_id': course.id},
+                    ),
+                    Builder(
+                      builder: (button) => IconButton(
+                        tooltip: l10n.commonMore,
+                        icon: const Icon(Icons.more_vert),
+                        onPressed: () {
+                          final box = button.findRenderObject() as RenderBox;
+                          _showCourseMenu(
+                            context,
+                            course,
+                            box.localToGlobal(
+                              box.size.bottomCenter(Offset.zero),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+                ],
         ),
-        child: Scaffold(
-          backgroundColor: Colors.transparent,
-          body: CustomScrollView(
-            slivers: [
-              SliverAppBar(
-                pinned: true,
-                backgroundColor: base.colorScheme.surfaceContainerLowest,
-                title: AnimatedSwitcher(
-                  duration: Motion.short4,
-                  child: _selecting
-                      ? Text(
-                          l10n.courseSelectedCount(_sel.length),
-                          key: const ValueKey(1),
-                        )
-                      : const SizedBox.shrink(key: ValueKey(0)),
-                ),
-                leading: _selecting
-                    ? IconButton(
-                        onPressed: () => setState(_sel.clear),
-                        icon: const Icon(Icons.close_rounded),
-                      )
-                    : null,
-                actions: _selecting
-                    ? [
-                        TextButton(
-                          onPressed: () => setState(
-                            () => _sel.length == playable.length
-                                ? _sel.clear()
-                                : _sel.addAll(playable.map((l) => l.id)),
+        body: ContentWidth(
+          child: ListView.builder(
+            padding: const EdgeInsets.fromLTRB(
+              Space.md,
+              Space.sm,
+              Space.md,
+              104,
+            ),
+            itemCount: rows.length + 1,
+            itemBuilder: (context, index) {
+              if (index == 0) {
+                final text = Theme.of(context).textTheme;
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (course != null) ...[
+                      if (course.alias.isNotEmpty)
+                        Text(course.rawTitle, style: text.bodySmall),
+                      Text(
+                        [
+                          if (course.teachers.isNotEmpty)
+                            course.teachers.join(l10n.listSeparator)
+                          else if (course.teacher.isNotEmpty)
+                            course.teacher,
+                          if (course.college.isNotEmpty) course.college,
+                          course.termLabel,
+                        ].join(' · '),
+                      ),
+                      Text(
+                        [
+                          l10n.courseStatLectures(ordered.length),
+                          l10n.courseStatLocal(
+                            ordered
+                                .where((lecture) => lecture.assets.isNotEmpty)
+                                .length,
                           ),
-                          child: Text(
-                            _sel.length == playable.length
-                                ? l10n.commonDeselectAll
-                                : l10n.commonSelectAll,
+                          l10n.courseProgress((course.progress * 100).round()),
+                        ].join(' · '),
+                        style: text.bodySmall,
+                      ),
+                      if (resume != null)
+                        TextButton.icon(
+                          icon: const Icon(Icons.play_arrow),
+                          onPressed: () => _open(resume),
+                          label: Text(
+                            '${resume.positionMs == 0 ? l10n.courseStart : l10n.courseContinue} · ${resume.shortTitle}',
                           ),
                         ),
-                      ]
-                    : [
-                        if (course?.isLocal == true)
-                          IconButton(
-                            tooltip: l10n.localVideosAdd,
-                            icon: const Icon(Icons.video_call_outlined),
-                            onPressed: () async {
-                              await openLocalCourseDialog(
-                                context,
-                                app.api,
-                                courseId: widget.courseId,
-                              );
-                              if (!mounted) return;
-                              await _load();
-                              await app.loadCourses(quiet: true);
-                            },
-                          ),
-                        if (course != null)
-                          Padding(
-                            padding: const EdgeInsets.only(right: Space.xs),
-                            child: FilledButton.tonalIcon(
-                              onPressed: () => openCourseAssistant(
-                                context,
-                                widget.courseId,
-                                course.title,
-                              ),
-                              icon: const Icon(Icons.forum_outlined, size: 18),
-                              label: Text(l10n.courseAssistant),
-                            ),
-                          ),
-                        IconButton(
-                          tooltip: l10n.courseRefreshSchedule,
-                          onPressed: _syncing ? null : () => _load(sync: true),
-                          icon: _syncing
-                              ? const SizedBox(
-                                  width: 20,
-                                  height: 20,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2.5,
-                                  ),
-                                )
-                              : const Icon(Icons.sync_rounded),
-                        ),
-                        if (course != null)
-                          PluginMenuButton(
-                            surface: 'course.menu',
-                            exportScope: 'course',
-                            context_: {'course_id': widget.courseId},
-                          ),
-                        if (course != null)
-                          Builder(
-                            builder: (ctx) => IconButton(
-                              tooltip: l10n.commonMore,
-                              onPressed: () {
-                                final box = ctx.findRenderObject() as RenderBox;
-                                _showCourseMenu(
-                                  context,
-                                  course,
-                                  box.localToGlobal(
-                                    box.size.bottomCenter(Offset.zero),
-                                  ),
-                                );
-                              },
-                              icon: const Icon(Icons.more_vert_rounded),
-                            ),
-                          ),
-                        const SizedBox(width: Space.sm),
-                      ],
-              ),
-              if (course != null)
-                SliverToBoxAdapter(
-                  child: ContentWidth(
-                    child: Padding(
-                      padding: EdgeInsets.fromLTRB(pad, 0, pad, Space.lg),
-                      child: _Header(
-                        course: course,
-                        scheme: s,
-                        lectures: list.length,
-                        local: local,
-                        resume: resume,
-                        resumeStarted: resume != null && resume.positionMs > 0,
-                        onResume: resume == null ? null : () => _open(resume!),
-                      ),
-                    ),
-                  ),
-                ),
-              if (course != null)
-                SliverToBoxAdapter(
-                  child: ContentWidth(
-                    child: Padding(
-                      padding: EdgeInsets.symmetric(horizontal: pad),
-                      child: CourseDocuments(
-                        key: ValueKey(widget.courseId),
-                        courseId: widget.courseId,
-                      ),
-                    ),
-                  ),
-                ),
-              SliverToBoxAdapter(
-                child: ContentWidth(
-                  child: Padding(
-                    padding: EdgeInsets.fromLTRB(pad, 0, pad, 0),
-                    child: LmsCourseSection(courseId: widget.courseId),
-                  ),
-                ),
-              ),
-              SliverToBoxAdapter(
-                child: ContentWidth(
-                  child: Padding(
-                    padding: EdgeInsets.fromLTRB(pad, 0, pad, 0),
-                    child: UiSlotOutlet(
+                      CourseDocuments(courseId: course.id),
+                    ],
+                    LmsCourseSection(courseId: widget.courseId),
+                    UiSlotOutlet(
                       target: 'course.detail.sections',
                       context_: {'course_id': widget.courseId},
                     ),
-                  ),
-                ),
-              ),
-              if (_loading)
-                SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: CenteredLoader(label: l10n.courseLoadingSchedule),
-                )
-              else if (_error != null && list.isEmpty)
-                SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: ErrorState(
-                    error: _error!,
-                    onRetry: () => _load(sync: true),
-                  ),
-                )
-              else ...[
-                SliverToBoxAdapter(
-                  child: ContentWidth(
-                    child: Padding(
-                      padding: EdgeInsets.fromLTRB(
-                        pad,
-                        Space.sm,
-                        pad - Space.sm,
-                        Space.sm,
+                    if (_loading || _syncing) const LinearProgressIndicator(),
+                    if (_error != null)
+                      ErrorState(
+                        error: _error!,
+                        onRetry: () => _load(sync: true),
                       ),
-                      child: Row(
-                        children: [
-                          Text(
-                            l10n.courseLectureTotal(list.length),
-                            style: tt.titleMedium,
+                    Wrap(
+                      spacing: Space.md,
+                      children: [
+                        TextButton.icon(
+                          icon: const Icon(Icons.sort),
+                          label: Text(
+                            newestFirst
+                                ? l10n.courseNewestFirst
+                                : l10n.courseOldestFirst,
                           ),
-                          const Spacer(),
-                          TextButton.icon(
-                            onPressed: () => course?.isLocal == true
-                                ? setState(
-                                    () => _localNewestFirst = !newestFirst,
-                                  )
-                                : prefs.update(
-                                    (p) => p.lecturesNewestFirst = !newestFirst,
-                                  ),
-                            icon: AnimatedRotation(
-                              turns: newestFirst ? 0 : 0.5,
-                              duration: Motion.medium2,
-                              curve: Motion.emphasized,
-                              child: const Icon(
-                                Icons.arrow_downward_rounded,
-                                size: 18,
-                              ),
-                            ),
-                            label: Text(
-                              newestFirst
-                                  ? l10n.courseNewestFirst
-                                  : l10n.courseOldestFirst,
-                            ),
-                          ),
-                          TextButton.icon(
-                            onPressed: playable.isEmpty
-                                ? null
-                                : () {
-                                    // Start with the lectures that have nothing downloaded; when all have something, with all of them.
-                                    final missing = playable.where(
-                                      (l) => l.assets.isEmpty,
-                                    );
-                                    setState(
-                                      () => _sel.addAll(
-                                        (missing.isEmpty ? playable : missing)
-                                            .map((l) => l.id),
-                                      ),
-                                    );
-                                  },
-                            icon: const Icon(Icons.checklist_rounded, size: 18),
-                            label: Text(l10n.courseBatchDownload),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                SliverPadding(
-                  padding: EdgeInsets.fromLTRB(pad, 0, pad, 120),
-                  sliver: SliverList.builder(
-                    itemCount: rows.length,
-                    itemBuilder: (context, i) {
-                      final row = rows[i];
-                      if (row is String) {
-                        return ContentWidth(
-                          child: Padding(
-                            padding: EdgeInsets.fromLTRB(
-                              Space.xs,
-                              i == 0 ? 0 : Space.lg,
-                              0,
-                              Space.sm,
-                            ),
-                            child: Row(
-                              children: [
-                                Text(
-                                  row,
-                                  style: tt.labelLarge?.copyWith(
-                                    color: s.primary,
-                                    letterSpacing: 0.3,
-                                  ),
-                                ),
-                                const SizedBox(width: Space.md),
-                                Expanded(
-                                  child: Divider(
-                                    height: 1,
-                                    color: base.colorScheme.outlineVariant
-                                        .withValues(alpha: 0.6),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        );
-                      }
-                      final l = row as Lecture;
-                      return ContentWidth(
-                        child: _LectureTile(
-                          key: ValueKey(l.id),
-                          lecture: l,
-                          ordinal: ordinal[l.id]!,
-                          selecting: _selecting,
-                          selected: _sel.contains(l.id),
-                          onTap: () {
-                            if (_selecting) {
-                              if (l.hasPlayback) {
-                                setState(
-                                  () => _sel.contains(l.id)
-                                      ? _sel.remove(l.id)
-                                      : _sel.add(l.id),
-                                );
-                              }
+                          onPressed: () {
+                            if (course?.isLocal == true) {
+                              setState(() => _localNewestFirst = !newestFirst);
                             } else {
-                              _open(l);
+                              prefs.update(
+                                (prefs) =>
+                                    prefs.lecturesNewestFirst = !newestFirst,
+                              );
                             }
                           },
-                          onLongPress: l.hasPlayback
-                              ? () => setState(() => _sel.add(l.id))
-                              : null,
-                          onDownload: () => showDownloadSheet(context, [
-                            l.id,
-                          ], title: l.shortTitle),
                         ),
-                      );
-                    },
-                  ),
-                ),
-              ],
-            ],
-          ),
-          floatingActionButton: PageFab(
-            visible: _selecting,
-            child: AnimatedScale(
-              scale: _selecting ? 1 : 0,
-              duration: Motion.medium2,
-              curve: _selecting
-                  ? Motion.emphasizedDecelerate
-                  : Motion.emphasizedAccelerate,
-              child: FloatingActionButton.extended(
-                heroTag: null,
-                onPressed: !_selecting
-                    ? null
-                    : () async {
-                        final ids = _sel.toList();
-                        await showDownloadSheet(context, ids);
-                        if (mounted) setState(_sel.clear);
-                      },
-                icon: const Icon(Icons.download_rounded),
-                label: Text(l10n.courseDownloadSelected(_sel.length)),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _Header extends StatefulWidget {
-  const _Header({
-    required this.course,
-    required this.scheme,
-    required this.lectures,
-    required this.local,
-    this.resume,
-    this.resumeStarted = false,
-    this.onResume,
-  });
-  final Course course;
-  final ColorScheme scheme;
-  final int lectures, local;
-  final Lecture? resume;
-  final bool resumeStarted;
-  final VoidCallback? onResume;
-
-  @override
-  State<_Header> createState() => _HeaderState();
-}
-
-class _HeaderState extends State<_Header> with SingleTickerProviderStateMixin {
-  // One full turn every 90 s: barely perceptible, gives the art a breathing quality.
-  late final _spin = AnimationController(
-    vsync: this,
-    duration: const Duration(seconds: 90),
-  );
-  bool _hover = false;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (MediaQuery.disableAnimationsOf(context)) {
-      _spin.stop();
-    } else if (!_spin.isAnimating) {
-      _spin.repeat();
-    }
-  }
-
-  @override
-  void dispose() {
-    _spin.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final course = widget.course;
-    final scheme = widget.scheme;
-    final tt = Theme.of(context).textTheme;
-    final teachers = course.teachers.isNotEmpty
-        ? course.teachers.join(l10n.listSeparator)
-        : course.teacher;
-    final compact = context.isCompact;
-    final art = MouseRegion(
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
-      child: Hero(
-        tag: 'art-${course.id}',
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(Corners.xl),
-          child: TweenAnimationBuilder<double>(
-            tween: Tween(end: _hover ? 1 : 0),
-            duration: Motion.long4,
-            curve: Motion.emphasized,
-            builder: (_, t, _) => AnimatedBuilder(
-              animation: _spin,
-              builder: (_, _) =>
-                  CourseArt(course: course, t: t, spin: _spin.value),
-            ),
-          ),
-        ),
-      ),
-    );
-    final info = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          course.title,
-          style: (compact ? tt.headlineSmall : tt.headlineMedium)?.copyWith(
-            color: scheme.onSurface,
-          ),
-        ),
-        if (course.alias.isNotEmpty)
-          Text(
-            course.rawTitle,
-            style: tt.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-          ),
-        const SizedBox(height: Space.sm),
-        Text(
-          [
-            if (teachers.isNotEmpty) teachers,
-            if (course.college.isNotEmpty) course.college,
-            course.termLabel,
-          ].join(' · '),
-          style: tt.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
-        ),
-        const SizedBox(height: Space.lg),
-        Wrap(
-          spacing: Space.sm,
-          runSpacing: Space.sm,
-          children: [
-            _Pill(
-              icon: Icons.play_lesson_outlined,
-              text: l10n.courseStatLectures(widget.lectures),
-              scheme: scheme,
-            ),
-            _Pill(
-              icon: Icons.download_done_rounded,
-              text: l10n.courseStatLocal(widget.local),
-              scheme: scheme,
-            ),
-            _Pill(
-              icon: Icons.trending_up_rounded,
-              text: l10n.courseProgress((course.progress * 100).round()),
-              scheme: scheme,
-            ),
-          ],
-        ),
-        if (widget.resume != null) ...[
-          const SizedBox(height: Space.lg),
-          FilledButton.icon(
-            onPressed: widget.onResume,
-            style: FilledButton.styleFrom(
-              backgroundColor: scheme.primary,
-              foregroundColor: scheme.onPrimary,
-            ),
-            icon: Icon(
-              widget.resumeStarted
-                  ? Icons.play_circle_rounded
-                  : Icons.play_arrow_rounded,
-            ),
-            label: Text(
-              '${widget.resumeStarted ? l10n.courseContinue : l10n.courseStart} · ${widget.resume!.date.isNotEmpty ? widget.resume!.date : widget.resume!.shortTitle}'
-              '${widget.resumeStarted ? ' ${fmtClock(widget.resume!.positionMs)}' : ''}',
-            ),
-          ),
-        ],
-      ],
-    );
-    return Container(
-      padding: const EdgeInsets.all(Space.sm),
-      decoration: BoxDecoration(
-        color: Color.alphaBlend(
-          scheme.primary.withValues(alpha: 0.04),
-          scheme.surfaceContainerLow,
-        ),
-        borderRadius: BorderRadius.circular(Corners.xlIncreased + Space.xs),
-      ),
-      child: compact
-          ? Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                SizedBox(height: 150, child: art),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    Space.md,
-                    Space.lg,
-                    Space.md,
-                    Space.md,
-                  ),
-                  child: info,
-                ),
-              ],
-            )
-          : IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.all(Space.xl),
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: info,
-                      ),
-                    ),
-                  ),
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: 180),
-                    child: SizedBox(width: 300, child: art),
-                  ),
-                ],
-              ),
-            ),
-    );
-  }
-}
-
-class _Pill extends StatelessWidget {
-  const _Pill({required this.icon, required this.text, required this.scheme});
-  final IconData icon;
-  final String text;
-  final ColorScheme scheme;
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-    decoration: BoxDecoration(
-      color: scheme.secondaryContainer,
-      borderRadius: BorderRadius.circular(Corners.full),
-    ),
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, size: 14, color: scheme.onSecondaryContainer),
-        const SizedBox(width: 4),
-        Flexible(
-          child: Text(
-            text,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.labelMedium
-                ?.copyWith(color: scheme.onSecondaryContainer),
-          ),
-        ),
-      ],
-    ),
-  );
-}
-
-class _LectureTile extends StatefulWidget {
-  const _LectureTile({
-    super.key,
-    required this.lecture,
-    required this.ordinal,
-    required this.selecting,
-    required this.selected,
-    required this.onTap,
-    required this.onLongPress,
-    required this.onDownload,
-  });
-  final Lecture lecture;
-  final int ordinal;
-  final bool selecting, selected;
-  final VoidCallback onTap, onDownload;
-  final VoidCallback? onLongPress;
-
-  @override
-  State<_LectureTile> createState() => _LectureTileState();
-}
-
-class _LectureTileState extends State<_LectureTile> {
-  bool _hover = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final l = widget.lecture;
-    final cs = Theme.of(context).colorScheme;
-    final tt = Theme.of(context).textTheme;
-    final app = context.watch<AppState>();
-    final active = ['video', 'slides', 'courseware', 'transcript']
-        .map((k) => app.jobFor(l.id, k))
-        .whereType<Job>()
-        .where((j) => j.active)
-        .toList();
-    final d = l.begin;
-    final watched = l.durationS > 0 && l.positionMs > 0
-        ? (l.positionMs / (l.durationS * 1000)).clamp(0.0, 1.0)
-        : 0.0;
-    final disabled = !l.hasPlayback;
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: Space.xs),
-      child: MouseRegion(
-        onEnter: (_) => setState(() => _hover = true),
-        onExit: (_) => setState(() => _hover = false),
-        child: AnimatedContainer(
-          duration: Motion.medium1,
-          curve: Motion.emphasized,
-          decoration: BoxDecoration(
-            color: widget.selected
-                ? cs.secondaryContainer
-                : _hover && !disabled
-                ? cs.surfaceContainerHigh
-                : cs.surfaceContainer,
-            borderRadius: BorderRadius.circular(
-              widget.selected ? Corners.xl : Corners.lg,
-            ),
-          ),
-          child: Material(
-            type: MaterialType.transparency,
-            child: InkWell(
-              borderRadius: BorderRadius.circular(Corners.lg),
-              onTap: widget.onTap,
-              onLongPress: widget.onLongPress,
-              child: Opacity(
-                opacity: disabled ? 0.55 : 1,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    Space.md,
-                    Space.md,
-                    Space.sm,
-                    Space.md,
-                  ),
-                  child: Row(
-                    children: [
-                      AnimatedSwitcher(
-                        duration: Motion.short4,
-                        transitionBuilder: (c, a) =>
-                            ScaleTransition(scale: a, child: c),
-                        child: widget.selecting
-                            ? SizedBox(
-                                key: const ValueKey('cb'),
-                                width: 52,
-                                child: Checkbox(
-                                  value: widget.selected,
-                                  onChanged: disabled
-                                      ? null
-                                      : (_) => widget.onTap(),
-                                ),
-                              )
-                            : _DateBlock(key: const ValueKey('date'), date: d),
-                      ),
-                      const SizedBox(width: Space.md),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              l.shortTitle,
-                              style: tt.titleSmall,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              [
-                                l10n.lectureOrdinal(widget.ordinal),
-                                if (d != null) fmtLectureDate(d),
-                                if (l.durationS > 0) fmtDuration(l.durationS),
-                                if (l.room.isNotEmpty) l.room,
-                                if (disabled)
-                                  (l.upcoming
-                                      ? l10n.lectureNotStarted
-                                      : l10n.lectureNoReplay),
-                              ].join(' · '),
-                              style: tt.bodySmall?.copyWith(
-                                color: cs.onSurfaceVariant,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            if (l.assets.isNotEmpty || l.segments > 0) ...[
-                              const SizedBox(height: Space.xs),
-                              AssetBadges(
-                                assets: l.assets,
-                                segments: l.segments,
-                              ),
-                            ],
-                            if (watched > 0) ...[
-                              const SizedBox(height: Space.sm),
-                              SizedBox(
-                                width: 120,
-                                child: LinearProgressIndicator(
-                                  value: watched,
-                                  minHeight: 3,
-                                  borderRadius: BorderRadius.circular(2),
-                                ),
-                              ),
-                            ],
-                            AnimatedSize(
-                              duration: Motion.medium2,
-                              curve: Motion.emphasized,
-                              child: active.isEmpty
-                                  ? const SizedBox(width: double.infinity)
-                                  : Padding(
-                                      padding: const EdgeInsets.only(
-                                        top: Space.sm,
-                                      ),
-                                      child: Column(
-                                        children: [
-                                          for (final j in active)
-                                            JobProgressLine(job: j),
-                                        ],
-                                      ),
+                        TextButton.icon(
+                          icon: const Icon(Icons.checklist),
+                          label: Text(l10n.courseBatchDownload),
+                          onPressed: playable.isEmpty
+                              ? null
+                              : () {
+                                  final missing = playable.where(
+                                    (lecture) => lecture.assets.isEmpty,
+                                  );
+                                  setState(
+                                    () => _sel.addAll(
+                                      (missing.isEmpty ? playable : missing)
+                                          .map((lecture) => lecture.id),
                                     ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      if (!widget.selecting) IconButton(tooltip:l10n.canvasOpenMaterial,icon:const Icon(Icons.gesture),
-                        onPressed:()=>chooseCanvasForMaterial(context,widget.lecture.courseId,'',widget.lecture.shortTitle,lecture:widget.lecture.id)),
-                      if (!widget.selecting && !disabled) ...[
-                        IconButton(
-                          tooltip: l10n.commonDownload,
-                          onPressed: widget.onDownload,
-                          icon: const Icon(Icons.download_outlined),
-                        ),
-                        IconButton.filledTonal(
-                          tooltip: l10n.commonPlay,
-                          onPressed: widget.onTap,
-                          icon: const Icon(Icons.play_arrow_rounded),
+                                  );
+                                },
                         ),
                       ],
-                    ],
+                    ),
+                  ],
+                );
+              }
+              final row = rows[index - 1];
+              if (row is String) {
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: Space.sm),
+                  child: Text(
+                    row,
+                    style: Theme.of(context).textTheme.titleSmall,
                   ),
+                );
+              }
+              final lecture = row as Lecture;
+              final jobs = ['video', 'slides', 'courseware', 'transcript']
+                  .map((kind) => app.jobFor(lecture.id, kind))
+                  .whereType<Job>()
+                  .where((job) => job.active);
+              final date = lecture.begin;
+              return ListTile(
+                key: ValueKey(lecture.id),
+                leading: _selecting
+                    ? Checkbox(
+                        value: _sel.contains(lecture.id),
+                        onChanged: lecture.hasPlayback
+                            ? (_) => _toggleLecture(lecture.id)
+                            : null,
+                      )
+                    : const Icon(Icons.ondemand_video_outlined),
+                title: Text(lecture.shortTitle),
+                subtitle: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      [
+                        l10n.lectureOrdinal(ordinals[lecture.id]!),
+                        if (date != null) fmtLectureDate(date),
+                        if (lecture.durationS > 0)
+                          fmtDuration(lecture.durationS),
+                        if (lecture.room.isNotEmpty) lecture.room,
+                        if (!lecture.hasPlayback)
+                          lecture.upcoming
+                              ? l10n.lectureNotStarted
+                              : l10n.lectureNoReplay,
+                      ].join(' · '),
+                    ),
+                    if (lecture.assets.isNotEmpty || lecture.segments > 0)
+                      AssetBadges(
+                        assets: lecture.assets,
+                        segments: lecture.segments,
+                      ),
+                    if (lecture.positionMs > 0 && lecture.durationS > 0)
+                      LinearProgressIndicator(
+                        value: (lecture.positionMs / (lecture.durationS * 1000))
+                            .clamp(0, 1),
+                      ),
+                    for (final job in jobs) JobProgressLine(job: job),
+                  ],
                 ),
-              ),
-            ),
+                onTap: _selecting
+                    ? (lecture.hasPlayback
+                          ? () => _toggleLecture(lecture.id)
+                          : null)
+                    : () => _open(lecture),
+                onLongPress: lecture.hasPlayback
+                    ? () => _toggleLecture(lecture.id)
+                    : null,
+                trailing: _selecting
+                    ? null
+                    : Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            tooltip: l10n.canvasOpenMaterial,
+                            icon: const Icon(Icons.gesture),
+                            onPressed: () => chooseCanvasForMaterial(
+                              context,
+                              lecture.courseId,
+                              '',
+                              lecture.shortTitle,
+                              lecture: lecture.id,
+                            ),
+                          ),
+                          if (lecture.hasPlayback)
+                            IconButton(
+                              tooltip: l10n.commonDownload,
+                              icon: const Icon(Icons.download_outlined),
+                              onPressed: () => showDownloadSheet(context, [
+                                lecture.id,
+                              ], title: lecture.shortTitle),
+                            ),
+                        ],
+                      ),
+              );
+            },
           ),
         ),
+        floatingActionButton: !_selecting
+            ? null
+            : FloatingActionButton.extended(
+                heroTag: null,
+                icon: const Icon(Icons.download),
+                label: Text(l10n.courseDownloadSelected(selection.length)),
+                onPressed: selection.isEmpty
+                    ? null
+                    : () async {
+                        await showDownloadSheet(
+                          context,
+                          selection.map((lecture) => lecture.id).toList(),
+                        );
+                        if (mounted) setState(_sel.clear);
+                      },
+              ),
       ),
-    );
-  }
-}
-
-class _DateBlock extends StatelessWidget {
-  const _DateBlock({super.key, required this.date});
-  final DateTime? date;
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final tt = Theme.of(context).textTheme;
-    return Container(
-      width: 52,
-      height: 56,
-      decoration: BoxDecoration(
-        color: cs.primaryContainer,
-        borderRadius: BorderRadius.circular(Corners.md),
-      ),
-      child: date == null
-          ? Icon(Icons.play_circle_outline, color: cs.onPrimaryContainer)
-          : Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  l10n.dateMonth(date!.month),
-                  style: tt.labelSmall?.copyWith(color: cs.onPrimaryContainer),
-                ),
-                Text(
-                  '${date!.day}',
-                  style: tt.titleLarge?.copyWith(
-                    color: cs.onPrimaryContainer,
-                    height: 1.1,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ),
     );
   }
 }
