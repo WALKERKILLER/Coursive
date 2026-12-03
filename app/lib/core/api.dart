@@ -257,6 +257,7 @@ class Api {
       post('${canvasPath(id)}/materials/attach',{'pack_id':pack,'lecture_id':lecture});
   Future<dynamic> attachCanvasMaterial(String id,String pack,String path) =>
       post('${canvasPath(id)}/materials/attach',{'pack_id':pack,'path':path});
+  Future<dynamic> listCanvasMaterials(String id) => get('${canvasPath(id)}/material');
   Future<dynamic> importCanvasMaterial(String id, String path) => post('${canvasPath(id)}/material', {'path': path});
   Future<dynamic> canvasPdfPage(String id, String source, int page) =>
       get('${canvasPath(id)}/pdf-page', {'source': source, 'page': page.toString()});

@@ -241,6 +241,7 @@ func (s *Server) Handler() http.Handler {
 	h("GET /api/canvases/{id}/viewport", s.canvasViewport)
 	h("PUT /api/canvases/{id}/viewport", s.canvasViewport)
 	h("POST /api/canvases/{id}/assets", s.canvasAsset)
+	h("GET /api/canvases/{id}/material", s.studyMaterial)
 	h("POST /api/canvases/{id}/material", s.studyMaterial)
 	h("GET /api/canvases/{id}/pdf-page", s.canvasPDFPage)
 	h("POST /api/canvases/{id}/context", s.studyCanvasContext)

@@ -178,6 +178,7 @@ export async function uploadCanvasFile(id, path, bytes) {
 export const readCanvasDocument = (id) => get(`${canvasPath(id)}/document`);
 // A placed aside carries conversation_id. The conversation sidecar owns its history.
 export const saveCanvasRecoveryCopy = (id, document) => api('POST', `${canvasPath(id)}/recovery-copy`, document);
+export const listCanvasMaterials = (id) => get(`${canvasPath(id)}/material`);
 export const saveCanvasDocument = (id, document) => api('PUT', `${canvasPath(id)}/document`, document);
 export const readCanvasViewport = (id) => get(`${canvasPath(id)}/viewport`);
 export const saveCanvasViewport = (id, viewport) => api('PUT', `${canvasPath(id)}/viewport`, viewport);

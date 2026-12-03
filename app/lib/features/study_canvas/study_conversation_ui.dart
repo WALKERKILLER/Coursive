@@ -46,8 +46,6 @@ extension _StudyModules on StudyCanvasState {
   });
 
   Future<void> _courseMaterials() async {
-    final course = widget.ctl.lecture?.courseId;
-    if (course == null) return;
     final chosen = await showDialog<String>(
       context: context,
       builder: (dialog) => AlertDialog(
@@ -55,10 +53,10 @@ extension _StudyModules on StudyCanvasState {
         content: SizedBox(
           width: 680,
           height: 460,
-          child: CourseFiles(
+          child: CourseFiles.forCanvas(
             api: widget.api,
-            courseId: course,
-            currentLecture: widget.ctl.lectureId,
+            canvasId: widget.host.id,
+            currentLecture: widget.host.player?.lectureId,
             onOpen: (path) => Navigator.pop(dialog, path),
           ),
         ),

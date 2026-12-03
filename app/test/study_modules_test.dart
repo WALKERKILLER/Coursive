@@ -79,8 +79,8 @@ class _CourseMaterialApi extends fixture.FixtureApi {
   _CourseMaterialApi() : super(StudyDocument().json());
   final placed = <String>[];
   @override
-  Future<dynamic> libraryCatalog({String? courseId}) async => [
-    {'name': 'Original.md', 'path': '$courseId/Original.md', 'lecture_id': 'fixture', 'lecture': 'Week one'},
+  Future<dynamic> listCanvasMaterials(String id) async => [
+    {'name': 'Original.md', 'path': 'os/Original.md', 'lecture_id': 'fixture', 'lecture': 'Week one'},
   ];
   @override
   Future<dynamic> importCanvasMaterial(String id, String path) async {
@@ -112,6 +112,22 @@ void main() {
     expect(find.text('Recording preview'), findsOneWidget);
     expect(find.byType(SimpleDialog), findsNothing);
     expect(key.currentState!.document!.cards, hasLength(1));
+    await t.pumpWidget(const SizedBox());
+    await t.pumpAndSettle();
+  });
+
+  testWidgets('a course notebook can place an original through its own material picker', (t) async {
+    const raw = '0123456789abcdef0123456789abcdef';
+    final api = _CourseMaterialApi();
+    final key = await fixture.open(t, api, notebook: raw);
+    await t.tap(find.byTooltip(l10n.studyCanvasMenu));
+    await t.pumpAndSettle();
+    await t.tap(find.text(l10n.studyCourseMaterials));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Original.md'));
+    await t.pumpAndSettle();
+    expect(api.placed, ['nb:$raw os/Original.md']);
+    expect(key.currentState!.document!.cards.single.text, 'Original text');
     await t.pumpWidget(const SizedBox());
     await t.pumpAndSettle();
   });

@@ -54,6 +54,7 @@
     "importCanvasAsset": "POST /api/canvases/{id}/assets",
     "attachCanvasLecture": "POST /api/canvases/{id}/materials/attach",
     "attachCanvasMaterial": "POST /api/canvases/{id}/materials/attach",
+    "listCanvasMaterials": "GET /api/canvases/{id}/material",
     "importCanvasMaterial": "POST /api/canvases/{id}/material",
     "readCanvasPDFPage": "GET /api/canvases/{id}/pdf-page",
     "prepareCanvasMedia": "POST /api/canvases/{id}/media",

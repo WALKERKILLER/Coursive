@@ -79,13 +79,18 @@ func (s *Server) studyConversation(w http.ResponseWriter, r *http.Request) (any,
 	return out, studyError(e)
 }
 func (s *Server) studyMaterial(w http.ResponseWriter, r *http.Request) (any, error) {
+	id := r.PathValue("id")
+	if r.Method == http.MethodGet {
+		items, err := s.Lib.CanvasMaterials(r.Context(), id)
+		return items, studyError(err)
+	}
 	var q struct {
 		Path string `json:"path"`
 	}
 	if e := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192)).Decode(&q); e != nil {
 		return nil, badRequest("资料引用无效")
 	}
-	out, e := s.Lib.ImportCanvasMaterial(r.Context(), r.PathValue("id"), q.Path)
+	out, e := s.Lib.ImportCanvasMaterial(r.Context(), id, q.Path)
 	return out, studyError(e)
 }
 

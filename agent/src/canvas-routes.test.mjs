@@ -67,6 +67,7 @@ test("each canvas adapter sends the registered method and encoded path", async (
 		importCanvasAsset: () => api.importCanvasAsset(id, "A & B+图.png", bytes),
 		attachCanvasLecture: () => api.attachCanvasLecture(id, "pack-A", "lecture-B"),
 		attachCanvasMaterial: () => api.attachCanvasMaterial(id, "pack-A", source),
+		listCanvasMaterials: () => api.listCanvasMaterials(id),
 		importCanvasMaterial: () => api.importCanvasMaterial(id, source),
 		readCanvasPDFPage: () => api.readCanvasPDFPage(id, source, 3),
 		prepareCanvasMedia: () => api.prepareCanvasMedia(id, {}),

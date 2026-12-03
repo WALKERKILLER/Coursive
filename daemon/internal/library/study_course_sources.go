@@ -50,7 +50,9 @@ func RuneOffsetUTF16(text string, offset int) (int, error) {
 func catalogStudySource(it CatalogItem) StudyCourseSource {
 	return StudyCourseSource{ID: studyHash(it.Path), Path: it.Path, LectureID: it.LectureID, Lecture: it.Lecture, Label: it.Name, Kind: it.FileType, Availability: "unparsed", OffsetUnit: "rune"}
 }
-func (l *Library) canvasCatalog(ctx context.Context, id string) ([]CatalogItem, error) {
+
+// CanvasMaterials lists originals that this canvas is allowed to place.
+func (l *Library) CanvasMaterials(ctx context.Context, id string) ([]CatalogItem, error) {
 	packs, err := l.canvasPackIDs(ctx, id)
 	if err != nil {
 		return nil, err
@@ -58,17 +60,13 @@ func (l *Library) canvasCatalog(ctx context.Context, id string) ([]CatalogItem, 
 	return l.packCatalog(ctx, packs)
 }
 func (l *Library) packCatalog(ctx context.Context, packs []string) ([]CatalogItem, error) {
-	var items []CatalogItem
+	items := []CatalogItem{}
 	for _, p := range packs {
-		batch, err := l.CourseCatalog(ctx, p)
+		batch, err := l.courseCatalog(ctx, p, false)
 		if err != nil {
 			return nil, err
 		}
-		for _, item := range batch {
-			if item.CanvasID == "" {
-				items = append(items, item)
-			}
-		}
+		items = append(items, batch...)
 	}
 	return items, nil
 }
@@ -98,7 +96,7 @@ func (l *Library) ReadCanvasSource(ctx context.Context, canvas string, q StudySo
 	if q.Limit == 0 || q.Limit > 12000 {
 		q.Limit = 12000
 	}
-	items, e := l.canvasCatalog(ctx, canvas)
+	items, e := l.CanvasMaterials(ctx, canvas)
 	if e != nil {
 		return out, e
 	}

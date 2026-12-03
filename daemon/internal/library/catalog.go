@@ -63,6 +63,10 @@ func (l *Library) Catalog(ctx context.Context) ([]CatalogItem, error) {
 }
 
 func (l *Library) CourseCatalog(ctx context.Context, courseID string) ([]CatalogItem, error) {
+	return l.courseCatalog(ctx, courseID, true)
+}
+
+func (l *Library) courseCatalog(ctx context.Context, courseID string, includeCanvases bool) ([]CatalogItem, error) {
 	courses, err := l.Store.Courses(ctx)
 	if err != nil {
 		return nil, err
@@ -177,16 +181,18 @@ func (l *Library) CourseCatalog(ctx context.Context, courseID string) ([]Catalog
 			}
 		}
 	}
-	notebooks, err := l.notebooks(courseID, readableNotebook)
-	if err != nil {
-		return nil, err
-	}
-	titles := map[string]string{}
-	for _, c := range courses {
-		titles[c.ID] = c.Title
-	}
-	for _, n := range notebooks {
-		out = append(out, CatalogItem{CanvasID: "nb:" + n.ID, CourseID: n.CourseID, Course: titles[n.CourseID], Name: n.Title, Category: "notes", FileType: "canvas", Path: "notebooks/" + n.ID + "/study-canvas.json"})
+	if includeCanvases {
+		notebooks, err := l.notebooks(courseID, readableNotebook)
+		if err != nil {
+			return nil, err
+		}
+		titles := map[string]string{}
+		for _, c := range courses {
+			titles[c.ID] = c.Title
+		}
+		for _, n := range notebooks {
+			out = append(out, CatalogItem{CanvasID: "nb:" + n.ID, CourseID: n.CourseID, Course: titles[n.CourseID], Name: n.Title, Category: "notes", FileType: "canvas", Path: "notebooks/" + n.ID + "/study-canvas.json"})
+		}
 	}
 	sort.Slice(out, func(i, j int) bool {
 		a, b := out[i], out[j]

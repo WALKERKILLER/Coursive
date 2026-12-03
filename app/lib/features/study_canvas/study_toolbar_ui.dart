@@ -371,11 +371,10 @@ extension _StudyToolbars on StudyCanvasState {
         PopupMenuItem(value: 'save', child: Text(l10n.studySaveFailed))
       else if (_status != l10n.studySaved)
         PopupMenuItem(enabled: false, child: Text(_status)),
-      if (!widget.standalone) ...[
-        PopupMenuItem(value: 'course', enabled: widget.ctl.lecture?.courseId != null, child: Text(l10n.studyCourseMaterials)),
+      PopupMenuItem(value: 'course', child: Text(l10n.studyCourseMaterials)),
+      if (!widget.standalone)
         PopupMenuItem(value: 'video', child: Text(l10n.studyOpenRecording)),
-        const PopupMenuDivider(),
-      ],
+      const PopupMenuDivider(),
       if (!_showZoomControls)
         PopupMenuItem(value: 'fit', child: Text(l10n.studyFit)),
       PopupMenuItem(value: 'brush', child: Text(l10n.studyBrushSettings)),

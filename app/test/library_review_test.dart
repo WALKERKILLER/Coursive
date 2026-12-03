@@ -20,25 +20,35 @@ class _CatalogApi extends FolderApi {
   @override
   Future<dynamic> libraryCatalog({String? courseId}) async {
     requests.add(courseId);
-    return [
-      {
-        'name': 'Lab 4.pdf',
-        'path': '$courseId/Lab 4.pdf',
-        'lecture_id': 'lecture-4',
-        'lecture': 'Laboratory',
-      },
-      {
-        'name': 'Board',
-        'canvas_id': _canvasId,
-        'path': 'notebooks/0123456789abcdef0123456789abcdef/study-canvas.json',
-      },
-      {
-        'name': 'Note',
-        'note_id': 'registered-note',
-        'path': '$courseId/notes/fixture.md',
-      },
-    ];
+    return _rows(courseId);
   }
+
+  @override
+  Future<dynamic> listCanvasMaterials(String id) async {
+    requests.add(id);
+    return _rows(id.substring(4))
+        .where((file) => file['canvas_id'] == null)
+        .toList();
+  }
+
+  List<Map<String, String>> _rows(String? courseId) => [
+    {
+      'name': 'Lab 4.pdf',
+      'path': '$courseId/Lab 4.pdf',
+      'lecture_id': 'lecture-4',
+      'lecture': 'Laboratory',
+    },
+    {
+      'name': 'Board',
+      'canvas_id': _canvasId,
+      'path': 'notebooks/0123456789abcdef0123456789abcdef/study-canvas.json',
+    },
+    {
+      'name': 'Note',
+      'note_id': 'registered-note',
+      'path': '$courseId/notes/fixture.md',
+    },
+  ];
 }
 
 class _CourseHomeApi extends _CatalogApi {
@@ -92,9 +102,9 @@ void main() {
       addTearDown(api.changes.close);
       Widget files(String course) => MaterialApp(
         home: Scaffold(
-          body: CourseFiles(
+          body: CourseFiles.forCanvas(
             api: api,
-            courseId: course,
+            canvasId: 'lec:$course',
             currentLecture: 'lecture-4',
             onOpen: (_) {},
           ),
@@ -115,7 +125,7 @@ void main() {
       await t.pumpAndSettle();
       expect(find.text('math/Lab 4.pdf'), findsOneWidget);
       expect(find.text('missing'), findsNothing);
-      expect(api.requests, ['os', 'math']);
+      expect(api.requests, ['lec:os', 'lec:math']);
     },
   );
 
@@ -148,9 +158,9 @@ void main() {
       String? opened;
       Widget files(String course) => MaterialApp(
         home: Scaffold(
-          body: CourseFiles(
+          body: CourseFiles.forCanvas(
             api: api,
-            courseId: course,
+            canvasId: 'lec:$course',
             onOpen: (path) => opened = path,
             dragFile: (path, tile) =>
                 KeyedSubtree(key: ValueKey(path), child: tile),
@@ -167,7 +177,7 @@ void main() {
         await tester.tap(find.text('Note'));
         expect(opened, '$course/notes/fixture.md');
       }
-      expect(api.requests, ['math', 'os']);
+      expect(api.requests, ['lec:math', 'lec:os']);
     },
   );
 }

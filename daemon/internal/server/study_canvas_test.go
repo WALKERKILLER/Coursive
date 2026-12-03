@@ -183,6 +183,12 @@ func TestStandaloneNotebookRoundTrip(t *testing.T) {
 	if len(items) != 1 || items[0].CanvasID != n.ID {
 		t.Fatal(items)
 	}
+	var materials []library.CatalogItem
+	call(t, "GET", base+"/material", "", 200, &materials)
+	if materials == nil || len(materials) != 0 {
+		t.Fatal("canvas metadata offered as a material", materials)
+	}
+	call(t, "GET", "/api/canvases/invalid/material", "", 400, nil)
 	var docs []library.CanvasSummary
 	call(t, "GET", "/api/canvases?pack_id=os", "", 200, &docs)
 	if len(docs) != 1 || docs[0].ID != n.ID || docs[0].Title != n.Title || docs[0].CardCount != 1 {

@@ -160,6 +160,55 @@ func TestCourseMainAndTabsShareOnlyMaterials(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	lecture, err := l.Store.Lecture(ctx, "one")
+	if err != nil {
+		t.Fatal(err)
+	}
+	original := lecture.Dir + "/video.mp4"
+	if err := os.WriteFile(l.Abs(original), []byte("original lecture recording"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{home.ID, tab.ID} {
+		items, err := l.CanvasMaterials(ctx, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		found := false
+		for _, file := range items {
+			if file.CanvasID != "" || file.CourseID != "os" {
+				t.Fatal("foreign or internal entry", file)
+			}
+			if file.Path == original && file.LectureID == "one" {
+				found = true
+			}
+		}
+		if !found {
+			t.Fatalf("original recording missing from %s", id)
+		}
+		placed, err := l.ImportCanvasMaterial(ctx, id, original)
+		if err != nil || len(placed.Objects) != 1 {
+			t.Fatalf("placing original recording: %+v %v", placed, err)
+		}
+		card := placed.Objects[0]
+		if card.Type != "video" || card.OriginalPath != original || card.SourceLectureID != "one" {
+			t.Fatalf("recording lost its original lecture: %+v", card)
+		}
+	}
+	unbound, err := l.CreateCanvas(ctx, "Unbound", nil, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	items, err := l.CanvasMaterials(ctx, unbound.ID)
+	if err != nil || items == nil || len(items) != 0 {
+		t.Fatal("unbound canvas offered course files", items, err)
+	}
+	if _, err := l.ImportCanvasMaterial(ctx, unbound.ID, original); !errors.Is(err, ErrStudyInvalid) {
+		t.Fatalf("unbound canvas imported course recording: %v", err)
+	}
+	after, err := os.ReadFile(l.Abs(original))
+	if err != nil || string(after) != "original lecture recording" {
+		t.Fatalf("material lookup changed recording: %v", err)
+	}
 	other, err := l.CreateCanvasTab(ctx, tab.ID, "final")
 	if err != nil {
 		t.Fatal(err)

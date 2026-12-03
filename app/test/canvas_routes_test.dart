@@ -121,6 +121,7 @@ void main() {
             api.attachCanvasLecture(id, 'pack-A', 'lecture-B'),
         'attachCanvasMaterial': () =>
             api.attachCanvasMaterial(id, 'pack-A', source),
+        'listCanvasMaterials': () => api.listCanvasMaterials(id),
         'importCanvasMaterial': () => api.importCanvasMaterial(id, source),
         'readCanvasPDFPage': () => api.canvasPdfPage(id, source, 3),
         'prepareCanvasMedia': () => api.prepareCanvasMedia(id, {}),

@@ -268,15 +268,13 @@ class _ShelfState extends State<_Shelf> {
                     active:owner._drawer.tab==_ShelfTab.files,
                     onPlace:(rel)=>owner._placeAsset(StudyAsset('folder-file',file_path.posix.basename(rel),data:rel)),
                     dragFile:(rel,tile)=>_drag(StudyAsset('folder-file',file_path.posix.basename(rel),data:rel),Icons.insert_drive_file_outlined,tile),
-                    courseFiles: !owner.widget.standalone && ctl.lecture?.courseId != null
-                        ? CourseFiles(
+                    courseFiles: CourseFiles.forCanvas(
                             api: owner.widget.api,
-                            courseId: ctl.lecture!.courseId,
-                            currentLecture: ctl.lectureId,
+                            canvasId: owner.widget.host.id,
+                            currentLecture: owner.widget.host.player?.lectureId,
                             onOpen: (path) => owner._placeAsset(StudyAsset('file', file_path.posix.basename(path), data: path)),
                             dragFile: (path, tile) => _drag(StudyAsset('file', file_path.posix.basename(path), data: path), Icons.description_outlined, tile),
-                          )
-                        : null,
+                          ),
                   ),
                   _ShelfTab.notes => _noteList(context),
                   _ShelfTab.threads => _threadList(context),

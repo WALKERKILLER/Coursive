@@ -14,6 +14,8 @@ A recording uses the same controls on its poster and during playback. Course sub
 
 The stored document, HTTP document and offline bundle document all use integer format version 10. Opening or saving requires that version. An unsupported bundle leaves the destination library intact. A document GET for an unsupported stored version returns HTTP 422. Opening a lecture recording or timestamp can still show the original recording at the requested position and retry the canvas read. Ordinary canvas opens report the document error.
 
+The material picker reads `GET /api/canvases/{id}/material` for the active page. The returned originals and `POST` placement use the same mounted courses. An unbound canvas has an empty material list.
+
 Canvas documents use markdown, PDF document, video, image, group, file and aside cards. Plugin objects and live cards retain their existing permission and rendering boundaries. Strokes retain their world points, pressure and anchors. The existing canvas folder, pages, reader, lasso, connections and pending-draft approval rules apply to these documents.
 
 A Markdown card with a `note_id` reads its body from that note within the canvas’s course scope. Saving an edit checks the same note ID and the last-read body. The board stores the reference only. Forks and offline bundles snapshot the authorized body.

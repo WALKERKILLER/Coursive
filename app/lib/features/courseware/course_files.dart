@@ -9,17 +9,23 @@ import '../library/notebooks.dart';
 /// Indexed source files stay in their course directory. The drawer can place or
 /// drag a reference to one, while the library can open the original directly.
 class CourseFiles extends StatefulWidget {
-  const CourseFiles({
+  const CourseFiles({super.key, required this.api, required String courseId})
+    : scope = courseId,
+      currentLecture = null,
+      onOpen = null,
+      dragFile = null;
+
+  const CourseFiles.forCanvas({
     super.key,
     required this.api,
-    required this.courseId,
+    required String canvasId,
     this.currentLecture,
-    this.onOpen,
+    required ValueChanged<String> this.onOpen,
     this.dragFile,
-  });
+  }) : scope = canvasId;
 
   final Api api;
-  final String courseId;
+  final String scope;
   final String? currentLecture;
   final ValueChanged<String>? onOpen;
   final Widget Function(String path, Widget tile)? dragFile;
@@ -33,12 +39,17 @@ class _CourseFilesState extends State<CourseFiles> {
   late Future<List> _files = _load();
 
   Future<List> _load() async =>
-      await widget.api.libraryCatalog(courseId: widget.courseId) as List;
+      (widget.onOpen == null
+              ? await widget.api.libraryCatalog(courseId: widget.scope)
+              : await widget.api.listCanvasMaterials(widget.scope))
+          as List;
 
   @override
   void didUpdateWidget(CourseFiles oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.courseId != widget.courseId || oldWidget.api != widget.api) {
+    if (oldWidget.scope != widget.scope ||
+        (oldWidget.onOpen == null) != (widget.onOpen == null) ||
+        oldWidget.api != widget.api) {
       _query = '';
       _files = _load();
     }
@@ -61,11 +72,7 @@ class _CourseFilesState extends State<CourseFiles> {
           ),
         );
       }
-      final placing = widget.onOpen != null || widget.dragFile != null;
-      final files = snapshot.requireData
-          .whereType<Map>()
-          .where((file) => !placing || file['canvas_id'] == null)
-          .toList();
+      final files = snapshot.requireData.whereType<Map>().toList();
       if (files.isEmpty) return Center(child: Text(l10n.studyShelfNoFiles));
       final groups = <String, List<Map>>{};
       for (final file in files) {
@@ -88,7 +95,7 @@ class _CourseFilesState extends State<CourseFiles> {
       return Column(
         children: [
           TextField(
-            key: ValueKey(widget.courseId),
+            key: ValueKey(widget.scope),
             decoration: InputDecoration(
               prefixIcon: const Icon(Icons.search),
               hintText: l10n.courseFileNameSearch,
