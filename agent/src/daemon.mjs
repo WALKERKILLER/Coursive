@@ -90,6 +90,7 @@ export async function fetchBytes(path, { maxBytes = Infinity, signal } = {}) {
 
 // Library catalog and non-destructive transcript review sidecars (including
 // completed/total checkpoints and a rejected-candidate count).
+// A catalog row with canvas_id identifies a board, not a file for placement.
 export const libraryCatalog = (courseId) => get('/api/library/catalog'+(courseId ? '?course_id='+encodeURIComponent(courseId) : ''));
 // Human UI operations; intentionally absent from general assistant tools.
 export const createLocalCourse = (title, teacher = '') => api('POST', '/api/local-courses', {title, teacher});

@@ -186,7 +186,7 @@ func (l *Library) CourseCatalog(ctx context.Context, courseID string) ([]Catalog
 		titles[c.ID] = c.Title
 	}
 	for _, n := range notebooks {
-		out = append(out, CatalogItem{CanvasID: n.ID, CourseID: n.CourseID, Course: titles[n.CourseID], Name: n.Title, Category: "notes", FileType: "canvas", Path: "notebooks/" + n.ID + "/study-canvas.json"})
+		out = append(out, CatalogItem{CanvasID: "nb:" + n.ID, CourseID: n.CourseID, Course: titles[n.CourseID], Name: n.Title, Category: "notes", FileType: "canvas", Path: "notebooks/" + n.ID + "/study-canvas.json"})
 	}
 	sort.Slice(out, func(i, j int) bool {
 		a, b := out[i], out[j]

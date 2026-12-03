@@ -180,7 +180,7 @@ func TestStandaloneNotebookRoundTrip(t *testing.T) {
 	}
 	var items []library.CatalogItem
 	call(t, "GET", "/api/library/catalog?course_id=os", "", 200, &items)
-	if len(items) != 1 || "nb:"+items[0].CanvasID != n.ID {
+	if len(items) != 1 || items[0].CanvasID != n.ID {
 		t.Fatal(items)
 	}
 	var docs []library.CanvasSummary

@@ -11,7 +11,6 @@ import 'package:provider/provider.dart';
 import '../../core/app_state.dart';
 import '../../l10n/l10n.dart';
 import '../../widgets/states.dart';
-import 'markdown_material.dart';
 
 // Independent documents share the editor and identity across both entry points.
 // Design: docs/decisions/0038-independent-canvas-documents.md.
@@ -175,100 +174,4 @@ Future<void> chooseCanvasForMaterial(
   } catch (e) {
     if (context.mounted) showSnack(context, '$e');
   }
-}
-
-class CourseDocuments extends StatefulWidget {
-  const CourseDocuments({super.key, required this.courseId});
-  final String courseId;
-  @override
-  State<CourseDocuments> createState() => _CourseDocumentsState();
-}
-
-class _CourseDocumentsState extends State<CourseDocuments> {
-  late Future<List<Map>> documents;
-  StreamSubscription? events;
-  @override
-  void initState() {
-    super.initState();
-    documents = load();
-    events = context.read<AppState>().events.listen((e) {
-      if (e['type'] == 'canvas_changed' ||
-          e['type'] == 'notes_changed' ||
-          e['type'] == 'sync_done') {
-        setState(() { documents = load(); });
-      }
-    });
-  }
-
-  Future<List<Map>> load() async {
-    final api = context.read<AppState>().api;
-    final q = {'course_id': widget.courseId};
-    final lists = await Future.wait([
-      api.get('/api/notes', q),
-      api.listCanvases(packId: widget.courseId),
-    ]);
-    return [
-      for (final n in lists[0] as List? ?? [])
-        if ((n['lecture_id'] ?? '') == '') {...n as Map, 'canvas': false},
-      for (final n in lists[1] as List? ?? []) {...n as Map, 'canvas': true},
-    ];
-  }
-
-  @override
-  void dispose() {
-    events?.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => Column(
-    children: [
-      Row(
-        children: [
-          Expanded(
-            child: Text(
-              l10n.courseDocuments,
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-          ),
-          TextButton.icon(
-            icon: const Icon(Icons.add),
-            label: Text(l10n.documentCreate),
-            onPressed: () => createDocument(context, widget.courseId),
-          ),
-        ],
-      ),
-      FutureBuilder<List<Map>>(
-        future: documents,
-        builder: (_, snap) {
-          if (snap.hasError) {
-            return TextButton(
-              onPressed: () => setState(() { documents = load(); }),
-              child: Text(l10n.commonRetry),
-            );
-          }
-          return Column(
-            children: [
-              for (final n in snap.data ?? <Map>[])
-                ListTile(
-                  dense: true,
-                  leading: Icon(
-                    n['canvas'] == true ? Icons.gesture : Icons.edit_note,
-                  ),
-                  title: Text(n['title'] as String),
-                  onTap: () => n['canvas'] == true
-                      ? openCanvasSummary(context, n)
-                      : Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => MarkdownMaterialPage.note(n['id']),
-                          ),
-                        ),
-                ),
-            ],
-          );
-        },
-      ),
-    ],
-  );
 }

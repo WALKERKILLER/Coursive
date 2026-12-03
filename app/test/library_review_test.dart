@@ -3,10 +3,16 @@ import 'package:coursive/features/library/canvas_folders.dart';
 import 'package:coursive/l10n/l10n.dart';
 
 import 'canvas_folder_browser_test.dart' show FolderApi;
+import 'canvas_start_test.dart' as fixture show pump;
+
+import 'package:coursive/features/study_canvas/canvas_page.dart';
+import 'package:coursive/features/library/markdown_material.dart';
 
 import 'package:coursive/features/courseware/course_files.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+const _canvasId = 'nb:0123456789abcdef0123456789abcdef';
 
 class _CatalogApi extends FolderApi {
   final requests = <String?>[];
@@ -16,6 +22,16 @@ class _CatalogApi extends FolderApi {
     requests.add(courseId);
     return [
       {'name': 'Lab 4.pdf', 'path': '$courseId/Lab 4.pdf'},
+      {
+        'name': 'Board',
+        'canvas_id': _canvasId,
+        'path': 'notebooks/0123456789abcdef0123456789abcdef/study-canvas.json',
+      },
+      {
+        'name': 'Note',
+        'note_id': 'registered-note',
+        'path': '$courseId/notes/fixture.md',
+      },
     ];
   }
 }
@@ -64,10 +80,32 @@ void main() {
     },
   );
 
+  for (final title in ['Board', 'Note']) {
+    testWidgets('course catalog opens $title in its owning reader', (t) async {
+      final api = _CatalogApi();
+      addTearDown(api.changes.close);
+      await fixture.pump(t, CourseFiles(api: api, courseId: 'os'));
+      await t.pumpAndSettle();
+      await t.tap(find.text(title));
+      await t.pumpAndSettle();
+      if (title == 'Board') {
+        expect(t.widget<CanvasPage>(find.byType(CanvasPage)).id, _canvasId);
+      } else {
+        expect(
+          t
+              .widget<MarkdownMaterialPage>(find.byType(MarkdownMaterialPage))
+              .noteId,
+          'registered-note',
+        );
+      }
+    });
+  }
+
   testWidgets(
     'changing course changes the original file used for opening and dragging',
     (tester) async {
       final api = _CatalogApi();
+      addTearDown(api.changes.close);
       String? opened;
       Widget files(String course) => MaterialApp(
         home: Scaffold(
@@ -86,6 +124,9 @@ void main() {
         expect(find.byKey(ValueKey('$course/Lab 4.pdf')), findsOneWidget);
         await tester.tap(find.text('Lab 4.pdf'));
         expect(opened, '$course/Lab 4.pdf');
+        expect(find.text('Board'), findsNothing);
+        await tester.tap(find.text('Note'));
+        expect(opened, '$course/notes/fixture.md');
       }
       expect(api.requests, ['math', 'os']);
     },

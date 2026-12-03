@@ -97,6 +97,25 @@ Future<void> pumpDialog(
 }
 
 class _CourseApi extends LocalApi {
+  int notes = 0, canvases = 0, homes = 0;
+  var home = Completer<Map>();
+  @override
+  Future<Map> courseCanvasHome(String id) {
+    expect(id, 'os');
+    homes++;
+    return home.future;
+  }
+
+  @override
+  Future<dynamic> listCanvases({
+    String? packId,
+    String? query,
+    int? limit,
+  }) async {
+    if (packId != null) canvases++;
+    return [];
+  }
+
   @override
   Future<dynamic> get(String path, [Map<String, String>? query]) async {
     if (path == '/api/courses/os/lectures') {
@@ -118,7 +137,10 @@ class _CourseApi extends LocalApi {
         ],
       };
     }
-    if (path == '/api/notes') return [];
+    if (path == '/api/notes') {
+      notes++;
+      return [];
+    }
     if (path == '/api/settings') return {};
     throw StateError(path);
   }
@@ -131,7 +153,7 @@ class _CourseApi extends LocalApi {
 class _DownloadApp extends AppState {
   _DownloadApp() : super(DaemonService());
   @override
-  final api = _CourseApi();
+  final _CourseApi api = _CourseApi();
   List<String> queued = [];
   @override
   Future<List<Job>> enqueue(List<String> lectureIds, List<String> kinds) async {
@@ -140,25 +162,54 @@ class _DownloadApp extends AppState {
   }
 }
 
+Future<void> _pumpCourse(WidgetTester tester, _DownloadApp app) async {
+  SharedPreferences.setMockInitialValues({});
+  final prefs = await UiPrefs.load();
+  await tester.pumpWidget(
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider<AppState>.value(value: app),
+        ChangeNotifierProvider(create: (_) => ScreenContext()),
+        ChangeNotifierProvider<UiPrefs>.value(value: prefs),
+        ChangeNotifierProvider(create: (_) => PluginStore(app)),
+      ],
+      child: const MaterialApp(home: CoursePage(courseId: 'os')),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
 void main() {
+  testWidgets(
+    'course opens its canvas once on demand and retries after failure',
+    (tester) async {
+      final app = _DownloadApp();
+      await _pumpCourse(tester, app);
+      expect((app.api.notes, app.api.canvases, app.api.homes), (0, 0, 0));
+      final open = find.text(l10n.folderOpenCanvas);
+      expect(find.text(l10n.documentCreate), findsOneWidget);
+      await tester.tap(open);
+      await tester.tap(open);
+      await tester.pump();
+      expect(app.api.homes, 1);
+      app.api.home.completeError(StateError('offline'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('offline'), findsOneWidget);
+      app.api.home = Completer<Map>();
+      await tester.tap(open);
+      expect(app.api.homes, 2);
+      await tester.pumpWidget(const SizedBox.shrink());
+      app.api.home.complete({'id': 'nb:orphaned', 'title': 'Closed course'});
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets(
     'course folder batch download queues only missing playable recordings',
     (tester) async {
-      SharedPreferences.setMockInitialValues({});
       final app = _DownloadApp();
-      final prefs = await UiPrefs.load();
-      await tester.pumpWidget(
-        MultiProvider(
-          providers: [
-            ChangeNotifierProvider<AppState>.value(value: app),
-            ChangeNotifierProvider(create: (_) => ScreenContext()),
-            ChangeNotifierProvider<UiPrefs>.value(value: prefs),
-            ChangeNotifierProvider(create: (_) => PluginStore(app)),
-          ],
-          child: const MaterialApp(home: CoursePage(courseId: 'os')),
-        ),
-      );
-      await tester.pumpAndSettle();
+      await _pumpCourse(tester, app);
       await tester.tap(find.text(l10n.courseBatchDownload));
       await tester.pumpAndSettle();
       expect(find.text(l10n.courseSelectedCount(1)), findsOneWidget);

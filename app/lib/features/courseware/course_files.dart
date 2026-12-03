@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../../core/api.dart';
 import '../../l10n/l10n.dart';
 import '../../widgets/coursive_markdown.dart' show openLibraryFile;
+import '../library/markdown_material.dart';
+import '../library/notebooks.dart';
 
 /// Indexed source files stay in their course directory. The drawer can place or
 /// drag a reference to one, while the library can open the original directly.
@@ -55,12 +57,16 @@ class _CourseFilesState extends State<CourseFiles> {
       if (!snapshot.hasData) {
         return const Center(child: CircularProgressIndicator());
       }
-      final files = snapshot.requireData;
+      final placing = widget.onOpen != null || widget.dragFile != null;
+      final files = snapshot.requireData
+          .whereType<Map>()
+          .where((file) => !placing || file['canvas_id'] == null)
+          .toList();
       if (files.isEmpty) return Center(child: Text(l10n.studyShelfNoFiles));
       return ListView.builder(
         itemCount: files.length,
         itemBuilder: (context, i) {
-          final file = files[i] as Map;
+          final file = files[i];
           final path = file['path'] as String? ?? '';
           final tile = ListTile(
             leading: const Icon(Icons.description_outlined),
@@ -75,6 +81,17 @@ class _CourseFilesState extends State<CourseFiles> {
               final open = widget.onOpen;
               if (open != null) {
                 open(path);
+              } else if (file['canvas_id'] case final String canvas) {
+                openCanvasSummary(context, {
+                  'id': canvas,
+                  'title': file['name'],
+                });
+              } else if (file['note_id'] case final String note) {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => MarkdownMaterialPage.note(note),
+                  ),
+                );
               } else {
                 openLibraryFile(context, path);
               }

@@ -35,6 +35,7 @@ class _CoursePageState extends State<CoursePage> {
   Object? _error;
   bool _loading = true;
   bool _syncing = false;
+  bool _openingHome = false;
   bool _localNewestFirst = false;
   final Set<String> _sel = {};
   StreamSubscription? _sub;
@@ -91,6 +92,19 @@ class _CoursePageState extends State<CoursePage> {
           _syncing = false;
         });
       }
+    }
+  }
+
+  Future<void> _openHome() async {
+    if (_openingHome) return;
+    setState(() => _openingHome = true);
+    try {
+      final home = await context.read<AppState>().api.courseCanvasHome(widget.courseId);
+      if (mounted) await openCanvasSummary(context, home);
+    } catch (error) {
+      if (mounted) showSnack(context, '$error');
+    } finally {
+      if (mounted) setState(() => _openingHome = false);
     }
   }
 
@@ -290,7 +304,21 @@ class _CoursePageState extends State<CoursePage> {
                             '${resume.positionMs == 0 ? l10n.courseStart : l10n.courseContinue} · ${resume.shortTitle}',
                           ),
                         ),
-                      CourseDocuments(courseId: course.id),
+                      Wrap(
+                        spacing: Space.sm,
+                        children: [
+                          TextButton.icon(
+                            onPressed: _openingHome ? null : _openHome,
+                            icon: const Icon(Icons.dashboard_outlined),
+                            label: Text(l10n.folderOpenCanvas),
+                          ),
+                          TextButton.icon(
+                            onPressed: () => createDocument(context, course.id),
+                            icon: const Icon(Icons.add),
+                            label: Text(l10n.documentCreate),
+                          ),
+                        ],
+                      ),
                     ],
                     LmsCourseSection(courseId: widget.courseId),
                     UiSlotOutlet(

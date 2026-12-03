@@ -6703,9 +6703,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get documentCreate => '新建';
 
   @override
-  String get courseDocuments => '笔记与画布';
-
-  @override
   String get pdfDockCropped => '此 PDF 已裁剪，可在原页书写';
 
   @override

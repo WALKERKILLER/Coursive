@@ -367,10 +367,20 @@ func TestCourseHomeReopensMaterialsWithRetiredBoards(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	foundHome := false
 	for _, entry := range catalog {
-		if entry.CanvasID == legacyID || "nb:"+entry.CanvasID == child.ID {
+		if entry.CanvasID == home.ID {
+			foundHome = true
+			if _, err := l.ImportCanvasMaterial(ctx, home.ID, entry.Path); !errors.Is(err, ErrStudyInvalid) {
+				t.Fatalf("canvas metadata could be placed as a course file: %v", err)
+			}
+		}
+		if entry.CanvasID == "nb:"+legacyID || entry.CanvasID == child.ID {
 			t.Fatal("catalog offered retired board", entry)
 		}
+	}
+	if !foundHome {
+		t.Fatal("course catalog did not identify its canvas")
 	}
 	if err := l.DeleteCanvas(ctx, home.ID); !errors.Is(err, ErrStudyConflict) {
 		t.Fatal("deletion bypassed a hidden child", err)

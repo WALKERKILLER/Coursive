@@ -279,6 +279,7 @@ class Api {
   Future<dynamic> configureFolderSync(Map<String, dynamic> settings) =>
       put('/api/sync', {'kind': 'folder', ...settings});
   Future<dynamic> syncNow() => post('/api/sync/run');
+  /// Catalog canvas rows carry a canonical canvas_id for editor navigation.
   Future<dynamic> libraryCatalog({String? courseId}) => get(
     '/api/library/catalog${courseId == null ? '' : '?course_id=${Uri.encodeComponent(courseId)}'}',
   );

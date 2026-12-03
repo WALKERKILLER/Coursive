@@ -11767,12 +11767,6 @@ abstract class AppLocalizations {
   /// **'新建'**
   String get documentCreate;
 
-  /// No description provided for @courseDocuments.
-  ///
-  /// In zh, this message translates to:
-  /// **'笔记与画布'**
-  String get courseDocuments;
-
   /// No description provided for @pdfDockCropped.
   ///
   /// In zh, this message translates to:
