@@ -56,6 +56,36 @@ fi
     skip: Platform.isWindows,
   );
 
+  testWidgets('replacing a document renders its page and isolates in-flight ink', (t) async {
+    final first = TestPDF(), second = TestPDF();
+    addTearDown(first.close);
+    addTearDown(second.close);
+    Future<void> show(TestPDF pdf) async {
+      await t.pumpWidget(MaterialApp(
+        home: PDFDock(pdf: pdf, singlePage: 1, onTool: (_) {}),
+      ));
+      await t.pumpAndSettle();
+    }
+
+    await show(first);
+    final paper = find.byKey(const ValueKey('pdf-committed-ink'));
+    final center = t.getCenter(paper);
+    await t.dragFrom(center, const Offset(35, 6), kind: ui.PointerDeviceKind.stylus);
+    final oldGesture = await t.startGesture(center, kind: ui.PointerDeviceKind.stylus);
+    await oldGesture.moveBy(const Offset(25, 0));
+    await show(second);
+    await oldGesture.up();
+    await t.pump();
+    expect(second.rendered, [1]);
+    expect(first.strokes, hasLength(1));
+    expect(first.savedCount, 1);
+    expect(second.strokes, isEmpty);
+    await t.dragFrom(center, const Offset(20, 12), kind: ui.PointerDeviceKind.stylus);
+    await t.pump(const Duration(milliseconds: 650));
+    expect(second.savedCount, 1);
+    await t.pumpWidget(const SizedBox());
+  });
+
   testWidgets(
     'a burst of PDF strokes is visible immediately and saves together',
     (t) async {

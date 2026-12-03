@@ -155,7 +155,16 @@ class _CanvasPdfState extends State<_CanvasPdf> {
     WidgetsBinding.instance.ensureVisualUpdate();
   }
   void _seek(){ _pendingMs=_linked?.positionMs; _scheduleFollow(); }
+  (String?, String?, String, String)? _openedMaterial;
   void _bind(){
+    final canvas = widget.owner.widget, card = widget.card;
+    final material = (canvas.pdfLibraryRoot, canvas.host.storageDirectory, card.source, card.title);
+    if (_openedMaterial != material) {
+      _openedMaterial = material;
+      unawaited(_lease?.release());
+      _doc = null;
+      _opening = _open();
+    }
     final next=!widget.card.pageOnly && widget.card.originalPath.endsWith('_课件截图版.pdf') ? widget.owner.widget.host.player : null;
     if(identical(next,_linked)) return;
     _linked?.seekEvents.removeListener(_seek);
@@ -176,7 +185,7 @@ class _CanvasPdfState extends State<_CanvasPdf> {
     unawaited(_lease?.release());
     super.dispose();
   }
-  late Future<DockPDF> _opening = _open();
+  late Future<DockPDF> _opening;
   DockPDF? _doc;
   Future<bool> flush() async => await _reader.currentState?.flush() ?? true;
 
@@ -215,6 +224,9 @@ class _CanvasPdfState extends State<_CanvasPdf> {
   Widget build(BuildContext context) => FutureBuilder<DockPDF>(
     future: _opening,
     builder: (context, s) {
+      if (s.connectionState != ConnectionState.done) {
+        return const Center(child: CircularProgressIndicator());
+      }
       if (s.hasError) {
         return Center(
           child: TextButton(
@@ -228,7 +240,6 @@ class _CanvasPdfState extends State<_CanvasPdf> {
           ),
         );
       }
-      if (!s.hasData) return const Center(child: CircularProgressIndicator());
       _doc = s.data!;
       _scheduleFollow();
       return PDFDock(

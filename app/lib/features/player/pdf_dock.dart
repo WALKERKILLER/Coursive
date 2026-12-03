@@ -578,28 +578,15 @@ class PDFDockState extends State<PDFDock> with WidgetsBindingObserver {
 
   Widget _sheet(int i) => _PDFSheet(
     key: _sheets.putIfAbsent(i, () => GlobalKey<_PDFSheetState>()),
-    pdf: pdf,
+    dock: widget,
     number: i + 1,
-    inkColor: widget.inkColor,
-    penWidth: widget.penWidth,
-    squareTip: widget.squareTip,
-    marker: widget.marker,
-    shapeAssist: widget.shapeAssist,
-    pressureThreshold: widget.pressureThreshold,
-    zoom: widget.canvasZoom,
     mousePen: widget.allowMouseInk && _mousePen,
-    erasing: widget.erasing,
-    eraseMode: widget.eraseMode,
-    eraseRadius: widget.eraseRadius,
-    legacyInk: widget.legacyInk?.call(i + 1, pdf.sizes[i]),
-    onEraseLegacy: widget.onEraseLegacy,
     onChanged: _changed,
   );
 
   @override
   void didUpdateWidget(covariant PDFDock oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.horizontal != widget.horizontal) _restorePage(_page + 1);
     if (!identical(oldWidget.pdf, pdf)) {
       _saveTimer?.cancel();
       _saveTimer = null;
@@ -608,6 +595,11 @@ class PDFDockState extends State<PDFDock> with WidgetsBindingObserver {
       }
       _saving = null;
       _error = null;
+      _sheets.clear();
+      _page = (widget.firstPage - 1).clamp(0, pdf.sizes.length - 1);
+      _restorePage(_page + 1);
+    } else if (oldWidget.horizontal != widget.horizontal) {
+      _restorePage(_page + 1);
     }
   }
 
@@ -791,42 +783,22 @@ class PDFDockState extends State<PDFDock> with WidgetsBindingObserver {
 class _PDFSheet extends StatefulWidget {
   const _PDFSheet({
     super.key,
-    required this.pdf,
+    required this.dock,
     required this.number,
     required this.mousePen,
-    required this.shapeAssist,
-    required this.pressureThreshold,
-    required this.zoom,
-    required this.inkColor,
-    required this.penWidth,
-    required this.squareTip,
-    required this.marker,
-    this.legacyInk,
-    this.onEraseLegacy,
-    required this.erasing,
-    required this.eraseMode,
-    required this.eraseRadius,
     required this.onChanged,
   });
-  final DockPDF pdf;
+  final PDFDock dock;
   final int number;
-  final bool shapeAssist;
-  final double? pressureThreshold;
-  final double zoom;
-  final bool mousePen, erasing, squareTip, marker;
-  final Color inkColor;
-  final double? penWidth;
-  final double eraseRadius;
-  final String eraseMode;
-  final PDFEraseGesture? onEraseLegacy;
-  final CustomPainter? legacyInk;
+  final bool mousePen;
   final void Function({bool erased}) onChanged;
   @override
   State<_PDFSheet> createState() => _PDFSheetState();
 }
 
 class _PDFSheetState extends State<_PDFSheet> {
-  late Future<Uint8List> image = widget.pdf.render(widget.number);
+  PDFDock get dock => widget.dock;
+  late Future<Uint8List> image = dock.pdf.render(widget.number);
   int? pointer;
   bool erase = false;
   DockStroke? active;
@@ -850,7 +822,7 @@ class _PDFSheetState extends State<_PDFSheet> {
     if (erase || active == null) return;
     final screen = e.position;
     if (_downAt != null && (screen - _downAt!).distance > 6) _downAt = null;
-    final threshold = widget.pressureThreshold;
+    final threshold = dock.pressureThreshold;
     if (_downAt != null &&
         threshold != null &&
         e.kind == PointerDeviceKind.stylus &&
@@ -867,7 +839,7 @@ class _PDFSheetState extends State<_PDFSheet> {
         live = [at];
         _processed = 0;
         _preview = _PageErase(
-          widget.pdf.strokes.onPage(widget.number),
+          dock.pdf.strokes.onPage(widget.number),
         );
         _queueFrame();
       });
@@ -875,14 +847,14 @@ class _PDFSheetState extends State<_PDFSheet> {
     }
     _pressureHold?.cancel();
     _pressureHold = null;
-    if (!widget.shapeAssist || _shape != null || live.length < 3) return;
+    if (!dock.shapeAssist || _shape != null || live.length < 3) return;
     if (_holdAt != null && (screen - _holdAt!).distance <= 6) return;
     _holdAt = screen;
     _shapeHold?.cancel();
     _shapeHold = Timer(const Duration(milliseconds: 700), () {
       final fitted = recognizeStudyShape(
         live.map(_local).toList(),
-        zoom: widget.zoom,
+        zoom: dock.canvasZoom,
       );
       if (fitted == null || active == null) return;
       _shape = fitted;
@@ -903,7 +875,7 @@ class _PDFSheetState extends State<_PDFSheet> {
     if (_shape case final fitted?) {
       final pos = _local(p);
       _fit(
-        (pos - _shapeTip!).distance * widget.zoom <= 6
+        (pos - _shapeTip!).distance * dock.canvasZoom <= 6
             ? fitted.points
             : fitted.adjust(_shapeTip!, pos),
       );
@@ -911,9 +883,9 @@ class _PDFSheetState extends State<_PDFSheet> {
       if (erase) {
         live.add(p);
       } else {
-        _inkCurve.append(_local(live.last), _local(p), widget.zoom, (position, t) {
+        _inkCurve.append(_local(live.last), _local(p), dock.canvasZoom, (position, t) {
           final q = _normal(position);
-          live.add(t == 1 ? p : Offset(q.dx.clamp(0, 1 + widget.pdf.margin / 100), q.dy.clamp(0, 1)));
+          live.add(t == 1 ? p : Offset(q.dx.clamp(0, 1 + dock.pdf.margin / 100), q.dy.clamp(0, 1)));
         });
       }
     }
@@ -966,6 +938,8 @@ class _PDFSheetState extends State<_PDFSheet> {
 
   @override
   void dispose() {
+    // Flutter may still deliver the final event to the original hit-test path.
+    pointer = null;
     if (_frame != null) {
       SchedulerBinding.instance.cancelFrameCallbackWithId(_frame!);
     }
@@ -978,7 +952,7 @@ class _PDFSheetState extends State<_PDFSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final pdf = widget.pdf, size = pdf.sizes[widget.number - 1];
+    final pdf = dock.pdf, size = pdf.sizes[widget.number - 1];
     final factor = 1 + pdf.margin / 100;
     return AspectRatio(
       aspectRatio: size.aspectRatio * factor,
@@ -1022,7 +996,7 @@ class _PDFSheetState extends State<_PDFSheet> {
                     ),
                   ),
                 ),
-                if (widget.legacyInk case final painter?)
+                if (dock.legacyInk?.call(widget.number, size) case final painter?)
                   Align(
                     alignment: Alignment.centerLeft,
                     child: SizedBox(
@@ -1042,19 +1016,12 @@ class _PDFSheetState extends State<_PDFSheet> {
                         GestureRecognizerFactoryWithHandlers<
                           EagerGestureRecognizer
                         >(
-                          () => EagerGestureRecognizer(
-                            supportedDevices: {
-                              PointerDeviceKind.stylus,
-                              PointerDeviceKind.invertedStylus,
-                              if (widget.mousePen || widget.erasing)
-                                PointerDeviceKind.mouse,
-                            },
-                          ),
+                          EagerGestureRecognizer.new,
                           (r) {
                             r.supportedDevices = {
                               PointerDeviceKind.stylus,
                               PointerDeviceKind.invertedStylus,
-                              if (widget.mousePen || widget.erasing)
+                              if (widget.mousePen || dock.erasing)
                                 PointerDeviceKind.mouse,
                             };
                           },
@@ -1066,14 +1033,14 @@ class _PDFSheetState extends State<_PDFSheet> {
                       if (pointer != null ||
                           (e.kind != PointerDeviceKind.stylus &&
                               e.kind != PointerDeviceKind.invertedStylus &&
-                              !((widget.mousePen || widget.erasing) &&
+                              !((widget.mousePen || dock.erasing) &&
                                   e.kind == PointerDeviceKind.mouse &&
                                   e.buttons == kPrimaryButton))) {
                         return;
                       }
                       pointer = e.pointer;
                       erase =
-                          widget.erasing ||
+                          dock.erasing ||
                           e.kind == PointerDeviceKind.invertedStylus;
                       _inkCurve.reset();
                       live = [point(e.localPosition)];
@@ -1082,20 +1049,20 @@ class _PDFSheetState extends State<_PDFSheet> {
                           : DockStroke(
                               widget.number,
                               live,
-                              argb: widget.inkColor.toARGB32(),
-                              width: widget.penWidth == null
+                              argb: dock.inkColor.toARGB32(),
+                              width: dock.penWidth == null
                                   ? .003
-                                  : widget.penWidth! / w,
-                              square: widget.squareTip,
-                              marker: widget.marker,
+                                  : dock.penWidth! / w,
+                              square: dock.squareTip,
+                              marker: dock.marker,
                             );
                       _paper = Size(w, h);
-                      _radius = widget.eraseRadius;
-                      _mode = widget.eraseMode;
+                      _radius = dock.eraseRadius;
+                      _mode = dock.eraseMode;
                       if (erase) {
                         _processed = 0;
                         _preview = _PageErase(
-                          pdf.strokes.where((s) => s.page == widget.number),
+                          pdf.strokes.onPage(widget.number),
                         );
                       }
                       _downAt = e.position;
@@ -1121,7 +1088,7 @@ class _PDFSheetState extends State<_PDFSheet> {
                         _applyTrail(end: true);
                         changed = _preview!.replacements.isNotEmpty;
                         _preview!.commit(pdf.strokes);
-                        widget.onEraseLegacy?.call(
+                        dock.onEraseLegacy?.call(
                           widget.number,
                           live,
                           _paper,
@@ -1216,7 +1183,7 @@ class _LivePageInk extends CustomPainter {
       w,
       h,
       cursor,
-      sheet.widget.eraseRadius,
+      sheet.dock.eraseRadius,
       live: true,
       lasso: cursor != null && sheet._mode == 'lasso' ? sheet.live : null,
     ).paint(canvas, size);

@@ -179,7 +179,7 @@ void main() {
       await folder.create(recursive: true);
       await obstructed.create();
     });
-    final pdf = TestPDF();
+    final pdf = TestPDF(), replacement = TestPDF();
     final doc = StudyDocument()..zoom = 1;
     doc.cards.add(
       StudyCard(
@@ -212,6 +212,7 @@ void main() {
               title: 'Canvas',
               pdfLibraryRoot: tmp.path,
               openCanvasPDF: (src, out) async {
+                if (src.endsWith('/replacement.pdf')) return replacement;
                 expect(out, endsWith('courseware/Lecture · 批注版.pdf'));
                 return pdf;
               },
@@ -324,6 +325,28 @@ void main() {
     await a.up();
     await b.up();
     await t.pumpAndSettle();
+    expect(await canvasKey.currentState!.flush(), isTrue);
+    final remote = StudyDocument.fromJson(api.doc);
+    remote.cards.single
+      ..source = '$assetDir/replacement.pdf'
+      ..title = 'Replacement.pdf';
+    api.doc = {...remote.json(), 'revision': remote.revision + 1, 'base_hash': 'remote'};
+    void sync() => api.syncEvents.add({
+      'type': 'sync_done', 'data': {'downloaded': 1},
+    });
+    final stylus = await t.startGesture(t.getCenter(list), kind: PointerDeviceKind.stylus);
+    await stylus.moveBy(const Offset(12, 6));
+    sync();
+    await t.pump();
+    expect(canvasKey.currentState!.document!.cards.single.source, '$assetDir/source.pdf');
+    await stylus.up();
+    sync();
+    await t.pump();
+    await waitForReaderState(find.byWidgetPredicate(
+      (widget) => widget is PDFDock && identical(widget.pdf, replacement),
+    ));
+    expect(replacement.strokes, isEmpty);
+    expect(pdf.savedCount, 2);
     await t.pumpWidget(const SizedBox());
     await t.runAsync(() => tmp.delete(recursive: true));
   });

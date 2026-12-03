@@ -380,7 +380,8 @@ class StudyCanvasState extends State<StudyCanvas>
       _eraser.active ||
       _grip.draggedCard != null ||
       _grip.rotatePivot != null ||
-      _contacts.pdfPinching;
+      _contacts.pdfPinching ||
+      _reader.pdfBodies.values.any((key) => key.currentState?._reader.currentState?.writing == true);
 
   Future<bool> _load({Map? synced, bool useRemote = false}) async {
     try {
