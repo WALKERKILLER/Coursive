@@ -26,6 +26,7 @@ class StudyCard {
     String text = '',
     this.path = '',
     this.source = '',
+    this.noteId = '',
     this.documentId = '',
     this.page = 0,
     this.pageCount = 0,
@@ -121,7 +122,7 @@ class StudyCard {
       _passageFrame = _PassageFrame(_frameAtSize(size, rect), rect, contentScale, quarterTurns, rotation, base.folded);
     }
   }
-  String documentId, generation, conversationId, sourceLectureId, originalPath;
+  String noteId, documentId, generation, conversationId, sourceLectureId, originalPath;
   String pdfColumn;
   bool pdfPaged;
   bool collapsed;
@@ -204,9 +205,7 @@ class StudyCard {
     _ => StudyCardFamily.file,
   };
 
-  bool get lessonNote => type == 'markdown' && generation == 'lesson-note' && RegExp(r'^lesson-[0-9a-f]{32}$').hasMatch(documentId);
-  bool get externalNote => lessonNote || linkedNote;
-  bool get linkedNote => type == 'markdown' && generation == 'linked-note' && documentId.isNotEmpty;
+  bool get externalNote => type == 'markdown' && noteId.isNotEmpty;
   bool get officeOriginal => type == 'markdown' &&
       (generation == 'office-original' || generation == 'office-edited');
   bool get markdownReader => type == 'markdown' && !passageNote;
@@ -223,7 +222,12 @@ class StudyCard {
       generation.startsWith('canvas-turn:');
   factory StudyCard.fromJson(Map m) {
     const kinds = {'markdown', 'file', 'group', 'image', 'pdf', 'pdfdoc', 'video', 'conversation', 'widget'};
-    if (!kinds.contains(m['type'])) throw FormatException(l10n.studyUnknownVersion);
+    final noteId = m['note_id'] as String? ?? '';
+    if (!kinds.contains(m['type']) ||
+        const {'lesson-note', 'linked-note'}.contains(m['generation']) ||
+        (noteId.isNotEmpty && (m['type'] != 'markdown' || (m['text'] ?? '') != ''))) {
+      throw FormatException(l10n.studyUnknownVersion);
+    }
     return StudyCard(
       id: '${m['id']}',
       type: '${m['type']}',
@@ -239,6 +243,7 @@ class StudyCard {
       headerTitle: '${m['header_title'] ?? ''}',
       title: '${m['title'] ?? ''}',
       text: '${m['text'] ?? ''}',
+      noteId: noteId,
       path: '${m['path'] ?? ''}',
       source: '${m['source'] ?? ''}',
       documentId: '${m['document_id'] ?? m['source'] ?? ''}',
@@ -276,6 +281,7 @@ class StudyCard {
     text: _storedText,
     path: path,
     source: source,
+    noteId: noteId,
     documentId: documentId,
     page: page,
     pageCount: pageCount,
@@ -312,7 +318,8 @@ class StudyCard {
     'h': frame.height,
     if (headerTitle.isNotEmpty) 'header_title': headerTitle,
     'title': title,
-    'text': linkedNote ? '' : _storedText,
+    'text': externalNote ? '' : _storedText,
+    if (externalNote) 'note_id': noteId,
     'path': path,
     'source': source,
     'document_id': documentId,

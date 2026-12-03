@@ -308,6 +308,7 @@ func (l *Library) canvasContext(ctx context.Context, canvas, id string, q StudyC
 				return out, err
 			}
 			text = n.Body
+			o.DocumentID = n.ID
 		}
 		anchor := StudyAnchor{ID: "object-" + o.ID, WorkspaceID: id, ObjectID: o.ID, Kind: o.Type, DocumentID: o.DocumentID, Page: o.Page, SourceLectureID: o.SourceLectureID, OriginalPath: o.OriginalPath, Fingerprint: studyHash(text)}
 		// Anchors describe the source medium for evidence and text offsets.

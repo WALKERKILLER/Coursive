@@ -14,6 +14,8 @@ A recording uses the same controls on its poster and during playback. Course sub
 
 Canvas documents use markdown, PDF document, video, image, group, file and aside cards. Plugin objects and live cards retain their existing permission and rendering boundaries. Strokes retain their world points, pressure and anchors. The existing canvas folder, pages, reader, lasso, connections and pending-draft approval rules apply to these documents.
 
+A Markdown card with a `note_id` reads its body from that note within the canvas’s course scope. Saving an edit checks the same note ID and the last-read body. The board stores the reference only. Forks and offline bundles snapshot the authorized body.
+
 All canvas operations address the canvas ID. The library skips an unrecognized document or returns an explicit unavailable state for that document. Discovery and failed opens preserve the original bytes. A fresh document must be distinguishable from an old one before writing. Other canvases, ordinary course files and lesson metadata remain accessible when an old canvas is present. Historical parts are never replayed.
 
 Practice takes place in Markdown or assistant chat. Existing quiz records remain available to plugins and the activity report.

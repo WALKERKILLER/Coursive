@@ -31,4 +31,4 @@ Exercise scope isolation, source validation, repeat opening and submission, stal
 
 ## Evidence
 
-[Agent tests](../../agent/src/lesson-study.test.mjs) cover source lookup, grants and memory isolation. The [lesson widget test](../../app/test/study_lesson_test.dart) covers opening and editing a legacy lesson note, preserving its anchored ink, and reading its embedded copy if the external note is missing. The [folder exchange test](../../daemon/internal/datasync/folder_lesson_test.go) checks selected-course progress and memory.
+[Agent tests](../../agent/src/lesson-study.test.mjs) cover source lookup, grants and memory isolation. The [lesson widget test](../../app/test/study_lesson_test.dart) covers opening and editing a referenced lesson note, preserving its anchored ink, and clearing its display when the source is unavailable. The [folder exchange test](../../daemon/internal/datasync/folder_lesson_test.go) checks selected-course progress and memory.

@@ -1,9 +1,11 @@
 package library
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"errors"
+	"os"
 	"testing"
 
 	"github.com/walkerkiller/coursive/daemon/internal/store"
@@ -20,26 +22,40 @@ func TestExternalCardTextFollowsNoteAcrossSearchAndEvidence(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, kind := range []string{"linked-note", "lesson-note"} {
-		doc.Objects = append(doc.Objects, StudyObject{ID: kind, Type: "markdown", Generation: kind, DocumentID: note.ID, Layer: "main", W: 240, H: 160, Text: "old cached copy"})
+	for _, id := range []string{"first", "second"} {
+		doc.Objects = append(doc.Objects, StudyObject{ID: id, Type: "markdown", NoteID: note.ID, Layer: "main", W: 240, H: 160})
 	}
 	doc, err = l.SaveStudyCanvas(ctx, "one", doc)
 	if err != nil {
 		t.Fatal(err)
 	}
+	lecture, err := l.Store.Lecture(ctx, "one")
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(l.Abs(lecture.Dir + "/study-canvas.json"))
+	if err != nil || bytes.Contains(raw, []byte(note.Body)) || !bytes.Contains(raw, []byte(note.ID)) {
+		t.Fatalf("expected only the note reference on disk: %v", err)
+	}
+	invalid := doc
+	invalid.Objects = append([]StudyObject(nil), doc.Objects...)
+	invalid.Objects[cardIndex(doc, "first")].Text = note.Body
+	if _, err := l.SaveStudyCanvas(ctx, "one", invalid); !errors.Is(err, ErrStudyInvalid) {
+		t.Fatalf("accepted an embedded copy of the referenced note: %v", err)
+	}
 	check := func(body string) {
 		t.Helper()
-		result, err := l.CanvasContext(ctx, "lec:one", StudyContextRequest{Revision: doc.Revision, Objects: []string{"linked-note", "lesson-note"}})
+		result, err := l.CanvasContext(ctx, "lec:one", StudyContextRequest{Revision: doc.Revision, Objects: []string{"first", "second"}})
 		if err != nil || len(result.Sources) != 2 {
 			t.Fatalf("context: %+v %v", result, err)
 		}
 		for _, s := range result.Sources {
-			if s.Anchor.Quote != body || s.Anchor.Fingerprint != studyHash(body) {
+			if s.Anchor.DocumentID != note.ID || s.Anchor.Quote != body || s.Anchor.Fingerprint != studyHash(body) {
 				t.Fatalf("stale evidence: %+v", s.Anchor)
 			}
 		}
 		memory, err := l.CanvasMemory(ctx, "lec:one", nil, "", nil)
-		if err != nil || memory.SourceExcerpts["linked-note"] != body || memory.SourceExcerpts["lesson-note"] != body {
+		if err != nil || memory.SourceExcerpts["first"] != body || memory.SourceExcerpts["second"] != body {
 			t.Fatalf("stale memory excerpt: %+v %v", memory, err)
 		}
 		hits, err := l.UnifiedSearch(ctx, body, "lec:one", "", 50)
@@ -67,41 +83,41 @@ func TestExternalCardTextFollowsNoteAcrossSearchAndEvidence(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	fork, err := l.ForkCard(ctx, "nb:"+dst.ID, ForkRequest{SourceCanvasID: "lec:one", SourceCardID: "linked-note"})
+	fork, err := l.ForkCard(ctx, "nb:"+dst.ID, ForkRequest{SourceCanvasID: "lec:one", SourceCardID: "first"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if fork.Card.DocumentID != "" || fork.Card.Text != note.Body || fork.Card.Generation != "markdown" {
+	if fork.Card.NoteID != "" || fork.Card.Text != note.Body {
 		t.Fatalf("fork: %+v", fork.Card)
 	}
 	previous, replacement := note.Body, "\nsource changed"
-	edit := &CanvasNoteEdit{DocumentID: note.ID, BaseBody: &previous, Body: &replacement}
+	edit := &CanvasNoteEdit{NoteID: note.ID, BaseBody: &previous, Body: &replacement}
 	// A second device may rename the note while the canvas editor is open.
 	note.Title = "Renamed in the library"
 	renamed, err := l.SaveNote(ctx, note)
 	if err != nil {
 		t.Fatal(err)
 	}
-	saved, err := l.CanvasCardNote(ctx, "lec:one", "linked-note", edit)
+	saved, err := l.CanvasCardNote(ctx, "lec:one", "first", edit)
 	if err != nil || saved.Title != renamed.Title || saved.Path != renamed.Path || saved.Body != replacement {
 		t.Fatalf("canvas edit lost concurrent rename: %+v, %v", saved, err)
 	}
-	if _, err = l.CanvasCardNote(ctx, "lec:one", "lesson-note", edit); !errors.Is(err, ErrStudyConflict) {
+	if _, err = l.CanvasCardNote(ctx, "lec:one", "second", edit); !errors.Is(err, ErrStudyConflict) {
 		t.Fatalf("stale edit: %v", err)
 	}
-	edit.BaseBody, edit.DocumentID = &replacement, "different-note"
-	if _, err = l.CanvasCardNote(ctx, "lec:one", "lesson-note", edit); !errors.Is(err, ErrStudyConflict) {
+	edit.BaseBody, edit.NoteID = &replacement, "different-note"
+	if _, err = l.CanvasCardNote(ctx, "lec:one", "second", edit); !errors.Is(err, ErrStudyConflict) {
 		t.Fatalf("changed reference: %v", err)
 	}
 	empty := ""
-	edit.Body, edit.DocumentID = &empty, note.ID
-	if _, err = l.CanvasCardNote(ctx, "lec:one", "lesson-note", edit); err != nil {
+	edit.Body, edit.NoteID = &empty, note.ID
+	if _, err = l.CanvasCardNote(ctx, "lec:one", "second", edit); err != nil {
 		t.Fatal(err)
 	}
 	if err = l.DeleteNote(ctx, note.ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = l.CanvasCardNote(ctx, "lec:one", "linked-note", nil); !errors.Is(err, sql.ErrNoRows) {
+	if _, err = l.CanvasCardNote(ctx, "lec:one", "first", nil); !errors.Is(err, sql.ErrNoRows) {
 		t.Fatalf("deleted note: %v", err)
 	}
 	hits, err := l.UnifiedSearch(ctx, previous, "lec:one", "", 50)
@@ -133,7 +149,7 @@ func TestExternalCardRejectsForeignNoteAcrossProjections(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	doc.Objects = append(doc.Objects, StudyObject{ID: "foreign", Type: "markdown", Generation: "linked-note", DocumentID: n.ID, W: 300, H: 200, Layer: "main", Text: n.Body})
+	doc.Objects = append(doc.Objects, StudyObject{ID: "foreign", Type: "markdown", NoteID: n.ID, W: 300, H: 200, Layer: "main"})
 	doc, err = l.SaveStudyCanvas(ctx, "one", doc)
 	if err != nil {
 		t.Fatal(err)
@@ -171,8 +187,8 @@ func TestChangingMountedPacksRefreshesIndexedNoteText(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	doc.Objects[0].Generation = "linked-note"
-	doc.Objects[0].DocumentID = note.ID
+	doc.Objects[0].Text = ""
+	doc.Objects[0].NoteID = note.ID
 	if _, err := l.CanvasDocument(ctx, id, &doc); err != nil {
 		t.Fatal(err)
 	}
@@ -198,5 +214,28 @@ func TestChangingMountedPacksRefreshesIndexedNoteText(t *testing.T) {
 			t.Fatal(err)
 		}
 		check(len(packs) > 0)
+	}
+}
+
+func TestCourseCanvasCannotUseAnUnownedLessonReference(t *testing.T) {
+	l, _ := reviewFixture(t)
+	ctx := context.Background()
+	note, err := l.SaveNote(ctx, store.Note{ID: "lesson-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", Title: "Detached", Body: "detached lesson"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc, err := l.CanvasDocument(ctx, "lec:one", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc.Objects = append(doc.Objects, StudyObject{ID: "reference", Type: "markdown", Layer: "main", W: 240, H: 160, NoteID: note.ID})
+	if _, err = l.CanvasDocument(ctx, "lec:one", &doc); err != nil {
+		t.Fatal(err)
+	}
+	next := "unexpected"
+	for _, edit := range []*CanvasNoteEdit{nil, {NoteID: note.ID, BaseBody: &note.Body, Body: &next}} {
+		if _, err = l.CanvasCardNote(ctx, "lec:one", "reference", edit); !errors.Is(err, sql.ErrNoRows) {
+			t.Fatalf("a detached lesson was accessible: %v", err)
+		}
 	}
 }

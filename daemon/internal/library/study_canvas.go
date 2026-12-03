@@ -75,6 +75,7 @@ type StudyObject struct {
 	Text            string         `json:"text,omitempty"`
 	Path            string         `json:"path,omitempty"`
 	Source          string         `json:"source,omitempty"`
+	NoteID          string         `json:"note_id,omitempty"`
 	DocumentID      string         `json:"document_id,omitempty"`
 	Page            int            `json:"page,omitempty"`
 	PageCount       int            `json:"page_count,omitempty"`
@@ -342,6 +343,12 @@ func (d StudyDocument) checkFormat() error {
 		return fmt.Errorf("%w：不支持的画布版本", ErrStudyInvalid)
 	}
 	for _, card := range d.Objects {
+		if card.Generation == "lesson-note" || card.Generation == "linked-note" {
+			return fmt.Errorf("%w：已停用的笔记引用格式", ErrStudyInvalid)
+		}
+		if card.NoteID != "" && (!card.externalNote() || !validStudyID(card.NoteID) || card.Text != "") {
+			return fmt.Errorf("%w：笔记引用格式", ErrStudyInvalid)
+		}
 		switch card.Type {
 		case "markdown", "file", "group", "image", "pdf", "pdfdoc", "video", "conversation", "widget":
 		default:

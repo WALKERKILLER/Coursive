@@ -182,8 +182,8 @@ export const deleteCanvas = (id, {onlyEmpty=false}={}) => api('DELETE', canvasPa
 const cardNotePath = (id, card) => `${canvasPath(id)}/cards/${encodeURIComponent(card)}/note`;
 export const readCanvasOriginal = (id, card) => get(`${canvasPath(id)}/cards/${encodeURIComponent(card)}/original`);
 export const readCanvasCardNote = (id, card) => get(cardNotePath(id, card));
-export const saveCanvasCardNote = (id, card, documentId, baseBody, body) =>
-  api('PUT', cardNotePath(id, card), {document_id: documentId, base_body: baseBody, body});
+export const saveCanvasCardNote = (id, card, noteId, baseBody, body) =>
+  api('PUT', cardNotePath(id, card), {note_id: noteId, base_body: baseBody, body});
 export const courseCanvasHome = id => api("POST", `/api/courses/${encodeURIComponent(id)}/canvas-home`, {});
 export const canvasTabs = id => get(`${canvasPath(id)}/tabs`);
 export const createCanvasTab = (id, title) => api("POST", `${canvasPath(id)}/tabs`, {title});

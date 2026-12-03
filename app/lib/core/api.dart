@@ -191,10 +191,10 @@ class Api {
       await get('${canvasPath(id)}/cards/${Uri.encodeComponent(card)}/original') as Map;
   Future<Map> readCanvasCardNote(String id, String card) async =>
       await get(_cardNotePath(id, card)) as Map;
-  Future<Map> saveCanvasCardNote(String id, String card, String documentId,
+  Future<Map> saveCanvasCardNote(String id, String card, String noteId,
           String baseBody, String body) async =>
       await put(_cardNotePath(id, card), {
-        'document_id': documentId, 'base_body': baseBody, 'body': body,
+        'note_id': noteId, 'base_body': baseBody, 'body': body,
       }) as Map;
   Future<Map> courseCanvasHome(String id) async =>
       await post('/api/courses/${Uri.encodeComponent(id)}/canvas-home') as Map;

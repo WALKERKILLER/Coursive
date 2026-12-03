@@ -14,7 +14,7 @@ class StudyCardNotes {
   bool _attached(StudyDocument doc, StudyCard card, String reference) =>
       isCurrent(doc) &&
       card.externalNote &&
-      card.documentId == reference &&
+      card.noteId == reference &&
       doc.cards.contains(card);
 
   Future<void> refresh(StudyDocument doc, {String? noteId}) async {
@@ -22,7 +22,7 @@ class StudyCardNotes {
         .where(
           (card) =>
               card.externalNote &&
-              (noteId == null || card.documentId == noteId),
+              (noteId == null || card.noteId == noteId),
         )
         .toList();
     for (final card in cards) {
@@ -43,7 +43,7 @@ class StudyCardNotes {
     StudyCard card, {
     required bool editing,
   }) async {
-    final read = Object(), reference = card.documentId, previous = card.text;
+    final read = Object(), reference = card.noteId, previous = card.text;
     if (!_attached(doc, card, reference)) return false;
     _reads[card] = read;
     String body;
@@ -53,8 +53,6 @@ class StudyCardNotes {
       body = note['body'] as String;
     } on ApiError catch (e) {
       if (e.status != 404 || editing) rethrow;
-      // Historical lesson cards store a readable copy inside the canvas.
-      if (card.lessonNote) return false;
       body = '';
     }
     if (_reads[card] != read ||

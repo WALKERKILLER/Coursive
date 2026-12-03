@@ -11,26 +11,27 @@ import (
 )
 
 func (o StudyObject) externalNote() bool {
-	return o.Type == "markdown" && (o.Generation == "lesson-note" || o.Generation == "linked-note")
+	return o.Type == "markdown" && o.NoteID != ""
 }
 
 // A note reference grants access only inside its owning lecture or a notebook's
 // attached pack. An explicitly referenced library-wide note has no course owner.
 func (l *Library) cardNote(ctx context.Context, h CanvasHandle, o StudyObject) (store.Note, error) {
-	if !o.externalNote() || !validStudyID(o.DocumentID) {
+	if !o.externalNote() {
 		return store.Note{}, sql.ErrNoRows
 	}
-	if o.Generation == "lesson-note" && (!strings.HasPrefix(o.DocumentID, "lesson-") || !notebookID.MatchString(strings.TrimPrefix(o.DocumentID, "lesson-"))) {
+	lesson, isLesson := strings.CutPrefix(o.NoteID, "lesson-")
+	if isLesson && !notebookID.MatchString(lesson) {
 		return store.Note{}, sql.ErrNoRows
 	}
-	n, err := l.Store.Note(ctx, o.DocumentID)
+	n, err := l.Store.Note(ctx, o.NoteID)
 	if err != nil {
 		return store.Note{}, err
 	}
 	if n.LectureID != "" && (h.Kind == "lecture" && n.LectureID != h.LectureID || h.Kind == "notebook" && n.CourseID == "") {
 		return store.Note{}, sql.ErrNoRows
 	}
-	if o.Generation == "lesson-note" && n.LectureID == "" {
+	if isLesson && n.LectureID == "" {
 		return store.Note{}, sql.ErrNoRows
 	}
 	if n.CourseID != "" && n.CourseID != h.meta.CourseID && !slices.Contains(h.meta.PackIDs, n.CourseID) {
@@ -40,14 +41,14 @@ func (l *Library) cardNote(ctx context.Context, h CanvasHandle, o StudyObject) (
 }
 
 type CanvasNoteEdit struct {
-	DocumentID string  `json:"document_id"`
-	BaseBody   *string `json:"base_body"`
-	Body       *string `json:"body"`
+	NoteID   string  `json:"note_id"`
+	BaseBody *string `json:"base_body"`
+	Body     *string `json:"body"`
 }
 
 func (l *Library) CanvasCardNote(ctx context.Context, canvas, card string, edit *CanvasNoteEdit) (store.Note, error) {
 	if edit != nil {
-		if edit.BaseBody == nil || edit.Body == nil || len(*edit.Body) > 800000 || !validStudyID(edit.DocumentID) {
+		if edit.BaseBody == nil || edit.Body == nil || len(*edit.Body) > 800000 || !validStudyID(edit.NoteID) {
 			return store.Note{}, ErrStudyInvalid
 		}
 		// Reindex acquires mirrorMu before studyMu as well.
@@ -73,7 +74,7 @@ func (l *Library) CanvasCardNote(ctx context.Context, canvas, card string, edit 
 	if err != nil || edit == nil {
 		return n, err
 	}
-	if n.ID != edit.DocumentID || n.Body != *edit.BaseBody {
+	if n.ID != edit.NoteID || n.Body != *edit.BaseBody {
 		return store.Note{}, ErrStudyConflict
 	}
 	n.BaseBody = edit.BaseBody
@@ -95,7 +96,7 @@ func (l *Library) snapshotCardNote(ctx context.Context, h CanvasHandle, c *Study
 		return err
 	}
 	c.Text = n.Body
-	c.Generation = "markdown"
+	c.NoteID = ""
 	c.DocumentID = ""
 	c.Source = ""
 	c.Path = ""

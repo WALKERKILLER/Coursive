@@ -56,9 +56,9 @@ extension _StudyCardEditing on StudyCanvasState {
   }
 
   Future<void> _text([StudyCard? card, TextRange? passage]) async {
-    final identity = (card?.id, card?.type, card?.documentId, card?.generation);
+    final identity = (card?.id, card?.type, card?.noteId, card?.documentId, card?.generation);
     StudyCard? resolve(StudyDocument? doc) => doc?.cards.where((c) =>
-      (c.id, c.type, c.documentId, c.generation) == identity &&
+      (c.id, c.type, c.noteId, c.documentId, c.generation) == identity &&
       doc.visible(c.layer) && doc.editable(c.layer)).firstOrNull;
 
     if (card != null && card.externalNote) {
@@ -145,7 +145,7 @@ extension _StudyCardEditing on StudyCanvasState {
     }
     if (card != null && card.externalNote) {
       try {
-        final saved = await _cardNotes.save(d, card, identity.$3!, original!, text);
+        final saved = await _cardNotes.save(d, card, card.noteId, original!, text);
         if (!mounted) return;
         final live = resolve(document);
         if (live == null) {

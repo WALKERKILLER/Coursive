@@ -63,7 +63,7 @@ func TestCanvasRoutesShareOneDocumentAndConflictBoundary(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		d.Objects = append(d.Objects, library.StudyObject{ID: "linked", Type: "markdown", Layer: "main", W: 300, H: 200, Generation: "linked-note", DocumentID: note.ID})
+		d.Objects = append(d.Objects, library.StudyObject{ID: "linked", Type: "markdown", Layer: "main", W: 300, H: 200, NoteID: note.ID})
 		call("PUT", base+"/document", d, 200, nil)
 		cardPath := base + "/cards/linked/note"
 		var current map[string]string
@@ -71,7 +71,7 @@ func TestCanvasRoutesShareOneDocumentAndConflictBoundary(t *testing.T) {
 		if current["id"] != note.ID || current["body"] != "source" {
 			t.Fatal(current)
 		}
-		edit := map[string]string{"document_id": note.ID, "base_body": "source", "body": ""}
+		edit := map[string]string{"note_id": note.ID, "base_body": "source", "body": ""}
 		call("PUT", cardPath, edit, 200, &current)
 		call("PUT", cardPath, edit, 409, nil)
 		current = nil

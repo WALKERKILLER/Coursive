@@ -47,7 +47,7 @@ void main() {
         'saveCanvasCardNote' => api.saveCanvasCardNote(
           id,
           'reading',
-          body['document_id'],
+          body['note_id'],
           body['base_body'],
           body['body'],
         ),

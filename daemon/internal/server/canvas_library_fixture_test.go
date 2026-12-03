@@ -131,7 +131,7 @@ func TestArchivedNotebookThroughAuthenticatedCanvasAPI(t *testing.T) {
 	}
 	var doc library.StudyDocument
 	get(base+"/document", &doc)
-	if doc.BaseHash != head || doc.Revision != 8 || doc.Objects[0].Text != "" || doc.Objects[0].DocumentID != seed.Note.ID {
+	if doc.BaseHash != head || doc.Revision != 8 || doc.Objects[0].Text != "" || doc.Objects[0].NoteID != seed.Note.ID {
 		t.Fatal(doc)
 	}
 	// Replay the same wire exchanges observed by both client adapter tests.

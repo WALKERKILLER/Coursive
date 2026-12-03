@@ -26,7 +26,7 @@ test("canvas HTTP adapters match the daemon's authenticated library fixture", as
 	const api = await import("./daemon.mjs");
 	const id = "nb:" + "a".repeat(32);
 	for (const step of cases) {
-		const {document_id, base_body, body} = step.body ?? {};
+		const {note_id, base_body, body} = step.body ?? {};
 		const calls = {
 			createCanvasFolder: () => api.createCanvasFolder(id, step.body.path),
 			listCanvasFolder: () => api.listCanvasFolder(id, "notes"),
@@ -38,7 +38,7 @@ test("canvas HTTP adapters match the daemon's authenticated library fixture", as
 			listCanvasSidebarThreads: () => api.listCanvasSidebarThreads(id),
 			readCanvasOriginal: () => api.readCanvasOriginal(id, "reading"),
 			readCanvasCardNote: () => api.readCanvasCardNote(id, "reading"),
-			saveCanvasCardNote: () => api.saveCanvasCardNote(id, "reading", document_id, base_body, body),
+			saveCanvasCardNote: () => api.saveCanvasCardNote(id, "reading", note_id, base_body, body),
 			readCanvasViewport: () => api.readCanvasViewport(id),
 			saveCanvasViewport: () => api.saveCanvasViewport(id, step.body),
 		};

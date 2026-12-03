@@ -196,7 +196,7 @@ void main() {
 
   for (final remoteEdit in [false, true]) {
     testWidgets('linked Markdown checks its original body after a canvas reload (remote edit $remoteEdit)', (t) async {
-      final card = imported('')..generation = 'linked-note'..documentId = 'source-note';
+      final card = imported('')..noteId = 'source-note';
       final api = _CardNoteApi((sheet()..cards.add(card)).json());
       final key = await fixture.open(t, api);
       final before = key.currentState!.document!.cards.single;
@@ -252,7 +252,7 @@ void main() {
   });
 
   testWidgets('linked Markdown reads and edits the scoped note and ignores late refreshes', (t) async {
-    final card = imported('')..generation = 'linked-note'..documentId = 'source-note';
+    final card = imported('')..noteId = 'source-note';
     final api = _CardNoteApi((sheet()..cards.add(card)).json());
     final pending = Completer<Map>();
     api.nextNoteRead = pending;
@@ -290,7 +290,7 @@ void main() {
   });
 
   testWidgets('a late editor read cannot replace the newer linked note body', (t) async {
-    final card = imported('')..generation = 'linked-note'..documentId = 'source-note';
+    final card = imported('')..noteId = 'source-note';
     final api = _CardNoteApi((sheet()..cards.add(card)).json());
     final key = await fixture.open(t, api);
     final current = key.currentState!.document!.cards.single;
@@ -314,7 +314,7 @@ void main() {
   });
 
   test('only a current background 404 clears a linked note', () async {
-    final card = imported()..generation = 'linked-note'..documentId = 'source-note';
+    final card = imported()..noteId = 'source-note';
     final doc = sheet()..cards.add(card);
     final api = _CardNoteApi(doc.json());
     final notes = StudyCardNotes(api, 'lec:fixture', (d) => d == doc,
@@ -323,12 +323,12 @@ void main() {
     final old = Completer<Map>();
     api.nextNoteRead = old;
     final stale = notes.refresh(doc);
-    card.documentId = 'different-note';
+    card.noteId = 'different-note';
     old.completeError(ApiError(404, 'not found'));
     await stale;
     expect(card.text, cached);
 
-    card.documentId = 'source-note';
+    card.noteId = 'source-note';
     final missing = Completer<Map>();
     api.nextNoteRead = missing;
     final editing = expectLater(notes.openEditor(doc, card), throwsA(isA<ApiError>()));

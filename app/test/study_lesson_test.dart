@@ -49,15 +49,14 @@ class _LessonApi extends fixture.FixtureApi {
 
 void main() {
   testWidgets(
-    'old lesson notes open and edit as Markdown without starting a lesson',
+    'lesson notes open and edit as Markdown without starting a lesson',
     (t) async {
       final doc = sheet();
       doc.cards.add(
         StudyCard(
           id: 'handout',
           type: 'markdown',
-          generation: 'lesson-note',
-          documentId: _LessonApi.noteId,
+          noteId: _LessonApi.noteId,
           layer: 'main',
           rect: const Rect.fromLTWH(240, 200, 530, 400),
           title: 'Handout',
@@ -98,23 +97,22 @@ void main() {
       expect(api.body, 'Updated handout.');
       expect(await key.currentState!.flush(), isTrue);
       final saved = StudyDocument.fromJson(api.doc);
-      expect(saved.cards.single.documentId, _LessonApi.noteId);
-      expect(saved.cards.single.lessonNote, isTrue);
-      expect(saved.cards.single.text, api.body);
+      expect(saved.cards.single.noteId, _LessonApi.noteId);
+      expect(saved.cards.single.externalNote, isTrue);
+      expect(saved.cards.single.text, isEmpty);
       expect(saved.strokes.single.json(), ink.json());
       expect(api.lessonCalls, 0);
     },
   );
   testWidgets(
-    'a historical lesson keeps its embedded body when the external note is missing',
+    'a missing source note opens with an empty body and preserves the reference',
     (t) async {
       final doc = sheet();
       doc.cards.add(
         StudyCard(
           id: 'handout',
           type: 'markdown',
-          generation: 'lesson-note',
-          documentId: _LessonApi.noteId,
+          noteId: _LessonApi.noteId,
           layer: 'main',
           title: 'Handout',
           rect: const Rect.fromLTWH(240, 200, 530, 400),
@@ -123,8 +121,8 @@ void main() {
       );
       final api = _LessonApi(doc.json())..missingNote = true;
       final key = await fixture.open(t, api);
-      expect(key.currentState!.document!.cards.single.text, 'Archived body.');
-      expect(find.text('Archived body.', findRichText: true), findsWidgets);
+      expect(key.currentState!.document!.cards.single.text, isEmpty);
+      expect(find.text('Archived body.', findRichText: true), findsNothing);
       expect(api.edits, isEmpty);
       expect(api.lessonCalls, 0);
     },
