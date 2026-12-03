@@ -47,6 +47,11 @@ Player _createRecordingPlayer() => Player(
   configuration: const PlayerConfiguration(title: 'Coursive', bufferSize: 64 * 1024 * 1024),
 );
 
+typedef LinkedRecording = ({
+  String lectureId, Set<String> paths, int duration, int position,
+  bool hasCaptions, List<Chapter> chapters, List<Bookmark> bookmarks,
+});
+
 /// Metadata and playhead survive eviction of the shared native decoder.
 class LecturePlayer extends ChangeNotifier implements PlayerHandle {
   Future<bool> Function(Map<String, dynamic>)? canvasCommand;
@@ -392,9 +397,18 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
     }
   }
 
-  /// An imported recording has its own playhead and no lecture progress record.
-  Future<void> openMaterial(Source material, int at) async {
-    assert(lectureId.isEmpty);
+  /// Canvas media always plays its scoped asset. Only a verified course link
+  /// supplies the shared transcript, bookmarks and progress record.
+  Future<void> openMaterial(Source material, int at, {LinkedRecording? linked, double? speed}) async {
+    duration = Duration(milliseconds: linked?.duration ?? 0);
+    rate = speed ?? prefs.defaultSpeed;
+    if (linked != null) {
+      assert(linked.lectureId == lectureId);
+      bookmarks = [...linked.bookmarks];
+      chapters = linked.chapters;
+      await reloadTranscript();
+    }
+    if (_disposed) return;
     sources = [material];
     position.value = Duration(milliseconds: at);
     buffering = false;
@@ -658,13 +672,16 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
     } catch (_) {}
   }
 
+  static Future<Bookmark> bookmarkAt(Api api, String lectureId, int positionMs, [String label = '']) async {
+    final row = await api.post('/api/lectures/${Uri.encodeComponent(lectureId)}/bookmarks', {
+      't_ms': positionMs, 'label': label,
+    });
+    return Bookmark((row as Map).cast<String, dynamic>());
+  }
+
   Future<Bookmark?> addBookmark([String label = '']) async {
     try {
-      final r = await api.post('/api/lectures/$lectureId/bookmarks', {
-        't_ms': positionMs,
-        'label': label,
-      });
-      final b = Bookmark((r as Map).cast<String, dynamic>());
+      final b = await bookmarkAt(api, lectureId, positionMs, label);
       bookmarks = [...bookmarks, b]..sort((a, b) => a.tMs - b.tMs);
       notifyListeners();
       return b;

@@ -27,6 +27,7 @@ import '../../core/plugins.dart';
 import '../../core/ui_slots.dart';
 import '../../theme/glass.dart';
 import '../../theme/tokens.dart';
+import '../../theme/prefs.dart';
 import '../../widgets/md_reader.dart';
 import '../player/playback_focus.dart';
 import '../player/player_view.dart' show EmbeddedVideoPreview;

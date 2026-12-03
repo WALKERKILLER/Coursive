@@ -30,8 +30,8 @@ class _StudyReaderPosition {
   bool libraryRecording = false;
   bool get isOpen => current != null || libraryRecording;
   Object? frameRequest;
-  final recordings =
-      <String, Future<({String path, int duration, int position})?>>{};
+  final recordings = <String, Future<LinkedRecording?>>{};
+  final videoRates = <String, double>{};
 
   void retainCards(StudyDocument d) {
     if (current == null &&
@@ -58,7 +58,7 @@ class _StudyReaderPosition {
 }
 
 extension _StudyMaterialReader on StudyCanvasState {
-  Future<({String path, int duration, int position})?> _recordingInfo(
+  Future<LinkedRecording?> _recordingInfo(
     String id,
   ) => _reader.recordings.putIfAbsent(id, () async {
     try {
@@ -68,10 +68,28 @@ extension _StudyMaterialReader on StudyCanvasState {
       final videos = (detail['assets'] as List? ?? const [])
           .whereType<Map>()
           .where((a) => a['kind'] == 'video');
-      final path = videos.firstOrNull?['path'];
-      if (path is! String || path.isEmpty) return null;
+      final paths = videos
+          .map((a) => a['path'])
+          .whereType<String>()
+          .where((p) => p.isNotEmpty)
+          .toSet();
+      if (paths.isEmpty) return null;
       return (
-        path: path,
+        paths: paths,
+        chapters: [
+          for (final row in jsonList(detail['timeline']).whereType<Map>())
+            Chapter(row.cast()),
+        ],
+        bookmarks: [
+          for (final row in jsonList(detail['bookmarks']).whereType<Map>())
+            Bookmark(row.cast()),
+        ],
+        lectureId: id,
+        hasCaptions:
+            ((detail['lecture']?['segments'] as num?) ?? 0) > 0 ||
+            (detail['assets'] as List).whereType<Map>().any(
+              (a) => a['kind'] == 'transcript',
+            ),
         duration:
             ((detail['lecture']?['duration_s'] as num?)?.toInt() ?? 0) * 1000,
         position: (detail['playback']?['position_ms'] as num?)?.toInt() ?? 0,
@@ -99,60 +117,36 @@ extension _StudyMaterialReader on StudyCanvasState {
   }) async {
     final focus = PlaybackFocus.instance;
     final ticket = _reader.playbackTicket = focus.request();
-    final info = c.sourceLectureId.isEmpty || c.originalPath.isEmpty
-        ? null
-        : await _recordingInfo(c.sourceLectureId);
-    if (!mounted ||
-        !focus.current(ticket) ||
-        document != d ||
-        !d.cards.contains(c) ||
-        !d.visible(c.layer) ||
-        ModalRoute.isCurrentOf(context) == false) {
-      return;
-    }
-    if (info != null && info.path == c.originalPath) {
-      final primary = _primaryRecording(d, c.sourceLectureId);
-      if (primary != null) {
-        await _followRecording(
-          d,
-          primary,
-          at ?? widget.ctl.position.value.inMilliseconds,
-          ticket: ticket,
-          expand: true,
-        );
-      } else {
-        openRef(
-          context,
-          at == null
-              ? LectureRef(c.sourceLectureId)
-              : TimeRef(c.sourceLectureId, at ~/ 1000),
-        );
-      }
-      return;
-    }
     _update(() {
       _reader.localVideo = c.id;
       if (expand) _reader.current = c.id;
     });
     await WidgetsBinding.instance.endOfFrame;
     if (mounted && focus.current(ticket) && _reader.localVideo == c.id) {
-      await _reader.localVideoKeys[c.id]?.currentState?.play(ticket: ticket, at: at);
+      await _reader.localVideoKeys[c.id]?.currentState?.play(
+        ticket: ticket,
+        at: at,
+      );
     }
   }
 
   Widget _recordingSurface(StudyDocument d, StudyCard c) {
+    final linked = c.sourceLectureId.isEmpty || c.originalPath.isEmpty
+        ? null
+        : _recordingInfo(c.sourceLectureId);
     if (_reader.localVideo != c.id) {
       return _snapshotVideo(
         c,
         _videoInput(
           FutureBuilder(
-            future: c.sourceLectureId.isEmpty || c.originalPath.isEmpty
-                ? null
-                : _recordingInfo(c.sourceLectureId),
-            builder: (_, snapshot) {
-              final info = snapshot.data?.path == c.originalPath
+            future: linked,
+            builder: (context, snapshot) {
+              final prefs = context.watch<UiPrefs?>();
+              final info = snapshot.data?.paths.contains(c.originalPath) == true
                   ? snapshot.data
                   : null;
+              final position =
+                  _reader.localVideoTimes[c.id] ?? info?.position ?? 0;
               return EmbeddedVideoPreview(
                 poster: c.source.isEmpty
                     ? null
@@ -163,7 +157,33 @@ extension _StudyMaterialReader on StudyCanvasState {
                         errorBuilder: (_, _, _) => const SizedBox.shrink(),
                       ),
                 durationMs: info?.duration ?? 0,
-                positionMs: _reader.localVideoTimes[c.id] ?? info?.position ?? 0,
+                positionMs: position,
+                rate: _reader.videoRates[c.id] ?? prefs?.defaultSpeed ?? 1,
+                onRate: (rate) =>
+                    _update(() => _reader.videoRates[c.id] = rate),
+                captions: info?.hasCaptions == true
+                    ? prefs?.showSubtitles
+                    : null,
+                onCaptions: () =>
+                    prefs?.update((p) => p.showSubtitles = !p.showSubtitles),
+                onBookmark: info == null
+                    ? null
+                    : () async {
+                        try {
+                          final bookmark = await LecturePlayer.bookmarkAt(
+                            widget.api,
+                            info.lectureId,
+                            position,
+                          );
+                          if (mounted) {
+                            _toast(
+                              l10n.playerBookmarkAdded(fmtClock(bookmark.tMs)),
+                            );
+                          }
+                        } catch (_) {
+                          if (mounted) _toast(l10n.studyVideoUnavailable);
+                        }
+                      },
                 onPlay: () => _openVideoCard(d, c, expand: false),
                 onExpand: () => _openVideoCard(d, c, expand: true),
                 onSeek: (ms) => _openVideoCard(d, c, expand: false, at: ms),
@@ -193,8 +213,13 @@ extension _StudyMaterialReader on StudyCanvasState {
             return widget.api.canvasMediaUrl(widget.host.id, c.id);
           },
           posterUrl: c.source.isNotEmpty ? widget.api.fileUrl(c.source) : null,
-          preview: true,
-          initialMs: _reader.localVideoTimes[c.id] ?? 0,
+          linkedRecording: () async {
+            final info = await linked;
+            return info?.paths.contains(c.originalPath) == true ? info : null;
+          },
+          initialMs: _reader.localVideoTimes[c.id],
+          initialRate: _reader.videoRates[c.id],
+          onRate: (rate) => _reader.videoRates[c.id] = rate,
           takeFrameRequest: () => _reader.takeFrame(c.id),
           onPosition: (ms) => _reader.localVideoTimes[c.id] = ms,
         ),
@@ -229,7 +254,10 @@ extension _StudyMaterialReader on StudyCanvasState {
       },
     ),
     'pdfdoc' when _inlinePDF && !c.collapsed => _CanvasPdf(
-      key: _reader.pdfBodies.putIfAbsent(c.id, () => GlobalKey<_CanvasPdfState>()),
+      key: _reader.pdfBodies.putIfAbsent(
+        c.id,
+        () => GlobalKey<_CanvasPdfState>(),
+      ),
       owner: this,
       card: c,
     ),
@@ -258,7 +286,10 @@ extension _StudyMaterialReader on StudyCanvasState {
     ),
     'lecture' => _snapshotVideo(c, _videoInput(widget.video)),
     'pdf' when _pdfPageCard(c) => _CanvasPdf(
-      key: _reader.pdfBodies.putIfAbsent(c.id, () => GlobalKey<_CanvasPdfState>()),
+      key: _reader.pdfBodies.putIfAbsent(
+        c.id,
+        () => GlobalKey<_CanvasPdfState>(),
+      ),
       owner: this,
       card: c,
       root: document!.cards.firstWhere((p) => p.id == c.pdfColumn),
@@ -278,7 +309,9 @@ extension _StudyMaterialReader on StudyCanvasState {
     'text' when c.readerCard => SingleChildScrollView(
       key: PageStorageKey('study-reader/${c.id}'),
       primary: false,
-      physics: _contacts.pdfPinching ? const NeverScrollableScrollPhysics() : null,
+      physics: _contacts.pdfPinching
+          ? const NeverScrollableScrollPhysics()
+          : null,
       padding: const EdgeInsets.all(18),
       child: _markdownPassage(c, c.text),
     ),
@@ -522,7 +555,8 @@ extension _StudyMaterialReader on StudyCanvasState {
                 ? () => _extractCaption(d, card)
                 : null,
           ),
-        if (card.type == 'video' || card.type == 'lecture' && widget.ctl.segments.isEmpty)
+        if (card.type == 'video' ||
+            card.type == 'lecture' && widget.ctl.segments.isEmpty)
           IconButton(
             tooltip: l10n.studyTranscribeClip,
             icon: const Icon(Icons.record_voice_over_outlined),
@@ -650,9 +684,13 @@ extension _StudyMaterialReader on StudyCanvasState {
   Widget _focusImage(StudyCard card) => StudyImageReader(
     key: ValueKey('study-image-reader/${card.id}'),
     image: NetworkImage(widget.api.fileUrl(card.path)),
-    document: document!, card: card,
+    document: document!,
+    card: card,
     border: _selected.cardIds.contains(card.id) ? 2 : 1,
-    color: _palette.color, width: _palette.penWidth, brush: _palette.brush, pressure: _pressure,
+    color: _palette.color,
+    width: _palette.penWidth,
+    brush: _palette.brush,
+    pressure: _pressure,
     onLimit: () => _toast(l10n.studyInkLimit),
   );
 
@@ -691,7 +729,7 @@ extension _StudyMaterialReader on StudyCanvasState {
             return;
           }
           recording = matches
-              .where((c) => c.originalPath == info?.path)
+              .where((c) => info?.paths.contains(c.originalPath) == true)
               .firstOrNull;
         }
       }

@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -15,6 +16,8 @@ import 'package:coursive/core/api.dart';
 import 'package:coursive/core/models.dart';
 import 'package:coursive/l10n/l10n.dart';
 import 'package:coursive/features/player/lecture_player.dart';
+import 'package:coursive/features/player/player_view.dart';
+import 'package:coursive/features/schedule/schedule_store.dart';
 import 'package:coursive/features/study_canvas/study_canvas.dart';
 import 'package:coursive/features/study_canvas/study_document.dart';
 import 'package:coursive/features/study_canvas/study_canvas_surface.dart';
@@ -24,6 +27,11 @@ import 'package:coursive/widgets/timestamp_links.dart';
 import 'package:coursive/theme/glass.dart';
 import 'package:coursive/theme/prefs.dart';
 import 'package:coursive/theme/theme.dart';
+
+class _EmptySchedule extends Fake with ChangeNotifier implements ScheduleStore {
+  @override
+  List<ScheduleItem> forLecture(String lectureId) => [];
+}
 
 class FixtureApi extends Api {
   FixtureApi(this.doc) : super('http://127.0.0.1:9', 'fixture');
@@ -365,7 +373,7 @@ void main() {
 
 
   for (final expand in [false, true]) {
-    testWidgets('Recording card opens the course player via ${expand ? 'header' : 'poster'}', (t) async {
+    testWidgets('Linked recording keeps its scoped video and course controls via ${expand ? 'header' : 'poster'}', (t) async {
       final player = FixturePlayer();
       final doc = StudyDocument()
         ..cards.clear()
@@ -377,29 +385,73 @@ void main() {
               sourceLectureId: 'fixture', originalPath: 'lesson/recording.mp4'),
         ]);
       final api = FixtureApi(doc.json())..responses['/api/lectures/fixture'] = {
+        'lecture': {'duration_s': 200, 'segments': 1},
         'assets': [
           {'kind': 'video', 'path': 'lesson/recording.mp4'},
         ],
       };
-      final canvas = await open(t, api, player: player);
+      api.responses['/api/lectures/fixture/transcript'] = [
+        {'idx': 0, 'start_ms': 1000, 'end_ms': 2000, 'text': 'Caption'}
+      ];
+      api.responses['/api/lectures/fixture/timeline'] = [];
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await UiPrefs.load();
+      final canvas = await open(t, api, player: player, wrap: (app) =>
+          MultiProvider(providers: [
+            ChangeNotifierProvider.value(value: prefs),
+            ChangeNotifierProvider<ScheduleStore>(create: (_) => _EmptySchedule()),
+          ], child: app));
       final camera = canvas.currentState!.document!.camera;
-      expect(find.text('字幕 · 资料 · 练习'), findsNothing);
-      final openCard = expand
-          ? find.descendant(
-              of: find.ancestor(of: find.text('同节录像'), matching: find.byType(Row)).first,
-              matching: find.byTooltip('展开阅读或播放'),
-            )
-          : find.byIcon(Icons.play_arrow_rounded);
-      await t.tap(openCard);
-      await t.pumpAndSettle();
-      expect(player.requestedPlayback, player.position.value.inMilliseconds);
-      expect(find.widgetWithText(AppBar, '主课堂'), findsOneWidget);
-      await t.tap(find.byType(BackButton));
-      await t.pumpAndSettle();
+      final card = find.byKey(const ValueKey('study-card/copy'));
+      final poster = find.descendant(of: card, matching: find.byType(EmbeddedVideoPreview));
+      expect(poster, findsOneWidget);
+      for (final tip in [l10n.playerSpeedTooltip, l10n.playerSubtitlesTooltip, l10n.playerBookmarkTooltip, l10n.playerFullscreen]) {
+        expect(find.descendant(of: poster, matching: find.byTooltip(tip)), findsOneWidget);
+      }
+      await t.tap(find.descendant(of: card, matching: expand
+          ? find.byTooltip(l10n.studyOpenMaterial)
+          : find.byTooltip(l10n.playerPlayTooltip)));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 400));
+      final view = t.widget<PlayerView>(find.byType(PlayerView));
+      expect(view.ctl.lectureId, 'fixture');
+      expect(view.ctl.source?.uri, contains('/media-file/copy'));
+      expect(view.ctl.segments.single.text, 'Caption');
+      expect(player.requestedPlayback, isNull);
+      for (final tip in [l10n.playerSpeedTooltip, l10n.playerSubtitlesTooltip, l10n.playerBookmarkTooltip, l10n.playerFullscreen]) {
+        expect(find.descendant(of: find.byType(PlayerView), matching: find.byTooltip(tip)), findsOneWidget);
+      }
+      if (expand) {
+        expect(find.widgetWithText(AppBar, '同节录像'), findsOneWidget);
+        await t.tap(find.byType(BackButton));
+        await t.pump();
+      }
       expect(canvas.currentState!.document!.camera, camera);
       expect(find.text('同节录像'), findsOneWidget);
     });
   }
+
+  testWidgets('a recording from another file keeps its own controls and idle speed', (t) async {
+    final doc = StudyDocument()..cards.clear()..cards.add(
+      StudyCard(id: 'other', type: 'video', layer: 'main', title: 'Other file',
+          rect: const Rect.fromLTWH(100, 120, 600, 340),
+          sourceLectureId: 'fixture', originalPath: 'lesson/other.mp4'),
+    );
+    final api = FixtureApi(doc.json())..responses['/api/lectures/fixture'] = {
+      'lecture': {'segments': 1},
+      'assets': [{'kind': 'video', 'path': 'lesson/recording.mp4'}],
+    };
+    await open(t, api);
+    expect(find.byType(PlayerView), findsNothing);
+    expect(find.byTooltip(l10n.playerBookmarkTooltip), findsNothing);
+    expect(find.byTooltip(l10n.playerSubtitlesTooltip), findsNothing);
+    await t.tap(find.byTooltip(l10n.playerSpeedTooltip));
+    await t.pumpAndSettle();
+    await t.tap(find.text(speedLabel(1.5)));
+    await t.pumpAndSettle();
+    expect(find.text(speedLabel(1.5)), findsOneWidget);
+    expect(find.byType(PlayerView), findsNothing);
+  });
 
   testWidgets('a canvas recording link pans to the recording and seeks in place', (t) async {
     final player = FixturePlayer();
