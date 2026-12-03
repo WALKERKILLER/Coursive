@@ -10,6 +10,7 @@ import '../assistant/assistant_controller.dart';
 import 'model_meta.dart';
 import 'models_page.dart';
 import 'provider_presets.dart';
+import 'settings_common.dart';
 import '../../l10n/l10n.dart';
 
 final _apiLabels = {
@@ -63,10 +64,8 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
 
   /// Chosen models for custom endpoints, in insertion order.
   final Map<String, Map<String, dynamic>> _chosen = {};
-  List<Map<String, dynamic>>? _offered;
+  Future<List<Map<String, dynamic>>>? _modelRequest;
   String _offeredFrom = '';
-  bool _loadingModels = false;
-  String? _modelsError;
 
   bool _saving = false;
   String? _test;
@@ -94,34 +93,30 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
       _keyUrl = '${e['doc']}';
       _networkLogo = '${e['logo']}';
     } else if (x != null) {
-      _isNew = false;
-      _name = presetFor('${x['id']}')?.name ?? '${x['name']}';
+      final preset = presetFor('${x['id']}');
+      _name = preset?.name ?? '${x['name']}';
       _builtin = x['custom'] != true;
       _id.text = '${x['id']}';
       _base.text = '${x['base_url']}';
       if (_apiLabels.containsKey(x['api'])) _api = '${x['api']}';
-      _catalogId = '${x['catalog_id']}'.isEmpty ? presetFor('${x['id']}')?.catalog : '${x['catalog_id']}';
-      _keyUrl = presetFor('${x['id']}')?.keyUrl ?? '';
-      _needsKey = presetFor('${x['id']}')?.needsKey ?? true;
+      final catalog = x['catalog_id'] as String?;
+      _catalogId = catalog == null || catalog.isEmpty ? preset?.catalog : catalog;
+      _keyUrl = preset?.keyUrl ?? '';
+      _needsKey = preset?.needsKey ?? true;
       if (_catalogId != null) _networkLogo = 'https://models.dev/logos/$_catalogId.svg';
-      for (final m in jsonList(x['models']).whereType<Map>()) {
-        _chosen['${m['id']}'] = m.cast<String, dynamic>();
-      }
     } else {
       _name = l10n.providerCustom;
       _advanced = true;
     }
-    // Pre-existing preset that was already added: open in edit mode.
-    if (_isNew && p != null) {
-      final existing = providersOf(context.read<AssistantController>().models).where((m) => m['id'] == p.providerId).firstOrNull;
-      if (existing != null && (existing['configured'] == true || existing['custom'] == true)) {
-        _isNew = false;
+    final existing = x ?? (p == null ? null : _registered);
+    if (existing != null && (x != null || existing['configured'] == true || existing['custom'] == true)) {
+      _isNew = false;
+      if (!_builtin) {
         for (final m in jsonList(existing['models']).whereType<Map>()) {
-          if (!_builtin) _chosen['${m['id']}'] = m.cast<String, dynamic>();
+          _chosen['${m['id']}'] = m.cast<String, dynamic>();
         }
       }
     }
-    if (_builtin) _offered = _piModels();
   }
 
   @override
@@ -137,64 +132,27 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
   Map<String, dynamic>? get _registered => providersOf(_a.models).where((m) => m['id'] == _id.text.trim()).firstOrNull;
 
   List<Map<String, dynamic>> _piModels() =>
-      jsonList(_registered?['models'] ?? providersOf(_a.models).where((m) => m['id'] == _id.text.trim()).firstOrNull?['models'])
+      jsonList(_registered?['models'])
           .whereType<Map>()
           .map((e) => e.cast<String, dynamic>())
           .toList();
 
   bool get _configured => _registered?['configured'] == true;
 
-  Future<void> _fetchModels() async {
+  void _fetchModels({String? catalog}) {
     setState(() {
-      _loadingModels = true;
-      _modelsError = null;
-    });
-    try {
-      final list = await _a.discover(
+      _offeredFrom = catalog == null ? l10n.providerSource : 'models.dev';
+      _modelRequest = catalog != null ? _a.catalogModels(catalog) : _a.discover(
         provider: _isNew ? null : _id.text.trim(),
         baseUrl: _base.text.trim(),
         api: _api,
         apiKey: _key.text.trim(),
         catalogId: _catalogId,
       );
-      setState(() {
-        _offered = list;
-        _offeredFrom = l10n.providerSource;
-      });
-    } catch (e) {
-      setState(() => _modelsError = e is ApiError ? e.message : '$e');
-    } finally {
-      if (mounted) setState(() => _loadingModels = false);
-    }
-  }
-
-  Future<void> _fromCatalog() async {
-    if (_catalogId == null) return;
-    setState(() => _loadingModels = true);
-    try {
-      final list = await _a.catalogModels(_catalogId!);
-      setState(() {
-        _offered = list;
-        _offeredFrom = 'models.dev';
-        _modelsError = null;
-      });
-    } catch (e) {
-      setState(() => _modelsError = '$e');
-    } finally {
-      if (mounted) setState(() => _loadingModels = false);
-    }
-  }
-
-  void _addManual() {
-    final id = _manual.text.trim();
-    if (id.isEmpty) return;
-    setState(() {
-      _chosen[id] = _offered?.firstWhere((m) => m['id'] == id, orElse: () => {'id': id}) ?? {'id': id};
-      _manual.clear();
     });
   }
 
-  Future<void> _save({bool test = true}) async {
+  Future<void> _save() async {
     final id = _id.text.trim();
     final key = _key.text.trim();
     if (!_builtin && _chosen.isEmpty) {
@@ -234,13 +192,14 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
           ],
         });
       }
+      if (!mounted) return;
       _isNew = false;
       final models = _builtin ? _piModels().where((m) => m['available'] == true).toList() : _chosen.values.toList();
       if (_a.selected == null && models.isNotEmpty) {
         await _a.setPrefs({'provider': id, 'model': models.first['id']});
       }
       if (mounted) showSnack(context, l10n.providerSaved(_name));
-      if (test && models.isNotEmpty) await _runTest('${models.first['id']}');
+      if (mounted && models.isNotEmpty) await _runTest('${models.first['id']}');
     } catch (e) {
       if (mounted) showSnack(context, e is ApiError ? e.message : '$e');
     } finally {
@@ -252,11 +211,13 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
     setState(() => _test = null);
     try {
       final r = await _a.testProvider(_id.text.trim(), model);
+      if (!mounted) return;
       setState(() {
         _testOk = true;
         _test = l10n.providerTestOk(r['model'], r['latency_ms']);
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         _testOk = false;
         _test = e is ApiError ? e.message : '$e';
@@ -333,7 +294,7 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
                   TextField(
                     controller: _key,
                     obscureText: !_showKey,
-                    onChanged: (_) => setState(() {}),
+                    onChanged: (_) => setState(() => _modelRequest = null),
                     decoration: InputDecoration(
                       labelText: 'API Key',
                       hintText: _configured ? l10n.providerKeySaved(_registered?['key_hint'] ?? '') : l10n.providerKeyHint,
@@ -343,7 +304,11 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
                           tooltip: l10n.commonPaste,
                           onPressed: () async {
                             final d = await Clipboard.getData(Clipboard.kTextPlain);
-                            if (d?.text != null) setState(() => _key.text = d!.text!.trim());
+                            if (!mounted || d?.text == null) return;
+                            setState(() {
+                              _key.text = d!.text!.trim();
+                              _modelRequest = null;
+                            });
                           },
                           icon: const Icon(Icons.content_paste_rounded),
                         ),
@@ -370,6 +335,7 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
                   const SizedBox(height: Space.sm),
                   TextField(
                     controller: _base,
+                    onChanged: (_) => setState(() => _modelRequest = null),
                     decoration: const InputDecoration(labelText: 'Base URL', prefixIcon: Icon(Icons.link_rounded)),
                   ),
                   const SizedBox(height: Space.sm),
@@ -394,11 +360,15 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
                               initialValue: _api,
                               decoration: InputDecoration(labelText: l10n.providerApi),
                               items: [for (final e in _apiLabels.entries) DropdownMenuItem(value: e.key, child: Text(e.value))],
-                              onChanged: (v) => setState(() => _api = v ?? _api),
+                              onChanged: (v) => setState(() {
+                                _api = v ?? _api;
+                                _modelRequest = null;
+                              }),
                             ),
                             const SizedBox(height: Space.sm),
                             TextField(
                               controller: _id,
+                              onChanged: (_) => setState(() => _modelRequest = null),
                               enabled: _isNew,
                               decoration: InputDecoration(labelText: l10n.providerId, helperText: l10n.providerIdHelper),
                             ),
@@ -407,7 +377,10 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
                 ],
               ]),
             ),
-            _Step(n: 2, title: l10n.commonModel, done: _builtin ? _configured : _chosen.isNotEmpty, child: _builtin ? _builtinModels(context) : _customModels(context)),
+            _Step(
+              n: 2, title: l10n.commonModel, done: _builtin ? _configured : _chosen.isNotEmpty,
+              child: _builtin ? _builtinModels(context) : FutureBuilder(future: _modelRequest, builder: _customModels),
+            ),
           ]),
         ),
       ]),
@@ -492,10 +465,21 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
         ),
       );
 
-  Widget _customModels(BuildContext context) {
+  Widget _customModels(BuildContext context, AsyncSnapshot<List<Map<String, dynamic>>> snapshot) {
     final tt = Theme.of(context).textTheme;
     final cs = Theme.of(context).colorScheme;
-    final offered = _offered == null ? null : _filter(_offered!);
+    final loading = snapshot.connectionState == ConnectionState.waiting;
+    final done = snapshot.connectionState == ConnectionState.done;
+    final models = done ? snapshot.data : null;
+    final offered = models == null ? null : _filter(models);
+    void addManual() {
+      final id = _manual.text.trim();
+      if (id.isEmpty) return;
+      setState(() {
+        _chosen[id] = models?.where((m) => m['id'] == id).firstOrNull ?? {'id': id};
+        _manual.clear();
+      });
+    }
     final canFetch = !_needsKey || _key.text.trim().isNotEmpty || !_isNew;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (_chosen.isNotEmpty) ...[
@@ -513,20 +497,21 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
       ],
       Wrap(spacing: Space.sm, runSpacing: Space.sm, children: [
         FilledButton.tonalIcon(
-          onPressed: _loadingModels || !canFetch ? null : _fetchModels,
-          icon: _loadingModels ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.cloud_download_outlined, size: 18),
+          onPressed: loading || !canFetch ? null : _fetchModels,
+          icon: loading ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.cloud_download_outlined, size: 18),
           label: Text(canFetch ? l10n.providerFetchModels : l10n.providerFetchNeedsKey),
         ),
         if (_catalogId != null)
           OutlinedButton.icon(
-            onPressed: _loadingModels ? null : _fromCatalog,
+            onPressed: loading ? null : () => _fetchModels(catalog: _catalogId),
             icon: const Icon(Icons.menu_book_outlined, size: 18),
             label: Text(l10n.providerFromCatalog),
           ),
       ]),
-      if (_modelsError != null) ...[
+      if (done && snapshot.hasError) ...[
         const SizedBox(height: Space.sm),
-        Text(_modelsError!, style: tt.bodySmall?.copyWith(color: cs.error)),
+        Text(snapshot.error is ApiError ? (snapshot.error as ApiError).message : '${snapshot.error}',
+            style: tt.bodySmall?.copyWith(color: cs.error)),
         if (_catalogId != null) Text(l10n.providerNoModelList, style: tt.bodySmall),
       ],
       if (offered != null) ...[
@@ -537,10 +522,13 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
           Text(l10n.providerOfferedCount(offered.length, _offeredFrom), style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant)),
         ]),
         const SizedBox(height: Space.xs),
-        Container(
-          constraints: const BoxConstraints(maxHeight: 440),
-          decoration: BoxDecoration(color: cs.surfaceContainerLow, borderRadius: BorderRadius.circular(Corners.lg)),
-          child: offered.isEmpty
+        Material(
+          color: cs.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(Corners.lg),
+          clipBehavior: Clip.antiAlias,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxHeight: 440),
+            child: offered.isEmpty
               ? Padding(padding: const EdgeInsets.all(Space.lg), child: Text(l10n.providerNoMatch, style: tt.bodyMedium))
               : ListView.builder(
                   shrinkWrap: true,
@@ -559,6 +547,7 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
                     );
                   },
                 ),
+          ),
         ),
       ],
       const SizedBox(height: Space.md),
@@ -566,12 +555,12 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
         Expanded(
           child: TextField(
             controller: _manual,
-            onSubmitted: (_) => _addManual(),
+            onSubmitted: (_) => addManual(),
             decoration: InputDecoration(isDense: true, labelText: l10n.providerManualModel, hintText: l10n.providerManualModelHint),
           ),
         ),
         const SizedBox(width: Space.sm),
-        IconButton.filledTonal(onPressed: _addManual, icon: const Icon(Icons.add_rounded)),
+        IconButton.filledTonal(onPressed: addManual, icon: const Icon(Icons.add_rounded)),
       ]),
       const SizedBox(height: Space.xs),
       Text(l10n.providerCatalogNote,
@@ -589,31 +578,15 @@ class _Step extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final tt = Theme.of(context).textTheme;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: Space.lg),
-      child: Container(
-        padding: const EdgeInsets.all(Space.lg),
-        decoration: BoxDecoration(color: cs.surfaceContainer, borderRadius: BorderRadius.circular(Corners.xl)),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(children: [
-            AnimatedContainer(
-              duration: Motion.medium2,
-              width: 28,
-              height: 28,
-              decoration: BoxDecoration(color: done ? cs.primary : cs.secondaryContainer, shape: BoxShape.circle),
-              alignment: Alignment.center,
-              child: done
-                  ? Icon(Icons.check_rounded, size: 16, color: cs.onPrimary)
-                  : Text('$n', style: tt.labelLarge?.copyWith(color: cs.onSecondaryContainer)),
-            ),
-            const SizedBox(width: Space.md),
-            Text(title, style: tt.titleMedium),
-          ]),
-          const SizedBox(height: Space.md),
-          child,
-        ]),
+    return SettingsGroup(
+      title: title,
+      leading: CircleAvatar(
+        radius: 14,
+        backgroundColor: done ? cs.primary : cs.secondaryContainer,
+        foregroundColor: done ? cs.onPrimary : cs.onSecondaryContainer,
+        child: done ? const Icon(Icons.check_rounded, size: 16) : Text('$n'),
       ),
+      children: [child],
     );
   }
 }
