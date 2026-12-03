@@ -96,12 +96,11 @@ void main() {
         const Rect.fromLTRB(12, 150, 700, 700),
         const Rect.fromLTRB(200, 200, 500, 400),
       ]) {
-        final menu = studySelectionMenuRect(selection, viewport, [
-          sidebar,
-          dock,
-        ]);
-        expect(menu, isNotNull);
-        expect(menu!.overlaps(selection.inflate(10)), isFalse);
+        const size = Size(234, 44);
+        final position = studyFloatingPosition(selection, viewport, [sidebar, dock], size);
+        expect(position, isNotNull);
+        final menu = position! & size;
+        expect(menu.overlaps(selection.inflate(8)), isFalse);
         expect(menu.overlaps(sidebar), isFalse);
         expect(menu.overlaps(dock), isFalse);
         expect(viewport.contains(menu.topLeft), isTrue);
@@ -110,7 +109,7 @@ void main() {
           isTrue,
         );
       }
-      expect(studySelectionMenuRect(viewport, viewport, []), isNull);
+      expect(studyFloatingPosition(viewport, viewport, [], const Size(234, 44)), isNull);
     },
   );
 }

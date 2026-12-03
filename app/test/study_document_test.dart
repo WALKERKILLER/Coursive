@@ -135,7 +135,7 @@ void main() {
       expect(d.erase(const Offset(0, 50), const Offset(200, 50), 20), false);
     },
   );
-  test('card resize transforms attached ink, while AI context excludes hidden cards', () {
+  test('card resize transforms attached ink', () {
     final d = StudyDocument();
     d.cards.add(
       StudyCard(
@@ -156,8 +156,5 @@ void main() {
     );
     expect(d.strokes.first.points.first.p, const Offset(50, 150));
     expect(d.strokes.last.points.last.p, const Offset(450, 150));
-    expect(d.contextText({'card'}), contains('有界的课程材料'));
-    d.layers.first.visible = false;
-    expect(d.contextText({'card'}), isNot(contains('有界的课程材料')));
   });
 }

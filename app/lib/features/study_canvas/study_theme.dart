@@ -84,8 +84,6 @@ class StudyChrome {
   /// Translucent accent for selection previews.
   Color get accentWash => accent.withValues(alpha: 0.12);
 
-  Color get inkWash => ink.withValues(alpha: 0.08);
-
   @override
   bool operator ==(Object other) =>
       other is StudyChrome &&

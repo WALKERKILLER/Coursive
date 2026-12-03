@@ -66,17 +66,6 @@ class StudyCardTransform {
     });
   }
 
-  /// Changes the local height while leaving the top edge in place.
-  Rect withLayoutHeight(double height) {
-    final worldHeight = math.max(24.0, height * card.contentScale);
-    return Rect.fromCenter(
-      center: toWorld(
-        Offset(layoutSize.width / 2, worldHeight / card.contentScale / 2),
-      ),
-      width: card.quarterTurns.isEven ? card.rect.width : worldHeight,
-      height: card.quarterTurns.isEven ? worldHeight : card.rect.height,
-    );
-  }
 }
 
 /// Selected geometry is previewed from one snapshot. No edit or history entry

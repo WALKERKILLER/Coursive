@@ -622,17 +622,6 @@ class StudyDocument extends ChangeNotifier {
     if (touched) changed();
   }
 
-  String contextText(Set<String> ids) {
-    final out = StringBuffer('画布材料（文字内容，不含手写识别）：\n');
-    for (final c in cards.where(
-      (a) => visible(a.layer) && (ids.isEmpty || ids.contains(a.id)),
-    )) {
-      out.writeln('${c.title}\n${c.text}');
-      if (out.length > 12000) break;
-    }
-    final value = out.toString();
-    return value.length <= 12000 ? value : value.substring(0, 12000);
-  }
 }
 
 double _distanceToSegment(Offset p, Offset a, Offset b) {

@@ -81,34 +81,6 @@ Rect studyResizeSelection(
   );
 }
 
-/// Find actual empty space; never clamp a toolbar back onto the selected area.
-/// A null result asks the host for a separate footer outside the canvas.
-Rect? studySelectionMenuRect(
-  Rect selection,
-  Rect viewport,
-  List<Rect> obstacles,
-) {
-  var free = [viewport];
-  for (final blocked in [
-    selection.inflate(12),
-    ...obstacles.map((r) => r.inflate(6)),
-  ]) {
-    free = _maximal([for (final r in free) ..._subtract(r, blocked)]);
-  }
-  final choices = <Rect>[];
-  for (final r in free) {
-    if (r.width < 144 || r.height < 48) continue;
-    final width = math.min(600.0, r.width);
-    final x = (selection.center.dx - width / 2).clamp(r.left, r.right - width);
-    final y = (selection.top - 60).clamp(r.top, r.bottom - 48);
-    choices.add(Rect.fromLTWH(x, y, width, 48));
-  }
-  double score(Rect r) =>
-      (r.center - selection.topCenter).distance + (600 - r.width) * .15;
-  choices.sort((a, b) => score(a).compareTo(score(b)));
-  return choices.firstOrNull;
-}
-
 /// Where a floating control of [size] fits in empty space by the selection:
 /// centered above it if it can, otherwise as near to that as the free
 /// space allows, never over the selection or [obstacles]. Null when nothing
