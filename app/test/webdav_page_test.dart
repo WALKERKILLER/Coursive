@@ -17,7 +17,7 @@ class Fake {
       case ('PUT', '/api/sync'):
         if (failPut != null) throw failPut!;
         final b = body as Map;
-        status = {...status, 'configured': true, 'has_password': true, 'url': b['url'], 'user': b['user'], 'folder': b['folder'], 'auto': b['auto'], 'media': b['media']};
+        status = {...status, 'kind': 'webdav', 'configured': true, 'has_password': true, 'url': b['url'], 'user': b['user'], 'folder': b['folder'], 'auto': b['auto'], 'media': b['media']};
       case ('POST', '/api/sync/run'):
         status = {...status, 'running': true};
       case ('POST', '/api/sync/auto'):
@@ -42,6 +42,19 @@ void main() {
   }
 
   setUp(() => api = Fake());
+
+  testWidgets('connecting whole-library WebDAV after course sync starts exactly one run', (tester) async {
+    api.status = {...api.status, 'kind': 'folder', 'configured': true};
+    await open(tester);
+    await tester.enterText(find.widgetWithText(TextField, '坚果云账号（邮箱）'), 'local');
+    await tester.enterText(find.widgetWithText(TextField, '应用密码'), 'test');
+    await tester.pump();
+    await tester.tap(find.widgetWithText(FilledButton, '连接并同步'));
+    await tester.pump();
+    await tester.pump();
+    expect(api.calls.where((c) => c.$1 == 'POST' && c.$2 == '/api/sync/run'), hasLength(1));
+    await tester.pumpWidget(const SizedBox());
+  });
 
   testWidgets('connects to 坚果云 and starts the first sync', (tester) async {
     await open(tester);

@@ -323,9 +323,10 @@ class _FolderSyncPageState extends State<FolderSyncPage> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
-    final last = Map<String, dynamic>.from(_status['last'] as Map? ?? {});
-    final running = _status['running'] == true;
     final on = _status['configured'] == true && _status['kind'] == 'folder';
+    // Runs and results of whole-library WebDAV sync belong to its own page.
+    final last = on ? Map<String, dynamic>.from(_status['last'] as Map? ?? {}) : <String, dynamic>{};
+    final running = on && _status['running'] == true;
     final host = Uri.tryParse('${_status['url'] ?? ''}')?.host ?? '';
     if (!_loaded) {
       return SettingsSubpage(

@@ -267,7 +267,9 @@ class _WebDavPageState extends State<WebDavPage> {
       );
       _pass.clear();
       if (!mounted) return;
-      final first = _st?['configured'] != true;
+      // Switching over from course sync is a first run for this mode too.
+      final first =
+          _st?['configured'] != true || _st?['kind'] == 'folder';
       setState(() {
         _st = st;
         _editing = false;
