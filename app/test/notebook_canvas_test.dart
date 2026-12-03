@@ -101,7 +101,81 @@ class _ForkApi extends _NotebookApi {
   }
 }
 
+class _MemoryApi extends _NotebookApi {
+  final patches = <List<Object>>[];
+  @override
+  Future<dynamic> canvasMemory(String id) async => {
+    'cards': {
+      'card': {
+        'summary': '页表映射',
+        'mastery': 'learning',
+        'open_questions': ['为什么分级？'],
+      },
+    },
+  };
+  @override
+  Future<dynamic> patchCardMemory(
+    String id,
+    String card,
+    Map<String, dynamic> changes,
+  ) async => patches.add([id, card, changes]);
+}
+
 void main() {
+  testWidgets('card memory edits send only what changed', (t) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await UiPrefs.load(), api = _MemoryApi();
+    final doc = StudyDocument()..zoom = 1;
+    doc.cards.add(
+      StudyCard(
+        id: 'card',
+        type: 'text',
+        layer: 'main',
+        title: '页表',
+        text: '页表',
+        rect: const Rect.fromLTWH(300, 200, 360, 220),
+      ),
+    );
+    api.doc = doc.json();
+    t.view.physicalSize = const Size(1400, 900);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(
+      MaterialApp(
+        theme: buildTheme(buildScheme(prefs, Brightness.light), prefs),
+        home: Scaffold(
+          body: StudyCanvasSurface(
+            prefs: prefs,
+            child: StudyCanvas.notebook(
+              api: api,
+              id: bookId,
+              name: 'Test',
+              onBack: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    await t.tap(find.byIcon(Icons.more_horiz_rounded).first);
+    await t.pumpAndSettle();
+    await t.tap(find.text('卡片记忆'));
+    await t.pumpAndSettle();
+    expect(find.text('页表映射'), findsOneWidget);
+    await t.tap(find.text('已掌握'));
+    await t.pump();
+    await t.tap(find.text('保存'));
+    await t.pumpAndSettle();
+    expect(api.patches, [
+      [
+        'nb:$bookId',
+        'card',
+        {'mastery': 'mastered'},
+      ],
+    ]);
+    await t.pumpWidget(const SizedBox());
+  });
+
   testWidgets('a card added from another canvas keeps its origin', (t) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await UiPrefs.load(), api = _ForkApi();

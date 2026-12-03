@@ -99,6 +99,7 @@ part 'study_stylus.dart';
 part 'study_selection_tools.dart';
 part 'study_card_actions.dart';
 part 'study_card_fork.dart';
+part 'study_card_memory.dart';
 part 'study_transforms.dart';
 part 'study_evidence.dart';
 part 'study_outline_review.dart';
@@ -3292,6 +3293,7 @@ class StudyCanvasState extends State<StudyCanvas>
       (l10n.commonRename, Icons.drive_file_rename_outline, () => _renameCard(c)),
       if (c.origin case final origin?)
         (l10n.studyCardOrigin, Icons.call_split_rounded, () => _openOrigin(origin)),
+      (l10n.studyCardMemory, Icons.psychology_alt_outlined, () => _editCardMemory(c)),
       if (!c.generated)
         for (final source in c.sources.skip(c.passageLinked ? 1 : 0))
           (

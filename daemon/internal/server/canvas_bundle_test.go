@@ -74,4 +74,16 @@ func TestCanvasRoutesBundleAndForkCards(t *testing.T) {
 	if w = fork("missing"); w.Code != http.StatusNotFound {
 		t.Fatal(w.Code, w.Body.String())
 	}
+	summary := "页表"
+	body := `{"summary":"` + summary + `","mastery":"review"}`
+	if w = send("PATCH", "/api/canvases/"+url.PathEscape(nb.ID)+"/memory/cards/card", body); w.Code != 200 {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	var memory library.CanvasMemory
+	if w = send("GET", "/api/canvases/"+url.PathEscape(nb.ID)+"/memory", ""); w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &memory) != nil || memory.Cards["card"].Mastery != "review" {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	if w = send("PATCH", "/api/canvases/"+url.PathEscape(nb.ID)+"/memory/cards/card", `{"notes":1}`); w.Code != http.StatusBadRequest {
+		t.Fatal(w.Code, w.Body.String())
+	}
 }

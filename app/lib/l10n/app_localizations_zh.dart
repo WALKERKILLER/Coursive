@@ -6637,6 +6637,33 @@ class AppLocalizationsZh extends AppLocalizations {
   String get studyCardOrigin => '打开来源卡片';
 
   @override
+  String get studyCardMemory => '卡片记忆';
+
+  @override
+  String get studyCardMemoryHint => '记下这张卡片学到哪里。小 C 回答时会参考，但不会当作引用来源。';
+
+  @override
+  String get studyCardMemorySummary => '概括';
+
+  @override
+  String get studyCardMemoryMastery => '掌握程度';
+
+  @override
+  String get studyCardMemoryQuestions => '仍未弄懂的问题（每行一个）';
+
+  @override
+  String get studyMasteryNone => '未标记';
+
+  @override
+  String get studyMasteryLearning => '学习中';
+
+  @override
+  String get studyMasteryReview => '待复习';
+
+  @override
+  String get studyMasteryMastered => '已掌握';
+
+  @override
   String studyExportError(String error) {
     return '无法导出：$error';
   }

@@ -107,6 +107,22 @@ func (s *Server) forkCard(w http.ResponseWriter, r *http.Request) (any, error) {
 	return v, studyError(err)
 }
 
+func (s *Server) canvasMemory(w http.ResponseWriter, r *http.Request) (any, error) {
+	v, err := s.Lib.CanvasMemory(r.Context(), r.PathValue("id"))
+	return v, studyError(err)
+}
+
+func (s *Server) patchCardMemory(w http.ResponseWriter, r *http.Request) (any, error) {
+	var p library.CardMemoryPatch
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 256<<10))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&p); err != nil {
+		return nil, badRequest("卡片记忆无效")
+	}
+	v, err := s.Lib.PatchCardMemory(r.Context(), r.PathValue("id"), r.PathValue("card"), p)
+	return v, studyError(err)
+}
+
 // canvasBundle sends a canvas as a .coursive package. The package is built
 // in a scratch file first, so a failure still answers with an error.
 func (s *Server) canvasBundle(w http.ResponseWriter, r *http.Request) {

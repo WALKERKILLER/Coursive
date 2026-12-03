@@ -43,6 +43,8 @@ AI 默认收为画布右侧的小入口，可直接拖到屏幕任意位置，�
 | read_document_selection | source_id | 真实文字选区及锚点 |
 | get_video_context | source_id | 已有或按需转录的真实时间段内容，或不可用原因 |
 | inspect_canvas_region | source_id | 附件的已验证图像/识图结果，或绑定对象的视觉结果；无可用输入时返回 unavailable |
+| get_card_memory | card_id | 所选卡片的卡片记忆（概括、掌握程度、未解问题）；不签发证据，提纲任务不提供 |
+| update_card_memory | card_id, summary, open_questions | 为本轮已读取原文的卡片写入概括或未解问题；掌握程度只由用户设置，提纲任务不提供 |
 
 运行状态的 `trace` 每步记录工具名、状态和所读资料的 `source_id`，画布据此显示正在读取的资料；它不改变工具权限。
 

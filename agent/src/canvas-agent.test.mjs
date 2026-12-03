@@ -21,6 +21,20 @@ test('scope exposes only reads and rejects every former canvas write tool',async
  const result=await scope.execute('get_canvas_context');
  assert.deepEqual(JSON.parse(result.content[0].text).editable_ids,[]);
 });
+test('card memory is read for selected cards and noted only after reading them',async()=>{
+ const patches=[];
+ const cardMemory={read:async()=>({cards:{pdf:{summary:'已懂 miss',mastery:'learning'}}}),update:async(card,patch)=>{patches.push([card,patch]);}};
+ const scope=new CanvasToolScope(context(),{cardMemory});
+ const read=JSON.parse((await scope.execute('get_card_memory',{card_id:'pdf'})).content[0].text);
+ assert.deepEqual(read,{card_id:'pdf',memory:{summary:'已懂 miss',mastery:'learning'}});
+ await assert.rejects(scope.execute('get_card_memory',{card_id:'elsewhere'}),/范围/);
+ await assert.rejects(scope.execute('update_card_memory',{card_id:'pdf',summary:'x'}),/已读取/);
+ await scope.execute('read_document_selection',{source_id:'pdf-selection'});
+ await assert.rejects(scope.execute('update_card_memory',{card_id:'pdf'}),/为空/);
+ await scope.execute('update_card_memory',{card_id:'pdf',summary:' miss 要读主存 ',open_questions:['', '为什么更慢？'],mastery:'mastered'});
+ assert.deepEqual(patches,[['pdf',{summary:'miss 要读主存',open_questions:['为什么更慢？']}]]);
+ await assert.rejects(new CanvasToolScope(context()).execute('get_card_memory',{card_id:'pdf'}),/范围/);
+});
 test('unavailable visual input never grants citation credit',async()=>{
  const scope=new CanvasToolScope(context());await scope.execute('inspect_canvas_region',{source_id:'ink'});
  assert(!scope.seen.has('ink'));
