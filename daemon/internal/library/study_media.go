@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+
+	"github.com/walkerkiller/coursive/daemon/internal/filecommit"
 )
 
 type StudyMediaClip struct {
@@ -31,7 +33,7 @@ func (l *Library) studyMediaFile(ctx context.Context, lecture, object string) (*
 			}
 			return l.StudySource(ctx, lecture, o.Path)
 		}
-		if o.Type == "lecture" {
+		if o.Type == "lecture" && !InNotebook(ctx, lecture) {
 			assets, e := l.Store.Assets(ctx, lecture)
 			if e != nil {
 				return nil, e
@@ -121,7 +123,7 @@ func (l *Library) PrepareStudyClip(ctx context.Context, lecture, object string, 
 			return out, ErrStudyLimit
 		}
 		out.ImagePath = dir + "/" + key + ".png"
-		if e = writeStudyBytes(r, out.ImagePath, b); e != nil {
+		if e = filecommit.PrivateBytes(r, out.ImagePath, b); e != nil {
 			return out, e
 		}
 	}
@@ -130,6 +132,6 @@ func (l *Library) PrepareStudyClip(ctx context.Context, lecture, object string, 
 	if e != nil {
 		return out, e
 	}
-	e = writeStudyBytes(r, dir+"/"+key+".json", b)
+	e = filecommit.PrivateBytes(r, dir+"/"+key+".json", b)
 	return out, e
 }

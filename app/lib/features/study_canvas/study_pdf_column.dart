@@ -235,11 +235,9 @@ extension StudyPDFColumn on StudyDocument {
     ];
     connections = [
       for (final c in connections)
-        StudyConnection(
-          c.id,
-          byId.containsKey(c.from) ? root.id : c.from,
-          byId.containsKey(c.to) ? root.id : c.to,
-          c.label,
+        c.copy(
+          from: byId.containsKey(c.from) ? root.id : c.from,
+          to: byId.containsKey(c.to) ? root.id : c.to,
         ),
     ]..removeWhere((c) => c.from == c.to);
     cards.removeWhere((c) => byId.containsKey(c.id));

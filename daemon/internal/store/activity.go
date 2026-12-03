@@ -55,9 +55,6 @@ var ErrDayFull = errors.New("当天的学习记录条目已达上限")
 // app retries a report for at most a day.
 const ReportsKept = 48 * time.Hour
 
-// commitTx is replaced in tests to simulate a failed commit.
-var commitTx = func(tx *sql.Tx) error { return tx.Commit() }
-
 // querier is a database or a transaction.
 type querier interface {
 	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
@@ -95,51 +92,41 @@ func (s *Store) AddActivity(ctx context.Context, day, kind, courseID, lectureID 
 	return addActivity(ctx, s.DB, day, kind, courseID, lectureID, seconds, count)
 }
 
-// AddActivityMirrored adds a report to a bucket in one transaction and keeps
-// the file copy in step with it:
-//   - a report id seen before is a retry and changes nothing;
-//   - token (when set) is recorded in the transaction, see MirrorCommitted;
-//   - mirror writes every resulting row of the day's year; if it fails,
-//     nothing is kept;
-//   - if the commit then fails, mirror's undo is called.
-func (s *Store) AddActivityMirrored(ctx context.Context, token, reportID, day, kind, courseID, lectureID string, seconds, count int64, mirror func([]ActivityRow) (undo func(), err error)) error {
-	tx, err := s.DB.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	if reportID != "" {
-		now := time.Now()
-		res, err := tx.ExecContext(ctx, `INSERT INTO activity_reports(id, at) VALUES(?, ?) ON CONFLICT(id) DO NOTHING`, reportID, now.Unix())
+var errActivityReportSeen = errors.New("activity report already recorded")
+
+// AddActivityMirrored records a report and publishes its year's rows in the
+// same transaction. A repeated report rolls back before publishing.
+func (s *Store) AddActivityMirrored(ctx context.Context, token, reportID, day, kind, courseID, lectureID string, seconds, count int64, publish func([]ActivityRow) error) error {
+	err := s.mirrored(ctx, token, func(tx *sql.Tx) error {
+		if reportID != "" {
+			now := time.Now()
+			result, err := tx.ExecContext(ctx, `INSERT INTO activity_reports(id, at) VALUES(?, ?) ON CONFLICT(id) DO NOTHING`, reportID, now.Unix())
+			if err != nil {
+				return err
+			}
+			inserted, err := result.RowsAffected()
+			if err != nil {
+				return err
+			}
+			if inserted == 0 {
+				return errActivityReportSeen
+			}
+			if _, err := tx.ExecContext(ctx, `DELETE FROM activity_reports WHERE at < ?`, now.Add(-ReportsKept).Unix()); err != nil {
+				return err
+			}
+		}
+		return addActivity(ctx, tx, day, kind, courseID, lectureID, seconds, count)
+	}, func(tx *sql.Tx) error {
+		rows, err := activityRows(ctx, tx, day[:4])
 		if err != nil {
 			return err
 		}
-		if n, _ := res.RowsAffected(); n == 0 {
-			return nil // already counted
-		}
-		if _, err := tx.ExecContext(ctx, `DELETE FROM activity_reports WHERE at < ?`, now.Add(-ReportsKept).Unix()); err != nil {
-			return err
-		}
+		return publish(rows)
+	})
+	if errors.Is(err, errActivityReportSeen) {
+		return nil
 	}
-	if err := addActivity(ctx, tx, day, kind, courseID, lectureID, seconds, count); err != nil {
-		return err
-	}
-	if err := markMirrorCommit(ctx, tx, token); err != nil {
-		return err
-	}
-	rows, err := activityRows(ctx, tx, day[:4])
-	if err != nil {
-		return err
-	}
-	undo, err := mirror(rows)
-	if err != nil {
-		return err
-	}
-	if err := commitTx(tx); err != nil {
-		undo()
-		return err
-	}
-	return nil
+	return err
 }
 
 // ActivityRow is one stored bucket, as mirrored to activity.json.

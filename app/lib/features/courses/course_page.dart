@@ -13,16 +13,31 @@ import '../../theme/tokens.dart';
 import '../../widgets/course_visuals.dart';
 import '../../widgets/report_screen.dart';
 import '../../widgets/states.dart';
-import '../assistant/assistant_panel.dart';
+import '../assistant/assistant_presentation.dart';
 import '../player/player_page.dart';
 import '../lms/lms_course.dart';
 import '../library/notebooks.dart';
 import '../plugins/plugin_views.dart';
-import 'courses_page.dart';
+import 'course_menu.dart';
 import 'download_sheet.dart';
 import 'local_course_dialog.dart';
 import '../../l10n/l10n.dart';
-import '../../shell.dart';
+
+/// Creates a course on this device and opens it. [onCreated] runs once the
+/// course exists, before it opens.
+Future<void> startLocalCourse(
+  BuildContext context, {
+  ValueChanged<String>? onCreated,
+}) async {
+  final app = context.read<AppState>();
+  final id = await openLocalCourseDialog(context, app.api);
+  if (!context.mounted || id == null) return;
+  onCreated?.call(id);
+  await app.loadCourses();
+  if (!context.mounted) return;
+  await Navigator.of(context)
+      .push(MaterialPageRoute(builder: (_) => CoursePage(courseId: id)));
+}
 
 class CoursePage extends StatefulWidget {
   const CoursePage({super.key, required this.courseId});
@@ -91,7 +106,7 @@ class _CoursePageState extends State<CoursePage> {
   }
 
   void _open(Lecture l) => Navigator.of(context, rootNavigator: true)
-      .push(MaterialPageRoute(builder: (_) => PlayerPage(lectureId: l.id)))
+      .push(MaterialPageRoute(builder: (_) => PlayerPage(lectureId: l.id, startInCanvas: true)))
       .then((_) => _load(quiet: true));
 
   @override
@@ -172,7 +187,7 @@ class _CoursePageState extends State<CoursePage> {
                 pinned: true,
                 backgroundColor: base.colorScheme.surfaceContainerLowest,
                 title: AnimatedSwitcher(
-                  duration: Motion.short4,
+                  duration: Motion.durationOf(context, Motion.short4),
                   child: _selecting
                       ? Text(
                           l10n.courseSelectedCount(_sel.length),
@@ -357,7 +372,7 @@ class _CoursePageState extends State<CoursePage> {
                                   ),
                             icon: AnimatedRotation(
                               turns: newestFirst ? 0 : 0.5,
-                              duration: Motion.medium2,
+                              duration: Motion.durationOf(context, Motion.medium2),
                               curve: Motion.emphasized,
                               child: const Icon(
                                 Icons.arrow_downward_rounded,
@@ -464,26 +479,23 @@ class _CoursePageState extends State<CoursePage> {
               ],
             ],
           ),
-          floatingActionButton: PageFab(
-            visible: _selecting,
-            child: AnimatedScale(
-              scale: _selecting ? 1 : 0,
-              duration: Motion.medium2,
-              curve: _selecting
-                  ? Motion.emphasizedDecelerate
-                  : Motion.emphasizedAccelerate,
-              child: FloatingActionButton.extended(
-                heroTag: null,
-                onPressed: !_selecting
-                    ? null
-                    : () async {
-                        final ids = _sel.toList();
-                        await showDownloadSheet(context, ids);
-                        if (mounted) setState(_sel.clear);
-                      },
-                icon: const Icon(Icons.download_rounded),
-                label: Text(l10n.courseDownloadSelected(_sel.length)),
-              ),
+          floatingActionButton: AnimatedScale(
+            scale: _selecting ? 1 : 0,
+            duration: Motion.durationOf(context, Motion.medium2),
+            curve: _selecting
+                ? Motion.emphasizedDecelerate
+                : Motion.emphasizedAccelerate,
+            child: FloatingActionButton.extended(
+              heroTag: null,
+              onPressed: !_selecting
+                  ? null
+                  : () async {
+                      final ids = _sel.toList();
+                      await showDownloadSheet(context, ids);
+                      if (mounted) setState(_sel.clear);
+                    },
+              icon: const Icon(Icons.download_rounded),
+              label: Text(l10n.courseDownloadSelected(_sel.length)),
             ),
           ),
         ),
@@ -555,7 +567,7 @@ class _HeaderState extends State<_Header> with SingleTickerProviderStateMixin {
           borderRadius: BorderRadius.circular(Corners.xl),
           child: TweenAnimationBuilder<double>(
             tween: Tween(end: _hover ? 1 : 0),
-            duration: Motion.long4,
+            duration: Motion.durationOf(context, Motion.long4),
             curve: Motion.emphasized,
             builder: (_, t, _) => AnimatedBuilder(
               animation: _spin,
@@ -760,7 +772,7 @@ class _LectureTileState extends State<_LectureTile> {
         onEnter: (_) => setState(() => _hover = true),
         onExit: (_) => setState(() => _hover = false),
         child: AnimatedContainer(
-          duration: Motion.medium1,
+          duration: Motion.durationOf(context, Motion.medium1),
           curve: Motion.emphasized,
           decoration: BoxDecoration(
             color: widget.selected
@@ -790,7 +802,7 @@ class _LectureTileState extends State<_LectureTile> {
                   child: Row(
                     children: [
                       AnimatedSwitcher(
-                        duration: Motion.short4,
+                        duration: Motion.durationOf(context, Motion.short4),
                         transitionBuilder: (c, a) =>
                             ScaleTransition(scale: a, child: c),
                         child: widget.selecting
@@ -854,7 +866,7 @@ class _LectureTileState extends State<_LectureTile> {
                               ),
                             ],
                             AnimatedSize(
-                              duration: Motion.medium2,
+                              duration: Motion.durationOf(context, Motion.medium2),
                               curve: Motion.emphasized,
                               child: active.isEmpty
                                   ? const SizedBox(width: double.infinity)

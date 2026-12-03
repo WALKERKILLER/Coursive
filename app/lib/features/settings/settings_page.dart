@@ -13,7 +13,7 @@ import '../../widgets/user_avatar.dart';
 import '../assistant/assistant_controller.dart';
 import '../plugins/plugins_page.dart';
 import '../profile/profile_dialog.dart';
-import '../../shell.dart';
+import '../../core/shell_navigation.dart';
 import '../assistant/bot_avatar.dart';
 import '../assistant/bot_page.dart';
 import '../assistant/runtime_setup.dart';
@@ -28,14 +28,9 @@ import 'knowledge_settings.dart';
 import 'mineru_settings.dart';
 import 'models_page.dart';
 import 'settings_common.dart';
+import 'settings_focus.dart';
 import 'watch_settings.dart';
 import '../../l10n/l10n.dart';
-
-/// Opens a settings category from elsewhere (the bot's `open_page settings`).
-abstract final class SettingsNav {
-  static final section = ValueNotifier<String?>(null);
-  static void open(String section) => SettingsNav.section.value = section;
-}
 
 /// One row in the list pane and the pane it opens.
 class _Category {
@@ -197,15 +192,11 @@ final _categories = [
 
 /// The bot's section names (agent/src/operate.mjs) → categories.
 const _sectionAliases = {
-  'account': 'account', //
-  'appearance': 'appearance', 'player': 'appearance',
-  'assistant': 'assistant', 'models': 'assistant', 'plugins': 'assistant',
+  'player': 'appearance',
+  'models': 'assistant', 'plugins': 'assistant',
   'downloads': 'transfer', 'transcript': 'transfer', 'courseware': 'transfer',
-  'knowledge': 'knowledge', 'obsidian': 'knowledge', 'notion': 'knowledge',
-  'data': 'data', 'sync': 'data', 'backup': 'data', 'storage': 'data',
-  'notifications': 'notifications',
-  'diagnostics': 'diagnostics',
-  'about': 'about',
+  'obsidian': 'knowledge', 'notion': 'knowledge',
+  'sync': 'data', 'backup': 'data', 'storage': 'data',
 };
 
 /// Width from which the list and the open category sit side by side.
@@ -218,6 +209,7 @@ class SettingsPage extends StatefulWidget {
 }
 
 class _SettingsPageState extends State<SettingsPage> {
+  late final SettingsFocus _focus;
   late final _settings = ServerSettings(context.read<AppState>().api);
   final _query = TextEditingController();
   String _selected = _categories.first.id;
@@ -227,24 +219,24 @@ class _SettingsPageState extends State<SettingsPage> {
   void initState() {
     super.initState();
     _settings.load().catchError((_) {});
-    SettingsNav.section.addListener(_deepLink);
+    _focus = context.read<SettingsFocus>()..addListener(_deepLink);
     WidgetsBinding.instance.addPostFrameCallback((_) => _deepLink());
   }
 
   @override
   void dispose() {
-    SettingsNav.section.removeListener(_deepLink);
+    _focus.removeListener(_deepLink);
     _settings.dispose();
     _query.dispose();
     super.dispose();
   }
 
   void _deepLink() {
-    final s = SettingsNav.section.value;
+    final s = _focus.value;
     if (s == null || !mounted) return;
-    SettingsNav.section.value = null;
-    final id = _sectionAliases[s];
-    if (id == null) return;
+    _focus.value = null;
+    final id = _sectionAliases[s] ?? s;
+    if (!_categories.any((category) => category.id == id)) return;
     Navigator.of(context).popUntil((r) => r.isFirst);
     _query.clear();
     _open(id);
@@ -660,7 +652,7 @@ class _CategoryTile extends StatelessWidget {
     final leading = account
         ? const UserAvatar(size: 40)
         : AnimatedContainer(
-            duration: Motion.medium1,
+            duration: Motion.durationOf(context, Motion.medium1),
             curve: Motion.emphasized,
             width: 40,
             height: 40,
@@ -900,7 +892,7 @@ class _Appearance extends StatelessWidget {
               ),
             AnimatedOpacity(
               opacity: hasSystem && p.dynamicColor ? 0.4 : 1,
-              duration: Motion.medium1,
+              duration: Motion.durationOf(context, Motion.medium1),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -920,7 +912,7 @@ class _Appearance extends StatelessWidget {
                               x.dynamicColor = false;
                             }),
                             child: AnimatedContainer(
-                              duration: Motion.medium1,
+                              duration: Motion.durationOf(context, Motion.medium1),
                               curve: Motion.emphasized,
                               width: 44,
                               height: 44,
@@ -1272,7 +1264,7 @@ class _VisionModelTile extends StatelessWidget {
 
   Future<void> _pick(BuildContext context, String current) async {
     final options = <(String, String, String)>[];
-    for (final p in jsonList(a.models?['providers']).whereType<Map>()) {
+    for (final p in a.providers) {
       for (final m in jsonList(p['models']).whereType<Map>()) {
         if (m['available'] == true && m['vision'] == true)
           options.add((

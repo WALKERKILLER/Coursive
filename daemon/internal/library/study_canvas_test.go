@@ -11,6 +11,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/walkerkiller/coursive/daemon/internal/canvasfiles"
 )
 
 func TestStudyCanvasPersistenceRevisionAndLimits(t *testing.T) {
@@ -54,6 +56,31 @@ func TestStudyCanvasPersistenceRevisionAndLimits(t *testing.T) {
 	}
 }
 
+func TestLectureCardHeaderAndRemovalPersist(t *testing.T) {
+	l, _ := reviewFixture(t)
+	ctx := t.Context()
+	d, err := l.StudyCanvas(ctx, "one")
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.Objects[0].HeaderTitle = "进程与线程"
+	d, err = l.SaveStudyCanvas(ctx, "one", d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, err = l.StudyCanvas(ctx, "one")
+	if err != nil || len(d.Objects) != 1 || d.Objects[0].HeaderTitle != "进程与线程" || d.Objects[0].Title != "课程视频" {
+		t.Fatal(err, d)
+	}
+	d.Objects = []StudyObject{}
+	if _, err = l.SaveStudyCanvas(ctx, "one", d); err != nil {
+		t.Fatal(err)
+	}
+	if d, err = l.StudyCanvas(ctx, "one"); err != nil || len(d.Objects) != 0 {
+		t.Fatal(err, d)
+	}
+}
+
 func TestStudyCanvasPositionLockVersion(t *testing.T) {
 	l, _ := reviewFixture(t)
 	ctx := t.Context()
@@ -78,7 +105,13 @@ func TestStudyCanvasPositionLockVersion(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err = writeStudyBytes(root, dir+"/study-canvas.json", legacy); err != nil {
+	board, err := root.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer board.Close()
+	prior, err := canvasfiles.SaveCurrent(board, "", legacy)
+	if err != nil {
 		t.Fatal(err)
 	}
 	found, err := l.StudyCanvas(ctx, "one")
@@ -94,8 +127,9 @@ func TestStudyCanvasPositionLockVersion(t *testing.T) {
 	if err != nil || saved.Version != 8 || saved.Objects[0].PositionLocked {
 		t.Fatal("version 8 unlock did not save", err)
 	}
-	backup, err := root.ReadFile(dir + "/study-canvas.pre-v8.json")
-	if err != nil || string(backup) != string(legacy) {
+	backup, err := canvasfiles.Export(board, prior.Heads[0])
+	var preserved StudyDocument
+	if err != nil || json.Unmarshal(backup.Document, &preserved) != nil || !preserved.Objects[0].PositionLocked {
 		t.Fatal("migration backup did not preserve the original", err)
 	}
 	saved.Version = 7
@@ -105,37 +139,59 @@ func TestStudyCanvasPositionLockVersion(t *testing.T) {
 }
 
 func TestStudyCanvasFirstUseSurvivesIndexRebuild(t *testing.T) {
-	l, _ := reviewFixture(t)
-	ctx := context.Background()
-	if e := l.Store.UpsertCourse(ctx, store.Course{ID: "stream-course", Title: "流媒体课程"}); e != nil {
-		t.Fatal(e)
-	}
-	if e := l.Store.UpsertLectures(ctx, []store.Lecture{{ID: "stream-lecture", CourseID: "stream-course", Title: "尚未下载的课次", HasPlayback: true}}); e != nil {
-		t.Fatal(e)
-	}
-	d, e := l.StudyCanvas(ctx, "stream-lecture")
-	if e != nil {
-		t.Fatal(e)
-	}
-	d, e = l.SaveStudyCanvas(ctx, "stream-lecture", d)
-	if e != nil {
-		t.Fatal(e)
-	}
-	rebuilt, e := store.Open(filepath.Join(t.TempDir(), "rebuilt.db"))
-	if e != nil {
-		t.Fatal(e)
-	}
-	defer rebuilt.Close()
-	restored, e := Open(l.Root, rebuilt)
-	if e != nil {
-		t.Fatal(e)
-	}
-	if _, e = restored.Reindex(ctx); e != nil {
-		t.Fatal(e)
-	}
-	again, e := restored.StudyCanvas(ctx, "stream-lecture")
-	if e != nil || again.Revision != d.Revision {
-		t.Fatal("streamed lecture canvas lost", e, again)
+	for name, prepared := range map[string]bool{"fresh": false, "download directory prepared": true} {
+		t.Run(name, func(t *testing.T) {
+			l, _ := reviewFixture(t)
+			ctx := context.Background()
+			if e := l.Store.UpsertCourse(ctx, store.Course{ID: "stream-course", Title: "流媒体课程"}); e != nil {
+				t.Fatal(e)
+			}
+			if e := l.Store.UpsertLectures(ctx, []store.Lecture{{ID: "stream-lecture", CourseID: "stream-course", Title: "尚未下载的课次", HasPlayback: true}}); e != nil {
+				t.Fatal(e)
+			}
+			if prepared {
+				if _, _, _, err := l.EnsureLecture(ctx, "stream-lecture"); err != nil {
+					t.Fatal(err)
+				}
+			}
+			d, e := l.StudyCanvas(ctx, "stream-lecture")
+			if e != nil {
+				t.Fatal(e)
+			}
+			d, e = l.SaveStudyCanvas(ctx, "stream-lecture", d)
+			if e != nil {
+				t.Fatal(e)
+			}
+			lecture, e := l.Store.Lecture(ctx, "stream-lecture")
+			if e != nil {
+				t.Fatal(e)
+			}
+			var manifest lectureManifest
+			raw, e := os.ReadFile(l.Abs(lecture.Dir + "/lecture.json"))
+			if e != nil {
+				t.Fatal(e)
+			}
+			if json.Unmarshal(raw, &manifest) != nil ||
+				manifest.Schema != lectureManifestSchema || manifest.ID != lecture.ID || manifest.Files == nil {
+				t.Fatalf("first-use lecture manifest = %+v", manifest)
+			}
+			rebuilt, e := store.Open(filepath.Join(t.TempDir(), "rebuilt.db"))
+			if e != nil {
+				t.Fatal(e)
+			}
+			defer rebuilt.Close()
+			restored, e := Open(l.Root, rebuilt)
+			if e != nil {
+				t.Fatal(e)
+			}
+			if _, e = restored.Reindex(ctx); e != nil {
+				t.Fatal(e)
+			}
+			again, e := restored.StudyCanvas(ctx, "stream-lecture")
+			if e != nil || again.Revision != d.Revision {
+				t.Fatal("streamed lecture canvas lost", e, again)
+			}
+		})
 	}
 }
 func TestStudyCanvasConcurrentSaveAndSafeAssets(t *testing.T) {
@@ -277,13 +333,20 @@ func TestStudyCanvasSameRevisionRemoteReplacementCannotOverwrite(t *testing.T) {
 		t.Fatal(e)
 	}
 	lec, _ := l.Store.Lecture(ctx, "one")
-	p := filepath.Join(l.Root, lec.Dir, "study-canvas.json")
-	os.WriteFile(p, b, 0600)
+	board, e := os.OpenRoot(filepath.Join(l.Root, lec.Dir))
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer board.Close()
+	other, e := canvasfiles.SaveCurrent(board, d.BaseHash, b)
+	if e != nil {
+		t.Fatal(e)
+	}
 	if _, e = l.SaveStudyCanvas(ctx, "one", d); !errors.Is(e, ErrStudyConflict) {
 		t.Fatal("same revision but different content was overwritten", e)
 	}
-	got, _ := os.ReadFile(p)
-	if string(got) != string(b) {
+	got, e := canvasfiles.Current(board)
+	if e != nil || got.Token != other.Token {
 		t.Fatal("remote content changed on rejection")
 	}
 }

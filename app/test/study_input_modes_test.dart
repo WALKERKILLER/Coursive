@@ -6,10 +6,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../lib/features/study_canvas/study_document.dart';
-import 'study_canvas_ui_test.dart' as fixture;
-import 'study_handwriting_test.dart' show sheet, stroke, close, selectInk;
-import 'study_pdf_column_test.dart' as pdf;
+import 'package:coursive/features/study_canvas/study_document.dart';
+import 'support/study_canvas.dart' as fixture;
+import 'support/study_ink.dart' show sheet, stroke, selectInk;
+import 'support/study_pdf.dart' as pdf;
 
 void main() {
   testWidgets(
@@ -35,18 +35,20 @@ void main() {
       expect(current.strokes.last.page, 2);
       await key.currentState!.flush();
       final reopened = StudyDocument.fromJson(api.doc);
-      reopened.cards.single.page = 1;
+      expect(reopened.cards, hasLength(2));
+      expect(reopened.strokes.map((s) => s.anchor).toSet(), reopened.cards.map((c) => c.id).toSet());
+      for (final card in reopened.cards) { card.page = 1; }
       expect(reopened.strokes.where(reopened.strokeVisible), isEmpty);
-      reopened.cards.single.page = 2;
+      for (final card in reopened.cards) { card.page = 2; }
       expect(reopened.strokes.where(reopened.strokeVisible), hasLength(2));
-      await close(t);
+      await fixture.close(t);
     },
   );
 
   // Selected content remains writable; movement belongs to the title.
   for (final type in ['text', 'note', 'image', 'pdfdoc']) {
     testWidgets(
-      '$type title moves, four grips scale, selected pen still writes',
+      '$type title moves, corners resize, selected pen still writes',
       (t) async {
         final d = sheet()
           ..cards.add(
@@ -67,14 +69,14 @@ void main() {
         final opposite = actual.cards.single.rect.topLeft;
         final grip = find.byKey(const ValueKey('study-resize-handle-2'));
         expect(t.getSize(grip), const Size(44, 44));
-        await t.drag(grip, const Offset(80, 60));
+        await t.drag(grip, const Offset(80, 36));
         await t.pumpAndSettle();
-        expect(actual.cards.single.contentScale, closeTo(1.2, .001));
+        expect(actual.cards.single.contentScale, 1);
+        expect(actual.cards.single.rect.size, const Size(480, 336));
         expect(
           (actual.cards.single.rect.topLeft - opposite).distance,
           lessThan(.001),
         );
-        expect(actual.json()['version'], 7);
         // Finger body never moves a reader or its attached ink.
         final scaled = actual.cards.single.rect;
         if (type == 'text' || type == 'note' || type == 'pdfdoc') {
@@ -94,10 +96,10 @@ void main() {
           StudyDocument.fromJson(key.currentState!.document!.json())
               .cards
               .single
-              .contentScale,
-          closeTo(1.2, .001),
+              .rect,
+          scaled,
         );
-        await close(t);
+        await fixture.close(t);
       },
     );
   }
@@ -124,7 +126,7 @@ void main() {
       await t.pumpAndSettle();
       expect(jsonEncode(d.json()), before);
       expect(d.canUndo, undo);
-      await close(t);
+      await fixture.close(t);
     },
   );
   for (final mode in ['partial', 'stroke', 'lasso']) {
@@ -221,7 +223,7 @@ void main() {
           StudyDocument.fromJson(api.doc).strokes.length,
           actual.strokes.length,
         );
-        await close(t);
+        await fixture.close(t);
       });
     }
   }
@@ -270,7 +272,7 @@ void main() {
       await t.pumpAndSettle();
       expect(actual.cards.single.rect.left, closeTo(before.left + 40, .01));
       expect(actual.camera, camera);
-      await close(t);
+      await fixture.close(t);
     },
   );
 }

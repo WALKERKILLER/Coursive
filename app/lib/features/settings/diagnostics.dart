@@ -14,7 +14,7 @@ import '../../widgets/states.dart';
 import '../../widgets/reading_selection_menu.dart';
 import '../assistant/runtime_setup.dart';
 import 'models_page.dart';
-import 'settings_page.dart';
+import 'settings_focus.dart';
 import '../setup/media_tools_help.dart';
 import '../setup/workspace_setup_page.dart';
 import '../../l10n/l10n.dart';
@@ -165,7 +165,7 @@ class _DiagnosticsState extends State<Diagnostics> {
             ? _Health.pending
             : (_asrEnabled ? _Health.ok : _Health.attention),
         action: FilledButton.tonal(
-          onPressed: () => SettingsNav.open('transfer'),
+          onPressed: () => context.read<SettingsFocus>().value = 'transfer',
           child: Text(l10n.setupConfigure),
         ),
       ),
@@ -376,7 +376,7 @@ class _Summary extends StatelessWidget {
       child: Row(
         children: [
           AnimatedContainer(
-            duration: Motion.medium2,
+            duration: Motion.durationOf(context, Motion.medium2),
             curve: Motion.emphasized,
             width: 56,
             height: 56,

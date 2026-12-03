@@ -4,10 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"os"
 	"path"
 	"regexp"
 	"strings"
+
+	"github.com/walkerkiller/coursive/daemon/internal/filecommit"
 )
 
 // Conversation history is independent of layout undo; deleting a card retains its recoverable sidecar.
@@ -35,6 +38,7 @@ type StudyEvidence struct {
 	Anchor   StudyAnchor `json:"anchor"`
 	// CourseSource identifies a passage read through course scope (spec 0029);
 	// the app re-reads and revalidates it on click instead of storing its text.
+	TeachingRef  string             `json:"teaching_ref,omitempty"`
 	CourseSource *StudyCourseSource `json:"course_source,omitempty"`
 }
 
@@ -117,6 +121,28 @@ func validStudyTurnResult(raw json.RawMessage) bool {
 		if !studyEvidenceID.MatchString(e.ID) || issued[e.ID] || len(e.SourceID) > 120 || len(e.Label) > 400 || !validStudyAnchor(e.Anchor) ||
 			(e.CourseSource != nil && (e.CourseSource.Text != "" || !validStudyCourseSource(*e.CourseSource))) {
 			return false
+		}
+		if e.TeachingRef != "" {
+			u, err := url.Parse(e.TeachingRef)
+			if err != nil || len(e.TeachingRef) > 8192 || u.Scheme != "coursive" || u.User != nil || u.Query().Get("v") != "1" {
+				return false
+			}
+			ids := strings.Split(strings.TrimPrefix(u.Path, "/"), "/")
+			if ids[0] != e.Anchor.SourceLectureID || !validStudyID(ids[0]) {
+				return false
+			}
+			switch u.Host {
+			case "lecture", "courseware":
+				if len(ids) != 1 {
+					return false
+				}
+			case "slide":
+				if len(ids) != 2 {
+					return false
+				}
+			default:
+				return false
+			}
 		}
 		issued[e.ID] = true
 		switch e.Kind {
@@ -286,7 +312,7 @@ func (l *Library) StudyConversation(ctx context.Context, lecture, id string, nex
 	if e != nil || next == nil {
 		return old, e
 	}
-	if next.ID != id || (next.Version != 1 && next.Version != 2) || next.Version < old.Version || next.Revision < 0 || len(next.Draft) > 16000 || len(next.Turns) > 300 || len(next.Query.Objects) > 12 {
+	if next.ID != id || (next.Version != 1 && next.Version != 2) || next.Version < old.Version || next.Revision < 0 || len(next.Draft) > 16000 || len(next.Turns) > 300 || len(next.Query.Objects) > maxStudyObjects {
 		return old, ErrStudyInvalid
 	}
 	if next.Revision != old.Revision {
@@ -294,6 +320,9 @@ func (l *Library) StudyConversation(ctx context.Context, lecture, id string, nex
 	}
 	if next.ContextScope == "" {
 		next.ContextScope = "selected"
+	}
+	if InNotebook(ctx, lecture) && next.ContextScope != "selected" {
+		return old, ErrStudyInvalid
 	}
 	if next.ContextScope != "selected" && next.ContextScope != "course" {
 		return old, ErrStudyInvalid
@@ -335,7 +364,7 @@ func (l *Library) StudyConversation(ctx context.Context, lecture, id string, nex
 		if original, err := root.ReadFile(name); err == nil {
 			backup := dir + "/study-conversations/" + id + ".pre-v2.json"
 			if _, err = root.Lstat(backup); os.IsNotExist(err) {
-				if e = writeStudyBytes(root, backup, original); e != nil {
+				if e = filecommit.PrivateBytes(root, backup, original); e != nil {
 					return old, e
 				}
 			} else if err != nil {
@@ -353,7 +382,7 @@ func (l *Library) StudyConversation(ctx context.Context, lecture, id string, nex
 	if len(b) > 4<<20 {
 		return old, ErrStudyLimit
 	}
-	if e = writeStudyBytes(root, name, b); e != nil {
+	if e = filecommit.PrivateBytes(root, name, b); e != nil {
 		return old, e
 	}
 	return *next, nil
@@ -372,6 +401,7 @@ func (l *Library) ImportStudyMaterial(ctx context.Context, lecture, rel string) 
 		return out, e
 	}
 	var item *CatalogItem
+	rel = l.currentCoursewarePath(ctx, rel)
 	for i := range items {
 		if items[i].Path == rel {
 			item = &items[i]
@@ -413,6 +443,9 @@ func (l *Library) ImportStudyMaterial(ctx context.Context, lecture, rel string) 
 
 // Material references stay confined to the indexed course and never relocate large recordings.
 func (l *Library) StudyCourseSource(ctx context.Context, lecture, rel string) (*os.File, error) {
+	if InNotebook(ctx, lecture) {
+		return nil, ErrStudyInvalid
+	}
 	lec, e := l.Store.Lecture(ctx, lecture)
 	if e != nil {
 		return nil, e
@@ -429,16 +462,23 @@ func (l *Library) StudyCourseSource(ctx context.Context, lecture, rel string) (*
 			return nil, ErrStudyInvalid
 		}
 	}
+	rel = l.currentCoursewarePath(ctx, rel)
+	if !hasCleanCoursePath(course, rel) {
+		return nil, ErrStudyInvalid
+	}
 	root, e := os.OpenRoot(l.Root)
 	if e != nil {
 		return nil, e
 	}
 	defer root.Close()
-	if checkedStudyDir(root, path.Dir(rel), false) != nil {
-		return nil, ErrStudyInvalid
+	if e = checkedStudyDir(root, path.Dir(rel), false); e != nil {
+		return nil, e
 	}
 	st, e := root.Lstat(rel)
-	if e != nil || !st.Mode().IsRegular() {
+	if e != nil {
+		return nil, e
+	}
+	if !st.Mode().IsRegular() {
 		return nil, ErrStudyInvalid
 	}
 	return root.Open(rel)

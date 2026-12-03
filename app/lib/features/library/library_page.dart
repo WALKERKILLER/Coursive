@@ -17,7 +17,6 @@ import '../player/player_page.dart';
 import '../practice/quiz.dart';
 import 'note_reader.dart';
 import 'notebooks.dart';
-import '../../shell.dart';
 import 'catalog_browser.dart';
 
 class LibraryPage extends StatefulWidget {
@@ -144,13 +143,11 @@ class _LibraryPageState extends State<LibraryPage> {
       value: {'screen': l10n.screenLibrary},
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        floatingActionButton: PageFab(
-          child: FloatingActionButton.extended(
-            heroTag: null,
-            onPressed: () => createDocument(context, _courseId),
-            icon: const Icon(Icons.add),
-            label: Text(l10n.documentCreate),
-          ),
+        floatingActionButton: FloatingActionButton.extended(
+          heroTag: null,
+          onPressed: () => createDocument(context, _courseId),
+          icon: const Icon(Icons.add),
+          label: Text(l10n.documentCreate),
         ),
         body: CustomScrollView(
           slivers: [
@@ -301,11 +298,29 @@ class _LibraryPageState extends State<LibraryPage> {
                                       );
                                     if (mounted) await _load();
                                   } catch (e) {
-                                    if (context.mounted)
+                                    if (!context.mounted) return;
+                                    if (e is ApiError && e.status == 409) {
+                                      await showDialog<void>(
+                                        context: context,
+                                        builder: (context) => AlertDialog(
+                                          scrollable: true,
+                                          title: Text(l10n.libraryReindex),
+                                          content: SelectableText(e.message),
+                                          actions: [
+                                            TextButton(
+                                              onPressed: () =>
+                                                  Navigator.of(context).pop(),
+                                              child: Text(l10n.commonClose),
+                                            ),
+                                          ],
+                                        ),
+                                      );
+                                    } else {
                                       showSnack(
                                         context,
                                         l10n.libraryReindexFailed(e),
                                       );
+                                    }
                                   }
                                 },
                                 icon: const Icon(Icons.manage_history_rounded),

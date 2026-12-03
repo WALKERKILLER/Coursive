@@ -1,13 +1,14 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../lib/features/study_canvas/study_document.dart';
-import 'study_canvas_ui_test.dart' as fixture;
-import 'study_handwriting_test.dart' show close, sheet;
-import 'study_selection_tools_test.dart' show settleAsync, ToolsApi;
+import 'package:coursive/features/study_canvas/study_document.dart';
+import 'support/study_canvas.dart' as fixture;
+import 'support/study_ink.dart' show sheet;
+import 'support/study_selection.dart' show settleAsync, ToolsApi;
 
 StudyCard card({
   String id = 'source',
@@ -37,6 +38,72 @@ class _CropApi extends ToolsApi {
 }
 
 void main() {
+  testWidgets('canvas tools highlight only their glyphs and retain their full touch targets', (t) async {
+    final capture = GlobalKey();
+    final key = await fixture.open(
+      t,
+      fixture.FixtureApi((sheet()..cards.add(card())).json()),
+      capture: capture,
+    );
+    await selectCard(t, key.currentState!.document!.cards.single);
+    final boundary =
+        capture.currentContext!.findRenderObject() as RenderRepaintBoundary;
+    Future<List<int>> pixels(List<Offset> points) async => (await t.runAsync(() async {
+      final image = await boundary.toImage();
+      try {
+        final bytes = (await image.toByteData(format: ui.ImageByteFormat.rawRgba))!;
+        return [
+          for (final point in points)
+            bytes.getUint32((point.dy.floor() * image.width + point.dx.floor()) * 4),
+        ];
+      } finally {
+        image.dispose();
+      }
+    }))!;
+
+    final more = find.byKey(const ValueKey('study-card-selection-more'));
+    final mouse = await t.createGesture(kind: ui.PointerDeviceKind.mouse);
+    const away = Offset(1300, 400);
+    await mouse.addPointer(location: away);
+    for (final button in [
+      more,
+      find.byKey(const ValueKey('study-snapshot-attach')),
+      find.byTooltip('收起笔盒'),
+    ]) {
+      final bounds = t.getRect(button);
+      final center = boundary.globalToLocal(bounds.center);
+      final glyph = [
+        for (var y = -6; y <= 6; y++)
+          for (var x = -6; x <= 6; x++) center + Offset(x.toDouble(), y.toDouble()),
+      ];
+      final points = [
+        ...glyph,
+        for (final offset in const [Offset(-14, 0), Offset(14, 0), Offset(0, -18), Offset(0, 18)])
+          center + offset,
+      ];
+      final before = await pixels(points);
+      await mouse.moveTo(bounds.center);
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 240));
+      final hover = await pixels(points);
+      expect(hover.take(glyph.length), isNot(orderedEquals(before.take(glyph.length))),
+          reason: 'the glyph must visibly respond in $button');
+      expect(hover.skip(glyph.length), orderedEquals(before.skip(glyph.length)),
+          reason: 'the surrounding toolbar and paper must stay clear in $button');
+      await mouse.moveTo(away);
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 240));
+      expect(await pixels(points), before);
+    }
+    // The invisible part of the 44 dp target still accepts a touch.
+    final bounds = t.getRect(more);
+    await t.tapAt(Offset(bounds.center.dx, bounds.top + 3));
+    await t.pumpAndSettle();
+    expect(find.text('取消选择'), findsOneWidget);
+    await mouse.removePointer();
+    await fixture.close(t);
+  });
+
   testWidgets('the card toolbar locks and unlocks a saved position', (t) async {
     final api = fixture.FixtureApi((sheet()..cards.add(card())).json());
     final key = await fixture.open(t, api);
@@ -46,7 +113,7 @@ void main() {
     final bar = find.byKey(const ValueKey('study-card-selection-bar'));
     final grip = find.byKey(const ValueKey('study-rotation-handle'));
     expect(bar, findsOneWidget);
-    expect(t.getRect(bar).overlaps(t.getRect(grip)), isFalse);
+    expect(t.getRect(bar).bottom, lessThan(t.getRect(grip).top));
     expect(find.byTooltip('矩形裁剪'), findsNothing);
     expect(find.byTooltip('剪切'), findsNothing);
     expect(find.byTooltip('复制'), findsNothing);
@@ -63,7 +130,7 @@ void main() {
     expect(c.positionLocked, isTrue);
     expect(await key.currentState!.flush(), isTrue);
     expect(api.doc['version'], 8);
-    await close(t);
+    await fixture.close(t);
 
     final reopened = await fixture.open(t, api);
     final saved = reopened.currentState!.document!.cards.single;
@@ -74,8 +141,31 @@ void main() {
     await t.pumpAndSettle();
     expect(saved.positionLocked, isFalse);
     expect(grip, findsOneWidget);
-    await close(t);
+    await fixture.close(t);
   });
+
+  for (final type in ['lecture', 'video', 'text', 'pdf', 'image', 'conversation']) {
+    testWidgets('the toolbar for a $type card docks at the top edge', (t) async {
+      final nearTop = card(id: type == 'lecture' ? 'lecture' : 'source', type: type)
+        ..rect = const Rect.fromLTWH(260, 100, 340, 230);
+      if (type == 'video') nearTop.sourceLectureId = 'fixture';
+      if (type == 'conversation') {
+        nearTop.generation = 'markdown-aside';
+        nearTop.conversationId = 'test-aside';
+      }
+      final key = await fixture.open(
+        t,
+        fixture.FixtureApi((sheet()..cards.add(nearTop)).json()),
+      );
+      await selectCard(t, key.currentState!.document!.cards.single);
+      final bar = t.getRect(find.byKey(const ValueKey('study-card-selection-bar')));
+      final tools = t.getRect(find.byKey(const ValueKey('study-top-tools')));
+      expect(bar.top, greaterThanOrEqualTo(tools.bottom));
+      expect(bar.top, lessThan(nearTop.rect.top));
+      expect(find.byTooltip('锁定位置').hitTestable(), findsOneWidget);
+      await fixture.close(t);
+    });
+  }
 
   test('a lock in a legacy document raises the format even after unlock', () {
     final legacy = (sheet()..cards.add(card()..positionLocked = true)).json()
@@ -85,6 +175,50 @@ void main() {
     restored.cards.single.positionLocked = false;
     expect(restored.json()['version'], 8);
     expect(sheet().json()['version'], 3);
+  });
+
+  testWidgets('the material index starts a tall linked note without changing zoom', (t) async {
+    final note = card()
+      ..generation = 'markdown-annotation'
+      ..expandedH = 940
+      ..rect = const Rect.fromLTWH(340, 220, 620, 940);
+    final doc = sheet()..cards.add(note)..zoom = 1.5;
+    expect(note.passageLinked, isTrue);
+    final key = await fixture.open(t, fixture.FixtureApi(doc.json()));
+    await t.tap(find.byTooltip('页面与材料'));
+    await t.pumpAndSettle();
+    await t.tap(find.descendant(of: find.byType(Dialog), matching: find.byType(ListTile)).last);
+    await t.pumpAndSettle();
+    final d = key.currentState!.document!;
+    final area = t.getSize(find.byKey(const ValueKey('study-input')));
+    final bounds = d.cards.single.visualBounds;
+    expect(d.zoom, 1.5);
+    expect((d.camera + bounds.topLeft * d.zoom).dy, greaterThan(60));
+    expect((d.camera + bounds.topLeft * d.zoom).dy, lessThan(area.height - 60));
+    await fixture.close(t);
+  });
+
+  testWidgets('the soft keyboard reveals the aside without saving a new camera', (t) async {
+    final aside = card(type: 'conversation')
+      ..generation = 'markdown-aside'
+      ..conversationId = 'keyboard-chat'
+      ..rect = const Rect.fromLTWH(260, 610, 390, 300);
+    final key = await fixture.open(t, fixture.FixtureApi((sheet()..cards.add(aside)).json()));
+    final document = key.currentState!.document!;
+    final initial = document.camera;
+    final field = find.byType(TextField).first;
+    await t.tap(field);
+    await t.pump();
+    t.view.viewInsets = const FakeViewPadding(bottom: 580);
+    addTearDown(t.view.resetViewInsets);
+    await t.pumpAndSettle();
+    expect(document.camera.dy, lessThan(initial.dy));
+    expect(t.getBottomRight(field).dy, lessThanOrEqualTo(520));
+    expect(document.json()['camera'], {'x': initial.dx, 'y': initial.dy, 'z': document.zoom});
+    t.view.resetViewInsets();
+    await t.pumpAndSettle();
+    expect(document.camera, initial);
+    await fixture.close(t);
   });
 
   testWidgets('an aside cannot create a second card for the same chat', (
@@ -104,7 +238,7 @@ void main() {
     );
     expect(find.byTooltip('创建副本'), findsNothing);
     expect(find.byTooltip('删除'), findsOneWidget);
-    await close(t);
+    await fixture.close(t);
   });
 
   testWidgets('selection controls leave and return with the card', (t) async {
@@ -129,7 +263,7 @@ void main() {
     expect(bar, findsOneWidget);
     await scroll.up();
     await t.sendKeyUpEvent(LogicalKeyboardKey.space);
-    await close(t);
+    await fixture.close(t);
   });
 
   testWidgets('creating a copy duplicates the card and its attached ink', (
@@ -172,7 +306,7 @@ void main() {
     expect(d.strokes.single.id, 'ink');
     expect(d.cards.first.id, 'source');
     expect(d.connections.single.id, 'link');
-    await close(t);
+    await fixture.close(t);
   });
 
   for (final free in [false, true]) {
@@ -235,7 +369,7 @@ void main() {
         d.undo();
         await t.pumpAndSettle();
         expect(d.cards.single.path, 'original.png');
-        await close(t);
+        await fixture.close(t);
       },
     );
   }

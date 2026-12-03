@@ -4,9 +4,9 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'study_canvas_ui_test.dart' as fixture;
-import 'study_handwriting_test.dart' show sheet, close;
-import 'study_pdf_column_test.dart' as pdf;
+import 'support/study_canvas.dart' as fixture;
+import 'support/study_ink.dart' show sheet;
+import 'support/study_pdf.dart' as pdf;
 
 void main() {
   testWidgets('hover does not block a fresh camera gesture or a title drag', (
@@ -32,7 +32,7 @@ void main() {
       const Offset(40, 20),
     );
     expect(d.cards.single.rect, before.shift(const Offset(40, 20)));
-    await close(t);
+    await fixture.close(t);
   });
 
   for (final end in ['up', 'cancel']) {
@@ -82,7 +82,7 @@ void main() {
         expect(d.cards.single.rect, rect);
         await t.dragFrom(origin + const Offset(800, 650), const Offset(60, 20));
         expect(d.camera, const Offset(160, 40));
-        await close(t);
+        await fixture.close(t);
       },
     );
   }
@@ -127,7 +127,7 @@ void main() {
       expect(d.strokes, hasLength(1));
       expect(d.strokes.single.points.first.p, const Offset(300, 350));
       expect(d.strokes.single.points.last.p.dx, greaterThan(350));
-      await close(t);
+      await fixture.close(t);
     },
   );
 }

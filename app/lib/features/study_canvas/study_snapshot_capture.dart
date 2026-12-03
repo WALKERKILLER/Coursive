@@ -17,36 +17,25 @@ extension _StudySnapshotCapture on StudyCanvasState {
       await WidgetsBinding.instance.endOfFrame;
       if (!mounted) throw FormatException(l10n.studySelectionChanged);
     }
-    final d = document!, region = _regionSelection;
+    final single = _singleFrameCard;
+    Rect? currentRegion() => single == null ? _regionSelection : _singleFrameCard?.visualBounds;
+    final d = document!, region = currentRegion();
     if (region == null) throw FormatException(l10n.studySelectionEmpty);
-    final polygon = List<Offset>.of(_selectionPolygon);
+    final polygon = List<Offset>.of(single?.corners ?? _selectionPolygon);
     final zoom = d.zoom, camera = d.camera, edit = d.edit;
     final query = _selectedQuery();
-    final cards = d.cards
-        .where(
-          (c) =>
-              c.type != 'conversation' &&
-              d.visible(c.layer) &&
-              c.rect.overlaps(region),
-        )
-        .toList();
-    query['objects'] = cards.map((c) => c.id).toList();
-    query['object_pages'] = {
-      for (final c in cards)
-        if (c.type == 'pdfdoc') c.id: c.page,
-    };
-    query['include_video'] = cards.any((c) => c.type == 'lecture');
-    query['object_video_ms'] = {
-      for (final c in cards)
-        if (c.type == 'video') c.id: _localVideoTimes[c.id] ?? 0,
-    };
+    final selectedIds = (query['objects'] as List).toSet();
+    final selectedInk = Set.of(_detail.strokeIds);
+    final cards = d.cards.where((card) => selectedIds.contains(card.id));
     void check() {
       if (!mounted ||
           document != d ||
           d.edit != edit ||
           d.zoom != zoom ||
           d.camera != camera ||
-          _regionSelection != region) {
+          currentRegion() != region ||
+          !setEquals(selectedInk, _detail.strokeIds) ||
+          !setEquals(selectedIds, (_selectedQuery()['objects'] as List).toSet())) {
         throw FormatException(l10n.studySelectionChanged);
       }
     }
@@ -61,8 +50,8 @@ extension _StudySnapshotCapture on StudyCanvasState {
       )) {
         final ms = c.type == 'lecture'
             ? query['video_ms'] as int
-            : (query['object_video_ms'] as Map)[c.id] as int;
-        final task = await widget.api.prepareStudyMedia(widget.ctl.lectureId, {
+            : ((query['object_video_ms'] as Map)[c.id] as int? ?? 0);
+        final task = await widget.api.prepareStudyMedia(widget.apiWorkspace, {
           'object_id': c.id,
           'from_ms': ms,
           'to_ms': ms + 1,
@@ -74,7 +63,7 @@ extension _StudySnapshotCapture on StudyCanvasState {
           while (true) {
             check();
             final current = await widget.api.studyMediaTask(
-              widget.ctl.lectureId,
+              widget.apiWorkspace,
               '${task['id']}',
             );
             if (current['state'] == 'done') {
@@ -97,7 +86,7 @@ extension _StudySnapshotCapture on StudyCanvasState {
           }
         } finally {
           await widget.api.cancelStudyMedia(
-            widget.ctl.lectureId,
+            widget.apiWorkspace,
             '${task['id']}',
           );
         }
@@ -179,6 +168,7 @@ extension _StudySnapshotCapture on StudyCanvasState {
       // A tap attaches it too, for those who do not drag.
       child: IconButton(
         key: const ValueKey('study-snapshot-attach'),
+        style: _canvasToolFeedback(context),
         tooltip: l10n.studySnapshotDrag,
         onPressed: _selectionBusy || _snapshotPreparing
             ? null
@@ -209,9 +199,21 @@ extension _StudySnapshotCapture on StudyCanvasState {
       if (!mounted) return;
       var state = _conversationKeys[_activeConversation]?.currentState;
       if (state == null) {
-        await _startConversation(bind: false, snapshot: snapshot);
+        final originals = (snapshot.selection['sources'] as List).whereType<Map>();
+        await _startConversation(
+          bind: false,
+          snapshot: snapshot,
+          allowImages: originals.any((a) =>
+              const {'pdf', 'pdfdoc', 'image'}.contains(a['kind']) &&
+              (a['region'] as List? ?? []).isEmpty),
+        );
       } else {
-        await state.attachSnapshot(snapshot);
+        if (state.data == null || state.busy || state.loading) {
+          _toast(l10n.studySelectionChanged);
+          return;
+        }
+        if (snapshot.query != null) await state.bind(snapshot.query!, []);
+        if (mounted) await state.attachSnapshot(snapshot);
       }
     } catch (e) {
       if (mounted) _toast('$e');

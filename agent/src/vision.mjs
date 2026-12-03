@@ -3,8 +3,9 @@
 // from the vision model chosen in settings (cached by image hash), the same
 // split as the course-notes vision-support skill: the vision model only
 // reads images and never takes part in the reasoning.
+import { replaceFile } from "./atomic-file.mjs";
 import { createHash } from "node:crypto";
-import { readFile, rename, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fetchBytes } from "./daemon.mjs";
 import { DATA_DIR } from "./models.mjs";
@@ -40,8 +41,7 @@ async function saveCache() {
 		keys.sort((a, b) => cache[a].at - cache[b].at);
 		for (const k of keys.slice(0, keys.length - CACHE_MAX)) delete cache[k];
 	}
-	await writeFile(`${CACHE}.tmp`, JSON.stringify(cache), { mode: 0o600 });
-	await rename(`${CACHE}.tmp`, CACHE);
+	await replaceFile(CACHE, JSON.stringify(cache));
 }
 
 async function describe(pipeline, vm, img, signal, prompt = PROMPT) {
@@ -73,12 +73,13 @@ async function describe(pipeline, vm, img, signal, prompt = PROMPT) {
 }
 
 /** Reuse the same image-hash cache as slide inspection for passage-level citations. */
-export async function readLessonSlide(pipeline, path, signal) {
+export async function readLessonSlide(pipeline, path, signal, withRevision = false) {
 	const current = await pipeline.currentModel();
 	const reader = current?.input?.includes("image") ? current : await pipeline.visionModel();
 	if (!reader) return null;
 	const image = await fetchBytes(path, { maxBytes: 6*1024*1024, signal });
-	return describe(pipeline, reader, image, signal);
+	const text = await describe(pipeline, reader, image, signal);
+	return withRevision ? {text, imageHash:createHash("sha256").update(image.bytes).digest("hex")} : text;
 }
 
 /** Images are already resolved to the run's approved sources; no URL or file access here. */

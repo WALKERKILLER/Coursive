@@ -441,6 +441,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get linkCannotOpen => '这个链接无法打开';
 
   @override
+  String get linkHeadingNotFound => '找不到链接指向的标题';
+
+  @override
   String get markdownImageUnavailable => '图片不可用';
 
   @override
@@ -516,7 +519,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get homeStatistics => '统计';
 
   @override
-  String get homeContinueWatching => '继续观看';
+  String get homeContinueLearning => '继续学习';
+
+  @override
+  String get homeCreateCanvas => '新建画布';
 
   @override
   String get homeDownloading => '正在下载';
@@ -1410,6 +1416,22 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get noteMine => '我的笔记';
+
+  @override
+  String noteSnapshotNumber(int idx) {
+    return '课堂快照 · 第 $idx 张';
+  }
+
+  @override
+  String notePDFPage(String file, int page) {
+    return '$file · 第 $page 页';
+  }
+
+  @override
+  String get lessonShowHint => '看提示';
+
+  @override
+  String get lessonNextTopic => '下一主题';
 
   @override
   String noteSlideRef(Object slideIdx, Object value) {
@@ -3913,7 +3935,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get webdavServer => '服务器地址';
 
   @override
-  String get webdavKeepPassword => '留空则沿用已保存的密码';
+  String get webdavKeepPassword => '地址和账号都相同时，留空沿用已保存的密码';
 
   @override
   String get webdavPasswordSealed => '用本机密钥加密保存';
@@ -6237,7 +6259,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get approvalAutoDetail => '直接执行，可以撤销';
 
   @override
-  String get approvalDeleteNote => '删除文件在两种模式下都会先问你';
+  String get approvalDeleteNote => '永久删除、覆盖原件和批量修改都会先问你';
 
   @override
   String get approvalSwitchHint => 'Shift+Tab 切换';
@@ -6411,6 +6433,27 @@ class AppLocalizationsZh extends AppLocalizations {
   String get studySaved => '已保存到本机';
 
   @override
+  String get studyDefaultLineColor => '默认线色';
+
+  @override
+  String get studyConnectionFit => '取景这条连线';
+
+  @override
+  String get studyConnectionNone => '无方向';
+
+  @override
+  String get studyConnectionForward => '单向';
+
+  @override
+  String get studyConnectionBoth => '双向';
+
+  @override
+  String get studyConnectionRemove => '移除关联';
+
+  @override
+  String get studyConnectionLabel => '关系说明';
+
+  @override
   String get studyPendingSave => '等待保存';
 
   @override
@@ -6435,7 +6478,21 @@ class AppLocalizationsZh extends AppLocalizations {
   String get studyImporting => '正在导入并处理素材…';
 
   @override
-  String get studyFileTooLarge => '文件超过 300 MiB，请拆分后导入';
+  String studyImportSizeLimit(int size) {
+    return '文件超过 $size MiB 的导入上限';
+  }
+
+  @override
+  String get studyTextSizeLimit => '正文超过 800 KB，请缩短后保存';
+
+  @override
+  String get studyRetryImport => '重新选择文件';
+
+  @override
+  String get studyRetrySameFile => '请选择与卡片同名的原文件';
+
+  @override
+  String get studyOriginalUnavailable => '无法打开这份资料';
 
   @override
   String get studyCardLimit => '画布卡片超过 2000 张';
@@ -6729,6 +6786,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get studyConversationEmpty => '围绕指定资料持续提问，回答和整理结果都保留在此对话中。';
 
   @override
+  String get studyOpenMaterial => '展开阅读或播放';
+
+  @override
+  String get studyCreateBlankCanvas => '新建空白画布';
+
+  @override
   String get studyOpenCanvas => '打开画布';
 
   @override
@@ -6875,6 +6938,10 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get studyConversationConflict =>
+      '画布有两个版本。请在顶部工具栏选择「保留本机」或「采用另一端」，再发送旁问。';
+
+  @override
   String get studyConversationUnsaved => '无法整理资料：画布还没保存，请稍后重试';
 
   @override
@@ -6885,6 +6952,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get studyCardExpand => '展开模块';
+
+  @override
+  String get studyCardFitContent => '适应内容高度';
+
+  @override
+  String get studyAddLectureCard => '添加当前课程视频';
 
   @override
   String get studyCardCollapse => '折叠模块';
@@ -6923,9 +6996,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get studyShelf => '课次素材';
-
-  @override
-  String get studyShelfFromVideo => '字幕 · 资料 · 练习';
 
   @override
   String get studyShelfHint => '拖到画布上，或点 ＋ 放到视野中央';
@@ -7432,10 +7502,46 @@ class AppLocalizationsZh extends AppLocalizations {
   String get studyCaptureCard => '截图成卡片';
 
   @override
-  String get studySelectionMore => '选区工具';
+  String get studyExportSelectedMarkdown => '导出选区为 Markdown';
+
+  @override
+  String get studyRecordStart => '开始录音';
+
+  @override
+  String get studyRecordStop => '结束并保存录音';
+
+  @override
+  String get studyRecordRecover => '保存本机录音';
+
+  @override
+  String get studyRecordMissing => '这台设备还没有这份录音';
+
+  @override
+  String get studyRecordPermission => '在系统设置中允许 Coursive 使用麦克风，即可录音';
+
+  @override
+  String get studyPasteWebLink => '粘贴链接';
+
+  @override
+  String get studyNoWebLink => '请先复制网页链接';
+
+  @override
+  String get studySelectionNote => '选区笔记';
+
+  @override
+  String get studyInkSource => '手写原处';
+
+  @override
+  String get studySelectionOrigin => '回到画布';
+
+  @override
+  String get studySelectionMore => '更多操作';
 
   @override
   String get studyDuplicateCard => '创建副本';
+
+  @override
+  String get studyTransformSelection => '调整大小或旋转';
 
   @override
   String get studySelectionColor => '选区改色';
@@ -7696,9 +7802,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String studyCoverageLead(String parts) {
     return '依据 $parts';
   }
-
-  @override
-  String get studyCoverageNone => '未引用资料原文，内容可能来自常识或推断';
 
   @override
   String studySuggestOpen(String locator) {
@@ -8037,6 +8140,9 @@ class AppLocalizationsZh extends AppLocalizations {
       '把本轮选中的材料做成一张可以自学的 Markdown 讲义。用一个简短的一级标题开头。先解释关键概念，再给一个分步例子，提示易错点。讲解告一段落时用独立二级标题「自测」接一道简答题，只写题干；之后可以继续下一个二级标题的讲解。每张卡最多两道题，资料不足可省略。课堂内容引用本轮实际读到的原文，补充例子注明是示例。不要给自测答案，也不要用代码围栏包住整张讲义。';
 
   @override
+  String get studyReaderAsides => '本文旁注';
+
+  @override
   String get studyHandoutAside => '旁问';
 
   @override
@@ -8203,7 +8309,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get documentMarkdown => '文字笔记';
 
   @override
-  String get documentCanvas => '无限画布';
+  String get documentCanvas => '画布';
 
   @override
   String get documentCanvasTitle => '画布名称';
@@ -8275,5 +8381,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get studyRestoreUpright => '恢复正向';
 
   @override
-  String get studyAngleSnapping => '角度吸附';
+  String get modelsReviewGuidance => '复习讲义写法';
+
+  @override
+  String get modelsReviewGuidanceHint => '例如：讲每种算法时，先带我做一个例子。';
 }

@@ -94,6 +94,11 @@ class AssistantController extends ChangeNotifier {
   String get agentState => '${app.agent['state'] ?? 'starting'}';
   String get agentError => '${app.agent['error'] ?? ''}';
 
+  List<Map<String, dynamic>> get providers => jsonList(models?['providers'])
+      .whereType<Map>()
+      .map((entry) => entry.cast<String, dynamic>())
+      .toList();
+
   Map<String, dynamic>? get selected => models?['selected'] as Map<String, dynamic>?;
   String get modelLabel {
     final s = selected;
@@ -225,10 +230,18 @@ class AssistantController extends ChangeNotifier {
   }
 
   /// Metadata of the selected model from the provider registry.
+  Map<String, dynamic>? get explicitModelChoice {
+    final prefs = models?['prefs'] as Map?;
+    final provider = prefs?['provider'];
+    final model = prefs?['model'];
+    if (provider is! String || provider.isEmpty || model is! String || model.isEmpty) return null;
+    return {'provider': provider, 'model': model};
+  }
+
   Map<String, dynamic>? get selectedModelInfo {
     final s = selected;
     if (s == null) return null;
-    for (final p in jsonList(models?['providers']).whereType<Map>()) {
+    for (final p in providers) {
       if (p['id'] != s['provider']) continue;
       for (final m in jsonList(p['models']).whereType<Map>()) {
         if (m['id'] == s['model']) return m.cast<String, dynamic>();
@@ -443,11 +456,18 @@ class AssistantController extends ChangeNotifier {
   Future<Map<String, dynamic>> _proposal(ChatBlock b, String action) async {
     final id = '${b.proposal?['id']}';
     final r = (await app.api.post('/agent/proposals/$id/$action') as Map).cast<String, dynamic>();
-    final p = {...?b.proposal, 'state': r['state']};
-    b.details = {...?b.details, 'proposal': p};
-    notifyListeners();
+    final p = {
+      ...?b.proposal,
+      'state': r['state'],
+      if (r['undoable'] is bool) 'undoable': r['undoable'],
+    };
     final result = (r['result'] as Map?)?.cast<String, dynamic>();
+    b.details = {...?b.details, 'proposal': p, 'result': ?result};
+    notifyListeners();
     if (result?['app'] is Map) _appOps.add({'op': 'prefs', 'set': result!['app'], 'silent': true});
+    if (result?['app_op'] is Map) {
+      _appOps.add((result!['app_op'] as Map).cast<String, dynamic>());
+    }
     return r;
   }
 
@@ -468,6 +488,9 @@ class AssistantController extends ChangeNotifier {
     b.details = {...?b.details, 'app': {...?b.appOp, 'undone': true}};
     final result = (r['result'] as Map?)?.cast<String, dynamic>();
     if (result?['app'] is Map) _appOps.add({'op': 'prefs', 'set': result!['app'], 'silent': true});
+    if (result?['app_op'] is Map) {
+      _appOps.add((result!['app_op'] as Map).cast<String, dynamic>());
+    }
     notifyListeners();
   }
 
@@ -598,7 +621,7 @@ class AssistantController extends ChangeNotifier {
       'session_id': ?sessionId,
       if (sessionId == null && view == 'bot') 'agent': 'bot',
       if (sessionId == null && view != 'bot') 'course_id': ?pendingCourse?.id,
-      if (selected case final choice?) 'model_choice': {'provider':choice['provider'],'model':choice['model']},
+      if (explicitModelChoice case final choice?) 'model_choice': {'provider':choice['provider'],'model':choice['model']},
       'message': msg,
       'context': _context(),
     }).listen(

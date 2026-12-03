@@ -37,7 +37,7 @@ func Open(path string) (*Store, error) {
 		return nil, err
 	}
 	st := &Store{DB: db}
-	if err := st.ensureSourceColumns(); err != nil {
+	if err := st.ensureColumns(); err != nil {
 		db.Close()
 		return nil, err
 	}
@@ -213,7 +213,11 @@ func (s *Store) UpsertLectures(ctx context.Context, ls []Lecture) error {
 }
 
 func (s *Store) SetLectureMedia(ctx context.Context, id string, durationS int64, thumb string) error {
-	_, err := s.DB.ExecContext(ctx, `UPDATE lectures SET duration_s=CASE WHEN ?>0 THEN ? ELSE duration_s END,
+	return setLectureMedia(ctx, s.DB, id, durationS, thumb)
+}
+
+func setLectureMedia(ctx context.Context, q querier, id string, durationS int64, thumb string) error {
+	_, err := q.ExecContext(ctx, `UPDATE lectures SET duration_s=CASE WHEN ?>0 THEN ? ELSE duration_s END,
  thumb=CASE WHEN ?<>'' THEN ? ELSE thumb END WHERE id=?`, durationS, durationS, thumb, thumb, id)
 	return err
 }
@@ -293,17 +297,25 @@ type Asset struct {
 }
 
 func (s *Store) PutAsset(ctx context.Context, a Asset) error {
+	return putAsset(ctx, s.DB, a)
+}
+
+func putAsset(ctx context.Context, q querier, a Asset) error {
 	if len(a.Meta) == 0 {
 		a.Meta = json.RawMessage("{}")
 	}
-	_, err := s.DB.ExecContext(ctx, `INSERT INTO assets(lecture_id,kind,path,bytes,created_at,meta_json) VALUES(?,?,?,?,?,?)
+	_, err := q.ExecContext(ctx, `INSERT INTO assets(lecture_id,kind,path,bytes,created_at,meta_json) VALUES(?,?,?,?,?,?)
  ON CONFLICT(lecture_id,kind,path) DO UPDATE SET bytes=excluded.bytes,meta_json=excluded.meta_json`,
 		a.LectureID, a.Kind, a.Path, a.Bytes, now(), string(a.Meta))
 	return err
 }
 
 func (s *Store) DeleteAssets(ctx context.Context, lectureID, kind string) error {
-	_, err := s.DB.ExecContext(ctx, `DELETE FROM assets WHERE lecture_id=? AND kind=?`, lectureID, kind)
+	return deleteAssets(ctx, s.DB, lectureID, kind)
+}
+
+func deleteAssets(ctx context.Context, q querier, lectureID, kind string) error {
+	_, err := q.ExecContext(ctx, `DELETE FROM assets WHERE lecture_id=? AND kind=?`, lectureID, kind)
 	return err
 }
 
@@ -315,12 +327,10 @@ func (s *Store) Assets(ctx context.Context, lectureID string) ([]Asset, error) {
 	defer rows.Close()
 	out := []Asset{}
 	for rows.Next() {
-		var a Asset
-		var meta string
-		if err := rows.Scan(&a.LectureID, &a.Kind, &a.Path, &a.Bytes, &a.CreatedAt, &meta); err != nil {
+		a, err := scanAsset(rows)
+		if err != nil {
 			return nil, err
 		}
-		a.Meta = json.RawMessage(meta)
 		out = append(out, a)
 	}
 	return out, rows.Err()
@@ -361,12 +371,6 @@ func (s *Store) LocalItems(ctx context.Context) ([]LocalItem, error) {
 	return out, rows.Err()
 }
 
-// ClearSlidePaths forgets local slide files but keeps remote URLs for streaming.
-func (s *Store) ClearSlidePaths(ctx context.Context, lectureID string) error {
-	_, err := s.DB.ExecContext(ctx, `UPDATE slides SET path='' WHERE lecture_id=?`, lectureID)
-	return err
-}
-
 type Slide struct {
 	Idx       int    `json:"idx"`
 	TSec      int64  `json:"t_sec"`
@@ -381,20 +385,44 @@ func (s *Store) ReplaceSlides(ctx context.Context, lectureID string, slides []Sl
 		return err
 	}
 	defer tx.Rollback()
-	if _, err := tx.ExecContext(ctx, `DELETE FROM slides WHERE lecture_id=?`, lectureID); err != nil {
+	if err := replaceSlides(ctx, tx, lectureID, slides); err != nil {
 		return err
-	}
-	for _, sl := range slides {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO slides(lecture_id,idx,t_sec,is_key,remote_url,path) VALUES(?,?,?,?,?,?)`,
-			lectureID, sl.Idx, sl.TSec, sl.IsKey, sl.RemoteURL, sl.Path); err != nil {
-			return err
-		}
 	}
 	return tx.Commit()
 }
 
+// SeedRemoteSlides leaves an installed local listing intact if the network
+// response arrives after its publication.
+func (s *Store) SeedRemoteSlides(ctx context.Context, lectureID string, slides []Slide) error {
+	data, err := json.Marshal(slides)
+	if err != nil {
+		return err
+	}
+	_, err = s.DB.ExecContext(ctx, `INSERT INTO slides(lecture_id,idx,t_sec,is_key,remote_url,path)
+SELECT ?, json_extract(value,'$.idx'), json_extract(value,'$.t_sec'), json_extract(value,'$.is_key'), json_extract(value,'$.remote_url'), ''
+FROM json_each(?) WHERE NOT EXISTS (SELECT 1 FROM slides WHERE lecture_id=?)`, lectureID, string(data), lectureID)
+	return err
+}
+
+func replaceSlides(ctx context.Context, q querier, lectureID string, slides []Slide) error {
+	if _, err := q.ExecContext(ctx, `DELETE FROM slides WHERE lecture_id=?`, lectureID); err != nil {
+		return err
+	}
+	for _, sl := range slides {
+		if _, err := q.ExecContext(ctx, `INSERT INTO slides(lecture_id,idx,t_sec,is_key,remote_url,path) VALUES(?,?,?,?,?,?)`,
+			lectureID, sl.Idx, sl.TSec, sl.IsKey, sl.RemoteURL, sl.Path); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (s *Store) Slides(ctx context.Context, lectureID string) ([]Slide, error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT idx,t_sec,is_key,remote_url,path FROM slides WHERE lecture_id=? ORDER BY idx`, lectureID)
+	return readSlides(ctx, s.DB, lectureID)
+}
+
+func readSlides(ctx context.Context, q querier, lectureID string) ([]Slide, error) {
+	rows, err := q.QueryContext(ctx, `SELECT idx,t_sec,is_key,remote_url,path FROM slides WHERE lecture_id=? ORDER BY idx`, lectureID)
 	if err != nil {
 		return nil, err
 	}
@@ -418,11 +446,35 @@ type Segment struct {
 }
 
 func (s *Store) ReplaceSegments(ctx context.Context, lectureID string, segs []Segment) error {
-	tx, err := s.DB.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
+	return s.mirrored(ctx, "", func(tx *sql.Tx) error { return replaceSegments(ctx, tx, lectureID, segs) }, nil)
+}
+
+// IndexTranscript adopts a complete SRT and its declared metadata without
+// changing other legacy transcript assets in the lecture.
+func (s *Store) IndexTranscript(ctx context.Context, asset Asset, segs []Segment) error {
+	return s.mirrored(ctx, "", func(tx *sql.Tx) error {
+		if err := putAsset(ctx, tx, asset); err != nil {
+			return err
+		}
+		return replaceSegments(ctx, tx, asset.LectureID, segs)
+	}, nil)
+}
+
+// ReplaceTranscript commits the searchable segments and their asset together.
+// A nil asset removes the transcript.
+func (s *Store) ReplaceTranscript(ctx context.Context, token, lectureID string, segs []Segment, asset *Asset, publish func() error) error {
+	return s.mirrorFiles(ctx, token, func(tx *sql.Tx) error {
+		if err := replaceSegments(ctx, tx, lectureID, segs); err != nil {
+			return err
+		}
+		if err := deleteAssets(ctx, tx, lectureID, "transcript"); err != nil || asset == nil {
+			return err
+		}
+		return putAsset(ctx, tx, *asset)
+	}, publish)
+}
+
+func replaceSegments(ctx context.Context, tx *sql.Tx, lectureID string, segs []Segment) error {
 	if _, err := tx.ExecContext(ctx, `DELETE FROM segments WHERE lecture_id=?`, lectureID); err != nil {
 		return err
 	}
@@ -435,7 +487,7 @@ func (s *Store) ReplaceSegments(ctx context.Context, lectureID string, segs []Se
 			return err
 		}
 	}
-	return tx.Commit()
+	return nil
 }
 
 func (s *Store) Segments(ctx context.Context, lectureID string, fromMs, toMs int64) ([]Segment, error) {
@@ -556,6 +608,7 @@ func (s *Store) Search(ctx context.Context, q, courseID string, limit int) ([]Hi
 type Note struct {
 	CreateOnly bool    `json:"create_only,omitempty"`
 	BaseBody   *string `json:"base_body,omitempty"`
+	BaseTitle  *string `json:"base_title,omitempty"`
 	ID         string  `json:"id"`
 	CourseID   string  `json:"course_id"`
 	LectureID  string  `json:"lecture_id"`
@@ -569,13 +622,23 @@ type Note struct {
 }
 
 func (s *Store) PutNote(ctx context.Context, n Note) error {
+	return putNote(ctx, s.DB, n)
+}
+
+func (s *Store) PutNoteMirrored(ctx context.Context, token string, n Note, write func() error) error {
+	return s.mirrorFiles(ctx, token, func(tx *sql.Tx) error { return putNote(ctx, tx, n) }, write)
+}
+
+func putNote(ctx context.Context, q querier, n Note) error {
 	if n.Source == "" {
 		n.Source = "user"
 	}
 	t := now()
-	_, err := s.DB.ExecContext(ctx, `INSERT INTO notes(id,course_id,lecture_id,title,body,source,pinned,path,created_at,updated_at)
+	_, err := q.ExecContext(ctx, `INSERT INTO notes(id,course_id,lecture_id,title,body,source,pinned,path,created_at,updated_at)
  VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET course_id=excluded.course_id,lecture_id=excluded.lecture_id,title=excluded.title,
- body=excluded.body,pinned=excluded.pinned,path=excluded.path,updated_at=excluded.updated_at`,
+ body=excluded.body,pinned=excluded.pinned,path=excluded.path,updated_at=excluded.updated_at
+ WHERE (notes.course_id,notes.lecture_id,notes.title,notes.body,notes.pinned,notes.path)
+    IS NOT (excluded.course_id,excluded.lecture_id,excluded.title,excluded.body,excluded.pinned,excluded.path)`,
 		n.ID, n.CourseID, n.LectureID, n.Title, n.Body, n.Source, n.Pinned, n.Path, t, t)
 	return err
 }
@@ -606,7 +669,15 @@ func (s *Store) Note(ctx context.Context, id string) (Note, error) {
 }
 
 func (s *Store) DeleteNote(ctx context.Context, id string) error {
-	_, err := s.DB.ExecContext(ctx, `DELETE FROM notes WHERE id=?`, id)
+	return deleteNote(ctx, s.DB, id)
+}
+
+func (s *Store) DeleteNoteMirrored(ctx context.Context, token, id string, remove func() error) error {
+	return s.mirrorFiles(ctx, token, func(tx *sql.Tx) error { return deleteNote(ctx, tx, id) }, remove)
+}
+
+func deleteNote(ctx context.Context, q querier, id string) error {
+	_, err := q.ExecContext(ctx, `DELETE FROM notes WHERE id=?`, id)
 	return err
 }
 
@@ -625,6 +696,8 @@ type Job struct {
 	Error      string  `json:"error"`
 	CreatedAt  int64   `json:"created_at"`
 	UpdatedAt  int64   `json:"updated_at"`
+	// An explicit parse can refresh historical results without source digests.
+	VerifyLegacyParse bool `json:"-"`
 	// Live-only fields, filled by the scheduler.
 	Speed int64  `json:"speed"`
 	Conns int    `json:"conns"`
@@ -638,15 +711,26 @@ func (s *Store) PutJob(ctx context.Context, j Job) error {
 	if j.CreatedAt == 0 {
 		j.CreatedAt = t
 	}
-	_, err := s.DB.ExecContext(ctx, `INSERT INTO jobs(id,course_id,lecture_id,kind,title,state,done_bytes,total_bytes,progress,error,created_at,updated_at)
- VALUES(?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET state=excluded.state,done_bytes=excluded.done_bytes,
- total_bytes=excluded.total_bytes,progress=excluded.progress,error=excluded.error,title=excluded.title,updated_at=excluded.updated_at`,
-		j.ID, j.CourseID, j.LectureID, j.Kind, j.Title, j.State, j.DoneBytes, j.TotalBytes, j.Progress, j.Error, j.CreatedAt, t)
+	_, err := s.DB.ExecContext(ctx, `INSERT INTO jobs(`+jobColumns+`)
+ VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET state=excluded.state,done_bytes=excluded.done_bytes,
+ total_bytes=excluded.total_bytes,progress=excluded.progress,error=excluded.error,title=excluded.title,
+ updated_at=excluded.updated_at,verify_legacy_parse=excluded.verify_legacy_parse`,
+		j.ID, j.CourseID, j.LectureID, j.Kind, j.Title, j.State, j.DoneBytes, j.TotalBytes, j.Progress,
+		j.Error, j.CreatedAt, t, j.VerifyLegacyParse)
 	return err
 }
 
+const jobColumns = "id,course_id,lecture_id,kind,title,state,done_bytes,total_bytes,progress,error,created_at,updated_at,verify_legacy_parse"
+
+func scanJob(row interface{ Scan(...any) error }) (Job, error) {
+	var j Job
+	err := row.Scan(&j.ID, &j.CourseID, &j.LectureID, &j.Kind, &j.Title, &j.State, &j.DoneBytes, &j.TotalBytes,
+		&j.Progress, &j.Error, &j.CreatedAt, &j.UpdatedAt, &j.VerifyLegacyParse)
+	return j, err
+}
+
 func (s *Store) Jobs(ctx context.Context, states ...string) ([]Job, error) {
-	q := `SELECT id,course_id,lecture_id,kind,title,state,done_bytes,total_bytes,progress,error,created_at,updated_at FROM jobs`
+	q := "SELECT " + jobColumns + " FROM jobs"
 	var args []any
 	if len(states) > 0 {
 		q += ` WHERE state IN (?` + strings.Repeat(",?", len(states)-1) + `)`
@@ -662,8 +746,8 @@ func (s *Store) Jobs(ctx context.Context, states ...string) ([]Job, error) {
 	defer rows.Close()
 	out := []Job{}
 	for rows.Next() {
-		var j Job
-		if err := rows.Scan(&j.ID, &j.CourseID, &j.LectureID, &j.Kind, &j.Title, &j.State, &j.DoneBytes, &j.TotalBytes, &j.Progress, &j.Error, &j.CreatedAt, &j.UpdatedAt); err != nil {
+		j, err := scanJob(rows)
+		if err != nil {
 			return nil, err
 		}
 		out = append(out, j)
@@ -672,10 +756,7 @@ func (s *Store) Jobs(ctx context.Context, states ...string) ([]Job, error) {
 }
 
 func (s *Store) Job(ctx context.Context, id string) (Job, error) {
-	var j Job
-	err := s.DB.QueryRowContext(ctx, `SELECT id,course_id,lecture_id,kind,title,state,done_bytes,total_bytes,progress,error,created_at,updated_at FROM jobs WHERE id=?`, id).
-		Scan(&j.ID, &j.CourseID, &j.LectureID, &j.Kind, &j.Title, &j.State, &j.DoneBytes, &j.TotalBytes, &j.Progress, &j.Error, &j.CreatedAt, &j.UpdatedAt)
-	return j, err
+	return scanJob(s.DB.QueryRowContext(ctx, "SELECT "+jobColumns+" FROM jobs WHERE id=?", id))
 }
 
 func (s *Store) DeleteJob(ctx context.Context, id string) error {

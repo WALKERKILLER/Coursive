@@ -18,6 +18,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf16"
+
+	"github.com/walkerkiller/coursive/daemon/internal/filecommit"
 )
 
 type StudyTextBox struct {
@@ -187,6 +189,12 @@ func (l *Library) NotebookPDFPage(ctx context.Context, id, source string, page i
 	return l.canvasPDFPage(ctx, id, source, page, true)
 }
 
+// PDF page images are rebuilt locally from the original. The hidden directory
+// is outside the folder-sync and backup inventory.
+func studyPDFCacheDir(canvasDir, source string) string {
+	return canvasDir + "/.study-cache/" + studyHash(source)
+}
+
 func (l *Library) canvasPDFPage(ctx context.Context, id, source string, page int, notebook bool) (StudyPDFPage, error) {
 	var out StudyPDFPage
 	if page < 1 || page > 5000 || path.Base(source) != "source.pdf" {
@@ -214,7 +222,10 @@ func (l *Library) canvasPDFPage(ctx context.Context, id, source string, page int
 		return out, e
 	}
 	defer f.Close()
-	dir := path.Dir(source)
+	dir := studyPDFCacheDir(canvasDir, source)
+	if e := checkedStudyDir(root, dir, true); e != nil {
+		return out, e
+	}
 	cached := dir + "/page-" + strconv.Itoa(page) + ".json"
 	if b, e := root.ReadFile(cached); e == nil && len(b) < 2<<20 {
 		if json.Unmarshal(b, &out) == nil && out.File == dir+"/page-"+strconv.Itoa(page)+".png" {
@@ -242,14 +253,14 @@ func (l *Library) canvasPDFPage(ctx context.Context, id, source string, page int
 	out.File = dir + "/" + out.File
 	l.studyMu.Lock()
 	defer l.studyMu.Unlock()
-	if e = writeStudyBytes(root, out.File, image); e != nil {
+	if e = filecommit.PrivateBytes(root, out.File, image); e != nil {
 		return out, e
 	}
 	b, e := json.Marshal(out)
 	if e != nil {
 		return out, e
 	}
-	e = writeStudyBytes(root, cached, b)
+	e = filecommit.PrivateBytes(root, cached, b)
 	// Keep the current saved page and at most 32 recent page images in this document's cache.
 	entries, _ := fs.ReadDir(root.FS(), dir)
 	type cachedPage struct {
@@ -258,7 +269,7 @@ func (l *Library) canvasPDFPage(ctx context.Context, id, source string, page int
 	}
 	var candidates []cachedPage
 	pinned := map[string]bool{out.File: true}
-	if doc, err := readStudy(root, canvasDir+"/study-canvas.json"); err == nil {
+	if doc, err := readStudy(root, canvasDir); err == nil {
 		for _, o := range doc.Objects {
 			pinned[o.Path] = true
 		}

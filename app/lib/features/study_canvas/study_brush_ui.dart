@@ -103,6 +103,7 @@ extension _StudyBrushUI on StudyCanvasState {
             : 'partial';
         final pen = _presets[_presetIndex];
         _brush = pen.brush;
+        if (_ink) _tool = _brushTool;
         _color = pen.color;
         _penWidth = pen.width;
       });
@@ -160,14 +161,17 @@ extension _StudyBrushUI on StudyCanvasState {
       _color = p.color;
       _penWidth = p.width;
       _brush = p.brush;
-      _tool = p.brush.family == 'highlighter'
-          ? StudyTool.highlighter
-          : StudyTool.pen;
+      _tool = _brushTool;
     });
     unawaited(_saveBrushSettings());
   }
 
   void _chooseTool(StudyTool tool) {
+    if (_editingConnectionId != null) _dismissConnection();
+    if (_connectionPress != null && tool != _tool) {
+      _connectionPress = null;
+      _clearCardLink();
+    }
     if (_tool == tool &&
         (tool == StudyTool.pen ||
             tool == StudyTool.highlighter ||
@@ -180,6 +184,16 @@ extension _StudyBrushUI on StudyCanvasState {
       return;
     }
     _eraserCursor = null;
+    if (_selectionReady && tool == StudyTool.select) {
+      // Keep the entity IDs for the grips. The crop belonged to the lasso.
+      _regionSelection = null;
+      _selectionPolygon = [];
+      _detail.objectId = null;
+      _detail.region = null;
+      _selectionBounds = _boundsOfSelection();
+      _quickAsk = false;
+      _quickSnapshot = null;
+    }
     _selectionReady = false;
     _cursor.value++;
     if (tool == StudyTool.pen || tool == StudyTool.highlighter) {

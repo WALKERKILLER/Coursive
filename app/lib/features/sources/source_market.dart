@@ -5,7 +5,7 @@ import '../../core/api.dart';
 import '../../core/app_state.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/tokens.dart';
-import '../plugins/plugins_page.dart' show PluginGlyph;
+import '../../widgets/plugin_glyph.dart';
 import 'sources_page.dart';
 
 /// 插件 → 发现 → 来源插件: the source plugins in the plugin index, each with

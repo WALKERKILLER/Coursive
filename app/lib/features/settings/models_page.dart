@@ -12,10 +12,6 @@ import 'model_meta.dart';
 import 'provider_presets.dart';
 import 'provider_setup_page.dart';
 import '../../l10n/l10n.dart';
-import '../../shell.dart';
-
-List<Map<String, dynamic>> providersOf(Map<String, dynamic>? models) =>
-    jsonList(models?['providers']).whereType<Map>().map((e) => e.cast<String, dynamic>()).toList();
 
 /// Overview of the Pi SDK model pipeline: the default model, providers the
 /// user has set up, and the entry to the guided "add provider" flow.
@@ -83,7 +79,7 @@ class _ModelsPageState extends State<ModelsPage> {
     final tt = Theme.of(context).textTheme;
     final cs = Theme.of(context).colorScheme;
     final m = a.models;
-    final mine = providersOf(m).where((p) => p['configured'] == true || p['custom'] == true).toList();
+    final mine = a.providers.where((p) => p['configured'] == true || p['custom'] == true).toList();
 
     return Scaffold(
       appBar: AppBar(
@@ -123,7 +119,7 @@ class _ModelsPageState extends State<ModelsPage> {
           ),
         ],
       ),
-      floatingActionButton: m == null ? null : PageFab(child: FloatingActionButton.extended(onPressed: _add, icon: const Icon(Icons.add_rounded), label: Text(l10n.modelsAddProvider))),
+      floatingActionButton: m == null ? null : FloatingActionButton.extended(onPressed: _add, icon: const Icon(Icons.add_rounded), label: Text(l10n.modelsAddProvider)),
       body: !a.ready
           ? EmptyState(icon: Icons.smart_toy_outlined, title: l10n.modelsAssistantNotStarted, body: l10n.modelsAssistantNotStartedBody)
           : m == null
@@ -218,8 +214,13 @@ class _CurrentCard extends StatefulWidget {
 class _CurrentCardState extends State<_CurrentCard> {
   late final _persona = TextEditingController(text: '${(widget.a.models?['prefs'] as Map?)?['persona'] ?? ''}');
 
+  late final _reviewGuidance = TextEditingController(
+    text: '${(widget.a.models?['prefs'] as Map?)?['reviewGuidance'] ?? ''}',
+  );
+
   @override
   void dispose() {
+    _reviewGuidance.dispose();
     _persona.dispose();
     super.dispose();
   }
@@ -232,7 +233,7 @@ class _CurrentCardState extends State<_CurrentCard> {
     final sel = a.selected!;
     final info = a.selectedModelInfo ?? const {};
     final prefs = (a.models?['prefs'] as Map?) ?? const {};
-    final providerName = providersOf(a.models).firstWhere((p) => p['id'] == sel['provider'], orElse: () => {'name': sel['provider']})['name'];
+    final providerName = a.providers.firstWhere((p) => p['id'] == sel['provider'], orElse: () => {'name': sel['provider']})['name'];
     // A Material, not a Container, so the switch row's ink shows on it.
     return Material(
       color: cs.primaryContainer,
@@ -272,6 +273,30 @@ class _CurrentCardState extends State<_CurrentCard> {
                 onPressed: () async {
                   await a.setPrefs({'persona': _persona.text.trim()});
                   if (context.mounted) showSnack(context, l10n.modelsPersonaSaved);
+                },
+              ),
+            ),
+          ),
+          const SizedBox(height: Space.md),
+          TextField(
+            controller: _reviewGuidance,
+            minLines: 1,
+            maxLines: 4,
+            maxLength: 3000,
+            decoration: InputDecoration(
+              labelText: l10n.modelsReviewGuidance,
+              hintText: l10n.modelsReviewGuidanceHint,
+              fillColor: cs.surface.withValues(alpha: 0.7),
+              suffixIcon: IconButton(
+                tooltip: l10n.commonSave,
+                icon: const Icon(Icons.check_rounded),
+                onPressed: () async {
+                  try {
+                    await a.setPrefs({'reviewGuidance': _reviewGuidance.text.trim()});
+                    if (context.mounted) showSnack(context, l10n.commonSaved);
+                  } catch (_) {
+                    if (context.mounted) showSnack(context, l10n.modelPrefsSaveFailed);
+                  }
                 },
               ),
             ),
@@ -380,9 +405,7 @@ class _ModelPickerState extends State<_ModelPicker> {
     final cs = Theme.of(context).colorScheme;
     final q = _q.text.trim().toLowerCase();
     final groups = <(Map<String, dynamic>, List<Map<String, dynamic>>)>[];
-    for (final p in providersOf(
-      a.models,
-    ).where((p) => p['configured'] == true)) {
+    for (final p in a.providers.where((p) => p['configured'] == true)) {
       final ms = jsonList(p['models'])
           .whereType<Map>()
           .map((e) => e.cast<String, dynamic>())

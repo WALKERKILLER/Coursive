@@ -5,8 +5,10 @@
 // Derived: profile files injected in full and the rest as an index, split
 // read/write/str_replace/append tools, hash-checked writes, a sensitive
 // number guard (design only; no code taken).
+import { createSerialQueue } from "./serial-queue.mjs";
+import { replaceFile } from "./atomic-file.mjs";
 import { createHash } from "node:crypto";
-import { chmod, mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { chmod, mkdir, readdir, readFile, rm, stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { Type } from "typebox";
 
@@ -90,13 +92,7 @@ export function frontMatter(content) {
 export class MemoryStore {
 	constructor(dir) {
 		this.dir = dir;
-		this.tail = Promise.resolve();
-	}
-
-	serial(fn) {
-		const p = this.tail.then(fn);
-		this.tail = p.catch(() => {});
-		return p;
+		this.serial = createSerialQueue();
 	}
 
 	async init() {
@@ -159,8 +155,7 @@ export class MemoryStore {
 
 	async markCorrection(path) {
 		const target = join(this.dir,path+".edited");
-		await writeFile(target+".tmp", String(Date.now()), {mode:0o600});
-		await rename(target+".tmp",target);
+		await replaceFile(target, String(Date.now()));
 	}
 
 	async save(path, content, old, evidenceSince, correction=false) {
@@ -179,9 +174,7 @@ export class MemoryStore {
 		const abs = join(this.dir, path);
 		await mkdir(dirname(abs), { recursive: true, mode: 0o700 });
 		if (correction && old !== null && evidenceSince === undefined && content !== old) await this.markCorrection(path);
-		const tmp = `${abs}.tmp`;
-		await writeFile(tmp, content, { mode: 0o600 });
-		await rename(tmp, abs);
+		await replaceFile(abs, content);
 		return { path, hash: hashOf(content), action: old === null ? "created" : "updated" };
 	}
 
@@ -219,10 +212,12 @@ export class MemoryStore {
 		});
 	}
 
-	remove(path) {
+	remove(path, baseHash) {
 		checkPath(path);
 		return this.serial(async () => {
-			if ((await this.current(path)) === null) throw bad(`没有记忆文件 ${path}`, 404);
+			const old = await this.current(path);
+			if (old === null) throw bad(`没有记忆文件 ${path}`, 404);
+			if (baseHash !== undefined && baseHash !== hashOf(old)) throw this.conflict(path, old);
 			await this.markCorrection(path);
 			await rm(join(this.dir, path));
 			return { path, action: "deleted" };
@@ -296,7 +291,7 @@ const text = (t, details = {}) => ({ content: [{ type: "text", text: t }], detai
  * Memory tools over store. onChange receives each change ({path, action});
  * without allowDelete there is no memory_delete (consolidation).
  */
-export function memoryTools(store, { allowDelete = true, onChange = () => {}, evidenceSince } = {}) {
+export function memoryTools(store, { allowDelete = true, onChange = () => {}, evidenceSince, onDelete } = {}) {
 	const changed = (r) => {
 		onChange(r);
 		return text(`已${{ created: "新建", updated: "更新", appended: "追加到", deleted: "删除" }[r.action]} ${r.path}${r.hash ? `（版本 ${r.hash}）` : ""}`, { memory: r });
@@ -352,7 +347,7 @@ export function memoryTools(store, { allowDelete = true, onChange = () => {}, ev
 			label: "删除记忆",
 			description: "Delete a memory file. Only when the user asks to forget it.",
 			parameters: Type.Object({ path: pathParam }),
-			execute: async (_id, { path }) => changed(await store.remove(path)),
+			execute: async (_id, { path }) => onDelete ? onDelete(path) : changed(await store.remove(path)),
 		});
 	}
 	return tools;

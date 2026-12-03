@@ -4,10 +4,9 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'study_canvas_ui_test.dart' as fixture;
-import 'study_quick_question_test.dart' show SelectionApi, document;
-import 'study_selection_tools_test.dart' show settleAsync;
-import 'study_handwriting_test.dart' show stroke;
+import 'support/study_canvas.dart' as fixture;
+import 'support/study_selection.dart' show SelectionApi, document, settleAsync;
+import 'support/study_ink.dart' show stroke;
 
 Future<void> drag(
   WidgetTester t,
@@ -35,56 +34,34 @@ void main() {
     PointerDeviceKind.stylus,
   ]) {
     testWidgets(
-      '$kind adjusts all four edges without moving or scaling content',
+      '$kind resizes a partially selected card using its snapped corner',
       (t) async {
         final api = SelectionApi(
-          (document()..strokes = [stroke('ink')]).json(),
+          (document()..strokes = [stroke('ink', y: 470)]).json(),
         );
         final key = await fixture.open(t, api);
         final ink = jsonEncode(key.currentState!.document!.json()['strokes']);
-        final original = jsonEncode(
-          key.currentState!.document!.json()['cards'],
-        );
+        final before = key.currentState!.document!.cards.first.rect;
         await t.tap(find.byKey(const ValueKey('study-tool-region')));
         await t.pumpAndSettle();
         await t.tap(find.byTooltip('矩形框选'));
         await t.pumpAndSettle();
-        await drag(t, const Offset(180, 200), const Offset(400, 440));
+        await drag(t, const Offset(215, 250), const Offset(360, 390));
         await t.pump(
           const Duration(seconds: 1),
         ); // Palm rejection after pen lift.
-        await drag(
-          t,
-          const Offset(180, 300),
-          const Offset(160, 330),
-          kind: kind,
-        );
-        await drag(
-          t,
-          const Offset(280, 200),
-          const Offset(300, 180),
-          kind: kind,
-        );
-        await drag(
-          t,
-          const Offset(400, 300),
-          const Offset(420, 320),
-          kind: kind,
-        );
-        await drag(
-          t,
-          const Offset(280, 440),
-          const Offset(310, 460),
-          kind: kind,
-        );
-        expect(
-          jsonEncode(key.currentState!.document!.json()['cards']),
-          original,
-        );
+        final corner = find.byKey(const ValueKey('study-resize-handle-2'));
+        final g = await t.startGesture(t.getCenter(corner), kind: kind);
+        await g.moveBy(const Offset(48, 40));
+        await g.up();
+        await t.pumpAndSettle();
+        final card = key.currentState!.document!.cards.first;
+        expect(card.rect.topLeft, before.topLeft);
+        expect(card.rect.width, greaterThan(before.width));
         expect(jsonEncode(key.currentState!.document!.json()['strokes']), ink);
         await t.tap(find.byKey(const ValueKey('study-snapshot-attach')));
         await settleAsync(t);
-        expect(api.metadata.single['bounds'], [160.0, 180.0, 260.0, 280.0]);
+        expect(api.metadata.single['bounds'], [card.rect.left, card.rect.top, card.rect.width, card.rect.height]);
         await t.pumpWidget(const SizedBox());
         await t.pumpAndSettle();
       },
@@ -122,7 +99,7 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.byTooltip('矩形框选'));
       await t.pumpAndSettle();
-      const selection = Rect.fromLTRB(180, 100, 700, 440);
+      const selection = Rect.fromLTRB(230, 100, 550, 360);
       await drag(t, selection.topLeft, selection.bottomRight);
       final button = find.byKey(const ValueKey('study-snapshot-attach'));
       final material = find.byKey(const ValueKey('study-selection-bar'));
@@ -131,12 +108,12 @@ void main() {
       await drag(
         t,
         selection.centerRight,
-        const Offset(740, 260),
+        const Offset(590, 230),
         cancel: true,
       );
       await t.tap(button);
       await settleAsync(t);
-      expect(api.metadata.single['bounds'], [180.0, 100.0, 520.0, 340.0]);
+      expect(api.metadata.single['bounds'], [230.0, 100.0, 320.0, 260.0]);
       await t.pumpWidget(const SizedBox());
       await t.pumpAndSettle();
     },

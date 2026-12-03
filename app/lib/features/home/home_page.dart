@@ -10,7 +10,7 @@ import '../../core/format.dart';
 import '../../core/hitokoto.dart';
 import '../../core/models.dart';
 import '../../core/profile.dart';
-import '../../shell.dart';
+import '../../core/shell_navigation.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/course_visuals.dart';
 import '../../widgets/horizontal_scroller.dart';
@@ -21,13 +21,13 @@ import '../activity/activity_page.dart';
 import '../courses/course_card.dart';
 import '../courses/course_page.dart';
 import '../notifications/notification_center.dart';
+import '../library/notebooks.dart';
 import '../player/player_page.dart';
 import 'first_course.dart';
-import '../settings/settings_page.dart';
+import '../settings/settings_focus.dart';
 import '../profile/profile_dialog.dart';
 import '../schedule/schedule_page.dart';
 import '../schedule/schedule_store.dart';
-import '../schedule/schedule_widgets.dart';
 import '../../l10n/l10n.dart';
 
 class HomePage extends StatefulWidget {
@@ -37,7 +37,8 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
-  List<Lecture> _recent = [];
+  List<_RecentCanvas> _recent = [];
+  int _request = 0;
   StreamSubscription? _sub;
 
   @override
@@ -45,7 +46,8 @@ class _HomePageState extends State<HomePage> {
     super.initState();
     _load();
     _sub = context.read<AppState>().events.listen((e) {
-      if (e['type'] == 'lecture_changed' || e['type'] == 'notes_changed')
+      if (e['type'] == 'lecture_changed' || e['type'] == 'canvas_opened' ||
+          e['type'] == 'notes_changed' || e['type'] == 'sync_done')
         _load();
     });
   }
@@ -58,15 +60,26 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> _load() async {
     final api = context.read<AppState>().api;
+    final request = ++_request;
     try {
-      final r = jsonList(await api.get('/api/recent'));
-      if (!mounted) return;
-      setState(() {
-        _recent = r
-            .map((e) => Lecture((e as Map).cast<String, dynamic>()))
-            .toList();
-      });
+      final entries = jsonList(await api.get('/api/recent/canvases'))
+          .map((e) => _RecentCanvas.fromJson((e as Map).cast<String, dynamic>()))
+          .toList();
+      if (mounted && request == _request) setState(() => _recent = entries);
     } catch (_) {}
+  }
+
+  Future<void> _openRecent(_RecentCanvas entry) async {
+    if (entry.lecture == null) {
+      await openNotebook(context, entry.id, entry.title);
+    } else {
+      await Navigator.of(context, rootNavigator: true).push(
+        MaterialPageRoute(
+          builder: (_) => PlayerPage(lectureId: entry.id, startInCanvas: true),
+        ),
+      );
+    }
+    if (mounted) await _load();
   }
 
   String _greeting() {
@@ -129,7 +142,7 @@ class _HomePageState extends State<HomePage> {
                   alignment: Alignment.centerLeft,
                   child: TextButton.icon(
                     onPressed: () {
-                      SettingsNav.open('diagnostics');
+                      context.read<SettingsFocus>().value = 'diagnostics';
                       ShellScope.of(context).goTo(Tabs.settings);
                     },
                     icon: const Icon(Icons.checklist_rounded),
@@ -191,8 +204,17 @@ class _HomePageState extends State<HomePage> {
               ),
             ),
           ),
+          _header(
+            context,
+            l10n.homeContinueLearning,
+            pad,
+            action: TextButton.icon(
+              onPressed: () => createBlankCanvas(context, ''),
+              icon: const Icon(Icons.add),
+              label: Text(l10n.homeCreateCanvas),
+            ),
+          ),
           if (_recent.isNotEmpty) ...[
-            _header(context, l10n.homeContinueWatching, pad),
             SliverToBoxAdapter(
               child: ContentWidth(
                 child: Padding(
@@ -211,18 +233,12 @@ class _HomePageState extends State<HomePage> {
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(Corners.xl),
                         ),
-                        onTap: (i) =>
-                            Navigator.of(context, rootNavigator: true).push(
-                              MaterialPageRoute(
-                                builder: (_) =>
-                                    PlayerPage(lectureId: _recent[i].id),
-                              ),
-                            ),
+                        onTap: (i) => _openRecent(_recent[i]),
                         children: [
-                          for (final l in _recent)
+                          for (final entry in _recent)
                             _ContinueCard(
-                              lecture: l,
-                              course: app.course(l.courseId),
+                              entry: entry,
+                              course: app.course(entry.courseId),
                             ),
                         ],
                       ),
@@ -435,7 +451,7 @@ class _Welcome extends StatelessWidget {
           ],
         ),
         AnimatedSize(
-          duration: Motion.medium4,
+          duration: Motion.durationOf(context, Motion.medium4),
           curve: Motion.emphasized,
           alignment: Alignment.topLeft,
           child: showQuote
@@ -471,11 +487,11 @@ class _AvatarButtonState extends State<_AvatarButton> {
         onTap: () => showProfileDialog(context),
         child: AnimatedRotation(
           turns: _hover ? -0.02 : 0,
-          duration: Motion.medium2,
+          duration: Motion.durationOf(context, Motion.medium2),
           curve: Motion.emphasized,
           child: AnimatedScale(
             scale: _hover ? 1.06 : 1,
-            duration: Motion.medium2,
+            duration: Motion.durationOf(context, Motion.medium2),
             curve: Motion.emphasized,
             child: UserAvatar(size: widget.size),
           ),
@@ -566,11 +582,11 @@ class _QuoteLineState extends State<_QuoteLine>
                   onTap: () => _load(refresh: true),
                   child: AnimatedScale(
                     scale: _hover ? 1.08 : 1,
-                    duration: Motion.medium2,
+                    duration: Motion.durationOf(context, Motion.medium2),
                     curve: Motion.emphasized,
                     child: TweenAnimationBuilder<double>(
                       tween: Tween(end: _hover ? 1 : 0),
-                      duration: Motion.long2,
+                      duration: Motion.durationOf(context, Motion.long2),
                       curve: Motion.emphasized,
                       builder: (_, h, _) => AnimatedBuilder(
                         animation: _spin,
@@ -614,7 +630,7 @@ class _QuoteLineState extends State<_QuoteLine>
           child: Padding(
             padding: const EdgeInsets.only(top: 2),
             child: AnimatedSwitcher(
-              duration: Motion.medium4,
+              duration: Motion.durationOf(context, Motion.medium4),
               switchInCurve: Motion.emphasizedDecelerate,
               switchOutCurve: Motion.emphasizedAccelerate,
               transitionBuilder: (c, a) => FadeTransition(
@@ -692,17 +708,34 @@ class _QuoteMarkPainter extends CustomPainter {
       o.morph != morph || o.turn != turn || o.fill != fill;
 }
 
+class _RecentCanvas {
+  const _RecentCanvas(this.id, this.title, this.courseId, this.lecture);
+  final String id, title, courseId;
+  final Lecture? lecture;
+
+  factory _RecentCanvas.fromJson(Map<String, dynamic> json) {
+    if (json['kind'] == 'lecture') {
+      final lecture = Lecture((json['lecture'] as Map).cast<String, dynamic>());
+      return _RecentCanvas(lecture.id, lecture.shortTitle, lecture.courseId, lecture);
+    }
+    final notebook = json['notebook'] as Map;
+    return _RecentCanvas(notebook['id'] as String, notebook['title'] as String,
+        notebook['course_id'] as String, null);
+  }
+}
+
 class _ContinueCard extends StatelessWidget {
-  const _ContinueCard({required this.lecture, required this.course});
-  final Lecture lecture;
+  const _ContinueCard({required this.entry, required this.course});
+  final _RecentCanvas entry;
   final Course? course;
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
-    final dur = lecture.durationS * 1000;
-    final p = dur > 0 ? (lecture.positionMs / dur).clamp(0.0, 1.0) : 0.0;
+    final lecture = entry.lecture;
+    final dur = (lecture?.durationS ?? 0) * 1000;
+    final p = lecture != null && dur > 0 ? (lecture.positionMs / dur).clamp(0.0, 1.0) : 0.0;
     final scheme = course == null ? cs : courseScheme(context, course!);
     final fallback = course == null
         ? ColoredBox(color: scheme.primaryContainer)
@@ -718,7 +751,7 @@ class _ContinueCard extends StatelessWidget {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  lecture.thumb.isNotEmpty
+                  lecture != null && lecture.thumb.isNotEmpty
                       ? Image.network(
                           lecture.thumb,
                           fit: BoxFit.cover,
@@ -750,13 +783,13 @@ class _ContinueCard extends StatelessWidget {
                         ),
                       ),
                       child: Icon(
-                        Icons.play_arrow_rounded,
+                        lecture == null ? Icons.dashboard_outlined : Icons.play_arrow_rounded,
                         size: 22,
                         color: scheme.onPrimaryContainer,
                       ),
                     ),
                   ),
-                  if (roomy)
+                  if (roomy && lecture != null)
                     Positioned(
                       right: Space.md,
                       bottom: Space.md,
@@ -771,7 +804,7 @@ class _ContinueCard extends StatelessWidget {
                 ],
               ),
             ),
-            LinearProgressIndicator(
+            if (lecture != null) LinearProgressIndicator(
               value: p,
               minHeight: 3,
               color: scheme.primary,
@@ -796,7 +829,7 @@ class _ContinueCard extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          course?.title ?? '',
+                          course?.title ?? l10n.documentCanvas,
                           style: tt.labelMedium?.copyWith(
                             color: cs.onSurfaceVariant,
                           ),
@@ -804,7 +837,7 @@ class _ContinueCard extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                         ),
                         Text(
-                          lecture.shortTitle,
+                          entry.title,
                           style: tt.titleSmall,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,

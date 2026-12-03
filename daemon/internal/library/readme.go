@@ -27,7 +27,7 @@ courses/
       slides/index.json         快照列表与时间
       timeline.txt              时间轴大纲，每行 "起始-结束：内容"（与 skill 的 *_timeline.txt 同格式）
       courseware/               用户上传的课件 (pdf/pptx/docx/图片)
-      courseware/<文件>.parsed/full.md  MinerU 解析出的 Markdown（含 images/）
+      courseware/<文件>.parsed/  MinerU 解析产物，当前 Markdown 路径由 lecture.json 里的 parse.md 指定
       video.mp4                 录像（如已下载）
       notes/<标题>-<id>.md       本节笔记（YAML front matter + Markdown）
 notes/                          不属于任何课程的笔记
@@ -38,7 +38,7 @@ library.db                      SQLite 索引（WAL 模式）
 
 1. 先读 ` + "`courses/*/course.json`" + ` 了解有哪些课程。
 2. 对某一节课，先读 ` + "`lecture.json`" + `，再读 ` + "`transcript.md`" + `；需要精确定位时用 ` + "`transcript.srt`" + `。
-3. 有 ` + "`timeline.txt`" + ` 时先看大纲，再按时间段读转写稿；课件的解析结果在 ` + "`courseware/*.parsed/full.md`" + `。
+3. 有 ` + "`timeline.txt`" + ` 时先看大纲，再按时间段读转写稿。课件解析正文沿 ` + "`lecture.json`" + ` 中对应资料的 ` + "`parse.md`" + ` 字段读取。
 4. PPT 快照文件名中的 ` + "`tHH-MM-SS`" + ` 与转写稿时间对齐，可据此把板书与讲解对应起来。
 5. 笔记写入 ` + "`notes/`" + `，文件需带 front matter：` + "`id`, `title`, `course_id`, `lecture_id`, `source`" + `。
    Coursive 会在“重建索引”时收录新文件。

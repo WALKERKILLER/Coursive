@@ -11,7 +11,7 @@ import '../../core/models.dart';
 import '../../core/open_path.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/states.dart';
-import '../library/note_reader.dart';
+import 'courseware_reader.dart';
 import '../../l10n/l10n.dart';
 
 const kCoursewareExts = ['pdf', 'ppt', 'pptx', 'doc', 'docx', 'xls', 'xlsx', 'png', 'jpg', 'jpeg', 'webp'];
@@ -73,10 +73,17 @@ class FileBadge extends StatelessWidget {
 
 /// Uploaded courseware of a lecture with parse state and actions.
 class CoursewareList extends StatelessWidget {
-  const CoursewareList({super.key, required this.lectureId, required this.files, required this.onChanged});
+  const CoursewareList({
+    super.key,
+    required this.lectureId,
+    required this.files,
+    required this.onChanged,
+    required this.onRef,
+  });
   final String lectureId;
   final List<CoursewareFile> files;
   final VoidCallback onChanged;
+  final CoursewareReferenceOpener onRef;
 
   @override
   Widget build(BuildContext context) {
@@ -113,17 +120,34 @@ class CoursewareList extends StatelessWidget {
         ),
       ]),
       if (parsing) Padding(padding: const EdgeInsets.only(bottom: Space.sm), child: LinearProgressIndicator(value: job.progress > 0 ? job.progress : null, borderRadius: BorderRadius.circular(2))),
-      for (final f in files) Padding(padding: const EdgeInsets.only(bottom: Space.sm), child: _FileCard(lectureId: lectureId, file: f, parsing: parsing, onChanged: onChanged)),
+      for (final f in files)
+        Padding(
+          padding: const EdgeInsets.only(bottom: Space.sm),
+          child: _FileCard(
+            lectureId: lectureId,
+            file: f,
+            parsing: parsing,
+            onChanged: onChanged,
+            onRef: onRef,
+          ),
+        ),
     ]);
   }
 }
 
 class _FileCard extends StatelessWidget {
-  const _FileCard({required this.lectureId, required this.file, required this.parsing, required this.onChanged});
+  const _FileCard({
+    required this.lectureId,
+    required this.file,
+    required this.parsing,
+    required this.onChanged,
+    required this.onRef,
+  });
   final String lectureId;
   final CoursewareFile file;
   final bool parsing;
   final VoidCallback onChanged;
+  final CoursewareReferenceOpener onRef;
 
   @override
   Widget build(BuildContext context) {
@@ -140,12 +164,19 @@ class _FileCard extends StatelessWidget {
       if (context.mounted) showSnack(context, l10n.coursewareParseQueuedToast);
     }
 
+    Future<void> readParsed() => openCoursewareReader(
+      context,
+      file,
+      lectureId: lectureId,
+      onRef: onRef,
+    );
+
     return Material(
       color: cs.surfaceContainerHigh,
       borderRadius: BorderRadius.circular(Corners.lg),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: file.parsed ? () => showParsed(context, file, lectureId) : () => openPath('${app.daemon.libraryRoot}/${file.path}'),
+        onTap: file.parsed ? readParsed : () => openPath('${app.daemon.libraryRoot}/${file.path}'),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(Space.md, Space.md, Space.xs, Space.md),
           child: Row(children: [
@@ -173,7 +204,7 @@ class _FileCard extends StatelessWidget {
               onSelected: (v) async {
                 switch (v) {
                   case 'read':
-                    showParsed(context, file, lectureId);
+                    readParsed();
                   case 'open':
                     openPath('${app.daemon.libraryRoot}/${file.path}');
                   case 'parse':
@@ -209,6 +240,3 @@ class _FileCard extends StatelessWidget {
     );
   }
 }
-
-/// Opens the parsed Markdown in the courseware reader.
-Future<void> showParsed(BuildContext context, CoursewareFile file, String lectureId) => openCoursewareReader(context, file, lectureId: lectureId);

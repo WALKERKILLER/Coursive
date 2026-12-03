@@ -2,33 +2,89 @@ package library
 
 import (
 	"context"
-	"encoding/json"
 	"os"
-	"path/filepath"
 
 	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
 
-// The schedule lives in the index and is mirrored to schedule.json so that
-// rebuilding the index from files keeps it.
+const scheduleSnapshot = "schedule.json"
 
-func (l *Library) WriteSchedule(ctx context.Context) error {
-	items, err := l.Store.Schedule(ctx, store.ScheduleQuery{})
-	if err != nil {
+type scheduleFile struct {
+	Schema string               `json:"schema"`
+	Items  []store.ScheduleItem `json:"items"`
+}
+
+func (l *Library) CreateScheduleItem(ctx context.Context, item store.ScheduleItem, external []store.ScheduleItem) (store.ScheduleItem, bool, error) {
+	l.mirrorMu.Lock()
+	defer l.mirrorMu.Unlock()
+	if err := l.recoverMirrors(ctx); err != nil {
+		return store.ScheduleItem{}, false, err
+	}
+	return l.createScheduleLocked(ctx, item, external, nil)
+}
+
+func (l *Library) createScheduleLocked(ctx context.Context, item store.ScheduleItem, external []store.ScheduleItem, receipt *creationReceipt) (store.ScheduleItem, bool, error) {
+	m := l.beginMirror()
+	publish := m.publishSchedule
+	var recordMatch func(store.ScheduleItem) error
+	if receipt != nil {
+		publish = func(items []store.ScheduleItem) error {
+			if err := m.publishSchedule(items); err != nil {
+				return err
+			}
+			return m.writeJSON(receipt.path(), receipt, true)
+		}
+		recordMatch = func(matched store.ScheduleItem) error {
+			if len(matched.ID) > maxScheduleMatchIDBytes {
+				return ErrStudyInvalid
+			}
+			alias := *receipt
+			alias.MatchedID = matched.ID
+			return m.writeJSON(alias.path(), alias, true)
+		}
+	}
+	result, duplicate, err := l.Store.CreateScheduleItemMirrored(ctx, m.token(), item, external, publish, recordMatch)
+	m.finish(ctx, err)
+	return result, duplicate, err
+}
+
+func (l *Library) SaveScheduleItem(ctx context.Context, item store.ScheduleItem, before *store.ScheduleItem) error {
+	return l.changeSchedule(ctx, func(token string, publish func([]store.ScheduleItem) error) error {
+		return l.Store.SaveScheduleItemMirrored(ctx, token, item, before, publish)
+	})
+}
+
+func (l *Library) DeleteScheduleItem(ctx context.Context, id string, before *store.ScheduleItem) error {
+	return l.changeSchedule(ctx, func(token string, publish func([]store.ScheduleItem) error) error {
+		return l.Store.DeleteScheduleItemMirrored(ctx, token, id, before, publish)
+	})
+}
+
+// Local edits publish the full schedule before SQLite commits.
+func (l *Library) changeSchedule(ctx context.Context, change func(string, func([]store.ScheduleItem) error) error) error {
+	l.mirrorMu.Lock()
+	defer l.mirrorMu.Unlock()
+	if err := l.recoverMirrors(ctx); err != nil {
 		return err
 	}
-	return writeJSON(filepath.Join(l.Root, "schedule.json"), map[string]any{"schema": "coursive/schedule@1", "items": items})
+	m := l.beginMirror()
+	err := change(m.token(), m.publishSchedule)
+	m.finish(ctx, err)
+	return err
+}
+
+func (m *mirrorTx) publishSchedule(items []store.ScheduleItem) error {
+	return m.publishJSON(scheduleSnapshot, scheduleFile{Schema: "coursive/schedule@1", Items: items})
 }
 
 func (l *Library) reindexSchedule(ctx context.Context) int {
-	b, err := os.ReadFile(filepath.Join(l.Root, "schedule.json"))
+	root, err := os.OpenRoot(l.Root)
 	if err != nil {
 		return 0
 	}
-	var f struct {
-		Items []store.ScheduleItem `json:"items"`
-	}
-	if json.Unmarshal(b, &f) != nil {
+	defer root.Close()
+	var f scheduleFile
+	if _, err := readLibraryJSON(ctx, root, scheduleSnapshot, 0, &f); err != nil {
 		return 0
 	}
 	n := 0

@@ -18,6 +18,20 @@ test("sources belong to the current lecture and retain actual quote timing",asyn
  assert.match(coverage,/0 \/ 1/);
 });
 
+test("lesson overview continues when a courseware result needs re-parsing", async () => {
+ const call = async (_method, path) => {
+  const url = new URL(path,"http://127.0.0.1");
+  if (url.pathname.endsWith("/transcript")) return [{text:"课堂讲解",start_ms:2000}];
+  if (url.pathname.endsWith("/courseware")) return ["old.pdf","new.pdf"].map(name=>({name,path:name,parse:{state:"done"}}));
+  if (url.searchParams.get("path")==="old.pdf") throw Object.assign(new Error("重新解析"),{status:409});
+  assert.equal(url.searchParams.get("path"),"new.pdf");
+  return {text:"核对后的课件原文",total:9};
+ };
+ const {sources,coverage} = await lectureMaterials(call,"L");
+ assert.deepEqual(sources.map(source=>source.text),["课堂讲解","核对后的课件原文"]);
+ assert.match(coverage,/old\.pdf.*重新解析/);
+});
+
 test("topic lookup reads full-lecture matches and opens only scoped files and frames",async()=>{
  const prefix="/api/lectures/L";
  const doc="课程/本节/带 空格课件.pdf", exam="课程/本节/2024真题.pdf";
@@ -35,6 +49,7 @@ test("topic lookup reads full-lecture matches and opens only scoped files and fr
    {lecture_id:"other",file:doc,offset:100},{lecture_id:"L",file:"unknown",offset:0},
    {lecture_id:"L",file:doc,offset:53},{lecture_id:"L",file:doc,offset:99},{lecture_id:"L",file:exam,offset:3},
   ];
+  if(u.pathname.endsWith("/displayed-page"))return {match:null};
   reads.push([u.searchParams.get("path"),u.searchParams.get("offset")]);
   return {text:"实际读取的原文"};
  };

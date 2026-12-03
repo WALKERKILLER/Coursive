@@ -3,9 +3,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:val_latex_flutter/val_latex_flutter.dart';
 
-import '../lib/features/study_canvas/outline_document.dart';
-import 'study_grounded_answers_test.dart' as grounded;
-import 'study_outline_review_test.dart' as review;
+import 'package:coursive/features/study_canvas/outline_document.dart';
+import 'support/study_canvas.dart' as fixture;
+import 'support/study_outline.dart' as review;
 
 String runs(String text) =>
     [for (final r in outlineInline(text)) '${r.kind.name}:${r.text}']
@@ -52,6 +52,6 @@ void main() {
       ),
       findsOneWidget,
     );
-    await grounded.close(t);
+    await fixture.close(t);
   });
 }

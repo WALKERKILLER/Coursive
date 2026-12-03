@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"github.com/walkerkiller/coursive/daemon/internal/datasync"
 	"io"
@@ -78,6 +77,19 @@ func fileDigest(p string) (string, error) {
 }
 
 func (s *Server) folderConflict(_ http.ResponseWriter, r *http.Request) (any, error) {
+	if r.Method == http.MethodGet || s.Data == nil {
+		return s.handleFolderConflict(r)
+	}
+	var result any
+	err := s.Data.WaitForLibraryWrite(r.Context(), func() error {
+		var err error
+		result, err = s.handleFolderConflict(r)
+		return err
+	})
+	return result, dataErr(err)
+}
+
+func (s *Server) handleFolderConflict(r *http.Request) (any, error) {
 	paths, e := s.folderConflictPaths()
 	if e != nil {
 		return nil, e
@@ -211,9 +223,14 @@ func (s *Server) folderConflict(_ http.ResponseWriter, r *http.Request) (any, er
 	// The working file is installed even if recording its acknowledgement fails.
 	// Refresh it after releasing the library lock, including on client disconnect.
 	if restored {
-		refreshCtx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 30*time.Second)
-		s.DataArrived(refreshCtx, true, dataChanged)
-		cancel()
+		scope := datasync.RefreshScope{Library: true, Assistant: dataChanged}
+		if s.Data != nil && s.Data.Changed != nil {
+			s.Data.RefreshFiles(r.Context(), scope)
+		} else {
+			refreshCtx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), 30*time.Second)
+			s.DataArrived(refreshCtx, scope)
+			cancel()
+		}
 		if s.Data != nil {
 			s.Data.Soon(s.Ctx)
 		}
@@ -249,35 +266,6 @@ func copyConflict(src, dst string) error {
 		return e
 	}
 	return os.Rename(w.Name(), dst)
-}
-
-func (s *Server) folderDraft(_ http.ResponseWriter, r *http.Request) (any, error) {
-	lec, err := s.St.Lecture(r.Context(), r.PathValue("id"))
-	if err != nil {
-		return nil, err
-	}
-	if lec.Dir == "" {
-		return nil, badRequest("课次尚未建立本地目录")
-	}
-	b, err := io.ReadAll(io.LimitReader(r.Body, 32<<20+1))
-	if err != nil {
-		return nil, err
-	}
-	if len(b) > 32<<20 || !json.Valid(b) {
-		return nil, badRequest("草稿格式无效或超过限制")
-	}
-	sum := sha256.Sum256(b)
-	dest := filepath.Join(s.Lib.Root, datasync.TrashDir, "canvas-draft-"+hex.EncodeToString(sum[:]), "library", filepath.FromSlash(lec.Dir), "study-canvas.json")
-	if err = guardConflictTarget(s.Lib.Root, dest); err != nil {
-		return nil, err
-	}
-	if err = os.MkdirAll(filepath.Dir(dest), 0700); err != nil {
-		return nil, err
-	}
-	if err = os.WriteFile(dest, b, 0600); err != nil {
-		return nil, err
-	}
-	return ok(), nil
 }
 
 func (s *Server) resolvedFolderConflicts() (map[string]bool, error) {

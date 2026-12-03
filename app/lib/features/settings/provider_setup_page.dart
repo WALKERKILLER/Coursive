@@ -8,7 +8,6 @@ import '../../theme/tokens.dart';
 import '../../widgets/states.dart';
 import '../assistant/assistant_controller.dart';
 import 'model_meta.dart';
-import 'models_page.dart';
 import 'provider_presets.dart';
 import '../../l10n/l10n.dart';
 
@@ -113,7 +112,7 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
     }
     // Pre-existing preset that was already added: open in edit mode.
     if (_isNew && p != null) {
-      final existing = providersOf(context.read<AssistantController>().models).where((m) => m['id'] == p.providerId).firstOrNull;
+      final existing = context.read<AssistantController>().providers.where((m) => m['id'] == p.providerId).firstOrNull;
       if (existing != null && (existing['configured'] == true || existing['custom'] == true)) {
         _isNew = false;
         for (final m in jsonList(existing['models']).whereType<Map>()) {
@@ -134,10 +133,10 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
 
   AssistantController get _a => context.read<AssistantController>();
 
-  Map<String, dynamic>? get _registered => providersOf(_a.models).where((m) => m['id'] == _id.text.trim()).firstOrNull;
+  Map<String, dynamic>? get _registered => _a.providers.where((m) => m['id'] == _id.text.trim()).firstOrNull;
 
   List<Map<String, dynamic>> _piModels() =>
-      jsonList(_registered?['models'] ?? providersOf(_a.models).where((m) => m['id'] == _id.text.trim()).firstOrNull?['models'])
+      jsonList(_registered?['models'])
           .whereType<Map>()
           .map((e) => e.cast<String, dynamic>())
           .toList();
@@ -380,12 +379,12 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
                       padding: const EdgeInsets.symmetric(vertical: Space.sm),
                       child: Row(children: [
                         Text(l10n.commonAdvanced, style: tt.labelLarge?.copyWith(color: cs.primary)),
-                        AnimatedRotation(turns: _advanced ? 0.5 : 0, duration: Motion.medium1, child: Icon(Icons.expand_more_rounded, color: cs.primary)),
+                        AnimatedRotation(turns: _advanced ? 0.5 : 0, duration: Motion.durationOf(context, Motion.medium1), child: Icon(Icons.expand_more_rounded, color: cs.primary)),
                       ]),
                     ),
                   ),
                   AnimatedSize(
-                    duration: Motion.medium2,
+                    duration: Motion.durationOf(context, Motion.medium2),
                     curve: Motion.emphasized,
                     child: !_advanced
                         ? const SizedBox(width: double.infinity)
@@ -424,7 +423,7 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
         child: Row(children: [
           Expanded(
             child: AnimatedSwitcher(
-              duration: Motion.medium1,
+              duration: Motion.durationOf(context, Motion.medium1),
               child: _test == null
                   ? Text(
                       _builtin ? l10n.providerTestsOnSave : l10n.providerChosenModels(_chosen.length),
@@ -598,7 +597,7 @@ class _Step extends StatelessWidget {
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
             AnimatedContainer(
-              duration: Motion.medium2,
+              duration: Motion.durationOf(context, Motion.medium2),
               width: 28,
               height: 28,
               decoration: BoxDecoration(color: done ? cs.primary : cs.secondaryContainer, shape: BoxShape.circle),

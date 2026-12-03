@@ -21,10 +21,10 @@ import 'core/profile.dart';
 import 'features/assistant/assistant_controller.dart';
 import 'features/assistant/task_inbox.dart';
 import 'features/schedule/schedule_store.dart';
-import 'features/schedule/schedule_widgets.dart';
+import 'features/settings/settings_focus.dart';
 import 'theme/prefs.dart';
 
-Future<void> main() async {
+Future<void> main(List<String> arguments) async {
   WidgetsFlutterBinding.ensureInitialized();
   MediaKit.ensureInitialized();
   final desktop = Platform.isLinux || Platform.isWindows || Platform.isMacOS;
@@ -74,8 +74,9 @@ Future<void> main() async {
         return builders;
       }),
       ChangeNotifierProvider(create: (_) => ScheduleFocus()),
+      ChangeNotifierProvider(create: (_) => SettingsFocus()),
     ],
     child: const CoursiveApp(),
   ));
-  unawaited(DeepLinks.start());
+  unawaited(DeepLinks.start(arguments));
 }

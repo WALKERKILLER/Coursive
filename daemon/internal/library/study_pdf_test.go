@@ -237,3 +237,52 @@ func TestNotebookPagedPDFImportSaveAndReopen(t *testing.T) {
 		t.Fatal("cross-notebook save", e)
 	}
 }
+
+func TestPagedCanvasRetainsTextAndAnchorsWithoutOriginal(t *testing.T) {
+	pdftest.RequirePagedRenderer(t)
+	l, _ := reviewFixture(t)
+	ctx := t.Context()
+	source := filepath.Join(t.TempDir(), "fixture.pdf")
+	pdftest.WriteTwoPagePDF(t, source)
+	f, err := os.Open(source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	doc, err := l.StudyCanvas(ctx, "one")
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := l.ImportStudyModule(ctx, "one", "fixture.pdf", f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	card := out.Objects[0]
+	if card.Text == "" || !strings.Contains(card.Path, "/.study-cache/") {
+		t.Fatalf("missing extraction or local preview: %+v", card)
+	}
+	doc.Objects = append(doc.Objects, card)
+	doc, err = l.SaveStudyCanvas(ctx, "one", doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(l.Abs(card.Source)); err != nil {
+		t.Fatal(err)
+	}
+	reopened, err := l.StudyCanvas(ctx, "one")
+	if err != nil || reopened.Objects[1].Path != "" || reopened.Objects[1].Source != card.Source {
+		t.Fatal("media descriptor lost during reopen", err)
+	}
+	context, err := l.StudyContext(ctx, "one", StudyContextRequest{Revision: doc.Revision, Objects: []string{card.ID}})
+	if err != nil || len(context.Sources) != 1 {
+		t.Fatal("could not read the lightweight context", err)
+	}
+	s := context.Sources[0]
+	if s.Availability != "media_missing" || s.Text != card.Text || s.Anchor.Page != card.Page || s.Anchor.DocumentID != card.DocumentID {
+		t.Fatalf("missing portable context: %+v", s)
+	}
+	reopened.Objects[1].Title = "Edited without the original"
+	if _, err := l.SaveStudyCanvas(ctx, "one", reopened); err != nil {
+		t.Fatal("canvas cannot save with omitted media", err)
+	}
+}

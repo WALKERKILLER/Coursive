@@ -11,7 +11,7 @@ const studyZoomWidth = 172.0;
 extension _StudyStage on StudyCanvasState {
   List<StudyCard> get _threads =>
       document?.cards
-          .where((c) => c.type == 'conversation' && !c.passageAside)
+          .where((c) => c.type == 'conversation' && !c.canvasAside)
           .toList() ??
       [];
 
@@ -66,7 +66,7 @@ extension _StudyStage on StudyCanvasState {
   void _adoptThreads(StudyDocument d) {
     if (!d.cards.any((c) => c.id == _activeConversation)) {
       _activeConversation = d.cards
-          .where((c) => c.type == 'conversation' && !c.passageAside)
+          .where((c) => c.type == 'conversation' && !c.canvasAside)
           .lastOrNull
           ?.id;
     }
@@ -79,12 +79,14 @@ extension _StudyStage on StudyCanvasState {
     bool bind = true,
     bool pick = false,
     bool allowImages = false,
+    bool captureRegion = true,
     Offset? at,
     String? task,
     StudySnapshot? snapshot,
     Map<String, dynamic>? sourceQuery,
     StudyCard? beside,
     StudyAnchor? passageAnchor,
+    Rect? selectionBounds,
   }) async {
     final d = document;
     if (d == null || !d.editable(beside?.layer ?? d.activeLayer)) return;
@@ -92,6 +94,8 @@ extension _StudyStage on StudyCanvasState {
       _toast(l10n.studyCardLimit);
       return;
     }
+    final layer = beside?.layer ?? d.activeLayer;
+    final edit = d.edit;
     var query =
         sourceQuery ??
         (bind
@@ -103,27 +107,58 @@ extension _StudyStage on StudyCanvasState {
               });
     // With 「看图」 off no screenshot is taken at all; with it on the region
     // is one immutable attachment, exactly as shown.
-    snapshot ??= bind && allowImages && _regionSelection != null
+    snapshot ??= bind && allowImages && captureRegion && _regionSelection != null
         ? await _prepareSelectionSnapshot()
         : null;
     if (snapshot?.query != null)
       query = Map<String, dynamic>.from(snapshot!.query!);
-    final draft = passageAnchor == null ? _idleInput.text : '';
-    if (!mounted) return;
+    final sources = [
+      if (passageAnchor != null) passageAnchor,
+      if (selectionBounds != null)
+        if (snapshot != null)
+          for (final source in (snapshot.selection['sources'] as List).whereType<Map>())
+            StudyAnchor.fromJson(source)
+        else
+          ...await _selectionSources(query),
+    ];
+    if (!mounted || document != d) return;
+    if (selectionBounds != null &&
+        (!d.editable(layer) || _regionSelection != selectionBounds || d.edit != edit)) {
+      throw FormatException(l10n.studySelectionChanged);
+    }
+    if (!d.editable(layer)) return;
+    if (selectionBounds != null && sources.isEmpty) {
+      throw FormatException(l10n.studySelectionNeedsSource);
+    }
+    final primaryInk = sources.where((anchor) => anchor.kind == 'ink').firstOrNull;
+    if (primaryInk != null) {
+      sources.remove(primaryInk);
+      final bounds = d.linkedInkBounds(primaryInk.strokeIds);
+      final crop = bounds != null ? selectionBounds?.intersect(bounds) : null;
+      sources.insert(0, bounds != null && crop != null && !crop.isEmpty && crop != bounds
+          ? StudyAnchor.fromJson(primaryInk.json(), inkRegion: _normalizeRegion(crop, bounds))
+          : primaryInk);
+    }
+    final besideBounds = beside?.visualBounds ?? selectionBounds;
+    final aside = passageAnchor != null || selectionBounds != null;
+    final draft = aside ? '' : _idleInput.text;
     final card = StudyCard(
       id: studyId(),
       type: 'conversation',
-      layer: beside?.layer ?? d.activeLayer,
-      generation: passageAnchor == null ? '' : 'markdown-aside',
-      sources: [if (passageAnchor != null) passageAnchor],
-      rect: beside != null
-          ? _placeNear(beside.visualBounds, const Size(440, 440))
+      layer: layer,
+      generation: selectionBounds != null ? 'selection-aside' : passageAnchor != null ? 'markdown-aside' : '',
+      sources: sources,
+      rect: besideBounds != null
+          ? _placeNear(
+              besideBounds,
+              Size(440, aside ? _asideOpeningHeight : 440),
+            )
           : at == null
           ? _freeSpot(const Size(300, 200))
           : Rect.fromCenter(center: at, width: 300, height: 200),
-      title: passageAnchor == null
+      title: !aside
           ? l10n.studyThreadTitle(_threads.length + 1)
-          : '${l10n.studyHandoutAside} · ${passageAnchor.quote.characters.take(40)}',
+          : l10n.studyHandoutAside,
       conversationId: studyId(),
     );
     d.checkpoint();
@@ -139,8 +174,8 @@ extension _StudyStage on StudyCanvasState {
       'task': ?task,
       if (pick) 'pick': true,
     };
-    if (card.passageAside) {
-      _revealCard(card);
+    if (card.canvasAside) {
+      _showPassageCard(card);
       return;
     }
     _idleInput.clear();
@@ -398,6 +433,15 @@ extension _StudyStage on StudyCanvasState {
 
   /// Selects a pinned card and carries the view to it.
   void _revealCard(StudyCard card) {
+    if (_focusedMaterial != null && _focusedMaterial?.id != card.id) {
+      _closeMaterialReader();
+    }
+    final d = document!;
+    if (card.canvasAside && card.collapsed && d.editable(card.layer)) {
+      d.checkpoint();
+      _setCardCollapsed(card, false);
+      d.changed();
+    }
     _update(() {
       _selection
         ..clear()
@@ -405,7 +449,11 @@ extension _StudyStage on StudyCanvasState {
       _stageOpen = false;
     });
     _scene.value++;
-    _reveal(card.rect);
+    if (card.passageLinked) {
+      _centerInReadingArea(card.visualBounds, fromStart: true);
+    } else {
+      _reveal(card.rect);
+    }
   }
 
   void _activateThread(String? id) {
@@ -441,7 +489,7 @@ class _ThreadNodeState extends State<_ThreadNode> {
   Future<void> _read() async {
     try {
       final value = await owner.widget.api.studyConversation(
-        owner.widget.ctl.lectureId,
+        owner.widget.apiWorkspace,
         widget.card.conversationId,
       );
       final turns = (value as Map)['turns'] as List? ?? const [];
@@ -604,6 +652,7 @@ class _StageView extends StatefulWidget {
     required this.onDrop,
     this.thread,
     this.turns = const [],
+    this.asideAnswerVersion = 0,
     this.sources = const [],
     this.busy = false,
     this.loading = false,
@@ -637,6 +686,7 @@ class _StageView extends StatefulWidget {
   final ValueChanged<String> onDrop;
   final StudyCard? thread;
   final List turns, sources;
+  final int asideAnswerVersion;
   final bool busy, loading;
   final Map? live;
   final String? error;
@@ -671,8 +721,11 @@ class _StageViewState extends State<_StageView>
     duration: const Duration(milliseconds: 1400),
   );
   final _composer = GlobalKey(), _panel = GlobalKey(), _stage = GlobalKey();
+  final _asideContent = GlobalKey();
+  final _latestAnswer = GlobalKey();
   final _messages = ScrollController();
   bool _hover = false;
+  bool _measuringAside = false;
   String? _focusSource;
   bool _looping = false;
 
@@ -689,9 +742,13 @@ class _StageViewState extends State<_StageView>
     owner._messageScroll[widget.thread?.id] = _messages;
     _claim();
     owner._composerFocus.addListener(_focusChanged);
+    _localFocus.addListener(_focusChanged);
   }
 
-  void _focusChanged() => setState(() {});
+  void _focusChanged() {
+    owner._revealKeyboardComposer();
+    setState(() {});
+  }
 
   @override
   void didChangeDependencies() {
@@ -712,13 +769,41 @@ class _StageViewState extends State<_StageView>
   @override
   void didUpdateWidget(_StageView old) {
     super.didUpdateWidget(old);
-    final answered =
-        old.busy &&
-        !widget.busy &&
-        widget.turns.isNotEmpty &&
-        (widget.turns.last as Map)['state'] == 'done';
+    final latest = widget.turns.lastOrNull as Map?;
+    final answered = old.busy && !widget.busy && latest?['state'] == 'done';
+    if (old.asideAnswerVersion != widget.asideAnswerVersion &&
+        latest != null &&
+        '${latest['answer'] ?? ''}'.isNotEmpty &&
+        outlineProposal(latest) == null) {
+      unawaited(_revealLatestAnswer(latest['id']));
+    }
     _claim();
     _sync(pulse: answered);
+  }
+
+  Future<void> _revealLatestAnswer(Object? turnId) async {
+    for (var attempt = 0; attempt < 2; attempt++) {
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted) return;
+      final thread = widget.thread;
+      if (thread == null ||
+          (thread.collapsed && !widget.owner._readerHostsAside(thread)) ||
+          widget.busy ||
+          (widget.turns.lastOrNull as Map?)?['id'] != turnId ||
+          !_messages.hasClients) {
+        return;
+      }
+      final position = _messages.position;
+      final answer = _latestAnswer.currentContext?.findRenderObject();
+      if (answer != null && answer.attached) {
+        // This list is reversed, so alignment 1 reveals the answer's top.
+        await position.ensureVisible(answer, alignment: 1);
+        return;
+      }
+      // While reading older turns, the lazy list may not have built this one.
+      if (position.pixels == position.minScrollExtent) return;
+      position.jumpTo(position.minScrollExtent);
+    }
   }
 
   /// Loops the flow while the agent works; after an answer, one pass
@@ -745,6 +830,7 @@ class _StageViewState extends State<_StageView>
   void dispose() {
     owner._stageKeys.removeAll(_keys);
     owner._composerFocus.removeListener(_focusChanged);
+    _localFocus.removeListener(_focusChanged);
     _localFocus.dispose();
     if (owner._messageScroll[widget.thread?.id] == _messages)
       owner._messageScroll.remove(widget.thread?.id);
@@ -759,47 +845,80 @@ class _StageViewState extends State<_StageView>
     widget.onSend(text);
   }
 
+  void _measureAside() {
+    if (_measuringAside) return;
+    _measuringAside = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _measuringAside = false;
+      if (!mounted) return;
+      final size = _asideContent.currentContext?.size;
+      final card = widget.thread;
+      if (size != null && card != null && !owner._readerHostsAside(card)) {
+        owner._fitAsideHeight(card, size.height);
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     _claim();
-    if (widget.thread?.passageAside == true) {
-      final anchor = widget.thread!.sources.firstOrNull;
+    if (widget.thread?.canvasAside == true) {
+      final card = widget.thread!;
+      final inReader = owner._readerHostsAside(card);
+      if (card.collapsed && !inReader) return const SizedBox.shrink();
+      final anchor = card.sources.firstOrNull;
+      if (card.fitsAsideHeight && !inReader) _measureAside();
       return LayoutBuilder(
-        builder: (context, bounds) => Padding(
-          padding: const EdgeInsets.all(Space.sm),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                child: widget.turns.isEmpty
-                    ? Align(
-                        alignment: Alignment.topLeft,
-                        child: Text(
-                          anchor?.quote ?? '',
-                          maxLines: 4,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.bodyMedium,
+        builder: (context, bounds) =>
+            NotificationListener<SizeChangedLayoutNotification>(
+              onNotification: (_) {
+                if (card.fitsAsideHeight && !inReader) _measureAside();
+                if (!inReader && _focus.hasFocus) owner._revealKeyboardComposer();
+                return false;
+              },
+              child: SizeChangedLayoutNotifier(
+                child: Padding(
+                  key: _asideContent,
+                  padding: const EdgeInsets.all(Space.sm),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Flexible(
+                        child: widget.turns.isEmpty
+                            ? SingleChildScrollView(
+                                primary: false,
+                                child: Text(
+                                  anchor?.quote ?? '',
+                                  maxLines: 4,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context).textTheme.bodyMedium,
+                                ),
+                              )
+                            : _conversation(context),
+                      ),
+                      const SizedBox(height: Space.xs),
+                      ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxHeight: math.min(
+                            math.max(
+                              0.0,
+                              bounds.maxHeight - Space.sm * 2 - Space.xs,
+                            ),
+                            math.max(56, bounds.maxHeight * .56),
+                          ),
                         ),
-                      )
-                    : _conversation(context),
-              ),
-              if (widget.turns.isEmpty && widget.error != null)
-                Text(
-                  widget.error!,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: cs.error),
+                        child: SingleChildScrollView(
+                          primary: false,
+                          child: _composerPane(context),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxHeight: math.max(0.0, bounds.maxHeight * .60 - 16),
-                ),
-                child: SingleChildScrollView(child: _composerPane(context)),
               ),
-            ],
-          ),
-        ),
+            ),
       );
     }
     final viewport = owner._viewport;
@@ -1016,6 +1135,17 @@ class _StageViewState extends State<_StageView>
 
   Widget _conversation(BuildContext context) {
     final turns = widget.turns.reversed.toList();
+    final aside = widget.thread?.canvasAside == true;
+    final messages = ListView.builder(
+      controller: _messages,
+      reverse: true,
+      shrinkWrap: true,
+      padding: EdgeInsets.only(top: aside ? Space.sm : Space.xl),
+      itemCount: turns.length,
+      itemBuilder: (context, i) =>
+          _turn(context, turns[i] as Map, newest: i == 0),
+    );
+    if (aside) return messages;
     return ShaderMask(
       // The oldest messages fade into the canvas instead of being cut off.
       shaderCallback: (r) => const LinearGradient(
@@ -1025,15 +1155,7 @@ class _StageViewState extends State<_StageView>
         stops: [0, .08],
       ).createShader(r),
       blendMode: BlendMode.dstIn,
-      child: ListView.builder(
-        controller: _messages,
-        reverse: true,
-        shrinkWrap: true,
-        padding: const EdgeInsets.only(top: Space.xl),
-        itemCount: turns.length,
-        itemBuilder: (context, i) =>
-            _turn(context, turns[i] as Map, newest: i == 0),
-      ),
+      child: messages,
     );
   }
 
@@ -1047,12 +1169,13 @@ class _StageViewState extends State<_StageView>
         raw['state'] == 'error' ||
         raw['state'] == 'cancelled';
     final working = newest && widget.busy && answer.isEmpty && !failed;
+    final preview = working ? '${widget.live?['partial_answer'] ?? ''}' : '';
     final question = '${raw['question']}';
     final brief = owner._handoutBrief(question);
     final sources = ((raw['result'] as Map?)?['sources'] as List?) ?? const [];
     final evidence = studyTurnEvidence(raw);
     final conversation = widget.thread?.conversationId ?? '';
-    final pin = raw['state'] == 'done'
+    final pin = raw['state'] == 'done' && widget.thread?.selectionAside != true
         ? _PinButton(
             key: ValueKey('study-pin-answer-${raw['id']}'),
             pinned: owner._pinnedCard(raw, conversation, widget.turns),
@@ -1106,7 +1229,9 @@ class _StageViewState extends State<_StageView>
               ),
             ),
           const SizedBox(height: Space.sm),
-          if (working)
+          if (preview.isNotEmpty)
+            Padding(padding:const EdgeInsets.symmetric(horizontal:Space.sm),child:Text(preview,style:tt.bodyMedium))
+          else if (working)
             Align(
               alignment: AlignmentDirectional.centerStart,
               child: _Well(
@@ -1143,6 +1268,9 @@ class _StageViewState extends State<_StageView>
             _OutlineCard(owner: owner, turn: raw, thread: widget.thread)
           else if (answer.isNotEmpty)
             _Well(
+              key: newest && widget.thread?.canvasAside == true
+                  ? _latestAnswer
+                  : null,
               radius: _innerRadius,
               color: _wellOf(cs),
               padding: const EdgeInsets.fromLTRB(
@@ -1160,6 +1288,11 @@ class _StageViewState extends State<_StageView>
                         ? CoursiveMarkdown(answer)
                         : CoursiveMarkdown(
                             studyEvidenceMarkdown(answer, evidence),
+                            verifiedLinks: {
+                              for (final item in evidence)
+                                if (item['teaching_ref'] case final String url)
+                                  url: () => owner._followEvidence(item),
+                            },
                             evidenceBuilder: (id, _) {
                               final i = evidence.indexWhere(
                                 (e) => '${e['id']}' == id,
@@ -1286,7 +1419,7 @@ class _StageViewState extends State<_StageView>
   }
 
   String _shotUrl(Map attachment) => owner.widget.api.studyAttachmentUrl(
-    owner.widget.ctl.lectureId,
+    owner.widget.apiWorkspace,
     '${attachment['id']}',
   );
 
@@ -1301,14 +1434,14 @@ class _StageViewState extends State<_StageView>
           passage == null ||
           (s['anchor'] as Map?)?['object_id'] != passage.objectId,
     );
-    final showScope =
-        widget.onContextScope != null || widget.contextScope == 'course';
+    final showScope = widget.thread?.passageAside != true &&
+        (widget.onContextScope != null || widget.contextScope == 'course');
     return DragTarget<Object>(
       onWillAcceptWithDetails: (details) {
         if (details.data is! String && details.data is! StudySelectionDrop)
           return false;
         if (widget.loading ||
-            (widget.thread?.passageAside == true &&
+            (widget.thread?.canvasAside == true &&
                 details.data is StudySelectionDrop))
           return false;
         setState(() => _hover = true);
@@ -1520,7 +1653,7 @@ class _StageViewState extends State<_StageView>
                 ),
                 const SizedBox(width: Space.xs),
                 AnimatedSwitcher(
-                  duration: Motion.short4,
+                  duration: Motion.durationOf(context, Motion.short4),
                   transitionBuilder: (c, a) => FadeTransition(
                     opacity: a,
                     child: ScaleTransition(
@@ -1678,7 +1811,7 @@ class _SourceTrayState extends State<_SourceTray> {
           ),
         ),
         AnimatedSize(
-          duration: Motion.medium2,
+          duration: Motion.durationOf(context, Motion.medium2),
           curve: Motion.emphasized,
           alignment: Alignment.topCenter,
           child: _open && _folded
@@ -1799,7 +1932,7 @@ class _TraySummary extends StatelessWidget {
                   const SizedBox(width: Space.xxs),
                   AnimatedRotation(
                     turns: open ? .5 : 0,
-                    duration: Motion.short4,
+                    duration: Motion.durationOf(context, Motion.short4),
                     curve: Motion.standard,
                     child: Icon(
                       Icons.expand_more_rounded,
@@ -1979,7 +2112,7 @@ class _SourcePill extends StatelessWidget {
       child: ReadingGlow(
         active: reading,
         child: AnimatedContainer(
-          duration: Motion.short4,
+          duration: Motion.durationOf(context, Motion.short4),
           decoration: ShapeDecoration(
             shape: const StadiumBorder(),
             color: reading
@@ -2282,7 +2415,7 @@ class _Well extends StatelessWidget {
           : BorderSide(color: outline!, width: 1.5),
     );
     return AnimatedContainer(
-      duration: Motion.short3,
+      duration: Motion.durationOf(context, Motion.short3),
       decoration: ShapeDecoration(shape: shape, color: color),
       child: Material(
         type: MaterialType.transparency,
@@ -2385,7 +2518,7 @@ class _PinButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AnimatedSwitcher(
-    duration: Motion.short4,
+    duration: Motion.durationOf(context, Motion.short4),
     switchInCurve: Motion.emphasizedDecelerate,
     switchOutCurve: Motion.emphasizedAccelerate,
     transitionBuilder: (child, a) => FadeTransition(
@@ -2546,7 +2679,7 @@ class _Shot extends StatelessWidget {
                     children: [
                       AnimatedOpacity(
                         opacity: uploading || failed ? .5 : 1,
-                        duration: Motion.short4,
+                        duration: Motion.durationOf(context, Motion.short4),
                         child: Image(
                           image: image,
                           fit: BoxFit.cover,

@@ -35,12 +35,13 @@ type Supervisor struct {
 	// daemon's own calls to the host send it.
 	Token string
 
-	mu      sync.Mutex
-	status  Status
-	proxy   *httputil.ReverseProxy
-	logTail []string
-	wake    chan struct{} // Restart signals the run loop
-	stopRun context.CancelFunc
+	mu       sync.Mutex
+	status   Status
+	proxy    *httputil.ReverseProxy
+	starting chan struct{}
+	logTail  []string
+	wake     chan struct{} // Restart signals the run loop
+	stopRun  context.CancelFunc
 }
 
 func (s *Supervisor) wakeCh() chan struct{} {
@@ -90,11 +91,19 @@ func (s *Supervisor) Logs() []string {
 }
 
 func (s *Supervisor) set(st Status) {
+	s.publish(st, nil)
+}
+
+func (s *Supervisor) publish(st Status, proxy *httputil.ReverseProxy) {
 	s.mu.Lock()
-	s.status = st
-	if st.State != "ready" {
-		s.proxy = nil
+	if s.starting != nil {
+		close(s.starting)
+		s.starting = nil
 	}
+	if st.State == "starting" {
+		s.starting = make(chan struct{})
+	}
+	s.status, s.proxy = st, proxy
 	s.mu.Unlock()
 }
 
@@ -112,6 +121,7 @@ func (s *Supervisor) log(line string) {
 // growing delay after a crash. Without Node.js or the script it reports
 // disabled and waits for Restart.
 func (s *Supervisor) Run(ctx context.Context) {
+	defer s.set(Status{State: "stopped"})
 	wake := s.wakeCh()
 	backoff := time.Second
 	for ctx.Err() == nil {
@@ -143,6 +153,7 @@ func (s *Supervisor) Run(ctx context.Context) {
 		s.stopRun = cancel
 		s.mu.Unlock()
 		err := s.once(octx, node, script)
+		restarting := octx.Err() != nil
 		cancel()
 		s.mu.Lock()
 		s.stopRun = nil
@@ -150,7 +161,7 @@ func (s *Supervisor) Run(ctx context.Context) {
 		if ctx.Err() != nil {
 			return
 		}
-		if octx.Err() != nil { // Restart
+		if restarting { // Restart
 			backoff = time.Second
 			continue
 		}
@@ -208,11 +219,11 @@ func (s *Supervisor) once(ctx context.Context, node, script string) error {
 		target, _ := url.Parse(fmt.Sprintf("http://127.0.0.1:%d", port))
 		p := httputil.NewSingleHostReverseProxy(target)
 		p.FlushInterval = -1 // stream SSE immediately
-		s.mu.Lock()
-		s.status = Status{State: "ready", Port: port}
-		s.proxy = p
-		s.mu.Unlock()
+		s.publish(Status{State: "ready", Port: port}, p)
 		slog.Info("agent host ready", "port", port)
+	case <-ctx.Done():
+		cmd.Wait()
+		return ctx.Err()
 	case <-time.After(45 * time.Second):
 		cmd.Process.Kill()
 		cmd.Wait()
@@ -231,8 +242,25 @@ func (s *Supervisor) drain(r io.Reader) {
 // ServeHTTP proxies /agent/* to the host.
 func (s *Supervisor) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
-	p, st := s.proxy, s.status
+	p, st, starting := s.proxy, s.status, s.starting
 	s.mu.Unlock()
+	if starting != nil && r.Method == http.MethodPost &&
+		(r.URL.Path == "/agent/canvas/runs" || r.URL.Path == "/agent/desk/runs") {
+		timer := time.NewTimer(15 * time.Second)
+		defer timer.Stop()
+		select {
+		case <-starting:
+			s.mu.Lock()
+			p, st = s.proxy, s.status
+			s.mu.Unlock()
+		case <-timer.C:
+		case <-r.Context().Done():
+			return
+		}
+		if r.Context().Err() != nil {
+			return
+		}
+	}
 	if p == nil {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusServiceUnavailable)

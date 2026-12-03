@@ -2,18 +2,18 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../app.dart';
 import '../../core/app_state.dart';
-import '../../shell.dart';
+import '../../core/shell_navigation.dart';
 import '../../theme/prefs.dart';
+import '../../widgets/states.dart';
 import '../activity/activity_page.dart';
 import '../courses/course_page.dart';
 import '../library/note_reader.dart';
 import '../lms/lms_page.dart';
 import '../player/lecture_player.dart';
 import '../player/player_page.dart';
-import '../schedule/schedule_widgets.dart';
-import '../settings/settings_page.dart';
+import '../schedule/schedule_store.dart';
+import '../settings/settings_focus.dart';
 import '../sources/sources_page.dart';
 import '../usage/usage_page.dart';
 import 'bot_page.dart';
@@ -28,6 +28,7 @@ final kOpenTargets = <String, String>{
   'courses': l10n.commonCourses,
   'course': l10n.commonCourses,
   'lecture': l10n.commonLecture,
+  'canvas': l10n.studyOpenCanvas,
   'note': l10n.commonNotes,
   'schedule': l10n.commonSchedule,
   'downloads': l10n.commonDownload,
@@ -78,22 +79,34 @@ abstract final class BotOps {
   /// Whether [op] opened the page [back] would leave (older chips cannot).
   static bool canGoBackFrom(Map<String, dynamic> op) => canGoBack && mapEquals(op, _lastOpen);
 
-  static void run(BuildContext context, Map<String, dynamic> op) {
+  static Future<void> run(BuildContext context, Map<String, dynamic> op) async {
     switch (op['op']) {
       case 'open':
         _open(context, op);
       case 'player':
         final h = context.read<PlayerHub>().value;
-        if (h is! LecturePlayer) return;
+        if (h is! LecturePlayer || (op['lecture_id'] != null && h.lectureId != op['lecture_id'])) {
+          showSnack(context, l10n.botNoLecture);
+          return;
+        }
         switch (op['action']) {
           case 'play':
-            h.player.play();
+            await h.play();
           case 'pause':
-            h.player.pause();
+            await h.pause();
           case 'seek':
-            h.seekTo(((op['seconds'] as num?) ?? 0).round() * 1000);
+            h.seekTo((((op['seconds'] as num?) ?? 0) * 1000).round());
           case 'speed':
             h.setRate(((op['rate'] as num?) ?? 1).toDouble());
+        }
+      case 'canvas':
+        final player = context.read<PlayerHub>().value;
+        final execute = player is LecturePlayer ? player.canvasCommand : null;
+        try {
+          final completed = execute != null && await execute(op);
+          if (!completed && context.mounted) showSnack(context, l10n.studySelectionChanged);
+        } catch (_) {
+          if (context.mounted) showSnack(context, l10n.studySelectionChanged);
         }
       case 'prefs':
         final set = (op['set'] as Map?)?.cast<String, dynamic>();
@@ -110,13 +123,13 @@ abstract final class BotOps {
     final tab = _tabTargets[target];
     // Tabs sit under full-screen routes (the compact assistant, a sheet, the
     // player): close them so the page shows, as the chat's buttons do.
-    if (tab != null || const {'course', 'note', 'sources', 'lms'}.contains(target)) rootNavigator.currentState?.popUntil((r) => r.isFirst);
+    if (tab != null || const {'course', 'note', 'sources', 'lms'}.contains(target)) rootNavigatorKey.currentState?.popUntil((r) => r.isFirst);
     if (tab != null) {
       ShellNav.goTo(tab);
       final day = DateTime.tryParse('${op['day'] ?? ''}');
       if (target == 'schedule' && day != null) context.read<ScheduleFocus>().value = day;
       final section = op['section'];
-      if (target == 'settings' && section is String) SettingsNav.open(section);
+      if (target == 'settings' && section is String) context.read<SettingsFocus>().value = section;
       return;
     }
     void pushTab(int t, Widget page) {
@@ -125,7 +138,7 @@ abstract final class BotOps {
     }
 
     void pushRoot(Widget page) {
-      rootNavigator.currentState?.push(MaterialPageRoute(builder: (_) => page));
+      rootNavigatorKey.currentState?.push(MaterialPageRoute(builder: (_) => page));
       _rootPushed = true;
     }
 
@@ -141,6 +154,8 @@ abstract final class BotOps {
       case 'lecture':
         final t = (op['t'] as num?)?.round();
         pushRoot(PlayerPage(lectureId: '${op['lecture_id']}', startMs: t == null ? null : t * 1000));
+      case 'canvas':
+        pushRoot(PlayerPage(lectureId: '${op['lecture_id']}', canvasCardId: ''));
       case 'activity':
         pushRoot(const ActivityPage());
       case 'usage':
@@ -154,7 +169,7 @@ abstract final class BotOps {
   static void back() {
     final tab = _backTab;
     if (tab == null) return;
-    if (_rootPushed) rootNavigator.currentState?.maybePop();
+    if (_rootPushed) rootNavigatorKey.currentState?.maybePop();
     if (_pushedTab != null) ShellNav.pop(_pushedTab!);
     if (tab != ShellNav.current) ShellNav.goTo(tab);
     _backTab = null;

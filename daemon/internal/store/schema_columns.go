@@ -1,0 +1,22 @@
+package store
+
+// ensureColumns adds columns that CREATE TABLE leaves unchanged on an existing index.
+func (s *Store) ensureColumns() error {
+	for _, c := range []struct{ table, name, ddl string }{
+		{"courses", "source", `ALTER TABLE courses ADD COLUMN source TEXT NOT NULL DEFAULT ''`},
+		{"courses", "url", `ALTER TABLE courses ADD COLUMN url TEXT NOT NULL DEFAULT ''`},
+		{"lectures", "url", `ALTER TABLE lectures ADD COLUMN url TEXT NOT NULL DEFAULT ''`},
+		{"jobs", "verify_legacy_parse", `ALTER TABLE jobs ADD COLUMN verify_legacy_parse INTEGER NOT NULL DEFAULT 0`},
+	} {
+		var n int
+		if err := s.DB.QueryRow(`SELECT COUNT(*) FROM pragma_table_info(?) WHERE name=?`, c.table, c.name).Scan(&n); err != nil {
+			return err
+		}
+		if n == 0 {
+			if _, err := s.DB.Exec(c.ddl); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}

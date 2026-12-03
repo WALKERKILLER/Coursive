@@ -9,9 +9,11 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/walkerkiller/coursive/daemon/internal/canvasfiles"
 )
 
-func TestStudyConversationIsolationCASAndUpgradeBackup(t *testing.T) {
+func TestStudyConversationIsolationCASAndSplitHistory(t *testing.T) {
 	l, _ := reviewFixture(t)
 	ctx := context.Background()
 	before, e := l.StudyCanvas(ctx, "one")
@@ -24,8 +26,15 @@ func TestStudyConversationIsolationCASAndUpgradeBackup(t *testing.T) {
 		t.Fatal(e)
 	}
 	lec, _ := l.Store.Lecture(ctx, "one")
-	file := filepath.Join(l.Root, lec.Dir, "study-canvas.json")
-	original, _ := os.ReadFile(file)
+	board, e := os.OpenRoot(filepath.Join(l.Root, lec.Dir))
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer board.Close()
+	original, e := canvasfiles.Current(board)
+	if e != nil {
+		t.Fatal(e)
+	}
 	for _, id := range []string{"first", "second"} {
 		c, e := l.StudyConversation(ctx, "one", id, nil)
 		if e != nil {
@@ -54,8 +63,8 @@ func TestStudyConversationIsolationCASAndUpgradeBackup(t *testing.T) {
 	if _, e = l.SaveStudyCanvas(ctx, "one", before); e != nil {
 		t.Fatal(e)
 	}
-	backup, e := os.ReadFile(filepath.Join(l.Root, lec.Dir, "study-canvas.pre-v3.json"))
-	if e != nil || string(backup) != string(original) {
+	backup, e := canvasfiles.Export(board, original.Heads[0])
+	if e != nil || string(backup.Document) != string(original.Document) {
 		t.Fatal("upgrade did not preserve original bytes", e)
 	}
 	reopened, e := l.StudyCanvas(ctx, "one")

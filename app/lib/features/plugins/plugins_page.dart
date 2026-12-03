@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -9,12 +8,13 @@ import '../../core/app_state.dart';
 import '../../core/models.dart';
 import '../../core/plugins.dart';
 import '../../core/plugin_navigation.dart';
-import '../../shell.dart';
+import '../../core/shell_navigation.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/horizontal_scroller.dart';
 import '../../widgets/pickers.dart';
+import '../../widgets/plugin_glyph.dart';
 import '../../widgets/states.dart';
-import '../practice/quiz.dart' show askInSheet;
+import '../assistant/assistant_presentation.dart' show askInSheet;
 import '../sources/source_market.dart';
 import '../sources/sources_page.dart';
 import 'plugin_views.dart';
@@ -22,6 +22,64 @@ import '../../l10n/l10n.dart';
 
 // The 插件 tab: discover, install and manage plugins
 // (docs/specs/0004-plugin-platform.md).
+
+/// Lists the pages contributed by active plugins and opens them through the
+/// host outlet. This is the mobile extension center and the desktop launcher
+/// until the rail learns to pin plugin pages.
+class PluginPageLauncher extends StatelessWidget {
+  const PluginPageLauncher({super.key, required this.store});
+
+  final PluginStore store;
+
+  @override
+  Widget build(BuildContext context) {
+    final registry = context.watch<PluginNavigationRegistry?>();
+    final pages = <(PluginEntry, PluginPageContribution)>[];
+    for (final entry in store.entries('pages')) {
+      final page = PluginPageContribution.fromEntry(entry);
+      // Legacy action pages are invoked directly. Document pages must match
+      // the contribution accepted by the running host.
+      final active = registry != null && page.hostRendered
+          ? registry.currentPage(page)
+          : page;
+      if (active != null) pages.add((entry, active));
+    }
+    if (pages.isEmpty) return const SizedBox.shrink();
+    final tt = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(Space.md, Space.md, 0, Space.sm),
+          child: Text(
+            l10n.pluginPages,
+            style: tt.labelLarge?.copyWith(color: cs.onSurfaceVariant),
+          ),
+        ),
+        for (final (entry, page) in pages)
+          ListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: Space.md),
+            leading: Icon(pluginIcon(page.icon), color: cs.primary),
+            title: Text(page.title),
+            subtitle: Text(
+              page.pluginId,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () => page.hostRendered
+                ? Navigator.of(context, rootNavigator: true).push(
+                    MaterialPageRoute(
+                      builder: (_) => PluginPageOutlet(page: page),
+                    ),
+                  )
+                : runPluginEntry(context, entry, const {}),
+          ),
+      ],
+    );
+  }
+}
 
 final _surfaceLabels = {
   'note.toolbar': l10n.pluginSlotNoteToolbar,
@@ -233,7 +291,7 @@ class _PluginsPageState extends State<PluginsPage> {
           _header(store, sources, pad, compact),
           Expanded(
             child: AnimatedSwitcher(
-              duration: Motion.medium2,
+              duration: Motion.durationOf(context, Motion.medium2),
               switchInCurve: Motion.emphasizedDecelerate,
               switchOutCurve: Motion.emphasizedAccelerate,
               layoutBuilder: _fill,
@@ -299,7 +357,7 @@ class _PluginsPageState extends State<PluginsPage> {
       borderRadius: Corners.all(Corners.xl),
       clipBehavior: Clip.antiAlias,
       child: AnimatedSwitcher(
-        duration: Motion.medium2,
+        duration: Motion.durationOf(context, Motion.medium2),
         switchInCurve: Motion.emphasizedDecelerate,
         switchOutCurve: Motion.emphasizedAccelerate,
         layoutBuilder: _fill,
@@ -418,7 +476,7 @@ class _PluginsPageState extends State<PluginsPage> {
       child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Expanded(child: list),
         AnimatedContainer(
-          duration: Motion.medium4,
+          duration: Motion.durationOf(context, Motion.medium4),
           curve: Motion.emphasized,
           width: _picked == null ? 0 : paneW + pad,
           child: ClipRect(
@@ -701,53 +759,6 @@ class _InstalledRow extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-/// The plugin's icon on a tonal, softly scalloped shape. With [id] the tone
-/// rotates among primary, secondary and tertiary so neighbours differ.
-class PluginGlyph extends StatelessWidget {
-  const PluginGlyph({super.key, required this.icon, this.id, this.size = 48, this.muted = false, this.color, this.onColor});
-  final Object? icon, id;
-  final double size;
-  final bool muted;
-  final Color? color, onColor;
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final shape = size >= 64
-        ? const StarBorder(points: 9, innerRadiusRatio: 0.86, pointRounding: 0.55, valleyRounding: 0.45)
-        : RoundedRectangleBorder(borderRadius: BorderRadius.circular(size * 0.32)) as ShapeBorder;
-    final image = pluginIconImage(icon);
-    if (image != null) {
-      // A logo keeps its own colors on white, in light and dark themes.
-      final mark = image.svg
-          ? SvgPicture.memory(image.bytes, fit: BoxFit.contain)
-          : Image.memory(image.bytes, fit: BoxFit.contain, gaplessPlayback: true, filterQuality: FilterQuality.medium);
-      return Container(
-        width: size,
-        height: size,
-        padding: EdgeInsets.all(size * (size >= 64 ? 0.2 : 0.12)),
-        decoration: ShapeDecoration(color: Colors.white, shape: shape),
-        child: Opacity(opacity: muted ? 0.5 : 1, child: mark),
-      );
-    }
-    final (bg, fg) = muted
-        ? (cs.surfaceContainerHighest, cs.outline)
-        : color != null
-            ? (color!, onColor ?? cs.onPrimaryContainer)
-            : switch (id == null ? 0 : '$id'.codeUnits.fold(0, (a, b) => a + b) % 3) {
-                0 => (cs.primaryContainer, cs.onPrimaryContainer),
-                1 => (cs.secondaryContainer, cs.onSecondaryContainer),
-                _ => (cs.tertiaryContainer, cs.onTertiaryContainer),
-              };
-    return Container(
-      width: size,
-      height: size,
-      decoration: ShapeDecoration(color: bg, shape: shape),
-      child: Icon(pluginIcon(icon), size: size * 0.5, color: fg),
     );
   }
 }

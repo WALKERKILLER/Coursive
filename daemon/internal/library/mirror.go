@@ -1,15 +1,22 @@
 package library
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"io/fs"
 	"log"
 	"os"
-	"path/filepath"
+	"path"
 	"runtime"
+	"slices"
 	"strings"
+
+	"github.com/walkerkiller/coursive/daemon/internal/canvasfiles"
+	"github.com/walkerkiller/coursive/daemon/internal/filecommit"
 )
 
 // Mirrored writes change the index and a JSON file in the library together
@@ -28,85 +35,226 @@ import (
 // treated as uncommitted: the previous file returns.
 
 const journalDir = ".mirror-journal"
+const journalPublicationLease = ".publish.lock"
 
 type journalEntry struct {
-	Path    string `json:"path"` // library-relative, slash separated
-	Existed bool   `json:"existed"`
-	Old     []byte `json:"old,omitempty"`
+	Path      string  `json:"path"` // library-relative, slash separated
+	Existed   bool    `json:"existed"`
+	Old       []byte  `json:"old,omitempty"`
+	MoveTo    string  `json:"move_to,omitempty"`
+	Rooted    bool    `json:"rooted,omitempty"`
+	AfterHash *string `json:"after_hash,omitempty"` // intended bytes, empty for removal, nil for unverified entries
 }
 
 type journal struct {
-	Token   string         `json:"token"`
-	Entries []journalEntry `json:"entries"`
+	Token           string         `json:"token"`
+	BatchID         string         `json:"batch_id,omitempty"`
+	CoursewareStage string         `json:"courseware_stage,omitempty"`
+	Entries         []journalEntry `json:"entries"`
 }
 
 // mirrorTx journals the file changes of one index transaction.
 type mirrorTx struct {
-	l      *Library
-	j      journal
-	failed bool // a restore failed: the journal stays for recovery
+	l *Library
+	j journal
 }
 
 func (l *Library) beginMirror() *mirrorTx { return &mirrorTx{l: l, j: journal{Token: NewID()}} }
 
 func (m *mirrorTx) token() string { return m.j.Token }
 
-func (l *Library) journalPath(token string) string {
-	return filepath.Join(l.Root, journalDir, token+".json")
-}
-
-// replace journals path's current content, then writes v as JSON to it.
-// The returned undo does nothing: finish restores files once it knows the
-// outcome, since a failed commit call does not always mean a rollback.
-func (m *mirrorTx) replace(path string, v any) (func(), error) {
-	b, err := json.MarshalIndent(v, "", "  ")
+func (l *Library) openMirrorJournal(create bool) (*os.Root, error) {
+	root, err := os.OpenRoot(l.Root)
 	if err != nil {
 		return nil, err
 	}
-	return m.change(path, append(b, '\n'), false)
+	defer root.Close()
+	return openMirrorJournalDirectory(root, create)
 }
 
-// remove journals path's current content, then deletes it.
-func (m *mirrorTx) remove(path string) (func(), error) { return m.change(path, nil, true) }
-
-func (m *mirrorTx) change(path string, b []byte, remove bool) (func(), error) {
-	old, err := os.ReadFile(path)
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return nil, err
-	}
-	m.j.Entries = append(m.j.Entries, journalEntry{Path: m.l.Rel(path), Existed: err == nil, Old: old})
-	if err := m.save(); err != nil {
-		m.j.Entries = m.j.Entries[:len(m.j.Entries)-1]
-		return nil, err
-	}
-	if remove {
-		if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+// A missing directory is an empty journal when create is false.
+func openMirrorJournalDirectory(root *os.Root, create bool) (*os.Root, error) {
+	dir, err := openRootedDirectory(root, journalDir)
+	if errors.Is(err, os.ErrNotExist) {
+		if !create {
+			return nil, nil
+		}
+		if err := root.Mkdir(journalDir, 0o700); err != nil && !errors.Is(err, os.ErrExist) {
 			return nil, err
 		}
-	} else if err := writeFileAtomic(path, b); err != nil {
+		dir, err = openRootedDirectory(root, journalDir)
+		if errors.Is(err, os.ErrNotExist) {
+			return nil, fileChanged(journalDir)
+		}
+	}
+	if errors.Is(err, ErrStudyInvalid) {
+		return nil, fmt.Errorf("%w: invalid mirror journal directory", ErrStudyInvalid)
+	}
+	return dir, err
+}
+
+func checkJournalLeaf(dir *os.Root, name string) error {
+	info, err := dir.Lstat(name)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err == nil && !info.Mode().IsRegular() {
+		return fmt.Errorf("%w: expected a regular file at %q", ErrStudyInvalid, name)
+	}
+	return err
+}
+
+// publishJSON uses the same guarded publication as other journal files.
+func (m *mirrorTx) publishJSON(rel string, value any) error {
+	return m.writeJSON(rel, value, false)
+}
+
+func (m *mirrorTx) writeJSON(rel string, value any, vacant bool) error {
+	root, err := os.OpenRoot(m.l.Root)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	if dir := path.Dir(rel); dir != "." {
+		if err := checkedLibraryDir(root, dir, value != nil); err != nil &&
+			!(value == nil && errors.Is(err, os.ErrNotExist)) {
+			return err
+		}
+	}
+	var before []byte
+	if !vacant {
+		before, err = mirrorFileBytes(root, rel)
+		if err != nil {
+			return err
+		}
+	}
+	if value == nil {
+		return m.replaceRooted(root, rel, before, nil)
+	}
+	raw, err := json.MarshalIndent(value, "", "  ")
+	if err != nil {
+		return err
+	}
+	return m.replaceRooted(root, rel, before, append(raw, '\n'))
+}
+
+func (m *mirrorTx) record(e journalEntry) error {
+	m.j.Entries = append(m.j.Entries, e)
+	if err := m.save(); err != nil {
+		m.j.Entries = m.j.Entries[:len(m.j.Entries)-1]
+		return err
+	}
+	return nil
+}
+
+func (m *mirrorTx) move(root *os.Root, from, to string) error {
+	return m.moveWithRollbackHash(root, from, to, nil)
+}
+
+// A rollback hash keeps recovery from taking an independently changed file.
+func (m *mirrorTx) moveWithRollbackHash(root *os.Root, from, to string, hash *string) error {
+	info, err := root.Lstat(from)
+	if err != nil {
+		return err
+	}
+	if !info.Mode().IsRegular() && !info.IsDir() {
+		return ErrStudyInvalid
+	}
+	if err := vacantCoursePath(root, to); err != nil {
+		return err
+	}
+	if err := m.record(journalEntry{Path: from, MoveTo: to, AfterHash: hash}); err != nil {
+		return err
+	}
+	if info.Mode().IsRegular() || path.Dir(to) == m.j.CoursewareStage || from == m.j.CoursewareStage+"/output" {
+		return moveVacantCourseFile(root, from, to)
+	}
+	return root.Rename(from, to)
+}
+
+func moveVacantCourseFile(root *os.Root, from, to string) error {
+	err := filecommit.MoveNew(root, from, to)
+	if errors.Is(err, os.ErrExist) {
+		return fileChanged(to)
+	}
+	return err
+}
+
+func (m *mirrorTx) replaceRooted(root *os.Root, rel string, before, after []byte) error {
+	current, err := mirrorFileBytes(root, rel)
+	if err != nil {
+		return err
+	}
+	if (current == nil) != (before == nil) || !bytes.Equal(current, before) {
+		return fmt.Errorf("%w: file changed at %q", ErrStudyConflict, rel)
+	}
+	hash := ""
+	if after != nil {
+		hash = materialHash(after)
+	}
+	if err := m.record(journalEntry{Path: rel, Existed: before != nil, Old: before, Rooted: true, AfterHash: &hash}); err != nil {
+		return err
+	}
+	if after == nil {
+		if before == nil {
+			return nil // the delete was already reflected on disk
+		}
+		return root.Remove(rel)
+	}
+	return filecommit.PrivateBytes(root, rel, after)
+}
+
+// A missing file has a nil image. An existing empty file has a non-nil image.
+func mirrorFileBytes(root *os.Root, rel string) ([]byte, error) {
+	f, err := openRootedRegularFile(root, rel)
+	switch {
+	case errors.Is(err, os.ErrNotExist):
+		return nil, nil
+	case errors.Is(err, ErrStudyInvalid):
+		return nil, fmt.Errorf("%w: expected a regular file at %q", ErrStudyConflict, rel)
+	case err != nil:
 		return nil, err
 	}
-	return func() {}, nil
+	defer f.Close()
+	return io.ReadAll(f)
 }
 
 func (m *mirrorTx) save() error {
-	dir := filepath.Join(m.l.Root, journalDir)
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return err
-	}
-	b, err := json.Marshal(m.j)
+	dir, err := m.l.openMirrorJournal(true)
 	if err != nil {
 		return err
 	}
-	if err := writeFileAtomic(m.l.journalPath(m.j.Token), b); err != nil {
+	defer dir.Close()
+	return writeMirrorJournal(dir, m.j.Token+".json", m.j)
+}
+
+func writeMirrorJournal(dir *os.Root, name string, j journal) error {
+	lease, err := acquireLibraryLease(dir, journalPublicationLease)
+	if err != nil {
 		return err
 	}
-	return syncDir(dir)
+	if lease == nil {
+		return fileChanged(journalDir)
+	}
+	defer lease.Close()
+	if err := checkJournalLeaf(dir, name); err != nil {
+		return err
+	}
+	b, err := json.Marshal(j)
+	if err != nil {
+		return err
+	}
+	if err := filecommit.Replace(dir, name, bytes.NewReader(b), 0644); err != nil {
+		return err
+	}
+	return syncDirectory(dir.Open("."))
 }
 
 // finish settles the files once the index transaction returned err.
 func (m *mirrorTx) finish(ctx context.Context, err error) {
-	if len(m.j.Entries) == 0 {
+	// SQLite may report cancellation after files were published.
+	ctx = context.WithoutCancel(ctx)
+	if len(m.j.Entries) == 0 && m.j.CoursewareStage == "" {
 		return
 	}
 	committed := err == nil
@@ -118,84 +266,386 @@ func (m *mirrorTx) finish(ctx context.Context, err error) {
 		}
 		committed = ok
 	}
-	if !committed {
-		for i := len(m.j.Entries) - 1; i >= 0; i-- {
-			if rerr := m.l.restoreEntry(m.j.Entries[i]); rerr != nil {
-				log.Printf("restore %s: %v", m.j.Entries[i].Path, rerr)
-				m.failed = true
-			}
-		}
-		if m.failed {
-			return
-		}
+	if err := m.l.settleMirror(ctx, m.j, committed); err != nil {
+		log.Printf("mirror %s: %v", m.token(), err)
 	}
-	m.l.dropJournal(ctx, m.j.Token)
 }
 
-func (l *Library) restoreEntry(e journalEntry) error {
-	p := l.Abs(e.Path)
-	if !e.Existed {
-		if err := os.Remove(p); err != nil && !errors.Is(err, os.ErrNotExist) {
+// settleMirror is shared by normal completion and startup recovery. A token
+// recorded in SQLite proves that the published files belong to a commit.
+func (l *Library) settleMirror(ctx context.Context, j journal, committed bool) error {
+	dir, err := l.openMirrorJournal(false)
+	if err != nil {
+		return err
+	}
+	if dir != nil {
+		defer dir.Close()
+	}
+	return l.settleMirrorInDir(ctx, dir, j, committed)
+}
+
+func (l *Library) settleMirrorInDir(ctx context.Context, dir *os.Root, j journal, committed bool) error {
+	if j.CoursewareStage != "" {
+		if _, err := coursewareStageFor(j); err != nil {
 			return err
 		}
-		return nil
 	}
-	return writeFileAtomic(p, e.Old)
+	if !committed {
+		pending, err := l.restoreJournalEntries(ctx, j, false)
+		if err != nil {
+			return err
+		}
+		if len(pending) > 0 {
+			if dir == nil {
+				return os.ErrNotExist
+			}
+			j.Entries = pending
+			from := j.Token + ".json"
+			if err := writeMirrorJournal(dir, from, j); err != nil {
+				return err
+			}
+			if err := filecommit.MoveNew(dir, from, mirrorConflictName(j)); err != nil {
+				return err
+			}
+			log.Printf("mirror journal %s: retained conflicting files", j.Token)
+			return syncDirectory(dir.Open("."))
+		}
+	}
+	if j.CoursewareStage != "" {
+		if err := l.discardCoursewareStage(j.CoursewareStage); err != nil {
+			return err
+		}
+	}
+	return l.dropJournalInDir(ctx, dir, j.Token)
 }
 
-func (l *Library) dropJournal(ctx context.Context, token string) {
-	if err := os.Remove(l.journalPath(token)); err != nil && !errors.Is(err, os.ErrNotExist) {
-		log.Printf("journal %s: %v", token, err)
-		return
+func mirrorConflictName(j journal) string {
+	if courseBatchID.MatchString(j.BatchID) {
+		return j.BatchID + "." + j.Token + ".conflict"
 	}
-	if err := l.Store.ForgetMirrorCommit(ctx, token); err != nil {
-		log.Printf("journal %s: %v", token, err)
+	return j.Token + ".conflict"
+}
+
+func (l *Library) restoreJournalEntries(ctx context.Context, j journal, repair bool) ([]journalEntry, error) {
+	var pending []journalEntry
+	var failure error
+	for i := len(j.Entries) - 1; i >= 0; i-- {
+		entry := j.Entries[i]
+		if err := l.restoreEntry(ctx, entry, j.CoursewareStage, repair); err != nil {
+			if errors.Is(err, ErrStudyConflict) {
+				pending = append(pending, entry)
+			} else {
+				failure = errors.Join(failure, fmt.Errorf("restore %s: %w", entry.Path, err))
+			}
+		}
 	}
+	slices.Reverse(pending)
+	return pending, failure
+}
+
+func (l *Library) restoreEntry(ctx context.Context, e journalEntry, stage string, repair bool) error {
+	if !journalPathValid(e.Path) || (e.MoveTo != "" && !journalPathValid(e.MoveTo)) {
+		return ErrStudyInvalid
+	}
+	root, err := os.OpenRoot(l.Root)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	if e.MoveTo != "" {
+		return restoreMirrorMove(ctx, root, e, stage, repair)
+	}
+	if dir := path.Dir(e.Path); dir != "." {
+		if err := checkedLibraryDir(root, dir, false); err != nil {
+			if !e.Existed && errors.Is(err, os.ErrNotExist) {
+				return nil
+			}
+			return err
+		}
+	}
+	if e.AfterHash != nil {
+		current, err := mirrorFileBytes(root, e.Path)
+		if err != nil {
+			return err
+		}
+		if (current != nil) == e.Existed && bytes.Equal(current, e.Old) {
+			return nil // change never published, or already restored
+		}
+		if repair {
+			// A retained conflict may have been edited since rollback stopped.
+			// Manual repair only publishes to a vacant path.
+			if current != nil || !e.Existed {
+				return fileChanged(e.Path)
+			}
+			err := filecommit.Create(root, e.Path, bytes.NewReader(e.Old), 0600)
+			if errors.Is(err, os.ErrExist) {
+				return fileChanged(e.Path)
+			}
+			return err
+		}
+		hash := ""
+		if current != nil {
+			hash = materialHash(current)
+		}
+		if hash != *e.AfterHash {
+			return fmt.Errorf("%w: independently changed file %q", ErrStudyConflict, e.Path)
+		}
+	} else if err := checkJournalLeaf(root, e.Path); err != nil {
+		return err
+	}
+	if e.Existed {
+		if !e.Rooted {
+			return filecommit.Replace(root, e.Path, bytes.NewReader(e.Old), 0644)
+		}
+		return filecommit.PrivateBytes(root, e.Path, e.Old)
+	}
+	if err := root.Remove(e.Path); !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	return nil
+}
+
+func journalPathValid(rel string) bool {
+	return fs.ValidPath(rel) && canvasfiles.PortablePath(rel)
+}
+
+func restoreMirrorMove(ctx context.Context, root *os.Root, e journalEntry, stage string, repair bool) error {
+	disposable := stage != "" && (e.Path == stage+"/output" || strings.HasPrefix(e.Path, stage+"/output/"))
+	stagedRemoval := stage != "" && path.Dir(e.MoveTo) == stage
+	if err := checkedStudyDir(root, path.Dir(e.Path), false); err != nil &&
+		!(disposable && errors.Is(err, os.ErrNotExist)) {
+		return err
+	}
+	if err := checkedStudyDir(root, path.Dir(e.MoveTo), false); err != nil &&
+		!((disposable || stagedRemoval) && errors.Is(err, os.ErrNotExist)) {
+		return err
+	}
+	beforeInfo, before := root.Lstat(e.Path)
+	afterInfo, after := root.Lstat(e.MoveTo)
+	if disposable && os.IsNotExist(before) && os.IsNotExist(after) {
+		return nil // Stage cleanup finished before the journal could be removed.
+	}
+	if before == nil && os.IsNotExist(after) {
+		return nil
+	}
+	if after == nil && (os.IsNotExist(before) || (before == nil && os.SameFile(beforeInfo, afterInfo))) {
+		if !afterInfo.Mode().IsRegular() && !afterInfo.IsDir() {
+			return fileChanged(e.MoveTo)
+		}
+		if e.AfterHash != nil {
+			if !afterInfo.Mode().IsRegular() {
+				return fileChanged(e.MoveTo)
+			}
+			hash, _, err := courseFileVersion(ctx, root, e.MoveTo)
+			if err != nil {
+				return err
+			}
+			if hash != *e.AfterHash {
+				return fileChanged(e.MoveTo)
+			}
+		}
+		if before == nil {
+			return root.Remove(e.MoveTo)
+		}
+		if repair || afterInfo.Mode().IsRegular() || stagedRemoval || disposable {
+			return moveVacantCourseFile(root, e.MoveTo, e.Path)
+		}
+		return root.Rename(e.MoveTo, e.Path)
+	}
+	if before != nil && !os.IsNotExist(before) {
+		return before
+	}
+	if after != nil && !os.IsNotExist(after) {
+		return after
+	}
+	return fmt.Errorf("%w: ambiguous move %q to %q", ErrStudyConflict, e.Path, e.MoveTo)
+}
+
+func (l *Library) dropJournal(ctx context.Context, token string) error {
+	dir, err := l.openMirrorJournal(false)
+	if err != nil {
+		return err
+	}
+	if dir != nil {
+		defer dir.Close()
+	}
+	return l.dropJournalInDir(ctx, dir, token)
+}
+
+func (l *Library) dropJournalInDir(ctx context.Context, dir *os.Root, token string) error {
+	if dir != nil {
+		name := token + ".json"
+		if err := checkJournalLeaf(dir, name); err != nil {
+			return err
+		}
+		if err := dir.Remove(name); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+		if err := syncDirectory(dir.Open(".")); err != nil {
+			return err
+		}
+	}
+	return l.Store.ForgetMirrorCommit(ctx, token)
+}
+
+// Called after startup recovery, under the same lock as journal publication.
+func (l *Library) pruneOrphanMirrorCommits(ctx context.Context) error {
+	root, err := os.OpenRoot(l.Root)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	for _, kind := range coursewareStageKinds {
+		lease, err := acquireArtifactLease(root, kind, "")
+		if err != nil || lease == nil {
+			return err
+		}
+		defer lease.Close()
+	}
+	dir, err := openMirrorJournalDirectory(root, false)
+	if err != nil {
+		return err
+	}
+	if dir == nil {
+		return l.Store.PruneOrphanMirrorCommits(ctx)
+	}
+	defer dir.Close()
+	entries, err := fs.ReadDir(dir.FS(), ".")
+	if err != nil {
+		return err
+	}
+	for _, d := range entries {
+		if strings.HasSuffix(d.Name(), ".json") || strings.HasSuffix(d.Name(), ".conflict") {
+			return nil
+		}
+	}
+	return l.Store.PruneOrphanMirrorCommits(ctx)
 }
 
 // recoverMirrors settles journals left by an interrupted write. The caller
 // holds l.mirrorMu.
 func (l *Library) recoverMirrors(ctx context.Context) error {
-	dir := filepath.Join(l.Root, journalDir)
-	ents, err := os.ReadDir(dir)
-	if errors.Is(err, os.ErrNotExist) {
-		return nil
-	} else if err != nil {
+	dir, err := l.openMirrorJournal(false)
+	if err != nil || dir == nil {
 		return err
 	}
+	defer dir.Close()
+	ents, err := fs.ReadDir(dir.FS(), ".")
+	if err != nil {
+		return err
+	}
+	if err := pruneJournalPublications(dir, ents); err != nil {
+		log.Printf("prune mirror journal publications: %v", err)
+	}
 	for _, d := range ents {
-		p := filepath.Join(dir, d.Name())
-		if !strings.HasSuffix(d.Name(), ".json") {
-			os.Remove(p) // an interrupted journal write; its file change never started
+		token, ok := strings.CutSuffix(d.Name(), ".json")
+		if !ok {
 			continue
 		}
-		var j journal
-		b, err := os.ReadFile(p)
-		if err == nil {
-			err = json.Unmarshal(b, &j)
+		j, err := readMirrorJournal(dir, token)
+		if errors.Is(err, os.ErrNotExist) {
+			continue
 		}
-		if err != nil || j.Token+".json" != d.Name() {
-			return fmt.Errorf("mirror journal %s: unreadable", d.Name())
-		}
-		ok, err := l.Store.MirrorCommitted(ctx, j.Token)
 		if err != nil {
 			return err
 		}
-		if !ok {
-			for i := len(j.Entries) - 1; i >= 0; i-- {
-				if err := l.restoreEntry(j.Entries[i]); err != nil {
-					return fmt.Errorf("restore %s: %w", j.Entries[i].Path, err)
-				}
-			}
-			log.Printf("mirror journal %s: restored %d file(s) of an unfinished write", j.Token, len(j.Entries))
+		if j.CoursewareStage != "" {
+			err = l.recoverCoursewareMirror(ctx, dir, j)
+		} else {
+			err = l.recoverMirror(ctx, dir, j)
 		}
-		l.dropJournal(ctx, j.Token)
+		if err != nil {
+			return fmt.Errorf("mirror journal %s: %w", d.Name(), err)
+		}
 	}
 	return nil
 }
 
-func syncDir(dir string) error {
-	f, err := os.Open(dir)
+func pruneJournalPublications(dir *os.Root, entries []fs.DirEntry) error {
+	var abandoned []string
+	for _, d := range entries {
+		if d.Type().IsRegular() && filecommit.IsPublicationTemp(d.Name()) {
+			abandoned = append(abandoned, d.Name())
+		}
+	}
+	if len(abandoned) == 0 {
+		return nil
+	}
+	// mirrorMu coordinates this Library instance. The lease also excludes
+	// an active journal publication by a second process.
+	lease, err := acquireLibraryLease(dir, journalPublicationLease)
+	if err != nil || lease == nil {
+		return err
+	}
+	defer lease.Close()
+	for _, name := range abandoned {
+		info, err := dir.Lstat(name)
+		if errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		if info.Mode().IsRegular() {
+			if err := dir.Remove(name); err != nil && !errors.Is(err, os.ErrNotExist) {
+				return err
+			}
+		}
+	}
+	return syncDirectory(dir.Open("."))
+}
+
+func readMirrorJournal(dir *os.Root, token string) (journal, error) {
+	j, err := readMirrorJournalFile(dir, token+".json")
+	if err == nil && j.Token != token {
+		err = fmt.Errorf("mirror journal %s: incorrect token", token)
+	}
+	return j, err
+}
+
+func readMirrorJournalFile(dir *os.Root, name string) (journal, error) {
+	var j journal
+	file, err := openRootedRegularFile(dir, name)
+	if err != nil {
+		return j, err
+	}
+	defer file.Close()
+	b, err := io.ReadAll(file)
+	if err != nil {
+		return j, err
+	}
+	wire := struct {
+		*journal
+		ParseStage string `json:"parse_stage"`
+	}{journal: &j}
+	if err := json.Unmarshal(b, &wire); err != nil || !coursewareStageID.MatchString(j.Token) {
+		return j, fmt.Errorf("mirror journal %s: unreadable", name)
+	}
+	if j.CoursewareStage == "" {
+		j.CoursewareStage = wire.ParseStage
+	} else if wire.ParseStage != "" && wire.ParseStage != j.CoursewareStage {
+		return j, fmt.Errorf("mirror journal %s: conflicting stage", name)
+	}
+	return j, nil
+}
+
+func (l *Library) recoverMirror(ctx context.Context, dir *os.Root, j journal) error {
+	// An interrupted exclusive move can leave both journal names linked.
+	if retained, err := dir.Lstat(mirrorConflictName(j)); err == nil && retained.Mode().IsRegular() {
+		if active, err := dir.Lstat(j.Token + ".json"); err == nil && os.SameFile(active, retained) {
+			return l.dropJournalInDir(ctx, dir, j.Token)
+		}
+	}
+	ok, err := l.Store.MirrorCommitted(ctx, j.Token)
+	if err != nil {
+		return err
+	}
+	return l.settleMirrorInDir(ctx, dir, j, ok)
+}
+
+func syncDir(dir string) error { return syncDirectory(os.Open(dir)) }
+
+func syncDirectory(f *os.File, err error) error {
 	if err != nil {
 		return err
 	}

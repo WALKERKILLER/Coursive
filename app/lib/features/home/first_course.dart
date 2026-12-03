@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/organic_shapes.dart';
-import '../courses/local_course_dialog.dart';
+import '../courses/course_page.dart' show startLocalCourse;
 import '../plugins/plugins_page.dart' show openPlugins;
 
 /// 首页 without any course: one calm panel that starts the first one, either
@@ -264,7 +264,7 @@ class _Constellation extends StatelessWidget {
                 i,
                 AnimatedRotation(
                   turns: lifted ? turn : 0,
-                  duration: Motion.long2,
+                  duration: Motion.durationOf(context, Motion.long2),
                   curve: Motion.emphasized,
                   child: CustomPaint(
                     painter: _TilePainter(shape, fill),

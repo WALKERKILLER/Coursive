@@ -6,9 +6,10 @@ import 'package:provider/provider.dart';
 
 import 'core/app_state.dart';
 import 'core/models.dart';
+import 'core/shell_navigation.dart';
 import 'core/plugins.dart';
 import 'features/assistant/assistant_controller.dart';
-import 'features/assistant/assistant_panel.dart';
+import 'features/assistant/assistant_presentation.dart';
 import 'features/assistant/bot_avatar.dart';
 import 'features/assistant/bot_ops.dart';
 import 'features/assistant/task_inbox.dart';
@@ -40,18 +41,6 @@ class _Dest {
   final IconData icon;
   final IconData selected;
   final String screen;
-}
-
-/// Tab indices, shared with pages that switch tabs.
-abstract final class Tabs {
-  static const home = 0,
-      courses = 1,
-      schedule = 2,
-      downloads = 3,
-      library = 4,
-      tasks = 5,
-      plugins = 6,
-      settings = 7;
 }
 
 final _dests = [
@@ -116,46 +105,6 @@ const _barTabs = [
   Tabs.settings,
 ];
 
-/// Lets any page switch tabs (e.g. "see all downloads").
-class ShellScope extends InheritedWidget {
-  const ShellScope({super.key, required this.goTo, required super.child});
-  final void Function(int index) goTo;
-  static ShellScope of(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<ShellScope>()!;
-  @override
-  bool updateShouldNotify(ShellScope old) => false;
-}
-
-/// Navigation for widgets outside the tab navigators (the assistant panel).
-abstract final class ShellNav {
-  static void Function(int)? _goTo;
-  static int Function()? _current;
-  static List<GlobalKey<NavigatorState>> _keys = const [];
-
-  static void goTo(int tab) => _goTo?.call(tab);
-
-  /// The selected tab.
-  static int get current => _current?.call() ?? Tabs.home;
-
-  /// Pops the page on top of [tab]'s navigator.
-  static void pop(int tab) {
-    if (tab < _keys.length) _keys[tab].currentState?.maybePop();
-  }
-
-  /// Switches to [tab] and opens [page] on top of it.
-  static void push(int tab, Widget page) {
-    _goTo?.call(tab);
-    if (tab >= _keys.length) return;
-    void go() =>
-        _keys[tab].currentState?.push(MaterialPageRoute(builder: (_) => page));
-    if (_keys[tab].currentState != null) {
-      go();
-    } else {
-      WidgetsBinding.instance.addPostFrameCallback((_) => go());
-    }
-  }
-}
-
 class AppShell extends StatefulWidget {
   const AppShell({super.key});
   @override
@@ -168,6 +117,7 @@ class _AppShellState extends State<AppShell> {
     _dests.length,
     (_) => GlobalKey<NavigatorState>(),
   );
+  late final VoidCallback _detachNavigation;
   final _built = <int>{0};
 
   /// Pages pushed above each tab's root; the phone dock shows on roots only
@@ -187,9 +137,7 @@ class _AppShellState extends State<AppShell> {
   @override
   void initState() {
     super.initState();
-    ShellNav._goTo = _select;
-    ShellNav._current = () => _index;
-    ShellNav._keys = _navKeys;
+    _detachNavigation = ShellNav.attach(_navKeys, _select, () => _index);
     // Plugin notices (coursive.notify) show wherever the user is.
     _notices = context.read<PluginStore>().notices.listen((m) {
       if (mounted) showSnack(context, m);
@@ -222,6 +170,7 @@ class _AppShellState extends State<AppShell> {
 
   @override
   void dispose() {
+    _detachNavigation();
     _notices?.cancel();
     _botOps?.cancel();
     _daemonNotes?.cancel();
@@ -453,7 +402,7 @@ class _AppShellState extends State<AppShell> {
             ),
           ),
           AnimatedSize(
-            duration: Motion.medium4,
+            duration: Motion.durationOf(context, Motion.medium4),
             curve: Motion.emphasized,
             child: docked
                 ? Padding(
@@ -469,7 +418,7 @@ class _AppShellState extends State<AppShell> {
                         borderRadius: BorderRadius.circular(Corners.xl),
                         child: ColoredBox(
                           color: cs.surfaceContainerLow,
-                          child: const AssistantPanel(docked: true),
+                          child: buildAssistantView(context, AssistantPlacement.docked),
                         ),
                       ),
                     ),
@@ -664,79 +613,6 @@ class _BrandPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_BrandPainter o) => o.fill != fill || o.ring != ring;
-}
-
-/// Wraps a page's own floating action button. On phones the assistant's
-/// button sits in the same corner; while a wrapped button shows on the
-/// current tab and route, the assistant's moves up above it.
-class PageFab extends StatefulWidget {
-  const PageFab({super.key, this.visible = true, required this.child});
-
-  /// False while the page keeps the button but hides it (e.g. scaled to zero).
-  final bool visible;
-  final Widget child;
-
-  /// Height of the wrapped buttons (standard and extended FABs).
-  static const double height = 56;
-
-  /// Whether some page's button shows now.
-  static final shown = ValueNotifier(false);
-  static final _showing = <_PageFabState>{};
-
-  @override
-  State<PageFab> createState() => _PageFabState();
-}
-
-class _PageFabState extends State<PageFab> {
-  bool _on = false;
-
-  void _report(bool on) {
-    if (on == _on) return;
-    _on = on;
-    on ? PageFab._showing.add(this) : PageFab._showing.remove(this);
-    // Reported after the frame: the shell's button may not rebuild during this build.
-    WidgetsBinding.instance.addPostFrameCallback(
-      (_) => PageFab.shown.value = PageFab._showing.isNotEmpty,
-    );
-  }
-
-  @override
-  void dispose() {
-    _report(false);
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    // Hidden tabs run with tickers off; covered routes are not current.
-    _report(
-      widget.visible &&
-          TickerMode.valuesOf(context).enabled &&
-          (ModalRoute.isCurrentOf(context) ?? true),
-    );
-    return widget.child;
-  }
-}
-
-/// Holds the shell's own floating button clear of a page's: the page's keeps
-/// the corner and this one rises above it on the same right edge.
-class PageFabClearance extends StatelessWidget {
-  const PageFabClearance({super.key, required this.child});
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => ValueListenableBuilder<bool>(
-    valueListenable: PageFab.shown,
-    builder: (context, up, child) => AnimatedPadding(
-      padding: EdgeInsets.only(bottom: up ? PageFab.height + Space.md : 0),
-      duration: MediaQuery.disableAnimationsOf(context)
-          ? Duration.zero
-          : Motion.medium2,
-      curve: Motion.emphasized,
-      child: child,
-    ),
-    child: child,
-  );
 }
 
 /// The bot on the rail and the compact layout's floating button: tap to

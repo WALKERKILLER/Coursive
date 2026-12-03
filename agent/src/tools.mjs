@@ -6,10 +6,11 @@
 // and loaded on demand with find_tools, so tool schemas do not fill the
 // context of every request.
 import { Type } from "typebox";
-import { api, get } from "./daemon.mjs";
+import { api, get, saveConfirmedTimeline, scheduleItemPath, timelinePath } from "./daemon.mjs";
 import { checkQuiz, QUIZ_PLAYBOOK } from "./practice.mjs";
 import { TASK_WRITES } from "./tasks.mjs";
-import { generateTimeline } from "./timeline.mjs";
+import { draftTimeline } from "./timeline.mjs";
+import { noteRevision, resolveWorkspaceCourse } from "./course-files.mjs";
 import { seeImages } from "./vision.mjs";
 
 export const clock = (ms) => {
@@ -25,7 +26,7 @@ const json = (v) => JSON.stringify(v, null, 1);
 const enc = encodeURIComponent;
 
 const GUIDE = {
- setup: `首页 → 功能准备及设置 → 诊断可检查组件。在线播放按需缓冲，不必先下载整段视频；离线播放需下载。转写复用本地视频，没有时获取临时音视频，再用 ffmpeg 提取音频。导入本地视频还需 ffprobe；macOS PDF 导入需应用自带的 PDFKit 辅助程序；Linux/Android 需 pdfinfo、pdftoppm、pdftotext，Windows 画布 PDF 导入尚未支持。助手运行环境和模型配置分开检查；看图还需支持图像的模型或视觉模型。media_tools 只表示可执行文件存在，不代表模型、网络或解码已验证。缺失字段表示未检查。`,
+ setup: `首页 → 功能准备及设置 → 诊断可检查组件。在线播放按需缓冲，不必先下载整段视频；离线播放需下载。转写复用本地视频，没有时获取临时音视频，再用 ffmpeg 提取音频。导入本地视频还需 ffprobe。画布 PDF 导入在 macOS 使用随应用安装的 PDFKit 辅助程序，在 Windows 使用随应用安装的 PDFium，在 Linux 和 Android 使用 pdfinfo、pdftoppm、pdftotext。遇到导入失败先检查 pdf_backend 的诊断。助手运行环境和模型配置分开检查；看图还需支持图像的模型或视觉模型。media_tools 只表示可执行文件存在，不代表模型、网络或解码已验证。缺失字段表示未检查。`,
 	overview: `Coursive 是录播课程的桌面/移动学习客户端。课程来自本机导入的视频，或来自已安装的来源插件。主要页面：
 - 首页：继续观看、即将到来的日程、最近课程、下载动态。
 - 课程：全部课程（可置顶、改别名、设颜色），点进课程看节次列表，可多选批量下载。
@@ -38,7 +39,7 @@ const GUIDE = {
 	sources: `应用本身不需要登录。没有来源时，在课程页新建本地课程并导入视频即可开始。来源插件把课程平台接入课程库：在 课程 → 来源 里从文件夹安装插件，再按插件要求登录；登录信息只保存在本机的 daemon 中。卸载插件后，已下载的课程仍可阅读，但不再刷新。`,
 	download: `在课程或节次页点“下载”，选择 视频 / PPT 快照 / 转写。下载器为 Go 实现：分段多连接、断点续传、签名过期自动重签、可在设置里限速和调整并发。下载页的“已下载”可以按课次、按类型删除本地文件释放空间；设置里可开启“转写完成后删除视频”。`,
 	transcript: `转写使用免费云端识别（必剪、剪映两个渠道负载均衡，可在 设置 → 转写 中开关渠道和选择分配方式）：自动提取 16kHz 单声道音频，切成 20 分钟的段识别，某渠道被限流时自动冷却并换另一个，已完成的段在重试时保留。结果写入 transcript.srt 与 transcript.md（按约 60 秒分段，带 [mm:ss] 时间戳），并建立全文索引。`,
-	courseware: `来源不一定提供课件，可以自己上传：播放器 → 资料 → 课件 → 上传（PDF、PPT、Word、Excel、图片）。上传后用 MinerU 在线解析为 Markdown（公式、表格、图片都会保留），解析结果保存在课件旁的 .parsed/full.md，助手可以阅读。设置 → 课件解析 里填写 MinerU Token 后单文件可达 200 MB / 200 页、每天 1000 页优先额度；不填写时使用免登录轻量模式（10 MB / 20 页以内）。`,
+	courseware: `来源不一定提供课件，可以自己上传：播放器 → 资料 → 课件 → 上传（PDF、PPT、Word、Excel、图片）。上传后用 MinerU 在线解析为 Markdown（公式、表格、图片都会保留），解析结果保存在课件旁的 .parsed 目录，由课件记录指向当前版本，助手可以阅读。设置 → 课件解析 里填写 MinerU Token 后单文件可达 200 MB / 200 页、每天 1000 页优先额度；不填写时使用免登录轻量模式（10 MB / 20 页以内）。`,
 	outline: `大纲即时间轴：把一节课按阶段分成若干章节（格式“起始-结束：内容”，与课程笔记 skill 的 *_timeline.txt 相同）。在播放器的“大纲”页点“生成大纲”，或让助手生成。章节会显示在进度条上，点击即可跳转。`,
 	schedule: `日程页按月历和列表显示作业、考试、活动。助手只在原话里出现明确日期（如“10月20日交”“下周三考试”）时才会标记，每条都带原话和录像时间点，可以在聊天卡片里撤销。也可以在日程页手动添加、勾选完成。登录提供学习平台的来源后，平台上的作业会自动出现在日程里，点开在学习平台查看，只能勾选完成或从日程隐藏。`,
 	notes: `笔记保存为 Markdown 文件（带 YAML 头），位于 课程库/courses/<课程>/<节次>/notes/。助手整理笔记时以字幕为主，遇到重点和不确定处会查看当时的 PPT、搜索已上传的课件来核对，然后保存，标记为 source: agent。笔记在阅读器里打开：左侧目录、正文里的时间戳/PPT/课件引用点开后在右侧显示原声、当时的 PPT 和课件原文。不能看图的对话模型需要在 设置 → 助手 → 识图模型 里选一个能看图的模型。资料库页面可全文搜索。`,
@@ -226,6 +227,20 @@ export function createTools(conv, pluginGroups = {}, extra = {}) {
 	const all = { ...own, ...pluginGroups };
 	const core = [...CORE, ...(extra.core ?? [])];
 	const plugins = Object.entries(pluginGroups);
+	const saveOutline = async (lectureId, text, before) => {
+		const base = before ?? await get(timelinePath(lectureId));
+		if (!extra.act) {
+			if (base.length) throw Error("覆盖大纲需要用户通过确认卡应用");
+			const chapters = await saveConfirmedTimeline(api, lectureId, text, base);
+			return { content: [{type: "text", text: `已保存 ${chapters.length} 个章节`}], details: { timeline: chapters, lecture_id: lectureId } };
+		}
+		return extra.act({
+			kind: "outline", title: base.length ? "覆盖课次大纲" : "保存课次大纲", doneTitle: "大纲已保存",
+			forceConfirm: !!base.length, lines: [lectureId, ...base.map((c) => c.title)],
+			op: { type: "save_outline", lecture_id: lectureId, text, base },
+			said: (r) => `已保存 ${r.timeline.length} 个章节`,
+		});
+	};
 	const tools = [
 		{
 			name: "find_tools",
@@ -441,11 +456,20 @@ export function createTools(conv, pluginGroups = {}, extra = {}) {
 				partial: Type.Optional(Type.Boolean({ description: "The user asked for notes on only part of the lecture" })),
 			}),
 			execute: async (_id, p) => {
-				if (p.note_id) {
-					const old = await get(`/api/notes/${enc(p.note_id)}`);
-					if (old.source !== "agent") throw new Error("这是用户自己写的笔记，不能覆盖。请不传 note_id，另存为一篇新笔记。");
-					if (!p.replace) throw new Error("覆盖已有笔记需要用户明确要求修改这一篇（并传 replace: true）。否则不要传 note_id，新建一篇笔记。");
+				const old = p.note_id ? await get(`/api/notes/${enc(p.note_id)}`) : null;
+				if (!/笔记|讲义|记录|整理|保存|note|handout|save/i.test(conv.lastUser ?? "") && extra.act) throw Error("需要用户请求保存或修改笔记");
+				if (p.note_id && (!extra.act || !p.replace || !/改|编辑|覆盖|重写|edit|rewrite|replace/i.test(conv.lastUser ?? ""))) {
+					throw Error("覆盖笔记需要用户提出修改，并通过确认卡应用");
 				}
+				const active = conv.course_id || conv.context?.course_id;
+				let course_id = old?.course_id ?? p.course_id ?? active ?? "";
+				const lecture_id = old?.lecture_id ?? p.lecture_id ?? "";
+				if (lecture_id) {
+					const lecture = (await get(`/api/lectures/${enc(lecture_id)}`)).lecture;
+					if (!lecture || course_id && course_id !== lecture.course_id) throw Error("节次与目标课程不匹配");
+					course_id = lecture.course_id;
+				}
+				if (extra.act && course_id) await resolveWorkspaceCourse(api, conv, course_id);
 				if (p.lecture_id && !p.partial) {
 					const u = await unread(conv, p.lecture_id);
 					if (u && u.ratio > 0.1) {
@@ -453,15 +477,23 @@ export function createTools(conv, pluginGroups = {}, extra = {}) {
 						throw new Error(`字幕还有 ${list} 没有读（约 ${Math.round(u.ratio * 100)}%）。整节课的笔记必须以完整字幕为依据：先用 read_transcript 读完这些部分，补充笔记后再保存。只整理部分内容时传 partial: true。`);
 					}
 				}
-				const n = await api("PUT", "/api/notes", {
-					id: p.note_id ?? "",
-					title: p.title,
-					body: p.body,
-					lecture_id: p.lecture_id ?? "",
-					course_id: p.course_id ?? "",
-					source: "agent",
+				const note = {
+					id: p.note_id ?? "", title: old?.title ?? p.title, body: p.body,
+					lecture_id, course_id, source: old?.source ?? "agent",
+				};
+				if (!extra.act) {
+					const n = await api("PUT", "/api/notes", note);
+					return text(`已保存笔记「${n.title}」(id ${n.id})，文件：${n.path}`, { note: n });
+				}
+				return extra.act({
+					kind: "save_note", title: `${old ? "覆盖" : "新建"}笔记「${note.title}」`,
+					doneTitle: "笔记已保存",
+					...(old ? noteRevision(note, old.body) : {
+						forceConfirm: true, lines: [course_id || "本地资料库", "创建后无法在聊天中撤销"],
+						op: { type: "save_note", receipt: true, note },
+					}),
+					said: ({note: n}) => `已保存[笔记「${n.title}」](coursive://note/${enc(n.id)})，文件：${n.path}`,
 				});
-				return text(`已保存笔记「${n.title}」(id ${n.id})，文件：${n.path}`, { note: n });
 			},
 		},
 		{
@@ -498,7 +530,7 @@ export function createTools(conv, pluginGroups = {}, extra = {}) {
 				if (d < -1 || d > 200) {
 					throw new Error(`due_date ${p.due_date} 与参照日期 ${anchor}（${weekday(anchor)}）相差 ${d} 天，不合理。相对日期要以${p.source === "chat" ? "今天" : "这节课的日期"}为准重新换算。`);
 				}
-				const r = await api("POST", "/api/schedule", {
+				const item = {
 					kind: p.kind,
 					title: p.title.trim().slice(0, 40),
 					detail: p.detail ?? "",
@@ -509,7 +541,14 @@ export function createTools(conv, pluginGroups = {}, extra = {}) {
 					t_ms: tMs,
 					quote: p.quote.trim().slice(0, 200),
 					source: "agent",
+				};
+				if (extra.act) return extra.act({
+					kind: "schedule", title: `添加日程「${item.title}」`, doneTitle: "日程已保存",
+					lines: [`${item.due_date} ${item.due_time}`.trim()],
+					op: { type: "new_schedule", item, receipt: true },
+					said: (r) => r.duplicate ? `日程里已有「${r.item.title}」` : `已加入日程「${r.item.title}」`,
 				});
+				const r = await api("POST", "/api/schedule", item);
 				const it = r.item;
 				const when = `${it.due_date}（${weekday(it.due_date)}${it.due_time ? " " + it.due_time : ""}）`;
 				return text(
@@ -555,16 +594,31 @@ export function createTools(conv, pluginGroups = {}, extra = {}) {
 				remove: Type.Optional(Type.Boolean()),
 			}),
 			execute: async (_id, { id, remove, ...patch }) => {
-				const items = await get(`/api/schedule`);
-				const it = items.find((x) => x.id === id);
-				if (!it) throw new Error("没有这条日程");
+				const path = scheduleItemPath(id);
+				const it = await get(path);
 				if (remove) {
 					if (it.source === "lms") throw new Error("这条作业来自学习平台，不能删除；用户可以在日程页把它从日程隐藏。");
 					if (it.source !== "agent") throw new Error("这条是用户自己添加的，不能删除；请让用户在日程页处理。");
-					await api("DELETE", `/api/schedule/${enc(id)}`);
-					return text(`已删除「${it.title}」`, { removed: id });
+					if (!extra.act) throw Error("删除日程需要用户通过确认卡应用");
+					return extra.act({
+						kind: "schedule", title: `删除日程「${it.title}」`, doneTitle: "日程已删除",
+						lines: [it.due_date, it.title], forceConfirm: true,
+						op: { type: "delete_schedule", id, base: it }, said: () => `已删除「${it.title}」`,
+					});
 				}
-				const r = await api("PATCH", `/api/schedule/${enc(id)}`, patch);
+				if (!extra.act && it.source !== "agent") throw Error("修改原日程需要用户通过确认卡应用");
+				if (it.source === "lms" && Object.keys(patch).some(key => key !== "done")) throw Error("平台日程仅可修改完成状态");
+				if (patch.title !== undefined) patch.title = patch.title.trim();
+				const original = Object.fromEntries(Object.keys(patch).map(key => [key, it[key]]));
+				const expected = Object.fromEntries(["source","kind","course_id","title","due_date","due_time","done"].map(key => [key, it[key]]));
+				if (extra.act) return extra.act({
+					forceConfirm: it.source !== "agent",
+					undo: { type: "edit_schedule", id, patch: original, expected: {...expected, ...patch} },
+					kind: "schedule", title: `修改日程「${it.title}」`, doneTitle: "日程已更新",
+					lines: Object.entries(patch).map(([key, value]) => `${key}：${it[key]} → ${value}`),
+					op: { type: "edit_schedule", id, patch, expected }, said: () => `已更新「${it.title}」`,
+				});
+				const r = await api("PATCH", path, { ...patch, base: expected });
 				return text(`已更新「${r.title}」${r.due_date} ${weekday(r.due_date)}${r.done ? "（已完成）" : ""}`, { schedule: r });
 			},
 		},
@@ -574,7 +628,7 @@ export function createTools(conv, pluginGroups = {}, extra = {}) {
 			description: "Read a lecture's outline (timeline chapters) if it has one.",
 			parameters: Type.Object({ lecture_id: Type.String() }),
 			execute: async (_id, { lecture_id }) => {
-				const chs = await get(`/api/lectures/${enc(lecture_id)}/timeline`);
+				const chs = await get(timelinePath(lecture_id));
 				if (!chs.length) return text("这节课还没有大纲。可以用 generate_timeline 生成。");
 				return text(chs.map((c) => `[${clock(c.start_ms)}]–[${clock(c.end_ms)}] ${c.title}`).join("\n"));
 			},
@@ -589,8 +643,10 @@ export function createTools(conv, pluginGroups = {}, extra = {}) {
 				detail: Type.Optional(Type.Union([Type.Literal("concise"), Type.Literal("detailed")])),
 			}),
 			execute: async (_id, { lecture_id, detail }, signal) => {
-				const chs = await generateTimeline(conv.pipeline, lecture_id, signal, detail);
-				return text(chs.map((c) => `[${clock(c.start_ms)}]–[${clock(c.end_ms)}] ${c.title}`).join("\n"), { timeline: chs, lecture_id });
+				const before = await get(timelinePath(lecture_id));
+				if (before.length && !extra.act) throw Error("覆盖大纲需要用户通过确认卡应用");
+				const draft = await draftTimeline(conv.pipeline, lecture_id, signal, detail);
+				return saveOutline(lecture_id, draft, before);
 			},
 		},
 		{
@@ -600,8 +656,7 @@ export function createTools(conv, pluginGroups = {}, extra = {}) {
 				"Save an outline you wrote or edited. text: one chapter per line, 'MM:SS-MM:SS：阶段内容' (minutes keep counting past 60, e.g. 75:20); chapters are made contiguous from 00:00 to the end.",
 			parameters: Type.Object({ lecture_id: Type.String(), text: Type.String() }),
 			execute: async (_id, { lecture_id, text: t }) => {
-				const chs = await api("PUT", `/api/lectures/${enc(lecture_id)}/timeline`, { text: t });
-				return text(`已保存 ${chs.length} 个章节`, { timeline: chs, lecture_id });
+				return saveOutline(lecture_id, t);
 			},
 		},
 		{
@@ -738,6 +793,12 @@ export function createTools(conv, pluginGroups = {}, extra = {}) {
 				const problem = checkQuiz(p, conv.reads, coverage);
 				if (problem) throw new Error(problem);
 				const { partial: _, ...body } = p;
+				if (extra.act) return extra.act({
+					kind: "quiz", title: `保存练习「${body.title}」`, doneTitle: "练习已保存",
+					lines: [`${body.questions.length} 道题`],
+					op: { type: "new_quiz", receipt: true, quiz: { ...body, source: "agent" } },
+					said: ({quiz}) => `已保存练习「${quiz.title}」`,
+				});
 				const q = await api("POST", "/api/quizzes", { ...body, source: "agent" });
 				return text(`已保存练习「${q.title}」${q.count} 题（id ${q.id}）。聊天里会显示练习卡片，用户点“开始练习”即可作答。`, {
 					quiz: { id: q.id, title: q.title, count: q.count, difficulty: q.difficulty, lecture_id: q.lecture_id, lecture_title: q.lecture_title ?? "" },

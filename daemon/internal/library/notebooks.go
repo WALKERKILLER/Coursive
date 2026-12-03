@@ -8,13 +8,29 @@ import (
 	"os"
 	"regexp"
 	"strings"
+
+	"github.com/walkerkiller/coursive/daemon/internal/canvasfiles"
+	"github.com/walkerkiller/coursive/daemon/internal/filecommit"
 )
+
+// Notebook requests carry their scope through context resolution and media jobs.
+// A lecture with the same identifier still resolves through the lecture catalog.
+type notebookContextKey struct{}
+
+func WithNotebook(ctx context.Context, id string) context.Context {
+	return context.WithValue(ctx, notebookContextKey{}, id)
+}
+func InNotebook(ctx context.Context, id string) bool {
+	v, ok := ctx.Value(notebookContextKey{}).(string)
+	return ok && id != "" && v == id
+}
 
 // Notebook identifies an independently opened vector canvas. CourseID is optional.
 type Notebook struct {
-	ID       string `json:"id"`
-	Title    string `json:"title"`
-	CourseID string `json:"course_id"`
+	SchemaVersion int    `json:"schemaVersion,omitempty"`
+	ID            string `json:"id"`
+	Title         string `json:"title"`
+	CourseID      string `json:"course_id"`
 }
 
 var notebookID = regexp.MustCompile("^[0-9a-f]{32}$")
@@ -71,14 +87,20 @@ func (l *Library) CreateNotebook(ctx context.Context, title, courseID string) (N
 	if err != nil {
 		return n, err
 	}
-	if err = writeStudyBytes(r, dir+"/study-canvas.json", b); err != nil {
+	board, err := r.OpenRoot(dir)
+	if err != nil {
 		return n, err
 	}
+	defer board.Close()
+	if _, err = canvasfiles.SaveCurrent(board, "", b); err != nil {
+		return n, err
+	}
+	n.SchemaVersion = canvasfiles.SchemaVersion
 	meta, err := json.Marshal(n)
 	if err != nil {
 		return n, err
 	}
-	return n, writeStudyBytes(r, dir+"/notebook.json", meta)
+	return n, filecommit.PrivateBytes(r, dir+"/notebook.json", meta)
 }
 
 func (l *Library) Notebooks(courseID string) ([]Notebook, error) {
@@ -126,11 +148,11 @@ func (l *Library) NotebookCanvas(ctx context.Context, id string, next *StudyDocu
 		return StudyDocument{}, e
 	}
 	defer r.Close()
-	if _, e = r.Lstat(dir + "/study-canvas.json"); e != nil {
+	if _, e = r.Lstat(dir + "/" + canvasfiles.Directory); e != nil {
 		return StudyDocument{}, e
 	}
 	if next == nil {
-		return readStudy(r, dir+"/study-canvas.json")
+		return readStudy(r, dir)
 	}
 	return l.saveStudy(ctx, r, dir, "", *next)
 }

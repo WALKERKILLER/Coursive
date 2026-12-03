@@ -126,15 +126,28 @@ type op struct {
 	remote Entry
 }
 
-// Sync runs one sync with the WebDAV folder.
+// Sync runs one round on the configured connection.
 func (s *Service) Sync(ctx context.Context) (Result, error) {
+	return s.sync(ctx, nil)
+}
+
+// admit, when supplied, checks automatic work under the transfer and settings locks.
+func (s *Service) sync(ctx context.Context, admit func() bool) (Result, error) {
+	if err := ctx.Err(); err != nil {
+		return Result{}, err
+	}
 	if !s.runMu.TryLock() {
 		return Result{}, ErrBusy
 	}
 	defer s.runMu.Unlock()
 	s.mu.Lock()
 	s.loadLocked()
-	if s.cfg.URL == "" && s.cfg.Kind != "folder" {
+	if admit != nil && !admit() {
+		s.mu.Unlock()
+		return Result{}, nil
+	}
+	useFolder := s.cfg.Kind == "folder"
+	if !s.cfg.configured() {
 		s.mu.Unlock()
 		return Result{}, ErrNotConfigured
 	}
@@ -149,10 +162,10 @@ func (s *Service) Sync(ctx context.Context) (Result, error) {
 	var res Result
 	var err error
 	for try := 0; try < 3; try++ {
-		if s.Status().Kind == "folder" {
+		if useFolder {
 			res, err = s.syncFolder(ctx)
 		} else {
-			res, err = s.syncOnce(ctx)
+			res, err = s.syncOnce(ctx, checkRoots)
 		}
 		if !errors.Is(err, ErrChanged) {
 			break
@@ -167,6 +180,10 @@ func (s *Service) Sync(ctx context.Context) (Result, error) {
 	}
 	s.mu.Lock()
 	s.running, s.progress = false, nil
+	if s.pendingRefreshLocked() != (RefreshScope{}) {
+		res.Errors = append(res.Errors, "已接收的资料或会话尚未刷新，下一次同步会重试")
+		res.Partial = true
+	}
 	s.cfg.Last = &res
 	// Do not recreate a private root that disappeared during the round.
 	if checkRoots() == nil {
@@ -177,10 +194,14 @@ func (s *Service) Sync(ctx context.Context) (Result, error) {
 	return res, err
 }
 
-func (s *Service) syncOnce(ctx context.Context) (Result, error) {
+func (s *Service) syncOnce(ctx context.Context, checkRoots func() error) (Result, error) {
 	var res Result
 	s.mu.Lock()
 	cfg := s.cfg
+	if cfg.Pass != "" && s.pass == "" {
+		s.mu.Unlock()
+		return res, errStoredPassword
+	}
 	base := make(map[string]Entry, len(cfg.Base))
 	for k, v := range cfg.Base {
 		base[k] = v
@@ -207,6 +228,12 @@ func (s *Service) syncOnce(ctx context.Context) (Result, error) {
 
 	// The index's personal state merges record by record.
 	stateHash, remoteDirty, libChanged, err := s.syncState(ctx, c, &remote, cfg.StateHash)
+	dataChanged := false
+	defer func() {
+		if checkRoots() == nil {
+			s.RefreshFiles(ctx, RefreshScope{Library: libChanged, Assistant: dataChanged})
+		}
+	}()
 	if err != nil {
 		return res, err
 	}
@@ -275,7 +302,6 @@ func (s *Service) syncOnce(ctx context.Context) (Result, error) {
 	}
 	pushed := map[string]Entry{} // reach the base once the manifest is written
 	var fatal error
-	dataChanged := false
 	prog := Progress{Step: "同步文件", Total: len(ops)}
 	s.setProgress(&prog)
 
@@ -295,6 +321,13 @@ func (s *Service) syncOnce(ctx context.Context) (Result, error) {
 				out := s.apply(ctx, c, o, local[o.path], conflictRoot, trashRoot)
 				mu.Lock()
 				prog.Done++
+				if out.localChanged {
+					if strings.HasPrefix(o.path, "library/") {
+						libChanged = true
+					} else {
+						dataChanged = true
+					}
+				}
 				switch {
 				case out.err != nil:
 					var he *HTTPError
@@ -313,11 +346,6 @@ func (s *Service) syncOnce(ctx context.Context) (Result, error) {
 						newBase[o.path] = out.entry
 					} else {
 						delete(newBase, o.path)
-					}
-					if strings.HasPrefix(o.path, "library/") {
-						libChanged = true
-					} else {
-						dataChanged = true
 					}
 				}
 				if out.err == nil {
@@ -377,13 +405,12 @@ func (s *Service) syncOnce(ctx context.Context) (Result, error) {
 			}
 		}
 	}
-	s.mu.Lock()
-	if s.cfg.URL == cfg.URL && s.cfg.Folder == cfg.Folder {
+	if checkRoots() == nil {
+		s.mu.Lock()
 		s.cfg.Base, s.cfg.StateHash = newBase, stateHash
 		s.saveLocked()
+		s.mu.Unlock()
 	}
-	s.mu.Unlock()
-	s.changed(ctx, libChanged, dataChanged)
 	if commitErr != nil {
 		return res, commitErr
 	}
@@ -456,12 +483,13 @@ func (s *Service) syncState(ctx context.Context, c *Client, remote *remoteManife
 }
 
 type outcome struct {
-	kind     opKind // what happened: opUpload, opDownload, opDeleteRemote or opDeleteLocal
-	entry    Entry
-	bytes    int64
-	conflict bool
-	aside    bool // the losing copy went to the conflict folder
-	err      error
+	kind         opKind // what happened: opUpload, opDownload, opDeleteRemote or opDeleteLocal
+	entry        Entry
+	bytes        int64
+	conflict     bool
+	aside        bool // the losing copy went to the conflict folder
+	localChanged bool // a working file changed even if the remote operation failed
+	err          error
 }
 
 func remotePath(p string) string { return "files/" + p }
@@ -474,16 +502,16 @@ func (s *Service) apply(ctx context.Context, c *Client, o op, lf File, conflictR
 		return outcome{kind: opUpload, entry: e, bytes: n, err: err}
 	case opDownload:
 		n, err := s.download(ctx, c, o.path, abs, o.remote)
-		return outcome{kind: opDownload, entry: o.remote, bytes: n, err: err}
+		return outcome{kind: opDownload, entry: o.remote, bytes: n, localChanged: err == nil, err: err}
 	case opDeleteRemote:
 		now := time.Now().UnixMilli()
 		return outcome{kind: opDeleteRemote, entry: Entry{MTime: now, Deleted: now}, err: c.Delete(ctx, remotePath(o.path))}
 	case opDeleteLocal:
 		err := moveAside(abs, keptPath(trashRoot, o.path))
 		if errors.Is(err, os.ErrNotExist) {
-			err = nil
+			return outcome{kind: opDeleteLocal}
 		}
-		return outcome{kind: opDeleteLocal, err: err}
+		return outcome{kind: opDeleteLocal, localChanged: err == nil, err: err}
 	}
 	// Changed on both sides.
 	if strings.HasPrefix(o.path, "data/") && strings.HasSuffix(o.path, ".jsonl") {
@@ -499,7 +527,7 @@ func (s *Service) apply(ctx context.Context, c *Client, o op, lf File, conflictR
 			}
 		}
 		n, err := s.download(ctx, c, o.path, abs, o.remote)
-		return outcome{kind: opDownload, entry: o.remote, bytes: n, conflict: true, aside: keep, err: err}
+		return outcome{kind: opDownload, entry: o.remote, bytes: n, conflict: true, aside: keep, localChanged: err == nil, err: err}
 	}
 	keep = keep && o.remote.Size < 64<<20
 	if keep {
@@ -592,11 +620,14 @@ func (s *Service) mergeLines(ctx context.Context, c *Client, p, abs string) outc
 			out.WriteByte('\n')
 		}
 	}
-	if err := writeFile(abs, time.Time{}, func(f *os.File) error { _, err := f.Write(out.Bytes()); return err }); err != nil {
-		return outcome{err: err}
+	localChanged := !bytes.Equal(mine, out.Bytes())
+	if localChanged {
+		if err := writeFile(abs, time.Time{}, func(f *os.File) error { _, err := f.Write(out.Bytes()); return err }); err != nil {
+			return outcome{err: err}
+		}
 	}
 	e, n, err := s.upload(ctx, c, p, abs)
-	return outcome{kind: opUpload, entry: e, bytes: n, conflict: true, err: err}
+	return outcome{kind: opUpload, entry: e, bytes: n, conflict: true, localChanged: localChanged, err: err}
 }
 
 // moveAside moves a file into the trash or conflict folder.

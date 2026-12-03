@@ -16,15 +16,16 @@ import '../courses/download_sheet.dart';
 import '../library/note_editor.dart';
 import '../courseware/courseware.dart';
 import '../schedule/schedule_store.dart';
+import '../schedule/schedule_kind.dart';
 import '../schedule/schedule_widgets.dart';
 import 'lecture_player.dart';
 import 'outline_tab.dart';
 import 'transcript_review.dart';
-import 'player_page.dart';
+import '../../core/reference_navigation.dart';
 import '../library/note_reader.dart';
 import '../plugins/plugin_views.dart';
 import '../practice/quiz.dart';
-import '../../widgets/coursive_markdown.dart';
+import '../../core/study_reference.dart';
 import '../../l10n/l10n.dart';
 
 /// Outline / transcript / materials / notes (and the assistant) beside or
@@ -255,7 +256,7 @@ class _MaterialsTabState extends State<_MaterialsTab>
         ),
         Expanded(
           child: AnimatedSwitcher(
-            duration: Motion.medium2,
+            duration: Motion.durationOf(context, Motion.medium2),
             switchInCurve: Motion.emphasizedDecelerate,
             child: slides
                 ? _SlidesTab(key: const ValueKey('ppt'), ctl: ctl)
@@ -264,6 +265,7 @@ class _MaterialsTabState extends State<_MaterialsTab>
                     lectureId: ctl.lectureId,
                     files: ctl.courseware,
                     onChanged: ctl.reloadCourseware,
+                    onRef: openRef,
                   ),
           ),
         ),
@@ -420,7 +422,7 @@ class _SlidesTabState extends State<_SlidesTab>
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             AnimatedContainer(
-                              duration: Motion.medium2,
+                              duration: Motion.durationOf(context, Motion.medium2),
                               curve: Motion.emphasized,
                               padding: EdgeInsets.all(on ? 3 : 0),
                               decoration: BoxDecoration(
@@ -448,7 +450,7 @@ class _SlidesTabState extends State<_SlidesTab>
                                           opacity: frame == null && !sync
                                               ? 0
                                               : 1,
-                                          duration: Motion.medium1,
+                                          duration: Motion.durationOf(context, Motion.medium1),
                                           child: child,
                                         ),
                                     errorBuilder: (_, _, _) => ColoredBox(
@@ -838,7 +840,7 @@ class _TranscriptTabState extends State<_TranscriptTab>
                   final row = KeyedSubtree(
                     key: _keys.putIfAbsent(i, GlobalKey.new),
                     child: AnimatedContainer(
-                      duration: Motion.medium1,
+                      duration: Motion.durationOf(context, Motion.medium1),
                       curve: Motion.emphasized,
                       margin: const EdgeInsets.only(bottom: 2),
                       decoration: BoxDecoration(
@@ -1070,7 +1072,7 @@ class _NotesTabState extends State<_NotesTab>
       if (t.lectureId.isEmpty || t.lectureId == ctl.lectureId) {
         ctl.seekTo(t.seconds * 1000);
       } else {
-        seekOrOpen(context, t.lectureId, t.seconds);
+        openRef(context, t);
       }
     }
 
@@ -1092,7 +1094,7 @@ class _NotesTabState extends State<_NotesTab>
           courseId: ctl.lecture?.courseId ?? '',
           lectureId: ctl.lectureId,
           timestamp: () => ctl.positionMs,
-          onSeek: seek,
+          onRef: (ref) => openRef(context, ref, lectureId: ctl.lectureId, onSeek: seek),
           edit: true,
           onSaved: (n) {
             ctl.reloadNotes();

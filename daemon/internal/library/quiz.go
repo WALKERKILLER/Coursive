@@ -3,10 +3,9 @@ package library
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"errors"
+	"io/fs"
 	"os"
-	"path/filepath"
 	"strings"
 	"time"
 
@@ -16,38 +15,53 @@ import (
 // Quiz sets live in the index and are mirrored, with their attempts, to
 // quizzes/<id>.json so that rebuilding the index from files keeps them.
 
-func (l *Library) quizPath(id string) string { return filepath.Join(l.Root, "quizzes", id+".json") }
+const quizDir = "quizzes"
+
+func quizFile(id string) string { return quizDir + "/" + id + ".json" }
 
 // SaveQuiz validates and stores a new set; the course comes from the lecture.
 func (l *Library) SaveQuiz(ctx context.Context, q store.Quiz) (store.Quiz, error) {
-	if err := store.ValidateQuiz(&q); err != nil {
+	if err := l.prepareQuiz(ctx, &q); err != nil {
 		return q, err
-	}
-	if q.LectureID != "" {
-		lec, err := l.Store.Lecture(ctx, q.LectureID)
-		if errors.Is(err, sql.ErrNoRows) {
-			return q, store.QuizError("lecture_id 不存在")
-		} else if err != nil {
-			return q, err
-		}
-		q.CourseID = lec.CourseID
 	}
 	q.ID, q.CreatedAt = NewID(), time.Now().Unix()
 	l.mirrorMu.Lock()
+	defer l.mirrorMu.Unlock()
+	if err := l.recoverMirrors(ctx); err != nil {
+		return q, err
+	}
 	m := l.beginMirror()
 	err := l.Store.PutQuizMirrored(ctx, m.token(), q, l.quizMirror(m))
 	m.finish(ctx, err)
-	l.mirrorMu.Unlock()
 	if err != nil {
 		return q, err
 	}
 	return l.Store.Quiz(ctx, q.ID)
 }
 
+func (l *Library) prepareQuiz(ctx context.Context, q *store.Quiz) error {
+	if err := store.ValidateQuiz(q); err != nil {
+		return err
+	}
+	if q.LectureID != "" {
+		lec, err := l.Store.Lecture(ctx, q.LectureID)
+		if errors.Is(err, sql.ErrNoRows) {
+			return store.QuizError("lecture_id 不存在")
+		} else if err != nil {
+			return err
+		}
+		q.CourseID = lec.CourseID
+	}
+	return nil
+}
+
 // AddQuizAttempt grades and records a finished attempt.
 func (l *Library) AddQuizAttempt(ctx context.Context, quizID string, startedAt int64, answers []int) (store.QuizAttempt, error) {
 	l.mirrorMu.Lock()
 	defer l.mirrorMu.Unlock()
+	if err := l.recoverMirrors(ctx); err != nil {
+		return store.QuizAttempt{}, err
+	}
 	q, err := l.Store.Quiz(ctx, quizID)
 	if err != nil {
 		return store.QuizAttempt{}, err
@@ -74,38 +88,53 @@ func (l *Library) AddQuizAttempt(ctx context.Context, quizID string, startedAt i
 func (l *Library) DeleteQuiz(ctx context.Context, id string) error {
 	l.mirrorMu.Lock()
 	defer l.mirrorMu.Unlock()
+	if err := l.recoverMirrors(ctx); err != nil {
+		return err
+	}
 	m := l.beginMirror()
-	err := l.Store.DeleteQuizMirrored(ctx, m.token(), id, func() (func(), error) { return m.remove(l.quizPath(id)) })
+	err := l.Store.DeleteQuizMirrored(ctx, m.token(), id, func() error { return m.publishJSON(quizFile(id), nil) })
 	m.finish(ctx, err)
 	return err
 }
 
 // quizMirror writes quizzes/<id>.json with the set and its attempts as part
 // of m.
-func (l *Library) quizMirror(m *mirrorTx) store.Mirror {
-	return func(q store.Quiz, attempts []store.QuizAttempt) (func(), error) {
-		if err := os.MkdirAll(filepath.Join(l.Root, "quizzes"), 0o755); err != nil {
-			return nil, err
-		}
-		q.Best, q.Last, q.LectureTitle = nil, nil, ""
-		q.Count, q.Attempts = len(q.Questions), len(attempts)
-		return m.replace(l.quizPath(q.ID), map[string]any{"schema": "coursive/quiz@1", "quiz": q, "attempts": attempts})
+func (l *Library) quizMirror(m *mirrorTx) store.QuizMirror {
+	return func(q store.Quiz, attempts []store.QuizAttempt) error {
+		return m.publishJSON(quizFile(q.ID), quizSnapshot(q, attempts))
 	}
 }
 
+func quizSnapshot(q store.Quiz, attempts []store.QuizAttempt) map[string]any {
+	q.Best, q.Last, q.LectureTitle = nil, nil, ""
+	q.Count, q.Attempts = len(q.Questions), len(attempts)
+	return map[string]any{"schema": "coursive/quiz@1", "quiz": q, "attempts": attempts}
+}
+
 func (l *Library) reindexQuizzes(ctx context.Context) int {
-	files, _ := filepath.Glob(filepath.Join(l.Root, "quizzes", "*.json"))
+	root, err := os.OpenRoot(l.Root)
+	if err != nil {
+		return 0
+	}
+	defer root.Close()
+	if err := checkedLibraryDir(root, quizDir, false); err != nil {
+		return 0
+	}
+	files, err := fs.ReadDir(root.FS(), quizDir)
+	if err != nil {
+		return 0
+	}
 	n := 0
-	for _, p := range files {
-		b, err := os.ReadFile(p)
-		if err != nil {
+	for _, entry := range files {
+		id, isJSON := strings.CutSuffix(entry.Name(), ".json")
+		if !isJSON || id == "" || !entry.Type().IsRegular() {
 			continue
 		}
 		var f struct {
 			Quiz     store.Quiz          `json:"quiz"`
 			Attempts []store.QuizAttempt `json:"attempts"`
 		}
-		if json.Unmarshal(b, &f) != nil || f.Quiz.ID != strings.TrimSuffix(filepath.Base(p), ".json") || store.ValidateQuiz(&f.Quiz) != nil {
+		if _, err := readLibraryManifest(ctx, root, quizFile(id), &f); err != nil || f.Quiz.ID != id || store.ValidateQuiz(&f.Quiz) != nil {
 			continue
 		}
 		// Only attempts that belong to this set and grade to their stored

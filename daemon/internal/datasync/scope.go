@@ -38,7 +38,8 @@ func libraryFile(rel string, withMedia bool) bool {
 	base := path.Base(rel)
 	switch {
 	case strings.HasPrefix(rel, "library.db"),
-		strings.HasSuffix(base, ".part"), strings.HasSuffix(base, ".tmp"), strings.HasSuffix(base, ".moving"):
+		strings.HasSuffix(base, ".part"), strings.HasSuffix(base, ".part.json"),
+		strings.HasSuffix(base, ".tmp"), strings.HasSuffix(base, ".moving"):
 		return false
 	case IsMedia(rel):
 		return withMedia
@@ -52,8 +53,8 @@ func libraryFile(rel string, withMedia bool) bool {
 // another one anyway.
 var dataFiles = []string{
 	"agent/assistant.json",
-	"agent/sessions-meta.json",
-	"agent/tasks.json",
+	sessionIndexRelative,
+	taskIndexRelative,
 	"agent/tasks-runs.jsonl",
 	"agent/usage.jsonl",
 }

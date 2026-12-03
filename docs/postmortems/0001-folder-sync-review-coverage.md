@@ -15,7 +15,7 @@ Isolated reproductions showed that a null global session index could publish ses
 - Earlier reviews added destination ownership, baseline retention, receive limits, portable-state transactions and native publication recovery tests.
 - On 2026-11-03, reviewing invariants across entry points reproduced the private-index, recovery and deletion lifecycle failures. Regression cases failed against the pre-fix source and passed with their corresponding repairs.
 - A real server fixture connected file import, reindexing, private metadata and SQLite learning state. Authenticated recovery requests exposed a guard absent from that alternate path.
-- A separate Go/Node interleaving experiment remained failing: Node refreshed its metadata, Go merged an imported course session, and Node completed `setKind` using its earlier snapshot. The final JSON retained the local session but lost the imported entry. The experiment paused at the Node refresh boundary and invoked the production Go merge; it did not simulate filesystem corruption. This is an unresolved release blocker, not a passed test.
+- A separate Go/Node interleaving experiment failed after Node refreshed its metadata, Go merged an imported course session, and Node completed `setKind` using its earlier snapshot. The final JSON retained the local session and lost the imported entry. The experiment paused at the Node refresh boundary and invoked the production Go merge.
 
 ## Root cause
 
@@ -31,4 +31,4 @@ The earlier review reports generalized beyond the evidence. A large integration 
 - [Shared index and restore validation](../../daemon/internal/datasync/folder_validation.go) rejects invalid collections and applies automatic-import ownership checks to manual recovery.
 - [Lifecycle regressions](../../daemon/internal/datasync/folder_lifecycle_test.go) require corrupt indexes to leave the published generation unchanged and verify deletion rounds after private-baseline migration.
 - [Server integration tests](../../daemon/internal/server/folder_integration_test.go) exercise the real file-to-index composition and authenticated restoration, including stale previews, backups and acknowledgement failure after a successful replacement.
-- The cross-process metadata writer protocol remains unresolved. The Draft integration must not be promoted on the strength of the passing Go-only suite; the eventual repair needs a production Go/Node interleaving regression and failure-retry evidence.
+- [The cross-process interleaving regression](../../daemon/internal/server/folder_session_metadata_test.go) runs the production Bot against the authenticated Go route. It verifies that both edits survive and that a subsequent failed projection remains recoverable.

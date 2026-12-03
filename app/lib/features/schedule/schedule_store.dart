@@ -126,3 +126,8 @@ class ScheduleStore extends ChangeNotifier {
     super.dispose();
   }
 }
+
+/// Day the schedule page should show next (set by cards that link to it).
+class ScheduleFocus extends ValueNotifier<DateTime?> {
+  ScheduleFocus() : super(null);
+}

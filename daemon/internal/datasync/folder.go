@@ -22,6 +22,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/walkerkiller/coursive/daemon/internal/filecommit"
 )
 
 const folderFormat = "coursive-folder"
@@ -57,18 +59,6 @@ type folderStorage struct {
 	token  string
 	hc     *http.Client
 	dav    *Client // WebDAV target: the same folder layout, on a NAS
-}
-
-// folderTarget names the remote a run wrote to, so a run against a different
-// NAS or folder never inherits the previous one's agreed state.
-func (c config) folderTarget() string {
-	if c.URL != "" {
-		return "webdav:" + c.URL + "|" + c.Folder
-	}
-	if c.BridgeURL != "" {
-		return "bridge:" + c.BridgeURL
-	}
-	return "dir:" + c.LocalFolder
 }
 
 func validFolderPath(p string) bool {
@@ -126,28 +116,7 @@ func (f *folderStorage) put(ctx context.Context, p string, r io.Reader) error {
 		if e := f.root.MkdirAll(filepath.FromSlash(path.Dir(p)), 0700); e != nil {
 			return e
 		}
-		nonce := make([]byte, 8)
-		rand.Read(nonce)
-		tmp := p + "." + hex.EncodeToString(nonce) + ".tmp"
-		file, e := f.root.OpenFile(filepath.FromSlash(tmp), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
-		if e != nil {
-			return e
-		}
-		defer f.root.Remove(filepath.FromSlash(tmp))
-		_, e = io.Copy(file, r)
-		if e == nil {
-			e = file.Sync()
-		}
-		ce := file.Close()
-		if e == nil {
-			e = ce
-		}
-		if e != nil {
-			return e
-		}
-		// A rename failure must preserve the existing target. Removing it and
-		// retrying can turn a permission/provider failure into data loss.
-		return f.root.Rename(filepath.FromSlash(tmp), filepath.FromSlash(p))
+		return filecommit.Replace(f.root, filepath.FromSlash(p), r, 0600)
 	}
 	if f.dav != nil {
 		if e := f.dav.MkdirAll(ctx, parent(p)); e != nil {
@@ -249,11 +218,11 @@ func (s *Service) folderStorage(c config) (*folderStorage, error) {
 		pass := ""
 		if c.Pass != "" {
 			if s.Unseal == nil {
-				return nil, errors.New("缺少本机凭证解密器")
+				return nil, errStoredPassword
 			}
 			var e error
-			if pass, e = s.Unseal(c.Pass); e != nil {
-				return nil, e
+			if pass, e = s.Unseal(c.Pass); e != nil || pass == "" {
+				return nil, errStoredPassword
 			}
 		}
 		dav, e := s.client(c.URL, c.Folder, c.User, pass)
@@ -306,10 +275,6 @@ func (f *folderStorage) close() {
 	}
 }
 func (s *Service) configureFolder(ctx context.Context, in Settings) (Status, error) {
-	if !s.runMu.TryLock() {
-		return Status{}, ErrBusy
-	}
-	defer s.runMu.Unlock()
 	if len(in.CourseIDs) == 0 {
 		return Status{}, errors.New("请至少选择一门课程")
 	}
@@ -327,14 +292,11 @@ func (s *Service) configureFolder(ctx context.Context, in Settings) (Status, err
 		if err != nil {
 			return Status{}, err
 		}
-		s.mu.Lock()
-		s.loadLocked()
-		pass = s.pass
-		s.mu.Unlock()
-		if in.Pass != nil {
-			pass = *in.Pass
-		}
 		c.URL, c.Folder, c.User = norm, folder, strings.TrimSpace(in.User)
+		pass, err = s.webdavPassword(c.URL, c.User, in.Pass)
+		if err != nil {
+			return Status{}, err
+		}
 		root, err := s.client(norm, "", c.User, pass)
 		if err != nil {
 			return Status{}, err
@@ -402,10 +364,12 @@ func (s *Service) configureFolder(ctx context.Context, in Settings) (Status, err
 		return Status{}, err
 	}
 	s.mu.Lock()
-	s.cfg = c
-	s.pass = pass
-	s.saveLocked()
+	c.PendingLibraryRoot, c.PendingAssistant = s.cfg.PendingLibraryRoot, s.cfg.PendingAssistant
+	err := s.installConnectionLocked(c, pass)
 	s.mu.Unlock()
+	if err != nil {
+		return Status{}, err
+	}
 	s.publish("sync_changed", map[string]string{"what": "folder"})
 	return s.Status(), nil
 }
@@ -537,6 +501,16 @@ func (s *Service) syncFolder(ctx context.Context) (Result, error) {
 	s.mu.Lock()
 	c := s.cfg
 	s.mu.Unlock()
+	// Export rebuilds the course caches from the global session index. Project
+	// any installed cache first so a failed refresh cannot turn into deletions.
+	if c.PendingAssistant {
+		if err := checkReady(); err != nil {
+			return result, err
+		}
+		if s.RefreshFiles(ctx, RefreshScope{}).Assistant {
+			return result, nil
+		}
+	}
 	f, e := s.folderStorage(c)
 	if e != nil {
 		return result, e
@@ -812,8 +786,7 @@ func (s *Service) syncFolder(ctx context.Context) (Result, error) {
 		}
 	}
 	sort.Strings(keys)
-	changed := false
-	dataChanged := false
+	var libraryChanged, dataChanged bool
 	next := map[string]folderEntry{}
 
 	currentHash := func(p string) (string, error) {
@@ -884,20 +857,13 @@ func (s *Service) syncFolder(ctx context.Context) (Result, error) {
 				return err
 			}
 			for _, a := range v.Alternatives {
-				backupDir := ConflictDir
-				canvas := strings.HasPrefix(p, "library/courses/") && strings.HasSuffix(p, "/study-canvas.json")
-				if canvas {
-					backupDir = TrashDir
-				}
-				dest := filepath.Join(s.Roots.Library, backupDir, "folder-"+a.Hash[:12], filepath.FromSlash(p))
+				dest := filepath.Join(s.Roots.Library, ConflictDir, "folder-"+a.Hash[:12], filepath.FromSlash(p))
 				if _, e := os.Stat(dest); os.IsNotExist(e) {
 					if e = copyAside(staged[a.Hash], dest); e != nil {
 						return e
 					}
-					if !canvas {
-						result.Conflicts++
-						result.ConflictDir = filepath.Join(s.Roots.Library, ConflictDir)
-					}
+					result.Conflicts++
+					result.ConflictDir = filepath.Join(s.Roots.Library, ConflictDir)
 				}
 			}
 			if v.Hash != hashes[p] || v.Deleted != 0 && hashes[p] != "" {
@@ -932,9 +898,10 @@ func (s *Service) syncFolder(ctx context.Context) (Result, error) {
 					result.Downloaded++
 					result.Bytes += v.Size
 				}
-				changed = true
 				if folderPrivateData(p) {
 					dataChanged = true
+				} else {
+					libraryChanged = true
 				}
 			}
 			next[p] = v
@@ -946,12 +913,12 @@ func (s *Service) syncFolder(ctx context.Context) (Result, error) {
 	} else {
 		e = apply()
 	}
-	if changed && checkRoots() == nil {
+	changed := libraryChanged || dataChanged
+	var failed RefreshScope
+	if checkRoots() == nil {
 		// Even a partial apply must refresh the index; cancellation must not hide
 		// already installed files. The original error still reaches the caller.
-		refreshCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
-		s.changed(refreshCtx, true, dataChanged)
-		cancel()
+		failed = s.RefreshFiles(ctx, RefreshScope{Library: libraryChanged, Assistant: dataChanged})
 	}
 	if e != nil {
 		result.Partial = changed
@@ -960,6 +927,10 @@ func (s *Service) syncFolder(ctx context.Context) (Result, error) {
 	if err := checkReady(); err != nil {
 		result.Partial = changed
 		return result, err
+	}
+	if failed.Library {
+		// Course state can only be merged after lecture identities are indexed.
+		return result, nil
 	}
 
 	if s.MergeCourseState != nil {
@@ -970,7 +941,7 @@ func (s *Service) syncFolder(ctx context.Context) (Result, error) {
 					return result, e
 				}
 				if did {
-					s.changed(ctx, true, false)
+					s.RefreshFiles(ctx, RefreshScope{Library: true})
 				}
 			}
 		}
@@ -1019,11 +990,9 @@ func (s *Service) syncFolder(ctx context.Context) (Result, error) {
 		return result, e
 	}
 	s.mu.Lock()
-	if s.cfg.Kind == "folder" && s.cfg.folderTarget() == c.folderTarget() {
-		s.cfg.Base = map[string]Entry{}
-		for p, v := range next {
-			s.cfg.Base[p] = v.Entry
-		}
+	s.cfg.Base = make(map[string]Entry, len(next))
+	for p, v := range next {
+		s.cfg.Base[p] = v.Entry
 	}
 	s.mu.Unlock()
 	return result, nil
@@ -1031,10 +1000,6 @@ func (s *Service) syncFolder(ctx context.Context) (Result, error) {
 
 // FolderPreview is read-only; configuration creates the versioned marker.
 func (s *Service) FolderPreview(ctx context.Context, in Settings) (map[string]any, error) {
-	s.mu.Lock()
-	s.loadLocked()
-	savedPass := s.pass
-	s.mu.Unlock()
 	dirs, err := s.folderDirs(in.CourseIDs)
 	if err != nil {
 		return nil, err
@@ -1056,18 +1021,15 @@ func (s *Service) FolderPreview(ctx context.Context, in Settings) (map[string]an
 				return nil, err
 			}
 			cfg.URL, cfg.Folder, cfg.User = norm, folder, strings.TrimSpace(in.User)
-			if in.Pass != nil && *in.Pass != "" {
+			pass, err := s.webdavPassword(cfg.URL, cfg.User, in.Pass)
+			if err != nil {
+				return nil, err
+			}
+			if pass != "" {
 				if s.Seal == nil {
 					return nil, errors.New("无法保护账号密码")
 				}
-				if cfg.Pass, err = s.Seal(*in.Pass); err != nil {
-					return nil, err
-				}
-			} else if savedPass != "" {
-				if s.Seal == nil {
-					return nil, errors.New("无法保护账号密码")
-				}
-				if cfg.Pass, err = s.Seal(savedPass); err != nil {
+				if cfg.Pass, err = s.Seal(pass); err != nil {
 					return nil, err
 				}
 			}

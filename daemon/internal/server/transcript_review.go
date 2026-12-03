@@ -106,10 +106,7 @@ func (s *Server) transcriptReviewContext(_ http.ResponseWriter, r *http.Request)
 		if remaining <= 0 {
 			break
 		}
-		if m.Parse == nil || m.Parse.State != "done" || m.Parse.MD == "" {
-			continue
-		}
-		f, err := root.Open(m.Parse.MD)
+		f, _, err := m.OpenParsedMarkdown(ctx, root, a.Path)
 		if err != nil {
 			continue
 		}

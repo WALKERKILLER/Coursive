@@ -3,7 +3,7 @@
 // become relative file links or coursive-app:// deep links, bare [mm:ss]
 // timestamps become deep links, and \( \) / \[ \] math becomes $ / $$.
 //
-// The rules mirror prepareMarkdown and linkifyTimestamps in
+// The rules mirror prepareMarkdown and linkifyPlain in
 // app/lib/widgets/coursive_markdown.dart and timestamp_links.dart.
 package portable
 

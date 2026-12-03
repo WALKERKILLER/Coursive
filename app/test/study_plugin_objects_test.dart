@@ -2,20 +2,20 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
-import '../lib/core/app_state.dart';
-import '../lib/core/daemon_service.dart';
-import '../lib/core/plugins.dart';
-import '../lib/core/ui_slots.dart';
-import '../lib/features/plugins/plugin_actions.dart';
-import '../lib/features/plugins/plugin_contributions.dart';
-import '../lib/features/study_canvas/study_document.dart';
+import 'package:coursive/core/app_state.dart';
+import 'package:coursive/core/daemon_service.dart';
+import 'package:coursive/core/plugins.dart';
+import 'package:coursive/core/ui_slots.dart';
+import 'package:coursive/features/plugins/plugin_actions.dart';
+import 'package:coursive/features/plugins/plugin_contributions.dart';
+import 'package:coursive/features/study_canvas/study_document.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
-import 'study_canvas_ui_test.dart' as fixture;
-import 'study_handwriting_test.dart' show sheet, close;
+import 'support/study_canvas.dart' as fixture;
+import 'support/study_ink.dart' show sheet;
 
 /// The shared canvas-object cases the daemon validates too
 /// (daemon/internal/pluginfabric/canvas_fixtures_test.go).
@@ -99,6 +99,21 @@ StudyDocument withObjects(List<Map<String, dynamic>> objects) =>
     });
 
 void main() {
+  test(
+    'renaming a plugin card preserves its payload and participates in undo',
+    () {
+      final d = withObjects([object('deck-1')]);
+      final before = d.pluginObjects.single;
+      d.renamePluginObject(before, '期末复习');
+      final again = StudyDocument.fromJson(d.json()).pluginObjects.single;
+      expect(again.title, '期末复习');
+      expect(again.revision, before.revision + 1);
+      expect(again.text, before.text);
+      d.undo();
+      expect(d.pluginObjects.single.json(), before.json());
+    },
+  );
+
   test('the canvas validates every shared fixture as the daemon does', () {
     final f = _fixtures();
     expect(f['schema'], 'coursive/canvas-object@$canvasSchemaVersion');
@@ -302,7 +317,7 @@ void main() {
     await t.pumpAndSettle();
     expect(d.strokes, isNotEmpty);
     expect(d.pluginObjects.single.json(), object('deck-1'));
-    await close(t);
+    await fixture.close(t);
   });
 
   testWidgets(
@@ -388,7 +403,7 @@ void main() {
       await key.currentState!.flush();
       expect(api.doc['version'], 5);
       expect((api.doc['plugin_objects'] as List).single['id'], 'deck-1');
-      await close(t);
+      await fixture.close(t);
     },
   );
 }

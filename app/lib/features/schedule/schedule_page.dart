@@ -8,9 +8,9 @@ import '../../theme/tokens.dart';
 import '../../widgets/report_screen.dart';
 import '../../widgets/states.dart';
 import 'schedule_store.dart';
+import 'schedule_kind.dart';
 import 'schedule_widgets.dart';
 import '../../l10n/l10n.dart';
-import '../../shell.dart';
 
 /// Month calendar beside an agenda of homework, exams and activities.
 class SchedulePage extends StatefulWidget {
@@ -124,13 +124,11 @@ class _SchedulePageState extends State<SchedulePage> {
       value: {'screen': l10n.commonSchedule, 'open_items': '$open', 'overdue': '$overdue', 'selected_day': isoDate(_selected)},
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        floatingActionButton: PageFab(
-          child: FloatingActionButton.extended(
-            heroTag: 'schedule-add',
-            onPressed: () => showScheduleEditor(context, day: _selected.isBefore(dayOf(DateTime.now())) ? null : _selected),
-            icon: const Icon(Icons.add_rounded),
-            label: Text(l10n.commonNew),
-          ),
+        floatingActionButton: FloatingActionButton.extended(
+          heroTag: 'schedule-add',
+          onPressed: () => showScheduleEditor(context, day: _selected.isBefore(dayOf(DateTime.now())) ? null : _selected),
+          icon: const Icon(Icons.add_rounded),
+          label: Text(l10n.commonNew),
         ),
         body: wide
             ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -254,11 +252,11 @@ class _MonthCalendarState extends State<_MonthCalendar> {
             if (v.abs() > 200) _shift(v < 0 ? 1 : -1);
           },
           child: AnimatedSize(
-            duration: Motion.medium4,
+            duration: Motion.durationOf(context, Motion.medium4),
             curve: Motion.emphasized,
             alignment: Alignment.topCenter,
             child: AnimatedSwitcher(
-              duration: Motion.medium2,
+              duration: Motion.durationOf(context, Motion.medium2),
               switchInCurve: Motion.emphasizedDecelerate,
               transitionBuilder: (c, a) => FadeTransition(
                 opacity: a,
@@ -278,7 +276,7 @@ class _MonthCalendarState extends State<_MonthCalendar> {
               onPressed: widget.onToggle,
               icon: AnimatedRotation(
                 turns: widget.collapsed ? 0 : 0.5,
-                duration: Motion.medium2,
+                duration: Motion.durationOf(context, Motion.medium2),
                 child: Icon(Icons.expand_more_rounded, color: cs.onSurfaceVariant),
               ),
             ),
@@ -317,7 +315,7 @@ class _DayCell extends StatelessWidget {
         onTap: onTap,
         child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
           AnimatedContainer(
-            duration: Motion.medium1,
+            duration: Motion.durationOf(context, Motion.medium1),
             curve: Motion.emphasized,
             width: 34,
             height: 34,
@@ -435,7 +433,7 @@ class _DayRow extends StatelessWidget {
               Text(l10n.weekdayName(weekdayNames[day.weekday - 1]), style: tt.labelMedium?.copyWith(color: today ? cs.primary : cs.onSurfaceVariant)),
               const SizedBox(height: 2),
               AnimatedContainer(
-                duration: Motion.medium1,
+                duration: Motion.durationOf(context, Motion.medium1),
                 width: 40,
                 height: 40,
                 alignment: Alignment.center,

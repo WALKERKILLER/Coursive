@@ -1,15 +1,14 @@
 part of 'study_canvas.dart';
 
 extension _StudyCardActions on StudyCanvasState {
-  Widget _cardSelectionBar(StudyCard card) {
+  List<Widget> _cardSelectionActions(StudyCard card) {
     final d = document!;
     final busy = _selectionBusy || _importing;
     final destination = !busy && d.editable(d.activeLayer);
     final editable = !busy && d.canTransformCard(card);
     final removable =
-        editable && card.type != 'lecture' && card.pdfColumn.isEmpty;
-    final duplicable = !busy && card.duplicable;
-    final actions = [
+        !busy && d.canRemoveCard(card);
+    return [
       if (editable &&
           destination &&
           card.type == 'image' &&
@@ -29,12 +28,6 @@ extension _StudyCardActions on StudyCanvasState {
           tooltip: l10n.studyCropFreehand,
           onPressed: () =>
               _selectionJob(() => _cropCardImage(card, free: true)),
-        ),
-      if (duplicable && destination)
-        _BarAction(
-          icon: Icons.control_point_duplicate_outlined,
-          tooltip: l10n.studyDuplicateCard,
-          onPressed: _duplicateSelection,
         ),
       if (!busy && d.editable(card.layer))
         _BarAction(
@@ -57,44 +50,13 @@ extension _StudyCardActions on StudyCanvasState {
           color: chrome.danger,
           onPressed: _deleteSelection,
         ),
-      PopupMenuButton<VoidCallback>(
-        key: const ValueKey('study-card-selection-more'),
-        icon: const Icon(Icons.more_horiz, size: 18),
-        tooltip: l10n.studySelectionMore,
-        onSelected: (action) => action(),
-        itemBuilder: (_) => [
-          PopupMenuItem(
-            value: _clearSelection,
-            child: Text(l10n.studySelectionClear),
-          ),
-        ],
-      ),
     ];
-    return Material(
-      key: _cardActionsKey,
-      color: chrome.surface,
-      elevation: _dark ? 0 : 1,
-      surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(Corners.lg),
-        side: BorderSide(color: chrome.line),
-      ),
-      child: SizedBox(
-        key: const ValueKey('study-card-selection-bar'),
-        height: 44,
-        width: math.min(actions.length * 44, math.max(0, _viewport.width - 24)),
-        child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: [
-              for (final action in actions)
-                SizedBox(width: 44, height: 44, child: action),
-            ],
-          ),
-        ),
-      ),
-    );
   }
+
+  Widget _cardSelectionBar(StudyCard card) => KeyedSubtree(
+    key: _cardActionsKey,
+    child: _selectionBar(directCard: card),
+  );
 
   // Crop original image pixels independently of the card's canvas transform.
   // A new asset preserves the source image and ink that references its frame.

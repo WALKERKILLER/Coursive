@@ -5,6 +5,8 @@ import 'dart:ui' as ui;
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart';
+import 'package:desktop_drop/desktop_drop.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
@@ -12,88 +14,49 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../lib/core/api.dart';
-import '../lib/core/models.dart';
-import '../lib/features/player/lecture_player.dart';
-import '../lib/features/study_canvas/study_canvas.dart';
-import '../lib/features/study_canvas/study_document.dart';
-import '../lib/features/study_canvas/study_canvas_surface.dart';
-import '../lib/theme/glass.dart';
-import '../lib/theme/prefs.dart';
-import '../lib/theme/theme.dart';
+import 'package:coursive/core/models.dart' hide Source;
+import 'package:coursive/features/player/lecture_player.dart';
+import 'package:coursive/features/study_canvas/study_document.dart';
+import 'package:coursive/features/study_canvas/study_transform.dart';
+import 'package:coursive/theme/glass.dart';
+import 'package:coursive/widgets/timestamp_links.dart';
+import 'package:coursive/widgets/md_reader.dart';
 
-class FixtureApi extends Api {
-  FixtureApi(this.doc) : super('http://127.0.0.1:9', 'fixture');
-  Map<String, dynamic> doc;
-  final syncEvents = StreamController<Map<String, dynamic>>.broadcast();
-  Map? savedDraft;
-  int saveConflicts = 0;
-  Completer<Map<String, dynamic>>? nextRead;
-  @override
-  Stream<Map<String, dynamic>> sse(
-    String path, {
-    String method = 'GET',
-    Object? body,
-  }) => syncEvents.stream;
-  @override
-  Future<dynamic> post(String path, [Object? body, Duration? timeout]) async {
-    if (path.endsWith('/draft')) {
-      savedDraft = body as Map;
-      return {'ok': true};
-    }
-    return super.post(path, body, timeout);
-  }
+import 'support/study_canvas.dart';
 
-  Uint8List? uploadedSnapshot;
+class DropFixtureApi extends FixtureApi {
+  DropFixtureApi(super.doc);
+  final imports = <String>[];
+
   @override
-  Future<dynamic> uploadStudyAttachment(
-    String lecture,
-    Uint8List bytes,
-    Map selection,
+  Future<dynamic> importStudyAsset(
+    String id, String name, Stream<List<int>> data, int length,
   ) async {
-    uploadedSnapshot = bytes;
+    expectSync((await data.single).length, length);
+    imports.add(name);
     return {
-      'id': 'snapshot',
-      'sha256': 'fixture',
-      'resource': 'saved.png',
-      'mime_type': 'image/png',
-      'width': 100,
-      'height': 100,
-      'selection': selection,
+      'objects': [
+        StudyCard(
+          id: 'dropped-${imports.length}', type: 'text', layer: 'main',
+          rect: const Rect.fromLTWH(0, 0, 200, 320), title: name,
+        ).json(),
+      ],
     };
   }
+}
 
-  Map? selection;
-  Map? request;
-  final conversations = <String, Map>{};
-  @override
-  Future<dynamic> studyConversation(String lecture, String id) async =>
-      conversations[id] ??
-      {
-        'version': 1,
-        'revision': 0,
-        'id': id,
-        'draft': '',
-        'query': {'objects': [], 'selection': {}, 'include_video': false},
-        'turns': [],
-      };
-  @override
-  Future<dynamic> saveStudyConversation(
-    String lecture,
-    String id,
-    Map data,
-  ) async {
-    conversations[id] = jsonDecode(
-      jsonEncode({...data, 'revision': (data['revision'] as int) + 1}),
-    ) as Map;
-    return conversations[id];
-  }
+class DelayedCanvasSaveApi extends FixtureApi {
+  DelayedCanvasSaveApi(super.doc);
+  Completer<void>? nextWrite;
+  Completer<void>? nextReply;
+  bool offline = false;
+  bool loseAcknowledgement = false;
+  int saveAttempts = 0;
 
   @override
   Future<dynamic> studyCanvas(String id) async {
-    final read = nextRead;
-    nextRead = null;
-    return read == null ? doc : read.future;
+    if (offline) throw const SocketException('fixture offline');
+    return super.studyCanvas(id);
   }
 
   @override
@@ -101,121 +64,21 @@ class FixtureApi extends Api {
     String id,
     Map<String, dynamic> document,
   ) async {
-    if (saveConflicts > 0) {
-      saveConflicts--;
-      throw ApiError(409, 'another save arrived');
+    saveAttempts++;
+    final write = nextWrite;
+    final reply = nextReply;
+    nextWrite = null;
+    nextReply = null;
+    if (write != null) await write.future;
+    if (offline) throw const SocketException('fixture offline');
+    final saved = await super.saveStudyCanvas(id, document);
+    if (reply != null) await reply.future;
+    if (loseAcknowledgement) {
+      loseAcknowledgement = false;
+      throw const SocketException('fixture lost acknowledgement');
     }
-    if (document['revision'] != doc['revision'] ||
-        (document['base_hash'] ?? '') != (doc['base_hash'] ?? '')) {
-      throw ApiError(409, 'stale canvas');
-    }
-    final revision = (doc['revision'] as int) + 1;
-    doc = {...document, 'revision': revision, 'base_hash': 'saved-$revision'};
-    return doc;
+    return saved;
   }
-
-  @override
-  Future<dynamic> studyContext(String id, Map<String, dynamic> query) async {
-    selection = query;
-    final selected = query['selection'] as Map? ?? {};
-    if ((selected['stroke_ids'] as List? ?? []).isNotEmpty) {
-      return {
-        'sources': [
-          {
-            'id': 'selected-ink',
-            'kind': 'ink',
-            'label': '所选笔迹',
-            'availability': 'vision_required',
-            'text': '',
-            'anchor': {...selected, 'fingerprint': 'fixture-ink'},
-          },
-        ],
-      };
-    }
-    return {
-      'sources': [
-        {
-          'id': 'object-text',
-          'label': '所选原文',
-          'text': '真实选择',
-          'availability': 'text',
-          'anchor': {'object_id': 'text'},
-        },
-      ],
-    };
-  }
-
-  @override
-  Future<dynamic> startCanvasRun(Map<String, dynamic> value) async {
-    request = value;
-    return {'id': 'run'};
-  }
-
-  @override
-  Future<dynamic> canvasRun(String id) async => {
-    'state': 'error',
-    'error': '尚未配置模型，请到设置添加',
-    'trace': [],
-  };
-}
-
-class FixturePlayer implements LecturePlayer {
-  @override
-  final lectureId = 'fixture';
-  @override
-  Lecture? get lecture => null;
-  @override
-  List<CoursewareFile> get courseware => [];
-  @override
-  List<Segment> get segments => [];
-  @override
-  final position = ValueNotifier(const Duration(seconds: 530));
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
-Future<GlobalKey<StudyCanvasState>> open(
-  WidgetTester t,
-  FixtureApi api, {
-  GlobalKey? capture,
-  Brightness brightness = Brightness.light,
-  bool resetPreferences = true,
-  LecturePlayer? player,
-  Widget? video,
-  Future<List<String>> Function()? clipboard,
-  Widget Function(Widget app)? wrap,
-}) async {
-  if (resetPreferences) SharedPreferences.setMockInitialValues({});
-  final prefs = await UiPrefs.load();
-  t.view.physicalSize = const Size(1600, 1100);
-  t.view.devicePixelRatio = 1;
-  addTearDown(t.view.reset);
-  final key = GlobalKey<StudyCanvasState>();
-  final app = RepaintBoundary(
-    key: capture,
-    child: MaterialApp(
-      theme: buildTheme(buildScheme(prefs, brightness), prefs),
-      home: Scaffold(
-        body: StudyCanvasSurface(
-          prefs: prefs,
-          child: StudyCanvas(
-            key: key,
-            api: api,
-            ctl: player ?? FixturePlayer(),
-            video: video ?? const Text('视频占位'),
-            readClipboardFiles: clipboard ?? () async => [],
-            panel: const SizedBox(width: 240),
-            onClassic: () {},
-            onAsk: (_) {},
-            onBack: () {},
-          ),
-        ),
-      ),
-    ),
-  );
-  await t.pumpWidget(wrap == null ? app : wrap(app));
-  await t.pumpAndSettle();
-  return key;
 }
 
 class CountingStroke extends StudyStroke {
@@ -239,6 +102,558 @@ class CountingStroke extends StudyStroke {
 }
 
 void main() {
+  testWidgets('card ports save the chosen relationship and undo it', (t) async {
+    final doc = StudyDocument()
+      ..cards.addAll([
+        StudyCard(id: 'source', type: 'text', layer: 'main',
+          rect: const Rect.fromLTWH(265, 410, 240, 150), title: '源材料'),
+        StudyCard(id: 'target', type: 'text', layer: 'main',
+          rect: const Rect.fromLTWH(720, 410, 240, 150), title: '目标材料')
+          ..rotation = .27,
+      ]);
+    final api = FixtureApi(doc.json());
+    final key = await open(t, api);
+    await t.tap(find.byKey(const ValueKey('study-tool-select')));
+    await t.pumpAndSettle();
+    await t.tap(find.text('源材料'));
+    await t.pumpAndSettle();
+    final ports = {
+      for (final edge in StudyCardEdge.values)
+        edge: find.byKey(ValueKey('study-card-link-${edge.name}')),
+    };
+    for (final port in ports.values) {
+      expect(port.hitTestable(), findsOneWidget);
+    }
+    final top = t.getCenter(ports[StudyCardEdge.top]!);
+    final rotation = t.getCenter(find.byKey(const ValueKey('study-rotation-handle')));
+    expect(rotation.dy, lessThan(top.dy - 30));
+    final right = t.getCenter(ports[StudyCardEdge.right]!);
+    final current = key.currentState!.document!;
+    final source = StudyCardTransform(current.cards.firstWhere((c) => c.id == 'source'));
+    final target = StudyCardTransform(current.cards.firstWhere((c) => c.id == 'target'));
+    final drop = right + (target.edgeCenter(StudyCardEdge.left) -
+        source.edgeCenter(StudyCardEdge.right)) * current.zoom;
+    final drag = await t.startGesture(right);
+    await drag.moveTo(drop);
+    await t.pump();
+    expect(api.doc['connections'], isEmpty);
+    await drag.up();
+    await t.pumpAndSettle();
+    final link = StudyDocument.fromJson(api.doc).connections.single;
+    expect((link.from, link.fromEdge), ('source', StudyCardEdge.right));
+    expect((link.to, link.toEdge), ('target', StudyCardEdge.left));
+    final pending = await t.startGesture(t.getCenter(ports[StudyCardEdge.top]!));
+    await pending.moveBy(const Offset(0, -140));
+    await pending.cancel();
+    await t.pumpAndSettle();
+    expect(api.doc['connections'], hasLength(1));
+    await t.tap(find.byTooltip('撤销'));
+    await t.pumpAndSettle();
+    expect(current.connections, isEmpty);
+    expect(await key.currentState!.flush(), isTrue);
+    expect(api.doc['connections'], isEmpty);
+    await t.tap(find.byTooltip('重做'));
+    await t.pumpAndSettle();
+    expect(await key.currentState!.flush(), isTrue);
+    expect(StudyDocument.fromJson(api.doc).connections.single.toEdge, StudyCardEdge.left);
+  });
+
+  testWidgets('tap a canvas relationship to edit its saved label in place', (t) async {
+    final doc = StudyDocument()
+      ..cards.addAll([
+        StudyCard(id: 'a', type: 'text', layer: 'main',
+          rect: const Rect.fromLTWH(265, 410, 240, 150), title: '讲义'),
+        StudyCard(id: 'b', type: 'text', layer: 'main',
+          rect: const Rect.fromLTWH(720, 410, 240, 150), title: '例题'),
+      ])
+      ..connections.add(StudyConnection('edge', 'a', 'b', '旧说明',
+        fromEdge: StudyCardEdge.right, toEdge: StudyCardEdge.left));
+    final api = FixtureApi(doc.json());
+    final key = await open(t, api);
+    await t.tap(find.byKey(const ValueKey('study-tool-select')));
+    await t.pumpAndSettle();
+    final d = key.currentState!.document!;
+    final origin = t.getTopLeft(find.byKey(const ValueKey('study-input')));
+    Offset midpoint() => origin + d.camera + const Offset(612, 485) * d.zoom;
+    double hoverWidth() {
+      final layer = t.widget<CustomPaint>(find.byKey(const ValueKey('study-connection-hover')));
+      final canvas = TestRecordingCanvas();
+      layer.painter!.paint(canvas, const Size(1600, 1100));
+      final path = canvas.invocations.where((call) => call.invocation.memberName == #drawPath).firstOrNull;
+      return path == null ? 0 : (path.invocation.positionalArguments.last as Paint).strokeWidth * d.zoom;
+    }
+    final mouse = await t.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: midpoint() - const Offset(0, 40));
+    await mouse.moveTo(midpoint());
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 30));
+    final entering = hoverWidth();
+    expect(entering, greaterThan(1.8));
+    await t.pump(const Duration(milliseconds: 100));
+    expect(hoverWidth(), greaterThan(entering));
+    expect(find.byTooltip('关系说明'), findsNothing);
+    await mouse.moveTo(midpoint() + const Offset(0, 42));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 30));
+    expect(hoverWidth(), inExclusiveRange(1.8, 3.3));
+    await t.pumpAndSettle();
+    expect(hoverWidth(), 0);
+    await mouse.removePointer();
+    await t.dragFrom(midpoint(), const Offset(35, 30));
+    await t.pumpAndSettle();
+    expect(find.text('关系说明'), findsNothing);
+    await t.tapAt(midpoint() + const Offset(0, 24));
+    await t.pumpAndSettle();
+    expect(find.text('关系说明'), findsNothing);
+    await t.tapAt(midpoint() + const Offset(0, 5));
+    await t.pumpAndSettle();
+    final field = find.widgetWithText(TextField, '关系说明');
+    expect(field, findsNothing);
+    await t.tap(find.byTooltip('关系说明'));
+    await t.pumpAndSettle();
+    expect(field, findsOneWidget);
+    await t.enterText(field, '这道例题用到了讲义里的定义');
+    await t.testTextInput.receiveAction(TextInputAction.done);
+    await t.pumpAndSettle();
+    expect(await key.currentState!.flush(), isTrue);
+    expect(StudyDocument.fromJson(api.doc).connections.single.label,
+        '这道例题用到了讲义里的定义');
+    await t.tapAt(midpoint());
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('关系说明'));
+    await t.pumpAndSettle();
+    await t.enterText(field, '放弃这次修改');
+    await t.tapAt(midpoint() - const Offset(0, 130));
+    await t.pumpAndSettle();
+    expect(field, findsNothing);
+    expect(d.connections.single.label, '这道例题用到了讲义里的定义');
+    await t.tap(find.byTooltip('撤销'));
+    await t.pumpAndSettle();
+    expect(d.connections.single.label, '旧说明');
+    await t.tapAt(midpoint());
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('颜色'));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('connection-color-4291786547')));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('方向'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('双向'));
+    await t.pumpAndSettle();
+    expect(await key.currentState!.flush(), isTrue);
+    final styled = StudyDocument.fromJson(api.doc).connections.single;
+    expect(styled.direction, 'both');
+    expect(styled.color, 0xffcf7733);
+    await t.tap(find.byTooltip('移除关联'));
+    await t.pumpAndSettle();
+    expect(d.connections, isEmpty);
+    await t.tap(find.byTooltip('撤销'));
+    await t.pumpAndSettle();
+    expect(d.connections.single.direction, 'both');
+  });
+
+  testWidgets('dragging either half of a relationship reconnects that end', (
+    t,
+  ) async {
+    final doc = StudyDocument()
+      ..cards.addAll([
+        StudyCard(
+          id: 'a', type: 'text', layer: 'main', title: '原起点',
+          rect: const Rect.fromLTWH(265, 410, 240, 150),
+        ),
+        StudyCard(
+          id: 'b', type: 'text', layer: 'main', title: '原终点',
+          rect: const Rect.fromLTWH(720, 410, 240, 150),
+        ),
+        StudyCard(
+          id: 'c', type: 'text', layer: 'main', title: '新卡片',
+          rect: const Rect.fromLTWH(490, 650, 240, 130),
+        ),
+      ])
+      ..connections.add(StudyConnection(
+        'edge', 'a', 'b', '保留说明',
+        color: 0xff458669, direction: 'both', showLabel: true,
+      ));
+    final api = FixtureApi(doc.json());
+    final key = await open(t, api);
+    await t.tap(find.byKey(const ValueKey('study-tool-select')));
+    await t.pumpAndSettle();
+    final d = key.currentState!.document!;
+    final origin = t.getTopLeft(find.byKey(const ValueKey('study-input')));
+    Offset screen(Offset point) => origin + d.camera + point * d.zoom;
+    final preview = find.byKey(const ValueKey('study-card-link-preview'));
+    const firstHalf = Offset(552, 485), secondHalf = Offset(675, 485);
+    const drop = Offset(610, 650);
+
+    final initialZoom = d.zoom;
+    final firstTouch = await t.startGesture(screen(firstHalf));
+    await firstTouch.moveBy(const Offset(0, 24));
+    await t.pump();
+    expect(preview, findsOneWidget);
+    final secondTouch = await t.startGesture(screen(const Offset(647, 584)));
+    await secondTouch.moveBy(const Offset(24, 30));
+    await t.pump();
+    expect(preview, findsNothing);
+    expect(d.zoom, greaterThan(initialZoom));
+    await secondTouch.up();
+    await firstTouch.up();
+    await t.pumpAndSettle();
+    expect(d.connections.single.from, 'a');
+    expect(d.canUndo, isFalse);
+    final camera = (d.camera, d.zoom);
+
+    final mouse = await t.startGesture(
+      screen(firstHalf),
+      kind: PointerDeviceKind.mouse,
+    );
+    // Crossing the midpoint during the drag keeps the endpoint chosen at down.
+    await mouse.moveTo(screen(secondHalf));
+    await mouse.moveTo(screen(drop));
+    await t.pump();
+    expect(preview, findsOneWidget);
+    final previewCanvas = TestRecordingCanvas();
+    t.widget<CustomPaint>(preview).painter!.paint(previewCanvas, t.getSize(preview));
+    final stroke = previewCanvas.invocations.firstWhere(
+      (call) => call.invocation.memberName == #drawPath,
+    );
+    final curve = (stroke.invocation.positionalArguments.first as Path)
+        .computeMetrics().single;
+    final fixed = screen(const Offset(720, 485)) - t.getTopLeft(preview);
+    expect((curve.getTangentForOffset(curve.length)!.position - fixed).distance,
+        lessThan(0.01));
+    expect((d.camera, d.zoom), camera);
+    expect(d.connections.single.from, 'a');
+    await mouse.up();
+    await t.pumpAndSettle();
+    expect(preview, findsNothing);
+    expect(await key.currentState!.flush(), isTrue);
+    final saved = StudyDocument.fromJson(api.doc).connections.single;
+    expect((saved.from, saved.fromEdge), ('c', StudyCardEdge.top));
+    expect((saved.to, saved.toEdge), ('b', StudyCardEdge.left));
+    expect(
+      (saved.id, saved.label, saved.color, saved.direction, saved.showLabel),
+      ('edge', '保留说明', 0xff458669, 'both', true),
+    );
+
+    await t.tap(find.byTooltip('撤销'));
+    await t.pumpAndSettle();
+    expect((d.connections.single.from, d.connections.single.to), ('a', 'b'));
+    expect(d.connections.single.fromEdge, isNull);
+    expect(d.connections.single.toEdge, isNull);
+    expect(d.canUndo, isFalse);
+
+    final cancelled = await t.startGesture(screen(secondHalf));
+    await cancelled.moveTo(screen(drop));
+    await cancelled.cancel();
+    await t.pumpAndSettle();
+    expect(preview, findsNothing);
+    expect(d.connections.single.to, 'b');
+    expect(d.canUndo, isFalse);
+
+    final invalid = await t.startGesture(screen(secondHalf));
+    await invalid.moveTo(screen(const Offset(610, 580)));
+    await invalid.up();
+    await t.pumpAndSettle();
+    expect(d.connections.single.to, 'b');
+    expect(d.canUndo, isFalse);
+    expect((d.camera, d.zoom), camera);
+
+    final finger = await t.startGesture(screen(secondHalf));
+    await finger.moveTo(screen(drop));
+    await finger.up();
+    await t.pumpAndSettle();
+    expect((d.connections.single.from, d.connections.single.fromEdge),
+        ('a', StudyCardEdge.right));
+    expect((d.connections.single.to, d.connections.single.toEdge),
+        ('c', StudyCardEdge.top));
+    expect((d.camera, d.zoom), camera);
+
+    final blank = await t.startGesture(screen(const Offset(610, 330)));
+    await blank.moveBy(const Offset(40, 20));
+    await blank.up();
+    await t.pumpAndSettle();
+    expect(d.camera, camera.$1 + const Offset(40, 20));
+  });
+
+  testWidgets('legacy opt-out does not disable snap on the rotation handle', (t) async {
+    SharedPreferences.setMockInitialValues({
+      'study.notein-layout.v2': '{"angle_snapping":false}',
+    });
+    final doc = StudyDocument()..cards.add(StudyCard(id: 'rotate-card',
+      type: 'text', layer: 'main', title: '旋转测试',
+      rect: const Rect.fromLTWH(300, 400, 240, 160)));
+    final key = await open(t, FixtureApi(doc.json()), resetPreferences: false);
+    await t.tap(find.byKey(const ValueKey('study-tool-select')));
+    await t.pumpAndSettle();
+    await t.tap(find.text('旋转测试'));
+    await t.pumpAndSettle();
+    final top = t.getCenter(find.byKey(const ValueKey('study-card-link-top')));
+    final bottom = t.getCenter(find.byKey(const ValueKey('study-card-link-bottom')));
+    final pivot = (top + bottom) / 2;
+    final grip = t.getCenter(find.byKey(const ValueKey('study-rotation-handle')));
+    final drag = await t.startGesture(grip, kind: PointerDeviceKind.mouse);
+    final v = grip - pivot;
+    final card = key.currentState!.document!.cards.singleWhere((c) => c.id == 'rotate-card');
+    await drag.moveTo(pivot + Offset(-v.dy * .25, v.dy));
+    await t.pump();
+    expect(card.rotation, greaterThan(.2));
+    await drag.moveTo(pivot + Offset(-v.dy * .05, v.dy));
+    await drag.up();
+    await t.pumpAndSettle();
+    expect(card.rotation, 0);
+  });
+
+  testWidgets('legacy microphone take shows its date and keeps its stored identity', (t) async {
+    final time = DateTime(2026, 11, 27, 10, 42);
+    final id = '${time.microsecondsSinceEpoch.toRadixString(36)}-7';
+    final stored = '${sha256.convert(utf8.encode('fixture/$id'))}.m4a';
+    final doc = StudyDocument()..cards.clear()..cards.add(StudyCard(
+      id: id, type: 'video', layer: 'main', title: stored,
+      rect: const Rect.fromLTWH(320, 180, 380, 160), collapsed: true,
+    ));
+    final canvas = await open(t, FixtureApi(doc.json()));
+    expect(find.text('录音 2026-11-27 10-42.m4a'), findsOneWidget);
+    expect(canvas.currentState!.document!.cards.singleWhere((c) => c.id == id).title, stored);
+  });
+
+  testWidgets('the primary recording header supports rename, delete and undo', (t) async {
+    final player = FixturePlayer();
+    final doc = StudyDocument()..cards.add(StudyCard(id: 'lecture', type: 'lecture',
+        layer: 'main', rect: const Rect.fromLTWH(40, 120, 450, 280), title: '课程视频'));
+    final api = FixtureApi(doc.json());
+    final canvas = await open(t, api, player: player);
+    Future<void> menu() async {
+      await t.tap(find.byTooltip('更多').first);
+      await t.pumpAndSettle();
+    }
+    await menu();
+    await t.tap(find.text('重命名'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextFormField), '进程与线程');
+    await t.tap(find.text('保存'));
+    await t.pumpAndSettle();
+    expect(find.text('进程与线程'), findsOneWidget);
+    final current = canvas.currentState!.document!;
+    expect(StudyDocument.fromJson(current.json()).cards.single.headerTitle, '进程与线程');
+    expect(current.cards.single.title, '课程视频');
+    await menu();
+    await t.tap(find.text('删除模块'));
+    await t.pumpAndSettle();
+    expect(current.cards, isEmpty);
+    expect(player.pausedAfterCitation, isTrue);
+    await t.tap(find.byTooltip('撤销'));
+    await t.pumpAndSettle();
+    expect(find.text('进程与线程'), findsOneWidget);
+  });
+
+  testWidgets('Expanded Markdown keeps the reader and returns to the canvas', (t) async {
+    final doc = StudyDocument()
+      ..cards.clear()
+      ..cards.add(StudyCard(
+        id: 'handout', type: 'text', layer: 'main',
+        rect: const Rect.fromLTWH(100, 100, 620, 520),
+        title: '复习讲义.md', source: 'study-assets/fixture/source.md',
+        text: '# 概述\n\n${List.generate(80, (index) => '第 $index 段正文').join('\n\n')}\n\n## 练习\n问题',
+      ));
+
+    final key = await open(t, FixtureApi(doc.json()));
+    final initialCamera = key.currentState!.document!.camera;
+    final reader = find.byKey(const PageStorageKey('study-reader/handout'));
+    final scroll = find.descendant(of: reader, matching: find.byType(Scrollable)).first;
+    final scrollState = t.state<ScrollableState>(scroll);
+
+    await t.drag(reader, const Offset(0, -280));
+    await t.pumpAndSettle();
+    final offset = scrollState.position.pixels;
+    expect(offset, greaterThan(0));
+    await t.tap(find.byTooltip('展开阅读或播放'));
+    await t.pumpAndSettle();
+    expect(find.widgetWithText(AppBar, '复习讲义.md'), findsOneWidget);
+    expect(find.byType(ReaderToc), findsOneWidget);
+    expect(find.byType(MarkdownReader), findsOneWidget);
+    await t.tap(find.byIcon(Icons.search_rounded));
+    await t.pumpAndSettle();
+    expect(find.byType(ReaderSearchBar), findsOneWidget);
+    await t.tap(find.byType(BackButton));
+    await t.pumpAndSettle();
+    expect(find.byType(AppBar), findsNothing);
+    expect(t.state<ScrollableState>(scroll), same(scrollState));
+    expect(scrollState.position.pixels, closeTo(offset, 1));
+    expect(key.currentState!.document!.camera, initialCamera);
+    expect(t.takeException(), isNull);
+  });
+
+
+  for (final expand in [false, true]) {
+    testWidgets('Recording card opens the course player via ${expand ? 'header' : 'poster'}', (t) async {
+      final player = FixturePlayer()
+        ..source = Source(label: 'fixture', uri: 'file:///recording.mp4');
+      final doc = StudyDocument()
+        ..cards.clear()
+        ..cards.addAll([
+          StudyCard(id: 'lecture', type: 'lecture', layer: 'main',
+              rect: const Rect.fromLTWH(40, 120, 450, 280), title: '主课堂'),
+          StudyCard(id: 'copy', type: 'video', layer: 'main',
+              rect: const Rect.fromLTWH(580, 120, 500, 320), title: '同节录像',
+              sourceLectureId: 'fixture', originalPath: 'lesson/recording.mp4'),
+        ]);
+      final api = FixtureApi(doc.json())..responses['/api/lectures/fixture'] = {
+        'assets': [
+          {'kind': 'video', 'path': 'lesson/recording.mp4'},
+        ],
+      };
+      final canvas = await open(t, api, player: player);
+      final camera = canvas.currentState!.document!.camera;
+      expect(find.text('字幕 · 资料 · 练习'), findsNothing);
+      final openCard = expand
+          ? find.descendant(
+              of: find.ancestor(of: find.text('同节录像'), matching: find.byType(Row)).first,
+              matching: find.byTooltip('展开阅读或播放'),
+            )
+          : find.byIcon(Icons.play_arrow_rounded);
+      await t.tap(openCard);
+      await t.pumpAndSettle();
+      expect(player.requestedPlayback, player.position.value.inMilliseconds);
+      expect(find.widgetWithText(AppBar, '主课堂'), findsOneWidget);
+      await t.tap(find.byType(BackButton));
+      await t.pumpAndSettle();
+      expect(canvas.currentState!.document!.camera, camera);
+      expect(find.text('同节录像'), findsOneWidget);
+    });
+  }
+
+  testWidgets('a canvas recording link pans to the recording and seeks in place', (t) async {
+    final player = FixturePlayer();
+    final doc = StudyDocument()..cards.clear()..cards.addAll([
+      StudyCard(id: 'lecture', type: 'lecture', layer: 'main',
+        rect: const Rect.fromLTWH(1900, 120, 450, 280), title: '课程录像'),
+      StudyCard(id: 'handout', type: 'text', layer: 'main',
+        rect: const Rect.fromLTWH(600, 120, 550, 420),
+        title: '讲义.md', source: 'study-assets/fixture/source.md',
+        text: '[课堂录像](coursive://lecture/fixture?t=83)'),
+    ]);
+    final key = await open(t, FixtureApi(doc.json()), player: player);
+    final canvas = key.currentState!;
+    final before = canvas.document!.camera;
+    await t.tap(find.byType(TimestampChip));
+    await t.pumpAndSettle();
+    expect(player.seekedMs, 83000);
+    expect(player.pausedAfterCitation, isTrue);
+    expect(player.requestedPlayback, isNull);
+    expect(canvas.document!.camera.dx, lessThan(before.dx));
+    expect(find.byType(AppBar), findsNothing);
+    final frame = find.byKey(const ValueKey('study-card/lecture'));
+    expect(t.getCenter(frame).dx, inInclusiveRange(0, 1600));
+    expect(canvas.returnFromSource(), isTrue);
+    await t.pumpAndSettle();
+    expect(canvas.document!.camera, before);
+  });
+
+  testWidgets('A recording citation returns to the expanded handout', (t) async {
+    final player = FixturePlayer()
+      ..source = Source(label: 'fixture', uri: 'file:///fixture.mp4');
+    final doc = StudyDocument()
+      ..cards.clear()
+      ..cards.addAll([
+        StudyCard(
+          id: 'lecture', type: 'lecture', layer: 'main',
+          rect: const Rect.fromLTWH(80, 120, 450, 280), title: '课程录像',
+        ),
+        StudyCard(
+          id: 'handout', type: 'text', layer: 'main',
+          rect: const Rect.fromLTWH(600, 120, 550, 420),
+          title: '讲义.md', source: 'study-assets/fixture/source.md',
+          text: '[回听原文](coursive://lecture/fixture?t=83)\n\n讲义正文',
+        ),
+      ]);
+
+    await open(t, FixtureApi(doc.json()), player: player);
+    final openHandout = find.descendant(
+      of: find.ancestor(of: find.text('讲义.md'), matching: find.byType(Row)).first,
+      matching: find.byTooltip('展开阅读或播放'),
+    );
+    await t.tap(openHandout);
+    await t.pumpAndSettle();
+    final reader = find.byType(MarkdownReader);
+    final scroll = find.descendant(of: reader, matching: find.byType(Scrollable)).first;
+    final scrollState = t.state<ScrollableState>(scroll);
+    await t.tap(find.byIcon(Icons.search_rounded));
+    await t.pumpAndSettle();
+    final search = find.descendant(of: find.byType(ReaderSearchBar), matching: find.byType(TextField));
+    await t.enterText(search, '正文');
+    await t.pumpAndSettle();
+    await t.tap(find.byType(TimestampChip));
+    await t.pumpAndSettle();
+    expect(player.requestedPlayback, 83000);
+    expect(find.widgetWithText(AppBar, '课程录像'), findsOneWidget);
+    await t.tap(find.byType(BackButton));
+    await t.pumpAndSettle();
+    expect(find.widgetWithText(AppBar, '讲义.md'), findsOneWidget);
+    expect(t.state<ScrollableState>(scroll), same(scrollState));
+    expect(t.widget<TextField>(search).controller!.text, '正文');
+    expect(player.pausedAfterCitation, isTrue);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('First-open materials yield to a canvas saved on another device', (t) async {
+    final recording = StudyCard(
+      id: 'lecture', type: 'lecture', layer: 'main',
+      rect: const Rect.fromLTWH(0, 0, 880, 550), title: '课程录像',
+    );
+    final doc = StudyDocument()..cards.add(recording);
+    final api = FixtureApi(doc.json());
+    final note = {
+      'id': 'seed-note', 'course_id': 'test-course', 'lecture_id': 'fixture',
+      'title': '新的讲义', 'body': '原文',
+    };
+    api.responses['/api/notes/seed-note'] = note;
+    api.responses['/api/lectures/fixture/courseware'] = [];
+    final player = FixturePlayer()..notes = [Note(note)];
+
+    final key = await open(t, api, player: player, seedLessonMaterials: true);
+    expect(key.currentState!.document!.cards.any((c) => c.documentId == 'seed-note'), isTrue);
+    final remote = StudyDocument()
+      ..revision = 1
+      ..baseHash = 'remote'
+      ..cards.addAll([
+        recording,
+        StudyCard(
+          id: 'existing', type: 'text', layer: 'main',
+          rect: const Rect.fromLTWH(950, 30, 350, 220), title: '远端已编辑',
+        ),
+      ]);
+    api.doc = remote.json();
+    await t.pump(const Duration(seconds: 1));
+    await t.pumpAndSettle();
+    expect(key.currentState!.document!.cards.map((c) => c.id), ['lecture', 'existing']);
+    expect(api.doc['revision'], 1);
+  });
+
+  testWidgets('Dropping mixed files imports supported materials once', (t) async {
+    final api = DropFixtureApi(StudyDocument().json());
+    final key = await open(t, api);
+    final target = t.widget<DropTarget>(find.byType(DropTarget));
+    expect(target.enable, isTrue);
+    const point = Offset(500, 300);
+    target.onDragDone!(DropDoneDetails(
+      files: [
+        for (final name in ['课件.pdf', '复习 讲义.MD', '课堂.mp4', '略过.exe'])
+          DropItemFile.fromData(Uint8List.fromList([1]), path: name),
+      ],
+      localPosition: point,
+      globalPosition: point,
+    ));
+    await t.pumpAndSettle();
+    for (var i = 0; i < 12 && api.imports.length < 3; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+    }
+    await t.pumpAndSettle();
+    final notices = t.widgetList<SnackBar>(find.byType(SnackBar)).map((v) => (v.content as Text).data).toList();
+    expect(api.imports, ['课件.pdf', '复习 讲义.MD', '课堂.mp4'], reason: '$notices');
+    expect(key.currentState!.document!.cards.map((c) => c.title), api.imports);
+    expect((api.doc['objects'] as List).length, 3);
+  });
+
   testWidgets(
     'Command V reads Finder only on the active canvas outside text entry',
     (t) async {
@@ -347,51 +762,36 @@ void main() {
     },
     variant: TargetPlatformVariant.only(TargetPlatform.android),
   );
-  for (final scale in [.6, 1.0, 1.2]) {
-    testWidgets('video footer fits text at zoom $scale and opens shelf', (
+  testWidgets('video fills the card body and the top shelf button opens materials', (t) async {
+    final doc = StudyDocument()
+      ..camera = const Offset(100, 120)
+      ..cards.add(
+        StudyCard(
+          id: 'lecture',
+          type: 'lecture',
+          layer: 'main',
+          rect: const Rect.fromLTWH(100, 100, 700, 500),
+        ),
+      );
+    const videoKey = ValueKey('test-course-video');
+    await open(
       t,
-    ) async {
-      final doc = StudyDocument()
-        ..camera = const Offset(100, 120)
-        ..zoom = scale
-        ..cards.add(
-          StudyCard(
-            id: 'lecture',
-            type: 'lecture',
-            layer: 'main',
-            rect: const Rect.fromLTWH(100, 100, 700, 500),
-          ),
-        );
-      await open(t, FixtureApi(doc.json()));
-      final button = find.byKey(const ValueKey('study-video-shelf'));
-      final label = find.descendant(of: button, matching: find.byType(Text));
-      final bounds = t.getRect(button);
-      final text = t.getRect(label);
-      expect(bounds.contains(text.topLeft), isTrue);
-      expect(bounds.contains(text.bottomRight), isTrue);
-      final rich = find.descendant(of: label, matching: find.byType(RichText));
-      final paragraph = t.widget<RichText>(rich);
-      final render = t.renderObject<RenderParagraph>(rich);
-      final measured = TextPainter(
-        text: paragraph.text,
-        textDirection: paragraph.textDirection ?? TextDirection.ltr,
-        textScaler: paragraph.textScaler,
-        maxLines: 1,
-      )..layout(maxWidth: render.size.width);
-      expect(render.size.height, greaterThanOrEqualTo(measured.height));
-      measured.dispose();
-      expect(find.byTooltip('问 AI'), findsNothing);
-      expect(find.byKey(const ValueKey('study-ai-tab')), findsOneWidget);
-      await t.tap(find.byKey(const ValueKey('study-tool-select')));
-      await t.pumpAndSettle();
-      await t.tap(button);
-      await t.pumpAndSettle();
-      expect(find.text('这节课还没有字幕'), findsOneWidget);
-      expect(t.takeException(), isNull);
-      await t.pumpWidget(const SizedBox());
-      await t.pumpAndSettle();
-    });
-  }
+      FixtureApi(doc.json()),
+      video: const ColoredBox(key: videoKey, color: Colors.black),
+    );
+    final video = t.getRect(find.byKey(videoKey));
+    final card = t.getRect(find.byKey(const ValueKey('study-card/lecture')));
+    expect(video.bottom, closeTo(card.bottom, 1));
+    expect(video.top, greaterThan(card.top));
+    expect(find.text('字幕 · 资料 · 练习'), findsNothing);
+    await t.tap(find.byKey(const ValueKey('study-open-shelf')));
+    await t.pumpAndSettle();
+    expect(find.text('这节课还没有字幕'), findsOneWidget);
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox());
+    await t.pumpAndSettle();
+  });
+
   testWidgets(
     'paper appearance survives reopening without editing the course',
     (t) async {
@@ -839,6 +1239,14 @@ void main() {
             .onPressed,
         isNull,
       );
+      final pen = find.byKey(const ValueKey('study-tool-pen'));
+      await t.tap(pen);
+      await t.pumpAndSettle();
+      await t.tap(pen);
+      await t.pumpAndSettle();
+      readable(find.text('实时笔迹预览'), 4.5);
+      await t.tap(find.byTooltip('关闭设置'));
+      await t.pumpAndSettle();
       await t.tap(find.byTooltip('画笔与橡皮设置'));
       await t.pumpAndSettle();
       readable(find.text('笔盒'), 4.5);
@@ -850,11 +1258,11 @@ void main() {
   }
 
   testWidgets(
-    'latest saved whole canvas refreshes and pending edits finish automatically',
+    'split canvas refreshes and retains a concurrent local draft for review',
     (t) async {
       final first = StudyDocument()..baseHash = 'old';
       final api = FixtureApi(first.json());
-      final key = await open(t, api);
+      var key = await open(t, api);
       final remote = StudyDocument()..baseHash = 'remote';
       remote.cards.add(
         StudyCard(
@@ -891,9 +1299,58 @@ void main() {
       expect(find.text('采用另一端'), findsNothing);
       await t.pump(const Duration(seconds: 2));
       await t.pumpAndSettle();
-      expect(api.doc['objects'].single['text'], '本机未保存');
-      expect(api.savedDraft!['objects'].single['text'], '另一端再次修改');
-      expect(find.byTooltip('已保存到本机'), findsNothing);
+      expect(api.doc['objects'].single['text'], '另一端再次修改');
+      expect(key.currentState!.document!.cards.single.text, '本机未保存');
+      expect(find.text('保留本机'), findsOneWidget);
+
+      void writeInk(String id) {
+        key.currentState!.document!.addStroke(StudyStroke(
+          id: id,
+          layer: 'main',
+          points: const [
+            InkPoint(Offset(360, 440), .5),
+            InkPoint(Offset(390, 455), .6),
+          ],
+          color: 0xff000000,
+          width: 3,
+        ));
+      }
+
+      final prefs = await SharedPreferences.getInstance();
+      List<String> storedInk() => StudyDocument.fromJson(
+        jsonDecode(prefs.getString('study-draft-fixture')!) as Map,
+      ).strokes.map((stroke) => stroke.id).toList();
+      writeInk('after-conflict');
+      await t.pump(const Duration(seconds: 2));
+      await t.pumpAndSettle();
+      expect(storedInk(), ['after-conflict']);
+      writeInk('before-background');
+      key.currentState!.didChangeAppLifecycleState(AppLifecycleState.paused);
+      await t.pumpAndSettle();
+      expect(storedInk(), ['after-conflict', 'before-background']);
+      expect(api.doc['strokes'], isEmpty);
+
+      await close(t);
+      key = await open(t, api, resetPreferences: false);
+      expect(
+        key.currentState!.document!.strokes.map((stroke) => stroke.id),
+        ['after-conflict', 'before-background'],
+      );
+      final remoteRead = Completer<Map<String, dynamic>>();
+      api.nextRead = remoteRead;
+      await t.tap(find.text('采用另一端'));
+      await t.pump();
+      expect(await key.currentState!.flush(commitEditor: false), isFalse);
+      remoteRead.completeError(StateError('remote fixture unavailable'));
+      await t.pumpAndSettle();
+      expect(storedInk(), ['after-conflict', 'before-background']);
+      expect(find.text('保留本机'), findsOneWidget);
+      expect(key.currentState!.document!.cards.single.text, '本机未保存');
+      await t.tap(find.text('采用另一端'));
+      await t.pumpAndSettle();
+      expect(key.currentState!.document!.cards.single.text, '另一端再次修改');
+      expect(key.currentState!.document!.strokes, isEmpty);
+      expect(prefs.getString('study-draft-fixture'), isNull);
       final next = StudyDocument.fromJson(api.doc)..baseHash = 'next';
       next.cards.clear();
       api.doc = next.json();
@@ -907,6 +1364,203 @@ void main() {
       await api.syncEvents.close();
     },
   );
+
+  testWidgets('keeping the local canvas retains its draft until save succeeds', (
+    t,
+  ) async {
+    final first = StudyDocument()..baseHash = 'old';
+    final api = DelayedCanvasSaveApi(first.json());
+    final key = await open(t, api);
+    final local = key.currentState!.document!;
+    local.cards.add(
+      StudyCard(
+        id: 'local',
+        type: 'text',
+        layer: 'main',
+        rect: const Rect.fromLTWH(40, 70, 300, 200),
+        text: '本机修改',
+      ),
+    );
+    local.changed();
+    api.doc = (StudyDocument()
+      ..revision = 1
+      ..baseHash = 'remote').json();
+    await t.pump(const Duration(seconds: 2));
+    await t.pumpAndSettle();
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('study-draft-fixture'), isNotNull);
+    final write = api.nextWrite = Completer<void>();
+    await t.tap(find.text('保留本机'));
+    await t.pump();
+    expect(api.nextWrite, isNull);
+    expect(prefs.getString('study-draft-fixture'), isNotNull);
+    expect(api.doc['objects'], isEmpty);
+    local.cards.single.text = '保存期间继续写';
+    local.changed();
+    key.currentState!.didChangeAppLifecycleState(AppLifecycleState.inactive);
+    await t.pumpAndSettle();
+    final pending = jsonDecode(prefs.getString('study-draft-fixture')!) as Map;
+    expect(pending['objects'].single['text'], '保存期间继续写');
+    write.complete();
+    await t.pumpAndSettle();
+    expect(api.doc['objects'].single['text'], '保存期间继续写');
+    expect(prefs.getString('study-draft-fixture'), isNull);
+    expect(find.text('保留本机'), findsNothing);
+    await close(t);
+    await api.syncEvents.close();
+  });
+
+  testWidgets('a disconnected canvas reopens locally and resumes on the same base', (
+    t,
+  ) async {
+    final api = DelayedCanvasSaveApi((StudyDocument()..baseHash = 'original').json());
+    var key = await open(t, api);
+    final local = key.currentState!.document!;
+    local.cards.add(StudyCard(
+      id: 'local', type: 'text', layer: 'main',
+      rect: const Rect.fromLTWH(40, 70, 300, 200), text: '断线前写的内容',
+    ));
+    local.changed();
+    api.offline = true;
+    expect(await key.currentState!.flush(commitEditor: false), isFalse);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('study-draft-fixture'), contains('断线前写的内容'));
+    expect(await key.currentState!.flush(allowLocalRecovery: true), isTrue);
+    final card = local.cards.single;
+    final frame = card.rect;
+    card.rect = Rect.fromLTWH(double.nan, frame.top, frame.width, frame.height);
+    local.changed();
+    expect(await key.currentState!.flush(allowLocalRecovery: true), isFalse);
+    card.rect = frame;
+    local.changed();
+    await close(t);
+
+    key = await open(t, api, resetPreferences: false);
+    final restored = key.currentState!.document!;
+    expect(restored.cards.single.text, '断线前写的内容');
+    expect(restored.baseHash, 'original');
+    expect(find.text('保留本机'), findsNothing);
+    restored.cards.single.text = '重开后补的内容';
+    restored.changed();
+    api.offline = false;
+    key.currentState!.didChangeAppLifecycleState(AppLifecycleState.resumed);
+    await t.pumpAndSettle();
+    expect(api.doc['objects'].single['text'], '重开后补的内容');
+    expect(prefs.getString('study-draft-fixture'), isNull);
+    await close(t);
+    await api.syncEvents.close();
+  });
+
+  testWidgets('a reopened canvas recognizes a committed save with a lost reply', (
+    t,
+  ) async {
+    final original = StudyDocument()..baseHash = 'original';
+    original.cards.add(StudyCard(
+      id: 'local', type: 'text', layer: 'main',
+      rect: const Rect.fromLTWH(40, 70, 300, 200), text: '旧正文',
+    ));
+    final api = DelayedCanvasSaveApi(original.json());
+    var key = await open(t, api);
+    final local = key.currentState!.document!;
+    local.cards.single.text = '已经由后台存下的正文';
+    local.changed();
+    api.loseAcknowledgement = true;
+    expect(await key.currentState!.flush(commitEditor: false), isFalse);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('study-draft-fixture'), isNotNull);
+    await close(t);
+
+    final baselineRead = api.nextRead = Completer<Map<String, dynamic>>();
+    key = await open(t, api, resetPreferences: false);
+    expect(key.currentState!.document!.cards.single.text, '已经由后台存下的正文');
+    expect(api.nextRead, isNull);
+    expect(prefs.getString('study-draft-fixture'), isNotNull);
+    baselineRead.complete(api.doc);
+    await t.pumpAndSettle();
+    expect(api.saveAttempts, 1);
+    expect(find.text('保留本机'), findsNothing);
+    expect(key.currentState!.document!.baseHash, api.doc['base_hash']);
+    expect(prefs.getString('study-draft-fixture'), isNull);
+    await close(t);
+    await api.syncEvents.close();
+  });
+
+  testWidgets('a closed canvas cannot clear edits from a later view', (t) async {
+    final original = StudyDocument()..baseHash = 'original';
+    original.cards.add(StudyCard(
+      id: 'local', type: 'text', layer: 'main',
+      rect: const Rect.fromLTWH(40, 70, 300, 200), text: '旧正文',
+    ));
+    final api = DelayedCanvasSaveApi(original.json());
+    var key = await open(t, api);
+    final local = key.currentState!.document!;
+    local.cards.single.text = '旧窗口的编辑';
+    local.changed();
+    final reply = api.nextReply = Completer<void>();
+    final oldFlush = key.currentState!.flush(commitEditor: false);
+    await t.pump();
+    expect(api.doc['objects'].single['text'], '旧窗口的编辑');
+    key.currentState!.didChangeAppLifecycleState(AppLifecycleState.inactive);
+    await t.pump();
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('study-draft-fixture'), contains('旧窗口的编辑'));
+    await close(t);
+
+    api.offline = true;
+    key = await open(t, api, resetPreferences: false);
+    final reopened = key.currentState!.document!;
+    reopened.cards.single.text = '新窗口的编辑';
+    reopened.changed();
+    key.currentState!.didChangeAppLifecycleState(AppLifecycleState.inactive);
+    await t.pumpAndSettle();
+    expect(prefs.getString('study-draft-fixture'), contains('新窗口的编辑'));
+    reply.complete();
+    await t.pumpAndSettle();
+    expect(await oldFlush, isFalse);
+    expect(prefs.getString('study-draft-fixture'), contains('新窗口的编辑'));
+
+    api.offline = false;
+    key.currentState!.didChangeAppLifecycleState(AppLifecycleState.resumed);
+    await t.pumpAndSettle();
+    expect(api.saveAttempts, 1);
+    expect(api.doc['objects'].single['text'], '旧窗口的编辑');
+    expect(reopened.cards.single.text, '新窗口的编辑');
+    expect(find.text('保留本机'), findsOneWidget);
+    expect(await key.currentState!.flush(allowLocalRecovery: true), isFalse);
+    await close(t);
+    await api.syncEvents.close();
+  });
+
+  testWidgets('canvas navigation waits for a known revision rejection to resolve', (
+    t,
+  ) async {
+    final first = StudyDocument()..baseHash = 'original';
+    final api = DelayedCanvasSaveApi(first.json());
+    final key = await open(t, api);
+    final local = key.currentState!.document!;
+    local.cards.add(StudyCard(
+      id: 'local', type: 'text', layer: 'main',
+      rect: const Rect.fromLTWH(40, 70, 300, 200), text: '待保存',
+    ));
+    local.changed();
+    api.doc = (StudyDocument()..baseHash = 'other-branch').json();
+    final read = api.nextRead = Completer<Map<String, dynamic>>();
+    final leave = key.currentState!.flush(allowLocalRecovery: true);
+    await t.pump();
+    read.completeError(const SocketException('fixture disconnected on refresh'));
+    expect(await leave, isFalse);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('study-draft-fixture'), contains('待保存'));
+    api.offline = true;
+    expect(await key.currentState!.flush(allowLocalRecovery: true), isFalse);
+    api.offline = false;
+    expect(await key.currentState!.flush(allowLocalRecovery: true), isFalse);
+    await t.pumpAndSettle();
+    expect(find.text('保留本机'), findsOneWidget);
+    expect(api.doc['objects'], isEmpty);
+    await close(t);
+    await api.syncEvents.close();
+  });
 
   testWidgets('canvas catches up when a sync notification is missed', (
     t,
@@ -932,7 +1586,7 @@ void main() {
     await api.syncEvents.close();
   });
 
-  testWidgets('a local edit started during a remote read finishes saving', (
+  testWidgets('a local edit started during a remote read remains a draft on conflict', (
     t,
   ) async {
     final api = FixtureApi(StudyDocument().json());
@@ -962,12 +1616,16 @@ void main() {
     expect(key.currentState!.document!.cards.single.text, '刚刚开始写');
     await t.pump(const Duration(seconds: 2));
     await t.pumpAndSettle();
+    expect(api.doc['objects'], isEmpty);
+    expect(key.currentState!.document!.cards.single.text, '刚刚开始写');
+    await t.tap(find.text('保留本机'));
+    await t.pumpAndSettle();
     expect(api.doc['objects'].single['text'], '刚刚开始写');
     await t.pumpWidget(const SizedBox());
     await api.syncEvents.close();
   });
 
-  testWidgets('a revision retry saves a format 8 canvas without downgrading it', (
+  testWidgets('a failed canvas save preserves the local edit and remote history', (
     t,
   ) async {
     final initial = StudyDocument()..formatVersion = 8;
@@ -976,39 +1634,23 @@ void main() {
     api.doc = {...api.doc, 'revision': 1, 'base_hash': 'remote'};
     final doc = key.currentState!.document!;
     doc.camera = const Offset(90, 100);
+    doc.cards.add(StudyCard(
+      id: 'local', type: 'text', layer: 'main',
+      rect: const Rect.fromLTWH(40, 70, 300, 200), text: '本机新增',
+    ));
     doc.changed();
 
-    expect(await key.currentState!.flush(), isTrue);
-    expect(api.savedDraft?['version'], 8);
+    expect(await key.currentState!.flush(), isFalse);
+    expect(key.currentState!.document!.formatVersion, 8);
+    expect(key.currentState!.document!.camera, const Offset(90, 100));
+    expect(key.currentState!.document!.cards.single.text, '本机新增');
     expect(api.doc['version'], 8);
-    expect(api.doc['revision'], 2);
-    expect(api.doc['camera']['x'], 90);
+    expect(api.doc['revision'], 1);
+    expect(api.doc['objects'], isEmpty);
 
     await t.pumpWidget(const SizedBox());
     await api.syncEvents.close();
   });
-
-  for (final conflicts in [2, 3]) {
-    testWidgets('canvas save retries are bounded after $conflicts races', (
-      t,
-    ) async {
-      final api = FixtureApi(StudyDocument().json())..saveConflicts = conflicts;
-      final key = await open(t, api);
-      final doc = key.currentState!.document!;
-      doc.camera = const Offset(90, 100);
-      doc.changed();
-      final saved = await key.currentState!.flush();
-      expect(saved, conflicts == 2);
-      expect(doc.camera, const Offset(90, 100));
-      if (saved) {
-        expect(api.doc['camera']['x'], 90);
-      } else {
-        expect(doc.edit, greaterThan(0));
-      }
-      await t.pumpWidget(const SizedBox());
-      await api.syncEvents.close();
-    });
-  }
 
   testWidgets('pen dock does not draw ink and brush choice is saved', (
     t,
@@ -1218,12 +1860,13 @@ void main() {
     'clicking a citation focuses the moved source and exposes its real excerpt',
     (t) async {
       final d = StudyDocument()
+        ..zoom = 1.3
         ..cards.addAll([
           StudyCard(
             id: 'source',
             type: 'text',
             layer: 'main',
-            rect: const Rect.fromLTWH(1800, 800, 500, 600),
+            rect: const Rect.fromLTWH(1800, 800, 1000, 1200),
             title: '原资料',
             text: '前😀后选中内容',
           ),
@@ -1253,6 +1896,7 @@ void main() {
       await t.tap(find.textContaining('TEXT · 后选中'));
       await t.pumpAndSettle();
       expect(key.currentState!.document!.camera, isNot(before));
+      expect(key.currentState!.document!.zoom, 1.3);
       // It lands like a citation: the passage lit, and a way back.
       expect(
         key.currentState!.document!.cards

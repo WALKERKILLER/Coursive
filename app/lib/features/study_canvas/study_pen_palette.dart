@@ -40,8 +40,8 @@ extension _StudyPenPalette on StudyCanvasState {
         button: true,
         selected: selected,
         label: label,
-        child: InkWell(
-          key: key,
+        child: _CanvasInkTool(
+          inkKey: key,
           onTap: pick,
           onLongPress: settings,
           child: RotatedBox(
@@ -183,8 +183,8 @@ extension _StudyPenPalette on StudyCanvasState {
                 for (final color in _quickColors)
                   Tooltip(
                     message: '切换笔色 #${(color & 0xffffff).toRadixString(16)}',
-                    child: InkWell(
-                      key: ValueKey('study-pen-color-$color'),
+                    child: _CanvasInkTool(
+                      inkKey: ValueKey('study-pen-color-$color'),
                       onTap: () => _quickPen(color: color),
                       onLongPress: () => _advancedPenSettings(tab: 1),
                       child: Container(
@@ -234,11 +234,15 @@ extension _StudyPenPalette on StudyCanvasState {
         builder: (anchor) => IconButton(
           tooltip: '笔宽 ${_widthLabel(width)}',
           isSelected: _ink && (_penWidth - width).abs() < .05,
-          style: IconButton.styleFrom(
-            minimumSize: const Size(24, 24),
-            padding: EdgeInsets.zero,
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          ),
+          style: _canvasToolFeedback(context)
+              .copyWith(backgroundBuilder: _artworkFeedback)
+              .merge(
+                IconButton.styleFrom(
+                  minimumSize: const Size(24, 24),
+                  padding: EdgeInsets.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+              ),
           onPressed: () => _editWidthSlot(anchor, slot),
           icon: FittedBox(
             fit: BoxFit.scaleDown,
@@ -501,7 +505,7 @@ extension _StudyPenPalette on StudyCanvasState {
                 height: height,
                 child: Material(
                   key: const ValueKey('study-pen-popover'),
-                  color: Colors.white,
+                  color: chrome.surface,
                   elevation: 8,
                   shadowColor: Colors.black26,
                   borderRadius: BorderRadius.circular(20),

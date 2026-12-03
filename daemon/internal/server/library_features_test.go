@@ -17,6 +17,46 @@ import (
 	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
 
+func TestLibraryReindexReportsRetainedConflictPaths(t *testing.T) {
+	s := folderIntegratedServer(t, t.TempDir())
+	const original = "courses/c/files/report.pdf"
+	const retained = "courses/c/files/report-copy.pdf"
+	token := library.NewID()
+	putFolderIntegration(t, s.Lib.Root, original, "independent edit")
+	putFolderIntegration(t, s.Lib.Root, retained, "original")
+	record := `{"token":"` + token + `","entries":[{"path":"` + original + `","move_to":"` + retained + `"}]}`
+	putFolderIntegration(t, s.Lib.Root, ".mirror-journal/"+token+".conflict", record)
+
+	h := s.Handler()
+	call := func(authorized bool) *httptest.ResponseRecorder {
+		t.Helper()
+		r := httptest.NewRequest("POST", "/api/library/reindex", nil)
+		if authorized {
+			r.Header.Set("Authorization", "Bearer "+s.Token)
+		}
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w
+	}
+	if w := call(false); w.Code != http.StatusUnauthorized || strings.Contains(w.Body.String(), original) {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	w := call(true)
+	var failure struct {
+		Error string `json:"error"`
+	}
+	if w.Code != http.StatusConflict || json.Unmarshal(w.Body.Bytes(), &failure) != nil ||
+		!strings.Contains(failure.Error, original) || !strings.Contains(failure.Error, retained) {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	if err := os.Rename(s.Lib.Abs(original), s.Lib.Abs("courses/c/files/saved-edit.pdf")); err != nil {
+		t.Fatal(err)
+	}
+	if w := call(true); w.Code != http.StatusOK {
+		t.Fatal(w.Code, w.Body.String())
+	}
+}
+
 // Exercise the authenticated, registered API and embedded request JSON shape;
 // persistence and source preservation have their primary evidence in library.
 func TestLibraryReviewRoutes(t *testing.T) {

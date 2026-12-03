@@ -58,3 +58,64 @@ func TestOutlineNoteSaveIsIdempotentAndGuarded(t *testing.T) {
 		t.Fatal("saving a note changed the canvas")
 	}
 }
+
+func TestNoteSaveAndGuardUseTheBodyOnDisk(t *testing.T) {
+	l, _ := reviewFixture(t)
+	ctx := context.Background()
+	const content = "  indented\r\n\nnext\n"
+	raw := "\n\n" + content
+	n, err := l.SaveNote(ctx, store.Note{Title: "draft", Body: raw})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rawBytes, err := os.ReadFile(l.Abs(n.Path))
+	if err != nil {
+		t.Fatal(err)
+	}
+	onDisk, ok := parseNoteText(string(rawBytes))
+	if !ok || onDisk.Body != content || n.Body != onDisk.Body {
+		t.Fatalf("saved %q, disk %q", n.Body, onDisk.Body)
+	}
+	// A previously returned base may include the leading layout newlines.
+	n.BaseBody, n.Body = &raw, "revised"
+	if _, err := l.SaveNote(ctx, n); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := l.SaveNote(ctx, n); !errors.Is(err, ErrStudyConflict) {
+		t.Fatalf("stale content accepted: %v", err)
+	}
+}
+
+func TestGuardedNoteEditPreservesConcurrentRename(t *testing.T) {
+	l, ctx := newTestLibrary(t)
+	original, err := l.SaveNote(ctx, store.Note{Title: "Original", Body: "first paragraph"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	renamed := original
+	renamed.Title = "Renamed on another device"
+	renamed, err = l.SaveNote(ctx, renamed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var stale store.Note
+	request, _ := json.Marshal(map[string]string{
+		"id": original.ID, "title": original.Title, "body": "revised paragraph",
+		"base_title": original.Title, "base_body": original.Body,
+	})
+	if err := json.Unmarshal(request, &stale); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := l.SaveNote(ctx, stale); !errors.Is(err, ErrStudyConflict) {
+		t.Fatalf("stale title accepted: %v", err)
+	}
+	indexed, err := l.Store.Note(ctx, original.ID)
+	if err != nil || indexed.Title != renamed.Title || indexed.Body != original.Body {
+		t.Fatalf("rejected edit changed the index: %+v, %v", indexed, err)
+	}
+	file, err := os.ReadFile(l.Abs(renamed.Path))
+	disk, ok := parseNoteText(string(file))
+	if err != nil || !ok || disk.Title != renamed.Title || disk.Body != original.Body {
+		t.Fatalf("rejected edit changed the Markdown: %s, %v", file, err)
+	}
+}

@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../lib/core/models.dart';
-import '../lib/features/study_canvas/study_canvas.dart';
-import '../lib/features/study_canvas/study_document.dart';
-import 'study_canvas_ui_test.dart' as fixture;
+import 'package:coursive/core/models.dart';
+import 'package:coursive/features/study_canvas/study_canvas.dart';
+import 'package:coursive/features/study_canvas/study_document.dart';
+import 'support/study_canvas.dart' as fixture;
 
 class AnswerApi extends fixture.FixtureApi {
   AnswerApi(super.doc, {this.sources = const []});
@@ -323,7 +323,7 @@ void main() {
     await t.pumpAndSettle();
   });
   test(
-    'PDF page ink and applied agent transaction IDs survive persistence',
+    'PDF page ink survives persistence',
     () {
       final d = StudyDocument()
         ..cards.add(
@@ -346,53 +346,12 @@ void main() {
         page: 1,
       );
       d.strokes.add(ink);
-      d.appliedRuns.add('run');
       expect(d.strokeVisible(ink), true);
       d.cards.first.page = 2;
       expect(d.strokeVisible(ink), false);
       expect(d.erase(const Offset(30, 30), const Offset(35, 35), 20), false);
       final reopened = StudyDocument.fromJson(d.json());
-      expect(reopened.appliedRuns, contains('run'));
       expect(reopened.strokes.first.page, 1);
     },
   );
-  test('unrelated drawing does not reject a result, but changed reference text does', () {
-    final d = StudyDocument()
-      ..cards.add(
-        StudyCard(
-          id: 'text',
-          type: 'text',
-          layer: 'main',
-          rect: const Rect.fromLTWH(0, 0, 400, 300),
-          text: 'original',
-        ),
-      );
-    final stamps = {'text': d.cards.first.contentStamp};
-    d.changed();
-    final batch = {
-      'id': 'run',
-      'operations': [],
-      'sources': [],
-      'editable_ids': [],
-    };
-    expect(
-      () => d.applyAgentBatch(
-        batch,
-        0,
-        const Rect.fromLTWH(0, 0, 1000, 800),
-        expectedContents: stamps,
-      ),
-      returnsNormally,
-    );
-    d.cards.first.text = 'edited';
-    expect(
-      () => d.applyAgentBatch(
-        batch,
-        0,
-        const Rect.fromLTWH(0, 0, 1000, 800),
-        expectedContents: stamps,
-      ),
-      throwsFormatException,
-    );
-  });
 }

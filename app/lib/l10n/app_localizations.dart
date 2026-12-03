@@ -814,6 +814,12 @@ abstract class AppLocalizations {
   /// **'这个链接无法打开'**
   String get linkCannotOpen;
 
+  /// No description provided for @linkHeadingNotFound.
+  ///
+  /// In zh, this message translates to:
+  /// **'找不到链接指向的标题'**
+  String get linkHeadingNotFound;
+
   /// No description provided for @markdownImageUnavailable.
   ///
   /// In zh, this message translates to:
@@ -964,11 +970,17 @@ abstract class AppLocalizations {
   /// **'统计'**
   String get homeStatistics;
 
-  /// No description provided for @homeContinueWatching.
+  /// No description provided for @homeContinueLearning.
   ///
   /// In zh, this message translates to:
-  /// **'继续观看'**
-  String get homeContinueWatching;
+  /// **'继续学习'**
+  String get homeContinueLearning;
+
+  /// No description provided for @homeCreateCanvas.
+  ///
+  /// In zh, this message translates to:
+  /// **'新建画布'**
+  String get homeCreateCanvas;
 
   /// No description provided for @homeDownloading.
   ///
@@ -2511,6 +2523,30 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'我的笔记'**
   String get noteMine;
+
+  /// No description provided for @noteSnapshotNumber.
+  ///
+  /// In zh, this message translates to:
+  /// **'课堂快照 · 第 {idx} 张'**
+  String noteSnapshotNumber(int idx);
+
+  /// No description provided for @notePDFPage.
+  ///
+  /// In zh, this message translates to:
+  /// **'{file} · 第 {page} 页'**
+  String notePDFPage(String file, int page);
+
+  /// No description provided for @lessonShowHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'看提示'**
+  String get lessonShowHint;
+
+  /// No description provided for @lessonNextTopic.
+  ///
+  /// In zh, this message translates to:
+  /// **'下一主题'**
+  String get lessonNextTopic;
 
   /// No description provided for @noteSlideRef.
   ///
@@ -6876,7 +6912,7 @@ abstract class AppLocalizations {
   /// No description provided for @webdavKeepPassword.
   ///
   /// In zh, this message translates to:
-  /// **'留空则沿用已保存的密码'**
+  /// **'地址和账号都相同时，留空沿用已保存的密码'**
   String get webdavKeepPassword;
 
   /// No description provided for @webdavPasswordSealed.
@@ -10825,7 +10861,7 @@ abstract class AppLocalizations {
   /// No description provided for @approvalDeleteNote.
   ///
   /// In zh, this message translates to:
-  /// **'删除文件在两种模式下都会先问你'**
+  /// **'永久删除、覆盖原件和批量修改都会先问你'**
   String get approvalDeleteNote;
 
   /// No description provided for @approvalSwitchHint.
@@ -11128,6 +11164,48 @@ abstract class AppLocalizations {
   /// **'已保存到本机'**
   String get studySaved;
 
+  /// No description provided for @studyDefaultLineColor.
+  ///
+  /// In zh, this message translates to:
+  /// **'默认线色'**
+  String get studyDefaultLineColor;
+
+  /// No description provided for @studyConnectionFit.
+  ///
+  /// In zh, this message translates to:
+  /// **'取景这条连线'**
+  String get studyConnectionFit;
+
+  /// No description provided for @studyConnectionNone.
+  ///
+  /// In zh, this message translates to:
+  /// **'无方向'**
+  String get studyConnectionNone;
+
+  /// No description provided for @studyConnectionForward.
+  ///
+  /// In zh, this message translates to:
+  /// **'单向'**
+  String get studyConnectionForward;
+
+  /// No description provided for @studyConnectionBoth.
+  ///
+  /// In zh, this message translates to:
+  /// **'双向'**
+  String get studyConnectionBoth;
+
+  /// No description provided for @studyConnectionRemove.
+  ///
+  /// In zh, this message translates to:
+  /// **'移除关联'**
+  String get studyConnectionRemove;
+
+  /// No description provided for @studyConnectionLabel.
+  ///
+  /// In zh, this message translates to:
+  /// **'关系说明'**
+  String get studyConnectionLabel;
+
   /// No description provided for @studyPendingSave.
   ///
   /// In zh, this message translates to:
@@ -11176,11 +11254,35 @@ abstract class AppLocalizations {
   /// **'正在导入并处理素材…'**
   String get studyImporting;
 
-  /// No description provided for @studyFileTooLarge.
+  /// No description provided for @studyImportSizeLimit.
   ///
   /// In zh, this message translates to:
-  /// **'文件超过 300 MiB，请拆分后导入'**
-  String get studyFileTooLarge;
+  /// **'文件超过 {size} MiB 的导入上限'**
+  String studyImportSizeLimit(int size);
+
+  /// No description provided for @studyTextSizeLimit.
+  ///
+  /// In zh, this message translates to:
+  /// **'正文超过 800 KB，请缩短后保存'**
+  String get studyTextSizeLimit;
+
+  /// No description provided for @studyRetryImport.
+  ///
+  /// In zh, this message translates to:
+  /// **'重新选择文件'**
+  String get studyRetryImport;
+
+  /// No description provided for @studyRetrySameFile.
+  ///
+  /// In zh, this message translates to:
+  /// **'请选择与卡片同名的原文件'**
+  String get studyRetrySameFile;
+
+  /// No description provided for @studyOriginalUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法打开这份资料'**
+  String get studyOriginalUnavailable;
 
   /// No description provided for @studyCardLimit.
   ///
@@ -11721,6 +11823,18 @@ abstract class AppLocalizations {
   /// **'围绕指定资料持续提问，回答和整理结果都保留在此对话中。'**
   String get studyConversationEmpty;
 
+  /// No description provided for @studyOpenMaterial.
+  ///
+  /// In zh, this message translates to:
+  /// **'展开阅读或播放'**
+  String get studyOpenMaterial;
+
+  /// No description provided for @studyCreateBlankCanvas.
+  ///
+  /// In zh, this message translates to:
+  /// **'新建空白画布'**
+  String get studyCreateBlankCanvas;
+
   /// No description provided for @studyOpenCanvas.
   ///
   /// In zh, this message translates to:
@@ -11961,6 +12075,12 @@ abstract class AppLocalizations {
   /// **'无法保存对话：{error}'**
   String studyConversationSaveFailed(Object error);
 
+  /// No description provided for @studyConversationConflict.
+  ///
+  /// In zh, this message translates to:
+  /// **'画布有两个版本。请在顶部工具栏选择「保留本机」或「采用另一端」，再发送旁问。'**
+  String get studyConversationConflict;
+
   /// No description provided for @studyConversationUnsaved.
   ///
   /// In zh, this message translates to:
@@ -11984,6 +12104,18 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'展开模块'**
   String get studyCardExpand;
+
+  /// No description provided for @studyCardFitContent.
+  ///
+  /// In zh, this message translates to:
+  /// **'适应内容高度'**
+  String get studyCardFitContent;
+
+  /// No description provided for @studyAddLectureCard.
+  ///
+  /// In zh, this message translates to:
+  /// **'添加当前课程视频'**
+  String get studyAddLectureCard;
 
   /// No description provided for @studyCardCollapse.
   ///
@@ -12056,12 +12188,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'课次素材'**
   String get studyShelf;
-
-  /// No description provided for @studyShelfFromVideo.
-  ///
-  /// In zh, this message translates to:
-  /// **'字幕 · 资料 · 练习'**
-  String get studyShelfFromVideo;
 
   /// No description provided for @studyShelfHint.
   ///
@@ -12903,10 +13029,76 @@ abstract class AppLocalizations {
   /// **'截图成卡片'**
   String get studyCaptureCard;
 
+  /// No description provided for @studyExportSelectedMarkdown.
+  ///
+  /// In zh, this message translates to:
+  /// **'导出选区为 Markdown'**
+  String get studyExportSelectedMarkdown;
+
+  /// No description provided for @studyRecordStart.
+  ///
+  /// In zh, this message translates to:
+  /// **'开始录音'**
+  String get studyRecordStart;
+
+  /// No description provided for @studyRecordStop.
+  ///
+  /// In zh, this message translates to:
+  /// **'结束并保存录音'**
+  String get studyRecordStop;
+
+  /// No description provided for @studyRecordRecover.
+  ///
+  /// In zh, this message translates to:
+  /// **'保存本机录音'**
+  String get studyRecordRecover;
+
+  /// No description provided for @studyRecordMissing.
+  ///
+  /// In zh, this message translates to:
+  /// **'这台设备还没有这份录音'**
+  String get studyRecordMissing;
+
+  /// No description provided for @studyRecordPermission.
+  ///
+  /// In zh, this message translates to:
+  /// **'在系统设置中允许 Coursive 使用麦克风，即可录音'**
+  String get studyRecordPermission;
+
+  /// No description provided for @studyPasteWebLink.
+  ///
+  /// In zh, this message translates to:
+  /// **'粘贴链接'**
+  String get studyPasteWebLink;
+
+  /// No description provided for @studyNoWebLink.
+  ///
+  /// In zh, this message translates to:
+  /// **'请先复制网页链接'**
+  String get studyNoWebLink;
+
+  /// No description provided for @studySelectionNote.
+  ///
+  /// In zh, this message translates to:
+  /// **'选区笔记'**
+  String get studySelectionNote;
+
+  /// No description provided for @studyInkSource.
+  ///
+  /// In zh, this message translates to:
+  /// **'手写原处'**
+  String get studyInkSource;
+
+  /// No description provided for @studySelectionOrigin.
+  ///
+  /// In zh, this message translates to:
+  /// **'回到画布'**
+  String get studySelectionOrigin;
+
   /// No description provided for @studySelectionMore.
   ///
   /// In zh, this message translates to:
-  /// **'选区工具'**
+  /// **'更多操作'**
   String get studySelectionMore;
 
   /// No description provided for @studyDuplicateCard.
@@ -12914,6 +13106,12 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'创建副本'**
   String get studyDuplicateCard;
+
+  /// No description provided for @studyTransformSelection.
+  ///
+  /// In zh, this message translates to:
+  /// **'调整大小或旋转'**
+  String get studyTransformSelection;
 
   /// No description provided for @studySelectionColor.
   ///
@@ -13382,12 +13580,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'依据 {parts}'**
   String studyCoverageLead(String parts);
-
-  /// No description provided for @studyCoverageNone.
-  ///
-  /// In zh, this message translates to:
-  /// **'未引用资料原文，内容可能来自常识或推断'**
-  String get studyCoverageNone;
 
   /// No description provided for @studySuggestOpen.
   ///
@@ -14019,6 +14211,12 @@ abstract class AppLocalizations {
   /// **'把本轮选中的材料做成一张可以自学的 Markdown 讲义。用一个简短的一级标题开头。先解释关键概念，再给一个分步例子，提示易错点。讲解告一段落时用独立二级标题「自测」接一道简答题，只写题干；之后可以继续下一个二级标题的讲解。每张卡最多两道题，资料不足可省略。课堂内容引用本轮实际读到的原文，补充例子注明是示例。不要给自测答案，也不要用代码围栏包住整张讲义。'**
   String get studyHandoutPrompt;
 
+  /// No description provided for @studyReaderAsides.
+  ///
+  /// In zh, this message translates to:
+  /// **'本文旁注'**
+  String get studyReaderAsides;
+
   /// No description provided for @studyHandoutAside.
   ///
   /// In zh, this message translates to:
@@ -14322,7 +14520,7 @@ abstract class AppLocalizations {
   /// No description provided for @documentCanvas.
   ///
   /// In zh, this message translates to:
-  /// **'无限画布'**
+  /// **'画布'**
   String get documentCanvas;
 
   /// No description provided for @documentCanvasTitle.
@@ -14463,11 +14661,17 @@ abstract class AppLocalizations {
   /// **'恢复正向'**
   String get studyRestoreUpright;
 
-  /// No description provided for @studyAngleSnapping.
+  /// No description provided for @modelsReviewGuidance.
   ///
   /// In zh, this message translates to:
-  /// **'角度吸附'**
-  String get studyAngleSnapping;
+  /// **'复习讲义写法'**
+  String get modelsReviewGuidance;
+
+  /// No description provided for @modelsReviewGuidanceHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'例如：讲每种算法时，先带我做一个例子。'**
+  String get modelsReviewGuidanceHint;
 }
 
 class _AppLocalizationsDelegate

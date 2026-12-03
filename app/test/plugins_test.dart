@@ -1,3 +1,4 @@
+import 'package:coursive/widgets/plugin_glyph.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:coursive/core/app_state.dart';

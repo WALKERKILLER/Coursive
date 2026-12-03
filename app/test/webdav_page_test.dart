@@ -98,7 +98,7 @@ void main() {
 
     await tester.tap(find.widgetWithText(OutlinedButton, '修改'));
     await tester.pumpAndSettle();
-    expect(find.text('留空则沿用已保存的密码'), findsOneWidget);
+    expect(find.text('地址和账号都相同时，留空沿用已保存的密码'), findsOneWidget);
     await tester.tap(find.widgetWithText(FilledButton, '保存'));
     await tester.pumpAndSettle();
     final b = api.calls.lastWhere((c) => c.$1 == 'PUT').$3 as Map;

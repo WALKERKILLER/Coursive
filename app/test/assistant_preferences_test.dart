@@ -1,36 +1,8 @@
-import 'dart:async';
-
 import 'package:flutter_test/flutter_test.dart';
 
-import '../lib/core/api.dart';
-import '../lib/core/app_state.dart';
-import '../lib/core/daemon_service.dart';
-import '../lib/features/assistant/assistant_controller.dart';
-
-class FakeApi extends Api {
-  FakeApi() : super('http://127.0.0.1', 'synthetic');
-  final writes = <Completer<dynamic>>[];
-  Completer<dynamic>? read;
-  @override
-  Future<dynamic> put(String path, Object body) {
-    final c = Completer<dynamic>();
-    writes.add(c);
-    return c.future;
-  }
-
-  @override
-  Future<dynamic> get(String path, [Map<String, String>? query]) =>
-      (read ??= Completer<dynamic>()).future;
-}
-
-class FakeApp extends AppState {
-  FakeApp(this.client) : super(DaemonService()) {
-    agent = {'state': 'ready'};
-  }
-  final FakeApi client;
-  @override
-  Api get api => client;
-}
+import 'package:coursive/core/app_state.dart';
+import 'package:coursive/features/assistant/assistant_controller.dart';
+import 'support/assistant_models.dart';
 
 Future<void> tick() => Future<void>.delayed(Duration.zero);
 void main() {
@@ -46,6 +18,15 @@ void main() {
   tearDown(() {
     controller.dispose();
     app.dispose();
+  });
+  test('provider views follow the latest model response and ignore non-object entries', () {
+    expect(controller.providers, isEmpty);
+    controller.models = {
+      'providers': [null, {'id': 'first'}, 7, {'id': 'second'}],
+    };
+    expect(controller.providers.map((p) => p['id']), ['first', 'second']);
+    controller.models = {'providers': null};
+    expect(controller.providers, isEmpty);
   });
   test('rapid model choices persist in selection order', () async {
     final a = controller.setPrefs({'model': 'first'});

@@ -1,8 +1,10 @@
 package library
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"github.com/walkerkiller/coursive/daemon/internal/store"
 	"strings"
 	"testing"
@@ -132,5 +134,116 @@ func TestStudyRegionSpanUTF16(t *testing.T) {
 	}
 	if _, _, ok = studyRegionSpan(boxes, nil); ok {
 		t.Fatal("no region")
+	}
+}
+
+func TestStudyInkAnchorRetainsOnlyNormalizedStrokeCrop(t *testing.T) {
+	a := StudyAnchor{ID: "selected-ink", Kind: "ink", StrokeIDs: []string{"stroke-a"}, InkRegion: []float64{0.1, 0.2, 0.3, 0.4}}
+	if !validStudyAnchor(a) {
+		t.Fatal("valid stroke crop rejected")
+	}
+	a.InkRegion[2] = 1.0
+	if validStudyAnchor(a) {
+		t.Fatal("out-of-bounds stroke crop accepted")
+	}
+	a.InkRegion = nil
+	if !validStudyAnchor(a) {
+		t.Fatal("legacy whole-stroke anchor rejected")
+	}
+}
+
+func TestLassoSourcesBeyondTwelveAndWholeTextPaging(t *testing.T) {
+	l, _ := reviewFixture(t)
+	ctx := context.Background()
+	d, err := l.StudyCanvas(ctx, "one")
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.Version = 2
+	var ids []string
+	for i := 0; i < 27; i++ {
+		id := fmt.Sprintf("card-%d", i)
+		ids = append(ids, id)
+		d.Objects = append(d.Objects, StudyObject{ID: id, Layer: "main", Type: "text", W: 160, H: 80, Text: strings.Repeat("a", 25000) + id})
+	}
+	d, err = l.SaveStudyCanvas(ctx, "one", d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	q := StudyContextRequest{Objects: ids, Revision: d.Revision}
+	selected, err := l.StudyContext(ctx, "one", q)
+	if err != nil || len(selected.Sources) != 27 {
+		t.Fatalf("sources %d: %v", len(selected.Sources), err)
+	}
+	for i, s := range selected.Sources {
+		if s.Anchor.ObjectID != ids[i] || s.Text == "" || s.NextTextOffset == 0 {
+			t.Fatal(s.ID, s.NextTextOffset)
+		}
+	}
+	anchors := make([]StudyAnchor, 0, len(selected.Sources))
+	for _, src := range selected.Sources {
+		anchors = append(anchors, src.Anchor)
+	}
+	shot, err := l.SaveStudyAttachment(ctx, "one", bytes.NewReader(snapshotPNG(t)), StudySnapshotSelection{Bounds: []float64{0, 0, 100, 100}, Sources: anchors})
+	if err != nil {
+		t.Fatal(err)
+	}
+	reopened, _, err := l.StudyAttachment(ctx, "one", shot.ID)
+	if err != nil || len(reopened.Selection.Sources) != len(ids) {
+		t.Fatal(err, len(reopened.Selection.Sources))
+	}
+	q.Objects = []string{ids[12]}
+	q.TextOffset = 24000
+	page, err := l.StudyContext(ctx, "one", q)
+	if err != nil || !strings.HasSuffix(page.Sources[0].Text, "card-12") || page.Sources[0].Anchor.Fingerprint != selected.Sources[12].Anchor.Fingerprint {
+		t.Fatal(page, err)
+	}
+	thread, err := l.StudyConversation(ctx, "one", "question", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	thread.Query = StudyContextRequest{Objects: ids, Revision: d.Revision}
+	if _, err = l.StudyConversation(ctx, "one", "question", &thread); err != nil {
+		t.Fatal(err)
+	}
+	saved, err := l.StudyConversation(ctx, "one", "question", nil)
+	if err != nil || len(saved.Query.Objects) != len(ids) {
+		t.Fatal(saved.Query, err)
+	}
+}
+
+func TestBoundCanvasAsideReadsOnlyItsDisplayedAnswer(t *testing.T) {
+	l, _ := reviewFixture(t)
+	ctx := context.Background()
+	d, err := l.StudyCanvas(ctx, "one")
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.Version = 2
+	aside := StudyObject{ID: "aside-card", Type: "conversation", ConversationID: "thread", Layer: "main", W: 440, H: 200, Generation: "selection-aside"}
+	d.Objects = append(d.Objects, aside)
+	d, err = l.SaveStudyCanvas(ctx, "one", d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	thread, err := l.StudyConversation(ctx, "one", "thread", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	thread.Draft = "unsent"
+	thread.Turns = []StudyTurn{
+		{ID: "old", Question: "old question", Answer: "old answer", State: "done"},
+		{ID: "visible", Question: "current question", Answer: "current answer", State: "done"},
+	}
+	if _, err = l.StudyConversation(ctx, "one", "thread", &thread); err != nil {
+		t.Fatal(err)
+	}
+	selected, err := l.StudyContext(ctx, "one", StudyContextRequest{Revision: d.Revision, Objects: []string{aside.ID}})
+	if err != nil || len(selected.Sources) != 1 {
+		t.Fatal(selected, err)
+	}
+	src := selected.Sources[0]
+	if src.Text != "current question\ncurrent answer" || !validStudyAnchor(src.Anchor) {
+		t.Fatal(src)
 	}
 }

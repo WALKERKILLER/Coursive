@@ -1,0 +1,172 @@
+import 'dart:async';
+
+import 'package:coursive/core/api.dart';
+import 'package:coursive/core/app_state.dart';
+import 'package:coursive/core/daemon_service.dart';
+import 'package:coursive/core/models.dart';
+import 'package:coursive/features/library/note_editor.dart';
+import 'package:coursive/l10n/l10n.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+
+class _Api extends Api {
+  _Api() : super('http://localhost', 'synthetic');
+  final writes = <Map>[];
+  final replies = <Completer<Map>>[];
+  final reads = <Completer<Map>>[];
+
+  @override
+  Future<dynamic> put(String path, Object body) {
+    expect(path, '/api/notes');
+    writes.add(body as Map);
+    final reply = Completer<Map>();
+    replies.add(reply);
+    return reply.future;
+  }
+
+  @override
+  Future<dynamic> get(String path, [Map<String, String>? query]) {
+    expect(path, '/api/notes/n1');
+    final reply = Completer<Map>();
+    reads.add(reply);
+    return reply.future;
+  }
+}
+
+class _App extends AppState {
+  _App() : super(DaemonService());
+  @override
+  final _Api api = _Api();
+  final changes = StreamController<Map<String, dynamic>>.broadcast();
+  @override
+  Stream<Map<String, dynamic>> get events => changes.stream;
+}
+
+void main() {
+  late _App app;
+  late List<Note> saved;
+  setUp(() {
+    app = _App();
+    saved = [];
+  });
+  tearDown(() async {
+    await app.changes.close();
+    app.dispose();
+  });
+  Future<void> open(WidgetTester tester, {bool existing = true}) =>
+      tester.pumpWidget(
+        ChangeNotifierProvider<AppState>.value(
+          value: app,
+          child: MaterialApp(
+            home: Scaffold(
+              body: NoteEditor(
+                note: existing
+                    ? Note({'id': 'n1', 'title': '算法', 'body': '初稿'})
+                    : null,
+                edit: true,
+                onRef: (_) {},
+                onSaved: saved.add,
+              ),
+            ),
+          ),
+        ),
+      );
+  final title = find.byType(TextField).first;
+  final body = find.byKey(const ValueKey('e'));
+  final save = find.text(l10n.commonSave);
+  testWidgets(
+    'typing during a save remains a draft based on the acknowledged body',
+    (tester) async {
+      await open(tester, existing: false);
+      await tester.enterText(body, '第一版');
+      await tester.pump();
+      await tester.tap(save);
+      await tester.enterText(body, '第二版');
+      await tester.enterText(title, '新标题');
+      app.api.replies.single.complete({
+        'id': 'n1',
+        'title': '未命名笔记',
+        'body': '第一版',
+      });
+      await tester.pump();
+      expect(saved.single.body, '第一版');
+      expect(tester.widget<TextField>(body).controller!.text, '第二版');
+      await tester.pump();
+      await tester.tap(save);
+      expect(app.api.writes.last, containsPair('id', 'n1'));
+      expect(app.api.writes.last, containsPair('base_body', '第一版'));
+      expect(app.api.writes.last, containsPair('base_title', '未命名笔记'));
+      expect(app.api.writes.last, containsPair('title', '新标题'));
+      expect(app.api.writes.last, containsPair('body', '第二版'));
+      app.api.replies.last.complete({
+        'id': 'n1',
+        'title': '新标题',
+        'body': '第二版',
+      });
+      await tester.pump();
+    },
+  );
+  testWidgets('a refresh started before a save cannot replace the saved note', (
+    tester,
+  ) async {
+    await open(tester);
+    app.changes.add({'type': 'notes_changed'});
+    await tester.pump();
+    await tester.enterText(body, '已保存');
+    await tester.pump();
+    await tester.tap(save);
+    app.api.replies.single.complete({'id': 'n1', 'title': '算法', 'body': '已保存'});
+    await tester.pump();
+    app.api.reads.single.complete({'id': 'n1', 'title': '算法', 'body': '初稿'});
+    await tester.pump();
+    expect(tester.widget<TextField>(body).controller!.text, '已保存');
+  });
+  testWidgets(
+    'a failed conflict copy keeps the original guard for a later save',
+    (tester) async {
+      await open(tester);
+      await tester.enterText(body, '本地修改');
+      await tester.pump();
+      await tester.tap(save);
+      app.api.replies.single.completeError(ApiError(409, 'conflict'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.text('另存为新笔记'));
+      await tester.pump();
+      expect(app.api.writes.length, 2);
+      expect(app.api.writes.last.containsKey('id'), isFalse);
+      app.api.replies.last.completeError(ApiError(503, 'unavailable'));
+      await tester.pump();
+      await tester.pumpAndSettle();
+      tester
+          .state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger))
+          .removeCurrentSnackBar();
+      await tester.pumpAndSettle();
+      await tester.tap(save);
+      expect(app.api.writes.last['id'], 'n1');
+      expect(app.api.writes.last['base_body'], '初稿');
+      expect(app.api.writes.last['body'], '本地修改');
+      app.api.replies.last.complete({
+        'id': 'n1',
+        'title': '算法',
+        'body': '本地修改',
+      });
+      await tester.pump();
+    },
+  );
+
+  testWidgets('closing the editor during a save does not notify the old host', (
+    tester,
+  ) async {
+    await open(tester);
+    await tester.enterText(body, '修改');
+    await tester.pump();
+    await tester.tap(save);
+    await tester.pumpWidget(const SizedBox());
+    app.api.replies.single.complete({'id': 'n1', 'title': '算法', 'body': '修改'});
+    await tester.pump();
+    expect(saved, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+}

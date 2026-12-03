@@ -2,9 +2,11 @@ package server
 
 import (
 	"context"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"log/slog"
 	"net/http"
@@ -64,25 +66,28 @@ func (s *Server) MergeUserState(ctx context.Context, b []byte) (bool, error) {
 }
 
 // DataArrived refreshes what reads files that came from another device.
-func (s *Server) DataArrived(ctx context.Context, library, data bool) {
-	if library {
+func (s *Server) DataArrived(ctx context.Context, scope datasync.RefreshScope) datasync.RefreshScope {
+	var failed datasync.RefreshScope
+	if scope.Library {
 		if _, err := s.Lib.Reindex(ctx); err != nil {
 			slog.Warn("reindex after sync", "err", err)
-		}
-		// The events the pages already reload on.
-		for _, kind := range []string{"courses_changed", "lecture_changed", "notes_changed", "schedule_changed",
-			"activity_changed", "quizzes_changed"} {
-			s.Bus.Publish(kind, map[string]string{"reason": "sync"})
+			failed.Library = true
+		} else {
+			for _, kind := range []string{"courses_changed", "lecture_changed", "notes_changed", "schedule_changed",
+				"activity_changed", "quizzes_changed"} {
+				s.Bus.Publish(kind, map[string]string{"reason": "sync"})
+			}
 		}
 	}
-	if data {
-		if err := s.mergeFolderSessionMetadata(); err != nil {
+	if scope.Assistant {
+		if err := s.Data.MergeFolderSessionMetadata(); err != nil {
 			slog.Warn("merge folder conversation metadata", "err", err)
+			failed.Assistant = true
+		} else if s.Agent != nil {
+			s.Agent.Restart("") // the assistant reads its sessions and tasks at start
 		}
 	}
-	if data && s.Agent != nil {
-		s.Agent.Restart("") // the assistant reads its sessions and tasks at start
-	}
+	return failed
 }
 
 func (s *Server) dataExport(w http.ResponseWriter, r *http.Request) {
@@ -129,8 +134,78 @@ func (s *Server) syncConfigure(_ http.ResponseWriter, r *http.Request) (any, err
 	return st, nil
 }
 
-func (s *Server) syncRun(http.ResponseWriter, *http.Request) (any, error) {
+func (s *Server) editAgentSession(_ http.ResponseWriter, r *http.Request) (any, error) {
+	id := r.PathValue("session")
+	if id == "" || len(id) > 256 || strings.ContainsAny(id, "/\\\x00\r\n") {
+		return nil, badRequest("会话标识无效")
+	}
+	var kind *datasync.SessionKind
+	logName := ""
+	if r.Method == http.MethodPut {
+		kind = &datasync.SessionKind{}
+		if err := decode(r, kind); err != nil {
+			return nil, err
+		}
+		switch kind.Kind {
+		case "bot", "course", "chat", "task":
+		default:
+			return nil, badRequest("未知会话类型")
+		}
+	} else {
+		logName = r.URL.Query().Get("log")
+	}
+	if err := s.Data.EditSessionKind(r.Context(), id, kind, logName); err != nil {
+		if errors.Is(err, datasync.ErrSessionLogMismatch) {
+			return nil, apiError{http.StatusConflict, err.Error()}
+		}
+		return nil, dataErr(err)
+	}
+	return ok(), nil
+}
+
+func (s *Server) publishAgentTaskIndex(w http.ResponseWriter, r *http.Request) (any, error) {
+	var expected string
+	match, missing := r.Header.Get("If-Match"), r.Header.Get("If-None-Match")
+	switch {
+	case match == "" && missing == "*":
+	case len(match) == 66 && match[0] == '"' && match[65] == '"' && missing == "":
+		expected = match[1:65]
+		if _, err := hex.DecodeString(expected); err != nil {
+			return nil, badRequest("任务清单版本无效")
+		}
+	default:
+		return nil, badRequest("缺少或提供了多项任务清单版本")
+	}
+	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, datasync.TaskIndexLimit))
+	if err != nil {
+		var size *http.MaxBytesError
+		if errors.As(err, &size) {
+			return nil, apiError{http.StatusRequestEntityTooLarge, "定时任务清单超过 32 MiB"}
+		}
+		return nil, badRequest("无法读取定时任务清单")
+	}
+	if err := s.Data.PublishTaskIndex(r.Context(), expected, data); err != nil {
+		switch {
+		case errors.Is(err, datasync.ErrTaskIndexChanged):
+			return nil, apiError{http.StatusConflict, err.Error()}
+		case errors.Is(err, datasync.ErrTaskIndexInvalid):
+			return nil, badRequest(err.Error())
+		default:
+			return nil, dataErr(err)
+		}
+	}
+	return ok(), nil
+}
+
+func (s *Server) syncRun(resume bool) (any, error) {
 	st := s.Data.Status()
+	run := s.Data.Sync
+	if resume {
+		if !st.Configured || !st.Auto || st.Kind != "folder" {
+			return st, nil
+		}
+		run = s.Data.SyncFolderOnResume
+	}
 	switch {
 	case !st.Configured:
 		return nil, dataErr(datasync.ErrNotConfigured)
@@ -140,8 +215,8 @@ func (s *Server) syncRun(http.ResponseWriter, *http.Request) (any, error) {
 	go func() {
 		ctx, cancel := context.WithTimeout(s.Ctx, 2*time.Hour)
 		defer cancel()
-		if _, err := s.Data.Sync(ctx); err != nil && !errors.Is(err, datasync.ErrBusy) {
-			slog.Warn("webdav sync", "err", err)
+		if _, err := run(ctx); err != nil && !errors.Is(err, datasync.ErrBusy) {
+			slog.Warn("sync", "err", err)
 		}
 	}()
 	st.Running = true

@@ -4,36 +4,17 @@ import 'package:provider/provider.dart';
 import '../../core/app_state.dart';
 import '../../core/format.dart';
 import '../../core/models.dart';
-import '../../shell.dart';
+import '../../core/shell_navigation.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/horizontal_scroller.dart';
 import '../../widgets/states.dart';
-import '../player/player_page.dart';
+import '../../core/reference_navigation.dart';
 import '../plugins/plugin_views.dart';
+import '../../core/study_reference.dart' show TimeRef;
 import '../../widgets/coursive_markdown.dart' show openPlainLink;
+import 'schedule_kind.dart';
 import 'schedule_store.dart';
 import '../../l10n/l10n.dart';
-
-/// Visual identity of a schedule kind, built from color-scheme roles.
-class KindStyle {
-  const KindStyle(this.label, this.icon, this.container, this.onContainer, this.accent);
-  final String label;
-  final IconData icon;
-  final Color container, onContainer, accent;
-
-  static const kinds = ['homework', 'exam', 'activity', 'deadline', 'task'];
-
-  static KindStyle of(BuildContext context, String kind) {
-    final cs = Theme.of(context).colorScheme;
-    return switch (kind) {
-      'homework' => KindStyle(l10n.commonAssignments, Icons.edit_note_rounded, cs.primaryContainer, cs.onPrimaryContainer, cs.primary),
-      'exam' => KindStyle(l10n.scheduleKindExam, Icons.quiz_outlined, cs.tertiaryContainer, cs.onTertiaryContainer, cs.tertiary),
-      'activity' => KindStyle(l10n.scheduleKindEvent, Icons.groups_2_outlined, cs.secondaryContainer, cs.onSecondaryContainer, cs.secondary),
-      'deadline' => KindStyle(l10n.scheduleKindDeadline, Icons.flag_outlined, cs.errorContainer, cs.onErrorContainer, cs.error),
-      _ => KindStyle(l10n.scheduleTodos, Icons.task_alt_rounded, cs.surfaceContainerHighest, cs.onSurfaceVariant, cs.outline),
-    };
-  }
-}
 
 String fmtDue(ScheduleItem it) {
   final d = it.day;
@@ -149,7 +130,7 @@ class DoneCheck extends StatelessWidget {
           child: Center(
             child: TweenAnimationBuilder<double>(
               tween: Tween(end: done ? 1 : 0),
-              duration: Motion.medium2,
+              duration: Motion.durationOf(context, Motion.medium2),
               curve: Curves.easeOutBack,
               builder: (_, t, _) => Container(
                 width: 22,
@@ -172,7 +153,7 @@ class DoneCheck extends StatelessWidget {
 /// Jumps to where an item was mentioned in its lecture.
 void openMention(BuildContext context, ScheduleItem it) {
   if (it.lectureId.isEmpty) return;
-  seekOrOpen(context, it.lectureId, (it.tMs < 0 ? 0 : it.tMs) ~/ 1000);
+  openRef(context, TimeRef(it.lectureId, (it.tMs < 0 ? 0 : it.tMs) ~/ 1000));
 }
 
 /// One agenda row.
@@ -192,7 +173,7 @@ class ScheduleTile extends StatelessWidget {
       if (item.courseTitle.isNotEmpty) item.courseTitle,
     ];
     return AnimatedOpacity(
-      duration: Motion.medium2,
+      duration: Motion.durationOf(context, Motion.medium2),
       opacity: item.done ? 0.6 : 1,
       child: Material(
         color: cs.surfaceContainerLow,
@@ -488,11 +469,11 @@ class ScheduleChatCard extends StatelessWidget {
     final st = KindStyle.of(context, it.kind);
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
-      duration: Motion.long2,
+      duration: Motion.durationOf(context, Motion.long2),
       curve: Motion.emphasizedDecelerate,
       builder: (_, t, child) => Opacity(opacity: t, child: Transform.translate(offset: Offset(0, 8 * (1 - t)), child: child)),
       child: AnimatedContainer(
-        duration: Motion.medium2,
+        duration: Motion.durationOf(context, Motion.medium2),
         margin: const EdgeInsets.symmetric(vertical: Space.xs),
         padding: const EdgeInsets.fromLTRB(Space.md, Space.md, Space.sm, Space.xs),
         decoration: BoxDecoration(
@@ -550,9 +531,4 @@ class ScheduleChatCard extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Day the schedule page should show next (set by cards that link to it).
-class ScheduleFocus extends ValueNotifier<DateTime?> {
-  ScheduleFocus() : super(null);
 }

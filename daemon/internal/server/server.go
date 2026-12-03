@@ -81,13 +81,15 @@ type Server struct {
 	// passed its security review yet (COURSIVE_WEBUI_PREVIEW=1, development only).
 	PluginWebPreview bool
 
-	syncMu        sync.Mutex
-	lastCourse    time.Time
-	relayed       relayCache
-	slideHeaders  sync.Map // lecture id -> map[slide url]headers
-	web           webSessions
-	watchOnceInit sync.Once
-	w             *watchState
+	DeskPairFile, DeskOrigin string
+	desk                     deskSessions
+	syncMu                   sync.Mutex
+	lastCourse               time.Time
+	relayed                  relayCache
+	slideHeaders             sync.Map // lecture id -> map[slide url]headers
+	web                      webSessions
+	watchOnceInit            sync.Once
+	w                        *watchState
 
 	obsidianMu      sync.Mutex
 	obsidianTimer   *time.Timer
@@ -105,7 +107,7 @@ func (s *Server) Handler() http.Handler {
 				writeErr(w, err)
 				return
 			}
-			if s.Data != nil && r.Method != "GET" && !strings.HasPrefix(r.URL.Path, "/api/sync") && !strings.HasPrefix(r.URL.Path, "/api/data") {
+			if s.Data != nil && r.Method != "GET" && pattern != "POST /api/desk/{kind}/{id}/focus/{view}/{action}" && pattern != "POST /api/courses/{id}/material-files/batches" && !strings.HasPrefix(r.URL.Path, "/api/sync") && !strings.HasPrefix(r.URL.Path, "/api/data") {
 				s.Data.Soon(s.Ctx)
 			}
 			if v != nil {
@@ -114,6 +116,11 @@ func (s *Server) Handler() http.Handler {
 		})
 	}
 	h("GET /api/health", s.health)
+	h("POST /api/desk/{kind}/{id}/focus/{view}/{action}", s.deskFocus)
+	h("POST /api/desk/{kind}/{id}/sessions", s.openDeskSession)
+	h("DELETE /api/desk/{kind}/{id}/sessions/{task}", s.closeDeskSession)
+	h("GET /api/desk/{kind}/{id}/drafts", s.deskDraftList)
+	h("POST /api/desk/{kind}/{id}/drafts/{task}/{action}", s.deskDecision)
 	mux.HandleFunc("POST /api/plugin-actions", s.pluginAction)
 	mux.HandleFunc("GET /api/plugin-actions/state", s.pluginViewState)
 	mux.HandleFunc("GET /api/plugin-actions/proposals/{id}", s.pluginProposal)
@@ -143,6 +150,16 @@ func (s *Server) Handler() http.Handler {
 		return ok(), s.St.DeleteBookmark(r.Context(), id)
 	})
 	h("GET /api/recent", func(_ http.ResponseWriter, r *http.Request) (any, error) { return s.St.RecentLectures(r.Context(), 20) })
+	h("GET /api/recent/canvases", func(_ http.ResponseWriter, r *http.Request) (any, error) {
+		return s.Lib.RecentCanvases(r.Context(), 20)
+	})
+	h("POST /api/recent/canvases/{kind}/{id}", func(_ http.ResponseWriter, r *http.Request) (any, error) {
+		err := s.Lib.VisitCanvas(r.Context(), r.PathValue("kind"), r.PathValue("id"))
+		if err == nil {
+			s.Bus.Publish("canvas_opened", map[string]string{"kind": r.PathValue("kind"), "id": r.PathValue("id")})
+		}
+		return ok(), studyError(err)
+	})
 
 	h("GET /api/jobs", func(_ http.ResponseWriter, r *http.Request) (any, error) { return s.Jobs.List(r.Context()) })
 	h("POST /api/jobs", s.enqueue)
@@ -209,6 +226,18 @@ func (s *Server) Handler() http.Handler {
 	h("GET /api/notebooks/{id}/pdf-page", s.notebookPDFPage)
 	h("GET /api/notebooks/{id}/canvas", s.studyCanvas)
 	h("PUT /api/notebooks/{id}/canvas", s.studyCanvas)
+	h("POST /api/notebooks/{id}/canvas/context", notebookStudy(s.studyCanvasContext))
+	h("GET /api/notebooks/{id}/canvas/reading/{material}", notebookStudy(s.studyReadingPosition))
+	h("PUT /api/notebooks/{id}/canvas/reading/{material}", notebookStudy(s.studyReadingPosition))
+	h("GET /api/notebooks/{id}/canvas/conversations/{conversation}", notebookStudy(s.studyConversation))
+	h("PUT /api/notebooks/{id}/canvas/conversations/{conversation}", notebookStudy(s.studyConversation))
+	h("POST /api/notebooks/{id}/canvas/attachments", notebookStudy(s.studyAttachmentUpload))
+	h("GET /api/notebooks/{id}/canvas/attachments/{attachment}", notebookStudy(s.studyAttachmentRead))
+	h("GET /api/notebooks/{id}/canvas/attachments/{attachment}/image", notebookStudy(s.studyAttachmentRead))
+	h("POST /api/notebooks/{id}/canvas/media", notebookStudy(s.studyMedia))
+	h("GET /api/notebooks/{id}/canvas/media/{media}", notebookStudy(s.studyMedia))
+	h("DELETE /api/notebooks/{id}/canvas/media/{media}", notebookStudy(s.studyMedia))
+	h("GET /api/notebooks/{id}/canvas/media-file/{object}", notebookStudy(s.studyVideoFile))
 	h("DELETE /api/notes/{id}", func(_ http.ResponseWriter, r *http.Request) (any, error) {
 		err := s.Lib.DeleteNote(r.Context(), r.PathValue("id"))
 		if err == nil {
@@ -229,7 +258,11 @@ func (s *Server) Handler() http.Handler {
 	h("PATCH /api/lectures/{id}/transcript-review", s.transcriptReview)
 	h("GET /api/lectures/{id}/transcript-review/context", s.transcriptReviewContext)
 	h("POST /api/library/reindex", func(_ http.ResponseWriter, r *http.Request) (any, error) {
-		n, err := s.Lib.Reindex(r.Context())
+		n, err := s.Lib.RepairAndReindex(r.Context())
+		var pending *library.MirrorRepairPending
+		if errors.As(err, &pending) {
+			return nil, apiError{http.StatusConflict, pending.Error()}
+		}
 		return map[string]int{"indexed": n}, err
 	})
 	h("POST /api/library/export", s.export)
@@ -280,6 +313,9 @@ func (s *Server) Handler() http.Handler {
 	h("GET /api/activity/day", s.activityDay)
 	h("POST /api/activity", s.addActivity)
 	h("POST /api/agent/event", s.agentEvent)
+	h("PUT /api/agent/session-metadata/{session}", s.editAgentSession)
+	h("DELETE /api/agent/session-metadata/{session}", s.editAgentSession)
+	h("PUT /api/agent/task-index", s.publishAgentTaskIndex)
 	h("GET /api/agent/runtime", func(_ http.ResponseWriter, r *http.Request) (any, error) { return s.Runtime.Status(r.Context()), nil })
 	h("POST /api/agent/runtime/install", func(_ http.ResponseWriter, r *http.Request) (any, error) {
 		var in struct {
@@ -300,16 +336,21 @@ func (s *Server) Handler() http.Handler {
 	})
 	h("GET /api/quizzes", s.quizzes)
 	h("POST /api/quizzes", s.addQuiz)
+	h("GET /api/creation-operations/{kind}/{id}", s.creationOperationStatus)
+	h("POST /api/creation-operations/{kind}/{id}", s.applyCreationOperation)
 	h("GET /api/quizzes/{id}", s.quiz)
 	h("DELETE /api/quizzes/{id}", s.deleteQuiz)
 	h("POST /api/quizzes/{id}/attempts", s.addQuizAttempt)
 	h("GET /api/schedule", s.schedule)
+	h("GET /api/schedule/{id}", s.scheduleItem)
 	h("POST /api/schedule", s.addSchedule)
 	h("PATCH /api/schedule/{id}", s.patchSchedule)
 	h("DELETE /api/schedule/{id}", s.deleteSchedule)
+	h("POST /api/schedule/{id}/confirmed-delete", s.deleteConfirmedSchedule)
 
 	h("GET /api/lectures/{id}/timeline", s.timeline)
 	h("PUT /api/lectures/{id}/timeline", s.putTimeline)
+	h("PUT /api/lectures/{id}/timeline/confirmed", s.putConfirmedTimeline)
 	h("DELETE /api/lectures/{id}/timeline", s.deleteTimeline)
 	h("GET /api/lectures/{id}/study-canvas", s.studyCanvas)
 	h("PUT /api/lectures/{id}/study-canvas", s.studyCanvas)
@@ -321,6 +362,8 @@ func (s *Server) Handler() http.Handler {
 	h("POST /api/lectures/{id}/study-canvas/sources/search", s.studyCourseSources)
 	h("POST /api/lectures/{id}/study-canvas/sources/read", s.studyCourseSources)
 	h("POST /api/lectures/{id}/study-canvas/sources/resolve", s.studyCourseSources)
+	h("GET /api/lectures/{id}/study-canvas/reading/{material}", s.studyReadingPosition)
+	h("PUT /api/lectures/{id}/study-canvas/reading/{material}", s.studyReadingPosition)
 	h("GET /api/lectures/{id}/study-canvas/conversations/{conversation}", s.studyConversation)
 	h("PUT /api/lectures/{id}/study-canvas/conversations/{conversation}", s.studyConversation)
 	h("POST /api/lectures/{id}/study-canvas/material", s.studyMaterial)
@@ -335,6 +378,17 @@ func (s *Server) Handler() http.Handler {
 	h("DELETE /api/lectures/{id}/courseware", s.deleteCourseware)
 	h("GET /api/lectures/{id}/courseware/text", s.coursewareText)
 	h("GET /api/lectures/{id}/courseware/search", s.searchCourseware)
+	h("GET /api/lectures/{id}/courseware/displayed-page", s.displayedCoursewarePage)
+	h("GET /api/lectures/{id}/courseware/page-preview", s.classroomPagePreview)
+	h("POST /api/courses/{id}/review-handout", s.courseReview)
+	h("POST /api/courses/{id}/canvas-note", s.linkCourseNote)
+	h("POST /api/courses/{id}/material-folder", s.courseFolder)
+	h("GET /api/courses/{id}/material-files", s.courseFiles)
+	h("GET /api/courses/{id}/material-files/read", s.readCourseFile)
+	h("POST /api/courses/{id}/material-files/batches", s.previewCourseFiles)
+	h("GET /api/material-file-batches/{id}", s.courseFileBatchState)
+	h("POST /api/material-file-batches/{id}/apply", s.applyCourseFiles)
+	h("POST /api/material-file-batches/{id}/undo", s.undoCourseFiles)
 	mux.HandleFunc("GET /api/lectures/{id}/slides/{idx}/image", s.slideImage)
 	mux.HandleFunc("GET /api/lectures/{id}/streams/{n}", s.relayStream)
 	h("GET /api/storage", s.storage)
@@ -354,7 +408,6 @@ func (s *Server) Handler() http.Handler {
 	h("GET /api/sync", func(http.ResponseWriter, *http.Request) (any, error) { return s.Data.Status(), nil })
 	h("PUT /api/sync", s.syncConfigure)
 	h("POST /api/sync/folder/preview", s.folderPreview)
-	h("POST /api/lectures/{id}/study-canvas/draft", s.folderDraft)
 	h("GET /api/sync/folder/conflicts", s.folderConflicts)
 	h("GET /api/sync/folder/conflicts/{conflict}", s.folderConflict)
 	h("POST /api/sync/folder/conflicts/{conflict}/resolve", s.folderConflict)
@@ -365,11 +418,15 @@ func (s *Server) Handler() http.Handler {
 		if err := decode(r, &in); err != nil {
 			return nil, err
 		}
-		return s.Data.SetAuto(in.Auto), nil
+		status, err := s.Data.SetAuto(in.Auto)
+		return status, dataErr(err)
 	})
-	h("POST /api/sync/run", s.syncRun)
+	h("POST /api/sync/run", func(http.ResponseWriter, *http.Request) (any, error) { return s.syncRun(false) })
+	h("POST /api/sync/folder/resume", func(http.ResponseWriter, *http.Request) (any, error) { return s.syncRun(true) })
 	h("DELETE /api/sync", func(http.ResponseWriter, *http.Request) (any, error) {
-		s.Data.Disconnect()
+		if err := s.Data.Disconnect(); err != nil {
+			return nil, dataErr(err)
+		}
 		return s.Data.Status(), nil
 	})
 	h("GET /api/mineru", s.mineruStatus)
@@ -382,7 +439,13 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/events", s.events)
 	mux.HandleFunc("GET /files/{rel...}", s.files)
 	mux.Handle("/agent/", s.Agent)
-	return s.auth(mux)
+	root := http.NewServeMux()
+	// This separate endpoint accepts only board capabilities. A board capability
+	// is never accepted as a general application or file-server credential.
+	root.HandleFunc("POST /desk/attach", s.attachDesk)
+	root.HandleFunc("POST /desk/tool/{tool}", s.deskTool)
+	root.Handle("/", s.auth(mux))
+	return root
 }
 
 // auth accepts the token as a Bearer header or ?token= (for media players).
@@ -411,13 +474,19 @@ type apiError struct {
 
 func (e apiError) Error() string { return e.Msg }
 
+type retryableAPIError struct{ apiError }
+
 func badRequest(msg string) error { return apiError{http.StatusBadRequest, msg} }
 
 func writeErr(w http.ResponseWriter, err error) {
 	code := http.StatusInternalServerError
 	var ae apiError
+	var retry retryableAPIError
 	var se *sources.Error
 	switch {
+	case errors.As(err, &retry):
+		writeJSON(w, retry.Code, map[string]any{"error": retry.Msg, "retryable": true})
+		return
 	case errors.As(err, &ae):
 		code = ae.Code
 	case errors.As(err, &se):
@@ -653,7 +722,13 @@ func (s *Server) localVideoStream(r *http.Request, id string) *playStream {
 // files) so the player can show slides while streaming.
 func (s *Server) slides(_ http.ResponseWriter, r *http.Request) (any, error) {
 	ctx, id := r.Context(), r.PathValue("id")
-	sl, err := s.lectureSlides(ctx, id)
+	var sl []store.Slide
+	var err error
+	if r.URL.Query().Get("local") == "1" {
+		sl, err = s.St.Slides(ctx, id)
+	} else {
+		sl, err = s.lectureSlides(ctx, id)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -694,7 +769,10 @@ func (s *Server) lectureSlides(ctx context.Context, id string) ([]store.Slide, e
 			sl = append(sl, store.Slide{Idx: i + 1, TSec: sn.TSec, IsKey: sn.Key, RemoteURL: sn.URL})
 		}
 		if len(sl) > 0 {
-			s.St.ReplaceSlides(ctx, id, sl)
+			if err := s.St.SeedRemoteSlides(ctx, id, sl); err != nil {
+				return nil, err
+			}
+			return s.St.Slides(ctx, id)
 		}
 	}
 	return sl, nil
@@ -827,16 +905,12 @@ func (s *Server) removeAsset(_ http.ResponseWriter, r *http.Request) (any, error
 	if err != nil {
 		return nil, err
 	}
-	jid := id + "-" + kind
-	if j, err := s.St.Job(ctx, jid); err == nil && (j.State == "running" || j.State == "queued") {
-		return nil, badRequest("该任务正在进行，请先取消")
+	freed, err := s.Jobs.RemoveLectureAsset(ctx, id, kind)
+	if errors.Is(err, jobs.ErrJobStillActive) {
+		return nil, badRequest(err.Error())
 	}
-	freed, err := s.Lib.RemoveAsset(ctx, id, kind)
 	if err != nil {
 		return nil, err
-	}
-	if j, err := s.St.Job(ctx, jid); err == nil && j.State == "done" {
-		s.Jobs.Remove(ctx, jid)
 	}
 	s.Bus.Publish("lecture_changed", map[string]string{"lecture_id": id, "course_id": l.CourseID})
 	return map[string]any{"ok": true, "freed": freed}, nil
@@ -889,10 +963,14 @@ func (s *Server) putNote(_ http.ResponseWriter, r *http.Request) (any, error) {
 		return nil, apiError{409, "其他设备已修改此笔记，请另存本机编辑"}
 	}
 	if err == nil {
-		s.Bus.Publish("notes_changed", map[string]string{"id": n.ID, "lecture_id": n.LectureID, "course_id": n.CourseID})
-		s.knowledgeChanged()
+		s.notesChanged(n)
 	}
 	return n, err
+}
+
+func (s *Server) notesChanged(n store.Note) {
+	s.Bus.Publish("notes_changed", map[string]string{"id": n.ID, "lecture_id": n.LectureID, "course_id": n.CourseID})
+	s.knowledgeChanged()
 }
 
 // ---- settings & library ----
@@ -1084,6 +1162,10 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) files(w http.ResponseWriter, r *http.Request) {
 	rel := path.Clean("/" + r.PathValue("rel"))
+	if first, _, _ := strings.Cut(strings.TrimPrefix(rel, "/"), "/"); first == ".course-material-batches" || first == ".mirror-journal" {
+		http.NotFound(w, r)
+		return
+	}
 	abs := s.Lib.Abs(strings.TrimPrefix(rel, "/"))
 	if !strings.HasPrefix(abs, filepath.Clean(s.Lib.Root)+string(filepath.Separator)) {
 		http.NotFound(w, r)
@@ -1092,6 +1174,15 @@ func (s *Server) files(w http.ResponseWriter, r *http.Request) {
 	if strings.HasSuffix(abs, ".db") || strings.Contains(abs, "library.db") {
 		http.NotFound(w, r)
 		return
+	}
+	if _, err := os.Lstat(abs); os.IsNotExist(err) {
+		if f, err := s.Lib.OpenFormerCourseware(r.Context(), strings.TrimPrefix(rel, "/")); err == nil {
+			defer f.Close()
+			if info, err := f.Stat(); err == nil {
+				http.ServeContent(w, r, info.Name(), info.ModTime(), f)
+				return
+			}
+		}
 	}
 	http.ServeFile(w, r, abs)
 }

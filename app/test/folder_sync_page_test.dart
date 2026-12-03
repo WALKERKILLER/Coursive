@@ -4,6 +4,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:coursive/core/api.dart';
+import 'package:coursive/core/app_state.dart';
+import 'package:coursive/core/daemon_service.dart';
 import 'package:coursive/features/settings/folder_sync_page.dart';
 
 void main() {
@@ -13,6 +16,77 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
   }
+
+  testWidgets('resuming sends only the app-level automatic request', (
+    tester,
+  ) async {
+    final api = _ResumeSyncApi();
+    final app = _ConnectedApp(api);
+    final binding = tester.binding;
+    binding.addObserver(app);
+    addTearDown(() {
+      binding.removeObserver(app);
+      app.dispose();
+    });
+    tester.view.physicalSize = const Size(1000, 2200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(MaterialApp(home: FolderSyncPage(api: api.call)));
+    await settle(tester);
+    binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await settle(tester);
+    expect(api.requests, ['POST /api/sync/folder/resume']);
+
+    await tester.ensureVisible(find.text('立即检查'));
+    await tester.tap(find.text('立即检查'));
+    await settle(tester);
+    expect(api.requests, [
+      'POST /api/sync/folder/resume',
+      'POST /api/sync/run',
+    ]);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('Android startup waits for the folder bridge before syncing', (
+    tester,
+  ) async {
+    const channel = MethodChannel('coursive/android');
+    const folder = 'content://provider/tree/current';
+    final bridge = Completer<Map<String, dynamic>>();
+    final bridgeCalls = <MethodCall>[];
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) {
+      bridgeCalls.add(call);
+      return bridge.future;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    final api = _ResumeSyncApi(folder: folder);
+    final app = _ConnectedApp(api);
+    app.daemon
+      ..state = DaemonState.ready
+      ..token = 'fixture';
+    addTearDown(() async {
+      app.dispose();
+      await api.events.close();
+    });
+
+    final initializing = app.init();
+    await tester.pump();
+    expect(bridgeCalls.map((call) => call.method), ['syncFolderBridge']);
+    expect(bridgeCalls.single.arguments, {'tree': folder});
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    expect(api.requests, isEmpty);
+
+    bridge.complete({'local_folder': folder});
+    await tester.pump();
+    await initializing;
+    await tester.pump();
+    expect(api.requests, ['PUT /api/sync', 'POST /api/sync/folder/resume']);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
   testWidgets('a WebDAV account plus selected courses is all the sync needs', (
     tester,
@@ -74,10 +148,11 @@ void main() {
     Map? saved;
     Future<dynamic> call(String m, String p, [Object? body]) async {
       if (m == 'PUT') saved = body as Map;
-      if (p.endsWith('/preview'))
+      if (p.endsWith('/preview')) {
         return {
           'courses': {'pilot': '操作系统速成'},
         };
+      }
       return {
         'kind': 'folder',
         'configured': true,
@@ -283,4 +358,56 @@ void main() {
       },
     );
   }
+}
+
+class _ConnectedApp extends AppState {
+  _ConnectedApp(this.api) : super(DaemonService());
+
+  @override
+  final Api api;
+
+  @override
+  bool get connected => true;
+}
+
+class _ResumeSyncApi extends Api {
+  _ResumeSyncApi({this.folder}) : super('http://localhost', '');
+
+  final String? folder;
+  final requests = <String>[];
+  final events = StreamController<Map<String, dynamic>>.broadcast();
+
+  Map<String, dynamic> get status => {
+    'kind': 'folder',
+    'configured': true,
+    'auto': false,
+    if (folder != null) 'local_folder': folder,
+  };
+
+  @override
+  Future<dynamic> call(String method, String path, [Object? body]) async {
+    if (method == 'POST') requests.add('$method $path');
+    return status;
+  }
+
+  @override
+  Future<dynamic> get(String path, [Map<String, String>? query]) async =>
+      switch (path) {
+        '/api/sync' => status,
+        '/api/courses' || '/api/jobs' => [],
+        _ => <String, dynamic>{},
+      };
+
+  @override
+  Future<dynamic> put(String path, Object body) async {
+    requests.add('PUT $path');
+    return status;
+  }
+
+  @override
+  Stream<Map<String, dynamic>> sse(
+    String path, {
+    String method = 'GET',
+    Object? body,
+  }) => events.stream;
 }

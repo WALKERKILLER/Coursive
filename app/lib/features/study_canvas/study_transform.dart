@@ -54,6 +54,28 @@ class StudyCardTransform {
     toWorld(Offset(layoutSize.width, layoutSize.height)),
     toWorld(Offset(0, layoutSize.height)),
   ];
+
+  Offset edgeCenter(StudyCardEdge edge) {
+    final size = layoutSize;
+    return toWorld(switch (edge) {
+      StudyCardEdge.top => Offset(size.width / 2, 0),
+      StudyCardEdge.right => Offset(size.width, size.height / 2),
+      StudyCardEdge.bottom => Offset(size.width / 2, size.height),
+      StudyCardEdge.left => Offset(0, size.height / 2),
+    });
+  }
+
+  /// Changes the local height while leaving the top edge in place.
+  Rect withLayoutHeight(double height) {
+    final worldHeight = math.max(24.0, height * card.contentScale);
+    return Rect.fromCenter(
+      center: toWorld(
+        Offset(layoutSize.width / 2, worldHeight / card.contentScale / 2),
+      ),
+      width: card.quarterTurns.isEven ? card.rect.width : worldHeight,
+      height: card.quarterTurns.isEven ? worldHeight : card.rect.height,
+    );
+  }
 }
 
 /// Selected geometry is previewed from one snapshot. No edit or history entry
@@ -70,8 +92,9 @@ class StudyTransformSession {
            if (cards.contains(c.id)) c.copy(),
        ],
        originalInk = [
-         for (final s in document.strokes)
-           if (ink.contains(s.id) || cards.contains(s.anchor)) s,
+         for (final (slot, stroke) in document.strokes.indexed)
+           if (ink.contains(stroke.id) || cards.contains(stroke.anchor))
+             (slot, stroke),
        ],
        format = document.formatVersion {
     allowed = document.canRotateSelection(cards, ink);
@@ -79,16 +102,34 @@ class StudyTransformSession {
   final bool singleCard;
   final StudyDocument document;
   final List<StudyCard> originals;
-  final List<StudyStroke> originalInk;
+  final List<(int, StudyStroke)> originalInk;
+
+  int _liveSlot(int slot, String id) {
+    final strokes = document.strokes;
+    if (slot < strokes.length && strokes[slot].id == id) return slot;
+    return strokes.indexWhere((s) => s.id == id);
+  }
+
   final Offset pivot;
   final int format;
   late final bool allowed;
   double _scale = 1, _angle = 0;
   Offset _translation = Offset.zero;
-  Rect? _readingFrame;
+  double _cosAngle = 1, _sinAngle = 0;
+  Offset project(Offset p) {
+    final v = (p - pivot) * _scale;
+    return pivot +
+        Offset(
+          v.dx * _cosAngle - v.dy * _sinAngle,
+          v.dx * _sinAngle + v.dy * _cosAngle,
+        ) +
+        _translation;
+  }
+
+  Rect? _resizedFrame;
   bool _closed = false;
   bool get changed =>
-      (_readingFrame != null && _readingFrame != originals.single.rect) ||
+      (_resizedFrame != null && _resizedFrame != originals.single.rect) ||
       (_scale - 1).abs() > 1e-9 ||
       studyAngle(_angle).abs() > 1e-9 ||
       _translation.distance > 1e-9;
@@ -107,13 +148,12 @@ class StudyTransformSession {
     return value.clamp(lo, hi);
   }
 
-  bool get resizesReadingFrame =>
-      singleCard && originals.length == 1 && originals.single.markdownReader;
+  bool get resizesSingleCard => singleCard && originals.length == 1;
 
   void previewCorner(int corner, Offset delta) {
     if (!delta.dx.isFinite || !delta.dy.isFinite) return;
-    if (!resizesReadingFrame) {
-      throw StateError('Free resize requires one Markdown card');
+    if (!resizesSingleCard) {
+      throw StateError('Free resize requires one card');
     }
     final old = originals.single;
     final t = StudyCardTransform(old);
@@ -124,10 +164,16 @@ class StudyTransformSession {
     final dy = corner < 2 ? -1.0 : 1.0;
     final size = old.contentRect.size;
     final w = (size.width + dx * local.dx)
-        .clamp(math.min(size.width, 240 * old.contentScale), 100000.0)
+        .clamp(
+          math.max(24.0, math.min(size.width, 240 * old.contentScale)),
+          100000.0,
+        )
         .toDouble();
     final h = (size.height + dy * local.dy)
-        .clamp(math.min(size.height, 120 * old.contentScale), 100000.0)
+        .clamp(
+          math.max(24.0, math.min(size.height, 120 * old.contentScale)),
+          100000.0,
+        )
         .toDouble();
     final dw = w - size.width, dh = h - size.height;
     Offset offset(double x, double y) => Offset(
@@ -139,9 +185,9 @@ class StudyTransformSession {
       width: old.quarterTurns.isEven ? w : h,
       height: old.quarterTurns.isEven ? h : w,
     );
-    // Ink keeps its geometry relative to the reading frame's top-left.
+    // Canvas ink keeps its geometry relative to the card's top-left.
     _preview(
-      readingFrame: frame,
+      resizedFrame: frame,
       translation: offset(dx < 0 ? -dw : 0, dy < 0 ? -dh : 0),
     );
   }
@@ -156,7 +202,7 @@ class StudyTransformSession {
     double scale = 1,
     double angle = 0,
     Offset translation = Offset.zero,
-    Rect? readingFrame,
+    Rect? resizedFrame,
   }) {
     if (_closed ||
         !allowed ||
@@ -165,54 +211,51 @@ class StudyTransformSession {
         !translation.dx.isFinite ||
         !translation.dy.isFinite)
       return;
-    _readingFrame = readingFrame;
+    _resizedFrame = resizedFrame;
     _scale = limitScale(scale);
     _angle = angle;
     _translation = translation;
-    final cs = math.cos(angle), sn = math.sin(angle);
-    Offset map(Offset p) {
-      final v = (p - pivot) * _scale;
-      return pivot +
-          Offset(v.dx * cs - v.dy * sn, v.dx * sn + v.dy * cs) +
-          translation;
-    }
+    _cosAngle = math.cos(angle);
+    _sinAngle = math.sin(angle);
 
     for (final old in originals) {
       final card = document.cards.where((c) => c.id == old.id).firstOrNull;
       if (card == null) continue;
       card.rect =
-          readingFrame ??
+          resizedFrame ??
           Rect.fromCenter(
-            center: map(old.rect.center),
+            center: project(old.rect.center),
             width: old.rect.width * _scale,
             height: old.rect.height * _scale,
           );
       card.contentScale = old.contentScale * _scale;
       card.rotation = studyAngle(old.rotation + angle);
-      card.expandedH = old.expandedH * _scale;
+      final height = card.contentRect.height;
+      card.expandedH =
+          resizedFrame != null &&
+              old.passageLinked &&
+              (height - old.contentRect.height).abs() > .5
+          ? height
+          : old.expandedH * _scale;
     }
-    if (originalInk.isEmpty) return;
-    final ink = {for (final s in originalInk) s.id: s};
-    document.strokes = [
-      for (final s in document.strokes)
-        if (ink[s.id] case final old?)
-          StudyStroke(
-            id: old.id,
-            layer: old.layer,
-            points: [
-              for (final p in old.points) InkPoint(map(p.p), p.pressure),
-            ],
-            color: old.color,
-            width: old.width * _scale,
-            tool: old.tool,
-            anchor: old.anchor,
-            page: old.page,
-            gesture: old.gesture,
-            brush: old.brush,
-          )
-        else
-          s,
-    ];
+    for (final (slot, old) in originalInk) {
+      final index = _liveSlot(slot, old.id);
+      if (index < 0) continue;
+      document.strokes[index] = StudyStroke(
+        id: old.id,
+        layer: old.layer,
+        gesture: old.gesture,
+        anchor: old.anchor,
+        page: old.page,
+        color: old.color,
+        width: old.width * _scale,
+        tool: old.tool,
+        brush: old.brush,
+        points: [
+          for (final p in old.points) InkPoint(project(p.p), p.pressure),
+        ],
+      );
+    }
   }
 
   void _restore() {
@@ -225,8 +268,10 @@ class StudyTransformSession {
         c.expandedH = old.expandedH;
       }
     }
-    final ink = {for (final s in originalInk) s.id: s};
-    document.strokes = [for (final s in document.strokes) ink[s.id] ?? s];
+    for (final (slot, old) in originalInk) {
+      final index = _liveSlot(slot, old.id);
+      if (index >= 0) document.strokes[index] = old;
+    }
     document.formatVersion = format;
   }
 
@@ -239,10 +284,10 @@ class StudyTransformSession {
         scale: _scale,
         angle: _angle,
         translation: _translation,
-        readingFrame: _readingFrame,
+        resizedFrame: _resizedFrame,
       );
       if (originals.any((c) => (c.contentScale * _scale - 1).abs() > 1e-9))
-        document.formatVersion = 7;
+        document.formatVersion = math.max(format, 7);
       else if (_angle != 0 && originals.isNotEmpty)
         document.formatVersion = math.max(format, 6);
       document.changed();

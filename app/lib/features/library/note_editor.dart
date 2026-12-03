@@ -11,8 +11,8 @@ import '../../core/app_state.dart';
 import '../../core/models.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/states.dart';
+import '../../core/study_reference.dart';
 import '../../widgets/coursive_markdown.dart';
-import 'note_reader.dart';
 import '../../l10n/l10n.dart';
 
 /// Markdown note editor with live preview. Saves through daemon, which writes
@@ -25,7 +25,7 @@ class NoteEditor extends StatefulWidget {
     this.lectureId = '',
     this.timestamp,
     this.onSaved,
-    this.onSeek,
+    required this.onRef,
     this.onClose,
     this.edit = false,
   });
@@ -36,8 +36,8 @@ class NoteEditor extends StatefulWidget {
   final int Function()? timestamp;
   final ValueChanged<Note>? onSaved;
 
-  /// Handles timestamp taps in the preview (the player seeks in place).
-  final void Function(TimeRef)? onSeek;
+  /// The host opens references in its current reading or playback context.
+  final ValueChanged<CoursiveRef> onRef;
   final VoidCallback? onClose;
 
   /// Open in writing mode even when the note has content.
@@ -55,32 +55,36 @@ class _NoteEditorState extends State<NoteEditor> {
       !widget.edit && (widget.note?.body ?? '').trim().isNotEmpty;
   bool _saving = false;
   bool _dirty = false;
-  String? _id;
-  late String _baseBody = widget.note?.body ?? '';
+  late Note? _saved = widget.note;
+  int _reloadVersion = 0;
+  bool _refreshAfterSave = false;
   StreamSubscription? _updates;
 
   @override
   void initState() {
     super.initState();
-    _id = widget.note?.id;
     _updates = context.read<AppState>().events.listen((e) {
-      if (e['type'] == 'notes_changed' && !_dirty && _id != null) {
+      if (e['type'] != 'notes_changed') return;
+      if (_saving) {
+        _refreshAfterSave = true;
+      } else if (!_dirty && _saved != null) {
         unawaited(_reload());
       }
     });
-    _title.addListener(_mark);
-    _body.addListener(_mark);
   }
 
   Future<void> _reload() async {
+    final version = ++_reloadVersion;
     try {
-      final r =
-          await context.read<AppState>().api.get('/api/notes/$_id') as Map;
-      if (!mounted || _dirty) return;
-      _title.text = '${r['title'] ?? ''}';
-      _body.text = '${r['body'] ?? ''}';
-      _baseBody = _body.text;
-      setState(() => _dirty = false);
+      final r = await context.read<AppState>().api.get(
+        '/api/notes/${_saved!.id}',
+      );
+      if (!mounted || _dirty || version != _reloadVersion) return;
+      final note = Note((r as Map).cast<String, dynamic>());
+      _saved = note;
+      if (_title.text != note.title) _title.text = note.title;
+      if (_body.text != note.body) _body.text = note.body;
+      setState(() {});
     } catch (_) {}
   }
 
@@ -88,8 +92,13 @@ class _NoteEditorState extends State<NoteEditor> {
       ? widget.lectureId
       : widget.note?.lectureId ?? '';
 
+  bool get _hasEdits =>
+      _title.text != (_saved?.title ?? '') ||
+      _body.text != (_saved?.body ?? '');
+
   void _mark() {
-    if (!_dirty) setState(() => _dirty = true);
+    final dirty = _hasEdits;
+    if (_dirty != dirty) setState(() => _dirty = dirty);
   }
 
   @override
@@ -117,28 +126,36 @@ class _NoteEditorState extends State<NoteEditor> {
       text: text.replaceRange(at, sel.isValid ? sel.end : at, ins),
       selection: TextSelection.collapsed(offset: at + ins.length),
     );
+    _mark();
   }
 
-  Future<void> _save() async {
+  Future<void> _save({bool asCopy = false}) async {
+    if (_saving) return;
+    final title = _title.text;
+    final body = _body.text;
+    final base = asCopy ? null : _saved;
+    bool retryAsCopy = false;
+    _reloadVersion++;
     setState(() => _saving = true);
     try {
       final r = await context.read<AppState>().api.put('/api/notes', {
-        'id': ?_id,
-        if (_id != null) 'base_body': _baseBody,
+        if (base != null) 'id': base.id,
+        if (base != null) 'base_body': base.body,
+        if (base != null) 'base_title': base.title,
         'course_id': widget.note?.courseId ?? widget.courseId,
         'lecture_id': widget.note?.lectureId ?? widget.lectureId,
-        'title': _title.text.trim().isEmpty
-            ? l10n.noteUntitled
-            : _title.text.trim(),
-        'body': _body.text,
+        'title': title.trim().isEmpty ? l10n.noteUntitled : title.trim(),
+        'body': body,
         'source': widget.note?.source.isNotEmpty == true
             ? widget.note!.source
             : 'user',
       });
-      final n = Note((r as Map).cast<String, dynamic>()..['body'] = _body.text);
-      _id = n.id;
-      _baseBody = _body.text;
-      setState(() => _dirty = false);
+      if (!mounted) return;
+      final n = Note((r as Map).cast<String, dynamic>());
+      _saved = n;
+      if (_title.text == title && title != n.title) _title.text = n.title;
+      if (_body.text == body && body != n.body) _body.text = n.body;
+      setState(() => _dirty = _hasEdits);
       widget.onSaved?.call(n);
       if (mounted) showSnack(context, l10n.noteSaved);
     } catch (e) {
@@ -160,16 +177,20 @@ class _NoteEditorState extends State<NoteEditor> {
             ],
           ),
         );
-        if (keep == true) {
-          _id = null;
-          await _save();
-          return;
-        }
+        retryAsCopy = keep == true;
+      } else if (mounted) {
+        showSnack(context, l10n.commonSaveFailed(e));
       }
-      if (mounted) showSnack(context, l10n.commonSaveFailed(e));
     } finally {
-      if (mounted) setState(() => _saving = false);
+      if (mounted) {
+        setState(() => _saving = false);
+        if (_refreshAfterSave && !_dirty && _saved != null) {
+          unawaited(_reload());
+        }
+        _refreshAfterSave = false;
+      }
     }
+    if (retryAsCopy && mounted) await _save(asCopy: true);
   }
 
   @override
@@ -190,6 +211,7 @@ class _NoteEditorState extends State<NoteEditor> {
             Expanded(
               child: TextField(
                 controller: _title,
+                onChanged: (_) => _mark(),
                 style: tt.titleLarge,
                 decoration: InputDecoration(
                   hintText: l10n.commonTitle,
@@ -221,7 +243,7 @@ class _NoteEditorState extends State<NoteEditor> {
         const SizedBox(height: Space.sm),
         Expanded(
           child: AnimatedSwitcher(
-            duration: Motion.medium1,
+            duration: Motion.durationOf(context, Motion.medium1),
             child: _preview
                 ? Container(
                     key: const ValueKey('p'),
@@ -238,18 +260,14 @@ class _NoteEditorState extends State<NoteEditor> {
                         baseDir: widget.note == null
                             ? ''
                             : p.posix.dirname(widget.note!.path),
-                        onRef: (r) => openRef(
-                          context,
-                          r,
-                          lectureId: _lectureId,
-                          onSeek: widget.onSeek,
-                        ),
+                        onRef: widget.onRef,
                       ),
                     ),
                   )
                 : TextField(
                     key: const ValueKey('e'),
                     controller: _body,
+                    onChanged: (_) => _mark(),
                     maxLines: null,
                     expands: true,
                     textAlignVertical: TextAlignVertical.top,
@@ -277,7 +295,7 @@ class _NoteEditorState extends State<NoteEditor> {
             const Spacer(),
             AnimatedOpacity(
               opacity: _dirty ? 1 : 0,
-              duration: Motion.short4,
+              duration: Motion.durationOf(context, Motion.short4),
               child: Text(
                 l10n.noteUnsaved,
                 style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant),
@@ -285,7 +303,7 @@ class _NoteEditorState extends State<NoteEditor> {
             ),
             const SizedBox(width: Space.sm),
             FilledButton.icon(
-              onPressed: _saving || !_dirty && _id != null ? null : _save,
+              onPressed: _saving || !_dirty && _saved != null ? null : _save,
               icon: _saving
                   ? const SizedBox(
                       width: 16,

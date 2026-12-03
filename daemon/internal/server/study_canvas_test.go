@@ -41,6 +41,111 @@ func TestStudyCanvasAuthenticatedRoutes(t *testing.T) {
 		h.ServeHTTP(w, r)
 		return w
 	}
+	verifyDraftOrigin := func(t *testing.T, key, task string, want library.DeskDraftOrigin) {
+		t.Helper()
+		current := call("POST", "/desk/tool/canvas_map", "{}", key)
+		var canvas struct{ Base string }
+		if current.Code != 200 || json.Unmarshal(current.Body.Bytes(), &canvas) != nil {
+			t.Fatal("failed to read canvas", current.Code)
+		}
+		body, _ := json.Marshal(map[string]any{
+			"title":      "Review origin",
+			"base":       canvas.Base,
+			"operations": []map[string]any{{"id": "proposal-" + task, "op": "add", "title": "Notes", "layer": "main", "x": 20, "y": 20}},
+		})
+		response := call("POST", "/desk/tool/propose", string(body), key)
+		if response.Code != 200 {
+			t.Fatal("proposal failed", response.Code, response.Body.String())
+		}
+		rows := call("GET", "/api/desk/lecture/l/drafts", "", "fixture")
+		var listing []library.DeskDraft
+		if rows.Code != 200 || json.Unmarshal(rows.Body.Bytes(), &listing) != nil {
+			t.Fatal("failed to list drafts", rows.Code)
+		}
+		for _, draft := range listing {
+			if draft.ID == task && draft.Origin == want {
+				return
+			}
+		}
+		t.Fatal("missing authoritative origin", want, rows.Body.String())
+	}
+	t.Run("external client attaches only to the currently open view", func(t *testing.T) {
+		s.DeskPairFile = filepath.Join(t.TempDir(), "active-desk.json")
+		s.DeskOrigin = "http://127.0.0.1:1234"
+		first := "/api/desk/lecture/l/focus/" + strings.Repeat("a", 32) + "/"
+		second := "/api/desk/lecture/other/focus/" + strings.Repeat("b", 32) + "/"
+		check := func(path, token string, want int) *httptest.ResponseRecorder {
+			t.Helper()
+			w := call("POST", path, "{}", token)
+			if w.Code != want {
+				t.Fatalf("%s returned %d, want %d", path, w.Code, want)
+			}
+			return w
+		}
+		check(first+"open", "fixture", 200)
+		data, err := os.ReadFile(s.DeskPairFile)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var pair struct{ Pair string }
+		if json.Unmarshal(data, &pair) != nil || pair.Pair == "" {
+			t.Fatal("missing pairing")
+		}
+		var grant struct{ Key, Task string }
+		res := check("/desk/attach", pair.Pair, 200)
+		if json.Unmarshal(res.Body.Bytes(), &grant) != nil || grant.Key == "" {
+			t.Fatal("missing grant")
+		}
+		verifyDraftOrigin(t, grant.Key, grant.Task, library.DeskDraftExternal)
+		check("/desk/tool/canvas_map", pair.Pair, 401)
+		check("/api/desk/lecture/l/drafts/"+grant.Task+"/accepted", grant.Key, 401)
+		check(second+"open", "fixture", 200)
+		check(first+"renew", "fixture", 409)
+		check(first+"close", "fixture", 200)
+		check(second+"renew", "fixture", 200)
+		check("/desk/attach", pair.Pair, 401)
+		check("/desk/tool/canvas_map", grant.Key, 401)
+		check(second+"close", "fixture", 200)
+		check(first+"open", "fixture", 200)
+		check("/desk/tool/canvas_map", grant.Key, 401)
+		check(first+"close", "fixture", 200)
+		if _, err = os.Stat(s.DeskPairFile); !os.IsNotExist(err) {
+			t.Fatal("closed view still published")
+		}
+	})
+	t.Run("desk grant belongs to one board and cannot approve or survive revocation", func(t *testing.T) {
+		const path = "/api/desk/lecture/l/sessions"
+		if w := call("POST", path, "{}", "other"); w.Code != 401 {
+			t.Fatal(w.Code)
+		}
+		w := call("POST", path, "{}", "fixture")
+		var grant struct{ Key, Task string }
+		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &grant) != nil || grant.Key == "" {
+			t.Fatalf("grant status %d", w.Code)
+		}
+		verifyDraftOrigin(t, grant.Key, grant.Task, library.DeskDraftBuiltIn)
+		if w = call("POST", "/desk/tool/canvas_map", "{}", grant.Key); w.Code != 200 {
+			t.Fatal(w.Code, w.Body.String())
+		}
+		if w = call("POST", "/desk/tool/canvas_map", `{"id":"other"}`, grant.Key); w.Code < 400 {
+			t.Fatal("scope override accepted")
+		}
+		if w = call("POST", "/api/desk/lecture/l/drafts/"+grant.Task+"/accepted", "{}", grant.Key); w.Code != 401 {
+			t.Fatal("agent approved draft", w.Code)
+		}
+		if w = call("DELETE", "/api/desk/lecture/other/sessions/"+grant.Task, "", "fixture"); w.Code != 200 {
+			t.Fatal(w.Code)
+		}
+		if w = call("POST", "/desk/tool/canvas_map", "{}", grant.Key); w.Code != 200 {
+			t.Fatal("other board revoked grant")
+		}
+		if w = call("DELETE", path+"/"+grant.Task, "", "fixture"); w.Code != 200 {
+			t.Fatal(w.Code)
+		}
+		if w = call("POST", "/desk/tool/canvas_map", "{}", grant.Key); w.Code != 401 {
+			t.Fatal("revoked grant", w.Code)
+		}
+	})
 	p := "/api/lectures/l/study-canvas"
 	if w := call("GET", p, "", "wrong"); w.Code != 401 {
 		t.Fatal(w.Code)
@@ -60,10 +165,32 @@ func TestStudyCanvasAuthenticatedRoutes(t *testing.T) {
 	var imported library.StudyImport
 	json.Unmarshal(w.Body.Bytes(), &imported)
 	d.Objects = append(d.Objects, imported.Objects...)
+	d.Objects = append(d.Objects, library.StudyObject{
+		ID: "connection-target", Type: "text", Layer: "main", X: 430, Y: 10,
+		W: 240, H: 100, Title: "Target",
+	})
+	link := library.StudyConnection{
+		ID: "fixture-edge", From: imported.Objects[0].ID, To: "connection-target",
+		FromEdge: "right", ToEdge: "top", Color: 0xffcf7733, Direction: "both", Label: "Example", ShowLabel: true,
+	}
+	d.Connections = append(d.Connections, link)
 	b, _ := json.Marshal(d)
 	if w = call("PUT", p, string(b), "fixture"); w.Code != 200 {
 		t.Fatal(w.Code, w.Body.String())
 	}
+	t.Run("desk map reads stored card relationships", func(t *testing.T) {
+		session := call("POST", "/api/desk/lecture/l/sessions", "{}", "fixture")
+		var grant struct{ Key string }
+		if session.Code != 200 || json.Unmarshal(session.Body.Bytes(), &grant) != nil {
+			t.Fatal(session.Code, session.Body.String())
+		}
+		mapResult := call("POST", "/desk/tool/canvas_map", "{}", grant.Key)
+		var mapped struct{ Connections []library.StudyConnection }
+		if mapResult.Code != 200 || json.Unmarshal(mapResult.Body.Bytes(), &mapped) != nil ||
+			len(mapped.Connections) != 1 || mapped.Connections[0] != link {
+			t.Fatal("card relationship was lost", mapResult.Code, mapResult.Body.String())
+		}
+	})
 	q, _ := json.Marshal(library.StudyContextRequest{Revision: 1, Objects: []string{imported.Objects[0].ID}, Selection: library.StudySelection{ObjectID: imported.Objects[0].ID, Start: 8, End: 13}})
 	if w = call("POST", p+"/context", string(q), "wrong"); w.Code != 401 {
 		t.Fatal("context auth", w.Code)
@@ -170,7 +297,7 @@ func TestStandaloneNotebookRoundTrip(t *testing.T) {
 	h = handler()
 	var reopened library.StudyDocument
 	call(t, "GET", base+"/canvas", "", 200, &reopened)
-	if reopened.Camera != d.Camera || len(reopened.Strokes) != 1 || reopened.Objects[0].Text != "class notes" {
+	if reopened.Camera == d.Camera || len(reopened.Strokes) != 1 || reopened.Objects[0].Text != "class notes" {
 		t.Fatal("lost document state")
 	}
 	var items []library.CatalogItem

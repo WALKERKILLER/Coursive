@@ -2,10 +2,9 @@ package library
 
 import (
 	"context"
-	"encoding/json"
+	"errors"
 	"os"
 	"path"
-	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
@@ -34,6 +33,11 @@ func (l *Library) SearchCourseware(ctx context.Context, lectureIDs []string, que
 	if len(terms) == 0 {
 		return []CoursewareHit{}, nil
 	}
+	root, err := os.OpenRoot(l.Root)
+	if err != nil {
+		return nil, err
+	}
+	defer root.Close()
 	hits := []CoursewareHit{}
 	for _, id := range lectureIDs {
 		as, err := l.Courseware(ctx, id)
@@ -42,15 +46,36 @@ func (l *Library) SearchCourseware(ctx context.Context, lectureIDs []string, que
 		}
 		for _, a := range as {
 			m := CoursewareInfo(a)
-			if m.Parse == nil || m.Parse.State != "done" || m.Parse.MD == "" {
-				continue
-			}
-			b, err := os.ReadFile(l.Abs(m.Parse.MD))
+			f, err := m.openParsedMarkdown(root, a.Path)
 			if err != nil {
 				continue
 			}
-			pages := loadPages(filepath.Dir(l.Abs(m.Parse.MD)))
-			for _, h := range searchBlocks(string(b), terms) {
+			b, err := readMaterialBytes(ctx, f, 0)
+			f.Close()
+			if err != nil {
+				if ctx.Err() != nil {
+					return nil, ctx.Err()
+				}
+				continue
+			}
+			matches := searchBlocks(string(b), terms)
+			if len(matches) == 0 {
+				continue
+			}
+			if _, err := m.checkParseInput(ctx, root, a.Path); err != nil {
+				if ctx.Err() != nil {
+					return nil, ctx.Err()
+				}
+				if errors.Is(err, ErrCoursewareStale) || errors.Is(err, ErrCoursewareUnverified) || errors.Is(err, os.ErrNotExist) {
+					continue
+				}
+				return nil, err
+			}
+			pages, _ := m.readPageIndex(ctx, root, a.Path, 0)
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
+			for _, h := range matches {
 				h.LectureID, h.File, h.Name = id, a.Path, m.Name
 				dir := path.Dir(m.Parse.MD)
 				for i, img := range h.Images {
@@ -126,28 +151,6 @@ func searchBlocks(md string, terms []string) []CoursewareHit {
 		hits = append(hits, CoursewareHit{Offset: b.start, Snippet: string(snippet), Images: imgs, score: distinct*100 + min(count, 50)})
 	}
 	return hits
-}
-
-// pageIndex maps MinerU content blocks to pages (content_list.json).
-type pageIndex []struct {
-	Type string `json:"type"`
-	Text string `json:"text"`
-	Img  string `json:"img_path"`
-	Page int    `json:"page_idx"`
-}
-
-func loadPages(dir string) pageIndex {
-	ms, _ := filepath.Glob(filepath.Join(dir, "*content_list.json"))
-	if len(ms) == 0 {
-		return nil
-	}
-	b, err := os.ReadFile(ms[0])
-	if err != nil {
-		return nil
-	}
-	var p pageIndex
-	json.Unmarshal(b, &p)
-	return p
 }
 
 func squash(s string) string {

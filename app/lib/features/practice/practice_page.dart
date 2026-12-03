@@ -9,10 +9,12 @@ import '../../core/app_state.dart';
 import '../../theme/prefs.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/heatmap.dart' show fmtMinutes;
+import '../../core/study_reference.dart';
 import '../../widgets/coursive_markdown.dart';
 import '../../widgets/states.dart';
-import '../library/note_reader.dart' show openRef;
-import 'quiz.dart';
+import '../../core/reference_navigation.dart';
+import '../assistant/assistant_presentation.dart';
+import 'quiz_models.dart';
 import '../../l10n/l10n.dart';
 
 /// Loads or saves practice data; a seam for widget tests.

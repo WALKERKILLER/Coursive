@@ -14,19 +14,18 @@ import '../l10n/l10n.dart';
 class AppState extends ChangeNotifier with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && connected) {
-      unawaited(
-        api
-            .get('/api/sync')
-            .then((s) {
-              if (s is Map && s['kind'] == 'folder' && s['configured'] == true)
-                return api.post('/api/sync/run');
-              return null;
-            })
-            .catchError((_) {
-              return null;
-            }),
-      );
+    if (state == AppLifecycleState.resumed &&
+        connected &&
+        !_restoringFolderBridge) {
+      unawaited(_syncFolderOnResume());
+    }
+  }
+
+  Future<void> _syncFolderOnResume() async {
+    try {
+      await api.call('POST', '/api/sync/folder/resume');
+    } catch (_) {
+      // The periodic sync can retry after a transient connection failure.
     }
   }
 
@@ -57,6 +56,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   StreamSubscription? _sse;
   bool _disposed = false;
+  bool _restoringFolderBridge = false;
 
   Future<void> init() async {
     WidgetsBinding.instance.addObserver(this);
@@ -72,29 +72,13 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     final base = daemon.baseUrl;
     if (_api?.baseUrl == base) return;
     _api = Api(base, daemon.token);
+    _restoringFolderBridge = defaultTargetPlatform == TargetPlatform.android;
     try {
-      health = (await api.get('/api/health') as Map).cast<String, dynamic>();
-      if (defaultTargetPlatform == TargetPlatform.android) {
-        final sync = await api.get('/api/sync') as Map;
-        final folder = sync['local_folder'];
-        if (sync['kind'] == 'folder' &&
-            folder is String &&
-            folder.startsWith('content:')) {
-          try {
-            final bridge = await AndroidBridge.syncFolderBridge(folder);
-            if (bridge != null &&
-                bridge['local_folder'] == sync['local_folder']) {
-              await api.put('/api/sync', {
-                'kind': 'folder',
-                ...bridge,
-                'course_ids': sync['course_ids'],
-                'auto': sync['auto'],
-                'media': sync['media'],
-              });
-              unawaited(api.post('/api/sync/run'));
-            }
-          } catch (_) {}
-        }
+      try {
+        health = (await api.get('/api/health') as Map).cast<String, dynamic>();
+        if (_restoringFolderBridge) await _restoreFolderBridge();
+      } finally {
+        _restoringFolderBridge = false;
       }
       await loadSources(notify: false);
       final js = jsonList(await api.get('/api/jobs'));
@@ -115,6 +99,29 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     _connectEvents();
     notifyListeners();
     unawaited(loadCourses());
+  }
+
+  Future<void> _restoreFolderBridge() async {
+    final sync = await api.get('/api/sync') as Map;
+    final folder = sync['local_folder'];
+    if (sync['kind'] != 'folder' ||
+        folder is! String ||
+        !folder.startsWith('content:')) {
+      return;
+    }
+    try {
+      final bridge = await AndroidBridge.syncFolderBridge(folder);
+      if (bridge != null && bridge['local_folder'] == folder) {
+        await api.put('/api/sync', {
+          'kind': 'folder',
+          ...bridge,
+          'course_ids': sync['course_ids'],
+          'auto': sync['auto'],
+          'media': sync['media'],
+        });
+        unawaited(_syncFolderOnResume());
+      }
+    } catch (_) {}
   }
 
   void _connectEvents() {
@@ -229,7 +236,11 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   /// The first signed-in source account's name, as a profile fallback.
   String get accountName =>
-      sources.where((s) => s.signedIn && s.account.isNotEmpty).firstOrNull?.account ?? '';
+      sources
+          .where((s) => s.signedIn && s.account.isNotEmpty)
+          .firstOrNull
+          ?.account ??
+      '';
 
   Future<void> patchCourse(String id, Map<String, dynamic> patch) async {
     await api.patch('/api/courses/$id', patch);

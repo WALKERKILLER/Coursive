@@ -1,10 +1,18 @@
 // Scheduled assistant tasks (docs/specs/0003-scheduled-agent-tasks.md).
 // Tasks run only while the app (and so this host) is running.
-import { randomBytes } from "node:crypto";
-import { appendFile, chmod, readFile, rename, writeFile } from "node:fs/promises";
+import { replaceFile } from "./atomic-file.mjs";
+import { commitTaskIndex } from "./daemon.mjs";
+import { createSerialQueue } from "./serial-queue.mjs";
+import { parseStoredJSON, readStoredBytes } from "./stored-json.mjs";
+import { createHash, randomBytes } from "node:crypto";
+import { chmod, readFile } from "node:fs/promises";
 import { join } from "node:path";
 
 const bad = (message) => Object.assign(new Error(message), { status: 400 });
+const taskSchema = "coursive/tasks@1";
+const taskRevision = (bytes) => bytes === null ? null : createHash("sha256").update(bytes).digest("hex");
+const proposalTaskPrefix = "proposal-";
+const proposalTaskId = (id) => proposalTaskPrefix + id;
 
 export const CATCH_UP_MS = 12 * 3600_000;
 // Without catch-up a run still starts if the check comes a little late.
@@ -67,7 +75,7 @@ export function validateTask(input, old = {}) {
 	const budget = t.budget_usd === undefined ? 0.2 : Number(t.budget_usd);
 	if (!(budget >= 0.01 && budget <= 5)) throw bad("单次费用上限应在 $0.01–$5 之间");
 	const writes = t.writes ?? [];
-	if (!Array.isArray(writes) || writes.some((w) => !(w in TASK_WRITES))) throw bad(`writes 只能包含 ${Object.keys(TASK_WRITES).join("、")}`);
+	if (!Array.isArray(writes) || writes.some((w) => !Object.hasOwn(TASK_WRITES, w))) throw bad(`writes 只能包含 ${Object.keys(TASK_WRITES).join("、")}`);
 	return {
 		id: old.id ?? `${new Date().toLocaleDateString("sv-SE").replaceAll("-", "")}-${randomBytes(4).toString("hex")}`,
 		name,
@@ -131,6 +139,29 @@ export function due(task, now) {
 const PRIVATE = 0o600;
 const keepPrivate = (path) => chmod(path, PRIVATE).catch(() => {});
 
+function retainRecentRuns(runs) {
+	const ids = new Set();
+	const unique = runs.filter((run) => {
+		if (!run.run_id) return true;
+		if (ids.has(run.run_id)) return false;
+		ids.add(run.run_id);
+		return true;
+	});
+	// Sync appends remote lines after local ones, regardless of when they ran.
+	const finishTime = (run) => Number.isFinite(run.finished) ? run.finished : 0;
+	unique.sort((a, b) => finishTime(a) - finishTime(b));
+	const count = new Map();
+	const recent = [];
+	for (let i = unique.length - 1; i >= 0; i--) {
+		const run = unique[i];
+		const seen = count.get(run.task_id) ?? 0;
+		if (seen >= RUNS_KEPT) continue;
+		count.set(run.task_id, seen + 1);
+		recent.push(run);
+	}
+	return recent.reverse();
+}
+
 export const fmtStamp = (ms) => {
 	const d = new Date(ms);
 	return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
@@ -141,43 +172,116 @@ export const fmtStamp = (ms) => {
  * at a time through `runner(task, signal) → {status, session_id, cost, summary}`.
  */
 export class TaskScheduler {
-	constructor(dir, runner, { now = () => new Date(), notify = () => {} } = {}) {
+	#change = createSerialQueue();
+	#history = createSerialQueue();
+	#pendingRuns = [];
+	#revision;
+	#document = { tasks: [] };
+
+	constructor(dir, runner, { now = () => new Date(), notify = () => {}, commit = commitTaskIndex } = {}) {
 		this.file = join(dir, "tasks.json");
 		this.runsFile = join(dir, "tasks-runs.jsonl");
 		this.runner = runner;
 		this.now = now;
 		this.notify = notify;
+		this.commit = commit;
 		this.tasks = [];
 		this.queue = []; // {task_id, scheduled, manual}
 		this.running = null; // {task_id, run_id, ac, started}
-		this.unsaved = false; // handled times not yet written to tasks.json
 		this.runs = [];
 	}
 
 	async load() {
-		try {
-			this.tasks = JSON.parse(await readFile(this.file, "utf8")).tasks ?? [];
-		} catch {
-			this.tasks = [];
-		}
-		try {
-			this.runs = (await readFile(this.runsFile, "utf8"))
-				.split("\n")
-				.filter(Boolean)
-				.map((l) => JSON.parse(l));
-		} catch {
-			this.runs = [];
-		}
+		// A damaged snapshot must not stop the assistant from starting. Reads
+		// and task changes report it until the file can be opened again.
+		await this.refresh().catch(() => {});
 		// Files written before modes were set.
 		await keepPrivate(this.file);
-		await keepPrivate(this.runsFile);
+		await this.#history(async () => {
+			try {
+				this.runs = retainRecentRuns([...await this.#readHistory(), ...this.#pendingRuns]);
+				await keepPrivate(this.runsFile);
+			} catch {
+				// A temporarily unavailable file does not discard the last readable history.
+			}
+		});
 	}
 
-	async save() {
-		const tmp = `${this.file}.tmp`;
-		await writeFile(tmp, JSON.stringify({ schema: "coursive/tasks@1", tasks: this.tasks }, null, 1), { mode: PRIVATE });
-		await chmod(tmp, PRIVATE);
-		await rename(tmp, this.file);
+	refresh() {
+		return this.#withTasks(() => {});
+	}
+
+	#withTasks(run) {
+		return this.#change(async () => {
+			await this.#refreshTasks();
+			return run();
+		});
+	}
+
+	async #refreshTasks() {
+		const bytes = await readStoredBytes(this.file);
+		const revision = taskRevision(bytes);
+		if (revision === this.#revision) return;
+		const document = parseStoredJSON(this.file, bytes, { tasks: [] });
+		if ((document.schema !== undefined && document.schema !== taskSchema) || !Array.isArray(document.tasks)) {
+			throw new Error("定时任务清单格式无效");
+		}
+		const removed = document.removed_proposal_tasks;
+		if (removed !== undefined && (!Array.isArray(removed) || removed.some((id) =>
+			typeof id !== "string" || !id.startsWith(proposalTaskPrefix)
+		))) {
+			throw new Error("定时任务清单中的删除记录无效");
+		}
+		const ids = new Map();
+		for (const task of document.tasks) {
+			if (typeof task?.id !== "string" || !task.id || ids.has(task.id)) {
+				throw new Error("定时任务清单含有无效或重复的任务标识");
+			}
+			if ((task.enabled !== undefined && typeof task.enabled !== "boolean") ||
+				(task.catch_up !== undefined && typeof task.catch_up !== "boolean") ||
+				(task.handled !== undefined && (!Number.isSafeInteger(task.handled) || task.handled < 0))) {
+				throw new Error("定时任务清单含有无效的调度状态");
+			}
+			validateTask(task, task);
+			ids.set(task.id, task);
+		}
+		for (const old of this.tasks) {
+			const current = ids.get(old.id);
+			if (!current || (old.enabled && current.enabled === false)) this.#cancel(old.id);
+		}
+		this.#revision = revision;
+		this.#document = document;
+		this.tasks = document.tasks;
+	}
+
+	async #readHistory() {
+		let text;
+		try {
+			text = await readFile(this.runsFile, "utf8");
+		} catch (error) {
+			if (error.code === "ENOENT") return [];
+			throw error;
+		}
+		const runs = [];
+		for (const line of text.split("\n")) {
+			if (!line.trim()) continue;
+			try {
+				const run = JSON.parse(line);
+				if (typeof run?.task_id === "string" && run.task_id) runs.push(run);
+			} catch {
+				// Earlier writers could leave a partial line. Keep the other records.
+			}
+		}
+		return runs;
+	}
+
+	async #publish(tasks, changes) {
+		const document = { ...this.#document, ...changes, schema: taskSchema, tasks };
+		const content = JSON.stringify(document, null, 1);
+		await this.commit(this.#revision, content);
+		this.#revision = taskRevision(content);
+		this.#document = document;
+		this.tasks = tasks;
 	}
 
 	get(id) {
@@ -198,34 +302,58 @@ export class TaskScheduler {
 		return this.tasks.map((t) => this.view(t));
 	}
 
-	async create(input) {
-		const t = validateTask(input);
-		// Times before creation never run.
-		t.handled = prevRun(t.schedule, this.now())?.getTime() ?? 0;
-		this.tasks.push(t);
-		await this.save();
-		return this.view(t);
+	create(input, { proposalId, recordedTaskId } = {}) {
+		return this.#withTasks(async () => {
+			const id = recordedTaskId ?? (proposalId ? proposalTaskId(proposalId) : undefined);
+			if (id) {
+				const existing = this.tasks.find((task) => task.id === id);
+				if (existing) return this.view(existing);
+				if (recordedTaskId || this.#document.removed_proposal_tasks?.includes(id)) {
+					throw Object.assign(new Error("这张操作卡创建的任务已被删除，可以忽略此卡"), { status: 410 });
+				}
+			}
+			const t = validateTask(input, { id });
+			// Times before creation never run.
+			t.handled = prevRun(t.schedule, this.now())?.getTime() ?? 0;
+			await this.#publish([...this.tasks, t]);
+			return this.view(t);
+		});
 	}
 
-	async update(id, input) {
-		const old = this.get(id);
-		const t = validateTask(input, old);
-		if (JSON.stringify(t.schedule) !== JSON.stringify(old.schedule)) t.handled = prevRun(t.schedule, this.now())?.getTime() ?? 0;
-		this.tasks[this.tasks.indexOf(old)] = t;
-		if (!t.enabled) this.cancel(id);
-		await this.save();
-		return this.view(t);
+	hasTaskForProposal(proposalId, recordedTaskId) {
+		const id = recordedTaskId ?? proposalTaskId(proposalId);
+		return this.#withTasks(() => this.tasks.some((task) => task.id === id));
 	}
 
-	async remove(id) {
-		this.get(id);
-		this.cancel(id);
-		this.tasks = this.tasks.filter((t) => t.id !== id);
-		await this.save();
+	update(id, input) {
+		return this.#withTasks(async () => {
+			const old = this.get(id);
+			const t = { ...old, ...validateTask(input, old) };
+			if (JSON.stringify(t.schedule) !== JSON.stringify(old.schedule)) {
+				t.handled = prevRun(t.schedule, this.now())?.getTime() ?? 0;
+			}
+			await this.#publish(this.tasks.map((task) => task.id === id ? t : task));
+			if (!t.enabled) this.#cancel(id);
+			return this.view(t);
+		});
+	}
+
+	remove(id, { missingOk = false } = {}) {
+		return this.#withTasks(async () => {
+			if (missingOk && !this.tasks.some((task) => task.id === id)) return;
+			this.get(id);
+			const tasks = this.tasks.filter((task) => task.id !== id);
+			const removed = this.#document.removed_proposal_tasks ?? [];
+			const changes = id.startsWith(proposalTaskPrefix) && !removed.includes(id)
+				? { removed_proposal_tasks: [...removed, id] }
+				: undefined;
+			await this.#publish(tasks, changes);
+			this.#cancel(id);
+		});
 	}
 
 	/** Drops a pending run and aborts a running one. */
-	cancel(id) {
+	#cancel(id) {
 		this.queue = this.queue.filter((q) => q.task_id !== id);
 		if (this.running?.task_id === id) {
 			this.running.cancelled = true;
@@ -234,11 +362,17 @@ export class TaskScheduler {
 	}
 
 	runNow(id) {
-		const t = this.get(id);
-		if (this.running?.task_id === id || this.queue.some((q) => q.task_id === id)) throw Object.assign(new Error("这个任务已在运行或排队"), { status: 409 });
-		this.queue.push({ task_id: t.id, scheduled: this.now().getTime(), manual: true });
-		this.pump();
-		return this.view(t);
+		return this.#withTasks(() => {
+			const t = this.get(id);
+			if (this.#hasActiveRun(id)) throw Object.assign(new Error("这个任务已在运行或排队"), { status: 409 });
+			this.queue.push({ task_id: t.id, scheduled: this.now().getTime(), manual: true });
+			this.#pump();
+			return this.view(t);
+		});
+	}
+
+	#hasActiveRun(id) {
+		return this.running?.task_id === id || this.queue.some((q) => q.task_id === id);
 	}
 
 	runsOf(id) {
@@ -259,41 +393,46 @@ export class TaskScheduler {
 	}
 
 	/** Checks for due tasks; called every 30 s. */
-	async tick() {
-		const now = this.now();
-		const skipped = [];
-		for (const t of this.tasks) {
-			if (this.running?.task_id === t.id || this.queue.some((q) => q.task_id === t.id)) continue;
-			const d = due(t, now);
-			if (!d) continue;
-			t.handled = d.scheduled;
-			this.unsaved = true;
-			if (d.action === "run") {
-				this.queue.push({ task_id: t.id, scheduled: d.scheduled });
-			} else {
-				skipped.push({ task_id: t.id, name: t.name, run_id: newRunId(), started: now.getTime(), finished: now.getTime(), status: "skipped", cost: 0, summary: `错过了 ${fmtStamp(d.scheduled)} 的运行（应用当时未运行）` });
+	tick() {
+		return this.#withTasks(async () => {
+			const now = this.now();
+			const queued = [];
+			const skipped = [];
+			const tasks = this.tasks.map((task) => {
+				if (this.#hasActiveRun(task.id)) return task;
+				const decision = due(task, now);
+				if (!decision) return task;
+				const { action, scheduled } = decision;
+				if (action === "run") {
+					queued.push({ task_id: task.id, scheduled });
+				} else {
+					skipped.push({
+						task_id: task.id, name: task.name, run_id: newRunId(),
+						started: now.getTime(), finished: now.getTime(), status: "skipped", cost: 0,
+						summary: `错过了 ${fmtStamp(scheduled)} 的运行（应用当时未运行）`,
+					});
+				}
+				return { ...task, handled: scheduled };
+			});
+			try {
+				// Publish handled times before admitting new work. A failed
+				// commit leaves these slots eligible on the next check.
+				if (queued.length || skipped.length) await this.#publish(tasks);
+				this.queue.push(...queued);
+				for (const rec of skipped) {
+					await this.record(rec).catch((e) => console.error(`skipped run not recorded: ${e?.message ?? e}`));
+				}
+			} finally {
+				this.#pump();
 			}
-		}
-		try {
-			// Handled times first: a slot must not be handled again after a
-			// restart. A failed save is retried on the next tick.
-			if (this.unsaved) {
-				await this.save();
-				this.unsaved = false;
-			}
-		} finally {
-			for (const rec of skipped) {
-				await this.record(rec).catch((e) => console.error(`skipped run not recorded: ${e?.message ?? e}`));
-			}
-			this.pump();
-		}
+		});
 	}
 
-	pump() {
+	#pump() {
 		if (this.running || !this.queue.length) return;
 		const q = this.queue.shift();
 		const task = this.tasks.find((t) => t.id === q.task_id);
-		if (!task) return this.pump();
+		if (!task) return this.#pump();
 		const run = { task_id: task.id, run_id: newRunId(), started: this.now().getTime(), ac: new AbortController() };
 		this.running = run;
 		this.notify({ phase: "started", task_id: task.id, name: task.name, run_id: run.run_id });
@@ -323,24 +462,40 @@ export class TaskScheduler {
 				console.error(`task run not recorded: ${e?.message ?? e}`);
 			} finally {
 				// A failed write must not leave the queue stuck behind this run.
-				this.running = null;
-				this.notify({ phase: "finished", ...rec });
-				this.pump();
+				await this.#change(async () => {
+					this.running = null;
+					this.notify({ phase: "finished", ...rec });
+					if (this.queue.length) {
+						try {
+							await this.#refreshTasks();
+						} catch {
+							// Leave admitted tasks queued until a readable snapshot returns.
+							return;
+						}
+					}
+					this.#pump();
+				});
 			}
 		})();
 	}
 
-	async record(rec) {
-		this.runs.push(rec);
-		const perTask = this.runs.filter((r) => r.task_id === rec.task_id);
-		if (perTask.length > RUNS_KEPT) {
-			const drop = new Set(perTask.slice(0, perTask.length - RUNS_KEPT));
-			this.runs = this.runs.filter((r) => !drop.has(r));
-			await writeFile(this.runsFile, this.runs.map((r) => JSON.stringify(r)).join("\n") + "\n", { mode: PRIVATE });
-		} else {
-			await appendFile(this.runsFile, `${JSON.stringify(rec)}\n`, { mode: PRIVATE });
-		}
-		await keepPrivate(this.runsFile);
+	record(rec) {
+		return this.#history(async () => {
+			this.#pendingRuns = retainRecentRuns([...this.#pendingRuns, rec]);
+			await replaceFile(this.runsFile, async () => {
+				let saved;
+				try {
+					// Sync may have added records since the last local write.
+					saved = await this.#readHistory();
+				} catch (error) {
+					this.runs = retainRecentRuns([...this.runs, rec]);
+					throw error;
+				}
+				this.runs = retainRecentRuns([...saved, ...this.#pendingRuns]);
+				return this.runs.map((run) => JSON.stringify(run)).join("\n") + "\n";
+			}, PRIVATE);
+			this.#pendingRuns = [];
+		});
 	}
 }
 
