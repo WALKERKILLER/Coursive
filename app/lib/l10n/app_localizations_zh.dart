@@ -716,12 +716,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get commonBack => '返回';
 
   @override
-  String get playerCollapsePanel => '收起侧栏';
-
-  @override
-  String get playerExpandPanel => '展开侧栏';
-
-  @override
   String get playerLocalSuffix => '（本地）';
 
   @override
@@ -787,15 +781,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get playerPreparing => '正在准备播放';
 
   @override
-  String get screenPlayer => '播放器';
-
-  @override
-  String get asrQueued => '已加入转写队列';
-
-  @override
-  String get asrStart => '开始转写';
-
-  @override
   String get outlineGenerate => '生成大纲';
 
   @override
@@ -814,9 +799,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get commonDelete => '删除';
 
   @override
-  String get durationUnderMinute => '不到 1 分钟';
-
-  @override
   String get commonLocal => '本地';
 
   @override
@@ -826,114 +808,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get commonOutline => '大纲';
 
   @override
-  String get panelMaterials => '资料';
-
-  @override
   String get commonAssistant => '助手';
 
   @override
-  String panelSlidesCount(Object length) {
-    return 'PPT 截图 $length';
-  }
-
-  @override
-  String panelCoursewareCount(Object length) {
-    return '课件 $length';
-  }
-
-  @override
-  String get slidesEmpty => '这节课没有 PPT 截图';
-
-  @override
-  String get slidesEmptyBody => '平台只在老师投屏时生成截图';
-
-  @override
-  String get slidesPageOnly => '仅换页';
-
-  @override
-  String get slidesFollow => '跟随播放';
-
-  @override
-  String get slidesDownload => '下载 PPT';
-
-  @override
-  String slidesIndex(Object idx) {
-    return '第 $idx 张';
-  }
-
-  @override
-  String slidesPosition(Object value, Object length, Object value2) {
-    return '$value / $length · 从 $value2 播放';
-  }
-
-  @override
-  String get transcriptEmpty => '还没有文字稿';
-
-  @override
-  String get transcriptEmptyBody => '转写会提取音频并生成带时间戳的文字，之后可以搜索、做字幕，也能让助手整理笔记。';
-
-  @override
-  String get asrQueuedShowLater => '已加入转写队列，完成后自动显示';
-
-  @override
-  String get transcriptFindHint => '在文字稿中查找';
-
-  @override
-  String transcriptMatches(Object length) {
-    return '$length 处';
-  }
-
-  @override
-  String get transcriptFollowOn => '跟随播放：开';
-
-  @override
-  String get transcriptFollowOff => '跟随播放：关';
-
-  @override
-  String get transcriptCopied => '已复制全文';
-
-  @override
-  String get transcriptCopyAll => '复制全文';
-
-  @override
-  String get promptNotes =>
-      '请为这节课整理一份完整的学习笔记并保存：以字幕为主，找出重点和不确定的地方，对照当时的 PPT 和已上传的课件核实，公式用 LaTeX，要点附时间戳。';
-
-  @override
-  String get panelAskNotes => '让助手整理笔记';
-
-  @override
-  String get panelQuizMore => '出题练习…';
-
-  @override
-  String get promptSummarizeRecent => '用几句话概括我刚才看的这一段（当前播放位置前 5 分钟）讲了什么。';
-
-  @override
-  String get panelSummarizeRecent => '概括刚才这段';
-
-  @override
-  String get commonBookmarks => '书签';
-
-  @override
-  String get panelCurrentPosition => '当前位置';
-
-  @override
-  String get bookmarksHint => '按 B 键或点播放器上的书签按钮标记重点';
-
-  @override
   String get commonNew => '新建';
-
-  @override
-  String get notesHint => '笔记以 Markdown 文件保存在课程库中，助手也能读取';
 
   @override
   String get commonPractice => '练习';
 
   @override
   String get panelQuiz => '出题';
-
-  @override
-  String get panelQuizHint => '让助手根据这节课出一组选择题，每题附解析和出处';
 
   @override
   String get downloadsClearTitle => '清除已完成的任务';
@@ -2163,9 +2047,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get gptLoginFailed => '登录未完成，请检查网络后重试';
-
-  @override
-  String get modelPrefsSaveFailed => '模型选择未能保存，请重新选择模型后发送';
 
   @override
   String get modelsImportPi => '导入 Pi CLI 配置';
@@ -5349,69 +5230,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get reviewStart => 'AI 审校';
 
   @override
-  String get reviewCancel => '取消审校';
-
-  @override
-  String get reviewShow => '显示 AI 旁注';
-
-  @override
-  String get reviewHint => '保留原文，自动检查整节课的疑似识别错误。';
-
-  @override
-  String get reviewConsent =>
-      '将这节课的完整文字稿、课程信息，以及可用的该节课堂 OCR / 课件文字发送给已配置的模型服务。按段检查可能产生模型费用。结果以「AI 推测」旁注显示，原文、字幕和时间戳保持不变；模型推测需要你核对。未完成的同版本审校会从已保存进度继续；重新审校已完成稿会替换已有旁注。';
-
-  @override
-  String get reviewStale => '文字稿已变化，这份旁注已过期。请重新审校。';
-
-  @override
-  String reviewProgress(Object done, Object total) {
-    return '正在审校：$done / $total 段';
-  }
-
-  @override
-  String reviewCompleted(int count) {
-    return '整节课已审校 · $count 条推测，供核对';
-  }
-
-  @override
-  String get reviewCancelled => '已取消，保留已检查部分的旁注。';
-
-  @override
-  String get reviewFailed => '审校未完成，请检查模型服务后重试；已保存部分结果。';
-
-  @override
-  String get reviewInterrupted => '审校进程已停止，可以重新审校。';
-
-  @override
-  String reviewLoadFailed(String error) {
-    return '无法读取或更新审校结果：$error';
-  }
-
-  @override
-  String reviewGuess(String guess) {
-    return '（AI 推测：$guess）';
-  }
-
-  @override
-  String reviewDetails(String original, String reason, String evidence) {
-    return '原文：$original\n\n推测理由：$reason\n\n依据：$evidence\n\n这是模型推测，请结合录音核对。';
-  }
-
-  @override
-  String get reviewDismiss => '忽略这条建议';
-
-  @override
-  String reviewFiltered(int count) {
-    return '已过滤 $count 条无法匹配原文或依据的候选建议。';
-  }
-
-  @override
-  String reviewModel(String model) {
-    return '审校模型：$model';
-  }
-
-  @override
   String get studyPaperWhite => '白色';
 
   @override
@@ -5440,9 +5258,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get studyCourseMaterials => '课程资料';
-
-  @override
-  String get studyAiChat => 'AI 对话';
 
   @override
   String get studyBrushSettings => '画笔与橡皮设置';
@@ -5488,9 +5303,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get studyInkLimit => '本画布笔迹已接近上限，请另建课次画布';
-
-  @override
-  String get studyMaterials => '学习材料';
 
   @override
   String get studyPickerBusy => '请先在已打开的文件选择器中完成选择';
@@ -5811,28 +5623,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get folderSyncSettingsGroup => '课程同步';
 
   @override
-  String get studyOpenCanvas => '打开画布';
-
-  @override
   String studyThreadTitle(Object n) {
     return '对话 $n';
-  }
-
-  @override
-  String get studyThreadActive => '正在对话';
-
-  @override
-  String get studyThreadActiveHint => '这段对话在画布下方的输入框上继续。';
-
-  @override
-  String studyThreadTurns(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count 轮问答',
-      zero: '还没有提问',
-    );
-    return '$_temp0';
   }
 
   @override
@@ -5855,27 +5647,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get studyThreadEmpty => '还没有提问';
-
-  @override
-  String get studyThreadOpen => '继续';
-
-  @override
-  String get studyThreadNew => '新对话';
-
-  @override
-  String get studyStageTitle => '从画布上的资料问起';
-
-  @override
-  String get studyStageBody => '选中卡片、圈出一段笔迹，或把卡片拖进输入框，回答会以这些资料为依据。';
-
-  @override
-  String get studyIdeaSummary => '概括这一页的要点';
-
-  @override
-  String get studyIdeaExplain => '把选中的部分讲得更易懂';
-
-  @override
-  String get studyIdeaQuiz => '出三道题考考我';
 
   @override
   String get studyComposerHint => '就画布上的资料提问';
@@ -6065,9 +5836,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String studyShelfChapterLines(int count) {
     return '$count 句字幕';
   }
-
-  @override
-  String get studyShelfThreadHint => '放到画布上，在下方输入框提问';
 
   @override
   String studyShelfLoadFailed(Object error) {
@@ -6497,9 +6265,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get studySelectionWidth => '选区粗细';
-
-  @override
-  String get studyOpenAIConversation => '打开 AI 对话';
 
   @override
   String get studyVideoUnavailable => '视频暂不可用';
@@ -6992,7 +6757,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get studyRestoreUpright => '恢复正向';
 
   @override
-  String get studyAngleSnapping => '角度吸附';
+  String get modelPrefsSaveFailed => '模型选择未能保存，请重新选择模型后发送';
 
   @override
   String get cardMemory => '卡片记忆';
@@ -7055,9 +6820,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get canvasSourcePacks => '课程资料';
-
-  @override
-  String get canvasArchiveTerms => '归档学期';
 
   @override
   String get canvasDesk => '最近画布';

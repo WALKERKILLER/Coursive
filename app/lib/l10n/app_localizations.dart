@@ -1300,18 +1300,6 @@ abstract class AppLocalizations {
   /// **'返回'**
   String get commonBack;
 
-  /// No description provided for @playerCollapsePanel.
-  ///
-  /// In zh, this message translates to:
-  /// **'收起侧栏'**
-  String get playerCollapsePanel;
-
-  /// No description provided for @playerExpandPanel.
-  ///
-  /// In zh, this message translates to:
-  /// **'展开侧栏'**
-  String get playerExpandPanel;
-
   /// No description provided for @playerLocalSuffix.
   ///
   /// In zh, this message translates to:
@@ -1426,24 +1414,6 @@ abstract class AppLocalizations {
   /// **'正在准备播放'**
   String get playerPreparing;
 
-  /// No description provided for @screenPlayer.
-  ///
-  /// In zh, this message translates to:
-  /// **'播放器'**
-  String get screenPlayer;
-
-  /// No description provided for @asrQueued.
-  ///
-  /// In zh, this message translates to:
-  /// **'已加入转写队列'**
-  String get asrQueued;
-
-  /// No description provided for @asrStart.
-  ///
-  /// In zh, this message translates to:
-  /// **'开始转写'**
-  String get asrStart;
-
   /// No description provided for @outlineGenerate.
   ///
   /// In zh, this message translates to:
@@ -1480,12 +1450,6 @@ abstract class AppLocalizations {
   /// **'删除'**
   String get commonDelete;
 
-  /// No description provided for @durationUnderMinute.
-  ///
-  /// In zh, this message translates to:
-  /// **'不到 1 分钟'**
-  String get durationUnderMinute;
-
   /// No description provided for @commonLocal.
   ///
   /// In zh, this message translates to:
@@ -1504,185 +1468,17 @@ abstract class AppLocalizations {
   /// **'大纲'**
   String get commonOutline;
 
-  /// No description provided for @panelMaterials.
-  ///
-  /// In zh, this message translates to:
-  /// **'资料'**
-  String get panelMaterials;
-
   /// No description provided for @commonAssistant.
   ///
   /// In zh, this message translates to:
   /// **'助手'**
   String get commonAssistant;
 
-  /// No description provided for @panelSlidesCount.
-  ///
-  /// In zh, this message translates to:
-  /// **'PPT 截图 {length}'**
-  String panelSlidesCount(Object length);
-
-  /// No description provided for @panelCoursewareCount.
-  ///
-  /// In zh, this message translates to:
-  /// **'课件 {length}'**
-  String panelCoursewareCount(Object length);
-
-  /// No description provided for @slidesEmpty.
-  ///
-  /// In zh, this message translates to:
-  /// **'这节课没有 PPT 截图'**
-  String get slidesEmpty;
-
-  /// No description provided for @slidesEmptyBody.
-  ///
-  /// In zh, this message translates to:
-  /// **'平台只在老师投屏时生成截图'**
-  String get slidesEmptyBody;
-
-  /// No description provided for @slidesPageOnly.
-  ///
-  /// In zh, this message translates to:
-  /// **'仅换页'**
-  String get slidesPageOnly;
-
-  /// No description provided for @slidesFollow.
-  ///
-  /// In zh, this message translates to:
-  /// **'跟随播放'**
-  String get slidesFollow;
-
-  /// No description provided for @slidesDownload.
-  ///
-  /// In zh, this message translates to:
-  /// **'下载 PPT'**
-  String get slidesDownload;
-
-  /// No description provided for @slidesIndex.
-  ///
-  /// In zh, this message translates to:
-  /// **'第 {idx} 张'**
-  String slidesIndex(Object idx);
-
-  /// No description provided for @slidesPosition.
-  ///
-  /// In zh, this message translates to:
-  /// **'{value} / {length} · 从 {value2} 播放'**
-  String slidesPosition(Object value, Object length, Object value2);
-
-  /// No description provided for @transcriptEmpty.
-  ///
-  /// In zh, this message translates to:
-  /// **'还没有文字稿'**
-  String get transcriptEmpty;
-
-  /// No description provided for @transcriptEmptyBody.
-  ///
-  /// In zh, this message translates to:
-  /// **'转写会提取音频并生成带时间戳的文字，之后可以搜索、做字幕，也能让助手整理笔记。'**
-  String get transcriptEmptyBody;
-
-  /// No description provided for @asrQueuedShowLater.
-  ///
-  /// In zh, this message translates to:
-  /// **'已加入转写队列，完成后自动显示'**
-  String get asrQueuedShowLater;
-
-  /// No description provided for @transcriptFindHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'在文字稿中查找'**
-  String get transcriptFindHint;
-
-  /// No description provided for @transcriptMatches.
-  ///
-  /// In zh, this message translates to:
-  /// **'{length} 处'**
-  String transcriptMatches(Object length);
-
-  /// No description provided for @transcriptFollowOn.
-  ///
-  /// In zh, this message translates to:
-  /// **'跟随播放：开'**
-  String get transcriptFollowOn;
-
-  /// No description provided for @transcriptFollowOff.
-  ///
-  /// In zh, this message translates to:
-  /// **'跟随播放：关'**
-  String get transcriptFollowOff;
-
-  /// No description provided for @transcriptCopied.
-  ///
-  /// In zh, this message translates to:
-  /// **'已复制全文'**
-  String get transcriptCopied;
-
-  /// No description provided for @transcriptCopyAll.
-  ///
-  /// In zh, this message translates to:
-  /// **'复制全文'**
-  String get transcriptCopyAll;
-
-  /// No description provided for @promptNotes.
-  ///
-  /// In zh, this message translates to:
-  /// **'请为这节课整理一份完整的学习笔记并保存：以字幕为主，找出重点和不确定的地方，对照当时的 PPT 和已上传的课件核实，公式用 LaTeX，要点附时间戳。'**
-  String get promptNotes;
-
-  /// No description provided for @panelAskNotes.
-  ///
-  /// In zh, this message translates to:
-  /// **'让助手整理笔记'**
-  String get panelAskNotes;
-
-  /// No description provided for @panelQuizMore.
-  ///
-  /// In zh, this message translates to:
-  /// **'出题练习…'**
-  String get panelQuizMore;
-
-  /// No description provided for @promptSummarizeRecent.
-  ///
-  /// In zh, this message translates to:
-  /// **'用几句话概括我刚才看的这一段（当前播放位置前 5 分钟）讲了什么。'**
-  String get promptSummarizeRecent;
-
-  /// No description provided for @panelSummarizeRecent.
-  ///
-  /// In zh, this message translates to:
-  /// **'概括刚才这段'**
-  String get panelSummarizeRecent;
-
-  /// No description provided for @commonBookmarks.
-  ///
-  /// In zh, this message translates to:
-  /// **'书签'**
-  String get commonBookmarks;
-
-  /// No description provided for @panelCurrentPosition.
-  ///
-  /// In zh, this message translates to:
-  /// **'当前位置'**
-  String get panelCurrentPosition;
-
-  /// No description provided for @bookmarksHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'按 B 键或点播放器上的书签按钮标记重点'**
-  String get bookmarksHint;
-
   /// No description provided for @commonNew.
   ///
   /// In zh, this message translates to:
   /// **'新建'**
   String get commonNew;
-
-  /// No description provided for @notesHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'笔记以 Markdown 文件保存在课程库中，助手也能读取'**
-  String get notesHint;
 
   /// No description provided for @commonPractice.
   ///
@@ -1695,12 +1491,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'出题'**
   String get panelQuiz;
-
-  /// No description provided for @panelQuizHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'让助手根据这节课出一组选择题，每题附解析和出处'**
-  String get panelQuizHint;
 
   /// No description provided for @downloadsClearTitle.
   ///
@@ -3897,12 +3687,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'登录未完成，请检查网络后重试'**
   String get gptLoginFailed;
-
-  /// No description provided for @modelPrefsSaveFailed.
-  ///
-  /// In zh, this message translates to:
-  /// **'模型选择未能保存，请重新选择模型后发送'**
-  String get modelPrefsSaveFailed;
 
   /// No description provided for @modelsImportPi.
   ///
@@ -9350,102 +9134,6 @@ abstract class AppLocalizations {
   /// **'AI 审校'**
   String get reviewStart;
 
-  /// No description provided for @reviewCancel.
-  ///
-  /// In zh, this message translates to:
-  /// **'取消审校'**
-  String get reviewCancel;
-
-  /// No description provided for @reviewShow.
-  ///
-  /// In zh, this message translates to:
-  /// **'显示 AI 旁注'**
-  String get reviewShow;
-
-  /// No description provided for @reviewHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'保留原文，自动检查整节课的疑似识别错误。'**
-  String get reviewHint;
-
-  /// No description provided for @reviewConsent.
-  ///
-  /// In zh, this message translates to:
-  /// **'将这节课的完整文字稿、课程信息，以及可用的该节课堂 OCR / 课件文字发送给已配置的模型服务。按段检查可能产生模型费用。结果以「AI 推测」旁注显示，原文、字幕和时间戳保持不变；模型推测需要你核对。未完成的同版本审校会从已保存进度继续；重新审校已完成稿会替换已有旁注。'**
-  String get reviewConsent;
-
-  /// No description provided for @reviewStale.
-  ///
-  /// In zh, this message translates to:
-  /// **'文字稿已变化，这份旁注已过期。请重新审校。'**
-  String get reviewStale;
-
-  /// No description provided for @reviewProgress.
-  ///
-  /// In zh, this message translates to:
-  /// **'正在审校：{done} / {total} 段'**
-  String reviewProgress(Object done, Object total);
-
-  /// No description provided for @reviewCompleted.
-  ///
-  /// In zh, this message translates to:
-  /// **'整节课已审校 · {count} 条推测，供核对'**
-  String reviewCompleted(int count);
-
-  /// No description provided for @reviewCancelled.
-  ///
-  /// In zh, this message translates to:
-  /// **'已取消，保留已检查部分的旁注。'**
-  String get reviewCancelled;
-
-  /// No description provided for @reviewFailed.
-  ///
-  /// In zh, this message translates to:
-  /// **'审校未完成，请检查模型服务后重试；已保存部分结果。'**
-  String get reviewFailed;
-
-  /// No description provided for @reviewInterrupted.
-  ///
-  /// In zh, this message translates to:
-  /// **'审校进程已停止，可以重新审校。'**
-  String get reviewInterrupted;
-
-  /// No description provided for @reviewLoadFailed.
-  ///
-  /// In zh, this message translates to:
-  /// **'无法读取或更新审校结果：{error}'**
-  String reviewLoadFailed(String error);
-
-  /// No description provided for @reviewGuess.
-  ///
-  /// In zh, this message translates to:
-  /// **'（AI 推测：{guess}）'**
-  String reviewGuess(String guess);
-
-  /// No description provided for @reviewDetails.
-  ///
-  /// In zh, this message translates to:
-  /// **'原文：{original}\n\n推测理由：{reason}\n\n依据：{evidence}\n\n这是模型推测，请结合录音核对。'**
-  String reviewDetails(String original, String reason, String evidence);
-
-  /// No description provided for @reviewDismiss.
-  ///
-  /// In zh, this message translates to:
-  /// **'忽略这条建议'**
-  String get reviewDismiss;
-
-  /// No description provided for @reviewFiltered.
-  ///
-  /// In zh, this message translates to:
-  /// **'已过滤 {count} 条无法匹配原文或依据的候选建议。'**
-  String reviewFiltered(int count);
-
-  /// No description provided for @reviewModel.
-  ///
-  /// In zh, this message translates to:
-  /// **'审校模型：{model}'**
-  String reviewModel(String model);
-
   /// No description provided for @studyPaperWhite.
   ///
   /// In zh, this message translates to:
@@ -9505,12 +9193,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'课程资料'**
   String get studyCourseMaterials;
-
-  /// No description provided for @studyAiChat.
-  ///
-  /// In zh, this message translates to:
-  /// **'AI 对话'**
-  String get studyAiChat;
 
   /// No description provided for @studyBrushSettings.
   ///
@@ -9601,12 +9283,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'本画布笔迹已接近上限，请另建课次画布'**
   String get studyInkLimit;
-
-  /// No description provided for @studyMaterials.
-  ///
-  /// In zh, this message translates to:
-  /// **'学习材料'**
-  String get studyMaterials;
 
   /// No description provided for @studyPickerBusy.
   ///
@@ -10201,35 +9877,11 @@ abstract class AppLocalizations {
   /// **'课程同步'**
   String get folderSyncSettingsGroup;
 
-  /// No description provided for @studyOpenCanvas.
-  ///
-  /// In zh, this message translates to:
-  /// **'打开画布'**
-  String get studyOpenCanvas;
-
   /// No description provided for @studyThreadTitle.
   ///
   /// In zh, this message translates to:
   /// **'对话 {n}'**
   String studyThreadTitle(Object n);
-
-  /// No description provided for @studyThreadActive.
-  ///
-  /// In zh, this message translates to:
-  /// **'正在对话'**
-  String get studyThreadActive;
-
-  /// No description provided for @studyThreadActiveHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'这段对话在画布下方的输入框上继续。'**
-  String get studyThreadActiveHint;
-
-  /// No description provided for @studyThreadTurns.
-  ///
-  /// In zh, this message translates to:
-  /// **'{count, plural, =0{还没有提问} other{{count} 轮问答}}'**
-  String studyThreadTurns(int count);
 
   /// No description provided for @studyArchiveContinue.
   ///
@@ -10272,48 +9924,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'还没有提问'**
   String get studyThreadEmpty;
-
-  /// No description provided for @studyThreadOpen.
-  ///
-  /// In zh, this message translates to:
-  /// **'继续'**
-  String get studyThreadOpen;
-
-  /// No description provided for @studyThreadNew.
-  ///
-  /// In zh, this message translates to:
-  /// **'新对话'**
-  String get studyThreadNew;
-
-  /// No description provided for @studyStageTitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'从画布上的资料问起'**
-  String get studyStageTitle;
-
-  /// No description provided for @studyStageBody.
-  ///
-  /// In zh, this message translates to:
-  /// **'选中卡片、圈出一段笔迹，或把卡片拖进输入框，回答会以这些资料为依据。'**
-  String get studyStageBody;
-
-  /// No description provided for @studyIdeaSummary.
-  ///
-  /// In zh, this message translates to:
-  /// **'概括这一页的要点'**
-  String get studyIdeaSummary;
-
-  /// No description provided for @studyIdeaExplain.
-  ///
-  /// In zh, this message translates to:
-  /// **'把选中的部分讲得更易懂'**
-  String get studyIdeaExplain;
-
-  /// No description provided for @studyIdeaQuiz.
-  ///
-  /// In zh, this message translates to:
-  /// **'出三道题考考我'**
-  String get studyIdeaQuiz;
 
   /// No description provided for @studyComposerHint.
   ///
@@ -10656,12 +10266,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'{count} 句字幕'**
   String studyShelfChapterLines(int count);
-
-  /// No description provided for @studyShelfThreadHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'放到画布上，在下方输入框提问'**
-  String get studyShelfThreadHint;
 
   /// No description provided for @studyShelfLoadFailed.
   ///
@@ -11364,12 +10968,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'选区粗细'**
   String get studySelectionWidth;
-
-  /// No description provided for @studyOpenAIConversation.
-  ///
-  /// In zh, this message translates to:
-  /// **'打开 AI 对话'**
-  String get studyOpenAIConversation;
 
   /// No description provided for @studyVideoUnavailable.
   ///
@@ -12277,11 +11875,11 @@ abstract class AppLocalizations {
   /// **'恢复正向'**
   String get studyRestoreUpright;
 
-  /// No description provided for @studyAngleSnapping.
+  /// No description provided for @modelPrefsSaveFailed.
   ///
   /// In zh, this message translates to:
-  /// **'角度吸附'**
-  String get studyAngleSnapping;
+  /// **'模型选择未能保存，请重新选择模型后发送'**
+  String get modelPrefsSaveFailed;
 
   /// No description provided for @cardMemory.
   ///
@@ -12402,12 +12000,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'课程资料'**
   String get canvasSourcePacks;
-
-  /// No description provided for @canvasArchiveTerms.
-  ///
-  /// In zh, this message translates to:
-  /// **'归档学期'**
-  String get canvasArchiveTerms;
 
   /// No description provided for @canvasDesk.
   ///

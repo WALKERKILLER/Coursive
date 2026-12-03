@@ -465,8 +465,6 @@
     }
   },
   "commonBack": "返回",
-  "playerCollapsePanel": "收起侧栏",
-  "playerExpandPanel": "展开侧栏",
   "playerLocalSuffix": "（本地）",
   "playerPip": "画中画",
   "playerSeekBack": "后退 {seekStepSec} 秒 (←)",
@@ -506,79 +504,19 @@
   "playerReload": "重新加载",
   "playerNoLectureAtTime": "这个时间点没有对应的课次",
   "playerPreparing": "正在准备播放",
-  "screenPlayer": "播放器",
-  "asrQueued": "已加入转写队列",
-  "asrStart": "开始转写",
   "outlineGenerate": "生成大纲",
   "outlineDetailed": "详细",
   "commonRegenerate": "重新生成",
   "commonCopy": "复制",
   "commonUndo": "撤销",
   "commonDelete": "删除",
-  "durationUnderMinute": "不到 1 分钟",
   "commonLocal": "本地",
   "playerNoVideo": "这节课没有可播放的视频",
   "commonOutline": "大纲",
-  "panelMaterials": "资料",
   "commonAssistant": "助手",
-  "panelSlidesCount": "PPT 截图 {length}",
-  "@panelSlidesCount": {
-    "placeholders": {
-      "length": {}
-    }
-  },
-  "panelCoursewareCount": "课件 {length}",
-  "@panelCoursewareCount": {
-    "placeholders": {
-      "length": {}
-    }
-  },
-  "slidesEmpty": "这节课没有 PPT 截图",
-  "slidesEmptyBody": "平台只在老师投屏时生成截图",
-  "slidesPageOnly": "仅换页",
-  "slidesFollow": "跟随播放",
-  "slidesDownload": "下载 PPT",
-  "slidesIndex": "第 {idx} 张",
-  "@slidesIndex": {
-    "placeholders": {
-      "idx": {}
-    }
-  },
-  "slidesPosition": "{value} / {length} · 从 {value2} 播放",
-  "@slidesPosition": {
-    "placeholders": {
-      "value": {},
-      "length": {},
-      "value2": {}
-    }
-  },
-  "transcriptEmpty": "还没有文字稿",
-  "transcriptEmptyBody": "转写会提取音频并生成带时间戳的文字，之后可以搜索、做字幕，也能让助手整理笔记。",
-  "asrQueuedShowLater": "已加入转写队列，完成后自动显示",
-  "transcriptFindHint": "在文字稿中查找",
-  "transcriptMatches": "{length} 处",
-  "@transcriptMatches": {
-    "placeholders": {
-      "length": {}
-    }
-  },
-  "transcriptFollowOn": "跟随播放：开",
-  "transcriptFollowOff": "跟随播放：关",
-  "transcriptCopied": "已复制全文",
-  "transcriptCopyAll": "复制全文",
-  "promptNotes": "请为这节课整理一份完整的学习笔记并保存：以字幕为主，找出重点和不确定的地方，对照当时的 PPT 和已上传的课件核实，公式用 LaTeX，要点附时间戳。",
-  "panelAskNotes": "让助手整理笔记",
-  "panelQuizMore": "出题练习…",
-  "promptSummarizeRecent": "用几句话概括我刚才看的这一段（当前播放位置前 5 分钟）讲了什么。",
-  "panelSummarizeRecent": "概括刚才这段",
-  "commonBookmarks": "书签",
-  "panelCurrentPosition": "当前位置",
-  "bookmarksHint": "按 B 键或点播放器上的书签按钮标记重点",
   "commonNew": "新建",
-  "notesHint": "笔记以 Markdown 文件保存在课程库中，助手也能读取",
   "commonPractice": "练习",
   "panelQuiz": "出题",
-  "panelQuizHint": "让助手根据这节课出一组选择题，每题附解析和出处",
   "downloadsClearTitle": "清除已完成的任务",
   "downloadsClearBody": "任务记录会被清除。已下载的文件默认保留在课程库中。",
   "downloadsClearAlsoFiles": "同时删除已下载的文件",
@@ -1275,7 +1213,6 @@
   "gptLoginRestarted": "助手已重启，请重新发起登录。",
   "gptLoginPortBusy": "本机登录端口 1455 正被占用，请结束其他登录后重试。",
   "gptLoginFailed": "登录未完成，请检查网络后重试",
-  "modelPrefsSaveFailed": "模型设置保存失败，请重新选择后再发送。",
   "modelsImportPi": "导入 Pi CLI 配置",
   "modelsCatalogUpdated": "已更新 models.dev 目录",
   "modelsUpdateCatalog": "更新 models.dev 目录",
@@ -3261,80 +3198,6 @@
     }
   },
   "reviewStart": "AI 审校",
-  "reviewCancel": "取消审校",
-  "reviewShow": "显示 AI 旁注",
-  "reviewHint": "保留原文，自动检查整节课的疑似识别错误。",
-  "reviewConsent": "将这节课的完整文字稿、课程信息，以及可用的该节课堂 OCR / 课件文字发送给已配置的模型服务。按段检查可能产生模型费用。结果以「AI 推测」旁注显示，原文、字幕和时间戳保持不变；模型推测需要你核对。未完成的同版本审校会从已保存进度继续；重新审校已完成稿会替换已有旁注。",
-  "reviewStale": "文字稿已变化，这份旁注已过期。请重新审校。",
-  "reviewProgress": "正在审校：{done} / {total} 段",
-  "@reviewProgress": {
-    "placeholders": {
-      "done": {
-        "type": "Object"
-      },
-      "total": {
-        "type": "Object"
-      }
-    }
-  },
-  "reviewCompleted": "整节课已审校 · {count} 条推测，供核对",
-  "@reviewCompleted": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "reviewCancelled": "已取消，保留已检查部分的旁注。",
-  "reviewFailed": "审校未完成，请检查模型服务后重试；已保存部分结果。",
-  "reviewInterrupted": "审校进程已停止，可以重新审校。",
-  "reviewLoadFailed": "无法读取或更新审校结果：{error}",
-  "@reviewLoadFailed": {
-    "placeholders": {
-      "error": {
-        "type": "String"
-      }
-    }
-  },
-  "reviewGuess": "（AI 推测：{guess}）",
-  "@reviewGuess": {
-    "placeholders": {
-      "guess": {
-        "type": "String"
-      }
-    }
-  },
-  "reviewDetails": "原文：{original}\n\n推测理由：{reason}\n\n依据：{evidence}\n\n这是模型推测，请结合录音核对。",
-  "@reviewDetails": {
-    "placeholders": {
-      "original": {
-        "type": "String"
-      },
-      "reason": {
-        "type": "String"
-      },
-      "evidence": {
-        "type": "String"
-      }
-    }
-  },
-  "reviewDismiss": "忽略这条建议",
-  "reviewFiltered": "已过滤 {count} 条无法匹配原文或依据的候选建议。",
-  "@reviewFiltered": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "reviewModel": "审校模型：{model}",
-  "@reviewModel": {
-    "placeholders": {
-      "model": {
-        "type": "String"
-      }
-    }
-  },
   "studyPaperWhite": "白色",
   "studyPaperCream": "米色",
   "studyPaperGreen": "浅绿",
@@ -3345,7 +3208,6 @@
   "studyPaperBackground": "纸张背景",
   "studyCanvasMenu": "画布菜单",
   "studyCourseMaterials": "课程资料",
-  "studyAiChat": "AI 对话",
   "studyBrushSettings": "画笔与橡皮设置",
   "studyManageLinks": "管理知识关联",
   "studyExportCanvasCopy": "导出画布副本",
@@ -3361,7 +3223,6 @@
   "studySaveFailed": "保存失败 · 点击重试",
   "studyLayerUnavailable": "当前图层已隐藏或锁定",
   "studyInkLimit": "本画布笔迹已接近上限，请另建课次画布",
-  "studyMaterials": "学习材料",
   "studyPickerBusy": "请先在已打开的文件选择器中完成选择",
   "studyPickLayer": "请先选择可编辑的图层",
   "studyImporting": "正在导入并处理素材…",
@@ -3514,21 +3375,10 @@
   "folderSyncSubtitle": "选择课程，把学习成果同步到 NAS",
   "folderSyncUsingCourseSync": "当前按课程同步；整库 WebDAV 同步尚未启用",
   "folderSyncSettingsGroup": "课程同步",
-  "studyOpenCanvas": "打开画布",
   "studyThreadTitle": "对话 {n}",
   "@studyThreadTitle": {
     "placeholders": {
       "n": {}
-    }
-  },
-  "studyThreadActive": "正在对话",
-  "studyThreadActiveHint": "这段对话在画布下方的输入框上继续。",
-  "studyThreadTurns": "{count, plural, =0{还没有提问} other{{count} 轮问答}}",
-  "@studyThreadTurns": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
     }
   },
   "studyArchiveContinue": "在旁问中继续",
@@ -3538,13 +3388,6 @@
   "studyAnswerShowPinned": "已在画布 · 查看",
   "studyArchiveDraft": "未发送的草稿",
   "studyThreadEmpty": "还没有提问",
-  "studyThreadOpen": "继续",
-  "studyThreadNew": "新对话",
-  "studyStageTitle": "从画布上的资料问起",
-  "studyStageBody": "选中卡片、圈出一段笔迹，或把卡片拖进输入框，回答会以这些资料为依据。",
-  "studyIdeaSummary": "概括这一页的要点",
-  "studyIdeaExplain": "把选中的部分讲得更易懂",
-  "studyIdeaQuiz": "出三道题考考我",
   "studyComposerHint": "就画布上的资料提问",
   "studyComposerDrop": "松开，加入这段对话",
   "studyPickSources": "选择参考资料",
@@ -3652,7 +3495,6 @@
       }
     }
   },
-  "studyShelfThreadHint": "放到画布上，在下方输入框提问",
   "studyShelfLoadFailed": "无法加载：{error}",
   "@studyShelfLoadFailed": {
     "placeholders": {
@@ -3949,7 +3791,6 @@
   "studyDuplicateCard": "创建副本",
   "studySelectionColor": "选区改色",
   "studySelectionWidth": "选区粗细",
-  "studyOpenAIConversation": "打开 AI 对话",
   "studyVideoUnavailable": "视频暂不可用",
   "studyLockPosition": "锁定位置",
   "studyUnlockPosition": "解锁位置",
@@ -4196,7 +4037,6 @@
   "pdfCardScroll": "上下滚动",
   "modelsSwitchFailed": "模型切换未保存，请检查连接后重试",
   "studyRestoreUpright": "恢复正向",
-  "studyAngleSnapping": "角度吸附",
   "modelPrefsSaveFailed": "模型选择未能保存，请重新选择模型后发送",
   "cardMemory":"卡片记忆",
   "canvasOriginalMaterial":"原始资料",
@@ -4219,7 +4059,6 @@
   "canvasUntitled": "未命名画布",
   "canvasMaterials": "资料",
   "canvasSourcePacks": "课程资料",
-  "canvasArchiveTerms": "归档学期",
   "canvasDesk": "最近画布",
   "canvasRecoveredDraft": "已恢复本机草稿，请选择保留版本",
   "canvasKeepLocalDraft": "保留本机",
