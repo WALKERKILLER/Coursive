@@ -118,3 +118,42 @@ class StudyPenPreset {
     ),
   ];
 }
+
+enum StudyTool { pan, select, pen, highlighter, eraser, region }
+
+class StudyPenPalette {
+  StudyTool tool = StudyTool.select;
+  final normalWidths = <double>[1, 3, 6];
+  final highlightWidths = <double>[12, 22, 32];
+  List<double> get widthSlots =>
+      current.brush.family == 'highlighter' ? highlightWidths : normalWidths;
+  double eraserSize = 18;
+  int presetIndex = 0;
+  List<StudyPenPreset> presets;
+  String eraserMode = 'partial';
+  double pressureThreshold = .8;
+  bool pressureEraser = true;
+  bool predictionEnabled = true;
+  bool penButtons = true;
+  StudyTool get brushTool => current.brush.family == 'highlighter'
+      ? StudyTool.highlighter
+      : StudyTool.pen;
+  bool get isInk => tool == StudyTool.pen || tool == StudyTool.highlighter;
+  bool get usesDrawingSurface =>
+      isInk || tool == StudyTool.eraser || tool == StudyTool.region;
+
+  StudyPenPalette(Map<String, String> names)
+    : presets = StudyPenPreset.defaults(names);
+
+  StudyPenPreset get current => presets[presetIndex];
+
+  void selectPreset(int index, {bool startDrawing = true}) {
+    presetIndex = index;
+    if (startDrawing || isInk) tool = brushTool;
+  }
+
+  void removeCurrent() {
+    presets.removeAt(presetIndex);
+    selectPreset(0, startDrawing: false);
+  }
+}

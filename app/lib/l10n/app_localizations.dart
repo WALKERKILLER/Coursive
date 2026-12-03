@@ -9224,6 +9224,90 @@ abstract class AppLocalizations {
   /// **'课程资料'**
   String get studyCourseMaterials;
 
+  /// No description provided for @studyPenBox.
+  ///
+  /// In zh, this message translates to:
+  /// **'笔盒'**
+  String get studyPenBox;
+
+  /// No description provided for @studyFavoritePenCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'收藏 {count}/20'**
+  String studyFavoritePenCount(int count);
+
+  /// No description provided for @studyDeletePenPreset.
+  ///
+  /// In zh, this message translates to:
+  /// **'删除当前收藏'**
+  String get studyDeletePenPreset;
+
+  /// No description provided for @studyBrushTab.
+  ///
+  /// In zh, this message translates to:
+  /// **'笔刷'**
+  String get studyBrushTab;
+
+  /// No description provided for @studyWidthTab.
+  ///
+  /// In zh, this message translates to:
+  /// **'粗细'**
+  String get studyWidthTab;
+
+  /// No description provided for @studyEraserTab.
+  ///
+  /// In zh, this message translates to:
+  /// **'橡皮'**
+  String get studyEraserTab;
+
+  /// No description provided for @studyRoundNib.
+  ///
+  /// In zh, this message translates to:
+  /// **'圆头'**
+  String get studyRoundNib;
+
+  /// No description provided for @studyFlatNib.
+  ///
+  /// In zh, this message translates to:
+  /// **'平头'**
+  String get studyFlatNib;
+
+  /// No description provided for @studyBrushResponseHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'圆珠笔与荧光笔保持均匀宽度；钢笔、铅笔与软笔响应压力。鼠标使用固定压力。'**
+  String get studyBrushResponseHint;
+
+  /// No description provided for @studyHexColor.
+  ///
+  /// In zh, this message translates to:
+  /// **'自定义 HEX 颜色'**
+  String get studyHexColor;
+
+  /// No description provided for @studyPenWidthHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'宽度使用画布坐标；缩放画布时已有笔迹保持比例。'**
+  String get studyPenWidthHint;
+
+  /// No description provided for @studyEraserModesHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'整笔模式会移除同一次落笔的全部分段；圈选模式在抬笔后擦除圈内笔画。锁定或隐藏图层保持不变。'**
+  String get studyEraserModesHint;
+
+  /// No description provided for @studyLiveInkPreview.
+  ///
+  /// In zh, this message translates to:
+  /// **'实时笔迹预览'**
+  String get studyLiveInkPreview;
+
+  /// No description provided for @studyPenPreferencesUnsaved.
+  ///
+  /// In zh, this message translates to:
+  /// **'画笔偏好暂未保存；画布与笔迹仍可正常保存'**
+  String get studyPenPreferencesUnsaved;
+
   /// No description provided for @studyBrushWidth.
   ///
   /// In zh, this message translates to:

@@ -64,7 +64,7 @@ extension _StudyPenPalette on StudyCanvasState {
     key: const ValueKey('dock-pens'),
     id: 'pens',
     dragIcon: Icons.draw_outlined,
-    label: '笔盒',
+    label: l10n.studyPenBox,
     scale: 1.15,
     surfaceKey: _chromeLayout.dockKey,
     placement: _chromeLayout.penPlacement,
@@ -190,30 +190,10 @@ extension _StudyPenPalette on StudyCanvasState {
                     message: '切换笔色 #${(color & 0xffffff).toRadixString(16)}',
                     child: _CanvasInkTool(
                       inkKey: ValueKey('study-pen-color-$color'),
-                      onTap: () => _quickPen(color: color),
+                      onTap: () => _pickPen(_palette.presetIndex, color: color),
                       onLongPress: () => _advancedPenSettings(tab: 1),
-                      child: Container(
-                        width: 16,
-                        height: 16,
-                        decoration: BoxDecoration(
-                          color: Color(color),
-                          borderRadius: BorderRadius.circular(4),
-                          border: Border.all(
-                            color: color == 0xffffffff
-                                ? StudyChrome.of(context).line
-                                : Colors.transparent,
-                          ),
-                        ),
-                        child: _palette.color == color && _palette.isInk
-                            ? Icon(
-                                Icons.check,
-                                size: 13,
-                                color: Color(color).computeLuminance() > .55
-                                    ? Colors.black
-                                    : Colors.white,
-                              )
-                            : null,
-                      ),
+                      child: _PenSwatch(color: color,
+                        selected: _palette.current.color == color && _palette.isInk, compact: true),
                     ),
                   ),
               ],
@@ -238,7 +218,7 @@ extension _StudyPenPalette on StudyCanvasState {
       child: Builder(
         builder: (anchor) => IconButton(
           tooltip: '笔宽 ${_widthLabel(width)}',
-          isSelected: _palette.isInk && (_palette.penWidth - width).abs() < .05,
+          isSelected: _palette.isInk && (_palette.current.width - width).abs() < .05,
           style: _canvasToolFeedback(context)
               .copyWith(backgroundBuilder: _artworkFeedback)
               .merge(
@@ -262,7 +242,7 @@ extension _StudyPenPalette on StudyCanvasState {
                     border: Border.all(
                       color:
                           _palette.isInk &&
-                              (_palette.penWidth - width).abs() < .05
+                              (_palette.current.width - width).abs() < .05
                           ? StudyChrome.of(context).accent
                           : StudyChrome.of(context).line,
                       width: 1.5,
@@ -302,8 +282,8 @@ extension _StudyPenPalette on StudyCanvasState {
       Offset.zero & box.size,
     );
     final slots = _palette.widthSlots;
-    final maxWidth = _palette.brush.family == 'highlighter' ? 80.0 : 20.0;
-    _quickPen(width: slots[slot]);
+    final maxWidth = _palette.current.brush.family == 'highlighter' ? 80.0 : 20.0;
+    _pickPen(_palette.presetIndex, width: slots[slot]);
     await showDialog<void>(
       context: context,
       barrierColor: Colors.transparent,
@@ -370,7 +350,7 @@ extension _StudyPenPalette on StudyCanvasState {
                                 semanticFormatterCallback: _widthLabel,
                                 onChanged: (value) {
                                   _update(
-                                    () => _palette.penWidth = slots[slot] =
+                                    () => _palette.current.width = slots[slot] =
                                         (value * 10).round() / 10,
                                   );
                                   refresh(() {});
@@ -438,7 +418,7 @@ extension _StudyPenPalette on StudyCanvasState {
               height = math.min(
                 eraser
                     ? 360.0
-                    : _palette.brush.family == 'pencil'
+                    : _palette.current.brush.family == 'pencil'
                     ? 530.0
                     : 490.0,
                 size.height - 48,
@@ -512,22 +492,7 @@ extension _StudyPenPalette on StudyCanvasState {
                         if (eraser) ...[
                           ...controls.eraserSettings,
                         ] else ...[
-                          Text(
-                            '实时笔迹预览',
-                            style: TextStyle(fontSize: 12, color: chrome.ink),
-                          ),
-                          SizedBox(
-                            height: 42,
-                            width: double.infinity,
-                            child: CustomPaint(
-                              painter: _BrushPreview(
-                                _palette.color,
-                                _palette.penWidth,
-                                _palette.brush,
-                                chrome,
-                              ),
-                            ),
-                          ),
+                          controls.preview(popup),
                           const SizedBox(height: 16),
                           controls.shapeAssist,
                           TextButton.icon(

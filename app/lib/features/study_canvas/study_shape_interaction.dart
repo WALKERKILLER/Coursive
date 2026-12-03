@@ -3,7 +3,7 @@ part of 'study_canvas.dart';
 extension _StudyShapeInteraction on StudyCanvasState {
 
   void _watchShape(PointerEvent event) {
-    if (!_palette.presets[_palette.presetIndex].shapeAssist ||
+    if (!_palette.current.shapeAssist ||
         _contacts.cardHoldTimer != null ||
         _eraser.pressureTimer != null ||
         _stroke.shape != null ||

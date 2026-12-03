@@ -50,7 +50,6 @@ import '../assistant/assistant_panel.dart';
 import 'package:path/path.dart' as file_path;
 
 import '../player/video_card_hold.dart';
-import 'study_pen_settings.dart';
 import 'study_stroke_input.dart';
 import 'study_eraser_gesture.dart';
 import 'study_canvas_selection.dart';
@@ -86,7 +85,7 @@ import 'study_input_router.dart';
 
 export '../../widgets/coursive_markdown.dart' show studyEvidenceMarkdown;
 
-export 'study_pen_settings.dart' show StudyTool;
+export 'study_brush.dart' show StudyTool;
 
 part 'study_pointer_input.dart';
 part 'study_canvas_navigation.dart';

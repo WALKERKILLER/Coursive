@@ -78,9 +78,9 @@ extension _DraftReview on StudyCanvasState {
     final offset = box.localToGlobal(Offset.zero),
         camera = d.camera,
         zoom = d.zoom;
-    final brush = _palette.brush,
-        color = _palette.color,
-        width = _palette.penWidth,
+    final brush = _palette.current.brush,
+        color = _palette.current.color,
+        width = _palette.current.width,
         layer = d.activeLayer;
     final tool = _palette.tool == StudyTool.highlighter ? 'highlighter' : 'pen';
     final points = <InkPoint>[];

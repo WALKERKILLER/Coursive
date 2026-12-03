@@ -1602,7 +1602,7 @@ void main() {
       await t.pumpAndSettle();
       readable(find.text('笔盒'), 4.5);
       readable(find.text('实时笔迹预览'), 4.5);
-      readable(find.text('圆珠笔与荧光笔保持均匀宽度；钢笔、铅笔与软笔响应压力。鼠标使用固定压力。'), 4.5);
+      readable(find.text(l10n.studyBrushResponseHint), 4.5);
       await t.pumpWidget(const SizedBox());
       await t.pumpAndSettle();
     });
@@ -1772,6 +1772,47 @@ void main() {
       await api.syncEvents.close();
     });
   }
+
+  testWidgets('deleting the active marker writes the next stroke with the selected pen', (t) async {
+    final api = FixtureApi(StudyDocument().json());
+    final key = await open(t, api);
+    await t.tap(find.byKey(const ValueKey('study-pen-4')));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('画笔与橡皮设置'));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('删除当前收藏'));
+    await t.pumpAndSettle();
+    Navigator.pop(t.element(find.byType(Dialog)));
+    await t.pumpAndSettle();
+    final canvas = find.byKey(const ValueKey('study-input'));
+    await t.dragFrom(t.getCenter(canvas), const Offset(55, 12), kind: ui.PointerDeviceKind.stylus);
+    await t.pumpAndSettle();
+    expect(await key.currentState!.flush(), isTrue);
+    final stroke = StudyDocument.fromJson(api.doc).strokes.single;
+    expect(stroke.brush!.family, 'fountain');
+    expect(stroke.tool, 'pen');
+    await t.pumpWidget(const SizedBox());
+    await t.pumpAndSettle();
+  });
+
+  testWidgets('a saved pencil retains the exact opacity chosen by its owner', (t) async {
+    final doc = StudyDocument(), api = FixtureApi(doc.json());
+    final preset = StudyPenPreset('铅笔', 0xff4d5969, 4,
+        const StudyBrush(family: 'pencil', opacity: .72));
+    SharedPreferences.setMockInitialValues({
+      'study.brush-presets.v1': jsonEncode({'presets': [preset.json()], 'selected': 0}),
+    });
+    final key = await open(t, api, resetPreferences: false);
+    await t.tap(find.byKey(const ValueKey('study-tool-pen')));
+    await t.pumpAndSettle();
+    await t.dragFrom(t.getCenter(find.byKey(const ValueKey('study-input'))),
+        const Offset(55, 12), kind: ui.PointerDeviceKind.stylus);
+    await t.pumpAndSettle();
+    expect(await key.currentState!.flush(), isTrue);
+    expect(StudyDocument.fromJson(api.doc).strokes.single.brush!.opacity, .72);
+    await t.pumpWidget(const SizedBox());
+    await t.pumpAndSettle();
+  });
 
   testWidgets('pen dock does not draw ink and brush choice is saved', (
     t,

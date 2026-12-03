@@ -259,11 +259,11 @@ class _CanvasPdfState extends State<_CanvasPdf> {
             widget.owner._palette.isInk ||
             widget.owner._palette.tool == StudyTool.eraser,
         erasing: widget.owner._palette.tool == StudyTool.eraser,
-        inkColor: Color(widget.owner._palette.color)
-            .withValues(alpha: widget.owner._palette.brush.opacity),
-        penWidth: widget.owner._palette.penWidth,
-        squareTip: widget.owner._palette.brush.squareTip,
-        marker: widget.owner._palette.brush.family == 'highlighter',
+        inkColor: Color(widget.owner._palette.current.color)
+            .withValues(alpha: widget.owner._palette.current.brush.opacity),
+        penWidth: widget.owner._palette.current.width,
+        squareTip: widget.owner._palette.current.brush.squareTip,
+        marker: widget.owner._palette.current.brush.family == 'highlighter',
         eraseMode: widget.owner._palette.eraserMode,
         eraseRadius: widget.owner._palette.eraserSize / (widget.owner.document!.zoom * widget.card.contentScale),
         onTool: (eraser) =>

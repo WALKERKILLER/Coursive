@@ -5277,6 +5277,51 @@ class AppLocalizationsZh extends AppLocalizations {
   String get studyCourseMaterials => '课程资料';
 
   @override
+  String get studyPenBox => '笔盒';
+
+  @override
+  String studyFavoritePenCount(int count) {
+    return '收藏 $count/20';
+  }
+
+  @override
+  String get studyDeletePenPreset => '删除当前收藏';
+
+  @override
+  String get studyBrushTab => '笔刷';
+
+  @override
+  String get studyWidthTab => '粗细';
+
+  @override
+  String get studyEraserTab => '橡皮';
+
+  @override
+  String get studyRoundNib => '圆头';
+
+  @override
+  String get studyFlatNib => '平头';
+
+  @override
+  String get studyBrushResponseHint => '圆珠笔与荧光笔保持均匀宽度；钢笔、铅笔与软笔响应压力。鼠标使用固定压力。';
+
+  @override
+  String get studyHexColor => '自定义 HEX 颜色';
+
+  @override
+  String get studyPenWidthHint => '宽度使用画布坐标；缩放画布时已有笔迹保持比例。';
+
+  @override
+  String get studyEraserModesHint =>
+      '整笔模式会移除同一次落笔的全部分段；圈选模式在抬笔后擦除圈内笔画。锁定或隐藏图层保持不变。';
+
+  @override
+  String get studyLiveInkPreview => '实时笔迹预览';
+
+  @override
+  String get studyPenPreferencesUnsaved => '画笔偏好暂未保存；画布与笔迹仍可正常保存';
+
+  @override
   String get studyBrushWidth => '笔刷粗细';
 
   @override

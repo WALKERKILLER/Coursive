@@ -629,9 +629,9 @@ extension _StudyMaterialReader on StudyCanvasState {
     document: document!,
     card: card,
     border: _selected.cardIds.contains(card.id) ? 2 : 1,
-    color: _palette.color,
-    width: _palette.penWidth,
-    brush: _palette.brush,
+    color: _palette.current.color,
+    width: _palette.current.width,
+    brush: _palette.current.brush,
     pressure: _pressure,
     onLimit: () => _toast(l10n.studyInkLimit),
   );

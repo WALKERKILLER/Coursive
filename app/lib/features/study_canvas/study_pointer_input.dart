@@ -191,9 +191,9 @@ extension _StudyPointerInput on StudyCanvasState {
       _stroke.drawingPointer = e.pointer;
       _eraser.pressureStart = e.localPosition;
       _stroke.resetShape();
-      _stroke.gestureBrush = _palette.brush;
-      _stroke.gestureWidth = _palette.penWidth;
-      _stroke.gestureColor = _palette.color;
+      _stroke.gestureBrush = _palette.current.brush;
+      _stroke.gestureWidth = _palette.current.width;
+      _stroke.gestureColor = _palette.current.color;
       _stroke.curve.reset();
       _stroke.points = [InkPoint(point, _pressure(e))];
       _stroke.clearPrefix();
