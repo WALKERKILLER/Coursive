@@ -237,15 +237,6 @@ class StudyCard {
   bool get handout => type == 'practice' && pinnedAnswer;
   bool get generated =>
       const {'note', 'explanation', 'knowledge', 'practice'}.contains(type);
-  String get contentStamp => jsonEncode({
-    "type": type,
-    "text": text,
-    "path": path,
-    "source": source,
-    "page": page,
-    "blocks": blocks.map((b) => b.json()).toList(),
-    "responses": responses,
-  });
   String get contentText {
     final value = generated ? blocks.map((b) => b.plainText).join('\n') : text;
     final keys = responses.keys.toList()..sort();

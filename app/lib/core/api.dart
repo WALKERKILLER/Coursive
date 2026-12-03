@@ -385,9 +385,8 @@ class Api {
   Future<dynamic> cancelCanvasRun(String id) =>
       delete('/agent/canvas/runs/${Uri.encodeComponent(id)}');
 
-  /// Whole-document saves retain version-4 image quarter_turns, sources and page-bound ink.
   Future<dynamic> saveStudyCanvas(String id, Map<String, dynamic> document) =>
-      put('/api/lectures/${Uri.encodeComponent(id)}/study-canvas', document);
+      saveCanvasDocument('lec:$id', document);
   Future<dynamic> importStudyAsset(
     String id,
     String name,

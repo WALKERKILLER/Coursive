@@ -118,7 +118,6 @@ type StudyDocument struct {
 	Objects     []StudyObject     `json:"objects"`
 	Strokes     []StudyStroke     `json:"strokes"`
 	Connections []StudyConnection `json:"connections,omitempty"`
-	AppliedRuns []string          `json:"applied_runs,omitempty"`
 	// PluginObjects are what plugins put on the canvas, in the shared
 	// CanvasObject contract (docs/specs/0032-ui-extension-protocol.md). They
 	// need version 5, so an app that cannot show them refuses the document
@@ -334,14 +333,6 @@ const studyWidgetFormat = 9
 
 func validateStudy(d StudyDocument, root *os.Root, dir string) error {
 	invalid := func(s string) error { return fmt.Errorf("%w：%s", ErrStudyInvalid, s) }
-	if len(d.AppliedRuns) > 256 {
-		return ErrStudyLimit
-	}
-	for _, id := range d.AppliedRuns {
-		if !validStudyID(id) {
-			return ErrStudyInvalid
-		}
-	}
 	if (d.Version < 1 || d.Version > studyWidgetFormat) || d.Revision < 0 || !finite(d.Camera.X) || !finite(d.Camera.Y) || !finite(d.Camera.Z) || d.Camera.Z < 0.05 || d.Camera.Z > 8 {
 		return invalid("版本或视图")
 	}
