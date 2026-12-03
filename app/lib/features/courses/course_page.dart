@@ -446,13 +446,7 @@ class _CoursePageState extends State<CoursePage> {
                           IconButton(
                             tooltip: l10n.canvasOpenMaterial,
                             icon: const Icon(Icons.gesture),
-                            onPressed: () => chooseCanvasForMaterial(
-                              context,
-                              lecture.courseId,
-                              '',
-                              lecture.shortTitle,
-                              lecture: lecture.id,
-                            ),
+                            onPressed: () => chooseCanvasForLecture(context, lecture),
                           ),
                           if (lecture.hasPlayback)
                             IconButton(

@@ -99,6 +99,28 @@ Future<void> pumpDialog(
 class _CourseApi extends LocalApi {
   int notes = 0, canvases = 0, homes = 0;
   var home = Completer<Map>();
+  var destinations = <Map<String, String>>[];
+  final resolutions = <String>[];
+  final attachments = <(String, String, String)>[];
+  final placement = Completer<Map>();
+
+  @override
+  Future<dynamic> createCanvas({
+    String? title,
+    List<String>? packIds,
+    List<String>? initialFiles,
+    String? lectureId,
+  }) {
+    resolutions.add(lectureId!);
+    return placement.future;
+  }
+
+  @override
+  Future<dynamic> attachCanvasLecture(String id, String pack, String lecture) {
+    attachments.add((id, pack, lecture));
+    return placement.future;
+  }
+
   @override
   Future<Map> courseCanvasHome(String id) {
     expect(id, 'os');
@@ -113,7 +135,7 @@ class _CourseApi extends LocalApi {
     int? limit,
   }) async {
     if (packId != null) canvases++;
-    return [];
+    return destinations;
   }
 
   @override
@@ -180,6 +202,68 @@ Future<void> _pumpCourse(WidgetTester tester, _DownloadApp app) async {
 }
 
 void main() {
+  for (final ownListed in [false, true]) {
+    testWidgets(
+      'lecture picker opens its own canvas once (listed: $ownListed)',
+      (t) async {
+        final app = _DownloadApp();
+        app.api.destinations = [
+          if (ownListed)
+            {'id': 'lec:remote', 'title': 'Existing lecture board'},
+          {'id': 'nb:other', 'title': 'Other board'},
+        ];
+        await _pumpCourse(t, app);
+        final entry = find.descendant(
+          of: find.widgetWithText(ListTile, 'remote'),
+          matching: find.byTooltip(l10n.canvasOpenMaterial),
+        );
+        await t.ensureVisible(entry);
+        await t.tap(entry);
+        await t.pumpAndSettle();
+        expect(find.text(l10n.courseLectureCanvas), findsOneWidget);
+        expect(find.text('Existing lecture board'), findsNothing);
+        expect(find.text(l10n.canvasStartNew), findsNothing);
+        expect(find.text('Other board'), findsOneWidget);
+        await t.tap(find.text(l10n.courseLectureCanvas));
+        await t.pumpAndSettle();
+        expect(app.api.resolutions, ['remote']);
+        expect(app.api.attachments, isEmpty);
+        await t.pumpWidget(const SizedBox.shrink());
+        app.api.placement.complete({'id': 'lec:remote', 'title': 'Remote'});
+        await t.pump();
+      },
+    );
+  }
+
+  testWidgets('lecture picker cancels or attaches to the chosen board', (
+    t,
+  ) async {
+    final app = _DownloadApp();
+    app.api.destinations = [
+      {'id': 'nb:other', 'title': 'Other board'},
+    ];
+    await _pumpCourse(t, app);
+    final entry = find.descendant(
+      of: find.widgetWithText(ListTile, 'remote'),
+      matching: find.byTooltip(l10n.canvasOpenMaterial),
+    );
+    await t.ensureVisible(entry);
+    await t.tap(entry);
+    await t.pumpAndSettle();
+    await t.tapAt(const Offset(4, 4));
+    await t.pumpAndSettle();
+    expect(app.api.attachments, isEmpty);
+    await t.tap(entry);
+    await t.pumpAndSettle();
+    await t.tap(find.text('Other board'));
+    await t.pumpAndSettle();
+    expect(app.api.resolutions, isEmpty);
+    expect(app.api.attachments, [('nb:other', 'os', 'remote')]);
+    await t.pumpWidget(const SizedBox.shrink());
+    app.api.placement.complete({'id': 'nb:other', 'title': 'Other board'});
+    await t.pump();
+  });
+
   testWidgets(
     'course opens its canvas once on demand and retries after failure',
     (tester) async {

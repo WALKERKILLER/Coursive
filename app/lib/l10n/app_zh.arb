@@ -4071,6 +4071,7 @@
   "cardMemoryReview":"待复习",
   "cardMemoryMastered":"已掌握",
   "canvasUnifiedSearch":"搜索卡片与原始资料",
+  "courseLectureCanvas": "打开本课次画布",
   "canvasOpenMaterial":"在画布中打开",
   "canvasCardCount": "{count} 张卡片",
   "@canvasCardCount": {"placeholders":{"count":{"type":"int"}}},

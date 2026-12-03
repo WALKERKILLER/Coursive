@@ -6858,6 +6858,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get canvasUnifiedSearch => '搜索卡片与原始资料';
 
   @override
+  String get courseLectureCanvas => '打开本课次画布';
+
+  @override
   String get canvasOpenMaterial => '在画布中打开';
 
   @override

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:file_selector/file_selector.dart';
 
 import '../../core/api.dart';
+import '../../core/models.dart';
 import '../study_canvas/canvas_page.dart';
 
 import 'package:provider/provider.dart';
@@ -22,16 +23,11 @@ Future<void> startCanvas(
   String? title,
   List<String> packIds = const [],
   List<XFile> files = const [],
-  String intent = '',
-  List<String> initialPaths = const [],
 }) async {
   final api = context.read<AppState>().api;
   try {
-    final created = await api.createCanvas(
-      title: title,
-      packIds: packIds,
-      initialFiles: initialPaths,
-    ) as Map;
+    final created =
+        await api.createCanvas(title: title, packIds: packIds) as Map;
     if (!context.mounted) return;
     await openNotebook(
       context,
@@ -39,16 +35,11 @@ Future<void> startCanvas(
       created['title'] as String,
       packIds: packIds,
       files: files,
-      intent: intent,
       discardIfEmpty: title == null,
     );
   } catch (e) {
     if (context.mounted) showSnack(context, '$e');
   }
-}
-
-void touchCanvasOpened(BuildContext context, String canonicalId) {
-  _recordOpened(context.read<AppState>().api, canonicalId);
 }
 
 void _recordOpened(Api api, String canonicalId) {
@@ -67,7 +58,7 @@ Future<void> openCanvasSummary(
   String? focusCard,
 }) async {
   final id = canvas['id'] as String;
-  touchCanvasOpened(context, id);
+  _recordOpened(context.read<AppState>().api, id);
   await openNotebook(
     context,
     id,
@@ -118,13 +109,11 @@ Future<void> openNotebook(
   }
 }
 
-Future<void> chooseCanvasForMaterial(
+Future<void> chooseCanvasForLecture(
   BuildContext context,
-  String pack,
-  String rel,
-  String name, {
-  String? lecture,
-}) async {
+  Lecture lecture,
+) async {
+  final ownId = 'lec:${lecture.id}';
   final api = context.read<AppState>().api;
   try {
     final items = (await api.listCanvases() as List).cast<Map>();
@@ -137,39 +126,25 @@ Future<void> chooseCanvasForMaterial(
           shrinkWrap: true,
           children: [
             ListTile(
-              leading: const Icon(Icons.add),
-              title: Text(l10n.canvasStartNew),
-              onTap: () => Navigator.pop(sheet, ''),
+              leading: const Icon(Icons.dashboard_outlined),
+              title: Text(l10n.courseLectureCanvas),
+              onTap: () => Navigator.pop(sheet, ownId),
             ),
-            for (final c in items)
+            for (final canvas in items.where((canvas) => canvas['id'] != ownId))
               ListTile(
                 leading: const Icon(Icons.gesture),
-                title: Text(c['title']),
-                onTap: () => Navigator.pop(sheet, c['id']),
+                title: Text(canvas['title']),
+                onTap: () => Navigator.pop(sheet, canvas['id']),
               ),
           ],
         ),
       ),
     );
     if (!context.mounted || id == null) return;
-    if (id.isEmpty) {
-      if (lecture == null) {
-        await startCanvas(
-          context,
-          title: name,
-          packIds: [pack],
-          initialPaths: [rel],
-        );
-      } else {
-        final canvas = await api.createCanvas(lectureId: lecture);
-        if (context.mounted) await openCanvasSummary(context, canvas);
-      }
-    } else {
-      final canvas = lecture == null
-          ? await api.attachCanvasMaterial(id, pack, rel)
-          : await api.attachCanvasLecture(id, pack, lecture);
-      if (context.mounted) await openCanvasSummary(context, canvas);
-    }
+    final canvas = id == ownId
+        ? await api.createCanvas(lectureId: lecture.id)
+        : await api.attachCanvasLecture(id, lecture.courseId, lecture.id);
+    if (context.mounted) await openCanvasSummary(context, canvas);
   } catch (e) {
     if (context.mounted) showSnack(context, '$e');
   }

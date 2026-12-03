@@ -12073,6 +12073,12 @@ abstract class AppLocalizations {
   /// **'搜索卡片与原始资料'**
   String get canvasUnifiedSearch;
 
+  /// No description provided for @courseLectureCanvas.
+  ///
+  /// In zh, this message translates to:
+  /// **'打开本课次画布'**
+  String get courseLectureCanvas;
+
   /// No description provided for @canvasOpenMaterial.
   ///
   /// In zh, this message translates to:
