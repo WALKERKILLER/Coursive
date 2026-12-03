@@ -6659,9 +6659,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get studyAnnotationHint => '写下释义或自己的理解';
 
   @override
-  String get studyPassageQuestion => '这段话在原文里是什么意思？';
-
-  @override
   String get studyQuickCreate => '生成';
 
   @override

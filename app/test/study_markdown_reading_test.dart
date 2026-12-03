@@ -934,14 +934,16 @@ void main() {
         matching: find.byType(TextField),
       );
       expect(t.widget<TextField>(input).controller!.text, isEmpty);
+      const draft = '「process and」\n这段话在原文里是什么意思？';
+      await t.enterText(input, draft);
+      await t.pump(const Duration(milliseconds: 600));
+      expect(api.conversations[aside.conversationId]?['draft'], draft);
       expect(await key.currentState!.flush(), isTrue);
       await close(t);
 
-      // The old generated draft is the only text we clear during migration.
-      api.conversations[aside.conversationId]!['draft'] =
-          '「process and」\n这段话在原文里是什么意思？';
       await fixture.open(t, api);
-      expect(t.widget<TextField>(input).controller!.text, isEmpty);
+      expect(t.widget<TextField>(input).controller!.text, draft);
+      expect(api.conversations[aside.conversationId]?['draft'], draft);
       await t.enterText(input, '这是什么意思？');
       await t.tap(find.descendant(of: frame, matching: find.byTooltip('发送')));
       await t.pumpAndSettle();

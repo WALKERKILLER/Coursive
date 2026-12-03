@@ -1,5 +1,35 @@
 part of 'study_canvas.dart';
 
+class _QuickQuestionComposer {
+  bool open = false;
+  bool sending = false;
+  bool allowImages = false;
+  String? error;
+  final input = TextEditingController();
+
+  /// The screenshot previewed in the quick composer once 「看图」 is on.
+  StudySnapshot? snapshot;
+  bool capturing = false;
+
+  void sent() {
+    input.clear();
+    open = false;
+    allowImages = false;
+    snapshot = null;
+  }
+}
+
+InputDecoration _questionDecoration(String hint) => InputDecoration(
+  hintText: hint,
+  counterText: '',
+  border: InputBorder.none,
+  enabledBorder: InputBorder.none,
+  focusedBorder: InputBorder.none,
+  filled: false,
+  isDense: true,
+  contentPadding: const EdgeInsets.symmetric(vertical: Space.md),
+);
+
 extension _StudyQuickComposer on StudyCanvasState {
   Widget _quickComposer(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
@@ -104,18 +134,7 @@ extension _StudyQuickComposer on StudyCanvasState {
                       autofocus: true,
                       maxLength: 4000,
                       style: tt.bodyLarge,
-                      decoration: InputDecoration(
-                        hintText: l10n.studyQuickHint,
-                        counterText: '',
-                        border: InputBorder.none,
-                        enabledBorder: InputBorder.none,
-                        focusedBorder: InputBorder.none,
-                        filled: false,
-                        isDense: true,
-                        contentPadding: const EdgeInsets.symmetric(
-                          vertical: Space.md,
-                        ),
-                      ),
+                      decoration: _questionDecoration(l10n.studyQuickHint),
                       onSubmitted: (_) => _sendQuickQuestion(),
                     ),
                   ),

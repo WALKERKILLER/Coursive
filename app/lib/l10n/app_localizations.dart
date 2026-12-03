@@ -11689,12 +11689,6 @@ abstract class AppLocalizations {
   /// **'写下释义或自己的理解'**
   String get studyAnnotationHint;
 
-  /// No description provided for @studyPassageQuestion.
-  ///
-  /// In zh, this message translates to:
-  /// **'这段话在原文里是什么意思？'**
-  String get studyPassageQuestion;
-
   /// No description provided for @studyQuickCreate.
   ///
   /// In zh, this message translates to:

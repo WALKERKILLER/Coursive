@@ -57,7 +57,6 @@ import 'study_canvas_selection.dart';
 import 'study_canvas_contacts.dart';
 import 'study_transform_gesture.dart';
 import 'study_canvas_camera.dart';
-import 'study_aside_composer.dart';
 import 'study_selection_capture.dart';
 import 'study_page_tabs.dart';
 import 'study_document.dart';
@@ -196,7 +195,7 @@ class StudyCanvasState extends State<StudyCanvas>
   final _grip = StudyTransformGesture();
   final _edges = _StudyConnectionGesture();
   late final _view = StudyCanvasCamera(this);
-  final _composer = StudyAsideComposer();
+  final _composer = _QuickQuestionComposer();
   final _captureSession = StudySelectionCapture();
   final _archive = _CanvasConversationArchive();
   late final _citations = _StudyCitationNavigation(this);

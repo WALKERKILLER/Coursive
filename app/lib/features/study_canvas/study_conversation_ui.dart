@@ -124,10 +124,13 @@ class _ConversationBody extends StatefulWidget {
 class _ConversationBodyState extends State<_ConversationBody> {
   late final owner = widget.owner;
   final input = TextEditingController();
+  final _messages = ScrollController();
+  final _focus = FocusNode();
+  bool _hover = false;
   Map<String, dynamic>? data;
   Map? preview, live;
   final pendingSnapshots = <StudySnapshot>[];
-  List get attachments => data!['draft_attachments'] as List;
+  List get attachments => data?['draft_attachments'] as List? ?? const [];
   final visuals = <String, Map<String, dynamic>>{};
   final visualFingerprints = <String, String>{};
   String? error, runId, referenceNotice;
@@ -137,12 +140,15 @@ class _ConversationBodyState extends State<_ConversationBody> {
   Future<void> saving = Future.value();
   Map<String, dynamic> get query =>
       jsonDecode(jsonEncode(data!['query'])) as Map<String, dynamic>;
-  List get turns => data!['turns'] as List;
+  List get turns => data?['turns'] as List? ?? const [];
   StudyAnchor? get _asideAnchor =>
       widget.thread.passage;
   @override
   void initState() {
     super.initState();
+    if (widget.thread.aside == null) {
+      owner._archive.messageScroll[widget.thread.id] = _messages;
+    }
     load();
   }
 
@@ -157,12 +163,7 @@ class _ConversationBodyState extends State<_ConversationBody> {
       data = archive ? jsonDecode(jsonEncode(value)) as Map<String, dynamic> : Map<String, dynamic>.from(value as Map);
       data!['draft_attachments'] ??= <dynamic>[];
       data!['context_scope'] ??= 'selected';
-      final draft = '${data!['draft'] ?? ''}', passage = _asideAnchor;
-      // Earlier builds placed their suggested question in the editable draft.
-      final generatedDraft =
-          passage != null &&
-          draft == '「${passage.quote}」\n${l10n.studyPassageQuestion}';
-      input.text = generatedDraft ? '' : draft;
+      input.text = data!['draft'] as String? ?? '';
       var interrupted = false;
       for (final t in turns) {
         if (t['state'] == 'running' || t['state'] == 'preparing') {
@@ -173,7 +174,7 @@ class _ConversationBodyState extends State<_ConversationBody> {
       }
       setState(() {});
       if (archive) return;
-      if (generatedDraft || interrupted) {
+      if (interrupted) {
         await save();
         if (!mounted) return;
       }
@@ -485,91 +486,37 @@ class _ConversationBodyState extends State<_ConversationBody> {
       );
     }
     if (data != null && needsSave && widget.thread.aside != null) unawaited(save());
+    if (owner._archive.messageScroll[widget.thread.id] == _messages) {
+      owner._archive.messageScroll.remove(widget.thread.id);
+    }
+    _messages.dispose();
+    _focus.dispose();
     input.dispose();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) {
-    final ready = data != null;
-    final scope = ready ? '${data!['context_scope']}' : 'selected';
-    return _ConversationView(
-      owner: owner,
-      onResume: ready && widget.thread.aside == null ? () => owner._resumeArchivedThread(widget.thread, query) : null,
-      thread: widget.thread,
-      input: input,
-      attachments: ready ? attachments : const [],
-      pendingSnapshots: pendingSnapshots,
-      contextScope: scope,
-      onContextScope:
-          ready && !busy && (_asideAnchor == null || scope == 'course')
-          ? (course) {
-              setState(
-                () => data!['context_scope'] = course ? 'course' : 'selected',
-              );
-              unawaited(save());
-            }
-          : null,
-      onSnapshotRetry: attachSnapshot,
-      onRemoveAttachment: (a) {
-        setState(() => attachments.remove(a));
-        unawaited(save());
-      },
-      onRemovePending: (a) {
-        if (!a.uploading) setState(() => pendingSnapshots.remove(a));
-      },
-      turns: ready ? turns : const [],
-      sources: preview?['sources'] as List? ?? const [],
-      busy: busy,
-      loading: loading || (!ready && error == null),
-      live: live,
-      error: error ?? referenceNotice,
-      onSend: (_) => start(),
-      onOutline: ready && !busy ? outline : null,
-      onStop: stop,
-      onRetry: (turn) => start(retry: turn),
-      onRemoveSource: removeSource,
-      onEditVideo: editVideo,
-      onPickSources: ready ? pickSources : load,
-      onInspectSources: preview == null ? null : inspectSources,
-      allowImages:
-          ready &&
-              attachments.isEmpty &&
-              pendingSnapshots.isEmpty &&
-              (visuals.isNotEmpty ||
-                  data!['allow_images'] == true ||
-                  (preview?['sources'] as List? ?? []).any(
-                    (s) =>
-                        const {
-                          'pdf',
-                          'image',
-                          'ink',
-                          'video',
-                        }.contains(s['kind']) ||
-                        ((s['anchor'] as Map?)?['region'] as List? ?? [])
-                            .isNotEmpty,
-                  ))
-          ? data!['allow_images'] == true
-          : null,
-      onAllowImages: (v) async {
-        setState(() => data!['allow_images'] = v);
-        if (v) await captureBound();
-        unawaited(save());
-      },
-      onDraft: () {
-        saveTimer?.cancel();
-        saveTimer = Timer(const Duration(milliseconds: 500), save);
-      },
-      onDrop: (id) {
-        if (!ready || !owner.document!.cards.any((c) => c.id == id)) return;
-        owner._selected.cardIds
-          ..clear()
-          ..add(id);
-        owner._selected.detail.clear();
-        owner._selected.region = null;
-        bind(owner._selectedQuery(), []);
-      },
-    );
+  Widget build(BuildContext context) => _conversationSurface(context);
+
+  void _scheduleDraftSave() {
+    saveTimer?.cancel();
+    saveTimer = Timer(const Duration(milliseconds: 500), save);
+  }
+
+  void _dropCard(String id) {
+    if (data == null || !owner.document!.cards.any((c) => c.id == id)) return;
+    owner._selected.cardIds
+      ..clear()
+      ..add(id);
+    owner._selected.detail.clear();
+    owner._selected.region = null;
+    bind(owner._selectedQuery(), []);
+  }
+
+  Future<void> _setAllowImages(bool enabled) async {
+    setState(() => data!['allow_images'] = enabled);
+    if (enabled) await captureBound();
+    await save();
   }
 
   Future<void> editVideo(Map source) async {

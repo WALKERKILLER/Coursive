@@ -3992,7 +3992,6 @@
   "studyAddAnnotation": "加注释",
   "studyEditAnnotation": "编辑注释",
   "studyAnnotationHint": "写下释义或自己的理解",
-  "studyPassageQuestion": "这段话在原文里是什么意思？",
   "studyQuickCreate": "生成",
   "studyQuickHandout": "生成讲义",
   "studyHandoutPrompt": "把本轮选中的材料做成一张可以自学的 Markdown 讲义。用一个简短的一级标题开头。先解释关键概念，再给一个分步例子，提示易错点。讲解告一段落时用独立二级标题「自测」接一道简答题，只写题干；之后可以继续下一个二级标题的讲解。每张卡最多两道题，资料不足可省略。课堂内容引用本轮实际读到的原文，补充例子注明是示例。不要给自测答案，也不要用代码围栏包住整张讲义。",

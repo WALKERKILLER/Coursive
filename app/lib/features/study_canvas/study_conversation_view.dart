@@ -1,107 +1,24 @@
 part of 'study_canvas.dart';
 
-class _ConversationView extends StatefulWidget {
-  const _ConversationView({
-    required this.owner,
-    this.onResume,
-    required this.input,
-    required this.onSend,
-    required this.onDrop,
-    required this.thread,
-    this.turns = const [],
-    this.sources = const [],
-    this.busy = false,
-    this.loading = false,
-    this.live,
-    this.error,
-    this.onStop,
-    this.onRetry,
-    this.onRemoveSource,
-    this.onPickSources,
-    this.onInspectSources,
-    this.onEditVideo,
-    this.allowImages,
-    this.onAllowImages,
-    this.onDraft,
-    this.onOutline,
-    this.attachments = const [],
-    this.pendingSnapshots = const [],
-    this.contextScope = 'selected',
-    this.onContextScope,
-    this.onRemoveAttachment,
-    this.onSnapshotRetry,
-    this.onRemovePending,
-  });
+extension _ConversationSurface on _ConversationBodyState {
+  List get _previewSources => preview?['sources'] as List? ?? const [];
+  bool get _waiting => loading || (data == null && error == null);
 
-  final StudyCanvasState owner;
+  bool get _canOfferImages =>
+      data != null &&
+      attachments.isEmpty &&
+      pendingSnapshots.isEmpty &&
+      (visuals.isNotEmpty ||
+          data!['allow_images'] == true ||
+          _previewSources.any(
+            (s) =>
+                const {'pdf', 'image', 'ink', 'video'}.contains(s['kind']) ||
+                ((s['anchor'] as Map?)?['region'] as List? ?? []).isNotEmpty,
+          ));
 
-  final VoidCallback? onResume;
-  final TextEditingController input;
-  final ValueChanged<String> onSend;
-  final ValueChanged<String> onDrop;
-  final _CanvasThread thread;
-  final List turns, sources;
-  final bool busy, loading;
-  final Map? live;
-  final String? error;
-  final VoidCallback? onStop, onPickSources, onInspectSources;
-  final List attachments;
-  final List<StudySnapshot> pendingSnapshots;
-  final String contextScope;
-
-  /// Turns 「全课程」 on or off; null while it cannot change.
-  final ValueChanged<bool>? onContextScope;
-  final ValueChanged<Map>? onRemoveAttachment;
-  final ValueChanged<StudySnapshot>? onSnapshotRetry, onRemovePending;
-  final ValueChanged<Map>? onRetry;
-  final ValueChanged<Map>? onRemoveSource, onEditVideo;
-
-  /// Null hides the vision switch (no visual selection is bound).
-  final bool? allowImages;
-  final ValueChanged<bool>? onAllowImages;
-  final VoidCallback? onDraft;
-
-  /// 「整理为复习提纲」 for this conversation's sources.
-  final VoidCallback? onOutline;
-
-  @override
-  State<_ConversationView> createState() => _ConversationViewState();
-}
-
-class _ConversationViewState extends State<_ConversationView> {
-  final _messages = ScrollController();
-  final _focus = FocusNode();
-  bool _hover = false;
-
-  StudyCanvasState get owner => widget.owner;
-
-  @override
-  void initState() {
-    super.initState();
-    if (widget.thread.aside == null) {
-      owner._archive.messageScroll[widget.thread.id] = _messages;
-    }
-  }
-
-  @override
-  void dispose() {
-    if (owner._archive.messageScroll[widget.thread.id] == _messages) {
-      owner._archive.messageScroll.remove(widget.thread.id);
-    }
-    _focus.dispose();
-    _messages.dispose();
-    super.dispose();
-  }
-
-  void _send() {
-    final text = widget.input.text.trim();
-    if (text.isEmpty || widget.busy || widget.loading) return;
-    widget.onSend(text);
-  }
-
-  @override
-  Widget build(BuildContext context) {
+  Widget _conversationSurface(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final message = error ?? referenceNotice;
     if (widget.thread.aside case final card?) {
       final anchor = widget.thread.passage;
       if (card.collapsed && owner._reader.aside != card.id) {
@@ -117,7 +34,7 @@ class _ConversationViewState extends State<_ConversationView> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Flexible(
-                  child: widget.turns.isEmpty
+                  child: turns.isEmpty
                       ? SingleChildScrollView(
                           primary: false,
                           child: Text(
@@ -129,9 +46,9 @@ class _ConversationViewState extends State<_ConversationView> {
                         )
                       : _conversation(context),
                 ),
-                if (widget.error != null)
+                if (message != null)
                   Text(
-                    widget.error!,
+                    message,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(color: cs.error),
@@ -163,7 +80,9 @@ class _ConversationViewState extends State<_ConversationView> {
               ),
               trailing: TextButton.icon(
                 key: const ValueKey('study-archive-resume'),
-                onPressed: widget.onResume,
+                onPressed: data == null
+                    ? null
+                    : () => owner._resumeArchivedThread(widget.thread, query),
                 icon: const Icon(Icons.sticky_note_2_outlined),
                 label: Text(l10n.studyArchiveContinue),
               ),
@@ -178,18 +97,15 @@ class _ConversationViewState extends State<_ConversationView> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Expanded(
-                          child: widget.loading
+                          child: _waiting
                               ? const Center(child: CircularProgressIndicator())
-                              : widget.turns.isEmpty
+                              : turns.isEmpty
                               ? Center(
-                                  child: Text(
-                                    widget.error ?? l10n.studyThreadEmpty,
-                                  ),
+                                  child: Text(message ?? l10n.studyThreadEmpty),
                                 )
                               : _conversation(context),
                         ),
-                        if (widget.input.text.isNotEmpty ||
-                            widget.attachments.isNotEmpty)
+                        if (input.text.isNotEmpty || attachments.isNotEmpty)
                           Flexible(
                             child: SingleChildScrollView(
                               child: Column(
@@ -201,12 +117,11 @@ class _ConversationViewState extends State<_ConversationView> {
                                         .textTheme
                                         .titleSmall,
                                   ),
-                                  if (widget.input.text.isNotEmpty)
-                                    SelectableText(widget.input.text),
+                                  if (input.text.isNotEmpty)
+                                    SelectableText(input.text),
                                   Wrap(
                                     children: [
-                                      for (final a
-                                          in widget.attachments.cast<Map>())
+                                      for (final a in attachments.cast<Map>())
                                         _Shot(
                                           key: ValueKey(
                                             'study-shot-${a['id']}',
@@ -232,7 +147,7 @@ class _ConversationViewState extends State<_ConversationView> {
   }
 
   Widget _conversation(BuildContext context) {
-    final turns = widget.turns.reversed.toList();
+    final ordered = turns.reversed.toList();
     return ShaderMask(
       // The oldest messages fade into the canvas instead of being cut off.
       shaderCallback: (r) => const LinearGradient(
@@ -247,9 +162,9 @@ class _ConversationViewState extends State<_ConversationView> {
         reverse: true,
         shrinkWrap: true,
         padding: const EdgeInsets.only(top: Space.xl),
-        itemCount: turns.length,
+        itemCount: ordered.length,
         itemBuilder: (context, i) =>
-            _turn(context, turns[i] as Map, newest: i == 0),
+            _turn(context, ordered[i] as Map, newest: i == 0),
       ),
     );
   }
@@ -263,7 +178,7 @@ class _ConversationViewState extends State<_ConversationView> {
         raw['state'] == 'interrupted' ||
         raw['state'] == 'error' ||
         raw['state'] == 'cancelled';
-    final working = newest && widget.busy && answer.isEmpty && !failed;
+    final working = newest && busy && answer.isEmpty && !failed;
     final question = '${raw['question']}';
     final brief = owner._handoutBrief(question);
     final sources = ((raw['result'] as Map?)?['sources'] as List?) ?? const [];
@@ -342,7 +257,7 @@ class _ConversationViewState extends State<_ConversationView> {
                         active: true,
                         color: cs.onSurfaceVariant,
                         child: Text(
-                          _stepLabel(widget.live, widget.sources),
+                          _stepLabel(live, _previewSources),
                           style: tt.labelLarge?.copyWith(
                             color: cs.onSurfaceVariant,
                           ),
@@ -404,17 +319,18 @@ class _ConversationViewState extends State<_ConversationView> {
                             (raw['result'] as Map)['suggestions'] as List? ??
                             const [],
                         trailing: pin,
-                        onOutline: widget.thread.aside == null
+                        onOutline:
+                            widget.thread.aside == null || busy || data == null
                             ? null
-                            : widget.onOutline,
+                            : outline,
                         onFollowup: widget.thread.aside == null
                             ? null
                             : (text) {
-                                widget.input.text = text;
-                                widget.input.selection =
-                                    TextSelection.collapsed(
-                                      offset: text.length,
-                                    );
+                                input.text = text;
+                                input.selection = TextSelection.collapsed(
+                                  offset: text.length,
+                                );
+                                _scheduleDraftSave();
                                 _focus.requestFocus();
                               },
                       ),
@@ -486,9 +402,7 @@ class _ConversationViewState extends State<_ConversationView> {
                   ),
                   if (widget.thread.aside != null)
                     TextButton(
-                      onPressed: widget.busy
-                          ? null
-                          : () => widget.onRetry?.call(raw),
+                      onPressed: busy ? null : () => start(retry: raw),
                       style: TextButton.styleFrom(
                         foregroundColor: cs.onErrorContainer,
                       ),
@@ -511,37 +425,33 @@ class _ConversationViewState extends State<_ConversationView> {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     final passage = widget.thread.passage;
-    final sources = widget.sources.cast<Map>().where(
+    final sources = _previewSources.cast<Map>().where(
       (s) =>
           passage == null ||
           (s['anchor'] as Map?)?['object_id'] != passage.objectId,
     );
-    final showScope =
-        widget.onContextScope != null || widget.contextScope == 'course';
+    final courseScope = data?['context_scope'] == 'course';
+    final canChangeScope =
+        data != null && !busy && (passage == null || courseScope);
+    final showScope = canChangeScope || courseScope;
     return DragTarget<Object>(
       onWillAcceptWithDetails: (details) {
         if (details.data is! String && details.data is! StudySelectionDrop) {
           return false;
         }
-        if (widget.loading ||
-            widget.busy ||
-            (details.data is StudySelectionDrop &&
-                widget.thread.aside == null)) {
+        if (_waiting || busy) {
           return false;
         }
-        setState(() => _hover = true);
+        _redraw(() => _hover = true);
         return true;
       },
-      onLeave: (_) => setState(() => _hover = false),
+      onLeave: (_) => _redraw(() => _hover = false),
       onAcceptWithDetails: (v) {
-        setState(() => _hover = false);
+        _redraw(() => _hover = false);
         if (v.data case final StudySelectionDrop drop) {
-          final state = owner._archive.asideBodies[widget.thread.id]?.currentState;
-          if (state != null) {
-            unawaited(owner._acceptSnapshot(drop, recipient: state));
-          }
+          unawaited(owner._acceptSnapshot(drop, recipient: this));
         } else {
-          widget.onDrop(v.data as String);
+          _dropCard(v.data as String);
         }
       },
       builder: (context, _, _) => _Well(
@@ -560,8 +470,7 @@ class _ConversationViewState extends State<_ConversationView> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    if (widget.attachments.isNotEmpty ||
-                        widget.pendingSnapshots.isNotEmpty)
+                    if (attachments.isNotEmpty || pendingSnapshots.isNotEmpty)
                       Padding(
                         padding: const EdgeInsets.fromLTRB(
                           Space.xs,
@@ -573,44 +482,45 @@ class _ConversationViewState extends State<_ConversationView> {
                           spacing: Space.sm,
                           runSpacing: Space.sm,
                           children: [
-                            for (final a in widget.attachments.cast<Map>())
+                            for (final a in attachments.cast<Map>())
                               _Shot(
                                 key: ValueKey('study-shot-${a['id']}'),
                                 image: NetworkImage(_shotUrl(a)),
-                                onRemove: widget.busy
+                                onRemove: busy
                                     ? null
-                                    : () => widget.onRemoveAttachment?.call(a),
+                                    : () {
+                                        _redraw(() => attachments.remove(a));
+                                        unawaited(save());
+                                      },
                               ),
-                            for (final p in widget.pendingSnapshots)
+                            for (final p in pendingSnapshots)
                               _Shot(
                                 key: ObjectKey(p),
                                 image: MemoryImage(p.bytes),
                                 uploading: p.uploading,
                                 failed: p.error != null,
-                                onRetry: () => widget.onSnapshotRetry?.call(p),
+                                onRetry: () => attachSnapshot(p),
                                 onRemove: p.uploading
                                     ? null
-                                    : () => widget.onRemovePending?.call(p),
+                                    : () => _redraw(
+                                        () => pendingSnapshots.remove(p),
+                                      ),
                               ),
                           ],
                         ),
                       ),
                     if (sources.isNotEmpty ||
                         showScope ||
-                        (passage == null && widget.loading))
+                        (passage == null && _waiting))
                       _SourceTray(
                         sources: sources.toList(),
-                        loading: widget.loading,
-                        reading: _readingNow(widget.live, widget.sources),
+                        loading: _waiting,
+                        reading: _readingNow(live, _previewSources),
                         onFocus: (s) => owner._focusSource(
                           StudyAnchor.fromJson(s['anchor'] as Map),
                         ),
-                        onEditVideo: widget.busy || widget.loading
-                            ? null
-                            : widget.onEditVideo,
-                        onRemove: widget.busy || widget.loading
-                            ? null
-                            : widget.onRemoveSource,
+                        onEditVideo: busy || _waiting ? null : editVideo,
+                        onRemove: busy || _waiting ? null : removeSource,
                         trailing: [
                           if (showScope)
                             Padding(
@@ -626,14 +536,22 @@ class _ConversationViewState extends State<_ConversationView> {
                                     size: 16,
                                   ),
                                   label: Text(l10n.studyCourseScopeChip),
-                                  selected: widget.contextScope == 'course',
+                                  selected: courseScope,
                                   showCheckmark: false,
                                   visualDensity: VisualDensity.compact,
-                                  onSelected: widget.onContextScope,
+                                  onSelected: !canChangeScope
+                                      ? null
+                                      : (enabled) {
+                                          _redraw(
+                                            () => data!['context_scope'] =
+                                                enabled ? 'course' : 'selected',
+                                          );
+                                          unawaited(save());
+                                        },
                                 ),
                               ),
                             ),
-                          if (widget.allowImages != null)
+                          if (_canOfferImages)
                             Tooltip(
                               message: l10n.studyAllowImagesHint,
                               child: FilterChip(
@@ -642,19 +560,17 @@ class _ConversationViewState extends State<_ConversationView> {
                                   size: 16,
                                 ),
                                 label: Text(l10n.studyAllowImages),
-                                selected: widget.allowImages!,
+                                selected: data!['allow_images'] == true,
                                 showCheckmark: false,
                                 visualDensity: VisualDensity.compact,
-                                onSelected: widget.busy
-                                    ? null
-                                    : widget.onAllowImages,
+                                onSelected: busy ? null : _setAllowImages,
                               ),
                             ),
-                          if (widget.onInspectSources != null)
+                          if (preview != null)
                             IconButton(
                               tooltip: l10n.studyInspectSources,
                               visualDensity: VisualDensity.compact,
-                              onPressed: widget.onInspectSources,
+                              onPressed: inspectSources,
                               icon: const Icon(
                                 Icons.manage_search_rounded,
                                 size: 20,
@@ -672,9 +588,11 @@ class _ConversationViewState extends State<_ConversationView> {
                 if (passage == null)
                   IconButton(
                     tooltip: l10n.studyPickSources,
-                    onPressed: widget.busy || widget.loading
+                    onPressed: busy || _waiting
                         ? null
-                        : widget.onPickSources,
+                        : data != null
+                        ? pickSources
+                        : load,
                     icon: Icon(
                       Icons.add_circle_outline_rounded,
                       color: cs.onSurfaceVariant,
@@ -695,50 +613,41 @@ class _ConversationViewState extends State<_ConversationView> {
                           (e.logicalKey != LogicalKeyboardKey.enter &&
                               e.logicalKey != LogicalKeyboardKey.numpadEnter) ||
                           HardwareKeyboard.instance.isShiftPressed ||
-                          widget.input.value.composing.isValid) {
+                          input.value.composing.isValid) {
                         return KeyEventResult.ignored;
                       }
-                      _send();
+                      start();
                       return KeyEventResult.handled;
                     },
                     child: TextField(
-                      controller: widget.input,
+                      controller: input,
                       focusNode: _focus,
                       minLines: 1,
                       maxLines: 5,
                       maxLength: 4000,
                       style: tt.bodyLarge?.copyWith(height: 1.4),
                       textInputAction: TextInputAction.newline,
-                      onChanged: (_) => widget.onDraft?.call(),
-                      decoration: InputDecoration(
-                        hintText: _hover
+                      onChanged: (_) => _scheduleDraftSave(),
+                      decoration: _questionDecoration(
+                        _hover
                             ? l10n.studyComposerDrop
                             : l10n.studyComposerHint,
-                        counterText: '',
-                        border: InputBorder.none,
-                        enabledBorder: InputBorder.none,
-                        focusedBorder: InputBorder.none,
-                        filled: false,
-                        isDense: true,
-                        contentPadding: const EdgeInsets.symmetric(
-                          vertical: Space.md,
-                        ),
                       ),
                     ),
                   ),
                 ),
                 const SizedBox(width: Space.xs),
-                widget.busy
+                busy
                     ? IconButton.filledTonal(
                         key: const ValueKey('stop'),
                         tooltip: l10n.studyStop,
-                        onPressed: widget.onStop,
+                        onPressed: stop,
                         icon: const Icon(Icons.stop_rounded),
                       )
                     : IconButton.filled(
                         key: const ValueKey('send'),
                         tooltip: l10n.studySend,
-                        onPressed: widget.loading ? null : _send,
+                        onPressed: _waiting ? null : start,
                         icon: const Icon(Icons.arrow_upward_rounded),
                       ),
               ],
