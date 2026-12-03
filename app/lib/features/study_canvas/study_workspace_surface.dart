@@ -396,8 +396,8 @@ extension _StudyWorkspaceSurface on StudyCanvasState {
             _shelf(),
             if (_showZoomControls)
               Positioned(
-                right: studyZoomInset,
-                bottom: studyZoomInset,
+                right: Space.md,
+                bottom: Space.md,
                 child: GlassSurface(
                   key: _chromeLayout.zoomKey,
                   radius: Corners.full,

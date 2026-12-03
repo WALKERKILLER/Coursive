@@ -25,7 +25,7 @@ extension _StudyCardView on StudyCanvasState {
   }
 
   bool _runningAside(StudyCard card) =>
-      card.passageAside && _archive.bodies[card.id]?.currentState?.busy == true;
+      card.passageAside && _archive.asideBodies[card.id]?.currentState?.busy == true;
 
   Widget _overviewCard(StudyCard card) {
     final chrome = StudyChrome.of(context);

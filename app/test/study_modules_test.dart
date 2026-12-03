@@ -149,6 +149,42 @@ void main() {
     await t.pumpAndSettle();
   });
 
+  testWidgets('an archived conversation can share an ID with a different placed aside', (t) async {
+    final doc = StudyDocument()..cards.add(StudyCard(
+      id: 'sidebar-history',
+      conversationId: 'placed-conversation',
+      type: 'aside',
+      layer: 'main',
+      rect: const Rect.fromLTWH(200, 210, 440, 440),
+    ));
+    final api = AnswerApi(doc.json());
+    for (final (id, draft) in [('placed-conversation', 'on the board'), ('sidebar-history', 'in the archive')]) {
+      api.conversations[id] = {
+        'id': id, 'version': 2, 'revision': 3, 'draft': draft,
+        'query': {'objects': []}, 'turns': [],
+      };
+    }
+    final state = (await fixture.open(t, api)).currentState!;
+    final board = jsonEncode(state.document!.json());
+    final archive = find.byKey(const ValueKey('study-conversation-archive'));
+    expect(find.text('on the board'), findsOneWidget);
+    await fixture.openHistory(t, id: 'sidebar-history');
+    expect(t.takeException(), isNull);
+    expect(find.descendant(of: archive, matching: find.text('in the archive')), findsOneWidget);
+    expect(jsonEncode(state.document!.json()), board);
+    await t.tap(find.byKey(const ValueKey('study-archive-resume')));
+    await t.pumpAndSettle();
+    expect(archive, findsNothing);
+    expect(state.document!.cards.map((card) => card.conversationId),
+        ['placed-conversation', 'sidebar-history']);
+    expect(find.text('on the board'), findsOneWidget);
+    expect(find.text('in the archive'), findsOneWidget);
+    expect(api.conversations['placed-conversation']!['draft'], 'on the board');
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox());
+    await t.pumpAndSettle();
+  });
+
   testWidgets('placing a note keeps its complete Markdown through a save', (t) async {
     final body = [
       '# Seminar',

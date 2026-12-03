@@ -283,15 +283,7 @@ extension _StudyMaterialReader on StudyCanvasState {
     ),
     'pdf' when _inlinePDF => const SizedBox.shrink(),
     'pdf' when !c.pageOnly => _PDFBody(owner: this, card: c),
-    'aside' => _ConversationBody(
-      key: _archive.bodies.putIfAbsent(
-        c.id,
-        () => GlobalKey<_ConversationBodyState>(),
-      ),
-      owner: this,
-      thread: _CanvasThread.fromCard(c),
-      initial: _archive.initialData[c.id],
-    ),
+    'aside' => _placedAsideBody(c),
     'markdown' when c.passageNote => SingleChildScrollView(
       primary: false,
       child: _PassageMeasure(
@@ -413,15 +405,7 @@ extension _StudyMaterialReader on StudyCanvasState {
         aside != null &&
             aside.passageAside &&
             aside.sources.any((s) => s.objectId == card.id)
-        ? _ConversationBody(
-            key: _archive.bodies.putIfAbsent(
-              aside.id,
-              () => GlobalKey<_ConversationBodyState>(),
-            ),
-            owner: this,
-            thread: _CanvasThread.fromCard(aside),
-            initial: _archive.initialData[aside.id],
-          )
+        ? _placedAsideBody(aside)
         : null;
     void closeAside() => _update(() => _reader.aside = null);
     if (card.groupFrame) return _groupReader(d, card);

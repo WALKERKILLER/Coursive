@@ -101,7 +101,6 @@ part 'study_citation_view.dart';
 part 'study_material_placement.dart';
 part 'study_conversation_run.dart';
 part 'study_connection_gesture.dart';
-part 'study_chat_archive.dart';
 part 'study_citation_navigation.dart';
 part 'study_material_drawer.dart';
 part 'study_control_layout.dart';

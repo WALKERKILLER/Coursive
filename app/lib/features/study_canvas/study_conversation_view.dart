@@ -536,7 +536,7 @@ class _ConversationViewState extends State<_ConversationView> {
       onAcceptWithDetails: (v) {
         setState(() => _hover = false);
         if (v.data case final StudySelectionDrop drop) {
-          final state = owner._archive.bodies[widget.thread.id]?.currentState;
+          final state = owner._archive.asideBodies[widget.thread.id]?.currentState;
           if (state != null) {
             unawaited(owner._acceptSnapshot(drop, recipient: state));
           }

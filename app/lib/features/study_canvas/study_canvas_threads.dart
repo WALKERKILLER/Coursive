@@ -1,8 +1,18 @@
 part of 'study_canvas.dart';
 
-/// The zoom capsule's offset from the corner and its approximate width.
-const studyZoomInset = Space.md;
-const studyZoomWidth = 172.0;
+class _CanvasConversationArchive {
+  final threads = <String, _CanvasThread>{};
+  final asideBodies = <String, GlobalKey<_ConversationBodyState>>{};
+  final initialData = <String, Map>{};
+  final messageScroll = <String?, ScrollController>{};
+  String? current;
+  bool open = false;
+
+  void close() {
+    open = false;
+    current = null;
+  }
+}
 
 /// A sidecar owns the chat history. A placed aside also has a card ID and geometry.
 class _CanvasThread {
@@ -24,6 +34,13 @@ class _CanvasThread {
 }
 
 extension _CanvasThreads on StudyCanvasState {
+  _ConversationBody _placedAsideBody(StudyCard card) => _ConversationBody(
+    key: _archive.asideBodies.putIfAbsent(card.id, GlobalKey<_ConversationBodyState>.new),
+    owner: this,
+    thread: _CanvasThread.fromCard(card),
+    initial: _archive.initialData[card.id],
+  );
+
   _CanvasThread _sidebarThread(String id) =>
       _CanvasThread(id, id, l10n.studyThreadTitle(_archive.threads.length + 1));
 
@@ -42,7 +59,6 @@ extension _CanvasThreads on StudyCanvasState {
   }
 
   Widget _conversationArchive() {
-    if (_archive.current == null) return const SizedBox.shrink();
     final thread = _archive.threads[_archive.current];
     if (thread == null) return const SizedBox.shrink();
     return Positioned.fill(
@@ -51,10 +67,7 @@ extension _CanvasThreads on StudyCanvasState {
         child: TickerMode(
           enabled: _archive.open,
           child: _ConversationBody(
-            key: _archive.bodies.putIfAbsent(
-              thread.id,
-              () => GlobalKey<_ConversationBodyState>(),
-            ),
+            key: ValueKey(thread.conversationId),
             owner: this,
             thread: thread,
           ),
