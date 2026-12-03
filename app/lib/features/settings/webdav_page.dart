@@ -70,6 +70,80 @@ String webdavSummary(Map<String, dynamic> st) {
   return '$host · $when${st['auto'] == true ? l10n.commonAutoSuffix : ''}';
 }
 
+/// Both sync modes edit the same remote account. The page owns its values
+/// and decides which of them to send when saving.
+class WebDavAccountFields extends StatefulWidget {
+  const WebDavAccountFields({
+    super.key,
+    required this.url,
+    required this.user,
+    required this.password,
+    required this.folder,
+    required this.hasSavedPassword,
+    required this.onChanged,
+    this.urlHint,
+    this.userLabel,
+    this.passwordLabel,
+  });
+  final TextEditingController url, user, password, folder;
+  final bool hasSavedPassword;
+  final VoidCallback onChanged;
+  final String? urlHint, userLabel, passwordLabel;
+
+  @override
+  State<WebDavAccountFields> createState() => _WebDavAccountFieldsState();
+}
+
+class _WebDavAccountFieldsState extends State<WebDavAccountFields> {
+  bool _obscure = true;
+
+  Widget _field(
+    TextEditingController controller,
+    String label, {
+    String? hint,
+    TextInputType? keyboard,
+    bool isPassword = false,
+  }) {
+    return TextField(
+      controller: controller,
+      keyboardType: keyboard,
+      obscureText: isPassword && _obscure,
+      autocorrect: false,
+      enableSuggestions: !isPassword,
+      onChanged: (_) => widget.onChanged(),
+      decoration: InputDecoration(
+        labelText: label,
+        helperText: hint,
+        border: const OutlineInputBorder(),
+        suffixIcon: isPassword
+            ? IconButton(
+                tooltip: _obscure ? l10n.commonShow : l10n.commonHide,
+                icon: Icon(_obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+                onPressed: () => setState(() => _obscure = !_obscure),
+              )
+            : null,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: Space.md,
+    children: [
+      _field(widget.url, l10n.webdavServer, hint: widget.urlHint, keyboard: TextInputType.url),
+      _field(widget.user, widget.userLabel ?? l10n.webdavAccount),
+      _field(
+        widget.password,
+        widget.passwordLabel ?? l10n.webdavAppPassword,
+        isPassword: true,
+        hint: widget.hasSavedPassword ? l10n.webdavKeepPassword : l10n.webdavPasswordSealed,
+      ),
+      _field(widget.folder, l10n.webdavFolder, hint: l10n.webdavFolderHelper),
+    ],
+  );
+}
+
 class WebDavPage extends StatefulWidget {
   const WebDavPage({super.key, this.api, this.events});
 
@@ -86,7 +160,6 @@ class _WebDavPageState extends State<WebDavPage> {
   Object? _error;
   String? _formError;
   bool _busy = false,
-      _obscure = true,
       _editing = false,
       _auto = true,
       _media = false;
@@ -327,59 +400,15 @@ class _WebDavPageState extends State<WebDavPage> {
           ],
         ),
         const SizedBox(height: Space.lg),
-        TextField(
-          controller: _url,
-          keyboardType: TextInputType.url,
-          autocorrect: false,
-          onChanged: (_) => setState(() => _formError = null),
-          decoration: InputDecoration(
-            labelText: l10n.webdavServer,
-            border: OutlineInputBorder(),
-          ),
-        ),
-        const SizedBox(height: Space.md),
-        TextField(
-          controller: _user,
-          autocorrect: false,
-          onChanged: (_) => setState(() => _formError = null),
-          decoration: InputDecoration(
-            labelText: preset.userLabel ?? l10n.webdavAccount,
-            border: const OutlineInputBorder(),
-          ),
-        ),
-        const SizedBox(height: Space.md),
-        TextField(
-          controller: _pass,
-          obscureText: _obscure,
-          autocorrect: false,
-          enableSuggestions: false,
-          onChanged: (_) => setState(() => _formError = null),
-          decoration: InputDecoration(
-            labelText: preset.passLabel ?? l10n.webdavAppPassword,
-            border: const OutlineInputBorder(),
-            helperText: on && hasPass
-                ? l10n.webdavKeepPassword
-                : l10n.webdavPasswordSealed,
-            suffixIcon: IconButton(
-              tooltip: _obscure ? l10n.commonShow : l10n.commonHide,
-              onPressed: () => setState(() => _obscure = !_obscure),
-              icon: Icon(
-                _obscure
-                    ? Icons.visibility_outlined
-                    : Icons.visibility_off_outlined,
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: Space.md),
-        TextField(
-          controller: _folder,
-          autocorrect: false,
-          decoration: InputDecoration(
-            labelText: l10n.webdavFolder,
-            helperText: l10n.webdavFolderHelper,
-            border: OutlineInputBorder(),
-          ),
+        WebDavAccountFields(
+          url: _url,
+          user: _user,
+          password: _pass,
+          folder: _folder,
+          userLabel: preset.userLabel,
+          passwordLabel: preset.passLabel,
+          hasSavedPassword: on && hasPass,
+          onChanged: () => setState(() => _formError = null),
         ),
         const SizedBox(height: Space.sm),
         SwitchListTile(
