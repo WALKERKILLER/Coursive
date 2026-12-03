@@ -559,11 +559,17 @@ class PlayerViewState extends State<PlayerView> {
     if (ctl.floatingBackdrop case final bytes?) {
       return Image.memory(bytes, fit: BoxFit.contain);
     }
-    final slide = ctl.slideAt(ctl.positionMs);
-    final url = widget.posterUrl ?? (slide < 0 ? null : ctl.api.fileUrl(ctl.slides[slide].path));
-    if (url == null) return const SizedBox.shrink();
-    return Image.network(url, fit: BoxFit.contain, cacheWidth: 640,
+    Widget image(String url) => Image.network(url, fit: BoxFit.contain, cacheWidth: 640,
         errorBuilder: (_, _, _) => const SizedBox.shrink());
+    if (widget.posterUrl case final url?) return image(url);
+    if (ctl.slides.isEmpty) return const SizedBox.shrink();
+    return ValueListenableBuilder(
+      valueListenable: ctl.position,
+      builder: (_, position, _) {
+        final slide = ctl.slides[ctl.slideAt(position.inMilliseconds)];
+        return image(ctl.slideUrl(slide));
+      },
+    );
   }
 
   Widget _sourcePicker(BuildContext context) {
