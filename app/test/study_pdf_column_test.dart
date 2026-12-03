@@ -5,11 +5,12 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:coursive/features/study_canvas/study_document.dart';
 import 'package:coursive/features/study_canvas/study_pdf_column.dart';
+import 'package:coursive/l10n/l10n.dart';
 import 'study_canvas_ui_test.dart' as fixture;
 
 StudyCard pdf() => StudyCard(
   id: 'pdf',
-  type: 'pdfdoc',
+  type: 'pdf',
   layer: 'main',
   rect: const Rect.fromLTWH(40, 180, 600, 472),
   title: '操作系统课件.pdf',
@@ -204,6 +205,21 @@ void main() {
       final saved = StudyDocument.fromJson(api.doc);
       expect(saved.strokes.where((s) => s.anchor == target.id), isNotEmpty);
       expect(saved.pdfPages('pdf').length, 3);
+      final written = saved.strokes.where((s) => s.anchor == target.id).map((s) => s.json()).toList();
+      final rootMenu = find.descendant(
+        of: find.byKey(const ValueKey('study-card/pdf')),
+        matching: find.byIcon(Icons.more_horiz_rounded),
+      );
+      await t.tap(rootMenu);
+      await t.pumpAndSettle();
+      await t.tap(find.text(l10n.studyCardDelete));
+      await t.pumpAndSettle();
+      expect(await state.flush(), isTrue);
+      final detached = StudyDocument.fromJson(api.doc);
+      expect(detached.cards, hasLength(3));
+      expect(detached.cards.every((c) => c.pageOnly && c.pdfColumn.isEmpty), isTrue);
+      expect(detached.cards.singleWhere((c) => c.id == target.id).page, 2);
+      expect(detached.strokes.where((s) => s.anchor == target.id).map((s) => s.json()), written);
       expect(t.takeException(), isNull);
       await t.pumpWidget(const SizedBox());
       await t.pumpAndSettle();

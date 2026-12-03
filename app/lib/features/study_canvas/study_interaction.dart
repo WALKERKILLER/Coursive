@@ -94,7 +94,7 @@ extension _StudyInteraction on StudyCanvasState {
               anchor: _stroke.anchor,
               page:
                   d.cards
-                      .where((c) => c.id == _stroke.anchor && c.type == 'pdfdoc')
+                      .where((c) => c.id == _stroke.anchor && c.type == 'pdf')
                       .firstOrNull
                       ?.page ??
                   0,
@@ -320,8 +320,6 @@ extension _StudyInteraction on StudyCanvasState {
         )
         .map((c) => c.id)
         .toSet();
-    final selected = Set<String>.of(cards);
-    cards.addAll(d.cards.where((c) => selected.contains(c.pdfColumn)).map((c) => c.id));
     final frames = d.cards.where((c) => c.groupFrame && cards.contains(c.id)).map((c) => c.id).toSet();
     final ink = d.strokes
         .where(
@@ -333,6 +331,9 @@ extension _StudyInteraction on StudyCanvasState {
         .toSet();
     if (cards.isEmpty && ink.isEmpty) return;
     d.checkpoint();
+    for (final page in d.cards) {
+      if (page.pageOnly && cards.contains(page.pdfColumn)) page.pdfColumn = '';
+    }
     if (frames.isNotEmpty) {
       for (var i = 0; i < d.strokes.length; i++) {
         final stroke = d.strokes[i];
@@ -365,7 +366,7 @@ extension _StudyInteraction on StudyCanvasState {
   bool get _hasSelectedImage => document!.cards.any((card) =>
       _selected.cardIds.contains(card.id) &&
       (card.type == 'image' ||
-          (const {'pdf', 'pdfdoc'}.contains(card.type) && card.text.trim().isEmpty)));
+          (card.type == 'pdf' && card.text.trim().isEmpty)));
 
   /// What the selection binds, one entry per source, as the composer names it.
   List<_Bound> _boundSources() {
@@ -382,7 +383,7 @@ extension _StudyInteraction on StudyCanvasState {
                 ? l10n.studyBoundLecture
                 : l10n.studyBoundCard,
             detail: [
-              if (c.type == 'pdfdoc' && c.page > 0)
+              if (c.type == 'pdf' && c.page > 0)
                 l10n.studySourcePage(c.page),
               if (_selected.detail.objectId == c.id && _selected.detail.region != null)
                 l10n.studyBoundRegion,
@@ -390,7 +391,7 @@ extension _StudyInteraction on StudyCanvasState {
             icon: switch (c.type) {
               'video' => Icons.smart_display_outlined,
               'image' => Icons.image_outlined,
-              'pdf' || 'pdfdoc' => Icons.description_outlined,
+              'pdf' => Icons.description_outlined,
               _ => Icons.notes_rounded,
             },
             readable: _readable(
@@ -414,11 +415,11 @@ extension _StudyInteraction on StudyCanvasState {
   bool? _readable(StudyCard c, Rect? region) {
     if (c.type == 'video' || c.type == 'aside') return null;
     if (region == null) {
-      return const {'image', 'pdf'}.contains(c.type)
+      return c.type == 'image'
           ? false
           : c.text.trim().isNotEmpty;
     }
-    if (c.type != 'pdfdoc' || c.quarterTurns % 4 != 0) return false;
+    if (c.type != 'pdf' || c.quarterTurns % 4 != 0) return false;
     double n(Object? v) => v is num && v.isFinite ? v.toDouble() : 0;
     return c.textBoxes.any((b) {
       final box = Rect.fromLTWH(n(b['x']), n(b['y']), n(b['w']), n(b['h']));

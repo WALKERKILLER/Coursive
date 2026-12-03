@@ -156,7 +156,7 @@ void main() {
     for (final type in [
       'image',
       'video',
-      'pdfdoc',
+      'pdf',
       'markdown',
       'aside',
     ]) {

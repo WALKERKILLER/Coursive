@@ -211,8 +211,8 @@ func TestStandaloneNotebookRoundTrip(t *testing.T) {
 			t.Fatal(err)
 		}
 		var result library.StudyImport
-		call(t, "POST", base+"/assets?name=two.pdf&paged=1", string(payload), 200, &result)
-		if len(result.Objects) != 1 || result.Objects[0].Type != "pdfdoc" {
+		call(t, "POST", base+"/assets?name=two.pdf", string(payload), 200, &result)
+		if len(result.Objects) != 1 || result.Objects[0].Type != "pdf" {
 			t.Fatalf("expected a single paged PDF card, got %+v", result.Objects)
 		}
 		reopened.Objects = append(reopened.Objects, result.Objects[0])
@@ -224,7 +224,7 @@ func TestStandaloneNotebookRoundTrip(t *testing.T) {
 		var restored library.StudyDocument
 		call(t, "GET", base+"/canvas", "", 200, &restored)
 		object := restored.Objects[len(restored.Objects)-1]
-		if object.Type != "pdfdoc" || object.Source != result.Objects[0].Source {
+		if object.Type != "pdf" || object.Source != result.Objects[0].Source {
 			t.Fatalf("paged PDF lost during canvas round-trip: %+v", object)
 		}
 		query := "/pdf-page?page=2&source=" + url.QueryEscape(object.Source)

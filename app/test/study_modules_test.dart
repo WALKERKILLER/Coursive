@@ -248,7 +248,7 @@ void main() {
         ..cards.add(
           StudyCard(
             id: 'pdf',
-            type: 'pdfdoc',
+            type: 'pdf',
             layer: 'main',
             rect: const Rect.fromLTWH(0, 0, 600, 800),
             page: 1,

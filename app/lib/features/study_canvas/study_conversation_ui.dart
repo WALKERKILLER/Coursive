@@ -23,7 +23,7 @@ extension _StudyModules on StudyCanvasState {
       },
       'object_pages': {
         for (final card in document!.cards)
-          if (ids.contains(card.id) && card.type == 'pdfdoc')
+          if (ids.contains(card.id) && card.type == 'pdf')
             card.id: card.page,
       },
       'include_video': ids.contains('lecture'),
@@ -719,7 +719,6 @@ class _ConversationBodyState extends State<_ConversationBody> {
                     (s) =>
                         const {
                           'pdf',
-                          'pdfdoc',
                           'image',
                           'ink',
                           'video',

@@ -189,8 +189,8 @@ extension _StudyEvidence on StudyCanvasState {
       return _EvidenceView.invalid(l10n.studyEvidenceMissing);
     }
     final upright = card.rotation == 0 && card.quarterTurns % 4 == 0;
-    if (card.type == 'pdfdoc' && a.page > 0 && card.page != a.page) {
-      return _EvidenceView(card, const [], page: a.page);
+    if (card.type == 'pdf' && a.page > 0 && card.page != a.page) {
+      return card.pageOnly ? _EvidenceView.invalid(l10n.studyEvidenceStale) : _EvidenceView(card, const [], page: a.page);
     }
     if (evidence['kind'] == 'exact_text' && a.end > a.start) {
       final text = card.text;
@@ -198,7 +198,7 @@ extension _StudyEvidence on StudyCanvasState {
           (a.quote.isNotEmpty && text.substring(a.start, a.end) != a.quote)) {
         return _EvidenceView.invalid(l10n.studyEvidenceStale);
       }
-      if (card.type == 'pdfdoc' && upright) {
+      if (card.type == 'pdf' && upright) {
         final lines = _textLines(card, a.start, a.end);
         if (lines.isNotEmpty) return _EvidenceView(card, lines);
       }
@@ -411,7 +411,7 @@ extension _StudyEvidence on StudyCanvasState {
     var target = view.bounds;
     if (target == null) return;
     final card = view.card;
-    if (card != null && view.rects.isNotEmpty && card.type == 'pdfdoc') {
+    if (card != null && view.rects.isNotEmpty && card.type == 'pdf') {
       // Read a passage across the page's width, with the lines around it.
       final page = _sourceBounds(card);
       target = Rect.fromLTRB(

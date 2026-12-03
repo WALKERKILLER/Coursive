@@ -38,6 +38,7 @@ class StudyCard {
     this.originalPath = '',
     this.pdfColumn = '',
     this.pdfPaged = false,
+    this.pageOnly = false,
     this.collapsed = false,
     this.positionLocked = false,
     this.expandedH = 0,
@@ -125,6 +126,8 @@ class StudyCard {
   String noteId, documentId, generation, conversationId, sourceLectureId, originalPath;
   String pdfColumn;
   bool pdfPaged;
+  final bool pageOnly;
+  bool get wholePdf => type == 'pdf' && !pageOnly;
   bool collapsed;
   bool positionLocked;
   double expandedH;
@@ -197,7 +200,7 @@ class StudyCard {
     'file' => StudyCardFamily.file,
     'markdown' when officeOriginal && const {'.ppt', '.pptx'}.any(source.toLowerCase().endsWith) => StudyCardFamily.paper,
     'markdown' => StudyCardFamily.note,
-    'pdfdoc' || 'pdf' => StudyCardFamily.paper,
+    'pdf' => StudyCardFamily.paper,
     'video' => StudyCardFamily.recording,
     'image' => StudyCardFamily.image,
     'aside' => StudyCardFamily.aside,
@@ -215,15 +218,19 @@ class StudyCard {
   bool get courseStream => type == 'video' && sourceLectureId.isNotEmpty && path.isEmpty && originalPath.isEmpty;
   bool get duplicable => type != 'aside';
   bool get readingSurface =>
-      passageAside || type == 'markdown' || type == 'pdf' || type == 'pdfdoc';
+      passageAside || type == 'markdown' || type == 'pdf';
   bool get pinnedAnswer =>
       type == 'markdown' &&
       generation.startsWith('canvas-turn:');
   factory StudyCard.fromJson(Map m) {
-    const kinds = {'markdown', 'file', 'group', 'image', 'pdf', 'pdfdoc', 'video', 'aside', 'widget'};
+    const kinds = {'markdown', 'file', 'group', 'image', 'pdf', 'video', 'aside', 'widget'};
     final noteId = m['note_id'] as String? ?? '';
+    final pageOnly = m['page_only'] == true;
+    final page = (m['page'] as num? ?? 0).toInt();
+    final pageCount = (m['page_count'] as num? ?? 0).toInt();
     if (!kinds.contains(m['type']) ||
         const {'lesson-note', 'linked-note'}.contains(m['generation']) ||
+        (pageOnly && (m['type'] != 'pdf' || page < 1 || page > pageCount)) ||
         (noteId.isNotEmpty && (m['type'] != 'markdown' || (m['text'] ?? '') != ''))) {
       throw FormatException(l10n.studyUnknownVersion);
     }
@@ -246,8 +253,8 @@ class StudyCard {
       path: '${m['path'] ?? ''}',
       source: '${m['source'] ?? ''}',
       documentId: '${m['document_id'] ?? m['source'] ?? ''}',
-      page: (m['page'] as num? ?? 0).toInt(),
-      pageCount: (m['page_count'] as num? ?? 0).toInt(),
+      page: page,
+      pageCount: pageCount,
       pageAspect: _n(m['page_aspect'], .75),
       textBoxes: (m['text_boxes'] as List? ?? []).cast<Map>(),
       generation: '${m['generation'] ?? ''}',
@@ -256,6 +263,7 @@ class StudyCard {
       originalPath: '${m['original_path'] ?? ''}',
       pdfColumn: '${m['pdf_column'] ?? ''}',
       pdfPaged: m['pdf_paged'] == true,
+      pageOnly: pageOnly,
       collapsed: m['collapsed'] == true,
       positionLocked: m['position_locked'] == true,
       expandedH: _n(m['expanded_h']),
@@ -292,6 +300,7 @@ class StudyCard {
     originalPath: originalPath,
     pdfColumn: pdfColumn,
     pdfPaged: pdfPaged,
+    pageOnly: pageOnly,
     collapsed: collapsed,
     positionLocked: positionLocked,
     expandedH: expandedH,
@@ -332,6 +341,7 @@ class StudyCard {
     'original_path': originalPath,
     if (pdfColumn.isNotEmpty) 'pdf_column': pdfColumn,
     if (pdfPaged) 'pdf_paged': true,
+    if (pageOnly) 'page_only': true,
     'collapsed': base?.folded ?? collapsed,
     if (positionLocked) 'position_locked': true,
     'expanded_h': expandedH,

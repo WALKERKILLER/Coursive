@@ -10,7 +10,7 @@ Rect studyOriginalPaper(StudyCard card, double aspect) {
     card.contentRect.left,
     card.contentRect.top + 36,
     card.contentRect.width,
-    math.max(1, height - (card.type == 'pdfdoc' ? 72 : 36)),
+    math.max(1, height - (card.wholePdf ? 72 : 36)),
   );
   final width = math.min(area.width, area.height * aspect);
   return Rect.fromCenter(
@@ -126,11 +126,11 @@ extension StudyPDFColumn on StudyDocument {
   }
 
   List<StudyCard> pdfPages(String root) =>
-      cards.where((c) => c.pdfColumn == root && c.type == 'pdf').toList()
+      cards.where((c) => c.pdfColumn == root && c.pageOnly).toList()
         ..sort((a, b) => a.page.compareTo(b.page));
 
   void beginPDFColumn(StudyCard root) {
-    if (root.type != 'pdfdoc' ||
+    if (!root.wholePdf ||
         !cards.contains(root) ||
         !canTransformCard(root)) {
       throw const FormatException('请先解锁文档和批注图层');
@@ -168,6 +168,7 @@ extension StudyPDFColumn on StudyDocument {
     final card = StudyCard(
       id: studyId(),
       type: 'pdf',
+      pageOnly: true,
       layer: root.layer,
       rect: Rect.fromLTWH(
         root.rect.left,
@@ -212,7 +213,7 @@ extension StudyPDFColumn on StudyDocument {
 
   void collapsePDFColumn(String id) {
     final root = cards
-        .where((c) => c.id == id && c.type == 'pdfdoc')
+        .where((c) => c.id == id && c.wholePdf)
         .firstOrNull;
     if (root == null) throw const FormatException('主文档已删除，请先撤销删除');
     final pages = pdfPages(id);

@@ -346,7 +346,7 @@ void main() {
         ..cards.add(
           StudyCard(
             id: 'page',
-            type: 'pdfdoc',
+            type: 'pdf',
             layer: 'main',
             rect: const Rect.fromLTWH(200, 200, 400, 420),
             title: 'Sample PDF',
@@ -418,7 +418,7 @@ void main() {
     d.cards.add(
       StudyCard(
         id: 'page',
-        type: 'pdfdoc',
+        type: 'pdf',
         layer: 'main',
         rect: const Rect.fromLTWH(200, 200, 400, 420),
         pageAspect: .75,

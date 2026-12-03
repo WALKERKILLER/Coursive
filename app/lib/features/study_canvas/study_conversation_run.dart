@@ -71,7 +71,7 @@ extension _StudyConversationRun on _ConversationBodyState {
               owner.widget.api.studyImageBytes,
               quarterTurns: card?.quarterTurns ?? 0,
               cardSize:
-                  card != null && const {'image', 'pdf'}.contains(card.type)
+                  card != null && card.type == 'image'
                   ? card.rect.size
                   : null,
             );

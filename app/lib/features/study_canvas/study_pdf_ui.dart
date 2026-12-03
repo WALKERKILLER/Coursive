@@ -124,9 +124,7 @@ class _CanvasPdf extends StatefulWidget {
     super.key,
     required this.owner,
     required this.card,
-    this.root,
   });
-  final StudyCard? root;
   final StudyCanvasState owner;
   final StudyCard card;
   @override
@@ -150,7 +148,7 @@ class _CanvasPdfState extends State<_CanvasPdf> {
       final ms=_pendingMs!;
       _pendingMs=null;
       final card=widget.card;
-      if(!player.prefs.slideFollow || widget.root!=null || card.collapsed || reader.writing) return;
+      if(!player.prefs.slideFollow || card.pageOnly || card.collapsed || reader.writing) return;
       final page=studySlidePage(card.originalPath,player.slides,_doc!.sizes.length,ms);
       if(page!=null) reader.jumpToPage(page);
     });
@@ -158,7 +156,7 @@ class _CanvasPdfState extends State<_CanvasPdf> {
   }
   void _seek(){ _pendingMs=_linked?.positionMs; _scheduleFollow(); }
   void _bind(){
-    final next=widget.root==null && widget.card.originalPath.endsWith('_课件截图版.pdf') ? widget.owner.widget.host.player : null;
+    final next=!widget.card.pageOnly && widget.card.originalPath.endsWith('_课件截图版.pdf') ? widget.owner.widget.host.player : null;
     if(identical(next,_linked)) return;
     _linked?.seekEvents.removeListener(_seek);
     _linked?.removeListener(_scheduleFollow);
@@ -185,7 +183,7 @@ class _CanvasPdfState extends State<_CanvasPdf> {
   StudyPaperLease? _lease;
 
   Future<DockPDF> _open() async {
-    final lease = widget.owner._papers.acquire(widget.root ?? widget.card);
+    final lease = widget.owner._papers.acquire(widget.card);
     _lease = lease;
     try {
       return await lease.document;
@@ -246,7 +244,7 @@ class _CanvasPdfState extends State<_CanvasPdf> {
         pdf: s.data!,
         horizontal: widget.card.pdfPaged,
         firstPage: widget.card.page,
-        singlePage: widget.root == null ? null : widget.card.page,
+        singlePage: widget.card.pageOnly ? widget.card.page : null,
         allowMouseInk:
             widget.owner._palette.isInk ||
             widget.owner._palette.tool == StudyTool.eraser,
@@ -262,6 +260,7 @@ class _CanvasPdfState extends State<_CanvasPdf> {
             widget.owner._chooseTool(eraser ? StudyTool.eraser : StudyTool.pen),
         onEraseLegacy: _eraseLegacy,
         onPage: (page) {
+          if (widget.card.pageOnly || widget.card.page == page) return;
           widget.card.page = page;
           widget.owner.document!.changed();
         },

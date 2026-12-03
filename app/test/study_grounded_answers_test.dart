@@ -310,7 +310,7 @@ void main() {
         ..cards.add(
           StudyCard(
             id: 'pdf',
-            type: 'pdfdoc',
+            type: 'pdf',
             layer: 'main',
             rect: const Rect.fromLTWH(1200, 150, 400, 600),
             source: 'deck.pdf',

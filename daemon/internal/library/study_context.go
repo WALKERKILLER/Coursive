@@ -255,10 +255,13 @@ func (l *Library) canvasContext(ctx context.Context, canvas, id string, q StudyC
 			continue
 		}
 		if page := q.ObjectPages[o.ID]; page > 0 {
+			if o.PageOnly && page != o.Page {
+				return out, ErrStudyInvalid
+			}
 			o.Page = page
 		}
 		var boxes []StudyTextBox
-		if o.Type == "pdfdoc" {
+		if o.Type == "pdf" {
 			page, err := l.CanvasPDFPage(ctx, canvas, o.Source, o.Page)
 			if err != nil {
 				return out, err
@@ -312,18 +315,13 @@ func (l *Library) canvasContext(ctx context.Context, canvas, id string, q StudyC
 		}
 		anchor := StudyAnchor{ID: "object-" + o.ID, WorkspaceID: id, ObjectID: o.ID, Kind: o.Type, DocumentID: o.DocumentID, Page: o.Page, SourceLectureID: o.SourceLectureID, OriginalPath: o.OriginalPath, Fingerprint: studyHash(text)}
 		// Anchors describe the source medium for evidence and text offsets.
-		switch anchor.Kind {
-		case "markdown":
+		if anchor.Kind == "markdown" {
 			anchor.Kind = "text"
-		case "pdfdoc":
-			anchor.Kind = "pdf"
 		}
-		if (o.Type == "pdf" || o.Type == "pdfdoc") && anchor.DocumentID == "" {
+		if o.Type == "pdf" && anchor.DocumentID == "" {
 			anchor.DocumentID = o.Source
 		}
-		if (o.Type == "pdf" || o.Type == "pdfdoc") && anchor.Page == 0 {
-			fmt.Sscanf(pathBase(o.Path), "page-%d.png", &anchor.Page)
-		}
+
 		if selection.ObjectID == o.ID {
 			if !validRegion(selection.Region, true) {
 				return out, ErrStudyInvalid
@@ -352,7 +350,7 @@ func (l *Library) canvasContext(ctx context.Context, canvas, id string, q StudyC
 			availability = "vision_required"
 		}
 		image := ""
-		if (o.Type == "pdf" || o.Type == "pdfdoc") || o.Type == "image" {
+		if o.Type == "pdf" || o.Type == "image" {
 			asset, e := l.CanvasSource(ctx, canvas, o.Path)
 			if e != nil {
 				return out, e
@@ -498,5 +496,3 @@ func studyRegionSpan(boxes []StudyTextBox, region []float64) (int, int, bool) {
 	}
 	return start, end, start >= 0
 }
-
-func pathBase(p string) string { parts := strings.Split(p, "/"); return parts[len(parts)-1] }

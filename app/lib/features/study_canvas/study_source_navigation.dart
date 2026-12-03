@@ -64,7 +64,7 @@ extension _StudySourceNavigation on StudyCanvasState {
                           // unchanged full excerpt, never a shorter prefix.
                           c.documentId == legacyIdentity &&
                               c.text == text)
-                    : c.type == (video ? 'video' : 'pdfdoc')),
+                    : c.type == (video ? 'video' : 'pdf') && !c.pageOnly),
           )
           .firstOrNull;
       if (card != null && !d.visible(card.layer)) {

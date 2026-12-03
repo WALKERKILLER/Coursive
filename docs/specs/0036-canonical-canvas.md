@@ -18,6 +18,8 @@ A Markdown card with a `note_id` reads its body from that note within the canvas
 
 All canvas operations address the canvas ID. The library skips an unrecognized document or returns an explicit unavailable state for that document. Discovery and failed opens preserve the original bytes. A fresh document must be distinguishable from an old one before writing. Other canvases, ordinary course files and lesson metadata remain accessible when an old canvas is present. Historical parts are never replayed.
 
+A PDF import retains its original file and renders the first page. An extracted page uses the same `pdf` card type with `page_only` and a one-based page number. A column arranges cards on one board. Fixed pages keep their page number when detached or forked, including when resolving quoted text.
+
 Practice takes place in Markdown or assistant chat. Existing quiz records remain available to plugins and the activity report.
 
 Opening chat history reads the sidebar conversation file on demand. Placing an aside creates a geometric card with a conversation ID. Pinning an answer creates a Markdown card with its sources. A fork of an aside snapshots the discussion as Markdown.

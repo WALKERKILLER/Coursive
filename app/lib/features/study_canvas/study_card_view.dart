@@ -81,7 +81,7 @@ extension _StudyCardView on StudyCanvasState {
         );
       return c.passageLinked ? SizedBox(width: _passageActionWidth, child: button) : button;
     }
-    final pdfColumn = c.type == 'pdfdoc' && c.pdfColumn.isNotEmpty;
+    final pdfColumn = c.wholePdf && c.pdfColumn.isNotEmpty;
     final compactHeader = c.contentRect.width / c.contentScale < 240 || (c.passageLinked && c.collapsed);
     final fitPassage = c.passageLinked && !c.collapsed && c.expandedH <= 0;
     // Rare actions live in one menu so the header never runs out of room.
@@ -211,7 +211,7 @@ extension _StudyCardView on StudyCanvasState {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         action(l10n.studyOpenMaterial, Icons.open_in_full_rounded, () => _openMaterialReader(c)),
-                        if (_inlinePDF && c.type == 'pdfdoc')
+                        if (_inlinePDF && c.wholePdf)
                           PopupMenuButton<String>(
                             tooltip: l10n.pdfCardView,
                             style: _canvasToolFeedback(context),
@@ -239,7 +239,7 @@ extension _StudyCardView on StudyCanvasState {
                             ],
                           ),
                         if (!_inlinePDF &&
-                            c.type == 'pdfdoc' &&
+                            c.wholePdf &&
                             (c.pdfColumn.isEmpty ||
                                 d.pdfPages(c.id).length < c.pageCount))
                           action(

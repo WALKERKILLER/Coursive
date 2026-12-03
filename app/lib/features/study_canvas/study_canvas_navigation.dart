@@ -77,7 +77,7 @@ extension _StudyCanvasNavigation on StudyCanvasState {
       if (includePdf)
         for (final entry in _reader.pdfBodies.entries)
           if (!_selectsPdf(entry.key) &&
-              (entry.value.currentState?.widget.root == null || expandedInk))
+              (entry.value.currentState?.widget.card.pageOnly != true || expandedInk))
             entry.value,
     ]) {
       final box = key.currentContext?.findRenderObject() as RenderBox?;

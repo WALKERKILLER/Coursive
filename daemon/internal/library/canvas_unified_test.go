@@ -218,7 +218,7 @@ func TestNotebookImportsPagedPDFFromSecondPack(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(imp.Objects) != 1 || imp.Objects[0].Type != "pdfdoc" {
+	if len(imp.Objects) != 1 || imp.Objects[0].Type != "pdf" {
 		t.Fatal(imp)
 	}
 	d, err := l.CanvasDocument(ctx, s.ID, nil)

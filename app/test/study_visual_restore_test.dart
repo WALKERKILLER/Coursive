@@ -54,7 +54,7 @@ class RestoredApi extends fixture.FixtureApi {
               ..cards.addAll([
                 StudyCard(
                   id: 'page',
-                  type: 'pdfdoc',
+                  type: 'pdf',
                   layer: 'main',
                   rect: const Rect.fromLTWH(3000, 3000, 400, 300),
                   page: 4,

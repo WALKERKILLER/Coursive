@@ -107,7 +107,7 @@ class StudyStrokeInput {
           anchor: anchor,
           page:
               d.cards
-                  .where((c) => c.id == anchor && c.type == 'pdfdoc')
+                  .where((c) => c.id == anchor && c.type == 'pdf')
                   .firstOrNull
                   ?.page ??
               0,

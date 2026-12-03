@@ -251,11 +251,6 @@ class StudyCanvasState extends State<StudyCanvas>
     libraryRoot: () => widget.pdfLibraryRoot,
     openNative: widget.openCanvasPDF,
   );
-  bool _pdfPageCard(StudyCard c) =>
-      _inlinePDF &&
-      c.type == 'pdf' &&
-      c.pdfColumn.isNotEmpty &&
-      document!.cards.any((p) => p.id == c.pdfColumn && p.type == 'pdfdoc');
   final _reader = _StudyReaderPosition();
 
   String _status = l10n.studyOpening;

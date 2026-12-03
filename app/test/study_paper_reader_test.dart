@@ -52,7 +52,7 @@ void main() {
       (t) async {
         final book = StudyCard(
           id: 'book',
-          type: 'pdfdoc',
+          type: 'pdf',
           layer: 'main',
           title: 'Lecture.pdf',
           source: 'source.pdf',

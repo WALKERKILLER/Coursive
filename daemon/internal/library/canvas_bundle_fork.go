@@ -90,11 +90,16 @@ func (l *Library) captureBundleFork(ctx context.Context, out *bundleSnapshot, op
 			return ErrStudyInvalid
 		}
 		target := folder + "/" + studyHash(rel)[:16] + path.Ext(rel)
+		if c.Type == "pdf" {
+			// The page renderer opens source.pdf beside its page previews.
+			target = folder + "/" + path.Base(rel)
+		}
 		out.files[target] = rel
 		*field = target
 	}
 	c.OriginalPath = ""
 	c.SourceLectureID = ""
+	c.PDFColumn = ""
 	c.Origin = nil
 	c.CommitID = ""
 	c.Sources = nil

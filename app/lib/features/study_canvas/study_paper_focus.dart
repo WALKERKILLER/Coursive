@@ -2,13 +2,13 @@ part of 'study_canvas.dart';
 
 extension _StudyPaperFocus on StudyCanvasState {
   Widget _paperReader(StudyDocument d, StudyCard card, Widget body) {
-    final paged = card.type == 'pdfdoc';
+    final paged = card.wholePdf;
     final native = paged && _inlinePDF;
     final page = paged ? math.max(1, card.page) : 1;
     final count = paged ? math.max(page, card.pageCount) : 1;
 
     Future<Map> read(int number) async {
-      if (!paged) return {'text': card.text};
+      if (card.pageOnly) return _papers.page(card, card.page);
       return _papers.page(card, number);
     }
 

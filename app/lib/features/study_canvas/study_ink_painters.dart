@@ -88,10 +88,7 @@ class _InkScene extends CustomPainter {
     final inCard = inlinePDF
         ? {
             for (final card in d.cards)
-              if ((card.type == 'pdfdoc' && !card.collapsed) ||
-                  (card.type == 'pdf' &&
-                      card.pdfColumn.isNotEmpty &&
-                      cards[card.pdfColumn]?.type == 'pdfdoc'))
+              if (card.type == 'pdf' && !card.collapsed)
                 card.id,
           }
         : const <String>{};

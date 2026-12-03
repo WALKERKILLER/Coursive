@@ -113,7 +113,7 @@ func TestStudyPagedPDFRealSelectionAndRestore(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	if len(out.Objects) != 1 || out.Objects[0].Type != "pdfdoc" || out.Objects[0].PageCount != 2 || len(out.Objects[0].TextBoxes) == 0 {
+	if len(out.Objects) != 1 || out.Objects[0].Type != "pdf" || out.Objects[0].PageCount != 2 || len(out.Objects[0].TextBoxes) == 0 {
 		t.Fatal("not a paged document with real text geometry", out)
 	}
 	first := out.Objects[0]
@@ -169,6 +169,68 @@ func TestStudyPagedPDFRealSelectionAndRestore(t *testing.T) {
 	}
 }
 
+func TestDetachedPDFPageKeepsItsSourceAndInkThroughAFork(t *testing.T) {
+	pdftest.RequirePagedRenderer(t)
+	l, _ := reviewFixture(t)
+	ctx := t.Context()
+	const sourceCanvas = "lec:one"
+	source := filepath.Join(t.TempDir(), "lecture.pdf")
+	pdftest.WriteTwoPagePDF(t, source)
+	file, err := os.Open(source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	material, err := l.ImportCanvasAsset(ctx, sourceCanvas, "lecture.pdf", file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	card := material.Objects[0]
+	page, err := l.CanvasPDFPage(ctx, sourceCanvas, card.Source, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	card.ID, card.PageOnly, card.Page, card.Path = "detached", true, 2, page.File
+	card.Text = "stale local preview"
+	doc, err := l.CanvasDocument(ctx, sourceCanvas, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc.Objects = append(doc.Objects, card)
+	doc.Strokes = append(doc.Strokes, StudyStroke{ID: "ink", Anchor: card.ID, Layer: "main", Page: 2,
+		Tool: "pen", Width: 2, Points: [][3]float64{{10, 20, .4}, {25, 35, .7}}})
+	doc, err = l.CanvasDocument(ctx, sourceCanvas, &doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	destination, _ := memoryCanvas(t, l, "Fork", nil)
+	fork, err := l.ForkCard(ctx, destination, ForkRequest{SourceCanvasID: sourceCanvas, SourceCardID: card.ID})
+	if err != nil || !fork.Card.PageOnly || fork.Card.Page != 2 || fork.Card.Source == card.Source {
+		t.Fatalf("forked page lost its independent source: %+v, %v", fork.Card, err)
+	}
+	for canvas, id := range map[string]string{sourceCanvas: card.ID, destination: fork.Card.ID} {
+		current, err := l.CanvasDocument(ctx, canvas, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		inkFound := false
+		for _, stroke := range current.Strokes {
+			if stroke.Anchor == id && stroke.Page == 2 && len(stroke.Points) == 2 && stroke.Points[1][2] == .7 {
+				inkFound = true
+			}
+		}
+		q := StudyContextRequest{Revision: current.Revision, Objects: []string{id}, Selection: StudySelection{ObjectID: id, End: 6}}
+		cited, err := l.CanvasContext(ctx, canvas, q)
+		if !inkFound || err != nil || len(cited.Sources) != 1 || cited.Sources[0].Anchor.Page != 2 || cited.Sources[0].Anchor.Quote != "Second" {
+			t.Fatalf("detached page evidence or ink: %+v, %v", cited, err)
+		}
+		q.ObjectPages = map[string]int{id: 1}
+		if _, err := l.CanvasContext(ctx, canvas, q); !errors.Is(err, ErrStudyInvalid) {
+			t.Fatalf("fixed-page reference admitted another page: %v", err)
+		}
+	}
+}
+
 func TestNotebookPagedPDFImportSaveAndReopen(t *testing.T) {
 	pdftest.RequirePagedRenderer(t)
 	l, _ := reviewFixture(t)
@@ -196,7 +258,7 @@ func TestNotebookPagedPDFImportSaveAndReopen(t *testing.T) {
 		t.Fatal(imported)
 	}
 	card := imported.Objects[0]
-	if card.Type != "pdfdoc" || card.PageCount != 2 {
+	if card.Type != "pdf" || card.PageCount != 2 {
 		t.Fatal(card)
 	}
 	doc, e := l.NotebookCanvas(ctx, book.ID, nil)

@@ -260,7 +260,7 @@ extension _StudyMaterialReader on StudyCanvasState {
         document!.changed();
       },
     ),
-    'pdfdoc' when _inlinePDF && !c.collapsed => _CanvasPdf(
+    'pdf' when _inlinePDF && !c.collapsed => _CanvasPdf(
       key: _reader.pdfBodies.putIfAbsent(
         c.id,
         () => GlobalKey<_CanvasPdfState>(),
@@ -268,8 +268,8 @@ extension _StudyMaterialReader on StudyCanvasState {
       owner: this,
       card: c,
     ),
-    'pdfdoc' when _inlinePDF => const SizedBox.shrink(),
-    'pdfdoc' => _PDFBody(owner: this, card: c),
+    'pdf' when _inlinePDF => const SizedBox.shrink(),
+    'pdf' when !c.pageOnly => _PDFBody(owner: this, card: c),
     'aside' => _ConversationBody(
       key: _archive.bodies.putIfAbsent(
         c.id,
@@ -290,15 +290,6 @@ extension _StudyMaterialReader on StudyCanvasState {
                 child: _selectableCardText(c),
               ),
       ),
-    ),
-    'pdf' when _pdfPageCard(c) => _CanvasPdf(
-      key: _reader.pdfBodies.putIfAbsent(
-        c.id,
-        () => GlobalKey<_CanvasPdfState>(),
-      ),
-      owner: this,
-      card: c,
-      root: document!.cards.firstWhere((p) => p.id == c.pdfColumn),
     ),
     'image' || 'pdf' => Image(
       image: ResizeImage(
@@ -471,9 +462,8 @@ extension _StudyMaterialReader on StudyCanvasState {
     final player = card.type == 'video' ? _recordingPlayer(card) : null;
     final body = switch (card.family) {
       StudyCardFamily.image => _focusImage(card),
-      StudyCardFamily.paper when card.type == 'pdf' && !_pdfPageCard(card) =>
-        _focusImage(card),
-      StudyCardFamily.paper when card.type == 'pdfdoc' && _inlinePDF =>
+      StudyCardFamily.paper when card.pageOnly && !_inlinePDF => _focusImage(card),
+      StudyCardFamily.paper when card.type == 'pdf' && _inlinePDF =>
         _CanvasPdf(
           key: _reader.pdfBodies.putIfAbsent(
             card.id,
@@ -515,7 +505,7 @@ extension _StudyMaterialReader on StudyCanvasState {
         if (player != null) ..._recordingNavigation(player),
       ],
       body: switch (card.type) {
-        'pdfdoc' || 'pdf' => _paperReader(d, card, body),
+        'pdf' => _paperReader(d, card, body),
         _ => body,
       },
     );

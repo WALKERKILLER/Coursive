@@ -514,7 +514,7 @@ extension _StudyToolbars on StudyCanvasState {
                     for (final card in document!.cards)
                       ListTile(
                         leading: Icon(
-                          card.type == 'pdf' || card.type == 'pdfdoc'
+                          card.type == 'pdf'
                               ? Icons.picture_as_pdf_outlined
                               : card.type == 'video'
                               ? Icons.play_circle_outline

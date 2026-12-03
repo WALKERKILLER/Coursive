@@ -121,9 +121,12 @@ void main() {
         return pdf;
       },
     );
-    final card = StudyCard(id: 'book', type: 'pdfdoc', layer: 'main',
+    final card = StudyCard(id: 'book', type: 'pdf', layer: 'main',
       rect: Rect.zero, source: '$assetDir/source.pdf', title: 'File');
-    final first = papers.acquire(card), second = papers.acquire(card);
+    final detached = StudyCard.fromJson({
+      ...card.json(), 'id': 'detached', 'page_only': true, 'page': 2, 'page_count': 2,
+    });
+    final first = papers.acquire(card), second = papers.acquire(detached);
     final pdf = await first.document;
     expect(await second.document, same(pdf));
     pdf.strokes.add(DockStroke(1, [Offset.zero, const Offset(.3, .6)]));
@@ -146,7 +149,7 @@ void main() {
       libraryRoot: () => fail('read local library after denial'),
       openNative: (_, _) async => fail('opened native renderer after denial'),
     );
-    final card = StudyCard(id: 'slides', type: 'pdfdoc', layer: 'main',
+    final card = StudyCard(id: 'slides', type: 'pdf', layer: 'main',
         rect: const Rect.fromLTWH(0, 0, 300, 300), source: '$assetDir/source.pdf');
     await expectLater(papers.expandedPage(card, 1, native: true),
         throwsA(isA<ApiError>().having((e) => e.status, 'status', 403)));
@@ -170,7 +173,7 @@ void main() {
     doc.cards.add(
       StudyCard(
         id: 'slides',
-        type: 'pdfdoc',
+        type: 'pdf',
         layer: 'main',
         title: 'Lecture.pdf',
         source: '$assetDir/source.pdf',

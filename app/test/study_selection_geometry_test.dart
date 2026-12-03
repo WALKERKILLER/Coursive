@@ -54,7 +54,7 @@ void main() {
     final anchor = StudyAnchor.fromJson({
       'id': 'object-page',
       'object_id': 'page',
-      'kind': 'pdfdoc',
+      'kind': 'pdf',
       'page': 3,
     });
     expect(anchor.json()['kind'], 'pdf');

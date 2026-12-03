@@ -89,6 +89,7 @@ type StudyObject struct {
 	ExpandedH       float64        `json:"expanded_h,omitempty"`
 	SourceLectureID string         `json:"source_lecture_id,omitempty"`
 	OriginalPath    string         `json:"original_path,omitempty"`
+	PageOnly        bool           `json:"page_only,omitempty"`
 	PDFPaged        bool           `json:"pdf_paged,omitempty"`
 	PDFColumn       string         `json:"pdf_column,omitempty"`
 }
@@ -349,8 +350,12 @@ func (d StudyDocument) checkFormat() error {
 		if card.NoteID != "" && (!card.externalNote() || !validStudyID(card.NoteID) || card.Text != "") {
 			return fmt.Errorf("%w：笔记引用格式", ErrStudyInvalid)
 		}
+		if card.Type == "pdf" && (path.Base(card.Source) != "source.pdf" || card.Path == "" ||
+			card.Page < 1 || card.Page > card.PageCount || card.PageCount > 5000 || !finite(card.PageAspect) || card.PageAspect <= 0) {
+			return fmt.Errorf("%w：PDF 原件或页码", ErrStudyInvalid)
+		}
 		switch card.Type {
-		case "markdown", "file", "group", "image", "pdf", "pdfdoc", "video", "aside", "widget":
+		case "markdown", "file", "group", "image", "pdf", "video", "aside", "widget":
 		default:
 			return fmt.Errorf("%w：不支持的卡片类型", ErrStudyInvalid)
 		}
@@ -401,6 +406,9 @@ func validateStudy(d StudyDocument, root *os.Root, dir string) error {
 		if a.QuarterTurns < 0 || a.QuarterTurns > 3 || (a.QuarterTurns != 0 && (d.Version < 4 || (d.Version < 6 && a.Type != "image"))) || !finite(a.Rotation) || math.Abs(a.Rotation) > math.Pi || (a.Rotation != 0 && d.Version < 6) {
 			return invalid("旋转角度或画布版本")
 		}
+		if a.PageOnly && (a.Type != "pdf" || a.PDFColumn == a.ID) {
+			return invalid("固定页引用")
+		}
 		if a.PDFColumn != "" && !validStudyID(a.PDFColumn) {
 			return invalid("PDF 列标识")
 		}
@@ -439,10 +447,7 @@ func validateStudy(d StudyDocument, root *os.Root, dir string) error {
 		if a.Page < 0 || a.PageCount < 0 || a.PageCount > 5000 || len(a.TextBoxes) > 20000 {
 			return invalid("文档页码或文字位置")
 		}
-		if a.Type == "pdfdoc" && (!finite(a.PageAspect) || a.PageAspect <= 0 || a.Source == "" || a.Path == "" || a.Page < 1 || a.Page > a.PageCount) {
-			return invalid("分页文档")
-		}
-		if (a.Type == "image" || a.Type == "pdf" || a.Type == "video") && a.Path == "" && !(a.Type == "video" && (a.OriginalPath != "" || a.courseStream())) {
+		if (a.Type == "image" || a.Type == "video") && a.Path == "" && !(a.Type == "video" && (a.OriginalPath != "" || a.courseStream())) {
 			return invalid("缺少素材")
 		}
 		ids[a.ID] = true
@@ -698,7 +703,7 @@ func importAssetAt(ctx context.Context, r *os.Root, dir, name string, reader io.
 			return out, e
 		}
 		object.PageAspect = float64(page.Width) / float64(page.Height)
-		object.Type = "pdfdoc"
+		object.Type = "pdf"
 		object.Path = page.File
 		object.Text = page.Text
 		object.Page = 1

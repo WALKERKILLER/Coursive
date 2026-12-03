@@ -105,7 +105,7 @@ int inkOnDark(int color, [String tool = 'pen']) {
 /// Whether ink anchored to [type] sits on a printed page (PDF, image) that
 /// keeps its light background in dark mode.
 bool studyOnPrintedPage(String? type) =>
-    type == 'pdf' || type == 'pdfdoc' || type == 'image';
+    type == 'pdf' || type == 'image';
 
 void paintInk(
   Canvas canvas,

@@ -46,7 +46,7 @@ void main() {
   );
 
   // Selected content remains writable; movement belongs to the title.
-  for (final type in ['markdown', 'image', 'pdfdoc']) {
+  for (final type in ['markdown', 'image', 'pdf']) {
     testWidgets(
       '$type title moves, corners resize, selected pen still writes',
       (t) async {
@@ -79,7 +79,7 @@ void main() {
         );
         // Finger body never moves a reader or its attached ink.
         final scaled = actual.cards.single.rect;
-        if (type == 'markdown' || type == 'pdfdoc') {
+        if (type == 'markdown' || type == 'pdf') {
           await t.dragFrom(origin + scaled.center, const Offset(0, -40));
           expect(actual.cards.single.rect, scaled);
         }

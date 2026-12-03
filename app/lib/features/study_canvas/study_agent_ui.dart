@@ -15,19 +15,8 @@ Rect _normalizeRegion(Rect r, Rect parent) => Rect.fromLTWH(
 );
 
 Rect _sourceBounds(StudyCard card) {
-  if (card.type != 'pdfdoc') return card.rect;
-  final area = Rect.fromLTWH(
-    card.rect.left,
-    card.rect.top + 36,
-    card.rect.width,
-    math.max(1, card.rect.height - 72),
-  );
-  var width = area.width, height = width / card.pageAspect;
-  if (height > area.height) {
-    height = area.height;
-    width = height * card.pageAspect;
-  }
-  return Rect.fromCenter(center: area.center, width: width, height: height);
+  if (card.type != 'pdf') return card.rect;
+  return studyOriginalPaper(card, card.pageAspect);
 }
 
 extension _StudyAgentUI on StudyCanvasState {

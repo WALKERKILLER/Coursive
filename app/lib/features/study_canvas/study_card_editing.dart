@@ -9,7 +9,7 @@ extension _StudyCardEditing on StudyCanvasState {
         return quote.replaceAll(RegExp(r'\s+'), ' ').characters.take(60).toString();
       }
     }
-    if (card.type == 'pdf' && card.pdfColumn.isNotEmpty) {
+    if (card.pageOnly) {
       return l10n.studyCardPdfPage(card.title, card.page, card.pageCount);
     }
     return card.title;

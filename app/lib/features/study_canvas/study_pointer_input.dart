@@ -65,7 +65,7 @@ extension _StudyPointerInput on StudyCanvasState {
     final paper =
         card != null &&
         _inlinePDF &&
-        (card.type == 'pdfdoc' || _pdfPageCard(card)) &&
+        card.type == 'pdf' &&
         !header;
     final reading = card != null && !header && (paper ||
         card.type == 'markdown' || (_palette.tool == StudyTool.select && card.readingSurface));
@@ -426,7 +426,7 @@ extension _StudyPointerInput on StudyCanvasState {
             anchor: _stroke.anchor,
             page:
                 d.cards
-                    .where((c) => c.id == _stroke.anchor && c.type == 'pdfdoc')
+                    .where((c) => c.id == _stroke.anchor && c.type == 'pdf')
                     .firstOrNull
                     ?.page ??
                 0,
