@@ -11,8 +11,7 @@ package pluginfabric
 //     pool's local channel; GET /api/asr/local.
 //   - CloudASR: internal/asr channels; GET /api/asr.
 //   - TranscriptSearch: the library's full-text search; GET /api/search.
-//   - CanvasPreview: canvas and PDF previews; POST /api/export/pdf-preview and
-//     the study-canvas material route (internal/library).
+//   - CanvasPreview: GET /api/canvases/{id}/pdf-page renders imported material.
 //
 // The task that changes a data boundary, such as on-device recognition to a
 // cloud channel, is the resolver's consent case (spec 0031), not this file's.

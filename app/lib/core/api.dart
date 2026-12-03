@@ -263,6 +263,7 @@ class Api {
       post('${canvasPath(id)}/materials/attach',{'pack_id':pack,'path':path});
   Future<dynamic> listCanvasMaterials(String id) => get('${canvasPath(id)}/material');
   Future<dynamic> importCanvasMaterial(String id, String path) => post('${canvasPath(id)}/material', {'path': path});
+  /// Renders a one-based page from the PDF source imported into this canvas.
   Future<dynamic> canvasPdfPage(String id, String source, int page) =>
       get('${canvasPath(id)}/pdf-page', {'source': source, 'page': page.toString()});
   Future<dynamic> canvasConversation(String id, String conversation) =>

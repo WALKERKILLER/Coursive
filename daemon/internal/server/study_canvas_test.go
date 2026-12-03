@@ -234,6 +234,7 @@ func TestStandaloneNotebookRoundTrip(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		call(t, "POST", "/api/export/pdf-preview?page=2", string(payload), 404, nil)
 		var result library.StudyImport
 		call(t, "POST", base+"/assets?name=two.pdf", string(payload), 200, &result)
 		if len(result.Objects) != 1 || result.Objects[0].Type != "pdf" {

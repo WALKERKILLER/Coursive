@@ -43,7 +43,7 @@ PDF 模块标题栏的「在画布展开为一列」将各页按页码竖向铺�
 | 导入课件 | `POST /api/canvases/{id}/material` | 接收已关联课程资料的相对路径 `path`，返回可放置的卡片 |
 | 读取外链笔记卡 | `GET /api/canvases/{id}/cards/{card}/note` | 返回笔记的 `id`、Markdown `body`，空正文返回空字符串 |
 | 编辑外链笔记卡 | `PUT /api/canvases/{id}/cards/{card}/note` | 传入 `document_id`、读到的完整 `base_body` 和新 `body`。正文或引用已变更返回 409，找不到卡片或无权引用笔记返回 404 |
-| 导出预览 | `POST /api/export/pdf-preview?page=n` | 应用即将保存的 PDF 字节（不超过 40 MiB）；返回该页 PNG、页数与尺寸，不保存文件。仅供应用使用，Node 客户端不调用 |
+| 读取 PDF 页 | `GET /api/canvases/{id}/pdf-page` | `source` 为当前画布已导入的 PDF 路径，`page` 从 1 开始。返回页面图片路径、尺寸、文字与文字框。 |
 
 画布列表和草稿收件箱分别跳过损坏的单条记录，按 ID 访问时返回错误。Daemon 把旧版外部草稿中扁平的 `add` 文本操作读成待审卡片；首次接受或拒绝时保存决定，并保留旧稿的 `base` 为 `base_hash`。新建草稿也可随 `base_revision` 提交 `base_hash`，两者均在创建时与所读文档核对。导出遇到损坏草稿时返回错误，以便保留完整的原始资料。
 

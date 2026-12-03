@@ -189,6 +189,7 @@ export const importCanvasAsset = (id,name,bytes) => uploadAssetAt(canvasPath(id)
 export const attachCanvasLecture = (id,pack,lecture) => api('POST',`${canvasPath(id)}/materials/attach`,{pack_id:pack,lecture_id:lecture});
 export const attachCanvasMaterial = (id,pack,path) => api('POST',`${canvasPath(id)}/materials/attach`,{pack_id:pack,path});
 export const importCanvasMaterial = (id,path) => api('POST',`${canvasPath(id)}/material`,{path});
+// Read a one-based page from the PDF source imported into this canvas.
 export const readCanvasPDFPage = (id,source,page) => get(`${canvasPath(id)}/pdf-page?${new URLSearchParams({source,page})}`);
 // The daemon validates the full selection (24 sources including grouped ink).
 // The result scopes source reads and selected object IDs to their owning canvas.

@@ -45,7 +45,7 @@ Go validates good, resolved and accepted proposals and rejects malformed ones, s
 
 ## Evidence
 
-- Go: [study_conversation_test.go](../../daemon/internal/library/study_conversation_test.go) (`TestStudyConversationValidatesOutlineProposals`), [outline_note_test.go](../../daemon/internal/library/outline_note_test.go), [pdf_preview_test.go](../../daemon/internal/library/pdf_preview_test.go).
+- Go: [study_conversation_test.go](../../daemon/internal/library/study_conversation_test.go) (`TestStudyConversationValidatesOutlineProposals`), [outline_note_test.go](../../daemon/internal/library/outline_note_test.go), the exported-byte preview test at commit `5605914` (`pdf_preview_test.go`).
 - Node: [canvas-agent.test.mjs](../../agent/src/canvas-agent.test.mjs) (outline tests and the shared fixture).
 - Flutter: At commit `5605914`, `study_outline_archive_test.dart` and `outline_export_test.dart`, which checks a seven-section A4 outline with Chinese, math and code through Poppler: text layer, contents pages matching headings, no stranded headings, footer page numbers and different bytes for Letter.
 - Not observed yet: outline quality with a real model, an Android tablet, an external PDF reader opened from the file manager, screen readers and Windows or macOS saves.
