@@ -426,27 +426,30 @@ void main() {
     });
   }
 
-  testWidgets('a recording from another file keeps its own controls and idle speed', (t) async {
-    final doc = StudyDocument()..cards.clear()..cards.add(
-      StudyCard(id: 'other', type: 'video', layer: 'main', title: 'Other file',
-          rect: const Rect.fromLTWH(100, 120, 600, 340),
-          sourceLectureId: 'fixture', originalPath: 'lesson/other.mp4'),
-    );
-    final api = FixtureApi(doc.json())..responses['/api/lectures/fixture'] = {
-      'lecture': {'segments': 1},
-      'assets': [{'kind': 'video', 'path': 'lesson/recording.mp4'}],
-    };
-    await open(t, api);
-    expect(find.byType(PlayerView), findsNothing);
-    expect(find.byTooltip(l10n.playerBookmarkTooltip), findsNothing);
-    expect(find.byTooltip(l10n.playerSubtitlesTooltip), findsNothing);
-    await t.tap(find.byTooltip(l10n.playerSpeedTooltip));
-    await t.pumpAndSettle();
-    await t.tap(find.text(speedLabel(1.5)));
-    await t.pumpAndSettle();
-    expect(find.text(speedLabel(1.5)), findsOneWidget);
-    expect(find.byType(PlayerView), findsNothing);
-  });
+  for (final localCopy in [false, true]) {
+    testWidgets('a ${localCopy ? 'canvas-local' : 'different'} file keeps its own controls and idle speed', (t) async {
+      final doc = StudyDocument()..cards.clear()..cards.add(
+        StudyCard(id: 'other', type: 'video', layer: 'main', title: 'Other file',
+            rect: const Rect.fromLTWH(100, 120, 600, 340),
+            sourceLectureId: 'fixture', path: localCopy ? 'study-assets/local.mp4' : '',
+            originalPath: localCopy ? 'lesson/recording.mp4' : 'lesson/other.mp4'),
+      );
+      final api = FixtureApi(doc.json())..responses['/api/lectures/fixture'] = {
+        'lecture': {'segments': 1},
+        'assets': [{'kind': 'video', 'path': 'lesson/recording.mp4'}],
+      };
+      await open(t, api);
+      expect(find.byType(PlayerView), findsNothing);
+      expect(find.byTooltip(l10n.playerBookmarkTooltip), findsNothing);
+      expect(find.byTooltip(l10n.playerSubtitlesTooltip), findsNothing);
+      await t.tap(find.byTooltip(l10n.playerSpeedTooltip));
+      await t.pumpAndSettle();
+      await t.tap(find.text(speedLabel(1.5)));
+      await t.pumpAndSettle();
+      expect(find.text(speedLabel(1.5)), findsOneWidget);
+      expect(find.byType(PlayerView), findsNothing);
+    });
+  }
 
   testWidgets('a canvas recording link pans to the recording and seeks in place', (t) async {
     final player = FixturePlayer();

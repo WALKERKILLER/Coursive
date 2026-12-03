@@ -134,9 +134,10 @@ extension _StudyMaterialReader on StudyCanvasState {
 
   Widget _recordingSurface(StudyDocument d, StudyCard c) {
     if (_usesHostRecording(c)) return _snapshotVideo(c, _videoInput(widget.video));
-    final linked = c.sourceLectureId.isEmpty || (!c.courseStream && c.originalPath.isEmpty)
+    final linked = c.sourceLectureId.isEmpty || c.path.isNotEmpty
         ? null
-        : _recordingInfo(c.sourceLectureId);
+        : _recordingInfo(c.sourceLectureId).then((info) =>
+            c.courseStream || info?.paths.contains(c.originalPath) == true ? info : null);
     if (_reader.localVideo != c.id) {
       return _snapshotVideo(
         c,
@@ -145,9 +146,7 @@ extension _StudyMaterialReader on StudyCanvasState {
             future: linked,
             builder: (context, snapshot) {
               final prefs = context.watch<UiPrefs?>();
-              final info = c.courseStream || snapshot.data?.paths.contains(c.originalPath) == true
-                  ? snapshot.data
-                  : null;
+              final info = snapshot.data;
               final position =
                   _reader.localVideoTimes[c.id] ?? info?.position ?? 0;
               return EmbeddedVideoPreview(
@@ -220,10 +219,7 @@ extension _StudyMaterialReader on StudyCanvasState {
           onReady: () {
             if (mounted && identical(document, d) && _reader.current == c.id) _update(() {});
           },
-          linkedRecording: () async {
-            final info = await linked;
-            return c.courseStream || info?.paths.contains(c.originalPath) == true ? info : null;
-          },
+          linkedRecording: () async => await linked,
           initialMs: _reader.localVideoTimes[c.id],
           initialRate: _reader.videoRates[c.id],
           onRate: (rate) => _reader.videoRates[c.id] = rate,

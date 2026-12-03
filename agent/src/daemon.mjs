@@ -185,6 +185,7 @@ export const saveCanvasViewport = (id, viewport) => api('PUT', `${canvasPath(id)
 // Imported text and Office documents yield Markdown cards. The original stays in source.
 // A PDF import returns one pdf card. Its page_only views reference the same source.
 export const importCanvasAsset = (id,name,bytes) => uploadAssetAt(canvasPath(id),name,bytes);
+// A recorded lecture is placed as a video card.
 export const attachCanvasLecture = (id,pack,lecture) => api('POST',`${canvasPath(id)}/materials/attach`,{pack_id:pack,lecture_id:lecture});
 export const attachCanvasMaterial = (id,pack,path) => api('POST',`${canvasPath(id)}/materials/attach`,{pack_id:pack,path});
 export const importCanvasMaterial = (id,path) => api('POST',`${canvasPath(id)}/material`,{path});

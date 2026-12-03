@@ -7,7 +7,10 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
+
+	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
 
 type StudyMediaClip struct {
@@ -15,6 +18,69 @@ type StudyMediaClip struct {
 	ImagePath    string `json:"image_path,omitempty"`
 	Fingerprint  string `json:"fingerprint"`
 	Availability string `json:"availability"`
+}
+
+// Use a course transcript only for a mounted stream or its indexed original
+// video. A local clip can contribute its own frame and transcribed audio.
+func (l *Library) recordingContext(ctx context.Context, canvas string, card StudyObject, at int64, span []int64, anchor *StudyAnchor) (StudyMediaClip, error) {
+	from, to := max(0, at-45000), at+15000
+	if span != nil {
+		if len(span) != 2 {
+			return StudyMediaClip{}, ErrStudyInvalid
+		}
+		from, to = span[0], span[1]
+	}
+	if from < 0 || to <= from || to-from > 180000 || to > 7*24*3600*1000 {
+		return StudyMediaClip{}, ErrStudyInvalid
+	}
+	anchor.TimeStartMs, anchor.TimeEndMs = from, to
+	clip, cached := l.CachedStudyClip(ctx, canvas, card.ID, from, to)
+	if !cached {
+		clip.Availability = "transcript_missing; selected local clip can be transcribed on demand"
+		clip.Fingerprint = studyHash("")
+	}
+	anchor.Fingerprint = clip.Fingerprint
+	if card.SourceLectureID == "" || card.Path != "" {
+		return clip, nil
+	}
+	h, err := l.resolveCanvas(ctx, canvas)
+	if err != nil {
+		return StudyMediaClip{}, err
+	}
+	defer h.Root.Close()
+	if err := l.canvasSourceCheck(ctx, h)("", card.SourceLectureID); err != nil {
+		return StudyMediaClip{}, err
+	}
+	if card.OriginalPath != "" {
+		assets, err := l.Store.Assets(ctx, card.SourceLectureID)
+		if err != nil {
+			return StudyMediaClip{}, err
+		}
+		if !slices.ContainsFunc(assets, func(a store.Asset) bool {
+			return a.Kind == "video" && a.Path == card.OriginalPath
+		}) {
+			return clip, nil
+		}
+	}
+	segments, err := l.Store.Segments(ctx, card.SourceLectureID, from, to)
+	if err != nil {
+		return StudyMediaClip{}, err
+	}
+	var transcript strings.Builder
+	for _, s := range segments {
+		line := fmt.Sprintf("[%d–%d ms] %s\n", s.StartMs, s.EndMs, s.Text)
+		if transcript.Len()+len(line) > 24000 {
+			break
+		}
+		transcript.WriteString(line)
+	}
+	if transcript.Len() > 0 {
+		clip.Text = transcript.String()
+		clip.Availability = "timestamped_transcript"
+		clip.Fingerprint = studyHash(clip.Text)
+		anchor.Fingerprint = clip.Fingerprint
+	}
+	return clip, nil
 }
 
 // A lecture may reference its legacy course directory or an explicitly mounted

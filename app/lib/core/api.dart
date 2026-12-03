@@ -253,6 +253,7 @@ class Api {
   /// A PDF import returns one pdf card. Extracted pages retain the source and page_only.
   Future<dynamic> importCanvasAsset(String id, String name, Stream<List<int>> bytes, int length) =>
       upload('${canvasPath(id)}/assets', {'name': name}, bytes, length);
+  /// A recorded lecture is placed as a video card.
   Future<dynamic> attachCanvasLecture(String id,String pack,String lecture) =>
       post('${canvasPath(id)}/materials/attach',{'pack_id':pack,'lecture_id':lecture});
   Future<dynamic> attachCanvasMaterial(String id,String pack,String path) =>

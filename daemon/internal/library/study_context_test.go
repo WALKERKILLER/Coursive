@@ -4,10 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/walkerkiller/coursive/daemon/internal/store"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"unicode/utf16"
+
+	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
 
 func TestStudyContextSelectionTimesAndVisibility(t *testing.T) {
@@ -77,6 +80,167 @@ func TestStudyContextSelectionTimesAndVisibility(t *testing.T) {
 	q.Revision--
 	if _, e = l.CanvasContext(ctx, "lec:one", q); !errors.Is(e, ErrStudyConflict) {
 		t.Fatal("stale context accepted", e)
+	}
+}
+
+func TestRecordingContextFollowsSelectedCourseMedia(t *testing.T) {
+	l, segments := reviewFixture(t)
+	ctx := t.Context()
+	lecture, err := l.Store.Lecture(ctx, "one")
+	if err != nil {
+		t.Fatal(err)
+	}
+	videoPath := lecture.Dir + "/source.mp4"
+	if err := os.WriteFile(filepath.Join(l.Root, videoPath), []byte("original video"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := l.Store.PutAsset(ctx, store.Asset{LectureID: lecture.ID, Kind: "video", Path: videoPath}); err != nil {
+		t.Fatal(err)
+	}
+	book, err := l.CreateCanvas(ctx, "Recordings", []string{"os"}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = l.AttachLecture(ctx, book.ID, "os", lecture.ID); err != nil {
+		t.Fatal(err)
+	}
+	imported, err := l.ImportCanvasMaterial(ctx, book.ID, videoPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc, err := l.CanvasDocument(ctx, book.ID, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc.Objects = append(doc.Objects, imported.Objects...)
+	doc, err = l.CanvasDocument(ctx, book.ID, &doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(doc.Objects) != 2 {
+		t.Fatalf("expected a course stream and its original, got %v", doc.Objects)
+	}
+	for _, card := range doc.Objects {
+		t.Run(card.ID, func(t *testing.T) {
+			query := StudyContextRequest{Revision: doc.Revision, Objects: []string{card.ID}, VideoRanges: map[string][]int64{card.ID: {4500, 6500}}}
+			result, err := l.CanvasContext(ctx, book.ID, query)
+			if err != nil || len(result.Sources) != 1 {
+				t.Fatal(err, result)
+			}
+			source := result.Sources[0]
+			if source.ID != "object-"+card.ID || source.Anchor.WorkspaceID != book.ID || source.Anchor.TimeStartMs != 4500 || source.Anchor.TimeEndMs != 6500 ||
+				source.Availability != "timestamped_transcript" || !strings.Contains(source.Text, segments[1].Text) || strings.Contains(source.Text, segments[0].Text) {
+				t.Fatalf("wrong recording window or owner: %+v", source)
+			}
+		})
+	}
+	// A different mounted course must not give a stale recording new access
+	// to its previous owner's transcript.
+	if err := l.Store.UpsertCourse(ctx, store.Course{ID: "other", Title: "Other"}); err != nil {
+		t.Fatal(err)
+	}
+	other := []string{"other"}
+	if _, err := l.PatchCanvas(ctx, book.ID, CanvasPatch{PackIDs: &other}); err != nil {
+		t.Fatal(err)
+	}
+	for _, card := range doc.Objects {
+		result, err := l.CanvasContext(ctx, book.ID, StudyContextRequest{Revision: doc.Revision, Objects: []string{card.ID}})
+		if !errors.Is(err, ErrStudyInvalid) || len(result.Sources) != 0 {
+			t.Fatalf("recording from unmounted course: %+v, %v", result, err)
+		}
+	}
+	original, err := os.ReadFile(filepath.Join(l.Root, videoPath))
+	if err != nil || string(original) != "original video" {
+		t.Fatal("original video changed", err)
+	}
+}
+
+func TestCourseLabelsDoNotLendCaptionsToAnUnrelatedVideo(t *testing.T) {
+	l, _ := reviewFixture(t)
+	ctx := t.Context()
+	lecture, err := l.Store.Lecture(ctx, "one")
+	if err != nil {
+		t.Fatal(err)
+	}
+	original := lecture.Dir + "/extra.mp4"
+	if err := os.WriteFile(filepath.Join(l.Root, original), []byte("another recording"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	book, err := l.CreateCanvas(ctx, "Local video", []string{"os"}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	file, err := l.ImportCanvasMaterial(ctx, book.ID, original)
+	if err != nil {
+		t.Fatal(err)
+	}
+	local, err := l.ImportCanvasAsset(ctx, book.ID, "local.mp4", strings.NewReader("my clip"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	local.Objects[0].OriginalPath = original
+	local.Objects[0].SourceLectureID = lecture.ID
+	doc, err := l.CanvasDocument(ctx, book.ID, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc.Objects = append(file.Objects, local.Objects...)
+	doc, err = l.CanvasDocument(ctx, book.ID, &doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, card := range doc.Objects {
+		result, err := l.CanvasContext(ctx, book.ID, StudyContextRequest{Revision: doc.Revision, Objects: []string{card.ID}})
+		if err != nil || len(result.Sources) != 1 || result.Sources[0].Text != "" {
+			t.Fatalf("unrelated recording: %+v, %v", result, err)
+		}
+	}
+}
+
+func TestAttachLectureWithoutLocalFilesPreservesPlaybackOrReference(t *testing.T) {
+	l, _ := reviewFixture(t)
+	ctx := t.Context()
+	book, err := l.CreateCanvas(ctx, "Lectures", nil, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, lecture := range []store.Lecture{
+		{ID: "stream", CourseID: "os", Title: "Remote stream", HasPlayback: true},
+		{ID: "text", CourseID: "os", Title: "Reading [1]"},
+	} {
+		if err := l.Store.UpsertLectures(ctx, []store.Lecture{lecture}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := l.AttachLecture(ctx, book.ID, "os", lecture.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	doc, err := l.CanvasDocument(ctx, book.ID, nil)
+	if err != nil || len(doc.Objects) != 2 {
+		t.Fatal(err, doc)
+	}
+	stream, link := doc.Objects[0], doc.Objects[1]
+	if !stream.courseStream() || stream.SourceLectureID != "stream" || link.Type != "markdown" || !strings.Contains(link.Text, "coursive://lecture/text") {
+		t.Fatalf("remote stream or course reference lost: %v", doc.Objects)
+	}
+}
+
+func TestHiddenPrimaryRecordingCannotSupplyImplicitTranscript(t *testing.T) {
+	l, _ := reviewFixture(t)
+	ctx := t.Context()
+	doc, err := l.CanvasDocument(ctx, "lec:one", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc.Layers = append(doc.Layers, StudyLayer{ID: "hidden", Name: "Hidden"})
+	doc.Objects[0].Layer = "hidden"
+	doc, err = l.CanvasDocument(ctx, "lec:one", &doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := l.CanvasContext(ctx, "lec:one", StudyContextRequest{Revision: doc.Revision, IncludeVideo: true})
+	if !errors.Is(err, ErrStudyInvalid) || len(result.Sources) != 0 {
+		t.Fatalf("hidden recording produced context: %+v, %v", result, err)
 	}
 }
 

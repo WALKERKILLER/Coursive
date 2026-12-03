@@ -223,6 +223,10 @@ func (l *Library) CanvasContext(ctx context.Context, canvas string, q StudyConte
 	for _, o := range d.Objects {
 		objects[o.ID] = o
 	}
+	primary := objects["lecture"]
+	if q.IncludeVideo && (!hasLecture || !primary.courseStream() || primary.SourceLectureID != lecture || !visible[primary.Layer]) {
+		return out, ErrStudyInvalid
+	}
 	if q.Selection.ObjectID != "" && !chosen[q.Selection.ObjectID] {
 		return out, ErrStudyInvalid
 	}
@@ -353,24 +357,11 @@ func (l *Library) CanvasContext(ctx context.Context, canvas string, q StudyConte
 			}
 		}
 		if o.Type == "video" {
-			availability = "transcript_missing; selected local clip can be transcribed on demand"
-			at := q.ObjectVideoMs[o.ID]
-			anchor.TimeStartMs = int64(math.Max(0, float64(at-45000)))
-			anchor.TimeEndMs = at + 15000
-			if span := q.VideoRanges[o.ID]; len(span) == 2 {
-				anchor.TimeStartMs = span[0]
-				anchor.TimeEndMs = span[1]
+			clip, err := l.recordingContext(ctx, canvas, o, q.ObjectVideoMs[o.ID], q.VideoRanges[o.ID], &anchor)
+			if err != nil {
+				return out, err
 			}
-			if anchor.TimeStartMs < 0 || anchor.TimeEndMs <= anchor.TimeStartMs || anchor.TimeEndMs-anchor.TimeStartMs > 180000 {
-				return out, ErrStudyInvalid
-			}
-			image = ""
-			if clip, ok := l.CachedStudyClip(ctx, canvas, o.ID, anchor.TimeStartMs, anchor.TimeEndMs); ok {
-				text = clip.Text
-				image = clip.ImagePath
-				availability = clip.Availability
-				anchor.Fingerprint = clip.Fingerprint
-			}
+			text, image, availability = clip.Text, clip.ImagePath, clip.Availability
 		}
 		// Share the bounded excerpt among the remaining selected objects.
 		remaining := len(q.Objects) - i
@@ -414,47 +405,17 @@ func (l *Library) CanvasContext(ctx context.Context, canvas string, q StudyConte
 		if len(out.Sources) >= maxStudySources {
 			return out, ErrStudyLimit
 		}
-		if !hasLecture {
-			return out, ErrStudyInvalid
+		var span []int64
+		if q.FromMs != 0 || q.ToMs != 0 {
+			span = []int64{q.FromMs, q.ToMs}
 		}
-		from, to := q.FromMs, q.ToMs
-		if to == 0 {
-			from = int64(math.Max(0, float64(q.VideoMs-45000)))
-			to = q.VideoMs + 15000
+		a := StudyAnchor{ID: "lecture-video", WorkspaceID: canvas, ObjectID: primary.ID, Kind: "video"}
+		clip, err := l.recordingContext(ctx, canvas, primary, q.VideoMs, span, &a)
+		if err != nil {
+			return out, err
 		}
-		if from < 0 || to <= from || to-from > 180000 || to > 7*24*3600*1000 {
-			return out, ErrStudyInvalid
-		}
-		segments, e := l.Store.Segments(ctx, lecture, from, to)
-		if e != nil {
-			return out, e
-		}
-		var b strings.Builder
-		for _, s := range segments {
-			line := fmt.Sprintf("[%d–%d ms] %s\n", s.StartMs, s.EndMs, s.Text)
-			if b.Len()+len(line) > 24000 {
-				break
-			}
-			b.WriteString(line)
-		}
-		text := b.String()
-		availability := "timestamped_transcript"
-		if text == "" {
-			availability = "transcript_missing; start transcription in the existing player"
-		}
-		image := ""
-		fingerprint := studyHash(text)
-		if clip, ok := l.CachedStudyClip(ctx, canvas, "lecture", from, to); ok {
-			image = clip.ImagePath
-			if text == "" {
-				text = clip.Text
-				availability = clip.Availability
-				fingerprint = clip.Fingerprint
-			}
-		}
-		text, _ = studyTextPrefix(text, budget)
-		a := StudyAnchor{ID: "lecture-video", WorkspaceID: canvas, ObjectID: "lecture", Kind: "video", TimeStartMs: from, TimeEndMs: to, Fingerprint: fingerprint}
-		out.Sources = append(out.Sources, StudyContextSource{ID: a.ID, Label: "当前课程视频的邻近讲解", Kind: "video", Availability: availability, Text: text, ImagePath: image, Anchor: a})
+		text, _ := studyTextPrefix(clip.Text, budget)
+		out.Sources = append(out.Sources, StudyContextSource{ID: a.ID, Label: "当前课程视频的邻近讲解", Kind: "video", Availability: clip.Availability, Text: text, ImagePath: clip.ImagePath, Anchor: a})
 	}
 	return out, nil
 }

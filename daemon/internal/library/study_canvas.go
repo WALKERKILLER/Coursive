@@ -132,12 +132,13 @@ func emptyStudy(lecture string) StudyDocument {
 		Objects: []StudyObject{}, Strokes: []StudyStroke{},
 	}
 	if lecture != "" {
-		doc.Objects = append(doc.Objects, StudyObject{
-			ID: "lecture", Type: "video", SourceLectureID: lecture,
-			Layer: "main", W: 880, H: 550, Title: "课程视频",
-		})
+		doc.Objects = append(doc.Objects, courseVideoCard("lecture", lecture, "课程视频"))
 	}
 	return doc
+}
+
+func courseVideoCard(id, lecture, title string) StudyObject {
+	return StudyObject{ID: id, Type: "video", SourceLectureID: lecture, Layer: "main", W: 880, H: 550, Title: title}
 }
 
 // A course stream resolves through indexed lecture media. File-backed videos
