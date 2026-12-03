@@ -14,7 +14,7 @@ The document API continues to exchange a versioned canvas and its base hash. The
 
 The split representation has immutable, content-addressed change records. Each change names its parent revisions and the parts it updates. Card metadata, connections, plugin objects, bounded groups of strokes and Markdown bodies have separate files. The identifier of each entity survives export. A card's revision identifies the body that belongs to that revision. The reader accepts a change only when all parents and referenced files are complete and verified. A deletion is an explicit change. Concurrent versions remain recoverable, including an edit concurrent with deletion.
 
-Course and standalone canvases persist only as a split file set. The reader serves the last verified complete change during a partial transfer and refuses writes until the complete set arrives. A new lesson without a saved file set has its default canvas. Export a specific head when recovering an independently changed card.
+Course and standalone canvases persist only as a split file set. The reader serves the last verified complete change during a partial transfer and refuses writes until the complete set arrives. A canvas without a split file set opens from the `study-canvas.json` document that earlier releases wrote; its first save publishes the split set from that content and leaves the document in place. Once the split set exists it is authoritative, so later edits made by an earlier release on another device are not read. A new lesson with neither has its default canvas. Export a specific head when recovering an independently changed card.
 
 [Storage decision](../decisions/0048-versioned-canvas-parts.md) · [Independent document scope](0033-canvas-documents-and-pdf-ink.md)
 
@@ -50,4 +50,4 @@ Test split histories with complete and interrupted transfers. Edit different car
 
 ## Evidence
 
-[Version history and interrupted transfer tests](../../daemon/internal/canvasfiles/store_test.go) · [WebDAV conflict tests](../../daemon/internal/datasync/canvas_parts_test.go) · [Draft tests](../../daemon/internal/library/desk_drafts_test.go) · [Reading position tests](../../daemon/internal/library/study_reading_test.go) · [Canvas route tests](../../daemon/internal/server/study_canvas_test.go)
+[Version history and interrupted transfer tests](../../daemon/internal/canvasfiles/store_test.go) · [Earlier single-document canvases](../../daemon/internal/library/study_canvas_test.go) · [WebDAV conflict tests](../../daemon/internal/datasync/canvas_parts_test.go) · [Draft tests](../../daemon/internal/library/desk_drafts_test.go) · [Reading position tests](../../daemon/internal/library/study_reading_test.go) · [Canvas route tests](../../daemon/internal/server/study_canvas_test.go)
