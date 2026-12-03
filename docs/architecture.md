@@ -64,7 +64,6 @@ The app finds the daemon through `COURSIVE_DAEMON`, `COURSIVE_AGENT` and `COURSI
 | `agent/src/timeline.mjs`, `vision.mjs`, `daemon.mjs` | Outline generation, image bridge for text-only models, daemon client |
 | `agent/src/canvas-agent.mjs`, `transcript-review.mjs` | Bounded, user-triggered canvas model runs and non-destructive transcript suggestions |
 | `agent/src/usage.mjs` | Usage ledger (`usage.jsonl`): one line per model call, summaries and call paging |
-| `agent/src/practice.mjs` | Quiz grounding checks and playbook for `create_quiz` |
 | `agent/src/tasks.mjs` | Scheduled tasks: validation, next-run computation, queue and run history (`tasks.json`, `tasks-runs.jsonl`) |
 | `agent/src/bot.mjs` | The resident bot: identity (`bot.json`), conversation kinds (`sessions-meta.json`), proposals, consolidation scheduling and transcripts |
 | `agent/src/memory.mjs` | Bot memory files: paths, limits, sensitive-value guard, hash-checked writes, prompt injection and memory tools |
@@ -75,7 +74,7 @@ The app finds the daemon through `COURSIVE_DAEMON`, `COURSIVE_AGENT` and `COURSI
 | `app/lib/core` | daemon client (`api.dart`), daemon discovery and startup, the Android workspace and platform bridge (`workspace.dart`, `android_bridge.dart`, `background_work.dart`), app state, models, study-time tracker (`activity_tracker.dart`), installed plugins and their contributions (`plugins.dart`) |
 | `app/lib/features/plugins` | The plugin tab, the native view catalog, and the typed action-bridge client (`plugin_actions.dart`) |
 | `app/lib/features/study_canvas` | Canvas rendering, materials, local ink, docked controls, source selection and scoped conversation UI ([controls](drawing-controls.md)) |
-| `app/lib/features/<area>` | Screens: activity, assistant, courses, courseware, downloads, home, library, lms, notifications, player, plugins, practice, profile, schedule, settings, setup (Android workspace), sources, usage |
+| `app/lib/features/<area>` | Screens: activity, assistant, courses, courseware, downloads, home, library, lms, notifications, player, plugins, profile, schedule, settings, setup (Android workspace), sources, usage |
 | `app/android/workspace/prepare.py` | Fetches the pinned Termux proot build and builds `libcoursive_daemon.so` and the agent's sources for the APK; [NOTICE](../app/android/workspace/NOTICE) for the shipped programs |
 | `app/lib/widgets` | Shared widgets, including the Markdown/LaTeX renderer and reader, statistics charts (`charts.dart`), the activity heatmap (`heatmap.dart`) and the glass navigation of phones (`glass_dock.dart`) and of tablets and desktops (`glass_rail.dart`) |
 | `app/lib/theme` | Material 3 theme, spacing/motion tokens and the glass material for floating chrome (`glass.dart`) |

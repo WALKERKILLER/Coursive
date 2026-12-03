@@ -976,54 +976,6 @@ abstract class AppLocalizations {
   /// **'、'**
   String get listSeparator;
 
-  /// No description provided for @courseLectureCount.
-  ///
-  /// In zh, this message translates to:
-  /// **'{lectureTotal} 节'**
-  String courseLectureCount(Object lectureTotal);
-
-  /// No description provided for @coursesSync.
-  ///
-  /// In zh, this message translates to:
-  /// **'从来源同步课程'**
-  String get coursesSync;
-
-  /// No description provided for @coursesSearchHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'搜索课程或老师'**
-  String get coursesSearchHint;
-
-  /// No description provided for @coursesAllTerms.
-  ///
-  /// In zh, this message translates to:
-  /// **'全部学期'**
-  String get coursesAllTerms;
-
-  /// No description provided for @coursesHiddenCount.
-  ///
-  /// In zh, this message translates to:
-  /// **'已隐藏 {hiddenCount}'**
-  String coursesHiddenCount(Object hiddenCount);
-
-  /// No description provided for @coursesSyncing.
-  ///
-  /// In zh, this message translates to:
-  /// **'正在加载课程'**
-  String get coursesSyncing;
-
-  /// No description provided for @coursesEmptyTerm.
-  ///
-  /// In zh, this message translates to:
-  /// **'这个学期没有课程'**
-  String get coursesEmptyTerm;
-
-  /// No description provided for @coursesNoMatch.
-  ///
-  /// In zh, this message translates to:
-  /// **'没有匹配“{text}”的课程'**
-  String coursesNoMatch(Object text);
-
   /// No description provided for @coursesUnpin.
   ///
   /// In zh, this message translates to:
@@ -1563,12 +1515,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'大纲'**
   String get commonOutline;
-
-  /// No description provided for @commonTranscript.
-  ///
-  /// In zh, this message translates to:
-  /// **'文字稿'**
-  String get commonTranscript;
 
   /// No description provided for @panelMaterials.
   ///
@@ -2146,23 +2092,11 @@ abstract class AppLocalizations {
   /// **'未保存'**
   String get noteUnsaved;
 
-  /// No description provided for @searchFailed.
-  ///
-  /// In zh, this message translates to:
-  /// **'搜索失败：{e}'**
-  String searchFailed(Object e);
-
   /// No description provided for @screenLibrary.
   ///
   /// In zh, this message translates to:
   /// **'资料库'**
   String get screenLibrary;
-
-  /// No description provided for @libraryAllCourses.
-  ///
-  /// In zh, this message translates to:
-  /// **'所有课程'**
-  String get libraryAllCourses;
 
   /// No description provided for @commonUncategorized.
   ///
@@ -2170,35 +2104,11 @@ abstract class AppLocalizations {
   /// **'未归类'**
   String get commonUncategorized;
 
-  /// No description provided for @libraryStatLocal.
-  ///
-  /// In zh, this message translates to:
-  /// **'节课在本地'**
-  String get libraryStatLocal;
-
   /// No description provided for @commonOpenFolder.
   ///
   /// In zh, this message translates to:
   /// **'打开文件夹'**
   String get commonOpenFolder;
-
-  /// No description provided for @libraryReindexed.
-  ///
-  /// In zh, this message translates to:
-  /// **'已重建索引，{value} 节课'**
-  String libraryReindexed(Object value);
-
-  /// No description provided for @libraryReindexFailed.
-  ///
-  /// In zh, this message translates to:
-  /// **'重建失败：{e}'**
-  String libraryReindexFailed(Object e);
-
-  /// No description provided for @libraryReindex.
-  ///
-  /// In zh, this message translates to:
-  /// **'从文件重建索引'**
-  String get libraryReindex;
 
   /// No description provided for @noteDeleteTitle.
   ///
@@ -7929,137 +7839,11 @@ abstract class AppLocalizations {
   /// **'标为未完成'**
   String get scheduleMarkUndone;
 
-  /// No description provided for @coursewareUploadFailed.
-  ///
-  /// In zh, this message translates to:
-  /// **'{value} 上传失败：{e}'**
-  String coursewareUploadFailed(Object value, Object e);
-
-  /// No description provided for @coursewareUploadedParsing.
-  ///
-  /// In zh, this message translates to:
-  /// **'已上传 {ok} 个文件，正在用 MinerU 解析'**
-  String coursewareUploadedParsing(Object ok);
-
-  /// No description provided for @coursewareUploaded.
-  ///
-  /// In zh, this message translates to:
-  /// **'已上传 {ok} 个文件'**
-  String coursewareUploaded(Object ok);
-
-  /// No description provided for @coursewareUploadTitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'上传这节课的课件'**
-  String get coursewareUploadTitle;
-
-  /// No description provided for @coursewareUploadBody.
-  ///
-  /// In zh, this message translates to:
-  /// **'课程来源通常不提供课件。把老师发的 PDF、PPT、Word 传上来，MinerU 会把它解析成文字，可以全文阅读，助手也能引用。'**
-  String get coursewareUploadBody;
-
-  /// No description provided for @commonChooseFiles.
-  ///
-  /// In zh, this message translates to:
-  /// **'选择文件'**
-  String get commonChooseFiles;
-
-  /// No description provided for @coursewareParsing.
-  ///
-  /// In zh, this message translates to:
-  /// **'正在解析…'**
-  String get coursewareParsing;
-
-  /// No description provided for @commonFilesCount.
-  ///
-  /// In zh, this message translates to:
-  /// **'{length} 个文件'**
-  String commonFilesCount(Object length);
-
-  /// No description provided for @commonUpload.
-  ///
-  /// In zh, this message translates to:
-  /// **'上传'**
-  String get commonUpload;
-
-  /// No description provided for @coursewareParsed.
-  ///
-  /// In zh, this message translates to:
-  /// **'已解析{value}'**
-  String coursewareParsed(Object value);
-
-  /// No description provided for @coursewarePagesSuffix.
-  ///
-  /// In zh, this message translates to:
-  /// **' {pages} 页'**
-  String coursewarePagesSuffix(Object pages);
-
-  /// No description provided for @coursewareParseFailed.
-  ///
-  /// In zh, this message translates to:
-  /// **'解析失败'**
-  String get coursewareParseFailed;
-
-  /// No description provided for @coursewareParseQueued.
-  ///
-  /// In zh, this message translates to:
-  /// **'等待解析'**
-  String get coursewareParseQueued;
-
-  /// No description provided for @coursewareNotParsedState.
-  ///
-  /// In zh, this message translates to:
-  /// **'未解析'**
-  String get coursewareNotParsedState;
-
-  /// No description provided for @coursewareParseQueuedToast.
-  ///
-  /// In zh, this message translates to:
-  /// **'已加入解析队列'**
-  String get coursewareParseQueuedToast;
-
-  /// No description provided for @coursewareParseTooltip.
-  ///
-  /// In zh, this message translates to:
-  /// **'用 MinerU 解析'**
-  String get coursewareParseTooltip;
-
-  /// No description provided for @coursewareDeleteTitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'删除课件？'**
-  String get coursewareDeleteTitle;
-
-  /// No description provided for @coursewareDeleteBody.
-  ///
-  /// In zh, this message translates to:
-  /// **'「{name}」和它的解析结果会从课程库中删除。'**
-  String coursewareDeleteBody(Object name);
-
-  /// No description provided for @coursewareReadParsed.
-  ///
-  /// In zh, this message translates to:
-  /// **'阅读解析结果'**
-  String get coursewareReadParsed;
-
   /// No description provided for @coursewareOpenOriginal.
   ///
   /// In zh, this message translates to:
   /// **'打开原文件'**
   String get coursewareOpenOriginal;
-
-  /// No description provided for @coursewareReparse.
-  ///
-  /// In zh, this message translates to:
-  /// **'重新解析'**
-  String get coursewareReparse;
-
-  /// No description provided for @coursewareParse.
-  ///
-  /// In zh, this message translates to:
-  /// **'解析'**
-  String get coursewareParse;
 
   /// No description provided for @usagePurposeChat.
   ///
@@ -9716,101 +9500,11 @@ abstract class AppLocalizations {
   /// **'微信赞赏码'**
   String get aboutRewardImage;
 
-  /// No description provided for @catalogCourseware.
-  ///
-  /// In zh, this message translates to:
-  /// **'课件'**
-  String get catalogCourseware;
-
-  /// No description provided for @catalogHomework.
-  ///
-  /// In zh, this message translates to:
-  /// **'作业'**
-  String get catalogHomework;
-
-  /// No description provided for @catalogLab.
-  ///
-  /// In zh, this message translates to:
-  /// **'Lab / 实验'**
-  String get catalogLab;
-
-  /// No description provided for @catalogVideo.
-  ///
-  /// In zh, this message translates to:
-  /// **'录像'**
-  String get catalogVideo;
-
-  /// No description provided for @catalogSlides.
-  ///
-  /// In zh, this message translates to:
-  /// **'课堂截图'**
-  String get catalogSlides;
-
-  /// No description provided for @catalogReference.
-  ///
-  /// In zh, this message translates to:
-  /// **'参考资料'**
-  String get catalogReference;
-
-  /// No description provided for @catalogOther.
-  ///
-  /// In zh, this message translates to:
-  /// **'其他'**
-  String get catalogOther;
-
-  /// No description provided for @catalogCategory.
-  ///
-  /// In zh, this message translates to:
-  /// **'用途类别'**
-  String get catalogCategory;
-
-  /// No description provided for @catalogFileType.
-  ///
-  /// In zh, this message translates to:
-  /// **'文件类型'**
-  String get catalogFileType;
-
-  /// No description provided for @catalogAllCategories.
-  ///
-  /// In zh, this message translates to:
-  /// **'全部类别'**
-  String get catalogAllCategories;
-
-  /// No description provided for @catalogAllTypes.
-  ///
-  /// In zh, this message translates to:
-  /// **'全部文件类型'**
-  String get catalogAllTypes;
-
-  /// No description provided for @catalogClassificationHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'依据文件名与目录自动分类；原文件保留原位。展开类别查看资料。'**
-  String get catalogClassificationHint;
-
-  /// No description provided for @catalogEmpty.
-  ///
-  /// In zh, this message translates to:
-  /// **'没有符合筛选条件的资料。'**
-  String get catalogEmpty;
-
   /// No description provided for @catalogSearchHint.
   ///
   /// In zh, this message translates to:
   /// **'搜索文件名；同时检索文字稿与笔记正文'**
   String get catalogSearchHint;
-
-  /// No description provided for @catalogTitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'资料 · {count} 项'**
-  String catalogTitle(int count);
-
-  /// No description provided for @catalogFulltextTitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'正文检索（按课程）· {count} 条'**
-  String catalogFulltextTitle(int count);
 
   /// No description provided for @catalogLoadFailed.
   ///
@@ -11125,12 +10819,6 @@ abstract class AppLocalizations {
   /// **'这门课还没有本机资料。可以先在资料库下载，或用「插入图片、PDF 或文件」导入。'**
   String get studyShelfNoFiles;
 
-  /// No description provided for @studyShelfNoCourse.
-  ///
-  /// In zh, this message translates to:
-  /// **'课程信息还在加载，请稍后再打开'**
-  String get studyShelfNoCourse;
-
   /// No description provided for @studyShelfNoNotes.
   ///
   /// In zh, this message translates to:
@@ -11148,24 +10836,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'暂不支持此格式'**
   String get studyShelfUnsupported;
-
-  /// No description provided for @studyShelfFilesCount.
-  ///
-  /// In zh, this message translates to:
-  /// **'{count} 个文件'**
-  String studyShelfFilesCount(int count);
-
-  /// No description provided for @studyShelfThisLecture.
-  ///
-  /// In zh, this message translates to:
-  /// **'本课次'**
-  String get studyShelfThisLecture;
-
-  /// No description provided for @studyShelfBack.
-  ///
-  /// In zh, this message translates to:
-  /// **'返回全部资料'**
-  String get studyShelfBack;
 
   /// No description provided for @studyShelfChapterLines.
   ///
@@ -11196,42 +10866,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'（只放入了前 {count} 句）'**
   String studyTranscriptExcerpt(int count);
-
-  /// No description provided for @coursesEmptyTitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'还没有课程'**
-  String get coursesEmptyTitle;
-
-  /// No description provided for @coursesEmptyBody.
-  ///
-  /// In zh, this message translates to:
-  /// **'新建一门课程，从本机导入课堂录像，就能开始看课、记笔记和复习。'**
-  String get coursesEmptyBody;
-
-  /// No description provided for @coursesEmptySources.
-  ///
-  /// In zh, this message translates to:
-  /// **'安装来源插件'**
-  String get coursesEmptySources;
-
-  /// No description provided for @coursesClearSearch.
-  ///
-  /// In zh, this message translates to:
-  /// **'清除搜索'**
-  String get coursesClearSearch;
-
-  /// No description provided for @coursesViewAllTerms.
-  ///
-  /// In zh, this message translates to:
-  /// **'查看全部学期'**
-  String get coursesViewAllTerms;
-
-  /// No description provided for @coursesAllHidden.
-  ///
-  /// In zh, this message translates to:
-  /// **'课程都已隐藏'**
-  String get coursesAllHidden;
 
   /// No description provided for @coursesShowHidden.
   ///
@@ -12745,12 +12379,6 @@ abstract class AppLocalizations {
   /// **'文字笔记'**
   String get documentMarkdown;
 
-  /// No description provided for @documentUngrouped.
-  ///
-  /// In zh, this message translates to:
-  /// **'未归入课程'**
-  String get documentUngrouped;
-
   /// No description provided for @courseDocuments.
   ///
   /// In zh, this message translates to:
@@ -12990,12 +12618,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'归档学期'**
   String get canvasArchiveTerms;
-
-  /// No description provided for @canvasAllFiles.
-  ///
-  /// In zh, this message translates to:
-  /// **'文件与索引'**
-  String get canvasAllFiles;
 
   /// No description provided for @canvasDesk.
   ///

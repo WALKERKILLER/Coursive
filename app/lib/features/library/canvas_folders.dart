@@ -6,6 +6,8 @@ import '../../core/api.dart';
 import '../../core/models.dart';
 import '../../l10n/l10n.dart';
 import '../sources/sources_page.dart';
+import '../courses/course_page.dart';
+import '../courseware/course_files.dart';
 import 'canvas_folder_browser.dart';
 import 'notebooks.dart';
 
@@ -27,6 +29,7 @@ class _CanvasFoldersState extends State<CanvasFolders> {
   List<Map>? _canvases;
   Object? _error;
   Map? _current;
+  String? _currentCourse;
   bool _opening = false;
   @override
   void initState() {
@@ -60,7 +63,10 @@ class _CanvasFoldersState extends State<CanvasFolders> {
         await openCanvasSummary(context, target);
         await _list();
       } else {
-        setState(() => _current = target);
+        setState(() {
+          _current = target;
+          _currentCourse = item['course'] as String?;
+        });
       }
     } catch (e) {
       if (mounted) {
@@ -107,6 +113,9 @@ class _CanvasFoldersState extends State<CanvasFolders> {
               api: widget.api,
               canvas: current['id'] as String,
               libraryRoot: widget.libraryRoot,
+              courseFiles: _currentCourse != null
+                  ? CourseFiles(api: widget.api, courseId: _currentCourse!)
+                  : null,
             ),
           ),
         ],
@@ -149,10 +158,27 @@ class _CanvasFoldersState extends State<CanvasFolders> {
             leading: const Icon(Icons.folder_outlined),
             title: Text(item['title'] as String),
             onTap: () => _open(item),
-            trailing: IconButton(
-              tooltip: l10n.folderOpenCanvas,
-              onPressed: () => _open(item, canvas: true),
-              icon: const Icon(Icons.dashboard_outlined),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (item['course'] is String)
+                  IconButton(
+                    tooltip: l10n.screenCourse,
+                    icon: const Icon(Icons.school_outlined),
+                    onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) =>
+                            CoursePage(courseId: item['course'] as String),
+                      ),
+                    ),
+                  ),
+                IconButton(
+                  tooltip: l10n.folderOpenCanvas,
+                  onPressed: () => _open(item, canvas: true),
+                  icon: const Icon(Icons.dashboard_outlined),
+                ),
+              ],
             ),
           ),
       ],

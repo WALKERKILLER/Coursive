@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../core/api.dart';
+import '../../core/models.dart';
+import '../courses/course_page.dart';
 import '../../l10n/l10n.dart';
 import '../../widgets/coursive_markdown.dart';
 import '../../widgets/states.dart';
@@ -37,9 +39,11 @@ class UnifiedResults extends StatefulWidget {
     this.pack,
     this.onFork,
     this.onLocate,
+    this.courses = const [],
   });
   final Api api;
   final String query;
+  final List<Course> courses;
   final String? canvas, pack;
   final Future<void> Function(Map hit)? onFork;
   final void Function(String card)? onLocate;
@@ -158,17 +162,28 @@ class _UnifiedResultsState extends State<UnifiedResults> {
   );
   @override
   Widget build(BuildContext context) {
-    if (loading) return const Center(child: CircularProgressIndicator());
-    if (error != null) {
-      return TextButton(
-        onPressed: () => setState(schedule),
-        child: Text(l10n.commonRetry),
-      );
-    }
-    if (hits.isEmpty) return Center(child: Text(l10n.canvasNoMatches));
     final scoped = widget.canvas != null || widget.pack != null;
     return ListView(
       children: [
+        for (final course in widget.courses)
+          ListTile(
+            leading: const Icon(Icons.folder_outlined),
+            title: Text(course.title),
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => CoursePage(courseId: course.id),
+              ),
+            ),
+          ),
+        if (loading) const Center(child: CircularProgressIndicator()),
+        if (error != null)
+          TextButton(
+            onPressed: () => setState(schedule),
+            child: Text(l10n.commonRetry),
+          ),
+        if (!loading && error == null && hits.isEmpty && widget.courses.isEmpty)
+          Center(child: Text(l10n.canvasNoMatches)),
         for (final h in hits)
           if (!scoped || h['tier'] != 4) row(h),
         if (scoped && hits.any((h) => h['tier'] == 4))

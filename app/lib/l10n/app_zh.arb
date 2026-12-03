@@ -334,29 +334,6 @@
   "homeNextQuote": "换一句",
   "homeStatStorage": "占用空间",
   "listSeparator": "、",
-  "courseLectureCount": "{lectureTotal} 节",
-  "@courseLectureCount": {
-    "placeholders": {
-      "lectureTotal": {}
-    }
-  },
-  "coursesSync": "从来源同步课程",
-  "coursesSearchHint": "搜索课程或老师",
-  "coursesAllTerms": "全部学期",
-  "coursesHiddenCount": "已隐藏 {hiddenCount}",
-  "@coursesHiddenCount": {
-    "placeholders": {
-      "hiddenCount": {}
-    }
-  },
-  "coursesSyncing": "正在加载课程",
-  "coursesEmptyTerm": "这个学期没有课程",
-  "coursesNoMatch": "没有匹配“{text}”的课程",
-  "@coursesNoMatch": {
-    "placeholders": {
-      "text": {}
-    }
-  },
   "coursesUnpin": "取消置顶",
   "coursesPin": "置顶",
   "commonRename": "重命名",
@@ -549,7 +526,6 @@
   "commonLocal": "本地",
   "playerNoVideo": "这节课没有可播放的视频",
   "commonOutline": "大纲",
-  "commonTranscript": "文字稿",
   "panelMaterials": "资料",
   "commonAssistant": "助手",
   "panelSlidesCount": "PPT 截图 {length}",
@@ -773,30 +749,9 @@
   "noteEditorHintTimestamp": "点“插入时间”记录当前播放位置，",
   "noteInsertTime": "插入时间",
   "noteUnsaved": "未保存",
-  "searchFailed": "搜索失败：{e}",
-  "@searchFailed": {
-    "placeholders": {
-      "e": {}
-    }
-  },
   "screenLibrary": "资料库",
-  "libraryAllCourses": "所有课程",
   "commonUncategorized": "未归类",
-  "libraryStatLocal": "节课在本地",
   "commonOpenFolder": "打开文件夹",
-  "libraryReindexed": "已重建索引，{value} 节课",
-  "@libraryReindexed": {
-    "placeholders": {
-      "value": {}
-    }
-  },
-  "libraryReindexFailed": "重建失败：{e}",
-  "@libraryReindexFailed": {
-    "placeholders": {
-      "e": {}
-    }
-  },
-  "libraryReindex": "从文件重建索引",
   "noteDeleteTitle": "删除这篇笔记？",
   "noteDeleteBody": "笔记文件会从课程库中删除。",
   "noteNew": "新笔记",
@@ -2658,64 +2613,7 @@
   "scheduleNoteHint": "要求、提交方式…",
   "scheduleAlreadyAdded": "日程里已有",
   "scheduleMarkUndone": "标为未完成",
-  "coursewareUploadFailed": "{value} 上传失败：{e}",
-  "@coursewareUploadFailed": {
-    "placeholders": {
-      "value": {},
-      "e": {}
-    }
-  },
-  "coursewareUploadedParsing": "已上传 {ok} 个文件，正在用 MinerU 解析",
-  "@coursewareUploadedParsing": {
-    "placeholders": {
-      "ok": {}
-    }
-  },
-  "coursewareUploaded": "已上传 {ok} 个文件",
-  "@coursewareUploaded": {
-    "placeholders": {
-      "ok": {}
-    }
-  },
-  "coursewareUploadTitle": "上传这节课的课件",
-  "coursewareUploadBody": "课程来源通常不提供课件。把老师发的 PDF、PPT、Word 传上来，MinerU 会把它解析成文字，可以全文阅读，助手也能引用。",
-  "commonChooseFiles": "选择文件",
-  "coursewareParsing": "正在解析…",
-  "commonFilesCount": "{length} 个文件",
-  "@commonFilesCount": {
-    "placeholders": {
-      "length": {}
-    }
-  },
-  "commonUpload": "上传",
-  "coursewareParsed": "已解析{value}",
-  "@coursewareParsed": {
-    "placeholders": {
-      "value": {}
-    }
-  },
-  "coursewarePagesSuffix": " {pages} 页",
-  "@coursewarePagesSuffix": {
-    "placeholders": {
-      "pages": {}
-    }
-  },
-  "coursewareParseFailed": "解析失败",
-  "coursewareParseQueued": "等待解析",
-  "coursewareNotParsedState": "未解析",
-  "coursewareParseQueuedToast": "已加入解析队列",
-  "coursewareParseTooltip": "用 MinerU 解析",
-  "coursewareDeleteTitle": "删除课件？",
-  "coursewareDeleteBody": "「{name}」和它的解析结果会从课程库中删除。",
-  "@coursewareDeleteBody": {
-    "placeholders": {
-      "name": {}
-    }
-  },
-  "coursewareReadParsed": "阅读解析结果",
   "coursewareOpenOriginal": "打开原文件",
-  "coursewareReparse": "重新解析",
-  "coursewareParse": "解析",
   "usagePurposeChat": "对话",
   "usagePurposeTest": "连接测试",
   "usagePurposeMemory": "记忆沉淀",
@@ -3423,36 +3321,7 @@
   "aboutRewardBody": "觉得 Coursive 有用，可以用微信扫码赞赏。",
   "aboutRewardPhoneHint": "在本机上可以先截屏，再在微信「扫一扫」里从相册识别。",
   "aboutRewardImage": "微信赞赏码",
-  "catalogCourseware": "课件",
-  "catalogHomework": "作业",
-  "catalogLab": "Lab / 实验",
-  "catalogVideo": "录像",
-  "catalogSlides": "课堂截图",
-  "catalogReference": "参考资料",
-  "catalogOther": "其他",
-  "catalogCategory": "用途类别",
-  "catalogFileType": "文件类型",
-  "catalogAllCategories": "全部类别",
-  "catalogAllTypes": "全部文件类型",
-  "catalogClassificationHint": "依据文件名与目录自动分类；原文件保留原位。展开类别查看资料。",
-  "catalogEmpty": "没有符合筛选条件的资料。",
   "catalogSearchHint": "搜索文件名；同时检索文字稿与笔记正文",
-  "catalogTitle": "资料 · {count} 项",
-  "@catalogTitle": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "catalogFulltextTitle": "正文检索（按课程）· {count} 条",
-  "@catalogFulltextTitle": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "catalogLoadFailed": "无法读取资料列表：{error}",
   "@catalogLoadFailed": {
     "placeholders": {
@@ -3845,20 +3714,9 @@
   "studyShelfNow": "回到正在播放",
   "studyShelfNoTranscript": "这节课还没有字幕",
   "studyShelfNoFiles": "这门课还没有本机资料。可以先在资料库下载，或用「插入图片、PDF 或文件」导入。",
-  "studyShelfNoCourse": "课程信息还在加载，请稍后再打开",
   "studyShelfNoNotes": "这节课还没有笔记",
   "studyShelfPlace": "放到画布",
   "studyShelfUnsupported": "暂不支持此格式",
-  "studyShelfFilesCount": "{count} 个文件",
-  "@studyShelfFilesCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "studyShelfThisLecture": "本课次",
-  "studyShelfBack": "返回全部资料",
   "studyShelfChapterLines": "{count} 句字幕",
   "@studyShelfChapterLines": {
     "placeholders": {
@@ -3888,12 +3746,6 @@
       }
     }
   },
-  "coursesEmptyTitle": "还没有课程",
-  "coursesEmptyBody": "新建一门课程，从本机导入课堂录像，就能开始看课、记笔记和复习。",
-  "coursesEmptySources": "安装来源插件",
-  "coursesClearSearch": "清除搜索",
-  "coursesViewAllTerms": "查看全部学期",
-  "coursesAllHidden": "课程都已隐藏",
   "coursesShowHidden": "显示已隐藏的课程",
   "localCourseCreateBody": "课程保存在本机。课堂录像可以现在导入，也可以稍后添加。",
   "localCourseNameHint": "例如：线性代数",
@@ -4403,7 +4255,6 @@
   "studyShot": "选区截图",
   "documentCreate": "新建",
   "documentMarkdown": "文字笔记",
-  "documentUngrouped": "未归入课程",
   "courseDocuments": "笔记与画布",
   "pdfDockCropped": "此 PDF 已裁剪，可在原页书写",
   "pdfDockMargin": "右侧白边",
@@ -4446,7 +4297,6 @@
   "canvasMaterials": "资料",
   "canvasSourcePacks": "课程资料",
   "canvasArchiveTerms": "归档学期",
-  "canvasAllFiles": "文件与索引",
   "canvasDesk": "最近画布",
   "canvasRecoveredDraft": "已恢复本机草稿，请选择保留版本",
   "canvasKeepLocalDraft": "保留本机",

@@ -27,5 +27,5 @@ Status: Implemented
 ## Evidence
 - [Go 编目与路径边界测试](../../daemon/internal/library/catalog_test.go)、[旁注持久化与原文保护测试](../../daemon/internal/library/transcript_review_test.go)、[受认证 API 与离线本地录像回归测试](../../daemon/internal/server/library_features_test.go)。
 - [模型分段、逐字依据、过滤、取消和断点重试测试](../../agent/src/transcript-review.test.mjs)。
-- [Flutter 组合筛选、明暗主题旁注、详情忽略与启动提示测试](../../app/test/library_review_test.dart)。
+- [课程原始文件打开与拖放作用域回归测试](../../app/test/library_review_test.dart)。
 - Web release 构建通过；本机首课真实模型审校完成 11/11 批，原始 SRT/Markdown 哈希未变。macOS 原生 AOT 构建、12 项界面测试和安装包真实 API 验证通过；桌面实测课程＋Lab＋PDF 筛选得到 7 项并打开 Lab 4，首课本地录像可播放，已保存的 159 条旁注恢复。安装与回退流程见[本机构建说明](../study-workspace-build.md)。

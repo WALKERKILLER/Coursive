@@ -522,36 +522,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get listSeparator => '、';
 
   @override
-  String courseLectureCount(Object lectureTotal) {
-    return '$lectureTotal 节';
-  }
-
-  @override
-  String get coursesSync => '从来源同步课程';
-
-  @override
-  String get coursesSearchHint => '搜索课程或老师';
-
-  @override
-  String get coursesAllTerms => '全部学期';
-
-  @override
-  String coursesHiddenCount(Object hiddenCount) {
-    return '已隐藏 $hiddenCount';
-  }
-
-  @override
-  String get coursesSyncing => '正在加载课程';
-
-  @override
-  String get coursesEmptyTerm => '这个学期没有课程';
-
-  @override
-  String coursesNoMatch(Object text) {
-    return '没有匹配“$text”的课程';
-  }
-
-  @override
   String get coursesUnpin => '取消置顶';
 
   @override
@@ -862,9 +832,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get commonOutline => '大纲';
-
-  @override
-  String get commonTranscript => '文字稿';
 
   @override
   String get panelMaterials => '资料';
@@ -1204,37 +1171,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get noteUnsaved => '未保存';
 
   @override
-  String searchFailed(Object e) {
-    return '搜索失败：$e';
-  }
-
-  @override
   String get screenLibrary => '资料库';
-
-  @override
-  String get libraryAllCourses => '所有课程';
 
   @override
   String get commonUncategorized => '未归类';
 
   @override
-  String get libraryStatLocal => '节课在本地';
-
-  @override
   String get commonOpenFolder => '打开文件夹';
-
-  @override
-  String libraryReindexed(Object value) {
-    return '已重建索引，$value 节课';
-  }
-
-  @override
-  String libraryReindexFailed(Object e) {
-    return '重建失败：$e';
-  }
-
-  @override
-  String get libraryReindex => '从文件重建索引';
 
   @override
   String get noteDeleteTitle => '删除这篇笔记？';
@@ -4488,85 +4431,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get scheduleMarkUndone => '标为未完成';
 
   @override
-  String coursewareUploadFailed(Object value, Object e) {
-    return '$value 上传失败：$e';
-  }
-
-  @override
-  String coursewareUploadedParsing(Object ok) {
-    return '已上传 $ok 个文件，正在用 MinerU 解析';
-  }
-
-  @override
-  String coursewareUploaded(Object ok) {
-    return '已上传 $ok 个文件';
-  }
-
-  @override
-  String get coursewareUploadTitle => '上传这节课的课件';
-
-  @override
-  String get coursewareUploadBody =>
-      '课程来源通常不提供课件。把老师发的 PDF、PPT、Word 传上来，MinerU 会把它解析成文字，可以全文阅读，助手也能引用。';
-
-  @override
-  String get commonChooseFiles => '选择文件';
-
-  @override
-  String get coursewareParsing => '正在解析…';
-
-  @override
-  String commonFilesCount(Object length) {
-    return '$length 个文件';
-  }
-
-  @override
-  String get commonUpload => '上传';
-
-  @override
-  String coursewareParsed(Object value) {
-    return '已解析$value';
-  }
-
-  @override
-  String coursewarePagesSuffix(Object pages) {
-    return ' $pages 页';
-  }
-
-  @override
-  String get coursewareParseFailed => '解析失败';
-
-  @override
-  String get coursewareParseQueued => '等待解析';
-
-  @override
-  String get coursewareNotParsedState => '未解析';
-
-  @override
-  String get coursewareParseQueuedToast => '已加入解析队列';
-
-  @override
-  String get coursewareParseTooltip => '用 MinerU 解析';
-
-  @override
-  String get coursewareDeleteTitle => '删除课件？';
-
-  @override
-  String coursewareDeleteBody(Object name) {
-    return '「$name」和它的解析结果会从课程库中删除。';
-  }
-
-  @override
-  String get coursewareReadParsed => '阅读解析结果';
-
-  @override
   String get coursewareOpenOriginal => '打开原文件';
-
-  @override
-  String get coursewareReparse => '重新解析';
-
-  @override
-  String get coursewareParse => '解析';
 
   @override
   String get usagePurposeChat => '对话';
@@ -5573,56 +5438,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aboutRewardImage => '微信赞赏码';
 
   @override
-  String get catalogCourseware => '课件';
-
-  @override
-  String get catalogHomework => '作业';
-
-  @override
-  String get catalogLab => 'Lab / 实验';
-
-  @override
-  String get catalogVideo => '录像';
-
-  @override
-  String get catalogSlides => '课堂截图';
-
-  @override
-  String get catalogReference => '参考资料';
-
-  @override
-  String get catalogOther => '其他';
-
-  @override
-  String get catalogCategory => '用途类别';
-
-  @override
-  String get catalogFileType => '文件类型';
-
-  @override
-  String get catalogAllCategories => '全部类别';
-
-  @override
-  String get catalogAllTypes => '全部文件类型';
-
-  @override
-  String get catalogClassificationHint => '依据文件名与目录自动分类；原文件保留原位。展开类别查看资料。';
-
-  @override
-  String get catalogEmpty => '没有符合筛选条件的资料。';
-
-  @override
   String get catalogSearchHint => '搜索文件名；同时检索文字稿与笔记正文';
-
-  @override
-  String catalogTitle(int count) {
-    return '资料 · $count 项';
-  }
-
-  @override
-  String catalogFulltextTitle(int count) {
-    return '正文检索（按课程）· $count 条';
-  }
 
   @override
   String catalogLoadFailed(String error) {
@@ -6346,9 +6162,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get studyShelfNoFiles => '这门课还没有本机资料。可以先在资料库下载，或用「插入图片、PDF 或文件」导入。';
 
   @override
-  String get studyShelfNoCourse => '课程信息还在加载，请稍后再打开';
-
-  @override
   String get studyShelfNoNotes => '这节课还没有笔记';
 
   @override
@@ -6356,17 +6169,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get studyShelfUnsupported => '暂不支持此格式';
-
-  @override
-  String studyShelfFilesCount(int count) {
-    return '$count 个文件';
-  }
-
-  @override
-  String get studyShelfThisLecture => '本课次';
-
-  @override
-  String get studyShelfBack => '返回全部资料';
 
   @override
   String studyShelfChapterLines(int count) {
@@ -6390,24 +6192,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String studyTranscriptExcerpt(int count) {
     return '（只放入了前 $count 句）';
   }
-
-  @override
-  String get coursesEmptyTitle => '还没有课程';
-
-  @override
-  String get coursesEmptyBody => '新建一门课程，从本机导入课堂录像，就能开始看课、记笔记和复习。';
-
-  @override
-  String get coursesEmptySources => '安装来源插件';
-
-  @override
-  String get coursesClearSearch => '清除搜索';
-
-  @override
-  String get coursesViewAllTerms => '查看全部学期';
-
-  @override
-  String get coursesAllHidden => '课程都已隐藏';
 
   @override
   String get coursesShowHidden => '显示已隐藏的课程';
@@ -7276,9 +7060,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get documentMarkdown => '文字笔记';
 
   @override
-  String get documentUngrouped => '未归入课程';
-
-  @override
   String get courseDocuments => '笔记与画布';
 
   @override
@@ -7399,9 +7180,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get canvasArchiveTerms => '归档学期';
-
-  @override
-  String get canvasAllFiles => '文件与索引';
 
   @override
   String get canvasDesk => '最近画布';

@@ -23,7 +23,7 @@ class CanvasFolderBrowser extends StatefulWidget {
     required this.libraryRoot,
     this.onPlace,
     this.dragFile,
-    this.legacy,
+    this.courseFiles,
     this.active = true,
   });
   final Api api;
@@ -31,7 +31,7 @@ class CanvasFolderBrowser extends StatefulWidget {
   final String? libraryRoot;
   final ValueChanged<String>? onPlace;
   final Widget Function(String path, Widget tile)? dragFile;
-  final Widget? legacy;
+  final Widget? courseFiles;
   final bool active;
 
   @override
@@ -44,7 +44,7 @@ class _CanvasFolderBrowserState extends State<CanvasFolderBrowser>
   final _search = TextEditingController();
   List<Map>? _items;
   Object? _error;
-  bool _busy = false, _showLegacy = false, _truncated = false;
+  bool _busy = false, _showCourseFiles = false, _truncated = false;
   int _request = 0;
   StreamSubscription? _events;
   StreamSubscription<FileSystemEvent>? _files;
@@ -82,7 +82,7 @@ class _CanvasFolderBrowserState extends State<CanvasFolderBrowser>
       _search.clear();
       _items = null;
       _error = null;
-      _showLegacy = false;
+      _showCourseFiles = false;
       _listen();
     } else if (old.active && !widget.active) {
       _request++;
@@ -387,16 +387,16 @@ class _CanvasFolderBrowserState extends State<CanvasFolderBrowser>
 
   @override
   Widget build(BuildContext context) {
-    if (_showLegacy && widget.legacy != null) {
+    if (_showCourseFiles && widget.courseFiles != null) {
       return Column(
         children: [
           Align(
             alignment: Alignment.centerLeft,
             child: BackButton(
-              onPressed: () => setState(() => _showLegacy = false),
+              onPressed: () => setState(() => _showCourseFiles = false),
             ),
           ),
-          Expanded(child: widget.legacy!),
+          Expanded(child: widget.courseFiles!),
         ],
       );
     }
@@ -457,11 +457,11 @@ class _CanvasFolderBrowserState extends State<CanvasFolderBrowser>
             },
           ),
           if (_busy) const LinearProgressIndicator(),
-          if (widget.legacy != null)
+          if (widget.courseFiles != null)
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton(
-                onPressed: () => setState(() => _showLegacy = true),
+                onPressed: () => setState(() => _showCourseFiles = true),
                 child: Text(l10n.folderCourseSources),
               ),
             ),

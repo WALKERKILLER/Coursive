@@ -8,12 +8,19 @@ import 'package:coursive/core/api.dart';
 import 'package:coursive/core/app_state.dart';
 import 'package:coursive/core/daemon_service.dart';
 import 'package:coursive/core/models.dart';
-import 'package:coursive/features/courses/courses_page.dart';
+import 'package:coursive/features/materials/materials_page.dart';
 import 'package:coursive/features/courses/local_course_dialog.dart';
 import 'package:provider/provider.dart';
+import 'package:coursive/l10n/l10n.dart';
 
 class LocalApi extends Api {
   LocalApi() : super('http://localhost', 'test');
+  @override
+  Future<dynamic> listCanvases({
+    String? packId,
+    String? query,
+    int? limit,
+  }) async => [];
   int creates = 0;
   bool failSecond = true;
   final uploaded = <String>[];
@@ -138,14 +145,15 @@ void main() {
     await tester.pumpWidget(
       ChangeNotifierProvider<AppState>.value(
         value: app,
-        child: const MaterialApp(home: Scaffold(body: CoursesPage())),
+        child: ChangeNotifierProvider(
+          create: (_) => ScreenContext(),
+          child: const MaterialApp(home: Scaffold(body: MaterialsPage())),
+        ),
       ),
     );
-    expect(find.text('还没有课程'), findsOneWidget);
-    expect(find.widgetWithText(TextButton, '安装来源插件'), findsOneWidget);
-    expect(find.byTooltip('从来源同步课程'), findsNothing);
-    expect(find.byType(FloatingActionButton), findsNothing);
-    expect(find.byType(SearchBar), findsNothing);
+    await tester.pumpAndSettle();
+    expect(find.text(l10n.folderSchoolSync), findsOneWidget);
+    expect(find.byType(SearchBar), findsOneWidget);
     await tester.tap(find.widgetWithText(FilledButton, '新建课程'));
     await tester.pumpAndSettle();
     expect(find.widgetWithText(FilledButton, '创建课程'), findsOneWidget);
@@ -161,7 +169,10 @@ void main() {
     await tester.pumpWidget(
       ChangeNotifierProvider<AppState>.value(
         value: _App(LocalApi()),
-        child: const MaterialApp(home: Scaffold(body: CoursesPage())),
+        child: ChangeNotifierProvider(
+          create: (_) => ScreenContext(),
+          child: const MaterialApp(home: Scaffold(body: MaterialsPage())),
+        ),
       ),
     );
     await tester.tap(find.widgetWithText(FilledButton, '新建课程'));
