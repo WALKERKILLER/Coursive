@@ -115,9 +115,10 @@ class _ViewMark {
 
   /// The PDF page a card showed before navigation turned it, and the page
   /// navigation turned it to.
-  String? card;
+  StudyCard? card;
+  String? paperSource;
   int shownPage = 0;
-  ({int page, String path, String text, List<Map> boxes, double aspect})? page;
+  _PaperPage? page;
 
   /// The video navigation paused, its earlier time and the time it went to.
   String? video;
@@ -474,20 +475,17 @@ extension _StudyEvidence on StudyCanvasState {
       _setCardCollapsed(card, false);
       d.changed();
     }
-    Map? page;
+    _PaperPage? page;
     if (view.page > 0 && card != null) {
+      final source = card.source;
       try {
-        page = await widget.api.canvasPdfPage(
-          widget.host.id,
-          card.source,
-          view.page,
-        ) as Map;
+        page = await _readPaperPage(card, view.page);
       } catch (_) {
         if (mounted) _toast(l10n.studyEvidenceMissing);
         return;
       }
-      if (!mounted || document != d || !d.cards.contains(card)) return;
-      final text = '${page['text']}';
+      if (!mounted || document != d || !d.cards.contains(card) || card.source != source) return;
+      final text = page.text;
       if (a.end > text.length ||
           (a.quote.isNotEmpty && text.substring(a.start, a.end) != a.quote)) {
         _toast(l10n.studyEvidenceStale);
@@ -522,22 +520,12 @@ extension _StudyEvidence on StudyCanvasState {
     );
     if (page != null && card != null) {
       mark
-        ..card = card.id
+        ..card = card
+        ..paperSource = card.source
         ..shownPage = view.page
-        ..page = (
-          page: card.page,
-          path: card.path,
-          text: card.text,
-          boxes: card.textBoxes,
-          aspect: card.pageAspect,
-        );
-      // Reading state, like the camera: no undo entry and no edit.
-      card
-        ..pageAspect = (page['width'] as num) / (page['height'] as num)
-        ..page = view.page
-        ..path = '${page['file']}'
-        ..text = '${page['text']}'
-        ..textBoxes = (page['boxes'] as List? ?? []).cast<Map>();
+        ..page = card._renderedPage;
+      // Following a citation changes only the reading position.
+      card._renderedPage = page;
       view = _evidenceView(evidence);
     }
     if (a.kind == 'video' && card != null) {
@@ -621,16 +609,12 @@ extension _StudyEvidence on StudyCanvasState {
     final d = document;
     if (d == null || _citations.bookmarks.isEmpty) return false;
     final mark = _citations.bookmarks.removeLast();
-    final card = d.cards.where((c) => c.id == mark.card).firstOrNull;
+    final card = mark.card;
     final page = mark.page;
     // Only a page the learner has not turned since is turned back.
-    if (card != null && page != null && card.page == mark.shownPage) {
-      card
-        ..page = page.page
-        ..path = page.path
-        ..text = page.text
-        ..textBoxes = page.boxes
-        ..pageAspect = page.aspect;
+    if (card != null && page != null && d.cards.contains(card) &&
+        card.source == mark.paperSource && card.page == mark.shownPage) {
+      card._renderedPage = page;
     }
     final video = d.cards.where((c) => c.id == mark.video).firstOrNull;
     if (video != null) {

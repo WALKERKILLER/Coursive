@@ -12019,6 +12019,18 @@ abstract class AppLocalizations {
   /// **'下一页'**
   String get pdfCardNext;
 
+  /// No description provided for @pdfCardReload.
+  ///
+  /// In zh, this message translates to:
+  /// **'重载此页'**
+  String get pdfCardReload;
+
+  /// No description provided for @studyExpandingPage.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在展开课件 {page} / {total} 页'**
+  String studyExpandingPage(int page, int total);
+
   /// No description provided for @pdfCardView.
   ///
   /// In zh, this message translates to:

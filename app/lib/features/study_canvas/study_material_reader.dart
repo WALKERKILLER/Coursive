@@ -282,7 +282,7 @@ extension _StudyMaterialReader on StudyCanvasState {
       card: c,
     ),
     'pdf' when _inlinePDF => const SizedBox.shrink(),
-    'pdf' when !c.pageOnly => _PDFBody(owner: this, card: c),
+    'pdf' when !c.pageOnly => _PDFBody(key: ValueKey((c, c.source)), owner: this, card: c),
     'aside' => _placedAsideBody(c),
     'markdown' when c.passageNote => SingleChildScrollView(
       primary: false,

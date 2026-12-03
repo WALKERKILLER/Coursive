@@ -121,7 +121,6 @@ part 'study_markdown_reader.dart';
 part 'study_passage_layout.dart';
 part 'study_conversation_ui.dart';
 part 'study_pdf_ui.dart';
-part 'study_paper_focus.dart';
 part 'study_group_frame.dart';
 part 'study_toolbar_ui.dart';
 part 'study_edge_dock.dart';

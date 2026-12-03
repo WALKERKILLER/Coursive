@@ -6834,6 +6834,14 @@ class AppLocalizationsZh extends AppLocalizations {
   String get pdfCardNext => '下一页';
 
   @override
+  String get pdfCardReload => '重载此页';
+
+  @override
+  String studyExpandingPage(int page, int total) {
+    return '正在展开课件 $page / $total 页';
+  }
+
+  @override
   String get pdfCardView => 'PDF 视图';
 
   @override

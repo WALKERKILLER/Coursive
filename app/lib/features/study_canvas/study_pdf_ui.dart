@@ -1,7 +1,7 @@
 part of 'study_canvas.dart';
 
 class _PDFBody extends StatefulWidget {
-  const _PDFBody({required this.owner, required this.card});
+  const _PDFBody({required super.key, required this.owner, required this.card});
   final StudyCanvasState owner;
   final StudyCard card;
   @override
@@ -12,28 +12,27 @@ class _PDFBodyState extends State<_PDFBody> {
   bool busy = false;
   String? error;
   Future<void> page(int number) async {
-    if (busy || number < 1 || number > widget.card.pageCount) return;
+    final doc = widget.owner.document!;
+    final card = widget.card, source = card.source, previous = card.page;
+    if (busy || number < 1 || number > card.pageCount) return;
+    bool current() =>
+        mounted &&
+        widget.owner.document == doc &&
+        doc.cards.contains(card) &&
+        card.source == source &&
+        card.page == previous;
     setState(() {
       busy = true;
       error = null;
     });
     try {
-      final out = await widget.owner._papers.page(
-        widget.card,
-        number,
-      );
-      if (!mounted) return;
-      final d = widget.owner.document!;
-      d.checkpoint();
-      widget.card
-        ..pageAspect = (out['width'] as num) / (out['height'] as num)
-        ..page = number
-        ..path = '${out['file']}'
-        ..text = '${out['text']}'
-        ..textBoxes = (out['boxes'] as List? ?? []).cast<Map>();
-      d.changed();
+      final result = await widget.owner._readPaperPage(card, number);
+      if (!current()) return;
+      doc.checkpoint();
+      card._renderedPage = result;
+      doc.changed();
     } catch (e) {
-      if (mounted) setState(() => error = '$e');
+      if (current()) setState(() => error = '$e');
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -59,7 +58,7 @@ class _PDFBodyState extends State<_PDFBody> {
                   errorBuilder: (_, e, s) => Center(
                     child: TextButton(
                       onPressed: () => page(card.page),
-                      child: const Text('重载此页'),
+                      child: Text(l10n.pdfCardReload),
                     ),
                   ),
                 ),
@@ -79,7 +78,7 @@ class _PDFBodyState extends State<_PDFBody> {
           child: Row(
             children: [
               IconButton(
-                tooltip: '上一页',
+                tooltip: l10n.pdfCardPrevious,
                 onPressed: busy || card.page <= 1
                     ? null
                     : () => page(card.page - 1),
@@ -90,7 +89,7 @@ class _PDFBodyState extends State<_PDFBody> {
                 style: const TextStyle(fontSize: 12),
               ),
               IconButton(
-                tooltip: '下一页',
+                tooltip: l10n.pdfCardNext,
                 onPressed: busy || card.page >= card.pageCount
                     ? null
                     : () => page(card.page + 1),
@@ -354,13 +353,13 @@ extension _StudyPDFLayout on StudyCanvasState {
       d.beginPDFColumn(root);
       if (!await flush()) return;
       for (var page = 1; page <= root.pageCount; page++) {
-        if (!mounted || !d.cards.contains(root) || root.pdfColumn != root.id) {
+        if (!mounted || document != d || !d.cards.contains(root) || root.pdfColumn != root.id) {
           return;
         }
         if (d.pdfPages(root.id).any((c) => c.page == page)) continue;
-        _update(() => _status = '正在展开课件 $page / ${root.pageCount} 页');
+        _update(() => _status = l10n.studyExpandingPage(page, root.pageCount));
         final data = await _papers.expandedPage(root, page, native: _inlinePDF);
-        if (!mounted || !d.cards.contains(root) || root.pdfColumn != root.id) {
+        if (!mounted || document != d || !d.cards.contains(root) || root.pdfColumn != root.id) {
           return;
         }
         d.appendPDFPage(root, page, data);
@@ -384,5 +383,151 @@ extension _StudyPDFLayout on StudyCanvasState {
     } catch (e) {
       if (mounted) _toast('$e');
     }
+  }
+}
+
+typedef _PaperPage = ({int page, String path, String text, List<Map> boxes, double aspect});
+
+extension on StudyCard {
+  _PaperPage get _renderedPage =>
+      (page: page, path: path, text: text, boxes: textBoxes, aspect: pageAspect);
+
+  set _renderedPage(_PaperPage value) {
+    page = value.page;
+    path = value.path;
+    text = value.text;
+    textBoxes = value.boxes;
+    pageAspect = value.aspect;
+  }
+}
+
+extension _StudyPaperFocus on StudyCanvasState {
+  Future<_PaperPage> _readPaperPage(StudyCard card, int number) async {
+    final data = await _papers.page(card, number);
+    return (
+      page: number,
+      path: data['file'] as String,
+      text: data['text'] as String? ?? '',
+      boxes: (data['boxes'] as List? ?? const []).cast<Map>(),
+      aspect: (data['width'] as num) / (data['height'] as num),
+    );
+  }
+
+  Widget _paperReader(StudyDocument d, StudyCard card, Widget body) {
+    final paged = card.wholePdf;
+    final native = paged && _inlinePDF;
+    final page = paged ? math.max(1, card.page) : 1;
+    final count = paged ? math.max(page, card.pageCount) : 1;
+
+    final source = card.source;
+    Future<_PaperPage> read(int number) =>
+        _readPaperPage(card, card.pageOnly ? card.page : number);
+
+    bool active() =>
+        mounted &&
+        document == d &&
+        card.source == source &&
+        d.cards.contains(card) &&
+        _reader.current == card.id;
+
+    return StudyPaperReader(
+      key: ValueKey((card, source)),
+      body: body,
+      page: page,
+      count: count,
+      read: (number) async => (await read(number)).text,
+      navigation: (query, first) async {
+        if (native) {
+          final state = _reader.pdfBodies[card.id]?.currentState;
+          if (state == null) throw FormatException(l10n.pdfDockChanged);
+          return (await state._opening).navigation(query, first);
+        }
+        if (query.isEmpty) return {'items': [], 'next': 0};
+        final text = (await read(first)).text;
+        final match = RegExp(
+          RegExp.escape(query),
+          caseSensitive: false,
+        ).firstMatch(text);
+        return {
+          'items': [
+            if (match != null)
+              {
+                'page': first,
+                'title': text.substring(
+                  math.max(0, match.start - 36),
+                  math.min(text.length, match.end + 60),
+                ),
+              },
+          ],
+          'next': first < count ? first + 1 : 0,
+        };
+      },
+      jump: (number) async {
+        if (!active() || !paged) return;
+        if (native) {
+          final dock = _reader.pdfBodies[card.id]?.currentState?._reader.currentState;
+          if (dock == null || !dock.jumpToPage(number)) {
+            throw FormatException(l10n.pdfDockChanged);
+          }
+        } else {
+          final data = await read(number);
+          if (!active()) return;
+          final moved = card.page != number;
+          card._renderedPage = data;
+          if (moved) d.changed();
+          return;
+        }
+        if (card.page != number) {
+          card.page = number;
+          d.changed();
+        }
+      },
+      useSelection: (number, range, quote, ask) async {
+        if (quote.length > 1500) {
+          throw FormatException(l10n.studyPaperExcerptLimit);
+        }
+        final actualPage = paged ? number : math.max(1, card.page);
+        final query = <String, dynamic>{
+          'objects': [card.id],
+          'object_pages': {card.id: actualPage},
+          'selection': {
+            'object_id': card.id,
+            'start': range.start,
+            'end': range.end,
+          },
+        };
+        final anchors = await _selectionSources(query);
+        final a = anchors.singleOrNull;
+        if (!active() ||
+            !d.editable(card.layer) ||
+            a == null ||
+            a.objectId != card.id ||
+            a.kind != 'pdf' ||
+            a.page != actualPage ||
+            a.start != range.start ||
+            a.end != range.end ||
+            a.quote != quote) {
+          throw FormatException(l10n.studySelectionChanged);
+        }
+        if (ask) {
+          await _startAside(beside: card, passageAnchor: a, sourceQuery: query);
+          return;
+        }
+        if (d.cards.length >= 2000) throw FormatException(l10n.studyCardLimit);
+        d.checkpoint();
+        d.cards.add(
+          StudyCard(
+            id: studyId(),
+            type: 'markdown',
+            layer: card.layer,
+            rect: _placeNear(card.visualBounds, const Size(360, 200)),
+            title: l10n.studyExcerpt,
+            text: quote,
+            sources: [a],
+          ),
+        );
+        d.changed();
+      },
+    );
   }
 }
