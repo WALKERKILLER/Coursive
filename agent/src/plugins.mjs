@@ -527,15 +527,17 @@ export class PluginHost {
 	 * @param {(e: object) => void} [o.notify] plugin events for the app
 	 * @param {(sessionId: string) => any} [o.convOf] conversation for a session id (tool guard)
 	 * @param {(conv: any, tool: object) => object} [o.guard] wraps a tool with the turn budget
+	 * @param {(method: string, path: string, body?: any) => Promise<any>} [o.hostDaemon] daemon client for host-only routes (index installs)
 	 * @param {Function} [o.fetch] for user catalogs
 	 * @param {number} [o.actionTimeoutMs] how long an action may run
 	 */
-	constructor({ dataDir, libraryRoot, bundledDir, daemon, notify = () => {}, convOf = () => null, guard = (_c, t) => t, fetch = globalThis.fetch, actionTimeoutMs = ACTION_TIMEOUT_MS }) {
+	constructor({ dataDir, libraryRoot, bundledDir, daemon, hostDaemon = daemon, notify = () => {}, convOf = () => null, guard = (_c, t) => t, fetch = globalThis.fetch, actionTimeoutMs = ACTION_TIMEOUT_MS }) {
 		this.root = join(dataDir, "plugins");
 		this.stateFile = join(dataDir, "plugins.json");
 		this.libraryRoot = libraryRoot;
 		this.bundledDir = bundledDir;
 		this.daemon = daemon;
+		this.hostDaemon = hostDaemon;
 		this.notify = notify;
 		this.convOf = convOf;
 		this.guard = guard;
@@ -598,10 +600,51 @@ export class PluginHost {
 		return out;
 	}
 
+	/**
+	 * The plugins of the signed plugin index that run here, newest version this
+	 * host supports. The daemon verifies the index; community plugins in it are
+	 * reviewed before they are listed, so they install without 允许第三方插件.
+	 */
+	async indexCatalog() {
+		const data = await this.daemon("GET", "/api/plugins/index");
+		const out = [];
+		for (const e of Array.isArray(data?.plugins) ? data.plugins : []) {
+			if (!ID.test(e.id ?? "")) continue;
+			const v = (Array.isArray(e.versions) ? e.versions : [])
+				.filter((x) => typeof x?.version === "string" && (satisfiesApi(x.engine, HOST_API_VERSION) || engineSatisfied(x.engine)))
+				.sort((a, b) => compareVersions(b.version, a.version))[0];
+			if (!v) continue;
+			const official = e.official === true;
+			out.push({
+				id: e.id,
+				version: v.version,
+				title: String(e.title ?? e.id).slice(0, 24),
+				summary: String(e.summary ?? "").slice(0, 80),
+				icon: /^[a-z_0-9]{1,40}$/.test(e.icon ?? "") ? e.icon : "extension",
+				categories: (Array.isArray(e.categories) ? e.categories : []).filter((x) => x in CATEGORIES),
+				author: String(e.author ?? ""),
+				homepage: typeof e.homepage === "string" && e.homepage.startsWith("https://") ? e.homepage : undefined,
+				source: `index:${e.id}@${v.version}`,
+				official,
+				community: !official,
+				catalog: official ? "official" : "社区插件",
+			});
+		}
+		return { entries: out, notice: typeof data?.notice === "string" ? data.notice : "" };
+	}
+
 	/** Every catalog's plugins with install state; user catalogs that fail to load are reported. */
 	async catalog() {
 		const entries = await this.officialCatalog();
 		const errors = [];
+		let index = { notice: "", error: "" };
+		try {
+			const listed = await this.indexCatalog();
+			index.notice = listed.notice;
+			for (const e of listed.entries) if (!entries.some((x) => x.id === e.id)) entries.push(e);
+		} catch (err) {
+			index.error = String(err?.message ?? err).slice(0, 200);
+		}
 		for (const c of this.state.catalogs) {
 			try {
 				const res = await this.fetch(c.url, { signal: AbortSignal.timeout(15_000) });
@@ -630,6 +673,7 @@ export class PluginHost {
 			allow_third_party: this.state.allow_third_party,
 			catalogs: this.state.catalogs,
 			errors,
+			index,
 			plugins: entries.map((e) => {
 				const s = this.state.plugins[e.id];
 				return { ...e, installed: s ? { version: s.version, enabled: s.enabled } : null, update: s && e.version && compareVersions(e.version, s.version) > 0 };
@@ -667,15 +711,28 @@ export class PluginHost {
 	async preview(source) {
 		source = String(source ?? "").trim();
 		const official = source.startsWith("bundled:");
-		if (!official && !this.state.allow_third_party) throw bad("第三方插件未开启：设置 → 插件 → 允许第三方插件", 403);
+		const listed = /^index:([a-z][a-z0-9-]{1,31})@(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$/.exec(source);
+		if (source.startsWith("index:") && !listed) throw bad("插件目录来源应为 index:id@版本");
+		if (!official && !listed && !this.state.allow_third_party) throw bad("第三方插件未开启：设置 → 插件 → 允许第三方插件", 403);
 		const token = randomBytes(12).toString("hex");
 		const dir = join(this.root, "staging", token);
+		let community = false;
 		await mkdir(dir, { recursive: true });
 		try {
 			if (official) {
 				const rel = source.slice(8);
 				if (!ID.test(rel)) throw bad("官方插件不存在", 404);
 				await cp(join(this.bundledDir, rel), dir, { recursive: true });
+			} else if (listed) {
+				// The daemon downloads along the user's routes and checks the
+				// package against the signed index before handing it over.
+				const staged = await this.hostDaemon("POST", `/api/plugins/index/${listed[1]}/stage`, { version: listed[2] });
+				community = staged.official !== true;
+				try {
+					await cp(staged.dir, dir, { recursive: true });
+				} finally {
+					await this.hostDaemon("DELETE", `/api/plugins/index/staged/${encodeURIComponent(staged.token)}`).catch(() => {});
+				}
 			} else if (source.startsWith("path:")) {
 				const p = source.slice(5);
 				if (!isAbsolute(p)) throw bad("本地路径应为绝对路径");
@@ -693,9 +750,12 @@ export class PluginHost {
 				await execFileP("git", ["clone", "--depth", "1", "--branch", ref, "--", url, dir], { timeout: 120_000 });
 				await rm(join(dir, ".git"), { recursive: true, force: true });
 			} else {
-				throw bad("来源应为 bundled:、path:、npm: 或 git:");
+				throw bad("来源应为 bundled:、index:、path:、npm: 或 git:");
 			}
 			const manifest = await this.readManifest(dir);
+			if (listed && (manifest.id !== listed[1] || manifest.version !== listed[2])) {
+				throw bad(`插件包是 ${manifest.id}@${manifest.version}，目录登记的是 ${listed[1]}@${listed[2]}`);
+			}
 			if (!official && (await this.isOfficialId(manifest.id))) throw bad(`id ${manifest.id} 属于官方插件`);
 			const web = await webIndex(dir, manifest.web);
 			const old = this.state.plugins[manifest.id];
@@ -704,6 +764,8 @@ export class PluginHost {
 			return {
 				token,
 				official,
+				// From the signed index's reviewed community section.
+				community,
 				source,
 				manifest: publicManifest(manifest),
 				update: old ? { from: old.version, added_permissions: manifest.permissions.filter((p) => !old.granted.includes(p)) } : null,

@@ -26,13 +26,16 @@ func startAgentProcessTest(t *testing.T, receiver *Server, script string) *agent
 	if err != nil {
 		t.Skip("cross-runtime regression requires Node")
 	}
+	if receiver.HostKey == "" {
+		receiver.HostKey = "host-fixture"
+	}
 	api := httptest.NewServer(receiver.Handler())
 	t.Cleanup(api.Close)
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	cmd := exec.CommandContext(ctx, node, "--input-type=module", "-e",
 		script, filepath.Join(receiver.Data.Roots.Data, "agent"))
 	cmd.Dir = filepath.Join("..", "..", "..", "agent")
-	cmd.Env = append(os.Environ(), "COURSIVE_URL="+api.URL, "COURSIVE_TOKEN="+receiver.Token)
+	cmd.Env = append(os.Environ(), "COURSIVE_URL="+api.URL, "COURSIVE_TOKEN="+receiver.Token, "COURSIVE_HOST_KEY="+receiver.HostKey)
 	cmd.Stderr = os.Stderr
 	t.Cleanup(func() {
 		cancel()

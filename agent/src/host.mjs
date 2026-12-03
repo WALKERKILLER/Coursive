@@ -19,7 +19,7 @@ import { TranscriptReviewer } from "./transcript-review.mjs";
 import { runLessonStudy } from "./lesson-study.mjs";
 import { DeskRuns } from "./desk-runs.mjs";
 import { CanvasRunner, PERSONALIZATION_RULE } from "./canvas-agent.mjs";
-import { api } from "./daemon.mjs";
+import { api, hostApi } from "./daemon.mjs";
 import { fmtStamp, TASK_WRITES, TaskScheduler } from "./tasks.mjs";
 import { httpError, readJson, replyError } from "./http.mjs";
 import { entryFrom, UsageLedger } from "./usage.mjs";
@@ -158,6 +158,7 @@ const plugins = new PluginHost({
 	libraryRoot: CWD,
 	bundledDir: bundledPluginsDir,
 	daemon: api,
+	hostDaemon: hostApi,
 	notify: (data) => api("POST", "/api/agent/event", { type: "plugin_event", data }).catch(() => {}),
 	convOf: (id) => live.get(id),
 	guard,
