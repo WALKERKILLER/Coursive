@@ -179,7 +179,6 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
   List<Bookmark> bookmarks = [];
   List<Note> notes = [];
   List<Chapter> chapters = [];
-  List<CoursewareFile> courseware = [];
   bool loading = true;
   Object? loadError, mediaError;
   bool mediaLoading = false;
@@ -209,15 +208,7 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
       if (d['course'] is Map) {
         course = Course((d['course'] as Map).cast<String, dynamic>());
       }
-      bookmarks = jsonList(d['bookmarks'])
-          .map((e) => Bookmark((e as Map).cast<String, dynamic>()))
-          .toList();
-      notes = jsonList(d['notes'])
-          .map((e) => Note((e as Map).cast<String, dynamic>()))
-          .toList();
-      chapters = jsonList(d['timeline'])
-          .map((e) => Chapter((e as Map).cast<String, dynamic>()))
-          .toList();
+      _readAnnotations(d);
       var localLabel = '';
       for (final a in jsonList(d['assets'])) {
         if (a is Map && a['kind'] == 'video') {
@@ -239,7 +230,7 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
       if (opensInCanvas) {
         loading = false;
         notifyListeners();
-        unawaited(_loadSide());
+        unawaited(_loadSlidesAndTranscript());
       }
       try {
         await _loadMedia(localLabel, resumeMs, ticket);
@@ -250,7 +241,7 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
         mediaLoading = false;
         if (!_disposed) notifyListeners();
       }
-      if (!opensInCanvas && !_disposed) unawaited(_loadSide());
+      if (!opensInCanvas && !_disposed) unawaited(_loadSlidesAndTranscript());
     } catch (e) {
       if (_disposed) return;
       loading = false;
@@ -303,7 +294,7 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
     if (ticket != null) await play(ticket: ticket);
   }
 
-  Future<void> _loadSide() async {
+  Future<void> _loadSlidesAndTranscript() async {
     try {
       final sl = jsonList(await api.get('/api/lectures/$lectureId/slides'));
       slides = sl.map((e) => Slide((e as Map).cast<String, dynamic>())).toList()
@@ -311,7 +302,6 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
       notifyListeners();
     } catch (_) {}
     await reloadTranscript();
-    await reloadCourseware();
   }
 
   Future<void> reloadTimeline() async {
@@ -319,16 +309,6 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
       final r = jsonList(await api.get('/api/lectures/$lectureId/timeline'));
       chapters = r
           .map((e) => Chapter((e as Map).cast<String, dynamic>()))
-          .toList();
-      notifyListeners();
-    } catch (_) {}
-  }
-
-  Future<void> reloadCourseware() async {
-    try {
-      final r = jsonList(await api.get('/api/lectures/$lectureId/courseware'));
-      courseware = r
-          .map((e) => CoursewareFile((e as Map).cast<String, dynamic>()))
           .toList();
       notifyListeners();
     } catch (_) {}
@@ -656,19 +636,28 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
     } catch (_) {}
   }
 
+  void _readAnnotations(Map detail) {
+    bookmarks = [
+      for (final row in jsonList(detail['bookmarks']).whereType<Map>())
+        Bookmark(row.cast()),
+    ];
+    notes = [
+      for (final row in jsonList(detail['notes']).whereType<Map>())
+        Note(row.cast()),
+    ];
+    chapters = [
+      for (final row in jsonList(detail['timeline']).whereType<Map>())
+        Chapter(row.cast()),
+    ];
+  }
+
   Future<void> reloadSyncedState() async {
     try {
       final d = await api.get('/api/lectures/$lectureId') as Map;
       if (_disposed) return;
-      bookmarks = jsonList(d['bookmarks'])
-          .map((e) => Bookmark((e as Map).cast<String, dynamic>()))
-          .toList();
+      _readAnnotations(d);
       notifyListeners();
-      await Future.wait([
-        reloadNotes(),
-        reloadTranscript(),
-        reloadCourseware(),
-      ]);
+      await reloadTranscript();
     } catch (_) {}
   }
 
@@ -688,14 +677,6 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
     } catch (_) {
       return null;
     }
-  }
-
-  Future<void> deleteBookmark(Bookmark b) async {
-    bookmarks = bookmarks.where((x) => x.id != b.id).toList();
-    notifyListeners();
-    try {
-      await api.delete('/api/bookmarks/${b.id}');
-    } catch (_) {}
   }
 
   @override

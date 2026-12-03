@@ -62,8 +62,15 @@ class _Decoder extends Fake implements Player {
 
 class _LectureApi extends Api {
   _LectureApi() : super('http://127.0.0.1:9', '');
+  final requests = <String>[];
+  String version = 'first';
+
   @override
   Future<dynamic> get(String path, [Map<String, String>? query]) async {
+    requests.add(path);
+    if (path.endsWith('/transcript')) {
+      return [{'text': version}];
+    }
     if (path.endsWith('/media')) {
       return {
         'streams': [
@@ -76,6 +83,9 @@ class _LectureApi extends Api {
     if (path == '/api/lectures/course') {
       return {
         'lecture': {'id': 'course'},
+        'bookmarks': [{'label': version}],
+        'notes': [{'body': version}],
+        'timeline': [{'title': version}],
       };
     }
     return [];
@@ -87,6 +97,33 @@ class _LectureApi extends Api {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  test('synced chapters, notes and bookmarks update an idle recording', () async {
+    SharedPreferences.setMockInitialValues({});
+    final api = _LectureApi();
+    final player = LecturePlayer(
+      api: api,
+      lectureId: 'course',
+      opensInCanvas: true,
+      prefs: await UiPrefs.load(),
+      createDecoder: () => throw StateError('unexpected decoder'),
+    );
+    addTearDown(player.close);
+    await player.load();
+    await Future<void>.delayed(Duration.zero);
+    expect(player.chapters.single.title, 'first');
+    final opening = [...api.requests];
+    api.requests.clear();
+    api.version = 'synced';
+    await player.reloadSyncedState();
+    expect(player.chapters.single.title, 'synced');
+    expect(player.notes.single.body, 'synced');
+    expect(player.bookmarks.single.label, 'synced');
+    expect(player.segments.single.text, 'synced');
+    expect(api.requests, ['/api/lectures/course', '/api/lectures/course/transcript']);
+    expect(opening, isNot(contains('/api/lectures/course/courseware')));
+    expect(player.video, isNull);
+  });
+
   test('opening a lecture loads metadata; a floating second angle reuses its decoder', () async {
     SharedPreferences.setMockInitialValues({});
     final created = <_Decoder>[];

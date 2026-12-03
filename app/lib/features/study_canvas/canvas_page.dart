@@ -112,14 +112,10 @@ class _CanvasPageState extends State<CanvasPage> {
       }
       if (d is Map && d['lecture_id'] == ctl.lectureId) {
         if (e['type'] == 'lecture_changed') {
-          switch (d['what']) {
-            case 'timeline':
-              ctl.reloadTimeline();
-            case 'courseware':
-              ctl.reloadCourseware();
-            default:
-              ctl.reloadTranscript();
-              ctl.reloadCourseware();
+          if (d['what'] == 'timeline') {
+            ctl.reloadTimeline();
+          } else if (d['what'] != 'courseware') {
+            ctl.reloadTranscript();
           }
         } else if (e['type'] == 'notes_changed') {
           ctl.reloadNotes();

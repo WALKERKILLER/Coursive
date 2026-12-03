@@ -210,8 +210,6 @@ class FixturePlayer implements LecturePlayer {
   @override
   Lecture? get lecture => null;
   @override
-  List<CoursewareFile> get courseware => [];
-  @override
   List<Segment> get segments => [];
   @override
   final position = ValueNotifier(const Duration(seconds: 530));
