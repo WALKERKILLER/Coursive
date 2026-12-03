@@ -13,7 +13,7 @@ import '../../widgets/coursive_markdown.dart';
 import '../../widgets/report_screen.dart';
 import '../../widgets/states.dart';
 import '../../l10n/l10n.dart';
-import '../study_canvas/lecture_canvas_page.dart';
+import '../study_canvas/canvas_page.dart';
 import '../practice/quiz.dart';
 import 'note_reader.dart';
 import 'notebooks.dart';
@@ -285,8 +285,8 @@ class _LibraryPageState extends State<LibraryPage> {
                         MaterialPageRoute(
                           builder: (_) => h.kind == 'note'
                               ? NotePage(noteId: h.noteId)
-                              : LectureCanvasPage(
-                                  lectureId: h.lectureId,
+                              : CanvasPage(
+                                  id: 'lec:${h.lectureId}',
                                   startMs: h.startMs,
                                 ),
                         ),

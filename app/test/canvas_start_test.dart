@@ -18,7 +18,7 @@ import 'package:coursive/features/assistant/task_inbox.dart';
 import 'package:coursive/features/schedule/schedule_store.dart';
 import 'package:coursive/features/schedule/schedule_widgets.dart';
 import 'package:coursive/shell.dart';
-import 'package:coursive/features/study_canvas/lecture_canvas_page.dart';
+import 'package:coursive/features/study_canvas/canvas_page.dart';
 
 
 import 'package:coursive/widgets/glass_rail.dart';
@@ -187,7 +187,7 @@ void main() {
     api.lectureRead = Completer<void>();
     final parent = t.element(find.text('library'));
     Navigator.of(parent).push(
-      MaterialPageRoute<void>(builder: (_) => const LectureCanvasPage(lectureId: 'fixture')),
+      MaterialPageRoute<void>(builder: (_) => const CanvasPage(id: 'lec:fixture')),
     );
     await t.pump();
     await t.pump(const Duration(milliseconds: 400));
@@ -209,7 +209,7 @@ void main() {
     expect(find.text('library'), findsOneWidget);
     api.lectureRead!.complete();
     await t.pumpAndSettle();
-    expect(find.byType(LectureCanvasPage), findsNothing);
+    expect(find.byType(CanvasPage), findsNothing);
     expect(parent.read<PlayerHub>().value, isNull);
     expect(t.takeException(), isNull);
   });
@@ -217,7 +217,7 @@ void main() {
   testWidgets(
     'lecture opens its canvas even when no playable recording exists',
     (t) async {
-      await pump(t, const LectureCanvasPage(lectureId: 'fixture'));
+      await pump(t, const CanvasPage(id: 'lec:fixture'));
       await t.pump();
       await t.pump(const Duration(milliseconds: 400));
       expect(find.byType(StudyCanvas), findsOneWidget);

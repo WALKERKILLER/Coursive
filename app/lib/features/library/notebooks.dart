@@ -4,17 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:file_selector/file_selector.dart';
 
 import '../../core/api.dart';
-import '../study_canvas/lecture_canvas_page.dart';
+import '../study_canvas/canvas_page.dart';
 
 import 'package:provider/provider.dart';
 
 import '../../core/app_state.dart';
 import '../../l10n/l10n.dart';
-import '../../theme/prefs.dart';
 import '../../widgets/states.dart';
-import '../study_canvas/study_canvas.dart';
-import '../study_canvas/study_page_tabs.dart';
-import '../study_canvas/study_canvas_surface.dart';
 import 'note_reader.dart';
 
 // Independent documents share the editor and identity across both entry points.
@@ -73,15 +69,6 @@ Future<void> openCanvasSummary(
 }) async {
   final id = canvas['id'] as String;
   touchCanvasOpened(context, id);
-  if (id.startsWith('lec:')) {
-    await Navigator.of(context, rootNavigator: true).push(
-      MaterialPageRoute(
-        builder: (_) =>
-            LectureCanvasPage(lectureId: id.substring(4), focusCard: focusCard),
-      ),
-    );
-    return;
-  }
   await openNotebook(
     context,
     id,
@@ -102,12 +89,12 @@ Future<void> openNotebook(
   String? focusCard,
 }) async {
   final api = context.read<AppState>().api;
-  final canonicalId = id.startsWith('nb:') ? id : 'nb:$id';
+  final canonicalId = id.startsWith('lec:') || id.startsWith('nb:') ? id : 'nb:$id';
   final checkEmpty = await Navigator.of(context, rootNavigator: true)
       .push<bool>(
         MaterialPageRoute(
-          builder: (_) => _NotebookPage(
-            id: canonicalId.substring(3),
+          builder: (_) => CanvasPage(
+            id: canonicalId,
             title: title,
             packIds: packIds,
             files: files,
@@ -188,97 +175,6 @@ Future<void> chooseCanvasForMaterial(
   } catch (e) {
     if (context.mounted) showSnack(context, '$e');
   }
-}
-
-class _NotebookPage extends StatefulWidget {
-  const _NotebookPage({
-    required this.id,
-    required this.title,
-    required this.files,
-    required this.packIds,
-    required this.intent,
-    required this.discardIfEmpty,
-    this.focusCard,
-  });
-  final String id, title, intent;
-  final List<String> packIds;
-  final List<XFile> files;
-  final bool discardIfEmpty;
-  final String? focusCard;
-  @override
-  State<_NotebookPage> createState() => _NotebookPageState();
-}
-
-class _NotebookPageState extends State<_NotebookPage> {
-  final _pages = CanvasPageSession();
-  GlobalKey<StudyCanvasState> get canvas => _pages.editor;
-  String get activeId => _pages.active?['id'] as String? ?? 'nb:${widget.id}';
-  Future<void> _select(Map tab) async {
-    if (tab['id'] == activeId) return;
-    final id = tab['id'] as String;
-    if (id.startsWith('lec:')) {
-      if (await canvas.currentState?.prepareToLeave() == CanvasExit.stay ||
-          !mounted) {
-        return;
-      }
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute(
-          builder: (_) => LectureCanvasPage(lectureId: id.substring(4)),
-        ),
-      );
-    } else {
-      await _pages.select(tab, attached: () => mounted, update: setState);
-    }
-  }
-
-  bool leaving = false;
-  Future<void> close() async {
-    if (leaving) return;
-    leaving = true;
-    final editor = canvas.currentState;
-    if (editor?.document == null) {
-      Navigator.pop(context);
-      return;
-    }
-    final choice = await editor!.prepareToLeave();
-    if (!mounted) return;
-    if (choice == CanvasExit.stay) {
-      leaving = false;
-      return;
-    }
-    final checkEmpty =
-        widget.discardIfEmpty && !_pages.switched && choice == CanvasExit.saved;
-    if (!checkEmpty) touchCanvasOpened(context, activeId);
-    Navigator.pop(context, checkEmpty);
-  }
-
-  @override
-  Widget build(BuildContext context) => PopScope(
-    canPop: false,
-    onPopInvokedWithResult: (didPop, _) {
-      if (!didPop) close();
-    },
-    child: Scaffold(
-      body: StudyCanvasSurface(
-        prefs: context.watch<UiPrefs>(),
-        child: StudyCanvas(
-          pdfLibraryRoot: context.read<AppState>().daemon.libraryRoot,
-          key: canvas,
-          focusCard: _pages.switched ? null : widget.focusCard,
-          onSelectTab: _select,
-          host: CanvasHostAdapter.notebook(
-            context.read<AppState>().api,
-            activeId.substring(3),
-          ),
-          title: _pages.active?['title'] as String? ?? widget.title,
-          initialFiles: _pages.switched ? const [] : widget.files,
-          packIds: widget.packIds,
-          initialIntent: _pages.switched ? '' : widget.intent,
-          onBack: close,
-        ),
-      ),
-    ),
-  );
 }
 
 class CourseDocuments extends StatefulWidget {

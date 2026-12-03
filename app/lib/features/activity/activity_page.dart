@@ -13,7 +13,7 @@ import '../../widgets/horizontal_scroller.dart';
 import '../../widgets/states.dart';
 import '../courses/course_page.dart';
 import '../library/note_reader.dart';
-import '../study_canvas/lecture_canvas_page.dart';
+import '../study_canvas/canvas_page.dart';
 import '../practice/quiz_session.dart';
 import '../../l10n/l10n.dart';
 
@@ -470,7 +470,7 @@ class _DaySheet extends StatelessWidget {
                   leading: const Icon(Icons.play_circle_outline_rounded),
                   title: Text('${l['title']}', maxLines: 1, overflow: TextOverflow.ellipsis),
                   subtitle: Text([if ('${l['course_title'] ?? ''}'.isNotEmpty) '${l['course_title']}', l['detail']].join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis),
-                  onTap: () => open(LectureCanvasPage(lectureId: '${l['lecture_id']}')),
+                  onTap: () => open(CanvasPage(id: 'lec:${l['lecture_id']}')),
                 ),
             ],
             if (attempts.isNotEmpty) ...[
@@ -500,7 +500,7 @@ class _DaySheet extends StatelessWidget {
                   leading: const Icon(Icons.subject_rounded),
                   title: Text('${t['title']}', maxLines: 1, overflow: TextOverflow.ellipsis),
                   subtitle: '${t['course_title'] ?? ''}'.isEmpty ? null : Text('${t['course_title']}'),
-                  onTap: () => open(LectureCanvasPage(lectureId: '${t['lecture_id']}')),
+                  onTap: () => open(CanvasPage(id: 'lec:${t['lecture_id']}')),
                 ),
             ],
           ]);

@@ -10,7 +10,7 @@ import '../../theme/tokens.dart';
 import '../../widgets/coursive_markdown.dart' show openPlainLink;
 import '../../widgets/states.dart';
 import '../courses/course_page.dart';
-import '../study_canvas/lecture_canvas_page.dart';
+import '../study_canvas/canvas_page.dart';
 import '../../l10n/l10n.dart';
 
 /// Icon per notification kind (daemon/internal/notify).
@@ -30,7 +30,7 @@ void openNotification(BuildContext context, Map<String, dynamic> n) {
   final course = '${n['course_id'] ?? ''}';
   final url = '${n['url'] ?? ''}';
   if (n['kind'] == 'lecture_ready' && lecture.isNotEmpty) {
-    nav.push(MaterialPageRoute(builder: (_) => LectureCanvasPage(lectureId: lecture)));
+    nav.push(MaterialPageRoute(builder: (_) => CanvasPage(id: 'lec:$lecture')));
   } else if (url.isNotEmpty) {
     openPlainLink(context, url);
   } else if (course.isNotEmpty) {

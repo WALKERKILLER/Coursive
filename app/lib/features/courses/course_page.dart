@@ -14,7 +14,7 @@ import '../../widgets/course_visuals.dart';
 import '../../widgets/report_screen.dart';
 import '../../widgets/states.dart';
 import '../assistant/assistant_panel.dart';
-import '../study_canvas/lecture_canvas_page.dart';
+import '../study_canvas/canvas_page.dart';
 import '../lms/lms_course.dart';
 import '../library/notebooks.dart';
 import '../plugins/plugin_views.dart';
@@ -92,7 +92,7 @@ class _CoursePageState extends State<CoursePage> {
   }
 
   void _open(Lecture l) => Navigator.of(context, rootNavigator: true)
-      .push(MaterialPageRoute(builder: (_) => LectureCanvasPage(lectureId: l.id)))
+      .push(MaterialPageRoute(builder: (_) => CanvasPage(id: 'lec:${l.id}')))
       .then((_) => _load(quiet: true));
 
   @override

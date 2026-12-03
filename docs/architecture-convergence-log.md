@@ -21,7 +21,7 @@ flowchart LR
 | 画布与笔迹 | [Go 领域读写](../daemon/internal/library/study_canvas.go) | 统一和旧接口共享修订号、基础哈希和坐标语义。 |
 | 笔记本与课次定位 | [画布适配层](../daemon/internal/library/canvas_unified.go) | 列表、读取和保存对无主文件笔记本认定一致。 |
 | 卡片来源、记忆和搜索文本 | [上下文](../daemon/internal/library/study_context.go)、[索引](../daemon/internal/library/canvas_index.go) | 可编辑外链文档正文的读取、证据和索引归属一致。 |
-| 未落盘编辑、退出和冲突 | [画布状态](../app/lib/features/study_canvas/study_canvas.dart)、[笔记本页面](../app/lib/features/library/notebooks.dart)、[课次页面](../app/lib/features/study_canvas/lecture_canvas_page.dart) | 进入、重试、放弃更改和退出都经拥有页面的生命周期。 |
+| 未落盘编辑、退出和冲突 | [画布状态](../app/lib/features/study_canvas/study_canvas.dart)、[笔记本页面](../app/lib/features/library/notebooks.dart)、[课次页面](../app/lib/features/study_canvas/canvas_page.dart) | 进入、重试、放弃更改和退出都经拥有页面的生命周期。 |
 | 助手身份、会话与提案 | [会话控制器](../app/lib/features/assistant/assistant_controller.dart)、[助手宿主](../agent/src/host.mjs)、[草稿](../daemon/internal/library/study_drafts.go) | 身份共享、短期上下文隔离，定时技能仅提交待审草稿。 |
 | 路由、事件与序列化 | [Go 路由](../daemon/internal/server/server.go)、[Flutter 客户端](../app/lib/core/api.dart)、[Node 客户端](../agent/src/daemon.mjs) | 追踪客户端实际引用的请求、响应和事件分支。 |
 | 门禁 | [共享入口](../scripts/run-gates.mjs)和三端标准测试入口 | 仓库治理文件由 repo-seed 管理，产品契约回归须通过常规测试入口运行。 |
@@ -224,7 +224,7 @@ Wave 1 收尾时，Flutter 全量通过 514 项，静态分析余 415 项 info�
 
 纯文本、历史结构化讲义与练习、旁问和插件卡复用专注阅览容器。结构化编辑保留原卡类型、逐题作答与表格单元格内的换行。正文发生并发修改时留在编辑页。未安装插件时仅挂载一份回退内容。首批 Flutter 全量通过 517 项。[卡片阅览回归](../app/test/study_material_focus_test.dart)
 
-课次入口由画布管理，既有时间戳链接打开录像阅览器。录像卡提供字幕与时间轴、当前画面与字幕摘录；提问使用画布绑定的全局小 C。截帧时关闭阅览器会取消任务，字幕间隙不会摘录上一句。录像卡已经删除时仍能打开原录像，返回后画布对象数保持不变。Flutter 全量通过 521 项，分析余 424 项 info。[课次路由](../app/lib/features/study_canvas/lecture_canvas_page.dart)与[启动测试](../app/test/canvas_start_test.dart)
+课次入口由画布管理，既有时间戳链接打开录像阅览器。录像卡提供字幕与时间轴、当前画面与字幕摘录；提问使用画布绑定的全局小 C。截帧时关闭阅览器会取消任务，字幕间隙不会摘录上一句。录像卡已经删除时仍能打开原录像，返回后画布对象数保持不变。Flutter 全量通过 521 项，分析余 424 项 info。[课次路由](../app/lib/features/study_canvas/canvas_page.dart)与[启动测试](../app/test/canvas_start_test.dart)
 
 Word 和 PowerPoint 导入会逐字节保留原件，并按正文或幻灯片顺序生成可检索内容。其他常规文件以通用文件卡保存，删除卡片后仍能读取同一份原件。Go 与两端客户端共用画布和卡片范围校验。[导入与原件回归](../daemon/internal/library/study_office_test.go)
 

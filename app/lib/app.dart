@@ -6,7 +6,7 @@ import 'core/app_state.dart';
 import 'core/deep_links.dart';
 import 'core/daemon_service.dart';
 import 'features/assistant/tasks_page.dart';
-import 'features/study_canvas/lecture_canvas_page.dart';
+import 'features/study_canvas/canvas_page.dart';
 import 'features/setup/workspace_setup_page.dart';
 import 'shell.dart';
 import 'theme/prefs.dart';
@@ -81,7 +81,7 @@ void _openLectureLink(BuildContext context, String lectureId, int? seconds) {
     return;
   }
   Navigator.of(context, rootNavigator: true).push(
-    MaterialPageRoute(builder: (_) => LectureCanvasPage(lectureId: lectureId)),
+    MaterialPageRoute(builder: (_) => CanvasPage(id: 'lec:$lectureId')),
   );
 }
 
