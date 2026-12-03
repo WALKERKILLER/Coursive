@@ -784,9 +784,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get outlineGenerate => '生成大纲';
 
   @override
-  String get outlineDetailed => '详细';
-
-  @override
   String get commonRegenerate => '重新生成';
 
   @override

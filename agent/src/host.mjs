@@ -17,7 +17,6 @@ import { chatGPTLogin } from "./chatgpt-login.mjs";
 import { DATA_DIR, ModelPipeline } from "./models.mjs";
 import { createTools, guard, TURN_TOOL_BUDGET } from "./tools.mjs";
 import { bundledPluginsDir, PluginHost } from "./plugins.mjs";
-import { generateTimeline } from "./timeline.mjs";
 import { runLessonStudy } from "./lesson-study.mjs";
 import { canvasChatRequest,residentCanvasBinding,runResidentCanvasTurn } from "./canvas-chat.mjs";
 import { CanvasRunner } from "./canvas-agent.mjs";
@@ -497,18 +496,6 @@ route("DELETE","/canvas/desk/([a-f0-9]{64})",async(_req,[session])=>{await canva
 route("POST", "/canvas/runs", async req => canvasRunner.start(await readJson(req, 2 << 20)));
 route("GET", "/canvas/runs/([^/]+)", async (_req,[id]) => canvasRunner.status(decodeURIComponent(id)));
 route("DELETE", "/canvas/runs/([^/]+)", async (_req,[id]) => canvasRunner.cancel(decodeURIComponent(id)));
-
-// POST /timeline generates and saves a lecture outline (the player's button);
-// detail is "concise" (the default) or "detailed".
-route("POST", "/timeline", async (req, _m, res) => {
-	const { lecture_id, detail } = await body(req);
-	if (!lecture_id) throw httpError(400, "缺少 lecture_id");
-	const ac = new AbortController();
-	res.on("close", () => {
-		if (!res.writableFinished) ac.abort();
-	});
-	return { chapters: await generateTimeline(pipeline, lecture_id, ac.signal, detail === "detailed" ? "detailed" : "concise") };
-});
 
 function sessionTitle(s) {
 	return s.name || s.firstMessage.replace(/^<context>[\s\S]*?<\/context>\s*/, "").slice(0, 60) || "新对话";

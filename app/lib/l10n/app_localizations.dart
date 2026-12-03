@@ -1420,12 +1420,6 @@ abstract class AppLocalizations {
   /// **'生成大纲'**
   String get outlineGenerate;
 
-  /// No description provided for @outlineDetailed.
-  ///
-  /// In zh, this message translates to:
-  /// **'详细'**
-  String get outlineDetailed;
-
   /// No description provided for @commonRegenerate.
   ///
   /// In zh, this message translates to:
