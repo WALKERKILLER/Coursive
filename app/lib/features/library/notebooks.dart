@@ -88,12 +88,11 @@ Future<void> openNotebook(
   String? focusCard,
 }) async {
   final api = context.read<AppState>().api;
-  final canonicalId = id.startsWith('lec:') || id.startsWith('nb:') ? id : 'nb:$id';
   final checkEmpty = await Navigator.of(context, rootNavigator: true)
       .push<bool>(
         MaterialPageRoute(
           builder: (_) => CanvasPage(
-            id: canonicalId,
+            id: id,
             title: title,
             packIds: packIds,
             files: files,
@@ -105,10 +104,10 @@ Future<void> openNotebook(
       );
   if (checkEmpty != true) return;
   try {
-    await api.deleteCanvas(canonicalId, onlyEmpty: true);
+    await api.deleteCanvas(id, onlyEmpty: true);
   } on ApiError catch (e) {
     if (e.status == 409) {
-      _recordOpened(api, canonicalId);
+      _recordOpened(api, id);
     } else if (e.status != 404 && context.mounted) {
       showSnack(context, l10n.canvasCleanupFailed(e.toString()));
     }

@@ -33,9 +33,7 @@ extension _OriginalMaterial on StudyCanvasState {
           original['source'] != card.source) {
         return;
       }
-      final scope = widget.standalone
-          ? 'notebooks/${widget.host.notebookId}'
-          : widget.ctl.lecture?.dir;
+      final scope = widget.host.storageDirectory;
       final root = widget.pdfLibraryRoot;
       final rel = card.source;
       if (root == null ||

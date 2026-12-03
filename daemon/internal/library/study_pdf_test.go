@@ -234,11 +234,11 @@ func TestNotebookPagedPDFImportSaveAndReopen(t *testing.T) {
 	pdftest.RequirePagedRenderer(t)
 	l, _ := reviewFixture(t)
 	ctx := t.Context()
-	book, e := l.CreateNotebook(ctx, "Notes", "")
+	book, e := l.CreateCanvas(ctx, "Notes", nil, "")
 	if e != nil {
 		t.Fatal(e)
 	}
-	other, e := l.CreateNotebook(ctx, "Other", "")
+	other, e := l.CreateCanvas(ctx, "Other", nil, "")
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -249,7 +249,7 @@ func TestNotebookPagedPDFImportSaveAndReopen(t *testing.T) {
 		t.Fatal(e)
 	}
 	defer f.Close()
-	imported, e := l.ImportCanvasAsset(ctx, "nb:"+book.ID, "sample.pdf", f)
+	imported, e := l.ImportCanvasAsset(ctx, book.ID, "sample.pdf", f)
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -260,32 +260,32 @@ func TestNotebookPagedPDFImportSaveAndReopen(t *testing.T) {
 	if card.Type != "pdf" || card.PageCount != 2 {
 		t.Fatal(card)
 	}
-	doc, e := l.CanvasDocument(ctx, "nb:"+book.ID, nil)
+	doc, e := l.CanvasDocument(ctx, book.ID, nil)
 	if e != nil {
 		t.Fatal(e)
 	}
 	doc.Objects = append(doc.Objects, card)
-	saved, e := l.CanvasDocument(ctx, "nb:"+book.ID, &doc)
+	saved, e := l.CanvasDocument(ctx, book.ID, &doc)
 	if e != nil {
 		t.Fatal(e)
 	}
-	reopened, e := l.CanvasDocument(ctx, "nb:"+book.ID, nil)
+	reopened, e := l.CanvasDocument(ctx, book.ID, nil)
 	if e != nil || reopened.Revision != saved.Revision || len(reopened.Objects) != 1 || reopened.Objects[0].Source != card.Source {
 		t.Fatal(e, reopened)
 	}
-	second, e := l.CanvasPDFPage(ctx, "nb:"+book.ID, card.Source, 2)
+	second, e := l.CanvasPDFPage(ctx, book.ID, card.Source, 2)
 	if e != nil || !strings.Contains(second.Text, "Second") {
 		t.Fatal(e, second)
 	}
-	if _, e = l.CanvasPDFPage(ctx, "nb:"+other.ID, card.Source, 2); !errors.Is(e, ErrStudyInvalid) {
+	if _, e = l.CanvasPDFPage(ctx, other.ID, card.Source, 2); !errors.Is(e, ErrStudyInvalid) {
 		t.Fatal("cross-notebook read", e)
 	}
-	foreign, e := l.CanvasDocument(ctx, "nb:"+other.ID, nil)
+	foreign, e := l.CanvasDocument(ctx, other.ID, nil)
 	if e != nil {
 		t.Fatal(e)
 	}
 	foreign.Objects = append(foreign.Objects, card)
-	if _, e = l.CanvasDocument(ctx, "nb:"+other.ID, &foreign); !errors.Is(e, ErrStudyInvalid) {
+	if _, e = l.CanvasDocument(ctx, other.ID, &foreign); !errors.Is(e, ErrStudyInvalid) {
 		t.Fatal("cross-notebook save", e)
 	}
 }

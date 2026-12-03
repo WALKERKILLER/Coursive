@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 
@@ -48,13 +49,13 @@ func TestCourseReviewRequiresConsentAndPreservesDecisions(t *testing.T) {
 	if got := target(); got != "lec:one" {
 		t.Fatal(got)
 	}
-	book, err := s.Lib.CreateNotebook(ctx, "Old notebook", "pilot")
+	book, err := s.Lib.CreateCanvas(ctx, "Old notebook", []string{"pilot"}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
 	// Schema 1 used course_id alone.
-	putFolderIntegration(t, s.Lib.Root, "notebooks/"+book.ID+"/notebook.json", fmt.Sprintf(`{"schema_version":1,"id":%q,"title":"Legacy","course_id":"pilot"}`, book.ID))
-	canvas := "nb:" + book.ID
+	putFolderIntegration(t, s.Lib.Root, "notebooks/"+strings.TrimPrefix(book.ID, "nb:")+"/notebook.json", fmt.Sprintf(`{"schema_version":1,"id":%q,"title":"Legacy","course_id":"pilot"}`, strings.TrimPrefix(book.ID, "nb:")))
+	canvas := book.ID
 	if got := target(); got != canvas {
 		t.Fatal(got)
 	}
@@ -91,7 +92,7 @@ func TestCourseReviewRequiresConsentAndPreservesDecisions(t *testing.T) {
 	submit(wrong, 400)
 	request("POST", path, map[string]string{"operations": "overwrite"}, s.ScheduledToken, 400)
 	readDoc := func() []byte {
-		b, err := os.ReadFile(filepath.Join(s.Lib.Root, "notebooks", book.ID, "study-canvas.json"))
+		b, err := os.ReadFile(filepath.Join(s.Lib.Root, "notebooks", strings.TrimPrefix(book.ID, "nb:"), "study-canvas.json"))
 		if err != nil {
 			t.Fatal(err)
 		}

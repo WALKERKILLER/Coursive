@@ -79,11 +79,11 @@ func TestExternalCardTextFollowsNoteAcrossSearchAndEvidence(t *testing.T) {
 	}
 	check(note.Body)
 
-	dst, err := l.CreateNotebook(ctx, "Independent", "")
+	dst, err := l.CreateCanvas(ctx, "Independent", nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	fork, err := l.ForkCard(ctx, "nb:"+dst.ID, ForkRequest{SourceCanvasID: "lec:one", SourceCardID: "first"})
+	fork, err := l.ForkCard(ctx, dst.ID, ForkRequest{SourceCanvasID: "lec:one", SourceCardID: "first"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -129,7 +129,7 @@ func TestExternalCardTextFollowsNoteAcrossSearchAndEvidence(t *testing.T) {
 			t.Fatalf("deleted card body in index: %+v", h)
 		}
 	}
-	copy, err := l.CanvasDocument(ctx, "nb:"+dst.ID, nil)
+	copy, err := l.CanvasDocument(ctx, dst.ID, nil)
 	if err != nil || copy.Objects[cardIndex(copy, fork.Card.ID)].Text != previous {
 		t.Fatalf("changed fork: %+v %v", copy, err)
 	}

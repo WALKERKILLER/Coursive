@@ -774,7 +774,7 @@ class StudyCanvasState extends State<StudyCanvas>
     try {
       final body = jsonEncode(document!.json());
       final saved = await _exportCanvasFile(
-        name: '${l10n.studyTitle}-${widget.host.notebookId ?? widget.ctl.lectureId}.json',
+        name: '${l10n.studyTitle}-${widget.host.notebookId ?? widget.host.player?.lectureId ?? l10n.studyTitle}.json',
         mime: 'application/json',
         write: (file) async { await file.writeAsString(body); },
       );

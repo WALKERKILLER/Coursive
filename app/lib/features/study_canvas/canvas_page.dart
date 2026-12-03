@@ -391,10 +391,7 @@ class _CanvasPageState extends State<CanvasPage> {
                       onSelectTab: _selectTab,
                       onBack: _leave,
                       host: ctl == null
-                          ? CanvasHostAdapter.notebook(
-                              app.api,
-                              _id.substring(3),
-                            )
+                          ? CanvasHostAdapter.notebook(app.api, _id)
                           : CanvasHostAdapter.lecture(app.api, ctl),
                       title: title.isEmpty ? null : title,
                       focusCard: _pages.switched ? null : widget.focusCard,

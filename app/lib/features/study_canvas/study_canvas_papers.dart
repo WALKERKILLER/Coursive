@@ -50,9 +50,7 @@ class StudyCanvasPapers {
   StudyPaperLease acquire(StudyCard card) {
     if (_closed) throw StateError(l10n.pdfDockChanged);
     final canvas = host(), root = libraryRoot();
-    final scope = canvas.standalone
-        ? 'notebooks/${canvas.notebookId}'
-        : canvas.player?.lecture?.dir;
+    final scope = canvas.storageDirectory;
     if (root == null || scope == null) throw StateError(l10n.pdfDockChanged);
     if (path.posix.isAbsolute(card.source) ||
         path.posix.normalize(card.source) != card.source) {

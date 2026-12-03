@@ -11,11 +11,11 @@ import (
 
 func TestNotebookOfficeAndTranscriptKeepOriginal(t *testing.T) {
 	l, _ := reviewFixture(t)
-	n, err := l.CreateNotebook(t.Context(), "review", "")
+	n, err := l.CreateCanvas(t.Context(), "review", nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	d, err := l.CanvasDocument(t.Context(), "nb:"+n.ID, nil)
+	d, err := l.CanvasDocument(t.Context(), n.ID, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -37,7 +37,7 @@ func TestNotebookOfficeAndTranscriptKeepOriginal(t *testing.T) {
 				t.Fatal(name, err)
 			}
 		}
-		out, err := l.ImportCanvasAsset(t.Context(), "nb:"+n.ID, name, bytes.NewReader(input))
+		out, err := l.ImportCanvasAsset(t.Context(), n.ID, name, bytes.NewReader(input))
 		if err != nil {
 			t.Fatal(name, err)
 		}
@@ -61,7 +61,7 @@ func TestNotebookOfficeAndTranscriptKeepOriginal(t *testing.T) {
 		d.Objects = append(d.Objects, o)
 		ids = append(ids, o.ID)
 	}
-	d, err = l.CanvasDocument(t.Context(), "nb:"+n.ID, &d)
+	d, err = l.CanvasDocument(t.Context(), n.ID, &d)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,16 +70,16 @@ func TestNotebookOfficeAndTranscriptKeepOriginal(t *testing.T) {
 			continue
 		}
 		before := d.Revision
-		original, err := l.CanvasCardOriginal(t.Context(), "nb:"+n.ID, o.ID)
+		original, err := l.CanvasCardOriginal(t.Context(), n.ID, o.ID)
 		if err != nil || original.Body == nil || !strings.Contains(*original.Body, expected[o.Title]) {
 			t.Fatalf("preview: %v %v", original, err)
 		}
-		stored, err := l.CanvasDocument(t.Context(), "nb:"+n.ID, nil)
+		stored, err := l.CanvasDocument(t.Context(), n.ID, nil)
 		if err != nil || stored.Revision != before || stored.Objects[cardIndex(stored, o.ID)].Text != "" {
 			t.Fatal("preview changed the canvas", err)
 		}
 	}
-	view, err := l.CanvasContext(t.Context(), "nb:"+n.ID, StudyContextRequest{Objects: ids, Revision: d.Revision})
+	view, err := l.CanvasContext(t.Context(), n.ID, StudyContextRequest{Objects: ids, Revision: d.Revision})
 	if err != nil || len(view.Sources) != len(expected) {
 		t.Fatal(view, err)
 	}
@@ -88,19 +88,19 @@ func TestNotebookOfficeAndTranscriptKeepOriginal(t *testing.T) {
 			t.Fatalf("missing context from %s: %q (%s)", source.Label, source.Text, source.Availability)
 		}
 	}
-	if _, err := l.ImportCanvasAsset(t.Context(), "nb:"+n.ID, "broken.docx", strings.NewReader("invalid document")); !errors.Is(err, ErrStudyInvalid) {
+	if _, err := l.ImportCanvasAsset(t.Context(), n.ID, "broken.docx", strings.NewReader("invalid document")); !errors.Is(err, ErrStudyInvalid) {
 		t.Fatal("invalid upload was accepted", err)
 	}
 }
 
 func TestGenericFileCardKeepsBytesWhenRemoved(t *testing.T) {
 	l, _ := reviewFixture(t)
-	book, err := l.CreateNotebook(t.Context(), "Files", "")
+	book, err := l.CreateCanvas(t.Context(), "Files", nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	canvas := "nb:" + book.ID
-	d, err := l.CanvasDocument(t.Context(), "nb:"+book.ID, nil)
+	canvas := book.ID
+	d, err := l.CanvasDocument(t.Context(), book.ID, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -121,7 +121,7 @@ func TestGenericFileCardKeepsBytesWhenRemoved(t *testing.T) {
 			t.Fatalf("wrong fallback: %+v", card)
 		}
 		d.Objects = append(d.Objects, card)
-		d, err = l.CanvasDocument(t.Context(), "nb:"+book.ID, &d)
+		d, err = l.CanvasDocument(t.Context(), book.ID, &d)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -138,7 +138,7 @@ func TestGenericFileCardKeepsBytesWhenRemoved(t *testing.T) {
 			t.Fatalf("wrong original for %s: %+v %v", item.name, original, err)
 		}
 		d.Objects = d.Objects[:len(d.Objects)-1]
-		d, err = l.CanvasDocument(t.Context(), "nb:"+book.ID, &d)
+		d, err = l.CanvasDocument(t.Context(), book.ID, &d)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -136,7 +136,7 @@ export function isCanvasId(id) {
     !['.', '..'].includes(lecture) && !/[\/\\\u0000-\u001f\u007f]/u.test(lecture);
 }
 
-export const canvasPath = (id) => `/api/canvases/${encodeURIComponent(id)}`;
+export const canvasPath = (canonicalId) => `/api/canvases/${encodeURIComponent(canonicalId)}`;
 // Primary course notebooks carry home_course_id in their summaries.
 export const listCanvases = (filters = {}) => get(`/api/canvases?${new URLSearchParams(filters)}`);
 export const createCanvas = (options = {}) => api('POST', '/api/canvases', options);

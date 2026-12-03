@@ -119,7 +119,7 @@ void main() {
   testWidgets('a course notebook can place an original through its own material picker', (t) async {
     const raw = '0123456789abcdef0123456789abcdef';
     final api = _CourseMaterialApi();
-    final key = await fixture.open(t, api, notebook: raw);
+    final key = await fixture.open(t, api, notebook: 'nb:$raw');
     await t.tap(find.byTooltip(l10n.studyCanvasMenu));
     await t.pumpAndSettle();
     await t.tap(find.text(l10n.studyCourseMaterials));

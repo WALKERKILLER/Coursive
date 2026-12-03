@@ -60,17 +60,6 @@ func readNotebook(root *os.Root, id string) (Notebook, error) {
 	return n, nil
 }
 
-func (l *Library) CreateNotebook(ctx context.Context, title, courseID string) (Notebook, error) {
-	packs := []string{}
-	if courseID != "" {
-		packs = append(packs, courseID)
-	}
-	return l.createNotebook(ctx, title, packs, nil)
-}
-func (l *Library) createNotebook(ctx context.Context, title string, packs, files []string) (Notebook, error) {
-	return l.createBoundNotebook(ctx, title, packs, files, canvasFolderBinding{})
-}
-
 func (l *Library) createBoundNotebook(ctx context.Context, title string, packs, files []string, binding canvasFolderBinding) (Notebook, error) {
 	now := time.Now().Unix()
 	n := Notebook{SchemaVersion: 2, ID: studyID(), Title: strings.TrimSpace(title), CreatedAt: now, UpdatedAt: now, LastOpenedAt: now}

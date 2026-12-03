@@ -224,7 +224,7 @@ void main() {
   testWidgets('a standalone notebook keeps a selected passage and its answer on the same canvas', (t) async {
     const notebook = '0123456789abcdef0123456789abcdef';
     final api = _AsideApi((sheet()..cards.add(imported())).json());
-    final key = await fixture.open(t, api, notebook: notebook);
+    final key = await fixture.open(t, api, notebook: 'nb:$notebook');
     await t.tap(find.byKey(const ValueKey('study-tool-select')));
     await t.pumpAndSettle();
     await selectWord(t, 12, 19);
@@ -245,7 +245,7 @@ void main() {
     expect(api.request?['selection']['selection'], {'object_id': 'md', 'start': anchor.start, 'end': anchor.end});
     expect(await key.currentState!.flush(), isTrue);
     await close(t);
-    await fixture.open(t, api, notebook: notebook);
+    await fixture.open(t, api, notebook: 'nb:$notebook');
     expect(find.descendant(of: frame, matching: find.textContaining('旁问回答', findRichText: true)), findsWidgets);
     expect(api.conversations[card.conversationId]?['turns'], hasLength(1));
     await close(t);

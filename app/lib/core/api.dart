@@ -130,7 +130,7 @@ class Api {
 
   Future<dynamic> exportLibrary(String root) => post('/api/library/export', {'root': root});
 
-  String canvasPath(String id) => '/api/canvases/${Uri.encodeComponent(id)}';
+  String canvasPath(String canonicalId) => '/api/canvases/${Uri.encodeComponent(canonicalId)}';
 
   Future<dynamic> applyCanvasDraft(String id,String draft,{List<String>? operations}) =>
       post('${canvasPath(id)}/drafts/${Uri.encodeComponent(draft)}/apply',{'accept_op_ids':?operations});

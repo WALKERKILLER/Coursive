@@ -16,15 +16,15 @@ import (
 func TestUnifiedCanvasLegacyMetadataAndLocalViewport(t *testing.T) {
 	l, _ := reviewFixture(t)
 	ctx := context.Background()
-	n, err := l.CreateNotebook(ctx, "legacy", "os")
+	n, err := l.CreateCanvas(ctx, "legacy", []string{"os"}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	dir := filepath.Join(l.Root, "notebooks", n.ID)
-	if err = os.WriteFile(filepath.Join(dir, "notebook.json"), []byte(`{"id":"`+n.ID+`","title":"legacy","course_id":"os"}`), 0600); err != nil {
+	dir := filepath.Join(l.Root, "notebooks", strings.TrimPrefix(n.ID, "nb:"))
+	if err = os.WriteFile(filepath.Join(dir, "notebook.json"), []byte(`{"id":"`+strings.TrimPrefix(n.ID, "nb:")+`","title":"legacy","course_id":"os"}`), 0600); err != nil {
 		t.Fatal(err)
 	}
-	for _, id := range []string{n.ID, "nb:" + n.ID, "lec:one"} {
+	for _, id := range []string{n.ID, "lec:one"} {
 		h, err := l.resolveCanvas(ctx, id)
 		if err != nil {
 			t.Fatal(err)
@@ -55,7 +55,7 @@ func TestUnifiedCanvasLegacyMetadataAndLocalViewport(t *testing.T) {
 		t.Fatal(err)
 	}
 	v.Camera.X = 123
-	if _, err = l.CanvasViewport(ctx, "nb:"+n.ID, &v); err != nil {
+	if _, err = l.CanvasViewport(ctx, n.ID, &v); err != nil {
 		t.Fatal(err)
 	}
 	got, err := l.CanvasViewport(ctx, n.ID, nil)
@@ -83,7 +83,7 @@ func TestUnifiedCanvasLegacyMetadataAndLocalViewport(t *testing.T) {
 func TestDamagedViewportFallsBackWithoutRewritingNotebook(t *testing.T) {
 	l, _ := reviewFixture(t)
 	ctx := context.Background()
-	n, err := l.CreateNotebook(ctx, "local view", "os")
+	n, err := l.CreateCanvas(ctx, "local view", []string{"os"}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -95,7 +95,7 @@ func TestDamagedViewportFallsBackWithoutRewritingNotebook(t *testing.T) {
 	if _, err = l.CanvasDocument(ctx, n.ID, &d); err != nil {
 		t.Fatal(err)
 	}
-	dir := filepath.Join(l.Root, "notebooks", n.ID)
+	dir := filepath.Join(l.Root, "notebooks", strings.TrimPrefix(n.ID, "nb:"))
 	docPath := filepath.Join(dir, "study-canvas.json")
 	viewPath := filepath.Join(dir, "viewport.local.json")
 	before, err := os.ReadFile(docPath)
@@ -272,11 +272,11 @@ func TestCanvasInitialFilesPublishTogether(t *testing.T) {
 func TestNotebookMetadataSymlinkCannotSelectPacks(t *testing.T) {
 	l, _ := reviewFixture(t)
 	ctx := context.Background()
-	n, err := l.CreateNotebook(ctx, "test", "os")
+	n, err := l.CreateCanvas(ctx, "test", []string{"os"}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	dir := filepath.Join(l.Root, "notebooks", n.ID)
+	dir := filepath.Join(l.Root, "notebooks", strings.TrimPrefix(n.ID, "nb:"))
 	if err = os.Rename(filepath.Join(dir, "notebook.json"), filepath.Join(dir, "alias.json")); err != nil {
 		t.Fatal(err)
 	}
@@ -365,12 +365,12 @@ func TestSplitNotebookIsIsolatedFromActiveCanvases(t *testing.T) {
 	l, _ := reviewFixture(t)
 	ctx := context.Background()
 	good, _ := memoryCanvas(t, l, "Active", nil)
-	n, err := l.CreateNotebook(ctx, "未命名画布", "")
+	n, err := l.CreateCanvas(ctx, "未命名画布", nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	id := "nb:" + n.ID
-	dir := filepath.Join(l.Root, "notebooks", n.ID)
+	id := n.ID
+	dir := filepath.Join(l.Root, "notebooks", strings.TrimPrefix(n.ID, "nb:"))
 	main := filepath.Join(dir, "study-canvas.json")
 	doc, err := os.ReadFile(main)
 	if err != nil {

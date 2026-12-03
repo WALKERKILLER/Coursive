@@ -95,7 +95,7 @@ func TestCanvasReplacementRecoveryDoesNotRequireConflictChoice(t *testing.T) {
 			t.Fatalf("recovery %s: got %d, want %d: %s", id, w.Code, want, w.Body)
 		}
 	}
-	book, err := lib.CreateNotebook(ctx, "Desk", "")
+	book, err := lib.CreateCanvas(ctx, "Desk", nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -106,7 +106,7 @@ func TestCanvasReplacementRecoveryDoesNotRequireConflictChoice(t *testing.T) {
 	save("lec:missing", body, 404)
 	save("lec:l", "{", 400)
 	copyRoot := filepath.Join(root, datasync.TrashDir, fmt.Sprintf("canvas-draft-%x", sha256.Sum256([]byte(body))), "library")
-	for _, owner := range []struct{ id, dir string }{{"lec:l", lec.Dir}, {"nb:" + book.ID, "notebooks/" + book.ID}} {
+	for _, owner := range []struct{ id, dir string }{{"lec:l", lec.Dir}, {book.ID, "notebooks/" + strings.TrimPrefix(book.ID, "nb:")}} {
 		before, err := lib.CanvasDocument(ctx, owner.id, nil)
 		if err != nil {
 			t.Fatal(err)

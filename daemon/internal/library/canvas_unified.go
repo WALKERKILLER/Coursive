@@ -93,7 +93,7 @@ func (l *Library) setCanvasPacks(ctx context.Context, n *Notebook, ids []string)
 	return nil
 }
 
-// The caller owns Root. Bare hex IDs only identify notebooks at the unified boundary.
+// The caller owns Root. A notebook directory name is local to storage.
 func (l *Library) resolveCanvas(ctx context.Context, id string) (CanvasHandle, error) {
 	var h CanvasHandle
 	if lecture, ok := strings.CutPrefix(id, "lec:"); ok {
@@ -117,8 +117,8 @@ func (l *Library) resolveCanvas(ctx context.Context, id string) (CanvasHandle, e
 		}
 		return CanvasHandle{CanonicalID: id, Kind: "lecture", Root: root, Dir: dir, LectureID: lecture, meta: n}, nil
 	}
-	raw := strings.TrimPrefix(id, "nb:")
-	if !notebookID.MatchString(raw) {
+	raw, ok := strings.CutPrefix(id, "nb:")
+	if !ok || !notebookID.MatchString(raw) {
 		return h, ErrStudyInvalid
 	}
 	root, err := os.OpenRoot(l.Root)
@@ -130,7 +130,7 @@ func (l *Library) resolveCanvas(ctx context.Context, id string) (CanvasHandle, e
 		root.Close()
 		return h, err
 	}
-	return CanvasHandle{CanonicalID: "nb:" + raw, Kind: "notebook", Root: root, Dir: "notebooks/" + raw, meta: n}, nil
+	return CanvasHandle{CanonicalID: id, Kind: "notebook", Root: root, Dir: "notebooks/" + raw, meta: n}, nil
 }
 
 // openCanvasLocked finishes an interrupted document/sidecar publication before
@@ -513,7 +513,7 @@ func (l *Library) CreateCanvas(ctx context.Context, title string, packs []string
 		if strings.TrimSpace(title) == "" {
 			title = "未命名画布"
 		}
-		n, err := l.createNotebook(ctx, title, packs, files)
+		n, err := l.createBoundNotebook(ctx, title, packs, files, canvasFolderBinding{})
 		if err != nil {
 			return CanvasSummary{}, err
 		}

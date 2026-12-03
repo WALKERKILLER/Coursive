@@ -11,11 +11,11 @@ import (
 func TestClipCacheRetainsFrameAndTranscriptAndRebuildsMissingFrame(t *testing.T) {
 	l, _ := reviewFixture(t)
 	ctx := t.Context()
-	n, err := l.CreateNotebook(ctx, "Recording", "")
+	n, err := l.CreateCanvas(ctx, "Recording", nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	id := "nb:" + n.ID
+	id := n.ID
 	if _, err = l.UploadFolderMaterial(ctx, id, "clip.mp4", strings.NewReader("recording")); err != nil {
 		t.Fatal(err)
 	}

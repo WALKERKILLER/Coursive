@@ -1,6 +1,7 @@
 package server
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"github.com/walkerkiller/coursive/daemon/internal/agent"
@@ -172,6 +173,20 @@ func TestStandaloneNotebookRoundTrip(t *testing.T) {
 	data, _ := json.Marshal(d)
 	call(t, "PUT", base+"/document", string(data), 200, nil)
 	call(t, "PUT", base+"/document", string(data), 409, nil)
+	raw := strings.TrimPrefix(n.ID, "nb:")
+	document := filepath.Join(root, "notebooks", raw, "study-canvas.json")
+	before, err := os.ReadFile(document)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bare := "/api/canvases/" + raw
+	call(t, "GET", bare+"/document", "", 400, nil)
+	call(t, "PUT", bare+"/document", string(data), 400, nil)
+	call(t, "DELETE", bare, "", 400, nil)
+	after, err := os.ReadFile(document)
+	if err != nil || !bytes.Equal(before, after) {
+		t.Fatal("bare ID changed the stored canvas", err)
+	}
 	h = handler()
 	var reopened library.StudyDocument
 	call(t, "GET", base+"/document", "", 200, &reopened)

@@ -23,19 +23,20 @@ import 'package:coursive/theme/theme.dart';
 import 'study_canvas_ui_test.dart' show FixtureApi;
 
 const bookId = '0123456789abcdef0123456789abcdef';
+const canvasId = 'nb:$bookId';
 const assetDir = 'notebooks/$bookId/study-assets/abc';
 
 class _NotebookApi extends FixtureApi {
   _NotebookApi() : super(StudyDocument().json());
   @override
   Future<dynamic> readCanvasDocument(String id) async {
-    expect(id, 'nb:$bookId');
+    expect(id, canvasId);
     return doc;
   }
 
   @override
   Future<dynamic> saveCanvasDocument(String id, Map body) async {
-    expect(id, 'nb:$bookId');
+    expect(id, canvasId);
     return doc = {
       ...Map<String, dynamic>.from(body),
       'revision': (doc['revision'] as int) + 1,
@@ -52,6 +53,16 @@ class _DeniedPageApi extends _NotebookApi {
 }
 
 void main() {
+  test('only a canonical notebook ID identifies a local asset directory', () {
+    final api = _NotebookApi();
+    expect(CanvasHostAdapter.notebook(api, canvasId).storageDirectory, 'notebooks/$bookId');
+    for (final invalid in [bookId, 'nb:../escape', 'nb:$bookId/../other']) {
+      final host = CanvasHostAdapter.notebook(api, invalid);
+      expect(host.id, invalid);
+      expect(host.storageDirectory, isNull);
+    }
+  });
+
   testWidgets('Android canvas recovery uses the document picker', (
     tester,
   ) async {
@@ -82,7 +93,7 @@ void main() {
             prefs: prefs,
             child: StudyCanvas(
               key: canvasKey,
-              host: CanvasHostAdapter.notebook(_NotebookApi(), bookId),
+              host: CanvasHostAdapter.notebook(_NotebookApi(), canvasId),
               title: 'Canvas',
               onBack: () {},
             ),
@@ -113,7 +124,7 @@ void main() {
     addTearDown(() => root.delete(recursive: true));
     final copies = <TestPDF>[];
     final papers = StudyCanvasPapers(
-      host: () => CanvasHostAdapter.notebook(_NotebookApi(), bookId),
+      host: () => CanvasHostAdapter.notebook(_NotebookApi(), canvasId),
       libraryRoot: () => root.path,
       openNative: (source, output) async {
         final pdf = TestPDF();
@@ -143,7 +154,7 @@ void main() {
   });
 
   test('a rejected PDF page never opens the native renderer', () async {
-    final host = CanvasHostAdapter.notebook(_DeniedPageApi(), bookId);
+    final host = CanvasHostAdapter.notebook(_DeniedPageApi(), canvasId);
     final papers = StudyCanvasPapers(
       host: () => host,
       libraryRoot: () => fail('read local library after denial'),
@@ -197,7 +208,7 @@ void main() {
             prefs: prefs,
             child: StudyCanvas(
               key: canvasKey,
-              host: CanvasHostAdapter.notebook(api, bookId),
+              host: CanvasHostAdapter.notebook(api, canvasId),
               title: 'Canvas',
               pdfLibraryRoot: tmp.path,
               openCanvasPDF: (src, out) async {
@@ -334,7 +345,7 @@ void main() {
               prefs: prefs,
               child: StudyCanvas(
                 key: key,
-                host: CanvasHostAdapter.notebook(api, bookId),
+                host: CanvasHostAdapter.notebook(api, canvasId),
                 title: 'Test',
                 onBack: () {},
               ),

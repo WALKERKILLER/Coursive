@@ -16,7 +16,7 @@ import (
 func TestCanvasFolderOriginalSurvivesPlacementRenameAndCardRemoval(t *testing.T) {
 	l, _ := reviewFixture(t)
 	ctx := context.Background()
-	n, err := l.CreateNotebook(ctx, "未命名画布", "")
+	n, err := l.CreateCanvas(ctx, "未命名画布", nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -36,7 +36,7 @@ func TestCanvasFolderOriginalSurvivesPlacementRenameAndCardRemoval(t *testing.T)
 		t.Fatalf("%+v %v", file, err)
 	}
 	view, err := l.CanvasFolder(ctx, n.ID, "week 1/lab")
-	if err != nil || len(view.Items) != 1 || view.Items[0] != file || view.Owner != "nb:"+n.ID {
+	if err != nil || len(view.Items) != 1 || view.Items[0] != file || view.Owner != n.ID {
 		t.Fatalf("%+v %v", view, err)
 	}
 	if err = l.DiscardEmptyCanvas(ctx, n.ID); !errors.Is(err, ErrStudyConflict) {
@@ -80,7 +80,7 @@ func TestCanvasFolderOriginalSurvivesPlacementRenameAndCardRemoval(t *testing.T)
 func TestCanvasFolderRefusesPeersSymlinksAndConcurrentReplacement(t *testing.T) {
 	l, _ := reviewFixture(t)
 	ctx := context.Background()
-	n, err := l.CreateNotebook(ctx, "folder", "")
+	n, err := l.CreateCanvas(ctx, "folder", nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -96,7 +96,7 @@ func TestCanvasFolderRefusesPeersSymlinksAndConcurrentReplacement(t *testing.T) 
 	if err = os.WriteFile(filepath.Join(peer, "visible"), []byte("peer"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	public := filepath.Join(l.Root, "notebooks", n.ID, "materials")
+	public := filepath.Join(l.Root, "notebooks", strings.TrimPrefix(n.ID, "nb:"), "materials")
 	if err = os.Symlink(peer, filepath.Join(public, "alias")); err == nil {
 		if _, err = l.OpenFolderMaterial(ctx, n.ID, "alias/visible"); !errors.Is(err, ErrStudyInvalid) {
 			t.Fatalf("followed linked directory: %v", err)
@@ -273,7 +273,7 @@ func TestCourseMainAndTabsShareOnlyMaterials(t *testing.T) {
 func TestDeleteCanvasProtectsPagesAndOriginals(t *testing.T) {
 	l, _ := reviewFixture(t)
 	ctx := context.Background()
-	n, err := l.CreateNotebook(ctx, "未命名画布", "")
+	n, err := l.CreateCanvas(ctx, "未命名画布", nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -308,7 +308,7 @@ func TestDeleteCanvasProtectsPagesAndOriginals(t *testing.T) {
 func TestFolderVideoSnapshotIsIndependentOfTheMutableOriginal(t *testing.T) {
 	l, _ := reviewFixture(t)
 	ctx := context.Background()
-	n, err := l.CreateNotebook(ctx, "Video", "")
+	n, err := l.CreateCanvas(ctx, "Video", nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}

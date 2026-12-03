@@ -12,19 +12,23 @@ class UnsupportedStoredCanvas extends FormatException {
 }
 
 class CanvasHostAdapter {
-  const CanvasHostAdapter.lecture(this.api, LecturePlayer controller)
+  CanvasHostAdapter.lecture(this.api, LecturePlayer controller)
     : player = controller,
-      notebookId = null;
-  const CanvasHostAdapter.notebook(this.api, String id)
-    : notebookId = id,
-      player = null;
+      id = 'lec:${controller.lectureId}';
+  const CanvasHostAdapter.notebook(this.api, this.id) : player = null;
 
   final Api api;
-  final String? notebookId;
+  final String id;
   final LecturePlayer? player;
+  static final _notebook = RegExp(r'^nb:([0-9a-f]{32})$');
 
-  bool get standalone => notebookId != null;
-  String get id => standalone ? 'nb:$notebookId' : 'lec:${player!.lectureId}';
+  bool get standalone => player == null;
+  String? get notebookId => _notebook.firstMatch(id)?.group(1);
+  String? get storageDirectory {
+    if (!standalone) return player?.lecture?.dir;
+    final directory = notebookId;
+    return directory == null ? null : 'notebooks/$directory';
+  }
   String get _draftKey => 'canvas-draft-v${StudyDocument.currentFormatVersion}-$id';
 
   Future<Map> load() async {
