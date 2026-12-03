@@ -246,7 +246,11 @@ export class CanvasRunner {
    const base = canvasPath(canvas);
    const context=await cancellable(this.call("POST",`${base}/context`,request.selection),signal);
    signal.throwIfAborted();
+   if (context?.workspace_id !== canvas) throw new Error("返回的上下文不属于当前画布");
    if(!Array.isArray(context.sources)||context.sources.length>24||JSON.stringify(context).length>180000)throw new Error("画布上下文超过限制");
+   if (context.sources.some(source => source.anchor?.workspace_id && source.anchor.workspace_id !== canvas)) {
+    throw new Error("来源不属于当前画布");
+   }
    const model=await cancellable(this.pipeline.currentModel(),signal);if(!model)throw new Error("所选模型不可用，请在设置中检查对应服务的登录或重新选择模型。");
    if(request.model_choice && (model.provider!==request.model_choice.provider || model.id!==request.model_choice.model))throw new CanvasModelFailure('模型选择已变化，请重新选择后重试');
    view.model={provider:model.provider,model:model.id};

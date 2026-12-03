@@ -26,7 +26,7 @@ Practice takes place in Markdown or assistant chat. Existing quiz records remain
 
 Opening chat history reads the sidebar conversation file on demand. Placing an aside creates a geometric card with a conversation ID. Pinning an answer creates a Markdown card with its sources. A fork of an aside snapshots the discussion as Markdown.
 
-Both chat entrances send the current `canvas_id`. A lecture canvas can read its lesson memory. Notebook questions use their reviewed canvas context. A pending-draft receipt must identify the canvas that received it.
+Both chat entrances send the current `canvas_id`. On-canvas source anchors and selection context use that canonical ID in `workspace_id`. The assistant checks the returned scope before contacting a model. A lecture canvas can read its lesson memory. Notebook questions use their reviewed canvas context. A pending-draft receipt must identify the canvas that received it.
 
 Before retrying a conflicting lecture edit, the app records the fetched board through `POST /api/canvases/{id}/recovery-copy`. The daemon keeps the exact request bytes in the owning canvas’s recovery directory. A retry reuses an identical copy.
 

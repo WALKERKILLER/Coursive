@@ -1807,7 +1807,7 @@ void main() {
                 id: 'object-source',
                 objectId: 'source',
                 kind: 'text',
-                workspaceId: 'fixture',
+                workspaceId: 'lec:fixture',
                 start: 3,
                 end: 6,
                 quote: '后选中',

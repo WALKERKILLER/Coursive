@@ -198,7 +198,3 @@ func (l *Library) Notebooks(courseID string) ([]Notebook, error) {
 	}
 	return out, nil
 }
-
-func (l *Library) NotebookCanvas(ctx context.Context, id string, next *StudyDocument) (StudyDocument, error) {
-	return l.CanvasDocument(ctx, "nb:"+id, next)
-}

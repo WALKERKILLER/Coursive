@@ -150,7 +150,7 @@ func (l *Library) snapshotBundle(ctx context.Context, h CanvasHandle, withMedia 
 				if a.Kind != "video" {
 					continue
 				}
-				f, e := l.StudySource(ctx, c.SourceLectureID, a.Path)
+				f, e := l.CanvasSource(ctx, "lec:"+c.SourceLectureID, a.Path)
 				if os.IsNotExist(e) {
 					continue
 				}

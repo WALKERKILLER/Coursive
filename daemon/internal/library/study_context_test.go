@@ -13,11 +13,11 @@ import (
 func TestStudyContextSelectionTimesAndVisibility(t *testing.T) {
 	l, _ := reviewFixture(t)
 	ctx := context.Background()
-	imported, e := l.ImportStudyAsset(ctx, "one", "selection.md", strings.NewReader("前😀后选中内容\n不要把未选段送给模型"))
+	imported, e := l.ImportCanvasAsset(ctx, "lec:one", "selection.md", strings.NewReader("前😀后选中内容\n不要把未选段送给模型"))
 	if e != nil {
 		t.Fatal(e)
 	}
-	d, _ := l.StudyCanvas(ctx, "one")
+	d, _ := l.CanvasDocument(ctx, "lec:one", nil)
 	source := imported.Objects[0]
 	source.ID = "selection"
 	source.Title = "实验要求"
@@ -28,7 +28,7 @@ func TestStudyContextSelectionTimesAndVisibility(t *testing.T) {
 	hidden.Text = "不应读取的秘密课程内容"
 	d.Objects = append(d.Objects, hidden)
 	d.Layers = append(d.Layers, StudyLayer{ID: "hidden", Name: "隐藏"})
-	d, e = l.SaveStudyCanvas(ctx, "one", d)
+	d, e = l.CanvasDocument(ctx, "lec:one", &d)
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -37,7 +37,7 @@ func TestStudyContextSelectionTimesAndVisibility(t *testing.T) {
 		t.Fatal(e)
 	}
 	q := StudyContextRequest{Revision: d.Revision, Objects: []string{"selection"}, Selection: StudySelection{ObjectID: "selection", Start: 3, End: 6}, IncludeVideo: true, VideoMs: 530000}
-	c, e := l.StudyContext(ctx, "one", q)
+	c, e := l.CanvasContext(ctx, "lec:one", q)
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -45,37 +45,37 @@ func TestStudyContextSelectionTimesAndVisibility(t *testing.T) {
 		t.Fatalf("context: %+v", c)
 	}
 	a := c.Sources[0].Anchor
-	if a.WorkspaceID != "one" || a.ObjectID != "selection" || a.Start != 3 || a.End != 6 || a.Fingerprint == "" {
+	if a.WorkspaceID != "lec:one" || a.ObjectID != "selection" || a.Start != 3 || a.End != 6 || a.Fingerprint == "" {
 		t.Fatal(a)
 	}
 	d.Camera.X += 900
 	d.Camera.Z = 2
-	d, e = l.SaveStudyCanvas(ctx, "one", d)
+	d, e = l.CanvasDocument(ctx, "lec:one", &d)
 	if e != nil {
 		t.Fatal(e)
 	}
 	q.Revision = d.Revision
-	c2, e := l.StudyContext(ctx, "one", q)
+	c2, e := l.CanvasContext(ctx, "lec:one", q)
 	if e != nil || c2.Sources[0].Anchor.Fingerprint != a.Fingerprint {
 		t.Fatal(e, c2)
 	}
 	q.Objects = []string{"hidden"}
 	q.Selection = StudySelection{}
-	if _, e = l.StudyContext(ctx, "one", q); !errors.Is(e, ErrStudyInvalid) {
+	if _, e = l.CanvasContext(ctx, "lec:one", q); !errors.Is(e, ErrStudyInvalid) {
 		t.Fatal("hidden material exposed", e)
 	}
 	q.Objects = []string{"selection"}
 	q.Selection = StudySelection{ObjectID: "selection", Start: 2, End: 3}
-	if _, e = l.StudyContext(ctx, "one", q); !errors.Is(e, ErrStudyInvalid) {
+	if _, e = l.CanvasContext(ctx, "lec:one", q); !errors.Is(e, ErrStudyInvalid) {
 		t.Fatal("split surrogate accepted", e)
 	}
 	q.Selection = StudySelection{ObjectID: "selection", Region: []float64{.1, .1, .3, .3}}
-	c, e = l.StudyContext(ctx, "one", q)
+	c, e = l.CanvasContext(ctx, "lec:one", q)
 	if e != nil || c.Sources[0].Text != "" || c.Sources[0].Availability != "vision_required" {
 		t.Fatal("region leaked entire text", e, c)
 	}
 	q.Revision--
-	if _, e = l.StudyContext(ctx, "one", q); !errors.Is(e, ErrStudyConflict) {
+	if _, e = l.CanvasContext(ctx, "lec:one", q); !errors.Is(e, ErrStudyConflict) {
 		t.Fatal("stale context accepted", e)
 	}
 }
@@ -83,25 +83,25 @@ func TestStudyContextSelectionTimesAndVisibility(t *testing.T) {
 func TestStudyMarkdownAndBrushPersistence(t *testing.T) {
 	l, _ := reviewFixture(t)
 	ctx := context.Background()
-	d, _ := l.StudyCanvas(ctx, "one")
-	d.Objects = append(d.Objects, StudyObject{ID: "generated", Type: "markdown", Layer: "main", X: 900, W: 520, H: 440, Title: "练习", Text: "## 缓存命中与失效\n失效需访问下一层。", Sources: []StudyAnchor{{ID: "video", WorkspaceID: "one", ObjectID: "lecture", Kind: "video", TimeStartMs: 512000, TimeEndMs: 550000}}})
+	d, _ := l.CanvasDocument(ctx, "lec:one", nil)
+	d.Objects = append(d.Objects, StudyObject{ID: "generated", Type: "markdown", Layer: "main", X: 900, W: 520, H: 440, Title: "练习", Text: "## 缓存命中与失效\n失效需访问下一层。", Sources: []StudyAnchor{{ID: "video", WorkspaceID: "lec:one", ObjectID: "lecture", Kind: "video", TimeStartMs: 512000, TimeEndMs: 550000}}})
 	d.Connections = []StudyConnection{{ID: "link", From: "lecture", To: "generated", Label: "讲解依据"}}
 	d.Strokes = []StudyStroke{{ID: "s", Gesture: "gesture", Layer: "main", Tool: "pen", Width: 3, Color: 0xff111111, Points: [][3]float64{{1, 2, .5}}, Brush: &StudyBrush{Family: "pencil", Opacity: .6, Pressure: .8, Smoothing: .2}}}
-	d, e := l.SaveStudyCanvas(ctx, "one", d)
+	d, e := l.CanvasDocument(ctx, "lec:one", &d)
 	if e != nil {
 		t.Fatal(e)
 	}
-	restored, e := l.StudyCanvas(ctx, "one")
+	restored, e := l.CanvasDocument(ctx, "lec:one", nil)
 	if e != nil || restored.Version != studyDocumentVersion || restored.Objects[1].Text != d.Objects[1].Text || restored.Objects[1].Sources[0].TimeStartMs != 512000 || len(restored.Connections) != 1 || restored.Strokes[0].Brush.Family != "pencil" || restored.Strokes[0].Gesture != "gesture" {
 		t.Fatal(e, restored)
 	}
 	restored.Connections[0].To = "missing"
-	if _, e = l.SaveStudyCanvas(ctx, "one", restored); !errors.Is(e, ErrStudyInvalid) {
+	if _, e = l.CanvasDocument(ctx, "lec:one", &restored); !errors.Is(e, ErrStudyInvalid) {
 		t.Fatal("dangling relation accepted", e)
 	}
 	restored.Connections = d.Connections
 	restored.Strokes[0].Brush.Opacity = 3
-	if _, e = l.SaveStudyCanvas(ctx, "one", restored); !errors.Is(e, ErrStudyInvalid) {
+	if _, e = l.CanvasDocument(ctx, "lec:one", &restored); !errors.Is(e, ErrStudyInvalid) {
 		t.Fatal("invalid brush accepted", e)
 	}
 }
@@ -153,7 +153,7 @@ func TestStudyInkAnchorRetainsOnlyNormalizedStrokeCrop(t *testing.T) {
 func TestLargeLassoSharesExcerptBudgetAndEnforcesSourceEnvelope(t *testing.T) {
 	l, _ := reviewFixture(t)
 	ctx := context.Background()
-	doc, err := l.StudyCanvas(ctx, "one")
+	doc, err := l.CanvasDocument(ctx, "lec:one", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -163,12 +163,12 @@ func TestLargeLassoSharesExcerptBudgetAndEnforcesSourceEnvelope(t *testing.T) {
 		ids = append(ids, id)
 		doc.Objects = append(doc.Objects, StudyObject{ID: id, Type: "markdown", Layer: "main", W: 200, H: 120, Text: strings.Repeat("A😀", 1200)})
 	}
-	doc, err = l.SaveStudyCanvas(ctx, "one", doc)
+	doc, err = l.CanvasDocument(ctx, "lec:one", &doc)
 	if err != nil {
 		t.Fatal(err)
 	}
 	query := StudyContextRequest{Objects: ids[:24], Revision: doc.Revision}
-	result, err := l.StudyContext(ctx, "one", query)
+	result, err := l.CanvasContext(ctx, "lec:one", query)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -186,17 +186,17 @@ func TestLargeLassoSharesExcerptBudgetAndEnforcesSourceEnvelope(t *testing.T) {
 		t.Fatalf("spent %d UTF-16 units", total)
 	}
 	query.Objects = ids
-	if _, err := l.StudyContext(ctx, "one", query); !errors.Is(err, ErrStudyLimit) {
+	if _, err := l.CanvasContext(ctx, "lec:one", query); !errors.Is(err, ErrStudyLimit) {
 		t.Fatalf("25th source: %v", err)
 	}
 	query.Objects = ids[:24]
 	query.Selection.StrokeIDs = []string{"stroke"}
-	if _, err := l.StudyContext(ctx, "one", query); !errors.Is(err, ErrStudyLimit) {
+	if _, err := l.CanvasContext(ctx, "lec:one", query); !errors.Is(err, ErrStudyLimit) {
 		t.Fatalf("25th (ink) source: %v", err)
 	}
 	query.Selection.StrokeIDs = nil
 	query.IncludeVideo = true
-	if _, err := l.StudyContext(ctx, "one", query); !errors.Is(err, ErrStudyLimit) {
+	if _, err := l.CanvasContext(ctx, "lec:one", query); !errors.Is(err, ErrStudyLimit) {
 		t.Fatalf("25th (recording) source: %v", err)
 	}
 }

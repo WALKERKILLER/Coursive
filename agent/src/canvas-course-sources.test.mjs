@@ -6,7 +6,7 @@ import {CanvasRunner,CanvasToolScope,canvasContextKey,invalidQuotations} from '.
 const text='😀原始材料';
 const source={id:'file',path:'course/file.txt',lecture_id:'other-lecture',label:'file',offset:0};
 const evidence={...source,availability:'readable',offset_unit:'rune',representation:'file_text',text,end:[...text].length,fingerprint:'verified'};
-const context={workspace_id:'lecture',sources:[],object_ids:[]};
+const context={workspace_id:'lec:lecture',sources:[],object_ids:[]};
 const courseScope=reply=>{const calls=[],course=new CanvasCourseSources(async(method,path,body)=>{calls.push({method,path,body});return path.endsWith('/search')?[source]:reply;},'/course');return {calls,course,scope:new CanvasToolScope(context,{course})};};
 test('search grants no evidence; each read passage issues evidence with its own rune range',async()=>{
  const two='😀第一句原始材料。第二句也是原始材料。';
@@ -201,7 +201,7 @@ test('a selected-scope follow-up replays the turn that attached a screenshot and
 });
 
 test('quotes from bound material are checked against the text that was read',async()=>{
- const doc={workspace_id:'lecture',object_ids:['o'],sources:[{id:'o',label:'讲义',kind:'text',availability:'available',text:'调度器在时钟中断时检查就绪队列。',anchor:{id:'o',kind:'text',start:0,end:16}}]};
+ const doc={workspace_id:'lec:lecture',object_ids:['o'],sources:[{id:'o',label:'讲义',kind:'text',availability:'available',text:'调度器在时钟中断时检查就绪队列。',anchor:{id:'o',kind:'text',start:0,end:16}}]};
  const scope=new CanvasToolScope(doc);
  await scope.execute('read_document_selection',{source_id:'o'});
  assert.deepEqual(invalidQuotations('“调度器在时钟中断时检查就绪队列”[[e:e1]]',scope),[]);

@@ -18,7 +18,7 @@ func TestOutlineNoteSaveIsIdempotentAndGuarded(t *testing.T) {
 	l, _ := reviewFixture(t)
 	ctx := context.Background()
 	canvas := func() []byte {
-		d, e := l.StudyCanvas(ctx, "one")
+		d, e := l.CanvasDocument(ctx, "lec:one", nil)
 		if e != nil {
 			t.Fatal(e)
 		}

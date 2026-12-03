@@ -44,7 +44,7 @@ class _AsideApi extends fixture.FixtureApi {
     if ((query['objects'] as List?)?.contains('annotation') == true) {
       (result['sources'] as List).single['anchor'] = {
         'id': 'object-annotation', 'kind': 'text', 'object_id': 'annotation',
-        'workspace_id': 'fixture', 'fingerprint': 'original-note',
+        'workspace_id': 'lec:fixture', 'fingerprint': 'original-note',
       };
     }
     return result;

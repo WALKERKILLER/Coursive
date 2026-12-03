@@ -324,9 +324,6 @@ func (h CanvasHandle) document() (StudyDocument, error) {
 	d.BaseHash = hex.EncodeToString(sum[:])
 	return d, nil
 }
-func (l *Library) StudyCanvas(ctx context.Context, id string) (StudyDocument, error) {
-	return l.CanvasDocument(ctx, "lec:"+id, nil)
-}
 
 const studyDocumentVersion = 10
 
@@ -514,9 +511,6 @@ func validateStudy(d StudyDocument, root *os.Root, dir string) error {
 	}
 	return nil
 }
-func (l *Library) SaveStudyCanvas(ctx context.Context, id string, d StudyDocument) (StudyDocument, error) {
-	return l.CanvasDocument(ctx, "lec:"+id, &d)
-}
 
 func (l *Library) saveStudy(ctx context.Context, h CanvasHandle, d StudyDocument) (StudyDocument, error) {
 	r, dir, id := h.Root, h.Dir, h.LectureID
@@ -631,9 +625,6 @@ type StudyImport struct {
 }
 
 // ImportStudyAsset converts in a private temporary directory and publishes the entire asset set with one rename.
-func (l *Library) ImportStudyAsset(ctx context.Context, id, name string, reader io.Reader) (StudyImport, error) {
-	return l.ImportCanvasAsset(ctx, "lec:"+id, name, reader)
-}
 func (l *Library) ImportCanvasAsset(ctx context.Context, id, name string, reader io.Reader) (StudyImport, error) {
 	l.studyMu.Lock()
 	r, dir, e := l.canvasRoot(ctx, id)
@@ -797,9 +788,6 @@ func importAssetAt(ctx context.Context, r *os.Root, dir, name string, reader io.
 	return out, nil
 }
 
-func (l *Library) StudySource(ctx context.Context, id, rel string) (*os.File, error) {
-	return l.CanvasSource(ctx, "lec:"+id, rel)
-}
 func (l *Library) CanvasSource(ctx context.Context, id, rel string) (*os.File, error) {
 	l.studyMu.Lock()
 	defer l.studyMu.Unlock()

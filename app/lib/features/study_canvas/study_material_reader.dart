@@ -581,7 +581,7 @@ extension _StudyMaterialReader on StudyCanvasState {
           id: studyId(),
           objectId: source.id,
           kind: 'video',
-          workspaceId: widget.host.workspaceId,
+          workspaceId: widget.host.id,
           timeStartMs: ms,
           timeEndMs: ms + 1,
         ),

@@ -21,7 +21,6 @@ class CanvasHostAdapter {
 
   bool get standalone => notebookId != null;
   String get id => standalone ? 'nb:$notebookId' : 'lec:${player!.lectureId}';
-  String get workspaceId => player?.lectureId ?? id;
   String get _draftKey => 'canvas-draft-v${StudyDocument.currentFormatVersion}-$id';
 
   Future<Map> load() async {

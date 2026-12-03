@@ -69,16 +69,10 @@ func (l *Library) CanvasAttachment(ctx context.Context, canvas, id string) (Stud
 	defer root.Close()
 	return readStudyAttachment(root, dir, id)
 }
-func (l *Library) SaveStudyAttachment(ctx context.Context, lecture string, r io.Reader, selection StudySnapshotSelection) (StudyAttachment, error) {
-	return l.saveCanvasAttachment(ctx, "lec:"+lecture, lecture, r, selection)
-}
 func (l *Library) SaveCanvasAttachment(ctx context.Context, canvas string, r io.Reader, selection StudySnapshotSelection) (StudyAttachment, error) {
 	if notebookID.MatchString(canvas) {
 		canvas = "nb:" + canvas
 	}
-	return l.saveCanvasAttachment(ctx, canvas, canvas, r, selection)
-}
-func (l *Library) saveCanvasAttachment(ctx context.Context, canvas, workspace string, r io.Reader, selection StudySnapshotSelection) (StudyAttachment, error) {
 	var a StudyAttachment
 	b, e := io.ReadAll(io.LimitReader(r, StudyAttachmentLimit+1))
 	if e != nil {
@@ -103,7 +97,7 @@ func (l *Library) saveCanvasAttachment(ctx context.Context, canvas, workspace st
 		}
 	}
 	for _, s := range selection.Sources {
-		if s.WorkspaceID != "" && s.WorkspaceID != workspace {
+		if s.WorkspaceID != "" && s.WorkspaceID != canvas {
 			return a, ErrStudyInvalid
 		}
 	}

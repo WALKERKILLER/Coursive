@@ -140,7 +140,7 @@ extension _StudyShelf on StudyCanvasState {
           id: studyId(),
           objectId: objectId,
           kind: 'video',
-          workspaceId: widget.host.workspaceId,
+          workspaceId: widget.host.id,
           timeStartMs: first.startMs,
           timeEndMs: math.max(first.startMs, last.endMs),
           quote: quote.substring(0, math.min(200, quote.length)),

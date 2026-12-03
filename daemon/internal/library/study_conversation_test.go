@@ -14,11 +14,11 @@ import (
 func TestStudyConversationIsolationCASAndDocumentLink(t *testing.T) {
 	l, _ := reviewFixture(t)
 	ctx := context.Background()
-	before, e := l.StudyCanvas(ctx, "one")
+	before, e := l.CanvasDocument(ctx, "lec:one", nil)
 	if e != nil {
 		t.Fatal(e)
 	}
-	before, e = l.SaveStudyCanvas(ctx, "one", before)
+	before, e = l.CanvasDocument(ctx, "lec:one", &before)
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -53,10 +53,10 @@ func TestStudyConversationIsolationCASAndDocumentLink(t *testing.T) {
 		t.Fatal("chat changed canvas document", err)
 	}
 	before.Objects = append(before.Objects, StudyObject{ID: "chat", Type: "aside", ConversationID: "first", Layer: "main", W: 520, H: 620, Title: "AI"})
-	if _, e = l.SaveStudyCanvas(ctx, "one", before); e != nil {
+	if _, e = l.CanvasDocument(ctx, "lec:one", &before); e != nil {
 		t.Fatal(e)
 	}
-	reopened, e := l.StudyCanvas(ctx, "one")
+	reopened, e := l.CanvasDocument(ctx, "lec:one", nil)
 	if e != nil || reopened.Objects[1].ConversationID != "first" {
 		t.Fatal(e, reopened)
 	}
@@ -110,13 +110,13 @@ func TestCourseMaterialScopeAndOriginalBytes(t *testing.T) {
 func TestStudyContextIndependentTextSelections(t *testing.T) {
 	l, _ := reviewFixture(t)
 	ctx := context.Background()
-	d, _ := l.StudyCanvas(ctx, "one")
+	d, _ := l.CanvasDocument(ctx, "lec:one", nil)
 	d.Objects = append(d.Objects, StudyObject{ID: "a", Type: "markdown", Layer: "main", W: 400, H: 300, Text: "one two"}, StudyObject{ID: "b", Type: "markdown", Layer: "main", W: 400, H: 300, Text: "three four"})
-	d, e := l.SaveStudyCanvas(ctx, "one", d)
+	d, e := l.CanvasDocument(ctx, "lec:one", &d)
 	if e != nil {
 		t.Fatal(e)
 	}
-	out, e := l.StudyContext(ctx, "one", StudyContextRequest{Revision: d.Revision, Objects: []string{"a", "b"}, Selections: map[string]StudySelection{"a": {ObjectID: "a", Start: 4, End: 7}, "b": {ObjectID: "b", Start: 0, End: 5}}})
+	out, e := l.CanvasContext(ctx, "lec:one", StudyContextRequest{Revision: d.Revision, Objects: []string{"a", "b"}, Selections: map[string]StudySelection{"a": {ObjectID: "a", Start: 4, End: 7}, "b": {ObjectID: "b", Start: 0, End: 5}}})
 	if e != nil {
 		t.Fatal(e)
 	}

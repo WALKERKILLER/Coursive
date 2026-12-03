@@ -15,7 +15,7 @@ func TestNotebookOfficeAndTranscriptKeepOriginal(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	d, err := l.NotebookCanvas(t.Context(), n.ID, nil)
+	d, err := l.CanvasDocument(t.Context(), "nb:"+n.ID, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,7 +61,7 @@ func TestNotebookOfficeAndTranscriptKeepOriginal(t *testing.T) {
 		d.Objects = append(d.Objects, o)
 		ids = append(ids, o.ID)
 	}
-	d, err = l.NotebookCanvas(t.Context(), n.ID, &d)
+	d, err = l.CanvasDocument(t.Context(), "nb:"+n.ID, &d)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -74,7 +74,7 @@ func TestNotebookOfficeAndTranscriptKeepOriginal(t *testing.T) {
 		if err != nil || original.Body == nil || !strings.Contains(*original.Body, expected[o.Title]) {
 			t.Fatalf("preview: %v %v", original, err)
 		}
-		stored, err := l.NotebookCanvas(t.Context(), n.ID, nil)
+		stored, err := l.CanvasDocument(t.Context(), "nb:"+n.ID, nil)
 		if err != nil || stored.Revision != before || stored.Objects[cardIndex(stored, o.ID)].Text != "" {
 			t.Fatal("preview changed the canvas", err)
 		}
@@ -100,7 +100,7 @@ func TestGenericFileCardKeepsBytesWhenRemoved(t *testing.T) {
 		t.Fatal(err)
 	}
 	canvas := "nb:" + book.ID
-	d, err := l.NotebookCanvas(t.Context(), book.ID, nil)
+	d, err := l.CanvasDocument(t.Context(), "nb:"+book.ID, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -121,7 +121,7 @@ func TestGenericFileCardKeepsBytesWhenRemoved(t *testing.T) {
 			t.Fatalf("wrong fallback: %+v", card)
 		}
 		d.Objects = append(d.Objects, card)
-		d, err = l.NotebookCanvas(t.Context(), book.ID, &d)
+		d, err = l.CanvasDocument(t.Context(), "nb:"+book.ID, &d)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -138,7 +138,7 @@ func TestGenericFileCardKeepsBytesWhenRemoved(t *testing.T) {
 			t.Fatalf("wrong original for %s: %+v %v", item.name, original, err)
 		}
 		d.Objects = d.Objects[:len(d.Objects)-1]
-		d, err = l.NotebookCanvas(t.Context(), book.ID, &d)
+		d, err = l.CanvasDocument(t.Context(), "nb:"+book.ID, &d)
 		if err != nil {
 			t.Fatal(err)
 		}

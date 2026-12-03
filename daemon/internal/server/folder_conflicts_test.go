@@ -79,7 +79,7 @@ func TestCanvasReplacementRecoveryDoesNotRequireConflictChoice(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = lib.StudyCanvas(ctx, "l"); err != nil {
+	if _, err = lib.CanvasDocument(ctx, "lec:l", nil); err != nil {
 		t.Fatal(err)
 	}
 	s := &Server{Token: "fixture", St: st, Lib: lib, Bus: events.New(), Ctx: ctx}

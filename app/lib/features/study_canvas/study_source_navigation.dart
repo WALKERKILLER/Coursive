@@ -129,7 +129,7 @@ extension _StudySourceNavigation on StudyCanvasState {
             id: '${evidence['id']}',
             objectId: card.id,
             kind: 'text',
-            workspaceId: widget.host.workspaceId,
+            workspaceId: widget.host.id,
             sourceLectureId: lecture,
             originalPath: path,
             quote: text.substring(0, math.min(2000, text.length)),
@@ -153,7 +153,7 @@ extension _StudySourceNavigation on StudyCanvasState {
               : exactPDF
               ? 'pdf'
               : 'text',
-          workspaceId: widget.host.workspaceId,
+          workspaceId: widget.host.id,
           sourceLectureId: lecture,
           originalPath: path,
           page: page,

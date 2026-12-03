@@ -179,7 +179,7 @@ extension _StudyMarkdownEditing on StudyCanvasState {
       StudyAnchor(
         id: passage.locator,
         objectId: source.id,
-        workspaceId: widget.host.workspaceId,
+        workspaceId: widget.host.id,
         kind: source.type == 'markdown' ? 'text' : source.type,
         start: passage.range?.start ?? 0,
         end: passage.range?.end ?? 0,

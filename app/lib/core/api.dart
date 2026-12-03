@@ -245,6 +245,7 @@ class Api {
   String canvasMediaUrl(String id,String object) => uri('${canvasPath(id)}/media-file/${Uri.encodeComponent(object)}',{'token':token}).toString();
 
   /// The selection may bind up to 24 sources, including grouped ink.
+  /// Source anchors in the response carry the canonical canvas ID.
   Future<dynamic> canvasContext(String id, Map selection) => post('${canvasPath(id)}/context', selection);
   /// The daemon returns a Markdown card for imported text and Office documents.
   /// A PDF import returns one pdf card. Extracted pages retain the source and page_only.

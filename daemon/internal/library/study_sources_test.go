@@ -27,8 +27,15 @@ func TestSnapshotImmutabilityAndConversationV2(t *testing.T) {
 	l, _ := reviewFixture(t)
 	ctx := context.Background()
 	pngBytes := snapshotPNG(t)
-	selection := StudySnapshotSelection{Bounds: []float64{10, 20, 240, 160}, Sources: []StudyAnchor{{WorkspaceID: "one", ID: "a", ObjectID: "old-card"}, {WorkspaceID: "one", ID: "b", ObjectID: "second-card"}}}
-	a, e := l.SaveStudyAttachment(ctx, "one", bytes.NewReader(pngBytes), selection)
+	selection := StudySnapshotSelection{Bounds: []float64{10, 20, 240, 160}, Sources: []StudyAnchor{{WorkspaceID: "lec:one", ID: "a", ObjectID: "old-card"}, {WorkspaceID: "lec:one", ID: "b", ObjectID: "second-card"}}}
+	for _, scope := range []string{"one", "lec:other"} {
+		foreign := selection
+		foreign.Sources = []StudyAnchor{{ID: "a", WorkspaceID: scope, ObjectID: "old-card"}}
+		if _, err := l.SaveCanvasAttachment(ctx, "lec:one", bytes.NewReader(pngBytes), foreign); !errors.Is(err, ErrStudyInvalid) {
+			t.Fatalf("accepted source for %q: %v", scope, err)
+		}
+	}
+	a, e := l.SaveCanvasAttachment(ctx, "lec:one", bytes.NewReader(pngBytes), selection)
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -36,7 +43,7 @@ func TestSnapshotImmutabilityAndConversationV2(t *testing.T) {
 		t.Fatal(a)
 	}
 	for _, bad := range [][]byte{[]byte("not PNG"), append(pngBytes, make([]byte, StudyAttachmentLimit)...)} {
-		if _, e := l.SaveStudyAttachment(ctx, "one", bytes.NewReader(bad), selection); e == nil {
+		if _, e := l.SaveCanvasAttachment(ctx, "lec:one", bytes.NewReader(bad), selection); e == nil {
 			t.Fatal("invalid image accepted")
 		}
 	}

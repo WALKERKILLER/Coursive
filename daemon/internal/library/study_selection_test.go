@@ -11,7 +11,7 @@ import (
 func TestStudyImageQuarterTurnsPersistAndRejectDowngrade(t *testing.T) {
 	l, _ := reviewFixture(t)
 	ctx := context.Background()
-	d, e := l.StudyCanvas(ctx, "one")
+	d, e := l.CanvasDocument(ctx, "lec:one", nil)
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -19,37 +19,37 @@ func TestStudyImageQuarterTurnsPersistAndRejectDowngrade(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	asset, e := l.ImportStudyAsset(ctx, "one", "capture.png", bytes.NewReader(png))
+	asset, e := l.ImportCanvasAsset(ctx, "lec:one", "capture.png", bytes.NewReader(png))
 	if e != nil {
 		t.Fatal(e)
 	}
 	d.Objects = append(d.Objects, asset.Objects...)
 	d.Objects[1].QuarterTurns = 1
-	d, e = l.SaveStudyCanvas(ctx, "one", d)
+	d, e = l.CanvasDocument(ctx, "lec:one", &d)
 	if e != nil {
 		t.Fatal(e)
 	}
-	read, e := l.StudyCanvas(ctx, "one")
+	read, e := l.CanvasDocument(ctx, "lec:one", nil)
 	if e != nil || read.Objects[1].QuarterTurns != 1 {
 		t.Fatal("rotation lost", e, read)
 	}
 	read.Version = 3
 	read.Objects[1].QuarterTurns = 0
-	if _, e = l.SaveStudyCanvas(ctx, "one", read); !errors.Is(e, ErrStudyInvalid) {
+	if _, e = l.CanvasDocument(ctx, "lec:one", &read); !errors.Is(e, ErrStudyInvalid) {
 		t.Fatal("downgrade accepted", e)
 	}
 	read.Version = studyDocumentVersion
 	read.Objects[1].QuarterTurns = 4
-	if _, e = l.SaveStudyCanvas(ctx, "one", read); !errors.Is(e, ErrStudyInvalid) {
+	if _, e = l.CanvasDocument(ctx, "lec:one", &read); !errors.Is(e, ErrStudyInvalid) {
 		t.Fatal("bad rotation accepted", e)
 	}
 	read.Objects[1].QuarterTurns = 0
 	read.Objects[0].QuarterTurns = 1
 	read.Objects[0].Rotation = 0.72
-	if _, e = l.SaveStudyCanvas(ctx, "one", read); e != nil {
+	if _, e = l.CanvasDocument(ctx, "lec:one", &read); e != nil {
 		t.Fatal(e)
 	}
-	reopen, e := l.StudyCanvas(ctx, "one")
+	reopen, e := l.CanvasDocument(ctx, "lec:one", nil)
 	if e != nil || reopen.Objects[0].Rotation != 0.72 || reopen.Objects[0].QuarterTurns != 1 {
 		t.Fatal("lost rotation", e)
 	}
@@ -59,7 +59,7 @@ func TestStudyImageQuarterTurnsPersistAndRejectDowngrade(t *testing.T) {
 func TestStudyUniformScalePersistsAndRejectsLegacyWrites(t *testing.T) {
 	l, _ := reviewFixture(t)
 	ctx := context.Background()
-	d, err := l.StudyCanvas(ctx, "one")
+	d, err := l.CanvasDocument(ctx, "lec:one", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -67,22 +67,22 @@ func TestStudyUniformScalePersistsAndRejectsLegacyWrites(t *testing.T) {
 	d.Objects[0].W *= 1.75
 	d.Objects[0].H *= 1.75
 	d.Objects[0].Rotation = -0.72
-	if _, err = l.SaveStudyCanvas(ctx, "one", d); err != nil {
+	if _, err = l.CanvasDocument(ctx, "lec:one", &d); err != nil {
 		t.Fatal(err)
 	}
-	read, err := l.StudyCanvas(ctx, "one")
+	read, err := l.CanvasDocument(ctx, "lec:one", nil)
 	if err != nil || read.Objects[0].ContentScale != 1.75 || read.Objects[0].Rotation != -0.72 {
 		t.Fatal("transform lost", err)
 	}
 	for _, scale := range []float64{0.01, 21} {
 		read.Objects[0].ContentScale = scale
-		if _, err = l.SaveStudyCanvas(ctx, "one", read); !errors.Is(err, ErrStudyInvalid) {
+		if _, err = l.CanvasDocument(ctx, "lec:one", &read); !errors.Is(err, ErrStudyInvalid) {
 			t.Fatal("bad scale accepted", scale, err)
 		}
 	}
 	read.Version = 6
 	read.Objects[0].ContentScale = 1.75
-	if _, err = l.SaveStudyCanvas(ctx, "one", read); !errors.Is(err, ErrStudyInvalid) {
+	if _, err = l.CanvasDocument(ctx, "lec:one", &read); !errors.Is(err, ErrStudyInvalid) {
 		t.Fatal("format 6 accepted content scale", err)
 	}
 }

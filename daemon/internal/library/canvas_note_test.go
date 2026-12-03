@@ -14,7 +14,7 @@ import (
 func TestExternalCardTextFollowsNoteAcrossSearchAndEvidence(t *testing.T) {
 	l, _ := reviewFixture(t)
 	ctx := context.Background()
-	doc, err := l.StudyCanvas(ctx, "one")
+	doc, err := l.CanvasDocument(ctx, "lec:one", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -25,7 +25,7 @@ func TestExternalCardTextFollowsNoteAcrossSearchAndEvidence(t *testing.T) {
 	for _, id := range []string{"first", "second"} {
 		doc.Objects = append(doc.Objects, StudyObject{ID: id, Type: "markdown", NoteID: note.ID, Layer: "main", W: 240, H: 160})
 	}
-	doc, err = l.SaveStudyCanvas(ctx, "one", doc)
+	doc, err = l.CanvasDocument(ctx, "lec:one", &doc)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,7 +40,7 @@ func TestExternalCardTextFollowsNoteAcrossSearchAndEvidence(t *testing.T) {
 	invalid := doc
 	invalid.Objects = append([]StudyObject(nil), doc.Objects...)
 	invalid.Objects[cardIndex(doc, "first")].Text = note.Body
-	if _, err := l.SaveStudyCanvas(ctx, "one", invalid); !errors.Is(err, ErrStudyInvalid) {
+	if _, err := l.CanvasDocument(ctx, "lec:one", &invalid); !errors.Is(err, ErrStudyInvalid) {
 		t.Fatalf("accepted an embedded copy of the referenced note: %v", err)
 	}
 	check := func(body string) {
@@ -145,12 +145,12 @@ func TestExternalCardRejectsForeignNoteAcrossProjections(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	doc, err := l.StudyCanvas(ctx, "one")
+	doc, err := l.CanvasDocument(ctx, "lec:one", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	doc.Objects = append(doc.Objects, StudyObject{ID: "foreign", Type: "markdown", NoteID: n.ID, W: 300, H: 200, Layer: "main"})
-	doc, err = l.SaveStudyCanvas(ctx, "one", doc)
+	doc, err = l.CanvasDocument(ctx, "lec:one", &doc)
 	if err != nil {
 		t.Fatal(err)
 	}

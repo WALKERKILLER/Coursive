@@ -311,9 +311,6 @@ func (l *Library) StudyCourseSource(ctx context.Context, lecture, rel string) (*
 	}
 	return root.Open(rel)
 }
-func (l *Library) StudyVideoSource(ctx context.Context, lecture, object string) (*os.File, error) {
-	return l.studyMediaFile(ctx, lecture, object)
-}
 
 // Sidebar conversations are stored entirely in their conversation sidecars.
 // Legacy on-canvas conversation cards continue to address the same content.

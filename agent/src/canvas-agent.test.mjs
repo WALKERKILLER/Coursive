@@ -5,12 +5,29 @@ import { CanvasRunner, CanvasToolScope, CANVAS_TOOLS } from './canvas-agent.mjs'
 import { executeMemoryTool } from './canvas-memory-tools.mjs';
 import { seeCanvasImages } from './vision.mjs';
 
-const context=()=>({workspace_id:'L',revision:7,object_ids:['pdf','generated'],editable_ids:['generated'],sources:[
- {id:'pdf-selection',label:'Real parser fixture · p3',kind:'pdf',availability:'text',text:'计算 cache miss 的代价。',anchor:{id:'pdf-selection',workspace_id:'L',object_id:'pdf',kind:'pdf',document_id:'doc',page:3,start:10,end:30,fingerprint:'abc'}},
- {id:'video-window',label:'Lecture',kind:'video',availability:'timestamped_transcript',text:'[512000–550000 ms] 缓存失效时需要读取主存。',anchor:{id:'video-window',workspace_id:'L',object_id:'lecture',kind:'video',time_start_ms:512000,time_end_ms:550000}},
- {id:'ink',label:'Handwriting',kind:'ink',availability:'vision_required',text:'',anchor:{id:'ink',workspace_id:'L',object_id:'pdf',kind:'ink',region:[.1,.2,.3,.3],stroke_ids:['stroke']}}
+const context=(workspace='lec:L')=>({workspace_id:workspace,revision:7,object_ids:['pdf','generated'],editable_ids:['generated'],sources:[
+ {id:'pdf-selection',label:'Real parser fixture · p3',kind:'pdf',availability:'text',text:'计算 cache miss 的代价。',anchor:{id:'pdf-selection',workspace_id:workspace,object_id:'pdf',kind:'pdf',document_id:'doc',page:3,start:10,end:30,fingerprint:'abc'}},
+ {id:'video-window',label:'Lecture',kind:'video',availability:'timestamped_transcript',text:'[512000–550000 ms] 缓存失效时需要读取主存。',anchor:{id:'video-window',workspace_id:workspace,object_id:'lecture',kind:'video',time_start_ms:512000,time_end_ms:550000}},
+ {id:'ink',label:'Handwriting',kind:'ink',availability:'vision_required',text:'',anchor:{id:'ink',workspace_id:workspace,object_id:'pdf',kind:'ink',region:[.1,.2,.3,.3],stroke_ids:['stroke']}}
 ]});
 const blocks=[{type:'heading',text:'缓存失效'},{type:'table',columns:['事件','操作'],rows:[['miss','读取主存']]},{type:'exercise',text:'为什么 miss 更慢？',hint:'比较访问路径',answer:'需要访问下一层存储。'}];
+test('a missing or foreign workspace never reaches the model', async () => {
+  const mismatchedAnchor = context();
+  mismatchedAnchor.sources[0].anchor.workspace_id = 'lec:other';
+  const wrongScopes = [undefined, 'L', 'lec:other'].map(workspace => ({...context(), workspace_id: workspace}));
+  for (const response of [...wrongScopes, mismatchedAnchor]) {
+    let modelCalls = 0;
+    const runner = new CanvasRunner({currentModel: async () => { modelCalls++; }}, {
+      call: async () => response,
+    });
+    const job = await runner.start({canvas_id:'lec:L', question:'Read selection', selection:{}});
+    const view = await settled(runner, job.id);
+    assert.equal(view.state, 'error');
+    assert.match(view.error, /当前画布/);
+    assert.equal(modelCalls, 0);
+  }
+});
+
 test('scope exposes only reads and rejects every former canvas write tool',async()=>{
  const scope=new CanvasToolScope(context());
  assert.deepEqual(CANVAS_TOOLS.map(t=>t.name),['get_canvas_context','read_document_selection','get_video_context','inspect_canvas_region']);
@@ -230,7 +247,7 @@ test('notebook questions resolve the canonical canvas without reading lecture me
   }, {
     call: async (method, path) => {
       paths.push([method, path]);
-      return {...context(), workspace_id: canvas};
+      return context(canvas);
     },
     learningContext: async () => {throw new Error('notebook used lecture memory');},
   });
@@ -293,12 +310,13 @@ test('notebook answers use the shared assistant identity and only selected mater
    return message([{type: 'text', text: '回答'}], 'stop');
   }
  }};
+ const notebook = "nb:" + "a".repeat(32);
  const runner = new CanvasRunner(pipeline, {
-  call: async () => context(),
+  call: async () => context(notebook),
   identity: () => ({name: '测试伙伴', persona: '分步讲解', session_id: 'private-session-marker'}),
   learningContext: async () => { memoryReads++; return 'private-memory-marker'; }
  });
- const job = await runner.start({canvas_id: 'nb:' + 'a'.repeat(32), question: '解释', selection: {}});
+ const job = await runner.start({canvas_id: notebook, question: '解释', selection: {}});
  assert.equal((await settled(runner, job.id)).state, 'done');
  assert.match(prompt, /测试伙伴/);
  assert.match(prompt, /分步讲解/);

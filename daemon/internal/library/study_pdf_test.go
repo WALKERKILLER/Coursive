@@ -120,9 +120,9 @@ func TestStudyPagedPDFRealSelectionAndRestore(t *testing.T) {
 	if _, e = os.Stat(filepath.Join(l.Root, filepath.Dir(first.Path), "page-2.png")); !os.IsNotExist(e) {
 		t.Fatal("second page rendered eagerly", e)
 	}
-	d, _ := l.StudyCanvas(ctx, "one")
+	d, _ := l.CanvasDocument(ctx, "lec:one", nil)
 	d.Objects = append(d.Objects, first)
-	d, e = l.SaveStudyCanvas(ctx, "one", d)
+	d, e = l.CanvasDocument(ctx, "lec:one", &d)
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -130,7 +130,7 @@ func TestStudyPagedPDFRealSelectionAndRestore(t *testing.T) {
 	if e != nil || !strings.Contains(second.Text, "Second") || len(second.Boxes) == 0 {
 		t.Fatal(e, second)
 	}
-	context, e := l.StudyContext(ctx, "one", StudyContextRequest{Revision: d.Revision, Objects: []string{first.ID}, ObjectPages: map[string]int{first.ID: 2}, Selection: StudySelection{ObjectID: first.ID, Start: 0, End: 6}})
+	context, e := l.CanvasContext(ctx, "lec:one", StudyContextRequest{Revision: d.Revision, Objects: []string{first.ID}, ObjectPages: map[string]int{first.ID: 2}, Selection: StudySelection{ObjectID: first.ID, Start: 0, End: 6}})
 	if e != nil || len(context.Sources) != 1 || context.Sources[0].Text != "Second" || context.Sources[0].Anchor.Page != 2 {
 		t.Fatal(e, context)
 	}
@@ -150,17 +150,17 @@ func TestStudyPagedPDFRealSelectionAndRestore(t *testing.T) {
 	x0, y0 := math.Min(words[0].X, words[1].X), math.Min(words[0].Y, words[1].Y)
 	x1, y1 := math.Max(words[0].X+words[0].W, words[1].X+words[1].W), math.Max(words[0].Y+words[0].H, words[1].Y+words[1].H)
 	region := []float64{x0 - .002, y0 - .002, x1 - x0 + .004, y1 - y0 + .004}
-	boxed, e := l.StudyContext(ctx, "one", StudyContextRequest{Revision: d.Revision, Objects: []string{first.ID}, ObjectPages: map[string]int{first.ID: 2}, Selection: StudySelection{ObjectID: first.ID, Region: region}})
+	boxed, e := l.CanvasContext(ctx, "lec:one", StudyContextRequest{Revision: d.Revision, Objects: []string{first.ID}, ObjectPages: map[string]int{first.ID: 2}, Selection: StudySelection{ObjectID: first.ID, Region: region}})
 	if e != nil || len(boxed.Sources) != 1 || boxed.Sources[0].Text != "page learning" || boxed.Sources[0].Availability != "text" || boxed.Sources[0].Anchor.Start != words[0].Start || boxed.Sources[0].Anchor.End != words[1].End {
 		t.Fatal("region did not read the words under it", e, boxed)
 	}
-	blank, e := l.StudyContext(ctx, "one", StudyContextRequest{Revision: d.Revision, Objects: []string{first.ID}, ObjectPages: map[string]int{first.ID: 2}, Selection: StudySelection{ObjectID: first.ID, Region: []float64{.05, .9, .1, .05}}})
+	blank, e := l.CanvasContext(ctx, "lec:one", StudyContextRequest{Revision: d.Revision, Objects: []string{first.ID}, ObjectPages: map[string]int{first.ID: 2}, Selection: StudySelection{ObjectID: first.ID, Region: []float64{.05, .9, .1, .05}}})
 	if e != nil || len(blank.Sources) != 1 || blank.Sources[0].Text != "" || blank.Sources[0].Availability != "vision_required" {
 		t.Fatal("blank region invented text", e, blank)
 	}
 	note := StudyObject{ID: "excerpt", Type: "markdown", Layer: first.Layer, W: 300, H: 200, Text: "Selected page", Sources: []StudyAnchor{context.Sources[0].Anchor}}
 	d.Objects = append(d.Objects, note)
-	if _, e = l.SaveStudyCanvas(ctx, "one", d); e != nil {
+	if _, e = l.CanvasDocument(ctx, "lec:one", &d); e != nil {
 		t.Fatal("PDF source reference rejected on save", e)
 	}
 	if _, e = l.CanvasPDFPage(ctx, "lec:one", first.Source, 3); e == nil {
@@ -260,16 +260,16 @@ func TestNotebookPagedPDFImportSaveAndReopen(t *testing.T) {
 	if card.Type != "pdf" || card.PageCount != 2 {
 		t.Fatal(card)
 	}
-	doc, e := l.NotebookCanvas(ctx, book.ID, nil)
+	doc, e := l.CanvasDocument(ctx, "nb:"+book.ID, nil)
 	if e != nil {
 		t.Fatal(e)
 	}
 	doc.Objects = append(doc.Objects, card)
-	saved, e := l.NotebookCanvas(ctx, book.ID, &doc)
+	saved, e := l.CanvasDocument(ctx, "nb:"+book.ID, &doc)
 	if e != nil {
 		t.Fatal(e)
 	}
-	reopened, e := l.NotebookCanvas(ctx, book.ID, nil)
+	reopened, e := l.CanvasDocument(ctx, "nb:"+book.ID, nil)
 	if e != nil || reopened.Revision != saved.Revision || len(reopened.Objects) != 1 || reopened.Objects[0].Source != card.Source {
 		t.Fatal(e, reopened)
 	}
@@ -280,12 +280,12 @@ func TestNotebookPagedPDFImportSaveAndReopen(t *testing.T) {
 	if _, e = l.CanvasPDFPage(ctx, "nb:"+other.ID, card.Source, 2); !errors.Is(e, ErrStudyInvalid) {
 		t.Fatal("cross-notebook read", e)
 	}
-	foreign, e := l.NotebookCanvas(ctx, other.ID, nil)
+	foreign, e := l.CanvasDocument(ctx, "nb:"+other.ID, nil)
 	if e != nil {
 		t.Fatal(e)
 	}
 	foreign.Objects = append(foreign.Objects, card)
-	if _, e = l.NotebookCanvas(ctx, other.ID, &foreign); !errors.Is(e, ErrStudyInvalid) {
+	if _, e = l.CanvasDocument(ctx, "nb:"+other.ID, &foreign); !errors.Is(e, ErrStudyInvalid) {
 		t.Fatal("cross-notebook save", e)
 	}
 }

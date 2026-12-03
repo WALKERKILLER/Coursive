@@ -175,7 +175,7 @@ extension _StudyEvidence on StudyCanvasState {
     }
     // A course passage is checked against its file when it is followed.
     if (evidence['course_source'] is Map) return const _EvidenceView(null, []);
-    if (a.workspaceId.isNotEmpty && a.workspaceId != widget.host.id && a.workspaceId != widget.host.workspaceId) {
+    if (a.workspaceId.isNotEmpty && a.workspaceId != widget.host.id) {
       return _EvidenceView.invalid(l10n.studyEvidenceOtherLecture);
     }
     if (a.kind == 'ink') {

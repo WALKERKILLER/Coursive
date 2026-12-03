@@ -184,18 +184,12 @@ func studySlice(text string, start, end int) (string, error) {
 }
 
 // StudyContext resolves only explicitly reviewed, visible identifiers against one saved revision.
-func (l *Library) StudyContext(ctx context.Context, id string, q StudyContextRequest) (StudyContext, error) {
-	return l.canvasContext(ctx, "lec:"+id, id, q)
-}
 func (l *Library) CanvasContext(ctx context.Context, canvas string, q StudyContextRequest) (StudyContext, error) {
 	if notebookID.MatchString(canvas) {
 		canvas = "nb:" + canvas
 	}
-	return l.canvasContext(ctx, canvas, canvas, q)
-}
-func (l *Library) canvasContext(ctx context.Context, canvas, id string, q StudyContextRequest) (StudyContext, error) {
 	lecture, hasLecture := strings.CutPrefix(canvas, "lec:")
-	out := StudyContext{WorkspaceID: id, Sources: []StudyContextSource{}, EditableIDs: []string{}, ObjectIDs: []string{}}
+	out := StudyContext{WorkspaceID: canvas, Sources: []StudyContextSource{}, EditableIDs: []string{}, ObjectIDs: []string{}}
 	if len(q.Selections) > maxStudySources || len(q.ObjectPages) > maxStudySources || len(q.VideoRanges) > maxStudySources || q.sourceCount() > maxStudySources || len(q.Selection.StrokeIDs) > 500 || q.VideoMs < 0 || q.VideoMs > 7*24*3600*1000 {
 		return out, ErrStudyLimit
 	}
@@ -313,7 +307,7 @@ func (l *Library) canvasContext(ctx context.Context, canvas, id string, q StudyC
 			text = n.Body
 			o.DocumentID = n.ID
 		}
-		anchor := StudyAnchor{ID: "object-" + o.ID, WorkspaceID: id, ObjectID: o.ID, Kind: o.Type, DocumentID: o.DocumentID, Page: o.Page, SourceLectureID: o.SourceLectureID, OriginalPath: o.OriginalPath, Fingerprint: studyHash(text)}
+		anchor := StudyAnchor{ID: "object-" + o.ID, WorkspaceID: canvas, ObjectID: o.ID, Kind: o.Type, DocumentID: o.DocumentID, Page: o.Page, SourceLectureID: o.SourceLectureID, OriginalPath: o.OriginalPath, Fingerprint: studyHash(text)}
 		// Anchors describe the source medium for evidence and text offsets.
 		if anchor.Kind == "markdown" {
 			anchor.Kind = "text"
@@ -413,7 +407,7 @@ func (l *Library) canvasContext(ctx context.Context, canvas, id string, q StudyC
 			return out, ErrStudyInvalid
 		}
 		raw, _ := json.Marshal(selected)
-		a := StudyAnchor{ID: "selected-ink", WorkspaceID: id, ObjectID: q.Selection.ObjectID, Kind: "ink", Region: q.Selection.Region, StrokeIDs: q.Selection.StrokeIDs, Fingerprint: studyHash(string(raw))}
+		a := StudyAnchor{ID: "selected-ink", WorkspaceID: canvas, ObjectID: q.Selection.ObjectID, Kind: "ink", Region: q.Selection.Region, StrokeIDs: q.Selection.StrokeIDs, Fingerprint: studyHash(string(raw))}
 		if len(selected) > 0 {
 			a.Page = selected[0].Page
 		}
@@ -453,7 +447,7 @@ func (l *Library) canvasContext(ctx context.Context, canvas, id string, q StudyC
 		}
 		image := ""
 		fingerprint := studyHash(text)
-		if clip, ok := l.CachedStudyClip(ctx, lecture, "lecture", from, to); ok {
+		if clip, ok := l.CachedStudyClip(ctx, canvas, "lecture", from, to); ok {
 			image = clip.ImagePath
 			if text == "" {
 				text = clip.Text
@@ -462,7 +456,7 @@ func (l *Library) canvasContext(ctx context.Context, canvas, id string, q StudyC
 			}
 		}
 		text, _ = studyTextPrefix(text, budget)
-		a := StudyAnchor{ID: "lecture-video", WorkspaceID: id, ObjectID: "lecture", Kind: "video", TimeStartMs: from, TimeEndMs: to, Fingerprint: fingerprint}
+		a := StudyAnchor{ID: "lecture-video", WorkspaceID: canvas, ObjectID: "lecture", Kind: "video", TimeStartMs: from, TimeEndMs: to, Fingerprint: fingerprint}
 		out.Sources = append(out.Sources, StudyContextSource{ID: a.ID, Label: "当前课程视频的邻近讲解", Kind: "video", Availability: availability, Text: text, ImagePath: image, Anchor: a})
 	}
 	return out, nil

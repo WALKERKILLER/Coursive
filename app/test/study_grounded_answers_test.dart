@@ -29,7 +29,7 @@ Map<String, dynamic> evidence(
   'label': 'Card $object',
   'anchor': {
     'id': 'object-$object',
-    'workspace_id': 'fixture',
+    'workspace_id': 'lec:fixture',
     'object_id': object,
     'kind': 'text',
     'start': start,
@@ -372,7 +372,7 @@ void main() {
               'label': '课堂',
               'anchor': {
                 'id': 'lecture-video',
-                'workspace_id': 'fixture',
+                'workspace_id': 'lec:fixture',
                 'object_id': 'lecture',
                 'kind': 'video',
                 'time_start_ms': 512000,

@@ -176,7 +176,7 @@ func (s *Server) studyMedia(w http.ResponseWriter, r *http.Request) (any, error)
 }
 
 func (s *Server) studyMediaFile(w http.ResponseWriter, r *http.Request) (any, error) {
-	f, e := s.Lib.StudyVideoSource(r.Context(), studyMediaOwner(r), r.PathValue("object"))
+	f, e := s.Lib.CanvasVideoSource(r.Context(), studyMediaOwner(r), r.PathValue("object"))
 	if e != nil {
 		http.Error(w, "视频文件不可用", 404)
 		return nil, nil
