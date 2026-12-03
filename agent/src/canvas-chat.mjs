@@ -1,5 +1,6 @@
 // A resident chat turn can borrow the canvas reader. Only the host can supply
 // the session history. Tools and evidence belong to this one frozen selection.
+import { isCanvasId } from './daemon.mjs';
 import { stripMarkers } from './canvas-agent.mjs';
 
 function draftIntentFields(binding) {
@@ -13,16 +14,13 @@ export function residentCanvasBinding(canvas) {
 
 export function canvasChatRequest(binding, question, modelChoice) {
   const id = binding?.id;
-  const notebook = typeof id === 'string' && /^nb:[a-f0-9]{32}$/.test(id);
-  const lecture = typeof id === 'string' && /^lec:[^/\\\u0000-\u001f]{1,100}$/u.test(id) &&
-    !['.', '..'].includes(id.slice(4));
   const selection = binding?.selection;
-  if ((!notebook && !lecture) || !Number.isSafeInteger(selection?.revision) ||
+  if (!isCanvasId(id) || !Number.isSafeInteger(selection?.revision) ||
       selection.revision < 0 || !Array.isArray(selection.objects)) {
     throw Object.assign(new Error('画布或选区无效'), {status: 400});
   }
   return {
-    ...(notebook ? {canvas_id: id} : {lecture_id: id.slice(4)}),
+    canvas_id: id,
     question, model_choice: modelChoice, selection,
     ...draftIntentFields(binding),
   };
@@ -47,7 +45,7 @@ export function residentCanvasHistory(messages, canvas, key) {
 }
 
 export async function runResidentCanvasTurn(runner, session, request, signal) {
-  const canvas = request.canvas_id ?? 'lec:' + request.lecture_id;
+  const canvas = request.canvas_id;
   const timestamp = Date.now();
   const resident = {
     sessionId: session.sessionId,

@@ -553,8 +553,8 @@ extension _StudySelectionTools on StudyCanvasState {
       context: context,
       builder: (_) => _InkRecognitionDialog(
         api: widget.api,
+        canvasId: widget.host.id,
         request: {
-          if (widget.standalone) 'canvas_id': widget.host.id else 'lecture_id': widget.ctl.lectureId,
           'question': l10n.studyRecognizePrompt,
           'selection': query,
           'allow_images': true,
@@ -588,7 +588,8 @@ extension _StudySelectionTools on StudyCanvasState {
 }
 
 class _InkRecognitionDialog extends StatefulWidget {
-  const _InkRecognitionDialog({required this.api, required this.request});
+  const _InkRecognitionDialog({required this.api, required this.canvasId, required this.request});
+  final String canvasId;
   final Api api;
   final Map<String, dynamic> request;
   @override
@@ -608,7 +609,7 @@ class _InkRecognitionDialogState extends State<_InkRecognitionDialog> {
 
   Future<void> _start() async {
     try {
-      final out = await widget.api.startCanvasRun(widget.request);
+      final out = await widget.api.startCanvasRun(widget.canvasId, widget.request);
       run = '${out['id']}';
       if (!mounted || stopped) {
         await widget.api.cancelCanvasRun(run!);

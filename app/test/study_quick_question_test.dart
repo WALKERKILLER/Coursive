@@ -245,6 +245,8 @@ void main() {
       await t.tap(find.text(action));
       await t.pumpAndSettle();
       expect(api.request?['question'], contains('Explain this page'));
+      expect(api.request?['canvas_id'], 'lec:fixture');
+      expect(api.request?.containsKey('lecture_id'), isFalse);
       expect(api.request?['task'], 'propose_draft');
       expect(api.request?['selection']['objects'], ['p0']);
       expect(api.uploads, isEmpty);

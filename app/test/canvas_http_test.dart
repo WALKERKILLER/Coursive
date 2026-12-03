@@ -6,6 +6,31 @@ import 'package:coursive/features/study_canvas/study_document.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('canvas runs send the selected canvas identity over HTTP', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    final api = Api('http://127.0.0.1:${server.port}', 'fixture');
+    final observations = <Map>[];
+    server.listen((request) async {
+      observations.add({
+        'method': request.method,
+        'path': request.uri.path,
+        'auth': request.headers.value(HttpHeaders.authorizationHeader),
+        'body': jsonDecode(await utf8.decoder.bind(request).join()),
+      });
+      request.response.write('{"id":"run"}');
+      await request.response.close();
+    });
+    for (final id in ['lec:fixture', 'nb:0123456789abcdef0123456789abcdef']) {
+      final reply = await api.startCanvasRun(id, {'question': 'Read this', 'selection': {'revision': 1}});
+      expect(reply['id'], 'run');
+      expect(observations.last, {
+        'method': 'POST', 'path': '/agent/canvas/runs', 'auth': 'Bearer fixture',
+        'body': {'canvas_id': id, 'question': 'Read this', 'selection': {'revision': 1}},
+      });
+    }
+  });
+
   test('canvas HTTP adapters match the authenticated daemon fixture', () async {
     final cases = jsonDecode(
       await File('../daemon/internal/server/testdata/canvas-library/http.json')

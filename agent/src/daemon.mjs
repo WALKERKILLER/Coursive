@@ -173,6 +173,15 @@ export async function importNotebookAsset(id, name, bytes) {
 // Keep object metadata such as content_scale and position_locked when
 // forwarding the complete canvas document.
 
+export function isCanvasId(id) {
+  if (typeof id !== 'string') return false;
+  if (/^nb:[a-f0-9]{32}$/.test(id)) return true;
+  if (!id.startsWith('lec:')) return false;
+  const lecture = id.slice(4);
+  return lecture.trim().length > 0 && Buffer.byteLength(lecture) <= 100 &&
+    !['.', '..'].includes(lecture) && !/[\/\\\u0000-\u001f\u007f]/u.test(lecture);
+}
+
 export const canvasPath = (id) => `/api/canvases/${encodeURIComponent(id)}`;
 // Primary course notebooks carry home_course_id in their summaries.
 export const listCanvases = (filters = {}) => get(`/api/canvases?${new URLSearchParams(filters)}`);

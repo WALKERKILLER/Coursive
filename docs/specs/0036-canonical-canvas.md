@@ -24,6 +24,8 @@ Practice takes place in Markdown or assistant chat. Existing quiz records remain
 
 Opening chat history reads the sidebar conversation file on demand. Placing an aside creates a geometric card with a conversation ID. Pinning an answer creates a Markdown card with its sources. A fork of an aside snapshots the discussion as Markdown.
 
+Both chat entrances send the current `canvas_id`. A lecture canvas can read its lesson memory. Notebook questions use their reviewed canvas context. A pending-draft receipt must identify the canvas that received it.
+
 Stored drafts must identify their owning canvas and match their filename. Unsupported drafts remain on disk and cannot be accepted.
 
 ## Plan

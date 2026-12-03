@@ -15,8 +15,8 @@ class SaveApi extends fixture.FixtureApi {
   Completer<Map<String, dynamic>>? startGate;
   final cancelled = <String>[];
   @override
-  Future<dynamic> startCanvasRun(Map<String, dynamic> value) async {
-    request = value;
+  Future<dynamic> startCanvasRun(String canvasId, Map<String, dynamic> value) async {
+    request = {...value, 'canvas_id': canvasId};
     return startGate == null ? {'id': 'run'} : startGate!.future;
   }
 

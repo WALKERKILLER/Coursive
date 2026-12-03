@@ -200,8 +200,8 @@ class FixtureApi extends Api {
   }
 
   @override
-  Future<dynamic> startCanvasRun(Map<String, dynamic> value) async {
-    request = value;
+  Future<dynamic> startCanvasRun(String canvasId, Map<String, dynamic> value) async {
+    request = {...value, 'canvas_id': canvasId};
     return {'id': 'run'};
   }
 

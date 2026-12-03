@@ -62,9 +62,9 @@ class ToolsApi extends fixture.FixtureApi {
     ],
   };
   @override
-  Future<dynamic> startCanvasRun(Map<String, dynamic> v) async {
+  Future<dynamic> startCanvasRun(String canvasId, Map<String, dynamic> v) async {
     starts++;
-    request = v;
+    request = {...v, 'canvas_id': canvasId};
     return {'id': 'recognition'};
   }
 
@@ -315,6 +315,8 @@ void main() {
       await t.tap(find.text('开始识别'));
       await settleAsync(t);
       expect(api.starts, 1);
+      expect(api.request?['canvas_id'], 'lec:fixture');
+      expect(api.request?.containsKey('lecture_id'), isFalse);
       expect(api.request!['selection']['objects'], isEmpty);
       expect(api.request!['visuals'].single['source_id'], 'selected-ink');
       expect(key.currentState!.document!.cards.length, 1);

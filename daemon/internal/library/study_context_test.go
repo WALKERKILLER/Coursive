@@ -202,3 +202,14 @@ func TestLargeLassoSharesExcerptBudgetAndEnforcesSourceEnvelope(t *testing.T) {
 		t.Fatalf("25th (recording) source: %v", err)
 	}
 }
+
+func TestQuotedAnchorAcceptsFullLectureIDWithCanvasPrefix(t *testing.T) {
+	anchor := StudyAnchor{ID: "object-card", ObjectID: "card", Kind: "text", WorkspaceID: "lec:" + strings.Repeat("a", 100)}
+	if !validStudyAnchor(anchor) {
+		t.Fatal("canonical prefix consumed the lecture ID budget")
+	}
+	anchor.WorkspaceID += "a"
+	if validStudyAnchor(anchor) {
+		t.Fatal("accepted overlong lecture ID")
+	}
+}

@@ -377,8 +377,8 @@ class Api {
         '/api/lectures/${Uri.encodeComponent(id)}/study-canvas/context',
         selection,
       );
-  Future<dynamic> startCanvasRun(Map<String, dynamic> request) =>
-      post('/agent/canvas/runs', request);
+  Future<dynamic> startCanvasRun(String canvasId, Map<String, dynamic> request) =>
+      post('/agent/canvas/runs', {...request, 'canvas_id': canvasId});
   Future<dynamic> openExternalCanvas(String id,{String? attachment}) => post('/agent/canvas/desk',{'canvas_id':id,'attachment_id':?attachment});
   Future<dynamic> closeExternalCanvas(String session) => delete('/agent/canvas/desk/${Uri.encodeComponent(session)}');
   Future<dynamic> canvasSkills() => get('/agent/canvas/skills');

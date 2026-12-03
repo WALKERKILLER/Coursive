@@ -166,8 +166,7 @@ extension _StudyConversationRun on _ConversationBodyState {
               !question.contains(passage.quote)
           ? '「${passage.quote}」\n$question'
           : question;
-      final out = await owner.widget.api.startCanvasRun({
-        if (owner.widget.standalone) 'canvas_id': owner.widget.host.id else 'lecture_id': owner.widget.ctl.lectureId,
+      final out = await owner.widget.api.startCanvasRun(owner.widget.host.id, {
         'conversation_id': widget.thread.conversationId,
         'task': ?task,
         'turn_id': turn['id'],

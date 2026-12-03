@@ -38,11 +38,15 @@ test('tool loop keeps answers in chat and rejects hallucinated write calls',asyn
   if(turn===2){assert(c.messages.some(m=>m.role==='toolResult'&&JSON.stringify(m).includes('缓存失效')));return message([tool('d','create_canvas_card',{kind:'explanation',title:'联合解释',blocks,source_ids:['pdf-selection','video-window']})]);}
   assert(c.messages.some(m=>m.role==='toolResult'&&m.toolName==='create_canvas_card'&&m.isError));return message([{type:'text',text:'解释保留在对话中。'}],'stop');
  }}};
- const runner=new CanvasRunner(pipeline,{call:async(...args)=>{requests.push(args);return context();}});
- const start=await runner.start({lecture_id:'L',question:'结合老师讲解解释选区',selection:{revision:7}});
+ const memoryReads = [];
+ const runner=new CanvasRunner(pipeline,{call:async(...args)=>{requests.push(args);return context();},
+  learningContext:async (lecture,course)=>{memoryReads.push([lecture,course]);return '';}
+ });
+ const start=await runner.start({canvas_id:'lec:L',question:'结合老师讲解解释选区',selection:{revision:7}});
  const r=await settled(runner,start.id);assert.equal(r.state,'done');assert.equal(r.operations.length,0);
  assert.equal(requests.filter(([,path])=>!path.endsWith('/trace')).length,1);
- assert(requests[0][1].endsWith('/context'));
+ assert.equal(requests[0][1], '/api/canvases/lec%3AL/context');
+ assert.deepEqual(memoryReads, [['L', false]]);
  const events=requests.filter(([,path])=>path.endsWith('/trace')).map(([, ,e])=>e);
  assert.deepEqual(events.map(e=>e.state),['reading','done','reading','done','reading','done']);
  assert.equal(events[2].object_id,'pdf');
@@ -55,12 +59,12 @@ test('cancellation aborts an active provider request without canvas operations',
   if(++calls===1)return message([tool('r','read_document_selection',{source_id:'pdf-selection'}),tool('n','create_canvas_card',{kind:'note',title:'pending',blocks,source_ids:['pdf-selection']})]);
   entered();await new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(signal.reason),{once:true}));
  }}};
- const runner=new CanvasRunner(pipeline,{call:async()=>context()});const start=await runner.start({lecture_id:'L',question:'cancel fixture',selection:{}});
+ const runner=new CanvasRunner(pipeline,{call:async()=>context()});const start=await runner.start({canvas_id:'lec:L',question:'cancel fixture',selection:{}});
  await active;const r=await runner.cancel(start.id);assert.equal(r.state,'cancelled');assert.deepEqual(r.operations,[]);
 });
 test('no configured model is an explicit error, and text-only vision never pretends to see',async()=>{
  const runner=new CanvasRunner({currentModel:async()=>null},{call:async()=>context()});
- const start=await runner.start({lecture_id:'L',question:'解释',selection:{}});const r=await settled(runner,start.id);
+ const start=await runner.start({canvas_id:'lec:L',question:'解释',selection:{}});const r=await settled(runner,start.id);
  assert.equal(r.state,'error');assert.match(r.error,/重新选择模型/);assert.deepEqual(r.operations,[]);
  const vision=await seeCanvasImages({currentModel:async()=>({input:['text']}),visionModel:async()=>null},[{label:'selected pixels',img:{bytes:Buffer.from('pixels'),mimeType:'image/png'}}]);
  assert.equal(vision.mode,'unavailable');assert(vision.content.every(c=>c.type==='text'));
@@ -70,7 +74,7 @@ test('cancellation completes even if the provider ignores abort, and late output
  let entered,finish;const active=new Promise(r=>entered=r);
  const pipeline={currentModel:async()=>({id:'fixture'}),runtime:{completeSimple:async()=>{entered();return new Promise(r=>finish=r);}}};
  const runner=new CanvasRunner(pipeline,{call:async()=>context()});
- const start=await runner.start({lecture_id:'L',question:'cancel ignored signal',selection:{}});
+ const start=await runner.start({canvas_id:'lec:L',question:'cancel ignored signal',selection:{}});
  await active;
  const cancelled=await Promise.race([runner.cancel(start.id),new Promise((_,reject)=>setTimeout(()=>reject(new Error('cancel stalled')),100))]);
  assert.equal(cancelled.state,'cancelled');assert.deepEqual(cancelled.operations,[]);
@@ -79,10 +83,10 @@ test('cancellation completes even if the provider ignores abort, and late output
 });
 test('provider errors never expose keys and tool budgets discard all staged changes',async()=>{
  const failing=new CanvasRunner({currentModel:async()=>({id:'fixture'}),runtime:{completeSimple:async()=>{throw new Error('secret-key-123 provider HTTP error');}}},{call:async()=>context()});
- const a=await failing.start({lecture_id:'L',question:'error fixture',selection:{}}),error=await settled(failing,a.id);
+ const a=await failing.start({canvas_id:'lec:L',question:'error fixture',selection:{}}),error=await settled(failing,a.id);
  assert.equal(error.state,'error');assert(!JSON.stringify(error).includes('secret-key-123'));
  const looping=new CanvasRunner({currentModel:async()=>({id:'fixture'}),runtime:{completeSimple:async()=>message(Array.from({length:21},(_,i)=>tool(String(i),'get_canvas_context')))}},{call:async()=>context()});
- const b=await looping.start({lecture_id:'L',question:'budget fixture',selection:{}}),exceeded=await settled(looping,b.id);
+ const b=await looping.start({canvas_id:'lec:L',question:'budget fixture',selection:{}}),exceeded=await settled(looping,b.id);
  assert.equal(exceeded.state,'error');assert.match(exceeded.error,/20次/);assert.deepEqual(exceeded.operations,[]);
 });
 
@@ -182,7 +186,7 @@ test('a run returns schema 2 evidence for what it read and replays history witho
  const conversation={turns:[{state:'done',context_key:'',question:'旧问题',answer:'旧回答 [[e:e1]]'}]};
  const runner=new CanvasRunner(pipeline,{call:async(method,path)=>path.includes('/conversations/')?conversation:context()});
  conversation.turns[0].context_key=canvasContextKey(context());
- const start=await runner.start({lecture_id:'L',question:'为什么',selection:{},conversation_id:'chat'});
+ const start=await runner.start({canvas_id:'lec:L',question:'为什么',selection:{},conversation_id:'chat'});
  const r=await settled(runner,start.id);
  assert.equal(r.state,'done');assert.equal(history.content[0].text,'旧回答');
  assert.equal(r.schema_version,2);assert.deepEqual(r.evidence.map(e=>e.kind),['exact_text','timestamped_transcript']);
@@ -192,20 +196,20 @@ test('a run returns schema 2 evidence for what it read and replays history witho
 
 test('retired outline requests are rejected before any model run', async () => {
  const runner = new CanvasRunner({pipeline: {}, call: async () => assert.fail('unexpected daemon call')});
- await assert.rejects(() => runner.start({lecture_id:'L', question:'review', selection:{}, task:'propose_outline'}), /未知的画布任务/);
+ await assert.rejects(() => runner.start({canvas_id:'lec:L', question:'review', selection:{}, task:'propose_outline'}), /未知的画布任务/);
 });
 
 test('canvas pins provider/model and never sends a mismatched choice', async()=>{
  let sent=false;
  const r=new CanvasRunner({currentModel:async()=>({provider:'other',id:'different'}),runtime:{completeSimple:async()=>{sent=true;}}},{call:async()=>context()});
- const s=await r.start({lecture_id:'L',question:'Question',selection:{},model_choice:{provider:'selected',model:'chosen'}});
+ const s=await r.start({canvas_id:'lec:L',question:'Question',selection:{},model_choice:{provider:'selected',model:'chosen'}});
  const done=await settled(r,s.id);
  assert.equal(done.state,'error');assert.match(done.error,/模型选择/);assert.equal(sent,false);
 });
 test('provider failures have actionable errors without leaking SDK payloads', async()=>{
  for(const [failure,expected] of [[{status:401,message:'private-key'},/授权/],[{status:429,message:'private-key'},/额度/],[{message:'fetch failed private-key'},/网络/]]) {
   const r=new CanvasRunner({currentModel:async()=>({id:'fixture'}),runtime:{completeSimple:async()=>{throw failure;}}},{call:async()=>context()});
-  const s=await r.start({lecture_id:'L',question:'Question',selection:{}}),done=await settled(r,s.id);
+  const s=await r.start({canvas_id:'lec:L',question:'Question',selection:{}}),done=await settled(r,s.id);
   assert.equal(done.state,'error');assert.match(done.error,expected);assert(!JSON.stringify(done).includes('private-key'));
  }
 });
@@ -234,6 +238,9 @@ test('notebook questions resolve the canonical canvas without reading lecture me
   assert.equal((await settled(runner, job.id)).state, 'done');
   assert.deepEqual(paths, [['POST', '/api/canvases/' + encodeURIComponent(canvas) + '/context']]);
   await assert.rejects(runner.start({canvas_id: canvas, lecture_id: 'L', question: 'Q', selection:{}}));
+  for (const id of [undefined, 'L', 'nb:other', 'lec:..', 'lec:a/b', 'lec:', 'lec:' + '界'.repeat(34)]) {
+    await assert.rejects(runner.start({canvas_id:id, question:'Q', selection:{}}), /画布标识无效/);
+  }
   await runner.close();
 });
 
@@ -251,11 +258,11 @@ test('explicit handout requests submit host-issued evidence and proposals only a
  }}};
  const runner=new CanvasRunner(pipeline,{call:async(_method,path,body)=>{
   if(path.endsWith('/memory'))return {brief:{goal:'test'},clusters:[],cards:{}};
-  if(path.endsWith('/drafts')){submitted.push(body);return {draft_id:'d',status:'pending'};}
+  if(path.endsWith('/drafts')){submitted.push(body);return {draft_id:'d',status:'pending',canvas_id:'lec:L'};}
   if(path.endsWith('/context'))return context();
   assert(path.endsWith('/trace'));return {};
  }});
- const job=await runner.start({lecture_id:'L',question:'铺讲义',selection:{revision:7}});
+ const job=await runner.start({canvas_id:'lec:L',question:'铺讲义',selection:{revision:7}});
  const view=await settled(runner,job.id);
  assert.equal(view.state,'done');assert.equal(view.draft_id,'d');
  assert.equal(submitted.length,1);assert.equal(submitted[0].evidence[0].anchor.page,3);
@@ -328,7 +335,7 @@ test('a selection aside can propose a review without writing memory or reading u
     return {draft_id:'pending', status:'pending',canvas_id:'lec:L'};
   }});
   try {
-    const job = await runner.start({lecture_id:'L',question:'Prepare a review',task:'propose_draft',selection:{revision:7,objects:['pdf']}});
+    const job = await runner.start({canvas_id:'lec:L',question:'Prepare a review',task:'propose_draft',selection:{revision:7,objects:['pdf']}});
     const result = await settled(runner, job.id);
     assert.equal(result.state,'done');
     assert.ok(scopes.every(names => !names.includes('update_card_memory') && names.includes('propose_draft')));
@@ -339,24 +346,28 @@ test('a selection aside can propose a review without writing memory or reading u
 });
 
 test('an explicit draft request needs a daemon receipt before reporting completion', async () => {
-  for (const mode of ['no tool', 'invalid receipt']) {
+  for (const mode of ['no tool', 'invalid receipt', 'missing owner', 'foreign owner']) {
     let posts = 0;
     let round = 0;
     const runner = new CanvasRunner({
       currentModel: async () => ({id:'fixture'}),
       runtime: {completeSimple: async () => {
-        if (mode === 'invalid receipt' && ++round === 1) return message([tool('draft','propose_draft',{
+        if (mode !== 'no tool' && ++round === 1) return message([tool('draft','propose_draft',{
           title:'Review',operations:[{op:'add',op_id:'op',card:{id:'review',text:'Review'},evidence_ids:[]}],
         })]);
         return message([{type:'text',text:'Already added to the canvas'}],'stop');
       }},
     }, {call:async (_method,path) => {
       if (path.endsWith('/context')) return context();
-      if (path.endsWith('/drafts')) posts++;
+      if (path.endsWith('/drafts')) {
+        posts++;
+        if (mode === 'missing owner') return {draft_id:'pending',status:'pending'};
+        if (mode === 'foreign owner') return {draft_id:'pending',status:'pending',canvas_id:'lec:other'};
+      }
       return {};
     }});
     try {
-      const job = await runner.start({lecture_id:'L',question:'Summarize',task:'propose_draft',selection:{revision:7,objects:['pdf']}});
+      const job = await runner.start({canvas_id:'lec:L',question:'Summarize',task:'propose_draft',selection:{revision:7,objects:['pdf']}});
       const result = await settled(runner,job.id);
       assert.equal(result.state,'error');
       assert.match(result.error,/草稿/);
@@ -374,7 +385,7 @@ test('selection size includes grouped ink and a separately requested lecture bef
    {objects, selection:{stroke_ids:['a','b']}},
    {objects, include_video:true},
  ]) {
-   await assert.rejects(runner.start({lecture_id:'L',question:'Review',selection}), /24/);
+   await assert.rejects(runner.start({canvas_id:'lec:L',question:'Review',selection}), /24/);
  }
  assert.equal(runner.jobs.size,0);
 });

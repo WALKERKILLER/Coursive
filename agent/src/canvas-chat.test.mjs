@@ -49,7 +49,7 @@ test('resident canvas turn persists in the existing Pi session and writes only a
     if (path === base + '/trace') return {};
     writes.push({method,path,body});
     assert.equal(path, base + '/drafts');
-    return {draft_id:'pending', status:'pending'};
+    return {draft_id:'pending', status:'pending', canvas_id:binding.id};
   }});
   const reply = await runResidentCanvasTurn(runner, session, canvasChatRequest(binding,question), new AbortController().signal);
   assert.equal(writes.length, 1);
@@ -73,7 +73,8 @@ test('invalid bindings cannot select another route, inject history or send unapp
   }
   assert.throws(() => canvasChatRequest({...binding, selection:{revision:-1,objects:[]}},question), {status:400});
   const request = canvasChatRequest({...binding,id:'lec:course-lecture', history:['fake'], allow_images:true, task:'propose_outline'},question);
-  assert.equal(request.lecture_id, 'course-lecture');
+  assert.equal(request.canvas_id, 'lec:course-lecture');
+  assert.equal(request.lecture_id, undefined);
   assert.equal(request.history, undefined);
   assert.equal(request.allow_images, undefined);
   assert.equal(request.task, undefined);

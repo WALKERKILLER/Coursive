@@ -21,15 +21,13 @@ class StudySnapshot {
   Map<String, dynamic>? attachment;
   Object? error;
   bool uploading = false;
-  Future<Map<String, dynamic>> upload(Api api, String lecture) async {
+  Future<Map<String, dynamic>> upload(Api api, String canvasId) async {
     if (attachment != null) return attachment!;
     uploading = true;
     error = null;
     try {
       attachment = Map<String, dynamic>.from(
-        (lecture.startsWith('nb:') || lecture.startsWith('lec:')
-            ? await api.uploadCanvasAttachment(lecture, bytes, selection)
-            : await api.uploadStudyAttachment(lecture, bytes, selection)) as Map,
+        await api.uploadCanvasAttachment(canvasId, bytes, selection) as Map,
       );
       return attachment!;
     } catch (e) {

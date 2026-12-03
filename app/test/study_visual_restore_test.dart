@@ -83,9 +83,9 @@ class RestoredApi extends fixture.FixtureApi {
   int starts = 0;
   bool followQuery = false;
   @override
-  Future<dynamic> startCanvasRun(Map<String, dynamic> value) async {
+  Future<dynamic> startCanvasRun(String canvasId, Map<String, dynamic> value) async {
     starts++;
-    return super.startCanvasRun(value);
+    return super.startCanvasRun(canvasId, value);
   }
 
   int loads = 0;

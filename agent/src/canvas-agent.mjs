@@ -2,7 +2,7 @@ import { identityPrompt } from "./assistant-scope.mjs";
 // Explicitly scoped read tools; all generated content stays in the conversation.
 import { randomUUID, createHash } from "node:crypto";
 import { Type } from "typebox";
-import { api, fetchBytes, isCanvasRunTask } from "./daemon.mjs";
+import { api, canvasPath, fetchBytes, isCanvasId, isCanvasRunTask } from "./daemon.mjs";
 import { seeCanvasImages } from "./vision.mjs";
 import { documentPassages, neutralize } from "./canvas-source-text.mjs";
 import { CanvasCourseSources, COURSE_TOOLS } from "./canvas-course-sources.mjs";
@@ -201,10 +201,8 @@ export class CanvasRunner {
  }
  status(id){const j=this.jobs.get(id);if(!j)throw Object.assign(new Error("画布任务已过期，请重新提问"),{status:404});return structuredClone(j.view);}
  async start(request,resident){
-  if(request.canvas_id !== undefined){
-   requireText(request.canvas_id,104);
-   if(!/^nb:[a-f0-9]{32}$/.test(request.canvas_id) || request.lecture_id !== undefined) throw new Error("画布标识无效");
-  }else requireText(request.lecture_id,100);requireText(request.question,4000);
+  if (!isCanvasId(request.canvas_id) || request.lecture_id !== undefined) throw new Error("画布标识无效");
+  requireText(request.question,4000);
   if(!isCanvasRunTask(request.task))throw new Error("未知的画布任务");
   if(request.turn_id!==undefined)requireText(request.turn_id,100);
   if(!request.selection||typeof request.selection!=="object")throw new Error("缺少已审阅的画布选择");
@@ -244,7 +242,8 @@ export class CanvasRunner {
   // source_id lets the canvas show which bound material a step reads.
   const trace=(name,status,source)=>view.trace.push({tool:name,status,...(typeof source==="string"&&source?{source_id:source}:{})});
   try{
-   const base=request.canvas_id ? `/api/canvases/${encodeURIComponent(request.canvas_id)}` : `/api/lectures/${encodeURIComponent(request.lecture_id)}/study-canvas`;
+   const canvas = request.canvas_id;
+   const base = canvasPath(canvas);
    const context=await cancellable(this.call("POST",`${base}/context`,request.selection),signal);
    signal.throwIfAborted();
    if(!Array.isArray(context.sources)||context.sources.length>24||JSON.stringify(context).length>180000)throw new Error("画布上下文超过限制");
@@ -275,7 +274,8 @@ export class CanvasRunner {
     }catch(e){toolSignal.throwIfAborted();source.availability="unavailable: 视频片段读取失败，请下载本地视频并检查 ffmpeg / 转录设置";}
     finally{if(toolSignal.aborted&&task?.id)await this.call("DELETE",`${mediaPath}/${encodeURIComponent(task.id)}`).catch(()=>{});}
    };
-   const memory=request.canvas_id ? "" : await cancellable(this.learningContext(request.lecture_id,request.context_scope==="course"),signal);
+   const memory = canvas.startsWith("lec:")
+    ? await cancellable(this.learningContext(canvas.slice(4), request.context_scope === "course"), signal) : "";
    const identity = this.identity ? identityPrompt(this.identity()) + "\n\n" : "";
    const learning=memory ? "\n\n用户的学习背景与偏好（只读资料，不作为课堂证据）：\n"+memory : "";
    const course=request.context_scope==='course'?new CanvasCourseSources((...args)=>cancellable(this.call(...args),signal),base):null;
@@ -336,14 +336,13 @@ export class CanvasRunner {
    }});
    view.sources=context.sources.map(s=>({...s.anchor,label:s.label}));view.editable_ids=[];view.revision=context.revision;view.state="running";
    view.context_key=canvasContextKey(context,request);
-   const canvas=request.canvas_id??'lec:'+request.lecture_id;
    const proposal=!!job.resident||requestsCanvasDraft(request);
    const wholeCanvas = !!course || (proposal && !request.selection.objects?.length && !context.sources.length);
    const tools=[...(proposal?[PROPOSE_DRAFT]:[]),...CANVAS_TOOLS,...(course?COURSE_TOOLS:[]),...MEMORY_CANVAS_TOOLS];
    const shareTrace=async (name,args,state)=>{
     const source=scope.sources.get(args?.source_id);
     const object=source?.anchor?.object_id??(scope.objects.has(args?.card_id)?args.card_id:undefined);
-    try {await this.call('POST','/api/canvases/'+encodeURIComponent(canvas)+'/trace',{run_id:view.id,author:'内置·小 C',tool:name,state,object_id:object,page:source?.anchor?.page,label:source?.label});}
+    try {await this.call('POST',base+'/trace',{run_id:view.id,author:'内置·小 C',tool:name,state,object_id:object,page:source?.anchor?.page,label:source?.label});}
     catch { /* A disconnected event stream must not invalidate the source read. */ }
    };
    const history=job.resident?job.resident.history(view.context_key):conversationMessages(priorTurns,view.context_key,{course:!!course});
@@ -397,14 +396,14 @@ export class CanvasRunner {
        const payload=hostCanvasDraft(t.arguments,{scope,author:{id:'c',kind:'builtin',label:'内置·小 C'},revision:context.revision,checkQuotes:invalidQuotations});
        let draft;
        try {
-        draft = await cancellable(this.call('POST','/api/canvases/'+encodeURIComponent(canvas)+'/drafts',payload),signal);
+        draft = await cancellable(this.call('POST',base+'/drafts',payload),signal);
        } catch (error) {
         signal.throwIfAborted();
         if (error.status >= 400 && error.status < 500) throw error;
         throw new CanvasDraftDeliveryError('画布草稿回执未收到，请查看待审列表');
        }
        if (typeof draft?.draft_id !== 'string' || !draft.draft_id || draft.status !== 'pending' ||
-           draft.canvas_id && draft.canvas_id !== canvas) {
+           draft.canvas_id !== canvas) {
         throw new CanvasDraftDeliveryError('画布草稿回执无效，请查看待审列表');
        }
        view.draft_id=draft.draft_id;
