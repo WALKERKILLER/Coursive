@@ -24,7 +24,9 @@ class VideoCardHoldScope extends InheritedWidget {
 
   @override
   bool updateShouldNotify(VideoCardHoldScope oldWidget) =>
-      writing != oldWidget.writing || onControlDown != oldWidget.onControlDown || onSurfaceDown != oldWidget.onSurfaceDown ||
+      writing != oldWidget.writing ||
+      onControlDown != oldWidget.onControlDown ||
+      onSurfaceDown != oldWidget.onSurfaceDown ||
       onSurfaceEnd != oldWidget.onSurfaceEnd;
 }
 
@@ -35,95 +37,56 @@ class VideoCardControls extends StatelessWidget {
   Widget build(BuildContext context) {
     final scope = VideoCardHoldScope.maybeOf(context);
     if (scope == null) return child;
-    return Listener(onPointerDown: scope.onControlDown, onPointerUp: scope.onSurfaceEnd,
-        onPointerCancel: scope.onSurfaceEnd, child: child);
+    return Listener(
+      onPointerDown: scope.onControlDown,
+      onPointerUp: scope.onSurfaceEnd,
+      onPointerCancel: scope.onSurfaceEnd,
+      child: child,
+    );
   }
 }
 
-/// Wrap the picture below controls, or reserve a known bottom control lane.
+/// The picture and playback controls own separate hit regions in both the
+/// poster and active player. The canvas routes drags, pinches and card holds.
 class VideoCardHoldRegion extends StatelessWidget {
-  const VideoCardHoldRegion({
-    super.key,
-    required this.child,
-    this.bottomControlsHeight = 0,
-  });
+  const VideoCardHoldRegion({super.key, required this.child});
   final Widget child;
-  final double bottomControlsHeight;
+
+  static const _devices = {
+    PointerDeviceKind.touch,
+    PointerDeviceKind.mouse,
+    PointerDeviceKind.stylus,
+  };
 
   @override
   Widget build(BuildContext context) {
     final scope = VideoCardHoldScope.maybeOf(context);
     if (scope == null) return child;
-    bool picture(PointerEvent e) {
-      final box = context.findRenderObject() as RenderBox?;
-      return box != null &&
-          box.globalToLocal(e.position).dy <
-              box.size.height - bottomControlsHeight;
-    }
-
     return Listener(
       behavior: HitTestBehavior.opaque,
-      onPointerDown: (e) {
-        if (picture(e)) {
-          scope.onSurfaceDown(e);
-        } else {
-          scope.onControlDown?.call(e);
-        }
-      },
+      onPointerDown: scope.onSurfaceDown,
       onPointerUp: scope.onSurfaceEnd,
       onPointerCancel: scope.onSurfaceEnd,
-      // Cancel picture taps on navigation/holds. The canvas Listener owns the
-      // actual movement, including mixed video/PDF/blank two-finger gestures.
+      // Claim a drag or hold so its release cannot also play the recording.
       child: RawGestureDetector(
         behavior: HitTestBehavior.opaque,
         gestures: {
-          _PicturePan: GestureRecognizerFactoryWithHandlers<_PicturePan>(
-            () => _PicturePan(picture),
-            (r) => r
-              ..allows = picture
-              ..onStart = (_) {}
-              ..onUpdate = (_) {},
-          ),
-          _PictureHold: GestureRecognizerFactoryWithHandlers<_PictureHold>(
-            () => _PictureHold(picture),
-            (r) => r
-              ..allows = picture
-              ..onLongPressStart = (_) {},
-          ),
+          PanGestureRecognizer:
+              GestureRecognizerFactoryWithHandlers<PanGestureRecognizer>(
+                () => PanGestureRecognizer(supportedDevices: _devices),
+                (pan) => pan.onStart = (_) {},
+              ),
+          LongPressGestureRecognizer:
+              GestureRecognizerFactoryWithHandlers<LongPressGestureRecognizer>(
+                () => LongPressGestureRecognizer(
+                  duration: canvasCardHoldDelay,
+                  supportedDevices: _devices,
+                ),
+                (hold) => hold.onLongPressStart = (_) {},
+              ),
         },
         child: child,
       ),
     );
   }
-}
-
-class _PicturePan extends PanGestureRecognizer {
-  _PicturePan(this.allows)
-    : super(
-        supportedDevices: {
-          PointerDeviceKind.touch,
-          PointerDeviceKind.mouse,
-          PointerDeviceKind.stylus,
-        },
-      );
-  bool Function(PointerEvent) allows;
-  @override
-  bool isPointerAllowed(PointerEvent e) =>
-      allows(e) && super.isPointerAllowed(e);
-}
-
-class _PictureHold extends LongPressGestureRecognizer {
-  _PictureHold(this.allows)
-    : super(
-        duration: canvasCardHoldDelay,
-        supportedDevices: {
-          PointerDeviceKind.touch,
-          PointerDeviceKind.mouse,
-          PointerDeviceKind.stylus,
-        },
-      );
-  bool Function(PointerEvent) allows;
-  @override
-  bool isPointerAllowed(PointerDownEvent e) =>
-      allows(e) && super.isPointerAllowed(e);
 }

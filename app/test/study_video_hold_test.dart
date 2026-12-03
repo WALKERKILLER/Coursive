@@ -3,6 +3,8 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:coursive/features/player/player_view.dart';
+import 'package:coursive/features/player/seek_bar.dart';
 import 'package:coursive/features/player/video_card_hold.dart';
 import 'package:coursive/features/study_canvas/study_document.dart';
 import 'study_canvas_ui_test.dart' as fixture;
@@ -212,9 +214,9 @@ void main() {
   );
 
   testWidgets(
-    'an imported video reserves its playback lane from canvas gestures',
+    'the recording poster separates seeking from dragging its picture',
     (t) async {
-      var controls = 0;
+      final seeks = <int>[];
       final d = sheet()
         ..cards.add(
           StudyCard(
@@ -227,42 +229,27 @@ void main() {
       final key = await fixture.open(
         t,
         fixture.FixtureApi(d.json()),
-        video: VideoCardHoldRegion(
-          bottomControlsHeight: 84,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              const ColoredBox(
-                key: ValueKey('local-picture'),
-                color: Colors.black,
-              ),
-              Positioned(
-                bottom: 0,
-                left: 0,
-                right: 0,
-                height: 84,
-                child: GestureDetector(
-                  key: const ValueKey('local-controls'),
-                  behavior: HitTestBehavior.opaque,
-                  onHorizontalDragUpdate: (_) => controls++,
-                  child: const SizedBox.expand(),
-                ),
-              ),
-            ],
-          ),
+        video: EmbeddedVideoPreview(
+          durationMs: 120000,
+          positionMs: 1000,
+          onSeek: seeks.add,
+          rate: 1,
+          onRate: (_) {},
+          onPlay: () => fail('A drag must not play the recording'),
+          onExpand: () {},
+          poster: const ColoredBox(key: ValueKey('local-picture'), color: Colors.black),
         ),
       );
       final actual = key.currentState!.document!;
       final before = actual.cards.single.rect;
       await t.drag(
-        find.byKey(const ValueKey('local-controls')),
+        find.byType(RecordingSeekBar),
         const Offset(50, 0),
       );
       await t.pumpAndSettle();
-      expect(controls, greaterThan(0));
+      expect(seeks.single, inInclusiveRange(1, 120000));
       expect(actual.camera, Offset.zero);
       expect(actual.cards.single.rect, before);
-      final count = controls;
       await t.drag(
         find.byKey(const ValueKey('local-picture')),
         const Offset(50, 30),
@@ -270,7 +257,7 @@ void main() {
       await t.pumpAndSettle();
       expect(actual.camera, const Offset(50, 30));
       expect(actual.cards.single.rect, before);
-      expect(controls, count);
+      expect(seeks, hasLength(1));
       await close(t);
     },
   );
