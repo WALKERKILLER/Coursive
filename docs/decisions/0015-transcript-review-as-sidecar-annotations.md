@@ -1,7 +1,7 @@
 # Transcript review as sidecar annotations
 
 ## Status
-Accepted
+Superseded by [0055](0055-transcript-annotation-archive.md)
 Class: architecture
 
 ## Context and Problem Statement

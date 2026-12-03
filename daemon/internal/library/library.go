@@ -47,7 +47,6 @@ type Library struct {
 	materialParses   sync.Map
 	materialMu       sync.Mutex
 	enrolledCourses  map[string]bool
-	reviewMu         sync.Mutex
 	studyMu          sync.Mutex
 	canvasIndexDirty bool
 	parsedMu         sync.Mutex

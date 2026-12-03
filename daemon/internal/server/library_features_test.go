@@ -35,7 +35,6 @@ func TestLibraryReviewRoutes(t *testing.T) {
 	}
 	segs := []store.Segment{{Idx: 0, StartMs: 0, EndMs: 1000, Text: "页表缓冲"}}
 	lib.SaveTranscript(ctx, "l", segs, "local")
-	lib.SaveNote(ctx, store.Note{ID: "ocr", CourseID: "c", LectureID: "l", Title: "课堂截图检索 · 首课", Source: "user", Body: "课堂证据 TLB"})
 	s := &Server{Token: "test", St: st, Lib: lib, Bus: events.New(), Agent: &agent.Supervisor{}}
 	h := s.Handler()
 	call := func(method, p, body, token string) *httptest.ResponseRecorder {
@@ -52,31 +51,21 @@ func TestLibraryReviewRoutes(t *testing.T) {
 	if w := call("GET", "/api/library/catalog", "", "test"); w.Code != 200 || !strings.Contains(w.Body.String(), `"category":"transcript"`) {
 		t.Fatal(w.Code, w.Body.String())
 	}
-	w := call("GET", "/api/lectures/l/transcript-review/context", "", "test")
-	if w.Code != 200 {
-		t.Fatal(w.Code, w.Body.String())
+	const archive = "/api/lectures/l/transcript-review"
+	if w := call("GET", archive, "", "wrong"); w.Code != http.StatusUnauthorized {
+		t.Fatal(w.Code)
 	}
-	if !strings.Contains(w.Body.String(), "课堂证据 TLB") {
-		t.Fatal("lecture material body omitted", w.Body.String())
+	w := call("GET", archive, "", "test")
+	var result library.TranscriptReview
+	if err := json.Unmarshal(w.Body.Bytes(), &result); w.Code != http.StatusOK || err != nil || result.State != "none" || result.Fingerprint == "" {
+		t.Fatal(w.Code, result, err)
 	}
-	var c map[string]any
-	json.Unmarshal(w.Body.Bytes(), &c)
-	in := map[string]any{"run_id": "a", "fingerprint": c["fingerprint"], "state": "completed", "completed": 1, "total": 1, "model": "p/m", "suggestions": []map[string]any{{"segment": 0, "original": "页表缓冲", "guess": "TLB", "reason": "疑似术语错误", "evidence": "课堂 OCR：TLB"}}}
-	b, _ := json.Marshal(in)
-	w = call("PUT", "/api/lectures/l/transcript-review", string(b), "test")
-	if w.Code != 200 {
-		t.Fatal(w.Code, w.Body.String())
+	for _, method := range []string{"PUT", "PATCH"} {
+		if w := call(method, archive, "{}", "test"); w.Code != http.StatusMethodNotAllowed {
+			t.Fatal(method, w.Code, w.Body.String())
+		}
 	}
-	var review library.TranscriptReview
-	json.Unmarshal(w.Body.Bytes(), &review)
-	w = call("PATCH", "/api/lectures/l/transcript-review", `{"suggestion_id":"`+review.Suggestions[0].ID+`"}`, "test")
-	if w.Code != 200 || !strings.Contains(w.Body.String(), `"dismissed":true`) {
-		t.Fatal(w.Code, w.Body.String())
-	}
-	in["fingerprint"] = "wrong"
-	b, _ = json.Marshal(in)
-	w = call("PUT", "/api/lectures/l/transcript-review", string(b), "test")
-	if w.Code != 409 {
+	if w := call("GET", archive+"/context", "", "test"); w.Code != http.StatusNotFound {
 		t.Fatal(w.Code, w.Body.String())
 	}
 }

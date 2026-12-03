@@ -267,10 +267,9 @@ func (s *Server) Handler() http.Handler {
 	h("GET /api/library/catalog", func(_ http.ResponseWriter, r *http.Request) (any, error) {
 		return s.Lib.CourseCatalog(r.Context(), r.URL.Query().Get("course_id"))
 	})
-	h("GET /api/lectures/{id}/transcript-review", s.transcriptReview)
-	h("PUT /api/lectures/{id}/transcript-review", s.transcriptReview)
-	h("PATCH /api/lectures/{id}/transcript-review", s.transcriptReview)
-	h("GET /api/lectures/{id}/transcript-review/context", s.transcriptReviewContext)
+	h("GET /api/lectures/{id}/transcript-review", func(_ http.ResponseWriter, r *http.Request) (any, error) {
+		return s.Lib.TranscriptReview(r.Context(), r.PathValue("id"))
+	})
 	h("POST /api/library/reindex", func(_ http.ResponseWriter, r *http.Request) (any, error) {
 		n, err := s.Lib.Reindex(r.Context())
 		return map[string]int{"indexed": n}, err

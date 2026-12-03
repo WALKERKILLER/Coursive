@@ -329,18 +329,8 @@ class Api {
   Future<dynamic> cancelCanvasRun(String id) =>
       delete('/agent/canvas/runs/${Uri.encodeComponent(id)}');
 
-
-
   Future<dynamic> transcriptReview(String id) =>
-      get('/agent/transcript-review/${Uri.encodeComponent(id)}');
-  Future<dynamic> startTranscriptReview(String id) =>
-      post('/agent/transcript-review/${Uri.encodeComponent(id)}');
-  Future<dynamic> cancelTranscriptReview(String id) =>
-      delete('/agent/transcript-review/${Uri.encodeComponent(id)}');
-  Future<dynamic> dismissTranscriptSuggestion(String id, String suggestionId) =>
-      patch('/api/lectures/${Uri.encodeComponent(id)}/transcript-review', {
-        'suggestion_id': suggestionId,
-      });
+      get('/api/lectures/${Uri.encodeComponent(id)}/transcript-review');
 
   /// Streams a file as the raw request body (courseware upload).
   Future<dynamic> upload(

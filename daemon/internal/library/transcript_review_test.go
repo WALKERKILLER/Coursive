@@ -40,88 +40,76 @@ func reviewFixture(t *testing.T) (*Library, []store.Segment) {
 	}
 	return lib, segs
 }
-func TestTranscriptReviewPreservesOriginalAndSurvivesReload(t *testing.T) {
+func TestTranscriptArchiveReadsOriginalsWithoutWriting(t *testing.T) {
 	lib, segs := reviewFixture(t)
-	ctx := context.Background()
-	lec, _ := lib.Store.Lecture(ctx, "one")
+	ctx := t.Context()
+	lec, err := lib.Store.Lecture(ctx, "one")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := lib.Abs(lec.Dir)
+	sidecar := filepath.Join(dir, "transcript-review.json")
+	empty, err := lib.TranscriptReview(ctx, "one")
+	if err != nil || empty.State != "none" {
+		t.Fatal(empty, err)
+	}
+	if _, err := os.Stat(sidecar); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("reading an empty archive created a file: %v", err)
+	}
+	// This checkpoint was saved by the retired reviewer before it stopped.
+	raw := []byte(`{"run_id":"a","fingerprint":"` + TranscriptFingerprint(segs) + `","state":"running","suggestions":[{"id":"s","segment":0,"original":"页表缓冲","guess":"快表","dismissed":true}]}`)
+	if err := os.WriteFile(sidecar, raw, 0600); err != nil {
+		t.Fatal(err)
+	}
 	originals := map[string][]byte{}
-	for _, f := range []string{"transcript.srt", "transcript.md"} {
-		originals[f], _ = os.ReadFile(lib.Abs(lec.Dir + "/" + f))
+	for _, file := range []string{"transcript.srt", "transcript.md", "transcript-review.json"} {
+		before, err := os.ReadFile(filepath.Join(dir, file))
+		if err != nil {
+			t.Fatal(err)
+		}
+		originals[file] = before
 	}
-	in := TranscriptReview{RunID: "a", Fingerprint: TranscriptFingerprint(segs), State: "running", Total: 1, Model: "p/m", Suggestions: []TranscriptSuggestion{{Segment: 0, Original: "页表缓冲", Guess: "快表 TLB", Reason: "疑似术语误识别", Evidence: "邻近原文：TLB 用于缓存地址转换。"}}}
-	got, e := lib.SaveTranscriptReview(ctx, "one", "", in)
-	if e != nil {
-		t.Fatal(e)
+	reloaded, err := Open(lib.Root, lib.Store)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if len(got.Suggestions) != 1 || got.Suggestions[0].ID == "" {
-		t.Fatal(got)
+	got, err := reloaded.TranscriptReview(ctx, "one")
+	if err != nil || got.State != "interrupted" || got.Stale || len(got.Suggestions) != 1 || !got.Suggestions[0].Dismissed || got.Suggestions[0].Guess != "快表" {
+		t.Fatal(got, err)
 	}
-	got, e = lib.DismissTranscriptSuggestion(ctx, "one", got.Suggestions[0].ID)
-	if e != nil {
-		t.Fatal(e)
+	actual, err := lib.Store.Segments(ctx, "one", 0, 0)
+	if err != nil || !reflect.DeepEqual(actual, segs) {
+		t.Fatal("raw segments changed", err)
 	}
-	// A checkpoint captured before the user's dismissal must preserve it.
-	in.RunID = "a"
-	in.Completed = 1
-	in.State = "completed"
-	got, e = lib.SaveTranscriptReview(ctx, "one", "", in)
-	if e != nil || !got.Suggestions[0].Dismissed {
-		t.Fatal(got, e)
+	hits, err := lib.Store.Search(ctx, "页表缓冲", "os", 10)
+	if err != nil || len(hits) == 0 {
+		t.Fatal("raw search unavailable", err)
 	}
-	reloaded, e := Open(lib.Root, lib.Store)
-	if e != nil {
-		t.Fatal(e)
-	}
-	got, e = reloaded.TranscriptReview(ctx, "one")
-	if e != nil || got.State != "completed" || got.Stale {
-		t.Fatal(got, e)
-	}
-	actual, _ := lib.Store.Segments(ctx, "one", 0, 0)
-	if !reflect.DeepEqual(actual, segs) {
-		t.Fatal("raw segments changed")
-	}
-	hits, e := lib.Store.Search(ctx, "页表缓冲", "os", 10)
-	if e != nil || len(hits) == 0 {
-		t.Fatal("raw search index changed", e)
-	}
-	for f, before := range originals {
-		after, _ := os.ReadFile(lib.Abs(lec.Dir + "/" + f))
-		if string(after) != string(before) {
-			t.Fatalf("%s changed", f)
+	for file, before := range originals {
+		after, err := os.ReadFile(filepath.Join(dir, file))
+		if err != nil || string(after) != string(before) {
+			t.Fatalf("%s changed: %v", file, err)
 		}
 	}
 	segs[0].Text = "新转写内容"
-	if e = lib.SaveTranscript(ctx, "one", segs, "local"); e != nil {
-		t.Fatal(e)
+	if err := lib.SaveTranscript(ctx, "one", segs, "local"); err != nil {
+		t.Fatal(err)
 	}
-	got, e = lib.TranscriptReview(ctx, "one")
-	if e != nil || !got.Stale {
-		t.Fatal("stale review not identified", got, e)
+	got, err = lib.TranscriptReview(ctx, "one")
+	if err != nil || !got.Stale {
+		t.Fatal("archive matched a different transcript", got, err)
 	}
-	if _, e = lib.SaveTranscriptReview(ctx, "one", "", in); !errors.Is(e, ErrReviewConflict) {
-		t.Fatal("stale writer accepted", e)
+	after, err := os.ReadFile(sidecar)
+	if err != nil || string(after) != string(raw) {
+		t.Fatalf("historical checkpoint changed: %v", err)
 	}
-}
-func TestTranscriptReviewRejectsUnanchoredAndOverlappingGuesses(t *testing.T) {
-	_, segs := reviewFixture(t)
-	good := TranscriptSuggestion{Segment: 0, Original: "页表缓冲", Guess: "快表", Reason: "同音疑点", Evidence: "TLB"}
-	cases := []struct {
-		name string
-		rows []TranscriptSuggestion
-	}{
-		{"unknown segment", []TranscriptSuggestion{{Segment: 44, Original: "页表缓冲", Guess: "快表", Reason: "x", Evidence: "x"}}},
-		{"wrong original", []TranscriptSuggestion{{Segment: 0, Original: "原文不存在", Guess: "快表", Reason: "x", Evidence: "x"}}},
-		{"overlap", []TranscriptSuggestion{good, {Segment: 0, Original: "页表", Guess: "快表", Reason: "x", Evidence: "x"}}},
+	if err := os.Rename(sidecar, sidecar+".original"); err != nil {
+		t.Fatal(err)
 	}
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			if _, e := ValidateSuggestions(segs, c.rows); e == nil {
-				t.Fatal("invalid suggestion accepted")
-			}
-		})
+	if err := os.Symlink(sidecar+".original", sidecar); err != nil {
+		t.Fatal(err)
 	}
-	repeated := []store.Segment{{Text: "页表和页表"}}
-	if _, e := ValidateSuggestions(repeated, []TranscriptSuggestion{{Original: "页表", Guess: "快表", Reason: "x", Evidence: "x"}}); e == nil {
-		t.Fatal("ambiguous occurrence accepted")
+	if _, err := lib.TranscriptReview(ctx, "one"); !errors.Is(err, ErrStudyInvalid) {
+		t.Fatal("sidecar symlink followed", err)
 	}
 }

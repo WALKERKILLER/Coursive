@@ -116,8 +116,6 @@ async function uploadAssetAt(base,name,bytes) {
 }
 export const transcriptReviewPath = (id) => `/api/lectures/${encodeURIComponent(id)}/transcript-review`;
 export const readTranscriptReview = (id) => get(transcriptReviewPath(id));
-export const saveTranscriptReview = (id, review) => api('PUT',transcriptReviewPath(id),review);
-export const dismissTranscriptSuggestion = (id, suggestionId) => api('PATCH',transcriptReviewPath(id),{suggestion_id:suggestionId});
 
 // Folder sync configuration is user-operated; assistant access is read-only.
 export async function folderSyncStatus() { return api("GET", "/api/sync"); }
