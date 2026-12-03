@@ -4090,6 +4090,14 @@
   },
   "studyCardOrigin": "打开来源卡片",
   "deskApplied": "已应用",
+  "deskReading": "{reader}正在读",
+  "@deskReading": {
+    "placeholders": {
+      "reader": {
+        "type": "String"
+      }
+    }
+  },
   "deskUndoneKept": "已撤销，保留 {count} 项后续修改",
   "@deskUndoneKept": {
     "placeholders": {

@@ -265,6 +265,14 @@ func (s *Server) runDeskTool(w http.ResponseWriter, r *http.Request, ctx context
 			}
 			return map[string]any{"anchor": src.Anchor, "requested": true}, nil
 		}
+		if s.Bus != nil {
+			origin := library.DeskDraftBuiltIn
+			if g.View != "" {
+				origin = library.DeskDraftExternal
+			}
+			// The open canvas lights the card while the assistant reads it.
+			s.Bus.Publish("desk_reading", map[string]any{"kind": g.Kind, "id": g.ID, "task": g.Task, "card": q.Card, "origin": origin})
+		}
 		src.ImagePath = ""
 		return src, nil
 	case "propose":

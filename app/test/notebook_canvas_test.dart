@@ -490,7 +490,9 @@ void main() {
     await t.pumpWidget(const SizedBox());
     final reopened = await open();
     expect(reopened.document!.strokes.length, n);
-    expect(reopened.document!.camera, isNot(camera));
+    // The view comes back from this device, not from the shared document.
+    expect(reopened.document!.camera, camera);
+    expect(api.doc['camera'], isNull);
     await t.pumpWidget(const SizedBox());
   });
 }

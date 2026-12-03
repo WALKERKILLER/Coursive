@@ -11566,6 +11566,12 @@ abstract class AppLocalizations {
   /// **'已应用'**
   String get deskApplied;
 
+  /// No description provided for @deskReading.
+  ///
+  /// In zh, this message translates to:
+  /// **'{reader}正在读'**
+  String deskReading(String reader);
+
   /// No description provided for @deskUndoneKept.
   ///
   /// In zh, this message translates to:

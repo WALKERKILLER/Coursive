@@ -191,6 +191,33 @@ func TestStudyCanvasAuthenticatedRoutes(t *testing.T) {
 			t.Fatal("card relationship was lost", mapResult.Code, mapResult.Body.String())
 		}
 	})
+	t.Run("the open canvas hears which card a desk assistant reads", func(t *testing.T) {
+		session := call("POST", "/api/desk/lecture/l/sessions", "{}", "fixture")
+		var grant struct{ Key, Task string }
+		if session.Code != 200 || json.Unmarshal(session.Body.Bytes(), &grant) != nil {
+			t.Fatal(session.Code, session.Body.String())
+		}
+		inbound, unsubscribe := s.Bus.Subscribe()
+		defer unsubscribe()
+		card := imported.Objects[0].ID
+		body, _ := json.Marshal(map[string]any{"card": card, "revision": 1})
+		if w := call("POST", "/desk/tool/source_slice", string(body), grant.Key); w.Code != 200 {
+			t.Fatal(w.Code, w.Body.String())
+		}
+		for {
+			var event struct {
+				Type string
+				Data map[string]any
+			}
+			if json.Unmarshal(<-inbound, &event) != nil || event.Type != "desk_reading" {
+				continue
+			}
+			if event.Data["card"] != card || event.Data["id"] != "l" || event.Data["origin"] != "built_in" || event.Data["task"] != grant.Task {
+				t.Fatal(event)
+			}
+			break
+		}
+	})
 	q, _ := json.Marshal(library.StudyContextRequest{Revision: 1, Objects: []string{imported.Objects[0].ID}, Selection: library.StudySelection{ObjectID: imported.Objects[0].ID, Start: 8, End: 13}})
 	if w = call("POST", p+"/context", string(q), "wrong"); w.Code != 401 {
 		t.Fatal("context auth", w.Code)
