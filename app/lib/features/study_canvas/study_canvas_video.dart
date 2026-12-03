@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/api.dart';
@@ -45,7 +46,8 @@ class StudyCanvasVideoState extends State<StudyCanvasVideo> {
   LecturePlayer? _session;
   LecturePlayer? get controller => _session;
   void _positionChanged() => widget.onPosition(_session!.positionMs);
-  bool _failed = false, _fullscreen = false;
+  bool _failed = false;
+  Route<void>? _fullscreen;
   Future<bool>? _ready;
   bool get isPlaying => _session?.playing == true;
   int get durationMs => _session?.duration.inMilliseconds ?? 0;
@@ -137,6 +139,14 @@ class StudyCanvasVideoState extends State<StudyCanvasVideo> {
 
   @override
   void dispose() {
+    final route = _fullscreen;
+    if (route != null) {
+      // Synced card removal also closes the fullscreen route it owns.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (route.isActive) route.navigator?.removeRoute(route);
+      });
+      unawaited(RecordingWindowMode.set(this, false));
+    }
     _session?.position.removeListener(_positionChanged);
     if (_session case final ctl?) {
       widget.onRate(ctl.rate);
@@ -145,39 +155,59 @@ class StudyCanvasVideoState extends State<StudyCanvasVideo> {
     super.dispose();
   }
 
-  Future<void> _openFullscreen() async {
-    if (_fullscreen || _session == null) return;
-    setState(() => _fullscreen = true);
-    try {
-      await Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          fullscreenDialog: true,
-          builder: (route) => Scaffold(
-            backgroundColor: Colors.black,
-            body: PlayerView(
-              ctl: _session!,
-              fullscreen: true,
-              onBack: () => Navigator.pop(route),
-              onFullscreen: () => Navigator.pop(route),
+  Future<void> showFullscreen({int? ticket}) async {
+    if (!await _ensureOpen() || !mounted || _fullscreen != null ||
+        (ticket != null && !PlaybackFocus.instance.current(ticket))) {
+      return;
+    }
+    final session = _session!;
+    final navigator = Navigator.of(context);
+    final poster = widget.posterUrl;
+    final route = MaterialPageRoute<void>(
+      fullscreenDialog: true,
+      builder: (routeContext) {
+        void close() => Navigator.pop(routeContext);
+        return CallbackShortcuts(
+          bindings: {
+            const SingleActivator(LogicalKeyboardKey.escape): close,
+            const SingleActivator(LogicalKeyboardKey.keyF): close,
+          },
+          child: Focus(
+            autofocus: true,
+            child: Scaffold(
+              backgroundColor: Colors.black,
+              body: PlayerView(
+                ctl: session,
+                posterUrl: poster,
+                fullscreen: true,
+                onBack: close,
+                onFullscreen: close,
+              ),
             ),
           ),
-        ),
-      );
+        );
+      },
+    );
+    setState(() => _fullscreen = route);
+    unawaited(RecordingWindowMode.set(this, true));
+    try {
+      await navigator.push(route);
     } finally {
-      if (mounted) setState(() => _fullscreen = false);
+      if (mounted) setState(() => _fullscreen = null);
+      await RecordingWindowMode.set(this, false);
     }
   }
 
   @override
   Widget build(BuildContext context) => !_failed
-      ? _session == null || _fullscreen
+      ? _session == null || _fullscreen != null
             ? const SizedBox.shrink()
             : PlayerView(
                 ctl: _session!,
                 posterUrl: widget.posterUrl,
                 fullscreen: false,
                 onBack: null,
-                onFullscreen: _openFullscreen,
+                onFullscreen: showFullscreen,
               )
       : Center(child: Text(l10n.studyLocalVideoError));
 }

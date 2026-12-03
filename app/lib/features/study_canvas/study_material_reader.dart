@@ -1,5 +1,7 @@
 part of 'study_canvas.dart';
 
+enum _RecordingPresentation { card, reader, fullscreen }
+
 class _StudyReaderPosition {
   final pdfBodies = <String, GlobalKey<_CanvasPdfState>>{};
   final cardHeaderActions = <String, GlobalKey>{};
@@ -122,21 +124,23 @@ extension _StudyMaterialReader on StudyCanvasState {
   Future<void> _openVideoCard(
     StudyDocument d,
     StudyCard c, {
-    required bool expand,
+    _RecordingPresentation presentation = _RecordingPresentation.card,
     int? at,
   }) async {
     final focus = PlaybackFocus.instance;
     final ticket = _reader.playbackTicket = focus.request();
     _update(() {
       _reader.localVideo = c.id;
-      if (expand) _reader.current = c.id;
+      if (presentation == _RecordingPresentation.reader) _reader.current = c.id;
     });
     await WidgetsBinding.instance.endOfFrame;
     if (mounted && focus.current(ticket) && _reader.localVideo == c.id) {
-      await _reader.localVideoKeys[c.id]?.currentState?.play(
-        ticket: ticket,
-        at: at,
-      );
+      final recording = _reader.localVideoKeys[c.id]?.currentState;
+      if (presentation == _RecordingPresentation.fullscreen) {
+        await recording?.showFullscreen(ticket: ticket);
+      } else {
+        await recording?.play(ticket: ticket, at: at);
+      }
     }
   }
 
@@ -199,9 +203,9 @@ extension _StudyMaterialReader on StudyCanvasState {
                           if (mounted) _toast(l10n.studyVideoUnavailable);
                         }
                       },
-                onPlay: () => _openVideoCard(d, c, expand: false),
-                onExpand: () => _openVideoCard(d, c, expand: true),
-                onSeek: (ms) => _openVideoCard(d, c, expand: false, at: ms),
+                onPlay: () => _openVideoCard(d, c),
+                onExpand: () => _openVideoCard(d, c, presentation: _RecordingPresentation.fullscreen),
+                onSeek: (ms) => _openVideoCard(d, c, at: ms),
               );
             },
           ),
@@ -336,7 +340,7 @@ extension _StudyMaterialReader on StudyCanvasState {
 
   void _openMaterialReader(StudyCard card) {
     if (card.type == 'video' && !_usesHostRecording(card)) {
-      unawaited(_openVideoCard(document!, card, expand: true));
+      unawaited(_openVideoCard(document!, card, presentation: _RecordingPresentation.reader));
       return;
     }
     _update(() {

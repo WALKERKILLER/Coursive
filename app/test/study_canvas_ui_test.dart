@@ -426,6 +426,73 @@ void main() {
     });
   }
 
+  testWidgets('fullscreen from a recording poster stays paused and returns to the same card', (t) async {
+    const window = MethodChannel('window_manager');
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final transitions = <bool>[];
+    var systemFullscreen = false;
+    messenger.setMockMethodCallHandler(window, (call) async {
+      if (call.method == 'isFullScreen') return systemFullscreen;
+      if (call.method == 'setFullScreen') {
+        systemFullscreen = call.arguments['isFullScreen'] as bool;
+        transitions.add(systemFullscreen);
+      }
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(window, null));
+    final doc = StudyDocument()..cards.add(StudyCard(
+      id: 'linked', type: 'video', sourceLectureId: 'remote',
+      originalPath: 'mounted/recording.mp4', title: 'Linked', layer: 'main',
+      rect: const Rect.fromLTWH(120, 160, 500, 300),
+    ));
+    final api = FixtureApi(doc.json());
+    api.responses['/api/lectures/remote'] = {
+      'lecture': {'duration_s': 120}, 'assets': [{'kind':'video','path':'mounted/recording.mp4'}],
+      'playback': {'position_ms': 12400},
+    };
+    api.responses['/api/lectures/remote/transcript'] = [];
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await UiPrefs.load();
+    final canvas = await open(t,api,wrap: (app) => MultiProvider(providers:[
+      ChangeNotifierProvider.value(value:prefs),
+      ChangeNotifierProvider<ScheduleStore>(create: (_) => _EmptySchedule()),
+    ],child: app));
+    final camera = canvas.currentState!.document!.camera;
+    await t.tap(find.byTooltip(l10n.playerFullscreen));
+    await t.pumpAndSettle();
+    final full = t.widget<PlayerView>(find.byType(PlayerView));
+    expect(full.fullscreen, isTrue);
+    expect(full.ctl.positionMs, 12400);
+    expect(full.ctl.playing, isFalse);
+    expect(full.ctl.video, isNull, reason: 'opening the poster must not allocate a decoder');
+    expect(find.byTooltip(l10n.playerExitFullscreen), findsOneWidget);
+    await t.sendKeyEvent(LogicalKeyboardKey.escape);
+    await t.pumpAndSettle();
+    final embedded = t.widget<PlayerView>(find.byType(PlayerView));
+    expect(embedded.fullscreen, isFalse);
+    expect(identical(embedded.ctl, full.ctl), isTrue);
+    expect(embedded.ctl.positionMs, 12400);
+    expect(canvas.currentState!.document!.camera,camera);
+    expect(find.widgetWithText(AppBar, 'Linked'), findsNothing);
+    expect(transitions, [true, false]);
+
+    // The same live controller can re-enter from its inline controls. If
+    // macOS was already fullscreen, removing the card must leave it there.
+    systemFullscreen = true;
+    await t.tap(find.byTooltip(l10n.playerFullscreen));
+    await t.pumpAndSettle();
+    expect(t.widget<PlayerView>(find.byType(PlayerView)).ctl, same(full.ctl));
+    canvas.currentState!.document!
+      ..cards.clear()
+      ..changed();
+    await t.pumpAndSettle();
+    expect(find.byType(PlayerView), findsNothing);
+    expect(transitions, [true, false]);
+    expect(systemFullscreen, isTrue);
+    await t.pumpWidget(const SizedBox());
+    await t.pumpAndSettle();
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
   for (final localCopy in [false, true]) {
     testWidgets('a ${localCopy ? 'canvas-local' : 'different'} file keeps its own controls and idle speed', (t) async {
       final doc = StudyDocument()..cards.clear()..cards.add(

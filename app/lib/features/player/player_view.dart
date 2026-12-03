@@ -1,10 +1,12 @@
 import 'dart:ui' show PointerDeviceKind;
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 import 'package:provider/provider.dart';
+import 'package:window_manager/window_manager.dart';
 
 import '../../core/format.dart';
 import '../../theme/prefs.dart';
@@ -20,6 +22,51 @@ const kSpeeds = [0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0];
 String speedLabel(double speed) {
   final fixed = speed.toStringAsFixed(2);
   return '${fixed.endsWith('0') ? fixed.substring(0, fixed.length - 1) : fixed}×';
+}
+
+/// Restore only the system window mode that a recording actually changed.
+class RecordingWindowMode {
+  static final _owners = <Object>{};
+  static Future<void>? _pending;
+  static bool _restore = false;
+
+  static Future<void> set(Object owner, bool enabled) {
+    final changed = enabled ? _owners.add(owner) : _owners.remove(owner);
+    if (!changed || kIsWeb) return _pending ?? Future.value();
+    final next = (_pending ?? Future<void>.value()).then((_) async {
+      final enter = _owners.isNotEmpty;
+      if (enter == _restore) return;
+      try {
+        switch (defaultTargetPlatform) {
+          case TargetPlatform.macOS:
+          case TargetPlatform.windows:
+          case TargetPlatform.linux:
+            if (enter && await windowManager.isFullScreen()) return;
+            await windowManager.setFullScreen(enter);
+          case TargetPlatform.android:
+          case TargetPlatform.iOS:
+          case TargetPlatform.fuchsia:
+            await SystemChrome.setEnabledSystemUIMode(
+              enter ? SystemUiMode.immersiveSticky : SystemUiMode.edgeToEdge,
+            );
+            // An orientation request can fail after the system bars changed.
+            _restore = enter;
+            await SystemChrome.setPreferredOrientations(
+              enter ? [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight] : [],
+            );
+        }
+        _restore = enter;
+      } on MissingPluginException {
+        // A Flutter surface without native window control can still fill its route.
+      } on PlatformException {
+        // A window manager may refuse a transition during another OS interaction.
+      }
+    });
+    _pending = next;
+    return next.whenComplete(() {
+      if (identical(next, _pending)) _pending = null;
+    });
+  }
 }
 
 /// Video surface with custom MD3 controls, gestures and overlays.

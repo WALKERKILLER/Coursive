@@ -10,7 +10,7 @@ Give material from the course library and files placed from disk one recording s
 
 ## Contract
 
-A recording uses the same controls on its poster and during playback. Course subtitles and bookmarks belong to the linked lecture. A poster holds no native decoder. Starting a second recording releases the previous decoder, including when moving between the board and a reader.
+A recording uses the same controls on its poster and during playback. Course subtitles and bookmarks belong to the linked lecture. A poster holds no native decoder. Its fullscreen action opens the same fullscreen player at the displayed position, paused. Opening the dedicated card reader remains a separate action. Leaving fullscreen restores a changed window mode and keeps a window that was already fullscreen. Starting a second recording releases the previous decoder, including when moving between the board and a reader.
 
 The stored document, HTTP document and offline bundle document all use integer format version 10. Opening or saving requires that version. An unsupported bundle leaves the destination library intact. A document GET for an unsupported stored version returns HTTP 422. Opening a lecture recording or timestamp can still show the original recording at the requested position and retry the canvas read. Ordinary canvas opens report the document error.
 

@@ -1,12 +1,9 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:file_selector/file_selector.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
-import 'package:window_manager/window_manager.dart';
 
 import '../../core/app_state.dart';
 import '../../core/format.dart';
@@ -94,9 +91,6 @@ class _CanvasPageState extends State<CanvasPage> {
       _resumeShown = false;
   GlobalKey<StudyCanvasState> get _canvas => _pages.editor;
   String get _id => _pages.active?['id'] as String? ?? widget.id;
-  bool get _desktop =>
-      !kIsWeb && (Platform.isLinux || Platform.isWindows || Platform.isMacOS);
-
   @override
   void initState() {
     super.initState();
@@ -202,27 +196,13 @@ class _CanvasPageState extends State<CanvasPage> {
     _sub?.cancel();
     _releaseRecording();
     _focus.dispose();
-    if (_fullscreen) unawaited(_setFullscreen(false));
+    unawaited(RecordingWindowMode.set(this, false));
     super.dispose();
   }
 
   Future<void> _setFullscreen(bool v) async {
-    if (_desktop) {
-      await windowManager.setFullScreen(v);
-    } else {
-      await SystemChrome.setEnabledSystemUIMode(
-        v ? SystemUiMode.immersiveSticky : SystemUiMode.edgeToEdge,
-      );
-      await SystemChrome.setPreferredOrientations(
-        v
-            ? [
-                DeviceOrientation.landscapeLeft,
-                DeviceOrientation.landscapeRight,
-              ]
-            : [],
-      );
-    }
     if (mounted) setState(() => _fullscreen = v);
+    await RecordingWindowMode.set(this, v);
   }
 
   bool _typing() {
