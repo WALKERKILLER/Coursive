@@ -123,7 +123,7 @@ void main() {
     expect(body['name'], '每周一出一组复习题');
     expect(body['schedule'], {'type': 'weekly', 'days': [1, 5], 'time': '08:00'});
     expect(body['catch_up'], true);
-    expect(body['writes'], ['quiz']); // the template allows only what it produces
+    expect(body['writes'], isEmpty);
     expect(find.text('新建定时任务'), findsNothing); // dialog closed
 
     await tester.tap(find.text('新建任务'));
@@ -132,13 +132,11 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('工作日'));
     await tester.pump();
-    await tester.ensureVisible(find.text('标记与修改日程'));
-    await tester.tap(find.text('标记与修改日程'));
-    await tester.pump();
+    expect(find.text('标记与修改日程'), findsNothing);
     await tester.tap(find.text('保存'));
     await tester.pumpAndSettle();
     body = calls.where((c) => c.$1 == 'POST').last.$3 as Map;
     expect(body['schedule'], {'type': 'weekly', 'days': [1, 2, 3, 4, 5], 'time': '21:30'});
-    expect(body['writes'], ['notes', 'schedule']);
+    expect(body['writes'], isEmpty);
   });
 }

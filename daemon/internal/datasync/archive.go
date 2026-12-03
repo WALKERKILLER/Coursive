@@ -3,6 +3,7 @@ package datasync
 import (
 	"archive/zip"
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -349,7 +350,7 @@ func (s *Service) Restore(ctx context.Context, id, mode string) (RestoreResult, 
 			s.RefreshFiles(ctx, RefreshScope{Library: res.Library, Assistant: res.Data})
 		}
 	}()
-	conflicts := filepath.Join(s.Roots.Library, ConflictDir, time.Now().Format("2006-01-02_150405")+"-restore")
+	conflicts := filepath.Join(s.Roots.Library, ConflictDir, recoveryStamp()+"-restore")
 	for _, f := range zr.File {
 		if err := ctx.Err(); err != nil {
 			return res, err
@@ -418,13 +419,21 @@ func readZip(f *zip.File, limit int64) ([]byte, error) {
 }
 
 // copyAside keeps a copy of a file that is about to be replaced.
+// Repeated runs within one clock tick must retain separate recovery copies.
+func recoveryStamp() string {
+	return time.Now().Format("2006-01-02_150405") + "-" + rand.Text()
+}
+
 func copyAside(src, dst string) error {
 	in, err := os.Open(src)
 	if err != nil {
-		return nil
+		return err
 	}
 	defer in.Close()
-	fi, _ := in.Stat()
+	fi, err := in.Stat()
+	if err != nil {
+		return err
+	}
 	return writeFile(dst, fi.ModTime(), func(f *os.File) error {
 		_, err := io.Copy(f, in)
 		return err

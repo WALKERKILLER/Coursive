@@ -76,6 +76,7 @@ func main() {
 		switch m.Method {
 		case "initialize":
 			if mode == "hang" {
+				os.WriteFile("initializing", []byte("1"), 0o600)
 				continue
 			}
 			proto := "1"
@@ -109,6 +110,9 @@ func main() {
 			ask("vault.delete", map[string]any{"key": "session"})
 			reply(m.ID, map[string]any{})
 		case "courses.list":
+			if mode == "crash-after-init" {
+				os.Exit(3)
+			}
 			if p["cursor"] == "" {
 				reply(m.ID, map[string]any{"courses": []map[string]any{{"id": "c-1", "title": "线性代数"}}, "cursor": "p2"})
 			} else {

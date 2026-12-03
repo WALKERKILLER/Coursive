@@ -48,7 +48,7 @@ test("validation", () => {
 	const ok = { name: "每晚复盘", prompt: "复盘今天的课", schedule: daily };
 	assert.equal(validateTask(ok).budget_usd, 0.2);
 	assert.deepEqual(validateTask(ok).writes, []); // read-only unless the user allows writes
-	assert.deepEqual(validateTask({ ...ok, writes: ["quiz", "notes", "quiz"] }).writes, ["notes", "quiz"]);
+	assert.throws(() => validateTask({ ...ok, writes: ["quiz"] }), e => e.status === 400);
 	assert.deepEqual(validateTask({ ...ok, schedule: { type: "weekly", days: [5, 1, 1, 9], time: "08:00" } }).schedule.days, [1, 5]);
 	for (const [bad, msg] of [
 		[{ ...ok, name: "" }, /名称/],
@@ -449,4 +449,23 @@ test("synced lines keep the most recent runs even when older ones are appended",
 	const restarted = schedulerFixture(dir);
 	await restarted.load();
 	assert.deepEqual(restarted.runsOf("alpha"), recent.toReversed());
+});
+
+
+test("old task grants survive restart and can only be reduced", async t => {
+	const dir = await mkdtemp(join(tmpdir(), "task-grants-"));
+	t.after(() => rm(dir, {recursive: true, force: true}));
+	const legacy = {...validateTask({name: "fixture", prompt: "read", schedule: daily}), writes: ["quiz", "notes"]};
+	await writeFile(join(dir, "tasks.json"), JSON.stringify({tasks: [legacy]}));
+	const tasks = schedulerFixture(dir, async () => ({status: "ok"}));
+	await tasks.load();
+	await assert.rejects(tasks.create({...legacy, id: legacy.id}), {status: 400});
+	assert.deepEqual((await tasks.update(legacy.id, {name: "edited"})).writes, ["notes", "quiz"]);
+	await assert.rejects(tasks.update(legacy.id, {writes: ["notes", "schedule"]}), {status: 400});
+	assert.deepEqual((await tasks.update(legacy.id, {writes: ["notes", "notes"]})).writes, ["notes"]);
+	await tasks.update(legacy.id, {writes: []});
+	const reopened = schedulerFixture(dir, async () => ({status: "ok"}));
+	await reopened.load();
+	assert.deepEqual(reopened.get(legacy.id).writes, []);
+	await assert.rejects(reopened.update(legacy.id, {writes: ["notes"]}), {status: 400});
 });

@@ -6,6 +6,28 @@ const TOKEN = process.env.COURSIVE_TOKEN ?? "";
 const HOST = { "X-Coursive-Host-Key": process.env.COURSIVE_HOST_KEY ?? "" };
 delete process.env.COURSIVE_HOST_KEY;
 
+// Only the error envelope is common. Successful binary responses stay streamed.
+async function requireSuccess(response, fallback = `HTTP ${response.status}`) {
+	if (response.ok) return;
+	let message = fallback;
+	try {
+		const chunks = [];
+		let size = 0;
+		for await (const chunk of response.body) {
+			size += chunk.length;
+			if (size > 64 * 1024) break;
+			chunks.push(chunk);
+		}
+		if (size <= 64 * 1024) {
+			const error = JSON.parse(Buffer.concat(chunks).toString())?.error;
+			if (typeof error === "string" && error.length) message = error;
+		}
+	} catch {
+		// Proxies can return an empty, interrupted or non-JSON body.
+	}
+	throw Object.assign(new Error(message), { status: response.status });
+}
+
 async function request(method, path, body, headers) {
 	const res = await fetch(BASE + path, {
 		method,
@@ -21,7 +43,8 @@ async function request(method, path, body, headers) {
 		data = text;
 	}
 	if (!res.ok) {
-		throw Object.assign(new Error(data?.error ?? `daemon ${method} ${path}: HTTP ${res.status}`), {
+		const error = typeof data?.error === "string" && data.error ? data.error : `daemon ${method} ${path}: HTTP ${res.status}`;
+		throw Object.assign(new Error(error), {
 			status: res.status,
 			retryable: data?.retryable === true,
 		});
@@ -70,13 +93,7 @@ export function commitTaskIndex(revision, content) {
 /** Fetch binary content (an image) from daemon. */
 export async function fetchBytes(path, { maxBytes = Infinity, signal } = {}) {
 	const res = await fetch(BASE + path, { headers: { Authorization: `Bearer ${TOKEN}` }, signal: AbortSignal.any([signal ?? new AbortController().signal, AbortSignal.timeout(60_000)]) });
-	if (!res.ok) {
-		let msg = `HTTP ${res.status}`;
-		try {
-			msg = (await res.json()).error ?? msg;
-		} catch {}
-		throw new Error(msg);
-	}
+	await requireSuccess(res);
 	const chunks = [];
 	let size = 0;
 	for await (const chunk of res.body) {
@@ -97,9 +114,8 @@ export async function importLocalVideo(course, name, bytes) {
 	const response = await fetch(`${BASE}/api/courses/${encodeURIComponent(course)}/local-videos?name=${encodeURIComponent(name)}`, {
 		method: 'POST', headers: {Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/octet-stream'}, body: bytes, signal: AbortSignal.timeout(600_000),
 	});
-	const result = await response.json();
-	if (!response.ok) throw new Error(result.error ?? `HTTP ${response.status}`);
-	return result;
+	await requireSuccess(response);
+	return response.json();
 }
 export const readStudyConversation = (lecture,id) => get(`${studyCanvasPath(lecture)}/conversations/${encodeURIComponent(id)}`);
 export const saveStudyConversation = (lecture,id,data) => api('PUT',`${studyCanvasPath(lecture)}/conversations/${encodeURIComponent(id)}`,data);
@@ -118,9 +134,8 @@ export async function importStudyAsset(id, name, bytes) {
 	const response = await fetch(`${BASE}${studyCanvasPath(id)}/assets?name=${encodeURIComponent(name)}`, {
 		method: 'POST', headers: { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/octet-stream' }, body: bytes, signal: AbortSignal.timeout(180_000),
 	});
-	const value = await response.json();
-	if (!response.ok) throw new Error(value.error ?? `HTTP ${response.status}`);
-	return value;
+	await requireSuccess(response);
+	return response.json();
 }
 export const transcriptReviewPath = (id) => `/api/lectures/${encodeURIComponent(id)}/transcript-review`;
 export const readTranscriptReview = (id) => get(transcriptReviewPath(id));

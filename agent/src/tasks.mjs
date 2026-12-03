@@ -20,7 +20,7 @@ export const LATE_MS = 5 * 60_000;
 export const RUNS_KEPT = 50;
 
 /**
- * What a run may change. The user picks these per task; in a run, write
+ * Grants stored by older versions. During a scheduled run, write
  * tools outside them are refused (WRITE_TOOLS in tools.mjs), so material the
  * run reads cannot talk it into other changes.
  */
@@ -75,7 +75,8 @@ export function validateTask(input, old = {}) {
 	const budget = t.budget_usd === undefined ? 0.2 : Number(t.budget_usd);
 	if (!(budget >= 0.01 && budget <= 5)) throw bad("单次费用上限应在 $0.01–$5 之间");
 	const writes = t.writes ?? [];
-	if (!Array.isArray(writes) || writes.some((w) => !Object.hasOwn(TASK_WRITES, w))) throw bad(`writes 只能包含 ${Object.keys(TASK_WRITES).join("、")}`);
+	if (!Array.isArray(writes) || writes.some(w => typeof w !== "string" || !Object.hasOwn(TASK_WRITES, w))) throw bad(`writes 只能包含 ${Object.keys(TASK_WRITES).join("、")}`);
+	if (writes.some(w => !old.writes?.includes(w))) throw bad("新定时任务只读，已有任务只能保留或移除原有写入权限");
 	return {
 		id: old.id ?? `${new Date().toLocaleDateString("sv-SE").replaceAll("-", "")}-${randomBytes(4).toString("hex")}`,
 		name,

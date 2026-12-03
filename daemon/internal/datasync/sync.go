@@ -26,9 +26,10 @@ import (
 // both sides is a conflict, settled by the newer edit.
 
 const (
-	syncFormat   = "coursive-sync"
-	tombstoneTTL = 90 * 24 * time.Hour
-	workers      = 4
+	syncFormat    = "coursive-sync"
+	tombstoneTTL  = 90 * 24 * time.Hour
+	workers       = 4
+	maxMergeBytes = 64 << 20
 )
 
 type remoteManifest struct {
@@ -291,7 +292,7 @@ func (s *Service) syncOnce(ctx context.Context, checkRoots func() error) (Result
 	}
 	sort.Slice(ops, func(i, j int) bool { return ops[i].path < ops[j].path })
 
-	stamp := time.Now().Format("2006-01-02_150405")
+	stamp := recoveryStamp()
 	conflictRoot := filepath.Join(s.Roots.Library, ConflictDir, stamp)
 	trashRoot := filepath.Join(s.Roots.Library, TrashDir, stamp)
 
@@ -451,16 +452,12 @@ func (s *Service) syncState(ctx context.Context, c *Client, remote *remoteManife
 	}
 	merged := false
 	if remote.State != nil && remote.State.Hash != last {
-		rc, _, err := c.Get(ctx, stateName)
-		if err == nil {
-			b, rerr := io.ReadAll(io.LimitReader(rc, 64<<20))
-			rc.Close()
-			if rerr == nil {
-				if merged, err = s.MergeState(ctx, b); err != nil {
-					return last, false, false, err
-				}
-			}
-		} else if !errors.Is(err, ErrNotFound) {
+		b, err := readMergeInput(ctx, c, stateName, *remote.State)
+		if err != nil {
+			return last, false, false, err
+		}
+		merged, err = s.MergeState(ctx, b)
+		if err != nil {
 			return last, false, false, err
 		}
 	}
@@ -515,7 +512,7 @@ func (s *Service) apply(ctx context.Context, c *Client, o op, lf File, conflictR
 	}
 	// Changed on both sides.
 	if strings.HasPrefix(o.path, "data/") && strings.HasSuffix(o.path, ".jsonl") {
-		return s.mergeLines(ctx, c, o.path, abs)
+		return s.mergeLines(ctx, c, o.path, abs, o.remote)
 	}
 	// Generated files (lecture.json and the like) only take the newer copy.
 	keep := !derived(o.path)
@@ -529,8 +526,10 @@ func (s *Service) apply(ctx context.Context, c *Client, o op, lf File, conflictR
 		n, err := s.download(ctx, c, o.path, abs, o.remote)
 		return outcome{kind: opDownload, entry: o.remote, bytes: n, conflict: true, aside: keep, localChanged: err == nil, err: err}
 	}
-	keep = keep && o.remote.Size < 64<<20
 	if keep {
+		if o.remote.Size >= maxMergeBytes {
+			return outcome{err: errors.New("云端冲突副本达到 64 MiB，请先分别保留两个版本再同步")}
+		}
 		// Keep the remote version before replacing it.
 		if _, err := s.download(ctx, c, o.path, aside, o.remote); err != nil {
 			return outcome{err: err}
@@ -589,15 +588,31 @@ func (s *Service) download(ctx context.Context, c *Client, p, abs string, want E
 	return n, err
 }
 
+// readMergeInput verifies the manifest before remote content influences local state.
+func readMergeInput(ctx context.Context, c *Client, path string, entry Entry) ([]byte, error) {
+	if entry.Size < 0 || entry.Size > maxMergeBytes {
+		return nil, errors.New("云端文件大小超出自动合并范围")
+	}
+	rc, _, err := c.Get(ctx, path)
+	if err != nil {
+		return nil, err
+	}
+	defer rc.Close()
+	body, err := io.ReadAll(io.LimitReader(rc, entry.Size+1))
+	if err != nil {
+		return nil, err
+	}
+	sum := sha256.Sum256(body)
+	if int64(len(body)) != entry.Size || hex.EncodeToString(sum[:]) != entry.Hash {
+		return nil, errors.New("下载的内容与云端清单不符")
+	}
+	return body, nil
+}
+
 // mergeLines settles an append-only log changed on both devices by keeping
 // the lines of both.
-func (s *Service) mergeLines(ctx context.Context, c *Client, p, abs string) outcome {
-	rc, _, err := c.Get(ctx, remotePath(p))
-	if err != nil {
-		return outcome{err: err}
-	}
-	theirs, err := io.ReadAll(io.LimitReader(rc, 64<<20))
-	rc.Close()
+func (s *Service) mergeLines(ctx context.Context, c *Client, p, abs string, remote Entry) outcome {
+	theirs, err := readMergeInput(ctx, c, remotePath(p), remote)
 	if err != nil {
 		return outcome{err: err}
 	}
@@ -618,6 +633,9 @@ func (s *Service) mergeLines(ctx context.Context, c *Client, p, abs string) outc
 			seen[ln] = true
 			out.WriteString(ln)
 			out.WriteByte('\n')
+		}
+		if err := sc.Err(); err != nil {
+			return outcome{err: err}
 		}
 	}
 	localChanged := !bytes.Equal(mine, out.Bytes())

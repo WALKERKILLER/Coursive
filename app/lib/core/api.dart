@@ -405,28 +405,21 @@ class Api {
             await ctrl.close();
             return;
           }
-          final buf = StringBuffer();
-          await for (final chunk in res.stream.transform(utf8.decoder)) {
-            buf.write(chunk);
-            var s = buf.toString();
-            int idx;
-            while ((idx = s.indexOf('\n\n')) >= 0) {
-              final block = s.substring(0, idx);
-              s = s.substring(idx + 2);
-              final data = block
-                  .split('\n')
-                  .where((l) => l.startsWith('data: '))
-                  .map((l) => l.substring(6))
-                  .join('\n');
-              if (data.isNotEmpty) {
-                try {
-                  ctrl.add(jsonDecode(data) as Map<String, dynamic>);
-                } catch (_) {}
+          final fields = <String>[];
+          final lines = res.stream.transform(utf8.decoder).transform(const LineSplitter());
+          await for (final line in lines) {
+            if (line.startsWith('data:')) {
+              fields.add(line.substring(line.startsWith('data: ') ? 6 : 5));
+            } else if (line.isEmpty && fields.isNotEmpty) {
+              final data = fields.join('\n');
+              fields.clear();
+              try {
+                final event = jsonDecode(data);
+                if (event is Map<String, dynamic>) ctrl.add(event);
+              } on FormatException {
+                // A broken frame must not hide later events on this stream.
               }
             }
-            buf
-              ..clear()
-              ..write(s);
           }
           await ctrl.close();
         } catch (e) {

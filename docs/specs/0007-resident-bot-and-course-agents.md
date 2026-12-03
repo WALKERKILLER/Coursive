@@ -21,7 +21,7 @@ Every conversation has a kind, kept in `<agent data>/sessions-meta.json` (0600, 
 - `bot`: the bot's single thread (Pi compaction on). `bot.json` holds its session id; `POST /bot/reset` starts a new thread and keeps memory.
 - `course`: bound to `course_id`. Opened from the course page (课程助手), the player (the lecture's course) or the panel's 会话 list. Its prompt names the course and defaults to its material. The bot's profile, preferences and current course memory are read-only context. App actions follow the [operation rules](0016-agent-acts.md).
 - `chat`: a conversation without metadata (made before this spec); behaves like a course agent without a course.
-- `task`: scheduled runs ([spec 0003](0003-scheduled-agent-tasks.md)); no bot tools.
+- `task`: [scheduled runs](0003-scheduled-agent-tasks.md); no bot tools. New definitions run read-only. Grants saved by earlier versions stay with their definition and can only be reduced.
 `GET /sessions` adds `kind`, `course_id` and `course` (title). `POST /chat` takes `{agent: "bot"}` for the bot thread or `{course_id}` to start a course agent; `session_id` continues any conversation.
 
 The assistant host uses authenticated local daemon routes `PUT /api/agent/session-metadata/{session}` with `{kind, course_id?}` and `DELETE /api/agent/session-metadata/{session}?log=<basename>`. The latter verifies the existing Pi log's session ID before deleting it and allows cleanup when the log is already missing. The daemon serializes both requests with sync and restore. A busy gate or mismatched log returns 409 before changing the index or log. The host rereads the file after a successful response. The app continues to use the existing assistant routes.
