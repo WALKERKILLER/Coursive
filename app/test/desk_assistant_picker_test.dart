@@ -61,6 +61,60 @@ class LostDeskReceiptApi extends RestartedDeskApi {
 }
 
 void main() {
+  testWidgets('a card lights up while a desk assistant reads it', (t) async {
+    SharedPreferences.setMockInitialValues({});
+    const id = '0123456789abcdef0123456789abcdef';
+    final doc = StudyDocument()..zoom = 1;
+    doc.cards.add(
+      StudyCard(
+        id: 'card',
+        type: 'text',
+        layer: 'main',
+        title: '页表',
+        text: '页表',
+        rect: const Rect.fromLTWH(200, 200, 320, 200),
+      ),
+    );
+    final api = FixtureApi(doc.json());
+    api.responses['/api/notebooks/$id/canvas'] = api.doc;
+    api.responses['/api/desk/notebook/$id/drafts'] = [];
+    final prefs = await UiPrefs.load();
+    t.view.physicalSize = const Size(1000, 800);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(
+      MaterialApp(
+        theme: buildTheme(buildScheme(prefs, Brightness.light), prefs),
+        home: Scaffold(
+          body: StudyCanvasSurface(
+            prefs: prefs,
+            child: StudyCanvas.notebook(
+              api: api,
+              id: id,
+              name: '验收',
+              onBack: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    void read(String kindId, String card) => api.syncEvents.add({
+      'type': 'desk_reading',
+      'data': {'kind': 'notebook', 'id': kindId, 'card': card, 'origin': 'external'},
+    });
+    read('f' * 32, 'card');
+    read(id, 'missing');
+    await t.pump();
+    expect(find.text('外部助手正在读'), findsNothing);
+    read(id, 'card');
+    await t.pump();
+    expect(find.text('外部助手正在读'), findsOneWidget);
+    await t.pump(const Duration(seconds: 7));
+    expect(find.text('外部助手正在读'), findsNothing);
+    await t.pumpWidget(const SizedBox());
+    await api.syncEvents.close();
+  });
   testWidgets('the organizing dialog lists decided drafts with their outcome', (
     t,
   ) async {

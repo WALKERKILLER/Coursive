@@ -6640,6 +6640,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deskApplied => '已应用';
 
   @override
+  String deskReading(String reader) {
+    return '$reader正在读';
+  }
+
+  @override
   String deskUndoneKept(int count) {
     return '已撤销，保留 $count 项后续修改';
   }

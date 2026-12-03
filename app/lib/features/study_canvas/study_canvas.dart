@@ -100,6 +100,7 @@ part 'study_selection_tools.dart';
 part 'study_card_actions.dart';
 part 'study_card_fork.dart';
 part 'study_card_memory.dart';
+part 'study_viewport.dart';
 part 'study_transforms.dart';
 part 'study_evidence.dart';
 part 'study_outline_review.dart';
@@ -210,6 +211,9 @@ class StudyCanvasState extends State<StudyCanvas>
     with WidgetsBindingObserver, TickerProviderStateMixin {
   Future<void> openLesson() => _openLesson();
   List<Map> _deskDrafts = [];
+  // Cards a desk assistant is reading, with who reads them.
+  final _deskReading = <String, String>{};
+  final _deskReadTimers = <String, Timer>{};
   String? _deskRun, _deskPreview;
   String? _deskRetry;
   Timer? _deskPoll;
@@ -454,6 +458,7 @@ class StudyCanvasState extends State<StudyCanvas>
   final _importProgress = <String, ValueNotifier<double?>>{};
   Timer? _saveTimer;
   Timer? _cullTimer;
+  Timer? _viewportTimer;
   Timer? _syncCheck;
   StreamSubscription? _syncSubscription;
   bool _remotePending = false, _refreshing = false;
@@ -566,6 +571,7 @@ class StudyCanvasState extends State<StudyCanvas>
       final data = e['data'] as Map?;
       if (data?['kind'] == _deskKind && data?['id'] == widget.workspaceId) {
         if (e['type'] == 'desk_changed') unawaited(_deskChanged(data!));
+        if (e['type'] == 'desk_reading') _deskRead(data!);
         if (e['type'] == 'desk_locate' && data?['anchor'] is Map && !_editingCanvas) {
           unawaited(_focusSource(StudyAnchor.fromJson(data!['anchor'] as Map)));
         }
@@ -748,6 +754,9 @@ class StudyCanvasState extends State<StudyCanvas>
       final rawDraft = !adoptingRemote && synced == null && document == null
           ? await _recoveryDraft.read()
           : null;
+      final view = synced == null && document == null && widget.initialCardId == null
+          ? await _savedViewport()
+          : null;
       if (!mounted) return;
       final data = rawDraft == null
           ? (synced ?? await widget.load()) as Map
@@ -777,6 +786,9 @@ class StudyCanvasState extends State<StudyCanvas>
       if (document case final previous?) {
         d.camera = previous.camera;
         d.zoom = previous.zoom;
+      } else if (view case (final camera, final zoom)) {
+        d.camera = camera;
+        d.zoom = zoom;
       }
       document?.dispose();
       document = d;
@@ -1223,6 +1235,10 @@ class StudyCanvasState extends State<StudyCanvas>
     _deskPoll?.cancel();
     _syncCheck?.cancel();
     _cullTimer?.cancel();
+    if (_viewportTimer?.isActive ?? false) _saveViewport();
+    for (final timer in _deskReadTimers.values) {
+      timer.cancel();
+    }
     _disposed = true;
     _saveTimer?.cancel();
     if (_hasUnsavedEdits) {
@@ -1294,6 +1310,7 @@ class StudyCanvasState extends State<StudyCanvas>
 
   void _publishCamera() {
     _camera.value++;
+    _scheduleViewportSave();
     final stage = _stageRect, view = _visibleWorld;
     if (stage == null ||
         !stage.contains(view.topLeft) ||
@@ -2990,6 +3007,7 @@ class StudyCanvasState extends State<StudyCanvas>
             if (!widget.standalone) _assetDropTarget(),
             _dropOutline(),
             if (_activeDeskDraft case final draft?) _deskOverlay(draft, d),
+            if (_deskReading.isNotEmpty) _deskReadingOverlay(d),
             _HoldCue(at: _holdCue),
             _DockGroup(
               topInset: _topBarsBottom + 8,

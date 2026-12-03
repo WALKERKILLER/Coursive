@@ -297,6 +297,71 @@ extension _StudyDesk on StudyCanvasState {
     }
   }
 
+  /// Lights a card while a desk assistant reads it. The host reports each
+  /// read; the light fades when no read follows for a few seconds.
+  void _deskRead(Map event) {
+    final card = event['card'];
+    if (card is! String) return;
+    _deskReadTimers.remove(card)?.cancel();
+    _update(() => _deskReading[card] = _deskDraftOrigin(event));
+    _deskReadTimers[card] = Timer(const Duration(seconds: 6), () {
+      _deskReadTimers.remove(card);
+      if (mounted) _update(() => _deskReading.remove(card));
+    });
+  }
+
+  Widget _deskReadingOverlay(StudyDocument doc) => Positioned.fill(
+    child: IgnorePointer(
+      child: AnimatedBuilder(
+        animation: _camera,
+        builder: (context, _) {
+          final cs = Theme.of(context).colorScheme;
+          return Stack(
+            children: [
+              for (final MapEntry(key: id, value: reader) in _deskReading.entries)
+                if (doc.cards
+                        .where((c) => c.id == id && c.onCanvas && doc.visible(c.layer))
+                        .firstOrNull
+                    case final c?)
+                  Positioned(
+                    left: doc.camera.dx + c.rect.left * doc.zoom,
+                    top: doc.camera.dy + c.rect.top * doc.zoom,
+                    width: c.rect.width * doc.zoom,
+                    height: c.rect.height * doc.zoom,
+                    child: Transform.rotate(
+                      angle: c.rotation,
+                      child: ReadingGlow(
+                        active: true,
+                        radius: Corners.md,
+                        child: Align(
+                          alignment: Alignment.topRight,
+                          child: Material(
+                            color: cs.secondaryContainer,
+                            borderRadius: BorderRadius.circular(Corners.xs),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: Space.sm,
+                                vertical: Space.xxs,
+                              ),
+                              child: Text(
+                                l10n.deskReading(reader),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.labelSmall,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+            ],
+          );
+        },
+      ),
+    ),
+  );
+
   Widget _deskOverlay(Map draft, StudyDocument doc) {
     final layout = _DeskLayout(draft, doc);
     return Positioned.fill(
