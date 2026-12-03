@@ -65,6 +65,8 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
   List<Map<String, dynamic>>? _offered;
   String _offeredFrom = '';
   bool _loadingModels = false;
+  // Model lists answer one endpoint; a reply for an earlier one is dropped.
+  int _modelRequest = 0;
   String? _modelsError;
 
   bool _saving = false;
@@ -99,7 +101,8 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
       _id.text = '${x['id']}';
       _base.text = '${x['base_url']}';
       if (_apiLabels.containsKey(x['api'])) _api = '${x['api']}';
-      _catalogId = '${x['catalog_id']}'.isEmpty ? presetFor('${x['id']}')?.catalog : '${x['catalog_id']}';
+      final catalog = x['catalog_id'] as String?;
+      _catalogId = catalog == null || catalog.isEmpty ? presetFor('${x['id']}')?.catalog : catalog;
       _keyUrl = presetFor('${x['id']}')?.keyUrl ?? '';
       _needsKey = presetFor('${x['id']}')?.needsKey ?? true;
       if (_catalogId != null) _networkLogo = 'https://models.dev/logos/$_catalogId.svg';
@@ -143,45 +146,48 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
 
   bool get _configured => _registered?['configured'] == true;
 
-  Future<void> _fetchModels() async {
+  /// The endpoint changed: a pending model list no longer applies.
+  void _endpointChanged() => setState(() {
+    _modelRequest++;
+    _loadingModels = false;
+  });
+
+  Future<void> _loadModels(Future<List<Map<String, dynamic>>> Function() fetch, String from) async {
+    final request = ++_modelRequest;
     setState(() {
       _loadingModels = true;
       _modelsError = null;
     });
+    bool current() => mounted && request == _modelRequest;
     try {
-      final list = await _a.discover(
-        provider: _isNew ? null : _id.text.trim(),
-        baseUrl: _base.text.trim(),
-        api: _api,
-        apiKey: _key.text.trim(),
-        catalogId: _catalogId,
-      );
-      setState(() {
-        _offered = list;
-        _offeredFrom = l10n.providerSource;
-      });
+      final list = await fetch();
+      if (current()) {
+        setState(() {
+          _offered = list;
+          _offeredFrom = from;
+        });
+      }
     } catch (e) {
-      setState(() => _modelsError = e is ApiError ? e.message : '$e');
+      if (current()) setState(() => _modelsError = e is ApiError ? e.message : '$e');
     } finally {
-      if (mounted) setState(() => _loadingModels = false);
+      if (current()) setState(() => _loadingModels = false);
     }
   }
 
+  Future<void> _fetchModels() => _loadModels(
+    () => _a.discover(
+      provider: _isNew ? null : _id.text.trim(),
+      baseUrl: _base.text.trim(),
+      api: _api,
+      apiKey: _key.text.trim(),
+      catalogId: _catalogId,
+    ),
+    l10n.providerSource,
+  );
+
   Future<void> _fromCatalog() async {
     if (_catalogId == null) return;
-    setState(() => _loadingModels = true);
-    try {
-      final list = await _a.catalogModels(_catalogId!);
-      setState(() {
-        _offered = list;
-        _offeredFrom = 'models.dev';
-        _modelsError = null;
-      });
-    } catch (e) {
-      setState(() => _modelsError = '$e');
-    } finally {
-      if (mounted) setState(() => _loadingModels = false);
-    }
+    await _loadModels(() => _a.catalogModels(_catalogId!), 'models.dev');
   }
 
   void _addManual() {
@@ -332,7 +338,7 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
                   TextField(
                     controller: _key,
                     obscureText: !_showKey,
-                    onChanged: (_) => setState(() {}),
+                    onChanged: (_) => _endpointChanged(),
                     decoration: InputDecoration(
                       labelText: 'API Key',
                       hintText: _configured ? l10n.providerKeySaved(_registered?['key_hint'] ?? '') : l10n.providerKeyHint,
@@ -342,7 +348,9 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
                           tooltip: l10n.commonPaste,
                           onPressed: () async {
                             final d = await Clipboard.getData(Clipboard.kTextPlain);
-                            if (d?.text != null) setState(() => _key.text = d!.text!.trim());
+                            if (d?.text == null || !mounted) return;
+                            _key.text = d!.text!.trim();
+                            _endpointChanged();
                           },
                           icon: const Icon(Icons.content_paste_rounded),
                         ),
@@ -369,6 +377,7 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
                   const SizedBox(height: Space.sm),
                   TextField(
                     controller: _base,
+                    onChanged: (_) => _endpointChanged(),
                     decoration: const InputDecoration(labelText: 'Base URL', prefixIcon: Icon(Icons.link_rounded)),
                   ),
                   const SizedBox(height: Space.sm),
@@ -393,7 +402,10 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
                               initialValue: _api,
                               decoration: InputDecoration(labelText: l10n.providerApi),
                               items: [for (final e in _apiLabels.entries) DropdownMenuItem(value: e.key, child: Text(e.value))],
-                              onChanged: (v) => setState(() => _api = v ?? _api),
+                              onChanged: (v) {
+                                _api = v ?? _api;
+                                _endpointChanged();
+                              },
                             ),
                             const SizedBox(height: Space.sm),
                             TextField(
@@ -536,28 +548,33 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
           Text(l10n.providerOfferedCount(offered.length, _offeredFrom), style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant)),
         ]),
         const SizedBox(height: Space.xs),
-        Container(
+        // A Material surface, not a decoration, so the rows' ink stays visible.
+        ConstrainedBox(
           constraints: const BoxConstraints(maxHeight: 440),
-          decoration: BoxDecoration(color: cs.surfaceContainerLow, borderRadius: BorderRadius.circular(Corners.lg)),
-          child: offered.isEmpty
-              ? Padding(padding: const EdgeInsets.all(Space.lg), child: Text(l10n.providerNoMatch, style: tt.bodyMedium))
-              : ListView.builder(
-                  shrinkWrap: true,
-                  padding: const EdgeInsets.symmetric(vertical: Space.xs),
-                  itemCount: offered.length,
-                  itemBuilder: (context, i) {
-                    final m = offered[i];
-                    final on = _chosen.containsKey(m['id']);
-                    return CheckboxListTile(
-                      dense: true,
-                      value: on,
-                      controlAffinity: ListTileControlAffinity.leading,
-                      title: Text('${m['id']}', style: tt.bodyMedium),
-                      subtitle: m['known'] == false ? Text(l10n.providerNotInCatalog, style: tt.labelSmall?.copyWith(color: cs.outline)) : ModelBadges(m: m, dense: true),
-                      onChanged: (v) => setState(() => v == true ? _chosen['${m['id']}'] = m : _chosen.remove(m['id'])),
-                    );
-                  },
-                ),
+          child: Material(
+            color: cs.surfaceContainerLow,
+            borderRadius: BorderRadius.circular(Corners.lg),
+            clipBehavior: Clip.antiAlias,
+            child: offered.isEmpty
+                ? Padding(padding: const EdgeInsets.all(Space.lg), child: Text(l10n.providerNoMatch, style: tt.bodyMedium))
+                : ListView.builder(
+                    shrinkWrap: true,
+                    padding: const EdgeInsets.symmetric(vertical: Space.xs),
+                    itemCount: offered.length,
+                    itemBuilder: (context, i) {
+                      final m = offered[i];
+                      final on = _chosen.containsKey(m['id']);
+                      return CheckboxListTile(
+                        dense: true,
+                        value: on,
+                        controlAffinity: ListTileControlAffinity.leading,
+                        title: Text('${m['id']}', style: tt.bodyMedium),
+                        subtitle: m['known'] == false ? Text(l10n.providerNotInCatalog, style: tt.labelSmall?.copyWith(color: cs.outline)) : ModelBadges(m: m, dense: true),
+                        onChanged: (v) => setState(() => v == true ? _chosen['${m['id']}'] = m : _chosen.remove(m['id'])),
+                      );
+                    },
+                  ),
+          ),
         ),
       ],
       const SizedBox(height: Space.md),
