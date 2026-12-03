@@ -127,6 +127,15 @@ void main() {
     expect(find.text('操作系统期末速成'), findsOneWidget);
     await tester.tap(find.text('操作系统期末速成'));
     await settle(tester);
+    final password = find.widgetWithText(TextField, '应用密码');
+    final connect = find.widgetWithText(FilledButton, '连接并同步');
+    expect(tester.widget<TextField>(password).obscureText, isTrue);
+    await tester.enterText(password, '');
+    await tester.pump();
+    expect(tester.widget<FilledButton>(connect).onPressed, isNull);
+    await tester.enterText(password, 'secret');
+    await tester.pump();
+    expect(tester.widget<FilledButton>(connect).onPressed, isNotNull);
     await tester.ensureVisible(find.text('连接并同步'));
     await tester.tap(find.text('连接并同步'));
     await settle(tester);
@@ -140,6 +149,31 @@ void main() {
     expect(saved?['password'], 'secret');
     expect(calls, contains('POST /api/sync/run'));
     await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('course sync only shows progress and results from its configured mode', (t) async {
+    t.view.physicalSize = const Size(1000, 2400);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    var kind = 'webdav', running = true;
+    await t.pumpWidget(MaterialApp(home: FolderSyncPage(api: (method, path, [body]) async => {
+      'kind': kind, 'configured': true, 'running': running,
+      'last': {'at': 10, 'uploaded': 8, 'error': 'last transfer failed'},
+    })));
+    await settle(t);
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+    expect(find.text('last transfer failed'), findsNothing);
+    kind = 'folder';
+    await t.pump(const Duration(seconds: 5));
+    await t.pump();
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    running = false;
+    await t.pump(const Duration(seconds: 5));
+    await t.pump();
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+    expect(find.text('last transfer failed'), findsOneWidget);
+    expect(find.textContaining('已上传 8 项'), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
   });
 
   testWidgets('shared folder reconnects without WebDAV credentials', (
