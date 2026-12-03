@@ -1,6 +1,10 @@
 // Minimal client for the daemon daemon API (the agent's only data source).
 const BASE = process.env.COURSIVE_URL ?? "http://127.0.0.1:0";
 const TOKEN = process.env.COURSIVE_TOKEN ?? "";
+// Session scopes, task write grants and index installs take this host's own
+// key, which the processes its tools start do not inherit.
+const HOST = { "X-Coursive-Host-Key": process.env.COURSIVE_HOST_KEY ?? "" };
+delete process.env.COURSIVE_HOST_KEY;
 
 async function request(method, path, body, headers) {
 	const res = await fetch(BASE + path, {
@@ -29,6 +33,9 @@ export const api = async (method, path, body) => request(method, path, JSON.stri
 
 export const get = (path) => api("GET", path);
 
+/** A request to a route only the assistant host may call. */
+export const hostApi = async (method, path, body) => request(method, path, body === undefined ? undefined : JSON.stringify(body), HOST);
+
 export const scheduleItemPath = (id) => `/api/schedule/${encodeURIComponent(id)}`;
 
 export const timelinePath = (id) => `/api/lectures/${encodeURIComponent(id)}/timeline`;
@@ -48,15 +55,16 @@ export async function saveConfirmedTimeline(request, id, text, base) {
 // The daemon serializes a single conversation change with sync and restore.
 export function commitSessionKind(id, kind, logName) {
 	const path = `/api/agent/session-metadata/${encodeURIComponent(id)}`;
-	if (kind) return api("PUT", path, kind);
+	if (kind) return hostApi("PUT", path, kind);
 	const query = logName ? `?log=${encodeURIComponent(logName)}` : "";
-	return api("DELETE", path + query);
+	return hostApi("DELETE", path + query);
 }
 
 export function commitTaskIndex(revision, content) {
-	return request("PUT", "/api/agent/task-index", content, revision === null
-		? { "If-None-Match": "*" }
-		: { "If-Match": `"${revision}"` });
+	return request("PUT", "/api/agent/task-index", content, {
+		...HOST,
+		...(revision === null ? { "If-None-Match": "*" } : { "If-Match": `"${revision}"` }),
+	});
 }
 
 /** Fetch binary content (an image) from daemon. */

@@ -124,12 +124,14 @@ func TestAgentSessionDeletionValidatesAndWaitsBeforeChangingDisk(t *testing.T) {
 	const rightLog = "{\"type\":\"session\",\"id\":\"target\"}\n"
 	putFolderIntegration(t, root, metaPath, meta)
 	putFolderIntegration(t, root, logPath, wrongLog)
+	s.HostKey = "host-fixture"
 	handler := s.Handler()
 	remove := func(log, token string) int {
 		r := httptest.NewRequest(http.MethodDelete, "/api/agent/session-metadata/target?log="+url.QueryEscape(log), nil)
 		if token != "" {
 			r.Header.Set("Authorization", "Bearer "+token)
 		}
+		r.Header.Set(HostKeyHeader, s.HostKey)
 		w := httptest.NewRecorder()
 		handler.ServeHTTP(w, r)
 		return w.Code
@@ -181,11 +183,19 @@ func TestAgentSessionDeletionValidatesAndWaitsBeforeChangingDisk(t *testing.T) {
 	}
 	assertIntegrationBytes(t, root, metaPath, string(raw))
 
-	r := httptest.NewRequest(http.MethodPut, "/api/agent/session-metadata/other", strings.NewReader(`{"kind":"task"}`))
-	r.Header.Set("Authorization", "Bearer "+s.Token)
-	w := httptest.NewRecorder()
-	handler.ServeHTTP(w, r)
-	if w.Code != http.StatusOK {
+	reclassify := func(hostKey string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest(http.MethodPut, "/api/agent/session-metadata/other", strings.NewReader(`{"kind":"task"}`))
+		r.Header.Set("Authorization", "Bearer "+s.Token)
+		r.Header.Set(HostKeyHeader, hostKey)
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, r)
+		return w
+	}
+	// The API token alone, which a tool's process can hold, cannot rescope a session.
+	if w := reclassify(""); w.Code != http.StatusForbidden {
+		t.Fatalf("reclassification without the host key: %d", w.Code)
+	}
+	if w := reclassify(s.HostKey); w.Code != http.StatusOK {
 		t.Fatalf("reclassification: %d %s", w.Code, w.Body)
 	}
 	assertIntegrationBytes(t, root, metaPath, `{"other":{"extension":{"value":9007199254740993},"kind":"task"}}`)

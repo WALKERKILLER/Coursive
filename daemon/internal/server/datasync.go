@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -133,6 +134,22 @@ func (s *Server) syncConfigure(_ http.ResponseWriter, r *http.Request) (any, err
 	}
 	return st, nil
 }
+
+// hostOnly limits a route to the supervised assistant host. Session scopes
+// and scheduled tasks' write grants bound what the assistant may change, so
+// the processes its tools start, which can hold the API token, must not
+// rewrite them.
+func (s *Server) hostOnly(f func(http.ResponseWriter, *http.Request) (any, error)) func(http.ResponseWriter, *http.Request) (any, error) {
+	return func(w http.ResponseWriter, r *http.Request) (any, error) {
+		if s.HostKey == "" || subtle.ConstantTimeCompare([]byte(s.HostKey), []byte(r.Header.Get(HostKeyHeader))) != 1 {
+			return nil, apiError{http.StatusForbidden, "只有助手进程可以修改"}
+		}
+		return f(w, r)
+	}
+}
+
+// HostKeyHeader carries Server.HostKey.
+const HostKeyHeader = "X-Coursive-Host-Key"
 
 func (s *Server) editAgentSession(_ http.ResponseWriter, r *http.Request) (any, error) {
 	id := r.PathValue("session")
