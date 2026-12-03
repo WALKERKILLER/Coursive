@@ -259,7 +259,7 @@ extension _StudyToolbars on StudyCanvasState {
     _topAction(
         l10n.studyShelf,
         Icons.inventory_2_outlined,
-        () => _toggleShelf(),
+        _toggleShelf,
         key: const ValueKey('study-open-shelf'),
         selected: _drawer.tab != null,
       ),

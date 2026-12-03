@@ -188,7 +188,7 @@ extension _StudyFileImport on StudyCanvasState {
           }catch(e){failures.add('${file.name} · $e');}
         }
         if(mounted&&document==d) {
-          _update(()=>_drawer.tab=_drawer.lastTab=_ShelfTab.files);
+          _update(()=>_drawer.tab = _ShelfTab.files);
           _toast(failures.isEmpty?l10n.folderBatchAdded:l10n.studyImportError(failures.join('\n')));
         }
         return;

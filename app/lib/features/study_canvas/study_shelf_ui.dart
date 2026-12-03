@@ -25,6 +25,21 @@ class StudyAsset {
 
 enum _ShelfTab { transcript, files, notes, threads }
 
+class _StudyMaterialDrawer {
+  final key = GlobalKey();
+  final dropHint = ValueNotifier<Rect?>(null);
+  _ShelfTab? selected;
+  bool _open = false;
+
+  _ShelfTab? get tab => _open ? selected : null;
+  set tab(_ShelfTab? value) {
+    _open = value != null;
+    if (value != null) selected = value;
+  }
+
+  void toggle() => tab = _open ? null : selected ?? _ShelfTab.files;
+}
+
 class _DropOutline extends CustomPainter {
   _DropOutline(this.rect, this.color);
   final Rect? rect;
@@ -153,15 +168,18 @@ class _ShelfState extends State<_Shelf> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
-    final labels = {
-      _ShelfTab.transcript: (
-        l10n.studyShelfTranscript,
-        Icons.subtitles_outlined,
-      ),
-      _ShelfTab.files: (l10n.studyShelfFiles, Icons.folder_copy_outlined),
-      _ShelfTab.notes: (l10n.studyShelfNotes, Icons.sticky_note_2_outlined),
-      _ShelfTab.threads: (l10n.studyShelfThreads, Icons.forum_outlined),
-    };
+    final tabs = [
+      if (!owner.widget.standalone)
+        (
+          _ShelfTab.transcript,
+          l10n.studyShelfTranscript,
+          Icons.subtitles_outlined,
+        ),
+      (_ShelfTab.files, l10n.studyShelfFiles, Icons.folder_copy_outlined),
+      if (!owner.widget.standalone)
+        (_ShelfTab.notes, l10n.studyShelfNotes, Icons.sticky_note_2_outlined),
+      (_ShelfTab.threads, l10n.studyShelfThreads, Icons.forum_outlined),
+    ];
     return GlassSurface(
       depth: GlassDepth.panel,
       radius: Corners.xl,
@@ -173,14 +191,16 @@ class _ShelfState extends State<_Shelf> {
             child: Row(
               children: [
                 Expanded(child: Text(l10n.studyShelf, style: tt.titleMedium)),
-                if (!owner.widget.standalone) IconButton(
-                  tooltip: l10n.studyShelfPanel,
-                  onPressed: owner.openLectureReader,
-                  icon: const Icon(Icons.view_sidebar_outlined, size: 20),
-                ),
+                if (!owner.widget.standalone)
+                  IconButton(
+                    tooltip: l10n.studyShelfPanel,
+                    onPressed: owner.openLectureReader,
+                    icon: const Icon(Icons.view_sidebar_outlined, size: 20),
+                  ),
                 IconButton(
                   tooltip: l10n.commonClose,
-                  onPressed: () => owner._update(() => owner._drawer.tab = null),
+                  onPressed: () =>
+                      owner._update(() => owner._drawer.tab = null),
                   icon: const Icon(Icons.close_rounded, size: 20),
                 ),
               ],
@@ -193,68 +213,20 @@ class _ShelfState extends State<_Shelf> {
               style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              Space.md,
-              Space.md,
-              Space.md,
-              Space.sm,
-            ),
-            // Five sections side by side, styled like the navigation dock.
-            child: Row(
-              children: [
-                for (final MapEntry(key: tab, value: (label, icon))
-                    in labels.entries.where((e)=> !owner.widget.standalone || e.key == _ShelfTab.files || e.key == _ShelfTab.threads))
-                  Expanded(
-                    child: Semantics(
-                      selected: widget.tab == tab,
-                      button: true,
-                      child: InkResponse(
-                        key: ValueKey('study-shelf-${tab.name}'),
-                        radius: 28,
-                        onTap: () => owner._update(
-                          () => owner._drawer.tab = owner._drawer.lastTab = tab,
-                        ),
-                        child: Column(
-                          children: [
-                            AnimatedContainer(
-                              duration: Motion.short4,
-                              curve: Motion.emphasized,
-                              width: 48,
-                              height: 30,
-                              decoration: ShapeDecoration(
-                                color: widget.tab == tab
-                                    ? cs.secondaryContainer
-                                    : Colors.transparent,
-                                shape: const StadiumBorder(),
-                              ),
-                              child: Icon(
-                                icon,
-                                size: 20,
-                                color: widget.tab == tab
-                                    ? cs.onSecondaryContainer
-                                    : cs.onSurfaceVariant,
-                              ),
-                            ),
-                            const SizedBox(height: Space.xxs),
-                            Text(
-                              label,
-                              style: tt.labelSmall?.copyWith(
-                                color: widget.tab == tab
-                                    ? cs.onSurface
-                                    : cs.onSurfaceVariant,
-                                fontWeight: widget.tab == tab
-                                    ? FontWeight.w600
-                                    : FontWeight.w500,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
+          NavigationBar(
+            backgroundColor: Colors.transparent,
+            height: 64,
+            selectedIndex: tabs.indexWhere((entry) => entry.$1 == widget.tab),
+            onDestinationSelected: (i) =>
+                owner._update(() => owner._drawer.tab = tabs[i].$1),
+            destinations: [
+              for (final (tab, label, icon) in tabs)
+                NavigationDestination(
+                  key: ValueKey('study-shelf-${tab.name}'),
+                  icon: Icon(icon, size: 20),
+                  label: label,
+                ),
+            ],
           ),
           Expanded(
             child: AnimatedSwitcher(
@@ -264,17 +236,47 @@ class _ShelfState extends State<_Shelf> {
                 child: switch (widget.tab) {
                   _ShelfTab.transcript => _transcriptList(context),
                   _ShelfTab.files => CanvasFolderBrowser(
-                    api:owner.widget.api,canvas:owner.widget.host.id,libraryRoot:owner.widget.pdfLibraryRoot,
-                    active:owner._drawer.tab==_ShelfTab.files,
-                    onPlace:(rel)=>owner._placeAsset(StudyAsset('folder-file',file_path.posix.basename(rel),data:rel)),
-                    dragFile:(rel,tile)=>_drag(StudyAsset('folder-file',file_path.posix.basename(rel),data:rel),Icons.insert_drive_file_outlined,tile),
+                    api: owner.widget.api,
+                    canvas: owner.widget.host.id,
+                    libraryRoot: owner.widget.pdfLibraryRoot,
+                    active: owner._drawer.tab == _ShelfTab.files,
+                    onPlace: (rel) => owner._placeAsset(
+                      StudyAsset(
+                        'folder-file',
+                        file_path.posix.basename(rel),
+                        data: rel,
+                      ),
+                    ),
+                    dragFile: (rel, tile) => _drag(
+                      StudyAsset(
+                        'folder-file',
+                        file_path.posix.basename(rel),
+                        data: rel,
+                      ),
+                      Icons.insert_drive_file_outlined,
+                      tile,
+                    ),
                     courseFiles: CourseFiles.forCanvas(
-                            api: owner.widget.api,
-                            canvasId: owner.widget.host.id,
-                            currentLecture: owner.widget.host.player?.lectureId,
-                            onOpen: (path) => owner._placeAsset(StudyAsset('file', file_path.posix.basename(path), data: path)),
-                            dragFile: (path, tile) => _drag(StudyAsset('file', file_path.posix.basename(path), data: path), Icons.description_outlined, tile),
-                          ),
+                      api: owner.widget.api,
+                      canvasId: owner.widget.host.id,
+                      currentLecture: owner.widget.host.player?.lectureId,
+                      onOpen: (path) => owner._placeAsset(
+                        StudyAsset(
+                          'file',
+                          file_path.posix.basename(path),
+                          data: path,
+                        ),
+                      ),
+                      dragFile: (path, tile) => _drag(
+                        StudyAsset(
+                          'file',
+                          file_path.posix.basename(path),
+                          data: path,
+                        ),
+                        Icons.description_outlined,
+                        tile,
+                      ),
+                    ),
                   ),
                   _ShelfTab.notes => _noteList(context),
                   _ShelfTab.threads => _threadList(context),
@@ -301,11 +303,18 @@ class _ShelfState extends State<_Shelf> {
     // Chapter headers interleave with their lines.
     final rows = <Object>[];
     var c = 0;
-    for (final s in segments) {
-      while (c < chapters.length && chapters[c].startMs <= s.startMs) {
-        rows.add(chapters[c++]);
+    for (final (index, segment) in segments.indexed) {
+      while (c < chapters.length && chapters[c].startMs <= segment.startMs) {
+        final chapter = chapters[c++];
+        final end = chapter.endMs > 0
+            ? ctl.segmentAt(chapter.endMs - 1) + 1
+            : segments.length;
+        rows.add((
+          chapter,
+          segments.skip(index).take(math.max(0, end - index)),
+        ));
       }
-      rows.add(s);
+      rows.add(index);
     }
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
@@ -326,39 +335,32 @@ class _ShelfState extends State<_Shelf> {
               itemCount: rows.length,
               itemBuilder: (context, i) {
                 final row = rows[i];
-                if (row is Chapter) {
-                  final inside = [
-                    for (final s in segments)
-                      if (s.startMs >= row.startMs &&
-                          (row.endMs <= 0 || s.startMs < row.endMs))
-                        s,
-                  ];
-                  final asset = StudyAsset('segments', row.title, data: inside);
-                  return _drag(
-                    asset,
-                    Icons.segment_rounded,
-                    ListTile(
-                      dense: true,
-                      contentPadding: const EdgeInsets.only(
-                        left: Space.sm,
-                        right: Space.xxs,
-                      ),
-                      title: Text(
-                        row.title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: tt.titleSmall,
-                      ),
-                      subtitle: Text(
-                        l10n.studyShelfChapterLines(inside.length),
-                        style: tt.labelSmall,
-                      ),
-                      trailing: inside.isEmpty ? null : _place(asset),
-                    ),
+                if (row case (
+                  final Chapter chapter,
+                  final Iterable<Segment> inside,
+                )) {
+                  final asset = StudyAsset(
+                    'segments',
+                    chapter.title,
+                    data: inside,
                   );
+                  final tile = ListTile(
+                    dense: true,
+                    title: Text(
+                      chapter.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    subtitle: Text(l10n.studyShelfChapterLines(inside.length)),
+                    trailing: inside.isEmpty ? null : _place(asset),
+                  );
+                  return inside.isEmpty
+                      ? tile
+                      : _drag(asset, Icons.segment_rounded, tile);
                 }
-                final s = row as Segment;
-                final playing = segments.indexOf(s) == now;
+                final index = row as int;
+                final s = segments[index];
+                final playing = index == now;
                 final asset = StudyAsset(
                   'segments',
                   s.text,
@@ -368,57 +370,32 @@ class _ShelfState extends State<_Shelf> {
                 return _drag(
                   asset,
                   Icons.subtitles_outlined,
-                  Material(
+                  ListTile(
                     key: playing ? _nowKey : null,
-                    color: playing ? cs.secondaryContainer : Colors.transparent,
+                    contentPadding: const EdgeInsets.only(
+                      left: Space.sm,
+                      right: Space.xxs,
+                    ),
                     shape: RoundedSuperellipseBorder(
                       borderRadius: BorderRadius.circular(Corners.md),
                     ),
-                    child: InkWell(
-                      customBorder: RoundedSuperellipseBorder(
-                        borderRadius: BorderRadius.circular(Corners.md),
-                      ),
-                      onTap: () => ctl.seekTo(s.startMs),
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(
-                          Space.sm,
-                          Space.sm,
-                          Space.xxs,
-                          Space.sm,
-                        ),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            SizedBox(
-                              width: 48,
-                              child: Text(
-                                fmtClock(s.startMs),
-                                style: tt.labelMedium?.copyWith(
-                                  color: cs.primary,
-                                  fontFeatures: const [
-                                    FontFeature.tabularFigures(),
-                                  ],
-                                ),
-                              ),
-                            ),
-                            Expanded(
-                              child: Text(
-                                s.text,
-                                maxLines: 3,
-                                overflow: TextOverflow.ellipsis,
-                                style: tt.bodyMedium?.copyWith(
-                                  color: playing
-                                      ? cs.onSecondaryContainer
-                                      : cs.onSurface,
-                                  height: 1.45,
-                                ),
-                              ),
-                            ),
-                            _place(asset),
-                          ],
-                        ),
+                    selected: playing,
+                    selectedColor: cs.onSecondaryContainer,
+                    selectedTileColor: cs.secondaryContainer,
+                    leading: Text(
+                      fmtClock(s.startMs),
+                      style: tt.labelMedium?.copyWith(
+                        color: cs.primary,
+                        fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
+                    title: Text(
+                      s.text,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    trailing: _place(asset),
+                    onTap: () => ctl.seekTo(s.startMs),
                   ),
                 );
               },
@@ -443,10 +420,7 @@ class _ShelfState extends State<_Shelf> {
                 return;
               }
               final i = rows.indexOf(
-                segments[math.max(
-                  0,
-                  ctl.segmentAt(ctl.position.value.inMilliseconds),
-                )],
+                math.max(0, ctl.segmentAt(ctl.position.value.inMilliseconds)),
               );
               _transcript.jumpTo(
                 (i * 64.0).clamp(0, _transcript.position.maxScrollExtent),

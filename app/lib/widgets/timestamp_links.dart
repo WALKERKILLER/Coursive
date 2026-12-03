@@ -57,8 +57,7 @@ String _linkPlain(String s, String lectureId) => s.replaceAllMapped(_tsRef, (m) 
       if (start == null) return m[0]!;
       final end = m[2] == null ? null : parseClock(m[2]!);
       final label = m[2] == null ? m[1]! : '${m[1]}–${m[2]}';
-      final base = lectureId.isEmpty ? 'coursive://seek' : 'coursive://lecture/$lectureId';
-      return '[$label]($base?t=$start${end != null ? '&end=$end' : ''})';
+      return '[$label](${TimeLink(lectureId, start).toUri(end: end)})';
     });
 
 /// A parsed `coursive://` timestamp link.
@@ -66,6 +65,13 @@ class TimeLink {
   const TimeLink(this.lectureId, this.seconds);
   final String lectureId; // empty: the lecture in context
   final int seconds;
+
+  Uri toUri({int? end}) => Uri(
+    scheme: 'coursive',
+    host: lectureId.isEmpty ? 'seek' : 'lecture',
+    pathSegments: lectureId.isEmpty ? null : [lectureId],
+    queryParameters: {'t': '$seconds', if (end != null) 'end': '$end'},
+  );
 
   static TimeLink? parse(String url) {
     final u = Uri.tryParse(url);

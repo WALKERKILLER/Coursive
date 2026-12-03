@@ -5,13 +5,12 @@ extension _StudyShelf on StudyCanvasState {
   /// edge on phones, where dragging needs a long press.
   bool get _shelfSide => _view.size.width >= 720;
 
-  void _toggleShelf([_ShelfTab? tab]) => _update(() =>
-    _drawer.toggle(tab, _ShelfTab.files));
+  void _toggleShelf() => _update(_drawer.toggle);
 
   Widget _shelf() {
     final tab = _drawer.tab;
     // Built once first opened, so it can slide away with its content.
-    final shown = tab ?? _drawer.lastTab;
+    final shown = _drawer.selected;
     if (shown == null) return const SizedBox.shrink();
     final side = _shelfSide;
     final top = math.max(
@@ -78,14 +77,15 @@ extension _StudyShelf on StudyCanvasState {
   Future<void> _placeAsset(StudyAsset a, [Offset? at]) async {
     final d = document;
     if (d == null) return;
-    if (!d.editable(d.activeLayer)) {
+    final layer = d.activeLayer;
+    if (!d.editable(layer)) {
       _toast(l10n.studyPickLayer);
       return;
     }
     at ??= _world(_view.size.center(Offset.zero));
     switch (a.kind) {
       case 'folder-file':
-        await _import(folderFile:a.data as String, at:at);
+        await _import(folderFile: a.data as String, at: at);
         return;
       case 'file':
         await _import(courseware: a.data as String, at: at);
@@ -94,38 +94,69 @@ extension _StudyShelf on StudyCanvasState {
     StudyCard? card;
     try {
       card = switch (a.kind) {
-        'segments' => _transcriptCard(a.data as List<Segment>, at),
-        'note' => await _noteCard(a.data as String, at),
+        'segments' => _transcriptCard(
+          a.data as Iterable<Segment>,
+          at,
+          widget.ctl.lectureId,
+          _primaryRecording(d, widget.ctl.lectureId),
+        ),
+        'note' => await _noteCard(a.data as String, at, layer),
         _ => null,
       };
     } catch (e) {
-      _toast(l10n.studyShelfLoadFailed('$e'));
+      if (mounted && document == d) _toast(l10n.studyShelfLoadFailed('$e'));
       return;
     }
-    if (card == null || !mounted) return;
+    if (card != null && mounted && document == d) _placeMaterialCard(d, card);
+  }
+
+  void _placeMaterialCard(
+    StudyDocument d,
+    StudyCard card, {
+    bool reveal = false,
+  }) {
+    if (!d.editable(card.layer)) {
+      _toast(l10n.studyPickLayer);
+      return;
+    }
     if (d.cards.length >= 2000) {
       _toast(l10n.studyCardLimit);
       return;
     }
+    if (reveal) card.rect = _freeSpot(card.rect.size);
     d.checkpoint();
     d.cards.add(card);
     d.changed();
-    _update(
-      () => _selected.cardIds
-        ..clear()
-        ..add(card!.id),
-    );
+    if (reveal) {
+      _revealCard(card);
+    } else {
+      _update(
+        () => _selected.cardIds
+          ..clear()
+          ..add(card.id),
+      );
+    }
   }
 
-  StudyCard _transcriptCard(List<Segment> all, Offset at, {String objectId = 'lecture'}) {
+  StudyCard _transcriptCard(
+    Iterable<Segment> all,
+    Offset at,
+    String lecture,
+    StudyCard? source,
+  ) {
     final segments = all.take(256).toList();
+    String timestamp(Segment s) {
+      final label = fmtClock(s.startMs);
+      if (source != null) return label;
+      return '[$label](${TimeLink(lecture, s.startMs ~/ 1000).toUri()})';
+    }
+
     final body = [
-      for (final segment in segments)
-        '${fmtClock(segment.startMs)}  ${segment.text}',
-      if (segments.length < all.length) l10n.studyTranscriptExcerpt(segments.length),
+      for (final segment in segments) '${timestamp(segment)}  ${segment.text}',
+      if (segments.length < all.length)
+        l10n.studyTranscriptExcerpt(segments.length),
     ].join('  \n');
     final first = segments.first, last = segments.last;
-    final quote = first.text;
     return StudyCard(
       id: studyId(),
       type: 'markdown',
@@ -136,42 +167,40 @@ extension _StudyShelf on StudyCanvasState {
       ),
       text: body,
       sources: [
-        StudyAnchor(
-          id: studyId(),
-          objectId: objectId,
-          kind: 'video',
-          workspaceId: widget.host.id,
-          timeStartMs: first.startMs,
-          timeEndMs: math.max(first.startMs, last.endMs),
-          quote: quote.substring(0, math.min(200, quote.length)),
-        ),
+        if (source != null)
+          StudyAnchor(
+            id: studyId(),
+            objectId: source.id,
+            sourceLectureId: lecture,
+            originalPath: source.originalPath,
+            kind: 'video',
+            workspaceId: widget.host.id,
+            timeStartMs: first.startMs,
+            timeEndMs: math.max(first.startMs, last.endMs),
+            quote: String.fromCharCodes(first.text.runes.take(200)),
+          ),
       ],
     );
   }
 
-  Future<StudyCard?> _noteCard(String id, Offset at) async {
+  Future<StudyCard?> _noteCard(String id, Offset at, String layer) async {
     final note = Note(
       ((await widget.api.get('/api/notes/${Uri.encodeComponent(id)}')) as Map)
           .cast<String, dynamic>(),
     );
     if (!mounted) return null;
-    if (!widget.standalone && note.lectureId == widget.ctl.lectureId) {
-      return StudyCard(
-        id: studyId(),
-        type: 'markdown',
-        layer: document!.activeLayer,
-        noteId: id,
-        rect: Rect.fromCenter(center: at, width: 540, height: 500),
-        title: note.title,
-        text: note.body,
-      );
-    }
+    final linked = note.lectureId == widget.host.player?.lectureId;
     return StudyCard(
       id: studyId(),
       type: 'markdown',
-      layer: document!.activeLayer,
-      rect: Rect.fromCenter(center: at, width: 480, height: 420),
-      title: note.title.isEmpty ? l10n.studyShelfNotes : note.title,
+      layer: layer,
+      noteId: linked ? id : '',
+      rect: Rect.fromCenter(
+        center: at,
+        width: linked ? 540 : 480,
+        height: linked ? 500 : 420,
+      ),
+      title: !linked && note.title.isEmpty ? l10n.studyShelfNotes : note.title,
       text: note.body,
     );
   }

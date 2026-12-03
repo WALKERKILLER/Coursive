@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -211,10 +212,38 @@ void main() {
     await t.pumpAndSettle();
   });
 
+  for (final lockLayer in [false, true]) {
+    testWidgets('a pending shelf note respects the original layer when locked: $lockLayer', (t) async {
+      final note = Completer<Map>();
+      final api = AnswerApi(StudyDocument().json())
+        ..responses['/api/notes/note-from-shelf'] = note.future;
+      final canvas = (await fixture.open(t, api, player: ShelfPlayer())).currentState!;
+      await t.tap(find.byKey(const ValueKey('study-open-shelf')));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const ValueKey('study-shelf-notes')));
+      await t.pumpAndSettle();
+      await t.tap(find.byTooltip(l10n.studyShelfPlace));
+      await t.pump();
+      final doc = canvas.document!, original = doc.activeLayer;
+      doc.layers.singleWhere((layer) => layer.id == original).locked = lockLayer;
+      doc.layers.add(StudyLayer('next', 'Next'));
+      doc.activeLayer = 'next';
+      note.complete({'id': 'note-from-shelf', 'title': 'Late note', 'body': 'Saved body'});
+      await t.pumpAndSettle();
+      expect(doc.cards.map((card) => card.layer), lockLayer ? isEmpty : [original]);
+      await t.pumpWidget(const SizedBox());
+      await t.pumpAndSettle();
+    });
+  }
+
   testWidgets('subtitles drag from the shelf onto the canvas as cited cards', (
     t,
   ) async {
-    final api = AnswerApi(StudyDocument().json());
+    final recording = StudyCard(
+      id: 'camera-front', type: 'video', sourceLectureId: 'fixture', layer: 'main',
+      rect: const Rect.fromLTWH(420, 150, 400, 250),
+    );
+    final api = AnswerApi((StudyDocument()..cards.add(recording)).json());
     final player = ShelfPlayer();
     final key = await fixture.open(t, api, player: player);
     await t.tap(find.byKey(const ValueKey('study-open-shelf')));
@@ -231,7 +260,7 @@ void main() {
     final placed = cards.singleWhere((c) => c.type == 'markdown' && c.sources.any((source) => source.kind == 'video'));
     expect(placed.text, contains('缓存命中更快'));
     expect(placed.sources.single.kind, 'video');
-    expect(placed.sources.single.objectId, 'lecture');
+    expect(placed.sources.single.objectId, recording.id);
     // A chapter drags sideways out of the shelf and lands where it drops.
     final chapter = t.getCenter(find.text('存储层次'));
     final gesture = await t.startGesture(chapter);

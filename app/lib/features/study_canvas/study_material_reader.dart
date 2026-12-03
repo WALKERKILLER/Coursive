@@ -536,12 +536,8 @@ extension _StudyMaterialReader on StudyCanvasState {
       return;
     }
     final caption = ctl.segments[index];
-    final card = _transcriptCard(
-      [caption],
-      source.rect.center,
-      objectId: source.id,
-    );
-    _placeRecordingExcerpt(d, card);
+    final card = _transcriptCard([caption], source.rect.center, ctl.lectureId, source);
+    _placeMaterialCard(d, card, reveal: true);
   }
 
   Future<void> _extractRecordingFrame(StudyDocument d, StudyCard source) async {
@@ -592,7 +588,8 @@ extension _StudyMaterialReader on StudyCanvasState {
           timeEndMs: ms + 1,
         ),
       ];
-      _placeRecordingExcerpt(d, card);
+      card.layer = d.activeLayer;
+      _placeMaterialCard(d, card, reveal: true);
     } catch (e) {
       if (mounted &&
           _reader.frameRequest == request &&
@@ -604,23 +601,6 @@ extension _StudyMaterialReader on StudyCanvasState {
         _update(() => _reader.frameRequest = null);
       }
     }
-  }
-
-  void _placeRecordingExcerpt(StudyDocument d, StudyCard card) {
-    if (!d.editable(d.activeLayer)) {
-      _toast(l10n.studyPickLayer);
-      return;
-    }
-    if (d.cards.length >= 2000) {
-      _toast(l10n.studyCardLimit);
-      return;
-    }
-    card.layer = d.activeLayer;
-    card.rect = _freeSpot(card.rect.size);
-    d.checkpoint();
-    d.cards.add(card);
-    d.changed();
-    _revealCard(card);
   }
 
   Widget _focusImage(StudyCard card) => StudyImageReader(

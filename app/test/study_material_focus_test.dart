@@ -282,6 +282,33 @@ void main() {
     },
   );
 
+  for (final hasRecording in [true, false]) {
+    testWidgets('shelf caption keeps its source with a recording card present: $hasRecording', (t) async {
+      final doc = sheet();
+      if (hasRecording) doc.cards.add(sample('video')..sourceLectureId = 'fixture');
+      final canvas = (await fixture.open(t, fixture.FixtureApi(doc.json()), player: CaptionPlayer())).currentState!;
+      await t.tap(find.byKey(const ValueKey('study-open-shelf')));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const ValueKey('study-shelf-transcript')));
+      await t.pumpAndSettle();
+      await t.tap(find.byTooltip(l10n.studyShelfPlace));
+      await t.pumpAndSettle();
+      final excerpt = StudyDocument.fromJson(canvas.document!.json()).cards.last;
+      expect(excerpt.text, contains('Exact caption'));
+      if (hasRecording) {
+        final anchor = excerpt.sources.single;
+        expect(anchor.objectId, 'sample');
+        expect(anchor.sourceLectureId, 'fixture');
+        expect(anchor.timeStartMs, 100);
+        expect(anchor.timeEndMs, 500);
+      } else {
+        expect(excerpt.sources, isEmpty);
+        expect(excerpt.text, contains('coursive://lecture/fixture?t=0'));
+      }
+      await close(t);
+    });
+  }
+
   testWidgets(
     'focused recording places the exact active caption and skips a gap',
     (t) async {
