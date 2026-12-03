@@ -8,8 +8,9 @@ import (
 	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
 
-// UnifiedSearch searches transcripts, notes, course material names and the
-// text of parsed courseware. Hits in the canvas's course, or pack, come first.
+// UnifiedSearch searches canvas cards, transcripts, notes, course material
+// names and the text of parsed courseware. Cards on the canvas come first,
+// then hits in its course, or pack.
 func (l *Library) UnifiedSearch(ctx context.Context, q, canvas, pack string, limit int) ([]store.UnifiedHit, error) {
 	q = strings.TrimSpace(q)
 	if len(q) > 1024 || limit < 0 || limit > 200 {
@@ -76,6 +77,11 @@ func (l *Library) UnifiedSearch(ctx context.Context, q, canvas, pack string, lim
 		snippet := []rune(h.Snippet)
 		out = append(out, store.UnifiedHit{Kind: "courseware", Tier: tier, PackID: course[h.LectureID], LectureID: h.LectureID, Path: h.File, Title: h.Name, Snippet: string(snippet[:min(len(snippet), 180)]), Offset: h.Offset})
 	}
+	cards, err := l.searchCanvasCards(ctx, q, canvas, pack)
+	if err != nil {
+		return nil, err
+	}
+	out = append(cards, out...)
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Tier < out[j].Tier })
 	return out[:min(limit, len(out))], nil
 }

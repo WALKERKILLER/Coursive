@@ -8754,6 +8754,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get canvasLectureBadge => '课次';
 
   @override
+  String searchKindCard(String canvas) {
+    return '画布 · $canvas';
+  }
+
+  @override
   String get searchKindTranscript => '转写';
 
   @override

@@ -6,9 +6,10 @@ import '../../core/api.dart';
 import '../../l10n/l10n.dart';
 import '../../widgets/coursive_markdown.dart';
 import '../library/note_reader.dart';
+import '../library/notebooks.dart';
 import '../player/player_page.dart';
 
-/// Transcript, note and courseware matches from /api/unified-search. With a
+/// Canvas card, transcript, note and courseware matches from /api/unified-search. With a
 /// canvas or pack, matches from other courses fold under one heading.
 class UnifiedResults extends StatefulWidget {
   const UnifiedResults({
@@ -83,6 +84,25 @@ class _UnifiedResultsState extends State<UnifiedResults> {
 
   void open(Map h) {
     switch (h['kind']) {
+      case 'card':
+        final canvas = h['canvas_id'] as String;
+        if (canvas.startsWith('lec:')) {
+          Navigator.of(context, rootNavigator: true).push(
+            MaterialPageRoute(
+              builder: (_) => PlayerPage(
+                lectureId: canvas.substring(4),
+                canvasCardId: h['card_id'],
+              ),
+            ),
+          );
+        } else {
+          openNotebook(
+            context,
+            canvas,
+            h['canvas_title'] as String? ?? '',
+            initialCardId: h['card_id'],
+          );
+        }
       case 'note':
         Navigator.push(
           context,
@@ -101,6 +121,10 @@ class _UnifiedResultsState extends State<UnifiedResults> {
 
   Widget row(Map h) {
     final (icon, kind) = switch (h['kind']) {
+      'card' => (
+        Icons.gesture,
+        l10n.searchKindCard(h['canvas_title'] as String? ?? ''),
+      ),
       'transcript' => (Icons.subtitles_outlined, l10n.searchKindTranscript),
       'note' => (Icons.edit_note, l10n.searchKindNote),
       _ => (Icons.description_outlined, l10n.searchKindCourseware),
