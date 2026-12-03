@@ -155,7 +155,6 @@ extension _StudyTransforms on StudyCanvasState {
     final radius = 22 / d.zoom;
     for (final card in d.cards.reversed) {
       if (card.id == source.id ||
-          !card.onCanvas ||
           !d.editable(card.layer) ||
           !card.visualBounds.inflate(radius).contains(point)) {
         continue;

@@ -7,7 +7,7 @@ extension _StudyModules on StudyCanvasState {
           (id) => document!.cards.any(
             (c) =>
                 c.id == id &&
-                c.type != 'conversation' &&
+                c.type != 'aside' &&
                 document!.visible(c.layer),
           ),
         )
@@ -876,7 +876,7 @@ class _ConversationBodyState extends State<_ConversationBody> {
               children: [
                 for (final card in owner.document!.cards.where(
                   (v) =>
-                      v.type != 'conversation' &&
+                      v.type != 'aside' &&
                       owner.document!.visible(v.layer),
                 ))
                   CheckboxListTile(

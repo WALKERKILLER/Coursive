@@ -9,7 +9,7 @@ extension StudyGroupGeometry on StudyDocument {
   StudyCard? cardAt(Offset point) {
     StudyCard? header;
     for (final card in cards.reversed) {
-      if (!card.onCanvas || !visible(card.layer) || !card.containsWorld(point)) {
+      if (!visible(card.layer) || !card.containsWorld(point)) {
         continue;
       }
       if (!card.groupFrame) return card;
@@ -22,7 +22,6 @@ extension StudyGroupGeometry on StudyDocument {
   Iterable<StudyCard> groupCards(StudyCard frame) => cards.where(
     (c) =>
         c != frame &&
-        c.onCanvas &&
         c.layer == frame.layer &&
         frame.visualBounds.overlaps(c.visualBounds) &&
         c.corners.every(

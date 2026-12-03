@@ -1731,7 +1731,7 @@ void main() {
       await t.tap(find.byTooltip('发送'));
       await t.pumpAndSettle();
       expect(find.text('尚未配置模型，请到设置添加'), findsOneWidget);
-      expect(key.currentState!.document!.cards.where((c) => c.type != 'conversation').single.id, 'text');
+      expect(key.currentState!.document!.cards.where((c) => c.type != 'aside').single.id, 'text');
       expect(api.conversations.values.single['turns'], isNotEmpty);
 
       await t.pumpWidget(const SizedBox());

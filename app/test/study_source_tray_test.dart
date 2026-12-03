@@ -61,10 +61,10 @@ class TrayApi extends fixture.FixtureApi {
 
 Future<TrayApi> openWith(WidgetTester t, int n) async {
   final api = TrayApi(n);
-  api.conversations['chat'] = {
+  api.conversations['sidebar-chat'] = {
     'version': 1,
     'revision': 1,
-    'id': 'chat',
+    'id': 'sidebar-chat',
     'draft': '',
     // 「看图」 shows beside the materials once images are allowed.
     'allow_images': true,

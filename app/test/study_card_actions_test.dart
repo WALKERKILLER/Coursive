@@ -158,8 +158,7 @@ void main() {
   testWidgets('an aside cannot create a second card for the same chat', (
     t,
   ) async {
-    final aside = card(type: 'conversation')
-      ..generation = 'markdown-aside'
+    final aside = card(type: 'aside')
       ..conversationId = 'chat-already-in-use';
     final key = await fixture.open(
       t,

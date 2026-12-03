@@ -14,7 +14,7 @@ class _ConnectionPress {
 extension _StudyConnectionTools on StudyCanvasState {
 
   StudyCard? _editableConnectionCard(StudyDocument d, String id) => d.cards
-      .where((c) => c.id == id && c.onCanvas && d.editable(c.layer))
+      .where((c) => c.id == id && d.editable(c.layer))
       .firstOrNull;
 
   bool _beginConnectionPress(PointerDownEvent e, StudyDocument d, Offset point) {
@@ -93,7 +93,6 @@ extension _StudyConnectionTools on StudyCanvasState {
     final cards = {
       for (final c in d.cards)
         if ((c.id == link.from || c.id == link.to) &&
-            c.onCanvas &&
             d.visible(c.layer))
           c.id: c,
     };

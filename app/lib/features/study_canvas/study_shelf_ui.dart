@@ -498,7 +498,7 @@ class _ShelfState extends State<_Shelf> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(Space.sm, 0, Space.sm, Space.lg),
       children: [
-        for (final t in owner._threads)
+        for (final t in owner._archive.threads.values)
           ListTile(
             leading: const Icon(Icons.forum_outlined),
             key: ValueKey('study-history/${t.id}'),

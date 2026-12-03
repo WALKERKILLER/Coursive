@@ -20,6 +20,8 @@ All canvas operations address the canvas ID. The library skips an unrecognized d
 
 Practice takes place in Markdown or assistant chat. Existing quiz records remain available to plugins and the activity report.
 
+Opening chat history reads the sidebar conversation file on demand. Placing an aside creates a geometric card with a conversation ID. Pinning an answer creates a Markdown card with its sources. A fork of an aside snapshots the discussion as Markdown.
+
 ## Plan
 
 Unify the recording surface and focus routes, then retire historical card renderers. Change the document boundary and both clients together. Run the release checks before updating the installed Mac application.

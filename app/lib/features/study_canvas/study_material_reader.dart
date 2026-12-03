@@ -42,7 +42,7 @@ class _StudyReaderPosition {
     }
     final visible = {
       for (final card in d.cards)
-        if (d.visible(card.layer) && card.onCanvas) card.id,
+        if (d.visible(card.layer)) card.id,
     };
     if (!visible.contains(previous)) previous = null;
     if (current != null && !visible.contains(current)) {
@@ -108,7 +108,7 @@ extension _StudyMaterialReader on StudyCanvasState {
       ? widget.host.player : _reader.localVideoKeys[c.id]?.currentState?.controller;
 
   StudyCard? _primaryRecording(StudyDocument d, String lecture) => d.cards
-      .where((c) => c.courseStream && c.sourceLectureId == lecture && c.onCanvas && d.visible(c.layer))
+      .where((c) => c.courseStream && c.sourceLectureId == lecture && d.visible(c.layer))
       .firstOrNull;
 
   Future<void> _openVideoCard(
@@ -270,7 +270,7 @@ extension _StudyMaterialReader on StudyCanvasState {
     ),
     'pdfdoc' when _inlinePDF => const SizedBox.shrink(),
     'pdfdoc' => _PDFBody(owner: this, card: c),
-    'conversation' when c.passageAside => _ConversationBody(
+    'aside' => _ConversationBody(
       key: _archive.bodies.putIfAbsent(
         c.id,
         () => GlobalKey<_ConversationBodyState>(),
@@ -335,7 +335,6 @@ extension _StudyMaterialReader on StudyCanvasState {
           !(card.type == 'markdown' && !card.passageNote));
 
   void _openMaterialReader(StudyCard card) {
-    if (!card.onCanvas) return;
     if (card.type == 'video' && !_usesHostRecording(card)) {
       unawaited(_openVideoCard(document!, card, expand: true));
       return;
@@ -656,7 +655,7 @@ extension _StudyMaterialReader on StudyCanvasState {
     final d = document;
     if (d != null && id.isNotEmpty) {
       final visible = d.cards.where(
-        (card) => d.visible(card.layer) && card.onCanvas,
+        (card) => d.visible(card.layer),
       );
       final ticket = _reader.playbackTicket = PlaybackFocus.instance.request();
       var recording = _primaryRecording(d, id);

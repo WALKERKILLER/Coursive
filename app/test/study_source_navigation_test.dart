@@ -28,22 +28,13 @@ class NavigationApi extends fixture.FixtureApi {
     : super(
         (StudyDocument()
               ..camera = const Offset(80, 90)
-              ..zoom = .8
-              ..cards = [
-                StudyCard(
-                  id: 'chat',
-                  type: 'conversation',
-                  conversationId: 'saved',
-                  layer: 'main',
-                  rect: const Rect.fromLTWH(0, 0, 200, 200),
-                ),
-              ])
+              ..zoom = .8)
             .json(),
       ) {
-    conversations['saved'] = {
+    conversations['sidebar-saved'] = {
       'version': 2,
       'revision': 1,
-      'id': 'saved',
+      'id': 'sidebar-saved',
       'draft': 'still here',
       'query': {'objects': [], 'selection': {}},
       'context_scope': 'course',
@@ -114,7 +105,7 @@ void main() {
       'different excerpt lengths stay distinct (concurrent: $concurrent)',
       (t) async {
         final api = NavigationApi();
-        final turns = api.conversations['saved']!['turns'] as List;
+        final turns = api.conversations['sidebar-saved']!['turns'] as List;
         final citations = (turns.single['result'] as Map)['citations'] as List;
         final longer = '${evidence(1)['text']} with additional context';
         api.texts['file-1:0:${longer.runes.length}'] = longer;
@@ -297,7 +288,7 @@ void main() {
       await follow(t, 1);
       await t.pumpAndSettle();
       expect(d.camera, before);
-      expect(d.cards, hasLength(1));
+      expect(d.cards, isEmpty);
       api.unavailable = false;
       api.gate = Completer<void>();
       await follow(t, 1);

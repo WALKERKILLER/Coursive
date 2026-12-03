@@ -4,8 +4,7 @@ part of 'study_canvas.dart';
 const studyZoomInset = Space.md;
 const studyZoomWidth = 172.0;
 
-/// General chats live in conversation files. Older documents can use a distinct
-/// object ID for their history entry. Only a passage aside has canvas geometry.
+/// A sidecar owns the chat history. A placed aside also has a card ID and geometry.
 class _CanvasThread {
   const _CanvasThread(this.id, this.conversationId, this.title, [this.aside]);
 
@@ -13,7 +12,7 @@ class _CanvasThread {
     card.id,
     card.conversationId,
     card.title,
-    card.passageAside ? card : null,
+    card,
   );
 
   final String id, conversationId, title;
@@ -25,21 +24,8 @@ class _CanvasThread {
 }
 
 extension _CanvasThreads on StudyCanvasState {
-  List<_CanvasThread> get _threads {
-    final legacy =
-        document?.cards
-            .where((card) => card.type == 'conversation' && !card.passageAside)
-            .map(_CanvasThread.fromCard) ??
-        const <_CanvasThread>[];
-    final known = legacy.map((thread) => thread.conversationId).toSet();
-    return [
-      ...legacy,
-      ..._archive.threads.values.where((t) => !known.contains(t.conversationId)),
-    ];
-  }
-
   _CanvasThread _sidebarThread(String id) =>
-      _CanvasThread(id, id, l10n.studyThreadTitle(_threads.length + 1));
+      _CanvasThread(id, id, l10n.studyThreadTitle(_archive.threads.length + 1));
 
   Future<void> _loadSidebarThreads() async {
     try {
@@ -51,13 +37,13 @@ extension _CanvasThreads on StudyCanvasState {
         }
       });
     } on Exception {
-      // The threads embedded in older canvas documents are still available.
+      // Keep the current window’s history entries when the daemon is unavailable.
     }
   }
 
   Widget _conversationArchive() {
     if (_archive.current == null) return const SizedBox.shrink();
-    final thread = _threads.where((t) => t.id == _archive.current).firstOrNull;
+    final thread = _archive.threads[_archive.current];
     if (thread == null) return const SizedBox.shrink();
     return Positioned.fill(
       child: Offstage(
@@ -111,7 +97,6 @@ extension _CanvasThreads on StudyCanvasState {
     final source = d.cards
         .where(
           (c) =>
-              c.onCanvas &&
               bound.contains(c.id) &&
               d.visible(c.layer) &&
               c.visualBounds.overlaps(_visibleWorld),
@@ -119,8 +104,7 @@ extension _CanvasThreads on StudyCanvasState {
         .firstOrNull;
     final aside = StudyCard(
       id: studyId(),
-      type: 'conversation',
-      generation: 'markdown-aside',
+      type: 'aside',
       conversationId: thread.conversationId,
       title: thread.title,
       layer: d.activeLayer,
@@ -223,9 +207,8 @@ extension _CanvasThreads on StudyCanvasState {
     final topic = (passageAnchor?.quote ?? beside?.title ?? send ?? '').trim();
     final card = StudyCard(
       id: studyId(),
-      type: 'conversation',
+      type: 'aside',
       layer: layer,
-      generation: 'markdown-aside',
       sources: anchors,
       rect: _placeNear(
         beside?.visualBounds ?? selectionBounds,
@@ -264,7 +247,7 @@ extension _CanvasThreads on StudyCanvasState {
       var i = 0;
       i < 60 &&
           document!.cards.any(
-            (c) => c.onCanvas && c.visualBounds.inflate(16).overlaps(rect),
+            (c) => c.visualBounds.inflate(16).overlaps(rect),
           );
       i++
     ) {
@@ -342,7 +325,6 @@ extension _CanvasThreads on StudyCanvasState {
     bool free(Rect r) =>
         !d.cards.any(
           (c) =>
-              c.onCanvas &&
               d.visible(c.layer) &&
               c.visualBounds.inflate(16).overlaps(r),
         ) &&

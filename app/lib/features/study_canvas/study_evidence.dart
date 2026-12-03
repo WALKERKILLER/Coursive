@@ -478,7 +478,7 @@ extension _StudyEvidence on StudyCanvasState {
       _selected.cardIds
         ..clear()
         ..addAll(mark.selection.where((id) => d.cards.any((c) => c.id == id)));
-      if (_threads.any((t) => t.id == mark.thread)) {
+      if (_archive.threads.containsKey(mark.thread)) {
         _archive.current = mark.thread;
       }
       final r = mark.region;

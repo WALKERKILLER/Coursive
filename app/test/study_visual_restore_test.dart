@@ -59,20 +59,13 @@ class RestoredApi extends fixture.FixtureApi {
                   rect: const Rect.fromLTWH(3000, 3000, 400, 300),
                   page: 4,
                 ),
-                StudyCard(
-                  id: 'thread',
-                  type: 'conversation',
-                  layer: 'main',
-                  rect: const Rect.fromLTWH(100, 100, 300, 200),
-                  conversationId: 'saved',
-                ),
               ]))
             .json(),
       ) {
-    conversations['saved'] = {
+    conversations['sidebar-saved'] = {
       'version': 1,
       'revision': 2,
-      'id': 'saved',
+      'id': 'sidebar-saved',
       'draft': '没看懂',
       'turns': [],
       'allow_images': true,
@@ -240,7 +233,7 @@ void main() {
       t.widget<TextField>(find.byType(TextField).last).controller!.text,
       '没看懂',
     );
-    expect(api.conversations['saved']!['turns'], isEmpty);
+    expect(api.conversations['sidebar-saved']!['turns'], isEmpty);
     api.fail = false;
     await submit(t, api);
     expect(api.request?['visuals'], hasLength(1));
@@ -252,7 +245,7 @@ void main() {
     t,
   ) async {
     final api = RestoredApi();
-    api.conversations['saved']!['allow_images'] = false;
+    api.conversations['sidebar-saved']!['allow_images'] = false;
     await fixture.open(t, api);
     await fixture.openHistory(t, resume: true);
     await t.pumpAndSettle();
@@ -293,7 +286,7 @@ void main() {
       );
       await t.pumpWidget(const SizedBox());
       await t.pumpAndSettle();
-      expect(api.conversations['saved']!['draft'], '下一个问题');
+      expect(api.conversations['sidebar-saved']!['draft'], '下一个问题');
     },
   );
 

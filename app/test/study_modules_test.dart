@@ -69,26 +69,19 @@ class ShelfPlayer extends fixture.FixturePlayer {
 }
 
 void main() {
-  testWidgets('opening legacy canvas reads chat history only on request', (t) async {
-    final doc = StudyDocument()..cards.add(StudyCard(
-      id: 'old-object',
-      type: 'conversation',
-      layer: 'main',
-      rect: const Rect.fromLTWH(400, 100, 300, 200),
-      title: 'Saved discussion',
-      conversationId: 'separate-history',
-    ));
-    final api = AnswerApi(doc.json());
+  testWidgets('opening history reads the sidecar on demand and keeps the board empty', (t) async {
+    final api = AnswerApi(StudyDocument().json())
+      ..conversations['sidebar-saved'] = {
+        'id': 'sidebar-saved', 'version': 2, 'revision': 1,
+        'draft': 'Pending question', 'turns': [],
+      };
     final state = await fixture.open(t, api);
     expect(api.historyReads, isEmpty);
-    expect(find.text('Saved discussion'), findsNothing);
-    expect(find.byKey(const ValueKey('study-card/old-object')), findsNothing);
     await fixture.openHistory(t);
     await t.pumpAndSettle();
-    expect(api.historyReads, ['separate-history']);
-    expect(find.text('Saved discussion').hitTestable(), findsOneWidget);
-    expect(state.currentState!.document!.cards.single.json(), doc.cards.single.json());
-    expect(api.conversations, isEmpty);
+    expect(api.historyReads, ['sidebar-saved']);
+    expect(state.currentState!.document!.cards, isEmpty);
+    expect(api.conversations['sidebar-saved']!['draft'], 'Pending question');
     await t.pumpWidget(const SizedBox());
     await t.pumpAndSettle();
   });
@@ -163,7 +156,7 @@ void main() {
     final savedEdit = d.edit;
     expect(find.widgetWithText(ListTile, '新对话'), findsNothing);
     expect(d.edit, savedEdit);
-    expect(d.cards.where((c) => c.type == 'conversation'), isEmpty);
+    expect(d.cards.where((c) => c.type == 'aside'), isEmpty);
     expect(api.conversations, isEmpty);
     await t.pumpWidget(const SizedBox());
     await t.pumpAndSettle();

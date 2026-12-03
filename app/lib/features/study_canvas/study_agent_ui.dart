@@ -351,7 +351,7 @@ class _ConnectionPainter extends CustomPainter {
     final d = document,
         cards = {
           for (final c in document.cards)
-            if (c.onCanvas && d.visible(c.layer)) c.id: c,
+            if (d.visible(c.layer)) c.id: c,
         },
         rects = {
           for (final c in cards.values) c.id: c.visualBounds,
@@ -487,7 +487,7 @@ Iterable<({StudyConnection link, Path path, Offset end})> _connectionPaths(
 ) {
   final cards = {
     for (final c in d.cards)
-      if (c.onCanvas && d.visible(c.layer)) c.id: c,
+      if (d.visible(c.layer)) c.id: c,
   };
   final rects = {
     for (final c in cards.values) c.id: c.visualBounds,

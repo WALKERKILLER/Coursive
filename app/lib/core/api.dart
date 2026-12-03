@@ -231,7 +231,7 @@ class Api {
       await post('${canvasPath(id)}/folder/place', {'path': path}) as Map;
 
   Future<dynamic> readCanvasDocument(String id) => get('${canvasPath(id)}/document');
-  /// Card prose lives in text. Sources and connections are stored separately.
+  /// Placed aside cards carry conversation_id. Chat history lives in its sidecar.
   Future<dynamic> saveCanvasDocument(String id, Map document) => put('${canvasPath(id)}/document', document);
   Future<dynamic> readCanvasViewport(String id) => get('${canvasPath(id)}/viewport');
   Future<dynamic> saveCanvasViewport(String id, Map viewport) => put('${canvasPath(id)}/viewport', viewport);

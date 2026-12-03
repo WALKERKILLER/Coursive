@@ -146,7 +146,6 @@ extension _StudyWorkspaceSurface on StudyCanvasState {
                                     ),
                                     for (final c in d.cardPaintOrder.where(
                                       (a) =>
-                                          a.onCanvas &&
                                           d.visible(a.layer) &&
                                           (a.visualBounds.overlaps(stage) || _runningAside(a)),
                                     ))

@@ -210,7 +210,7 @@ export async function uploadCanvasFile(id, path, bytes) {
 	return response.json();
 }
 export const readCanvasDocument = (id) => get(`${canvasPath(id)}/document`);
-// Markdown is stored in text. Whole-document saves also carry sources, connections and commit_id.
+// A placed aside carries conversation_id. The conversation sidecar owns its history.
 export const saveCanvasDocument = (id, document) => api('PUT', `${canvasPath(id)}/document`, document);
 export const readCanvasViewport = (id) => get(`${canvasPath(id)}/viewport`);
 export const saveCanvasViewport = (id, viewport) => api('PUT', `${canvasPath(id)}/viewport`, viewport);

@@ -631,9 +631,9 @@ void main() {
       final fingerprint = studyTextFingerprint(handout.text);
       StudyCard mark(String id, int offset, bool note) => StudyCard(
         id: id,
-        type: note ? 'markdown' : 'conversation',
+        type: note ? 'markdown' : 'aside',
         layer: 'main',
-        generation: note ? 'markdown-annotation' : 'markdown-aside',
+        generation: note ? 'markdown-annotation' : '',
         conversationId: note ? '' : id,
         rect: Rect.fromLTWH(note ? 800 : 1150, 200, 320, 200),
         sources: [

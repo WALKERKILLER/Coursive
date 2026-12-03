@@ -66,7 +66,7 @@ class CanvasTraceOverlay extends StatelessWidget {
                 final c = document.cards
                     .where((c) => c.id == entry.card)
                     .firstOrNull;
-                if (c == null || !c.onCanvas || !document.visible(c.layer)) {
+                if (c == null || !document.visible(c.layer)) {
                   continue;
                 }
                 final world = c.rect, z = document.zoom;

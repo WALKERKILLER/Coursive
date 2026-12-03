@@ -140,7 +140,6 @@ extension _StudyInteraction on StudyCanvasState {
     final loop = Path()..addPolygon(polygon, true);
     for (final c in d.cards.where(
       (c) =>
-          c.onCanvas &&
           d.visible(c.layer) &&
           _selected.kinds.contains(studyCardSelectionKind(c)),
     )) {
@@ -373,8 +372,7 @@ extension _StudyInteraction on StudyCanvasState {
     final d = document!;
     return [
       for (final c in d.cards)
-        if (c.onCanvas &&
-            d.visible(c.layer) &&
+        if (d.visible(c.layer) &&
             (_selected.cardIds.contains(c.id) || _selected.detail.objectId == c.id))
           _Bound(
             id: c.id,
@@ -414,7 +412,7 @@ extension _StudyInteraction on StudyCanvasState {
   /// words at least half inside it, as `studyRegionSpan` does. Null when
   /// only a run can tell (a transcript).
   bool? _readable(StudyCard c, Rect? region) {
-    if (c.type == 'video' || c.type == 'conversation') return null;
+    if (c.type == 'video' || c.type == 'aside') return null;
     if (region == null) {
       return const {'image', 'pdf'}.contains(c.type)
           ? false

@@ -160,7 +160,7 @@ func TestUnifiedCanvasTwoPacksAndConversation(t *testing.T) {
 		t.Fatal(err)
 	}
 	d.Objects = append(d.Objects, imp.Objects...)
-	card := StudyObject{ID: "answer", Type: "conversation", Layer: "main", W: 320, H: 240, ConversationID: "chat"}
+	card := StudyObject{ID: "answer", Type: "aside", Layer: "main", W: 320, H: 240, ConversationID: "chat"}
 	d.Objects = append(d.Objects, card)
 	d, err = l.CanvasDocument(ctx, n.ID, &d)
 	if err != nil {

@@ -249,7 +249,7 @@ void main() {
       expect(api.request?['selection']['objects'], ['p0']);
       expect(api.uploads, isEmpty);
       final cards = key.currentState!.document!.cards;
-      expect(cards.where((c) => c.type != 'conversation').map((c) => c.id), ['p0','p1','p2']);
+      expect(cards.where((c) => c.type != 'aside').map((c) => c.id), ['p0','p1','p2']);
       expect(cards.last.passageAside, isTrue);
       expect(find.byKey(const ValueKey('outline-title')), findsNothing);
       expect(find.text('留在画布'), findsNothing);
@@ -680,8 +680,8 @@ void main() {
 
   testWidgets('dropping outside cancels and dropping on an existing aside attaches only there', (t) async {
     final d = document()..cards.add(StudyCard(
-      id: 'aside', type: 'conversation', layer: 'main', conversationId: 'existing',
-      title: 'Question', generation: 'markdown-aside',
+      id: 'aside', type: 'aside', layer: 'main', conversationId: 'existing',
+      title: 'Question',
       rect: const Rect.fromLTWH(780, 240, 440, 440),
       sources: [StudyAnchor(id:'object-p1', objectId:'p1', kind:'text')],
     ));

@@ -350,7 +350,7 @@ func (d StudyDocument) checkFormat() error {
 			return fmt.Errorf("%w：笔记引用格式", ErrStudyInvalid)
 		}
 		switch card.Type {
-		case "markdown", "file", "group", "image", "pdf", "pdfdoc", "video", "conversation", "widget":
+		case "markdown", "file", "group", "image", "pdf", "pdfdoc", "video", "aside", "widget":
 		default:
 			return fmt.Errorf("%w：不支持的卡片类型", ErrStudyInvalid)
 		}
@@ -407,7 +407,7 @@ func validateStudy(d StudyDocument, root *os.Root, dir string) error {
 		if !validStudyID(a.ID) || ids[a.ID] || !layers[a.Layer] || !finite(a.X) || !finite(a.Y) || !finite(a.W) || !finite(a.H) || a.W < 24 || a.H < 24 || a.W > 100000 || a.H > 100000 || len(a.HeaderTitle) > 960 || len(a.Title) > 960 || len(a.Text) > 800000 || !utf8.ValidString(a.Text) || !asset(a.Path) || !asset(a.Source) {
 			return invalid("卡片或素材引用")
 		}
-		if a.Type == "conversation" && !validStudyID(a.ConversationID) {
+		if a.Type == "aside" && !validStudyID(a.ConversationID) {
 			return invalid("对话标识")
 		}
 		if !finite(a.ExpandedH) || a.ExpandedH < 0 || a.ExpandedH > 100000 {

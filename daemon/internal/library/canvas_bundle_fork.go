@@ -61,7 +61,7 @@ func (l *Library) captureBundleFork(ctx context.Context, out *bundleSnapshot, op
 			c.Text = c.Title
 		}
 	}
-	if c.Type == "conversation" {
+	if c.Type == "aside" {
 		var conv StudyConversation
 		if err := readForkConversation(h, c.ConversationID, &conv); err != nil && !os.IsNotExist(err) {
 			return err

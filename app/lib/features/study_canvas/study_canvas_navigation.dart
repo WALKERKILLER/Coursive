@@ -136,7 +136,7 @@ extension _StudyCanvasNavigation on StudyCanvasState {
   void _fit() {
     final d = document!;
     final cards = d.cards.where(
-      (a) => a.onCanvas && d.visible(a.layer),
+      (a) => d.visible(a.layer),
     );
     var r = cards.isEmpty
         ? const Rect.fromLTWH(0, 0, 880, 550)

@@ -69,20 +69,9 @@ void main() {
           'sources': [],
         },
       };
-      api.doc =
-          (StudyDocument()
-                ..cards.add(
-                  StudyCard(
-                    id: 'chat',
-                    type: 'conversation',
-                    conversationId: 'saved',
-                    layer: 'main',
-                    rect: const Rect.fromLTWH(0, 0, 200, 200),
-                  ),
-                ))
-              .json();
-      api.conversations['saved'] = {
-        'id': 'saved',
+      api.doc = StudyDocument().json();
+      api.conversations['sidebar-saved'] = {
+        'id': 'sidebar-saved',
         'version': 2,
         'revision': 1,
         'draft': 'this screenshot',
@@ -107,8 +96,8 @@ void main() {
       api.gate!.complete();
       await t.pumpAndSettle();
       expect(api.request, isNull);
-      expect(api.conversations['saved']!['turns'].single['state'], 'cancelled');
-      expect(api.conversations['saved']!['turns'].single['attachments'], [
+      expect(api.conversations['sidebar-saved']!['turns'].single['state'], 'cancelled');
+      expect(api.conversations['sidebar-saved']!['turns'].single['attachments'], [
         snapshot,
       ]);
       await t.pumpWidget(const SizedBox());
@@ -125,14 +114,14 @@ void main() {
       await t.pumpAndSettle();
       expect(api.request!['attachments'], [snapshot]);
       expect(
-        api.conversations['saved']!['turns'].single['id'],
+        api.conversations['sidebar-saved']!['turns'].single['id'],
         api.request!['turn_id'],
       );
       expect(api.request!['turn_id'], isNot('run'));
       expect(api.request!['question'], 'this screenshot');
       expect(api.uploadedSnapshot, isNull);
-      expect(api.conversations['saved']!['turns'], hasLength(1));
-      expect(api.conversations['saved']!['draft_attachments'], isEmpty);
+      expect(api.conversations['sidebar-saved']!['turns'], hasLength(1));
+      expect(api.conversations['sidebar-saved']!['draft_attachments'], isEmpty);
       expect(
         t.widget<TextField>(find.byType(TextField).last).controller!.text,
         'next draft',

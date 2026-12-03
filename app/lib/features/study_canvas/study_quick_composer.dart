@@ -12,7 +12,6 @@ extension _StudyQuickComposer on StudyCanvasState {
         d.cards
             .where(
               (c) =>
-                  c.onCanvas &&
                   d.visible(c.layer) &&
                   !_selected.cardIds.contains(c.id) &&
                   _selected.detail.objectId != c.id,

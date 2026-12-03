@@ -7,7 +7,7 @@ extension _StudyCardView on StudyCanvasState {
       return;
     }
     if (collapsed) card.expandedH = card.rect.height;
-    final minHeight = card.type == 'conversation' ? 160.0 : 240.0;
+    final minHeight = card.type == 'aside' ? 160.0 : 240.0;
     card
       ..collapsed = collapsed
       ..rect = Rect.fromLTWH(
@@ -20,7 +20,7 @@ extension _StudyCardView on StudyCanvasState {
 
   bool _keepCardBody(StudyCard card) {
     if (_runningAside(card)) return true;
-    if (_reader.isOpen && card.type != 'markdown' && card.type != 'conversation') return false;
+    if (_reader.isOpen && card.type != 'markdown' && card.type != 'aside') return false;
     return _view.visibility.showsDetail(card.visualBounds);
   }
 
@@ -91,7 +91,7 @@ extension _StudyCardView on StudyCanvasState {
           if (c.collapsed) _togglePassage(c);
           _update(() { _editingPassage = c.id; _passageEditCheckpoint = null; });
         }),
-      if (compactHeader && c.type != 'conversation')
+      if (compactHeader && c.type != 'aside')
         (l10n.studyCardAsk, Icons.add_comment_outlined,
             () => _askAboutCard(c)),
       if (d.editable(c.layer)) (l10n.commonRename, Icons.drive_file_rename_outline, () => _renameCard(c)),
@@ -178,12 +178,12 @@ extension _StudyCardView on StudyCanvasState {
                       Icon(
                         switch (c.type) {
                           'video' => Icons.smart_display_outlined,
-                          'conversation' => Icons.forum_outlined,
+                          'aside' => Icons.forum_outlined,
                           'image' => Icons.image_outlined,
                           _ => Icons.description_outlined,
                         },
                         size: 16,
-                        color: c.type == 'conversation'
+                        color: c.type == 'aside'
                             ? cs.primary
                             : cs.onSurfaceVariant,
                       ),
@@ -272,7 +272,7 @@ extension _StudyCardView on StudyCanvasState {
                               _passageEditCheckpoint = null;
                             }),
                           ),
-                        if (!compactHeader && c.type != 'conversation')
+                        if (!compactHeader && c.type != 'aside')
                           Draggable<String>(
                             data: c.id,
                             feedback: Material(

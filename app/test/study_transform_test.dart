@@ -158,13 +158,12 @@ void main() {
       'video',
       'pdfdoc',
       'markdown',
-      'conversation',
+      'aside',
     ]) {
       final d = StudyDocument();
       final card = StudyCard(
         id: 'card',
         type: type,
-        generation: type == 'conversation' ? 'markdown-aside' : '',
         layer: 'main',
         rect: const Rect.fromLTWH(100, 100, 400, 200),
         contentScale: 1.25,
@@ -190,7 +189,7 @@ void main() {
       expect(card.contentScale, 1.25);
       expect((t.corners.first - fixed).distance, lessThan(1e-8));
       final stored = StudyDocument.fromJson(d.json()).cards.single;
-      expect(stored.expandedH, type == 'conversation' ? closeTo(250, 1e-8) : 0);
+      expect(stored.expandedH, type == 'aside' ? closeTo(250, 1e-8) : 0);
       d.undo();
       expect(d.cards.single.expandedH, 0);
     }

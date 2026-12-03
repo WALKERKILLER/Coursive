@@ -29,6 +29,7 @@ func TestRetiredCanvasCannotReplaceCourseMaterials(t *testing.T) {
 	board := filepath.Join(dir, "study-canvas.json")
 	for _, raw := range []string{
 		`{"version":3,"objects":[{"type":"practice","blocks":[{"type":"exercise","text":"original prompt"}]}]}`,
+		`{"version":6,"objects":[{"type":"conversation","conversation_id":"existing","w":0,"h":0}]}`,
 		`{"version":100,"objects":[],"future_field":"unique content"}`,
 	} {
 		if err := os.WriteFile(board, []byte(raw), 0600); err != nil {

@@ -200,7 +200,7 @@ class StudyCard {
     'pdfdoc' || 'pdf' => StudyCardFamily.paper,
     'video' => StudyCardFamily.recording,
     'image' => StudyCardFamily.image,
-    'conversation' => StudyCardFamily.aside,
+    'aside' => StudyCardFamily.aside,
     'widget' => StudyCardFamily.liveCard,
     _ => StudyCardFamily.file,
   };
@@ -209,19 +209,18 @@ class StudyCard {
   bool get officeOriginal => type == 'markdown' &&
       (generation == 'office-original' || generation == 'office-edited');
   bool get markdownReader => type == 'markdown' && !passageNote;
-  bool get passageAside => type == 'conversation' && generation == 'markdown-aside';
+  bool get passageAside => type == 'aside';
   bool get passageNote => type == 'markdown' && generation == 'markdown-annotation';
   bool get passageLinked => passageAside || passageNote;
-  bool get onCanvas => type != 'conversation' || passageAside;
   bool get courseStream => type == 'video' && sourceLectureId.isNotEmpty && path.isEmpty && originalPath.isEmpty;
-  bool get duplicable => type != 'conversation';
+  bool get duplicable => type != 'aside';
   bool get readingSurface =>
       passageAside || type == 'markdown' || type == 'pdf' || type == 'pdfdoc';
   bool get pinnedAnswer =>
       type == 'markdown' &&
       generation.startsWith('canvas-turn:');
   factory StudyCard.fromJson(Map m) {
-    const kinds = {'markdown', 'file', 'group', 'image', 'pdf', 'pdfdoc', 'video', 'conversation', 'widget'};
+    const kinds = {'markdown', 'file', 'group', 'image', 'pdf', 'pdfdoc', 'video', 'aside', 'widget'};
     final noteId = m['note_id'] as String? ?? '';
     if (!kinds.contains(m['type']) ||
         const {'lesson-note', 'linked-note'}.contains(m['generation']) ||

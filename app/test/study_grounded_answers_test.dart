@@ -78,14 +78,6 @@ StudyDocument canvas() => StudyDocument()
       title: '远处',
       text: 'Far away text.',
     ),
-    StudyCard(
-      id: 'chat',
-      type: 'conversation',
-      layer: 'main',
-      rect: const Rect.fromLTWH(500, 600, 300, 200),
-      title: '对话 1',
-      conversationId: 'chat',
-    ),
   ]);
 
 /// Opens the canvas with a saved conversation already on stage.
@@ -97,10 +89,10 @@ Future<GlobalKey<StudyCanvasState>> openWith(
   fixture.FixturePlayer? player,
 }) async {
   final a = api ?? fixture.FixtureApi((doc ?? canvas()).json());
-  a.conversations['chat'] = {
+  a.conversations['sidebar-chat'] = {
     'version': 1,
     'revision': 1,
-    'id': 'chat',
+    'id': 'sidebar-chat',
     'draft': '',
     'query': {'objects': [], 'selection': {}, 'include_video': false},
     'turns': turns,
@@ -423,7 +415,7 @@ void main() {
       );
       await t.pumpAndSettle();
       final pinned = d.cards.last;
-      expect(pinned.generation, 'canvas-turn:chat:t1');
+      expect(pinned.generation, 'canvas-turn:sidebar-chat:t1');
       expect(pinned.text, '同样的回答');
       expect(pinned.sources.single.objectId, 'text');
       expect(pinned.rect.overlaps(d.cards.first.rect.inflate(16)), isFalse);

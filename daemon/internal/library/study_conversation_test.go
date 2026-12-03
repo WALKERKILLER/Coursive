@@ -50,7 +50,7 @@ func TestStudyConversationIsolationCASAndUpgradeBackup(t *testing.T) {
 		t.Fatal("accepted traversal")
 	}
 	before.Version = 3
-	before.Objects = append(before.Objects, StudyObject{ID: "chat", Type: "conversation", ConversationID: "first", Layer: "main", W: 520, H: 620, Title: "AI"})
+	before.Objects = append(before.Objects, StudyObject{ID: "chat", Type: "aside", ConversationID: "first", Layer: "main", W: 520, H: 620, Title: "AI"})
 	if _, e = l.SaveStudyCanvas(ctx, "one", before); e != nil {
 		t.Fatal(e)
 	}
