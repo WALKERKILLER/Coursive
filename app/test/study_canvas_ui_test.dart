@@ -206,6 +206,8 @@ class FixtureApi extends Api {
 }
 
 class FixturePlayer implements LecturePlayer {
+  @override
+  final List<Chapter> chapters = [];
   bool pausedAfterCitation = false;
   @override
   Future<void> showFrameAt(int ms, {int? ticket}) async {
@@ -292,7 +294,6 @@ Future<GlobalKey<StudyCanvasState>> open(
             video: video ?? const Text('视频占位'),
             readClipboardImage: clipboardImage ?? () async => null,
             readClipboardFiles: clipboard ?? () async => [],
-            panel: const SizedBox(width: 240),
             onBack: onBack ?? () {},
           ),
         ),

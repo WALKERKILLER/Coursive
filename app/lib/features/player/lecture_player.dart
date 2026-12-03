@@ -158,8 +158,6 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
   final seekEvents = ValueNotifier<int>(0);
   final buffer = ValueNotifier(Duration.zero);
 
-  /// Asks the side panel to show a tab ('outline', 'transcript', …).
-  final panelTab = ValueNotifier<String?>(null);
   Duration duration = Duration.zero;
   bool playing = false, buffering = false, boosting = false;
   double rate = 1, volume = 100;
@@ -177,8 +175,6 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
   List<Note> notes = [];
   List<Chapter> chapters = [];
   List<CoursewareFile> courseware = [];
-  bool outlineBusy = false;
-  String? outlineError;
   bool loading = true;
   Object? loadError, mediaError;
   bool mediaLoading = false;
@@ -331,36 +327,6 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
           .toList();
       notifyListeners();
     } catch (_) {}
-  }
-
-  /// Asks the assistant host to write the outline (one model call over the
-  /// whole transcript), by main stage or, when [detailed], by topic. Errors
-  /// land in [outlineError].
-  Future<void> generateOutline({bool detailed = false}) async {
-    if (outlineBusy) return;
-    outlineBusy = true;
-    outlineError = null;
-    notifyListeners();
-    try {
-      final r = (await api.post('/agent/timeline', {
-        'lecture_id': lectureId,
-        'detail': detailed ? 'detailed' : 'concise',
-      }, const Duration(minutes: 4)) as Map).cast<String, dynamic>();
-      chapters = jsonList(r['chapters'])
-          .map((e) => Chapter((e as Map).cast<String, dynamic>()))
-          .toList();
-    } catch (e) {
-      outlineError = '$e';
-    } finally {
-      outlineBusy = false;
-      if (!_disposed) notifyListeners();
-    }
-  }
-
-  Future<void> deleteOutline() async {
-    chapters = [];
-    notifyListeners();
-    await api.delete('/api/lectures/$lectureId/timeline');
   }
 
   int chapterAt(int ms) {
@@ -730,6 +696,5 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
     seekEvents.dispose();
     position.dispose();
     buffer.dispose();
-    panelTab.dispose();
   }
 }

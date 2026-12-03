@@ -131,7 +131,7 @@ extension _StudyModules on StudyCanvasState {
     if (action == 'lecture') {
       final card = _primaryRecording(document!, widget.ctl.lectureId);
       if (card == null) {
-        openLectureReader(showTools: false);
+        openLectureReader();
         return;
       }
       document!.camera =

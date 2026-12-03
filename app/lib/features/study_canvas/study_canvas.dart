@@ -34,6 +34,7 @@ import '../../widgets/coursive_markdown.dart';
 import '../../widgets/reading_selection_menu.dart';
 import '../../l10n/l10n.dart';
 import '../player/lecture_player.dart';
+import '../player/recording_navigation.dart';
 import '../materials/unified_search.dart';
 import '../library/canvas_folder_browser.dart';
 import '../library/note_reader.dart' show openRef;
@@ -154,7 +155,6 @@ class StudyCanvas extends StatefulWidget {
     this.packIds = const [],
     this.initialIntent = '',
     this.video = const SizedBox.shrink(),
-    this.panel = const SizedBox.shrink(),
     this.openRecording = false,
     this.pdfLibraryRoot,
     this.focusCard,
@@ -173,7 +173,7 @@ class StudyCanvas extends StatefulWidget {
   bool get standalone => host.standalone;
   Api get api => host.api;
   LecturePlayer get ctl => host.player!;
-  final Widget video, panel;
+  final Widget video;
   final bool openRecording;
   final String? pdfLibraryRoot;
   final Future<Uint8List?> Function() readClipboardImage;
@@ -430,7 +430,7 @@ class StudyCanvasState extends State<StudyCanvas>
           if (widget.focusCard case final id?) {
             _locateMemoryCard(id);
           } else if (widget.openRecording) {
-            openLectureReader(showTools: false);
+            openLectureReader();
           }
           if (widget.initialFiles.isNotEmpty) await _import(provided: widget.initialFiles);
           if (mounted && widget.initialIntent.isNotEmpty) {
@@ -767,7 +767,7 @@ class StudyCanvasState extends State<StudyCanvas>
   }
 
   /// Opens the lecture's own reading tools at the primary recording.
-  void openLectureReader({bool showTools = true}) {
+  void openLectureReader() {
     final d = document, player = widget.host.player;
     if (d == null || player == null) return;
     final card = _primaryRecording(d, player.lectureId);
@@ -775,19 +775,7 @@ class StudyCanvasState extends State<StudyCanvas>
       _reader.libraryRecording = card == null;
       _reader.current = card?.id;
       _reader.previous = _reader.aside = null;
-      _reader.lectureTools = showTools;
       _drawer.tab = null;
-    });
-  }
-
-  Future<void> askAboutLecture(String text) async {
-    final d = document, player = widget.host.player;
-    if (d == null || player == null) return;
-    final card = _primaryRecording(d, player.lectureId);
-    if (!_reader.libraryRecording && (card == null || _reader.current != card.id)) return;
-    await _openAssistantCapsule(prompt: text, sourceQuery: {
-      'objects': [if (card != null && !_reader.libraryRecording) card.id], 'include_video': true,
-      'video_ms': player.position.value.inMilliseconds,
     });
   }
 

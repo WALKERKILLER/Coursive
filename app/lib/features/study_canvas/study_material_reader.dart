@@ -27,7 +27,7 @@ class _StudyReaderPosition {
     return request.ticket;
   }
 
-  bool lectureTools = false, libraryRecording = false;
+  bool libraryRecording = false;
   bool get isOpen => current != null || libraryRecording;
   Object? frameRequest;
   final recordings =
@@ -324,7 +324,6 @@ extension _StudyMaterialReader on StudyCanvasState {
     }
     _update(() {
       _reader.current = card.id;
-      _reader.lectureTools = false;
       _reader.previous = _reader.aside = null;
     });
   }
@@ -370,8 +369,8 @@ extension _StudyMaterialReader on StudyCanvasState {
             close: _closeMaterialReader,
             aside: null,
             closeAside: () {},
-            actions: [_lectureToolsButton()],
-            body: _lectureReadingBody(widget.video),
+            actions: _recordingNavigation(widget.ctl),
+            body: widget.video,
           ),
         for (final card in [?previous, ?focused])
           Offstage(
@@ -529,39 +528,23 @@ extension _StudyMaterialReader on StudyCanvasState {
             icon: const Icon(Icons.record_voice_over_outlined),
             onPressed: () => _transcribeClip(d, card),
           ),
-        if (card.type == 'lecture') _lectureToolsButton(),
+        if (card.type == 'lecture') ..._recordingNavigation(widget.ctl),
       ],
       body: switch (card.type) {
-        'lecture' => _lectureReadingBody(body),
         'pdfdoc' || 'pdf' => _paperReader(d, card, body),
         _ => body,
       },
     );
   }
 
-  Widget _lectureToolsButton() => IconButton(
-    tooltip: l10n.studyShelfPanel,
-    icon: const Icon(Icons.subtitles_outlined),
-    isSelected: _reader.lectureTools,
-    onPressed: () =>
-        _update(() => _reader.lectureTools = !_reader.lectureTools),
-  );
-
-  Widget _lectureReadingBody(Widget video) {
-    if (!_reader.lectureTools) return video;
-    return LayoutBuilder(
-      builder: (_, size) {
-        final wide = size.maxWidth >= 800;
-        return Flex(
-          direction: wide ? Axis.horizontal : Axis.vertical,
-          children: [
-            Expanded(flex: wide ? 2 : 1, child: video),
-            Expanded(child: widget.panel),
-          ],
-        );
-      },
-    );
-  }
+  List<Widget> _recordingNavigation(LecturePlayer player) => [
+    if (player.segments.isNotEmpty || player.chapters.isNotEmpty)
+      IconButton(
+        tooltip: l10n.studyShelfPanel,
+        icon: const Icon(Icons.list_alt_outlined),
+        onPressed: () => navigateRecording(context, player),
+      ),
+  ];
 
   void _extractCaption(StudyDocument d, StudyCard source) {
     final ctl = widget.ctl, ms = widget.ctl.position.value.inMilliseconds;

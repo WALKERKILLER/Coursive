@@ -14,7 +14,6 @@ import '../../widgets/report_screen.dart';
 import '../../widgets/states.dart';
 import '../player/lecture_player.dart';
 import '../player/player_view.dart';
-import '../player/side_panel.dart';
 import 'study_canvas.dart';
 import 'study_page_tabs.dart';
 import 'study_canvas_surface.dart';
@@ -90,7 +89,7 @@ class _LectureCanvasPageState extends State<LectureCanvasPage> {
         }, resumeRecording: true),
       );
     } else {
-      _canvas.currentState?.openLectureReader(showTools: false);
+      _canvas.currentState?.openLectureReader();
     }
   }
 
@@ -370,11 +369,6 @@ class _LectureCanvasPageState extends State<LectureCanvasPage> {
                                   : l10n.playerNoVideo,
                             ),
                           ),
-                    panel: PlayerSidePanel(
-                      ctl: ctl,
-                      onAsk: (text) =>
-                          _canvas.currentState?.askAboutLecture(text),
-                    ),
                     fullscreen: _fullscreen,
                     onBack: _leave,
                   ),
