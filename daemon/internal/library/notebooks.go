@@ -152,7 +152,12 @@ func (l *Library) createBoundNotebook(ctx context.Context, title string, packs, 
 	return n, nil
 }
 
-func (l *Library) Notebooks(courseID string) ([]Notebook, error) {
+func readableNotebook(h CanvasHandle) (bool, error) {
+	_, err := h.document()
+	return err == nil, err
+}
+
+func (l *Library) notebooks(courseID string, include func(CanvasHandle) (bool, error)) ([]Notebook, error) {
 	out := []Notebook{}
 	r, err := os.OpenRoot(l.Root)
 	if err != nil {
@@ -192,9 +197,23 @@ func (l *Library) Notebooks(courseID string) ([]Notebook, error) {
 		if e != nil {
 			return nil, e
 		}
-		if courseID == "" || slices.Contains(n.PackIDs, courseID) {
-			out = append(out, n)
+		if courseID != "" && !slices.Contains(n.PackIDs, courseID) {
+			continue
 		}
+		if include != nil {
+			h := CanvasHandle{CanonicalID: "nb:" + n.ID, Kind: "notebook", Root: r, Dir: "notebooks/" + n.ID, meta: n}
+			ok, err := include(h)
+			if unavailableCanvasEntry(err) {
+				continue
+			}
+			if err != nil {
+				return nil, err
+			}
+			if !ok {
+				continue
+			}
+		}
+		out = append(out, n)
 	}
 	return out, nil
 }

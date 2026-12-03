@@ -177,7 +177,7 @@ func (l *Library) CourseCatalog(ctx context.Context, courseID string) ([]Catalog
 			}
 		}
 	}
-	notebooks, err := l.Notebooks(courseID)
+	notebooks, err := l.notebooks(courseID, readableNotebook)
 	if err != nil {
 		return nil, err
 	}

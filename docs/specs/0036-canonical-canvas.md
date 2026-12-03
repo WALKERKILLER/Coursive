@@ -20,6 +20,8 @@ A Markdown card with a `note_id` reads its body from that note within the canvas
 
 All canvas operations address the canvas ID. The library skips an unrecognized document or returns an explicit unavailable state for that document. Discovery and failed opens preserve the original bytes. A fresh document must be distinguishable from an old one before writing. Other canvases, ordinary course files and lesson metadata remain accessible when an old canvas is present. A notebook containing only split history is excluded from discovery. A current-format document beside that history remains readable. Notebook deletion preserves the archived directory.
 
+The daemon derives a course home notebook ID from the course ID and document format. All devices opening the same course in this format use the same home. Its materials stay in the physical course folder. Discovery and review selection skip retired boards and pages. A hidden bound page still prevents deleting its parent.
+
 A PDF import retains its original file and renders the first page. An extracted page uses the same `pdf` card type with `page_only` and a one-based page number. A column arranges cards on one board. Fixed pages keep their page number when detached or forked, including when resolving quoted text.
 
 Practice takes place in Markdown or assistant chat. Existing quiz records remain available to plugins and the activity report.

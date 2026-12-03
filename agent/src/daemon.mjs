@@ -148,6 +148,7 @@ export const readCanvasOriginal = (id, card) => get(`${canvasPath(id)}/cards/${e
 export const readCanvasCardNote = (id, card) => get(cardNotePath(id, card));
 export const saveCanvasCardNote = (id, card, noteId, baseBody, body) =>
   api('PUT', cardNotePath(id, card), {note_id: noteId, base_body: baseBody, body});
+// Let the daemon pick the course home for the installed document format.
 export const courseCanvasHome = id => api("POST", `/api/courses/${encodeURIComponent(id)}/canvas-home`, {});
 export const canvasTabs = id => get(`${canvasPath(id)}/tabs`);
 export const createCanvasTab = (id, title) => api("POST", `${canvasPath(id)}/tabs`, {title});

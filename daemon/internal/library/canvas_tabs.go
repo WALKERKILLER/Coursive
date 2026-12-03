@@ -7,11 +7,12 @@ import (
 	"errors"
 	"os"
 	"sort"
+	"strconv"
 	"strings"
 )
 
 // Binding is published in the same staged directory as the new notebook.
-// Older clients may rewrite notebook.json without losing this relation.
+// A page and its primary board share one materials folder.
 type canvasFolderBinding struct {
 	Parent string `json:"parent,omitempty"`
 	Nonce  string `json:"nonce,omitempty"`
@@ -25,7 +26,7 @@ func boundNotebookID(domain, owner, nonce string) string {
 
 func (b canvasFolderBinding) notebookID() string {
 	if b.Course != "" {
-		return boundNotebookID("course", b.Course, "")
+		return boundNotebookID("course", b.Course, strconv.Itoa(studyDocumentVersion))
 	}
 	if b.Parent != "" {
 		return boundNotebookID("page", b.Parent, b.Nonce)
@@ -99,12 +100,26 @@ func (l *Library) CanvasTabs(ctx context.Context, id string) (CanvasTabList, err
 		return out, err
 	}
 	defer h.Root.Close()
-	return l.tabsOf(h)
+	return l.tabsOf(h, false)
 }
 
-func (l *Library) tabsOf(h CanvasHandle) (CanvasTabList, error) {
+func (l *Library) tabsOf(h CanvasHandle, includeRetired bool) (CanvasTabList, error) {
 	out := CanvasTabList{Owner: h.CanonicalID, Tabs: []CanvasTab{{ID: h.CanonicalID, Title: h.meta.Title}}}
-	notes, err := l.Notebooks("")
+	if !includeRetired {
+		if _, err := h.document(); err != nil {
+			return out, err
+		}
+	}
+	notes, err := l.notebooks("", func(child CanvasHandle) (bool, error) {
+		b, err := readFolderBinding(child)
+		if err != nil || b.Parent != out.Owner {
+			return false, err
+		}
+		if includeRetired {
+			return true, nil
+		}
+		return readableNotebook(child)
+	})
 	if err != nil {
 		return out, err
 	}
@@ -112,17 +127,7 @@ func (l *Library) tabsOf(h CanvasHandle) (CanvasTabList, error) {
 		return notes[i].CreatedAt < notes[j].CreatedAt || notes[i].CreatedAt == notes[j].CreatedAt && notes[i].ID < notes[j].ID
 	})
 	for _, n := range notes {
-		child := CanvasHandle{Root: h.Root, Dir: "notebooks/" + n.ID, Kind: "notebook", meta: n}
-		b, err := readFolderBinding(child)
-		if unavailableCanvasEntry(err) {
-			continue
-		}
-		if err != nil {
-			return out, err
-		}
-		if b.Parent == out.Owner {
-			out.Tabs = append(out.Tabs, CanvasTab{ID: "nb:" + n.ID, Title: n.Title})
-		}
+		out.Tabs = append(out.Tabs, CanvasTab{ID: "nb:" + n.ID, Title: n.Title})
 	}
 	return out, nil
 }
@@ -162,6 +167,9 @@ func (l *Library) CourseCanvasHome(ctx context.Context, course string) (CanvasTa
 		}
 		if found != b {
 			return CanvasTab{}, ErrStudyConflict
+		}
+		if _, err := h.document(); err != nil {
+			return CanvasTab{}, err
 		}
 		return CanvasTab{ID: id, Title: h.meta.Title}, nil
 	}

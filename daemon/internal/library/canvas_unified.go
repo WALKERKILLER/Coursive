@@ -401,7 +401,7 @@ func (l *Library) walkCanvasDocumentsLocked(ctx context.Context, pack, q string,
 		}
 		return visit(h, d)
 	}
-	notes, err := l.Notebooks(pack)
+	notes, err := l.notebooks(pack, nil)
 	if err != nil {
 		return err
 	}
@@ -570,7 +570,7 @@ func (l *Library) deleteCanvas(ctx context.Context, id string, onlyEmpty bool) e
 	if h.Kind == "lecture" {
 		err = h.Root.Remove(h.Dir + "/study-canvas.json")
 	} else {
-		tabs, err := l.tabsOf(h)
+		tabs, err := l.tabsOf(h, true)
 		if err != nil {
 			return err
 		}

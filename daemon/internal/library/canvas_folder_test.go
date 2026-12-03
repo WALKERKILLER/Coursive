@@ -3,6 +3,7 @@ package library
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"os"
@@ -283,5 +284,113 @@ func TestFolderVideoSnapshotIsIndependentOfTheMutableOriginal(t *testing.T) {
 	data, err := os.ReadFile(l.Abs(card.Source))
 	if err != nil || string(data) != "frame" {
 		t.Fatalf("snapshot: %q %v", data, err)
+	}
+}
+
+func TestCourseHomeReopensMaterialsWithRetiredBoards(t *testing.T) {
+	l, _ := reviewFixture(t)
+	ctx := t.Context()
+	legacyID := boundNotebookID("course", "os", "")
+	dir := filepath.Join(l.Root, "notebooks", legacyID)
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	doc := emptyNotebook()
+	doc.Version = 9
+	doc.Strokes = []StudyStroke{{ID: "archive", Layer: "main", Tool: "pen", Width: 2, Points: [][3]float64{{60, 80, .52}}}}
+	legacy, err := json.Marshal(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	originals := map[string][]byte{
+		filepath.Join(dir, "notebook.json"):      []byte(`{"schema_version":2,"title":"Older course","course_id":"os","pack_ids":["os"],"id":"` + legacyID + `"}`),
+		filepath.Join(dir, "canvas-folder.json"): []byte(`{"course":"os"}`),
+		filepath.Join(dir, "study-canvas.json"):  legacy,
+	}
+	lecture, err := l.Store.Lecture(ctx, "one")
+	if err != nil {
+		t.Fatal(err)
+	}
+	lectureDir := filepath.Join(l.Root, lecture.Dir)
+	originals[filepath.Join(lectureDir, "study-canvas.json")] = legacy
+	originals[filepath.Join(lectureDir, "lecture.mp4")] = []byte("original recording")
+	originals[filepath.Join(lectureDir, "transcript.srt")] = []byte("1\n00:00:00,000 --> 00:00:01,000\nOriginal transcript\n")
+	for path, data := range originals {
+		if err := os.WriteFile(path, data, 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if target, err := l.CourseReviewTarget(ctx, "os"); err != nil || target != "" {
+		t.Fatalf("review offered a retired recording board: %q, %v", target, err)
+	}
+	if _, err := l.UploadFolderMaterial(ctx, "lec:one", "syllabus.md", strings.NewReader("original syllabus")); err != nil {
+		t.Fatal(err)
+	}
+	home, err := l.CourseCanvasHome(ctx, "os")
+	if err != nil || home.ID == "nb:"+legacyID {
+		t.Fatalf("course routed to a retired board: %+v, %v", home, err)
+	}
+	other, _ := reviewFixture(t)
+	fresh, err := other.CourseCanvasHome(ctx, "os")
+	if err != nil || fresh.ID != home.ID {
+		t.Fatalf("offline course identities diverged: %v %v %v", home, fresh, err)
+	}
+	imported, err := l.PlaceFolderMaterial(ctx, home.ID, "syllabus.md")
+	if err != nil || len(imported.Objects) != 1 || imported.Objects[0].Text != "original syllabus" {
+		t.Fatalf("course material unavailable: %+v %v", imported, err)
+	}
+	current, err := l.CanvasDocument(ctx, home.ID, nil)
+	if err != nil || current.Version != studyDocumentVersion {
+		t.Fatal(current, err)
+	}
+	current.Objects = append(current.Objects, imported.Objects...)
+	if _, err = l.CanvasDocument(ctx, home.ID, &current); err != nil {
+		t.Fatal(err)
+	}
+	child, err := l.CreateCanvasTab(ctx, home.ID, "archived page")
+	if err != nil {
+		t.Fatal(err)
+	}
+	page := filepath.Join(l.Root, "notebooks", strings.TrimPrefix(child.ID, "nb:"), "study-canvas.json")
+	if err := os.WriteFile(page, legacy, 0600); err != nil {
+		t.Fatal(err)
+	}
+	originals[page] = legacy
+	tabs, err := l.CanvasTabs(ctx, home.ID)
+	if err != nil || len(tabs.Tabs) != 1 || tabs.Tabs[0] != home {
+		t.Fatalf("retired tab offered: %+v %v", tabs, err)
+	}
+	if target, err := l.CourseReviewTarget(ctx, "os"); err != nil || target != home.ID {
+		t.Fatalf("wrong review canvas: %q %v", target, err)
+	}
+	catalog, err := l.CourseCatalog(ctx, "os")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range catalog {
+		if entry.CanvasID == legacyID || "nb:"+entry.CanvasID == child.ID {
+			t.Fatal("catalog offered retired board", entry)
+		}
+	}
+	if err := l.DeleteCanvas(ctx, home.ID); !errors.Is(err, ErrStudyConflict) {
+		t.Fatal("deletion bypassed a hidden child", err)
+	}
+	for path, data := range originals {
+		got, err := os.ReadFile(path)
+		if err != nil || !bytes.Equal(got, data) {
+			t.Fatalf("archive modified: %s, %v", filepath.Base(path), err)
+		}
+	}
+	// A collision in the current generation cannot be adopted or overwritten.
+	path := filepath.Join(l.Root, "notebooks", strings.TrimPrefix(home.ID, "nb:"), "study-canvas.json")
+	if err := os.WriteFile(path, legacy, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := l.CourseCanvasHome(ctx, "os"); !errors.Is(err, ErrStudyInvalid) {
+		t.Fatal("unsupported collision opened", err)
+	}
+	got, err := os.ReadFile(path)
+	if err != nil || !bytes.Equal(got, legacy) {
+		t.Fatal("unsupported collision overwritten", err)
 	}
 }

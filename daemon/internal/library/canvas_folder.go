@@ -110,7 +110,7 @@ func (l *Library) canvasFolderRoot(ctx context.Context, id string) (*os.Root, st
 		if err != nil {
 			return nil, "", err
 		}
-		owner = "nb:" + boundNotebookID("course", course, "")
+		owner = "nb:" + (canvasFolderBinding{Course: course}).notebookID()
 	}
 	parent, err := openMaterialDirectory(h.Root, dir)
 	if err != nil {

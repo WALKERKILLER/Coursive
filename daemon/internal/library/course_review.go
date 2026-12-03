@@ -9,15 +9,20 @@ import (
 	"unicode/utf8"
 )
 
-// CourseReviewTarget returns a single course notebook, including a legacy
-// course_id binding. In its absence, a one-lecture course has a stable target.
+// Reviews target one unambiguous primary board or a single available lecture.
 func (l *Library) CourseReviewTarget(ctx context.Context, course string) (string, error) {
 	l.studyMu.Lock()
 	defer l.studyMu.Unlock()
 	if _, err := l.Store.Course(ctx, course); err != nil {
 		return "", err
 	}
-	books, err := l.Notebooks(course)
+	books, err := l.notebooks(course, func(h CanvasHandle) (bool, error) {
+		b, err := readFolderBinding(h)
+		if err != nil || b.Parent != "" {
+			return false, err
+		}
+		return readableNotebook(h)
+	})
 	if err != nil {
 		return "", err
 	}
@@ -31,7 +36,26 @@ func (l *Library) CourseReviewTarget(ctx context.Context, course string) (string
 	if err != nil || len(lectures) != 1 {
 		return "", err
 	}
-	return "lec:" + lectures[0].ID, nil
+	lec := lectures[0]
+	if lec.Dir != "" {
+		root, err := os.OpenRoot(l.Root)
+		if err != nil {
+			return "", err
+		}
+		defer root.Close()
+		err = checkedStudyDir(root, lec.Dir, false)
+		if err == nil {
+			h := CanvasHandle{Root: root, Dir: lec.Dir, Kind: "lecture", LectureID: lec.ID}
+			_, err = h.document()
+		}
+		if err != nil && !errors.Is(err, os.ErrNotExist) {
+			if unavailableCanvasEntry(err) {
+				return "", nil
+			}
+			return "", err
+		}
+	}
+	return "lec:" + lec.ID, nil
 }
 
 type CourseReviewRequest struct {

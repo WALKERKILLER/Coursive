@@ -42,7 +42,7 @@ func TestUnifiedCanvasLegacyMetadataAndLocalViewport(t *testing.T) {
 	if err != nil || s.PackIDs[0] != "math" {
 		t.Fatal(s, err)
 	}
-	list, err := l.Notebooks("os")
+	list, err := l.notebooks("os", readableNotebook)
 	if err != nil || len(list) != 1 || list[0].CourseID != "math" {
 		t.Fatal(list, err)
 	}

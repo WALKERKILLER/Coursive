@@ -196,6 +196,7 @@ class Api {
       await put(_cardNotePath(id, card), {
         'note_id': noteId, 'base_body': baseBody, 'body': body,
       }) as Map;
+  /// Opens the course home in this document format. The daemon owns its identity.
   Future<Map> courseCanvasHome(String id) async =>
       await post('/api/courses/${Uri.encodeComponent(id)}/canvas-home') as Map;
   Future<Map> canvasTabs(String id) async => await get('${canvasPath(id)}/tabs') as Map;
