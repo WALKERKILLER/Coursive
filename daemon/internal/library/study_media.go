@@ -48,28 +48,33 @@ func (l *Library) studyMediaFile(ctx context.Context, lecture, object string) (*
 		if o.ID != object {
 			continue
 		}
-		if o.Type == "video" {
-			if o.Path == "" && o.OriginalPath != "" {
-				h, err := l.resolveCanvas(ctx, canvas)
-				if err != nil {
-					return nil, err
-				}
-				defer h.Root.Close()
-				return l.openOriginalVideo(ctx, h, o)
-			}
+		if o.Type != "video" {
+			break
+		}
+		if o.Path != "" {
 			return l.CanvasSource(ctx, canvas, o.Path)
 		}
-		if raw, ok := strings.CutPrefix(canvas, "lec:"); o.Type == "lecture" && ok {
-			assets, e := l.Store.Assets(ctx, raw)
-			if e != nil {
-				return nil, e
+		h, err := l.resolveCanvas(ctx, canvas)
+		if err != nil {
+			return nil, err
+		}
+		defer h.Root.Close()
+		if o.courseStream() {
+			if err := l.canvasSourceCheck(ctx, h)("", o.SourceLectureID); err != nil {
+				return nil, err
 			}
-			for _, a := range assets {
-				if a.Kind == "video" {
-					return l.StudySource(ctx, raw, a.Path)
+			assets, err := l.Store.Assets(ctx, o.SourceLectureID)
+			if err != nil {
+				return nil, err
+			}
+			for _, asset := range assets {
+				if asset.Kind == "video" {
+					return l.StudySource(ctx, o.SourceLectureID, asset.Path)
 				}
 			}
+			break
 		}
+		return l.openOriginalVideo(ctx, h, o)
 	}
 	return nil, fmt.Errorf("%w：此视频没有可读取的本地文件，请先下载；不会上传完整视频", ErrStudyInvalid)
 }

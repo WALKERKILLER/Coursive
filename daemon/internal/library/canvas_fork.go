@@ -272,12 +272,12 @@ func (l *Library) prepareFork(ctx context.Context, src, dst CanvasHandle, doc St
 	if err != nil {
 		return out, err
 	}
-	switch card.Type {
-	case "lecture":
+	switch {
+	case card.courseStream():
 		card.Type = "text"
 		card.Generation = "lecture-reference"
-		card.Text = fmt.Sprintf("[%s](coursive://lecture/%s)", strings.NewReplacer("[", "\\[", "]", "\\]").Replace(card.Title), url.PathEscape(src.LectureID))
-	case "conversation":
+		card.Text = fmt.Sprintf("[%s](coursive://lecture/%s)", strings.NewReplacer("[", "\\[", "]", "\\]").Replace(card.Title), url.PathEscape(card.SourceLectureID))
+	case card.Type == "conversation":
 		// A forked discussion is a snapshot. Its old agent is never resumed in the new workspace.
 		var conversation StudyConversation
 		e := readForkConversation(src, card.ConversationID, &conversation)

@@ -176,7 +176,7 @@ extension _StudyCardView on StudyCanvasState {
                     if (!compactHeader && c.type != 'text') ...[
                       Icon(
                         switch (c.type) {
-                          'lecture' || 'video' => Icons.smart_display_outlined,
+                          'video' => Icons.smart_display_outlined,
                           'conversation' => Icons.forum_outlined,
                           'image' => Icons.image_outlined,
                           'note' ||

@@ -334,7 +334,7 @@ func (l *Library) canvasContext(ctx context.Context, canvas, id string, q StudyC
 		if o.Generation != "" && editable[o.Layer] {
 			out.EditableIDs = append(out.EditableIDs, oid)
 		}
-		if o.Type == "lecture" {
+		if o.courseStream() && o.SourceLectureID == lecture && o.ID == "lecture" {
 			continue
 		}
 		if page := q.ObjectPages[o.ID]; page > 0 {

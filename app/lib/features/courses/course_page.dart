@@ -92,7 +92,7 @@ class _CoursePageState extends State<CoursePage> {
   }
 
   void _open(Lecture l) => Navigator.of(context, rootNavigator: true)
-      .push(MaterialPageRoute(builder: (_) => CanvasPage(id: 'lec:${l.id}')))
+      .push(MaterialPageRoute(builder: (_) => CanvasPage(focusRecording: true, id: 'lec:${l.id}')))
       .then((_) => _load(quiet: true));
 
   @override

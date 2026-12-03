@@ -20,7 +20,7 @@ func TestStudyCanvasPersistenceRevisionAndLimits(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	if d.Revision != 0 || len(d.Objects) != 1 {
+	if d.Revision != 0 || len(d.Objects) != 1 || !d.Objects[0].courseStream() || d.Objects[0].SourceLectureID != "one" {
 		t.Fatal(d)
 	}
 	d.Objects[0].PDFColumn = "column-owner"

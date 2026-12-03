@@ -474,7 +474,7 @@ class _LocalViewState extends State<_LocalView> {
                       child: InkWell(
                         borderRadius: BorderRadius.circular(Corners.md),
                         onTap: list.any((x) => x.kind == 'video')
-                            ? () => Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => CanvasPage(id: 'lec:${entry.key}')))
+                            ? () => Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => CanvasPage(focusRecording: true, id: 'lec:${entry.key}')))
                             : null,
                         child: Padding(
                           padding: const EdgeInsets.fromLTRB(Space.lg, Space.md, Space.sm, Space.md),
@@ -625,7 +625,7 @@ class _JobTile extends StatelessWidget {
           onTap: selecting
               ? onPick
               : done && job.kind == 'video'
-                  ? () => Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => CanvasPage(id: 'lec:${job.lectureId}')))
+                  ? () => Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => CanvasPage(focusRecording: true, id: 'lec:${job.lectureId}')))
                   : null,
           onLongPress: selecting ? null : onPick,
           child: Padding(

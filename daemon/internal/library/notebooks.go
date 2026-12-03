@@ -93,7 +93,7 @@ func (l *Library) createBoundNotebook(ctx context.Context, title string, packs, 
 	}
 	d := emptyNotebook()
 	d.Objects = cards
-	if err = validateStudy(d, r, stage, true); err != nil {
+	if err = validateStudy(d, r, stage); err != nil {
 		return n, err
 	}
 	relocateCanvasAssets(d.Objects, stage, dir)

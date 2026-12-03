@@ -81,7 +81,7 @@ void _openLectureLink(BuildContext context, String lectureId, int? seconds) {
     return;
   }
   Navigator.of(context, rootNavigator: true).push(
-    MaterialPageRoute(builder: (_) => CanvasPage(id: 'lec:$lectureId')),
+    MaterialPageRoute(builder: (_) => CanvasPage(focusRecording: true, id: 'lec:$lectureId')),
   );
 }
 

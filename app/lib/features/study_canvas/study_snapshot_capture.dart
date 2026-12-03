@@ -75,9 +75,9 @@ extension _StudySnapshotCapture on StudyCanvasState {
       // RepaintBoundary cannot reliably include native video textures. Replace
       // just the displayed video area during capture, below the ink layer.
       for (final c in cards.where(
-        (c) => !c.collapsed && (c.type == 'video' || c.type == 'lecture'),
+        (c) => !c.collapsed && c.type == 'video',
       )) {
-        final ms = c.type == 'lecture'
+        final ms = _usesHostRecording(c)
             ? query['video_ms'] as int
             : (query['object_video_ms'] as Map)[c.id] as int;
         final bytes = await _recordingFrame(c, ms, check);

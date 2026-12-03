@@ -159,7 +159,7 @@ extension _StudyEvidence on StudyCanvasState {
   StudyCard? _evidenceCard(StudyAnchor a) => document!.cards
       .where(
         (c) =>
-            a.objectId == 'lecture' ? c.type == 'lecture' : c.id == a.objectId,
+            c.id == a.objectId,
       )
       .firstOrNull;
 
@@ -203,7 +203,7 @@ extension _StudyEvidence on StudyCanvasState {
         if (lines.isNotEmpty) return _EvidenceView(card, lines);
       }
     }
-    if (a.region != null && upright && card.type != 'lecture') {
+    if (a.region != null && upright && card.type != 'video') {
       final b = _sourceBounds(card), r = a.region!;
       return _EvidenceView(card, [
         Rect.fromLTWH(
@@ -363,7 +363,7 @@ extension _StudyEvidence on StudyCanvasState {
       mark
         ..video = card.id
         ..videoAt = a.timeStartMs;
-      if (card.type == 'lecture') {
+      if (_usesHostRecording(card)) {
         mark.videoBefore = widget.ctl.position.value.inMilliseconds;
         unawaited(widget.ctl.showFrameAt(a.timeStartMs));
       } else {
@@ -452,7 +452,7 @@ extension _StudyEvidence on StudyCanvasState {
     }
     final video = d.cards.where((c) => c.id == mark.video).firstOrNull;
     if (video != null) {
-      if (video.type == 'lecture') {
+      if (_usesHostRecording(video)) {
         if (!widget.ctl.playing &&
             (widget.ctl.position.value.inMilliseconds - mark.videoAt).abs() <=
                 1500) {

@@ -912,6 +912,6 @@ StudySelectionKind studyCardSelectionKind(StudyCard card) =>
       'knowledge' ||
       'practice' => StudySelectionKind.text,
       'pdfdoc' || 'pdf' || 'image' => StudySelectionKind.document,
-      'lecture' || 'video' => StudySelectionKind.video,
+      'video' => StudySelectionKind.video,
       _ => StudySelectionKind.other,
     };

@@ -205,7 +205,7 @@ class StudyCard {
     'text' || 'note' || 'explanation' || 'knowledge' || 'practice' =>
       StudyCardFamily.note,
     'pdfdoc' || 'pdf' => StudyCardFamily.paper,
-    'lecture' || 'video' => StudyCardFamily.recording,
+    'video' => StudyCardFamily.recording,
     'image' => StudyCardFamily.image,
     'conversation' => StudyCardFamily.aside,
     'widget' => StudyCardFamily.liveCard,
@@ -226,7 +226,8 @@ class StudyCard {
   bool get passageNote => type == 'text' && generation == 'markdown-annotation';
   bool get passageLinked => passageAside || passageNote;
   bool get onCanvas => type != 'conversation' || passageAside;
-  bool get duplicable => type != 'lecture' && type != 'conversation';
+  bool get courseStream => type == 'video' && sourceLectureId.isNotEmpty && path.isEmpty && originalPath.isEmpty;
+  bool get duplicable => type != 'conversation';
   bool get readerCard => generated || markdownReader;
   bool get readingSurface =>
       readerCard || passageAside || type == 'text' || type == 'pdf' || type == 'pdfdoc';

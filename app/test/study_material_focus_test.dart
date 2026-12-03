@@ -120,7 +120,7 @@ class ClipApi extends fixture.FixtureApi {
 
 void main() {
   testWidgets('a silent recording opens normally and transcribes only the requested interval', (t) async {
-    final api = ClipApi((sheet()..cards.add(sample('lecture'))).json());
+    final api = ClipApi((sheet()..cards.add(sample('video')..sourceLectureId = 'fixture')).json());
     final canvas = (await fixture.open(t, api, player: ClipPlayer()..seekTo(320))).currentState!;
     await t.tap(find.byTooltip(l10n.studyOpenMaterial));
     await t.pumpAndSettle();
@@ -200,7 +200,7 @@ void main() {
     'focused recording places the exact active caption and skips a gap',
     (t) async {
       final api = fixture.FixtureApi(
-        (sheet()..cards.add(sample('lecture'))).json(),
+        (sheet()..cards.add(sample('video')..sourceLectureId = 'fixture')).json(),
       );
       final player = CaptionPlayer()..seekTo(800);
       final canvas = (await fixture.open(t, api, player: player)).currentState!;
@@ -228,7 +228,7 @@ void main() {
     testWidgets(
       'extracts one frame from the requested instant; reader dismissed $cancel',
       (t) async {
-        final api = FrameApi((sheet()..cards.add(sample('lecture'))).json());
+        final api = FrameApi((sheet()..cards.add(sample('video')..sourceLectureId = 'fixture')).json());
         final canvas = (await fixture.open(
           t,
           api,

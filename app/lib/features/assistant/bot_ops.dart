@@ -140,7 +140,7 @@ abstract final class BotOps {
         pushTab(Tabs.courses, const LmsPage());
       case 'lecture':
         final t = (op['t'] as num?)?.round();
-        pushRoot(CanvasPage(id: 'lec:${op['lecture_id']}', startMs: t == null ? null : t * 1000));
+        pushRoot(CanvasPage(focusRecording: true, id: 'lec:${op['lecture_id']}', startMs: t == null ? null : t * 1000));
       case 'activity':
         pushRoot(const ActivityPage());
       case 'usage':

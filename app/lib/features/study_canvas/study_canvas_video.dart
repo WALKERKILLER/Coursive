@@ -20,12 +20,14 @@ class StudyCanvasVideo extends StatefulWidget {
     this.posterUrl,
     required this.initialMs,
     this.takeFrameRequest,
-    required this.linkedRecording,
+    required this.linkedRecording, required this.courseStream, required this.onReady,
     this.initialRate,
     required this.onRate,
     required this.onPosition,
   });
   final Api api;
+  final bool courseStream;
+  final VoidCallback onReady;
   final String title;
   final Future<String?> Function() resolveMedia;
   final String? posterUrl;
@@ -41,6 +43,7 @@ class StudyCanvasVideo extends StatefulWidget {
 
 class StudyCanvasVideoState extends State<StudyCanvasVideo> {
   LecturePlayer? _session;
+  LecturePlayer? get controller => _session;
   void _positionChanged() => widget.onPosition(_session!.positionMs);
   bool _failed = false, _fullscreen = false;
   Future<bool>? _ready;
@@ -72,8 +75,6 @@ class StudyCanvasVideoState extends State<StudyCanvasVideo> {
   Future<bool> _ensureOpen() => _ready ??= _open();
   Future<bool> _open() async {
     try {
-      final uri = await widget.resolveMedia();
-      if (uri == null) throw FormatException(l10n.studyVideoUnavailable);
       if (!mounted) return false;
       final prefs = context.read<UiPrefs?>() ?? await UiPrefs.load();
       if (!mounted) return false;
@@ -82,16 +83,27 @@ class StudyCanvasVideoState extends State<StudyCanvasVideo> {
       final ctl = _session = LecturePlayer(
         api: widget.api,
         lectureId: info?.lectureId ?? '',
+        opensInCanvas: true,
+        initialPositionMs: widget.initialMs,
         prefs: prefs,
       );
       ctl.position.addListener(_positionChanged);
-      await ctl.openMaterial(
-        Source(label: widget.title, uri: uri, local: true),
-        widget.initialMs ?? info?.position ?? 0,
-        linked: info,
-        speed: widget.initialRate,
-      );
-      if (mounted) setState(() {});
+      if (widget.courseStream) {
+        if (info == null) throw FormatException(l10n.studyVideoUnavailable);
+        await ctl.load();
+        if (ctl.sources.isEmpty) throw FormatException(l10n.studyVideoUnavailable);
+        if (widget.initialRate case final speed?) await ctl.setRate(speed);
+      } else {
+        final uri = await widget.resolveMedia();
+        if (!mounted) return false;
+        if (uri == null) throw FormatException(l10n.studyVideoUnavailable);
+        await ctl.openMaterial(Source(label: widget.title, uri: uri, local: true),
+            widget.initialMs ?? info?.position ?? 0, linked: info, speed: widget.initialRate);
+      }
+      if (mounted) {
+        setState(() {});
+        widget.onReady();
+      }
       return mounted && !_failed;
     } catch (_) {
       if (mounted) setState(() => _failed = true);

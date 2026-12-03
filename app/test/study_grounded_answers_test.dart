@@ -172,7 +172,7 @@ void main() {
       final link = Uri(scheme:'coursive',host:'lecture',path:'/fixture',queryParameters:{
         'v':'1','t':'512','q':quote,'start_ms':'512300','end_ms':'515800',
       }).toString();
-      final doc = canvas()..cards.add(StudyCard(id:'lecture',type:'lecture',layer:'main',
+      final doc = canvas()..cards.add(StudyCard(id:'lecture',type: 'video', sourceLectureId: 'fixture',layer:'main',
           rect:const Rect.fromLTWH(1200,150,480,300)));
       final api = _HistoricalTranscriptApi(doc.json(), stale ? 'revised words' : quote);
       final player = SeekPlayer();
@@ -361,7 +361,7 @@ void main() {
         ..cards.add(
           StudyCard(
             id: 'lecture',
-            type: 'lecture',
+            type: 'video', sourceLectureId: 'fixture',
             layer: 'main',
             rect: const Rect.fromLTWH(1200, 150, 480, 300),
             title: '课程视频',

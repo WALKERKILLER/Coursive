@@ -380,14 +380,14 @@ func readSplitNotebook(root *os.Root, dir string) (StudyDocument, error) {
 	if d.deskDecisions, err = orderedParts(decisions, order["decisions"]); err != nil {
 		return d, err
 	}
-	if err = validateStudy(d, root, dir, true); err != nil {
+	if err = validateStudy(d, root, dir); err != nil {
 		return d, err
 	}
 	d.BaseHash = head
 	return d, nil
 }
 func emptyNotebook() StudyDocument {
-	d := emptyStudy()
+	d := emptyStudy("")
 	d.Camera.Z = 1
 	d.Objects = []StudyObject{}
 	return d

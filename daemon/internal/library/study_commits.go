@@ -143,7 +143,7 @@ func (l *Library) publishCanvasTransaction(ctx context.Context, h CanvasHandle, 
 	if err := l.validateCanvasProvenance(ctx, h, d); err != nil {
 		return 0, err
 	}
-	if err := validateStudy(d, h.Root, h.Dir, h.Kind == "notebook"); err != nil {
+	if err := validateStudy(d, h.Root, h.Dir); err != nil {
 		return 0, err
 	}
 	if tx.Draft != nil {

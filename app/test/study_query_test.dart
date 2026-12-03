@@ -145,7 +145,7 @@ void main() {
           d.cards.add(
             StudyCard(
               id: 'lecture',
-              type: 'lecture',
+              type: 'video', sourceLectureId: 'fixture',
               layer: 'hidden',
               rect: const Rect.fromLTWH(300, 0, 200, 100),
             ),

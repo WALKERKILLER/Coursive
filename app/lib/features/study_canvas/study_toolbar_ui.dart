@@ -516,7 +516,7 @@ extension _StudyToolbars on StudyCanvasState {
                         leading: Icon(
                           card.type == 'pdf' || card.type == 'pdfdoc'
                               ? Icons.picture_as_pdf_outlined
-                              : card.type == 'lecture' || card.type == 'video'
+                              : card.type == 'video'
                               ? Icons.play_circle_outline
                               : Icons.description_outlined,
                         ),

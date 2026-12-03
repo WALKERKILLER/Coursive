@@ -366,8 +366,7 @@ class Api {
   Future<dynamic> studyPDFPage(String id, String source, int page) => get(
     '/api/lectures/${Uri.encodeComponent(id)}/study-canvas/pdf-page?source=${Uri.encodeComponent(source)}&page=$page',
   );
-  Future<dynamic> studyCanvas(String id) =>
-      get('/api/lectures/${Uri.encodeComponent(id)}/study-canvas');
+  Future<dynamic> studyCanvas(String id) => readCanvasDocument('lec:$id');
   Future<dynamic> studyContext(String id, Map<String, dynamic> selection) =>
       post(
         '/api/lectures/${Uri.encodeComponent(id)}/study-canvas/context',

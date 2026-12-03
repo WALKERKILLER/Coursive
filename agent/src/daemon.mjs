@@ -105,7 +105,7 @@ export const saveStudyConversation = (lecture,id,data) => api('PUT',`${studyCanv
 export const importStudyMaterial = (lecture,path) => api('POST',`${studyCanvasPath(lecture)}/material`,{path});
 // The human UI saves documents; scoped canvas tools only read bound sources (spec 0021).
 export const studyCanvasPath = (id) => `/api/lectures/${encodeURIComponent(id)}/study-canvas`;
-export const readStudyCanvas = (id) => get(studyCanvasPath(id));
+export const readStudyCanvas = (lecture) => readCanvasDocument(`lec:${lecture}`);
 export const readStudyContext = (id, selection) => api('POST',`${studyCanvasPath(id)}/context`,selection);
 // Dedicated, selection-scoped canvas runs; these helpers do not extend general chat tools.
 export const canvasRunPath = (id = '') => `/agent/canvas/runs${id ? `/${encodeURIComponent(id)}` : ''}`;

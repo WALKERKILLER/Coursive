@@ -154,7 +154,7 @@ class _NotePageState extends State<NotePage> {
               if (n != null && n.lectureId.isNotEmpty)
                 IconButton(
                   tooltip: l10n.noteOpenLecture,
-                  onPressed: () => Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => CanvasPage(id: 'lec:${n.lectureId}'))),
+                  onPressed: () => Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => CanvasPage(focusRecording: true, id: 'lec:${n.lectureId}'))),
                   icon: const Icon(Icons.ondemand_video_rounded),
                 ),
               if (n != null)
@@ -661,7 +661,7 @@ class _CoursewareReaderPageState extends State<_CoursewareReaderPage> {
 /// player and library files in the viewer or the system's app.
 void openRef(BuildContext context, CoursiveRef ref, {String lectureId = '', void Function(TimeRef)? onSeek}) {
   if (ref is LectureRef) {
-    Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => CanvasPage(id: 'lec:${ref.lectureId}')));
+    Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => CanvasPage(focusRecording: true, id: 'lec:${ref.lectureId}')));
     return;
   }
   if (ref is FileRef) {

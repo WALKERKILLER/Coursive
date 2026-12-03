@@ -126,8 +126,25 @@ type StudyDocument struct {
 	PluginObjects []pluginfabric.CanvasObject `json:"plugin_objects,omitempty"`
 }
 
-func emptyStudy() StudyDocument {
-	return StudyDocument{Version: 1, Camera: StudyCamera{X: 40, Y: 70, Z: 0.75}, Layers: []StudyLayer{{ID: "main", Name: "学习笔记", Visible: true}}, Objects: []StudyObject{{ID: "lecture", Type: "lecture", Layer: "main", X: 0, Y: 0, W: 880, H: 550, Title: "课程视频"}}, Strokes: []StudyStroke{}}
+func emptyStudy(lecture string) StudyDocument {
+	doc := StudyDocument{
+		Version: 1, Camera: StudyCamera{X: 40, Y: 70, Z: 0.75},
+		Layers:  []StudyLayer{{ID: "main", Name: "学习笔记", Visible: true}},
+		Objects: []StudyObject{}, Strokes: []StudyStroke{},
+	}
+	if lecture != "" {
+		doc.Objects = append(doc.Objects, StudyObject{
+			ID: "lecture", Type: "video", SourceLectureID: lecture,
+			Layer: "main", W: 880, H: 550, Title: "课程视频",
+		})
+	}
+	return doc
+}
+
+// A course stream resolves through indexed lecture media. File-backed videos
+// resolve through the canvas asset or its validated original path.
+func (o StudyObject) courseStream() bool {
+	return o.Type == "video" && o.SourceLectureID != "" && o.Path == "" && o.OriginalPath == ""
 }
 func studyID() string {
 	b := make([]byte, 16)
@@ -274,7 +291,7 @@ func (h CanvasHandle) document() (StudyDocument, error) {
 		if h.Kind == "notebook" {
 			return readSplitNotebook(root, h.Dir)
 		}
-		return emptyStudy(), nil
+		return emptyStudy(h.LectureID), nil
 	}
 	if e != nil {
 		return StudyDocument{}, e
@@ -315,7 +332,7 @@ func (l *Library) StudyCanvas(ctx context.Context, id string) (StudyDocument, er
 const studyPositionLockFormat = 8
 const studyWidgetFormat = 9
 
-func validateStudy(d StudyDocument, root *os.Root, dir string, standalone bool) error {
+func validateStudy(d StudyDocument, root *os.Root, dir string) error {
 	invalid := func(s string) error { return fmt.Errorf("%w：%s", ErrStudyInvalid, s) }
 	if len(d.AppliedRuns) > 256 {
 		return ErrStudyLimit
@@ -334,7 +351,6 @@ func validateStudy(d StudyDocument, root *os.Root, dir string, standalone bool) 
 	layers := map[string]bool{}
 	ids := map[string]bool{}
 	objects := map[string]bool{}
-	lectures := 0
 	for _, a := range d.Layers {
 		if !validStudyID(a.ID) || layers[a.ID] || len(a.Name) > 240 {
 			return invalid("图层")
@@ -397,7 +413,7 @@ func validateStudy(d StudyDocument, root *os.Root, dir string, standalone bool) 
 			}
 		}
 		switch a.Type {
-		case "widget", "pdfdoc", "conversation", "lecture", "text", "image", "pdf", "video", "note", "explanation", "knowledge", "practice":
+		case "widget", "pdfdoc", "conversation", "text", "image", "pdf", "video", "note", "explanation", "knowledge", "practice":
 		default:
 			return invalid("卡片类型")
 		}
@@ -407,23 +423,14 @@ func validateStudy(d StudyDocument, root *os.Root, dir string, standalone bool) 
 		if a.Type == "pdfdoc" && (!finite(a.PageAspect) || a.PageAspect <= 0 || a.Source == "" || a.Path == "" || a.Page < 1 || a.Page > a.PageCount) {
 			return invalid("分页文档")
 		}
-		if (a.Type == "image" || a.Type == "pdf" || a.Type == "video") && a.Path == "" && !(a.Type == "video" && a.OriginalPath != "") {
+		if (a.Type == "image" || a.Type == "pdf" || a.Type == "video") && a.Path == "" && !(a.Type == "video" && (a.OriginalPath != "" || a.courseStream())) {
 			return invalid("缺少素材")
-		}
-		if a.Type == "lecture" {
-			lectures++
-			if a.ID != "lecture" {
-				return invalid("课次视频标识")
-			}
 		}
 		ids[a.ID] = true
 		objects[a.ID] = true
 		if e := validateStudyContent(a); e != nil {
 			return e
 		}
-	}
-	if standalone && lectures != 0 {
-		return invalid("独立画布包含录课")
 	}
 	n := 0
 	for _, a := range d.Strokes {
@@ -519,7 +526,7 @@ func (l *Library) saveStudy(ctx context.Context, h CanvasHandle, d StudyDocument
 			f.Close()
 		}
 	}
-	if e = validateStudy(d, r, dir, id == ""); e != nil {
+	if e = validateStudy(d, r, dir); e != nil {
 		return d, e
 	}
 	if old.Version > d.Version {

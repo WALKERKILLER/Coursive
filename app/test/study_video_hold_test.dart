@@ -72,7 +72,7 @@ void main() {
       d.cards.add(
         StudyCard(
           id: 'video',
-          type: 'lecture',
+          type: 'video', sourceLectureId: 'fixture',
           layer: 'main',
           rect: const Rect.fromLTWH(300, 300, 900, 600),
           title: 'Lecture',
@@ -194,7 +194,7 @@ void main() {
         ..cards.add(
           StudyCard(
             id: 'lecture',
-            type: 'lecture',
+            type: 'video', sourceLectureId: 'fixture',
             layer: 'main',
             rect: const Rect.fromLTWH(250, 200, 700, 500),
           ),

@@ -220,14 +220,14 @@ class _AssistantPanelState extends State<AssistantPanel> {
           revealPlayer(p);
         } else if (lectureId.isNotEmpty) {
           leaveFullscreenPanel();
-          root.push(MaterialPageRoute(builder: (_) => CanvasPage(id: 'lec:$lectureId', startMs: (secs ?? 0) * 1000)));
+          root.push(MaterialPageRoute(builder: (_) => CanvasPage(focusRecording: true, id: 'lec:$lectureId', startMs: (secs ?? 0) * 1000)));
         } else {
           showSnack(context, l10n.playerNoLectureAtTime);
         }
       case 'open_lecture':
         if (lectureId.isEmpty) return showSnack(context, l10n.botNoLecture);
         leaveFullscreenPanel();
-        root.push(MaterialPageRoute(builder: (_) => CanvasPage(id: 'lec:$lectureId', startMs: secs == null ? null : secs * 1000)));
+        root.push(MaterialPageRoute(builder: (_) => CanvasPage(focusRecording: true, id: 'lec:$lectureId', startMs: secs == null ? null : secs * 1000)));
       case 'open_course':
         if (courseId.isEmpty) return showSnack(context, l10n.botNoCourse);
         leaveFullscreenPanel();

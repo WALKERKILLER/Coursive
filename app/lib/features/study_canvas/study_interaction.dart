@@ -380,7 +380,7 @@ extension _StudyInteraction on StudyCanvasState {
             id: c.id,
             label: _cardHeader(c).isNotEmpty
                 ? _cardHeader(c)
-                : c.type == 'lecture'
+                : c.type == 'video'
                 ? l10n.studyBoundLecture
                 : l10n.studyBoundCard,
             detail: [
@@ -390,7 +390,7 @@ extension _StudyInteraction on StudyCanvasState {
                 l10n.studyBoundRegion,
             ].join(' · '),
             icon: switch (c.type) {
-              'lecture' || 'video' => Icons.smart_display_outlined,
+              'video' => Icons.smart_display_outlined,
               'image' => Icons.image_outlined,
               'pdf' || 'pdfdoc' => Icons.description_outlined,
               _ => Icons.notes_rounded,
@@ -414,7 +414,7 @@ extension _StudyInteraction on StudyCanvasState {
   /// words at least half inside it, as `studyRegionSpan` does. Null when
   /// only a run can tell (a transcript).
   bool? _readable(StudyCard c, Rect? region) {
-    if (c.type == 'lecture' || c.type == 'video' || c.type == 'conversation') return null;
+    if (c.type == 'video' || c.type == 'conversation') return null;
     if (region == null) {
       return const {'image', 'pdf'}.contains(c.type)
           ? false

@@ -378,7 +378,7 @@ void main() {
       final doc = StudyDocument()
         ..cards.clear()
         ..cards.addAll([
-          StudyCard(id: 'lecture', type: 'lecture', layer: 'main',
+          StudyCard(id: 'lecture', type: 'video', sourceLectureId: 'fixture', layer: 'main',
               rect: const Rect.fromLTWH(40, 120, 450, 280), title: '主课堂'),
           StudyCard(id: 'copy', type: 'video', layer: 'main',
               rect: const Rect.fromLTWH(580, 120, 500, 320), title: '同节录像',
@@ -456,7 +456,7 @@ void main() {
   testWidgets('a canvas recording link pans to the recording and seeks in place', (t) async {
     final player = FixturePlayer();
     final doc = StudyDocument()..cards.clear()..cards.addAll([
-      StudyCard(id: 'lecture', type: 'lecture', layer: 'main',
+      StudyCard(id: 'lecture', type: 'video', sourceLectureId: 'fixture', layer: 'main',
         rect: const Rect.fromLTWH(1900, 120, 450, 280), title: '课程录像'),
       StudyCard(id: 'handout', type: 'text', layer: 'main',
         rect: const Rect.fromLTWH(600, 120, 550, 420),
@@ -486,7 +486,7 @@ void main() {
       ..cards.clear()
       ..cards.addAll([
         StudyCard(
-          id: 'lecture', type: 'lecture', layer: 'main',
+          id: 'lecture', type: 'video', sourceLectureId: 'fixture', layer: 'main',
           rect: const Rect.fromLTWH(80, 120, 450, 280), title: '课程录像',
         ),
         StudyCard(
@@ -829,7 +829,7 @@ void main() {
 
   testWidgets('the primary recording header supports rename, delete and undo', (t) async {
     final player = FixturePlayer();
-    final doc = StudyDocument()..cards.add(StudyCard(id: 'lecture', type: 'lecture',
+    final doc = StudyDocument()..cards.add(StudyCard(id: 'lecture', type: 'video', sourceLectureId: 'fixture',
         layer: 'main', rect: const Rect.fromLTWH(40, 120, 450, 280), title: '课程视频'));
     final api = FixtureApi(doc.json());
     final canvas = await open(t, api, player: player);
@@ -994,7 +994,7 @@ void main() {
         ..cards.add(
           StudyCard(
             id: 'lecture',
-            type: 'lecture',
+            type: 'video', sourceLectureId: 'fixture',
             layer: 'main',
             rect: const Rect.fromLTWH(100, 100, 700, 500),
           ),

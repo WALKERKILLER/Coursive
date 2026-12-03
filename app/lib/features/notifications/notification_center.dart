@@ -30,7 +30,7 @@ void openNotification(BuildContext context, Map<String, dynamic> n) {
   final course = '${n['course_id'] ?? ''}';
   final url = '${n['url'] ?? ''}';
   if (n['kind'] == 'lecture_ready' && lecture.isNotEmpty) {
-    nav.push(MaterialPageRoute(builder: (_) => CanvasPage(id: 'lec:$lecture')));
+    nav.push(MaterialPageRoute(builder: (_) => CanvasPage(focusRecording: true, id: 'lec:$lecture')));
   } else if (url.isNotEmpty) {
     openPlainLink(context, url);
   } else if (course.isNotEmpty) {

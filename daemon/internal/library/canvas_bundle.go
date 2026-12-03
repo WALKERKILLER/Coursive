@@ -138,8 +138,11 @@ func (l *Library) snapshotBundle(ctx context.Context, h CanvasHandle, withMedia 
 		if err := l.snapshotCardNote(ctx, h, c); err != nil {
 			return out, err
 		}
-		if c.Type == "lecture" && withMedia && h.LectureID != "" {
-			assets, e := l.Store.Assets(ctx, h.LectureID)
+		if c.courseStream() && withMedia {
+			if err := l.canvasSourceCheck(ctx, h)("", c.SourceLectureID); err != nil {
+				return out, err
+			}
+			assets, e := l.Store.Assets(ctx, c.SourceLectureID)
 			if e != nil {
 				return out, e
 			}
@@ -147,7 +150,7 @@ func (l *Library) snapshotBundle(ctx context.Context, h CanvasHandle, withMedia 
 				if a.Kind != "video" {
 					continue
 				}
-				f, e := openStudySource(h.Root, h.Dir, a.Path)
+				f, e := l.StudySource(ctx, c.SourceLectureID, a.Path)
 				if os.IsNotExist(e) {
 					continue
 				}
@@ -157,7 +160,6 @@ func (l *Library) snapshotBundle(ctx context.Context, h CanvasHandle, withMedia 
 				f.Close()
 				member := "assets/media/" + studyHash(a.Path)[:16] + path.Ext(a.Path)
 				out.files[member] = a.Path
-				c.Type = "video"
 				c.Path = member
 				break
 			}
@@ -170,7 +172,7 @@ func (l *Library) snapshotBundle(ctx context.Context, h CanvasHandle, withMedia 
 			out.files[member] = c.OriginalPath
 			c.Path = member
 		}
-		if c.Type == "lecture" || c.Type == "video" && (!withMedia || c.Path == "") {
+		if c.Type == "video" && (!withMedia || c.Path == "") {
 			c.Type = "text"
 			c.Generation = "offline-video"
 			c.Path = ""
@@ -493,7 +495,7 @@ func (l *Library) ImportCanvasBundle(ctx context.Context, r io.ReaderAt, size in
 	} else if !os.IsNotExist(err) {
 		return out, err
 	}
-	if err = validateStudy(d, root, stage, true); err != nil {
+	if err = validateStudy(d, root, stage); err != nil {
 		return out, err
 	}
 	if err = l.validateCanvasProvenance(ctx, h, d); err != nil {

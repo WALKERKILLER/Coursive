@@ -62,6 +62,7 @@ class CanvasPage extends StatefulWidget {
     this.title = '',
     this.focusCard,
     this.startMs,
+    this.focusRecording = false,
     this.files = const [],
     this.packIds = const [],
     this.intent = '',
@@ -70,6 +71,7 @@ class CanvasPage extends StatefulWidget {
   final String id, title, intent;
   final String? focusCard;
   final int? startMs;
+  final bool focusRecording;
   final List<XFile> files;
   final List<String> packIds;
   final bool discardIfEmpty;
@@ -401,7 +403,7 @@ class _CanvasPageState extends State<CanvasPage> {
                       initialFiles: _pages.switched ? const [] : widget.files,
                       packIds: _pages.switched ? const [] : widget.packIds,
                       initialIntent: _pages.switched ? '' : widget.intent,
-                      openRecording: !_pages.switched && widget.startMs != null,
+                      openRecording: !_pages.switched && (widget.focusRecording || widget.startMs != null),
                       video: ctl == null
                           ? const SizedBox.shrink()
                           : ctl.sources.isEmpty

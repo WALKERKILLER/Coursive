@@ -52,7 +52,7 @@ func (l *Library) captureBundleFork(ctx context.Context, out *bundleSnapshot, op
 		}
 	}
 	folder := "assets/fork-snapshots/" + studyID()
-	if c.Type == "lecture" || c.Type == "video" && (!withMedia || c.Path == "" && c.OriginalPath == "") {
+	if c.Type == "video" && (!withMedia || c.Path == "" && c.OriginalPath == "") {
 		c.Type = "text"
 		c.Generation = "offline-video"
 		c.Path = ""
