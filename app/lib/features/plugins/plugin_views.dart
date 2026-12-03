@@ -11,7 +11,7 @@ import '../../theme/tokens.dart';
 import '../../widgets/coursive_markdown.dart';
 import '../../widgets/states.dart';
 import '../library/note_reader.dart' show openRef;
-import '../practice/quiz.dart' show askInSheet;
+import '../assistant/assistant_panel.dart' show askInSheet;
 import '../../l10n/l10n.dart';
 
 /// Renders one declarative view. Plugins send data, never UI code; the app

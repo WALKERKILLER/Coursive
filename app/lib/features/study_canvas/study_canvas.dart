@@ -49,7 +49,6 @@ import '../assistant/assistant_panel.dart';
 import 'package:path/path.dart' as file_path;
 
 import '../player/video_card_hold.dart';
-import '../practice/quiz.dart';
 import 'study_pen_settings.dart';
 import 'study_stroke_input.dart';
 import 'study_eraser_gesture.dart';

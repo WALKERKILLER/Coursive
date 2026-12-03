@@ -14,7 +14,7 @@ import '../../theme/tokens.dart';
 import '../../widgets/horizontal_scroller.dart';
 import '../../widgets/pickers.dart';
 import '../../widgets/states.dart';
-import '../practice/quiz.dart' show askInSheet;
+import '../assistant/assistant_panel.dart' show askInSheet;
 import '../sources/source_market.dart';
 import '../sources/sources_page.dart';
 import 'plugin_views.dart';

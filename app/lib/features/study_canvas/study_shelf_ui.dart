@@ -23,7 +23,7 @@ class StudyAsset {
   final Size size;
 }
 
-enum _ShelfTab { transcript, files, practice, notes, threads }
+enum _ShelfTab { transcript, files, notes, threads }
 
 class _DropOutline extends CustomPainter {
   _DropOutline(this.rect, this.color);
@@ -109,8 +109,7 @@ class _ShelfState extends State<_Shelf> {
   StudyCanvasState get owner => widget.owner;
   LecturePlayer get ctl => owner.widget.ctl;
   List<Map>? _files;
-  List<Quiz>? _quizzes;
-  Object? _filesError, _quizError;
+  Object? _filesError;
   String? _openGroup;
   final _transcript = ScrollController();
   final _nowKey = GlobalKey();
@@ -133,7 +132,7 @@ class _ShelfState extends State<_Shelf> {
     super.dispose();
   }
 
-  /// Reads files and practice the first time their tab shows.
+  /// Loads the course catalog when the files tab opens.
   void _load() {
     if (widget.tab == _ShelfTab.files &&
         _files == null &&
@@ -147,24 +146,6 @@ class _ShelfState extends State<_Shelf> {
           })
           .catchError((Object e) {
             if (mounted) setState(() => _filesError = e);
-          });
-    }
-    if (widget.tab == _ShelfTab.practice &&
-        _quizzes == null &&
-        _quizError == null) {
-      owner.widget.api
-          .get('/api/quizzes', {'lecture_id': ctl.lectureId})
-          .then((v) {
-            if (!mounted) return;
-            setState(
-              () => _quizzes = [
-                for (final q in jsonList(v))
-                  Quiz((q as Map).cast<String, dynamic>()),
-              ],
-            );
-          })
-          .catchError((Object e) {
-            if (mounted) setState(() => _quizError = e);
           });
     }
   }
@@ -211,7 +192,6 @@ class _ShelfState extends State<_Shelf> {
         Icons.subtitles_outlined,
       ),
       _ShelfTab.files: (l10n.studyShelfFiles, Icons.folder_copy_outlined),
-      _ShelfTab.practice: (l10n.studyShelfPractice, Icons.quiz_outlined),
       _ShelfTab.notes: (l10n.studyShelfNotes, Icons.sticky_note_2_outlined),
       _ShelfTab.threads: (l10n.studyShelfThreads, Icons.forum_outlined),
     };
@@ -323,7 +303,6 @@ class _ShelfState extends State<_Shelf> {
                     dragFile:(rel,tile)=>_drag(StudyAsset('folder-file',file_path.posix.basename(rel),data:rel),Icons.insert_drive_file_outlined,tile),
                     legacy:owner.widget.standalone?null:_fileStacks(context),
                   ),
-                  _ShelfTab.practice => _practiceList(context),
                   _ShelfTab.notes => _noteList(context),
                   _ShelfTab.threads => _threadList(context),
                 },
@@ -665,47 +644,6 @@ class _ShelfState extends State<_Shelf> {
             ],
           ),
         ),
-      ],
-    );
-  }
-
-  Widget _practiceList(BuildContext context) {
-    if (_quizError != null) {
-      return _empty(
-        l10n.studyShelfLoadFailed('$_quizError'),
-        retry: () => setState(() {
-          _quizError = null;
-          _load();
-        }),
-      );
-    }
-    final quizzes = _quizzes;
-    if (quizzes == null) {
-      return const Center(child: CircularProgressIndicator());
-    }
-    if (quizzes.isEmpty) return _empty(l10n.studyShelfNoPractice);
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(Space.sm, 0, Space.sm, Space.lg),
-      children: [
-        for (final q in quizzes)
-          _drag(
-            StudyAsset('quiz', q.title, data: q.id, size: const Size(520, 560)),
-            Icons.quiz_outlined,
-            ListTile(
-              leading: const Icon(Icons.quiz_outlined),
-              title: Text(
-                q.title,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-              ),
-              subtitle: Text(
-                q.meta,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              trailing: _place(StudyAsset('quiz', q.title, data: q.id)),
-            ),
-          ),
       ],
     );
   }

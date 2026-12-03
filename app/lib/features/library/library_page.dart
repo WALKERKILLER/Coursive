@@ -14,7 +14,6 @@ import '../../widgets/report_screen.dart';
 import '../../widgets/states.dart';
 import '../../l10n/l10n.dart';
 import '../study_canvas/canvas_page.dart';
-import '../practice/quiz.dart';
 import 'note_reader.dart';
 import 'notebooks.dart';
 import '../../shell.dart';
@@ -296,15 +295,6 @@ class _LibraryPageState extends State<LibraryPage> {
                 ),
               ),
             ],
-            if (_q.text.trim().isEmpty)
-              SliverToBoxAdapter(
-                child: padded(
-                  QuizList(
-                    columns: context.isCompact ? 1 : 3,
-                    header: Text(l10n.commonPractice, style: tt.titleLarge),
-                  ),
-                ),
-              ),
             if (_library != null)
               SliverToBoxAdapter(
                 child: padded(

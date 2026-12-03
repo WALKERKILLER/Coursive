@@ -16,6 +16,8 @@ Canvas documents use markdown, PDF document, video, image, group, file and aside
 
 All canvas operations address the canvas ID. The library skips an unrecognized document or returns an explicit unavailable state for that document. Discovery and failed opens preserve the original bytes. A fresh document must be distinguishable from an old one before writing. Other canvases, ordinary course files and lesson metadata remain accessible when an old canvas is present. Historical parts are never replayed.
 
+Practice takes place in Markdown or assistant chat. Existing quiz records remain available to plugins and the activity report.
+
 ## Plan
 
 Unify the recording surface and focus routes, then retire historical card renderers. Change the document boundary and both clients together. Run the release checks before updating the installed Mac application.

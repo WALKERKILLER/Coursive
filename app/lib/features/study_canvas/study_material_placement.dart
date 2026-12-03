@@ -95,7 +95,6 @@ extension _StudyShelf on StudyCanvasState {
     try {
       card = switch (a.kind) {
         'segments' => _transcriptCard(a.data as List<Segment>, at),
-        'quiz' => await _practiceCard(a.data as String, at),
         'note' => await _noteCard(a.data as String, at),
         _ => null,
       };
@@ -160,40 +159,6 @@ extension _StudyShelf on StudyCanvasState {
           timeEndMs: math.max(first.startMs, last.endMs),
           quote: quote.substring(0, math.min(200, quote.length)),
         ),
-      ],
-    );
-  }
-
-  Future<StudyCard?> _practiceCard(String id, Offset at) async {
-    final quiz = Quiz(
-      ((await widget.api.get('/api/quizzes/${Uri.encodeComponent(id)}')) as Map)
-          .cast<String, dynamic>(),
-    );
-    if (!mounted || quiz.questions.isEmpty) return null;
-    const letters = 'ABCDEFGH';
-    return StudyCard(
-      id: studyId(),
-      type: 'practice',
-      layer: document!.activeLayer,
-      rect: Rect.fromCenter(center: at, width: 520, height: 560),
-      title: quiz.title,
-      blocks: [
-        for (final (i, q) in quiz.questions.take(32).indexed)
-          StudyBlock(
-            type: 'exercise',
-            text: [
-              '${i + 1}. ${q.stem}',
-              for (final (j, o) in q.options.take(8).indexed)
-                '${letters[j]}. ${o.text}',
-            ].join('\n'),
-            hint: q.hint,
-            answer: q.answer >= 0 && q.answer < q.options.length
-                ? [
-                    l10n.studyAnswerLabel(letters[q.answer]),
-                    q.options[q.answer].rationale,
-                  ].where((s) => s.isNotEmpty).join('\n')
-                : '',
-          ),
       ],
     );
   }

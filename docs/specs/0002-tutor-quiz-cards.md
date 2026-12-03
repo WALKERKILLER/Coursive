@@ -1,7 +1,9 @@
 # Tutor quiz cards
 
 Artifact-Version: 1
-Status: Implemented
+Status: Superseded by [0036](0036-canonical-canvas.md)
+
+The built-in quiz UI and assistant tools have been retired. Plugins can still use the quiz API. Historical scores remain in activity reports.
 
 ## Intent
 Self-testing is the most effective way to study a lecture. Like NotebookLM's quizzes, the assistant should generate practice questions grounded in the lecture's transcript, slides, courseware and notes, and the student should answer them in a focused card view and review mistakes.
@@ -55,8 +57,10 @@ Non-goals (first version): flashcards, free-text answers graded by a model, shar
 - Live: ask the assistant for 5 medium questions on a transcribed lecture; every question has a working source link; the attempt appears in the heatmap day sheet.
 
 ## Evidence
+
+The following verification applies to commit `5605914`.
 - Store: [quiz.go](../../daemon/internal/store/quiz.go) with [quiz_test.go](../../daemon/internal/store/quiz_test.go) (validation cases including size limits, grading, a list that skips the questions, the set cap, best and last scores, activity counts and day detail, delete with attempts); mirror [library/quiz.go](../../daemon/internal/library/quiz.go) with [quiz_test.go](../../daemon/internal/library/quiz_test.go) (unknown lecture, restore by reindex, invalid attempts skipped on reindex, attempts replaced by the file's on reindex, file removed on delete, set kept when the file cannot be removed, set and attempt not kept when the file write fails, an attempt on a deleted set refused, an interrupted delete restored on open); [quiz_mirror_test.go](../../daemon/internal/store/quiz_mirror_test.go) (a failed commit keeps the set and its attempts and restores the file); handlers [server/quiz.go](../../daemon/internal/server/quiz.go).
-- Agent: [practice.mjs](../../agent/src/practice.mjs) (ref parsing including malformed escapes, grounding checks, playbook) with [practice.test.mjs](../../agent/src/practice.test.mjs); tools `create_quiz`, `list_quizzes`, `read_quiz_results` in [tools.mjs](../../agent/src/tools.mjs); system prompt in [host.mjs](../../agent/src/host.mjs).
-- App: [quiz.dart](../../app/lib/features/practice/quiz.dart) (models, card, list, generation sheet, assistant sheet), [quiz_session.dart](../../app/lib/features/practice/quiz_session.dart) (in-card questions, scores and retakes); [practice_test.dart](../../app/test/practice_test.dart) drives hint, wrong and right answers (tap and keyboard), the recorded answers, the summary and an unrecorded retake.
+- Agent: `practice.mjs` (ref parsing including malformed escapes, grounding checks, playbook) with `practice.test.mjs`; tools `create_quiz`, `list_quizzes`, `read_quiz_results` in [tools.mjs](../../agent/src/tools.mjs); system prompt in [host.mjs](../../agent/src/host.mjs).
+- App: `quiz.dart` (models, card, list, generation sheet, assistant sheet), `quiz_session.dart` (in-card questions, scores and retakes); `practice_test.dart` drives hint, wrong and right answers (tap and keyboard), the recorded answers, the summary and an unrecorded retake.
 - Live check (2026-10-14, coursive-daemon API): an agent set without `ref` was rejected with the question number; a valid set got the course and lecture title and wrote `quizzes/<id>.json`; a wrong-length attempt returned 400; a correct attempt returned the best score and showed in today's activity day; deleting removed the rows, the file and the day's count.
 - Not verified: an end-to-end generation by a live model (it spends the user's tokens; the grounding checks are unit-tested) and the visual design.

@@ -3556,24 +3556,6 @@ abstract class AppLocalizations {
   /// **'查看插图'**
   String get toolViewImage;
 
-  /// No description provided for @toolCreateQuiz.
-  ///
-  /// In zh, this message translates to:
-  /// **'生成练习'**
-  String get toolCreateQuiz;
-
-  /// No description provided for @toolListQuizzes.
-  ///
-  /// In zh, this message translates to:
-  /// **'查看练习'**
-  String get toolListQuizzes;
-
-  /// No description provided for @toolReadAttempts.
-  ///
-  /// In zh, this message translates to:
-  /// **'查看作答'**
-  String get toolReadAttempts;
-
   /// No description provided for @toolOpenPage.
   ///
   /// In zh, this message translates to:
@@ -8541,86 +8523,11 @@ abstract class AppLocalizations {
   /// **'完成转写'**
   String get activityTranscriptsHeader;
 
-  /// No description provided for @practiceScoreNotSaved.
-  ///
-  /// In zh, this message translates to:
-  /// **'成绩没有保存：{e}'**
-  String practiceScoreNotSaved(Object e);
-
-  /// No description provided for @practiceOption.
-  ///
-  /// In zh, this message translates to:
-  /// **'{value}「{text}」'**
-  String practiceOption(Object value, Object text);
-
-  /// No description provided for @promptExplainQuestion.
-  ///
-  /// In zh, this message translates to:
-  /// **'讲解练习「{title}」第 {value} 题：{stem}\n选项：{value2}\n我选了 {value3}，正确答案是 {value4}。{value5}{value6}'**
-  String promptExplainQuestion(
-    Object title,
-    Object value,
-    Object stem,
-    Object value2,
-    Object value3,
-    Object value4,
-    Object value5,
-    Object value6,
-  );
-
-  /// No description provided for @promptRetryWrong.
-  ///
-  /// In zh, this message translates to:
-  /// **'根据我在练习「{title}」（id {id}）中做错的题，针对这些知识点再出一组练习题。'**
-  String promptRetryWrong(Object title, Object id);
-
-  /// No description provided for @practiceRetryTitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'重做错题 · {title}'**
-  String practiceRetryTitle(Object title);
-
-  /// No description provided for @practiceQuestionNumber.
-  ///
-  /// In zh, this message translates to:
-  /// **'第 {number} 题'**
-  String practiceQuestionNumber(Object number);
-
   /// No description provided for @practiceHint.
   ///
   /// In zh, this message translates to:
   /// **'提示'**
   String get practiceHint;
-
-  /// No description provided for @practiceExplain.
-  ///
-  /// In zh, this message translates to:
-  /// **'讲解'**
-  String get practiceExplain;
-
-  /// No description provided for @practiceSource.
-  ///
-  /// In zh, this message translates to:
-  /// **'查看出处'**
-  String get practiceSource;
-
-  /// No description provided for @practicePrevious.
-  ///
-  /// In zh, this message translates to:
-  /// **'上一题'**
-  String get practicePrevious;
-
-  /// No description provided for @practiceBackToSummary.
-  ///
-  /// In zh, this message translates to:
-  /// **'返回总结'**
-  String get practiceBackToSummary;
-
-  /// No description provided for @practiceNext.
-  ///
-  /// In zh, this message translates to:
-  /// **'下一题'**
-  String get practiceNext;
 
   /// No description provided for @practiceCorrectAnswer.
   ///
@@ -8628,232 +8535,17 @@ abstract class AppLocalizations {
   /// **'正确答案'**
   String get practiceCorrectAnswer;
 
-  /// No description provided for @practiceYourChoice.
-  ///
-  /// In zh, this message translates to:
-  /// **'你的选择'**
-  String get practiceYourChoice;
-
-  /// No description provided for @practiceOptionLabel.
-  ///
-  /// In zh, this message translates to:
-  /// **'选项 {letter}{value}'**
-  String practiceOptionLabel(Object letter, Object value);
-
-  /// No description provided for @practiceOptionNote.
-  ///
-  /// In zh, this message translates to:
-  /// **'，{note}'**
-  String practiceOptionNote(Object note);
-
-  /// No description provided for @practiceSecondsSuffix.
-  ///
-  /// In zh, this message translates to:
-  /// **' {value} 秒'**
-  String practiceSecondsSuffix(Object value);
-
-  /// No description provided for @practiceRetryDone.
-  ///
-  /// In zh, this message translates to:
-  /// **'重做完成'**
-  String get practiceRetryDone;
-
-  /// No description provided for @practiceDone.
-  ///
-  /// In zh, this message translates to:
-  /// **'练习完成'**
-  String get practiceDone;
-
-  /// No description provided for @practiceScoreSemantics.
-  ///
-  /// In zh, this message translates to:
-  /// **'答对 {correct} 题，共 {length} 题'**
-  String practiceScoreSemantics(Object correct, Object length);
-
-  /// No description provided for @practiceAccuracy.
-  ///
-  /// In zh, this message translates to:
-  /// **'正确率 {value}%'**
-  String practiceAccuracy(Object value);
-
-  /// No description provided for @practiceTime.
-  ///
-  /// In zh, this message translates to:
-  /// **'用时 {time}'**
-  String practiceTime(Object time);
-
-  /// No description provided for @commonSavingShort.
-  ///
-  /// In zh, this message translates to:
-  /// **'正在保存'**
-  String get commonSavingShort;
-
-  /// No description provided for @practiceBest.
-  ///
-  /// In zh, this message translates to:
-  /// **'最好成绩 {label}'**
-  String practiceBest(Object label);
-
-  /// No description provided for @practiceRetryWrong.
-  ///
-  /// In zh, this message translates to:
-  /// **'重做错题 {length}'**
-  String practiceRetryWrong(Object length);
-
-  /// No description provided for @practiceMoreOnWrong.
-  ///
-  /// In zh, this message translates to:
-  /// **'再出一组（针对错题）'**
-  String get practiceMoreOnWrong;
-
-  /// No description provided for @practiceByTopic.
-  ///
-  /// In zh, this message translates to:
-  /// **'按知识点'**
-  String get practiceByTopic;
-
-  /// No description provided for @practiceReview.
-  ///
-  /// In zh, this message translates to:
-  /// **'逐题回顾'**
-  String get practiceReview;
-
-  /// No description provided for @practiceCorrect.
-  ///
-  /// In zh, this message translates to:
-  /// **'答对'**
-  String get practiceCorrect;
-
-  /// No description provided for @practiceUnanswered.
-  ///
-  /// In zh, this message translates to:
-  /// **'未作答'**
-  String get practiceUnanswered;
-
-  /// No description provided for @practiceWrong.
-  ///
-  /// In zh, this message translates to:
-  /// **'答错'**
-  String get practiceWrong;
-
-  /// No description provided for @quizCount.
-  ///
-  /// In zh, this message translates to:
-  /// **'{count} 题'**
-  String quizCount(Object count);
-
-  /// No description provided for @quizEasy.
-  ///
-  /// In zh, this message translates to:
-  /// **'简单'**
-  String get quizEasy;
-
-  /// No description provided for @quizHard.
-  ///
-  /// In zh, this message translates to:
-  /// **'困难'**
-  String get quizHard;
-
-  /// No description provided for @quizMedium.
-  ///
-  /// In zh, this message translates to:
-  /// **'中等'**
-  String get quizMedium;
-
-  /// No description provided for @quizAssistantBusy.
+  /// No description provided for @assistantPromptBusy.
   ///
   /// In zh, this message translates to:
   /// **'助手正在回复，请稍后再试'**
-  String get quizAssistantBusy;
+  String get assistantPromptBusy;
 
-  /// No description provided for @quizAssistantNotReady.
+  /// No description provided for @assistantPromptNotReady.
   ///
   /// In zh, this message translates to:
   /// **'助手还没有就绪'**
-  String get quizAssistantNotReady;
-
-  /// No description provided for @quizNone.
-  ///
-  /// In zh, this message translates to:
-  /// **'还没有练习'**
-  String get quizNone;
-
-  /// No description provided for @quizBestAttempts.
-  ///
-  /// In zh, this message translates to:
-  /// **'最好 {label} · 练过 {attempts} 次'**
-  String quizBestAttempts(Object label, Object attempts);
-
-  /// No description provided for @quizStart.
-  ///
-  /// In zh, this message translates to:
-  /// **'开始练习'**
-  String get quizStart;
-
-  /// No description provided for @quizAgain.
-  ///
-  /// In zh, this message translates to:
-  /// **'再练一次'**
-  String get quizAgain;
-
-  /// No description provided for @promptCreateQuiz.
-  ///
-  /// In zh, this message translates to:
-  /// **'请为这节课（lecture_id {lectureId}）出 {count} 道{value}难度的选择题，保存为练习{value2}。'**
-  String promptCreateQuiz(
-    Object lectureId,
-    Object count,
-    Object value,
-    Object value2,
-  );
-
-  /// No description provided for @quizCreateTitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'出题练习'**
-  String get quizCreateTitle;
-
-  /// No description provided for @quizCreateHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'助手会先读完字幕并核对 PPT 与课件，每道题都附出处和解析。'**
-  String get quizCreateHint;
-
-  /// No description provided for @quizSize.
-  ///
-  /// In zh, this message translates to:
-  /// **'题量'**
-  String get quizSize;
-
-  /// No description provided for @quizQuestions.
-  ///
-  /// In zh, this message translates to:
-  /// **'{n} 题'**
-  String quizQuestions(Object n);
-
-  /// No description provided for @quizDifficulty.
-  ///
-  /// In zh, this message translates to:
-  /// **'难度'**
-  String get quizDifficulty;
-
-  /// No description provided for @quizFocus.
-  ///
-  /// In zh, this message translates to:
-  /// **'侧重（可选）'**
-  String get quizFocus;
-
-  /// No description provided for @quizFocusHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'例如：卷积的性质、例题的解法'**
-  String get quizFocusHint;
-
-  /// No description provided for @quizCreate.
-  ///
-  /// In zh, this message translates to:
-  /// **'让助手出题'**
-  String get quizCreate;
+  String get assistantPromptNotReady;
 
   /// No description provided for @pluginError.
   ///
@@ -9837,42 +9529,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'{month}月{day}日 · 周{wd}'**
   String homeDate(Object month, Object day, Object wd);
-
-  /// No description provided for @quizFocusAll.
-  ///
-  /// In zh, this message translates to:
-  /// **'，覆盖整节课的重点'**
-  String get quizFocusAll;
-
-  /// No description provided for @quizFocusOn.
-  ///
-  /// In zh, this message translates to:
-  /// **'，侧重：{focus}'**
-  String quizFocusOn(Object focus);
-
-  /// No description provided for @practiceAskWhyRight.
-  ///
-  /// In zh, this message translates to:
-  /// **'请讲讲背后的原理，帮我巩固。'**
-  String get practiceAskWhyRight;
-
-  /// No description provided for @practiceAskWhyWrong.
-  ///
-  /// In zh, this message translates to:
-  /// **'请解释为什么错，以及我可能混淆了什么。'**
-  String get practiceAskWhyWrong;
-
-  /// No description provided for @practiceSourceRef.
-  ///
-  /// In zh, this message translates to:
-  /// **'出处：{ref}'**
-  String practiceSourceRef(Object ref);
-
-  /// No description provided for @practiceOptionSeparator.
-  ///
-  /// In zh, this message translates to:
-  /// **'；'**
-  String get practiceOptionSeparator;
 
   /// No description provided for @backupFromDevice.
   ///
@@ -11403,12 +11059,6 @@ abstract class AppLocalizations {
   /// **'资料'**
   String get studyShelfFiles;
 
-  /// No description provided for @studyShelfPractice.
-  ///
-  /// In zh, this message translates to:
-  /// **'练习'**
-  String get studyShelfPractice;
-
   /// No description provided for @studyShelfNotes.
   ///
   /// In zh, this message translates to:
@@ -11481,12 +11131,6 @@ abstract class AppLocalizations {
   /// **'课程信息还在加载，请稍后再打开'**
   String get studyShelfNoCourse;
 
-  /// No description provided for @studyShelfNoPractice.
-  ///
-  /// In zh, this message translates to:
-  /// **'还没有练习。在播放器的「笔记」里可以让助手出一套题。'**
-  String get studyShelfNoPractice;
-
   /// No description provided for @studyShelfNoNotes.
   ///
   /// In zh, this message translates to:
@@ -11552,12 +11196,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'（只放入了前 {count} 句）'**
   String studyTranscriptExcerpt(int count);
-
-  /// No description provided for @studyAnswerLabel.
-  ///
-  /// In zh, this message translates to:
-  /// **'答案：{letter}'**
-  String studyAnswerLabel(Object letter);
 
   /// No description provided for @coursesEmptyTitle.
   ///

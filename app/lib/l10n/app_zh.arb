@@ -1220,9 +1220,6 @@
   "toolSearchCourseware": "搜索课件",
   "toolListSlides": "查看 PPT",
   "toolViewImage": "查看插图",
-  "toolCreateQuiz": "生成练习",
-  "toolListQuizzes": "查看练习",
-  "toolReadAttempts": "查看作答",
   "toolOpenPage": "打开页面",
   "toolControlPlayer": "控制播放",
   "toolReadSettings": "读取设置",
@@ -2937,161 +2934,10 @@
   "activityUntimed": "没有计时的学习",
   "activityDayEmpty": "这天没有学习记录",
   "activityTranscriptsHeader": "完成转写",
-  "practiceScoreNotSaved": "成绩没有保存：{e}",
-  "@practiceScoreNotSaved": {
-    "placeholders": {
-      "e": {}
-    }
-  },
-  "practiceOption": "{value}「{text}」",
-  "@practiceOption": {
-    "placeholders": {
-      "value": {},
-      "text": {}
-    }
-  },
-  "promptExplainQuestion": "讲解练习「{title}」第 {value} 题：{stem}\n选项：{value2}\n我选了 {value3}，正确答案是 {value4}。{value5}{value6}",
-  "@promptExplainQuestion": {
-    "placeholders": {
-      "title": {},
-      "value": {},
-      "stem": {},
-      "value2": {},
-      "value3": {},
-      "value4": {},
-      "value5": {},
-      "value6": {}
-    }
-  },
-  "promptRetryWrong": "根据我在练习「{title}」（id {id}）中做错的题，针对这些知识点再出一组练习题。",
-  "@promptRetryWrong": {
-    "placeholders": {
-      "title": {},
-      "id": {}
-    }
-  },
-  "practiceRetryTitle": "重做错题 · {title}",
-  "@practiceRetryTitle": {
-    "placeholders": {
-      "title": {}
-    }
-  },
-  "practiceQuestionNumber": "第 {number} 题",
-  "@practiceQuestionNumber": {
-    "placeholders": {
-      "number": {}
-    }
-  },
   "practiceHint": "提示",
-  "practiceExplain": "讲解",
-  "practiceSource": "查看出处",
-  "practicePrevious": "上一题",
-  "practiceBackToSummary": "返回总结",
-  "practiceNext": "下一题",
   "practiceCorrectAnswer": "正确答案",
-  "practiceYourChoice": "你的选择",
-  "practiceOptionLabel": "选项 {letter}{value}",
-  "@practiceOptionLabel": {
-    "placeholders": {
-      "letter": {},
-      "value": {}
-    }
-  },
-  "practiceOptionNote": "，{note}",
-  "@practiceOptionNote": {
-    "placeholders": {
-      "note": {}
-    }
-  },
-  "practiceSecondsSuffix": " {value} 秒",
-  "@practiceSecondsSuffix": {
-    "placeholders": {
-      "value": {}
-    }
-  },
-  "practiceRetryDone": "重做完成",
-  "practiceDone": "练习完成",
-  "practiceScoreSemantics": "答对 {correct} 题，共 {length} 题",
-  "@practiceScoreSemantics": {
-    "placeholders": {
-      "correct": {},
-      "length": {}
-    }
-  },
-  "practiceAccuracy": "正确率 {value}%",
-  "@practiceAccuracy": {
-    "placeholders": {
-      "value": {}
-    }
-  },
-  "practiceTime": "用时 {time}",
-  "@practiceTime": {
-    "placeholders": {
-      "time": {}
-    }
-  },
-  "commonSavingShort": "正在保存",
-  "practiceBest": "最好成绩 {label}",
-  "@practiceBest": {
-    "placeholders": {
-      "label": {}
-    }
-  },
-  "practiceRetryWrong": "重做错题 {length}",
-  "@practiceRetryWrong": {
-    "placeholders": {
-      "length": {}
-    }
-  },
-  "practiceMoreOnWrong": "再出一组（针对错题）",
-  "practiceByTopic": "按知识点",
-  "practiceReview": "逐题回顾",
-  "practiceCorrect": "答对",
-  "practiceUnanswered": "未作答",
-  "practiceWrong": "答错",
-  "quizCount": "{count} 题",
-  "@quizCount": {
-    "placeholders": {
-      "count": {}
-    }
-  },
-  "quizEasy": "简单",
-  "quizHard": "困难",
-  "quizMedium": "中等",
-  "quizAssistantBusy": "助手正在回复，请稍后再试",
-  "quizAssistantNotReady": "助手还没有就绪",
-  "quizNone": "还没有练习",
-  "quizBestAttempts": "最好 {label} · 练过 {attempts} 次",
-  "@quizBestAttempts": {
-    "placeholders": {
-      "label": {},
-      "attempts": {}
-    }
-  },
-  "quizStart": "开始练习",
-  "quizAgain": "再练一次",
-  "promptCreateQuiz": "请为这节课（lecture_id {lectureId}）出 {count} 道{value}难度的选择题，保存为练习{value2}。",
-  "@promptCreateQuiz": {
-    "placeholders": {
-      "lectureId": {},
-      "count": {},
-      "value": {},
-      "value2": {}
-    }
-  },
-  "quizCreateTitle": "出题练习",
-  "quizCreateHint": "助手会先读完字幕并核对 PPT 与课件，每道题都附出处和解析。",
-  "quizSize": "题量",
-  "quizQuestions": "{n} 题",
-  "@quizQuestions": {
-    "placeholders": {
-      "n": {}
-    }
-  },
-  "quizDifficulty": "难度",
-  "quizFocus": "侧重（可选）",
-  "quizFocusHint": "例如：卷积的性质、例题的解法",
-  "quizCreate": "让助手出题",
+  "assistantPromptBusy": "助手正在回复，请稍后再试",
+  "assistantPromptNotReady": "助手还没有就绪",
   "pluginError": "{pluginTitle}：{value}",
   "@pluginError": {
     "placeholders": {
@@ -3510,22 +3356,6 @@
       "wd": {}
     }
   },
-  "quizFocusAll": "，覆盖整节课的重点",
-  "quizFocusOn": "，侧重：{focus}",
-  "@quizFocusOn": {
-    "placeholders": {
-      "focus": {}
-    }
-  },
-  "practiceAskWhyRight": "请讲讲背后的原理，帮我巩固。",
-  "practiceAskWhyWrong": "请解释为什么错，以及我可能混淆了什么。",
-  "practiceSourceRef": "出处：{ref}",
-  "@practiceSourceRef": {
-    "placeholders": {
-      "ref": {}
-    }
-  },
-  "practiceOptionSeparator": "；",
   "backupFromDevice": "自 {device}",
   "@backupFromDevice": {
     "placeholders": {
@@ -4004,7 +3834,6 @@
   "studyShelfHintTouch": "长按拖到画布上，或点 ＋ 放到视野中央",
   "studyShelfTranscript": "字幕",
   "studyShelfFiles": "资料",
-  "studyShelfPractice": "练习",
   "studyShelfNotes": "笔记",
   "studyShelfThreads": "对话",
   "studyTranscribeClip": "转写当前位置起的 30 秒",
@@ -4017,7 +3846,6 @@
   "studyShelfNoTranscript": "这节课还没有字幕",
   "studyShelfNoFiles": "这门课还没有本机资料。可以先在资料库下载，或用「插入图片、PDF 或文件」导入。",
   "studyShelfNoCourse": "课程信息还在加载，请稍后再打开",
-  "studyShelfNoPractice": "还没有练习。在播放器的「笔记」里可以让助手出一套题。",
   "studyShelfNoNotes": "这节课还没有笔记",
   "studyShelfPlace": "放到画布",
   "studyShelfUnsupported": "暂不支持此格式",
@@ -4058,12 +3886,6 @@
       "count": {
         "type": "int"
       }
-    }
-  },
-  "studyAnswerLabel": "答案：{letter}",
-  "@studyAnswerLabel": {
-    "placeholders": {
-      "letter": {}
     }
   },
   "coursesEmptyTitle": "还没有课程",

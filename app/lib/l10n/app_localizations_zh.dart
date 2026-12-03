@@ -1994,15 +1994,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get toolViewImage => '查看插图';
 
   @override
-  String get toolCreateQuiz => '生成练习';
-
-  @override
-  String get toolListQuizzes => '查看练习';
-
-  @override
-  String get toolReadAttempts => '查看作答';
-
-  @override
   String get toolOpenPage => '打开页面';
 
   @override
@@ -4863,204 +4854,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get activityTranscriptsHeader => '完成转写';
 
   @override
-  String practiceScoreNotSaved(Object e) {
-    return '成绩没有保存：$e';
-  }
-
-  @override
-  String practiceOption(Object value, Object text) {
-    return '$value「$text」';
-  }
-
-  @override
-  String promptExplainQuestion(
-    Object title,
-    Object value,
-    Object stem,
-    Object value2,
-    Object value3,
-    Object value4,
-    Object value5,
-    Object value6,
-  ) {
-    return '讲解练习「$title」第 $value 题：$stem\n选项：$value2\n我选了 $value3，正确答案是 $value4。$value5$value6';
-  }
-
-  @override
-  String promptRetryWrong(Object title, Object id) {
-    return '根据我在练习「$title」（id $id）中做错的题，针对这些知识点再出一组练习题。';
-  }
-
-  @override
-  String practiceRetryTitle(Object title) {
-    return '重做错题 · $title';
-  }
-
-  @override
-  String practiceQuestionNumber(Object number) {
-    return '第 $number 题';
-  }
-
-  @override
   String get practiceHint => '提示';
-
-  @override
-  String get practiceExplain => '讲解';
-
-  @override
-  String get practiceSource => '查看出处';
-
-  @override
-  String get practicePrevious => '上一题';
-
-  @override
-  String get practiceBackToSummary => '返回总结';
-
-  @override
-  String get practiceNext => '下一题';
 
   @override
   String get practiceCorrectAnswer => '正确答案';
 
   @override
-  String get practiceYourChoice => '你的选择';
+  String get assistantPromptBusy => '助手正在回复，请稍后再试';
 
   @override
-  String practiceOptionLabel(Object letter, Object value) {
-    return '选项 $letter$value';
-  }
-
-  @override
-  String practiceOptionNote(Object note) {
-    return '，$note';
-  }
-
-  @override
-  String practiceSecondsSuffix(Object value) {
-    return ' $value 秒';
-  }
-
-  @override
-  String get practiceRetryDone => '重做完成';
-
-  @override
-  String get practiceDone => '练习完成';
-
-  @override
-  String practiceScoreSemantics(Object correct, Object length) {
-    return '答对 $correct 题，共 $length 题';
-  }
-
-  @override
-  String practiceAccuracy(Object value) {
-    return '正确率 $value%';
-  }
-
-  @override
-  String practiceTime(Object time) {
-    return '用时 $time';
-  }
-
-  @override
-  String get commonSavingShort => '正在保存';
-
-  @override
-  String practiceBest(Object label) {
-    return '最好成绩 $label';
-  }
-
-  @override
-  String practiceRetryWrong(Object length) {
-    return '重做错题 $length';
-  }
-
-  @override
-  String get practiceMoreOnWrong => '再出一组（针对错题）';
-
-  @override
-  String get practiceByTopic => '按知识点';
-
-  @override
-  String get practiceReview => '逐题回顾';
-
-  @override
-  String get practiceCorrect => '答对';
-
-  @override
-  String get practiceUnanswered => '未作答';
-
-  @override
-  String get practiceWrong => '答错';
-
-  @override
-  String quizCount(Object count) {
-    return '$count 题';
-  }
-
-  @override
-  String get quizEasy => '简单';
-
-  @override
-  String get quizHard => '困难';
-
-  @override
-  String get quizMedium => '中等';
-
-  @override
-  String get quizAssistantBusy => '助手正在回复，请稍后再试';
-
-  @override
-  String get quizAssistantNotReady => '助手还没有就绪';
-
-  @override
-  String get quizNone => '还没有练习';
-
-  @override
-  String quizBestAttempts(Object label, Object attempts) {
-    return '最好 $label · 练过 $attempts 次';
-  }
-
-  @override
-  String get quizStart => '开始练习';
-
-  @override
-  String get quizAgain => '再练一次';
-
-  @override
-  String promptCreateQuiz(
-    Object lectureId,
-    Object count,
-    Object value,
-    Object value2,
-  ) {
-    return '请为这节课（lecture_id $lectureId）出 $count 道$value难度的选择题，保存为练习$value2。';
-  }
-
-  @override
-  String get quizCreateTitle => '出题练习';
-
-  @override
-  String get quizCreateHint => '助手会先读完字幕并核对 PPT 与课件，每道题都附出处和解析。';
-
-  @override
-  String get quizSize => '题量';
-
-  @override
-  String quizQuestions(Object n) {
-    return '$n 题';
-  }
-
-  @override
-  String get quizDifficulty => '难度';
-
-  @override
-  String get quizFocus => '侧重（可选）';
-
-  @override
-  String get quizFocusHint => '例如：卷积的性质、例题的解法';
-
-  @override
-  String get quizCreate => '让助手出题';
+  String get assistantPromptNotReady => '助手还没有就绪';
 
   @override
   String pluginError(Object pluginTitle, Object value) {
@@ -5661,28 +5464,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String homeDate(Object month, Object day, Object wd) {
     return '$month月$day日 · 周$wd';
   }
-
-  @override
-  String get quizFocusAll => '，覆盖整节课的重点';
-
-  @override
-  String quizFocusOn(Object focus) {
-    return '，侧重：$focus';
-  }
-
-  @override
-  String get practiceAskWhyRight => '请讲讲背后的原理，帮我巩固。';
-
-  @override
-  String get practiceAskWhyWrong => '请解释为什么错，以及我可能混淆了什么。';
-
-  @override
-  String practiceSourceRef(Object ref) {
-    return '出处：$ref';
-  }
-
-  @override
-  String get practiceOptionSeparator => '；';
 
   @override
   String backupFromDevice(Object device) {
@@ -6532,9 +6313,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get studyShelfFiles => '资料';
 
   @override
-  String get studyShelfPractice => '练习';
-
-  @override
   String get studyShelfNotes => '笔记';
 
   @override
@@ -6569,9 +6347,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get studyShelfNoCourse => '课程信息还在加载，请稍后再打开';
-
-  @override
-  String get studyShelfNoPractice => '还没有练习。在播放器的「笔记」里可以让助手出一套题。';
 
   @override
   String get studyShelfNoNotes => '这节课还没有笔记';
@@ -6614,11 +6389,6 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String studyTranscriptExcerpt(int count) {
     return '（只放入了前 $count 句）';
-  }
-
-  @override
-  String studyAnswerLabel(Object letter) {
-    return '答案：$letter';
   }
 
   @override

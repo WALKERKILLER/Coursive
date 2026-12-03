@@ -27,7 +27,6 @@ import '../library/note_reader.dart';
 import '../study_canvas/canvas_page.dart';
 import '../plugins/plugin_views.dart';
 import '../plugins/plugins_page.dart';
-import '../practice/quiz.dart';
 import '../schedule/schedule_widgets.dart';
 import '../settings/model_meta.dart';
 import '../settings/models_page.dart';
@@ -66,9 +65,6 @@ final _toolLabels = {
   'search_courseware': (l10n.toolSearchCourseware, Icons.plagiarism_outlined),
   'view_slides': (l10n.toolListSlides, Icons.slideshow_outlined),
   'view_images': (l10n.toolViewImage, Icons.image_outlined),
-  'create_quiz': (l10n.toolCreateQuiz, Icons.quiz_outlined),
-  'list_quizzes': (l10n.toolListQuizzes, Icons.quiz_outlined),
-  'read_quiz_results': (l10n.toolReadAttempts, Icons.fact_check_outlined),
   'open_page': (l10n.toolOpenPage, Icons.open_in_new_rounded),
   'player': (l10n.toolControlPlayer, Icons.smart_display_outlined),
   'read_settings': (l10n.toolReadSettings, Icons.tune_rounded),
@@ -120,6 +116,19 @@ Future<void> showAssistantSheet(BuildContext context) => showModalBottomSheet(
       constraints: const BoxConstraints(maxWidth: 720),
       builder: (_) => const FractionallySizedBox(heightFactor: 0.85, child: AssistantPanel(docked: true, embedded: true)),
     );
+
+/// Sends [prompt] to the assistant and shows it in a sheet over the current
+/// screen, so the student keeps their place.
+Future<void> askInSheet(BuildContext context, String prompt) async {
+  final a = context.read<AssistantController>();
+  if (!a.ready || a.busy) {
+    showSnack(context, a.busy ? l10n.assistantPromptBusy : l10n.assistantPromptNotReady);
+    return;
+  }
+  final panel = context.findAncestorWidgetOfExactType<AssistantPanel>();
+  unawaited(a.send(prompt, canvas: panel?.canvas));
+  if (panel == null) await showAssistantSheet(context);
+}
 
 /// Resident assistant: docked beside the shell on wide windows, full screen on
 /// phones, and as a tab inside the player.
@@ -1131,10 +1140,6 @@ class _AssistantTurn extends StatelessWidget {
           }
           if (b.name == 'view_slides' && d?['slides'] is List) {
             children.add(_SlideStrip(lectureId: '${d!['lecture_id'] ?? ''}', slides: [for (final x in d['slides'] as List) (x as num).toInt()], mode: '${d['mode'] ?? ''}'));
-          }
-          if (b.name == 'create_quiz' && d?['quiz'] is Map) {
-            final q = Quiz((d!['quiz'] as Map).cast<String, dynamic>());
-            children.add(QuizCard(key: ValueKey(q.id), quiz: q, live: true));
           }
           if (b.name == 'save_note' && d?['note'] is Map) {
             children.add(_NoteCard(note: (d!['note'] as Map).cast<String, dynamic>(), onAction: onAction));
