@@ -6637,6 +6637,14 @@ class AppLocalizationsZh extends AppLocalizations {
   String get studyCardOrigin => '打开来源卡片';
 
   @override
+  String get deskApplied => '已应用';
+
+  @override
+  String deskUndoneKept(int count) {
+    return '已撤销，保留 $count 项后续修改';
+  }
+
+  @override
   String get studyCardMemory => '卡片记忆';
 
   @override

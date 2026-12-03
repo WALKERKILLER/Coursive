@@ -100,3 +100,67 @@ func TestUndoAddedNoteAfterReaderRoundTrip(t *testing.T) {
 		}
 	}
 }
+
+func TestDeskHistoryListsDecisionsFromTheLatest(t *testing.T) {
+	l, _ := newTestLibrary(t)
+	n, e := l.CreateNotebook(t.Context(), "整理记录", "")
+	if e != nil {
+		t.Fatal(e)
+	}
+	ctx := WithNotebook(t.Context(), n.ID)
+	d, e := l.StudyCanvas(ctx, n.ID)
+	if e != nil {
+		t.Fatal(e)
+	}
+	d.Objects = append(d.Objects, StudyObject{ID: "card", Type: "text", Layer: "main", W: 320, H: 160, Text: "原文"})
+	if d, e = l.NotebookCanvas(ctx, n.ID, &d); e != nil {
+		t.Fatal(e)
+	}
+	stage := func(task string, x float64) {
+		y := 0.
+		if _, e := l.StageDeskDraft(ctx, n.ID, task, DeskDraft{Base: d.BaseHash, Title: task[:2], Operations: []DeskOperation{{Op: "move", ID: "card", X: &x, Y: &y}}}); e != nil {
+			t.Fatal(e)
+		}
+	}
+	first, second, dropped, pending := "a0000000000000000000000000000000", "b0000000000000000000000000000000", "c0000000000000000000000000000000", "d0000000000000000000000000000000"
+	stage(first, 10)
+	if _, e = l.DecideDeskDraft(ctx, n.ID, first, "accepted"); e != nil {
+		t.Fatal(e)
+	}
+	if _, e = l.DecideDeskDraft(ctx, n.ID, first, "undone"); e != nil {
+		t.Fatal(e)
+	}
+	if d, e = l.StudyCanvas(ctx, n.ID); e != nil {
+		t.Fatal(e)
+	}
+	stage(second, 20)
+	stage(dropped, 30)
+	if _, e = l.DecideDeskDraft(ctx, n.ID, dropped, "discarded"); e != nil {
+		t.Fatal(e)
+	}
+	if _, e = l.DecideDeskDraft(ctx, n.ID, second, "accepted"); e != nil {
+		t.Fatal(e)
+	}
+	if d, e = l.StudyCanvas(ctx, n.ID); e != nil {
+		t.Fatal(e)
+	}
+	stage(pending, 40)
+	list, e := l.DeskDrafts(ctx, n.ID)
+	if e != nil {
+		t.Fatal(e)
+	}
+	var got []string
+	for _, draft := range list {
+		got = append(got, draft.Decision.State)
+		if draft.Decision.State != "pending" && draft.Decision.At == 0 {
+			t.Fatal("decision without time", draft.Decision)
+		}
+	}
+	// Decisions made within the same second fall back to ID order.
+	if fmt.Sprint(got) != "[pending accepted undone]" && fmt.Sprint(got) != "[pending undone accepted]" {
+		t.Fatal(got)
+	}
+	if list[0].ID != pending {
+		t.Fatal(list[0].ID)
+	}
+}

@@ -4089,6 +4089,15 @@
     }
   },
   "studyCardOrigin": "打开来源卡片",
+  "deskApplied": "已应用",
+  "deskUndoneKept": "已撤销，保留 {count} 项后续修改",
+  "@deskUndoneKept": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "studyCardMemory": "卡片记忆",
   "studyCardMemoryHint": "记下这张卡片学到哪里。小 C 回答时会参考，但不会当作引用来源。",
   "studyCardMemorySummary": "概括",

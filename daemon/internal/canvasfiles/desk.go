@@ -62,7 +62,7 @@ func preserveDeskParts(next snapshot, prior View, raw []byte, decisionID string,
 		if err := json.Unmarshal(next.files[blobPath(receipt, next.parts[receipt])], &r); err != nil {
 			return err
 		}
-		if err := patchDeskRecord(next, receipt, hash, document{"state": r.Value["state"], "retained": r.Value["retained"]}, read); err != nil {
+		if err := patchDeskRecord(next, receipt, hash, document{"state": r.Value["state"], "retained": r.Value["retained"], "at": r.Value["at"]}, read); err != nil {
 			return err
 		}
 	}

@@ -61,6 +61,72 @@ class LostDeskReceiptApi extends RestartedDeskApi {
 }
 
 void main() {
+  testWidgets('the organizing dialog lists decided drafts with their outcome', (
+    t,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final api = FixtureApi(StudyDocument().json());
+    const id = '0123456789abcdef0123456789abcdef';
+    final at = DateTime.now().millisecondsSinceEpoch ~/ 1000 - 120;
+    api.responses['/api/notebooks/$id/canvas'] = api.doc;
+    api.responses['/api/desk/notebook/$id/drafts'] = [
+      {
+        'id': 'a' * 32,
+        'title': '按章节排好',
+        'origin': 'built_in',
+        'operations': [],
+        'decision': {'id': 'a' * 32, 'state': 'accepted', 'at': at},
+      },
+      {
+        'id': 'b' * 32,
+        'title': '连上相关卡片',
+        'origin': 'external',
+        'operations': [],
+        'decision': {
+          'id': 'b' * 32,
+          'state': 'undone',
+          'retained': ['card'],
+          'at': at,
+        },
+      },
+    ];
+    final prefs = await UiPrefs.load();
+    t.view.physicalSize = const Size(1000, 800);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(
+      MaterialApp(
+        theme: buildTheme(buildScheme(prefs, Brightness.light), prefs),
+        home: Scaffold(
+          body: StudyCanvasSurface(
+            prefs: prefs,
+            child: StudyCanvas.notebook(
+              api: api,
+              id: id,
+              name: '验收',
+              onBack: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('画布菜单'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('整理当前画布'));
+    await t.pumpAndSettle();
+    expect(find.text('小 C · 已应用 · 2 分钟前'), findsOneWidget);
+    expect(find.text('外部助手 · 已撤销，保留 1 项后续修改 · 2 分钟前'), findsOneWidget);
+    final undone = t.widget<ListTile>(
+      find.ancestor(of: find.text('连上相关卡片'), matching: find.byType(ListTile)),
+    );
+    expect(undone.enabled, isFalse);
+    expect(find.text('撤销'), findsOneWidget);
+    await t.tap(find.text('关闭'));
+    await t.pumpAndSettle();
+    await t.pumpWidget(const SizedBox());
+    await api.syncEvents.close();
+  });
   testWidgets(
     'in-app organizing always uses little C regardless of a previously chosen assistant',
     (t) async {
