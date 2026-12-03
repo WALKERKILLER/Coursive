@@ -46,16 +46,11 @@ def render_notes(source, number, hidden):
             image.save(sys.stdout.buffer, "PNG")
 
 
-def page_text(page, rendered, *, include_boxes):
+def page_text(page, rendered):
     with closing(page.get_textpage()) as textpage:
         count = textpage.count_chars()
         if count > MAX_PAGE_TEXT_BYTES:
             raise PageLimit("PDF page exceeds text limit")
-        if not include_boxes:
-            text = " ".join(textpage.get_text_bounded().split())
-            if len(text.encode("utf-8")) > MAX_PAGE_TEXT_BYTES:
-                raise PageLimit("PDF page exceeds text limit")
-            return text, []
         position = rendered.get_posconv(page)
         text, boxes = [], []
         offset = 0
@@ -113,23 +108,15 @@ def page_text(page, rendered, *, include_boxes):
 def render_study(source, output, number):
     with pdfium.PdfDocument(source) as doc:
         count = len(doc)
-        if not 1 <= count <= (5000 if number else 100):
-            raise PageLimit("PDF page count is outside the supported range")
-        if number and not 1 <= number <= count:
-            raise PageLimit("PDF page is outside the document")
-        pages, total = [], 0
-        for i in ([number - 1] if number else range(count)):
-            filename = f"page-{i + 1}.png"
-            with closing(doc[i]) as page, closing(bitmap(page, 1400)) as rendered:
-                text, boxes = page_text(page, rendered, include_boxes=bool(number))
-                image = output / filename
-                rendered.to_pil().save(image, "PNG")
-                total += image.stat().st_size
-                if total > 300 * 2**20:
-                    raise PageLimit("Rendered PDF exceeds the import limit")
-                info = dict(file=filename, width=rendered.width, height=rendered.height, text=text)
-                if number:
-                    info.update(count=count, boxes=boxes)
-                pages.append(info)
-        name = "page.json" if number else "pages.json"
-        (output / name).write_text(json.dumps(pages[0] if number else pages), encoding="utf-8")
+        if not 1 <= number <= count <= 5000:
+            raise PageLimit("PDF page is outside the supported range")
+        filename = f"page-{number}.png"
+        with closing(doc[number - 1]) as page, closing(bitmap(page, 1400)) as rendered:
+            text, boxes = page_text(page, rendered)
+            image = output / filename
+            rendered.to_pil().save(image, "PNG")
+            if image.stat().st_size > 8 * 2**20:
+                raise PageLimit("Rendered PDF page exceeds the import limit")
+            info = dict(file=filename, width=rendered.width, height=rendered.height,
+                        text=text, count=count, boxes=boxes)
+        (output / "page.json").write_text(json.dumps(info), encoding="utf-8")

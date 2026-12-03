@@ -80,7 +80,7 @@ func (s *Server) canvasAsset(w http.ResponseWriter, r *http.Request) (any, error
 		v, err := s.Lib.ImportCanvasMaterial(r.Context(), id, rel)
 		return v, studyError(err)
 	}
-	out, err := s.Lib.ImportCanvasAsset(r.Context(), id, q.Get("name"), http.MaxBytesReader(w, r.Body, library.StudyAssetLimit+1), q.Get("paged") != "0")
+	out, err := s.Lib.ImportCanvasAsset(r.Context(), id, q.Get("name"), http.MaxBytesReader(w, r.Body, library.StudyAssetLimit+1))
 	return out, studyError(err)
 }
 

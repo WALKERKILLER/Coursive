@@ -618,9 +618,9 @@ type StudyImport struct {
 
 // ImportStudyAsset converts in a private temporary directory and publishes the entire asset set with one rename.
 func (l *Library) ImportStudyAsset(ctx context.Context, id, name string, reader io.Reader) (StudyImport, error) {
-	return l.ImportCanvasAsset(ctx, "lec:"+id, name, reader, false)
+	return l.ImportCanvasAsset(ctx, "lec:"+id, name, reader)
 }
-func (l *Library) ImportCanvasAsset(ctx context.Context, id, name string, reader io.Reader, paged bool) (StudyImport, error) {
+func (l *Library) ImportCanvasAsset(ctx context.Context, id, name string, reader io.Reader) (StudyImport, error) {
 	l.studyMu.Lock()
 	r, dir, e := l.canvasRoot(ctx, id)
 	l.studyMu.Unlock()
@@ -628,9 +628,9 @@ func (l *Library) ImportCanvasAsset(ctx context.Context, id, name string, reader
 		return StudyImport{}, e
 	}
 	defer r.Close()
-	return importAssetAt(ctx, r, dir, name, reader, paged)
+	return importAssetAt(ctx, r, dir, name, reader)
 }
-func importAssetAt(ctx context.Context, r *os.Root, dir, name string, reader io.Reader, paged bool) (StudyImport, error) {
+func importAssetAt(ctx context.Context, r *os.Root, dir, name string, reader io.Reader) (StudyImport, error) {
 	var out StudyImport
 	kind, ext := studyImportKind(name)
 	temp, e := os.MkdirTemp("", "coursive-study-import-")
@@ -693,57 +693,20 @@ func importAssetAt(ctx context.Context, r *os.Root, dir, name string, reader io.
 		object.Text = string(b)
 		out.Objects = []StudyObject{object}
 	case "pdf":
-		if paged {
-			page, e := renderStudyPage(ctx, source, temp, 1)
-			if e != nil {
-				return out, e
-			}
-			object.PageAspect = float64(page.Width) / float64(page.Height)
-			object.Type = "pdfdoc"
-			object.Path = page.File
-			object.Text = page.Text
-			object.Page = 1
-			object.PageCount = page.Count
-			object.TextBoxes = page.Boxes
-			object.W = 600
-			object.H = 600*float64(page.Height)/float64(page.Width) + 86
-			out.Objects = []StudyObject{object}
-			break
-		}
-		if e = renderStudyPDF(ctx, source, temp); e != nil {
-			return out, e
-		}
-		b, e := os.ReadFile(filepath.Join(temp, "pages.json"))
+		page, e := renderStudyPage(ctx, source, temp, 1)
 		if e != nil {
 			return out, e
 		}
-		var pages []struct {
-			File   string `json:"file"`
-			Width  int    `json:"width"`
-			Height int    `json:"height"`
-			Text   string `json:"text"`
-		}
-		if e = json.Unmarshal(b, &pages); e != nil {
-			return out, e
-		}
-		if len(pages) < 1 || len(pages) > 100 {
-			return out, ErrStudyLimit
-		}
-		for i, p := range pages {
-			if path.Base(p.File) != p.File || !strings.HasSuffix(p.File, ".png") || p.Width < 1 || p.Height < 1 || int64(p.Width)*int64(p.Height) > 2100000 || len(p.Text) > 800000 {
-				return out, ErrStudyLimit
-			}
-			a := object
-			a.ID = studyID()
-			a.Path = p.File
-			a.Title = fmt.Sprintf("%s · %d", object.Title, i+1)
-			a.W = 600
-			a.H = 600 * float64(p.Height) / float64(p.Width)
-			a.Text = p.Text
-			a.Page = i + 1
-			a.Y = float64(i) * (a.H + 50)
-			out.Objects = append(out.Objects, a)
-		}
+		object.PageAspect = float64(page.Width) / float64(page.Height)
+		object.Type = "pdfdoc"
+		object.Path = page.File
+		object.Text = page.Text
+		object.Page = 1
+		object.PageCount = page.Count
+		object.TextBoxes = page.Boxes
+		object.W = 600
+		object.H = 600*float64(page.Height)/float64(page.Width) + 86
+		out.Objects = []StudyObject{object}
 	default:
 		object.Path = "source" + ext
 		out.Objects = []StudyObject{object}
@@ -774,7 +737,7 @@ func importAssetAt(ctx context.Context, r *os.Root, dir, name string, reader io.
 		if en.IsDir() || en.Type()&os.ModeSymlink != 0 {
 			return out, ErrStudyInvalid
 		}
-		if en.Name() == "pages.json" {
+		if en.Name() == "page.json" {
 			continue
 		}
 		s, e := en.Info()

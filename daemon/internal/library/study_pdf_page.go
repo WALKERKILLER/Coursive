@@ -1,9 +1,11 @@
 package library
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"encoding/xml"
+	"errors"
 	"fmt"
 	"image/png"
 	"io"
@@ -12,6 +14,7 @@ import (
 	"os/exec"
 	"path"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"sort"
 	"strconv"
@@ -66,9 +69,6 @@ func renderStudyPage(ctx context.Context, source, output string, page int, files
 	if len(files) > 0 {
 		source = "/dev/fd/3"
 	}
-	run := func(ctx context.Context, name string, args ...string) ([]byte, error) {
-		return studyPDFCommandFiles(ctx, files, name, args...)
-	}
 	if page < 1 || page > 5000 {
 		return out, ErrStudyInvalid
 	}
@@ -90,7 +90,7 @@ func renderStudyPage(ctx context.Context, source, output string, page int, files
 			}
 			_, e = studyPDFCommand(ctx, filepath.Join(filepath.Dir(exe), "pdf-notes", "coursive-pdf-notes.exe"), "study", source, output, strconv.Itoa(page))
 		} else {
-			_, e = run(ctx, filepath.Join(filepath.Dir(exe), "coursive-study-pdf"), source, output, strconv.Itoa(page))
+			_, e = studyPDFCommandFiles(ctx, files, filepath.Join(filepath.Dir(exe), "coursive-study-pdf"), source, output, strconv.Itoa(page))
 		}
 		if e != nil {
 			return out, e
@@ -99,8 +99,25 @@ func renderStudyPage(ctx context.Context, source, output string, page int, files
 		if e != nil {
 			return out, e
 		}
-		e = json.Unmarshal(b, &out)
-		return out, e
+		if e = json.Unmarshal(b, &out); e != nil {
+			return out, e
+		}
+		if out.File != "page-"+strconv.Itoa(page)+".png" || out.Count < page || out.Count > 5000 ||
+			out.Width < 1 || out.Height < 1 || out.Width > 2100000/out.Height ||
+			len(out.Text) > 800000 || len(out.Boxes) > 20000 {
+			return StudyPDFPage{}, ErrStudyInvalid
+		}
+		return out, nil
+	}
+	return renderStudyPopplerPage(ctx, source, output, page, files...)
+}
+
+// Poppler reads one page and its word boxes from the same authorized source.
+// https://manpages.ubuntu.com/manpages/noble/man1/pdftoppm.1.html
+func renderStudyPopplerPage(ctx context.Context, source, output string, page int, files ...*os.File) (StudyPDFPage, error) {
+	var out StudyPDFPage
+	run := func(ctx context.Context, name string, args ...string) ([]byte, error) {
+		return studyPDFCommandFiles(ctx, files, name, args...)
 	}
 	for _, tool := range []string{"pdfinfo", "pdftoppm", "pdftotext"} {
 		if _, e := exec.LookPath(tool); e != nil {
@@ -116,7 +133,7 @@ func renderStudyPage(ctx context.Context, source, output string, page int, files
 		return out, ErrStudyInvalid
 	}
 	count, _ := strconv.Atoi(string(m[1]))
-	if count < 1 || count > 5000 || page > count {
+	if count < 1 || count > 5000 || page < 1 || page > count {
 		return out, ErrStudyLimit
 	}
 	number := strconv.Itoa(page)
@@ -164,7 +181,7 @@ func renderStudyPage(ctx context.Context, source, output string, page int, files
 			return out, ErrStudyInvalid
 		}
 		for _, w := range p.Words {
-			if len(out.Boxes) > 20000 {
+			if len(out.Boxes) >= 20000 {
 				return out, ErrStudyLimit
 			}
 			if out.Text != "" {
@@ -298,3 +315,44 @@ func (l *Library) CanvasPDFPage(ctx context.Context, id, source string, page int
 
 	return out, e
 }
+
+// limitedPDFOutput stops malformed files or tools from allocating unbounded output.
+type limitedPDFOutput struct{ bytes.Buffer }
+
+func (w *limitedPDFOutput) Write(p []byte) (int, error) {
+	if w.Len()+len(p) > 1<<20 {
+		return 0, ErrStudyLimit
+	}
+	return w.Buffer.Write(p)
+}
+
+func studyPDFCommand(ctx context.Context, name string, args ...string) ([]byte, error) {
+	return studyPDFCommandFiles(ctx, nil, name, args...)
+}
+func studyPDFCommandFiles(ctx context.Context, files []*os.File, name string, args ...string) ([]byte, error) {
+	cmd := exec.CommandContext(ctx, name, args...)
+	cmd.ExtraFiles = files
+	cmd.Env = append(os.Environ(), "LC_ALL=C")
+	var out limitedPDFOutput
+	cmd.Stdout, cmd.Stderr = &out, io.Discard
+	if err := cmd.Run(); err != nil {
+		var exited *exec.ExitError
+		helper := filepath.Base(name)
+		missingPDFium := helper == "coursive-pdf-notes.exe" && errors.As(err, &exited) && exited.ExitCode() == 69
+		if missingPDFium || errors.Is(err, exec.ErrNotFound) || errors.Is(err, os.ErrNotExist) {
+			return nil, fmt.Errorf("PDF 组件不可用：请打开首页「功能准备」或设置 → 诊断检查当前平台的 PDF 组件")
+		}
+		if ctx.Err() != nil {
+			return nil, fmt.Errorf("PDF 处理超时或已取消：%w", ctx.Err())
+		}
+		// Bundled PDF helpers reserve exit 65 for page limits.
+		if (helper == "coursive-study-pdf" || helper == "coursive-pdf-notes.exe") && errors.As(err, &exited) && exited.ExitCode() == 65 {
+			return nil, ErrStudyLimit
+		}
+		// Tool output can contain the document's text or filesystem paths.
+		return nil, fmt.Errorf("%w：PDF 处理失败，文件可能损坏、加密或超过限制", ErrStudyInvalid)
+	}
+	return out.Bytes(), nil
+}
+
+var studyPDFPages = regexp.MustCompile(`(?m)^Pages:\s+([0-9]+)\s*$`)

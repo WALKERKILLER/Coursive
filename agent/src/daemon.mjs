@@ -164,8 +164,8 @@ export const createNotebook = (title, course_id = '') => api('POST', '/api/noteb
 export const readNotebookCanvas = (id) => get('/api/notebooks/' + encodeURIComponent(id) + '/canvas');
 export const saveNotebookCanvas = (id, document) => api('PUT', '/api/notebooks/' + encodeURIComponent(id) + '/canvas', document);
 export const notebookPDFPage = (id, source, page) => get(`/api/notebooks/${encodeURIComponent(id)}/pdf-page?${new URLSearchParams({source, page:String(page)})}`);
-export async function importNotebookAsset(id, name, bytes, {paged = false} = {}) {
- const response = await fetch(`${BASE}/api/notebooks/${encodeURIComponent(id)}/assets?name=${encodeURIComponent(name)}${paged ? "&paged=1" : ""}`, {method:'POST',headers:{Authorization:`Bearer ${requestToken()}`,'Content-Type':'application/octet-stream'},body:bytes, signal:AbortSignal.timeout(180_000)});
+export async function importNotebookAsset(id, name, bytes) {
+ const response = await fetch(`${BASE}/api/notebooks/${encodeURIComponent(id)}/assets?name=${encodeURIComponent(name)}`, {method:'POST',headers:{Authorization:`Bearer ${requestToken()}`,'Content-Type':'application/octet-stream'},body:bytes, signal:AbortSignal.timeout(180_000)});
  await requireSuccess(response);
  return response.json();
 }

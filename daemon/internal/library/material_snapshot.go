@@ -93,7 +93,7 @@ func (l *Library) PlaceFolderMaterial(ctx context.Context, id, rel string) (Stud
 	name := filepath.Base(rel)
 	kind, ext := studyImportKind(name)
 	if kind != "video" && kind != "file" {
-		return l.ImportCanvasAsset(ctx, id, name, file, true)
+		return l.ImportCanvasAsset(ctx, id, name, file)
 	}
 	l.studyMu.Lock()
 	h, err := l.resolveCanvas(ctx, id)

@@ -33,7 +33,7 @@ def write_pdf(source, text_lines):
 
 
 class PDFiumTests(unittest.TestCase):
-    def test_dense_page_keeps_text_in_both_import_modes(self):
+    def test_dense_page_keeps_text_and_word_geometry(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
             source = folder / "中文 目录 讲义.pdf"
@@ -49,9 +49,9 @@ class PDFiumTests(unittest.TestCase):
             self.assertEqual(page["text"][first["start"]:first["end"]], word)
             self.assertTrue((folder / page["file"]).read_bytes().startswith(PNG_HEADER))
 
-            render_study(source, folder, None)
-            pages = json.loads((folder / "pages.json").read_text(encoding="utf-8"))
-            self.assertEqual(pages[0]["text"], page["text"])
+            with self.assertRaises(ValueError):
+                render_study(source, folder, 2)
+            self.assertFalse((folder / "page-2.png").exists())
 
 
 def smoke_helper(helper):

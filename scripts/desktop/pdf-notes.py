@@ -235,7 +235,7 @@ def main():
         return
     if op == "study" and windows_backend is not None:
         try:
-            windows_backend.render_study(source, dest, int(rest[0]) if rest else None)
+            windows_backend.render_study(source, dest, int(rest[0]))
         except windows_backend.PageLimit:
             sys.exit(65)
         return

@@ -89,7 +89,7 @@ func (s *Server) studyCanvasImport(w http.ResponseWriter, r *http.Request) (any,
 		reader = f
 		name = path.Base(rel)
 	}
-	out, e := s.Lib.ImportCanvasAsset(r.Context(), canvasRouteID(r), name, reader, true)
+	out, e := s.Lib.ImportCanvasAsset(r.Context(), canvasRouteID(r), name, reader)
 	return out, studyError(e)
 }
 
@@ -148,7 +148,7 @@ func (s *Server) exportPDFPreview(w http.ResponseWriter, r *http.Request) (any, 
 }
 
 func (s *Server) notebookAsset(w http.ResponseWriter, r *http.Request) (any, error) {
-	out, e := s.Lib.ImportCanvasAsset(r.Context(), canvasRouteID(r), r.URL.Query().Get("name"), http.MaxBytesReader(w, r.Body, library.StudyAssetLimit+1), r.URL.Query().Get("paged") == "1")
+	out, e := s.Lib.ImportCanvasAsset(r.Context(), canvasRouteID(r), r.URL.Query().Get("name"), http.MaxBytesReader(w, r.Body, library.StudyAssetLimit+1))
 	return out, studyError(e)
 }
 

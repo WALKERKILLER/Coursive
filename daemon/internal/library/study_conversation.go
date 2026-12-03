@@ -269,7 +269,7 @@ func importPackFile(ctx context.Context, root *os.Root, dir string, items []Cata
 		return out, e
 	}
 	defer f.Close()
-	out, e = importAssetAt(ctx, root, dir, path.Base(item.Path), f, true)
+	out, e = importAssetAt(ctx, root, dir, path.Base(item.Path), f)
 	if e == nil {
 		for i := range out.Objects {
 			out.Objects[i].SourceLectureID = item.LectureID

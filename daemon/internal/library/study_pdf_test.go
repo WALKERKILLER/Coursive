@@ -2,7 +2,6 @@ package library
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"github.com/walkerkiller/coursive/daemon/internal/pdftest"
 	"math"
@@ -21,19 +20,11 @@ func TestStudyPopplerRealPDF(t *testing.T) {
 	pdftest.WriteTwoPagePDF(t, source)
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
-	if err := renderStudyPoppler(ctx, source, dir); err != nil {
-		t.Fatal(err)
-	}
-	b, err := os.ReadFile(filepath.Join(dir, "pages.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var pages []studyPDFPage
-	if err = json.Unmarshal(b, &pages); err != nil || len(pages) != 2 {
-		t.Fatalf("invalid real pages: %v", err)
-	}
 	for i, text := range []string{"Canvas PDF first page", "Second page learning material"} {
-		p := pages[i]
+		p, err := renderStudyPopplerPage(ctx, source, dir, i+1)
+		if err != nil || p.Count != 2 || len(p.Boxes) == 0 {
+			t.Fatalf("page %d with bounded word geometry: %+v, %v", i+1, p, err)
+		}
 		if !strings.Contains(p.Text, text) || p.Width > 1400 || p.Height > 1400 || p.Width*p.Height < 1 {
 			t.Fatalf("page %d content or bounds", i+1)
 		}
@@ -41,7 +32,7 @@ func TestStudyPopplerRealPDF(t *testing.T) {
 			t.Fatalf("page %d missing raster", i+1)
 		}
 	}
-	if _, err = studyPDFCommand(ctx, "pdfinfo", filepath.Join(dir, "missing.pdf")); err == nil || strings.Contains(err.Error(), dir) {
+	if _, err := studyPDFCommand(ctx, "pdfinfo", filepath.Join(dir, "missing.pdf")); err == nil || strings.Contains(err.Error(), dir) {
 		t.Fatal("PDF failures must redact filesystem paths")
 	}
 }
@@ -70,7 +61,7 @@ func TestStageStudyPDFKeepsValidatedBytesAndLimit(t *testing.T) {
 
 func TestStudyPDFMissingToolsAndOutputBound(t *testing.T) {
 	t.Setenv("PATH", t.TempDir())
-	err := renderStudyPoppler(t.Context(), "source.pdf", t.TempDir())
+	_, err := renderStudyPopplerPage(t.Context(), "source.pdf", t.TempDir(), 1)
 	if err == nil || !strings.Contains(err.Error(), "设置 → 诊断") {
 		t.Fatal("missing dependency must provide a setup action")
 	}
@@ -90,7 +81,7 @@ func TestStudyPDFPageLimitBeforeRasterization(t *testing.T) {
 	dir := t.TempDir()
 	marker := filepath.Join(dir, "rendered")
 	for _, name := range []string{"pdfinfo", "pdftoppm", "pdftotext"} {
-		body := "#!/bin/sh\nprintf 'Pages: 101\\n'\n"
+		body := "#!/bin/sh\nprintf 'Pages: 5001\\n'\n"
 		if name != "pdfinfo" {
 			body = "#!/bin/sh\nprintf x > '" + marker + "'\n"
 		}
@@ -99,7 +90,7 @@ func TestStudyPDFPageLimitBeforeRasterization(t *testing.T) {
 		}
 	}
 	t.Setenv("PATH", dir)
-	if err := renderStudyPoppler(t.Context(), "source.pdf", dir); err == nil || !strings.Contains(err.Error(), "1–100") {
+	if _, err := renderStudyPopplerPage(t.Context(), "source.pdf", dir, 1); !errors.Is(err, ErrStudyLimit) {
 		t.Fatal("oversized PDF was not rejected")
 	}
 	if _, err := os.Stat(marker); !os.IsNotExist(err) {
@@ -118,7 +109,7 @@ func TestStudyPagedPDFRealSelectionAndRestore(t *testing.T) {
 		t.Fatal(e)
 	}
 	defer f.Close()
-	out, e := l.ImportCanvasAsset(ctx, "lec:one", "two.pdf", f, true)
+	out, e := l.ImportCanvasAsset(ctx, "lec:one", "two.pdf", f)
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -197,7 +188,7 @@ func TestNotebookPagedPDFImportSaveAndReopen(t *testing.T) {
 		t.Fatal(e)
 	}
 	defer f.Close()
-	imported, e := l.ImportCanvasAsset(ctx, "nb:"+book.ID, "sample.pdf", f, true)
+	imported, e := l.ImportCanvasAsset(ctx, "nb:"+book.ID, "sample.pdf", f)
 	if e != nil {
 		t.Fatal(e)
 	}

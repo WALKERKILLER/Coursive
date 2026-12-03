@@ -255,7 +255,7 @@ func TestStudyImportedMarkdownKeepsOriginalAndAnchoredNote(t *testing.T) {
 	l, _ := reviewFixture(t)
 	ctx := context.Background()
 	const original = "# CPU\n\n**process** and process"
-	imported, err := l.ImportCanvasAsset(ctx, "lec:one", "课堂 讲义.MARKDOWN", strings.NewReader(original), true)
+	imported, err := l.ImportCanvasAsset(ctx, "lec:one", "课堂 讲义.MARKDOWN", strings.NewReader(original))
 	if err != nil {
 		t.Fatal(err)
 	}

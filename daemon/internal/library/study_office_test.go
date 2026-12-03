@@ -37,7 +37,7 @@ func TestNotebookOfficeAndTranscriptKeepOriginal(t *testing.T) {
 				t.Fatal(name, err)
 			}
 		}
-		out, err := l.ImportCanvasAsset(t.Context(), "nb:"+n.ID, name, bytes.NewReader(input), true)
+		out, err := l.ImportCanvasAsset(t.Context(), "nb:"+n.ID, name, bytes.NewReader(input))
 		if err != nil {
 			t.Fatal(name, err)
 		}
@@ -88,7 +88,7 @@ func TestNotebookOfficeAndTranscriptKeepOriginal(t *testing.T) {
 			t.Fatalf("missing context from %s: %q (%s)", source.Label, source.Text, source.Availability)
 		}
 	}
-	if _, err := l.ImportCanvasAsset(t.Context(), "nb:"+n.ID, "broken.docx", strings.NewReader("invalid document"), true); !errors.Is(err, ErrStudyInvalid) {
+	if _, err := l.ImportCanvasAsset(t.Context(), "nb:"+n.ID, "broken.docx", strings.NewReader("invalid document")); !errors.Is(err, ErrStudyInvalid) {
 		t.Fatal("invalid upload was accepted", err)
 	}
 }
@@ -111,7 +111,7 @@ func TestGenericFileCardKeepsBytesWhenRemoved(t *testing.T) {
 		{"example.go", []byte("package example\n")}, {"archive.zip", []byte{0x50, 0x4b, 0x03, 0x04}},
 		{"LICENSE", nil}, {"recording.flac", []byte("fLaC")}, {"notes.xlsx", []byte("workbook")},
 	} {
-		out, err := l.ImportCanvasAsset(t.Context(), canvas, item.name, bytes.NewReader(item.data), true)
+		out, err := l.ImportCanvasAsset(t.Context(), canvas, item.name, bytes.NewReader(item.data))
 		if err != nil {
 			t.Fatal(err)
 		}
