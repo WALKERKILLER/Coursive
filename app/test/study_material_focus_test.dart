@@ -107,6 +107,8 @@ class ClipPlayer extends fixture.FixturePlayer {
 class ClipApi extends fixture.FixtureApi {
   ClipApi(super.doc);
   final requests = <Map>[];
+  Completer<Map>? pending;
+  final cancelled = <String>[];
   @override
   Future<dynamic> prepareCanvasMedia(String id, Map query) async {
     requests.add(query);
@@ -114,9 +116,15 @@ class ClipApi extends fixture.FixtureApi {
   }
 
   @override
-  Future<dynamic> canvasMediaTask(String id, String task) async => {
-    'state': 'done', 'result': {'text': '[320–450 ms] test audio'},
-  };
+  Future<dynamic> canvasMediaTask(String id, String task) async =>
+      pending?.future ?? Future.value({
+        'state': 'done', 'result': {'text': '[320–450 ms] test audio'},
+      });
+  @override
+  Future<dynamic> cancelCanvasMedia(String id, String task) async {
+    cancelled.add(task);
+    throw ApiError(503, 'cancel unavailable');
+  }
 }
 
 class _RecordingApi extends fixture.FixtureApi {
@@ -185,6 +193,35 @@ void main() {
     await t.pumpAndSettle();
     await close(t);
   });
+  for (final dismiss in [false, true]) {
+    testWidgets('clip polling preserves the first failure or cancels on close (dismiss: $dismiss)', (t) async {
+      final api = ClipApi((sheet()..cards.add(sample('video')..sourceLectureId = 'fixture')).json())
+        ..pending = Completer<Map>();
+      final canvas = (await fixture.open(t, api, player: ClipPlayer()..seekTo(320))).currentState!;
+      await t.tap(find.byTooltip(l10n.studyOpenMaterial));
+      await t.pumpAndSettle();
+      await t.tap(find.byTooltip(l10n.studyTranscribeClip));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 350));
+      if (dismiss) {
+        await t.tap(find.text(l10n.commonClose));
+        await t.pumpAndSettle();
+        api.pending!.complete({'state': 'running'});
+      } else {
+        api.pending!.completeError(ApiError(502, 'poll unavailable'));
+      }
+      await t.pumpAndSettle();
+      expect(api.cancelled, ['clip']);
+      expect(find.text('cancel unavailable'), findsNothing);
+      expect(canvas.document!.edit, 0);
+      if (!dismiss) {
+        expect(find.text('poll unavailable'), findsOneWidget);
+        await t.tap(find.text(l10n.commonClose));
+        await t.pumpAndSettle();
+      }
+      await close(t);
+    });
+  }
   testWidgets(
     'reading a legacy Office original hydrates only the display, including after undo',
     (t) async {
@@ -293,7 +330,7 @@ void main() {
         }
         api.frame.complete(Uint8List.fromList([1, 2, 3]));
         await t.pumpAndSettle();
-        expect(api.cancelled, ['job']);
+        expect(api.cancelled, isEmpty);
         expect(canvas.document!.cards.length, cancel ? 1 : 2);
         expect(
           api.uploads,

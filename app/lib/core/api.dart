@@ -242,8 +242,10 @@ class Api {
   Future<dynamic> saveCanvasViewport(String id, Map viewport) => put('${canvasPath(id)}/viewport', viewport);
 
   Future<dynamic> prepareCanvasMedia(String id,Map query) => post('${canvasPath(id)}/media',query);
-  Future<dynamic> canvasMediaTask(String id,String task) => get('${canvasPath(id)}/media/${Uri.encodeComponent(task)}');
-  Future<dynamic> cancelCanvasMedia(String id,String task) => delete('${canvasPath(id)}/media/${Uri.encodeComponent(task)}');
+  String _mediaTaskPath(String canvas, String task) => '${canvasPath(canvas)}/media/${Uri.encodeComponent(task)}';
+  Future<dynamic> canvasMediaTask(String canvas, String task) => get(_mediaTaskPath(canvas, task));
+  /// Cancelling a finished task returns its terminal state and result.
+  Future<dynamic> cancelCanvasMedia(String canvas, String task) => delete(_mediaTaskPath(canvas, task));
   String canvasMediaUrl(String id,String object) => uri('${canvasPath(id)}/media-file/${Uri.encodeComponent(object)}',{'token':token}).toString();
 
   /// The selection may bind up to 24 sources, including grouped ink.

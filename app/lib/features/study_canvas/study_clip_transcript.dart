@@ -1,5 +1,33 @@
 part of 'study_canvas.dart';
 
+/// A clip belongs to one canvas. Abandoning its reader cancels running work.
+Future<Map> _readCanvasClip(Api api, String canvas, Map request, void Function() check) async {
+  final task = await api.prepareCanvasMedia(canvas, request);
+  final id = task['id'] as String;
+  final deadline = DateTime.now().add(const Duration(seconds: 150));
+  var running = true;
+  try {
+    while (true) {
+      check();
+      final status = await api.canvasMediaTask(canvas, id);
+      running = status['state'] == 'running';
+      check();
+      if (status['state'] == 'done') return status['result'] as Map;
+      if (!running) throw FormatException(status['message'] as String? ?? l10n.studyVideoUnavailable);
+      if (DateTime.now().isAfter(deadline)) throw FormatException(l10n.studyVideoUnavailable);
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+    }
+  } finally {
+    if (running) {
+      try {
+        await api.cancelCanvasMedia(canvas, id).timeout(const Duration(seconds: 5));
+      } on Exception {
+        // The daemon also expires the task. Preserve the original failure.
+      }
+    }
+  }
+}
+
 extension _StudyClipTranscription on StudyCanvasState {
   Future<void> _transcribeClip(StudyDocument doc, StudyCard card) async {
     final player = _recordingPlayer(card);
@@ -50,35 +78,17 @@ class _ClipTranscriptDialogState extends State<_ClipTranscriptDialog> {
   late final result = _read();
 
   Future<String> _read() async {
-    final api = widget.api, canvas = widget.canvas;
-    final task = await api.prepareCanvasMedia(canvas, {
+    final clip = await _readCanvasClip(widget.api, widget.canvas, {
       'object_id': widget.card,
       'from_ms': widget.from,
       'to_ms': widget.to,
       'transcribe': true,
       'frame': false,
+    }, () {
+      if (!mounted) throw FormatException(l10n.studySelectionChanged);
     });
-    final id = task['id'] as String;
-    var running = true;
-    try {
-      while (mounted) {
-        final current = await api.canvasMediaTask(canvas, id);
-        if (current['state'] != 'running') {
-          running = false;
-          if (current['state'] != 'done') {
-            throw FormatException(
-              current['message'] as String? ?? l10n.studyVideoUnavailable,
-            );
-          }
-          final text = (current['result']?['text'] as String? ?? '').trim();
-          return text.isEmpty ? l10n.studyClipNoSpeech : text;
-        }
-        await Future<void>.delayed(const Duration(milliseconds: 400));
-      }
-      return '';
-    } finally {
-      if (running) await api.cancelCanvasMedia(canvas, id);
-    }
+    final text = (clip['text'] as String? ?? '').trim();
+    return text.isEmpty ? l10n.studyClipNoSpeech : text;
   }
 
   @override

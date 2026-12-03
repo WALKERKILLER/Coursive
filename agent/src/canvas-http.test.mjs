@@ -27,7 +27,11 @@ test("canvas HTTP adapters match the daemon's authenticated library fixture", as
 	const id = "nb:" + "a".repeat(32);
 	for (const step of cases) {
 		const {note_id, base_body, body} = step.body ?? {};
+		const owner = step.canvas_id ?? id;
 		const calls = {
+			prepareCanvasMedia: () => api.prepareCanvasMedia(owner, step.body),
+			canvasMediaTask: () => api.canvasMediaTask(owner, "job"),
+			cancelCanvasMedia: () => api.cancelCanvasMedia(owner, "job"),
 			createCanvasFolder: () => api.createCanvasFolder(id, step.body.path),
 			listCanvasFolder: () => api.listCanvasFolder(id, "notes"),
 			moveCanvasFile: () => api.moveCanvasFile(id, step.body.path, step.body.to),

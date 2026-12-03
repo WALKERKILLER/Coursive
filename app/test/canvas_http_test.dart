@@ -58,10 +58,14 @@ void main() {
     const id = 'nb:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
     for (final step in cases) {
       final body = step['body'];
+      final owner = step['canvas_id'] as String? ?? id;
       final call = switch (step['operation']) {
         'createCanvasFolder' => api.createCanvasFolder(id, body['path']),
         'listCanvasFolder' => api.listCanvasFolder(id, 'notes'),
         'moveCanvasFile' => api.moveCanvasFile(id, body['path'], body['to']),
+        'prepareCanvasMedia' => api.prepareCanvasMedia(owner, body),
+        'canvasMediaTask' => api.canvasMediaTask(owner, 'job'),
+        'cancelCanvasMedia' => api.cancelCanvasMedia(owner, 'job'),
         'readCanvasDocument' => api.readCanvasDocument(id),
         'readCanvasMemory' => api.canvasMemory(id),
         'listCanvasDrafts' => api.listCanvasDrafts(id),

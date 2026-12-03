@@ -14,5 +14,8 @@
   {"operation":"readCanvasCardNote","method":"GET","path":"/api/canvases/nb:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cards/reading/note","status":200,"response":{"id":"source-note","body":""}},
   {"operation":"saveCanvasCardNote","method":"PUT","path":"/api/canvases/nb:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/cards/reading/note","body":{"note_id":"source-note","base_body":"","body":"spectralfixture"},"status":200,"response":{"id":"source-note","body":"spectralfixture"}},
   {"operation":"saveCanvasViewport","method":"PUT","path":"/api/canvases/nb:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/viewport","body":{"camera":{"x":-2.5,"y":7,"z":1.25},"collapsed_ids":["reading"],"dock_state":{"small":true}},"status":200,"response":{"camera":{"x":-2.5,"y":7,"z":1.25},"collapsed_ids":["reading"],"dock_state":{"small":true}}},
-  {"operation":"readCanvasViewport","method":"GET","path":"/api/canvases/nb:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/viewport","status":200,"response":{"camera":{"x":-2.5,"y":7,"z":1.25},"collapsed_ids":["reading"],"dock_state":{"small":true}}}
+  {"operation":"readCanvasViewport","method":"GET","path":"/api/canvases/nb:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/viewport","status":200,"response":{"camera":{"x":-2.5,"y":7,"z":1.25},"collapsed_ids":["reading"],"dock_state":{"small":true}}},
+  {"operation":"prepareCanvasMedia","canvas_id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","method":"POST","path":"/api/canvases/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/media","body":{"object_id":"clip","from_ms":10,"to_ms":20,"frame":true},"status":400,"response":{"error":"无效的学习画布"}},
+  {"operation":"canvasMediaTask","canvas_id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","method":"GET","path":"/api/canvases/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/media/job","status":400,"response":{"error":"无效的学习画布"}},
+  {"operation":"cancelCanvasMedia","canvas_id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","method":"DELETE","path":"/api/canvases/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/media/job","status":400,"response":{"error":"无效的学习画布"}}
 ]

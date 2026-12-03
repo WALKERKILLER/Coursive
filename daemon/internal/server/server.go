@@ -351,7 +351,7 @@ func (s *Server) Handler() http.Handler {
 	h("DELETE /api/lectures/{id}/timeline", s.deleteTimeline)
 	h("POST /api/export/pdf-preview", s.exportPDFPreview)
 	h("POST /api/canvases/{id}/materials/attach", s.attachCanvasMaterial)
-	h("GET /api/canvases/{id}/media-file/{object}", s.studyMediaFile)
+	h("GET /api/canvases/{id}/media-file/{object}", s.studyMedia)
 	h("POST /api/canvases/{id}/media", s.studyMedia)
 	h("GET /api/canvases/{id}/media/{media}", s.studyMedia)
 	h("DELETE /api/canvases/{id}/media/{media}", s.studyMedia)

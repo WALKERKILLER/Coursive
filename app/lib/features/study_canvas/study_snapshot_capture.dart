@@ -3,30 +3,13 @@ part of 'study_canvas.dart';
 extension _StudySnapshotCapture on StudyCanvasState {
   Future<Uint8List> _recordingFrame(StudyCard card, int ms, VoidCallback check) async {
     final api = widget.api, canvas = widget.host.id;
-    final task = await api.prepareCanvasMedia(canvas, {
+    final result = await _readCanvasClip(api, canvas, {
       'object_id': card.id, 'from_ms': ms, 'to_ms': ms + 1,
       'frame': true, 'transcribe': false,
-    });
-    final id = task['id'] as String;
-    final deadline = DateTime.now().add(const Duration(seconds: 150));
-    try {
-      while (true) {
-        check();
-        final current = await api.canvasMediaTask(canvas, id);
-        check();
-        if (current['state'] == 'done') {
-          final path = current['result']?['image_path'];
-          if (path is! String || path.isEmpty) throw FormatException(l10n.studySnapshotVideoFailed);
-          return await api.studyImageBytes(path);
-        }
-        if (current['state'] != 'running' || DateTime.now().isAfter(deadline)) {
-          throw FormatException(l10n.studySnapshotVideoFailed);
-        }
-        await Future<void>.delayed(const Duration(milliseconds: 250));
-      }
-    } finally {
-      await api.cancelCanvasMedia(canvas, id);
-    }
+    }, check);
+    final path = result['image_path'];
+    if (path is! String || path.isEmpty) throw FormatException(l10n.studySnapshotVideoFailed);
+    return api.studyImageBytes(path);
   }
 
   Future<StudySnapshot> _prepareSelectionSnapshot() async {

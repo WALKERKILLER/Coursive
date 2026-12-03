@@ -163,6 +163,37 @@ func TestNotebookThroughAuthenticatedCanvasAPI(t *testing.T) {
 		t.Fatalf("missing card hit: %+v", hits)
 	}
 	content := base + "/media-file/clip"
+	request("GET", catalog+"/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/media-file/clip", nil, nil, 400)
+	t.Run("finished clip tasks retain their state and result after cancellation", func(t *testing.T) {
+		_, err := lib.PrepareStudyClip(ctx, id, "clip", 10, 20, false, true, func(context.Context, *os.File, string) (library.StudyMediaClip, error) {
+			return library.StudyMediaClip{Text: "saved excerpt"}, nil
+		})
+		check(err)
+		for _, tc := range []struct{ card, want string }{{"clip", "done"}, {"missing", "error"}} {
+			var job struct{ ID string }
+			check(json.Unmarshal(request("POST", base+"/media", map[string]any{
+				"object_id": tc.card, "from_ms": 10, "to_ms": 20, "transcribe": true,
+			}, nil, 200).Body.Bytes(), &job))
+			task := base + "/media/" + job.ID
+			deadline := time.Now().Add(5 * time.Second)
+			var status map[string]any
+			for {
+				get(task, &status)
+				if status["state"] != "running" || time.Now().After(deadline) {
+					break
+				}
+				time.Sleep(time.Millisecond)
+			}
+			if status["state"] != tc.want {
+				t.Fatalf("%s: unexpected status %v", tc.card, status)
+			}
+			var cancelled map[string]any
+			check(json.Unmarshal(request("DELETE", task, nil, nil, 200).Body.Bytes(), &cancelled))
+			if !reflect.DeepEqual(cancelled, status) {
+				t.Fatalf("%s: cancellation changed terminal result: %v vs %v", tc.card, cancelled, status)
+			}
+		}
+	})
 	ranged := http.Header{"Range": []string{"bytes=7-29"}}
 	request("GET", content, nil, ranged, 401)
 	w := request("GET", content+"?token=fixture", nil, ranged, 206)

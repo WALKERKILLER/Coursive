@@ -218,8 +218,10 @@ export const readCanvasSource = (id,source,offset=0,limit=12000) => api('POST',`
 export const resolveCanvasSource = (id,source) => api('POST',`${canvasPath(id)}/sources/resolve`,{source});
 
 export const prepareCanvasMedia = (id,request) => api('POST',`${canvasPath(id)}/media`,request);
-export const canvasMediaTask = (id,task) => get(`${canvasPath(id)}/media/${encodeURIComponent(task)}`);
-export const cancelCanvasMedia = (id,task) => api('DELETE',`${canvasPath(id)}/media/${encodeURIComponent(task)}`);
+const mediaTaskPath = (canvas, task) => `${canvasPath(canvas)}/media/${encodeURIComponent(task)}`;
+export const canvasMediaTask = (canvas, task) => get(mediaTaskPath(canvas, task));
+// A task that has already finished returns the same terminal state and result.
+export const cancelCanvasMedia = (canvas, task) => api('DELETE', mediaTaskPath(canvas, task));
 export const canvasMediaFilePath = (id,object) => `${canvasPath(id)}/media-file/${encodeURIComponent(object)}`;
 
 export const applyCanvasDraft = (id,draft,ids) => api('POST',canvasPath(id)+'/drafts/'+encodeURIComponent(draft)+'/apply',{accept_op_ids:ids});

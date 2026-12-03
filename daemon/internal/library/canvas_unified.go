@@ -93,10 +93,21 @@ func (l *Library) setCanvasPacks(ctx context.Context, n *Notebook, ids []string)
 	return nil
 }
 
+// SplitCanvasID recognizes the public canvas address before any storage lookup.
+func SplitCanvasID(id string) (kind, local string, valid bool) {
+	kind, local, _ = strings.Cut(id, ":")
+	return kind, local, kind == "lec" && local != "" || kind == "nb" && notebookID.MatchString(local)
+}
+
 // The caller owns Root. A notebook directory name is local to storage.
 func (l *Library) resolveCanvas(ctx context.Context, id string) (CanvasHandle, error) {
 	var h CanvasHandle
-	if lecture, ok := strings.CutPrefix(id, "lec:"); ok {
+	kind, local, valid := SplitCanvasID(id)
+	if !valid {
+		return h, ErrStudyInvalid
+	}
+	if kind == "lec" {
+		lecture := local
 		lec, err := l.Store.Lecture(ctx, lecture)
 		if err != nil {
 			return h, err
@@ -117,20 +128,16 @@ func (l *Library) resolveCanvas(ctx context.Context, id string) (CanvasHandle, e
 		}
 		return CanvasHandle{CanonicalID: id, Kind: "lecture", Root: root, Dir: dir, LectureID: lecture, meta: n}, nil
 	}
-	raw, ok := strings.CutPrefix(id, "nb:")
-	if !ok || !notebookID.MatchString(raw) {
-		return h, ErrStudyInvalid
-	}
 	root, err := os.OpenRoot(l.Root)
 	if err != nil {
 		return h, err
 	}
-	n, err := readNotebook(root, raw)
+	n, err := readNotebook(root, local)
 	if err != nil {
 		root.Close()
 		return h, err
 	}
-	return CanvasHandle{CanonicalID: id, Kind: "notebook", Root: root, Dir: "notebooks/" + raw, meta: n}, nil
+	return CanvasHandle{CanonicalID: id, Kind: "notebook", Root: root, Dir: "notebooks/" + local, meta: n}, nil
 }
 
 // openCanvasLocked finishes an interrupted document/sidecar publication before

@@ -12,16 +12,15 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
-	"strings"
 	"sync"
 	"time"
 )
 
 type studyMediaTask struct {
-	owner                       *Server
-	lecture, id, state, message string
-	result                      library.StudyMediaClip
-	cancel                      context.CancelFunc
+	owner                      *Server
+	canvas, id, state, message string
+	result                     library.StudyMediaClip
+	cancel                     context.CancelFunc
 }
 
 var studyMediaTasks = struct {
@@ -29,15 +28,14 @@ var studyMediaTasks = struct {
 	jobs map[string]*studyMediaTask
 }{jobs: map[string]*studyMediaTask{}}
 
-func studyMediaOwner(r *http.Request) string {
-	id := r.PathValue("id")
-	if !strings.HasPrefix(id, "lec:") && !strings.HasPrefix(id, "nb:") {
-		return "nb:" + id
-	}
-	return id
-}
-
 func (s *Server) studyMedia(w http.ResponseWriter, r *http.Request) (any, error) {
+	canvas := r.PathValue("id")
+	if _, _, valid := library.SplitCanvasID(canvas); !valid {
+		return nil, studyError(library.ErrStudyInvalid)
+	}
+	if object := r.PathValue("object"); object != "" {
+		return s.studyMediaFile(w, r, canvas, object)
+	}
 	var q struct {
 		ObjectID   string `json:"object_id"`
 		From       int64  `json:"from_ms"`
@@ -49,10 +47,10 @@ func (s *Server) studyMedia(w http.ResponseWriter, r *http.Request) (any, error)
 		studyMediaTasks.Lock()
 		defer studyMediaTasks.Unlock()
 		j := studyMediaTasks.jobs[r.PathValue("media")]
-		if j == nil || j.owner != s || j.lecture != studyMediaOwner(r) {
+		if j == nil || j.owner != s || j.canvas != canvas {
 			return nil, apiError{404, "片段任务不存在，请重试"}
 		}
-		if r.Method == "DELETE" {
+		if r.Method == http.MethodDelete && j.state == "running" {
 			j.cancel()
 			j.state = "cancelled"
 		}
@@ -87,11 +85,11 @@ func (s *Server) studyMedia(w http.ResponseWriter, r *http.Request) (any, error)
 		base = context.Background()
 	}
 	ctx, cancel := context.WithTimeout(base, 150*time.Second)
-	job := &studyMediaTask{owner: s, lecture: studyMediaOwner(r), id: id, state: "running", message: "读取选定的短片段", cancel: cancel}
+	job := &studyMediaTask{owner: s, canvas: canvas, id: id, state: "running", message: "读取选定的短片段", cancel: cancel}
 	studyMediaTasks.jobs[id] = job
 	go func() {
 		defer cancel()
-		result, e := s.Lib.PrepareStudyClip(ctx, job.lecture, q.ObjectID, q.From, q.To, q.Frame, q.Transcribe, func(ctx context.Context, f *os.File, temp string) (library.StudyMediaClip, error) {
+		result, e := s.Lib.PrepareStudyClip(ctx, job.canvas, q.ObjectID, q.From, q.To, q.Frame, q.Transcribe, func(ctx context.Context, f *os.File, temp string) (library.StudyMediaClip, error) {
 			var out library.StudyMediaClip
 			if _, e := exec.LookPath("ffmpeg"); e != nil {
 				return out, fmt.Errorf("请在设置 → 诊断安装 ffmpeg")
@@ -175,8 +173,8 @@ func (s *Server) studyMedia(w http.ResponseWriter, r *http.Request) (any, error)
 	return map[string]any{"id": id, "state": "running"}, nil
 }
 
-func (s *Server) studyMediaFile(w http.ResponseWriter, r *http.Request) (any, error) {
-	f, e := s.Lib.CanvasVideoSource(r.Context(), studyMediaOwner(r), r.PathValue("object"))
+func (s *Server) studyMediaFile(w http.ResponseWriter, r *http.Request, canvas, object string) (any, error) {
+	f, e := s.Lib.CanvasVideoSource(r.Context(), canvas, object)
 	if e != nil {
 		http.Error(w, "视频文件不可用", 404)
 		return nil, nil
