@@ -106,8 +106,7 @@ class StudyTransformSession {
          for (final (slot, stroke) in document.strokes.indexed)
            if (ink.contains(stroke.id) || cards.contains(stroke.anchor))
              (slot, stroke),
-       ],
-       format = document.formatVersion {
+       ] {
     allowed = document.canRotateSelection(cards, ink);
   }
   final bool singleCard;
@@ -122,7 +121,6 @@ class StudyTransformSession {
   }
 
   final Offset pivot;
-  final int format;
   late final bool allowed;
   double _scale = 1, _angle = 0;
   Offset _translation = Offset.zero;
@@ -286,7 +284,6 @@ class StudyTransformSession {
       final index = _liveSlot(slot, old.id);
       if (index >= 0) document.strokes[index] = old;
     }
-    document.formatVersion = format;
   }
 
   bool commit() {
@@ -300,11 +297,6 @@ class StudyTransformSession {
         translation: _translation,
         resizedFrame: _resizedFrame,
       );
-      if (originals.any((c) => (c.contentScale * _scale - 1).abs() > 1e-9)) {
-        document.formatVersion = math.max(format, 7);
-      } else if (_angle != 0 && originals.isNotEmpty) {
-        document.formatVersion = math.max(format, 6);
-      }
       document.changed();
     }
     _closed = true;

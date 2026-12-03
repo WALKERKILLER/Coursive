@@ -110,8 +110,6 @@ type StudyStroke struct {
 
 // StudyDocument is a lecture-local vector document, not a Markdown note. See spec 0019.
 type StudyDocument struct {
-	deskDecisions []json.RawMessage // Older file format, retained on disk across client saves.
-
 	BaseHash    string            `json:"base_hash,omitempty"`
 	Version     int               `json:"version"`
 	Revision    int64             `json:"revision"`
@@ -129,7 +127,7 @@ type StudyDocument struct {
 
 func emptyStudy(lecture string) StudyDocument {
 	doc := StudyDocument{
-		Version: 1, Camera: StudyCamera{X: 40, Y: 70, Z: 0.75},
+		Version: studyDocumentVersion, Camera: StudyCamera{X: 40, Y: 70, Z: 0.75},
 		Layers:  []StudyLayer{{ID: "main", Name: "学习笔记", Visible: true}},
 		Objects: []StudyObject{}, Strokes: []StudyStroke{},
 	}
@@ -279,10 +277,7 @@ func seedStudyManifest(root *os.Root, rel, schema string, record any, extra map[
 }
 func storedStudyBytes(d StudyDocument) ([]byte, error) {
 	d.BaseHash = ""
-	return json.Marshal(struct {
-		StudyDocument
-		Decisions []json.RawMessage `json:"desk_decisions,omitempty"`
-	}{d, d.deskDecisions})
+	return json.Marshal(d)
 }
 
 func (h CanvasHandle) document() (StudyDocument, error) {
@@ -317,13 +312,8 @@ func (h CanvasHandle) document() (StudyDocument, error) {
 	if len(b) > StudyDocumentLimit {
 		return StudyDocument{}, ErrStudyLimit
 	}
-	var stored struct {
-		StudyDocument
-		Decisions []json.RawMessage `json:"desk_decisions"`
-	}
-	e = json.Unmarshal(b, &stored)
-	d := stored.StudyDocument
-	d.deskDecisions = stored.Decisions
+	var d StudyDocument
+	e = json.Unmarshal(b, &d)
 	if e != nil {
 		return d, fmt.Errorf("画布文件无法读取：%w", e)
 	}
@@ -338,12 +328,11 @@ func (l *Library) StudyCanvas(ctx context.Context, id string) (StudyDocument, er
 	return l.CanvasDocument(ctx, "lec:"+id, nil)
 }
 
-const studyPositionLockFormat = 8
-const studyWidgetFormat = 9
+const studyDocumentVersion = 10
 
 // Reject a retired format before a client can round-trip and discard its fields.
 func (d StudyDocument) checkFormat() error {
-	if d.Version < 1 || d.Version > studyWidgetFormat {
+	if d.Version != studyDocumentVersion {
 		return fmt.Errorf("%w：不支持的画布版本", ErrStudyInvalid)
 	}
 	for _, card := range d.Objects {
@@ -400,14 +389,11 @@ func validateStudy(d StudyDocument, root *os.Root, dir string) error {
 		return e == nil && st.Mode().IsRegular()
 	}
 	for _, a := range d.Objects {
-		if a.PositionLocked && d.Version < studyPositionLockFormat {
-			return invalid("卡片位置锁定需要画布格式 8")
+		if a.ContentScale != 0 && (!finite(a.ContentScale) || a.ContentScale < 0.05 || a.ContentScale > 20) {
+			return invalid("卡片比例")
 		}
-		if a.ContentScale != 0 && (d.Version < 7 || !finite(a.ContentScale) || a.ContentScale < 0.05 || a.ContentScale > 20) {
-			return invalid("卡片比例或画布版本")
-		}
-		if a.QuarterTurns < 0 || a.QuarterTurns > 3 || (a.QuarterTurns != 0 && (d.Version < 4 || (d.Version < 6 && a.Type != "image"))) || !finite(a.Rotation) || math.Abs(a.Rotation) > math.Pi || (a.Rotation != 0 && d.Version < 6) {
-			return invalid("旋转角度或画布版本")
+		if a.QuarterTurns < 0 || a.QuarterTurns > 3 || !finite(a.Rotation) || math.Abs(a.Rotation) > math.Pi {
+			return invalid("旋转角度")
 		}
 		if a.PageOnly && (a.Type != "pdf" || a.PDFColumn == a.ID) {
 			return invalid("固定页引用")
@@ -428,7 +414,7 @@ func validateStudy(d StudyDocument, root *os.Root, dir string) error {
 			return invalid("活卡片数据")
 		}
 		if w := a.Widget; w != nil {
-			if d.Version < studyWidgetFormat || w.ObjectType == "" || strings.TrimSpace(w.Fallback.Summary) == "" {
+			if w.ObjectType == "" || strings.TrimSpace(w.Fallback.Summary) == "" {
 				return invalid("活卡片格式或摘要")
 			}
 			kind := strings.ReplaceAll(w.ObjectType, "_", "-")
@@ -492,9 +478,6 @@ func validateStudy(d StudyDocument, root *os.Root, dir string) error {
 			}
 		}
 	}
-	if len(d.PluginObjects) > 0 && d.Version < 5 {
-		return invalid("插件对象需要画布版本 5")
-	}
 	if len(d.Objects)+len(d.PluginObjects) > 2000 {
 		return ErrStudyLimit
 	}
@@ -556,32 +539,7 @@ func (l *Library) saveStudy(ctx context.Context, h CanvasHandle, d StudyDocument
 	if e = validateStudy(d, r, dir); e != nil {
 		return d, e
 	}
-	if old.Version > d.Version {
-		return d, ErrStudyInvalid
-	}
-	if d.Version < studyPositionLockFormat {
-		for _, card := range old.Objects {
-			if card.PositionLocked {
-				return d, ErrStudyInvalid
-			}
-		}
-	}
-	if old.Version < d.Version && old.Revision > 0 {
-		previous, err := r.ReadFile(dir + "/study-canvas.json")
-		if err != nil {
-			return d, err
-		}
-		backup := dir + fmt.Sprintf("/study-canvas.pre-v%d.json", d.Version)
-		if _, err = r.Lstat(backup); os.IsNotExist(err) {
-			if err = writeStudyBytes(r, backup, previous); err != nil {
-				return d, err
-			}
-		} else if err != nil {
-			return d, err
-		}
-	}
 	d.Revision++
-	d.deskDecisions = old.deskDecisions
 	b, e := storedStudyBytes(d)
 	if e != nil {
 		return d, e

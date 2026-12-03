@@ -1,7 +1,7 @@
 {
   "notebook": {"id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","title":"Reading desk","course_id":"pack"},
   "document": {
-    "version": 6,
+    "version": 10,
     "revision": 8,
     "camera": {
       "x": 2,
@@ -71,7 +71,7 @@
     "schema_version": 1,
     "draft_id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
     "canvas_id": "nb:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-    "base_hash": "4835d95f40fe9694ebeaedbdbdf830477bcbacf9bcc4fc11415afb1b79857c1c",
+    "base_hash": "1455bfe273519e3bbad05ab2a373a6e3de649ac2af6e49246a4401395f833cdd",
     "base_revision": 8,
     "author": {
       "kind": "external_mcp",

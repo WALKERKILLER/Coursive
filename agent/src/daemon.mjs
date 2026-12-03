@@ -173,6 +173,7 @@ export async function uploadCanvasFile(id, path, bytes) {
 	await requireSuccess(response);
 	return response.json();
 }
+// Canvas documents use format 10. The daemon rejects other formats before any write.
 export const readCanvasDocument = (id) => get(`${canvasPath(id)}/document`);
 // A placed aside carries conversation_id. The conversation sidecar owns its history.
 export const saveCanvasRecoveryCopy = (id, document) => api('POST', `${canvasPath(id)}/recovery-copy`, document);

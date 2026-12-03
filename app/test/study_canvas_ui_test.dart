@@ -1579,10 +1579,10 @@ void main() {
     await api.syncEvents.close();
   });
 
-  testWidgets('a revision retry saves a format 8 canvas without downgrading it', (
+  testWidgets('a revision retry preserves the current format and the recovery copy', (
     t,
   ) async {
-    final initial = StudyDocument()..formatVersion = 8;
+    final initial = StudyDocument();
     final api = FixtureApi(initial.json());
     final key = await open(t, api);
     api.doc = {...api.doc, 'revision': 1, 'base_hash': 'remote'};
@@ -1592,8 +1592,8 @@ void main() {
     doc.changed();
 
     expect(await key.currentState!.flush(), isTrue);
-    expect(api.savedDraft?['version'], 8);
-    expect(api.doc['version'], 8);
+    expect(api.savedDraft?['version'], StudyDocument.currentFormatVersion);
+    expect(api.doc['version'], StudyDocument.currentFormatVersion);
     expect(api.doc['revision'], 2);
     expect(api.doc['camera']['x'], 40);
       expect(api.doc['objects'].single['title'],'local');

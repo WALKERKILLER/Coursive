@@ -113,7 +113,6 @@ func TestApplyPartialDraftAndRevertRealFlutterInk(t *testing.T) {
 			t.Fatal(err)
 		}
 		doc.Objects[cardIndex(doc, "ai")].Rotation = fixture.Rotation
-		doc.Version = 9
 		doc.Strokes = append(doc.Strokes, blank, fixture.Stroke)
 		doc, err = l.CanvasDocument(ctx, id, &doc)
 		if err != nil {

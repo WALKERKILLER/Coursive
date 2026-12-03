@@ -435,9 +435,23 @@ void main() {
     await t.pumpAndSettle();
     expect(find.byType(SnackBar), findsOneWidget);
   });
-  testWidgets('leaving a recovery conflict preserves the notebook and draft', (t) async {
+  testWidgets('an old local recovery draft leaves the current notebook available', (t) async {
     final (api, _) = await pump(t, const CanvasGrid());
     const key = 'notebook-draft-0123456789abcdef0123456789abcdef';
+    final prefs = await SharedPreferences.getInstance();
+    final retired = jsonEncode({...api.doc, 'version': 9});
+    await prefs.setString(key, retired);
+    await t.tap(find.text(l10n.canvasStartNew));
+    await t.pumpAndSettle();
+    final canvas = t.state<StudyCanvasState>(find.byType(StudyCanvas));
+    expect(canvas.document!.json()['version'], StudyDocument.currentFormatVersion);
+    expect(find.text(l10n.canvasUseRemoteDraft), findsNothing);
+    expect(prefs.getString(key), retired);
+    await t.pumpWidget(const SizedBox());
+  });
+  testWidgets('leaving a recovery conflict preserves the notebook and draft', (t) async {
+    final (api, _) = await pump(t, const CanvasGrid());
+    const key = 'canvas-draft-v${StudyDocument.currentFormatVersion}-nb:0123456789abcdef0123456789abcdef';
     final prefs = await SharedPreferences.getInstance();
     final draft = jsonEncode(api.doc);
     await prefs.setString(key, draft);
@@ -458,7 +472,7 @@ void main() {
   });
   testWidgets('a failed remote choice leaves the recovered notebook available for retry', (t) async {
     final (api, _) = await pump(t, const CanvasGrid());
-    const key = 'notebook-draft-0123456789abcdef0123456789abcdef';
+    const key = 'canvas-draft-v${StudyDocument.currentFormatVersion}-nb:0123456789abcdef0123456789abcdef';
     final prefs = await SharedPreferences.getInstance();
     final local = StudyDocument()
       ..cards.add(StudyCard(id: 'draft', type: 'markdown', layer: 'main',
@@ -526,7 +540,7 @@ void main() {
     expect(local.cards.single.collapsed, isFalse);
     expect(local.cards.single.rect.height, 300);
     final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getString('notebook-draft-0123456789abcdef0123456789abcdef'), isNull);
+    expect(prefs.getString('canvas-draft-v${StudyDocument.currentFormatVersion}-nb:0123456789abcdef0123456789abcdef'), isNull);
     await t.pumpWidget(const SizedBox());
   });
   testWidgets('assistant button stays top-right and re-docks the right pane', (t) async {

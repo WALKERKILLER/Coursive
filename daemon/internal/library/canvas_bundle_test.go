@@ -5,11 +5,14 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/walkerkiller/coursive/daemon/internal/portable"
 )
 
 func TestCanvasBundleOpensOfflineWithInkMemoryAssetAndDraft(t *testing.T) {
@@ -81,6 +84,38 @@ func TestCanvasBundleOpensOfflineWithInkMemoryAssetAndDraft(t *testing.T) {
 		if err != nil || accepted.Commit == nil {
 			t.Fatal(accepted, err)
 		}
+	}
+}
+
+func TestRetiredBundleLeavesNotebookDirectoryUnchanged(t *testing.T) {
+	l, _ := reviewFixture(t)
+	id, doc := memoryCanvas(t, l, "Neighbor", nil)
+	doc.Version = 9
+	raw, err := json.Marshal(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var buf bytes.Buffer
+	bundle := portable.NewCanvasBundle(&buf, "Retired")
+	if err = bundle.Add("document.json", bytes.NewReader(raw)); err != nil {
+		t.Fatal(err)
+	}
+	if err = bundle.Add("memory.json", strings.NewReader("{}")); err != nil {
+		t.Fatal(err)
+	}
+	if err = bundle.Finish(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = l.ImportCanvasBundle(t.Context(), bytes.NewReader(buf.Bytes()), int64(buf.Len())); !errors.Is(err, ErrStudyInvalid) {
+		t.Fatalf("unexpected import result: %v", err)
+	}
+	entries, err := os.ReadDir(filepath.Join(l.Root, "notebooks"))
+	if err != nil || len(entries) != 1 || "nb:"+entries[0].Name() != id {
+		t.Fatalf("import left unexpected entries: %v, %v", entries, err)
+	}
+	got, err := l.CanvasDocument(t.Context(), id, nil)
+	if err != nil || got.BaseHash != doc.BaseHash {
+		t.Fatalf("existing canvas changed: %v", err)
 	}
 }
 

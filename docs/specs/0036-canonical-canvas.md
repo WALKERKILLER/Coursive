@@ -12,11 +12,13 @@ Give material from the course library and files placed from disk one recording s
 
 A recording uses the same controls on its poster and during playback. Course subtitles and bookmarks belong to the linked lecture. A poster holds no native decoder. Starting a second recording releases the previous decoder, including when moving between the board and a reader.
 
+The stored document, HTTP document and offline bundle document all use integer format version 10. Opening or saving requires that version. An unsupported bundle leaves the destination library intact.
+
 Canvas documents use markdown, PDF document, video, image, group, file and aside cards. Plugin objects and live cards retain their existing permission and rendering boundaries. Strokes retain their world points, pressure and anchors. The existing canvas folder, pages, reader, lasso, connections and pending-draft approval rules apply to these documents.
 
 A Markdown card with a `note_id` reads its body from that note within the canvas’s course scope. Saving an edit checks the same note ID and the last-read body. The board stores the reference only. Forks and offline bundles snapshot the authorized body.
 
-All canvas operations address the canvas ID. The library skips an unrecognized document or returns an explicit unavailable state for that document. Discovery and failed opens preserve the original bytes. A fresh document must be distinguishable from an old one before writing. Other canvases, ordinary course files and lesson metadata remain accessible when an old canvas is present. A notebook containing only split history is excluded from discovery. A materialized document beside that history remains readable. Notebook deletion preserves the archived directory.
+All canvas operations address the canvas ID. The library skips an unrecognized document or returns an explicit unavailable state for that document. Discovery and failed opens preserve the original bytes. A fresh document must be distinguishable from an old one before writing. Other canvases, ordinary course files and lesson metadata remain accessible when an old canvas is present. A notebook containing only split history is excluded from discovery. A current-format document beside that history remains readable. Notebook deletion preserves the archived directory.
 
 A PDF import retains its original file and renders the first page. An extracted page uses the same `pdf` card type with `page_only` and a one-based page number. A column arranges cards on one board. Fixed pages keep their page number when detached or forked, including when resolving quoted text.
 

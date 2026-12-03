@@ -302,9 +302,6 @@ func (l *Library) ApplyDraft(ctx context.Context, canvas, id string, ids []strin
 			if card.Layer == "" {
 				card.Layer = d.Layers[0].ID
 			}
-			if card.Type == "widget" {
-				d.Version = max(d.Version, studyWidgetFormat)
-			}
 			d.Objects = append(d.Objects, card)
 		case "fork_card":
 			if op.ForkSnapshot != "" {

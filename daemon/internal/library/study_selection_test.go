@@ -24,12 +24,6 @@ func TestStudyImageQuarterTurnsPersistAndRejectDowngrade(t *testing.T) {
 		t.Fatal(e)
 	}
 	d.Objects = append(d.Objects, asset.Objects...)
-	d.Version = 3
-	d, e = l.SaveStudyCanvas(ctx, "one", d)
-	if e != nil {
-		t.Fatal(e)
-	}
-	d.Version = 4
 	d.Objects[1].QuarterTurns = 1
 	d, e = l.SaveStudyCanvas(ctx, "one", d)
 	if e != nil {
@@ -44,17 +38,13 @@ func TestStudyImageQuarterTurnsPersistAndRejectDowngrade(t *testing.T) {
 	if _, e = l.SaveStudyCanvas(ctx, "one", read); !errors.Is(e, ErrStudyInvalid) {
 		t.Fatal("downgrade accepted", e)
 	}
-	read.Version = 4
+	read.Version = studyDocumentVersion
 	read.Objects[1].QuarterTurns = 4
 	if _, e = l.SaveStudyCanvas(ctx, "one", read); !errors.Is(e, ErrStudyInvalid) {
 		t.Fatal("bad rotation accepted", e)
 	}
 	read.Objects[1].QuarterTurns = 0
 	read.Objects[0].QuarterTurns = 1
-	if _, e = l.SaveStudyCanvas(ctx, "one", read); !errors.Is(e, ErrStudyInvalid) {
-		t.Fatal("video rotation accepted in v4", e)
-	}
-	read.Version = 6
 	read.Objects[0].Rotation = 0.72
 	if _, e = l.SaveStudyCanvas(ctx, "one", read); e != nil {
 		t.Fatal(e)
@@ -65,7 +55,7 @@ func TestStudyImageQuarterTurnsPersistAndRejectDowngrade(t *testing.T) {
 	}
 }
 
-// A format-7 transform survives the same persistence route used by sync.
+// A transformed card survives the same persistence route used by sync.
 func TestStudyUniformScalePersistsAndRejectsLegacyWrites(t *testing.T) {
 	l, _ := reviewFixture(t)
 	ctx := context.Background()
@@ -73,7 +63,6 @@ func TestStudyUniformScalePersistsAndRejectsLegacyWrites(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	d.Version = 7
 	d.Objects[0].ContentScale = 1.75
 	d.Objects[0].W *= 1.75
 	d.Objects[0].H *= 1.75

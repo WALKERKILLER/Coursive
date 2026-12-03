@@ -10,7 +10,7 @@ Use the pen for writing and fingers for navigation and object manipulation on ma
 
 ## Contract
 
-A selection has four corner grips and one rotation grip with at least 44 logical pixels of touch area independent of camera zoom. For a single card, a corner drag adjusts width and height in the card’s own axes with the opposite corner fixed. For a group, it preserves the aspect ratio and transforms attached world ink once. PDF-native ink stays in page coordinates. Card `content_scale` defaults to 1 for older documents; a non-unit value requires format 7. Formats 1–6 remain readable, and source PDFs are unchanged. Bounds remain finite and within the existing document limits.
+A selection has four corner grips and one rotation grip with at least 44 logical pixels of touch area independent of camera zoom. For a single card, a corner drag adjusts width and height in the card’s own axes with the opposite corner fixed. For a group, it preserves the aspect ratio and transforms attached world ink once. PDF-native ink stays in page coordinates. An omitted `content_scale` means 1. The [canonical canvas contract](0036-canonical-canvas.md) defines the supported document format. Resizing a card preserves the source PDF. Bounds remain finite and within the existing document limits.
 
 Rotation uses an absolute angle for a single card and gesture-relative angle for a group, preserving relative orientation. Multiples of 45 degrees attract within 4 degrees and release after 7 degrees. A label, guide and one touch haptic communicate a snap. Rotation snaps by default. Option temporarily bypasses snapping on macOS. Rotation and scale preview from their starting geometry, create one undo entry only when changed, save after completion and revert on cancellation.
 

@@ -130,7 +130,7 @@ void main() {
     expect(find.byTooltip('删除'), findsNothing);
     expect(c.positionLocked, isTrue);
     expect(await key.currentState!.flush(), isTrue);
-    expect(api.doc['version'], 8);
+    expect(api.doc['version'], StudyDocument.currentFormatVersion);
     await close(t);
 
     final reopened = await fixture.open(t, api);
@@ -145,14 +145,13 @@ void main() {
     await close(t);
   });
 
-  test('a lock in a legacy document raises the format even after unlock', () {
-    final legacy = (sheet()..cards.add(card()..positionLocked = true)).json()
-      ..['version'] = 3;
-    final restored = StudyDocument.fromJson(legacy);
-    expect(restored.cards.single.positionLocked, isTrue);
-    restored.cards.single.positionLocked = false;
-    expect(restored.json()['version'], 8);
-    expect(sheet().json()['version'], 3);
+  test('locked cards round-trip in the current format and reject older versions', () {
+    final data = (sheet()..cards.add(card()..positionLocked = true)).json();
+    expect(StudyDocument.fromJson(data).cards.single.positionLocked, isTrue);
+    for (final version in [null, 3, 9, 11, 10.0]) {
+      expect(() => StudyDocument.fromJson({...data, 'version': version}),
+          throwsFormatException);
+    }
   });
 
   testWidgets('an aside cannot create a second card for the same chat', (

@@ -70,9 +70,8 @@ class _StudySnapshot {
 }
 
 class StudyDocument extends ChangeNotifier {
-  static const currentFormatVersion = 9;
-  static const _positionLockFormat = 8;
-  int revision = 0, edit = 0, formatVersion = 3;
+  static const currentFormatVersion = 10;
+  int revision = 0, edit = 0;
 
   /// The plugin-object revision a plugin batch is checked against. It moves on
   /// every change to [pluginObjects], undo and redo included, and is not saved.
@@ -109,7 +108,7 @@ class StudyDocument extends ChangeNotifier {
   List<StudyConnection> connections = [];
 
   /// Persistent plugin output (`pluginfabric.CanvasObject`), saved as
-  /// `plugin_objects` in format 5. The canvas draws them and never hit-tests
+  /// `plugin_objects`. The canvas draws them and never hit-tests
   /// them, so they cannot take a stroke or a selection.
   List<StudyPluginObject> pluginObjects = [];
   final _undo = <_StudySnapshot>[], _redo = <_StudySnapshot>[];
@@ -140,13 +139,16 @@ class StudyDocument extends ChangeNotifier {
         cards.where((c) => c.pdfColumn == card.id).every(removable));
   }
 
-  factory StudyDocument.fromJson(Map m) {
-    final version = m['version'];
-    if (version is! int || version < 1 || version > currentFormatVersion) {
+  static void checkVersion(Map data) {
+    final version = data['version'];
+    if (version is! int || version != currentFormatVersion) {
       throw FormatException(l10n.studyUnknownVersion);
     }
+  }
+
+  factory StudyDocument.fromJson(Map m) {
+    checkVersion(m);
     final d = StudyDocument();
-    d.formatVersion = math.max(3, version);
     d.revision = (m['revision'] as num).toInt();
     d.baseHash = m['base_hash'] as String? ?? '';
     final c = m['camera'] as Map;
@@ -169,7 +171,7 @@ class StudyDocument extends ChangeNotifier {
       for (final a in m['connections'] as List? ?? [])
         StudyConnection.fromJson(a as Map),
     ];
-    // Older files may contain long strokes; normalize their render/erase work into bounded chunks.
+    // Bound the render and erase work for each stroke.
     d.strokes = [
       for (final a in m['strokes'] as List)
         ...chunks(StudyStroke.fromJson(a as Map)),
@@ -178,31 +180,11 @@ class StudyDocument extends ChangeNotifier {
       for (final a in m['plugin_objects'] as List? ?? [])
         StudyPluginObject.fromJson(a),
     ];
-    // A candidate wrote position locks before assigning them a format.
-    if (d.cards.any((card) => card.positionLocked)) {
-      d.formatVersion = math.max(d.formatVersion, _positionLockFormat);
-    }
     return d;
   }
   StudyDocument();
   Map<String, dynamic> json() => {
-    'version': math.max(
-      formatVersion,
-      cards.any((c) => c.widget != null) ? 9 : cards.any((c) => c.positionLocked)
-          ? _positionLockFormat
-          : cards.any((c) => c.contentScale != 1)
-          ? 7
-          : cards.any(
-              (c) =>
-                  c.rotation != 0 || (c.quarterTurns != 0 && c.type != 'image'),
-            )
-          ? 6
-          : pluginObjects.isNotEmpty
-          ? 5
-          : cards.any((c) => c.quarterTurns != 0)
-          ? 4
-          : 3,
-    ),
+    'version': currentFormatVersion,
     'revision': revision,
     if (baseHash.isNotEmpty) 'base_hash': baseHash,
     'camera': {'x': camera.dx, 'y': camera.dy, 'z': zoom},
@@ -422,10 +404,6 @@ class StudyDocument extends ChangeNotifier {
           math.cos(c.rotation + angle),
         );
       }
-      formatVersion = math.max(
-        formatVersion,
-        quarter && c.type == 'image' ? 4 : 6,
-      );
     }
     strokes = [
       for (final s in strokes)

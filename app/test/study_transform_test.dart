@@ -135,7 +135,7 @@ void main() {
       expect(d.edit, 0);
       expect(d.canUndo, isFalse);
       session.commit();
-      expect(d.json()['version'], 7);
+      expect(d.json()['version'], StudyDocument.currentFormatVersion);
       expect(d.edit, 1);
       final reopen = StudyDocument.fromJson(d.json());
       expect(reopen.cards.single.contentScale, 2);

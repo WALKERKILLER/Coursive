@@ -27,7 +27,17 @@ func TestRetiredCanvasCannotReplaceCourseMaterials(t *testing.T) {
 		t.Fatal(err)
 	}
 	board := filepath.Join(dir, "study-canvas.json")
+	legacy := current
+	legacy.Version = 9
+	legacy.Objects[0].PositionLocked = true
+	legacy.Objects[0].Rotation = .35
+	legacy.Strokes = []StudyStroke{{ID: "ink", Layer: "main", Tool: "pen", Anchor: legacy.Objects[0].ID, Width: 2, Points: [][3]float64{{100, 110, .65}}}}
+	legacyBytes, err := json.Marshal(legacy)
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, raw := range []string{
+		string(legacyBytes),
 		`{"version":3,"objects":[{"type":"practice","blocks":[{"type":"exercise","text":"original prompt"}]}]}`,
 		`{"version":6,"objects":[{"type":"conversation","conversation_id":"existing","w":0,"h":0}]}`,
 		`{"version":100,"objects":[],"future_field":"unique content"}`,
@@ -60,12 +70,11 @@ func TestStudyCanvasPersistenceRevisionAndLimits(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	if d.Revision != 0 || len(d.Objects) != 1 || !d.Objects[0].courseStream() || d.Objects[0].SourceLectureID != "one" {
+	if d.Version != studyDocumentVersion || d.Revision != 0 || len(d.Objects) != 1 || !d.Objects[0].courseStream() || d.Objects[0].SourceLectureID != "one" {
 		t.Fatal(d)
 	}
 	d.Objects[0].PDFColumn = "column-owner"
 	d.Objects[0].PositionLocked = true
-	d.Version = studyPositionLockFormat
 	d.Strokes = []StudyStroke{{ID: "s", Layer: "main", Tool: "pen", Color: 0xff111111, Width: 3, Points: [][3]float64{{1, 2, .5}, {5, 6, 1}}}}
 	saved, e := l.SaveStudyCanvas(ctx, "one", d)
 	if e != nil || saved.Revision != 1 {
@@ -94,53 +103,29 @@ func TestStudyCanvasPersistenceRevisionAndLimits(t *testing.T) {
 	}
 }
 
-func TestStudyCanvasPositionLockVersion(t *testing.T) {
+func TestStudyCanvasPositionLockSurvivesOldEditor(t *testing.T) {
 	l, _ := reviewFixture(t)
 	ctx := t.Context()
-	doc, err := l.StudyCanvas(ctx, "one")
-	if err != nil {
-		t.Fatal(err)
-	}
-	doc.Version = 3
+	id, doc := memoryCanvas(t, l, "Locked", nil)
 	doc.Objects[0].PositionLocked = true
-	if _, err = l.SaveStudyCanvas(ctx, "one", doc); !errors.Is(err, ErrStudyInvalid) {
-		t.Fatal("an unversioned position lock was accepted", err)
-	}
-
-	// A candidate version wrote this field without bumping its format.
-	root, dir, err := l.studyRoot(ctx, "one")
+	saved, err := l.CanvasDocument(ctx, id, &doc)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer root.Close()
-	doc.Revision = 1
-	legacy, err := json.Marshal(doc)
-	if err != nil {
-		t.Fatal(err)
+	old := saved
+	old.Version = 9
+	old.Objects[0].PositionLocked = false
+	if _, err := l.CanvasDocument(ctx, id, &old); !errors.Is(err, ErrStudyInvalid) {
+		t.Fatal("old editor could unlock card", err)
 	}
-	if err = writeStudyBytes(root, dir+"/study-canvas.json", legacy); err != nil {
-		t.Fatal(err)
-	}
-	found, err := l.StudyCanvas(ctx, "one")
-	if err != nil || !found.Objects[0].PositionLocked {
-		t.Fatal("legacy lock was lost on read", err)
+	found, err := l.CanvasDocument(ctx, id, nil)
+	if err != nil || !found.Objects[0].PositionLocked || found.BaseHash != saved.BaseHash {
+		t.Fatal("rejected write changed locked card", err)
 	}
 	found.Objects[0].PositionLocked = false
-	if _, err = l.SaveStudyCanvas(ctx, "one", found); !errors.Is(err, ErrStudyInvalid) {
-		t.Fatal("older editor could remove an unversioned lock", err)
-	}
-	found.Version = 8
-	saved, err := l.SaveStudyCanvas(ctx, "one", found)
-	if err != nil || saved.Version != 8 || saved.Objects[0].PositionLocked {
-		t.Fatal("version 8 unlock did not save", err)
-	}
-	backup, err := root.ReadFile(dir + "/study-canvas.pre-v8.json")
-	if err != nil || string(backup) != string(legacy) {
-		t.Fatal("migration backup did not preserve the original", err)
-	}
-	saved.Version = 7
-	if _, err = l.SaveStudyCanvas(ctx, "one", saved); !errors.Is(err, ErrStudyInvalid) {
-		t.Fatal("downgrade accepted after unlocking", err)
+	unlocked, err := l.CanvasDocument(ctx, id, &found)
+	if err != nil || unlocked.Objects[0].PositionLocked || unlocked.Revision != found.Revision+1 {
+		t.Fatal("unlock did not persist", err)
 	}
 }
 

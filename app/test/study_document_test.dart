@@ -28,7 +28,7 @@ void main() {
       rect:const Rect.fromLTWH(0,0,100,100),widget:{'plugin_id':'lab','object_type':'lab.demo',
       'schema_version':1,'state':{'value':2},'fallback':{'title':'Demo','summary':'Two values'}}));
     final saved = original.json();
-    expect(saved['version'], 9);
+    expect(saved['version'], StudyDocument.currentFormatVersion);
     final restored = StudyDocument.fromJson(saved).cards.last;
     (restored.copy().widget!['state'] as Map)['value'] = 3;
     expect(restored.widget!['state'], {'value':2});

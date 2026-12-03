@@ -1,11 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:math' as math;
 
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/api.dart';
-import '../../l10n/l10n.dart';
 import '../player/lecture_player.dart';
 import 'study_document.dart';
 
@@ -24,11 +22,13 @@ class CanvasHostAdapter {
   bool get standalone => notebookId != null;
   String get id => standalone ? 'nb:$notebookId' : 'lec:${player!.lectureId}';
   String get workspaceId => player?.lectureId ?? id;
-  String get _draftKey => standalone
-      ? 'notebook-draft-$notebookId'
-      : 'study-draft-${player!.lectureId}';
+  String get _draftKey => 'canvas-draft-v${StudyDocument.currentFormatVersion}-$id';
 
-  Future<Map> load() async => await api.readCanvasDocument(id) as Map;
+  Future<Map> load() async {
+    final data = await api.readCanvasDocument(id) as Map;
+    StudyDocument.checkVersion(data);
+    return data;
+  }
 
   Future<String?> recoveryDraft() async =>
       (await SharedPreferences.getInstance()).getString(_draftKey);
@@ -138,12 +138,7 @@ class StudyCanvasPersistence {
   }
 
   void _rebase(StudyDocument doc, Map remote) {
-    final version = (remote['version'] as num).toInt();
-    if (version > StudyDocument.currentFormatVersion) {
-      throw FormatException(l10n.studyUnknownVersion);
-    }
     _rememberSharedView(remote);
-    doc.formatVersion = math.max(doc.formatVersion, version);
     doc.revision = (remote['revision'] as num).toInt();
     doc.baseHash = remote['base_hash'] as String? ?? '';
   }
@@ -201,7 +196,6 @@ class StudyCanvasPersistence {
         _rebase(doc, remote);
         continue;
       }
-      doc.formatVersion = math.max(doc.formatVersion, data['version'] as int);
       doc.revision = (result['revision'] as num).toInt();
       doc.baseHash = result['base_hash'] as String? ?? '';
       _savedEdit = edit;

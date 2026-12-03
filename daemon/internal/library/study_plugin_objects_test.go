@@ -21,7 +21,7 @@ func pluginCard(id string) pluginfabric.CanvasObject {
 }
 
 // Plugin objects live in the lecture's canvas file, so they survive the
-// plugin being disabled or uninstalled; they need version 5.
+// plugin being disabled or uninstalled.
 func TestStudyCanvasKeepsPluginObjects(t *testing.T) {
 	l, _ := reviewFixture(t)
 	ctx := context.Background()
@@ -30,10 +30,6 @@ func TestStudyCanvasKeepsPluginObjects(t *testing.T) {
 		t.Fatal(err)
 	}
 	d.PluginObjects = []pluginfabric.CanvasObject{pluginCard("plugin-card-1")}
-	if _, err = l.SaveStudyCanvas(ctx, "one", d); !errors.Is(err, ErrStudyInvalid) {
-		t.Fatalf("plugin objects below version 5 = %v", err)
-	}
-	d.Version = 5
 	// A knowledge edge may join a plugin object and a card.
 	d.Connections = []StudyConnection{{ID: "edge-1", From: "lecture", To: "plugin-card-1", Label: "来源"}}
 	saved, err := l.SaveStudyCanvas(ctx, "one", d)

@@ -94,7 +94,7 @@ Map<String, dynamic> object(
 StudyDocument withObjects(List<Map<String, dynamic>> objects) =>
     StudyDocument.fromJson({
       ...sheet().json(),
-      'version': 5,
+      'version': StudyDocument.currentFormatVersion,
       'plugin_objects': objects,
     });
 
@@ -122,12 +122,12 @@ void main() {
     }
   });
 
-  test('plugin objects save in format 5 and load back unchanged', () {
-    expect(sheet().json()['version'], lessThan(5));
+  test('plugin objects round-trip in the current document format', () {
+    expect(sheet().json()['version'], StudyDocument.currentFormatVersion);
     expect(sheet().json().containsKey('plugin_objects'), isFalse);
     final d = withObjects([object('deck-1')]);
     final saved = d.json();
-    expect(saved['version'], 5);
+    expect(saved['version'], StudyDocument.currentFormatVersion);
     expect(saved['plugin_objects'], [object('deck-1')]);
     final again = StudyDocument.fromJson(jsonDecode(jsonEncode(saved)) as Map);
     expect(again.pluginObjects.single.json(), object('deck-1'));
@@ -386,7 +386,7 @@ void main() {
       expect(d.pluginObjects.single.title, '换一组');
 
       await key.currentState!.flush();
-      expect(api.doc['version'], 5);
+      expect(api.doc['version'], StudyDocument.currentFormatVersion);
       expect((api.doc['plugin_objects'] as List).single['id'], 'deck-1');
       await close(t);
     },

@@ -122,7 +122,6 @@ func TestStudyPagedPDFRealSelectionAndRestore(t *testing.T) {
 	}
 	d, _ := l.StudyCanvas(ctx, "one")
 	d.Objects = append(d.Objects, first)
-	d.Version = 3
 	d, e = l.SaveStudyCanvas(ctx, "one", d)
 	if e != nil {
 		t.Fatal(e)

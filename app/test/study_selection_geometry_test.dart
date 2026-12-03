@@ -125,7 +125,7 @@ void main() {
     expect(d.strokes.single.points.first.p, const Offset(-50, 10));
     final restored = StudyDocument.fromJson(d.json());
     expect(restored.cards.single.quarterTurns, 1);
-    expect(restored.json()['version'], 4);
+    expect(restored.json()['version'], StudyDocument.currentFormatVersion);
     d.undo();
     expect(d.strokes.single.points.first.p, original);
     expect(d.cards.single.quarterTurns, 0);
@@ -152,7 +152,7 @@ void main() {
     d.rotateSelection({'video'}, {'ink'}, Offset.zero, radians: .51);
     final saved = StudyDocument.fromJson(d.json());
     expect(saved.cards.single.rotation, closeTo(.51, 1e-10));
-    expect(saved.json()['version'], 6);
+    expect(saved.json()['version'], StudyDocument.currentFormatVersion);
     expect(
       saved.cards.single.containsWorld(saved.cards.single.rect.center),
       true,

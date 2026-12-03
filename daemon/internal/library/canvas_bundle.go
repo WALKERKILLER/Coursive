@@ -404,6 +404,9 @@ func (l *Library) ImportCanvasBundle(ctx context.Context, r io.ReaderAt, size in
 	if json.Unmarshal(raw, &d) != nil {
 		return out, ErrStudyInvalid
 	}
+	if err := d.checkFormat(); err != nil {
+		return out, err
+	}
 	raw, err = read("memory.json", final, 4<<20)
 	if err != nil {
 		return out, err

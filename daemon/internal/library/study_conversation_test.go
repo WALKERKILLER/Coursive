@@ -11,14 +11,13 @@ import (
 	"testing"
 )
 
-func TestStudyConversationIsolationCASAndUpgradeBackup(t *testing.T) {
+func TestStudyConversationIsolationCASAndDocumentLink(t *testing.T) {
 	l, _ := reviewFixture(t)
 	ctx := context.Background()
 	before, e := l.StudyCanvas(ctx, "one")
 	if e != nil {
 		t.Fatal(e)
 	}
-	before.Version = 2
 	before, e = l.SaveStudyCanvas(ctx, "one", before)
 	if e != nil {
 		t.Fatal(e)
@@ -49,14 +48,13 @@ func TestStudyConversationIsolationCASAndUpgradeBackup(t *testing.T) {
 	if _, e = l.CanvasConversation(ctx, "lec:one", "../escape", nil); e == nil {
 		t.Fatal("accepted traversal")
 	}
-	before.Version = 3
+	afterChat, err := os.ReadFile(file)
+	if err != nil || string(afterChat) != string(original) {
+		t.Fatal("chat changed canvas document", err)
+	}
 	before.Objects = append(before.Objects, StudyObject{ID: "chat", Type: "aside", ConversationID: "first", Layer: "main", W: 520, H: 620, Title: "AI"})
 	if _, e = l.SaveStudyCanvas(ctx, "one", before); e != nil {
 		t.Fatal(e)
-	}
-	backup, e := os.ReadFile(filepath.Join(l.Root, lec.Dir, "study-canvas.pre-v3.json"))
-	if e != nil || string(backup) != string(original) {
-		t.Fatal("upgrade did not preserve original bytes", e)
 	}
 	reopened, e := l.StudyCanvas(ctx, "one")
 	if e != nil || reopened.Objects[1].ConversationID != "first" {
