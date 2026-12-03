@@ -184,13 +184,15 @@ jobs:
           (cd daemon && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X github.com/walkerkiller/coursive/daemon/internal/server.Version=$VERSION" -o bin/coursive-daemon.exe ./cmd/coursive-daemon)
           (cd app && flutter pub get && flutter build windows --release --build-name '${{ needs.prepare.outputs.build_name }}' --build-number '${{ inputs.build }}')
 
-      - name: Verify Windows executable version
+      - name: Verify Windows release bundle and executable version
         shell: pwsh
         env:
           BUILD_NAME: ${{ needs.prepare.outputs.build_name }}
           BUILD_NUMBER: ${{ inputs.build }}
         run: |
-          $info = (Get-Item app/build/windows/x64/runner/Release/coursive.exe).VersionInfo
+          $bundle = 'app/build/windows/x64/runner/Release'
+          ./scripts/desktop/verify-windows-bundle.ps1 -AppDirectory app -BundleDirectory $bundle
+          $info = (Get-Item "$bundle/coursive.exe").VersionInfo
           $text = "$env:BUILD_NAME+$env:BUILD_NUMBER"
           $revision = [Math]::Min([long]$env:BUILD_NUMBER, [long]65535)
           $fixed = [Version]"$env:BUILD_NAME.$revision"
