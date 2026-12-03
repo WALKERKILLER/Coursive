@@ -32,7 +32,6 @@ import (
 	"github.com/walkerkiller/coursive/daemon/internal/localasr"
 	"github.com/walkerkiller/coursive/daemon/internal/mineru"
 	"github.com/walkerkiller/coursive/daemon/internal/notify"
-	"github.com/walkerkiller/coursive/daemon/internal/notion"
 	"github.com/walkerkiller/coursive/daemon/internal/pluginbridge"
 	"github.com/walkerkiller/coursive/daemon/internal/rootfs"
 	"github.com/walkerkiller/coursive/daemon/internal/server"
@@ -241,8 +240,6 @@ func run(dataDir, libRoot, addr, node, agentScript string, watchStdin bool) erro
 
 	go reg.Refresh(ctx)
 	go mgr.Run(ctx)
-	srv.Notion = &notion.Service{Path: filepath.Join(dataDir, "notion.json"), Docs: srv.NotionDocs, Publish: bus.Publish,
-		HC: &http.Client{Timeout: 2 * time.Minute, Transport: transport}}
 	srv.Data = &datasync.Service{Roots: datasync.Roots{Library: cfg.LibraryRoot, Data: dataDir}, App: server.Version,
 		State: srv.UserState, MergeState: srv.MergeUserState, ApplyFiles: lib.ApplySyncFiles, CourseState: srv.CourseState, MergeCourseState: srv.MergeCourseState, Changed: srv.DataArrived, Publish: bus.Publish,
 		Seal: vault.Seal, Unseal: vault.Unseal}

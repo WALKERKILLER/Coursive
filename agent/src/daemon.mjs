@@ -100,6 +100,7 @@ export async function importLocalVideo(course, name, bytes) {
 	await requireSuccess(response);
 	return response.json();
 }
+export const settingsPath = "/api/settings";
 export const readStudyConversation = (lecture,id) => get(`${studyCanvasPath(lecture)}/conversations/${encodeURIComponent(id)}`);
 export const saveStudyConversation = (lecture,id,data) => api('PUT',`${studyCanvasPath(lecture)}/conversations/${encodeURIComponent(id)}`,data);
 export const importStudyMaterial = (lecture,path) => api('POST',`${studyCanvasPath(lecture)}/material`,{path});

@@ -4,6 +4,7 @@
 // undone, waits for the user to confirm it on a card.
 // Contract: docs/specs/0007-resident-bot-and-course-agents.md, amended by
 // docs/specs/0016-agent-acts.md
+import { settingsPath } from "./daemon.mjs";
 import { Type } from "typebox";
 import { validateTask } from "./tasks.mjs";
 
@@ -95,7 +96,7 @@ export async function runOp(op, deps) {
 		case "app":
 			return { app: op.set };
 		case "settings": {
-			if (op.daemon && Object.keys(op.daemon).length) await deps.api("PUT", "/api/settings", op.daemon);
+			if (op.daemon && Object.keys(op.daemon).length) await deps.api("PUT", settingsPath, op.daemon);
 			if (op.agent && Object.keys(op.agent).length) {
 				const patch = { ...op.agent };
 				if (patch.model) {
@@ -191,7 +192,7 @@ export function operateTools(deps) {
 		const app = deps.appState() ?? {};
 		let server = {};
 		try {
-			server = (await api("GET", "/api/settings")) ?? {};
+			server = (await api("GET", settingsPath)) ?? {};
 		} catch {
 			// daemon unreachable: report app and agent settings only.
 		}
@@ -247,7 +248,7 @@ export function operateTools(deps) {
 				note_id: Type.Optional(Type.String()),
 				t: Type.Optional(Type.Number({ description: "Seconds into the lecture" })),
 				day: Type.Optional(Type.String({ description: "YYYY-MM-DD" })),
-				section: Type.Optional(lit(["appearance", "player", "assistant", "models", "plugins", "downloads", "transcript", "courseware", "knowledge", "storage", "obsidian", "notion", "sync", "backup", "notifications", "diagnostics"])),
+				section: Type.Optional(lit(["appearance", "player", "assistant", "models", "plugins", "downloads", "transcript", "courseware", "knowledge", "storage", "sync", "backup", "notifications", "diagnostics"])),
 			}),
 			execute: async (_id, p) => {
 				const need = { course: "course_id", lecture: "lecture_id", note: "note_id" }[p.target];

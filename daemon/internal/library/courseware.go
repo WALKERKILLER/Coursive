@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"syscall"
 
 	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
@@ -218,4 +219,26 @@ func (l *Library) OpenCourseImage(rel string) (*os.File, error) {
 	}
 	defer dir.Close()
 	return openRegular(dir, parts[len(parts)-1])
+}
+
+// openRegular opens p in dir for reading, only if it is a regular file:
+// a FIFO, device or directory planted in its place is refused without
+// blocking. ErrNotExist passes through.
+func openRegular(dir *os.Root, p string) (*os.File, error) {
+	fi, err := dir.Lstat(p)
+	if err != nil {
+		return nil, err
+	}
+	if !fi.Mode().IsRegular() {
+		return nil, fmt.Errorf("%s 不是普通文件", p)
+	}
+	f, err := dir.OpenFile(p, os.O_RDONLY|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		return nil, err
+	}
+	if st, err := f.Stat(); err != nil || !st.Mode().IsRegular() || !os.SameFile(fi, st) {
+		f.Close()
+		return nil, fmt.Errorf("%s 在读取时发生了变化", p)
+	}
+	return f, nil
 }

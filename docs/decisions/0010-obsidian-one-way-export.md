@@ -1,7 +1,7 @@
 # Obsidian integration starts as a one-way export with standard Markdown links
 
 ## Status
-Proposed
+Superseded by [0053](0053-external-knowledge-integrations.md)
 Class: feature
 
 ## Context and Problem Statement

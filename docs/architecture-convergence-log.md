@@ -258,7 +258,7 @@ Wave 3 在两个独立的合成资料库上验证目录移动。真实 Daemon �
 
 ### Wave 4 严格分析与交付验证
 
-Flutter SDK 的分析器和状态盘点工具使用的 analyzer 对私有命名构造参数支持不同。卡片构造函数保留公开的 `text` 参数，文档正文使用独立的私有字段。全量组件测试和状态盘点均验证通过。设置里的 Obsidian 与 Notion 已通过从知识库进入、返回的组件回归。[设置入口回归](../app/test/knowledge_settings_navigation_test.dart)
+Flutter SDK 的分析器和状态盘点工具使用的 analyzer 对私有命名构造参数支持不同。卡片构造函数保留公开的 `text` 参数，文档正文使用独立的私有字段。全量组件测试和状态盘点均验证通过。设置里的 Obsidian 与 Notion 已通过从知识库进入、返回的组件回归。设置入口回归（基线 `5605914` 的 `knowledge_settings_navigation_test.dart`）
 
 | 指标 | 产品收敛起点 `3c0242c` | Wave 4 源码 `7b847e3` |
 | --- | ---: | ---: |

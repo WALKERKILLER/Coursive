@@ -9,7 +9,7 @@ final rootNavigatorKey = GlobalKey<NavigatorState>();
 
 /// Receives `coursive-app://` links that the operating system hands to the app
 /// (the Linux runner and the Android activity, over the `coursive/links`
-/// channel), for example a timestamp clicked in an exported Obsidian note.
+/// channel), for example a timestamp clicked in exported Markdown.
 /// Links wait until the main screen is up, then open.
 class DeepLinks {
   static const _channel = MethodChannel('coursive/links');

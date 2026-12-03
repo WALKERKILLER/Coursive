@@ -3359,232 +3359,33 @@ class AppLocalizationsZh extends AppLocalizations {
   String get watchCheckNow => '立即检查';
 
   @override
-  String get obsidianVault => 'Obsidian 仓库';
-
-  @override
-  String get commonSaved => '已保存';
-
-  @override
-  String get obsidianChooseVaultFirst => '先选择 Obsidian 仓库文件夹';
-
-  @override
-  String obsidianExported(Object value, Object value2, Object value3) {
-    return '已导出：新写入 $value，未变 $value2，清理 $value3';
-  }
-
-  @override
-  String obsidianConflicts(Object conflicts) {
-    return '$conflicts 个文件在 Obsidian 中改过，已保留你的版本（笔记的新版本另存为「(Coursive)」副本）';
-  }
-
-  @override
-  String get obsidianNotVault => '目标文件夹不是 Obsidian 仓库（没有 .obsidian），仍已导出';
-
-  @override
-  String get listSemicolon => '；';
-
-  @override
   String commonExportFailed(Object e) {
     return '导出失败：$e';
-  }
-
-  @override
-  String get linkRegistered => '已注册：点击 coursive-app:// 链接会打开 Coursive';
-
-  @override
-  String linkRegisterPartial(Object name, Object stderr) {
-    return '已写入 $name，但 xdg-mime 失败：$stderr';
-  }
-
-  @override
-  String linkRegisterFailed(Object e) {
-    return '注册失败：$e';
-  }
-
-  @override
-  String get obsidianNoVault => '未设置仓库';
-
-  @override
-  String obsidianStatus(Object value, Object value2) {
-    return '导出到 $value$value2';
   }
 
   @override
   String get commonAutoSuffix => ' · 自动';
 
   @override
-  String get obsidianBody =>
-      '把课程库单向导出到 Obsidian 仓库的一个文件夹：总的「课程库」页，每门课一个文件夹，里面分「笔记」（按节次，含引用的 PPT 和课件）和「转写稿」。点击时间戳会回到 Coursive；在 Obsidian 里改过的文件不会被覆盖。';
-
-  @override
   String get commonLocation => '位置';
-
-  @override
-  String get obsidianFolder => '仓库内的文件夹';
-
-  @override
-  String get obsidianFolderHelper => '只写入这个文件夹，仓库里的其他笔记不受影响';
-
-  @override
-  String get obsidianSaveLocation => '保存位置';
 
   @override
   String get commonExport => '导出';
 
   @override
-  String get obsidianAutoExport => '笔记变化后自动导出';
-
-  @override
-  String get obsidianAutoExportHint => '保存或删除笔记后几秒内刷新';
-
-  @override
   String get commonExporting => '正在导出';
-
-  @override
-  String get commonExportNow => '立即导出';
-
-  @override
-  String get obsidianBackLinks => '回到 Coursive';
-
-  @override
-  String get obsidianBackLinksBody =>
-      '导出的时间戳和课次链接是 coursive-app:// 链接。注册后，在 Obsidian 里点击会打开对应的课和时刻。';
-
-  @override
-  String get linkRegister => '注册 coursive-app:// 链接';
-
-  @override
-  String get notionSubtitle => '同步到你的 Notion 工作区';
 
   @override
   String get commonSyncing => '正在同步…';
 
   @override
-  String get notionNoParent => '已连接 · 还没选同步位置';
-
-  @override
-  String notionStatus(Object value, Object value2, Object value3) {
-    return '$value · $value2 个页面$value3';
-  }
-
-  @override
-  String get notionDisconnectTitle => '断开 Notion？';
-
-  @override
-  String get notionDisconnectBody =>
-      '会删除本机保存的令牌和同步记录。已经同步到 Notion 的页面会留在那里；之后重新连接时会新建一份。';
-
-  @override
-  String get commonDisconnect => '断开';
-
-  @override
-  String get notionChangeParentTitle => '换一个同步位置？';
-
-  @override
-  String get notionChangeParentBody => '之后会在新页面下重新创建课程库。原来同步过去的页面留在原处，不再更新。';
-
-  @override
-  String notionConnectedTo(Object value) {
-    return '已连接到 $value';
-  }
-
-  @override
-  String get notionWorkspace => '工作区';
-
-  @override
-  String get commonNotConnected => '未连接';
-
-  @override
-  String get notionBody =>
-      '把课程库同步到 Notion 的一个页面下：每门课、每节课一个页面，下面是笔记和转写稿。只写入 Coursive 创建的页面；在 Notion 里改过的页面不会被覆盖。';
-
-  @override
-  String get notionCreateIntegration => '创建集成';
-
-  @override
-  String get notionStep1 =>
-      '在 Notion 的「集成」页新建一个 Internal 集成，名称填 Coursive，选择要同步到的工作区';
-
-  @override
-  String get notionStep2 => '在「功能」里保留读取、更新和插入内容，其余可以关闭';
-
-  @override
-  String get notionStep3 => '复制「Internal Integration Secret」，粘贴到下面';
-
-  @override
-  String get notionOpenIntegrations => '打开 Notion 集成页';
-
-  @override
-  String get notionSecret => '集成密钥';
-
-  @override
-  String get notionSecretHelper => '用本机密钥加密保存，只用来访问你授权给集成的页面';
-
-  @override
   String get commonConnecting => '正在连接';
-
-  @override
-  String get notionShareHint => '连接后，还要在 Notion 里把一个页面分享给这个集成，课程库会建在那个页面下面。';
-
-  @override
-  String get notionParent => '同步位置';
-
-  @override
-  String get notionParentStep1 => '在 Notion 打开想放课程库的页面';
-
-  @override
-  String get notionParentStep2 => '点右上角「···」→「连接」，选择你的集成';
-
-  @override
-  String get notionParentStep3 => '回到这里选择这个页面';
-
-  @override
-  String get notionChoosePage => '选择页面';
-
-  @override
-  String get notionParentHint => '课程库在这个页面下的「Coursive 课程库」里';
-
-  @override
-  String get notionOpenInNotion => '在 Notion 中打开';
-
-  @override
-  String get notionIntegration => '集成';
-
-  @override
-  String notionSecretTail(Object value) {
-    return '集成密钥 ••••$value';
-  }
-
-  @override
-  String get notionLimits =>
-      'Notion 里的时间戳显示为文字，图片和课件不上传；需要跳回课堂时刻可以用 Obsidian 导出。';
 
   @override
   String get commonSync => '同步';
 
   @override
-  String get notionAutoSync => '笔记变化后自动同步';
-
-  @override
-  String get notionAutoSyncHint => '保存或删除笔记约 1 分钟后，只同步改动的页面';
-
-  @override
-  String commonSyncProgress(Object done, Object total) {
-    return '正在同步 $done / $total';
-  }
-
-  @override
   String get commonChecking => '正在检查';
-
-  @override
-  String notionConflicts(Object length) {
-    return '$length 个页面在 Notion 里改过，保留了你的版本';
-  }
-
-  @override
-  String notionErrors(Object length) {
-    return '$length 个页面没有同步成功';
-  }
 
   @override
   String get commonStartSync => '开始同步';
@@ -3593,78 +3394,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get commonSyncNow => '立即同步';
 
   @override
-  String get notionFullCheckHint => '逐页确认还在，补建在 Notion 里删掉的页面；页面多时较慢';
-
-  @override
-  String get notionFullCheck => '完整检查';
-
-  @override
-  String syncCreated(Object value) {
-    return '新建 $value';
-  }
-
-  @override
-  String syncUpdated(Object value) {
-    return '更新 $value';
-  }
-
-  @override
-  String syncTrashed(Object value) {
-    return '移到废纸篓 $value';
-  }
-
-  @override
-  String syncUnchanged(Object value) {
-    return '未变 $value';
-  }
-
-  @override
   String commonLastSynced(Object value) {
     return '上次同步 $value';
   }
 
   @override
-  String notionMoreItems(Object value) {
-    return '还有 $value 项';
-  }
-
-  @override
-  String get notionChooseParent => '选择同步位置';
-
-  @override
-  String get notionChooseParentHint => '这里只列出分享给集成的页面。也可以粘贴页面链接。';
-
-  @override
-  String get notionSearchHint => '搜索页面或粘贴链接';
-
-  @override
-  String get notionUseLink => '使用这个链接';
-
-  @override
-  String get commonUntitled => '无标题';
-
-  @override
-  String get notionNoPages => '集成还没有可用的页面';
-
-  @override
-  String notionNoMatch(Object q) {
-    return '没有找到「$q」';
-  }
-
-  @override
-  String get notionShareSteps => '在 Notion 打开目标页面，点右上角「···」→「连接」，选择你的集成，然后刷新。';
-
-  @override
   String get commonRefresh => '刷新';
-
-  @override
-  String get knowledgeConnectApps => '连接到笔记应用';
-
-  @override
-  String get knowledgeObsidianSubtitle => '导出到本地仓库，时间戳可点回 Coursive';
-
-  @override
-  String get knowledgeAutoExportSuffix => ' · 自动导出';
 
   @override
   String get commonOpen => '打开';
@@ -3704,9 +3439,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String knowledgeExported(Object value) {
     return '已导出 $value 节课';
   }
-
-  @override
-  String get commonConnected => '已连接';
 
   @override
   String get webdavAccount => '账号';
@@ -4296,7 +4028,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsKnowledge => '知识库';
 
   @override
-  String get settingsKnowledgeHint => '课程库、Obsidian、Notion';
+  String get settingsKnowledgeHint => '课程库位置、文件夹命名和导出';
 
   @override
   String get settingsLibraryLocation => '课程库位置';

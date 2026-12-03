@@ -1,7 +1,7 @@
 # Obsidian export
 
 Artifact-Version: 1
-Status: Approved
+Status: Superseded by [0037](0037-core-materials-and-device-sync.md)
 
 ## Intent
 

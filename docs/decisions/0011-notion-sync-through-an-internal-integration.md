@@ -1,7 +1,7 @@
 # Notion sync goes through a user-created internal integration and Markdown page content
 
 ## Status
-Proposed
+Superseded by [0053](0053-external-knowledge-integrations.md)
 Class: feature
 
 ## Context and Problem Statement

@@ -128,6 +128,8 @@ class Api {
   Future<dynamic> deleteAssistantSession(String id) =>
       delete('/agent/sessions/${Uri.encodeComponent(id)}');
 
+  Future<dynamic> exportLibrary(String root) => post('/api/library/export', {'root': root});
+
   String canvasPath(String id) => '/api/canvases/${Uri.encodeComponent(id)}';
 
   Future<dynamic> applyCanvasDraft(String id,String draft,{List<String>? operations}) =>
