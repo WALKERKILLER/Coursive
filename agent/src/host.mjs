@@ -20,7 +20,7 @@ import { bundledPluginsDir, PluginHost } from "./plugins.mjs";
 import { runLessonStudy } from "./lesson-study.mjs";
 import { canvasChatRequest,residentCanvasBinding,runResidentCanvasTurn } from "./canvas-chat.mjs";
 import { CanvasRunner } from "./canvas-agent.mjs";
-import { api } from "./daemon.mjs";
+import { api, hostApi } from "./daemon.mjs";
 import { fmtStamp, TaskScheduler } from "./tasks.mjs";
 import { httpError, readJson, replyError } from "./http.mjs";
 import { entryFrom, UsageLedger } from "./usage.mjs";
@@ -144,6 +144,7 @@ const plugins = new PluginHost({
 	libraryRoot: CWD,
 	bundledDir: bundledPluginsDir,
 	daemon: api,
+	hostDaemon: hostApi,
 	notify: (data) => api("POST", "/api/agent/event", { type: "plugin_event", data }).catch(() => {}),
 	convOf: (id) => live.get(id),
 	guard,

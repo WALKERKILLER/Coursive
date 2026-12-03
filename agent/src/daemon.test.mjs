@@ -81,3 +81,23 @@ test('parallel scheduled and interactive requests use separate credentials', asy
     });
   }
 });
+
+test('host-only routes carry the host key, which child processes do not inherit',async()=>{
+ const seen=[];
+ const server=createServer((req,res)=>{seen.push([req.method,req.url,req.headers['x-coursive-host-key']??null]);res.writeHead(200,{'Content-Type':'application/json'});res.end('{}');});
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));
+ const prior=process.env.COURSIVE_URL;process.env.COURSIVE_URL=`http://127.0.0.1:${server.address().port}`;
+ process.env.COURSIVE_HOST_KEY='host-fixture';
+ try{
+  const {api,hostApi}=await import('./daemon.mjs?host-key-test');
+  assert.equal(process.env.COURSIVE_HOST_KEY,undefined);
+  await api('GET','/api/courses');
+  await hostApi('POST','/api/plugins/index/tutor/stage',{version:'0.1.0'});
+  await hostApi('DELETE','/api/plugins/index/staged/test-token');
+  assert.deepEqual(seen,[
+   ['GET','/api/courses',null],
+   ['POST','/api/plugins/index/tutor/stage','host-fixture'],
+   ['DELETE','/api/plugins/index/staged/test-token','host-fixture'],
+  ]);
+ }finally{delete process.env.COURSIVE_HOST_KEY;if(prior===undefined)delete process.env.COURSIVE_URL;else process.env.COURSIVE_URL=prior;server.closeAllConnections();await new Promise(r=>server.close(r));}
+});

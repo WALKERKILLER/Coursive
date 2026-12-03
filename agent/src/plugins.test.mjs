@@ -51,17 +51,18 @@ export default function (pi, coursive) {
 }
 `;
 
+async function write(dir, files) {
+	await mkdir(dir, { recursive: true });
+	for (const [name, body] of Object.entries(files)) {
+		await mkdir(join(dir, name, ".."), { recursive: true });
+		await writeFile(join(dir, name), typeof body === "string" ? body : JSON.stringify(body));
+	}
+}
+
 async function fixture(t) {
 	const root = await mkdtemp(join(tmpdir(), "coursive-plugins-"));
 	t.after(() => rm(root, { recursive: true, force: true }));
 	const bundled = join(root, "bundled");
-	const write = async (dir, files) => {
-		await mkdir(dir, { recursive: true });
-		for (const [name, body] of Object.entries(files)) {
-			await mkdir(join(dir, name, ".."), { recursive: true });
-			await writeFile(join(dir, name), typeof body === "string" ? body : JSON.stringify(body));
-		}
-	};
 	await write(join(bundled, "demo"), {
 		"package.json": pkg({
 			id: "demo",
@@ -94,6 +95,63 @@ async function fixture(t) {
 }
 
 const install = async (host, source) => host.confirm((await host.preview(source)).token);
+
+test("signed-index plugins list beside the official ones and install from the daemon's verified package", async (t) => {
+	const root = await mkdtemp(join(tmpdir(), "coursive-index-"));
+	t.after(() => rm(root, { recursive: true, force: true }));
+	const bundled = join(root, "bundled");
+	await write(join(bundled, "demo"), { "package.json": pkg({ id: "demo" }) });
+	await write(bundled, { "catalog.json": { name: "official", plugins: [{ source: "demo" }] } });
+	const staged = join(root, "daemon-staging", "package");
+	await write(staged, { "package.json": pkg({ id: "tutor" }, { version: "0.2.0" }) });
+	const listing = {
+		notice: "stale",
+		plugins: [
+			{ id: "tutor", title: "Tutor", author: "someone", icon: "school", categories: ["review", "nope"], official: false, kinds: ["agent"],
+				versions: [{ version: "0.1.0", engine: "^1.0.0" }, { version: "0.2.0", engine: "^1.1.0" }, { version: "9.0.0", engine: "^9.0.0" }] },
+			{ id: "demo", title: "Shadow", official: false, versions: [{ version: "1.0.0", engine: "^1.0.0" }] },
+			{ id: "Bad", versions: [{ version: "1.0.0", engine: "^1.0.0" }] },
+		],
+	};
+	const hostCalls = [];
+	let stagedOfficial = false;
+	const host = new PluginHost({
+		dataDir: join(root, "data"),
+		libraryRoot: join(root, "lib"),
+		bundledDir: bundled,
+		daemon: async (method, path) => (method === "GET" && path === "/api/plugins/index" ? listing : {}),
+		hostDaemon: async (method, path, body) => {
+			hostCalls.push([method, path, body]);
+			return method === "POST" ? { token: "t1", dir: staged, version: "0.2.0", official: stagedOfficial } : {};
+		},
+	});
+	await host.init();
+	const catalog = await host.catalog();
+	assert.equal(catalog.index.notice, "stale");
+	assert.deepEqual(catalog.plugins.map((p) => [p.id, p.version, p.source, p.official, p.community === true]), [
+		["demo", "1.0.0", "bundled:demo", true, false],
+		["tutor", "0.2.0", "index:tutor@0.2.0", false, true],
+	]);
+	assert.deepEqual(catalog.plugins[1].categories, ["review"]);
+	// Reviewed community plugins install without 允许第三方插件.
+	assert.equal(host.state.allow_third_party, false);
+	const preview = await host.preview("index:tutor@0.2.0");
+	assert.equal(preview.community, true);
+	assert.deepEqual(hostCalls, [
+		["POST", "/api/plugins/index/tutor/stage", { version: "0.2.0" }],
+		["DELETE", "/api/plugins/index/staged/t1", undefined],
+	]);
+	const view = await host.confirm(preview.token);
+	assert.equal(view.version, "0.2.0");
+	assert.equal(host.state.plugins.tutor.source, "index:tutor@0.2.0");
+	// Official plugins of the index carry no community warning.
+	stagedOfficial = true;
+	assert.equal((await host.preview("index:tutor@0.2.0")).community, false);
+	// The package must be the version the index names.
+	await assert.rejects(host.preview("index:tutor@0.3.0"), /目录登记的是 tutor@0.3.0/);
+	await assert.rejects(host.preview("index:tutor"), /index:id@版本/);
+	await assert.rejects(host.preview("path:/tmp"), { status: 403 });
+});
 
 test("manifest validation", () => {
 	assert.equal(validateManifest(pkg({ id: "ok-id" })).id, "ok-id");
@@ -157,7 +215,7 @@ test("install, tools, groups, actions and uninstall", async (t) => {
 	assert.equal(ping.exposure, "deferred");
 	assert.equal(ping.namespace.name, "demo");
 	await tools.get("demo__read").definition.execute("1", {}, undefined, undefined, {});
-	assert.deepEqual(calls, ["GET /api/courses"]);
+	assert.deepEqual(calls, ["GET /api/plugins/index", "GET /api/courses"]);
 	await assert.rejects(tools.get("demo__secret").definition.execute("1", {}, undefined, undefined, {}), /不能读取/);
 
 	await host.uninstall("demo");

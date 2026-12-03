@@ -195,6 +195,10 @@ func run(dataDir, libRoot, addr, node, agentScript string, watchStdin bool) erro
 	market := &sources.Market{Index: os.Getenv("COURSIVE_PLUGIN_INDEX"), IndexURL: sources.OfficialIndex, Keys: sources.OfficialKeys,
 		Cache: filepath.Join(dataDir, "plugins", ".index"), Staging: filepath.Join(dataDir, "plugins", ".staging"),
 		Registry: reg, HTTP: &http.Client{Transport: transport, Timeout: 5 * time.Minute}}
+	market.Config = func(ctx context.Context) sources.MirrorConfig {
+		kv, _ := st.Settings(ctx)
+		return sources.ParseMirrorConfig(kv[sources.MirrorSetting])
+	}
 	os.RemoveAll(market.Staging)
 	mgr := jobs.New(st, lib, nil, eng, asr.NewPool(filepath.Join(dataDir, "asr-usage.json")), bus)
 
@@ -211,10 +215,12 @@ func run(dataDir, libRoot, addr, node, agentScript string, watchStdin bool) erro
 		rt.AgentDir = filepath.Dir(filepath.Dir(agentScript)) // agent/src/host.mjs → agent
 	}
 	node, _ = rt.Node() // -node, else the Node.js an in-app install left
+	hostKey := rand.Text()
 	sessionIndexKey := rand.Text()
 	scheduledToken := rand.Text()
 	sup := &agent.Supervisor{Node: node, Script: agentScript, Token: token, Env: []string{
 		"COURSIVE_URL=" + base,
+		"COURSIVE_HOST_KEY=" + hostKey,
 		"COURSIVE_SESSION_INDEX_KEY=" + sessionIndexKey,
 		"COURSIVE_SCHEDULED_TOKEN=" + scheduledToken,
 		"AGENT_DATA_DIR=" + filepath.Join(dataDir, "agent"), "LIBRARY_ROOT=" + cfg.LibraryRoot,
@@ -222,7 +228,7 @@ func run(dataDir, libRoot, addr, node, agentScript string, watchStdin bool) erro
 	mgr.MinerU = mineru.NewService(filepath.Join(dataDir, "mineru.json"), vault.Seal, vault.Unseal)
 	rt.Restart = sup.Restart
 	local := &localasr.Manager{Dir: filepath.Join(dataDir, "asr")}
-	srv := &server.Server{Token: token, SessionIndexKey: sessionIndexKey, ScheduledToken: scheduledToken, Sources: reg, Market: market, St: st, Lib: lib, Jobs: mgr, Eng: eng, Bus: bus, Agent: sup, Runtime: rt, Ctx: ctx, MinerU: mgr.MinerU, Local: local}
+	srv := &server.Server{Token: token, HostKey: hostKey, SessionIndexKey: sessionIndexKey, ScheduledToken: scheduledToken, Sources: reg, Market: market, St: st, Lib: lib, Jobs: mgr, Eng: eng, Bus: bus, Agent: sup, Runtime: rt, Ctx: ctx, MinerU: mgr.MinerU, Local: local}
 	local.Publish = srv.OnLocalASR
 	// The assistant host is the plugin registry, the executor and the source
 	// of the approval mode until the Plugin Fabric store lands.

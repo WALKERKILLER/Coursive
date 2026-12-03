@@ -16,6 +16,7 @@ import '../../widgets/pickers.dart';
 import '../../widgets/states.dart';
 import '../assistant/assistant_panel.dart' show askInSheet;
 import '../sources/source_market.dart';
+import '../sources/source_mirrors.dart';
 import '../sources/sources_page.dart';
 import 'plugin_views.dart';
 import '../../l10n/l10n.dart';
@@ -325,7 +326,12 @@ class _PluginsPageState extends State<PluginsPage> {
     // Official plugins first, then one section per added catalog.
     final groups = <String, List<Map<String, dynamic>>>{};
     for (final p in shown) {
-      groups.putIfAbsent(p['official'] == true ? '' : '${p['catalog'] ?? l10n.pluginsOtherSource}', () => []).add(p);
+      final group = switch (p) {
+        {'official': true} => '',
+        {'community': true} => l10n.pluginsCommunity,
+        _ => '${p['catalog'] ?? l10n.pluginsOtherSource}',
+      };
+      groups.putIfAbsent(group, () => []).add(p);
     }
     void open(Map<String, dynamic> p) {
       if (!wide) return _openDetail(p);
@@ -578,6 +584,11 @@ class _SourcesMenu extends StatelessWidget {
           child: Text(l10n.pluginsInstallFrom),
         ),
         const Divider(height: Space.sm),
+        MenuItemButton(
+          leadingIcon: const Icon(Icons.route_outlined, size: 20),
+          onPressed: context.select<AppState, bool>((a) => a.connected) ? () => openMirrors(context, changed: onChanged) : null,
+          child: Text(l10n.sourcesMirrors),
+        ),
         MenuItemButton(
           leadingIcon: const Icon(Icons.refresh_rounded, size: 20),
           onPressed: store.ready ? onChanged : null,
@@ -1137,6 +1148,7 @@ class ConsentDialog extends StatelessWidget {
     final added = {for (final p in jsonList(update?['added_permissions'])) '$p'};
     final perms = [for (final p in jsonList(m['permissions'])) (p as Map).cast<String, dynamic>()];
     final official = preview['official'] == true;
+    final community = preview['community'] == true;
     return AlertDialog(
       icon: PluginGlyph(icon: m['icon'], size: 56),
       title: Text(update == null ? l10n.pluginsInstallTitle(m['title']) : l10n.pluginsUpdateTitle(m['title'])),
@@ -1158,7 +1170,7 @@ class ConsentDialog extends StatelessWidget {
                   Icon(Icons.shield_outlined, size: 18, color: cs.onTertiaryContainer),
                   const SizedBox(width: Space.sm),
                   Expanded(
-                    child: Text(l10n.pluginsThirdPartyWarning(preview['source']),
+                    child: Text(community ? l10n.pluginsCommunityWarning : l10n.pluginsThirdPartyWarning(preview['source']),
                         style: tt.bodySmall?.copyWith(color: cs.onTertiaryContainer)),
                   ),
                 ]),

@@ -6,6 +6,9 @@ const TOKEN = process.env.COURSIVE_TOKEN ?? "";
 const sessionIndexKey = process.env.COURSIVE_SESSION_INDEX_KEY ?? "";
 delete process.env.COURSIVE_SESSION_INDEX_KEY; // Child tools inherit no index credential.
 
+const hostKey = process.env.COURSIVE_HOST_KEY ?? "";
+delete process.env.COURSIVE_HOST_KEY; // Child tools do not inherit the staging credential.
+
 const scheduledToken = process.env.COURSIVE_SCHEDULED_TOKEN;
 delete process.env.COURSIVE_SCHEDULED_TOKEN;
 const scheduledAccess = new AsyncLocalStorage();
@@ -53,10 +56,15 @@ async function requireSuccess(response, fallback = `HTTP ${response.status}`) {
 	throw Object.assign(new Error(message), { status: response.status });
 }
 
-export async function api(method, path, body) {
+export const api = (method, path, body) => request(method, path, body);
+export const hostApi = (method, path, body) => request(method, path, body, true);
+
+async function request(method, path, body, hostOnly = false) {
 	const res = await fetch(BASE + path, {
 		method,
-		headers: { Authorization: `Bearer ${requestToken()}`, "Content-Type": "application/json" },
+		headers: { Authorization: `Bearer ${requestToken()}`, "Content-Type": "application/json",
+			...(hostOnly ? { "X-Coursive-Host-Key": hostKey } : {}) },
+		...(hostOnly ? { redirect: "error" } : {}),
 		body: body === undefined ? undefined : JSON.stringify(body),
 		signal: AbortSignal.timeout(60_000),
 	});

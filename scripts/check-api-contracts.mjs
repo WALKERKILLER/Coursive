@@ -43,6 +43,16 @@ for (const [, method, path] of host.matchAll(/^route\(\s*"(\w+)"\s*,\s*"([^"]+)"
 }
 
 const errors = [];
+const mirrorPath = '/api/sources/market/mirrors';
+for (const [method, path] of [
+  ['GET', mirrorPath], ['PUT', mirrorPath], ['POST', mirrorPath + '/test'],
+  ['GET', '/api/plugins/index'], ['POST', '/api/plugins/index/{plugin}/stage'],
+  ['DELETE', '/api/plugins/index/staged/{token}'],
+]) {
+  if (!routes.some(route => route.method === method && route.path === path)) {
+    errors.push(`missing plugin marketplace operation: ${method} ${path}`);
+  }
+}
 for (const {method, path} of routes) {
   if (/^\/api\/(notebooks(?:\/|$)|lectures\/[^/]+\/study-canvas(?:\/|$))/.test(path)) {
     errors.push(`retired canvas route registered: ${method} ${path}`);

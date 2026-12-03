@@ -45,6 +45,7 @@ var Version = "0.1.0"
 type Server struct {
 	Token           string
 	ScheduledToken  string // Scoped to unattended study reads and pending proposals.
+	HostKey         string // Private key for verified plugin staging.
 	SessionIndexKey string // Private to the supervised assistant process.
 	// Sources runs the installed source plugins.
 	Sources *sources.Registry

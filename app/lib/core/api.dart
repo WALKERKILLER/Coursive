@@ -22,6 +22,8 @@ typedef ApiCall = Future<dynamic> Function(
   Object? body,
 ]);
 
+const sourceMirrorPath = '/api/sources/market/mirrors';
+
 /// HTTP client for daemon (and the agent host behind /agent).
 class Api {
   Api(this.baseUrl, this.token);

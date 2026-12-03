@@ -123,3 +123,25 @@ func TestSourcePluginRoutes(t *testing.T) {
 		t.Fatal(code, body)
 	}
 }
+
+func TestPluginStagingRequiresHostKey(t *testing.T) {
+	s := &Server{Token: "api-fixture", HostKey: "stage-fixture", Market: &sources.Market{}}
+	handler := s.Handler()
+	for _, tc := range []struct {
+		method, path, key string
+		want              int
+	}{
+		{"POST", "/api/plugins/index/tutor/stage", "", 403},
+		{"DELETE", "/api/plugins/index/staged/unknown", "", 403},
+		{"DELETE", "/api/plugins/index/staged/unknown", "stage-fixture", 200},
+	} {
+		req := httptest.NewRequest(tc.method, tc.path, nil)
+		req.Header.Set("Authorization", "Bearer "+s.Token)
+		req.Header.Set(HostKeyHeader, tc.key)
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, req)
+		if w.Code != tc.want {
+			t.Errorf("%s %s: got %d, want %d", tc.method, tc.path, w.Code, tc.want)
+		}
+	}
+}

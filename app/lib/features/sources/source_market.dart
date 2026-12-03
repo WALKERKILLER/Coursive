@@ -6,6 +6,7 @@ import '../../core/app_state.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/tokens.dart';
 import '../plugins/plugins_page.dart' show PluginGlyph;
+import 'source_mirrors.dart';
 import 'sources_page.dart';
 
 /// 插件 → 发现 → 来源插件: the source plugins in the plugin index, each with
@@ -93,6 +94,18 @@ class _SourceMarketSectionState extends State<SourceMarketSection> {
       'stale' => l10n.sourcesMarketStale,
       _ => null,
     };
+    // The index is on GitHub; another route may reach it.
+    Widget retry({bool route = false}) => Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (route)
+              TextButton(
+                onPressed: () => openMirrors(context, changed: _load),
+                child: Text(l10n.sourcesMirrorsSwitch),
+              ),
+            TextButton(onPressed: _load, child: Text(l10n.commonRetry)),
+          ],
+        );
     final Widget body;
     if (_error != null) {
       body = _Note(
@@ -100,7 +113,7 @@ class _SourceMarketSectionState extends State<SourceMarketSection> {
         text: l10n.sourcesMarketFailed(
           _error is ApiError ? (_error as ApiError).message : '$_error',
         ),
-        action: TextButton(onPressed: _load, child: Text(l10n.commonRetry)),
+        action: retry(route: true),
         error: true,
       );
     } else if (all == null) {
@@ -162,7 +175,7 @@ class _SourceMarketSectionState extends State<SourceMarketSection> {
           _Note(
             icon: Icons.gpp_maybe_outlined,
             text: notice,
-            action: TextButton(onPressed: _load, child: Text(l10n.commonRetry)),
+            action: retry(route: _notice == 'stale'),
           ),
           const SizedBox(height: Space.md),
         ],
