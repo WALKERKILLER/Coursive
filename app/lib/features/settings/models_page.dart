@@ -341,8 +341,8 @@ class _ProviderTile extends StatelessWidget {
   }
 }
 
-/// Searchable picker over every usable model of every configured provider.
-Future<void> showModelPicker(BuildContext context) {
+/// Choose the chat model or the model used to read images.
+Future<void> showModelPicker(BuildContext context, {bool vision = false}) {
   final controller = context.read<AssistantController>();
   return showModalBottomSheet(
     context: context,
@@ -352,25 +352,54 @@ Future<void> showModelPicker(BuildContext context) {
     constraints: const BoxConstraints(maxWidth: 640),
     builder: (_) => ChangeNotifierProvider.value(
       value: controller,
-      child: const _ModelPicker(),
+      child: _ModelPicker(vision: vision),
     ),
   );
 }
 
 class _ModelPicker extends StatefulWidget {
-  const _ModelPicker();
+  const _ModelPicker({required this.vision});
+  final bool vision;
   @override
   State<_ModelPicker> createState() => _ModelPickerState();
 }
 
 class _ModelPickerState extends State<_ModelPicker> {
-  final _q = TextEditingController();
+  String _query = '';
   bool _saving = false;
   String? _error;
-  @override
-  void dispose() {
-    _q.dispose();
-    super.dispose();
+  Future<void> _select(String provider, String model) async {
+    if (_saving) return;
+    final assistant = context.read<AssistantController>();
+    final visionId = model.isEmpty ? '' : '$provider/$model';
+    if (widget.vision &&
+        (assistant.models?['prefs']?['vision'] ?? '') == visionId) {
+      Navigator.pop(context);
+      return;
+    }
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      await assistant.setPrefs(
+        widget.vision
+            ? {'vision': visionId}
+            : {'provider': provider, 'model': model},
+      );
+      if (mounted && ModalRoute.of(context)?.isCurrent == true) {
+        Navigator.pop(context);
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _error = widget.vision
+              ? l10n.commonSaveFailed(e)
+              : l10n.modelsSwitchFailed;
+        });
+      }
+    }
   }
 
   @override
@@ -378,21 +407,21 @@ class _ModelPickerState extends State<_ModelPicker> {
     final a = context.watch<AssistantController>();
     final tt = Theme.of(context).textTheme;
     final cs = Theme.of(context).colorScheme;
-    final q = _q.text.trim().toLowerCase();
+    final currentVision = a.models?['prefs']?['vision'] ?? '';
     final groups = <(Map<String, dynamic>, List<Map<String, dynamic>>)>[];
     for (final p in providersOf(
       a.models,
-    ).where((p) => p['configured'] == true)) {
+    ).where((p) => widget.vision || p['configured'] == true)) {
       final ms = jsonList(p['models'])
           .whereType<Map>()
           .map((e) => e.cast<String, dynamic>())
           .where(
             (m) =>
                 m['available'] == true &&
-                (q.isEmpty ||
-                    '${m['id']} ${m['name']} ${p['name']}'
-                        .toLowerCase()
-                        .contains(q)),
+                (!widget.vision || m['vision'] == true) &&
+                '${m['id']} ${m['name']} ${p['id']} ${p['name']}'
+                    .toLowerCase()
+                    .contains(_query),
           )
           .toList();
       if (ms.isNotEmpty) groups.add((p, ms));
@@ -413,11 +442,11 @@ class _ModelPickerState extends State<_ModelPicker> {
                 Space.md,
               ),
               child: SearchBar(
-                controller: _q,
                 autoFocus: false,
                 hintText: l10n.modelsSearch,
                 leading: const Icon(Icons.search_rounded),
-                onChanged: (_) => setState(() {}),
+                onChanged: (value) =>
+                    setState(() => _query = value.trim().toLowerCase()),
                 elevation: const WidgetStatePropertyAll(0),
                 backgroundColor: WidgetStatePropertyAll(
                   cs.surfaceContainerHighest,
@@ -425,92 +454,84 @@ class _ModelPickerState extends State<_ModelPicker> {
               ),
             ),
             Expanded(
-              child: groups.isEmpty
-                  ? Center(
-                      child: Text(
-                        l10n.modelsNoneAvailable,
-                        style: tt.bodyMedium?.copyWith(
-                          color: cs.onSurfaceVariant,
-                        ),
-                      ),
-                    )
-                  : ListView(
-                      key: const ValueKey('model-picker-list'),
-                      physics: const AlwaysScrollableScrollPhysics(),
-                      keyboardDismissBehavior:
-                          ScrollViewKeyboardDismissBehavior.onDrag,
-                      padding: const EdgeInsets.fromLTRB(
-                        Space.md,
-                        0,
-                        Space.md,
-                        Space.xl,
-                      ),
-                      children: [
-                        for (final (p, ms) in groups) ...[
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(
-                              Space.sm,
-                              Space.md,
-                              Space.sm,
-                              Space.xs,
-                            ),
-                            child: Row(
-                              children: [
-                                ProviderLogo(
-                                  providerId: '${p['id']}',
-                                  name: '${p['name']}',
-                                  size: 24,
-                                ),
-                                const SizedBox(width: Space.sm),
-                                Text(
-                                  presetFor('${p['id']}')?.name ??
-                                      '${p['name']}',
-                                  style: tt.labelLarge?.copyWith(
-                                    color: cs.primary,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          for (final m in ms)
-                            ListTile(
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(Corners.lg),
-                              ),
-                              selected:
-                                  a.selected?['provider'] == p['id'] &&
-                                  a.selected?['model'] == m['id'],
-                              selectedTileColor: cs.secondaryContainer,
-                              title: Text('${m['name']}'),
-                              subtitle: Padding(
-                                padding: const EdgeInsets.only(top: 4),
-                                child: ModelBadges(m: m, dense: true),
-                              ),
-                              enabled: !_saving,
-                              onTap: () async {
-                                setState(() {
-                                  _saving = true;
-                                  _error = null;
-                                });
-                                try {
-                                  await a.setPrefs({
-                                    'provider': p['id'],
-                                    'model': m['id'],
-                                  });
-                                  if (context.mounted) Navigator.pop(context);
-                                } catch (_) {
-                                  if (mounted) {
-                                    setState(() {
-                                      _saving = false;
-                                      _error = l10n.modelsSwitchFailed;
-                                    });
-                                  }
-                                }
-                              },
-                            ),
-                        ],
-                      ],
+              child: ListView(
+                key: const ValueKey('model-picker-list'),
+                physics: const AlwaysScrollableScrollPhysics(),
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                padding: const EdgeInsets.fromLTRB(
+                  Space.md,
+                  0,
+                  Space.md,
+                  Space.xl,
+                ),
+                children: [
+                  if (widget.vision) ...[
+                    ListTile(
+                      title: Text(l10n.settingsVisionModel),
+                      subtitle: Text(l10n.visionBody),
                     ),
+                    ListTile(
+                      title: Text(l10n.visionNone),
+                      selected: currentVision == '',
+                      enabled: !_saving,
+                      onTap: () => _select('', ''),
+                    ),
+                  ],
+                  if (groups.isEmpty)
+                    Center(
+                      child: Text(
+                        widget.vision
+                            ? l10n.visionNoModels
+                            : l10n.modelsNoneAvailable,
+                      ),
+                    ),
+                  for (final (p, ms) in groups) ...[
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        Space.sm,
+                        Space.md,
+                        Space.sm,
+                        Space.xs,
+                      ),
+                      child: Row(
+                        children: [
+                          ProviderLogo(
+                            providerId: '${p['id']}',
+                            name: '${p['name']}',
+                            size: 24,
+                          ),
+                          const SizedBox(width: Space.sm),
+                          Text(
+                            presetFor('${p['id']}')?.name ??
+                                '${p['name'] ?? p['id']}',
+                            style: tt.labelLarge?.copyWith(color: cs.primary),
+                          ),
+                        ],
+                      ),
+                    ),
+                    for (final m in ms)
+                      ListTile(
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(Corners.lg),
+                        ),
+                        selected: widget.vision
+                            ? currentVision == '${p['id']}/${m['id']}'
+                            : a.selected?['provider'] == p['id'] &&
+                                  a.selected?['model'] == m['id'],
+                        selectedTileColor: cs.secondaryContainer,
+                        title: Text('${m['name'] ?? m['id']}'),
+                        subtitle: Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: ModelBadges(m: m, dense: true),
+                        ),
+                        enabled: !_saving,
+                        onTap: () =>
+                            _select(p['id'] as String, m['id'] as String),
+                      ),
+                  ],
+                ],
+              ),
             ),
             if (_saving) const LinearProgressIndicator(),
             if (_error != null)

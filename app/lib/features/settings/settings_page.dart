@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:gpt_markdown/gpt_markdown.dart';
 import 'package:provider/provider.dart';
 
-import '../../core/api.dart';
 import '../../core/app_state.dart';
 import '../../theme/prefs.dart';
 import '../../theme/tokens.dart';
@@ -1268,88 +1267,7 @@ class _VisionModelTile extends StatelessWidget {
         ),
       ),
       trailing: const Icon(Icons.chevron_right_rounded),
-      onTap: () => _pick(context, vision),
+      onTap: () => showModelPicker(context, vision: true),
     );
-  }
-
-  Future<void> _pick(BuildContext context, String current) async {
-    final options = <(String, String, String)>[];
-    for (final p in jsonList(a.models?['providers']).whereType<Map>()) {
-      for (final m in jsonList(p['models']).whereType<Map>()) {
-        if (m['available'] == true && m['vision'] == true) {
-          options.add((
-            '${p['id']}/${m['id']}',
-            '${m['name'] ?? m['id']}',
-            '${p['name'] ?? p['id']}',
-          ));
-        }
-      }
-    }
-    final picked = await showModalBottomSheet<String>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      builder: (c) => SizedBox(
-        height: MediaQuery.sizeOf(c).height * 0.7,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                Space.xl,
-                0,
-                Space.xl,
-                Space.sm,
-              ),
-              child: Text(
-                l10n.settingsVisionModel,
-                style: Theme.of(c).textTheme.titleLarge,
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                Space.xl,
-                0,
-                Space.xl,
-                Space.md,
-              ),
-              child: Text(
-                l10n.visionBody,
-                style: Theme.of(c).textTheme.bodySmall
-                    ?.copyWith(color: Theme.of(c).colorScheme.onSurfaceVariant),
-              ),
-            ),
-            Expanded(
-              child: RadioGroup<String>(
-                groupValue: current,
-                onChanged: (v) => Navigator.pop(c, v),
-                child: ListView(
-                  children: [
-                    RadioListTile(value: '', title: Text(l10n.visionNone)),
-                    for (final (id, name, provider) in options)
-                      RadioListTile(
-                        value: id,
-                        title: Text(name),
-                        subtitle: Text(provider),
-                      ),
-                    if (options.isEmpty)
-                      Padding(
-                        padding: EdgeInsets.all(Space.xl),
-                        child: Text(l10n.visionNoModels),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (picked == null || picked == current) return;
-    try {
-      await a.setPrefs({'vision': picked});
-    } catch (e) {
-      if (context.mounted) showSnack(context, l10n.commonSaveFailed(e));
-    }
   }
 }

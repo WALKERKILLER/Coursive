@@ -16,7 +16,70 @@ import 'package:coursive/features/study_canvas/study_document.dart';
 
 import 'assistant_preferences_test.dart' show FakeApi, FakeApp;
 
+class _ModelApi extends FakeApi {
+  final patches = <Object>[];
+  @override
+  Future<dynamic> put(String path, Object body) {
+    patches.add(body);
+    return super.put(path, body);
+  }
+}
+
 void main() {
+  testWidgets('vision picker filters models and retries and clears only the image preference', (t) async {
+    final api = _ModelApi();
+    final app = FakeApp(api);
+    final controller = AssistantController(app, ScreenContext(), PlayerHub());
+    final catalog = {
+      'providers': [
+        {'id': 'demo', 'name': 'Demo', 'configured': true, 'models': [
+          {'id': 'chat', 'name': 'Chat only', 'available': true},
+          {'id': 'org/reader', 'name': 'Image reader', 'available': true, 'vision': true},
+          {'id': 'retired', 'name': 'Offline reader', 'available': false, 'vision': true},
+        ]},
+      ],
+      'selected': {'provider': 'demo', 'model': 'chat'},
+      'prefs': {'vision': ''},
+    };
+    controller.models = catalog;
+    await t.pumpWidget(ChangeNotifierProvider.value(
+      value: controller,
+      child: MaterialApp(home: Builder(builder: (c) => Scaffold(body: TextButton(
+        onPressed: () => showModelPicker(c, vision: true),
+        child: const Text('Images'),
+      )))),
+    ));
+    await t.tap(find.text('Images'));
+    await t.pumpAndSettle();
+    expect(find.text('Chat only'), findsNothing);
+    expect(find.text('Offline reader'), findsNothing);
+    await t.enterText(find.byType(SearchBar), 'org/reader');
+    await t.pumpAndSettle();
+    await t.tap(find.text('Image reader'));
+    await t.pump();
+    expect(api.patches.single, {'vision': 'demo/org/reader'});
+    api.writes.single.completeError(StateError('offline'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('offline'), findsOneWidget);
+    await t.tap(find.text('Image reader'));
+    await t.pump();
+    api.writes.last.complete({...catalog, 'prefs': {'vision': 'demo/org/reader'}});
+    await t.pumpAndSettle();
+    expect(find.byType(SearchBar), findsNothing);
+    await t.tap(find.text('Images'));
+    await t.pumpAndSettle();
+    expect(t.widget<ListTile>(find.widgetWithText(ListTile, 'Image reader')).selected, isTrue);
+    await t.tap(find.text(l10n.visionNone));
+    await t.pump();
+    expect(api.patches.last, {'vision': ''});
+    api.writes.last.complete(catalog);
+    await t.pumpAndSettle();
+    expect(controller.selected?['model'], 'chat');
+    await t.pumpWidget(const SizedBox());
+    controller.dispose();
+    app.dispose();
+  });
+
   testWidgets(
     'the resident capsule opens the shared model picker without overflow',
     (t) async {
