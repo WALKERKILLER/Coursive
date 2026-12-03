@@ -62,6 +62,34 @@ class UiPrefs extends ChangeNotifier {
   /// Outlines cut by topic rather than by the lecture's main stages.
   bool outlineDetailed = false;
 
+  // Layout, each null until customized (features/home/home_layout.dart,
+  // shell_layout.dart).
+  /// The home dashboard's tiles in order, as `module:WxH`.
+  List<String>? homeTiles;
+
+  /// The desktop rail's destinations in order; the first [railMain] carry
+  /// labels, the rest sit as icons at its foot.
+  List<String>? railOrder;
+  int railMain = 4;
+
+  /// The phone dock's destinations in order.
+  List<String>? dockTabs;
+
+  // The course collection (features/courses/course_collection.dart).
+  /// A [CourseSort] name; `custom` follows [courseOrder].
+  String courseSort = 'recent';
+  bool courseReverse = false;
+  bool coursePinnedFirst = true;
+
+  /// `cards` or `list`; cards come in sizes 0–2.
+  String courseView = 'cards';
+  int courseSize = 1;
+  bool courseGroup = true;
+  bool courseShowHidden = false;
+
+  /// Course ids in the user's own order.
+  List<String>? courseOrder;
+
   void _read() {
     final raw = _sp.getString('ui');
     if (raw == null) return;
@@ -97,6 +125,18 @@ class UiPrefs extends ChangeNotifier {
     subtitleScale = (m['subtitleScale'] ?? 1.0).toDouble();
     showSubtitles = m['showSubtitles'] ?? true;
     outlineDetailed = m['outlineDetailed'] ?? false;
+    homeTiles = (m['homeTiles'] as List?)?.cast<String>().toList();
+    railOrder = (m['railOrder'] as List?)?.cast<String>().toList();
+    railMain = m['railMain'] ?? 4;
+    dockTabs = (m['dockTabs'] as List?)?.cast<String>().toList();
+    courseSort = m['courseSort'] ?? 'recent';
+    courseReverse = m['courseReverse'] ?? false;
+    coursePinnedFirst = m['coursePinnedFirst'] ?? true;
+    courseView = m['courseView'] ?? 'cards';
+    courseSize = ((m['courseSize'] ?? 1) as int).clamp(0, 2);
+    courseGroup = m['courseGroup'] ?? true;
+    courseShowHidden = m['courseShowHidden'] ?? false;
+    courseOrder = (m['courseOrder'] as List?)?.cast<String>().toList();
   }
 
   Map<String, dynamic> _toJson() => {
@@ -124,6 +164,18 @@ class UiPrefs extends ChangeNotifier {
         'subtitleScale': subtitleScale,
         'showSubtitles': showSubtitles,
         'outlineDetailed': outlineDetailed,
+        'homeTiles': homeTiles,
+        'railOrder': railOrder,
+        'railMain': railMain,
+        'dockTabs': dockTabs,
+        'courseSort': courseSort,
+        'courseReverse': courseReverse,
+        'coursePinnedFirst': coursePinnedFirst,
+        'courseView': courseView,
+        'courseSize': courseSize,
+        'courseGroup': courseGroup,
+        'courseShowHidden': courseShowHidden,
+        'courseOrder': courseOrder,
       };
 
   /// The preferences as stored (the assistant reads its registry keys).

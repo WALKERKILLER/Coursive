@@ -170,6 +170,14 @@ export const createNotebook = (title, course_id = '') => api('POST', '/api/noteb
 export const readNotebookCanvas = (id) => get('/api/notebooks/' + encodeURIComponent(id) + '/canvas');
 export const saveNotebookCanvas = (id, document) => api('PUT', '/api/notebooks/' + encodeURIComponent(id) + '/canvas', document);
 export const notebookPDFPage = (id, source, page) => get(`/api/notebooks/${encodeURIComponent(id)}/pdf-page?${new URLSearchParams({source, page:String(page)})}`);
+// Canvases use canonical ids: nb:<notebook> or lec:<lecture>.
+const canvasPath = (id) => '/api/canvases/' + encodeURIComponent(id);
+const searchParams = (q) => new URLSearchParams(Object.entries(q).filter(([, v]) => v !== undefined && v !== '').map(([k, v]) => [k, String(v)])).toString();
+export const listCanvases = ({ packId, q, limit } = {}) => get('/api/canvases?' + searchParams({ pack_id: packId, q, limit }));
+export const createCanvas = (title = '', pack_ids = []) => api('POST', '/api/canvases', { title, pack_ids });
+export const patchCanvas = (id, changes) => api('PATCH', canvasPath(id), changes);
+export const deleteCanvas = (id, { onlyEmpty = false } = {}) => api('DELETE', canvasPath(id) + (onlyEmpty ? '?only_empty=1' : ''));
+export const unifiedSearch = (q, { canvasId, packId, limit } = {}) => get('/api/unified-search?' + searchParams({ q, canvas_id: canvasId, pack_id: packId, limit }));
 export async function importNotebookAsset(id, name, bytes, {paged = false} = {}) {
  const response = await fetch(`${BASE}/api/notebooks/${encodeURIComponent(id)}/assets?name=${encodeURIComponent(name)}${paged ? "&paged=1" : ""}`, {method:'POST',headers:{Authorization:`Bearer ${TOKEN}`,'Content-Type':'application/octet-stream'},body:bytes, signal:AbortSignal.timeout(180_000)});
  const result = await response.json();

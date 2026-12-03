@@ -336,7 +336,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
 /// What the user is looking at, shared with the assistant.
 class ScreenContext extends ChangeNotifier {
-  Map<String, String> value = {'screen': l10n.screenHome};
+  Map<String, String> value = {'screen': l10n.navCanvas};
   void set(Map<String, String> v) {
     if (mapEquals(v, value)) return;
     value = v;
@@ -353,4 +353,19 @@ abstract class PlayerHandle {
 
 class PlayerHub extends ValueNotifier<PlayerHandle?> {
   PlayerHub() : super(null);
+  bool _disposed = false;
+
+  void detach(PlayerHandle player) {
+    // Route disposal runs while Flutter locks the widget tree.
+    if (!identical(value, player)) return;
+    scheduleMicrotask(() {
+      if (!_disposed && identical(value, player)) value = null;
+    });
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
 }

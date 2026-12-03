@@ -4,14 +4,11 @@ final rootNavigatorKey = GlobalKey<NavigatorState>();
 
 /// Tab indices, shared with pages that switch tabs.
 abstract final class Tabs {
-  static const home = 0,
-      courses = 1,
-      schedule = 2,
-      downloads = 3,
-      library = 4,
-      tasks = 5,
-      plugins = 6,
-      settings = 7;
+  static const home=0, materials=1, schedule=2, tasks=3, downloads=4, plugins=5, settings=6;
+  static const courses=materials, library=materials;
+
+  /// Stable names of the tabs, as the layout preferences store them.
+  static const names = ['home', 'materials', 'schedule', 'tasks', 'downloads', 'plugins', 'settings'];
 }
 
 /// Lets any page switch tabs (e.g. "see all downloads").

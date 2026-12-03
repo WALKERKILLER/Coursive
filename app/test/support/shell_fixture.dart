@@ -1,0 +1,166 @@
+// Shell, home and materials pages over a protocol fixture.
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:coursive/core/app_state.dart';
+import 'package:coursive/core/daemon_service.dart';
+import 'package:coursive/core/models.dart';
+import 'package:coursive/core/plugins.dart';
+import 'package:coursive/core/profile.dart';
+import 'package:coursive/features/assistant/assistant_controller.dart';
+import 'package:coursive/features/assistant/assistant_presentation.dart';
+import 'package:coursive/features/assistant/task_inbox.dart';
+import 'package:coursive/features/schedule/schedule_store.dart';
+import 'package:coursive/features/settings/settings_focus.dart';
+import 'package:coursive/features/study_canvas/study_document.dart';
+import 'package:coursive/l10n/l10n.dart';
+import 'package:coursive/theme/prefs.dart';
+
+import 'study_canvas.dart';
+
+const fixtureNotebook = '0123456789abcdef0123456789abcdef';
+
+class ShellFixtureApi extends FixtureApi {
+  ShellFixtureApi() : super(StudyDocument().json());
+  final created = <String?>[];
+  final removed = <String>[];
+  final patched = <String, Map>{};
+  final uploads = <String>[];
+  List<Map> canvases = [];
+
+  @override
+  Future<dynamic> get(String path, [Map<String, String>? query]) async {
+    if (path == '/api/notebooks/$fixtureNotebook/canvas')
+      return studyCanvas(fixtureNotebook);
+    return super.get(path, query);
+  }
+
+  bool failSaves = false;
+  @override
+  Future<dynamic> put(String path, Object body) async {
+    if (path == '/api/notebooks/$fixtureNotebook/canvas') {
+      if (failSaves) throw StateError('offline');
+      return saveStudyCanvas(fixtureNotebook, body as Map<String, dynamic>);
+    }
+    return super.put(path, body);
+  }
+
+  @override
+  Future<dynamic> post(String path, [Object? body, Duration? timeout]) async {
+    if (path.startsWith('/api/recent/canvases/')) return {'ok': true};
+    return super.post(path, body, timeout);
+  }
+
+  @override
+  Future<dynamic> upload(
+    String path,
+    Map<String, String> query,
+    Stream<List<int>> data,
+    int length,
+  ) async {
+    await data.drain<void>();
+    uploads.add('$path ${query['name']}');
+    return {
+      'objects': [
+        StudyCard(
+          id: 'file',
+          type: 'text',
+          title: query['name']!,
+          layer: 'main',
+          rect: const Rect.fromLTWH(0, 0, 200, 200),
+        ).json(),
+      ],
+    };
+  }
+
+  @override
+  Future<dynamic> listCanvases({
+    String? packId,
+    String? query,
+    int? limit,
+  }) async => canvases;
+
+  @override
+  Future<dynamic> createCanvas({String? title, List<String>? packIds}) async {
+    created.add(title);
+    return {'id': 'nb:$fixtureNotebook', 'title': title ?? l10n.canvasUntitled};
+  }
+
+  @override
+  Future<dynamic> patchCanvas(String id, Map<String, dynamic> changes) async {
+    patched[id] = changes;
+    return {...canvases.firstWhere((c) => c['id'] == id), ...changes};
+  }
+
+  @override
+  Future<dynamic> deleteCanvas(String id, {bool onlyEmpty = false}) async {
+    expect(onlyEmpty, isTrue);
+    removed.add(id);
+    return {'ok': true};
+  }
+
+  @override
+  Future<dynamic> libraryCatalog({String? courseId}) async => [];
+}
+
+class _FixtureApp extends AppState {
+  _FixtureApp(this.api) : super(DaemonService());
+  @override
+  final ShellFixtureApi api;
+}
+
+class _Agent extends AssistantController {
+  _Agent(AppState app) : super(app, ScreenContext(), PlayerHub());
+  @override
+  bool get ready => true;
+  @override
+  Future<void> send(String text) async {}
+}
+
+Future<(ShellFixtureApi, AssistantController)> pump(
+  WidgetTester t,
+  Widget body, {
+  List<Map> canvases = const [],
+}) async {
+  SharedPreferences.setMockInitialValues({});
+  final prefs = await UiPrefs.load(),
+      api = ShellFixtureApi()..canvases = canvases;
+  final app = _FixtureApp(api);
+  app.courses = [
+    Course({'id': 'new', 'title': 'Current Pack', 'term': '2026'}),
+    Course({'id': 'old', 'title': 'History Pack', 'term': '2025'}),
+  ];
+  final agent = _Agent(app);
+  final profile = await UserProfile.load()
+    ..showQuote = false;
+  addTearDown(agent.dispose);
+  t.view.physicalSize = const Size(1200, 900);
+  t.view.devicePixelRatio = 1;
+  addTearDown(t.view.reset);
+  await t.pumpWidget(
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider<UserProfile>.value(value: profile),
+        ChangeNotifierProvider(create: (_) => ScreenContext()),
+        ChangeNotifierProvider(create: (_) => PlayerHub()),
+        ChangeNotifierProvider(create: (_) => PluginStore(app)),
+        ChangeNotifierProvider(create: (_) => ScheduleStore(app)),
+        ChangeNotifierProvider(create: (_) => ScheduleFocus()),
+        ChangeNotifierProvider(create: (_) => SettingsFocus()),
+        ChangeNotifierProvider(create: (_) => TaskInbox(app)),
+        ChangeNotifierProvider<AppState>.value(value: app),
+        ChangeNotifierProvider<AssistantController>.value(value: agent),
+        ChangeNotifierProvider<UiPrefs>.value(value: prefs),
+        Provider<AssistantViewBuilder>.value(
+          value: (_) => const SizedBox(key: ValueKey('assistant-view')),
+        ),
+      ],
+      child: MaterialApp(home: Scaffold(body: body)),
+    ),
+  );
+  await t.pump();
+  return (api, agent);
+}

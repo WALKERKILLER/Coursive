@@ -71,3 +71,25 @@ test('daemon HTTP failures retain their status across JSON, binary and upload ad
     }
   }
 });
+
+test('canvas list and unified search clients use canonical ids and the shared query names',async()=>{
+ const seen=[];
+ const server=createServer((req,res)=>{let body='';req.on('data',c=>body+=c);req.on('end',()=>{seen.push([req.method,req.url,body||null]);res.writeHead(200,{'Content-Type':'application/json'});res.end('{}');});});
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));
+ const prior=process.env.COURSIVE_URL;process.env.COURSIVE_URL=`http://127.0.0.1:${server.address().port}`;
+ try{
+  const c=await import('./daemon.mjs?canvas-list-test');
+  await c.listCanvases({packId:'os',limit:5});
+  await c.createCanvas('复习',['os']);
+  await c.patchCanvas('lec:a/b',{pinned:true});
+  await c.deleteCanvas('nb:x',{onlyEmpty:true});
+  await c.unifiedSearch('页表',{canvasId:'lec:a'});
+  assert.deepEqual(seen,[
+   ['GET','/api/canvases?pack_id=os&limit=5',null],
+   ['POST','/api/canvases','{"title":"复习","pack_ids":["os"]}'],
+   ['PATCH','/api/canvases/lec%3Aa%2Fb','{"pinned":true}'],
+   ['DELETE','/api/canvases/nb%3Ax?only_empty=1',null],
+   ['GET','/api/unified-search?q=%E9%A1%B5%E8%A1%A8&canvas_id=lec%3Aa',null],
+  ]);
+ }finally{if(prior===undefined)delete process.env.COURSIVE_URL;else process.env.COURSIVE_URL=prior;server.closeAllConnections();await new Promise(r=>server.close(r));}
+});

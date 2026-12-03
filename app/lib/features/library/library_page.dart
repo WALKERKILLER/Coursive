@@ -20,7 +20,11 @@ import 'notebooks.dart';
 import 'catalog_browser.dart';
 
 class LibraryPage extends StatefulWidget {
-  const LibraryPage({super.key});
+  const LibraryPage({super.key, this.query});
+
+  /// Set when an outer search box drives this page; its own header and
+  /// create button are hidden then.
+  final String? query;
   @override
   State<LibraryPage> createState() => _LibraryPageState();
 }
@@ -37,8 +41,22 @@ class _LibraryPageState extends State<LibraryPage> {
   bool _searching = false;
   int _searchVersion = 0;
   @override
+  void didUpdateWidget(LibraryPage old) {
+    super.didUpdateWidget(old);
+    final query = widget.query;
+    if (query != null && old.query != query) {
+      _q.text = query;
+      _query(query);
+    }
+  }
+
+  @override
   void initState() {
     super.initState();
+    if (widget.query case final query? when query.isNotEmpty) {
+      _q.text = query;
+      _query(query);
+    }
     _load();
     _sub = context.read<AppState>().events.listen((e) {
       if (['notes_changed', 'lecture_changed'].contains(e['type'])) _load();
@@ -115,7 +133,11 @@ class _LibraryPageState extends State<LibraryPage> {
 
   void _open(Map<String, dynamic> item) {
     if (item['canvas_id'] != null) {
-      openNotebook(context, item['canvas_id'] as String, item['name'] as String);
+      openNotebook(
+        context,
+        item['canvas_id'] as String,
+        item['name'] as String,
+      );
       return;
     }
     if ('${item['note_id'] ?? ''}'.isNotEmpty) {
@@ -143,50 +165,55 @@ class _LibraryPageState extends State<LibraryPage> {
       value: {'screen': l10n.screenLibrary},
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        floatingActionButton: FloatingActionButton.extended(
-          heroTag: null,
-          onPressed: () => createDocument(context, _courseId),
-          icon: const Icon(Icons.add),
-          label: Text(l10n.documentCreate),
-        ),
+        floatingActionButton: widget.query != null
+            ? null
+            : FloatingActionButton.extended(
+                heroTag: null,
+                onPressed: () => createDocument(context, _courseId),
+                icon: const Icon(Icons.add),
+                label: Text(l10n.documentCreate),
+              ),
         body: CustomScrollView(
           slivers: [
-            SliverToBoxAdapter(
-              child: padded(
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const SizedBox(height: Space.lg),
-                    Text(l10n.screenLibrary, style: tt.headlineLarge),
-                    const SizedBox(height: Space.lg),
-                    SearchBar(
-                      controller: _q,
-                      hintText: l10n.catalogSearchHint,
-                      leading: _searching
-                          ? const SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.manage_search_rounded),
-                      onChanged: _query,
-                      onSubmitted: (_) => _search(),
-                      trailing: [
-                        if (_q.text.isNotEmpty)
-                          IconButton(
-                            icon: const Icon(Icons.close_rounded),
-                            onPressed: () {
-                              _q.clear();
-                              _query('');
-                              _search();
-                            },
-                          ),
-                      ],
-                    ),
-                  ],
+            if (widget.query == null)
+              SliverToBoxAdapter(
+                child: padded(
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SizedBox(height: Space.lg),
+                      Text(l10n.screenLibrary, style: tt.headlineLarge),
+                      const SizedBox(height: Space.lg),
+                      SearchBar(
+                        controller: _q,
+                        hintText: l10n.catalogSearchHint,
+                        leading: _searching
+                            ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.manage_search_rounded),
+                        onChanged: _query,
+                        onSubmitted: (_) => _search(),
+                        trailing: [
+                          if (_q.text.isNotEmpty)
+                            IconButton(
+                              icon: const Icon(Icons.close_rounded),
+                              onPressed: () {
+                                _q.clear();
+                                _query('');
+                                _search();
+                              },
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
             if (_error != null)
               SliverToBoxAdapter(
                 child: padded(
@@ -334,7 +361,11 @@ class _LibraryPageState extends State<LibraryPage> {
                   ),
                 ),
               ),
-            SliverToBoxAdapter(child: SizedBox(height: 96 + MediaQuery.paddingOf(context).bottom)),
+            SliverToBoxAdapter(
+              child: SizedBox(
+                height: 96 + MediaQuery.paddingOf(context).bottom,
+              ),
+            ),
           ],
         ),
       ),

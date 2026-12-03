@@ -31,6 +31,8 @@ type Notebook struct {
 	ID            string `json:"id"`
 	Title         string `json:"title"`
 	CourseID      string `json:"course_id"`
+	Pinned        bool   `json:"pinned,omitempty"`
+	UpdatedAt     int64  `json:"updated_at,omitempty"`
 }
 
 var notebookID = regexp.MustCompile("^[0-9a-f]{32}$")
