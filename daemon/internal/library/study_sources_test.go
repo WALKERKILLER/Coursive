@@ -10,6 +10,7 @@ import (
 	"image/color"
 	"image/png"
 	"os"
+	"slices"
 	"testing"
 )
 
@@ -118,8 +119,9 @@ func TestCourseEvidenceIsolationUnicodeAndChange(t *testing.T) {
 	if e != nil || out.Text != "😀计算机" || out.OffsetUnit != "rune" || out.NextOffset != 5 || out.Page != 0 {
 		t.Fatal(out, e)
 	}
-	if offset, e := RuneOffsetUTF16(body, 2); e != nil || offset != 3 {
-		t.Fatal(offset, e)
+	index := slices.IndexFunc(hits, func(hit StudyCourseSource) bool { return hit.Path == rel })
+	if index < 0 || hits[index].Offset != 5 || hits[index].Snippet != "缓存证据\n末尾" {
+		t.Fatalf("unexpected source position after emoji: %+v", hits)
 	}
 	if _, e = l.ResolveCanvasSource(ctx, "lec:one", StudySourceRead{Source: out}); e != nil {
 		t.Fatal(e)
@@ -163,6 +165,19 @@ func TestCourseEvidenceIsolationUnicodeAndChange(t *testing.T) {
 		t.Fatal("deleted evidence")
 	}
 }
+func TestCourseSourceSearchExcludesCanvasDocuments(t *testing.T) {
+	l, _ := reviewFixture(t)
+	ctx := t.Context()
+	const title = "UniquelyNamedNotebook"
+	if _, err := l.CreateCanvas(ctx, title, []string{"os"}, ""); err != nil {
+		t.Fatal(err)
+	}
+	hits, err := l.SearchCanvasSources(ctx, "lec:one", title)
+	if err != nil || len(hits) != 0 {
+		t.Fatalf("canvas returned as a course source: %+v, %v", hits, err)
+	}
+}
+
 func TestParsedEvidenceDoesNotGuessPage(t *testing.T) {
 	l, _ := reviewFixture(t)
 	ctx := context.Background()
@@ -186,6 +201,15 @@ func TestParsedEvidenceDoesNotGuessPage(t *testing.T) {
 	partial, e := l.ReadCanvasSource(ctx, "lec:one", StudySourceRead{Source: StudyCourseSource{Path: a.Path}, Limit: 16})
 	if e != nil || partial.Page != 0 {
 		t.Fatal("heuristic page", partial, e)
+	}
+	// A partially decoded index must never assign a page to a citation.
+	invalid, _ := json.Marshal([]any{map[string]any{"text": text, "page_idx": 2}, "damaged entry"})
+	if e = os.WriteFile(l.Abs(dir+"/content_list.json"), invalid, 0600); e != nil {
+		t.Fatal(e)
+	}
+	withoutPage, e := l.ReadCanvasSource(ctx, "lec:one", StudySourceRead{Source: StudyCourseSource{Path: a.Path}})
+	if e != nil || withoutPage.Page != 0 || withoutPage.Text != text {
+		t.Fatalf("damaged index should leave the passage readable without a page: %+v, %v", withoutPage, e)
 	}
 	_ = os.WriteFile(l.Abs(dir+"/content_list.json"), []byte("[]"), 0600)
 	if _, e = l.ResolveCanvasSource(ctx, "lec:one", StudySourceRead{Source: full}); !errors.Is(e, ErrStudyConflict) {

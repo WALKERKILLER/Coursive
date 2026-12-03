@@ -7,7 +7,6 @@ import (
 	"os"
 	"path"
 	"strings"
-	"unicode/utf16"
 	"unicode/utf8"
 )
 
@@ -40,13 +39,6 @@ type StudySourceRead struct {
 	Limit  int               `json:"limit"`
 }
 
-func RuneOffsetUTF16(text string, offset int) (int, error) {
-	r := []rune(text)
-	if offset < 0 || offset > len(r) {
-		return 0, ErrStudyInvalid
-	}
-	return len(utf16.Encode(r[:offset])), nil
-}
 func catalogStudySource(it CatalogItem) StudyCourseSource {
 	return StudyCourseSource{ID: studyHash(it.Path), Path: it.Path, LectureID: it.LectureID, Lecture: it.Lecture, Label: it.Name, Kind: it.FileType, Availability: "unparsed", OffsetUnit: "rune"}
 }
@@ -132,20 +124,10 @@ func (l *Library) ReadCanvasSource(ctx context.Context, canvas string, q StudySo
 			m := CoursewareInfo(a)
 			if m.Parse != nil && m.Parse.State == "done" && ownedParsePath(item.Path, m.Parse.MD) {
 				text, e = readBoundedStudyFile(root, m.Parse.MD)
-				if directory, err := root.Open(path.Dir(m.Parse.MD)); err == nil {
-					entries, _ := directory.ReadDir(-1)
-					directory.Close()
-					for _, entry := range entries {
-						if strings.HasSuffix(entry.Name(), "content_list.json") {
-							pageBytes, _ = readBoundedStudyFile(root, path.Dir(m.Parse.MD)+"/"+entry.Name())
-							_ = json.Unmarshal(pageBytes, &blocks)
-							break
-						}
-					}
-				}
 				if e != nil {
 					return out, e
 				}
+				blocks, pageBytes = readParsedPageIndex(root, path.Dir(m.Parse.MD))
 				found = true
 			}
 		}
@@ -265,7 +247,7 @@ func (l *Library) SearchCanvasSources(ctx context.Context, canvas, query string)
 	return out, nil
 }
 func (l *Library) searchPackSources(ctx context.Context, pack, query string) ([]StudyCourseSource, error) {
-	items, e := l.CourseCatalog(ctx, pack)
+	items, e := l.courseCatalog(ctx, pack, false)
 	if e != nil {
 		return nil, e
 	}

@@ -4,9 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"io/fs"
 	"os"
 	"path"
-
 	"regexp"
 	"sort"
 	"strings"
@@ -75,15 +75,9 @@ func (l *Library) SearchCourseware(ctx context.Context, lectureIDs []string, que
 }
 
 func searchTerms(q string) []string {
-	var out []string
-	for _, t := range strings.FieldsFunc(strings.ToLower(q), func(r rune) bool {
+	return strings.FieldsFunc(strings.ToLower(q), func(r rune) bool {
 		return unicode.IsSpace(r) || strings.ContainsRune(",，。;；、|/", r)
-	}) {
-		if len([]rune(t)) >= 1 {
-			out = append(out, t)
-		}
-	}
-	return out
+	})
 }
 
 type block struct {
@@ -148,38 +142,36 @@ func (l *Library) parsedPages(rel string) pageIndex {
 		return nil
 	}
 	defer r.Close()
-	dir, err := openMaterialDirectory(r, rel)
+	pages, _ := readParsedPageIndex(r, rel)
+	return pages
+}
+
+// Return the exact index bytes used for citation fingerprints, including damaged indexes.
+func readParsedPageIndex(root *os.Root, rel string) (pageIndex, []byte) {
+	dir, err := openMaterialDirectory(root, rel)
 	if err != nil {
-		return nil
+		return nil, nil
 	}
 	defer dir.Close()
-	f, err := dir.Open(".")
+	entries, err := fs.ReadDir(dir.FS(), ".")
 	if err != nil {
-		return nil
+		return nil, nil
 	}
-	defer f.Close()
-	names, err := f.Readdirnames(-1)
-	if err != nil {
-		return nil
-	}
-	sort.Strings(names)
-	for _, n := range names {
-		if !strings.HasSuffix(n, "content_list.json") {
+	for _, entry := range entries {
+		if !strings.HasSuffix(entry.Name(), "content_list.json") {
 			continue
 		}
-		entry, err := openRegularPath(dir, n)
+		raw, err := readCanvasBytes(dir, entry.Name(), 32<<20)
 		if err != nil {
-			return nil
+			return nil, nil
 		}
 		var pages pageIndex
-		err = json.NewDecoder(io.LimitReader(entry, 32<<20)).Decode(&pages)
-		entry.Close()
-		if err == nil {
-			return pages
+		if json.Unmarshal(raw, &pages) != nil {
+			return nil, raw
 		}
-		return nil
+		return pages, raw
 	}
-	return nil
+	return nil, nil
 }
 
 func squash(s string) string {
