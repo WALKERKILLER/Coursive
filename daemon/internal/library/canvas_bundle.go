@@ -100,9 +100,7 @@ func (l *Library) portableCard(ctx context.Context, root *os.Root, ref canvasRef
 	}
 	offline := func() {
 		c.Type, c.Generation, c.Path, c.Source = "text", "offline-video", "", ""
-		if c.Text == "" {
-			c.Text = c.Title
-		}
+		flattenCard(c)
 	}
 	if c.Generation == "linked-note" || c.Generation == "lesson-note" {
 		if c.DocumentID != "" {
@@ -147,7 +145,7 @@ func (l *Library) portableCard(ctx context.Context, root *os.Root, ref canvasRef
 			c.Path = member(c.Path)
 		}
 	case "note", "explanation", "knowledge", "practice":
-		c.Type = "text"
+		flattenCard(c)
 	default:
 		c.Path = member(c.Path)
 		c.Source = member(c.Source)
@@ -156,12 +154,10 @@ func (l *Library) portableCard(ctx context.Context, root *os.Root, ref canvasRef
 	case c.Type == "video" && c.Path == "":
 		offline()
 	case (c.Type == "image" || c.Type == "pdf") && c.Path == "", c.Type == "pdfdoc" && c.Source == "":
-		c.Type, c.Path, c.Source = "text", "", ""
-		if c.Text == "" {
-			c.Text = c.Title
-		}
+		c.Path, c.Source = "", ""
+		flattenCard(c)
 	}
-	c.OriginalPath, c.SourceLectureID = "", ""
+	c.OriginalPath, c.SourceLectureID, c.Origin = "", "", nil
 	for i := range c.Sources {
 		a := &c.Sources[i]
 		a.SourceLectureID, a.OriginalPath = "", ""

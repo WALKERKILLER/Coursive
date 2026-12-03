@@ -177,6 +177,8 @@ export const listCanvases = ({ packId, q, limit } = {}) => get('/api/canvases?' 
 export const createCanvas = (title = '', pack_ids = []) => api('POST', '/api/canvases', { title, pack_ids });
 export const patchCanvas = (id, changes) => api('PATCH', canvasPath(id), changes);
 export const deleteCanvas = (id, { onlyEmpty = false } = {}) => api('DELETE', canvasPath(id) + (onlyEmpty ? '?only_empty=1' : ''));
+// Copies a card of another canvas into id's files; the caller places and saves it.
+export const forkCard = (id, sourceCanvasId, sourceCardId) => api('POST', canvasPath(id) + '/fork-card', { source_canvas_id: sourceCanvasId, source_card_id: sourceCardId });
 export const unifiedSearch = (q, { canvasId, packId, limit } = {}) => get('/api/unified-search?' + searchParams({ q, canvas_id: canvasId, pack_id: packId, limit }));
 // .coursive packages: export returns the zip bytes, import opens one as a new notebook.
 export async function exportCanvasBundle(id, { media = false } = {}) {

@@ -6623,6 +6623,20 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get studyForkCard => '从其他画布添加卡片…';
+
+  @override
+  String get studyForkCardHint => '搜索其他画布上的卡片';
+
+  @override
+  String studyForkCardFailed(String error) {
+    return '无法添加卡片：$error';
+  }
+
+  @override
+  String get studyCardOrigin => '打开来源卡片';
+
+  @override
   String studyExportError(String error) {
     return '无法导出：$error';
   }

@@ -93,6 +93,20 @@ func (s *Server) unifiedSearch(w http.ResponseWriter, r *http.Request) (any, err
 	return hits, studyError(err)
 }
 
+// forkCard copies a card from another canvas into this one's files. The app
+// places the copy and saves it.
+func (s *Server) forkCard(w http.ResponseWriter, r *http.Request) (any, error) {
+	var p struct {
+		SourceCanvasID string `json:"source_canvas_id"`
+		SourceCardID   string `json:"source_card_id"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8<<10)).Decode(&p); err != nil {
+		return nil, badRequest("来源卡片参数无效")
+	}
+	v, err := s.Lib.ForkCard(r.Context(), r.PathValue("id"), p.SourceCanvasID, p.SourceCardID)
+	return v, studyError(err)
+}
+
 // canvasBundle sends a canvas as a .coursive package. The package is built
 // in a scratch file first, so a failure still answers with an error.
 func (s *Server) canvasBundle(w http.ResponseWriter, r *http.Request) {

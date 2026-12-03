@@ -16,7 +16,7 @@ import (
 	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
 
-func TestCanvasBundleRoutesExportAndImport(t *testing.T) {
+func TestCanvasRoutesBundleAndForkCards(t *testing.T) {
 	root := t.TempDir()
 	st, err := store.Open(filepath.Join(root, "library.db"))
 	if err != nil {
@@ -52,6 +52,26 @@ func TestCanvasBundleRoutesExportAndImport(t *testing.T) {
 		t.Fatal(w.Code, w.Body.String())
 	}
 	if w = send("POST", "/api/canvases/import-bundle", "not a zip"); w.Code != http.StatusBadRequest {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	ctx := context.Background()
+	raw := strings.TrimPrefix(nb.ID, "nb:")
+	d, err := lib.NotebookCanvas(ctx, raw, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.Objects = append(d.Objects, library.StudyObject{ID: "card", Type: "text", Layer: d.Layers[0].ID, Title: "定义", Text: "页表", W: 200, H: 100})
+	if _, err = lib.NotebookCanvas(ctx, raw, &d); err != nil {
+		t.Fatal(err)
+	}
+	fork := func(card string) *httptest.ResponseRecorder {
+		return send("POST", "/api/canvases/"+url.PathEscape(s.ID)+"/fork-card", `{"source_canvas_id":"`+nb.ID+`","source_card_id":"`+card+`"}`)
+	}
+	var forked library.ForkedCard
+	if w = fork("card"); w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &forked) != nil || len(forked.Objects) != 1 || forked.Objects[0].Text != "页表" || forked.Objects[0].Origin.CardID != "card" {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	if w = fork("missing"); w.Code != http.StatusNotFound {
 		t.Fatal(w.Code, w.Body.String())
 	}
 }

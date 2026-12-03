@@ -11,7 +11,11 @@ import 'support/pdf_dock.dart' show TestPDF;
 import 'dart:ui' show PointerDeviceKind;
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:coursive/core/reference_navigation.dart';
+import 'package:coursive/core/study_reference.dart';
 
 import 'package:coursive/features/study_canvas/study_canvas.dart';
 import 'package:coursive/features/study_canvas/study_document.dart';
@@ -43,7 +47,120 @@ class _NotebookApi extends FixtureApi {
   }
 }
 
+class _ForkApi extends _NotebookApi {
+  final forks = <List<String>>[];
+  @override
+  Future<dynamic> unifiedSearch(
+    String q, {
+    String? canvasId,
+    String? packId,
+    int limit = 40,
+  }) async => [
+    {'kind': 'card', 'canvas_id': 'nb:$bookId', 'card_id': 'self', 'title': '本画布'},
+    {'kind': 'note', 'note_id': 'n1', 'title': '笔记'},
+    {
+      'kind': 'card',
+      'canvas_id': 'lec:one',
+      'canvas_title': '第一节',
+      'card_id': 'figure',
+      'title': '页表图',
+    },
+  ];
+  @override
+  Future<dynamic> forkCard(String id, String sourceCanvasId, String sourceCardId) async {
+    forks.add([id, sourceCanvasId, sourceCardId]);
+    return {
+      'objects': [
+        {
+          'id': 'copy',
+          'type': 'text',
+          'layer': 'main',
+          'x': 0,
+          'y': 0,
+          'w': 200,
+          'h': 120,
+          'title': '页表图',
+          'text': '页表',
+          'origin': {'canvas_id': 'lec:one', 'card_id': 'figure', 'revision': 3, 'forked_at': 1},
+        },
+      ],
+      'strokes': [
+        {
+          'id': 'ink',
+          'layer': 'main',
+          'anchor': 'copy',
+          'tool': 'pen',
+          'color': 0xff333333,
+          'width': 2,
+          'points': [
+            [10, 20, .5],
+          ],
+        },
+      ],
+    };
+  }
+}
+
 void main() {
+  testWidgets('a card added from another canvas keeps its origin', (t) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await UiPrefs.load(), api = _ForkApi();
+    final opened = <CoursiveRef>[];
+    final key = GlobalKey<StudyCanvasState>();
+    t.view.physicalSize = const Size(1400, 900);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(
+      Provider<OpenReference>.value(
+        value: (context, ref, {lectureId = '', onSeek, onPlay}) => opened.add(ref),
+        child: MaterialApp(
+          theme: buildTheme(buildScheme(prefs, Brightness.light), prefs),
+          home: Scaffold(
+            body: StudyCanvasSurface(
+              prefs: prefs,
+              child: StudyCanvas.notebook(
+                key: key,
+                api: api,
+                id: bookId,
+                name: 'Test',
+                onBack: () {},
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    await t.tap(find.byIcon(Icons.more_horiz));
+    await t.pumpAndSettle();
+    await t.tap(find.text('从其他画布添加卡片…'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField).last, '页表');
+    await t.pump(const Duration(milliseconds: 200));
+    await t.pumpAndSettle();
+    expect(find.text('本画布'), findsNothing);
+    expect(find.text('笔记'), findsNothing);
+    await t.tap(find.text('页表图'));
+    await t.pumpAndSettle();
+    expect(api.forks, [
+      ['nb:$bookId', 'lec:one', 'figure'],
+    ]);
+    final d = key.currentState!.document!;
+    final card = d.cards.single;
+    expect(card.origin?.canvasId, 'lec:one');
+    expect(card.json()['origin'], {'canvas_id': 'lec:one', 'card_id': 'figure', 'revision': 3, 'forked_at': 1});
+    final ink = d.strokes.single;
+    expect(ink.anchor, card.id);
+    expect(ink.points.single.p - card.rect.topLeft, const Offset(10, 20));
+    await t.tap(find.byIcon(Icons.more_horiz_rounded).first);
+    await t.pumpAndSettle();
+    await t.tap(find.text('打开来源卡片'));
+    await t.pumpAndSettle();
+    final ref = opened.single as CanvasRef;
+    expect([ref.lectureId, ref.cardId, ref.notebook], ['one', 'figure', false]);
+    await t.pumpWidget(const SizedBox());
+  });
+
   testWidgets('Android canvas recovery uses the document picker', (
     tester,
   ) async {

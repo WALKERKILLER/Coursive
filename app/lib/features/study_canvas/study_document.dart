@@ -64,6 +64,7 @@ class StudyCard {
     this.quarterTurns = 0,
     this.rotation = 0,
     this.contentScale = 1,
+    this.origin,
     List<StudyBlock>? blocks,
     List<StudyAnchor>? sources,
     Map<String, String>? responses,
@@ -76,6 +77,8 @@ class StudyCard {
   String documentId, generation, conversationId, sourceLectureId, originalPath;
   String pdfColumn;
   bool pdfPaged;
+  // Set on a card copied from another canvas.
+  final StudyOrigin? origin;
   bool collapsed;
   bool positionLocked;
   double expandedH;
@@ -223,6 +226,7 @@ class StudyCard {
     rotation: _n(m['rotation']),
     contentScale: _n(m['content_scale'], 1),
     quarterTurns: (m['quarter_turns'] as num? ?? 0).toInt(),
+    origin: StudyOrigin.fromJson(m['origin']),
     responses: Map<String, String>.from(m['responses'] as Map? ?? {}),
     blocks: [
       for (final b in m['blocks'] as List? ?? []) StudyBlock.fromJson(b as Map),
@@ -259,6 +263,7 @@ class StudyCard {
     quarterTurns: quarterTurns,
     rotation: rotation,
     contentScale: contentScale,
+    origin: origin,
     blocks: [for (final block in blocks) block.copy()],
     sources: List.of(sources),
     responses: Map.of(responses),
@@ -297,11 +302,35 @@ class StudyCard {
     if (rotation != 0) 'rotation': rotation,
     if (contentScale != 1) 'content_scale': contentScale,
     if (quarterTurns != 0) 'quarter_turns': quarterTurns,
+    if (origin != null) 'origin': origin!.json(),
     'responses': responses,
     'blocks': blocks.map((b) => b.json()).toList(),
     'sources': sources.map((a) => a.json()).toList(),
     };
   }
+}
+
+/// The card a copy was made from, at the source canvas's revision then.
+class StudyOrigin {
+  const StudyOrigin(this.canvasId, this.cardId, this.revision, this.forkedAt);
+  final String canvasId, cardId;
+  final int revision, forkedAt;
+  bool get notebook => canvasId.startsWith('nb:');
+  String get rawCanvasId => canvasId.substring(canvasId.indexOf(':') + 1);
+  static StudyOrigin? fromJson(Object? m) => m is Map && m['canvas_id'] is String && m['card_id'] is String
+      ? StudyOrigin(
+          m['canvas_id'] as String,
+          m['card_id'] as String,
+          (m['revision'] as num? ?? 0).toInt(),
+          (m['forked_at'] as num? ?? 0).toInt(),
+        )
+      : null;
+  Map<String, dynamic> json() => {
+    'canvas_id': canvasId,
+    'card_id': cardId,
+    'revision': revision,
+    'forked_at': forkedAt,
+  };
 }
 
 class InkPoint {

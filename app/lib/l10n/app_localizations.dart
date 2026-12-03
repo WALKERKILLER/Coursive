@@ -11536,6 +11536,30 @@ abstract class AppLocalizations {
   /// **'无法导入素材：{error}'**
   String studyImportError(String error);
 
+  /// No description provided for @studyForkCard.
+  ///
+  /// In zh, this message translates to:
+  /// **'从其他画布添加卡片…'**
+  String get studyForkCard;
+
+  /// No description provided for @studyForkCardHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'搜索其他画布上的卡片'**
+  String get studyForkCardHint;
+
+  /// No description provided for @studyForkCardFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法添加卡片：{error}'**
+  String studyForkCardFailed(String error);
+
+  /// No description provided for @studyCardOrigin.
+  ///
+  /// In zh, this message translates to:
+  /// **'打开来源卡片'**
+  String get studyCardOrigin;
+
   /// No description provided for @studyExportError.
   ///
   /// In zh, this message translates to:

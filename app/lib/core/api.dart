@@ -143,6 +143,13 @@ class Api {
   );
   Future<dynamic> importCanvasBundle(Stream<List<int>> data, int length) =>
       upload('/api/canvases/import-bundle', const {}, data, length);
+  /// Copies a card of another canvas into [id]'s files; the caller places
+  /// the returned `objects` and `strokes` and saves them.
+  Future<dynamic> forkCard(String id, String sourceCanvasId, String sourceCardId) =>
+      post('${canvasPath(id)}/fork-card', {
+        'source_canvas_id': sourceCanvasId,
+        'source_card_id': sourceCardId,
+      });
   Future<dynamic> unifiedSearch(
     String q, {
     String? canvasId,

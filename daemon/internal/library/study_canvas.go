@@ -73,6 +73,7 @@ type StudyObject struct {
 	OriginalPath    string            `json:"original_path,omitempty"`
 	PDFPaged        bool              `json:"pdf_paged,omitempty"`
 	PDFColumn       string            `json:"pdf_column,omitempty"`
+	Origin          *StudyOrigin      `json:"origin,omitempty"`
 }
 type StudyStroke struct {
 	ID      string       `json:"id"`
@@ -384,6 +385,9 @@ func validateStudy(d StudyDocument, root *os.Root, dir string, standalone bool) 
 		}
 		if a.PDFColumn != "" && !validStudyID(a.PDFColumn) {
 			return invalid("PDF 列标识")
+		}
+		if a.Origin != nil && !a.Origin.valid() {
+			return invalid("卡片来源")
 		}
 		if !validStudyID(a.ID) || ids[a.ID] || !layers[a.Layer] || !finite(a.X) || !finite(a.Y) || !finite(a.W) || !finite(a.H) || a.W < 24 || a.H < 24 || a.W > 100000 || a.H > 100000 || len(a.Title) > 960 || len(a.HeaderTitle) > 960 || len(a.Text) > 800000 || !utf8.ValidString(a.Text) || !asset(a.Path, a.Type == "pdfdoc") || !asset(a.Source, false) {
 			return invalid("卡片或素材引用")

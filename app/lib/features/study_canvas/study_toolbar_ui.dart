@@ -374,6 +374,8 @@ extension _StudyToolbars on StudyCanvasState {
           unawaited(_recordingCard == null ? _startRecording() : _finishRecording());
         case 'paste':
           unawaited(_import(fromClipboard: true));
+        case 'fork':
+          unawaited(_forkCard());
         case 'brush':
           _advancedPenSettings();
         case 'links':
@@ -408,6 +410,7 @@ extension _StudyToolbars on StudyCanvasState {
         PopupMenuItem(value: 'fit', child: Text(l10n.studyFit)),
       PopupMenuItem(value:'record', enabled: !_recordingTransition, child:Text(_recordingCard == null ? l10n.studyRecordStart : l10n.studyRecordStop)),
       PopupMenuItem(value: 'paste', child: Text(l10n.commonPaste)),
+      PopupMenuItem(value: 'fork', child: Text(l10n.studyForkCard)),
       const PopupMenuItem(value: 'brush', child: Text('画笔与橡皮设置')),
       const PopupMenuItem(value: 'links', child: Text('管理知识关联')),
       const PopupMenuItem(value: 'export', child: Text('导出画布副本')),
