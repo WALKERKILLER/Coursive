@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -211,6 +212,70 @@ func TestWebDAVSyncBetweenDevices(t *testing.T) {
 			t.Fatalf("merged log = %q", got)
 		}
 	}
+}
+
+func TestWebDAVSavedAccountScope(t *testing.T) {
+	s := newDevice(t).Service
+	s.Status()
+	s.cfg.URL, s.cfg.User, s.cfg.Pass, s.pass = "https://dav.example.invalid/team/", "reader", "sealed:fixture", "fixture"
+	original := s.Status()
+	blank, fresh := "", "replacement"
+	for _, tc := range []struct {
+		name, url, user string
+		provided        *string
+		want            string
+		reset           bool
+	}{
+		{"same account, other collection", s.cfg.URL, "reader", nil, "fixture", false},
+		{"trailing slash and whitespace", "https://dav.example.invalid/team", " reader ", nil, "fixture", false},
+		{"new account", s.cfg.URL, "other", nil, "", true},
+		{"new server", "https://other.example.invalid/team/", "reader", nil, "", true},
+		{"new root", "https://dav.example.invalid/other/", "reader", nil, "", true},
+		{"new port", "https://dav.example.invalid:9443/team/", "reader", nil, "", true},
+		{"different scheme", "http://dav.example.invalid/team/", "reader", nil, "", true},
+		{"explicit anonymous", s.cfg.URL, "reader", &blank, "", false},
+		{"explicit new credential", s.cfg.URL, "other", &fresh, fresh, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var target config
+			got, err := s.prepareWebDAV(Settings{URL: tc.url, User: tc.user, Pass: tc.provided, Folder: "Other"}, &target)
+			if tc.reset {
+				if !errors.Is(err, ErrAccountPassword) || got != "" || target.Pass != "" {
+					t.Fatal("saved credential was not rejected")
+				}
+			} else if err != nil || got != tc.want || (target.Pass == "") != (tc.want == "") {
+				t.Fatal("unexpected prepared account")
+			}
+		})
+	}
+	if current := s.Status(); current.URL != original.URL || current.User != original.User || !current.HasPassword {
+		t.Fatal("preparation changed the saved account")
+	}
+}
+
+func TestSyncSetupAndPreviewRequireTheSelectedAccount(t *testing.T) {
+	s := newDevice(t).Service
+	s.Status()
+	s.cfg.URL, s.cfg.User, s.cfg.Pass, s.pass = "https://dav.example.invalid/team/", "reader", "sealed:fixture", "fixture"
+	s.HC = &http.Client{Transport: forbiddenWebDAVRequest{t}}
+	req := Settings{URL: s.cfg.URL, User: "another-reader", CourseIDs: []string{"test"}}
+	if _, err := s.Configure(t.Context(), req); !errors.Is(err, ErrAccountPassword) {
+		t.Fatalf("whole-library account change: %v", err)
+	}
+	req.Kind = "folder"
+	if _, err := s.Configure(t.Context(), req); !errors.Is(err, ErrAccountPassword) {
+		t.Fatalf("folder account change: %v", err)
+	}
+	if _, err := s.FolderPreview(t.Context(), req); !errors.Is(err, ErrAccountPassword) {
+		t.Fatalf("preview account change: %v", err)
+	}
+}
+
+type forbiddenWebDAVRequest struct{ t *testing.T }
+
+func (f forbiddenWebDAVRequest) RoundTrip(*http.Request) (*http.Response, error) {
+	f.t.Error("a changed account must be rejected before opening a connection")
+	return nil, errors.New("network disabled in this fixture")
 }
 
 func TestWebDAVWrongPassword(t *testing.T) {

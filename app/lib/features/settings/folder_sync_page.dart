@@ -12,7 +12,7 @@ import '../../core/app_state.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/tokens.dart';
 import 'settings_common.dart';
-import 'webdav_page.dart' show WebDavAccountFields;
+import 'webdav_page.dart' show WebDavAccountFields, WebDavPassword;
 
 /// Course-scoped portable library carried by WebDAV or a shared folder.
 /// Contract: docs/specs/0023-course-folder-sync.md.
@@ -152,16 +152,14 @@ class _FolderSyncPageState extends State<FolderSyncPage>
     }
   }
 
-  /// A stored password is reused when the field is left empty, so only a first
-  /// connection has to type it.
+  WebDavPassword get _passwordState => WebDavPassword.forAccount(_status, _url.text, _user.text);
+
   bool get _ready => _localFolder.isNotEmpty
       ? _selected.isNotEmpty &&
             (!_localFolder.startsWith('content:') || _bridge.isNotEmpty)
       : _url.text.trim().length > 8 &&
             _user.text.trim().isNotEmpty &&
-            (_pass.text.isNotEmpty ||
-                (_status['has_password'] == true &&
-                    _status['kind'] == 'folder')) &&
+            (_pass.text.isNotEmpty || _passwordState == WebDavPassword.saved) &&
             _selected.isNotEmpty;
 
   Future<void> _chooseLocalFolder() async {
@@ -406,7 +404,7 @@ class _FolderSyncPageState extends State<FolderSyncPage>
                 password: _pass,
                 folder: _folder,
                 urlHint: l10n.folderSyncAccountHint,
-                hasSavedPassword: on && _status['has_password'] == true,
+                passwordState: _passwordState,
                 onChanged: () => setState(() => _error = null),
               ),
             ],

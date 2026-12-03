@@ -27,6 +27,8 @@ func dataErr(err error) error {
 	switch {
 	case errors.Is(err, datasync.ErrBusy), errors.Is(err, datasync.ErrNotConfigured):
 		return apiError{http.StatusConflict, err.Error()}
+	case errors.Is(err, datasync.ErrAccountPassword):
+		return badRequest(err.Error())
 	case errors.Is(err, datasync.ErrNotBackup), errors.Is(err, os.ErrNotExist):
 		return apiError{http.StatusBadRequest, orMsg(err, "备份已失效，请重新选择文件")}
 	case errors.As(err, &he):

@@ -5613,6 +5613,12 @@ abstract class AppLocalizations {
   /// **'服务器地址'**
   String get webdavServer;
 
+  /// No description provided for @webdavNewAccountPassword.
+  ///
+  /// In zh, this message translates to:
+  /// **'请为所选 WebDAV 账号重新输入密码'**
+  String get webdavNewAccountPassword;
+
   /// No description provided for @webdavKeepPassword.
   ///
   /// In zh, this message translates to:

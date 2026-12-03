@@ -99,6 +99,14 @@ void main() {
     await tester.tap(find.widgetWithText(OutlinedButton, '修改'));
     await tester.pumpAndSettle();
     expect(find.text('留空则沿用已保存的密码'), findsOneWidget);
+    final user = find.widgetWithText(TextField, '坚果云账号（邮箱）');
+    final save = find.widgetWithText(FilledButton, '保存');
+    await tester.enterText(user, 'a-different-account');
+    await tester.pump();
+    expect(tester.widget<FilledButton>(save).onPressed, isNull);
+    expect(find.text('请为所选 WebDAV 账号重新输入密码'), findsOneWidget);
+    await tester.enterText(user, 'me@example.com');
+    await tester.pump();
     await tester.tap(find.widgetWithText(FilledButton, '保存'));
     await tester.pumpAndSettle();
     final b = api.calls.lastWhere((c) => c.$1 == 'PUT').$3 as Map;

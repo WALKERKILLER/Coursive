@@ -27,8 +27,9 @@ const (
 )
 
 var (
-	ErrBusy          = errors.New("正在同步或恢复数据，请稍候")
-	ErrNotConfigured = errors.New("尚未设置 WebDAV")
+	ErrBusy            = errors.New("正在同步或恢复数据，请稍候")
+	ErrNotConfigured   = errors.New("尚未设置 WebDAV")
+	ErrAccountPassword = errors.New("请为所选 WebDAV 账号重新输入密码")
 )
 
 // Service owns backups and the WebDAV sync.
@@ -86,7 +87,7 @@ type Settings struct {
 	BridgeToken string   `json:"bridge_token,omitempty"`
 	URL         string   `json:"url"`
 	User        string   `json:"user"`
-	Pass        *string  `json:"password,omitempty"` // nil keeps the saved one
+	Pass        *string  `json:"password,omitempty"` // nil reuses only the same WebDAV account
 	Folder      string   `json:"folder"`
 	Auto        bool     `json:"auto"`
 	Media       bool     `json:"media"`
@@ -256,6 +257,58 @@ func (s *Service) client(rawURL, folder, user, pass string) (*Client, error) {
 	return &Client{Base: base, User: user, Pass: pass, HC: hc}, nil
 }
 
+// prepareWebDAV scopes a saved password to its normalized server root and user.
+func (s *Service) prepareWebDAV(in Settings, target *config) (string, error) {
+	addr, folder, err := normalize(in.URL, in.Folder)
+	if err != nil {
+		return "", err
+	}
+	user := strings.TrimSpace(in.User)
+	s.mu.Lock()
+	s.loadLocked()
+	sameAccount := addr == s.cfg.URL && user == s.cfg.User
+	saved, sealed := s.pass, s.cfg.Pass
+	s.mu.Unlock()
+
+	target.URL, target.Folder, target.User = addr, folder, user
+	if in.Pass == nil {
+		if sealed == "" && saved == "" {
+			return "", nil
+		}
+		if !sameAccount || saved == "" {
+			return "", ErrAccountPassword
+		}
+		target.Pass = sealed
+		return saved, nil
+	}
+	if *in.Pass == "" {
+		return "", nil
+	}
+	if s.Seal == nil {
+		return "", errors.New("无法安全保存密码")
+	}
+	target.Pass, err = s.Seal(*in.Pass)
+	return *in.Pass, err
+}
+
+func (s *Service) checkWebDAV(ctx context.Context, c config, pass, probe string) error {
+	root, err := s.client(c.URL, "", c.User, pass)
+	if err != nil {
+		return err
+	}
+	if err = root.Check(ctx); err != nil {
+		return err
+	}
+	if err = root.MkdirAll(ctx, c.Folder); err != nil {
+		return err
+	}
+	dir, err := s.client(c.URL, c.Folder, c.User, pass)
+	if err != nil {
+		return err
+	}
+	return dir.CheckWrite(ctx, probe)
+}
+
 // Configure saves the WebDAV account after checking it can create the
 // sync folder and write and delete files in it.
 func (s *Service) Configure(ctx context.Context, in Settings) (Status, error) {
@@ -265,45 +318,16 @@ func (s *Service) Configure(ctx context.Context, in Settings) (Status, error) {
 	if in.Kind != "" && in.Kind != "webdav" {
 		return Status{}, errors.New("不支持的同步方式")
 	}
-	addr, folder, err := normalize(in.URL, in.Folder)
+	var account config
+	pass, err := s.prepareWebDAV(in, &account)
 	if err != nil {
+		return Status{}, err
+	}
+	if err := s.checkWebDAV(ctx, account, pass, "state/write-check"); err != nil {
 		return Status{}, err
 	}
 	s.mu.Lock()
-	s.loadLocked()
-	pass := s.pass
-	s.mu.Unlock()
-	if in.Pass != nil {
-		pass = *in.Pass
-	}
-	root, err := s.client(addr, "", strings.TrimSpace(in.User), pass)
-	if err != nil {
-		return Status{}, err
-	}
-	if err := root.Check(ctx); err != nil {
-		return Status{}, err
-	}
-	if err := root.MkdirAll(ctx, folder); err != nil {
-		return Status{}, err
-	}
-	dir, err := s.client(addr, folder, strings.TrimSpace(in.User), pass)
-	if err != nil {
-		return Status{}, err
-	}
-	if err := dir.CheckWrite(ctx, "state/write-check"); err != nil {
-		return Status{}, err
-	}
-	sealed := ""
-	if pass != "" {
-		if s.Seal == nil {
-			return Status{}, errors.New("无法安全保存密码")
-		}
-		if sealed, err = s.Seal(pass); err != nil {
-			return Status{}, err
-		}
-	}
-	s.mu.Lock()
-	if s.cfg.URL != addr || s.cfg.Folder != folder || s.cfg.User != strings.TrimSpace(in.User) {
+	if s.cfg.URL != account.URL || s.cfg.Folder != account.Folder || s.cfg.User != account.User {
 		// Another remote: nothing agreed with the old one applies.
 		s.cfg.Base, s.cfg.StateHash, s.cfg.Last = nil, "", nil
 	}
@@ -316,7 +340,7 @@ func (s *Service) Configure(ctx context.Context, in Settings) (Status, error) {
 			}
 		}
 	}
-	s.cfg.URL, s.cfg.User, s.cfg.Pass, s.cfg.Folder = addr, strings.TrimSpace(in.User), sealed, folder
+	s.cfg.URL, s.cfg.User, s.cfg.Pass, s.cfg.Folder = account.URL, account.User, account.Pass, account.Folder
 	s.cfg.Kind, s.cfg.LocalFolder, s.cfg.CourseIDs, s.cfg.BridgeURL, s.cfg.BridgeToken = "webdav", "", nil, "", ""
 	s.cfg.Auto, s.cfg.Media, s.pass = in.Auto, in.Media, pass
 	s.saveLocked()

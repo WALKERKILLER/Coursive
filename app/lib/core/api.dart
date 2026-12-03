@@ -277,6 +277,7 @@ class Api {
       post('${canvasPath(id)}/sources/read',{'source':source,'offset':offset,'limit':limit});
   Future<dynamic> resolveCanvasSource(String id,Map source) => post('${canvasPath(id)}/sources/resolve',{'source':source});
 
+  /// Omitting a password reuses it only for the same WebDAV root and user.
   Future<dynamic> previewFolderSync(Map<String, dynamic> settings) =>
       post('/api/sync/folder/preview', settings);
   Future<dynamic> configureFolderSync(Map<String, dynamic> settings) =>

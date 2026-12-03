@@ -1910,6 +1910,7 @@
   "webdavEditAccount": "修改账号",
   "webdavConnect": "连接网盘",
   "webdavServer": "服务器地址",
+  "webdavNewAccountPassword": "请为所选 WebDAV 账号重新输入密码",
   "webdavKeepPassword": "留空则沿用已保存的密码",
   "webdavPasswordSealed": "用本机密钥加密保存",
   "webdavFolder": "同步目录",

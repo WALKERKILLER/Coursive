@@ -117,7 +117,7 @@ async function uploadAssetAt(base,name,bytes) {
 export const transcriptReviewPath = (id) => `/api/lectures/${encodeURIComponent(id)}/transcript-review`;
 export const readTranscriptReview = (id) => get(transcriptReviewPath(id));
 
-// Folder sync configuration is user-operated; assistant access is read-only.
+// Sync status exposes a password presence flag. The daemon scopes reuse to its saved account.
 export async function folderSyncStatus() { return api("GET", "/api/sync"); }
 
 async function uploadAttachmentAt(base,bytes,selection) {

@@ -70,6 +70,28 @@ String webdavSummary(Map<String, dynamic> st) {
   return '$host · $when${st['auto'] == true ? l10n.commonAutoSuffix : ''}';
 }
 
+enum WebDavPassword {
+  newAccount, saved, changed;
+
+  static WebDavPassword forAccount(Map? status, String address, String user) {
+    if (status?['has_password'] != true) return newAccount;
+    String root(String value) {
+      final url = value.trim().split(RegExp('[?#]')).first;
+      return url.endsWith('/') ? url : '$url/';
+    }
+    return root(address) == root('${status?['url'] ?? ''}') &&
+            user.trim() == status?['user']
+        ? saved
+        : changed;
+  }
+
+  String get hint => switch (this) {
+    saved => l10n.webdavKeepPassword,
+    changed => l10n.webdavNewAccountPassword,
+    newAccount => l10n.webdavPasswordSealed,
+  };
+}
+
 /// Both sync modes edit the same remote account. The page owns its values
 /// and decides which of them to send when saving.
 class WebDavAccountFields extends StatefulWidget {
@@ -79,14 +101,14 @@ class WebDavAccountFields extends StatefulWidget {
     required this.user,
     required this.password,
     required this.folder,
-    required this.hasSavedPassword,
+    required this.passwordState,
     required this.onChanged,
     this.urlHint,
     this.userLabel,
     this.passwordLabel,
   });
   final TextEditingController url, user, password, folder;
-  final bool hasSavedPassword;
+  final WebDavPassword passwordState;
   final VoidCallback onChanged;
   final String? urlHint, userLabel, passwordLabel;
 
@@ -137,7 +159,7 @@ class _WebDavAccountFieldsState extends State<WebDavAccountFields> {
         widget.password,
         widget.passwordLabel ?? l10n.webdavAppPassword,
         isPassword: true,
-        hint: widget.hasSavedPassword ? l10n.webdavKeepPassword : l10n.webdavPasswordSealed,
+        hint: widget.passwordState.hint,
       ),
       _field(widget.folder, l10n.webdavFolder, hint: l10n.webdavFolderHelper),
     ],
@@ -245,15 +267,14 @@ class _WebDavPageState extends State<WebDavPage> {
     });
   }
 
+  WebDavPassword get _passwordState => WebDavPassword.forAccount(_st, _url.text, _user.text);
+
   Future<void> _save() async {
     setState(() {
       _busy = true;
       _formError = null;
     });
-    final keepPass =
-        _st?['configured'] == true &&
-        _st?['has_password'] == true &&
-        _pass.text.isEmpty;
+    final keepPass = _passwordState == WebDavPassword.saved && _pass.text.isEmpty;
     try {
       final st = _map(
         await _call('PUT', '/api/sync', {
@@ -354,11 +375,11 @@ class _WebDavPageState extends State<WebDavPage> {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     final preset = _presets[_preset];
-    final hasPass = _st?['has_password'] == true;
+    final passwordState = _passwordState;
     final ready =
         _url.text.trim().length > 8 &&
         _user.text.trim().isNotEmpty &&
-        (_pass.text.isNotEmpty || (on && hasPass));
+        (_pass.text.isNotEmpty || passwordState == WebDavPassword.saved);
     return SettingsGroup(
       title: on ? l10n.webdavEditAccount : l10n.webdavConnect,
       children: [
@@ -407,7 +428,7 @@ class _WebDavPageState extends State<WebDavPage> {
           folder: _folder,
           userLabel: preset.userLabel,
           passwordLabel: preset.passLabel,
-          hasSavedPassword: on && hasPass,
+          passwordState: passwordState,
           onChanged: () => setState(() => _formError = null),
         ),
         const SizedBox(height: Space.sm),

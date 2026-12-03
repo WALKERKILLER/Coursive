@@ -323,42 +323,13 @@ func (s *Service) configureFolder(ctx context.Context, in Settings) (Status, err
 	// The sync target is a WebDAV collection on the NAS. A local folder stays
 	// supported for the Android directory bridge and for tests.
 	if addr := strings.TrimSpace(in.URL); addr != "" {
-		norm, folder, err := normalize(addr, in.Folder)
+		var err error
+		pass, err = s.prepareWebDAV(in, &c)
 		if err != nil {
 			return Status{}, err
 		}
-		s.mu.Lock()
-		s.loadLocked()
-		pass = s.pass
-		s.mu.Unlock()
-		if in.Pass != nil {
-			pass = *in.Pass
-		}
-		c.URL, c.Folder, c.User = norm, folder, strings.TrimSpace(in.User)
-		root, err := s.client(norm, "", c.User, pass)
-		if err != nil {
+		if err := s.checkWebDAV(ctx, c, pass, "objects/write-check"); err != nil {
 			return Status{}, err
-		}
-		if err := root.Check(ctx); err != nil {
-			return Status{}, err
-		}
-		if err := root.MkdirAll(ctx, folder); err != nil {
-			return Status{}, err
-		}
-		dir, err := s.client(norm, folder, c.User, pass)
-		if err != nil {
-			return Status{}, err
-		}
-		if err := dir.CheckWrite(ctx, "objects/write-check"); err != nil {
-			return Status{}, err
-		}
-		if pass != "" {
-			if s.Seal == nil {
-				return Status{}, errors.New("无法安全保存密码")
-			}
-			if c.Pass, err = s.Seal(pass); err != nil {
-				return Status{}, err
-			}
 		}
 	} else if strings.TrimSpace(in.LocalFolder) == "" {
 		return Status{}, errors.New("请填写 NAS 的 WebDAV 地址")
@@ -1050,10 +1021,6 @@ func (s *Service) syncFolder(ctx context.Context) (Result, error) {
 
 // FolderPreview is read-only; configuration creates the versioned marker.
 func (s *Service) FolderPreview(ctx context.Context, in Settings) (map[string]any, error) {
-	s.mu.Lock()
-	s.loadLocked()
-	savedPass := s.pass
-	s.mu.Unlock()
 	dirs, err := s.folderDirs(in.CourseIDs)
 	if err != nil {
 		return nil, err
@@ -1070,25 +1037,8 @@ func (s *Service) FolderPreview(ctx context.Context, in Settings) (map[string]an
 	if in.LocalFolder != "" || strings.TrimSpace(in.URL) != "" {
 		cfg := config{LocalFolder: in.LocalFolder, BridgeURL: in.BridgeURL}
 		if addr := strings.TrimSpace(in.URL); addr != "" {
-			norm, folder, err := normalize(addr, in.Folder)
-			if err != nil {
+			if _, err := s.prepareWebDAV(in, &cfg); err != nil {
 				return nil, err
-			}
-			cfg.URL, cfg.Folder, cfg.User = norm, folder, strings.TrimSpace(in.User)
-			if in.Pass != nil && *in.Pass != "" {
-				if s.Seal == nil {
-					return nil, errors.New("无法保护账号密码")
-				}
-				if cfg.Pass, err = s.Seal(*in.Pass); err != nil {
-					return nil, err
-				}
-			} else if savedPass != "" {
-				if s.Seal == nil {
-					return nil, errors.New("无法保护账号密码")
-				}
-				if cfg.Pass, err = s.Seal(savedPass); err != nil {
-					return nil, err
-				}
 			}
 		}
 		if in.BridgeURL != "" {

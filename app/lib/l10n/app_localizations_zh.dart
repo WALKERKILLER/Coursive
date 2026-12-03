@@ -3184,6 +3184,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get webdavServer => '服务器地址';
 
   @override
+  String get webdavNewAccountPassword => '请为所选 WebDAV 账号重新输入密码';
+
+  @override
   String get webdavKeepPassword => '留空则沿用已保存的密码';
 
   @override
