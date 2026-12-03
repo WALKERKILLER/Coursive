@@ -13,6 +13,41 @@ import (
 	"testing"
 )
 
+func TestReadingAnAsideLeavesFilesAloneAndChecksItsStoredID(t *testing.T) {
+	l, _ := reviewFixture(t)
+	ctx := t.Context()
+	lec, err := l.Store.Lecture(ctx, "one")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(l.Root, lec.Dir, "study-conversations")
+	empty, err := l.CanvasConversation(ctx, "lec:one", "aside", nil)
+	if err != nil || empty.ID != "aside" || empty.Revision != 0 {
+		t.Fatal(empty, err)
+	}
+	if _, err := os.Stat(dir); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("opening an empty conversation created its directory: %v", err)
+	}
+	empty.Draft = "my draft"
+	if _, err := l.CanvasConversation(ctx, "lec:one", "aside", &empty); err != nil {
+		t.Fatal(err)
+	}
+	body, err := os.ReadFile(filepath.Join(dir, "aside.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "other.json"), body, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := l.CanvasConversation(ctx, "lec:one", "other", nil); !errors.Is(err, ErrStudyInvalid) {
+		t.Fatalf("a renamed sidecar was accepted as another conversation: %v", err)
+	}
+	original, err := l.CanvasConversation(ctx, "lec:one", "aside", nil)
+	if err != nil || original.Draft != "my draft" || original.Revision != 1 {
+		t.Fatal(original, err)
+	}
+}
+
 func TestStoredConversationReadsOnlyTheExplicitRecordingWindow(t *testing.T) {
 	for _, name := range []string{"selected", "implicit", "disabled", "hidden", "replaced"} {
 		t.Run(name, func(t *testing.T) {

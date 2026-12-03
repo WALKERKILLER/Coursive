@@ -283,7 +283,7 @@ func storedStudyBytes(d StudyDocument) ([]byte, error) {
 
 func (h CanvasHandle) document() (StudyDocument, error) {
 	root, rel := h.Root, h.Dir+"/study-canvas.json"
-	st, e := root.Lstat(rel)
+	b, e := readCanvasBytes(root, rel, StudyDocumentLimit)
 	if os.IsNotExist(e) {
 		if h.Kind == "notebook" {
 			if _, err := root.Lstat(h.Dir + "/study-parts"); err == nil {
@@ -297,21 +297,6 @@ func (h CanvasHandle) document() (StudyDocument, error) {
 	}
 	if e != nil {
 		return StudyDocument{}, e
-	}
-	if !st.Mode().IsRegular() {
-		return StudyDocument{}, ErrStudyInvalid
-	}
-	f, e := root.Open(rel)
-	if e != nil {
-		return StudyDocument{}, e
-	}
-	defer f.Close()
-	b, e := io.ReadAll(io.LimitReader(f, StudyDocumentLimit+1))
-	if e != nil {
-		return StudyDocument{}, e
-	}
-	if len(b) > StudyDocumentLimit {
-		return StudyDocument{}, ErrStudyLimit
 	}
 	var d StudyDocument
 	e = json.Unmarshal(b, &d)

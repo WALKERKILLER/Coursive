@@ -230,7 +230,7 @@ func openRegular(dir *os.Root, p string) (*os.File, error) {
 		return nil, err
 	}
 	if !fi.Mode().IsRegular() {
-		return nil, fmt.Errorf("%s 不是普通文件", p)
+		return nil, fmt.Errorf("%w：%s 不是普通文件", ErrStudyInvalid, p)
 	}
 	f, err := dir.OpenFile(p, os.O_RDONLY|syscall.O_NONBLOCK, 0)
 	if err != nil {
@@ -238,7 +238,7 @@ func openRegular(dir *os.Root, p string) (*os.File, error) {
 	}
 	if st, err := f.Stat(); err != nil || !st.Mode().IsRegular() || !os.SameFile(fi, st) {
 		f.Close()
-		return nil, fmt.Errorf("%s 在读取时发生了变化", p)
+		return nil, fmt.Errorf("%w：%s 在读取时发生了变化", ErrStudyInvalid, p)
 	}
 	return f, nil
 }

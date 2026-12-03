@@ -6,7 +6,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"io"
 	"os"
 	"slices"
 	"sort"
@@ -47,30 +46,12 @@ type StudyMemory struct {
 func readMemory(h CanvasHandle) (StudyMemory, error) {
 	m := StudyMemory{SchemaVersion: 1, CanvasID: h.CanonicalID, Clusters: []MemoryCluster{}, Cards: map[string]CardMemory{}}
 	rel := h.Dir + "/study-memory.json"
-	info, err := h.Root.Lstat(rel)
+	b, err := readCanvasBytes(h.Root, rel, 4<<20)
 	if errors.Is(err, os.ErrNotExist) {
 		return m, nil
 	}
 	if err != nil {
 		return m, err
-	}
-	if !info.Mode().IsRegular() {
-		return m, ErrStudyInvalid
-	}
-	if info.Size() > 4<<20 {
-		return m, ErrStudyLimit
-	}
-	f, err := h.Root.Open(rel)
-	if err != nil {
-		return m, err
-	}
-	defer f.Close()
-	b, err := io.ReadAll(io.LimitReader(f, (4<<20)+1))
-	if err != nil {
-		return m, err
-	}
-	if len(b) > 4<<20 {
-		return m, ErrStudyLimit
 	}
 	if err = json.Unmarshal(b, &m); err != nil {
 		return m, err

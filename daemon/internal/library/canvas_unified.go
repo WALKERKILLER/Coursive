@@ -23,29 +23,32 @@ type CanvasHandle struct {
 	meta        Notebook
 }
 
-func readCanvasJSON(root *os.Root, rel string, out any) error {
-	st, err := root.Lstat(rel)
+// The caller resolves the owning directory. Check the opened file and bound the
+// actual read as well as its initial size, since a sync can replace or grow it.
+func readCanvasBytes(root *os.Root, rel string, limit int64) ([]byte, error) {
+	f, err := openRegular(root, rel)
 	if err != nil {
-		return err
-	}
-	if !st.Mode().IsRegular() {
-		return ErrStudyInvalid
-	}
-	const limit = 128 << 10
-	if st.Size() > limit {
-		return ErrStudyLimit
-	}
-	f, err := root.Open(rel)
-	if err != nil {
-		return err
+		return nil, err
 	}
 	defer f.Close()
+	st, err := f.Stat()
+	if err != nil {
+		return nil, err
+	}
+	if st.Size() > limit {
+		return nil, ErrStudyLimit
+	}
 	b, err := io.ReadAll(io.LimitReader(f, limit+1))
+	if int64(len(b)) > limit {
+		return nil, ErrStudyLimit
+	}
+	return b, err
+}
+
+func readCanvasJSON(root *os.Root, rel string, out any) error {
+	b, err := readCanvasBytes(root, rel, 128<<10)
 	if err != nil {
 		return err
-	}
-	if len(b) > limit {
-		return ErrStudyLimit
 	}
 	return json.Unmarshal(b, out)
 }

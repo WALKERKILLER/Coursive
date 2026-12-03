@@ -2,7 +2,6 @@ package library
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -120,30 +119,6 @@ func (l *Library) ForkCard(ctx context.Context, id string, q ForkRequest) (out F
 	return ForkResult{CanvasID: dst.CanonicalID, Card: p.Card, Revision: saved.Revision}, nil
 }
 
-func readForkConversation(h CanvasHandle, id string, out *StudyConversation) error {
-	if !validStudyID(id) {
-		return ErrStudyInvalid
-	}
-	dir := h.Dir + "/study-conversations"
-	if err := checkedStudyDir(h.Root, dir, false); err != nil {
-		return err
-	}
-	rel := dir + "/" + id + ".json"
-	info, err := h.Root.Lstat(rel)
-	if err != nil {
-		return err
-	}
-	if !info.Mode().IsRegular() || info.Size() > 4<<20 {
-		return ErrStudyInvalid
-	}
-	f, err := h.Root.Open(rel)
-	if err != nil {
-		return err
-	}
-	defer f.Close()
-	return json.NewDecoder(io.LimitReader(f, 4<<20)).Decode(out)
-}
-
 type forkSnapshot struct {
 	Origin  StudyOrigin   `json:"origin"`
 	Card    StudyObject   `json:"card"`
@@ -167,8 +142,8 @@ func (l *Library) readForkSnapshot(ctx context.Context, h CanvasHandle, id strin
 		return snap, err
 	}
 	if card.Type == "aside" {
-		var conversation StudyConversation
-		if err := readForkConversation(h, card.ConversationID, &conversation); err != nil && !errors.Is(err, os.ErrNotExist) {
+		conversation, _, err := readStudyConversation(h, card.ConversationID)
+		if err != nil {
 			return snap, err
 		}
 		var text strings.Builder

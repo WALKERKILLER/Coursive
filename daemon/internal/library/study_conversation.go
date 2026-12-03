@@ -3,6 +3,7 @@ package library
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path"
@@ -119,17 +120,24 @@ type StudyConversation struct {
 	Turns            []StudyTurn         `json:"turns"`
 }
 
-func readStudyConversation(h CanvasHandle, name, id string) (StudyConversation, error) {
+const conversationLimit = 4 << 20
+
+func readStudyConversation(h CanvasHandle, id string) (StudyConversation, []byte, error) {
 	out := StudyConversation{Version: 1, ID: id, Turns: []StudyTurn{}}
-	b, e := h.Root.ReadFile(name)
-	if os.IsNotExist(e) {
-		return out, nil
+	if !validStudyID(id) {
+		return out, nil, ErrStudyInvalid
+	}
+	dir := h.Dir + "/study-conversations"
+	var b []byte
+	e := checkedStudyDir(h.Root, dir, false)
+	if e == nil {
+		b, e = readCanvasBytes(h.Root, dir+"/"+id+".json", conversationLimit)
+	}
+	if errors.Is(e, os.ErrNotExist) {
+		return out, nil, nil
 	}
 	if e != nil {
-		return out, e
-	}
-	if len(b) > 4<<20 {
-		return out, ErrStudyLimit
+		return out, nil, e
 	}
 	// Previous conversation sidecars scoped the course recording separately.
 	// Translate only the live binding. Archived turns retain their original sources.
@@ -145,7 +153,10 @@ func readStudyConversation(h CanvasHandle, name, id string) (StudyConversation, 
 	}
 	saved.StudyConversation = &out
 	if e = json.Unmarshal(b, &saved); e != nil {
-		return out, e
+		return out, nil, e
+	}
+	if out.ID != id {
+		return StudyConversation{}, nil, ErrStudyInvalid
 	}
 	out.Query = saved.Query.StudyContextRequest
 	q := &out.Query
@@ -186,8 +197,9 @@ func readStudyConversation(h CanvasHandle, name, id string) (StudyConversation, 
 	if out.ContextScope == "" {
 		out.ContextScope = "selected"
 	}
-	return out, e
+	return out, b, nil
 }
+
 func (l *Library) CanvasConversation(ctx context.Context, canvas, id string, next *StudyConversation) (StudyConversation, error) {
 	if !validStudyID(id) {
 		return StudyConversation{}, ErrStudyInvalid
@@ -200,11 +212,7 @@ func (l *Library) CanvasConversation(ctx context.Context, canvas, id string, nex
 	}
 	root, dir := h.Root, h.Dir
 	defer root.Close()
-	if e = checkedStudyDir(root, dir+"/study-conversations", true); e != nil {
-		return StudyConversation{}, e
-	}
-	name := dir + "/study-conversations/" + id + ".json"
-	old, e := readStudyConversation(h, name, id)
+	old, original, e := readStudyConversation(h, id)
 	if e != nil || next == nil {
 		return old, e
 	}
@@ -253,17 +261,17 @@ func (l *Library) CanvasConversation(ctx context.Context, canvas, id string, nex
 			return old, ErrStudyInvalid
 		}
 	}
-	if old.Version == 1 && next.Version == 2 {
-		if original, err := root.ReadFile(name); err == nil {
-			backup := dir + "/study-conversations/" + id + ".pre-v2.json"
-			if _, err = root.Lstat(backup); os.IsNotExist(err) {
-				if e = writeStudyBytes(root, backup, original); e != nil {
-					return old, e
-				}
-			} else if err != nil {
-				return old, err
+	conversations := dir + "/study-conversations"
+	if e = checkedStudyDir(root, conversations, true); e != nil {
+		return old, e
+	}
+	if old.Version == 1 && next.Version == 2 && original != nil {
+		backup := conversations + "/" + id + ".pre-v2.json"
+		if _, err := root.Lstat(backup); os.IsNotExist(err) {
+			if e = writeStudyBytes(root, backup, original); e != nil {
+				return old, e
 			}
-		} else if !os.IsNotExist(err) {
+		} else if err != nil {
 			return old, err
 		}
 	}
@@ -272,10 +280,10 @@ func (l *Library) CanvasConversation(ctx context.Context, canvas, id string, nex
 	if e != nil {
 		return old, e
 	}
-	if len(b) > 4<<20 {
+	if len(b) > conversationLimit {
 		return old, ErrStudyLimit
 	}
-	if e = writeStudyBytes(root, name, b); e != nil {
+	if e = writeStudyBytes(root, conversations+"/"+id+".json", b); e != nil {
 		return old, e
 	}
 	return *next, nil
