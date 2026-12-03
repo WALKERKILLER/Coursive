@@ -90,7 +90,7 @@ func (l *Library) publishCourseMaterial(ctx context.Context, courseID, source, l
 		return err
 	}
 	defer course.Close()
-	original, err := openPublicMaterial(course, inner)
+	original, err := openRegularPath(course, inner)
 	if err != nil {
 		return err
 	}

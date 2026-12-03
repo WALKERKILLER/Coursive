@@ -167,7 +167,7 @@ func (l *Library) parsedPages(rel string) pageIndex {
 		if !strings.HasSuffix(n, "content_list.json") {
 			continue
 		}
-		entry, err := openPublicMaterial(dir, n)
+		entry, err := openRegularPath(dir, n)
 		if err != nil {
 			return nil
 		}

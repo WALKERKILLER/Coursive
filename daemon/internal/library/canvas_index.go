@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"github.com/walkerkiller/coursive/daemon/internal/store"
-	"io"
 	"log"
 	"os"
 	"path"
@@ -212,20 +211,9 @@ func (l *Library) parsedSearchText(root *os.Root, rel string, info os.FileInfo) 
 	if cached, ok := l.parsedFiles[rel]; ok && cached.modified == info.ModTime().UnixNano() && cached.size == info.Size() {
 		return cached.body, nil
 	}
-	if info.Size() > 16<<20 {
-		return "", ErrStudyLimit
-	}
-	f, err := root.Open(rel)
+	data, err := readCanvasBytes(root, rel, 16<<20)
 	if err != nil {
 		return "", err
-	}
-	defer f.Close()
-	data, err := io.ReadAll(io.LimitReader(f, (16<<20)+1))
-	if err != nil {
-		return "", err
-	}
-	if len(data) > 16<<20 {
-		return "", ErrStudyLimit
 	}
 	if l.parsedFiles == nil || l.parsedBytes+len(data) > 64<<20 {
 		l.parsedFiles = map[string]parsedSearchFile{}

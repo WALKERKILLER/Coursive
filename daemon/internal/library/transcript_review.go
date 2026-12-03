@@ -5,8 +5,8 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
-	"io"
 	"os"
 	"path"
 	"strings"
@@ -44,67 +44,41 @@ func TranscriptFingerprint(segs []store.Segment) string {
 	return hex.EncodeToString(h[:])
 }
 
-func (l *Library) reviewRoot(ctx context.Context, id string) (*os.Root, string, []store.Segment, error) {
+// TranscriptReview reads historical annotations without creating a lecture
+// directory or changing its original transcript.
+func (l *Library) TranscriptReview(ctx context.Context, id string) (TranscriptReview, error) {
+	var r TranscriptReview
 	lec, err := l.Store.Lecture(ctx, id)
 	if err != nil {
-		return nil, "", nil, err
+		return r, err
 	}
 	if lec.Dir == "" || path.Clean(lec.Dir) != lec.Dir || !strings.HasPrefix(lec.Dir, "courses/") {
-		return nil, "", nil, fmt.Errorf("课次尚无本机目录")
-	}
-	segs, err := l.Store.Segments(ctx, id, 0, 0)
-	if err != nil {
-		return nil, "", nil, err
+		return r, fmt.Errorf("课次尚无本机目录")
 	}
 	root, err := os.OpenRoot(l.Root)
 	if err != nil {
-		return nil, "", nil, err
-	}
-	if err := checkedStudyDir(root, lec.Dir, false); err != nil {
-		root.Close()
-		return nil, "", nil, err
-	}
-	return root, path.Join(lec.Dir, "transcript-review.json"), segs, nil
-}
-
-func readReview(root *os.Root, rel string) (TranscriptReview, error) {
-	empty := TranscriptReview{State: "none", Suggestions: []TranscriptSuggestion{}}
-	stat, e := root.Lstat(rel)
-	if os.IsNotExist(e) {
-		return empty, nil
-	}
-	if e != nil {
-		return empty, e
-	}
-	if !stat.Mode().IsRegular() {
-		return empty, ErrStudyInvalid
-	}
-	f, e := root.Open(rel)
-	if e != nil {
-		return empty, e
-	}
-	defer f.Close()
-	b, e := io.ReadAll(io.LimitReader(f, 1<<20+1))
-	if e != nil {
-		return empty, e
-	}
-	if len(b) > 1<<20 {
-		return empty, fmt.Errorf("审校文件超过限制")
-	}
-	var r TranscriptReview
-	e = json.Unmarshal(b, &r)
-	return r, e
-}
-
-func (l *Library) TranscriptReview(ctx context.Context, id string) (TranscriptReview, error) {
-	root, rel, segs, e := l.reviewRoot(ctx, id)
-	if e != nil {
-		return TranscriptReview{}, e
+		return r, err
 	}
 	defer root.Close()
-	r, e := readReview(root, rel)
-	if e != nil {
-		return r, e
+	if err := checkedStudyDir(root, lec.Dir, false); err != nil {
+		return r, err
+	}
+	segs, err := l.Store.Segments(ctx, id, 0, 0)
+	if err != nil {
+		return r, err
+	}
+	b, err := readCanvasBytes(root, path.Join(lec.Dir, "transcript-review.json"), 1<<20)
+	switch {
+	case errors.Is(err, os.ErrNotExist):
+		r = TranscriptReview{State: "none", Suggestions: []TranscriptSuggestion{}}
+	case errors.Is(err, ErrStudyLimit):
+		return r, fmt.Errorf("审校文件超过限制")
+	case err != nil:
+		return r, err
+	default:
+		if err := json.Unmarshal(b, &r); err != nil {
+			return r, err
+		}
 	}
 	current := TranscriptFingerprint(segs)
 	if r.State == "none" && r.Fingerprint == "" {

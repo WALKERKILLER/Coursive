@@ -257,7 +257,7 @@ func (l *Library) OpenFolderMaterial(ctx context.Context, id, rel string) (*os.F
 		return nil, err
 	}
 	defer root.Close()
-	return openPublicMaterial(root, rel)
+	return openRegularPath(root, rel)
 }
 
 // Legacy media viewers can keep their relative library URLs. A material path
@@ -293,34 +293,19 @@ func (l *Library) OpenLegacyFolderMaterial(rel string) (*os.File, bool, error) {
 		return nil, true, err
 	}
 	defer dir.Close()
-	file, err := openPublicMaterial(dir, leaf)
+	file, err := openRegularPath(dir, leaf)
 	return file, true, err
 }
 
-func openPublicMaterial(root *os.Root, rel string) (*os.File, error) {
+// Callers establish which relative paths they may read. Pin every parent
+// directory and verify that the opened file is the regular file inspected.
+func openRegularPath(root *os.Root, rel string) (*os.File, error) {
 	dir, err := openMaterialDirectory(root, path.Dir(rel))
 	if err != nil {
 		return nil, err
 	}
 	defer dir.Close()
-	name := path.Base(rel)
-	before, err := dir.Lstat(name)
-	if err != nil {
-		return nil, err
-	}
-	if !before.Mode().IsRegular() {
-		return nil, ErrStudyInvalid
-	}
-	f, err := dir.Open(name)
-	if err != nil {
-		return nil, err
-	}
-	current, err := f.Stat()
-	if err != nil || !os.SameFile(before, current) {
-		f.Close()
-		return nil, ErrStudyInvalid
-	}
-	return f, nil
+	return openRegular(dir, path.Base(rel))
 }
 
 // Upload can run alongside handwriting saves. Publish only if the destination

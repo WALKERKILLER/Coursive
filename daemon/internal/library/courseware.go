@@ -64,7 +64,7 @@ func (l *Library) OpenParsedCourseware(a store.Asset) (*os.File, error) {
 		return nil, err
 	}
 	defer r.Close()
-	return openPublicMaterial(r, m.Parse.MD)
+	return openRegularPath(r, m.Parse.MD)
 }
 
 // ImportCourseware copies an uploaded document into the lecture's
@@ -194,31 +194,20 @@ func (l *Library) OpenCourseImage(rel string) (*os.File, error) {
 	default:
 		return nil, ErrStudyInvalid
 	}
-	dir, err := os.OpenRoot(l.Root)
+	root, err := os.OpenRoot(l.Root)
 	if err != nil {
 		return nil, err
 	}
-	parts := strings.Split(rel, "/")
-	for _, part := range parts[:len(parts)-1] {
-		info, err := dir.Lstat(part)
-		if err != nil || !info.IsDir() {
-			dir.Close()
-			return nil, ErrStudyInvalid
-		}
-		child, err := dir.OpenRoot(part)
-		dir.Close()
-		if err != nil {
-			return nil, err
-		}
-		actual, err := child.Stat(".")
-		if err != nil || !os.SameFile(info, actual) {
-			child.Close()
-			return nil, ErrStudyInvalid
-		}
-		dir = child
+	defer root.Close()
+	dir, err := openMaterialDirectory(root, path.Dir(rel))
+	if errors.Is(err, os.ErrNotExist) || errors.Is(err, os.ErrPermission) {
+		return nil, ErrStudyInvalid
+	}
+	if err != nil {
+		return nil, err
 	}
 	defer dir.Close()
-	return openRegular(dir, parts[len(parts)-1])
+	return openRegular(dir, path.Base(rel))
 }
 
 // openRegular opens p in dir for reading, only if it is a regular file:

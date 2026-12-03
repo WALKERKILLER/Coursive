@@ -802,14 +802,7 @@ func openStudySource(r *os.Root, dir, rel string) (*os.File, error) {
 	if path.Clean(rel) != rel || !strings.HasPrefix(rel, dir+"/") || checkedStudyDir(r, path.Dir(rel), false) != nil {
 		return nil, ErrStudyInvalid
 	}
-	st, e := r.Lstat(rel)
-	if e != nil {
-		return nil, e
-	}
-	if !st.Mode().IsRegular() {
-		return nil, ErrStudyInvalid
-	}
-	return r.Open(rel)
+	return openRegularPath(r, rel)
 }
 
 func (l *Library) ApplySyncFiles(fn func() error) error {

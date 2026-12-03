@@ -82,7 +82,7 @@ func domainPath(field string) bool {
 func localAbsolute(v string) bool {
 	return strings.HasPrefix(v, "/") || strings.HasPrefix(v, "~"+"/") || strings.HasPrefix(v, "file:") || strings.Contains(v, "\\") || len(v) > 2 && v[1] == ':' && v[2] == '/'
 }
-func walkBundleFiles(h CanvasHandle, rel string, visit func(string, fs.DirEntry) error) error {
+func walkBundleFiles(h CanvasHandle, rel string, visit func(string) error) error {
 	if err := checkedStudyDir(h.Root, rel, false); err != nil {
 		if os.IsNotExist(err) {
 			return nil
@@ -112,7 +112,7 @@ func walkBundleFiles(h CanvasHandle, rel string, visit func(string, fs.DirEntry)
 		if !info.Mode().IsRegular() {
 			return ErrStudyInvalid
 		}
-		return visit(file, entry)
+		return visit(file)
 	})
 }
 
@@ -220,7 +220,7 @@ func (l *Library) snapshotBundle(ctx context.Context, h CanvasHandle, withMedia 
 	}
 	for _, dir := range []string{"study-assets", "study-commits", "study-drafts", "study-conversations"} {
 		folder := h.Dir + "/" + dir
-		if err = walkBundleFiles(h, folder, func(file string, entry fs.DirEntry) error {
+		if err = walkBundleFiles(h, folder, func(file string) error {
 			rel := strings.TrimPrefix(file, folder+"/")
 			if strings.HasSuffix(rel, ".tmp") || strings.Contains(rel, ".pre-v") || !withMedia && isVideoFile(rel) {
 				return nil
@@ -233,14 +233,11 @@ func (l *Library) snapshotBundle(ctx context.Context, h CanvasHandle, withMedia 
 			if path.Ext(rel) != ".json" {
 				return ErrStudyInvalid
 			}
-			info, err := entry.Info()
-			if err != nil {
-				return err
+			limit := int64(StudyDocumentLimit)
+			if dir == "study-drafts" {
+				limit = 128 << 10
 			}
-			if info.Size() > StudyDocumentLimit || dir == "study-drafts" && info.Size() > 128<<10 {
-				return ErrStudyLimit
-			}
-			raw, err := h.Root.ReadFile(file)
+			raw, err := readCanvasBytes(h.Root, file, limit)
 			if err != nil {
 				return err
 			}

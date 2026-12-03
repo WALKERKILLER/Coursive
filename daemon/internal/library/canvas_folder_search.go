@@ -61,7 +61,7 @@ func (l *Library) SearchCanvasFolder(ctx context.Context, id, dir, query string)
 		}
 		hit := strings.Contains(strings.ToLower(entry.Name()), query)
 		if !hit && !entry.IsDir() && plainMaterial(entry.Name()) {
-			f, err := openPublicMaterial(sub, rel)
+			f, err := openRegularPath(sub, rel)
 			if err != nil {
 				return err
 			}

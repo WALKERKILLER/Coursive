@@ -232,7 +232,7 @@ func (l *Library) CanvasPDFPage(ctx context.Context, id, source string, page int
 		if err != nil {
 			return out, err
 		}
-		file, err := openPublicMaterial(parent, leaf)
+		file, err := openRegularPath(parent, leaf)
 		parent.Close()
 		if os.IsNotExist(err) {
 			continue

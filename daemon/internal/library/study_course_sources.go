@@ -3,7 +3,7 @@ package library
 import (
 	"context"
 	"encoding/json"
-	"io"
+	"errors"
 	"os"
 	"path"
 	"strings"
@@ -74,19 +74,11 @@ func readBoundedStudyFile(root *os.Root, rel string) ([]byte, error) {
 	if path.Clean(rel) != rel || checkedStudyDir(root, path.Dir(rel), false) != nil {
 		return nil, ErrStudyInvalid
 	}
-	st, e := root.Lstat(rel)
-	if e != nil || !st.Mode().IsRegular() {
+	b, err := readCanvasBytes(root, rel, 32<<20)
+	if errors.Is(err, os.ErrNotExist) || errors.Is(err, os.ErrPermission) {
 		return nil, ErrStudyInvalid
 	}
-	if st.Size() > 32<<20 {
-		return nil, ErrStudyLimit
-	}
-	f, e := root.Open(rel)
-	if e != nil {
-		return nil, e
-	}
-	defer f.Close()
-	return io.ReadAll(io.LimitReader(f, (32<<20)+1))
+	return b, err
 }
 func (l *Library) ReadCanvasSource(ctx context.Context, canvas string, q StudySourceRead) (StudyCourseSource, error) {
 	var out StudyCourseSource

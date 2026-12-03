@@ -36,7 +36,7 @@ func (l *Library) PrepareFolderPDF(ctx context.Context, id, rel string, parser M
 		return out, err
 	}
 	defer folder.Close()
-	source, err := openPublicMaterial(folder, rel)
+	source, err := openRegularPath(folder, rel)
 	if err != nil {
 		return out, err
 	}
@@ -62,7 +62,7 @@ func (l *Library) PrepareCourseware(ctx context.Context, a store.Asset, parser M
 		return out, err
 	}
 	defer root.Close()
-	source, err := openPublicMaterial(root, a.Path)
+	source, err := openRegularPath(root, a.Path)
 	if err != nil {
 		return out, err
 	}
@@ -165,7 +165,7 @@ func (l *Library) prepareMaterial(ctx context.Context, source *os.File, label, c
 				previous.Close()
 				return ParseInfo{}, ErrStudyInvalid
 			}
-			f, err := openPublicMaterial(previous, "full.md")
+			f, err := openRegularPath(previous, "full.md")
 			if err == nil {
 				f.Close()
 				previous.Close()
@@ -228,7 +228,7 @@ func (l *Library) prepareMaterial(ctx context.Context, source *os.File, label, c
 		if rel == "parse.json" || !entry.Type().IsRegular() {
 			return ErrStudyInvalid
 		}
-		f, e := openPublicMaterial(result, rel)
+		f, e := openRegularPath(result, rel)
 		if e != nil {
 			return e
 		}
@@ -246,7 +246,7 @@ func (l *Library) prepareMaterial(ctx context.Context, source *os.File, label, c
 	if err != nil {
 		return out, err
 	}
-	f, err := openPublicMaterial(staged, "full.md")
+	f, err := openRegularPath(staged, "full.md")
 	if err != nil {
 		return out, err
 	}
@@ -300,6 +300,6 @@ func (l *Library) OpenDerivedMaterial(rel string) (*os.File, bool, error) {
 		return nil, true, err
 	}
 	defer r.Close()
-	f, err := openPublicMaterial(r, rel)
+	f, err := openRegularPath(r, rel)
 	return f, true, err
 }

@@ -26,7 +26,7 @@ type CanvasHandle struct {
 // The caller resolves the owning directory. Check the opened file and bound the
 // actual read as well as its initial size, since a sync can replace or grow it.
 func readCanvasBytes(root *os.Root, rel string, limit int64) ([]byte, error) {
-	f, err := openRegular(root, rel)
+	f, err := openRegularPath(root, rel)
 	if err != nil {
 		return nil, err
 	}
