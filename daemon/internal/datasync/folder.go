@@ -306,10 +306,6 @@ func (f *folderStorage) close() {
 	}
 }
 func (s *Service) configureFolder(ctx context.Context, in Settings) (Status, error) {
-	if !s.runMu.TryLock() {
-		return Status{}, ErrBusy
-	}
-	defer s.runMu.Unlock()
 	if len(in.CourseIDs) == 0 {
 		return Status{}, errors.New("请至少选择一门课程")
 	}

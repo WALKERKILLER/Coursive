@@ -309,14 +309,17 @@ func (s *Service) checkWebDAV(ctx context.Context, c config, pass, probe string)
 	return dir.CheckWrite(ctx, probe)
 }
 
-// Configure saves the WebDAV account after checking it can create the
-// sync folder and write and delete files in it.
+// Configure checks the destination and publishes the new configuration between syncs.
 func (s *Service) Configure(ctx context.Context, in Settings) (Status, error) {
+	if in.Kind != "" && in.Kind != "webdav" && in.Kind != "folder" {
+		return Status{}, errors.New("不支持的同步方式")
+	}
+	if !s.runMu.TryLock() {
+		return Status{}, ErrBusy
+	}
+	defer s.runMu.Unlock()
 	if in.Kind == "folder" {
 		return s.configureFolder(ctx, in)
-	}
-	if in.Kind != "" && in.Kind != "webdav" {
-		return Status{}, errors.New("不支持的同步方式")
 	}
 	var account config
 	pass, err := s.prepareWebDAV(in, &account)
@@ -327,8 +330,8 @@ func (s *Service) Configure(ctx context.Context, in Settings) (Status, error) {
 		return Status{}, err
 	}
 	s.mu.Lock()
-	if s.cfg.URL != account.URL || s.cfg.Folder != account.Folder || s.cfg.User != account.User {
-		// Another remote: nothing agreed with the old one applies.
+	if s.cfg.Kind == "folder" || s.cfg.URL != account.URL || s.cfg.Folder != account.Folder || s.cfg.User != account.User {
+		// Even in the same collection, course folders use a separate manifest.
 		s.cfg.Base, s.cfg.StateHash, s.cfg.Last = nil, "", nil
 	}
 	if s.cfg.Media && !in.Media {

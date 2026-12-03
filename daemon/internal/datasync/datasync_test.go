@@ -253,6 +253,83 @@ func TestWebDAVSavedAccountScope(t *testing.T) {
 	}
 }
 
+func TestSwitchToWholeLibraryAtSameWebDAVFolder(t *testing.T) {
+	srv := davServer(t)
+	a, b := newDevice(t), newDevice(t)
+	const note = "library/courses/pilot/note.md"
+	const original = "library/courses/pilot/recording.mp4"
+	a.write(t, "library/courses/pilot/course.json", `{"id":"pilot","title":"Pilot"}`, 0)
+	a.write(t, note, "own notes", 0)
+	a.write(t, original, "course recording", 0)
+	pass := "secret"
+	settings := Settings{Kind: "folder", CourseIDs: []string{"pilot"}, Folder: "shared", URL: srv.URL + "/dav", User: "me", Pass: &pass, Media: true}
+	if _, err := a.Configure(t.Context(), settings); err != nil {
+		t.Fatal(err)
+	}
+	a.sync(t)
+	if st := a.Status(); st.Files == 0 || st.Last == nil {
+		t.Fatal("course folder was not published")
+	}
+	settings.Kind, settings.CourseIDs, settings.Pass = "webdav", nil, nil
+	st, err := a.Configure(t.Context(), settings)
+	if err != nil || !st.HasPassword || st.Files != 0 || st.Last != nil {
+		t.Fatalf("after mode switch: files=%d last=%v password_saved=%t error=%v", st.Files, st.Last, st.HasPassword, err)
+	}
+	if res := a.sync(t); res.Deleted != 0 || a.read(original) != "course recording" {
+		t.Fatalf("first whole-library sync: %+v", res)
+	}
+	settings.Pass = &pass
+	if _, err := b.Configure(t.Context(), settings); err != nil {
+		t.Fatal(err)
+	}
+	b.sync(t)
+	if b.read(note) != "own notes" || b.read(original) != "course recording" {
+		t.Fatal("the second device did not receive the unchanged originals")
+	}
+}
+
+func TestRunningSyncKeepsItsConfiguration(t *testing.T) {
+	srv := davServer(t)
+	d := newDevice(t)
+	connect(t, d, srv.URL, true)
+	started, release := make(chan struct{}), make(chan struct{})
+	done := make(chan error, 1)
+	d.Publish = func(kind string, _ any) {
+		if kind == "sync_progress" {
+			select {
+			case <-started:
+			default:
+				close(started)
+				<-release
+			}
+		}
+	}
+	go func() {
+		_, err := d.Sync(t.Context())
+		done <- err
+	}()
+	select {
+	case <-started:
+	case err := <-done:
+		t.Fatalf("sync stopped before publishing progress: %v", err)
+	}
+	defer func() {
+		close(release)
+		if err := <-done; err != nil {
+			t.Errorf("original sync: %v", err)
+		}
+	}()
+	for _, kind := range []string{"webdav", "folder"} {
+		_, err := d.Configure(t.Context(), Settings{Kind: kind, URL: srv.URL + "/dav", User: "me", Folder: "another", CourseIDs: []string{"pilot"}})
+		if !errors.Is(err, ErrBusy) {
+			t.Errorf("running sync allowed %s reconfiguration: %v", kind, err)
+		}
+	}
+	if st := d.Status(); st.Folder != "Coursive/备份" || st.Kind != "webdav" {
+		t.Fatal("running sync changed its destination")
+	}
+}
+
 func TestSyncSetupAndPreviewRequireTheSelectedAccount(t *testing.T) {
 	s := newDevice(t).Service
 	s.Status()
