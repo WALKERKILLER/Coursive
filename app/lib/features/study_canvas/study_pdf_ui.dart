@@ -234,7 +234,6 @@ class _CanvasPdfState extends State<_CanvasPdf> {
       return PDFDock(
         key: _reader,
         freezeScroll: widget.owner._contacts.pdfPinching,
-        embedded: true,
         shapeAssist:
             widget.owner._palette.presets[widget.owner._palette.presetIndex].shapeAssist,
         pressureThreshold: widget.owner._palette.pressureEraser

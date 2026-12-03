@@ -435,11 +435,9 @@ class PDFDock extends StatefulWidget {
   const PDFDock({
     super.key,
     required this.pdf,
-    this.onClose,
     this.legacyInk,
     this.onEraseLegacy,
     this.allowMouseInk = true,
-    this.embedded = false,
     this.freezeScroll = false,
     this.shapeAssist = false,
     this.pressureThreshold,
@@ -454,12 +452,11 @@ class PDFDock extends StatefulWidget {
     this.horizontal = false,
     this.firstPage = 1,
     this.onPage,
-    this.onTool,
+    required this.onTool,
     this.singlePage,
   });
   final DockPDF pdf;
-  final VoidCallback? onClose;
-  final bool freezeScroll, shapeAssist, embedded;
+  final bool freezeScroll, shapeAssist;
   final double? pressureThreshold;
   final double canvasZoom;
   final bool horizontal, erasing, allowMouseInk, squareTip, marker;
@@ -470,7 +467,7 @@ class PDFDock extends StatefulWidget {
   final int firstPage;
   final int? singlePage;
   final ValueChanged<int>? onPage;
-  final ValueChanged<bool>? onTool;
+  final ValueChanged<bool> onTool;
   final PDFEraseGesture? onEraseLegacy;
   final CustomPainter? Function(int page, Size original)? legacyInk;
   @override
@@ -483,7 +480,7 @@ class PDFDockState extends State<PDFDock> with WidgetsBindingObserver {
   Timer? _saveTimer;
   bool _disposing = false;
   String? _error;
-  bool _mousePen = true, _localErase = false;
+  bool _mousePen = true;
   late final PageController _pages = PageController(
     initialPage: (widget.firstPage - 1).clamp(0, pdf.sizes.length - 1),
   );
@@ -591,7 +588,7 @@ class PDFDockState extends State<PDFDock> with WidgetsBindingObserver {
     pressureThreshold: widget.pressureThreshold,
     zoom: widget.canvasZoom,
     mousePen: widget.allowMouseInk && _mousePen,
-    erasing: widget.erasing || _localErase,
+    erasing: widget.erasing,
     eraseMode: widget.eraseMode,
     eraseRadius: widget.eraseRadius,
     legacyInk: widget.legacyInk?.call(i + 1, pdf.sizes[i]),
@@ -647,10 +644,21 @@ class PDFDockState extends State<PDFDock> with WidgetsBindingObserver {
     );
   }
 
+  Widget _saveError(String message) => Row(
+    children: [
+      Expanded(child: SelectableText(message)),
+      TextButton(onPressed: flush, child: Text(l10n.commonRetry)),
+    ],
+  );
+
   @override
   Widget build(BuildContext context) {
     if (widget.singlePage case final int page) {
-      return Center(child: _sheet(page - 1));
+      final sheet = Center(child: _sheet(page - 1));
+      if (_error case final String message) {
+        return Column(children: [_saveError(message), Expanded(child: sheet)]);
+      }
+      return sheet;
     }
     return Material(
       color: Theme.of(context).colorScheme.surface,
@@ -660,43 +668,24 @@ class PDFDockState extends State<PDFDock> with WidgetsBindingObserver {
             children: [
               const SizedBox(width: 8),
               Expanded(
-                child: widget.embedded
-                    ? Text(
-                        pdf.dirty
-                            ? l10n.pdfDockSaving
-                            : pdf.revision.isEmpty
-                            ? l10n.pdfDockHint
-                            : l10n.pdfDockSaved,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.labelSmall,
-                      )
-                    : Tooltip(
-                        message: pdf.output,
-                        child: Text(
-                          '${path
-                                  .basenameWithoutExtension(pdf.output)
-                                  .replaceFirst(
-                                    RegExp(
-                                      '${RegExp.escape(l10n.pdfDockSuffix)}\$',
-                                    ),
-                                    '',
-                                  )}.pdf',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
+                child: Text(
+                  pdf.dirty
+                      ? l10n.pdfDockSaving
+                      : pdf.revision.isEmpty
+                      ? l10n.pdfDockHint
+                      : l10n.pdfDockSaved,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.labelSmall,
+                ),
               ),
               IconButton(
                 tooltip: l10n.pdfDockPen,
                 isSelected: _mousePen,
                 onPressed: () {
-                  if (widget.erasing || _localErase) {
-                    setState(() {
-                      _localErase = false;
-                      _mousePen = true;
-                    });
-                    widget.onTool?.call(false);
+                  if (widget.erasing) {
+                    setState(() => _mousePen = true);
+                    widget.onTool(false);
                   } else {
                     setState(() => _mousePen = !_mousePen);
                   }
@@ -706,15 +695,8 @@ class PDFDockState extends State<PDFDock> with WidgetsBindingObserver {
               IconButton(
                 tooltip: l10n.pdfCardEraser,
                 icon: const Icon(Icons.auto_fix_normal),
-                isSelected: widget.erasing || _localErase,
-                onPressed: () {
-                  final next = !(widget.erasing || _localErase);
-                  if (widget.onTool != null) {
-                    widget.onTool!(next);
-                  } else {
-                    setState(() => _localErase = next);
-                  }
-                },
+                isSelected: widget.erasing,
+                onPressed: () => widget.onTool(!widget.erasing),
               ),
               if (!widget.horizontal)
                 PopupMenuButton<int>(
@@ -739,36 +721,9 @@ class PDFDockState extends State<PDFDock> with WidgetsBindingObserver {
                     }
                   },
                 ),
-              if (widget.onClose != null)
-                IconButton(
-                  tooltip: l10n.commonClose,
-                  onPressed: widget.onClose,
-                  icon: const Icon(Icons.close),
-                ),
             ],
           ),
-          if (_error != null)
-            Row(
-              children: [
-                Expanded(child: SelectableText(_error!)),
-                TextButton(onPressed: flush, child: Text(l10n.commonRetry)),
-              ],
-            )
-          else if (!widget.embedded)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Padding(
-                padding: const EdgeInsets.only(left: 10),
-                child: Text(
-                  pdf.dirty
-                      ? l10n.pdfDockSaving
-                      : pdf.revision.isEmpty
-                      ? l10n.pdfDockHint
-                      : l10n.pdfDockSaved,
-                  style: Theme.of(context).textTheme.labelSmall,
-                ),
-              ),
-            ),
+          if (_error case final String message) _saveError(message),
           const Divider(height: 1),
           Expanded(
             child: widget.horizontal

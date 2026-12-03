@@ -63,7 +63,7 @@ fi
       addTearDown(() => pdf.cache.delete(recursive: true));
       await t.pumpWidget(
         MaterialApp(
-          home: Scaffold(body: PDFDock(pdf: pdf, singlePage: 1)),
+          home: Scaffold(body: PDFDock(pdf: pdf, singlePage: 1, onTool: (_) {})),
         ),
       );
       await t.pumpAndSettle();
@@ -145,7 +145,7 @@ fi
             child: SizedBox(
               width: 360,
               height: 450,
-              child: PDFDock(key: key, pdf: pdf),
+              child: PDFDock(key: key, pdf: pdf, onTool: (_) {}),
             ),
           ),
         ),
@@ -174,6 +174,7 @@ fi
             body: PDFDock(
               pdf: pdf,
               singlePage: 1,
+              onTool: (_) {},
               shapeAssist: true,
               pressureThreshold: .8,
             ),
@@ -239,6 +240,7 @@ fi
               key: key,
               pdf: pdf,
               singlePage: 1,
+              onTool: (_) {},
               erasing: true,
               eraseMode: 'partial',
             ),
@@ -303,9 +305,15 @@ fi
         DockStroke(2, [const Offset(.2, .5), const Offset(.8, .5)]),
       );
       pdf.savedCount = 1;
+      var erasing = false;
       await t.pumpWidget(
         MaterialApp(
-          home: Scaffold(body: PDFDock(pdf: pdf, horizontal: true)),
+          home: Scaffold(body: StatefulBuilder(builder: (context, update) => PDFDock(
+            pdf: pdf,
+            horizontal: true,
+            erasing: erasing,
+            onTool: (value) => update(() => erasing = value),
+          ))),
         ),
       );
       expect(find.byIcon(Icons.border_right), findsNothing);
@@ -340,13 +348,32 @@ fi
       await t.pumpWidget(const SizedBox());
     },
   );
+  testWidgets('a failed single-page save keeps the pen stroke available for retry', (t) async {
+    final pdf = TestPDF()..failNextSave = true;
+    addTearDown(() => pdf.cache.delete(recursive: true));
+    await t.pumpWidget(MaterialApp(home: Scaffold(
+      body: PDFDock(pdf: pdf, singlePage: 1, onTool: (_) {}),
+    )));
+    await t.pumpAndSettle();
+    final paper = t.getCenter(find.byKey(const ValueKey('pdf-committed-ink')));
+    await t.dragFrom(paper, const Offset(40, 10), kind: ui.PointerDeviceKind.stylus);
+    await t.pump(const Duration(seconds: 1));
+    await t.pumpAndSettle();
+    expect(pdf.savedCount, 0);
+    final stroke = pdf.strokes.single;
+    await t.tap(find.text('重试'));
+    await t.pumpAndSettle();
+    expect(pdf.savedCount, 1);
+    expect(pdf.strokes.single, same(stroke));
+    expect(find.text('重试'), findsNothing);
+    await t.pumpWidget(const SizedBox());
+  });
+
   testWidgets(
     'finger scrolls the dock; pen writes to the later page and commits on close',
     (tester) async {
       final pdf = TestPDF();
       addTearDown(() => pdf.cache.delete(recursive: true));
-      final key = GlobalKey<PDFDockState>();
-      var closed = false;
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
@@ -355,13 +382,7 @@ fi
               child: SizedBox(
                 width: 360,
                 height: 450,
-                child: PDFDock(
-                  key: key,
-                  pdf: pdf,
-                  onClose: () {
-                    closed = true;
-                  },
-                ),
+                child: PDFDock(pdf: pdf, onTool: (_) {}),
               ),
             ),
           ),
@@ -388,16 +409,13 @@ fi
         const Offset(40, 10),
         kind: ui.PointerDeviceKind.stylus,
       );
-      await tester.runAsync(() async {
-        expect(await key.currentState!.flush(), true);
-      });
       await tester.pump();
       expect(scroll.pixels, position);
       expect(pdf.strokes.single.page, greaterThan(1));
-      expect(pdf.savedCount, 1);
-      await tester.tap(find.byTooltip('关闭'));
-      expect(closed, true);
+      expect(pdf.savedCount, 0);
       await tester.pumpWidget(const SizedBox());
+      await tester.pump();
+      expect(pdf.savedCount, 1);
     },
   );
 }
@@ -428,10 +446,15 @@ class TestPDF extends Fake implements DockPDF {
   @override
   Future<void> save() async {
     saves++;
+    if (failNextSave) {
+      failNextSave = false;
+      throw const FileSystemException('simulated write failure');
+    }
     savedCount = strokes.length;
     revision = 'updated';
   }
 
+  bool failNextSave = false;
   int saves = 0;
   final rendered = <int>[];
   @override
