@@ -8,7 +8,7 @@ import '../courses/course_page.dart';
 import '../../l10n/l10n.dart';
 import '../../widgets/coursive_markdown.dart';
 import '../../widgets/states.dart';
-import '../library/note_reader.dart';
+import '../library/markdown_material.dart';
 import '../library/notebooks.dart';
 import '../study_canvas/canvas_page.dart';
 
@@ -121,7 +121,7 @@ class _UnifiedResultsState extends State<UnifiedResults> {
       case 'note':
         Navigator.push(
           context,
-          MaterialPageRoute(builder: (_) => NotePage(noteId: h['note_id'])),
+          MaterialPageRoute(builder: (_) => MarkdownMaterialPage.note(h['note_id'])),
         );
       case 'transcript':
         seekOrOpen(

@@ -1140,9 +1140,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get noteUntitled => '未命名笔记';
 
   @override
-  String get noteSaved => '笔记已保存';
-
-  @override
   String commonSaveFailed(Object e) {
     return '保存失败：$e';
   }
@@ -1154,21 +1151,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get commonEdit => '编辑';
 
   @override
-  String get commonPreview => '预览';
-
-  @override
   String noteEditorHint(Object value) {
     return '支持 Markdown。$value内容保存在课程库的 notes 文件夹。';
   }
-
-  @override
-  String get noteEditorHintTimestamp => '点“插入时间”记录当前播放位置，';
-
-  @override
-  String get noteInsertTime => '插入时间';
-
-  @override
-  String get noteUnsaved => '未保存';
 
   @override
   String get screenLibrary => '资料库';
@@ -1180,62 +1165,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get commonOpenFolder => '打开文件夹';
 
   @override
-  String get noteDeleteTitle => '删除这篇笔记？';
-
-  @override
-  String get noteDeleteBody => '笔记文件会从课程库中删除。';
-
-  @override
-  String get noteNew => '新笔记';
-
-  @override
   String get commonFind => '查找';
 
   @override
   String get commonContents => '目录';
-
-  @override
-  String get noteOpenLecture => '打开对应课次';
-
-  @override
-  String get noteCopiedMarkdown => '已复制 Markdown';
-
-  @override
-  String get noteCopyMarkdown => '复制 Markdown';
-
-  @override
-  String noteUpdated(Object value) {
-    return '· $value更新';
-  }
-
-  @override
-  String get noteByAssistant => '助手整理';
-
-  @override
-  String get noteMine => '我的笔记';
-
-  @override
-  String noteSlideRef(Object slideIdx, Object value) {
-    return 'PPT 第 $slideIdx 张 · $value';
-  }
-
-  @override
-  String noteAudioRef(Object value) {
-    return '课堂原声 · $value';
-  }
-
-  @override
-  String noteSlideAt(Object idx, Object value) {
-    return '当时的 PPT · 第 $idx 张，$value 起';
-  }
-
-  @override
-  String notePlayFrom(Object value) {
-    return '从 $value 播放';
-  }
-
-  @override
-  String get noteNoTranscriptHere => '这段没有文字稿';
 
   @override
   String get coursewareGone => '课件已不存在';
@@ -1247,22 +1180,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String coursewareReadFailed(Object statusCode) {
     return '读取失败：HTTP $statusCode';
   }
-
-  @override
-  String get readerFullscreen => '全屏阅读';
-
-  @override
-  String coursewareParsedBy(Object value) {
-    return 'MinerU 解析$value';
-  }
-
-  @override
-  String coursewarePages(Object pages) {
-    return ' · $pages 页';
-  }
-
-  @override
-  String get readerOpen => '在阅读器中打开';
 
   @override
   String get chatNew => '新对话';
@@ -5341,9 +5258,6 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get noteEmptyPreview => '_（空）_';
-
-  @override
   String get downloadsSelectJobs => '选择任务';
 
   @override
@@ -7055,9 +6969,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get documentCreate => '新建';
-
-  @override
-  String get documentMarkdown => '文字笔记';
 
   @override
   String get courseDocuments => '笔记与画布';

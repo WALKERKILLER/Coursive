@@ -2038,12 +2038,6 @@ abstract class AppLocalizations {
   /// **'未命名笔记'**
   String get noteUntitled;
 
-  /// No description provided for @noteSaved.
-  ///
-  /// In zh, this message translates to:
-  /// **'笔记已保存'**
-  String get noteSaved;
-
   /// No description provided for @commonSaveFailed.
   ///
   /// In zh, this message translates to:
@@ -2062,35 +2056,11 @@ abstract class AppLocalizations {
   /// **'编辑'**
   String get commonEdit;
 
-  /// No description provided for @commonPreview.
-  ///
-  /// In zh, this message translates to:
-  /// **'预览'**
-  String get commonPreview;
-
   /// No description provided for @noteEditorHint.
   ///
   /// In zh, this message translates to:
   /// **'支持 Markdown。{value}内容保存在课程库的 notes 文件夹。'**
   String noteEditorHint(Object value);
-
-  /// No description provided for @noteEditorHintTimestamp.
-  ///
-  /// In zh, this message translates to:
-  /// **'点“插入时间”记录当前播放位置，'**
-  String get noteEditorHintTimestamp;
-
-  /// No description provided for @noteInsertTime.
-  ///
-  /// In zh, this message translates to:
-  /// **'插入时间'**
-  String get noteInsertTime;
-
-  /// No description provided for @noteUnsaved.
-  ///
-  /// In zh, this message translates to:
-  /// **'未保存'**
-  String get noteUnsaved;
 
   /// No description provided for @screenLibrary.
   ///
@@ -2110,24 +2080,6 @@ abstract class AppLocalizations {
   /// **'打开文件夹'**
   String get commonOpenFolder;
 
-  /// No description provided for @noteDeleteTitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'删除这篇笔记？'**
-  String get noteDeleteTitle;
-
-  /// No description provided for @noteDeleteBody.
-  ///
-  /// In zh, this message translates to:
-  /// **'笔记文件会从课程库中删除。'**
-  String get noteDeleteBody;
-
-  /// No description provided for @noteNew.
-  ///
-  /// In zh, this message translates to:
-  /// **'新笔记'**
-  String get noteNew;
-
   /// No description provided for @commonFind.
   ///
   /// In zh, this message translates to:
@@ -2139,72 +2091,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'目录'**
   String get commonContents;
-
-  /// No description provided for @noteOpenLecture.
-  ///
-  /// In zh, this message translates to:
-  /// **'打开对应课次'**
-  String get noteOpenLecture;
-
-  /// No description provided for @noteCopiedMarkdown.
-  ///
-  /// In zh, this message translates to:
-  /// **'已复制 Markdown'**
-  String get noteCopiedMarkdown;
-
-  /// No description provided for @noteCopyMarkdown.
-  ///
-  /// In zh, this message translates to:
-  /// **'复制 Markdown'**
-  String get noteCopyMarkdown;
-
-  /// No description provided for @noteUpdated.
-  ///
-  /// In zh, this message translates to:
-  /// **'· {value}更新'**
-  String noteUpdated(Object value);
-
-  /// No description provided for @noteByAssistant.
-  ///
-  /// In zh, this message translates to:
-  /// **'助手整理'**
-  String get noteByAssistant;
-
-  /// No description provided for @noteMine.
-  ///
-  /// In zh, this message translates to:
-  /// **'我的笔记'**
-  String get noteMine;
-
-  /// No description provided for @noteSlideRef.
-  ///
-  /// In zh, this message translates to:
-  /// **'PPT 第 {slideIdx} 张 · {value}'**
-  String noteSlideRef(Object slideIdx, Object value);
-
-  /// No description provided for @noteAudioRef.
-  ///
-  /// In zh, this message translates to:
-  /// **'课堂原声 · {value}'**
-  String noteAudioRef(Object value);
-
-  /// No description provided for @noteSlideAt.
-  ///
-  /// In zh, this message translates to:
-  /// **'当时的 PPT · 第 {idx} 张，{value} 起'**
-  String noteSlideAt(Object idx, Object value);
-
-  /// No description provided for @notePlayFrom.
-  ///
-  /// In zh, this message translates to:
-  /// **'从 {value} 播放'**
-  String notePlayFrom(Object value);
-
-  /// No description provided for @noteNoTranscriptHere.
-  ///
-  /// In zh, this message translates to:
-  /// **'这段没有文字稿'**
-  String get noteNoTranscriptHere;
 
   /// No description provided for @coursewareGone.
   ///
@@ -2223,30 +2109,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'读取失败：HTTP {statusCode}'**
   String coursewareReadFailed(Object statusCode);
-
-  /// No description provided for @readerFullscreen.
-  ///
-  /// In zh, this message translates to:
-  /// **'全屏阅读'**
-  String get readerFullscreen;
-
-  /// No description provided for @coursewareParsedBy.
-  ///
-  /// In zh, this message translates to:
-  /// **'MinerU 解析{value}'**
-  String coursewareParsedBy(Object value);
-
-  /// No description provided for @coursewarePages.
-  ///
-  /// In zh, this message translates to:
-  /// **' · {pages} 页'**
-  String coursewarePages(Object pages);
-
-  /// No description provided for @readerOpen.
-  ///
-  /// In zh, this message translates to:
-  /// **'在阅读器中打开'**
-  String get readerOpen;
 
   /// No description provided for @chatNew.
   ///
@@ -9326,12 +9188,6 @@ abstract class AppLocalizations {
   /// **' · 缓存命中 {value}'**
   String contextCacheHit(Object value);
 
-  /// No description provided for @noteEmptyPreview.
-  ///
-  /// In zh, this message translates to:
-  /// **'_（空）_'**
-  String get noteEmptyPreview;
-
   /// No description provided for @downloadsSelectJobs.
   ///
   /// In zh, this message translates to:
@@ -12372,12 +12228,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'新建'**
   String get documentCreate;
-
-  /// No description provided for @documentMarkdown.
-  ///
-  /// In zh, this message translates to:
-  /// **'文字笔记'**
-  String get documentMarkdown;
 
   /// No description provided for @courseDocuments.
   ///

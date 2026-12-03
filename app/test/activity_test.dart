@@ -4,12 +4,72 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:coursive/core/activity_tracker.dart';
 import 'package:coursive/core/app_state.dart';
 import 'package:coursive/core/daemon_service.dart';
-import 'package:coursive/core/models.dart';
+import 'package:coursive/core/api.dart';
+import 'package:coursive/core/plugins.dart';
+import 'package:provider/provider.dart';
 import 'package:coursive/features/activity/activity_page.dart';
-import 'package:coursive/features/library/note_reader.dart';
+import 'package:coursive/features/library/markdown_material.dart';
 import 'package:coursive/widgets/heatmap.dart';
 
+class _NoteApi extends Api {
+  _NoteApi() : super('', '');
+  String body = '# 栈\n\n后进先出。';
+  bool conflict = false;
+  Map? submitted;
+  @override
+  Future<dynamic> get(String path, [Map<String,String>? query]) async {
+    if (path != '/api/notes/n1') throw StateError(path);
+    return {'id':'n1','title':'第一讲','body':body,'lecture_id':'L1','path':'c/n1.md'};
+  }
+  @override
+  Future<dynamic> put(String path, Object data) async {
+    if (path != '/api/notes') throw StateError(path);
+    submitted = data as Map;
+    if (conflict) throw ApiError(409, 'conflict');
+    body = submitted!['body'] as String;
+    return {};
+  }
+}
+class _NoteApp extends AppState {
+  _NoteApp(this.api) : super(DaemonService());
+  @override
+  final _NoteApi api;
+}
+Future<void> _openNote(WidgetTester tester, _NoteApi api) async {
+  final app = _NoteApp(api);
+  await tester.pumpWidget(MultiProvider(
+    providers: [
+      ChangeNotifierProvider<AppState>.value(value: app),
+      ChangeNotifierProvider(create: (_) => PluginStore(app)),
+      ChangeNotifierProvider(create: (_) => ScreenContext()),
+    ],
+    child: const MaterialApp(home: MarkdownMaterialPage.note('n1')),
+  ));
+  await tester.pumpAndSettle();
+}
+
 void main() {
+  testWidgets('concurrent note edits keep the original base and the unsaved Markdown', (tester) async {
+    final api = _NoteApi()..conflict = true;
+    final original = api.body;
+    await _openNote(tester, api);
+    await tester.tap(find.byTooltip('编辑'));
+    await tester.pumpAndSettle();
+    final field = find.byType(TextFormField).last;
+    await tester.enterText(field, 'my draft');
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    expect(api.submitted!['base_body'], original);
+    expect(api.body, original);
+    expect(find.text('my draft'), findsOneWidget);
+    expect(find.textContaining('conflict'), findsOneWidget);
+    api.conflict = false;
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    expect(api.body, 'my draft');
+    expect(find.byType(AlertDialog), findsNothing);
+  });
+
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('heatmap layout', () {
@@ -97,8 +157,7 @@ void main() {
     testWidgets('the note reader beside the player counts reading', (tester) async {
       ActivityTracker.instance = t;
       addTearDown(() => ActivityTracker.instance = null);
-      final note = Note({'id': 'n1', 'title': '第一讲', 'body': '# 栈\n\n后进先出。', 'lecture_id': 'L1', 'path': 'c/n1.md'});
-      await tester.pumpWidget(MaterialApp(home: Scaffold(body: NoteInlineReader(note: note, onBack: () {}, onEdit: () {}))));
+      await _openNote(tester, _NoteApi());
       advance(30);
       expect(t.pendingSeconds, isEmpty); // nothing before the first interaction
       await tester.tap(find.text('后进先出。'));

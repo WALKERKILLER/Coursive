@@ -11,7 +11,7 @@ import '../../core/android_bridge.dart';
 import '../../core/api.dart';
 import '../../core/open_path.dart';
 import '../../core/models.dart';
-import 'note_reader.dart';
+import 'markdown_material.dart';
 import '../../l10n/l10n.dart';
 
 /// The drawer and the library page browse the same daemon-owned directory.

@@ -10,7 +10,7 @@ import '../../core/plugins.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/coursive_markdown.dart';
 import '../../widgets/states.dart';
-import '../library/note_reader.dart' show openRef;
+import '../library/markdown_material.dart' show openRef;
 import '../assistant/assistant_panel.dart' show askInSheet;
 import '../../l10n/l10n.dart';
 

@@ -39,7 +39,7 @@ import '../player/recording_navigation.dart';
 import '../materials/unified_search.dart';
 import '../library/canvas_folder_browser.dart';
 import '../courseware/course_files.dart';
-import '../library/note_reader.dart' show openRef;
+import '../library/markdown_material.dart' show openRef;
 import '../plugins/canvas_fallback.dart';
 import '../plugins/plugin_actions.dart' show PluginViewPatch;
 import '../plugins/plugin_contributions.dart' show PluginViewPatchScope;

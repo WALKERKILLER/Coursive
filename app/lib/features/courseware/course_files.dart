@@ -45,7 +45,9 @@ class _CourseFilesState extends State<CourseFiles> {
       if (snapshot.hasError) {
         return Center(
           child: TextButton(
-            onPressed: () => setState(() => _files = _load()),
+            onPressed: () => setState(() {
+              _files = _load();
+            }),
             child: Text(l10n.catalogLoadFailed('${snapshot.error}')),
           ),
         );

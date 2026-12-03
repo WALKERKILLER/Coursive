@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:coursive/core/api.dart';
-import 'package:coursive/features/library/note_reader.dart';
+import 'package:coursive/features/library/markdown_material.dart';
 import 'package:coursive/widgets/md_reader.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';

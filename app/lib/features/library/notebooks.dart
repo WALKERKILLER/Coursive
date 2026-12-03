@@ -11,7 +11,7 @@ import 'package:provider/provider.dart';
 import '../../core/app_state.dart';
 import '../../l10n/l10n.dart';
 import '../../widgets/states.dart';
-import 'note_reader.dart';
+import 'markdown_material.dart';
 
 // Independent documents share the editor and identity across both entry points.
 // Design: docs/decisions/0038-independent-canvas-documents.md.
@@ -195,7 +195,7 @@ class _CourseDocumentsState extends State<CourseDocuments> {
       if (e['type'] == 'canvas_changed' ||
           e['type'] == 'notes_changed' ||
           e['type'] == 'sync_done') {
-        setState(() => documents = load());
+        setState(() { documents = load(); });
       }
     });
   }
@@ -231,16 +231,6 @@ class _CourseDocumentsState extends State<CourseDocuments> {
               style: Theme.of(context).textTheme.titleMedium,
             ),
           ),
-          IconButton(
-            tooltip: l10n.documentMarkdown,
-            icon: const Icon(Icons.edit_note),
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => NotePage(courseId: widget.courseId),
-              ),
-            ),
-          ),
           TextButton.icon(
             icon: const Icon(Icons.add),
             label: Text(l10n.documentCreate),
@@ -253,7 +243,7 @@ class _CourseDocumentsState extends State<CourseDocuments> {
         builder: (_, snap) {
           if (snap.hasError) {
             return TextButton(
-              onPressed: () => setState(() => documents = load()),
+              onPressed: () => setState(() { documents = load(); }),
               child: Text(l10n.commonRetry),
             );
           }
@@ -271,7 +261,7 @@ class _CourseDocumentsState extends State<CourseDocuments> {
                       : Navigator.push(
                           context,
                           MaterialPageRoute(
-                            builder: (_) => NotePage(noteId: n['id']),
+                            builder: (_) => MarkdownMaterialPage.note(n['id']),
                           ),
                         ),
                 ),

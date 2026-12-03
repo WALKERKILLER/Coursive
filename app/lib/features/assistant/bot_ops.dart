@@ -8,7 +8,7 @@ import '../../shell.dart';
 import '../../theme/prefs.dart';
 import '../activity/activity_page.dart';
 import '../courses/course_page.dart';
-import '../library/note_reader.dart';
+import '../library/markdown_material.dart';
 import '../lms/lms_page.dart';
 import '../player/lecture_player.dart';
 import '../study_canvas/canvas_page.dart';
@@ -133,7 +133,7 @@ abstract final class BotOps {
       case 'course':
         pushTab(Tabs.courses, CoursePage(courseId: '${op['course_id']}'));
       case 'note':
-        pushTab(Tabs.library, NotePage(noteId: '${op['note_id']}'));
+        pushTab(Tabs.library, MarkdownMaterialPage.note('${op['note_id']}'));
       case 'sources':
         pushTab(Tabs.courses, const SourcesPage());
       case 'lms':

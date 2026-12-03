@@ -730,7 +730,6 @@
   },
   "downloadsDeleteRecordAndFiles": "删除记录和文件",
   "noteUntitled": "未命名笔记",
-  "noteSaved": "笔记已保存",
   "commonSaveFailed": "保存失败：{e}",
   "@commonSaveFailed": {
     "placeholders": {
@@ -739,62 +738,17 @@
   },
   "commonTitle": "标题",
   "commonEdit": "编辑",
-  "commonPreview": "预览",
   "noteEditorHint": "支持 Markdown。{value}内容保存在课程库的 notes 文件夹。",
   "@noteEditorHint": {
     "placeholders": {
       "value": {}
     }
   },
-  "noteEditorHintTimestamp": "点“插入时间”记录当前播放位置，",
-  "noteInsertTime": "插入时间",
-  "noteUnsaved": "未保存",
   "screenLibrary": "资料库",
   "commonUncategorized": "未归类",
   "commonOpenFolder": "打开文件夹",
-  "noteDeleteTitle": "删除这篇笔记？",
-  "noteDeleteBody": "笔记文件会从课程库中删除。",
-  "noteNew": "新笔记",
   "commonFind": "查找",
   "commonContents": "目录",
-  "noteOpenLecture": "打开对应课次",
-  "noteCopiedMarkdown": "已复制 Markdown",
-  "noteCopyMarkdown": "复制 Markdown",
-  "noteUpdated": "· {value}更新",
-  "@noteUpdated": {
-    "placeholders": {
-      "value": {}
-    }
-  },
-  "noteByAssistant": "助手整理",
-  "noteMine": "我的笔记",
-  "noteSlideRef": "PPT 第 {slideIdx} 张 · {value}",
-  "@noteSlideRef": {
-    "placeholders": {
-      "slideIdx": {},
-      "value": {}
-    }
-  },
-  "noteAudioRef": "课堂原声 · {value}",
-  "@noteAudioRef": {
-    "placeholders": {
-      "value": {}
-    }
-  },
-  "noteSlideAt": "当时的 PPT · 第 {idx} 张，{value} 起",
-  "@noteSlideAt": {
-    "placeholders": {
-      "idx": {},
-      "value": {}
-    }
-  },
-  "notePlayFrom": "从 {value} 播放",
-  "@notePlayFrom": {
-    "placeholders": {
-      "value": {}
-    }
-  },
-  "noteNoTranscriptHere": "这段没有文字稿",
   "coursewareGone": "课件已不存在",
   "coursewareNotParsed": "这个课件还没有解析",
   "coursewareReadFailed": "读取失败：HTTP {statusCode}",
@@ -803,20 +757,6 @@
       "statusCode": {}
     }
   },
-  "readerFullscreen": "全屏阅读",
-  "coursewareParsedBy": "MinerU 解析{value}",
-  "@coursewareParsedBy": {
-    "placeholders": {
-      "value": {}
-    }
-  },
-  "coursewarePages": " · {pages} 页",
-  "@coursewarePages": {
-    "placeholders": {
-      "pages": {}
-    }
-  },
-  "readerOpen": "在阅读器中打开",
   "chatNew": "新对话",
   "modelNone": "未选择模型",
   "modelsImported": "导入了 {value} 个服务商、{value2} 个密钥",
@@ -3266,7 +3206,6 @@
       "value": {}
     }
   },
-  "noteEmptyPreview": "_（空）_",
   "downloadsSelectJobs": "选择任务",
   "downloadsSelectedCount": "已选 {n} 项",
   "@downloadsSelectedCount": {
@@ -4254,7 +4193,6 @@
   "studyAgentCheckingQuotes": "正在核对引文…",
   "studyShot": "选区截图",
   "documentCreate": "新建",
-  "documentMarkdown": "文字笔记",
   "courseDocuments": "笔记与画布",
   "pdfDockCropped": "此 PDF 已裁剪，可在原页书写",
   "pdfDockMargin": "右侧白边",

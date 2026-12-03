@@ -23,7 +23,7 @@ import '../courses/course_page.dart';
 import '../courses/download_sheet.dart';
 import '../home/canvas_start.dart';
 import '../../widgets/coursive_markdown.dart';
-import '../library/note_reader.dart';
+import '../library/markdown_material.dart';
 import '../study_canvas/canvas_page.dart';
 import '../plugins/plugin_views.dart';
 import '../plugins/plugins_page.dart';
@@ -247,7 +247,7 @@ class _AssistantPanelState extends State<AssistantPanel> {
         if (id.isEmpty) return showSnack(context, l10n.botNoNote);
         leaveFullscreenPanel();
         if (widget.embedded) root.maybePop();
-        ShellNav.push(Tabs.library, NotePage(noteId: id));
+        ShellNav.push(Tabs.library, MarkdownMaterialPage.note(id));
       case 'download':
         if (lectureId.isEmpty) return showSnack(context, l10n.botNoDownload);
         showDownloadSheet(context, [lectureId], kinds: [for (final k in (act['kinds'] as List?) ?? const []) '$k']);
