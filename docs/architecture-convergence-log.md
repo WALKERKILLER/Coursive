@@ -21,7 +21,7 @@ flowchart LR
 | 画布与笔迹 | [Go 领域读写](../daemon/internal/library/study_canvas.go) | 统一和旧接口共享修订号、基础哈希和坐标语义。 |
 | 笔记本与课次定位 | [画布适配层](../daemon/internal/library/canvas_unified.go) | 列表、读取和保存对无主文件笔记本认定一致。 |
 | 卡片来源、记忆和搜索文本 | [上下文](../daemon/internal/library/study_context.go)、[索引](../daemon/internal/library/canvas_index.go) | 可编辑外链文档正文的读取、证据和索引归属一致。 |
-| 未落盘编辑、退出和冲突 | [画布状态](../app/lib/features/study_canvas/study_canvas.dart)、[笔记本页面](../app/lib/features/library/notebooks.dart)、[课次页面](../app/lib/features/player/player_page.dart) | 进入、重试、放弃更改和退出都经拥有页面的生命周期。 |
+| 未落盘编辑、退出和冲突 | [画布状态](../app/lib/features/study_canvas/study_canvas.dart)、[笔记本页面](../app/lib/features/library/notebooks.dart)、[课次页面](../app/lib/features/study_canvas/lecture_canvas_page.dart) | 进入、重试、放弃更改和退出都经拥有页面的生命周期。 |
 | 助手身份、会话与提案 | [会话控制器](../app/lib/features/assistant/assistant_controller.dart)、[助手宿主](../agent/src/host.mjs)、[草稿](../daemon/internal/library/study_drafts.go) | 身份共享、短期上下文隔离，定时技能仅提交待审草稿。 |
 | 路由、事件与序列化 | [Go 路由](../daemon/internal/server/server.go)、[Flutter 客户端](../app/lib/core/api.dart)、[Node 客户端](../agent/src/daemon.mjs) | 追踪客户端实际引用的请求、响应和事件分支。 |
 | 门禁 | [共享入口](../scripts/run-gates.mjs)和三端标准测试入口 | 仓库治理文件由 repo-seed 管理，产品契约回归须通过常规测试入口运行。 |

@@ -13,6 +13,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:coursive/core/api.dart';
 import 'package:coursive/core/models.dart';
+import 'package:coursive/l10n/l10n.dart';
 import 'package:coursive/features/player/lecture_player.dart';
 import 'package:coursive/features/study_canvas/study_canvas.dart';
 import 'package:coursive/features/study_canvas/study_document.dart';
@@ -931,7 +932,7 @@ void main() {
     variant: TargetPlatformVariant.only(TargetPlatform.android),
   );
   for (final scale in [.6, 1.0, 1.2]) {
-    testWidgets('video header opens materials at zoom $scale', (
+    testWidgets('recording header opens the focused reader at zoom $scale', (
       t,
     ) async {
       final doc = StudyDocument()
@@ -946,15 +947,11 @@ void main() {
           ),
         );
       await open(t, FixtureApi(doc.json()));
-      final button = find.byKey(const ValueKey('study-video-shelf'));
-      expect(find.descendant(of: button, matching: find.byIcon(Icons.subtitles_outlined)), findsOneWidget);
-      expect(find.byTooltip('问 AI'), findsNothing);
-      expect(find.byKey(const ValueKey('study-assistant-capsule')), findsOneWidget);
-      await t.tap(find.byKey(const ValueKey('study-tool-select')));
-      await t.pumpAndSettle();
+      final button = find.byTooltip(l10n.studyOpenMaterial);
+      expect(button, findsOneWidget);
       await t.tap(button);
       await t.pumpAndSettle();
-      expect(find.text('这节课还没有字幕'), findsOneWidget);
+      expect(find.byKey(const ValueKey('study-focus/lecture')), findsOneWidget);
       expect(t.takeException(), isNull);
       await t.pumpWidget(const SizedBox());
       await t.pumpAndSettle();

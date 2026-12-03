@@ -94,8 +94,6 @@ extension _StudyCardView on StudyCanvasState {
       if (compactHeader && c.type != 'conversation')
         (l10n.studyCardAsk, Icons.add_comment_outlined,
             () => _askAboutCard(c)),
-      if (compactHeader && c.type == 'lecture')
-        (l10n.studyShelfFromVideo, Icons.subtitles_outlined, () => _toggleShelf(_ShelfTab.transcript)),
       if (d.editable(c.layer)) (l10n.commonRename, Icons.drive_file_rename_outline, () => _renameCard(c)),
       (l10n.cardMemory,Icons.psychology_outlined,()=>_cardMemory(c)),
       if(c.origin case final origin?) (l10n.canvasOrigin,Icons.call_split,()=>openCardLocation(context,widget.api,origin['canvas_id'],origin['card_id'])),
@@ -215,11 +213,6 @@ extension _StudyCardView on StudyCanvasState {
                       ),
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        if (!compactHeader && c.type == 'lecture')
-                          KeyedSubtree(
-                            key: const ValueKey('study-video-shelf'),
-                            child: action(l10n.studyShelfFromVideo, Icons.subtitles_outlined, () => _toggleShelf(_ShelfTab.transcript)),
-                          ),
                         action(l10n.studyOpenMaterial, Icons.open_in_full_rounded, () => _openMaterialReader(c)),
                         if (_inlinePDF && c.type == 'pdfdoc')
                           PopupMenuButton<String>(
