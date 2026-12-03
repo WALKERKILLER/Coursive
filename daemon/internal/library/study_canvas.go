@@ -408,7 +408,7 @@ func validateStudy(d StudyDocument, root *os.Root, dir string) error {
 			if a.Source == "" || a.Path != a.Source || a.Text != "" || len(a.Blocks) != 0 || a.Generation != "" {
 				return invalid("文件卡的素材引用")
 			}
-		case "group", "widget", "pdfdoc", "conversation", "text", "image", "pdf", "video", "note", "explanation", "knowledge", "practice":
+		case "group", "widget", "pdfdoc", "conversation", "markdown", "image", "pdf", "video", "note", "explanation", "knowledge", "practice":
 		default:
 			return invalid("卡片类型")
 		}
@@ -652,10 +652,10 @@ func importAssetAt(ctx context.Context, r *os.Root, dir, name string, reader io.
 			}
 			return out, fmt.Errorf("%w：%w", ErrStudyInvalid, err)
 		}
-		object.Type, object.Generation = "text", "office-original"
+		object.Type, object.Generation = "markdown", "office-original"
 		object.Text, object.Path = text, "source"+ext
 		out.Objects = []StudyObject{object}
-	case "text":
+	case "markdown":
 		b, e := os.ReadFile(source)
 		if e != nil {
 			return out, e

@@ -200,8 +200,8 @@ class StudyCard {
   StudyCardFamily get family => switch (type) {
     'group' => StudyCardFamily.group,
     'file' => StudyCardFamily.file,
-    'text' when officeOriginal && const {'.ppt', '.pptx'}.any(source.toLowerCase().endsWith) => StudyCardFamily.paper,
-    'text' || 'note' || 'explanation' || 'knowledge' || 'practice' =>
+    'markdown' when officeOriginal && const {'.ppt', '.pptx'}.any(source.toLowerCase().endsWith) => StudyCardFamily.paper,
+    'markdown' || 'note' || 'explanation' || 'knowledge' || 'practice' =>
       StudyCardFamily.note,
     'pdfdoc' || 'pdf' => StudyCardFamily.paper,
     'video' => StudyCardFamily.recording,
@@ -211,27 +211,23 @@ class StudyCard {
     _ => StudyCardFamily.file,
   };
 
-  bool get lessonNote => type == 'text' && generation == 'lesson-note' && RegExp(r'^lesson-[0-9a-f]{32}$').hasMatch(documentId);
+  bool get lessonNote => type == 'markdown' && generation == 'lesson-note' && RegExp(r'^lesson-[0-9a-f]{32}$').hasMatch(documentId);
   bool get externalNote => lessonNote || linkedNote;
-  bool get linkedNote => type == 'text' && generation == 'linked-note' && documentId.isNotEmpty;
-  bool get officeOriginal => type == 'text' &&
+  bool get linkedNote => type == 'markdown' && generation == 'linked-note' && documentId.isNotEmpty;
+  bool get officeOriginal => type == 'markdown' &&
       (generation == 'office-original' || generation == 'office-edited');
-  bool get markdownReader =>
-      type == 'text' &&
-      (externalNote || officeOriginal || generation == 'markdown' || pinnedAnswer || generation == 'lecture-reference' ||
-          source.toLowerCase().endsWith('.md') ||
-          source.toLowerCase().endsWith('.markdown'));
+  bool get markdownReader => type == 'markdown' && !passageNote;
   bool get passageAside => type == 'conversation' && generation == 'markdown-aside';
-  bool get passageNote => type == 'text' && generation == 'markdown-annotation';
+  bool get passageNote => type == 'markdown' && generation == 'markdown-annotation';
   bool get passageLinked => passageAside || passageNote;
   bool get onCanvas => type != 'conversation' || passageAside;
   bool get courseStream => type == 'video' && sourceLectureId.isNotEmpty && path.isEmpty && originalPath.isEmpty;
   bool get duplicable => type != 'conversation';
   bool get readerCard => generated || markdownReader;
   bool get readingSurface =>
-      readerCard || passageAside || type == 'text' || type == 'pdf' || type == 'pdfdoc';
+      readerCard || passageAside || type == 'markdown' || type == 'pdf' || type == 'pdfdoc';
   bool get pinnedAnswer =>
-      (type == 'text' || type == 'practice') &&
+      (type == 'markdown' || type == 'practice') &&
       generation.startsWith('canvas-turn:');
   bool get handout => type == 'practice' && pinnedAnswer;
   bool get generated =>

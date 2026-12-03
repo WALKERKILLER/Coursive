@@ -53,7 +53,7 @@ func (l *Library) captureBundleFork(ctx context.Context, out *bundleSnapshot, op
 	}
 	folder := "assets/fork-snapshots/" + studyID()
 	if c.Type == "video" && (!withMedia || c.Path == "" && c.OriginalPath == "") {
-		c.Type = "text"
+		c.Type = "markdown"
 		c.Generation = "offline-video"
 		c.Path = ""
 		c.Source = ""
@@ -72,7 +72,7 @@ func (l *Library) captureBundleFork(ctx context.Context, out *bundleSnapshot, op
 		}
 		text.WriteString(conv.Draft)
 		c.Text = text.String()
-		c.Type = "text"
+		c.Type = "markdown"
 		c.ConversationID = ""
 	}
 	if c.Type == "video" && c.Path == "" {

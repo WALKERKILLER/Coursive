@@ -24,7 +24,7 @@ class SelectionApi extends fixture.FixtureApi {
     return [{
       'draft_id':answerResult!['draft_id'], 'title':'Review', 'author':{'label':'Resident'},
       'operations':[{'op':'add','op_id':'review','status':'pending','card':{
-        'id':'suggested', 'type':'text','layer':'main','title':'Review','x':100,'y':160,'w':240,'h':180,
+        'id':'suggested', 'type':'markdown','layer':'main','title':'Review','x':100,'y':160,'w':240,'h':180,
       }}],
     }];
   }
@@ -169,7 +169,7 @@ StudyDocument document() => StudyDocument()
     for (var i = 0; i < 3; i++)
       StudyCard(
         id: 'p$i',
-        type: 'text',
+        type: 'markdown',
         layer: 'main',
         rect: Rect.fromLTWH(200 + i * 220, 220, 180, 200),
         title: 'Page $i',
@@ -182,7 +182,7 @@ void main() {
     final board = document()..cards.clear();
     for (var i = 0; i < 25; i++) {
       board.cards.add(StudyCard(
-        id: 'card-$i', type: 'text', layer: 'main',
+        id: 'card-$i', type: 'markdown', layer: 'main',
         rect: Rect.fromLTWH(220 + i * 10, 250, 148, 80),
         title: 'Card $i', text: 'Source $i',
       ));
@@ -205,10 +205,10 @@ void main() {
   testWidgets('a concave open lasso binds thirteen cards and anchored ink but skips its cutout', (t) async {
     final board = document()..cards.clear();
     for (var i = 0; i < 13; i++) {
-      board.cards.add(StudyCard(id: 'card-$i', type: 'text', layer: 'main',
+      board.cards.add(StudyCard(id: 'card-$i', type: 'markdown', layer: 'main',
           rect: Rect.fromLTWH(230 + i * 24, 250, 148, 80), title: 'Card $i', text: 'Content $i'));
     }
-    board.cards.add(StudyCard(id: 'cutout', type: 'text', layer: 'main',
+    board.cards.add(StudyCard(id: 'cutout', type: 'markdown', layer: 'main',
         rect: const Rect.fromLTWH(430, 440, 148, 80), text: 'Outside the lasso'));
     board.strokes.add(StudyStroke(id: 'anchored', layer: 'main', anchor: 'card-0',
         width: 3, color: 0xff222222, points: const [
@@ -564,7 +564,7 @@ void main() {
       d.cards.add(
         StudyCard(
           id: 'outside',
-          type: 'text',
+          type: 'markdown',
           layer: 'main',
           rect: const Rect.fromLTWH(500, 500, 180, 150),
           text: 'Outside triangle',

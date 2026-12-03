@@ -64,7 +64,7 @@ StudyDocument canvas() => StudyDocument()
   ..cards.addAll([
     StudyCard(
       id: 'text',
-      type: 'text',
+      type: 'markdown',
       layer: 'main',
       rect: const Rect.fromLTWH(100, 150, 300, 200),
       title: '讲义',
@@ -72,7 +72,7 @@ StudyDocument canvas() => StudyDocument()
     ),
     StudyCard(
       id: 'far',
-      type: 'text',
+      type: 'markdown',
       layer: 'main',
       rect: const Rect.fromLTWH(2600, 1800, 300, 200),
       title: '远处',

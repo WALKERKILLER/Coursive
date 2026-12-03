@@ -51,7 +51,7 @@ StudyDocument page() => StudyDocument()
   );
 
 StudyDocument twoCards() => page()
-  ..cards.add(StudyCard(id: 'second', type: 'text', layer: 'main',
+  ..cards.add(StudyCard(id: 'second', type: 'markdown', layer: 'main',
       rect: const Rect.fromLTWH(300, 210, 180, 360)));
 
 void main() {

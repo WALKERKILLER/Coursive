@@ -18,7 +18,7 @@ StudyCard frame() => StudyCard(
 );
 StudyCard member(String id, Rect rect) => StudyCard(
   id: id,
-  type: 'text',
+  type: 'markdown',
   title: id,
   text: id,
   layer: 'main',

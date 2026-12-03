@@ -8,7 +8,7 @@ const bounded=(s,n)=>typeof s==='string'&&s.trim()&&s.length<=n;
 export function validateCanvasTemplate(raw,plugin){
  if(raw?.version!==1||!Array.isArray(raw.cards)||raw.cards.length<1||raw.cards.length>24)throw Error('画布技能模板无效');
  for(const c of raw.cards){
-  if(!['explanation','practice','widget','text'].includes(c.type)||!bounded(c.title,160)||!bounded(c.text,4000))throw Error('模板卡片无效');
+  if(!['markdown','widget'].includes(c.type)||!bounded(c.title,160)||!bounded(c.text,4000))throw Error('模板卡片无效');
   if(c.type==='widget'&&(!bounded(c.object_type,80)||!bounded(c.summary,1000)||!c.state||typeof c.state!=='object'||Array.isArray(c.state)||JSON.stringify(c.state).length>16000))throw Error('活卡片需要可读摘要与有效状态');
   if(c.plugin_id&&c.plugin_id!==plugin)throw Error('技能不能替另一个插件创建活卡片');
  }

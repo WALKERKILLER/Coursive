@@ -29,7 +29,7 @@ List<Offset> region(double y) => [
 ];
 void main() {
   test('closed lasso includes exact edge contact and rejects empty bounding-box corners', () {
-    final card = StudyCard(id: 'card', type: 'text', layer: 'main',
+    final card = StudyCard(id: 'card', type: 'markdown', layer: 'main',
         rect: const Rect.fromLTRB(20, 20, 40, 40));
     bool hit(List<Offset> points) {
       final path = Path()..addPolygon(points, true);

@@ -42,7 +42,7 @@ func decodeStoredDraft(raw []byte, id, canvas string) (CanvasDraft, error) {
 			if op.Op != "add" || op.X == nil || op.Y == nil || !validStudyID(op.Layer) || len(op.Title) > 960 {
 				return CanvasDraft{}, ErrStudyInvalid
 			}
-			card := StudyObject{ID: op.ID, Type: "text", Layer: op.Layer, X: *op.X, Y: *op.Y, W: 320, H: 200, Title: op.Title, Text: op.Text}
+			card := StudyObject{ID: op.ID, Type: "markdown", Layer: op.Layer, X: *op.X, Y: *op.Y, W: 320, H: 200, Title: op.Title, Text: op.Text}
 			d.Operations = append(d.Operations, DraftOperation{ID: op.ID, Kind: "add", Card: &card, Status: "pending"})
 		}
 	} else if err := json.Unmarshal(raw, &d); err != nil {

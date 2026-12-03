@@ -60,7 +60,7 @@ class ShelfPlayer extends fixture.FixturePlayer {
     Chapter({'idx': 0, 'start_ms': 0, 'end_ms': 12000, 'title': '存储层次'}),
   ];
   @override
-  List<Note> get notes => const [];
+  List<Note> get notes => [Note({'id': 'note-from-shelf', 'title': 'Seminar'})];
   int? sought;
   @override
   int segmentAt(int ms) => segments.lastIndexWhere((s) => s.startMs <= ms);
@@ -69,25 +69,6 @@ class ShelfPlayer extends fixture.FixturePlayer {
 }
 
 void main() {
-  test('note Markdown becomes headings, lists, code and paragraphs', () {
-    final blocks = studyBlocksFromMarkdown(
-      '# 缓存\n命中率高。\n\n- 时间局部性\n- 空间局部性\n\n1. 查标签\n2. 比较\n\n```c\nint x;\n```',
-    );
-    expect(blocks.map((b) => b.type), [
-      'heading',
-      'paragraph',
-      'list',
-      'steps',
-      'code',
-    ]);
-    expect(blocks[2].items, ['时间局部性', '空间局部性']);
-    expect(blocks[4].language, 'c');
-    expect(
-      studyBlocksFromMarkdown(List.filled(40, '段落').join('\n\n')).length,
-      32,
-    );
-  });
-
   testWidgets('opening legacy canvas reads chat history only on request', (t) async {
     final doc = StudyDocument()..cards.add(StudyCard(
       id: 'old-object',
@@ -112,6 +93,32 @@ void main() {
     await t.pumpAndSettle();
   });
 
+  testWidgets('placing a note keeps its complete Markdown through a save', (t) async {
+    final body = [
+      '# Seminar',
+      '| Header | Value |\n| --- | --- |\n| A | B |',
+      for (var section = 0; section < 40; section++) '## Section $section\n\n- [ ] Read',
+      '```dart\nfinal value = 1;\n```',
+    ].join('\n\n');
+    final api = AnswerApi(StudyDocument().json())
+      ..responses['/api/notes/note-from-shelf'] = {
+        'id': 'note-from-shelf', 'title': 'Seminar', 'body': body,
+      };
+    final key = await fixture.open(t, api, player: ShelfPlayer());
+    await t.tap(find.byKey(const ValueKey('study-open-shelf')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('study-shelf-notes')));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('放到画布').last);
+    await t.pumpAndSettle();
+    expect(await key.currentState!.flush(), isTrue);
+    final saved = StudyDocument.fromJson(api.doc).cards.singleWhere((card) => card.title == 'Seminar');
+    expect(saved.type, 'markdown');
+    expect(saved.text, body);
+    await t.pumpWidget(const SizedBox());
+    await t.pumpAndSettle();
+  });
+
   testWidgets('subtitles drag from the shelf onto the canvas as cited cards', (
     t,
   ) async {
@@ -129,8 +136,8 @@ void main() {
     await t.tap(find.byTooltip('放到画布').at(1));
     await t.pumpAndSettle();
     final cards = key.currentState!.document!.cards;
-    final placed = cards.singleWhere((c) => c.type == 'note');
-    expect(placed.blocks.single.text, contains('缓存命中更快'));
+    final placed = cards.singleWhere((c) => c.type == 'markdown' && c.sources.any((source) => source.kind == 'video'));
+    expect(placed.text, contains('缓存命中更快'));
     expect(placed.sources.single.kind, 'video');
     expect(placed.sources.single.objectId, 'lecture');
     // A chapter drags sideways out of the shelf and lands where it drops.
@@ -144,10 +151,10 @@ void main() {
     await gesture.up();
     await t.pumpAndSettle();
     final chapterCard = key.currentState!.document!.cards.lastWhere(
-      (c) => c.type == 'note',
+      (c) => c.type == 'markdown' && c.sources.any((source) => source.kind == 'video'),
     );
     expect(chapterCard, isNot(same(placed)));
-    expect(chapterCard.blocks.single.text.split('\n'), hasLength(3));
+    expect(chapterCard.text.split('\n'), hasLength(3));
     final d = key.currentState!.document!;
     final world = (const Offset(900, 500) - d.camera) / d.zoom;
     expect((chapterCard.rect.center - world).distance, lessThan(80));

@@ -12,7 +12,7 @@ import 'study_selection_tools_test.dart' show settleAsync, ToolsApi;
 
 StudyCard card({
   String id = 'source',
-  String type = 'text',
+  String type = 'markdown',
   String path = '',
 }) => StudyCard(
   id: id,

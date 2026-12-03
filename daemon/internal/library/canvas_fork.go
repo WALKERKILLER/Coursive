@@ -274,7 +274,7 @@ func (l *Library) prepareFork(ctx context.Context, src, dst CanvasHandle, doc St
 	}
 	switch {
 	case card.courseStream():
-		card.Type = "text"
+		card.Type = "markdown"
 		card.Generation = "lecture-reference"
 		card.Text = fmt.Sprintf("[%s](coursive://lecture/%s)", strings.NewReplacer("[", "\\[", "]", "\\]").Replace(card.Title), url.PathEscape(card.SourceLectureID))
 	case card.Type == "conversation":
@@ -289,7 +289,7 @@ func (l *Library) prepareFork(ctx context.Context, src, dst CanvasHandle, doc St
 			fmt.Fprintf(&text, "%s\n\n%s\n\n", turn.Question, turn.Answer)
 		}
 		text.WriteString(conversation.Draft)
-		card.Type = "text"
+		card.Type = "markdown"
 		card.Text = text.String()
 		card.ConversationID = ""
 		card.Generation = ""

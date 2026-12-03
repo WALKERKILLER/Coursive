@@ -31,7 +31,7 @@ import 'package:coursive/features/study_canvas/study_canvas.dart';
 import 'package:coursive/features/study_canvas/study_document.dart';
 import 'package:coursive/l10n/l10n.dart';
 import 'package:coursive/theme/prefs.dart';
-import 'study_canvas_ui_test.dart' show FixtureApi;
+import 'study_canvas_ui_test.dart' show FixtureApi, selectMarkdownText;
 
 class _Api extends FixtureApi {
   _Api() : super(StudyDocument().json());
@@ -116,7 +116,7 @@ class _Api extends FixtureApi {
     'objects': [
       StudyCard(
         id: 'file',
-        type: 'text',
+        type: 'markdown',
         title: name,
         layer: 'main',
         rect: const Rect.fromLTWH(0, 0, 200, 200),
@@ -268,7 +268,7 @@ void main() {
     agent.sessionId = 'shared-session';
     agent.messages = [ChatMessage.user('Previous conversation')];
     final original = StudyDocument()..cards.add(StudyCard(
-      id: 'source', type: 'text', layer: 'main', text: 'Select this source',
+      id: 'source', type: 'markdown', layer: 'main', text: 'Select this source',
       rect: const Rect.fromLTWH(120, 120, 420, 220),
     ));
     api.doc = original.json();
@@ -281,8 +281,9 @@ void main() {
     final state = t.state<StudyCanvasState>(surface);
     final before = (t.getRect(surface), state.document!.camera, state.document!.zoom);
     expect(find.byType(AssistantPanel), findsNothing);
-    final text = t.widget<SelectableText>(find.byWidgetPredicate((w) => w is SelectableText && w.data == 'Select this source'));
-    text.onSelectionChanged!(const TextSelection(baseOffset: 7, extentOffset: 11), SelectionChangedCause.drag);
+    await t.tap(find.byKey(const ValueKey('study-tool-select')));
+    await t.pumpAndSettle();
+    await selectMarkdownText(t, 'Select this source', 7, 11);
     final capsule = find.byKey(const ValueKey('study-assistant-capsule'));
     expect(t.getCenter(capsule).dx, greaterThan(900));
     await t.tap(capsule);
@@ -460,7 +461,7 @@ void main() {
     const key = 'notebook-draft-0123456789abcdef0123456789abcdef';
     final prefs = await SharedPreferences.getInstance();
     final local = StudyDocument()
-      ..cards.add(StudyCard(id: 'draft', type: 'text', layer: 'main',
+      ..cards.add(StudyCard(id: 'draft', type: 'markdown', layer: 'main',
           rect: const Rect.fromLTWH(20, 20, 300, 150))..text = 'unsaved edit');
     final draft = jsonEncode(local.json());
     await prefs.setString(key, draft);
@@ -491,7 +492,7 @@ void main() {
   testWidgets('keeping notebook edits preserves the latest shared view and the local view', (t) async {
     final (api, _) = await pump(t, const CanvasGrid());
     final original = StudyDocument()
-      ..cards.add(StudyCard(id: 'card', type: 'text', layer: 'main',
+      ..cards.add(StudyCard(id: 'card', type: 'markdown', layer: 'main',
           rect: const Rect.fromLTWH(40, 50, 320, 300)));
     api.doc = original.json();
     api.viewport = {'camera': {'x': 12, 'y': 34, 'z': 1}, 'collapsed_ids': []};
@@ -589,16 +590,13 @@ void main() {
     expect(api.doc['objects'].single['title'], 'Review.md');
     await t.pumpWidget(const SizedBox());
   });
-  testWidgets('old terms open on demand while the current term is visible', (
-    t,
-  ) async {
+  testWidgets('the folder browser finds courses across terms', (t) async {
     await pump(t, const MaterialsPage());
     expect(find.text('Current Pack'), findsOneWidget);
-    expect(find.text('History Pack'), findsNothing);
-    await t.tap(find.text(l10n.canvasArchiveTerms));
-    await t.pumpAndSettle();
-    await t.tap(find.text('2025'));
+    expect(find.text('History Pack'), findsOneWidget);
+    await t.enterText(find.descendant(of: find.byType(SearchBar), matching: find.byType(TextField)), 'History');
     await t.pumpAndSettle();
     expect(find.text('History Pack'), findsOneWidget);
+    expect(find.text('Current Pack'), findsNothing);
   });
 }

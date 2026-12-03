@@ -34,7 +34,7 @@ func TestCanvasBundleOpensOfflineWithInkMemoryAssetAndDraft(t *testing.T) {
 	if _, err = l.CanvasMemory(ctx, id, nil, "image", json.RawMessage(`{"summary":"L1 memory"}`)); err != nil {
 		t.Fatal(err)
 	}
-	draft, err := l.CreateDraft(ctx, id, CanvasDraft{Title: "draft", BaseRevision: d.Revision, Author: DraftAuthor{ID: "client", Kind: "external_mcp", Label: "C"}, Operations: []DraftOperation{{ID: "add", Kind: "add", Card: &StudyObject{ID: "review", Type: "text", Layer: "main", W: 320, H: 200}}}})
+	draft, err := l.CreateDraft(ctx, id, CanvasDraft{Title: "draft", BaseRevision: d.Revision, Author: DraftAuthor{ID: "client", Kind: "external_mcp", Label: "C"}, Operations: []DraftOperation{{ID: "add", Kind: "add", Card: &StudyObject{ID: "review", Type: "markdown", Layer: "main", W: 320, H: 200}}}})
 	if err != nil {
 		t.Fatal(err)
 	}

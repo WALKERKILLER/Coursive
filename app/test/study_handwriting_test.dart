@@ -307,7 +307,7 @@ void main() {
         ..cards.add(
           StudyCard(
             id: 'text',
-            type: 'text',
+            type: 'markdown',
             layer: 'main',
             title: '保留的卡片',
             text: '缩放过程中不重新排版',
@@ -435,7 +435,7 @@ void main() {
         ..cards.add(
           StudyCard(
             id: 'pdf-page',
-            type: 'text',
+            type: 'markdown',
             layer: 'main',
             title: '页面',
             text: '用于检验页面选区的原文',

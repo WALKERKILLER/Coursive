@@ -57,7 +57,7 @@ func (l *Library) openCardOriginal(ctx context.Context, canvas, id string) (Stud
 		return StudyObject{}, nil, os.ErrNotExist
 	}
 	o := d.Objects[i]
-	officeCard := o.Type == "text" && (o.Generation == "office-original" || o.Generation == "office-edited")
+	officeCard := o.Type == "markdown" && (o.Generation == "office-original" || o.Generation == "office-edited")
 	if o.Type != "file" && !officeCard {
 		return StudyObject{}, nil, os.ErrNotExist
 	}

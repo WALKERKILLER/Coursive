@@ -105,7 +105,7 @@ async function run(base, token,root) {
     step("installed skill joins the canvas menu",!!skill,skills);
     const q={...skill,canvas_id:canvas.id};
     const draft=await ok("POST","/agent/canvas/skills/run",q);
-    step("skill stages a handout, widget and quiz",draft.operations.map(o=>o.card.type).join()==="explanation,widget,practice",draft.operations);
+    step("skill stages a handout, widget and quiz",draft.operations.map(o=>o.card.type).join()==="markdown,widget,markdown",draft.operations);
     step("staging a skill leaves the canvas empty",(await ok("GET",canvasPath+"/document")).objects.length===0);
     const acceptedSkill=await ok("POST",canvasPath+"/drafts/"+draft.draft_id+"/apply",{});
     step("accepting a skill produces one reversible commit",!!acceptedSkill.commit.commit_id,acceptedSkill);

@@ -177,7 +177,7 @@ extension _StudyCardEditing on StudyCanvasState {
       final p = _world(_view.size.center(Offset.zero));
       final c = StudyCard(
         id: studyId(),
-        type: 'text',
+        type: 'markdown',
         layer: d.activeLayer,
         rect: Rect.fromLTWH(p.dx - 100, p.dy - 100, 480, 360),
         title: l10n.studyTextCard,

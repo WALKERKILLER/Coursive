@@ -243,6 +243,7 @@ class Api {
 
   /// The selection may bind up to 24 sources, including grouped ink.
   Future<dynamic> canvasContext(String id, Map selection) => post('${canvasPath(id)}/context', selection);
+  /// The daemon returns a Markdown card for imported text and Office documents.
   Future<dynamic> importCanvasAsset(String id, String name, Stream<List<int>> bytes, int length) =>
       upload('${canvasPath(id)}/assets', {'name': name}, bytes, length);
   Future<dynamic> attachCanvasLecture(String id,String pack,String lecture) =>

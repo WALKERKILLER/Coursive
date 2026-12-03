@@ -55,7 +55,7 @@ void main() {
       doc.cards.add(
         StudyCard(
           id: 'handout',
-          type: 'text',
+          type: 'markdown',
           generation: 'lesson-note',
           documentId: _LessonApi.noteId,
           layer: 'main',
@@ -112,7 +112,7 @@ void main() {
       doc.cards.add(
         StudyCard(
           id: 'handout',
-          type: 'text',
+          type: 'markdown',
           generation: 'lesson-note',
           documentId: _LessonApi.noteId,
           layer: 'main',

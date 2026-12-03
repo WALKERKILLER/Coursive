@@ -16,7 +16,7 @@ class _DraftApi extends FixtureApi {
   }
   final card = <String, dynamic>{
     'id': 'ghost',
-    'type': 'text',
+    'type': 'markdown',
     'layer': 'main',
     'x': 320.0,
     'y': 240.0,

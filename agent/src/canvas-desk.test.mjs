@@ -10,7 +10,7 @@ test('installed MCP transport pairs to one canvas, reads evidence, proposes and 
  const dir=await mkdtemp(join(tmpdir(),'coursive-desk-')),file=join(dir,'active.json');
  const canvas='nb:'+ 'a'.repeat(32),base='/api/canvases/'+encodeURIComponent(canvas);
  const drafts=[],traces=[];
- const doc={revision:4,layers:[{id:'main',visible:true},{id:'hide',visible:false}],objects:[{id:'visible',layer:'main',type:'text'},{id:'hidden',layer:'hide',type:'text'}]};
+ const doc={revision:4,layers:[{id:'main',visible:true},{id:'hide',visible:false}],objects:[{id:'visible',layer:'main',type:'markdown'},{id:'hidden',layer:'hide',type:'markdown'}]};
  const gateway=new CanvasDeskGateway(async(method,path,body)=>{
    assert(path.startsWith(base+'/'));
    if(path.endsWith('/document'))return doc;

@@ -2,7 +2,7 @@ import {Type} from 'typebox';
 
 const short=Type.String({minLength:1,maxLength:100});
 const card=Type.Object({
-  id:short, type:Type.Optional(short), title:Type.Optional(Type.String({maxLength:240})),
+  id:short, type:Type.Optional(Type.Union([Type.Literal('markdown'), Type.Literal('widget')])), title:Type.Optional(Type.String({maxLength:240})),
   text:Type.Optional(Type.String({maxLength:8000})), x:Type.Optional(Type.Number()), y:Type.Optional(Type.Number()),
   w:Type.Optional(Type.Number()), h:Type.Optional(Type.Number()),
   widget:Type.Optional(Type.Object({plugin_id:short,object_type:short,schema_version:Type.Integer({minimum:1}),state:Type.Record(Type.String(),Type.Unknown()),fallback:Type.Object({title:short,summary:Type.String({maxLength:1200})})})),
@@ -48,7 +48,11 @@ export function hostCanvasDraft(input,{scope,author,revision,checkQuotes}) {
    if(op.card){
      const {id,layer,type,title,text,x,y,w,h,widget}=op.card;
      clean.card={id,type,title,text,x,y,w,h,widget};
-     if(op.op==='add'||op.op==='add_widget')Object.assign(clean.card,{layer:layer??'main',type:type??'text',w:w??320,h:h??200});
+     if(op.op==='add'||op.op==='add_widget'){
+       const kind = op.op==='add_widget' ? 'widget' : 'markdown';
+       if(type!==undefined && type!==kind)throw Error('草稿卡片类型与操作不符');
+       Object.assign(clean.card,{layer:layer??'main',type:kind,w:w??320,h:h??200});
+     }
    }
    if(op.connection){const {id,from,to,label,from_edge,to_edge}=op.connection;clean.connection={id,from,to,label,from_edge,to_edge};}
    if(op.fork){const {source_canvas_id,source_card_id,x,y}=op.fork;clean.fork={source_canvas_id,source_card_id,x,y};}

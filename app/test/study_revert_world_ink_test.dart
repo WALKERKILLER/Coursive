@@ -15,7 +15,7 @@ void main() {
       final doc = StudyDocument();
       final card = StudyCard(
         id: 'ai',
-        type: 'text',
+        type: 'markdown',
         layer: 'main',
         rect: const Rect.fromLTWH(100, 60, 320, 180),
       );

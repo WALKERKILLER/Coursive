@@ -13,7 +13,7 @@ StudyDocument canvas(int n) => grounded.canvas()
     for (var i = 1; i <= n; i++)
       StudyCard(
         id: 'm$i',
-        type: 'text',
+        type: 'markdown',
         layer: 'main',
         rect: Rect.fromLTWH(100 + i * 60.0, 420, 220, 120),
         title: '第 $i 份课堂讲义',

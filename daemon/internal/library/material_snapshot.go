@@ -66,7 +66,7 @@ func studyImportKind(name string) (string, string) {
 	case ".doc", ".docx", ".ppt", ".pptx":
 		kind = "office"
 	case ".txt", ".md", ".markdown", ".srt", ".vtt":
-		kind = "text"
+		kind = "markdown"
 	case ".mp4", ".mov", ".m4v", ".webm", ".mkv":
 		kind = "video"
 	default:

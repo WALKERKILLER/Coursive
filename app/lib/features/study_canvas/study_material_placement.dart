@@ -118,37 +118,23 @@ extension _StudyShelf on StudyCanvasState {
   }
 
   StudyCard _transcriptCard(List<Segment> all, Offset at, {String objectId = 'lecture'}) {
-    // Eight lines a paragraph, within the 32 blocks a card holds.
     final segments = all.take(256).toList();
-    final blocks = <StudyBlock>[
-      for (var i = 0; i < segments.length; i += 8)
-        StudyBlock(
-          type: 'paragraph',
-          text: [
-            for (final s in segments.skip(i).take(8))
-              '${fmtClock(s.startMs)}  ${s.text}',
-          ].join('\n'),
-        ),
-    ];
-    if (all.length > segments.length) {
-      blocks.add(
-        StudyBlock(
-          type: 'paragraph',
-          text: l10n.studyTranscriptExcerpt(segments.length),
-        ),
-      );
-    }
+    final body = [
+      for (final segment in segments)
+        '${fmtClock(segment.startMs)}  ${segment.text}',
+      if (segments.length < all.length) l10n.studyTranscriptExcerpt(segments.length),
+    ].join('  \n');
     final first = segments.first, last = segments.last;
     final quote = first.text;
     return StudyCard(
       id: studyId(),
-      type: 'note',
+      type: 'markdown',
       layer: document!.activeLayer,
       rect: Rect.fromCenter(center: at, width: 420, height: 320),
       title: l10n.studyTranscriptTitle(
         '${fmtClock(first.startMs)}–${fmtClock(last.endMs)}',
       ),
-      blocks: blocks,
+      text: body,
       sources: [
         StudyAnchor(
           id: studyId(),
@@ -170,78 +156,16 @@ extension _StudyShelf on StudyCanvasState {
     );
     if (!mounted) return null;
     if (!widget.standalone && note.lectureId == widget.ctl.lectureId && RegExp(r'^lesson-[a-f0-9]{32}$').hasMatch(id)) {
-      return StudyCard(id: studyId(), type: 'text', layer: document!.activeLayer, generation: 'lesson-note',
+      return StudyCard(id: studyId(), type: 'markdown', layer: document!.activeLayer, generation: 'lesson-note',
         documentId: id, rect: Rect.fromCenter(center: at, width: 540, height: 500), title: note.title, text: note.body);
     }
-    final blocks = studyBlocksFromMarkdown(note.body);
     return StudyCard(
       id: studyId(),
-      type: 'note',
+      type: 'markdown',
       layer: document!.activeLayer,
       rect: Rect.fromCenter(center: at, width: 480, height: 420),
       title: note.title.isEmpty ? l10n.studyShelfNotes : note.title,
-      blocks: blocks.isEmpty ? [StudyBlock(type: 'paragraph')] : blocks,
+      text: note.body,
     );
   }
-}
-
-/// Headings, lists, steps, code and paragraphs from a note's Markdown, within
-/// the 32 blocks a card holds; anything past that joins the last paragraph.
-List<StudyBlock> studyBlocksFromMarkdown(String text) {
-  final out = <StudyBlock>[];
-  final para = <String>[];
-  List<String>? items;
-  String? kind;
-  void flush() {
-    if (para.isNotEmpty) {
-      out.add(StudyBlock(type: 'paragraph', text: para.join('\n')));
-      para.clear();
-    }
-    if (items != null && items!.isNotEmpty) {
-      out.add(StudyBlock(type: kind!, items: items!.take(30).toList()));
-    }
-    items = null;
-  }
-
-  final lines = text.split('\n');
-  for (var i = 0; i < lines.length; i++) {
-    final line = lines[i].trimRight();
-    if (line.trimLeft().startsWith('```')) {
-      flush();
-      final language = line.trimLeft().substring(3).trim();
-      final code = <String>[];
-      while (++i < lines.length && !lines[i].trimLeft().startsWith('```')) {
-        code.add(lines[i]);
-      }
-      out.add(
-        StudyBlock(type: 'code', text: code.join('\n'), language: language),
-      );
-      continue;
-    }
-    final heading = RegExp(r'^#{1,6}\s+(.*)').firstMatch(line);
-    final bullet = RegExp(r'^\s*[-*+]\s+(.*)').firstMatch(line);
-    final step = RegExp(r'^\s*\d+[.)]\s+(.*)').firstMatch(line);
-    if (heading != null) {
-      flush();
-      out.add(StudyBlock(type: 'heading', text: heading.group(1)!));
-    } else if (bullet != null || step != null) {
-      final k = bullet != null ? 'list' : 'steps';
-      if (para.isNotEmpty || kind != k) flush();
-      kind = k;
-      (items ??= []).add((bullet ?? step)!.group(1)!);
-    } else if (line.trim().isEmpty) {
-      flush();
-    } else {
-      if (items != null) flush();
-      para.add(line);
-    }
-  }
-  flush();
-  if (out.length > 32) {
-    final rest = out.sublist(31).map((b) => b.plainText).join('\n\n');
-    out
-      ..removeRange(31, out.length)
-      ..add(StudyBlock(type: 'paragraph', text: rest));
-  }
-  return out;
 }

@@ -34,16 +34,7 @@ extension _PassageLayout on StudyCanvasState {
       );
     },
     onSelectionChanged: (selection, cause) {
-      if (!selection.isCollapsed) {
-        _selected.cardIds
-          ..clear()
-          ..add(c.id);
-        _selected.detail.clear();
-        _selected.detail
-          ..objectId = c.id
-          ..start = selection.start
-          ..end = selection.end;
-      }
+      if (!selection.isCollapsed) _rememberTextSelection(c, selection);
     },
     style: TextStyle(
       fontSize: 16,
@@ -51,6 +42,18 @@ extension _PassageLayout on StudyCanvasState {
       color: StudyChrome.of(context).paperInk,
     ),
   );
+
+  void _rememberTextSelection(StudyCard card, TextRange? range) {
+    if (document?.cards.contains(card) != true) return;
+    _selected.cardIds
+      ..clear()
+      ..add(card.id);
+    _selected.detail
+      ..clear()
+      ..objectId = card.id
+      ..start = range?.start ?? 0
+      ..end = range?.end ?? 0;
+  }
 
   void _foldPassage(StudyCard card, bool folded) {
     final open = card.passageOpenSize;

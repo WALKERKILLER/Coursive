@@ -9,7 +9,7 @@ import 'package:coursive/features/study_canvas/study_input_router.dart';
 
 void main() {
   test('folding a rotated passage leaves its shared frame and anchored ink exact', () {
-    final card = StudyCard(id:'note', type:'text', generation:'markdown-annotation', layer:'main',
+    final card = StudyCard(id:'note', type:'markdown', generation:'markdown-annotation', layer:'main',
         rect:const Rect.fromLTWH(157.3, 38.2, 213.25, 418.625), rotation:math.pi / 127, quarterTurns:1, contentScale:1.3);
     final doc = StudyDocument()..cards.add(card);
     final stroke = StudyStroke(id:'ink', layer:'main', anchor:card.id, width:2, color:0xff111111,
@@ -48,7 +48,7 @@ void main() {
     d.cards.add(
       StudyCard(
         id: 'card',
-        type: 'text',
+        type: 'markdown',
         layer: 'main',
         rect: const Rect.fromLTWH(100, 100, 400, 200),
         text: 'Line one\nLine two',

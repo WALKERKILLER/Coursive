@@ -1,8 +1,8 @@
 {
   "version": 1,
   "cards": [
-    {"type":"explanation","title":"从材料出发","text":"读一遍选中的材料，用一句话概括它要解决的问题。\n\n{{source}}"},
+    {"type":"markdown","title":"从材料出发","text":"读一遍选中的材料，用一句话概括它要解决的问题。\n\n{{source}}"},
     {"type":"widget","title":"追问卡","text":"给自己的解释找一个反例。","object_type":"flashcard","summary":"先说出你的解释，再用反例检查它成立的条件。","state":{"question":"这个结论在什么条件下成立？","answer":"改变其中一个条件，试着构造反例。","revealed":false}},
-    {"type":"practice","title":"自测","text":"不看原文，举例说明你的结论。还缺哪条证据？"}
+    {"type":"markdown","title":"自测","text":"不看原文，举例说明你的结论。还缺哪条证据？"}
   ]
 }

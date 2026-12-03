@@ -93,7 +93,7 @@ func (l *Library) attachCanvasFiles(ctx context.Context, canvas, title string, p
 		if err != nil || lec.CourseID != addPack {
 			return empty, ErrStudyInvalid
 		}
-		cards = []StudyObject{{ID: studyID(), Type: "text", Layer: "main", W: 400, H: 240, Title: lec.Title, Text: "[" + strings.NewReplacer(`\`, `\\`, "[", `\[`, "]", `\]`).Replace(lec.Title) + "](coursive://lecture/" + url.PathEscape(lec.ID) + ")", SourceLectureID: lec.ID, Generation: "lecture-reference"}}
+		cards = []StudyObject{{ID: studyID(), Type: "markdown", Layer: "main", W: 400, H: 240, Title: lec.Title, Text: "[" + strings.NewReplacer(`\`, `\\`, "[", `\[`, "]", `\]`).Replace(lec.Title) + "](coursive://lecture/" + url.PathEscape(lec.ID) + ")", SourceLectureID: lec.ID, Generation: "lecture-reference"}}
 	}
 	if len(files) > 0 {
 		stage = h.Dir + "/.canvas-import-" + studyID()

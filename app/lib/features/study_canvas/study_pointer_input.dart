@@ -68,7 +68,7 @@ extension _StudyPointerInput on StudyCanvasState {
         (card.type == 'pdfdoc' || _pdfPageCard(card)) &&
         !header;
     final reading = card != null && !header && (paper || card.readerCard ||
-        card.type == 'text' || (_palette.tool == StudyTool.select && card.readingSurface));
+        card.type == 'markdown' || (_palette.tool == StudyTool.select && card.readingSurface));
     final pan =
         _palette.tool == StudyTool.pan ||
         e.buttons == kMiddleMouseButton ||

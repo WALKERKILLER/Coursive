@@ -84,7 +84,7 @@ try {
     const placed = await request("POST",board + "/folder/place", {path:"week/sources/" + name});
     objects.push(...placed.objects);
   }
-  assert.deepEqual(objects.map(o=>o.type), ["text","pdfdoc","video","file"]);
+  assert.deepEqual(objects.map(o=>o.type), ["markdown","pdfdoc","video","file"]);
   const saved = await request("PUT",board + "/document",{...before,objects});
   assert.equal(saved.objects.length,4);
   const tab = await request("POST",board + "/tabs",{title:"Midterm"});

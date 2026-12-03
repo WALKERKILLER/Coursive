@@ -77,7 +77,7 @@ extension _StudySourceNavigation on StudyCanvasState {
         if (excerpt) {
           card = StudyCard(
             id: studyId(),
-            type: 'text',
+            type: 'markdown',
             layer: d.activeLayer,
             rect: _freeSpot(const Size(480, 360)),
             title: '${evidence['label'] ?? ''}',

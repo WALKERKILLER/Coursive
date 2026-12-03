@@ -247,6 +247,29 @@ class FixturePlayer implements LecturePlayer {
 
 /// Opens history through the visible shelf. Continuing explicitly places or
 /// reveals the movable aside backed by that historical conversation.
+Future<void> selectMarkdownText(WidgetTester t, String text, int from, int to, {int occurrence = 0}) async {
+  final paragraph = t.renderObject<RenderParagraph>(
+    find
+        .byWidgetPredicate((w) => w is RichText && w.text.toPlainText() == text)
+        .at(occurrence),
+  );
+  final rect = paragraph.getBoxesForSelection(
+    TextSelection(baseOffset: from, extentOffset: to),
+  );
+  final start = paragraph.localToGlobal(
+    rect.first.toRect().centerLeft + const Offset(.2, 0),
+  );
+  final end = paragraph.localToGlobal(
+    rect.last.toRect().centerRight - const Offset(.2, 0),
+  );
+  final pointer = await t.startGesture(start, kind: ui.PointerDeviceKind.mouse);
+  await pointer.moveTo(Offset.lerp(start, end, .5)!);
+  await t.pump();
+  await pointer.moveTo(end);
+  await pointer.up();
+  await t.pumpAndSettle();
+}
+
 Future<void> openHistory(WidgetTester t, {String? id, bool resume = false}) async {
   await t.tap(find.byKey(const ValueKey('study-open-shelf')));
   await t.pumpAndSettle();
@@ -338,7 +361,7 @@ void main() {
     final doc = StudyDocument()
       ..cards.clear()
       ..cards.add(StudyCard(
-        id: 'handout', type: 'text', layer: 'main',
+        id: 'handout', type: 'markdown', layer: 'main',
         rect: const Rect.fromLTWH(100, 100, 620, 520),
         title: '复习讲义.md', source: 'study-assets/fixture/source.md',
         text: '# 概述\n\n${List.generate(80, (index) => '第 $index 段正文').join('\n\n')}\n\n## 练习\n问题',
@@ -458,7 +481,7 @@ void main() {
     final doc = StudyDocument()..cards.clear()..cards.addAll([
       StudyCard(id: 'lecture', type: 'video', sourceLectureId: 'fixture', layer: 'main',
         rect: const Rect.fromLTWH(1900, 120, 450, 280), title: '课程录像'),
-      StudyCard(id: 'handout', type: 'text', layer: 'main',
+      StudyCard(id: 'handout', type: 'markdown', layer: 'main',
         rect: const Rect.fromLTWH(600, 120, 550, 420),
         title: '讲义.md', source: 'study-assets/fixture/source.md',
         text: '[课堂录像](coursive://lecture/fixture?t=83)'),
@@ -490,7 +513,7 @@ void main() {
           rect: const Rect.fromLTWH(80, 120, 450, 280), title: '课程录像',
         ),
         StudyCard(
-          id: 'handout', type: 'text', layer: 'main',
+          id: 'handout', type: 'markdown', layer: 'main',
           rect: const Rect.fromLTWH(600, 120, 550, 420),
           title: '讲义.md', source: 'study-assets/fixture/source.md',
           text: '[回听原文](coursive://lecture/fixture?t=83)\n\n讲义正文',
@@ -529,9 +552,9 @@ void main() {
   testWidgets('card ports save the chosen relationship and undo it', (t) async {
     final doc = StudyDocument()
       ..cards.addAll([
-        StudyCard(id: 'source', type: 'text', layer: 'main',
+        StudyCard(id: 'source', type: 'markdown', layer: 'main',
           rect: const Rect.fromLTWH(265, 410, 240, 150), title: '源材料'),
-        StudyCard(id: 'target', type: 'text', layer: 'main',
+        StudyCard(id: 'target', type: 'markdown', layer: 'main',
           rect: const Rect.fromLTWH(720, 410, 240, 150), title: '目标材料')
           ..rotation = .27,
       ]);
@@ -585,9 +608,9 @@ void main() {
   testWidgets('tap a canvas relationship to edit its saved label in place', (t) async {
     final doc = StudyDocument()
       ..cards.addAll([
-        StudyCard(id: 'a', type: 'text', layer: 'main',
+        StudyCard(id: 'a', type: 'markdown', layer: 'main',
           rect: const Rect.fromLTWH(265, 410, 240, 150), title: '讲义'),
-        StudyCard(id: 'b', type: 'text', layer: 'main',
+        StudyCard(id: 'b', type: 'markdown', layer: 'main',
           rect: const Rect.fromLTWH(720, 410, 240, 150), title: '例题'),
       ])
       ..connections.add(StudyConnection('edge', 'a', 'b', '旧说明',
@@ -682,15 +705,15 @@ void main() {
     final doc = StudyDocument()
       ..cards.addAll([
         StudyCard(
-          id: 'a', type: 'text', layer: 'main', title: '原起点',
+          id: 'a', type: 'markdown', layer: 'main', title: '原起点',
           rect: const Rect.fromLTWH(265, 410, 240, 150),
         ),
         StudyCard(
-          id: 'b', type: 'text', layer: 'main', title: '原终点',
+          id: 'b', type: 'markdown', layer: 'main', title: '原终点',
           rect: const Rect.fromLTWH(720, 410, 240, 150),
         ),
         StudyCard(
-          id: 'c', type: 'text', layer: 'main', title: '新卡片',
+          id: 'c', type: 'markdown', layer: 'main', title: '新卡片',
           rect: const Rect.fromLTWH(490, 650, 240, 130),
         ),
       ])
@@ -804,7 +827,7 @@ void main() {
       'study.notein-layout.v2': '{"angle_snapping":false}',
     });
     final doc = StudyDocument()..cards.add(StudyCard(id: 'rotate-card',
-      type: 'text', layer: 'main', title: '旋转测试',
+      type: 'markdown', layer: 'main', title: '旋转测试',
       rect: const Rect.fromLTWH(300, 400, 240, 160)));
     final key = await open(t, FixtureApi(doc.json()), resetPreferences: false);
     await t.tap(find.byKey(const ValueKey('study-tool-select')));
@@ -1473,7 +1496,7 @@ void main() {
       remote.cards.add(
         StudyCard(
           id: 'remote',
-          type: 'text',
+          type: 'markdown',
           layer: 'main',
           rect: const Rect.fromLTWH(40, 70, 300, 200),
           text: '另一端内容',
@@ -1531,7 +1554,7 @@ void main() {
     remote.cards.add(
       StudyCard(
         id: 'arrived',
-        type: 'text',
+        type: 'markdown',
         layer: 'main',
         rect: const Rect.fromLTWH(40, 70, 300, 200),
         text: '已到本机但未推送',
@@ -1562,7 +1585,7 @@ void main() {
     doc.cards.add(
       StudyCard(
         id: 'typing',
-        type: 'text',
+        type: 'markdown',
         layer: 'main',
         rect: const Rect.fromLTWH(40, 70, 300, 200),
         text: '刚刚开始写',
@@ -1589,7 +1612,7 @@ void main() {
     final key = await open(t, api);
     api.doc = {...api.doc, 'revision': 1, 'base_hash': 'remote'};
     final doc = key.currentState!.document!;
-    doc.cards.add(StudyCard(id:'new',type:'text',layer:'main',title:'local',rect:const Rect.fromLTWH(0,0,220,160)));
+    doc.cards.add(StudyCard(id:'new',type:'markdown',layer:'main',title:'local',rect:const Rect.fromLTWH(0,0,220,160)));
     doc.camera = const Offset(90,100);
     doc.changed();
 
@@ -1611,7 +1634,7 @@ void main() {
       final api = FixtureApi(StudyDocument().json())..saveConflicts = conflicts;
       final key = await open(t, api);
       final doc = key.currentState!.document!;
-      doc.cards.add(StudyCard(id:'new',type:'text',layer:'main',title:'local',rect:const Rect.fromLTWH(0,0,220,160)));
+      doc.cards.add(StudyCard(id:'new',type:'markdown',layer:'main',title:'local',rect:const Rect.fromLTWH(0,0,220,160)));
     doc.camera = const Offset(90,100);
       doc.changed();
       final saved = await key.currentState!.flush();
@@ -1686,7 +1709,7 @@ void main() {
         ..cards.add(
           StudyCard(
             id: 'text',
-            type: 'text',
+            type: 'markdown',
             layer: 'main',
             rect: const Rect.fromLTWH(130, 80, 500, 400),
             text: '前😀后选中内容',
@@ -1695,14 +1718,7 @@ void main() {
         );
       final api = FixtureApi(d.json());
       final key = await open(t, api);
-      final text = find.byWidgetPredicate((w) => w is SelectableText && w.data == '前😀后选中内容');
-      final editor = t.state<EditableTextState>(find.descendant(of: text, matching: find.byType(EditableText)));
-      await t.tap(text);
-      editor.userUpdateTextEditingValue(editor.textEditingValue.copyWith(
-        selection: const TextSelection(baseOffset:3, extentOffset:6),
-      ), SelectionChangedCause.drag);
-      editor.showToolbar();
-      await t.pumpAndSettle();
+      await selectMarkdownText(t, '前😀后选中内容', 3, 6);
       await t.tap(find.text('旁问').hitTestable());
       await t.pumpAndSettle();
       expect(api.selection?['objects'], ['text']);
@@ -1839,7 +1855,7 @@ void main() {
         ..cards.addAll([
           StudyCard(
             id: 'source',
-            type: 'text',
+            type: 'markdown',
             layer: 'main',
             rect: const Rect.fromLTWH(1800, 800, 500, 600),
             title: '原资料',

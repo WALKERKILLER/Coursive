@@ -39,7 +39,7 @@ func TestScheduledCredentialCanStageButOnlyUserCanApply(t *testing.T) {
 	if err := json.Unmarshal([]byte(doc), &original); err != nil {
 		t.Fatal(err)
 	}
-	body := fmt.Sprintf(`{"title":"Review","base_revision":%d,"author":{"kind":"builtin","id":"fixture","label":"Task"},"operations":[{"op_id":"first","op":"add","card":{"id":"review","type":"text","layer":%q,"title":"Review","text":"Fixture","w":320,"h":200}}]}`, original.Revision, original.Layers[0].ID)
+	body := fmt.Sprintf(`{"title":"Review","base_revision":%d,"author":{"kind":"builtin","id":"fixture","label":"Task"},"operations":[{"op_id":"first","op":"add","card":{"id":"review","type":"markdown","layer":%q,"title":"Review","text":"Fixture","w":320,"h":200}}]}`, original.Revision, original.Layers[0].ID)
 	var d library.CanvasDraft
 	staged := request(s.ScheduledToken, "POST", base+"/drafts", body, 200)
 	if err := json.Unmarshal([]byte(staged), &d); err != nil || d.Status != "pending" || d.Author.Kind != "scheduled" {

@@ -53,7 +53,7 @@ export class ScopedCanvasDesk {
      const refs=[...new Set([...(op.text??'').matchAll(/\[\[e:(e\d+)\]\]/g)].map(m=>m[1]))];
      const common={op_id:'op-'+(i+1),op:op.op,evidence_ids:refs};
      switch(op.op){
-      case 'add':return {...common,card:{id:op.id,layer:op.layer,type:'text',x:op.x,y:op.y,title:op.title,text:op.text}};
+      case 'add':return {...common,card:{id:op.id,layer:op.layer,type:'markdown',x:op.x,y:op.y,title:op.title,text:op.text}};
       case 'move':if(!editable.has(byId.get(op.id)?.layer)||byId.get(op.id)?.position_locked||!Number.isFinite(op.x)||!Number.isFinite(op.y))throw denied();return {...common,card:{id:op.id,x:op.x,y:op.y}};
       case 'connect':if(!ids.has(op.from)||!ids.has(op.to))throw denied();return {...common,connection:{id:op.id,from:op.from,to:op.to,from_edge:op.from_edge,to_edge:op.to_edge}};
       default:throw denied();

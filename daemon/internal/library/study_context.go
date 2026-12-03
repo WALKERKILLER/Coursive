@@ -357,7 +357,7 @@ func (l *Library) canvasContext(ctx context.Context, canvas, id string, q StudyC
 		if o.Type == "file" {
 			availability = "file_metadata"
 		}
-		if o.Type == "text" && o.Generation == "office-original" && o.Text == "" && budget > 0 {
+		if o.Type == "markdown" && o.Generation == "office-original" && o.Text == "" && budget > 0 {
 			original, err := l.CanvasSource(ctx, canvas, o.Source)
 			if err == nil {
 				o.Text, err = office.Read(ctx, original, strings.ToLower(path.Ext(o.Source)))
@@ -393,8 +393,11 @@ func (l *Library) canvasContext(ctx context.Context, canvas, id string, q StudyC
 			text = n.Body
 		}
 		anchor := StudyAnchor{ID: "object-" + o.ID, WorkspaceID: id, ObjectID: o.ID, Kind: o.Type, DocumentID: o.DocumentID, Page: o.Page, SourceLectureID: o.SourceLectureID, OriginalPath: o.OriginalPath, Fingerprint: studyHash(text)}
-		// Paged PDF cards still use the PDF source-anchor contract.
-		if anchor.Kind == "pdfdoc" {
+		// Anchors describe the source medium for evidence and text offsets.
+		switch anchor.Kind {
+		case "markdown":
+			anchor.Kind = "text"
+		case "pdfdoc":
 			anchor.Kind = "pdf"
 		}
 		if (o.Type == "pdf" || o.Type == "pdfdoc") && anchor.DocumentID == "" {

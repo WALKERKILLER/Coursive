@@ -305,7 +305,7 @@ func TestDiscardNewCanvasRechecksOnExit(t *testing.T) {
 			title := "Review"
 			_, err = l.PatchCanvas(ctx, canvas.ID, CanvasPatch{Title: &title})
 		case "card":
-			d.Objects = append(d.Objects, StudyObject{ID: "note", Type: "text", Layer: "main", W: 200, H: 200})
+			d.Objects = append(d.Objects, StudyObject{ID: "note", Type: "markdown", Layer: "main", W: 200, H: 200})
 			_, err = l.CanvasDocument(ctx, canvas.ID, &d)
 		case "ink":
 			d.Strokes = append(d.Strokes, StudyStroke{ID: "ink", Layer: "main", Tool: "pen", Width: 2, Points: [][3]float64{{1, 2, .4}, {3, 4, .6}}})

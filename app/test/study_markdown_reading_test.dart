@@ -20,7 +20,7 @@ import 'study_pdf_column_test.dart' as pdf;
 const line = 'process and process';
 StudyCard imported([String source = 'assets/source.MARKDOWN']) => StudyCard(
   id: 'md',
-  type: 'text',
+  type: 'markdown',
   layer: 'main',
   source: source,
   title: '复习资料',
@@ -29,28 +29,8 @@ StudyCard imported([String source = 'assets/source.MARKDOWN']) => StudyCard(
       '# CPU\n\n**process** and process\n\n${List.filled(18, '阅读下一段').join('\n\n')}',
 );
 
-Future<void> selectWord(WidgetTester t, int from, int to, {int occurrence = 0}) async {
-  final paragraph = t.renderObject<RenderParagraph>(
-    find
-        .byWidgetPredicate((w) => w is RichText && w.text.toPlainText() == line)
-        .at(occurrence),
-  );
-  final rect = paragraph.getBoxesForSelection(
-    TextSelection(baseOffset: from, extentOffset: to),
-  );
-  final start = paragraph.localToGlobal(
-    rect.first.toRect().centerLeft + const Offset(.2, 0),
-  );
-  final end = paragraph.localToGlobal(
-    rect.last.toRect().centerRight - const Offset(.2, 0),
-  );
-  final pointer = await t.startGesture(start, kind: ui.PointerDeviceKind.mouse);
-  await pointer.moveTo(Offset.lerp(start, end, .5)!);
-  await t.pump();
-  await pointer.moveTo(end);
-  await pointer.up();
-  await t.pumpAndSettle();
-}
+Future<void> selectWord(WidgetTester t, int from, int to, {int occurrence = 0}) =>
+    fixture.selectMarkdownText(t, line, from, to, occurrence: occurrence);
 
 class _AsideApi extends fixture.FixtureApi {
   _AsideApi(super.doc);
@@ -148,7 +128,7 @@ void main() {
   for (final legacyFold in [false, true]) {
     testWidgets('folding and fitting short annotations preserve shared geometry (legacy fold $legacyFold)', (t) async {
       final note = StudyCard(
-        id: 'short-note', type: 'text', generation: 'markdown-annotation',
+        id: 'short-note', type: 'markdown', generation: 'markdown-annotation',
         title: 'Memo', layer: 'main', text: 'One line',
         rect: Rect.fromLTWH(190, 180, 410, legacyFold ? 60 : 350),
         collapsed: legacyFold, expandedH: legacyFold ? 350 : 0,
@@ -179,7 +159,7 @@ void main() {
       expect(await state.flush(), isTrue);
       expect(api.viewport!['collapsed_ids'], contains(note.id));
       expect(doc.edit, 0);
-      doc.cards.add(StudyCard(id:'unrelated', type:'text', layer:'main', rect:const Rect.fromLTWH(80, 500, 220, 100)));
+      doc.cards.add(StudyCard(id:'unrelated', type:'markdown', layer:'main', rect:const Rect.fromLTWH(80, 500, 220, 100)));
       doc.changed();
       expect(await state.flush(), isTrue);
       expect((api.doc['objects'] as List).singleWhere((c) => c['id'] == note.id), raw);
@@ -363,10 +343,10 @@ void main() {
     expect(card.text, isEmpty);
   });
 
-  test('recognizes daemon asset suffix even after a title change', () {
+  test('Markdown cards retain the same reader across file suffixes and a save', () {
     expect(imported('assets/source.md').readerCard, isTrue);
     expect(StudyCard.fromJson(imported().json()).markdownReader, isTrue);
-    expect(imported('assets/source.txt').markdownReader, isFalse);
+    expect(imported('assets/source.txt').markdownReader, isTrue);
   });
 
   testWidgets(
@@ -559,7 +539,7 @@ void main() {
       final firstWord = handout.text.indexOf('process');
       final note = StudyCard(
         id: 'annotation',
-        type: 'text',
+        type: 'markdown',
         layer: 'main',
         generation: 'markdown-annotation',
         title: '进程笔记',
@@ -651,7 +631,7 @@ void main() {
       final fingerprint = studyTextFingerprint(handout.text);
       StudyCard mark(String id, int offset, bool note) => StudyCard(
         id: id,
-        type: note ? 'text' : 'conversation',
+        type: note ? 'markdown' : 'conversation',
         layer: 'main',
         generation: note ? 'markdown-annotation' : 'markdown-aside',
         conversationId: note ? '' : id,

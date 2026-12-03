@@ -168,7 +168,7 @@ func TestStudyPagedPDFRealSelectionAndRestore(t *testing.T) {
 	if e != nil || len(blank.Sources) != 1 || blank.Sources[0].Text != "" || blank.Sources[0].Availability != "vision_required" {
 		t.Fatal("blank region invented text", e, blank)
 	}
-	note := StudyObject{ID: "excerpt", Type: "text", Layer: first.Layer, W: 300, H: 200, Text: "Selected page", Sources: []StudyAnchor{context.Sources[0].Anchor}}
+	note := StudyObject{ID: "excerpt", Type: "markdown", Layer: first.Layer, W: 300, H: 200, Text: "Selected page", Sources: []StudyAnchor{context.Sources[0].Anchor}}
 	d.Objects = append(d.Objects, note)
 	if _, e = l.SaveStudyCanvas(ctx, "one", d); e != nil {
 		t.Fatal("PDF source reference rejected on save", e)

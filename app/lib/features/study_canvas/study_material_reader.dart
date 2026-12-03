@@ -279,7 +279,7 @@ extension _StudyMaterialReader on StudyCanvasState {
       thread: _CanvasThread.fromCard(c),
       initial: _archive.initialData[c.id],
     ),
-    'text' when c.passageNote => SingleChildScrollView(
+    'markdown' when c.passageNote => SingleChildScrollView(
       primary: false,
       child: _PassageMeasure(
         onHeight: (h) => _fitPassage(c, h),
@@ -312,7 +312,7 @@ extension _StudyMaterialReader on StudyCanvasState {
           Center(child: Text(l10n.studyImageFailed)),
     ),
     'video' => _recordingSurface(d, c),
-    'text' when c.readerCard => SingleChildScrollView(
+    'markdown' when c.readerCard => SingleChildScrollView(
       key: PageStorageKey('study-reader/${c.id}'),
       primary: false,
       physics: _contacts.pdfPinching
@@ -353,7 +353,7 @@ extension _StudyMaterialReader on StudyCanvasState {
       (_reader.libraryRecording && _usesHostRecording(card)) ||
       _reader.aside == card.id ||
       ((_reader.current == card.id || _reader.previous == card.id) &&
-          !(card.type == 'text' && !card.passageNote));
+          !(card.type == 'markdown' && !card.passageNote));
 
   void _openMaterialReader(StudyCard card) {
     if (!card.onCanvas) return;
@@ -454,7 +454,7 @@ extension _StudyMaterialReader on StudyCanvasState {
         },
       );
     }
-    if (card.type == 'text') {
+    if (card.type == 'markdown') {
       return _FocusedMarkdown(
         title: _cardHeader(card),
         body: card.text,

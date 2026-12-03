@@ -83,7 +83,7 @@ StudyDocument doc() => StudyDocument()
   ..cards = [
     StudyCard(
       id: 'text',
-      type: 'text',
+      type: 'markdown',
       layer: 'main',
       rect: const Rect.fromLTWH(200, 200, 400, 300),
       title: 'Source',
@@ -336,7 +336,7 @@ void main() {
       ..cards.add(
         StudyCard(
           id: 'second',
-          type: 'text',
+          type: 'markdown',
           layer: 'main',
           rect: const Rect.fromLTWH(800, 200, 400, 300),
           text: 'Second',

@@ -43,7 +43,7 @@ func TestSplitNotebookRoundTrip(t *testing.T) {
 		}
 		return put(key, ".json", string(data))
 	}
-	card := StudyObject{ID: "sample", Type: "text", Title: "Archive", Layer: "main", W: 200, H: 120}
+	card := StudyObject{ID: "sample", Type: "markdown", Title: "Archive", Layer: "main", W: 200, H: 120}
 	key := "cards/" + studyHash(card.ID)
 	body := put("bodies/"+studyHash(card.ID), ".md", "Recovered paragraphs.")
 	stroke := StudyStroke{ID: "pen", Layer: "main", Anchor: card.ID, Tool: "pen", Width: 3, Color: 0xff333333, Points: [][3]float64{{10.25, 30, .16}, {32, 44, .81}}}

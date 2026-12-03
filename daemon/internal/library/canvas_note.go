@@ -11,7 +11,7 @@ import (
 )
 
 func (o StudyObject) externalNote() bool {
-	return o.Type == "text" && (o.Generation == "lesson-note" || o.Generation == "linked-note")
+	return o.Type == "markdown" && (o.Generation == "lesson-note" || o.Generation == "linked-note")
 }
 
 // A note reference grants access only inside its owning lecture or a notebook's

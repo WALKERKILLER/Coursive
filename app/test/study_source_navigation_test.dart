@@ -128,7 +128,7 @@ void main() {
           key.currentState!.document!.cards.add(
             StudyCard(
               id: 'legacy-excerpt',
-              type: 'text',
+              type: 'markdown',
               layer: 'main',
               rect: const Rect.fromLTWH(400, 400, 480, 360),
               text: evidence(1)['text'] as String,
@@ -148,7 +148,7 @@ void main() {
           await t.pumpAndSettle();
           expect(
             key.currentState!.document!.cards
-                .where((c) => c.type == 'text')
+                .where((c) => c.type == 'markdown')
                 .single
                 .id,
             'legacy-excerpt',
@@ -168,7 +168,7 @@ void main() {
           await t.pumpAndSettle();
         }
         final cards = key.currentState!.document!.cards.where(
-          (c) => c.type == 'text',
+          (c) => c.type == 'markdown',
         );
         expect(
           cards.map((c) => c.text),
@@ -255,7 +255,7 @@ void main() {
         d.cards.where((c) => c.originalPath == evidence(1)['path']),
         hasLength(1),
       );
-      final first = d.cards.where((c) => c.type == 'text').single;
+      final first = d.cards.where((c) => c.type == 'markdown').single;
       expect(first.sourceLectureId, 'lecture-1');
       final origin = t.getTopLeft(find.byKey(const ValueKey('study-input')));
       final screen = origin + first.rect.center * d.zoom + d.camera;
@@ -269,7 +269,7 @@ void main() {
       await t.pumpAndSettle();
       expect((d.camera - start).distance, lessThan(1));
       expect(d.zoom, closeTo(zoom, .001));
-      expect(d.cards.where((c) => c.type == 'text'), hasLength(2));
+      expect(d.cards.where((c) => c.type == 'markdown'), hasLength(2));
       expect(first.text, 'User edit while viewing another source');
       expect(
         find.widgetWithText(SelectableText, 'still here'),
@@ -307,7 +307,7 @@ void main() {
       expect(api.resolves, 2);
       api.gate!.complete();
       await t.pumpAndSettle();
-      expect(d.cards.where((c) => c.type == 'text'), hasLength(1));
+      expect(d.cards.where((c) => c.type == 'markdown'), hasLength(1));
       await t.pumpWidget(const SizedBox());
       await t.pumpAndSettle();
     },

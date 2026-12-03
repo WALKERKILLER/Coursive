@@ -220,14 +220,14 @@ func TestStudyImportedMarkdownKeepsOriginalAndAnchoredNote(t *testing.T) {
 		t.Fatal(err)
 	}
 	card := imported.Objects[0]
-	if card.Type != "text" || !strings.HasSuffix(card.Source, "/source.markdown") {
+	if card.Type != "markdown" || !strings.HasSuffix(card.Source, "/source.markdown") {
 		t.Fatal(card)
 	}
 	card.Text += "\n\n我的复习提要"
 	start := strings.LastIndex(original, "process")
 	anchor := StudyAnchor{ID: "md-0-17-24", WorkspaceID: "one", Kind: "text", ObjectID: card.ID,
 		Start: start, End: start + 7, Quote: "process", Fingerprint: "example"}
-	note := StudyObject{ID: "note-word", Type: "text", Layer: "main", W: 320, H: 180,
+	note := StudyObject{ID: "note-word", Type: "markdown", Layer: "main", W: 320, H: 180,
 		Title: "process", Text: "处理", Generation: "markdown-annotation", Sources: []StudyAnchor{anchor}}
 	d, err := l.StudyCanvas(ctx, "one")
 	if err != nil {
@@ -296,7 +296,7 @@ func TestConnectionsSurviveCanvasSaveAndLegacyRead(t *testing.T) {
 		t.Fatal(err)
 	}
 	doc.Objects[0].HeaderTitle = "Recording"
-	doc.Objects = append(doc.Objects, StudyObject{ID: "card", Type: "text", Layer: "main", W: 200, H: 130})
+	doc.Objects = append(doc.Objects, StudyObject{ID: "card", Type: "markdown", Layer: "main", W: 200, H: 130})
 	link := StudyConnection{ID: "edge", From: "lecture", To: "card", FromEdge: "right", ToEdge: "left", Label: "Chapter", Direction: "both", Color: 0xff555555, ShowLabel: true}
 	saved, err := l.CanvasDocument(ctx, "lec:one", &doc)
 	if err != nil {

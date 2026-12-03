@@ -110,7 +110,7 @@ func (l *Library) StageCourseReview(ctx context.Context, course string, q Course
 		title = append(title[:47], '…')
 	}
 	d := CanvasDraft{BaseRevision: doc.Revision, BaseHash: doc.BaseHash, Author: DraftAuthor{Kind: "scheduled", ID: "course-review", Label: "Coursive"}, Title: string(title),
-		Operations: []DraftOperation{{ID: "review", Kind: "add", Card: &StudyObject{ID: "review-" + id, Type: "text", Layer: layerID, Title: string(title), Text: q.Text, W: 360, H: 200}}}}
+		Operations: []DraftOperation{{ID: "review", Kind: "add", Card: &StudyObject{ID: "review-" + id, Type: "markdown", Layer: layerID, Title: string(title), Text: q.Text, W: 360, H: 200}}}}
 	created, err := createDraftLocked(h, doc, d, id)
 	if err != nil {
 		return CourseReviewReceipt{}, false, err

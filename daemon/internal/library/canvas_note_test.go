@@ -21,7 +21,7 @@ func TestExternalCardTextFollowsNoteAcrossSearchAndEvidence(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, kind := range []string{"linked-note", "lesson-note"} {
-		doc.Objects = append(doc.Objects, StudyObject{ID: kind, Type: "text", Generation: kind, DocumentID: note.ID, Layer: "main", W: 240, H: 160, Text: "old cached copy"})
+		doc.Objects = append(doc.Objects, StudyObject{ID: kind, Type: "markdown", Generation: kind, DocumentID: note.ID, Layer: "main", W: 240, H: 160, Text: "old cached copy"})
 	}
 	doc, err = l.SaveStudyCanvas(ctx, "one", doc)
 	if err != nil {
@@ -133,7 +133,7 @@ func TestExternalCardRejectsForeignNoteAcrossProjections(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	doc.Objects = append(doc.Objects, StudyObject{ID: "foreign", Type: "text", Generation: "linked-note", DocumentID: n.ID, W: 300, H: 200, Layer: "main", Text: n.Body})
+	doc.Objects = append(doc.Objects, StudyObject{ID: "foreign", Type: "markdown", Generation: "linked-note", DocumentID: n.ID, W: 300, H: 200, Layer: "main", Text: n.Body})
 	doc, err = l.SaveStudyCanvas(ctx, "one", doc)
 	if err != nil {
 		t.Fatal(err)

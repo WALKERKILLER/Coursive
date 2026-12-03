@@ -108,7 +108,7 @@ extension _StudyPaperFocus on StudyCanvasState {
         d.cards.add(
           StudyCard(
             id: studyId(),
-            type: 'text',
+            type: 'markdown',
             layer: card.layer,
             rect: _placeNear(card.visualBounds, const Size(360, 200)),
             title: l10n.studyExcerpt,

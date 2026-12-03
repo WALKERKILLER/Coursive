@@ -43,7 +43,7 @@ func visitBundleStrings(v any, field string, rewrite func(string, string) (strin
 		// Media-omitted snapshots inside a pending fork or an inverse patch need
 		// the same stable placeholder as a video card in the main document.
 		if a["type"] == "video" && a["layer"] != nil && (a["path"] == nil || a["path"] == "") && (a["original_path"] == nil || a["original_path"] == "") {
-			a["type"] = "text"
+			a["type"] = "markdown"
 			a["generation"] = "offline-video"
 			if a["text"] == nil {
 				a["text"] = a["title"]
@@ -173,7 +173,7 @@ func (l *Library) snapshotBundle(ctx context.Context, h CanvasHandle, withMedia 
 			c.Path = member
 		}
 		if c.Type == "video" && (!withMedia || c.Path == "") {
-			c.Type = "text"
+			c.Type = "markdown"
 			c.Generation = "offline-video"
 			c.Path = ""
 			c.Source = ""

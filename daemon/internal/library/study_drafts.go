@@ -164,7 +164,7 @@ func validateDraft(d CanvasDraft) error {
 			if op.Card == nil || op.Connection != nil || op.Fork != nil || !validStudyID(op.Card.ID) || op.Card.Origin != nil || op.Card.CommitID != "" || !finite(op.Card.X) || !finite(op.Card.Y) {
 				return ErrStudyInvalid
 			}
-			if op.Kind == "add" && !slices.Contains([]string{"text", "note", "explanation", "knowledge", "practice"}, op.Card.Type) || op.Kind == "add_widget" && (op.Card.Type != "widget" || op.Card.Widget == nil) {
+			if op.Kind == "add" && op.Card.Type != "markdown" || op.Kind == "add_widget" && (op.Card.Type != "widget" || op.Card.Widget == nil) {
 				return ErrStudyInvalid
 			}
 		case "connect":

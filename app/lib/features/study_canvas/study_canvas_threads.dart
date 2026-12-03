@@ -334,7 +334,7 @@ extension _CanvasThreads on StudyCanvasState {
     d.cards.add(
       StudyCard(
         id: studyId(),
-        type: blocks.isEmpty ? 'text' : 'practice',
+        type: blocks.isEmpty ? 'markdown' : 'practice',
         layer: d.activeLayer,
         rect: rect,
         title: cardTitle.characters.take(60).toString(),
@@ -496,7 +496,7 @@ extension _CanvasThreads on StudyCanvasState {
     return d.cards
         .where(
           (c) =>
-              c.type == 'text' &&
+              c.type == 'markdown' &&
               c.generation.isEmpty &&
               (c.text == answer || c.text == plain),
         )

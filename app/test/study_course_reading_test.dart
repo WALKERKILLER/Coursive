@@ -63,7 +63,7 @@ void main() {
         ..cards.add(
           StudyCard(
             id: 'answer',
-            type: 'text',
+            type: 'markdown',
             layer: 'main',
             generation: 'canvas-turn:q:a',
             rect: const Rect.fromLTWH(200, 200, 500, 320),

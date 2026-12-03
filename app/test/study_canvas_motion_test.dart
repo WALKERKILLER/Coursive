@@ -10,7 +10,7 @@ import 'study_handwriting_test.dart' show sheet, close;
 void main() {
   testWidgets('zooming out unmounts the card contents and restores them at the same world position', (t) async {
     final d = sheet()..cards.add(StudyCard(
-      id: 'page', type: 'text', title: 'Title', text: 'Visible text contents',
+      id: 'page', type: 'markdown', title: 'Title', text: 'Visible text contents',
       layer: 'main', rect: const Rect.fromLTWH(120, 160, 480, 340),
     ));
     final key = await fixture.open(t, fixture.FixtureApi(d.json()));
@@ -52,7 +52,7 @@ void main() {
         ..cards.add(
           StudyCard(
             id: 'text',
-            type: 'text',
+            type: 'markdown',
             layer: 'main',
             rect: const Rect.fromLTWH(480, 330, 360, 220),
             text: '示例',
@@ -88,7 +88,7 @@ void main() {
       ..cards.add(
         StudyCard(
           id: 'text',
-          type: 'text',
+          type: 'markdown',
           layer: 'main',
           rect: const Rect.fromLTWH(480, 330, 360, 220),
           text: '示例',
@@ -188,7 +188,7 @@ void main() {
       ..cards.add(
         StudyCard(
           id: 'far',
-          type: 'text',
+          type: 'markdown',
           layer: 'main',
           rect: const Rect.fromLTWH(3000, 2400, 300, 200),
           text: '远处的笔记',

@@ -108,6 +108,7 @@ extension _StudyMarkdownEditing on StudyCanvasState {
       ),
       reveal: _revealCard,
       evidence: _citations.focus,
+      rememberSelection: (range) => _rememberTextSelection(card, range),
       onPassageMissing: () => _toast(l10n.studyEvidenceStale),
       aside: (p) {
         final anchor = _passageAnchor(card, p);
@@ -182,7 +183,7 @@ extension _StudyMarkdownEditing on StudyCanvasState {
         id: passage.locator,
         objectId: source.id,
         workspaceId: widget.host.workspaceId,
-        kind: source.type,
+        kind: source.type == 'markdown' ? 'text' : source.type,
         start: passage.range?.start ?? 0,
         end: passage.range?.end ?? 0,
         fingerprint: passage.fingerprint,
@@ -219,7 +220,7 @@ extension _StudyMarkdownEditing on StudyCanvasState {
         existing ??
         StudyCard(
           id: studyId(),
-          type: 'text',
+          type: 'markdown',
           layer: source.layer,
           rect: _placeNear(source.visualBounds, const Size(320, 180)),
           title: passage.quote.characters.take(60).toString(),
@@ -277,6 +278,7 @@ class _SelectableMarkdownPassage extends StatefulWidget {
     required this.reveal,
     required this.evidence,
     required this.onPassageMissing,
+    required this.rememberSelection,
     required this.annotate,
     required this.edit,
     required this.aside,
@@ -292,6 +294,7 @@ class _SelectableMarkdownPassage extends StatefulWidget {
   final ValueChanged<StudyCard> reveal;
   final ValueListenable<Map?> evidence;
   final VoidCallback onPassageMissing;
+  final ValueChanged<TextRange?> rememberSelection;
   final StudyCard? Function(_MarkdownPassage) findNote;
   final void Function(_MarkdownPassage, StudyCard?) annotate;
   final ValueChanged<_MarkdownPassage> aside;
@@ -724,7 +727,16 @@ class _SelectableMarkdownPassageState
           key: _area,
           onSelectionChanged: (value) {
             _quote = value?.plainText ?? '';
-            if (_quote.isEmpty) _desktopMenu.remove();
+            if (_quote.isEmpty) {
+              _desktopMenu.remove();
+              return;
+            }
+            final selected = _quote;
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted && _quote == selected) {
+                widget.rememberSelection(_current()?.range);
+              }
+            });
           },
           contextMenuBuilder: (_, region) =>
               _menu(region, region.contextMenuAnchors),

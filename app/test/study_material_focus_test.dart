@@ -139,7 +139,7 @@ void main() {
   testWidgets(
     'reading a legacy Office original hydrates only the display, including after undo',
     (t) async {
-      final card = sample('text')
+      final card = sample('markdown')
         ..generation = 'office-original'
         ..source = 'study-assets/source.ppt';
       final api = LegacyOfficeApi((sheet()..cards.add(card)).json());
@@ -271,7 +271,7 @@ void main() {
   testWidgets(
     'a plain note opens as Markdown, edits and returns to the same camera',
     (t) async {
-      final card = sample('text')..text = '# Title\n\nOld passage';
+      final card = sample('markdown')..text = '# Title\n\nOld passage';
       final key = await fixture.open(
         t,
         fixture.FixtureApi((sheet()..cards.add(card)).json()),
@@ -297,7 +297,7 @@ void main() {
       await t.pumpAndSettle();
       expect((doc.camera, doc.zoom), camera);
       expect(doc.cards.single.generation, isEmpty);
-      expect(doc.cards.single.type, 'text');
+      expect(doc.cards.single.type, 'markdown');
       await close(t);
     },
   );

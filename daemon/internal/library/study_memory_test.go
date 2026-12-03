@@ -26,7 +26,7 @@ func memoryCanvas(t *testing.T, l *Library, title string, packs []string) (strin
 	if err != nil {
 		t.Fatal(err)
 	}
-	d.Objects = []StudyObject{{ID: "a", Type: "text", Layer: "main", W: 200, H: 100, Title: title, Text: "trigram hit"}, {ID: "b", Type: "text", Layer: "main", W: 200, H: 100, X: 300, Title: "card B"}}
+	d.Objects = []StudyObject{{ID: "a", Type: "markdown", Layer: "main", W: 200, H: 100, Title: title, Text: "trigram hit"}, {ID: "b", Type: "markdown", Layer: "main", W: 200, H: 100, X: 300, Title: "card B"}}
 	d.Connections = []StudyConnection{{ID: "ab", From: "a", To: "b"}}
 	d, err = l.CanvasDocument(ctx, n.ID, &d)
 	if err != nil {

@@ -51,7 +51,7 @@ void main() {
     final d = StudyDocument();
     final card = StudyCard(
       id: 'card',
-      type: 'text',
+      type: 'markdown',
       layer: 'main',
       rect: const Rect.fromLTWH(0, 0, 200, 100),
     );
@@ -132,7 +132,7 @@ void main() {
     d.cards.add(
       StudyCard(
         id: 'card',
-        type: 'text',
+        type: 'markdown',
         layer: 'main',
         rect: const Rect.fromLTWH(0, 0, 200, 100),
         text: '有界的课程材料',

@@ -22,7 +22,7 @@ func TestCanvasDraftsAndTraceLeaveDocumentUntouched(t *testing.T) {
 	}
 	draft := CanvasDraft{BaseRevision: doc.Revision, Title: "Sketch", Author: DraftAuthor{Kind: "builtin", ID: "c", Label: "C"}}
 	for _, name := range []string{"sketch-a", "sketch-b"} {
-		draft.Operations = append(draft.Operations, DraftOperation{ID: name, Kind: "add", Card: &StudyObject{ID: name, Layer: "main", Type: "text", Title: name, W: 300, H: 200}})
+		draft.Operations = append(draft.Operations, DraftOperation{ID: name, Kind: "add", Card: &StudyObject{ID: name, Layer: "main", Type: "markdown", Title: name, W: 300, H: 200}})
 	}
 	draft, err = l.CreateDraft(ctx, id, draft)
 	if err != nil {
@@ -84,8 +84,8 @@ func TestApplyPartialDraftAndRevertRealFlutterInk(t *testing.T) {
 		id, doc := memoryCanvas(t, l, "rotate", nil)
 		blank := StudyStroke{ID: "free", Layer: "main", Tool: "pen", Color: 0xff121212, Width: 2.5, Points: [][3]float64{{9, 11, .25}, {-15, 6, .625}}}
 		ops := []DraftOperation{
-			{ID: "one", Kind: "add", Card: &StudyObject{ID: "ai", Type: "text", Layer: "main", X: 100, Y: 60, W: 320, H: 180}},
-			{ID: "two", Kind: "add", Card: &StudyObject{ID: "other", Type: "text", Layer: "main", W: 320, H: 180}},
+			{ID: "one", Kind: "add", Card: &StudyObject{ID: "ai", Type: "markdown", Layer: "main", X: 100, Y: 60, W: 320, H: 180}},
+			{ID: "two", Kind: "add", Card: &StudyObject{ID: "other", Type: "markdown", Layer: "main", W: 320, H: 180}},
 			{ID: "edge", Kind: "connect", Connection: &StudyConnection{ID: "new-edge", From: "a", To: "ai"}},
 			{ID: "later-edge", Kind: "connect", Connection: &StudyConnection{ID: "later", From: "other", To: "ai"}},
 		}

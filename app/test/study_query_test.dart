@@ -135,7 +135,7 @@ void main() {
           ..cards.add(
             StudyCard(
               id: 'text',
-              type: 'text',
+              type: 'markdown',
               layer: 'main',
               rect: const Rect.fromLTWH(0, 0, 200, 100),
               text: '保留的资料',
@@ -185,7 +185,7 @@ void main() {
         ..cards.add(
           StudyCard(
             id: 'keep',
-            type: 'text',
+            type: 'markdown',
             layer: 'main',
             rect: const Rect.fromLTWH(0, 0, 100, 100),
           ),
@@ -235,7 +235,7 @@ void main() {
         ..cards.add(
           StudyCard(
             id: 'text',
-            type: 'text',
+            type: 'markdown',
             layer: 'main',
             rect: const Rect.fromLTWH(0, 0, 200, 100),
             text: '保留的资料',

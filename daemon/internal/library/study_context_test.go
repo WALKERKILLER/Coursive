@@ -163,7 +163,7 @@ func TestLargeLassoSharesExcerptBudgetAndEnforcesSourceEnvelope(t *testing.T) {
 	for i := 0; i < 25; i++ {
 		id := fmt.Sprintf("card-%d", i)
 		ids = append(ids, id)
-		doc.Objects = append(doc.Objects, StudyObject{ID: id, Type: "text", Layer: "main", W: 200, H: 120, Text: strings.Repeat("A😀", 1200)})
+		doc.Objects = append(doc.Objects, StudyObject{ID: id, Type: "markdown", Layer: "main", W: 200, H: 120, Text: strings.Repeat("A😀", 1200)})
 	}
 	doc, err = l.SaveStudyCanvas(ctx, "one", doc)
 	if err != nil {

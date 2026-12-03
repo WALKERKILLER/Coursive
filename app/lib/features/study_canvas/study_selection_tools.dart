@@ -369,11 +369,11 @@ extension _StudySelectionTools on StudyCanvasState {
     }
     StudyCard endpoint(Rect at, List<StudyAnchor> targets) => StudyCard(
       id: studyId(),
-      type: 'knowledge',
+      type: 'markdown',
       layer: d.activeLayer,
       rect: Rect.fromLTWH(at.right + 24, at.top, 280, 180),
       title: l10n.studyLinkTitle,
-      blocks: [StudyBlock(type: 'paragraph', text: l10n.studyLinkDescription)],
+      text: l10n.studyLinkDescription,
       sources: targets,
     );
     final a = endpoint(_edges.linkStartBounds!, sources),
@@ -574,7 +574,7 @@ extension _StudySelectionTools on StudyCanvasState {
     d.cards.add(
       StudyCard(
         id: studyId(),
-        type: 'text',
+        type: 'markdown',
         layer: d.activeLayer,
         rect: _freeSpot(const Size(480, 320)),
         title: l10n.studyRecognizeInk,

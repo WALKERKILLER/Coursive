@@ -20,7 +20,7 @@ extension _StudyCardView on StudyCanvasState {
 
   bool _keepCardBody(StudyCard card) {
     if (_runningAside(card)) return true;
-    if (_reader.isOpen && card.type != 'text' && card.type != 'conversation') return false;
+    if (_reader.isOpen && card.type != 'markdown' && card.type != 'conversation') return false;
     return _view.visibility.showsDetail(card.visualBounds);
   }
 
@@ -122,7 +122,7 @@ extension _StudyCardView on StudyCanvasState {
           Icons.vertical_align_center_rounded,
           _importing ? null : () => _collapsePDFColumn(c.pdfColumn),
         ),
-      if (c.type == 'text' && !c.passageNote)
+      if (c.type == 'markdown' && !c.passageNote)
         (
           c.markdownReader ? l10n.studyEditMarkdown : l10n.studyEditText,
           Icons.edit_outlined,
@@ -173,7 +173,7 @@ extension _StudyCardView on StudyCanvasState {
                 child: Row(
                   children: [
                     const SizedBox(width: Space.md),
-                    if (!compactHeader && c.type != 'text') ...[
+                    if (!compactHeader && c.type != 'markdown') ...[
                       Icon(
                         switch (c.type) {
                           'video' => Icons.smart_display_outlined,

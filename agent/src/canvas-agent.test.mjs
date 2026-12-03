@@ -260,6 +260,7 @@ test('explicit handout requests submit host-issued evidence and proposals only a
  assert.equal(view.state,'done');assert.equal(view.draft_id,'d');
  assert.equal(submitted.length,1);assert.equal(submitted[0].evidence[0].anchor.page,3);
  assert.equal(submitted[0].evidence[0].anchor.quote,'计算 cache miss 的代价。');
+ assert.equal(submitted[0].operations[0].card.type,'markdown');
  assert.equal(submitted[0].author.kind,'builtin');assert.equal(submitted[0].base_revision,7);
 });
 

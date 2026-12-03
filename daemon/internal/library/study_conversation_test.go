@@ -113,7 +113,7 @@ func TestStudyContextIndependentTextSelections(t *testing.T) {
 	l, _ := reviewFixture(t)
 	ctx := context.Background()
 	d, _ := l.StudyCanvas(ctx, "one")
-	d.Objects = append(d.Objects, StudyObject{ID: "a", Type: "text", Layer: "main", W: 400, H: 300, Text: "one two"}, StudyObject{ID: "b", Type: "text", Layer: "main", W: 400, H: 300, Text: "three four"})
+	d.Objects = append(d.Objects, StudyObject{ID: "a", Type: "markdown", Layer: "main", W: 400, H: 300, Text: "one two"}, StudyObject{ID: "b", Type: "markdown", Layer: "main", W: 400, H: 300, Text: "three four"})
 	d, e := l.SaveStudyCanvas(ctx, "one", d)
 	if e != nil {
 		t.Fatal(e)

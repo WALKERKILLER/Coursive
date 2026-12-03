@@ -15,14 +15,14 @@ StudyDocument dense() {
     ..zoom = 1;
   for (int i = 0; i < 120; i++) {
     final x = 2400.0 * (i % 12), y = 1800.0 * (i ~/ 12);
-    final type = i == 0 ? 'lecture' : const ['pdf', 'image', 'text'][i % 3];
+    final type = i == 0 ? 'video' : const ['pdf', 'image', 'markdown'][i % 3];
     d.cards.add(
       StudyCard(
         id: 'c$i',
         type: type,
         layer: 'main',
         rect: Rect.fromLTWH(x + 50, y + 80, 400, 260),
-        source: type == 'text' ? 'a.md' : '',
+        source: type == 'markdown' ? 'a.md' : '',
         text: 'Study notes',
         page: 1,
         pageCount: 4,
