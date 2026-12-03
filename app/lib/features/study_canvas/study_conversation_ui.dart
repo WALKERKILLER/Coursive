@@ -170,7 +170,6 @@ class _ConversationBodyState extends State<_ConversationBody> {
       input.text = generatedDraft ? '' : draft;
       var interrupted = false;
       for (final t in turns) {
-        studyUpgradeCitations(t as Map);
         if (t['state'] == 'running' || t['state'] == 'preparing') {
           interrupted = true;
           t['state'] = 'interrupted';

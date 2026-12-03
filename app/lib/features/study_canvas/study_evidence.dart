@@ -9,65 +9,41 @@ String studyPlainAnswer(String answer) =>
 
 final _legacyCitation = RegExp(r'\[[^\]\n]+\]\(coursive://citation/(e\d+)\)');
 
-/// Course answers from the first course-scope builds linked citations as
-/// `[n](coursive://citation/eN)` beside a `citations` table. They load as
-/// schema 2 evidence, so one renderer and one way back serve every answer.
-void studyUpgradeCitations(Map turn) {
+/// Historical course links are resolved on click. Keep this projection out
+/// of the saved turn, including when an unrelated draft is edited.
+({String answer, List<Map>? evidence}) _answerForDisplay(Map turn) {
+  final answer = '${turn['answer'] ?? ''}';
   final result = turn['result'];
-  if (result is! Map ||
-      result['schema_version'] == 2 ||
-      result['citations'] is! List) {
-    return;
+  if (result is Map && result['schema_version'] == 2) {
+    final evidence = result['evidence'] as List? ?? const [];
+    return (answer: answer, evidence: evidence.whereType<Map>().toList());
   }
-  final evidence = [
-    for (final c in (result['citations'] as List).whereType<Map>())
-      if (c['source'] is Map && '${c['id']}'.startsWith('e'))
-        _legacyEvidence(c),
-  ].take(24).toList();
-  final ids = {for (final e in evidence) e['id']};
-  turn['answer'] = '${turn['answer'] ?? ''}'.replaceAllMapped(
-    _legacyCitation,
-    (m) => ids.contains(m[1]) ? '[[e:${m[1]}]]' : '',
-  );
-  turn['result'] = {
-    'sources': result['sources'] ?? const [],
-    'schema_version': 2,
-    'evidence': evidence,
-    'suggestions': const [],
-  };
-}
+  final citations = result is Map ? result['citations'] : null;
+  if (citations is! List) return (answer: answer, evidence: null);
 
-Map<String, dynamic> _legacyEvidence(Map c) {
-  final s = Map<String, dynamic>.from(c['source'] as Map)
-    ..remove('text')
-    ..remove('snippet');
-  final from = (s['time_start_ms'] as num? ?? 0).toInt();
-  final to = (s['time_end_ms'] as num? ?? 0).toInt();
-  final page = (s['page'] as num? ?? 0).toInt();
-  final label = '${c['label'] ?? ''}';
-  return {
-    'id': '${c['id']}',
-    'source_id': 'course-${s['id']}',
-    'kind': to > from ? 'timestamped_transcript' : 'exact_text',
-    'status': 'verified',
-    'label': label.substring(0, math.min(120, label.length)),
-    'anchor': {
-      'id': '${s['id']}',
-      'workspace_id': '',
-      'object_id': '',
-      'kind': to > from
-          ? 'video'
-          : page > 0
-          ? 'pdf'
-          : 'text',
-      'source_lecture_id': '${s['lecture_id'] ?? ''}',
-      'original_path': '${s['path'] ?? ''}',
-      if (page > 0) 'page': page,
-      if (to > from) ...{'time_start_ms': from, 'time_end_ms': to},
-      'fingerprint': '${s['fingerprint'] ?? ''}',
-    },
-    'course_source': s,
-  };
+  final entries = <String, Map>{};
+  for (final citation in citations.whereType<Map>()) {
+    final id = citation['id'], source = citation['source'];
+    if (id is! String || !RegExp(r'^e\d{1,3}$').hasMatch(id) || source is! Map) {
+      continue;
+    }
+    entries[id] = {
+      'id': id,
+      'label': citation['label'],
+      'status': 'archived',
+      'course_source': Map.of(source)
+        ..remove('text')
+        ..remove('snippet'),
+    };
+    if (entries.length == 24) break;
+  }
+  return (
+    answer: studyPlainAnswer(answer).replaceAllMapped(
+      _legacyCitation,
+      (match) => entries.containsKey(match[1]) ? '[[e:${match[1]}]]' : '',
+    ),
+    evidence: entries.values.toList(),
+  );
 }
 
 /// A pinned answer's identity: its conversation turn, hashed (FNV-1a) when
@@ -80,13 +56,6 @@ String studyPinGeneration(String conversation, String turn) {
     h = (h ^ b) * 0x100000001b3;
   }
   return 'canvas-turn:#${h.toUnsigned(64).toRadixString(16)}';
-}
-
-/// Schema 2 citations of a saved turn, or null for older turns.
-List<Map>? studyTurnEvidence(Map turn) {
-  final result = turn['result'];
-  if (result is! Map || result['schema_version'] != 2) return null;
-  return (result['evidence'] as List? ?? const []).whereType<Map>().toList();
 }
 
 /// Where a citation points on the canvas, in world coordinates.
@@ -163,14 +132,24 @@ extension _StudyEvidence on StudyCanvasState {
       )
       .firstOrNull;
 
+  StudyRecordingCitation? _recordingWithoutCard(Map evidence) {
+    final anchor = evidence['anchor'];
+    return anchor is Map && (anchor['object_id'] ?? '') == ''
+        ? StudyRecordingCitation.fromEvidence(evidence)
+        : null;
+  }
+
   /// Validates [evidence] against the canvas as it is now.
   _EvidenceView _evidenceView(Map evidence) {
     final d = document!;
     final a = StudyAnchor.fromJson(evidence['anchor'] as Map? ?? const {});
+    if (evidence['status'] == 'archived' && evidence['course_source'] is Map) {
+      return const _EvidenceView(null, []);
+    }
     if ((evidence['status'] ?? 'verified') != 'verified') {
       return _EvidenceView.invalid(l10n.studyEvidenceStale);
     }
-    if (a.objectId.isEmpty && StudyRecordingCitation.fromEvidence(evidence) != null) {
+    if (_recordingWithoutCard(evidence) != null) {
       return const _EvidenceView(null, []);
     }
     // A course passage is checked against its file when it is followed.
@@ -247,6 +226,11 @@ extension _StudyEvidence on StudyCanvasState {
   /// A short locator: page, time range, region or ink.
   String _evidenceLocator(Map evidence) {
     final a = StudyAnchor.fromJson(evidence['anchor'] as Map? ?? const {});
+    if ((evidence['status'], evidence['course_source']) case ('archived', final Map source)) {
+      final from = source['time_start_ms'], to = source['time_end_ms'];
+      if (from is int && to is int && to > from) return '${fmtClock(from)}–${fmtClock(to)}';
+      if (source['page'] case final int page when page > 0) return l10n.studySourcePage(page);
+    }
     return switch ('${evidence['kind']}') {
       'timestamped_transcript' =>
         '${fmtClock(a.timeStartMs)}–${fmtClock(a.timeEndMs)}',
@@ -269,18 +253,17 @@ extension _StudyEvidence on StudyCanvasState {
   Future<void> _followEvidence(Map evidence) async {
     final d = document;
     if (d == null) return;
-    if (evidence['course_source'] is Map) {
-      return _followCourseEvidence(evidence);
-    }
-    final anchor = evidence['anchor'];
-    final historical = StudyRecordingCitation.fromEvidence(evidence);
-    if (historical != null && anchor is Map && (anchor['object_id'] ?? '') == '') {
-      await _followHistoricalRecording(d, historical);
-      return;
-    }
     var view = _evidenceView(evidence);
     if (view.problem != null) {
       _toast(view.problem!);
+      return;
+    }
+    if (evidence['course_source'] is Map) {
+      return _followCourseEvidence(evidence);
+    }
+    final historical = _recordingWithoutCard(evidence);
+    if (historical != null) {
+      await _followHistoricalRecording(d, historical);
       return;
     }
     final a = StudyAnchor.fromJson(evidence['anchor'] as Map? ?? const {});

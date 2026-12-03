@@ -265,7 +265,8 @@ extension _CanvasThreads on StudyCanvasState {
 
   void _pinAnswer(Map turn, String conversation) {
     final d = document;
-    final answer = studyPlainAnswer('${turn['answer'] ?? ''}').trim();
+    final presented = _answerForDisplay(turn);
+    final answer = studyPlainAnswer(presented.answer).trim();
     if (d == null || answer.isEmpty || !d.editable(d.activeLayer)) return;
     final pinned = _pinnedCard(turn, conversation);
     if (pinned != null) {
@@ -283,7 +284,7 @@ extension _CanvasThreads on StudyCanvasState {
         : heading?.group(1)?.trim() ?? l10n.studyQuickHandout;
     // Course passages have no card here until followed; the pin keeps the
     // canvas sources it can lead back to.
-    final evidence = studyTurnEvidence(turn)
+    final evidence = presented.evidence
         ?.where((e) => e['course_source'] == null);
     final seen = <String>{};
     final anchors = [

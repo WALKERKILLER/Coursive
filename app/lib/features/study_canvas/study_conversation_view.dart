@@ -257,7 +257,7 @@ class _ConversationViewState extends State<_ConversationView> {
   Widget _turn(BuildContext context, Map raw, {required bool newest}) {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
-    final answer = '${raw['answer'] ?? ''}';
+    final (:answer, :evidence) = _answerForDisplay(raw);
     final failed =
         raw['error'] != null ||
         raw['state'] == 'interrupted' ||
@@ -267,7 +267,6 @@ class _ConversationViewState extends State<_ConversationView> {
     final question = '${raw['question']}';
     final brief = owner._handoutBrief(question);
     final sources = ((raw['result'] as Map?)?['sources'] as List?) ?? const [];
-    final evidence = studyTurnEvidence(raw);
     final conversation = widget.thread.conversationId;
     final pin = raw['state'] == 'done' && raw['task'] != 'propose_draft'
         ? _PinButton(
@@ -393,7 +392,7 @@ class _ConversationViewState extends State<_ConversationView> {
                             },
                           ),
                   ),
-                  if (evidence != null && raw['state'] == 'done')
+                  if (evidence != null && (raw['result'] as Map)['schema_version'] == 2 && raw['state'] == 'done')
                     Padding(
                       padding: const EdgeInsets.only(top: Space.sm),
                       child: _Provenance(

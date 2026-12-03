@@ -61,6 +61,7 @@ class NavigationApi extends fixture.FixtureApi {
     };
   }
   int resolves = 0;
+  Map? lastSource;
   final texts = <String, String>{
     for (var i = 1; i <= 2; i++) 'file-$i:0:18': 'Original passage $i',
   };
@@ -79,6 +80,7 @@ class NavigationApi extends fixture.FixtureApi {
   @override
   Future<dynamic> resolveCanvasSource(String lecture, Map source) async {
     resolves++;
+    lastSource = Map.of(source);
     if (gate != null) await gate!.future;
     if (unavailable) throw Exception('source changed');
     // Saved evidence omits text; the real resolve endpoint reads it again.
@@ -89,8 +91,7 @@ class NavigationApi extends fixture.FixtureApi {
   }
 }
 
-/// Numbered citation [n] in an answer; course citations saved as links by
-/// the first course-scope builds load as schema 2 evidence.
+/// The numbered link shown to the reader for a saved course citation.
 Finder mark(int n) => find.descendant(
   of: find.byWidgetPredicate((w) => '${w.runtimeType}' == '_CitationMark'),
   matching: find.text('$n'),
@@ -100,6 +101,85 @@ Future<void> follow(WidgetTester t, int n) =>
     t.tap(mark(n), kind: PointerDeviceKind.mouse);
 
 void main() {
+  testWidgets('continuing a historical answer preserves its saved citations', (t) async {
+    final api = NavigationApi();
+    final saved = jsonDecode(jsonEncode(api.conversations['sidebar-saved']!['turns']));
+    await fixture.open(t, api);
+    await fixture.openHistory(t, resume: true);
+    await t.enterText(find.byType(TextField).last, 'edited draft');
+    await t.pump(const Duration(milliseconds: 600));
+    await t.pumpAndSettle();
+    final conversation = api.conversations['sidebar-saved']!;
+    expect(conversation['draft'], 'edited draft');
+    expect(conversation['turns'], saved);
+    await t.pumpWidget(const SizedBox());
+    await t.pumpAndSettle();
+
+    await fixture.open(t, api);
+    await fixture.openHistory(t);
+    final reopenedMark = find.descendant(
+      of: find.byKey(const ValueKey('study-conversation-archive')),
+      matching: mark(1),
+    );
+    expect(reopenedMark, findsOneWidget);
+    expect(find.byKey(const ValueKey('study-coverage')), findsNothing);
+    await t.tap(reopenedMark, kind: PointerDeviceKind.mouse);
+    await t.pumpAndSettle();
+    expect(api.resolves, 1);
+    expect(api.lastSource, Map.of(evidence(1))..remove('text'));
+    expect(api.conversations['sidebar-saved']!['turns'], saved);
+    await t.pumpWidget(const SizedBox());
+    await t.pumpAndSettle();
+  });
+
+  testWidgets('pinning a historical answer keeps text without issuing evidence', (t) async {
+    final api = NavigationApi();
+    final saved = jsonDecode(jsonEncode(api.conversations['sidebar-saved']!['turns']));
+    final key = await fixture.open(t, api);
+    await fixture.openHistory(t);
+    await t.tap(find.byKey(const ValueKey('study-pin-answer-turn')));
+    await t.pumpAndSettle();
+    final pinned = key.currentState!.document!.cards.singleWhere((c) => c.type == 'markdown');
+    expect(pinned.text.trim(), 'Compare  and');
+    expect(pinned.sources, isEmpty);
+    expect(api.resolves, 0);
+    expect(api.conversations['sidebar-saved']!['turns'], saved);
+    await t.pumpWidget(const SizedBox());
+    await t.pumpAndSettle();
+  });
+
+  testWidgets('course citations respect the status of each saved answer', (t) async {
+    final api = NavigationApi();
+    final turns = api.conversations['sidebar-saved']!['turns'] as List;
+    turns.add({
+      'id': 'recent',
+      'question': 'Current question',
+      'answer': 'Current answer [[e:e3]]',
+      'state': 'done',
+      'result': {
+        'schema_version': 2,
+        'evidence': [{
+          'id': 'e3',
+          'kind': 'exact_text',
+          'status': 'stale',
+          'label': 'Changed file',
+          'anchor': {'id': 'file-1', 'kind': 'text'},
+          'course_source': evidence(1),
+        }],
+      },
+    });
+    final key = await fixture.open(t, api);
+    await fixture.openHistory(t);
+    expect(find.byKey(const ValueKey('study-coverage')), findsOneWidget);
+    final changed = find.bySemanticsLabel(RegExp('Changed file'));
+    await t.tap(changed, kind: PointerDeviceKind.mouse);
+    await t.pumpAndSettle();
+    expect(api.resolves, 0);
+    expect(key.currentState!.document!.cards, isEmpty);
+    await t.pumpWidget(const SizedBox());
+    await t.pumpAndSettle();
+  });
+
   for (final concurrent in [false, true]) {
     testWidgets(
       'different excerpt lengths stay distinct (concurrent: $concurrent)',
