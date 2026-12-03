@@ -31,6 +31,15 @@ class ShellFixtureApi extends FixtureApi {
   final uploads = <String>[];
   List<Map> canvases = [];
   List<Map> searchHits = [];
+  final bundles = <int>[];
+  @override
+  Future<dynamic> importCanvasBundle(Stream<List<int>> data, int length) async {
+    await for (final chunk in data) {
+      bundles.addAll(chunk);
+    }
+    return {'id': 'nb:$fixtureNotebook', 'kind': 'notebook', 'title': 'Pack'};
+  }
+
   @override
   Future<dynamic> unifiedSearch(
     String q, {

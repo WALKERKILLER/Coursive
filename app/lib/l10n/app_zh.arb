@@ -5261,6 +5261,12 @@
   "canvasDropToStart": "松手开始新画布",
   "canvasFirstHint": "空白开始，或把 PDF、视频、笔记拖进来",
   "canvasLectureBadge": "课次",
+  "canvasExportBundle": "导出画布包",
+  "canvasExportBundleMedia": "导出画布包（含视频）",
+  "canvasImportBundle": "导入画布包…",
+  "canvasBundleType": "Coursive 画布包",
+  "canvasBundleSaved": "画布包已导出",
+  "canvasBundleNotSaved": "画布包未保存",
   "searchKindCard": "画布 · {canvas}",
   "@searchKindCard": {
     "placeholders": {

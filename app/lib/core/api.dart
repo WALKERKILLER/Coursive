@@ -141,6 +141,8 @@ class Api {
     canvasPath(id),
     query: onlyEmpty ? {'only_empty': '1'} : null,
   );
+  Future<dynamic> importCanvasBundle(Stream<List<int>> data, int length) =>
+      upload('/api/canvases/import-bundle', const {}, data, length);
   Future<dynamic> unifiedSearch(
     String q, {
     String? canvasId,

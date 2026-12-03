@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:desktop_drop/desktop_drop.dart';
@@ -8,19 +9,47 @@ import 'package:flutter/material.dart';
 import 'package:path/path.dart' as path;
 import 'package:provider/provider.dart';
 
+import '../../core/android_bridge.dart';
 import '../../core/app_state.dart';
 import '../../core/format.dart';
 import '../../core/models.dart';
+import '../../core/open_path.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/course_visuals.dart';
 import '../../widgets/horizontal_scroller.dart';
 import '../../widgets/organic_shapes.dart';
+import '../../widgets/pickers.dart';
 import '../../widgets/states.dart';
 import '../library/notebooks.dart';
 import '../player/player_page.dart';
 
+final canvasBundleType = XTypeGroup(
+  label: l10n.canvasBundleType,
+  extensions: const ['coursive'],
+  mimeTypes: const ['application/zip'],
+);
+
+bool _isBundle(XFile f) => path.extension(f.name).toLowerCase() == '.coursive';
+
+/// Opens dropped .coursive packages as new notebooks, the last one in the
+/// editor; other files start a canvas of their own.
 Future<void> importCanvasFiles(BuildContext context, List<XFile> files) async {
+  if (files.isEmpty) return;
+  final bundles = files.where(_isBundle).toList();
+  files = files.where((f) => !_isBundle(f)).toList();
+  Map? last;
+  for (final file in bundles) {
+    last = await context.read<AppState>().api.importCanvasBundle(
+      file.openRead(),
+      await file.length(),
+    ) as Map;
+    if (!context.mounted) return;
+  }
+  if (last != null && files.isEmpty) {
+    await openCanvasSummary(context, last);
+    return;
+  }
   if (files.isEmpty) return;
   final title = path.basenameWithoutExtension(files.first.name);
   await startCanvas(
@@ -99,6 +128,68 @@ class _CanvasGridState extends State<CanvasGrid> {
         setState(() => working = false);
         refresh();
       }
+    }
+  }
+
+  Future<void> _pickBundle() async {
+    final XFile? file;
+    try {
+      file = await openFile(acceptedTypeGroups: [canvasBundleType]);
+    } catch (e) {
+      if (mounted) showSnack(context, '$e');
+      return;
+    }
+    if (file != null) await _importFiles([file]);
+  }
+
+  Future<void> _export(Map item, bool media) async {
+    final api = context.read<AppState>().api;
+    final title = '${item['title'] ?? l10n.canvasUntitled}'.replaceAll(
+      RegExp(r'[\\/:*?"<>|]'),
+      '_',
+    );
+    final name = '$title.coursive';
+    final android = !kIsWeb && Platform.isAndroid;
+    final target = android
+        ? '${(await AndroidBridge.info())['cacheDir']}/$name'
+        : await pickSavePath(
+            context,
+            suggestedName: name,
+            type: canvasBundleType,
+            confirm: l10n.commonExport,
+          );
+    if (target == null || !mounted) return;
+    setState(() => working = true);
+    try {
+      await api.download('${api.canvasPath(item['id'] as String)}/bundle', {
+        if (media) 'media': '1',
+      }, File(target));
+      if (!mounted) return;
+      if (android) {
+        final saved = await AndroidBridge.saveAs(
+          target,
+          name: name,
+          mime: 'application/zip',
+        );
+        await File(target).delete().catchError((_) => File(target));
+        if (mounted) {
+          showSnack(
+            context,
+            saved ? l10n.canvasBundleSaved : l10n.canvasBundleNotSaved,
+          );
+        }
+        return;
+      }
+      showSnack(
+        context,
+        l10n.canvasBundleSaved,
+        action: l10n.commonShowInFolder,
+        onAction: () => revealPath(target),
+      );
+    } catch (e) {
+      if (mounted) showSnack(context, '$e');
+    } finally {
+      if (mounted) setState(() => working = false);
     }
   }
 
@@ -247,6 +338,7 @@ class _CanvasGridState extends State<CanvasGrid> {
                               await startCanvas(context);
                               refresh();
                             },
+                            onImport: _pickBundle,
                           ),
                         );
                       }
@@ -277,6 +369,7 @@ class _CanvasGridState extends State<CanvasGrid> {
                           onPin: () => _togglePin(item),
                           onRename: () => _rename(item),
                           onDelete: () => _delete(item),
+                          onExport: (media) => _export(item, media),
                         ),
                       );
                     },
@@ -300,9 +393,13 @@ class _NewCanvasCard extends StatefulWidget {
     required this.working,
     required this.empty,
     required this.onTap,
+    required this.onImport,
   });
   final bool dense, dropping, working, empty;
   final VoidCallback onTap;
+
+  /// Long press or right click offers to open a .coursive package.
+  final VoidCallback onImport;
 
   @override
   State<_NewCanvasCard> createState() => _NewCanvasCardState();
@@ -310,6 +407,32 @@ class _NewCanvasCard extends StatefulWidget {
 
 class _NewCanvasCardState extends State<_NewCanvasCard> {
   bool _hover = false, _down = false;
+
+  Future<void> _more(BuildContext context, [Offset? at]) async {
+    final box = context.findRenderObject() as RenderBox;
+    final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
+    final origin = at ?? box.localToGlobal(box.size.center(Offset.zero));
+    final action = await showMenu<String>(
+      context: context,
+      position: RelativeRect.fromRect(
+        origin & const Size(1, 1),
+        Offset.zero & overlay.size,
+      ),
+      items: [
+        PopupMenuItem(
+          value: 'import',
+          child: Row(
+            children: [
+              const Icon(Icons.unarchive_outlined, size: 18),
+              const SizedBox(width: Space.sm),
+              Text(l10n.canvasImportBundle),
+            ],
+          ),
+        ),
+      ],
+    );
+    if (action == 'import') widget.onImport();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -392,6 +515,10 @@ class _NewCanvasCardState extends State<_NewCanvasCard> {
             clipBehavior: Clip.antiAlias,
             child: InkWell(
               onTap: widget.working ? null : widget.onTap,
+              onLongPress: widget.working ? null : () => _more(context),
+              onSecondaryTapUp: widget.working
+                  ? null
+                  : (d) => _more(context, d.globalPosition),
               onTapDown: (_) => setState(() => _down = true),
               onTapCancel: () => setState(() => _down = false),
               onTapUp: (_) => setState(() => _down = false),
@@ -507,6 +634,7 @@ class _CanvasPreviewCard extends StatefulWidget {
     required this.onPin,
     required this.onRename,
     required this.onDelete,
+    required this.onExport,
   });
   final bool dense;
   final Map item;
@@ -515,6 +643,7 @@ class _CanvasPreviewCard extends StatefulWidget {
   final VoidCallback onPin;
   final VoidCallback onRename;
   final VoidCallback onDelete;
+  final ValueChanged<bool> onExport;
 
   @override
   State<_CanvasPreviewCard> createState() => _CanvasPreviewCardState();
@@ -531,6 +660,10 @@ class _CanvasPreviewCardState extends State<_CanvasPreviewCard> {
         widget.onRename();
       case 'delete':
         widget.onDelete();
+      case 'export':
+        widget.onExport(false);
+      case 'export-media':
+        widget.onExport(true);
     }
   }
 
@@ -554,6 +687,14 @@ class _CanvasPreviewCardState extends State<_CanvasPreviewCard> {
       PopupMenuItem(
         value: 'rename',
         child: row(Icons.edit_outlined, l10n.commonRename),
+      ),
+      PopupMenuItem(
+        value: 'export',
+        child: row(Icons.ios_share_rounded, l10n.canvasExportBundle),
+      ),
+      PopupMenuItem(
+        value: 'export-media',
+        child: row(Icons.movie_outlined, l10n.canvasExportBundleMedia),
       ),
       PopupMenuItem(
         value: 'delete',

@@ -8754,6 +8754,24 @@ class AppLocalizationsZh extends AppLocalizations {
   String get canvasLectureBadge => '课次';
 
   @override
+  String get canvasExportBundle => '导出画布包';
+
+  @override
+  String get canvasExportBundleMedia => '导出画布包（含视频）';
+
+  @override
+  String get canvasImportBundle => '导入画布包…';
+
+  @override
+  String get canvasBundleType => 'Coursive 画布包';
+
+  @override
+  String get canvasBundleSaved => '画布包已导出';
+
+  @override
+  String get canvasBundleNotSaved => '画布包未保存';
+
+  @override
   String searchKindCard(String canvas) {
     return '画布 · $canvas';
   }

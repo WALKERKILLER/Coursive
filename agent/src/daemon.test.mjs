@@ -84,12 +84,16 @@ test('canvas list and unified search clients use canonical ids and the shared qu
   await c.patchCanvas('lec:a/b',{pinned:true});
   await c.deleteCanvas('nb:x',{onlyEmpty:true});
   await c.unifiedSearch('页表',{canvasId:'lec:a'});
+  await c.exportCanvasBundle('nb:x',{media:true});
+  await c.importCanvasBundle(Buffer.from('zip'));
   assert.deepEqual(seen,[
    ['GET','/api/canvases?pack_id=os&limit=5',null],
    ['POST','/api/canvases','{"title":"复习","pack_ids":["os"]}'],
    ['PATCH','/api/canvases/lec%3Aa%2Fb','{"pinned":true}'],
    ['DELETE','/api/canvases/nb%3Ax?only_empty=1',null],
    ['GET','/api/unified-search?q=%E9%A1%B5%E8%A1%A8&canvas_id=lec%3Aa',null],
+   ['GET','/api/canvases/nb%3Ax/bundle?media=1',null],
+   ['POST','/api/canvases/import-bundle','zip'],
   ]);
  }finally{if(prior===undefined)delete process.env.COURSIVE_URL;else process.env.COURSIVE_URL=prior;server.closeAllConnections();await new Promise(r=>server.close(r));}
 });

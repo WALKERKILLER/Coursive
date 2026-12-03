@@ -1,0 +1,145 @@
+package library
+
+import (
+	"archive/zip"
+	"bytes"
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/walkerkiller/coursive/daemon/internal/store"
+)
+
+func TestCanvasBundleRoundTripsALectureCanvasAsANotebook(t *testing.T) {
+	l, _ := reviewFixture(t)
+	ctx := context.Background()
+	lec, err := l.Store.Lecture(ctx, "one")
+	if err != nil {
+		t.Fatal(err)
+	}
+	assets := lec.Dir + "/study-assets/b1/"
+	if err = os.MkdirAll(filepath.Join(l.Root, assets), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for name, body := range map[string]string{"figure.png": "picture", "clip.mp4": "recording"} {
+		if err = os.WriteFile(filepath.Join(l.Root, assets, name), []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err = l.Store.PutNote(ctx, store.Note{ID: "n1", CourseID: "os", LectureID: "one", Title: "笔记", Body: "页表笔记正文"}); err != nil {
+		t.Fatal(err)
+	}
+	d, err := l.StudyCanvas(ctx, "one")
+	if err != nil {
+		t.Fatal(err)
+	}
+	card := func(id, typ string) StudyObject {
+		return StudyObject{ID: id, Type: typ, Layer: "main", Title: id, X: 1, Y: 1, W: 200, H: 100}
+	}
+	image, video, note, linked, chat := card("figure", "image"), card("clip", "video"), card("summary", "note"), card("linked", "text"), card("chat", "conversation")
+	image.Path, video.Path, note.Text = assets+"figure.png", assets+"clip.mp4", "要点"
+	linked.Generation, linked.DocumentID = "linked-note", "n1"
+	chat.ConversationID = "c1"
+	d.Objects = append(d.Objects, image, video, note, linked, chat)
+	d.Strokes = []StudyStroke{{ID: "ink", Layer: "main", Anchor: "figure", Tool: "pen", Color: 0xff333333, Width: 2, Points: [][3]float64{{3, 4, .5}}}}
+	if _, err = l.SaveStudyCanvas(ctx, "one", d); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = l.StudyConversation(ctx, "one", "c1", &StudyConversation{ID: "c1", Version: 2, ContextScope: "course", Turns: []StudyTurn{}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = l.PatchCanvas(ctx, "lec:one", CanvasPatch{Title: ptr("期中复习")}); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, media := range []bool{false, true} {
+		var buf bytes.Buffer
+		title, err := l.ExportCanvasBundle(ctx, "lec:one", media, &buf)
+		if err != nil || title != "期中复习" {
+			t.Fatal(title, err)
+		}
+		archive, err := zip.NewReader(bytes.NewReader(buf.Bytes()), int64(buf.Len()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, f := range archive.File {
+			if strings.Contains(f.Name, "courses/") || !media && strings.HasSuffix(f.Name, ".mp4") {
+				t.Fatal("library path or skipped media in package:", f.Name)
+			}
+		}
+		other, _ := reviewFixture(t)
+		got, err := other.ImportCanvasBundle(ctx, bytes.NewReader(buf.Bytes()), int64(buf.Len()))
+		if err != nil || got.Kind != "notebook" || got.Title != "期中复习" {
+			t.Fatal(got, err)
+		}
+		raw := strings.TrimPrefix(got.ID, "nb:")
+		doc, err := other.NotebookCanvas(ctx, raw, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		byID := map[string]StudyObject{}
+		for _, o := range doc.Objects {
+			byID[o.ID] = o
+		}
+		if b, err := os.ReadFile(other.Abs(byID["figure"].Path)); err != nil || string(b) != "picture" || !strings.HasPrefix(byID["figure"].Path, "notebooks/"+raw+"/study-assets/") {
+			t.Fatal(byID["figure"], err)
+		}
+		if media {
+			if b, err := os.ReadFile(other.Abs(byID["clip"].Path)); err != nil || string(b) != "recording" || byID["clip"].Type != "video" {
+				t.Fatal(byID["clip"], err)
+			}
+		} else if c := byID["clip"]; c.Type != "text" || c.Generation != "offline-video" || c.Path != "" {
+			t.Fatal(c)
+		}
+		if c := byID["lecture"]; c.Type != "text" || c.Generation != "offline-video" {
+			t.Fatal("lecture without a recording file", c)
+		}
+		if c := byID["summary"]; c.Type != "text" || c.Text != "要点" {
+			t.Fatal(c)
+		}
+		if c := byID["linked"]; c.Type != "text" || c.Text != "页表笔记正文" || c.DocumentID != "" || c.Generation != "" {
+			t.Fatal(c)
+		}
+		if len(doc.Strokes) != 1 || doc.Strokes[0].Anchor != "figure" {
+			t.Fatal(doc.Strokes)
+		}
+		conv, err := other.StudyConversation(WithNotebook(ctx, raw), raw, "c1", nil)
+		if err != nil || conv.ID != "c1" || conv.ContextScope != "selected" {
+			t.Fatal(conv, err)
+		}
+	}
+}
+
+func TestCanvasBundleRejectsTamperedPackagesWithoutTrace(t *testing.T) {
+	l, _ := reviewFixture(t)
+	ctx := context.Background()
+	nb, err := l.CreateCanvas(ctx, "Pack", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var buf bytes.Buffer
+	if _, err = l.ExportCanvasBundle(ctx, nb.ID, false, &buf); err != nil {
+		t.Fatal(err)
+	}
+	raw := buf.Bytes()
+	at := bytes.Index(raw, []byte(`"objects"`))
+	if at < 0 {
+		t.Skip("document is compressed")
+	}
+	tampered := append([]byte{}, raw...)
+	tampered[at+1] = 'O'
+	for _, pkg := range [][]byte{tampered, []byte("not a zip")} {
+		if _, err = l.ImportCanvasBundle(ctx, bytes.NewReader(pkg), int64(len(pkg))); !errors.Is(err, ErrStudyInvalid) {
+			t.Fatal(err)
+		}
+	}
+	entries, err := os.ReadDir(filepath.Join(l.Root, "notebooks"))
+	if err != nil || len(entries) != 1 {
+		t.Fatal("staging or partial notebook left behind", entries, err)
+	}
+}
+
+func ptr[T any](v T) *T { return &v }
