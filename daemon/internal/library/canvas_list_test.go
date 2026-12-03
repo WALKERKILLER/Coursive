@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"strings"
 	"testing"
@@ -117,5 +118,71 @@ func TestUnifiedSearchRanksCanvasCourseFirst(t *testing.T) {
 	}
 	if _, e := l.UnifiedSearch(ctx, strings.Repeat("a", 1025), "", "", 0); !errors.Is(e, ErrStudyLimit) {
 		t.Fatal(e)
+	}
+}
+
+func TestUnifiedSearchFindsCardsNearestFirst(t *testing.T) {
+	l, _ := reviewFixture(t)
+	ctx := context.Background()
+	nb, e := l.CreateCanvas(ctx, "复习", []string{"os"})
+	if e != nil {
+		t.Fatal(e)
+	}
+	raw := strings.TrimPrefix(nb.ID, "nb:")
+	card := func(id, text string) StudyObject {
+		return StudyObject{ID: id, Type: "text", Layer: "main", Text: text, X: 1, Y: 1, W: 200, H: 100}
+	}
+	d, e := l.NotebookCanvas(ctx, raw, nil)
+	if e != nil {
+		t.Fatal(e)
+	}
+	d.Objects = append(d.Objects, card("nb-card", "快表命中时跳过页表"))
+	if d, e = l.NotebookCanvas(ctx, raw, &d); e != nil {
+		t.Fatal(e)
+	}
+	lec, e := l.StudyCanvas(ctx, "one")
+	if e != nil {
+		t.Fatal(e)
+	}
+	lec.Objects = append(lec.Objects, card("lec-card", "快表就是 TLB"))
+	if lec, e = l.SaveStudyCanvas(ctx, "one", lec); e != nil {
+		t.Fatal(e)
+	}
+	cards := func(q, canvas string) []string {
+		t.Helper()
+		hits, e := l.UnifiedSearch(ctx, q, canvas, "", 0)
+		if e != nil {
+			t.Fatal(e)
+		}
+		var out []string
+		for _, h := range hits {
+			if h.Kind == "card" {
+				out = append(out, fmt.Sprintf("%s/%s/%d", h.CanvasID, h.CardID, h.Tier))
+			}
+		}
+		return out
+	}
+	if got := cards("快表", nb.ID); strings.Join(got, " ") != nb.ID+"/nb-card/1 lec:one/lec-card/2" {
+		t.Fatal(got)
+	}
+	if got := cards("快表", ""); len(got) != 2 || !strings.HasSuffix(got[0], "/4") {
+		t.Fatal(got)
+	}
+	// A save is seen at once, without a restart.
+	lec.Objects[len(lec.Objects)-1].Text = "转换后备缓冲"
+	if _, e = l.SaveStudyCanvas(ctx, "one", lec); e != nil {
+		t.Fatal(e)
+	}
+	if got := cards("快表", "lec:one"); strings.Join(got, " ") != nb.ID+"/nb-card/2" {
+		t.Fatal(got)
+	}
+	if got := cards("后备缓冲", "lec:one"); strings.Join(got, " ") != "lec:one/lec-card/1" {
+		t.Fatal(got)
+	}
+	if e = l.DeleteCanvas(ctx, nb.ID, false); e != nil {
+		t.Fatal(e)
+	}
+	if got := cards("快表", ""); len(got) != 0 {
+		t.Fatal(got)
 	}
 }

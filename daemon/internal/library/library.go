@@ -50,6 +50,9 @@ type Library struct {
 
 	reviewMu sync.Mutex
 	studyMu  sync.Mutex
+
+	// cardCache holds card text for search, by canvas id. Guarded by studyMu.
+	cardCache map[string]canvasCards
 }
 
 func Open(root string, st *store.Store) (*Library, error) {

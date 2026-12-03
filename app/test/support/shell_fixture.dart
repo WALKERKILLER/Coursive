@@ -30,6 +30,14 @@ class ShellFixtureApi extends FixtureApi {
   final patched = <String, Map>{};
   final uploads = <String>[];
   List<Map> canvases = [];
+  List<Map> searchHits = [];
+  @override
+  Future<dynamic> unifiedSearch(
+    String q, {
+    String? canvasId,
+    String? packId,
+    int limit = 40,
+  }) async => searchHits;
 
   @override
   Future<dynamic> get(String path, [Map<String, String>? query]) async {
@@ -124,10 +132,13 @@ Future<(ShellFixtureApi, AssistantController)> pump(
   WidgetTester t,
   Widget body, {
   List<Map> canvases = const [],
+  List<Map> searchHits = const [],
 }) async {
   SharedPreferences.setMockInitialValues({});
   final prefs = await UiPrefs.load(),
-      api = ShellFixtureApi()..canvases = canvases;
+      api = ShellFixtureApi()
+        ..canvases = canvases
+        ..searchHits = searchHits;
   final app = _FixtureApp(api);
   app.courses = [
     Course({'id': 'new', 'title': 'Current Pack', 'term': '2026'}),

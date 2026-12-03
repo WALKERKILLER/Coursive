@@ -15357,6 +15357,12 @@ abstract class AppLocalizations {
   /// **'课次'**
   String get canvasLectureBadge;
 
+  /// No description provided for @searchKindCard.
+  ///
+  /// In zh, this message translates to:
+  /// **'画布 · {canvas}'**
+  String searchKindCard(String canvas);
+
   /// No description provided for @searchKindTranscript.
   ///
   /// In zh, this message translates to:

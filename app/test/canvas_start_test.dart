@@ -3,11 +3,14 @@ import 'dart:typed_data';
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:coursive/core/shell_navigation.dart';
 import 'package:coursive/features/home/canvas_start.dart';
+import 'package:coursive/core/app_state.dart';
 import 'package:coursive/features/materials/materials_page.dart';
+import 'package:coursive/features/materials/unified_search.dart';
 import 'package:coursive/features/study_canvas/study_canvas.dart';
 import 'package:coursive/features/study_canvas/study_document.dart';
 import 'package:coursive/l10n/l10n.dart';
@@ -119,6 +122,35 @@ void main() {
     await t.tap(find.byTooltip('返回').first);
     await t.pumpAndSettle();
     expect(api.removed, isEmpty);
+  });
+
+  testWidgets('a card found by search opens its canvas at the card', (t) async {
+    await pump(
+      t,
+      Builder(
+        builder: (c) =>
+            UnifiedResults(api: c.read<AppState>().api, query: '快表'),
+      ),
+      searchHits: [
+        {
+          'kind': 'card',
+          'tier': 4,
+          'canvas_id': 'nb:$fixtureNotebook',
+          'canvas_title': 'Exam map',
+          'card_id': 'card',
+          'title': '快表',
+          'snippet': '快表就是 TLB',
+        },
+      ],
+    );
+    await t.pump(const Duration(milliseconds: 300));
+    await t.pumpAndSettle();
+    expect(find.textContaining('Exam map'), findsOneWidget);
+    await t.tap(find.text('快表'));
+    await t.pumpAndSettle();
+    final canvas = t.widget<StudyCanvas>(find.byType(StudyCanvas));
+    expect(canvas.notebookId, fixtureNotebook);
+    expect(canvas.initialCardId, 'card');
   });
 
   testWidgets('desktop shell reaches every destination', (t) async {

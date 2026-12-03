@@ -8,18 +8,19 @@ import (
 
 // UnifiedHit is one search result. Tier ranks the canvas's own course first.
 type UnifiedHit struct {
-	Kind      string `json:"kind"`
-	Tier      int    `json:"tier"`
-	CanvasID  string `json:"canvas_id,omitempty"`
-	CardID    string `json:"card_id,omitempty"`
-	PackID    string `json:"pack_id,omitempty"`
-	LectureID string `json:"lecture_id,omitempty"`
-	NoteID    string `json:"note_id,omitempty"`
-	Path      string `json:"path,omitempty"`
-	Title     string `json:"title"`
-	Snippet   string `json:"snippet"`
-	StartMs   int64  `json:"start_ms,omitempty"`
-	Offset    int    `json:"offset,omitempty"`
+	Kind        string `json:"kind"`
+	Tier        int    `json:"tier"`
+	CanvasID    string `json:"canvas_id,omitempty"`
+	CanvasTitle string `json:"canvas_title,omitempty"`
+	CardID      string `json:"card_id,omitempty"`
+	PackID      string `json:"pack_id,omitempty"`
+	LectureID   string `json:"lecture_id,omitempty"`
+	NoteID      string `json:"note_id,omitempty"`
+	Path        string `json:"path,omitempty"`
+	Title       string `json:"title"`
+	Snippet     string `json:"snippet"`
+	StartMs     int64  `json:"start_ms,omitempty"`
+	Offset      int    `json:"offset,omitempty"`
 }
 
 // UnifiedSearch matches transcripts, notes and course material names; hits in

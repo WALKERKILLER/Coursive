@@ -5261,6 +5261,14 @@
   "canvasDropToStart": "松手开始新画布",
   "canvasFirstHint": "空白开始，或把 PDF、视频、笔记拖进来",
   "canvasLectureBadge": "课次",
+  "searchKindCard": "画布 · {canvas}",
+  "@searchKindCard": {
+    "placeholders": {
+      "canvas": {
+        "type": "String"
+      }
+    }
+  },
   "searchKindTranscript": "转写",
   "searchKindNote": "笔记",
   "searchKindCourseware": "课件",

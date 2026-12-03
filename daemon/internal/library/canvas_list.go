@@ -213,21 +213,17 @@ func skippedCanvas(err error) bool {
 		errors.Is(err, ErrStudyConflict) || errors.As(err, &syntax) || errors.As(err, &typ)
 }
 
-// ListCanvases lists notebooks and lecture canvases with a saved canvas,
-// pinned first, then by last use on this device and last change.
-func (l *Library) ListCanvases(ctx context.Context, pack, q string, limit int) ([]CanvasSummary, error) {
-	if limit < 0 {
-		return nil, ErrStudyInvalid
-	}
-	visits, err := l.canvasVisits(ctx)
-	if err != nil {
-		return nil, err
-	}
+// canvasIDs lists notebook ids and the ids of lectures with a folder, in pack
+// when it is set. Which of them hold a saved canvas is decided under studyMu.
+func (l *Library) canvasIDs(ctx context.Context, pack string) ([]string, error) {
 	notebooks, err := l.Notebooks(pack)
 	if err != nil {
 		return nil, err
 	}
-	var lectures []string
+	ids := make([]string, 0, len(notebooks))
+	for _, n := range notebooks {
+		ids = append(ids, "nb:"+n.ID)
+	}
 	courses, err := l.Store.Courses(ctx)
 	if err != nil {
 		return nil, err
@@ -242,9 +238,50 @@ func (l *Library) ListCanvases(ctx context.Context, pack, q string, limit int) (
 		}
 		for _, lec := range ls {
 			if lec.Dir != "" {
-				lectures = append(lectures, "lec:"+lec.ID)
+				ids = append(ids, "lec:"+lec.ID)
 			}
 		}
+	}
+	return ids, nil
+}
+
+// canvasRefsLocked resolves ids to canvases that hold a saved canvas, leaving
+// out damaged or partly synced entries. The caller holds studyMu.
+func (l *Library) canvasRefsLocked(ctx context.Context, root *os.Root, ids []string) ([]canvasRef, error) {
+	var refs []canvasRef
+	for _, id := range ids {
+		ref, err := l.canvasRefLocked(ctx, root, id)
+		if skippedCanvas(err) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		if ref.kind == "lecture" {
+			if ok, err := hasCanvas(root, ref.dir); err != nil {
+				return nil, err
+			} else if !ok {
+				continue
+			}
+		}
+		refs = append(refs, ref)
+	}
+	return refs, nil
+}
+
+// ListCanvases lists notebooks and lecture canvases with a saved canvas,
+// pinned first, then by last use on this device and last change.
+func (l *Library) ListCanvases(ctx context.Context, pack, q string, limit int) ([]CanvasSummary, error) {
+	if limit < 0 {
+		return nil, ErrStudyInvalid
+	}
+	visits, err := l.canvasVisits(ctx)
+	if err != nil {
+		return nil, err
+	}
+	ids, err := l.canvasIDs(ctx, pack)
+	if err != nil {
+		return nil, err
 	}
 	l.studyMu.Lock()
 	defer l.studyMu.Unlock()
@@ -253,42 +290,24 @@ func (l *Library) ListCanvases(ctx context.Context, pack, q string, limit int) (
 		return nil, err
 	}
 	defer root.Close()
+	refs, err := l.canvasRefsLocked(ctx, root, ids)
+	if err != nil {
+		return nil, err
+	}
 	q = strings.ToLower(strings.TrimSpace(q))
 	out := []CanvasSummary{}
-	add := func(id string, lecture bool) error {
-		ref, err := l.canvasRefLocked(ctx, root, id)
-		if skippedCanvas(err) {
-			return nil
-		}
-		if err != nil {
-			return err
-		}
-		if lecture {
-			if ok, err := hasCanvas(root, ref.dir); err != nil || !ok {
-				return err
-			}
-		}
+	for _, ref := range refs {
 		if !strings.Contains(strings.ToLower(ref.title), q) {
-			return nil
+			continue
 		}
 		s, err := l.canvasSummaryLocked(root, ref, visits)
 		if skippedCanvas(err) {
-			return nil
+			continue
 		}
-		if err == nil {
-			out = append(out, s)
-		}
-		return err
-	}
-	for _, n := range notebooks {
-		if err := add("nb:"+n.ID, false); err != nil {
+		if err != nil {
 			return nil, err
 		}
-	}
-	for _, id := range lectures {
-		if err := add(id, true); err != nil {
-			return nil, err
-		}
+		out = append(out, s)
 	}
 	sort.Slice(out, func(i, j int) bool {
 		a, b := out[i], out[j]
