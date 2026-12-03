@@ -203,6 +203,16 @@ func (l *Library) snapshotBundle(ctx context.Context, id string, withMedia bool)
 	if snap.json["document.json"], err = json.Marshal(d); err != nil {
 		return fail(err)
 	}
+	memory, err := readCanvasMemory(root, ref.dir)
+	if err != nil {
+		return fail(err)
+	}
+	if projectCanvasMemory(&memory, d); len(memory.Cards) > 0 {
+		memory.Revision, memory.Clusters = 0, nil
+		if snap.json["memory.json"], err = json.Marshal(memory); err != nil {
+			return fail(err)
+		}
+	}
 	// Copies under study-assets travel as they are, except JSON records that
 	// name files by their library path.
 	prefix := ref.dir + "/study-assets/"
@@ -451,6 +461,23 @@ func (l *Library) ImportCanvasBundle(ctx context.Context, r io.ReaderAt, size in
 				return CanvasSummary{}, err
 			}
 		}
+	}
+	if raw, err := readCanvasJSON(staging, "memory.json", canvasMemoryLimit); err == nil {
+		var m CanvasMemory
+		if json.Unmarshal(raw, &m) != nil || m.SchemaVersion != 1 {
+			return CanvasSummary{}, ErrStudyInvalid
+		}
+		if projectCanvasMemory(&m, d); len(m.Cards) > 0 {
+			m.Revision, m.Clusters = 0, nil
+			if raw, err = json.Marshal(m); err != nil {
+				return CanvasSummary{}, err
+			}
+			if err = filecommit.PrivateBytes(staging, canvasMemoryFile, raw); err != nil {
+				return CanvasSummary{}, err
+			}
+		}
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return CanvasSummary{}, err
 	}
 	for _, name := range []string{"document.json", "memory.json", "conversations", "drafts", "commits"} {
 		if err = staging.RemoveAll(name); err != nil {

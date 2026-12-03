@@ -231,6 +231,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/canvases/{id}/bundle", s.canvasBundle)
 	h("POST /api/canvases/import-bundle", s.importCanvasBundle)
 	h("POST /api/canvases/{id}/fork-card", s.forkCard)
+	h("GET /api/canvases/{id}/memory", s.canvasMemory)
+	h("PATCH /api/canvases/{id}/memory/cards/{card}", s.patchCardMemory)
 	h("GET /api/unified-search", s.unifiedSearch)
 	h("POST /api/notebooks/{id}/assets", s.notebookAsset)
 	h("GET /api/notebooks/{id}/pdf-page", s.notebookPDFPage)

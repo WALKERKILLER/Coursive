@@ -18,6 +18,13 @@ export const CANVAS_TOOLS = [
  { name:"inspect_canvas_region", description:"按需查看本次批准的选区、手写或图片视觉内容。不能看图时返回 unavailable，禁止猜测画面。", parameters:sourceParam },
 ];
 
+// Card memory guides the explanation; it is never evidence. Only cards whose
+// text was read this turn can be noted.
+export const CARD_MEMORY_TOOLS = [
+ { name:"get_card_memory", description:"读取所选卡片的学习记忆：学生或助手此前记下的概括、掌握程度和仍未弄懂的问题。记忆只说明学生的进度，不是资料原文，不能用作引用依据。", parameters:Type.Object({card_id:str(100)},{additionalProperties:false}) },
+ { name:"update_card_memory", description:"为本轮已读取原文的卡片记下一句概括或学生仍未弄懂的问题，供以后的对话参考。只在本轮对话确实显示出学生的新进展或新困惑时使用；写入会替换该卡片原有的同名字段。", parameters:Type.Object({card_id:str(100),summary:Type.Optional(Type.String({maxLength:2000})),open_questions:Type.Optional(Type.Array(str(500),{maxItems:8}))},{additionalProperties:false}) },
+];
+
 function isWholeSourceImage(source) {
  return ["image","pdf","pdfdoc"].includes(source.kind) && !source.anchor?.region?.length;
 }
@@ -107,8 +114,8 @@ const plain=v=>JSON.parse(JSON.stringify(v,(k,x)=>typeof x==="string"?neutralize
 function requireText(v,max=240){if(typeof v!=="string"||!v.trim()||v.length>max)throw new Error("字段缺失或过长");return v;}
 /** Read access is restricted to the explicit sources of one conversation turn. */
 export class CanvasToolScope {
- constructor(context,{visual=async()=>({mode:"unavailable",content:[{type:"text",text:"视觉能力不可用"}]}),trace=()=>{},prepareVideo=async()=>{},readPage=null,course=null,snapshots=[],excerpt=null,recall=null,previous=[]}={}){
-  this.readPage=readPage;this.excerpt=excerpt;this.recall=recall;this.previous=previous;
+ constructor(context,{visual=async()=>({mode:"unavailable",content:[{type:"text",text:"视觉能力不可用"}]}),trace=()=>{},prepareVideo=async()=>{},readPage=null,course=null,snapshots=[],excerpt=null,recall=null,previous=[],cardMemory=null}={}){
+  this.readPage=readPage;this.cardMemory=cardMemory;this.excerpt=excerpt;this.recall=recall;this.previous=previous;
   this.course=course;this.context=context;this.prepareVideo=prepareVideo;this.visual=visual;this.trace=trace;this.seen=new Set();
   this.sources=new Map(context.sources.map(s=>[s.id,s]));this.objects=new Set(context.object_ids);
   this.evidence=new Map();this.keys=new Map();this.texts=new Map();
@@ -150,6 +157,20 @@ export class CanvasToolScope {
   else if(name===recallLearningName){
    if(!this.recall || !(args.scope==="profile" || (this.course && args.scope==="course")))throw new Error("记忆不在本轮授权范围");
    value={scope:args.scope,background:(await this.recall(args.scope)) || ""};
+  }
+  else if(name==="get_card_memory"){
+   if(!this.cardMemory || !this.objects.has(args.card_id))throw new Error("卡片不在本次所选范围");
+   const memory=await this.cardMemory.read(signal);
+   value=plain({card_id:args.card_id,memory:memory.cards?.[args.card_id]??null});
+  }
+  else if(name==="update_card_memory"){
+   if(!this.cardMemory || ![...this.seen].some(id=>this.sources.get(id)?.anchor?.object_id===args.card_id))throw new Error("只能记下本轮已读取原文的卡片");
+   const patch={};
+   if(typeof args.summary==="string")patch.summary=args.summary.trim().slice(0,2000);
+   if(Array.isArray(args.open_questions))patch.open_questions=args.open_questions.filter(q=>typeof q==="string"&&q.trim()).map(q=>q.trim().slice(0,500)).slice(0,8);
+   if(!Object.keys(patch).length)throw new Error("卡片记忆为空");
+   await this.cardMemory.update(args.card_id,patch,signal);
+   value={card_id:args.card_id,updated:true};
   }
   else if(name==="get_canvas_context"){
    const offset=args.offset??0, sources=[...this.sources.values()];
@@ -498,7 +519,12 @@ export class CanvasRunner {
     if(page.revision!==context.revision || !found || found.anchor.fingerprint!==source.anchor.fingerprint)throw new Error("资料已变化，请重新选择");
     return found;
    };
-   const scope=new CanvasToolScope(context,{trace,prepareVideo,readPage,course,snapshots,excerpt:allowedExcerpt,recall:memory?.recall,previous,visual:async(source,toolSignal)=>{
+   const memoryPath=`/api/canvases/${encodeURIComponent(request.notebook_id ? "nb:"+request.notebook_id : "lec:"+request.lecture_id)}/memory`;
+   const cardMemory={
+    read:toolSignal=>cancellable(this.call("GET",memoryPath),toolSignal),
+    update:(card,patch,toolSignal)=>cancellable(this.call("PATCH",`${memoryPath}/cards/${encodeURIComponent(card)}`,patch),toolSignal),
+   };
+   const scope=new CanvasToolScope(context,{trace,prepareVideo,readPage,course,snapshots,excerpt:allowedExcerpt,recall:memory?.recall,previous,cardMemory,visual:async(source,toolSignal)=>{
     const original=isWholeSourceImage(source);
     if(!request.allow_images && !(original && request.allow_source_images))return {mode:"unavailable",content:[{type:"text",text:"用户未勾选视觉附件，请依据已提供文字；不得猜测图像内容"}]};
     if(++inspected>3)throw new Error("本次视觉读取次数已达上限");
@@ -517,7 +543,7 @@ export class CanvasRunner {
    const history=outline||previous.length?[]:conversationMessages(priorTurns,view.context_key,{course:!!course});
    const background=memory?.preferences ? [{type:"text",text:"已保存的表达偏好（仅在适用时参考）："+JSON.stringify(memory.preferences)}] : [];
    const messages=[...history,{role:"user",timestamp:Date.now(),content:[...background,{type:"text",text:question},...snapshotContent]}];
-   const tools=[...CANVAS_TOOLS,...(course&&!outline?COURSE_TOOLS:[]),...(memory?.recall?[recallLearning(course)]:[]),...(previous.length?[readPrevious]:[])];
+   const tools=[...CANVAS_TOOLS,...(outline?[]:CARD_MEMORY_TOOLS),...(course&&!outline?COURSE_TOOLS:[]),...(memory?.recall?[recallLearning(course)]:[]),...(previous.length?[readPrevious]:[])];
    const initialPrompt=outline?OUTLINE_SYSTEM:previous.length?CLARIFICATION_SYSTEM:SYSTEM;
    const locateTeacher = course && !outline && /哪(?:一)?节课|哪(?:一)?段(?:录[音像课]|视频)|老师.{0,12}(?:哪[里儿]|何时|在哪)|(?:回听|回看).{0,6}(?:老师|讲解)/u.test(question);
    let boundRefs=[];

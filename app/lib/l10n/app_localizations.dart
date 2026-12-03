@@ -11560,6 +11560,60 @@ abstract class AppLocalizations {
   /// **'打开来源卡片'**
   String get studyCardOrigin;
 
+  /// No description provided for @studyCardMemory.
+  ///
+  /// In zh, this message translates to:
+  /// **'卡片记忆'**
+  String get studyCardMemory;
+
+  /// No description provided for @studyCardMemoryHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'记下这张卡片学到哪里。小 C 回答时会参考，但不会当作引用来源。'**
+  String get studyCardMemoryHint;
+
+  /// No description provided for @studyCardMemorySummary.
+  ///
+  /// In zh, this message translates to:
+  /// **'概括'**
+  String get studyCardMemorySummary;
+
+  /// No description provided for @studyCardMemoryMastery.
+  ///
+  /// In zh, this message translates to:
+  /// **'掌握程度'**
+  String get studyCardMemoryMastery;
+
+  /// No description provided for @studyCardMemoryQuestions.
+  ///
+  /// In zh, this message translates to:
+  /// **'仍未弄懂的问题（每行一个）'**
+  String get studyCardMemoryQuestions;
+
+  /// No description provided for @studyMasteryNone.
+  ///
+  /// In zh, this message translates to:
+  /// **'未标记'**
+  String get studyMasteryNone;
+
+  /// No description provided for @studyMasteryLearning.
+  ///
+  /// In zh, this message translates to:
+  /// **'学习中'**
+  String get studyMasteryLearning;
+
+  /// No description provided for @studyMasteryReview.
+  ///
+  /// In zh, this message translates to:
+  /// **'待复习'**
+  String get studyMasteryReview;
+
+  /// No description provided for @studyMasteryMastered.
+  ///
+  /// In zh, this message translates to:
+  /// **'已掌握'**
+  String get studyMasteryMastered;
+
   /// No description provided for @studyExportError.
   ///
   /// In zh, this message translates to:
