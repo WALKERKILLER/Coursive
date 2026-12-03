@@ -309,3 +309,13 @@ Flutter 严格分析零问题，界面文案检查和 568 项测试通过。密�
 旋转后的 PDF 拆成单页再合回时，笔迹对齐原文，连线保留端点样式及提案 ID。同步替换课件时，画布等用户抬笔后再切换原件。已完成的批注保存在原课件的批注副本。[拆页与合页](../app/test/study_pdf_column_test.dart) · [同步时书写](../app/test/notebook_canvas_test.dart)
 
 重新打开旁问会恢复用户输入的草稿。打开空对话时，资料库按需读取，首次保存才创建对话目录。课程引用卡在第一次保存时便写入来源。[旁问草稿](../app/test/study_markdown_reading_test.dart) · [对话侧车](../daemon/internal/library/study_conversation_test.go) · [课程引用](../app/test/study_source_navigation_test.dart)
+
+## 2026-12-03 · 上游合入与 macOS 验收
+
+本轮以 `95247d2` 为基线。#72（`6939cbc`）锁定 Android 工作区的 proot 安装包。#71（`726dbde`）接入插件下载镜像和签名社区索引。#75（`f88578b`）接入可编辑的 Bento 首页，保留四个主导航、三个辅助入口和全局小 C 会话。[镜像与索引测试](../daemon/internal/sources/agent_index_test.go) · [导航与首页布局测试](../app/test/home_layout_test.dart)
+
+最近画布沿用统一画布接口，支持新建、置顶、改名和删除。继续学习进入录像所属画布并聚焦录像阅览器。本学期课程打开课程详情，“全部”进入资料文件夹。日程、学习足迹和下载模块使用现有数据源。宽窄窗口均覆盖模块布局和编辑操作。对照 #76 至 #81 后，保留了现有的卡片定位、视口和导入路径。[画布入口回归](../app/test/canvas_start_test.dart) · [课程文件夹回归](../app/test/course_collection_test.dart)
+
+Flutter 严格分析为 0 项问题，585 项测试通过。界面文案检查覆盖相对基线改动的 20 个 Dart 文件。Go 格式、vet 和 22 个包的竞态测试通过。Node 语法检查和 181 项测试通过。Review Lab、素材文件夹端到端测试和 7 项仓库门禁通过。[Review Lab](../agent/scripts/review-lab-e2e.mjs) · [素材文件夹](../scripts/canvas-folder-e2e.mjs)
+
+macOS 通用构建 `0.1.0+2026120303` 对应产品提交 `f88578b`。本次重新构建 Flutter Release 资源和 Go Daemon，复用原生启动器及依赖。安装包解包后与已安装应用均通过深度严格签名校验。已安装应用使用空的隔离资料库启动，Daemon 返回 `0.1.0`，Agent 返回 `ready`。更新前后，真实资料库均有 45 个课程目录、7 个笔记本目录，抽查的 21 个画布、视口及笔记本元数据文件哈希一致。
