@@ -274,10 +274,8 @@ class _CanvasPdfState extends State<_CanvasPdf> {
               .toList();
           if (strokes.isEmpty) return null;
           return _LegacyPageInk(
-            studyOriginalPaper(card, size.aspectRatio),
+            StudyPDFPaper(card, size.aspectRatio).toPage,
             strokes,
-            card.rect.center,
-            card.rotation + card.quarterTurns * math.pi / 2,
           );
         },
       );
@@ -286,19 +284,15 @@ class _CanvasPdfState extends State<_CanvasPdf> {
 }
 
 class _LegacyPageInk extends CustomPainter {
-  const _LegacyPageInk(this.paper, this.strokes, this.center, this.angle);
-  final Offset center;
-  final double angle;
-  final Rect paper;
+  const _LegacyPageInk(this.toPage, this.strokes);
+  final Matrix4 toPage;
   final List<StudyStroke> strokes;
   @override
   void paint(Canvas canvas, Size size) {
     canvas.save();
     canvas.clipRect(Offset.zero & size);
-    canvas.scale(size.width / paper.width, size.height / paper.height);
-    canvas.translate(center.dx - paper.left, center.dy - paper.top);
-    canvas.rotate(-angle);
-    canvas.translate(-center.dx, -center.dy);
+    canvas.scale(size.width, size.height);
+    canvas.transform(toPage.storage);
     for (final stroke in strokes) {
       stroke.paint(canvas);
     }
@@ -307,7 +301,7 @@ class _LegacyPageInk extends CustomPainter {
 
   @override
   bool shouldRepaint(_LegacyPageInk old) =>
-      paper != old.paper || center != old.center || angle != old.angle ||
+      toPage != old.toPage ||
       !listEquals(strokes, old.strokes);
 }
 
@@ -331,13 +325,8 @@ extension _StudyPDFLayout on StudyCanvasState {
       }
       c.pdfPaged = view == 'paged';
       if (c.collapsed) {
+        c.rect = expandedPDFFrame(c);
         c.collapsed = false;
-        c.rect = Rect.fromLTWH(
-          c.rect.left,
-          c.rect.top,
-          c.rect.width,
-          math.max(240, c.expandedH),
-        );
       }
       document!.changed();
       await flush();

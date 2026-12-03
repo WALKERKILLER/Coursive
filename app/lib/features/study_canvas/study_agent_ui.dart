@@ -16,7 +16,7 @@ Rect _normalizeRegion(Rect r, Rect parent) => Rect.fromLTWH(
 
 Rect _sourceBounds(StudyCard card) {
   if (card.type != 'pdf') return card.rect;
-  return studyOriginalPaper(card, card.pageAspect);
+  return StudyPDFPaper(card, card.pageAspect).rect;
 }
 
 extension _StudyAgentUI on StudyCanvasState {

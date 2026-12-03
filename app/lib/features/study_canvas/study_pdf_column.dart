@@ -1,47 +1,66 @@
 import 'dart:math' as math;
-import 'dart:ui';
+
+import 'package:flutter/widgets.dart';
 
 import '../../core/ink_erase.dart';
 import 'study_document.dart';
 
-Rect studyOriginalPaper(StudyCard card, double aspect) {
-  final height = card.collapsed ? card.expandedH : card.contentRect.height;
-  final area = Rect.fromLTWH(
-    card.contentRect.left,
-    card.contentRect.top + 36,
-    card.contentRect.width,
-    math.max(1, height - (card.wholePdf ? 72 : 36)),
-  );
-  final width = math.min(area.width, area.height * aspect);
-  return Rect.fromCenter(
-    center: area.center,
-    width: width,
-    height: width / aspect,
-  );
+Rect expandedPDFFrame(StudyCard card) => card.collapsed
+    ? Rect.fromLTWH(
+        card.rect.left,
+        card.rect.top,
+        card.rect.width,
+        card.expandedH > 0 ? card.expandedH : 240,
+      )
+    : card.rect;
+
+/// Unit page coordinates remain attached to the printed page as cards move or rotate.
+class StudyPDFPaper {
+  StudyPDFPaper(StudyCard card, double aspect) {
+    final frame = expandedPDFFrame(card);
+    final size = card.quarterTurns.isEven ? frame.size : frame.size.flipped;
+    final bodyHeight = math.max(1.0, size.height - (card.wholePdf ? 72 : 36));
+    final width = math.min(size.width, bodyHeight * aspect);
+    final areaTop = frame.center.dy - size.height / 2 + 36;
+    rect = Rect.fromCenter(
+      center: Offset(frame.center.dx, areaTop + bodyHeight / 2),
+      width: width,
+      height: width / aspect,
+    );
+    toWorld = Matrix4.identity()
+      ..translateByDouble(frame.center.dx, frame.center.dy, 0, 1)
+      ..rotateZ(card.rotation + card.quarterTurns * math.pi / 2)
+      ..translateByDouble(
+        rect.left - frame.center.dx,
+        rect.top - frame.center.dy,
+        0,
+        1,
+      )
+      ..scaleByDouble(rect.width, rect.height, 1, 1);
+  }
+
+  late final Rect rect;
+  late final Matrix4 toWorld;
+  late final Matrix4 toPage = Matrix4.inverted(toWorld);
 }
 
-StudyStroke _reanchor(
-  StudyStroke s,
-  String anchor,
+StudyStroke Function(StudyStroke) _transferPDFInk(
+  StudyCard from,
+  StudyCard to,
+  double aspect,
   int page,
-  Rect from,
-  Rect to,
 ) {
-  final sx = to.width / from.width, sy = to.height / from.height;
-  return s.copyWith(
-    anchor: anchor,
+  late final source = StudyPDFPaper(from, aspect),
+      target = StudyPDFPaper(to, aspect);
+  late final transform = target.toWorld.multiplied(source.toPage);
+  return (stroke) => stroke.copyWith(
+    anchor: to.id,
     page: page,
     points: [
-      for (final p in s.points)
-        InkPoint(
-          Offset(
-            to.left + (p.p.dx - from.left) * sx,
-            to.top + (p.p.dy - from.top) * sy,
-          ),
-          p.pressure,
-        ),
+      for (final p in stroke.points)
+        InkPoint(MatrixUtils.transformPoint(transform, p.p), p.pressure),
     ],
-    width: s.width * math.sqrt(sx * sy),
+    width: stroke.width * target.rect.width / source.rect.width,
   );
 }
 
@@ -55,7 +74,7 @@ extension StudyPDFColumn on StudyDocument {
     double radius,
     String mode,
   ) {
-    final paper = studyOriginalPaper(card, aspect);
+    final paper = StudyPDFPaper(card, aspect);
     final eraser = InkEraser(trail, size, radius, mode);
     final next = <StudyStroke>[];
     var touched = false;
@@ -66,29 +85,12 @@ extension StudyPDFColumn on StudyDocument {
         next.add(s);
         continue;
       }
-      final box = s.bounds;
-      final bounds =
-          [box.topLeft, box.topRight, box.bottomLeft, box.bottomRight]
-              .map(card.contentPoint)
-              .map((p) => Rect.fromPoints(p, p))
-              .reduce((a, b) => a.expandToInclude(b));
-      final normalizedBounds = Rect.fromLTRB(
-        (bounds.left - paper.left) / paper.width,
-        (bounds.top - paper.top) / paper.height,
-        (bounds.right - paper.left) / paper.width,
-        (bounds.bottom - paper.top) / paper.height,
-      );
       final fragments = eraser.clipSamples(
         s.points,
-        position: (sample) {
-          final p = card.contentPoint(sample.p);
-          return Offset(
-            (p.dx - paper.left) / paper.width,
-            (p.dy - paper.top) / paper.height,
-          );
-        },
+        position: (sample) =>
+            MatrixUtils.transformPoint(paper.toPage, sample.p),
         interpolate: InkPoint.lerp,
-        bounds: normalizedBounds,
+        bounds: MatrixUtils.transformRect(paper.toPage, s.bounds),
       );
       if (fragments.length == 1 && identical(fragments.first, s.points)) {
         next.add(s);
@@ -96,12 +98,7 @@ extension StudyPDFColumn on StudyDocument {
       }
       touched = true;
       for (final f in fragments) {
-        next.add(
-          s.copyWith(
-            id: studyId(),
-            points: f,
-          ),
-        );
+        next.add(s.copyWith(id: studyId(), points: f));
       }
     }
     if (touched) {
@@ -116,9 +113,7 @@ extension StudyPDFColumn on StudyDocument {
         ..sort((a, b) => a.page.compareTo(b.page));
 
   void beginPDFColumn(StudyCard root) {
-    if (!root.wholePdf ||
-        !cards.contains(root) ||
-        !canTransformCard(root)) {
+    if (!root.wholePdf || !cards.contains(root) || !canTransformCard(root)) {
       throw const FormatException('请先解锁文档和批注图层');
     }
     if (cards.length + root.pageCount - pdfPages(root.id).length > 2000) {
@@ -183,13 +178,12 @@ extension StudyPDFColumn on StudyDocument {
       );
       nextTop = after.rect.bottom + 24;
     }
-    final from = studyOriginalPaper(root, aspect),
-        to = studyOriginalPaper(card, aspect);
+    final transfer = _transferPDFInk(root, card, aspect, page);
     strokes = [
       for (final s in strokes)
         if (s.anchor == root.id &&
             (s.page == page || (s.page == 0 && root.page == page)))
-          _reanchor(s, card.id, page, from, to)
+          transfer(s)
         else
           s,
     ];
@@ -198,47 +192,32 @@ extension StudyPDFColumn on StudyDocument {
   }
 
   void collapsePDFColumn(String id) {
-    final root = cards
-        .where((c) => c.id == id && c.wholePdf)
-        .firstOrNull;
+    final root = cards.where((c) => c.id == id && c.wholePdf).firstOrNull;
     if (root == null) throw const FormatException('主文档已删除，请先撤销删除');
     final pages = pdfPages(id);
     if (!canTransformCard(root) || pages.any((c) => !canTransformCard(c))) {
       throw const FormatException('请先解锁文档和批注图层');
     }
     checkpoint();
-    final byId = {for (final p in pages) p.id: p};
+    final transfers = {
+      for (final page in pages)
+        page.id: _transferPDFInk(page, root, page.pageAspect, page.page),
+    };
     strokes = [
-      for (final s in strokes)
-        if (byId[s.anchor] case final StudyCard page)
-          _reanchor(
-            s,
-            root.id,
-            page.page,
-            studyOriginalPaper(page, page.pageAspect),
-            studyOriginalPaper(root, page.pageAspect),
-          )
-        else
-          s,
+      for (final stroke in strokes)
+        transfers[stroke.anchor]?.call(stroke) ?? stroke,
     ];
     connections = [
-      for (final c in connections)
-        StudyConnection(
-          c.id,
-          byId.containsKey(c.from) ? root.id : c.from,
-          byId.containsKey(c.to) ? root.id : c.to,
-          c.label,
+      for (final link in connections)
+        link.copy(
+          from: transfers.containsKey(link.from) ? root.id : null,
+          to: transfers.containsKey(link.to) ? root.id : null,
         ),
-    ]..removeWhere((c) => c.from == c.to);
-    cards.removeWhere((c) => byId.containsKey(c.id));
+    ]..removeWhere((link) => link.from == link.to);
+    cards.removeWhere((c) => transfers.containsKey(c.id));
+    root.rect = expandedPDFFrame(root);
     root.pdfColumn = '';
     root.collapsed = false;
-    root.rect = Rect.fromLTWH(
-      root.rect.left,
-      root.rect.top,
-      root.rect.width,
-      math.max(240, root.expandedH),
-    );
     changed();
   }
 }

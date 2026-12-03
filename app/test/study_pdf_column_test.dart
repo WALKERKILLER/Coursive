@@ -77,7 +77,7 @@ void main() {
     () {
       final doc = StudyDocument(), card = pdf()..rotation = .6;
       doc.cards.add(card);
-      final paper = studyOriginalPaper(card, 1.5);
+      final paper = StudyPDFPaper(card, 1.5).rect;
       Offset world(double x) => card.mapWorld(
         Offset(paper.left + x * paper.width, paper.center.dy),
         card.rotation,
@@ -115,6 +115,49 @@ void main() {
       expect(doc.strokes.single.json(), source.json());
     },
   );
+  test('rotated PDF pages keep ink on the same printed point through a split and fold', () {
+    final doc = StudyDocument(), root = pdf();
+    doc.cards.add(root);
+    final original = ink(root.id, 2, const Offset(190, 316));
+    doc.strokes.add(original);
+    doc.rotateSelection({root.id}, {}, root.rect.center);
+    doc.rotateSelection({root.id}, {}, root.rect.center, radians: .42);
+    final rotated = doc.strokes.single;
+    doc.beginPDFColumn(root);
+    doc.appendPDFPage(root, 2, page(2));
+    final split = doc.pdfPages(root.id).single;
+    final expected = split.rect.topLeft +
+        Offset(split.rect.width * .25, 36 + (split.rect.height - 36) * .25);
+    expect((doc.strokes.single.points.single.p - expected).distance, lessThan(.000001));
+    doc.rotateSelection({split.id}, {}, split.rect.center, radians: -.61);
+    final reopened = StudyDocument.fromJson(doc.json());
+    reopened.collapsePDFColumn(root.id);
+    final restored = StudyDocument.fromJson(reopened.json()).strokes.single;
+    expect((restored.points.single.p - rotated.points.single.p).distance, lessThan(.000001));
+    expect(restored.points.single.pressure, rotated.points.single.pressure);
+    expect(restored.width, closeTo(rotated.width, .000001));
+    expect((restored.id, restored.anchor, restored.page), (original.id, root.id, 2));
+  });
+
+  test('folding a PDF retargets page links and preserves styles and proposal IDs', () {
+    final doc = StudyDocument(), root = pdf();
+    doc.cards.add(root);
+    doc.beginPDFColumn(root);
+    doc.appendPDFPage(root, 2, page(2));
+    final split = doc.pdfPages(root.id).single;
+    for (final id in ['a', 'b']) {
+      doc.cards.add(StudyCard(id: id, type: 'markdown', layer: 'main', rect: root.rect));
+    }
+    final link = StudyConnection('outside', 'a', 'b', 'related',
+        commitId: 'proposal', fromEdge: StudyCardEdge.right, toEdge: StudyCardEdge.bottom,
+        color: 0xff125688, direction: 'both', showLabel: true);
+    final fromPage = StudyConnection.fromJson({...link.json(), 'id': 'page-link', 'from': split.id});
+    doc.connections.addAll([link, fromPage, StudyConnection('within', split.id, root.id, '')]);
+    doc.collapsePDFColumn(root.id);
+    final saved = StudyDocument.fromJson(doc.json()).connections;
+    expect(saved.map((link) => link.json()), [link.json(), {...fromPage.json(), 'from': root.id}]);
+  });
+
   test('page ink survives column expansion, new writing, movement, collapse and reopening', () {
     final d = StudyDocument();
     final root = pdf();
