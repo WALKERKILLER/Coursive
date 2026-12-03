@@ -124,6 +124,22 @@ void main() {
     await t.pumpAndSettle();
   });
 
+  testWidgets('a lecture canvas switches to the video page from its menu', (
+    t,
+  ) async {
+    var classic = 0;
+    await fixture.open(
+      t,
+      AnswerApi(StudyDocument().json()),
+      onClassic: () => classic++,
+    );
+    await t.tap(find.byTooltip('画布菜单'));
+    await t.pumpAndSettle();
+    await t.tap(find.widgetWithText(PopupMenuItem<String>, '切换到视频页'));
+    await t.pumpAndSettle();
+    expect(classic, 1);
+  });
+
   testWidgets(
     'independent conversation modules persist drafts; ordinary answers are not errors',
     (t) async {

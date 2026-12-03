@@ -32,6 +32,7 @@ class PlayerView extends StatefulWidget {
     required this.onBack,
     this.panelOpen,
     this.onTogglePanel,
+    this.onCanvas,
     this.embedded = false,
   });
   final LecturePlayer ctl;
@@ -40,6 +41,9 @@ class PlayerView extends StatefulWidget {
   final VoidCallback? onBack;
   final bool? panelOpen;
   final VoidCallback? onTogglePanel;
+
+  /// Switches the page to the lecture's study canvas.
+  final VoidCallback? onCanvas;
 
   @override
   State<PlayerView> createState() => PlayerViewState();
@@ -506,6 +510,13 @@ class PlayerViewState extends State<PlayerView> {
             ]),
           ),
           if (ctl.sources.length > 1) _sourcePicker(context),
+          if (widget.onCanvas != null)
+            IconButton(
+              tooltip: l10n.playerToCanvas,
+              onPressed: widget.onCanvas,
+              color: Colors.white,
+              icon: const Icon(Icons.dashboard_customize_outlined),
+            ),
           if (widget.onTogglePanel != null)
             IconButton(
               tooltip: widget.panelOpen == true ? l10n.playerCollapsePanel : l10n.playerExpandPanel,

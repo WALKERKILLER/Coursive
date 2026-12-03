@@ -128,10 +128,12 @@ class RootGate extends StatelessWidget {
       child = const AppShell(key: ValueKey('shell'));
       WidgetsBinding.instance.addPostFrameCallback((_) => DeepLinks.ready());
     }
-    if (MediaQuery.disableAnimationsOf(context)) return child;
+    // The switcher stays in the tree either way: toggling motion must not
+    // remount the shell and drop every tab's navigation.
+    final reduce = MediaQuery.disableAnimationsOf(context);
     return AnimatedSwitcher(
-      duration: Motion.short4,
-      reverseDuration: Motion.short2,
+      duration: reduce ? Duration.zero : Motion.short4,
+      reverseDuration: reduce ? Duration.zero : Motion.short2,
       layoutBuilder: (current, outgoing) => Stack(
         alignment: Alignment.center,
         children: [

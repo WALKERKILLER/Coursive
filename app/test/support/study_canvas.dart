@@ -199,6 +199,7 @@ Future<GlobalKey<StudyCanvasState>> open(
   Future<List<String>> Function()? clipboard,
   Future<Uint8List?> Function()? clipboardImage,
   Widget Function(Widget app)? wrap,
+  VoidCallback? onClassic,
 }) async {
   if (resetPreferences) SharedPreferences.setMockInitialValues({});
   final prefs = await UiPrefs.load();
@@ -222,7 +223,7 @@ Future<GlobalKey<StudyCanvasState>> open(
             readClipboardFiles: clipboard ?? () async => [],
             readClipboardImage: clipboardImage ?? () async => null,
             panel: const SizedBox(width: 240),
-            onClassic: () {},
+            onClassic: onClassic ?? () {},
             onAsk: (_) {},
             onBack: () {},
           ),

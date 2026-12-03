@@ -78,6 +78,7 @@ class _PlayerPageState extends State<PlayerPage> {
   bool _fullscreen = false;
   late bool _canvasMode = widget.startInCanvas || widget.canvasCardId != null;
   bool _allowPop = false, _startLesson = false;
+  late bool _seedMaterials = widget.startInCanvas;
   String? _initialCanvasCard;
   final _canvas = GlobalKey<StudyCanvasState>();
   bool _panel = true;
@@ -313,6 +314,11 @@ class _PlayerPageState extends State<PlayerPage> {
     setState(() => _canvasMode = false);
   }
 
+  void _toCanvas() => setState(() {
+    _seedMaterials = true;
+    _canvasMode = true;
+  });
+
   void _ask(String text) {
     final a = context.read<AssistantController>();
     a.send(text);
@@ -406,6 +412,7 @@ class _PlayerPageState extends State<PlayerPage> {
             onTogglePanel: wide && !_fullscreen
                 ? () => setState(() => _panel = !_panel)
                 : null,
+            onCanvas: _canvasMode || _fullscreen ? null : _toCanvas,
           );
           final view = playerView();
           final panel = PlayerSidePanel(
@@ -421,7 +428,7 @@ class _PlayerPageState extends State<PlayerPage> {
               child: StudyCanvas(
                 key: _canvas,
                 startLesson: _startLesson,
-                seedLessonMaterials: widget.startInCanvas,
+                seedLessonMaterials: _seedMaterials,
                 initialCardId: _initialCanvasCard,
                 onInitialCardShown: () => _initialCanvasCard = null,
                 pdfLibraryRoot: context.read<AppState>().daemon.libraryRoot,

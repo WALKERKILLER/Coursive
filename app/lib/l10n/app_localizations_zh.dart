@@ -807,6 +807,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get playerCollapsePanel => '收起侧栏';
 
   @override
+  String get playerToCanvas => '切换到学习画布';
+
+  @override
   String get playerExpandPanel => '展开侧栏';
 
   @override
@@ -4383,6 +4386,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsSlidesFollow => 'PPT 跟随播放';
 
   @override
+  String get settingsLectureView => '打开课次时';
+
+  @override
+  String get settingsLectureViewCanvas => '学习画布';
+
+  @override
+  String get settingsLectureViewPlayer => '视频页';
+
+  @override
   String get settingsShortcuts => '快捷键';
 
   @override
@@ -6540,7 +6552,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get studyRecoverySaved => '已导出恢复文件；素材仍在本机课程目录';
 
   @override
-  String get studyClassic => '使用传统播放器';
+  String get studyClassic => '切换到视频页';
 
   @override
   String get studyBack => '返回课程';

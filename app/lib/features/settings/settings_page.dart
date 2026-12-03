@@ -73,6 +73,7 @@ final _categories = [
       l10n.settingsTextSize,
       l10n.settingsCompact,
       l10n.settingsReduceMotion, //
+      l10n.settingsLectureView,
       l10n.settingsDefaultSpeed,
       l10n.settingsBoostSpeed,
       l10n.settingsSeekStepKeyword,
@@ -1074,6 +1075,22 @@ class _PlayerSettings extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: Space.sm),
+          child: Row(
+            children: [
+              Expanded(child: Text(l10n.settingsLectureView)),
+              SegmentedButton<bool>(
+                segments: [
+                  ButtonSegment(value: true, label: Text(l10n.settingsLectureViewCanvas)),
+                  ButtonSegment(value: false, label: Text(l10n.settingsLectureViewPlayer)),
+                ],
+                selected: {p.lectureCanvas},
+                onSelectionChanged: (s) => p.update((x) => x.lectureCanvas = s.single),
+              ),
+            ],
+          ),
+        ),
         _SliderTile(
           title: l10n.settingsDefaultSpeed,
           value: p.defaultSpeed,

@@ -51,6 +51,8 @@ class UiPrefs extends ChangeNotifier {
   bool lecturesNewestFirst = false;
 
   // Player
+  /// Opening a lecture shows its study canvas, or the video page with its side panel.
+  bool lectureCanvas = true;
   double defaultSpeed = 1.0;
   double boostSpeed = 2.0;
   int seekStepSec = 10;
@@ -122,6 +124,7 @@ class UiPrefs extends ChangeNotifier {
     seekStepSec = m['seekStepSec'] ?? 10;
     autoResume = m['autoResume'] ?? true;
     slideFollow = m['slideFollow'] ?? true;
+    lectureCanvas = m['lectureCanvas'] ?? true;
     subtitleScale = (m['subtitleScale'] ?? 1.0).toDouble();
     showSubtitles = m['showSubtitles'] ?? true;
     outlineDetailed = m['outlineDetailed'] ?? false;
@@ -161,6 +164,7 @@ class UiPrefs extends ChangeNotifier {
         'seekStepSec': seekStepSec,
         'autoResume': autoResume,
         'slideFollow': slideFollow,
+        'lectureCanvas': lectureCanvas,
         'subtitleScale': subtitleScale,
         'showSubtitles': showSubtitles,
         'outlineDetailed': outlineDetailed,

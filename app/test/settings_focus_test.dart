@@ -67,6 +67,36 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('playback settings choose what opening a lecture shows', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final profile = await UserProfile.load();
+    final prefs = await UiPrefs.load();
+    final focus = SettingsFocus()..value = 'appearance';
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: focus),
+          ChangeNotifierProvider<AppState>(create: (_) => _SettingsApp()),
+          ChangeNotifierProvider(create: (_) => ScreenContext()),
+          ChangeNotifierProvider.value(value: profile),
+          ChangeNotifierProvider.value(value: prefs),
+        ],
+        child: const MaterialApp(home: Scaffold(body: SettingsPage())),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(prefs.lectureCanvas, isTrue);
+    final player = find.text('视频页');
+    await tester.ensureVisible(player);
+    await tester.pumpAndSettle();
+    await tester.tap(player);
+    await tester.pumpAndSettle();
+    expect(prefs.lectureCanvas, isFalse);
+    expect((await UiPrefs.load()).lectureCanvas, isFalse);
+  });
+
   testWidgets(
     'assistant section requests belong to the invoking provider scope',
     (tester) async {
