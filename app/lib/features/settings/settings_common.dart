@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/api.dart';
+import '../../l10n/l10n.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/states.dart';
 
@@ -75,23 +76,29 @@ class SettingsGroup extends StatelessWidget {
   }
 }
 
-/// The top of an integration's page: its mark, name, a status line and
-/// what it does.
-class IntegrationHeader extends StatelessWidget {
-  const IntegrationHeader({super.key, required this.mark, required this.title, required this.status, required this.body, this.on = false});
-  final Widget mark;
+/// Both sync modes show their saved connection above the editable settings.
+class SyncSettingsPage extends StatelessWidget {
+  const SyncSettingsPage({
+    super.key, required this.icon, required this.title, required this.status,
+    required this.body, required this.on, required this.children,
+  });
+  final IconData icon;
   final String title, status, body;
-
-  /// Whether the integration is set up; tints the status.
   final bool on;
+  final List<Widget> children;
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    return SettingsSubpage(title: title, children: [
       Row(children: [
-        mark,
+        Container(
+          width: 56,
+          height: 56,
+          decoration: BoxDecoration(color: cs.primaryContainer, borderRadius: BorderRadius.circular(Corners.lg)),
+          child: Icon(icon, size: 30, color: cs.onPrimaryContainer),
+        ),
         const SizedBox(width: Space.lg),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -107,9 +114,23 @@ class IntegrationHeader extends StatelessWidget {
       ]),
       const SizedBox(height: Space.lg),
       Text(body, style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant, height: 1.6)),
+      ...children,
+      Padding(
+        padding: const EdgeInsets.fromLTRB(Space.xs, Space.lg, Space.xs, 0),
+        child: Text(l10n.webdavPrivacy, style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+      ),
     ]);
   }
 }
+
+FilledButton syncConnectButton(String label, {required bool busy, required VoidCallback? onPressed}) =>
+    FilledButton.icon(
+      onPressed: busy ? null : onPressed,
+      icon: busy
+          ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2.5))
+          : const Icon(Icons.cloud_done_outlined),
+      label: Text(label),
+    );
 
 /// A full page opened from settings, with a readable column.
 class SettingsSubpage extends StatelessWidget {

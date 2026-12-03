@@ -234,15 +234,13 @@ class _WebDavPageState extends State<WebDavPage> {
     }
   }
 
-  Future<bool> _do(String method, String path, [Object? body]) async {
+  Future<void> _do(String method, String path, [Object? body]) async {
     setState(() => _busy = true);
     try {
       final st = _map(await _call(method, path, body));
       if (mounted) setState(() => _st = st);
-      return true;
     } catch (e) {
       if (mounted) showSnack(context, '$e');
-      return false;
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -270,14 +268,17 @@ class _WebDavPageState extends State<WebDavPage> {
   WebDavPassword get _passwordState => WebDavPassword.forAccount(_st, _url.text, _user.text);
 
   Future<void> _save() async {
+    final call = _call;
+    final startSync = _st?['configured'] != true || _st?['kind'] == 'folder';
     setState(() {
       _busy = true;
       _formError = null;
     });
     final keepPass = _passwordState == WebDavPassword.saved && _pass.text.isEmpty;
+    var saved = false;
     try {
       final st = _map(
-        await _call('PUT', '/api/sync', {
+        await call('PUT', '/api/sync', {
           'url': _url.text.trim(),
           'user': _user.text.trim(),
           if (!keepPass) 'password': _pass.text,
@@ -286,16 +287,25 @@ class _WebDavPageState extends State<WebDavPage> {
           'media': _media,
         }),
       );
-      _pass.clear();
-      if (!mounted) return;
-      final first = _st?['configured'] != true;
-      setState(() {
-        _st = st;
-        _editing = false;
-      });
-      if (first) unawaited(_do('POST', '/api/sync/run'));
+      saved = true;
+      if (mounted) {
+        _pass.clear();
+        setState(() {
+          _st = st;
+          _editing = false;
+        });
+      }
+      if (startSync) {
+        final running = _map(await call('POST', '/api/sync/run'));
+        if (mounted) setState(() => _st = running);
+      }
     } catch (e) {
-      if (mounted) setState(() => _formError = '$e');
+      if (!mounted) return;
+      if (saved) {
+        showSnack(context, '$e');
+      } else {
+        setState(() => _formError = '$e');
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -333,40 +343,16 @@ class _WebDavPageState extends State<WebDavPage> {
             : const CenteredLoader(),
       );
     }
-    final cs = Theme.of(context).colorScheme;
-    final tt = Theme.of(context).textTheme;
     final on = st['configured'] == true && st['kind'] != 'folder';
     final host = Uri.tryParse('${st['url'] ?? ''}')?.host ?? '';
-    return SettingsSubpage(
+    return SyncSettingsPage(
       title: l10n.webdavTitle,
+      icon: Icons.cloud_sync_rounded,
+      on: on,
+      status: on ? l10n.webdavConnectedTo(host) : l10n.commonNotSet,
+      body: l10n.webdavBody,
       children: [
-        IntegrationHeader(
-          mark: Container(
-            width: 56,
-            height: 56,
-            decoration: BoxDecoration(
-              color: cs.primaryContainer,
-              borderRadius: BorderRadius.circular(Corners.lg),
-            ),
-            child: Icon(
-              Icons.cloud_sync_rounded,
-              size: 30,
-              color: cs.onPrimaryContainer,
-            ),
-          ),
-          title: l10n.webdavTitle,
-          on: on,
-          status: on ? l10n.webdavConnectedTo(host) : l10n.commonNotSet,
-          body: l10n.webdavBody,
-        ),
         if (!on || _editing) _form(context, on) else ..._connected(context, st),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(Space.xs, Space.lg, Space.xs, 0),
-          child: Text(
-            l10n.webdavPrivacy,
-            style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
-          ),
-        ),
       ],
     );
   }
@@ -459,20 +445,10 @@ class _WebDavPageState extends State<WebDavPage> {
           spacing: Space.sm,
           runSpacing: Space.sm,
           children: [
-            FilledButton.icon(
-              onPressed: _busy || !ready ? null : _save,
-              icon: _busy
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2.5),
-                    )
-                  : const Icon(Icons.cloud_done_outlined),
-              label: Text(
-                _busy
-                    ? l10n.commonConnecting
-                    : (on ? l10n.commonSave : l10n.webdavConnectAndSync),
-              ),
+            syncConnectButton(
+              _busy ? l10n.commonConnecting : (on ? l10n.commonSave : l10n.webdavConnectAndSync),
+              busy: _busy,
+              onPressed: !ready || _st?['running'] == true ? null : _save,
             ),
             if (on)
               TextButton(

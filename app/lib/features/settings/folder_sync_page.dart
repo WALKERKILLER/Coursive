@@ -329,9 +329,9 @@ class _FolderSyncPageState extends State<FolderSyncPage>
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
-    final last = Map<String, dynamic>.from(_status['last'] as Map? ?? {});
     final running = _status['running'] == true;
     final on = _status['configured'] == true && _status['kind'] == 'folder';
+    final last = on ? _status['last'] as Map? : null;
     final host = Uri.tryParse('${_status['url'] ?? ''}')?.host ?? '';
     if (!_loaded) {
       return SettingsSubpage(
@@ -346,32 +346,15 @@ class _FolderSyncPageState extends State<FolderSyncPage>
         ],
       );
     }
-    return SettingsSubpage(
+    return SyncSettingsPage(
       title: l10n.folderSyncTitle,
+      icon: Icons.folder_copy_outlined,
+      on: on,
+      status: on && '${_status['local_folder'] ?? ''}'.isNotEmpty
+          ? l10n.folderSyncLocalConnected
+          : on && host.isNotEmpty ? l10n.webdavConnectedTo(host) : l10n.commonNotSet,
+      body: l10n.folderSyncBody,
       children: [
-        IntegrationHeader(
-          mark: Container(
-            width: 56,
-            height: 56,
-            decoration: BoxDecoration(
-              color: cs.primaryContainer,
-              borderRadius: BorderRadius.circular(Corners.lg),
-            ),
-            child: Icon(
-              Icons.folder_copy_outlined,
-              size: 30,
-              color: cs.onPrimaryContainer,
-            ),
-          ),
-          title: l10n.folderSyncTitle,
-          on: on,
-          status: on && '${_status['local_folder'] ?? ''}'.isNotEmpty
-              ? l10n.folderSyncLocalConnected
-              : on && host.isNotEmpty
-              ? l10n.webdavConnectedTo(host)
-              : l10n.commonNotSet,
-          body: l10n.folderSyncBody,
-        ),
         ListTile(
           leading: const Icon(Icons.folder_shared_outlined),
           title: Text(l10n.folderSyncLocalFolder),
@@ -470,28 +453,17 @@ class _FolderSyncPageState extends State<FolderSyncPage>
             ),
           ],
         ),
-        if (_error != null)
+        for (final message in {_error, last?['error']}.whereType<String>().where((s) => s.isNotEmpty))
           Padding(
             padding: const EdgeInsets.only(top: Space.md),
-            child: Text(
-              _error!,
-              style: tt.bodyMedium?.copyWith(color: cs.error),
-            ),
+            child: Text(message, style: tt.bodyMedium?.copyWith(color: cs.error)),
           ),
-        if (last['error'] != null && '${last['error']}'.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.only(top: Space.md),
-            child: Text(
-              '${last['error']}',
-              style: tt.bodyMedium?.copyWith(color: cs.error),
-            ),
-          ),
-        if (running)
+        if (on && running)
           const Padding(
             padding: EdgeInsets.only(top: Space.md),
             child: LinearProgressIndicator(),
           )
-        else if (last['at'] != null)
+        else if (last != null && last['at'] != null)
           Padding(
             padding: const EdgeInsets.only(top: Space.md),
             child: Text(
@@ -508,16 +480,10 @@ class _FolderSyncPageState extends State<FolderSyncPage>
           spacing: Space.sm,
           runSpacing: Space.sm,
           children: [
-            FilledButton.icon(
-              onPressed: _busy || !_ready ? null : _connect,
-              icon: _busy
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2.5),
-                    )
-                  : const Icon(Icons.cloud_done_outlined),
-              label: Text(l10n.folderSyncConnect),
+            syncConnectButton(
+              l10n.folderSyncConnect,
+              busy: _busy,
+              onPressed: running || !_ready ? null : _connect,
             ),
             OutlinedButton.icon(
               onPressed: _busy || running || !on ? null : _run,
@@ -530,13 +496,6 @@ class _FolderSyncPageState extends State<FolderSyncPage>
               label: Text(l10n.folderSyncConflicts),
             ),
           ],
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(Space.xs, Space.lg, Space.xs, 0),
-          child: Text(
-            l10n.webdavPrivacy,
-            style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
-          ),
         ),
       ],
     );

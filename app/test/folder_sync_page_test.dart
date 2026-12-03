@@ -77,6 +77,31 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('course sync only shows progress and results from its configured mode', (t) async {
+    t.view.physicalSize = const Size(1000, 2400);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    var kind = 'webdav', running = true;
+    await t.pumpWidget(MaterialApp(home: FolderSyncPage(api: (method, path, [body]) async => {
+      'kind': kind, 'configured': true, 'running': running,
+      'last': {'at': 10, 'uploaded': 8, 'error': 'last transfer failed'},
+    })));
+    await settle(t);
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+    expect(find.text('last transfer failed'), findsNothing);
+    kind = 'folder';
+    await t.pump(const Duration(seconds: 5));
+    await t.pump();
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    running = false;
+    await t.pump(const Duration(seconds: 5));
+    await t.pump();
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+    expect(find.text('last transfer failed'), findsOneWidget);
+    expect(find.textContaining('已上传 8 项'), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+  });
+
   testWidgets('shared folder reconnects without WebDAV credentials', (
     tester,
   ) async {
