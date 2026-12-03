@@ -30,5 +30,7 @@ Spatial membership follows edits made on an older client. Moving a card across a
 
 ## Links
 
+[Canonical canvas documents](../specs/0036-canonical-canvas.md) supersedes the text-card encoding. Frame membership still follows geometry.
+
 - [Frame geometry](../../app/lib/features/study_canvas/study_group_geometry.dart)
 - [Group transform and reader regressions](../../app/test/study_group_frame_test.dart)

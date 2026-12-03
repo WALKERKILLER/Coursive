@@ -152,7 +152,6 @@ func (l *Library) PlaceFolderMaterial(ctx context.Context, id, rel string) (Stud
 	source := h.Dir + "/study-assets/" + batch + "/" + leaf
 	card := StudyObject{ID: studyID(), Type: kind, Layer: "main", Title: Sanitize(name, "素材"), W: 600, H: 440, Path: source, Source: source, DocumentID: batch}
 	if kind == "file" {
-		card.Type, card.Generation = "text", "file-original"
 		card.W, card.H = 340, 112
 	}
 	return StudyImport{Objects: []StudyObject{card}}, nil

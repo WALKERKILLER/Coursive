@@ -404,7 +404,11 @@ func validateStudy(d StudyDocument, root *os.Root, dir string) error {
 			}
 		}
 		switch a.Type {
-		case "widget", "pdfdoc", "conversation", "text", "image", "pdf", "video", "note", "explanation", "knowledge", "practice":
+		case "file":
+			if a.Source == "" || a.Path != a.Source || a.Text != "" || len(a.Blocks) != 0 || a.Generation != "" {
+				return invalid("文件卡的素材引用")
+			}
+		case "group", "widget", "pdfdoc", "conversation", "text", "image", "pdf", "video", "note", "explanation", "knowledge", "practice":
 		default:
 			return invalid("卡片类型")
 		}
@@ -632,8 +636,6 @@ func importAssetAt(ctx context.Context, r *os.Root, dir, name string, reader io.
 	object := StudyObject{ID: studyID(), Type: kind, Layer: "main", W: 600, H: 440, Title: Sanitize(name, "素材")}
 	switch kind {
 	case "file":
-		// Older clients can still render, move and save this card.
-		object.Type, object.Generation = "text", "file-original"
 		object.Path = "source" + ext
 		object.W, object.H = 340, 112
 		out.Objects = []StudyObject{object}

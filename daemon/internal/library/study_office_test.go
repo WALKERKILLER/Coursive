@@ -116,7 +116,7 @@ func TestGenericFileCardKeepsBytesWhenRemoved(t *testing.T) {
 			t.Fatal(err)
 		}
 		card := out.Objects[0]
-		if card.Type != "text" || card.Generation != "file-original" || card.Title != item.name ||
+		if card.Type != "file" || card.Generation != "" || card.Title != item.name ||
 			card.Source != card.Path || card.Text != "" {
 			t.Fatalf("wrong fallback: %+v", card)
 		}
@@ -124,6 +124,14 @@ func TestGenericFileCardKeepsBytesWhenRemoved(t *testing.T) {
 		d, err = l.NotebookCanvas(t.Context(), book.ID, &d)
 		if err != nil {
 			t.Fatal(err)
+		}
+		selection, err := l.CanvasContext(t.Context(), canvas, StudyContextRequest{Revision: d.Revision, Objects: []string{card.ID}})
+		if err != nil || len(selection.Sources) != 1 {
+			t.Fatalf("select file card: %+v %v", selection, err)
+		}
+		source := selection.Sources[0]
+		if source.Availability != "file_metadata" || source.Text != "" || source.Kind != "file" || !validStudyAnchor(source.Anchor) {
+			t.Fatalf("wrong file metadata: %+v", source)
 		}
 		original, err := l.CanvasCardOriginal(t.Context(), canvas, card.ID)
 		if err != nil || original.Source != card.Source || original.Size != int64(len(item.data)) || original.Body != nil {

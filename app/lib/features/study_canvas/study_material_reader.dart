@@ -239,7 +239,7 @@ extension _StudyMaterialReader on StudyCanvasState {
     StudyCard c, {
     bool fitPassage = false,
   }) => switch (c.type) {
-    'text' when c.fileCard => _fileCardBody(c),
+    'file' => _fileCardBody(c),
     'widget' => StudyLiveCard(
       card: c,
       canvas: widget.host.id,
@@ -353,7 +353,7 @@ extension _StudyMaterialReader on StudyCanvasState {
       (_reader.libraryRecording && _usesHostRecording(card)) ||
       _reader.aside == card.id ||
       ((_reader.current == card.id || _reader.previous == card.id) &&
-          !(card.type == 'text' && !card.fileCard && !card.passageNote));
+          !(card.type == 'text' && !card.passageNote));
 
   void _openMaterialReader(StudyCard card) {
     if (!card.onCanvas) return;
@@ -454,7 +454,7 @@ extension _StudyMaterialReader on StudyCanvasState {
         },
       );
     }
-    if (card.type == 'text' && !card.fileCard) {
+    if (card.type == 'text') {
       return _FocusedMarkdown(
         title: _cardHeader(card),
         body: card.text,

@@ -186,6 +186,7 @@ class Api {
       _send('DELETE',canvasPath(id), query:onlyEmpty ? {'only_empty':'1'} : null);
   String _cardNotePath(String id, String card) =>
       '${canvasPath(id)}/cards/${Uri.encodeComponent(card)}/note';
+  /// Retrieve original metadata by the stored file or Office card ID.
   Future<Map> readCanvasOriginal(String id, String card) async =>
       await get('${canvasPath(id)}/cards/${Uri.encodeComponent(card)}/original') as Map;
   Future<Map> readCanvasCardNote(String id, String card) async =>

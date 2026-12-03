@@ -122,7 +122,7 @@ extension _StudyCardView on StudyCanvasState {
           Icons.vertical_align_center_rounded,
           _importing ? null : () => _collapsePDFColumn(c.pdfColumn),
         ),
-      if (c.type == 'text' && !c.fileCard && !c.passageNote)
+      if (c.type == 'text' && !c.passageNote)
         (
           c.markdownReader ? l10n.studyEditMarkdown : l10n.studyEditText,
           Icons.edit_outlined,

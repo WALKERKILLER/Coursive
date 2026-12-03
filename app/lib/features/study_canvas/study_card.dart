@@ -196,11 +196,10 @@ class StudyCard {
   List<StudyBlock> blocks;
   List<StudyAnchor> sources;
   Map<String, String> responses;
-  bool get groupFrame => type == 'text' && generation == 'group-frame';
-  bool get fileCard => type == 'text' && generation == 'file-original';
+  bool get groupFrame => type == 'group';
   StudyCardFamily get family => switch (type) {
-    'text' when groupFrame => StudyCardFamily.group,
-    'text' when fileCard => StudyCardFamily.file,
+    'group' => StudyCardFamily.group,
+    'file' => StudyCardFamily.file,
     'text' when officeOriginal && const {'.ppt', '.pptx'}.any(source.toLowerCase().endsWith) => StudyCardFamily.paper,
     'text' || 'note' || 'explanation' || 'knowledge' || 'practice' =>
       StudyCardFamily.note,

@@ -11,8 +11,7 @@ import 'study_handwriting_test.dart' show sheet, close;
 
 StudyCard frame() => StudyCard(
   id: 'group',
-  type: 'text',
-  generation: 'group-frame',
+  type: 'group',
   title: 'Unit one',
   layer: 'main',
   rect: const Rect.fromLTWH(220, 150, 500, 400),
@@ -84,7 +83,7 @@ void main() {
     expect(d.canUndo, isFalse);
     final reopened = StudyDocument.fromJson(d.json());
     final restored = reopened.cards.singleWhere((c) => c.groupFrame);
-    expect(restored.type, 'text');
+    expect(restored.type, 'group');
     expect(reopened.groupCards(restored).single.id, 'inside');
     reopened.cards.firstWhere((c) => c.id == 'inside').positionLocked = true;
     final guarded = StudyTransformSession(

@@ -25,8 +25,7 @@ extension _StudyGroupFrame on StudyCanvasState {
     final selection = _boundsOfSelection();
     final frame = StudyCard(
       id: studyId(),
-      type: 'text',
-      generation: 'group-frame',
+      type: 'group',
       layer: layer,
       title: l10n.studyGroupFrame,
       rect: selection == null

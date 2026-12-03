@@ -239,7 +239,7 @@ func validStudyAnchor(a StudyAnchor) bool {
 		return false
 	}
 	switch a.Kind {
-	case "pdf", "text", "image", "video", "ink", "note", "explanation", "knowledge", "practice":
+	case "file", "group", "pdf", "text", "image", "video", "ink", "note", "explanation", "knowledge", "practice":
 	default:
 		return false
 	}
@@ -354,7 +354,7 @@ func (l *Library) canvasContext(ctx context.Context, canvas, id string, q StudyC
 			}
 		}
 		availability := "text"
-		if o.Type == "text" && o.Generation == "file-original" {
+		if o.Type == "file" {
 			availability = "file_metadata"
 		}
 		if o.Type == "text" && o.Generation == "office-original" && o.Text == "" && budget > 0 {
