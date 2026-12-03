@@ -72,7 +72,9 @@ extension _StudyPenPalette on StudyCanvasState {
     centerHandle: true,
     onChanged: _movePenDock,
     trailing: _action(
-      _chromeLayout.dockSmall ? l10n.studyExpandPenBox : l10n.studyCollapsePenBox,
+      _chromeLayout.dockSmall
+          ? l10n.studyExpandPenBox
+          : l10n.studyCollapsePenBox,
       _chromeLayout.dockSmall ? Icons.draw_outlined : Icons.keyboard_arrow_down,
       () {
         _update(() => _chromeLayout.dockSmall = !_chromeLayout.dockSmall);
@@ -98,7 +100,9 @@ extension _StudyPenPalette on StudyCanvasState {
             anchor: _chromeLayout.penItemKeys.putIfAbsent(i, GlobalKey.new),
             selected: i == _palette.presetIndex && _palette.isInk,
             pick: () {
-              if (i == _palette.presetIndex && _palette.isInk && !_selected.wholeCardSelected) {
+              if (i == _palette.presetIndex &&
+                  _palette.isInk &&
+                  !_selected.wholeCardSelected) {
                 _penSettings();
               } else {
                 _pickPen(i);
@@ -256,7 +260,9 @@ extension _StudyPenPalette on StudyCanvasState {
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     border: Border.all(
-                      color: _palette.isInk && (_palette.penWidth - width).abs() < .05
+                      color:
+                          _palette.isInk &&
+                              (_palette.penWidth - width).abs() < .05
                           ? StudyChrome.of(context).accent
                           : StudyChrome.of(context).line,
                       width: 1.5,
@@ -398,10 +404,14 @@ extension _StudyPenPalette on StudyCanvasState {
 
   Future<void> _penSettings({bool eraser = false}) async {
     final box =
-        (eraser ? _chromeLayout.eraserKey : _chromeLayout.penItemKeys[_palette.presetIndex])?.currentContext
+        (eraser
+                    ? _chromeLayout.eraserKey
+                    : _chromeLayout.penItemKeys[_palette.presetIndex])
+                ?.currentContext
                 ?.findRenderObject()
             as RenderBox?;
-    final dock = _chromeLayout.dockKey.currentContext?.findRenderObject() as RenderBox?;
+    final dock =
+        _chromeLayout.dockKey.currentContext?.findRenderObject() as RenderBox?;
     final target = box ?? dock;
     final rect = target == null
         ? Rect.fromCenter(
@@ -420,11 +430,7 @@ extension _StudyPenPalette on StudyCanvasState {
       barrierColor: Colors.black.withValues(alpha: .015),
       builder: (popup) => StatefulBuilder(
         builder: (popup, refresh) {
-          void change(VoidCallback action) {
-            _update(action);
-            refresh(() {});
-            unawaited(_saveBrushSettings());
-          }
+          final controls = _penControls(refresh, compact: true);
 
           final chrome = StudyChrome.of(popup);
           final size = MediaQuery.sizeOf(popup),
@@ -455,48 +461,6 @@ extension _StudyPenPalette on StudyCanvasState {
                       size.height - height - 12,
                     ),
                   );
-          Widget slider(
-            String label,
-            double value,
-            double min,
-            double max,
-            ValueChanged<double> update,
-          ) => Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Text(label, style: const TextStyle(fontSize: 13)),
-                  const Spacer(),
-                  Text(
-                    value.toStringAsFixed(label == '笔刷粗细' ? 1 : 2),
-                    style: const TextStyle(fontSize: 12),
-                  ),
-                ],
-              ),
-              SliderTheme(
-                data: SliderTheme.of(popup).copyWith(
-                  trackHeight: 2,
-                  trackShape: const RoundedRectSliderTrackShape(),
-                  thumbShape: const RoundSliderThumbShape(
-                    enabledThumbRadius: 6,
-                  ),
-                  overlayShape: const RoundSliderOverlayShape(
-                    overlayRadius: 12,
-                  ),
-                  activeTrackColor: chrome.accent,
-                  inactiveTrackColor: chrome.surfaceStrong,
-                  thumbColor: chrome.accent,
-                ),
-                child: Slider(
-                  value: value.clamp(min, max),
-                  min: min,
-                  max: max,
-                  onChanged: (v) => change(() => update(v)),
-                ),
-              ),
-            ],
-          );
           return Stack(
             children: [
               Positioned(
@@ -506,7 +470,7 @@ extension _StudyPenPalette on StudyCanvasState {
                 height: height,
                 child: Material(
                   key: const ValueKey('study-pen-popover'),
-                  color: Colors.white,
+                  color: chrome.surface,
                   elevation: 8,
                   shadowColor: Colors.black26,
                   borderRadius: BorderRadius.circular(20),
@@ -520,7 +484,11 @@ extension _StudyPenPalette on StudyCanvasState {
                           children: [
                             Expanded(
                               child: Text(
-                                eraser ? '橡皮' : _palette.presets[_palette.presetIndex].name,
+                                eraser
+                                    ? '橡皮'
+                                    : _palette
+                                          .presets[_palette.presetIndex]
+                                          .name,
                                 style: const TextStyle(
                                   fontSize: 17,
                                   fontWeight: FontWeight.w600,
@@ -530,21 +498,7 @@ extension _StudyPenPalette on StudyCanvasState {
                             if (!eraser)
                               IconButton(
                                 tooltip: '收藏为新预设',
-                                onPressed: _palette.presets.length >= 20
-                                    ? null
-                                    : () => change(() {
-                                        _palette.presets.add(
-                                          StudyPenPreset(
-                                            '${_brushNames[_palette.brush.family]} ${_palette.presets.length + 1}',
-                                            _palette.color,
-                                            _palette.penWidth,
-                                            _palette.brush,
-                                            shapeAssist: _palette.presets[_palette.presetIndex]
-                                                .shapeAssist,
-                                          ),
-                                        );
-                                        _palette.presetIndex = _palette.presets.length - 1;
-                                      }),
+                                onPressed: controls.savePreset,
                                 icon: const Icon(Icons.star_border, size: 21),
                               ),
                             IconButton(
@@ -556,41 +510,7 @@ extension _StudyPenPalette on StudyCanvasState {
                         ),
                         const Divider(height: 24),
                         if (eraser) ...[
-                          Wrap(
-                            spacing: 6,
-                            children: [
-                              for (final mode in const {
-                                'partial': '局部',
-                                'stroke': '整笔',
-                                'lasso': '圈选',
-                              }.entries)
-                                ChoiceChip(
-                                  label: Text(mode.value),
-                                  selected: _palette.eraserMode == mode.key,
-                                  onSelected: (_) => change(() {
-                                    _palette.eraserMode = mode.key;
-                                    _palette.tool = StudyTool.eraser;
-                                  }),
-                                ),
-                            ],
-                          ),
-                          const SizedBox(height: 18),
-                          slider(
-                            '橡皮半径',
-                            _palette.eraserSize,
-                            3,
-                            100,
-                            (v) => _palette.eraserSize = v,
-                          ),
-                          SwitchListTile(
-                            contentPadding: EdgeInsets.zero,
-                            title: const Text(
-                              '压感橡皮',
-                              style: TextStyle(fontSize: 13),
-                            ),
-                            value: _palette.pressureEraser,
-                            onChanged: (v) => change(() => _palette.pressureEraser = v),
-                          ),
+                          ...controls.eraserSettings,
                         ] else ...[
                           Text(
                             '实时笔迹预览',
@@ -609,22 +529,7 @@ extension _StudyPenPalette on StudyCanvasState {
                             ),
                           ),
                           const SizedBox(height: 16),
-                          SwitchListTile(
-                            key: const ValueKey('study-shape-assist'),
-                            contentPadding: EdgeInsets.zero,
-                            title: const Text(
-                              '一笔成形',
-                              style: TextStyle(fontSize: 13),
-                            ),
-                            subtitle: const Text(
-                              '画完停住约 0.7 秒；支持箭头和多边形',
-                              style: TextStyle(fontSize: 11),
-                            ),
-                            value: _palette.presets[_palette.presetIndex].shapeAssist,
-                            onChanged: (v) => change(
-                              () => _palette.presets[_palette.presetIndex].shapeAssist = v,
-                            ),
-                          ),
+                          controls.shapeAssist,
                           TextButton.icon(
                             onPressed: () {
                               Navigator.pop(popup);
@@ -636,38 +541,8 @@ extension _StudyPenPalette on StudyCanvasState {
                             ),
                             label: const Text('手写笔与预测'),
                           ),
-                          slider(
-                            '笔刷粗细',
-                            _palette.penWidth,
-                            .2,
-                            _palette.brush.family == 'highlighter' ? 80 : 20,
-                            (v) => _palette.penWidth = v,
-                          ),
-                          if (_palette.brush.family != 'ballpoint' &&
-                              _palette.brush.family != 'highlighter')
-                            slider(
-                              '压感',
-                              _palette.brush.pressure,
-                              0,
-                              1,
-                              (v) => _palette.brush = _palette.brush.copyWith(pressure: v),
-                            ),
-                          if (_palette.brush.family == 'highlighter' ||
-                              _palette.brush.family == 'pencil')
-                            slider(
-                              '不透明度',
-                              _palette.brush.opacity,
-                              .05,
-                              1,
-                              (v) => _palette.brush = _palette.brush.copyWith(opacity: v),
-                            ),
-                          slider(
-                            '平滑程度',
-                            _palette.brush.smoothing,
-                            0,
-                            1,
-                            (v) => _palette.brush = _palette.brush.copyWith(smoothing: v),
-                          ),
+                          controls.width,
+                          ...controls.brushResponse,
                         ],
                         TextButton(
                           onPressed: () {

@@ -5274,6 +5274,48 @@ class AppLocalizationsZh extends AppLocalizations {
   String get studyCourseMaterials => '课程资料';
 
   @override
+  String get studyBrushWidth => '笔刷粗细';
+
+  @override
+  String get studyBrushPressure => '压感响应';
+
+  @override
+  String get studyBrushSmoothing => '平滑程度';
+
+  @override
+  String get studyBrushOpacity => '不透明度';
+
+  @override
+  String get studyShapeAssist => '一笔成形';
+
+  @override
+  String get studyShapeAssistQuickHint => '画完停住约 0.7 秒；支持箭头和多边形';
+
+  @override
+  String get studyShapeAssistHoldHint => '画完停住约 0.7 秒；继续按住可调整';
+
+  @override
+  String get studyErasePartial => '局部擦除';
+
+  @override
+  String get studyEraseStroke => '整笔擦除';
+
+  @override
+  String get studyEraseLasso => '圈选整笔';
+
+  @override
+  String get studyEraserRadius => '橡皮半径';
+
+  @override
+  String get studyPressureEraser => '压感橡皮';
+
+  @override
+  String get studyPressureEraserHint => '落笔时原地重压停留，临时擦除；画出笔迹后停留用于成形';
+
+  @override
+  String get studyEraserThreshold => '触发压力（越小越灵敏）';
+
+  @override
   String get studyBrushSettings => '画笔与橡皮设置';
 
   @override

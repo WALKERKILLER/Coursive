@@ -9218,6 +9218,90 @@ abstract class AppLocalizations {
   /// **'课程资料'**
   String get studyCourseMaterials;
 
+  /// No description provided for @studyBrushWidth.
+  ///
+  /// In zh, this message translates to:
+  /// **'笔刷粗细'**
+  String get studyBrushWidth;
+
+  /// No description provided for @studyBrushPressure.
+  ///
+  /// In zh, this message translates to:
+  /// **'压感响应'**
+  String get studyBrushPressure;
+
+  /// No description provided for @studyBrushSmoothing.
+  ///
+  /// In zh, this message translates to:
+  /// **'平滑程度'**
+  String get studyBrushSmoothing;
+
+  /// No description provided for @studyBrushOpacity.
+  ///
+  /// In zh, this message translates to:
+  /// **'不透明度'**
+  String get studyBrushOpacity;
+
+  /// No description provided for @studyShapeAssist.
+  ///
+  /// In zh, this message translates to:
+  /// **'一笔成形'**
+  String get studyShapeAssist;
+
+  /// No description provided for @studyShapeAssistQuickHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'画完停住约 0.7 秒；支持箭头和多边形'**
+  String get studyShapeAssistQuickHint;
+
+  /// No description provided for @studyShapeAssistHoldHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'画完停住约 0.7 秒；继续按住可调整'**
+  String get studyShapeAssistHoldHint;
+
+  /// No description provided for @studyErasePartial.
+  ///
+  /// In zh, this message translates to:
+  /// **'局部擦除'**
+  String get studyErasePartial;
+
+  /// No description provided for @studyEraseStroke.
+  ///
+  /// In zh, this message translates to:
+  /// **'整笔擦除'**
+  String get studyEraseStroke;
+
+  /// No description provided for @studyEraseLasso.
+  ///
+  /// In zh, this message translates to:
+  /// **'圈选整笔'**
+  String get studyEraseLasso;
+
+  /// No description provided for @studyEraserRadius.
+  ///
+  /// In zh, this message translates to:
+  /// **'橡皮半径'**
+  String get studyEraserRadius;
+
+  /// No description provided for @studyPressureEraser.
+  ///
+  /// In zh, this message translates to:
+  /// **'压感橡皮'**
+  String get studyPressureEraser;
+
+  /// No description provided for @studyPressureEraserHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'落笔时原地重压停留，临时擦除；画出笔迹后停留用于成形'**
+  String get studyPressureEraserHint;
+
+  /// No description provided for @studyEraserThreshold.
+  ///
+  /// In zh, this message translates to:
+  /// **'触发压力（越小越灵敏）'**
+  String get studyEraserThreshold;
+
   /// No description provided for @studyBrushSettings.
   ///
   /// In zh, this message translates to:

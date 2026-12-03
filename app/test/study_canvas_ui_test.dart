@@ -1287,6 +1287,85 @@ void main() {
     },
   );
 
+  testWidgets('quick brush settings and the pen box share the saved preset', (t) async {
+    final api = FixtureApi(StudyDocument().json());
+    await open(t, api);
+
+    Future<void> tap(Finder target) async {
+      await t.ensureVisible(target);
+      await t.tap(target);
+      await t.pumpAndSettle();
+    }
+
+    Finder slider(String label) => find.descendant(
+      of: find.byWidgetPredicate(
+        (w) => w is Semantics && w.properties.label == label,
+      ),
+      matching: find.byType(Slider),
+    );
+    final ballpoint = find.byKey(const ValueKey('study-pen-1'));
+    await tap(ballpoint);
+    await tap(ballpoint);
+    expect(slider(l10n.studyBrushPressure), findsNothing);
+    expect(slider(l10n.studyBrushOpacity), findsNothing);
+    final width = slider(l10n.studyBrushWidth);
+    expect(t.widget<Slider>(width).max, 20);
+    await tap(width);
+    final chosen = t.widget<Slider>(width).value;
+    final assist = find.byKey(const ValueKey('study-shape-assist'));
+    await tap(assist);
+    await tap(find.byTooltip('收藏为新预设'));
+    await tap(find.text('更多画笔设置'));
+    expect(t.widget<SwitchListTile>(assist).value, isFalse);
+    expect(slider(l10n.studyBrushPressure), findsOneWidget);
+    expect(slider(l10n.studyBrushOpacity), findsOneWidget);
+    await tap(find.widgetWithText(Tab, '粗细'));
+    expect(t.widget<Slider>(width).max, 80);
+    expect(t.widget<Slider>(width).value, chosen);
+
+    await t.pumpWidget(const SizedBox());
+    await t.pumpAndSettle();
+    await open(t, api, resetPreferences: false);
+    final prefs = await SharedPreferences.getInstance();
+    final saved = jsonDecode(prefs.getString('study.brush-presets.v1')!) as Map;
+    final presets = saved['presets'] as List;
+    expect(presets.length, 6);
+    expect(presets[saved['selected']]['width'], chosen);
+    expect(presets[saved['selected']]['shape_assist'], isFalse);
+    expect(presets[1]['brush']['family'], 'ballpoint');
+    await tap(find.byTooltip('画笔与橡皮设置'));
+    await tap(find.widgetWithText(Tab, '粗细'));
+    expect(t.widget<Slider>(width).value, chosen);
+    await t.pumpWidget(const SizedBox());
+    await t.pumpAndSettle();
+  });
+
+  testWidgets('eraser mode and pressure switch carry into the pen box', (t) async {
+    await open(t, FixtureApi(StudyDocument().json()));
+    final eraser = find.byKey(const ValueKey('study-tool-eraser'));
+    await t.tap(eraser);
+    await t.pumpAndSettle();
+    await t.tap(eraser);
+    await t.pumpAndSettle();
+    final mode = find.widgetWithText(ChoiceChip, l10n.studyEraseLasso);
+    await t.tap(mode);
+    await t.pumpAndSettle();
+    final pressure = find.widgetWithText(SwitchListTile, l10n.studyPressureEraser);
+    await t.tap(pressure);
+    await t.pumpAndSettle();
+    await t.ensureVisible(find.text('更多画笔设置'));
+    await t.tap(find.text('更多画笔设置'));
+    await t.pumpAndSettle();
+    expect(t.widget<ChoiceChip>(mode).selected, isTrue);
+    expect(t.widget<SwitchListTile>(pressure).value, isFalse);
+    expect(find.text(l10n.studyEraserThreshold), findsNothing);
+    await t.tap(pressure);
+    await t.pumpAndSettle();
+    expect(find.text(l10n.studyEraserThreshold), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+    await t.pumpAndSettle();
+  });
+
   testWidgets('pen artwork shares a common height and baseline', (t) async {
     await open(t, FixtureApi(StudyDocument().json()));
     final tools = [
