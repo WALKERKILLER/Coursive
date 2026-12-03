@@ -10,7 +10,6 @@ import 'package:gpt_markdown/gpt_markdown.dart' show LinkTextSpan;
 
 import 'package:coursive/core/api.dart' show ApiError;
 import 'package:coursive/features/study_canvas/study_card_notes.dart';
-import 'package:coursive/features/study_canvas/outline_document.dart';
 import 'package:coursive/features/study_canvas/study_document.dart';
 import 'package:coursive/widgets/coursive_markdown.dart';
 import 'package:coursive/l10n/l10n.dart';
@@ -108,6 +107,10 @@ Finder annotationInput() => find.descendant(
   matching: find.byType(TextField),
 );
 void main() {
+  test('text selection fingerprints match the UTF-8 FNV-1a representation', () {
+    expect(studyTextFingerprint('a'), 'af63dc4c8601ec8c');
+  });
+
   testWidgets('a folded aside finishes its pending answer without resizing or losing its sources', (t) async {
     final api = _AsideApi((sheet()..cards.add(imported())).json());
     final key = await fixture.open(t, api);
@@ -206,7 +209,7 @@ void main() {
     final anchor = aside.sources.single;
     expect(anchor.start, card.text.lastIndexOf('process'));
     expect(anchor.end, anchor.start + 7);
-    expect(anchor.fingerprint, 'source-${outlineNoteHash(card.text)}');
+    expect(anchor.fingerprint, 'source-${studyTextFingerprint(card.text)}');
     expect(find.widgetWithText(AppBar, card.title), findsOneWidget);
     await close(t);
   });
@@ -645,7 +648,7 @@ void main() {
     (t) async {
       final handout = imported();
       final rawStart = handout.text.indexOf('process');
-      final fingerprint = outlineNoteHash(handout.text);
+      final fingerprint = studyTextFingerprint(handout.text);
       StudyCard mark(String id, int offset, bool note) => StudyCard(
         id: id,
         type: note ? 'text' : 'conversation',

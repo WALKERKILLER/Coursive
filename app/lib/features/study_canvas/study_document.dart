@@ -20,6 +20,17 @@ part 'study_stroke.dart';
 part 'study_stroke_index.dart';
 part 'study_group_geometry.dart';
 
+/// Stable UTF-8 fingerprint used to relocate text selections after edits.
+String studyTextFingerprint(String body) {
+  var h = BigInt.parse('cbf29ce484222325', radix: 16);
+  final prime = BigInt.parse('100000001b3', radix: 16);
+  final mask = (BigInt.one << 64) - BigInt.one;
+  for (final b in utf8.encode(body)) {
+    h = ((h ^ BigInt.from(b)) * prime) & mask;
+  }
+  return h.toRadixString(16).padLeft(16, '0');
+}
+
 String studyId() =>
     '${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}-${_nextId++}';
 int _nextId = 0;

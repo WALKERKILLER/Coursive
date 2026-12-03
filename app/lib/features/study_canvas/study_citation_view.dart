@@ -358,7 +358,7 @@ class _Provenance extends StatelessWidget {
             visualDensity: VisualDensity.compact,
             onPressed: () => onFollowup!('${s['text']}'),
           )
-        else if (s['kind'] == 'propose_outline' && onOutline != null)
+        else if (s['kind'] == 'propose_draft' && onOutline != null)
           ActionChip(
             key: const ValueKey('study-suggest-outline'),
             avatar: const Icon(Icons.format_list_bulleted_rounded, size: 16),

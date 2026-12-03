@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Superseded by [0052](0052-canonical-canvas-format.md)
 Class: feature
 
 ## Context and Problem Statement

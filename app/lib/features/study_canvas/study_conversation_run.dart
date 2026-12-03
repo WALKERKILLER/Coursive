@@ -340,8 +340,6 @@ extension _StudyConversationRun on _ConversationBodyState {
             'schema_version': 2,
             'evidence': out['evidence'] ?? [],
             'suggestions': out['suggestions'] ?? [],
-            if (out['outline_proposal'] is Map)
-              'outline_proposal': out['outline_proposal'],
           },
         };
         runId = null;

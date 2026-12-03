@@ -561,7 +561,7 @@ class _ConversationBodyState extends State<_ConversationBody> {
     if (!objects.contains(id)) query['objects'] = [id, ...objects.take(11)];
 
     final text = source.contentText;
-    final hash = source.markdownReader ? outlineNoteHash(source.text) : null;
+    final hash = source.markdownReader ? studyTextFingerprint(source.text) : null;
     final exact =
         passage.start >= 0 &&
         passage.end > passage.start &&
@@ -639,7 +639,7 @@ class _ConversationBodyState extends State<_ConversationBody> {
   }
 
   /// Asks the composer's question, [question], or again a failed [retry]
-  /// turn; [task] `propose_outline` drafts a review outline instead.
+  /// turn; [task] `propose_draft` requests a reviewable canvas draft.
   void _redraw(VoidCallback change) => setState(change);
 
   @override

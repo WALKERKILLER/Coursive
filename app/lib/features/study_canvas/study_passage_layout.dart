@@ -23,7 +23,7 @@ extension _PassageLayout on StudyCanvasState {
             }
             final anchor = _passageAnchor(c, _MarkdownPassage(
               selection.textInside(text), 'md-0-${selection.start}-${selection.end}',
-              outlineNoteHash(text), selection,
+              studyTextFingerprint(text), selection,
             ));
             unawaited(_selectionJob(() => _startAside(
               beside: c, passageAnchor: anchor, sourceQuery: _passageQuery(anchor),

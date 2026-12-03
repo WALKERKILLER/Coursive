@@ -356,8 +356,6 @@ class _ConversationViewState extends State<_ConversationView> {
                 ),
               ),
             )
-          else if (outlineProposal(raw) != null && raw['state'] == 'done')
-            _OutlineCard(owner: owner, turn: raw, thread: widget.thread)
           else if (answer.isNotEmpty)
             _Well(
               radius: _innerRadius,
@@ -489,8 +487,6 @@ class _ConversationViewState extends State<_ConversationView> {
                     TextButton(
                       onPressed: widget.busy
                           ? null
-                          : raw['task'] == 'propose_outline'
-                          ? widget.onOutline
                           : () => widget.onRetry?.call(raw),
                       style: TextButton.styleFrom(
                         foregroundColor: cs.onErrorContainer,

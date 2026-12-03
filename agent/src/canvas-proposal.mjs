@@ -21,7 +21,6 @@ export const PROPOSE_DRAFT={
 
 export function requestsCanvasDraft(request){
  if(request.task==='propose_draft')return true;
- if(request.task==='propose_outline')return false;
  return /^(?:请|帮我|请帮我|麻烦)?\s*(?:在(?:这张)?画布上)?\s*(?:铺(?:一份|一张)?讲义|整理(?:画布|知识)?结构|生成(?:一张|一组)?活卡片|在画布上生成|把.{1,80}(?:铺到画布|整理成(?:卡片|讲义)))|^(?:please\s+)?(?:lay out|draft|create)\s+(?:a |the |some )?(?:canvas cards?|handout|widget cards?)\b/i.test(request.question.trim());
 }
 

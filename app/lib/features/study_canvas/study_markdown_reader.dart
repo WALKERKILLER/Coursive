@@ -149,7 +149,7 @@ extension _StudyMarkdownEditing on StudyCanvasState {
             next.codeUnitAt(next.length - suffix - 1)) {
       suffix++;
     }
-    final oldHash = outlineNoteHash(old), nextHash = outlineNoteHash(next);
+    final oldHash = studyTextFingerprint(old), nextHash = studyTextFingerprint(next);
     for (final note in notes) {
       final a = note.sources.single;
       if (a.fingerprint != oldHash && a.fingerprint != 'source-$oldHash') {
@@ -462,7 +462,7 @@ class _SelectableMarkdownPassageState
   }
 
   TextRange? _renderedRange(StudyAnchor anchor, String rendered) {
-    final hash = _fingerprint ??= outlineNoteHash(widget.sectionOffset == null ? widget.body : widget.card.text);
+    final hash = _fingerprint ??= studyTextFingerprint(widget.sectionOffset == null ? widget.body : widget.card.text);
     if (widget.sectionOffset == null && anchor.fingerprint == hash) {
       final parts = anchor.id.split('-');
       final start = int.tryParse(parts.elementAtOrNull(2) ?? '');
@@ -560,8 +560,8 @@ class _SelectableMarkdownPassageState
       _quote,
       locator,
       widget.sectionOffset == null
-          ? _fingerprint ??= outlineNoteHash(body)
-          : 'source-${_fingerprint ??= outlineNoteHash(widget.card.text)}',
+          ? _fingerprint ??= studyTextFingerprint(body)
+          : 'source-${_fingerprint ??= studyTextFingerprint(widget.card.text)}',
       exact,
     );
   }
@@ -834,13 +834,12 @@ class _FocusedMarkdown extends StatefulWidget {
     required this.closeAside,
     this.aside,
     this.actions = const [],
-    this.footer,
   });
   final String title, body, lectureId, baseDir;
   final ValueChanged<CoursiveRef> onRef;
   final Widget Function(String, int, Widget) decorate;
   final VoidCallback close, closeAside;
-  final Widget? aside, footer;
+  final Widget? aside;
   final List<Widget> actions;
 
   @override
@@ -893,7 +892,6 @@ class _FocusedMarkdownState extends State<_FocusedMarkdown> {
           onPressed: () => setState(() => _searching = !_searching),
         ),
       ],
-      footer: widget.footer,
       body: Column(
         children: [
           if (_searching)

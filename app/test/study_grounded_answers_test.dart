@@ -197,7 +197,7 @@ void main() {
       'a [1](coursive-evidence:e2) b [2](coursive-evidence:e1)',
     );
     expect(
-      studyPlainAnswer('依据 [[e:e1]] 与 [[next:propose_outline]]'),
+      studyPlainAnswer('依据 [[e:e1]] 与 [[next:propose_draft]]'),
       '依据  与 ',
     );
     expect(studyPinGeneration('c', 't'), 'canvas-turn:c:t');

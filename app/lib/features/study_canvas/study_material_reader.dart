@@ -876,13 +876,12 @@ class _MaterialFocusScaffold extends StatelessWidget {
     required this.aside,
     required this.closeAside,
     this.actions = const [],
-    this.footer,
   });
 
   final String title;
   final VoidCallback close, closeAside;
   final Widget body;
-  final Widget? aside, footer;
+  final Widget? aside;
   final List<Widget> actions;
 
   @override
@@ -892,7 +891,6 @@ class _MaterialFocusScaffold extends StatelessWidget {
       title: Text(title),
       actions: actions,
     ),
-    bottomNavigationBar: footer,
     body: Column(
       children: [
         Expanded(child: SizedBox.expand(child: body)),

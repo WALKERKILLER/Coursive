@@ -74,8 +74,6 @@ export 'study_canvas_persistence.dart' show CanvasHostAdapter;
 import 'study_attachment.dart';
 import 'study_pdf_column.dart';
 import 'study_shape.dart';
-import 'outline_document.dart';
-import 'outline_pdf.dart';
 import 'reading_glow.dart';
 import 'study_trace_overlay.dart';
 import 'study_ghost_overlay.dart';
@@ -142,8 +140,6 @@ part 'study_selection_tools.dart';
 part 'study_card_actions.dart';
 part 'study_transforms.dart';
 part 'study_evidence.dart';
-part 'study_outline_archive.dart';
-part 'study_outline_export.dart';
 part 'study_plugin_ui.dart';
 
 class StudyCanvas extends StatefulWidget {

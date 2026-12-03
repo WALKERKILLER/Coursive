@@ -109,6 +109,9 @@ export const studyCanvasPath = (id) => `/api/lectures/${encodeURIComponent(id)}/
 export const readStudyCanvas = (lecture) => readCanvasDocument(`lec:${lecture}`);
 export const readStudyContext = (id, selection) => api('POST',`${studyCanvasPath(id)}/context`,selection);
 // Dedicated, selection-scoped canvas runs; these helpers do not extend general chat tools.
+export function isCanvasRunTask(task = "answer") {
+	return task === "answer" || task === "propose_draft";
+}
 export const canvasRunPath = (id = '') => `/agent/canvas/runs${id ? `/${encodeURIComponent(id)}` : ''}`;
 // Pass through version-4 objects[].quarter_turns, sources and page-bound ink;
 // the daemon validates transforms and format-8 position locks and rejects downgrades.
