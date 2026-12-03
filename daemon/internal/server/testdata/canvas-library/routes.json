@@ -79,6 +79,7 @@
     "readCanvasPDFPage": {"source":"lectures/A + B.pdf","page":"3"}
   },
   "bodies": {
+    "readCanvasContext": {"objects":["lesson","copy"],"object_video_ms":{"lesson":4500},"video_ranges":{"copy":[1000,3000]}},
     "createCanvasTab": {"title":"Midterm"},
     "createCanvasFolder": {"path":"notes"},
     "moveCanvasFile": {"path":"lectures/A + B.pdf","to":"notes/book.pdf"},

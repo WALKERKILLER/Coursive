@@ -229,7 +229,7 @@ void main() {
     final api = AnswerApi(StudyDocument().json());
     final sidecar = {
       'version': 2, 'revision': 5, 'id': 'sidebar-first', 'draft': 'first draft',
-      'query': {'objects': [], 'selection': {}, 'include_video': false},
+      'query': {'objects': [], 'selection': {}},
       'turns': [{
         'id': 'legacy', 'question': 'old question', 'answer': 'archived answer', 'state': 'pending',
         'result': {'operations': [{'op':'create', 'id':'forbidden'}], 'sources': []},
@@ -265,7 +265,7 @@ void main() {
     await t.tap(find.byTooltip('发送'));
     await t.pumpAndSettle();
     expect(find.textContaining('Model transport fixture answer', findRichText:true), findsOneWidget);
-    expect(api.request!['selection']['include_video'], false);
+    expect(api.request!['selection'].containsKey('include_video'), isFalse);
     expect(key.currentState!.document!.cards.single, same(aside));
     expect(api.conversations['sidebar-first']!['turns'], hasLength(2));
     final next = jsonDecode(original)['sidebar-next'];

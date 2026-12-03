@@ -60,7 +60,9 @@ func (s *Server) canvasRecoveryCopy(w http.ResponseWriter, r *http.Request) (any
 
 func (s *Server) studyCanvasContext(w http.ResponseWriter, r *http.Request) (any, error) {
 	var q library.StudyContextRequest
-	if e := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10)).Decode(&q); e != nil {
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10))
+	dec.DisallowUnknownFields()
+	if e := dec.Decode(&q); e != nil {
 		return nil, badRequest("画布上下文请求无效")
 	}
 	out, e := s.Lib.CanvasContext(r.Context(), r.PathValue("id"), q)
@@ -71,7 +73,9 @@ func (s *Server) studyConversation(w http.ResponseWriter, r *http.Request) (any,
 	var next *library.StudyConversation
 	if r.Method == "PUT" {
 		next = &library.StudyConversation{}
-		if e := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<20)).Decode(next); e != nil {
+		dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<20))
+		dec.DisallowUnknownFields()
+		if e := dec.Decode(next); e != nil {
 			return nil, badRequest("对话数据无效或过大")
 		}
 	}

@@ -7,8 +7,7 @@ const maxStudySources = 24;
 int studySourceCount(Map query) {
   final objects = query['objects'] as List? ?? const [];
   final ink = (query['selection']?['stroke_ids'] as List?)?.isNotEmpty == true;
-  return objects.length + (ink ? 1 : 0) +
-      (query['include_video'] == true && !objects.contains('lecture') ? 1 : 0);
+  return objects.length + (ink ? 1 : 0);
 }
 
 /// Drop stale live references without rewriting historical answers or citations.
@@ -21,24 +20,11 @@ Map<String, dynamic> reconcileStudyQuery(
       .where((l) => l.visible)
       .map((l) => l.id)
       .toSet();
-  final cards = document.cards
-      .where((c) => visible.contains(c.layer))
-      .map((c) => c.id)
-      .toSet();
+  final cards = {for (final card in document.cards) if (visible.contains(card.layer)) card.id: card};
   final chosen = ((out['objects'] as List?) ?? [])
-      .where(cards.contains)
+      .where(cards.containsKey)
       .toSet();
   if (out.containsKey('objects')) out['objects'] = chosen.toList();
-  // The daemon can append lecture subtitles independently of objects.
-  // Removing that binding must also revoke its context flag and time scope.
-  if (!chosen.contains('lecture')) {
-    if (out.containsKey('include_video')) out['include_video'] = false;
-    // The daemon restores zero defaults on read; they carry no video scope.
-    // Preserve them so reopening a PDF-only conversation is not a repair.
-    for (final field in ['video_ms', 'from_ms', 'to_ms']) {
-      if (out[field] != 0) out.remove(field);
-    }
-  }
   for (final key in [
     'selections',
     'object_pages',
@@ -46,7 +32,9 @@ Map<String, dynamic> reconcileStudyQuery(
     'video_ranges',
   ]) {
     final values = out[key] as Map?;
-    values?.removeWhere((id, _) => !chosen.contains(id));
+    values?.removeWhere((id, _) => !chosen.contains(id) ||
+        ((key == 'video_ranges' || key == 'object_video_ms') &&
+            cards[id]?.type != 'video'));
   }
   final selection = out['selection'] as Map?;
   if (selection != null) {
@@ -89,10 +77,7 @@ Map<String, dynamic> studyAsideQuery(List<StudyAnchor> anchors) {
     },
     'selections': selections,
     'object_pages': {for (final a in anchors) if (a.kind == 'pdf' && a.page > 0) a.objectId: a.page},
-    'include_video': objects.contains('lecture'),
-    for (final a in anchors)
-      if (a.objectId == 'lecture' && a.timeEndMs > a.timeStartMs) ...{'from_ms': a.timeStartMs, 'to_ms': a.timeEndMs},
-    'video_ranges': {for (final a in anchors) if (a.kind == 'video' && a.objectId != 'lecture' && a.timeEndMs > a.timeStartMs)
+    'video_ranges': {for (final a in anchors) if (a.kind == 'video' && a.objectId.isNotEmpty && a.timeEndMs > a.timeStartMs)
       a.objectId: [a.timeStartMs, a.timeEndMs]},
   };
 }

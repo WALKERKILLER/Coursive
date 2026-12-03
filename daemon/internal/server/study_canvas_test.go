@@ -47,6 +47,11 @@ func TestStudyCanvasAuthenticatedRoutes(t *testing.T) {
 	if w := call("GET", p+"/document", "", "wrong"); w.Code != 401 {
 		t.Fatal(w.Code)
 	}
+	for _, field := range []string{`"include_video":true`, `"video_ms":5000`, `"from_ms":1000`, `"to_ms":2000`} {
+		if w := call("POST", p+"/context", `{"objects":["lecture"],`+field+`}`, "fixture"); w.Code != 400 {
+			t.Fatalf("obsolete recording scope %s: %d", field, w.Code)
+		}
+	}
 	w := call("GET", p+"/document", "", "fixture")
 	if w.Code != 200 {
 		t.Fatal(w.Code, w.Body.String())

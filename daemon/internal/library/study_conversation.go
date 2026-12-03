@@ -7,6 +7,7 @@ import (
 	"os"
 	"path"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -118,9 +119,9 @@ type StudyConversation struct {
 	Turns            []StudyTurn         `json:"turns"`
 }
 
-func readStudyConversation(root *os.Root, name, id string) (StudyConversation, error) {
+func readStudyConversation(h CanvasHandle, name, id string) (StudyConversation, error) {
 	out := StudyConversation{Version: 1, ID: id, Turns: []StudyTurn{}}
-	b, e := root.ReadFile(name)
+	b, e := h.Root.ReadFile(name)
 	if os.IsNotExist(e) {
 		return out, nil
 	}
@@ -130,7 +131,58 @@ func readStudyConversation(root *os.Root, name, id string) (StudyConversation, e
 	if len(b) > 4<<20 {
 		return out, ErrStudyLimit
 	}
-	e = json.Unmarshal(b, &out)
+	// Previous conversation sidecars scoped the course recording separately.
+	// Translate only the live binding. Archived turns retain their original sources.
+	var saved struct {
+		*StudyConversation
+		Query struct {
+			StudyContextRequest
+			Enabled *bool `json:"include_video"`
+			At      int64 `json:"video_ms"`
+			From    int64 `json:"from_ms"`
+			To      int64 `json:"to_ms"`
+		} `json:"query"`
+	}
+	saved.StudyConversation = &out
+	if e = json.Unmarshal(b, &saved); e != nil {
+		return out, e
+	}
+	out.Query = saved.Query.StudyContextRequest
+	q := &out.Query
+	const primary = "lecture"
+	if saved.Query.Enabled != nil && slices.Contains(q.Objects, primary) {
+		doc, err := h.document()
+		i := slices.IndexFunc(doc.Objects, func(o StudyObject) bool { return o.ID == primary })
+		visible := err == nil && i >= 0 && slices.ContainsFunc(doc.Layers, func(layer StudyLayer) bool {
+			return layer.ID == doc.Objects[i].Layer && layer.Visible
+		})
+		courseRecording := visible && h.LectureID != "" && doc.Objects[i].courseStream() && doc.Objects[i].SourceLectureID == h.LectureID
+		switch {
+		case !visible || *saved.Query.Enabled != courseRecording:
+			q.Objects = slices.DeleteFunc(q.Objects, func(id string) bool { return id == primary })
+			delete(q.ObjectPages, primary)
+			delete(q.Selections, primary)
+			if q.Selection.ObjectID == primary {
+				q.Selection = StudySelection{}
+			}
+		case courseRecording:
+			if q.ObjectVideoMs == nil {
+				q.ObjectVideoMs = map[string]int64{}
+			}
+			q.ObjectVideoMs[primary] = saved.Query.At
+			delete(q.VideoRanges, primary)
+			if saved.Query.From != 0 || saved.Query.To != 0 {
+				if q.VideoRanges == nil {
+					q.VideoRanges = map[string][]int64{}
+				}
+				q.VideoRanges[primary] = []int64{saved.Query.From, saved.Query.To}
+			}
+		}
+	}
+	if saved.Query.Enabled != nil && !slices.Contains(q.Objects, primary) {
+		delete(q.ObjectVideoMs, primary)
+		delete(q.VideoRanges, primary)
+	}
 	if out.ContextScope == "" {
 		out.ContextScope = "selected"
 	}
@@ -142,16 +194,17 @@ func (l *Library) CanvasConversation(ctx context.Context, canvas, id string, nex
 	}
 	l.studyMu.Lock()
 	defer l.studyMu.Unlock()
-	root, dir, e := l.canvasRoot(ctx, canvas)
+	h, e := l.openCanvasLocked(ctx, canvas)
 	if e != nil {
 		return StudyConversation{}, e
 	}
+	root, dir := h.Root, h.Dir
 	defer root.Close()
 	if e = checkedStudyDir(root, dir+"/study-conversations", true); e != nil {
 		return StudyConversation{}, e
 	}
 	name := dir + "/study-conversations/" + id + ".json"
-	old, e := readStudyConversation(root, name, id)
+	old, e := readStudyConversation(h, name, id)
 	if e != nil || next == nil {
 		return old, e
 	}

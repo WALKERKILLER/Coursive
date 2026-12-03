@@ -58,7 +58,7 @@ test("each canvas adapter sends the registered method and encoded path", async (
 		listCanvasCommits: () => api.listCanvasCommits(id),
 		revertCanvasCommit: () => api.revertCanvasCommit(id, commit),
 		reportCanvasTrace: () => api.reportCanvasTrace(id, {}),
-		readCanvasContext: () => api.readCanvasContext(id, {}),
+		readCanvasContext: () => api.readCanvasContext(id, {objects:["lesson","copy"], object_video_ms:{lesson:4500}, video_ranges:{copy:[1000,3000]}}),
 		listCanvasSidebarThreads: () => api.listCanvasSidebarThreads(id),
 		canvasConversation: () => api.canvasConversation(id, conversation),
 		saveCanvasConversation: () => api.saveCanvasConversation(id, conversation, {}),

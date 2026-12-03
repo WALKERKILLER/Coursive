@@ -75,7 +75,6 @@ class RestoredApi extends fixture.FixtureApi {
           'object_id': 'page',
           'region': [0.5, 0.0, 0.5, 1.0],
         },
-        'include_video': false,
       },
     };
   }
@@ -136,9 +135,14 @@ void main() {
         'object_id': 'page',
         'region': [0, 0, 0.5, 1],
       },
-      'video_ms': 123,
+      'object_video_ms': {'other-recording': 123},
     };
-    final after = {...before}..remove('video_ms');
+    final after = {...before}..remove('object_video_ms');
+    expect(studyVisualBindingChanged('object-clip', {
+      'objects': ['clip'], 'object_video_ms': {'clip': 1000},
+    }, {
+      'objects': ['clip'], 'object_video_ms': {'clip': 2000},
+    }), isTrue);
     expect(studyVisualBindingChanged('object-page', before, after), false);
     expect(
       studyVisualBindingChanged('object-page', before, {

@@ -15,9 +15,7 @@ bool studyVisualBindingChanged(String id, Map before, Map after) {
   if (id == 'selected-ink') {
     return jsonEncode(before['selection']) != jsonEncode(after['selection']);
   }
-  final object = id == 'lecture-video'
-      ? 'lecture'
-      : id.replaceFirst(RegExp(r'^object-'), '');
+  final object = id.replaceFirst(RegExp(r'^object-'), '');
   if (!(after['objects'] as List? ?? []).contains(object)) return true;
   Object? scope(Map q) {
     final selection = (q['selections'] as Map?)?[object] ?? q['selection'];
@@ -25,6 +23,7 @@ bool studyVisualBindingChanged(String id, Map before, Map after) {
       selection is Map && selection['object_id'] == object ? selection : null,
       (q['object_pages'] as Map?)?[object],
       (q['video_ranges'] as Map?)?[object],
+      (q['object_video_ms'] as Map?)?[object],
     ];
   }
 

@@ -14,7 +14,9 @@ A recording uses the same controls on its poster and during playback. Course sub
 
 The stored document, HTTP document and offline bundle document all use integer format version 10. Opening or saving requires that version. An unsupported bundle leaves the destination library intact. A document GET for an unsupported stored version returns HTTP 422. Opening a lecture recording or timestamp can still show the original recording at the requested position and retry the canvas read. Ordinary canvas opens report the document error.
 
-Attaching a lecture with recorded playback or an indexed video asset creates a video card. A lecture without either remains a Markdown reference. A reviewed video window can use the mounted lecture transcript when its card represents the course stream or plays the exact indexed original. A canvas-local file uses its own clip transcript.
+Attaching a lecture with recorded playback or an indexed video asset creates a video card. A lecture without either remains a Markdown reference. A reviewed video window can use the mounted lecture transcript when its card represents the course stream or plays the exact indexed original. A canvas-local file uses its own clip transcript. Context reads a recording only when its visible card is in `objects`. Playback positions (`object_video_ms`) and clip windows (`video_ranges`) use that card’s ID, including for the default lecture recording. Each copy has its own window and counts once toward the 24-source budget. Context requests with retired global recording fields or timing keys for unselected or non-video cards return HTTP 400.
+
+When reading a previously saved conversation, a global recording window can carry over only when the live binding explicitly selected the visible primary card for that lecture. An ambiguous course recording binding is omitted. Archived answers and their issued source IDs retain their original meaning.
 
 The material picker reads `GET /api/canvases/{id}/material` for the active page. The returned originals and `POST` placement use the same mounted courses. An unbound canvas has an empty material list.
 

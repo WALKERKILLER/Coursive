@@ -2,7 +2,7 @@ import { identityPrompt } from "./assistant-scope.mjs";
 // Explicitly scoped read tools; all generated content stays in the conversation.
 import { randomUUID, createHash } from "node:crypto";
 import { Type } from "typebox";
-import { api, canvasPath, fetchBytes, isCanvasId, isCanvasRunTask } from "./daemon.mjs";
+import { api, canvasPath, fetchBytes, isCanvasId, isCanvasRunTask, validateCanvasSelection } from "./daemon.mjs";
 import { seeCanvasImages } from "./vision.mjs";
 import { documentPassages, neutralize } from "./canvas-source-text.mjs";
 import { CanvasCourseSources, COURSE_TOOLS } from "./canvas-course-sources.mjs";
@@ -205,13 +205,7 @@ export class CanvasRunner {
   requireText(request.question,4000);
   if(!isCanvasRunTask(request.task))throw new Error("未知的画布任务");
   if(request.turn_id!==undefined)requireText(request.turn_id,100);
-  if(!request.selection||typeof request.selection!=="object")throw new Error("缺少已审阅的画布选择");
-  const selected = request.selection.objects ?? [];
-  if (!Array.isArray(selected) || selected.length +
-      (request.selection.selection?.stroke_ids?.length ? 1 : 0) +
-      (request.selection.include_video && !selected.includes('lecture') ? 1 : 0) > 24) {
-    throw new Error("一次最多引用 24 个画布来源，请缩小选区");
-  }
+  validateCanvasSelection(request.selection);
   if([...this.jobs.values()].filter(j=>["preparing","running"].includes(j.view.state)).length>=2)throw new Error("已有两个画布任务，请稍后");
   if((request.visuals?.length??0)>2)throw new Error("每次最多两张选区图像");
   for(const image of request.visuals??[]){

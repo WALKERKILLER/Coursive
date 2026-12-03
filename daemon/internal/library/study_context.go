@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"math"
 	"path"
-	"slices"
 	"strings"
 	"unicode/utf16"
 
@@ -66,10 +65,6 @@ type StudyContextRequest struct {
 	Revision      int64                     `json:"revision"`
 	Objects       []string                  `json:"objects"`
 	Selection     StudySelection            `json:"selection"`
-	IncludeVideo  bool                      `json:"include_video"`
-	VideoMs       int64                     `json:"video_ms"`
-	FromMs        int64                     `json:"from_ms"`
-	ToMs          int64                     `json:"to_ms"`
 	ObjectVideoMs map[string]int64          `json:"object_video_ms"`
 }
 
@@ -80,9 +75,6 @@ func (q StudyContextRequest) sourceCount() int {
 	count := len(q.Objects)
 	if len(q.Selection.StrokeIDs) > 0 {
 		count++ // All selected strokes form one anchored source.
-	}
-	if q.IncludeVideo && !slices.Contains(q.Objects, "lecture") {
-		count++
 	}
 	return count
 }
@@ -184,9 +176,8 @@ func studySlice(text string, start, end int) (string, error) {
 
 // StudyContext resolves only explicitly reviewed, visible identifiers against one saved revision.
 func (l *Library) CanvasContext(ctx context.Context, canvas string, q StudyContextRequest) (StudyContext, error) {
-	lecture, hasLecture := strings.CutPrefix(canvas, "lec:")
 	out := StudyContext{WorkspaceID: canvas, Sources: []StudyContextSource{}, ObjectIDs: []string{}}
-	if len(q.Selections) > maxStudySources || len(q.ObjectPages) > maxStudySources || len(q.VideoRanges) > maxStudySources || q.sourceCount() > maxStudySources || len(q.Selection.StrokeIDs) > 500 || q.VideoMs < 0 || q.VideoMs > 7*24*3600*1000 {
+	if len(q.Selections) > maxStudySources || len(q.ObjectPages) > maxStudySources || len(q.VideoRanges) > maxStudySources || q.sourceCount() > maxStudySources || len(q.Selection.StrokeIDs) > 500 {
 		return out, ErrStudyLimit
 	}
 	if len(q.ObjectVideoMs) > maxStudySources {
@@ -220,9 +211,15 @@ func (l *Library) CanvasContext(ctx context.Context, canvas string, q StudyConte
 	for _, o := range d.Objects {
 		objects[o.ID] = o
 	}
-	primary := objects["lecture"]
-	if q.IncludeVideo && (!hasLecture || !primary.courseStream() || primary.SourceLectureID != lecture || !visible[primary.Layer]) {
-		return out, ErrStudyInvalid
+	for id := range q.ObjectVideoMs {
+		if !chosen[id] || objects[id].Type != "video" {
+			return out, ErrStudyInvalid
+		}
+	}
+	for id, span := range q.VideoRanges {
+		if !chosen[id] || objects[id].Type != "video" || len(span) != 2 {
+			return out, ErrStudyInvalid
+		}
 	}
 	if q.Selection.ObjectID != "" && !chosen[q.Selection.ObjectID] {
 		return out, ErrStudyInvalid
@@ -240,9 +237,6 @@ func (l *Library) CanvasContext(ctx context.Context, canvas string, q StudyConte
 			return out, ErrStudyInvalid
 		}
 		out.ObjectIDs = append(out.ObjectIDs, oid)
-		if o.courseStream() && o.SourceLectureID == lecture && o.ID == "lecture" {
-			continue
-		}
 		if page := q.ObjectPages[o.ID]; page > 0 {
 			if o.PageOnly && page != o.Page {
 				return out, ErrStudyInvalid
@@ -358,11 +352,7 @@ func (l *Library) CanvasContext(ctx context.Context, canvas string, q StudyConte
 			text, image, availability = clip.Text, clip.ImagePath, clip.Availability
 		}
 		// Share the bounded excerpt among the remaining selected objects.
-		remaining := len(q.Objects) - i
-		if q.IncludeVideo && !slices.Contains(q.Objects[i:], "lecture") {
-			remaining++
-		}
-		text, used := studyTextPrefix(text, budget/remaining)
+		text, used := studyTextPrefix(text, budget/(len(q.Objects)-i))
 		budget -= used
 		if anchor.End == 0 && o.Type != "video" {
 			anchor.End = used
@@ -394,22 +384,6 @@ func (l *Library) CanvasContext(ctx context.Context, canvas string, q StudyConte
 			a.Page = selected[0].Page
 		}
 		out.Sources = append(out.Sources, StudyContextSource{ID: a.ID, Label: "选中的手写与圈画", Kind: "ink", Availability: "vision_required", Anchor: a})
-	}
-	if q.IncludeVideo {
-		if len(out.Sources) >= maxStudySources {
-			return out, ErrStudyLimit
-		}
-		var span []int64
-		if q.FromMs != 0 || q.ToMs != 0 {
-			span = []int64{q.FromMs, q.ToMs}
-		}
-		a := StudyAnchor{ID: "lecture-video", WorkspaceID: canvas, ObjectID: primary.ID, Kind: "video"}
-		clip, err := l.recordingContext(ctx, canvas, primary, q.VideoMs, span, &a)
-		if err != nil {
-			return out, err
-		}
-		text, _ := studyTextPrefix(clip.Text, budget)
-		out.Sources = append(out.Sources, StudyContextSource{ID: a.ID, Label: "当前课程视频的邻近讲解", Kind: "video", Availability: clip.Availability, Text: text, ImagePath: clip.ImagePath, Anchor: a})
 	}
 	return out, nil
 }

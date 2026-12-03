@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"unicode/utf16"
@@ -39,7 +40,7 @@ func TestStudyContextSelectionTimesAndVisibility(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	q := StudyContextRequest{Revision: d.Revision, Objects: []string{"selection"}, Selection: StudySelection{ObjectID: "selection", Start: 3, End: 6}, IncludeVideo: true, VideoMs: 530000}
+	q := StudyContextRequest{Revision: d.Revision, Objects: []string{"selection", "lecture"}, Selection: StudySelection{ObjectID: "selection", Start: 3, End: 6}, ObjectVideoMs: map[string]int64{"lecture": 530000}}
 	c, e := l.CanvasContext(ctx, "lec:one", q)
 	if e != nil {
 		t.Fatal(e)
@@ -62,6 +63,7 @@ func TestStudyContextSelectionTimesAndVisibility(t *testing.T) {
 	if e != nil || c2.Sources[0].Anchor.Fingerprint != a.Fingerprint {
 		t.Fatal(e, c2)
 	}
+	q.ObjectVideoMs = nil
 	q.Objects = []string{"hidden"}
 	q.Selection = StudySelection{}
 	if _, e = l.CanvasContext(ctx, "lec:one", q); !errors.Is(e, ErrStudyInvalid) {
@@ -225,7 +227,39 @@ func TestAttachLectureWithoutLocalFilesPreservesPlaybackOrReference(t *testing.T
 	}
 }
 
-func TestHiddenPrimaryRecordingCannotSupplyImplicitTranscript(t *testing.T) {
+func TestCopiedRecordingWindowsUseOnlyTheReviewedCardIDs(t *testing.T) {
+	l, _ := reviewFixture(t)
+	ctx := t.Context()
+	doc, err := l.CanvasDocument(ctx, "lec:one", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	copy := doc.Objects[0]
+	copy.ID, copy.Title = "copied", "renamed"
+	doc.Objects = append(doc.Objects, copy)
+	doc, err = l.CanvasDocument(ctx, "lec:one", &doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	q := StudyContextRequest{Revision: doc.Revision, Objects: []string{"copied", "lecture"},
+		VideoRanges: map[string][]int64{"copied": {22000, 23000}, "lecture": {12000, 13000}}}
+	view, err := l.CanvasContext(ctx, "lec:one", q)
+	if err != nil || len(view.Sources) != 2 {
+		t.Fatalf("sources: %+v, %v", view, err)
+	}
+	for i, id := range q.Objects {
+		src := view.Sources[i]
+		if src.ID != "object-"+id || src.Anchor.ObjectID != id || src.Anchor.TimeStartMs != q.VideoRanges[id][0] || src.Anchor.TimeEndMs != q.VideoRanges[id][1] {
+			t.Fatalf("wrong window for %s: %+v", id, src)
+		}
+	}
+	q.Objects = []string{"copied"}
+	if _, err := l.CanvasContext(ctx, "lec:one", q); !errors.Is(err, ErrStudyInvalid) {
+		t.Fatalf("accepted timing for unselected recording: %v", err)
+	}
+}
+
+func TestHiddenRecordingCannotSupplyTranscript(t *testing.T) {
 	l, _ := reviewFixture(t)
 	ctx := t.Context()
 	doc, err := l.CanvasDocument(ctx, "lec:one", nil)
@@ -238,7 +272,7 @@ func TestHiddenPrimaryRecordingCannotSupplyImplicitTranscript(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	result, err := l.CanvasContext(ctx, "lec:one", StudyContextRequest{Revision: doc.Revision, IncludeVideo: true})
+	result, err := l.CanvasContext(ctx, "lec:one", StudyContextRequest{Revision: doc.Revision, Objects: []string{"lecture"}})
 	if !errors.Is(err, ErrStudyInvalid) || len(result.Sources) != 0 {
 		t.Fatalf("hidden recording produced context: %+v, %v", result, err)
 	}
@@ -359,7 +393,7 @@ func TestLargeLassoSharesExcerptBudgetAndEnforcesSourceEnvelope(t *testing.T) {
 		t.Fatalf("25th (ink) source: %v", err)
 	}
 	query.Selection.StrokeIDs = nil
-	query.IncludeVideo = true
+	query.Objects = append(slices.Clone(query.Objects), "lecture")
 	if _, err := l.CanvasContext(ctx, "lec:one", query); !errors.Is(err, ErrStudyLimit) {
 		t.Fatalf("25th (recording) source: %v", err)
 	}

@@ -3,7 +3,7 @@ part of 'study_canvas.dart';
 extension _StudyClipTranscription on StudyCanvasState {
   Future<void> _transcribeClip(StudyDocument doc, StudyCard card) async {
     final player = _recordingPlayer(card);
-    final from = player?.position.value.inMilliseconds ?? _reader.localVideoTimes[card.id] ?? 0;
+    final from = _recordingPosition(card);
     final duration = player?.duration.inMilliseconds ?? 0;
     final to = duration > 0 ? math.min(duration, from + 30000) : from + 30000;
     if (from >= to) {

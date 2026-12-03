@@ -189,7 +189,6 @@ extension _StudyMarkdownEditing on StudyCanvasState {
 
   Map<String, dynamic> _passageQuery(StudyAnchor a) => {
     'objects': [a.objectId],
-    'include_video': false,
     'selection': {
       if (a.end > a.start) ...{
         'object_id': a.objectId,

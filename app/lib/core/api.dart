@@ -248,6 +248,7 @@ class Api {
 
   /// The selection may bind up to 24 sources, including grouped ink.
   /// The response identifies selected objects and their read-only sources on this canvas.
+  /// Recording positions and ranges are keyed by the selected video card IDs.
   Future<dynamic> canvasContext(String id, Map selection) => post('${canvasPath(id)}/context', selection);
   /// The daemon returns a Markdown card for imported text and Office documents.
   /// A PDF import returns one pdf card. Extracted pages retain the source and page_only.

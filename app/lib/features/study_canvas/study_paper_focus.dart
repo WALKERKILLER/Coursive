@@ -79,7 +79,6 @@ extension _StudyPaperFocus on StudyCanvasState {
         final query = <String, dynamic>{
           'objects': [card.id],
           'object_pages': {card.id: actualPage},
-          'include_video': false,
           'selection': {
             'object_id': card.id,
             'start': range.start,

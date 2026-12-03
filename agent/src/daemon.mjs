@@ -192,7 +192,22 @@ export const importCanvasMaterial = (id,path) => api('POST',`${canvasPath(id)}/m
 export const readCanvasPDFPage = (id,source,page) => get(`${canvasPath(id)}/pdf-page?${new URLSearchParams({source,page})}`);
 // The daemon validates the full selection (24 sources including grouped ink).
 // The result scopes source reads and selected object IDs to their owning canvas.
-export const readCanvasContext = (id,selection) => api('POST',`${canvasPath(id)}/context`,selection);
+// Selection scope is explicit. A position or range describes one selected video card.
+export function validateCanvasSelection(selection) {
+	if (!selection || typeof selection !== 'object' || Array.isArray(selection)) throw new Error("缺少已审阅的画布选择");
+	if (['include_video', 'video_ms', 'from_ms', 'to_ms'].some(key => Object.hasOwn(selection, key))) {
+		throw new Error("请重新选择录像卡和时间范围");
+	}
+	const objects = selection.objects ?? [];
+	if (!Array.isArray(objects) || objects.length + (selection.selection?.stroke_ids?.length ? 1 : 0) > 24) {
+		throw new Error("一次最多引用 24 个画布来源，请缩小选区");
+	}
+}
+
+export function readCanvasContext(id, selection) {
+	validateCanvasSelection(selection);
+	return api('POST', `${canvasPath(id)}/context`, selection);
+}
 export const canvasConversation = (id,conversation) => get(`${canvasPath(id)}/conversations/${encodeURIComponent(conversation)}`);
 export const saveCanvasConversation = (id,conversation,data) => api('PUT',`${canvasPath(id)}/conversations/${encodeURIComponent(conversation)}`,data);
 export const uploadCanvasAttachment = (id,bytes,selection) => uploadAttachmentAt(canvasPath(id),bytes,selection);

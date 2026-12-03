@@ -77,7 +77,7 @@ void main() {
         'draft': 'this screenshot',
         'context_scope': 'course',
         'draft_attachments': [snapshot],
-        'query': {'objects': [], 'selection': {}, 'include_video': false},
+        'query': {'objects': [], 'selection': {}},
         'turns': [],
       };
       await fixture.open(t, api);

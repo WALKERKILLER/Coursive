@@ -77,9 +77,7 @@ extension _StudySnapshotCapture on StudyCanvasState {
       for (final c in cards.where(
         (c) => !c.collapsed && c.type == 'video',
       )) {
-        final ms = _usesHostRecording(c)
-            ? query['video_ms'] as int
-            : (query['object_video_ms'] as Map)[c.id] as int;
+        final ms = (query['object_video_ms'] as Map<String, int>)[c.id]!;
         final bytes = await _recordingFrame(c, ms, check);
         check();
         if (!mounted) throw FormatException(l10n.studySelectionChanged);

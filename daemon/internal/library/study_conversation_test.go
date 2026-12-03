@@ -1,15 +1,85 @@
 package library
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
+
+func TestStoredConversationReadsOnlyTheExplicitRecordingWindow(t *testing.T) {
+	for _, name := range []string{"selected", "implicit", "disabled", "hidden", "replaced"} {
+		t.Run(name, func(t *testing.T) {
+			l, _ := reviewFixture(t)
+			ctx := t.Context()
+			doc, err := l.CanvasDocument(ctx, "lec:one", nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			switch name {
+			case "hidden":
+				doc.Layers = append(doc.Layers, StudyLayer{ID: "hidden", Name: "Hidden"})
+				doc.Objects[0].Layer = "hidden"
+			case "replaced":
+				doc.Objects[0].Type = "markdown"
+				doc.Objects[0].SourceLectureID = ""
+			}
+			if _, err = l.CanvasDocument(ctx, "lec:one", &doc); err != nil {
+				t.Fatal(err)
+			}
+			lec, err := l.Store.Lecture(ctx, "one")
+			if err != nil {
+				t.Fatal(err)
+			}
+			objects := `["lecture"]`
+			if name == "implicit" {
+				objects = "[]"
+			}
+			raw := fmt.Sprintf(`{"version":2,"revision":1,"id":"thread","draft":"keep","turns":[{"id":"old","question":"Q","answer":"[[e:1]]","state":"done","result":{"sources":[{"id":"lecture-video"}]}}],"query":{"objects":%s,"include_video":%t,"video_ms":530000,"from_ms":520000,"to_ms":540000,"video_ranges":{"lecture":[1000,2000]}}}`, objects, name != "disabled")
+			dir := filepath.Join(l.Root, lec.Dir, "study-conversations")
+			if err := os.MkdirAll(dir, 0700); err != nil {
+				t.Fatal(err)
+			}
+			file := filepath.Join(dir, "thread.json")
+			if err := os.WriteFile(file, []byte(raw), 0600); err != nil {
+				t.Fatal(err)
+			}
+			c, err := l.CanvasConversation(ctx, "lec:one", "thread", nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			kept := name == "selected"
+			if slices.Contains(c.Query.Objects, "lecture") != kept || (len(c.Query.VideoRanges) != 0) != kept || (len(c.Query.ObjectVideoMs) != 0) != kept {
+				t.Fatalf("wrong binding: %+v", c.Query)
+			}
+			if kept && (c.Query.ObjectVideoMs["lecture"] != 530000 || !slices.Equal(c.Query.VideoRanges["lecture"], []int64{520000, 540000})) {
+				t.Fatalf("lost reviewed times: %+v", c.Query)
+			}
+			if c.Draft != "keep" || len(c.Turns) != 1 || c.Turns[0].Answer != "[[e:1]]" || string(c.Turns[0].Result) != `{"sources":[{"id":"lecture-video"}]}` {
+				t.Fatalf("lost history: %+v", c)
+			}
+			b, err := os.ReadFile(file)
+			if err != nil || !bytes.Equal(b, []byte(raw)) {
+				t.Fatalf("read changed sidecar: %v", err)
+			}
+			c.Draft = "new draft"
+			if _, err := l.CanvasConversation(ctx, "lec:one", "thread", &c); err != nil {
+				t.Fatal(err)
+			}
+			resumed, err := l.CanvasConversation(ctx, "lec:one", "thread", nil)
+			if err != nil || resumed.Draft != "new draft" || len(resumed.Turns) != 1 || resumed.Turns[0].Answer != c.Turns[0].Answer || !bytes.Equal(resumed.Turns[0].Result, c.Turns[0].Result) {
+				t.Fatalf("saving a new draft changed the historical answer or references: %+v, %v", resumed, err)
+			}
+
+		})
+	}
+}
 
 func TestStudyConversationIsolationCASAndDocumentLink(t *testing.T) {
 	l, _ := reviewFixture(t)

@@ -20,7 +20,6 @@ class StaleConversationApi extends fixture.FixtureApi {
     'query': {
       'objects': ['deleted-card', 'text'],
       'selection': {},
-      'include_video': false,
     },
     'turns': [],
   };
@@ -35,10 +34,6 @@ class StaleConversationApi extends fixture.FixtureApi {
 
 Map<String, dynamic> lectureQuery() => {
   'objects': ['lecture', 'text'],
-  'include_video': true,
-  'video_ms': 5000,
-  'from_ms': 1000,
-  'to_ms': 10000,
   'object_video_ms': {'lecture': 5000, 'text': 2000},
   'video_ranges': {
     'lecture': [1000, 10000],
@@ -56,7 +51,7 @@ class StaleLectureApi extends StaleConversationApi {
 }
 
 void main() {
-  test('daemon zero-valued video defaults do not invalidate a PDF binding', () {
+  test('an unchanged PDF binding needs no repair on reopen', () {
     final d = StudyDocument()
       ..cards.add(
         StudyCard(
@@ -69,16 +64,12 @@ void main() {
     final q = <String, dynamic>{
       'objects': ['page'],
       'selection': {},
-      'include_video': false,
-      'video_ms': 0,
-      'from_ms': 0,
-      'to_ms': 0,
     };
     expect(
       reconcileStudyQuery(q, d),
       q,
       reason:
-          'the daemon serializes these defaults when reopening a conversation',
+          'an untouched conversation keeps its exact PDF binding',
     );
   });
 
@@ -87,7 +78,7 @@ void main() {
     'hidden',
     'unselected',
     'selected',
-    'disabled',
+    'replaced',
   ]) {
     test('lecture context follows the $state lecture binding', () {
       final d = StudyDocument()
@@ -97,7 +88,7 @@ void main() {
         d.cards.add(
           StudyCard(
             id: id,
-            type: id == 'lecture' ? 'video' : 'markdown',
+            type: id == 'lecture' && state == 'replaced' ? 'markdown' : 'video',
             sourceLectureId: id == 'lecture' ? 'fixture' : '',
             layer: id == 'lecture' && state == 'hidden' ? 'hidden' : 'main',
             rect: const Rect.fromLTWH(0, 0, 200, 100),
@@ -106,15 +97,9 @@ void main() {
       }
       final q = lectureQuery();
       if (state == 'unselected') q['objects'] = ['text'];
-      if (state == 'disabled') q['include_video'] = false;
       final before = jsonEncode(q);
       final fixed = reconcileStudyQuery(q, d);
-      final retained = state == 'selected' || state == 'disabled';
-      expect(fixed['include_video'], state == 'selected');
-      for (final field in ['video_ms', 'from_ms', 'to_ms']) {
-        expect(fixed.containsKey(field), retained);
-        if (retained) expect(fixed[field], q[field]);
-      }
+      final retained = state == 'selected';
       expect((fixed['video_ranges'] as Map).containsKey('lecture'), retained);
       expect(
         (fixed['object_video_ms'] as Map).containsKey('lecture'),
@@ -166,7 +151,7 @@ void main() {
           api.request!['selection'],
         ]) {
           expect(q['objects'], ['text']);
-          expect(q['include_video'], false);
+          expect(q.containsKey('include_video'), isFalse);
           for (final field in ['video_ms', 'from_ms', 'to_ms']) {
             expect(q.containsKey(field), false);
           }
@@ -205,7 +190,6 @@ void main() {
         'video_ranges': {
           'gone': [0, 100],
         },
-        'include_video': false,
       };
       final before = jsonEncode(q);
       final fixed = reconcileStudyQuery(q, d);
@@ -215,7 +199,6 @@ void main() {
       expect(fixed['object_pages'], {'keep': 2});
       expect(fixed['object_video_ms'], isEmpty);
       expect(fixed['video_ranges'], isEmpty);
-      expect(fixed['include_video'], false);
       expect(jsonEncode(q), before);
       expect(reconcileStudyQuery(fixed, d), fixed);
       expect(

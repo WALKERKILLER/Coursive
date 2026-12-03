@@ -20,6 +20,31 @@ class _VideoApi extends fixture.FixtureApi {
 }
 
 void main() {
+  for (final mode in ['host', 'linked', 'local']) {
+    testWidgets('asking about an idle $mode recording uses its own displayed position', (t) async {
+      final card = StudyCard(
+        id: 'renamed', type: 'video', title: 'Recording', layer: 'main',
+        rect: const Rect.fromLTWH(200, 200, 520, 320),
+        sourceLectureId: mode == 'host' ? 'fixture' : mode == 'linked' ? 'other' : '',
+        path: mode == 'local' ? 'study-assets/clip.mp4' : '',
+      );
+      final api = _VideoApi((sheet()..cards.add(card)).json());
+      api.responses['/api/lectures/other'] = {
+        'lecture': {'duration_s': 120}, 'assets': [], 'playback': {'position_ms': 9000},
+      };
+      await fixture.open(t, api);
+      await t.tap(find.byTooltip('就这张卡提问'));
+      await t.pumpAndSettle();
+      expect(api.selection?['objects'], ['renamed']);
+      expect(api.selection?['object_video_ms'], {'renamed': switch (mode) {
+        'host' => 530000, 'linked' => 9000, _ => 0,
+      }});
+      expect(api.selection!.containsKey('include_video'), isFalse);
+      expect(api.playback, isEmpty);
+      await close(t);
+    });
+  }
+
   for (final imported in [false, true]) {
     testWidgets(
       'a visible video keeps its poster until scoped playback (imported=$imported)',

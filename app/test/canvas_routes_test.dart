@@ -99,7 +99,11 @@ void main() {
         'revertCanvasCommit': () =>
             api.revertCanvasCommit(id, parameters['commit']!),
         'reportCanvasTrace': () => api.reportCanvasTrace(id, {}),
-        'readCanvasContext': () => api.canvasContext(id, {}),
+        'readCanvasContext': () => api.canvasContext(id, {
+          'objects': ['lesson', 'copy'],
+          'object_video_ms': {'lesson': 4500},
+          'video_ranges': {'copy': [1000, 3000]},
+        }),
         'listCanvasSidebarThreads': () => api.canvasSidebarThreads(id),
         'canvasConversation': () => api.canvasConversation(id, conversation),
         'saveCanvasConversation': () =>

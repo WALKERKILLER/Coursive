@@ -80,7 +80,6 @@ Future<TrayApi> openWith(WidgetTester t, int n, {bool ranged = false}) async {
     'query': {
       'objects': [for (var i = 1; i <= n; i++) 'm$i'],
       'selection': {},
-      'include_video': false,
     },
     'turns': [],
   };

@@ -102,7 +102,7 @@ class FixtureApi extends Api {
         'revision': 0,
         'id': id,
         'draft': '',
-        'query': {'objects': [], 'selection': {}, 'include_video': false},
+        'query': {'objects': [], 'selection': {}},
         'turns': [],
       };
   @override
@@ -1779,7 +1779,7 @@ void main() {
       expect(api.selection?['objects'], ['text']);
       expect(api.selection?['selection']['start'], 3);
       expect(api.selection?['selection']['end'], 6);
-      expect(api.selection?['include_video'], false);
+      expect(api.selection!.containsKey('include_video'), isFalse);
       expect(key.currentState!.document!.cards.last.sources.single.quote, '后选中');
       await t.enterText(find.byType(TextField).last, '解释选区');
       await t.tap(find.byTooltip('发送'));

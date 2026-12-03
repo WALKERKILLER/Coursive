@@ -482,7 +482,6 @@ extension _StudySelectionTools on StudyCanvasState {
     if (ink.isEmpty) throw FormatException(l10n.studySelectionEmpty);
     final query = <String, dynamic>{
       'objects': <String>[],
-      'include_video': false,
       'selection': {'stroke_ids': ink.map((s) => s.id).toList()},
     };
     final consent = await showDialog<bool>(

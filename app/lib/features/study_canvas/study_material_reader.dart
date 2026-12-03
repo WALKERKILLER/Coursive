@@ -107,6 +107,14 @@ extension _StudyMaterialReader on StudyCanvasState {
   LecturePlayer? _recordingPlayer(StudyCard c) => _usesHostRecording(c)
       ? widget.host.player : _reader.localVideoKeys[c.id]?.currentState?.controller;
 
+  int _recordingPosition(StudyCard card) =>
+      _recordingPlayer(card)?.position.value.inMilliseconds ?? _reader.localVideoTimes[card.id] ?? 0;
+
+  Map<String, int> _selectedVideoTimes(Iterable<String> ids) => {
+    for (final card in document!.cards)
+      if (card.type == 'video' && ids.contains(card.id)) card.id: _recordingPosition(card),
+  };
+
   StudyCard? _primaryRecording(StudyDocument d, String lecture) => d.cards
       .where((c) => c.courseStream && c.sourceLectureId == lecture && d.visible(c.layer))
       .firstOrNull;
@@ -136,8 +144,13 @@ extension _StudyMaterialReader on StudyCanvasState {
     if (_usesHostRecording(c)) return _snapshotVideo(c, _videoInput(widget.video));
     final linked = c.sourceLectureId.isEmpty || c.path.isNotEmpty
         ? null
-        : _recordingInfo(c.sourceLectureId).then((info) =>
-            c.courseStream || info?.paths.contains(c.originalPath) == true ? info : null);
+        : _recordingInfo(c.sourceLectureId).then((info) {
+            if (info == null || !(c.courseStream || info.paths.contains(c.originalPath))) return null;
+            if (mounted && document == d && d.cards.contains(c)) {
+              _reader.localVideoTimes.putIfAbsent(c.id, () => info.position);
+            }
+            return info;
+          });
     if (_reader.localVideo != c.id) {
       return _snapshotVideo(
         c,
@@ -545,7 +558,7 @@ extension _StudyMaterialReader on StudyCanvasState {
 
   Future<void> _extractRecordingFrame(StudyDocument d, StudyCard source) async {
     final request = Object();
-    final ms = _recordingPlayer(source)?.position.value.inMilliseconds ?? _reader.localVideoTimes[source.id] ?? 0;
+    final ms = _recordingPosition(source);
     final stamp = (source.path, source.originalPath, source.sourceLectureId);
     _update(() => _reader.frameRequest = request);
     void check() {

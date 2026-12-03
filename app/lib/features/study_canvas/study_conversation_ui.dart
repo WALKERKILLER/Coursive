@@ -26,12 +26,7 @@ extension _StudyModules on StudyCanvasState {
           if (ids.contains(card.id) && card.type == 'pdf')
             card.id: card.page,
       },
-      'include_video': ids.contains('lecture'),
-      'video_ms': widget.host.player?.position.value.inMilliseconds ?? 0,
-      'object_video_ms': {
-        for (final id in ids)
-          if (_reader.localVideoTimes.containsKey(id)) id: _reader.localVideoTimes[id],
-      },
+      'object_video_ms': _selectedVideoTimes(ids),
     };
   }
 
@@ -286,35 +281,15 @@ class _ConversationBodyState extends State<_ConversationBody> {
     if (replaced.contains((q['selection'] as Map?)?['object_id'])) {
       q['selection'] = {};
     }
-    for (final key in [
-      'selections',
-      'object_pages',
-      'object_video_ms',
-      'video_ranges',
-    ]) {
-      (q[key] as Map?)?.removeWhere((id, _) => replaced.contains(id));
-    }
     if ((added['selection'] as Map?)?.isNotEmpty == true) {
       q['selection'] = added['selection'];
     }
-    if (added['include_video'] == true) {
-      q['include_video'] = true;
-      q['video_ms'] = added['video_ms'];
-      q.remove('from_ms');
-      q.remove('to_ms');
+    for (final key in ['selections', 'object_pages', 'object_video_ms', 'video_ranges']) {
+      final scope = Map.of(q[key] as Map? ?? {});
+      scope.removeWhere((id, _) => replaced.contains(id));
+      scope.addAll(added[key] as Map? ?? {});
+      if (added.containsKey(key) || q.containsKey(key)) q[key] = scope;
     }
-    q['selections'] = {
-      ...?q['selections'] as Map?,
-      ...?added['selections'] as Map?,
-    };
-    q['object_pages'] = {
-      ...?q['object_pages'] as Map?,
-      ...?added['object_pages'] as Map?,
-    };
-    q['object_video_ms'] = {
-      ...?q['object_video_ms'] as Map?,
-      ...?added['object_video_ms'] as Map?,
-    };
     if (studySourceCount(q) > maxStudySources) {
       owner._toast(l10n.studySelectionSourceLimit);
       return;
@@ -471,14 +446,14 @@ class _ConversationBodyState extends State<_ConversationBody> {
   Future<void> removeSource(Map source) async {
     final q = query;
     final id = source['anchor']['object_id'];
-    if (source['id'] == 'lecture-video') q['include_video'] = false;
     q['objects'] = (q['objects'] as List? ?? []).where((v) => v != id).toList();
     if (source['id'] == 'selected-ink' ||
         (q['selection'] as Map?)?['object_id'] == id) {
       q['selection'] = {};
     }
-    (q['selections'] as Map?)?.remove(id);
-    (q['object_pages'] as Map?)?.remove(id);
+    for (final key in ['selections', 'object_pages', 'object_video_ms', 'video_ranges']) {
+      (q[key] as Map?)?.remove(id);
+    }
     visuals.remove(source['id']);
     visualFingerprints.remove(source['id']);
     data!['query'] = q;
@@ -661,15 +636,10 @@ class _ConversationBodyState extends State<_ConversationBody> {
     });
     if (range == null || !mounted) return;
     final q = query;
-    if (source['id'] == 'lecture-video') {
-      q['from_ms'] = range[0];
-      q['to_ms'] = range[1];
-    } else {
-      q['video_ranges'] = {
-        ...?q['video_ranges'] as Map?,
-        '${a['object_id']}': range,
-      };
-    }
+    q['video_ranges'] = {
+      ...?q['video_ranges'] as Map?,
+      '${a['object_id']}': range,
+    };
     data!['query'] = q;
     await save();
     await refreshContext();
@@ -760,13 +730,7 @@ class _ConversationBodyState extends State<_ConversationBody> {
     data!['query'] = {
       'objects': selected.toList(),
       'selection': {},
-      'include_video': selected.contains('lecture'),
-      'video_ms': owner.widget.host.player?.position.value.inMilliseconds ?? 0,
-      'object_video_ms': {
-        for (final id in selected)
-          if (owner._reader.localVideoTimes.containsKey(id))
-            id: owner._reader.localVideoTimes[id],
-      },
+      'object_video_ms': owner._selectedVideoTimes(selected),
     };
     visuals.clear();
     await save();
