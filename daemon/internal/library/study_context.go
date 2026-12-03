@@ -113,7 +113,6 @@ type StudyContext struct {
 	WorkspaceID string               `json:"workspace_id"`
 	Revision    int64                `json:"revision"`
 	Sources     []StudyContextSource `json:"sources"`
-	EditableIDs []string             `json:"editable_ids"`
 	ObjectIDs   []string             `json:"object_ids"`
 }
 
@@ -186,7 +185,7 @@ func studySlice(text string, start, end int) (string, error) {
 // StudyContext resolves only explicitly reviewed, visible identifiers against one saved revision.
 func (l *Library) CanvasContext(ctx context.Context, canvas string, q StudyContextRequest) (StudyContext, error) {
 	lecture, hasLecture := strings.CutPrefix(canvas, "lec:")
-	out := StudyContext{WorkspaceID: canvas, Sources: []StudyContextSource{}, EditableIDs: []string{}, ObjectIDs: []string{}}
+	out := StudyContext{WorkspaceID: canvas, Sources: []StudyContextSource{}, ObjectIDs: []string{}}
 	if len(q.Selections) > maxStudySources || len(q.ObjectPages) > maxStudySources || len(q.VideoRanges) > maxStudySources || q.sourceCount() > maxStudySources || len(q.Selection.StrokeIDs) > 500 || q.VideoMs < 0 || q.VideoMs > 7*24*3600*1000 {
 		return out, ErrStudyLimit
 	}
@@ -207,10 +206,8 @@ func (l *Library) CanvasContext(ctx context.Context, canvas string, q StudyConte
 		return out, ErrStudyConflict
 	}
 	visible := map[string]bool{}
-	editable := map[string]bool{}
 	for _, a := range d.Layers {
 		visible[a.ID] = a.Visible
-		editable[a.ID] = a.Visible && !a.Locked
 	}
 	chosen := map[string]bool{}
 	for _, v := range q.Objects {
@@ -243,9 +240,6 @@ func (l *Library) CanvasContext(ctx context.Context, canvas string, q StudyConte
 			return out, ErrStudyInvalid
 		}
 		out.ObjectIDs = append(out.ObjectIDs, oid)
-		if o.Generation != "" && editable[o.Layer] {
-			out.EditableIDs = append(out.EditableIDs, oid)
-		}
 		if o.courseStream() && o.SourceLectureID == lecture && o.ID == "lecture" {
 			continue
 		}

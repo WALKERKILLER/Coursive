@@ -5,7 +5,7 @@ import { CanvasRunner, CanvasToolScope, CANVAS_TOOLS } from './canvas-agent.mjs'
 import { executeMemoryTool } from './canvas-memory-tools.mjs';
 import { seeCanvasImages } from './vision.mjs';
 
-const context=(workspace='lec:L')=>({workspace_id:workspace,revision:7,object_ids:['pdf','generated'],editable_ids:['generated'],sources:[
+const context=(workspace='lec:L')=>({workspace_id:workspace,revision:7,object_ids:['pdf','generated'],sources:[
  {id:'pdf-selection',label:'Real parser fixture · p3',kind:'pdf',availability:'text',text:'计算 cache miss 的代价。',anchor:{id:'pdf-selection',workspace_id:workspace,object_id:'pdf',kind:'pdf',document_id:'doc',page:3,start:10,end:30,fingerprint:'abc'}},
  {id:'video-window',label:'Lecture',kind:'video',availability:'timestamped_transcript',text:'[512000–550000 ms] 缓存失效时需要读取主存。',anchor:{id:'video-window',workspace_id:workspace,object_id:'lecture',kind:'video',time_start_ms:512000,time_end_ms:550000}},
  {id:'ink',label:'Handwriting',kind:'ink',availability:'vision_required',text:'',anchor:{id:'ink',workspace_id:workspace,object_id:'pdf',kind:'ink',region:[.1,.2,.3,.3],stroke_ids:['stroke']}}
@@ -36,7 +36,11 @@ test('scope exposes only reads and rejects every former canvas write tool',async
   await assert.rejects(scope.execute(name,{kind:'note',title:'x',blocks,source_ids:['pdf-selection'],object_id:'generated',from:'pdf',to:'generated',label:'x'}),/未授权/);
  }
  await assert.rejects(scope.execute('read_document_selection',{source_id:'unselected-secret'}),/上下文/);
- assert.deepEqual(scope.operations,[]);
+ const result = await scope.execute('get_canvas_context');
+ const selected = JSON.parse(result.content[0].text);
+ assert.deepEqual(selected.object_ids, ['pdf', 'generated']);
+ assert.deepEqual(selected.sources.map(s => s.id), ['pdf-selection', 'video-window', 'ink']);
+ assert.equal(Object.hasOwn(selected, 'editable_ids'), false);
 });
 test('unavailable visual input never grants citation credit',async()=>{
  const scope=new CanvasToolScope(context());await scope.execute('inspect_canvas_region',{source_id:'ink'});
@@ -48,6 +52,10 @@ test('unavailable visual input never grants citation credit',async()=>{
 const message=(content,stopReason='toolUse')=>({role:'assistant',content,stopReason,model:'protocol-fixture',provider:'test',timestamp:Date.now(),usage:{}});
 const tool=(id,name,args={})=>({type:'toolCall',id,name,arguments:args});
 async function settled(runner,id){for(let i=0;i<80;i++){const s=runner.status(id);if(['done','error','cancelled'].includes(s.state))return s;await new Promise(r=>setTimeout(r,5));}throw new Error('fixture timed out');}
+function assertReadOnlyRun(result) {
+ assert.equal(Object.hasOwn(result, 'operations'), false);
+ assert.equal(Object.hasOwn(result, 'editable_ids'), false);
+}
 test('tool loop keeps answers in chat and rejects hallucinated write calls',async()=>{
  let turn=0;const requests=[];
  const pipeline={currentModel:async()=>({id:'protocol-fixture'}),runtime:{completeSimple:async(_m,c)=>{
@@ -60,7 +68,8 @@ test('tool loop keeps answers in chat and rejects hallucinated write calls',asyn
   learningContext:async (lecture,course)=>{memoryReads.push([lecture,course]);return '';}
  });
  const start=await runner.start({canvas_id:'lec:L',question:'结合老师讲解解释选区',selection:{revision:7}});
- const r=await settled(runner,start.id);assert.equal(r.state,'done');assert.equal(r.operations.length,0);
+ assertReadOnlyRun(start);
+ const r=await settled(runner,start.id);assert.equal(r.state,'done');assertReadOnlyRun(r);
  assert.equal(requests.filter(([,path])=>!path.endsWith('/trace')).length,1);
  assert.equal(requests[0][1], '/api/canvases/lec%3AL/context');
  assert.deepEqual(memoryReads, [['L', false]]);
@@ -77,12 +86,12 @@ test('cancellation aborts an active provider request without canvas operations',
   entered();await new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(signal.reason),{once:true}));
  }}};
  const runner=new CanvasRunner(pipeline,{call:async()=>context()});const start=await runner.start({canvas_id:'lec:L',question:'cancel fixture',selection:{}});
- await active;const r=await runner.cancel(start.id);assert.equal(r.state,'cancelled');assert.deepEqual(r.operations,[]);
+ await active;const r=await runner.cancel(start.id);assert.equal(r.state,'cancelled');assertReadOnlyRun(r);
 });
 test('no configured model is an explicit error, and text-only vision never pretends to see',async()=>{
  const runner=new CanvasRunner({currentModel:async()=>null},{call:async()=>context()});
  const start=await runner.start({canvas_id:'lec:L',question:'解释',selection:{}});const r=await settled(runner,start.id);
- assert.equal(r.state,'error');assert.match(r.error,/重新选择模型/);assert.deepEqual(r.operations,[]);
+ assert.equal(r.state,'error');assert.match(r.error,/重新选择模型/);assertReadOnlyRun(r);
  const vision=await seeCanvasImages({currentModel:async()=>({input:['text']}),visionModel:async()=>null},[{label:'selected pixels',img:{bytes:Buffer.from('pixels'),mimeType:'image/png'}}]);
  assert.equal(vision.mode,'unavailable');assert(vision.content.every(c=>c.type==='text'));
 });
@@ -94,7 +103,7 @@ test('cancellation completes even if the provider ignores abort, and late output
  const start=await runner.start({canvas_id:'lec:L',question:'cancel ignored signal',selection:{}});
  await active;
  const cancelled=await Promise.race([runner.cancel(start.id),new Promise((_,reject)=>setTimeout(()=>reject(new Error('cancel stalled')),100))]);
- assert.equal(cancelled.state,'cancelled');assert.deepEqual(cancelled.operations,[]);
+ assert.equal(cancelled.state,'cancelled');assertReadOnlyRun(cancelled);
  finish(message([{type:'text',text:'late provider result'}],'stop'));
  await new Promise(r=>setTimeout(r,0));assert.equal(runner.status(start.id).state,'cancelled');
 });
@@ -104,7 +113,7 @@ test('provider errors never expose keys and tool budgets discard all staged chan
  assert.equal(error.state,'error');assert(!JSON.stringify(error).includes('secret-key-123'));
  const looping=new CanvasRunner({currentModel:async()=>({id:'fixture'}),runtime:{completeSimple:async()=>message(Array.from({length:21},(_,i)=>tool(String(i),'get_canvas_context')))}},{call:async()=>context()});
  const b=await looping.start({canvas_id:'lec:L',question:'budget fixture',selection:{}}),exceeded=await settled(looping,b.id);
- assert.equal(exceeded.state,'error');assert.match(exceeded.error,/20次/);assert.deepEqual(exceeded.operations,[]);
+ assert.equal(exceeded.state,'error');assert.match(exceeded.error,/20次/);assertReadOnlyRun(exceeded);
 });
 
 // Scope identity excludes camera/layout revision, but includes exact ranges and content fingerprints.

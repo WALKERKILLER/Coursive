@@ -66,8 +66,8 @@ function requireText(v,max=240){if(typeof v!=="string"||!v.trim()||v.length>max)
 /** Read access is restricted to the explicit sources of one conversation turn. */
 export class CanvasToolScope {
  constructor(context,{visual=async()=>({mode:"unavailable",content:[{type:"text",text:"视觉能力不可用"}]}),trace=()=>{},prepareVideo=async()=>{},course=null,snapshots=[]}={}){
-  this.course=course;this.context=context;this.prepareVideo=prepareVideo;this.visual=visual;this.trace=trace;this.operations=[];this.seen=new Set();
-  this.sources=new Map(context.sources.map(s=>[s.id,s]));this.objects=new Set(context.object_ids);this.editable=new Set();
+  this.course=course;this.context=context;this.prepareVideo=prepareVideo;this.visual=visual;this.trace=trace;this.seen=new Set();
+  this.sources=new Map(context.sources.map(s=>[s.id,s]));this.objects=new Set(context.object_ids);
   this.evidence=new Map();this.keys=new Map();this.texts=new Map();
   this.snapshots=new Map(snapshots.map(s=>[s.source_id,s]));
  }
@@ -98,7 +98,7 @@ export class CanvasToolScope {
  async execute(name,args={},signal){
   signal?.throwIfAborted();let value;
   if(COURSE_TOOLS.some(t=>t.name===name)){if(!this.course)throw new Error("当前对话未启用课程范围");value=await this.course.execute(name,args,signal,this);}
-  else if(name==="get_canvas_context")value=plain({workspace_id:this.context.workspace_id,revision:this.context.revision,context_scope:this.course?"course":"selected",attachments:[...this.snapshots.values()].map(({source_id,label,mode,history,alreadyInMessage})=>({source_id,label,availability:mode??"available_on_request",history:!!history,already_in_message:!!alreadyInMessage})),sources:[...this.sources.values()].map(({id,label,kind,availability,anchor})=>({id,label,kind,availability,anchor})),editable_ids:[...this.editable],object_ids:[...this.objects]});
+  else if(name==="get_canvas_context")value=plain({workspace_id:this.context.workspace_id,revision:this.context.revision,context_scope:this.course?"course":"selected",attachments:[...this.snapshots.values()].map(({source_id,label,mode,history,alreadyInMessage})=>({source_id,label,availability:mode??"available_on_request",history:!!history,already_in_message:!!alreadyInMessage})),sources:[...this.sources.values()].map(({id,label,kind,availability,anchor})=>({id,label,kind,availability,anchor})),object_ids:[...this.objects]});
   else if(["read_document_selection","get_video_context"].includes(name)){
    const s=this.source(args.source_id);
    if(name==="get_video_context"&&s.kind!=="video")throw new Error("来源不是视频上下文");
@@ -222,7 +222,7 @@ export class CanvasRunner {
   for(const a of request.attachments??[])if(typeof a.id!=='string'||!/^[a-zA-Z0-9_-]{1,100}$/.test(a.id)||typeof a.sha256!=='string')throw new Error('图像附件无效');
   while(this.jobs.size>=8){const old=[...this.jobs].find(([,j])=>!["preparing","running"].includes(j.view.state));if(!old)break;this.jobs.delete(old[0]);}
   const id=randomUUID(),ac=new AbortController();
-  const view={id,state:"preparing",trace:[],operations:[],sources:[],editable_ids:[],answer:"",error:"",schema_version:2,evidence:[],suggestions:[]};
+  const view={id,state:"preparing",trace:[],sources:[],answer:"",error:"",schema_version:2,evidence:[],suggestions:[]};
   const job={view,ac,resident};this.jobs.set(id,job);
   job.done=this.run(job,structuredClone(request));return this.status(id);
  }
@@ -338,7 +338,7 @@ export class CanvasRunner {
     try{return await cancellable(this.vision(this.pipeline,[{label:source.label,img}],toolSignal),toolSignal);}
     catch(e){toolSignal.throwIfAborted();return {mode:'unavailable',content:[{type:'text',text:'识图服务请求失败；未能理解选区，请检查识图模型与网络后重试。'}]};}
    }});
-   view.sources=context.sources.map(s=>({...s.anchor,label:s.label}));view.editable_ids=[];view.revision=context.revision;view.state="running";
+   view.sources=context.sources.map(s=>({...s.anchor,label:s.label}));view.revision=context.revision;view.state="running";
    view.context_key=canvasContextKey(context,request);
    const proposal=!!job.resident||requestsCanvasDraft(request);
    const wholeCanvas = !!course || (proposal && !request.selection.objects?.length && !context.sources.length);
@@ -386,7 +386,7 @@ export class CanvasRunner {
      view.answer=assembled.answer;view.evidence=assembled.evidence;view.suggestions=assembled.suggestions;
      view.sources=context.sources.filter(s=>scope.seen.has(s.id)).map(s=>({...s.anchor,label:s.label}));
      view.context_key=canvasContextKey(context,request);
-     view.operations=[];view.state="done";return;
+     view.state="done";return;
     }
     for(const t of toolCalls){
      if(++calls>20)throw new Error("工具调用超过20次，请缩小任务后重试");
@@ -423,7 +423,7 @@ export class CanvasRunner {
    }
    throw new Error("模型未在限定轮数内完成，请缩小任务后重试");
   }catch(e){
-   view.operations=[];view.state=ac.signal.aborted?"cancelled":"error";
+   view.state=ac.signal.aborted?"cancelled":"error";
    view.error=e instanceof CanvasModelFailure?e.message:ac.signal.aborted?"已取消，本轮未产生回答":signal.aborted?"任务超时，请重试":String(e.message).includes("尚未配置模型")?e.message:
     /上下文|选择|来源|画布|工具|图像|限定|未在|超过|提纲/.test(e.message)?String(e.message).slice(0,200):PUBLIC_ERROR;
   }finally{

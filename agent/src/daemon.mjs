@@ -191,7 +191,7 @@ export const attachCanvasMaterial = (id,pack,path) => api('POST',`${canvasPath(i
 export const importCanvasMaterial = (id,path) => api('POST',`${canvasPath(id)}/material`,{path});
 export const readCanvasPDFPage = (id,source,page) => get(`${canvasPath(id)}/pdf-page?${new URLSearchParams({source,page})}`);
 // The daemon validates the full selection (24 sources including grouped ink).
-// The context and its on-canvas anchors identify their owning canvas.
+// The result scopes source reads and selected object IDs to their owning canvas.
 export const readCanvasContext = (id,selection) => api('POST',`${canvasPath(id)}/context`,selection);
 export const canvasConversation = (id,conversation) => get(`${canvasPath(id)}/conversations/${encodeURIComponent(conversation)}`);
 export const saveCanvasConversation = (id,conversation,data) => api('PUT',`${canvasPath(id)}/conversations/${encodeURIComponent(conversation)}`,data);

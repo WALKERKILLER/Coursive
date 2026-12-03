@@ -61,6 +61,7 @@ func TestStudyCanvasAuthenticatedRoutes(t *testing.T) {
 	}
 	var imported library.StudyImport
 	json.Unmarshal(w.Body.Bytes(), &imported)
+	imported.Objects[0].Generation = "canvas-turn:chat:one"
 	d.Objects = append(d.Objects, imported.Objects...)
 	b, _ := json.Marshal(d)
 	if w = call("PUT", p+"/document", string(b), "fixture"); w.Code != 200 {
@@ -74,6 +75,13 @@ func TestStudyCanvasAuthenticatedRoutes(t *testing.T) {
 	var scope library.StudyContext
 	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &scope) != nil || len(scope.Sources) != 1 || scope.Sources[0].Text != "local" {
 		t.Fatal("actual selection", w.Code, w.Body.String())
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(w.Body.Bytes(), &fields); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := fields["editable_ids"]; ok || !reflect.DeepEqual(scope.ObjectIDs, []string{imported.Objects[0].ID}) {
+		t.Fatalf("selection should only identify objects for reading: %s", w.Body)
 	}
 	if scope.WorkspaceID != "lec:l" || scope.Sources[0].Anchor.WorkspaceID != "lec:l" || scope.Sources[0].Anchor.Fingerprint == "" {
 		t.Fatalf("unscoped selection: %+v", scope)
