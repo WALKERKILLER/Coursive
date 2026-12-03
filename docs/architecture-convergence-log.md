@@ -283,26 +283,28 @@ macOS、Windows x64、Android arm64 已安装版本 `0.1.0`、构建 `2026120301
 
 ### 2026-12-03 阶段核验
 
-以 `5605914` 为起点，核对第 66 个本地提交 `b8e31cc`。从两个 Git 树读取下列目录的直属生产文件，以换行符计数，排除 `_test.dart`、`_test.go` 和 `.test.mjs`。三端最近一次安装验收对应上一节的 `7b847e3`。
+以 `5605914` 为起点，核对第 75 个本地提交 `f6f6f6e`。从两个 Git 树读取下列目录的直属生产文件，以换行符计数，排除 `_test.dart`、`_test.go` 和 `.test.mjs`。三端最近一次安装验收对应上一节的 `7b847e3`。
 
 | 生产代码范围 | 基线行数 | 本次行数 | 已净减 | 行数上限 | 还需减少 |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Flutter 练习（practice） | 909 | 0 | 909 | 0 | 0 |
-| Flutter 播放器（player） | 5,545 | 3,654 | 1,891 | 3,500 | 154 |
-| Flutter 画布（study_canvas） | 30,211 | 25,862 | 4,349 | 24,000 | 1,862 |
+| Flutter 播放器（player） | 5,545 | 3,617 | 1,928 | 3,500 | 117 |
+| Flutter 画布（study_canvas） | 30,211 | 25,749 | 4,462 | 24,000 | 1,749 |
 | Flutter 课程、资料库和课件（courses、library、courseware） | 5,194 | 2,687 | 2,507 | 2,700 | 0 |
 | Flutter 设置（settings） | 9,248 | 8,193 | 1,055 | 8,200 | 0 |
 | Go 的 Notion 同步（internal/notion） | 782 | 0 | 782 | 0 | 0 |
-| Go 资料库（internal/library） | 13,266 | 11,357 | 1,909 | 11,200 | 157 |
-| Go 服务（internal/server） | 5,501 | 5,062 | 439 | 4,700 | 362 |
-| Node 助手（agent/src） | 9,006 | 8,509 | 497 | 8,400 | 109 |
-| **合计** | **79,662** | **65,324** | **14,338** | **62,700** | **2,624** |
+| Go 资料库（internal/library） | 13,266 | 11,189 | 2,077 | 11,200 | 0 |
+| Go 服务（internal/server） | 5,501 | 5,051 | 450 | 4,700 | 351 |
+| Node 助手（agent/src） | 9,006 | 8,489 | 517 | 8,400 | 89 |
+| **合计** | **79,662** | **64,975** | **14,687** | **62,700** | **2,275** |
 
-距净减 16,500 行还差 2,162 行。播放器从 10 个文件减至 6 个。画布从 97 个文件减至 88 个，距 80 个文件的上限还差 8 个，最长文件为 929 行。按请求方法和路径去重，显式注册的路由从 213 条减至 180 条，共移除 35 条、新增 2 条。首页目录与基线一致。全仓差异涉及 324 个文件，增加 13,190 行，删除 32,697 行，包含测试、文档和生成文件。[接口门禁](../scripts/check-api-contracts.mjs)
+距净减 16,500 行还差 1,813 行。播放器从 10 个文件减至 6 个。画布从 97 个文件减至 85 个，距 80 个文件的上限还差 5 个，最长文件为 929 行。按方法和路径去重，Daemon 显式注册的路由从 213 条减至 179 条，移除 36 条、新增 2 条。首页目录与基线一致。全仓差异涉及 339 个文件，增加 14,319 行，删除 33,903 行，包含测试、文档和生成文件。[接口门禁](../scripts/check-api-contracts.mjs)
 
-Flutter 严格分析和界面文案检查通过，561 项测试通过。密集画布组件基准中，书写、选卡平移和缩放的 P95 分别为 5.250、8.324 和 2.996 ms。笔尖落在 PDF 第 2 页后切换页面与活动图层，保存的笔迹仍归入落笔时的页面和图层。[PDF 笔迹回归](../app/test/study_pdf_column_test.dart) · [画布基准](../app/benchmark/dense_canvas_test.dart)
+Flutter 严格分析零问题，界面文案检查和 568 项测试通过。密集画布组件基准独立运行时，书写、选卡平移和缩放的 P95 分别为 4.271、6.723 和 2.396 ms。Go 格式、vet 和全量竞态测试通过，22 个包执行了测试。Agent 语法检查、179 项测试、素材文件夹与 Review Lab 两项端到端验收、7 项仓库门禁通过。[画布基准](../app/benchmark/dense_canvas_test.dart) · [素材文件夹验收](../scripts/canvas-folder-e2e.mjs) · [Review Lab 验收](../agent/scripts/review-lab-e2e.mjs)
 
-Go 通过格式、vet 和全量竞态测试。Agent 通过语法检查和 179 项测试。素材文件夹、Review Lab 两项端到端验收及 7 项仓库门禁均通过。用独立临时资料库验证了旋转卡片在本机与离线 Fork 后的逐点坐标、压感和文档 ID。录像卡导出再导入后，录像文件的字节与源文件一致。[Fork 与导入回归](../daemon/internal/library/canvas_bundle_test.go) · [素材文件夹验收](../scripts/canvas-folder-e2e.mjs) · [Review Lab 验收](../agent/scripts/review-lab-e2e.mjs)
+拖出字幕保留原录像卡的 ID，卡片已移除时仍可由时间链接回到课次。旋转卡片在本机及离线 Fork 后保留逐点坐标和压感。录像卡导出再导入后，录像字节与原文件一致。[素材架回归](../app/test/study_material_focus_test.dart) · [Fork 与导入回归](../daemon/internal/library/canvas_bundle_test.go)
+
+同步替换 PDF 时，延迟返回的旧页无法改写新课件的图片、文字和页码。临时资料库的原生测试实际渲染了新导入 PDF 的第 2 页。提纲导出预览接口返回 404，其他画布访问同一课件返回 400。索引损坏时仍能读取课件原文，引用只在索引有效时给出页码。[同步与翻页回归](../app/test/study_paper_reader_test.dart) · [原生 PDF 接口](../daemon/internal/server/study_canvas_test.go) · [课件来源校验](../daemon/internal/library/study_sources_test.go)
 
 旋转后的 PDF 拆成单页再合回时，笔迹对齐原文，连线保留端点样式及提案 ID。同步替换课件时，画布等用户抬笔后再切换原件。已完成的批注保存在原课件的批注副本。[拆页与合页](../app/test/study_pdf_column_test.dart) · [同步时书写](../app/test/notebook_canvas_test.dart)
 
