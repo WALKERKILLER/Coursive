@@ -217,13 +217,10 @@ void main() {
           await t.pump();
         } else {
           await t.pumpAndSettle();
-          expect(
-            key.currentState!.document!.cards
-                .where((c) => c.type == 'markdown')
-                .single
-                .id,
-            'legacy-excerpt',
-          );
+          final cards = key.currentState!.document!.cards;
+          expect(cards.singleWhere((c) => c.id == 'legacy-excerpt').sources, isEmpty);
+          expect(cards.singleWhere((c) => c.id != 'legacy-excerpt').documentId,
+              'excerpt:file-1:0:18:fingerprint-1');
           expect(key.currentState!.returnFromSource(), isTrue);
           await t.pumpAndSettle();
         }
@@ -239,7 +236,7 @@ void main() {
           await t.pumpAndSettle();
         }
         final cards = key.currentState!.document!.cards.where(
-          (c) => c.type == 'markdown',
+          (c) => c.type == 'markdown' && c.id != 'legacy-excerpt',
         );
         expect(
           cards.map((c) => c.text),
@@ -272,12 +269,12 @@ void main() {
       expect(key.currentState!.returnFromSource(), isFalse);
       api.saveGate!.complete();
       await t.pumpAndSettle();
-      expect(
-        (api.doc['objects'] as List).where(
-          (c) => c['original_path'] == evidence(1)['path'],
-        ),
-        hasLength(1),
-      );
+      final persisted = StudyDocument.fromJson(api.doc).cards.single;
+      expect(persisted.originalPath, evidence(1)['path']);
+      final anchor = persisted.sources.single;
+      expect(anchor.objectId, persisted.id);
+      expect(anchor.sourceLectureId, persisted.sourceLectureId);
+      expect(anchor.quote, evidence(1)['text']);
       expect(key.currentState!.returnFromSource(), isTrue);
       await t.pumpWidget(const SizedBox());
       await t.pumpAndSettle();
