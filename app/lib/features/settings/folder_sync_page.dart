@@ -12,6 +12,7 @@ import '../../core/app_state.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/tokens.dart';
 import 'settings_common.dart';
+import 'webdav_page.dart' show WebDavAccountFields;
 
 /// Course-scoped portable library carried by WebDAV or a shared folder.
 /// Contract: docs/specs/0023-course-folder-sync.md.
@@ -30,7 +31,7 @@ class _FolderSyncPageState extends State<FolderSyncPage>
       _user = TextEditingController(),
       _pass = TextEditingController(),
       _folder = TextEditingController();
-  bool _busy = false, _media = true, _auto = true, _obscure = true;
+  bool _busy = false, _media = true, _auto = true;
   bool _loaded = false;
   String _localFolder = '';
   Map<String, dynamic> _bridge = {};
@@ -399,58 +400,14 @@ class _FolderSyncPageState extends State<FolderSyncPage>
             icon: Icons.dns_outlined,
             children: [
               const SizedBox(height: Space.xs),
-              TextField(
-                controller: _url,
-                keyboardType: TextInputType.url,
-                autocorrect: false,
-                onChanged: (_) => setState(() => _error = null),
-                decoration: InputDecoration(
-                  labelText: l10n.webdavServer,
-                  helperText: l10n.folderSyncAccountHint,
-                  border: const OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: Space.md),
-              TextField(
-                controller: _user,
-                autocorrect: false,
-                decoration: InputDecoration(
-                  labelText: l10n.webdavAccount,
-                  border: const OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: Space.md),
-              TextField(
-                controller: _pass,
-                obscureText: _obscure,
-                autocorrect: false,
-                enableSuggestions: false,
-                decoration: InputDecoration(
-                  labelText: l10n.webdavAppPassword,
-                  helperText: on && _status['has_password'] == true
-                      ? l10n.webdavKeepPassword
-                      : l10n.webdavPasswordSealed,
-                  border: const OutlineInputBorder(),
-                  suffixIcon: IconButton(
-                    tooltip: _obscure ? l10n.commonShow : l10n.commonHide,
-                    onPressed: () => setState(() => _obscure = !_obscure),
-                    icon: Icon(
-                      _obscure
-                          ? Icons.visibility_outlined
-                          : Icons.visibility_off_outlined,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: Space.md),
-              TextField(
-                controller: _folder,
-                autocorrect: false,
-                decoration: InputDecoration(
-                  labelText: l10n.webdavFolder,
-                  helperText: l10n.webdavFolderHelper,
-                  border: const OutlineInputBorder(),
-                ),
+              WebDavAccountFields(
+                url: _url,
+                user: _user,
+                password: _pass,
+                folder: _folder,
+                urlHint: l10n.folderSyncAccountHint,
+                hasSavedPassword: on && _status['has_password'] == true,
+                onChanged: () => setState(() => _error = null),
               ),
             ],
           ),

@@ -524,28 +524,3 @@ class _ModelPickerState extends State<_ModelPicker> {
     );
   }
 }
-
-/// Shared by the assistant and the canvas sidebar; no nested model submenus.
-class AssistantModelButton extends StatelessWidget {
-  const AssistantModelButton({super.key, this.enabled = true});
-  final bool enabled;
-  @override
-  Widget build(BuildContext context) {
-    final a = context.watch<AssistantController?>();
-    if (a == null) return const SizedBox.shrink();
-    return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 190),
-      child: ActionChip(
-        key: const ValueKey('assistant-model-picker'),
-        avatar: const Icon(Icons.auto_awesome_outlined, size: 16),
-        label: Text(a.modelLabel, maxLines: 1, overflow: TextOverflow.ellipsis),
-        onPressed: !enabled
-            ? null
-            : () async {
-                await a.loadModels();
-                if (context.mounted) await showModelPicker(context);
-              },
-      ),
-    );
-  }
-}

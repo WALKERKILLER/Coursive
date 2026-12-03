@@ -111,30 +111,6 @@ class IntegrationHeader extends StatelessWidget {
   }
 }
 
-/// Numbered how-to steps.
-class SettingsSteps extends StatelessWidget {
-  const SettingsSteps(this.steps, {super.key, this.start = 1});
-  final List<String> steps;
-  final int start;
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final tt = Theme.of(context).textTheme;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      for (final (i, s) in steps.indexed)
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: Space.xs),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            CircleAvatar(radius: 11, backgroundColor: cs.secondaryContainer, child: Text('${start + i}', style: tt.labelSmall?.copyWith(color: cs.onSecondaryContainer))),
-            const SizedBox(width: Space.md),
-            Expanded(child: Padding(padding: const EdgeInsets.only(top: 1), child: Text(s, style: tt.bodyMedium))),
-          ]),
-        ),
-    ]);
-  }
-}
-
 /// A full page opened from settings, with a readable column.
 class SettingsSubpage extends StatelessWidget {
   const SettingsSubpage({super.key, required this.title, required this.children});

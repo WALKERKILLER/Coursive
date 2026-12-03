@@ -53,6 +53,15 @@ void main() {
     expect(find.text('操作系统期末速成'), findsOneWidget);
     await tester.tap(find.text('操作系统期末速成'));
     await settle(tester);
+    final password = find.widgetWithText(TextField, '应用密码');
+    final connect = find.widgetWithText(FilledButton, '连接并同步');
+    expect(tester.widget<TextField>(password).obscureText, isTrue);
+    await tester.enterText(password, '');
+    await tester.pump();
+    expect(tester.widget<FilledButton>(connect).onPressed, isNull);
+    await tester.enterText(password, 'secret');
+    await tester.pump();
+    expect(tester.widget<FilledButton>(connect).onPressed, isNotNull);
     await tester.ensureVisible(find.text('连接并同步'));
     await tester.tap(find.text('连接并同步'));
     await settle(tester);
