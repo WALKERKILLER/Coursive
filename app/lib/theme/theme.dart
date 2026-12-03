@@ -196,16 +196,26 @@ class _CoursiveTransitions extends PageTransitionsTheme {
   }
 }
 
+/// MD3 fade-through. Pages are transparent over the shell backdrop, so the
+/// covered page fades out before the new one fades in: two layouts never
+/// show through each other, and a shared Hero flies over an empty stage.
 class _DesktopFade extends PageTransitionsBuilder {
   const _DesktopFade();
   @override
-  Duration get transitionDuration => Motion.short4;
+  Duration get transitionDuration => Motion.medium4;
   @override
-  Duration get reverseTransitionDuration => Motion.short3;
+  Duration get reverseTransitionDuration => Motion.medium1;
+
+  static final _enter = CurveTween(curve: const Interval(0.35, 1, curve: Motion.emphasizedDecelerate));
+  static final _exit = Tween(begin: 1.0, end: 0.0)
+      .chain(CurveTween(curve: const Interval(0, 0.35, curve: Motion.standardAccelerate)));
 
   @override
   Widget buildTransitions<T>(PageRoute<T> route, BuildContext context,
       Animation<double> animation, Animation<double> secondaryAnimation, Widget child) {
-    return FadeTransition(opacity: animation.drive(CurveTween(curve: Motion.standard)), child: child);
+    return FadeTransition(
+      opacity: secondaryAnimation.drive(_exit),
+      child: FadeTransition(opacity: animation.drive(_enter), child: child),
+    );
   }
 }

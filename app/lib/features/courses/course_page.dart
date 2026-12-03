@@ -55,6 +55,10 @@ class _CoursePageState extends State<CoursePage> {
   bool _localNewestFirst = false;
   final Set<String> _sel = {};
   StreamSubscription? _sub;
+  // The loader waits out the route transition: a quick read shows no
+  // spinner under the course art flying into the header.
+  bool _slow = false;
+  Timer? _slowTimer;
 
   bool get _selecting => _sel.isNotEmpty;
 
@@ -63,6 +67,9 @@ class _CoursePageState extends State<CoursePage> {
     super.initState();
     _course = context.read<AppState>().course(widget.courseId);
     _load();
+    _slowTimer = Timer(Motion.medium4, () {
+      if (mounted) setState(() => _slow = true);
+    });
     _sub = context.read<AppState>().events.listen((e) {
       final d = e['data'];
       if (e['type'] == 'lecture_changed' &&
@@ -74,6 +81,7 @@ class _CoursePageState extends State<CoursePage> {
 
   @override
   void dispose() {
+    _slowTimer?.cancel();
     _sub?.cancel();
     super.dispose();
   }
@@ -106,7 +114,7 @@ class _CoursePageState extends State<CoursePage> {
   }
 
   void _open(Lecture l) => Navigator.of(context, rootNavigator: true)
-      .push(MaterialPageRoute(builder: (_) => PlayerPage(lectureId: l.id, startInCanvas: true)))
+      .push(MaterialPageRoute(builder: (_) => PlayerPage(lectureId: l.id, startInCanvas: context.read<UiPrefs>().lectureCanvas)))
       .then((_) => _load(quiet: true));
 
   @override
@@ -332,7 +340,9 @@ class _CoursePageState extends State<CoursePage> {
                   ),
                 ),
               ),
-              if (_loading)
+              if (_loading && !_slow)
+                const SliverToBoxAdapter(child: SizedBox.shrink())
+              else if (_loading)
                 SliverFillRemaining(
                   hasScrollBody: false,
                   child: CenteredLoader(label: l10n.courseLoadingSchedule),

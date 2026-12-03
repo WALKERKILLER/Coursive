@@ -12,6 +12,7 @@ import 'package:coursive/core/plugins.dart';
 import 'package:coursive/features/courses/course_page.dart';
 import 'package:coursive/features/courses/courses_page.dart';
 import 'package:coursive/theme/prefs.dart';
+import 'package:coursive/theme/tokens.dart';
 import 'package:coursive/features/courses/local_course_dialog.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -51,6 +52,16 @@ class _CourseDetailApi extends LocalApi {
       };
     }
     throw StateError('Unexpected request: $path');
+  }
+}
+
+/// Holds the lecture list until [gate] completes.
+class _PendingDetailApi extends _CourseDetailApi {
+  final gate = Completer<void>();
+  @override
+  Future<dynamic> get(String path, [Map<String, String>? query]) async {
+    await gate.future;
+    return super.get(path, query);
   }
 }
 
@@ -325,6 +336,36 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(LocalCourseDialog), findsNothing);
     expect(result, 'local-test');
+  });
+
+  testWidgets('the course page shows its loader only after the transition', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await UiPrefs.load();
+    final api = _PendingDetailApi();
+    final app = _App(api)
+      ..courses = [
+        Course({'id': 'local-test', 'title': '新课程', 'term': 'local'}),
+      ];
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<AppState>.value(value: app),
+          ChangeNotifierProvider<UiPrefs>.value(value: prefs),
+          ChangeNotifierProvider(create: (_) => ScreenContext()),
+          ChangeNotifierProvider(create: (_) => PluginStore(app)),
+        ],
+        child: const MaterialApp(home: CoursePage(courseId: 'local-test')),
+      ),
+    );
+    expect(find.text('正在读取课表'), findsNothing);
+    await tester.pump(Motion.medium4);
+    expect(find.text('正在读取课表'), findsOneWidget);
+    api.gate.complete();
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('正在读取课表'), findsNothing);
   });
 
   test('local course has a distinct label', () {

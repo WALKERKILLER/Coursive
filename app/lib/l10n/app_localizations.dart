@@ -1462,6 +1462,12 @@ abstract class AppLocalizations {
   /// **'收起侧栏'**
   String get playerCollapsePanel;
 
+  /// No description provided for @playerToCanvas.
+  ///
+  /// In zh, this message translates to:
+  /// **'切换到学习画布'**
+  String get playerToCanvas;
+
   /// No description provided for @playerExpandPanel.
   ///
   /// In zh, this message translates to:
@@ -7702,6 +7708,24 @@ abstract class AppLocalizations {
   /// **'PPT 跟随播放'**
   String get settingsSlidesFollow;
 
+  /// No description provided for @settingsLectureView.
+  ///
+  /// In zh, this message translates to:
+  /// **'打开课次时'**
+  String get settingsLectureView;
+
+  /// No description provided for @settingsLectureViewCanvas.
+  ///
+  /// In zh, this message translates to:
+  /// **'学习画布'**
+  String get settingsLectureViewCanvas;
+
+  /// No description provided for @settingsLectureViewPlayer.
+  ///
+  /// In zh, this message translates to:
+  /// **'视频页'**
+  String get settingsLectureViewPlayer;
+
   /// No description provided for @settingsShortcuts.
   ///
   /// In zh, this message translates to:
@@ -11377,7 +11401,7 @@ abstract class AppLocalizations {
   /// No description provided for @studyClassic.
   ///
   /// In zh, this message translates to:
-  /// **'使用传统播放器'**
+  /// **'切换到视频页'**
   String get studyClassic;
 
   /// No description provided for @studyBack.

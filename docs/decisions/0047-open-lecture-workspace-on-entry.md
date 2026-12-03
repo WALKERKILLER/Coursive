@@ -21,7 +21,7 @@ Keep the lecture layout and the material reading position when moving between vi
 
 ## Decision Outcome
 
-The course and recent-lecture entries open the lecture canvas. Opening a recording uses the classic player and its lecture panel with the same playback session. Markdown opens the library document reader with contents and search. PDF opens its page and annotation reader. The underlying canvas stays mounted so returning restores the workspace. Links explicitly requesting a playback time can use the recording player. Blank canvases use the independent notebook identity and course association.
+The course and recent-lecture entries open the lecture canvas; the playback setting "open lectures in" can make the course entry open the classic player instead. Opening a recording uses the classic player and its lecture panel with the same playback session, and the player and canvas switch in place. Markdown opens the library document reader with contents and search. PDF opens its page and annotation reader. The underlying canvas stays mounted so returning restores the workspace. Links explicitly requesting a playback time can use the recording player. Blank canvases use the independent notebook identity and course association.
 
 ## Pros and Cons of the Options
 
