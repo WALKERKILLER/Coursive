@@ -789,6 +789,9 @@ class StudyCanvasState extends State<StudyCanvas>
     if (widget.fullscreen) return widget.video;
     final d = document;
     final error = _loadError;
+    if (d == null && error is UnsupportedStoredCanvas && widget.openRecording && widget.host.player != null) {
+      return _libraryRecordingReader(archived: true);
+    }
     if (d == null || error != null) {
       return StudyCanvasOpening(error: error, onBack: widget.onBack, onRetry: _load);
     }

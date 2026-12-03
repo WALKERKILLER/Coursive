@@ -367,15 +367,7 @@ extension _StudyMaterialReader on StudyCanvasState {
       fit: StackFit.expand,
       children: [
         Offstage(offstage: _reader.isOpen, child: canvas),
-        if (_reader.libraryRecording)
-          _MaterialFocusScaffold(
-            title: widget.host.player?.lecture?.shortTitle ?? l10n.assetVideo,
-            close: _closeMaterialReader,
-            aside: null,
-            closeAside: () {},
-            actions: _recordingNavigation(widget.ctl),
-            body: widget.video,
-          ),
+        if (_reader.libraryRecording) _libraryRecordingReader(),
         for (final card in [?previous, ?focused])
           Offstage(
             key: ValueKey('study-focus/${card.id}'),
@@ -385,6 +377,23 @@ extension _StudyMaterialReader on StudyCanvasState {
       ],
     );
   }
+
+  Widget _libraryRecordingReader({bool archived = false}) => _MaterialFocusScaffold(
+    title: widget.host.player?.lecture?.shortTitle ?? l10n.assetVideo,
+    close: archived ? widget.onBack : _closeMaterialReader,
+    aside: null,
+    closeAside: () {},
+    actions: _recordingNavigation(widget.ctl),
+    body: archived
+        ? Column(children: [
+            ListTile(
+              title: Text(l10n.studyUnknownVersion),
+              trailing: TextButton(onPressed: _load, child: Text(l10n.commonRetry)),
+            ),
+            Expanded(child: widget.video),
+          ])
+        : widget.video,
+  );
 
   Widget _materialPage(StudyDocument d, StudyCard card, StudyCard? aside) {
     final inlineAside =

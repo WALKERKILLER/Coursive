@@ -93,6 +93,29 @@ func TestExpiredCampusLoginStillServesAuthenticatedLocalVideo(t *testing.T) {
 	st.PutAsset(ctx, store.Asset{LectureID: "l", Kind: "video", Path: rel, Bytes: 10})
 	s := &Server{Token: "test", St: st, Lib: lib, Sources: &sources.Registry{}, Bus: events.New(), Agent: &agent.Supervisor{}}
 	h := s.Handler()
+	archived := lib.Abs(lec.Dir + "/study-canvas.json")
+	const originalBoard = `{"version":9,"strokes":[{"id":"old-handwriting"}]}`
+	if e := os.WriteFile(archived, []byte(originalBoard), 0600); e != nil {
+		t.Fatal(e)
+	}
+	for _, tc := range []struct {
+		token  string
+		status int
+	}{{"wrong", 401}, {"test", 422}} {
+		req := httptest.NewRequest("GET", "/api/canvases/lec:l/document", nil)
+		req.Header.Set("Authorization", "Bearer "+tc.token)
+		resp := httptest.NewRecorder()
+		h.ServeHTTP(resp, req)
+		if resp.Code != tc.status {
+			t.Fatalf("opening archived board returned %d, want %d", resp.Code, tc.status)
+		}
+	}
+	t.Cleanup(func() {
+		got, err := os.ReadFile(archived)
+		if err != nil || string(got) != originalBoard {
+			t.Fatalf("recording playback changed old canvas: %v", err)
+		}
+	})
 	r := httptest.NewRequest("GET", "/api/lectures/l/media", nil)
 	r.Header.Set("Authorization", "Bearer test")
 	w := httptest.NewRecorder()

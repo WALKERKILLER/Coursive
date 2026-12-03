@@ -327,10 +327,12 @@ func (h CanvasHandle) document() (StudyDocument, error) {
 
 const studyDocumentVersion = 10
 
+var ErrStudyFormat = fmt.Errorf("%w：不支持的画布版本", ErrStudyInvalid)
+
 // Reject a retired format before a client can round-trip and discard its fields.
 func (d StudyDocument) checkFormat() error {
 	if d.Version != studyDocumentVersion {
-		return fmt.Errorf("%w：不支持的画布版本", ErrStudyInvalid)
+		return ErrStudyFormat
 	}
 	for _, card := range d.Objects {
 		if card.Generation == "lesson-note" || card.Generation == "linked-note" {

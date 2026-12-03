@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:coursive/core/models.dart';
+import 'package:coursive/core/api.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -118,7 +119,55 @@ class ClipApi extends fixture.FixtureApi {
   };
 }
 
+class _RecordingApi extends fixture.FixtureApi {
+  _RecordingApi(this.readError) : super(sheet().json());
+  ApiError? readError;
+  int writes = 0;
+  @override
+  Future<dynamic> readCanvasDocument(String id) async {
+    if (readError case final error?) throw error;
+    return super.readCanvasDocument(id);
+  }
+  @override
+  Future<dynamic> saveCanvasDocument(String id, Map next) async {
+    writes++;
+    return super.saveCanvasDocument(id, next);
+  }
+}
+
 void main() {
+  testWidgets('a recording link retains its requested playhead across an archived board and a retry', (t) async {
+    final api = _RecordingApi(ApiError(422, 'unsupported format'));
+    final player = CaptionPlayer()..seekTo(320);
+    final key = await fixture.open(t, api, player: player, openRecording: true, video: const Text('Original recording'));
+    expect(key.currentState!.document, isNull);
+    expect(find.text(l10n.studyUnknownVersion), findsOneWidget);
+    expect(find.text('Original recording'), findsOneWidget);
+    expect(find.byTooltip(l10n.studyShelfPanel), findsOneWidget);
+    api.readError = null;
+    await t.tap(find.text(l10n.commonRetry));
+    await t.pumpAndSettle();
+    expect(find.text(l10n.studyUnknownVersion), findsNothing);
+    expect(find.text('Original recording'), findsOneWidget);
+    expect(key.currentState!.document, isNotNull);
+    expect(player.position.value.inMilliseconds, 320);
+    await close(t);
+    expect(api.writes, 0);
+  });
+
+  for (final (status, recording) in [(401, true), (400, true), (422, false)]) {
+    testWidgets('canvas error $status with recording=$recording retains the normal error view', (t) async {
+      final api = _RecordingApi(ApiError(status, 'document failed'));
+      final key = await fixture.open(t, api, openRecording: recording, video: const Text('Original recording'));
+      expect(key.currentState!.document, isNull);
+      expect(find.text('Original recording'), findsNothing);
+      expect(find.textContaining('document failed'), findsOneWidget);
+      expect(find.text(l10n.commonRetry), findsOneWidget);
+      await close(t);
+      expect(api.writes, 0);
+    });
+  }
+
   testWidgets('a silent recording opens normally and transcribes only the requested interval', (t) async {
     final api = ClipApi((sheet()..cards.add(sample('video')..sourceLectureId = 'fixture')).json());
     final canvas = (await fixture.open(t, api, player: ClipPlayer()..seekTo(320))).currentState!;

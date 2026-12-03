@@ -12,7 +12,7 @@ Give material from the course library and files placed from disk one recording s
 
 A recording uses the same controls on its poster and during playback. Course subtitles and bookmarks belong to the linked lecture. A poster holds no native decoder. Starting a second recording releases the previous decoder, including when moving between the board and a reader.
 
-The stored document, HTTP document and offline bundle document all use integer format version 10. Opening or saving requires that version. An unsupported bundle leaves the destination library intact.
+The stored document, HTTP document and offline bundle document all use integer format version 10. Opening or saving requires that version. An unsupported bundle leaves the destination library intact. A document GET for an unsupported stored version returns HTTP 422. Opening a lecture recording or timestamp can still show the original recording at the requested position and retry the canvas read. Ordinary canvas opens report the document error.
 
 Canvas documents use markdown, PDF document, video, image, group, file and aside cards. Plugin objects and live cards retain their existing permission and rendering boundaries. Strokes retain their world points, pressure and anchors. The existing canvas folder, pages, reader, lasso, connections and pending-draft approval rules apply to these documents.
 

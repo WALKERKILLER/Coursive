@@ -30,6 +30,9 @@ func (s *Server) studyCanvas(w http.ResponseWriter, r *http.Request) (any, error
 	id := r.PathValue("id")
 	if r.Method == "GET" {
 		d, e := s.Lib.CanvasDocument(r.Context(), id, nil)
+		if errors.Is(e, library.ErrStudyFormat) {
+			return nil, apiError{http.StatusUnprocessableEntity, e.Error()}
+		}
 		return d, studyError(e)
 	}
 	var d library.StudyDocument

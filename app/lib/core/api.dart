@@ -232,6 +232,7 @@ class Api {
       await post('${canvasPath(id)}/folder/place', {'path': path}) as Map;
 
   /// Reads the format-10 document. Unsupported on-disk formats are isolated by the daemon.
+  /// A 422 on document read identifies an unsupported stored canvas format.
   Future<dynamic> readCanvasDocument(String id) => get('${canvasPath(id)}/document');
   Future<dynamic> saveCanvasRecoveryCopy(String id, Map document) =>
       post('${canvasPath(id)}/recovery-copy', document);

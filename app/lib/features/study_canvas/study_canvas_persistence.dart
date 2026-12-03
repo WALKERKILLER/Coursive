@@ -7,6 +7,10 @@ import '../../core/api.dart';
 import '../player/lecture_player.dart';
 import 'study_document.dart';
 
+class UnsupportedStoredCanvas extends FormatException {
+  UnsupportedStoredCanvas(super.message);
+}
+
 class CanvasHostAdapter {
   const CanvasHostAdapter.lecture(this.api, LecturePlayer controller)
     : player = controller,
@@ -24,8 +28,18 @@ class CanvasHostAdapter {
   String get _draftKey => 'canvas-draft-v${StudyDocument.currentFormatVersion}-$id';
 
   Future<Map> load() async {
-    final data = await api.readCanvasDocument(id) as Map;
-    StudyDocument.checkVersion(data);
+    final Map data;
+    try {
+      data = await api.readCanvasDocument(id) as Map;
+    } on ApiError catch (error) {
+      if (error.status == 422) throw UnsupportedStoredCanvas(error.message);
+      rethrow;
+    }
+    try {
+      StudyDocument.checkVersion(data);
+    } on FormatException catch (error) {
+      throw UnsupportedStoredCanvas(error.message);
+    }
     return data;
   }
 
