@@ -148,7 +148,10 @@ func (l *Library) NotebookCanvas(ctx context.Context, id string, next *StudyDocu
 		return StudyDocument{}, e
 	}
 	defer r.Close()
-	if _, e = r.Lstat(dir + "/" + canvasfiles.Directory); e != nil {
+	if _, e = r.Lstat(dir + "/" + canvasfiles.Directory); errors.Is(e, os.ErrNotExist) {
+		_, e = r.Lstat(dir + "/" + legacyStudyFile)
+	}
+	if e != nil {
 		return StudyDocument{}, e
 	}
 	if next == nil {

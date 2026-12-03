@@ -244,32 +244,74 @@ func seedStudyManifest(root *os.Root, rel, id string, record any) error {
 	}
 	return filecommit.PrivateBytes(root, rel, b)
 }
+
+// legacyStudyFile is the single document that releases before the split file
+// set wrote. A canvas without a split file set opens from it; the first save
+// publishes the split set from that content and leaves the file in place.
+const legacyStudyFile = "study-canvas.json"
+
 func readStudy(root *os.Root, dir string) (StudyDocument, error) {
 	board, err := root.OpenRoot(dir)
 	if err != nil {
 		return StudyDocument{}, err
 	}
 	defer board.Close()
-	view, err := canvasfiles.Current(board)
-	if errors.Is(err, os.ErrNotExist) {
-		return emptyStudy(), nil
-	}
-	if errors.Is(err, canvasfiles.ErrIncomplete) || err == nil && view.Document == nil {
-		return StudyDocument{}, errors.Join(ErrStudyConflict, canvasfiles.ErrIncomplete)
-	}
-	if err != nil {
-		return StudyDocument{}, err
+	var raw []byte
+	token := ""
+	if _, err = board.Lstat(canvasfiles.Directory); errors.Is(err, os.ErrNotExist) {
+		if raw, err = readLegacyStudy(board); err != nil || raw == nil {
+			return emptyStudy(), err
+		}
+	} else {
+		view, err := canvasfiles.Current(board)
+		if errors.Is(err, os.ErrNotExist) {
+			return emptyStudy(), nil
+		}
+		if errors.Is(err, canvasfiles.ErrIncomplete) || err == nil && view.Document == nil {
+			return StudyDocument{}, errors.Join(ErrStudyConflict, canvasfiles.ErrIncomplete)
+		}
+		if err != nil {
+			return StudyDocument{}, err
+		}
+		raw, token = view.Document, view.Token
 	}
 	var d StudyDocument
-	if err := json.Unmarshal(view.Document, &d); err != nil {
+	if err := json.Unmarshal(raw, &d); err != nil {
 		return d, fmt.Errorf("画布文件无法读取：%w", err)
 	}
 	d.Camera = emptyStudy().Camera
 	if strings.HasPrefix(dir, "notebooks/") {
 		d.Camera.Z = 1
 	}
-	d.BaseHash = view.Token
+	d.BaseHash = token
 	return d, nil
+}
+
+// readLegacyStudy returns nil when the board has no legacy document.
+func readLegacyStudy(board *os.Root) ([]byte, error) {
+	st, err := board.Lstat(legacyStudyFile)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if !st.Mode().IsRegular() {
+		return nil, ErrStudyInvalid
+	}
+	f, err := board.Open(legacyStudyFile)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	b, err := io.ReadAll(io.LimitReader(f, StudyDocumentLimit+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(b) > StudyDocumentLimit {
+		return nil, ErrStudyLimit
+	}
+	return b, nil
 }
 func (l *Library) StudyCanvas(ctx context.Context, id string) (StudyDocument, error) {
 	if InNotebook(ctx, id) {

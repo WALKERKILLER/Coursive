@@ -350,3 +350,80 @@ func TestStudyCanvasSameRevisionRemoteReplacementCannotOverwrite(t *testing.T) {
 		t.Fatal("remote content changed on rejection")
 	}
 }
+
+// Canvases saved before the split file set open from their single document,
+// and the first save publishes the split set from that content.
+func TestStudyCanvasOpensLegacyDocuments(t *testing.T) {
+	l, _ := reviewFixture(t)
+	ctx := context.Background()
+	legacy := func(r *os.Root, dir string, objects []StudyObject) []byte {
+		d := emptyStudy()
+		d.Version = studyPositionLockFormat
+		d.Revision = 7
+		d.Objects = objects
+		d.Strokes = []StudyStroke{{ID: "s", Layer: "main", Tool: "pen", Color: 0xff111111, Width: 3, Points: [][3]float64{{1, 2, .5}, {5, 6, 1}}}}
+		b, e := json.Marshal(d)
+		if e != nil {
+			t.Fatal(e)
+		}
+		if e = r.WriteFile(dir+"/"+legacyStudyFile, b, 0o600); e != nil {
+			t.Fatal(e)
+		}
+		return b
+	}
+	r, dir, e := l.studyRoot(ctx, "one")
+	if e != nil {
+		t.Fatal(e)
+	}
+	before, e := l.StudyCanvas(ctx, "one")
+	if e != nil {
+		t.Fatal(e)
+	}
+	card := StudyObject{ID: "kept", Type: "text", Layer: "main", Text: "earlier release", X: 10, Y: 20, W: 300, H: 200}
+	raw := legacy(r, dir, append(before.Objects, card))
+	r.Close()
+	d, e := l.StudyCanvas(ctx, "one")
+	if e != nil || d.Revision != 7 || d.BaseHash != "" || len(d.Objects) != len(before.Objects)+1 || d.Objects[len(d.Objects)-1].Text != "earlier release" || len(d.Strokes) != 1 {
+		t.Fatal(e, d)
+	}
+	d.Objects[len(d.Objects)-1].X = 40
+	saved, e := l.SaveStudyCanvas(ctx, "one", d)
+	if e != nil || saved.Revision != 8 || saved.BaseHash == "" {
+		t.Fatal(e, saved)
+	}
+	again, e := l.StudyCanvas(ctx, "one")
+	if e != nil || again.BaseHash != saved.BaseHash || again.Objects[len(again.Objects)-1].X != 40 || len(again.Strokes) != 1 {
+		t.Fatal(e, again)
+	}
+	r, dir, e = l.studyRoot(ctx, "one")
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer r.Close()
+	if kept, e := r.ReadFile(dir + "/" + legacyStudyFile); e != nil || string(kept) != string(raw) {
+		t.Fatal("legacy document changed", e)
+	}
+	if _, e = r.Lstat(dir + "/" + canvasfiles.Directory); e != nil {
+		t.Fatal(e)
+	}
+
+	n, e := l.CreateNotebook(ctx, "旧笔记本", "")
+	if e != nil {
+		t.Fatal(e)
+	}
+	nb := "notebooks/" + n.ID
+	if e = r.RemoveAll(nb + "/" + canvasfiles.Directory); e != nil {
+		t.Fatal(e)
+	}
+	if _, e = l.NotebookCanvas(ctx, n.ID, nil); !errors.Is(e, os.ErrNotExist) {
+		t.Fatal("notebook without a canvas opened", e)
+	}
+	legacy(r, nb, []StudyObject{card})
+	book, e := l.NotebookCanvas(ctx, n.ID, nil)
+	if e != nil || len(book.Objects) != 1 || book.Objects[0].ID != "kept" || book.Camera.Z != 1 {
+		t.Fatal(e, book)
+	}
+	if _, e = l.NotebookCanvas(ctx, n.ID, &book); e != nil {
+		t.Fatal(e)
+	}
+}
