@@ -2,10 +2,16 @@ package server
 
 import (
 	"encoding/json"
+	"io"
 	"net/http"
+	"net/url"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 
+	"github.com/walkerkiller/coursive/daemon/internal/canvasbundle"
 	"github.com/walkerkiller/coursive/daemon/internal/library"
 )
 
@@ -85,4 +91,54 @@ func (s *Server) unifiedSearch(w http.ResponseWriter, r *http.Request) (any, err
 	q := r.URL.Query()
 	hits, err := s.Lib.UnifiedSearch(r.Context(), q.Get("q"), q.Get("canvas_id"), q.Get("pack_id"), limit)
 	return hits, studyError(err)
+}
+
+// canvasBundle sends a canvas as a .coursive package. The package is built
+// in a scratch file first, so a failure still answers with an error.
+func (s *Server) canvasBundle(w http.ResponseWriter, r *http.Request) {
+	scratch, err := s.bundleScratch()
+	if err != nil {
+		writeErr(w, err)
+		return
+	}
+	defer os.Remove(scratch.Name())
+	defer scratch.Close()
+	title, err := s.Lib.ExportCanvasBundle(r.Context(), r.PathValue("id"), r.URL.Query().Get("media") == "1", scratch)
+	if err != nil {
+		writeErr(w, studyError(err))
+		return
+	}
+	if _, err = scratch.Seek(0, io.SeekStart); err != nil {
+		writeErr(w, err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/zip")
+	w.Header().Set("Content-Disposition", "attachment; filename*=UTF-8''"+url.PathEscape(title+".coursive"))
+	http.ServeContent(w, r, "", time.Time{}, scratch)
+}
+
+func (s *Server) importCanvasBundle(w http.ResponseWriter, r *http.Request) (any, error) {
+	scratch, err := s.bundleScratch()
+	if err != nil {
+		return nil, err
+	}
+	defer os.Remove(scratch.Name())
+	defer scratch.Close()
+	n, err := io.Copy(scratch, http.MaxBytesReader(w, r.Body, canvasbundle.Limit))
+	if err != nil {
+		return nil, apiError{http.StatusRequestEntityTooLarge, "画布包超过 1 GiB 或上传中断"}
+	}
+	v, err := s.Lib.ImportCanvasBundle(r.Context(), scratch, n)
+	if err == nil {
+		s.canvasChanged(v.ID)
+	}
+	return v, studyError(err)
+}
+
+func (s *Server) bundleScratch() (*os.File, error) {
+	dir := filepath.Join(s.Lib.Root, ".cache")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return nil, err
+	}
+	return os.CreateTemp(dir, "canvas-bundle-*.zip")
 }

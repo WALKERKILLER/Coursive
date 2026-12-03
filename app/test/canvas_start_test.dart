@@ -124,6 +124,33 @@ void main() {
     expect(api.removed, isEmpty);
   });
 
+  testWidgets('a dropped .coursive package opens as its own notebook', (
+    t,
+  ) async {
+    final (api, _) = await pump(t, const CanvasGrid());
+    await t.pumpAndSettle();
+    t.widget<DropTarget>(find.byType(DropTarget)).onDragDone!(
+      DropDoneDetails(
+        files: [
+          DropItemFile.fromData(
+            Uint8List.fromList([80, 75]),
+            name: 'Pack.coursive',
+            path: 'Pack.coursive',
+          ),
+        ],
+        globalPosition: Offset.zero,
+        localPosition: Offset.zero,
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(api.bundles, [80, 75]);
+    expect(api.created, isEmpty);
+    expect(
+      t.widget<StudyCanvas>(find.byType(StudyCanvas)).notebookId,
+      fixtureNotebook,
+    );
+  });
+
   testWidgets('a card found by search opens its canvas at the card', (t) async {
     await pump(
       t,

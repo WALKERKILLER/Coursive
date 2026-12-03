@@ -15357,6 +15357,42 @@ abstract class AppLocalizations {
   /// **'课次'**
   String get canvasLectureBadge;
 
+  /// No description provided for @canvasExportBundle.
+  ///
+  /// In zh, this message translates to:
+  /// **'导出画布包'**
+  String get canvasExportBundle;
+
+  /// No description provided for @canvasExportBundleMedia.
+  ///
+  /// In zh, this message translates to:
+  /// **'导出画布包（含视频）'**
+  String get canvasExportBundleMedia;
+
+  /// No description provided for @canvasImportBundle.
+  ///
+  /// In zh, this message translates to:
+  /// **'导入画布包…'**
+  String get canvasImportBundle;
+
+  /// No description provided for @canvasBundleType.
+  ///
+  /// In zh, this message translates to:
+  /// **'Coursive 画布包'**
+  String get canvasBundleType;
+
+  /// No description provided for @canvasBundleSaved.
+  ///
+  /// In zh, this message translates to:
+  /// **'画布包已导出'**
+  String get canvasBundleSaved;
+
+  /// No description provided for @canvasBundleNotSaved.
+  ///
+  /// In zh, this message translates to:
+  /// **'画布包未保存'**
+  String get canvasBundleNotSaved;
+
   /// No description provided for @searchKindCard.
   ///
   /// In zh, this message translates to:

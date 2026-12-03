@@ -178,6 +178,19 @@ export const createCanvas = (title = '', pack_ids = []) => api('POST', '/api/can
 export const patchCanvas = (id, changes) => api('PATCH', canvasPath(id), changes);
 export const deleteCanvas = (id, { onlyEmpty = false } = {}) => api('DELETE', canvasPath(id) + (onlyEmpty ? '?only_empty=1' : ''));
 export const unifiedSearch = (q, { canvasId, packId, limit } = {}) => get('/api/unified-search?' + searchParams({ q, canvas_id: canvasId, pack_id: packId, limit }));
+// .coursive packages: export returns the zip bytes, import opens one as a new notebook.
+export async function exportCanvasBundle(id, { media = false } = {}) {
+	const res = await fetch(`${BASE}${canvasPath(id)}/bundle${media ? '?media=1' : ''}`, { headers: { Authorization: `Bearer ${TOKEN}` }, signal: AbortSignal.timeout(600_000) });
+	await requireSuccess(res);
+	return Buffer.from(await res.arrayBuffer());
+}
+export async function importCanvasBundle(bytes) {
+	const response = await fetch(`${BASE}/api/canvases/import-bundle`, {
+		method: 'POST', headers: { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/octet-stream' }, body: bytes, signal: AbortSignal.timeout(600_000),
+	});
+	await requireSuccess(response);
+	return response.json();
+}
 export async function importNotebookAsset(id, name, bytes, {paged = false} = {}) {
  const response = await fetch(`${BASE}/api/notebooks/${encodeURIComponent(id)}/assets?name=${encodeURIComponent(name)}${paged ? "&paged=1" : ""}`, {method:'POST',headers:{Authorization:`Bearer ${TOKEN}`,'Content-Type':'application/octet-stream'},body:bytes, signal:AbortSignal.timeout(180_000)});
  const result = await response.json();
