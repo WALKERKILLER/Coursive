@@ -70,9 +70,6 @@ func (l *Library) CanvasAttachment(ctx context.Context, canvas, id string) (Stud
 	return readStudyAttachment(root, dir, id)
 }
 func (l *Library) SaveCanvasAttachment(ctx context.Context, canvas string, r io.Reader, selection StudySnapshotSelection) (StudyAttachment, error) {
-	if notebookID.MatchString(canvas) {
-		canvas = "nb:" + canvas
-	}
 	var a StudyAttachment
 	b, e := io.ReadAll(io.LimitReader(r, StudyAttachmentLimit+1))
 	if e != nil {

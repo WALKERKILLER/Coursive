@@ -185,9 +185,6 @@ func studySlice(text string, start, end int) (string, error) {
 
 // StudyContext resolves only explicitly reviewed, visible identifiers against one saved revision.
 func (l *Library) CanvasContext(ctx context.Context, canvas string, q StudyContextRequest) (StudyContext, error) {
-	if notebookID.MatchString(canvas) {
-		canvas = "nb:" + canvas
-	}
 	lecture, hasLecture := strings.CutPrefix(canvas, "lec:")
 	out := StudyContext{WorkspaceID: canvas, Sources: []StudyContextSource{}, EditableIDs: []string{}, ObjectIDs: []string{}}
 	if len(q.Selections) > maxStudySources || len(q.ObjectPages) > maxStudySources || len(q.VideoRanges) > maxStudySources || q.sourceCount() > maxStudySources || len(q.Selection.StrokeIDs) > 500 || q.VideoMs < 0 || q.VideoMs > 7*24*3600*1000 {

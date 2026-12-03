@@ -14,6 +14,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -50,6 +51,32 @@ func TestSnapshotMultipartAndCourseEvidenceHTTP(t *testing.T) {
 	_, _ = part.Write(pixels.Bytes())
 	_ = form.WriteField("selection", `{"bounds":[0,0,12,9],"sources":[{"workspace_id":"lec:one"}]}`)
 	_ = form.Close()
+	t.Run("notebook evidence requires its canonical owner", func(t *testing.T) {
+		book, err := lib.CreateCanvas(ctx, "Evidence", nil, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		raw := strings.TrimPrefix(book.ID, "nb:")
+		for _, route := range []string{"context", "attachments"} {
+			kind, payload := "application/json", []byte(`{"revision":0}`)
+			if route == "attachments" {
+				kind = form.FormDataContentType()
+				payload = bytes.Replace(body.Bytes(), []byte("lec:one"), []byte(book.ID), 1)
+			}
+			if got := call("POST", "/api/canvases/"+raw+"/"+route, kind, payload); got.Code != 400 {
+				t.Errorf("bare notebook owner on %s: %d", route, got.Code)
+			}
+			if route == "attachments" {
+				folder := filepath.Join(root, "notebooks", raw, "study-assets", "attachments")
+				if _, err := os.Stat(folder); !os.IsNotExist(err) {
+					t.Errorf("rejected upload created an attachment folder: %v", err)
+				}
+			}
+			if got := call("POST", "/api/canvases/"+book.ID+"/"+route, kind, payload); got.Code != 200 {
+				t.Errorf("canonical notebook owner on %s: %d %s", route, got.Code, got.Body.String())
+			}
+		}
+	})
 	base := "/api/canvases/lec:one"
 	w := call("POST", base+"/attachments", form.FormDataContentType(), body.Bytes())
 	if w.Code != 200 {
