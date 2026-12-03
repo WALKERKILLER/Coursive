@@ -1,7 +1,7 @@
 part of 'study_canvas.dart';
 
 // The lecture's material, out of the player's tabs: subtitles, files,
-// practice, notes and conversations sit on a shelf beside the canvas and
+// notes and conversations sit on a shelf beside the canvas and
 // drag onto it as ordinary cards. Files fan out like a small stack of paper.
 // Contract: docs/study-canvas.md (课次素材).
 
@@ -14,7 +14,7 @@ class StudyAsset {
     this.size = const Size(420, 320),
   });
 
-  /// segments, file, quiz or note.
+  /// Subtitle segments, a course or folder file, or a note.
   final String kind;
   final String title;
   final Object? data;
@@ -272,6 +272,7 @@ class _ShelfState extends State<_Shelf> {
                         ? CourseFiles(
                             api: owner.widget.api,
                             courseId: ctl.lecture!.courseId,
+                            currentLecture: ctl.lectureId,
                             onOpen: (path) => owner._placeAsset(StudyAsset('file', file_path.posix.basename(path), data: path)),
                             dragFile: (path, tile) => _drag(StudyAsset('file', file_path.posix.basename(path), data: path), Icons.description_outlined, tile),
                           )

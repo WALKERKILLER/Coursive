@@ -13,12 +13,14 @@ class CourseFiles extends StatefulWidget {
     super.key,
     required this.api,
     required this.courseId,
+    this.currentLecture,
     this.onOpen,
     this.dragFile,
   });
 
   final Api api;
   final String courseId;
+  final String? currentLecture;
   final ValueChanged<String>? onOpen;
   final Widget Function(String path, Widget tile)? dragFile;
 
@@ -27,6 +29,7 @@ class CourseFiles extends StatefulWidget {
 }
 
 class _CourseFilesState extends State<CourseFiles> {
+  String _query = '';
   late Future<List> _files = _load();
 
   Future<List> _load() async =>
@@ -36,6 +39,7 @@ class _CourseFilesState extends State<CourseFiles> {
   void didUpdateWidget(CourseFiles oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.courseId != widget.courseId || oldWidget.api != widget.api) {
+      _query = '';
       _files = _load();
     }
   }
@@ -44,6 +48,9 @@ class _CourseFilesState extends State<CourseFiles> {
   Widget build(BuildContext context) => FutureBuilder<List>(
     future: _files,
     builder: (context, snapshot) {
+      if (snapshot.connectionState != ConnectionState.done) {
+        return const Center(child: CircularProgressIndicator());
+      }
       if (snapshot.hasError) {
         return Center(
           child: TextButton(
@@ -54,54 +61,92 @@ class _CourseFilesState extends State<CourseFiles> {
           ),
         );
       }
-      if (!snapshot.hasData) {
-        return const Center(child: CircularProgressIndicator());
-      }
       final placing = widget.onOpen != null || widget.dragFile != null;
       final files = snapshot.requireData
           .whereType<Map>()
           .where((file) => !placing || file['canvas_id'] == null)
           .toList();
       if (files.isEmpty) return Center(child: Text(l10n.studyShelfNoFiles));
-      return ListView.builder(
-        itemCount: files.length,
-        itemBuilder: (context, i) {
-          final file = files[i];
-          final path = file['path'] as String? ?? '';
-          final tile = ListTile(
-            leading: const Icon(Icons.description_outlined),
-            title: Text(
-              file['name'] as String,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
+      final groups = <String, List<Map>>{};
+      for (final file in files) {
+        if (!(file['name'] as String).toLowerCase().contains(_query)) continue;
+        (groups[file['lecture_id'] as String? ?? ''] ??= []).add(file);
+      }
+      final rows = <Object>[
+        for (final group in groups.entries) ...[
+          if (group.key.isEmpty)
+            l10n.courseSharedFiles
+          else if (group.key == widget.currentLecture)
+            l10n.courseCurrentFiles(
+              group.value.first['lecture'] as String? ?? group.key,
+            )
+          else
+            group.value.first['lecture'] as String? ?? group.key,
+          ...group.value,
+        ],
+      ];
+      return Column(
+        children: [
+          TextField(
+            key: ValueKey(widget.courseId),
+            decoration: InputDecoration(
+              prefixIcon: const Icon(Icons.search),
+              hintText: l10n.courseFileNameSearch,
             ),
-            subtitle: Text(path, maxLines: 1, overflow: TextOverflow.ellipsis),
-            enabled: path.isNotEmpty,
-            onTap: () {
-              final open = widget.onOpen;
-              if (open != null) {
-                open(path);
-              } else if (file['canvas_id'] case final String canvas) {
-                openCanvasSummary(context, {
-                  'id': canvas,
-                  'title': file['name'],
-                });
-              } else if (file['note_id'] case final String note) {
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => MarkdownMaterialPage.note(note),
+            onChanged: (value) =>
+                setState(() => _query = value.trim().toLowerCase()),
+          ),
+          Expanded(
+            child: rows.isEmpty
+                ? Center(child: Text(l10n.folderNoResults))
+                : ListView.builder(
+                    itemCount: rows.length,
+                    itemBuilder: (context, i) {
+                      final row = rows[i];
+                      if (row is String) {
+                        return Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                          child: Text(
+                            row,
+                            style: Theme.of(context).textTheme.titleSmall,
+                          ),
+                        );
+                      }
+                      return _fileTile(context, row as Map);
+                    },
                   ),
-                );
-              } else {
-                openLibraryFile(context, path);
-              }
-            },
-          );
-          return path.isEmpty
-              ? tile
-              : widget.dragFile?.call(path, tile) ?? tile;
-        },
+          ),
+        ],
       );
     },
   );
+
+  Widget _fileTile(BuildContext context, Map file) {
+    final path = file['path'] as String? ?? '';
+    final tile = ListTile(
+      leading: const Icon(Icons.description_outlined),
+      title: Text(
+        file['name'] as String,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+      ),
+      subtitle: Text(path, maxLines: 1, overflow: TextOverflow.ellipsis),
+      enabled: path.isNotEmpty,
+      onTap: () {
+        final open = widget.onOpen;
+        if (open != null) {
+          open(path);
+        } else if (file['canvas_id'] case final String canvas) {
+          openCanvasSummary(context, {'id': canvas, 'title': file['name']});
+        } else if (file['note_id'] case final String note) {
+          Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => MarkdownMaterialPage.note(note)),
+          );
+        } else {
+          openLibraryFile(context, path);
+        }
+      },
+    );
+    return path.isEmpty ? tile : widget.dragFile?.call(path, tile) ?? tile;
+  }
 }

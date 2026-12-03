@@ -47,16 +47,24 @@ extension _StudyModules on StudyCanvasState {
 
   Future<void> _courseMaterials() async {
     final course = widget.ctl.lecture?.courseId;
-    if (course == null) {
-      _toast('课程信息尚未加载，请稍后重试');
-      return;
-    }
+    if (course == null) return;
     final chosen = await showDialog<String>(
       context: context,
-      builder: (_) => _CourseMaterials(
-        api: widget.api,
-        course: course,
-        current: widget.ctl.lectureId,
+      builder: (dialog) => AlertDialog(
+        title: Text(l10n.studyCourseMaterials),
+        content: SizedBox(
+          width: 680,
+          height: 460,
+          child: CourseFiles(
+            api: widget.api,
+            courseId: course,
+            currentLecture: widget.ctl.lectureId,
+            onOpen: (path) => Navigator.pop(dialog, path),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialog), child: Text(l10n.commonClose)),
+        ],
       ),
     );
     if (chosen != null && mounted) {
@@ -104,163 +112,6 @@ extension _StudyModules on StudyCanvasState {
     );
   }
 
-  Future<void> _videoModules() async {
-    final action = await showDialog<String>(
-      context: context,
-      builder: (c) => SimpleDialog(
-        title: const Text('视频模块'),
-        children: [
-          SimpleDialogOption(
-            onPressed: () => Navigator.pop(c, 'lecture'),
-            child: const Text('定位当前课程视频'),
-          ),
-          SimpleDialogOption(
-            onPressed: () => Navigator.pop(c, 'import'),
-            child: const Text('导入本地视频'),
-          ),
-          SimpleDialogOption(
-            onPressed: () => Navigator.pop(c, 'course'),
-            child: const Text('从课程资料选择视频'),
-          ),
-        ],
-      ),
-    );
-    if (!mounted) return;
-    if (action == 'import') await _import();
-    if (action == 'course') await _courseMaterials();
-    if (action == 'lecture') {
-      final card = _primaryRecording(document!, widget.ctl.lectureId);
-      if (card == null) {
-        openLectureReader();
-        return;
-      }
-      document!.camera =
-          _view.size.center(Offset.zero) - card.rect.center * document!.zoom;
-      _cameraChanged();
-    }
-  }
-}
-
-class _CourseMaterials extends StatefulWidget {
-  const _CourseMaterials({
-    required this.api,
-    required this.course,
-    required this.current,
-  });
-  final Api api;
-  final String course, current;
-  @override
-  State<_CourseMaterials> createState() => _CourseMaterialsState();
-}
-
-class _CourseMaterialsState extends State<_CourseMaterials> {
-  List<Map>? items;
-  String? error;
-  String filter = '';
-  @override
-  void initState() {
-    super.initState();
-    load();
-  }
-
-  Future<void> load() async {
-    setState(() {
-      items = null;
-      error = null;
-    });
-    try {
-      final out = await widget.api.libraryCatalog(courseId: widget.course);
-      if (mounted) setState(() => items = (out as List).cast<Map>());
-    } catch (e) {
-      if (mounted) setState(() => error = '$e');
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final groups = <String, List<Map>>{};
-    for (final item in items ?? <Map>[]) {
-      if (!'${item['name']}'.toLowerCase().contains(filter.toLowerCase())) {
-        continue;
-      }
-      final group = '${item['lecture'] ?? '课程公共资料'}';
-      (groups[group] ??= []).add(item);
-    }
-    return AlertDialog(
-      title: const Text('本课程全部资料'),
-      content: SizedBox(
-        width: 680,
-        height: 460,
-        child: Column(
-          children: [
-            TextField(
-              onChanged: (v) => setState(() => filter = v),
-              decoration: const InputDecoration(
-                prefixIcon: Icon(Icons.search),
-                hintText: '搜索文件名 · 按课次分组',
-              ),
-            ),
-            Expanded(
-              child: error != null
-                  ? Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(error!),
-                          TextButton(onPressed: load, child: const Text('重试')),
-                        ],
-                      ),
-                    )
-                  : items == null
-                  ? const Center(child: CircularProgressIndicator())
-                  : items!.isEmpty
-                  ? const Center(child: Text('这门课程还没有本地资料。可先在资料库下载，或通过“文件”导入。'))
-                  : ListView(
-                      children: [
-                        for (final group in groups.entries) ...[
-                          Padding(
-                            padding: const EdgeInsets.only(top: 18, bottom: 4),
-                            child: Text(
-                              group.key,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                          for (final item in group.value)
-                            ListTile(
-                              dense: true,
-                              title: Text('${item['name']}'),
-                              subtitle: Text(
-                                '${item['file_type']} ${item['lecture_id'] == widget.current ? ' · 当前课次' : ''}',
-                              ),
-                              trailing:
-                                  (item['path'] as String?)?.isNotEmpty == true
-                                  ? TextButton(
-                                      onPressed: () =>
-                                          Navigator.pop(context, item['path']),
-                                      child: const Text('放入画布'),
-                                    )
-                                  : const Text(
-                                      '暂不支持此格式',
-                                      style: TextStyle(fontSize: 11),
-                                    ),
-                            ),
-                        ],
-                      ],
-                    ),
-            ),
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('关闭'),
-        ),
-      ],
-    );
-  }
 }
 
 class _ConversationBody extends StatefulWidget {

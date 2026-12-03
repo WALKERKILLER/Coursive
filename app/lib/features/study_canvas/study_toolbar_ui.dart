@@ -341,7 +341,7 @@ extension _StudyToolbars on StudyCanvasState {
         case 'course':
           _courseMaterials();
         case 'video':
-          _videoModules();
+          openLectureReader();
         case 'save':
           flush();
         case 'fit':
@@ -372,8 +372,8 @@ extension _StudyToolbars on StudyCanvasState {
       else if (_status != l10n.studySaved)
         PopupMenuItem(enabled: false, child: Text(_status)),
       if (!widget.standalone) ...[
-        PopupMenuItem(value: 'course', child: Text(l10n.studyCourseMaterials)),
-        PopupMenuItem(value: 'video', child: Text(l10n.assetVideo)),
+        PopupMenuItem(value: 'course', enabled: widget.ctl.lecture?.courseId != null, child: Text(l10n.studyCourseMaterials)),
+        PopupMenuItem(value: 'video', child: Text(l10n.studyOpenRecording)),
         const PopupMenuDivider(),
       ],
       if (!_showZoomControls)

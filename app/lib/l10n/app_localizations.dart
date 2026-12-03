@@ -9188,6 +9188,30 @@ abstract class AppLocalizations {
   /// **'画布菜单'**
   String get studyCanvasMenu;
 
+  /// No description provided for @courseFileNameSearch.
+  ///
+  /// In zh, this message translates to:
+  /// **'搜索文件名'**
+  String get courseFileNameSearch;
+
+  /// No description provided for @courseSharedFiles.
+  ///
+  /// In zh, this message translates to:
+  /// **'课程公共资料'**
+  String get courseSharedFiles;
+
+  /// No description provided for @courseCurrentFiles.
+  ///
+  /// In zh, this message translates to:
+  /// **'{lecture} · 当前课次'**
+  String courseCurrentFiles(String lecture);
+
+  /// No description provided for @studyOpenRecording.
+  ///
+  /// In zh, this message translates to:
+  /// **'打开本课录像'**
+  String get studyOpenRecording;
+
   /// No description provided for @studyCourseMaterials.
   ///
   /// In zh, this message translates to:

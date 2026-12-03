@@ -21,7 +21,12 @@ class _CatalogApi extends FolderApi {
   Future<dynamic> libraryCatalog({String? courseId}) async {
     requests.add(courseId);
     return [
-      {'name': 'Lab 4.pdf', 'path': '$courseId/Lab 4.pdf'},
+      {
+        'name': 'Lab 4.pdf',
+        'path': '$courseId/Lab 4.pdf',
+        'lecture_id': 'lecture-4',
+        'lecture': 'Laboratory',
+      },
       {
         'name': 'Board',
         'canvas_id': _canvasId,
@@ -77,6 +82,40 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('os/Lab 4.pdf'), findsOneWidget);
       expect(api.requests, ['os']);
+    },
+  );
+
+  testWidgets(
+    'filtering course originals retains lecture grouping and resets between courses',
+    (t) async {
+      final api = _CatalogApi();
+      addTearDown(api.changes.close);
+      Widget files(String course) => MaterialApp(
+        home: Scaffold(
+          body: CourseFiles(
+            api: api,
+            courseId: course,
+            currentLecture: 'lecture-4',
+            onOpen: (_) {},
+          ),
+        ),
+      );
+      await t.pumpWidget(files('os'));
+      await t.pumpAndSettle();
+      expect(find.text(l10n.courseCurrentFiles('Laboratory')), findsOneWidget);
+      expect(find.text(l10n.courseSharedFiles), findsOneWidget);
+      await t.enterText(find.byType(TextField), 'LAB');
+      await t.pump();
+      expect(find.text('Lab 4.pdf'), findsOneWidget);
+      expect(find.text(l10n.courseSharedFiles), findsNothing);
+      await t.enterText(find.byType(TextField), 'missing');
+      await t.pump();
+      expect(find.text(l10n.folderNoResults), findsOneWidget);
+      await t.pumpWidget(files('math'));
+      await t.pumpAndSettle();
+      expect(find.text('math/Lab 4.pdf'), findsOneWidget);
+      expect(find.text('missing'), findsNothing);
+      expect(api.requests, ['os', 'math']);
     },
   );
 

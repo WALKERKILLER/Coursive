@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:coursive/core/models.dart';
+import 'package:coursive/l10n/l10n.dart';
+import 'package:coursive/features/courseware/course_files.dart';
 import 'package:coursive/features/study_canvas/study_canvas.dart';
 import 'package:coursive/features/study_canvas/study_document.dart';
 import 'study_canvas_ui_test.dart' as fixture;
@@ -68,7 +70,52 @@ class ShelfPlayer extends fixture.FixturePlayer {
   void seekTo(int ms) => sought = ms;
 }
 
+class _CoursePlayer extends ShelfPlayer {
+  @override
+  Lecture get lecture => Lecture({'id': lectureId, 'course_id': 'os', 'title': 'OS recording'});
+}
+
+class _CourseMaterialApi extends fixture.FixtureApi {
+  _CourseMaterialApi() : super(StudyDocument().json());
+  final placed = <String>[];
+  @override
+  Future<dynamic> libraryCatalog({String? courseId}) async => [
+    {'name': 'Original.md', 'path': '$courseId/Original.md', 'lecture_id': 'fixture', 'lecture': 'Week one'},
+  ];
+  @override
+  Future<dynamic> importCanvasMaterial(String id, String path) async {
+    placed.add('$id $path');
+    return {'objects': [{'id':'imported', 'type':'markdown', 'text':'Original text', 'w':320, 'h':180}]};
+  }
+}
+
 void main() {
+  testWidgets('canvas menu places a course original and opens the recording directly', (t) async {
+    final api = _CourseMaterialApi();
+    final key = await fixture.open(t, api, player: _CoursePlayer(), video: const Text('Recording preview'));
+    Future<void> menu() async {
+      await t.tap(find.byTooltip(l10n.studyCanvasMenu));
+      await t.pumpAndSettle();
+    }
+    await menu();
+    await t.tap(find.text(l10n.studyCourseMaterials));
+    await t.pumpAndSettle();
+    expect(find.descendant(of: find.byType(AlertDialog), matching: find.byType(CourseFiles)), findsOneWidget);
+    expect(find.text(l10n.courseCurrentFiles('Week one')), findsOneWidget);
+    await t.tap(find.text('Original.md'));
+    await t.pumpAndSettle();
+    expect(api.placed, ['lec:fixture os/Original.md']);
+    expect(key.currentState!.document!.cards.single.text, 'Original text');
+    await menu();
+    await t.tap(find.text(l10n.studyOpenRecording));
+    await t.pumpAndSettle();
+    expect(find.text('Recording preview'), findsOneWidget);
+    expect(find.byType(SimpleDialog), findsNothing);
+    expect(key.currentState!.document!.cards, hasLength(1));
+    await t.pumpWidget(const SizedBox());
+    await t.pumpAndSettle();
+  });
+
   testWidgets('opening history reads the sidecar on demand and keeps the board empty', (t) async {
     final api = AnswerApi(StudyDocument().json())
       ..conversations['sidebar-saved'] = {

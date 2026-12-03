@@ -5257,6 +5257,20 @@ class AppLocalizationsZh extends AppLocalizations {
   String get studyCanvasMenu => '画布菜单';
 
   @override
+  String get courseFileNameSearch => '搜索文件名';
+
+  @override
+  String get courseSharedFiles => '课程公共资料';
+
+  @override
+  String courseCurrentFiles(String lecture) {
+    return '$lecture · 当前课次';
+  }
+
+  @override
+  String get studyOpenRecording => '打开本课录像';
+
+  @override
   String get studyCourseMaterials => '课程资料';
 
   @override
