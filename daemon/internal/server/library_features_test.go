@@ -94,7 +94,7 @@ func TestExpiredCampusLoginStillServesAuthenticatedLocalVideo(t *testing.T) {
 	s := &Server{Token: "test", St: st, Lib: lib, Sources: &sources.Registry{}, Bus: events.New(), Agent: &agent.Supervisor{}}
 	h := s.Handler()
 	archived := lib.Abs(lec.Dir + "/study-canvas.json")
-	const originalBoard = `{"version":9,"strokes":[{"id":"old-handwriting"}]}`
+	const originalBoard = `{"objects":{"old-card":{"title":"Lecture"}},"strokes":[{"id":"old-handwriting"}],"version":9}`
 	if e := os.WriteFile(archived, []byte(originalBoard), 0600); e != nil {
 		t.Fatal(e)
 	}

@@ -314,8 +314,19 @@ func (h CanvasHandle) document() (StudyDocument, error) {
 	}
 	var d StudyDocument
 	e = json.Unmarshal(b, &d)
-	if e != nil {
-		return d, fmt.Errorf("画布文件无法读取：%w", e)
+	if e != nil || d.Version == 0 {
+		// Retired objects can have a different JSON shape. Identify their
+		// version independently of decoding those fields.
+		var header struct {
+			Version *int `json:"version"`
+		}
+		if json.Unmarshal(b, &header) == nil && header.Version != nil && *header.Version != studyDocumentVersion {
+			return StudyDocument{}, ErrStudyFormat
+		}
+		if e != nil {
+			return StudyDocument{}, fmt.Errorf("画布文件无法读取：%w", e)
+		}
+		return StudyDocument{}, ErrStudyInvalid
 	}
 	if err := d.checkFormat(); err != nil {
 		return StudyDocument{}, err

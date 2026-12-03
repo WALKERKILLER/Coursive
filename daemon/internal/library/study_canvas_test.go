@@ -63,6 +63,35 @@ func TestRetiredCanvasCannotReplaceCourseMaterials(t *testing.T) {
 	}
 }
 
+func TestRecordingFallbackRequiresAnExplicitUnsupportedVersion(t *testing.T) {
+	l, _ := reviewFixture(t)
+	lecture, err := l.Store.Lecture(t.Context(), "one")
+	if err != nil {
+		t.Fatal(err)
+	}
+	board := l.Abs(lecture.Dir + "/study-canvas.json")
+	for _, tc := range []struct {
+		data        string
+		unsupported bool
+	}{
+		{`{"objects":{},"version":9}`, true},
+		{`{"objects":{},"version":11}`, true},
+		{`{"version":0}`, true},
+		{`{"objects":{},"version":10}`, false},
+		{`{"version":"9"}`, false},
+		{`{"version":null}`, false},
+		{`{}`, false},
+		{`{"version":9`, false},
+	} {
+		if err := os.WriteFile(board, []byte(tc.data), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := l.CanvasDocument(t.Context(), "lec:one", nil); err == nil || errors.Is(err, ErrStudyFormat) != tc.unsupported {
+			t.Errorf("%s: unexpected result %v", tc.data, err)
+		}
+	}
+}
+
 func TestStudyCanvasPersistenceRevisionAndLimits(t *testing.T) {
 	l, _ := reviewFixture(t)
 	ctx := context.Background()
