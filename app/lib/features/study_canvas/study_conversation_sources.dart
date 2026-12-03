@@ -65,7 +65,9 @@ class _SourceTray extends StatefulWidget {
     required this.sources,
     required this.loading,
     required this.reading,
-    required this.build,
+    required this.onFocus,
+    this.onEditVideo,
+    this.onRemove,
     required this.trailing,
   });
 
@@ -74,7 +76,8 @@ class _SourceTray extends StatefulWidget {
 
   /// Card ids being read now.
   final Set<String> reading;
-  final Widget Function(Map source, {required bool row}) build;
+  final ValueChanged<Map> onFocus;
+  final ValueChanged<Map>? onEditVideo, onRemove;
   final List<Widget> trailing;
 
   @override
@@ -87,6 +90,17 @@ class _SourceTrayState extends State<_SourceTray> {
 
   bool _isReading(Map s) =>
       widget.reading.contains('${(s['anchor'] as Map?)?['object_id']}');
+
+  Widget _item(Map source, {required bool row}) => _BoundSource(
+    source: source,
+    row: row,
+    reading: _isReading(source),
+    onFocus: () => widget.onFocus(source),
+    onRemove: widget.onRemove == null ? null : () => widget.onRemove!(source),
+    onEditTime: source['kind'] == 'video' && widget.onEditVideo != null
+        ? () => widget.onEditVideo!(source)
+        : null,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -107,7 +121,8 @@ class _SourceTrayState extends State<_SourceTray> {
                     final tt = Theme.of(context).textTheme;
                     final needed = sources.fold<double>(
                       0,
-                      (w, s) => w + _SourcePill.width(s, tt, scaler) + Space.xs,
+                      (w, s) =>
+                          w + _BoundSource.width(s, tt, scaler) + Space.xs,
                     );
                     // One material never folds; its name gives way instead.
                     final folded =
@@ -143,7 +158,7 @@ class _SourceTrayState extends State<_SourceTray> {
                                   padding: const EdgeInsetsDirectional.only(
                                     end: Space.xs,
                                   ),
-                                  child: widget.build(s, row: false),
+                                  child: _item(s, row: false),
                                 ),
                               ),
                           if (widget.loading)
@@ -185,9 +200,7 @@ class _SourceTrayState extends State<_SourceTray> {
                     child: ListView(
                       shrinkWrap: true,
                       padding: const EdgeInsets.symmetric(vertical: Space.xs),
-                      children: [
-                        for (final s in sources) widget.build(s, row: true),
-                      ],
+                      children: [for (final s in sources) _item(s, row: true)],
                     ),
                   ),
                 )
@@ -308,11 +321,11 @@ class _TraySummary extends StatelessWidget {
   }
 }
 
-/// A bound material in the opened list: the whole name, its range, whether
-/// it is being read, and a remove button that is always reachable.
-class _SourceRow extends StatelessWidget {
-  const _SourceRow({
+/// One bound source, shown inline or at full width in the expanded list.
+class _BoundSource extends StatelessWidget {
+  const _BoundSource({
     required this.source,
+    required this.row,
     required this.reading,
     required this.onFocus,
     this.onRemove,
@@ -320,113 +333,20 @@ class _SourceRow extends StatelessWidget {
   });
 
   final Map source;
-  final bool reading;
+  final bool row, reading;
   final VoidCallback onFocus;
   final VoidCallback? onRemove, onEditTime;
 
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final tt = Theme.of(context).textTheme;
-    final detail = _SourcePill.detail(source);
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: Space.xs,
-        vertical: Space.xxs,
-      ),
-      child: ReadingGlow(
-        active: reading,
-        radius: Corners.sm,
-        halo: 4,
-        child: Material(
-          key: ValueKey('study-source-row-${source['id']}'),
-          type: MaterialType.transparency,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(Corners.sm),
-            onTap: onFocus,
-            child: SizedBox(
-              height: 36,
-              child: Row(
-                children: [
-                  const SizedBox(width: Space.sm),
-                  Icon(
-                    _sourceIcon(source),
-                    size: 16,
-                    color: cs.onSurfaceVariant,
-                  ),
-                  const SizedBox(width: Space.sm),
-                  Expanded(
-                    child: Text(
-                      '${source['label']}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: tt.labelLarge?.copyWith(color: cs.onSurface),
-                    ),
-                  ),
-                  if (detail != null)
-                    GestureDetector(
-                      onTap: onEditTime,
-                      child: Text(
-                        detail,
-                        style: tt.labelSmall?.copyWith(
-                          color: cs.onSurfaceVariant,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                          decoration: onEditTime == null
-                              ? null
-                              : TextDecoration.underline,
-                          decorationStyle: TextDecorationStyle.dotted,
-                        ),
-                      ),
-                    ),
-                  if (reading) ...[
-                    const SizedBox(width: Space.sm),
-                    const ReadingOrb(size: 8),
-                  ],
-                  if (onRemove != null)
-                    IconButton(
-                      tooltip: l10n.studyRemoveSource,
-                      iconSize: 16,
-                      visualDensity: VisualDensity.compact,
-                      onPressed: onRemove,
-                      icon: const Icon(Icons.close_rounded),
-                    )
-                  else
-                    const SizedBox(width: Space.sm),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// A bound material in the composer: tap to find it on the canvas.
-class _SourcePill extends StatelessWidget {
-  const _SourcePill({
-    required this.source,
-    required this.reading,
-    required this.onFocus,
-    this.onRemove,
-    this.onEditTime,
-  });
-  final Map source;
-  final bool reading;
-  final VoidCallback onFocus;
-  final VoidCallback? onRemove, onEditTime;
-
-  /// The page or time range shown after a material's name.
   static String? detail(Map source) {
-    final a = source['anchor'] as Map? ?? const {};
-    final page = a['page'];
-    if (page != null) return l10n.studySourcePage(page);
-    return source['kind'] == 'video'
-        ? l10n.studyVideoRange(
-            ((a['time_start_ms'] as num? ?? 0) / 1000).round(),
-            ((a['time_end_ms'] as num? ?? 0) / 1000).round(),
-          )
-        : null;
+    final anchor = source['anchor'] as Map? ?? const {};
+    if (source['kind'] == 'video') {
+      return l10n.studyVideoRange(
+        ((anchor['time_start_ms'] as num? ?? 0) / 1000).round(),
+        ((anchor['time_end_ms'] as num? ?? 60000) / 1000).round(),
+      );
+    }
+    final page = anchor['page'];
+    return page is int && page > 0 ? l10n.studySourcePage(page) : null;
   }
 
   /// The width [build] lays a pill out at, with its remove button: the
@@ -455,83 +375,113 @@ class _SourcePill extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     final label = '${source['label']}';
-    final detail = _SourcePill.detail(source);
-    return ReadingGlow(
-      active: reading,
-      child: AnimatedContainer(
-        duration: Motion.short4,
-        decoration: ShapeDecoration(
-          shape: const StadiumBorder(),
-          color: reading
+    final range = detail(source);
+    final shape = row
+        ? RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(Corners.sm),
+          )
+        : const StadiumBorder();
+    final name = Text(
+      label,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: (row ? tt.labelLarge : tt.labelMedium)?.copyWith(
+        color: cs.onSurface,
+      ),
+    );
+    return Padding(
+      padding: row
+          ? const EdgeInsets.symmetric(
+              horizontal: Space.xs,
+              vertical: Space.xxs,
+            )
+          : EdgeInsets.zero,
+      child: ReadingGlow(
+        active: reading,
+        radius: row ? Corners.sm : 999,
+        halo: row ? 4 : 6,
+        child: Material(
+          key: row ? ValueKey('study-source-row-${source['id']}') : null,
+          color: row
+              ? Colors.transparent
+              : reading
               ? cs.surfaceContainerHighest
               : cs.onSurface.withValues(alpha: .06),
-        ),
-        child: Material(
-          type: MaterialType.transparency,
+          shape: shape,
+          animationDuration: Motion.short4,
           child: InkWell(
-            customBorder: const StadiumBorder(),
+            customBorder: shape,
             onTap: onFocus,
             child: Padding(
-              padding: EdgeInsetsDirectional.fromSTEB(
-                Space.sm + 2,
-                0,
-                onRemove == null ? Space.md : 0,
-                0,
+              padding: EdgeInsetsDirectional.only(
+                start: row ? Space.sm : Space.sm + 2,
+                end: onRemove != null
+                    ? 0
+                    : row
+                    ? Space.sm
+                    : Space.md,
               ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    _sourceIcon(source),
-                    size: 16,
-                    color: reading ? cs.onSurface : cs.onSurfaceVariant,
-                  ),
-                  const SizedBox(width: Space.xs + 2),
-                  Flexible(
-                    child: Tooltip(
-                      message: label,
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 160),
+              child: SizedBox(
+                height: row ? 36 : 28,
+                child: Row(
+                  mainAxisSize: row ? MainAxisSize.max : MainAxisSize.min,
+                  children: [
+                    Icon(
+                      _sourceIcon(source),
+                      size: 16,
+                      color: reading ? cs.onSurface : cs.onSurfaceVariant,
+                    ),
+                    SizedBox(width: row ? Space.sm : Space.xs + 2),
+                    if (row)
+                      Expanded(child: name)
+                    else
+                      Flexible(
+                        child: Tooltip(
+                          message: label,
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 160),
+                            child: name,
+                          ),
+                        ),
+                      ),
+                    if (range != null) ...[
+                      const SizedBox(width: Space.xs),
+                      GestureDetector(
+                        onTap: onEditTime,
                         child: Text(
-                          label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: tt.labelMedium?.copyWith(color: cs.onSurface),
+                          range,
+                          style: tt.labelSmall?.copyWith(
+                            color: cs.onSurfaceVariant,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                            decoration: onEditTime == null
+                                ? null
+                                : TextDecoration.underline,
+                            decorationStyle: TextDecorationStyle.dotted,
+                          ),
                         ),
                       ),
-                    ),
-                  ),
-                  if (detail != null) ...[
-                    const SizedBox(width: Space.xs),
-                    GestureDetector(
-                      onTap: onEditTime,
-                      child: Text(
-                        detail,
-                        style: tt.labelSmall?.copyWith(
-                          color: cs.onSurfaceVariant,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                          decoration: onEditTime == null
-                              ? null
-                              : TextDecoration.underline,
-                          decorationStyle: TextDecorationStyle.dotted,
-                        ),
+                    ],
+                    if (row && reading) ...[
+                      const SizedBox(width: Space.sm),
+                      const ReadingOrb(size: 8),
+                    ],
+                    if (onRemove != null)
+                      IconButton(
+                        tooltip: l10n.studyRemoveSource,
+                        visualDensity: VisualDensity.compact,
+                        iconSize: row ? 16 : 14,
+                        constraints: row
+                            ? null
+                            : const BoxConstraints.tightFor(
+                                width: 28,
+                                height: 28,
+                              ),
+                        padding: row ? null : EdgeInsets.zero,
+                        onPressed: onRemove,
+                        icon: const Icon(Icons.close_rounded),
                       ),
-                    ),
                   ],
-                  if (onRemove != null)
-                    IconButton(
-                      tooltip: l10n.studyRemoveSource,
-                      visualDensity: VisualDensity.compact,
-                      iconSize: 14,
-                      constraints: const BoxConstraints.tightFor(
-                        width: 28,
-                        height: 28,
-                      ),
-                      padding: EdgeInsets.zero,
-                      onPressed: onRemove,
-                      icon: const Icon(Icons.close_rounded),
-                    ),
-                ],
+                ),
               ),
             ),
           ),

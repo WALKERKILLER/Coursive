@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:coursive/features/study_canvas/reading_glow.dart';
 import 'package:coursive/features/study_canvas/study_document.dart';
+
 import 'study_canvas_ui_test.dart' as fixture;
 import 'study_grounded_answers_test.dart' as grounded;
 
@@ -23,7 +24,8 @@ StudyDocument canvas(int n) => grounded.canvas()
 
 /// Context for whatever is bound; a run, once started, reads `m2`.
 class TrayApi extends fixture.FixtureApi {
-  TrayApi(int n) : super(canvas(n).json());
+  TrayApi(int n, {this.ranged = false}) : super(canvas(n).json());
+  final bool ranged;
   bool running = false;
 
   @override
@@ -34,11 +36,18 @@ class TrayApi extends fixture.FixtureApi {
         for (final o in query['objects'] as List? ?? const [])
           {
             'id': 'object-$o',
-            'kind': 'text',
+            'kind': ranged && o == 'm1' ? 'video' : 'text',
             'label': '第 ${'$o'.substring(1)} 份课堂讲义（含板书与例题推导）',
             'text': '材料',
             'availability': 'text',
-            'anchor': {'object_id': '$o'},
+            'anchor': {
+              'object_id': '$o',
+              if (ranged) 'page': o == 'm2' ? 3 : 0,
+              if (ranged && o == 'm1') ...{
+                'time_start_ms': 12000,
+                'time_end_ms': 28000,
+              },
+            },
           },
       ],
     };
@@ -59,8 +68,8 @@ class TrayApi extends fixture.FixtureApi {
       : super.canvasRun(id);
 }
 
-Future<TrayApi> openWith(WidgetTester t, int n) async {
-  final api = TrayApi(n);
+Future<TrayApi> openWith(WidgetTester t, int n, {bool ranged = false}) async {
+  final api = TrayApi(n, ranged: ranged);
   api.conversations['sidebar-chat'] = {
     'version': 1,
     'revision': 1,
@@ -87,6 +96,33 @@ Finder get vision =>
     find.ancestor(of: find.text('看图'), matching: find.byType(FilterChip));
 
 void main() {
+  for (final count in [1, 6]) {
+    testWidgets(
+      'video range opens the interval editor with $count bound sources',
+      (t) async {
+        await openWith(t, count, ranged: true);
+        if (count > 1) {
+          await t.tap(summary);
+          await t.pumpAndSettle();
+          expect(find.text('第 3 页'), findsOneWidget);
+        }
+        expect(find.text('第 0 页'), findsNothing);
+        await t.tap(find.text('12–28 秒'));
+        await t.pumpAndSettle();
+        final fields = t.widgetList<TextField>(
+          find.descendant(
+            of: find.byType(AlertDialog),
+            matching: find.byType(TextField),
+          ),
+        );
+        expect(fields.map((f) => f.controller!.text), ['12.0', '28.0']);
+        await t.tap(find.text('取消'));
+        await t.pumpAndSettle();
+        await grounded.close(t);
+      },
+    );
+  }
+
   testWidgets('materials that fit stay in one line with their remove buttons', (
     t,
   ) async {

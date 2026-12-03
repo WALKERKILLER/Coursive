@@ -392,7 +392,9 @@ class _ConversationViewState extends State<_ConversationView> {
                             },
                           ),
                   ),
-                  if (evidence != null && (raw['result'] as Map)['schema_version'] == 2 && raw['state'] == 'done')
+                  if (evidence != null &&
+                      (raw['result'] as Map)['schema_version'] == 2 &&
+                      raw['state'] == 'done')
                     Padding(
                       padding: const EdgeInsets.only(top: Space.sm),
                       child: _Provenance(
@@ -600,44 +602,15 @@ class _ConversationViewState extends State<_ConversationView> {
                         sources: sources.toList(),
                         loading: widget.loading,
                         reading: _readingNow(widget.live, widget.sources),
-                        build: (s, {required bool row}) {
-                          final id = '${(s['anchor'] as Map?)?['object_id']}';
-                          final reading = _readingNow(
-                            widget.live,
-                            widget.sources,
-                          ).contains(id);
-                          void onFocus() => owner._focusSource(
-                            StudyAnchor.fromJson(s['anchor'] as Map),
-                          );
-                          final onEditTime =
-                              s['kind'] == 'video' &&
-                                  !widget.busy &&
-                                  !widget.loading &&
-                                  widget.onEditVideo != null
-                              ? () => widget.onEditVideo!(s)
-                              : null;
-                          final onRemove =
-                              widget.busy ||
-                                  widget.loading ||
-                                  widget.onRemoveSource == null
-                              ? null
-                              : () => widget.onRemoveSource!(s);
-                          return row
-                              ? _SourceRow(
-                                  source: s,
-                                  reading: reading,
-                                  onFocus: onFocus,
-                                  onEditTime: onEditTime,
-                                  onRemove: onRemove,
-                                )
-                              : _SourcePill(
-                                  source: s,
-                                  reading: reading,
-                                  onFocus: onFocus,
-                                  onEditTime: onEditTime,
-                                  onRemove: onRemove,
-                                );
-                        },
+                        onFocus: (s) => owner._focusSource(
+                          StudyAnchor.fromJson(s['anchor'] as Map),
+                        ),
+                        onEditVideo: widget.busy || widget.loading
+                            ? null
+                            : widget.onEditVideo,
+                        onRemove: widget.busy || widget.loading
+                            ? null
+                            : widget.onRemoveSource,
                         trailing: [
                           if (showScope)
                             Padding(
