@@ -191,6 +191,10 @@ class _NotebookPageState extends State<_NotebookPage> {
           name: widget.title,
           initialCardId: widget.initialCardId,
           initialFiles: widget.files,
+          onNewCanvas: () async {
+            if (await canvas.currentState?.flush() != true || !context.mounted) return;
+            await createBlankCanvas(context, '');
+          },
           onBack: close,
         ),
       ),
