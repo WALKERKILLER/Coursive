@@ -24,7 +24,7 @@ import '../assistant/assistant_presentation.dart';
 import '../courses/course_page.dart';
 import '../library/notebooks.dart';
 import '../notifications/notification_center.dart';
-import '../player/player_page.dart';
+import '../study_canvas/canvas_page.dart';
 import '../profile/profile_dialog.dart';
 import '../schedule/schedule_kind.dart';
 import '../schedule/schedule_store.dart';
@@ -947,7 +947,7 @@ class _ContinueTileState extends State<_ContinueTile> {
 }
 
 void _play(BuildContext context, Lecture lecture) => Navigator.of(context, rootNavigator: true).push(
-  MaterialPageRoute(builder: (_) => PlayerPage(lectureId: lecture.id)),
+  MaterialPageRoute(builder: (_) => CanvasPage(id: 'lec:${lecture.id}')),
 );
 
 double _played(Lecture l) {

@@ -2470,18 +2470,18 @@ class StudyCanvasState extends State<StudyCanvas>
 
   @override
   Widget build(BuildContext context) {
-    if (_loadError != null)
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text('画布打开失败：$_loadError'),
-            TextButton(onPressed: _load, child: const Text('重试')),
-          ],
-        ),
-      );
     final d = document;
-    if (d == null) return const Center(child: CircularProgressIndicator());
+    if (d == null || _loadError != null) {
+      return Scaffold(
+        appBar: AppBar(leading: BackButton(onPressed: widget.onBack)),
+        body: Center(child: _loadError == null
+            ? const CircularProgressIndicator()
+            : Column(mainAxisSize: MainAxisSize.min, children: [
+                Text('画布打开失败：$_loadError'),
+                TextButton(onPressed: _load, child: const Text('重试')),
+              ])),
+      );
+    }
     for (final card in d.cards) {
       if (card.passageLinked && card.collapsed && card.unfoldedLayoutWidth == null) {
         _fitFoldedAside(card);

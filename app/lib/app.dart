@@ -10,7 +10,7 @@ import 'core/daemon_service.dart';
 import 'features/assistant/assistant_panel.dart';
 import 'features/assistant/assistant_presentation.dart';
 import 'features/assistant/tasks_page.dart';
-import 'features/player/player_page.dart';
+import 'features/study_canvas/canvas_page.dart';
 import 'features/player/recording_page_builder.dart';
 import 'features/setup/workspace_setup_page.dart';
 import 'reference_routes.dart';
@@ -76,7 +76,8 @@ class CoursiveApp extends StatelessWidget {
                 providers: [
                   Provider<OpenReference>.value(value: routeReference),
                   Provider<AssistantViewBuilder>.value(value: _buildAssistantView),
-                  Provider<RecordingPageBuilder>.value(value: PlayerPage.new),
+                  Provider<RecordingPageBuilder>.value(value: ({required lectureId, startMs, required playbackTicket}) =>
+                      CanvasPage(id: 'lec:$lectureId', startMs: startMs, playbackTicket: playbackTicket)),
                 ],
                 child: TaskRunListener(
                   messenger: rootMessenger,

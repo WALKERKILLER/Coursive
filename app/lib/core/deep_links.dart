@@ -5,7 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:window_manager/window_manager.dart';
 
 import 'shell_navigation.dart';
-import '../features/player/player_page.dart';
+import '../features/study_canvas/canvas_page.dart';
 import 'reference_navigation.dart';
 import 'study_reference.dart';
 
@@ -60,7 +60,7 @@ class DeepLinks {
         openRef(context, TimeRef(ref.lectureId, ref.seconds));
       } else if (ref is LectureRef) {
         Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(
-          builder: (_) => PlayerPage(lectureId: ref.lectureId, startInCanvas: true),
+          builder: (_) => CanvasPage(id: 'lec:${ref.lectureId}', startInCanvas: true),
         ));
       } else if (ref != null) {
         openRef(context, ref);

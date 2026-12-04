@@ -355,11 +355,11 @@ class PlayerHub extends ValueNotifier<PlayerHandle?> {
   PlayerHub() : super(null);
   bool _disposed = false;
 
-  void detach(PlayerHandle player) {
+  void detach(PlayerHandle player, {PlayerHandle? Function()? restore}) {
     // Route disposal runs while Flutter locks the widget tree.
     if (!identical(value, player)) return;
     scheduleMicrotask(() {
-      if (!_disposed && identical(value, player)) value = null;
+      if (!_disposed && identical(value, player)) value = restore?.call();
     });
   }
 

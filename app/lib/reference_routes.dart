@@ -3,9 +3,8 @@ import 'package:flutter/material.dart';
 import 'l10n/l10n.dart';
 import 'core/study_reference.dart';
 import 'widgets/coursive_markdown.dart' show openLibraryFile;
-import 'features/player/player_page.dart';
+import 'features/study_canvas/canvas_page.dart';
 import 'features/library/note_reader.dart';
-import 'features/library/notebooks.dart' show openNotebook;
 
 /// Opens a reference where no supporting pane exists (chat, player panel):
 /// timestamps seek, slides and courseware open in a sheet, lectures in the
@@ -19,7 +18,7 @@ void routeReference(
 }) {
   if (ref is LectureRef) {
     Navigator.of(context, rootNavigator: true).push(
-      MaterialPageRoute(builder: (_) => PlayerPage(lectureId: ref.lectureId)),
+      MaterialPageRoute(builder: (_) => CanvasPage(id: 'lec:${ref.lectureId}')),
     );
     return;
   }
@@ -31,21 +30,8 @@ void routeReference(
     return;
   }
   if (ref is CanvasRef) {
-    if (ref.notebook) {
-      openNotebook(
-        context,
-        ref.lectureId,
-        l10n.documentCanvas,
-        initialCardId: ref.targetId,
-      );
-      return;
-    }
-    Navigator.of(context, rootNavigator: true).push(
-      MaterialPageRoute(
-        builder: (_) =>
-            PlayerPage(lectureId: ref.lectureId, canvasCardId: ref.targetId),
-      ),
-    );
+    final id = ref.notebook ? 'nb:${ref.lectureId}' : 'lec:${ref.lectureId}';
+    openCanvas(context, id, l10n.documentCanvas, initialCardId: ref.targetId);
     return;
   }
   if (ref is FileRef) {

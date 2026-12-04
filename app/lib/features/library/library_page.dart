@@ -13,7 +13,7 @@ import '../../widgets/coursive_markdown.dart';
 import '../../widgets/report_screen.dart';
 import '../../widgets/states.dart';
 import '../../l10n/l10n.dart';
-import '../player/player_page.dart';
+import '../study_canvas/canvas_page.dart';
 import '../practice/quiz.dart';
 import 'note_reader.dart';
 import 'notebooks.dart';
@@ -133,7 +133,7 @@ class _LibraryPageState extends State<LibraryPage> {
 
   void _open(Map<String, dynamic> item) {
     if (item['canvas_id'] != null) {
-      openNotebook(
+      openCanvas(
         context,
         item['canvas_id'] as String,
         item['name'] as String,
@@ -268,8 +268,8 @@ class _LibraryPageState extends State<LibraryPage> {
                         MaterialPageRoute(
                           builder: (_) => h.kind == 'note'
                               ? NotePage(noteId: h.noteId)
-                              : PlayerPage(
-                                  lectureId: h.lectureId,
+                              : CanvasPage(
+                                  id: 'lec:${h.lectureId}',
                                   startMs: h.startMs,
                                 ),
                         ),
