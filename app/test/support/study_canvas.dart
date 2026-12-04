@@ -188,6 +188,8 @@ class FixturePlayer implements LecturePlayer {
   @override
   List<Segment> get segments => [];
   @override
+  List<Chapter> get chapters => [];
+  @override
   final position = ValueNotifier(const Duration(seconds: 530));
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -199,6 +201,7 @@ Future<GlobalKey<StudyCanvasState>> open(
   GlobalKey? capture,
   Brightness brightness = Brightness.light,
   bool resetPreferences = true,
+  String? notebookId,
   bool seedLessonMaterials = false,
   LecturePlayer? player,
   Widget? video,
@@ -220,7 +223,7 @@ Future<GlobalKey<StudyCanvasState>> open(
       home: Scaffold(
         body: StudyCanvasSurface(
           prefs: prefs,
-          child: StudyCanvas(
+          child: notebookId != null ? StudyCanvas.notebook(key: key, api: api, id: notebookId, name: notebookId, onBack: () {}) : StudyCanvas(
             key: key,
             api: api,
             seedLessonMaterials: seedLessonMaterials,

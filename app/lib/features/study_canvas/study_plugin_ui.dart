@@ -56,15 +56,15 @@ extension _StudyPlugins on StudyCanvasState {
               children: [
                 IgnorePointer(
                   child: ClipRect(
-                    child: active
-                        ? _StudyPluginCard(
-                            object: o,
-                            plugin: _pluginTitle(o.pluginId),
-                          )
-                        : SingleChildScrollView(
-                            physics: const NeverScrollableScrollPhysics(),
-                            child: CanvasFallback(model: o.fallback),
-                          ),
+                    child: _pluginBody(o, active),
+                  ),
+                ),
+                Positioned(
+                  top: 0, right: 40,
+                  child: IconButton(
+                    tooltip: l10n.studyOpenMaterial,
+                    icon: const Icon(Icons.open_in_full_rounded, size: 16),
+                    onPressed: () => _openPluginReader(o.id),
                   ),
                 ),
                 Positioned(
@@ -101,6 +101,24 @@ extension _StudyPlugins on StudyCanvasState {
           ),
         ),
       );
+
+  Widget _pluginBody(StudyPluginObject object, bool active) => active
+      ? _StudyPluginCard(object: object, plugin: _pluginTitle(object.pluginId))
+      : SingleChildScrollView(child: CanvasFallback(model: object.fallback));
+
+  void _openPluginReader(String id) {
+    final d = document!;
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (route) => ListenableBuilder(listenable: d, builder: (_, _) {
+        final object = d.pluginObjects.where((o) => o.id == id).firstOrNull;
+        return Scaffold(
+          appBar: AppBar(title: Text(object?.title ?? l10n.studyEvidenceMissing)),
+          body: object == null ? Center(child: Text(l10n.studyEvidenceMissing))
+              : _pluginBody(object, _enabledPlugins.contains(object.pluginId)),
+        );
+      }),
+    ));
+  }
 
   /// What a canvas tool may read as `context.*`: this lecture, the revision a
   /// batch is checked against, the centre of the view in canvas units and the

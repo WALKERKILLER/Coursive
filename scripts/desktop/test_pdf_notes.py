@@ -35,6 +35,31 @@ class WorkingCopyTests(unittest.TestCase):
         )
         return result
 
+    def test_navigation_reads_bookmarks_and_searches_without_writing_a_working_copy(self):
+        from pypdf.generic import DecodedStreamObject
+        writer = PdfWriter()
+        for _ in range(17):
+            page = writer.add_blank_page(width=300, height=400)
+        font = DictionaryObject({NameObject("/Type"):NameObject("/Font"),
+                                 NameObject("/Subtype"):NameObject("/Type1"),
+                                 NameObject("/BaseFont"):NameObject("/Helvetica")})
+        page[NameObject("/Resources")] = DictionaryObject({
+            NameObject("/Font"):DictionaryObject({NameObject("/F1"):writer._add_object(font)})})
+        text = DecodedStreamObject()
+        text.set_data(b"BT /F1 12 Tf 10 20 Td (Needle in a lecture) Tj ET")
+        page[NameObject("/Contents")] = writer._add_object(text)
+        parent = writer.add_outline_item("Intro", 0)
+        writer.add_outline_item("Last topic", 16, parent)
+        with self.source.open("wb") as stream:
+            writer.write(stream)
+        contents = json.loads(self.call("navigation", {"query":""}).stdout)
+        self.assertEqual(contents["items"], [{"title":"Intro", "page":1}, {"title":"Last topic", "page":17}])
+        first = json.loads(self.call("navigation", {"query":"needle", "from":1}).stdout)
+        self.assertEqual(first, {"items":[], "next":17})
+        result = json.loads(self.call("navigation", {"query":"needle", "from":17}).stdout)
+        self.assertEqual(result, {"items":[{"title":"Needle in a lecture", "page":17}], "next":0})
+        self.assertFalse(self.dest.exists())
+
     def test_rotated_margin_ink_preserves_source_outlines_and_foreign_annotations(self):
         initial = json.loads(self.call("info").stdout)
         self.assertEqual(initial["sizes"], [[100, 200]])

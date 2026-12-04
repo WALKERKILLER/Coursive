@@ -57,6 +57,9 @@ import 'package:path/path.dart' as filePath;
 import '../player/video_card_hold.dart';
 import '../practice/quiz_models.dart';
 import 'study_document.dart';
+import 'study_image_reader.dart';
+import 'study_paper_reader.dart';
+import '../player/recording_navigation.dart';
 import 'study_recovery_draft.dart';
 import 'study_query.dart';
 import 'study_visual.dart';
@@ -87,6 +90,7 @@ part 'study_brush_ui.dart';
 part 'study_interaction.dart';
 part 'study_markdown_reader.dart';
 part 'study_material_reader.dart';
+part 'study_paper_focus.dart';
 part 'study_lesson.dart';
 part 'study_conversation_ui.dart';
 part 'study_pdf_ui.dart';
@@ -228,6 +232,7 @@ class StudyCanvasState extends State<StudyCanvas>
   bool get readingDocument => _focusedMaterial != null && _focusedMaterial?.type != 'lecture';
   StudyCard? _returnToMaterial;
   final _documentReaders = <String, GlobalKey>{};
+  Object? _frameRequest;
   final _materialReaders = <String, GlobalKey>{};
   var _seedingMaterials = false;
   int? _initialMaterialsEdit;
@@ -3416,7 +3421,13 @@ class StudyCanvasState extends State<StudyCanvas>
                 child: Row(
                   children: [
                     const SizedBox(width: Space.md),
-                    if (c.type != 'text' || c.passageNote) ...[
+                    if (c.passageLinked) ...[
+                      Tooltip(message: l10n.studyOpenMaterial,
+                        child: InkResponse(onTap: () => _openMaterialReader(c),
+                          child: const SizedBox(width: 16, height: 32,
+                            child: Icon(Icons.open_in_full_rounded, size: 16)))),
+                      const SizedBox(width: Space.sm),
+                    ] else if (c.type != 'text') ...[
                       Icon(
                         switch (c.type) {
                           'lecture' || 'video' => Icons.smart_display_outlined,
@@ -3453,7 +3464,7 @@ class StudyCanvasState extends State<StudyCanvas>
                       ),
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        if (_canOpenMaterial(c))
+                        if (!c.passageLinked)
                           action(l10n.studyOpenMaterial, Icons.open_in_full_rounded,
                             () => _openMaterialReader(c)),
                         if (_inlinePDF && c.type == 'pdfdoc')
@@ -3624,69 +3635,9 @@ class StudyCanvasState extends State<StudyCanvas>
                     ignoring:
                         _tool == StudyTool.region ||
                         (_tool == StudyTool.pan && c.readingSurface),
-                    child: switch (c.type) {
-                      _ when _textCard == c && _focusedMaterial != c => _textEditor(c),
-                      'lecture' || 'video' || 'pdfdoc' => _cardMaterial(c),
-                      _ when _readerHostsAside(c) => const SizedBox.shrink(),
-                      'conversation' when c.canvasAside => _passageConversation(c),
-                      'text' when c.generation == 'audio-recording' => _recordingBody(c),
-                      'text' when c.generation == 'import-pending' => _importBody(c),
-                      'text' when c.generation == 'office-original' => Center(child: TextButton.icon(
-                        onPressed: () => _openOffice(c), icon: const Icon(Icons.open_in_new),
-                        label: Text(l10n.coursewareOpenOriginal))),
-                      'text' when c.generation == 'web-link' => Center(child: TextButton.icon(
-                        onPressed: () async {
-                          final uri = _webAddress(c.text);
-                          if (uri == null || !await launchUrl(uri, mode: LaunchMode.externalApplication)) {
-                            if (mounted) _toast(l10n.studyOriginalUnavailable);
-                          }
-                        }, icon: const Icon(Icons.open_in_new), label: Text(c.text, maxLines: 1, overflow: TextOverflow.ellipsis))),
-                      'text' when c.passageNote => _AnnotationMeasure(
-                        onHeight: (height) => _fitAsideHeight(c, height),
-                        child: _editingPassage == c.id ? _passageEditor(c) : _plainCardText(c),
-                      ),
-                      'conversation' => _ThreadNode(owner: this, card: c),
-                      'pdf' when _pdfPageCard(c) => _cardMaterial(c),
-                      'image' || 'pdf' => Image(
-                        image: ResizeImage(
-                          NetworkImage(widget.api.fileUrl(c.path)),
-                          width: 1500,
-                          height: 1500,
-                          policy: ResizeImagePolicy.fit,
-                        ),
-                        fit: BoxFit.contain,
-                        errorBuilder: (_, error, stack) =>
-                            Center(child: Text(l10n.studyImageFailed)),
-                      ),
-                      'text' when c.markdownReader => _cardMaterial(c),
-                      'note' ||
-                      'explanation' ||
-                      'knowledge' ||
-                      'practice' => KeyedSubtree(
-                        key: ValueKey('${c.id}:$_cardTextEpoch'),
-                        child: _KnowledgeBody(
-                          card: c,
-                          markdown: c.handout
-                              ? (index, body) =>
-                                    _markdownPassage(c, body, block: index)
-                              : null,
-                          onSource: _focusSource,
-                          editable: d.editable(c.layer),
-                          onBeginAnswer: d.checkpoint,
-                          onExercise: c.handout
-                              ? (index, review) =>
-                                    _askAboutHandout(c, index, review: review)
-                              : null,
-                          onAnswer: (i, value) {
-                            if (d.editable(c.layer)) {
-                              c.responses['$i'] = value;
-                              d.changed();
-                            }
-                          },
-                        ),
-                      ),
-                      _ => _plainCardText(c),
-                    },
+                    child: _focusedMaterial == c && !c.markdownReader
+                        ? const SizedBox.shrink()
+                        : _cardBody(d, c),
                   ),
                 ),
               ),
@@ -3708,6 +3659,7 @@ class _LocalVideo extends StatefulWidget {
     required this.rate,
     required this.onRate,
     required this.focused,
+    required this.onReady,
     required this.api,
     required this.title,
     this.posterUrl,
@@ -3720,6 +3672,7 @@ class _LocalVideo extends StatefulWidget {
   final double? rate;
   final ValueChanged<double> onRate;
   final Future<LinkedRecording?> Function() linked;
+  final VoidCallback onReady;
   final bool focused;
   final Future<bool> Function() prepare;
   final ValueChanged<int> onPosition;
@@ -3754,7 +3707,10 @@ class _LocalVideoState extends State<_LocalVideo> {
       ctl.position.addListener(_positionChanged);
       await ctl.openMaterial(Source(label: widget.title, uri: widget.url, local: true),
           widget.initialMs ?? linked?.position ?? 0, linked: linked, speed: widget.rate);
-      if (mounted) setState(() {});
+      if (mounted) {
+        setState(() {});
+        widget.onReady();
+      }
       return mounted && !_failed;
     } catch (_) {
       if (mounted) setState(() => _failed = true);
