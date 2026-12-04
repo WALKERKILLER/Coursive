@@ -126,6 +126,24 @@ class Api {
 
   // Canvases use canonical ids: nb:<notebook> or lec:<lecture>.
   String canvasPath(String id) => '/api/canvases/${Uri.encodeComponent(id)}';
+  Future<Map> listCanvasFolder(String id, [String path = '', String query = '']) async =>
+      await get('${canvasPath(id)}/folder', {'path': path, if (query.isNotEmpty) 'q': query}) as Map;
+
+  Future<Map> createCanvasFolder(String id, String path) async =>
+      await post('${canvasPath(id)}/folder', {'path': path}) as Map;
+
+  Future<Map> moveCanvasFile(String id, String path, String to) async =>
+      await patch('${canvasPath(id)}/folder', {'path': path, 'to': to}) as Map;
+
+  Future<dynamic> uploadCanvasFile(String id, String path, Stream<List<int>> bytes, int length) =>
+      upload('${canvasPath(id)}/folder/file', {'path': path}, bytes, length);
+
+  Future<Map> parseFolderPDF(String id, String path) async =>
+      await post('${canvasPath(id)}/folder/parse', {'path': path}, const Duration(minutes: 20)) as Map;
+
+  Future<Map> placeCanvasFile(String id, String path) async =>
+      await post('${canvasPath(id)}/folder/place', {'path': path}) as Map;
+
   Future<dynamic> listCanvases({String? packId, String? query, int? limit}) =>
       get('/api/canvases', {
         'pack_id': ?packId,

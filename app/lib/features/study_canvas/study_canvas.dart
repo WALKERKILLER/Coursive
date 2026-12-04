@@ -19,7 +19,7 @@ import 'package:flutter/rendering.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
-import '../../core/open_path.dart' show openPath;
+import '../../core/open_path.dart' show revealPath, openStudyOriginal;
 import 'package:window_manager/window_manager.dart';
 
 import '../../core/api.dart';
@@ -56,6 +56,7 @@ import 'package:path/path.dart' as filePath;
 
 import '../player/video_card_hold.dart';
 import '../practice/quiz_models.dart';
+import '../library/canvas_folder_browser.dart';
 import 'study_document.dart';
 import 'study_recovery_draft.dart';
 import 'study_query.dart';
@@ -74,6 +75,7 @@ import 'package:val_latex_flutter/val_latex_flutter.dart' hide Segment;
 
 part 'study_assistant.dart';
 part 'study_import.dart';
+part 'study_clip_transcript.dart';
 part 'study_audio.dart';
 part 'study_export.dart';
 part 'study_desk.dart';
@@ -3308,6 +3310,8 @@ class StudyCanvasState extends State<StudyCanvas>
     );
     // Rare actions live in one menu so the header never runs out of room.
     final more = <(String, IconData, VoidCallback?)>[
+      if (c.type == 'video' || c.type == 'lecture')
+        (l10n.studyTranscribeClip, Icons.record_voice_over_outlined, () => _transcribeClip(d,c)),
       (l10n.commonRename, Icons.drive_file_rename_outline, () => _renameCard(c)),
       if (c.origin case final origin?)
         (l10n.studyCardOrigin, Icons.call_split_rounded, () => _openOrigin(origin)),
@@ -3634,7 +3638,7 @@ class StudyCanvasState extends State<StudyCanvas>
                       'conversation' when c.canvasAside => _passageConversation(c),
                       'text' when c.generation == 'audio-recording' => _recordingBody(c),
                       'text' when c.generation == 'import-pending' => _importBody(c),
-                      'text' when c.generation == 'office-original' => Center(child: TextButton.icon(
+                      'text' when c.generation == 'office-original' || c.generation == 'file-original' => Center(child: TextButton.icon(
                         onPressed: () => _openOffice(c), icon: const Icon(Icons.open_in_new),
                         label: Text(l10n.coursewareOpenOriginal))),
                       'text' when c.generation == 'web-link' => Center(child: TextButton.icon(
