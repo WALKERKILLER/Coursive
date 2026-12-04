@@ -226,6 +226,13 @@ func (s *Server) Handler() http.Handler {
 		return s.Lib.Notebooks(r.URL.Query().Get("course_id"))
 	})
 	h("POST /api/notebooks", s.createNotebook)
+	h("GET /api/canvases/{id}/folder", s.canvasFolder)
+	h("POST /api/canvases/{id}/folder", s.canvasFolder)
+	h("PATCH /api/canvases/{id}/folder", s.canvasFolder)
+	h("GET /api/canvases/{id}/folder/file", s.canvasFolderFile)
+	h("POST /api/canvases/{id}/folder/file", s.canvasFolderFile)
+	h("POST /api/canvases/{id}/folder/place", s.placeFolderMaterial)
+	h("POST /api/canvases/{id}/folder/parse", s.parseFolderPDF)
 	h("GET /api/canvases", s.listCanvases)
 	h("POST /api/canvases", s.createCanvas)
 	h("PATCH /api/canvases/{id}", s.patchCanvas)
@@ -1197,7 +1204,28 @@ func (s *Server) files(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	abs := s.Lib.Abs(strings.TrimPrefix(rel, "/"))
+	name := strings.TrimPrefix(rel, "/")
+	if strings.Contains(rel, "/canvas-material-receipts/") || strings.HasSuffix(rel, "/canvas-material-receipts") {
+		http.NotFound(w, r)
+		return
+	}
+	for _, open := range []func(string) (*os.File, bool, error){s.Lib.OpenLegacyFolderMaterial, s.Lib.OpenDerivedMaterial} {
+		if file, handled, err := open(name); handled {
+			if err != nil {
+				http.NotFound(w, r)
+				return
+			}
+			defer file.Close()
+			info, err := file.Stat()
+			if err != nil {
+				http.NotFound(w, r)
+				return
+			}
+			http.ServeContent(w, r, info.Name(), info.ModTime(), file)
+			return
+		}
+	}
+	abs := s.Lib.Abs(name)
 	if !strings.HasPrefix(abs, filepath.Clean(s.Lib.Root)+string(filepath.Separator)) {
 		http.NotFound(w, r)
 		return

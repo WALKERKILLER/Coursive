@@ -643,7 +643,7 @@ void main() {
     expect(api.doc['revision'], 1);
   });
 
-  testWidgets('Dropping mixed files imports supported materials once', (t) async {
+  testWidgets('Dropping mixed files imports recognized and generic materials once', (t) async {
     final api = DropFixtureApi(StudyDocument().json());
     final key = await open(t, api);
     final target = t.widget<DropTarget>(find.byType(DropTarget));
@@ -651,21 +651,21 @@ void main() {
     const point = Offset(500, 300);
     target.onDragDone!(DropDoneDetails(
       files: [
-        for (final name in ['课件.pdf', '复习 讲义.MD', '课堂.mp4', '略过.exe'])
+        for (final name in ['课件.pdf', '复习 讲义.MD', '课堂.mp4', '附件.bin'])
           DropItemFile.fromData(Uint8List.fromList([1]), path: name),
       ],
       localPosition: point,
       globalPosition: point,
     ));
     await t.pumpAndSettle();
-    for (var i = 0; i < 12 && api.imports.length < 3; i++) {
+    for (var i = 0; i < 12 && api.imports.length < 4; i++) {
       await t.pump(const Duration(milliseconds: 100));
     }
     await t.pumpAndSettle();
     final notices = t.widgetList<SnackBar>(find.byType(SnackBar)).map((v) => (v.content as Text).data).toList();
-    expect(api.imports, ['课件.pdf', '复习 讲义.MD', '课堂.mp4'], reason: '$notices');
+    expect(api.imports, ['课件.pdf', '复习 讲义.MD', '课堂.mp4', '附件.bin'], reason: '$notices');
     expect(key.currentState!.document!.cards.map((c) => c.title), api.imports);
-    expect((api.doc['objects'] as List).length, 3);
+    expect((api.doc['objects'] as List).length, 4);
   });
 
   testWidgets(

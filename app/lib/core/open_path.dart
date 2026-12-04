@@ -67,3 +67,15 @@ Future<bool> revealPath(String path) async {
   }
   return openPath(FileSystemEntity.isDirectorySync(path) ? path : p.dirname(path));
 }
+
+// Unknown formats are selected in the desktop file manager for inspection.
+const _viewableOriginals = {
+  '.pdf', '.doc', '.docx', '.ppt', '.pptx', '.xls', '.xlsx', '.odt', '.odp',
+  '.txt', '.md', '.csv', '.rtf', '.jpg', '.jpeg', '.png', '.gif', '.webp',
+  '.heic', '.tiff', '.mp4', '.mov', '.mkv', '.webm', '.mp3', '.m4a', '.wav',
+};
+
+Future<bool> openStudyOriginal(String file) =>
+    Platform.isAndroid || _viewableOriginals.contains(p.extension(file).toLowerCase())
+        ? openPath(file)
+        : revealPath(file);

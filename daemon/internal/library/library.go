@@ -48,8 +48,11 @@ type Library struct {
 	// exportMu keeps publication and ownership checks in local exports ordered.
 	exportMu sync.Mutex
 
-	reviewMu sync.Mutex
-	studyMu  sync.Mutex
+	reviewMu        sync.Mutex
+	studyMu         sync.Mutex
+	materialMu      sync.Mutex
+	enrolledCourses map[string]bool
+	materialParses  sync.Map
 
 	// cardCache holds card text for search, by canvas id. Guarded by studyMu.
 	cardCache map[string]canvasCards

@@ -8888,4 +8888,53 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get studyNoCaptionAtTime => '当前位置没有字幕';
+
+  @override
+  String get studyTranscribeClip => '转写当前位置起的 30 秒';
+
+  @override
+  String get studyClipNoSpeech => '这段录像没有识别到语音';
+
+  @override
+  String get folderNew => '新建文件夹';
+
+  @override
+  String get folderMovePath => '移到文件夹内的新路径';
+
+  @override
+  String get folderInvalidName => '文件名无效';
+
+  @override
+  String get folderUpload => '导入文件';
+
+  @override
+  String get folderRefresh => '刷新文件夹';
+
+  @override
+  String get folderSearch => '搜索文件名或文本内容';
+
+  @override
+  String get folderCourseSources => '课程来源';
+
+  @override
+  String get folderEmpty => '文件夹为空';
+
+  @override
+  String get folderNoResults => '没有匹配的文件';
+
+  @override
+  String get folderMove => '移动或重命名';
+
+  @override
+  String get folderRefineSearch => '已显示前 200 项，请缩小搜索范围';
+
+  @override
+  String get folderParsePDF => '用 MinerU 解析 PDF';
+
+  @override
+  String get folderParseDescription =>
+      '首次解析会将这个 PDF 发送给 MinerU。结果保存在本机，之后可以直接阅读。';
+
+  @override
+  String get folderRoot => '画布文件夹';
 }

@@ -15608,6 +15608,102 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'当前位置没有字幕'**
   String get studyNoCaptionAtTime;
+
+  /// No description provided for @studyTranscribeClip.
+  ///
+  /// In zh, this message translates to:
+  /// **'转写当前位置起的 30 秒'**
+  String get studyTranscribeClip;
+
+  /// No description provided for @studyClipNoSpeech.
+  ///
+  /// In zh, this message translates to:
+  /// **'这段录像没有识别到语音'**
+  String get studyClipNoSpeech;
+
+  /// No description provided for @folderNew.
+  ///
+  /// In zh, this message translates to:
+  /// **'新建文件夹'**
+  String get folderNew;
+
+  /// No description provided for @folderMovePath.
+  ///
+  /// In zh, this message translates to:
+  /// **'移到文件夹内的新路径'**
+  String get folderMovePath;
+
+  /// No description provided for @folderInvalidName.
+  ///
+  /// In zh, this message translates to:
+  /// **'文件名无效'**
+  String get folderInvalidName;
+
+  /// No description provided for @folderUpload.
+  ///
+  /// In zh, this message translates to:
+  /// **'导入文件'**
+  String get folderUpload;
+
+  /// No description provided for @folderRefresh.
+  ///
+  /// In zh, this message translates to:
+  /// **'刷新文件夹'**
+  String get folderRefresh;
+
+  /// No description provided for @folderSearch.
+  ///
+  /// In zh, this message translates to:
+  /// **'搜索文件名或文本内容'**
+  String get folderSearch;
+
+  /// No description provided for @folderCourseSources.
+  ///
+  /// In zh, this message translates to:
+  /// **'课程来源'**
+  String get folderCourseSources;
+
+  /// No description provided for @folderEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'文件夹为空'**
+  String get folderEmpty;
+
+  /// No description provided for @folderNoResults.
+  ///
+  /// In zh, this message translates to:
+  /// **'没有匹配的文件'**
+  String get folderNoResults;
+
+  /// No description provided for @folderMove.
+  ///
+  /// In zh, this message translates to:
+  /// **'移动或重命名'**
+  String get folderMove;
+
+  /// No description provided for @folderRefineSearch.
+  ///
+  /// In zh, this message translates to:
+  /// **'已显示前 200 项，请缩小搜索范围'**
+  String get folderRefineSearch;
+
+  /// No description provided for @folderParsePDF.
+  ///
+  /// In zh, this message translates to:
+  /// **'用 MinerU 解析 PDF'**
+  String get folderParsePDF;
+
+  /// No description provided for @folderParseDescription.
+  ///
+  /// In zh, this message translates to:
+  /// **'首次解析会将这个 PDF 发送给 MinerU。结果保存在本机，之后可以直接阅读。'**
+  String get folderParseDescription;
+
+  /// No description provided for @folderRoot.
+  ///
+  /// In zh, this message translates to:
+  /// **'画布文件夹'**
+  String get folderRoot;
 }
 
 class _AppLocalizationsDelegate

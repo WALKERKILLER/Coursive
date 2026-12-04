@@ -8,7 +8,7 @@ extension _StudyMaterialReader on StudyCanvasState {
     'conversation' when c.canvasAside => _passageConversation(c),
     'text' when c.generation == 'audio-recording' => _recordingBody(c),
     'text' when c.generation == 'import-pending' => _importBody(c),
-    'text' when c.generation == 'office-original' => Center(child: TextButton.icon(
+    'text' when c.generation == 'office-original' || c.generation == 'file-original' => Center(child: TextButton.icon(
       onPressed: () => _openOffice(c), icon: const Icon(Icons.open_in_new),
       label: Text(l10n.coursewareOpenOriginal))),
     'text' when c.generation == 'web-link' => Center(child: TextButton.icon(

@@ -101,6 +101,10 @@ func (l *Library) importOriginal(ctx context.Context, root *os.Root, dir, name, 
 		}
 	}
 	card := StudyObject{ID: studyID(), DocumentID: key, Layer: "main", Type: kind, Title: Sanitize(name, "素材"), Path: dest + "/" + base, Source: dest + "/" + base, W: 600, H: 400}
+	if kind == "file" {
+		card.Type, card.Generation = "text", "file-original"
+		card.W, card.H = 380, 116
+	}
 	if kind == "text" {
 		card.Generation = "office-original"
 		card.Text = text

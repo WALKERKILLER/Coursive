@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/walkerkiller/coursive/daemon/internal/library"
@@ -157,7 +158,8 @@ func (s *Server) lmsDownload(_ http.ResponseWriter, r *http.Request) (any, error
 		return nil, lmsErr(lms.ErrNotFound)
 	}
 	rel := "学习平台/" + library.Sanitize(name, "课程-"+in.Course)
-	if c := s.LMS.LinkedCourse(in.Source, in.Course); c != "" {
+	linked := s.LMS.LinkedCourse(in.Source, in.Course)
+	if c := linked; c != "" {
 		if dir, err := s.Lib.EnsureCourse(ctx, c); err == nil {
 			rel = dir + "/学习平台"
 		}
@@ -169,7 +171,13 @@ func (s *Server) lmsDownload(_ http.ResponseWriter, r *http.Request) (any, error
 	if err != nil {
 		return nil, lmsErr(err)
 	}
-	return map[string]string{"path": rel + "/" + filepath.Base(p)}, nil
+	source := rel + "/" + filepath.Base(p)
+	if linked != "" && strings.HasPrefix(rel, "courses/") {
+		if err := s.Lib.PublishPlatformMaterial(dctx, linked, source); err != nil {
+			return nil, materialError(err)
+		}
+	}
+	return map[string]string{"path": source}, nil
 }
 
 // ---- schedule merge ----
