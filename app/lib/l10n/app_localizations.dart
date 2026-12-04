@@ -15542,6 +15542,72 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'其他课程'**
   String get searchOtherCourses;
+
+  /// No description provided for @studySearchPaper.
+  ///
+  /// In zh, this message translates to:
+  /// **'搜索 PDF 全文'**
+  String get studySearchPaper;
+
+  /// No description provided for @studyPaperText.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择本页文字'**
+  String get studyPaperText;
+
+  /// No description provided for @studyGoToPage.
+  ///
+  /// In zh, this message translates to:
+  /// **'跳到页码'**
+  String get studyGoToPage;
+
+  /// No description provided for @studyPaperPage.
+  ///
+  /// In zh, this message translates to:
+  /// **'第 {page} 页'**
+  String studyPaperPage(int page);
+
+  /// No description provided for @studyPaperNoText.
+  ///
+  /// In zh, this message translates to:
+  /// **'这页没有可选文字。'**
+  String get studyPaperNoText;
+
+  /// No description provided for @studyPaperNoMatch.
+  ///
+  /// In zh, this message translates to:
+  /// **'没有找到匹配的文字。'**
+  String get studyPaperNoMatch;
+
+  /// No description provided for @studyPaperExcerptLimit.
+  ///
+  /// In zh, this message translates to:
+  /// **'每次最多摘录 1500 个字符。'**
+  String get studyPaperExcerptLimit;
+
+  /// No description provided for @studyImageAnnotate.
+  ///
+  /// In zh, this message translates to:
+  /// **'在图片上手写'**
+  String get studyImageAnnotate;
+
+  /// No description provided for @studySaveRecordingFrame.
+  ///
+  /// In zh, this message translates to:
+  /// **'把当前画面放到画布'**
+  String get studySaveRecordingFrame;
+
+  /// No description provided for @studySaveCaption.
+  ///
+  /// In zh, this message translates to:
+  /// **'把当前字幕放到画布'**
+  String get studySaveCaption;
+
+  /// No description provided for @studyNoCaptionAtTime.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前位置没有字幕'**
+  String get studyNoCaptionAtTime;
 }
 
 class _AppLocalizationsDelegate

@@ -159,7 +159,7 @@ extension _StudyShelf on StudyCanvasState {
     );
   }
 
-  StudyCard _transcriptCard(List<Segment> all, Offset at) {
+  StudyCard _transcriptCard(List<Segment> all, Offset at, {StudyCard? source}) {
     // Eight lines a paragraph, within the 32 blocks a card holds.
     final segments = all.take(256).toList();
     final blocks = <StudyBlock>[
@@ -194,9 +194,9 @@ extension _StudyShelf on StudyCanvasState {
       sources: [
         StudyAnchor(
           id: studyId(),
-          objectId: 'lecture',
+          objectId: source?.id ?? 'lecture',
           kind: 'video',
-          workspaceId: widget.ctl.lectureId,
+          workspaceId: widget.apiWorkspace,
           timeStartMs: first.startMs,
           timeEndMs: math.max(first.startMs, last.endMs),
           quote: quote.substring(0, math.min(200, quote.length)),
