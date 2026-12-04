@@ -23,7 +23,6 @@ class _ConversationCardView extends StatefulWidget {
     this.allowImages,
     this.onAllowImages,
     this.onDraft,
-    this.onOutline,
     this.attachments = const [],
     this.pendingSnapshots = const [],
     this.contextScope = 'selected',
@@ -60,9 +59,6 @@ class _ConversationCardView extends StatefulWidget {
   final bool? allowImages;
   final ValueChanged<bool>? onAllowImages;
   final VoidCallback? onDraft;
-
-  /// 「整理为复习提纲」 for this conversation's sources.
-  final VoidCallback? onOutline;
 
   @override
   State<_ConversationCardView> createState() => _ConversationCardViewState();
@@ -101,7 +97,7 @@ class _ConversationCardViewState extends State<_ConversationCardView>
     if (old.asideAnswerVersion != widget.asideAnswerVersion &&
         latest != null &&
         '${latest['answer'] ?? ''}'.isNotEmpty &&
-        outlineProposal(latest) == null) {
+        latest['task'] != 'propose_outline') {
       unawaited(_revealLatestAnswer(latest['id']));
     }
   }
@@ -236,7 +232,7 @@ class _ConversationCardViewState extends State<_ConversationCardView>
   Widget _turn(BuildContext context, Map raw, {required bool newest}) {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
-    final answer = '${raw['answer'] ?? ''}';
+    final answer = archivedOutlineText(raw) ?? '${raw['answer'] ?? ''}';
     final failed =
         raw['error'] != null ||
         raw['state'] == 'interrupted' ||
@@ -338,8 +334,6 @@ class _ConversationCardViewState extends State<_ConversationCardView>
                 ),
               ),
             )
-          else if (outlineProposal(raw) != null && raw['state'] == 'done')
-            _OutlineCard(owner: owner, turn: raw, thread: widget.thread)
           else if (answer.isNotEmpty)
             _Well(
               key: newest && widget.thread?.canvasAside == true
@@ -391,7 +385,6 @@ class _ConversationCardViewState extends State<_ConversationCardView>
                             (raw['result'] as Map)['suggestions'] as List? ??
                             const [],
                         trailing: pin,
-                        onOutline: widget.onOutline,
                         onFollowup: (text) {
                           widget.input.text = text;
                           widget.input.selection = TextSelection.collapsed(
@@ -477,8 +470,6 @@ class _ConversationCardViewState extends State<_ConversationCardView>
                   TextButton(
                     onPressed: widget.busy
                         ? null
-                        : raw['task'] == 'propose_outline'
-                        ? widget.onOutline
                         : () => widget.onRetry?.call(raw),
                     style: TextButton.styleFrom(
                       foregroundColor: cs.onErrorContainer,
