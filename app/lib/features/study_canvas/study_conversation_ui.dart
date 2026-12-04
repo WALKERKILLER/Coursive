@@ -31,9 +31,7 @@ extension _StudyModules on StudyCanvasState {
     };
   }
 
-  /// Brings the agent forward. With [newConversation] a new conversation
-  /// node starts; otherwise the selection joins the one on stage, or starts
-  /// one when nothing is on stage yet.
+  /// Opens the current conversation card or starts one beside the selection.
   Future<void> _openConversation({
     bool newConversation = false,
     bool bind = true,
@@ -58,7 +56,7 @@ extension _StudyModules on StudyCanvasState {
         : null;
     if (!mounted) return;
     state = _conversationKeys[_activeConversation]?.currentState;
-    if (newConversation || (state == null && picked)) {
+    if (newConversation || (state == null && (_activeConversation == null || picked))) {
       await _startConversation(bind: bind, snapshot: snapshot,
           allowImages: picked && _hasSelectedImage, captureRegion: _detail.strokeIds.isNotEmpty);
     } else if (state != null && picked) {
@@ -68,9 +66,8 @@ extension _StudyModules on StudyCanvasState {
     if (!mounted) return;
     _update(() {
       _tool = StudyTool.select;
-      _stageOpen = true;
     });
-    _composerFocus.requestFocus();
+    _activateThread(_activeConversation);
   }
 
   /// Bind the card to the current conversation or a new one.
@@ -330,12 +327,10 @@ class _ConversationBody extends StatefulWidget {
     super.key,
     required this.owner,
     required this.card,
-    required this.active,
     this.initial,
   });
   final StudyCanvasState owner;
   final StudyCard card;
-  final bool active;
   final Map? initial;
   @override
   State<_ConversationBody> createState() => _ConversationBodyState();
@@ -384,7 +379,7 @@ class _ConversationBodyState extends State<_ConversationBody> {
       if (!mounted) return;
       data = Map<String, dynamic>.from(value as Map);
       data!['draft_attachments'] ??= <dynamic>[];
-      data!['context_scope'] ??= widget.card.passageAside && !owner.widget.standalone && (data!['revision'] ?? 0) == 0 ? 'course' : 'selected';
+      data!['context_scope'] ??= _asideAnchor != null && !owner.widget.standalone && (data!['revision'] ?? 0) == 0 ? 'course' : 'selected';
       final draft = '${data!['draft'] ?? ''}', passage = _asideAnchor;
       // Earlier builds placed their suggested question in the editable draft.
       final generatedDraft =
@@ -413,7 +408,7 @@ class _ConversationBodyState extends State<_ConversationBody> {
         );
         if (initial['snapshot'] is StudySnapshot)
           await attachSnapshot(initial['snapshot'] as StudySnapshot);
-        // The first question typed on the idle stage, or 「选择参考资料」.
+        // Apply the initial question or open the requested source chooser.
         owner._initialConversations.remove(widget.card.id);
         if (!mounted) return;
         if (initial['send'] is String) {
@@ -1146,9 +1141,8 @@ class _ConversationBodyState extends State<_ConversationBody> {
         const {'pdf', 'pdfdoc', 'image'}.contains(s['kind']) &&
         ((s['anchor'] as Map?)?['region'] as List? ?? []).isEmpty);
     final scope = ready ? '${data!['context_scope']}' : 'selected';
-    return _StageView(
+    return _ConversationCardView(
       owner: owner,
-      active: widget.active,
       thread: widget.card,
       input: input,
       attachments: ready ? attachments : const [],

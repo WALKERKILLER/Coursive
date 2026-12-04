@@ -131,21 +131,21 @@ class _ViewMark {
   _ViewMark({
     required this.camera,
     required this.zoom,
-    required this.stageOpen,
     required this.selection,
     this.reviewPeek = false,
     this.focus,
     this.thread,
+    this.readerId,
     this.scroll,
     this.region,
   });
   final Offset camera;
   final double zoom;
-  final bool stageOpen, reviewPeek;
+  final bool reviewPeek;
   final Set<String> selection;
 
-  /// The conversation on stage and how far its messages were scrolled.
-  final String? thread;
+  /// The conversation and reader to restore after following a source.
+  final String? thread, readerId;
   final double? scroll;
 
   /// A lassoed region, kept so the learner can ask about it again.
@@ -350,10 +350,10 @@ extension _StudyEvidence on StudyCanvasState {
     final mark = _ViewMark(
       camera: d.camera,
       zoom: d.zoom,
-      stageOpen: _stageOpen,
       selection: {..._selection},
       reviewPeek: _reviewPeek,
       thread: _activeConversation,
+      readerId: _focusedMaterial?.id,
       scroll: switch (_messageScroll[_activeConversation]) {
         final c? when c.hasClients => c.offset,
         _ => null,
@@ -423,9 +423,9 @@ extension _StudyEvidence on StudyCanvasState {
       disposition: UnfocusDisposition.previouslyFocusedChild,
     );
     _update(() {
+      _focusedMaterial = null;
       // A narrow window gives the whole view to the source until the return.
       if (_viewport.width < 720) {
-        _stageOpen = false;
         if (_review != null) _reviewPeek = true;
       }
       if (markdownPassage) _tool = StudyTool.select;
@@ -440,8 +440,7 @@ extension _StudyEvidence on StudyCanvasState {
     _evidenceLanding.forward(from: 0);
   }
 
-  /// The part of the window that shows the canvas, without the sidebar,
-  /// the top controls and the pen dock.
+  /// The canvas area between the top controls and the pen dock.
   Rect _openArea() {
     var area = Rect.fromLTRB(
       Space.lg,
@@ -471,13 +470,6 @@ extension _StudyEvidence on StudyCanvasState {
               math.min(area.right, r.left - Space.lg),
               area.bottom,
             );
-    }
-    if (_stageOpen && _viewport.width >= 720) {
-      final w =
-          math.min(420.0, math.max(240.0, _viewport.width - 16)) + Space.lg;
-      area = _aiPlacement.edge == StudyDockEdge.left
-          ? Rect.fromLTRB(area.left + w, area.top, area.right, area.bottom)
-          : Rect.fromLTRB(area.left, area.top, area.right - w, area.bottom);
     }
     return area;
   }
@@ -542,11 +534,13 @@ extension _StudyEvidence on StudyCanvasState {
     _evidenceLanding.reset();
     _evidenceFocus.value = null;
     _update(() {
-      _stageOpen = mark.stageOpen;
       _reviewPeek = mark.reviewPeek;
       _selection
         ..clear()
         ..addAll(mark.selection.where((id) => d.cards.any((c) => c.id == id)));
+      if (mark.readerId != null) {
+        _focusedMaterial = d.cards.where((c) => c.id == mark.readerId).firstOrNull;
+      }
       if (d.cards.any((c) => c.id == mark.thread)) {
         _activeConversation = mark.thread;
       }

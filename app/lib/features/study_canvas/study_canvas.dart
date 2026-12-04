@@ -39,6 +39,7 @@ import '../../widgets/pickers.dart';
 import '../../widgets/reading_selection_menu.dart';
 import '../../l10n/l10n.dart';
 import '../player/lecture_player.dart';
+import '../settings/models_page.dart' show AssistantModelButton;
 import '../player/recording_page_builder.dart';
 import '../player/player_view.dart';
 import '../player/playback_focus.dart';
@@ -49,7 +50,6 @@ import '../plugins/canvas_fallback.dart';
 import '../plugins/plugin_actions.dart' show PluginViewPatch;
 import '../plugins/plugin_contributions.dart' show PluginViewPatchScope;
 import '../player/pdf_dock.dart';
-import '../settings/models_page.dart' show AssistantModelButton;
 import '../assistant/assistant_controller.dart';
 
 import 'package:path/path.dart' as filePath;
@@ -84,7 +84,10 @@ part 'study_agent_ui.dart';
 part 'study_connection_tools.dart';
 part 'study_snapshot_capture.dart';
 part 'study_source_navigation.dart';
-part 'study_agent_stage.dart';
+part 'study_canvas_conversations.dart';
+part 'study_conversation_card.dart';
+part 'study_conversation_sources.dart';
+part 'study_conversation_widgets.dart';
 part 'study_shelf_ui.dart';
 part 'study_brush_ui.dart';
 part 'study_interaction.dart';
@@ -110,6 +113,9 @@ part 'study_evidence.dart';
 part 'study_outline_review.dart';
 part 'study_outline_export.dart';
 part 'study_plugin_ui.dart';
+
+const studyZoomInset = Space.md;
+const studyZoomWidth = 172.0;
 
 enum StudyTool { pan, select, pen, highlighter, eraser, region }
 
@@ -299,6 +305,7 @@ class StudyCanvasState extends State<StudyCanvas>
   Offset? _eraserCursor, _pressureOrigin, _pressureStart;
   double _cursorRadius = 18, _pressureThreshold = .8;
   bool _pressureEraser = true, _temporaryEraser = false;
+  bool _draggingSnapshot = false;
   bool _selectionReady = false, _selectionDragging = false;
   bool _selectionToolbarDocked = false, _selectionMeasurePending = false;
   List<Rect> _selectionObstacles = [];
@@ -369,7 +376,6 @@ class StudyCanvasState extends State<StudyCanvas>
   /// Last known turn count and question per conversation, for thread nodes.
   final _threadSummary = <String, Map>{};
   final _threadTick = ValueNotifier(0);
-  final _stageKeys = <GlobalKey>{};
   bool get _inlinePDF =>
       widget.pdfLibraryRoot != null &&
       (Platform.isMacOS ||
@@ -406,12 +412,9 @@ class StudyCanvasState extends State<StudyCanvas>
   }
 
   final _cardHeaderActions = <String, GlobalKey>{};
-  final _composerFocus = FocusNode(debugLabel: 'study-composer');
-  final _idleInput = TextEditingController();
 
   /// True while a stroke, pan or drag is under way; the stage steps back.
   final _gesturing = ValueNotifier(false);
-  bool _stageOpen = false;
   bool _quickAsk = false, _quickSending = false, _quickImages = false;
   String? _quickError;
   final _quickInput = TextEditingController();
@@ -539,7 +542,7 @@ class StudyCanvasState extends State<StudyCanvas>
   // Repainting the ink is sufficient between consecutive strokes on the same
   // surface. A selection, sidebar, history change or tool switch needs chrome.
   bool _sameInkSurface(String anchor) =>
-      !_selectionReady && !_wholeCardSelected && !_quickAsk && !_stageOpen &&
+      !_selectionReady && !_wholeCardSelected && !_quickAsk &&
       _review == null && _shelfTab == null &&
       (anchor.isEmpty ? _selection.isEmpty :
           _selection.length == 1 && _selection.contains(anchor) && _detail.objectId == anchor);
@@ -627,7 +630,7 @@ class StudyCanvasState extends State<StudyCanvas>
       if (!mounted || document == null) return;
       final doc = document!;
       final stage = FocusManager.instance.primaryFocus?.context
-          ?.findAncestorStateOfType<_StageViewState>();
+          ?.findAncestorStateOfType<_ConversationCardViewState>();
       final inset = view.viewInsets.bottom;
       var lift = 0.0;
       if (inset > 0 && stage?.owner == this && stage?.widget.thread?.canvasAside == true &&
@@ -1262,8 +1265,6 @@ class StudyCanvasState extends State<StudyCanvas>
     _threadTick.dispose();
     _textInput.dispose();
     _textFocus.dispose();
-    _composerFocus.dispose();
-    _idleInput.dispose();
     _quickInput.dispose();
     _evidenceFocus.dispose();
     _readerEvidence.dispose();
@@ -1349,7 +1350,6 @@ class StudyCanvasState extends State<StudyCanvas>
       _toolbarKey,
       _topBarKey,
       _shelfKey,
-      ..._stageKeys,
       if (includePdf)
         for (final entry in _pdfBodies.entries)
           if (!_selectsPdf(entry.key) &&
@@ -2594,7 +2594,6 @@ class StudyCanvasState extends State<StudyCanvas>
       switch (id) {
         case 'ai':
           _aiPlacement = next;
-          _stageOpen = true;
         default:
           _penPlacement = next;
           _dockSmall = false;
@@ -3026,7 +3025,6 @@ class StudyCanvasState extends State<StudyCanvas>
             if (_editingConnectionId != null && _tool == StudyTool.select)
               _connectionControls(d),
             _fixedTopBars(),
-            _agentStage(),
             if (!widget.standalone) _reviewPanel(),
             if (!_selectionToolbarDocked) _selectionToolbar(),
             if (!widget.standalone) _shelf(),
@@ -3633,7 +3631,7 @@ class StudyCanvasState extends State<StudyCanvas>
                   offstage: c.collapsed,
                   child: IgnorePointer(
                     ignoring:
-                        _tool == StudyTool.region ||
+                        (_tool == StudyTool.region && !(c.canvasAside && _draggingSnapshot)) ||
                         (_tool == StudyTool.pan && c.readingSurface),
                     child: _focusedMaterial == c && !c.markdownReader
                         ? const SizedBox.shrink()

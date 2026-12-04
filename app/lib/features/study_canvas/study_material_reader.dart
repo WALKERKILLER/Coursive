@@ -5,7 +5,7 @@ extension _StudyMaterialReader on StudyCanvasState {
     _ when _textCard == c && _focusedMaterial != c => _textEditor(c),
     'lecture' || 'video' || 'pdfdoc' => _cardMaterial(c),
     _ when _readerHostsAside(c) => const SizedBox.shrink(),
-    'conversation' when c.canvasAside => _passageConversation(c),
+    'conversation' => _passageConversation(c),
     'text' when c.generation == 'audio-recording' => _recordingBody(c),
     'text' when c.generation == 'import-pending' => _importBody(c),
     'text' when c.generation == 'office-original' => Center(child: TextButton.icon(
@@ -22,7 +22,6 @@ extension _StudyMaterialReader on StudyCanvasState {
       onHeight: (height) => _fitAsideHeight(c, height),
       child: _editingPassage == c.id ? _passageEditor(c) : _plainCardText(c),
     ),
-    'conversation' => _ThreadNode(owner: this, card: c),
     'pdf' when _pdfPageCard(c) => _cardMaterial(c),
     'image' || 'pdf' => Image(
       image: ResizeImage(
@@ -249,6 +248,7 @@ extension _StudyMaterialReader on StudyCanvasState {
         width: _penWidth, brush: _brush, pressure: _pressure,
         onLimit: () => _toast(l10n.studyInkLimit),
       ),
+      'conversation' => Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 540), child: _cardBody(d, card))),
       _ => _cardBody(d, card),
     };
     return Scaffold(
@@ -413,6 +413,11 @@ extension _StudyMaterialReader on StudyCanvasState {
         _readerFollowingPassage = true;
         _readerAsideId = card.id;
       });
+    } else if (card.canvasAside && card.sources.isEmpty && !card.collapsed) {
+      // Keep the source and its selection in place when the new composer fits.
+      if (!_visibleWorld.contains(card.rect.topLeft) || !_visibleWorld.contains(card.rect.bottomRight)) {
+        _centerInReadingArea(card.visualBounds, fromStart: true);
+      }
     } else {
       _revealCard(card);
     }
@@ -420,7 +425,7 @@ extension _StudyMaterialReader on StudyCanvasState {
 
   Widget _passageConversation(StudyCard card) => _ConversationBody(
     key: _conversationKeys.putIfAbsent(card.id, () => GlobalKey<_ConversationBodyState>()),
-    owner: this, card: card, active: false,
+    owner: this, card: card,
     initial: _initialConversations[card.id] ?? (!card.passageAside || card.sources.isEmpty ? null : {
       'query': _passageQuery(card.sources.first),
       'visuals': <Map<String,dynamic>>[],
