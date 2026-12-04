@@ -36,6 +36,8 @@ A video poster reads its course timeline only when the stored source path matche
 
 Canvas cards open in a focused reader and return to the same camera position. Recording chapters and captions seek the current player. A frame or active caption excerpt records the source card and playback time. Image annotation stores pen points in canvas coordinates using the card’s fit, scale and rotation. PDF search reads page text on demand. A PDF excerpt or aside requires the daemon to confirm the page, UTF-16 range and quotation. Notebook Markdown selections attach a conversation to the source passage in the notebook.
 
+At zoom levels below 30%, the canvas displays card titles and restores detailed bodies at 36%. Cards just outside the viewport have a small prefetch margin. The last reader of a native PDF working copy saves pending ink before release. A save failure retains the working copy for a later retry.
+
 ## Verification
 
 Use authenticated server tests for independent identity, traversal rejection, stale revisions and lecture compatibility; model and widget tests for transforms, Markdown, selection, pointer isolation and PDF distant seeks; Go race tests for persistence; native helper tests for source preservation, other-reader annotations, rotated margin coordinates, reread and revision conflicts. Check the macOS helper package and Android compile path separately from Flutter widgets. Run the Windows package probe and the study, render and info commands against a synthetic PDF under a path with Unicode and spaces before including the helper in the installer. No live account or private course material belongs in a test fixture.

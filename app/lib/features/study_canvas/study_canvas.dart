@@ -57,6 +57,8 @@ import 'package:path/path.dart' as filePath;
 import '../player/video_card_hold.dart';
 import '../practice/quiz_models.dart';
 import 'study_document.dart';
+import 'study_viewport_culling.dart';
+import 'study_canvas_papers.dart';
 import 'study_image_reader.dart';
 import 'study_paper_reader.dart';
 import '../player/recording_navigation.dart';
@@ -377,13 +379,14 @@ class StudyCanvasState extends State<StudyCanvas>
           Platform.isAndroid ||
           widget.openCanvasPDF != DockPDF.open);
   final _pdfBodies = <String, GlobalKey<_CanvasPdfState>>{};
-  final _pdfFiles = <String, Future<DockPDF>>{};
+  final _papers = StudyCanvasPapers();
+  final _visibility = StudyViewportCulling();
   bool _pdfPageCard(StudyCard c) =>
       _inlinePDF &&
       c.type == 'pdf' &&
       c.pdfColumn.isNotEmpty &&
       document!.cards.any((p) => p.id == c.pdfColumn && p.type == 'pdfdoc');
-  Future<DockPDF> _openPaper(StudyCard root) {
+  StudyPaperLease _acquirePaper(StudyCard root) {
     final base = filePath.normalize(widget.pdfLibraryRoot!);
     final source = filePath.normalize(filePath.join(base, root.source));
     final scope = widget.standalone
@@ -394,14 +397,9 @@ class StudyCanvasState extends State<StudyCanvas>
       throw StateError(l10n.pdfDockChanged);
     final title = filePath.basenameWithoutExtension(root.title);
     final output = filePath.join(folder, title + l10n.pdfDockSuffix + '.pdf');
-    return _pdfFiles.putIfAbsent(source + '\n' + output, () async {
+    return _papers.acquire(source, output, () async {
       await Directory(folder).create(recursive: true);
-      try {
-        return await widget.openCanvasPDF(source, output);
-      } catch (_) {
-        _pdfFiles.remove(source + '\n' + output);
-        rethrow;
-      }
+      return widget.openCanvasPDF(source, output);
     });
   }
 
@@ -981,6 +979,7 @@ class StudyCanvasState extends State<StudyCanvas>
     for (final key in _pdfBodies.values.toList()) {
       if (!(await key.currentState?.flush() ?? true)) return false;
     }
+    if (!await _papers.flushIdle()) return false;
     while (_saving != null) {
       final current = _saving!;
       final saved = await current;
@@ -1274,15 +1273,7 @@ class StudyCanvasState extends State<StudyCanvas>
     _cardLinkTip.dispose();
     _pinching.dispose();
     _dropHint.dispose();
-    for (final file in _pdfFiles.values) {
-      unawaited(
-        file
-            .then((doc) async {
-              await doc.close();
-            })
-            .catchError((_) {}),
-      );
-    }
+    unawaited(_papers.close());
     document?.removeListener(_changed);
     document?.dispose();
     _prefixRevision.dispose();
@@ -1317,7 +1308,7 @@ class StudyCanvasState extends State<StudyCanvas>
     _camera.value++;
     _scheduleViewportSave();
     final stage = _stageRect, view = _visibleWorld;
-    if (stage == null ||
+    if (_visibility.needsLayout(view, document!.zoom) || stage == null ||
         !stage.contains(view.topLeft) ||
         !stage.contains(view.bottomRight)) {
       setState(() {});
@@ -2080,29 +2071,34 @@ class StudyCanvasState extends State<StudyCanvas>
     } catch (_) {
       if (!_inlinePDF) rethrow;
     }
-    final pdf = await _openPaper(root);
-    final rel = filePath.join(
-      filePath.dirname(root.source),
-      'canvas-page-$page.png',
-    );
-    final target = File(filePath.join(widget.pdfLibraryRoot!, rel));
-    await target.parent.create(recursive: true);
-    if (!await target.exists()) {
-      final tmp = File('${target.path}.${studyId()}.tmp');
-      try {
-        await tmp.writeAsBytes(await pdf.render(page), flush: true);
-        await tmp.rename(target.path);
-      } finally {
-        if (await tmp.exists()) await tmp.delete();
+    final lease = _acquirePaper(root);
+    try {
+      final pdf = await lease.document;
+      final rel = filePath.join(
+        filePath.dirname(root.source),
+        'canvas-page-$page.png',
+      );
+      final target = File(filePath.join(widget.pdfLibraryRoot!, rel));
+      await target.parent.create(recursive: true);
+      if (!await target.exists()) {
+        final tmp = File('${target.path}.${studyId()}.tmp');
+        try {
+          await tmp.writeAsBytes(await pdf.render(page), flush: true);
+          await tmp.rename(target.path);
+        } finally {
+          if (await tmp.exists()) await tmp.delete();
+        }
       }
+      final size = pdf.sizes[page - 1];
+      return {
+        'file': rel,
+        'width': size.width,
+        'height': size.height,
+        'text': page == root.page ? root.text : '',
+      };
+    } finally {
+      await lease.release();
     }
-    final size = pdf.sizes[page - 1];
-    return {
-      'file': rel,
-      'width': size.width,
-      'height': size.height,
-      'text': page == root.page ? root.text : '',
-    };
   }
 
   Future<void> _expandPDFColumn(StudyCard root) async {
@@ -2610,11 +2606,45 @@ class StudyCanvasState extends State<StudyCanvas>
     _viewport.height / document!.zoom,
   );
 
+  bool _runningAside(StudyCard card) =>
+      card.canvasAside && _conversationKeys[card.id]?.currentState?.busy == true;
+
+  Widget _overviewCard(StudyCard card) {
+    final scale = document!.zoom * card.contentScale;
+    final labelSize = (14 / scale).clamp(18.0, 100.0);
+    final chrome = StudyChrome.of(context);
+    return DecoratedBox(
+      key: ValueKey('study-overview/${card.id}'),
+      decoration: BoxDecoration(
+        color: chrome.paper,
+        borderRadius: BorderRadius.circular(Corners.lg),
+        border: Border.all(color: _selection.contains(card.id) ? chrome.accent : chrome.line),
+      ),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Center(child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: Space.md),
+            child: Text(_cardHeader(card), maxLines: 2, overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: labelSize)),
+          )),
+          Align(alignment: Alignment.topRight, child: IconButton(
+            tooltip: l10n.studyOpenMaterial,
+            iconSize: labelSize,
+            icon: const Icon(Icons.open_in_full_rounded),
+            onPressed: () => _openMaterialReader(card),
+          )),
+        ],
+      ),
+    );
+  }
+
   bool _denseAndroidScene(StudyDocument d) => defaultTargetPlatform == TargetPlatform.android &&
       (d.cards.length >= 32 || d.strokes.length >= 512);
 
   Widget _canvas(StudyDocument d) {
     final view = _visibleWorld;
+    final cardStage = _visibility.layout(view, d.zoom);
     final cardIds = d.cards.map((c) => c.id).toSet();
     _cardHeaderActions.removeWhere((id, _) => !cardIds.contains(id));
     _pdfBodies.removeWhere((id, _) => !cardIds.contains(id));
@@ -2650,6 +2680,9 @@ class StudyCanvasState extends State<StudyCanvas>
     final previewRatio = math.min(worldRatio,
       math.sqrt(1.25 * 1024 * 1024 / (stage.width * stage.height)));
     Widget cardContents(StudyCard c) {
+      if (!_visibility.showsDetail(c.visualBounds) && !_runningAside(c) && c != _textCard) {
+        return _overviewCard(c);
+      }
       final child = _card(c);
       if (freezeWorld || cachedInkScene || defaultTargetPlatform != TargetPlatform.android ||
           !(const {'text', 'pdf', 'pdfdoc', 'conversation'}.contains(c.type))) {
@@ -2717,7 +2750,8 @@ class StudyCanvasState extends State<StudyCanvas>
                     _pinchZoom == null ||
                     _panCamera == null)
                   return;
-                if (_trackpadReading && e.scale == 1) return;
+                if (e.scale != 1) _trackpadReading = false;
+                if (_trackpadReading) return;
                 d.zoom = (_pinchZoom! * e.scale).clamp(.05, 8);
                 d.camera = e.localPosition + e.pan - _pinchWorld! * d.zoom;
                 _cameraChanged();
@@ -2798,11 +2832,7 @@ class StudyCanvasState extends State<StudyCanvas>
                                       (a) =>
                                           a.onCanvas &&
                                           d.visible(a.layer) &&
-                                          (a.type == 'lecture' ||
-                                              (a.canvasAside && _conversationKeys[a.id]?.currentState?.busy == true) ||
-                                              (a.type == 'video' &&
-                                                  _localVideoKeys[a.id]?.currentState?.isPlaying == true) ||
-                                              a.visualBounds.overlaps(stage)),
+                                          (_runningAside(a) || a == _textCard || a.visualBounds.overlaps(cardStage)),
                                     ))
                                       Positioned.fromRect(
                                         key: ValueKey('study-card/${c.id}'),

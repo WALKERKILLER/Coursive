@@ -92,6 +92,25 @@ void main() {
       );
     }
   });
+  testWidgets('overview pan frame time', (t) async {
+    final doc = dense()..zoom = .25;
+    await fixture.open(t, fixture.FixtureApi(doc.json()));
+    await t.tap(find.byKey(const ValueKey('study-tool-pan')));
+    await t.pumpAndSettle();
+    final gesture = await t.createGesture(kind: ui.PointerDeviceKind.trackpad);
+    const focus = Offset(800, 440);
+    await gesture.panZoomStart(focus);
+    final frames = <int>[];
+    for (var i = 0; i < 38; i++) {
+      final clock = Stopwatch()..start();
+      await gesture.panZoomUpdate(focus, pan: Offset(-80.0 * i, -28.0 * i));
+      await t.pump();
+      if (i >= 6) frames.add(clock.elapsedMicroseconds);
+    }
+    await gesture.panZoomEnd();
+    expectWithinBudget('25% overview pan', frames, const Duration(milliseconds: 45));
+    await fixture.close(t);
+  });
   testWidgets('mixed media draw / camera', (t) async {
     final key = await fixture.open(t, fixture.FixtureApi(dense().json()));
     await t.tap(find.byKey(const ValueKey('study-tool-pen')));
