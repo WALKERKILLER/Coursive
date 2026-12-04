@@ -2115,196 +2115,30 @@
     }
   },
   "watchCheckNow": "立即检查",
-  "obsidianVault": "Obsidian 仓库",
   "commonSaved": "已保存",
-  "obsidianChooseVaultFirst": "先选择 Obsidian 仓库文件夹",
-  "obsidianExported": "已导出：新写入 {value}，未变 {value2}，清理 {value3}",
-  "@obsidianExported": {
-    "placeholders": {
-      "value": {},
-      "value2": {},
-      "value3": {}
-    }
-  },
-  "obsidianConflicts": "{conflicts} 个文件在 Obsidian 中改过，已保留你的版本（笔记的新版本另存为「(Coursive)」副本）",
-  "@obsidianConflicts": {
-    "placeholders": {
-      "conflicts": {}
-    }
-  },
-  "obsidianNotVault": "目标文件夹不是 Obsidian 仓库（没有 .obsidian），仍已导出",
-  "listSemicolon": "；",
   "commonExportFailed": "导出失败：{e}",
   "@commonExportFailed": {
     "placeholders": {
       "e": {}
     }
   },
-  "linkRegistered": "已注册：点击 coursive-app:// 链接会打开 Coursive",
-  "linkRegisterPartial": "已写入 {name}，但 xdg-mime 失败：{stderr}",
-  "@linkRegisterPartial": {
-    "placeholders": {
-      "name": {},
-      "stderr": {}
-    }
-  },
-  "linkRegisterFailed": "注册失败：{e}",
-  "@linkRegisterFailed": {
-    "placeholders": {
-      "e": {}
-    }
-  },
-  "obsidianNoVault": "未设置仓库",
-  "obsidianStatus": "导出到 {value}{value2}",
-  "@obsidianStatus": {
-    "placeholders": {
-      "value": {},
-      "value2": {}
-    }
-  },
   "commonAutoSuffix": " · 自动",
-  "obsidianBody": "把课程库单向导出到 Obsidian 仓库的一个文件夹：总的「课程库」页，每门课一个文件夹，里面分「笔记」（按节次，含引用的 PPT 和课件）和「转写稿」。点击时间戳会回到 Coursive；在 Obsidian 里改过的文件不会被覆盖。",
   "commonLocation": "位置",
-  "obsidianFolder": "仓库内的文件夹",
-  "obsidianFolderHelper": "只写入这个文件夹，仓库里的其他笔记不受影响",
-  "obsidianSaveLocation": "保存位置",
   "commonExport": "导出",
-  "obsidianAutoExport": "笔记变化后自动导出",
-  "obsidianAutoExportHint": "保存或删除笔记后几秒内刷新",
   "commonExporting": "正在导出",
-  "commonExportNow": "立即导出",
-  "obsidianBackLinks": "回到 Coursive",
-  "obsidianBackLinksBody": "导出的时间戳和课次链接是 coursive-app:// 链接。注册后，在 Obsidian 里点击会打开对应的课和时刻。",
-  "linkRegister": "注册 coursive-app:// 链接",
-  "notionSubtitle": "同步到你的 Notion 工作区",
   "commonSyncing": "正在同步…",
-  "notionNoParent": "已连接 · 还没选同步位置",
-  "notionStatus": "{value} · {value2} 个页面{value3}",
-  "@notionStatus": {
-    "placeholders": {
-      "value": {},
-      "value2": {},
-      "value3": {}
-    }
-  },
-  "notionDisconnectTitle": "断开 Notion？",
-  "notionDisconnectBody": "会删除本机保存的令牌和同步记录。已经同步到 Notion 的页面会留在那里；之后重新连接时会新建一份。",
-  "commonDisconnect": "断开",
-  "notionChangeParentTitle": "换一个同步位置？",
-  "notionChangeParentBody": "之后会在新页面下重新创建课程库。原来同步过去的页面留在原处，不再更新。",
-  "notionConnectedTo": "已连接到 {value}",
-  "@notionConnectedTo": {
-    "placeholders": {
-      "value": {}
-    }
-  },
-  "notionWorkspace": "工作区",
-  "commonNotConnected": "未连接",
-  "notionBody": "把课程库同步到 Notion 的一个页面下：每门课、每节课一个页面，下面是笔记和转写稿。只写入 Coursive 创建的页面；在 Notion 里改过的页面不会被覆盖。",
-  "notionCreateIntegration": "创建集成",
-  "notionStep1": "在 Notion 的「集成」页新建一个 Internal 集成，名称填 Coursive，选择要同步到的工作区",
-  "notionStep2": "在「功能」里保留读取、更新和插入内容，其余可以关闭",
-  "notionStep3": "复制「Internal Integration Secret」，粘贴到下面",
-  "notionOpenIntegrations": "打开 Notion 集成页",
-  "notionSecret": "集成密钥",
-  "notionSecretHelper": "用本机密钥加密保存，只用来访问你授权给集成的页面",
   "commonConnecting": "正在连接",
-  "notionShareHint": "连接后，还要在 Notion 里把一个页面分享给这个集成，课程库会建在那个页面下面。",
-  "notionParent": "同步位置",
-  "notionParentStep1": "在 Notion 打开想放课程库的页面",
-  "notionParentStep2": "点右上角「···」→「连接」，选择你的集成",
-  "notionParentStep3": "回到这里选择这个页面",
-  "notionChoosePage": "选择页面",
-  "notionParentHint": "课程库在这个页面下的「Coursive 课程库」里",
-  "notionOpenInNotion": "在 Notion 中打开",
-  "notionIntegration": "集成",
-  "notionSecretTail": "集成密钥 ••••{value}",
-  "@notionSecretTail": {
-    "placeholders": {
-      "value": {}
-    }
-  },
-  "notionLimits": "Notion 里的时间戳显示为文字，图片和课件不上传；需要跳回课堂时刻可以用 Obsidian 导出。",
   "commonSync": "同步",
-  "notionAutoSync": "笔记变化后自动同步",
-  "notionAutoSyncHint": "保存或删除笔记约 1 分钟后，只同步改动的页面",
-  "commonSyncProgress": "正在同步 {done} / {total}",
-  "@commonSyncProgress": {
-    "placeholders": {
-      "done": {},
-      "total": {}
-    }
-  },
   "commonChecking": "正在检查",
-  "notionConflicts": "{length} 个页面在 Notion 里改过，保留了你的版本",
-  "@notionConflicts": {
-    "placeholders": {
-      "length": {}
-    }
-  },
-  "notionErrors": "{length} 个页面没有同步成功",
-  "@notionErrors": {
-    "placeholders": {
-      "length": {}
-    }
-  },
   "commonStartSync": "开始同步",
   "commonSyncNow": "立即同步",
-  "notionFullCheckHint": "逐页确认还在，补建在 Notion 里删掉的页面；页面多时较慢",
-  "notionFullCheck": "完整检查",
-  "syncCreated": "新建 {value}",
-  "@syncCreated": {
-    "placeholders": {
-      "value": {}
-    }
-  },
-  "syncUpdated": "更新 {value}",
-  "@syncUpdated": {
-    "placeholders": {
-      "value": {}
-    }
-  },
-  "syncTrashed": "移到废纸篓 {value}",
-  "@syncTrashed": {
-    "placeholders": {
-      "value": {}
-    }
-  },
-  "syncUnchanged": "未变 {value}",
-  "@syncUnchanged": {
-    "placeholders": {
-      "value": {}
-    }
-  },
   "commonLastSynced": "上次同步 {value}",
   "@commonLastSynced": {
     "placeholders": {
       "value": {}
     }
   },
-  "notionMoreItems": "还有 {value} 项",
-  "@notionMoreItems": {
-    "placeholders": {
-      "value": {}
-    }
-  },
-  "notionChooseParent": "选择同步位置",
-  "notionChooseParentHint": "这里只列出分享给集成的页面。也可以粘贴页面链接。",
-  "notionSearchHint": "搜索页面或粘贴链接",
-  "notionUseLink": "使用这个链接",
-  "commonUntitled": "无标题",
-  "notionNoPages": "集成还没有可用的页面",
-  "notionNoMatch": "没有找到「{q}」",
-  "@notionNoMatch": {
-    "placeholders": {
-      "q": {}
-    }
-  },
-  "notionShareSteps": "在 Notion 打开目标页面，点右上角「···」→「连接」，选择你的集成，然后刷新。",
   "commonRefresh": "刷新",
-  "knowledgeConnectApps": "连接到笔记应用",
-  "knowledgeObsidianSubtitle": "导出到本地仓库，时间戳可点回 Coursive",
-  "knowledgeAutoExportSuffix": " · 自动导出",
   "commonOpen": "打开",
   "knowledgeFolderTemplates": "文件夹命名模板",
   "knowledgeFolderTemplatesHint": "课程可用 '{'title'}' '{'teacher'}' '{'term'}' '{'id'}'；课次可用 '{'date'}' '{'title'}' '{'sub_id'}' '{'lecturer'}'。只影响之后新建的文件夹。",
@@ -2322,7 +2156,6 @@
       "value": {}
     }
   },
-  "commonConnected": "已连接",
   "webdavAccount": "账号",
   "webdavAppPassword": "应用密码",
   "webdavJianguoyun": "坚果云",
@@ -2645,7 +2478,7 @@
   "settingsLocalModels": "本地模型",
   "settingsMineru": "MinerU 课件解析",
   "settingsKnowledge": "知识库",
-  "settingsKnowledgeHint": "课程库、Obsidian、Notion",
+  "settingsKnowledgeHint": "课程库位置、文件夹命名和导出",
   "settingsLibraryLocation": "课程库位置",
   "settingsSkillExport": "技能格式导出",
   "settingsData": "数据与同步",
