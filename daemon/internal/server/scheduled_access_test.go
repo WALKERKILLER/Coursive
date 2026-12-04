@@ -97,3 +97,11 @@ func TestScheduledImageAccess(t *testing.T) {
 	}
 	get("courses/alias/internal.png", 404)
 }
+
+func TestScheduledTypedDocumentPermission(t *testing.T) {
+	for _, method := range []string{"GET", "PUT", "PATCH", "POST", "DELETE"} {
+		if scheduledRoute(method+" /api/canvases/{id}/document") != (method == "GET") {
+			t.Fatalf("unexpected scheduled permission for %s", method)
+		}
+	}
+}
