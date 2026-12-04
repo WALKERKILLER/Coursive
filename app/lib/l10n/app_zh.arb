@@ -362,16 +362,6 @@
     }
   },
   "coursesSync": "从来源同步课程",
-  "coursesSearchHint": "搜索课程或老师",
-  "coursesAllTerms": "全部学期",
-  "coursesHiddenCount": "已隐藏 {hiddenCount}",
-  "@coursesHiddenCount": {
-    "placeholders": {
-      "hiddenCount": {}
-    }
-  },
-  "coursesSyncing": "正在加载课程",
-  "coursesEmptyTerm": "这个学期没有课程",
   "coursesNoMatch": "没有匹配“{text}”的课程",
   "@coursesNoMatch": {
     "placeholders": {
@@ -4406,9 +4396,6 @@
   },
   "coursesEmptyTitle": "还没有课程",
   "coursesEmptyBody": "新建一门课程，从本机导入课堂录像，就能开始看课、记笔记和复习。",
-  "coursesEmptySources": "安装来源插件",
-  "coursesClearSearch": "清除搜索",
-  "coursesViewAllTerms": "查看全部学期",
   "coursesAllHidden": "课程都已隐藏",
   "coursesShowHidden": "显示已隐藏的课程",
   "localCourseCreateBody": "课程保存在本机。课堂录像可以现在导入，也可以稍后添加。",
