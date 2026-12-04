@@ -168,6 +168,12 @@ class FixturePlayer implements LecturePlayer {
     position.value = Duration(milliseconds: ms);
   }
 
+  @override
+  Future<void> showFrameAt(int ms, {int? ticket}) async {
+    seekTo(ms);
+    await pause();
+  }
+
   bool pausedAfterCitation = false;
   @override
   Future<void> playFrom(int ms, {int? ticket}) async {

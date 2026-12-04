@@ -172,6 +172,18 @@ class _ViewMark {
 }
 
 extension _StudyEvidence on StudyCanvasState {
+  void _showVideoFrame(String id, int ms) {
+    final focus = PlaybackFocus.instance;
+    final ticket = focus.request();
+    _activeLocalVideo = id;
+    _localVideoTimes[id] = ms;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _activeLocalVideo == id && focus.current(ticket)) {
+        unawaited(_localVideoKeys[id]?.currentState?.seekPaused(ms, ticket: ticket));
+      }
+    });
+  }
+
   StudyCard? _evidenceCard(StudyAnchor a) => document!.cards
       .where(
         (c) =>
@@ -394,20 +406,14 @@ extension _StudyEvidence on StudyCanvasState {
         ..videoAt = a.timeStartMs;
       if (card.type == 'lecture') {
         mark.videoBefore = widget.ctl.position.value.inMilliseconds;
-        widget.ctl.seekTo(a.timeStartMs);
-        unawaited(widget.ctl.pause());
+        unawaited(widget.ctl.showFrameAt(a.timeStartMs));
       } else {
-        _activeLocalVideo = card.id;
         final local = _localVideoKeys[card.id]?.currentState;
         mark.videoBefore =
             local?.positionMs ??
             _localVideoTimes[card.id] ??
             0;
-        _localVideoTimes[card.id] = a.timeStartMs;
-        // A player still opening seeks once it is ready.
-        if (local != null) {
-          unawaited(local.seekPaused(a.timeStartMs).catchError((_) {}));
-        }
+        _showVideoFrame(card.id, a.timeStartMs);
       }
     }
     _bookmarks.add(mark);
@@ -519,7 +525,7 @@ extension _StudyEvidence on StudyCanvasState {
         if (!widget.ctl.playing &&
             (widget.ctl.position.value.inMilliseconds - mark.videoAt).abs() <=
                 1500) {
-          widget.ctl.seekTo(mark.videoBefore);
+          unawaited(widget.ctl.showFrameAt(mark.videoBefore));
         }
       } else {
         final local = _localVideoKeys[video.id]?.currentState;
@@ -529,10 +535,7 @@ extension _StudyEvidence on StudyCanvasState {
             mark.videoAt;
         if (local?.isPlaying != true &&
             (at - mark.videoAt).abs() <= 1500) {
-          _localVideoTimes[video.id] = mark.videoBefore;
-          if (local != null) {
-            unawaited(local.seekPaused(mark.videoBefore).catchError((_) {}));
-          }
+          _showVideoFrame(video.id, mark.videoBefore);
         }
       }
     }

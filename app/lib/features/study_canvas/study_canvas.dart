@@ -473,10 +473,10 @@ class StudyCanvasState extends State<StudyCanvas>
   final _detail = StudySelection();
   final _capture = GlobalKey();
   final _dockKey = GlobalKey(), _zoomKey = GlobalKey();
-  bool _multipleLocalVideos = false;
-  String? _activeLocalVideo, _previewVideoId;
+  String? _activeLocalVideo;
   final _localVideoKeys = <String, GlobalKey<_LocalVideoState>>{};
-  final _recordings = <(String, String), Future<({int duration, int position})?>>{};
+  final _videoRates = <String, double>{};
+  final _recordings = <(String, String), Future<LinkedRecording?>>{};
   final _localVideoTimes = <String, int>{};
   Rect? _regionSelection, _sourceHighlight;
   void _update(VoidCallback action) => setState(action);
@@ -2610,13 +2610,10 @@ class StudyCanvasState extends State<StudyCanvas>
 
   Widget _canvas(StudyDocument d) {
     final view = _visibleWorld;
-    final videos = d.cards.where((c) => c.type == 'video');
-    _multipleLocalVideos = videos.take(2).length == 2;
-    _previewVideoId = _multipleLocalVideos ? null : videos.where((card) =>
-        !card.collapsed && d.visible(card.layer) && card.visualBounds.overlaps(view)).firstOrNull?.id;
     final cardIds = d.cards.map((c) => c.id).toSet();
     _cardHeaderActions.removeWhere((id, _) => !cardIds.contains(id));
     _pdfBodies.removeWhere((id, _) => !cardIds.contains(id));
+    _videoRates.removeWhere((id, _) => !cardIds.contains(id));
     _localVideoKeys.removeWhere((id, _) => !cardIds.contains(id));
     _documentReaders.removeWhere((id, _) => !cardIds.contains(id));
     _localVideoTimes.removeWhere((id, _) => !cardIds.contains(id));
@@ -3707,16 +3704,23 @@ class _LocalVideo extends StatefulWidget {
     required this.url,
     required this.initialMs,
     required this.prepare,
+    required this.linked,
+    required this.rate,
+    required this.onRate,
     required this.focused,
     required this.api,
     required this.title,
-    required this.preview,
+    this.posterUrl,
     required this.onPosition,
   });
   final String url, title;
+  final String? posterUrl;
   final Api api;
-  final int initialMs;
-  final bool preview, focused;
+  final int? initialMs;
+  final double? rate;
+  final ValueChanged<double> onRate;
+  final Future<LinkedRecording?> Function() linked;
+  final bool focused;
   final Future<bool> Function() prepare;
   final ValueChanged<int> onPosition;
   @override
@@ -3725,7 +3729,7 @@ class _LocalVideo extends StatefulWidget {
 
 class _LocalVideoState extends State<_LocalVideo> {
   LecturePlayer? _session;
-  StreamSubscription? _positions;
+  void _positionChanged() => widget.onPosition(_session!.positionMs);
   bool _failed = false, _fullscreen = false;
   Future<bool>? _ready;
   bool get isPlaying => _session?.playing == true;
@@ -3734,13 +3738,7 @@ class _LocalVideoState extends State<_LocalVideo> {
   @override
   void initState() {
     super.initState();
-    if (widget.preview) _ensureOpen();
-  }
-
-  @override
-  void didUpdateWidget(covariant _LocalVideo old) {
-    super.didUpdateWidget(old);
-    if (widget.preview && _ready == null) _ensureOpen();
+    _ensureOpen();
   }
 
   Future<bool> _ensureOpen() => _ready ??= _open();
@@ -3750,9 +3748,12 @@ class _LocalVideoState extends State<_LocalVideo> {
       if (!mounted) return false;
       final prefs = context.read<UiPrefs?>() ?? await UiPrefs.load();
       if (!mounted) return false;
-      final ctl = _session ??= LecturePlayer(api: widget.api, lectureId: '', prefs: prefs);
-      _positions ??= ctl.player.stream.position.listen((p) => widget.onPosition(p.inMilliseconds));
-      await ctl.openMaterial(Source(label: widget.title, uri: widget.url, local: true), widget.initialMs);
+      final linked = await widget.linked();
+      if (!mounted) return false;
+      final ctl = _session = LecturePlayer(api: widget.api, lectureId: linked?.lectureId ?? '', prefs: prefs);
+      ctl.position.addListener(_positionChanged);
+      await ctl.openMaterial(Source(label: widget.title, uri: widget.url, local: true),
+          widget.initialMs ?? linked?.position ?? 0, linked: linked, speed: widget.rate);
       if (mounted) setState(() {});
       return mounted && !_failed;
     } catch (_) {
@@ -3763,24 +3764,29 @@ class _LocalVideoState extends State<_LocalVideo> {
 
   Future<void> pause() async => _session?.pause();
 
-  Future<void> play({int? ticket}) async {
+  Future<void> play({int? ticket, int? at}) async {
     final request = ticket ?? PlaybackFocus.instance.request();
-    if (await _ensureOpen() && mounted) await _session?.play(ticket: request);
+    if (!await _ensureOpen() || !mounted || !PlaybackFocus.instance.current(request)) return;
+    if (at == null) {
+      await _session?.play(ticket: request);
+    } else {
+      await _session?.playFrom(at, ticket: request);
+    }
   }
 
-  Future<void> seekPaused(int milliseconds) async {
-    final pending = _ensureOpen();
-    if (mounted) setState(() {});
-    if (!await pending || !mounted || _failed)
-      throw FormatException(l10n.studyVideoUnavailable);
-    await _session!.player.seek(Duration(milliseconds: milliseconds));
-    await _session!.pause();
+  Future<void> seekPaused(int ms, {required int ticket}) async {
+    if (await _ensureOpen() && mounted && PlaybackFocus.instance.current(ticket)) {
+      await _session!.showFrameAt(ms, ticket: ticket);
+    }
   }
 
   @override
   void dispose() {
-    _positions?.cancel();
-    if (_session case final ctl?) unawaited(ctl.close());
+    if (_session case final ctl?) {
+      ctl.position.removeListener(_positionChanged);
+      widget.onRate(ctl.rate);
+      unawaited(ctl.close());
+    }
     super.dispose();
   }
 
@@ -3791,7 +3797,7 @@ class _LocalVideoState extends State<_LocalVideo> {
       await Navigator.of(context).push(MaterialPageRoute<void>(
         fullscreenDialog: true,
         builder: (route) => Scaffold(backgroundColor: Colors.black, body: PlayerView(
-          ctl: _session!, fullscreen: true,
+          ctl: _session!, posterUrl: widget.posterUrl, fullscreen: true,
           onBack: () => Navigator.pop(route), onFullscreen: () => Navigator.pop(route),
         )),
       ));
@@ -3801,14 +3807,7 @@ class _LocalVideoState extends State<_LocalVideo> {
   }
 
   @override
-  Widget build(BuildContext context) => _ready == null
-      ? EmbeddedVideoPreview(
-          onPlay: play,
-          onExpand: () async {
-            if (await _ensureOpen() && mounted) await _openFullscreen();
-          },
-        )
-      : !_failed
+  Widget build(BuildContext context) => !_failed
       ? _session == null || _fullscreen
           ? const SizedBox.shrink()
           : widget.focused
@@ -3819,12 +3818,13 @@ class _LocalVideoState extends State<_LocalVideo> {
                 const SingleActivator(LogicalKeyboardKey.keyF): _openFullscreen,
               },
               child: Focus(autofocus: true, child: PlayerView(
-                ctl: _session!, fullscreen: false, onBack: null,
+                ctl: _session!, posterUrl: widget.posterUrl, fullscreen: false, onBack: null,
                 onFullscreen: _openFullscreen,
               )),
             )
           : PlayerView(
               ctl: _session!,
+              posterUrl: widget.posterUrl,
               embedded: true,
               fullscreen: false,
               onBack: null,

@@ -32,6 +32,8 @@ Independent notebooks are local documents. The course-folder exchange protocol d
 
 Reuse the vector editor, rooted library boundary and existing settings for independent documents. Keep the native PDF working-copy model behind one Flutter adapter, retain upstream plugin rendering, and package desktop dependencies through the release build. Record independent identity and PDF storage alternatives in [ADR 0038](../decisions/0038-independent-canvas-documents.md) and [ADR 0039](../decisions/0039-docked-pdf-working-copy.md).
 
+A video poster reads its course timeline only when the stored source path matches the lecture’s primary recording. Poster and playing surfaces share transport controls. Playback or an explicit frame request acquires the decoder lease. Before another surface opens a decoder, the current owner saves its position and releases its outputs. Explicit dual-camera picture-in-picture may retain a muted second decoder until the floating view closes or the lease changes hands.
+
 ## Verification
 
 Use authenticated server tests for independent identity, traversal rejection, stale revisions and lecture compatibility; model and widget tests for transforms, Markdown, selection, pointer isolation and PDF distant seeks; Go race tests for persistence; native helper tests for source preservation, other-reader annotations, rotated margin coordinates, reread and revision conflicts. Check the macOS helper package and Android compile path separately from Flutter widgets. Run the Windows package probe and the study, render and info commands against a synthetic PDF under a path with Unicode and spaces before including the helper in the installer. No live account or private course material belongs in a test fixture.
