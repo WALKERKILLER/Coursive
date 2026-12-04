@@ -1645,7 +1645,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tasksCostLimit => '单次上限';
 
   @override
-  String get tasksReadOnly => '只读：结果写在总结里，不改动课程库';
+  String get tasksReadOnly => '只读；画布建议需你审核后才会生效';
 
   @override
   String tasksAllowed(Object value) {

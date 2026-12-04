@@ -5,8 +5,9 @@
 // Only a small core is declared to the model up front. The rest are grouped
 // and loaded on demand with find_tools, so tool schemas do not fill the
 // context of every request.
+import { createHash } from "node:crypto";
 import { Type } from "typebox";
-import { api, get, saveConfirmedTimeline, scheduleItemPath, timelinePath } from "./daemon.mjs";
+import { api, get, readStudyCanvas, readNotebookCanvas, withScheduledAccess, saveConfirmedTimeline, scheduleItemPath, timelinePath } from "./daemon.mjs";
 import { checkQuiz, QUIZ_PLAYBOOK } from "./practice.mjs";
 import { TASK_WRITES } from "./tasks.mjs";
 import { draftTimeline } from "./timeline.mjs";
@@ -226,6 +227,7 @@ export function createTools(conv, pluginGroups = {}, extra = {}) {
 	const own = { ...GROUPS, ...(extra.groups ?? {}) };
 	const all = { ...own, ...pluginGroups };
 	const core = [...CORE, ...(extra.core ?? [])];
+	if (conv.kind === "task") core.push("propose_canvas_note");
 	const plugins = Object.entries(pluginGroups);
 	const saveOutline = async (lectureId, text, before) => {
 		const base = before ?? await get(timelinePath(lectureId));
@@ -859,6 +861,29 @@ export function createTools(conv, pluginGroups = {}, extra = {}) {
 			execute: async (_id, { actions }) => text(`已向用户展示 ${actions.length} 个操作按钮。`, { actions }),
 		},
 	];
+	if (conv.kind === "task") {
+		tools.push({
+			name: "propose_canvas_note",
+			label: "提交画布草稿",
+			description: "Submit a note for human review on the specified lecture or notebook canvas. The card appears only after acceptance.",
+			parameters: Type.Object({
+				kind: Type.Union([Type.Literal("lecture"), Type.Literal("notebook")]),
+				id: Type.String(), title: Type.String(), text: Type.String(),
+			}),
+			execute: async (callId, {kind, id, title, text: body}) => {
+				const board = kind === "lecture" ? await readStudyCanvas(id) : await readNotebookCanvas(id);
+				const layer = board.layers.find(layer => layer.visible && !layer.locked);
+				if (!layer) throw Error("画布没有可放置草稿的图层");
+				const task = createHash("sha256").update(conv.session.sessionId + "/" + callId).digest("hex").slice(0, 32);
+				const receipt = await api("POST", "/api/desk/" + kind + "/" + enc(id) + "/drafts/" + task, {
+					title, base: board.base_hash ?? "",
+					operations: [{op: "add", id: "note-" + task, layer: layer.id, title, text: body, x: 40, y: 80}],
+				});
+				if (receipt?.task !== task || receipt.state !== "pending") throw Error("画布未返回待审核的草稿回执");
+				return text("画布草稿已提交，等待审核", receipt);
+			},
+		});
+	}
 	tools.push(...(extra.tools ?? []));
 	return tools.map((t) => guard(conv, { ...t, exposure: core.includes(t.name) ? undefined : "deferred" }));
 }
@@ -878,7 +903,7 @@ export const WRITE_TOOLS = {
 };
 const MAX_RESULT_CHARS = 16000;
 
-// guard enforces the per-turn call budget, a scheduled run's allowed writes
+// guard enforces the per-turn call budget, read-only task access
 // (conv.writes; unset in chats) and caps result size.
 export function guard(conv, tool) {
 	const run = tool.execute;
@@ -886,14 +911,17 @@ export function guard(conv, tool) {
 		...tool,
 		execute: async (id, params, signal, ...rest) => {
 			const kind = WRITE_TOOLS[tool.name];
-			if (conv.writes && kind && !conv.writes.includes(kind)) {
+			const scheduled = conv.kind === "task" || Boolean(conv.writes);
+			if (scheduled && kind) {
 				throw new Error(`这个定时任务没有被允许「${TASK_WRITES[kind]}」，${tool.name} 已拒绝。不要再尝试写入，把结果写在总结里。`);
 			}
 			conv.calls = (conv.calls ?? 0) + 1;
 			if (conv.calls > TURN_TOOL_BUDGET) {
 				throw new Error(`本轮已调用 ${TURN_TOOL_BUDGET} 次工具，已达上限。请基于已获得的信息直接回答，并告诉用户还缺什么。`);
 			}
-			const r = await run(id, params, signal, ...rest);
+			const r = scheduled
+				? await withScheduledAccess(() => run(id, params, signal, ...rest))
+				: await run(id, params, signal, ...rest);
 			for (const c of r.content ?? []) {
 				if (c.type === "text" && c.text.length > MAX_RESULT_CHARS) {
 					c.text = `${c.text.slice(0, MAX_RESULT_CHARS)}\n…(结果过长，已截断；请缩小范围或分页读取)`;

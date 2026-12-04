@@ -1,10 +1,26 @@
 // Minimal client for the daemon daemon API (the agent's only data source).
+import { AsyncLocalStorage } from "node:async_hooks";
+
 const BASE = process.env.COURSIVE_URL ?? "http://127.0.0.1:0";
 const TOKEN = process.env.COURSIVE_TOKEN ?? "";
 // Session scopes, task write grants and index installs take this host's own
 // key, which the processes its tools start do not inherit.
 const HOST = { "X-Coursive-Host-Key": process.env.COURSIVE_HOST_KEY ?? "" };
 delete process.env.COURSIVE_HOST_KEY;
+
+const scheduledToken = process.env.COURSIVE_SCHEDULED_TOKEN;
+delete process.env.COURSIVE_SCHEDULED_TOKEN;
+const scheduledAccess = new AsyncLocalStorage();
+
+export function withScheduledAccess(run) {
+	return scheduledAccess.run(true, run);
+}
+
+function requestToken() {
+	if (!scheduledAccess.getStore()) return TOKEN;
+	if (!scheduledToken) throw new Error("Scheduled daemon credential unavailable");
+	return scheduledToken;
+}
 
 // Only the error envelope is common. Successful binary responses stay streamed.
 async function requireSuccess(response, fallback = `HTTP ${response.status}`) {
@@ -31,7 +47,7 @@ async function requireSuccess(response, fallback = `HTTP ${response.status}`) {
 async function request(method, path, body, headers) {
 	const res = await fetch(BASE + path, {
 		method,
-		headers: { Authorization: `Bearer ${TOKEN}`, "Content-Type": "application/json", ...headers },
+		headers: { Authorization: `Bearer ${requestToken()}`, "Content-Type": "application/json", ...headers },
 		body,
 		signal: AbortSignal.timeout(60_000),
 	});
@@ -92,7 +108,7 @@ export function commitTaskIndex(revision, content) {
 
 /** Fetch binary content (an image) from daemon. */
 export async function fetchBytes(path, { maxBytes = Infinity, signal } = {}) {
-	const res = await fetch(BASE + path, { headers: { Authorization: `Bearer ${TOKEN}` }, signal: AbortSignal.any([signal ?? new AbortController().signal, AbortSignal.timeout(60_000)]) });
+	const res = await fetch(BASE + path, { headers: { Authorization: `Bearer ${requestToken()}` }, signal: AbortSignal.any([signal ?? new AbortController().signal, AbortSignal.timeout(60_000)]) });
 	await requireSuccess(res);
 	const chunks = [];
 	let size = 0;
@@ -112,7 +128,7 @@ export const libraryCatalog = (courseId) => get('/api/library/catalog'+(courseId
 export const createLocalCourse = (title, teacher = '') => api('POST', '/api/local-courses', {title, teacher});
 export async function importLocalVideo(course, name, bytes) {
 	const response = await fetch(`${BASE}/api/courses/${encodeURIComponent(course)}/local-videos?name=${encodeURIComponent(name)}`, {
-		method: 'POST', headers: {Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/octet-stream'}, body: bytes, signal: AbortSignal.timeout(600_000),
+		method: 'POST', headers: {Authorization: `Bearer ${requestToken()}`, 'Content-Type': 'application/octet-stream'}, body: bytes, signal: AbortSignal.timeout(600_000),
 	});
 	await requireSuccess(response);
 	return response.json();
@@ -132,7 +148,7 @@ export const saveStudyCanvas = (id, document) => api('PUT', studyCanvasPath(id),
 export const importStudyCourseware = (id, path) => api('POST', `${studyCanvasPath(id)}/assets?path=${encodeURIComponent(path)}`, {});
 export async function importStudyAsset(id, name, bytes) {
 	const response = await fetch(`${BASE}${studyCanvasPath(id)}/assets?name=${encodeURIComponent(name)}`, {
-		method: 'POST', headers: { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/octet-stream' }, body: bytes, signal: AbortSignal.timeout(180_000),
+		method: 'POST', headers: { Authorization: `Bearer ${requestToken()}`, 'Content-Type': 'application/octet-stream' }, body: bytes, signal: AbortSignal.timeout(180_000),
 	});
 	await requireSuccess(response);
 	return response.json();
@@ -160,7 +176,7 @@ export const readStudySource = (lecture,source,offset=0,limit=12000) => api('POS
 export const resolveStudySource = (lecture,source) => api('POST',`${studyCanvasPath(lecture)}/sources/resolve`,{source});
 export async function uploadStudyAttachment(lecture,bytes,selection){
  const form=new FormData();form.append('image',new Blob([bytes],{type:'image/png'}),'selection.png');form.append('selection',JSON.stringify(selection));
- const response=await fetch(`${BASE}${studyCanvasPath(lecture)}/attachments`,{method:'POST',headers:{Authorization:`Bearer ${TOKEN}`},body:form,signal:AbortSignal.timeout(60000)});
+ const response=await fetch(`${BASE}${studyCanvasPath(lecture)}/attachments`,{method:'POST',headers:{Authorization:`Bearer ${requestToken()}`},body:form,signal:AbortSignal.timeout(60000)});
  const result=await response.json();if(!response.ok)throw new Error(result.error??`HTTP ${response.status}`);return result;
 }
 
@@ -185,19 +201,19 @@ export const patchCardMemory = (id, card, patch) => api('PATCH', canvasPath(id) 
 export const unifiedSearch = (q, { canvasId, packId, limit } = {}) => get('/api/unified-search?' + searchParams({ q, canvas_id: canvasId, pack_id: packId, limit }));
 // .coursive packages: export returns the zip bytes, import opens one as a new notebook.
 export async function exportCanvasBundle(id, { media = false } = {}) {
-	const res = await fetch(`${BASE}${canvasPath(id)}/bundle${media ? '?media=1' : ''}`, { headers: { Authorization: `Bearer ${TOKEN}` }, signal: AbortSignal.timeout(600_000) });
+	const res = await fetch(`${BASE}${canvasPath(id)}/bundle${media ? '?media=1' : ''}`, { headers: { Authorization: `Bearer ${requestToken()}` }, signal: AbortSignal.timeout(600_000) });
 	await requireSuccess(res);
 	return Buffer.from(await res.arrayBuffer());
 }
 export async function importCanvasBundle(bytes) {
 	const response = await fetch(`${BASE}/api/canvases/import-bundle`, {
-		method: 'POST', headers: { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/octet-stream' }, body: bytes, signal: AbortSignal.timeout(600_000),
+		method: 'POST', headers: { Authorization: `Bearer ${requestToken()}`, 'Content-Type': 'application/octet-stream' }, body: bytes, signal: AbortSignal.timeout(600_000),
 	});
 	await requireSuccess(response);
 	return response.json();
 }
 export async function importNotebookAsset(id, name, bytes, {paged = false} = {}) {
- const response = await fetch(`${BASE}/api/notebooks/${encodeURIComponent(id)}/assets?name=${encodeURIComponent(name)}${paged ? "&paged=1" : ""}`, {method:'POST',headers:{Authorization:`Bearer ${TOKEN}`,'Content-Type':'application/octet-stream'},body:bytes, signal:AbortSignal.timeout(180_000)});
+ const response = await fetch(`${BASE}/api/notebooks/${encodeURIComponent(id)}/assets?name=${encodeURIComponent(name)}${paged ? "&paged=1" : ""}`, {method:'POST',headers:{Authorization:`Bearer ${requestToken()}`,'Content-Type':'application/octet-stream'},body:bytes, signal:AbortSignal.timeout(180_000)});
  const result = await response.json();
  if (!response.ok) throw new Error(result.error ?? `HTTP ${response.status}`);
  return result;

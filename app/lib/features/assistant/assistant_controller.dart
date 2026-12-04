@@ -134,7 +134,7 @@ class AssistantController extends ChangeNotifier {
       _wasReady = true;
       unawaited(refreshSessions());
       unawaited(loadModels());
-      unawaited(loadBot(openThread: view == 'bot' && sessionId == null && messages.isEmpty));
+      unawaited(loadBot(openThread: _selection == 0 && view == 'bot' && sessionId == null && messages.isEmpty));
       if (_appState != null) unawaited(pushAppState(_appState!));
     } else if (!ready) {
       _wasReady = false;
@@ -272,6 +272,7 @@ class AssistantController extends ChangeNotifier {
   bool consolidating = false;
 
   /// 'bot' shows the bot's single thread; 'sessions' course agents and chats.
+  int _selection = 0;
   String view = 'bot';
 
   /// The course of a course agent not yet started (it starts with the first message).
@@ -357,7 +358,7 @@ class AssistantController extends ChangeNotifier {
       consolidating = bot['consolidating'] == true;
       notifyListeners();
       final id = bot['session_id'];
-      if (openThread && id is String && id.isNotEmpty && view == 'bot' && sessionId == null) await openSession(id);
+      if (openThread && id is String && id.isNotEmpty && _selection == 0 && view == 'bot' && sessionId == null) await openSession(id);
     } catch (_) {}
   }
 
@@ -409,31 +410,13 @@ class AssistantController extends ChangeNotifier {
     } catch (_) {}
   }
 
-  /// Shows the bot's thread.
-  Future<void> showBot() async {
-    if (busy) return;
-    view = 'bot';
-    pendingCourse = null;
-    _clear();
-    notifyListeners();
-    final id = bot['session_id'];
-    if (id is String && id.isNotEmpty) await openSession(id);
-  }
-
-  /// Shows course agents and chats, starting from a new conversation.
-  void showSessions() {
-    if (busy) return;
-    view = 'sessions';
-    _clear();
-    notifyListeners();
-    unawaited(refreshSessions());
-  }
-
   /// Opens the latest conversation of a course's agent, or prepares a new one.
   Future<void> openCourseAgent(String courseId, String title, {bool fresh = false}) async {
     if (busy) return;
+    final selection = ++_selection;
     view = 'sessions';
     await refreshSessions();
+    if (selection != _selection || _disposed) return;
     final latest = fresh ? null : sessions.where((s) => s.kind == 'course' && s.courseId == courseId).firstOrNull;
     if (latest != null) {
       pendingCourse = null;
@@ -447,6 +430,8 @@ class AssistantController extends ChangeNotifier {
   }
 
   void _clear() {
+    _selection++;
+    loadingSession = false;
     sessionId = null;
     messages = [];
     stats = null;
@@ -525,12 +510,14 @@ class AssistantController extends ChangeNotifier {
 
   Future<void> openSession(String id) async {
     if (busy || id == sessionId) return;
+    final selection = ++_selection;
     sessionId = id;
     loadingSession = true;
     messages = [];
     notifyListeners();
     try {
       final r = (await app.api.get('/agent/sessions/$id') as Map).cast<String, dynamic>();
+      if (selection != _selection || _disposed) return;
       messages = _fromHistory(jsonList(r['messages']));
       stats = (r['stats'] as Map?)?.cast<String, dynamic>();
       view = r['kind'] == 'bot' && id == bot['session_id'] ? 'bot' : 'sessions';
@@ -538,6 +525,7 @@ class AssistantController extends ChangeNotifier {
       course = cid.isEmpty ? null : (id: cid, title: '${r['course'] ?? ''}');
       pendingCourse = null;
     } catch (e) {
+      if (selection != _selection || _disposed) return;
       messages = [ChatMessage.assistant()..error = l10n.chatOpenFailed(e)];
     }
     loadingSession = false;
@@ -604,7 +592,7 @@ class AssistantController extends ChangeNotifier {
   Future<void> send(String text) async {
     final msg = text.trim();
     await _preferenceWrite;
-    if (msg.isEmpty || busy || !ready) return;
+    if (msg.isEmpty || busy || loadingSession || !ready) return;
     if (_preferenceError != null) {
       final reply = ChatMessage.assistant()..error = l10n.modelPrefsSaveFailed;
       messages = [...messages, reply];

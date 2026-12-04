@@ -2905,7 +2905,7 @@ abstract class AppLocalizations {
   /// No description provided for @tasksReadOnly.
   ///
   /// In zh, this message translates to:
-  /// **'只读：结果写在总结里，不改动课程库'**
+  /// **'只读；画布建议需你审核后才会生效'**
   String get tasksReadOnly;
 
   /// No description provided for @tasksAllowed.
