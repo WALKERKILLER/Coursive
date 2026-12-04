@@ -10,8 +10,9 @@ import 'package:coursive/core/daemon_service.dart';
 import 'package:coursive/core/models.dart';
 import 'package:coursive/core/plugins.dart';
 import 'package:coursive/features/courses/course_page.dart';
-import 'package:coursive/features/courses/courses_page.dart';
+import 'package:coursive/features/courses/course_collection.dart';
 import 'package:coursive/theme/prefs.dart';
+import 'package:coursive/l10n/l10n.dart';
 import 'package:coursive/theme/tokens.dart';
 import 'package:coursive/features/courses/local_course_dialog.dart';
 import 'package:provider/provider.dart';
@@ -119,6 +120,20 @@ Future<void> pumpDialog(
   );
 }
 
+Future<void> pumpCollection(WidgetTester tester, AppState app) async {
+  SharedPreferences.setMockInitialValues({});
+  final prefs = await UiPrefs.load();
+  await tester.pumpWidget(
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider<AppState>.value(value: app),
+        ChangeNotifierProvider<UiPrefs>.value(value: prefs),
+      ],
+      child: const MaterialApp(home: Scaffold(body: CourseCollection())),
+    ),
+  );
+}
+
 void main() {
   testWidgets(
     'local course creation validates name and resumes remaining uploads',
@@ -174,12 +189,7 @@ void main() {
       ..courses = [
         Course({'id': 'local-demo', 'title': '操作系统', 'alias': '旧名'}),
       ];
-    await tester.pumpWidget(
-      ChangeNotifierProvider<AppState>.value(
-        value: app,
-        child: const MaterialApp(home: Scaffold(body: CoursesPage())),
-      ),
-    );
+    await pumpCollection(tester, app);
     Future<void> rename() async {
       await tester.longPress(find.text('旧名'));
       await tester.pumpAndSettle();
@@ -223,10 +233,12 @@ void main() {
           ChangeNotifierProvider(create: (_) => ScreenContext()),
           ChangeNotifierProvider(create: (_) => PluginStore(app)),
         ],
-        child: const MaterialApp(home: Scaffold(body: CoursesPage())),
+        child: const MaterialApp(home: Scaffold(body: CourseCollection())),
       ),
     );
-    await tester.tap(find.byType(FloatingActionButton));
+    await tester.tap(find.byTooltip(l10n.coursesView));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l10n.localCourseCreate));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField).first, '新课程');
     await tester.tap(find.widgetWithText(FilledButton, '创建课程'));
@@ -248,17 +260,8 @@ void main() {
 
   testWidgets('an empty course list starts a local course', (tester) async {
     final app = _App(LocalApi());
-    await tester.pumpWidget(
-      ChangeNotifierProvider<AppState>.value(
-        value: app,
-        child: const MaterialApp(home: Scaffold(body: CoursesPage())),
-      ),
-    );
+    await pumpCollection(tester, app);
     expect(find.text('还没有课程'), findsOneWidget);
-    expect(find.widgetWithText(TextButton, '安装来源插件'), findsOneWidget);
-    expect(find.byTooltip('从来源同步课程'), findsNothing);
-    expect(find.byType(FloatingActionButton), findsNothing);
-    expect(find.byType(SearchBar), findsNothing);
     await tester.tap(find.widgetWithText(FilledButton, '新建课程'));
     await tester.pumpAndSettle();
     expect(find.widgetWithText(FilledButton, '创建课程'), findsOneWidget);
@@ -271,12 +274,7 @@ void main() {
     tester.view.physicalSize = const Size(400, 860);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(
-      ChangeNotifierProvider<AppState>.value(
-        value: _App(LocalApi()),
-        child: const MaterialApp(home: Scaffold(body: CoursesPage())),
-      ),
-    );
+    await pumpCollection(tester, _App(LocalApi()));
     await tester.tap(find.widgetWithText(FilledButton, '新建课程'));
     await tester.pumpAndSettle();
     expect(find.byType(BottomSheet), findsOneWidget);

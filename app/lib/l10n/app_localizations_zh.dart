@@ -580,23 +580,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get coursesSync => '从来源同步课程';
 
   @override
-  String get coursesSearchHint => '搜索课程或老师';
-
-  @override
-  String get coursesAllTerms => '全部学期';
-
-  @override
-  String coursesHiddenCount(Object hiddenCount) {
-    return '已隐藏 $hiddenCount';
-  }
-
-  @override
-  String get coursesSyncing => '正在加载课程';
-
-  @override
-  String get coursesEmptyTerm => '这个学期没有课程';
-
-  @override
   String coursesNoMatch(Object text) {
     return '没有匹配“$text”的课程';
   }
@@ -7158,15 +7141,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get coursesEmptyBody => '新建一门课程，从本机导入课堂录像，就能开始看课、记笔记和复习。';
-
-  @override
-  String get coursesEmptySources => '安装来源插件';
-
-  @override
-  String get coursesClearSearch => '清除搜索';
-
-  @override
-  String get coursesViewAllTerms => '查看全部学期';
 
   @override
   String get coursesAllHidden => '课程都已隐藏';

@@ -1084,36 +1084,6 @@ abstract class AppLocalizations {
   /// **'从来源同步课程'**
   String get coursesSync;
 
-  /// No description provided for @coursesSearchHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'搜索课程或老师'**
-  String get coursesSearchHint;
-
-  /// No description provided for @coursesAllTerms.
-  ///
-  /// In zh, this message translates to:
-  /// **'全部学期'**
-  String get coursesAllTerms;
-
-  /// No description provided for @coursesHiddenCount.
-  ///
-  /// In zh, this message translates to:
-  /// **'已隐藏 {hiddenCount}'**
-  String coursesHiddenCount(Object hiddenCount);
-
-  /// No description provided for @coursesSyncing.
-  ///
-  /// In zh, this message translates to:
-  /// **'正在加载课程'**
-  String get coursesSyncing;
-
-  /// No description provided for @coursesEmptyTerm.
-  ///
-  /// In zh, this message translates to:
-  /// **'这个学期没有课程'**
-  String get coursesEmptyTerm;
-
   /// No description provided for @coursesNoMatch.
   ///
   /// In zh, this message translates to:
@@ -12476,24 +12446,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'新建一门课程，从本机导入课堂录像，就能开始看课、记笔记和复习。'**
   String get coursesEmptyBody;
-
-  /// No description provided for @coursesEmptySources.
-  ///
-  /// In zh, this message translates to:
-  /// **'安装来源插件'**
-  String get coursesEmptySources;
-
-  /// No description provided for @coursesClearSearch.
-  ///
-  /// In zh, this message translates to:
-  /// **'清除搜索'**
-  String get coursesClearSearch;
-
-  /// No description provided for @coursesViewAllTerms.
-  ///
-  /// In zh, this message translates to:
-  /// **'查看全部学期'**
-  String get coursesViewAllTerms;
 
   /// No description provided for @coursesAllHidden.
   ///
