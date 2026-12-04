@@ -155,6 +155,7 @@ class StudyCanvas extends StatefulWidget {
     this.openCanvasPDF = DockPDF.open,
     this.readClipboardFiles = readMacClipboardFiles,
     this.readClipboardImage = _readClipboardImage,
+    this.onNewCanvas,
     required this.onBack,
   }) : notebookId = id,
        title = name,
@@ -167,7 +168,6 @@ class StudyCanvas extends StatefulWidget {
        fullscreen = false,
        startLesson = false,
        onInitialCardShown = null,
-       onNewCanvas = null,
        seedLessonMaterials = false;
   final String? notebookId, title;
   bool get standalone => notebookId != null;

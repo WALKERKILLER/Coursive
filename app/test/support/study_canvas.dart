@@ -200,6 +200,8 @@ Future<GlobalKey<StudyCanvasState>> open(
   Future<Uint8List?> Function()? clipboardImage,
   Widget Function(Widget app)? wrap,
   VoidCallback? onClassic,
+  VoidCallback? onNewCanvas,
+  bool notebook = false,
 }) async {
   if (resetPreferences) SharedPreferences.setMockInitialValues({});
   final prefs = await UiPrefs.load();
@@ -214,7 +216,14 @@ Future<GlobalKey<StudyCanvasState>> open(
       home: Scaffold(
         body: StudyCanvasSurface(
           prefs: prefs,
-          child: StudyCanvas(
+          child: notebook ? StudyCanvas.notebook(
+            key: key,
+            api: api,
+            id: 'fixture',
+            name: 'Notebook',
+            onNewCanvas: onNewCanvas,
+            onBack: () {},
+          ) : StudyCanvas(
             key: key,
             api: api,
             seedLessonMaterials: seedLessonMaterials,
@@ -224,6 +233,7 @@ Future<GlobalKey<StudyCanvasState>> open(
             readClipboardImage: clipboardImage ?? () async => null,
             panel: const SizedBox(width: 240),
             onClassic: onClassic ?? () {},
+            onNewCanvas: onNewCanvas,
             onAsk: (_) {},
             onBack: () {},
           ),
@@ -238,5 +248,17 @@ Future<GlobalKey<StudyCanvasState>> open(
 
 Future<void> close(WidgetTester t) async {
   await t.pumpWidget(const SizedBox());
+  await t.pumpAndSettle();
+}
+
+Future<void> startShelfConversation(WidgetTester t) async {
+  final shelf = find.byKey(const ValueKey('study-open-shelf'));
+  await t.tap(shelf);
+  await t.pumpAndSettle();
+  await t.tap(find.byKey(const ValueKey('study-shelf-threads')));
+  await t.pumpAndSettle();
+  await t.tap(find.byTooltip('放到画布').first);
+  await t.pumpAndSettle();
+  await t.tap(shelf);
   await t.pumpAndSettle();
 }

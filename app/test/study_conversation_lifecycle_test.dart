@@ -43,10 +43,7 @@ class SaveApi extends fixture.FixtureApi {
 
 Future<void> openConversation(WidgetTester t, SaveApi api) async {
   await fixture.open(t, api);
-  await t.tap(find.byTooltip('画布菜单'));
-  await t.pumpAndSettle();
-  await t.tap(find.widgetWithText(PopupMenuItem<String>, 'AI 对话'));
-  await t.pumpAndSettle();
+  await fixture.startShelfConversation(t);
   await t.enterText(find.byType(TextField).last, '保留这个问题');
 }
 
