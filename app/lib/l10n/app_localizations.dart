@@ -6171,47 +6171,11 @@ abstract class AppLocalizations {
   /// **'立即检查'**
   String get watchCheckNow;
 
-  /// No description provided for @obsidianVault.
-  ///
-  /// In zh, this message translates to:
-  /// **'Obsidian 仓库'**
-  String get obsidianVault;
-
   /// No description provided for @commonSaved.
   ///
   /// In zh, this message translates to:
   /// **'已保存'**
   String get commonSaved;
-
-  /// No description provided for @obsidianChooseVaultFirst.
-  ///
-  /// In zh, this message translates to:
-  /// **'先选择 Obsidian 仓库文件夹'**
-  String get obsidianChooseVaultFirst;
-
-  /// No description provided for @obsidianExported.
-  ///
-  /// In zh, this message translates to:
-  /// **'已导出：新写入 {value}，未变 {value2}，清理 {value3}'**
-  String obsidianExported(Object value, Object value2, Object value3);
-
-  /// No description provided for @obsidianConflicts.
-  ///
-  /// In zh, this message translates to:
-  /// **'{conflicts} 个文件在 Obsidian 中改过，已保留你的版本（笔记的新版本另存为「(Coursive)」副本）'**
-  String obsidianConflicts(Object conflicts);
-
-  /// No description provided for @obsidianNotVault.
-  ///
-  /// In zh, this message translates to:
-  /// **'目标文件夹不是 Obsidian 仓库（没有 .obsidian），仍已导出'**
-  String get obsidianNotVault;
-
-  /// No description provided for @listSemicolon.
-  ///
-  /// In zh, this message translates to:
-  /// **'；'**
-  String get listSemicolon;
 
   /// No description provided for @commonExportFailed.
   ///
@@ -6219,47 +6183,11 @@ abstract class AppLocalizations {
   /// **'导出失败：{e}'**
   String commonExportFailed(Object e);
 
-  /// No description provided for @linkRegistered.
-  ///
-  /// In zh, this message translates to:
-  /// **'已注册：点击 coursive-app:// 链接会打开 Coursive'**
-  String get linkRegistered;
-
-  /// No description provided for @linkRegisterPartial.
-  ///
-  /// In zh, this message translates to:
-  /// **'已写入 {name}，但 xdg-mime 失败：{stderr}'**
-  String linkRegisterPartial(Object name, Object stderr);
-
-  /// No description provided for @linkRegisterFailed.
-  ///
-  /// In zh, this message translates to:
-  /// **'注册失败：{e}'**
-  String linkRegisterFailed(Object e);
-
-  /// No description provided for @obsidianNoVault.
-  ///
-  /// In zh, this message translates to:
-  /// **'未设置仓库'**
-  String get obsidianNoVault;
-
-  /// No description provided for @obsidianStatus.
-  ///
-  /// In zh, this message translates to:
-  /// **'导出到 {value}{value2}'**
-  String obsidianStatus(Object value, Object value2);
-
   /// No description provided for @commonAutoSuffix.
   ///
   /// In zh, this message translates to:
   /// **' · 自动'**
   String get commonAutoSuffix;
-
-  /// No description provided for @obsidianBody.
-  ///
-  /// In zh, this message translates to:
-  /// **'把课程库单向导出到 Obsidian 仓库的一个文件夹：总的「课程库」页，每门课一个文件夹，里面分「笔记」（按节次，含引用的 PPT 和课件）和「转写稿」。点击时间戳会回到 Coursive；在 Obsidian 里改过的文件不会被覆盖。'**
-  String get obsidianBody;
 
   /// No description provided for @commonLocation.
   ///
@@ -6267,41 +6195,11 @@ abstract class AppLocalizations {
   /// **'位置'**
   String get commonLocation;
 
-  /// No description provided for @obsidianFolder.
-  ///
-  /// In zh, this message translates to:
-  /// **'仓库内的文件夹'**
-  String get obsidianFolder;
-
-  /// No description provided for @obsidianFolderHelper.
-  ///
-  /// In zh, this message translates to:
-  /// **'只写入这个文件夹，仓库里的其他笔记不受影响'**
-  String get obsidianFolderHelper;
-
-  /// No description provided for @obsidianSaveLocation.
-  ///
-  /// In zh, this message translates to:
-  /// **'保存位置'**
-  String get obsidianSaveLocation;
-
   /// No description provided for @commonExport.
   ///
   /// In zh, this message translates to:
   /// **'导出'**
   String get commonExport;
-
-  /// No description provided for @obsidianAutoExport.
-  ///
-  /// In zh, this message translates to:
-  /// **'笔记变化后自动导出'**
-  String get obsidianAutoExport;
-
-  /// No description provided for @obsidianAutoExportHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'保存或删除笔记后几秒内刷新'**
-  String get obsidianAutoExportHint;
 
   /// No description provided for @commonExporting.
   ///
@@ -6309,149 +6207,11 @@ abstract class AppLocalizations {
   /// **'正在导出'**
   String get commonExporting;
 
-  /// No description provided for @commonExportNow.
-  ///
-  /// In zh, this message translates to:
-  /// **'立即导出'**
-  String get commonExportNow;
-
-  /// No description provided for @obsidianBackLinks.
-  ///
-  /// In zh, this message translates to:
-  /// **'回到 Coursive'**
-  String get obsidianBackLinks;
-
-  /// No description provided for @obsidianBackLinksBody.
-  ///
-  /// In zh, this message translates to:
-  /// **'导出的时间戳和课次链接是 coursive-app:// 链接。注册后，在 Obsidian 里点击会打开对应的课和时刻。'**
-  String get obsidianBackLinksBody;
-
-  /// No description provided for @linkRegister.
-  ///
-  /// In zh, this message translates to:
-  /// **'注册 coursive-app:// 链接'**
-  String get linkRegister;
-
-  /// No description provided for @notionSubtitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'同步到你的 Notion 工作区'**
-  String get notionSubtitle;
-
   /// No description provided for @commonSyncing.
   ///
   /// In zh, this message translates to:
   /// **'正在同步…'**
   String get commonSyncing;
-
-  /// No description provided for @notionNoParent.
-  ///
-  /// In zh, this message translates to:
-  /// **'已连接 · 还没选同步位置'**
-  String get notionNoParent;
-
-  /// No description provided for @notionStatus.
-  ///
-  /// In zh, this message translates to:
-  /// **'{value} · {value2} 个页面{value3}'**
-  String notionStatus(Object value, Object value2, Object value3);
-
-  /// No description provided for @notionDisconnectTitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'断开 Notion？'**
-  String get notionDisconnectTitle;
-
-  /// No description provided for @notionDisconnectBody.
-  ///
-  /// In zh, this message translates to:
-  /// **'会删除本机保存的令牌和同步记录。已经同步到 Notion 的页面会留在那里；之后重新连接时会新建一份。'**
-  String get notionDisconnectBody;
-
-  /// No description provided for @commonDisconnect.
-  ///
-  /// In zh, this message translates to:
-  /// **'断开'**
-  String get commonDisconnect;
-
-  /// No description provided for @notionChangeParentTitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'换一个同步位置？'**
-  String get notionChangeParentTitle;
-
-  /// No description provided for @notionChangeParentBody.
-  ///
-  /// In zh, this message translates to:
-  /// **'之后会在新页面下重新创建课程库。原来同步过去的页面留在原处，不再更新。'**
-  String get notionChangeParentBody;
-
-  /// No description provided for @notionConnectedTo.
-  ///
-  /// In zh, this message translates to:
-  /// **'已连接到 {value}'**
-  String notionConnectedTo(Object value);
-
-  /// No description provided for @notionWorkspace.
-  ///
-  /// In zh, this message translates to:
-  /// **'工作区'**
-  String get notionWorkspace;
-
-  /// No description provided for @commonNotConnected.
-  ///
-  /// In zh, this message translates to:
-  /// **'未连接'**
-  String get commonNotConnected;
-
-  /// No description provided for @notionBody.
-  ///
-  /// In zh, this message translates to:
-  /// **'把课程库同步到 Notion 的一个页面下：每门课、每节课一个页面，下面是笔记和转写稿。只写入 Coursive 创建的页面；在 Notion 里改过的页面不会被覆盖。'**
-  String get notionBody;
-
-  /// No description provided for @notionCreateIntegration.
-  ///
-  /// In zh, this message translates to:
-  /// **'创建集成'**
-  String get notionCreateIntegration;
-
-  /// No description provided for @notionStep1.
-  ///
-  /// In zh, this message translates to:
-  /// **'在 Notion 的「集成」页新建一个 Internal 集成，名称填 Coursive，选择要同步到的工作区'**
-  String get notionStep1;
-
-  /// No description provided for @notionStep2.
-  ///
-  /// In zh, this message translates to:
-  /// **'在「功能」里保留读取、更新和插入内容，其余可以关闭'**
-  String get notionStep2;
-
-  /// No description provided for @notionStep3.
-  ///
-  /// In zh, this message translates to:
-  /// **'复制「Internal Integration Secret」，粘贴到下面'**
-  String get notionStep3;
-
-  /// No description provided for @notionOpenIntegrations.
-  ///
-  /// In zh, this message translates to:
-  /// **'打开 Notion 集成页'**
-  String get notionOpenIntegrations;
-
-  /// No description provided for @notionSecret.
-  ///
-  /// In zh, this message translates to:
-  /// **'集成密钥'**
-  String get notionSecret;
-
-  /// No description provided for @notionSecretHelper.
-  ///
-  /// In zh, this message translates to:
-  /// **'用本机密钥加密保存，只用来访问你授权给集成的页面'**
-  String get notionSecretHelper;
 
   /// No description provided for @commonConnecting.
   ///
@@ -6459,113 +6219,17 @@ abstract class AppLocalizations {
   /// **'正在连接'**
   String get commonConnecting;
 
-  /// No description provided for @notionShareHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'连接后，还要在 Notion 里把一个页面分享给这个集成，课程库会建在那个页面下面。'**
-  String get notionShareHint;
-
-  /// No description provided for @notionParent.
-  ///
-  /// In zh, this message translates to:
-  /// **'同步位置'**
-  String get notionParent;
-
-  /// No description provided for @notionParentStep1.
-  ///
-  /// In zh, this message translates to:
-  /// **'在 Notion 打开想放课程库的页面'**
-  String get notionParentStep1;
-
-  /// No description provided for @notionParentStep2.
-  ///
-  /// In zh, this message translates to:
-  /// **'点右上角「···」→「连接」，选择你的集成'**
-  String get notionParentStep2;
-
-  /// No description provided for @notionParentStep3.
-  ///
-  /// In zh, this message translates to:
-  /// **'回到这里选择这个页面'**
-  String get notionParentStep3;
-
-  /// No description provided for @notionChoosePage.
-  ///
-  /// In zh, this message translates to:
-  /// **'选择页面'**
-  String get notionChoosePage;
-
-  /// No description provided for @notionParentHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'课程库在这个页面下的「Coursive 课程库」里'**
-  String get notionParentHint;
-
-  /// No description provided for @notionOpenInNotion.
-  ///
-  /// In zh, this message translates to:
-  /// **'在 Notion 中打开'**
-  String get notionOpenInNotion;
-
-  /// No description provided for @notionIntegration.
-  ///
-  /// In zh, this message translates to:
-  /// **'集成'**
-  String get notionIntegration;
-
-  /// No description provided for @notionSecretTail.
-  ///
-  /// In zh, this message translates to:
-  /// **'集成密钥 ••••{value}'**
-  String notionSecretTail(Object value);
-
-  /// No description provided for @notionLimits.
-  ///
-  /// In zh, this message translates to:
-  /// **'Notion 里的时间戳显示为文字，图片和课件不上传；需要跳回课堂时刻可以用 Obsidian 导出。'**
-  String get notionLimits;
-
   /// No description provided for @commonSync.
   ///
   /// In zh, this message translates to:
   /// **'同步'**
   String get commonSync;
 
-  /// No description provided for @notionAutoSync.
-  ///
-  /// In zh, this message translates to:
-  /// **'笔记变化后自动同步'**
-  String get notionAutoSync;
-
-  /// No description provided for @notionAutoSyncHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'保存或删除笔记约 1 分钟后，只同步改动的页面'**
-  String get notionAutoSyncHint;
-
-  /// No description provided for @commonSyncProgress.
-  ///
-  /// In zh, this message translates to:
-  /// **'正在同步 {done} / {total}'**
-  String commonSyncProgress(Object done, Object total);
-
   /// No description provided for @commonChecking.
   ///
   /// In zh, this message translates to:
   /// **'正在检查'**
   String get commonChecking;
-
-  /// No description provided for @notionConflicts.
-  ///
-  /// In zh, this message translates to:
-  /// **'{length} 个页面在 Notion 里改过，保留了你的版本'**
-  String notionConflicts(Object length);
-
-  /// No description provided for @notionErrors.
-  ///
-  /// In zh, this message translates to:
-  /// **'{length} 个页面没有同步成功'**
-  String notionErrors(Object length);
 
   /// No description provided for @commonStartSync.
   ///
@@ -6579,125 +6243,17 @@ abstract class AppLocalizations {
   /// **'立即同步'**
   String get commonSyncNow;
 
-  /// No description provided for @notionFullCheckHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'逐页确认还在，补建在 Notion 里删掉的页面；页面多时较慢'**
-  String get notionFullCheckHint;
-
-  /// No description provided for @notionFullCheck.
-  ///
-  /// In zh, this message translates to:
-  /// **'完整检查'**
-  String get notionFullCheck;
-
-  /// No description provided for @syncCreated.
-  ///
-  /// In zh, this message translates to:
-  /// **'新建 {value}'**
-  String syncCreated(Object value);
-
-  /// No description provided for @syncUpdated.
-  ///
-  /// In zh, this message translates to:
-  /// **'更新 {value}'**
-  String syncUpdated(Object value);
-
-  /// No description provided for @syncTrashed.
-  ///
-  /// In zh, this message translates to:
-  /// **'移到废纸篓 {value}'**
-  String syncTrashed(Object value);
-
-  /// No description provided for @syncUnchanged.
-  ///
-  /// In zh, this message translates to:
-  /// **'未变 {value}'**
-  String syncUnchanged(Object value);
-
   /// No description provided for @commonLastSynced.
   ///
   /// In zh, this message translates to:
   /// **'上次同步 {value}'**
   String commonLastSynced(Object value);
 
-  /// No description provided for @notionMoreItems.
-  ///
-  /// In zh, this message translates to:
-  /// **'还有 {value} 项'**
-  String notionMoreItems(Object value);
-
-  /// No description provided for @notionChooseParent.
-  ///
-  /// In zh, this message translates to:
-  /// **'选择同步位置'**
-  String get notionChooseParent;
-
-  /// No description provided for @notionChooseParentHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'这里只列出分享给集成的页面。也可以粘贴页面链接。'**
-  String get notionChooseParentHint;
-
-  /// No description provided for @notionSearchHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'搜索页面或粘贴链接'**
-  String get notionSearchHint;
-
-  /// No description provided for @notionUseLink.
-  ///
-  /// In zh, this message translates to:
-  /// **'使用这个链接'**
-  String get notionUseLink;
-
-  /// No description provided for @commonUntitled.
-  ///
-  /// In zh, this message translates to:
-  /// **'无标题'**
-  String get commonUntitled;
-
-  /// No description provided for @notionNoPages.
-  ///
-  /// In zh, this message translates to:
-  /// **'集成还没有可用的页面'**
-  String get notionNoPages;
-
-  /// No description provided for @notionNoMatch.
-  ///
-  /// In zh, this message translates to:
-  /// **'没有找到「{q}」'**
-  String notionNoMatch(Object q);
-
-  /// No description provided for @notionShareSteps.
-  ///
-  /// In zh, this message translates to:
-  /// **'在 Notion 打开目标页面，点右上角「···」→「连接」，选择你的集成，然后刷新。'**
-  String get notionShareSteps;
-
   /// No description provided for @commonRefresh.
   ///
   /// In zh, this message translates to:
   /// **'刷新'**
   String get commonRefresh;
-
-  /// No description provided for @knowledgeConnectApps.
-  ///
-  /// In zh, this message translates to:
-  /// **'连接到笔记应用'**
-  String get knowledgeConnectApps;
-
-  /// No description provided for @knowledgeObsidianSubtitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'导出到本地仓库，时间戳可点回 Coursive'**
-  String get knowledgeObsidianSubtitle;
-
-  /// No description provided for @knowledgeAutoExportSuffix.
-  ///
-  /// In zh, this message translates to:
-  /// **' · 自动导出'**
-  String get knowledgeAutoExportSuffix;
 
   /// No description provided for @commonOpen.
   ///
@@ -6770,12 +6326,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'已导出 {value} 节课'**
   String knowledgeExported(Object value);
-
-  /// No description provided for @commonConnected.
-  ///
-  /// In zh, this message translates to:
-  /// **'已连接'**
-  String get commonConnected;
 
   /// No description provided for @webdavAccount.
   ///
@@ -7867,7 +7417,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsKnowledgeHint.
   ///
   /// In zh, this message translates to:
-  /// **'课程库、Obsidian、Notion'**
+  /// **'课程库位置、文件夹命名和导出'**
   String get settingsKnowledgeHint;
 
   /// No description provided for @settingsLibraryLocation.
