@@ -206,16 +206,18 @@ class _CanvasGridState extends State<CanvasGrid> {
 
   Future<void> _rename(Map item) async {
     final id = item['id'] as String;
-    final ctl = TextEditingController(text: '${item['title'] ?? ''}');
+    final initialTitle = '${item['title'] ?? ''}';
+    var title = initialTitle;
     final next = await showDialog<String>(
       context: context,
       builder: (c) => AlertDialog(
         title: Text(l10n.commonRename),
-        content: TextField(
-          controller: ctl,
+        content: TextFormField(
+          initialValue: initialTitle,
           autofocus: true,
           maxLength: 100,
-          onSubmitted: (v) => Navigator.pop(c, v.trim()),
+          onChanged: (value) => title = value,
+          onFieldSubmitted: (value) => Navigator.pop(c, value.trim()),
         ),
         actions: [
           TextButton(
@@ -223,13 +225,12 @@ class _CanvasGridState extends State<CanvasGrid> {
             child: Text(l10n.commonCancel),
           ),
           FilledButton(
-            onPressed: () => Navigator.pop(c, ctl.text.trim()),
+            onPressed: () => Navigator.pop(c, title.trim()),
             child: Text(l10n.commonSave),
           ),
         ],
       ),
     );
-    ctl.dispose();
     if (!mounted || next == null || next.isEmpty || next == item['title']) {
       return;
     }

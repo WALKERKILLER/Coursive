@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:desktop_drop/desktop_drop.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -123,6 +124,47 @@ void main() {
     await t.pumpAndSettle();
     expect(api.removed, isEmpty);
   });
+
+  for (final useKeyboard in [false, true]) {
+    testWidgets(
+      'rename a recent canvas using ${useKeyboard ? 'Enter' : 'Save'}',
+      (t) async {
+        const id = 'nb:$fixtureNotebook';
+        final (api, _) = await pump(
+          t,
+          const CanvasGrid(),
+          canvases: [
+            {'id': id, 'kind': 'notebook', 'title': 'Exam map'},
+          ],
+        );
+        await t.pumpAndSettle();
+        await t.tapAt(
+          t.getCenter(find.text('Exam map')),
+          buttons: kSecondaryMouseButton,
+        );
+        await t.pumpAndSettle();
+        await t.tap(find.text(l10n.commonRename));
+        await t.pumpAndSettle();
+
+        final field = find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.byType(TextField),
+        );
+        expect(t.widget<TextField>(field).controller!.text, 'Exam map');
+        await t.enterText(field, '  Revision map  ');
+        if (useKeyboard) {
+          await t.testTextInput.receiveAction(TextInputAction.done);
+        } else {
+          await t.tap(find.text(l10n.commonSave));
+        }
+        await t.pumpAndSettle();
+        expect(find.byType(AlertDialog), findsNothing);
+        expect(api.patched, {
+          id: {'title': 'Revision map'},
+        });
+      },
+    );
+  }
 
   testWidgets('a dropped .coursive package opens as its own notebook', (
     t,
