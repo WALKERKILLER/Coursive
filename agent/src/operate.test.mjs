@@ -554,7 +554,7 @@ test("workspace tools disclose irreversible writes and preserve later card moves
 	const {courseReviewId}=await import("./course-review.mjs");
 	const {tools,bot,calls,deps,done}=await setup({conv, daemon:{
 		"GET /api/lectures/l1":{lecture:{course_id:"c1"}},
-		"GET /api/lectures/l1/study-canvas":{objects:[card],base_hash:"current"},
+		"GET /api/canvases/lec%3Al1/document":{objects:[card],base_hash:"current"},
 		"GET /api/notes/note":note,
 		["GET /api/notes/"+courseReviewId("c1")]:note,
 		"GET /api/courses/c1/lectures":{course:{id:"c1",title:"课程"},lectures:[{id:"l1",course_id:"c1"}]},

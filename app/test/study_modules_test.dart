@@ -129,7 +129,7 @@ void main() {
     var created = 0;
     for (final notebook in [false, true]) {
       final api = AnswerApi(StudyDocument().json());
-      api.responses['/api/notebooks/fixture/canvas'] = api.doc;
+      api.responses['${api.notebookCanvasPath('fixture')}/document'] = api.doc;
       await fixture.open(t, api, notebook: notebook, onNewCanvas: () => created++);
       await t.tap(find.byTooltip('画布菜单'));
       await t.pumpAndSettle();
