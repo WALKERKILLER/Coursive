@@ -528,12 +528,6 @@ extension _StudyToolbars on StudyCanvasState {
                         title: const Text('视频'),
                         onTap: () => Navigator.pop(c, _videoModules),
                       ),
-                      if (context.read<PluginStore?>()?.supportsLessonStudy == true)
-                        ListTile(
-                          leading: const Icon(Icons.school_outlined),
-                          title: Text(l10n.lessonStudyStart),
-                          onTap: () => Navigator.pop<VoidCallback>(c, () => _openLesson()),
-                        ),
                     ],
                     for (final card in document!.cards)
                       ListTile(

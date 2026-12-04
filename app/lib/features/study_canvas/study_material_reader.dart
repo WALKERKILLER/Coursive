@@ -105,8 +105,6 @@ extension _StudyMaterialReader on StudyCanvasState {
       );
     }
     if (card.markdownReader) {
-      final lessonActive =
-          card.lessonNote && _lessonState['noteId'] == card.documentId;
       final related = document!.cards.where((other) =>
           !other.selectionAside && other.passageLinked && document!.visible(other.layer) &&
           other.sources.any((a) => a.objectId == card.id)).toList();
@@ -151,9 +149,7 @@ extension _StudyMaterialReader on StudyCanvasState {
       );
       final source = card.documentId.isNotEmpty ? 'document/${card.documentId}' :
           card.source.isNotEmpty ? 'source/${card.source}' : 'card/${card.id}';
-      final page = lessonActive
-          ? readingPage(_lessonState['bookmark'] as Map?, (m) => _lessonAction('position', {'bookmark': m}))
-          : _DocumentReadingPosition(
+      final page = _DocumentReadingPosition(
               key: ValueKey((widget.apiWorkspace, source)),
               api: widget.api, board: widget.apiWorkspace, source: source,
               buildPage: readingPage,
@@ -186,7 +182,7 @@ extension _StudyMaterialReader on StudyCanvasState {
                 if (event.direction != ScrollDirection.idle) _readerFollowingPassage = false;
                 return false;
               },
-              child: card.lessonNote ? _lessonReader(card, readingPage: page) : page,
+              child: page,
             )),
             if (aside != null)
               ConstrainedBox(
@@ -587,7 +583,6 @@ extension _StudyMaterialReader on StudyCanvasState {
         widget.api.fileUrl(card.path),
         fit: BoxFit.contain,
       ),
-      _ when card.lessonNote => _lessonReader(card),
       _ => ValueListenableBuilder<bool>(
         valueListenable: _pinching,
         child: _markdownPassage(card, card.text),

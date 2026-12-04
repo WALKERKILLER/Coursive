@@ -132,7 +132,6 @@ class _ViewMark {
     required this.camera,
     required this.zoom,
     required this.selection,
-    this.reviewPeek = false,
     this.focus,
     this.thread,
     this.readerId,
@@ -141,7 +140,6 @@ class _ViewMark {
   });
   final Offset camera;
   final double zoom;
-  final bool reviewPeek;
   final Set<String> selection;
 
   /// The conversation and reader to restore after following a source.
@@ -351,7 +349,6 @@ extension _StudyEvidence on StudyCanvasState {
       camera: d.camera,
       zoom: d.zoom,
       selection: {..._selection},
-      reviewPeek: _reviewPeek,
       thread: _activeConversation,
       readerId: _focusedMaterial?.id,
       scroll: switch (_messageScroll[_activeConversation]) {
@@ -372,12 +369,7 @@ extension _StudyEvidence on StudyCanvasState {
         ),
         _ => null,
       },
-      // A click on a citation in the review leaves no node focused; the
-      // item it was clicked in is where the learner returns.
-      focus: switch (FocusManager.instance.primaryFocus) {
-        final FocusScopeNode _ when _review != null => _reviewFocus,
-        final node => node,
-      },
+      focus: FocusManager.instance.primaryFocus,
     );
     if (page != null && card != null) {
       mark
@@ -424,10 +416,6 @@ extension _StudyEvidence on StudyCanvasState {
     );
     _update(() {
       _focusedMaterial = null;
-      // A narrow window gives the whole view to the source until the return.
-      if (_viewport.width < 720) {
-        if (_review != null) _reviewPeek = true;
-      }
       if (markdownPassage) _tool = StudyTool.select;
       _selection.clear();
       _regionSelection = null;
@@ -442,36 +430,12 @@ extension _StudyEvidence on StudyCanvasState {
 
   /// The canvas area between the top controls and the pen dock.
   Rect _openArea() {
-    var area = Rect.fromLTRB(
+    return Rect.fromLTRB(
       Space.lg,
       _topBarsBottom + Space.xxxl,
       _viewport.width - Space.lg,
       _viewport.height - Space.huge,
     );
-    // The open review takes its side, or the bottom of a narrow window.
-    if (_reviewRect case final r?) {
-      area = _reviewNarrow
-          ? Rect.fromLTRB(
-              area.left,
-              area.top,
-              area.right,
-              math.min(area.bottom, r.top - Space.sm),
-            )
-          : r.center.dx < _viewport.width / 2
-          ? Rect.fromLTRB(
-              math.max(area.left, r.right + Space.lg),
-              area.top,
-              area.right,
-              area.bottom,
-            )
-          : Rect.fromLTRB(
-              area.left,
-              area.top,
-              math.min(area.right, r.left - Space.lg),
-              area.bottom,
-            );
-    }
-    return area;
   }
 
   void _flyToEvidence(_EvidenceView view) {
@@ -534,7 +498,6 @@ extension _StudyEvidence on StudyCanvasState {
     _evidenceLanding.reset();
     _evidenceFocus.value = null;
     _update(() {
-      _reviewPeek = mark.reviewPeek;
       _selection
         ..clear()
         ..addAll(mark.selection.where((id) => d.cards.any((c) => c.id == id)));
@@ -885,16 +848,12 @@ class _Provenance extends StatelessWidget {
     required this.evidence,
     required this.suggestions,
     required this.onFollowup,
-    this.onOutline,
     this.trailing,
   });
   final StudyCanvasState owner;
   final List<Map> evidence;
   final List suggestions;
   final ValueChanged<String> onFollowup;
-
-  /// Starts 「整理为复习提纲」 after the learner confirms its sources.
-  final VoidCallback? onOutline;
 
   /// Sits at the end of the coverage line (the pin button).
   final Widget? trailing;
@@ -947,15 +906,6 @@ class _Provenance extends StatelessWidget {
             tooltip: l10n.studySuggestFollowupHint,
             visualDensity: VisualDensity.compact,
             onPressed: () => onFollowup('${s['text']}'),
-          )
-        else if (s['kind'] == 'propose_outline' && onOutline != null)
-          ActionChip(
-            key: const ValueKey('study-suggest-outline'),
-            avatar: const Icon(Icons.format_list_bulleted_rounded, size: 16),
-            label: Text(l10n.outlineAsk),
-            tooltip: l10n.outlineAskHint,
-            visualDensity: VisualDensity.compact,
-            onPressed: onOutline,
           ),
     ];
     return Column(

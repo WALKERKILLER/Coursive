@@ -472,7 +472,6 @@ extension _StudyInteraction on StudyCanvasState {
         _dockKey,
         _zoomKey,
         _shelfKey,
-        _reviewKey,
       ]) {
         final box = key.currentContext?.findRenderObject() as RenderBox?;
         if (box != null && box.hasSize && box.attached) {

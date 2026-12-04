@@ -35,7 +35,6 @@ import '../../theme/tokens.dart';
 import '../../core/study_reference.dart';
 import '../../widgets/coursive_markdown.dart';
 import '../../widgets/md_reader.dart' show MdReaderController;
-import '../../widgets/pickers.dart';
 import '../../widgets/reading_selection_menu.dart';
 import '../../l10n/l10n.dart';
 import '../player/lecture_player.dart';
@@ -70,7 +69,6 @@ import 'study_attachment.dart';
 import 'study_pdf_column.dart';
 import 'study_shape.dart';
 import 'outline_document.dart';
-import 'outline_pdf.dart';
 import 'reading_glow.dart';
 import 'study_selection_geometry.dart';
 import 'study_transform.dart';
@@ -98,7 +96,6 @@ part 'study_interaction.dart';
 part 'study_markdown_reader.dart';
 part 'study_material_reader.dart';
 part 'study_paper_focus.dart';
-part 'study_lesson.dart';
 part 'study_conversation_ui.dart';
 part 'study_pdf_ui.dart';
 part 'study_toolbar_ui.dart';
@@ -114,8 +111,6 @@ part 'study_card_memory.dart';
 part 'study_viewport.dart';
 part 'study_transforms.dart';
 part 'study_evidence.dart';
-part 'study_outline_review.dart';
-part 'study_outline_export.dart';
 part 'study_plugin_ui.dart';
 
 const studyZoomInset = Space.md;
@@ -148,7 +143,6 @@ class StudyCanvas extends StatefulWidget {
     required this.onAsk,
     required this.onBack,
     this.fullscreen = false,
-    this.startLesson = false,
     this.initialCardId,
     this.onInitialCardShown,
     this.onNewCanvas,
@@ -180,7 +174,6 @@ class StudyCanvas extends StatefulWidget {
        onClassic = null,
        buildLectureReader = null,
        fullscreen = false,
-       startLesson = false,
        onInitialCardShown = null,
        seedLessonMaterials = false;
   final String? notebookId, title;
@@ -211,7 +204,7 @@ class StudyCanvas extends StatefulWidget {
   final Future<DockPDF> Function(String, String) openCanvasPDF;
   final VoidCallback onBack;
   final ValueChanged<String>? onAsk;
-  final bool fullscreen, startLesson;
+  final bool fullscreen;
   final String? initialCardId;
 
   /// Files dropped on the home screen to start this canvas with.
@@ -223,7 +216,6 @@ class StudyCanvas extends StatefulWidget {
 
 class StudyCanvasState extends State<StudyCanvas>
     with WidgetsBindingObserver, TickerProviderStateMixin {
-  Future<void> openLesson() => _openLesson();
   List<Map> _deskDrafts = [];
   // Cards a desk assistant is reading, with who reads them.
   final _deskReading = <String, String>{};
@@ -375,7 +367,6 @@ class StudyCanvasState extends State<StudyCanvas>
   String? _activeConversation;
 
   /// Conversations mounted this session; a hidden one keeps its run going.
-  final _liveThreads = <String>{};
 
   /// Last known turn count and question per conversation, for thread nodes.
   final _threadSummary = <String, Map>{};
@@ -430,15 +421,6 @@ class StudyCanvasState extends State<StudyCanvas>
 
   /// Views left by following citations, newest last; see [_goBack].
   final _bookmarks = <_ViewMark>[];
-
-  /// The outline under review and, on a narrow window, whether the review
-  /// steps down to show the source.
-  _ReviewTarget? _review;
-  bool _reviewPeek = false;
-  final _reviewKey = GlobalKey();
-
-  /// The review item last pointed at or focused.
-  FocusNode? _reviewFocus;
 
   /// The citation under the pointer or keyboard focus, or the one just followed.
   final _evidenceFocus = ValueNotifier<Map?>(null);
@@ -544,15 +526,12 @@ class StudyCanvasState extends State<StudyCanvas>
   // surface. A selection, sidebar, history change or tool switch needs chrome.
   bool _sameInkSurface(String anchor) =>
       !_selectionReady && !_wholeCardSelected && !_quickAsk &&
-      _review == null && _shelfTab == null &&
+      _shelfTab == null &&
       (anchor.isEmpty ? _selection.isEmpty :
           _selection.length == 1 && _selection.contains(anchor) && _detail.objectId == anchor);
 
   final _inkCurve = InkCurve();
   int _pointBudget = 20000;
-  Map<String,dynamic> _lessonState = {};
-  bool _lessonBusy = false, _lessonStarted = false;
-  Future<void> _lessonWrites = Future.value();
   Size _viewport = const Size(1000, 700);
 
   @override
@@ -700,7 +679,6 @@ class StudyCanvasState extends State<StudyCanvas>
   bool get _editingCanvas =>
       _textCard != null ||
       _transformSession != null ||
-      _lessonBusy ||
       _importing ||
       _selectionBusy ||
       (document != null && document!.edit != _savedEdit) ||
@@ -807,10 +785,6 @@ class StudyCanvasState extends State<StudyCanvas>
       _focusedMaterial = d.cards.where((c) => c.id == _focusedMaterial?.id).firstOrNull;
       _returnToMaterial = d.cards.where((c) => c.id == _returnToMaterial?.id).firstOrNull;
       _adoptThreads(d);
-      if (!restoring && !widget.standalone && !_lessonStarted && (widget.startLesson || d.cards.any((c)=>c.lessonNote))) {
-        _lessonStarted = true;
-        WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) unawaited(_openLesson(reveal:widget.startLesson)); });
-      }
       d.addListener(_changed);
       _savedEdit = restoring ? 0 : d.edit;
       _initialMaterialsEdit = null;
@@ -1344,7 +1318,6 @@ class StudyCanvasState extends State<StudyCanvas>
       _zoomKey,
       _selectionMenuKey,
       _cardActionsKey,
-      _reviewKey,
       _moduleKey,
       _toolbarKey,
       _topBarKey,
@@ -3073,7 +3046,6 @@ class StudyCanvasState extends State<StudyCanvas>
             if (_editingConnectionId != null && _tool == StudyTool.select)
               _connectionControls(d),
             _fixedTopBars(),
-            if (!widget.standalone) _reviewPanel(),
             if (!_selectionToolbarDocked) _selectionToolbar(),
             if (!widget.standalone) _shelf(),
             if (_showZoomControls)
