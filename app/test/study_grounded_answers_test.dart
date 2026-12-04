@@ -68,8 +68,6 @@ class SeekPlayer extends fixture.FixturePlayer {
   final fake = FakeMedia();
   final seeks = <int>[];
   @override
-  Player get player => fake;
-  @override
   Future<void> pause() => fake.pause();
   @override
   void seekTo(int ms) {
