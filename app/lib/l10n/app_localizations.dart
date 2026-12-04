@@ -2905,7 +2905,7 @@ abstract class AppLocalizations {
   /// No description provided for @tasksReadOnly.
   ///
   /// In zh, this message translates to:
-  /// **'只读：结果写在总结里，不改动课程库'**
+  /// **'只读；画布建议需你审核后才会生效'**
   String get tasksReadOnly;
 
   /// No description provided for @tasksAllowed.
@@ -15542,6 +15542,168 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'其他课程'**
   String get searchOtherCourses;
+
+  /// No description provided for @studySearchPaper.
+  ///
+  /// In zh, this message translates to:
+  /// **'搜索 PDF 全文'**
+  String get studySearchPaper;
+
+  /// No description provided for @studyPaperText.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择本页文字'**
+  String get studyPaperText;
+
+  /// No description provided for @studyGoToPage.
+  ///
+  /// In zh, this message translates to:
+  /// **'跳到页码'**
+  String get studyGoToPage;
+
+  /// No description provided for @studyPaperPage.
+  ///
+  /// In zh, this message translates to:
+  /// **'第 {page} 页'**
+  String studyPaperPage(int page);
+
+  /// No description provided for @studyPaperNoText.
+  ///
+  /// In zh, this message translates to:
+  /// **'这页没有可选文字。'**
+  String get studyPaperNoText;
+
+  /// No description provided for @studyPaperNoMatch.
+  ///
+  /// In zh, this message translates to:
+  /// **'没有找到匹配的文字。'**
+  String get studyPaperNoMatch;
+
+  /// No description provided for @studyPaperExcerptLimit.
+  ///
+  /// In zh, this message translates to:
+  /// **'每次最多摘录 1500 个字符。'**
+  String get studyPaperExcerptLimit;
+
+  /// No description provided for @studyImageAnnotate.
+  ///
+  /// In zh, this message translates to:
+  /// **'在图片上手写'**
+  String get studyImageAnnotate;
+
+  /// No description provided for @studySaveRecordingFrame.
+  ///
+  /// In zh, this message translates to:
+  /// **'把当前画面放到画布'**
+  String get studySaveRecordingFrame;
+
+  /// No description provided for @studySaveCaption.
+  ///
+  /// In zh, this message translates to:
+  /// **'把当前字幕放到画布'**
+  String get studySaveCaption;
+
+  /// No description provided for @studyNoCaptionAtTime.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前位置没有字幕'**
+  String get studyNoCaptionAtTime;
+
+  /// No description provided for @studyTranscribeClip.
+  ///
+  /// In zh, this message translates to:
+  /// **'转写当前位置起的 30 秒'**
+  String get studyTranscribeClip;
+
+  /// No description provided for @studyClipNoSpeech.
+  ///
+  /// In zh, this message translates to:
+  /// **'这段录像没有识别到语音'**
+  String get studyClipNoSpeech;
+
+  /// No description provided for @folderNew.
+  ///
+  /// In zh, this message translates to:
+  /// **'新建文件夹'**
+  String get folderNew;
+
+  /// No description provided for @folderMovePath.
+  ///
+  /// In zh, this message translates to:
+  /// **'移到文件夹内的新路径'**
+  String get folderMovePath;
+
+  /// No description provided for @folderInvalidName.
+  ///
+  /// In zh, this message translates to:
+  /// **'文件名无效'**
+  String get folderInvalidName;
+
+  /// No description provided for @folderUpload.
+  ///
+  /// In zh, this message translates to:
+  /// **'导入文件'**
+  String get folderUpload;
+
+  /// No description provided for @folderRefresh.
+  ///
+  /// In zh, this message translates to:
+  /// **'刷新文件夹'**
+  String get folderRefresh;
+
+  /// No description provided for @folderSearch.
+  ///
+  /// In zh, this message translates to:
+  /// **'搜索文件名或文本内容'**
+  String get folderSearch;
+
+  /// No description provided for @folderCourseSources.
+  ///
+  /// In zh, this message translates to:
+  /// **'课程来源'**
+  String get folderCourseSources;
+
+  /// No description provided for @folderEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'文件夹为空'**
+  String get folderEmpty;
+
+  /// No description provided for @folderNoResults.
+  ///
+  /// In zh, this message translates to:
+  /// **'没有匹配的文件'**
+  String get folderNoResults;
+
+  /// No description provided for @folderMove.
+  ///
+  /// In zh, this message translates to:
+  /// **'移动或重命名'**
+  String get folderMove;
+
+  /// No description provided for @folderRefineSearch.
+  ///
+  /// In zh, this message translates to:
+  /// **'已显示前 200 项，请缩小搜索范围'**
+  String get folderRefineSearch;
+
+  /// No description provided for @folderParsePDF.
+  ///
+  /// In zh, this message translates to:
+  /// **'用 MinerU 解析 PDF'**
+  String get folderParsePDF;
+
+  /// No description provided for @folderParseDescription.
+  ///
+  /// In zh, this message translates to:
+  /// **'首次解析会将这个 PDF 发送给 MinerU。结果保存在本机，之后可以直接阅读。'**
+  String get folderParseDescription;
+
+  /// No description provided for @folderRoot.
+  ///
+  /// In zh, this message translates to:
+  /// **'画布文件夹'**
+  String get folderRoot;
 }
 
 class _AppLocalizationsDelegate

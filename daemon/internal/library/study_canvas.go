@@ -636,7 +636,10 @@ func (l *Library) importStudyAsset(ctx context.Context, id, name string, reader 
 	case ".mp4", ".mov", ".m4v", ".webm", ".mkv", ".m4a", ".wav", ".ogg", ".mp3":
 		kind = "video"
 	default:
-		return out, fmt.Errorf("%w：支持 PDF、图片、TXT/Markdown 和视频", ErrStudyInvalid)
+		kind = "file"
+		if len(ext) > 20 || strings.Trim(ext, ".abcdefghijklmnopqrstuvwxyz0123456789_+-") != "" || ext == "." {
+			ext = ".bin"
+		}
 	}
 	l.studyMu.Lock()
 	var r *os.Root
@@ -655,7 +658,7 @@ func (l *Library) importStudyAsset(ctx context.Context, id, name string, reader 
 	if kind == "office" {
 		return l.importOriginal(ctx, r, dir, name, ext, "text", reader)
 	}
-	if kind == "video" {
+	if kind == "video" || kind == "file" {
 		return l.importOriginal(ctx, r, dir, name, ext, kind, reader)
 	}
 	temp, e := os.MkdirTemp("", "coursive-study-import-")

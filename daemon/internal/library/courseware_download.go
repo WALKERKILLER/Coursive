@@ -17,7 +17,7 @@ func (l *Library) DownloadCourseware(ctx context.Context, lecture, name, display
 	}
 	defer l.releaseArtifactDownload(planned.path)
 	dest := l.Abs(planned.path)
-	return fetch(dest, func(ready string) error {
+	err = fetch(dest, func(ready string) error {
 		source := planned.path
 		if ready == dest+".part" {
 			source += ".part"
@@ -48,6 +48,10 @@ func (l *Library) DownloadCourseware(ctx context.Context, lecture, name, display
 		mirror.finish(ctx, err)
 		return err
 	})
+	if err != nil {
+		return err
+	}
+	return l.PublishDownloadedMaterial(ctx, lecture, planned.path, false)
 }
 
 func (l *Library) reserveCoursewareDownload(ctx context.Context, lecture, name string) (coursewareDestination, error) {

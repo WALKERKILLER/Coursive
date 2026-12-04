@@ -19,7 +19,7 @@ import 'package:flutter/rendering.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
-import '../../core/open_path.dart' show openPath;
+import '../../core/open_path.dart' show revealPath, openStudyOriginal;
 import 'package:window_manager/window_manager.dart';
 
 import '../../core/api.dart';
@@ -56,7 +56,13 @@ import 'package:path/path.dart' as filePath;
 
 import '../player/video_card_hold.dart';
 import '../practice/quiz_models.dart';
+import '../library/canvas_folder_browser.dart';
 import 'study_document.dart';
+import 'study_viewport_culling.dart';
+import 'study_canvas_papers.dart';
+import 'study_image_reader.dart';
+import 'study_paper_reader.dart';
+import '../player/recording_navigation.dart';
 import 'study_recovery_draft.dart';
 import 'study_query.dart';
 import 'study_visual.dart';
@@ -74,6 +80,7 @@ import 'package:val_latex_flutter/val_latex_flutter.dart' hide Segment;
 
 part 'study_assistant.dart';
 part 'study_import.dart';
+part 'study_clip_transcript.dart';
 part 'study_audio.dart';
 part 'study_export.dart';
 part 'study_desk.dart';
@@ -87,6 +94,7 @@ part 'study_brush_ui.dart';
 part 'study_interaction.dart';
 part 'study_markdown_reader.dart';
 part 'study_material_reader.dart';
+part 'study_paper_focus.dart';
 part 'study_lesson.dart';
 part 'study_conversation_ui.dart';
 part 'study_pdf_ui.dart';
@@ -228,6 +236,7 @@ class StudyCanvasState extends State<StudyCanvas>
   bool get readingDocument => _focusedMaterial != null && _focusedMaterial?.type != 'lecture';
   StudyCard? _returnToMaterial;
   final _documentReaders = <String, GlobalKey>{};
+  Object? _frameRequest;
   final _materialReaders = <String, GlobalKey>{};
   var _seedingMaterials = false;
   int? _initialMaterialsEdit;
@@ -372,13 +381,14 @@ class StudyCanvasState extends State<StudyCanvas>
           Platform.isAndroid ||
           widget.openCanvasPDF != DockPDF.open);
   final _pdfBodies = <String, GlobalKey<_CanvasPdfState>>{};
-  final _pdfFiles = <String, Future<DockPDF>>{};
+  final _papers = StudyCanvasPapers();
+  final _visibility = StudyViewportCulling();
   bool _pdfPageCard(StudyCard c) =>
       _inlinePDF &&
       c.type == 'pdf' &&
       c.pdfColumn.isNotEmpty &&
       document!.cards.any((p) => p.id == c.pdfColumn && p.type == 'pdfdoc');
-  Future<DockPDF> _openPaper(StudyCard root) {
+  StudyPaperLease _acquirePaper(StudyCard root) {
     final base = filePath.normalize(widget.pdfLibraryRoot!);
     final source = filePath.normalize(filePath.join(base, root.source));
     final scope = widget.standalone
@@ -389,14 +399,9 @@ class StudyCanvasState extends State<StudyCanvas>
       throw StateError(l10n.pdfDockChanged);
     final title = filePath.basenameWithoutExtension(root.title);
     final output = filePath.join(folder, title + l10n.pdfDockSuffix + '.pdf');
-    return _pdfFiles.putIfAbsent(source + '\n' + output, () async {
+    return _papers.acquire(source, output, () async {
       await Directory(folder).create(recursive: true);
-      try {
-        return await widget.openCanvasPDF(source, output);
-      } catch (_) {
-        _pdfFiles.remove(source + '\n' + output);
-        rethrow;
-      }
+      return widget.openCanvasPDF(source, output);
     });
   }
 
@@ -469,14 +474,15 @@ class StudyCanvasState extends State<StudyCanvas>
   Future<bool>? _saving;
   int _savedEdit = 0;
   final _scene = ValueNotifier(0), _live = ValueNotifier(0);
+  final _worldLayout = ValueNotifier(0);
   final _selection = <String>{};
   final _detail = StudySelection();
   final _capture = GlobalKey();
   final _dockKey = GlobalKey(), _zoomKey = GlobalKey();
-  bool _multipleLocalVideos = false;
-  String? _activeLocalVideo, _previewVideoId;
+  String? _activeLocalVideo;
   final _localVideoKeys = <String, GlobalKey<_LocalVideoState>>{};
-  final _recordings = <(String, String), Future<({int duration, int position})?>>{};
+  final _videoRates = <String, double>{};
+  final _recordings = <(String, String), Future<LinkedRecording?>>{};
   final _localVideoTimes = <String, int>{};
   Rect? _regionSelection, _sourceHighlight;
   void _update(VoidCallback action) => setState(action);
@@ -976,6 +982,7 @@ class StudyCanvasState extends State<StudyCanvas>
     for (final key in _pdfBodies.values.toList()) {
       if (!(await key.currentState?.flush() ?? true)) return false;
     }
+    if (!await _papers.flushIdle()) return false;
     while (_saving != null) {
       final current = _saving!;
       final saved = await current;
@@ -1269,18 +1276,11 @@ class StudyCanvasState extends State<StudyCanvas>
     _cardLinkTip.dispose();
     _pinching.dispose();
     _dropHint.dispose();
-    for (final file in _pdfFiles.values) {
-      unawaited(
-        file
-            .then((doc) async {
-              await doc.close();
-            })
-            .catchError((_) {}),
-      );
-    }
+    unawaited(_papers.close());
     document?.removeListener(_changed);
     document?.dispose();
     _prefixRevision.dispose();
+    _worldLayout.dispose();
     _scene.dispose();
     _live.dispose();
     super.dispose();
@@ -1312,10 +1312,14 @@ class StudyCanvasState extends State<StudyCanvas>
     _camera.value++;
     _scheduleViewportSave();
     final stage = _stageRect, view = _visibleWorld;
-    if (stage == null ||
+    if (_visibility.needsLayout(view, document!.zoom) || stage == null ||
         !stage.contains(view.topLeft) ||
         !stage.contains(view.bottomRight)) {
-      setState(() {});
+      if (_visibility.overview && _tool == StudyTool.pan) {
+        _worldLayout.value++;
+      } else {
+        setState(() {});
+      }
     }
     _cullTimer?.cancel();
     _cullTimer = Timer(const Duration(milliseconds: 300), () {
@@ -2075,29 +2079,34 @@ class StudyCanvasState extends State<StudyCanvas>
     } catch (_) {
       if (!_inlinePDF) rethrow;
     }
-    final pdf = await _openPaper(root);
-    final rel = filePath.join(
-      filePath.dirname(root.source),
-      'canvas-page-$page.png',
-    );
-    final target = File(filePath.join(widget.pdfLibraryRoot!, rel));
-    await target.parent.create(recursive: true);
-    if (!await target.exists()) {
-      final tmp = File('${target.path}.${studyId()}.tmp');
-      try {
-        await tmp.writeAsBytes(await pdf.render(page), flush: true);
-        await tmp.rename(target.path);
-      } finally {
-        if (await tmp.exists()) await tmp.delete();
+    final lease = _acquirePaper(root);
+    try {
+      final pdf = await lease.document;
+      final rel = filePath.join(
+        filePath.dirname(root.source),
+        'canvas-page-$page.png',
+      );
+      final target = File(filePath.join(widget.pdfLibraryRoot!, rel));
+      await target.parent.create(recursive: true);
+      if (!await target.exists()) {
+        final tmp = File('${target.path}.${studyId()}.tmp');
+        try {
+          await tmp.writeAsBytes(await pdf.render(page), flush: true);
+          await tmp.rename(target.path);
+        } finally {
+          if (await tmp.exists()) await tmp.delete();
+        }
       }
+      final size = pdf.sizes[page - 1];
+      return {
+        'file': rel,
+        'width': size.width,
+        'height': size.height,
+        'text': page == root.page ? root.text : '',
+      };
+    } finally {
+      await lease.release();
     }
-    final size = pdf.sizes[page - 1];
-    return {
-      'file': rel,
-      'width': size.width,
-      'height': size.height,
-      'text': page == root.page ? root.text : '',
-    };
   }
 
   Future<void> _expandPDFColumn(StudyCard root) async {
@@ -2605,28 +2614,60 @@ class StudyCanvasState extends State<StudyCanvas>
     _viewport.height / document!.zoom,
   );
 
+  bool _runningAside(StudyCard card) =>
+      card.canvasAside && _conversationKeys[card.id]?.currentState?.busy == true;
+
+  Widget _overviewCard(StudyCard card) {
+    final scale = document!.zoom * card.contentScale;
+    final labelSize = (14 / scale).clamp(18.0, 100.0);
+    final chrome = StudyChrome.of(context);
+    return DecoratedBox(
+      key: ValueKey('study-overview/${card.id}'),
+      decoration: BoxDecoration(
+        color: chrome.paper,
+        borderRadius: BorderRadius.circular(Corners.lg),
+        border: Border.all(color: _selection.contains(card.id) ? chrome.accent : chrome.line),
+      ),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Center(child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: Space.md),
+            child: Text(_cardHeader(card), maxLines: 2, overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: labelSize)),
+          )),
+          Align(alignment: Alignment.topRight, child: IconButton(
+            tooltip: l10n.studyOpenMaterial,
+            iconSize: labelSize,
+            icon: const Icon(Icons.open_in_full_rounded),
+            onPressed: () => _openMaterialReader(card),
+          )),
+        ],
+      ),
+    );
+  }
+
   bool _denseAndroidScene(StudyDocument d) => defaultTargetPlatform == TargetPlatform.android &&
       (d.cards.length >= 32 || d.strokes.length >= 512);
 
-  Widget _canvas(StudyDocument d) {
+  Widget _canvasWorld(StudyDocument d) {
     final view = _visibleWorld;
-    final videos = d.cards.where((c) => c.type == 'video');
-    _multipleLocalVideos = videos.take(2).length == 2;
-    _previewVideoId = _multipleLocalVideos ? null : videos.where((card) =>
-        !card.collapsed && d.visible(card.layer) && card.visualBounds.overlaps(view)).firstOrNull?.id;
+    final cardStage = _visibility.layout(view, d.zoom);
     final cardIds = d.cards.map((c) => c.id).toSet();
     _cardHeaderActions.removeWhere((id, _) => !cardIds.contains(id));
     _pdfBodies.removeWhere((id, _) => !cardIds.contains(id));
+    _videoRates.removeWhere((id, _) => !cardIds.contains(id));
     _localVideoKeys.removeWhere((id, _) => !cardIds.contains(id));
     _documentReaders.removeWhere((id, _) => !cardIds.contains(id));
     _localVideoTimes.removeWhere((id, _) => !cardIds.contains(id));
     final denseScene = _denseAndroidScene(d);
     final cachedStage = _stageRect;
-    final retainStage = denseScene && cachedStage != null &&
+    final compactStage = denseScene || _visibility.overview;
+    final retainStage = compactStage && cachedStage != null &&
         cachedStage.contains(view.topLeft) && cachedStage.contains(view.bottomRight) &&
         (_pdfPinching || (d.zoom >= _stageZoom * .72 && d.zoom <= _stageZoom * 1.45));
     final stage = retainStage ? cachedStage : view.inflate(
-      math.max(_viewport.width, _viewport.height) / d.zoom * (denseScene ? .35 : 1),
+      math.max(_viewport.width, _viewport.height) / d.zoom * (compactStage ? .35 : 1),
     );
     if (!retainStage) _stageZoom = d.zoom;
     _stageRect = stage;
@@ -2638,7 +2679,9 @@ class StudyCanvasState extends State<StudyCanvas>
     // Keep the original live tree mounted for text focus and scroll state.
     // Hardware video stays on its own texture while playing.
     final cachedInkScene = denseScene && d.inkPointCount >= 200000;
-    final freezeWorld = denseScene && widget._player?.playing != true &&
+    // Overview cards are already lightweight. Rasterizing their whole stage
+    // on every culling boundary costs more than compositing retained layers.
+    final freezeWorld = denseScene && !_visibility.overview && widget._player?.playing != true &&
         !_localVideoKeys.values.any((k) => k.currentState?.isPlaying == true);
     final worldRatio = math.min(pixelRatio * (denseScene ? _stageZoom : d.zoom),
         math.min(3072 / stage.longestSide,
@@ -2648,6 +2691,9 @@ class StudyCanvasState extends State<StudyCanvas>
     final previewRatio = math.min(worldRatio,
       math.sqrt(1.25 * 1024 * 1024 / (stage.width * stage.height)));
     Widget cardContents(StudyCard c) {
+      if (!_visibility.showsDetail(c.visualBounds) && !_runningAside(c) && c != _textCard) {
+        return _overviewCard(c);
+      }
       final child = _card(c);
       if (freezeWorld || cachedInkScene || defaultTargetPlatform != TargetPlatform.android ||
           !(const {'text', 'pdf', 'pdfdoc', 'conversation'}.contains(c.type))) {
@@ -2672,6 +2718,161 @@ class StudyCanvasState extends State<StudyCanvas>
       );
     }
 
+    return Positioned(
+      left: 0,
+      top: 0,
+      width: stage.width,
+      height: stage.height,
+      child: AnimatedBuilder(
+        animation: _camera,
+        builder: (_, child) => Transform(
+          alignment: Alignment.topLeft,
+          transform: Matrix4.identity()
+            ..translate(
+              d.camera.dx + stage.left * d.zoom,
+              d.camera.dy + stage.top * d.zoom,
+            )
+            ..scale(d.zoom),
+          child: child,
+        ),
+        child: _PinchWorldPreview(
+          enabled: freezeWorld,
+          pinching: _pinching,
+          panning: _tool == StudyTool.pan ? _gesturing : null,
+          ratio: previewRatio,
+          child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Positioned.fill(
+              child: _ConnectionSurface(
+                hoverEnabled: _tool == StudyTool.select &&
+                    _draggingConnectionId == null,
+                painter: _ConnectionPainter(
+                  d, stage, _scene, chrome,
+                  _editingConnectionId,
+                  _edgePanel == _EdgePanel.label,
+                  _draggingConnectionId,
+                ),
+              ),
+            ),
+            for (final c in [...d.cards, if (_newText) _textCard!].where(
+              (a) =>
+                  a.onCanvas &&
+                  d.visible(a.layer) &&
+                  (_runningAside(a) || a == _textCard || a.visualBounds.overlaps(cardStage)),
+            ))
+              Positioned.fromRect(
+                key: ValueKey('study-card/${c.id}'),
+                rect: c.visualBounds.shift(
+                  -stage.topLeft,
+                ),
+                child: OverflowBox(
+                  minWidth: c.rect.width,
+                  maxWidth: c.rect.width,
+                  minHeight: c.rect.height,
+                  maxHeight: c.rect.height,
+                  child: Transform.rotate(
+                    angle: c.rotation,
+                    child: RepaintBoundary(
+                      child: RotatedBox(
+                        quarterTurns: c.quarterTurns,
+                        child: FittedBox(
+                          fit: BoxFit.fill,
+                          child: SizedBox(
+                            width:
+                                c.contentRect.width /
+                                c.contentScale,
+                            height:
+                                c.contentRect.height /
+                                c.contentScale,
+                            child: cardContents(c),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            for (final o in d.pluginObjects.where(
+              (o) => o.rect.overlaps(stage),
+            ))
+              _pluginObject(
+                o,
+                stage,
+                _enabledPlugins.contains(o.pluginId),
+              ),
+            for (final preview in [false, true])
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: ValueListenableBuilder<int>(
+                    valueListenable: preview
+                        ? _prefixRevision
+                        : _scene,
+                    builder: (_, __, ___) {
+                      final ink = _InkScene.visible(
+                        d,
+                        preview ? _prefix : d.inkIn(stage),
+                        stage,
+                        _inlinePDF,
+                        _dark,
+                      );
+                      if (ink.isEmpty) return const SizedBox.shrink();
+                      final tail = ink.length ~/ 64 * 64;
+                      final history = ink
+                          .take(tail)
+                          .toList();
+                      Rect? historyBounds;
+                      for (final (stroke, _)
+                          in history) {
+                        historyBounds =
+                            historyBounds
+                                ?.expandToInclude(
+                                  stroke.bounds,
+                                ) ??
+                            stroke.bounds;
+                      }
+                      final area = historyBounds
+                          ?.inflate(1)
+                          .intersect(stage);
+                      return Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          if (area != null &&
+                              !area.isEmpty)
+                            Positioned.fromRect(
+                              rect: area.shift(
+                                -stage.topLeft,
+                              ),
+                              child: _StoredInkLayer(
+                                painter: _InkScene(history, area),
+                                cache: !_visibility.overview && defaultTargetPlatform == TargetPlatform.android &&
+                                    (preview ? history.length >= 64 : d.inkPointCount >= 50000),
+                                pixelRatio: worldRatio,
+                              ),
+                            ),
+                          RepaintBoundary(
+                            child: CustomPaint(
+                              painter: _InkScene(
+                                tail == 0
+                                    ? ink
+                                    : ink.sublist(tail),
+                                stage,
+                              ),
+                            ),
+                          ),
+                        ],
+                      );
+                    },
+                  ),
+                ),
+              ),
+          ],
+        )),
+      ),
+    );
+  }
+
+  Widget _canvas(StudyDocument d) {
     return RepaintBoundary(
       key: _inputSurface,
       child: ClipRect(
@@ -2715,7 +2916,8 @@ class StudyCanvasState extends State<StudyCanvas>
                     _pinchZoom == null ||
                     _panCamera == null)
                   return;
-                if (_trackpadReading && e.scale == 1) return;
+                if (e.scale != 1) _trackpadReading = false;
+                if (_trackpadReading) return;
                 d.zoom = (_pinchZoom! * e.scale).clamp(.05, 8);
                 d.camera = e.localPosition + e.pan - _pinchWorld! * d.zoom;
                 _cameraChanged();
@@ -2755,161 +2957,9 @@ class StudyCanvasState extends State<StudyCanvas>
                             ),
                             // Camera changes transform an already laid-out world. Media widgets and
                             // recorded ink are retained until the visible area leaves this bounded stage.
-                            Positioned(
-                              left: 0,
-                              top: 0,
-                              width: stage.width,
-                              height: stage.height,
-                              child: AnimatedBuilder(
-                                animation: _camera,
-                                builder: (_, child) => Transform(
-                                  alignment: Alignment.topLeft,
-                                  transform: Matrix4.identity()
-                                    ..translate(
-                                      d.camera.dx + stage.left * d.zoom,
-                                      d.camera.dy + stage.top * d.zoom,
-                                    )
-                                    ..scale(d.zoom),
-                                  child: child,
-                                ),
-                                child: _PinchWorldPreview(
-                                  enabled: freezeWorld,
-                                  pinching: _pinching,
-                                  panning: _tool == StudyTool.pan ? _gesturing : null,
-                                  ratio: previewRatio,
-                                  child: Stack(
-                                  clipBehavior: Clip.none,
-                                  children: [
-                                    Positioned.fill(
-                                      child: _ConnectionSurface(
-                                        hoverEnabled: _tool == StudyTool.select &&
-                                            _draggingConnectionId == null,
-                                        painter: _ConnectionPainter(
-                                          d, stage, _scene, chrome,
-                                          _editingConnectionId,
-                                          _edgePanel == _EdgePanel.label,
-                                          _draggingConnectionId,
-                                        ),
-                                      ),
-                                    ),
-                                    for (final c in [...d.cards, if (_newText) _textCard!].where(
-                                      (a) =>
-                                          a.onCanvas &&
-                                          d.visible(a.layer) &&
-                                          (a.type == 'lecture' ||
-                                              (a.canvasAside && _conversationKeys[a.id]?.currentState?.busy == true) ||
-                                              (a.type == 'video' &&
-                                                  _localVideoKeys[a.id]?.currentState?.isPlaying == true) ||
-                                              a.visualBounds.overlaps(stage)),
-                                    ))
-                                      Positioned.fromRect(
-                                        key: ValueKey('study-card/${c.id}'),
-                                        rect: c.visualBounds.shift(
-                                          -stage.topLeft,
-                                        ),
-                                        child: OverflowBox(
-                                          minWidth: c.rect.width,
-                                          maxWidth: c.rect.width,
-                                          minHeight: c.rect.height,
-                                          maxHeight: c.rect.height,
-                                          child: Transform.rotate(
-                                            angle: c.rotation,
-                                            child: RepaintBoundary(
-                                              child: RotatedBox(
-                                                quarterTurns: c.quarterTurns,
-                                                child: FittedBox(
-                                                  fit: BoxFit.fill,
-                                                  child: SizedBox(
-                                                    width:
-                                                        c.contentRect.width /
-                                                        c.contentScale,
-                                                    height:
-                                                        c.contentRect.height /
-                                                        c.contentScale,
-                                                    child: cardContents(c),
-                                                  ),
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    for (final o in d.pluginObjects.where(
-                                      (o) => o.rect.overlaps(stage),
-                                    ))
-                                      _pluginObject(
-                                        o,
-                                        stage,
-                                        _enabledPlugins.contains(o.pluginId),
-                                      ),
-                                    for (final preview in [false, true])
-                                      Positioned.fill(
-                                        child: IgnorePointer(
-                                          child: ValueListenableBuilder<int>(
-                                            valueListenable: preview
-                                                ? _prefixRevision
-                                                : _scene,
-                                            builder: (_, __, ___) {
-                                              final ink = _InkScene.visible(
-                                                d,
-                                                preview ? _prefix : d.inkIn(stage),
-                                                stage,
-                                                _inlinePDF,
-                                                _dark,
-                                              );
-                                              if (ink.isEmpty) return const SizedBox.shrink();
-                                              final tail = ink.length ~/ 64 * 64;
-                                              final history = ink
-                                                  .take(tail)
-                                                  .toList();
-                                              Rect? historyBounds;
-                                              for (final (stroke, _)
-                                                  in history) {
-                                                historyBounds =
-                                                    historyBounds
-                                                        ?.expandToInclude(
-                                                          stroke.bounds,
-                                                        ) ??
-                                                    stroke.bounds;
-                                              }
-                                              final area = historyBounds
-                                                  ?.inflate(1)
-                                                  .intersect(stage);
-                                              return Stack(
-                                                fit: StackFit.expand,
-                                                children: [
-                                                  if (area != null &&
-                                                      !area.isEmpty)
-                                                    Positioned.fromRect(
-                                                      rect: area.shift(
-                                                        -stage.topLeft,
-                                                      ),
-                                                      child: _StoredInkLayer(
-                                                        painter: _InkScene(history, area),
-                                                        cache: defaultTargetPlatform == TargetPlatform.android &&
-                                                            (preview ? history.length >= 64 : d.inkPointCount >= 50000),
-                                                        pixelRatio: worldRatio,
-                                                      ),
-                                                    ),
-                                                  RepaintBoundary(
-                                                    child: CustomPaint(
-                                                      painter: _InkScene(
-                                                        tail == 0
-                                                            ? ink
-                                                            : ink.sublist(tail),
-                                                        stage,
-                                                      ),
-                                                    ),
-                                                  ),
-                                                ],
-                                              );
-                                            },
-                                          ),
-                                        ),
-                                      ),
-                                  ],
-                                )),
-                              ),
+                            ValueListenableBuilder<int>(
+                              valueListenable: _worldLayout,
+                              builder: (_, _, _) => _canvasWorld(d),
                             ),
                             Positioned.fill(
                               child: IgnorePointer(
@@ -3308,6 +3358,8 @@ class StudyCanvasState extends State<StudyCanvas>
     );
     // Rare actions live in one menu so the header never runs out of room.
     final more = <(String, IconData, VoidCallback?)>[
+      if (c.type == 'video' || c.type == 'lecture')
+        (l10n.studyTranscribeClip, Icons.record_voice_over_outlined, () => _transcribeClip(d,c)),
       (l10n.commonRename, Icons.drive_file_rename_outline, () => _renameCard(c)),
       if (c.origin case final origin?)
         (l10n.studyCardOrigin, Icons.call_split_rounded, () => _openOrigin(origin)),
@@ -3419,7 +3471,13 @@ class StudyCanvasState extends State<StudyCanvas>
                 child: Row(
                   children: [
                     const SizedBox(width: Space.md),
-                    if (c.type != 'text' || c.passageNote) ...[
+                    if (c.passageLinked) ...[
+                      Tooltip(message: l10n.studyOpenMaterial,
+                        child: InkResponse(onTap: () => _openMaterialReader(c),
+                          child: const SizedBox(width: 16, height: 32,
+                            child: Icon(Icons.open_in_full_rounded, size: 16)))),
+                      const SizedBox(width: Space.sm),
+                    ] else if (c.type != 'text') ...[
                       Icon(
                         switch (c.type) {
                           'lecture' || 'video' => Icons.smart_display_outlined,
@@ -3456,7 +3514,7 @@ class StudyCanvasState extends State<StudyCanvas>
                       ),
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        if (_canOpenMaterial(c))
+                        if (!c.passageLinked)
                           action(l10n.studyOpenMaterial, Icons.open_in_full_rounded,
                             () => _openMaterialReader(c)),
                         if (_inlinePDF && c.type == 'pdfdoc')
@@ -3627,69 +3685,9 @@ class StudyCanvasState extends State<StudyCanvas>
                     ignoring:
                         _tool == StudyTool.region ||
                         (_tool == StudyTool.pan && c.readingSurface),
-                    child: switch (c.type) {
-                      _ when _textCard == c && _focusedMaterial != c => _textEditor(c),
-                      'lecture' || 'video' || 'pdfdoc' => _cardMaterial(c),
-                      _ when _readerHostsAside(c) => const SizedBox.shrink(),
-                      'conversation' when c.canvasAside => _passageConversation(c),
-                      'text' when c.generation == 'audio-recording' => _recordingBody(c),
-                      'text' when c.generation == 'import-pending' => _importBody(c),
-                      'text' when c.generation == 'office-original' => Center(child: TextButton.icon(
-                        onPressed: () => _openOffice(c), icon: const Icon(Icons.open_in_new),
-                        label: Text(l10n.coursewareOpenOriginal))),
-                      'text' when c.generation == 'web-link' => Center(child: TextButton.icon(
-                        onPressed: () async {
-                          final uri = _webAddress(c.text);
-                          if (uri == null || !await launchUrl(uri, mode: LaunchMode.externalApplication)) {
-                            if (mounted) _toast(l10n.studyOriginalUnavailable);
-                          }
-                        }, icon: const Icon(Icons.open_in_new), label: Text(c.text, maxLines: 1, overflow: TextOverflow.ellipsis))),
-                      'text' when c.passageNote => _AnnotationMeasure(
-                        onHeight: (height) => _fitAsideHeight(c, height),
-                        child: _editingPassage == c.id ? _passageEditor(c) : _plainCardText(c),
-                      ),
-                      'conversation' => _ThreadNode(owner: this, card: c),
-                      'pdf' when _pdfPageCard(c) => _cardMaterial(c),
-                      'image' || 'pdf' => Image(
-                        image: ResizeImage(
-                          NetworkImage(widget.api.fileUrl(c.path)),
-                          width: 1500,
-                          height: 1500,
-                          policy: ResizeImagePolicy.fit,
-                        ),
-                        fit: BoxFit.contain,
-                        errorBuilder: (_, error, stack) =>
-                            Center(child: Text(l10n.studyImageFailed)),
-                      ),
-                      'text' when c.markdownReader => _cardMaterial(c),
-                      'note' ||
-                      'explanation' ||
-                      'knowledge' ||
-                      'practice' => KeyedSubtree(
-                        key: ValueKey('${c.id}:$_cardTextEpoch'),
-                        child: _KnowledgeBody(
-                          card: c,
-                          markdown: c.handout
-                              ? (index, body) =>
-                                    _markdownPassage(c, body, block: index)
-                              : null,
-                          onSource: _focusSource,
-                          editable: d.editable(c.layer),
-                          onBeginAnswer: d.checkpoint,
-                          onExercise: c.handout
-                              ? (index, review) =>
-                                    _askAboutHandout(c, index, review: review)
-                              : null,
-                          onAnswer: (i, value) {
-                            if (d.editable(c.layer)) {
-                              c.responses['$i'] = value;
-                              d.changed();
-                            }
-                          },
-                        ),
-                      ),
-                      _ => _plainCardText(c),
-                    },
+                    child: _focusedMaterial == c && !c.markdownReader
+                        ? const SizedBox.shrink()
+                        : _cardBody(d, c),
                   ),
                 ),
               ),
@@ -3707,16 +3705,25 @@ class _LocalVideo extends StatefulWidget {
     required this.url,
     required this.initialMs,
     required this.prepare,
+    required this.linked,
+    required this.rate,
+    required this.onRate,
     required this.focused,
+    required this.onReady,
     required this.api,
     required this.title,
-    required this.preview,
+    this.posterUrl,
     required this.onPosition,
   });
   final String url, title;
+  final String? posterUrl;
   final Api api;
-  final int initialMs;
-  final bool preview, focused;
+  final int? initialMs;
+  final double? rate;
+  final ValueChanged<double> onRate;
+  final Future<LinkedRecording?> Function() linked;
+  final VoidCallback onReady;
+  final bool focused;
   final Future<bool> Function() prepare;
   final ValueChanged<int> onPosition;
   @override
@@ -3725,7 +3732,7 @@ class _LocalVideo extends StatefulWidget {
 
 class _LocalVideoState extends State<_LocalVideo> {
   LecturePlayer? _session;
-  StreamSubscription? _positions;
+  void _positionChanged() => widget.onPosition(_session!.positionMs);
   bool _failed = false, _fullscreen = false;
   Future<bool>? _ready;
   bool get isPlaying => _session?.playing == true;
@@ -3734,13 +3741,7 @@ class _LocalVideoState extends State<_LocalVideo> {
   @override
   void initState() {
     super.initState();
-    if (widget.preview) _ensureOpen();
-  }
-
-  @override
-  void didUpdateWidget(covariant _LocalVideo old) {
-    super.didUpdateWidget(old);
-    if (widget.preview && _ready == null) _ensureOpen();
+    _ensureOpen();
   }
 
   Future<bool> _ensureOpen() => _ready ??= _open();
@@ -3750,10 +3751,16 @@ class _LocalVideoState extends State<_LocalVideo> {
       if (!mounted) return false;
       final prefs = context.read<UiPrefs?>() ?? await UiPrefs.load();
       if (!mounted) return false;
-      final ctl = _session ??= LecturePlayer(api: widget.api, lectureId: '', prefs: prefs);
-      _positions ??= ctl.player.stream.position.listen((p) => widget.onPosition(p.inMilliseconds));
-      await ctl.openMaterial(Source(label: widget.title, uri: widget.url, local: true), widget.initialMs);
-      if (mounted) setState(() {});
+      final linked = await widget.linked();
+      if (!mounted) return false;
+      final ctl = _session = LecturePlayer(api: widget.api, lectureId: linked?.lectureId ?? '', prefs: prefs);
+      ctl.position.addListener(_positionChanged);
+      await ctl.openMaterial(Source(label: widget.title, uri: widget.url, local: true),
+          widget.initialMs ?? linked?.position ?? 0, linked: linked, speed: widget.rate);
+      if (mounted) {
+        setState(() {});
+        widget.onReady();
+      }
       return mounted && !_failed;
     } catch (_) {
       if (mounted) setState(() => _failed = true);
@@ -3763,24 +3770,29 @@ class _LocalVideoState extends State<_LocalVideo> {
 
   Future<void> pause() async => _session?.pause();
 
-  Future<void> play({int? ticket}) async {
+  Future<void> play({int? ticket, int? at}) async {
     final request = ticket ?? PlaybackFocus.instance.request();
-    if (await _ensureOpen() && mounted) await _session?.play(ticket: request);
+    if (!await _ensureOpen() || !mounted || !PlaybackFocus.instance.current(request)) return;
+    if (at == null) {
+      await _session?.play(ticket: request);
+    } else {
+      await _session?.playFrom(at, ticket: request);
+    }
   }
 
-  Future<void> seekPaused(int milliseconds) async {
-    final pending = _ensureOpen();
-    if (mounted) setState(() {});
-    if (!await pending || !mounted || _failed)
-      throw FormatException(l10n.studyVideoUnavailable);
-    await _session!.player.seek(Duration(milliseconds: milliseconds));
-    await _session!.pause();
+  Future<void> seekPaused(int ms, {required int ticket}) async {
+    if (await _ensureOpen() && mounted && PlaybackFocus.instance.current(ticket)) {
+      await _session!.showFrameAt(ms, ticket: ticket);
+    }
   }
 
   @override
   void dispose() {
-    _positions?.cancel();
-    if (_session case final ctl?) unawaited(ctl.close());
+    if (_session case final ctl?) {
+      ctl.position.removeListener(_positionChanged);
+      widget.onRate(ctl.rate);
+      unawaited(ctl.close());
+    }
     super.dispose();
   }
 
@@ -3791,7 +3803,7 @@ class _LocalVideoState extends State<_LocalVideo> {
       await Navigator.of(context).push(MaterialPageRoute<void>(
         fullscreenDialog: true,
         builder: (route) => Scaffold(backgroundColor: Colors.black, body: PlayerView(
-          ctl: _session!, fullscreen: true,
+          ctl: _session!, posterUrl: widget.posterUrl, fullscreen: true,
           onBack: () => Navigator.pop(route), onFullscreen: () => Navigator.pop(route),
         )),
       ));
@@ -3801,14 +3813,7 @@ class _LocalVideoState extends State<_LocalVideo> {
   }
 
   @override
-  Widget build(BuildContext context) => _ready == null
-      ? EmbeddedVideoPreview(
-          onPlay: play,
-          onExpand: () async {
-            if (await _ensureOpen() && mounted) await _openFullscreen();
-          },
-        )
-      : !_failed
+  Widget build(BuildContext context) => !_failed
       ? _session == null || _fullscreen
           ? const SizedBox.shrink()
           : widget.focused
@@ -3819,12 +3824,13 @@ class _LocalVideoState extends State<_LocalVideo> {
                 const SingleActivator(LogicalKeyboardKey.keyF): _openFullscreen,
               },
               child: Focus(autofocus: true, child: PlayerView(
-                ctl: _session!, fullscreen: false, onBack: null,
+                ctl: _session!, posterUrl: widget.posterUrl, fullscreen: false, onBack: null,
                 onFullscreen: _openFullscreen,
               )),
             )
           : PlayerView(
               ctl: _session!,
+              posterUrl: widget.posterUrl,
               embedded: true,
               fullscreen: false,
               onBack: null,

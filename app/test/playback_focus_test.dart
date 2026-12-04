@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
-import '../lib/features/player/playback_focus.dart';
+import 'package:coursive/features/player/playback_focus.dart';
 
 void main() {
   test('a slow pause must finish, and only the latest ready request starts', () async {
@@ -8,7 +8,7 @@ void main() {
     final paused = Completer<void>(), pausing = Completer<void>();
     final audible = <String>{};
     Future<void> start(String id, int ticket) => gate.start(ticket, id,
-      pause: () async {
+      release: () async {
         if (id == 'a') {
           pausing.complete();
           await paused.future;
@@ -35,11 +35,11 @@ void main() {
   test('cancellation and failed handoff cannot start another video early', () async {
     final gate = PlaybackFocus();
     var canPause = false, starts = 0;
-    await gate.start(gate.request(), 'a', pause: () async {
+    await gate.start(gate.request(), 'a', release: () async {
       if (!canPause) throw StateError('decoder busy');
     }, play: () async => starts++);
     Future<void> next(int ticket) => gate.start(ticket, 'b',
-        pause: () async {}, play: () async => starts++);
+        release: () async {}, play: () async => starts++);
     await expectLater(next(gate.request()), throwsStateError);
     final cancelled = gate.request();
     gate.cancel(cancelled);

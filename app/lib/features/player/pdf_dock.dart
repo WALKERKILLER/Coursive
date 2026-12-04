@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
@@ -160,13 +161,13 @@ class DockPDF {
       edit: edit,
       requestId: id,
     );
-    return _bounded(op == 'render', work.then((v) => v!), () {
+    return _bounded(op == 'render' || op == 'navigation', work.then((v) => v!), () {
       unawaited(AndroidBridge.cancelPDFNotes(id));
     });
   }
 
   Future<Uint8List> _native(List<String> args, {Map? payload}) async {
-    final render = args.first == 'render';
+    final render = args.first == 'render' || args.first == 'navigation';
     final process = await Process.start(helper, args);
     void abort() {
       process.kill(ProcessSignal.sigkill);
@@ -203,6 +204,14 @@ class DockPDF {
     return jsonDecode(
       utf8.decode(await _native([op, source, output], payload: payload)),
     ) as Map;
+  }
+
+  Future<Map> navigation(String query, int first) async {
+    if (_closing) throw StateError(l10n.pdfDockChanged);
+    final request = {'query': query, 'from': first};
+    if (Platform.isAndroid) return _android<Map>('navigation', snapshot, edit: request);
+    final bytes = await _native(['navigation', snapshot, output], payload: request);
+    return jsonDecode(utf8.decode(bytes)) as Map;
   }
 
   final _rendering = <int, Future<Uint8List>>{};
@@ -482,6 +491,37 @@ class PDFDockState extends State<PDFDock> with WidgetsBindingObserver {
   bool get writing =>
       _sheets.values.any((key) => key.currentState?.pointer != null);
   final _sheets = <int, GlobalKey<_PDFSheetState>>{};
+  double _pageExtent(int index, double width) =>
+      (width - 12) / (pdf.sizes[index].aspectRatio * (1 + pdf.margin / 100)) + 10;
+
+  void _reportPage(int index) {
+    if (index == _page) return;
+    setState(() => _page = index);
+    widget.onPage?.call(index + 1);
+  }
+
+  bool _pageUpdateQueued = false;
+  bool _scrollStopped(ScrollEndNotification event) {
+    if (event.depth != 0 || _pageUpdateQueued) return false;
+    _pageUpdateQueued = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _pageUpdateQueued = false;
+      if (!mounted || widget.horizontal || !_vertical.hasClients) return;
+      final pos = _vertical.position;
+      final box = pos.context.storageContext.findRenderObject() as RenderBox?;
+      if (box == null || !box.hasSize) return;
+      // The reading line is near the top, even when two pages fit on screen.
+      var offset = pos.pixels + math.min(40.0, pos.viewportDimension / 4);
+      var index = 0;
+      while (index < pdf.sizes.length - 1 && offset >= _pageExtent(index, box.size.width)) {
+        offset -= _pageExtent(index++, box.size.width);
+      }
+      _reportPage(index);
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+    return false;
+  }
+
   bool jumpToPage(int number) {
     if (widget.singlePage != null ||
         number < 1 ||
@@ -498,11 +538,8 @@ class PDFDockState extends State<PDFDock> with WidgetsBindingObserver {
               as RenderBox?;
       if (width == null || !width.hasSize) return false;
       double offset = 0;
-      for (final page in pdf.sizes.take(number - 1)) {
-        offset +=
-            (width.size.width - 12) /
-                (page.aspectRatio * (1 + pdf.margin / 100)) +
-            10;
+      for (var i = 0; i < number - 1; i++) {
+        offset += _pageExtent(i, width.size.width);
       }
       // The lazy list's scroll extent estimate can be low for mixed page sizes.
       _vertical.jumpTo(offset);
@@ -514,6 +551,13 @@ class PDFDockState extends State<PDFDock> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    if (!widget.horizontal && widget.firstPage > 1) _restorePage(widget.firstPage);
+  }
+
+  void _restorePage(int number) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) jumpToPage(number);
+    });
   }
 
   @override
@@ -556,6 +600,7 @@ class PDFDockState extends State<PDFDock> with WidgetsBindingObserver {
   @override
   void didUpdateWidget(covariant PDFDock oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.horizontal != widget.horizontal) _restorePage(_page + 1);
     if (!identical(oldWidget.pdf, pdf)) {
       _saveTimer?.cancel();
       _saveTimer = null;
@@ -730,22 +775,17 @@ class PDFDockState extends State<PDFDock> with WidgetsBindingObserver {
                         : null,
                     controller: _pages,
                     itemCount: pdf.sizes.length,
-                    onPageChanged: (i) {
-                      setState(() => _page = i);
-                      widget.onPage?.call(i + 1);
-                    },
+                    onPageChanged: _reportPage,
                     itemBuilder: (_, i) => Center(child: _sheet(i)),
                   )
-                : LayoutBuilder(
+                : NotificationListener<ScrollEndNotification>(
+                    onNotification: _scrollStopped,
+                    child: LayoutBuilder(
                     builder: (_, viewport) => ListView.builder(
                       controller: _vertical,
                       // A distant video seek must skip intervening pages without
                       // mounting their sheets and starting a render for each one.
-                      itemExtentBuilder: (i, _) =>
-                          (viewport.maxWidth - 12) /
-                              (pdf.sizes[i].aspectRatio *
-                                  (1 + pdf.margin / 100)) +
-                          10,
+                      itemExtentBuilder: (i, _) => _pageExtent(i, viewport.maxWidth),
                       physics: widget.freezeScroll
                           ? const NeverScrollableScrollPhysics()
                           : null,
@@ -755,7 +795,7 @@ class PDFDockState extends State<PDFDock> with WidgetsBindingObserver {
                         child: _sheet(i),
                       ),
                     ),
-                  ),
+                  )),
           ),
           if (widget.horizontal)
             Row(

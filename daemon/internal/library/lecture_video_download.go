@@ -30,7 +30,7 @@ func (l *Library) DownloadVideo(ctx context.Context, lectureID string, metadata 
 	}
 	defer l.releaseArtifactDownload(rel)
 	dest := l.Abs(rel)
-	return fetch(dest, func(ready string) error {
+	err = fetch(dest, func(ready string) error {
 		switch ready {
 		case dest:
 			return l.publishVideoDownload(ctx, lectureID, rel, rel, metadata)
@@ -40,6 +40,10 @@ func (l *Library) DownloadVideo(ctx context.Context, lectureID string, metadata 
 			return ErrStudyInvalid
 		}
 	})
+	if err != nil {
+		return err
+	}
+	return l.PublishDownloadedMaterial(ctx, lectureID, rel, true)
 }
 
 func (l *Library) reserveVideoDownload(ctx context.Context, id string) (string, error) {

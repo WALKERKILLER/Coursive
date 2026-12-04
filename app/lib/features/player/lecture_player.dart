@@ -43,7 +43,16 @@ int playbackStartMs({
       : 0;
 }
 
-/// Owns the media_kit players and everything the player UI shows.
+Player _createRecordingPlayer() => Player(
+  configuration: const PlayerConfiguration(title: 'Coursive', bufferSize: 64 * 1024 * 1024),
+);
+
+typedef LinkedRecording = ({
+  String lectureId, Set<String> paths, int duration, int position,
+  bool hasCaptions, List<Chapter> chapters, List<Bookmark> bookmarks,
+});
+
+/// Metadata and playhead survive eviction of the shared native decoder.
 class LecturePlayer extends ChangeNotifier implements PlayerHandle {
   Future<bool> Function(Map<String, dynamic>)? canvasCommand;
   LecturePlayer({
@@ -52,7 +61,12 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
     required this.prefs,
     this.initialPositionMs,
     this.opensInCanvas = false,
-  }) {
+    this.createDecoder = _createRecordingPlayer,
+    this.attachVideo = VideoController.new,
+  });
+
+  void _bindMedia(Player player) {
+    if (_subs.isNotEmpty || _disposed) return;
     _subs.addAll([
       player.stream.position.listen((p) {
         position.value = p;
@@ -126,24 +140,34 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
     lectureId: lectureId,
   );
 
-  final player = Player(
-    configuration: const PlayerConfiguration(
-      title: 'Coursive',
-      bufferSize: 64 * 1024 * 1024,
-    ),
-  );
-  late final video = VideoController(player);
+  final Player Function() createDecoder;
+  final VideoController? Function(Player) attachVideo;
+  Player? _nativePlayer;
+  Source? _openedSource;
+  VideoController? video;
   Player? pip;
   VideoController? pipVideo;
+  int _views = 0;
+
+  void attachView() => _views++;
+
+  void detachView() {
+    _views--;
+    // Inline and focused views may exchange the same controller in this frame.
+    scheduleMicrotask(() {
+      if (_views == 0 && !_disposed) {
+        _focus.cancel(_ticket);
+        unawaited(_focus.stop(this, _releaseDecoder));
+      }
+    });
+  }
 
   final position = ValueNotifier(Duration.zero);
   final seekEvents = ValueNotifier<int>(0);
   final buffer = ValueNotifier(Duration.zero);
 
-  /// Asks the side panel to show a tab ('outline', 'transcript', …).
-  final panelTab = ValueNotifier<String?>(null);
   Duration duration = Duration.zero;
-  bool playing = false, buffering = true, boosting = false;
+  bool playing = false, buffering = false, boosting = false;
   double rate = 1, volume = 100;
   String? error;
 
@@ -161,6 +185,7 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
   List<CoursewareFile> courseware = [];
   bool outlineBusy = false;
   String? outlineError;
+  final panelTab = ValueNotifier<String?>(null);
   bool loading = true;
   Object? loadError, mediaError;
   bool mediaLoading = false;
@@ -187,8 +212,9 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
       final d = (await api.get('/api/lectures/$lectureId') as Map)
           .cast<String, dynamic>();
       lecture = Lecture((d['lecture'] as Map).cast<String, dynamic>());
-      if (d['course'] is Map)
+      if (d['course'] is Map) {
         course = Course((d['course'] as Map).cast<String, dynamic>());
+      }
       bookmarks = jsonList(d['bookmarks'])
           .map((e) => Bookmark((e as Map).cast<String, dynamic>()))
           .toList();
@@ -278,8 +304,9 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
       autoResume: prefs.autoResume,
     );
     resumedFrom = initialPositionMs == null ? start : 0;
-    await _open(source!, Duration(milliseconds: start), ticket: ticket);
-    if (!_disposed) await player.setRate(prefs.defaultSpeed);
+    position.value = Duration(milliseconds: start);
+    rate = prefs.defaultSpeed;
+    if (ticket != null) await play(ticket: ticket);
   }
 
   Future<void> _loadSide() async {
@@ -313,9 +340,6 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
     } catch (_) {}
   }
 
-  /// Asks the assistant host to write the outline (one model call over the
-  /// whole transcript), by main stage or, when [detailed], by topic. Errors
-  /// land in [outlineError].
   Future<List<Chapter>?> generateOutline({bool detailed = false}) async {
     if (outlineBusy) return null;
     outlineBusy = true;
@@ -396,6 +420,8 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
   bool _recoverableCodecError = false, _checkingDecoder = false;
 
   Future<bool> _hasDecodedTracks() async {
+    final player = _nativePlayer;
+    if (player == null) return false;
     final native = player.platform;
     if (native is! NativePlayer) return false;
     try {
@@ -425,82 +451,101 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
     }
   }
 
-  /// An imported recording has its own playhead and no lecture progress record.
-  Future<void> openMaterial(Source material, int at) async {
-    assert(lectureId.isEmpty);
-    sources = [material];
-    await _open(material, Duration(milliseconds: at));
-  }
-
-  Future<void> retryPlayback() async {
-    final current = source;
-    if (current == null) return;
-    try {
-      final previousRate = rate;
-      await _open(current, position.value, ticket: _ticket = _focus.request());
-      await player.setRate(previousRate);
-    } catch (e) {
-      error = e.toString();
-      notifyListeners();
+  /// Canvas media always plays its scoped asset. Only a verified course link
+  /// supplies the shared transcript, bookmarks and progress record.
+  Future<void> openMaterial(Source material, int at, {LinkedRecording? linked, double? speed}) async {
+    duration = Duration(milliseconds: linked?.duration ?? 0);
+    rate = speed ?? prefs.defaultSpeed;
+    if (linked != null) {
+      assert(linked.lectureId == lectureId);
+      bookmarks = [...linked.bookmarks];
+      chapters = linked.chapters;
+      await reloadTranscript();
     }
+    if (_disposed) return;
+    sources = [material];
+    position.value = Duration(milliseconds: at);
+    buffering = false;
+    notifyListeners();
   }
 
-  Future<void> _open(Source s, Duration start, {int? ticket}) async {
+  Future<void> retryPlayback() => _start(_focus.request(), reopen: true);
+
+  Future<void> _openSource(Source next) async {
+    final start = position.value, speed = rate, level = volume;
+    final player = _nativePlayer ??= createDecoder();
+    _bindMedia(player);
+    video ??= attachVideo(player);
     _codecCheck?.cancel();
     _openRevision++;
     _recoverableCodecError = false;
     error = null;
+    buffering = true;
     notifyListeners();
-    // Attach video output before opening a silent video (study canvas).
-    await video.platform.future;
+    await video?.platform.future;
     if (_disposed) return;
-    await player.open(
-      Media(
-        s.uri,
-        httpHeaders: s.headers,
-        start: start > Duration.zero ? start : null,
-      ),
-      play: false,
-    );
-    if (ticket != null && !_disposed) await play(ticket: ticket);
+    await player.open(Media(next.uri, httpHeaders: next.headers,
+        start: start > Duration.zero ? start : null), play: false);
+    await player.setRate(speed);
+    await player.setVolume(level);
+    _openedSource = next;
+    buffering = false;
+    notifyListeners();
   }
 
   Future<void> switchSource(int i) async {
-    if (i == sourceIdx || i >= sources.length) return;
-    final at = position.value;
-    final ticket = playing ? (_ticket = _focus.request()) : null;
-    final r = rate;
-    sourceIdx = i;
+    if (i < 0 || i >= sources.length) return;
     if (pipIdx == i) await setPip(null);
+    sourceIdx = i;
     notifyListeners();
-    await _open(sources[i], at, ticket: ticket);
-    await player.setRate(r);
+    if (playing) {
+      await play();
+    } else {
+      await _focus.withOwner(this, () async {
+        if (!_disposed && source != _openedSource) await _openSource(source!);
+      });
+    }
   }
 
   /// Shows a second camera in a floating window, kept in sync with the main one.
-  Future<void> setPip(int? i) async {
-    if (i == pipIdx) return;
-    await pip?.dispose();
+  Future<void> setPip(int? index) async {
+    if (index == null) {
+      await _focus.withOwner(this, _closePip);
+      return;
+    }
+    if (_disposed || index < 0 || index >= sources.length || index == sourceIdx) return;
+    final ticket = _ticket = _focus.request();
+    await _focus.start(ticket, this, release: _releaseDecoder, play: () async {
+      if (_disposed || index == pipIdx) return;
+      await _closePip();
+      if (_openedSource != source) await _openSource(source!);
+      if (_disposed || !_focus.current(ticket)) return;
+      final companion = createDecoder();
+      try {
+        await companion.setVolume(0);
+        final output = attachVideo(companion);
+        await output?.platform.future;
+        final angle = sources[index];
+        await companion.open(Media(angle.uri, httpHeaders: angle.headers, start: position.value), play: playing);
+        await companion.setRate(rate);
+        pip = companion;
+        pipVideo = output;
+        pipIdx = index;
+        notifyListeners();
+      } catch (_) {
+        await companion.dispose();
+        rethrow;
+      }
+    });
+  }
+
+  Future<void> _closePip() async {
+    final companion = pip;
+    if (companion == null) return;
+    await companion.dispose();
     pip = null;
     pipVideo = null;
-    pipIdx = i;
-    if (i != null) {
-      final p = Player(
-        configuration: const PlayerConfiguration(
-          title: 'Coursive PiP',
-          muted: true,
-        ),
-      );
-      pip = p;
-      pipVideo = VideoController(p);
-      final s = sources[i];
-      await p.setVolume(0);
-      await p.open(
-        Media(s.uri, httpHeaders: s.headers, start: position.value),
-        play: playing,
-      );
-      await p.setRate(rate);
-    }
+    pipIdx = null;
     notifyListeners();
   }
 
@@ -518,17 +563,33 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
   @override
   void seekTo(int ms) {
     if (_starting != null) _focus.cancel(_starting);
-    unawaited(_seek(ms));
+    unawaited(seek(ms));
   }
 
-  Future<void> _pauseNative() async {
+  Future<void> _releaseDecoder() async {
+    final player = _nativePlayer;
+    if (player == null) return;
     await player.pause();
-    await pip?.pause();
+    _watch?.stop();
+    _codecCheck?.cancel();
+    _saver?.cancel();
+    _openRevision++;
+    await Future.wait([for (final sub in _subs) sub.cancel()]);
+    _subs.clear();
+    await _closePip();
+    await player.dispose();
+    _nativePlayer = null;
+    _openedSource = null;
+    video = null;
+    buffering = playing = boosting = false;
+    buffer.value = Duration.zero;
+    notifyListeners();
+    await save();
   }
 
   Future<void> pause() {
     _focus.cancel(_ticket);
-    return _disposed ? Future.value() : _focus.stop(this, _pauseNative);
+    return _focus.withOwner(this, () async => _nativePlayer?.pause());
   }
 
   Future<void> togglePlayback() =>
@@ -537,53 +598,86 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
   Future<void> play({int? ticket}) => _start(ticket ?? _focus.request());
   Future<void> playFrom(int ms, {int? ticket}) => _start(ticket ?? _focus.request(), at: ms);
 
-  Future<void> _start(int ticket, {int? at}) async {
-    if (_disposed || !_focus.current(ticket)) return;
+  Future<void> showFrameAt(int ms, {int? ticket}) =>
+      _start(ticket ?? _focus.request(), at: ms, autoplay: false);
+
+  Future<void> _start(int ticket, {int? at, bool reopen = false, bool autoplay = true}) async {
+    if (_disposed || !_focus.current(ticket) || source == null) return;
     _ticket = _starting = ticket;
     try {
-      if (at != null) await _seek(at);
-      if (_disposed) return;
-      await _focus.start(ticket, this, pause: _pauseNative, play: player.play);
+      await _focus.start(ticket, this, release: _releaseDecoder, play: () async {
+        if (_disposed) return;
+        final next = source!;
+        if (at != null) _setPosition(at);
+        if (_openedSource != next || reopen) {
+          await _openSource(next);
+        } else if (at != null) {
+          await _nativePlayer!.seek(position.value);
+        }
+        if (!_disposed && _focus.current(ticket)) {
+          if (autoplay) {
+            await _nativePlayer!.play();
+          } else {
+            await _nativePlayer!.pause();
+          }
+        }
+      });
+    } catch (e) {
+      if (!_disposed && _focus.current(ticket)) {
+        error = e.toString();
+        buffering = false;
+        notifyListeners();
+      }
     } finally {
       if (_starting == ticket) _starting = null;
     }
   }
 
-  Future<void> _seek(int ms) async {
+  Duration _setPosition(int ms) {
     final requested = ms < 0 ? 0 : ms;
-    final d = Duration(
-      milliseconds: requested.clamp(
-        0,
-        duration.inMilliseconds > 0 ? duration.inMilliseconds : requested,
-      ),
-    );
-    position.value = d;
+    final next = Duration(milliseconds: requested.clamp(
+      0, duration.inMilliseconds > 0 ? duration.inMilliseconds : requested,
+    ));
+    position.value = next;
     seekEvents.value++;
-    await Future.wait([player.seek(d), if (pip case final companion?) companion.seek(d)]);
+    return next;
+  }
+
+  Future<void> seek(int ms) {
+    final next = _setPosition(ms);
+    return _focus.withOwner(this, () async {
+      await _nativePlayer?.seek(next);
+      await pip?.seek(next);
+    });
   }
 
   void seekBy(int seconds) => seekTo(positionMs + seconds * 1000);
 
   Future<void> setRate(double r) async {
     rate = r;
-    await player.setRate(r);
+    await _nativePlayer?.setRate(r);
+    notifyListeners();
   }
 
   void startBoost() {
     if (boosting || !playing) return;
     boosting = true;
-    player.setRate(prefs.boostSpeed);
+    _nativePlayer?.setRate(prefs.boostSpeed);
     notifyListeners();
   }
 
   void endBoost() {
     if (!boosting) return;
     boosting = false;
-    player.setRate(rate);
+    _nativePlayer?.setRate(rate);
     notifyListeners();
   }
 
-  void setVolume(double v) => player.setVolume(v.clamp(0, 100));
+  void setVolume(double v) {
+    volume = v.clamp(0, 100);
+    _nativePlayer?.setVolume(volume);
+    notifyListeners();
+  }
 
   // ---- derived lookups ----
 
@@ -659,13 +753,16 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
     } catch (_) {}
   }
 
+  static Future<Bookmark> bookmarkAt(Api api, String lectureId, int positionMs, [String label = '']) async {
+    final row = await api.post('/api/lectures/${Uri.encodeComponent(lectureId)}/bookmarks', {
+      't_ms': positionMs, 'label': label,
+    });
+    return Bookmark((row as Map).cast<String, dynamic>());
+  }
+
   Future<Bookmark?> addBookmark([String label = '']) async {
     try {
-      final r = await api.post('/api/lectures/$lectureId/bookmarks', {
-        't_ms': positionMs,
-        'label': label,
-      });
-      final b = Bookmark((r as Map).cast<String, dynamic>());
+      final b = await bookmarkAt(api, lectureId, positionMs, label);
       bookmarks = [...bookmarks, b]..sort((a, b) => a.tMs - b.tMs);
       notifyListeners();
       return b;
@@ -693,18 +790,10 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
     _focus.cancel(_ticket);
     _watch?.stop();
     await save();
-    _codecCheck?.cancel();
-    _saver?.cancel();
-    for (final s in _subs) {
-      s.cancel();
-    }
-    await _focus.stop(this, () async {
-      await pip?.dispose();
-      await player.dispose();
-    });
+    await _focus.stop(this, _releaseDecoder);
+    panelTab.dispose();
     seekEvents.dispose();
     position.dispose();
     buffer.dispose();
-    panelTab.dispose();
   }
 }

@@ -191,14 +191,24 @@ class _CanvasPdfState extends State<_CanvasPdf> {
   void dispose(){
     _linked?.seekEvents.removeListener(_seek);
     _linked?.removeListener(_scheduleFollow);
+    unawaited(_lease?.release());
     super.dispose();
   }
   late Future<DockPDF> _opening = _open();
   DockPDF? _doc;
   Future<bool> flush() async => await _reader.currentState?.flush() ?? true;
 
-  Future<DockPDF> _open() =>
-      widget.owner._openPaper(widget.root ?? widget.card);
+  StudyPaperLease? _lease;
+  Future<DockPDF> _open() async {
+    final lease = widget.owner._acquirePaper(widget.root ?? widget.card);
+    _lease = lease;
+    try {
+      return await lease.document;
+    } catch (_) {
+      await lease.release();
+      rethrow;
+    }
+  }
 
   void _eraseLegacy(
     int page,

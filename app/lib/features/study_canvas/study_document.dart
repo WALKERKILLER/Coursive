@@ -162,7 +162,7 @@ class StudyCard {
   Map<String, String> responses;
   bool get lessonNote => type == 'text' && generation == 'lesson-note' && RegExp(r'^lesson-[0-9a-f]{32}$').hasMatch(documentId);
   bool get linkedNote => type == 'text' && generation == 'linked-note' && documentId.isNotEmpty;
-  bool get importControl => const {'import-pending', 'office-original', 'web-link', 'audio-recording'}.contains(generation);
+  bool get importControl => const {'import-pending', 'office-original', 'file-original', 'web-link', 'audio-recording'}.contains(generation);
   bool get markdownReader =>
       type == 'text' &&
       (lessonNote || linkedNote || pinnedAnswer ||

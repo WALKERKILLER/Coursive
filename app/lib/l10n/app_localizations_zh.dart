@@ -1645,7 +1645,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tasksCostLimit => '单次上限';
 
   @override
-  String get tasksReadOnly => '只读：结果写在总结里，不改动课程库';
+  String get tasksReadOnly => '只读；画布建议需你审核后才会生效';
 
   @override
   String tasksAllowed(Object value) {
@@ -8853,4 +8853,88 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get searchOtherCourses => '其他课程';
+
+  @override
+  String get studySearchPaper => '搜索 PDF 全文';
+
+  @override
+  String get studyPaperText => '选择本页文字';
+
+  @override
+  String get studyGoToPage => '跳到页码';
+
+  @override
+  String studyPaperPage(int page) {
+    return '第 $page 页';
+  }
+
+  @override
+  String get studyPaperNoText => '这页没有可选文字。';
+
+  @override
+  String get studyPaperNoMatch => '没有找到匹配的文字。';
+
+  @override
+  String get studyPaperExcerptLimit => '每次最多摘录 1500 个字符。';
+
+  @override
+  String get studyImageAnnotate => '在图片上手写';
+
+  @override
+  String get studySaveRecordingFrame => '把当前画面放到画布';
+
+  @override
+  String get studySaveCaption => '把当前字幕放到画布';
+
+  @override
+  String get studyNoCaptionAtTime => '当前位置没有字幕';
+
+  @override
+  String get studyTranscribeClip => '转写当前位置起的 30 秒';
+
+  @override
+  String get studyClipNoSpeech => '这段录像没有识别到语音';
+
+  @override
+  String get folderNew => '新建文件夹';
+
+  @override
+  String get folderMovePath => '移到文件夹内的新路径';
+
+  @override
+  String get folderInvalidName => '文件名无效';
+
+  @override
+  String get folderUpload => '导入文件';
+
+  @override
+  String get folderRefresh => '刷新文件夹';
+
+  @override
+  String get folderSearch => '搜索文件名或文本内容';
+
+  @override
+  String get folderCourseSources => '课程来源';
+
+  @override
+  String get folderEmpty => '文件夹为空';
+
+  @override
+  String get folderNoResults => '没有匹配的文件';
+
+  @override
+  String get folderMove => '移动或重命名';
+
+  @override
+  String get folderRefineSearch => '已显示前 200 项，请缩小搜索范围';
+
+  @override
+  String get folderParsePDF => '用 MinerU 解析 PDF';
+
+  @override
+  String get folderParseDescription =>
+      '首次解析会将这个 PDF 发送给 MinerU。结果保存在本机，之后可以直接阅读。';
+
+  @override
+  String get folderRoot => '画布文件夹';
 }

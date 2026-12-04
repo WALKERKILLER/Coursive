@@ -13,6 +13,11 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:provider/provider.dart';
+import 'package:coursive/theme/prefs.dart';
+import 'package:coursive/core/app_state.dart';
+import 'package:coursive/core/daemon_service.dart';
+import 'package:coursive/features/schedule/schedule_store.dart';
 
 import 'package:coursive/core/models.dart' hide Source;
 import 'package:coursive/features/player/lecture_player.dart';
@@ -484,8 +489,8 @@ void main() {
   });
 
 
-  for (final expand in [false, true]) {
-    testWidgets('Recording card opens the course player via ${expand ? 'header' : 'poster'}', (t) async {
+  for (final primary in [true, false]) {
+    testWidgets('Recording card verifies course controls before opening its reader (primary: $primary)', (t) async {
       final player = FixturePlayer()
         ..source = Source(label: 'fixture', uri: 'file:///recording.mp4');
       final doc = StudyDocument()
@@ -495,26 +500,35 @@ void main() {
               rect: const Rect.fromLTWH(40, 120, 450, 280), title: '主课堂'),
           StudyCard(id: 'copy', type: 'video', layer: 'main',
               rect: const Rect.fromLTWH(580, 120, 500, 320), title: '同节录像',
-              sourceLectureId: 'fixture', originalPath: 'lesson/recording.mp4'),
+              sourceLectureId: 'fixture', originalPath: primary ? 'lesson/recording.mp4' : 'lesson/extra.mp4'),
         ]);
       final api = FixtureApi(doc.json())..responses['/api/lectures/fixture'] = {
         'assets': [
           {'kind': 'video', 'path': 'lesson/recording.mp4'},
+          {'kind': 'video', 'path': 'lesson/extra.mp4'},
+          {'kind': 'transcript', 'path': 'lesson/captions.srt'},
         ],
       };
-      final canvas = await open(t, api, player: player);
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await UiPrefs.load();
+      addTearDown(prefs.dispose);
+      final state = AppState(DaemonService());
+      addTearDown(state.dispose);
+      final canvas = await open(t, api, player: player,
+        wrap: (app) => MultiProvider(providers: [
+          ChangeNotifierProvider.value(value: prefs),
+          ChangeNotifierProvider(create: (_) => ScheduleStore(state)),
+        ], child: app));
       final camera = canvas.currentState!.document!.camera;
       expect(find.text('字幕 · 资料 · 练习'), findsNothing);
-      final openCard = expand
-          ? find.descendant(
-              of: find.ancestor(of: find.text('同节录像'), matching: find.byType(Row)).first,
-              matching: find.byTooltip('展开阅读或播放'),
-            )
-          : find.byIcon(Icons.play_arrow_rounded);
+      expect(find.byIcon(Icons.bookmark_add_outlined), primary ? findsOneWidget : findsNothing);
+      final openCard = find.descendant(
+        of: find.ancestor(of: find.text('同节录像'), matching: find.byType(Row)).first,
+        matching: find.byTooltip('展开阅读或播放'),
+      );
       await t.tap(openCard);
       await t.pumpAndSettle();
-      expect(player.requestedPlayback, player.position.value.inMilliseconds);
-      expect(find.widgetWithText(AppBar, '主课堂'), findsOneWidget);
+      expect(find.widgetWithText(AppBar, '同节录像'), findsOneWidget);
       await t.tap(find.byType(BackButton));
       await t.pumpAndSettle();
       expect(canvas.currentState!.document!.camera, camera);
@@ -629,7 +643,7 @@ void main() {
     expect(api.doc['revision'], 1);
   });
 
-  testWidgets('Dropping mixed files imports supported materials once', (t) async {
+  testWidgets('Dropping mixed files imports recognized and generic materials once', (t) async {
     final api = DropFixtureApi(StudyDocument().json());
     final key = await open(t, api);
     final target = t.widget<DropTarget>(find.byType(DropTarget));
@@ -637,21 +651,21 @@ void main() {
     const point = Offset(500, 300);
     target.onDragDone!(DropDoneDetails(
       files: [
-        for (final name in ['课件.pdf', '复习 讲义.MD', '课堂.mp4', '略过.exe'])
+        for (final name in ['课件.pdf', '复习 讲义.MD', '课堂.mp4', '附件.bin'])
           DropItemFile.fromData(Uint8List.fromList([1]), path: name),
       ],
       localPosition: point,
       globalPosition: point,
     ));
     await t.pumpAndSettle();
-    for (var i = 0; i < 12 && api.imports.length < 3; i++) {
+    for (var i = 0; i < 12 && api.imports.length < 4; i++) {
       await t.pump(const Duration(milliseconds: 100));
     }
     await t.pumpAndSettle();
     final notices = t.widgetList<SnackBar>(find.byType(SnackBar)).map((v) => (v.content as Text).data).toList();
-    expect(api.imports, ['课件.pdf', '复习 讲义.MD', '课堂.mp4'], reason: '$notices');
+    expect(api.imports, ['课件.pdf', '复习 讲义.MD', '课堂.mp4', '附件.bin'], reason: '$notices');
     expect(key.currentState!.document!.cards.map((c) => c.title), api.imports);
-    expect((api.doc['objects'] as List).length, 3);
+    expect((api.doc['objects'] as List).length, 4);
   });
 
   testWidgets(

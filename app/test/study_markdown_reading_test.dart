@@ -85,6 +85,19 @@ class _AsideApi extends fixture.FixtureApi {
   };
 }
 
+class _NotebookAsideApi extends _AsideApi {
+  _NotebookAsideApi(super.doc);
+  static const id = '0123456789abcdef0123456789abcdef';
+  @override
+  Future<dynamic> get(String path, [Map<String,String>? query]) async =>
+      path == '/api/notebooks/$id/canvas' ? doc : super.get(path, query);
+  @override
+  Future<dynamic> put(String path, Object body) async {
+    if (path == '/api/notebooks/$id/canvas') return saveStudyCanvas(id, (body as Map).cast());
+    return super.put(path,body);
+  }
+}
+
 class _PendingAsideApi extends _AsideApi {
   _PendingAsideApi(super.doc);
   final reply = Completer<Map>();
@@ -133,6 +146,27 @@ Finder annotationInput() => find.descendant(
   matching: find.byType(TextField),
 );
 void main() {
+  testWidgets('standalone canvas keeps the selected passage and its answer together', (t) async {
+    final api = _NotebookAsideApi((sheet()..cards.add(imported())).json());
+    final state = (await fixture.open(t, api, notebookId: _NotebookAsideApi.id)).currentState!;
+    await t.tap(find.byKey(const ValueKey('study-tool-select')));
+    await t.pumpAndSettle();
+    await selectWord(t, 0, 7);
+    await t.tap(find.text('旁问'));
+    await t.pumpAndSettle();
+    final doc = state.document!, aside = doc.cards.last;
+    expect(aside.passageAside, isTrue);
+    expect(aside.sources.single.objectId, 'md');
+    expect(aside.sources.single.quote, 'process');
+    final frame = find.byKey(ValueKey('study-card/${aside.id}'));
+    await t.enterText(find.descendant(of: frame, matching: find.byType(TextField)), '这是什么意思？');
+    await t.tap(find.descendant(of: frame, matching: find.byTooltip('发送')));
+    await t.pumpAndSettle();
+    expect(api.request?['context_scope'], 'selected');
+    expect(api.conversations[aside.conversationId]?['turns'].single['answer'], '旁问回答：这是什么意思？');
+    await fixture.close(t);
+  });
+
   test('recognizes daemon asset suffix even after a title change', () {
     expect(imported('assets/source.md').readerCard, isTrue);
     expect(StudyCard.fromJson(imported().json()).markdownReader, isTrue);

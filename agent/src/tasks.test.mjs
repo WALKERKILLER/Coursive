@@ -74,6 +74,7 @@ test("a run refuses write tools its task does not allow", async () => {
 	const run = { writes: ["quiz"], calls: 0 };
 	await assert.rejects(tool(run, "save_note").execute("1", { title: "x", body: "y" }), /没有被允许「保存笔记与大纲」/);
 	await assert.rejects(tool(run, "mark_schedule").execute("1", {}), /没有被允许「标记与修改日程」/);
+	await assert.rejects(tool(run, "create_quiz").execute("1", {}), /没有被允许/);
 	assert.equal(run.calls, 0); // refused before anything ran
 	// Chats set no writes and are not restricted (this call fails later, reaching daemon).
 	await assert.rejects(tool({ calls: 0 }, "save_note").execute("1", { title: "x", body: "y" }), (e) => !/没有被允许/.test(e.message));
@@ -452,7 +453,7 @@ test("synced lines keep the most recent runs even when older ones are appended",
 });
 
 
-test("old task grants survive restart and can only be reduced", async t => {
+test("legacy grants are cleared on load, edit and restart", async t => {
 	const dir = await mkdtemp(join(tmpdir(), "task-grants-"));
 	t.after(() => rm(dir, {recursive: true, force: true}));
 	const legacy = {...validateTask({name: "fixture", prompt: "read", schedule: daily}), writes: ["quiz", "notes"]};
@@ -460,9 +461,10 @@ test("old task grants survive restart and can only be reduced", async t => {
 	const tasks = schedulerFixture(dir, async () => ({status: "ok"}));
 	await tasks.load();
 	await assert.rejects(tasks.create({...legacy, id: legacy.id}), {status: 400});
-	assert.deepEqual((await tasks.update(legacy.id, {name: "edited"})).writes, ["notes", "quiz"]);
+	assert.deepEqual(tasks.get(legacy.id).writes, []);
+	assert.deepEqual((await tasks.update(legacy.id, {name: "edited"})).writes, []);
 	await assert.rejects(tasks.update(legacy.id, {writes: ["notes", "schedule"]}), {status: 400});
-	assert.deepEqual((await tasks.update(legacy.id, {writes: ["notes", "notes"]})).writes, ["notes"]);
+	await assert.rejects(tasks.update(legacy.id, {writes: ["notes"]}), {status: 400});
 	await tasks.update(legacy.id, {writes: []});
 	const reopened = schedulerFixture(dir, async () => ({status: "ok"}));
 	await reopened.load();

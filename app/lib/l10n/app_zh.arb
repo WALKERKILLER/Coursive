@@ -1054,7 +1054,7 @@
   "tasksNeverRun": "还没运行",
   "tasksCostLimitCatchUp": "单次上限 · 补跑",
   "tasksCostLimit": "单次上限",
-  "tasksReadOnly": "只读：结果写在总结里，不改动课程库",
+  "tasksReadOnly": "只读；画布建议需你审核后才会生效",
   "tasksAllowed": "允许：{value}",
   "@tasksAllowed": {
     "placeholders": {
@@ -5319,5 +5319,39 @@
   "searchKindTranscript": "转写",
   "searchKindNote": "笔记",
   "searchKindCourseware": "课件",
-  "searchOtherCourses": "其他课程"
+  "searchOtherCourses": "其他课程",
+  "studySearchPaper": "搜索 PDF 全文",
+  "studyPaperText": "选择本页文字",
+  "studyGoToPage": "跳到页码",
+  "studyPaperPage": "第 {page} 页",
+  "@studyPaperPage": {
+    "placeholders": {
+      "page": {
+        "type": "int"
+      }
+    }
+  },
+  "studyPaperNoText": "这页没有可选文字。",
+  "studyPaperNoMatch": "没有找到匹配的文字。",
+  "studyPaperExcerptLimit": "每次最多摘录 1500 个字符。",
+  "studyImageAnnotate": "在图片上手写",
+  "studySaveRecordingFrame": "把当前画面放到画布",
+  "studySaveCaption": "把当前字幕放到画布",
+  "studyNoCaptionAtTime": "当前位置没有字幕",
+  "studyTranscribeClip": "转写当前位置起的 30 秒",
+  "studyClipNoSpeech": "这段录像没有识别到语音",
+  "folderNew": "新建文件夹",
+  "folderMovePath": "移到文件夹内的新路径",
+  "folderInvalidName": "文件名无效",
+  "folderUpload": "导入文件",
+  "folderRefresh": "刷新文件夹",
+  "folderSearch": "搜索文件名或文本内容",
+  "folderCourseSources": "课程来源",
+  "folderEmpty": "文件夹为空",
+  "folderNoResults": "没有匹配的文件",
+  "folderMove": "移动或重命名",
+  "folderRefineSearch": "已显示前 200 项，请缩小搜索范围",
+  "folderParsePDF": "用 MinerU 解析 PDF",
+  "folderParseDescription": "首次解析会将这个 PDF 发送给 MinerU。结果保存在本机，之后可以直接阅读。",
+  "folderRoot": "画布文件夹"
 }

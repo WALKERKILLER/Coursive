@@ -12,22 +12,6 @@ const _recordingExtensions = {
   'mp3',
 };
 const _officeExtensions = {'doc', 'docx', 'ppt', 'pptx'};
-const _materialExtensions = [
-  'pdf',
-  'png',
-  'jpg',
-  'jpeg',
-  'gif',
-  'webp',
-  'txt',
-  'md',
-  'markdown',
-  'srt',
-  'vtt',
-  ..._officeExtensions,
-  ..._recordingExtensions,
-];
-
 Future<Uint8List?> _readClipboardImage() => Pasteboard.image;
 
 String? _clipboardImageExtension(Uint8List bytes) {
@@ -72,8 +56,9 @@ extension _StudyImport on StudyCanvasState {
             ? await widget.readClipboardFiles()
             : <String>[];
         for (final path in paths.toSet()) {
-          if (await FileSystemEntity.type(path) == FileSystemEntityType.file)
+          if (await FileSystemEntity.type(path) == FileSystemEntityType.file) {
             files.add(_StudyImportFile.local(XFile(path)));
+          }
         }
         if (files.isEmpty && paths.isEmpty) {
           Uint8List? bytes;
@@ -112,13 +97,9 @@ extension _StudyImport on StudyCanvasState {
           }
         }
       } else if (courseware == null && dropped.isEmpty) {
-        final group = XTypeGroup(
-          label: l10n.studyMaterials,
-          extensions: _materialExtensions,
-        );
         if (Platform.isAndroid) {
           picked = await AndroidBridge.pickCanvasMaterials(
-            _materialExtensions,
+            const [],
             multiple: retry == null,
           );
           files.addAll(
@@ -132,11 +113,11 @@ extension _StudyImport on StudyCanvasState {
           );
         } else if (retry == null) {
           files.addAll(
-            (await openFiles(acceptedTypeGroups: [group]))
+            (await openFiles())
                 .map(_StudyImportFile.local),
           );
         } else {
-          final file = await openFile(acceptedTypeGroups: [group]);
+          final file = await openFile();
           if (file != null) files.add(_StudyImportFile.local(file));
         }
         if (retry != null &&
@@ -148,19 +129,12 @@ extension _StudyImport on StudyCanvasState {
       }
       if (!mounted ||
           document != d ||
-          !d.editable(retry?.layer ?? d.activeLayer))
+          !d.editable(retry?.layer ?? d.activeLayer)) {
         return;
-      final selected = files
-          .where(
-            (f) => _materialExtensions.contains(
-              filePath.extension(f.name).toLowerCase().replaceFirst('.', ''),
-            ),
-          )
-          .toList();
-      if (selected.length != files.length) _toast(l10n.studyShelfUnsupported);
+      }
       final inputs = <_StudyImportFile?>[
         if (courseware != null) null,
-        ...selected,
+        ...files,
       ];
       if (inputs.isEmpty || (retry != null && inputs.length != 1)) return;
       if (retry == null && d.cards.length + inputs.length > 2000) {
@@ -259,14 +233,16 @@ extension _StudyImport on StudyCanvasState {
             .toLowerCase()
             .replaceFirst('.', '');
         final limit = _recordingExtensions.contains(ext) ? 8 << 30 : 300 << 20;
-        if (length > limit)
+        if (length > limit) {
           throw FormatException(l10n.studyImportSizeLimit(limit >> 20));
+        }
         var sent = 0;
         final body = file.openRead().map((chunk) {
           if (!current()) throw StateError(l10n.commonCancel);
           sent += chunk.length;
-          if (sent > limit)
+          if (sent > limit) {
             throw FormatException(l10n.studyImportSizeLimit(limit >> 20));
+          }
           if (length > 0) {
             final fraction = (sent / length).clamp(0.0, 1.0);
             if (fraction >= (progress.value ?? 0) + .01 || fraction == 1) {
@@ -303,8 +279,9 @@ extension _StudyImport on StudyCanvasState {
       if (!d.editable(placeholder.layer)) throw StateError(l10n.studyPickLayer);
       final data = result['objects'] as List;
       if (data.isEmpty) throw FormatException(l10n.studyShelfUnsupported);
-      if (d.cards.length - 1 + data.length > 2000)
+      if (d.cards.length - 1 + data.length > 2000) {
         throw FormatException(l10n.studyCardLimit);
+      }
       final cards = <StudyCard>[];
       var top = placeholder.rect.top;
       for (final row in data) {
@@ -343,7 +320,7 @@ extension _StudyImport on StudyCanvasState {
 
   Widget _importBody(StudyCard card) {
     final progress = _importProgress[card.id];
-    if (progress == null)
+    if (progress == null) {
       return Center(
         child: TextButton.icon(
           icon: const Icon(Icons.refresh),
@@ -351,6 +328,7 @@ extension _StudyImport on StudyCanvasState {
           onPressed: () => _import(retry: card),
         ),
       );
+    }
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: ValueListenableBuilder<double?>(
@@ -369,22 +347,28 @@ extension _StudyImport on StudyCanvasState {
     final base = widget.pdfLibraryRoot;
     if (base == null ||
         card.source.isEmpty ||
-        !_officeExtensions.contains(
+        (card.generation != 'file-original' && !_officeExtensions.contains(
           filePath.posix
               .extension(card.source)
               .toLowerCase()
               .replaceFirst('.', ''),
-        ))
+        ))) {
       return;
+    }
     final scope = widget.standalone
         ? 'notebooks/${widget.notebookId}'
         : widget.ctl.lecture?.dir;
     if (scope == null || scope.isEmpty) return;
     final folder = filePath.join(base, scope, 'study-assets');
     final path = filePath.normalize(filePath.join(base, card.source));
-    if (!filePath.isWithin(folder, path) || !await openPath(path)) {
-      if (mounted) _toast(l10n.studyOriginalUnavailable);
-    }
+    try {
+      final local = await File(path).resolveSymbolicLinks();
+      if (filePath.isWithin(await Directory(folder).resolveSymbolicLinks(), local) &&
+          (card.generation == 'file-original' && !Platform.isAndroid ? await revealPath(local) : await openStudyOriginal(local))) {
+        return;
+      }
+    } on FileSystemException { /* An externally moved original may be unavailable. */ }
+    if (mounted) _toast(l10n.studyOriginalUnavailable);
   }
 }
 

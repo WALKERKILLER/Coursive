@@ -42,6 +42,10 @@ Future<(CoursewareFile, String)> loadParsedCourseware(
     }
   }
   if (f == null) throw Exception(l10n.coursewareGone);
+  return readPreparedCourseware(api,f);
+}
+
+Future<(CoursewareFile,String)> readPreparedCourseware(Api api,CoursewareFile f) async {
   if (!f.parsed) throw Exception(l10n.coursewareNotParsed);
   final res = await http.get(Uri.parse(api.fileUrl(f.mdPath)));
   if (res.statusCode != 200) {
@@ -57,6 +61,7 @@ Future<void> openCoursewareReader(
   required String lectureId,
   required CoursewareReferenceOpener onRef,
   String query = '',
+  Api? preparedBy,
 }) => Navigator.of(context, rootNavigator: true).push(
   MaterialPageRoute(
     builder: (_) => _CoursewareReaderPage(
@@ -64,6 +69,7 @@ Future<void> openCoursewareReader(
       lectureId: lectureId,
       query: query,
       onRef: onRef,
+      preparedBy: preparedBy,
     ),
   ),
 );
@@ -74,8 +80,10 @@ class _CoursewareReaderPage extends StatefulWidget {
     required this.lectureId,
     required this.query,
     required this.onRef,
+    this.preparedBy,
   });
 
+  final Api? preparedBy;
   final CoursewareFile file;
   final String lectureId, query;
   final CoursewareReferenceOpener onRef;
@@ -85,7 +93,7 @@ class _CoursewareReaderPage extends StatefulWidget {
 }
 
 class _CoursewareReaderPageState extends State<_CoursewareReaderPage> {
-  late final _data = loadParsedCourseware(
+  late final _data = widget.preparedBy != null ? readPreparedCourseware(widget.preparedBy!,widget.file) : loadParsedCourseware(
     context.read<AppState>().api,
     widget.lectureId,
     widget.file.path,

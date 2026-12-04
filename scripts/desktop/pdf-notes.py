@@ -8,6 +8,7 @@ import hashlib
 import json
 import math
 import os
+import re
 import sys
 import tempfile
 from pathlib import Path
@@ -177,6 +178,45 @@ def handle(op, source, dest):
     return dict(revision=digest(dest))
 
 
+def navigation(source, request):
+    reader = PdfReader(source)
+    count = len(reader.pages)
+    if reader.is_encrypted or not 1 <= count <= 5000:
+        raise ValueError("PDF unavailable")
+    query = str(request.get("query", "")).strip()
+    if len(query) > 200:
+        raise ValueError("search is too long")
+    items = []
+    if not query:
+        pending = iter(reader.outline)
+        parents = []
+        while len(items) < 500 and len(parents) < 64:
+            entry = next(pending, None)
+            if entry is None:
+                if not parents:
+                    break
+                pending = parents.pop()
+            elif isinstance(entry, list):
+                parents.append(pending)
+                pending = iter(entry)
+            else:
+                page = reader.get_destination_page_number(entry)
+                if page is not None and 0 <= page < count:
+                    items.append(dict(page=page+1, title=str(entry.title)[:200]))
+        return dict(items=items, next=0)
+    first = int(request.get("from", 1))
+    if not 1 <= first <= count:
+        raise ValueError("invalid page")
+    end = min(first + 15, count)
+    for number in range(first, end+1):
+        text = reader.pages[number-1].extract_text() or ""
+        match = re.search(re.escape(query), text, re.IGNORECASE)
+        if match:
+            snippet = text[max(0, match.start()-36):match.end()+60]
+            items.append(dict(page=number, title=" ".join(snippet.split())))
+    return dict(items=items, next=end+1 if end < count else 0)
+
+
 def main():
     op, *args = sys.argv[1:]
     windows_backend = None
@@ -190,6 +230,9 @@ def main():
             return
     src, dst, *rest = args
     source, dest = Path(src), Path(dst)
+    if op == "navigation":
+        print(json.dumps(navigation(source, json.load(sys.stdin))))
+        return
     if op == "study" and windows_backend is not None:
         try:
             windows_backend.render_study(source, dest, int(rest[0]) if rest else None)

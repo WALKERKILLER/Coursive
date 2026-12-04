@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"io/fs"
 	"os"
 	"sort"
 	"strings"
@@ -505,7 +506,33 @@ func (l *Library) DeleteCanvas(ctx context.Context, id string, onlyEmpty bool) e
 			}
 		}
 	}
-	if ref.kind == "notebook" {
+	if onlyEmpty {
+		// Finder and other native editors can add an original without taking studyMu.
+		// Detach the notebook from its public path before testing the directory.
+		// Never recursively remove materials, even if a writer still has it open.
+		if err := root.Remove(ref.dir + "/materials"); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return ErrStudyConflict
+		}
+		stage := ref.dir + ".cleanup-" + studyID()
+		if err = root.Rename(ref.dir, stage); err != nil {
+			return err
+		}
+		if err := root.Remove(stage + "/materials"); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return errors.Join(ErrStudyConflict, root.Rename(stage, ref.dir))
+		}
+		entries, err := fs.ReadDir(root.FS(), stage)
+		if err != nil {
+			return errors.Join(err, root.Rename(stage, ref.dir))
+		}
+		for _, entry := range entries {
+			if entry.Name() != canvasfiles.Directory && entry.Name() != "notebook.json" {
+				return errors.Join(ErrStudyConflict, root.Rename(stage, ref.dir))
+			}
+		}
+		if err := root.RemoveAll(stage); err != nil {
+			return err
+		}
+	} else if ref.kind == "notebook" {
 		err = root.RemoveAll(ref.dir)
 	} else {
 		for _, name := range []string{canvasfiles.Directory, legacyStudyFile, "study-drafts", lectureCanvasMetaFile} {

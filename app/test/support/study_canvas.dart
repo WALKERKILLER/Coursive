@@ -168,6 +168,12 @@ class FixturePlayer implements LecturePlayer {
     position.value = Duration(milliseconds: ms);
   }
 
+  @override
+  Future<void> showFrameAt(int ms, {int? ticket}) async {
+    seekTo(ms);
+    await pause();
+  }
+
   bool pausedAfterCitation = false;
   @override
   Future<void> playFrom(int ms, {int? ticket}) async {
@@ -182,6 +188,8 @@ class FixturePlayer implements LecturePlayer {
   @override
   List<Segment> get segments => [];
   @override
+  List<Chapter> get chapters => [];
+  @override
   final position = ValueNotifier(const Duration(seconds: 530));
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -193,6 +201,7 @@ Future<GlobalKey<StudyCanvasState>> open(
   GlobalKey? capture,
   Brightness brightness = Brightness.light,
   bool resetPreferences = true,
+  String? notebookId,
   bool seedLessonMaterials = false,
   LecturePlayer? player,
   Widget? video,
@@ -216,11 +225,11 @@ Future<GlobalKey<StudyCanvasState>> open(
       home: Scaffold(
         body: StudyCanvasSurface(
           prefs: prefs,
-          child: notebook ? StudyCanvas.notebook(
+          child: notebook || notebookId != null ? StudyCanvas.notebook(
             key: key,
             api: api,
-            id: 'fixture',
-            name: 'Notebook',
+            id: notebookId ?? 'fixture',
+            name: notebookId ?? 'Notebook',
             onNewCanvas: onNewCanvas,
             onBack: () {},
           ) : StudyCanvas(

@@ -18,6 +18,7 @@ import '../../l10n/l10n.dart';
 const kSpeeds = [0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0];
 
 String speedLabel(double speed) {
+  if (speed == speed.truncateToDouble()) return '${speed.toStringAsFixed(1)}×';
   final fixed = speed.toStringAsFixed(2);
   return '${fixed.endsWith('0') ? fixed.substring(0, fixed.length - 1) : fixed}×';
 }
@@ -30,6 +31,7 @@ class PlayerView extends StatefulWidget {
     required this.fullscreen,
     required this.onFullscreen,
     required this.onBack,
+    this.posterUrl,
     this.panelOpen,
     this.onTogglePanel,
     this.onCanvas,
@@ -37,6 +39,7 @@ class PlayerView extends StatefulWidget {
   });
   final LecturePlayer ctl;
   final bool fullscreen, embedded;
+  final String? posterUrl;
   final VoidCallback onFullscreen;
   final VoidCallback? onBack;
   final bool? panelOpen;
@@ -73,6 +76,7 @@ class PlayerViewState extends State<PlayerView> {
   @override
   void initState() {
     super.initState();
+    ctl.attachView();
     _wasPlaying=ctl.playing;
     ctl.addListener(_playState);
     _bump();
@@ -89,6 +93,8 @@ class PlayerViewState extends State<PlayerView> {
     super.didUpdateWidget(old);
     if(old.ctl!=ctl){
       old.ctl.removeListener(_playState);
+      old.ctl.detachView();
+      ctl.attachView();
       ctl.addListener(_playState);
       _wasPlaying=ctl.playing;
       _bump();
@@ -98,6 +104,7 @@ class PlayerViewState extends State<PlayerView> {
   @override
   void dispose() {
     ctl.removeListener(_playState);
+    ctl.detachView();
     _hide?.cancel();
     _toastTimer?.cancel();
     _resumeTimer?.cancel();
@@ -184,8 +191,11 @@ class PlayerViewState extends State<PlayerView> {
           fit: StackFit.expand,
           children: [
             const ColoredBox(color: Colors.black),
-            Video(
-              controller: ctl.video,
+            if (ctl.video == null && widget.posterUrl != null)
+              Image.network(widget.posterUrl!, fit: BoxFit.contain, cacheWidth: 640,
+                  errorBuilder: (_, _, _) => const SizedBox.shrink()),
+            if (ctl.video != null) Video(
+              controller: ctl.video!,
               controls: NoVideoControls,
               fill: Colors.black,
               wakelock: true,
@@ -570,176 +580,198 @@ class PlayerViewState extends State<PlayerView> {
   }
 
   Widget _bottomBar(BuildContext context, UiPrefs prefs) {
-    final tt = Theme.of(context).textTheme;
-    const white = Colors.white;
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final compact = constraints.maxWidth < (widget.embedded ? 520 : 600);
-        final narrow = constraints.maxWidth < 320;
-        return Container(
-          decoration: widget.embedded
-              ? null
-              : const BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.bottomCenter,
-                    end: Alignment.topCenter,
-                    colors: _scrim,
-                  ),
-                ),
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: widget.embedded
+            ? null
+            : const LinearGradient(
+                begin: Alignment.bottomCenter,
+                end: Alignment.topCenter,
+                colors: _scrim,
+              ),
+      ),
+      child: SafeArea(
+        top: false,
+        bottom: !widget.embedded,
+        child: Padding(
           padding: widget.embedded
               ? const EdgeInsets.fromLTRB(Space.sm, 0, Space.sm, Space.xs)
-              : const EdgeInsets.fromLTRB(
-                  Space.lg,
-                  Space.xxl,
-                  Space.lg,
-                  Space.sm,
+              : const EdgeInsets.fromLTRB(Space.lg, Space.xxl, Space.lg, Space.sm),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (!widget.embedded && ctl.chapters.isNotEmpty) _chapterChip(context),
+              _RecordingControls(
+                track: SeekBar(ctl: ctl, onInteract: _bump),
+                clock: ValueListenableBuilder(
+                  valueListenable: ctl.position,
+                  builder: (_, p, _) =>
+                      _recordingTime(p.inMilliseconds, ctl.duration.inMilliseconds),
                 ),
-          child: SafeArea(
-            top: false,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (!widget.embedded && ctl.chapters.isNotEmpty)
-                  _chapterChip(context),
-                SeekBar(ctl: ctl, onInteract: _bump),
-                const SizedBox(height: Space.xs),
-                Row(
-                  children: [
-                    _PlayButton(
-                      playing: ctl.playing,
-                      onPressed: () => ctl.togglePlayback(),
-                    ),
-                    const SizedBox(width: Space.xs),
-                    if (!compact) ...[
-                      IconButton(
-                        tooltip: l10n.playerSeekBack(prefs.seekStepSec),
-                        onPressed: () => seekBy(-prefs.seekStepSec),
-                        color: white,
-                        icon: const Icon(Icons.replay_10_rounded),
-                      ),
-                      IconButton(
-                        tooltip: l10n.playerSeekForward(prefs.seekStepSec),
-                        onPressed: () => seekBy(prefs.seekStepSec),
-                        color: white,
-                        icon: const Icon(Icons.forward_10_rounded),
-                      ),
-                      _VolumeControl(ctl: ctl),
-                    ],
-                    const SizedBox(width: Space.sm),
-                    ValueListenableBuilder(
-                      valueListenable: ctl.position,
-                      builder: (_, p, _) => Text.rich(
-                        TextSpan(
-                          children: [
-                            TextSpan(text: fmtClock(p.inMilliseconds)),
-                            TextSpan(
-                              text:
-                                  '  /  ${fmtClock(ctl.duration.inMilliseconds)}',
-                              style: const TextStyle(color: Colors.white60),
-                            ),
-                          ],
-                        ),
-                        style: (narrow ? tt.labelSmall : tt.labelLarge)
-                            ?.copyWith(
-                              color: white,
-                              fontFeatures: const [
-                                FontFeature.tabularFigures(),
-                              ],
-                            ),
-                      ),
-                    ),
-                    const Spacer(),
-                    MenuAnchor(
-                      onOpen: () => _menuOpen = true,
-                      onClose: () {
-                        _menuOpen = false;
-                        _bump();
+                playing: ctl.playing,
+                onPlay: ctl.togglePlayback,
+                rate: ctl.rate,
+                onRate: ctl.setRate,
+                fullscreen: widget.fullscreen,
+                onFullscreen: widget.onFullscreen,
+                captions: ctl.segments.isEmpty ? null : prefs.showSubtitles,
+                onCaptions: () => prefs.update((p) => p.showSubtitles = !p.showSubtitles),
+                onBookmark: ctl.lectureId.isEmpty
+                    ? null
+                    : () async {
+                        final bookmark = await ctl.addBookmark();
+                        if (mounted && bookmark != null) {
+                          toast(
+                            l10n.playerBookmarkAdded(fmtClock(bookmark.tMs)),
+                            Icons.bookmark_added_rounded,
+                          );
+                        }
                       },
-                      menuChildren: [
-                        for (final s in kSpeeds)
-                          MenuItemButton(
-                            onPressed: () => ctl.setRate(s),
-                            leadingIcon: Icon(
-                              (ctl.rate - s).abs() < 0.01
-                                  ? Icons.check_rounded
-                                  : null,
-                            ),
-                            child: Text(speedLabel(s)),
-                          ),
+                onMenuOpen: () => _menuOpen = true,
+                onMenuClose: () {
+                  _menuOpen = false;
+                  _bump();
+                },
+                extra: widget.embedded
+                    ? const []
+                    : [
+                        IconButton(
+                          tooltip: l10n.playerSeekBack(prefs.seekStepSec),
+                          onPressed: () => seekBy(-prefs.seekStepSec),
+                          icon: const Icon(Icons.replay_10_rounded),
+                        ),
+                        IconButton(
+                          tooltip: l10n.playerSeekForward(prefs.seekStepSec),
+                          onPressed: () => seekBy(prefs.seekStepSec),
+                          icon: const Icon(Icons.forward_10_rounded),
+                        ),
+                        _VolumeControl(ctl: ctl),
                       ],
-                      builder: (context, menu, _) => Tooltip(
-                        message: l10n.playerSpeedTooltip,
-                        child: TextButton(
-                          onPressed: () =>
-                              menu.isOpen ? menu.close() : menu.open(),
-                          style: TextButton.styleFrom(
-                            foregroundColor: white,
-                            backgroundColor: (ctl.rate - 1).abs() < 0.01
-                                ? Colors.white.withValues(alpha: 0.12)
-                                : Colors.white.withValues(alpha: 0.24),
-                            minimumSize: const Size(56, 32),
-                            padding: const EdgeInsets.symmetric(horizontal: 12),
-                            tapTargetSize: MaterialTapTargetSize.padded,
-                            shape: const StadiumBorder(),
-                          ),
-                          child: Text(
-                            speedLabel(ctl.rate),
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w600,
-                              fontFeatures: [FontFeature.tabularFigures()],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    if (!narrow && ctl.segments.isNotEmpty)
-                      IconButton(
-                        tooltip: l10n.playerSubtitlesTooltip,
-                        onPressed: () => prefs.update(
-                          (p) => p.showSubtitles = !p.showSubtitles,
-                        ),
-                        color: white,
-                        icon: Icon(
-                          prefs.showSubtitles
-                              ? Icons.closed_caption_rounded
-                              : Icons.closed_caption_off_outlined,
-                        ),
-                      ),
-                    if (!narrow && ctl.lectureId.isNotEmpty)
-                      IconButton(
-                        tooltip: l10n.playerBookmarkTooltip,
-                        onPressed: () async {
-                          final b = await ctl.addBookmark();
-                          if (b != null)
-                            toast(
-                              l10n.playerBookmarkAdded(fmtClock(b.tMs)),
-                              Icons.bookmark_added_rounded,
-                            );
-                        },
-                        color: white,
-                        icon: const Icon(Icons.bookmark_add_outlined),
-                      ),
-                    IconButton(
-                      tooltip: widget.fullscreen
-                          ? l10n.playerExitFullscreen
-                          : l10n.playerFullscreen,
-                      onPressed: widget.onFullscreen,
-                      color: white,
-                      icon: Icon(
-                        widget.fullscreen
-                            ? Icons.fullscreen_exit_rounded
-                            : Icons.fullscreen_rounded,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
-        );
-      },
+        ),
+      ),
     );
   }
+}
+
+Widget _recordingTime(int position, int duration) => Text(
+  '${fmtClock(position)}  /  ${duration > 0 ? fmtClock(duration) : '—'}',
+  style: const TextStyle(color: Colors.white, fontFeatures: [FontFeature.tabularFigures()]),
+);
+
+class _RecordingControls extends StatelessWidget {
+  const _RecordingControls({
+    required this.track,
+    required this.clock,
+    required this.playing,
+    required this.onPlay,
+    required this.rate,
+    required this.onRate,
+    required this.fullscreen,
+    required this.onFullscreen,
+    this.captions,
+    this.onCaptions,
+    this.onBookmark,
+    this.onMenuOpen,
+    this.onMenuClose,
+    this.extra = const [],
+  });
+  final Widget track, clock;
+  final List<Widget> extra;
+  final bool playing, fullscreen;
+  final bool? captions;
+  final double rate;
+  final ValueChanged<double> onRate;
+  final VoidCallback onPlay, onFullscreen;
+  final VoidCallback? onCaptions, onBookmark, onMenuOpen, onMenuClose;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      track,
+      const SizedBox(height: Space.xs),
+      LayoutBuilder(
+        builder: (_, bounds) => SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minWidth: bounds.maxWidth),
+            child: IconTheme(
+              data: const IconThemeData(color: Colors.white),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Row(
+                    children: [
+                      _PlayButton(playing: playing, onPressed: onPlay),
+                      if (bounds.maxWidth >= 730) ...extra,
+                      const SizedBox(width: Space.sm),
+                      clock,
+                    ],
+                  ),
+                  Row(
+                    children: [
+                      MenuAnchor(
+                        onOpen: onMenuOpen,
+                        onClose: onMenuClose,
+                        menuChildren: [
+                          for (final speed in kSpeeds)
+                            MenuItemButton(
+                              onPressed: () => onRate(speed),
+                              leadingIcon: Icon(
+                                (speed - rate).abs() < 0.01 ? Icons.check_rounded : null,
+                              ),
+                              child: Text(speedLabel(speed)),
+                            ),
+                        ],
+                        builder: (_, menu, _) => Tooltip(
+                          message: l10n.playerSpeedTooltip,
+                          child: TextButton(
+                            onPressed: () => menu.isOpen ? menu.close() : menu.open(),
+                            style: TextButton.styleFrom(
+                              foregroundColor: Colors.white,
+                              backgroundColor: Colors.white.withValues(alpha: 0.14),
+                              shape: const StadiumBorder(),
+                            ),
+                            child: Text(speedLabel(rate)),
+                          ),
+                        ),
+                      ),
+                      if (captions case final enabled?)
+                        IconButton(
+                          tooltip: l10n.playerSubtitlesTooltip,
+                          onPressed: onCaptions,
+                          icon: Icon(
+                            enabled
+                                ? Icons.closed_caption_rounded
+                                : Icons.closed_caption_off_outlined,
+                          ),
+                        ),
+                      if (onBookmark != null)
+                        IconButton(
+                          tooltip: l10n.playerBookmarkTooltip,
+                          onPressed: onBookmark,
+                          icon: const Icon(Icons.bookmark_add_outlined),
+                        ),
+                      IconButton(
+                        tooltip: fullscreen ? l10n.playerExitFullscreen : l10n.playerFullscreen,
+                        onPressed: onFullscreen,
+                        icon: Icon(
+                          fullscreen ? Icons.fullscreen_exit_rounded : Icons.fullscreen_rounded,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    ],
+  );
 }
 
 class _VolumeControl extends StatefulWidget {
@@ -887,41 +919,63 @@ class _EmbeddedVideoFrame extends StatelessWidget {
 /// A recording at rest uses the embedded player frame without a native decoder.
 class EmbeddedVideoPreview extends StatelessWidget {
   const EmbeddedVideoPreview({
-    super.key, this.poster, required this.onPlay, required this.onExpand,
-    this.durationMs = 0, this.positionMs = 0, this.onSeek,
+    super.key,
+    this.poster,
+    required this.onPlay,
+    required this.onExpand,
+    required this.durationMs,
+    required this.positionMs,
+    required this.onSeek,
+    required this.rate,
+    required this.onRate,
+    this.captions,
+    this.onCaptions,
+    this.onBookmark,
   });
   final Widget? poster;
   final VoidCallback onPlay, onExpand;
   final int durationMs, positionMs;
-  final ValueChanged<int>? onSeek;
+  final ValueChanged<int> onSeek;
+  final double rate;
+  final ValueChanged<double> onRate;
+  final bool? captions;
+  final VoidCallback? onCaptions, onBookmark;
 
   @override
   Widget build(BuildContext context) {
-    final position = positionMs.clamp(0, durationMs);
+    final position = durationMs > 0 ? positionMs.clamp(0, durationMs) : positionMs;
     return _EmbeddedVideoFrame(
-      picture: VideoCardHoldRegion(child: GestureDetector(
-        onTap: onPlay, excludeFromSemantics: true,
-        child: ColoredBox(color: Colors.black, child: SizedBox.expand(child: poster)),
-      )),
-      controls: VideoCardControls(child: Padding(
-        padding: const EdgeInsets.fromLTRB(Space.sm, 0, Space.sm, Space.xs),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          if (durationMs > 0 && onSeek != null)
-            RecordingSeekBar(positionMs: position, durationMs: durationMs, onSeek: onSeek!),
-          Row(children: [
-            _PlayButton(playing: false, onPressed: onPlay),
-            if (durationMs > 0) ...[
-              const SizedBox(width: Space.sm),
-              Flexible(child: Text('${fmtClock(position)}  /  ${fmtClock(durationMs)}',
-                maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.labelLarge?.copyWith(color: Colors.white))),
-            ],
-            const Spacer(),
-            IconButton(onPressed: onExpand, tooltip: l10n.playerFullscreen,
-              icon: const Icon(Icons.fullscreen_rounded, color: Colors.white)),
-          ]),
-        ]),
-      )),
+      picture: VideoCardHoldRegion(
+        child: GestureDetector(
+          onTap: onPlay,
+          excludeFromSemantics: true,
+          child: ColoredBox(
+            color: Colors.black,
+            child: SizedBox.expand(child: poster),
+          ),
+        ),
+      ),
+      controls: VideoCardControls(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(Space.sm, 0, Space.sm, Space.xs),
+          child: _RecordingControls(
+            track: IgnorePointer(
+              ignoring: durationMs <= 0,
+              child: RecordingSeekBar(positionMs: position, durationMs: durationMs, onSeek: onSeek),
+            ),
+            clock: _recordingTime(position, durationMs),
+            playing: false,
+            onPlay: onPlay,
+            rate: rate,
+            onRate: onRate,
+            captions: captions,
+            onCaptions: onCaptions,
+            onBookmark: onBookmark,
+            fullscreen: false,
+            onFullscreen: onExpand,
+          ),
+        ),
+      ),
     );
   }
 }
