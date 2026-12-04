@@ -276,29 +276,46 @@ func (s *Server) runDeskTool(w http.ResponseWriter, r *http.Request, ctx context
 		src.ImagePath = ""
 		return src, nil
 	case "propose":
-		var q struct {
-			Title      string                  `json:"title"`
-			Base       string                  `json:"base"`
-			Operations []library.DeskOperation `json:"operations"`
-		}
-		if e := deskBody(w, r, &q); e != nil {
-			return nil, e
-		}
-		origin := library.DeskDraftBuiltIn
-		if g.View != "" {
-			origin = library.DeskDraftExternal
-		}
-		draft, e := s.Lib.StageDeskDraft(ctx, g.ID, g.Task, library.DeskDraft{
-			Title: q.Title, Base: q.Base, Operations: q.Operations, Origin: origin,
-		})
-		if e == nil && s.Bus != nil {
-			s.Bus.Publish("desk_changed", map[string]any{"kind": g.Kind, "id": g.ID, "task": g.Task, "state": draft.Decision.State})
-		}
-		if e == nil && s.Data != nil {
+		draft, err := s.stageDeskDraft(w, r, ctx, g)
+		if err == nil && s.Data != nil {
 			s.Data.Soon(s.Ctx)
 		}
-		return map[string]any{"task": g.Task, "state": draft.Decision.State}, e
+		return draft, err
 	default:
 		return nil, apiError{404, "未知的画布工具"}
 	}
+}
+
+// submitDeskDraft uses the same review queue as a live desk session. The task
+// identifier makes a retried submission idempotent within its canvas.
+func (s *Server) submitDeskDraft(w http.ResponseWriter, r *http.Request) (any, error) {
+	g := deskGrant{Kind: r.PathValue("kind"), ID: r.PathValue("id"), Task: r.PathValue("task")}
+	ctx, err := deskCtx(r.Context(), g.Kind, g.ID)
+	if err != nil {
+		return nil, err
+	}
+	draft, err := s.stageDeskDraft(w, r, ctx, g)
+	return draft, studyError(err)
+}
+
+func (s *Server) stageDeskDraft(w http.ResponseWriter, r *http.Request, ctx context.Context, g deskGrant) (any, error) {
+	var q struct {
+		Title      string                  `json:"title"`
+		Base       string                  `json:"base"`
+		Operations []library.DeskOperation `json:"operations"`
+	}
+	if e := deskBody(w, r, &q); e != nil {
+		return nil, e
+	}
+	origin := library.DeskDraftBuiltIn
+	if g.View != "" {
+		origin = library.DeskDraftExternal
+	}
+	draft, e := s.Lib.StageDeskDraft(ctx, g.ID, g.Task, library.DeskDraft{
+		Title: q.Title, Base: q.Base, Operations: q.Operations, Origin: origin,
+	})
+	if e == nil && s.Bus != nil {
+		s.Bus.Publish("desk_changed", map[string]any{"kind": g.Kind, "id": g.ID, "task": g.Task, "state": draft.Decision.State})
+	}
+	return map[string]any{"task": g.Task, "state": draft.Decision.State}, e
 }

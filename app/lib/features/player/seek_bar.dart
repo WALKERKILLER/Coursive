@@ -163,7 +163,7 @@ class _RecordingSeekBarState extends State<RecordingSeekBar> {
         setState(() => _drag = null);
       },
       child: CustomPaint(size: Size(bounds.maxWidth, 32), painter: _BarPainter(
-        played: _drag ?? widget.positionMs / widget.durationMs, buffered: 0,
+        played: _drag ?? (widget.durationMs > 0 ? widget.positionMs / widget.durationMs : 0.0), buffered: 0,
         slides: const [], bookmarks: const [], chapters: const [], marks: const [],
         hover: null, thick: _drag != null, cs: Theme.of(context).colorScheme,
       )),

@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 
 import 'package:coursive/core/reference_navigation.dart';
 import 'package:coursive/features/player/playback_focus.dart';
+import 'package:coursive/features/player/player_view.dart';
 import 'package:coursive/features/player/recording_page_builder.dart';
 import 'package:coursive/features/study_canvas/study_canvas.dart';
 import 'package:coursive/features/study_canvas/study_document.dart';
@@ -88,8 +89,9 @@ void main() {
         wrap: (app) => _recordings(app, opened),
       );
       final before = canvas.currentState!.document!.camera;
+      expect(t.widget<EmbeddedVideoPreview>(find.byType(EmbeddedVideoPreview)).positionMs, 5000);
+      expect(opened, isEmpty);
       for (final (button, lecture, ms) in [
-        (find.byIcon(Icons.play_arrow_rounded), 'archive', null),
         (find.text('从头'), 'next', 0),
         (find.text('精确定位'), 'next', 8317),
       ]) {

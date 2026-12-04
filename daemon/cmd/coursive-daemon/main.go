@@ -224,16 +224,18 @@ func run(dataDir, libRoot, addr, node, agentScript string, watchStdin bool) erro
 	}
 	node, _ = rt.Node() // -node, else the Node.js an in-app install left
 	hostKey := rand.Text()
+	scheduledToken := rand.Text()
 	sup := &agent.Supervisor{Node: node, Script: agentScript, Token: token, Env: []string{
 		"COURSIVE_URL=" + base,
 		"COURSIVE_HOST_KEY=" + hostKey,
+		"COURSIVE_SCHEDULED_TOKEN=" + scheduledToken,
 		"AGENT_DATA_DIR=" + filepath.Join(dataDir, "agent"), "LIBRARY_ROOT=" + cfg.LibraryRoot,
 	}}
 	parser := mineru.NewService(filepath.Join(dataDir, "mineru.json"), vault.Seal, vault.Unseal)
 	mgr.ParseCourseware = parser.Parse
 	rt.Restart = sup.Restart
 	local := &localasr.Manager{Dir: filepath.Join(dataDir, "asr")}
-	srv := &server.Server{DeskPairFile: filepath.Join(dataDir, "active-desk.json"), DeskOrigin: base, Token: token, HostKey: hostKey, Sources: reg, Market: market, St: st, Lib: lib, Jobs: mgr, Eng: eng, Bus: bus, Agent: sup, Runtime: rt, Ctx: ctx, MinerU: parser, Local: local}
+	srv := &server.Server{DeskPairFile: filepath.Join(dataDir, "active-desk.json"), DeskOrigin: base, Token: token, HostKey: hostKey, ScheduledToken: scheduledToken, Sources: reg, Market: market, St: st, Lib: lib, Jobs: mgr, Eng: eng, Bus: bus, Agent: sup, Runtime: rt, Ctx: ctx, MinerU: parser, Local: local}
 	local.Publish = srv.OnLocalASR
 	// The assistant host is the plugin registry, the executor and the source
 	// of the approval mode until the Plugin Fabric store lands.

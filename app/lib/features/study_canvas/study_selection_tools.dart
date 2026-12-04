@@ -223,6 +223,15 @@ extension _StudySelectionTools on StudyCanvasState {
     Rect region, {
     List<Offset> polygon = const [],
   }) async {
+    _update(() => _visibility.capture = region);
+    try {
+      return await _paintRegion(region, polygon);
+    } finally {
+      if (mounted) _update(() => _visibility.capture = null);
+    }
+  }
+
+  Future<Uint8List> _paintRegion(Rect region, List<Offset> polygon) async {
     final d = document!;
     await WidgetsBinding.instance.endOfFrame;
     if (!mounted) throw FormatException(l10n.studySelectionChanged);

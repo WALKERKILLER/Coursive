@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import 'package:coursive/features/player/pdf_dock.dart';
 
+import 'package:coursive/features/study_canvas/study_canvas_papers.dart';
 import 'support/pdf_dock.dart' show TestPDF;
 
 import 'dart:ui' show PointerDeviceKind;
@@ -121,7 +122,58 @@ class _MemoryApi extends _NotebookApi {
   ) async => patches.add([id, card, changes]);
 }
 
+class _RetryPaper extends TestPDF {
+  bool writable = false;
+  @override
+  Future<void> save() async {
+    if (!writable) throw FileSystemException('synthetic write failure');
+    await super.save();
+  }
+}
+
 void main() {
+  test('offscreen PDF with unsaved ink retries before eviction', () async {
+    final papers = StudyCanvasPapers(), pdf = _RetryPaper();
+    final lease = papers.acquire('source','notes', () async => pdf);
+    await lease.document;
+    pdf.strokes.add(DockStroke(1, [Offset.zero, const Offset(.5,.5)]));
+    await lease.release();
+    expect(await papers.flushIdle(), isFalse);
+    expect(pdf.cache.existsSync(), isTrue);
+    final next = papers.acquire('source','notes', () => throw StateError('reopened unsaved copy'));
+    expect(await next.document, same(pdf));
+    pdf.writable = true;
+    await next.release();
+    expect(pdf.savedCount, 1);
+    expect(pdf.cache.existsSync(), isFalse);
+    await papers.close();
+  });
+
+  test('a PDF and expanded page release one shared native copy after saving its last stroke', () async {
+    final copies = <TestPDF>[];
+    final papers = StudyCanvasPapers();
+    StudyPaperLease acquire() => papers.acquire('source', 'output', () async {
+      final pdf = TestPDF();
+      copies.add(pdf);
+      return pdf;
+    });
+    final first = acquire(), second = acquire();
+    final pdf = await first.document;
+    expect(await second.document, same(pdf));
+    pdf.strokes.add(DockStroke(1, [Offset.zero, const Offset(.3, .6)]));
+    await first.release();
+    expect(pdf.cache.existsSync(), isTrue);
+    await second.release();
+    expect(pdf.savedCount, 1);
+    expect(pdf.cache.existsSync(), isFalse);
+    final reopened = acquire();
+    expect(await reopened.document, isNot(same(pdf)));
+    expect(copies.length, 2);
+    await reopened.release();
+    await papers.close();
+  });
+
+
   testWidgets('card memory edits send only what changed', (t) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await UiPrefs.load(), api = _MemoryApi();

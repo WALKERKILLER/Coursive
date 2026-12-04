@@ -1054,7 +1054,7 @@
   "tasksNeverRun": "还没运行",
   "tasksCostLimitCatchUp": "单次上限 · 补跑",
   "tasksCostLimit": "单次上限",
-  "tasksReadOnly": "只读：结果写在总结里，不改动课程库",
+  "tasksReadOnly": "只读；画布建议需你审核后才会生效",
   "tasksAllowed": "允许：{value}",
   "@tasksAllowed": {
     "placeholders": {
@@ -5320,6 +5320,24 @@
   "searchKindNote": "笔记",
   "searchKindCourseware": "课件",
   "searchOtherCourses": "其他课程",
+  "studySearchPaper": "搜索 PDF 全文",
+  "studyPaperText": "选择本页文字",
+  "studyGoToPage": "跳到页码",
+  "studyPaperPage": "第 {page} 页",
+  "@studyPaperPage": {
+    "placeholders": {
+      "page": {
+        "type": "int"
+      }
+    }
+  },
+  "studyPaperNoText": "这页没有可选文字。",
+  "studyPaperNoMatch": "没有找到匹配的文字。",
+  "studyPaperExcerptLimit": "每次最多摘录 1500 个字符。",
+  "studyImageAnnotate": "在图片上手写",
+  "studySaveRecordingFrame": "把当前画面放到画布",
+  "studySaveCaption": "把当前字幕放到画布",
+  "studyNoCaptionAtTime": "当前位置没有字幕",
   "studyTranscribeClip": "转写当前位置起的 30 秒",
   "studyClipNoSpeech": "这段录像没有识别到语音",
   "folderNew": "新建文件夹",

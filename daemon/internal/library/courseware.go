@@ -288,3 +288,31 @@ func coursewareWithParse(a store.Asset, parse *ParseInfo, inputHash string) (sto
 	a.Meta, err = json.Marshal(metadata)
 	return a, err
 }
+
+// OpenCourseImage serves unattended vision tools only regular image files in
+// the courses tree. General media playback has its own authenticated surface.
+func (l *Library) OpenCourseImage(rel string) (*os.File, error) {
+	if !strings.HasPrefix(rel, "courses/") || !fs.ValidPath(rel) || strings.ContainsAny(rel, "\\:") {
+		return nil, ErrStudyInvalid
+	}
+	switch strings.ToLower(filepath.Ext(rel)) {
+	case ".jpg", ".jpeg", ".png", ".webp", ".gif", ".avif", ".bmp", ".tif", ".tiff":
+	default:
+		return nil, ErrStudyInvalid
+	}
+	dir, err := os.OpenRoot(l.Root)
+	if err != nil {
+		return nil, err
+	}
+	parts := strings.Split(rel, "/")
+	for _, part := range parts[:len(parts)-1] {
+		child, err := openRootedDirectory(dir, part)
+		dir.Close()
+		if err != nil {
+			return nil, err
+		}
+		dir = child
+	}
+	defer dir.Close()
+	return openRootedRegularFile(dir, parts[len(parts)-1])
+}

@@ -51,45 +51,11 @@ extension _StudySnapshotCapture on StudyCanvasState {
         final ms = c.type == 'lecture'
             ? query['video_ms'] as int
             : ((query['object_video_ms'] as Map)[c.id] as int? ?? 0);
-        final task = await widget.api.prepareStudyMedia(widget.apiWorkspace, {
-          'object_id': c.id,
-          'from_ms': ms,
-          'to_ms': ms + 1,
-          'frame': true,
-          'transcribe': false,
-        });
-        final deadline = DateTime.now().add(const Duration(seconds: 150));
-        try {
-          while (true) {
-            check();
-            final current = await widget.api.studyMediaTask(
-              widget.apiWorkspace,
-              '${task['id']}',
-            );
-            if (current['state'] == 'done') {
-              final file = '${current['result']?['image_path'] ?? ''}';
-              if (file.isEmpty) {
-                throw FormatException(l10n.studySnapshotVideoFailed);
-              }
-              final bytes = await widget.api.studyImageBytes(file);
-              check();
-              final provider = MemoryImage(bytes);
-              await precacheImage(provider, context);
-              _snapshotFrames[c.id] = bytes;
-              break;
-            }
-            if (current['state'] != 'running' ||
-                DateTime.now().isAfter(deadline)) {
-              throw FormatException(l10n.studySnapshotVideoFailed);
-            }
-            await Future<void>.delayed(const Duration(milliseconds: 250));
-          }
-        } finally {
-          await widget.api.cancelStudyMedia(
-            widget.apiWorkspace,
-            '${task['id']}',
-          );
-        }
+        final bytes = await _recordingFrame(c, ms, check);
+        check();
+        if (!mounted) throw FormatException(l10n.studySelectionChanged);
+        await precacheImage(MemoryImage(bytes), context);
+        _snapshotFrames[c.id] = bytes;
       }
       check();
       _update(() => _snapshotting = true);
@@ -106,6 +72,45 @@ extension _StudySnapshotCapture on StudyCanvasState {
     } finally {
       _snapshotFrames.clear();
       if (mounted) _update(() => _snapshotting = false);
+    }
+  }
+
+  Future<Uint8List> _recordingFrame(StudyCard c, int ms, VoidCallback check) async {
+    final task = await widget.api.prepareStudyMedia(widget.apiWorkspace, {
+      'object_id': c.id,
+      'from_ms': ms,
+      'to_ms': ms + 1,
+      'frame': true,
+      'transcribe': false,
+    });
+    final deadline = DateTime.now().add(const Duration(seconds: 150));
+    try {
+      while (true) {
+        check();
+        final current = await widget.api.studyMediaTask(
+          widget.apiWorkspace,
+          '${task['id']}',
+        );
+        if (current['state'] == 'done') {
+          final file = '${current['result']?['image_path'] ?? ''}';
+          if (file.isEmpty) {
+            throw FormatException(l10n.studySnapshotVideoFailed);
+          }
+          final bytes = await widget.api.studyImageBytes(file);
+          check();
+          return bytes;
+        }
+        if (current['state'] != 'running' ||
+            DateTime.now().isAfter(deadline)) {
+          throw FormatException(l10n.studySnapshotVideoFailed);
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 250));
+      }
+    } finally {
+      await widget.api.cancelStudyMedia(
+        widget.apiWorkspace,
+        '${task['id']}',
+      );
     }
   }
 

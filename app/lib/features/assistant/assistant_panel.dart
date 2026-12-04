@@ -150,7 +150,7 @@ class _AssistantPanelState extends State<AssistantPanel> {
   void _send() {
     final a = context.read<AssistantController>();
     final t = _input.text;
-    if (t.trim().isEmpty || a.busy) return;
+    if (t.trim().isEmpty || a.busy || a.loadingSession) return;
     _input.clear();
     a.send(t);
     _toBottom();
@@ -281,18 +281,41 @@ class _AssistantPanelState extends State<AssistantPanel> {
           ),
           const SizedBox(width: Space.xs),
           Expanded(
-            child: AssistantViewSwitch(
-              botName: a.botName,
-              view: a.view,
-              onChanged: a.busy
-                  ? null
-                  : (v) {
-                      setState(() => _history = false);
-                      v == 'bot' ? a.showBot() : a.showSessions();
-                    },
+            child: InkWell(
+              borderRadius: BorderRadius.circular(Corners.sm),
+              onTap: () => Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => const BotPage())),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: Space.xs, vertical: 2),
+                child: Text(
+                  a.botName,
+                  style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
             ),
           ),
-          if (!isBot) IconButton(tooltip: l10n.chatNewSession, onPressed: a.busy ? null : a.newChat, icon: const Icon(Icons.add_comment_outlined)),
+          IconButton(
+            tooltip: l10n.chatAllSessions,
+            isSelected: _history,
+            visualDensity: VisualDensity.compact,
+            onPressed: () {
+              setState(() => _history = !_history);
+              if (_history) a.refreshSessions();
+            },
+            icon: const Icon(Icons.history_rounded),
+          ),
+          IconButton(
+            tooltip: l10n.chatNewSession,
+            visualDensity: VisualDensity.compact,
+            onPressed: a.busy
+                ? null
+                : () {
+                    setState(() => _history = false);
+                    a.newChat();
+                  },
+            icon: const Icon(Icons.add_comment_outlined),
+          ),
           if (widget.placement != AssistantPlacement.embedded)
             IconButton(
               tooltip: widget.placement == AssistantPlacement.docked ? l10n.commonCollapse : l10n.commonClose,
@@ -308,19 +331,7 @@ class _AssistantPanelState extends State<AssistantPanel> {
         ]),
         const SizedBox(height: Space.xs),
         Row(children: [
-          if (!isBot)
-            IconButton(
-              tooltip: l10n.chatAllSessions,
-              isSelected: _history,
-              visualDensity: VisualDensity.compact,
-              onPressed: () {
-                setState(() => _history = !_history);
-                if (_history) a.refreshSessions();
-              },
-              icon: const Icon(Icons.forum_outlined),
-            )
-          else
-            const SizedBox(width: Space.sm),
+          const SizedBox(width: Space.sm),
           if (!isBot && course != null)
             Flexible(
               child: Padding(
@@ -368,7 +379,7 @@ class _AssistantPanelState extends State<AssistantPanel> {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     final groups = <String, List<ChatSession>>{};
-    for (final s in a.sessions.where((s) => s.kind != 'bot')) {
+    for (final s in a.sessions) {
       final g = switch (s.kind) {
         'course' => s.course.isEmpty ? l10n.courseAssistant : s.course,
         'task' => l10n.commonScheduledTasks,
@@ -405,7 +416,7 @@ class _AssistantPanelState extends State<AssistantPanel> {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Corners.full)),
       title: Text(s.title, maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: Text(l10n.chatSessionMeta(fmtRelative(s.modified), s.messages)),
-      trailing: IconButton(
+      trailing: s.kind == 'bot' ? null : IconButton(
         icon: const Icon(Icons.delete_outline_rounded, size: 20),
         tooltip: l10n.commonDelete,
         onPressed: () => a.deleteSession(s.id),
@@ -734,56 +745,6 @@ void _setApproval(BuildContext context, AssistantController a, String mode) {
   a.setApproval(mode).catchError((Object _) {
     if (context.mounted) showSnack(context, l10n.approvalFailed);
   });
-}
-
-/// Switches the assistant between the bot and the session list. Both names
-/// show in full where they fit; on a narrower panel (a long bot name, large
-/// text) the segments become icons with tooltips rather than cutting the
-/// name off.
-class AssistantViewSwitch extends StatelessWidget {
-  const AssistantViewSwitch({super.key, required this.botName, required this.view, required this.onChanged});
-  final String botName;
-
-  /// 'bot' or 'sessions'.
-  final String view;
-  final ValueChanged<String>? onChanged;
-
-  /// Horizontal padding and borders of the two compact segments.
-  static const _chrome = 2 * 2 * Space.lg + 3;
-
-  @override
-  Widget build(BuildContext context) {
-    final style = Theme.of(context).textTheme.labelLarge;
-    final scaler = MediaQuery.textScalerOf(context);
-    double width(String t) {
-      final p = TextPainter(text: TextSpan(text: t, style: style), textDirection: Directionality.of(context), textScaler: scaler, maxLines: 1)..layout();
-      final w = p.width;
-      p.dispose();
-      return w;
-    }
-
-    return LayoutBuilder(builder: (context, box) {
-      final labels = box.maxWidth >= width(botName) + width(l10n.chatSessions) + _chrome;
-      return Align(
-        alignment: AlignmentDirectional.centerStart,
-        child: SegmentedButton<String>(
-          showSelectedIcon: false,
-          style: const ButtonStyle(visualDensity: VisualDensity.compact, tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-          segments: labels
-              ? [
-                  ButtonSegment(value: 'bot', label: Text(botName, maxLines: 1, softWrap: false)),
-                  ButtonSegment(value: 'sessions', label: Text(l10n.chatSessions, maxLines: 1, softWrap: false)),
-                ]
-              : [
-                  ButtonSegment(value: 'bot', icon: const Icon(Icons.smart_toy_outlined), tooltip: botName),
-                  ButtonSegment(value: 'sessions', icon: const Icon(Icons.forum_outlined), tooltip: l10n.chatSessions),
-                ],
-          selected: {view},
-          onSelectionChanged: onChanged == null ? null : (v) => onChanged!(v.first),
-        ),
-      );
-    });
-  }
 }
 
 /// The composer's "+" menu: plugin actions for the chat, and the way to

@@ -1645,7 +1645,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tasksCostLimit => '单次上限';
 
   @override
-  String get tasksReadOnly => '只读：结果写在总结里，不改动课程库';
+  String get tasksReadOnly => '只读；画布建议需你审核后才会生效';
 
   @override
   String tasksAllowed(Object value) {
@@ -8853,6 +8853,41 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get searchOtherCourses => '其他课程';
+
+  @override
+  String get studySearchPaper => '搜索 PDF 全文';
+
+  @override
+  String get studyPaperText => '选择本页文字';
+
+  @override
+  String get studyGoToPage => '跳到页码';
+
+  @override
+  String studyPaperPage(int page) {
+    return '第 $page 页';
+  }
+
+  @override
+  String get studyPaperNoText => '这页没有可选文字。';
+
+  @override
+  String get studyPaperNoMatch => '没有找到匹配的文字。';
+
+  @override
+  String get studyPaperExcerptLimit => '每次最多摘录 1500 个字符。';
+
+  @override
+  String get studyImageAnnotate => '在图片上手写';
+
+  @override
+  String get studySaveRecordingFrame => '把当前画面放到画布';
+
+  @override
+  String get studySaveCaption => '把当前字幕放到画布';
+
+  @override
+  String get studyNoCaptionAtTime => '当前位置没有字幕';
 
   @override
   String get studyTranscribeClip => '转写当前位置起的 30 秒';

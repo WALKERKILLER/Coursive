@@ -1,0 +1,114 @@
+import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:coursive/features/study_canvas/study_document.dart';
+import 'package:coursive/features/study_canvas/study_image_reader.dart';
+
+void main() {
+  testWidgets(
+    'writes through a zoomed reader to a freely rotated and quarter-turned image',
+    (t) async {
+      final image = (await t.runAsync(
+        () => createTestImage(width: 200, height: 100, cache: false),
+      ))!;
+      final provider = MemoryImage(Uint8List(0));
+      PaintingBinding.instance.imageCache.putIfAbsent(
+        provider,
+        () => OneFrameImageStreamCompleter(
+          SynchronousFuture(ImageInfo(image: image)),
+        ),
+      );
+      final doc = StudyDocument()..camera = Offset.zero;
+      final card = StudyCard(
+        id: 'rotated',
+        type: 'image',
+        layer: 'main',
+        rect: const Rect.fromLTWH(300, 420, 260, 420),
+        quarterTurns: 1,
+        rotation: .4,
+      );
+      doc.cards.add(card);
+      await t.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ListenableBuilder(
+              listenable: doc,
+              builder: (_, _) => StudyImageReader(
+                image: provider,
+                document: doc,
+                card: card,
+                border: 1,
+                color: 0xff234abc,
+                width: 3,
+                brush: const StudyBrush(),
+                pressure: (e) => e.pressure,
+                onLimit: () => fail('limit'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      final surface = find.byKey(const ValueKey('study-image-surface'));
+      final before = t.getRect(surface);
+      final left = await t.startGesture(before.center - const Offset(60, 0));
+      final right = await t.startGesture(before.center + const Offset(60, 0));
+      await left.moveBy(const Offset(-40, 0));
+      await right.moveBy(const Offset(40, 0));
+      await t.pump();
+      await left.up();
+      await right.up();
+      await t.pumpAndSettle();
+      final area = t.getRect(surface);
+      expect(area.width, greaterThan(before.width));
+      await t.tap(find.byKey(const ValueKey('study-image-annotate')));
+      await t.pump();
+      final start = area.center, end = start + Offset(area.width * .04, 0);
+      const pointer = 52, kind = ui.PointerDeviceKind.stylus;
+      await t.sendEventToBinding(
+        PointerDownEvent(
+          pointer: pointer,
+          kind: kind,
+          position: start,
+          pressure: .32,
+        ),
+      );
+      await t.sendEventToBinding(
+        PointerMoveEvent(
+          pointer: pointer,
+          kind: kind,
+          position: end,
+          delta: end - start,
+          pressure: .81,
+        ),
+      );
+      await t.sendEventToBinding(
+        PointerUpEvent(pointer: pointer, kind: kind, position: end),
+      );
+      await t.pump();
+      final stroke = doc.strokes.single;
+      expect(stroke.anchor, card.id);
+      expect(stroke.points.map((p) => p.pressure), [.32, .81]);
+      final angle = card.rotation + math.pi / 2;
+      final first = card.mapWorld(
+        card.rect.center + const Offset(0, 10),
+        angle,
+      );
+      final last =
+          first + Offset(math.cos(angle), math.sin(angle)) * (412 * .04);
+      expect((stroke.points.first.p - first).distance, lessThan(.001));
+      expect((stroke.points.last.p - last).distance, lessThan(.001));
+      expect(doc.camera, Offset.zero);
+      await t.tap(find.byTooltip('撤销'));
+      await t.pump();
+      expect(doc.strokes, isEmpty);
+      await t.pumpWidget(const SizedBox());
+      PaintingBinding.instance.imageCache.evict(provider);
+    },
+  );
+}

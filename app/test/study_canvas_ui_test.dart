@@ -13,6 +13,11 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:provider/provider.dart';
+import 'package:coursive/theme/prefs.dart';
+import 'package:coursive/core/app_state.dart';
+import 'package:coursive/core/daemon_service.dart';
+import 'package:coursive/features/schedule/schedule_store.dart';
 
 import 'package:coursive/core/models.dart' hide Source;
 import 'package:coursive/features/player/lecture_player.dart';
@@ -484,8 +489,8 @@ void main() {
   });
 
 
-  for (final expand in [false, true]) {
-    testWidgets('Recording card opens the course player via ${expand ? 'header' : 'poster'}', (t) async {
+  for (final primary in [true, false]) {
+    testWidgets('Recording card verifies course controls before opening its reader (primary: $primary)', (t) async {
       final player = FixturePlayer()
         ..source = Source(label: 'fixture', uri: 'file:///recording.mp4');
       final doc = StudyDocument()
@@ -495,26 +500,35 @@ void main() {
               rect: const Rect.fromLTWH(40, 120, 450, 280), title: '主课堂'),
           StudyCard(id: 'copy', type: 'video', layer: 'main',
               rect: const Rect.fromLTWH(580, 120, 500, 320), title: '同节录像',
-              sourceLectureId: 'fixture', originalPath: 'lesson/recording.mp4'),
+              sourceLectureId: 'fixture', originalPath: primary ? 'lesson/recording.mp4' : 'lesson/extra.mp4'),
         ]);
       final api = FixtureApi(doc.json())..responses['/api/lectures/fixture'] = {
         'assets': [
           {'kind': 'video', 'path': 'lesson/recording.mp4'},
+          {'kind': 'video', 'path': 'lesson/extra.mp4'},
+          {'kind': 'transcript', 'path': 'lesson/captions.srt'},
         ],
       };
-      final canvas = await open(t, api, player: player);
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await UiPrefs.load();
+      addTearDown(prefs.dispose);
+      final state = AppState(DaemonService());
+      addTearDown(state.dispose);
+      final canvas = await open(t, api, player: player,
+        wrap: (app) => MultiProvider(providers: [
+          ChangeNotifierProvider.value(value: prefs),
+          ChangeNotifierProvider(create: (_) => ScheduleStore(state)),
+        ], child: app));
       final camera = canvas.currentState!.document!.camera;
       expect(find.text('字幕 · 资料 · 练习'), findsNothing);
-      final openCard = expand
-          ? find.descendant(
-              of: find.ancestor(of: find.text('同节录像'), matching: find.byType(Row)).first,
-              matching: find.byTooltip('展开阅读或播放'),
-            )
-          : find.byIcon(Icons.play_arrow_rounded);
+      expect(find.byIcon(Icons.bookmark_add_outlined), primary ? findsOneWidget : findsNothing);
+      final openCard = find.descendant(
+        of: find.ancestor(of: find.text('同节录像'), matching: find.byType(Row)).first,
+        matching: find.byTooltip('展开阅读或播放'),
+      );
       await t.tap(openCard);
       await t.pumpAndSettle();
-      expect(player.requestedPlayback, player.position.value.inMilliseconds);
-      expect(find.widgetWithText(AppBar, '主课堂'), findsOneWidget);
+      expect(find.widgetWithText(AppBar, '同节录像'), findsOneWidget);
       await t.tap(find.byType(BackButton));
       await t.pumpAndSettle();
       expect(canvas.currentState!.document!.camera, camera);

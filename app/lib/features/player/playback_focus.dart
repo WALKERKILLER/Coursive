@@ -4,7 +4,7 @@ class PlaybackFocus {
 
   int _latest = 0;
   Object? _owner;
-  Future<void> Function()? _pauseOwner;
+  Future<void> Function()? _releaseOwner;
   Future<void> _tail = Future.value();
 
   int request() => ++_latest;
@@ -19,24 +19,31 @@ class PlaybackFocus {
     return next;
   }
 
-  Future<void> start(int ticket, Object owner, {
-    required Future<void> Function() pause,
+  Future<void> start(
+    int ticket,
+    Object owner, {
+    required Future<void> Function() release,
     required Future<void> Function() play,
   }) => _serialize(() async {
     if (!current(ticket)) return;
     if (_owner != null && !identical(_owner, owner)) {
-      await _pauseOwner!();
-      _owner = _pauseOwner = null;
+      await _releaseOwner!();
+      _owner = _releaseOwner = null;
     }
     if (!current(ticket)) return;
     _owner = owner;
-    _pauseOwner = pause;
+    _releaseOwner = release;
     await play();
   });
+
+  Future<void> withOwner(Object owner, Future<void> Function() action) =>
+      _serialize(() async {
+        if (identical(_owner, owner)) await action();
+      });
 
   Future<void> stop(Object owner, Future<void> Function() stop) =>
       _serialize(() async {
         await stop();
-        if (identical(_owner, owner)) _owner = _pauseOwner = null;
+        if (identical(_owner, owner)) _owner = _releaseOwner = null;
       });
 }
