@@ -1054,7 +1054,7 @@
   "tasksNeverRun": "还没运行",
   "tasksCostLimitCatchUp": "单次上限 · 补跑",
   "tasksCostLimit": "单次上限",
-  "tasksReadOnly": "只读：结果写在总结里，不改动课程库",
+  "tasksReadOnly": "只读；画布建议需你审核后才会生效",
   "tasksAllowed": "允许：{value}",
   "@tasksAllowed": {
     "placeholders": {

@@ -1,7 +1,12 @@
+import 'package:coursive/core/app_state.dart';
+import 'package:coursive/features/assistant/assistant_controller.dart';
+import 'package:coursive/features/assistant/assistant_presentation.dart';
+import 'package:provider/provider.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:coursive/features/assistant/assistant_panel.dart';
+
+import 'support/assistant_models.dart';
 
 Widget _host(Widget child, {double width = 360, double textScale = 1}) => MaterialApp(
       home: MediaQuery(
@@ -10,28 +15,34 @@ Widget _host(Widget child, {double width = 360, double textScale = 1}) => Materi
       ),
     );
 
-/// The phone header: avatar (44), gaps and the close button take ~108 of 360.
-Widget _header(String name, ValueChanged<String> on) => SizedBox(width: 252, child: AssistantViewSwitch(botName: name, view: 'bot', onChanged: on));
-
 void main() {
-  testWidgets('the bot name shows in full on a phone', (tester) async {
-    final picked = <String>[];
-    await tester.pumpWidget(_host(_header('小 C', picked.add)));
-    final name = tester.renderObject<RenderParagraph>(find.text('小 C'));
-    expect(name.size.width, greaterThanOrEqualTo(name.getMaxIntrinsicWidth(double.infinity) - 0.5), reason: 'not cut off');
-    await tester.tap(find.text('会话'));
-    expect(picked, ['sessions']);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('where the names do not fit, the segments become icons with tooltips', (tester) async {
-    await tester.pumpWidget(_host(_header('一个很长很长的助手名字叫小 C', (_) {})));
-    expect(find.textContaining('很长'), findsNothing);
-    expect(find.byIcon(Icons.smart_toy_outlined), findsOneWidget);
-    expect(find.byTooltip('一个很长很长的助手名字叫小 C'), findsOneWidget);
-
-    await tester.pumpWidget(_host(_header('课程小助手', (_) {}), textScale: 2));
-    expect(find.byIcon(Icons.forum_outlined), findsOneWidget, reason: 'large text falls back too');
+  testWidgets('a single header opens history and starts a new chat on a phone', (tester) async {
+    final app = FakeApp(FakeApi())..agent = {'state': 'starting'};
+    final screen = ScreenContext();
+    final player = PlayerHub();
+    final assistant = AssistantController(app, screen, player);
+    addTearDown(() {
+      assistant.dispose();
+      app.dispose();
+      screen.dispose();
+      player.dispose();
+    });
+    assistant.sessionId = 'current';
+    assistant.sessions = [ChatSession({'id': 'current', 'title': 'Earlier session'})];
+    await tester.pumpWidget(_host(ChangeNotifierProvider.value(
+      value: assistant,
+      child: const SizedBox(width: 320, child: AssistantPanel(AssistantPlacement.docked)),
+    )));
+    expect(find.byType(SegmentedButton<String>), findsNothing);
+    expect(find.text(assistant.botName), findsOneWidget);
+    await tester.tap(find.byTooltip('全部会话'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Earlier session').hitTestable(), findsOneWidget);
+    expect(assistant.sessionId, 'current');
+    await tester.tap(find.byTooltip('新会话'));
+    await tester.pump();
+    expect(assistant.sessionId, isNull);
     expect(tester.takeException(), isNull);
   });
 
