@@ -44,7 +44,7 @@ import '../player/player_view.dart';
 import '../player/playback_focus.dart';
 import '../../theme/prefs.dart';
 import '../../core/reference_navigation.dart';
-import '../library/note_reader.dart' show NotePage;
+import '../library/markdown_focus_reader.dart' show MarkdownFocusReader;
 import '../plugins/canvas_fallback.dart';
 import '../plugins/plugin_actions.dart' show PluginViewPatch;
 import '../plugins/plugin_contributions.dart' show PluginViewPatchScope;

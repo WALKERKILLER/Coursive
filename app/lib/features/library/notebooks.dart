@@ -10,7 +10,7 @@ import '../../theme/prefs.dart';
 import '../../widgets/states.dart';
 import '../study_canvas/study_canvas.dart';
 import '../study_canvas/study_canvas_surface.dart';
-import 'note_reader.dart';
+import 'markdown_material.dart';
 
 // Independent documents share the editor and identity across both entry points.
 // Design: docs/decisions/0038-independent-canvas-documents.md.
@@ -40,7 +40,7 @@ Future<void> createDocument(BuildContext context, String courseId) async {
   if (!canvas) {
     await Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => NotePage(courseId: courseId)),
+      MaterialPageRoute(builder: (_) => MarkdownMaterialPage.create(courseId)),
     );
     return;
   }
@@ -282,7 +282,7 @@ class _CourseDocumentsState extends State<CourseDocuments> {
                       : Navigator.push(
                           context,
                           MaterialPageRoute(
-                            builder: (_) => NotePage(noteId: n['id']),
+                            builder: (_) => MarkdownMaterialPage.note(n['id']),
                           ),
                         ),
                 ),

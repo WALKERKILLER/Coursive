@@ -12,7 +12,6 @@ import '../../theme/prefs.dart';
 import '../../theme/tokens.dart';
 import '../courses/course_page.dart';
 import '../courses/course_collection.dart';
-import '../library/library_page.dart';
 import '../library/canvas_folder_browser.dart';
 
 class MaterialsPage extends StatefulWidget {
@@ -22,13 +21,41 @@ class MaterialsPage extends StatefulWidget {
 }
 
 class _MaterialsPageState extends State<MaterialsPage> {
-  var section = 0, query = '';
-  String? courseId;
+  String query = '';
+
+  void _openFolder(Course course) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (context) {
+          final app = context.read<AppState>();
+          return Scaffold(
+            appBar: AppBar(
+              title: Text(course.title),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(
+                      builder: (_) => CoursePage(courseId: course.id),
+                    ),
+                  ),
+                  child: Text(l10n.commonCourses),
+                ),
+              ],
+            ),
+            body: CanvasFolderBrowser(
+              api: app.api,
+              canvas: 'course:${course.id}',
+              libraryRoot: app.daemon.libraryRoot,
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final state = context.watch<AppState>();
-    final courses = state.courses.where((c) => !c.hidden).toList();
-    final course = courses.where((c) => c.id == courseId).firstOrNull ?? courses.firstOrNull;
     final q = query.toLowerCase();
     final matches = q.isEmpty
         ? const <Course>[]
@@ -43,7 +70,7 @@ class _MaterialsPageState extends State<MaterialsPage> {
     return Column(
       children: [
         const UiSlotOutlet(target: 'pack.sources'),
-        if (section != 2) Padding(
+        Padding(
           // On wide windows the shell's assistant pill sits top right.
           padding: EdgeInsets.fromLTRB(
             Space.md,
@@ -63,27 +90,11 @@ class _MaterialsPageState extends State<MaterialsPage> {
             ],
           ),
         ),
-        SegmentedButton<int>(
-          segments: [
-            ButtonSegment(value: 0, label: Text(l10n.canvasSourcePacks)),
-            ButtonSegment(value: 1, label: Text(l10n.canvasAllFiles)),
-            ButtonSegment(value: 2,label: Text(l10n.folderRoot)),
-          ],
-          selected: {section},
-          onSelectionChanged: (s) => setState(() => section = s.single),
-        ),
         Expanded(
-          child: section == 2
-              ? course == null ? Center(child: Text(l10n.studyShelfNoCourse)) : Column(children:[
-                  DropdownButton<String>(value: course.id,
-                    items:[for (final c in courses) DropdownMenuItem(value:c.id,child:Text(c.title))],
-                    onChanged:(id)=> setState(()=>courseId=id)),
-                  Expanded(child:CanvasFolderBrowser(api:state.api,canvas:'course:${course.id}',libraryRoot:state.daemon.libraryRoot)),
-                ])
-              : query.isNotEmpty
+          child: query.isNotEmpty
               ? Column(
                   children: [
-                    if (section == 0 && matches.isNotEmpty)
+                    if (matches.isNotEmpty)
                       SizedBox(
                         height: 72,
                         child: ListView.separated(
@@ -98,13 +109,7 @@ class _MaterialsPageState extends State<MaterialsPage> {
                             width: 280,
                             child: CourseRow(
                               course: matches[i],
-                              onTap: () => Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) =>
-                                      CoursePage(courseId: matches[i].id),
-                                ),
-                              ),
+                              onTap: () => _openFolder(matches[i]),
                             ),
                           ),
                         ),
@@ -117,9 +122,7 @@ class _MaterialsPageState extends State<MaterialsPage> {
                     ),
                   ],
                 )
-              : section == 1
-              ? LibraryPage(query: query)
-              : const CourseCollection(),
+              : CourseCollection(onOpen: _openFolder),
         ),
       ],
     );

@@ -4,7 +4,12 @@ import 'package:coursive/core/api.dart';
 import 'package:coursive/core/app_state.dart';
 import 'package:coursive/core/daemon_service.dart';
 import 'package:coursive/core/models.dart';
-import 'package:coursive/features/library/note_editor.dart';
+import 'package:coursive/features/library/markdown_material.dart';
+import 'package:coursive/features/library/markdown_focus_reader.dart';
+import 'package:coursive/features/materials/materials_page.dart';
+
+import 'support/shell_fixture.dart' as shell;
+
 import 'package:coursive/l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -54,34 +59,78 @@ void main() {
     await app.changes.close();
     app.dispose();
   });
-  Future<void> open(WidgetTester tester, {bool existing = true}) =>
+  Future<void> open(WidgetTester tester, {bool existing = true, String lectureId = ''}) =>
       tester.pumpWidget(
         ChangeNotifierProvider<AppState>.value(
           value: app,
           child: MaterialApp(
             home: Scaffold(
-              body: NoteEditor(
+              body: MarkdownNoteForm(
                 note: existing
                     ? Note({'id': 'n1', 'title': '算法', 'body': '初稿'})
                     : null,
-                edit: true,
-                onRef: (_) {},
+                lectureId: lectureId,
                 onSaved: saved.add,
               ),
             ),
           ),
         ),
       );
+  testWidgets(
+    'materials opens course folders and reads search hits in the focused editor',
+    (t) async {
+      final (api, _) = await shell.pump(
+        t,
+        const MaterialsPage(),
+        searchHits: [
+          {'kind': 'note', 'title': 'Search result', 'note_id': 'n1'},
+        ],
+      );
+      api.responses['/api/notes/n1'] = {
+        'id': 'n1',
+        'title': 'Saved note',
+        'body': 'Original body',
+      };
+      api.responses['${api.canvasPath('course:new')}/folder'] = {
+        'library_dir': 'courses/new',
+        'items': [
+          {'path': 'handout.pdf', 'directory': false},
+        ],
+      };
+      await t.tap(find.text('Current Pack'));
+      await t.pumpAndSettle();
+      expect(find.text('handout.pdf'), findsOneWidget);
+      await t.pageBack();
+      await t.pumpAndSettle();
+      await t.enterText(find.byType(TextField), 'query');
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 250));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Search result'));
+      await t.pumpAndSettle();
+      expect(find.byType(MarkdownFocusReader), findsOneWidget);
+      expect(find.text('Original body', findRichText: true), findsOneWidget);
+      await t.tap(find.byTooltip(l10n.commonEdit));
+      await t.pumpAndSettle();
+      expect(find.byType(MarkdownNoteForm), findsOneWidget);
+      expect(
+        t.widget<TextField>(find.byKey(const ValueKey('e'))).controller!.text,
+        'Original body',
+      );
+    },
+  );
+
   final title = find.byType(TextField).first;
   final body = find.byKey(const ValueKey('e'));
   final save = find.text(l10n.commonSave);
   testWidgets(
     'typing during a save remains a draft based on the acknowledged body',
     (tester) async {
-      await open(tester, existing: false);
+      await open(tester, existing: false, lectureId: 'lecture');
       await tester.enterText(body, '第一版');
       await tester.pump();
       await tester.tap(save);
+      expect(app.api.writes.single['lecture_id'], 'lecture');
       await tester.enterText(body, '第二版');
       await tester.enterText(title, '新标题');
       app.api.replies.single.complete({
