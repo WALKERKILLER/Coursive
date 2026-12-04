@@ -356,14 +356,8 @@ extension _StudyToolbars on StudyCanvasState {
     icon: const Icon(Icons.more_horiz, size: 20),
     onSelected: (v) {
       switch (v) {
-        case 'course':
-          _courseMaterials();
-        case 'video':
-          _videoModules();
         case 'desk':
           unawaited(_openDesk());
-        case 'chat':
-          _openConversation(newConversation: true, bind: false);
         case 'save':
           flush();
         case 'fit':
@@ -382,8 +376,6 @@ extension _StudyToolbars on StudyCanvasState {
           exportRecovery();
         case 'new-canvas':
           widget.onNewCanvas?.call();
-        case 'classic':
-          _focusReader(_lectureForReader(document!));
       }
     },
     itemBuilder: (_) => [
@@ -397,13 +389,6 @@ extension _StudyToolbars on StudyCanvasState {
         PopupMenuItem(value: 'save', child: Text(l10n.studySaveFailed))
       else if (_status != l10n.studySaved)
         PopupMenuItem(enabled: false, child: Text(_status)),
-      if (!widget.standalone) ...[
-        const PopupMenuItem(value: 'course', child: Text('课程资料')),
-        const PopupMenuItem(value: 'video', child: Text('视频')),
-        const PopupMenuItem(value: 'chat', child: Text('AI 对话')),
-        PopupMenuItem(value: 'classic', child: Text(l10n.studyClassic)),
-        const PopupMenuDivider(),
-      ],
       PopupMenuItem(value: 'desk', child: Text(_deskRun == null ? '整理当前画布' : '查看整理进度')),
       if (!_showZoomControls)
         PopupMenuItem(value: 'fit', child: Text(l10n.studyFit)),
@@ -519,7 +504,7 @@ extension _StudyToolbars on StudyCanvasState {
   }
 
   Future<void> _pageIndex() async {
-    final selected = await showDialog<String>(
+    final selected = await showDialog<VoidCallback>(
       context: context,
       builder: (c) => Dialog(
         child: SizedBox(
@@ -531,6 +516,18 @@ extension _StudyToolbars on StudyCanvasState {
               Expanded(
                 child: ListView(
                   children: [
+                    if (!widget.standalone) ...[
+                      ListTile(
+                        leading: const Icon(Icons.folder_outlined),
+                        title: const Text('课程资料'),
+                        onTap: () => Navigator.pop(c, _courseMaterials),
+                      ),
+                      ListTile(
+                        leading: const Icon(Icons.video_library_outlined),
+                        title: const Text('视频'),
+                        onTap: () => Navigator.pop(c, _videoModules),
+                      ),
+                    ],
                     for (final card in document!.cards)
                       ListTile(
                         leading: Icon(
@@ -544,7 +541,7 @@ extension _StudyToolbars on StudyCanvasState {
                           _cardHeader(card).isEmpty ? card.type : _cardHeader(card),
                           maxLines: 2,
                         ),
-                        onTap: () => Navigator.pop(c, card.id),
+                        onTap: () => Navigator.pop<VoidCallback>(c, () => _locateMaterial(card)),
                       ),
                   ],
                 ),
@@ -554,9 +551,11 @@ extension _StudyToolbars on StudyCanvasState {
         ),
       ),
     );
-    if (!mounted || selected == null) return;
-    final card = document!.cards.where((c) => c.id == selected).firstOrNull;
-    if (card == null) return;
+    if (mounted) selected?.call();
+  }
+
+  void _locateMaterial(StudyCard card) {
+    if (document?.cards.contains(card) != true) return;
     if (card.passageLinked) {
       _centerInReadingArea(card.visualBounds, fromStart: true);
       return;

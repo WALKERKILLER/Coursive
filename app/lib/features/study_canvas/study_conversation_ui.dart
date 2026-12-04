@@ -146,6 +146,10 @@ extension _StudyModules on StudyCanvasState {
       builder: (c) => SimpleDialog(
         title: const Text('视频模块'),
         children: [
+          SimpleDialogOption(
+              onPressed: () => Navigator.pop(c, 'classic'),
+              child: Text(l10n.studyClassic),
+            ),
           if (!widget.standalone)
             SimpleDialogOption(
               onPressed: () => Navigator.pop(c, 'lecture'),
@@ -164,6 +168,7 @@ extension _StudyModules on StudyCanvasState {
       ),
     );
     if (!mounted) return;
+    if (action == 'classic') _focusReader(_lectureForReader(document!));
     if (action == 'import') await _import();
     if (action == 'course') await _courseMaterials();
     if (action == 'lecture') {

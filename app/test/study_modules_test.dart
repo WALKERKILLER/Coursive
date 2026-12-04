@@ -124,16 +124,39 @@ void main() {
     await t.pumpAndSettle();
   });
 
-  testWidgets('a lecture canvas switches to the video page from its menu', (
+  testWidgets('notebook and lecture menus offer the same working actions', (t) async {
+    final menus = <List<String>>[];
+    var created = 0;
+    for (final notebook in [false, true]) {
+      final api = AnswerApi(StudyDocument().json());
+      api.responses['/api/notebooks/fixture/canvas'] = api.doc;
+      await fixture.open(t, api, notebookId: notebook ? 'fixture' : null, onNewCanvas: () => created++);
+      await t.tap(find.byTooltip('画布菜单'));
+      await t.pumpAndSettle();
+      menus.add(t.widgetList<PopupMenuItem<String>>(find.byType(PopupMenuItem<String>))
+          .where((item) => item.value != null)
+          .map((item) => item.value!).toList());
+      await t.tap(find.text('新建空白画布'));
+      await t.pumpAndSettle();
+      await fixture.close(t);
+    }
+    expect(menus.first, ['desk', 'record', 'paste', 'fork', 'brush', 'links', 'export', 'new-canvas']);
+    expect(menus.last, menus.first);
+    expect(created, 2);
+  });
+
+  testWidgets('a lecture canvas switches to the video page from the video tools', (
     t,
   ) async {
     await fixture.open(
       t,
       AnswerApi(StudyDocument().json()),
     );
-    await t.tap(find.byTooltip('画布菜单'));
+    await t.tap(find.byTooltip('页面与材料'));
     await t.pumpAndSettle();
-    await t.tap(find.widgetWithText(PopupMenuItem<String>, '切换到视频页'));
+    await t.tap(find.widgetWithText(ListTile, '视频'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('切换到视频页'));
     await t.pumpAndSettle();
     expect(find.byType(BackButton), findsOneWidget);
     await t.tap(find.byType(BackButton));
@@ -147,21 +170,11 @@ void main() {
       final api = AnswerApi(StudyDocument().json());
       final key = await fixture.open(t, api);
       expect(find.byTooltip('课程资料'), findsNothing);
-      await t.tap(find.byTooltip('画布菜单'));
-      await t.pumpAndSettle();
-      expect(
-        find.widgetWithText(PopupMenuItem<String>, '课程资料'),
-        findsOneWidget,
-      );
-      await t.tap(find.widgetWithText(PopupMenuItem<String>, 'AI 对话'));
-      await t.pumpAndSettle();
+      await fixture.startShelfConversation(t);
       await t.enterText(find.byType(TextField).last, 'first draft');
       await t.pump(const Duration(seconds: 1));
       await t.pumpAndSettle();
-      await t.tap(find.byTooltip('画布菜单'));
-      await t.pumpAndSettle();
-      await t.tap(find.widgetWithText(PopupMenuItem<String>, 'AI 对话'));
-      await t.pumpAndSettle();
+      await fixture.startShelfConversation(t);
       await t.enterText(find.byType(TextField).last, 'second question');
       await t.tap(find.byTooltip('发送').last);
       await t.pumpAndSettle();

@@ -151,10 +151,7 @@ void main() {
         }
         final api = StaleLectureApi(d.json());
         await fixture.open(t, api);
-        await t.tap(find.byTooltip('画布菜单'));
-        await t.pumpAndSettle();
-        await t.tap(find.widgetWithText(PopupMenuItem<String>, 'AI 对话'));
-        await t.pumpAndSettle();
+        await fixture.startShelfConversation(t);
         expect(api.request, isNull);
         expect(api.conversations.values.single['draft'], '保留我的问题');
         await t.tap(find.byTooltip('发送').last);
@@ -243,10 +240,7 @@ void main() {
         );
       final api = StaleConversationApi(d.json());
       final key = await fixture.open(t, api);
-      await t.tap(find.byTooltip('画布菜单'));
-      await t.pumpAndSettle();
-      await t.tap(find.widgetWithText(PopupMenuItem<String>, 'AI 对话'));
-      await t.pumpAndSettle();
+      await fixture.startShelfConversation(t);
       expect(find.text('无效的学习画布'), findsNothing);
       expect(find.textContaining('已移除失效'), findsOneWidget);
       expect(api.selection!['objects'], ['text']);
