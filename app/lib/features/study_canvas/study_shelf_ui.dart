@@ -537,7 +537,7 @@ class _ShelfState extends State<_Shelf> {
                 Expanded(child: Text(l10n.studyShelf, style: tt.titleMedium)),
                 IconButton(
                   tooltip: l10n.studyShelfPanel,
-                  onPressed: owner._openPlayerPanel,
+                  onPressed: () => navigateRecording(context, owner.widget.ctl),
                   icon: const Icon(Icons.view_sidebar_outlined, size: 20),
                 ),
                 IconButton(

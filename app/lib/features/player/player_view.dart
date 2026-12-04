@@ -11,6 +11,7 @@ import '../../theme/prefs.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/loading.dart';
 import 'lecture_player.dart';
+import 'recording_navigation.dart';
 import 'seek_bar.dart';
 import 'video_card_hold.dart';
 import '../../l10n/l10n.dart';
@@ -32,9 +33,6 @@ class PlayerView extends StatefulWidget {
     required this.onFullscreen,
     required this.onBack,
     this.posterUrl,
-    this.panelOpen,
-    this.onTogglePanel,
-    this.onCanvas,
     this.embedded = false,
   });
   final LecturePlayer ctl;
@@ -42,12 +40,6 @@ class PlayerView extends StatefulWidget {
   final String? posterUrl;
   final VoidCallback onFullscreen;
   final VoidCallback? onBack;
-  final bool? panelOpen;
-  final VoidCallback? onTogglePanel;
-
-  /// Switches the page to the lecture's study canvas.
-  final VoidCallback? onCanvas;
-
   @override
   State<PlayerView> createState() => PlayerViewState();
 }
@@ -457,12 +449,7 @@ class PlayerViewState extends State<PlayerView> {
           return Padding(
             padding: const EdgeInsets.only(bottom: 2),
             child: TextButton(
-              onPressed: () {
-                // The outline lives in the side panel: bring it into view first.
-                if (widget.fullscreen) widget.onFullscreen();
-                if (widget.panelOpen == false) widget.onTogglePanel?.call();
-                ctl.panelTab.value = 'outline';
-              },
+              onPressed: () => navigateRecording(context, ctl),
               style: TextButton.styleFrom(
                 foregroundColor: Colors.white,
                 padding: const EdgeInsets.fromLTRB(4, 0, 8, 0),
@@ -520,20 +507,6 @@ class PlayerViewState extends State<PlayerView> {
             ]),
           ),
           if (ctl.sources.length > 1) _sourcePicker(context),
-          if (widget.onCanvas != null)
-            IconButton(
-              tooltip: l10n.playerToCanvas,
-              onPressed: widget.onCanvas,
-              color: Colors.white,
-              icon: const Icon(Icons.dashboard_customize_outlined),
-            ),
-          if (widget.onTogglePanel != null)
-            IconButton(
-              tooltip: widget.panelOpen == true ? l10n.playerCollapsePanel : l10n.playerExpandPanel,
-              onPressed: widget.onTogglePanel,
-              color: Colors.white,
-              icon: Icon(widget.panelOpen == true ? Icons.view_sidebar_rounded : Icons.view_sidebar_outlined),
-            ),
         ]),
       ),
     );

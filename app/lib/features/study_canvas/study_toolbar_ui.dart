@@ -383,7 +383,7 @@ extension _StudyToolbars on StudyCanvasState {
         case 'new-canvas':
           widget.onNewCanvas?.call();
         case 'classic':
-          widget.onClassic?.call();
+          _focusReader(_lectureForReader(document!));
       }
     },
     itemBuilder: (_) => [
@@ -401,8 +401,7 @@ extension _StudyToolbars on StudyCanvasState {
         const PopupMenuItem(value: 'course', child: Text('课程资料')),
         const PopupMenuItem(value: 'video', child: Text('视频')),
         const PopupMenuItem(value: 'chat', child: Text('AI 对话')),
-        if (widget.onClassic != null)
-          PopupMenuItem(value: 'classic', child: Text(l10n.studyClassic)),
+        PopupMenuItem(value: 'classic', child: Text(l10n.studyClassic)),
         const PopupMenuDivider(),
       ],
       PopupMenuItem(value: 'desk', child: Text(_deskRun == null ? '整理当前画布' : '查看整理进度')),

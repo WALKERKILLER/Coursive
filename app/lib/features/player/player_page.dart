@@ -10,14 +10,12 @@ import 'package:window_manager/window_manager.dart';
 import '../../core/app_state.dart';
 import '../../core/format.dart';
 import '../../theme/prefs.dart';
-import '../../theme/tokens.dart';
 import '../../widgets/report_screen.dart';
 import '../../widgets/states.dart';
 import '../assistant/assistant_controller.dart';
-import '../assistant/assistant_presentation.dart';
 import 'lecture_player.dart';
 import 'player_view.dart';
-import 'side_panel.dart';
+import 'recording_navigation.dart';
 import '../library/notebooks.dart' show createBlankCanvas;
 import '../study_canvas/study_canvas.dart';
 import '../study_canvas/study_canvas_surface.dart';
@@ -59,14 +57,15 @@ class PlayerPage extends StatefulWidget {
     required this.lectureId,
     this.startMs,
     this.canvasCardId,
-    this.startInCanvas = false,
+    this.startInCanvas,
     this.openTranscript = false,
     this.playbackTicket,
   });
   final String lectureId;
   final int? startMs, playbackTicket;
   final String? canvasCardId;
-  final bool startInCanvas, openTranscript;
+  final bool? startInCanvas;
+  final bool openTranscript;
   @override
   State<PlayerPage> createState() => _PlayerPageState();
 }
@@ -76,12 +75,10 @@ class _PlayerPageState extends State<PlayerPage> {
   final _view = GlobalKey<PlayerViewState>();
   final _focus = FocusNode(debugLabel: 'player');
   bool _fullscreen = false;
-  late bool _canvasMode = widget.startInCanvas || widget.canvasCardId != null;
+  late final bool _openInCanvas;
   bool _allowPop = false;
-  late bool _seedMaterials = widget.startInCanvas;
   String? _initialCanvasCard;
   final _canvas = GlobalKey<StudyCanvasState>();
-  bool _panel = true;
   StreamSubscription? _sub;
   late final PlayerHub _hub;
   bool _resumeShown = false;
@@ -100,15 +97,17 @@ class _PlayerPageState extends State<PlayerPage> {
     final app = context.read<AppState>();
     _hub = context.read<PlayerHub>();
     _previousPlayer = _hub.value;
+    _openInCanvas = widget.canvasCardId != null ||
+        (widget.startInCanvas ?? (widget.startMs == null && !widget.openTranscript &&
+            widget.playbackTicket == null && context.read<UiPrefs>().lectureCanvas));
     _initialCanvasCard = widget.canvasCardId;
     ctl = LecturePlayer(
       api: app.api,
       lectureId: widget.lectureId,
       initialPositionMs: widget.startMs,
-      opensInCanvas: _canvasMode,
+      opensInCanvas: _openInCanvas,
       prefs: context.read<UiPrefs>(),
     );
-    if (widget.openTranscript) ctl.panelTab.value = 'transcript';
     ctl.canvasCommand = (op) async {
       final state = _canvas.currentState;
       return state != null && await state.runAssistantCommand(op);
@@ -204,7 +203,7 @@ class _PlayerPageState extends State<PlayerPage> {
 
   KeyEventResult _onKey(FocusNode node, KeyEvent e) {
     if (_typing()) return KeyEventResult.ignored;
-    if (_canvasMode && (_canvas.currentState?.handleKey(e) ?? false))
+    if (_canvas.currentState?.handleKey(e) ?? false)
       return KeyEventResult.handled;
     if (_canvas.currentState?.readingDocument == true) return KeyEventResult.ignored;
     final prefs = context.read<UiPrefs>();
@@ -266,7 +265,7 @@ class _PlayerPageState extends State<PlayerPage> {
           );
       });
     } else if (k == LogicalKeyboardKey.keyP && e is KeyDownEvent) {
-      setState(() => _panel = !_panel);
+      unawaited(navigateRecording(context, ctl));
     } else {
       return KeyEventResult.ignored;
     }
@@ -309,79 +308,14 @@ class _PlayerPageState extends State<PlayerPage> {
     return false;
   }
 
-  Future<void> _classic() async {
-    if (!await _flushCanvas() || !mounted) return;
-    setState(() => _canvasMode = false);
-  }
-
-  void _toCanvas() => setState(() {
-    _seedMaterials = true;
-    _canvasMode = true;
-  });
-
   void _ask(String text) {
     final a = context.read<AssistantController>();
     a.send(text);
   }
 
-  Widget _classicLayout(double width, ColorScheme cs, Widget view, Widget panel) {
-    if (width >= 900) {
-      return Row(
-              children: [
-                Expanded(
-                  child: Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      Space.md,
-                      Space.md,
-                      _panel ? 0 : Space.md,
-                      Space.md,
-                    ),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(Corners.xl),
-                      child: view,
-                    ),
-                  ),
-                ),
-                AnimatedSize(
-                  duration: Motion.durationOf(context, Motion.short4),
-                  curve: Motion.emphasized,
-                  child: SizedBox(
-                    width: _panel ? (width >= 1400 ? 440 : 380) : 0,
-                    child: _panel
-                        ? Padding(
-                            padding: const EdgeInsets.all(Space.md),
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(Corners.xl),
-                              child: ColoredBox(
-                                color: cs.surfaceContainerLow,
-                                child: panel,
-                              ),
-                            ),
-                          )
-                        : null,
-                  ),
-                ),
-              ],
-            );
-    }
-    return SafeArea(
-      child: LayoutBuilder(builder: (context, size) => Column(
-        children: [
-          ConstrainedBox(
-            constraints: BoxConstraints(maxHeight: size.maxHeight * .60),
-            child: AspectRatio(aspectRatio: 16 / 9, child: view),
-          ),
-          Expanded(child: ColoredBox(color: cs.surface, child: panel)),
-        ],
-      )),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final width = MediaQuery.sizeOf(context).width;
-    final wide = width >= 900;
     return ListenableBuilder(
       listenable: ctl,
       builder: (context, _) {
@@ -392,72 +326,47 @@ class _PlayerPageState extends State<PlayerPage> {
             color: Colors.black,
             child: CenteredLoader(label: l10n.playerPreparing),
           );
-        } else if (ctl.loadError != null || (!_canvasMode && ctl.mediaError != null)) {
+        } else if (ctl.loadError != null) {
           body = Scaffold(
             appBar: AppBar(),
-            body: ErrorState(error: (ctl.loadError ?? ctl.mediaError)!, onRetry: ctl.load),
+            body: ErrorState(error: ctl.loadError!, onRetry: ctl.load),
           );
         } else {
-          PlayerView playerView({VoidCallback? closeReader}) => PlayerView(
-            key: _view,
-            embedded: closeReader == null && _canvasMode && !_fullscreen,
-            ctl: ctl,
-            fullscreen: _fullscreen,
+          PlayerView video({required bool embedded}) => PlayerView(
+            key: _view, embedded: embedded && !_fullscreen, ctl: ctl, fullscreen: _fullscreen,
             onFullscreen: () => _setFullscreen(!_fullscreen),
-            onBack: closeReader ?? () {
+            onBack: () {
               if (!_fullscreen && (_canvas.currentState?.returnFromSource() ?? false)) return;
               unawaited(_leave());
             },
-            panelOpen: wide ? _panel : null,
-            onTogglePanel: wide && !_fullscreen
-                ? () => setState(() => _panel = !_panel)
-                : null,
-            onCanvas: _canvasMode || _fullscreen ? null : _toCanvas,
           );
-          final view = playerView();
-          final panel = PlayerSidePanel(
-            ctl: ctl,
-            onAsk: _ask,
-            assistant: buildAssistantView(context, AssistantPlacement.embedded),
-          );
-          if (_canvasMode) {
-            body = StudyCanvasSurface(
+          body = StudyCanvasSurface(
               prefs: context.watch<UiPrefs>(),
               fullscreen: _fullscreen,
               child: StudyCanvas(
                 key: _canvas,
-                seedLessonMaterials: _seedMaterials,
+                seedLessonMaterials: _openInCanvas,
+                initialRecording: !_openInCanvas,
+                openTranscript: widget.openTranscript,
                 initialCardId: _initialCanvasCard,
                 onInitialCardShown: () => _initialCanvasCard = null,
                 pdfLibraryRoot: context.read<AppState>().daemon.libraryRoot,
                 api: ctl.api,
                 ctl: ctl,
-                video: view,
-                buildLectureReader: (close) => _classicLayout(
-                  width, cs, playerView(closeReader: close), panel,
-                ),
-                panel: panel,
+                video: video(embedded: true),
+                focusedVideo: video(embedded: false),
                 fullscreen: _fullscreen,
-                onClassic: _classic,
                 onNewCanvas: () async {
                   if (!await _flushCanvas() || !context.mounted) return;
                   await createBlankCanvas(context, ctl.lecture!.courseId);
                 },
                 onBack: _leave,
-                onAsk: (text) {
-                  ctl.panelTab.value = 'assistant';
-                  _ask(text);
-                },
+                onAsk: _ask,
               ),
             );
-          } else if (_fullscreen) {
-            body = view;
-          } else {
-            body = _classicLayout(width, cs, view, panel);
-          }
         }
         return PopScope(
-          canPop: !_canvasMode || _allowPop,
+          canPop: _allowPop,
           onPopInvokedWithResult: (didPop, result) {
             if (didPop) return;
             // System back returns from a followed citation before leaving.
@@ -468,7 +377,7 @@ class _PlayerPageState extends State<PlayerPage> {
             value: {
               'screen': l10n.screenPlayer,
               'lecture_id': widget.lectureId,
-              if (_canvasMode) 'study_canvas': 'yes',
+              'study_canvas': 'yes',
               if (l != null) 'lecture': '${l.date} ${l.shortTitle}',
               if (ctl.course != null) 'course': ctl.course!.title,
               if (ctl.course != null) 'course_id': ctl.course!.id,

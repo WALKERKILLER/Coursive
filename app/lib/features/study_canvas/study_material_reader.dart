@@ -72,6 +72,15 @@ extension _StudyMaterialReader on StudyCanvasState {
     _focusReader(card);
   }
 
+  StudyCard _lectureForReader(StudyDocument d) {
+    final existing = d.cards.where((c) => c.type == 'lecture' && d.visible(c.layer)).firstOrNull;
+    if (existing != null) return existing;
+    return _temporaryRecording ??= StudyCard(
+      id: studyId(), type: 'lecture', layer: d.activeLayer, title: l10n.studyBoundLecture,
+      rect: Rect.fromCenter(center: _world(_viewport.center(Offset.zero)), width: 880, height: 550),
+    );
+  }
+
   void _focusReader(StudyCard card) {
     _fly.stop();
     FocusManager.instance.primaryFocus?.unfocus();
@@ -280,7 +289,7 @@ extension _StudyMaterialReader on StudyCanvasState {
       return;
     }
     final caption = ctl.segments[index];
-    if (d.cards.length >= 2000) { _toast(l10n.studyCardLimit); return; }
+    if (d.cards.length + (source == _temporaryRecording ? 1 : 0) >= 2000) { _toast(l10n.studyCardLimit); return; }
     final card = _transcriptCard([caption], source.rect.center, source: source);
     _addExcerpt(d, source, card);
   }
@@ -293,8 +302,7 @@ extension _StudyMaterialReader on StudyCanvasState {
     void check() {
       if (!mounted ||
           document != d ||
-          !d.cards.contains(source) ||
-          !d.visible(source.layer) ||
+          (source != _temporaryRecording && (!d.cards.contains(source) || !d.visible(source.layer))) ||
           _focusedMaterial?.id != source.id ||
           _frameRequest != request ||
           (source.path, source.originalPath, source.sourceLectureId) != stamp) {
@@ -303,10 +311,20 @@ extension _StudyMaterialReader on StudyCanvasState {
       if (!d.editable(d.activeLayer)) {
         throw FormatException(l10n.studyPickLayer);
       }
-      if (d.cards.length >= 2000) throw FormatException(l10n.studyCardLimit);
+      if (d.cards.length + (source == _temporaryRecording ? 1 : 0) >= 2000) throw FormatException(l10n.studyCardLimit);
     }
 
     try {
+      check();
+      // The media worker resolves its input from the saved canvas.
+      if (source == _temporaryRecording) {
+        d.checkpoint();
+        source.layer = d.activeLayer;
+        d.cards.add(source);
+        _temporaryRecording = null;
+        d.changed();
+      }
+      if (!await flush(commitEditor: false)) return;
       check();
       final bytes = await _recordingFrame(source, ms, check);
       check();
@@ -349,6 +367,11 @@ extension _StudyMaterialReader on StudyCanvasState {
   void _addExcerpt(StudyDocument d, StudyCard source, StudyCard card) {
     card.rect = _placeNear(source.visualBounds, card.rect.size);
     d.checkpoint();
+    if (source == _temporaryRecording) {
+      source.layer = d.activeLayer;
+      d.cards.add(source);
+      _temporaryRecording = null;
+    }
     d.cards.add(card);
     d.changed();
   }
@@ -537,7 +560,7 @@ extension _StudyMaterialReader on StudyCanvasState {
       'lecture' when widget.ctl.mediaError != null => Center(
         child: Text(l10n.playerNoVideo),
       ),
-      'lecture' => widget.video,
+      'lecture' => _focusedMaterial == card ? widget.focusedVideo ?? widget.video : widget.video,
       'video' when _activeLocalVideo != card.id =>
           _videoPoster(card),
       'video' => _LocalVideo(

@@ -185,7 +185,6 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
   List<CoursewareFile> courseware = [];
   bool outlineBusy = false;
   String? outlineError;
-  final panelTab = ValueNotifier<String?>(null);
   bool loading = true;
   Object? loadError, mediaError;
   bool mediaLoading = false;
@@ -791,7 +790,6 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
     _watch?.stop();
     await save();
     await _focus.stop(this, _releaseDecoder);
-    panelTab.dispose();
     seekEvents.dispose();
     position.dispose();
     buffer.dispose();

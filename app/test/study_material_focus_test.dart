@@ -116,6 +116,25 @@ void main() {
     },
   );
 
+  testWidgets('opening a lesson in video mode leaves a blank canvas intact until an excerpt is saved', (t) async {
+    final player = CaptionPlayer()..seekTo(320);
+    final api = fixture.FixtureApi(sheet().json());
+    final canvas = (await fixture.open(t, api, initialRecording: true, player: player)).currentState!;
+    final doc = canvas.document!;
+    final camera = doc.camera;
+    expect(doc.cards, isEmpty);
+    expect(find.byTooltip(l10n.studySaveCaption), findsOneWidget);
+    await t.tap(find.byTooltip(l10n.studySaveCaption));
+    await t.pumpAndSettle();
+    expect(doc.cards.map((c) => c.type), ['lecture', 'note']);
+    expect(doc.cards.last.sources.single.objectId, doc.cards.first.id);
+    await t.tap(find.byType(BackButton));
+    await t.pumpAndSettle();
+    expect(doc.camera, camera);
+    expect(find.byTooltip(l10n.studySaveCaption), findsNothing);
+    await fixture.close(t);
+  });
+
   for (final cancel in [false, true]) {
     testWidgets(
       'extracts one frame from the requested instant; reader dismissed $cancel',

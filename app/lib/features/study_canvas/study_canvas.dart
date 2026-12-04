@@ -129,9 +129,9 @@ class StudyCanvas extends StatefulWidget {
     required this.api,
     required LecturePlayer ctl,
     required this.video,
-    required this.panel,
-    required this.onClassic,
-    this.buildLectureReader,
+    this.focusedVideo,
+    this.initialRecording = false,
+    this.openTranscript = false,
     this.pdfLibraryRoot,
     this.openCanvasPDF = DockPDF.open,
     this.readClipboardFiles = readMacClipboardFiles,
@@ -164,10 +164,10 @@ class StudyCanvas extends StatefulWidget {
        title = name,
        _player = null,
        video = const SizedBox.shrink(),
-       panel = const SizedBox.shrink(),
+       focusedVideo = null,
+       initialRecording = false,
+       openTranscript = false,
        onAsk = null,
-       onClassic = null,
-       buildLectureReader = null,
        fullscreen = false,
        onInitialCardShown = null,
        onNewCanvas = null,
@@ -190,9 +190,10 @@ class StudyCanvas extends StatefulWidget {
   final Api api;
   final LecturePlayer? _player;
   LecturePlayer get ctl => _player!;
-  final Widget video, panel;
-  final Widget Function(VoidCallback close)? buildLectureReader;
-  final VoidCallback? onClassic, onNewCanvas;
+  final Widget video;
+  final Widget? focusedVideo;
+  final bool initialRecording, openTranscript;
+  final VoidCallback? onNewCanvas;
   final bool seedLessonMaterials;
   final String? pdfLibraryRoot;
   final Future<List<String>> Function() readClipboardFiles;
@@ -221,6 +222,8 @@ class StudyCanvasState extends State<StudyCanvas>
   Timer? _deskPoll;
   bool _deskBusy = false, _deskChecking = false;
   int _deskListGeneration = 0;
+  bool _initialRecordingShown = false;
+  StudyCard? _temporaryRecording;
   StudyCard? _focusedMaterial;
   String? _readerAsideId, _positionedReaderAside;
   bool? _readerWideLayout;
@@ -781,7 +784,9 @@ class StudyCanvasState extends State<StudyCanvas>
       final restoring = rawDraft != null;
       _recoveryBaseRead = restoring ? _RecoveryBaseRead.reopenedDraft : null;
       if (restoring) d.edit = 1;
+      final wasTemporary = _focusedMaterial != null && _focusedMaterial == _temporaryRecording;
       _focusedMaterial = d.cards.where((c) => c.id == _focusedMaterial?.id).firstOrNull;
+      if (wasTemporary) _focusedMaterial ??= _temporaryRecording;
       _returnToMaterial = d.cards.where((c) => c.id == _returnToMaterial?.id).firstOrNull;
       _adoptThreads(d);
       d.addListener(_changed);
@@ -797,6 +802,15 @@ class StudyCanvasState extends State<StudyCanvas>
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted && document == d) unawaited(_import(dropped: widget.initialFiles));
         });
+      }
+      if (widget.initialRecording && !_initialRecordingShown) {
+        _initialRecordingShown = true;
+        _focusedMaterial = _lectureForReader(d);
+        if (widget.openTranscript) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) unawaited(navigateRecording(context, widget.ctl, transcriptFirst: true));
+          });
+        }
       }
       final initial = widget.initialCardId;
       if (initial != null) {
@@ -2358,18 +2372,6 @@ class StudyCanvasState extends State<StudyCanvas>
       if (mounted) _update(() => _quickSending = false);
     }
   }
-
-  /// The player's full side panel (outline, AI tools) as a dialog.
-  void _openPlayerPanel() => showDialog<void>(
-    context: context,
-    builder: (_) => Dialog(
-      child: SizedBox(
-        width: 480,
-        height: math.min(600, _viewport.height - 48),
-        child: widget.panel,
-      ),
-    ),
-  );
 
   void _layers() {
     showModalBottomSheet(

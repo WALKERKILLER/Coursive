@@ -127,17 +127,18 @@ void main() {
   testWidgets('a lecture canvas switches to the video page from its menu', (
     t,
   ) async {
-    var classic = 0;
     await fixture.open(
       t,
       AnswerApi(StudyDocument().json()),
-      onClassic: () => classic++,
     );
     await t.tap(find.byTooltip('画布菜单'));
     await t.pumpAndSettle();
     await t.tap(find.widgetWithText(PopupMenuItem<String>, '切换到视频页'));
     await t.pumpAndSettle();
-    expect(classic, 1);
+    expect(find.byType(BackButton), findsOneWidget);
+    await t.tap(find.byType(BackButton));
+    await t.pumpAndSettle();
+    expect(find.byTooltip('画布菜单'), findsOneWidget);
   });
 
   testWidgets(
