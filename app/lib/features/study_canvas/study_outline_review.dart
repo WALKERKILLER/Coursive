@@ -25,7 +25,6 @@ extension _StudyOutline on StudyCanvasState {
     _update(() {
       _review = (card: card, turn: turn);
       _reviewPeek = false;
-      if (_viewport.width < 1180) _stageOpen = false;
     });
   }
 
