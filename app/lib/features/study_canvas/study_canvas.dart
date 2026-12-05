@@ -183,14 +183,17 @@ class StudyCanvas extends StatefulWidget {
   String get apiWorkspace => standalone ? 'notebook:$notebookId' : ctl.lectureId;
   Map<String,String> get agentWorkspace => standalone ? {'notebook_id':notebookId!} : {'lecture_id':ctl.lectureId};
   int get playheadMs => _player?.position.value.inMilliseconds ?? 0;
+  String get canvasPath => standalone
+      ? api.notebookCanvasPath(notebookId!)
+      : api.lectureCanvasPath(ctl.lectureId);
   String get draftKey => standalone
       ? 'notebook-draft-$notebookId'
       : 'study-draft-${ctl.lectureId}';
   Future<dynamic> load() => standalone
-      ? api.get('/api/notebooks/$notebookId/canvas')
+      ? api.get('$canvasPath/document')
       : api.studyCanvas(ctl.lectureId);
   Future<dynamic> save(Map<String, dynamic> document) => standalone
-      ? api.put('/api/notebooks/$notebookId/canvas', document)
+      ? api.put('$canvasPath/document', document)
       : api.saveStudyCanvas(ctl.lectureId, document);
   final Api api;
   final LecturePlayer? _player;
@@ -850,8 +853,7 @@ class StudyCanvasState extends State<StudyCanvas>
     try {
       final d = document;
       if (d == null) return;
-      final path = widget.standalone ? '/api/notebooks/${widget.notebookId}/canvas' :
-          '/api/lectures/${Uri.encodeComponent(widget.workspaceId)}/study-canvas';
+      final path = '${widget.canvasPath}/document';
       final remote = (d.inkPointCount >= 50000 && d.baseHash.isNotEmpty
           ? await widget.api.get(path, {'known':d.baseHash}) : await widget.load()) as Map;
       if (!mounted || document != d || _editingCanvas || _pointers.isNotEmpty) return;
@@ -2067,7 +2069,7 @@ class StudyCanvasState extends State<StudyCanvas>
   }
 
   Future<dynamic> _loadPDFPage(StudyCard card, int page) => widget.standalone
-      ? widget.api.get('/api/notebooks/${widget.notebookId}/pdf-page', {
+      ? widget.api.get('${widget.canvasPath}/pdf-page', {
           'source': card.source,
           'page': '$page',
         })
