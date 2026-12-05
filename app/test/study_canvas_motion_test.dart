@@ -28,9 +28,20 @@ void main() {
     await t.pump();
     expect(overview, findsOneWidget);
     expect(body, findsNothing);
+    final label = find.descendant(of: overview, matching: find.text('Title'));
+    final initialFontSize = t.widget<Text>(label).style!.fontSize!;
     await gesture.panZoomUpdate(focus, scale: .32);
     await t.pump();
     expect(overview, findsOneWidget);
+    await t.pump(const Duration(milliseconds: 350));
+    expect(t.widget<Text>(label).style!.fontSize!, lessThan(initialFontSize));
+    actual.cards.single.headerTitle = 'Renamed';
+    actual.changed();
+    await t.pump();
+    expect(
+      find.descendant(of: overview, matching: find.text('Renamed')),
+      findsOneWidget,
+    );
     await gesture.panZoomUpdate(focus, scale: 1);
     await t.pump();
     expect(body, findsOneWidget);
