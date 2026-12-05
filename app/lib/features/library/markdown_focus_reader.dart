@@ -1,83 +1,73 @@
-import 'dart:convert';
-
-import 'package:flutter/material.dart';
-import 'package:crypto/crypto.dart' show sha256;
-import 'package:flutter/services.dart';
-import 'package:http/http.dart' as http;
-import 'package:path/path.dart' as p;
-import 'package:provider/provider.dart';
-
-import '../../core/activity_tracker.dart';
 import '../../core/api.dart' show jsonList;
 import '../../core/app_state.dart';
 import '../../core/format.dart';
 import '../../core/models.dart';
 import '../../core/reference_navigation.dart';
-import '../../theme/tokens.dart';
 import '../../core/study_reference.dart';
+import '../../l10n/l10n.dart';
+import '../../theme/tokens.dart';
 import '../../widgets/coursive_markdown.dart';
 import '../../widgets/md_reader.dart';
-import '../../widgets/report_screen.dart';
 import '../../widgets/states.dart';
 import '../courseware/courseware_reader.dart';
 import '../plugins/plugin_views.dart';
-import 'note_editor.dart';
-import '../../l10n/l10n.dart';
 
-/// A note opened for reading: contents on the left, the text in a readable
-/// column, and the sources a reference points to (recording, slide or
-/// courseware) in a supporting pane — a bottom sheet on narrow windows.
-class NotePage extends StatefulWidget {
-  const NotePage({super.key, this.noteId, this.courseId = ''})
-      : document = null, onBack = null, onEdit = null, onPlay = null, decorateSection = null, bookmark = null, onBookmark = null, annotationsMenu = null, controller = null;
-  const NotePage.canvas({super.key, required Note this.document,
-    required VoidCallback this.onBack, this.onEdit, required this.onPlay, this.decorateSection, this.bookmark, this.onBookmark, this.annotationsMenu, this.controller})
-      : noteId = null, courseId = '';
-  final Note? document;
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:crypto/crypto.dart' show sha256;
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
+import 'package:path/path.dart' as p;
+import 'package:provider/provider.dart';
+
+/// The same focused reading surface serves saved notes and canvas cards.
+class MarkdownFocusReader extends StatefulWidget {
+  const MarkdownFocusReader({
+    super.key,
+    required this.document,
+    this.onBack,
+    this.onEdit,
+    this.onDelete,
+    this.onPlay,
+    this.onRef,
+    this.onOpenFull,
+    this.decorateSection,
+    this.bookmark,
+    this.onBookmark,
+    this.annotationsMenu,
+    this.controller,
+    this.libraryNote = false,
+  });
+  final Note document;
+  final VoidCallback? onBack, onEdit, onDelete;
+  final ValueChanged<CoursiveRef>? onRef;
+  final VoidCallback? onOpenFull;
+  final void Function(String, int)? onPlay;
   final MarkdownSectionDecorator? decorateSection;
   final Map? bookmark;
   final Widget? annotationsMenu;
   final MdReaderController? controller;
   final ValueChanged<Map<String, dynamic>>? onBookmark;
-  final VoidCallback? onBack, onEdit;
-  final void Function(String, int)? onPlay;
-  final String? noteId;
-  final String courseId;
+  final bool libraryNote;
+
   @override
-  State<NotePage> createState() => _NotePageState();
+  State<MarkdownFocusReader> createState() => _MarkdownFocusReaderState();
 }
 
-class _NotePageState extends State<NotePage> {
-  Note? _note;
-  MdDoc? _doc;
-  bool _loading = true;
-  bool _editing = false;
-  bool _search = false;
-  Object? _error;
-  CoursiveRef? _ref;
+class _MarkdownFocusReaderState extends State<MarkdownFocusReader> {
+  late MdDoc _doc = MdDoc(widget.document.body);
   late final _reader = widget.controller ?? MdReaderController();
+  bool _search = false;
+  CoursiveRef? _ref;
+  String get _lectureId => widget.document.lectureId;
 
   @override
-  void initState() {
-    super.initState();
-    if (widget.document case final note?) {
-      _note = note;
-      _doc = MdDoc(note.body);
-      _loading = false;
-    } else if (widget.noteId == null) {
-      _loading = false;
-      _editing = true;
-    } else {
-      _load();
-    }
-  }
-
-  @override
-  void didUpdateWidget(NotePage old) {
+  void didUpdateWidget(MarkdownFocusReader old) {
     super.didUpdateWidget(old);
-    if (widget.document case final note?) {
-      if (note.body != _note?.body) _doc = MdDoc(note.body);
-      _note = note;
+    if (old.document.body != widget.document.body) {
+      _doc = MdDoc(widget.document.body);
     }
   }
 
@@ -87,31 +77,19 @@ class _NotePageState extends State<NotePage> {
     super.dispose();
   }
 
-  Future<void> _load() async {
-    try {
-      final r = await context.read<AppState>().api.get('/api/notes/${widget.noteId}');
-      _set(Note((r as Map).cast<String, dynamic>()));
-    } catch (e) {
-      _error = e;
-    }
-    if (mounted) setState(() => _loading = false);
-  }
-
-  void _set(Note n) {
-    _note = n;
-    _doc = MdDoc(n.body);
-    if (mounted) setState(() {});
-  }
-
-  String get _lectureId => _note?.lectureId ?? '';
-
   void _open(CoursiveRef ref, bool wide) {
     final play = widget.onPlay;
     if (play != null && ref is TimeRef && ref.quote == null) {
-      play(ref.lectureId.isEmpty ? _lectureId : ref.lectureId, ref.startMs ?? ref.seconds * 1000);
+      play(
+        ref.lectureId.isEmpty ? _lectureId : ref.lectureId,
+        ref.startMs ?? ref.seconds * 1000,
+      );
       return;
     }
-    if (ref is LectureRef || ref is FileRef || ref is NoteRef || ref is CanvasRef) {
+    if (ref is LectureRef ||
+        ref is FileRef ||
+        ref is NoteRef ||
+        ref is CanvasRef) {
       openRef(context, ref);
       return;
     }
@@ -124,188 +102,228 @@ class _NotePageState extends State<NotePage> {
       isScrollControlled: true,
       showDragHandle: true,
       useSafeArea: true,
-      builder: (sheet) => FractionallySizedBox(heightFactor: 0.85, child: SourcePane(ref: ref, lectureId: _lectureId,
-        onPlay: play == null ? null : (id, ms) { Navigator.pop(sheet); play(id, ms); },
-      )),
-    );
-  }
-
-  Future<void> _delete() async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        icon: const Icon(Icons.delete_outline_rounded),
-        title: Text(l10n.noteDeleteTitle),
-        content: Text(l10n.noteDeleteBody),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l10n.commonCancel)),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(l10n.commonDelete)),
-        ],
+      builder: (sheet) => FractionallySizedBox(
+        heightFactor: 0.85,
+        child: SourcePane(
+          ref: ref,
+          lectureId: _lectureId,
+          onPlay: play == null
+              ? null
+              : (id, ms) {
+                  Navigator.pop(sheet);
+                  play(id, ms);
+                },
+        ),
       ),
     );
-    if (ok != true || !mounted) return;
-    await context.read<AppState>().api.delete('/api/notes/${_note!.id}');
-    if (mounted) Navigator.pop(context);
   }
 
   void _showToc() => showModalBottomSheet(
-        context: context,
-        showDragHandle: true,
-        builder: (c) => SizedBox(
-          height: MediaQuery.sizeOf(c).height * 0.6,
-          child: ReaderToc(doc: _doc!, controller: _reader, onPicked: () => Navigator.pop(c)),
-        ),
-      );
+    context: context,
+    showDragHandle: true,
+    builder: (c) => SizedBox(
+      height: MediaQuery.sizeOf(c).height * 0.6,
+      child: ReaderToc(
+        doc: _doc,
+        controller: _reader,
+        onPicked: () => Navigator.pop(c),
+      ),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
     final app = context.read<AppState?>();
-    final n = _note;
+    final n = widget.document;
     final cs = Theme.of(context).colorScheme;
-    final canvas = widget.document != null;
-    final page = LayoutBuilder(builder: (context, c) {
+    return LayoutBuilder(
+      builder: (context, c) {
         final tocPane = c.maxWidth >= 1040;
         final sidePane = c.maxWidth >= 1200;
-        final reading = !_loading && _error == null && !_editing && n != null;
         return Scaffold(
-          backgroundColor: canvas ? cs.surface : Colors.transparent,
+          backgroundColor: cs.surface,
           appBar: AppBar(
             backgroundColor: Colors.transparent,
-            leading: widget.onBack == null ? null : BackButton(onPressed: widget.onBack),
-            title: Text(n == null ? l10n.noteNew : n.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+            leading: widget.onBack == null
+                ? null
+                : BackButton(onPressed: widget.onBack),
+            title: Text(n.title, maxLines: 1, overflow: TextOverflow.ellipsis),
             actions: [
-              if (reading) ...[
-                IconButton(tooltip: l10n.commonFind, isSelected: _search, onPressed: () => setState(() => _search = !_search), icon: const Icon(Icons.search_rounded)),
-                if (!tocPane && _doc!.headings.isNotEmpty) IconButton(tooltip: l10n.commonContents, onPressed: _showToc, icon: const Icon(Icons.toc_rounded)),
-                if (!canvas || widget.onEdit != null) IconButton(tooltip: l10n.commonEdit, onPressed: widget.onEdit ?? () => setState(() => _editing = true), icon: const Icon(Icons.edit_outlined)),
-              ],
-              if (reading && !canvas)
+              IconButton(
+                tooltip: l10n.commonFind,
+                isSelected: _search,
+                onPressed: () => setState(() => _search = !_search),
+                icon: const Icon(Icons.search_rounded),
+              ),
+              if (!tocPane && _doc.headings.isNotEmpty)
+                IconButton(
+                  tooltip: l10n.commonContents,
+                  onPressed: _showToc,
+                  icon: const Icon(Icons.toc_rounded),
+                ),
+              if (widget.onOpenFull != null)
+                IconButton(
+                  tooltip: l10n.readerOpen,
+                  onPressed: widget.onOpenFull,
+                  icon: const Icon(Icons.open_in_full_rounded),
+                ),
+              if (widget.onEdit != null)
+                IconButton(
+                  tooltip: l10n.commonEdit,
+                  onPressed: widget.onEdit,
+                  icon: const Icon(Icons.edit_outlined),
+                ),
+              if (widget.libraryNote)
                 PluginMenuButton(
                   surface: 'note.toolbar',
                   noteViews: true,
                   exportScope: 'note',
-                  context_: {'note_id': n.id, if (n.lectureId.isNotEmpty) 'lecture_id': n.lectureId, if (n.courseId.isNotEmpty) 'course_id': n.courseId},
+                  context_: {
+                    'note_id': n.id,
+                    if (n.lectureId.isNotEmpty) 'lecture_id': n.lectureId,
+                    if (n.courseId.isNotEmpty) 'course_id': n.courseId,
+                  },
                 ),
-              if (!canvas && n != null && n.lectureId.isNotEmpty)
+              if (widget.libraryNote && n.lectureId.isNotEmpty)
                 IconButton(
                   tooltip: l10n.noteOpenLecture,
                   onPressed: () => openRef(context, LectureRef(n.lectureId)),
                   icon: const Icon(Icons.ondemand_video_rounded),
                 ),
-              if (n != null)
-                MenuAnchor(
-                  menuChildren: [
-                    if (widget.annotationsMenu case final menu?) menu,
+              MenuAnchor(
+                menuChildren: [
+                  ?widget.annotationsMenu,
+                  MenuItemButton(
+                    leadingIcon: const Icon(Icons.copy_rounded),
+                    onPressed: () {
+                      Clipboard.setData(ClipboardData(text: n.body));
+                      showSnack(context, l10n.noteCopiedMarkdown);
+                    },
+                    child: Text(l10n.noteCopyMarkdown),
+                  ),
+                  if (widget.onDelete != null)
                     MenuItemButton(
-                      leadingIcon: const Icon(Icons.copy_rounded),
-                      onPressed: () {
-                        Clipboard.setData(ClipboardData(text: n.body));
-                        showSnack(context, l10n.noteCopiedMarkdown);
-                      },
-                      child: Text(l10n.noteCopyMarkdown),
+                      leadingIcon: const Icon(Icons.delete_outline_rounded),
+                      onPressed: widget.onDelete,
+                      child: Text(l10n.commonDelete),
                     ),
-                    if (!canvas) MenuItemButton(leadingIcon: const Icon(Icons.delete_outline_rounded), onPressed: _delete, child: Text(l10n.commonDelete)),
-                  ],
-                  builder: (context, m, _) => IconButton(tooltip: l10n.commonMore, onPressed: () => m.isOpen ? m.close() : m.open(), icon: const Icon(Icons.more_vert_rounded)),
+                ],
+                builder: (context, m, _) => IconButton(
+                  tooltip: l10n.commonMore,
+                  onPressed: () => m.isOpen ? m.close() : m.open(),
+                  icon: const Icon(Icons.more_vert_rounded),
                 ),
+              ),
               const SizedBox(width: Space.sm),
             ],
-            bottom: reading
-                ? PreferredSize(
-                    preferredSize: const Size.fromHeight(2),
-                    child: ListenableBuilder(
-                      listenable: _reader,
-                      builder: (_, _) => LinearProgressIndicator(value: _reader.progress, minHeight: 2, backgroundColor: Colors.transparent),
-                    ),
-                  )
-                : null,
+            bottom: PreferredSize(
+              preferredSize: const Size.fromHeight(2),
+              child: ListenableBuilder(
+                listenable: _reader,
+                builder: (_, _) => LinearProgressIndicator(
+                  value: _reader.progress,
+                  minHeight: 2,
+                  backgroundColor: Colors.transparent,
+                ),
+              ),
+            ),
           ),
-          body: _loading
-              ? const CenteredLoader()
-              : _error != null
-                  ? ErrorState(error: _error!)
-                  : _editing || n == null
-                      ? ContentWidth(
-                          max: 860,
-                          child: Padding(
-                            padding: const EdgeInsets.fromLTRB(Space.xl, 0, Space.xl, Space.xl),
-                            child: NoteEditor(
-                              note: n,
-                              courseId: widget.courseId,
-                              edit: true,
-                              onSaved: (saved) => _set(saved),
-                              onRef: (ref) => openRef(context, ref, lectureId: _lectureId),
-                              onClose: n == null ? null : () => setState(() => _editing = false),
+          body: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (tocPane && _doc.headings.isNotEmpty)
+                SizedBox(
+                  width: 272,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          Space.xl,
+                          Space.lg,
+                          Space.lg,
+                          Space.xs,
+                        ),
+                        child: Text(
+                          l10n.commonContents,
+                          style: Theme.of(context).textTheme.titleSmall
+                              ?.copyWith(color: cs.onSurfaceVariant),
+                        ),
+                      ),
+                      Expanded(
+                        child: ReaderToc(doc: _doc, controller: _reader),
+                      ),
+                    ],
+                  ),
+                ),
+              Expanded(
+                child: Column(
+                  children: [
+                    AnimatedSize(
+                      duration: Motion.durationOf(context, Motion.medium2),
+                      curve: Motion.emphasized,
+                      child: _search
+                          ? ReaderSearchBar(
+                              doc: _doc,
+                              controller: _reader,
+                              onClose: () => setState(() => _search = false),
+                            )
+                          : const SizedBox(width: double.infinity),
+                    ),
+                    Expanded(
+                      child: MarkdownReader(
+                        key: ValueKey(n.updatedAt),
+                        doc: _doc,
+                        controller: _reader,
+                        decorateSection: widget.decorateSection,
+                        bookmark: widget.bookmark,
+                        onBookmark: widget.onBookmark,
+                        lectureId: n.lectureId,
+                        baseDir: p.posix.dirname(n.path),
+                        onRef: widget.onRef ?? (r) => _open(r, sidePane),
+                        header: _NoteHeader(
+                          note: n,
+                          courseTitle: app?.course(n.courseId)?.title ?? '',
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              AnimatedSize(
+                duration: Motion.durationOf(context, Motion.medium4),
+                curve: Motion.emphasized,
+                alignment: Alignment.centerLeft,
+                child: sidePane && _ref != null
+                    ? Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          0,
+                          Space.sm,
+                          Space.lg,
+                          Space.lg,
+                        ),
+                        child: SizedBox(
+                          width: 400,
+                          child: Material(
+                            color: cs.surfaceContainerLow,
+                            borderRadius: BorderRadius.circular(Corners.xl),
+                            clipBehavior: Clip.antiAlias,
+                            child: SourcePane(
+                              key: ValueKey(_ref),
+                              ref: _ref!,
+                              onPlay: widget.onPlay,
+                              lectureId: _lectureId,
+                              onClose: () => setState(() => _ref = null),
                             ),
                           ),
-                        )
-                      : Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                          if (tocPane && _doc!.headings.isNotEmpty)
-                            SizedBox(
-                              width: 272,
-                              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                Padding(
-                                  padding: const EdgeInsets.fromLTRB(Space.xl, Space.lg, Space.lg, Space.xs),
-                                  child: Text(l10n.commonContents, style: Theme.of(context).textTheme.titleSmall?.copyWith(color: cs.onSurfaceVariant)),
-                                ),
-                                Expanded(child: ReaderToc(doc: _doc!, controller: _reader)),
-                              ]),
-                            ),
-                          Expanded(
-                            child: Column(children: [
-                              AnimatedSize(
-                                duration: Motion.durationOf(context, Motion.medium2),
-                                curve: Motion.emphasized,
-                                child: _search ? ReaderSearchBar(doc: _doc!, controller: _reader, onClose: () => setState(() => _search = false)) : const SizedBox(width: double.infinity),
-                              ),
-                              Expanded(
-                                child: MarkdownReader(
-                                  key: ValueKey(n.updatedAt),
-                                  doc: _doc!,
-                                  controller: _reader,
-                                  decorateSection: widget.decorateSection,
-                                  bookmark: widget.bookmark,
-                                  onBookmark: widget.onBookmark,
-                                  lectureId: n.lectureId,
-                                  baseDir: p.posix.dirname(n.path),
-                                  onRef: (r) => _open(r, sidePane),
-                                  header: _NoteHeader(note: n, courseTitle: app?.course(n.courseId)?.title ?? ''),
-                                ),
-                              ),
-                            ]),
-                          ),
-                          AnimatedSize(
-                            duration: Motion.durationOf(context, Motion.medium4),
-                            curve: Motion.emphasized,
-                            alignment: Alignment.centerLeft,
-                            child: sidePane && _ref != null
-                                ? Padding(
-                                    padding: const EdgeInsets.fromLTRB(0, Space.sm, Space.lg, Space.lg),
-                                    child: SizedBox(
-                                      width: 400,
-                                      child: Material(
-                                        color: cs.surfaceContainerLow,
-                                        borderRadius: BorderRadius.circular(Corners.xl),
-                                        clipBehavior: Clip.antiAlias,
-                                        child: SourcePane(
-                                          key: ValueKey(_ref),
-                                          ref: _ref!,
-                                          onPlay: widget.onPlay,
-                                          lectureId: _lectureId,
-                                          onClose: () => setState(() => _ref = null),
-                                        ),
-                                      ),
-                                    ),
-                                  )
-                                : const SizedBox(height: double.infinity),
-                          ),
-                        ]),
+                        ),
+                      )
+                    : const SizedBox(height: double.infinity),
+              ),
+            ],
+          ),
         );
-    });
-    if (canvas) return page;
-    return ReportScreen(
-      value: {'screen': l10n.commonNotes, if (n != null) 'note_id': n.id, if (n != null) 'note_title': n.title, if (n != null && n.lectureId.isNotEmpty) 'lecture_id': n.lectureId},
-      child: ActivityRegion(kind: 'read', lectureId: _lectureId, child: page),
+      },
     );
   }
 }
@@ -345,7 +363,6 @@ class _NoteHeader extends StatelessWidget {
   }
 }
 
-// ---------------------------------------------------------------- sources
 
 /// What a reference points to: the moment in the recording (slide on screen
 /// and what was said), a slide, or a courseware passage.
@@ -643,83 +660,5 @@ class _CoursewareSourceState extends State<CoursewareSource> {
         ]);
       },
     );
-  }
-}
-
-/// A note read inside a narrow pane (the player's side panel): contents in
-/// a menu, timestamps seek the player in place.
-class NoteInlineReader extends StatefulWidget {
-  const NoteInlineReader({super.key, required this.note, required this.onBack, required this.onEdit, this.onSeek});
-  final Note note;
-  final VoidCallback onBack, onEdit;
-  final void Function(TimeRef)? onSeek;
-  @override
-  State<NoteInlineReader> createState() => _NoteInlineReaderState();
-}
-
-class _NoteInlineReaderState extends State<NoteInlineReader> {
-  late MdDoc _doc = MdDoc(widget.note.body);
-  final _reader = MdReaderController();
-
-  @override
-  void didUpdateWidget(NoteInlineReader old) {
-    super.didUpdateWidget(old);
-    if (old.note.body != widget.note.body) _doc = MdDoc(widget.note.body);
-  }
-
-  @override
-  void dispose() {
-    _reader.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final n = widget.note;
-    final tt = Theme.of(context).textTheme;
-    // Reading beside the player counts like the full note page.
-    return ActivityRegion(kind: 'read', lectureId: n.lectureId, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(Space.xs, Space.xs, Space.xs, 0),
-        child: Row(children: [
-          IconButton(tooltip: l10n.commonBack, onPressed: widget.onBack, icon: const Icon(Icons.arrow_back_rounded)),
-          Expanded(child: Text(n.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: tt.titleMedium)),
-          if (_doc.headings.isNotEmpty)
-            MenuAnchor(
-              menuChildren: [
-                for (final h in _doc.headings)
-                  MenuItemButton(
-                    onPressed: () => _reader.jumpToHeading(h),
-                    child: Padding(
-                      padding: EdgeInsets.only(left: (h.level - 2).clamp(0, 3) * 12.0),
-                      child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 260), child: Text(h.title, overflow: TextOverflow.ellipsis)),
-                    ),
-                  ),
-              ],
-              builder: (context, m, _) => IconButton(tooltip: l10n.commonContents, onPressed: () => m.isOpen ? m.close() : m.open(), icon: const Icon(Icons.toc_rounded)),
-            ),
-          IconButton(tooltip: l10n.commonEdit, onPressed: widget.onEdit, icon: const Icon(Icons.edit_outlined)),
-          IconButton(
-            tooltip: l10n.readerOpen,
-            onPressed: () => openRef(context, NoteRef(n.id)),
-            icon: const Icon(Icons.open_in_full_rounded),
-          ),
-        ]),
-      ),
-      ListenableBuilder(
-        listenable: _reader,
-        builder: (_, _) => LinearProgressIndicator(value: _reader.progress, minHeight: 2, backgroundColor: Colors.transparent),
-      ),
-      Expanded(
-        child: MarkdownReader(
-          doc: _doc,
-          controller: _reader,
-          lectureId: n.lectureId,
-          baseDir: p.posix.dirname(n.path),
-          onRef: (r) => openRef(context, r, lectureId: n.lectureId, onSeek: widget.onSeek),
-          padding: const EdgeInsets.fromLTRB(Space.sm, Space.md, Space.sm, Space.xxl),
-        ),
-      ),
-    ]));
   }
 }

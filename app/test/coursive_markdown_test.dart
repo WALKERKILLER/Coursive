@@ -6,7 +6,7 @@ import 'package:coursive/core/daemon_service.dart';
 import 'package:coursive/core/models.dart';
 import 'package:coursive/core/reference_navigation.dart';
 import 'package:coursive/core/study_reference.dart';
-import 'package:coursive/features/courseware/courseware.dart';
+
 import 'package:coursive/features/courseware/courseware_reader.dart';
 import 'package:coursive/reference_routes.dart';
 import 'package:coursive/widgets/md_reader.dart';
@@ -162,11 +162,9 @@ void main() {
           home: Navigator(
             key: tab,
             onGenerateRoute: (_) => MaterialPageRoute(
-              builder: (_) => Scaffold(body: CoursewareList(
-                lectureId: 'L',
-                files: [file],
-                onChanged: () {},
-                onRef: openRef,
+              builder: (context) => Scaffold(body: TextButton(
+                onPressed: () => openCoursewareReader(context, file, lectureId: 'L', onRef: openRef),
+                child: Text(file.name),
               )),
             ),
           ),

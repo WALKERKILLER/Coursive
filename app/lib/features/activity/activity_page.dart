@@ -12,7 +12,7 @@ import '../../widgets/heatmap.dart';
 import '../../widgets/horizontal_scroller.dart';
 import '../../widgets/states.dart';
 import '../courses/course_page.dart';
-import '../library/note_reader.dart';
+import '../library/markdown_material.dart';
 import '../player/player_page.dart';
 import '../practice/practice_page.dart';
 import '../../l10n/l10n.dart';
@@ -533,7 +533,7 @@ class _DaySheet extends StatelessWidget {
                   leading: const Icon(Icons.description_outlined),
                   title: Text('${n['title']}', maxLines: 1, overflow: TextOverflow.ellipsis),
                   subtitle: Text(n['created'] == true ? l10n.commonNew : l10n.commonEdit),
-                  onTap: () => open(NotePage(noteId: '${n['id']}')),
+                  onTap: () => open(MarkdownMaterialPage.note('${n['id']}')),
                 ),
             ],
             if (transcribed.isNotEmpty) ...[

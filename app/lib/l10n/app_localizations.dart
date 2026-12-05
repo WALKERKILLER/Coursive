@@ -2314,12 +2314,6 @@ abstract class AppLocalizations {
   /// **'未保存'**
   String get noteUnsaved;
 
-  /// No description provided for @searchFailed.
-  ///
-  /// In zh, this message translates to:
-  /// **'搜索失败：{e}'**
-  String searchFailed(Object e);
-
   /// No description provided for @screenLibrary.
   ///
   /// In zh, this message translates to:
@@ -2392,12 +2386,6 @@ abstract class AppLocalizations {
   /// **'未归类'**
   String get commonUncategorized;
 
-  /// No description provided for @libraryStatLocal.
-  ///
-  /// In zh, this message translates to:
-  /// **'节课在本地'**
-  String get libraryStatLocal;
-
   /// No description provided for @libraryStatSegments.
   ///
   /// In zh, this message translates to:
@@ -2415,24 +2403,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'打开文件夹'**
   String get commonOpenFolder;
-
-  /// No description provided for @libraryReindexed.
-  ///
-  /// In zh, this message translates to:
-  /// **'已重建索引，{value} 节课'**
-  String libraryReindexed(Object value);
-
-  /// No description provided for @libraryReindexFailed.
-  ///
-  /// In zh, this message translates to:
-  /// **'重建失败：{e}'**
-  String libraryReindexFailed(Object e);
-
-  /// No description provided for @libraryReindex.
-  ///
-  /// In zh, this message translates to:
-  /// **'从文件重建索引'**
-  String get libraryReindex;
 
   /// No description provided for @noteDeleteTitle.
   ///
@@ -10750,12 +10720,6 @@ abstract class AppLocalizations {
   /// **' · 缓存命中 {value}'**
   String contextCacheHit(Object value);
 
-  /// No description provided for @noteEmptyPreview.
-  ///
-  /// In zh, this message translates to:
-  /// **'_（空）_'**
-  String get noteEmptyPreview;
-
   /// No description provided for @outlineChapterLine.
   ///
   /// In zh, this message translates to:
@@ -11037,12 +11001,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'资料 · {count} 项'**
   String catalogTitle(int count);
-
-  /// No description provided for @catalogFulltextTitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'正文检索（按课程）· {count} 条'**
-  String catalogFulltextTitle(int count);
 
   /// No description provided for @catalogLoadFailed.
   ///

@@ -112,7 +112,7 @@ extension _StudyMaterialReader on StudyCanvasState {
           !other.selectionAside && other.passageLinked && document!.visible(other.layer) &&
           other.sources.any((a) => a.objectId == card.id)).toList();
       final aside = related.where(_readerHostsAside).firstOrNull;
-      Widget readingPage(Map? mark, ValueChanged<Map<String, dynamic>>? save) => NotePage.canvas(
+      Widget readingPage(Map? mark, ValueChanged<Map<String, dynamic>>? save) => MarkdownFocusReader(
         controller: _focusedMarkdown,
         annotationsMenu: related.isEmpty ? null : SubmenuButton(
           leadingIcon: const Icon(Icons.forum_outlined),
