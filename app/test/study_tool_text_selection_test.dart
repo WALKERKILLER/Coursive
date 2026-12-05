@@ -9,7 +9,7 @@ import 'support/study_canvas.dart' as fixture;
 
 void main() {
   const body = 'Select these words in a text card';
-  for (final tool in ['pen', 'eraser']) {
+  for (final tool in ['pen', 'highlighter', 'eraser']) {
     testWidgets(
       '$tool owns a drag over selectable card text until selection resumes',
       (t) async {
@@ -69,7 +69,10 @@ void main() {
           await t.pumpAndSettle();
         }
 
-        await t.tap(find.byKey(ValueKey('study-tool-$tool')));
+        final toolButton = find.byKey(
+          ValueKey(tool == 'highlighter' ? 'study-pen-4' : 'study-tool-$tool'),
+        );
+        await t.tap(toolButton);
         await t.pumpAndSettle();
         await drag();
         expect(
@@ -79,6 +82,7 @@ void main() {
         if (tool == 'eraser') {
           expect(d.strokes, isEmpty);
         } else {
+          expect(d.strokes.single.tool, tool);
           expect(d.strokes.single.points.length, greaterThan(1));
         }
         await t.tap(find.byKey(const ValueKey('study-tool-select')));
@@ -86,7 +90,7 @@ void main() {
         await drag();
         final selected = t.widget<EditableText>(field).controller.selection;
         expect(selected.textInside(body), contains('elect'));
-        await t.tap(find.byKey(ValueKey('study-tool-$tool')));
+        await t.tap(toolButton);
         await t.pumpAndSettle();
         final previousCamera = d.camera;
         await t.sendEventToBinding(
