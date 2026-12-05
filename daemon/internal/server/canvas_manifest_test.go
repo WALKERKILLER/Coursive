@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/walkerkiller/coursive/daemon/internal/library"
+	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
 
 func TestCanvasManifestWireBudgetAndOwnership(t *testing.T) {
@@ -48,6 +49,7 @@ func TestCanvasManifestWireBudgetAndOwnership(t *testing.T) {
 	for i := range 100 {
 		d.Objects = append(d.Objects, library.StudyObject{ID: fmt.Sprintf("c%03d", i), Layer: layer, Type: "text", Title: "卡<&>" + fmt.Sprint(i), Text: "PRIVATE BODY", X: float64(i * 100), W: 80, H: 60})
 	}
+	d.Objects[0].X = -50000
 	d.Connections = []library.StudyConnection{{ID: "edge", From: "c088", To: "c089", Label: "邻近", FromEdge: "right", ToEdge: "left"}}
 	if _, err = s.Lib.NotebookCanvas(s.Ctx, raw, &d); err != nil {
 		t.Fatal(err)
@@ -66,7 +68,11 @@ func TestCanvasManifestWireBudgetAndOwnership(t *testing.T) {
 	if !m.Truncated || len(m.Cards) < 2 || m.Cards[0].ID != "c088" && m.Cards[0].ID != "c089" || len(m.Edges) != 1 || m.Edges[0].ToEdge != "left" || !slices.Contains(m.Files, "讲义/地址.md") {
 		t.Fatal(m)
 	}
-	for _, query := range []string{"?w=200", "?max_bytes=120", "?x=NaN&y=0&w=1&h=1"} {
+	w = send("GET", base+"/manifest?max_bytes=1024", false)
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &m) != nil || len(m.Cards) == 0 || m.Cards[0].ID != "c000" {
+		t.Fatal("missing viewport must preserve document order", w.Body.String())
+	}
+	for _, query := range []string{"?w=200", "?x=0&y=0&w=0&h=0", "?max_bytes=120", "?x=NaN&y=0&w=1&h=1"} {
 		if got := send("GET", base+"/manifest"+query, false); got.Code != 400 {
 			t.Fatal(query, got.Code)
 		}
@@ -112,5 +118,64 @@ func TestCanvasManifestWireBudgetAndOwnership(t *testing.T) {
 	}
 	if w = send("GET", other+"/sessions", false); w.Code != 200 || strings.Contains(w.Body.String(), "s00") {
 		t.Fatal(w.Code, w.Body.String())
+	}
+}
+
+func TestCanvasSessionOwnerAfterRemovingPack(t *testing.T) {
+	s := folderIntegratedServer(t, t.TempDir())
+	s.HostKey = "fixture-host"
+	if err := s.St.UpsertCourse(s.Ctx, store.Course{ID: "course", Title: "Course"}); err != nil {
+		t.Fatal(err)
+	}
+	canvas, err := s.Lib.CreateCanvas(s.Ctx, "笔记", []string{"course"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	base := "/api/canvases/" + url.PathEscape(canvas.ID) + "/sessions/"
+	h := s.Handler()
+	put := func(path, body string) int {
+		req := httptest.NewRequest("PUT", path, strings.NewReader(body))
+		req.Header.Set("Authorization", "Bearer fixture")
+		req.Header.Set(HostKeyHeader, s.HostKey)
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, req)
+		return w.Code
+	}
+	if got := put(base+"attached", ""); got != 200 {
+		t.Fatal(got)
+	}
+	packs := []string{}
+	if _, err := s.Lib.PatchCanvas(s.Ctx, canvas.ID, library.CanvasPatch{PackIDs: &packs}); err != nil {
+		t.Fatal(err)
+	}
+	if got := put(base+"attached", ""); got != 200 {
+		t.Fatal(got)
+	}
+	raw, err := os.ReadFile(filepath.Join(s.Data.Roots.Data, "agent", "sessions-meta.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var meta map[string]map[string]any
+	if err := json.Unmarshal(raw, &meta); err != nil || meta["attached"]["course_id"] != "course" {
+		t.Fatal(string(raw), err)
+	}
+
+	for _, tc := range []struct {
+		id     string
+		status int
+	}{
+		{"id:with:colon", 200}, {strings.Repeat("a", 100), 200}, {strings.Repeat("b", 101), 200},
+		{strings.Repeat("c", 256), 200}, {strings.Repeat("d", 257), 400}, {"a/b", 400}, {"a\\b", 400}, {"a\nb", 400},
+	} {
+		for _, route := range []string{base, "/api/agent/session-metadata/"} {
+			// Distinct valid IDs avoid confusing ownership conflicts with ID validation.
+			id := tc.id
+			if route != base {
+				id = "z" + id[1:]
+			}
+			if got := put(route+url.PathEscape(id), `{"kind":"chat"}`); got != tc.status {
+				t.Errorf("%s (%q): status %d, want %d", route, id, got, tc.status)
+			}
+		}
 	}
 }
