@@ -20,7 +20,7 @@
 &nbsp;
 <a href="https://nodejs.org"><img height="22" src="https://ziadoua.github.io/m3-Markdown-Badges/badges/NodeJS/nodejs3.svg" alt="Node.js" /></a>
 &nbsp;
-<a href="LICENSE"><img height="22" src="https://img.shields.io/badge/license-AGPL--3.0--only-blue" alt="AGPL-3.0-only" /></a>
+<a href="LICENSE"><img height="22" src=".github/badges/licence-agplv3.svg" alt="AGPL-3.0" /></a>
 </p>
 
 <p>
