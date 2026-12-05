@@ -172,7 +172,7 @@
     },
     {
       "path": "LICENSE",
-      "sha256": "0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0",
+      "sha256": "b95c02bdeba5c25d788ff072dce367c813610a19c09ff911643aad7c276c67bc",
       "category": "meta",
       "capability": "baseline",
       "userModified": true
