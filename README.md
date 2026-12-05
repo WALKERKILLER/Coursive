@@ -20,7 +20,7 @@
 &nbsp;
 <a href="https://nodejs.org"><img height="22" src="https://ziadoua.github.io/m3-Markdown-Badges/badges/NodeJS/nodejs3.svg" alt="Node.js" /></a>
 &nbsp;
-<a href="LICENSE"><img height="22" src="https://ziadoua.github.io/m3-Markdown-Badges/badges/LicenceGPLv3/licencegplv33.svg" alt="GPL-3.0" /></a>
+<a href="LICENSE"><img height="22" src="https://img.shields.io/badge/license-AGPL--3.0--only-blue" alt="AGPL-3.0-only" /></a>
 </p>
 
 <p>
@@ -140,7 +140,13 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md) first; human 
 - [Flutter](https://flutter.dev), [Go](https://go.dev) and [Node.js](https://nodejs.org).
 - [Pi](https://github.com/earendil-works/pi) for the assistant runtime and [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) for local speech recognition.
 
-Coursive is released under the [GNU General Public License, version 3 only](LICENSE).
+## License
+
+Coursive is released under the [GNU Affero General Public License, version 3 only](LICENSE) (`AGPL-3.0-only`).
+
+For commercial use or proprietary distribution outside AGPLv3, a separate commercial license is available via `3232796638@qq.com` or `xxxx`.
+
+By submitting a contribution, you grant the maintainers a perpetual, worldwide, non-exclusive, royalty-free, irrevocable license to use, relicense, and distribute your contribution under dual licensing terms and across platforms including the App Store.
 
 ---
 

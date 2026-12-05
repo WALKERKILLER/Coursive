@@ -3,7 +3,7 @@
   "repoSeedVersion": "0.6.2",
   "lastSyncCommit": null,
   "config": {
-    "license": "GPL-3.0-only",
+    "license": "AGPL-3.0-only",
     "branchConvention": "main",
     "monorepo": false
   },
@@ -172,7 +172,7 @@
     },
     {
       "path": "LICENSE",
-      "sha256": "ef7ca5199b075e2f36bdeb15421824f9dce52a252dde130042bd3ea53148c552",
+      "sha256": "0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0",
       "category": "meta",
       "capability": "baseline",
       "userModified": true
