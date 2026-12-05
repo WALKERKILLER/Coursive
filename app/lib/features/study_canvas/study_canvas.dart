@@ -26,18 +26,22 @@ import '../../core/open_path.dart' show revealPath, openStudyOriginal;
 import 'package:window_manager/window_manager.dart';
 
 import '../../core/api.dart';
+import '../../core/app_state.dart' show AppState;
 import '../../core/android_bridge.dart';
 import '../../core/clipboard_files.dart';
 import '../../core/format.dart';
 import '../../core/models.dart' hide Source;
 import '../../core/plugins.dart';
+import '../../core/profile.dart' show UserProfile;
 import '../../core/ui_slots.dart';
 import '../../theme/glass.dart';
 import '../../theme/tokens.dart';
 import '../../core/study_reference.dart';
 import '../../widgets/coursive_markdown.dart';
+import '../../widgets/loading.dart' show ExpressiveLoader;
 import '../../widgets/md_reader.dart' show MdReaderController;
 import '../../widgets/reading_selection_menu.dart';
+import '../../widgets/user_avatar.dart' show UserAvatar;
 import '../../l10n/l10n.dart';
 import '../player/lecture_player.dart';
 import '../player/recording_page_builder.dart';
@@ -52,6 +56,9 @@ import '../plugins/plugin_contributions.dart' show PluginViewPatchScope;
 import '../player/pdf_dock.dart';
 import '../settings/models_page.dart' show AssistantModelButton;
 import '../assistant/assistant_controller.dart';
+import '../assistant/bot_avatar.dart'
+    show BotAvatar, BotMood, kBotMoodLabels, kDefaultBotShape;
+import '../assistant/bot_page.dart' show BotPage;
 
 import 'package:path/path.dart' as file_path;
 
