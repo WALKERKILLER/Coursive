@@ -33,7 +33,7 @@ Read the diff, the owning docs, the decision log, and enough surrounding code to
 3. **No built-in institution:** core code, docs, tests and assets do not name a specific institution or course platform, and the app still starts on the local library with no sign-in gate; platform knowledge lives in a source plugin.
 4. **Assistant write boundary:** assistant actions stay recorded with their undo and subject to the approval mode, deleting downloaded files still waits for confirmation, and the assistant's write guards are not weakened without an Approved spec.
 5. **Plugin trust boundary:** installs verify the index signature and each artifact's SHA-256 whatever mirror served them, consent shows exactly the permissions granted, and no credential or cookie is ever sent to a mirror.
-6. **License hygiene:** no code is copied from GPL/AGPL projects; protocol-derived code cites its source, and third-party assets keep their `NOTICE`.
+6. **License hygiene:** copied code must come from a project whose license is compatible with GPL-3.0 — AGPL-3.0 is not, because it would make the combined work AGPL; protocol-derived code cites its source, and third-party assets keep their `NOTICE`.
 7. **API contracts stay in sync:** a daemon route or JSON field change updates the app and the assistant host clients in the same diff; a source-provider protocol or plugin manifest change bumps its version and updates [coursive-plugins](https://github.com/WALKERKILLER/coursive-plugins) templates and schemas.
 
 ## Manual checks

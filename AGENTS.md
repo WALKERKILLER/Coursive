@@ -50,7 +50,7 @@ Run relevant tests while working and the shared gate runner before every commit.
 - The core app has no sign-in and no startup gate beyond the daemon: it opens on the local library. Every connection to an external course platform is a source plugin ([spec 0024](docs/specs/0024-source-provider-plugins.md)); core code, docs and assets never name a specific institution or platform.
 - Plugin downloads are verified against the signed index whatever mirror served them; mirrors receive GET requests only and never credentials ([spec 0025](docs/specs/0025-plugin-marketplace.md)).
 - Assistant actions are recorded with their undo and follow the user's approval mode; deleting downloaded files always waits for confirmation, and the assistant cannot change the approval mode. The assistant's write guards (note overwrite and transcript coverage in `agent/src/tools.mjs`, the memory guard in `agent/src/memory.mjs`, operations and approval checks in `agent/src/operate.mjs`) change only through an Approved spec.
-- Do not copy code from GPL/AGPL projects; reimplement from protocols and documentation with provenance, and keep third-party asset `NOTICE` files.
+- Do not copy code from projects whose license is incompatible with GPL-3.0 — AGPL-3.0 counts, because it would make the combined work AGPL; reimplement from protocols and documentation with provenance, and keep third-party asset `NOTICE` files.
 - A daemon route or JSON field change updates both clients (the app and the assistant host) in the same change.
 
 ## Security rules

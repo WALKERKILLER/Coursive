@@ -20,7 +20,7 @@
 &nbsp;
 <a href="https://nodejs.org"><img height="22" src="https://ziadoua.github.io/m3-Markdown-Badges/badges/NodeJS/nodejs3.svg" alt="Node.js" /></a>
 &nbsp;
-<a href="LICENSE"><img height="22" src="https://ziadoua.github.io/m3-Markdown-Badges/badges/LicenceMIT/licencemit3.svg" alt="MIT" /></a>
+<a href="LICENSE"><img height="22" src="https://ziadoua.github.io/m3-Markdown-Badges/badges/LicenceGPLv3/licencegplv33.svg" alt="GPL-3.0" /></a>
 </p>
 
 <p>
@@ -140,7 +140,7 @@ Coursive 没有内置账号，也没有内置登录，启动后直接进入本�
 - [Flutter](https://flutter.dev)、[Go](https://go.dev) 和 [Node.js](https://nodejs.org)。
 - 助手运行时使用 [Pi](https://github.com/earendil-works/pi)，本地语音识别使用 [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx)。
 
-Coursive 以 [MIT 许可证](LICENSE)发布。
+Coursive 以 [GNU 通用公共许可证第 3 版（仅此版本）](LICENSE)发布。
 
 ---
 

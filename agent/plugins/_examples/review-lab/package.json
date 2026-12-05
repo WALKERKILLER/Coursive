@@ -3,7 +3,7 @@
 	"version": "0.1.0",
 	"private": true,
 	"description": "Example v3 plugin: a review-card page, a course slot, a canvas tool, an agent tool and an approved write",
-	"license": "MIT",
+	"license": "GPL-3.0-only",
 	"type": "module",
 	"files": ["index.mjs", "README.md"],
 	"coursive": {
