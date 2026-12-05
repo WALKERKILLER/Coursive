@@ -1,7 +1,5 @@
-import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:path/path.dart' as p;
 import 'package:provider/provider.dart';
 
 import '../../core/app_state.dart';
@@ -10,8 +8,6 @@ import '../../core/open_path.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/pickers.dart';
 import '../../widgets/states.dart';
-import 'notion_page.dart';
-import 'obsidian_settings.dart';
 import 'settings_common.dart';
 import '../../l10n/l10n.dart';
 
@@ -26,24 +22,17 @@ class KnowledgeSettings extends StatefulWidget {
 class _KnowledgeSettingsState extends State<KnowledgeSettings> {
   final _courseTpl = TextEditingController();
   final _lectureTpl = TextEditingController();
-  Map<String, dynamic> _notion = const {};
-  StreamSubscription? _sub;
 
   @override
   void initState() {
     super.initState();
     _fill();
     widget.settings.addListener(_fill);
-    _loadNotion();
-    _sub = context.read<AppState>().events.listen((e) {
-      if ('${e['type']}'.startsWith('notion_') && e['type'] != 'notion_progress') _loadNotion();
-    });
   }
 
   @override
   void dispose() {
     widget.settings.removeListener(_fill);
-    _sub?.cancel();
     _courseTpl.dispose();
     _lectureTpl.dispose();
     super.dispose();
@@ -56,41 +45,12 @@ class _KnowledgeSettingsState extends State<KnowledgeSettings> {
     if (_lectureTpl.text.isEmpty) _lectureTpl.text = tpl is Map ? '${tpl['lecture'] ?? '{date} {title}'}' : '{date} {title}';
   }
 
-  Future<void> _loadNotion() async {
-    try {
-      final r = await context.read<AppState>().api.get('/api/notion') as Map;
-      if (mounted) setState(() => _notion = r.cast<String, dynamic>());
-    } catch (_) {}
-  }
-
-  void _open(Widget page) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => page)).then((_) => _loadNotion());
-
   @override
   Widget build(BuildContext context) {
     final daemon = context.watch<DaemonService>();
     final tt = Theme.of(context).textTheme;
     final cs = Theme.of(context).colorScheme;
-    final v = widget.settings.values;
-    final vault = '${v['obsidian.vault'] ?? ''}';
-    final notionOn = _notion['connected'] == true;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      SettingsGroup(title: l10n.knowledgeConnectApps, padding: const EdgeInsets.symmetric(vertical: Space.sm), children: [
-        _IntegrationTile(
-          mark: const BrandMark('assets/brands/obsidian.svg'),
-          title: 'Obsidian',
-          subtitle: vault.isEmpty ? l10n.knowledgeObsidianSubtitle : '${p.basename(vault)} / ${v['obsidian.folder'] ?? ''}${v['obsidian.auto'] == true ? l10n.knowledgeAutoExportSuffix : ''}',
-          on: vault.isNotEmpty,
-          onTap: () => _open(ObsidianPage(settings: widget.settings)),
-        ),
-        _IntegrationTile(
-          mark: const BrandMark(notionLogo, mono: true),
-          title: 'Notion',
-          subtitle: notionSummary(_notion),
-          on: notionOn,
-          error: notionOn && '${(_notion['last'] as Map?)?['error'] ?? ''}'.isNotEmpty,
-          onTap: () => _open(const NotionPage()),
-        ),
-      ]),
       SettingsGroup(title: l10n.commonLibrary, children: [
         ListTile(
           contentPadding: EdgeInsets.zero,
@@ -163,36 +123,5 @@ class _KnowledgeSettingsState extends State<KnowledgeSettings> {
     } catch (e) {
       if (context.mounted) showSnack(context, l10n.commonExportFailed(e));
     }
-  }
-}
-
-class _IntegrationTile extends StatelessWidget {
-  const _IntegrationTile({required this.mark, required this.title, required this.subtitle, required this.on, required this.onTap, this.error = false});
-  final Widget mark;
-  final String title, subtitle;
-  final bool on, error;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final tt = Theme.of(context).textTheme;
-    return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: Space.xl, vertical: Space.xs),
-      leading: mark,
-      title: Text(title),
-      subtitle: Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: error ? TextStyle(color: cs.error) : null),
-      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-        if (on)
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: Space.sm, vertical: Space.xxs),
-            decoration: BoxDecoration(color: cs.secondaryContainer, borderRadius: BorderRadius.circular(Corners.full)),
-            child: Text(l10n.commonConnected, style: tt.labelSmall?.copyWith(color: cs.onSecondaryContainer)),
-          ),
-        const SizedBox(width: Space.xs),
-        const Icon(Icons.chevron_right_rounded),
-      ]),
-      onTap: onTap,
-    );
   }
 }

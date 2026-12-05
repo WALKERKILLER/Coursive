@@ -100,7 +100,7 @@ extension _StudyCardActions on StudyCanvasState {
       final filename = 'crop-${studyId()}.png';
       final out = widget.standalone
           ? await widget.api.upload(
-              '/api/notebooks/${widget.notebookId}/assets',
+              '${widget.canvasPath}/assets',
               {'name': filename},
               Stream.value(cropped),
               cropped.length,

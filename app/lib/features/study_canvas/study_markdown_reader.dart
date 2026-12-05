@@ -69,7 +69,7 @@ extension _StudyMarkdownEditing on StudyCanvasState {
       linkDecorationStyle: TextDecorationStyle.dashed,
       baseDir: card.originalPath.isEmpty
           ? ''
-          : filePath.posix.dirname(card.originalPath),
+          : file_path.posix.dirname(card.originalPath),
       style: TextStyle(
         fontSize: 16,
         height: 1.55,
@@ -497,12 +497,15 @@ class _SelectableMarkdownPassageState
     final evidence = widget.evidence.value;
     if (evidence?['anchor'] is! Map ||
         (evidence!.containsKey('section_offset') &&
-            evidence['section_offset'] != widget.sectionOffset)) return;
+            evidence['section_offset'] != widget.sectionOffset)) {
+      return;
+    }
     final anchor = StudyAnchor.fromJson(evidence['anchor'] as Map);
     if (anchor.objectId != widget.card.id ||
         !anchor.id.startsWith('md-${widget.block + 1}-') ||
-        anchor.quote.isEmpty)
+        anchor.quote.isEmpty) {
       return;
+    }
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted ||
@@ -813,8 +816,9 @@ class _SelectableMarkdownPassageState
           if (event.kind != PointerDeviceKind.mouse) return;
           // Desktop SelectionArea normally only shows a menu on secondary click.
           WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (!mounted || _quote.isEmpty || _area.currentState == null)
+            if (!mounted || _quote.isEmpty || _area.currentState == null) {
               return;
+            }
             final region = _area.currentState!.selectableRegion;
             if (!_range.registered || _range.selection.range == null) return;
             final anchors = region.contextMenuAnchors;

@@ -14,10 +14,10 @@ String _takeKey(String workspace, String cardId) =>
 extension _CanvasAudio on StudyCanvasState {
   Future<File> _localTake(String cardId) async {
     final root = await getApplicationSupportDirectory();
-    final dir = Directory(filePath.join(root.path, 'recordings'));
+    final dir = Directory(file_path.join(root.path, 'recordings'));
     await dir.create(recursive: true);
     final key = _takeKey(widget.apiWorkspace, cardId);
-    return File(filePath.join(dir.path, '$key.m4a'));
+    return File(file_path.join(dir.path, '$key.m4a'));
   }
 
   Future<void> _closeMicrophone(AudioRecorder recorder) async {
@@ -33,8 +33,9 @@ extension _CanvasAudio on StudyCanvasState {
     if (d == null ||
         _recordingTransition ||
         _microphone != null ||
-        !d.editable(d.activeLayer))
+        !d.editable(d.activeLayer)) {
       return;
+    }
     if (d.cards.length >= 2000) {
       _toast(l10n.studyCardLimit);
       return;

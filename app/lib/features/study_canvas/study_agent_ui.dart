@@ -494,12 +494,13 @@ class _ConnectionPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.5 / d.zoom;
     for (final child in d.cards) {
-      if (!child.passageLinked) continue;
+      if (!child.passageLinked && !child.pinnedAnswer) continue;
       final b = rects[child.id];
       if (b == null) continue;
       for (final anchor in child.sources) {
         final a = anchor.kind == 'ink'
-            ? d.linkedInkBounds(anchor.strokeIds, region: anchor.inkRegion)
+            ? (d.linkedInkBounds(anchor.strokeIds, region: anchor.inkRegion) ??
+                  anchor.region)
             : rects[anchor.objectId];
         if (a == null || !a.expandToInclude(b).overlaps(viewport)) continue;
         final start = _edgeTowards(a, b.center),

@@ -18,8 +18,8 @@ export const MAX_TOTAL = 1024 * 1024;
 export const MAX_PINNED = 8 * 1024;
 const MAX_INDEX_LINES = 100;
 const PINNED = ["profile.md", "preferences.md"];
-const KINDS = ["routines", "courses", "notes"];
-const PATH = /^(?:profile|preferences)\.md$|^(?:routines|courses|notes)\/[a-z0-9][a-z0-9_-]{0,63}\.md$/;
+const KINDS = ["routines", "courses", "canvases", "notes"];
+const PATH = /^(?:profile|preferences)\.md$|^(?:routines|courses|canvases|notes)\/[a-z0-9][a-z0-9_-]{0,63}\.md$/;
 
 const bad = (message, status = 400) => Object.assign(new Error(message), { status });
 
@@ -33,9 +33,14 @@ export function courseMemoryPath(courseId) {
 	return `courses/${slug}.md`;
 }
 
+export function canvasMemoryPath(id) {
+ if(typeof id!=="string" || !/^(?:lec|nb):.+$/u.test(id) || Buffer.byteLength(id)>516) return null;
+ return "canvases/"+createHash("sha256").update(id).digest("hex")+".md";
+}
+
 export function checkPath(path) {
 	if (typeof path !== "string" || !PATH.test(path)) {
-		throw bad(`记忆文件路径无效：${String(path).slice(0, 80)}。可用 profile.md、preferences.md、routines/<名>.md、courses/<课程id>.md、notes/<名>.md（名称用小写字母、数字、- 和 _）`);
+		throw bad(`记忆文件路径无效：${String(path).slice(0, 80)}。可用 profile.md、preferences.md、routines/<名>.md、courses/<课程id>.md、canvases/<标识>.md、notes/<名>.md（名称用小写字母、数字、- 和 _）`);
 	}
 	return path;
 }
@@ -252,7 +257,7 @@ export class MemoryStore {
 			const content = await this.current(path);
 			if (content?.trim()) pinned += `\n<memory path="${path}">\n${content.trim().slice(0, 2500)}\n</memory>\n`;
 		}
-		const rest = pinnedOnly ? [] : files.filter((f) => !PINNED.includes(f.path)).slice(0, MAX_INDEX_LINES);
+		const rest = pinnedOnly ? [] : files.filter((f) => !PINNED.includes(f.path) && !f.path.startsWith("canvases/")).slice(0, MAX_INDEX_LINES);
 		const index = rest.map((f) => `- ${f.path}${f.title ? ` · ${f.title}` : ""}${f.description ? ` — ${f.description}` : ""}${f.when ? `（适用：${f.when}）` : ""} · ${new Date(f.updated).toLocaleDateString("sv-SE")}`);
 		if (!pinned && !index.length) return "";
 		return [pinned.trim(), index.length ? `其他记忆文件（需要时用 memory_read 读取）：\n${index.join("\n")}` : ""].filter(Boolean).join("\n\n");

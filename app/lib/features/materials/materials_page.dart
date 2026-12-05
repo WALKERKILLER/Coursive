@@ -1,19 +1,19 @@
 import 'package:flutter/material.dart';
-
-import 'unified_search.dart';
-
 import 'package:provider/provider.dart';
 
+import '../../core/api.dart';
 import '../../core/app_state.dart';
-import '../../core/ui_slots.dart';
+import '../../core/format.dart';
 import '../../core/models.dart';
+import '../../core/open_path.dart';
+import '../../core/ui_slots.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/prefs.dart';
 import '../../theme/tokens.dart';
-import '../courses/course_page.dart';
 import '../courses/course_collection.dart';
-import '../library/library_page.dart';
+import '../courses/course_page.dart';
 import '../library/canvas_folder_browser.dart';
+import 'unified_search.dart';
 
 class MaterialsPage extends StatefulWidget {
   const MaterialsPage({super.key});
@@ -22,13 +22,41 @@ class MaterialsPage extends StatefulWidget {
 }
 
 class _MaterialsPageState extends State<MaterialsPage> {
-  var section = 0, query = '';
-  String? courseId;
+  String query = '';
+
+  void _openFolder(Course course) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (context) {
+          final app = context.read<AppState>();
+          return Scaffold(
+            appBar: AppBar(
+              title: Text(course.title),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(
+                      builder: (_) => CoursePage(courseId: course.id),
+                    ),
+                  ),
+                  child: Text(l10n.commonCourses),
+                ),
+              ],
+            ),
+            body: CanvasFolderBrowser(
+              api: app.api,
+              canvas: 'course:${course.id}',
+              libraryRoot: app.daemon.libraryRoot,
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final state = context.watch<AppState>();
-    final courses = state.courses.where((c) => !c.hidden).toList();
-    final course = courses.where((c) => c.id == courseId).firstOrNull ?? courses.firstOrNull;
     final q = query.toLowerCase();
     final matches = q.isEmpty
         ? const <Course>[]
@@ -43,7 +71,7 @@ class _MaterialsPageState extends State<MaterialsPage> {
     return Column(
       children: [
         const UiSlotOutlet(target: 'pack.sources'),
-        if (section != 2) Padding(
+        Padding(
           // On wide windows the shell's assistant pill sits top right.
           padding: EdgeInsets.fromLTRB(
             Space.md,
@@ -60,30 +88,25 @@ class _MaterialsPageState extends State<MaterialsPage> {
                   onChanged: (v) => setState(() => query = v.trim()),
                 ),
               ),
+              IconButton(
+                tooltip: l10n.screenLibrary,
+                icon: const Icon(Icons.storage_rounded),
+                onPressed: () {
+                  final api = context.read<AppState>().api;
+                  showDialog<void>(
+                    context: context,
+                    builder: (_) => _LibraryIndex(api: api),
+                  );
+                },
+              ),
             ],
           ),
         ),
-        SegmentedButton<int>(
-          segments: [
-            ButtonSegment(value: 0, label: Text(l10n.canvasSourcePacks)),
-            ButtonSegment(value: 1, label: Text(l10n.canvasAllFiles)),
-            ButtonSegment(value: 2,label: Text(l10n.folderRoot)),
-          ],
-          selected: {section},
-          onSelectionChanged: (s) => setState(() => section = s.single),
-        ),
         Expanded(
-          child: section == 2
-              ? course == null ? Center(child: Text(l10n.studyShelfNoCourse)) : Column(children:[
-                  DropdownButton<String>(value: course.id,
-                    items:[for (final c in courses) DropdownMenuItem(value:c.id,child:Text(c.title))],
-                    onChanged:(id)=> setState(()=>courseId=id)),
-                  Expanded(child:CanvasFolderBrowser(api:state.api,canvas:'course:${course.id}',libraryRoot:state.daemon.libraryRoot)),
-                ])
-              : query.isNotEmpty
+          child: query.isNotEmpty
               ? Column(
                   children: [
-                    if (section == 0 && matches.isNotEmpty)
+                    if (matches.isNotEmpty)
                       SizedBox(
                         height: 72,
                         child: ListView.separated(
@@ -98,13 +121,7 @@ class _MaterialsPageState extends State<MaterialsPage> {
                             width: 280,
                             child: CourseRow(
                               course: matches[i],
-                              onTap: () => Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) =>
-                                      CoursePage(courseId: matches[i].id),
-                                ),
-                              ),
+                              onTap: () => _openFolder(matches[i]),
                             ),
                           ),
                         ),
@@ -117,11 +134,92 @@ class _MaterialsPageState extends State<MaterialsPage> {
                     ),
                   ],
                 )
-              : section == 1
-              ? LibraryPage(query: query)
-              : const CourseCollection(),
+              : CourseCollection(onOpen: _openFolder),
         ),
       ],
     );
   }
+}
+
+class _LibraryIndex extends StatefulWidget {
+  const _LibraryIndex({required this.api});
+  final Api api;
+
+  @override
+  State<_LibraryIndex> createState() => _LibraryIndexState();
+}
+
+class _LibraryIndexState extends State<_LibraryIndex> {
+  late Future<dynamic> library = widget.api.get('/api/library');
+  bool rebuilding = false;
+  String? result;
+
+  Future<void> rebuild() async {
+    if (rebuilding) return;
+    setState(() {
+      rebuilding = true;
+      result = null;
+    });
+    try {
+      final response = await widget.api.post('/api/library/reindex');
+      if (!mounted) return;
+      setState(() {
+        result = l10n.libraryReindexed(response['indexed']);
+        library = widget.api.get('/api/library');
+      });
+    } catch (error) {
+      if (mounted) setState(() => result = l10n.libraryReindexFailed(error));
+    } finally {
+      if (mounted) setState(() => rebuilding = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(l10n.screenLibrary),
+    content: SingleChildScrollView(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          FutureBuilder<dynamic>(
+            future: library,
+            builder: (_, snapshot) {
+              if (snapshot.hasError) {
+                return Text(l10n.catalogLoadFailed(snapshot.error.toString()));
+              }
+              if (!snapshot.hasData) return const LinearProgressIndicator();
+              final data = snapshot.data as Map;
+              final stats = data['stats'] as Map? ?? {};
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    "${stats['local_lectures'] ?? 0} ${l10n.libraryStatLocal} · ${fmtBytes(stats['bytes'] as num? ?? 0)}",
+                  ),
+                  if (canOpenFolders && data['root'] is String)
+                    TextButton.icon(
+                      onPressed: () => openPath(data['root']),
+                      icon: const Icon(Icons.folder_open_outlined),
+                      label: Text(l10n.commonOpenFolder),
+                    ),
+                ],
+              );
+            },
+          ),
+          if (result != null) Text(result!),
+        ],
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: rebuilding ? null : rebuild,
+        child: Text(l10n.libraryReindex),
+      ),
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: Text(l10n.commonClose),
+      ),
+    ],
+  );
 }

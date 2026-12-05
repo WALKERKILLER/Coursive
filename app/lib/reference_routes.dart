@@ -4,7 +4,8 @@ import 'l10n/l10n.dart';
 import 'core/study_reference.dart';
 import 'widgets/coursive_markdown.dart' show openLibraryFile;
 import 'features/player/player_page.dart';
-import 'features/library/note_reader.dart';
+import 'features/library/markdown_material.dart';
+import 'features/library/markdown_focus_reader.dart';
 import 'features/library/notebooks.dart' show openNotebook;
 
 /// Opens a reference where no supporting pane exists (chat, player panel):
@@ -27,7 +28,7 @@ void routeReference(
     Navigator.of(
       context,
       rootNavigator: true,
-    ).push(MaterialPageRoute(builder: (_) => NotePage(noteId: ref.noteId)));
+    ).push(MaterialPageRoute(builder: (_) => MarkdownMaterialPage.note(ref.noteId)));
     return;
   }
   if (ref is CanvasRef) {

@@ -1,7 +1,9 @@
 # Notion sync
 
+> Historical contract. Folder sync handles course-file transfers. Existing Notion pages stay in the remote workspace.
+
 Artifact-Version: 1
-Status: Approved
+Status: Superseded by 0023
 
 ## Intent
 
@@ -28,10 +30,8 @@ Constraints: the library stays the source of truth; nothing the user wrote in No
 
 ## Verification
 
-- `cd daemon && go test -count=1 -race ./...` — `internal/notion` against a fake Notion server (`TestConnectConfigureAndSync`: tree, idempotence, edited pages kept, stale leaves trashed; `TestRecreatesDeletedPages`; `TestNormalizeID`), `internal/library` `TestKnowledgeDocs`, `internal/portable` `TestNoDeepLinks`.
-- `cd app && flutter analyze && flutter test` — `test/notion_test.dart` (connect, page picker, sync progress and result).
-- Manual: connect a test workspace, share a page, sync, edit a note page in Notion and sync again (kept and listed), delete a lecture page and run a full check (recreated).
+Start the daemon with a retired credential file in isolated private storage. Verify that startup unlinks the credential and preserves neighboring files.
 
 ## Evidence
 
-Pending.
+See the [daemon startup regression](../../daemon/cmd/coursive-daemon/retirement_test.go).

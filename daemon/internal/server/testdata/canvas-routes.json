@@ -1,0 +1,34 @@
+{
+  "shared": [
+    "GET document",
+    "PUT document",
+    "POST context",
+    "POST assets",
+    "GET pdf-page",
+    "GET reading/{material}",
+    "PUT reading/{material}",
+    "GET conversations/{conversation}",
+    "PUT conversations/{conversation}",
+    "POST attachments",
+    "GET attachments/{attachment}",
+    "GET attachments/{attachment}/image",
+    "POST media",
+    "GET media/{media}",
+    "DELETE media/{media}",
+    "GET media-file/{object}"
+  ],
+  "lectureOnly": [
+    "POST sources/search",
+    "POST sources/read",
+    "POST sources/resolve",
+    "POST material"
+  ],
+  "clientSamples": [
+    "GET /api/canvases/lec%3Aweek%2F2/document",
+    "PUT /api/canvases/lec%3Aweek%2F2/document",
+    "POST /api/canvases/nb%3Aboard/context",
+    "GET /api/canvases/lec%3Aweek%2F2/pdf-page?source=pages.pdf&page=2",
+    "DELETE /api/canvases/lec%3Aweek%2F2/media/job",
+    "POST /api/canvases/lec%3Aweek%2F2/sources/search"
+  ]
+}

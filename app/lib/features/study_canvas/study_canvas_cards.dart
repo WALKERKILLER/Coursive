@@ -1,0 +1,644 @@
+part of 'study_canvas.dart';
+
+extension _CanvasCards on StudyCanvasState {
+  String _cardHeader(StudyCard card) {
+    if (card.headerTitle.isNotEmpty) return card.headerTitle;
+    // Older local recordings were imported under their private recovery filename.
+    if (card.type == 'video' &&
+        card.title.length == 68 &&
+        card.title.endsWith('.m4a') &&
+        card.title == '${_takeKey(widget.apiWorkspace, card.id)}.m4a') {
+      final micros = int.tryParse(card.id.split('-').first, radix: 36);
+      if (micros != null && micros > 0 && micros <= 8640000000000000000) {
+        return _recordingTitle(DateTime.fromMicrosecondsSinceEpoch(micros));
+      }
+    }
+    if (card.canvasAside) return _asideLabel(card);
+    if (card.passageNote) {
+      final quote = card.sources.firstOrNull?.quote.trim();
+      if (quote != null && quote.isNotEmpty) {
+        return quote
+            .replaceAll(RegExp(r'\s+'), ' ')
+            .characters
+            .take(60)
+            .toString();
+      }
+    }
+    if (card.type == 'pdf' && card.pdfColumn.isNotEmpty) {
+      return l10n.studyCardPdfPage(card.title, card.page, card.pageCount);
+    }
+    return card.title;
+  }
+
+  Future<String?> _askCardTitle(String initial) async {
+    var title = initial;
+    return showDialog<String>(
+      context: context,
+      builder: (ctx) {
+        void submit() {
+          final value = title.trim();
+          if (value.isNotEmpty && value.runes.length <= 240) {
+            Navigator.pop(ctx, value);
+          }
+        }
+
+        return StatefulBuilder(
+          builder: (context, rebuild) => AlertDialog(
+            title: Text(l10n.commonRename),
+            content: TextFormField(
+              initialValue: initial,
+              autofocus: true,
+              maxLength: 240,
+              onChanged: (value) => rebuild(() => title = value),
+              onFieldSubmitted: (_) => submit(),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: Text(l10n.commonCancel),
+              ),
+              FilledButton(
+                onPressed:
+                    title.trim().isEmpty || title.trim().runes.length > 240
+                    ? null
+                    : submit,
+                child: Text(l10n.commonSave),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _renameCard(StudyCard card) async {
+    final d = document!;
+    final initial = _cardHeader(card);
+    final value = await _askCardTitle(initial);
+    if (!mounted ||
+        document != d ||
+        !d.cards.contains(card) ||
+        !d.editable(card.layer) ||
+        value == null ||
+        value == initial) {
+      return;
+    }
+    d.checkpoint();
+    card.headerTitle = value;
+    if (card.collapsed && card.passageLinked) _fitFoldedAside(card);
+    d.changed();
+  }
+
+  String _asideLabel(StudyCard card) {
+    final question = _threadSummary[card.id]?['first'] as String?;
+    return question == null || question.isEmpty
+        ? l10n.studyHandoutAside
+        : '${l10n.studyHandoutAside} · $question';
+  }
+
+  void _fitFoldedAside(StudyCard card) {
+    card.rect = StudyCardTransform(card)
+        .withLayoutHeight(_asideCollapsedHeight);
+    final expanded = card.unfoldedLayoutWidth ??=
+        card.contentRect.width / card.contentScale;
+    final title = TextPainter(
+      text: TextSpan(
+        text: _cardHeader(card),
+        style: Theme.of(context).textTheme.labelLarge,
+      ),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout(maxWidth: 288);
+    // Reserve the same button widths the header lays out on every platform.
+    final chrome =
+        Space.md +
+        16 +
+        Space.sm * 2 +
+        _passageActionWidth * (card.sources.isEmpty ? 2 : 3);
+    final width = math.min(expanded, title.width.ceilToDouble() + chrome + 2);
+    title.dispose();
+    if ((width * card.contentScale - card.contentRect.width).abs() > .01) {
+      card.rect = card.withLayoutWidth(width);
+    }
+  }
+
+  void _setCardCollapsed(StudyCard card, bool collapsed) {
+    if (card.passageLinked) {
+      if (collapsed && _editingPassage == card.id) {
+        _editingPassage = null;
+        _passageEditCheckpoint = null;
+      }
+      if (!collapsed && card.unfoldedLayoutWidth != null) {
+        card.rect = card.withLayoutWidth(card.unfoldedLayoutWidth!);
+        card.unfoldedLayoutWidth = null;
+      }
+      card.rect = StudyCardTransform(card).withLayoutHeight(
+        collapsed
+            ? _asideCollapsedHeight
+            : card.fitsAsideHeight
+            ? _asideOpeningHeight
+            : card.expandedH / card.contentScale,
+      );
+      card.collapsed = collapsed;
+      if (collapsed) _fitFoldedAside(card);
+      return;
+    }
+    if (collapsed) card.expandedH = card.rect.height;
+    final minHeight = card.type == 'conversation' ? 160.0 : 240.0;
+    card
+      ..collapsed = collapsed
+      ..rect = Rect.fromLTWH(
+        card.rect.left,
+        card.rect.top,
+        card.rect.width,
+        collapsed ? 60 : math.max(minHeight, card.expandedH),
+      );
+  }
+
+  void _fitAsideHeight(StudyCard card, double bodyHeight) {
+    final d = document;
+    if (!mounted ||
+        _disposed ||
+        _transform.transformSession != null ||
+        card.collapsed ||
+        !card.fitsAsideHeight ||
+        d?.cards.contains(card) != true) {
+      return;
+    }
+    final transform = StudyCardTransform(card);
+    final rect = transform.withLayoutHeight(
+      (_cardHeaderHeight + bodyHeight).clamp(
+        card.passageNote ? _cardHeaderHeight + 24 : _asideMinHeight,
+        _asideMaxHeight,
+      ),
+    );
+    final fittedHeight = card.quarterTurns.isEven ? rect.height : rect.width;
+    if ((card.contentRect.height - fittedHeight).abs() <=
+        .5 * card.contentScale) {
+      return;
+    }
+    _update(() {
+      card.rect = rect;
+      if (_selection.contains(card.id)) {
+        _selectionBounds = _boundsOfSelection();
+        if (_selectionReady) _regionSelection = _selectionBounds;
+      }
+    });
+    _scene.value++;
+  }
+
+  Widget _plainCardText(StudyCard c) => SingleChildScrollView(
+    key: ValueKey('${c.id}:$_cardTextEpoch'),
+    padding: EdgeInsets.all(c.passageNote ? Space.md : 20),
+    child: Align(
+      alignment: Alignment.topLeft,
+      child: SelectableText(
+        c.text,
+        onSelectionChanged: (selection, cause) {
+          if (!selection.isCollapsed) {
+            _selection
+              ..clear()
+              ..add(c.id);
+            _detail.clear();
+            _detail
+              ..objectId = c.id
+              ..start = selection.start
+              ..end = selection.end;
+          }
+        },
+        style: TextStyle(
+          fontSize: 16,
+          height: 1.65,
+          color: StudyChrome.of(context).paperInk,
+        ),
+      ),
+    ),
+  );
+
+  Widget _card(StudyCard c) {
+    final d = document!,
+        selected = !_snapshotting && _selection.contains(c.id),
+        chrome = StudyChrome.of(context),
+        cs = Theme.of(context).colorScheme;
+    final shape = RoundedSuperellipseBorder(
+      borderRadius: BorderRadius.circular(Corners.lg),
+      side: BorderSide(
+        color: selected
+            ? chrome.accent
+            : cs.onSurface.withValues(alpha: _dark ? .12 : .08),
+        width: selected ? 2 : 1,
+      ),
+    );
+    Widget action(String tooltip, IconData icon, VoidCallback? onPressed) {
+      final button = IconButton(
+        tooltip: tooltip,
+        onPressed: onPressed,
+        iconSize: 16,
+        visualDensity: VisualDensity.compact,
+        constraints: const BoxConstraints.tightFor(width: 32, height: 32),
+        padding: EdgeInsets.zero,
+        style: _canvasToolFeedback(context, color: cs.onSurfaceVariant),
+        icon: Icon(icon),
+      );
+      return c.passageLinked
+          ? SizedBox(width: _passageActionWidth, child: button)
+          : button;
+    }
+
+    final pdfColumn = c.type == 'pdfdoc' && c.pdfColumn.isNotEmpty;
+    final aside = c.canvasAside;
+    final fitAside = !c.collapsed && c.fitsAsideHeight;
+    Widget titleLabel(String label, {String? tooltip}) => Tooltip(
+      message: tooltip ?? label,
+      ignorePointer: true,
+      waitDuration: const Duration(milliseconds: 600),
+      child: Text(
+        label,
+        style: Theme.of(context).textTheme.labelLarge
+            ?.copyWith(color: chrome.ink),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+    );
+    // Rare actions live in one menu so the header never runs out of room.
+    final more = <(String, IconData, VoidCallback?)>[
+      if (c.type == 'video' || c.type == 'lecture')
+        (
+          l10n.studyTranscribeClip,
+          Icons.record_voice_over_outlined,
+          () => _transcribeClip(d, c),
+        ),
+      (
+        l10n.commonRename,
+        Icons.drive_file_rename_outline,
+        () => _renameCard(c),
+      ),
+      if (c.origin case final origin?)
+        (
+          l10n.studyCardOrigin,
+          Icons.call_split_rounded,
+          () => _openOrigin(origin),
+        ),
+      (
+        l10n.studyCardMemory,
+        Icons.psychology_alt_outlined,
+        () => _editCardMemory(c),
+      ),
+      if (!c.generated)
+        for (final source in c.sources.skip(c.passageLinked ? 1 : 0))
+          (
+            l10n.studySelectionSource(
+              source.page > 0 ? '${source.kind} · ${source.page}' : source.kind,
+            ),
+            Icons.link,
+            () => _focusSource(source),
+          ),
+      if (c.passageLinked &&
+          !c.fitsAsideHeight &&
+          !c.collapsed &&
+          d.canTransformCard(c))
+        (
+          l10n.studyCardFitContent,
+          Icons.fit_screen_outlined,
+          () {
+            d.checkpoint();
+            c.expandedH = 0;
+            d.changed();
+          },
+        ),
+      if (!c.passageLinked && !pdfColumn && c.quarterTurns == 0)
+        (
+          c.collapsed ? l10n.studyCardExpand : l10n.studyCardCollapse,
+          c.collapsed ? Icons.unfold_more_rounded : Icons.unfold_less_rounded,
+          () {
+            d.checkpoint();
+            _setCardCollapsed(c, !c.collapsed);
+            d.changed();
+          },
+        ),
+      if (c.pdfColumn.isNotEmpty)
+        (
+          l10n.studyCardFoldColumn,
+          Icons.vertical_align_center_rounded,
+          _importing ? null : () => _collapsePDFColumn(c.pdfColumn),
+        ),
+      if (c.generated)
+        (
+          l10n.studyCardEditKnowledge,
+          Icons.edit_outlined,
+          () => _editKnowledge(c),
+        ),
+      if (c.passageNote) ...[
+        (
+          l10n.studyEditAnnotation,
+          Icons.edit_outlined,
+          () {
+            if (c.collapsed) {
+              d.checkpoint();
+              _setCardCollapsed(c, false);
+              d.changed();
+            }
+            _update(() {
+              _editingPassage = c.id;
+              _passageEditCheckpoint = null;
+            });
+          },
+        ),
+        (
+          l10n.studyThreadNew,
+          Icons.add_comment_outlined,
+          () => _chooseConversation(c, newConversation: true),
+        ),
+      ],
+      if (c.type == 'text' && !c.passageNote && !c.importControl)
+        (
+          c.markdownReader ? l10n.studyEditMarkdown : l10n.studyEditText,
+          Icons.edit_outlined,
+          () => _text(c),
+        ),
+      if (d.canRemoveCard(c))
+        (
+          l10n.studyCardDelete,
+          Icons.delete_outline_rounded,
+          () => _removeCards({c.id}),
+        ),
+    ];
+    return IgnorePointer(
+      ignoring: !d.editable(c.layer),
+      child: Container(
+        decoration: ShapeDecoration(
+          color: chrome.paper,
+          shape: shape,
+          // Dark cards separate by a tonal step; a shadow would only muddy.
+          shadows: _dark
+              ? null
+              : [
+                  BoxShadow(
+                    color: chrome.shadow.withValues(
+                      alpha: selected ? .045 : .08,
+                    ),
+                    blurRadius: selected ? 8 : 14,
+                    offset: const Offset(0, 3),
+                  ),
+                ],
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          children: [
+            SizedBox(
+              height: _cardHeaderHeight,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: c.type == 'lecture' || c.type == 'video'
+                      ? chrome.accentSoft
+                      : Colors.transparent,
+                  border: Border(
+                    bottom: BorderSide(
+                      color: cs.onSurface.withValues(alpha: .08),
+                    ),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    const SizedBox(width: Space.md),
+                    if (c.passageLinked) ...[
+                      Tooltip(
+                        message: l10n.studyOpenMaterial,
+                        child: InkResponse(
+                          onTap: () => _openMaterialReader(c),
+                          child: const SizedBox(
+                            width: 16,
+                            height: 32,
+                            child: Icon(Icons.open_in_full_rounded, size: 16),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: Space.sm),
+                    ] else if (c.type != 'text') ...[
+                      Icon(
+                        switch (c.type) {
+                          'lecture' || 'video' => Icons.smart_display_outlined,
+                          'conversation' => Icons.forum_outlined,
+                          'text' => Icons.sticky_note_2_outlined,
+                          'image' => Icons.image_outlined,
+                          'note' ||
+                          'explanation' ||
+                          'knowledge' => Icons.lightbulb_outline_rounded,
+                          'practice' => Icons.quiz_outlined,
+                          _ => Icons.description_outlined,
+                        },
+                        size: 16,
+                        color: c.type == 'conversation'
+                            ? cs.primary
+                            : cs.onSurfaceVariant,
+                      ),
+                      const SizedBox(width: Space.sm),
+                    ],
+                    Expanded(
+                      child: aside
+                          ? ValueListenableBuilder<int>(
+                              valueListenable: _threadTick,
+                              builder: (_, _, _) {
+                                return titleLabel(_cardHeader(c));
+                              },
+                            )
+                          : titleLabel(_cardHeader(c)),
+                    ),
+                    Row(
+                      key: _cardHeaderActions.putIfAbsent(
+                        c.id,
+                        () => GlobalKey(),
+                      ),
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (!c.passageLinked)
+                          action(
+                            l10n.studyOpenMaterial,
+                            Icons.open_in_full_rounded,
+                            () => _openMaterialReader(c),
+                          ),
+                        if (_inlinePDF && c.type == 'pdfdoc')
+                          PopupMenuButton<String>(
+                            tooltip: l10n.pdfCardView,
+                            style: _canvasToolFeedback(context),
+                            iconSize: 17,
+                            icon: const Icon(Icons.view_carousel_outlined),
+                            enabled: !_importing,
+                            onSelected: (view) => _setPDFView(c, view),
+                            itemBuilder: (_) => [
+                              for (final entry in {
+                                'scroll': l10n.pdfCardScroll,
+                                'paged': l10n.pdfCardPaged,
+                                'column': l10n.pdfCardColumns,
+                              }.entries)
+                                CheckedPopupMenuItem(
+                                  value: entry.key,
+                                  checked:
+                                      entry.key ==
+                                      (pdfColumn
+                                          ? 'column'
+                                          : c.pdfPaged
+                                          ? 'paged'
+                                          : 'scroll'),
+                                  child: Text(entry.value),
+                                ),
+                            ],
+                          ),
+                        if (!_inlinePDF &&
+                            c.type == 'pdfdoc' &&
+                            (c.pdfColumn.isEmpty ||
+                                d.pdfPages(c.id).length < c.pageCount))
+                          action(
+                            c.pdfColumn.isEmpty ? '在画布展开为一列' : '继续展开整列',
+                            Icons.view_agenda_outlined,
+                            _importing ? null : () => _expandPDFColumn(c),
+                          ),
+                        if (c.passageLinked && c.sources.isNotEmpty)
+                          action(
+                            l10n.studyBackToPassage,
+                            Icons.reply_rounded,
+                            () => _focusSource(c.sources.first),
+                          ),
+                        if (c.passageLinked)
+                          action(
+                            c.collapsed
+                                ? l10n.studyCardExpand
+                                : l10n.commonCollapse,
+                            c.collapsed
+                                ? Icons.keyboard_arrow_down_rounded
+                                : Icons.keyboard_arrow_up_rounded,
+                            () {
+                              d.checkpoint();
+                              _setCardCollapsed(c, !c.collapsed);
+                              d.changed();
+                            },
+                          ),
+                        if (c.type != 'conversation' && !c.passageNote)
+                          Draggable<String>(
+                            data: c.id,
+                            feedback: Material(
+                              type: MaterialType.transparency,
+                              child: GlassSurface(
+                                depth: GlassDepth.float,
+                                radius: Corners.full,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: Space.md,
+                                  vertical: Space.sm,
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.add_comment_outlined,
+                                      size: 16,
+                                      color: cs.primary,
+                                    ),
+                                    const SizedBox(width: Space.sm),
+                                    ConstrainedBox(
+                                      constraints: const BoxConstraints(
+                                        maxWidth: 220,
+                                      ),
+                                      child: Text(
+                                        _cardHeader(c),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            child: action(
+                              c.passageNote
+                                  ? l10n.studyThreadNew
+                                  : l10n.studyCardAsk,
+                              Icons.add_comment_outlined,
+                              () => _chooseConversation(
+                                c,
+                                newConversation: c.passageNote,
+                              ),
+                            ),
+                          ),
+                        if (aside || more.isNotEmpty)
+                          MenuAnchor(
+                            menuChildren: [
+                              if (aside)
+                                Builder(
+                                  builder: (context) {
+                                    final thread =
+                                        _conversationKeys[c.id]?.currentState;
+                                    final enabled =
+                                        thread?.usesCourseSources ?? false;
+                                    return MenuItemButton(
+                                      leadingIcon: Icon(
+                                        enabled
+                                            ? Icons.check_box_outlined
+                                            : Icons.check_box_outline_blank,
+                                        size: 18,
+                                      ),
+                                      onPressed:
+                                          thread == null ||
+                                              thread.data == null ||
+                                              thread.busy
+                                          ? null
+                                          : () =>
+                                                thread.setCourseScope(!enabled),
+                                      child: Text(l10n.studyCourseScopeChip),
+                                    );
+                                  },
+                                ),
+                              for (final (label, icon, run) in more)
+                                MenuItemButton(
+                                  leadingIcon: Icon(icon, size: 18),
+                                  onPressed: run,
+                                  child: Text(label),
+                                ),
+                            ],
+                            builder: (context, menu, _) => action(
+                              l10n.studyCardMore,
+                              Icons.more_horiz_rounded,
+                              () => menu.isOpen ? menu.close() : menu.open(),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(width: Space.sm),
+                  ],
+                ),
+              ),
+            ),
+            Expanded(
+              child: OverflowBox(
+                alignment: c.passageLinked
+                    ? Alignment.topCenter
+                    : Alignment.center,
+                minHeight: fitAside
+                    ? 0
+                    : c.collapsed
+                    ? math.max(480, c.expandedH) - 56
+                    : null,
+                maxHeight: fitAside
+                    ? _asideMaxHeight - _cardHeaderHeight
+                    : c.collapsed
+                    ? math.max(480, c.expandedH) - 56
+                    : null,
+                child: Offstage(
+                  offstage: c.collapsed,
+                  child: IgnorePointer(
+                    ignoring:
+                        (_tool == StudyTool.region && !(c.canvasAside && _draggingSnapshot)) ||
+                        (_tool == StudyTool.pan && c.readingSurface),
+                    child: _focusedMaterial == c && !c.markdownReader
+                        ? const SizedBox.shrink()
+                        : _cardBody(d, c),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

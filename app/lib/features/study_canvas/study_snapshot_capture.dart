@@ -133,15 +133,18 @@ extension _StudySnapshotCapture on StudyCanvasState {
     return Draggable<StudySelectionDrop>(
       data: drop,
       maxSimultaneousDrags: _selectionBusy || _snapshotPreparing ? 0 : 1,
+      onDragEnd: (_) { if (mounted) _update(() => _draggingSnapshot = false); },
       onDragStarted: () {
-        _update(() => _snapshotPreparing = true);
+        _update(() {
+          _draggingSnapshot = true;
+          _snapshotPreparing = true;
+        });
         drop.snapshot = _prepareSelectionSnapshot();
         // Catch immediately even when the user drops outside the composer.
         drop.snapshot!.then(
           (_) {
             if (mounted) {
               _update(() {
-                _stageOpen = true;
                 _snapshotPreparing = false;
               });
             }
@@ -184,7 +187,6 @@ extension _StudySnapshotCapture on StudyCanvasState {
                     StudySelectionDrop()
                       ..snapshot = _prepareSelectionSnapshot(),
                   );
-                  if (mounted) _update(() => _stageOpen = true);
                 } finally {
                   if (mounted) _update(() => _snapshotPreparing = false);
                 }
@@ -196,30 +198,13 @@ extension _StudySnapshotCapture on StudyCanvasState {
     );
   }
 
-  Future<void> _acceptSnapshot(StudySelectionDrop drop) async {
+  Future<void> _acceptSnapshot(StudySelectionDrop drop, {String? threadId}) async {
     try {
       final pending = drop.snapshot;
       if (pending == null) return;
       final snapshot = await pending;
       if (!mounted) return;
-      var state = _conversationKeys[_activeConversation]?.currentState;
-      if (state == null) {
-        final originals = (snapshot.selection['sources'] as List).whereType<Map>();
-        await _startConversation(
-          bind: false,
-          snapshot: snapshot,
-          allowImages: originals.any((a) =>
-              const {'pdf', 'pdfdoc', 'image'}.contains(a['kind']) &&
-              (a['region'] as List? ?? []).isEmpty),
-        );
-      } else {
-        if (state.data == null || state.busy || state.loading) {
-          _toast(l10n.studySelectionChanged);
-          return;
-        }
-        if (snapshot.query != null) await state.bind(snapshot.query!, []);
-        if (mounted) await state.attachSnapshot(snapshot);
-      }
+      await _startConversation(bind: false, snapshot: snapshot);
     } catch (e) {
       if (mounted) _toast('$e');
     }

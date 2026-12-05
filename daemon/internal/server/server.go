@@ -34,7 +34,6 @@ import (
 	"github.com/walkerkiller/coursive/daemon/internal/localasr"
 	"github.com/walkerkiller/coursive/daemon/internal/mineru"
 	"github.com/walkerkiller/coursive/daemon/internal/notify"
-	"github.com/walkerkiller/coursive/daemon/internal/notion"
 	"github.com/walkerkiller/coursive/daemon/internal/pluginbridge"
 	"github.com/walkerkiller/coursive/daemon/internal/sources"
 	"github.com/walkerkiller/coursive/daemon/internal/store"
@@ -70,8 +69,6 @@ type Server struct {
 	Notes *notify.Feed
 	// LMS keeps learning-platform data from sources that announce lms.
 	LMS *lms.Service
-	// Notion syncs notes and transcripts into a Notion workspace.
-	Notion *notion.Service
 	// Data makes backups and syncs the library over WebDAV.
 	Data *datasync.Service
 	// PluginActions answers declarative UI actions. A nil bridge answers
@@ -93,12 +90,6 @@ type Server struct {
 	web                      webSessions
 	watchOnceInit            sync.Once
 	w                        *watchState
-
-	obsidianMu      sync.Mutex
-	obsidianTimer   *time.Timer
-	obsidianRunning bool // an automatic export is in progress
-	obsidianPending bool // notes changed during it; export again after
-	notionTimer     *time.Timer
 }
 
 func (s *Server) Handler() http.Handler {
@@ -229,10 +220,12 @@ func (s *Server) Handler() http.Handler {
 	h("GET /api/canvases/{id}/folder", s.canvasFolder)
 	h("POST /api/canvases/{id}/folder", s.canvasFolder)
 	h("PATCH /api/canvases/{id}/folder", s.canvasFolder)
+	h("GET /api/canvases/{id}/folder/passage", s.materialPassage)
 	h("GET /api/canvases/{id}/folder/file", s.canvasFolderFile)
 	h("POST /api/canvases/{id}/folder/file", s.canvasFolderFile)
 	h("POST /api/canvases/{id}/folder/place", s.placeFolderMaterial)
 	h("POST /api/canvases/{id}/folder/parse", s.parseFolderPDF)
+	s.registerStudyCanvasRoutes(h)
 	h("GET /api/canvases", s.listCanvases)
 	h("POST /api/canvases", s.createCanvas)
 	h("PATCH /api/canvases/{id}", s.patchCanvas)
@@ -240,25 +233,14 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/canvases/{id}/bundle", s.canvasBundle)
 	h("POST /api/canvases/import-bundle", s.importCanvasBundle)
 	h("POST /api/canvases/{id}/fork-card", s.forkCard)
+	mux.Handle("POST /api/canvases/{id}/signals", s.Agent)
+	mux.Handle("GET /api/canvases/{id}/signals/{receipt}", s.Agent)
+	h("GET /api/canvases/{id}/manifest", s.canvasManifest)
+	h("GET /api/canvases/{id}/sessions", s.canvasSessions)
+	h("PUT /api/canvases/{id}/sessions/{session}", s.hostOnly(s.canvasSessions))
 	h("GET /api/canvases/{id}/memory", s.canvasMemory)
 	h("PATCH /api/canvases/{id}/memory/cards/{card}", s.patchCardMemory)
 	h("GET /api/unified-search", s.unifiedSearch)
-	h("POST /api/notebooks/{id}/assets", s.notebookAsset)
-	h("GET /api/notebooks/{id}/pdf-page", s.notebookPDFPage)
-	h("GET /api/notebooks/{id}/canvas", s.studyCanvas)
-	h("PUT /api/notebooks/{id}/canvas", s.studyCanvas)
-	h("POST /api/notebooks/{id}/canvas/context", notebookStudy(s.studyCanvasContext))
-	h("GET /api/notebooks/{id}/canvas/reading/{material}", notebookStudy(s.studyReadingPosition))
-	h("PUT /api/notebooks/{id}/canvas/reading/{material}", notebookStudy(s.studyReadingPosition))
-	h("GET /api/notebooks/{id}/canvas/conversations/{conversation}", notebookStudy(s.studyConversation))
-	h("PUT /api/notebooks/{id}/canvas/conversations/{conversation}", notebookStudy(s.studyConversation))
-	h("POST /api/notebooks/{id}/canvas/attachments", notebookStudy(s.studyAttachmentUpload))
-	h("GET /api/notebooks/{id}/canvas/attachments/{attachment}", notebookStudy(s.studyAttachmentRead))
-	h("GET /api/notebooks/{id}/canvas/attachments/{attachment}/image", notebookStudy(s.studyAttachmentRead))
-	h("POST /api/notebooks/{id}/canvas/media", notebookStudy(s.studyMedia))
-	h("GET /api/notebooks/{id}/canvas/media/{media}", notebookStudy(s.studyMedia))
-	h("DELETE /api/notebooks/{id}/canvas/media/{media}", notebookStudy(s.studyMedia))
-	h("GET /api/notebooks/{id}/canvas/media-file/{object}", notebookStudy(s.studyVideoFile))
 	h("DELETE /api/notes/{id}", func(_ http.ResponseWriter, r *http.Request) (any, error) {
 		err := s.Lib.DeleteNote(r.Context(), r.PathValue("id"))
 		if err == nil {
@@ -287,13 +269,6 @@ func (s *Server) Handler() http.Handler {
 		return map[string]int{"indexed": n}, err
 	})
 	h("POST /api/library/export", s.export)
-	h("POST /api/library/obsidian", s.exportObsidian)
-	h("GET /api/notion", s.notionStatus)
-	h("PUT /api/notion", s.notionConfigure)
-	h("POST /api/notion/connect", s.notionConnect)
-	h("POST /api/notion/disconnect", s.notionDisconnect)
-	h("GET /api/notion/pages", s.notionPages)
-	h("POST /api/notion/sync", s.notionSync)
 	h("GET /api/asr", func(http.ResponseWriter, *http.Request) (any, error) {
 		cfg, chans, events := s.Jobs.ASR.Status()
 		return map[string]any{"config": cfg, "channels": chans, "events": events}, nil
@@ -373,27 +348,6 @@ func (s *Server) Handler() http.Handler {
 	h("PUT /api/lectures/{id}/timeline", s.putTimeline)
 	h("PUT /api/lectures/{id}/timeline/confirmed", s.putConfirmedTimeline)
 	h("DELETE /api/lectures/{id}/timeline", s.deleteTimeline)
-	h("GET /api/lectures/{id}/study-canvas", s.studyCanvas)
-	h("PUT /api/lectures/{id}/study-canvas", s.studyCanvas)
-	h("POST /api/lectures/{id}/study-canvas/assets", s.studyCanvasImport)
-	h("POST /api/lectures/{id}/study-canvas/context", s.studyCanvasContext)
-	h("POST /api/lectures/{id}/study-canvas/attachments", s.studyAttachmentUpload)
-	h("GET /api/lectures/{id}/study-canvas/attachments/{attachment}", s.studyAttachmentRead)
-	h("GET /api/lectures/{id}/study-canvas/attachments/{attachment}/image", s.studyAttachmentRead)
-	h("POST /api/lectures/{id}/study-canvas/sources/search", s.studyCourseSources)
-	h("POST /api/lectures/{id}/study-canvas/sources/read", s.studyCourseSources)
-	h("POST /api/lectures/{id}/study-canvas/sources/resolve", s.studyCourseSources)
-	h("GET /api/lectures/{id}/study-canvas/reading/{material}", s.studyReadingPosition)
-	h("PUT /api/lectures/{id}/study-canvas/reading/{material}", s.studyReadingPosition)
-	h("GET /api/lectures/{id}/study-canvas/conversations/{conversation}", s.studyConversation)
-	h("PUT /api/lectures/{id}/study-canvas/conversations/{conversation}", s.studyConversation)
-	h("POST /api/lectures/{id}/study-canvas/material", s.studyMaterial)
-	h("GET /api/lectures/{id}/study-canvas/pdf-page", s.studyPDFPage)
-	h("POST /api/export/pdf-preview", s.exportPDFPreview)
-	h("GET /api/lectures/{id}/study-canvas/media-file/{object}", s.studyVideoFile)
-	h("POST /api/lectures/{id}/study-canvas/media", s.studyMedia)
-	h("GET /api/lectures/{id}/study-canvas/media/{media}", s.studyMedia)
-	h("DELETE /api/lectures/{id}/study-canvas/media/{media}", s.studyMedia)
 	h("GET /api/lectures/{id}/courseware", s.courseware)
 	h("POST /api/lectures/{id}/courseware", s.uploadCourseware)
 	h("DELETE /api/lectures/{id}/courseware", s.deleteCourseware)
@@ -1076,87 +1030,10 @@ func (s *Server) export(_ http.ResponseWriter, r *http.Request) (any, error) {
 	return map[string]any{"exported": n, "root": in.Root}, err
 }
 
-// obsidianTarget reads the saved Obsidian export settings.
-func (s *Server) obsidianTarget(ctx context.Context) (vault, folder string, auto bool) {
-	kv, err := s.St.Settings(ctx)
-	if err != nil {
-		return "", "", false
-	}
-	json.Unmarshal(kv["obsidian.vault"], &vault)
-	json.Unmarshal(kv["obsidian.folder"], &folder)
-	json.Unmarshal(kv["obsidian.auto"], &auto)
-	return vault, folder, auto
-}
-
-// exportObsidian refreshes the Obsidian export, into the vault named in the
-// body or else the saved one.
-func (s *Server) exportObsidian(_ http.ResponseWriter, r *http.Request) (any, error) {
-	var in struct {
-		Vault  string `json:"vault"`
-		Folder string `json:"folder"`
-	}
-	if err := decode(r, &in); err != nil {
-		return nil, err
-	}
-	if in.Vault == "" {
-		in.Vault, in.Folder, _ = s.obsidianTarget(r.Context())
-	}
-	if _, err := s.Lib.ObsidianRoot(in.Vault, in.Folder); err != nil {
-		return nil, badRequest(err.Error())
-	}
-	return s.Lib.ExportObsidian(r.Context(), in.Vault, in.Folder)
-}
-
-// exportObsidianSoon refreshes the Obsidian export shortly after notes
-// change, when automatic export is on. Bursts of saves export once; while
-// an export runs, further changes queue a single follow-up instead of
-// piling up goroutines. Settings are read when the export starts, so
-// turning automatic export off or changing the vault takes effect at once.
-func (s *Server) exportObsidianSoon() {
-	if _, _, auto := s.obsidianTarget(context.Background()); !auto {
-		return
-	}
-	s.obsidianMu.Lock()
-	defer s.obsidianMu.Unlock()
-	if s.obsidianRunning {
-		s.obsidianPending = true
-		return
-	}
-	if s.obsidianTimer != nil {
-		s.obsidianTimer.Stop()
-	}
-	s.obsidianTimer = time.AfterFunc(3*time.Second, s.runObsidianExport)
-}
-
-func (s *Server) runObsidianExport() {
-	s.obsidianMu.Lock()
-	if s.obsidianRunning {
-		s.obsidianPending = true
-		s.obsidianMu.Unlock()
-		return
-	}
-	s.obsidianRunning = true
-	s.obsidianMu.Unlock()
-
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
-	if vault, folder, auto := s.obsidianTarget(ctx); auto && vault != "" {
-		res, err := s.Lib.ExportObsidian(ctx, vault, folder)
-		event := map[string]any{"result": res}
-		if err != nil {
-			slog.Warn("obsidian export", "err", err)
-			event["error"] = err.Error()
-		}
-		s.Bus.Publish("obsidian_exported", event)
-	}
-	cancel()
-
-	s.obsidianMu.Lock()
-	s.obsidianRunning = false
-	again := s.obsidianPending
-	s.obsidianPending = false
-	s.obsidianMu.Unlock()
-	if again {
-		s.exportObsidianSoon()
+// knowledgeChanged queues device sync after notes change.
+func (s *Server) knowledgeChanged() {
+	if s.Data != nil {
+		s.Data.Soon(s.Ctx)
 	}
 }
 

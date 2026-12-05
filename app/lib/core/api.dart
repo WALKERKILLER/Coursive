@@ -125,6 +125,8 @@ class Api {
   Future<dynamic> delete(String path) => _send('DELETE', path);
 
   // Canvases use canonical ids: nb:<notebook> or lec:<lecture>.
+  String lectureCanvasPath(String id) => canvasPath('lec:$id');
+  String notebookCanvasPath(String id) => canvasPath('nb:$id');
   String canvasPath(String id) => '/api/canvases/${Uri.encodeComponent(id)}';
   Future<Map> listCanvasFolder(String id, [String path = '', String query = '']) async =>
       await get('${canvasPath(id)}/folder', {'path': path, if (query.isNotEmpty) 'q': query}) as Map;
@@ -172,6 +174,27 @@ class Api {
     'source_canvas_id': sourceCanvasId,
     'source_card_id': sourceCardId,
   });
+
+  Future<Map> materialPassage(String id, String path, {int offset = 0, int limit = 2000}) async =>
+      await get('${canvasPath(id)}/folder/passage', {'path': path, 'offset': '$offset', 'limit': '$limit'}) as Map;
+
+  Future<Map> verifyMaterialPassage(String id, String path, {required int offset, required int end, required String fingerprint}) async =>
+      await get('${canvasPath(id)}/folder/passage', {'path': path,'offset':'$offset','limit':'${end-offset}','fingerprint':fingerprint}) as Map;
+
+  /// Card, connection and file inventory, optionally ranked by viewport.
+  Future<Map> canvasManifest(String id, {List<double>? viewport, int? maxBytes}) async =>
+      await get('${canvasPath(id)}/manifest', {
+        if (viewport != null && viewport.length == 4 && viewport.every((n) => n.isFinite))
+          for (final (i, key) in ['x', 'y', 'w', 'h'].indexed) key: '${viewport[i]}',
+        if (maxBytes != null) 'max_bytes': '$maxBytes',
+      }) as Map;
+  Future<Map> canvasSignal(String id, Map<String, dynamic> event) async =>
+      await post('${canvasPath(id)}/signals', {...event, 'canvas_id': id}) as Map;
+  Future<Map> canvasSignalStatus(String id, String receipt) async =>
+      await get('${canvasPath(id)}/signals/${Uri.encodeComponent(receipt)}') as Map;
+
+  Future<List<String>> canvasSessions(String id) async =>
+      List<String>.from((await get('${canvasPath(id)}/sessions'))['sessions'] as List);
 
   /// Card notes kept with a canvas: summary, mastery and open questions.
   Future<dynamic> canvasMemory(String id) => get('${canvasPath(id)}/memory');
@@ -247,7 +270,7 @@ class Api {
     {'token': token},
   ).toString();
   Future<dynamic> searchStudySources(String lecture, String query) => post(
-    '/api/lectures/${Uri.encodeComponent(lecture)}/study-canvas/sources/search',
+    '${lectureCanvasPath(lecture)}/sources/search',
     {'query': query},
   );
   Future<dynamic> readStudySource(
@@ -256,17 +279,17 @@ class Api {
     int offset = 0,
     int limit = 12000,
   }) => post(
-    '/api/lectures/${Uri.encodeComponent(lecture)}/study-canvas/sources/read',
+    '${lectureCanvasPath(lecture)}/sources/read',
     {'source': source, 'offset': offset, 'limit': limit},
   );
   Future<dynamic> resolveStudySource(String lecture, Map source) => post(
-    '/api/lectures/${Uri.encodeComponent(lecture)}/study-canvas/sources/resolve',
+    '${lectureCanvasPath(lecture)}/sources/resolve',
     {'source': source},
   );
   // Only the app's notebook route constructs this typed namespace.
   String _boardApi(String key) => key.startsWith('notebook:')
-      ? '/api/notebooks/${Uri.encodeComponent(key.substring(9))}/canvas'
-      : '/api/lectures/${Uri.encodeComponent(key)}/study-canvas';
+      ? notebookCanvasPath(key.substring(9))
+      : lectureCanvasPath(key);
   // A rapid close and reopen can overlap a PUT and GET for the same source.
   // Other documents and ordinary canvas saves have independent queues.
   final _readingWrites = <String, Future<void>>{};
@@ -305,7 +328,7 @@ class Api {
         data,
       );
   Future<dynamic> importStudyMaterial(String lecture, String path) => post(
-    '/api/lectures/${Uri.encodeComponent(lecture)}/study-canvas/material',
+    '${lectureCanvasPath(lecture)}/material',
     {'path': path},
   );
   String studyMediaUrl(String id, String object) => uri(
@@ -319,10 +342,10 @@ class Api {
   Future<dynamic> cancelStudyMedia(String id, String task) =>
       delete('${_boardApi(id)}/media/${Uri.encodeComponent(task)}');
   Future<dynamic> studyPDFPage(String id, String source, int page) => get(
-    '/api/lectures/${Uri.encodeComponent(id)}/study-canvas/pdf-page?source=${Uri.encodeComponent(source)}&page=$page',
+    '${lectureCanvasPath(id)}/pdf-page?source=${Uri.encodeComponent(source)}&page=$page',
   );
   Future<dynamic> studyCanvas(String id) =>
-      get('/api/lectures/${Uri.encodeComponent(id)}/study-canvas');
+      get('${lectureCanvasPath(id)}/document');
   Future<dynamic> studyContext(String id, Map<String, dynamic> selection) =>
       post('${_boardApi(id)}/context', selection);
   Future<dynamic> startCanvasRun(Map<String, dynamic> request) =>
@@ -334,30 +357,22 @@ class Api {
 
   /// Whole-document saves retain version-4 image quarter_turns, sources and page-bound ink.
   Future<dynamic> saveStudyCanvas(String id, Map<String, dynamic> document) =>
-      put('/api/lectures/${Uri.encodeComponent(id)}/study-canvas', document);
+      put('${lectureCanvasPath(id)}/document', document);
   Future<dynamic> importStudyAsset(
     String id,
     String name,
     Stream<List<int>> data,
     int length,
   ) => upload(
-    '/api/lectures/${Uri.encodeComponent(id)}/study-canvas/assets',
+    '${lectureCanvasPath(id)}/assets',
     {'name': name},
     data,
     length,
   );
   Future<dynamic> importStudyCourseware(String id, String path) => post(
-    '/api/lectures/${Uri.encodeComponent(id)}/study-canvas/assets?path=${Uri.encodeComponent(path)}',
+    '${lectureCanvasPath(id)}/assets?path=${Uri.encodeComponent(path)}',
   );
 
-  /// Renders [page] of PDF bytes the app built, so the preview shows the
-  /// file that will be saved.
-  Future<dynamic> previewExportPDF(Uint8List pdf, int page) => upload(
-    '/api/export/pdf-preview',
-    {'page': '$page'},
-    Stream.value(pdf),
-    pdf.length,
-  );
   Future<dynamic> transcriptReview(String id) =>
       get('/agent/transcript-review/${Uri.encodeComponent(id)}');
   Future<dynamic> startTranscriptReview(String id) =>

@@ -10,14 +10,7 @@ import (
 	"os"
 	"path"
 	"strconv"
-	"strings"
 )
-
-func notebookStudy(action func(http.ResponseWriter, *http.Request) (any, error)) func(http.ResponseWriter, *http.Request) (any, error) {
-	return func(w http.ResponseWriter, r *http.Request) (any, error) {
-		return action(w, r.WithContext(library.WithNotebook(r.Context(), r.PathValue("id"))))
-	}
-}
 
 func studyError(e error) error {
 	if errors.Is(e, os.ErrNotExist) {
@@ -47,7 +40,7 @@ func (s *Server) createNotebook(w http.ResponseWriter, r *http.Request) (any, er
 }
 func (s *Server) studyCanvas(w http.ResponseWriter, r *http.Request) (any, error) {
 	id := r.PathValue("id")
-	standalone := strings.HasPrefix(r.URL.Path, "/api/notebooks/")
+	standalone := library.InNotebook(r.Context(), id)
 	if r.Method == "GET" {
 		var d library.StudyDocument
 		var e error
@@ -83,6 +76,10 @@ func (s *Server) studyCanvasImport(w http.ResponseWriter, r *http.Request) (any,
 	id := r.PathValue("id")
 	q := r.URL.Query()
 	name := q.Get("name")
+	if library.InNotebook(r.Context(), id) {
+		out, err := s.Lib.ImportNotebookAsset(r.Context(), id, name, http.MaxBytesReader(w, r.Body, library.StudyUploadLimit(name)+1), q.Get("paged") == "1")
+		return out, studyError(err)
+	}
 	reader := io.Reader(http.MaxBytesReader(w, r.Body, library.StudyUploadLimit(name)+1))
 	if rel := q.Get("path"); rel != "" {
 		f, e := s.Lib.StudySource(r.Context(), id, rel)
@@ -128,10 +125,10 @@ func (s *Server) studyMaterial(w http.ResponseWriter, r *http.Request) (any, err
 	return out, studyError(e)
 }
 
-func (s *Server) notebookPDFPage(w http.ResponseWriter, r *http.Request) (any, error) {
-	return canvasPDFPage(r, s.Lib.NotebookPDFPage)
-}
 func (s *Server) studyPDFPage(w http.ResponseWriter, r *http.Request) (any, error) {
+	if library.InNotebook(r.Context(), r.PathValue("id")) {
+		return canvasPDFPage(r, s.Lib.NotebookPDFPage)
+	}
 	return canvasPDFPage(r, s.Lib.StudyPDFPage)
 }
 func canvasPDFPage(r *http.Request, load func(context.Context, string, string, int) (library.StudyPDFPage, error)) (any, error) {
@@ -143,25 +140,9 @@ func canvasPDFPage(r *http.Request, load func(context.Context, string, string, i
 	return out, studyError(e)
 }
 
-// exportPDFPreview renders one page of a PDF the app is about to save.
-func (s *Server) exportPDFPreview(w http.ResponseWriter, r *http.Request) (any, error) {
-	page, e := strconv.Atoi(r.URL.Query().Get("page"))
-	if e != nil {
-		return nil, badRequest("页码无效")
-	}
-	out, e := library.PreviewPDF(r.Context(), http.MaxBytesReader(w, r.Body, library.PDFPreviewLimit+1), page)
-	return out, studyError(e)
-}
-
 func (s *Server) studyVideoFile(w http.ResponseWriter, r *http.Request) (any, error) {
 	s.studyMediaFile(w, r)
 	return nil, nil
-}
-
-func (s *Server) notebookAsset(w http.ResponseWriter, r *http.Request) (any, error) {
-	name := r.URL.Query().Get("name")
-	out, e := s.Lib.ImportNotebookAsset(r.Context(), r.PathValue("id"), name, http.MaxBytesReader(w, r.Body, library.StudyUploadLimit(name)+1), r.URL.Query().Get("paged") == "1")
-	return out, studyError(e)
 }
 
 func (s *Server) studyReadingPosition(w http.ResponseWriter, r *http.Request) (any, error) {

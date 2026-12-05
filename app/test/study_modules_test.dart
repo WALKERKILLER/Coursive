@@ -119,7 +119,8 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.byTooltip('放到画布').first);
     await t.pumpAndSettle();
-    expect(d.cards.where((c) => c.type == 'conversation'), hasLength(1));
+    expect(d.cards.where((c) => c.type == 'conversation'), isEmpty);
+    expect(find.byKey(const ValueKey('canvas-drawer')), findsOneWidget);
     await t.pumpWidget(const SizedBox());
     await t.pumpAndSettle();
   });
@@ -129,7 +130,7 @@ void main() {
     var created = 0;
     for (final notebook in [false, true]) {
       final api = AnswerApi(StudyDocument().json());
-      api.responses['/api/notebooks/fixture/canvas'] = api.doc;
+      api.responses['${api.notebookCanvasPath('fixture')}/document'] = api.doc;
       await fixture.open(t, api, notebook: notebook, onNewCanvas: () => created++);
       await t.tap(find.byTooltip('画布菜单'));
       await t.pumpAndSettle();
@@ -164,101 +165,39 @@ void main() {
   });
 
   testWidgets(
-    'independent conversation modules persist drafts; ordinary answers are not errors',
+    'drawer restores complete answers and ignores historical canvas operations',
     (t) async {
       final api = AnswerApi(StudyDocument().json());
       final key = await fixture.open(t, api);
       expect(find.byTooltip('课程资料'), findsNothing);
       await fixture.startShelfConversation(t);
-      await t.enterText(find.byType(TextField).last, 'first draft');
-      await t.pump(const Duration(seconds: 1));
-      await t.pumpAndSettle();
-      await fixture.startShelfConversation(t);
-      await t.enterText(find.byType(TextField).last, 'second question');
-      await t.tap(find.byTooltip('发送').last);
-      await t.pumpAndSettle();
-      expect(
-        find.textContaining(
-          'Model transport fixture answer',
-          findRichText: true,
-        ),
-        findsOneWidget,
-      );
-      expect(
-        key.currentState!.document!.cards
-            .where((c) => c.type == 'conversation')
-            .length,
-        2,
-      );
-      expect(api.request!['selection']['include_video'], false);
-      expect(
-        key.currentState!.document!.cards.any((c) => c.id == 'forbidden'),
-        false,
-      );
-      expect(find.text('预览并应用画布操作'), findsNothing);
-      expect(
-        api.conversations.values.any((c) => c['draft'] == 'first draft'),
-        true,
-      );
-      expect(
-        api.conversations.values.any(
-          (c) => (c['turns'] as List).any((v) => v['state'] == 'done'),
-        ),
-        true,
-      );
-      await key.currentState!.flush();
-      await t.pumpWidget(const SizedBox());
-      await t.pumpAndSettle();
-      for (final conversation in api.conversations.values) {
-        for (final turn in conversation['turns'] as List) {
-          turn['state'] = 'pending';
-          turn['result'] = {
-            'operations': [
-              {'op': 'create', 'id': 'legacy-card'},
-            ],
-            'sources': [],
-          };
-        }
+      final input = find.byKey(const ValueKey('drawer-input'));
+      for (final question in ['first question', 'second question']) {
+        await t.enterText(input, question);
+        await t.tap(find.byTooltip('发送问题'));
+        await t.pumpAndSettle();
       }
+      final saved = api.conversations.values.single;
+      expect((saved['turns'] as List).map((t) => t['state']), ['done', 'done']);
+      expect(key.currentState!.document!.cards, isEmpty);
+      saved['turns'][0]['state'] = 'pending';
+      saved['turns'][0]['result'] = {
+        'operations': [
+          {'op': 'create', 'id': 'legacy-card'},
+        ],
+      };
+      await fixture.close(t);
       final reopened = await fixture.open(t, api);
-      expect(find.byTooltip('发送'), findsNothing);
-      await t.tap(find.byKey(const ValueKey('study-ai-tab')));
+      await t.tap(find.byKey(const ValueKey('drawer-capsule')));
       await t.pumpAndSettle();
-      expect(find.text('预览并应用画布操作'), findsNothing);
-      expect(find.text('历史画布操作已停用，回答仍保留在对话中。'), findsOneWidget);
-      expect(
-        reopened.currentState!.document!.cards.any(
-          (c) => c.id == 'legacy-card',
-        ),
-        false,
-      );
-      expect(
-        find.textContaining(
-          'Model transport fixture answer',
-          findRichText: true,
-        ),
-        findsOneWidget,
-      );
-      // History is available in the sidebar without visible conversation cards.
-      final threads = reopened.currentState!.document!.cards
-          .where((c) => c.type == 'conversation')
-          .toList();
-      await t.tap(find.text(threads.last.title));
-      await t.pumpAndSettle();
-      await t.tap(find.widgetWithText(MenuItemButton, threads.first.title));
-      await t.pumpAndSettle();
-      expect(
-        t
-            .widgetList<TextField>(find.byType(TextField))
-            .any((v) => v.controller?.text == 'first draft'),
-        true,
-      );
-      await t.pumpWidget(const SizedBox());
-      await t.pumpAndSettle();
+      expect(find.text('first question'), findsOneWidget);
+      expect(find.text('second question'), findsOneWidget);
+      expect(reopened.currentState!.document!.cards, isEmpty);
+      await fixture.close(t);
     },
   );
   testWidgets(
-    'sidebar preserves drafts, yields canvas input and pins only on request',
+    'conversation cards retain drafts while folded and pins only on request',
     (t) async {
       final doc = StudyDocument()
         ..camera = Offset.zero
@@ -282,16 +221,16 @@ void main() {
       await t.tap(find.byKey(const ValueKey('study-ai-tab')));
       await t.pumpAndSettle();
       await t.enterText(find.byType(TextField).last, '保留这份草稿');
-      await t.tap(find.byKey(const ValueKey('study-ai-close')));
+      await t.tap(find.byTooltip('收起小 C').hitTestable().last);
       await t.pumpAndSettle();
-      expect(find.byTooltip('发送'), findsNothing);
+      expect(find.byTooltip('发送问题'), findsNothing);
       final camera = key.currentState!.document!.camera;
       await t.dragFrom(const Offset(1300, 600), const Offset(-100, 40));
       await t.pumpAndSettle();
       expect(
         key.currentState!.document!.camera,
         isNot(camera),
-        reason: 'An offstage sidebar must not intercept canvas gestures',
+        reason: 'a folded card leaves the canvas available',
       );
       await t.tap(find.byKey(const ValueKey('study-ai-tab')));
       await t.pumpAndSettle();
@@ -299,27 +238,25 @@ void main() {
         t.widget<TextField>(find.byType(TextField).last).controller!.text,
         '保留这份草稿',
       );
-      await t.tap(find.byTooltip('发送'));
+      await t.tap(find.byTooltip('发送问题'));
       await t.pumpAndSettle();
       final d = key.currentState!.document!;
       expect(d.cards.where((c) => c.type == 'text'), hasLength(1));
-      await t.tap(find.text('留在画布'));
+      await t.tap(find.byTooltip('贴到画布'));
       await t.pumpAndSettle();
       final pinned = d.cards.last;
       expect(pinned.type, 'text');
       expect(pinned.text, 'Model transport fixture answer');
       expect(pinned.sources.single.objectId, 'text');
-      expect(find.byTooltip('发送'), findsNothing);
       await key.currentState!.flush();
       expect(StudyDocument.fromJson(api.doc).cards.last.text, pinned.text);
       // The answer now leads back to its card instead of pinning a copy.
       await t.tap(find.byKey(const ValueKey('study-ai-tab')));
       await t.pumpAndSettle();
-      expect(find.text('留在画布'), findsNothing);
-      await t.tap(find.text('已在画布 · 查看'));
+      expect(find.byTooltip('贴到画布'), findsOneWidget);
+      await t.tap(find.byTooltip('贴到画布'));
       await t.pumpAndSettle();
       expect(d.cards.where((c) => c.type == 'text'), hasLength(2));
-      expect(find.byTooltip('发送'), findsNothing);
       d.undo();
       await t.pumpAndSettle();
       expect(d.cards.any((c) => c.id == pinned.id), false);
@@ -337,11 +274,11 @@ void main() {
     expect(t.takeException(), isNull);
     await t.tap(find.byKey(const ValueKey('study-ai-tab')));
     await t.pumpAndSettle();
-    final send = t.getRect(find.byTooltip('发送'));
+    final send = t.getRect(find.byTooltip('发送问题'));
     expect(send.right, lessThanOrEqualTo(400));
     expect(send.bottom, lessThanOrEqualTo(800));
     await t.enterText(find.byType(TextField).last, 'phone question');
-    await t.tap(find.byTooltip('发送'));
+    await t.tap(find.byTooltip('发送问题'));
     await t.pumpAndSettle();
     expect(t.takeException(), isNull);
     expect(

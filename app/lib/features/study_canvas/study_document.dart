@@ -1277,3 +1277,12 @@ StudySelectionKind studyCardSelectionKind(StudyCard card) =>
       'lecture' || 'video' => StudySelectionKind.video,
       _ => StudySelectionKind.other,
     };
+
+/// Saving a long answer or a multi-section deliverable requires batch review.
+/// Older turn sidecars carry only text, so the structural checks apply to them too.
+bool studyAnswerNeedsDraft(Map turn) {
+  if (turn['result']?['keep_mode'] == 'draft') return true;
+  final answer = turn['answer'] as String? ?? '';
+  return answer.runes.length > 1400 ||
+      RegExp(r'^#{1,2}\s+\S', multiLine:true).allMatches(answer).length > 1;
+}

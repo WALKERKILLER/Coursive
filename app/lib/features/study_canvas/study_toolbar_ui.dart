@@ -280,8 +280,21 @@ extension _StudyToolbars on StudyCanvasState {
   List<Widget> _navigationActions() => [
     _topAction('返回', Icons.arrow_back, widget.onBack),
     _topAction('页面与材料', Icons.view_sidebar_outlined, _pageIndex),
-    _topAction(l10n.folderRoot, Icons.folder_open_outlined, _openMaterialFolder),
-    _topAction(l10n.studyOpenAIConversation, Icons.forum_outlined, _ask, key: const ValueKey('study-ai-tab')),
+    _topAction(
+      l10n.folderRoot,
+      Icons.folder_open_outlined,
+      _openMaterialFolder,
+    ),
+    _topAction(l10n.studyOpenAIConversation, Icons.forum_outlined, () {
+      final archive = _threads
+          .where((c) => !c.canvasAside && c.id == _activeConversation)
+          .firstOrNull;
+      if (archive != null && _selection.isEmpty && _regionSelection == null) {
+        _activateThread(archive.id);
+      } else {
+        unawaited(_ask());
+      }
+    }, key: const ValueKey('study-ai-tab')),
     if (!widget.standalone)
       _topAction(
         l10n.studyShelf,
@@ -528,12 +541,6 @@ extension _StudyToolbars on StudyCanvasState {
                         title: const Text('视频'),
                         onTap: () => Navigator.pop(c, _videoModules),
                       ),
-                      if (context.read<PluginStore?>()?.supportsLessonStudy == true)
-                        ListTile(
-                          leading: const Icon(Icons.school_outlined),
-                          title: Text(l10n.lessonStudyStart),
-                          onTap: () => Navigator.pop<VoidCallback>(c, () => _openLesson()),
-                        ),
                     ],
                     for (final card in document!.cards)
                       ListTile(
