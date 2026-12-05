@@ -151,9 +151,14 @@ func (s *Server) hostOnly(f func(http.ResponseWriter, *http.Request) (any, error
 // HostKeyHeader carries Server.HostKey.
 const HostKeyHeader = "X-Coursive-Host-Key"
 
+// Both metadata routes address entries in the same sessions-meta.json.
+func validSessionID(id string) bool {
+	return id != "" && len(id) <= 256 && !strings.ContainsAny(id, "/\\\x00\r\n")
+}
+
 func (s *Server) editAgentSession(_ http.ResponseWriter, r *http.Request) (any, error) {
 	id := r.PathValue("session")
-	if id == "" || len(id) > 256 || strings.ContainsAny(id, "/\\\x00\r\n") {
+	if !validSessionID(id) {
 		return nil, badRequest("会话标识无效")
 	}
 	var kind *datasync.SessionKind

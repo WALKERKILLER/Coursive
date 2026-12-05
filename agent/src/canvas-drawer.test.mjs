@@ -4,7 +4,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { CanvasRunner } from "./canvas-agent.mjs";
-import { drawerRequest } from "./canvas-drawer.mjs";
+import { drawerRequest, DrawerContext, DRAWER_CONTEXT_BYTES } from "./canvas-drawer.mjs";
 import { CanvasSignalLearner } from "./canvas-signals.mjs";
 import { MemoryStore,canvasMemoryPath,courseMemoryPath } from "./memory.mjs";
 
@@ -17,7 +17,12 @@ test("drawer runs send only this turn's chips and lazy evidence, even when an ea
  const runner=new CanvasRunner({currentModel:async()=>({id:"fixture"}),runtime:{completeSimple:async(_m,input)=>{
   const text=JSON.stringify(input.messages);
   assert.match(text,/reading.md/);assert.match(text,/canvas memory/);
-  assert.doesNotMatch(text,/old-secret|old-pixels/);
+  assert.doesNotMatch(text,/old-secret|old-pixels|old-marker/);
+  assert.equal(input.messages[0].role,"user");
+  assert.match(input.messages[0].content[0].text,/解释这个图/);
+  assert.equal(input.messages[1].role,"assistant");
+  assert.match(input.messages[1].content[0].text,/承接上次/);
+  assert.match(text,/非原始证据/);
   assert(input.tools.some(t=>t.name==="search_course_materials"));
   if(!input.messages.some(m=>m.role==="toolResult"))return {role:"assistant",stopReason:"toolUse",usage:{},content:[{type:"toolCall",name:"read_material_passage",id:"read",arguments:{path:"reading.md"}}]};
   assert.match(text,/authorized original/);
@@ -30,11 +35,11 @@ test("drawer runs send only this turn's chips and lazy evidence, even when an ea
    calls.push(path);
    if(path.includes("/manifest?"))return manifest;
    if(path.endsWith("/context")){assert.deepEqual(body.objects,[]);return {revision:2,object_ids:[],sources:[]};}
-   if(path.includes("/conversations/"))return {turns:[{...turn,id:"old",question:"old-secret",context_scope:"course",attachments:[{id:"old-pixels"}]},turn]};
+   if(path.includes("/conversations/"))return {turns:[{...turn,id:"old",question:"解释这个图",answer:"承接上次 [[e:old-marker]]",context_key:"previous-selection",selected_excerpt:{text:"old-secret"},chips:[{quote:"old-secret"}],context_scope:"course",attachments:[{id:"old-pixels"}]},turn]};
    if(path.includes("/folder/passage?"))return {path:"reading.md",offset:0,end:19,text:"authorized original",fingerprint:"fingerprint"};
    assert.fail(path);
   }});
- const started=await runner.start({...request,attachments:[{id:"old-pixels",sha256:"old"}],context_scope:"course"});
+ const started=await runner.start({...request,question:"再详细一点",attachments:[{id:"old-pixels",sha256:"old"}],context_scope:"course"});
  await runner.jobs.get(started.id).done;
  const result=runner.status(started.id);assert.equal(result.state,"done",result.error);
  assert.equal(result.evidence[0].anchor.original_path,"reading.md");
@@ -67,17 +72,41 @@ test("canvas signal learning checks real actions, scopes files, bounds writes an
  assert.equal(await deliver("answer_pasted",{card_id:"missing"}),"failed");
  assert.equal(await deliver("answer_pasted",{card_id:"card"}),"saved");
  assert.match((await store.read(canvasMemoryPath(canvas))).content,/保存这条/);
+ assert.match((await store.read(canvasMemoryPath(canvas))).content,/answer_pasted -->/);
  assert.notEqual(canvasMemoryPath("lec:A"),canvasMemoryPath("nb:A"));
+ // A receipt written by an older host has no kind field. It must still
+ // deduplicate after restart and count toward the daily budget.
+ const saved=await store.read(canvasMemoryPath(canvas));
+ await store.write(canvasMemoryPath(canvas),saved.content.replace(" answer_pasted -->"," -->"),saved.hash);
  learner=new CanvasSignalLearner({store,call,enabled:()=>enabled});
  assert.equal(await deliver("answer_pasted",{card_id:"card"}),"duplicate");
  assert.equal(await deliver("proposal_accepted",{source_id:"p"}),"saved");
  assert.match((await store.read(courseMemoryPath("course"))).content,/课程梳理/);
- assert.equal(await deliver("explicit_correction",{scope:"preferences"}),"saved");
- assert.match((await store.read("preferences.md")).content,/流程图/);
+ const prefs=await store.current("preferences.md");
+ await assert.rejects(deliver("explicit_correction",{scope:"preferences"}),/范围无效/);
+ assert.equal(await store.current("preferences.md"),prefs);
+ assert.equal(await deliver("explicit_correction",{scope:"course"}),"saved");
+ assert.match((await store.read(courseMemoryPath("course"))).content,/\[学习者纠偏\].*流程图.*explicit_correction -->/);
+ assert.match((await store.read(courseMemoryPath("course"))).content,/\[已接受草稿\].*proposal_accepted -->/);
+ assert.match((await store.read(canvasMemoryPath(canvas))).content,/\[已贴入回答\]/);
  assert.equal(await deliver("explicit_correction",{session_id:"foreign"}),"failed");
  fail=true;
  assert.equal(await deliver("proposal_accepted",{source_id:"other"}),"failed");
  fail=false;
  for(let i=0;i<8;i++){answer.id="extra-"+i;assert.equal(await deliver("answer_pasted",{card_id:"card"}),i===7?"budget":"saved");}
  assert.throws(()=>learner.submit({kind:"explicit_correction",source_id:"t",event_id:"evt",canvas_id:canvas,session_id:sid,summary:"电话 13812345678"}));
+});
+
+test("sixteen richly annotated focus chips stay within the serialized UTF-8 prompt budget",()=>{
+ const text="😀漢".repeat(2000);
+ const chips=Array.from({length:16},(_,i)=>({id:"chip-"+i,kind:"passage",label:"段落"+i,quote:text.slice(0,4000),anchor:{object_id:"card-"+i,start:20,end:60,quote:text,stroke_ids:["stroke".repeat(100)]}}));
+ const sources=chips.map(c=>({id:c.id,label:c.label,anchor:c.anchor,text}));
+ const drawer=new DrawerContext("/canvas",{canvas_id:canvas,cards:[],files:[]},chips,[{text:"历史记忆"}],null);
+ const raw=drawer.prompt({sources}), prompt=JSON.parse(raw);
+ assert(Buffer.byteLength(raw)<=DRAWER_CONTEXT_BYTES);
+ assert.equal(prompt.truncated,true);
+ assert.equal(prompt.focus.length,16);
+ assert.equal(prompt.attached.length,16);
+ for(const item of prompt.focus){assert(item.text.length>0);assert.equal(item.anchor.start,20);}
+ assert.doesNotMatch(raw,/stroke_ids/);
 });
