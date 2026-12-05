@@ -176,6 +176,15 @@ class Api {
   });
 
   /// Card notes kept with a canvas: summary, mastery and open questions.
+  Future<Map> canvasManifest(String id, {List<double>? viewport, int? maxBytes}) async =>
+      await get('${canvasPath(id)}/manifest', {
+        if (viewport != null)
+          for (final (i, key) in ['x', 'y', 'w', 'h'].indexed) key: '${viewport[i]}',
+        if (maxBytes != null) 'max_bytes': '$maxBytes',
+      }) as Map;
+  Future<List<String>> canvasSessions(String id) async =>
+      List<String>.from((await get('${canvasPath(id)}/sessions'))['sessions'] as List);
+
   Future<dynamic> canvasMemory(String id) => get('${canvasPath(id)}/memory');
   Future<dynamic> patchCardMemory(
     String id,

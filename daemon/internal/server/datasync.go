@@ -172,7 +172,7 @@ func (s *Server) editAgentSession(_ http.ResponseWriter, r *http.Request) (any, 
 		logName = r.URL.Query().Get("log")
 	}
 	if err := s.Data.EditSessionKind(r.Context(), id, kind, logName); err != nil {
-		if errors.Is(err, datasync.ErrSessionLogMismatch) {
+		if errors.Is(err, datasync.ErrSessionLogMismatch) || errors.Is(err, datasync.ErrSessionOwner) {
 			return nil, apiError{http.StatusConflict, err.Error()}
 		}
 		return nil, dataErr(err)

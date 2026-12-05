@@ -198,6 +198,15 @@ export const deleteCanvas = (id, { onlyEmpty = false } = {}) => api('DELETE', ca
 // Copies a card of another canvas into id's files; the caller places and saves it.
 export const forkCard = (id, sourceCanvasId, sourceCardId) => api('POST', canvasPath(id) + '/fork-card', { source_canvas_id: sourceCanvasId, source_card_id: sourceCardId });
 // Card notes kept with a canvas; never a source to cite.
+export function canvasManifest(id, viewport, maxBytes) {
+ const query=new URLSearchParams();
+ if(viewport) for(const [index,name] of ["x","y","w","h"].entries()) query.set(name,String(viewport[index]));
+ if(maxBytes!==undefined) query.set("max_bytes",String(maxBytes));
+ return get(canvasPath(id)+"/manifest"+(query.size?"?"+query:""));
+}
+export const canvasSessions = id => get(canvasPath(id)+"/sessions");
+export const bindCanvasSession = (id,session) => hostApi("PUT",canvasPath(id)+"/sessions/"+encodeURIComponent(session));
+
 export const canvasMemory = (id) => get(canvasPath(id) + '/memory');
 export const patchCardMemory = (id, card, patch) => api('PATCH', canvasPath(id) + '/memory/cards/' + encodeURIComponent(card), patch);
 export const unifiedSearch = (q, { canvasId, packId, limit } = {}) => get('/api/unified-search?' + searchParams({ q, canvas_id: canvasId, pack_id: packId, limit }));

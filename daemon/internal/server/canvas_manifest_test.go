@@ -1,0 +1,116 @@
+package server
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/walkerkiller/coursive/daemon/internal/library"
+)
+
+func TestCanvasManifestWireBudgetAndOwnership(t *testing.T) {
+	s := folderIntegratedServer(t, t.TempDir())
+	s.HostKey = "fixture-host"
+	h := s.Handler()
+	send := func(method, path string, host bool) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(method, path, nil)
+		req.Header.Set("Authorization", "Bearer fixture")
+		if host {
+			req.Header.Set(HostKeyHeader, s.HostKey)
+		}
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, req)
+		return w
+	}
+	one, err := s.Lib.CreateCanvas(s.Ctx, "索引", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	two, err := s.Lib.CreateCanvas(s.Ctx, "独立", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	base := "/api/canvases/" + url.PathEscape(one.ID)
+	other := "/api/canvases/" + url.PathEscape(two.ID)
+	raw := strings.TrimPrefix(one.ID, "nb:")
+	d, err := s.Lib.NotebookCanvas(s.Ctx, raw, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	layer := d.Layers[0].ID
+	for i := range 100 {
+		d.Objects = append(d.Objects, library.StudyObject{ID: fmt.Sprintf("c%03d", i), Layer: layer, Type: "text", Title: "卡<&>" + fmt.Sprint(i), Text: "PRIVATE BODY", X: float64(i * 100), W: 80, H: 60})
+	}
+	d.Connections = []library.StudyConnection{{ID: "edge", From: "c088", To: "c089", Label: "邻近", FromEdge: "right", ToEdge: "left"}}
+	if _, err = s.Lib.NotebookCanvas(s.Ctx, raw, &d); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = s.Lib.CreateMaterialDirectory(s.Ctx, one.ID, "讲义"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = s.Lib.UploadFolderMaterial(s.Ctx, one.ID, "讲义/地址.md", strings.NewReader("PRIVATE ORIGINAL")); err != nil {
+		t.Fatal(err)
+	}
+	w := send("GET", base+"/manifest?x=8800&y=0&w=180&h=60&max_bytes=1024", false)
+	var m library.CanvasManifest
+	if w.Code != 200 || w.Body.Len() > 1024 || strings.Contains(w.Body.String(), "PRIVATE") || json.Unmarshal(w.Body.Bytes(), &m) != nil {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	if !m.Truncated || len(m.Cards) < 2 || m.Cards[0].ID != "c088" && m.Cards[0].ID != "c089" || len(m.Edges) != 1 || m.Edges[0].ToEdge != "left" || !slices.Contains(m.Files, "讲义/地址.md") {
+		t.Fatal(m)
+	}
+	for _, query := range []string{"?w=200", "?max_bytes=120", "?x=NaN&y=0&w=1&h=1"} {
+		if got := send("GET", base+"/manifest"+query, false); got.Code != 400 {
+			t.Fatal(query, got.Code)
+		}
+	}
+	if got := send("GET", other+"/manifest", false); got.Code != 200 {
+		t.Fatal(got.Body.String())
+	}
+	if _, err := os.Stat(filepath.Join(s.Lib.Root, "notebooks", strings.TrimPrefix(two.ID, "nb:"), "materials")); !os.IsNotExist(err) {
+		t.Fatal("manifest created a material directory", err)
+	}
+	putFolderIntegration(t, s.Data.Roots.Data, "agent/sessions-meta.json", `{"existing":{"kind":"chat","extra":true}}`)
+	putFolderIntegration(t, s.Data.Roots.Data, "agent/sessions/legacy.jsonl", "{\"type\":\"session\",\"id\":\"legacy\"}\n")
+	if got := send("PUT", base+"/sessions/no-key", false); got.Code != 403 {
+		t.Fatal(got.Code)
+	}
+	for _, id := range []string{"existing", "legacy"} {
+		if got := send("PUT", base+"/sessions/"+id, true); got.Code != 409 {
+			t.Fatal(id, got.Code, got.Body.String())
+		}
+	}
+	var wg sync.WaitGroup
+	for i := range 20 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			w := send("PUT", base+fmt.Sprintf("/sessions/s%02d", i), true)
+			if w.Code != 200 {
+				t.Error(w.Code, w.Body.String())
+			}
+		}()
+	}
+	wg.Wait()
+	if got := send("PUT", base+"/sessions/s00", true); got.Code != 200 {
+		t.Fatal(got.Code)
+	}
+	if got := send("PUT", other+"/sessions/s00", true); got.Code != 409 {
+		t.Fatal(got.Code)
+	}
+	var list struct{ Sessions []string }
+	w = send("GET", base+"/sessions", false)
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &list) != nil || len(list.Sessions) != 20 || !slices.IsSorted(list.Sessions) {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	if w = send("GET", other+"/sessions", false); w.Code != 200 || strings.Contains(w.Body.String(), "s00") {
+		t.Fatal(w.Code, w.Body.String())
+	}
+}

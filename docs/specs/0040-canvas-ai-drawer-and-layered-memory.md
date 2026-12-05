@@ -1,0 +1,89 @@
+# Canvas assistant drawer and layered memory
+
+Artifact-Version: 1
+Status: Approved
+Approved-By: deployment owner, 2026-12-05
+
+## Intent
+
+A learner can ask about a selection without moving the paper or leaving a chat widget among their notes. The assistant can see the selection and a small map, find evidence on demand and remember an explicit learning outcome. Local canvas files, course folders, sync ownership, classic video navigation and scheduled-task approval retain their existing contracts.
+
+## Contract
+
+### Drawer and durable canvas content
+
+Each canvas opens with a capsule at the upper right. Opening it or asking from a card, a lasso, a PDF or a Markdown selection (including focused readers) slides a right-aligned drawer over the existing canvas. Its width is 360–420 logical pixels where space permits, capped at the available width on narrower devices. Opening, pinning and closing keep the underlying viewport size, world transform and saved device viewport identical. An unpinned drawer dismisses on a blank-paper tap. A pinned drawer leaves uncovered paper interactive for handwriting and reading.
+
+Each pending focus is a removable chip above the composer. The scope line names the live focus count and map. Typing @ searches the associated course or standalone materials directory. Selecting an original attaches its relative identity. Reading its contents requires a bounded tool call. Sending freezes that turn’s chips on its user bubble and clears the composer’s chips after the turn is admitted. A rejected send preserves the draft. New selections can be attached while an earlier response streams. Image bytes belong to the selected turn only. Reopening the same canvas restores its own conversation. A different canvas cannot resume it by guessing its session ID.
+
+Saved passageAside cards retain their source anchors, text and transcript. Their read-only view offers continuation in this canvas’s drawer. Opening or continuing a historical card does not mutate its saved content. New questions create zero canvas objects.
+
+A verified citation uses the existing source resolver to focus the source card, select the PDF page or seek the recording. A missing or stale target reports the problem without jumping to an unrelated item. An explicit paste creates one plain Markdown card at the source or beside the current view and shows a thin dashed link to the source card or recorded region. The body contains the accepted answer. It carries no model picker or chat controls. An answer with a long handout or multiple proposed cards goes through [reviewed proposals](0038-local-canvas-files.md). Accepting writes one batch; undo operates on that batch. Retried actions preserve card and event identity.
+
+### Per-turn context
+
+The application sends a typed canvas identity, session and turn IDs, a viewport in world coordinates and only the focus explicitly attached to that turn. The following JSON Schema defines the context envelope; the existing source anchor carries UTF-16 text offsets, numbered PDF pages, relative image regions or millisecond recording times as applicable. Region images are bounded crops from the canvas at the selected resolution. A file chip supplies a path relative to its authorized materials directory.
+
+```json
+{
+  "type": "object", "additionalProperties": false,
+  "required": ["canvas_id", "session_id", "turn_id", "viewport", "chips"],
+  "properties": {
+    "canvas_id": {"type":"string","pattern":"^(lec|nb):.+"},
+    "session_id": {"type":"string","minLength":1},
+    "turn_id": {"type":"string","minLength":1},
+    "viewport": {"type":"array","minItems":4,"maxItems":4,"items":{"type":"number"}},
+    "chips": {"type":"array","maxItems":16,"items":{"type":"object","additionalProperties":false,"required":["id","kind","label"],"properties":{
+      "id":{"type":"string","minLength":1},"kind":{"enum":["card","passage","region","file"]},"label":{"type":"string"},
+      "object_id":{"type":"string"},"path":{"type":"string"},"quote":{"type":"string"},"anchor":{"type":"object"},
+      "attachment_id":{"type":"string"}
+    }}}
+  }
+}
+```
+
+L1 contains bounded focus text, metadata, exact locations and explicitly attached visual evidence. Removed chips, old pixels and the previous turn’s implicit selections do not enter the new request. L2 is the daemon manifest. L3 searches the authorized course’s SQLite FTS5 trigram index or the scoped materials directory and reads a selected passage through a bounded, fingerprinted evidence tool. Search hits and memory are leads. Only resolved evidence can issue a citation. Opening the drawer or building the prompt never fetches a PDF, parser cache, complete transcript or unplaced original body.
+
+### Canonical manifest and session index
+
+`GET /api/canvases/{id}/manifest` accepts finite world-space `x,y,w,h` together and optional `max_bytes` (1024–8192, default 6144). The byte limit includes the complete UTF-8 response. Rank visible-layer cards intersecting the viewport first, then by distance to its center with a stable ID tie-break. Include edges only when both endpoints survive. Preserve edge sides and bounded labels. Reserve room for relative original filenames as well as cards and edges; mark omitted results with `truncated`. The folder listing covers nested materials, excludes private or linked entries and reads no original bytes. Fetching the map does not record a visit or change the canvas. Invalid geometry or limits return 400; an unknown canvas returns 404.
+
+```json
+{
+  "type":"object","additionalProperties":false,
+  "required":["canvas_id","title","course_id","cards","edges","files","truncated"],
+  "properties":{
+    "canvas_id":{"type":"string"},"title":{"type":"string"},"course_id":{"type":"string"},
+    "cards":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["id","title","type","group"],"properties":{"id":{"type":"string"},"title":{"type":"string"},"type":{"type":"string"},"group":{"type":"string"}}}},
+    "edges":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["from","to","label"],"properties":{"from":{"type":"string"},"to":{"type":"string"},"label":{"type":"string"},"from_edge":{"type":"string"},"to_edge":{"type":"string"}}}},
+    "files":{"type":"array","items":{"type":"string"}},"truncated":{"type":"boolean"}
+  }
+}
+```
+
+`GET /api/canvases/{id}/sessions` returns `{"sessions":["session-id"]}` sorted by ID. The host binds a session with `PUT /api/canvases/{id}/sessions/{session}`. Record the validated canvas and its daemon-derived course in the existing agent/sessions-meta.json entry. Repeating the same binding succeeds. Binding an ID owned by another canvas or an existing general session returns 409. Both clients keep using the existing auth boundary; only the assistant host may bind. Under the existing datasync operation lock, re-read the latest index, preserve other entries and unknown fields, and atomically replace it. Missing canvas_id on older entries grants no canvas ownership. Standalone sessions stay outside course-folder sync.
+
+### Memory layers and signals
+
+| Layer | Durable owner | Read and write boundary |
+|---|---|---|
+| Conversation | Existing turn records and sessions-meta.json | Restore only sessions bound to this exact typed canvas ID. Chips and evidence belong to their originating turn. |
+| Card | Existing study-memory.json | Card mastery, summary and questions retain their current scope. They guide study and cannot serve as citations. |
+| Canvas and course | Agent memory/canvases/&lt;slug&gt;.md and memory/courses/&lt;id&gt;.md | Load the bound canvas and associated course within a byte budget. The canvas slug hashes the complete typed UTF-8 ID, including its prefix, into a safe filename. Course slugs retain the existing mapping. |
+| Learner | Agent memory/profile.md and memory/preferences.md | Use the existing pinned-memory budget. Only an explicit learner-level correction can promote a fact to this scope. |
+
+Only three interactive receipts may trigger asynchronous distillation: an accepted proposal, an explicitly pasted answer, or a learner-confirmed correction. Ordinary dialog and scheduled runs do not promote chat to durable canvas, course or learner memory. The user can disable signal learning. Signal learning defaults to off. Apply a bounded summary, cap work per event and queue, and discard pending data when disabled. A failed or budget-rejected write leaves the accepted action intact and reports the memory outcome separately. Keep a stable receipt with its derived entry to deduplicate replay after restart. Updates go through the existing sensitiveKind and base_hash checks, including retries after contention. A stale event cannot undo a newer explicit correction.
+
+The event envelope is an object with required strings `event_id`, `canvas_id`, `source_id`, `kind` (one of `proposal_accepted`, `answer_pasted`, `explicit_correction`) and `summary`. Receipts identify the accepted proposal batch, pasted turn or confirmed correction. Resolve the receiving scope from the authenticated action and bound canvas. Reject event-shaped content supplied by a model, an ordinary question or a scheduler.
+
+## Plan
+
+Land the daemon projection, guarded session ownership and client access first. Add turn-scoped orchestration, cited retrieval and signal learning in the agent. Integrate the drawer with the split canvas controllers, focused readers and reviewed proposal transactions.
+
+## Verification
+
+Exercise byte-accurate multibyte truncation, viewport priority, edge closure, nested filenames, concurrent binds and sync-index preservation in isolated Go fixtures. Exercise two-canvas isolation, removed chips, no unsolicited file or image reads, verified citations, bounded signals, retries after restart and protected memory in Node. Drive the real Flutter send, pin, blank tap, writing, @ completion, citation, paste, proposal-accept, batch-undo and historical continuation paths. Compare actual canvas rectangles, camera and persisted viewport, including narrow screens. Run the repository gates, architecture check, analyzer, full Flutter suite, gofmt, go vet, race-enabled Go tests and Node checks on each delivery branch.
+
+## Evidence
+
+[Daemon wire and concurrent binding regression](../../daemon/internal/server/canvas_manifest_test.go) covers wire size, near cards, connected edges, filenames and session isolation.

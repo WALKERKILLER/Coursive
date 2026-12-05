@@ -73,6 +73,9 @@ func (s *Service) EditSessionKind(ctx context.Context, id string, kind *SessionK
 			}
 			delete(meta, id)
 		} else {
+			if meta[id]["kind"] == "canvas" {
+				return ErrSessionOwner
+			}
 			next := maps.Clone(meta[id])
 			if next == nil {
 				next = map[string]any{}
