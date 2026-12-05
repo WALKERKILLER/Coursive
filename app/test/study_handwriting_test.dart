@@ -8,7 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:coursive/features/study_canvas/study_document.dart';
 import 'support/study_canvas.dart' as fixture;
 import 'support/study_ink.dart';
-import 'support/study_selection.dart' show SelectionApi;
+import 'support/study_selection.dart' show SelectionApi, settleAsync;
 
 void main() {
   test('lasso selects sparse crossing segments and whole gesture, excludes hidden layers', () {
@@ -421,33 +421,31 @@ void main() {
       await selectInk(t);
       final before = key.currentState!.document!.cards.single.rect;
       await t.tap(find.text('问 AI').last);
-      await t.pumpAndSettle();
+      await settleAsync(t);
       expect(api.request, isNull);
-      await t.enterText(
-        find.byKey(const ValueKey('study-quick-question')),
-        '解释选区',
-      );
-      await t.runAsync(() async {
-        await t.tap(find.byTooltip('发送问题'));
-        for (var i = 0; i < 80 && api.request == null; i++) {
-          await t.pump();
-          await Future<void>.delayed(const Duration(milliseconds: 10));
-        }
-      });
+      await t.enterText(find.byKey(const ValueKey('drawer-input')), '解释选区');
+      await t.tap(find.byTooltip('发送问题'));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 400));
       await t.pumpAndSettle();
       expect(api.request?['question'], '解释选区');
-      final aside = key.currentState!.document!.cards.singleWhere((card) => card.canvasAside);
-      expect(aside.sources.first.kind, 'ink');
-      final anchor = StudyAnchor.fromJson(aside.sources.first.json());
+      expect(
+        key.currentState!.document!.cards.where((card) => card.canvasAside),
+        isEmpty,
+      );
+      final chip = (api.request!['drawer']['chips'] as List).singleWhere(
+        (c) => c['kind'] == 'region',
+      );
+      final anchor = StudyAnchor.fromJson(chip['anchor']);
       expect(anchor.strokeIds, ['s']);
       expect(anchor.inkRegion!.right, lessThan(.8));
       final doc = key.currentState!.document!;
       final target = doc.linkedInkBounds(anchor.strokeIds, region: anchor.inkRegion)!;
       expect(target.right, closeTo(530, 2));
       expect(doc.linkedInkBounds(anchor.strokeIds)!.right, greaterThan(660));
-      expect(api.uploads, isEmpty);
+      expect(api.uploads, hasLength(1));
 
-      expect(api.request?['visuals'], isEmpty);
+      expect(api.request!['attachments'], hasLength(1));
       expect(api.selection?['objects'], ['pdf-page']);
       expect(api.selection?['selection']['object_id'], isEmpty);
       expect(api.selection?['selection']['stroke_ids'], ['s']);

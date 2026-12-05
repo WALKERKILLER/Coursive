@@ -223,6 +223,11 @@ class _BotPageState extends State<BotPage> {
               onChanged: (v) => _patch({'memory': {'auto': v}}),
             ),
             SwitchListTile(
+              title: Text(l10n.drawerLearn),
+              value: memory['canvas_signals'] == true,
+              onChanged: (v) => _patch({'memory': {'canvas_signals': v}}),
+            ),
+            SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: Text(l10n.memoryFromCourses),
               subtitle: Text(l10n.memoryFromCoursesHint),

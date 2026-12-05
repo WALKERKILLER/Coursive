@@ -14486,6 +14486,174 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'画布文件夹'**
   String get folderRoot;
+
+  /// No description provided for @drawerTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'画布小 C'**
+  String get drawerTitle;
+
+  /// No description provided for @drawerPin.
+  ///
+  /// In zh, this message translates to:
+  /// **'钉住抽屉'**
+  String get drawerPin;
+
+  /// No description provided for @drawerUnpin.
+  ///
+  /// In zh, this message translates to:
+  /// **'取消钉住'**
+  String get drawerUnpin;
+
+  /// No description provided for @drawerClose.
+  ///
+  /// In zh, this message translates to:
+  /// **'收起小 C'**
+  String get drawerClose;
+
+  /// No description provided for @drawerScope.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在看：本轮选区（{count} 项）· 本画布骨架'**
+  String drawerScope(int count);
+
+  /// No description provided for @drawerRegion.
+  ///
+  /// In zh, this message translates to:
+  /// **'手写或图像选区'**
+  String get drawerRegion;
+
+  /// No description provided for @drawerHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'问小 C，输入 @ 引用素材'**
+  String get drawerHint;
+
+  /// No description provided for @drawerSend.
+  ///
+  /// In zh, this message translates to:
+  /// **'发送问题'**
+  String get drawerSend;
+
+  /// No description provided for @drawerPaste.
+  ///
+  /// In zh, this message translates to:
+  /// **'贴到画布'**
+  String get drawerPaste;
+
+  /// No description provided for @drawerReview.
+  ///
+  /// In zh, this message translates to:
+  /// **'预览待确认草稿'**
+  String get drawerReview;
+
+  /// No description provided for @drawerContinue.
+  ///
+  /// In zh, this message translates to:
+  /// **'在右侧小 C 继续'**
+  String get drawerContinue;
+
+  /// No description provided for @drawerCorrection.
+  ///
+  /// In zh, this message translates to:
+  /// **'记住这条纠正'**
+  String get drawerCorrection;
+
+  /// No description provided for @drawerCanvas.
+  ///
+  /// In zh, this message translates to:
+  /// **'仅此画布'**
+  String get drawerCanvas;
+
+  /// No description provided for @drawerCourse.
+  ///
+  /// In zh, this message translates to:
+  /// **'本课程'**
+  String get drawerCourse;
+
+  /// No description provided for @drawerPreference.
+  ///
+  /// In zh, this message translates to:
+  /// **'我的讲解偏好'**
+  String get drawerPreference;
+
+  /// No description provided for @drawerLearn.
+  ///
+  /// In zh, this message translates to:
+  /// **'从已确认的画布操作学习'**
+  String get drawerLearn;
+
+  /// No description provided for @drawerChipLimit.
+  ///
+  /// In zh, this message translates to:
+  /// **'每轮最多引用 16 项，包括两张选区图像'**
+  String get drawerChipLimit;
+
+  /// No description provided for @drawerSignalFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'学习记录未保存'**
+  String get drawerSignalFailed;
+
+  /// No description provided for @drawerHistoricalEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'尚无已保存的消息'**
+  String get drawerHistoricalEmpty;
+
+  /// No description provided for @drawerEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择卡片或圈选手写内容，即可带入问题。'**
+  String get drawerEmpty;
+
+  /// No description provided for @drawerAttachment.
+  ///
+  /// In zh, this message translates to:
+  /// **'引用素材'**
+  String get drawerAttachment;
+
+  /// No description provided for @drawerBusy.
+  ///
+  /// In zh, this message translates to:
+  /// **'小 C 正在回答'**
+  String get drawerBusy;
+
+  /// No description provided for @drawerPending.
+  ///
+  /// In zh, this message translates to:
+  /// **'上次回答尚未完成'**
+  String get drawerPending;
+
+  /// No description provided for @drawerAccepted.
+  ///
+  /// In zh, this message translates to:
+  /// **'已提交学习记录'**
+  String get drawerAccepted;
+
+  /// No description provided for @drawerNoFiles.
+  ///
+  /// In zh, this message translates to:
+  /// **'没有找到匹配的素材'**
+  String get drawerNoFiles;
+
+  /// No description provided for @drawerFull.
+  ///
+  /// In zh, this message translates to:
+  /// **'会话已达消息上限'**
+  String get drawerFull;
+
+  /// No description provided for @drawerRemove.
+  ///
+  /// In zh, this message translates to:
+  /// **'移除此资料'**
+  String get drawerRemove;
+
+  /// No description provided for @drawerCapture.
+  ///
+  /// In zh, this message translates to:
+  /// **'附加选区图像'**
+  String get drawerCapture;
 }
 
 class _AppLocalizationsDelegate

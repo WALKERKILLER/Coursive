@@ -126,6 +126,7 @@ extension _CanvasScene on StudyCanvasState {
                 )
               else
                 overlay,
+            if (!widget.fullscreen) _CanvasDrawer(key: _drawerKey, owner: this),
           ],
         );
       },

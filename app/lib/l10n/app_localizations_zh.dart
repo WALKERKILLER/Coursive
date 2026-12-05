@@ -8253,4 +8253,90 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get folderRoot => '画布文件夹';
+
+  @override
+  String get drawerTitle => '画布小 C';
+
+  @override
+  String get drawerPin => '钉住抽屉';
+
+  @override
+  String get drawerUnpin => '取消钉住';
+
+  @override
+  String get drawerClose => '收起小 C';
+
+  @override
+  String drawerScope(int count) {
+    return '正在看：本轮选区（$count 项）· 本画布骨架';
+  }
+
+  @override
+  String get drawerRegion => '手写或图像选区';
+
+  @override
+  String get drawerHint => '问小 C，输入 @ 引用素材';
+
+  @override
+  String get drawerSend => '发送问题';
+
+  @override
+  String get drawerPaste => '贴到画布';
+
+  @override
+  String get drawerReview => '预览待确认草稿';
+
+  @override
+  String get drawerContinue => '在右侧小 C 继续';
+
+  @override
+  String get drawerCorrection => '记住这条纠正';
+
+  @override
+  String get drawerCanvas => '仅此画布';
+
+  @override
+  String get drawerCourse => '本课程';
+
+  @override
+  String get drawerPreference => '我的讲解偏好';
+
+  @override
+  String get drawerLearn => '从已确认的画布操作学习';
+
+  @override
+  String get drawerChipLimit => '每轮最多引用 16 项，包括两张选区图像';
+
+  @override
+  String get drawerSignalFailed => '学习记录未保存';
+
+  @override
+  String get drawerHistoricalEmpty => '尚无已保存的消息';
+
+  @override
+  String get drawerEmpty => '选择卡片或圈选手写内容，即可带入问题。';
+
+  @override
+  String get drawerAttachment => '引用素材';
+
+  @override
+  String get drawerBusy => '小 C 正在回答';
+
+  @override
+  String get drawerPending => '上次回答尚未完成';
+
+  @override
+  String get drawerAccepted => '已提交学习记录';
+
+  @override
+  String get drawerNoFiles => '没有找到匹配的素材';
+
+  @override
+  String get drawerFull => '会话已达消息上限';
+
+  @override
+  String get drawerRemove => '移除此资料';
+
+  @override
+  String get drawerCapture => '附加选区图像';
 }

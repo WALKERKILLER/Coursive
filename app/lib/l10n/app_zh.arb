@@ -4924,5 +4924,40 @@
   "folderRefineSearch": "已显示前 200 项，请缩小搜索范围",
   "folderParsePDF": "用 MinerU 解析 PDF",
   "folderParseDescription": "首次解析会将这个 PDF 发送给 MinerU。结果保存在本机，之后可以直接阅读。",
-  "folderRoot": "画布文件夹"
+  "folderRoot": "画布文件夹",
+  "drawerTitle": "画布小 C",
+  "drawerPin": "钉住抽屉",
+  "drawerUnpin": "取消钉住",
+  "drawerClose": "收起小 C",
+  "drawerScope": "正在看：本轮选区（{count} 项）· 本画布骨架",
+  "@drawerScope": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "drawerRegion": "手写或图像选区",
+  "drawerHint": "问小 C，输入 @ 引用素材",
+  "drawerSend": "发送问题",
+  "drawerPaste": "贴到画布",
+  "drawerReview": "预览待确认草稿",
+  "drawerContinue": "在右侧小 C 继续",
+  "drawerCorrection": "记住这条纠正",
+  "drawerCanvas": "仅此画布",
+  "drawerCourse": "本课程",
+  "drawerPreference": "我的讲解偏好",
+  "drawerLearn": "从已确认的画布操作学习",
+  "drawerChipLimit": "每轮最多引用 16 项，包括两张选区图像",
+  "drawerSignalFailed": "学习记录未保存",
+  "drawerHistoricalEmpty": "尚无已保存的消息",
+  "drawerEmpty": "选择卡片或圈选手写内容，即可带入问题。",
+  "drawerAttachment": "引用素材",
+  "drawerBusy": "小 C 正在回答",
+  "drawerPending": "上次回答尚未完成",
+  "drawerAccepted": "已提交学习记录",
+  "drawerNoFiles": "没有找到匹配的素材",
+  "drawerFull": "会话已达消息上限",
+  "drawerRemove": "移除此资料",
+  "drawerCapture": "附加选区图像"
 }

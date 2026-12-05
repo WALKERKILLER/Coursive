@@ -91,3 +91,5 @@ Exercise byte-accurate multibyte truncation, viewport priority, edge closure, ne
 [Daemon wire and concurrent binding regression](../../daemon/internal/server/canvas_manifest_test.go) covers wire size, near cards, connected edges, filenames and session isolation.
 
 [Turn and memory regressions](../../agent/src/canvas-drawer.test.mjs) exercise the provider boundary and persisted receipts. [Material passage regressions](../../daemon/internal/library/material_passage_test.go) cover UTF-16 boundaries and cache-only PDF reads.
+
+[Drawer widget regressions](../../app/test/canvas_assistant_drawer_test.dart) cover the saved viewport, writing while pinned, per-turn file chips, reviewed batches, corrections, cited navigation and read-only continuation. [Drawer on a fixture canvas](../images/canvas-assistant-drawer.png).

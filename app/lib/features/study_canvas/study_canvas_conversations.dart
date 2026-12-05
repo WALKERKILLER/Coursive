@@ -17,12 +17,10 @@ extension _CanvasConversations on StudyCanvasState {
     }
   }
 
-  /// Starts a conversation node bound to the current selection; [send]
-  /// asks its first question once the node has loaded.
+  /// Attach this selection to the drawer without changing the paper or its camera.
   Future<void> _startConversation({
     String? send,
     bool bind = true,
-    bool pick = false,
     bool allowImages = false,
     bool captureRegion = true,
     Offset? at,
@@ -33,102 +31,143 @@ extension _CanvasConversations on StudyCanvasState {
     StudyAnchor? passageAnchor,
     Rect? selectionBounds,
   }) async {
-    final d = document;
-    if (d == null || !d.editable(beside?.layer ?? d.activeLayer)) return;
-    if (d.cards.length >= 2000) {
-      _toast(l10n.studyCardLimit);
+    final drawer = _drawerKey.currentState;
+    if (drawer == null || document == null) return;
+    drawer.open();
+    drawer.beginFocus();
+    try {
+      final query =
+          sourceQuery ?? (bind ? _selectedQuery() : <String, dynamic>{});
+      if (snapshot == null && captureRegion && allowImages) {
+        snapshot = await _prepareSelectionSnapshot();
+      }
+      if (!mounted || !drawer.mounted) return;
+      final sources = snapshot?.selection['sources'] as List? ?? const [];
+      final focus = <Map<String, dynamic>>[];
+      if (snapshot != null) {
+        var ink = sources
+            .whereType<Map>()
+            .where((a) => a['kind'] == 'ink')
+            .firstOrNull;
+        final bounds = snapshot.selection['bounds'];
+        if (ink != null && bounds is List && bounds.length == 4) {
+          final region = Rect.fromLTWH(
+            (bounds[0] as num).toDouble(),
+            (bounds[1] as num).toDouble(),
+            (bounds[2] as num).toDouble(),
+            (bounds[3] as num).toDouble(),
+          );
+          final full = document!.linkedInkBounds(
+            (ink['stroke_ids'] as List? ?? []).cast<String>(),
+          );
+          if (full != null && full.overlaps(region)) {
+            ink = StudyAnchor.fromJson(
+              ink,
+              inkRegion: _normalizeRegion(full.intersect(region), full),
+            ).json();
+          }
+        }
+        focus.add({
+          'id': studyId(),
+          'kind': 'region',
+          'label': l10n.drawerRegion,
+          'anchor':
+              ink ??
+              {
+                'id': studyId(),
+                'kind': 'ink',
+                'region': bounds,
+                'object_id': '',
+              },
+        });
+      }
+      final effective = snapshot?.query ?? query;
+      final ids = <String>{
+        ...(effective['objects'] as List? ?? []).whereType<String>(),
+        if (beside != null) beside.id,
+      };
+      for (final card in document!.cards.where((c) => ids.contains(c.id))) {
+        final selection =
+            (query['selections'] as Map?)?[card.id] ??
+            ((query['selection'] as Map?)?['object_id'] == card.id
+                ? query['selection']
+                : null);
+        StudyAnchor? a = passageAnchor?.objectId == card.id
+            ? passageAnchor
+            : null;
+        if (a == null &&
+            selection is Map &&
+            selection['start'] is int &&
+            selection['end'] is int) {
+          final start = selection['start'] as int,
+              end = selection['end'] as int;
+          if (start >= 0 && end > start && end <= card.contentText.length) {
+            a = StudyAnchor(
+              id: 'object-${card.id}',
+              objectId: card.id,
+              kind: 'text',
+              start: start,
+              end: end,
+              quote: card.contentText
+                  .substring(start, end)
+                  .characters
+                  .take(1800)
+                  .toString(),
+            );
+          }
+        }
+        if (a == null && (card.type == 'video' || card.type == 'lecture')) {
+          final ms = card.type == 'lecture'
+              ? query['video_ms']
+              : (query['object_video_ms'] as Map?)?[card.id];
+          if (ms is int) {
+            a = StudyAnchor(
+              id: 'object-${card.id}',
+              objectId: card.id,
+              kind: 'video',
+              timeStartMs: ms,
+              timeEndMs: ms + 1,
+            );
+          }
+        }
+        final selected = sources
+            .whereType<Map>()
+            .where((a) => a['object_id'] == card.id)
+            .firstOrNull;
+        final page = a?.page ?? (card.type == 'pdfdoc' ? card.page : 0);
+        final label = _cardHeader(card);
+        focus.add({
+          'id': studyId(),
+          'kind': a == null ? 'card' : 'passage',
+          'label': (page > 0 ? '$label · P$page' : label).characters
+              .take(100)
+              .toString(),
+          'object_id': card.id,
+          if (a != null)
+            'anchor': a.json()
+          else if (page > 0)
+            'anchor': StudyAnchor(
+              id: studyId(),
+              objectId: card.id,
+              kind: 'pdf',
+              page: page,
+            ).json()
+          else 'anchor': ?selected,
+          if (a != null && a.quote.isNotEmpty)
+            'quote': a.quote.characters.take(1800).toString(),
+        });
+      }
+      drawer.attach(focus, snapshot);
+      if (snapshot != null) await drawer.prepareImage(snapshot);
+    } catch (error) {
+      if (mounted) _toast('$error');
       return;
+    } finally {
+      if (drawer.mounted) drawer.finishFocus();
     }
-    final layer = beside?.layer ?? d.activeLayer;
-    final edit = d.edit;
-    var query =
-        sourceQuery ??
-        (bind
-            ? _selectedQuery()
-            : <String, dynamic>{
-                'objects': <String>[],
-                'selection': <String, dynamic>{},
-                'include_video': false,
-              });
-    // With 「看图」 off no screenshot is taken at all; with it on the region
-    // is one immutable attachment, exactly as shown.
-    snapshot ??= bind && allowImages && captureRegion && _regionSelection != null
-        ? await _prepareSelectionSnapshot()
-        : null;
-    if (snapshot?.query != null)
-      query = Map<String, dynamic>.from(snapshot!.query!);
-    final sources = [
-      if (passageAnchor != null) passageAnchor,
-      if (selectionBounds != null)
-        if (snapshot != null)
-          for (final source in (snapshot.selection['sources'] as List).whereType<Map>())
-            StudyAnchor.fromJson(source)
-        else
-          ...await _selectionSources(query),
-    ];
-    if (!mounted || document != d) return;
-    if (selectionBounds != null &&
-        (!d.editable(layer) || _regionSelection != selectionBounds || d.edit != edit)) {
-      throw FormatException(l10n.studySelectionChanged);
+    if (drawer.mounted && send != null && send.trim().isNotEmpty) {
+      await drawer.send(preset: send);
     }
-    if (!d.editable(layer)) return;
-    if (selectionBounds != null && sources.isEmpty) {
-      throw FormatException(l10n.studySelectionNeedsSource);
-    }
-    final primaryInk = sources.where((anchor) => anchor.kind == 'ink').firstOrNull;
-    if (primaryInk != null) {
-      sources.remove(primaryInk);
-      final bounds = d.linkedInkBounds(primaryInk.strokeIds);
-      final crop = bounds != null ? selectionBounds?.intersect(bounds) : null;
-      sources.insert(0, bounds != null && crop != null && !crop.isEmpty && crop != bounds
-          ? StudyAnchor.fromJson(primaryInk.json(), inkRegion: _normalizeRegion(crop, bounds))
-          : primaryInk);
-    }
-    final selectedIds = (query['objects'] as List? ?? const []).whereType<String>().toSet();
-    final nearest = d.cards.where((c) => c.onCanvas && selectedIds.contains(c.id)).firstOrNull;
-    final besideBounds = beside?.visualBounds ?? selectionBounds ?? nearest?.visualBounds;
-    final aside = passageAnchor != null || selectionBounds != null;
-
-    final size = aside ? Size(440, _asideOpeningHeight) : Size(
-      math.min(540.0, math.max(280.0, (_viewport.width - 32) / d.zoom)),
-      math.min(600.0, math.max(360.0, (_viewport.height - 112) / d.zoom)),
-    );
-    final card = StudyCard(
-      id: studyId(),
-      type: 'conversation',
-      layer: layer,
-      generation: selectionBounds != null ? 'selection-aside' : 'markdown-aside',
-      sources: sources,
-      expandedH: aside ? 0 : size.height,
-      rect: besideBounds != null
-          ? _placeNear(
-              besideBounds,
-              size,
-            )
-          : at == null
-          ? _freeSpot(size)
-          : Rect.fromCenter(center: at, width: size.width, height: size.height),
-      title: !aside
-          ? l10n.studyThreadTitle(_threads.length + 1)
-          : l10n.studyHandoutAside,
-      conversationId: studyId(),
-    );
-    d.checkpoint();
-    d.cards.add(card);
-    d.changed();
-    _initialConversations[card.id] = {
-      'query': query,
-      'visuals': <Map<String, dynamic>>[],
-      'snapshot': snapshot,
-      'draft': '',
-      'allow_images': allowImages,
-      if (send != null && send.trim().isNotEmpty) 'send': send.trim(),
-      'task': ?task,
-      if (pick) 'pick': true,
-    };
-    _activeConversation = card.id;
-    _update(() => _tool = StudyTool.select);
-    _showPassageCard(card);
   }
 
   /// A place for a new node at the right of what is in view, clear of cards.
@@ -257,8 +296,9 @@ extension _CanvasConversations on StudyCanvasState {
       final question = text.substring(section.end, end).trim();
       if (question.isEmpty || question.length > 1000) continue;
       final prose = text.substring(offset, section.start).trim();
-      if (prose.isNotEmpty)
+      if (prose.isNotEmpty) {
         blocks.add(StudyBlock(type: 'paragraph', text: prose));
+      }
       blocks.add(StudyBlock(type: 'exercise', text: question));
       questions++;
       offset = end;

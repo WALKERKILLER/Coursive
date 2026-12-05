@@ -31,7 +31,7 @@ function isWholeSourceImage(source) {
  return ["image","pdf","pdfdoc"].includes(source.kind) && !source.anchor?.region?.length;
 }
 
-export function canvasContextKey(context,{allow_images=false,allow_source_images=false,visuals=[],context_scope="selected"}={}) {
+export function canvasContextKey(context,{allow_images=false,allow_source_images=false,visuals=[],context_scope="selected",drawer}={}) {
  const sources=context.sources.map(s=>({id:s.id,anchor:s.anchor,image_path:s.image_path})).sort((a,b)=>a.id.localeCompare(b.id));
  // Restored text history must not reintroduce pixels the user has revoked or
  // an earlier image that shared an empty scanned-page text fingerprint.
@@ -39,6 +39,7 @@ export function canvasContextKey(context,{allow_images=false,allow_source_images
  // Saved screenshots belong to their turn and are replayed with it, so a
  // text-only follow-up keeps the history of the turn that attached one.
  const identity=context_scope==="selected"?{sources,allow_images,images}:{sources,allow_images,images,context_scope,workspace:context.workspace_id};
+ if(drawer)identity.focus=drawer.chips.map(({kind,path,object_id,anchor,quote,attachment_id})=>({kind,path,object_id,anchor,quote,attachment_id}));
  if(allow_source_images && context.sources.some(isWholeSourceImage))identity.allow_source_images=true;
  return createHash("sha256").update(JSON.stringify(identity)).digest("hex");
 }
@@ -563,7 +564,7 @@ export class CanvasRunner {
     if(source.kind==="video"&&!source.image_path)await prepareVideo(source,toolSignal);
     const attached=visualAttachments.get(source.id);let img;
     if(attached)img={bytes:Buffer.from(attached.data,"base64"),mimeType:attached.mime_type};
-    else if(source.image_path&&!source.anchor.region?.length){img=await cancellable(this.loadImage(`/files/${source.image_path.split("/").map(encodeURIComponent).join("/")}`,{maxBytes:3*1024*1024,signal:toolSignal}),toolSignal);}
+    else if(!drawer && source.image_path&&!source.anchor.region?.length){img=await cancellable(this.loadImage(`/files/${source.image_path.split("/").map(encodeURIComponent).join("/")}`,{maxBytes:3*1024*1024,signal:toolSignal}),toolSignal);}
     else return {mode:"unavailable",content:[{type:"text",text:"没有可读取的选区图像；视频帧/局部图像不可用，仅使用已提供文字与时间"}]};
     if(img.bytes.length>3*1024*1024)throw new Error("选中图像超过3MiB，请缩小选区");
     try{return await cancellable(this.vision(this.pipeline,[{label:source.label,img}],toolSignal),toolSignal);}
