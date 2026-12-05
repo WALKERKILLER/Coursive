@@ -8,6 +8,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -139,6 +140,18 @@ type config struct {
 
 func run(dataDir, libRoot, addr, node, agentScript string, watchStdin bool) error {
 	if err := os.MkdirAll(dataDir, 0o700); err != nil {
+		return err
+	}
+	// The retired integration stored its sealed token and page index together.
+	notionPath := filepath.Join(dataDir, "notion.json")
+	if info, err := os.Lstat(notionPath); err == nil {
+		if info.IsDir() {
+			return errors.New("unexpected directory at retired Notion credential path")
+		}
+		if err := os.Remove(notionPath); err != nil && !os.IsNotExist(err) {
+			return err
+		}
+	} else if !os.IsNotExist(err) {
 		return err
 	}
 	cfgPath := filepath.Join(dataDir, "config.json")

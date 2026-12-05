@@ -348,7 +348,6 @@ func (s *Server) Handler() http.Handler {
 	h("PUT /api/lectures/{id}/timeline", s.putTimeline)
 	h("PUT /api/lectures/{id}/timeline/confirmed", s.putConfirmedTimeline)
 	h("DELETE /api/lectures/{id}/timeline", s.deleteTimeline)
-	h("POST /api/export/pdf-preview", s.exportPDFPreview)
 	h("GET /api/lectures/{id}/courseware", s.courseware)
 	h("POST /api/lectures/{id}/courseware", s.uploadCourseware)
 	h("DELETE /api/lectures/{id}/courseware", s.deleteCourseware)

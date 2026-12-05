@@ -1,10 +1,4 @@
 {
-  "lessonLoading": "正在读取本节资料并打开讲义…",
-  "lessonStudyStart": "学这节课",
-  "lessonChooseProgress": "选择要继续的学习记录",
-  "lessonPractice": "回答本节练习",
-  "lessonSubmit": "提交作答",
-  "lessonRevision": "生成讲义修订建议",
   "@@locale": "zh",
   "appTitle": "Coursive",
   "levelStandard": "标准",
@@ -872,8 +866,6 @@
   "@noteSnapshotNumber": {"placeholders":{"idx":{"type":"int"}}},
   "notePDFPage": "{file} · 第 {page} 页",
   "@notePDFPage": {"placeholders":{"file":{"type":"String"},"page":{"type":"int"}}},
-  "lessonShowHint": "看提示",
-  "lessonNextTopic": "下一主题",
   "noteSlideRef": "PPT 第 {slideIdx} 张 · {value}",
   "@noteSlideRef": {
     "placeholders": {
@@ -3057,12 +3049,6 @@
       "id": {}
     }
   },
-  "practiceRetryTitle": "重做错题 · {title}",
-  "@practiceRetryTitle": {
-    "placeholders": {
-      "title": {}
-    }
-  },
   "practiceQuestionNumber": "第 {number} 题",
   "@practiceQuestionNumber": {
     "placeholders": {
@@ -4024,8 +4010,6 @@
       "n": {}
     }
   },
-  "studyThreadActive": "正在对话",
-  "studyThreadActiveHint": "这段对话在画布下方的输入框上继续。",
   "studyThreadTurns": "{count, plural, =0{还没有提问} other{{count} 轮问答}}",
   "@studyThreadTurns": {
     "placeholders": {
@@ -4034,23 +4018,7 @@
       }
     }
   },
-  "studyThreadEmpty": "还没有提问",
-  "studyThreadOpen": "继续",
   "studyThreadNew": "新对话",
-  "studyStageCollapse": "收起对话",
-  "studyStageExpand": "展开对话（{count} 轮）",
-  "@studyStageExpand": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "studyStageTitle": "从画布上的资料问起",
-  "studyStageBody": "选中卡片、圈出一段笔迹，或把卡片拖进输入框，回答会以这些资料为依据。",
-  "studyIdeaSummary": "概括这一页的要点",
-  "studyIdeaExplain": "把选中的部分讲得更易懂",
-  "studyIdeaQuiz": "出三道题考考我",
   "studyComposerHint": "就画布上的资料提问",
   "studyComposerDrop": "松开，加入这段对话",
   "studyPickSources": "选择参考资料",
@@ -4709,149 +4677,7 @@
   "studyQuickHint": "问问选中的内容…",
   "studyQuickKeys": "Enter 发送 · Esc 返回",
   "studyQuickNeedsVision": "选中的内容没有可读文字。打开「看图」后，助手才能读懂它。",
-  "outlineChoiceMastered": "已掌握",
-  "outlineChoiceKey": "重点",
-  "outlineChoiceReview": "待复习",
-  "outlineChoiceCustom": "自定义",
-  "outlineChoiceKeep": "保持原样",
-  "outlineTagUnconfirmed": "未确认",
-  "outlineTagCheck": "待查",
-  "outlineTagQuestion": "问题",
-  "outlineTagUnverified": "未核实",
-  "outlineConflicts": "来源说法不一致",
-  "outlineMarks": "手写标记",
-  "outlineChecks": "待查",
-  "outlineQuestions": "未解决的问题",
-  "outlineUnread": "未读取的资料",
-  "outlineAppendix": "待核实",
-  "outlineAppendixNote": "以下内容还没有经过你的确认，暂不作为结论。",
-  "outlineUntitled": "复习提纲",
-  "outlineSources": "来源",
-  "outlineOpenSource": "在 Coursive 中打开",
-  "outlinePdfMeta": "{date} · {sections} 节 · {items} 条 · {sources} 处来源",
-  "@outlinePdfMeta": {
-    "placeholders": {
-      "date": {
-        "type": "String"
-      },
-      "sections": {
-        "type": "int"
-      },
-      "items": {
-        "type": "int"
-      },
-      "sources": {
-        "type": "int"
-      }
-    }
-  },
   "outlineContents": "目录",
-  "outlineSourceStale": "依据已失效",
-  "outlineReviewed": "已审核 {done}/{total}",
-  "@outlineReviewed": {
-    "placeholders": {
-      "done": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
-  "outlineStaleCount": "依据失效 {n}",
-  "@outlineStaleCount": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "outlineMarksCount": "{n} 个标记待解释",
-  "@outlineMarksCount": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "outlineUnverifiedCount": "未核实 {n}",
-  "@outlineUnverifiedCount": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "outlineClose": "关闭审核，草稿会保留",
-  "outlineUndo": "撤销",
-  "outlineAccept": "采纳",
-  "outlineUnaccept": "取消采纳",
-  "outlineToCheck": "标为待查",
-  "outlineUncheck": "取消待查",
-  "outlineEdit": "改写",
-  "outlineEditHint": "Enter 完成 · Shift+Enter 换行 · Esc 放弃",
-  "outlineSplit": "拆成两条",
-  "outlineMerge": "合并下一条",
-  "outlineMoveUp": "上移",
-  "outlineMoveDown": "下移",
-  "outlineDelete": "删除",
-  "outlineMore": "更多操作",
-  "outlineLevel": "切换标题层级",
-  "outlineAddItem": "添加条目",
-  "outlineDeleteSection": "删除章节，条目并入上一章",
-  "outlineKindSummary": "归纳",
-  "outlineEvidenceGone": "依据已失效",
-  "outlineKeepAsCheck": "保留为待查",
-  "outlineDropEvidence": "移除失效依据",
-  "outlineMarkHint": "这个标记是什么意思？只有你知道",
-  "outlineMarkUndo": "撤销选择",
-  "outlineCustomHint": "写下它的意思",
-  "outlineNoInk": "原来的笔迹已不在画布上",
-  "outlineShowInk": "在画布上查看这处笔迹",
-  "outlineSave": "保存为课程笔记",
-  "outlineUpdate": "更新课程笔记",
-  "outlineSaving": "正在保存…",
-  "outlineSaved": "已保存为本课笔记",
-  "outlineDirty": "有修改尚未更新到笔记",
-  "outlineSaveFailed": "无法保存笔记：{error}",
-  "@outlineSaveFailed": {
-    "placeholders": {
-      "error": {
-        "type": "String"
-      }
-    }
-  },
-  "outlineSaveConflict": "无法保存：这份笔记已在其他地方修改。本机的审核内容仍在，可以另存一份",
-  "outlineSaveCopy": "另存为新笔记",
-  "outlineRetry": "重试",
-  "outlineStateNotRecorded": "无法记录提纲状态：笔记已保存，重试不会重复创建",
-  "outlineTooManyItems": "每章最多 20 条",
-  "outlineExport": "导出",
-  "outlineExportMarkdown": "导出 Markdown",
-  "outlineExportPdf": "导出 PDF",
-  "outlineExportSaved": "已导出到 {path}",
-  "@outlineExportSaved": {
-    "placeholders": {
-      "path": {
-        "type": "String"
-      }
-    }
-  },
-  "outlineExportFailed": "无法导出：{error}",
-  "@outlineExportFailed": {
-    "placeholders": {
-      "error": {
-        "type": "String"
-      }
-    }
-  },
-  "outlineKeys": "A 采纳 · F 待查 · Enter 改写 · Alt+↑↓ 移动 · Esc 关闭",
-  "outlinePeekOutline": "提纲",
-  "outlinePeekSource": "原文",
-  "outlineEmpty": "没有可审核的条目",
-  "outlineAsk": "整理为复习提纲",
-  "outlineAskHint": "确认资料后，助手把它们整理成草稿交给你审核",
-  "outlineQuick": "整理提纲",
   "studyPanTool": "移动画布（H）",
   "studyReadTool": "阅读与选择（V）",
   "studyEditMarkdown": "编辑 Markdown",
@@ -4870,68 +4696,7 @@
   "studyHandoutReview": "核对作答",
   "studyHandoutContinue": "继续阅读",
   "studyHandoutReviewPrompt": "请核对我对这道讲义自测的作答。指出我写对的一步和需要补的一步，用讲义与原文依据说明。没有依据的细节请指出，不要替我改写作答。",
-  "outlineConfirmTitle": "整理为复习提纲",
-  "outlineConfirmBody": "助手会读取下面这些资料，整理成草稿交给你逐条审核。保存为课程笔记之前，不会写入任何内容。",
-  "outlineConfirmStart": "开始整理",
-  "outlineImagesHint": "允许助手查看选区图像，用于读懂手写和扫描件",
-  "outlineNoSources": "这个对话还没有绑定资料",
-  "outlineCardSummary": "{sections} 节 · {items} 条",
-  "@outlineCardSummary": {
-    "placeholders": {
-      "sections": {
-        "type": "int"
-      },
-      "items": {
-        "type": "int"
-      }
-    }
-  },
-  "outlineCardSaved": "已存为笔记",
-  "outlineCardDraft": "草稿",
-  "outlineOpenReview": "审核提纲",
-  "outlinePdfTitle": "导出 PDF",
-  "outlinePaper": "纸张",
   "outlineOrientation": "方向",
-  "outlinePortrait": "竖版",
-  "outlineLandscape": "横版",
-  "outlineMargins": "页边距",
-  "outlineMarginStandard": "标准",
-  "outlineMarginCompact": "紧凑",
-  "outlinePdfPage": "{page} / {count}",
-  "@outlinePdfPage": {
-    "placeholders": {
-      "page": {
-        "type": "int"
-      },
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "outlinePdfTextLayer": "文字可选择复制",
-  "outlinePdfSave": "保存 PDF",
-  "outlinePdfMarkdown": "改存 Markdown",
-  "outlinePdfMissing": "无法导出 PDF：内嵌字体缺少「{chars}」等 {n} 个字符，可以改存 Markdown",
-  "@outlinePdfMissing": {
-    "placeholders": {
-      "chars": {
-        "type": "String"
-      },
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "outlinePdfPreviewFailed": "无法预览：{error}。仍可保存同一份 PDF",
-  "@outlinePdfPreviewFailed": {
-    "placeholders": {
-      "error": {
-        "type": "String"
-      }
-    }
-  },
-  "outlinePrevPage": "上一页",
-  "outlineNextPage": "下一页",
   "studySourcesCount": "{count} 份资料",
   "@studySourcesCount": {
     "placeholders": {
