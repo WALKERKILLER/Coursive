@@ -843,9 +843,23 @@
   "libraryNotesEmptyHint": "在播放器里边看边记，或让助手根据文字稿整理笔记。",
   "libraryNotesEmpty": "这门课还没有笔记。",
   "commonUncategorized": "未归类",
+  "libraryStatLocal": "节课在本地",
   "libraryStatSegments": "句文字稿",
   "libraryLayoutHint": "每节课一个文件夹：video.mp4、slides/、courseware/、transcript.md/.srt、lecture.json。根目录的 README.md 说明了结构，方便 AI 工具直接阅读；library.db 是可重建的索引。",
   "commonOpenFolder": "打开文件夹",
+  "libraryReindexed": "已重建索引，{value} 节课",
+  "@libraryReindexed": {
+    "placeholders": {
+      "value": {}
+    }
+  },
+  "libraryReindexFailed": "重建失败：{e}",
+  "@libraryReindexFailed": {
+    "placeholders": {
+      "e": {}
+    }
+  },
+  "libraryReindex": "从文件重建索引",
   "noteDeleteTitle": "删除这篇笔记？",
   "noteDeleteBody": "笔记文件会从课程库中删除。",
   "noteNew": "新笔记",
@@ -3621,6 +3635,7 @@
       "value": {}
     }
   },
+  "noteEmptyPreview": "_（空）_",
   "outlineChapterLine": "{start}-{end}：{title}",
   "@outlineChapterLine": {
     "placeholders": {

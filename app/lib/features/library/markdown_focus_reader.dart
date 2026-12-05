@@ -1,3 +1,14 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:crypto/crypto.dart' show sha256;
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
+import 'package:path/path.dart' as p;
+import 'package:provider/provider.dart';
+
+import '../../core/activity_tracker.dart';
 import '../../core/api.dart' show jsonList;
 import '../../core/app_state.dart';
 import '../../core/format.dart';
@@ -11,16 +22,6 @@ import '../../widgets/md_reader.dart';
 import '../../widgets/states.dart';
 import '../courseware/courseware_reader.dart';
 import '../plugins/plugin_views.dart';
-
-import 'dart:async';
-import 'dart:convert';
-
-import 'package:crypto/crypto.dart' show sha256;
-import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:http/http.dart' as http;
-import 'package:path/path.dart' as p;
-import 'package:provider/provider.dart';
 
 /// The same focused reading surface serves saved notes and canvas cards.
 class MarkdownFocusReader extends StatefulWidget {
@@ -141,7 +142,7 @@ class _MarkdownFocusReaderState extends State<MarkdownFocusReader> {
         final tocPane = c.maxWidth >= 1040;
         final sidePane = c.maxWidth >= 1200;
         return Scaffold(
-          backgroundColor: cs.surface,
+          backgroundColor: widget.libraryNote ? Colors.transparent : cs.surface,
           appBar: AppBar(
             backgroundColor: Colors.transparent,
             leading: widget.onBack == null
@@ -660,5 +661,81 @@ class _CoursewareSourceState extends State<CoursewareSource> {
         ]);
       },
     );
+  }
+}
+
+class NoteInlineReader extends StatefulWidget {
+  const NoteInlineReader({super.key, required this.note, required this.onBack, required this.onEdit, this.onSeek});
+  final Note note;
+  final VoidCallback onBack, onEdit;
+  final void Function(TimeRef)? onSeek;
+  @override
+  State<NoteInlineReader> createState() => _NoteInlineReaderState();
+}
+
+class _NoteInlineReaderState extends State<NoteInlineReader> {
+  late MdDoc _doc = MdDoc(widget.note.body);
+  final _reader = MdReaderController();
+
+  @override
+  void didUpdateWidget(NoteInlineReader old) {
+    super.didUpdateWidget(old);
+    if (old.note.body != widget.note.body) _doc = MdDoc(widget.note.body);
+  }
+
+  @override
+  void dispose() {
+    _reader.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final n = widget.note;
+    final tt = Theme.of(context).textTheme;
+    // Reading beside the player counts like the full note page.
+    return ActivityRegion(kind: 'read', lectureId: n.lectureId, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(Space.xs, Space.xs, Space.xs, 0),
+        child: Row(children: [
+          IconButton(tooltip: l10n.commonBack, onPressed: widget.onBack, icon: const Icon(Icons.arrow_back_rounded)),
+          Expanded(child: Text(n.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: tt.titleMedium)),
+          if (_doc.headings.isNotEmpty)
+            MenuAnchor(
+              menuChildren: [
+                for (final h in _doc.headings)
+                  MenuItemButton(
+                    onPressed: () => _reader.jumpToHeading(h),
+                    child: Padding(
+                      padding: EdgeInsets.only(left: (h.level - 2).clamp(0, 3) * 12.0),
+                      child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 260), child: Text(h.title, overflow: TextOverflow.ellipsis)),
+                    ),
+                  ),
+              ],
+              builder: (context, m, _) => IconButton(tooltip: l10n.commonContents, onPressed: () => m.isOpen ? m.close() : m.open(), icon: const Icon(Icons.toc_rounded)),
+            ),
+          IconButton(tooltip: l10n.commonEdit, onPressed: widget.onEdit, icon: const Icon(Icons.edit_outlined)),
+          IconButton(
+            tooltip: l10n.readerOpen,
+            onPressed: () => openRef(context, NoteRef(n.id)),
+            icon: const Icon(Icons.open_in_full_rounded),
+          ),
+        ]),
+      ),
+      ListenableBuilder(
+        listenable: _reader,
+        builder: (_, _) => LinearProgressIndicator(value: _reader.progress, minHeight: 2, backgroundColor: Colors.transparent),
+      ),
+      Expanded(
+        child: MarkdownReader(
+          doc: _doc,
+          controller: _reader,
+          lectureId: n.lectureId,
+          baseDir: p.posix.dirname(n.path),
+          onRef: (r) => openRef(context, r, lectureId: n.lectureId, onSeek: widget.onSeek),
+          padding: const EdgeInsets.fromLTRB(Space.sm, Space.md, Space.sm, Space.xxl),
+        ),
+      ),
+    ]));
   }
 }

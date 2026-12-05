@@ -84,8 +84,19 @@ void main() {
         const MaterialsPage(),
         searchHits: [
           {'kind': 'note', 'title': 'Search result', 'note_id': 'n1'},
+          {'kind': 'transcript', 'title': 'A transcript match', 'lecture_id': 'lecture', 'start_ms': 5000},
         ],
       );
+      api.responses['/api/library'] = {'stats': {'local_lectures': 3, 'bytes': 1024}};
+      await t.tap(find.byTooltip(l10n.screenLibrary));
+      await t.pumpAndSettle();
+      expect(find.textContaining('3 ${l10n.libraryStatLocal}'), findsOneWidget);
+      await t.tap(find.text(l10n.libraryReindex));
+      await t.pumpAndSettle();
+      expect(api.reindexes, 1);
+      expect(find.text(l10n.libraryReindexed(3)), findsOneWidget);
+      await t.tap(find.text(l10n.commonClose));
+      await t.pumpAndSettle();
       api.responses['/api/notes/n1'] = {
         'id': 'n1',
         'title': 'Saved note',
@@ -106,6 +117,7 @@ void main() {
       await t.pump();
       await t.pump(const Duration(milliseconds: 250));
       await t.pumpAndSettle();
+      expect(find.text('A transcript match'), findsOneWidget);
       await t.tap(find.text('Search result'));
       await t.pumpAndSettle();
       expect(find.byType(MarkdownFocusReader), findsOneWidget);

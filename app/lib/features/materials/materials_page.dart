@@ -1,18 +1,19 @@
 import 'package:flutter/material.dart';
-
-import 'unified_search.dart';
-
 import 'package:provider/provider.dart';
 
+import '../../core/api.dart';
 import '../../core/app_state.dart';
-import '../../core/ui_slots.dart';
+import '../../core/format.dart';
 import '../../core/models.dart';
+import '../../core/open_path.dart';
+import '../../core/ui_slots.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/prefs.dart';
 import '../../theme/tokens.dart';
-import '../courses/course_page.dart';
 import '../courses/course_collection.dart';
+import '../courses/course_page.dart';
 import '../library/canvas_folder_browser.dart';
+import 'unified_search.dart';
 
 class MaterialsPage extends StatefulWidget {
   const MaterialsPage({super.key});
@@ -87,6 +88,17 @@ class _MaterialsPageState extends State<MaterialsPage> {
                   onChanged: (v) => setState(() => query = v.trim()),
                 ),
               ),
+              IconButton(
+                tooltip: l10n.screenLibrary,
+                icon: const Icon(Icons.storage_rounded),
+                onPressed: () {
+                  final api = context.read<AppState>().api;
+                  showDialog<void>(
+                    context: context,
+                    builder: (_) => _LibraryIndex(api: api),
+                  );
+                },
+              ),
             ],
           ),
         ),
@@ -127,4 +139,87 @@ class _MaterialsPageState extends State<MaterialsPage> {
       ],
     );
   }
+}
+
+class _LibraryIndex extends StatefulWidget {
+  const _LibraryIndex({required this.api});
+  final Api api;
+
+  @override
+  State<_LibraryIndex> createState() => _LibraryIndexState();
+}
+
+class _LibraryIndexState extends State<_LibraryIndex> {
+  late Future<dynamic> library = widget.api.get('/api/library');
+  bool rebuilding = false;
+  String? result;
+
+  Future<void> rebuild() async {
+    if (rebuilding) return;
+    setState(() {
+      rebuilding = true;
+      result = null;
+    });
+    try {
+      final response = await widget.api.post('/api/library/reindex');
+      if (!mounted) return;
+      setState(() {
+        result = l10n.libraryReindexed(response['indexed']);
+        library = widget.api.get('/api/library');
+      });
+    } catch (error) {
+      if (mounted) setState(() => result = l10n.libraryReindexFailed(error));
+    } finally {
+      if (mounted) setState(() => rebuilding = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(l10n.screenLibrary),
+    content: SingleChildScrollView(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          FutureBuilder<dynamic>(
+            future: library,
+            builder: (_, snapshot) {
+              if (snapshot.hasError) {
+                return Text(l10n.catalogLoadFailed(snapshot.error.toString()));
+              }
+              if (!snapshot.hasData) return const LinearProgressIndicator();
+              final data = snapshot.data as Map;
+              final stats = data['stats'] as Map? ?? {};
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    "${stats['local_lectures'] ?? 0} ${l10n.libraryStatLocal} · ${fmtBytes(stats['bytes'] as num? ?? 0)}",
+                  ),
+                  if (canOpenFolders && data['root'] is String)
+                    TextButton.icon(
+                      onPressed: () => openPath(data['root']),
+                      icon: const Icon(Icons.folder_open_outlined),
+                      label: Text(l10n.commonOpenFolder),
+                    ),
+                ],
+              );
+            },
+          ),
+          if (result != null) Text(result!),
+        ],
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: rebuilding ? null : rebuild,
+        child: Text(l10n.libraryReindex),
+      ),
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: Text(l10n.commonClose),
+      ),
+    ],
+  );
 }

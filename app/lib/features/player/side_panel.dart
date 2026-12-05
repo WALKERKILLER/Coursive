@@ -22,7 +22,6 @@ import 'outline_tab.dart';
 import 'transcript_review.dart';
 import '../../core/reference_navigation.dart';
 import '../library/markdown_focus_reader.dart';
-import '../../core/activity_tracker.dart';
 import '../plugins/plugin_views.dart';
 import '../practice/quiz.dart';
 import '../../core/study_reference.dart';
@@ -1074,19 +1073,12 @@ class _NotesTabState extends State<_NotesTab>
 
     if (_editing != null && !_write) {
       final note = _editing!;
-      return ActivityRegion(
-        kind: 'read',
-        lectureId: note.lectureId,
-        child: MarkdownFocusReader(
-          key: ValueKey(note.id),
-          document: note,
-          onRef: (ref) => openRef(
-            context, ref, lectureId: note.lectureId, onSeek: seek,
-          ),
-          onBack: () => setState(() => _editing = null),
-          onEdit: () => setState(() => _write = true),
-          onOpenFull: () => openRef(context, NoteRef(note.id)),
-        ),
+      return NoteInlineReader(
+        key: ValueKey(note.id),
+        note: note,
+        onSeek: seek,
+        onBack: () => setState(() => _editing = null),
+        onEdit: () => setState(() => _write = true),
       );
     }
     if (_editing != null || _new) {
