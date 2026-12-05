@@ -204,25 +204,7 @@ extension _StudySnapshotCapture on StudyCanvasState {
       if (pending == null) return;
       final snapshot = await pending;
       if (!mounted) return;
-      final state = _conversationKeys[threadId ?? _activeConversation]?.currentState;
-      if (state == null) {
-        final originals = (snapshot.selection['sources'] as List).whereType<Map>();
-        await _startConversation(
-          bind: false,
-          snapshot: snapshot,
-          allowImages: originals.any((a) =>
-              const {'pdf', 'pdfdoc', 'image'}.contains(a['kind']) &&
-              (a['region'] as List? ?? []).isEmpty),
-        );
-      } else {
-        if (state.data == null || state.busy || state.loading) {
-          _toast(l10n.studySelectionChanged);
-          return;
-        }
-        if (snapshot.query != null) await state.bind(snapshot.query!, []);
-        if (mounted) await state.attachSnapshot(snapshot);
-        if (mounted) _update(() => _tool = StudyTool.select);
-      }
+      await _startConversation(bind: false, snapshot: snapshot);
     } catch (e) {
       if (mounted) _toast('$e');
     }

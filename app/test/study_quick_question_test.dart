@@ -1,5 +1,4 @@
 // Real widget rasterization and snapshot lifecycle; no claim of model quality.
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart';
@@ -53,27 +52,25 @@ Future<void> enclose(WidgetTester t, Rect rect) async {
     rect.topLeft,
   ]);
   await t.tap(find.text('问 AI').last);
-  await t.pumpAndSettle();
+  await settleAsync(t);
   await t.enterText(
-    find.byKey(const ValueKey('study-quick-question')),
+    find.byKey(const ValueKey('drawer-input')),
     'Explain this page',
   );
 }
 
 /// 「看图」 in the quick composer, which takes the screenshot to preview.
 Future<void> allowImages(WidgetTester t) async {
-  await t.tap(find.text('看图'));
+  if (find.text('附加选区图像').evaluate().isNotEmpty) {
+    await t.tap(find.text('附加选区图像'));
+  }
   await settleAsync(t);
 }
 
 Future<void> send(WidgetTester t, SelectionApi api) async {
-  await t.runAsync(() async {
-    await t.tap(find.byTooltip('发送问题'));
-    for (var i = 0; i < 80 && api.request == null; i++) {
-      await t.pump();
-      await Future<void>.delayed(const Duration(milliseconds: 10));
-    }
-  });
+  await t.tap(find.byTooltip('发送问题'));
+  await t.pump();
+  await t.pump(const Duration(milliseconds: 400));
   await t.pumpAndSettle();
 }
 
@@ -92,7 +89,7 @@ Future<ui.Image> decode(WidgetTester t, Uint8List bytes) async =>
 
 void main() {
   testWidgets(
-    'selected material becomes a resumable handout with an independent review',
+    'selected material can generate a handout for review without writing cards',
     (t) async {
       final api = SelectionApi(document().json())
         ..answerResult = {
@@ -113,47 +110,17 @@ void main() {
         };
       final key = await fixture.open(t, api);
       await enclose(t, const Rect.fromLTRB(180, 200, 402, 436));
-      await t.tap(find.byKey(const ValueKey('study-quick-create')));
-      await t.pumpAndSettle();
-      await t.tap(find.text('生成讲义'));
-      await t.pumpAndSettle();
-      expect(api.request?['question'], contains('Explain this page'));
+      await t.enterText(find.byKey(const ValueKey('drawer-input')), '整理成讲义');
+      await send(t, api);
+      expect(api.request?['question'], '整理成讲义');
       expect(api.uploads, isEmpty);
-      await t.tap(find.text('留在画布'));
-      await t.pumpAndSettle();
-      final card = key.currentState!.document!.cards.singleWhere(
-        (c) => c.handout,
-      );
-      expect(card.title, '进程调度');
-      expect(card.blocks.map((b) => b.type), [
-        'paragraph',
-        'exercise',
-        'paragraph',
-      ]);
-      expect(card.sources.single.objectId, 'p0');
-      final review = find.widgetWithText(TextButton, '核对作答');
-      expect(t.widget<TextButton>(review).onPressed, isNull);
-      final input = find.descendant(
-        of: find.byKey(ValueKey('${card.id}/answer/1')),
-        matching: find.byType(TextField),
-      );
-      await t.ensureVisible(input);
-      await t.enterText(input, '不同进程在不同时间片运行');
-      await t.pumpAndSettle();
-      await key.currentState!.flush();
+      expect(find.byTooltip('预览待确认草稿'), findsOneWidget);
       expect(
-        StudyDocument.fromJson(api.doc).cards
-            .singleWhere((c) => c.handout)
-            .responses['1'],
-        '不同进程在不同时间片运行',
+        key.currentState!.document!.cards.where(
+          (c) => c.generation.startsWith('canvas-turn:'),
+        ),
+        isEmpty,
       );
-      await t.ensureVisible(review);
-      await t.tap(review);
-      await t.pumpAndSettle();
-      expect(api.request?['question'], contains('不同进程在不同时间片运行'));
-      expect(api.request?['question'], contains('Content 0'));
-      expect(api.selection?['objects'], [card.id]);
-      expect(card.responses['1'], '不同进程在不同时间片运行');
       await t.pumpWidget(const SizedBox());
       await t.pump(const Duration(seconds: 2));
     },
@@ -173,8 +140,9 @@ void main() {
       messenger.setMockMethodCallHandler(SystemChannels.textInput, (
         call,
       ) async {
-        if (call.method == 'TextInput.hide')
+        if (call.method == 'TextInput.hide') {
           t.view.viewInsets = const FakeViewPadding();
+        }
         return null;
       });
       addTearDown(() {
@@ -182,12 +150,13 @@ void main() {
         t.testTextInput.register();
       });
       await allowImages(t);
-      expect(find.byKey(const ValueKey('study-quick-shot')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('drawer-image-preview')),
+        findsOneWidget,
+      );
       expect(
         t
-            .widget<TextField>(
-              find.byKey(const ValueKey('study-quick-question')),
-            )
+            .widget<TextField>(find.byKey(const ValueKey('drawer-input')))
             .controller!
             .text,
         'Explain this page',
@@ -201,53 +170,116 @@ void main() {
     },
   );
 
-  testWidgets('a concave open lasso binds thirteen cards and anchored ink but skips its cutout', (t) async {
-    final board = document()..cards.clear();
-    for (var i = 0; i < 13; i++) {
-      board.cards.add(StudyCard(id: 'card-$i', type: 'text', layer: 'main',
-          rect: Rect.fromLTWH(230 + i * 24, 250, 148, 80), title: 'Card $i', text: 'Content $i'));
-    }
-    board.cards.add(StudyCard(id: 'cutout', type: 'text', layer: 'main',
-        rect: const Rect.fromLTWH(430, 440, 148, 80), text: 'Outside the lasso'));
-    board.strokes.add(StudyStroke(id: 'anchored', layer: 'main', anchor: 'card-0',
-        width: 3, color: 0xff222222, points: const [
-          InkPoint(Offset(245, 285), 1), InkPoint(Offset(275, 285), 1)]));
-    final api = SelectionApi(board.json());
-    await fixture.open(t, api);
-    await selectPolygon(t, const [Offset(200, 210), Offset(760, 210),
-      Offset(760, 370), Offset(395, 370), Offset(395, 590), Offset(200, 590)]);
-    expect(find.byKey(const ValueKey('study-rotation-handle')), findsNothing);
-    await t.tap(find.text('问 AI').last);
-    await t.pumpAndSettle();
-    await t.enterText(find.byKey(const ValueKey('study-quick-question')), 'Read card 13');
-    await allowImages(t);
-    await send(t, api);
-    final ids = [for (var i = 0; i < 13; i++) 'card-$i'];
-    final query = api.request!['selection'];
-    expect(query['objects'], ids);
-    expect(query['selection']['stroke_ids'], ['anchored']);
-    final snapshot = api.metadata.single;
-    expect(snapshot['bounds'], [200, 210, 560, 380]);
-    expect((snapshot['sources'] as List).map((s) => s['object_id']).where((id) => id != ''), ids);
-    expect((api.conversations.values.single['query'] as Map)['objects'], ids);
-    await fixture.close(t);
-  });
+  testWidgets(
+    'a concave open lasso binds thirteen cards and anchored ink but skips its cutout',
+    (t) async {
+      final board = document()..cards.clear();
+      for (var i = 0; i < 13; i++) {
+        board.cards.add(
+          StudyCard(
+            id: 'card-$i',
+            type: 'text',
+            layer: 'main',
+            rect: Rect.fromLTWH(230 + i * 24, 250, 148, 80),
+            title: 'Card $i',
+            text: 'Content $i',
+          ),
+        );
+      }
+      board.cards.add(
+        StudyCard(
+          id: 'cutout',
+          type: 'text',
+          layer: 'main',
+          rect: const Rect.fromLTWH(430, 440, 148, 80),
+          text: 'Outside the lasso',
+        ),
+      );
+      board.strokes.add(
+        StudyStroke(
+          id: 'anchored',
+          layer: 'main',
+          anchor: 'card-0',
+          width: 3,
+          color: 0xff222222,
+          points: const [
+            InkPoint(Offset(245, 285), 1),
+            InkPoint(Offset(275, 285), 1),
+          ],
+        ),
+      );
+      final api = SelectionApi(board.json());
+      await fixture.open(t, api);
+      await selectPolygon(t, const [
+        Offset(200, 210),
+        Offset(760, 210),
+        Offset(760, 370),
+        Offset(395, 370),
+        Offset(395, 590),
+        Offset(200, 590),
+      ]);
+      expect(find.byKey(const ValueKey('study-rotation-handle')), findsNothing);
+      await t.tap(find.text('问 AI').last);
+      await t.pumpAndSettle();
+      await settleAsync(t);
+      await t.enterText(
+        find.byKey(const ValueKey('drawer-input')),
+        'Read card 13',
+      );
+      await send(t, api);
+      final ids = [for (var i = 0; i < 13; i++) 'card-$i'];
+      final chips = (api.request!['drawer']['chips'] as List).cast<Map>();
+      expect(
+        chips.where((c) => c['kind'] == 'card').map((c) => c['object_id']),
+        ids,
+      );
+      expect(
+        chips.singleWhere((c) => c['kind'] == 'region')['anchor']['stroke_ids'],
+        ['anchored'],
+      );
+      final snapshot = api.metadata.single;
+      expect(snapshot['bounds'], [200, 210, 560, 380]);
+      expect(
+        (snapshot['sources'] as List)
+            .map((s) => s['object_id'])
+            .where((id) => id != ''),
+        ids,
+      );
+      expect(api.conversations.values.single['turns'].single['chips'], chips);
+      await fixture.close(t);
+    },
+  );
 
-  testWidgets('grazing an image binds its whole original without a screenshot', (t) async {
-    final board = document()..cards.clear();
-    board.cards.add(StudyCard(id: 'diagram', type: 'image', layer: 'main',
-        rect: const Rect.fromLTWH(390, 310, 210, 200), title: 'Diagram'));
-    final api = SelectionApi(board.json());
-    await fixture.open(t, api);
-    await enclose(t, const Rect.fromLTRB(335, 255, 390, 310));
-    await send(t, api);
-    final query = api.request!['selection'];
-    expect(query['objects'], ['diagram']);
-    expect(query['selection']['region'], isNull);
-    expect(api.request!['allow_images'], isTrue);
-    expect(api.uploads, isEmpty);
-    await fixture.close(t);
-  });
+  testWidgets(
+    'grazing an image attaches the explicit snapped crop for this turn',
+    (t) async {
+      final board = document()..cards.clear();
+      board.cards.add(
+        StudyCard(
+          id: 'diagram',
+          type: 'image',
+          layer: 'main',
+          rect: const Rect.fromLTWH(390, 310, 210, 200),
+          title: 'Diagram',
+        ),
+      );
+      final api = SelectionApi(board.json());
+      await fixture.open(t, api);
+      await enclose(t, const Rect.fromLTRB(335, 255, 390, 310));
+      await send(t, api);
+      final chips = (api.request!['drawer']['chips'] as List).cast<Map>();
+      expect(
+        chips.singleWhere((c) => c['kind'] == 'card')['object_id'],
+        'diagram',
+      );
+      expect(
+        chips.singleWhere((c) => c['kind'] == 'region')['attachment_id'],
+        isNotEmpty,
+      );
+      expect(api.uploads, hasLength(1));
+      await fixture.close(t);
+    },
+  );
 
   for (final images in [false, true]) {
     testWidgets('whole PDF card quick question sends with images=$images', (
@@ -274,14 +306,19 @@ void main() {
       if (images) {
         await allowImages(t);
         // The learner sees the exact pixels before they go.
-        expect(find.byKey(const ValueKey('study-quick-shot')), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('drawer-image-preview')),
+          findsOneWidget,
+        );
       }
       await send(t, api);
       expect(api.request?['question'], 'Explain this page');
       expect(api.request?['context_scope'], 'selected');
-      expect(api.selection?['objects'], ['page']);
-      expect(api.selection?['object_pages'], {'page': 3});
-      expect(api.request!['visuals'], isEmpty);
+      final chip = (api.request!['drawer']['chips'] as List).singleWhere(
+        (c) => c['kind'] == 'card',
+      );
+      expect((chip['object_id'], chip['anchor']['page']), ('page', 3));
+      expect(api.request!.containsKey('visuals'), isFalse);
       if (images) {
         expect(api.uploads, hasLength(1));
         expect(api.request!['attachments'], hasLength(1));
@@ -321,11 +358,10 @@ void main() {
     await fixture.open(t, api);
     await enclose(t, const Rect.fromLTRB(300, 300, 400, 400));
     await send(t, api);
-    final query = api.request!['selection'];
-    expect(query['objects'], ['page']);
-    expect(query['object_pages'], {'page': 3});
-    expect(query['selection']['object_id'], anyOf(isNull, isEmpty));
-    expect(query['selection']['region'], isNull);
+    final chip = (api.request!['drawer']['chips'] as List).singleWhere(
+      (c) => c['kind'] == 'card',
+    );
+    expect((chip['object_id'], chip['anchor']['page']), ('page', 3));
     await t.pumpWidget(const SizedBox());
     await t.pumpAndSettle();
   });
@@ -362,16 +398,21 @@ void main() {
       expect(api.metadata.single['bounds'], [180.0, 200.0, 660.0, 240.0]);
       expect(api.selection?['objects'], ['p0', 'p1', 'p2']);
       expect(api.request?['attachments'], hasLength(1));
-      expect(api.request?['visuals'], isEmpty);
+      expect(api.request!.containsKey('visuals'), isFalse);
       final saved = api.conversations.values.single;
-      final thread = key.currentState!.document!.cards.singleWhere((c) => c.type == 'conversation');
-      expect(thread.onCanvas, isTrue);
-      expect(thread.sources.map((a) => a.objectId), ['p0', 'p1', 'p2']);
-      expect(thread.sources, hasLength(3));
-      expect(find.text('留在画布'), findsNothing);
+      expect(
+        key.currentState!.document!.cards.where((c) => c.canvasAside),
+        isEmpty,
+      );
       expect(saved['version'], 2);
-      expect((saved['turns'] as List).single['attachments'], hasLength(1));
-      expect(saved['draft_attachments'], isEmpty);
+      final turn = saved['turns'].single;
+      expect(turn['attachments'], hasLength(1));
+      expect(
+        (turn['chips'] as List)
+            .where((c) => c['kind'] == 'card')
+            .map((c) => c['object_id']),
+        ['p0', 'p1', 'p2'],
+      );
       // The sent pixels are fixed; later edits never re-upload.
       key.currentState!.document!.cards.first.text = 'changed after sending';
       await settleAsync(t);
@@ -383,9 +424,13 @@ void main() {
       await t.pumpWidget(const SizedBox());
       await t.pumpAndSettle();
       final reopened = await fixture.open(t, api);
-      final restored = reopened.currentState!.document!.cards.singleWhere((c) => c.canvasAside);
-      expect(restored.id, thread.id);
-      expect(restored.conversationId, thread.conversationId);
+      expect(
+        reopened.currentState!.document!.cards.where((c) => c.canvasAside),
+        isEmpty,
+      );
+      await t.tap(find.byKey(const ValueKey('drawer-capsule')));
+      await t.pumpAndSettle();
+      expect(find.text('Explain this page'), findsOneWidget);
       expect(api.conversations, hasLength(1));
       expect(api.uploads, hasLength(1));
       await t.pumpWidget(const SizedBox());
@@ -422,35 +467,32 @@ void main() {
     },
   );
 
-  testWidgets(
-    'single-card selection captures the actual card edges',
-    (t) async {
-      final api = SelectionApi(document().json());
-      await fixture.open(t, api);
-      await selectRect(t, const Offset(180, 200), const Offset(400, 440));
-      await attachShot(t);
-      expect(api.metadata.single['bounds'], [200.0, 220.0, 180.0, 200.0]);
-      expect(api.metadata.single['polygon'], [
-        [200.0, 220.0],
-        [380.0, 220.0],
-        [380.0, 420.0],
-        [200.0, 420.0],
-      ]);
-      final image = await decode(t, api.uploads.single);
-      final rgba = (await t.runAsync(() => image.toByteData()))!.buffer
-          .asUint8List();
-      expect(rgba[3], 255);
-      expect(rgba[rgba.length - 1], 255);
-      expect(image.width / image.height, closeTo(180 / 200, .01));
-      image.dispose();
-      // Attaching starts a conversation with the shot, scope unchanged.
-      final saved = api.conversations.values.single;
-      expect(saved['draft_attachments'], hasLength(1));
-      expect(saved['context_scope'] ?? 'selected', 'selected');
-      await t.pumpWidget(const SizedBox());
-      await t.pumpAndSettle();
-    },
-  );
+  testWidgets('single-card selection captures the actual card edges', (
+    t,
+  ) async {
+    final api = SelectionApi(document().json());
+    await fixture.open(t, api);
+    await selectRect(t, const Offset(180, 200), const Offset(400, 440));
+    await attachShot(t);
+    expect(api.metadata.single['bounds'], [200.0, 220.0, 180.0, 200.0]);
+    expect(api.metadata.single['polygon'], [
+      [200.0, 220.0],
+      [380.0, 220.0],
+      [380.0, 420.0],
+      [200.0, 420.0],
+    ]);
+    final image = await decode(t, api.uploads.single);
+    final rgba = (await t.runAsync(() => image.toByteData()))!.buffer
+        .asUint8List();
+    expect(rgba[3], 255);
+    expect(rgba[rgba.length - 1], 255);
+    expect(image.width / image.height, closeTo(180 / 200, .01));
+    image.dispose();
+    expect(find.byKey(const ValueKey('drawer-image-preview')), findsOneWidget);
+    expect(api.request, isNull);
+    await t.pumpWidget(const SizedBox());
+    await t.pumpAndSettle();
+  });
 
   testWidgets('a partial single-card rectangle attaches the snapped card', (t) async {
     final api = SelectionApi(document().json());
@@ -472,16 +514,18 @@ void main() {
       await t.enterText(find.byType(TextField).last, 'keep draft');
       key.currentState!.document!.cards.first.text = 'different content';
       api.failUpload = false;
-      await t.tap(find.byTooltip('重试上传'));
-      await settleAsync(t);
+      expect(
+        t
+            .widget<TextField>(find.byKey(const ValueKey('drawer-input')))
+            .controller!
+            .text,
+        'keep draft',
+      );
+      await send(t, api);
       expect(api.uploads, hasLength(2));
       expect(api.uploads.first, api.uploads.last);
       expect(
-        t.widget<TextField>(find.byType(TextField).last).controller!.text,
-        'keep draft',
-      );
-      expect(
-        api.conversations.values.single['draft_attachments'],
+        api.conversations.values.single['turns'].single['attachments'],
         hasLength(1),
       );
       await t.pumpWidget(const SizedBox());
@@ -537,41 +581,34 @@ void main() {
     await t.pump();
     await g.up();
     await settleAsync(t);
-    expect(api.conversations.values.single['draft_attachments'], hasLength(1));
+    expect(api.uploads, hasLength(1));
+    expect(find.byKey(const ValueKey('drawer-image-preview')), findsOneWidget);
     expect(key.currentState!.document!.cards.first.rect, before);
     await t.pumpWidget(const SizedBox());
     await t.pumpAndSettle();
   });
 
-  testWidgets('「全课程」 is off by default and opts one conversation in', (
-    t,
-  ) async {
-    final api = SelectionApi(document().json());
-    await fixture.open(t, api);
-    await enclose(t, const Rect.fromLTRB(180, 200, 400, 440));
-    await send(t, api);
-    expect(api.request?['context_scope'], 'selected');
-    await settleAsync(t);
-    final chip = find.byKey(const ValueKey('study-course-scope'));
-    expect(t.widget<FilterChip>(chip).selected, isFalse);
-    await t.tap(chip);
-    await settleAsync(t);
-    expect(t.widget<FilterChip>(chip).selected, isTrue);
-    expect(api.conversations.values.single['context_scope'], 'course');
-    api.request = null;
-    await t.enterText(find.byType(TextField).last, 'And across the course?');
-    await t.runAsync(() async {
-      await t.tap(find.byTooltip('发送'));
-      for (var i = 0; i < 80 && api.request == null; i++) {
-        await t.pump();
-        await Future<void>.delayed(const Duration(milliseconds: 10));
-      }
-    });
-    await t.pumpAndSettle();
-    expect(api.request?['context_scope'], 'course');
-    final turns = api.conversations.values.single['turns'] as List;
-    expect(turns.last['context_scope'], 'course');
-    await t.pumpWidget(const SizedBox());
-    await t.pumpAndSettle();
-  });
+  testWidgets(
+    'a follow-up releases the prior selection and leaves course lookup on demand',
+    (t) async {
+      final api = SelectionApi(document().json());
+      await fixture.open(t, api);
+      await enclose(t, const Rect.fromLTRB(180, 200, 400, 440));
+      await send(t, api);
+      expect(api.request?['context_scope'], 'selected');
+      await settleAsync(t);
+      expect((api.request!['drawer']['chips'] as List), isNotEmpty);
+      await t.enterText(
+        find.byKey(const ValueKey('drawer-input')),
+        'And across the course?',
+      );
+      api.request = null;
+      await send(t, api);
+      expect(api.request!['drawer']['chips'], isEmpty);
+      expect(api.request!['attachments'], isEmpty);
+      expect(api.request!['context_scope'], 'selected');
+      await t.pumpWidget(const SizedBox());
+      await t.pumpAndSettle();
+    },
+  );
 }

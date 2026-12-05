@@ -49,6 +49,10 @@ class FixtureApi extends Api {
     };
   }
 
+  @override
+  Future<List<String>> canvasSessions(String id) async =>
+      conversations.keys.toList();
+
   Map? selection;
   Map? request;
   final conversations = <String, Map>{};
@@ -221,6 +225,7 @@ Future<GlobalKey<StudyCanvasState>> open(
   final app = RepaintBoundary(
     key: capture,
     child: MaterialApp(
+      debugShowCheckedModeBanner: false,
       theme: buildTheme(buildScheme(prefs, brightness), prefs),
       home: Scaffold(
         body: StudyCanvasSurface(

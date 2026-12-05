@@ -363,27 +363,7 @@ extension _CanvasEditing on StudyCanvasState {
     ),
   );
 
-  Future<void> _ask() async {
-    final single = _singleFrameCard;
-    if (single != null && !_selectionReady && !widget.standalone) {
-      _selectionBounds = _regionSelection = single.visualBounds;
-      _selectionPolygon = single.corners;
-      _cropOnly = false;
-      _selectionReady = true;
-      _tool = StudyTool.region;
-    }
-    if (_selectionReady &&
-        _selectionBounds != null &&
-        _tool == StudyTool.region) {
-      _update(() => _quickAsk = true);
-      if (_quickImages &&
-          (!_hasSelectedImage || _detail.strokeIds.isNotEmpty)) {
-        await _previewQuickVision();
-      }
-    } else {
-      await _openConversation();
-    }
-  }
+  Future<void> _ask() => _openConversation();
 
   Future<void> _sendQuickQuestion({_QuickStudyAction? action}) async {
     final text = _quickInput.text.trim();

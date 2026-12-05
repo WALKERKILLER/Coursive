@@ -95,6 +95,16 @@ extension _CanvasInput on StudyCanvasState {
           (c) => c.onCanvas && d.visible(c.layer) && c.containsWorld(point),
         )
         .lastOrNull;
+    _drawerBlankTap =
+        card == null &&
+            _drawerKey.currentState?.dismissible == true &&
+            _contacts.pointers.isEmpty &&
+            e.kind != PointerDeviceKind.stylus &&
+            !d.strokes.any(
+              (stroke) => stroke.bounds.inflate(3 / d.zoom).contains(point),
+            )
+        ? (e.pointer, e.position)
+        : null;
     if (_textCard?.containsWorld(point) == true) return;
     final actions = card == null
         ? null
@@ -535,6 +545,13 @@ extension _CanvasInput on StudyCanvasState {
   );
 
   void _up(PointerEvent e) {
+    final tap = _drawerBlankTap;
+    if (tap != null && tap.$1 == e.pointer) {
+      _drawerBlankTap = null;
+      if (e is PointerUpEvent && (e.position - tap.$2).distance <= kTouchSlop) {
+        _drawerKey.currentState?.dismiss();
+      }
+    }
     _trackStylusPresence(e);
     _contacts.blockedTouches.remove(e.pointer);
     _contacts.readingContacts.remove(e.pointer);

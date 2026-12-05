@@ -419,14 +419,28 @@ extension _StudyMaterialReader on StudyCanvasState {
     }
   }
 
-  Widget _passageConversation(StudyCard card) => _ConversationBody(
-    key: _conversationKeys.putIfAbsent(card.id, () => GlobalKey<_ConversationBodyState>()),
-    owner: this, card: card,
-    initial: _initialConversations[card.id] ?? (!card.passageAside || card.sources.isEmpty ? null : {
-      'query': _passageQuery(card.sources.first),
-      'visuals': <Map<String,dynamic>>[],
-    }),
-  );
+  Widget _passageConversation(StudyCard card) => card.canvasAside
+      ? _HistoricalAside(
+          key: ValueKey(card.conversationId),
+          owner: this,
+          card: card,
+        )
+      : _ConversationBody(
+          key: _conversationKeys.putIfAbsent(
+            card.id,
+            () => GlobalKey<_ConversationBodyState>(),
+          ),
+          owner: this,
+          card: card,
+          initial:
+              _initialConversations[card.id] ??
+              (!card.passageAside || card.sources.isEmpty
+                  ? null
+                  : {
+                      'query': _passageQuery(card.sources.first),
+                      'visuals': <Map<String, dynamic>>[],
+                    }),
+        );
 
   // Move the live reader between the card body and the expanded view.
   Widget _cardMaterial(StudyCard card) {

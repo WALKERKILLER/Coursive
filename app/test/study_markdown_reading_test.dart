@@ -154,16 +154,13 @@ void main() {
     await selectWord(t, 0, 7);
     await t.tap(find.text('旁问'));
     await t.pumpAndSettle();
-    final doc = state.document!, aside = doc.cards.last;
-    expect(aside.passageAside, isTrue);
-    expect(aside.sources.single.objectId, 'md');
-    expect(aside.sources.single.quote, 'process');
-    final frame = find.byKey(ValueKey('study-card/${aside.id}'));
-    await t.enterText(find.descendant(of: frame, matching: find.byType(TextField)), '这是什么意思？');
-    await t.tap(find.descendant(of: frame, matching: find.byTooltip('发送')));
-    await t.pumpAndSettle();
-    expect(api.request?['context_scope'], 'selected');
-    expect(api.conversations[aside.conversationId]?['turns'].single['answer'], '旁问回答：这是什么意思？');
+    expect(state.document!.cards.where((c)=>c.canvasAside),isEmpty);
+    await t.enterText(find.byKey(const ValueKey('drawer-input')), '这是什么意思？');
+    await t.tap(find.byTooltip('发送问题'));await t.pumpAndSettle();
+    final chip=api.request!['drawer']['chips'].single;
+    expect((chip['object_id'],chip['quote']),('md','process'));
+    expect(api.request?['context_scope'],'selected');
+    expect(api.conversations.values.single['turns'].single['answer'],'旁问回答：这是什么意思？');
     await fixture.close(t);
   });
 
@@ -283,7 +280,7 @@ void main() {
     await t.tap(find.text('旁问'));
     await t.pumpAndSettle();
     expect(t.state(reader), same(readerState));
-    final thread = doc.cards.singleWhere((c) => c.passageAside);
+    expect(doc.cards.where((c) => c.passageAside),isEmpty);
     final input = find.byType(TextField);
     final control = t.widget<TextField>(input).controller!;
     expect(control.text, isEmpty);
@@ -299,15 +296,13 @@ void main() {
     await t.pumpAndSettle();
     expect(doc.camera, camera);
     expect(doc.zoom, zoom);
-    expect(key.currentState!.returnFromSource(), isTrue);
+    await t.tap(find.byTooltip('收起小 C'));
     await t.pumpAndSettle();
-    expect(t.state(reader), same(readerState));
-    await t.tap(find.byType(BackButton));
-    await t.pumpAndSettle();
-    final frame = find.byKey(ValueKey('study-card/${thread.id}'));
-    final onCanvas = find.descendant(of: frame, matching: find.byType(TextField));
-    expect(t.widget<TextField>(onCanvas).controller, same(control));
-    expect(control.text, '还没发送的问题');
+    expect(t.state(reader),same(readerState));
+    await t.tap(find.byType(BackButton));await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('drawer-capsule')));await t.pumpAndSettle();
+    expect(t.widget<TextField>(input).controller,same(control));
+    expect(control.text,'还没发送的问题');
     expect(doc.camera, camera);
     expect(doc.zoom, zoom);
     await fixture.close(t);
@@ -439,22 +434,20 @@ void main() {
     await t.tap(find.text('旁问'));
     await t.pumpAndSettle();
     await t.enterText(find.byType(TextField), '在这句话里是什么意思');
-    await t.tap(find.byTooltip('发送'));
+    await t.tap(find.byTooltip('发送问题'));
     for (var i = 0; i < 10 && api.polls == 0; i++) {
       await t.pump(const Duration(milliseconds: 100));
     }
     expect(api.polls, 1);
-    final aside = doc.cards.singleWhere((c) => c.passageAside);
-    aside.rect = aside.rect.shift(const Offset(12000, 6000));
-    await t.tap(find.byTooltip('收起'));
-    await t.pump();
+    expect(doc.cards.where((c)=>c.canvasAside),isEmpty);
+    await t.tap(find.byTooltip('收起小 C'));await t.pump();
     await t.tap(find.byType(BackButton));
     await t.pump();
     expect(api.cancellations, 0);
     api.reply.complete({'state': 'done', 'answer': '这是原问题的完整回复。',
       'context_key': 'test', 'schema_version': 2, 'evidence': []});
     await t.pumpAndSettle();
-    final turn = (api.conversations[aside.conversationId]!['turns'] as List).single;
+    final turn = (api.conversations.values.single['turns'] as List).single;
     expect(turn['state'], 'done');
     expect(turn['answer'], '这是原问题的完整回复。');
     expect(api.polls, 1);
@@ -463,7 +456,7 @@ void main() {
     await fixture.close(t);
   });
 
-  testWidgets('each new aside answer opens at its own first paragraph', (
+  testWidgets('each long reply keeps its question and opening in the drawer', (
     t,
   ) async {
     final api = _AsideApi((sheet()..cards.add(imported())).json());
@@ -473,19 +466,10 @@ void main() {
     await t.pumpAndSettle();
 
     final doc = key.currentState!.document!;
-    final aside = doc.cards.last;
     final camera = doc.camera, zoom = doc.zoom;
-    final frame = find.byKey(ValueKey('study-card/${aside.id}'));
-    final messages = find.descendant(
-      of: frame,
-      matching: find.byWidgetPredicate(
-        (widget) =>
-            widget is Scrollable && widget.axisDirection == AxisDirection.up,
-      ),
-    );
-    final input = find.descendant(of: frame, matching: find.byType(TextField));
-    final send = find.descendant(of: frame, matching: find.byTooltip('发送'));
-
+    final frame=find.byKey(const ValueKey('canvas-drawer'));
+    final input=find.byKey(const ValueKey('drawer-input'));
+    final send=find.byTooltip('发送问题');
     for (final (question, opening) in [
       ('什么是 PCB？', '第一则回答的开头。'),
       ('它和上下文切换有什么关系？', '追问回答的开头。'),
@@ -498,12 +482,10 @@ void main() {
       await t.tap(send);
       await t.pumpAndSettle();
 
-      final top = t.getTopLeft(messages).dy;
-      final paragraph = find.descendant(
-        of: frame,
-        matching: find.text(opening, findRichText: true),
-      );
-      expect(t.getTopLeft(paragraph).dy - top, inInclusiveRange(0, 24));
+      final saved=(api.conversations.values.single['turns'] as List).last;
+      expect(saved['question'],question);
+      expect(saved['answer'],startsWith(opening));
+      expect(find.descendant(of:frame,matching:find.text(opening,findRichText:true)),findsOneWidget);
       expect(doc.camera, camera);
       expect(doc.zoom, zoom);
     }
@@ -657,119 +639,16 @@ void main() {
       isNull,
       reason: 'opening an aside must not send a draft',
     );
-    final aside = reopened.currentState!.document!.cards.last;
-    expect(aside.passageAside, isTrue);
-    expect(
-      aside.sources.single.start,
-      raw.indexOf('process') + '# 新标题\n\n'.length,
-    );
-    final frame = find.byKey(ValueKey('study-card/${aside.id}'));
-    expect(frame, findsOneWidget);
-    expect(
-      find.descendant(of: frame, matching: find.byTooltip('旁问')),
-      findsOneWidget,
-    );
-    expect(aside.rect.height, lessThan(200));
-    expect(aside.expandedH, 0);
-    expect(
-      find.descendant(of: frame, matching: find.text('所选原文')),
-      findsNothing,
-    );
-    expect(
-      find.descendant(of: frame, matching: find.text('全课程')),
-      findsNothing,
-    );
-    expect(
-      find.descendant(of: frame, matching: find.byTooltip('选择参考资料')),
-      findsNothing,
-    );
-    expect(
-      find.byKey(const ValueKey('study-ai-close')).hitTestable(),
-      findsNothing,
-    );
-    final input = find.descendant(of: frame, matching: find.byType(TextField));
-    await t.enterText(input, '进程是什么？');
-    await t.tap(find.descendant(of: frame, matching: find.byTooltip('发送')));
-    await t.pumpAndSettle();
-    final questionTitle = find.descendant(
-      of: frame,
-      matching: find.byTooltip('旁问 · 进程是什么？'),
-    );
-    expect(questionTitle, findsOneWidget);
-    expect(api.request?['conversation_id'], aside.conversationId);
-    expect(api.request?['question'], '进程是什么？');
-    expect(api.request?['context_scope'], 'course');
-    expect(find.byKey(const ValueKey('study-coverage')), findsNothing);
-    expect(
-      find.byKey(ValueKey('study-pin-answer-${api.request!['turn_id']}')),
-      findsOneWidget,
-    );
-    expect(api.request?['selection']['selection'], {
-      'object_id': 'md',
-      'start': aside.sources.single.start,
-      'end': aside.sources.single.end,
-    });
-    expect(
-      api.conversations[aside.conversationId]?['turns'].single['answer'],
-      '旁问回答：进程是什么？',
-    );
-    await t.enterText(input, '我的旁问草稿');
-    await t.pump(const Duration(seconds: 1));
-    final before = aside.rect;
-    await t.dragFrom(
-      t.getTopLeft(frame) + const Offset(90, 18),
-      const Offset(36, 42),
-    );
-    await t.pumpAndSettle();
-    expect(aside.rect, before.shift(const Offset(36, 42) / reopened.currentState!.document!.zoom));
-    final expanded = aside.rect;
-    await t.tap(find.descendant(of: frame, matching: find.byTooltip('收起')));
-    await t.pumpAndSettle();
-    expect(aside.collapsed, isTrue);
-    expect(aside.rect.height, 40);
-    expect(aside.rect.width, lessThan(expanded.width));
-    expect(aside.rect.topLeft, expanded.topLeft);
-    expect(input, findsNothing);
-    expect(questionTitle, findsOneWidget);
-    expect(await reopened.currentState!.flush(), isTrue);
-    await fixture.close(t);
-    api.conversations[aside.conversationId]!['query'] = {
-      'objects': <String>[],
-      'selection': <String, dynamic>{},
-    };
-    final again = await fixture.open(t, api);
-    final restored = again.currentState!.document!.cards.last;
-    expect(restored.rect, aside.rect);
-    expect(restored.conversationId, aside.conversationId);
-    expect(restored.collapsed, isTrue);
-    expect(questionTitle, findsOneWidget);
-    await t.tap(find.descendant(of: frame, matching: find.byTooltip('返回原文')));
-    await t.pumpAndSettle();
-    await selectWord(t, 0, 7);
-    await t.tap(find.text('打开旁问 1'));
-    await t.pumpAndSettle();
-    expect(restored.collapsed, isFalse);
-    expect(restored.rect, expanded);
-    expect(t.widget<TextField>(input).controller!.text, '我的旁问草稿');
-    await t.tap(find.descendant(of: frame, matching: find.byTooltip('更多')));
-    await t.pumpAndSettle();
-    expect(find.byIcon(Icons.check_box_outlined), findsOneWidget);
-    await t.tap(find.text('全课程'));
-    await t.pumpAndSettle();
-    expect(
-      again.currentState!.document!.cards.where((c) => c.passageAside),
-      hasLength(1),
-    );
-    await t.tap(find.descendant(of: frame, matching: find.byTooltip('发送')));
-    await t.pumpAndSettle();
-    expect(api.request?['question'], '我的旁问草稿');
-    expect(api.request?['context_scope'], 'selected');
-    expect(
-      api.request?['selection']['selection']['start'],
-      aside.sources.single.start,
-    );
-    expect(api.conversations[aside.conversationId]?['turns'], hasLength(2));
-    expect(questionTitle, findsOneWidget);
+    expect(reopened.currentState!.document!.cards.where((c)=>c.canvasAside),isEmpty);
+    final input=find.byKey(const ValueKey('drawer-input'));
+    await t.enterText(input,'进程是什么？');await t.tap(find.byTooltip('发送问题'));await t.pumpAndSettle();
+    final turn=api.conversations.values.single['turns'].single;
+    expect(turn['chips'].single['anchor']['start'],raw.indexOf('process')+'# 新标题\n\n'.length);
+    expect(turn['answer'],'旁问回答：进程是什么？');
+    await fixture.close(t);await fixture.open(t,api);
+    await t.tap(find.byKey(const ValueKey('drawer-capsule')));await t.pumpAndSettle();
+    expect(find.text('进程是什么？'),findsOneWidget);
+    expect(api.conversations.values.single['turns'],hasLength(1));
     await fixture.close(t);
   });
 
@@ -810,18 +689,12 @@ void main() {
     final key = await fixture.open(t, api);
     final card = key.currentState!.document!.cards.last;
     final frame = find.byKey(const ValueKey('study-card/aside'));
-    expect(find.byTooltip('旁问 · 为什么？'), findsOneWidget);
-    expect(find.byTooltip('旁问 · process'), findsNothing);
-    final list = find
-        .descendant(of: frame, matching: find.byType(ListView))
-        .first;
-    final scroll = t.widget<ListView>(list).controller!;
-    expect(card.rect.height, 440);
-    expect(scroll.position.maxScrollExtent, greaterThan(0));
-    expect(
-      find.descendant(of: frame, matching: find.byTooltip('发送')).hitTestable(),
-      findsOneWidget,
-    );
+    expect(card.title,'旁问 · process');
+    expect(card.rect.height,160);
+    expect(find.descendant(of:frame,matching:find.byType(TextField)),findsNothing);
+    final list=find.descendant(of:frame,matching:find.byType(Scrollable)).first;
+    expect(t.state<ScrollableState>(list).position.maxScrollExtent,greaterThan(0));
+    expect(find.text('在右侧小 C 继续').hitTestable(),findsOneWidget);
     expect(key.currentState!.document!.canUndo, isFalse);
     await fixture.close(t);
   });
@@ -911,8 +784,9 @@ void main() {
             .where((c) => c.type == 'conversation')
             .map((c) => c.conversationId)
             .toSet(),
-        hasLength(2),
+        isEmpty,
       );
+      expect(find.byType(InputChip),findsOneWidget);
       expect(api.request, isNull);
       await fixture.close(t);
     },
@@ -1354,33 +1228,13 @@ void main() {
       expect(find.text('编辑注释 · 跨格式的摘句'), findsOneWidget);
       await t.tap(find.text('旁问'));
       await t.pumpAndSettle();
-      final aside = key.currentState!.document!.cards.last;
-      final frame = find.byKey(ValueKey('study-card/${aside.id}'));
-      final input = find.descendant(
-        of: frame,
-        matching: find.byType(TextField),
-      );
-      expect(t.widget<TextField>(input).controller!.text, isEmpty);
-      expect(await key.currentState!.flush(), isTrue);
-      await fixture.close(t);
-
-      // The old generated draft is the only text we clear during migration.
-      api.conversations[aside.conversationId]!['draft'] =
-          '「process and」\n这段话在原文里是什么意思？';
-      await fixture.open(t, api);
-      expect(t.widget<TextField>(input).controller!.text, isEmpty);
-      await t.enterText(input, '这是什么意思？');
-      await t.tap(find.descendant(of: frame, matching: find.byTooltip('发送')));
-      await t.pumpAndSettle();
-      expect(api.request?['question'], '这是什么意思？');
-      expect(api.request?['selected_excerpt'], {
-        'object_id': a.objectId,
-        'text': 'process and',
-      });
-      expect(
-        api.conversations[aside.conversationId]?['turns'].single['question'],
-        '这是什么意思？',
-      );
+      final input=find.byKey(const ValueKey('drawer-input'));
+      expect(t.widget<TextField>(input).controller!.text,isEmpty);
+      await t.enterText(input,'这是什么意思？');await t.tap(find.byTooltip('发送问题'));await t.pumpAndSettle();
+      final chip=api.request!['drawer']['chips'].single;
+      expect((chip['object_id'],chip['quote']),(a.objectId,'process and'));
+      expect((chip['anchor']['start'],chip['anchor']['end']),(0,0));
+      expect(api.conversations.values.single['turns'].single['question'],'这是什么意思？');
       await fixture.close(t);
     },
   );

@@ -102,6 +102,9 @@ part 'study_connection_tools.dart';
 part 'study_snapshot_capture.dart';
 part 'study_source_navigation.dart';
 part 'study_canvas_conversations.dart';
+part 'study_drawer.dart';
+part 'study_drawer_view.dart';
+part 'study_drawer_actions.dart';
 part 'study_conversation_card.dart';
 part 'study_conversation_sources.dart';
 part 'study_conversation_widgets.dart';
@@ -250,6 +253,9 @@ class StudyCanvasState extends State<StudyCanvas>
   AnimationController get _fly => _motion.fly;
   StudyTransformSession? get _transformSession => _transform.transformSession;
 
+  final _pendingDrawerPastes = <String>{};
+  final _drawerKey = GlobalKey<_CanvasDrawerState>();
+  (int, Offset)? _drawerBlankTap;
   List<Map> _deskDrafts = [];
   // Cards a desk assistant is reading, with who reads them.
   final _deskReading = <String, String>{};
@@ -727,6 +733,11 @@ class StudyCanvasState extends State<StudyCanvas>
     if (e.logicalKey == LogicalKeyboardKey.escape &&
         _editingConnectionId != null) {
       _dismissConnection();
+      return true;
+    }
+    if (e.logicalKey == LogicalKeyboardKey.escape &&
+        _drawerKey.currentState?.expanded == true) {
+      _drawerKey.currentState?.dismiss();
       return true;
     }
     // Typing in the composer or a card must not switch tools.

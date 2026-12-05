@@ -57,7 +57,7 @@ export class CanvasSignalLearner {
    if(!turn)throw error("本轮问题尚未完成");
    if(e.kind==="answer_pasted"){
     const doc=await this.call("GET",base+"/document");
-    if(!doc.objects.some(o=>o.id===e.card_id && o.type==="text" && o.document_id===turn.id && o.text===turn.answer))throw error("画布未收到该回答");
+    if(!doc.objects.some(o=>o.id===e.card_id && o.type==="text" && o.document_id===turn.id && o.text===turn.answer.replace(/\[\[(?:e|next):[^\]\n]*\]\]/g,"")))throw error("画布未收到该回答");
     content=turn.answer;
    }else{
     if(!e.summary.trim() || e.summary.trim()!==turn.question.trim())throw error("只能保存本人确认的纠正原文");
