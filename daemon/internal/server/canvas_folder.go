@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"path"
+	"strconv"
 
 	"github.com/walkerkiller/coursive/daemon/internal/library"
 )
@@ -115,4 +116,31 @@ func (s *Server) parseFolderPDF(_ http.ResponseWriter, r *http.Request) (any, er
 	}
 	info, err := s.Lib.PrepareFolderPDF(r.Context(), r.PathValue("id"), req.Path, s.MinerU)
 	return info, materialError(err)
+}
+
+func (s *Server) materialPassage(_ http.ResponseWriter, r *http.Request) (any, error) {
+	q := r.URL.Query()
+	offset, limit := 0, 2000
+	var err error
+	if q.Has("offset") {
+		offset, err = strconv.Atoi(q.Get("offset"))
+		if err != nil {
+			return nil, badRequest("资料位置无效")
+		}
+	}
+	if q.Has("limit") {
+		limit, err = strconv.Atoi(q.Get("limit"))
+		if err != nil {
+			return nil, badRequest("资料范围无效")
+		}
+	}
+	var parser library.MaterialParser
+	if s.MinerU != nil {
+		parser = s.MinerU
+	}
+	out, err := s.Lib.MaterialPassage(r.Context(), r.PathValue("id"), q.Get("path"), offset, limit, parser)
+	if errors.Is(err, library.ErrCoursewareUnparsed) {
+		return nil, apiError{409, "请先在素材目录解析 PDF"}
+	}
+	return out, materialError(err)
 }

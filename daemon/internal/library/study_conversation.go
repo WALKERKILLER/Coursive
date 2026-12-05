@@ -14,7 +14,52 @@ import (
 )
 
 // Conversation history is independent of layout undo; deleting a card retains its recoverable sidecar.
+type StudyFocusChip struct {
+	ID           string       `json:"id"`
+	Kind         string       `json:"kind"`
+	Label        string       `json:"label"`
+	ObjectID     string       `json:"object_id,omitempty"`
+	Path         string       `json:"path,omitempty"`
+	Quote        string       `json:"quote,omitempty"`
+	Anchor       *StudyAnchor `json:"anchor,omitempty"`
+	AttachmentID string       `json:"attachment_id,omitempty"`
+}
+
+func validTurnFocus(chips []StudyFocusChip) bool {
+	if len(chips) > 16 {
+		return false
+	}
+	ids := map[string]bool{}
+	for _, chip := range chips {
+		if !validStudyID(chip.ID) || ids[chip.ID] || len(chip.Label) > 960 || len(chip.Quote) > 16000 {
+			return false
+		}
+		ids[chip.ID] = true
+		if chip.Anchor != nil && !validStudyAnchor(*chip.Anchor) {
+			return false
+		}
+		switch chip.Kind {
+		case "card", "passage":
+			if !validStudyID(chip.ObjectID) {
+				return false
+			}
+		case "file":
+			if !validMaterialPath(chip.Path, false) {
+				return false
+			}
+		case "region":
+			if chip.AttachmentID != "" && !validStudyID(chip.AttachmentID) {
+				return false
+			}
+		default:
+			return false
+		}
+	}
+	return true
+}
+
 type StudyTurn struct {
+	Chips        []StudyFocusChip  `json:"chips,omitempty"`
 	Attachments  []StudyAttachment `json:"attachments,omitempty"`
 	ContextScope string            `json:"context_scope,omitempty"`
 	ID           string            `json:"id"`
@@ -335,7 +380,7 @@ func (l *Library) StudyConversation(ctx context.Context, lecture, id string, nex
 	}
 	seen := map[string]bool{}
 	for _, t := range next.Turns {
-		if !validStudyID(t.ID) || seen[t.ID] || len(t.Question) > 16000 || len(t.Answer) > 48000 || len(t.ContextKey) > 128 || len(t.Error) > 4000 || len(t.Result) > 400000 || !validStudyTurnResult(t.Result) {
+		if !validTurnFocus(t.Chips) || !validStudyID(t.ID) || seen[t.ID] || len(t.Question) > 16000 || len(t.Answer) > 48000 || len(t.ContextKey) > 128 || len(t.Error) > 4000 || len(t.Result) > 400000 || !validStudyTurnResult(t.Result) {
 			return old, ErrStudyInvalid
 		}
 		if t.ContextScope != "" && t.ContextScope != "selected" && t.ContextScope != "course" {

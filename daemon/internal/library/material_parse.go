@@ -85,19 +85,11 @@ func (l *Library) prepareMaterial(ctx context.Context, source *os.File, label, c
 	if err != nil {
 		return out, err
 	}
-	h := sha256.New()
-	recipe, err := json.Marshal(settings.Options)
-	if err != nil {
-		in.Close()
-		return out, err
-	}
-	fmt.Fprintf(h, "MinerU/1/%s/%s/%s\x00", settings.Mode, path.Ext(label), recipe)
-	_, err = io.Copy(h, localUploadReader{ctx, in})
+	key, err := materialParseKey(ctx, in, label, settings)
 	in.Close()
 	if err != nil {
 		return out, err
 	}
-	key := fmt.Sprintf("%x", h.Sum(nil))
 	root, err := os.OpenRoot(l.Root)
 	if err != nil {
 		return out, err
@@ -283,4 +275,17 @@ func (l *Library) OpenDerivedMaterial(rel string) (*os.File, bool, error) {
 	defer r.Close()
 	f, err := openRegularPath(r, rel)
 	return f, true, err
+}
+
+func materialParseKey(ctx context.Context, source io.Reader, label string, settings mineru.Status) (string, error) {
+	h := sha256.New()
+	recipe, err := json.Marshal(settings.Options)
+	if err != nil {
+		return "", err
+	}
+	fmt.Fprintf(h, "MinerU/1/%s/%s/%s\x00", settings.Mode, path.Ext(label), recipe)
+	if _, err = io.Copy(h, localUploadReader{ctx, source}); err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("%x", h.Sum(nil)), nil
 }

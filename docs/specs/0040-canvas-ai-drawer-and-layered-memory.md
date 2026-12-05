@@ -63,6 +63,8 @@ L1 contains bounded focus text, metadata, exact locations and explicitly attache
 
 `GET /api/canvases/{id}/sessions` returns `{"sessions":["session-id"]}` sorted by ID. The host binds a session with `PUT /api/canvases/{id}/sessions/{session}`. Record the validated canvas and its daemon-derived course in the existing agent/sessions-meta.json entry. Repeating the same binding succeeds. Binding an ID owned by another canvas or an existing general session returns 409. Both clients keep using the existing auth boundary; only the assistant host may bind. Under the existing datasync operation lock, re-read the latest index, preserve other entries and unknown fields, and atomically replace it. Missing canvas_id on older entries grants no canvas ownership. Standalone sessions stay outside course-folder sync.
 
+A material tool reads `GET /api/canvases/{id}/folder/passage` with a relative path, UTF-16 offset and a limit of 1–3000 units. The response carries the exact text, range, continuation offset and fingerprint. PDF reads require an existing parser cache for the current original and parser configuration. A read never starts parsing or uploads a file.
+
 ### Memory layers and signals
 
 | Layer | Durable owner | Read and write boundary |
@@ -72,9 +74,9 @@ L1 contains bounded focus text, metadata, exact locations and explicitly attache
 | Canvas and course | Agent memory/canvases/&lt;slug&gt;.md and memory/courses/&lt;id&gt;.md | Load the bound canvas and associated course within a byte budget. The canvas slug hashes the complete typed UTF-8 ID, including its prefix, into a safe filename. Course slugs retain the existing mapping. |
 | Learner | Agent memory/profile.md and memory/preferences.md | Use the existing pinned-memory budget. Only an explicit learner-level correction can promote a fact to this scope. |
 
-Only three interactive receipts may trigger asynchronous distillation: an accepted proposal, an explicitly pasted answer, or a learner-confirmed correction. Ordinary dialog and scheduled runs do not promote chat to durable canvas, course or learner memory. The user can disable signal learning. Signal learning defaults to off. Apply a bounded summary, cap work per event and queue, and discard pending data when disabled. A failed or budget-rejected write leaves the accepted action intact and reports the memory outcome separately. Keep a stable receipt with its derived entry to deduplicate replay after restart. Updates go through the existing sensitiveKind and base_hash checks, including retries after contention. A stale event cannot undo a newer explicit correction.
+The worker admits up to 16 outstanding events and eight entries per destination file per UTC day. A summary occupies at most 512 UTF-8 bytes. Only three interactive receipts may trigger asynchronous distillation: an accepted proposal, an explicitly pasted answer, or a learner-confirmed correction. Ordinary dialog and scheduled runs do not promote chat to durable canvas, course or learner memory. The user can disable signal learning. Signal learning defaults to off. Apply a bounded summary, cap work per event and queue, and discard pending data when disabled. A failed or budget-rejected write leaves the accepted action intact and reports the memory outcome separately. Keep a stable receipt with its derived entry to deduplicate replay after restart. Updates go through the existing sensitiveKind and base_hash checks, including retries after contention. A stale event cannot undo a newer explicit correction.
 
-The event envelope is an object with required strings `event_id`, `canvas_id`, `source_id`, `kind` (one of `proposal_accepted`, `answer_pasted`, `explicit_correction`) and `summary`. Receipts identify the accepted proposal batch, pasted turn or confirmed correction. Resolve the receiving scope from the authenticated action and bound canvas. Reject event-shaped content supplied by a model, an ordinary question or a scheduler.
+The app submits an interactive receipt to `POST /api/canvases/{id}/signals` and reads its outcome from `GET /api/canvases/{id}/signals/{receipt}`. The event envelope is an object with required strings `event_id`, `canvas_id`, `source_id`, `kind` (one of `proposal_accepted`, `answer_pasted`, `explicit_correction`) and `summary`. Receipts identify the accepted proposal batch, pasted turn or confirmed correction. Resolve the receiving scope from the authenticated action and bound canvas. Reject event-shaped content supplied by a model, an ordinary question or a scheduler.
 
 ## Plan
 
@@ -87,3 +89,5 @@ Exercise byte-accurate multibyte truncation, viewport priority, edge closure, ne
 ## Evidence
 
 [Daemon wire and concurrent binding regression](../../daemon/internal/server/canvas_manifest_test.go) covers wire size, near cards, connected edges, filenames and session isolation.
+
+[Turn and memory regressions](../../agent/src/canvas-drawer.test.mjs) exercise the provider boundary and persisted receipts. [Material passage regressions](../../daemon/internal/library/material_passage_test.go) cover UTF-16 boundaries and cache-only PDF reads.

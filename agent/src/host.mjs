@@ -18,6 +18,7 @@ import { generateTimeline } from "./timeline.mjs";
 import { TranscriptReviewer } from "./transcript-review.mjs";
 import { runLessonStudy } from "./lesson-study.mjs";
 import { DeskRuns } from "./desk-runs.mjs";
+import { CanvasSignalLearner } from "./canvas-signals.mjs";
 import { CanvasRunner, PERSONALIZATION_RULE } from "./canvas-agent.mjs";
 import { api, hostApi } from "./daemon.mjs";
 import { fmtStamp, TaskScheduler } from "./tasks.mjs";
@@ -25,7 +26,7 @@ import { httpError, readJson, replyError } from "./http.mjs";
 import { entryFrom, UsageLedger } from "./usage.mjs";
 import { Bot, CONSOLIDATE_CALLS, CONSOLIDATE_PROMPT, CONSOLIDATE_TIMEOUT_MS, Consolidator } from "./bot.mjs";
 import { turnsOf } from "./consolidation-input.mjs";
-import { MemoryStore, memoryTools, learningMemoryTool, courseMemoryPath } from "./memory.mjs";
+import { MemoryStore, memoryTools, learningMemoryTool, canvasMemoryPath, courseMemoryPath } from "./memory.mjs";
 import {
 	applyOperationProposal, dismissOperationProposal, MEMORY_GROUP, OPERATE_GROUP,
 	operationAct, operateTools, SETTINGS, undoOperationProposal,
@@ -60,7 +61,16 @@ await bot.load();
 const memory = new MemoryStore(join(DATA_DIR, "bot", "memory"));
 await memory.init();
 const deskRuns = new DeskRuns(pipeline);
-const canvasRunner = new CanvasRunner(pipeline, { learningContext: async (lectureId, includeCourse) => ({
+const signalLearner = new CanvasSignalLearner({store:memory,call:api,enabled:()=>bot.serial(()=>bot.state.memory.canvas_signals===true)});
+const canvasRunner = new CanvasRunner(pipeline, { drawerMemory:async(canvas,course)=>{
+ const paths=["profile.md","preferences.md",courseMemoryPath(course),canvasMemoryPath(canvas)].filter(Boolean);
+ const entries=[];
+ for(const path of paths){
+  const text=await memory.current(path);
+  if(text)entries.push({path,text:text.replace(/<!-- canvas-signal [^>]*-->/g,"").slice(0,1000)});
+ }
+ return entries;
+}, learningContext: async (lectureId, includeCourse) => ({
 	preferences: (await memory.current("preferences.md"))?.slice(0, 2500),
 	recall: async scope => {
 		if (scope === "profile") return (await memory.current("profile.md"))?.slice(0, 2500);
@@ -523,6 +533,14 @@ route("GET", "/desk/assistants", async () => ({assistants: [{id:"pi", label:"小
 route("POST", "/desk/runs", async req => deskRuns.start(await readJson(req, 16384)));
 route("GET", "/desk/runs/([a-f0-9]{32})", async (_req,[id]) => deskRuns.status(id));
 route("DELETE", "/desk/runs/([a-f0-9]{32})", async (_req,[id]) => deskRuns.cancel(id));
+route("POST", "/api/canvases/([^/]+)/signals", async (req,[id]) => {
+ const event=await readJson(req,16<<10);
+ if(event.canvas_id!==decodeURIComponent(id))throw httpError(400,"事件与画布不符");
+ return signalLearner.submit(event);
+});
+route("GET", "/api/canvases/([^/]+)/signals/([a-f0-9]{32})", async (_req,[canvas,id]) => ({
+ id,state:signalLearner.outcomes.get(decodeURIComponent(canvas)+"/"+id)??"unknown"
+}));
 route("POST", "/canvas/runs", async req => canvasRunner.start(await readJson(req, 2 << 20)));
 route("GET", "/canvas/runs/([^/]+)", async (_req,[id]) => canvasRunner.status(decodeURIComponent(id)));
 route("DELETE", "/canvas/runs/([^/]+)", async (_req,[id]) => canvasRunner.cancel(decodeURIComponent(id)));

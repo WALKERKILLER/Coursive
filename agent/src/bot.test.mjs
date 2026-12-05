@@ -118,7 +118,7 @@ test("identity, kinds and marks persist privately", async () => {
 		await again.load();
 		assert.equal(again.identity().name, "阿布");
 		assert.equal(again.identity().shape, "mochi");
-		assert.deepEqual(again.identity().memory, { auto: true, learn_from_courses: true });
+		assert.deepEqual(again.identity().memory, { auto: true, learn_from_courses: true, canvas_signals: false });
 		assert.deepEqual(again.kindOf("s-bot"), { kind: "bot" });
 		assert.deepEqual(again.kindOf("s-course"), { kind: "course", course_id: "42" });
 		assert.deepEqual(again.kindOf("unknown"), { kind: "chat" });
