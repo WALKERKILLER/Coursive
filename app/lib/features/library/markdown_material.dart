@@ -1,12 +1,15 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:path/path.dart' as p;
 import 'package:provider/provider.dart';
 
 import '../../core/activity_tracker.dart';
 import '../../core/api.dart' show ApiError;
 import '../../core/app_state.dart';
 import '../../core/models.dart';
+import '../../core/reference_navigation.dart';
+import '../../widgets/coursive_markdown.dart';
 import '../../core/study_reference.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/report_screen.dart';
@@ -90,6 +93,8 @@ class _MarkdownMaterialPageState extends State<MarkdownMaterialPage> {
               child: MarkdownNoteForm(
                 note: note,
                 courseId: widget.courseId,
+                onRef: (ref) =>
+                    openRef(context, ref, lectureId: note?.lectureId ?? ''),
                 onSaved: (value) => setState(() => _saved = value),
                 onRead: note == null
                     ? null
@@ -149,6 +154,7 @@ class MarkdownNoteForm extends StatefulWidget {
 
 class _MarkdownNoteFormState extends State<MarkdownNoteForm> {
   late final _title = TextEditingController(text: widget.note?.title ?? '');
+  bool _preview = false;
   late final _body = TextEditingController(text: widget.note?.body ?? '');
   bool _saving = false;
   bool _dirty = false;
@@ -295,8 +301,7 @@ class _MarkdownNoteFormState extends State<MarkdownNoteForm> {
       children: [
         Row(
           children: [
-            if (widget.onClose != null)
-              BackButton(onPressed: widget.onClose),
+            if (widget.onClose != null) BackButton(onPressed: widget.onClose),
             Expanded(
               child: TextField(
                 controller: _title,
@@ -310,44 +315,71 @@ class _MarkdownNoteFormState extends State<MarkdownNoteForm> {
                 ),
               ),
             ),
-            TextButton(
-              onPressed: () {
-                final draft = Note({
-                  'lecture_id': widget.lectureId,
-                  ...?widget.note?.j,
-                  'title': _title.text,
-                  'body': _body.text,
-                });
-                Navigator.push(
-                  context,
-                  MaterialPageRoute<void>(
-                    builder: (_) => MarkdownFocusReader(
-                      document: draft,
-                      onRef: widget.onRef,
-                    ),
-                  ),
-                );
-              },
-              child: Text(l10n.commonPreview),
+            SegmentedButton<bool>(
+              showSelectedIcon: false,
+              segments: [
+                ButtonSegment(
+                  value: false,
+                  icon: Icon(Icons.edit_outlined, size: 18),
+                  tooltip: l10n.commonEdit,
+                ),
+                ButtonSegment(
+                  value: true,
+                  icon: Icon(Icons.visibility_outlined, size: 18),
+                  tooltip: l10n.commonPreview,
+                ),
+              ],
+              selected: {_preview},
+              onSelectionChanged: (s) => setState(() => _preview = s.first),
             ),
           ],
         ),
         const SizedBox(height: Space.sm),
         Expanded(
-          child: TextField(
-            key: const ValueKey('e'),
-            controller: _body,
-            onChanged: (_) => _mark(),
-            maxLines: null,
-            expands: true,
-            textAlignVertical: TextAlignVertical.top,
-            style: tt.bodyMedium?.copyWith(height: 1.6),
-            decoration: InputDecoration(
-              hintText: l10n.noteEditorHint(
-                widget.timestamp == null ? '' : l10n.noteEditorHintTimestamp,
-              ),
-              alignLabelWithHint: true,
-            ),
+          child: AnimatedSwitcher(
+            duration: Motion.durationOf(context, Motion.medium1),
+            child: _preview
+                ? Container(
+                    key: const ValueKey('p'),
+                    padding: const EdgeInsets.all(Space.lg),
+                    decoration: BoxDecoration(
+                      color: cs.surfaceContainerLow,
+                      borderRadius: BorderRadius.circular(Corners.lg),
+                    ),
+                    child: SingleChildScrollView(
+                      child: ValueListenableBuilder<TextEditingValue>(
+                        valueListenable: _body,
+                        builder: (_, value, _) => CoursiveMarkdown(
+                          value.text.isEmpty
+                              ? l10n.noteEmptyPreview
+                              : value.text,
+                          style: tt.bodyMedium?.copyWith(height: 1.7),
+                          lectureId: widget.note?.lectureId ?? widget.lectureId,
+                          baseDir: widget.note == null
+                              ? ''
+                              : p.posix.dirname(widget.note!.path),
+                          onRef: widget.onRef,
+                        ),
+                      ),
+                    ),
+                  )
+                : TextField(
+                    key: const ValueKey('e'),
+                    controller: _body,
+                    onChanged: (_) => _mark(),
+                    maxLines: null,
+                    expands: true,
+                    textAlignVertical: TextAlignVertical.top,
+                    style: tt.bodyMedium?.copyWith(height: 1.6),
+                    decoration: InputDecoration(
+                      hintText: l10n.noteEditorHint(
+                        widget.timestamp != null
+                            ? l10n.noteEditorHintTimestamp
+                            : '',
+                      ),
+                      alignLabelWithHint: true,
+                    ),
+                  ),
           ),
         ),
         const SizedBox(height: Space.sm),

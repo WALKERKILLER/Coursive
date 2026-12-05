@@ -1338,6 +1338,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get commonUncategorized => '未归类';
 
   @override
+  String get libraryStatLocal => '节课在本地';
+
+  @override
   String get libraryStatSegments => '句文字稿';
 
   @override
@@ -1346,6 +1349,19 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get commonOpenFolder => '打开文件夹';
+
+  @override
+  String libraryReindexed(Object value) {
+    return '已重建索引，$value 节课';
+  }
+
+  @override
+  String libraryReindexFailed(Object e) {
+    return '重建失败：$e';
+  }
+
+  @override
+  String get libraryReindex => '从文件重建索引';
 
   @override
   String get noteDeleteTitle => '删除这篇笔记？';
@@ -6168,6 +6184,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String contextCacheHit(Object value) {
     return ' · 缓存命中 $value';
   }
+
+  @override
+  String get noteEmptyPreview => '_（空）_';
 
   @override
   String outlineChapterLine(Object start, Object end, Object title) {
