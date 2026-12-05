@@ -1296,11 +1296,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get noteUnsaved => '未保存';
 
   @override
-  String searchFailed(Object e) {
-    return '搜索失败：$e';
-  }
-
-  @override
   String get screenLibrary => '资料库';
 
   @override
@@ -6346,11 +6341,6 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String catalogTitle(int count) {
     return '资料 · $count 项';
-  }
-
-  @override
-  String catalogFulltextTitle(int count) {
-    return '正文检索（按课程）· $count 条';
   }
 
   @override

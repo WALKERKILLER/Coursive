@@ -55,6 +55,7 @@ class ShellFixtureApi extends FixtureApi {
     return super.get(path, query);
   }
 
+  int reindexes = 0;
   bool failSaves = false;
   @override
   Future<dynamic> put(String path, Object body) async {
@@ -67,6 +68,10 @@ class ShellFixtureApi extends FixtureApi {
 
   @override
   Future<dynamic> post(String path, [Object? body, Duration? timeout]) async {
+    if (path == '/api/library/reindex') {
+      reindexes++;
+      return {'indexed': 3};
+    }
     if (path.startsWith('/api/recent/canvases/')) return {'ok': true};
     return super.post(path, body, timeout);
   }
