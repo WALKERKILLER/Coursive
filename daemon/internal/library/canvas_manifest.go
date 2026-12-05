@@ -54,13 +54,17 @@ func manifestLabel(s string) string {
 	return s
 }
 
-func rankedManifestCards(d StudyDocument, v ManifestViewport) []rankedCard {
+func rankedManifestCards(d StudyDocument, v *ManifestViewport) []rankedCard {
 	visible := map[string]bool{}
 	for _, layer := range d.Layers {
 		visible[layer.ID] = layer.Visible
 	}
 	cards := make([]rankedCard, 0, len(d.Objects)+len(d.PluginObjects))
 	add := func(card ManifestCard, x, y, w, h, angle float64) {
+		if v == nil {
+			cards = append(cards, rankedCard{item: card})
+			return
+		}
 		cx, cy := x+w/2, y+h/2
 		sin, cos := math.Sincos(angle)
 		hw, hh := (math.Abs(cos)*w+math.Abs(sin)*h)/2, (math.Abs(sin)*w+math.Abs(cos)*h)/2
@@ -80,6 +84,9 @@ func rankedManifestCards(d StudyDocument, v ManifestViewport) []rankedCard {
 	for _, o := range d.PluginObjects {
 		g := o.Geometry
 		add(ManifestCard{o.ID, manifestLabel(o.Content.Title), o.Type, o.CreatedBy.PluginID}, g.X, g.Y, g.W, g.H, 0)
+	}
+	if v == nil {
+		return cards
 	}
 	slices.SortFunc(cards, func(a, b rankedCard) int {
 		if a.inView != b.inView {
@@ -114,7 +121,7 @@ func manifestItemFits[T any](items *[]T, item T, remaining *int) bool {
 	return true
 }
 
-func projectManifest(ref canvasRef, d StudyDocument, v ManifestViewport, files []string, more bool, limit int) (CanvasManifest, error) {
+func projectManifest(ref canvasRef, d StudyDocument, v *ManifestViewport, files []string, more bool, limit int) (CanvasManifest, error) {
 	m := CanvasManifest{CanvasID: ref.id, CourseID: ref.course, Title: manifestLabel(ref.title), Cards: []ManifestCard{}, Edges: []ManifestEdge{}, Files: []string{}}
 	header, _ := json.Marshal(m)
 	remaining := limit - len(header) - 1
@@ -180,6 +187,8 @@ func projectManifest(ref canvasRef, d StudyDocument, v ManifestViewport, files [
 // Read names through pinned directory handles; a renamed directory cannot redirect a walk to a sibling.
 func manifestFiles(ctx context.Context, root *os.Root) ([]string, bool, error) {
 	files := []string{}
+	const maxFiles = 1024
+	more := false
 	var visit func(*os.Root, string) error
 	visit = func(dir *os.Root, prefix string) error {
 		entries, err := dir.Open(".")
@@ -196,7 +205,7 @@ func manifestFiles(ctx context.Context, root *os.Root) ([]string, bool, error) {
 			if err := ctx.Err(); err != nil {
 				return err
 			}
-			if len(files) >= 1024 {
+			if more {
 				return nil
 			}
 			rel := path.Join(prefix, entry.Name())
@@ -214,17 +223,21 @@ func manifestFiles(ctx context.Context, root *os.Root) ([]string, bool, error) {
 					return err
 				}
 			} else if entry.Type().IsRegular() {
+				if len(files) == maxFiles {
+					more = true
+					return nil
+				}
 				files = append(files, rel)
 			}
 		}
 		return nil
 	}
 	err := visit(root, "")
-	return files, len(files) >= 1024, err
+	return files, more, err
 }
 
-func (l *Library) CanvasManifest(ctx context.Context, id string, v ManifestViewport, limit int) (CanvasManifest, error) {
-	if !v.valid() || limit < 1024 || limit > 8192 {
+func (l *Library) CanvasManifest(ctx context.Context, id string, v *ManifestViewport, limit int) (CanvasManifest, error) {
+	if (v != nil && !v.valid()) || limit < 1024 || limit > 8192 {
 		return CanvasManifest{}, ErrStudyInvalid
 	}
 	root, err := os.OpenRoot(l.Root)

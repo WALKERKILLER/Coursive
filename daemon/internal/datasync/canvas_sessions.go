@@ -3,7 +3,6 @@ package datasync
 import (
 	"context"
 	"errors"
-
 	"slices"
 )
 
@@ -34,14 +33,12 @@ func (s *Service) BindCanvasSession(ctx context.Context, canvas, course, id stri
 			if entry["kind"] != "canvas" || entry["canvas_id"] != canvas {
 				return ErrSessionOwner
 			}
-			if course == "" && entry["course_id"] == nil || entry["course_id"] == course {
+			// A detached canvas no longer supplies a course, but its existing
+			// session still belongs to the course's sync set.
+			if course == "" || entry["course_id"] == course {
 				return nil
 			}
-			if course == "" {
-				delete(entry, "course_id")
-			} else {
-				entry["course_id"] = course
-			}
+			entry["course_id"] = course
 		} else {
 			// An older Pi chat can have a log without a metadata entry.
 			logs, _, err := s.folderSessionHeaders(ctx)

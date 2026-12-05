@@ -175,16 +175,17 @@ class Api {
     'source_card_id': sourceCardId,
   });
 
-  /// Card notes kept with a canvas: summary, mastery and open questions.
+  /// Card, connection and file inventory, optionally ranked by viewport.
   Future<Map> canvasManifest(String id, {List<double>? viewport, int? maxBytes}) async =>
       await get('${canvasPath(id)}/manifest', {
-        if (viewport != null)
+        if (viewport != null && viewport.length == 4 && viewport.every((n) => n.isFinite))
           for (final (i, key) in ['x', 'y', 'w', 'h'].indexed) key: '${viewport[i]}',
         if (maxBytes != null) 'max_bytes': '$maxBytes',
       }) as Map;
   Future<List<String>> canvasSessions(String id) async =>
       List<String>.from((await get('${canvasPath(id)}/sessions'))['sessions'] as List);
 
+  /// Card notes kept with a canvas: summary, mastery and open questions.
   Future<dynamic> canvasMemory(String id) => get('${canvasPath(id)}/memory');
   Future<dynamic> patchCardMemory(
     String id,
