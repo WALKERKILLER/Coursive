@@ -2319,9 +2319,9 @@ class StudyCanvasState extends State<StudyCanvas>
     }
   }
 
-  Future<void> _sendQuickQuestion({_QuickStudyAction? action}) async {
+  Future<void> _sendQuickQuestion({bool handout = false}) async {
     final text = _quickInput.text.trim();
-    if ((text.isEmpty && action == null) || _quickSending) return;
+    if ((text.isEmpty && !handout) || _quickSending) return;
     _update(() {
       _quickSending = true;
       _quickError = null;
@@ -2333,17 +2333,10 @@ class StudyCanvasState extends State<StudyCanvas>
         throw FormatException(l10n.studySelectionNeedsSource);
       }
       await _startConversation(
-        send: switch (action) {
-          null => text,
-          _QuickStudyAction.outline =>
-            text.isEmpty ? l10n.outlineAsk : '${l10n.outlineAsk}：$text',
-          _QuickStudyAction.handout =>
-            text.isEmpty
-                ? l10n.studyHandoutPrompt
-                : '${l10n.studyHandoutPrompt}\n\n$text',
-        },
-        task: action == _QuickStudyAction.outline ? 'propose_outline' : null,
-        selectionBounds: action == null ? _regionSelection : null,
+        send: handout
+            ? (text.isEmpty ? l10n.studyHandoutPrompt : '${l10n.studyHandoutPrompt}\n\n$text')
+            : text,
+        selectionBounds: handout ? null : _regionSelection,
         allowImages: _quickImages,
         captureRegion: !_hasSelectedImage || _detail.strokeIds.isNotEmpty,
         snapshot: _quickImages ? _quickSnapshot : null,
