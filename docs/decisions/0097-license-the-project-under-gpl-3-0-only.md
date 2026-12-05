@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Superseded by [0098](0098-dual-license-the-coursive-core.md)
 Class: process
 
 ## Context and Problem Statement
