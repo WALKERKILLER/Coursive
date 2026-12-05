@@ -1,0 +1,134 @@
+import { createHash } from "node:crypto";
+import { Type } from "typebox";
+import { canvasPath } from "./daemon.mjs";
+import { neutralize } from "./canvas-evidence-text.mjs";
+
+const fail = message => { throw Object.assign(new Error(message), {status:400}); };
+const id = value => typeof value === "string" && value.length > 0 && value.length <= 100 && !/[\\/\x00-\x1f]/u.test(value);
+const fields = (object, allowed) => object && typeof object === "object" && !Array.isArray(object) && Object.keys(object).every(key => allowed.includes(key));
+
+// Derive the daemon selection from chips. A second selection or image list supplied by a caller
+// must never reattach a removed source. The persisted conversation remains scoped to this canvas.
+export function drawerRequest(request) {
+ const ctx=request.drawer;
+ if (!fields(ctx,["canvas_id","session_id","turn_id","viewport","chips"])) fail("无效的画布问题");
+ const canvas=request.notebook_id ? "nb:"+request.notebook_id : "lec:"+request.lecture_id;
+ if(ctx.canvas_id!==canvas || !id(ctx.session_id) || !id(ctx.turn_id) || ctx.turn_id!==request.turn_id ||
+    ctx.session_id!==request.conversation_id || !Array.isArray(ctx.chips) || ctx.chips.length>16 ||
+    !Array.isArray(ctx.viewport) || ctx.viewport.length!==4 || !ctx.viewport.every(Number.isFinite) ||
+    ctx.viewport[2]<=0 || ctx.viewport[3]<=0) fail("画布问题归属或视口无效");
+ const selection={revision:request.selection?.revision,objects:[],selections:{},object_pages:{},video_ranges:{},selection:{},include_video:false};
+ if(!Number.isSafeInteger(selection.revision) || selection.revision<0) fail("画布版本无效");
+ const attached=new Set(), selected=new Set(), chipIds=new Set();
+ for(const chip of ctx.chips) {
+  if(!fields(chip,["id","kind","label","object_id","path","quote","anchor","attachment_id"]) || !id(chip.id) ||
+    chipIds.has(chip.id) || typeof chip.label!=="string" || chip.label.length>240 ||
+    !["card","passage","region","file"].includes(chip.kind)) fail("焦点标签无效");
+  chipIds.add(chip.id);
+  if(chip.kind==="file"){
+   if(typeof chip.path!=="string"||chip.path.length>4096||chip.path.split("/").some(p=>!p||p.startsWith(".")||p.includes("\\"))) fail("素材路径无效");
+   continue;
+  }
+  if(chip.kind==="region" && chip.attachment_id) attached.add(chip.attachment_id);
+  const a=chip.anchor??{};
+  if(!fields(a,["id","workspace_id","object_id","kind","document_id","source_lecture_id","original_path","page","start","end","time_start_ms","time_end_ms","fingerprint","quote","region","ink_region","stroke_ids"]) ||
+    JSON.stringify(a).length>12000) fail("选区定位无效");
+  if(chip.quote!==undefined && (typeof chip.quote!=="string" || chip.quote.length>4000)) fail("选区原文过长");
+  if(chip.object_id) {
+   if(!id(chip.object_id) || (a.object_id && a.object_id!==chip.object_id)) fail("卡片标识无效");
+   const key=chip.object_id;
+   if(!selected.has(key)) selection.objects.push(key);
+   selected.add(key);
+   if(chip.kind==="passage" && Number.isInteger(a.start) && Number.isInteger(a.end) && a.end>a.start){
+    selection.selections[key]={object_id:key,start:a.start,end:a.end};
+   }
+   if(a.page>0)selection.object_pages[key]=a.page;
+   if(a.time_end_ms>a.time_start_ms)selection.video_ranges[key]=[a.time_start_ms,a.time_end_ms];
+  } else if(chip.kind!=="region") fail("选区缺少卡片");
+ }
+ const attachments=(request.attachments??[]).filter(a=>attached.has(a.id));
+ if(attachments.length!==attached.size) fail("选区截图未就绪");
+ return {...request,drawer:ctx,selection,attachments,visuals:[],allow_images:attachments.length>0,
+  allow_source_images:false,history_images:"off",context_scope:"selected",selected_excerpt:null};
+}
+
+export const originalTool = {
+ name:"read_material_passage",
+ description:"按需读取本画布素材目录中的一个原件片段。使用地图中的相对路径或用户引用的路径。返回可复核的证据编号。",
+ parameters:Type.Object({path:Type.String({maxLength:4096}),offset:Type.Optional(Type.Integer({minimum:0,maximum:1000000})),limit:Type.Optional(Type.Integer({minimum:1,maximum:3000}))},{additionalProperties:false}),
+};
+
+// Reserve room in the model window for the question, history and tools.
+export const DRAWER_CONTEXT_BYTES = 24 * 1024;
+const jsonBytes = value => Buffer.byteLength(JSON.stringify(value));
+const location = a => a && Object.fromEntries(
+ ["object_id","page","start","end","time_start_ms","time_end_ms","region"].filter(k => a[k] !== undefined).map(k => [k,a[k]])
+);
+
+export class DrawerContext {
+ static async load(request,call,bind,readMemory) {
+  const {canvas_id,session_id,viewport,chips}=request.drawer;
+  await bind(canvas_id,session_id);
+  const base=canvasPath(canvas_id);
+  const query=new URLSearchParams(Object.fromEntries(["x","y","w","h"].map((key,i)=>[key,String(viewport[i])])));
+  const manifest=await call("GET",base+"/manifest?"+query);
+  if(manifest.canvas_id!==canvas_id || !Array.isArray(manifest.files) || Buffer.byteLength(JSON.stringify(manifest))>8192)fail("画布清单无效");
+  const memory=await readMemory(canvas_id,manifest.course_id);
+  return new DrawerContext(base,manifest,chips,memory,call);
+ }
+ constructor(base,manifest,chips,memory,call){
+  Object.assign(this,{base,manifest,chips,memory,call});
+  this.files=new Set([...manifest.files,...chips.filter(c=>c.kind==="file").map(c=>c.path)]);
+ }
+ prompt(context){
+  const focus = context.sources.map(s => ({id:s.id, label:s.label, anchor:location(s.anchor)}));
+  const attached = this.chips.map(({id,kind,label,path,anchor}) => ({id,kind,label,path,anchor:location(anchor)}));
+  const payload = {focus, attached, manifest:this.manifest, memory:this.memory, truncated:false};
+  // Material paths, labels and memory can themselves exceed the limit. The
+  // tool scope keeps all chip IDs and authorized paths even when display details shrink.
+  if (jsonBytes(payload) > DRAWER_CONTEXT_BYTES) {
+   payload.truncated = true;
+   payload.memory = [];
+   for (const item of [...focus,...attached]) {
+    item.label = [...(item.label ?? "")].slice(0,48).join("");
+    if (item.path?.length > 180) delete item.path;
+    if (jsonBytes(item.anchor ?? {}) > 400) delete item.anchor;
+   }
+  }
+  let available = DRAWER_CONTEXT_BYTES - jsonBytes(payload);
+  const excerpts = [...focus.map((item,i) => [item,"text",context.sources[i].text]),
+                    ...attached.map((item,i) => [item,"quote",this.chips[i].quote])].filter(([, , text]) => text);
+  for (const [i,[item,key,text]] of excerpts.entries()) {
+   const quota = Math.max(0, Math.floor(available/(excerpts.length-i)) - key.length - 6);
+   const chars = [...neutralize(text.slice(0,4000))];
+   let lo = 0, hi = chars.length;
+   while (lo < hi) {
+    const mid = Math.ceil((lo+hi)/2);
+    if (jsonBytes(chars.slice(0,mid).join("")) <= quota) lo = mid;
+    else hi = mid-1;
+   }
+   if (lo) {
+    item[key] = chars.slice(0,lo).join("");
+    available -= jsonBytes(item[key]) + key.length + 4;
+   }
+   if (lo < chars.length || text.length > 4000) payload.truncated = true;
+  }
+  // Very long source IDs from older documents can exhaust the metadata budget.
+  while (jsonBytes(payload) > DRAWER_CONTEXT_BYTES && (attached.length || focus.length)) {
+   payload.truncated = true;
+   (attached.length ? attached : focus).pop();
+  }
+  return JSON.stringify(payload);
+ }
+ async read(args,scope){
+  if(!this.files.has(args.path))fail("资料不在本轮画布范围内");
+  const query=new URLSearchParams({path:args.path,offset:String(args.offset??0),limit:String(args.limit??2000)});
+  const part=await this.call("GET",this.base+"/folder/passage?"+query);
+  if(part.path!==args.path || !part.fingerprint || typeof part.text!=="string" || part.text.length>6000)fail("来源片段无效");
+  const source="file-"+createHash("sha256").update(args.path).digest("hex").slice(0,32);
+  const anchor={id:source,kind:"text",original_path:args.path,start:part.offset,end:part.end,fingerprint:part.fingerprint,quote:part.text.slice(0,500)};
+  scope.texts.set(source,part.text);
+  const evidence_id=scope.issue({id:source,label:args.path},"exact_text",anchor);
+  return {content:[{type:"text",text:JSON.stringify({evidence_id,text:neutralize(part.text),next_offset:part.next_offset})}]};
+ }
+}

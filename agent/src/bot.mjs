@@ -33,7 +33,7 @@ export const DEFAULT_BOT = Object.freeze({
 	color: "theme",
 	persona: "",
 	session_id: null,
-	memory: { auto: true, learn_from_courses: false },
+	memory: { auto: true, learn_from_courses: false, canvas_signals: false },
 	marks: {},
 });
 
@@ -62,7 +62,7 @@ export function validateBotPatch(patch) {
 		const m = patch.memory;
 		if (!m || typeof m !== "object") throw bad("memory 应为对象");
 		out.memory = {};
-		for (const k of ["auto", "learn_from_courses"]) {
+		for (const k of ["auto", "learn_from_courses", "canvas_signals"]) {
 			if (k in m) {
 				if (typeof m[k] !== "boolean") throw bad(`memory.${k} 应为 true 或 false`);
 				out.memory[k] = m[k];

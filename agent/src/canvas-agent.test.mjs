@@ -68,7 +68,7 @@ test('a general explanation can finish without citations even with course tools 
  assert.equal(result.answer, answer);
  assert.deepEqual(result.evidence, []);
  assert.deepEqual(result.trace, []);
- assert.deepEqual(calls, ['/api/lectures/L/study-canvas/context']);
+ assert.deepEqual(calls, ['/api/canvases/lec%3AL/context']);
 });
 
 test('tool loop keeps answers in chat and rejects hallucinated write calls',async()=>{
