@@ -25,7 +25,7 @@ type StudyOrigin struct {
 }
 
 func (o StudyOrigin) valid() bool {
-	_, _, err := splitCanvasID(o.CanvasID)
+	_, _, err := SplitCanvasID(o.CanvasID)
 	return err == nil && validStudyID(o.CardID) && o.Revision >= 0 && o.ForkedAt >= 0
 }
 
