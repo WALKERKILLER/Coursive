@@ -58,6 +58,13 @@ export const originalTool = {
  parameters:Type.Object({path:Type.String({maxLength:4096}),offset:Type.Optional(Type.Integer({minimum:0,maximum:1000000})),limit:Type.Optional(Type.Integer({minimum:1,maximum:3000}))},{additionalProperties:false}),
 };
 
+// Reserve room in the model window for the question, history and tools.
+export const DRAWER_CONTEXT_BYTES = 24 * 1024;
+const jsonBytes = value => Buffer.byteLength(JSON.stringify(value));
+const location = a => a && Object.fromEntries(
+ ["object_id","page","start","end","time_start_ms","time_end_ms","region"].filter(k => a[k] !== undefined).map(k => [k,a[k]])
+);
+
 export class DrawerContext {
  static async load(request,call,bind,readMemory) {
   const {canvas_id,session_id,viewport,chips}=request.drawer;
@@ -74,8 +81,44 @@ export class DrawerContext {
   this.files=new Set([...manifest.files,...chips.filter(c=>c.kind==="file").map(c=>c.path)]);
  }
  prompt(context){
-  const focus=context.sources.map(s=>({id:s.id,label:s.label,anchor:s.anchor,text:neutralize((s.text??"").slice(0,4000))}));
-  return JSON.stringify({focus,attached:this.chips.map(({label,kind,path,quote,anchor})=>({label,kind,path,quote,anchor})),manifest:this.manifest,memory:this.memory});
+  const focus = context.sources.map(s => ({id:s.id, label:s.label, anchor:location(s.anchor)}));
+  const attached = this.chips.map(({id,kind,label,path,anchor}) => ({id,kind,label,path,anchor:location(anchor)}));
+  const payload = {focus, attached, manifest:this.manifest, memory:this.memory, truncated:false};
+  // Material paths, labels and memory can themselves exceed the limit. The
+  // tool scope keeps all chip IDs and authorized paths even when display details shrink.
+  if (jsonBytes(payload) > DRAWER_CONTEXT_BYTES) {
+   payload.truncated = true;
+   payload.memory = [];
+   for (const item of [...focus,...attached]) {
+    item.label = [...(item.label ?? "")].slice(0,48).join("");
+    if (item.path?.length > 180) delete item.path;
+    if (jsonBytes(item.anchor ?? {}) > 400) delete item.anchor;
+   }
+  }
+  let available = DRAWER_CONTEXT_BYTES - jsonBytes(payload);
+  const excerpts = [...focus.map((item,i) => [item,"text",context.sources[i].text]),
+                    ...attached.map((item,i) => [item,"quote",this.chips[i].quote])].filter(([, , text]) => text);
+  for (const [i,[item,key,text]] of excerpts.entries()) {
+   const quota = Math.max(0, Math.floor(available/(excerpts.length-i)) - key.length - 6);
+   const chars = [...neutralize(text.slice(0,4000))];
+   let lo = 0, hi = chars.length;
+   while (lo < hi) {
+    const mid = Math.ceil((lo+hi)/2);
+    if (jsonBytes(chars.slice(0,mid).join("")) <= quota) lo = mid;
+    else hi = mid-1;
+   }
+   if (lo) {
+    item[key] = chars.slice(0,lo).join("");
+    available -= jsonBytes(item[key]) + key.length + 4;
+   }
+   if (lo < chars.length || text.length > 4000) payload.truncated = true;
+  }
+  // Very long source IDs from older documents can exhaust the metadata budget.
+  while (jsonBytes(payload) > DRAWER_CONTEXT_BYTES && (attached.length || focus.length)) {
+   payload.truncated = true;
+   (attached.length ? attached : focus).pop();
+  }
+  return JSON.stringify(payload);
  }
  async read(args,scope){
   if(!this.files.has(args.path))fail("资料不在本轮画布范围内");

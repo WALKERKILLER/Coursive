@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"crypto/sha256"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -41,19 +42,20 @@ func (l *Library) MaterialPassage(ctx context.Context, id, rel string, offset, l
 		return out, err
 	}
 	defer f.Close()
+	version := ""
 	if strings.EqualFold(path.Ext(rel), ".pdf") {
 		if parser == nil {
 			return out, ErrCoursewareUnparsed
 		}
 		settings := parser.Status()
-		stat, err := f.Stat()
+		stamp, err := statMaterial(f)
 		if err != nil {
 			return out, err
 		}
-		if stat.Size() > settings.MaxBytes {
+		if stamp.info.Size() > settings.MaxBytes {
 			return out, ErrStudyLimit
 		}
-		key, err := materialParseKey(ctx, f, path.Base(rel), settings)
+		key, err := l.passageParseKey(ctx, f, path.Base(rel), settings, stamp)
 		if err != nil {
 			return out, err
 		}
@@ -64,18 +66,28 @@ func (l *Library) MaterialPassage(ctx context.Context, id, rel string, offset, l
 		defer root.Close()
 		cachePath := path.Join(path.Dir(l.Rel(folder.Name())), ".coursive/mineru", key)
 		cache, err := openMaterialDirectory(root, cachePath)
+		if errors.Is(err, os.ErrNotExist) {
+			return out, ErrCoursewareUnparsed
+		}
 		if err != nil {
 			return out, err
 		}
 		defer cache.Close()
 		var receipt ParseInfo
 		if err = readMaterialReceipt(cache, "parse.json", &receipt); err != nil {
+			if errors.Is(err, os.ErrNotExist) {
+				return out, ErrCoursewareUnparsed
+			}
 			return out, err
 		}
 		if receipt.State != "done" || receipt.MD != cachePath+"/full.md" {
 			return out, ErrStudyConflict
 		}
+		version = key + "\x00"
 		f, err = openRegularPath(cache, "full.md")
+		if errors.Is(err, os.ErrNotExist) {
+			return out, ErrCoursewareUnparsed
+		}
 		if err != nil {
 			return out, err
 		}
@@ -121,6 +133,6 @@ func (l *Library) MaterialPassage(ctx context.Context, id, rel string, offset, l
 	}
 	out.End = pos
 	out.Text = part.String()
-	out.Fingerprint = fmt.Sprintf("%x", sha256.Sum256([]byte(fmt.Sprintf("%s\x00%d\x00%s", rel, offset, out.Text))))
+	out.Fingerprint = fmt.Sprintf("%x", sha256.Sum256([]byte(fmt.Sprintf("%s\x00%d\x00%s", version+rel, offset, out.Text))))
 	return out, nil
 }

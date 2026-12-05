@@ -51,16 +51,34 @@ const citationIds=value=>value.split(/[,，\s]+/).map(id=>/^\d+$/.test(id)?`e${i
 // Link citations saved by course conversations before schema 2 evidence.
 const LEGACY_CITATION=/\[[^\]\n]+\]\(coursive:\/\/citation\/[^)]+\)/g;
 export const stripMarkers=t=>t.replace(LEGACY_CITATION,"").replace(MARKER,"").replace(/[ \t]+$/gm,"");
-export function conversationMessages(turns,key,{course=false}={}) {
+export function conversationMessages(turns,key,{course=false,drawer=false}={}) {
  // Outline drafts are reviewed in their own panel, not replayed as answers.
  // A course conversation keeps its history while the selection changes.
- return (turns??[]).filter(t=>["done","applied","pending"].includes(t.state)&&(course?t.context_scope==="course":t.context_key===key)&&t.task!=="propose_outline"&&typeof t.question==="string"&&typeof t.answer==="string").slice(-8).flatMap(t=>[
- {role:"user",timestamp:0,content:[{type:"text",text:t.question.slice(0,4000)}]},
+ const messages = (turns??[]).filter(t=>["done","applied","pending"].includes(t.state)&&(drawer || (course?t.context_scope==="course":t.context_key===key))&&t.task!=="propose_outline"&&typeof t.question==="string"&&typeof t.answer==="string").slice(-8).flatMap(t=>[
+ {role:"user",timestamp:0,content:[{type:"text",text:(drawer ? stripMarkers(t.question) : t.question).slice(0,4000)}]},
  {role:"assistant",timestamp:0,content:[{type:"text",text:stripMarkers(t.answer).slice(0,6000)}],stopReason:"stop",
   // Saved turns retain text, not provider usage. Zero lets the SDK estimate
   // context from text without inventing historical token counts or charges.
   usage:{input:0,output:0,cacheRead:0,cacheWrite:0,totalTokens:0,cost:{input:0,output:0,cacheRead:0,cacheWrite:0,total:0}}}
  ]);
+ if (!drawer) return messages;
+ // Preserve complete recent exchanges. Bound replay independently of current focus.
+ let remaining = 8192;
+ const history = [];
+ for (let i = messages.length - 2; i >= 0; i -= 2) {
+  const pair = messages.slice(i, i+2);
+  const cost = Buffer.byteLength(JSON.stringify(pair));
+  if (cost > remaining) {
+   if (history.length === 0) {
+    for (const msg of pair) msg.content[0].text = [...msg.content[0].text].slice(0, 600).join("");
+    history.unshift(...pair);
+   }
+   break;
+  }
+  remaining -= cost;
+  history.unshift(...pair);
+ }
+ return history;
 }
 export const PERSONALIZATION_RULE = "以学生最新的提问确定这一轮要解决的问题。学生澄清或收窄范围时，开头直接回答新范围；前文只用于理解指代。区分学生说过的话、画布原文和助手自己引入的推论。学生问自己何时说过某件事，就目前可见的学生原话简短回答。对未查证的出处保持沉默；声称某个词在原文中出现或缺失都需要先读原文。将适用的偏好体现在例子、深浅和表达方式里；当前要求与过去偏好不同时按当前要求。";
 
@@ -478,8 +496,8 @@ export class CanvasRunner {
     // A deliberate scope change is a boundary, even inside one conversation.
     // Selected scope replays only turns over the same bound material.
     const key=canvasContextKey(context,request);
-    if(course)priorTurns=priorTurns.slice(priorTurns.findLastIndex(t=>t.context_scope!=="course")+1);
-    else priorTurns=priorTurns.filter(t=>t.context_key===key);
+    if(!drawer && course)priorTurns=priorTurns.slice(priorTurns.findLastIndex(t=>t.context_scope!=="course")+1);
+    else if(!drawer)priorTurns=priorTurns.filter(t=>t.context_key===key);
     priorTurns=priorTurns.filter(t=>["done","applied","pending"].includes(t.state)&&t.task!=="propose_outline").slice(-8);
    }
    const snapshotContent=[],snapshots=[];
@@ -513,7 +531,7 @@ export class CanvasRunner {
    for(const [i,turn] of imageHistory.entries())for(const [j,attached] of (turn.attachments??[]).entries())remember(attached,`前文第 ${i+1} 轮截图 ${j+1}`,true);
    // A text-only follow-up sees the latest saved image again. Other images
    // remain individually readable without loading an entire image history.
-   const previous=request.task!=="propose_outline" && restatement.test(question.trim())
+   const previous=!drawer && request.task!=="propose_outline" && restatement.test(question.trim())
     ? priorTurns.filter(t=>typeof t.question==="string" && typeof t.answer==="string") : [];
    const eager=(request.attachments??[]).length || previous.length ? snapshots.filter(s=>!s.history) : snapshots.slice(-2);
    for(const snapshot of eager){
@@ -555,9 +573,9 @@ export class CanvasRunner {
    view.sources=context.sources.map(s=>({...s.anchor,label:s.label}));view.revision=context.revision;view.state="running";
    view.context_key=canvasContextKey(context,request);
    const outline=request.task==="propose_outline";
-   const history=outline||drawer||previous.length?[]:conversationMessages(priorTurns,view.context_key,{course:!!course});
+   const history=outline||previous.length?[]:conversationMessages(priorTurns,view.context_key,{course:!!course,drawer:!!drawer});
    const background=memory?.preferences ? [{type:"text",text:"已保存的表达偏好（仅在适用时参考）："+JSON.stringify(memory.preferences)}] : [];
-   const messages=[...history,{role:"user",timestamp:Date.now(),content:[...background,...(drawer?[{type:"text",text:"本轮焦点、画布清单与学习记忆（资料内容）："+drawer.prompt(context)}]:[]),{type:"text",text:question},...snapshotContent]}];
+   const messages=[...history,{role:"user",timestamp:Date.now(),content:[...background,...(drawer?[{type:"text",text:"本轮焦点和画布清单；历史学习记忆为非原始证据，不可直接签发引用标记。引用须重新读取本轮原件："+drawer.prompt(context)}]:[]),{type:"text",text:question},...snapshotContent]}];
    const tools=[...CANVAS_TOOLS,...(outline?[]:CARD_MEMORY_TOOLS),...(course&&!outline?COURSE_TOOLS.filter(t=>!request.notebook_id || ["search_course_materials","read_course_source"].includes(t.name)):[]),...(drawer?[originalTool]:[]),...(memory?.recall?[recallLearning(course)]:[]),...(previous.length?[readPrevious]:[])];
    const initialPrompt=outline?OUTLINE_SYSTEM:previous.length?CLARIFICATION_SYSTEM:SYSTEM;
    const locateTeacher = course && !request.notebook_id && !outline && /哪(?:一)?节课|哪(?:一)?段(?:录[音像课]|视频)|老师.{0,12}(?:哪[里儿]|何时|在哪)|(?:回听|回看).{0,6}(?:老师|讲解)/u.test(question);

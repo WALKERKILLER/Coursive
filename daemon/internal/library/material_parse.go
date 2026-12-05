@@ -52,7 +52,8 @@ func (l *Library) PrepareFolderPDF(ctx context.Context, id, rel string, parser M
 func (l *Library) prepareMaterial(ctx context.Context, source *os.File, label, cacheRel string, parser MaterialParser, progress mineru.Progress) (ParseInfo, error) {
 	var out ParseInfo
 	settings := parser.Status()
-	stat, err := source.Stat()
+	stamp, err := statMaterial(source)
+	stat := stamp.info
 	if err != nil {
 		return out, err
 	}
@@ -90,6 +91,12 @@ func (l *Library) prepareMaterial(ctx context.Context, source *os.File, label, c
 	if err != nil {
 		return out, err
 	}
+	if current, err := statMaterial(source); err != nil {
+		return out, err
+	} else if !stamp.same(current) {
+		return out, ErrStudyConflict
+	}
+	l.rememberMaterialKey(source, label, settings, stamp, key)
 	root, err := os.OpenRoot(l.Root)
 	if err != nil {
 		return out, err

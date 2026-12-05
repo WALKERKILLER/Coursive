@@ -179,3 +179,23 @@ func TestCanvasSessionOwnerAfterRemovingPack(t *testing.T) {
 		}
 	}
 }
+
+func TestMaterialPassageReportsMissingAndUnpreparedSeparately(t *testing.T) {
+	s := folderIntegratedServer(t, t.TempDir())
+	canvas, err := s.Lib.CreateCanvas(s.Ctx, "PDF", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = s.Lib.UploadFolderMaterial(s.Ctx, canvas.ID, "paper.pdf", strings.NewReader("PDF fixture")); err != nil {
+		t.Fatal(err)
+	}
+	for name, status := range map[string]int{"paper.pdf": 409, "missing.pdf": 404} {
+		r := httptest.NewRequest("GET", "/api/canvases/"+url.PathEscape(canvas.ID)+"/folder/passage?path="+name, nil)
+		r.Header.Set("Authorization", "Bearer fixture")
+		w := httptest.NewRecorder()
+		s.Handler().ServeHTTP(w, r)
+		if w.Code != status || (status == 409 && !strings.Contains(w.Body.String(), "解析 PDF")) {
+			t.Fatal(name, w.Code, w.Body.String())
+		}
+	}
+}

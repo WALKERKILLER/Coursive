@@ -67,7 +67,7 @@ const canvasRunner = new CanvasRunner(pipeline, { drawerMemory:async(canvas,cour
  const entries=[];
  for(const path of paths){
   const text=await memory.current(path);
-  if(text)entries.push({path,text:text.replace(/<!-- canvas-signal [^>]*-->/g,"").slice(0,1000)});
+  if(text)entries.push({path,provenance:"历史学习记忆（非原始证据，不可直接签发引用标记）",text:text.replace(/<!-- canvas-signal [^>]*-->/g,"").slice(0,1000)});
  }
  return entries;
 }, learningContext: async (lectureId, includeCourse) => ({

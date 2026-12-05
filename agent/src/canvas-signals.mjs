@@ -3,6 +3,7 @@ import { canvasMemoryPath, courseMemoryPath, sensitiveKind } from "./memory.mjs"
 import { canvasPath } from "./daemon.mjs";
 
 const kinds = ["proposal_accepted","answer_pasted","explicit_correction"];
+const labels = {proposal_accepted:"已接受草稿", answer_pasted:"已贴入回答", explicit_correction:"学习者纠偏"};
 const clean = value => typeof value === "string" && value.length>0 && value.length<=100 && !/[\\/\x00-\x1f]/u.test(value);
 const error = message => Object.assign(new Error(message),{status:400});
 const eCanvasKey = (canvas,id) => canvas+"/"+id;
@@ -18,6 +19,8 @@ export class CanvasSignalLearner {
     typeof event.canvas_id!=="string" || !/^(?:lec|nb):.+$/u.test(event.canvas_id) ||
     typeof event.summary!=="string" || size(event.summary)>4096 ||
     (event.kind!=="proposal_accepted" && !clean(event.session_id))) throw error("学习事件无效");
+  if (event.scope !== undefined && (event.kind !== "explicit_correction" || !["canvas","course"].includes(event.scope))) throw error("纠偏范围无效");
+  if (event.kind === "answer_pasted" && !clean(event.card_id)) throw error("已贴入回答缺少卡片");
   if(sensitiveKind(event.summary))throw error("学习记录含敏感内容");
   const key=createHash("sha256").update(JSON.stringify([event.canvas_id,event.kind,event.source_id])).digest("hex").slice(0,32);
   const outcome=eCanvasKey(event.canvas_id,key);
@@ -61,8 +64,10 @@ export class CanvasSignalLearner {
     content=turn.answer;
    }else{
     if(!e.summary.trim() || e.summary.trim()!==turn.question.trim())throw error("只能保存本人确认的纠正原文");
-    if(e.scope==="preferences")path="preferences.md";
-    else if(e.scope==="course")path=courseMemoryPath(map.course_id)??path;
+    if(e.scope==="course"){
+     path=courseMemoryPath(map.course_id);
+     if(!path)throw error("画布未关联课程");
+    }
     content=turn.question;
    }
   }
@@ -79,9 +84,9 @@ export class CanvasSignalLearner {
    const before=previous?.content??"";
    if(before.includes(receipt))return "duplicate";
    const day=new Date(admitted).toISOString().slice(0,10);
-   const used=[...before.matchAll(/<!-- canvas-signal [a-f0-9]{32} (\d{4}-\d{2}-\d{2}) -->/g)].filter(m=>m[1]===day).length;
+   const used=[...before.matchAll(/<!-- canvas-signal [a-f0-9]{32} (\d{4}-\d{2}-\d{2})(?: (?:proposal_accepted|answer_pasted|explicit_correction))? -->/g)].filter(m=>m[1]===day).length;
    if(used>=8)return "budget";
-   const next=(before||"---\ntitle: 学习记忆\ndescription: 已确认的学习记录\n---").trimEnd()+"\n\n- "+note+" "+receipt+day+" -->\n";
+   const next=(before||"---\ntitle: 学习记忆\ndescription: 已确认的学习记录\n---").trimEnd()+"\n\n- ["+labels[e.kind]+"] "+note+" "+receipt+day+" "+e.kind+" -->\n";
    try{await this.store.write(path,next,previous?.hash,admitted);return "saved";}
    catch(err){if(err.status!==409||retry===2)throw err;}
   }
