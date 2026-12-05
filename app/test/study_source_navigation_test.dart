@@ -153,6 +153,8 @@ void main() {
                 .id,
             'legacy-excerpt',
           );
+          expect(key.currentState!.returnFromSource(), isTrue);
+          await t.pumpAndSettle();
         }
         await follow(t, 2);
         await t.pump();
@@ -196,7 +198,7 @@ void main() {
       await t.pump();
       await t.pump(const Duration(seconds: 1));
       expect(d.camera, before);
-      expect(key.currentState!.returnFromSource(), isFalse);
+      expect(mark(1), findsOneWidget);
       api.saveGate!.complete();
       await t.pumpAndSettle();
       expect(
@@ -218,7 +220,6 @@ void main() {
     final key = await fixture.open(t, api);
     await t.tap(find.byKey(const ValueKey('study-ai-tab')));
     await t.pumpAndSettle();
-    await t.tap(find.byKey(const ValueKey('study-tool-select')));
     await follow(t, 1);
     await t.pump();
     await t.pump(const Duration(milliseconds: 50));
@@ -259,13 +260,17 @@ void main() {
       final camera1 = d.camera;
       final origin = t.getTopLeft(find.byKey(const ValueKey('study-input')));
       final screen = origin + first.rect.center * d.zoom + d.camera;
-      expect(screen.dx, lessThan(t.getTopLeft(find.byType(TextField).last).dx));
+      expect(t.getRect(find.byKey(const ValueKey('study-input'))).contains(screen), isTrue);
+      await t.tap(find.byKey(const ValueKey('study-ai-tab')));
+      await t.pumpAndSettle();
       await follow(t, 2);
       await t.pumpAndSettle();
       first.text = 'User edit while viewing another source';
       expect(key.currentState!.returnFromSource(), isTrue);
       await t.pumpAndSettle();
       expect((d.camera - camera1).distance, lessThan(1));
+      expect(key.currentState!.returnFromSource(), isTrue); // Close the second reader visit.
+      await t.pumpAndSettle();
       expect(key.currentState!.returnFromSource(), isTrue);
       await t.pumpAndSettle();
       expect((d.camera - start).distance, lessThan(1));

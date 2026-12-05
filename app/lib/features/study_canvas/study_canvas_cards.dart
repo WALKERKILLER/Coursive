@@ -627,7 +627,7 @@ extension _CanvasCards on StudyCanvasState {
                   offstage: c.collapsed,
                   child: IgnorePointer(
                     ignoring:
-                        _tool == StudyTool.region ||
+                        (_tool == StudyTool.region && !(c.canvasAside && _draggingSnapshot)) ||
                         (_tool == StudyTool.pan && c.readingSurface),
                     child: _focusedMaterial == c && !c.markdownReader
                         ? const SizedBox.shrink()

@@ -526,7 +526,6 @@ extension _CanvasEditing on StudyCanvasState {
       switch (id) {
         case 'ai':
           _aiPlacement = next;
-          _stageOpen = true;
         default:
           _penPlacement = next;
           _dockSmall = false;

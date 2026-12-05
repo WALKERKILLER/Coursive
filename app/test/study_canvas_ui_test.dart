@@ -975,7 +975,6 @@ void main() {
     (t) async {
       final api = FixtureApi(StudyDocument().json());
       final key = await open(t, api);
-      final original = jsonEncode(key.currentState!.document!.json());
       await t.tap(find.byTooltip('收起笔盒'));
       await t.pumpAndSettle();
       final handle = find.byKey(const ValueKey('study-dock-handle-pens'));
@@ -993,10 +992,12 @@ void main() {
       await t.tap(find.byKey(const ValueKey('study-ai-tab')));
       await t.pumpAndSettle();
       expect(find.byTooltip('发送'), findsOneWidget);
-      // Fixed navigation remains available above the open sidebar.
+      // Navigation stays available while the card is open and folded.
       expect(find.byTooltip('页面与材料').hitTestable(), findsOneWidget);
-      await t.tap(find.byKey(const ValueKey('study-ai-close')));
+      await t.tap(find.byTooltip('收起').hitTestable().last);
       await t.pumpAndSettle();
+      await key.currentState!.flush();
+      final original = jsonEncode(key.currentState!.document!.json());
       expect(find.byTooltip('页面与材料').hitTestable(), findsOneWidget);
       void separated() {
         final rects = [
