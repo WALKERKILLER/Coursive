@@ -33,6 +33,6 @@ Exercise scope isolation, source validation, repeat opening and submission, stal
 
 ## Evidence
 
-[Agent tests](../../agent/src/lesson-study.test.mjs) cover source lookup, grants and memory isolation. The [lesson widget test](../../app/test/study_lesson_test.dart) covers reopening and intentional submission. The [folder exchange test](../../daemon/internal/datasync/folder_lesson_test.go) checks selected-course progress and memory.
+[Agent tests](../../agent/src/lesson-study.test.mjs) cover source lookup, grants and memory isolation. Saved lesson notes open in the Markdown card reader.
 
 The [legacy courseware regression](../../daemon/internal/library/courseware_parse_test.go) exercises current search, canvas evidence and screenshot matching against an unverified result. The [queued parse test](../../daemon/internal/jobs/courseware_test.go) checks that the explicit request survives restart without widening automatic uploads.

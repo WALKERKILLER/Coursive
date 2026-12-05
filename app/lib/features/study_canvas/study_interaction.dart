@@ -1,7 +1,5 @@
 part of 'study_canvas.dart';
 
-enum _QuickStudyAction { handout, outline }
-
 extension _StudyInteraction on StudyCanvasState {
   void _updateEraserCursor(Offset local) {
     _eraserCursor = local;
@@ -472,8 +470,6 @@ extension _StudyInteraction on StudyCanvasState {
         _dockKey,
         _zoomKey,
         _shelfKey,
-        _reviewKey,
-        ..._stageKeys,
       ]) {
         final box = key.currentContext?.findRenderObject() as RenderBox?;
         if (box != null && box.hasSize && box.attached) {
@@ -907,31 +903,11 @@ extension _StudyInteraction on StudyCanvasState {
                     style: tt.labelSmall?.copyWith(color: cs.outline),
                   ),
                 ),
-                PopupMenuButton<_QuickStudyAction>(
+                TextButton(
                   key: const ValueKey('study-quick-create'),
                   style: _actionBarButtonStyle(context),
-                  enabled: !_quickSending,
-                  onSelected: (action) => _sendQuickQuestion(action: action),
-                  itemBuilder: (_) => [
-                    PopupMenuItem(
-                      value: _QuickStudyAction.handout,
-                      child: Text(l10n.studyQuickHandout),
-                    ),
-                    PopupMenuItem(
-                      value: _QuickStudyAction.outline,
-                      child: Text(l10n.outlineQuick),
-                    ),
-                  ],
-                  icon: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: Space.sm),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(l10n.studyQuickCreate, style: tt.labelLarge),
-                        const Icon(Icons.arrow_drop_down_rounded, size: 18),
-                      ],
-                    ),
-                  ),
+                  onPressed: _quickSending ? null : () => _sendQuickQuestion(handout: true),
+                  child: Text(l10n.studyQuickHandout),
                 ),
               ],
             ),

@@ -6,7 +6,7 @@ import 'package:coursive/core/app_state.dart';
 import 'package:coursive/core/daemon_service.dart';
 import 'package:coursive/features/assistant/assistant_controller.dart';
 import 'package:coursive/features/assistant/assistant_presentation.dart';
-import 'package:coursive/features/practice/practice_page.dart';
+import 'package:coursive/features/practice/inline_practice.dart';
 import 'package:coursive/theme/prefs.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -89,7 +89,7 @@ void main() {
 
     await tester.pumpWidget(ChangeNotifierProvider.value(
       value: prefs,
-      child: MaterialApp(home: PracticePage(quizId: 'z1', fetch: fetch)),
+      child: MaterialApp(home: Scaffold(body: InlinePractice(quizId: 'z1', fetch: fetch))),
     ));
     await tester.pumpAndSettle();
     expect(find.text('1 / 2'), findsOneWidget);
@@ -175,10 +175,10 @@ void main() {
             home: Navigator(
               key: tab,
               onGenerateRoute: (_) => MaterialPageRoute(
-                builder: (_) => PracticePage(
+                builder: (_) => Scaffold(body: InlinePractice(
                   quizId: 'z1',
                   fetch: (_, _, [_]) async => _quiz(),
-                ),
+                )),
               ),
             ),
           ),

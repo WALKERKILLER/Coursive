@@ -115,8 +115,6 @@ void main() {
       await enclose(t, const Rect.fromLTRB(180, 200, 402, 436));
       await t.tap(find.byKey(const ValueKey('study-quick-create')));
       await t.pumpAndSettle();
-      await t.tap(find.text('生成讲义'));
-      await t.pumpAndSettle();
       expect(api.request?['question'], contains('Explain this page'));
       expect(api.uploads, isEmpty);
       await t.tap(find.text('留在画布'));

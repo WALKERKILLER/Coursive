@@ -221,7 +221,7 @@ void main() {
         }
       }
       final reopened = await fixture.open(t, api);
-      expect(find.byTooltip('发送'), findsNothing);
+      expect(find.byTooltip('发送'), findsNWidgets(2));
       await t.tap(find.byKey(const ValueKey('study-ai-tab')));
       await t.pumpAndSettle();
       expect(find.text('预览并应用画布操作'), findsNothing);
@@ -239,13 +239,12 @@ void main() {
         ),
         findsOneWidget,
       );
-      // History is available in the sidebar without visible conversation cards.
-      final threads = reopened.currentState!.document!.cards
-          .where((c) => c.type == 'conversation')
-          .toList();
-      await t.tap(find.text(threads.last.title));
+      final threads = reopened.currentState!.document!.cards.where((c) => c.type == 'conversation').toList();
+      await t.tap(find.byKey(const ValueKey('study-open-shelf')));
       await t.pumpAndSettle();
-      await t.tap(find.widgetWithText(MenuItemButton, threads.first.title));
+      await t.tap(find.byKey(const ValueKey('study-shelf-threads')));
+      await t.pumpAndSettle();
+      await t.tap(find.widgetWithText(ListTile, threads.first.title));
       await t.pumpAndSettle();
       expect(
         t
@@ -258,7 +257,7 @@ void main() {
     },
   );
   testWidgets(
-    'sidebar preserves drafts, yields canvas input and pins only on request',
+    'conversation cards retain drafts while folded and pins only on request',
     (t) async {
       final doc = StudyDocument()
         ..camera = Offset.zero
@@ -282,7 +281,7 @@ void main() {
       await t.tap(find.byKey(const ValueKey('study-ai-tab')));
       await t.pumpAndSettle();
       await t.enterText(find.byType(TextField).last, '保留这份草稿');
-      await t.tap(find.byKey(const ValueKey('study-ai-close')));
+      await t.tap(find.byTooltip('收起').hitTestable().last);
       await t.pumpAndSettle();
       expect(find.byTooltip('发送'), findsNothing);
       final camera = key.currentState!.document!.camera;
@@ -291,7 +290,7 @@ void main() {
       expect(
         key.currentState!.document!.camera,
         isNot(camera),
-        reason: 'An offstage sidebar must not intercept canvas gestures',
+        reason: 'a folded card leaves the canvas available',
       );
       await t.tap(find.byKey(const ValueKey('study-ai-tab')));
       await t.pumpAndSettle();
@@ -309,7 +308,6 @@ void main() {
       expect(pinned.type, 'text');
       expect(pinned.text, 'Model transport fixture answer');
       expect(pinned.sources.single.objectId, 'text');
-      expect(find.byTooltip('发送'), findsNothing);
       await key.currentState!.flush();
       expect(StudyDocument.fromJson(api.doc).cards.last.text, pinned.text);
       // The answer now leads back to its card instead of pinning a copy.
@@ -319,7 +317,6 @@ void main() {
       await t.tap(find.text('已在画布 · 查看'));
       await t.pumpAndSettle();
       expect(d.cards.where((c) => c.type == 'text'), hasLength(2));
-      expect(find.byTooltip('发送'), findsNothing);
       d.undo();
       await t.pumpAndSettle();
       expect(d.cards.any((c) => c.id == pinned.id), false);

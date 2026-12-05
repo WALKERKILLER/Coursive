@@ -16,7 +16,6 @@ import { createTools, guard, TURN_TOOL_BUDGET } from "./tools.mjs";
 import { bundledPluginsDir, PluginHost } from "./plugins.mjs";
 import { generateTimeline } from "./timeline.mjs";
 import { TranscriptReviewer } from "./transcript-review.mjs";
-import { runLessonStudy } from "./lesson-study.mjs";
 import { DeskRuns } from "./desk-runs.mjs";
 import { CanvasRunner, PERSONALIZATION_RULE } from "./canvas-agent.mjs";
 import { api, hostApi } from "./daemon.mjs";
@@ -732,8 +731,6 @@ route("POST", "/chat", async (req, _m, res) => {
 	return undefined;
 });
 
-route("POST", "/lessons/([^/]+)/study", async (req, [lecture]) =>
-	runLessonStudy({plugins,memory,pipeline,call:api},lecture,await body(req)));
 
 // ---- plugin routes ----
 
