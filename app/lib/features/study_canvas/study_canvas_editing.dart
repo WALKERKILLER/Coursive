@@ -365,51 +365,6 @@ extension _CanvasEditing on StudyCanvasState {
 
   Future<void> _ask() => _openConversation();
 
-  Future<void> _sendQuickQuestion({_QuickStudyAction? action}) async {
-    final text = _quickInput.text.trim();
-    if ((text.isEmpty && action == null) || _quickSending) return;
-    _update(() {
-      _quickSending = true;
-      _quickError = null;
-    });
-    try {
-      if (_selection.isEmpty &&
-          _detail.objectId == null &&
-          _detail.strokeIds.isEmpty) {
-        throw FormatException(l10n.studySelectionNeedsSource);
-      }
-      await _startConversation(
-        send: switch (action) {
-          null => text,
-          _QuickStudyAction.outline =>
-            text.isEmpty ? l10n.outlineAsk : '${l10n.outlineAsk}：$text',
-          _QuickStudyAction.handout =>
-            text.isEmpty
-                ? l10n.studyHandoutPrompt
-                : '${l10n.studyHandoutPrompt}\n\n$text',
-        },
-        task: action == _QuickStudyAction.outline ? 'propose_outline' : null,
-        selectionBounds: action == null ? _regionSelection : null,
-        allowImages: _quickImages,
-        captureRegion: !_hasSelectedImage || _detail.strokeIds.isNotEmpty,
-        snapshot: _quickImages ? _quickSnapshot : null,
-      );
-      if (!mounted) return;
-      _quickInput.clear();
-      _update(() {
-        _quickAsk = false;
-        _quickImages = false;
-        _quickSnapshot = null;
-        _tool = StudyTool.select;
-      });
-    } catch (e) {
-      if (mounted) _update(() => _quickError = l10n.studyQuickSendFailed('$e'));
-    } finally {
-      if (mounted) _update(() => _quickSending = false);
-    }
-  }
-
-  /// The player's full side panel (outline, AI tools) as a dialog.
   void _openPlayerPanel() => showDialog<void>(
     context: context,
     builder: (_) => Dialog(

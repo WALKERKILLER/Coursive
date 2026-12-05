@@ -628,6 +628,8 @@ export class CanvasRunner {
       continue;
      }
      const assembled=assembleAnswer(playbackLinks(boundRefs,scope.evidence)+raw,scope.evidence);
+     if (drawer) view.keep_mode = /讲义|(?:多张|多卡|几张|[两三四五六七八九十\d]+张).*卡|\b(?:handouts?|multiple cards|(?:two|three|four|\d+) cards)\b/iu.test(question) ||
+      [...assembled.answer].length>1400 || [...assembled.answer.matchAll(/^#{1,2}\s+\S/gm)].length>1 ? "draft":"note";
      view.answer=assembled.answer;view.evidence=assembled.evidence;view.suggestions=assembled.suggestions;
      view.sources=context.sources.filter(s=>scope.seen.has(s.id)).map(s=>({...s.anchor,label:s.label}));
      view.context_key=canvasContextKey(context,request);

@@ -33,7 +33,6 @@ extension _CanvasScene on StudyCanvasState {
             !_selectionDragging &&
             _transform.transformSession == null &&
             _selectionReady &&
-            !_quickAsk &&
             _tool == StudyTool.region &&
             _selectionBounds != null &&
             _selectionMenuRect() == null;

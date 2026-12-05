@@ -23,13 +23,13 @@ extension _CanvasConversations on StudyCanvasState {
     bool bind = true,
     bool allowImages = false,
     bool captureRegion = true,
-    Offset? at,
-    String? task,
+
+
     StudySnapshot? snapshot,
     Map<String, dynamic>? sourceQuery,
     StudyCard? beside,
     StudyAnchor? passageAnchor,
-    Rect? selectionBounds,
+
   }) async {
     final drawer = _drawerKey.currentState;
     if (drawer == null || document == null) return;
@@ -158,7 +158,7 @@ extension _CanvasConversations on StudyCanvasState {
         });
       }
       drawer.attach(focus, snapshot);
-      if (snapshot != null) await drawer.prepareImage(snapshot);
+
     } catch (error) {
       if (mounted) _toast('$error');
       return;

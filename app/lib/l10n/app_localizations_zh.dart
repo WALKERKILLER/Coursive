@@ -6775,7 +6775,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get studyShelfThreadHint => '放到画布上，在下方输入框提问';
+  String get studyShelfThreadHint => '打开小 C，在当前画布中提问';
 
   @override
   String studyShelfLoadFailed(Object error) {
@@ -8281,6 +8281,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get drawerSend => '发送问题';
 
   @override
+  String get drawerSendImage => '随问题发送截图';
+
+  @override
+  String get drawerPasted => '已贴到画布';
+
+  @override
+  String get drawerLocatedPaste => '已定位到贴过的卡片';
+
+  @override
   String get drawerPaste => '贴到画布';
 
   @override
@@ -8299,7 +8308,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get drawerCourse => '本课程';
 
   @override
-  String get drawerPreference => '我的讲解偏好';
+  String get drawerUnsentDraft => '未发送的草稿';
 
   @override
   String get drawerLearn => '从已确认的画布操作学习';

@@ -1,16 +1,6 @@
 part of 'study_canvas.dart';
 
 extension _DrawerActions on StudyCanvasState {
-  bool _needsReview(Map turn) {
-    final answer = turn['answer'] as String? ?? '';
-    return answer.length > 1400 ||
-        _handoutBrief('${turn['question']}') != null ||
-        RegExp(r'^#{1,2}\s+\S', multiLine: true).allMatches(answer).length >
-            1 ||
-        RegExp(r'(?:多张|多卡|几张|[两三四五六七八九十\d]+张).*卡|讲义')
-            .hasMatch('${turn['question']}');
-  }
-
   Future<bool> _drawerSignal(
     String kind,
     String source, {
@@ -54,11 +44,12 @@ extension _DrawerActions on StudyCanvasState {
       final path = anchor['original_path'] as String,
           start = anchor['start'] as int,
           end = anchor['end'] as int;
-      final part = await widget.api.materialPassage(
+      final part = await widget.api.verifyMaterialPassage(
         _canvasId,
         path,
         offset: start,
-        limit: (end - start).clamp(1, 3000),
+        end: end,
+        fingerprint: anchor['fingerprint'] as String,
       );
       if (!mounted) return;
       if (part['fingerprint'] != anchor['fingerprint'] ||
@@ -82,6 +73,13 @@ extension _DrawerActions on StudyCanvasState {
           ],
         ),
       );
+    } on ApiError catch (error) {
+      if (mounted)
+        _toast(switch (error.status) {
+          404 => l10n.studyEvidenceMissing,
+          412 => l10n.studyEvidenceStale,
+          _ => error.message,
+        });
     } catch (_) {
       if (mounted) _toast(l10n.studyEvidenceMissing);
     }
@@ -125,7 +123,7 @@ extension _DrawerActions on StudyCanvasState {
               ?.visualBounds;
     final rect = _placeNear(source, const Size(400, 240));
     try {
-      if (_needsReview(turn)) {
+      if (studyAnswerNeedsDraft(turn)) {
         final task = _drawerHash('$session/$id');
         if (!await flush() || !mounted) return;
         await _loadDeskDrafts();
@@ -192,7 +190,12 @@ extension _DrawerActions on StudyCanvasState {
         _pendingDrawerPastes.add(card.id);
         d.changed();
       }
-      if (!_pendingDrawerPastes.remove(card.id)) return;
+      _centerInReadingArea(card.rect);
+      if (!_pendingDrawerPastes.remove(card.id)) {
+        _toast(l10n.drawerLocatedPaste);
+        return;
+      }
+      _toast(l10n.drawerPasted);
       try {
         if (!await flush() ||
             !mounted ||

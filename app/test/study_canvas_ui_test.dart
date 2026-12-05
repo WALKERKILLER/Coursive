@@ -1840,12 +1840,14 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.byKey(const ValueKey('study-ai-tab')));
     await t.runAsync(() async {
-      for (var i = 0; i < 80 && api.uploadedSnapshot == null; i++) {
+      for (var i = 0; i < 80 && find.byKey(const ValueKey('drawer-image-preview')).evaluate().isEmpty; i++) {
         await t.pump();
         await Future<void>.delayed(const Duration(milliseconds: 10));
       }
     });
     await t.pumpAndSettle();
+    expect(api.uploadedSnapshot,isNull);
+    await t.tap(find.byKey(const ValueKey('drawer-image-consent-0')));
     await t.enterText(find.byKey(const ValueKey('drawer-input')), '解释这条实际笔迹');
     await t.tap(find.byTooltip('发送问题'));
     await t.pumpAndSettle();

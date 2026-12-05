@@ -11826,7 +11826,7 @@ abstract class AppLocalizations {
   /// No description provided for @studyShelfThreadHint.
   ///
   /// In zh, this message translates to:
-  /// **'放到画布上，在下方输入框提问'**
+  /// **'打开小 C，在当前画布中提问'**
   String get studyShelfThreadHint;
 
   /// No description provided for @studyShelfLoadFailed.
@@ -14535,6 +14535,24 @@ abstract class AppLocalizations {
   /// **'发送问题'**
   String get drawerSend;
 
+  /// No description provided for @drawerSendImage.
+  ///
+  /// In zh, this message translates to:
+  /// **'随问题发送截图'**
+  String get drawerSendImage;
+
+  /// No description provided for @drawerPasted.
+  ///
+  /// In zh, this message translates to:
+  /// **'已贴到画布'**
+  String get drawerPasted;
+
+  /// No description provided for @drawerLocatedPaste.
+  ///
+  /// In zh, this message translates to:
+  /// **'已定位到贴过的卡片'**
+  String get drawerLocatedPaste;
+
   /// No description provided for @drawerPaste.
   ///
   /// In zh, this message translates to:
@@ -14571,11 +14589,11 @@ abstract class AppLocalizations {
   /// **'本课程'**
   String get drawerCourse;
 
-  /// No description provided for @drawerPreference.
+  /// No description provided for @drawerUnsentDraft.
   ///
   /// In zh, this message translates to:
-  /// **'我的讲解偏好'**
-  String get drawerPreference;
+  /// **'未发送的草稿'**
+  String get drawerUnsentDraft;
 
   /// No description provided for @drawerLearn.
   ///

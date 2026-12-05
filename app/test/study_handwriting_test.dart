@@ -423,6 +423,8 @@ void main() {
       await t.tap(find.text('问 AI').last);
       await settleAsync(t);
       expect(api.request, isNull);
+      expect(api.uploads,isEmpty);
+      await t.tap(find.byKey(const ValueKey('drawer-image-consent-0')));
       await t.enterText(find.byKey(const ValueKey('drawer-input')), '解释选区');
       await t.tap(find.byTooltip('发送问题'));
       await t.pump();
