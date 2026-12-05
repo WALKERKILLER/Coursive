@@ -11,7 +11,7 @@ A plugin is a folder with a `package.json` that has a `coursive` key:
 	"name": "coursive-plugin-hello",
 	"version": "1.0.0",
 	"type": "module",
-	"license": "MIT",
+	"license": "GPL-3.0-only",
 	"author": "you",
 	"coursive": {
 		"id": "hello",

@@ -3,7 +3,7 @@
   "repoSeedVersion": "0.6.2",
   "lastSyncCommit": null,
   "config": {
-    "license": "MIT",
+    "license": "GPL-3.0-only",
     "branchConvention": "main",
     "monorepo": false
   },
@@ -172,7 +172,7 @@
     },
     {
       "path": "LICENSE",
-      "sha256": "9ce923757a0e9bf6c0417a80406c53bebe76833ed62317b7100a6b0131fc7680",
+      "sha256": "ef7ca5199b075e2f36bdeb15421824f9dce52a252dde130042bd3ea53148c552",
       "category": "meta",
       "capability": "baseline",
       "userModified": true
