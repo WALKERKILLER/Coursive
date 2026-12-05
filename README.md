@@ -144,7 +144,7 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md) first; human 
 
 Coursive is released under the [GNU Affero General Public License, version 3 only](LICENSE) (`AGPL-3.0-only`).
 
-For commercial use or proprietary distribution outside AGPLv3, a separate commercial license is available via `3232796638@qq.com`.
+For commercial use or proprietary distribution outside AGPLv3, a separate commercial license is available via `walker_killer@163.com`.
 
 By submitting a contribution, you grant the maintainers a perpetual, worldwide, non-exclusive, royalty-free, irrevocable license to use, relicense, and distribute your contribution under dual licensing terms and across platforms including the App Store.
 
