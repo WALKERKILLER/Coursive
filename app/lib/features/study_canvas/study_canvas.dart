@@ -261,7 +261,15 @@ class StudyCanvasState extends State<StudyCanvas>
   StudyTransformSession? get _transformSession => _transform.transformSession;
 
   final _pendingDrawerPastes = <String>{};
-  final _drawerKey = GlobalKey<_CanvasDrawerState>();
+  String? _drawerCanvasId;
+  var _currentDrawerKey = GlobalKey<_CanvasDrawerState>();
+  GlobalKey<_CanvasDrawerState> get _drawerKey {
+    if (_drawerCanvasId != _canvasId) {
+      _drawerCanvasId = _canvasId;
+      _currentDrawerKey = GlobalKey<_CanvasDrawerState>();
+    }
+    return _currentDrawerKey;
+  }
   (int, Offset)? _drawerBlankTap;
   List<Map> _deskDrafts = [];
   // Cards a desk assistant is reading, with who reads them.
@@ -418,9 +426,6 @@ class StudyCanvasState extends State<StudyCanvas>
 
   /// True while a stroke, pan or drag is under way; the stage steps back.
   final _gesturing = ValueNotifier(false);
-  bool _quickAsk = false, _quickSending = false, _quickImages = false;
-  String? _quickError;
-  final _quickInput = TextEditingController();
   final _sourceNavigations = <String, Future<void>>{};
   final _messageScroll = <String?, ScrollController>{};
   bool _snapshotting = false, _snapshotPreparing = false;
@@ -428,8 +433,6 @@ class StudyCanvasState extends State<StudyCanvas>
   List<Offset> _selectionPolygon = [];
 
   /// The screenshot previewed in the quick composer once 「看图」 is on.
-  StudySnapshot? _quickSnapshot;
-  bool _quickCapturing = false;
 
   /// Views left by following citations, newest last; see [_goBack].
   final _bookmarks = <_ViewMark>[];
@@ -611,6 +614,7 @@ class StudyCanvasState extends State<StudyCanvas>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) _drawerKey.currentState?._persistDraft();
     if (state == AppLifecycleState.resumed) {
       if (_hasUnsavedEdits &&
           !_storage.remotePending &&
@@ -768,10 +772,6 @@ class StudyCanvasState extends State<StudyCanvas>
         _clearCardLink();
         return true;
       }
-      if (_quickAsk) {
-        _update(() => _quickAsk = false);
-        return true;
-      }
       if (_selectionReady || _selection.isNotEmpty) {
         _clearSelection();
         return true;
@@ -785,8 +785,7 @@ class StudyCanvasState extends State<StudyCanvas>
     if ((k == LogicalKeyboardKey.enter ||
             k == LogicalKeyboardKey.numpadEnter) &&
         _tool == StudyTool.region &&
-        _selectionReady &&
-        !_quickAsk) {
+        _selectionReady) {
       unawaited(_ask());
       return true;
     }
@@ -852,7 +851,6 @@ class StudyCanvasState extends State<StudyCanvas>
     _threadTick.dispose();
     _textInput.dispose();
     _textFocus.dispose();
-    _quickInput.dispose();
     _evidenceFocus.dispose();
     _readerEvidence.dispose();
     _focusedMarkdown.dispose();
@@ -886,10 +884,14 @@ class StudyCanvasState extends State<StudyCanvas>
   Future<bool> flush({
     bool commitEditor = true,
     bool allowLocalRecovery = false,
-  }) => _flushCanvas(
-    commitEditor: commitEditor,
-    allowLocalRecovery: allowLocalRecovery,
-  );
+  }) async {
+    final drawer = _drawerKey.currentState;
+    if (drawer != null) {
+      drawer._persistDraft();
+      await drawer._writes[drawer.session];
+    }
+    return _flushCanvas(commitEditor:commitEditor,allowLocalRecovery:allowLocalRecovery);
+  }
 
   Future<void> exportRecovery() => _exportRecovery();
 

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:coursive/core/api.dart';
 import 'package:coursive/features/study_canvas/study_document.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -26,6 +27,41 @@ class DrawerApi extends fixture.FixtureApi {
   String answer = '页表记录虚拟页与物理页框的对应关系。';
   List<Map> evidence = [];
   bool reject = false;
+  int? fileError;
+  int? verifiedEnd;
+  String pageText = citations.pageText;
+  int pageReads = 0;
+  @override
+  Future<Map> verifyMaterialPassage(
+    String id,
+    String path, {
+    required int offset,
+    required int end,
+    required String fingerprint,
+  }) async {
+    verifiedEnd = end;
+    if (fileError != null) throw ApiError(fileError!, 'fixture');
+    return {
+      'offset': offset,
+      'end': end,
+      'fingerprint': fingerprint,
+      'text': 'verified preview',
+    };
+  }
+
+  @override
+  Future<dynamic> studyPDFPage(String id, String source, int page) async {
+    pageReads++;
+    return {
+      'file': 'page-$page.png',
+      'width': 600,
+      'height': 800,
+      'count': 2,
+      'text': pageText,
+      'boxes': [],
+    };
+  }
+
   @override
   Future<Map> listCanvasFolder(
     String id, [
@@ -308,6 +344,12 @@ void main() {
       await t.tap(find.widgetWithText(ActionChip, 'Card far'));
       await t.pumpAndSettle();
       expect(doc.camera, isNot(camera));
+      final center =
+          doc.cards.firstWhere((c) => c.id == 'far').rect.center * doc.zoom +
+          doc.camera;
+      expect(center.dx, greaterThan(0));
+      expect(center.dx, lessThan(t.getRect(byKey('canvas-drawer')).left));
+      expect(center.dy, inInclusiveRange(0.0, 1100.0));
       expect(doc.canUndo, isFalse);
       await t.tap(find.byTooltip('贴到画布'));
       await t.pumpAndSettle();
@@ -356,10 +398,10 @@ void main() {
       expect(api.signals, isEmpty);
       await t.tap(find.byTooltip('记住这条纠正'));
       await t.pumpAndSettle();
-      await t.tap(find.text('记住这条纠正 · 我的讲解偏好'));
+      await t.tap(find.text('记住这条纠正 · 仅此画布'));
       await t.pumpAndSettle();
       expect(api.signals.single['kind'], 'explicit_correction');
-      expect(api.signals.single['scope'], 'preferences');
+      expect(api.signals.single['scope'], 'canvas');
       expect(api.signals.single['summary'], '今后请先给数学定义。');
       await fixture.close(t);
     },
@@ -469,6 +511,259 @@ void main() {
       expect(api.request!['continued_turn_ids'], hasLength(1));
       expect(api.request!['drawer']['chips'].single['quote'], '虚拟页');
       expect(jsonEncode(api.conversations['old']), before);
+      await fixture.close(t);
+    },
+  );
+  testWidgets(
+    'draft writes survive fullscreen, disposal and a switch to another session',
+    (t) async {
+      final api = DrawerApi(board().json());
+      await fixture.open(t, api);
+      await show(t);
+      await t.enterText(byKey('drawer-input'), 'debounced');
+      await t.pump(const Duration(milliseconds: 350));
+      await t.pump();
+      final session = api.conversations.keys.single;
+      expect(api.conversations[session]!['draft'], 'debounced');
+      await t.enterText(byKey('drawer-input'), 'before fullscreen');
+      await fixture.open(t, api, fullscreen: true);
+      expect(byKey('drawer-input'), findsNothing);
+      expect(api.conversations[session]!['draft'], 'before fullscreen');
+      api.responses[api.notebookCanvasPath('other') + '/document'] = board()
+          .json();
+      await fixture.open(t, api, notebookId: 'other');
+      await show(t);
+      expect(
+        t.widget<TextField>(byKey('drawer-input')).controller!.text,
+        isEmpty,
+      );
+      await t.enterText(byKey('drawer-input'), 'another notebook');
+      await fixture.open(t, api);
+      await show(t);
+      expect(
+        t.widget<TextField>(byKey('drawer-input')).controller!.text,
+        'before fullscreen',
+      );
+      expect(
+        api.conversations.values.map((c) => c['draft']),
+        contains('another notebook'),
+      );
+      await fixture.close(t);
+    },
+  );
+
+  testWidgets(
+    'narrow citation reveals the target and a pinned drawer leaves a visible margin',
+    (t) async {
+      for (final pin in [true, false]) {
+        final api = DrawerApi(citations.canvas().json())
+          ..answer = '[[e:e1]]'
+          ..evidence = [citations.evidence('e1', 'far', end: 4, quote: 'Far ')];
+        final key = await fixture.open(t, api);
+        t.view.physicalSize = const Size(600, 760);
+        await t.pumpAndSettle();
+        await show(t);
+        if (pin) {
+          await t.tap(find.byTooltip('钉住抽屉'));
+          await t.pumpAndSettle();
+        }
+        await query(t, 'source');
+        await t.pumpAndSettle();
+        await t.tap(find.widgetWithText(ActionChip, 'Card far'));
+        await t.pumpAndSettle();
+        final d = key.currentState!.document!;
+        final center =
+            d.cards.firstWhere((c) => c.id == 'far').rect.center * d.zoom +
+            d.camera;
+        expect(byKey('canvas-drawer'), pin ? findsOneWidget : findsNothing);
+        final edge = pin ? t.getRect(byKey('canvas-drawer')).left : 600.0;
+        expect(center.dx, inInclusiveRange(0.0, edge));
+        expect(center.dy, inInclusiveRange(0.0, 760.0));
+        await fixture.close(t);
+      }
+    },
+  );
+
+  testWidgets(
+    'drawer rechecks file ranges and distinguishes missing and stale originals',
+    (t) async {
+      final api = DrawerApi(board().json())
+        ..answer = '[[e:e1]]'
+        ..evidence = [
+          {
+            'id': 'e1',
+            'source_id': 'file-fixture',
+            'kind': 'exact_text',
+            'status': 'verified',
+            'label': 'long.md',
+            'anchor': {
+              'id': 'file-fixture',
+              'kind': 'text',
+              'original_path': 'long.md',
+              'start': 20,
+              'end': 6530,
+              'fingerprint': 'hash',
+            },
+          },
+        ];
+      await fixture.open(t, api);
+      await show(t);
+      await query(t, 'file');
+      await t.pumpAndSettle();
+      final link = find.widgetWithText(ActionChip, 'long.md');
+      await t.tap(link);
+      await t.pumpAndSettle();
+      expect(api.verifiedEnd, 6530);
+      expect(find.text('verified preview'), findsOneWidget);
+      await t.tap(find.text('关闭'));
+      await t.pumpAndSettle();
+      for (final code in [412, 404]) {
+        api.fileError = code;
+        await t.tap(link);
+        await t.pumpAndSettle();
+        expect(
+          find.textContaining(code == 412 ? '来源已失效' : '来源已移除'),
+          findsOneWidget,
+        );
+        await t.pump(const Duration(seconds: 5));
+        await t.pumpAndSettle();
+      }
+      await fixture.close(t);
+    },
+  );
+
+  testWidgets(
+    'drawer timestamp seeks and a changed PDF page does not navigate',
+    (t) async {
+      final d = citations.canvas()
+        ..cards.addAll([
+          StudyCard(
+            id: 'video',
+            type: 'lecture',
+            layer: 'main',
+            rect: const Rect.fromLTWH(1200, 150, 480, 300),
+            title: 'lecture',
+          ),
+          StudyCard(
+            id: 'pdf',
+            type: 'pdfdoc',
+            layer: 'main',
+            rect: const Rect.fromLTWH(1700, 150, 360, 450),
+            title: 'pdf',
+            source: 'deck.pdf',
+            page: 1,
+            pageCount: 2,
+            text: 'first',
+          ),
+        ]);
+      final player = fixture.FixturePlayer();
+      final api = DrawerApi(d.json())
+        ..answer = '来源 [[e:e1]] [[e:e2]]'
+        ..evidence = [
+          {
+            'id': 'e1',
+            'source_id': 'lecture-video',
+            'label': 'recording',
+            'kind': 'timestamped_transcript',
+            'status': 'verified',
+            'anchor': {
+              'id': 'lecture-video',
+              'workspace_id': 'fixture',
+              'object_id': 'video',
+              'kind': 'video',
+              'time_start_ms': 512000,
+              'time_end_ms': 515000,
+            },
+          },
+          citations.evidence('e2', 'pdf', anchor: {'kind': 'pdf', 'page': 2}),
+        ];
+      final key = await fixture.open(t, api, player: player);
+      await show(t);
+      await query(t, 'sources');
+      await t.pumpAndSettle();
+      await t.tap(find.widgetWithText(ActionChip, 'recording'));
+      await t.pumpAndSettle();
+      expect(player.seekedMs, 512000);
+      expect(player.pausedAfterCitation, isTrue);
+      final camera = key.currentState!.document!.camera;
+      api.pageText = 'current original has changed';
+      await t.tap(find.widgetWithText(ActionChip, 'Card pdf'));
+      await t.pumpAndSettle();
+      expect(api.pageReads, greaterThan(0));
+      expect(find.textContaining('来源已失效'), findsOneWidget);
+      expect(key.currentState!.document!.camera, camera);
+      await fixture.close(t);
+    },
+  );
+
+  testWidgets(
+    'collapsing a streaming drawer and switching canvas isolate the pending result',
+    (t) async {
+      final api = DrawerApi(board().json())..pending = Completer<Map>();
+      await fixture.open(t, api);
+      await show(t);
+      await query(t, 'old question');
+      final old = api.request!['conversation_id'];
+      await t.sendKeyEvent(LogicalKeyboardKey.escape);
+      await t.pumpAndSettle();
+      expect(byKey('canvas-drawer'), findsNothing);
+      api.responses[api.notebookCanvasPath('different') + '/document'] = board()
+          .json();
+      await fixture.open(t, api, notebookId: 'different');
+      await show(t);
+      api.pending!.complete({
+        'id': 'job',
+        'state': 'done',
+        'answer': 'old answer',
+      });
+      await t.pumpAndSettle();
+      expect(find.text('old answer'), findsNothing);
+      expect(
+        api.conversations[old]!['turns'].single['question'],
+        'old question',
+      );
+      await fixture.close(t);
+    },
+  );
+
+  testWidgets(
+    'Tab, Enter and Escape open the drawer, send a question and dismiss it',
+    (t) async {
+      final api = DrawerApi(board().json());
+      await fixture.open(t, api);
+      bool focusedWithin(Finder finder) {
+        final target = finder.evaluate().single;
+        final focus = FocusManager.instance.primaryFocus?.context;
+        if (focus == null) return false;
+        var found = focus == target;
+        focus.visitAncestorElements((element) {
+          if (element == target) found = true;
+          return !found;
+        });
+        return found;
+      }
+
+      Future<void> tabTo(Finder finder) async {
+        for (var i = 0; i < 120 && !focusedWithin(finder); i++) {
+          await t.sendKeyEvent(LogicalKeyboardKey.tab);
+          await t.pump();
+        }
+        expect(focusedWithin(finder), isTrue);
+      }
+
+      await tabTo(byKey('drawer-capsule'));
+      await t.sendKeyEvent(LogicalKeyboardKey.enter);
+      await t.pumpAndSettle();
+      await tabTo(byKey('drawer-input'));
+      t.testTextInput.enterText('keyboard question');
+      await t.pump();
+      await t.sendKeyEvent(LogicalKeyboardKey.enter);
+      await t.pump(const Duration(milliseconds: 400));
+      await t.pumpAndSettle();
+      expect(api.request?['question'], 'keyboard question');
+      await t.sendKeyEvent(LogicalKeyboardKey.escape);
+      await t.pumpAndSettle();
+      expect(byKey('canvas-drawer'), findsNothing);
       await fixture.close(t);
     },
   );

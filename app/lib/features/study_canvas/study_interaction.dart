@@ -1,7 +1,5 @@
 part of 'study_canvas.dart';
 
-
-
 extension _StudyInteraction on StudyCanvasState {
   void _updateEraserCursor(Offset local) {
     _eraserCursor = local;
@@ -125,9 +123,6 @@ extension _StudyInteraction on StudyCanvasState {
     if (r.width * d.zoom < 5 || r.height * d.zoom < 5) return;
     _groupTransform = false;
     _setRegionSelection(r, polygon);
-    _quickAsk = false;
-    _quickError = null;
-    _quickImages = _hasSelectedImage;
     if (_captureLasso) unawaited(_captureRegionCard());
   }
 
@@ -173,7 +168,6 @@ extension _StudyInteraction on StudyCanvasState {
     _selectionBounds = region;
     _detail.region = region;
     // A resized region is a different picture.
-    _quickSnapshot = null;
     _selectionReady = true;
     _cursor.value++;
   }
@@ -341,7 +335,6 @@ extension _StudyInteraction on StudyCanvasState {
     _selectionReady = false;
     _selectionBounds = null;
     _regionSelection = null;
-    _quickAsk = false;
     _selection.clear();
     _detail.clear();
     _cursor.value++;
@@ -353,109 +346,4 @@ extension _StudyInteraction on StudyCanvasState {
           (const {'pdf', 'pdfdoc'}.contains(card.type) && card.text.trim().isEmpty)));
 
   /// What the selection binds, one entry per source, as the composer names it.
-  List<_Bound> _boundSources() {
-    final d = document!;
-    return [
-      for (final c in d.cards)
-        if (c.onCanvas &&
-            d.visible(c.layer) &&
-            (_selection.contains(c.id) || _detail.objectId == c.id))
-          _Bound(
-            id: c.id,
-            label: _cardHeader(c).isNotEmpty
-                ? _cardHeader(c)
-                : c.type == 'lecture'
-                ? l10n.studyBoundLecture
-                : l10n.studyBoundCard,
-            detail: [
-              if (c.type == 'pdfdoc' && c.page > 0)
-                l10n.studySourcePage(c.page),
-              if (_detail.objectId == c.id && _detail.region != null)
-                l10n.studyBoundRegion,
-            ].join(' · '),
-            icon: switch (c.type) {
-              'lecture' || 'video' => Icons.smart_display_outlined,
-              'image' => Icons.image_outlined,
-              'pdf' || 'pdfdoc' => Icons.description_outlined,
-              _ => Icons.notes_rounded,
-            },
-            readable: _readable(
-              c,
-              _detail.objectId == c.id ? _detail.region : null,
-            ),
-          ),
-      if (_detail.strokeIds.isNotEmpty)
-        _Bound(
-          id: 'selected-ink',
-          label: l10n.studyBoundInk(_detail.strokeIds.length),
-          icon: Icons.gesture_rounded,
-          readable: false,
-        ),
-    ];
-  }
-
-  /// Whether the daemon will find words to read: a page region reads the
-  /// words at least half inside it, as `studyRegionSpan` does. Null when
-  /// only a run can tell (a transcript).
-  bool? _readable(StudyCard c, Rect? region) {
-    if (c.type == 'lecture' || c.type == 'video' || c.type == 'conversation') return null;
-    if (region == null) {
-      return const {'image', 'pdf'}.contains(c.type)
-          ? false
-          : c.contentText.trim().isNotEmpty;
-    }
-    if (c.type != 'pdfdoc' || c.quarterTurns % 4 != 0) return false;
-    double n(Object? v) => v is num && v.isFinite ? v.toDouble() : 0;
-    return c.textBoxes.any((b) {
-      final box = Rect.fromLTWH(n(b['x']), n(b['y']), n(b['w']), n(b['h']));
-      if (box.isEmpty || n(b['end']) <= n(b['start'])) return false;
-      final hit = box.intersect(region);
-      return hit.width > 0 &&
-          hit.height > 0 &&
-          hit.width * hit.height >= box.width * box.height / 2;
-    });
-  }
-
-  void _unbind(String id) => _update(() {
-    if (id == 'selected-ink') {
-      _detail.strokeIds.clear();
-    } else if (_detail.objectId == id) {
-      _detail
-        ..objectId = null
-        ..start = 0
-        ..end = 0
-        ..region = _regionSelection;
-    }
-    _selection.remove(id);
-    _quickSnapshot = null;
-  });
-
-  void _bindCard(String id) => _update(() {
-    _selection.add(id);
-    _quickSnapshot = null;
-  });
-
-  Future<void> _setQuickVision(bool on) async {
-    _update(() {
-      _quickImages = on;
-      _quickError = null;
-    });
-    if (on && _quickSnapshot == null) await _previewQuickVision();
-  }
-
-  /// Takes the screenshot 「看图」 will send, so the learner sees it first.
-  Future<void> _previewQuickVision() async {
-    if (_quickCapturing) return;
-    _update(() => _quickCapturing = true);
-    try {
-      final shot = await _prepareSelectionSnapshot();
-      if (mounted && _quickImages) _update(() => _quickSnapshot = shot);
-    } catch (e) {
-      if (mounted && _quickImages) {
-        _update(() => _quickError = l10n.studyQuickSendFailed('$e'));
-      }
-    } finally {
-      if (mounted) _update(() => _quickCapturing = false);
-    }
-  }
 }

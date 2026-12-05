@@ -65,7 +65,9 @@ extension _DrawerView on _CanvasDrawerState {
             elevation: 2,
             shadowColor: cs.shadow.withValues(alpha: 0.14),
             shape: StadiumBorder(
-              side: BorderSide(color: cs.outlineVariant.withValues(alpha: 0.65)),
+              side: BorderSide(
+                color: cs.outlineVariant.withValues(alpha: 0.65),
+              ),
             ),
             clipBehavior: Clip.antiAlias,
             child: InkWell(
@@ -172,10 +174,7 @@ extension _DrawerView on _CanvasDrawerState {
                 tooltip: l10n.drawerClose,
                 visualDensity: VisualDensity.compact,
                 onPressed: dismiss,
-                icon: Icon(
-                  Icons.last_page_rounded,
-                  color: cs.onSurfaceVariant,
-                ),
+                icon: Icon(Icons.last_page_rounded, color: cs.onSurfaceVariant),
               ),
             ],
           ),
@@ -350,10 +349,7 @@ extension _DrawerView on _CanvasDrawerState {
                             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                           ),
                           icon: const Icon(Icons.crop_free, size: 15),
-                          label: Text(
-                            l10n.drawerCapture,
-                            style: tt.labelSmall,
-                          ),
+                          label: Text(l10n.drawerCapture, style: tt.labelSmall),
                           onPressed: () =>
                               owner._startConversation(allowImages: true),
                         ),
@@ -371,19 +367,27 @@ extension _DrawerView on _CanvasDrawerState {
                         spacing: Space.xs,
                         runSpacing: Space.xs,
                         children: [
-                          for (final (i, shot) in snapshots.values.indexed)
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(Corners.sm),
-                              child: Image.memory(
-                                shot.bytes,
-                                key: ValueKey(
-                                  i == 0
-                                      ? 'drawer-image-preview'
-                                      : 'drawer-image-preview-$i',
+                          for (final (i, entry) in snapshots.entries.indexed)
+                            FilterChip(
+                              key: ValueKey('drawer-image-consent-$i'),
+                              selected: approvedImages.contains(entry.key),
+                              onSelected: busy
+                                  ? null
+                                  : (on) => allowImage(entry.key, on),
+                              label: Text(l10n.drawerSendImage),
+                              avatar: ClipRRect(
+                                borderRadius: BorderRadius.circular(Corners.sm),
+                                child: Image.memory(
+                                  entry.value.bytes,
+                                  key: ValueKey(
+                                    i == 0
+                                        ? 'drawer-image-preview'
+                                        : 'drawer-image-preview-$i',
+                                  ),
+                                  height: 44,
+                                  width: 68,
+                                  fit: BoxFit.contain,
                                 ),
-                                height: 44,
-                                width: 68,
-                                fit: BoxFit.contain,
                               ),
                             ),
                         ],
@@ -412,7 +416,7 @@ extension _DrawerView on _CanvasDrawerState {
                               side: BorderSide.none,
                               backgroundColor: cs.surfaceContainerLow,
                               label: Text(c['label'] as String),
-                              onDeleted: () => removeChip(c),
+                              onDeleted: busy ? null : () => removeChip(c),
                               deleteButtonTooltipMessage: l10n.drawerRemove,
                             ),
                         ],
@@ -459,10 +463,11 @@ extension _DrawerView on _CanvasDrawerState {
                       Expanded(
                         child: CallbackShortcuts(
                           bindings: {
-                            const SingleActivator(LogicalKeyboardKey.enter):
-                                () {
-                                  if (!busy && binding == 0) send();
-                                },
+                            const SingleActivator(
+                              LogicalKeyboardKey.enter,
+                            ): () {
+                              if (!busy && binding == 0) send();
+                            },
                           },
                           child: TextField(
                             key: const ValueKey('drawer-input'),
@@ -543,10 +548,7 @@ extension _DrawerView on _CanvasDrawerState {
     return Positioned.fill(
       child: LayoutBuilder(
         builder: (context, box) {
-          final width = math.min(
-            box.maxWidth,
-            (box.maxWidth * .38).clamp(360.0, 420.0),
-          );
+          final width = drawerWidth(box.maxWidth);
           final compact = box.maxWidth <= 420;
           return Stack(
             children: [
@@ -615,9 +617,8 @@ extension _DrawerView on _CanvasDrawerState {
                                     child: MediaQuery(
                                       data: MediaQuery.of(context).copyWith(
                                         textScaler: TextScaler.linear(
-                                          MediaQuery.textScalerOf(
-                                                context,
-                                              ).scale(1) *
+                                          MediaQuery.textScalerOf(context)
+                                                  .scale(1) *
                                               (prefs?.chatTextScale ?? 1.0),
                                         ),
                                       ),
@@ -668,7 +669,7 @@ extension _DrawerView on _CanvasDrawerState {
     final state = '${turn['state'] ?? ''}';
     final pending = state == 'preparing' || state == 'running';
     final refs = studyTurnEvidence(turn) ?? [];
-    final review = owner._needsReview(turn);
+    final review = studyAnswerNeedsDraft(turn);
     final archivedChips = (turn['chips'] as List? ?? []).whereType<Map>();
     final hasUserAvatar =
         context.watch<UserProfile?>() != null &&
@@ -852,7 +853,9 @@ extension _DrawerView on _CanvasDrawerState {
               iconSize: 16,
               tooltip: l10n.commonCopy,
               onPressed: () {
-                Clipboard.setData(ClipboardData(text: studyPlainAnswer(answer)));
+                Clipboard.setData(
+                  ClipboardData(text: studyPlainAnswer(answer)),
+                );
                 owner._toast(l10n.commonCopied);
               },
               icon: const Icon(Icons.copy_rounded),
@@ -883,7 +886,6 @@ extension _DrawerView on _CanvasDrawerState {
                   for (final pair in [
                     ('canvas', l10n.drawerCanvas),
                     ('course', l10n.drawerCourse),
-                    ('preferences', l10n.drawerPreference),
                   ])
                     PopupMenuItem(
                       value: pair.$1,
@@ -899,7 +901,10 @@ extension _DrawerView on _CanvasDrawerState {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         for (final part in assistantParts)
-          Padding(padding: const EdgeInsets.only(bottom: Space.xs), child: part),
+          Padding(
+            padding: const EdgeInsets.only(bottom: Space.xs),
+            child: part,
+          ),
       ],
     );
 
@@ -983,7 +988,7 @@ class _HistoricalAsideState extends State<_HistoricalAside> {
             ),
           ),
           if (draft.isNotEmpty) ...[
-            Text(l10n.outlineCardDraft),
+            Text(l10n.drawerUnsentDraft),
             SelectableText(draft),
           ],
           if (turns.isEmpty && draft.isEmpty) Text(l10n.drawerHistoricalEmpty),

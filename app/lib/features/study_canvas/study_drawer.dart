@@ -9,17 +9,20 @@ class _CanvasDrawer extends StatefulWidget {
 
 class _CanvasDrawerState extends State<_CanvasDrawer> {
   StudyCanvasState get owner => widget.owner;
-  Api get api => owner.widget.api;
-  String get canvas => owner._canvasId;
-  String get session => 'drawer-${_drawerHash(canvas)}';
+  late final Api api;
+  late final String canvas, workspace;
+  late final String session = 'drawer-${_drawerHash(canvas)}';
   final input = TextEditingController();
   final scroll = ScrollController();
   final chips = <Map<String, dynamic>>[];
+  final approvedImages = <String>{};
   final snapshots = <String, StudySnapshot>{};
   List<Map<String, dynamic>> turns = [];
   final copied = <Map<String, dynamic>>[];
   List<String> matches = [];
   bool expanded = false, pinned = false, busy = false, loaded = false;
+  double drawerWidth(double width) =>
+      math.min(width, (width * .38).clamp(360.0, 420.0));
   bool get dismissible => expanded && !pinned;
   int revision = 0, searchTicket = 0, binding = 0;
   bool cancelling = false;
@@ -40,7 +43,80 @@ class _CanvasDrawerState extends State<_CanvasDrawer> {
 
   String? problem, run;
   Future<void>? loading;
-  Timer? debounce;
+  Timer? debounce, draftTimer;
+  String? pendingDraft;
+  String observedText = '';
+  bool restoringDraft = false;
+  static final _sessionWrites = Expando<Map<String, Future<void>>>();
+
+  @override
+  void initState() {
+    super.initState();
+    // Bind the client and session while this canvas is mounted.
+    api = owner.widget.api;
+    workspace = owner.widget.apiWorkspace;
+    canvas = owner._canvasId;
+    input.addListener(_draftChanged);
+  }
+
+  Map<String, Future<void>> get _writes => _sessionWrites[api] ??= {};
+
+  Future<void> _enqueue(Future<void> Function() write) {
+    final writes = _writes;
+    final next = (writes[session] ?? Future<void>.value()).then((_) => write());
+    final settled = next.catchError((Object _) {});
+    writes[session] = settled;
+    settled.then((_) {
+      if (identical(writes[session], settled)) writes.remove(session);
+    });
+    return next;
+  }
+
+  void _draftChanged() {
+    if (input.text == observedText) return;
+    observedText = input.text;
+    if (restoringDraft) return;
+    pendingDraft = input.text;
+    draftTimer?.cancel();
+    draftTimer = Timer(const Duration(milliseconds: 300), _persistDraft);
+  }
+
+  void _persistDraft() {
+    draftTimer?.cancel();
+    final draft = pendingDraft;
+    if (draft == null) return;
+    pendingDraft = null;
+    unawaited(
+      _enqueue(() async {
+        for (var attempt = 0; ; attempt++) {
+          final current =
+              await api.studyConversation(workspace, session) as Map;
+          if ((current['draft'] ?? '') == draft) return;
+          try {
+            final saved = await api.saveStudyConversation(workspace, session, {
+              ...current,
+              'version': 2,
+              'context_scope': 'selected',
+              'draft': draft,
+            });
+            // A draft-only write can merge with a newer history. Leave our full-turn
+            // revision stale in that case so a later send cannot replace those turns.
+            if (revision == current['revision'])
+              revision = saved['revision'] as int;
+            return;
+          } on ApiError catch (error) {
+            if (error.status != 409 || attempt >= 2) rethrow;
+          }
+        }
+      }).catchError((Object error) {
+        if (mounted)
+          setState(() {
+            if (input.text == draft) pendingDraft = draft;
+            problem = l10n.studyConversationSaveFailed('$error');
+          });
+      }),
+    );
+  }
 
   void open() {
     if (!expanded) setState(() => expanded = true);
@@ -68,6 +144,7 @@ class _CanvasDrawerState extends State<_CanvasDrawer> {
   }
 
   Future<void> _load() async {
+    await _writes[session];
     final sessions = await api.canvasSessions(canvas);
     if (!mounted) return;
     // Only the deterministic drawer session belongs in this surface. Saved cards
@@ -82,7 +159,11 @@ class _CanvasDrawerState extends State<_CanvasDrawer> {
     setState(() {
       revision = data['revision'] as int? ?? 0;
       turns = saved;
-      if (input.text.isEmpty) input.text = data['draft'] as String? ?? '';
+      if (input.text.isEmpty && pendingDraft == null) {
+        restoringDraft = true;
+        input.text = data['draft'] as String? ?? '';
+        restoringDraft = false;
+      }
       loaded = true;
       problem = null;
     });
@@ -144,30 +225,17 @@ class _CanvasDrawerState extends State<_CanvasDrawer> {
     setState(() {});
   }
 
-  final _uploads = <StudySnapshot, Future<Map<String, dynamic>>>{};
-  Future<Map<String, dynamic>> _upload(StudySnapshot shot) async {
-    final pending = _uploads[shot] ??= shot.upload(
-      api,
-      owner.widget.apiWorkspace,
-    );
-    try {
-      return await pending;
-    } finally {
-      _uploads.remove(shot);
+  void allowImage(String key, bool allowed) => setState(() {
+    if (allowed) {
+      approvedImages.add(key);
+    } else {
+      approvedImages.remove(key);
     }
-  }
-
-  Future<void> prepareImage(StudySnapshot shot) async {
-    try {
-      await _upload(shot);
-    } catch (error) {
-      if (mounted) setState(() => problem = '$error');
-    }
-  }
-
+  });
   void removeChip(Map chip) => setState(() {
     chips.remove(chip);
     snapshots.remove(chip['id']);
+    approvedImages.remove(chip['id']);
   });
   Future<void> continueFrom(StudyCard card, List history, String draft) async {
     open();
@@ -245,21 +313,22 @@ class _CanvasDrawerState extends State<_CanvasDrawer> {
     search(input.text);
   }
 
-  Future<void> _save(List<Map<String, dynamic>> next) async {
-    final result = await api.saveStudyConversation(
-      owner.widget.apiWorkspace,
-      session,
-      {
+  Future<void> _save(List<Map<String, dynamic>> next) {
+    draftTimer?.cancel();
+    pendingDraft = null;
+    final draft = input.text;
+    final history = jsonDecode(jsonEncode(next)) as List;
+    return _enqueue(() async {
+      final result = await api.saveStudyConversation(workspace, session, {
         'version': 2,
         'id': session,
         'revision': revision,
         'context_scope': 'selected',
-        'draft': input.text,
-        'turns': next,
-      },
-    );
-    if (!mounted) return;
-    revision = result['revision'] as int;
+        'draft': draft,
+        'turns': history,
+      });
+      revision = result['revision'] as int;
+    });
   }
 
   Future<void> send({String? preset}) async {
@@ -277,7 +346,7 @@ class _CanvasDrawerState extends State<_CanvasDrawer> {
         focus = List.of(chips),
         inheriting = List.of(copied);
     final viewport = owner._visibleWorld;
-    final images = Map.of(snapshots);
+    final images = {for (final key in approvedImages) key: snapshots[key]};
     final client = api;
     setState(() {
       busy = true;
@@ -290,29 +359,77 @@ class _CanvasDrawerState extends State<_CanvasDrawer> {
       if (turns.length + inheriting.length >= 300) {
         throw FormatException(l10n.drawerFull);
       }
-      if (!await owner.flush() || !mounted) {
+      final doc = owner.document;
+      final flushed = await owner.flush();
+      if (!mounted || cancelling) return;
+      if (!identical(doc, owner.document)) {
         throw FormatException(l10n.studySelectionChanged);
+      }
+      if (!flushed) {
+        throw FormatException(
+          owner._storage.remotePending ||
+                  (owner._saveError is ApiError &&
+                      (owner._saveError as ApiError).status == 409)
+              ? l10n.studyConversationConflict
+              : l10n.studySaveFailed,
+        );
       }
       final attachments = <Map<String, dynamic>>[],
           archived = <Map<String, dynamic>>[];
       for (final c in focus) {
+        if (!mounted || cancelling) break;
         final shot = images[c['id']];
-        final a = shot == null ? null : await _upload(shot);
+        final a = shot == null ? null : await shot.upload(api, workspace);
         if (a != null) attachments.add(a);
         archived.add({...c, if (a != null) 'attachment_id': a['id']});
       }
-      if (!mounted) return;
-      if (cancelling) return;
+      final interrupted = !mounted || cancelling;
+      if (interrupted && attachments.isEmpty) return;
       final id = studyId();
       final next = <String, dynamic>{
         'id': id,
         'question': question,
         'answer': '',
-        'state': 'preparing',
+        'state': interrupted ? 'cancelled' : 'preparing',
         'context_scope': 'selected',
         'chips': archived,
         'attachments': attachments,
       };
+      if (interrupted) {
+        // A consented upload may finish after the drawer closes. Keep those
+        // bytes with the cancelled turn in the originating session.
+        await _enqueue(() async {
+          for (var attempt = 0; ; attempt++) {
+            final current =
+                await api.studyConversation(workspace, session) as Map;
+            final updatedTurns = [
+              for (final t in current['turns'] as List)
+                Map<String, dynamic>.from(t as Map),
+              next,
+            ];
+            try {
+              final saved = await api.saveStudyConversation(
+                workspace,
+                session,
+                {
+                  ...current,
+                  'version': 2,
+                  'context_scope': 'selected',
+                  'turns': updatedTurns,
+                },
+              );
+              if (mounted) {
+                revision = saved['revision'] as int;
+                turns = updatedTurns;
+              }
+              return;
+            } on ApiError catch (error) {
+              if (error.status != 409 || attempt >= 2) rethrow;
+            }
+          }
+        });
+        return;
+      }
       await _save([...turns, ...inheriting, next]);
       if (!mounted) return;
       pending = next;
@@ -363,6 +480,7 @@ class _CanvasDrawerState extends State<_CanvasDrawer> {
         chips.removeWhere(focus.contains);
         for (final c in focus) {
           snapshots.remove(c['id']);
+          approvedImages.remove(c['id']);
         }
         if (input.text == draft) input.clear();
         matches = [];
@@ -424,6 +542,8 @@ class _CanvasDrawerState extends State<_CanvasDrawer> {
   @override
   void dispose() {
     debounce?.cancel();
+    input.removeListener(_draftChanged);
+    _persistDraft();
     input.dispose();
     scroll.dispose();
     super.dispose();

@@ -30,7 +30,6 @@ extension _CanvasInput on StudyCanvasState {
   bool _sameInkSurface(String anchor) =>
       !_selectionReady &&
       !_wholeCardSelected &&
-      !_quickAsk &&
       _shelfTab == null &&
       (anchor.isEmpty
           ? _selection.isEmpty
@@ -201,7 +200,6 @@ extension _CanvasInput on StudyCanvasState {
     _contacts.start = _contacts.last = point;
     if (owner == StudyContactOwner.card ||
         (owner == StudyContactOwner.selection &&
-            !_quickAsk &&
             card != null &&
             card == _singleFrameCard)) {
       if (card == null || !d.editable(card.layer)) return;
@@ -675,9 +673,6 @@ extension _CanvasInput on StudyCanvasState {
         );
       }
       // The composer's screenshot follows the resized region.
-      if (_transform.selectionHandle != null && _quickAsk && _quickImages) {
-        unawaited(_previewQuickVision());
-      }
       _transform.clearResize();
       _selectionDragging = false;
       _temporaryEraser = false;

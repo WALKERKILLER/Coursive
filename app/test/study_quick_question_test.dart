@@ -1,4 +1,5 @@
 // Real widget rasterization and snapshot lifecycle; no claim of model quality.
+import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart';
@@ -7,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:coursive/features/study_canvas/study_document.dart';
+
 import 'support/study_canvas.dart' as fixture;
 import 'support/study_selection.dart' show SelectionApi, document, settleAsync;
 
@@ -59,12 +61,14 @@ Future<void> enclose(WidgetTester t, Rect rect) async {
   );
 }
 
-/// 「看图」 in the quick composer, which takes the screenshot to preview.
+/// Attach the in-memory preview and explicitly consent to send its pixels.
 Future<void> allowImages(WidgetTester t) async {
   if (find.text('附加选区图像').evaluate().isNotEmpty) {
     await t.tap(find.text('附加选区图像'));
   }
   await settleAsync(t);
+  await t.tap(find.byKey(const ValueKey('drawer-image-consent-0')));
+  await t.pumpAndSettle();
 }
 
 Future<void> send(WidgetTester t, SelectionApi api) async {
@@ -87,7 +91,46 @@ Future<ui.Image> decode(WidgetTester t, Uint8List bytes) async =>
       return (await codec.getNextFrame()).image;
     }))!;
 
+class _DelayedUpload extends SelectionApi {
+  _DelayedUpload(super.doc);
+  final release = Completer<void>();
+
+  @override
+  Future<dynamic> uploadStudyAttachment(
+    String lecture,
+    Uint8List bytes,
+    Map selection,
+  ) async {
+    final result = await super.uploadStudyAttachment(lecture, bytes, selection);
+    await release.future;
+    return result;
+  }
+}
+
 void main() {
+  testWidgets(
+    'stopping an in-flight screenshot saves its receipt without starting a run',
+    (t) async {
+      final api = _DelayedUpload(document().json());
+      await fixture.open(t, api);
+      await enclose(t, const Rect.fromLTRB(180, 180, 500, 500));
+      await allowImages(t);
+      await t.tap(find.byTooltip('发送问题'));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 400));
+      expect(api.uploads, hasLength(1));
+      await t.tap(find.byKey(const ValueKey('drawer-stop')));
+      api.release.complete();
+      await t.pumpAndSettle();
+      final turn = (api.conversations.values.single['turns'] as List).single;
+      expect(turn['state'], 'cancelled');
+      expect((turn['attachments'] as List).single['id'], 'snapshot-1');
+      expect((turn['chips'] as List).last['attachment_id'], 'snapshot-1');
+      expect(api.request, isNull);
+      await t.pumpWidget(const SizedBox());
+      await t.pumpAndSettle();
+    },
+  );
   testWidgets(
     'selected material can generate a handout for review without writing cards',
     (t) async {
@@ -226,6 +269,7 @@ void main() {
         find.byKey(const ValueKey('drawer-input')),
         'Read card 13',
       );
+      await allowImages(t);
       await send(t, api);
       final ids = [for (var i = 0; i < 13; i++) 'card-$i'];
       final chips = (api.request!['drawer']['chips'] as List).cast<Map>();
@@ -266,6 +310,8 @@ void main() {
       final api = SelectionApi(board.json());
       await fixture.open(t, api);
       await enclose(t, const Rect.fromLTRB(335, 255, 390, 310));
+      expect(api.uploads, isEmpty);
+      await allowImages(t);
       await send(t, api);
       final chips = (api.request!['drawer']['chips'] as List).cast<Map>();
       expect(
@@ -337,9 +383,7 @@ void main() {
     });
   }
 
-  testWidgets('a lasso inside a PDF binds the entire current page', (
-    t,
-  ) async {
+  testWidgets('a lasso inside a PDF binds the entire current page', (t) async {
     final d = StudyDocument()
       ..camera = Offset.zero
       ..zoom = 1;
@@ -366,24 +410,21 @@ void main() {
     await t.pumpAndSettle();
   });
 
-  testWidgets(
-    'empty lasso dismisses without creating a question',
-    (t) async {
-      final api = SelectionApi(
-        (StudyDocument()
-              ..camera = Offset.zero
-              ..zoom = 1)
-            .json(),
-      );
-      await fixture.open(t, api);
-      await selectRect(t, const Offset(200, 200), const Offset(450, 450));
-      expect(find.byKey(const ValueKey('study-selection-bar')), findsNothing);
-      expect(api.request, isNull);
-      expect(api.conversations, isEmpty);
-      await t.pumpWidget(const SizedBox());
-      await t.pumpAndSettle();
-    },
-  );
+  testWidgets('empty lasso dismisses without creating a question', (t) async {
+    final api = SelectionApi(
+      (StudyDocument()
+            ..camera = Offset.zero
+            ..zoom = 1)
+          .json(),
+    );
+    await fixture.open(t, api);
+    await selectRect(t, const Offset(200, 200), const Offset(450, 450));
+    expect(find.byKey(const ValueKey('study-selection-bar')), findsNothing);
+    expect(api.request, isNull);
+    expect(api.conversations, isEmpty);
+    await t.pumpWidget(const SizedBox());
+    await t.pumpAndSettle();
+  });
 
   testWidgets(
     'three sources produce one immutable screenshot sent with their text',
@@ -461,7 +502,10 @@ void main() {
         Offset(150, 150),
       ]);
       expect(find.byKey(const ValueKey('study-selection-bar')), findsNothing);
-      expect(find.byKey(const ValueKey('study-selection-outline')), findsNothing);
+      expect(
+        find.byKey(const ValueKey('study-selection-outline')),
+        findsNothing,
+      );
       await t.pumpWidget(const SizedBox());
       await t.pumpAndSettle();
     },
@@ -474,6 +518,10 @@ void main() {
     await fixture.open(t, api);
     await selectRect(t, const Offset(180, 200), const Offset(400, 440));
     await attachShot(t);
+    expect(api.uploads, isEmpty);
+    await t.enterText(find.byKey(const ValueKey('drawer-input')), 'check crop');
+    await allowImages(t);
+    await send(t, api);
     expect(api.metadata.single['bounds'], [200.0, 220.0, 180.0, 200.0]);
     expect(api.metadata.single['polygon'], [
       [200.0, 220.0],
@@ -488,17 +536,22 @@ void main() {
     expect(rgba[rgba.length - 1], 255);
     expect(image.width / image.height, closeTo(180 / 200, .01));
     image.dispose();
-    expect(find.byKey(const ValueKey('drawer-image-preview')), findsOneWidget);
-    expect(api.request, isNull);
+    expect(api.request, isNotNull);
     await t.pumpWidget(const SizedBox());
     await t.pumpAndSettle();
   });
 
-  testWidgets('a partial single-card rectangle attaches the snapped card', (t) async {
+  testWidgets('a partial single-card rectangle attaches the snapped card', (
+    t,
+  ) async {
     final api = SelectionApi(document().json());
     await fixture.open(t, api);
     await selectRect(t, const Offset(220, 260), const Offset(320, 360));
     await attachShot(t);
+    expect(api.uploads, isEmpty);
+    await t.enterText(find.byKey(const ValueKey('drawer-input')), 'check crop');
+    await allowImages(t);
+    await send(t, api);
     expect(api.metadata.single['bounds'], [200.0, 220.0, 180.0, 200.0]);
     await t.pumpWidget(const SizedBox());
     await t.pumpAndSettle();
@@ -512,6 +565,10 @@ void main() {
       await selectRect(t, const Offset(220, 260), const Offset(320, 360));
       await attachShot(t);
       await t.enterText(find.byType(TextField).last, 'keep draft');
+      expect(api.uploads, isEmpty);
+      await allowImages(t);
+      await send(t, api);
+      expect(api.uploads, hasLength(1));
       key.currentState!.document!.cards.first.text = 'different content';
       api.failUpload = false;
       expect(
@@ -545,7 +602,11 @@ void main() {
         Offset(180, 180),
       ]);
       await attachShot(t);
-      final image = await decode(t, api.uploads.single);
+      expect(api.uploads, isEmpty);
+      final preview = t.widget<Image>(
+        find.byKey(const ValueKey('drawer-image-preview')),
+      );
+      final image = await decode(t, (preview.image as MemoryImage).bytes);
       final rgba = (await t.runAsync(() => image.toByteData()))!.buffer
           .asUint8List();
       final outside =
@@ -581,7 +642,7 @@ void main() {
     await t.pump();
     await g.up();
     await settleAsync(t);
-    expect(api.uploads, hasLength(1));
+    expect(api.uploads, isEmpty);
     expect(find.byKey(const ValueKey('drawer-image-preview')), findsOneWidget);
     expect(key.currentState!.document!.cards.first.rect, before);
     await t.pumpWidget(const SizedBox());
@@ -609,6 +670,33 @@ void main() {
       expect(api.request!['context_scope'], 'selected');
       await t.pumpWidget(const SizedBox());
       await t.pumpAndSettle();
+    },
+  );
+  testWidgets(
+    'discarding a preview or sending with image permission off never uploads pixels',
+    (t) async {
+      final api = SelectionApi(document().json());
+      await fixture.open(t, api);
+      await selectRect(t, const Offset(180, 200), const Offset(400, 440));
+      await attachShot(t);
+      expect(api.uploads, isEmpty);
+      final consent = find.byKey(const ValueKey('drawer-image-consent-0'));
+      expect(t.widget<FilterChip>(consent).selected, isFalse);
+      await t.enterText(
+        find.byKey(const ValueKey('drawer-input')),
+        'text only',
+      );
+      await send(t, api);
+      expect(api.uploads, isEmpty);
+      expect(api.request!['attachments'], isEmpty);
+      await fixture.close(t);
+      await fixture.open(t, api);
+      await selectRect(t, const Offset(180, 200), const Offset(400, 440));
+      await attachShot(t);
+      await t.tap(find.byTooltip('移除此资料').first);
+      await t.pumpAndSettle();
+      await fixture.close(t);
+      expect(api.uploads, isEmpty);
     },
   );
 }
