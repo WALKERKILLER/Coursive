@@ -3683,6 +3683,7 @@ class StudyCanvasState extends State<StudyCanvas>
                   offstage: c.collapsed,
                   child: IgnorePointer(
                     ignoring:
+                        (c.type == 'text' && (_ink || _tool == StudyTool.eraser)) ||
                         _tool == StudyTool.region ||
                         (_tool == StudyTool.pan && c.readingSurface),
                     child: _focusedMaterial == c && !c.markdownReader
