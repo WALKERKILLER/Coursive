@@ -149,6 +149,7 @@ type config struct {
 	Last               *Result          `json:"last,omitempty"`
 	PendingLibraryRoot string           `json:"pending_library_refresh,omitempty"`
 	PendingAssistant   bool             `json:"pending_assistant_refresh,omitempty"`
+	Video              *bool            `json:"video,omitempty"`
 }
 
 func (c config) configured() bool {
@@ -168,6 +169,7 @@ type Settings struct {
 	Folder      string   `json:"folder"`
 	Auto        bool     `json:"auto"`
 	Media       bool     `json:"media"`
+	Video       *bool    `json:"video,omitempty"`
 }
 
 type Progress struct {
@@ -206,6 +208,7 @@ type Status struct {
 	Running     bool      `json:"running"`
 	Progress    *Progress `json:"progress,omitempty"`
 	Last        *Result   `json:"last,omitempty"`
+	Video       *bool     `json:"video,omitempty"`
 }
 
 func (s *Service) path() string { return filepath.Join(s.Roots.Data, "sync.json") }
@@ -348,7 +351,7 @@ func (s *Service) Status() Status {
 		kind = "webdav"
 	}
 	return Status{Kind: kind, LocalFolder: c.LocalFolder, CourseIDs: c.CourseIDs, Configured: c.configured(), URL: c.URL, User: c.User, HasPassword: c.Pass != "", Folder: c.Folder,
-		Auto: c.Auto, Media: c.Media, Device: s.deviceName(), Files: len(c.Base), Running: s.running,
+		Auto: c.Auto, Media: c.Media, Video: c.Video, Device: s.deviceName(), Files: len(c.Base), Running: s.running,
 		Progress: s.progress, Last: c.Last}
 }
 

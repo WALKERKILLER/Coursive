@@ -55,6 +55,8 @@ typedef LinkedRecording = ({
 /// Metadata and playhead survive eviction of the shared native decoder.
 class LecturePlayer extends ChangeNotifier implements PlayerHandle {
   Future<bool> Function(Map<String, dynamic>)? canvasCommand;
+  Future<void> Function(Uri)? onOpenSource;
+  bool _openingSource = false;
   LecturePlayer({
     required this.api,
     required this.lectureId,
@@ -291,7 +293,7 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
       );
     }
     if (_disposed) return;
-    if (sources.isEmpty) throw StateError(l10n.playerNoVideo);
+    if (sources.isEmpty && !media!.transcriptOnly) throw StateError(l10n.playerNoVideo);
     sourceIdx = 0;
     if (media!.duration > 0) duration = Duration(seconds: media!.duration);
     loading = false;
@@ -306,7 +308,7 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
     resumedFrom = initialPositionMs == null ? start : 0;
     position.value = Duration(milliseconds: start);
     rate = prefs.defaultSpeed;
-    if (ticket != null) await play(ticket: ticket);
+    if (ticket != null && sources.isNotEmpty) await play(ticket: ticket);
   }
 
   Future<void> _loadSide() async {
@@ -560,8 +562,24 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
     if (drift > 1200) p.seek(main);
   }
 
+  Future<void> openCitedTime(int ms) async {
+    if (media?.transcriptOnly != true) {
+      seekTo(ms);
+      return;
+    }
+    final url = media?.sourceAt(ms);
+    if (_openingSource || url == null || onOpenSource == null) return;
+    _openingSource = true;
+    try {
+      await onOpenSource!(url);
+    } finally {
+      _openingSource = false;
+    }
+  }
+
   @override
   void seekTo(int ms) {
+    if (media?.transcriptOnly == true) return;
     if (_starting != null) _focus.cancel(_starting);
     unawaited(seek(ms));
   }
@@ -644,6 +662,7 @@ class LecturePlayer extends ChangeNotifier implements PlayerHandle {
   }
 
   Future<void> seek(int ms) {
+    if (media?.transcriptOnly == true) return Future.value();
     final next = _setPosition(ms);
     return _focus.withOwner(this, () async {
       await _nativePlayer?.seek(next);

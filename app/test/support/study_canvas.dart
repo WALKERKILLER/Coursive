@@ -173,6 +173,9 @@ class FixturePlayer implements LecturePlayer {
   }
 
   @override
+  Future<void> openCitedTime(int ms) async => seekTo(ms);
+
+  @override
   Future<void> showFrameAt(int ms, {int? ticket}) async {
     seekTo(ms);
     await pause();

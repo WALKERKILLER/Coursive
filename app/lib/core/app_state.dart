@@ -118,6 +118,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
           'course_ids': sync['course_ids'],
           'auto': sync['auto'],
           'media': sync['media'],
+          if(sync['video'] is bool) 'video':sync['video'],
         });
         unawaited(_syncFolderOnResume());
       }

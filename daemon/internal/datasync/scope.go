@@ -23,6 +23,25 @@ var media = map[string]bool{
 	".mp3": true, ".m4a": true, ".aac": true, ".wav": true, ".flac": true, ".ogg": true, ".opus": true,
 }
 
+func isVideo(rel string) bool {
+	switch strings.ToLower(path.Ext(rel)) {
+	case ".mp4", ".m4v", ".mkv", ".webm", ".flv", ".ts", ".mov", ".avi", ".mpeg", ".mpg":
+		return true
+	}
+	return false
+}
+
+// For older clients audio also selects video. An explicit video setting is independent.
+func includeFolderFile(rel string, audio bool, video *bool) bool {
+	if isVideo(rel) {
+		if video != nil {
+			return *video
+		}
+		return audio
+	}
+	return audio || !IsMedia(rel)
+}
+
 // IsMedia reports whether rel is a video or audio file.
 func IsMedia(rel string) bool { return media[strings.ToLower(path.Ext(rel))] }
 

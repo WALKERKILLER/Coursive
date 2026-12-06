@@ -11,6 +11,8 @@ import 'package:coursive/features/player/recording_page_builder.dart';
 import 'package:coursive/features/study_canvas/study_canvas.dart';
 import 'package:coursive/features/study_canvas/study_document.dart';
 import 'package:coursive/reference_routes.dart';
+
+import 'support/desk_capture.dart';
 import 'support/study_canvas.dart' show FixtureApi, FixturePlayer, open;
 
 typedef _Request = ({String lectureId, int? startMs, int ticket});
@@ -61,6 +63,49 @@ class _PausingPlayer extends FixturePlayer {
 
 void main() {
   testWidgets(
+    'an online lecture card opens the recording before any offline download',
+    (t) async {
+      final doc = _handout()
+        ..cards.add(
+          StudyCard(
+            id: 'remote',
+            type: 'video',
+            layer: 'main',
+            documentId: 'next',
+            generation: 'desk-lecture',
+            title: 'Seminar recording',
+            rect: const Rect.fromLTWH(680, 120, 640, 400),
+          ),
+        );
+      final api = FixtureApi(doc.json())
+        ..responses['/api/lectures/next'] = {
+          'lecture': {
+            'id': 'next',
+            'course_id': 'course',
+            'title': 'Seminar recording',
+            'has_playback': true,
+          },
+          'assets': [],
+        };
+      final requests = <_Request>[], boundary = GlobalKey();
+      await loadDeskCaptureFonts(t);
+      await open(
+        t,
+        api,
+        capture: boundary,
+        wrap: (app) => _recordings(app, requests),
+      );
+      await t.pumpAndSettle();
+      expect(find.text('下载离线缓存'), findsOneWidget);
+      expect(requests, isEmpty);
+      await captureDeskWidget(t, boundary, 'COURSIVE_RECORDING_CAPTURE');
+      await t.tap(find.text('打开课次录播'));
+      await t.pumpAndSettle();
+      expect(requests.single.lectureId, 'next');
+    },
+  );
+
+  testWidgets(
     'opening a complete recording preserves resume and cited offsets',
     (t) async {
       final doc = _handout()
@@ -89,7 +134,12 @@ void main() {
         wrap: (app) => _recordings(app, opened),
       );
       final before = canvas.currentState!.document!.camera;
-      expect(t.widget<EmbeddedVideoPreview>(find.byType(EmbeddedVideoPreview)).positionMs, 5000);
+      expect(
+        t
+            .widget<EmbeddedVideoPreview>(find.byType(EmbeddedVideoPreview))
+            .positionMs,
+        5000,
+      );
       expect(opened, isEmpty);
       for (final (button, lecture, ms) in [
         (find.text('从头'), 'next', 0),

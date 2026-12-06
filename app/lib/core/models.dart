@@ -149,6 +149,7 @@ class Lecture {
   String get lecturer => _s(j['lecturer']);
   String get room => _s(j['room']);
   bool get hasPlayback => _b(j['has_playback']);
+  bool get hasStudyMaterial => hasPlayback || has('video') || segments>0 || has('transcript') || (courseId.startsWith('local-') && recordingLink(_s(j['url']),0)!=null);
   int get durationS => _i(j['duration_s']);
   String get thumb => _s(j['thumb']);
   String get dir => _s(j['dir']);
@@ -257,6 +258,33 @@ class Stream_ {
   String get thumb => _s(j['thumb']);
 }
 
+/// Preserve source parameters and fragments when opening a cited moment.
+Uri? recordingLink(String address, int ms) {
+  final uri = Uri.tryParse(address);
+  if (uri == null || !const {'http', 'https'}.contains(uri.scheme) ||
+      uri.host.isEmpty || uri.userInfo.isNotEmpty ||
+      address.startsWith('@', address.indexOf('://') + 3)) {
+    return null;
+  }
+  final seconds = ms < 0 ? 0 : ms ~/ 1000;
+  bool timePart(String part) => part.split('=').first == 't';
+  final query = uri.hasQuery ? uri.query.split('&') : <String>[];
+  final fragment = uri.fragment.isEmpty ? <String>[] : uri.fragment.split('&');
+  // Retain an existing query-based player convention and all unrelated encoded fields.
+  // New temporal references use a media fragment.
+  if (query.any(timePart)) {
+    final at = query.indexWhere(timePart);
+    query.removeWhere(timePart);
+    query.insert(at, 't=$seconds');
+    fragment.removeWhere(timePart);
+    final link = uri.replace(query: query.join('&'));
+    return fragment.isEmpty ? link.removeFragment() : link.replace(fragment: fragment.join('&'));
+  }
+  fragment.removeWhere(timePart);
+  fragment.add('t=$seconds');
+  return uri.replace(fragment: fragment.join('&'));
+}
+
 class LectureMedia {
   LectureMedia(this.j);
   final Map<String, dynamic> j;
@@ -268,6 +296,8 @@ class LectureMedia {
     (k, v) => MapEntry(k.toString(), v.toString()),
   );
   String get localPath => _s(j['local_path']);
+  bool get transcriptOnly => _b(j['transcript_only']);
+  Uri? sourceAt(int ms) => recordingLink(_s(j['source_url']),ms);
 
   /// Streams are daemon paths: they need headers that stay in daemon.
   bool get relayed => _b(j['relayed']);

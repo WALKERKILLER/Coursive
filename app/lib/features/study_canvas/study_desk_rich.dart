@@ -50,7 +50,7 @@ extension _RichDeskPreview on StudyCanvasState {
 
   Future<void> _previewRichDesk(Map draft) => showDialog<void>(
     context: context,
-    builder: (_) => AlertDialog(
+    builder: (dialog) => AlertDialog(
       title: Text('${draft['title']}'),
       content: SizedBox(
         width: 600,
@@ -78,11 +78,16 @@ extension _RichDeskPreview on StudyCanvasState {
                         _DeskLecturePreview(
                           api: widget.api,
                           lecture: op['lecture_id'],
-                          open: () =>
-                              _playReadingReference(op['lecture_id'], 0),
+                          open: () {
+                            Navigator.pop(dialog);
+                            _playReadingReference(op['lecture_id'], 0);
+                          },
                         )
                       else if (op['format'] == 'markdown')
-                        CoursiveMarkdown('${op['text'] ?? ''}', allowRemoteImages: false)
+                        CoursiveMarkdown(
+                          '${op['text'] ?? ''}',
+                          allowRemoteImages: false,
+                        )
                       else
                         SelectableText('${op['text'] ?? ''}'),
                       if (op['verified'] is List)
@@ -115,7 +120,10 @@ extension _RichDeskPreview on StudyCanvasState {
               base64Decode(value['png'] as String),
               height: 240,
             );
-          return CoursiveMarkdown('${value['text'] ?? ''}', allowRemoteImages: false);
+          return CoursiveMarkdown(
+            '${value['text'] ?? ''}',
+            allowRemoteImages: false,
+          );
         },
       );
     }
@@ -198,16 +206,43 @@ class _DeskLecturePreviewState extends State<_DeskLecturePreview> {
     builder: (_, s) {
       if (s.hasError) return Text('${s.error}');
       if (s.data == null) return const LinearProgressIndicator();
-      final ready = ((s.data as Map)['assets'] as List? ?? [])
-          .whereType<Map>()
-          .any((a) => a['kind'] == 'video');
+      final data = s.data as Map;
+      final lecture = Lecture(
+        Map<String, dynamic>.from(data['lecture'] as Map? ?? {}),
+      );
+      final local = ((data['assets'] as List?) ?? []).whereType<Map>().any(
+        (a) => a['kind'] == 'video',
+      );
+      final online =
+          !lecture.courseId.startsWith('local-') && lecture.hasPlayback;
+      final available = local || online || lecture.hasStudyMaterial;
       return Center(
-        child: TextButton.icon(
-          icon: Icon(ready ? Icons.play_circle : Icons.download_outlined),
-          label: Text(
-            ready ? l10n.bridgeRecordingOpen : l10n.bridgeRecordingPending,
-          ),
-          onPressed: ready ? widget.open : null,
+        child: Wrap(
+          alignment: WrapAlignment.center,
+          children: [
+            TextButton.icon(
+              icon: Icon(
+                available ? Icons.play_circle : Icons.videocam_off_outlined,
+              ),
+              label: Text(
+                available
+                    ? l10n.bridgeRecordingOpen
+                    : l10n.recordingUnavailable,
+              ),
+              onPressed: available ? widget.open : null,
+            ),
+            if (online && !local)
+              TextButton.icon(
+                icon: const Icon(Icons.download_outlined),
+                label: Text(l10n.recordingDownloadOffline),
+                onPressed: () => showDownloadSheet(
+                  context,
+                  [widget.lecture],
+                  title: lecture.title,
+                  kinds: ['video'],
+                ),
+              ),
+          ],
         ),
       );
     },

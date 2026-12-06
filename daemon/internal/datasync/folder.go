@@ -283,7 +283,7 @@ func (s *Service) configureFolder(ctx context.Context, in Settings) (Status, err
 			return Status{}, errors.New("课程标识无效")
 		}
 	}
-	c := config{Kind: "folder", CourseIDs: in.CourseIDs, BridgeURL: in.BridgeURL, Auto: in.Auto, Media: in.Media}
+	c := config{Kind: "folder", CourseIDs: in.CourseIDs, BridgeURL: in.BridgeURL, Auto: in.Auto, Media: in.Media, Video: in.Video}
 	pass := ""
 	// The sync target is a WebDAV collection on the NAS. A local folder stays
 	// supported for the Android directory bridge and for tests.
@@ -589,12 +589,12 @@ func (s *Service) syncFolder(ctx context.Context) (Result, error) {
 	combined := map[string]folderEntry{}
 	for _, m := range manifests {
 		for p, v := range m.Files {
-			if folderScoped(p, dirs) && (c.Media || !IsMedia(p)) {
+			if folderScoped(p, dirs) && includeFolderFile(p, c.Media, c.Video) {
 				combined[p] = combine(combined[p], v)
 			}
 		}
 	}
-	local, hashes, e := s.localFilesScoped(ctx, c.Media, func(f File) bool { return folderScoped(f.Path, dirs) })
+	local, hashes, e := s.localFilesScoped(ctx, true, func(f File) bool { return folderScoped(f.Path, dirs) && includeFolderFile(f.Path, c.Media, c.Video) })
 	if e != nil {
 		return result, e
 	}
@@ -607,7 +607,7 @@ func (s *Service) syncFolder(ctx context.Context) (Result, error) {
 	tracked := map[string]bool{}
 	for _, entries := range []map[string]folderEntry{base.Files, combined} {
 		for p, v := range entries {
-			if folderScoped(p, dirs) && v.Deleted == 0 {
+			if folderScoped(p, dirs) && v.Deleted == 0 && includeFolderFile(p, c.Media, c.Video) {
 				tracked[p] = true
 			}
 		}
@@ -620,6 +620,9 @@ func (s *Service) syncFolder(ctx context.Context) (Result, error) {
 		return result, err
 	}
 	for _, lf := range extras {
+		if !includeFolderFile(lf.Path, c.Media, c.Video) {
+			continue
+		}
 		h, err := hashFile(lf.Abs)
 		if err != nil {
 			return result, err
@@ -629,7 +632,7 @@ func (s *Service) syncFolder(ctx context.Context) (Result, error) {
 	}
 
 	for p, old := range base.Files {
-		if !folderScoped(p, dirs) || (!c.Media && IsMedia(p)) {
+		if !folderScoped(p, dirs) || !includeFolderFile(p, c.Media, c.Video) {
 			continue
 		}
 		if _, ok := combined[p]; !ok {
@@ -644,7 +647,7 @@ func (s *Service) syncFolder(ctx context.Context) (Result, error) {
 		paths[p] = true
 	}
 	for p := range base.Files {
-		if folderScoped(p, dirs) && (c.Media || !IsMedia(p)) {
+		if folderScoped(p, dirs) && includeFolderFile(p, c.Media, c.Video) {
 			paths[p] = true
 		}
 	}
@@ -990,8 +993,8 @@ func (s *Service) syncFolder(ctx context.Context) (Result, error) {
 		return result, e
 	}
 	s.mu.Lock()
-	s.cfg.Base = make(map[string]Entry, len(next))
-	for p, v := range next {
+	s.cfg.Base = make(map[string]Entry, len(base.Files))
+	for p, v := range base.Files {
 		s.cfg.Base[p] = v.Entry
 	}
 	s.mu.Unlock()
@@ -1082,20 +1085,31 @@ func (s *Service) FolderPreview(ctx context.Context, in Settings) (map[string]an
 					}
 				}
 				for path, v := range m.Files {
-					if folderScoped(path, dirs) && v.Deleted == 0 && (in.Media || !IsMedia(path)) {
+					if folderScoped(path, dirs) && v.Deleted == 0 && includeFolderFile(path, in.Media, in.Video) {
 						incoming[path] = v.Entry
 					}
 				}
 			}
 		}
 	}
-	var n, size int64
-	files, err := s.Roots.ScanLibrary(in.Media)
+	var n, size, videoBytes, documentBytes, audioBytes int64
+	files, err := s.Roots.ScanLibrary(true)
 	if err != nil {
 		return nil, err
 	}
 	for _, f := range files {
 		if folderScoped(f.Path, dirs) {
+			switch {
+			case isVideo(f.Path):
+				videoBytes += f.Size
+			case IsMedia(f.Path):
+				audioBytes += f.Size
+			default:
+				documentBytes += f.Size
+			}
+			if !includeFolderFile(f.Path, in.Media, in.Video) {
+				continue
+			}
 			n++
 			size += f.Size
 		}
@@ -1104,7 +1118,7 @@ func (s *Service) FolderPreview(ctx context.Context, in Settings) (map[string]an
 	for _, v := range incoming {
 		incomingBytes += v.Size
 	}
-	return map[string]any{"incoming_files": len(incoming), "incoming_bytes": incomingBytes, "files": n, "bytes": size, "course_ids": in.CourseIDs, "courses": all, "media": in.Media, "format": folderFormat, "version": folderVersion}, nil
+	return map[string]any{"incoming_files": len(incoming), "incoming_bytes": incomingBytes, "files": n, "bytes": size, "course_ids": in.CourseIDs, "courses": all, "media": in.Media, "video": in.Video, "local_video_bytes": videoBytes, "local_audio_bytes": audioBytes, "local_document_bytes": documentBytes, "format": folderFormat, "version": folderVersion}, nil
 }
 func (s *Service) folderDirsAvailable() (map[string]string, error) {
 	all := map[string]string{}

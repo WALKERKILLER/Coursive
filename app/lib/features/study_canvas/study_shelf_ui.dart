@@ -774,7 +774,7 @@ class _ShelfState extends State<_Shelf> {
                       customBorder: RoundedSuperellipseBorder(
                         borderRadius: BorderRadius.circular(Corners.md),
                       ),
-                      onTap: () => ctl.seekTo(s.startMs),
+                      onTap: () => ctl.openCitedTime(s.startMs),
                       child: Padding(
                         padding: const EdgeInsets.fromLTRB(
                           Space.sm,

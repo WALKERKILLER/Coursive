@@ -28,7 +28,8 @@ func (s *Store) AdoptCourse(ctx context.Context, c Course) error {
 // AdoptLecture adds a lecture found in the library's files, like AdoptCourse.
 func (s *Store) AdoptLecture(ctx context.Context, l Lecture) error {
 	_, err := s.DB.ExecContext(ctx, `INSERT INTO lectures(id,course_id,title,date,begin_at,end_at,lecturer,room,has_playback,url,duration_s,dir)
- VALUES(?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET dir=CASE WHEN lectures.dir='' THEN excluded.dir ELSE lectures.dir END`,
+ VALUES(?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET dir=CASE WHEN lectures.dir='' THEN excluded.dir ELSE lectures.dir END,
+ url=CASE WHEN lectures.url='' AND lectures.course_id=excluded.course_id AND (lectures.dir='' OR lectures.dir=excluded.dir) THEN excluded.url ELSE lectures.url END`,
 		l.ID, l.CourseID, l.Title, l.Date, l.BeginAt, l.EndAt, l.Lecturer, l.Room, l.HasPlayback, l.URL, l.DurationS, l.Dir)
 	return err
 }

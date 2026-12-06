@@ -17,6 +17,7 @@ import (
 	"path"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -635,6 +636,14 @@ func (s *Server) media(_ http.ResponseWriter, r *http.Request) (any, error) {
 	}
 	if store.IsLocalCourse(l.CourseID) {
 		if localStream == nil {
+			source, err := url.Parse(l.URL)
+			external := ""
+			if err == nil && source.Hostname() != "" && source.User == nil && (source.Scheme == "http" || source.Scheme == "https") {
+				external = source.String()
+			}
+			if external != "" || l.Segments > 0 || slices.Contains(l.Assets, "transcript") {
+				return map[string]any{"streams": []playStream{}, "duration": l.DurationS, "transcript_only": true, "source_url": external}, nil
+			}
 			return nil, apiError{404, "无法播放：本地视频文件不存在，请重新导入"}
 		}
 		return localResult()

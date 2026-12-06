@@ -844,7 +844,7 @@ class _TranscriptTabState extends State<_TranscriptTab>
                       ),
                       child: InkWell(
                         borderRadius: BorderRadius.circular(Corners.md),
-                        onTap: () => ctl.seekTo(s.startMs),
+                        onTap: () => ctl.openCitedTime(s.startMs),
                         child: Padding(
                           padding: const EdgeInsets.symmetric(
                             horizontal: Space.sm,
@@ -1065,7 +1065,7 @@ class _NotesTabState extends State<_NotesTab>
     final tt = Theme.of(context).textTheme;
     void seek(TimeRef t) {
       if (t.lectureId.isEmpty || t.lectureId == ctl.lectureId) {
-        ctl.seekTo(t.seconds * 1000);
+        ctl.openCitedTime(t.startMs ?? t.seconds * 1000);
       } else {
         openRef(context, t);
       }

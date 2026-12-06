@@ -87,6 +87,16 @@ class _LectureApi extends Api {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  test('a playable stream starts at the cited millisecond',() async {
+    SharedPreferences.setMockInitialValues({});
+    final decoder=_Decoder((){});
+    final player=LecturePlayer(api:_LectureApi(),lectureId:'course',prefs:await UiPrefs.load(),initialPositionMs:8317,
+      attachVideo:(_)=>null,createDecoder:()=>decoder);
+    await player.load();
+    expect(decoder.opened.single.uri,'memory://one');
+    expect(decoder.opened.single.start?.inMilliseconds,8317);
+    await player.close();
+  });
   test('only explicit picture-in-picture owns a second decoder, and handoff releases both angles', () async {
     SharedPreferences.setMockInitialValues({});
     final created = <_Decoder>[];
