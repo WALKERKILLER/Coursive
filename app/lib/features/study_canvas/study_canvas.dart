@@ -261,6 +261,9 @@ class StudyCanvasState extends State<StudyCanvas>
   String? _deskRetry;
   Timer? _deskPoll;
   bool _deskBusy = false, _deskChecking = false;
+  String? _changingDraft;
+  final _undoneFolderReceipts = <String>{};
+  final _deskBaselines = <String, String>{};
   int _deskListGeneration = 0;
   StudyCard? _focusedMaterial;
   String? _readerAsideId, _positionedReaderAside;
@@ -514,6 +517,9 @@ class StudyCanvasState extends State<StudyCanvas>
     });
     _storage.syncSubscription = widget.api.sse('/api/events').listen((e) {
       final data = e['data'] as Map?;
+      if (e['type'] == 'desk_folder_receipt' && data?['canvas_id'] == (widget.standalone ? 'nb:${widget.workspaceId}' : 'lec:${widget.workspaceId}')) {
+        _folderReceipt(data!);
+      }
       if (data?['kind'] == _deskKind && data?['id'] == widget.workspaceId) {
         if (e['type'] == 'desk_changed') unawaited(_deskChanged(data!));
         if (e['type'] == 'desk_reading') _deskRead(data!);
@@ -883,7 +889,11 @@ class StudyCanvasState extends State<StudyCanvas>
 
   void _toast(String s) {
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(s)));
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(
+          SnackBar(content: Text(s), duration: const Duration(seconds: 2)),
+        );
     }
   }
 

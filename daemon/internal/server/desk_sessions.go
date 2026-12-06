@@ -128,7 +128,10 @@ func (s *Server) deskDecision(_ http.ResponseWriter, r *http.Request) (any, erro
 	if e == nil && s.Bus != nil {
 		s.Bus.Publish("desk_changed", map[string]any{"kind": kind, "id": id, "task": state.ID, "state": state.State})
 	}
-	return state, studyError(e)
+	return struct {
+		library.DeskDecision
+		HistoryAt int64 `json:"history_at"`
+	}{state, time.Now().UnixMicro()}, studyError(e)
 }
 func (s *Server) deskTool(w http.ResponseWriter, r *http.Request) {
 	key, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")

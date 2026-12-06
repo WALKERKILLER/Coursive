@@ -82,6 +82,7 @@ extension _StudyDesk on StudyCanvasState {
   }
 
   Future<void> _deskChanged(Map event) async {
+    if (_changingDraft != null && _changingDraft == event['task']) return;
     await _loadDeskDrafts();
     if (mounted && ['accepted', 'undone'].contains(event['state']))
       await _refreshFromSync();
@@ -264,11 +265,70 @@ extension _StudyDesk on StudyCanvasState {
     }
   }
 
+  String _deskContent(StudyDocument d) {
+    final data = d.json(includeView: false)
+      ..remove('base_hash')
+      ..remove('revision')
+      ..remove('version');
+    return sha256.convert(utf8.encode(jsonEncode(data))).toString();
+  }
+
+  Future<void> _restoreFolderUndo() async {
+    try {
+      final receipts = await widget.api.get('$_deskPath/folder-undo') as List;
+      if (mounted) {
+        for (final r in receipts.whereType<Map>()) {
+          _folderReceipt(r);
+        }
+      }
+    } catch (_) {
+      /* Older daemons do not expose folder receipts. */
+    }
+  }
+
+  void _folderReceipt(Map r) {
+    final id = r['request_id'];
+    if (id is! String || !mounted || document == null) return;
+    final key = 'folder/$id';
+    if (r['undone'] == true) {
+      _undoneFolderReceipts.add(id);
+      _update(() => document?.removeReceiptUndo(key));
+      return;
+    }
+    if (_undoneFolderReceipts.contains(id)) return;
+    _update(
+      () => document?.addReceiptUndo(key, r['created_at'] as int, () async {
+        if (_deskBusy) return;
+        _update(() => _deskBusy = true);
+        try {
+          final result =
+              await widget.api.post('/api/desk-actions/$id/undo') as Map;
+          if (!mounted || result['undone'] != true) return;
+          _undoneFolderReceipts.add(id);
+          _update(() => document?.removeReceiptUndo(key));
+          if ((result['changes'] as List? ?? []).any(
+            (c) => c['state'] == 'retained',
+          ))
+            _toast(l10n.bridgeRetained);
+        } catch (error) {
+          if (mounted) _toast('$error');
+        } finally {
+          if (mounted) _update(() => _deskBusy = false);
+        }
+      }),
+    );
+  }
+
   Future<void> _decideDesk(String task, String action) async {
     if (_deskBusy) return;
     _update(() => _deskBusy = true);
     try {
       if (!await flush() || !mounted) return;
+      _changingDraft = task;
+      final before = document;
+      final baseline = action == 'accepted' && before != null && before.canUndo
+          ? _deskContent(before)
+          : null;
       final receipt = await widget.api.post(
         '$_deskPath/drafts/$task/$action',
         {},
@@ -278,21 +338,29 @@ extension _StudyDesk on StudyCanvasState {
       if (!mounted) return;
       final kept = (receipt['retained'] as List?)?.length ?? 0;
       if (action == 'accepted') {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: const Text('已应用整理'),
-            action: SnackBarAction(
-              label: '撤销',
-              onPressed: () => unawaited(_decideDesk(task, 'undone')),
-            ),
+        if (baseline != null) _deskBaselines[task] = baseline;
+        _update(
+          () => document?.addReceiptUndo(
+            'draft/$task',
+            receipt['history_at'] as int? ??
+                DateTime.now().microsecondsSinceEpoch,
+            () => _decideDesk(task, 'undone'),
           ),
         );
       } else if (action == 'undone') {
+        final d = document;
+        if (d != null) {
+          final original = _deskBaselines.remove(task);
+          if (kept != 0 || original != null && _deskContent(d) != original)
+            d.discardSnapshotUndo();
+          _update(() => d.removeReceiptUndo('draft/$task'));
+        }
         _toast(kept == 0 ? '已撤销这次整理' : '已撤销整理，保留了 $kept 项后续修改');
       }
     } catch (e) {
       if (mounted) _toast('草稿未能更新 · $e');
     } finally {
+      _changingDraft = null;
       if (mounted) _update(() => _deskBusy = false);
     }
   }

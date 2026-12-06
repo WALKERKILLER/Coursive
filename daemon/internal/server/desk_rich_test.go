@@ -38,12 +38,10 @@ func TestScopedMaterialImportAndSourcedDraft(t *testing.T) {
 	if f.tool(scope, "import_materials", input, 200).(map[string]any)["request_id"] != a["request_id"] {
 		t.Fatal("duplicate")
 	}
-	if v := f.tool(scope, "list_folder", map[string]any{}, 200).(map[string]any); len(v["items"].([]any)) != 0 {
-		t.Fatal("pre-approval side effect")
-	}
 	id := a["request_id"].(string)
-	f.decide(id, "accept")
-	f.decide(id, "accept")
+	if a["state"] != "accepted" || a["receipt"].(map[string]any)["request_id"] != id {
+		t.Fatal(a)
+	}
 	list := f.tool(scope, "list_folder", map[string]string{"query": "notes"}, 200).(map[string]any)
 	if len(list["items"].([]any)) != 1 {
 		t.Fatal(list)

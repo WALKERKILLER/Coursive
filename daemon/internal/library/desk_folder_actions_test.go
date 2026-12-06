@@ -173,3 +173,73 @@ func TestDeskFolderRetryAndReversibleReceipts(t *testing.T) {
 		t.Fatal("overwrote learner file")
 	}
 }
+
+func TestImportCreatesOwnedDirectoriesAndUndoesOnlyUnchangedContents(t *testing.T) {
+	ctx := t.Context()
+	l, _ := newTestLibrary(t)
+	canvas, e := l.CreateCanvas(ctx, "Folder", nil)
+	if e != nil {
+		t.Fatal(e)
+	}
+	src := deskFile(t, t.TempDir(), "lecture.md", "original")
+	plan, e := PlanDeskImport(ctx, []string{src}, nil)
+	if e != nil {
+		t.Fatal(e)
+	}
+	id := "0123456789abcdef"
+	folder := "NLP全量资料/第一周"
+	r, e := l.ApplyDeskFolder(ctx, canvas.ID, id, folder, plan, nil, nil)
+	if e != nil || len(r.Changes) != 3 || r.Changes[2].To != folder+"/lecture.md" {
+		t.Fatal(r, e)
+	}
+	top, _, e := l.openCanvasFolderRoot(ctx, canvas.ID, false)
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer top.Close()
+	for _, path := range []string{"NLP全量资料", folder} {
+		if _, e := top.Stat(path + "/" + materialDirectoryMarker); e != nil {
+			t.Fatal(e)
+		}
+	}
+	again, e := l.ApplyDeskFolder(ctx, canvas.ID, id, folder, plan, nil, nil)
+	if e != nil || len(again.Changes) != 3 {
+		t.Fatal(again, e)
+	}
+	items, e := l.DeskFolderHistory(ctx, canvas.ID)
+	if e != nil || len(items) != 1 || items[0].ID != id {
+		t.Fatal(items, e)
+	}
+	if r, e = l.UndoDeskFolder(ctx, id); e != nil || r.Changes[0].State != "undone" {
+		t.Fatal(r, e)
+	}
+	if _, e = top.Stat("NLP全量资料"); !errors.Is(e, os.ErrNotExist) {
+		t.Fatal(e)
+	}
+	if content, e := os.ReadFile(src); e != nil || string(content) != "original" {
+		t.Fatal(e)
+	}
+	if _, e = l.ApplyDeskFolder(ctx, canvas.ID, "abcdef0123456789", "../escape", plan, nil, nil); e == nil {
+		t.Fatal("accepted parent")
+	}
+	outside := t.TempDir()
+	if e := os.Symlink(outside, filepath.Join(top.Name(), "alias")); e == nil {
+		if _, e = l.ApplyDeskFolder(ctx, canvas.ID, "abcdef0123456789", "alias/child", plan, nil, nil); e == nil {
+			t.Fatal("accepted symlink")
+		}
+		if v, e := os.ReadDir(outside); e != nil || len(v) > 0 {
+			t.Fatal(v, e)
+		}
+	}
+	id = "feedface01234567"
+	if _, e = l.ApplyDeskFolder(ctx, canvas.ID, id, folder, plan, nil, nil); e != nil {
+		t.Fatal(e)
+	}
+	if e = top.WriteFile(folder+"/learner.md", []byte("edit"), 0600); e != nil {
+		t.Fatal(e)
+	}
+	r, e = l.UndoDeskFolder(ctx, id)
+	if e != nil || r.Changes[1].State != "retained" || r.Changes[0].State != "retained" {
+		t.Fatal(r, e)
+	}
+}

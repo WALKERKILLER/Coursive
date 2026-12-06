@@ -124,6 +124,7 @@ func (s *Server) Handler() http.Handler {
 	h("POST /api/desk/{kind}/{id}/sessions", s.openDeskSession)
 	h("DELETE /api/desk/{kind}/{id}/sessions/{task}", s.closeDeskSession)
 	h("POST /api/desk/{kind}/{id}/drafts/{task}", s.submitDeskDraft)
+	h("GET /api/desk/{kind}/{id}/folder-undo", s.folderUndoHistory)
 	h("GET /api/desk/{kind}/{id}/drafts", s.deskDraftList)
 	h("GET /api/desk/{kind}/{id}/drafts/{task}/material/{card}", s.previewDeskMaterial)
 	h("GET /api/desk/{kind}/{id}/drafts/{task}/sources/{anchor}", s.deskSourceLocation)
