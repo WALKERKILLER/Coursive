@@ -31,8 +31,6 @@ extension _CanvasInput on StudyCanvasState {
       !_selectionReady &&
       !_wholeCardSelected &&
       !_quickAsk &&
-      !_stageOpen &&
-      _review == null &&
       _shelfTab == null &&
       (anchor.isEmpty
           ? _selection.isEmpty
@@ -56,12 +54,10 @@ extension _CanvasInput on StudyCanvasState {
       _zoomKey,
       _selectionMenuKey,
       _cardActionsKey,
-      _reviewKey,
       _moduleKey,
       _toolbarKey,
       _topBarKey,
       _shelfKey,
-      ..._stageKeys,
       if (includePdf)
         for (final entry in _pdfBodies.entries)
           if (!_selectsPdf(entry.key) &&

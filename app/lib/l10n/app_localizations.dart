@@ -94,42 +94,6 @@ abstract class AppLocalizations {
   /// A list of this localizations delegate's supported locales.
   static const List<Locale> supportedLocales = <Locale>[Locale('zh')];
 
-  /// No description provided for @lessonLoading.
-  ///
-  /// In zh, this message translates to:
-  /// **'正在读取本节资料并打开讲义…'**
-  String get lessonLoading;
-
-  /// No description provided for @lessonStudyStart.
-  ///
-  /// In zh, this message translates to:
-  /// **'学这节课'**
-  String get lessonStudyStart;
-
-  /// No description provided for @lessonChooseProgress.
-  ///
-  /// In zh, this message translates to:
-  /// **'选择要继续的学习记录'**
-  String get lessonChooseProgress;
-
-  /// No description provided for @lessonPractice.
-  ///
-  /// In zh, this message translates to:
-  /// **'回答本节练习'**
-  String get lessonPractice;
-
-  /// No description provided for @lessonSubmit.
-  ///
-  /// In zh, this message translates to:
-  /// **'提交作答'**
-  String get lessonSubmit;
-
-  /// No description provided for @lessonRevision.
-  ///
-  /// In zh, this message translates to:
-  /// **'生成讲义修订建议'**
-  String get lessonRevision;
-
   /// No description provided for @appTitle.
   ///
   /// In zh, this message translates to:
@@ -2505,18 +2469,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'{file} · 第 {page} 页'**
   String notePDFPage(String file, int page);
-
-  /// No description provided for @lessonShowHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'看提示'**
-  String get lessonShowHint;
-
-  /// No description provided for @lessonNextTopic.
-  ///
-  /// In zh, this message translates to:
-  /// **'下一主题'**
-  String get lessonNextTopic;
 
   /// No description provided for @noteSlideRef.
   ///
@@ -6135,47 +6087,11 @@ abstract class AppLocalizations {
   /// **'立即检查'**
   String get watchCheckNow;
 
-  /// No description provided for @obsidianVault.
-  ///
-  /// In zh, this message translates to:
-  /// **'Obsidian 仓库'**
-  String get obsidianVault;
-
   /// No description provided for @commonSaved.
   ///
   /// In zh, this message translates to:
   /// **'已保存'**
   String get commonSaved;
-
-  /// No description provided for @obsidianChooseVaultFirst.
-  ///
-  /// In zh, this message translates to:
-  /// **'先选择 Obsidian 仓库文件夹'**
-  String get obsidianChooseVaultFirst;
-
-  /// No description provided for @obsidianExported.
-  ///
-  /// In zh, this message translates to:
-  /// **'已导出：新写入 {value}，未变 {value2}，清理 {value3}'**
-  String obsidianExported(Object value, Object value2, Object value3);
-
-  /// No description provided for @obsidianConflicts.
-  ///
-  /// In zh, this message translates to:
-  /// **'{conflicts} 个文件在 Obsidian 中改过，已保留你的版本（笔记的新版本另存为「(Coursive)」副本）'**
-  String obsidianConflicts(Object conflicts);
-
-  /// No description provided for @obsidianNotVault.
-  ///
-  /// In zh, this message translates to:
-  /// **'目标文件夹不是 Obsidian 仓库（没有 .obsidian），仍已导出'**
-  String get obsidianNotVault;
-
-  /// No description provided for @listSemicolon.
-  ///
-  /// In zh, this message translates to:
-  /// **'；'**
-  String get listSemicolon;
 
   /// No description provided for @commonExportFailed.
   ///
@@ -6183,47 +6099,11 @@ abstract class AppLocalizations {
   /// **'导出失败：{e}'**
   String commonExportFailed(Object e);
 
-  /// No description provided for @linkRegistered.
-  ///
-  /// In zh, this message translates to:
-  /// **'已注册：点击 coursive-app:// 链接会打开 Coursive'**
-  String get linkRegistered;
-
-  /// No description provided for @linkRegisterPartial.
-  ///
-  /// In zh, this message translates to:
-  /// **'已写入 {name}，但 xdg-mime 失败：{stderr}'**
-  String linkRegisterPartial(Object name, Object stderr);
-
-  /// No description provided for @linkRegisterFailed.
-  ///
-  /// In zh, this message translates to:
-  /// **'注册失败：{e}'**
-  String linkRegisterFailed(Object e);
-
-  /// No description provided for @obsidianNoVault.
-  ///
-  /// In zh, this message translates to:
-  /// **'未设置仓库'**
-  String get obsidianNoVault;
-
-  /// No description provided for @obsidianStatus.
-  ///
-  /// In zh, this message translates to:
-  /// **'导出到 {value}{value2}'**
-  String obsidianStatus(Object value, Object value2);
-
   /// No description provided for @commonAutoSuffix.
   ///
   /// In zh, this message translates to:
   /// **' · 自动'**
   String get commonAutoSuffix;
-
-  /// No description provided for @obsidianBody.
-  ///
-  /// In zh, this message translates to:
-  /// **'把课程库单向导出到 Obsidian 仓库的一个文件夹：总的「课程库」页，每门课一个文件夹，里面分「笔记」（按节次，含引用的 PPT 和课件）和「转写稿」。点击时间戳会回到 Coursive；在 Obsidian 里改过的文件不会被覆盖。'**
-  String get obsidianBody;
 
   /// No description provided for @commonLocation.
   ///
@@ -6231,41 +6111,11 @@ abstract class AppLocalizations {
   /// **'位置'**
   String get commonLocation;
 
-  /// No description provided for @obsidianFolder.
-  ///
-  /// In zh, this message translates to:
-  /// **'仓库内的文件夹'**
-  String get obsidianFolder;
-
-  /// No description provided for @obsidianFolderHelper.
-  ///
-  /// In zh, this message translates to:
-  /// **'只写入这个文件夹，仓库里的其他笔记不受影响'**
-  String get obsidianFolderHelper;
-
-  /// No description provided for @obsidianSaveLocation.
-  ///
-  /// In zh, this message translates to:
-  /// **'保存位置'**
-  String get obsidianSaveLocation;
-
   /// No description provided for @commonExport.
   ///
   /// In zh, this message translates to:
   /// **'导出'**
   String get commonExport;
-
-  /// No description provided for @obsidianAutoExport.
-  ///
-  /// In zh, this message translates to:
-  /// **'笔记变化后自动导出'**
-  String get obsidianAutoExport;
-
-  /// No description provided for @obsidianAutoExportHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'保存或删除笔记后几秒内刷新'**
-  String get obsidianAutoExportHint;
 
   /// No description provided for @commonExporting.
   ///
@@ -6273,149 +6123,11 @@ abstract class AppLocalizations {
   /// **'正在导出'**
   String get commonExporting;
 
-  /// No description provided for @commonExportNow.
-  ///
-  /// In zh, this message translates to:
-  /// **'立即导出'**
-  String get commonExportNow;
-
-  /// No description provided for @obsidianBackLinks.
-  ///
-  /// In zh, this message translates to:
-  /// **'回到 Coursive'**
-  String get obsidianBackLinks;
-
-  /// No description provided for @obsidianBackLinksBody.
-  ///
-  /// In zh, this message translates to:
-  /// **'导出的时间戳和课次链接是 coursive-app:// 链接。注册后，在 Obsidian 里点击会打开对应的课和时刻。'**
-  String get obsidianBackLinksBody;
-
-  /// No description provided for @linkRegister.
-  ///
-  /// In zh, this message translates to:
-  /// **'注册 coursive-app:// 链接'**
-  String get linkRegister;
-
-  /// No description provided for @notionSubtitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'同步到你的 Notion 工作区'**
-  String get notionSubtitle;
-
   /// No description provided for @commonSyncing.
   ///
   /// In zh, this message translates to:
   /// **'正在同步…'**
   String get commonSyncing;
-
-  /// No description provided for @notionNoParent.
-  ///
-  /// In zh, this message translates to:
-  /// **'已连接 · 还没选同步位置'**
-  String get notionNoParent;
-
-  /// No description provided for @notionStatus.
-  ///
-  /// In zh, this message translates to:
-  /// **'{value} · {value2} 个页面{value3}'**
-  String notionStatus(Object value, Object value2, Object value3);
-
-  /// No description provided for @notionDisconnectTitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'断开 Notion？'**
-  String get notionDisconnectTitle;
-
-  /// No description provided for @notionDisconnectBody.
-  ///
-  /// In zh, this message translates to:
-  /// **'会删除本机保存的令牌和同步记录。已经同步到 Notion 的页面会留在那里；之后重新连接时会新建一份。'**
-  String get notionDisconnectBody;
-
-  /// No description provided for @commonDisconnect.
-  ///
-  /// In zh, this message translates to:
-  /// **'断开'**
-  String get commonDisconnect;
-
-  /// No description provided for @notionChangeParentTitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'换一个同步位置？'**
-  String get notionChangeParentTitle;
-
-  /// No description provided for @notionChangeParentBody.
-  ///
-  /// In zh, this message translates to:
-  /// **'之后会在新页面下重新创建课程库。原来同步过去的页面留在原处，不再更新。'**
-  String get notionChangeParentBody;
-
-  /// No description provided for @notionConnectedTo.
-  ///
-  /// In zh, this message translates to:
-  /// **'已连接到 {value}'**
-  String notionConnectedTo(Object value);
-
-  /// No description provided for @notionWorkspace.
-  ///
-  /// In zh, this message translates to:
-  /// **'工作区'**
-  String get notionWorkspace;
-
-  /// No description provided for @commonNotConnected.
-  ///
-  /// In zh, this message translates to:
-  /// **'未连接'**
-  String get commonNotConnected;
-
-  /// No description provided for @notionBody.
-  ///
-  /// In zh, this message translates to:
-  /// **'把课程库同步到 Notion 的一个页面下：每门课、每节课一个页面，下面是笔记和转写稿。只写入 Coursive 创建的页面；在 Notion 里改过的页面不会被覆盖。'**
-  String get notionBody;
-
-  /// No description provided for @notionCreateIntegration.
-  ///
-  /// In zh, this message translates to:
-  /// **'创建集成'**
-  String get notionCreateIntegration;
-
-  /// No description provided for @notionStep1.
-  ///
-  /// In zh, this message translates to:
-  /// **'在 Notion 的「集成」页新建一个 Internal 集成，名称填 Coursive，选择要同步到的工作区'**
-  String get notionStep1;
-
-  /// No description provided for @notionStep2.
-  ///
-  /// In zh, this message translates to:
-  /// **'在「功能」里保留读取、更新和插入内容，其余可以关闭'**
-  String get notionStep2;
-
-  /// No description provided for @notionStep3.
-  ///
-  /// In zh, this message translates to:
-  /// **'复制「Internal Integration Secret」，粘贴到下面'**
-  String get notionStep3;
-
-  /// No description provided for @notionOpenIntegrations.
-  ///
-  /// In zh, this message translates to:
-  /// **'打开 Notion 集成页'**
-  String get notionOpenIntegrations;
-
-  /// No description provided for @notionSecret.
-  ///
-  /// In zh, this message translates to:
-  /// **'集成密钥'**
-  String get notionSecret;
-
-  /// No description provided for @notionSecretHelper.
-  ///
-  /// In zh, this message translates to:
-  /// **'用本机密钥加密保存，只用来访问你授权给集成的页面'**
-  String get notionSecretHelper;
 
   /// No description provided for @commonConnecting.
   ///
@@ -6423,113 +6135,17 @@ abstract class AppLocalizations {
   /// **'正在连接'**
   String get commonConnecting;
 
-  /// No description provided for @notionShareHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'连接后，还要在 Notion 里把一个页面分享给这个集成，课程库会建在那个页面下面。'**
-  String get notionShareHint;
-
-  /// No description provided for @notionParent.
-  ///
-  /// In zh, this message translates to:
-  /// **'同步位置'**
-  String get notionParent;
-
-  /// No description provided for @notionParentStep1.
-  ///
-  /// In zh, this message translates to:
-  /// **'在 Notion 打开想放课程库的页面'**
-  String get notionParentStep1;
-
-  /// No description provided for @notionParentStep2.
-  ///
-  /// In zh, this message translates to:
-  /// **'点右上角「···」→「连接」，选择你的集成'**
-  String get notionParentStep2;
-
-  /// No description provided for @notionParentStep3.
-  ///
-  /// In zh, this message translates to:
-  /// **'回到这里选择这个页面'**
-  String get notionParentStep3;
-
-  /// No description provided for @notionChoosePage.
-  ///
-  /// In zh, this message translates to:
-  /// **'选择页面'**
-  String get notionChoosePage;
-
-  /// No description provided for @notionParentHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'课程库在这个页面下的「Coursive 课程库」里'**
-  String get notionParentHint;
-
-  /// No description provided for @notionOpenInNotion.
-  ///
-  /// In zh, this message translates to:
-  /// **'在 Notion 中打开'**
-  String get notionOpenInNotion;
-
-  /// No description provided for @notionIntegration.
-  ///
-  /// In zh, this message translates to:
-  /// **'集成'**
-  String get notionIntegration;
-
-  /// No description provided for @notionSecretTail.
-  ///
-  /// In zh, this message translates to:
-  /// **'集成密钥 ••••{value}'**
-  String notionSecretTail(Object value);
-
-  /// No description provided for @notionLimits.
-  ///
-  /// In zh, this message translates to:
-  /// **'Notion 里的时间戳显示为文字，图片和课件不上传；需要跳回课堂时刻可以用 Obsidian 导出。'**
-  String get notionLimits;
-
   /// No description provided for @commonSync.
   ///
   /// In zh, this message translates to:
   /// **'同步'**
   String get commonSync;
 
-  /// No description provided for @notionAutoSync.
-  ///
-  /// In zh, this message translates to:
-  /// **'笔记变化后自动同步'**
-  String get notionAutoSync;
-
-  /// No description provided for @notionAutoSyncHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'保存或删除笔记约 1 分钟后，只同步改动的页面'**
-  String get notionAutoSyncHint;
-
-  /// No description provided for @commonSyncProgress.
-  ///
-  /// In zh, this message translates to:
-  /// **'正在同步 {done} / {total}'**
-  String commonSyncProgress(Object done, Object total);
-
   /// No description provided for @commonChecking.
   ///
   /// In zh, this message translates to:
   /// **'正在检查'**
   String get commonChecking;
-
-  /// No description provided for @notionConflicts.
-  ///
-  /// In zh, this message translates to:
-  /// **'{length} 个页面在 Notion 里改过，保留了你的版本'**
-  String notionConflicts(Object length);
-
-  /// No description provided for @notionErrors.
-  ///
-  /// In zh, this message translates to:
-  /// **'{length} 个页面没有同步成功'**
-  String notionErrors(Object length);
 
   /// No description provided for @commonStartSync.
   ///
@@ -6543,125 +6159,17 @@ abstract class AppLocalizations {
   /// **'立即同步'**
   String get commonSyncNow;
 
-  /// No description provided for @notionFullCheckHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'逐页确认还在，补建在 Notion 里删掉的页面；页面多时较慢'**
-  String get notionFullCheckHint;
-
-  /// No description provided for @notionFullCheck.
-  ///
-  /// In zh, this message translates to:
-  /// **'完整检查'**
-  String get notionFullCheck;
-
-  /// No description provided for @syncCreated.
-  ///
-  /// In zh, this message translates to:
-  /// **'新建 {value}'**
-  String syncCreated(Object value);
-
-  /// No description provided for @syncUpdated.
-  ///
-  /// In zh, this message translates to:
-  /// **'更新 {value}'**
-  String syncUpdated(Object value);
-
-  /// No description provided for @syncTrashed.
-  ///
-  /// In zh, this message translates to:
-  /// **'移到废纸篓 {value}'**
-  String syncTrashed(Object value);
-
-  /// No description provided for @syncUnchanged.
-  ///
-  /// In zh, this message translates to:
-  /// **'未变 {value}'**
-  String syncUnchanged(Object value);
-
   /// No description provided for @commonLastSynced.
   ///
   /// In zh, this message translates to:
   /// **'上次同步 {value}'**
   String commonLastSynced(Object value);
 
-  /// No description provided for @notionMoreItems.
-  ///
-  /// In zh, this message translates to:
-  /// **'还有 {value} 项'**
-  String notionMoreItems(Object value);
-
-  /// No description provided for @notionChooseParent.
-  ///
-  /// In zh, this message translates to:
-  /// **'选择同步位置'**
-  String get notionChooseParent;
-
-  /// No description provided for @notionChooseParentHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'这里只列出分享给集成的页面。也可以粘贴页面链接。'**
-  String get notionChooseParentHint;
-
-  /// No description provided for @notionSearchHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'搜索页面或粘贴链接'**
-  String get notionSearchHint;
-
-  /// No description provided for @notionUseLink.
-  ///
-  /// In zh, this message translates to:
-  /// **'使用这个链接'**
-  String get notionUseLink;
-
-  /// No description provided for @commonUntitled.
-  ///
-  /// In zh, this message translates to:
-  /// **'无标题'**
-  String get commonUntitled;
-
-  /// No description provided for @notionNoPages.
-  ///
-  /// In zh, this message translates to:
-  /// **'集成还没有可用的页面'**
-  String get notionNoPages;
-
-  /// No description provided for @notionNoMatch.
-  ///
-  /// In zh, this message translates to:
-  /// **'没有找到「{q}」'**
-  String notionNoMatch(Object q);
-
-  /// No description provided for @notionShareSteps.
-  ///
-  /// In zh, this message translates to:
-  /// **'在 Notion 打开目标页面，点右上角「···」→「连接」，选择你的集成，然后刷新。'**
-  String get notionShareSteps;
-
   /// No description provided for @commonRefresh.
   ///
   /// In zh, this message translates to:
   /// **'刷新'**
   String get commonRefresh;
-
-  /// No description provided for @knowledgeConnectApps.
-  ///
-  /// In zh, this message translates to:
-  /// **'连接到笔记应用'**
-  String get knowledgeConnectApps;
-
-  /// No description provided for @knowledgeObsidianSubtitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'导出到本地仓库，时间戳可点回 Coursive'**
-  String get knowledgeObsidianSubtitle;
-
-  /// No description provided for @knowledgeAutoExportSuffix.
-  ///
-  /// In zh, this message translates to:
-  /// **' · 自动导出'**
-  String get knowledgeAutoExportSuffix;
 
   /// No description provided for @commonOpen.
   ///
@@ -6734,12 +6242,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'已导出 {value} 节课'**
   String knowledgeExported(Object value);
-
-  /// No description provided for @commonConnected.
-  ///
-  /// In zh, this message translates to:
-  /// **'已连接'**
-  String get commonConnected;
 
   /// No description provided for @webdavAccount.
   ///
@@ -7831,7 +7333,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsKnowledgeHint.
   ///
   /// In zh, this message translates to:
-  /// **'课程库、Obsidian、Notion'**
+  /// **'课程库位置、文件夹命名和导出'**
   String get settingsKnowledgeHint;
 
   /// No description provided for @settingsLibraryLocation.
@@ -9401,12 +8903,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'根据我在练习「{title}」（id {id}）中做错的题，针对这些知识点再出一组练习题。'**
   String promptRetryWrong(Object title, Object id);
-
-  /// No description provided for @practiceRetryTitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'重做错题 · {title}'**
-  String practiceRetryTitle(Object title);
 
   /// No description provided for @practiceQuestionNumber.
   ///
@@ -11937,83 +11433,17 @@ abstract class AppLocalizations {
   /// **'对话 {n}'**
   String studyThreadTitle(Object n);
 
-  /// No description provided for @studyThreadActive.
-  ///
-  /// In zh, this message translates to:
-  /// **'正在对话'**
-  String get studyThreadActive;
-
-  /// No description provided for @studyThreadActiveHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'这段对话在画布下方的输入框上继续。'**
-  String get studyThreadActiveHint;
-
   /// No description provided for @studyThreadTurns.
   ///
   /// In zh, this message translates to:
   /// **'{count, plural, =0{还没有提问} other{{count} 轮问答}}'**
   String studyThreadTurns(int count);
 
-  /// No description provided for @studyThreadEmpty.
-  ///
-  /// In zh, this message translates to:
-  /// **'还没有提问'**
-  String get studyThreadEmpty;
-
-  /// No description provided for @studyThreadOpen.
-  ///
-  /// In zh, this message translates to:
-  /// **'继续'**
-  String get studyThreadOpen;
-
   /// No description provided for @studyThreadNew.
   ///
   /// In zh, this message translates to:
   /// **'新对话'**
   String get studyThreadNew;
-
-  /// No description provided for @studyStageCollapse.
-  ///
-  /// In zh, this message translates to:
-  /// **'收起对话'**
-  String get studyStageCollapse;
-
-  /// No description provided for @studyStageExpand.
-  ///
-  /// In zh, this message translates to:
-  /// **'展开对话（{count} 轮）'**
-  String studyStageExpand(int count);
-
-  /// No description provided for @studyStageTitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'从画布上的资料问起'**
-  String get studyStageTitle;
-
-  /// No description provided for @studyStageBody.
-  ///
-  /// In zh, this message translates to:
-  /// **'选中卡片、圈出一段笔迹，或把卡片拖进输入框，回答会以这些资料为依据。'**
-  String get studyStageBody;
-
-  /// No description provided for @studyIdeaSummary.
-  ///
-  /// In zh, this message translates to:
-  /// **'概括这一页的要点'**
-  String get studyIdeaSummary;
-
-  /// No description provided for @studyIdeaExplain.
-  ///
-  /// In zh, this message translates to:
-  /// **'把选中的部分讲得更易懂'**
-  String get studyIdeaExplain;
-
-  /// No description provided for @studyIdeaQuiz.
-  ///
-  /// In zh, this message translates to:
-  /// **'出三道题考考我'**
-  String get studyIdeaQuiz;
 
   /// No description provided for @studyComposerHint.
   ///
@@ -13881,455 +13311,11 @@ abstract class AppLocalizations {
   /// **'选中的内容没有可读文字。打开「看图」后，助手才能读懂它。'**
   String get studyQuickNeedsVision;
 
-  /// No description provided for @outlineChoiceMastered.
-  ///
-  /// In zh, this message translates to:
-  /// **'已掌握'**
-  String get outlineChoiceMastered;
-
-  /// No description provided for @outlineChoiceKey.
-  ///
-  /// In zh, this message translates to:
-  /// **'重点'**
-  String get outlineChoiceKey;
-
-  /// No description provided for @outlineChoiceReview.
-  ///
-  /// In zh, this message translates to:
-  /// **'待复习'**
-  String get outlineChoiceReview;
-
-  /// No description provided for @outlineChoiceCustom.
-  ///
-  /// In zh, this message translates to:
-  /// **'自定义'**
-  String get outlineChoiceCustom;
-
-  /// No description provided for @outlineChoiceKeep.
-  ///
-  /// In zh, this message translates to:
-  /// **'保持原样'**
-  String get outlineChoiceKeep;
-
-  /// No description provided for @outlineTagUnconfirmed.
-  ///
-  /// In zh, this message translates to:
-  /// **'未确认'**
-  String get outlineTagUnconfirmed;
-
-  /// No description provided for @outlineTagCheck.
-  ///
-  /// In zh, this message translates to:
-  /// **'待查'**
-  String get outlineTagCheck;
-
-  /// No description provided for @outlineTagQuestion.
-  ///
-  /// In zh, this message translates to:
-  /// **'问题'**
-  String get outlineTagQuestion;
-
-  /// No description provided for @outlineTagUnverified.
-  ///
-  /// In zh, this message translates to:
-  /// **'未核实'**
-  String get outlineTagUnverified;
-
-  /// No description provided for @outlineConflicts.
-  ///
-  /// In zh, this message translates to:
-  /// **'来源说法不一致'**
-  String get outlineConflicts;
-
-  /// No description provided for @outlineMarks.
-  ///
-  /// In zh, this message translates to:
-  /// **'手写标记'**
-  String get outlineMarks;
-
-  /// No description provided for @outlineChecks.
-  ///
-  /// In zh, this message translates to:
-  /// **'待查'**
-  String get outlineChecks;
-
-  /// No description provided for @outlineQuestions.
-  ///
-  /// In zh, this message translates to:
-  /// **'未解决的问题'**
-  String get outlineQuestions;
-
-  /// No description provided for @outlineUnread.
-  ///
-  /// In zh, this message translates to:
-  /// **'未读取的资料'**
-  String get outlineUnread;
-
-  /// No description provided for @outlineAppendix.
-  ///
-  /// In zh, this message translates to:
-  /// **'待核实'**
-  String get outlineAppendix;
-
-  /// No description provided for @outlineAppendixNote.
-  ///
-  /// In zh, this message translates to:
-  /// **'以下内容还没有经过你的确认，暂不作为结论。'**
-  String get outlineAppendixNote;
-
-  /// No description provided for @outlineUntitled.
-  ///
-  /// In zh, this message translates to:
-  /// **'复习提纲'**
-  String get outlineUntitled;
-
-  /// No description provided for @outlineSources.
-  ///
-  /// In zh, this message translates to:
-  /// **'来源'**
-  String get outlineSources;
-
-  /// No description provided for @outlineOpenSource.
-  ///
-  /// In zh, this message translates to:
-  /// **'在 Coursive 中打开'**
-  String get outlineOpenSource;
-
-  /// No description provided for @outlinePdfMeta.
-  ///
-  /// In zh, this message translates to:
-  /// **'{date} · {sections} 节 · {items} 条 · {sources} 处来源'**
-  String outlinePdfMeta(String date, int sections, int items, int sources);
-
   /// No description provided for @outlineContents.
   ///
   /// In zh, this message translates to:
   /// **'目录'**
   String get outlineContents;
-
-  /// No description provided for @outlineSourceStale.
-  ///
-  /// In zh, this message translates to:
-  /// **'依据已失效'**
-  String get outlineSourceStale;
-
-  /// No description provided for @outlineReviewed.
-  ///
-  /// In zh, this message translates to:
-  /// **'已审核 {done}/{total}'**
-  String outlineReviewed(int done, int total);
-
-  /// No description provided for @outlineStaleCount.
-  ///
-  /// In zh, this message translates to:
-  /// **'依据失效 {n}'**
-  String outlineStaleCount(int n);
-
-  /// No description provided for @outlineMarksCount.
-  ///
-  /// In zh, this message translates to:
-  /// **'{n} 个标记待解释'**
-  String outlineMarksCount(int n);
-
-  /// No description provided for @outlineUnverifiedCount.
-  ///
-  /// In zh, this message translates to:
-  /// **'未核实 {n}'**
-  String outlineUnverifiedCount(int n);
-
-  /// No description provided for @outlineClose.
-  ///
-  /// In zh, this message translates to:
-  /// **'关闭审核，草稿会保留'**
-  String get outlineClose;
-
-  /// No description provided for @outlineUndo.
-  ///
-  /// In zh, this message translates to:
-  /// **'撤销'**
-  String get outlineUndo;
-
-  /// No description provided for @outlineAccept.
-  ///
-  /// In zh, this message translates to:
-  /// **'采纳'**
-  String get outlineAccept;
-
-  /// No description provided for @outlineUnaccept.
-  ///
-  /// In zh, this message translates to:
-  /// **'取消采纳'**
-  String get outlineUnaccept;
-
-  /// No description provided for @outlineToCheck.
-  ///
-  /// In zh, this message translates to:
-  /// **'标为待查'**
-  String get outlineToCheck;
-
-  /// No description provided for @outlineUncheck.
-  ///
-  /// In zh, this message translates to:
-  /// **'取消待查'**
-  String get outlineUncheck;
-
-  /// No description provided for @outlineEdit.
-  ///
-  /// In zh, this message translates to:
-  /// **'改写'**
-  String get outlineEdit;
-
-  /// No description provided for @outlineEditHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'Enter 完成 · Shift+Enter 换行 · Esc 放弃'**
-  String get outlineEditHint;
-
-  /// No description provided for @outlineSplit.
-  ///
-  /// In zh, this message translates to:
-  /// **'拆成两条'**
-  String get outlineSplit;
-
-  /// No description provided for @outlineMerge.
-  ///
-  /// In zh, this message translates to:
-  /// **'合并下一条'**
-  String get outlineMerge;
-
-  /// No description provided for @outlineMoveUp.
-  ///
-  /// In zh, this message translates to:
-  /// **'上移'**
-  String get outlineMoveUp;
-
-  /// No description provided for @outlineMoveDown.
-  ///
-  /// In zh, this message translates to:
-  /// **'下移'**
-  String get outlineMoveDown;
-
-  /// No description provided for @outlineDelete.
-  ///
-  /// In zh, this message translates to:
-  /// **'删除'**
-  String get outlineDelete;
-
-  /// No description provided for @outlineMore.
-  ///
-  /// In zh, this message translates to:
-  /// **'更多操作'**
-  String get outlineMore;
-
-  /// No description provided for @outlineLevel.
-  ///
-  /// In zh, this message translates to:
-  /// **'切换标题层级'**
-  String get outlineLevel;
-
-  /// No description provided for @outlineAddItem.
-  ///
-  /// In zh, this message translates to:
-  /// **'添加条目'**
-  String get outlineAddItem;
-
-  /// No description provided for @outlineDeleteSection.
-  ///
-  /// In zh, this message translates to:
-  /// **'删除章节，条目并入上一章'**
-  String get outlineDeleteSection;
-
-  /// No description provided for @outlineKindSummary.
-  ///
-  /// In zh, this message translates to:
-  /// **'归纳'**
-  String get outlineKindSummary;
-
-  /// No description provided for @outlineEvidenceGone.
-  ///
-  /// In zh, this message translates to:
-  /// **'依据已失效'**
-  String get outlineEvidenceGone;
-
-  /// No description provided for @outlineKeepAsCheck.
-  ///
-  /// In zh, this message translates to:
-  /// **'保留为待查'**
-  String get outlineKeepAsCheck;
-
-  /// No description provided for @outlineDropEvidence.
-  ///
-  /// In zh, this message translates to:
-  /// **'移除失效依据'**
-  String get outlineDropEvidence;
-
-  /// No description provided for @outlineMarkHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'这个标记是什么意思？只有你知道'**
-  String get outlineMarkHint;
-
-  /// No description provided for @outlineMarkUndo.
-  ///
-  /// In zh, this message translates to:
-  /// **'撤销选择'**
-  String get outlineMarkUndo;
-
-  /// No description provided for @outlineCustomHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'写下它的意思'**
-  String get outlineCustomHint;
-
-  /// No description provided for @outlineNoInk.
-  ///
-  /// In zh, this message translates to:
-  /// **'原来的笔迹已不在画布上'**
-  String get outlineNoInk;
-
-  /// No description provided for @outlineShowInk.
-  ///
-  /// In zh, this message translates to:
-  /// **'在画布上查看这处笔迹'**
-  String get outlineShowInk;
-
-  /// No description provided for @outlineSave.
-  ///
-  /// In zh, this message translates to:
-  /// **'保存为课程笔记'**
-  String get outlineSave;
-
-  /// No description provided for @outlineUpdate.
-  ///
-  /// In zh, this message translates to:
-  /// **'更新课程笔记'**
-  String get outlineUpdate;
-
-  /// No description provided for @outlineSaving.
-  ///
-  /// In zh, this message translates to:
-  /// **'正在保存…'**
-  String get outlineSaving;
-
-  /// No description provided for @outlineSaved.
-  ///
-  /// In zh, this message translates to:
-  /// **'已保存为本课笔记'**
-  String get outlineSaved;
-
-  /// No description provided for @outlineDirty.
-  ///
-  /// In zh, this message translates to:
-  /// **'有修改尚未更新到笔记'**
-  String get outlineDirty;
-
-  /// No description provided for @outlineSaveFailed.
-  ///
-  /// In zh, this message translates to:
-  /// **'无法保存笔记：{error}'**
-  String outlineSaveFailed(String error);
-
-  /// No description provided for @outlineSaveConflict.
-  ///
-  /// In zh, this message translates to:
-  /// **'无法保存：这份笔记已在其他地方修改。本机的审核内容仍在，可以另存一份'**
-  String get outlineSaveConflict;
-
-  /// No description provided for @outlineSaveCopy.
-  ///
-  /// In zh, this message translates to:
-  /// **'另存为新笔记'**
-  String get outlineSaveCopy;
-
-  /// No description provided for @outlineRetry.
-  ///
-  /// In zh, this message translates to:
-  /// **'重试'**
-  String get outlineRetry;
-
-  /// No description provided for @outlineStateNotRecorded.
-  ///
-  /// In zh, this message translates to:
-  /// **'无法记录提纲状态：笔记已保存，重试不会重复创建'**
-  String get outlineStateNotRecorded;
-
-  /// No description provided for @outlineTooManyItems.
-  ///
-  /// In zh, this message translates to:
-  /// **'每章最多 20 条'**
-  String get outlineTooManyItems;
-
-  /// No description provided for @outlineExport.
-  ///
-  /// In zh, this message translates to:
-  /// **'导出'**
-  String get outlineExport;
-
-  /// No description provided for @outlineExportMarkdown.
-  ///
-  /// In zh, this message translates to:
-  /// **'导出 Markdown'**
-  String get outlineExportMarkdown;
-
-  /// No description provided for @outlineExportPdf.
-  ///
-  /// In zh, this message translates to:
-  /// **'导出 PDF'**
-  String get outlineExportPdf;
-
-  /// No description provided for @outlineExportSaved.
-  ///
-  /// In zh, this message translates to:
-  /// **'已导出到 {path}'**
-  String outlineExportSaved(String path);
-
-  /// No description provided for @outlineExportFailed.
-  ///
-  /// In zh, this message translates to:
-  /// **'无法导出：{error}'**
-  String outlineExportFailed(String error);
-
-  /// No description provided for @outlineKeys.
-  ///
-  /// In zh, this message translates to:
-  /// **'A 采纳 · F 待查 · Enter 改写 · Alt+↑↓ 移动 · Esc 关闭'**
-  String get outlineKeys;
-
-  /// No description provided for @outlinePeekOutline.
-  ///
-  /// In zh, this message translates to:
-  /// **'提纲'**
-  String get outlinePeekOutline;
-
-  /// No description provided for @outlinePeekSource.
-  ///
-  /// In zh, this message translates to:
-  /// **'原文'**
-  String get outlinePeekSource;
-
-  /// No description provided for @outlineEmpty.
-  ///
-  /// In zh, this message translates to:
-  /// **'没有可审核的条目'**
-  String get outlineEmpty;
-
-  /// No description provided for @outlineAsk.
-  ///
-  /// In zh, this message translates to:
-  /// **'整理为复习提纲'**
-  String get outlineAsk;
-
-  /// No description provided for @outlineAskHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'确认资料后，助手把它们整理成草稿交给你审核'**
-  String get outlineAskHint;
-
-  /// No description provided for @outlineQuick.
-  ///
-  /// In zh, this message translates to:
-  /// **'整理提纲'**
-  String get outlineQuick;
 
   /// No description provided for @studyPanTool.
   ///
@@ -14433,155 +13419,11 @@ abstract class AppLocalizations {
   /// **'请核对我对这道讲义自测的作答。指出我写对的一步和需要补的一步，用讲义与原文依据说明。没有依据的细节请指出，不要替我改写作答。'**
   String get studyHandoutReviewPrompt;
 
-  /// No description provided for @outlineConfirmTitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'整理为复习提纲'**
-  String get outlineConfirmTitle;
-
-  /// No description provided for @outlineConfirmBody.
-  ///
-  /// In zh, this message translates to:
-  /// **'助手会读取下面这些资料，整理成草稿交给你逐条审核。保存为课程笔记之前，不会写入任何内容。'**
-  String get outlineConfirmBody;
-
-  /// No description provided for @outlineConfirmStart.
-  ///
-  /// In zh, this message translates to:
-  /// **'开始整理'**
-  String get outlineConfirmStart;
-
-  /// No description provided for @outlineImagesHint.
-  ///
-  /// In zh, this message translates to:
-  /// **'允许助手查看选区图像，用于读懂手写和扫描件'**
-  String get outlineImagesHint;
-
-  /// No description provided for @outlineNoSources.
-  ///
-  /// In zh, this message translates to:
-  /// **'这个对话还没有绑定资料'**
-  String get outlineNoSources;
-
-  /// No description provided for @outlineCardSummary.
-  ///
-  /// In zh, this message translates to:
-  /// **'{sections} 节 · {items} 条'**
-  String outlineCardSummary(int sections, int items);
-
-  /// No description provided for @outlineCardSaved.
-  ///
-  /// In zh, this message translates to:
-  /// **'已存为笔记'**
-  String get outlineCardSaved;
-
-  /// No description provided for @outlineCardDraft.
-  ///
-  /// In zh, this message translates to:
-  /// **'草稿'**
-  String get outlineCardDraft;
-
-  /// No description provided for @outlineOpenReview.
-  ///
-  /// In zh, this message translates to:
-  /// **'审核提纲'**
-  String get outlineOpenReview;
-
-  /// No description provided for @outlinePdfTitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'导出 PDF'**
-  String get outlinePdfTitle;
-
-  /// No description provided for @outlinePaper.
-  ///
-  /// In zh, this message translates to:
-  /// **'纸张'**
-  String get outlinePaper;
-
   /// No description provided for @outlineOrientation.
   ///
   /// In zh, this message translates to:
   /// **'方向'**
   String get outlineOrientation;
-
-  /// No description provided for @outlinePortrait.
-  ///
-  /// In zh, this message translates to:
-  /// **'竖版'**
-  String get outlinePortrait;
-
-  /// No description provided for @outlineLandscape.
-  ///
-  /// In zh, this message translates to:
-  /// **'横版'**
-  String get outlineLandscape;
-
-  /// No description provided for @outlineMargins.
-  ///
-  /// In zh, this message translates to:
-  /// **'页边距'**
-  String get outlineMargins;
-
-  /// No description provided for @outlineMarginStandard.
-  ///
-  /// In zh, this message translates to:
-  /// **'标准'**
-  String get outlineMarginStandard;
-
-  /// No description provided for @outlineMarginCompact.
-  ///
-  /// In zh, this message translates to:
-  /// **'紧凑'**
-  String get outlineMarginCompact;
-
-  /// No description provided for @outlinePdfPage.
-  ///
-  /// In zh, this message translates to:
-  /// **'{page} / {count}'**
-  String outlinePdfPage(int page, int count);
-
-  /// No description provided for @outlinePdfTextLayer.
-  ///
-  /// In zh, this message translates to:
-  /// **'文字可选择复制'**
-  String get outlinePdfTextLayer;
-
-  /// No description provided for @outlinePdfSave.
-  ///
-  /// In zh, this message translates to:
-  /// **'保存 PDF'**
-  String get outlinePdfSave;
-
-  /// No description provided for @outlinePdfMarkdown.
-  ///
-  /// In zh, this message translates to:
-  /// **'改存 Markdown'**
-  String get outlinePdfMarkdown;
-
-  /// No description provided for @outlinePdfMissing.
-  ///
-  /// In zh, this message translates to:
-  /// **'无法导出 PDF：内嵌字体缺少「{chars}」等 {n} 个字符，可以改存 Markdown'**
-  String outlinePdfMissing(String chars, int n);
-
-  /// No description provided for @outlinePdfPreviewFailed.
-  ///
-  /// In zh, this message translates to:
-  /// **'无法预览：{error}。仍可保存同一份 PDF'**
-  String outlinePdfPreviewFailed(String error);
-
-  /// No description provided for @outlinePrevPage.
-  ///
-  /// In zh, this message translates to:
-  /// **'上一页'**
-  String get outlinePrevPage;
-
-  /// No description provided for @outlineNextPage.
-  ///
-  /// In zh, this message translates to:
-  /// **'下一页'**
-  String get outlineNextPage;
 
   /// No description provided for @studySourcesCount.
   ///
