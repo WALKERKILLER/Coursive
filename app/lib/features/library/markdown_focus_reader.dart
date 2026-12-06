@@ -275,6 +275,7 @@ class _MarkdownFocusReaderState extends State<MarkdownFocusReader> {
                       child: MarkdownReader(
                         key: ValueKey(n.updatedAt),
                         doc: _doc,
+                        allowRemoteImages: n.source != 'agent',
                         controller: _reader,
                         decorateSection: widget.decorateSection,
                         bookmark: widget.bookmark,
@@ -729,6 +730,7 @@ class _NoteInlineReaderState extends State<NoteInlineReader> {
       Expanded(
         child: MarkdownReader(
           doc: _doc,
+          allowRemoteImages: n.source != 'agent',
           controller: _reader,
           lectureId: n.lectureId,
           baseDir: p.posix.dirname(n.path),

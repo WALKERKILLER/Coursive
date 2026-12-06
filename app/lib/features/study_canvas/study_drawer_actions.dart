@@ -8,6 +8,7 @@ extension _DrawerActions on StudyCanvasState {
     String? card,
     String summary = '',
     String? scope,
+    bool quiet = false,
   }) async {
     try {
       final result = await widget.api.canvasSignal(_canvasId, {
@@ -26,7 +27,7 @@ extension _DrawerActions on StudyCanvasState {
       }
       return true;
     } catch (_) {
-      if (mounted) _toast(l10n.drawerSignalFailed);
+      if (mounted && !quiet) _toast(l10n.drawerSignalFailed);
       return false;
     }
   }

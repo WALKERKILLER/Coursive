@@ -88,8 +88,13 @@ extension _CanvasStorage on StudyCanvasState {
         d.camera = camera;
         d.zoom = zoom;
       }
-      document?.dispose();
+      final previous = document;
+      if (previous != null) {
+        d.inheritUndo(previous, keepSnapshots: _changingDraft != null && !adoptingRemote);
+        previous.dispose();
+      }
       document = d;
+      if (previous == null) unawaited(_restoreFolderUndo());
       final restoring = rawDraft != null;
       _storage.recoveryBaseRead = restoring
           ? _RecoveryBaseRead.reopenedDraft

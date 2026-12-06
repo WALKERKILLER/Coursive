@@ -1,9 +1,9 @@
 part of 'study_canvas.dart';
 
 String _deskDraftOrigin(Map draft) => switch (draft['origin']) {
-  'built_in' => '小 C',
-  'external' => '外部助手',
-  _ => '来源未记录',
+  'built_in' => l10n.botDefaultName,
+  'external' => l10n.deskOriginExternal,
+  _ => l10n.deskOriginUnknown,
 };
 
 /// Who proposed a decided draft, what became of it and when.
@@ -82,6 +82,7 @@ extension _StudyDesk on StudyCanvasState {
   }
 
   Future<void> _deskChanged(Map event) async {
+    if (_changingDraft != null && _changingDraft == event['task']) return;
     await _loadDeskDrafts();
     if (mounted && ['accepted', 'undone'].contains(event['state']))
       await _refreshFromSync();
@@ -111,7 +112,7 @@ extension _StudyDesk on StudyCanvasState {
         _update(() => _deskPreview = task);
       } else {
         final message = '${status['message'] ?? ''}'.trim();
-        _toast(message.isEmpty ? '本次整理已结束' : message);
+        _toast(message.isEmpty ? l10n.deskFinished : message);
       }
     } on ApiError catch (e) {
       if (recoverUntil != null && DateTime.now().millisecondsSinceEpoch < recoverUntil) return;
@@ -152,7 +153,7 @@ extension _StudyDesk on StudyCanvasState {
   }
 
   Future<void> _startDesk(String prompt) async {
-    if (_deskBusy || _deskRun != null) throw StateError('已有整理任务在运行');
+    if (_deskBusy || _deskRun != null) throw StateError(l10n.deskAlreadyRunning);
     _update(() => _deskBusy = true);
     final path = _deskPath, pref = _deskRunPref, api = widget.api;
     String? task;
@@ -160,12 +161,12 @@ extension _StudyDesk on StudyCanvasState {
     // A status lookup can reach the host just before the original POST.
     final recoverUntil = DateTime.now().add(const Duration(seconds: 30)).millisecondsSinceEpoch;
     try {
-      if (!await flush() || !mounted) throw StateError('请先保存画布后重试');
+      if (!await flush() || !mounted) throw StateError(l10n.deskSaveFirst);
       final grant = await api.post('$path/sessions', {});
       task = grant['task'] as String;
       final prefs = await SharedPreferences.getInstance();
       if (!await prefs.setString(pref, jsonEncode({'task': task, 'prompt': prompt, 'recoverUntil': recoverUntil}))) {
-        throw StateError('无法保存整理进度，请重试');
+        throw StateError(l10n.deskSaveFailed);
       }
       submitted = true;
       await api.post('/agent/desk/runs', {
@@ -259,16 +260,80 @@ extension _StudyDesk on StudyCanvasState {
         await _finishDesk(run);
         await _loadDeskDrafts();
       } catch (e) {
-        if (mounted) _toast('取消失败 · $e');
+        if (mounted) _toast(l10n.deskCancelFailed('$e'));
       }
     }
   }
 
+  String _deskContent(StudyDocument d) {
+    final data = d.json(includeView: false)
+      ..remove('base_hash')
+      ..remove('revision')
+      ..remove('version');
+    return sha256.convert(utf8.encode(jsonEncode(data))).toString();
+  }
+
+  Future<void> _restoreFolderUndo() async {
+    try {
+      final receipts = await widget.api.get('$_deskPath/folder-undo') as List;
+      if (mounted) {
+        for (final r in receipts.whereType<Map>()) {
+          _folderReceipt(r);
+        }
+      }
+    } catch (_) {
+      /* Older daemons do not expose folder receipts. */
+    }
+  }
+
+  void _folderReceipt(Map r) {
+    final id = r['request_id'];
+    if (id is! String || !mounted || document == null) return;
+    final key = 'folder/$id';
+    if (r['undone'] == true) {
+      _undoneFolderReceipts.add(id);
+      _update(() => document?.removeReceiptUndo(key));
+      return;
+    }
+    if (_undoneFolderReceipts.contains(id)) return;
+    _update(
+      () => document?.addReceiptUndo(key, r['created_at'] as int, () async {
+        if (_deskBusy) { _toast(l10n.deskRetryBusy); return; }
+        _update(() => _deskBusy = true);
+        try {
+          final result =
+              await widget.api.post('/api/desk-actions/$id/undo') as Map;
+          if (!mounted) return;
+          if (result['undone'] != true) throw StateError(l10n.deskUndoUnavailable);
+          _undoneFolderReceipts.add(id);
+          _update(() => document?.removeReceiptUndo(key));
+          if ((result['changes'] as List? ?? []).any(
+            (c) => c['state'] == 'retained',
+          ))
+            _toast(l10n.bridgeRetained);
+        } catch (error) {
+          if (mounted) {
+            _undoneFolderReceipts.add(id);
+            _update(() => document?.removeReceiptUndo(key));
+            _toast(l10n.deskUndoFailed('$error'));
+          }
+        } finally {
+          if (mounted) _update(() => _deskBusy = false);
+        }
+      }),
+    );
+  }
+
   Future<void> _decideDesk(String task, String action) async {
-    if (_deskBusy) return;
+    if (_deskBusy) { _toast(l10n.deskRetryBusy); return; }
     _update(() => _deskBusy = true);
     try {
-      if (!await flush() || !mounted) return;
+      if (!await flush() || !mounted) { if (mounted) _toast(l10n.deskSaveFirst); return; }
+      _changingDraft = task;
+      final before = document;
+      final baseline = action == 'accepted' && before != null && before.canUndo
+          ? _deskContent(before)
+          : null;
       final receipt = await widget.api.post(
         '$_deskPath/drafts/$task/$action',
         {},
@@ -278,22 +343,33 @@ extension _StudyDesk on StudyCanvasState {
       if (!mounted) return;
       final kept = (receipt['retained'] as List?)?.length ?? 0;
       if (action == 'accepted') {
-        unawaited(_drawerSignal('proposal_accepted', task));
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: const Text('已应用整理'),
-            action: SnackBarAction(
-              label: '撤销',
-              onPressed: () => unawaited(_decideDesk(task, 'undone')),
-            ),
+        if (baseline != null) _deskBaselines[task] = baseline;
+        _update(
+          () => document?.addReceiptUndo(
+            'draft/$task',
+            receipt['history_at'] as int? ??
+                DateTime.now().microsecondsSinceEpoch,
+            () => _decideDesk(task, 'undone'),
           ),
         );
+        unawaited(_drawerSignal('proposal_accepted', task, quiet: true));
       } else if (action == 'undone') {
-        _toast(kept == 0 ? '已撤销这次整理' : '已撤销整理，保留了 $kept 项后续修改');
+        final d = document;
+        if (d != null) {
+          final original = _deskBaselines.remove(task);
+          if (kept != 0 || original != null && _deskContent(d) != original)
+            d.discardSnapshotUndo();
+          _update(() => d.removeReceiptUndo('draft/$task'));
+        }
+        _toast(kept == 0 ? l10n.deskUndoDone : l10n.deskUndoneKept(kept));
       }
     } catch (e) {
-      if (mounted) _toast('草稿未能更新 · $e');
+      if (mounted) {
+        if (action == 'undone') { _deskBaselines.remove(task); _update(() => document?.removeReceiptUndo('draft/$task')); }
+        _toast(l10n.deskUpdateFailed('$e'));
+      }
     } finally {
+      _changingDraft = null;
       if (mounted) _update(() => _deskBusy = false);
     }
   }
@@ -418,24 +494,26 @@ extension _StudyDesk on StudyCanvasState {
                         child: Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 8),
                           child: Text(
-                            "${_deskDraftOrigin(draft)} · ${(draft['operations'] as List).length} 项改动",
+                            l10n.deskChangeCount(_deskDraftOrigin(draft), (draft['operations'] as List).length),
                             style: Theme.of(context).textTheme.labelLarge?.copyWith(
                               color: draft['origin'] == 'external' ? colors.primary : null,
                             ),
                           ),
                         ),
                       ),
+                      if ((draft['operations'] as List).any((op) => op['format'] != null || op['op'] == 'add_material_card' || op['op'] == 'add_lecture_card'))
+                        IconButton(tooltip: l10n.bridgeDraftPreview,icon: const Icon(Icons.preview_outlined),onPressed: () => _previewRichDesk(draft)),
                       TextButton(
                         onPressed: _deskBusy
                             ? null
                             : () => _decideDesk(draft['id'], 'accepted'),
-                        child: const Text('全部接受'),
+                        child: Text(l10n.deskAcceptAll),
                       ),
                       TextButton(
                         onPressed: _deskBusy
                             ? null
                             : () => _decideDesk(draft['id'], 'discarded'),
-                        child: const Text('放弃草稿'),
+                        child: Text(l10n.deskDiscard),
                       ),
                     ],
                   ),
@@ -489,7 +567,7 @@ class _DeskDialogState extends State<_DeskDialog> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        notice = '无法开始整理 · $e';
+        notice = l10n.deskStartFailed('$e');
         sending = false;
       });
     }
@@ -504,7 +582,7 @@ class _DeskDialogState extends State<_DeskDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: Text(widget.running ? '正在整理画布' : '整理画布'),
+    title: Text(widget.running ? l10n.deskOrganizing : l10n.deskOrganize),
     content: SizedBox(
       width: 400,
       child: SingleChildScrollView(
@@ -520,7 +598,7 @@ class _DeskDialogState extends State<_DeskDialog> {
                 trailing: Text(switch (d['decision']['state']) {
                   'accepted' => l10n.commonUndo,
                   'undone' => l10n.commonUndone,
-                  _ => '查看草稿',
+                  _ => l10n.deskViewDraft,
                 }),
                 enabled: d['decision']['state'] != 'undone',
                 onTap: () => Navigator.pop(context, (
@@ -536,8 +614,8 @@ class _DeskDialogState extends State<_DeskDialog> {
                 minLines: 2,
                 maxLines: 5,
                 maxLength: 8000,
-                decoration: const InputDecoration(
-                  hintText: '想怎样整理这张画布？',
+                decoration: InputDecoration(
+                  hintText: l10n.deskPrompt,
                   counterText: '',
                 ),
                 onChanged: (_) => setState(() {}),
@@ -551,7 +629,7 @@ class _DeskDialogState extends State<_DeskDialog> {
                   ),
                 ),
             ] else
-              const Text('可以继续读写。草稿准备好后会出现在相关卡片旁。'),
+              Text(l10n.deskRunningHelp),
           ],
         ),
       ),
@@ -559,17 +637,17 @@ class _DeskDialogState extends State<_DeskDialog> {
     actions: [
       TextButton(
         onPressed: sending ? null : () => Navigator.pop(context, ('close', '')),
-        child: const Text('关闭'),
+        child: Text(l10n.commonClose),
       ),
       if (widget.running)
         TextButton(
           onPressed: () => Navigator.pop(context, ('cancel', '')),
-          child: const Text('停止整理'),
+          child: Text(l10n.deskStop),
         )
       else
         FilledButton(
           onPressed: prompt.isEmpty || sending ? null : generate,
-          child: const Text('生成草稿'),
+          child: Text(l10n.deskGenerate),
         ),
     ],
   );
@@ -584,12 +662,12 @@ class _DeskLayout {
       if (x is! num || y is! num) continue;
       final rect =
           Offset(x.toDouble(), y.toDouble()) &
-          (old?.size ?? const Size(360, 180));
+          (old?.size ?? Size((op['initial_width'] as num? ?? 360).toDouble(), (op['initial_height'] as num? ?? 180).toDouble()));
       final move = op['op'] == 'move';
       final name = move
           ? doc.cards.where((c) => c.id == op['id']).firstOrNull?.title
           : op['title'];
-      final title = move ? '移动 · ${name ?? '卡片'}' : '${name ?? ''}';
+      final title = move ? l10n.deskMoveCard('${name ?? l10n.coursesViewCards}') : '${name ?? ''}';
       final body = move ? '' : (op['text'] as String? ?? '').trim();
       cards.add((rect, title, body));
       rects[op['id'] as String] = rect;

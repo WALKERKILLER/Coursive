@@ -44,6 +44,7 @@ class StudyCard {
     required this.rect,
     this.title = '',
     this.headerTitle = '',
+    this.format = '',
     this.text = '',
     this.path = '',
     this.source = '',
@@ -72,7 +73,7 @@ class StudyCard {
        blocks = blocks ?? [],
        sources = sources ?? [];
   final String id, type;
-  String layer, title, headerTitle, text, path, source;
+  String layer, title, headerTitle, text, path, source, format;
   Rect rect;
   String documentId, generation, conversationId, sourceLectureId, originalPath;
   String pdfColumn;
@@ -163,11 +164,12 @@ class StudyCard {
   bool get lessonNote => type == 'text' && generation == 'lesson-note' && RegExp(r'^lesson-[0-9a-f]{32}$').hasMatch(documentId);
   bool get linkedNote => type == 'text' && generation == 'linked-note' && documentId.isNotEmpty;
   bool get importControl => const {'import-pending', 'office-original', 'file-original', 'web-link', 'audio-recording'}.contains(generation);
+  bool get assistantMarkdown => format == 'markdown' || lessonNote || pinnedAnswer;
   bool get markdownReader =>
       type == 'text' &&
-      (lessonNote || linkedNote || pinnedAnswer ||
+      (format == 'markdown' || format != 'text' && (lessonNote || linkedNote || pinnedAnswer ||
           source.toLowerCase().endsWith('.md') ||
-          source.toLowerCase().endsWith('.markdown'));
+          source.toLowerCase().endsWith('.markdown')));
   bool get passageAside => type == 'conversation' && generation == 'markdown-aside';
   bool get selectionAside => type == 'conversation' && generation == 'selection-aside';
   bool get canvasAside => passageAside || selectionAside;
@@ -206,6 +208,7 @@ class StudyCard {
     ),
     title: '${m['title'] ?? ''}',
     headerTitle: '${m['header_title'] ?? ''}',
+    format: '${m['format'] ?? ''}',
     text: '${m['text'] ?? ''}',
     path: '${m['path'] ?? ''}',
     source: '${m['source'] ?? ''}',
@@ -243,6 +246,7 @@ class StudyCard {
     rect: rect,
     title: title,
     headerTitle: headerTitle,
+    format: format,
     text: text,
     path: path,
     source: source,
@@ -282,6 +286,7 @@ class StudyCard {
     'h': frame.height,
     'title': title,
     if (headerTitle.isNotEmpty) 'header_title': headerTitle,
+    if (format.isNotEmpty) 'format': format,
     if (!linkedNote) 'text': text,
     'path': path,
     'source': source,
@@ -561,7 +566,18 @@ void paintInk(
   }
 }
 
-class _StudySnapshot {
+sealed class _UndoStep {
+  _UndoStep([int? at]) : time = at ?? DateTime.now().microsecondsSinceEpoch;
+  final int time;
+}
+
+class _ReceiptUndo extends _UndoStep {
+  _ReceiptUndo(this.key, this.apply, int at) : super(at);
+  final String key;
+  final Future<void> Function() apply;
+}
+
+class _StudySnapshot extends _UndoStep {
   _StudySnapshot(StudyDocument d)
     : layers = d.layers.map((a) => a.copy()).toList(),
       cards = d.cards.map((a) => a.copy()).toList(),
@@ -630,7 +646,33 @@ class StudyDocument extends ChangeNotifier {
   /// `plugin_objects` in format 5. The canvas draws them and never hit-tests
   /// them, so they cannot take a stroke or a selection.
   List<StudyPluginObject> pluginObjects = [];
-  final _undo = <_StudySnapshot>[], _redo = <_StudySnapshot>[];
+  List<_UndoStep> _undo = [];
+  final _redo = <_StudySnapshot>[];
+
+  void inheritUndo(StudyDocument previous, {required bool keepSnapshots}) {
+    _undo = previous._undo;
+    if (!keepSnapshots) discardSnapshotUndo();
+  }
+
+  void discardSnapshotUndo() {
+    _undo.removeWhere((step) => step is _StudySnapshot);
+    _redo.clear();
+  }
+
+  void addReceiptUndo(String key, int time, Future<void> Function() apply) {
+    if (_undo.whereType<_ReceiptUndo>().any((s) => s.key == key)) return;
+    final step = _ReceiptUndo(key, apply, time);
+    final next = _undo.indexWhere((s) => s.time > time);
+    _undo.insert(next < 0 ? _undo.length : next, step);
+    if (_undo.length > 40) _undo.removeAt(0);
+    _redo.clear();
+  }
+
+  void removeReceiptUndo(String key) {
+    _undo.removeWhere((s) => s is _ReceiptUndo && s.key == key);
+    _redo.clear();
+  }
+
   bool get canUndo => _undo.isNotEmpty;
   bool get canRedo => _redo.isNotEmpty;
   bool visible(String id) => layers.any((a) => a.id == id && a.visible);
@@ -786,10 +828,15 @@ class StudyDocument extends ChangeNotifier {
     changed();
   }
 
-  void undo() {
+  Future<void> undo() async {
     if (!canUndo) return;
+    final last = _undo.last;
+    if (last is _ReceiptUndo) {
+      await last.apply();
+      return;
+    }
     _redo.add(_StudySnapshot(this));
-    _restore(_undo.removeLast());
+    _restore(_undo.removeLast() as _StudySnapshot);
   }
 
   void redo() {

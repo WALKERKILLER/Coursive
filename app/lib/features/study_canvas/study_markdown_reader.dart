@@ -64,6 +64,7 @@ extension _StudyMarkdownEditing on StudyCanvasState {
     final rawOffset = sectionOffset ?? (header == 0 ? null : header);
     final content = rendered ?? CoursiveMarkdown(
       body,
+      allowRemoteImages: !card.assistantMarkdown,
       lectureId: widget.standalone ? '' : widget.ctl.lectureId,
       onRef: _openMarkdownReference,
       linkDecorationStyle: TextDecorationStyle.dashed,

@@ -9,6 +9,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"os"
 	"slices"
 	"strings"
 	"sync"
@@ -124,11 +125,21 @@ func (s *Server) deskDecision(_ http.ResponseWriter, r *http.Request) (any, erro
 	if e != nil {
 		return nil, e
 	}
-	state, e := s.Lib.DecideDeskDraft(ctx, id, r.PathValue("task"), r.PathValue("action"))
+	files := make(map[string]*os.File)
+	defer func() {
+		for _, f := range files {
+			f.Close()
+			os.Remove(f.Name())
+		}
+	}()
+	state, e := s.Lib.DecideVerifiedDeskDraft(ctx, id, r.PathValue("task"), r.PathValue("action"), func(d *library.DeskDraft) error { return s.prepareDeskAcceptance(ctx, kind, id, d, files) }, files)
 	if e == nil && s.Bus != nil {
 		s.Bus.Publish("desk_changed", map[string]any{"kind": kind, "id": id, "task": state.ID, "state": state.State})
 	}
-	return state, studyError(e)
+	return struct {
+		library.DeskDecision
+		HistoryAt int64 `json:"history_at"`
+	}{state, time.Now().UnixMicro()}, studyError(e)
 }
 func (s *Server) deskTool(w http.ResponseWriter, r *http.Request) {
 	key, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
@@ -321,6 +332,9 @@ func (s *Server) stageDeskDraft(w http.ResponseWriter, r *http.Request, ctx cont
 		Operations []library.DeskOperation `json:"operations"`
 	}
 	if e := deskBody(w, r, &q); e != nil {
+		return nil, e
+	}
+	if e := s.describeRichOperations(ctx, g, q.Operations); e != nil {
 		return nil, e
 	}
 	origin := library.DeskDraftBuiltIn

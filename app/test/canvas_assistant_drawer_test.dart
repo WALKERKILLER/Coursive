@@ -401,7 +401,7 @@ void main() {
       expect(api.actions, ['accepted']);
       expect(api.signals.single['kind'], 'proposal_accepted');
       expect(api.signals.single['source_id'], api.proposals.single['id']);
-      await t.tap(find.widgetWithText(TextButton, '撤销'));
+      await t.tap(find.byTooltip('撤销').first);
       await t.pumpAndSettle();
       expect(api.actions, ['accepted', 'undone']);
       expect(api.signals, hasLength(1));

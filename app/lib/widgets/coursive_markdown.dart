@@ -247,6 +247,7 @@ class CoursiveMarkdown extends StatelessWidget {
     this.onRef,
     this.onFragment,
     this.onImage,
+    this.allowRemoteImages = true,
     this.isStreaming = false,
     this.animation = GptMarkdownAnimation.none,
     this.codeBuilder,
@@ -271,6 +272,7 @@ class CoursiveMarkdown extends StatelessWidget {
 
   /// Tap on an image; defaults to a zoomable viewer.
   final void Function(String url)? onImage;
+  final bool allowRemoteImages;
   final bool isStreaming;
   final GptMarkdownAnimation animation;
   final CodeBlockBuilder? codeBuilder;
@@ -349,7 +351,15 @@ class CoursiveMarkdown extends StatelessWidget {
           },
         );
       },
-      imageBuilder: (context, url, w, h) => _MdImage(url: resolveImageUrl(context, url, baseDir), width: w, height: h, onTap: onImage),
+      imageBuilder: (context, url, w, h) {
+        if (!allowRemoteImages) {
+          final uri = Uri.tryParse(url.trim());
+          if (uri == null || uri.hasAuthority || uri.hasScheme || url.contains(r'\')) {
+            return const Icon(Icons.hide_image_outlined, size: 18);
+          }
+        }
+        return _MdImage(url: resolveImageUrl(context, url, baseDir), width: w, height: h, onTap: onImage);
+      },
     );
   }
 }

@@ -134,6 +134,7 @@ class MarkdownReader extends StatefulWidget {
     this.header,
     this.lectureId = '',
     this.baseDir = '',
+    this.allowRemoteImages = true,
     this.onRef,
     this.maxWidth = 760,
     this.padding = const EdgeInsets.fromLTRB(Space.xl, Space.lg, Space.xl, Space.huge),
@@ -147,6 +148,7 @@ class MarkdownReader extends StatefulWidget {
   final MdReaderController controller;
   final Widget? header;
   final String lectureId, baseDir;
+  final bool allowRemoteImages;
   final ValueChanged<CoursiveRef>? onRef;
   final double maxWidth;
   final EdgeInsets padding;
@@ -431,6 +433,7 @@ class _MarkdownReaderState extends State<MarkdownReader> {
                 ),
                 child: decorate(i, CoursiveMarkdown(
                   doc.sections[i],
+                  allowRemoteImages: widget.allowRemoteImages,
                   style: tt.bodyLarge?.copyWith(height: 1.75),
                   lectureId: widget.lectureId,
                   baseDir: widget.baseDir,

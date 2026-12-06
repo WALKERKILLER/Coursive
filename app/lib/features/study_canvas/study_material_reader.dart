@@ -35,6 +35,7 @@ extension _StudyMaterialReader on StudyCanvasState {
           Center(child: Text(l10n.studyImageFailed)),
     ),
     'text' when c.markdownReader => _cardMaterial(c),
+    'text' when c.sources.any((a) => a.documentId.startsWith('desk-source/')) => Column(children: [Expanded(child:_plainCardText(c)), _deskSourceButtons(c.sources)]),
     'note' ||
     'explanation' ||
     'knowledge' ||
@@ -141,7 +142,7 @@ extension _StudyMaterialReader on StudyCanvasState {
           'lecture_id': card.sourceLectureId.isEmpty
               ? widget._player?.lectureId ?? ''
               : card.sourceLectureId,
-          'source': card.lessonNote || card.pinnedAnswer ? 'agent' : '',
+          'source': card.assistantMarkdown ? 'agent' : '',
         }),
         onBack: _closeMaterialReader,
         onEdit: document!.editable(card.layer) ? () => _text(card) : null,
@@ -451,7 +452,10 @@ extension _StudyMaterialReader on StudyCanvasState {
         (_inlinePDF && card.type == 'pdfdoc' && card.collapsed)) {
       return const SizedBox.shrink();
     }
-    final body = _materialBody(card);
+    Widget body = _materialBody(card);
+    if (card.type == 'text' && card.sources.any((a) => a.documentId.startsWith('desk-source/'))) {
+      body = Column(crossAxisAlignment: CrossAxisAlignment.stretch,children:[Expanded(child:body),_deskSourceButtons(card.sources)]);
+    }
     return card.type == 'video' || card.type == 'lecture'
         ? _snapshotVideo(card, _videoInput(body))
         : body;
@@ -546,6 +550,7 @@ extension _StudyMaterialReader on StudyCanvasState {
   Widget _materialBody(StudyCard card) => KeyedSubtree(
     key: _materialReaders.putIfAbsent(card.id, GlobalKey.new),
     child: switch (card.type) {
+      'video' when card.generation == 'desk-lecture' => _DeskLecturePreview(api:widget.api,lecture:card.documentId,open:()=>_playReadingReference(card.documentId,0)),
       'lecture' when widget.ctl.mediaLoading && widget.ctl.source == null =>
         const Center(child: CircularProgressIndicator()),
       'lecture' when widget.ctl.mediaError != null => Center(

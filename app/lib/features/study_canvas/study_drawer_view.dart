@@ -751,6 +751,7 @@ extension _DrawerView on _CanvasDrawerState {
       if (answer.isNotEmpty)
         CoursiveMarkdown(
           studyEvidenceMarkdown(answer, refs),
+          allowRemoteImages: false,
           style: tt.bodyMedium?.copyWith(height: 1.65),
           evidenceBuilder: (id, _) {
             final i = refs.indexWhere((r) => r['id'] == id);
@@ -994,7 +995,10 @@ class _HistoricalAsideState extends State<_HistoricalAside> {
           if (turns.isEmpty && draft.isEmpty) Text(l10n.drawerHistoricalEmpty),
           for (final t in turns) ...[
             Text('${t['question'] ?? ''}'),
-            CoursiveMarkdown(studyPlainAnswer('${t['answer'] ?? ''}')),
+            CoursiveMarkdown(
+              studyPlainAnswer('${t['answer'] ?? ''}'),
+              allowRemoteImages: false,
+            ),
             for (final e in studyTurnEvidence(t) ?? <Map>[])
               TextButton(
                 onPressed: () => widget.owner._drawerCitation(e),
