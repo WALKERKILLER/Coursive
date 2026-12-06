@@ -16,7 +16,7 @@ extension _StudyShapeInteraction on StudyCanvasState {
 
   void _watchShape(PointerEvent event) {
     if (!_presets[_presetIndex].shapeAssist ||
-        _cardHoldTimer != null ||
+        _contacts.cardHoldTimer != null ||
         _pressureTimer != null ||
         _shape != null ||
         !_ink) {
@@ -24,8 +24,9 @@ extension _StudyShapeInteraction on StudyCanvasState {
       return;
     }
     if (_shapeHoldOrigin != null &&
-        (event.localPosition - _shapeHoldOrigin!).distance <= 6)
+        (event.localPosition - _shapeHoldOrigin!).distance <= 6) {
       return;
+    }
     _cancelShapeHold();
     _shapeHoldOrigin = event.localPosition;
     final pointer = event.pointer;
@@ -35,20 +36,21 @@ extension _StudyShapeInteraction on StudyCanvasState {
           _drawingPointer != pointer ||
           _pressureTimer != null ||
           ModalRoute.of(context)?.isCurrent == false ||
-          _points.length < 3)
+          _inkGesture.points.length < 3) {
         return;
+      }
       final shape = recognizeStudyShape([
-        for (final p in _points) p.p,
+        for (final p in _inkGesture.points) p.p,
       ], zoom: document!.zoom);
-      final local = _pointers[pointer];
+      final local = _contacts.pointers[pointer];
       if (shape == null || local == null) return;
       _clearPrediction();
       _shape = shape;
       _shapeHandle = _world(local);
       final pressure =
-          _points.fold<double>(0, (a, b) => a + b.pressure) / _points.length;
+          _inkGesture.points.fold<double>(0, (a, b) => a + b.pressure) / _inkGesture.points.length;
       _shapePreview = [for (final p in shape.points) InkPoint(p, pressure)];
-      _clearPrefix();
+      _inkGesture.clearPrefix();
       _live.value++;
     });
   }

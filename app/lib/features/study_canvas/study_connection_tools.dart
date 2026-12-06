@@ -56,7 +56,7 @@ extension _StudyConnectionTools on StudyCanvasState {
   bool _moveConnectionPress(PointerMoveEvent e) {
     final press = _connectionPress;
     if (press == null || press.pointer != e.pointer) return false;
-    _pointers[e.pointer] = e.localPosition;
+    _contacts.pointers[e.pointer] = e.localPosition;
     final started =
         !press.dragged && (e.position - press.down).distance >= press.slop;
     if (started) press.dragged = true;
@@ -112,7 +112,7 @@ extension _StudyConnectionTools on StudyCanvasState {
     return Positioned.fill(
       child: AnimatedBuilder(
         animation: _camera,
-        builder: (_, __) {
+        builder: (_, _) {
           final curve = _connectionPaths(
             d,
             cards,
@@ -152,8 +152,9 @@ extension _StudyConnectionTools on StudyCanvasState {
             80,
           );
           void change(VoidCallback action) {
-            if (document != d || !d.connections.contains(link) || !editable)
+            if (document != d || !d.connections.contains(link) || !editable) {
               return;
+            }
             d.checkpoint();
             action();
             _update(() => _edgePanel = null);

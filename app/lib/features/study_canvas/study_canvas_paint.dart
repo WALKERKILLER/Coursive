@@ -1,0 +1,298 @@
+part of 'study_canvas.dart';
+
+/// The paper colour as shown: in dark mode each paper keeps a trace of its
+/// hue over the scheme's low container surface.
+Color studyPaperTone(int color, ColorScheme cs) =>
+    cs.brightness == Brightness.dark
+    ? Color.alphaBlend(
+        Color(color).withValues(alpha: color == 0xffffffff ? 0 : .06),
+        cs.surfaceContainerLow,
+      )
+    : Color(color);
+
+/// Reuse the card pixels only while two fingers move the camera. Its live
+/// widget tree stays mounted so scroll position, selection and editing survive.
+class _PinchWorldPreview extends StatelessWidget {
+  const _PinchWorldPreview({
+    required this.enabled,
+    required this.pinching,
+    required this.ratio,
+    required this.child,
+    this.panning,
+  });
+  final bool enabled;
+  final ValueListenable<bool> pinching;
+  final ValueListenable<bool>? panning;
+  final double ratio;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!enabled) return child;
+    return ListenableBuilder(
+      listenable: panning == null
+          ? pinching
+          : Listenable.merge([pinching, panning]),
+      child: child,
+      builder: (_, body) => _PinchCardPreview(
+        active: pinching.value || (panning?.value ?? false),
+        pixelRatio: ratio,
+        child: body!,
+      ),
+    );
+  }
+}
+
+class _PinchCardPreview extends StatefulWidget {
+  const _PinchCardPreview({
+    required this.active,
+    required this.pixelRatio,
+    required this.child,
+  });
+  final double pixelRatio;
+  final bool active;
+  final Widget child;
+
+  @override
+  State<_PinchCardPreview> createState() => _PinchCardPreviewState();
+}
+
+class _PinchCardPreviewState extends State<_PinchCardPreview> {
+  late final _controller = SnapshotController(allowSnapshotting: widget.active);
+
+  @override
+  void didUpdateWidget(_PinchCardPreview oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _controller.allowSnapshotting = widget.active;
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    return MediaQuery(
+      data: media.copyWith(devicePixelRatio: widget.pixelRatio),
+      child: SnapshotWidget(
+        controller: _controller,
+        mode: SnapshotMode.permissive,
+        child: MediaQuery(data: media, child: widget.child),
+      ),
+    );
+  }
+}
+
+class _Paper extends CustomPainter {
+  _Paper({
+    this.document,
+    super.repaint,
+    this.style = 'ruled',
+    this.color = 0xffffffff,
+    this.scheme,
+  });
+  final String style;
+  final int color;
+  final StudyDocument? document;
+
+  /// Tones the paper for dark mode; null paints [color] as stored.
+  final ColorScheme? scheme;
+  @override
+  void paint(Canvas c, Size s) {
+    final tone = scheme == null ? Color(color) : studyPaperTone(color, scheme!);
+    c.drawRect(Offset.zero & s, Paint()..color = tone);
+    if (style == 'blank') return;
+    var spacing = document == null ? 14.0 : 36 * document!.zoom;
+    while (document != null && spacing < 22) {
+      spacing *= 2;
+    }
+    final camera = document?.camera ?? Offset.zero;
+    final line = Paint()
+      ..color = tone.computeLuminance() > .5
+          ? const Color(0x1826354a)
+          : const Color(0x1fffffff)
+      ..strokeWidth = .7;
+    for (var y = camera.dy % spacing; y < s.height; y += spacing) {
+      if (style == 'ruled' || style == 'grid') {
+        c.drawLine(Offset(0, y), Offset(s.width, y), line);
+      } else {
+        for (var x = camera.dx % spacing; x < s.width; x += spacing) {
+          c.drawCircle(Offset(x, y), .8, line);
+        }
+      }
+    }
+    if (style == 'grid') {
+      for (var x = camera.dx % spacing; x < s.width; x += spacing) {
+        c.drawLine(Offset(x, 0), Offset(x, s.height), line);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Paper old) => true;
+}
+
+/// A paused drawing is sampled once. Keep this separate from live ink so a
+/// stylus move does not submit thousands of old brush paths to the GPU.
+class _StoredInkLayer extends StatefulWidget {
+  const _StoredInkLayer({
+    required this.painter,
+    required this.cache,
+    required this.pixelRatio,
+  });
+  final _InkScene painter;
+  final bool cache;
+  final double pixelRatio;
+  @override
+  State<_StoredInkLayer> createState() => _StoredInkLayerState();
+}
+
+class _StoredInkLayerState extends State<_StoredInkLayer> {
+  late final controller = SnapshotController(allowSnapshotting: widget.cache);
+  @override
+  void didUpdateWidget(_StoredInkLayer old) {
+    super.didUpdateWidget(old);
+    controller.allowSnapshotting = widget.cache;
+    if (widget.cache &&
+        (widget.painter.shouldRepaint(old.painter) ||
+            (widget.pixelRatio - old.pixelRatio).abs() > .001)) {
+      controller.clear();
+    }
+  }
+
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = RepaintBoundary(
+      child: CustomPaint(isComplex: true, painter: widget.painter),
+    );
+    if (!widget.cache) return ink;
+    return MediaQuery(
+      data: MediaQuery.of(context)
+          .copyWith(devicePixelRatio: widget.pixelRatio),
+      child: SnapshotWidget(controller: controller, child: ink),
+    );
+  }
+}
+
+class _InkScene extends CustomPainter {
+  _InkScene(this.ink, this.stage);
+  final List<(StudyStroke, bool)> ink;
+  final Rect stage;
+
+  // Capture both stroke identity and paper color: card visibility and the
+  // document can change in place between paints, including after undo.
+  static List<(StudyStroke, bool)> visible(
+    StudyDocument d,
+    Iterable<StudyStroke> strokes,
+    Rect viewport,
+    bool inlinePDF,
+    bool dark,
+  ) {
+    if (strokes is List<StudyStroke> && strokes.isEmpty) return const [];
+    final cards = {for (final card in d.cards) card.id: card};
+    final layers = {
+      for (final l in d.layers)
+        if (l.visible) l.id,
+    };
+    final printed = dark
+        ? {
+            for (final card in d.cards)
+              if (studyOnPrintedPage(card.type)) card.id,
+          }
+        : const <String>{};
+    final inCard = inlinePDF
+        ? {
+            for (final card in d.cards)
+              if ((card.type == 'pdfdoc' && !card.collapsed) ||
+                  (card.type == 'pdf' &&
+                      card.pdfColumn.isNotEmpty &&
+                      cards[card.pdfColumn]?.type == 'pdfdoc'))
+                card.id,
+          }
+        : const <String>{};
+    final visible = <(StudyStroke, bool)>[];
+    for (final stroke in strokes) {
+      if (!stroke.bounds.overlaps(viewport) ||
+          !layers.contains(stroke.layer) ||
+          inCard.contains(stroke.anchor)) {
+        continue;
+      }
+      final card = cards[stroke.anchor];
+      if (card != null &&
+          (card.collapsed || (stroke.page != 0 && stroke.page != card.page))) {
+        continue;
+      }
+      visible.add((stroke, dark && !printed.contains(stroke.anchor)));
+    }
+    return visible;
+  }
+
+  @override
+  void paint(Canvas c, Size s) {
+    c.save();
+    c.translate(-stage.left, -stage.top);
+    for (final (stroke, dark) in ink) {
+      stroke.paint(c, dark: dark);
+    }
+    c.restore();
+  }
+
+  @override
+  bool shouldRepaint(_InkScene old) =>
+      old.stage != stage || !listEquals(ink, old.ink);
+  @override
+  bool shouldRebuildSemantics(_InkScene old) => false;
+}
+
+class _InkTail extends CustomPainter {
+  _InkTail({
+    required this.document,
+    required this.points,
+    required this.start,
+    required this.color,
+    required this.width,
+    required this.tool,
+    required this.brush,
+    required this.darkPaper,
+    required Listenable repaint,
+  }) : super(repaint: repaint);
+  final StudyDocument document;
+  final List<InkPoint> Function() points;
+  final int Function() start, color;
+  final double Function() width;
+  final StudyTool Function() tool;
+  final StudyBrush Function() brush;
+  final bool Function() darkPaper;
+  @override
+  void paint(Canvas c, Size s) {
+    final p = points();
+    if (p.isEmpty) return;
+    c.save();
+    c.translate(document.camera.dx, document.camera.dy);
+    c.scale(document.zoom);
+    paintInk(
+      c,
+      start() == 0 ? p : p.sublist(start()),
+      color(),
+      width(),
+      tool() == StudyTool.highlighter ? 'highlighter' : 'pen',
+      brush: brush(),
+      darkPaper: darkPaper(),
+    );
+    c.restore();
+  }
+
+  @override
+  bool shouldRepaint(_InkTail old) => true;
+  @override
+  bool shouldRebuildSemantics(_InkTail old) => false;
+}
