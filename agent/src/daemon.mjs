@@ -197,6 +197,20 @@ export const patchCanvas = (id, changes) => api('PATCH', canvasPath(id), changes
 export const deleteCanvas = (id, { onlyEmpty = false } = {}) => api('DELETE', canvasPath(id) + (onlyEmpty ? '?only_empty=1' : ''));
 // Copies a card of another canvas into id's files; the caller places and saves it.
 export const forkCard = (id, sourceCanvasId, sourceCardId) => api('POST', canvasPath(id) + '/fork-card', { source_canvas_id: sourceCanvasId, source_card_id: sourceCardId });
+// Short card, connection and file inventory for an optional viewport.
+export function canvasManifest(id, viewport, maxBytes) {
+  const query = new URLSearchParams();
+  if (Array.isArray(viewport) && viewport.length === 4 && Array.from(viewport).every(Number.isFinite)) {
+    for (const [index, name] of ['x', 'y', 'w', 'h'].entries()) {
+      query.set(name, String(viewport[index]));
+    }
+  }
+  if (maxBytes !== undefined) query.set('max_bytes', String(maxBytes));
+  return get(canvasPath(id) + '/manifest' + (query.size ? '?' + query : ''));
+}
+export const canvasSessions = id => get(canvasPath(id)+"/sessions");
+export const bindCanvasSession = (id,session) => hostApi("PUT",canvasPath(id)+"/sessions/"+encodeURIComponent(session));
+
 // Card notes kept with a canvas; never a source to cite.
 export const canvasMemory = (id) => get(canvasPath(id) + '/memory');
 export const patchCardMemory = (id, card, patch) => api('PATCH', canvasPath(id) + '/memory/cards/' + encodeURIComponent(card), patch);

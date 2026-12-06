@@ -96,6 +96,10 @@ func (l *Library) materialOwner(ctx context.Context, root *os.Root, id string) (
 }
 
 func (l *Library) canvasFolderRoot(ctx context.Context, id string) (*os.Root, string, error) {
+	return l.openCanvasFolderRoot(ctx, id, true)
+}
+
+func (l *Library) openCanvasFolderRoot(ctx context.Context, id string, initialize bool) (*os.Root, string, error) {
 	library, err := os.OpenRoot(l.Root)
 	if err != nil {
 		return nil, "", err
@@ -113,6 +117,9 @@ func (l *Library) canvasFolderRoot(ctx context.Context, id string) (*os.Root, st
 		}
 		dir = c.Dir
 		if dir == "" {
+			if !initialize {
+				return nil, "", os.ErrNotExist
+			}
 			dir, err = l.EnsureCourse(ctx, course)
 			if err != nil {
 				return nil, "", err
@@ -132,6 +139,9 @@ func (l *Library) canvasFolderRoot(ctx context.Context, id string) (*os.Root, st
 	}
 	defer parent.Close()
 	if _, err = parent.Lstat("materials"); errors.Is(err, os.ErrNotExist) {
+		if !initialize {
+			return nil, "", os.ErrNotExist
+		}
 		if err = initializeMaterialFolder(parent, course != ""); err != nil {
 			return nil, "", err
 		}

@@ -79,6 +79,7 @@ test('canvas list and unified search clients use canonical ids and the shared qu
  const prior=process.env.COURSIVE_URL;process.env.COURSIVE_URL=`http://127.0.0.1:${server.address().port}`;
  try{
   const c=await import('./daemon.mjs?canvas-list-test');
+  for (const viewport of [[1,2], [0,0,NaN,2], [0,1,2,3]]) await c.canvasManifest('nb:x',viewport,2048);
   await c.listCanvases({packId:'os',limit:5});
   await c.createCanvas('复习',['os']);
   await c.patchCanvas('lec:a/b',{pinned:true});
@@ -90,6 +91,9 @@ test('canvas list and unified search clients use canonical ids and the shared qu
   await c.exportCanvasBundle('nb:x',{media:true});
   await c.importCanvasBundle(Buffer.from('zip'));
   assert.deepEqual(seen,[
+   ['GET','/api/canvases/nb%3Ax/manifest?max_bytes=2048',null],
+   ['GET','/api/canvases/nb%3Ax/manifest?max_bytes=2048',null],
+   ['GET','/api/canvases/nb%3Ax/manifest?x=0&y=1&w=2&h=3&max_bytes=2048',null],
    ['GET','/api/canvases?pack_id=os&limit=5',null],
    ['POST','/api/canvases','{"title":"复习","pack_ids":["os"]}'],
    ['PATCH','/api/canvases/lec%3Aa%2Fb','{"pinned":true}'],
