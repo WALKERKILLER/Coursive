@@ -50,7 +50,7 @@ class ShellFixtureApi extends FixtureApi {
 
   @override
   Future<dynamic> get(String path, [Map<String, String>? query]) async {
-    if (path == '/api/notebooks/$fixtureNotebook/canvas')
+    if (path == '/api/canvases/nb%3A$fixtureNotebook/document')
       return studyCanvas(fixtureNotebook);
     return super.get(path, query);
   }
@@ -59,7 +59,7 @@ class ShellFixtureApi extends FixtureApi {
   bool failSaves = false;
   @override
   Future<dynamic> put(String path, Object body) async {
-    if (path == '/api/notebooks/$fixtureNotebook/canvas') {
+    if (path == '/api/canvases/nb%3A$fixtureNotebook/document') {
       if (failSaves) throw StateError('offline');
       return saveStudyCanvas(fixtureNotebook, body as Map<String, dynamic>);
     }

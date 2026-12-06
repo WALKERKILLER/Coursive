@@ -316,7 +316,7 @@ extension _StudyMaterialReader on StudyCanvasState {
       check();
       final name = 'frame-$ms.png';
       final result = widget.standalone
-          ? await widget.api.upload('/api/notebooks/${widget.notebookId}/assets', {'name': name}, Stream.value(bytes), bytes.length)
+          ? await widget.api.upload('${widget.api.notebookCanvasPath(widget.notebookId!)}/assets', {'name': name}, Stream.value(bytes), bytes.length)
           : await widget.api.importStudyAsset(widget.ctl.lectureId, name, Stream.value(bytes), bytes.length);
       check();
       final card = StudyCard.fromJson(

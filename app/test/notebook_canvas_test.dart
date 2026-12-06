@@ -33,13 +33,13 @@ class _NotebookApi extends FixtureApi {
   _NotebookApi() : super(StudyDocument().json());
   @override
   Future<dynamic> get(String path, [Map<String, String>? query]) async {
-    expect(path, '/api/notebooks/$bookId/canvas');
+    expect(path, '/api/canvases/nb%3A$bookId/document');
     return doc;
   }
 
   @override
   Future<dynamic> put(String path, Object body) async {
-    expect(path, '/api/notebooks/$bookId/canvas');
+    expect(path, '/api/canvases/nb%3A$bookId/document');
     return doc = {
       ...body as Map<String, dynamic>,
       'revision': (doc['revision'] as int) + 1,

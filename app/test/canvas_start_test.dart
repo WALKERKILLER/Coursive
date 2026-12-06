@@ -86,7 +86,7 @@ void main() {
     );
     await t.pumpAndSettle();
     expect(api.created, ['Review']);
-    expect(api.uploads, ['/api/notebooks/$fixtureNotebook/assets Review.md']);
+    expect(api.uploads, ['/api/canvases/nb%3A$fixtureNotebook/assets Review.md']);
     await t.tap(find.byTooltip('返回').first);
     await t.pumpAndSettle();
     expect(api.doc['objects'].single['title'], 'Review.md');

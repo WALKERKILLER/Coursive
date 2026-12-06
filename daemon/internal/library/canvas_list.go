@@ -61,7 +61,8 @@ type canvasRef struct {
 	metaUpdated                       int64
 }
 
-func splitCanvasID(id string) (kind, raw string, err error) {
+// SplitCanvasID resolves the typed identity used by canvas endpoints.
+func SplitCanvasID(id string) (kind, raw string, err error) {
 	if raw, ok := strings.CutPrefix(id, "nb:"); ok && notebookID.MatchString(raw) {
 		return "notebook", raw, nil
 	}
@@ -92,7 +93,7 @@ func readLectureCanvasMeta(root *os.Root, dir string) (lectureCanvasMeta, error)
 
 // canvasRefLocked resolves id without creating directories. The caller holds studyMu.
 func (l *Library) canvasRefLocked(ctx context.Context, root *os.Root, id string) (canvasRef, error) {
-	kind, raw, err := splitCanvasID(id)
+	kind, raw, err := SplitCanvasID(id)
 	if err != nil {
 		return canvasRef{}, err
 	}
@@ -372,7 +373,7 @@ func (l *Library) CreateCanvas(ctx context.Context, title string, packs []string
 }
 
 func (l *Library) PatchCanvas(ctx context.Context, id string, p CanvasPatch) (CanvasSummary, error) {
-	kind, raw, err := splitCanvasID(id)
+	kind, raw, err := SplitCanvasID(id)
 	if err != nil {
 		return CanvasSummary{}, err
 	}
