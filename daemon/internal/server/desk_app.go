@@ -127,7 +127,8 @@ func (b *appBridge) expire(now time.Time) {
 	for k, a := range b.actions {
 		if !now.Before(a.Deadline) && a.State == "pending" {
 			a.State = "expired"
-			if a.Approved {
+			if a.Approved && a.Name == "create_canvas" {
+				a.State = "accepted"
 				a.Failure = "画布切换未在时限内完成，已创建的画布保留"
 			}
 		}
@@ -272,20 +273,23 @@ func (s *Server) runAppTool(w http.ResponseWriter, r *http.Request, g appGrant) 
 		if a == nil || a.Session != g.Session {
 			return nil, apiError{404, "操作不存在"}
 		}
-		out := map[string]any{"request_id": a.ID, "state": a.State}
-		if a.State != "pending" {
-			out["receipt"] = a.Receipt
-			out["reason"] = a.Failure
-		}
-		if a.State == "accepted" && a.Binding != nil {
-			if f := s.activeDesk(); a.Target == focusCanvas(f) && f.epoch == a.Binding["view"] {
-				out["binding"] = a.Binding
-			}
-		}
-		return out, nil
+		return s.actionStatus(a), nil
 	default:
 		return s.appCatalog(w, r, g, name)
 	}
+}
+func (s *Server) actionStatus(a *appAction) map[string]any {
+	out := map[string]any{"request_id": a.ID, "state": a.State}
+	if a.Receipt != nil || a.State != "pending" {
+		out["receipt"] = a.Receipt
+		out["reason"] = a.Failure
+	}
+	if a.State == "accepted" && a.Binding != nil {
+		if f := s.activeDesk(); a.Target == focusCanvas(f) && f.epoch == a.Binding["view"] {
+			out["binding"] = a.Binding
+		}
+	}
+	return out
 }
 func (s *Server) documentFor(ctx context.Context, canvas string) (library.StudyDocument, error) {
 	k, id, e := library.SplitCanvasID(canvas)
@@ -306,7 +310,7 @@ func (s *Server) foregroundActions(_ http.ResponseWriter, _ *http.Request) (any,
 	b.expire(time.Now())
 	out := []appAction{}
 	for _, a := range b.actions {
-		if a.State == "pending" && !a.Approved {
+		if a.State == "pending" {
 			out = append(out, *a)
 		}
 	}
@@ -358,6 +362,9 @@ func (s *Server) stageAppAction(w http.ResponseWriter, r *http.Request, g appGra
 	if err := deskBody(w, r, &q); err != nil {
 		return nil, err
 	}
+	if g.View != "" && (name == "create_canvas" || q.Canvas != g.Canvas) {
+		return nil, apiError{403, "画布授权仅限当前画布"}
+	}
 	if name == "create_canvas" {
 		if strings.TrimSpace(q.Title) == "" || len([]rune(q.Title)) > 160 || q.Canvas != "" {
 			return nil, library.ErrStudyInvalid
@@ -374,9 +381,21 @@ func (s *Server) stageAppAction(w http.ResponseWriter, r *http.Request, g appGra
 	}
 	nonce := q.RequestID
 	q.RequestID = ""
-	return s.queueAppAction(g, name, nonce, q)
+	a, err := s.registerAppAction(g, name, nonce, q)
+	if err != nil {
+		return nil, err
+	}
+	if a.State == "pending" && !a.Approved {
+		if err := s.applyAppAction(r.Context(), a); err != nil {
+			if a.Target == "" || a.Name != "create_canvas" {
+				delete(s.bridge.actions, a.ID)
+			}
+			return nil, err
+		}
+	}
+	return s.actionStatus(a), nil
 }
-func (s *Server) queueAppAction(g appGrant, name, nonce string, input any) (any, error) {
+func (s *Server) registerAppAction(g appGrant, name, nonce string, input any) (*appAction, error) {
 	if len(nonce) > 128 {
 		return nil, library.ErrStudyLimit
 	}
@@ -385,11 +404,11 @@ func (s *Server) queueAppAction(g appGrant, name, nonce string, input any) (any,
 		return nil, e
 	}
 	for _, a := range s.bridge.actions {
-		if a.Session != g.Session || a.Name != name || a.Nonce != nonce {
+		if nonce == "" || a.Session != g.Session || a.Name != name || a.Nonce != nonce {
 			continue
 		}
 		if string(a.Input) == string(data) {
-			return map[string]string{"request_id": a.ID, "state": a.State}, nil
+			return a, nil
 		}
 		if nonce != "" {
 			return nil, library.ErrStudyConflict
@@ -403,8 +422,7 @@ func (s *Server) queueAppAction(g appGrant, name, nonce string, input any) (any,
 		a.Target = ""
 	}
 	s.bridge.actions[a.ID] = a
-	s.publishAction(a)
-	return map[string]string{"request_id": a.ID, "state": a.State}, nil
+	return a, nil
 }
 func (s *Server) decideAppAction(_ http.ResponseWriter, r *http.Request) (any, error) {
 	b := &s.bridge

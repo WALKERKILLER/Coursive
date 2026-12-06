@@ -8,7 +8,11 @@ import 'canvas_start.dart';
 
 /// Surfaces pending requests even when the app started without a canvas.
 class ExternalActionInbox with WidgetsBindingObserver {
-  ExternalActionInbox(this.app, this.context) {
+  ExternalActionInbox(
+    this.app,
+    this.context, {
+    this.navigate = openCanvasSummary,
+  }) {
     WidgetsBinding.instance.addObserver(this);
     _events = app.events
         .where((event) => event['type'] == 'desk_action')
@@ -17,6 +21,8 @@ class ExternalActionInbox with WidgetsBindingObserver {
     WidgetsBinding.instance.addPostFrameCallback((_) => _connectionChanged());
   }
 
+  final Future<void> Function(BuildContext, Map) navigate;
+  String? _opening;
   final AppState app;
   final BuildContext context;
   late final StreamSubscription<Map<String, dynamic>> _events;
@@ -53,12 +59,43 @@ class ExternalActionInbox with WidgetsBindingObserver {
         _again = false;
         final requests = await app.api.get('/api/desk-actions') as List;
         if (_closed || !context.mounted) return;
-        if (_shown != null && !requests.any((r) => r['request_id'] == _shown)) {
+        final nav = requests
+            .whereType<Map>()
+            .where(
+              (r) =>
+                  r['action'] == 'create_canvas' ||
+                  r['action'] == 'open_canvas',
+            )
+            .firstOrNull;
+        if (nav == null) {
+          _opening = null;
+        } else if (nav['request_id'] != _opening &&
+            nav['canvas_id'] is String) {
+          _opening = nav['request_id'];
+          unawaited(
+            navigate(context, {
+              'id': nav['canvas_id'],
+              'title': (nav['input'] as Map?)?['title'] ?? '',
+            }).catchError((Object error) {
+              _opening = null;
+              _error(error);
+            }),
+          );
+        }
+        final reviews = requests
+            .whereType<Map>()
+            .where(
+              (r) =>
+                  r['action'] != 'create_canvas' &&
+                  r['action'] != 'open_canvas',
+            )
+            .toList();
+        if (_shown != null && !reviews.any((r) => r['request_id'] == _shown)) {
           _banner?.close();
           _shown = null;
           _banner = null;
         }
-        if (_shown == null && requests.isNotEmpty) _show(requests.first as Map);
+        if (_shown == null && reviews.isNotEmpty) _show(reviews.first);
       } while (_again);
     } catch (error) {
       // Reconnect and the next action event retry the owner-only inbox.
@@ -92,56 +129,26 @@ class ExternalActionInbox with WidgetsBindingObserver {
   }
 
   Future<void> _decide(String id, String action) async {
-    final messenger = ScaffoldMessenger.of(context);
-    final l = AppLocalizations.of(context);
     try {
-      final result = await app.api.post('/api/desk-actions/$id/$action') as Map;
+      await app.api.post('/api/desk-actions/$id/$action');
       if (_closed || !context.mounted) return;
       _banner?.close();
       _shown = null;
       _banner = null;
-      if (action == 'accept') {
-        if (result['open'] == true) {
-          unawaited(
-            openCanvasSummary(context, {
-              'id': result['canvas_id'],
-              'title': result['title'] ?? '',
-            }),
-          );
-        }
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text(l.bridgeConfirmed),
-            action: SnackBarAction(
-              label: l.commonUndo,
-              onPressed: () async {
-                try {
-                  final undo =
-                      await app.api.post('/api/desk-actions/$id/undo') as Map;
-                  if (_closed || !context.mounted || undo['undone'] != true)
-                    return;
-                  final target = undo['restore_canvas'];
-                  if (target is String && target.isNotEmpty) {
-                    unawaited(openCanvasSummary(context, {'id': target}));
-                  } else if (undo.containsKey('restore_canvas')) {
-                    Navigator.of(
-                      context,
-                      rootNavigator: true,
-                    ).popUntil((r) => r.isFirst);
-                  }
-                } catch (e) {
-                  if (!_closed)
-                    messenger.showSnackBar(SnackBar(content: Text('$e')));
-                }
-              },
-            ),
-          ),
-        );
-      }
       await refresh();
-    } catch (e) {
-      if (!_closed) messenger.showSnackBar(SnackBar(content: Text('$e')));
+    } catch (error) {
+      _error(error);
+      await refresh();
     }
+  }
+
+  void _error(Object error) {
+    if (_closed || !context.mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.clearSnackBars();
+    messenger.showSnackBar(
+      SnackBar(content: Text('$error'), duration: const Duration(seconds: 2)),
+    );
   }
 
   void dispose() {

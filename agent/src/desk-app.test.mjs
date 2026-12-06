@@ -22,11 +22,13 @@ test("app and view grants stay private, status polling is read-only", async t=>{
  const url="http://127.0.0.1:"+srv.address().port;
  await writeFile(join(dir,"app-desk.json"),JSON.stringify({url,pair:"pair-only"}));
  const call=appDeskClient(dir);
- await call("create_canvas",{title:"Example"});
+ const created=await call("create_canvas",{title:"Example"});
+ assert.equal(JSON.parse(created[0].text).state,"accepted");
+ assert.equal(JSON.parse(created[0].text).binding.key,undefined);
  const returned=await call("get_action_status",{request_id:"r"});
  assert.deepEqual(JSON.parse(returned[0].text).binding,{canvas_id:"nb:fixture",base:"base"});
  await call("read_material_passage",{canvas_id:"nb:fixture",path:"a.md"});
- assert.deepEqual(seen.map(x=>x[1]),["Bearer pair-only","Bearer catalog-grant","Bearer catalog-grant","Bearer view-grant"]);
+ assert.deepEqual(seen.map(x=>x[1]),["Bearer pair-only","Bearer catalog-grant","Bearer catalog-grant","Bearer catalog-grant","Bearer view-grant"]);
  assert.deepEqual(deskTools.map(t=>t.name),["canvas_map","source_slice","locate","propose"]);
  assert.ok(appTools.some(t=>t.name==="get_action_status"));
 });

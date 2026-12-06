@@ -103,8 +103,7 @@ func (f *appFixture) bindAction(key, name string, args map[string]any) (string, 
 	f.t.Helper()
 	a := f.tool(key, name, args, 200).(map[string]any)
 	id := a["request_id"].(string)
-	result := f.decide(id, "accept")
-	canvas := result["canvas_id"].(string)
+	canvas := a["receipt"].(map[string]any)["canvas_id"].(string)
 	k, raw, e := library.SplitCanvasID(canvas)
 	if e != nil {
 		f.t.Fatal(e)
@@ -137,11 +136,12 @@ func TestAppBridgeScopeReceiptsAndFocus(t *testing.T) {
 		t.Fatal("duplicate request")
 	}
 	f.tool(other, "get_action_status", map[string]string{"request_id": id}, 404)
-	got := f.decide(id, "accept")
-	if got["state"] != "pending" || got["open"] != true {
+	if staged["state"] != "pending" || staged["binding"] != nil {
 		t.Fatal("binding returned before the focus acknowledgment")
 	}
 	canvas, scope := f.bindAction(key, "create_canvas", args)
+	f.tool(scope, "open_canvas", map[string]string{"canvas_id": "lec:science-1"}, 403)
+	f.tool(scope, "create_canvas", map[string]string{"title": "Outside"}, 403)
 	list, e := f.server.Lib.Notebooks("math")
 	if e != nil || len(list) != 1 {
 		t.Fatal("duplicate canvas", e, len(list))
@@ -172,22 +172,19 @@ func TestAppBridgeScopeReceiptsAndFocus(t *testing.T) {
 func TestAppBridgeExpiryDismissAndLoopback(t *testing.T) {
 	f := newAppFixture(t)
 	key := f.grant()["key"].(string)
-	for i, want := range []string{"dismissed", "expired"} {
-		a := f.tool(key, "create_canvas", map[string]string{"title": want}, 200).(map[string]any)
-		id := a["request_id"].(string)
-		if i == 0 {
-			f.decide(id, "dismiss")
-		} else {
-			f.server.bridge.actions[id].Deadline = time.Now().Add(-time.Minute)
-		}
-		state := f.tool(key, "get_action_status", map[string]string{"request_id": id}, 200).(map[string]any)
-		if state["state"] != want {
-			t.Fatal(state["state"])
-		}
+	a := f.tool(key, "create_canvas", map[string]any{"title": "Offline", "open_in_app": false}, 200).(map[string]any)
+	if a["state"] != "accepted" || a["binding"] != nil {
+		t.Fatal(a)
 	}
-	items, _ := f.server.Lib.Notebooks("")
-	if len(items) != 0 {
-		t.Fatal("unapproved request wrote a canvas")
+	id := a["receipt"].(map[string]any)["canvas_id"]
+	nav := f.tool(key, "open_canvas", map[string]any{"canvas_id": id}, 200).(map[string]any)
+	if nav["binding"] != nil || nav["state"] != "pending" {
+		t.Fatal(nav)
+	}
+	f.server.bridge.actions[nav["request_id"].(string)].Deadline = time.Now().Add(-time.Minute)
+	status := f.tool(key, "get_action_status", map[string]any{"request_id": nav["request_id"]}, 200).(map[string]any)
+	if status["state"] != "expired" || status["binding"] != nil {
+		t.Fatal(status)
 	}
 	k := sha256.Sum256([]byte(key))
 	lease := f.server.bridge.grants[k]

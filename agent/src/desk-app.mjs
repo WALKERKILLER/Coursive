@@ -1,3 +1,4 @@
+import {setTimeout as delay} from "node:timers/promises";
 import {readFile} from "node:fs/promises";
 import {homedir} from "node:os";
 import {join} from "node:path";
@@ -17,8 +18,8 @@ export const appTools=[
  tool("search_library","Search indexed study material. Read a passage to obtain source evidence.",{query:str,course_id:str,canvas_id:str,kinds:strings,limit:num},["query"]),
  tool("read_transcript","Read a bounded transcript in milliseconds and obtain a source token.",{lecture_id:str,from_ms:num,to_ms:num,expected_fingerprint:str},["lecture_id"]),
  tool("read_material_passage","Read UTF-16 text coordinates of a canvas material and obtain a source token.",{canvas_id:str,path:str,offset:num,limit:num,expected_fingerprint:str},["canvas_id","path"]),
- tool("create_canvas","Request foreground approval to create a canvas. Poll get_action_status.",{title:str,course_id:str,open_in_app:{type:"boolean"},request_id:str},["title"]),
- tool("open_canvas","Request a foreground canvas switch. Poll get_action_status for the confirmed binding.",{canvas_id:str,request_id:str},["canvas_id"]),
+ tool("create_canvas","Create a local canvas immediately; navigation binds after foreground focus.",{title:str,course_id:str,open_in_app:{type:"boolean"},request_id:str},["title"]),
+ tool("open_canvas","Switch directly to a canvas. Poll get_action_status for the confirmed binding.",{canvas_id:str,request_id:str},["canvas_id"]),
  tool("get_action_status","Read the state and receipt of a request from this session.",{request_id:str},["request_id"]),
 ];
 
@@ -72,8 +73,15 @@ export function appDeskClient(directory=join(process.env.XDG_DATA_HOME||join(hom
   }
   const key=scoped?current.binding?.key:current.key;
   if(!key)throw Error("请先在前台确认打开目标画布");
-  const result=await post(origin,"/desk/app/tool/"+name,key,args,signal);
-  if(name==="get_action_status"&&result.binding){
+  let result=await post(origin,"/desk/app/tool/"+name,key,args,signal);
+  if ((name==="open_canvas" || name==="create_canvas") && result.state==="pending") {
+   current.binding=undefined;
+   for(let i=0;i<10 && result.state==="pending";i++){
+    await delay(100,undefined,{signal});
+    result=await post(origin,"/desk/app/tool/get_action_status",current.key,{request_id:result.request_id},signal);
+   }
+  }
+  if(result.binding){
    current.binding=result.binding;
    result.binding={canvas_id:result.binding.canvas_id,base:result.receipt?.base};
   }
