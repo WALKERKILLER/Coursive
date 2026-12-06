@@ -152,7 +152,7 @@ extension _StudyImport on StudyCanvasState {
               type: 'text',
               layer: d.activeLayer,
               generation: 'import-pending',
-              title: inputs[i]?.name ?? filePath.posix.basename(courseware!),
+              title: inputs[i]?.name ?? file_path.posix.basename(courseware!),
               rect: Rect.fromLTWH(
                 center.dx - 160 + i * 650,
                 center.dy - 60,
@@ -228,7 +228,7 @@ extension _StudyImport on StudyCanvasState {
       final dynamic result;
       if (file != null) {
         final length = await file.length();
-        final ext = filePath
+        final ext = file_path
             .extension(file.name)
             .toLowerCase()
             .replaceFirst('.', '');
@@ -348,7 +348,7 @@ extension _StudyImport on StudyCanvasState {
     if (base == null ||
         card.source.isEmpty ||
         (card.generation != 'file-original' && !_officeExtensions.contains(
-          filePath.posix
+          file_path.posix
               .extension(card.source)
               .toLowerCase()
               .replaceFirst('.', ''),
@@ -359,11 +359,11 @@ extension _StudyImport on StudyCanvasState {
         ? 'notebooks/${widget.notebookId}'
         : widget.ctl.lecture?.dir;
     if (scope == null || scope.isEmpty) return;
-    final folder = filePath.join(base, scope, 'study-assets');
-    final path = filePath.normalize(filePath.join(base, card.source));
+    final folder = file_path.join(base, scope, 'study-assets');
+    final path = file_path.normalize(file_path.join(base, card.source));
     try {
       final local = await File(path).resolveSymbolicLinks();
-      if (filePath.isWithin(await Directory(folder).resolveSymbolicLinks(), local) &&
+      if (file_path.isWithin(await Directory(folder).resolveSymbolicLinks(), local) &&
           (card.generation == 'file-original' && !Platform.isAndroid ? await revealPath(local) : await openStudyOriginal(local))) {
         return;
       }

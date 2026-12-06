@@ -11,17 +11,18 @@ extension _StudyTransforms on StudyCanvasState {
           .globalToLocal(global);
 
   void _finishTransform({bool cancel = false}) {
-    final session = _transformSession;
-    _transformSession = null;
-    _transformPointer = null;
-    _transformCorner = null;
-    _rotatePivot = null;
+    final session = _transform.transformSession;
+    _transform.transformSession = null;
+    _transform.transformPointer = null;
+    _transform.transformCorner = null;
+    _transform.rotatePivot = null;
     _dragCard = null;
     if (session == null) return;
-    if (cancel)
+    if (cancel) {
       session.cancel();
-    else
+    } else {
       session.commit();
+    }
     final crop = _regionSelection;
     if (_selectionReady && crop != null) {
       if (!cancel && session.allowed && session.changed) {
@@ -38,83 +39,86 @@ extension _StudyTransforms on StudyCanvasState {
     }
     _scene.value++;
     _cursor.value++;
-    if (mounted) _update(() => _rotationLabel = null);
+    if (mounted) _update(() => _transform.rotationLabel = null);
     if (!cancel) unawaited(flush());
   }
 
   void _beginGrip(PointerDownEvent e, {int? corner}) {
-    if (_transformSession != null ||
+    if (_transform.transformSession != null ||
         _drawingPointer != null ||
-        _cardLinkDrag != null)
+        _cardLinkDrag != null) {
       return;
+    }
     final d = document!,
         bounds = _selectionReady ? _selectionBounds : _boundsOfSelection();
-    if (bounds == null || !d.canRotateSelection(_selection, _detail.strokeIds))
+    if (bounds == null || !d.canRotateSelection(_selection, _detail.strokeIds)) {
       return;
+    }
     final single = _singleFrameCard;
     final corners = single == null
         ? _rectCorners(bounds)
         : StudyCardTransform(single).corners;
     final local = _surfacePoint(e.position), world = _world(local);
     final pivot = corner == null ? bounds.center : corners[(corner + 2) % 4];
-    _transformSession = StudyTransformSession(
+    _transform.transformSession = StudyTransformSession(
       d,
       Set.of(_selection),
       Set.of(_detail.strokeIds),
       pivot: pivot,
     );
-    _transformPointer = e.pointer;
-    _transformCorner = corner;
-    _transformStart = world;
-    _transformVector = corner == null ? world - pivot : corners[corner] - pivot;
-    _rotateLast = (world - pivot).direction;
-    _rotationRaw = 0;
-    _rotationBase = single == null ? 0 : StudyCardTransform(single).angle;
-    _angleSnap = StudyAngleSnap();
-    _rotatePivot = corner == null ? pivot : null;
-    _pointers[e.pointer] = local;
-    if (e.kind == PointerDeviceKind.touch) _touchPointers.add(e.pointer);
+    _transform.transformPointer = e.pointer;
+    _transform.transformCorner = corner;
+    _transform.transformStart = world;
+    _transform.transformVector = corner == null ? world - pivot : corners[corner] - pivot;
+    _transform.rotateLast = (world - pivot).direction;
+    _transform.rotationRaw = 0;
+    _transform.rotationBase = single == null ? 0 : StudyCardTransform(single).angle;
+    _transform.angleSnap = StudyAngleSnap();
+    _transform.rotatePivot = corner == null ? pivot : null;
+    _contacts.pointers[e.pointer] = local;
+    if (e.kind == PointerDeviceKind.touch) _contacts.touchPointers.add(e.pointer);
     _gesturing.value = true;
-    _saveTimer?.cancel();
+    _storage.cancelSave();
     _update(() {});
   }
 
   void _moveGrip(PointerMoveEvent e) {
-    if (_transformPointer != e.pointer || _transformSession == null) {
+    if (_transform.transformPointer != e.pointer || _transform.transformSession == null) {
       _move(_surfaceEvent(e) as PointerMoveEvent);
       return;
     }
-    final d = document!, session = _transformSession!;
+    final d = document!, session = _transform.transformSession!;
     final p = _world(_surfacePoint(e.position));
-    _pointers[e.pointer] = _surfacePoint(e.position);
-    if (_transformCorner != null &&
+    _contacts.pointers[e.pointer] = _surfacePoint(e.position);
+    if (_transform.transformCorner != null &&
         _singleFrameCard != null &&
         session.resizesSingleCard) {
-      session.previewCorner(_transformCorner!, p - _transformStart);
-    } else if (_transformCorner != null) {
+      session.previewCorner(_transform.transformCorner!, p - _transform.transformStart);
+    } else if (_transform.transformCorner != null) {
       final v = p - session.pivot;
       final scale =
-          (v.dx * _transformVector.dx + v.dy * _transformVector.dy) /
-          math.max(1e-9, _transformVector.distanceSquared);
+          (v.dx * _transform.transformVector.dx + v.dy * _transform.transformVector.dy) /
+          math.max(1e-9, _transform.transformVector.distanceSquared);
       session.preview(scale: scale);
     } else {
       final v = p - session.pivot;
       if (v.distance * d.zoom < 4) return;
       final angle = v.direction;
-      _rotationRaw += studyAngle(angle - _rotateLast);
-      _rotateLast = angle;
-      final before = _angleSnap.locked;
-      final snapped = _angleSnap.update(
-        _rotationBase + _rotationRaw,
+      _transform.rotationRaw += studyAngle(angle - _transform.rotateLast);
+      _transform.rotateLast = angle;
+      final before = _transform.angleSnap.locked;
+      final snapped = _transform.angleSnap.update(
+        _transform.rotationBase + _transform.rotationRaw,
         enabled: !HardwareKeyboard.instance.isAltPressed,
       );
-      session.preview(angle: snapped - _rotationBase);
-      if (_angleSnap.locked != null &&
-          before != _angleSnap.locked &&
-          e.kind != PointerDeviceKind.mouse)
+      session.preview(angle: snapped - _transform.rotationBase);
+      if (_transform.angleSnap.locked != null &&
+          before != _transform.angleSnap.locked &&
+          e.kind != PointerDeviceKind.mouse) {
         unawaited(HapticFeedback.selectionClick());
+      }
       final degrees = studyAngle(snapped) * 180 / math.pi;
-      _rotationLabel =
+      _transform.rotationLabel =
           '${(degrees.abs() == 180 ? 180 : degrees).toStringAsFixed(1)}°';
     }
     _scene.value++;
@@ -123,8 +127,9 @@ extension _StudyTransforms on StudyCanvasState {
   }
 
   void _endGrip(PointerEvent e) {
-    if (_transformPointer == e.pointer)
+    if (_transform.transformPointer == e.pointer) {
       _finishTransform(cancel: e is PointerCancelEvent);
+    }
     _up(_surfaceEvent(e));
   }
 
@@ -133,10 +138,11 @@ extension _StudyTransforms on StudyCanvasState {
     if (e.buttons != kPrimaryButton ||
         _cardLinkDrag != null ||
         _drawingPointer != null ||
-        _transformSession != null ||
-        _pointers.isNotEmpty ||
-        !d.editable(card.layer))
+        _transform.transformSession != null ||
+        _contacts.pointers.isNotEmpty ||
+        !d.editable(card.layer)) {
       return;
+    }
     _fly.stop();
     _cardLinkDrag = (
       pointer: e.pointer,
@@ -162,8 +168,9 @@ extension _StudyTransforms on StudyCanvasState {
       if (card.id == source.id ||
           !card.onCanvas ||
           !d.editable(card.layer) ||
-          !card.visualBounds.inflate(radius).contains(point))
+          !card.visualBounds.inflate(radius).contains(point)) {
         continue;
+      }
       final transform = StudyCardTransform(card);
       final precise = _nearestCardEdge(transform, point);
       if ((transform.edgeCenter(precise) - point).distance <= radius) {
@@ -192,8 +199,9 @@ extension _StudyTransforms on StudyCanvasState {
         (e.position - drag.down).distance < 6 ||
         document != d ||
         !d.cards.contains(drag.card) ||
-        !d.editable(drag.card.layer))
+        !d.editable(drag.card.layer)) {
       return;
+    }
     final reconnect = drag.reconnect;
     final link = reconnect?.link;
     final index = link == null ? -1 : d.connections.indexOf(link);
@@ -316,14 +324,16 @@ extension _StudyTransforms on StudyCanvasState {
     if (bounds == null) return const SizedBox.shrink();
     final single = _singleFrameCard;
     final showGrips = _regionCanTransform && !(_selectionReady && _cropOnly);
-    if (!_selectionReady && !showGrips && single?.positionLocked != true)
+    if (!_selectionReady && !showGrips && single?.positionLocked != true) {
       return const SizedBox.shrink();
-    final session = _transformSession;
+    }
+    final session = _transform.transformSession;
     var corners = single == null
         ? _rectCorners(bounds)
         : StudyCardTransform(single).corners;
-    if (_selectionReady && session != null && single == null)
+    if (_selectionReady && session != null && single == null) {
       corners = corners.map(session.project).toList();
+    }
     // Keep the frame in screen space so its grips stay the same size.
     // Project it from the same camera update that moves the cards.
     return Positioned.fill(
@@ -475,7 +485,7 @@ extension _StudyTransforms on StudyCanvasState {
                 chrome.accent,
                 region: _selectionReady && _cropOnly,
                 paper: chrome.paper,
-                snapped: _angleSnap.locked != null && _rotatePivot != null,
+                snapped: _transform.angleSnap.locked != null && _transform.rotatePivot != null,
               ),
             ),
           ),
@@ -485,9 +495,9 @@ extension _StudyTransforms on StudyCanvasState {
         if (hasPorts)
           for (final edge in StudyCardEdge.values) port(card, edge),
         if (showGrips) handle(grip),
-        if (_rotationLabel == null &&
+        if (_transform.rotationLabel == null &&
             _dragCard == null &&
-            _transformSession == null &&
+            _transform.transformSession == null &&
             card != null && !_selectionReady)
           Positioned.fill(
             child: CustomSingleChildLayout(
@@ -503,7 +513,7 @@ extension _StudyTransforms on StudyCanvasState {
               child: _cardSelectionBar(card),
             ),
           ),
-        if (_rotationLabel != null)
+        if (_transform.rotationLabel != null)
           Positioned(
             left: grip.dx + 24,
             top: grip.dy - 16,
@@ -514,7 +524,7 @@ extension _StudyTransforms on StudyCanvasState {
                 child: Padding(
                   padding: const EdgeInsets.all(6),
                   child: Text(
-                    _rotationLabel!,
+                    _transform.rotationLabel!,
                     style: TextStyle(color: chrome.paper),
                   ),
                 ),
@@ -604,8 +614,9 @@ class _TransformOutline extends CustomPainter {
       }
     }
     final handle = grip;
-    if (handle != null)
+    if (handle != null) {
       canvas.drawLine((points[0] + points[1]) / 2, handle, pen);
+    }
     if (snapped && handle != null) {
       final centre = (points[0] + points[2]) / 2;
       canvas.drawLine(
