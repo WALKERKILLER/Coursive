@@ -15,6 +15,7 @@ class _Actions extends Api {
   final pending = <Map>[];
   final decisions = <String>[];
   final bodies = <Object?>[];
+  bool failOnce = false;
   @override
   Future<dynamic> get(String path, [Map<String, String>? query]) async =>
       List.of(pending);
@@ -22,7 +23,15 @@ class _Actions extends Api {
   Future<dynamic> post(String path, [Object? body, Duration? timeout]) async {
     decisions.add(path);
     bodies.add(body);
-    if (pending.first['action']=='create_canvas' && path.endsWith('/accept')) {pending.first['approved']=true;} else {pending.clear();}
+    if (failOnce) {
+      failOnce = false;
+      throw StateError("下载队列不可用");
+    }
+    if (pending.first['action'] == 'create_canvas' && path.endsWith('/accept')) {
+      pending.first['approved'] = true;
+    } else {
+      pending.clear();
+    }
     return {'state': 'accepted', 'open': false};
   }
 }
@@ -177,6 +186,54 @@ testWidgets(
         );
         expect(app.api.bodies.last, approve ? {'challenge': challenge} : null);
       }
+      inbox.dispose();
+      await app.stream.close();
+    },
+  );
+  testWidgets(
+    'download confirmation errors replace stale feedback and allow retry',
+    (t) async {
+      final app = _App();
+      late BuildContext host;
+      await t.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('zh'),
+          home: Builder(
+            builder: (ctx) {
+              host = ctx;
+              return const Scaffold(body: SizedBox.expand());
+            },
+          ),
+        ),
+      );
+      final inbox = ExternalActionInbox(app, host);
+      app.api.pending.add({
+        'request_id': 'download',
+        'caller': 'MCP',
+        'action': 'request_lecture_download',
+        'input': {
+          'lecture_ids': ['lesson'],
+        },
+      });
+      app.api.failOnce = true;
+      await inbox.refresh();
+      await t.pumpAndSettle();
+      ScaffoldMessenger.of(host)
+          .showSnackBar(const SnackBar(content: Text('旧反馈')));
+      await t.pumpAndSettle();
+      await t.tap(find.text('确认执行'));
+      await t.pumpAndSettle();
+      expect(find.text('旧反馈'), findsNothing);
+      expect(find.textContaining('下载队列不可用'), findsOneWidget);
+      expect(find.byType(SnackBarAction), findsNothing);
+      await t.tap(find.text('确认执行'));
+      await t.pumpAndSettle();
+      expect(find.byType(MaterialBanner), findsNothing);
+      await t.pump(const Duration(seconds: 3));
+      await t.pumpAndSettle();
+      expect(find.byType(SnackBar), findsNothing);
       inbox.dispose();
       await app.stream.close();
     },

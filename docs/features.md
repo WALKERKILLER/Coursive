@@ -14,7 +14,7 @@ What each feature does, as the user meets it. Structure lives in [architecture.m
 - Live refresh: the daemon checks signed-in sources by itself — every 10 minutes for a lecture that just ended until its replay appears, then less often, and every 6 hours otherwise — and course pages update in place. New replays and lectures become notifications: a snackbar wherever the user is and an inbox behind the bell on the navigation rail (home header on phones). 设置 → 通知与自动刷新 switches it off or checks at once. Contract in [spec 0010](specs/0010-live-refresh.md).
 - About: 设置 → 关于 shows the version, checks GitHub Releases for a newer `v*` release (pre-releases only for pre-release users) and links the repository and a prefilled issue form.
 
-External study assistants can request a canvas, stage sourced Markdown and native materials, and propose downloads and calendar entries. Learners review each action in Coursive. Local speech recognition runs on device. Cloud parsing requires file-specific consent. [Study canvas](study-canvas.md)
+External study assistants can request a canvas, stage sourced Markdown and native materials, and propose downloads and calendar entries. Canvas navigation and confined material imports run immediately. The canvas toolbar and Cmd+Z undo imported copies, folder changes and accepted proposal batches. Learners preview proposals and explicitly confirm downloads, scheduling and cloud uploads. Local speech recognition runs on device. Cloud parsing requires file-specific consent. [Study canvas](study-canvas.md)
 
 ## Downloads and transcription
 

@@ -136,7 +136,7 @@ void main() {
       final quote = anchor['quote'] as String;
       await t.tap(find.text(quote).first);
       await t.pumpAndSettle();
-      expect(find.text('reference.md · 7–27'), findsOneWidget);
+      expect(find.text("${data['source']['path']} · 7–27"), findsOneWidget);
       expect(
         find.descendant(
           of: find.byType(AlertDialog),

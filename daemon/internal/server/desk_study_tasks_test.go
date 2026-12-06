@@ -217,19 +217,25 @@ func TestExternalStudyWorkflowFromClosedCanvas(t *testing.T) {
 	}
 	pdf := filepath.Join(dir, "reading.pdf")
 	pdftest.WriteTwoPagePDF(t, pdf)
-	r := f.tool(scope, "import_materials", map[string]any{"paths": []string{md, pdf}}, 200).(map[string]any)
-	f.decide(r["request_id"].(string), "accept")
+	const subdir = "课次/讲义"
+	r := f.tool(scope, "import_materials", map[string]any{"target_subdir": subdir, "paths": []string{md, pdf}}, 200).(map[string]any)
+	if r["state"] != "accepted" {
+		t.Fatal("local import waited for consent", r)
+	}
+	if inbox := f.call("GET", "/api/desk-actions", f.server.Token, nil, 200).([]any); len(inbox) != 0 {
+		t.Fatal("unexpected local approval", inbox)
+	}
 	found := f.tool(scope, "list_folder", map[string]string{"query": "Exact source"}, 200).(map[string]any)
 	if len(found["items"].([]any)) != 1 {
 		t.Fatal("picker search", found)
 	}
 	// Search results contain no proof. Obtain one from the exact original range.
 	hits := f.tool(scope, "search_library", map[string]any{"query": "Exact source", "canvas_id": canvas, "kinds": []string{"material"}}, 200).([]any)
-	if len(hits) != 1 || hits[0].(map[string]any)["path"] != "reference.md" || hits[0].(map[string]any)["source_token"] != nil {
+	if len(hits) != 1 || hits[0].(map[string]any)["path"] != subdir+"/reference.md" || hits[0].(map[string]any)["source_token"] != nil {
 		t.Fatal("unverified discovery", hits)
 	}
-	read := f.tool(scope, "read_material_passage", map[string]any{"path": "reference.md", "offset": 7, "limit": 20}, 200).(map[string]any)
-	ops := []map[string]any{{"op": "add", "layer": "main", "id": "lesson-note", "title": "Lesson", "text": "# Study\n\n**Evidence**", "x": 0, "y": 0, "sources": []any{read["source_token"]}}, {"op": "add_material_card", "layer": "main", "id": "pdf", "path": "reading.pdf", "x": 600, "y": 0}, {"op": "add_lecture_card", "layer": "main", "id": "recording", "lecture_id": "math-1", "x": 1200, "y": 0}}
+	read := f.tool(scope, "read_material_passage", map[string]any{"path": subdir + "/reference.md", "offset": 7, "limit": 20}, 200).(map[string]any)
+	ops := []map[string]any{{"op": "add", "layer": "main", "id": "lesson-note", "title": "Lesson", "text": "# Study\n\n**Evidence**", "x": 0, "y": 0, "sources": []any{read["source_token"]}}, {"op": "add_material_card", "layer": "main", "id": "pdf", "path": subdir + "/reading.pdf", "x": 600, "y": 0}, {"op": "add_lecture_card", "layer": "main", "id": "recording", "lecture_id": "math-1", "x": 1200, "y": 0}}
 	task := boundDraft(f, scope, ops, 200)["task"].(string)
 	route := "/api/desk/notebook/" + strings.TrimPrefix(canvas, "nb:") + "/drafts/" + task
 	manager := jobs.New(f.server.St, f.server.Lib, nil, nil, nil, f.server.Bus)
@@ -256,6 +262,31 @@ func TestExternalStudyWorkflowFromClosedCanvas(t *testing.T) {
 	origin := f.call("GET", route+"/sources/"+doc.Objects[0].Sources[0].ID, f.server.Token, nil, 200).(map[string]any)
 	if origin["text"] != "Exact source passage" || origin["anchor"].(map[string]any)["start"] != float64(7) {
 		t.Fatal(origin)
+	}
+	f.call("POST", route+"/undone", f.server.Token, nil, 200)
+	after, e := f.server.documentFor(ctx, canvas)
+	if e != nil || len(after.Objects) != 0 {
+		t.Fatal("batch undo", after.Objects, e)
+	}
+	cloud := new(recordingCloud)
+	cloud.mode.Store("flash")
+	f.server.bridge.parser = cloud
+	prepare := f.tool(scope, "request_material_prepare", map[string]any{"canvas_id": canvas, "path": subdir + "/reading.pdf", "action": "mineru"}, 200).(map[string]any)
+	if prepare["state"] != "pending" || cloud.bytes.Load() != 0 {
+		t.Fatal("implicit cloud permission", prepare)
+	}
+	prep := prepare["request_id"].(string)
+	f.decide(prep, "accept")
+	if f.waitPhase(prep, "provider") == "" {
+		t.Fatal("missing per-file challenge")
+	}
+	f.decide(prep, "dismiss")
+	if cloud.bytes.Load() != 0 {
+		t.Fatal("sent bytes after dismissal")
+	}
+	f.decide(r["request_id"].(string), "undo")
+	if rows := f.tool(scope, "list_folder", map[string]string{"query": "Exact source"}, 200).(map[string]any)["items"].([]any); len(rows) != 0 {
+		t.Fatal(rows)
 	}
 	if dst := os.Getenv("COURSIVE_CAPTURE_DESK_E2E"); dst != "" {
 		captured, err := json.MarshalIndent(map[string]any{"document": doc, "source": origin, "folder": found}, "", "  ")
