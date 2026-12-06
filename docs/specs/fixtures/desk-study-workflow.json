@@ -1,0 +1,145 @@
+{
+  "document": {
+    "base_hash": "364d868c3f359be312dd6fa37d2f9ec57f21b316ec540c89450d44dd259a8c10",
+    "version": 9,
+    "revision": 1,
+    "camera": {
+      "x": 40,
+      "y": 70,
+      "z": 1
+    },
+    "layers": [
+      {
+        "id": "main",
+        "name": "学习笔记",
+        "visible": true,
+        "locked": false
+      }
+    ],
+    "objects": [
+      {
+        "format": "markdown",
+        "id": "lesson-note",
+        "type": "text",
+        "layer": "main",
+        "x": 0,
+        "y": 0,
+        "w": 480,
+        "h": 280,
+        "title": "Lesson",
+        "text": "# Study\n\n**Evidence**",
+        "sources": [
+          {
+            "id": "mcp-c736775f0b8fd264d6e82244",
+            "workspace_id": "d62da71d58f15f4e3ac0287f6bc03b51",
+            "object_id": "",
+            "kind": "text",
+            "document_id": "desk-source/dc74cedfbfc953b4b3bcf12482605df0",
+            "start": 7,
+            "end": 27,
+            "fingerprint": "c6499258761fe46acd46c1835bf4f8968873973a9aeb489eeb476bc7f8bb07bd",
+            "quote": "Exact source passage"
+          }
+        ]
+      },
+      {
+        "id": "pdf",
+        "type": "pdfdoc",
+        "layer": "main",
+        "x": 600,
+        "y": 0,
+        "w": 600,
+        "h": 862.4705882352941,
+        "title": "reading.pdf",
+        "text": "Canvas PDF first page",
+        "source": "notebooks/d62da71d58f15f4e3ac0287f6bc03b51/study-assets/8aa45a6b0ff473fed4b483f7fe4ddd33/source.pdf",
+        "document_id": "8aa45a6b0ff473fed4b483f7fe4ddd33",
+        "page": 1,
+        "page_count": 2,
+        "page_aspect": 0.7727272727272727,
+        "text_boxes": [
+          {
+            "start": 0,
+            "end": 6,
+            "x": 0.11764705882352941,
+            "y": 0.34535294349747475,
+            "w": 0.13294117647058826,
+            "h": 0.030303030303030304
+          },
+          {
+            "start": 7,
+            "end": 10,
+            "x": 0.2614901960784314,
+            "y": 0.34535294349747475,
+            "w": 0.0784313725490196,
+            "h": 0.030303030303030304
+          },
+          {
+            "start": 11,
+            "end": 16,
+            "x": 0.3508235294117647,
+            "y": 0.34535294349747475,
+            "w": 0.06317647058823528,
+            "h": 0.030303030303030304
+          },
+          {
+            "start": 17,
+            "end": 21,
+            "x": 0.42490196078431375,
+            "y": 0.34535294349747475,
+            "w": 0.08721568627450996,
+            "h": 0.030303030303030304
+          }
+        ]
+      },
+      {
+        "id": "recording",
+        "type": "video",
+        "layer": "main",
+        "x": 1200,
+        "y": 0,
+        "w": 640,
+        "h": 400,
+        "title": "Lesson",
+        "document_id": "math-1",
+        "generation": "desk-lecture"
+      }
+    ],
+    "strokes": [],
+    "desk_decisions": [
+      {
+        "id": "dc74cedfbfc953b4b3bcf12482605df0",
+        "state": "accepted",
+        "at": 1796541009
+      }
+    ]
+  },
+  "folder": {
+    "items": [
+      {
+        "directory": false,
+        "path": "reference.md",
+        "size": 28
+      }
+    ],
+    "path": "",
+    "truncated": false
+  },
+  "source": {
+    "anchor": {
+      "end": 27,
+      "fingerprint": "c6499258761fe46acd46c1835bf4f8968873973a9aeb489eeb476bc7f8bb07bd",
+      "id": "mcp-c736775f0b8fd264d6e82244",
+      "kind": "text",
+      "object_id": "",
+      "original_path": "reference.md",
+      "quote": "Exact source passage",
+      "start": 7,
+      "workspace_id": "d62da71d58f15f4e3ac0287f6bc03b51"
+    },
+    "kind": "read_material_passage",
+    "lecture_id": "",
+    "path": "reference.md",
+    "text": "Exact source passage"
+  }
+}

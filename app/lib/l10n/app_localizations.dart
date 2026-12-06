@@ -15842,6 +15842,66 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'未能撤销此次操作 · {reason}'**
   String deskUndoFailed(String reason);
+
+  /// No description provided for @bridgePrepare.
+  ///
+  /// In zh, this message translates to:
+  /// **'准备画布资料'**
+  String get bridgePrepare;
+
+  /// No description provided for @bridgeDownload.
+  ///
+  /// In zh, this message translates to:
+  /// **'将课次资料下载到本机'**
+  String get bridgeDownload;
+
+  /// No description provided for @bridgeSchedule.
+  ///
+  /// In zh, this message translates to:
+  /// **'添加日程'**
+  String get bridgeSchedule;
+
+  /// No description provided for @bridgeCloudProvider.
+  ///
+  /// In zh, this message translates to:
+  /// **'允许向 MinerU 申请上传地址'**
+  String get bridgeCloudProvider;
+
+  /// No description provided for @bridgeCloudUpload.
+  ///
+  /// In zh, this message translates to:
+  /// **'允许上传此文件'**
+  String get bridgeCloudUpload;
+
+  /// No description provided for @bridgeCloudReview.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看单文件授权'**
+  String get bridgeCloudReview;
+
+  /// No description provided for @bridgeCloudHelp.
+  ///
+  /// In zh, this message translates to:
+  /// **'服务商将收到文件名并返回上传地址。发送文件前还会向你确认接收地址。'**
+  String get bridgeCloudHelp;
+
+  /// No description provided for @bridgeUploadHelp.
+  ///
+  /// In zh, this message translates to:
+  /// **'仅将所列指纹对应的文件发送到此接收地址。'**
+  String get bridgeUploadHelp;
+
+  /// No description provided for @bridgeLocalFull.
+  ///
+  /// In zh, this message translates to:
+  /// **'在本机转写整份资料'**
+  String get bridgeLocalFull;
+
+  /// No description provided for @bridgeLocalClip.
+  ///
+  /// In zh, this message translates to:
+  /// **'在本机转写所选时间段'**
+  String get bridgeLocalClip;
 }
 
 class _AppLocalizationsDelegate

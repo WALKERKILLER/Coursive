@@ -189,6 +189,16 @@ func (s *Service) Parse(ctx context.Context, file, out string, p Progress) (int,
 	if tok != "" {
 		mode = "precise"
 	}
+	httpClient := s.hc
+	if guard, ok := ctx.Value(uploadReviewKey{}).(uploadReview); ok {
+		if mode != guard.mode || opts != guard.options {
+			return 0, mode, errors.New("云服务设置已变更，请重新确认")
+		}
+		// A redirect would choose a new endpoint outside the reviewed transaction.
+		pinned := *s.hc
+		pinned.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+		httpClient = &pinned
+	}
 	switch {
 	case mode == "precise" && fi.Size() > MaxBytes:
 		return 0, mode, Error{Code: "-60005"}
@@ -198,9 +208,9 @@ func (s *Service) Parse(ctx context.Context, file, out string, p Progress) (int,
 	os.RemoveAll(out)
 	var pages int
 	if mode == "precise" {
-		pages, err = (&client{hc: s.hc, base: preciseBase, token: tok}).precise(ctx, file, out, opts, p)
+		pages, err = (&client{hc: httpClient, base: preciseBase, token: tok}).precise(ctx, file, out, opts, p)
 	} else {
-		pages, err = (&client{hc: s.hc, base: flashBase}).flash(ctx, file, out, opts, p)
+		pages, err = (&client{hc: httpClient, base: flashBase}).flash(ctx, file, out, opts, p)
 	}
 	if ctx.Err() != nil {
 		return pages, mode, ctx.Err()

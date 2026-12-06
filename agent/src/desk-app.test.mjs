@@ -44,3 +44,12 @@ test("discovery requires literal loopback and refuses redirects before sending a
  await writeFile(join(dir,"app-desk.json"),JSON.stringify({url:"http://127.0.0.1:"+s.address().port,pair:"fixture"}));
  await assert.rejects(appDeskClient(dir)("list_courses",{}));assert.equal(redirected,false);
 });
+
+test("external preparation stages work and never exposes an owner consent action",async()=>{
+ const call=appDeskClient();
+ for (const name of ["consent","accept","upload"]) await assert.rejects(call(name,{}),/未知/);
+ const schema=appTools.find(t=>t.name==="request_material_prepare").inputSchema;
+ assert.deepEqual(schema.properties.action.enum,["asr_clip","asr_full","mineru"]);
+ assert.equal(schema.additionalProperties,false);
+ assert.equal(schema.properties.challenge,undefined);
+});

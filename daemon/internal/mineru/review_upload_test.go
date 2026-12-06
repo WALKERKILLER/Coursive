@@ -1,0 +1,79 @@
+package mineru
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync/atomic"
+	"testing"
+)
+
+// Only the provider's reservation is simulated. PUT and any subsequent
+// redirect traverse an actual loopback HTTP server.
+type reservationTransport struct {
+	storage   string
+	transport http.RoundTripper
+}
+
+func (r reservationTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	if req.URL.String() != UploadRequestEndpoint("flash") {
+		return r.transport.RoundTrip(req)
+	}
+	payload := fmt.Sprintf(`{"code":0,"data":{"task_id":"test","file_url":%q}}`, r.storage)
+	return &http.Response{Request: req, StatusCode: 200, Body: io.NopCloser(strings.NewReader(payload)), Header: make(http.Header)}, nil
+}
+
+func TestReviewedUploadEnforcesResolvedDestinationAtTransport(t *testing.T) {
+	const payload = "private file bytes"
+	for _, allow := range []bool{false, true} {
+		t.Run(fmt.Sprint("consent-", allow), func(t *testing.T) {
+			var uploads, redirects atomic.Int64
+			storage := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path != "/object" {
+					redirects.Add(1)
+					return
+				}
+				n, e := io.Copy(io.Discard, r.Body)
+				if e != nil {
+					t.Error(e)
+				}
+				uploads.Add(n)
+				http.Redirect(w, r, "/other", http.StatusFound)
+			}))
+			defer storage.Close()
+			dir := t.TempDir()
+			svc := NewService(filepath.Join(dir, "settings"), nil, nil)
+			destination := storage.URL + "/object"
+			svc.hc.Transport = reservationTransport{destination, http.DefaultTransport}
+			file := filepath.Join(dir, "document.pdf")
+			if err := os.WriteFile(file, []byte(payload), 0600); err != nil {
+				t.Fatal(err)
+			}
+			asked := 0
+			ctx := ReviewUpload(t.Context(), "flash", svc.Status().Options, func(_ context.Context, url string) error {
+				asked++
+				if allow && url == destination {
+					return nil
+				}
+				return errors.New("user declined the destination")
+			})
+			_, _, err := svc.Parse(ctx, file, filepath.Join(dir, "result"), func(string, float64) {})
+			if err == nil || asked != 1 || redirects.Load() != 0 {
+				t.Fatalf("error %v, reviews %d, redirected %d", err, asked, redirects.Load())
+			}
+			want := int64(0)
+			if allow {
+				want = int64(len(payload))
+			}
+			if n := uploads.Load(); n != want {
+				t.Fatalf("sent %d bytes, want %d", n, want)
+			}
+		})
+	}
+}

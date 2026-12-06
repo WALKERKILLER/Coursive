@@ -8,21 +8,21 @@ import 'package:coursive/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'support/desk_capture.dart';
+
 class _Actions extends Api {
   _Actions() : super('http://127.0.0.1:9', 'fixture');
   final pending = <Map>[];
   final decisions = <String>[];
+  final bodies = <Object?>[];
   @override
   Future<dynamic> get(String path, [Map<String, String>? query]) async =>
       List.of(pending);
   @override
   Future<dynamic> post(String path, [Object? body, Duration? timeout]) async {
     decisions.add(path);
-    if (path.endsWith('/accept')) {
-      pending.first['approved'] = true;
-    } else {
-      pending.clear();
-    }
+    bodies.add(body);
+    if (pending.first['action']=='create_canvas' && path.endsWith('/accept')) {pending.first['approved']=true;} else {pending.clear();}
     return {'state': 'accepted', 'open': false};
   }
 }
@@ -93,4 +93,92 @@ void main() {
     inbox.dispose();
     await app.stream.close();
   });
+testWidgets(
+    'a cloud upload requires review of the specific file and resolved endpoint',
+    (t) async {
+      final app = _App();
+      final boundary = GlobalKey();
+      late BuildContext host;
+      await loadDeskCaptureFonts(t);
+      await t.pumpWidget(
+        RepaintBoundary(
+          key: boundary,
+          child: MaterialApp(
+            debugShowCheckedModeBanner: false,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            locale: const Locale('zh'),
+            home: Builder(
+              builder: (ctx) {
+                host = ctx;
+                return const Scaffold(body: SizedBox.expand());
+              },
+            ),
+          ),
+        ),
+      );
+      final inbox = ExternalActionInbox(app, host);
+      const destination = 'https://storage.example.test/course/handout.pdf';
+      const fingerprint =
+          'b13f4f371063b92b3129d52806e819e98491ab2e14cd47938a32de13577cf411';
+      final request = {
+        'request_id': 'one-file',
+        'action': 'request_material_prepare',
+        'caller': 'MCP',
+        'phase': 'upload',
+        'input': {'path': '复习/讲义.pdf', 'action': 'mineru'},
+        'preparation': {
+          'size': 4096,
+          'sha256': fingerprint,
+          'provider': 'MinerU',
+          'destination': 'https://mineru.net/api/v4/file-urls/batch',
+        },
+        'upload_destination': destination,
+      };
+      for (final approve in [false, true]) {
+        final challenge = approve ? 'second' : 'first';
+        app.api.pending.add({...request, 'challenge': challenge});
+        app.stream.add({'type': 'desk_action'});
+        await t.pump();
+        await t.pumpAndSettle();
+        await t.tap(find.text('查看单文件授权'));
+        await t.pumpAndSettle();
+        final dialog = find.byType(AlertDialog);
+        for (final expected in [
+          '复习/讲义.pdf',
+          '4096 B',
+          fingerprint,
+          'MinerU',
+          destination,
+        ]) {
+          expect(
+            find.descendant(
+              of: dialog,
+              matching: find.textContaining(expected),
+            ),
+            findsOneWidget,
+          );
+        }
+        expect(app.api.decisions.length, approve ? 1 : 0);
+        if (!approve)
+          await captureDeskWidget(t, boundary, 'COURSIVE_CLOUD_CAPTURE');
+        final button = find.descendant(
+          of: dialog,
+          matching: find.widgetWithText(
+            approve ? FilledButton : TextButton,
+            approve ? '允许上传此文件' : '取消',
+          ),
+        );
+        await t.tap(button);
+        await t.pumpAndSettle();
+        expect(
+          app.api.decisions.last,
+          endsWith(approve ? '/one-file/consent' : '/one-file/dismiss'),
+        );
+        expect(app.api.bodies.last, approve ? {'challenge': challenge} : null);
+      }
+      inbox.dispose();
+      await app.stream.close();
+    },
+  );
 }

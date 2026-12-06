@@ -191,6 +191,14 @@ func TestAppBridgeExpiryDismissAndLoopback(t *testing.T) {
 	if status["state"] != "expired" || status["binding"] != nil {
 		t.Fatal(status)
 	}
+	created := f.tool(key, "create_canvas", map[string]string{"title": "Created"}, 200).(map[string]any)
+	createdID := created["request_id"].(string)
+
+	f.server.bridge.actions[createdID].Deadline = time.Now().Add(-time.Minute)
+	status = f.tool(key, "get_action_status", map[string]string{"request_id": createdID}, 200).(map[string]any)
+	if status["state"] != "accepted" || status["binding"] != nil || status["receipt"].(map[string]any)["canvas_id"] == "" {
+		t.Fatal(status)
+	}
 	k := sha256.Sum256([]byte(key))
 	lease := f.server.bridge.grants[k]
 	lease.Until = time.Now().Add(-time.Second)
