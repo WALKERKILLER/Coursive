@@ -1,7 +1,7 @@
 // Explicitly scoped read tools; all generated content stays in the conversation.
 import { randomUUID, createHash } from "node:crypto";
 import { Type } from "typebox";
-import { api, fetchBytes } from "./daemon.mjs";
+import { api, fetchBytes, lectureCanvasPath, notebookCanvasPath } from "./daemon.mjs";
 import { documentPassages, neutralize, transcriptLines } from "./canvas-evidence-text.mjs";
 import { ClassroomContext } from "./classroom-context.mjs";
 import { readLessonSlide, seeCanvasImages } from "./vision.mjs";
@@ -404,7 +404,7 @@ export class CanvasRunner {
   // source_id lets the canvas show which bound material a step reads.
   const trace=(name,status,source)=>view.trace.push({tool:name,status,...(typeof source==="string"&&source?{source_id:source}:{})});
   try{
-   const base=request.notebook_id ? `/api/notebooks/${request.notebook_id}/canvas` : `/api/lectures/${encodeURIComponent(request.lecture_id)}/study-canvas`;
+   const base=request.notebook_id ? notebookCanvasPath(request.notebook_id) : lectureCanvasPath(request.lecture_id);
    const context=await cancellable(this.call("POST",`${base}/context`,request.selection),signal);
    signal.throwIfAborted();
    if(!Array.isArray(context.sources)||context.sources.length>2002||JSON.stringify(context).length>8*1024*1024)throw new Error("画布上下文超过限制");

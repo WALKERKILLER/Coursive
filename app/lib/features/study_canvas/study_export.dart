@@ -130,7 +130,7 @@ extension _StudySelectionExport on StudyCanvasState {
     if (defaultTargetPlatform == TargetPlatform.android) {
       final temp = await Directory.systemTemp.createTemp('coursive-export-');
       try {
-        final file = await File(filePath.join(temp.path, 'export'))
+        final file = await File(file_path.join(temp.path, 'export'))
             .writeAsString(content);
         return await AndroidBridge.saveAs(file.path, name: name, mime: mime);
       } finally {

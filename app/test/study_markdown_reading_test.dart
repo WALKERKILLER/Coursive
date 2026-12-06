@@ -90,10 +90,10 @@ class _NotebookAsideApi extends _AsideApi {
   static const id = '0123456789abcdef0123456789abcdef';
   @override
   Future<dynamic> get(String path, [Map<String,String>? query]) async =>
-      path == '/api/notebooks/$id/canvas' ? doc : super.get(path, query);
+      path == '${notebookCanvasPath(id)}/document' ? doc : super.get(path, query);
   @override
   Future<dynamic> put(String path, Object body) async {
-    if (path == '/api/notebooks/$id/canvas') return saveStudyCanvas(id, (body as Map).cast());
+    if (path == '${notebookCanvasPath(id)}/document') return saveStudyCanvas(id, (body as Map).cast());
     return super.put(path,body);
   }
 }
