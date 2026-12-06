@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"strings"
 )
 
@@ -26,6 +27,12 @@ type UnifiedHit struct {
 // UnifiedSearch matches transcripts, notes and course material names; hits in
 // pack come first.
 func (s *Store) UnifiedSearch(ctx context.Context, q, pack string, limit int) ([]UnifiedHit, error) {
+	return s.SearchInScope(ctx, q, pack, limit, nil, nil)
+}
+
+// SearchInScope applies the authorized courses and requested kinds before ranking.
+// A nil course slice selects the normal global search; an empty slice selects none.
+func (s *Store) SearchInScope(ctx context.Context, q, pack string, limit int, courses, kinds []string) ([]UnifiedHit, error) {
 	match := "\"" + strings.ReplaceAll(q, "\"", "\"\"") + "\""
 	segWhere := "g.rowid IN (SELECT rowid FROM segments_fts WHERE segments_fts MATCH :match)"
 	noteWhere := "n.rowid IN (SELECT rowid FROM notes_fts WHERE notes_fts MATCH :match)"
@@ -43,8 +50,13 @@ func (s *Store) UnifiedSearch(ctx context.Context, q, pack string, limit int) ([
  FROM assets a JOIN lectures l ON l.id=a.lecture_id WHERE a.kind IN ('courseware','material') AND instr(lower(a.path||' '||COALESCE(json_extract(a.meta_json,'$.name'),'')),lower(:query))>0
  )
  SELECT kind,tier,pack_id,lecture_id,note_id,path,title,substr(snippet,max(1,instr(lower(snippet),lower(:query))-32),180),start_ms
- FROM hits ORDER BY tier,CASE WHEN instr(lower(title),lower(:query))>0 THEN 0 ELSE 1 END,kind,title,start_ms LIMIT :limit`
-	args := []any{sql.Named("pack", pack), sql.Named("query", q), sql.Named("limit", limit)}
+ FROM hits WHERE (:courses='null' OR pack_id IN (SELECT value FROM json_each(:courses))) AND (:kinds='null' OR kind IN (SELECT value FROM json_each(:kinds))) ORDER BY tier,CASE WHEN instr(lower(title),lower(:query))>0 THEN 0 ELSE 1 END,kind,title,start_ms LIMIT :limit`
+	if len(kinds) == 0 {
+		kinds = nil
+	}
+	allowed, _ := json.Marshal(courses)
+	types, _ := json.Marshal(kinds)
+	args := []any{sql.Named("courses", string(allowed)), sql.Named("kinds", string(types)), sql.Named("pack", pack), sql.Named("query", q), sql.Named("limit", limit)}
 	if len([]rune(q)) >= 3 {
 		args = append(args, sql.Named("match", match))
 	}

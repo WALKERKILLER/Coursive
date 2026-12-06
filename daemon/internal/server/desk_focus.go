@@ -30,6 +30,9 @@ func (s *Server) deskFocus(_ http.ResponseWriter, r *http.Request) (any, error) 
 	if err != nil {
 		return nil, err
 	}
+	if action == "open" {
+		defer s.finishBridgeNavigation()
+	}
 	s.desk.mu.Lock()
 	defer s.desk.mu.Unlock()
 	f := &s.desk.focus

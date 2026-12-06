@@ -8255,6 +8255,24 @@ class AppLocalizationsZh extends AppLocalizations {
   String get folderRoot => '画布文件夹';
 
   @override
+  String get bridgeConfirm => '确认执行';
+
+  @override
+  String get bridgeConfirmed => '已确认外部助手操作';
+
+  @override
+  String get bridgeCreate => '新建画布';
+
+  @override
+  String get bridgeOpen => '打开画布';
+
+  @override
+  String get bridgeCreateOnly => '仅创建，停留在当前页面';
+
+  @override
+  String get bridgeAlsoOpen => '创建后切换到新画布';
+
+  @override
   String get drawerTitle => '画布小 C';
 
   @override

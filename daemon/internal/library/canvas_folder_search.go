@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"io/fs"
 	"os"
@@ -15,17 +16,29 @@ import (
 // Search reads text on demand from the originals, including files edited in
 // another application. PDF/OCR, transcription and previews are never started here.
 func (l *Library) SearchCanvasFolder(ctx context.Context, id, dir, query string) (CanvasFolderListing, error) {
+	return l.searchMaterialFolder(ctx, id, dir, query, true)
+}
+
+// BrowseDeskFolder lists existing material without creating default folders.
+func (l *Library) BrowseDeskFolder(ctx context.Context, id, dir, query string) (CanvasFolderListing, error) {
+	return l.searchMaterialFolder(ctx, id, dir, query, false)
+}
+
+func (l *Library) searchMaterialFolder(ctx context.Context, id, dir, query string, initialize bool) (CanvasFolderListing, error) {
 	var out CanvasFolderListing
 	query = strings.ToLower(strings.TrimSpace(query))
 	if query == "" {
-		return l.CanvasFolder(ctx, id, dir)
+		return l.listMaterialFolder(ctx, id, dir, initialize)
 	}
 	if !validMaterialPath(dir, true) || len(query) > 512 {
 		return out, ErrStudyInvalid
 	}
 	l.studyMu.Lock()
-	root, owner, err := l.canvasFolderRoot(ctx, id)
+	root, owner, err := l.openCanvasFolderRoot(ctx, id, initialize)
 	l.studyMu.Unlock()
+	if !initialize && dir == "" && errors.Is(err, os.ErrNotExist) {
+		return CanvasFolderListing{Items: []CanvasFolderItem{}}, nil
+	}
 	if err != nil {
 		return out, err
 	}

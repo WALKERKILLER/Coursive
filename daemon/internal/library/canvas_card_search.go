@@ -56,7 +56,7 @@ func readCanvasCards(root *os.Root, ref canvasRef) ([]cardText, error) {
 
 // searchCanvasCards matches card titles and text. Cards on canvas come first
 // (tier 1), then cards on canvases of pack (tier 2), then the rest (tier 4).
-func (l *Library) searchCanvasCards(ctx context.Context, q, canvas, pack string) ([]store.UnifiedHit, error) {
+func (l *Library) searchCanvasCards(ctx context.Context, q, canvas, pack string, scoped bool) ([]store.UnifiedHit, error) {
 	ids, err := l.canvasIDs(ctx, "")
 	if err != nil {
 		return nil, err
@@ -76,6 +76,9 @@ func (l *Library) searchCanvasCards(ctx context.Context, q, canvas, pack string)
 	live := make(map[string]canvasCards, len(refs))
 	hits := []store.UnifiedHit{}
 	for _, ref := range refs {
+		if scoped && ref.id != canvas {
+			continue
+		}
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
@@ -114,7 +117,9 @@ func (l *Library) searchCanvasCards(ctx context.Context, q, canvas, pack string)
 			hits = append(hits, store.UnifiedHit{Kind: "card", Tier: tier, CanvasID: ref.id, CanvasTitle: ref.title, CardID: card.id, PackID: ref.course, LectureID: lectureOf(ref), Title: title, Snippet: snippet})
 		}
 	}
-	l.cardCache = live
+	if !scoped {
+		l.cardCache = live
+	}
 	return hits, nil
 }
 

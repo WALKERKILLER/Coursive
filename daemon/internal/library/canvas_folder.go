@@ -173,13 +173,20 @@ func initializeMaterialFolder(parent *os.Root, course bool) error {
 }
 
 func (l *Library) CanvasFolder(ctx context.Context, id, rel string) (CanvasFolderListing, error) {
+	return l.listMaterialFolder(ctx, id, rel, true)
+}
+
+func (l *Library) listMaterialFolder(ctx context.Context, id, rel string, initialize bool) (CanvasFolderListing, error) {
 	var out CanvasFolderListing
 	if !validMaterialPath(rel, true) {
 		return out, ErrStudyInvalid
 	}
 	l.studyMu.Lock()
-	root, owner, err := l.canvasFolderRoot(ctx, id)
+	root, owner, err := l.openCanvasFolderRoot(ctx, id, initialize)
 	l.studyMu.Unlock()
+	if !initialize && rel == "" && errors.Is(err, os.ErrNotExist) {
+		return CanvasFolderListing{Items: []CanvasFolderItem{}}, nil
+	}
 	if err != nil {
 		return out, err
 	}
@@ -276,7 +283,7 @@ func (l *Library) OpenFolderMaterial(ctx context.Context, id, rel string) (*os.F
 	}
 	l.studyMu.Lock()
 	defer l.studyMu.Unlock()
-	root, _, err := l.canvasFolderRoot(ctx, id)
+	root, _, err := l.openCanvasFolderRoot(ctx, id, false)
 	if err != nil {
 		return nil, err
 	}

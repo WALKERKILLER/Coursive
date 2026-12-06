@@ -18,6 +18,7 @@ import 'features/assistant/tasks_page.dart';
 import 'features/materials/materials_page.dart';
 import 'features/downloads/downloads_page.dart';
 import 'features/home/home_page.dart';
+import 'features/home/external_action_inbox.dart';
 import 'features/library/notebooks.dart';
 import 'features/notifications/notification_center.dart';
 import 'features/plugins/plugins_page.dart';
@@ -64,6 +65,7 @@ class _AppShellState extends State<AppShell> {
   StreamSubscription<String>? _notices;
   StreamSubscription? _botOps;
   StreamSubscription? _daemonNotes;
+  late final ExternalActionInbox _externalActions;
   late final UiPrefs _prefs = context.read<UiPrefs>();
   late final AssistantController _assistant = context
       .read<AssistantController>();
@@ -71,6 +73,7 @@ class _AppShellState extends State<AppShell> {
   @override
   void initState() {
     super.initState();
+    _externalActions = ExternalActionInbox(context.read<AppState>(), context);
     _detachNavigation = ShellNav.attach(_navKeys, _select, () => _index);
     // Plugin notices (coursive.notify) show wherever the user is.
     _notices = context.read<PluginStore>().notices.listen((m) {
@@ -108,6 +111,7 @@ class _AppShellState extends State<AppShell> {
     _notices?.cancel();
     _botOps?.cancel();
     _daemonNotes?.cancel();
+    _externalActions.dispose();
     _prefs.removeListener(_pushPrefs);
     for (final d in _depths) {
       d.dispose();
