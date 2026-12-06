@@ -18,8 +18,8 @@ export const appTools=[
  tool("search_library","Search indexed study material. Read a passage to obtain source evidence.",{query:str,course_id:str,canvas_id:str,kinds:strings,limit:num},["query"]),
  tool("read_transcript","Read a bounded transcript in milliseconds and obtain a source token.",{lecture_id:str,from_ms:num,to_ms:num,expected_fingerprint:str},["lecture_id"]),
  tool("read_material_passage","Read UTF-16 text coordinates of a canvas material and obtain a source token.",{canvas_id:str,path:str,offset:num,limit:num,expected_fingerprint:str},["canvas_id","path"]),
- tool("create_canvas","Create a local canvas immediately; navigation binds after foreground focus.",{title:str,course_id:str,open_in_app:{type:"boolean"},request_id:str},["title"]),
- tool("open_canvas","Switch directly to a canvas. Poll get_action_status for the confirmed binding.",{canvas_id:str,request_id:str},["canvas_id"]),
+ tool("create_canvas","Request foreground approval to create a canvas, including when it will stay closed.",{title:str,course_id:str,open_in_app:{type:"boolean"},request_id:str},["title"]),
+ tool("open_canvas","Request learner approval to open a new target. Poll get_action_status for the confirmed binding.",{canvas_id:str,request_id:str},["canvas_id"]),
  tool("get_action_status","Read the state and receipt of a request from this session.",{request_id:str},["request_id"]),
 ];
 
@@ -45,11 +45,11 @@ export function appDeskClient(directory=join(process.env.XDG_DATA_HOME||join(hom
    const lease=await post(origin,"/desk/app/attach",descriptor.pair,{},signal);
    current={...lease,pair:descriptor.pair,origin};
   }
-  const scoped=["read_transcript","read_material_passage","list_folder"].includes(name);
-  if(scoped||(name==="canvas_map"&&!args.offset)){
+  const scoped=["search_library","read_transcript","read_material_passage","list_folder"].includes(name) || (name==="open_canvas" && current.binding?.canvas_id===args.canvas_id);
+  if(current.binding && (scoped||(name==="canvas_map"&&!args.offset))){
    let focus;
    try{focus=JSON.parse(await readFile(join(directory,"active-desk.json"),"utf8"));}catch(e){if(e.code!=="ENOENT")throw e;}
-   if(focus&&literalOrigin(focus.url)===origin && (!current.binding||(current.focusPair&&current.focusPair!==focus.pair)||(current.submitted&&name==="canvas_map"&&!args.offset))){
+   if(focus&&literalOrigin(focus.url)===origin && ((current.focusPair&&current.focusPair!==focus.pair)||(current.submitted&&name==="canvas_map"&&!args.offset))){
     current.binding=await post(origin,"/desk/app/bind",current.key,{pair:focus.pair},signal);
     current.submitted=false;
    }

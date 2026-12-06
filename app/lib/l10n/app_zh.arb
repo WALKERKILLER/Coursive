@@ -5331,5 +5331,6 @@
   "bridgeConfirmed": "已确认外部助手操作",
   "bridgeCreate": "新建画布",
   "bridgeOpen": "打开画布",
+  "bridgeCreateOnly": "仅创建，停留在当前页面",
   "bridgeAlsoOpen": "创建后切换到新画布"
 }

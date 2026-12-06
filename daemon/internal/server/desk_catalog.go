@@ -44,16 +44,17 @@ type evidenceRead struct {
 	Anchor    library.StudyAnchor          `json:"anchor"`
 }
 type evidenceLease struct {
-	Task  string
-	Until time.Time
-	Read  evidenceRead
+	Session string
+	Task    string
+	Until   time.Time
+	Read    evidenceRead
 }
 type evidenceStore struct {
 	mu    sync.Mutex
 	items map[[32]byte]evidenceLease
 }
 
-func (s *evidenceStore) issue(task string, until time.Time, read evidenceRead) (string, error) {
+func (s *evidenceStore) issue(session, task string, until time.Time, read evidenceRead) (string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.items == nil {
@@ -68,7 +69,7 @@ func (s *evidenceStore) issue(task string, until time.Time, read evidenceRead) (
 		return "", library.ErrStudyLimit
 	}
 	token := rand.Text()
-	s.items[sha256.Sum256([]byte(token))] = evidenceLease{task, until, read}
+	s.items[sha256.Sum256([]byte(token))] = evidenceLease{session, task, until, read}
 	return token, nil
 }
 func digest(data []byte) string { h := sha256.Sum256(data); return hex.EncodeToString(h[:]) }
@@ -157,36 +158,14 @@ func (s *Server) appCatalog(w http.ResponseWriter, r *http.Request, g appGrant, 
 				return nil, e
 			}
 		}
-		hits, e := s.Lib.UnifiedSearch(ctx, q.Query, q.Canvas, q.Course, 200)
+		s.bridge.mu.Unlock()
+		out, e := s.Lib.ScopedUnifiedSearch(ctx, q.Query, q.Canvas, q.Course, q.Kinds, limit)
+		s.bridge.mu.Lock()
+		if !s.currentWorkspace(r, g) {
+			return nil, apiError{401, "画布授权已失效"}
+		}
 		if e != nil {
 			return nil, e
-		}
-		var packs []string
-		if g.Canvas != "" {
-			c, e := s.Lib.CanvasSummaryOf(ctx, g.Canvas)
-			if e != nil {
-				return nil, e
-			}
-			packs = c.PackIDs
-		}
-		out := hits[:0]
-		for _, h := range hits {
-			if q.Course != "" && h.PackID != q.Course {
-				continue
-			}
-			if q.Canvas != "" && h.CanvasID != "" && h.CanvasID != q.Canvas {
-				continue
-			}
-			if g.Canvas != "" && h.CanvasID == "" && !slices.Contains(packs, h.PackID) {
-				continue
-			}
-			if len(q.Kinds) > 0 && !slices.Contains(q.Kinds, h.Kind) {
-				continue
-			}
-			out = append(out, h)
-			if len(out) >= limit {
-				break
-			}
 		}
 		return out, nil
 	case "list_folder", "read_transcript", "read_material_passage":
@@ -200,17 +179,28 @@ func (s *Server) appCatalog(w http.ResponseWriter, r *http.Request, g appGrant, 
 			}
 			return map[string]any{"path": v.Path, "items": v.Items, "truncated": v.Truncated}, nil
 		}
+		// Hash and parse the pinned original outside the shared approval lock.
+		s.bridge.mu.Unlock()
 		proof, text, e := s.readEvidence(ctx, g.Canvas, name, q)
+		s.bridge.mu.Lock()
+		if !s.currentWorkspace(r, g) {
+			return nil, apiError{401, "画布授权已失效"}
+		}
 		if e != nil {
 			return nil, e
 		}
-		token, e := s.bridge.proofs.issue(g.Task, g.Until, proof)
+		token, e := s.bridge.proofs.issue(g.Session, g.Task, g.Until, proof)
 		if e != nil {
 			return nil, e
 		}
 		return map[string]any{"text": text, "anchor": proof.Anchor, "source_token": token, "original_fingerprint": proof.Version}, nil
 	}
 	return nil, apiError{404, "未知的本机工具"}
+}
+
+// currentWorkspace revalidates authority after a read that released bridge.mu.
+func (s *Server) currentWorkspace(r *http.Request, g appGrant) bool {
+	return s.bridge.grants[appBearer(r)] == g && time.Now().Before(g.Until) && s.activeDesk().epoch == g.View
 }
 func containsQuery(value, query string) bool {
 	return strings.Contains(strings.ToLower(value), strings.ToLower(strings.TrimSpace(query)))

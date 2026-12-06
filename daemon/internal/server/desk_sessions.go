@@ -18,8 +18,8 @@ import (
 )
 
 type deskGrant struct {
-	Kind, ID, Task, Image, View string
-	Expires                     time.Time
+	Kind, ID, Task, Image, View, Session string
+	Expires                              time.Time
 }
 type deskSessions struct {
 	mu    sync.RWMutex
@@ -281,7 +281,7 @@ func (s *Server) runDeskTool(w http.ResponseWriter, r *http.Request, ctx context
 			if g.Kind == "notebook" {
 				canvas = "nb:" + g.ID
 			}
-			token, e := s.bridge.proofs.issue(g.Task, g.Expires, evidenceRead{Tool: "source_slice", Canvas: canvas, Selection: &query, Version: digest([]byte(src.Text)), Anchor: src.Anchor})
+			token, e := s.bridge.proofs.issue(g.Session, g.Task, g.Expires, evidenceRead{Tool: "source_slice", Canvas: canvas, Selection: &query, Version: digest([]byte(src.Text)), Anchor: src.Anchor})
 			if e != nil {
 				return nil, e
 			}

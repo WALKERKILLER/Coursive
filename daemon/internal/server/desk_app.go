@@ -19,7 +19,28 @@ import (
 
 // Catalog grants can discover metadata and queue requests. A second grant is
 // issued for a particular foreground view and is invalidated by a focus change.
+type appCapability uint8
+
+const (
+	catalogMetadata appCapability = 1 << iota
+	requestReview
+	workspaceContent
+)
+
+func toolCapability(name string) appCapability {
+	switch name {
+	case "list_courses", "list_lectures", "list_canvases", "get_action_status":
+		return catalogMetadata
+	case "create_canvas", "open_canvas":
+		return requestReview
+	case "search_library", "list_folder", "read_material_passage", "read_transcript":
+		return workspaceContent
+	}
+	return 0
+}
+
 type appGrant struct {
+	Caps                        appCapability
 	Session, Canvas, View, Task string
 	Until                       time.Time
 }
@@ -42,7 +63,8 @@ type appAction struct {
 	Failure                                string          `json:"reason,omitempty"`
 	Session, Nonce, Previous, PreviousView string          `json:"-"`
 	Deadline                               time.Time       `json:"-"`
-	Approved, Undone                       bool            `json:"-"`
+	Approved                               bool            `json:"approved"`
+	Undone                                 bool            `json:"-"`
 	Binding                                map[string]any  `json:"-"`
 }
 
@@ -74,6 +96,7 @@ func (s *Server) EnableAppBridge(file string) (func(), error) {
 	}
 	b := &s.bridge
 	b.mu.Lock()
+	s.clearBridgeGrantsLocked()
 	b.enabled = true
 	b.pair = sha256.Sum256([]byte(key))
 	b.grants = make(map[[32]byte]appGrant)
@@ -81,8 +104,12 @@ func (s *Server) EnableAppBridge(file string) (func(), error) {
 	b.mu.Unlock()
 	return func() {
 		b.mu.Lock()
+		if b.pair != sha256.Sum256([]byte(key)) {
+			b.mu.Unlock()
+			return
+		}
 		b.enabled = false
-		clear(b.grants)
+		s.clearBridgeGrantsLocked()
 		clear(b.actions)
 		b.mu.Unlock()
 		// A new daemon may already have published its own descriptor.
@@ -91,6 +118,18 @@ func (s *Server) EnableAppBridge(file string) (func(), error) {
 			_ = os.Remove(file)
 		}
 	}, nil
+}
+
+func (s *Server) clearBridgeGrantsLocked() {
+	s.desk.mu.Lock()
+	for k := range s.bridge.grants {
+		delete(s.desk.keys, k)
+	}
+	s.desk.mu.Unlock()
+	clear(s.bridge.grants)
+	s.bridge.proofs.mu.Lock()
+	clear(s.bridge.proofs.items)
+	s.bridge.proofs.mu.Unlock()
 }
 
 func appBearer(r *http.Request) [32]byte {
@@ -145,14 +184,14 @@ func (s *Server) workspaceGrant(session string, f deskFocus) (map[string]any, er
 	if s.desk.focus.epoch != f.epoch || !time.Now().Before(f.until) {
 		return nil, apiError{409, "画布已切换"}
 	}
-	v, err := s.issueDeskGrant(nil, deskGrant{Kind: f.kind, ID: f.id, View: f.epoch})
+	v, err := s.issueDeskGrant(nil, deskGrant{Session: session, Kind: f.kind, ID: f.id, View: f.epoch})
 	if err != nil {
 		return nil, err
 	}
 	binding := v.(map[string]any)
 	key := sha256.Sum256([]byte(binding["key"].(string)))
 	g := s.desk.keys[key]
-	s.bridge.grants[key] = appGrant{Session: session, Canvas: focusCanvas(f), View: f.epoch, Task: g.Task, Until: g.Expires}
+	s.bridge.grants[key] = appGrant{Caps: catalogMetadata | requestReview | workspaceContent, Session: session, Canvas: focusCanvas(f), View: f.epoch, Task: g.Task, Until: g.Expires}
 	binding["canvas_id"] = focusCanvas(f)
 	binding["view"] = f.epoch
 	return binding, nil
@@ -174,13 +213,8 @@ func (s *Server) attachApp(w http.ResponseWriter, r *http.Request) {
 	}
 	key, session := rand.Text(), rand.Text()
 	until := time.Now().Add(30 * time.Minute)
-	b.grants[sha256.Sum256([]byte(key))] = appGrant{Session: session, Until: until}
+	b.grants[sha256.Sum256([]byte(key))] = appGrant{Caps: catalogMetadata | requestReview, Session: session, Until: until}
 	out := map[string]any{"key": key, "session": session, "expires_at": until.Unix()}
-	if f := s.activeDesk(); f.view != "" {
-		if binding, e := s.workspaceGrant(session, f); e == nil {
-			out["binding"] = binding
-		}
-	}
 	writeJSON(w, 200, out)
 }
 
@@ -207,6 +241,17 @@ func (s *Server) bindApp(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, apiError{401, "画布已切换"})
 		return
 	}
+	authorized := false
+	for _, previous := range b.grants {
+		if previous.Session == g.Session && previous.View == f.epoch && previous.Canvas == focusCanvas(f) && previous.Caps&workspaceContent != 0 && time.Now().Before(previous.Until) {
+			authorized = true
+			break
+		}
+	}
+	if !authorized {
+		writeErr(w, apiError{403, "请先确认打开目标画布"})
+		return
+	}
 	binding, err := s.workspaceGrant(g.Session, f)
 	if err != nil {
 		writeErr(w, err)
@@ -222,6 +267,13 @@ func (s *Server) revokeAppSession(_ http.ResponseWriter, r *http.Request) (any, 
 	s.desk.mu.Lock()
 	defer s.desk.mu.Unlock()
 	id := r.PathValue("id")
+	b.proofs.mu.Lock()
+	for key, p := range b.proofs.items {
+		if p.Session == id {
+			delete(b.proofs.items, key)
+		}
+	}
+	b.proofs.mu.Unlock()
 	for k, g := range b.grants {
 		if g.Session == id {
 			delete(b.grants, k)
@@ -248,6 +300,16 @@ func (s *Server) appTool(w http.ResponseWriter, r *http.Request) {
 	}
 	if g.View != "" && s.activeDesk().epoch != g.View {
 		writeErr(w, apiError{401, "已切换画布，请重新授权"})
+		return
+	}
+	name := r.PathValue("tool")
+	required := toolCapability(name)
+	if required == 0 {
+		writeErr(w, apiError{404, "未知的本机工具"})
+		return
+	}
+	if g.Caps&required == 0 {
+		writeErr(w, apiError{403, "请先确认打开目标画布"})
 		return
 	}
 	result, err := s.runAppTool(w, r, g)
@@ -375,9 +437,11 @@ func (s *Server) stageAppAction(w http.ResponseWriter, r *http.Request, g appGra
 			}
 		}
 	} else {
-		if _, e := s.Lib.CanvasSummaryOf(r.Context(), q.Canvas); e != nil {
+		summary, e := s.Lib.CanvasSummaryOf(r.Context(), q.Canvas)
+		if e != nil {
 			return nil, e
 		}
+		q.Title = summary.Title
 	}
 	nonce := q.RequestID
 	q.RequestID = ""
@@ -385,7 +449,7 @@ func (s *Server) stageAppAction(w http.ResponseWriter, r *http.Request, g appGra
 	if err != nil {
 		return nil, err
 	}
-	if a.State == "pending" && !a.Approved {
+	if name == "open_canvas" && g.Caps&workspaceContent != 0 && g.Canvas == q.Canvas && a.State == "pending" && !a.Approved {
 		if err := s.applyAppAction(r.Context(), a); err != nil {
 			if a.Target == "" || a.Name != "create_canvas" {
 				delete(s.bridge.actions, a.ID)
@@ -403,7 +467,11 @@ func (s *Server) registerAppAction(g appGrant, name, nonce string, input any) (*
 	if e != nil {
 		return nil, e
 	}
+	sessionActions := 0
 	for _, a := range s.bridge.actions {
+		if a.Session == g.Session {
+			sessionActions++
+		}
 		if nonce == "" || a.Session != g.Session || a.Name != name || a.Nonce != nonce {
 			continue
 		}
@@ -414,7 +482,7 @@ func (s *Server) registerAppAction(g appGrant, name, nonce string, input any) (*
 			return nil, library.ErrStudyConflict
 		}
 	}
-	if len(s.bridge.actions) >= 256 {
+	if sessionActions >= 256 || len(s.bridge.actions) >= 4096 {
 		return nil, apiError{429, "前台操作过多"}
 	}
 	a := &appAction{ID: rand.Text(), Name: name, State: "pending", Caller: "MCP · " + g.Session[:8], Session: g.Session, Nonce: nonce, Input: data, Deadline: time.Now().Add(5 * time.Minute), Target: g.Canvas}
@@ -422,6 +490,9 @@ func (s *Server) registerAppAction(g appGrant, name, nonce string, input any) (*
 		a.Target = ""
 	}
 	s.bridge.actions[a.ID] = a
+	if name == "create_canvas" || name == "open_canvas" {
+		s.publishAction(a)
+	}
 	return a, nil
 }
 func (s *Server) decideAppAction(_ http.ResponseWriter, r *http.Request) (any, error) {

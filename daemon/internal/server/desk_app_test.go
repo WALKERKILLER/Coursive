@@ -103,7 +103,8 @@ func (f *appFixture) bindAction(key, name string, args map[string]any) (string, 
 	f.t.Helper()
 	a := f.tool(key, name, args, 200).(map[string]any)
 	id := a["request_id"].(string)
-	canvas := a["receipt"].(map[string]any)["canvas_id"].(string)
+	accepted := f.decide(id, "accept")
+	canvas := accepted["receipt"].(map[string]any)["canvas_id"].(string)
 	k, raw, e := library.SplitCanvasID(canvas)
 	if e != nil {
 		f.t.Fatal(e)
@@ -173,6 +174,10 @@ func TestAppBridgeExpiryDismissAndLoopback(t *testing.T) {
 	f := newAppFixture(t)
 	key := f.grant()["key"].(string)
 	a := f.tool(key, "create_canvas", map[string]any{"title": "Offline", "open_in_app": false}, 200).(map[string]any)
+	if a["state"] != "pending" || a["receipt"] != nil {
+		t.Fatal(a)
+	}
+	a = f.decide(a["request_id"].(string), "accept")
 	if a["state"] != "accepted" || a["binding"] != nil {
 		t.Fatal(a)
 	}
@@ -237,4 +242,109 @@ func TestReadEvidenceRejectsChangedOriginalAndOldPair(t *testing.T) {
 	restarted.call("POST", "/desk/app/attach", f.pair, nil, 401)
 	restarted.tool(key, "list_courses", map[string]any{}, 401)
 	restarted.tool(scope, "list_folder", map[string]any{}, 401)
+}
+
+func TestDiscoveryRequiresLearnerAuthorization(t *testing.T) {
+	f := newAppFixture(t)
+	grant := f.grant()
+	key := grant["key"].(string)
+	for _, open := range []bool{true, false} {
+		request := f.tool(key, "create_canvas", map[string]any{"title": "Review", "open_in_app": open}, 200).(map[string]any)
+		if request["state"] != "pending" || request["receipt"] != nil {
+			t.Fatal("unexpected creation")
+		}
+		f.decide(request["request_id"].(string), "dismiss")
+	}
+	if rows, e := f.server.Lib.Notebooks(""); e != nil || len(rows) != 0 {
+		t.Fatal("unapproved creation changed library")
+	}
+	canvas, scope := f.createBound(key)
+	visitor := f.grant()
+	if visitor["binding"] != nil {
+		t.Fatal("attach returned workspace")
+	}
+	other := visitor["key"].(string)
+	f.tool(other, "open_canvas", map[string]string{"canvas_id": canvas}, 200)
+	var link struct{ Pair string }
+	raw, e := os.ReadFile(f.server.DeskPairFile)
+	if e != nil || json.Unmarshal(raw, &link) != nil {
+		t.Fatal("fixture focus descriptor")
+	}
+	f.call("POST", "/desk/app/bind", other, map[string]string{"pair": link.Pair}, 403)
+	for _, name := range []string{"read_transcript", "read_material_passage", "search_library"} {
+		f.tool(other, name, map[string]string{}, 403)
+	}
+	approved := f.tool(scope, "open_canvas", map[string]string{"canvas_id": canvas}, 200).(map[string]any)
+	if approved["state"] != "accepted" {
+		t.Fatal("existing grant should keep its view")
+	}
+	reviews := f.call("GET", "/api/desk-actions", f.server.Token, nil, 200).([]any)
+	if len(reviews) != 1 || reviews[0].(map[string]any)["approved"] != false {
+		t.Fatal("new session needs approval")
+	}
+	input := reviews[0].(map[string]any)["input"].(map[string]any)
+	if input["canvas_id"] != canvas || input["title"] != "Workspace" {
+		t.Fatal("review lacks the authorized target")
+	}
+}
+
+func TestActionBudgetIsSessionLocal(t *testing.T) {
+	f := newAppFixture(t)
+	first, other := f.grant()["key"].(string), f.grant()["key"].(string)
+	for i := 0; i < 256; i++ {
+		f.tool(first, "create_canvas", map[string]string{"title": "Review"}, 200)
+	}
+	f.tool(first, "create_canvas", map[string]string{"title": "Limit"}, 429)
+	f.tool(other, "create_canvas", map[string]string{"title": "Independent"}, 200)
+}
+
+func TestEvidenceClearedOnRevocationAndRotation(t *testing.T) {
+	f := newAppFixture(t)
+	for _, rotate := range []bool{false, true} {
+		grant := f.grant()
+		_, scope := f.createBound(grant["key"].(string))
+		if e := f.server.St.ReplaceSegments(t.Context(), "math-1", []store.Segment{{Idx: 1, EndMs: 1000, Text: "sample"}}); e != nil {
+			t.Fatal(e)
+		}
+		proof := f.tool(scope, "read_transcript", map[string]string{"lecture_id": "math-1"}, 200).(map[string]any)
+		hash := sha256.Sum256([]byte(proof["source_token"].(string)))
+		if _, ok := f.server.bridge.proofs.items[hash]; !ok {
+			t.Fatal("missing issued proof")
+		}
+		if rotate {
+			closeBridge, e := f.server.EnableAppBridge(filepath.Join(t.TempDir(), "app-desk.json"))
+			if e != nil {
+				t.Fatal(e)
+			}
+			t.Cleanup(closeBridge)
+		} else {
+			f.call("DELETE", "/api/desk-bridge/sessions/"+grant["session"].(string), f.server.Token, nil, 200)
+		}
+		if _, ok := f.server.bridge.proofs.items[hash]; ok {
+			t.Fatal("revoked proof retained")
+		}
+		f.call("POST", "/desk/tool/canvas_map", scope, map[string]any{}, 401)
+	}
+}
+
+func TestScopedSearchLimitsAfterKindAndCourse(t *testing.T) {
+	f := newAppFixture(t)
+	_, scope := f.createBound(f.grant()["key"].(string))
+	notes := make([]store.Segment, 250)
+	for i := range notes {
+		notes[i] = store.Segment{Idx: i, StartMs: int64(i), EndMs: int64(i + 1), Text: "common"}
+	}
+	if e := f.server.St.ReplaceSegments(t.Context(), "science-1", notes); e != nil {
+		t.Fatal(e)
+	}
+	if e := f.server.St.ReplaceSegments(t.Context(), "math-1", notes); e != nil {
+		t.Fatal(e)
+	}
+	if _, e := f.server.St.DB.Exec("INSERT INTO notes(id,course_id,lecture_id,title,body,created_at,updated_at) VALUES ('local-note','math','math-1','course','common',1,1)"); e != nil {
+		t.Fatal(e)
+	}
+	rows := f.tool(scope, "search_library", map[string]any{"query": "common", "kinds": []string{"note"}, "limit": 1}, 200).([]any)
+	if len(rows) != 1 || rows[0].(map[string]any)["note_id"] != "local-note" {
+		t.Fatal(rows)
+	}
 }

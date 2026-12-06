@@ -15669,6 +15669,12 @@ abstract class AppLocalizations {
   /// **'打开画布'**
   String get bridgeOpen;
 
+  /// No description provided for @bridgeCreateOnly.
+  ///
+  /// In zh, this message translates to:
+  /// **'仅创建，停留在当前页面'**
+  String get bridgeCreateOnly;
+
   /// No description provided for @bridgeAlsoOpen.
   ///
   /// In zh, this message translates to:

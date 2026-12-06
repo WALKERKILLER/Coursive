@@ -63,8 +63,9 @@ class ExternalActionInbox with WidgetsBindingObserver {
             .whereType<Map>()
             .where(
               (r) =>
-                  r['action'] == 'create_canvas' ||
-                  r['action'] == 'open_canvas',
+                  r['approved'] == true &&
+                  (r['action'] == 'create_canvas' ||
+                      r['action'] == 'open_canvas'),
             )
             .firstOrNull;
         if (nav == null) {
@@ -84,11 +85,7 @@ class ExternalActionInbox with WidgetsBindingObserver {
         }
         final reviews = requests
             .whereType<Map>()
-            .where(
-              (r) =>
-                  r['action'] != 'create_canvas' &&
-                  r['action'] != 'open_canvas',
-            )
+            .where((r) => r['approved'] != true)
             .toList();
         if (_shown != null && !reviews.any((r) => r['request_id'] == _shown)) {
           _banner?.close();
@@ -177,8 +174,8 @@ class ExternalActionDetails extends StatelessWidget {
         '${request['caller']} · $label',
         for (final k in ['title', 'course_id', 'canvas_id'])
           if (input[k] != null && input[k] != '') '${input[k]}',
-        if (name == 'create_canvas' && input['open_in_app'] != false)
-          l.bridgeAlsoOpen,
+        if (name == 'create_canvas')
+          input['open_in_app'] == false ? l.bridgeCreateOnly : l.bridgeAlsoOpen,
       ].join('\n'),
     );
   }
