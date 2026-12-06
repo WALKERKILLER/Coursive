@@ -274,6 +274,15 @@ export function playbackLinks(refs, issued) {
  return links.length?"讲义原段关联的回听位置 · "+links.join("、")+"\n\n":"";
 }
 
+// The model may describe an explicitly requested deliverable. Only a final
+// standalone marker is metadata. A learner still reviews every proposed card.
+export function drawerDelivery(raw) {
+ const marker = /(?:^|\n)\[\[keep:(handout|cards)\]\]\s*$/u.exec(raw);
+ if (!marker) return {text: raw, intent: "note"};
+ const text = raw.slice(0, marker.index).trimEnd();
+ return {text, intent: text ? marker[1] : "note"};
+}
+
 /**
  * Keeps only citations this run issued, numbered by first use, and at most two
  * suggestions. Everything else that looks like a marker is removed.
@@ -600,7 +609,7 @@ export class CanvasRunner {
      view.partial_answer=text;
      if(text && view.first_text_ms==null)view.first_text_ms=Date.now()-job.started;
     };
-    try{res=await cancellable(canvasCompletion(this.pipeline.runtime,model,{systemPrompt:round===0 || outline?initialPrompt:SYSTEM,messages,tools},{signal,maxTokens:outline?12000:6000},preview),signal);}
+    try{res=await cancellable(canvasCompletion(this.pipeline.runtime,model,{systemPrompt:(round===0 || outline?initialPrompt:SYSTEM) + (drawer ? "\nFor an explicitly requested handout or set of cards, end with a separate line [[keep:handout]] or [[keep:cards]]. Ordinary explanations, including long or sectioned answers, have no delivery marker." : ""),messages,tools},{signal,maxTokens:outline?12000:6000},preview),signal);}
     catch(e){signal.throwIfAborted();throw new CanvasModelFailure(canvasModelError(e));}
     this.pipeline.usage?.record(entryFrom(res,{purpose:"canvas"}));signal.throwIfAborted();
     if(["error","aborted"].includes(res.stopReason))throw new CanvasModelFailure(canvasModelError({message:res.errorMessage}));
@@ -627,9 +636,12 @@ export class CanvasRunner {
       messages.push({role:"user",timestamp:Date.now(),content:[{type:"text",text:`系统引用核验：${invalidQuotes.map(id=>`[[e:${id}]]`).join("、")} 所在段落里找不到回答中加引号的原句。请对照本轮工具返回的段落改正，必要时重新读取；不要把前文的原句绑定到另一份来源。直接给出修正后的回答，校验过程留在内部。无法核实的内容改为有依据的转述或删去。`}]});
       continue;
      }
-     const assembled=assembleAnswer(playbackLinks(boundRefs,scope.evidence)+raw,scope.evidence);
-     if (drawer) view.keep_mode = /讲义|(?:多张|多卡|几张|[两三四五六七八九十\d]+张).*卡|\b(?:handouts?|multiple cards|(?:two|three|four|\d+) cards)\b/iu.test(question) ||
-      [...assembled.answer].length>1400 || [...assembled.answer.matchAll(/^#{1,2}\s+\S/gm)].length>1 ? "draft":"note";
+     const delivery=drawer ? drawerDelivery(raw) : {text:raw};
+     const assembled=assembleAnswer(playbackLinks(boundRefs,scope.evidence)+delivery.text,scope.evidence);
+     if (drawer) {
+      view.keep_intent=delivery.intent;
+      view.keep_mode=delivery.intent==="note"?"note":"draft";
+     }
      view.answer=assembled.answer;view.evidence=assembled.evidence;view.suggestions=assembled.suggestions;
      view.sources=context.sources.filter(s=>scope.seen.has(s.id)).map(s=>({...s.anchor,label:s.label}));
      view.context_key=canvasContextKey(context,request);

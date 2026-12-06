@@ -25,6 +25,7 @@ class DrawerApi extends fixture.FixtureApi {
       restoring?.future ?? super.canvasSessions(id);
 
   String answer = '页表记录虚拟页与物理页框的对应关系。';
+  String? keepIntent;
   List<Map> evidence = [];
   bool reject = false;
   int? fileError;
@@ -94,6 +95,7 @@ class DrawerApi extends fixture.FixtureApi {
         'id': id,
         'state': 'done',
         'answer': answer,
+        if (keepIntent != null) 'keep_intent': keepIntent,
         'schema_version': 2,
         'evidence': evidence,
       });
@@ -167,6 +169,24 @@ StudyDocument board() => StudyDocument()
     ),
   );
 void main() {
+  testWidgets('a long sectioned explanation can be pasted as one note', (
+    t,
+  ) async {
+    final api = DrawerApi(board().json())
+      ..answer = '## A\n${'explain ' * 280}\n## B\nMore.';
+    final key = await fixture.open(t, api);
+    await show(t);
+    await query(t, 'Explain');
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('贴到画布'));
+    await t.pumpAndSettle();
+    expect(api.proposals, isEmpty);
+    expect(
+      key.currentState!.document!.cards.where((c) => c.pinnedAnswer),
+      hasLength(1),
+    );
+    await fixture.close(t);
+  });
   testWidgets(
     'drawer overlays the unchanged viewport and keeps pinned paper interactive',
     (t) async {
@@ -365,6 +385,7 @@ void main() {
     'multi-card answers are staged, accepted by the learner and undone as one batch',
     (t) async {
       final api = DrawerApi(board().json())
+        ..keepIntent = 'cards'
         ..answer = '## 页表\n记录页框号。\n## 缺页\n内核读取缺失页。';
       final key = await fixture.open(t, api);
       await show(t);
