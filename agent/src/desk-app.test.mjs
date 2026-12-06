@@ -29,6 +29,8 @@ test("app and view grants stay private, status polling is read-only", async t=>{
  assert.deepEqual(JSON.parse(returned[0].text).binding,{canvas_id:"nb:fixture",base:"base"});
  await call("read_material_passage",{canvas_id:"nb:fixture",path:"a.md"});
  assert.deepEqual(seen.map(x=>x[1]),["Bearer pair-only","Bearer catalog-grant","Bearer catalog-grant","Bearer catalog-grant","Bearer view-grant"]);
+ await call("list_schedule",{});
+ assert.deepEqual(seen.at(-1),["/desk/app/tool/list_schedule","Bearer view-grant"]);
  assert.deepEqual(deskTools.map(t=>t.name),["canvas_map","source_slice","locate","propose"]);
  assert.ok(appTools.some(t=>t.name==="get_action_status"));
 });
@@ -43,4 +45,13 @@ test("discovery requires literal loopback and refuses redirects before sending a
  const dir=await mkdtemp(join(tmpdir(),"coursive-redirect-"));t.after(()=>rm(dir,{recursive:true,force:true}));
  await writeFile(join(dir,"app-desk.json"),JSON.stringify({url:"http://127.0.0.1:"+s.address().port,pair:"fixture"}));
  await assert.rejects(appDeskClient(dir)("list_courses",{}));assert.equal(redirected,false);
+});
+
+test("external preparation stages work and never exposes an owner consent action",async()=>{
+ const call=appDeskClient();
+ for (const name of ["consent","accept","upload"]) await assert.rejects(call(name,{}),/未知/);
+ const schema=appTools.find(t=>t.name==="request_material_prepare").inputSchema;
+ assert.deepEqual(schema.properties.action.enum,["asr_clip","asr_full","mineru"]);
+ assert.equal(schema.additionalProperties,false);
+ assert.equal(schema.properties.challenge,undefined);
 });

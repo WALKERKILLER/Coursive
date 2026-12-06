@@ -14,7 +14,9 @@ import (
 	"sync"
 	"time"
 
+	"github.com/walkerkiller/coursive/daemon/internal/asr"
 	"github.com/walkerkiller/coursive/daemon/internal/library"
+	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
 
 // Catalog grants can discover metadata and queue requests. A second grant is
@@ -31,9 +33,9 @@ func toolCapability(name string) appCapability {
 	switch name {
 	case "list_courses", "list_lectures", "list_canvases", "get_action_status":
 		return catalogMetadata
-	case "create_canvas", "open_canvas":
+	case "create_canvas", "open_canvas", "request_lecture_download", "propose_schedule":
 		return requestReview
-	case "import_materials", "organize_folder", "search_library", "list_folder", "read_material_passage", "read_transcript":
+	case "list_schedule", "request_material_prepare", "import_materials", "organize_folder", "search_library", "list_folder", "read_material_passage", "read_transcript":
 		return workspaceContent
 	}
 	return 0
@@ -45,14 +47,23 @@ type appGrant struct {
 	Until                       time.Time
 }
 type appBridge struct {
-	mu      sync.Mutex
-	pair    [32]byte
-	enabled bool
-	grants  map[[32]byte]appGrant
-	actions map[string]*appAction
-	proofs  evidenceStore
+	mu          sync.Mutex
+	pair        [32]byte
+	enabled     bool
+	grants      map[[32]byte]appGrant
+	actions     map[string]*appAction
+	proofs      evidenceStore
+	download    func(context.Context, string, []string) ([]store.Job, error)
+	parser      library.MaterialParser
+	localSpeech asr.Engine
 }
 type appAction struct {
+	Phase                                  string           `json:"phase,omitempty"`
+	Challenge                              string           `json:"challenge,omitempty"`
+	Upload                                 string           `json:"upload_destination,omitempty"`
+	Prepare                                *deskPreparation `json:"preparation,omitempty"`
+	cancel                                 context.CancelFunc
+	permit                                 chan struct{}
 	ID                                     string                     `json:"request_id"`
 	Name                                   string                     `json:"action"`
 	State                                  string                     `json:"state"`
@@ -112,6 +123,11 @@ func (s *Server) EnableAppBridge(file string) (func(), error) {
 		}
 		b.enabled = false
 		s.clearBridgeGrantsLocked()
+		for _, a := range b.actions {
+			if a.cancel != nil {
+				a.cancel()
+			}
+		}
 		clear(b.actions)
 		b.mu.Unlock()
 		// A new daemon may already have published its own descriptor.
@@ -168,9 +184,12 @@ func (b *appBridge) expire(now time.Time) {
 	for k, a := range b.actions {
 		if !now.Before(a.Deadline) && a.State == "pending" {
 			a.State = "expired"
-			if a.Approved && a.Name == "create_canvas" {
+			if a.cancel != nil {
+				a.cancel()
+			}
+			if a.Approved && a.Name == "create_canvas" && a.Target != "" {
 				a.State = "accepted"
-				a.Failure = "画布切换未在时限内完成，已创建的画布保留"
+				a.Failure = "已创建画布，前台切换超时"
 			}
 		}
 		if now.Sub(a.Deadline) > time.Hour {
@@ -285,6 +304,9 @@ func (s *Server) revokeAppSession(_ http.ResponseWriter, r *http.Request) (any, 
 	for _, a := range b.actions {
 		if a.Session == id && a.State == "pending" {
 			a.State = "expired"
+			if a.cancel != nil {
+				a.cancel()
+			}
 		}
 	}
 	return map[string]bool{"revoked": true}, nil
@@ -324,6 +346,10 @@ func (s *Server) appTool(w http.ResponseWriter, r *http.Request) {
 func (s *Server) runAppTool(w http.ResponseWriter, r *http.Request, g appGrant) (any, error) {
 	name := r.PathValue("tool")
 	switch name {
+	case "list_schedule":
+		return s.readDeskSchedule(w, r, g)
+	case "request_material_prepare", "propose_schedule", "request_lecture_download":
+		return s.stageStudyTask(w, r, g, name)
 	case "import_materials", "organize_folder":
 		return s.stageDeskFolder(w, r, g, name)
 	case "create_canvas", "open_canvas":
@@ -354,6 +380,9 @@ func (s *Server) runAppTool(w http.ResponseWriter, r *http.Request, g appGrant) 
 }
 func (s *Server) actionStatus(a *appAction) map[string]any {
 	out := map[string]any{"request_id": a.ID, "state": a.State}
+	if a.Name == "propose_schedule" {
+		out["undo_available"] = a.Receipt["undo_available"] == true && !a.Undone
+	}
 	if id, ok := a.Receipt["request_id"].(string); ok {
 		out["request_id"] = id
 	}
@@ -387,7 +416,7 @@ func (s *Server) foregroundActions(_ http.ResponseWriter, _ *http.Request) (any,
 	b.expire(time.Now())
 	out := []appAction{}
 	for _, a := range b.actions {
-		if a.State == "pending" {
+		if a.State == "pending" && a.Phase != "working" {
 			out = append(out, *a)
 		}
 	}
@@ -510,12 +539,21 @@ func (s *Server) registerAppAction(g appGrant, name, nonce string, input any) (*
 	}
 	return a, nil
 }
-func (s *Server) decideAppAction(_ http.ResponseWriter, r *http.Request) (any, error) {
+func (s *Server) decideAppAction(w http.ResponseWriter, r *http.Request) (any, error) {
 	b := &s.bridge
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	b.expire(time.Now())
 	a := b.actions[r.PathValue("id")]
+	if r.PathValue("decision") == "undo" {
+		if id, ok := strings.CutPrefix(r.PathValue("id"), "schedule-"); ok {
+			result, err := s.undoDeskSchedule(r.Context(), id)
+			if err == nil && b.actions[id] != nil {
+				b.actions[id].Undone = true
+			}
+			return result, err
+		}
+	}
 	if a == nil && r.PathValue("decision") == "undo" {
 		return s.undoFolder(r.Context(), r.PathValue("id"))
 	}
@@ -523,9 +561,14 @@ func (s *Server) decideAppAction(_ http.ResponseWriter, r *http.Request) (any, e
 		return nil, apiError{404, "操作不存在"}
 	}
 	switch r.PathValue("decision") {
+	case "consent":
+		return s.decideCloud(w, r, a)
 	case "dismiss":
 		if a.State == "pending" && !a.Approved {
 			a.State = "dismissed"
+			if a.cancel != nil {
+				a.cancel()
+			}
 			s.publishAction(a)
 		}
 	case "accept":
@@ -542,7 +585,20 @@ func (s *Server) decideAppAction(_ http.ResponseWriter, r *http.Request) (any, e
 		if a.State != "accepted" {
 			return nil, library.ErrStudyConflict
 		}
+		if a.Name == "propose_schedule" {
+			if a.Receipt["undo_available"] != true {
+				return nil, apiError{409, "此回执未创建日程"}
+			}
+			result, err := s.undoDeskSchedule(r.Context(), a.ID)
+			if err == nil {
+				a.Undone = true
+			}
+			return result, err
+		}
 		if !a.Undone {
+			if a.Name != "open_canvas" && a.Name != "create_canvas" {
+				return nil, library.ErrStudyConflict
+			}
 			if a.Binding == nil {
 				a.Undone = true
 				return map[string]any{"undone": true, "retained_canvas": a.Target}, nil
@@ -556,9 +612,13 @@ func (s *Server) decideAppAction(_ http.ResponseWriter, r *http.Request) (any, e
 	default:
 		return nil, library.ErrStudyInvalid
 	}
-	return map[string]any{"request_id": a.ID, "state": a.State, "open": a.Approved && a.State == "pending", "canvas_id": a.Target, "receipt": a.Receipt}, nil
+	return map[string]any{"request_id": a.ID, "state": a.State, "phase": a.Phase, "undo_available": a.Name == "propose_schedule" && a.Receipt["undo_available"] == true && !a.Undone || a.Name == "open_canvas" || a.Name == "create_canvas" || a.Name == "import_materials" || a.Name == "organize_folder", "open": a.Approved && a.State == "pending", "canvas_id": a.Target, "receipt": a.Receipt}, nil
 }
 func (s *Server) applyAppAction(ctx context.Context, a *appAction) error {
+	switch a.Name {
+	case "request_material_prepare", "request_lecture_download", "propose_schedule":
+		return s.applyStudyTask(ctx, a)
+	}
 	if a.Name == "import_materials" || a.Name == "organize_folder" {
 		return s.applyDeskFolder(ctx, a)
 	}

@@ -112,4 +112,41 @@ void main() {
       await fixture.close(t);
     },
   );
+  testWidgets(
+    'the accepted lesson opens its verified original at the recorded range',
+    (t) async {
+      final capture =
+          Platform.environment['COURSIVE_DESK_E2E_FIXTURE'] ??
+          '../docs/specs/fixtures/desk-study-workflow.json';
+      final data = jsonDecode(File(capture).readAsStringSync()) as Map;
+      final doc = data['document'] as Map<String, dynamic>;
+      final card = (doc['objects'] as List).singleWhere(
+        (c) => c['id'] == 'lesson-note',
+      );
+      final anchor = (card['sources'] as List).single;
+      final task = doc['desk_decisions'].single['id'];
+      final id = anchor['workspace_id'] as String;
+      final api = fixture.FixtureApi(doc);
+      api.responses['${api.notebookCanvasPath(id)}/document'] = doc;
+      api.responses['/api/desk/notebook/$id/drafts/$task/sources/${anchor['id']}'] =
+          data['source'];
+      await fixture.open(t, api, notebookId: id);
+      await t.tap(find.byKey(const ValueKey('study-tool-select')));
+      await t.pumpAndSettle();
+      final quote = anchor['quote'] as String;
+      await t.tap(find.text(quote).first);
+      await t.pumpAndSettle();
+      expect(find.text("${data['source']['path']} · 7–27"), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.byWidgetPredicate(
+            (w) => w is SelectableText && w.data == quote,
+          ),
+        ),
+        findsOneWidget,
+      );
+      await fixture.close(t);
+    },
+  );
 }

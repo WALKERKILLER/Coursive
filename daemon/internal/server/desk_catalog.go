@@ -20,6 +20,7 @@ import (
 
 	"github.com/walkerkiller/coursive/daemon/internal/library"
 	"github.com/walkerkiller/coursive/daemon/internal/office"
+	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
 
 type catalogInput struct {
@@ -166,6 +167,22 @@ func (s *Server) appCatalog(w http.ResponseWriter, r *http.Request, g appGrant, 
 		}
 		if e != nil {
 			return nil, e
+		}
+		// Imported originals share the folder picker's live read contract, including
+		// external filesystem edits. Discovery exposes a path, never a proof.
+		if g.Canvas != "" && strings.TrimSpace(q.Query) != "" && (len(q.Kinds) == 0 || slices.Contains(q.Kinds, "material")) && len(out) < limit {
+			folder, err := s.Lib.BrowseDeskFolder(ctx, g.Canvas, "", q.Query)
+			if err != nil {
+				return nil, err
+			}
+			for _, item := range folder.Items {
+				if !item.Directory {
+					out = append(out, store.UnifiedHit{Kind: "material", CanvasID: g.Canvas, Title: path.Base(item.Path), Path: item.Path})
+					if len(out) >= limit {
+						break
+					}
+				}
+			}
 		}
 		return out, nil
 	case "list_folder", "read_transcript", "read_material_passage":
@@ -328,11 +345,7 @@ func (s *Server) readEvidence(ctx context.Context, canvas, name string, q catalo
 			text = string(utf16.Decode(units[q.Offset:end]))
 			a.Fingerprint = p.Version
 		default:
-			var parser library.MaterialParser
-			if s.MinerU != nil {
-				parser = s.MinerU
-			}
-			part, e := s.Lib.MaterialPassage(ctx, canvas, q.Path, q.Offset, q.Limit, parser)
+			part, e := s.Lib.MaterialPassage(ctx, canvas, q.Path, q.Offset, q.Limit, s.deskParser())
 			if errors.Is(e, library.ErrCoursewareUnparsed) {
 				return p, "", apiError{409, "资料尚未解析"}
 			}

@@ -3,6 +3,7 @@ package library
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"os"
 
@@ -34,6 +35,15 @@ func (l *Library) ScheduleOperationTarget(ctx context.Context, key string) (stri
 // SaveScheduleOperation records the row created or matched for the card. A
 // replay returns that ID even if the row was later edited or removed.
 func (l *Library) SaveScheduleOperation(ctx context.Context, key string, input store.ScheduleItem, courseID string, external []store.ScheduleItem) (ScheduleOperationResult, error) {
+	return l.saveScheduleOperation(ctx, key, input, courseID, external, false)
+}
+
+// SaveDeskScheduleOperation also records the exact row that the owner can undo.
+func (l *Library) SaveDeskScheduleOperation(ctx context.Context, key string, input store.ScheduleItem, courseID string, external []store.ScheduleItem) (ScheduleOperationResult, error) {
+	return l.saveScheduleOperation(ctx, key, input, courseID, external, true)
+}
+
+func (l *Library) saveScheduleOperation(ctx context.Context, key string, input store.ScheduleItem, courseID string, external []store.ScheduleItem, reversible bool) (ScheduleOperationResult, error) {
 	op, err := newCreationOperation("schedule", key)
 	if err != nil || input.Source != "agent" || input.ID != "" {
 		return ScheduleOperationResult{}, ErrStudyInvalid
@@ -56,7 +66,7 @@ func (l *Library) SaveScheduleOperation(ctx context.Context, key string, input s
 			return ScheduleOperationResult{}, err
 		}
 		input.ID, input.CourseID = op.id, courseID
-		row, duplicate, err := l.createScheduleLocked(ctx, input, external, &receipt)
+		row, duplicate, err := l.createScheduleLocked(ctx, input, external, &receipt, reversible)
 		return ScheduleOperationResult{ID: row.ID, Duplicate: duplicate}, err
 	})
 	result.Created = published && !result.Duplicate
@@ -81,4 +91,49 @@ func (l *Library) checkVacantScheduleOperation(ctx context.Context, root *os.Roo
 		}
 	}
 	return nil
+}
+
+// UndoDeskScheduleOperation reads only a creation receipt issued for a reviewed
+// addition. The mirror transaction rechecks the row before removing it.
+func (l *Library) UndoDeskScheduleOperation(ctx context.Context, key string) (string, error) {
+	op, err := newCreationOperation("schedule", key)
+	if err != nil {
+		return "", err
+	}
+	root, err := os.OpenRoot(l.Root)
+	if err != nil {
+		return "", err
+	}
+	defer root.Close()
+	saved, err := op.read(ctx, root)
+	if err != nil {
+		return "", err
+	}
+	if saved.MatchedID != "" || len(saved.ScheduleHash) != 64 {
+		return "", ErrStudyConflict
+	}
+	row, err := l.Store.ScheduleItem(ctx, op.id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return op.id, nil
+	}
+	if err != nil {
+		return "", err
+	}
+	if scheduleRowHash(row) != saved.ScheduleHash {
+		return "", ErrStudyConflict
+	}
+	err = l.DeleteScheduleItem(ctx, op.id, &row)
+	if errors.Is(err, store.ErrScheduleChanged) {
+		return "", ErrStudyConflict
+	}
+	if errors.Is(err, sql.ErrNoRows) {
+		return op.id, nil
+	}
+	return op.id, err
+}
+
+func scheduleRowHash(row store.ScheduleItem) string {
+	row.CourseTitle, row.Lecture, row.URL = "", "", ""
+	b, _ := json.Marshal(row)
+	return materialHash(b)
 }

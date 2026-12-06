@@ -20,15 +20,26 @@ func (l *Library) CreateScheduleItem(ctx context.Context, item store.ScheduleIte
 	if err := l.recoverMirrors(ctx); err != nil {
 		return store.ScheduleItem{}, false, err
 	}
-	return l.createScheduleLocked(ctx, item, external, nil)
+	return l.createScheduleLocked(ctx, item, external, nil, false)
 }
 
-func (l *Library) createScheduleLocked(ctx context.Context, item store.ScheduleItem, external []store.ScheduleItem, receipt *creationReceipt) (store.ScheduleItem, bool, error) {
+func (l *Library) createScheduleLocked(ctx context.Context, item store.ScheduleItem, external []store.ScheduleItem, receipt *creationReceipt, recordPostimage bool) (store.ScheduleItem, bool, error) {
 	m := l.beginMirror()
 	publish := m.publishSchedule
 	var recordMatch func(store.ScheduleItem) error
 	if receipt != nil {
 		publish = func(items []store.ScheduleItem) error {
+			if recordPostimage {
+				for _, row := range items {
+					if row.ID == receipt.EntityID {
+						receipt.ScheduleHash = scheduleRowHash(row)
+						break
+					}
+				}
+				if len(receipt.ScheduleHash) != 64 {
+					return ErrCreationIncomplete
+				}
+			}
 			if err := m.publishSchedule(items); err != nil {
 				return err
 			}
@@ -40,6 +51,7 @@ func (l *Library) createScheduleLocked(ctx context.Context, item store.ScheduleI
 			}
 			alias := *receipt
 			alias.MatchedID = matched.ID
+			alias.ScheduleHash = ""
 			return m.writeJSON(alias.path(), alias, true)
 		}
 	}

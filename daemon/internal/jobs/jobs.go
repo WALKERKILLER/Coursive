@@ -109,14 +109,19 @@ func jobID(lectureID, kind string) string { return lectureID + "-" + kind }
 // paused, failed or canceled job is queued again with its progress, and its
 // download resumes from the checkpoint.
 func (m *Manager) Enqueue(ctx context.Context, lectureID string, kinds []string) ([]store.Job, error) {
-	return m.enqueue(ctx, lectureID, kinds, true)
+	return m.enqueue(ctx, lectureID, kinds, true, false)
 }
 
 func (m *Manager) EnqueueAutoParse(ctx context.Context, lectureID string) ([]store.Job, error) {
-	return m.enqueue(ctx, lectureID, []string{"parse"}, false)
+	return m.enqueue(ctx, lectureID, []string{"parse"}, false, false)
 }
 
-func (m *Manager) enqueue(ctx context.Context, lectureID string, kinds []string, verifyLegacyParse bool) ([]store.Job, error) {
+// EnqueueReviewedDownload keeps a learner's explicit pause in effect.
+func (m *Manager) EnqueueReviewedDownload(ctx context.Context, lectureID string, kinds []string) ([]store.Job, error) {
+	return m.enqueue(ctx, lectureID, kinds, false, true)
+}
+
+func (m *Manager) enqueue(ctx context.Context, lectureID string, kinds []string, verifyLegacyParse, keepPaused bool) ([]store.Job, error) {
 	lec, err := m.St.Lecture(ctx, lectureID)
 	if err != nil {
 		return nil, fmt.Errorf("未知节次 %s", lectureID)
@@ -137,9 +142,14 @@ func (m *Manager) enqueue(ctx context.Context, lectureID string, kinds []string,
 		if m.removing[id] {
 			return nil, errRemovalInProgress
 		}
+		j, lookupErr := m.St.Job(ctx, id)
+		if keepPaused && lookupErr == nil && j.State == "paused" {
+			out = append(out, j)
+			continue
+		}
 		delete(m.retry, id)
 		verifyLegacy := k == "parse" && verifyLegacyParse
-		if j, err := m.St.Job(ctx, id); err == nil && j.State != "done" {
+		if lookupErr == nil && j.State != "done" {
 			switch {
 			case j.State == "running":
 				if verifyLegacy && !j.VerifyLegacyParse {
@@ -155,7 +165,7 @@ func (m *Manager) enqueue(ctx context.Context, lectureID string, kinds []string,
 			out = append(out, j)
 			continue
 		}
-		j := store.Job{ID: id, CourseID: lec.CourseID, LectureID: lectureID, Kind: k, State: "queued",
+		j = store.Job{ID: id, CourseID: lec.CourseID, LectureID: lectureID, Kind: k, State: "queued",
 			Title: strings.TrimSpace(c.Title + " · " + lec.Title), VerifyLegacyParse: verifyLegacy}
 		if err := m.St.PutJob(ctx, j); err != nil {
 			return nil, err

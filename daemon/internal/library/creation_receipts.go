@@ -20,11 +20,12 @@ type creationOperation struct {
 }
 
 type creationReceipt struct {
-	Schema    string `json:"schema"`
-	Kind      string `json:"kind"`
-	EntityID  string `json:"entity_id"`
-	Request   string `json:"request_sha256"`
-	MatchedID string `json:"matched_id,omitempty"`
+	ScheduleHash string `json:"schedule_sha256,omitempty"`
+	Schema       string `json:"schema"`
+	Kind         string `json:"kind"`
+	EntityID     string `json:"entity_id"`
+	Request      string `json:"request_sha256"`
+	MatchedID    string `json:"matched_id,omitempty"`
 }
 
 func newCreationOperation(kind, key string) (creationOperation, error) {

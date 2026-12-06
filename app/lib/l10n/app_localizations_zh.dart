@@ -9110,4 +9110,40 @@ class AppLocalizationsZh extends AppLocalizations {
   String deskUndoFailed(String reason) {
     return '未能撤销此次操作 · $reason';
   }
+
+  @override
+  String get bridgePrepare => '准备画布资料';
+
+  @override
+  String get bridgeDownload => '将课次资料下载到本机';
+
+  @override
+  String get bridgeSchedule => '添加日程';
+
+  @override
+  String get bridgeCloudProvider => '允许向 MinerU 申请上传地址';
+
+  @override
+  String get bridgeCloudUpload => '允许上传此文件';
+
+  @override
+  String get bridgeCloudReview => '查看单文件授权';
+
+  @override
+  String get bridgeCloudHelp => '服务商将收到文件名并返回上传地址。发送文件前还会向你确认接收地址。';
+
+  @override
+  String get bridgeDifferentUploadHost => '此上传地址不属于 MinerU 服务域名，请核对接收地址后再同意。';
+
+  @override
+  String get bridgeScheduleAdded => '已添加日程';
+
+  @override
+  String get bridgeUploadHelp => '仅将所列指纹对应的文件发送到此接收地址。';
+
+  @override
+  String get bridgeLocalFull => '在本机转写整份资料';
+
+  @override
+  String get bridgeLocalClip => '在本机转写所选时间段';
 }

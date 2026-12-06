@@ -2,6 +2,7 @@ package mineru
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -33,18 +34,19 @@ type saved struct {
 // Status is what the settings screen shows. The token itself never leaves
 // daemon; only its last characters and expiry do.
 type Status struct {
-	Configured bool    `json:"configured"`
-	Mode       string  `json:"mode"`
-	TokenTail  string  `json:"token_tail,omitempty"`
-	TokenExp   int64   `json:"token_exp,omitempty"`
-	Options    Options `json:"options"`
-	Auto       bool    `json:"auto"`
-	TodayPages int     `json:"today_pages"`
-	TodayFiles int     `json:"today_files"`
-	DailyPages int     `json:"daily_pages"`
-	MaxBytes   int64   `json:"max_bytes"`
-	MaxPages   int     `json:"max_pages"`
-	Recent     []Use   `json:"recent"`
+	CredentialFingerprint [32]byte `json:"-"`
+	Configured            bool     `json:"configured"`
+	Mode                  string   `json:"mode"`
+	TokenTail             string   `json:"token_tail,omitempty"`
+	TokenExp              int64    `json:"token_exp,omitempty"`
+	Options               Options  `json:"options"`
+	Auto                  bool     `json:"auto"`
+	TodayPages            int      `json:"today_pages"`
+	TodayFiles            int      `json:"today_files"`
+	DailyPages            int      `json:"daily_pages"`
+	MaxBytes              int64    `json:"max_bytes"`
+	MaxPages              int      `json:"max_pages"`
+	Recent                []Use    `json:"recent"`
 }
 
 // Service keeps MinerU settings (token sealed at rest) and usage.
@@ -102,7 +104,7 @@ func tokenExp(tok string) int64 {
 func (s *Service) Status() Status {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	st := Status{Configured: s.token != "", Mode: "flash", Options: s.st.Opts.normalized(), Auto: s.st.Auto,
+	st := Status{CredentialFingerprint: sha256.Sum256([]byte(s.token)), Configured: s.token != "", Mode: "flash", Options: s.st.Opts.normalized(), Auto: s.st.Auto,
 		DailyPages: DailyPages, MaxBytes: FlashMaxBytes, MaxPages: FlashMaxPages, Recent: []Use{}}
 	if s.token != "" {
 		st.Mode, st.MaxBytes, st.MaxPages = "precise", MaxBytes, MaxPages
@@ -189,6 +191,16 @@ func (s *Service) Parse(ctx context.Context, file, out string, p Progress) (int,
 	if tok != "" {
 		mode = "precise"
 	}
+	httpClient := s.hc
+	if guard, ok := ctx.Value(uploadReviewKey{}).(uploadReview); ok {
+		if mode != guard.mode || opts != guard.options || guard.credential != sha256.Sum256([]byte(tok)) {
+			return 0, mode, errors.New("云服务设置已变更，请重新确认")
+		}
+		// A redirect would choose a new endpoint outside the reviewed transaction.
+		pinned := *s.hc
+		pinned.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+		httpClient = &pinned
+	}
 	switch {
 	case mode == "precise" && fi.Size() > MaxBytes:
 		return 0, mode, Error{Code: "-60005"}
@@ -198,9 +210,9 @@ func (s *Service) Parse(ctx context.Context, file, out string, p Progress) (int,
 	os.RemoveAll(out)
 	var pages int
 	if mode == "precise" {
-		pages, err = (&client{hc: s.hc, base: preciseBase, token: tok}).precise(ctx, file, out, opts, p)
+		pages, err = (&client{hc: httpClient, base: preciseBase, token: tok}).precise(ctx, file, out, opts, p)
 	} else {
-		pages, err = (&client{hc: s.hc, base: flashBase}).flash(ctx, file, out, opts, p)
+		pages, err = (&client{hc: httpClient, base: flashBase}).flash(ctx, file, out, opts, p)
 	}
 	if ctx.Err() != nil {
 		return pages, mode, ctx.Err()

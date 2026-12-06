@@ -14,6 +14,10 @@ export const appTools=[
  tool("list_canvases","Discover canvas metadata.",{query:str,course_id:str,offset:num,limit:num}),
  tool("list_courses","List synced courses.",{query:str}),
  tool("list_lectures","List lessons and local recording/transcript readiness.",{course_id:str,query:str},["course_id"]),
+ tool("list_schedule","Read schedule entries for courses in the authorized canvas, within an optional inclusive date range.",{from:str,to:str}),
+ tool("propose_schedule","Request a learner-reviewed calendar addition.",{title:str,due_date:str,due_time:str,kind:{enum:["task","homework","exam","activity","deadline"]},detail:str,course_id:str,lecture_id:str,request_id:str},["title","due_date"]),
+ tool("request_lecture_download","Request foreground approval for local video, slides or courseware downloads.",{lecture_ids:{type:"array",items:str,minItems:1,maxItems:32},kinds:{type:"array",items:{enum:["video","slides","courseware"]}},request_id:str},["lecture_ids"]),
+ tool("request_material_prepare","Request local transcription or separately consented MinerU processing of the bound file.",{canvas_id:str,path:str,action:{enum:["asr_clip","asr_full","mineru"]},range_ms:{type:"array",items:num,minItems:2,maxItems:2},request_id:str},["canvas_id","path","action"]),
  tool("import_materials","Copy up to 32 explicit local study files into the bound canvas folder.",{canvas_id:str,paths:{type:"array",items:str,minItems:1,maxItems:32},target_subdir:str,request_id:str},["paths"]),
  tool("organize_folder","Apply reversible mkdir, move or rename operations in the bound materials tree.",{canvas_id:str,ops:{type:"array",minItems:1,maxItems:32,items:{type:"object",properties:{op:{enum:["mkdir","move","rename"]},path:str,to:str},required:["op","path"],additionalProperties:false}},request_id:str},["ops"]),
  tool("list_folder","Browse the bound canvas materials folder.",{canvas_id:str,path:str,query:str}),
@@ -47,7 +51,7 @@ export function appDeskClient(directory=join(process.env.XDG_DATA_HOME||join(hom
    const lease=await post(origin,"/desk/app/attach",descriptor.pair,{},signal);
    current={...lease,pair:descriptor.pair,origin};
   }
-  const scoped=["search_library","read_transcript","read_material_passage","list_folder","import_materials","organize_folder"].includes(name) || (name==="open_canvas" && current.binding?.canvas_id===args.canvas_id);
+  const scoped=["search_library","read_transcript","read_material_passage","list_folder","import_materials","organize_folder","request_material_prepare","list_schedule"].includes(name) || (name==="open_canvas" && current.binding?.canvas_id===args.canvas_id);
   if(current.binding && (scoped||(name==="canvas_map"&&!args.offset))){
    let focus;
    try{focus=JSON.parse(await readFile(join(directory,"active-desk.json"),"utf8"));}catch(e){if(e.code!=="ENOENT")throw e;}

@@ -186,6 +186,9 @@ func (c *client) put(ctx context.Context, url, file string) error {
 }
 
 func (c *client) putOnce(ctx context.Context, url, file string) error {
+	if err := ConfirmUpload(ctx, url); err != nil {
+		return err
+	}
 	f, err := os.Open(file)
 	if err != nil {
 		return err
