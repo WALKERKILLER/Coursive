@@ -7,6 +7,8 @@ test("desk operations use the same local edge names and source units as the clie
  const fixture = JSON.parse(await readFile(new URL("../../docs/specs/fixtures/canvas-schema.json", import.meta.url), "utf8"));
  const draft = deskTools.find(({name}) => name === "propose").inputSchema;
  const operations = draft.properties.operations.items.properties;
+ assert.deepEqual(operations.width,{type:"number",minimum:240,maximum:1400});
+ assert.deepEqual(operations.height,{type:"number",minimum:120,maximum:1800});
  const link = fixture.connections[0];
  for (const key of ["id", "from", "to"]) {
   assert.equal(typeof link[key], operations[key].type);

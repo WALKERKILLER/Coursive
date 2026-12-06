@@ -3,6 +3,8 @@ package library
 import (
 	"bytes"
 	"errors"
+	"image"
+	"image/png"
 	"os"
 	"path/filepath"
 	"strings"
@@ -164,5 +166,39 @@ func TestNotebookPassageConversationUsesOnlyThisBoard(t *testing.T) {
 	again, err := l.StudyConversation(ctx, n.ID, "chat", nil)
 	if err != nil || again.Draft != chat.Draft {
 		t.Fatal(again, err)
+	}
+}
+
+func TestImportReadingFrames(t *testing.T) {
+	l, _ := reviewFixture(t)
+	for _, test := range []struct {
+		name          string
+		width, height int
+		want          float64
+	}{
+		{"portrait.png", 10, 20, 936}, {"landscape.png", 20, 10, 336}, {"wide.png", 30, 3, 276}, {"fallback.png", 0, 0, 400},
+		{"short.md", 0, 0, 850}, {"long.txt", 0, 0, 850},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			var data bytes.Buffer
+			if test.width > 0 {
+				if err := png.Encode(&data, image.NewRGBA(image.Rect(0, 0, test.width, test.height))); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				data.WriteString("fixture")
+				if test.name == "long.txt" {
+					data.WriteString(strings.Repeat("文", 301))
+				}
+			}
+			result, err := l.ImportStudyModule(t.Context(), "one", test.name, &data)
+			if err != nil {
+				t.Fatal(err)
+			}
+			card := result.Objects[0]
+			if card.W != 600 || card.H != test.want {
+				t.Fatalf("size %v × %v", card.W, card.H)
+			}
+		})
 	}
 }

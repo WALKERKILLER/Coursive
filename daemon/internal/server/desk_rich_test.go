@@ -195,3 +195,68 @@ func TestFolderRequestRecoveredAfterSessionAndActionReset(t *testing.T) {
 	args["ops"] = []map[string]string{{"op": "mkdir", "path": "elsewhere"}}
 	f.tool(newScope, "organize_folder", args, 409)
 }
+
+func TestProposedCardDimensionsSurviveAcceptance(t *testing.T) {
+	f := newAppFixture(t)
+	canvas, scope := f.createBound(f.grant()["key"].(string))
+	add := map[string]any{"op": "add", "id": "reading", "layer": "main", "title": "Study", "text": "Notes", "x": 0, "y": 0, "width": 900, "height": 1801}
+	ops := []map[string]any{add}
+	boundDraft(f, scope, ops, 400)
+	add["height"] = 1100
+	task := boundDraft(f, scope, ops, 200)["task"].(string)
+	route := "/api/desk/notebook/" + strings.TrimPrefix(canvas, "nb:") + "/drafts/" + task
+	f.call("POST", route+"/accepted", f.server.Token, nil, 200)
+	doc, err := f.server.documentFor(t.Context(), canvas)
+	if err != nil || len(doc.Objects) != 1 || doc.Objects[0].W != 900 || doc.Objects[0].H != 1100 {
+		t.Fatal(doc.Objects, err)
+	}
+	f.call("POST", route+"/undone", f.server.Token, nil, 200)
+	doc, err = f.server.documentFor(t.Context(), canvas)
+	if err != nil || len(doc.Objects) != 0 {
+		t.Fatal(doc.Objects, err)
+	}
+}
+
+func TestDraftRequestRejectsHostOwnedMaterialGeometry(t *testing.T) {
+	f := newAppFixture(t)
+	canvas, scope := f.createBound(f.grant()["key"].(string))
+	if _, err := f.server.Lib.UploadFolderMaterial(t.Context(), canvas, "note.md", strings.NewReader("note")); err != nil {
+		t.Fatal(err)
+	}
+	for _, field := range []string{"initial_width", "INITIAL_HEIGHT", "materialized", "verified", "material_sha256"} {
+		op := map[string]any{"op": "add_material_card", "id": "material", "layer": "main", "path": "note.md", "x": 0, "y": 0, field: nil}
+		if field == "initial_width" {
+			op[field] = 9000
+		}
+		boundDraft(f, scope, []map[string]any{op}, 400)
+	}
+	rows := f.call("GET", "/api/desk/notebook/"+strings.TrimPrefix(canvas, "nb:")+"/drafts", f.server.Token, nil, 200).([]any)
+	if len(rows) != 0 {
+		t.Fatal("invalid material operation staged")
+	}
+}
+
+func TestSplitAnswerPreviewMatchesAcceptedBounds(t *testing.T) {
+	f := newAppFixture(t)
+	canvas, scope := f.createBound(f.grant()["key"].(string))
+	ops := []map[string]any{
+		{"op": "add", "title": "long", "id": "long", "layer": "main", "text": strings.Repeat("文", 350), "x": 0, "y": 0, "height": 850},
+		{"op": "add", "title": "short", "id": "short", "layer": "main", "text": "Second section", "x": 0, "y": 882, "height": 260},
+		{"op": "add", "title": "last", "id": "last", "layer": "main", "text": "Third section", "x": 0, "y": 1174, "height": 260},
+	}
+	task := boundDraft(f, scope, ops, 200)["task"].(string)
+	route := "/api/desk/notebook/" + strings.TrimPrefix(canvas, "nb:") + "/drafts"
+	drafts := f.call("GET", route, f.server.Token, nil, 200).([]any)
+	preview := drafts[0].(map[string]any)["operations"].([]any)
+	f.call("POST", route+"/"+task+"/accepted", f.server.Token, nil, 200)
+	doc, err := f.server.documentFor(t.Context(), canvas)
+	if err != nil || len(preview) != len(ops) || len(doc.Objects) != len(ops) {
+		t.Fatal(preview, doc, err)
+	}
+	for i, card := range doc.Objects {
+		op := preview[i].(map[string]any)
+		if card.Y != op["y"] || card.H != op["initial_height"] || card.W != op["initial_width"] || card.Text != ops[i]["text"] || (i > 0 && doc.Objects[i-1].Y+doc.Objects[i-1].H >= card.Y) {
+			t.Fatalf("card %d: preview %+v, accepted %+v", i, op, card)
+		}
+	}
+}

@@ -30,10 +30,12 @@ type DeskPoint struct {
 	Y float64 `json:"y"`
 }
 type DeskOperation struct {
-	Format       string   `json:"format,omitempty"`
-	Path         string   `json:"path,omitempty"`
-	LectureID    string   `json:"lecture_id,omitempty"`
-	SourceTokens []string `json:"sources,omitempty"`
+	Format          string   `json:"format,omitempty"`
+	Path            string   `json:"path,omitempty"`
+	LectureID       string   `json:"lecture_id,omitempty"`
+	SourceTokens    []string `json:"sources,omitempty"`
+	RequestedWidth  *float64 `json:"width,omitempty"`
+	RequestedHeight *float64 `json:"height,omitempty"`
 	// These fields are set only by the host and are rejected on the wire.
 	Verified     []DeskSource `json:"verified,omitempty"`
 	MaterialSHA  string       `json:"material_sha256,omitempty"`
@@ -280,7 +282,7 @@ func (l *Library) StageDeskDraft(ctx context.Context, id, task string, proposal 
 	if d.BaseHash != proposal.Base {
 		return DeskDraft{}, deskError("请重新读取画布后提交草稿")
 	}
-	if err := normalizeDeskOperations(&proposal, 1); err != nil {
+	if err := normalizeDeskOperations(&proposal, 2); err != nil {
 		return DeskDraft{}, err
 	}
 	proposal.ID = task

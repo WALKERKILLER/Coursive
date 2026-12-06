@@ -199,7 +199,7 @@ func TestVersionedDeskNotesRestartAndReaderFixture(t *testing.T) {
 		t.Fatal(e)
 	}
 	d, e = restart.StudyCanvas(ctx, n.ID)
-	if e != nil || len(d.Objects) != 2 || d.Objects[0].W != 560 || d.Objects[0].H != 420 || d.Objects[1].Format != "text" {
+	if e != nil || len(d.Objects) != 2 || d.Objects[0].W != 600 || d.Objects[0].H != 850 || d.Objects[1].Format != "text" {
 		t.Fatal(d.Objects, e)
 	}
 	fixturePath := "../../../docs/specs/fixtures/desk-markdown-accepted.json"
@@ -293,6 +293,47 @@ func TestLegacyDeskNotePendingAndAcceptedRemainUndoable(t *testing.T) {
 			res, e := l.DecideDeskDraft(ctx, n.ID, task, "undone")
 			if e != nil || slices.Contains(res.Retained, "old") != (edited != "") {
 				t.Fatal(res, e)
+			}
+		})
+	}
+}
+
+func TestRequestedDeskCardSize(t *testing.T) {
+	width, height := 940.5, 700.
+	below, above := 239., 1801.
+	for _, tt := range []struct {
+		name         string
+		op           DeskOperation
+		wantW, wantH float64
+		invalid      bool
+	}{
+		{"short", DeskOperation{Op: "add", Text: strings.Repeat("字", 300)}, 380, 260, false},
+		{"long", DeskOperation{Op: "add", Text: strings.Repeat("字", 301)}, 600, 850, false},
+		{"six lines", DeskOperation{Op: "add", Text: strings.Repeat("a\n", 5) + "b"}, 600, 850, false},
+		{"plain", DeskOperation{Op: "add", Format: "text", Text: strings.Repeat("字", 301)}, 380, 260, false},
+		{"partial", DeskOperation{Op: "add", RequestedWidth: &width}, width, 260, false},
+		{"explicit", DeskOperation{Op: "add", RequestedWidth: &width, RequestedHeight: &height}, width, height, false},
+		{"too narrow", DeskOperation{Op: "add", RequestedWidth: &below}, 0, 0, true},
+		{"too tall", DeskOperation{Op: "add", RequestedHeight: &above}, 0, 0, true},
+		{"other operation", DeskOperation{Op: "move", RequestedWidth: &width}, 0, 0, true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			d := DeskDraft{Operations: []DeskOperation{tt.op}}
+			err := normalizeDeskOperations(&d, 2)
+			if tt.invalid {
+				if !errors.Is(err, ErrStudyInvalid) {
+					t.Fatal(err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			zero := 0.
+			d.Operations[0].X, d.Operations[0].Y = &zero, &zero
+			card := deskNote(d.Operations[0])
+			if card.W != tt.wantW || card.H != tt.wantH {
+				t.Fatalf("size %v × %v", card.W, card.H)
 			}
 		})
 	}

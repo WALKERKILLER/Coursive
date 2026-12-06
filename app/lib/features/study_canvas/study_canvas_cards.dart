@@ -115,7 +115,7 @@ extension _CanvasCards on StudyCanvasState {
         Space.md +
         16 +
         Space.sm * 2 +
-        _passageActionWidth * (card.sources.isEmpty ? 2 : 3);
+        _passageActionWidth * (card.sources.isEmpty ? 3 : 4);
     final width = math.min(expanded, title.width.ceilToDouble() + chrome + 2);
     title.dispose();
     if ((width * card.contentScale - card.contentRect.width).abs() > .01) {
@@ -399,7 +399,7 @@ extension _CanvasCards on StudyCanvasState {
                     ),
                   ),
                 ),
-                child: Row(
+                child: LayoutBuilder(builder: (context, header) => Row(
                   children: [
                     const SizedBox(width: Space.md),
                     if (c.passageLinked) ...[
@@ -445,13 +445,21 @@ extension _CanvasCards on StudyCanvasState {
                             )
                           : titleLabel(_cardHeader(c)),
                     ),
-                    Row(
+                    ConstrainedBox(
+                      constraints: BoxConstraints(maxWidth: math.max(0, header.maxWidth -
+                          Space.md - Space.sm - (c.passageLinked || c.type != 'text' ? 16 + Space.sm : 0))),
+                      child: FittedBox(fit: BoxFit.scaleDown, child: Row(
                       key: _cardHeaderActions.putIfAbsent(
                         c.id,
                         () => GlobalKey(),
                       ),
                       mainAxisSize: MainAxisSize.min,
                       children: [
+                        action(
+                          l10n.studyCenterCard,
+                          Icons.center_focus_strong_rounded,
+                          () => _centerCard(c),
+                        ),
                         if (!c.passageLinked)
                           action(
                             l10n.studyOpenMaterial,
@@ -602,10 +610,10 @@ extension _CanvasCards on StudyCanvasState {
                             ),
                           ),
                       ],
-                    ),
+                    ))),
                     const SizedBox(width: Space.sm),
                   ],
-                ),
+                )),
               ),
             ),
             Expanded(

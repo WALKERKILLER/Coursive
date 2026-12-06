@@ -386,14 +386,19 @@ void main() {
     (t) async {
       final api = DrawerApi(board().json())
         ..keepIntent = 'cards'
-        ..answer = '## 页表\n记录页框号。\n## 缺页\n内核读取缺失页。';
+        ..answer = '## 页表\n${'长' * 305}\n## 缺页\n内核读取缺失页。\n## 总结\n再检查一次。';
       final key = await fixture.open(t, api);
       await show(t);
       await query(t, '用两张卡片整理');
       await t.pumpAndSettle();
       await t.tap(find.byTooltip('预览待确认草稿'));
       await t.pumpAndSettle();
-      expect(api.proposals.single['operations'], hasLength(2));
+      final parts = api.proposals.single['operations'] as List;
+      expect(parts.map((p) => p['height']), [850, 260, 260]);
+      for (var i = 1; i < parts.length; i++) {
+        expect(parts[i]['x'], parts.first['x']);
+        expect(parts[i]['y'], greaterThan(parts[i-1]['y'] + parts[i-1]['height']));
+      }
       expect(api.signals, isEmpty);
       expect(key.currentState!.document!.cards, hasLength(1));
       await t.tap(find.text('全部接受'));

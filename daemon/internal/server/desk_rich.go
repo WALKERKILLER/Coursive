@@ -76,9 +76,6 @@ func (s *Server) describeRichOperations(ctx context.Context, g deskGrant, ops []
 	canvas := canvasForDesk(g.Kind, g.ID)
 	for i := range ops {
 		op := &ops[i]
-		if op.Materialized != nil || op.Verified != nil || op.MaterialSHA != "" || op.Width != 0 || op.Height != 0 {
-			return library.ErrStudyInvalid
-		}
 		if len(op.SourceTokens) > 16 || (len(op.SourceTokens) > 0 && op.Op != "add") {
 			return library.ErrStudyInvalid
 		}

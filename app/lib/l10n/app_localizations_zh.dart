@@ -6534,6 +6534,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get studyConversationEmpty => '围绕指定资料持续提问，回答和整理结果都保留在此对话中。';
 
   @override
+  String get studyCenterCard => '居中聚焦卡片';
+
+  @override
   String get studyOpenMaterial => '展开阅读或播放';
 
   @override

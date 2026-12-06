@@ -137,29 +137,36 @@ extension _DrawerActions on StudyCanvasState {
           if (parts.length > 80) {
             parts.replaceRange(79, parts.length, [parts.skip(79).join('\n')]);
           }
+          var top = rect.top;
+          final operations = <Map<String, Object>>[];
+          for (final (index, body) in parts.indexed) {
+            final long =
+                body.runes.length > 300 || '\n'.allMatches(body).length >= 5;
+            final height = long ? 850.0 : 260.0;
+            operations.add({
+              'op': 'add',
+              'id': _drawerHash('$task/$index'),
+              'layer': d.activeLayer,
+              'x': rect.left,
+              'y': top,
+              'height': height,
+              'title': parts.length == 1
+                  ? title
+                  : body
+                        .split('\n')
+                        .first
+                        .replaceFirst(RegExp(r'^#+\s*'), '')
+                        .characters
+                        .take(80)
+                        .toString(),
+              'text': body,
+            });
+            top += height + 32;
+          }
           await widget.api.post('$_deskPath/drafts/$task', {
             'base': d.baseHash,
             'title': title,
-            'operations': [
-              for (final (index, body) in parts.indexed)
-                {
-                  'op': 'add',
-                  'id': _drawerHash('$task/$index'),
-                  'layer': d.activeLayer,
-                  'x': rect.left,
-                  'y': rect.top + 210 * index,
-                  'title': parts.length == 1
-                      ? title
-                      : body
-                            .split('\n')
-                            .first
-                            .replaceFirst(RegExp(r'^#+\s*'), '')
-                            .characters
-                            .take(80)
-                            .toString(),
-                  'text': body,
-                },
-            ],
+            'operations': operations,
           });
           await _loadDeskDrafts();
         }

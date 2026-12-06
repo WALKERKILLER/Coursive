@@ -11,6 +11,11 @@ func normalizeDeskOperations(d *DeskDraft, version int) error {
 	d.Operations = slices.Clone(d.Operations)
 	for i := range d.Operations {
 		op := &d.Operations[i]
+		if op.RequestedWidth != nil || op.RequestedHeight != nil {
+			if version < 2 || op.Op != "add" || !validDeskDimension(op.RequestedWidth, 240, 1400) || !validDeskDimension(op.RequestedHeight, 120, 1800) {
+				return ErrStudyInvalid
+			}
+		}
 		switch op.Op {
 		case "add":
 			if op.Path != "" || op.LectureID != "" || (op.Format != "" && op.Format != "text" && op.Format != "markdown") {
@@ -21,6 +26,19 @@ func normalizeDeskOperations(d *DeskDraft, version int) error {
 			}
 			if op.Format == "" {
 				op.Format = "markdown"
+			}
+			if version >= 2 {
+				op.Width, op.Height = 380, 260
+				if op.Format == "markdown" && longReadingText(op.Text) {
+					op.Width, op.Height = 600, 850
+				}
+				if op.RequestedWidth != nil {
+					op.Width = *op.RequestedWidth
+				}
+				if op.RequestedHeight != nil {
+					op.Height = *op.RequestedHeight
+				}
+				continue
 			}
 			op.Width, op.Height = 360, 180
 			if op.Format == "markdown" {
@@ -40,6 +58,14 @@ func normalizeDeskOperations(d *DeskDraft, version int) error {
 		}
 	}
 	return nil
+}
+
+func longReadingText(text string) bool {
+	return utf8.RuneCountInString(text) > 300 || strings.Count(text, "\n") >= 5
+}
+
+func validDeskDimension(value *float64, low, high float64) bool {
+	return value == nil || (*value >= low && *value <= high)
 }
 
 func richDeskDraft(d DeskDraft) bool {

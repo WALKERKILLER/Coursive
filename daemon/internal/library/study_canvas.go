@@ -708,6 +708,9 @@ func (l *Library) importStudyAssetAt(ctx context.Context, r *os.Root, dir, name 
 			return out, fmt.Errorf("%w：文字文件须为 UTF-8", ErrStudyInvalid)
 		}
 		object.Text = string(b)
+		if ext == ".md" || ext == ".markdown" || longReadingText(object.Text) {
+			object.W, object.H = 600, 850
+		}
 		out.Objects = []StudyObject{object}
 	case "pdf":
 		if paged {
@@ -761,7 +764,8 @@ func (l *Library) importStudyAssetAt(ctx context.Context, r *os.Root, dir, name 
 			a.Y = float64(i) * (a.H + 50)
 			out.Objects = append(out.Objects, a)
 		}
-	default:
+	case "image":
+		object.W, object.H = imageReadingSize(source)
 		object.Path = "source" + ext
 		out.Objects = []StudyObject{object}
 	}
