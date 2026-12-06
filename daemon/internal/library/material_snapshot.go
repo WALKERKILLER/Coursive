@@ -61,7 +61,7 @@ func (l *Library) PlaceFolderMaterial(ctx context.Context, id, rel string) (Stud
 	}
 	defer file.Close()
 	name := filepath.Base(rel)
-	kind, raw, err := splitCanvasID(id)
+	kind, raw, err := SplitCanvasID(id)
 	if err != nil {
 		return StudyImport{}, err
 	}

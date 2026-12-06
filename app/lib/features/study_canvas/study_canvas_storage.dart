@@ -91,7 +91,9 @@ extension _CanvasStorage on StudyCanvasState {
       document?.dispose();
       document = d;
       final restoring = rawDraft != null;
-      _storage.recoveryBaseRead = restoring ? _RecoveryBaseRead.reopenedDraft : null;
+      _storage.recoveryBaseRead = restoring
+          ? _RecoveryBaseRead.reopenedDraft
+          : null;
       if (restoring) d.edit = 1;
       _focusedMaterial = d.cards
           .where((c) => c.id == _focusedMaterial?.id)
@@ -164,8 +166,8 @@ extension _CanvasStorage on StudyCanvasState {
       final d = document;
       if (d == null) return;
       final path = widget.standalone
-          ? '/api/notebooks/${widget.notebookId}/canvas'
-          : '/api/lectures/${Uri.encodeComponent(widget.workspaceId)}/study-canvas';
+          ? '${widget.api.notebookCanvasPath(widget.notebookId!)}/document'
+          : '${widget.api.lectureCanvasPath(widget.workspaceId)}/document';
       final remote =
           (d.inkPointCount >= 50000 && d.baseHash.isNotEmpty
                   ? await widget.api.get(path, {'known': d.baseHash})

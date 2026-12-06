@@ -253,7 +253,7 @@ extension _StudyImport on StudyCanvasState {
         });
         result = widget.standalone
             ? await widget.api.upload(
-                '/api/notebooks/${widget.notebookId}/assets',
+                '${widget.canvasPath}/assets',
                 {'name': file.name, 'paged': '1'},
                 body,
                 length,

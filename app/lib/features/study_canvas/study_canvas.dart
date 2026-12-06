@@ -204,11 +204,14 @@ class StudyCanvas extends StatefulWidget {
   String get draftKey => standalone
       ? 'notebook-draft-$notebookId'
       : 'study-draft-${ctl.lectureId}';
+  String get canvasPath => standalone
+      ? api.notebookCanvasPath(notebookId!)
+      : api.lectureCanvasPath(ctl.lectureId);
   Future<dynamic> load() => standalone
-      ? api.get('/api/notebooks/$notebookId/canvas')
+      ? api.get('$canvasPath/document')
       : api.studyCanvas(ctl.lectureId);
   Future<dynamic> save(Map<String, dynamic> document) => standalone
-      ? api.put('/api/notebooks/$notebookId/canvas', document)
+      ? api.put('$canvasPath/document', document)
       : api.saveStudyCanvas(ctl.lectureId, document);
   final Api api;
   final LecturePlayer? _player;
