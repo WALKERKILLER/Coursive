@@ -1,58 +1,161 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-
-import '../../core/api.dart';
-
 import 'package:path/path.dart' as p;
 import 'package:provider/provider.dart';
 
+import '../../core/activity_tracker.dart';
+import '../../core/api.dart' show ApiError;
 import '../../core/app_state.dart';
 import '../../core/models.dart';
-import '../../theme/tokens.dart';
-import '../../widgets/states.dart';
-import '../../core/study_reference.dart';
+import '../../core/reference_navigation.dart';
 import '../../widgets/coursive_markdown.dart';
+import '../../core/study_reference.dart';
+import '../../theme/tokens.dart';
+import '../../widgets/report_screen.dart';
+import '../../widgets/states.dart';
+import 'markdown_focus_reader.dart';
 import '../../l10n/l10n.dart';
 
-/// Markdown note editor with live preview. Saves through daemon, which writes
-/// the note as a Markdown file with front matter and indexes it.
-class NoteEditor extends StatefulWidget {
-  const NoteEditor({
+/// Resolves a library note and supplies its persistence actions to the reader.
+class MarkdownMaterialPage extends StatefulWidget {
+  const MarkdownMaterialPage.note(this.noteId, {super.key}) : courseId = '';
+  const MarkdownMaterialPage.create(this.courseId, {super.key}) : noteId = null;
+  final String? noteId;
+  final String courseId;
+
+  @override
+  State<MarkdownMaterialPage> createState() => _MarkdownMaterialPageState();
+}
+
+class _MarkdownMaterialPageState extends State<MarkdownMaterialPage> {
+  late Future<Note?> _loading = _load();
+  late bool _editing = widget.noteId == null;
+  Note? _saved;
+
+  Future<Note?> _load() async {
+    final id = widget.noteId;
+    if (id == null) return null;
+    final raw = await context.read<AppState>().api.get(
+      '/api/notes/${Uri.encodeComponent(id)}',
+    );
+    return Note((raw as Map).cast<String, dynamic>());
+  }
+
+  Future<void> _delete(Note note) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        icon: const Icon(Icons.delete_outline_rounded),
+        title: Text(l10n.noteDeleteTitle),
+        content: Text(l10n.noteDeleteBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(l10n.commonCancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(l10n.commonDelete),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    await context.read<AppState>().api.delete('/api/notes/${note.id}');
+    if (mounted) Navigator.pop(context);
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<Note?>(
+    future: _loading,
+    builder: (context, snapshot) {
+      final note = _saved ?? snapshot.data;
+      final Widget page;
+      if (snapshot.hasError ||
+          snapshot.connectionState != ConnectionState.done) {
+        page = Scaffold(
+          appBar: AppBar(),
+          body: snapshot.hasError
+              ? ErrorState(
+                  error: snapshot.error!,
+                  onRetry: () => setState(() => _loading = _load()),
+                )
+              : const CenteredLoader(),
+        );
+      } else if (_editing || note == null) {
+        page = Scaffold(
+          appBar: AppBar(title: Text(note?.title ?? l10n.noteNew)),
+          body: ContentWidth(
+            max: 860,
+            child: Padding(
+              padding: const EdgeInsets.all(Space.lg),
+              child: MarkdownNoteForm(
+                note: note,
+                courseId: widget.courseId,
+                onRef: (ref) =>
+                    openRef(context, ref, lectureId: note?.lectureId ?? ''),
+                onSaved: (value) => setState(() => _saved = value),
+                onRead: note == null
+                    ? null
+                    : () => setState(() => _editing = false),
+              ),
+            ),
+          ),
+        );
+      } else {
+        page = MarkdownFocusReader(
+          document: note,
+          libraryNote: true,
+          onEdit: () => setState(() => _editing = true),
+          onDelete: () => _delete(note),
+        );
+      }
+      return ReportScreen(
+        value: {
+          'screen': l10n.commonNotes,
+          if (note != null) 'note_id': note.id,
+          if (note != null) 'note_title': note.title,
+          if (note?.lectureId.isNotEmpty == true) 'lecture_id': note!.lectureId,
+        },
+        child: ActivityRegion(
+          kind: 'read',
+          lectureId: note?.lectureId ?? '',
+          child: page,
+        ),
+      );
+    },
+  );
+}
+
+/// The write surface retains the revision a draft was based on across sync events.
+class MarkdownNoteForm extends StatefulWidget {
+  const MarkdownNoteForm({
     super.key,
     this.note,
     this.courseId = '',
+    this.onRead,
     this.lectureId = '',
     this.timestamp,
-    this.onSaved,
-    required this.onRef,
+    this.onRef,
     this.onClose,
-    this.edit = false,
+    required this.onSaved,
   });
   final Note? note;
-  final String courseId, lectureId;
-
-  /// Returns the current playback time in ms, enabling "insert timestamp".
+  final String courseId;
+  final String lectureId;
   final int Function()? timestamp;
-  final ValueChanged<Note>? onSaved;
-
-  /// The host opens references in its current reading or playback context.
-  final ValueChanged<CoursiveRef> onRef;
-  final VoidCallback? onClose;
-
-  /// Open in writing mode even when the note has content.
-  final bool edit;
-
+  final ValueChanged<CoursiveRef>? onRef;
+  final VoidCallback? onRead, onClose;
+  final ValueChanged<Note> onSaved;
   @override
-  State<NoteEditor> createState() => _NoteEditorState();
+  State<MarkdownNoteForm> createState() => _MarkdownNoteFormState();
 }
 
-class _NoteEditorState extends State<NoteEditor> {
+class _MarkdownNoteFormState extends State<MarkdownNoteForm> {
   late final _title = TextEditingController(text: widget.note?.title ?? '');
+  bool _preview = false;
   late final _body = TextEditingController(text: widget.note?.body ?? '');
-  // Existing notes open in reading mode so timestamps are tappable.
-  late bool _preview =
-      !widget.edit && (widget.note?.body ?? '').trim().isNotEmpty;
   bool _saving = false;
   bool _dirty = false;
   late Note? _saved = widget.note;
@@ -87,10 +190,6 @@ class _NoteEditorState extends State<NoteEditor> {
       setState(() {});
     } catch (_) {}
   }
-
-  String get _lectureId => widget.lectureId.isNotEmpty
-      ? widget.lectureId
-      : widget.note?.lectureId ?? '';
 
   bool get _hasEdits =>
       _title.text != (_saved?.title ?? '') ||
@@ -156,7 +255,7 @@ class _NoteEditorState extends State<NoteEditor> {
       if (_title.text == title && title != n.title) _title.text = n.title;
       if (_body.text == body && body != n.body) _body.text = n.body;
       setState(() => _dirty = _hasEdits);
-      widget.onSaved?.call(n);
+      widget.onSaved(n);
       if (mounted) showSnack(context, l10n.noteSaved);
     } catch (e) {
       if (e is ApiError && e.status == 409 && mounted) {
@@ -202,12 +301,7 @@ class _NoteEditorState extends State<NoteEditor> {
       children: [
         Row(
           children: [
-            if (widget.onClose != null)
-              IconButton(
-                onPressed: widget.onClose,
-                icon: const Icon(Icons.arrow_back_rounded),
-                tooltip: l10n.commonBack,
-              ),
+            if (widget.onClose != null) BackButton(onPressed: widget.onClose),
             Expanded(
               child: TextField(
                 controller: _title,
@@ -253,14 +347,19 @@ class _NoteEditorState extends State<NoteEditor> {
                       borderRadius: BorderRadius.circular(Corners.lg),
                     ),
                     child: SingleChildScrollView(
-                      child: CoursiveMarkdown(
-                        _body.text.isEmpty ? l10n.noteEmptyPreview : _body.text,
-                        style: tt.bodyMedium?.copyWith(height: 1.7),
-                        lectureId: _lectureId,
-                        baseDir: widget.note == null
-                            ? ''
-                            : p.posix.dirname(widget.note!.path),
-                        onRef: widget.onRef,
+                      child: ValueListenableBuilder<TextEditingValue>(
+                        valueListenable: _body,
+                        builder: (_, value, _) => CoursiveMarkdown(
+                          value.text.isEmpty
+                              ? l10n.noteEmptyPreview
+                              : value.text,
+                          style: tt.bodyMedium?.copyWith(height: 1.7),
+                          lectureId: widget.note?.lectureId ?? widget.lectureId,
+                          baseDir: widget.note == null
+                              ? ''
+                              : p.posix.dirname(widget.note!.path),
+                          onRef: widget.onRef,
+                        ),
                       ),
                     ),
                   )
@@ -291,6 +390,11 @@ class _NoteEditorState extends State<NoteEditor> {
                 onPressed: _insertTimestamp,
                 icon: const Icon(Icons.more_time_rounded, size: 18),
                 label: Text(l10n.noteInsertTime),
+              ),
+            if (widget.onRead != null)
+              TextButton(
+                onPressed: _dirty || _saving ? null : widget.onRead,
+                child: Text(l10n.commonBack),
               ),
             const Spacer(),
             AnimatedOpacity(

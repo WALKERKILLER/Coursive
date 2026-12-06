@@ -822,12 +822,6 @@
   "noteEditorHintTimestamp": "点“插入时间”记录当前播放位置，",
   "noteInsertTime": "插入时间",
   "noteUnsaved": "未保存",
-  "searchFailed": "搜索失败：{e}",
-  "@searchFailed": {
-    "placeholders": {
-      "e": {}
-    }
-  },
   "screenLibrary": "资料库",
   "libraryWriteNote": "写笔记",
   "librarySearchTitle": "全文搜索所有文字稿与笔记",
@@ -3904,14 +3898,6 @@
   "catalogSearchHint": "搜索文件名；同时检索文字稿与笔记正文",
   "catalogTitle": "资料 · {count} 项",
   "@catalogTitle": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "catalogFulltextTitle": "正文检索（按课程）· {count} 条",
-  "@catalogFulltextTitle": {
     "placeholders": {
       "count": {
         "type": "int"

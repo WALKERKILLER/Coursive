@@ -13,7 +13,7 @@ import '../../theme/tokens.dart';
 import '../../widgets/states.dart';
 import '../../widgets/reading_selection_menu.dart';
 import '../courses/download_sheet.dart';
-import '../library/note_editor.dart';
+import '../library/markdown_material.dart';
 import '../courseware/courseware.dart';
 import '../schedule/schedule_store.dart';
 import '../schedule/schedule_kind.dart';
@@ -22,7 +22,7 @@ import 'lecture_player.dart';
 import 'outline_tab.dart';
 import 'transcript_review.dart';
 import '../../core/reference_navigation.dart';
-import '../library/note_reader.dart';
+import '../library/markdown_focus_reader.dart';
 import '../plugins/plugin_views.dart';
 import '../practice/quiz.dart';
 import '../../core/study_reference.dart';
@@ -1077,9 +1077,10 @@ class _NotesTabState extends State<_NotesTab>
     }
 
     if (_editing != null && !_write) {
+      final note = _editing!;
       return NoteInlineReader(
-        key: ValueKey(_editing!.id),
-        note: _editing!,
+        key: ValueKey(note.id),
+        note: note,
         onSeek: seek,
         onBack: () => setState(() => _editing = null),
         onEdit: () => setState(() => _write = true),
@@ -1088,14 +1089,13 @@ class _NotesTabState extends State<_NotesTab>
     if (_editing != null || _new) {
       return Padding(
         padding: const EdgeInsets.all(Space.md),
-        child: NoteEditor(
+        child: MarkdownNoteForm(
           key: ValueKey(_editing?.id ?? 'new'),
           note: _editing,
           courseId: ctl.lecture?.courseId ?? '',
           lectureId: ctl.lectureId,
           timestamp: () => ctl.positionMs,
           onRef: (ref) => openRef(context, ref, lectureId: ctl.lectureId, onSeek: seek),
-          edit: true,
           onSaved: (n) {
             ctl.reloadNotes();
             if (_editing != null) _editing = n;
