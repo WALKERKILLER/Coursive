@@ -34,6 +34,7 @@ type DeskFolderChange struct {
 }
 type DeskFolderReceipt struct {
 	ID        string             `json:"id"`
+	InputHash string             `json:"input_hash,omitempty"`
 	Canvas    string             `json:"canvas_id"`
 	CreatedAt int64              `json:"created_at,omitempty"`
 	Complete  bool               `json:"complete"`
@@ -213,11 +214,32 @@ func sameDeskCopy(ctx context.Context, dir *os.Root, src DeskImportSource) (stri
 }
 
 func (l *Library) ApplyDeskFolder(ctx context.Context, canvas, id, subdir string, sources []DeskImportSource, ops []DeskFolderOp, private []string) (DeskFolderReceipt, error) {
+	return l.ApplyDeskFolderRequest(ctx, canvas, id, "", subdir, sources, ops, private)
+}
+
+// Completed receipts are addressable only through a reauthorized canvas and the same request payload.
+func (l *Library) CompletedDeskFolder(canvas, id, hash string) (DeskFolderReceipt, bool, error) {
+	l.studyMu.Lock()
+	defer l.studyMu.Unlock()
+	r, e := l.readDeskReceipt(id)
+	if errors.Is(e, os.ErrNotExist) {
+		return DeskFolderReceipt{}, false, nil
+	}
+	if e != nil {
+		return DeskFolderReceipt{}, false, e
+	}
+	if r.Canvas != canvas || r.InputHash != hash {
+		return DeskFolderReceipt{}, false, ErrStudyConflict
+	}
+	return r, r.Complete, nil
+}
+
+func (l *Library) ApplyDeskFolderRequest(ctx context.Context, canvas, id, hash, subdir string, sources []DeskImportSource, ops []DeskFolderOp, private []string) (DeskFolderReceipt, error) {
 	l.studyMu.Lock()
 	defer l.studyMu.Unlock()
 	receipt, err := l.readDeskReceipt(id)
-	if err == nil && receipt.Canvas != canvas {
-		return receipt, ErrStudyConflict
+	if err == nil && (receipt.Canvas != canvas || receipt.InputHash != hash) {
+		return DeskFolderReceipt{}, ErrStudyConflict
 	}
 	if err == nil && receipt.Complete {
 		return receipt, nil
@@ -229,7 +251,7 @@ func (l *Library) ApplyDeskFolder(ctx context.Context, canvas, id, subdir string
 		return receipt, ErrStudyInvalid
 	}
 	if receipt.ID == "" {
-		receipt = DeskFolderReceipt{ID: id, Canvas: canvas, CreatedAt: time.Now().UnixMicro(), Changes: []DeskFolderChange{}}
+		receipt = DeskFolderReceipt{ID: id, Canvas: canvas, InputHash: hash, CreatedAt: time.Now().UnixMicro(), Changes: []DeskFolderChange{}}
 	}
 	if receipt.Canvas != canvas {
 		return receipt, ErrStudyConflict
@@ -321,9 +343,10 @@ func (l *Library) ApplyDeskFolder(ctx context.Context, canvas, id, subdir string
 			parent = target
 		}
 		for _, change := range receipt.Changes {
-			if change.Op == "mkdir" {
-				directoryChanges++
+			if change.Op != "mkdir" || !(change.To == subdir || strings.HasPrefix(subdir, change.To+"/")) {
+				break
 			}
+			directoryChanges++
 		}
 	}
 	for i, src := range sources {
@@ -392,7 +415,7 @@ func (l *Library) ApplyDeskFolder(ctx context.Context, canvas, id, subdir string
 		}
 	}
 	for i, op := range ops {
-		if len(sources)+i < len(receipt.Changes) {
+		if directoryChanges+len(sources)+i < len(receipt.Changes) {
 			continue
 		}
 		e := func() error {

@@ -33,7 +33,7 @@ func toolCapability(name string) appCapability {
 		return catalogMetadata
 	case "create_canvas", "open_canvas":
 		return requestReview
-	case "search_library", "list_folder", "read_material_passage", "read_transcript":
+	case "import_materials", "organize_folder", "search_library", "list_folder", "read_material_passage", "read_transcript":
 		return workspaceContent
 	}
 	return 0
@@ -53,21 +53,21 @@ type appBridge struct {
 	proofs  evidenceStore
 }
 type appAction struct {
-	ID                                     string          `json:"request_id"`
-	Name                                   string          `json:"action"`
-	State                                  string          `json:"state"`
-	Caller                                 string          `json:"caller"`
-	Input                                  json.RawMessage `json:"input"`
-	Target                                 string          `json:"canvas_id,omitempty"`
-	Receipt                                map[string]any  `json:"receipt,omitempty"`
-	Failure                                string          `json:"reason,omitempty"`
-	Session, Nonce, Previous, PreviousView string          `json:"-"`
-	Deadline                               time.Time       `json:"-"`
-	Approved                               bool            `json:"approved"`
-	Undone                                 bool            `json:"-"`
-	Binding                                map[string]any  `json:"-"`
-	ImportSources []library.DeskImportSource `json:"-"`
- View string `json:"-"`
+	ID                                     string                     `json:"request_id"`
+	Name                                   string                     `json:"action"`
+	State                                  string                     `json:"state"`
+	Caller                                 string                     `json:"caller"`
+	Input                                  json.RawMessage            `json:"input"`
+	Target                                 string                     `json:"canvas_id,omitempty"`
+	Receipt                                map[string]any             `json:"receipt,omitempty"`
+	Failure                                string                     `json:"reason,omitempty"`
+	Session, Nonce, Previous, PreviousView string                     `json:"-"`
+	Deadline                               time.Time                  `json:"-"`
+	Approved                               bool                       `json:"approved"`
+	Undone                                 bool                       `json:"-"`
+	Binding                                map[string]any             `json:"-"`
+	ImportSources                          []library.DeskImportSource `json:"-"`
+	View                                   string                     `json:"-"`
 }
 
 func deskLoopback(next http.Handler) http.Handler {
@@ -336,6 +336,14 @@ func (s *Server) runAppTool(w http.ResponseWriter, r *http.Request, g appGrant) 
 			return nil, e
 		}
 		a := s.bridge.actions[q.ID]
+		if a == nil {
+			for _, candidate := range s.bridge.actions {
+				if candidate.Session == g.Session && candidate.Receipt != nil && candidate.Receipt["request_id"] == q.ID {
+					a = candidate
+					break
+				}
+			}
+		}
 		if a == nil || a.Session != g.Session {
 			return nil, apiError{404, "操作不存在"}
 		}
@@ -346,6 +354,9 @@ func (s *Server) runAppTool(w http.ResponseWriter, r *http.Request, g appGrant) 
 }
 func (s *Server) actionStatus(a *appAction) map[string]any {
 	out := map[string]any{"request_id": a.ID, "state": a.State}
+	if id, ok := a.Receipt["request_id"].(string); ok {
+		out["request_id"] = id
+	}
 	if a.Receipt != nil || a.State != "pending" {
 		out["receipt"] = a.Receipt
 		out["reason"] = a.Failure
@@ -476,7 +487,7 @@ func (s *Server) registerAppAction(g appGrant, name, nonce string, input any) (*
 		if a.Session == g.Session {
 			sessionActions++
 		}
-		if nonce == "" || a.Session != g.Session || a.Name != name || a.Nonce != nonce {
+		if nonce == "" || a.Session != g.Session || a.Name != name || a.Nonce != nonce || ((name == "organize_folder" || name == "import_materials") && a.Target != g.Canvas) {
 			continue
 		}
 		if string(a.Input) == string(data) {
@@ -525,7 +536,8 @@ func (s *Server) decideAppAction(_ http.ResponseWriter, r *http.Request) (any, e
 		}
 	case "undo":
 		if a.Name == "import_materials" || a.Name == "organize_folder" {
-			return s.undoFolder(r.Context(), a.ID)
+			id, _ := a.folderIdentity()
+			return s.undoFolder(r.Context(), id)
 		}
 		if a.State != "accepted" {
 			return nil, library.ErrStudyConflict

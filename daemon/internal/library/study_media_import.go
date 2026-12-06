@@ -25,7 +25,7 @@ func StudyUploadLimit(name string) int64 {
 	}
 }
 
-func (l *Library) importOriginal(ctx context.Context, root *os.Root, dir, name, ext, kind string, reader io.Reader) (StudyImport, error) {
+func (l *Library) importOriginal(ctx context.Context, root *os.Root, dir, name, ext, kind string, reader io.Reader, created *[]string) (StudyImport, error) {
 	var out StudyImport
 	assets := dir + "/study-assets"
 	if err := checkedStudyDir(root, assets, true); err != nil {
@@ -78,8 +78,14 @@ func (l *Library) importOriginal(ctx context.Context, root *os.Root, dir, name, 
 	digest := hex.EncodeToString(hash.Sum(nil))
 	// The extension selects the viewer and is part of the material identity.
 	key := digest + ext
+	if created != nil {
+		key = studyID() + ext
+	}
 	dest := assets + "/" + key
 	if err = root.Rename(stage, dest); err != nil {
+		if created != nil {
+			return out, err
+		}
 		if e := checkedStudyDir(root, dest, false); e != nil {
 			return out, err
 		}
@@ -99,6 +105,9 @@ func (l *Library) importOriginal(ctx context.Context, root *os.Root, dir, name, 
 		if hex.EncodeToString(sum.Sum(nil)) != digest {
 			return out, ErrStudyConflict
 		}
+	}
+	if created != nil {
+		*created = append(*created, dest)
 	}
 	card := StudyObject{ID: studyID(), DocumentID: key, Layer: "main", Type: kind, Title: Sanitize(name, "素材"), Path: dest + "/" + base, Source: dest + "/" + base, W: 600, H: 400}
 	if kind == "file" {

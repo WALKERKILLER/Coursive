@@ -43,6 +43,16 @@ func (s *Server) stageDeskFolder(w http.ResponseWriter, r *http.Request, g appGr
 	if a.State == "accepted" {
 		return s.actionStatus(a), nil
 	}
+	id, hash := a.folderIdentity()
+	recorded, done, e := s.Lib.CompletedDeskFolder(q.Canvas, id, hash)
+	if e != nil {
+		delete(s.bridge.actions, a.ID)
+		return nil, e
+	}
+	if done {
+		setFolderReceipt(a, recorded)
+		return s.actionStatus(a), nil
+	}
 	if name == "import_materials" {
 		a.ImportSources, e = library.PlanDeskImport(r.Context(), q.Paths, s.deskPrivateRoots())
 		if e != nil {
@@ -56,6 +66,21 @@ func (s *Server) stageDeskFolder(w http.ResponseWriter, r *http.Request, g appGr
 	}
 	return s.actionStatus(a), nil
 }
+
+// The status handle belongs to one session. A receipt survives session rotation
+// and can be retrieved only with a new grant to the same canvas and matching input.
+func (a *appAction) folderIdentity() (string, string) {
+	if a.Nonce == "" {
+		return a.ID, ""
+	}
+	identity, _ := json.Marshal([]string{a.Target, a.Name, a.Nonce})
+	return digest(identity), digest(a.Input)
+}
+func setFolderReceipt(a *appAction, r library.DeskFolderReceipt) {
+	a.Receipt = map[string]any{"canvas_id": r.Canvas, "request_id": r.ID, "created_at": r.CreatedAt, "changes": r.Changes, "complete": r.Complete}
+	a.State = "accepted"
+	a.Approved = true
+}
 func (s *Server) applyDeskFolder(ctx context.Context, a *appAction) error {
 	if s.activeDesk().epoch != a.View {
 		return apiError{409, "画布已切换，请在目标画布重新提交"}
@@ -64,20 +89,19 @@ func (s *Server) applyDeskFolder(ctx context.Context, a *appAction) error {
 	if e := json.Unmarshal(a.Input, &q); e != nil {
 		return e
 	}
-	receipt, e := s.Lib.ApplyDeskFolder(ctx, q.Canvas, a.ID, q.Subdir, a.ImportSources, q.Ops, s.deskPrivateRoots())
+	id, hash := a.folderIdentity()
+	receipt, e := s.Lib.ApplyDeskFolderRequest(ctx, q.Canvas, id, hash, q.Subdir, a.ImportSources, q.Ops, s.deskPrivateRoots())
 	if e != nil && len(receipt.Changes) == 0 {
 		return studyError(e)
 	}
-	a.Receipt = map[string]any{"canvas_id": q.Canvas, "request_id": a.ID, "created_at": receipt.CreatedAt, "changes": receipt.Changes, "complete": receipt.Complete}
+	setFolderReceipt(a, receipt)
 	if e != nil {
-		a.Receipt["reason"] = "部分操作遇到冲突，可以撤销已经完成的操作"
+		a.Receipt["partial"] = true
 	}
-	a.State = "accepted"
-	a.Approved = true
 	s.notifyDeskFolder(q.Canvas)
 	for _, change := range receipt.Changes {
 		if change.State == "applied" && s.Bus != nil {
-			s.Bus.Publish("desk_folder_receipt", map[string]any{"canvas_id": q.Canvas, "request_id": a.ID, "created_at": receipt.CreatedAt})
+			s.Bus.Publish("desk_folder_receipt", map[string]any{"canvas_id": q.Canvas, "request_id": receipt.ID, "created_at": receipt.CreatedAt})
 			break
 		}
 	}

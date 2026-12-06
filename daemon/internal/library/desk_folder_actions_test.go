@@ -243,3 +243,27 @@ func TestImportCreatesOwnedDirectoriesAndUndoesOnlyUnchangedContents(t *testing.
 		t.Fatal(r, e)
 	}
 }
+
+func TestImportDirectoryPrefixDoesNotSkipExplicitOperations(t *testing.T) {
+	l, _ := newTestLibrary(t)
+	ctx := t.Context()
+	canvas, e := l.CreateCanvas(ctx, "Course", nil)
+	if e != nil {
+		t.Fatal(e)
+	}
+	src := deskFile(t, t.TempDir(), "file.md", "contents")
+	sources, e := PlanDeskImport(ctx, []string{src}, nil)
+	if e != nil {
+		t.Fatal(e)
+	}
+	ops := []DeskFolderOp{{Op: "mkdir", Path: "sorted"}, {Op: "move", Path: "new/notes/file.md", To: "sorted/file.md"}}
+	receipt, e := l.ApplyDeskFolder(ctx, canvas.ID, "request1234567890", "new/notes", sources, ops, nil)
+	if e != nil || !receipt.Complete || len(receipt.Changes) != 5 {
+		t.Fatal(receipt, e)
+	}
+	f, e := l.OpenFolderMaterial(ctx, canvas.ID, "sorted/file.md")
+	if e != nil {
+		t.Fatal(e)
+	}
+	f.Close()
+}

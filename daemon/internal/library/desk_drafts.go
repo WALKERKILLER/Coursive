@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path"
 	"reflect"
 	"slices"
 	"strings"
@@ -368,12 +369,13 @@ func undoDeskChanges(d *StudyDocument, draft DeskDraft) ([]string, error) {
 	return retained, nil
 }
 func (l *Library) DecideDeskDraft(ctx context.Context, id, task, action string) (DeskDecision, error) {
-	return l.DecideVerifiedDeskDraft(ctx, id, task, action, nil)
+	return l.DecideVerifiedDeskDraft(ctx, id, task, action, nil, nil)
 }
 
-func (l *Library) DecideVerifiedDeskDraft(ctx context.Context, id, task, action string, prepare func(*DeskDraft) error) (DeskDecision, error) {
+func (l *Library) DecideVerifiedDeskDraft(ctx context.Context, id, task, action string, verify func(*DeskDraft) error, files map[string]*os.File) (decision DeskDecision, err error) {
 	var verified *DeskDraft
-	if action == "accepted" && prepare != nil {
+	var originalOperations []byte
+	if action == "accepted" && verify != nil {
 		drafts, err := l.DeskDrafts(ctx, id)
 		if err != nil {
 			return DeskDecision{}, err
@@ -381,7 +383,11 @@ func (l *Library) DecideVerifiedDeskDraft(ctx context.Context, id, task, action 
 		for i := range drafts {
 			candidate := &drafts[i]
 			if candidate.ID == task && candidate.Decision.State == "pending" {
-				if err = prepare(candidate); err != nil {
+				originalOperations, err = json.Marshal(candidate.Operations)
+				if err != nil {
+					return candidate.Decision, err
+				}
+				if err = verify(candidate); err != nil {
 					return candidate.Decision, err
 				}
 				verified = candidate
@@ -404,6 +410,20 @@ func (l *Library) DecideVerifiedDeskDraft(ctx context.Context, id, task, action 
 	if e != nil {
 		return DeskDecision{}, e
 	}
+	var created []string
+	var oldDraft []byte
+	file := dir + "/study-drafts/" + task + ".json"
+	defer func() {
+		if err == nil {
+			return
+		}
+		if oldDraft != nil {
+			err = errors.Join(err, filecommit.PrivateBytes(r, file, oldDraft))
+		}
+		for _, p := range slices.Backward(created) {
+			err = errors.Join(err, r.RemoveAll(p))
+		}
+	}()
 	state := deskStatus(d, task)
 	if state.State == action {
 		return state, nil
@@ -418,7 +438,34 @@ func (l *Library) DecideVerifiedDeskDraft(ctx context.Context, id, task, action 
 				if verified == nil || draft.Base != d.BaseHash {
 					return state, deskError("请重新读取原件及画布后提交")
 				}
+				current, e := json.Marshal(draft.Operations)
+				if e != nil || string(current) != string(originalOperations) {
+					return state, ErrStudyConflict
+				}
 				draft.Operations = verified.Operations
+				for i := range draft.Operations {
+					op := &draft.Operations[i]
+					if op.Op != "add_material_card" {
+						continue
+					}
+					snapshot := files[op.ID]
+					if snapshot == nil {
+						return state, ErrStudyInvalid
+					}
+					result, e := l.importStudyAssetAt(ctx, r, dir, path.Base(op.Path), snapshot, true, &created)
+					if e != nil {
+						return state, e
+					}
+					if len(result.Objects) != 1 {
+						return state, ErrStudyInvalid
+					}
+					card := result.Objects[0]
+					if card.Type == "pdfdoc" {
+						card.Path = ""
+					}
+					card.Title = op.Title
+					op.Materialized = &card
+				}
 				data, err := json.Marshal(draft)
 				if err != nil {
 					return state, err
@@ -426,9 +473,14 @@ func (l *Library) DecideVerifiedDeskDraft(ctx context.Context, id, task, action 
 				if len(data) > 512<<10 {
 					return state, ErrStudyLimit
 				}
-				if err = filecommit.PrivateBytes(r, dir+"/study-drafts/"+task+".json", data); err != nil {
+				previous, err := r.ReadFile(file)
+				if err != nil {
 					return state, err
 				}
+				if err = filecommit.PrivateBytes(r, file, data); err != nil {
+					return state, err
+				}
+				oldDraft = previous
 			}
 			if e = planDeskChanges(&d, &draft, false); e != nil {
 				return state, e

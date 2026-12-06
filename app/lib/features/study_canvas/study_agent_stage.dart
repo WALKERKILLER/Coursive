@@ -1285,9 +1285,10 @@ class _StageViewState extends State<_StageView>
                   SelectionArea(
                     contextMenuBuilder: readingSelectionMenu,
                     child: evidence == null
-                        ? CoursiveMarkdown(answer)
+                        ? CoursiveMarkdown(answer, allowRemoteImages: false)
                         : CoursiveMarkdown(
                             studyEvidenceMarkdown(answer, evidence),
+                            allowRemoteImages: false,
                             verifiedLinks: {
                               for (final item in evidence)
                                 if (item['teaching_ref'] case final String url)

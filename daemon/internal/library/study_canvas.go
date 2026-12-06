@@ -625,6 +625,25 @@ func (l *Library) ImportNotebookAsset(ctx context.Context, id, name string, read
 	return l.importStudyAsset(ctx, id, name, reader, paged, true)
 }
 func (l *Library) importStudyAsset(ctx context.Context, id, name string, reader io.Reader, paged, standalone bool) (StudyImport, error) {
+	l.studyMu.Lock()
+	var r *os.Root
+	var dir string
+	var e error
+	if standalone {
+		r, dir, e = l.notebookRoot(id)
+	} else {
+		r, dir, e = l.studyRoot(ctx, id)
+	}
+	l.studyMu.Unlock()
+	if e != nil {
+		return StudyImport{}, e
+	}
+	defer r.Close()
+	return l.importStudyAssetAt(ctx, r, dir, name, reader, paged, nil)
+}
+
+// A draft records only newly published, private batches for rollback by its owning decision.
+func (l *Library) importStudyAssetAt(ctx context.Context, r *os.Root, dir, name string, reader io.Reader, paged bool, created *[]string) (StudyImport, error) {
 	var out StudyImport
 	ext := strings.ToLower(filepath.Ext(name))
 	kind := ""
@@ -645,25 +664,11 @@ func (l *Library) importStudyAsset(ctx context.Context, id, name string, reader 
 			ext = ".bin"
 		}
 	}
-	l.studyMu.Lock()
-	var r *os.Root
-	var dir string
-	var e error
-	if standalone {
-		r, dir, e = l.notebookRoot(id)
-	} else {
-		r, dir, e = l.studyRoot(ctx, id)
-	}
-	l.studyMu.Unlock()
-	if e != nil {
-		return out, e
-	}
-	defer r.Close()
 	if kind == "office" {
-		return l.importOriginal(ctx, r, dir, name, ext, "text", reader)
+		return l.importOriginal(ctx, r, dir, name, ext, "text", reader, created)
 	}
 	if kind == "video" || kind == "file" {
-		return l.importOriginal(ctx, r, dir, name, ext, kind, reader)
+		return l.importOriginal(ctx, r, dir, name, ext, kind, reader, created)
 	}
 	temp, e := os.MkdirTemp("", "coursive-study-import-")
 	if e != nil {
@@ -815,11 +820,17 @@ func (l *Library) importStudyAsset(ctx context.Context, id, name string, reader 
 	if e = r.Rename(stage, dest); e != nil {
 		return out, e
 	}
+	if created != nil {
+		*created = append(*created, dest)
+	}
 	for i := range out.Objects {
 		if paged && kind == "pdf" {
 			card := &out.Objects[i]
 			if err := checkedStudyDir(r, studyPDFCacheDir(dir, dest+"/source"+ext), true); err != nil {
 				return out, err
+			}
+			if created != nil {
+				*created = append(*created, studyPDFCacheDir(dir, dest+"/source"+ext))
 			}
 			b, err := os.ReadFile(filepath.Join(temp, card.Path))
 			if err != nil {

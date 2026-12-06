@@ -9,6 +9,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"os"
 	"slices"
 	"strings"
 	"sync"
@@ -124,7 +125,14 @@ func (s *Server) deskDecision(_ http.ResponseWriter, r *http.Request) (any, erro
 	if e != nil {
 		return nil, e
 	}
-	state, e := s.Lib.DecideVerifiedDeskDraft(ctx, id, r.PathValue("task"), r.PathValue("action"), func(d *library.DeskDraft) error { return s.prepareDeskAcceptance(ctx, kind, id, d) })
+	files := make(map[string]*os.File)
+	defer func() {
+		for _, f := range files {
+			f.Close()
+			os.Remove(f.Name())
+		}
+	}()
+	state, e := s.Lib.DecideVerifiedDeskDraft(ctx, id, r.PathValue("task"), r.PathValue("action"), func(d *library.DeskDraft) error { return s.prepareDeskAcceptance(ctx, kind, id, d, files) }, files)
 	if e == nil && s.Bus != nil {
 		s.Bus.Publish("desk_changed", map[string]any{"kind": kind, "id": id, "task": state.ID, "state": state.State})
 	}

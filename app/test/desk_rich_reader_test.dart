@@ -4,12 +4,37 @@ import 'dart:io';
 import 'package:coursive/features/study_canvas/study_document.dart';
 import 'package:coursive/widgets/coursive_markdown.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/painting.dart' show debugNetworkImageHttpClientProvider;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/desk_capture.dart';
 import 'support/study_canvas.dart' as fixture;
 
 void main() {
+  testWidgets('assistant Markdown blocks remote image loads at render time', (
+    t,
+  ) async {
+    final data = jsonDecode(
+      File('../docs/specs/fixtures/desk-markdown-accepted.json')
+          .readAsStringSync(),
+    ) as Map<String, dynamic>;
+    (data['objects'] as List).first['text'] =
+        '![Preview](https://example.com/pixel.png)';
+    var imageRequests = 0;
+    final previous = debugNetworkImageHttpClientProvider;
+    debugNetworkImageHttpClientProvider = () {
+      imageRequests++;
+      return HttpClient();
+    };
+    try {
+      await fixture.open(t, fixture.FixtureApi(data));
+      expect(find.byIcon(Icons.hide_image_outlined), findsWidgets);
+      expect(imageRequests, 0);
+      await fixture.close(t);
+    } finally {
+      debugNetworkImageHttpClientProvider = previous;
+    }
+  });
   testWidgets(
     'accepted Markdown reaches the canvas reader, scrolls and survives reload',
     (t) async {

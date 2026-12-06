@@ -5328,19 +5328,81 @@
   "folderParseDescription": "首次解析会将这个 PDF 发送给 MinerU。结果保存在本机，之后可以直接阅读。",
   "folderRoot": "画布文件夹",
   "bridgeConfirm": "确认执行",
-  "bridgeConfirmed": "已确认外部助手操作",
   "bridgeCreate": "新建画布",
   "bridgeOpen": "打开画布",
   "bridgeCreateOnly": "仅创建，停留在当前页面",
   "bridgeAlsoOpen": "创建后切换到新画布",
-  "bridgeImport": "复制资料到画布资料夹",
-  "bridgeOrganize": "整理画布资料夹",
   "bridgeDraftPreview": "预览草稿内容",
-  "bridgeSources": "核验来源",
   "bridgeRecordingPending": "录播待下载",
   "bridgeRecordingOpen": "打开课次录播",
-  "bridgeMaterialCard": "资料卡",
-  "bridgeLectureCard": "课次卡",
-  "bridgePartial": "部分项目遇到冲突，已保留原件",
-  "bridgeRetained": "已保留发生变更的项目"
+  "bridgeRetained": "已保留发生变更的项目",
+  "deskOriginExternal": "外部助手",
+  "deskOriginUnknown": "来源未记录",
+  "deskFinished": "本次整理已结束",
+  "deskAlreadyRunning": "已有整理任务在运行",
+  "deskSaveFirst": "请先保存画布后重试",
+  "deskSaveFailed": "无法保存整理进度，请重试",
+  "deskCancelFailed": "取消失败 · {reason}",
+  "@deskCancelFailed": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "deskUndoDone": "已撤销这次整理",
+  "deskUpdateFailed": "草稿未能更新 · {reason}",
+  "@deskUpdateFailed": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "deskChangeCount": "{origin} · {count} 项改动",
+  "@deskChangeCount": {
+    "placeholders": {
+      "origin": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deskAcceptAll": "全部接受",
+  "deskDiscard": "放弃草稿",
+  "deskStartFailed": "无法开始整理 · {reason}",
+  "@deskStartFailed": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "deskOrganizing": "正在整理画布",
+  "deskOrganize": "整理画布",
+  "deskViewDraft": "查看草稿",
+  "deskPrompt": "想怎样整理这张画布？",
+  "deskRunningHelp": "可以继续读写。草稿准备好后会出现在相关卡片旁。",
+  "deskStop": "停止整理",
+  "deskGenerate": "生成草稿",
+  "deskMoveCard": "移动 · {title}",
+  "@deskMoveCard": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "deskRetryBusy": "正在处理画布操作，请稍后再试",
+  "deskUndoUnavailable": "撤销回执已失效",
+  "deskUndoFailed": "未能撤销此次操作 · {reason}",
+  "@deskUndoFailed": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  }
 }

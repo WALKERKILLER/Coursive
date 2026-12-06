@@ -866,7 +866,7 @@ class _KnowledgeBody extends StatelessWidget {
               ),
           ],
         ),
-        _ => markdown?.call(index, b.text) ?? CoursiveMarkdown(b.text),
+        _ => markdown?.call(index, b.text) ?? CoursiveMarkdown(b.text, allowRemoteImages: false),
       },
     );
   }

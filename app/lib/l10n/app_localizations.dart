@@ -15651,12 +15651,6 @@ abstract class AppLocalizations {
   /// **'确认执行'**
   String get bridgeConfirm;
 
-  /// No description provided for @bridgeConfirmed.
-  ///
-  /// In zh, this message translates to:
-  /// **'已确认外部助手操作'**
-  String get bridgeConfirmed;
-
   /// No description provided for @bridgeCreate.
   ///
   /// In zh, this message translates to:
@@ -15681,29 +15675,11 @@ abstract class AppLocalizations {
   /// **'创建后切换到新画布'**
   String get bridgeAlsoOpen;
 
-  /// No description provided for @bridgeImport.
-  ///
-  /// In zh, this message translates to:
-  /// **'复制资料到画布资料夹'**
-  String get bridgeImport;
-
-  /// No description provided for @bridgeOrganize.
-  ///
-  /// In zh, this message translates to:
-  /// **'整理画布资料夹'**
-  String get bridgeOrganize;
-
   /// No description provided for @bridgeDraftPreview.
   ///
   /// In zh, this message translates to:
   /// **'预览草稿内容'**
   String get bridgeDraftPreview;
-
-  /// No description provided for @bridgeSources.
-  ///
-  /// In zh, this message translates to:
-  /// **'核验来源'**
-  String get bridgeSources;
 
   /// No description provided for @bridgeRecordingPending.
   ///
@@ -15717,29 +15693,155 @@ abstract class AppLocalizations {
   /// **'打开课次录播'**
   String get bridgeRecordingOpen;
 
-  /// No description provided for @bridgeMaterialCard.
-  ///
-  /// In zh, this message translates to:
-  /// **'资料卡'**
-  String get bridgeMaterialCard;
-
-  /// No description provided for @bridgeLectureCard.
-  ///
-  /// In zh, this message translates to:
-  /// **'课次卡'**
-  String get bridgeLectureCard;
-
-  /// No description provided for @bridgePartial.
-  ///
-  /// In zh, this message translates to:
-  /// **'部分项目遇到冲突，已保留原件'**
-  String get bridgePartial;
-
   /// No description provided for @bridgeRetained.
   ///
   /// In zh, this message translates to:
   /// **'已保留发生变更的项目'**
   String get bridgeRetained;
+
+  /// No description provided for @deskOriginExternal.
+  ///
+  /// In zh, this message translates to:
+  /// **'外部助手'**
+  String get deskOriginExternal;
+
+  /// No description provided for @deskOriginUnknown.
+  ///
+  /// In zh, this message translates to:
+  /// **'来源未记录'**
+  String get deskOriginUnknown;
+
+  /// No description provided for @deskFinished.
+  ///
+  /// In zh, this message translates to:
+  /// **'本次整理已结束'**
+  String get deskFinished;
+
+  /// No description provided for @deskAlreadyRunning.
+  ///
+  /// In zh, this message translates to:
+  /// **'已有整理任务在运行'**
+  String get deskAlreadyRunning;
+
+  /// No description provided for @deskSaveFirst.
+  ///
+  /// In zh, this message translates to:
+  /// **'请先保存画布后重试'**
+  String get deskSaveFirst;
+
+  /// No description provided for @deskSaveFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法保存整理进度，请重试'**
+  String get deskSaveFailed;
+
+  /// No description provided for @deskCancelFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'取消失败 · {reason}'**
+  String deskCancelFailed(String reason);
+
+  /// No description provided for @deskUndoDone.
+  ///
+  /// In zh, this message translates to:
+  /// **'已撤销这次整理'**
+  String get deskUndoDone;
+
+  /// No description provided for @deskUpdateFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'草稿未能更新 · {reason}'**
+  String deskUpdateFailed(String reason);
+
+  /// No description provided for @deskChangeCount.
+  ///
+  /// In zh, this message translates to:
+  /// **'{origin} · {count} 项改动'**
+  String deskChangeCount(String origin, int count);
+
+  /// No description provided for @deskAcceptAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部接受'**
+  String get deskAcceptAll;
+
+  /// No description provided for @deskDiscard.
+  ///
+  /// In zh, this message translates to:
+  /// **'放弃草稿'**
+  String get deskDiscard;
+
+  /// No description provided for @deskStartFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法开始整理 · {reason}'**
+  String deskStartFailed(String reason);
+
+  /// No description provided for @deskOrganizing.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在整理画布'**
+  String get deskOrganizing;
+
+  /// No description provided for @deskOrganize.
+  ///
+  /// In zh, this message translates to:
+  /// **'整理画布'**
+  String get deskOrganize;
+
+  /// No description provided for @deskViewDraft.
+  ///
+  /// In zh, this message translates to:
+  /// **'查看草稿'**
+  String get deskViewDraft;
+
+  /// No description provided for @deskPrompt.
+  ///
+  /// In zh, this message translates to:
+  /// **'想怎样整理这张画布？'**
+  String get deskPrompt;
+
+  /// No description provided for @deskRunningHelp.
+  ///
+  /// In zh, this message translates to:
+  /// **'可以继续读写。草稿准备好后会出现在相关卡片旁。'**
+  String get deskRunningHelp;
+
+  /// No description provided for @deskStop.
+  ///
+  /// In zh, this message translates to:
+  /// **'停止整理'**
+  String get deskStop;
+
+  /// No description provided for @deskGenerate.
+  ///
+  /// In zh, this message translates to:
+  /// **'生成草稿'**
+  String get deskGenerate;
+
+  /// No description provided for @deskMoveCard.
+  ///
+  /// In zh, this message translates to:
+  /// **'移动 · {title}'**
+  String deskMoveCard(String title);
+
+  /// No description provided for @deskRetryBusy.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在处理画布操作，请稍后再试'**
+  String get deskRetryBusy;
+
+  /// No description provided for @deskUndoUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'撤销回执已失效'**
+  String get deskUndoUnavailable;
+
+  /// No description provided for @deskUndoFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'未能撤销此次操作 · {reason}'**
+  String deskUndoFailed(String reason);
 }
 
 class _AppLocalizationsDelegate

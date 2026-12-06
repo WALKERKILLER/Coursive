@@ -8906,9 +8906,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get bridgeConfirm => '确认执行';
 
   @override
-  String get bridgeConfirmed => '已确认外部助手操作';
-
-  @override
   String get bridgeCreate => '新建画布';
 
   @override
@@ -8921,16 +8918,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get bridgeAlsoOpen => '创建后切换到新画布';
 
   @override
-  String get bridgeImport => '复制资料到画布资料夹';
-
-  @override
-  String get bridgeOrganize => '整理画布资料夹';
-
-  @override
   String get bridgeDraftPreview => '预览草稿内容';
-
-  @override
-  String get bridgeSources => '核验来源';
 
   @override
   String get bridgeRecordingPending => '录播待下载';
@@ -8939,14 +8927,89 @@ class AppLocalizationsZh extends AppLocalizations {
   String get bridgeRecordingOpen => '打开课次录播';
 
   @override
-  String get bridgeMaterialCard => '资料卡';
-
-  @override
-  String get bridgeLectureCard => '课次卡';
-
-  @override
-  String get bridgePartial => '部分项目遇到冲突，已保留原件';
-
-  @override
   String get bridgeRetained => '已保留发生变更的项目';
+
+  @override
+  String get deskOriginExternal => '外部助手';
+
+  @override
+  String get deskOriginUnknown => '来源未记录';
+
+  @override
+  String get deskFinished => '本次整理已结束';
+
+  @override
+  String get deskAlreadyRunning => '已有整理任务在运行';
+
+  @override
+  String get deskSaveFirst => '请先保存画布后重试';
+
+  @override
+  String get deskSaveFailed => '无法保存整理进度，请重试';
+
+  @override
+  String deskCancelFailed(String reason) {
+    return '取消失败 · $reason';
+  }
+
+  @override
+  String get deskUndoDone => '已撤销这次整理';
+
+  @override
+  String deskUpdateFailed(String reason) {
+    return '草稿未能更新 · $reason';
+  }
+
+  @override
+  String deskChangeCount(String origin, int count) {
+    return '$origin · $count 项改动';
+  }
+
+  @override
+  String get deskAcceptAll => '全部接受';
+
+  @override
+  String get deskDiscard => '放弃草稿';
+
+  @override
+  String deskStartFailed(String reason) {
+    return '无法开始整理 · $reason';
+  }
+
+  @override
+  String get deskOrganizing => '正在整理画布';
+
+  @override
+  String get deskOrganize => '整理画布';
+
+  @override
+  String get deskViewDraft => '查看草稿';
+
+  @override
+  String get deskPrompt => '想怎样整理这张画布？';
+
+  @override
+  String get deskRunningHelp => '可以继续读写。草稿准备好后会出现在相关卡片旁。';
+
+  @override
+  String get deskStop => '停止整理';
+
+  @override
+  String get deskGenerate => '生成草稿';
+
+  @override
+  String deskMoveCard(String title) {
+    return '移动 · $title';
+  }
+
+  @override
+  String get deskRetryBusy => '正在处理画布操作，请稍后再试';
+
+  @override
+  String get deskUndoUnavailable => '撤销回执已失效';
+
+  @override
+  String deskUndoFailed(String reason) {
+    return '未能撤销此次操作 · $reason';
+  }
 }

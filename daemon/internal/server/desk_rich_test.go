@@ -3,12 +3,15 @@ package server
 import (
 	"crypto/sha256"
 	"encoding/json"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/walkerkiller/coursive/daemon/internal/library"
 	"github.com/walkerkiller/coursive/daemon/internal/pdftest"
 )
 
@@ -51,7 +54,7 @@ func TestScopedMaterialImportAndSourcedDraft(t *testing.T) {
 	op := map[string]any{"op": "add", "id": "handout", "layer": "main", "title": "Handout", "text": "# Lesson\n**Idea**", "x": 0, "y": 0, "sources": []string{"never-read"}}
 	boundDraft(f, scope, []map[string]any{op}, 403)
 	op["sources"] = []string{token}
-	other := f.grant()["binding"].(map[string]any)["key"].(string)
+	_, other := f.bindAction(f.grant()["key"].(string), "open_canvas", map[string]any{"canvas_id": canvas})
 	boundDraft(f, other, []map[string]any{op}, 403)
 	proofKey := sha256.Sum256([]byte(token))
 	lease := f.server.bridge.proofs.items[proofKey]
@@ -116,4 +119,79 @@ func TestDeskAcceptanceRechecksOriginalAndWholeBatch(t *testing.T) {
 		b, _ := json.Marshal(d.Objects)
 		t.Fatal(string(b), e)
 	}
+}
+
+func TestRejectedMaterialAcceptanceLeavesNoAssetBatch(t *testing.T) {
+	f := newAppFixture(t)
+	ctx := t.Context()
+	canvas, scope := f.createBound(f.grant()["key"].(string))
+	_, e := f.server.Lib.UploadFolderMaterial(ctx, canvas, "proof.md", strings.NewReader("source"))
+	if e != nil {
+		t.Fatal(e)
+	}
+	ops := []map[string]any{{"op": "add_material_card", "id": "material", "layer": "main", "path": "proof.md", "x": 0, "y": 0}}
+	task := boundDraft(f, scope, ops, 200)["task"].(string)
+	raw := strings.TrimPrefix(canvas, "nb:")
+	ctx, e = deskCtx(ctx, "notebook", raw)
+	if e != nil {
+		t.Fatal(e)
+	}
+	doc, e := f.server.Lib.StudyCanvas(ctx, raw)
+	if e != nil {
+		t.Fatal(e)
+	}
+	doc.Objects = append(doc.Objects, library.StudyObject{ID: "mine", Type: "text", Layer: "main", Text: "edit", W: 200, H: 150})
+	if _, e = f.server.Lib.SaveStudyCanvas(ctx, raw, doc); e != nil {
+		t.Fatal(e)
+	}
+	count := func() int {
+		n := 0
+		err := filepath.WalkDir(f.server.Lib.Root, func(p string, d fs.DirEntry, e error) error {
+			if e != nil {
+				return e
+			}
+			if strings.Contains(filepath.ToSlash(p), "/study-assets/") {
+				n++
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	before := count()
+	f.call("POST", "/api/desk/notebook/"+raw+"/drafts/"+task+"/accepted", f.server.Token, nil, 409)
+	if after := count(); after != before {
+		t.Fatalf("asset paths before %d, after %d", before, after)
+	}
+}
+
+func TestFolderRequestRecoveredAfterSessionAndActionReset(t *testing.T) {
+	f := newAppFixture(t)
+	canvas, scope := f.createBound(f.grant()["key"].(string))
+	_, e := f.server.Lib.UploadFolderMaterial(t.Context(), canvas, "old.md", strings.NewReader("original"))
+	if e != nil {
+		t.Fatal(e)
+	}
+	args := map[string]any{"request_id": "move-once", "ops": []map[string]string{{"op": "rename", "path": "old.md", "to": "new.md"}}}
+	first := f.tool(scope, "organize_folder", args, 200).(map[string]any)
+	clear(f.server.bridge.actions)
+	lib, e := library.Open(f.server.Lib.Root, f.server.St)
+	if e != nil {
+		t.Fatal(e)
+	}
+	f.server.Lib = lib
+	visitor := f.grant()["key"].(string)
+	_, newScope := f.bindAction(visitor, "open_canvas", map[string]any{"canvas_id": canvas})
+	again := f.tool(newScope, "organize_folder", args, 200).(map[string]any)
+	if again["state"] != "accepted" || !reflect.DeepEqual(first["receipt"], again["receipt"]) || first["request_id"] != again["request_id"] {
+		t.Fatal("receipt changed on replay")
+	}
+	rows := f.tool(newScope, "list_folder", map[string]string{"query": "new.md"}, 200).(map[string]any)
+	if len(rows["items"].([]any)) != 1 {
+		t.Fatal("missing moved material")
+	}
+	args["ops"] = []map[string]string{{"op": "mkdir", "path": "elsewhere"}}
+	f.tool(newScope, "organize_folder", args, 409)
 }

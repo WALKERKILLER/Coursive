@@ -145,7 +145,7 @@ extension _StudyMaterialReader on StudyCanvasState {
           'lecture_id': card.sourceLectureId.isEmpty
               ? widget._player?.lectureId ?? ''
               : card.sourceLectureId,
-          'source': card.lessonNote || card.pinnedAnswer ? 'agent' : '',
+          'source': card.assistantMarkdown ? 'agent' : '',
         }),
         onBack: _closeMaterialReader,
         onEdit: document!.editable(card.layer) ? () => _text(card) : null,

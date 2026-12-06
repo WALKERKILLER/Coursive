@@ -151,7 +151,7 @@ func deskFileHash(r io.Reader) (string, error) {
 
 // Conversion receives an immutable approved copy. An adjacent replacement
 // cannot change the bytes delivered to the native PDF/image/video importer.
-func (s *Server) materializeDeskCard(ctx context.Context, kind, id string, op *library.DeskOperation) error {
+func (s *Server) snapshotDeskMaterial(ctx context.Context, kind, id string, op *library.DeskOperation, files map[string]*os.File) error {
 	canvas := canvasForDesk(kind, id)
 	f, e := s.Lib.OpenFolderMaterial(ctx, canvas, op.Path)
 	if e != nil {
@@ -162,8 +162,7 @@ func (s *Server) materializeDeskCard(ctx context.Context, kind, id string, op *l
 	if e != nil {
 		return e
 	}
-	defer os.Remove(temp.Name())
-	defer temp.Close()
+	files[op.ID] = temp
 	h := sha256.New()
 	limit := library.StudyUploadLimit(op.Path)
 	n, e := io.Copy(io.MultiWriter(temp, h), io.LimitReader(f, limit+1))
@@ -179,31 +178,10 @@ func (s *Server) materializeDeskCard(ctx context.Context, kind, id string, op *l
 	if _, e = temp.Seek(0, 0); e != nil {
 		return e
 	}
-	if op.Materialized != nil {
-		return nil
-	}
-	var result library.StudyImport
-	if kind == "notebook" {
-		result, e = s.Lib.ImportNotebookAsset(ctx, id, path.Base(op.Path), temp, true)
-	} else {
-		result, e = s.Lib.ImportStudyModule(ctx, id, path.Base(op.Path), temp)
-	}
-	if e != nil {
-		return e
-	}
-	if len(result.Objects) != 1 {
-		return library.ErrStudyInvalid
-	}
-	card := result.Objects[0]
-	// The split storage deliberately omits this generated preview path.
-	if card.Type == "pdfdoc" && strings.Contains(card.Path, "/.study-cache/") {
-		card.Path = ""
-	}
-	card.Title = op.Title
-	op.Materialized = &card
+
 	return nil
 }
-func (s *Server) prepareDeskAcceptance(ctx context.Context, kind, id string, d *library.DeskDraft) error {
+func (s *Server) prepareDeskAcceptance(ctx context.Context, kind, id string, d *library.DeskDraft, files map[string]*os.File) error {
 	for i := range d.Operations {
 		op := &d.Operations[i]
 		for _, proof := range op.Verified {
@@ -217,7 +195,7 @@ func (s *Server) prepareDeskAcceptance(ctx context.Context, kind, id string, d *
 		}
 		switch op.Op {
 		case "add_material_card":
-			if e := s.materializeDeskCard(ctx, kind, id, op); e != nil {
+			if e := s.snapshotDeskMaterial(ctx, kind, id, op, files); e != nil {
 				return e
 			}
 		case "add_lecture_card":

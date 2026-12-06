@@ -82,7 +82,7 @@ extension _RichDeskPreview on StudyCanvasState {
                               _playReadingReference(op['lecture_id'], 0),
                         )
                       else if (op['format'] == 'markdown')
-                        CoursiveMarkdown('${op['text'] ?? ''}')
+                        CoursiveMarkdown('${op['text'] ?? ''}', allowRemoteImages: false)
                       else
                         SelectableText('${op['text'] ?? ''}'),
                       if (op['verified'] is List)
@@ -115,7 +115,7 @@ extension _RichDeskPreview on StudyCanvasState {
               base64Decode(value['png'] as String),
               height: 240,
             );
-          return CoursiveMarkdown('${value['text'] ?? ''}');
+          return CoursiveMarkdown('${value['text'] ?? ''}', allowRemoteImages: false);
         },
       );
     }

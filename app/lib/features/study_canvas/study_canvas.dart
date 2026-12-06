@@ -908,5 +908,13 @@ class StudyCanvasState extends State<StudyCanvas>
   Future<void> exportRecovery() => _exportRecovery();
 
   @override
-  Widget build(BuildContext context) => _buildWorkspace(context);
+  Widget build(BuildContext context) {
+    final workspace = _buildWorkspace(context);
+    if (!widget.standalone) return workspace;
+    return Focus(
+      autofocus: true,
+      onKeyEvent: (_, event) => handleKey(event) ? KeyEventResult.handled : KeyEventResult.ignored,
+      child: workspace,
+    );
+  }
 }

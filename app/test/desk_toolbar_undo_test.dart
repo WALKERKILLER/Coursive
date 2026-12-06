@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:coursive/features/study_canvas/study_document.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/desk_capture.dart';
@@ -10,6 +11,7 @@ import 'support/study_canvas.dart' as fixture;
 class _Api extends fixture.FixtureApi {
   _Api() : super({...StudyDocument().json(), 'base_hash': 'before'});
   final actions = <String>[];
+  bool refuseUndo = false;
   final draft = <String, dynamic>{
     'id': 'batch',
     'origin': 'external',
@@ -59,6 +61,7 @@ class _Api extends fixture.FixtureApi {
     }
     if (path == '/api/desk-actions/folder/undo') {
       actions.add('folder');
+      if (refuseUndo) throw StateError('receipt unavailable');
       return {'undone': true, 'changes': []};
     }
     return super.post(path, body, timeout);
@@ -66,6 +69,46 @@ class _Api extends fixture.FixtureApi {
 }
 
 void main() {
+  testWidgets('a failed receipt leaves earlier ink reachable by Cmd+Z', (
+    t,
+  ) async {
+    final api = _Api()..refuseUndo = true;
+    api.responses['${api.notebookCanvasPath('fixture')}/document'] = api.doc;
+    final key = await fixture.open(t, api, notebook: true);
+    final doc = key.currentState!.document!;
+    doc.addStroke(
+      StudyStroke(
+        id: 'ink',
+        layer: 'main',
+        color: 0xff000000,
+        width: 2,
+        points: const [
+          InkPoint(Offset(30, 30), .5),
+          InkPoint(Offset(80, 80), .5),
+        ],
+      ),
+    );
+    api.syncEvents.add({
+      'type': 'desk_folder_receipt',
+      'data': {
+        'canvas_id': 'nb:fixture',
+        'request_id': 'folder',
+        'created_at': DateTime.now().microsecondsSinceEpoch,
+      },
+    });
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('撤销').first);
+    await t.pumpAndSettle();
+    expect(find.textContaining('receipt unavailable'), findsOneWidget);
+    expect(doc.strokes, hasLength(1));
+    await t.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await t.sendKeyEvent(LogicalKeyboardKey.keyZ);
+    await t.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+    await t.pumpAndSettle();
+    expect(doc.strokes, isEmpty);
+    expect(api.actions, ['folder']);
+    await fixture.close(t);
+  });
   testWidgets('accept, import, and undo both receipts in toolbar order', (
     t,
   ) async {
