@@ -1,0 +1,319 @@
+package server
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+
+	"io"
+	"net/http"
+	"os"
+	"path"
+	"reflect"
+	"strings"
+	"time"
+
+	"github.com/walkerkiller/coursive/daemon/internal/library"
+)
+
+func canvasForDesk(kind, id string) string {
+	if kind == "notebook" {
+		return "nb:" + id
+	}
+	return "lec:" + id
+}
+func (s *evidenceStore) lookup(task, canvas, token string) (evidenceRead, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	p, ok := s.items[sha256.Sum256([]byte(token))]
+	if !ok || token == "" || p.Task != task || p.Read.Canvas != canvas || !time.Now().Before(p.Until) {
+		return evidenceRead{}, apiError{403, "请在当前画布会话重新读取来源并使用返回的 source_token"}
+	}
+	return p.Read, nil
+}
+func (s *Server) verifyDeskRead(ctx context.Context, p evidenceRead) (string, error) {
+	changed := apiError{412, "证据原件或选区已变更，请重新读取并提交草稿"}
+	if p.Tool == "source_slice" {
+		kind, id, e := library.SplitCanvasID(p.Canvas)
+		if e != nil || p.Selection == nil {
+			return "", changed
+		}
+		ctx, e = deskCtx(ctx, kind, id)
+		if e != nil {
+			return "", e
+		}
+		doc, e := s.Lib.StudyCanvas(ctx, id)
+		if e != nil {
+			return "", e
+		}
+		q := *p.Selection
+		q.Revision = doc.Revision
+		result, e := s.Lib.StudyContext(ctx, id, q)
+		if e != nil {
+			return "", e
+		}
+		for _, v := range result.Sources {
+			if digest([]byte(v.Text)) == p.Version && reflect.DeepEqual(p.Anchor, v.Anchor) {
+				return v.Text, nil
+			}
+		}
+		return "", changed
+	}
+	q := p.Args
+	q.ExpectedVersion = p.Version
+	again, body, e := s.readEvidence(ctx, p.Canvas, p.Tool, q)
+	if e != nil {
+		return "", e
+	}
+	if !reflect.DeepEqual(p.Anchor, again.Anchor) || p.Version != again.Version {
+		return "", changed
+	}
+	return body, nil
+}
+
+func (s *Server) describeRichOperations(ctx context.Context, g deskGrant, ops []library.DeskOperation) error {
+	canvas := canvasForDesk(g.Kind, g.ID)
+	for i := range ops {
+		op := &ops[i]
+		if op.Materialized != nil || op.Verified != nil || op.MaterialSHA != "" || op.Width != 0 || op.Height != 0 {
+			return library.ErrStudyInvalid
+		}
+		if len(op.SourceTokens) > 16 || (len(op.SourceTokens) > 0 && op.Op != "add") {
+			return library.ErrStudyInvalid
+		}
+		for _, token := range op.SourceTokens {
+			proof, e := s.bridge.proofs.lookup(g.Task, canvas, token)
+			if e != nil {
+				return e
+			}
+			if _, e = s.verifyDeskRead(ctx, proof); e != nil {
+				return e
+			}
+			b, e := json.Marshal(proof)
+			if e != nil {
+				return e
+			}
+			a := proof.Anchor
+			// The durable pointer is workspace-local. Its receipt keeps the actual
+			// original and course; opening the pointer verifies that original again.
+			a.DocumentID = "desk-source/" + g.Task
+			a.SourceLectureID = ""
+			a.OriginalPath = ""
+			op.Verified = append(op.Verified, library.DeskSource{Anchor: a, Read: b})
+		}
+		op.SourceTokens = nil
+		switch op.Op {
+		case "add_lecture_card":
+			lec, e := s.St.Lecture(ctx, op.LectureID)
+			if e != nil {
+				return apiError{404, "课次不存在"}
+			}
+			if e = s.checkCourse(ctx, canvas, lec.CourseID); e != nil {
+				return e
+			}
+			if op.Title == "" {
+				op.Title = lec.Title
+			}
+		case "add_material_card":
+			if !nativeDeskMaterial(op.Path) {
+				return library.ErrStudyInvalid
+			}
+			f, e := s.Lib.OpenFolderMaterial(ctx, canvas, op.Path)
+			if e != nil {
+				return e
+			}
+			sum, e := deskFileHash(f)
+			f.Close()
+			if e != nil {
+				return e
+			}
+			op.MaterialSHA = sum
+			if op.Title == "" {
+				op.Title = path.Base(op.Path)
+			}
+		}
+	}
+	return nil
+}
+func nativeDeskMaterial(p string) bool {
+	switch strings.ToLower(path.Ext(p)) {
+	case ".pdf", ".md", ".markdown", ".png", ".jpg", ".jpeg", ".webp", ".gif", ".mp4", ".mkv", ".webm", ".mov", ".m4v":
+		return true
+	}
+	return false
+}
+func deskFileHash(r io.Reader) (string, error) {
+	h := sha256.New()
+	_, e := io.Copy(h, r)
+	return hex.EncodeToString(h.Sum(nil)), e
+}
+
+// Conversion receives an immutable approved copy. An adjacent replacement
+// cannot change the bytes delivered to the native PDF/image/video importer.
+func (s *Server) materializeDeskCard(ctx context.Context, kind, id string, op *library.DeskOperation) error {
+	canvas := canvasForDesk(kind, id)
+	f, e := s.Lib.OpenFolderMaterial(ctx, canvas, op.Path)
+	if e != nil {
+		return e
+	}
+	defer f.Close()
+	temp, e := os.CreateTemp("", "coursive-reviewed-material-")
+	if e != nil {
+		return e
+	}
+	defer os.Remove(temp.Name())
+	defer temp.Close()
+	h := sha256.New()
+	limit := library.StudyUploadLimit(op.Path)
+	n, e := io.Copy(io.MultiWriter(temp, h), io.LimitReader(f, limit+1))
+	if e != nil {
+		return e
+	}
+	if n > limit {
+		return library.ErrStudyLimit
+	}
+	if hex.EncodeToString(h.Sum(nil)) != op.MaterialSHA {
+		return apiError{412, "资料已变更，请重新提交资料卡"}
+	}
+	if _, e = temp.Seek(0, 0); e != nil {
+		return e
+	}
+	if op.Materialized != nil {
+		return nil
+	}
+	var result library.StudyImport
+	if kind == "notebook" {
+		result, e = s.Lib.ImportNotebookAsset(ctx, id, path.Base(op.Path), temp, true)
+	} else {
+		result, e = s.Lib.ImportStudyModule(ctx, id, path.Base(op.Path), temp)
+	}
+	if e != nil {
+		return e
+	}
+	if len(result.Objects) != 1 {
+		return library.ErrStudyInvalid
+	}
+	card := result.Objects[0]
+	// The split storage deliberately omits this generated preview path.
+	if card.Type == "pdfdoc" && strings.Contains(card.Path, "/.study-cache/") {
+		card.Path = ""
+	}
+	card.Title = op.Title
+	op.Materialized = &card
+	return nil
+}
+func (s *Server) prepareDeskAcceptance(ctx context.Context, kind, id string, d *library.DeskDraft) error {
+	for i := range d.Operations {
+		op := &d.Operations[i]
+		for _, proof := range op.Verified {
+			var p evidenceRead
+			if json.Unmarshal(proof.Read, &p) != nil || p.Canvas != canvasForDesk(kind, id) {
+				return library.ErrStudyInvalid
+			}
+			if _, e := s.verifyDeskRead(ctx, p); e != nil {
+				return e
+			}
+		}
+		switch op.Op {
+		case "add_material_card":
+			if e := s.materializeDeskCard(ctx, kind, id, op); e != nil {
+				return e
+			}
+		case "add_lecture_card":
+			lec, e := s.St.Lecture(ctx, op.LectureID)
+			if e != nil {
+				return e
+			}
+			if e = s.checkCourse(ctx, canvasForDesk(kind, id), lec.CourseID); e != nil {
+				return e
+			}
+			op.Materialized = &library.StudyObject{Type: "video", Generation: "desk-lecture", DocumentID: lec.ID, W: 640, H: 400, Title: op.Title}
+		}
+	}
+	return nil
+}
+func (s *Server) deskSourceLocation(_ http.ResponseWriter, r *http.Request) (any, error) {
+	kind, id := r.PathValue("kind"), r.PathValue("id")
+	ctx, e := deskCtx(r.Context(), kind, id)
+	if e != nil {
+		return nil, e
+	}
+	drafts, e := s.Lib.DeskDrafts(ctx, id)
+	if e != nil {
+		return nil, e
+	}
+	for _, d := range drafts {
+		if d.ID == r.PathValue("task") {
+			for _, op := range d.Operations {
+				for _, proof := range op.Verified {
+					if proof.Anchor.ID != r.PathValue("anchor") {
+						continue
+					}
+					var p evidenceRead
+					if json.Unmarshal(proof.Read, &p) != nil || p.Canvas != canvasForDesk(kind, id) {
+						return nil, library.ErrStudyInvalid
+					}
+					body, e := s.verifyDeskRead(ctx, p)
+					if e != nil {
+						return nil, studyError(e)
+					}
+					return map[string]any{"text": body, "anchor": p.Anchor, "kind": p.Tool, "path": p.Args.Path, "lecture_id": p.Args.Lecture}, nil
+				}
+			}
+		}
+	}
+	return nil, apiError{404, "未找到此来源，请重新读取"}
+}
+
+func (s *Server) previewDeskMaterial(w http.ResponseWriter, r *http.Request) (any, error) {
+	kind, id := r.PathValue("kind"), r.PathValue("id")
+	ctx, e := deskCtx(r.Context(), kind, id)
+	if e != nil {
+		return nil, e
+	}
+	drafts, e := s.Lib.DeskDrafts(ctx, id)
+	if e != nil {
+		return nil, e
+	}
+	for _, d := range drafts {
+		if d.ID != r.PathValue("task") {
+			continue
+		}
+		for _, op := range d.Operations {
+			if op.ID != r.PathValue("card") || op.Op != "add_material_card" {
+				continue
+			}
+			f, e := s.Lib.OpenFolderMaterial(ctx, canvasForDesk(kind, id), op.Path)
+			if e != nil {
+				return nil, materialError(e)
+			}
+			defer f.Close()
+			sum, e := deskFileHash(f)
+			if e != nil {
+				return nil, e
+			}
+			if sum != op.MaterialSHA {
+				return nil, apiError{412, "资料已变更，请重新提交资料卡"}
+			}
+			if _, e = f.Seek(0, 0); e != nil {
+				return nil, e
+			}
+			switch strings.ToLower(path.Ext(op.Path)) {
+			case ".pdf":
+				v, e := library.PreviewPDF(ctx, f, 1)
+				return v, studyError(e)
+			case ".md", ".markdown":
+				b, e := io.ReadAll(io.LimitReader(f, 64001))
+				if len(b) > 64000 {
+					b = b[:64000]
+				}
+				return map[string]any{"text": string(b)}, e
+			default:
+				s.serveMaterialFile(w, r, f, path.Base(op.Path))
+				return nil, nil
+			}
+		}
+	}
+	return nil, apiError{404, "资料卡不存在"}
+}

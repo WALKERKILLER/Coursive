@@ -41,6 +41,7 @@ type StudyCamera struct {
 	Z float64 `json:"z"`
 }
 type StudyObject struct {
+	Format          string            `json:"format,omitempty"`
 	ContentScale    float64           `json:"content_scale,omitempty"`
 	Rotation        float64           `json:"rotation,omitempty"`
 	QuarterTurns    int               `json:"quarter_turns,omitempty"`
@@ -374,6 +375,9 @@ func validateStudy(d StudyDocument, root *os.Root, dir string, standalone bool) 
 		return errors.Is(err, os.ErrNotExist) || err == nil && st.Mode().IsRegular()
 	}
 	for _, a := range d.Objects {
+		if a.Format != "" && (a.Type != "text" || (a.Format != "text" && a.Format != "markdown")) {
+			return invalid("卡片文字格式")
+		}
 		if a.PositionLocked && d.Version < studyPositionLockFormat {
 			return invalid("卡片位置锁定需要画布格式 8")
 		}
@@ -409,7 +413,7 @@ func validateStudy(d StudyDocument, root *os.Root, dir string, standalone bool) 
 		if a.Type == "pdfdoc" && (!finite(a.PageAspect) || a.PageAspect <= 0 || a.Source == "" || a.Page < 1 || a.Page > a.PageCount) {
 			return invalid("分页文档")
 		}
-		if (a.Type == "image" || a.Type == "pdf" || a.Type == "video") && a.Path == "" && !(a.Type == "video" && a.OriginalPath != "") {
+		if (a.Type == "image" || a.Type == "pdf" || a.Type == "video") && a.Path == "" && !(a.Type == "video" && (a.OriginalPath != "" || (a.Generation == "desk-lecture" && validStudyID(a.DocumentID)))) {
 			return invalid("缺少素材")
 		}
 		if a.Type == "lecture" {

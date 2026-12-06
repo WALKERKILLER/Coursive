@@ -125,6 +125,8 @@ func (s *Server) Handler() http.Handler {
 	h("DELETE /api/desk/{kind}/{id}/sessions/{task}", s.closeDeskSession)
 	h("POST /api/desk/{kind}/{id}/drafts/{task}", s.submitDeskDraft)
 	h("GET /api/desk/{kind}/{id}/drafts", s.deskDraftList)
+	h("GET /api/desk/{kind}/{id}/drafts/{task}/material/{card}", s.previewDeskMaterial)
+	h("GET /api/desk/{kind}/{id}/drafts/{task}/sources/{anchor}", s.deskSourceLocation)
 	h("POST /api/desk/{kind}/{id}/drafts/{task}/{action}", s.deskDecision)
 	mux.HandleFunc("POST /api/plugin-actions", s.pluginAction)
 	mux.HandleFunc("GET /api/plugin-actions/state", s.pluginViewState)

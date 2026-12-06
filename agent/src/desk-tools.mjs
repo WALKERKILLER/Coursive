@@ -8,7 +8,7 @@ const integer = {type:"integer",minimum:0};
 const object = (properties,required=[]) => ({type:"object",properties,required,additionalProperties:false});
 const side = {type:"string",enum:["top","right","bottom","left"]};
 const operation = object({
- op:{type:"string",enum:["add","move","connect"]}, id:str,
+ op:{type:"string",enum:["add","move","connect","add_material_card","add_lecture_card"]}, id:str, format:{type:"string",enum:["markdown","text"]},sources:{type:"array",items:str,maxItems:16},path:str,lecture_id:str,
  x:{type:"number"}, y:{type:"number"}, layer:str, title:str, text:str, from:str, to:str, from_edge:side, to_edge:side,
 },["op","id"]);
 const selection = {card:str,revision:integer,start:integer,end:integer,page:integer,from_ms:integer,to_ms:integer,
@@ -17,7 +17,7 @@ export const deskTools = [
  {name:"canvas_map",description:"Read visible card titles, positions, summaries, layers and relationships. Each connection gives the source and destination card IDs and, when set, their local edges. An omitted direction means forward; both and none describe two-way and undirected relationships. The optional color and show_label fields control appearance. Use base for proposals and revision for reading. Paginate with offset.",inputSchema:object({offset:integer})},
  {name:"source_slice",description:"Read a visible card at a revision. Text offsets are UTF-16, PDF page numbers start at 1, recording ranges are milliseconds. To inspect the one user-approved selection image, pass image=true.",inputSchema:object({...selection,image:{type:"boolean"}})},
  {name:"locate",description:"Move the open canvas to a verified card or source range.",inputSchema:object(selection,["card","revision"])},
- {name:"propose",description:"Stage one reviewable batch. Move: id,x,y. Add: new id,layer,title,text,x,y. Connect: new id,from,to and optional from_edge,to_edge. Use existing visible editable layers. Only the user can accept.",inputSchema:object({title:str,base:str,operations:{type:"array",items:operation,minItems:1,maxItems:80}},["title","base","operations"])},
+ {name:"propose",description:"Stage one reviewable batch. Move: id,x,y. Add: new id,layer,title,text,x,y. Connect: new id,from,to and optional from_edge,to_edge. Use existing visible editable layers. New notes default to Markdown. Pass source_token strings from actual reads as sources. For native media use add_material_card with path, or add_lecture_card with lecture_id; both require id,layer,x,y. Only the user can accept.",inputSchema:object({title:str,base:str,operations:{type:"array",items:operation,minItems:1,maxItems:80}},["title","base","operations"])},
 ];
 export function deskClient(url, key) {
  const origin = literalOrigin(String(url));

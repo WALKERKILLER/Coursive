@@ -44,6 +44,7 @@ class StudyCard {
     required this.rect,
     this.title = '',
     this.headerTitle = '',
+    this.format = '',
     this.text = '',
     this.path = '',
     this.source = '',
@@ -72,7 +73,7 @@ class StudyCard {
        blocks = blocks ?? [],
        sources = sources ?? [];
   final String id, type;
-  String layer, title, headerTitle, text, path, source;
+  String layer, title, headerTitle, text, path, source, format;
   Rect rect;
   String documentId, generation, conversationId, sourceLectureId, originalPath;
   String pdfColumn;
@@ -165,9 +166,9 @@ class StudyCard {
   bool get importControl => const {'import-pending', 'office-original', 'file-original', 'web-link', 'audio-recording'}.contains(generation);
   bool get markdownReader =>
       type == 'text' &&
-      (lessonNote || linkedNote || pinnedAnswer ||
+      (format == 'markdown' || format != 'text' && (lessonNote || linkedNote || pinnedAnswer ||
           source.toLowerCase().endsWith('.md') ||
-          source.toLowerCase().endsWith('.markdown'));
+          source.toLowerCase().endsWith('.markdown')));
   bool get passageAside => type == 'conversation' && generation == 'markdown-aside';
   bool get selectionAside => type == 'conversation' && generation == 'selection-aside';
   bool get canvasAside => passageAside || selectionAside;
@@ -206,6 +207,7 @@ class StudyCard {
     ),
     title: '${m['title'] ?? ''}',
     headerTitle: '${m['header_title'] ?? ''}',
+    format: '${m['format'] ?? ''}',
     text: '${m['text'] ?? ''}',
     path: '${m['path'] ?? ''}',
     source: '${m['source'] ?? ''}',
@@ -243,6 +245,7 @@ class StudyCard {
     rect: rect,
     title: title,
     headerTitle: headerTitle,
+    format: format,
     text: text,
     path: path,
     source: source,
@@ -282,6 +285,7 @@ class StudyCard {
     'h': frame.height,
     'title': title,
     if (headerTitle.isNotEmpty) 'header_title': headerTitle,
+    if (format.isNotEmpty) 'format': format,
     if (!linkedNote) 'text': text,
     'path': path,
     'source': source,

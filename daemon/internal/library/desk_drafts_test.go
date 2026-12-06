@@ -1,10 +1,14 @@
 package library
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"reflect"
+	"slices"
+	"strings"
 	"testing"
 )
 
@@ -162,5 +166,134 @@ func TestDeskHistoryListsDecisionsFromTheLatest(t *testing.T) {
 	}
 	if list[0].ID != pending {
 		t.Fatal(list[0].ID)
+	}
+}
+
+func TestVersionedDeskNotesRestartAndReaderFixture(t *testing.T) {
+	l, _ := newTestLibrary(t)
+	n, e := l.CreateNotebook(t.Context(), "Markdown receipt", "")
+	if e != nil {
+		t.Fatal(e)
+	}
+	ctx := WithNotebook(t.Context(), n.ID)
+	d, e := l.StudyCanvas(ctx, n.ID)
+	if e != nil {
+		t.Fatal(e)
+	}
+	x, y := 80., 80.
+	plainX := 840.
+	lesson := "# Unit one\n\n**Important**\n\n> Measured evidence\n\n## Review\n\n" + strings.Repeat("A paragraph for reading.\n\n", 28) + "End of the handout."
+	op := DeskOperation{Op: "add", ID: "handout", Layer: "main", X: &x, Y: &y, Title: "Handout", Text: lesson}
+	plain := DeskOperation{Op: "add", ID: "plain", Layer: "main", X: &plainX, Y: &y, Title: "Plain", Text: "**literal**", Format: "text"}
+	p := DeskDraft{Title: "Review", Base: d.BaseHash, Operations: []DeskOperation{op, plain}}
+	task := "0123456789abcdef0123456789abcdef"
+	saved, e := l.StageDeskDraft(ctx, n.ID, task, p)
+	if e != nil || saved.Operations[0].Format != "markdown" {
+		t.Fatal(saved, e)
+	}
+	restart := &Library{Root: l.Root, Store: l.Store}
+	if _, e = restart.StageDeskDraft(ctx, n.ID, task, p); e != nil {
+		t.Fatal("retry", e)
+	}
+	if _, e = restart.DecideDeskDraft(ctx, n.ID, task, "accepted"); e != nil {
+		t.Fatal(e)
+	}
+	d, e = restart.StudyCanvas(ctx, n.ID)
+	if e != nil || len(d.Objects) != 2 || d.Objects[0].W != 560 || d.Objects[0].H != 420 || d.Objects[1].Format != "text" {
+		t.Fatal(d.Objects, e)
+	}
+	fixturePath := "../../../docs/specs/fixtures/desk-markdown-accepted.json"
+	// Normalize the revision-dependent digest and decision time in this cross-language fixture.
+	fixture := d
+	fixture.BaseHash = ""
+	fixture.DeskDecisions = slices.Clone(d.DeskDecisions)
+	fixture.DeskDecisions[0].At = 0
+	data, e := json.MarshalIndent(fixture, "", "  ")
+	if e != nil {
+		t.Fatal(e)
+	}
+	data = append(data, '\n')
+	if target := os.Getenv("COURSIVE_CAPTURE_DESK_FIXTURE"); target != "" {
+		if e = os.WriteFile(target, data, 0600); e != nil {
+			t.Fatal(e)
+		}
+	} else {
+		got, e := os.ReadFile(fixturePath)
+		if e != nil || !bytes.Equal(got, data) {
+			t.Fatalf("accepted fixture drift: %v", e)
+		}
+	}
+	d.Objects[0].PageAspect = .75
+	d.Objects[1].Text = "learner"
+	if _, e = restart.NotebookCanvas(ctx, n.ID, &d); e != nil {
+		t.Fatal(e)
+	}
+	undo, e := restart.DecideDeskDraft(ctx, n.ID, task, "undone")
+	if e != nil || !slices.Equal(undo.Retained, []string{"plain"}) {
+		t.Fatal(undo, e)
+	}
+	for _, test := range []struct {
+		body string
+		w    float64
+	}{{"## Short", 480}, {strings.Repeat("😀", 800), 480}, {strings.Repeat("😀", 801), 560}, {"# First\n## Second", 560}, {"```\n# fake\n## headings\n```", 480}} {
+		sample := DeskDraft{Operations: []DeskOperation{{Op: "add", Text: test.body}}}
+		if e := normalizeDeskOperations(&sample, 1); e != nil || sample.Operations[0].Width != test.w {
+			t.Fatal(test.w, e)
+		}
+	}
+}
+
+func TestLegacyDeskNotePendingAndAcceptedRemainUndoable(t *testing.T) {
+	for _, edited := range []string{"", "ink", "text"} {
+		t.Run("legacy-"+edited, func(t *testing.T) {
+			l, _ := newTestLibrary(t)
+			n, e := l.CreateNotebook(t.Context(), "Historical", "")
+			if e != nil {
+				t.Fatal(e)
+			}
+			ctx := WithNotebook(t.Context(), n.ID)
+			d, e := l.StudyCanvas(ctx, n.ID)
+			if e != nil {
+				t.Fatal(e)
+			}
+			x, y := 0., 0.
+			task := "00112233445566778899aabbccddeeff"
+			legacy := DeskDraft{ID: task, Title: "Old", Base: d.BaseHash, Operations: []DeskOperation{{Op: "add", ID: "old", Title: "Old", Layer: "main", Text: "# literal", X: &x, Y: &y}}}
+			root, dir, e := l.studyRoot(ctx, n.ID)
+			if e != nil {
+				t.Fatal(e)
+			}
+			if e = checkedStudyDir(root, dir+"/study-drafts", true); e != nil {
+				t.Fatal(e)
+			}
+			raw, _ := json.Marshal(legacy)
+			if e = root.WriteFile(dir+"/study-drafts/"+task+".json", raw, 0600); e != nil {
+				t.Fatal(e)
+			}
+			root.Close()
+			if _, e = l.StageDeskDraft(ctx, n.ID, task, legacy); e != nil {
+				t.Fatal(e)
+			}
+			if _, e = l.DecideDeskDraft(ctx, n.ID, task, "accepted"); e != nil {
+				t.Fatal(e)
+			}
+			l = &Library{Root: l.Root, Store: l.Store}
+			d, e = l.StudyCanvas(ctx, n.ID)
+			if e != nil || d.Objects[0].Format != "" || d.Objects[0].W != 360 || d.Objects[0].H != 180 {
+				t.Fatal(d.Objects, e)
+			}
+			if edited == "text" {
+				d.Objects[0].Text += " learner"
+			} else if edited == "ink" {
+				d.Strokes = []StudyStroke{{ID: "s", Layer: "main", Anchor: "old", Tool: "pen", Width: 1, Points: [][3]float64{{0, 0, .5}}}}
+			}
+			if _, e = l.NotebookCanvas(ctx, n.ID, &d); e != nil {
+				t.Fatal(e)
+			}
+			res, e := l.DecideDeskDraft(ctx, n.ID, task, "undone")
+			if e != nil || slices.Contains(res.Retained, "old") != (edited != "") {
+				t.Fatal(res, e)
+			}
+		})
 	}
 }

@@ -1,0 +1,50 @@
+{
+  "version": 9,
+  "revision": 1,
+  "camera": {
+    "x": 40,
+    "y": 70,
+    "z": 1
+  },
+  "layers": [
+    {
+      "id": "main",
+      "name": "学习笔记",
+      "visible": true,
+      "locked": false
+    }
+  ],
+  "objects": [
+    {
+      "format": "markdown",
+      "id": "handout",
+      "type": "text",
+      "layer": "main",
+      "x": 80,
+      "y": 80,
+      "w": 560,
+      "h": 420,
+      "title": "Handout",
+      "text": "# Unit one\n\n**Important**\n\n\u003e Measured evidence\n\n## Review\n\nA paragraph for reading.\n\nA paragraph for reading.\n\nA paragraph for reading.\n\nA paragraph for reading.\n\nA paragraph for reading.\n\nA paragraph for reading.\n\nA paragraph for reading.\n\nA paragraph for reading.\n\nA paragraph for reading.\n\nA paragraph for reading.\n\nA paragraph for reading.\n\nA paragraph for reading.\n\nA paragraph for reading.\n\nA paragraph for reading.\n\nA paragraph for reading.\n\nA paragraph for reading.\n\nA paragraph for reading.\n\nA paragraph for reading.\n\nA paragraph for reading.\n\nA paragraph for reading.\n\nA paragraph for reading.\n\nA paragraph for reading.\n\nA paragraph for reading.\n\nA paragraph for reading.\n\nA paragraph for reading.\n\nA paragraph for reading.\n\nA paragraph for reading.\n\nA paragraph for reading.\n\nEnd of the handout."
+    },
+    {
+      "format": "text",
+      "id": "plain",
+      "type": "text",
+      "layer": "main",
+      "x": 840,
+      "y": 80,
+      "w": 360,
+      "h": 180,
+      "title": "Plain",
+      "text": "**literal**"
+    }
+  ],
+  "strokes": [],
+  "desk_decisions": [
+    {
+      "id": "0123456789abcdef0123456789abcdef",
+      "state": "accepted"
+    }
+  ]
+}

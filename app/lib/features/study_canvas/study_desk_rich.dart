@@ -1,0 +1,215 @@
+part of 'study_canvas.dart';
+
+extension _RichDeskPreview on StudyCanvasState {
+  Widget _deskSourceButtons(List<StudyAnchor> sources) => SingleChildScrollView(
+    scrollDirection: Axis.horizontal,
+    child: Row(
+      children: [
+        for (final source in sources.where(
+          (a) => a.documentId.startsWith('desk-source/'),
+        ))
+          TextButton.icon(
+            icon: const Icon(Icons.format_quote, size: 16),
+            label: Text(source.quote.characters.take(28).toString()),
+            onPressed: () => _readDeskSource(source),
+          ),
+      ],
+    ),
+  );
+
+  Future<void> _readDeskSource(StudyAnchor source) async {
+    final task = source.documentId.substring('desk-source/'.length);
+    try {
+      final result = await widget.api.get(
+        '$_deskPath/drafts/$task/sources/${Uri.encodeComponent(source.id)}',
+      ) as Map;
+      if (!mounted) return;
+      final anchor = StudyAnchor.fromJson(result['anchor'] as Map);
+      if (result['kind'] == 'read_transcript') {
+        await _playReadingReference(
+          result['lecture_id'] as String,
+          anchor.timeStartMs,
+        );
+      } else if (result['kind'] == 'source_slice') {
+        await _focusSource(anchor);
+      } else {
+        await showDialog<void>(
+          context: context,
+          builder: (_) => AlertDialog(
+            title: Text('${result['path']} · ${anchor.start}–${anchor.end}'),
+            content: SingleChildScrollView(
+              child: SelectableText('${result['text']}'),
+            ),
+          ),
+        );
+      }
+    } catch (error) {
+      if (mounted) _toast('$error');
+    }
+  }
+
+  Future<void> _previewRichDesk(Map draft) => showDialog<void>(
+    context: context,
+    builder: (_) => AlertDialog(
+      title: Text('${draft['title']}'),
+      content: SizedBox(
+        width: 600,
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            for (final op in (draft['operations'] as List).whereType<Map>())
+              if (const {
+                'add',
+                'add_lecture_card',
+                'add_material_card',
+              }.contains(op['op']))
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${op['title']}',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      if (op['op'] == 'add_material_card')
+                        _previewDeskFile(draft['id'], op)
+                      else if (op['op'] == 'add_lecture_card')
+                        _DeskLecturePreview(
+                          api: widget.api,
+                          lecture: op['lecture_id'],
+                          open: () =>
+                              _playReadingReference(op['lecture_id'], 0),
+                        )
+                      else if (op['format'] == 'markdown')
+                        CoursiveMarkdown('${op['text'] ?? ''}')
+                      else
+                        SelectableText('${op['text'] ?? ''}'),
+                      if (op['verified'] is List)
+                        _deskSourceButtons([
+                          for (final p in op['verified'])
+                            StudyAnchor.fromJson(p['anchor'] as Map),
+                        ]),
+                    ],
+                  ),
+                ),
+          ],
+        ),
+      ),
+    ),
+  );
+  Widget _previewDeskFile(String task, Map op) {
+    final path =
+        '$_deskPath/drafts/$task/material/${Uri.encodeComponent(op['id'])}';
+    final ext = file_path.extension(op['path'] as String).toLowerCase();
+    final url = widget.api.uri(path, {'token': widget.api.token}).toString();
+    if (const {'.pdf', '.markdown', '.md'}.contains(ext)) {
+      return FutureBuilder(
+        future: widget.api.get(path),
+        builder: (_, s) {
+          if (s.hasError) return Text('${s.error}');
+          final value = s.data as Map?;
+          if (value == null) return const LinearProgressIndicator();
+          if (value['png'] is String)
+            return Image.memory(
+              base64Decode(value['png'] as String),
+              height: 240,
+            );
+          return CoursiveMarkdown('${value['text'] ?? ''}');
+        },
+      );
+    }
+    if (const {'.jpg', '.jpeg', '.gif', '.png', '.webp'}.contains(ext)) {
+      return Image.network(
+        url,
+        height: 180,
+        cacheWidth: 640,
+        errorBuilder: (_, e, _) => Text('$e'),
+      );
+    }
+    return SizedBox(
+      height: 220,
+      child: _LocalVideo(
+        url: url,
+        initialMs: 0,
+        prepare: () async => true,
+        linked: () async => null,
+        rate: null,
+        onRate: (_) {},
+        focused: false,
+        onReady: () {},
+        api: widget.api,
+        title: op['title'],
+        onPosition: (_) {},
+      ),
+    );
+  }
+}
+
+class _DeskLecturePreview extends StatefulWidget {
+  const _DeskLecturePreview({
+    required this.api,
+    required this.lecture,
+    required this.open,
+  });
+  final Api api;
+  final String lecture;
+  final VoidCallback open;
+  @override
+  State<_DeskLecturePreview> createState() => _DeskLecturePreviewState();
+}
+
+class _DeskLecturePreviewState extends State<_DeskLecturePreview> {
+  late Future<dynamic> detail;
+  StreamSubscription<Map<String, dynamic>>? events;
+  void refresh() {
+    detail = widget.api.get(
+      '/api/lectures/${Uri.encodeComponent(widget.lecture)}',
+    );
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    refresh();
+    events = widget.api
+        .sse('/api/events')
+        .where((e) => e['type'] == 'lecture_changed')
+        .listen((_) {
+          if (mounted) setState(refresh);
+        }, onError: (_) {});
+  }
+
+  @override
+  void didUpdateWidget(_DeskLecturePreview old) {
+    super.didUpdateWidget(old);
+    if (old.lecture != widget.lecture || old.api != widget.api) refresh();
+  }
+
+  @override
+  void dispose() {
+    events?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder(
+    future: detail,
+    builder: (_, s) {
+      if (s.hasError) return Text('${s.error}');
+      if (s.data == null) return const LinearProgressIndicator();
+      final ready = ((s.data as Map)['assets'] as List? ?? [])
+          .whereType<Map>()
+          .any((a) => a['kind'] == 'video');
+      return Center(
+        child: TextButton.icon(
+          icon: Icon(ready ? Icons.play_circle : Icons.download_outlined),
+          label: Text(
+            ready ? l10n.bridgeRecordingOpen : l10n.bridgeRecordingPending,
+          ),
+          onPressed: ready ? widget.open : null,
+        ),
+      );
+    },
+  );
+}

@@ -15680,6 +15680,66 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'创建后切换到新画布'**
   String get bridgeAlsoOpen;
+
+  /// No description provided for @bridgeImport.
+  ///
+  /// In zh, this message translates to:
+  /// **'复制资料到画布资料夹'**
+  String get bridgeImport;
+
+  /// No description provided for @bridgeOrganize.
+  ///
+  /// In zh, this message translates to:
+  /// **'整理画布资料夹'**
+  String get bridgeOrganize;
+
+  /// No description provided for @bridgeDraftPreview.
+  ///
+  /// In zh, this message translates to:
+  /// **'预览草稿内容'**
+  String get bridgeDraftPreview;
+
+  /// No description provided for @bridgeSources.
+  ///
+  /// In zh, this message translates to:
+  /// **'核验来源'**
+  String get bridgeSources;
+
+  /// No description provided for @bridgeRecordingPending.
+  ///
+  /// In zh, this message translates to:
+  /// **'录播待下载'**
+  String get bridgeRecordingPending;
+
+  /// No description provided for @bridgeRecordingOpen.
+  ///
+  /// In zh, this message translates to:
+  /// **'打开课次录播'**
+  String get bridgeRecordingOpen;
+
+  /// No description provided for @bridgeMaterialCard.
+  ///
+  /// In zh, this message translates to:
+  /// **'资料卡'**
+  String get bridgeMaterialCard;
+
+  /// No description provided for @bridgeLectureCard.
+  ///
+  /// In zh, this message translates to:
+  /// **'课次卡'**
+  String get bridgeLectureCard;
+
+  /// No description provided for @bridgePartial.
+  ///
+  /// In zh, this message translates to:
+  /// **'部分项目遇到冲突，已保留原件'**
+  String get bridgePartial;
+
+  /// No description provided for @bridgeRetained.
+  ///
+  /// In zh, this message translates to:
+  /// **'已保留发生变更的项目'**
+  String get bridgeRetained;
 }
 
 class _AppLocalizationsDelegate

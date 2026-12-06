@@ -424,6 +424,8 @@ extension _StudyDesk on StudyCanvasState {
                           ),
                         ),
                       ),
+                      if ((draft['operations'] as List).any((op) => op['format'] != null || op['op'] == 'add_material_card' || op['op'] == 'add_lecture_card'))
+                        IconButton(tooltip: l10n.bridgeDraftPreview,icon: const Icon(Icons.preview_outlined),onPressed: () => _previewRichDesk(draft)),
                       TextButton(
                         onPressed: _deskBusy
                             ? null
@@ -583,7 +585,7 @@ class _DeskLayout {
       if (x is! num || y is! num) continue;
       final rect =
           Offset(x.toDouble(), y.toDouble()) &
-          (old?.size ?? const Size(360, 180));
+          (old?.size ?? Size((op['initial_width'] as num? ?? 360).toDouble(), (op['initial_height'] as num? ?? 180).toDouble()));
       final move = op['op'] == 'move';
       final name = move
           ? doc.cards.where((c) => c.id == op['id']).firstOrNull?.title

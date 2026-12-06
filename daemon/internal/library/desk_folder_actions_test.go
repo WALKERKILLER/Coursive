@@ -1,0 +1,175 @@
+package library
+
+import (
+	"context"
+	"errors"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+)
+
+func deskFile(t *testing.T, dir, name, body string) string {
+	t.Helper()
+	dir, e := filepath.EvalSymlinks(dir)
+	if e != nil {
+		t.Fatal(e)
+	}
+	p := filepath.Join(dir, name)
+	if e = os.WriteFile(p, []byte(body), 0600); e != nil {
+		t.Fatal(e)
+	}
+	return p
+}
+func TestDeskImportsRecheckIdentityAndStreamLimits(t *testing.T) {
+	ctx := t.Context()
+	dir := t.TempDir()
+	src := deskFile(t, dir, "a.md", "source")
+	private := t.TempDir()
+	key := deskFile(t, private, "secret.md", "private")
+	alias := filepath.Join(filepath.Dir(src), "alias.md")
+	if e := os.Symlink(src, alias); e == nil {
+		if _, e = PlanDeskImport(ctx, []string{alias}, nil); e == nil {
+			t.Fatal("symlink accepted")
+		}
+	}
+	for _, p := range []string{dir, key, "/private/etc/settings.md", "/etc/config.md"} {
+		if _, e := PlanDeskImport(ctx, []string{p}, []string{filepath.Dir(key)}); e == nil {
+			t.Fatal("restricted input accepted")
+		}
+	}
+	home, e := os.UserHomeDir()
+	if e != nil {
+		t.Fatal(e)
+	}
+	for _, p := range []string{".ssh", ".aws", ".kube", ".gnupg", ".local/share/coursive", "Library/Keychains", "AppData/Roaming/Microsoft/Credentials"} {
+		if allowedDeskSource(filepath.Join(home, p, "private.md"), nil) {
+			t.Fatal(p)
+		}
+	}
+	if _, e := boundedDeskCopy(ctx, io.Discard, strings.NewReader("overshoot"), 4); e == nil {
+		t.Fatal("streamed extra bytes")
+	}
+	if _, e := PlanDeskImport(ctx, make([]string, 33), nil); !errors.Is(e, ErrStudyLimit) {
+		t.Fatal(e)
+	}
+	var big []string
+	for _, name := range []string{"a.bin.md", "b.bin.md", "c.bin.md"} {
+		p := deskFile(t, dir, name, "")
+		if e := os.Truncate(p, deskFileLimit); e != nil {
+			t.Fatal(e)
+		}
+		big = append(big, p)
+	}
+	if _, e := PlanDeskImport(ctx, big, nil); !errors.Is(e, ErrStudyLimit) {
+		t.Fatal("batch size", e)
+	}
+	if e := os.Truncate(big[0], deskFileLimit+1); e != nil {
+		t.Fatal(e)
+	}
+	if _, e := PlanDeskImport(ctx, big[:1], nil); !errors.Is(e, ErrStudyLimit) {
+		t.Fatal("file size", e)
+	}
+	l, _ := newTestLibrary(t)
+	c, e := l.CreateCanvas(ctx, "imports", nil)
+	if e != nil {
+		t.Fatal(e)
+	}
+	plan, e := PlanDeskImport(ctx, []string{src}, nil)
+	if e != nil {
+		t.Fatal(e)
+	}
+	if e = os.Rename(src, src+".old"); e != nil {
+		t.Fatal(e)
+	}
+	deskFile(t, dir, "a.md", "source")
+	if _, e = l.ApplyDeskFolder(ctx, c.ID, "0123456789abcdef", "", plan, nil, nil); !errors.Is(e, ErrStudyConflict) {
+		t.Fatal("replaced source", e)
+	}
+	list, e := l.BrowseDeskFolder(ctx, c.ID, "", "")
+	if e != nil || len(list.Items) != 0 {
+		t.Fatal(list, e)
+	}
+}
+
+func TestDeskFolderRetryAndReversibleReceipts(t *testing.T) {
+	ctx := context.Background()
+	l, _ := newTestLibrary(t)
+	c, e := l.CreateCanvas(ctx, "desk", nil)
+	if e != nil {
+		t.Fatal(e)
+	}
+	dir := t.TempDir()
+	first := deskFile(t, dir, "notes.md", "source")
+	second := deskFile(t, dir, "copy.md", "source")
+	plan, e := PlanDeskImport(ctx, []string{first, second}, nil)
+	if e != nil {
+		t.Fatal(e)
+	}
+	id := "0123456789abcdef"
+	var wg sync.WaitGroup
+	for range 4 {
+		wg.Go(func() {
+			r, e := l.ApplyDeskFolder(ctx, c.ID, id, "", plan, nil, nil)
+			if e != nil || !r.Complete || len(r.Changes) != 2 || r.Changes[1].State != "duplicate" {
+				t.Errorf("receipt %+v %v", r, e)
+			}
+		})
+	}
+	wg.Wait()
+	if t.Failed() {
+		return
+	}
+	org := "abcdef0123456789"
+	ops := []DeskFolderOp{{Op: "mkdir", Path: "unit"}, {Op: "move", Path: "notes.md", To: "unit/notes.md"}, {Op: "rename", Path: "unit/notes.md", To: "unit/lesson.md"}}
+	if _, e = l.ApplyDeskFolder(ctx, c.ID, org, "", nil, ops, nil); e != nil {
+		t.Fatal(e)
+	}
+	reopened := &Library{Root: l.Root, Store: l.Store}
+	r, e := reopened.UndoDeskFolder(ctx, org)
+	if e != nil || r.Changes[0].State != "undone" {
+		t.Fatalf("undo org %+v %v", r, e)
+	}
+	r, e = reopened.UndoDeskFolder(ctx, id)
+	if e != nil || r.Changes[0].State != "undone" {
+		t.Fatalf("undo import %+v %v", r, e)
+	}
+	unchanged, e := os.ReadFile(first)
+	if e != nil || string(unchanged) != "source" {
+		t.Fatal("source modified")
+	}
+	listing, e := l.BrowseDeskFolder(ctx, c.ID, "", "")
+	if e != nil || len(listing.Items) != 0 {
+		t.Fatal(listing, e)
+	}
+	recovered, e := os.ReadFile(filepath.Join(l.Root, filepath.FromSlash(listing.LibraryDir), ".desk-recovery", id, "undone-0"))
+	if e != nil || string(recovered) != "source" {
+		t.Fatal("recovery", e)
+	}
+	r, e = l.ApplyDeskFolder(ctx, c.ID, "fedcba9876543210", "", plan, nil, nil)
+	if e != nil {
+		t.Fatal(e)
+	}
+	f, e := l.OpenFolderMaterial(ctx, c.ID, "notes.md")
+	if e != nil {
+		t.Fatal(e)
+	}
+	name := f.Name()
+	f.Close()
+	if e = os.WriteFile(name, []byte("learner edit"), 0600); e != nil {
+		t.Fatal(e)
+	}
+	r, e = l.UndoDeskFolder(ctx, r.ID)
+	if e != nil || r.Changes[0].State != "retained" {
+		t.Fatal(r, e)
+	}
+	if _, e = l.ApplyDeskFolder(ctx, c.ID, "fedcba9876543211", "", plan, nil, nil); !errors.Is(e, ErrStudyConflict) {
+		t.Fatal("collision", e)
+	}
+	b, _ := os.ReadFile(name)
+	if string(b) != "learner edit" {
+		t.Fatal("overwrote learner file")
+	}
+}

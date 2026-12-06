@@ -91,6 +91,7 @@ part 'study_import.dart';
 part 'study_audio.dart';
 part 'study_export.dart';
 part 'study_desk.dart';
+part 'study_desk_rich.dart';
 part 'study_canvas_storage.dart';
 part 'study_canvas_camera.dart';
 part 'study_canvas_input.dart';

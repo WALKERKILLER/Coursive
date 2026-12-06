@@ -124,7 +124,7 @@ func (s *Server) deskDecision(_ http.ResponseWriter, r *http.Request) (any, erro
 	if e != nil {
 		return nil, e
 	}
-	state, e := s.Lib.DecideDeskDraft(ctx, id, r.PathValue("task"), r.PathValue("action"))
+	state, e := s.Lib.DecideVerifiedDeskDraft(ctx, id, r.PathValue("task"), r.PathValue("action"), func(d *library.DeskDraft) error { return s.prepareDeskAcceptance(ctx, kind, id, d) })
 	if e == nil && s.Bus != nil {
 		s.Bus.Publish("desk_changed", map[string]any{"kind": kind, "id": id, "task": state.ID, "state": state.State})
 	}
@@ -321,6 +321,9 @@ func (s *Server) stageDeskDraft(w http.ResponseWriter, r *http.Request, ctx cont
 		Operations []library.DeskOperation `json:"operations"`
 	}
 	if e := deskBody(w, r, &q); e != nil {
+		return nil, e
+	}
+	if e := s.describeRichOperations(ctx, g, q.Operations); e != nil {
 		return nil, e
 	}
 	origin := library.DeskDraftBuiltIn

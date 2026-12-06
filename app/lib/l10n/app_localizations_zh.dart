@@ -8919,4 +8919,34 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get bridgeAlsoOpen => '创建后切换到新画布';
+
+  @override
+  String get bridgeImport => '复制资料到画布资料夹';
+
+  @override
+  String get bridgeOrganize => '整理画布资料夹';
+
+  @override
+  String get bridgeDraftPreview => '预览草稿内容';
+
+  @override
+  String get bridgeSources => '核验来源';
+
+  @override
+  String get bridgeRecordingPending => '录播待下载';
+
+  @override
+  String get bridgeRecordingOpen => '打开课次录播';
+
+  @override
+  String get bridgeMaterialCard => '资料卡';
+
+  @override
+  String get bridgeLectureCard => '课次卡';
+
+  @override
+  String get bridgePartial => '部分项目遇到冲突，已保留原件';
+
+  @override
+  String get bridgeRetained => '已保留发生变更的项目';
 }

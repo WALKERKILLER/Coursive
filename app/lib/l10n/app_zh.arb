@@ -5332,5 +5332,15 @@
   "bridgeCreate": "新建画布",
   "bridgeOpen": "打开画布",
   "bridgeCreateOnly": "仅创建，停留在当前页面",
-  "bridgeAlsoOpen": "创建后切换到新画布"
+  "bridgeAlsoOpen": "创建后切换到新画布",
+  "bridgeImport": "复制资料到画布资料夹",
+  "bridgeOrganize": "整理画布资料夹",
+  "bridgeDraftPreview": "预览草稿内容",
+  "bridgeSources": "核验来源",
+  "bridgeRecordingPending": "录播待下载",
+  "bridgeRecordingOpen": "打开课次录播",
+  "bridgeMaterialCard": "资料卡",
+  "bridgeLectureCard": "课次卡",
+  "bridgePartial": "部分项目遇到冲突，已保留原件",
+  "bridgeRetained": "已保留发生变更的项目"
 }

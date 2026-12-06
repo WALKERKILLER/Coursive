@@ -29,18 +29,33 @@ type DeskPoint struct {
 	Y float64 `json:"y"`
 }
 type DeskOperation struct {
-	Op       string   `json:"op"`
-	ID       string   `json:"id"`
-	X        *float64 `json:"x,omitempty"`
-	Y        *float64 `json:"y,omitempty"`
-	Layer    string   `json:"layer,omitempty"`
-	Title    string   `json:"title,omitempty"`
-	Text     string   `json:"text,omitempty"`
-	From     string   `json:"from,omitempty"`
-	To       string   `json:"to,omitempty"`
-	FromEdge string   `json:"from_edge,omitempty"`
-	ToEdge   string   `json:"to_edge,omitempty"`
+	Format       string   `json:"format,omitempty"`
+	Path         string   `json:"path,omitempty"`
+	LectureID    string   `json:"lecture_id,omitempty"`
+	SourceTokens []string `json:"sources,omitempty"`
+	// These fields are set only by the host and are rejected on the wire.
+	Verified     []DeskSource `json:"verified,omitempty"`
+	MaterialSHA  string       `json:"material_sha256,omitempty"`
+	Materialized *StudyObject `json:"materialized,omitempty"`
+	Width        float64      `json:"initial_width,omitempty"`
+	Height       float64      `json:"initial_height,omitempty"`
+	Op           string       `json:"op"`
+	ID           string       `json:"id"`
+	X            *float64     `json:"x,omitempty"`
+	Y            *float64     `json:"y,omitempty"`
+	Layer        string       `json:"layer,omitempty"`
+	Title        string       `json:"title,omitempty"`
+	Text         string       `json:"text,omitempty"`
+	From         string       `json:"from,omitempty"`
+	To           string       `json:"to,omitempty"`
+	FromEdge     string       `json:"from_edge,omitempty"`
+	ToEdge       string       `json:"to_edge,omitempty"`
 }
+type DeskSource struct {
+	Anchor StudyAnchor     `json:"anchor"`
+	Read   json.RawMessage `json:"read"`
+}
+
 type DeskDraftOrigin string
 
 const (
@@ -49,14 +64,15 @@ const (
 )
 
 type DeskDraft struct {
-	SchemaVersion int                  `json:"schemaVersion,omitempty"`
-	Origin        DeskDraftOrigin      `json:"origin,omitempty"`
-	ID            string               `json:"id"`
-	Title         string               `json:"title"`
-	Base          string               `json:"base"`
-	Operations    []DeskOperation      `json:"operations"`
-	Before        map[string]DeskPoint `json:"before,omitempty"`
-	Decision      DeskDecision         `json:"decision,omitzero"`
+	Materialization int                  `json:"materialization,omitempty"`
+	SchemaVersion   int                  `json:"schemaVersion,omitempty"`
+	Origin          DeskDraftOrigin      `json:"origin,omitempty"`
+	ID              string               `json:"id"`
+	Title           string               `json:"title"`
+	Base            string               `json:"base"`
+	Operations      []DeskOperation      `json:"operations"`
+	Before          map[string]DeskPoint `json:"before,omitempty"`
+	Decision        DeskDecision         `json:"decision,omitzero"`
 }
 
 func deskStatus(d StudyDocument, id string) DeskDecision {
@@ -159,7 +175,20 @@ func deskEdge(op DeskOperation) StudyConnection {
 	return StudyConnection{ID: op.ID, From: op.From, To: op.To, FromEdge: op.FromEdge, ToEdge: op.ToEdge}
 }
 func deskNote(op DeskOperation) StudyObject {
-	return StudyObject{ID: op.ID, Type: "text", Layer: op.Layer, X: *op.X, Y: *op.Y, W: 360, H: 180, Title: op.Title, Text: op.Text}
+	var c StudyObject
+	if op.Materialized != nil {
+		c = *op.Materialized
+	} else {
+		c = StudyObject{Type: "text", Title: op.Title, Text: op.Text, Format: op.Format, W: 360, H: 180}
+	}
+	c.ID, c.Layer, c.X, c.Y = op.ID, op.Layer, *op.X, *op.Y
+	if op.Width > 0 && op.Height > 0 {
+		c.W, c.H = op.Width, op.Height
+	}
+	for _, proof := range op.Verified {
+		c.Sources = append(c.Sources, proof.Anchor)
+	}
+	return c
 }
 func deskError(msg string) error { return fmt.Errorf("%w：%s", ErrStudyConflict, msg) }
 
@@ -172,11 +201,11 @@ func planDeskChanges(d *StudyDocument, draft *DeskDraft, capture bool) error {
 		used[op.ID] = true
 		card := deskCard(d, op.ID)
 		switch op.Op {
-		case "move", "add":
+		case "move", "add", "add_material_card", "add_lecture_card":
 			if op.X == nil || op.Y == nil || !finite(*op.X) || !finite(*op.Y) || op.From != "" || op.To != "" || op.FromEdge != "" || op.ToEdge != "" {
 				return ErrStudyInvalid
 			}
-			if op.Op == "add" {
+			if op.Op != "move" {
 				if card != nil || !deskEditable(d, op.Layer) {
 					return deskError("新增卡片标识或图层已改变")
 				}
@@ -231,7 +260,14 @@ func (l *Library) StageDeskDraft(ctx context.Context, id, task string, proposal 
 	}
 	old, e := readDeskDraft(r, dir, task)
 	if e == nil {
-		if old.Title != proposal.Title || old.Base != proposal.Base || !reflect.DeepEqual(old.Operations, proposal.Operations) {
+		if err := normalizeDeskOperations(&proposal, old.Materialization); err != nil {
+			return old, err
+		}
+		same := slices.Clone(old.Operations)
+		for i := range same {
+			same[i].Materialized = nil
+		}
+		if old.Title != proposal.Title || old.Base != proposal.Base || !reflect.DeepEqual(same, proposal.Operations) {
 			return old, deskError("这个任务已提交其他草稿")
 		}
 		old.Decision = deskStatus(d, task)
@@ -242,6 +278,9 @@ func (l *Library) StageDeskDraft(ctx context.Context, id, task string, proposal 
 	}
 	if d.BaseHash != proposal.Base {
 		return DeskDraft{}, deskError("请重新读取画布后提交草稿")
+	}
+	if err := normalizeDeskOperations(&proposal, 1); err != nil {
+		return DeskDraft{}, err
 	}
 	proposal.ID = task
 	proposal.SchemaVersion = canvasfiles.SchemaVersion
@@ -298,7 +337,7 @@ func undoDeskChanges(d *StudyDocument, draft DeskDraft) ([]string, error) {
 			} else {
 				keep = true
 			}
-		case "add":
+		case "add", "add_material_card", "add_lecture_card":
 			if card == nil {
 				continue
 			}
@@ -329,6 +368,27 @@ func undoDeskChanges(d *StudyDocument, draft DeskDraft) ([]string, error) {
 	return retained, nil
 }
 func (l *Library) DecideDeskDraft(ctx context.Context, id, task, action string) (DeskDecision, error) {
+	return l.DecideVerifiedDeskDraft(ctx, id, task, action, nil)
+}
+
+func (l *Library) DecideVerifiedDeskDraft(ctx context.Context, id, task, action string, prepare func(*DeskDraft) error) (DeskDecision, error) {
+	var verified *DeskDraft
+	if action == "accepted" && prepare != nil {
+		drafts, err := l.DeskDrafts(ctx, id)
+		if err != nil {
+			return DeskDecision{}, err
+		}
+		for i := range drafts {
+			candidate := &drafts[i]
+			if candidate.ID == task && candidate.Decision.State == "pending" {
+				if err = prepare(candidate); err != nil {
+					return candidate.Decision, err
+				}
+				verified = candidate
+				break
+			}
+		}
+	}
 	l.studyMu.Lock()
 	defer l.studyMu.Unlock()
 	r, dir, e := l.studyRoot(ctx, id)
@@ -354,6 +414,22 @@ func (l *Library) DecideDeskDraft(ctx context.Context, id, task, action string) 
 			return state, ErrStudyConflict
 		}
 		if action == "accepted" {
+			if richDeskDraft(draft) {
+				if verified == nil || draft.Base != d.BaseHash {
+					return state, deskError("请重新读取原件及画布后提交")
+				}
+				draft.Operations = verified.Operations
+				data, err := json.Marshal(draft)
+				if err != nil {
+					return state, err
+				}
+				if len(data) > 512<<10 {
+					return state, ErrStudyLimit
+				}
+				if err = filecommit.PrivateBytes(r, dir+"/study-drafts/"+task+".json", data); err != nil {
+					return state, err
+				}
+			}
 			if e = planDeskChanges(&d, &draft, false); e != nil {
 				return state, e
 			}
