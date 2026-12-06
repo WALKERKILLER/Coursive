@@ -51,7 +51,6 @@ The app finds the daemon through `COURSIVE_DAEMON`, `COURSIVE_AGENT` and `COURSI
 | `daemon/internal/library` | On-disk library layout, courseware search, schedule, timeline, README for AI tools |
 | `daemon/internal/library/study_*.go` | Validated canvas documents, bounded material/PDF imports, source context and scoped conversation persistence ([study workspace](study-canvas.md)) |
 | `daemon/internal/portable` | Converts library Markdown (`coursive://` links, timestamps, math) to plain Markdown for exports |
-| `daemon/internal/notion` | Notion API client (pacing, retries) and the one-way sync of `library.KnowledgeDocs` with edit detection ([spec 0013](specs/0013-notion-sync.md), [decision 0011](decisions/0011-notion-sync-through-an-internal-integration.md)) |
 | `daemon/internal/datasync` | Backup archives, a WebDAV client and the three-way sync of the library and the assistant's portable data ([spec 0014](specs/0014-data-sync-and-backup.md), [decision 0012](decisions/0012-webdav-sync-with-a-shared-manifest.md)) |
 | `daemon/internal/datasync/folder*.go` | Course-scoped folder transport, immutable objects, device manifests and portable record merging ([contract](specs/0023-course-folder-sync.md)) |
 | `daemon/internal/store` | SQLite schema and FTS index ([schema.sql](../daemon/internal/store/schema.sql)); rebuildable from library files (schedule and activity via their JSON mirrors) |

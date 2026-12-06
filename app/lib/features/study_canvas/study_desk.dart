@@ -352,6 +352,7 @@ extension _StudyDesk on StudyCanvasState {
             () => _decideDesk(task, 'undone'),
           ),
         );
+        unawaited(_drawerSignal('proposal_accepted', task, quiet: true));
       } else if (action == 'undone') {
         final d = document;
         if (d != null) {

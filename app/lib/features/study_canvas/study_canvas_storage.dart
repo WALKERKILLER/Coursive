@@ -107,15 +107,6 @@ extension _CanvasStorage on StudyCanvasState {
           .where((c) => c.id == _returnToMaterial?.id)
           .firstOrNull;
       _adoptThreads(d);
-      if (!restoring &&
-          !widget.standalone &&
-          !_lessonStarted &&
-          (widget.startLesson || d.cards.any((c) => c.lessonNote))) {
-        _lessonStarted = true;
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) unawaited(_openLesson(reveal: widget.startLesson));
-        });
-      }
       d.addListener(_changed);
       _storage.savedEdit = restoring ? 0 : d.edit;
       _initialMaterialsEdit = null;

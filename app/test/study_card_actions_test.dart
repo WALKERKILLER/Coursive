@@ -198,28 +198,40 @@ void main() {
     await fixture.close(t);
   });
 
-  testWidgets('the soft keyboard reveals the aside without saving a new camera', (t) async {
-    final aside = card(type: 'conversation')
-      ..generation = 'markdown-aside'
-      ..conversationId = 'keyboard-chat'
-      ..rect = const Rect.fromLTWH(260, 610, 390, 300);
-    final key = await fixture.open(t, fixture.FixtureApi((sheet()..cards.add(aside)).json()));
-    final document = key.currentState!.document!;
-    final initial = document.camera;
-    final field = find.byType(TextField).first;
-    await t.tap(field);
-    await t.pump();
-    t.view.viewInsets = const FakeViewPadding(bottom: 580);
-    addTearDown(t.view.resetViewInsets);
-    await t.pumpAndSettle();
-    expect(document.camera.dy, lessThan(initial.dy));
-    expect(t.getBottomRight(field).dy, lessThanOrEqualTo(520));
-    expect(document.json()['camera'], {'x': initial.dx, 'y': initial.dy, 'z': document.zoom});
-    t.view.resetViewInsets();
-    await t.pumpAndSettle();
-    expect(document.camera, initial);
-    await fixture.close(t);
-  });
+  testWidgets(
+    'continuing an archived aside opens the keyboard without moving the canvas',
+    (t) async {
+      final aside = card(type: 'conversation')
+        ..generation = 'markdown-aside'
+        ..conversationId = 'keyboard-chat'
+        ..rect = const Rect.fromLTWH(260, 610, 390, 300);
+      final key = await fixture.open(
+        t,
+        fixture.FixtureApi((sheet()..cards.add(aside)).json()),
+      );
+      final document = key.currentState!.document!;
+      final initial = document.camera;
+      await t.tap(find.text('在右侧小 C 继续'));
+      await t.pumpAndSettle();
+      final field = find.byKey(const ValueKey('drawer-input'));
+      await t.tap(field);
+      await t.pump();
+      t.view.viewInsets = const FakeViewPadding(bottom: 580);
+      addTearDown(t.view.resetViewInsets);
+      await t.pumpAndSettle();
+      expect(document.camera, initial);
+      expect(t.getBottomRight(field).dy, lessThanOrEqualTo(520));
+      expect(document.json()['camera'], {
+        'x': initial.dx,
+        'y': initial.dy,
+        'z': document.zoom,
+      });
+      t.view.resetViewInsets();
+      await t.pumpAndSettle();
+      expect(document.camera, initial);
+      await fixture.close(t);
+    },
+  );
 
   testWidgets('an aside cannot create a second card for the same chat', (
     t,

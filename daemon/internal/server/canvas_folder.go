@@ -138,7 +138,15 @@ func (s *Server) materialPassage(_ http.ResponseWriter, r *http.Request) (any, e
 	if s.MinerU != nil {
 		parser = s.MinerU
 	}
-	out, err := s.Lib.MaterialPassage(r.Context(), r.PathValue("id"), q.Get("path"), offset, limit, parser)
+	var out library.MaterialPassage
+	if q.Has("fingerprint") {
+		out, err = s.Lib.VerifyMaterialPassage(r.Context(), r.PathValue("id"), q.Get("path"), offset, limit, parser, q.Get("fingerprint"))
+	} else {
+		out, err = s.Lib.MaterialPassage(r.Context(), r.PathValue("id"), q.Get("path"), offset, limit, parser)
+	}
+	if errors.Is(err, library.ErrMaterialEvidenceStale) {
+		return nil, apiError{http.StatusPreconditionFailed, err.Error()}
+	}
 	if errors.Is(err, library.ErrCoursewareUnparsed) {
 		return nil, apiError{409, "请先在素材目录解析 PDF"}
 	}

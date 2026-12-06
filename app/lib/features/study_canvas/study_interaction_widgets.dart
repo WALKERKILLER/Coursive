@@ -1,92 +1,6 @@
 part of 'study_canvas.dart';
 
 /// A source the quick composer will send.
-class _Bound {
-  const _Bound({
-    required this.id,
-    required this.label,
-    required this.icon,
-    this.detail = '',
-    this.readable,
-  });
-  final String id, label, detail;
-  final IconData icon;
-
-  /// Readable text is present; false needs 「看图」; null is unknown.
-  final bool? readable;
-}
-
-class _BoundChip extends StatelessWidget {
-  const _BoundChip({required this.bound, this.onRemove});
-  final _Bound bound;
-  final VoidCallback? onRemove;
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final tt = Theme.of(context).textTheme;
-    final readable = bound.readable;
-    return Container(
-      key: ValueKey('study-bound-${bound.id}'),
-      height: 30,
-      padding: const EdgeInsetsDirectional.only(start: Space.sm),
-      decoration: BoxDecoration(
-        color: cs.onSurface.withValues(alpha: .06),
-        borderRadius: BorderRadius.circular(Corners.sm),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(bound.icon, size: 14, color: cs.onSurfaceVariant),
-          const SizedBox(width: Space.xs),
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 150),
-            child: Text(
-              bound.label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: tt.labelMedium,
-            ),
-          ),
-          if (bound.detail.isNotEmpty) ...[
-            const SizedBox(width: Space.xs),
-            Text(
-              bound.detail,
-              style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant),
-            ),
-          ],
-          if (readable != null) ...[
-            const SizedBox(width: Space.xs),
-            Tooltip(
-              message: readable
-                  ? l10n.studyBoundReadable
-                  : l10n.studyBoundNeedsVision,
-              child: Icon(
-                readable
-                    ? Icons.short_text_rounded
-                    : Icons.image_search_rounded,
-                size: 14,
-                color: readable ? cs.primary : cs.tertiary,
-              ),
-            ),
-          ],
-          SizedBox.square(
-            dimension: 30,
-            child: IconButton(
-              tooltip: l10n.studyBoundRemove,
-              style: _canvasToolFeedback(context),
-              padding: EdgeInsets.zero,
-              iconSize: 14,
-              onPressed: onRemove,
-              icon: const Icon(Icons.close_rounded),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 ButtonStyle _actionBarButtonStyle(BuildContext context, {Color? color}) =>
     _canvasToolFeedback(context, color: color, alert: color != null).copyWith(
       minimumSize: const WidgetStatePropertyAll(Size.zero),
@@ -291,7 +205,6 @@ class _InteractionFeedback extends CustomPainter {
     }
     if (s._groupSelected &&
         !s._groupTransform &&
-        !s._quickAsk &&
         !s._snapshotting) {
       final points = s._selectionPolygon.isEmpty
           ? s._rectCorners(s._selectionBounds!)

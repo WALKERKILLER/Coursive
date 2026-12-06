@@ -555,12 +555,22 @@ class AssistantModelButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final a = context.watch<AssistantController?>();
     if (a == null) return const SizedBox.shrink();
+    final cs = Theme.of(context).colorScheme;
+    final sel = a.selected;
     return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 190),
+      constraints: const BoxConstraints(maxWidth: 200),
       child: ActionChip(
         key: const ValueKey('assistant-model-picker'),
-        avatar: const Icon(Icons.auto_awesome_outlined, size: 16),
+        avatar: sel == null
+            ? Icon(Icons.bolt_rounded, size: 16, color: cs.primary)
+            : ProviderLogo(providerId: '${sel['provider']}', size: 18),
         label: Text(a.modelLabel, maxLines: 1, overflow: TextOverflow.ellipsis),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(Corners.full),
+        ),
+        side: BorderSide.none,
+        backgroundColor: cs.surfaceContainerHigh,
+        visualDensity: VisualDensity.compact,
         onPressed: !enabled
             ? null
             : () async {

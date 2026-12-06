@@ -33,7 +33,6 @@ extension _CanvasScene on StudyCanvasState {
             !_selectionDragging &&
             _transform.transformSession == null &&
             _selectionReady &&
-            !_quickAsk &&
             _tool == StudyTool.region &&
             _selectionBounds != null &&
             _selectionMenuRect() == null;
@@ -126,6 +125,7 @@ extension _CanvasScene on StudyCanvasState {
                 )
               else
                 overlay,
+            if (!widget.fullscreen) _CanvasDrawer(key: _drawerKey, owner: this),
           ],
         );
       },
@@ -644,8 +644,6 @@ extension _CanvasScene on StudyCanvasState {
             if (_editingConnectionId != null && _tool == StudyTool.select)
               _connectionControls(d),
             _fixedTopBars(),
-            _agentStage(),
-            if (!widget.standalone) _reviewPanel(),
             if (!_selectionToolbarDocked) _selectionToolbar(),
             if (!widget.standalone) _shelf(),
             if (_showZoomControls)
