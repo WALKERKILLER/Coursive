@@ -77,7 +77,7 @@ class _PlayerPageState extends State<PlayerPage> {
   final _focus = FocusNode(debugLabel: 'player');
   bool _fullscreen = false;
   late bool _canvasMode = widget.startInCanvas || widget.canvasCardId != null;
-  bool _allowPop = false, _startLesson = false;
+  bool _allowPop = false;
   late bool _seedMaterials = widget.startInCanvas;
   String? _initialCanvasCard;
   final _canvas = GlobalKey<StudyCanvasState>();
@@ -418,7 +418,6 @@ class _PlayerPageState extends State<PlayerPage> {
           final panel = PlayerSidePanel(
             ctl: ctl,
             onAsk: _ask,
-            onStudy: () { if (_canvasMode) { _canvas.currentState?.returnFromSource(); _canvas.currentState?.openLesson(); } else { setState(() { _startLesson=true; _canvasMode=true; }); } },
             assistant: buildAssistantView(context, AssistantPlacement.embedded),
           );
           if (_canvasMode) {
@@ -427,7 +426,6 @@ class _PlayerPageState extends State<PlayerPage> {
               fullscreen: _fullscreen,
               child: StudyCanvas(
                 key: _canvas,
-                startLesson: _startLesson,
                 seedLessonMaterials: _seedMaterials,
                 initialCardId: _initialCanvasCard,
                 onInitialCardShown: () => _initialCanvasCard = null,

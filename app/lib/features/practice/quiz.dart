@@ -7,11 +7,8 @@ import '../../core/api.dart';
 import '../../core/app_state.dart';
 import '../../theme/tokens.dart';
 import '../../l10n/l10n.dart';
-import 'practice_page.dart';
+import 'inline_practice.dart';
 import 'quiz_models.dart';
-
-Future<void> _openPractice(BuildContext context, String quizId) =>
-    Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => PracticePage(quizId: quizId)));
 
 /// A practice set: in chat after the assistant writes one, under a lecture and
 /// in the library. With [live] it loads the latest scores and follows changes.
@@ -30,6 +27,7 @@ class QuizCard extends StatefulWidget {
 class _QuizCardState extends State<QuizCard> {
   late Quiz _quiz = widget.quiz;
   bool _gone = false;
+  bool _expanded = false;
   StreamSubscription? _sub;
 
   @override
@@ -69,7 +67,16 @@ class _QuizCardState extends State<QuizCard> {
     final tt = Theme.of(context).textTheme;
     final q = _quiz;
     final score = _gone ? l10n.commonDeleted : (q.best == null ? l10n.quizNone : l10n.quizBestAttempts(q.best!.label, q.attempts));
-    final start = _gone ? null : () => _openPractice(context, q.id);
+    if (_expanded && !_gone) {
+      return SizedBox(
+        height: MediaQuery.sizeOf(context).height * .7,
+        child: InlinePractice(quizId: q.id, onClose: () {
+          setState(() => _expanded = false);
+          unawaited(_refresh());
+        }),
+      );
+    }
+    final start = _gone ? null : () => setState(() => _expanded = true);
     final icon = Container(
       width: 40,
       height: 40,

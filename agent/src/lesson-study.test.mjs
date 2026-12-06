@@ -3,35 +3,13 @@ import test from "node:test";
 import {mkdtemp,rm} from "node:fs/promises";
 import {join} from "node:path";
 import {tmpdir} from "node:os";
-import {lectureEvidence,lectureMaterials,runLessonStudy} from "./lesson-study.mjs";
+import {lectureEvidence,transcriptSources} from "./lesson-study.mjs";
 import {MemoryStore,learningMemoryTool,memoryTools,hashOf} from "./memory.mjs";
 
-test("sources belong to the current lecture and retain actual quote timing",async()=>{
- const call=async(_m,path)=>{
-  assert.match(path,/^\/api\/lectures\/L\//);
-  if(path.endsWith("/transcript"))return [{text:"第一段",start_ms:2000},{text:"第二段",start_ms:32000}];
-  if(path.endsWith("/courseware"))return [];
-  return [{idx:4}];
- };
- const {sources,coverage}=await lectureMaterials(call,"L",async()=>null);
- assert.deepEqual(sources[0].segments,[{at:0,seconds:2},{at:4,seconds:32}]);
- assert.match(coverage,/0 \/ 1/);
+test("transcript windows keep the original offsets and seconds", () => {
+ const [window]=transcriptSources("L",[{text:"第一段",start_ms:2000},{text:"第二段",start_ms:32000}]);
+ assert.deepEqual(window.segments,[{at:0,seconds:2},{at:4,seconds:32}]);
 });
-
-test("lesson overview continues when a courseware result needs re-parsing", async () => {
- const call = async (_method, path) => {
-  const url = new URL(path,"http://127.0.0.1");
-  if (url.pathname.endsWith("/transcript")) return [{text:"课堂讲解",start_ms:2000}];
-  if (url.pathname.endsWith("/courseware")) return ["old.pdf","new.pdf"].map(name=>({name,path:name,parse:{state:"done"}}));
-  if (url.searchParams.get("path")==="old.pdf") throw Object.assign(new Error("重新解析"),{status:409});
-  assert.equal(url.searchParams.get("path"),"new.pdf");
-  return {text:"核对后的课件原文",total:9};
- };
- const {sources,coverage} = await lectureMaterials(call,"L");
- assert.deepEqual(sources.map(source=>source.text),["课堂讲解","核对后的课件原文"]);
- assert.match(coverage,/old\.pdf.*重新解析/);
-});
-
 test("topic lookup reads full-lecture matches and opens only scoped files and frames",async()=>{
  const prefix="/api/lectures/L";
  const doc="课程/本节/带 空格课件.pdf", exam="课程/本节/2024真题.pdf";
@@ -62,17 +40,6 @@ test("topic lookup reads full-lecture matches and opens only scoped files and fr
  assert.ok(matches.some(r=>r.role==="past_exam"));
  assert.ok(matches.filter(r=>r.kind==="courseware").every(r=>r.text==="实际读取的原文"));
  assert.match(evidence.coverage(),/1 \/ 3/);
-});
-test("a revoked grant or cross-course note blocks the write",async()=>{
- const access=["library.read","workspace"];
- const mod={lessonStudy:{version:1,run:(_dir,_args,s)=>s.note("lesson-"+"1".repeat(32),"title","body")}};
- const plugins={enabled:()=>({mod,manifest:{permissions:access},coursive:{workspace:async()=>"unused"}}),state:{plugins:{"course-tutor":{granted:[]}}}};
- const call=async(method,path)=>{assert.equal(method,"GET");
-  return path.startsWith("/api/lectures")?{lecture:{id:"L",course_id:"A"},course:{id:"A"}}:{course_id:"B",lecture_id:"L"};};
- const deps={plugins,call,memory:{prompt:async()=>""}};
- await assert.rejects(runLessonStudy(deps,"L",{action:"open"}),/允许/);
- plugins.state.plugins["course-tutor"].granted=access;
- await assert.rejects(runLessonStudy(deps,"L",{action:"open"}),/另一节/);
 });
 test("explicit preference scopes, corrections, forgetting and historic evidence",async t=>{
  const dir=await mkdtemp(join(tmpdir(),"learning-memory-"));t.after(()=>rm(dir,{recursive:true,force:true}));

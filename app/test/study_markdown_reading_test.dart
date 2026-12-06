@@ -894,6 +894,13 @@ void main() {
       expect(card.rect.height, lessThan(120));
       expect(card.text, '短注释');
       for (var i = 0; i < 2; i++) {
+        // Each new card can move the reading area. Return to the annotation before asking again.
+        if (i > 0) {
+          final doc = key.currentState!.document!;
+          doc.camera = const Offset(800, 500) - card.rect.center * doc.zoom;
+          doc.changed();
+          await t.pumpAndSettle();
+        }
         await t.tap(inCard(find.byTooltip('更多')));
         await t.pumpAndSettle();
         await t.tap(find.text('新对话'));

@@ -644,8 +644,6 @@ extension _CanvasScene on StudyCanvasState {
             if (_editingConnectionId != null && _tool == StudyTool.select)
               _connectionControls(d),
             _fixedTopBars(),
-            _agentStage(),
-            if (!widget.standalone) _reviewPanel(),
             if (!_selectionToolbarDocked) _selectionToolbar(),
             if (!widget.standalone) _shelf(),
             if (_showZoomControls)

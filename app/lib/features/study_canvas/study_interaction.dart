@@ -1,6 +1,6 @@
 part of 'study_canvas.dart';
 
-enum _QuickStudyAction { handout, outline }
+
 
 extension _StudyInteraction on StudyCanvasState {
   void _updateEraserCursor(Offset local) {
