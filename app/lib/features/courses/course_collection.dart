@@ -84,7 +84,8 @@ bool get _mouseFirst => switch (defaultTargetPlatform) {
 /// mouse at any time, by holding it on touch in the custom order) puts it
 /// in place and keeps that order.
 class CourseCollection extends StatefulWidget {
-  const CourseCollection({super.key, this.query = ''});
+  const CourseCollection({super.key, this.query = '', this.onOpen});
+  final ValueChanged<Course>? onOpen;
   final String query;
 
   @override
@@ -216,6 +217,7 @@ class _CourseCollectionState extends State<CourseCollection> {
                     onToggle: () => setState(() => _toggled.contains(s.key) ? _toggled.remove(s.key) : _toggled.add(s.key)),
                     grid: _CourseGrid(
                       courses: s.courses,
+                      onOpen: widget.onOpen,
                       list: prefs.courseView == 'list',
                       size: prefs.courseSize,
                       custom: custom,
@@ -449,11 +451,13 @@ class _CourseGrid extends StatefulWidget {
     required this.size,
     required this.custom,
     required this.onReorder,
+    required this.onOpen,
   });
   final List<Course> courses;
   final bool list, custom;
   final int size;
   final ValueChanged<List<String>> onReorder;
+  final ValueChanged<Course>? onOpen;
 
   @override
   State<_CourseGrid> createState() => _CourseGridState();
@@ -540,7 +544,14 @@ class _CourseGridState extends State<_CourseGrid> {
 
   Widget _item(BuildContext context, Course course, Size size, bool draggable) {
     final cs = Theme.of(context).colorScheme;
-    void open() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => CoursePage(courseId: course.id)));
+    void open() {
+      final onOpen = widget.onOpen;
+      if (onOpen != null) {
+        onOpen(course);
+      } else {
+        Navigator.of(context).push(MaterialPageRoute(builder: (_) => CoursePage(courseId: course.id)));
+      }
+    }
     final touchDrag = draggable && !_mouseFirst;
     void Function(Offset)? menu = touchDrag ? null : (pos) => showCourseMenu(context, course, pos);
     Widget card() => widget.list

@@ -2314,12 +2314,6 @@ abstract class AppLocalizations {
   /// **'未保存'**
   String get noteUnsaved;
 
-  /// No description provided for @searchFailed.
-  ///
-  /// In zh, this message translates to:
-  /// **'搜索失败：{e}'**
-  String searchFailed(Object e);
-
   /// No description provided for @screenLibrary.
   ///
   /// In zh, this message translates to:
@@ -11037,12 +11031,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'资料 · {count} 项'**
   String catalogTitle(int count);
-
-  /// No description provided for @catalogFulltextTitle.
-  ///
-  /// In zh, this message translates to:
-  /// **'正文检索（按课程）· {count} 条'**
-  String catalogFulltextTitle(int count);
 
   /// No description provided for @catalogLoadFailed.
   ///
