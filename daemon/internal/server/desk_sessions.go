@@ -21,7 +21,7 @@ import (
 
 type deskGrant struct {
 	Kind, ID, Task, Image, View, Session string
-	Expires                              time.Time
+	IssuedAt, Expires                    time.Time
 }
 type deskSessions struct {
 	mu    sync.RWMutex
@@ -94,7 +94,8 @@ func (s *Server) issueDeskGrant(w http.ResponseWriter, g deskGrant) (any, error)
 	}
 	key := rand.Text()
 	g.Task = hex.EncodeToString(raw)
-	g.Expires = now.Add(30 * time.Minute)
+	g.IssuedAt = now
+	g.Expires = now.Add(canvasIdle)
 	s.desk.keys[sha256.Sum256([]byte(key))] = g
 	if w != nil {
 		w.Header().Set("Cache-Control", "no-store")
@@ -143,31 +144,44 @@ func (s *Server) deskDecision(_ http.ResponseWriter, r *http.Request) (any, erro
 	}{state, time.Now().UnixMicro()}, studyError(e)
 }
 func (s *Server) deskTool(w http.ResponseWriter, r *http.Request) {
-	key, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	key := appBearer(r)
+	result, g, err := s.authorizedDeskTool(w, r, key)
+	if err != nil {
+		writeErr(w, studyError(err))
+		return
+	}
+	if g.Session != "" {
+		s.bridge.mu.Lock()
+		renewed := s.renewWorkspace(w, key)
+		s.bridge.mu.Unlock()
+		if !renewed {
+			w.Header().Set("X-Coursive-Lease-Status", "expired")
+		}
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, 200, result)
+}
+
+// Hold the foreground read lock during view-scoped tools, then release it
+// before acquiring bridge.mu for renewal (bridge.mu always precedes desk.mu).
+func (s *Server) authorizedDeskTool(w http.ResponseWriter, r *http.Request, key [32]byte) (any, deskGrant, error) {
 	s.desk.mu.RLock()
-	g, valid := s.desk.keys[sha256.Sum256([]byte(key))]
+	g, valid := s.desk.keys[key]
 	if g.View != "" {
 		defer s.desk.mu.RUnlock()
 		valid = valid && s.desk.focus.epoch == g.View && time.Now().Before(s.desk.focus.until)
 	} else {
 		s.desk.mu.RUnlock()
 	}
-	if !ok || !valid || !time.Now().Before(g.Expires) {
-		writeErr(w, apiError{401, "画布授权已结束"})
-		return
+	if !valid || !time.Now().Before(g.Expires) {
+		return nil, g, apiError{401, "画布授权已结束"}
 	}
-	ctx, e := deskCtx(r.Context(), g.Kind, g.ID)
-	if e != nil {
-		writeErr(w, e)
-		return
+	ctx, err := deskCtx(r.Context(), g.Kind, g.ID)
+	if err != nil {
+		return nil, g, err
 	}
-	result, e := s.runDeskTool(w, r, ctx, g)
-	if e != nil {
-		writeErr(w, studyError(e))
-		return
-	}
-	w.Header().Set("Cache-Control", "no-store")
-	writeJSON(w, 200, result)
+	result, err := s.runDeskTool(w, r, ctx, g)
+	return result, g, err
 }
 func (s *Server) runDeskTool(w http.ResponseWriter, r *http.Request, ctx context.Context, g deskGrant) (any, error) {
 	switch r.PathValue("tool") {

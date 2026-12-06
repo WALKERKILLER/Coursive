@@ -55,3 +55,53 @@ test("external preparation stages work and never exposes an owner consent action
  assert.equal(schema.additionalProperties,false);
  assert.equal(schema.properties.challenge,undefined);
 });
+
+test("workspace activity slides the paired client session and a new focus needs approval", async t=>{
+ const dir=await mkdtemp(join(tmpdir(),"coursive-idle-"));
+ t.after(()=>rm(dir,{recursive:true,force:true}));
+ let now=Date.now(), attaches=0, openedWith, maps=0;
+ t.mock.method(Date,"now",()=>now);
+ const srv=createServer((req,res)=>{
+  let result={};
+  const key=req.headers.authorization;
+  if(req.url==="/desk/app/attach"){
+   attaches++;
+   result={key:"catalog",expires_at:Math.floor(now/1000)+1800};
+  }else if(req.url==="/desk/app/tool/create_canvas" || req.url==="/desk/app/tool/open_canvas"){
+   openedWith=key;
+   result={state:"accepted",binding:{canvas_id:"nb:fixture",key:"scoped",expires_at:Math.floor(now/1000)+1800}};
+  }else if(req.url==="/desk/tool/canvas_map"){
+   assert.equal(key,"Bearer scoped");
+   maps++;
+   res.setHeader("X-Coursive-Session-Expires",String(Math.floor(now/1000)+1800));
+  }else if(req.url==="/desk/app/tool/list_folder"){
+   assert.equal(key,"Bearer scoped");
+   res.setHeader("X-Coursive-Session-Expires",String(Math.floor(now/1000)+1800));
+  }else{res.writeHead(404);}
+  res.end(JSON.stringify(result));
+ });
+ await new Promise(r=>srv.listen(0,"127.0.0.1",r));
+ t.after(()=>new Promise(r=>srv.close(r)));
+ const url="http://127.0.0.1:"+srv.address().port;
+ const focus=pair=>writeFile(join(dir,"active-desk.json"),JSON.stringify({url,pair}));
+ await writeFile(join(dir,"app-desk.json"),JSON.stringify({url,pair:"pair"}));
+ await focus("first");
+ const call=appDeskClient(dir);
+ await assert.rejects(call("canvas_map",{}),/确认/);
+ await call("create_canvas",{title:"Example"});
+ now+=20*60_000;
+ await call("canvas_map",{});
+ now+=20*60_000;
+ await call("list_folder",{});
+ now+=20*60_000;
+ await call("canvas_map",{});
+ assert.equal(attaches,1);
+ await focus("second");
+ await assert.rejects(call("canvas_map",{}),/确认/);
+ assert.equal(maps,2);
+ await call("open_canvas",{canvas_id:"nb:fixture"});
+ assert.equal(openedWith,"Bearer catalog");
+ now+=31*60_000;
+ await assert.rejects(call("canvas_map",{}),/确认/);
+ assert.equal(attaches,2);
+});

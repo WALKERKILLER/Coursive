@@ -8303,6 +8303,25 @@ class AppLocalizationsZh extends AppLocalizations {
   String get folderRoot => '画布文件夹';
 
   @override
+  String get bridgeTrustCanvas => '本次会话信任当前画布';
+
+  @override
+  String get bridgeIdleHelp =>
+      '有效画布操作可顺延授权。默认闲置 30 分钟到期，从签发起最长 2 小时；勾选信任后闲置 60 分钟到期，最长 4 小时。切换画布即失效。';
+
+  @override
+  String get bridgeSessions => '外部助手授权';
+
+  @override
+  String get bridgeSessionsEmpty => '当前画布没有已授权的外部会话';
+
+  @override
+  String get bridgeRevoke => '撤销授权';
+
+  @override
+  String get bridgeRevoked => '已撤销此会话的授权';
+
+  @override
   String get bridgeConfirm => '确认执行';
 
   @override

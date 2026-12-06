@@ -101,9 +101,17 @@ func (f *appFixture) createBound(key string) (string, string) {
 }
 func (f *appFixture) bindAction(key, name string, args map[string]any) (string, string) {
 	f.t.Helper()
+	return f.bindWithTrust(key, name, args, false)
+}
+func (f *appFixture) bindWithTrust(key, name string, args map[string]any, trusted bool) (string, string) {
+	f.t.Helper()
 	a := f.tool(key, name, args, 200).(map[string]any)
 	id := a["request_id"].(string)
-	accepted := f.decide(id, "accept")
+	var choice any
+	if trusted {
+		choice = map[string]bool{"trust_canvas": true}
+	}
+	accepted := f.call("POST", "/api/desk-actions/"+id+"/accept", f.server.Token, choice, 200).(map[string]any)
 	canvas := accepted["receipt"].(map[string]any)["canvas_id"].(string)
 	k, raw, e := library.SplitCanvasID(canvas)
 	if e != nil {

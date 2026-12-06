@@ -141,7 +141,7 @@ void main() {
       await t.pumpAndSettle();
       await fixture.close(t);
     }
-    expect(menus.first, ['desk', 'record', 'paste', 'fork', 'brush', 'links', 'export', 'new-canvas']);
+    expect(menus.first, ['sessions', 'desk', 'record', 'paste', 'fork', 'brush', 'links', 'export', 'new-canvas']);
     expect(menus.last, menus.first);
     expect(created, 2);
   });

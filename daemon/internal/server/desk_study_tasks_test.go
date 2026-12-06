@@ -72,7 +72,7 @@ func TestPerFileCloudReviewSendsZeroBytesUntilDestinationConsent(t *testing.T) {
 			p.mode.Store("flash")
 			f.server.bridge.parser = p
 			key := f.grant()["key"].(string)
-			canvas, scope := f.createBound(key)
+			canvas, scope := f.bindWithTrust(key, "create_canvas", map[string]any{"title": "Trusted workspace", "course_id": "math"}, true)
 			body := "fixture paper"
 			if _, e := f.server.Lib.UploadFolderMaterial(t.Context(), canvas, "paper.pdf", strings.NewReader(body)); e != nil {
 				t.Fatal(e)
