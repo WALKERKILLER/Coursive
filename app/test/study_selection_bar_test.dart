@@ -99,19 +99,16 @@ void main() {
       isTrue,
     );
     await t.pumpAndSettle();
-    final composer = find.byKey(const ValueKey('study-quick-composer'));
+    final composer = find.byKey(const ValueKey('canvas-drawer'));
     expect(composer, findsOneWidget);
     expect(t.getSize(composer).width, lessThanOrEqualTo(420));
     // A region over real words reads text; 「看图」 stays off.
-    expect(find.byIcon(Icons.short_text_rounded), findsOneWidget);
+    expect(find.byType(InputChip), findsOneWidget);
     expect(
       find.byKey(const ValueKey('study-quick-needs-vision')),
       findsNothing,
     );
-    await t.enterText(
-      find.byKey(const ValueKey('study-quick-question')),
-      '为什么慢',
-    );
+    await t.enterText(find.byKey(const ValueKey('drawer-input')), '为什么慢');
     await t.sendKeyEvent(LogicalKeyboardKey.escape);
     await t.pumpAndSettle();
     expect(composer, findsNothing);
@@ -123,7 +120,7 @@ void main() {
     await t.pumpAndSettle();
     expect(
       t
-          .widget<TextField>(find.byKey(const ValueKey('study-quick-question')))
+          .widget<TextField>(find.byKey(const ValueKey('drawer-input')))
           .controller!
           .text,
       '为什么慢',
@@ -151,15 +148,15 @@ void main() {
       await lasso(t, const Rect.fromLTRB(280, 480, 440, 560));
       await t.tap(find.text('问 AI'));
       await t.pumpAndSettle();
-      expect(find.byIcon(Icons.short_text_rounded), findsOneWidget);
+      expect(find.byType(InputChip), findsOneWidget);
       expect(
         find.byKey(const ValueKey('study-quick-needs-vision')),
         findsNothing,
       );
-      expect(find.text('第 2 页'), findsOneWidget);
+      expect(find.textContaining('P2'), findsWidgets);
       await t.tap(find.byTooltip('移除此资料'));
       await t.pumpAndSettle();
-      expect(find.byKey(const ValueKey('study-bound-page')), findsNothing);
+      expect(find.byType(InputChip), findsNothing);
       await t.pumpWidget(const SizedBox());
       await t.pumpAndSettle();
     },

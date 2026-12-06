@@ -975,7 +975,6 @@ void main() {
     (t) async {
       final api = FixtureApi(StudyDocument().json());
       final key = await open(t, api);
-      final original = jsonEncode(key.currentState!.document!.json());
       await t.tap(find.byTooltip('收起笔盒'));
       await t.pumpAndSettle();
       final handle = find.byKey(const ValueKey('study-dock-handle-pens'));
@@ -992,11 +991,13 @@ void main() {
 
       await t.tap(find.byKey(const ValueKey('study-ai-tab')));
       await t.pumpAndSettle();
-      expect(find.byTooltip('发送'), findsOneWidget);
-      // Fixed navigation remains available above the open sidebar.
+      expect(find.byTooltip('发送问题'), findsOneWidget);
+      // Navigation stays available while the card is open and folded.
       expect(find.byTooltip('页面与材料').hitTestable(), findsOneWidget);
-      await t.tap(find.byKey(const ValueKey('study-ai-close')));
+      await t.tap(find.byTooltip('收起小 C').hitTestable().last);
       await t.pumpAndSettle();
+      await key.currentState!.flush();
+      final original = jsonEncode(key.currentState!.document!.json());
       expect(find.byTooltip('页面与材料').hitTestable(), findsOneWidget);
       void separated() {
         final rects = [
@@ -1743,16 +1744,15 @@ void main() {
       );
       await t.tap(find.byKey(const ValueKey('study-ai-tab')));
       await t.pumpAndSettle();
-      expect(api.selection?['objects'], ['text']);
-      expect(api.selection?['selection']['start'], 3);
-      expect(api.selection?['selection']['end'], 6);
-      expect(api.selection?['include_video'], false);
-      expect(find.text('所选原文'), findsOneWidget);
-      await t.enterText(find.byType(TextField).last, '解释选区');
-      await t.tap(find.byTooltip('发送'));
+      await t.enterText(find.byKey(const ValueKey('drawer-input')), '解释选区');
+      await t.tap(find.byTooltip('发送问题'));
       await t.pumpAndSettle();
+      final chip = api.request!['drawer']['chips'].single;
+      expect(chip['object_id'], 'text');
+      expect(chip['quote'], '后选中');
+      expect((chip['anchor']['start'], chip['anchor']['end']), (3, 6));
       expect(find.text('尚未配置模型，请到设置添加'), findsOneWidget);
-      expect(key.currentState!.document!.cards.length, 2);
+      expect(key.currentState!.document!.cards.length, 1);
       expect(api.conversations.values.single['turns'], isNotEmpty);
 
       await t.pumpWidget(const SizedBox());
@@ -1808,41 +1808,48 @@ void main() {
     final key = await open(t, api);
     await t.tap(find.byKey(const ValueKey('study-tool-pen')));
     await t.pumpAndSettle();
-    await t.dragFrom(
+    await t.tap(find.byTooltip('笔宽 6'));
+    await t.pumpAndSettle();
+    await t.tapAt(const Offset(800, 700));
+    await t.pumpAndSettle();
+    final pen = await t.startGesture(
       const Offset(400, 350),
-      const Offset(160, 90),
       kind: ui.PointerDeviceKind.stylus,
     );
-    await t.pumpAndSettle();
+    for (var i = 1; i <= 16; i++) {
+      await pen.moveTo(Offset(400 + 10.0 * i, 350 + 5.0 * i));
+      await t.pump();
+    }
+    await pen.up();
+    await t.pump(const Duration(seconds: 1));
     expect(key.currentState!.document!.strokes, isNotEmpty);
+    final bounds = key.currentState!.document!.strokes.last.bounds.inflate(20);
+    await t.tap(find.byKey(const ValueKey('study-tool-region')));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('矩形框选'));
+    await t.pumpAndSettle();
+    final doc = key.currentState!.document!;
+    final origin =
+        t.getTopLeft(find.byKey(const ValueKey('study-input'))) + doc.camera;
+    final select = await t.startGesture(
+      origin + bounds.topLeft * doc.zoom,
+      kind: ui.PointerDeviceKind.stylus,
+    );
+    await select.moveTo(origin + bounds.bottomRight * doc.zoom);
+    await select.up();
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('study-ai-tab')));
     await t.runAsync(() async {
-      await t.tap(find.byKey(const ValueKey('study-ai-tab')));
-      for (var i = 0; i < 80 && api.selection == null; i++) {
+      for (var i = 0; i < 80 && find.byKey(const ValueKey('drawer-image-preview')).evaluate().isEmpty; i++) {
         await t.pump();
         await Future<void>.delayed(const Duration(milliseconds: 10));
       }
     });
     await t.pumpAndSettle();
-    // 「看图」 is off, so nothing was captured yet.
-    expect(api.uploadedSnapshot, isNull);
-    // Opting in takes the screenshot, outside the fake clock.
-    await t.runAsync(() async {
-      await t.tap(find.text('看图'));
-      for (var i = 0; i < 80 && api.uploadedSnapshot == null; i++) {
-        await t.pump();
-        await Future<void>.delayed(const Duration(milliseconds: 10));
-      }
-    });
-    await t.pumpAndSettle();
-    await t.enterText(find.byType(TextField).last, '解释这条实际笔迹');
-    // Real raster readback must run outside the widget test's fake clock.
-    await t.runAsync(() async {
-      await t.tap(find.byTooltip('发送'));
-      for (var i = 0; i < 80; i++) {
-        await t.pump();
-        await Future<void>.delayed(const Duration(milliseconds: 10));
-      }
-    });
+    expect(api.uploadedSnapshot,isNull);
+    await t.tap(find.byKey(const ValueKey('drawer-image-consent-0')));
+    await t.enterText(find.byKey(const ValueKey('drawer-input')), '解释这条实际笔迹');
+    await t.tap(find.byTooltip('发送问题'));
     await t.pumpAndSettle();
     final attachment = (api.request!['attachments'] as List).single as Map;
     expect(attachment['id'], 'snapshot');

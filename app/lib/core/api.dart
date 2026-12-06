@@ -178,6 +178,9 @@ class Api {
   Future<Map> materialPassage(String id, String path, {int offset = 0, int limit = 2000}) async =>
       await get('${canvasPath(id)}/folder/passage', {'path': path, 'offset': '$offset', 'limit': '$limit'}) as Map;
 
+  Future<Map> verifyMaterialPassage(String id, String path, {required int offset, required int end, required String fingerprint}) async =>
+      await get('${canvasPath(id)}/folder/passage', {'path': path,'offset':'$offset','limit':'${end-offset}','fingerprint':fingerprint}) as Map;
+
   /// Card, connection and file inventory, optionally ranked by viewport.
   Future<Map> canvasManifest(String id, {List<double>? viewport, int? maxBytes}) async =>
       await get('${canvasPath(id)}/manifest', {
@@ -370,14 +373,6 @@ class Api {
     '${lectureCanvasPath(id)}/assets?path=${Uri.encodeComponent(path)}',
   );
 
-  /// Renders [page] of PDF bytes the app built, so the preview shows the
-  /// file that will be saved.
-  Future<dynamic> previewExportPDF(Uint8List pdf, int page) => upload(
-    '/api/export/pdf-preview',
-    {'page': '$page'},
-    Stream.value(pdf),
-    pdf.length,
-  );
   Future<dynamic> transcriptReview(String id) =>
       get('/agent/transcript-review/${Uri.encodeComponent(id)}');
   Future<dynamic> startTranscriptReview(String id) =>

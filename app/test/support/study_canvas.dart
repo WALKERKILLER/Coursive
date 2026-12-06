@@ -49,6 +49,10 @@ class FixtureApi extends Api {
     };
   }
 
+  @override
+  Future<List<String>> canvasSessions(String id) async =>
+      conversations.keys.toList();
+
   Map? selection;
   Map? request;
   final conversations = <String, Map>{};
@@ -203,6 +207,7 @@ Future<GlobalKey<StudyCanvasState>> open(
   bool resetPreferences = true,
   String? notebookId,
   bool seedLessonMaterials = false,
+  bool fullscreen = false,
   LecturePlayer? player,
   Widget? video,
   Future<List<String>> Function()? clipboard,
@@ -221,6 +226,7 @@ Future<GlobalKey<StudyCanvasState>> open(
   final app = RepaintBoundary(
     key: capture,
     child: MaterialApp(
+      debugShowCheckedModeBanner: false,
       theme: buildTheme(buildScheme(prefs, brightness), prefs),
       home: Scaffold(
         body: StudyCanvasSurface(
@@ -236,6 +242,7 @@ Future<GlobalKey<StudyCanvasState>> open(
             key: key,
             api: api,
             seedLessonMaterials: seedLessonMaterials,
+            fullscreen: fullscreen,
             ctl: player ?? FixturePlayer(),
             video: video ?? const Text('视频占位'),
             readClipboardFiles: clipboard ?? () async => [],

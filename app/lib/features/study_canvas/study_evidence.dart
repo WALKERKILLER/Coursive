@@ -131,21 +131,19 @@ class _ViewMark {
   _ViewMark({
     required this.camera,
     required this.zoom,
-    required this.stageOpen,
     required this.selection,
-    this.reviewPeek = false,
     this.focus,
     this.thread,
+    this.readerId,
     this.scroll,
     this.region,
   });
   final Offset camera;
   final double zoom;
-  final bool stageOpen, reviewPeek;
   final Set<String> selection;
 
-  /// The conversation on stage and how far its messages were scrolled.
-  final String? thread;
+  /// The conversation and reader to restore after following a source.
+  final String? thread, readerId;
   final double? scroll;
 
   /// A lassoed region, kept so the learner can ask about it again.
@@ -350,10 +348,9 @@ extension _StudyEvidence on StudyCanvasState {
     final mark = _ViewMark(
       camera: d.camera,
       zoom: d.zoom,
-      stageOpen: _stageOpen,
       selection: {..._selection},
-      reviewPeek: _reviewPeek,
       thread: _activeConversation,
+      readerId: _focusedMaterial?.id,
       scroll: switch (_messageScroll[_activeConversation]) {
         final c? when c.hasClients => c.offset,
         _ => null,
@@ -372,12 +369,7 @@ extension _StudyEvidence on StudyCanvasState {
         ),
         _ => null,
       },
-      // A click on a citation in the review leaves no node focused; the
-      // item it was clicked in is where the learner returns.
-      focus: switch (FocusManager.instance.primaryFocus) {
-        final FocusScopeNode _ when _review != null => _reviewFocus,
-        final node => node,
-      },
+      focus: FocusManager.instance.primaryFocus,
     );
     if (page != null && card != null) {
       mark
@@ -423,11 +415,7 @@ extension _StudyEvidence on StudyCanvasState {
       disposition: UnfocusDisposition.previouslyFocusedChild,
     );
     _update(() {
-      // A narrow window gives the whole view to the source until the return.
-      if (_viewport.width < 720) {
-        _stageOpen = false;
-        if (_review != null) _reviewPeek = true;
-      }
+      _focusedMaterial = null;
       if (markdownPassage) _tool = StudyTool.select;
       _selection.clear();
       _regionSelection = null;
@@ -440,46 +428,24 @@ extension _StudyEvidence on StudyCanvasState {
     _evidenceLanding.forward(from: 0);
   }
 
-  /// The part of the window that shows the canvas, without the sidebar,
-  /// the top controls and the pen dock.
+  /// The canvas area between the top controls and the pen dock.
   Rect _openArea() {
-    var area = Rect.fromLTRB(
+    final drawer = _drawerKey.currentState;
+    var available = _viewport.width;
+    if (drawer?.expanded == true) {
+      final covered = drawer!.drawerWidth(available);
+      if ((!drawer.pinned && covered > available / 2) || available - covered <= Space.lg * 2) {
+        drawer.dismiss();
+      } else {
+        available -= covered;
+      }
+    }
+    return Rect.fromLTRB(
       Space.lg,
       _topBarsBottom + Space.xxxl,
-      _viewport.width - Space.lg,
+      available - Space.lg,
       _viewport.height - Space.huge,
     );
-    // The open review takes its side, or the bottom of a narrow window.
-    if (_reviewRect case final r?) {
-      area = _reviewNarrow
-          ? Rect.fromLTRB(
-              area.left,
-              area.top,
-              area.right,
-              math.min(area.bottom, r.top - Space.sm),
-            )
-          : r.center.dx < _viewport.width / 2
-          ? Rect.fromLTRB(
-              math.max(area.left, r.right + Space.lg),
-              area.top,
-              area.right,
-              area.bottom,
-            )
-          : Rect.fromLTRB(
-              area.left,
-              area.top,
-              math.min(area.right, r.left - Space.lg),
-              area.bottom,
-            );
-    }
-    if (_stageOpen && _viewport.width >= 720) {
-      final w =
-          math.min(420.0, math.max(240.0, _viewport.width - 16)) + Space.lg;
-      area = _aiPlacement.edge == StudyDockEdge.left
-          ? Rect.fromLTRB(area.left + w, area.top, area.right, area.bottom)
-          : Rect.fromLTRB(area.left, area.top, area.right - w, area.bottom);
-    }
-    return area;
   }
 
   void _flyToEvidence(_EvidenceView view) {
@@ -542,11 +508,12 @@ extension _StudyEvidence on StudyCanvasState {
     _evidenceLanding.reset();
     _evidenceFocus.value = null;
     _update(() {
-      _stageOpen = mark.stageOpen;
-      _reviewPeek = mark.reviewPeek;
       _selection
         ..clear()
         ..addAll(mark.selection.where((id) => d.cards.any((c) => c.id == id)));
+      if (mark.readerId != null) {
+        _focusedMaterial = d.cards.where((c) => c.id == mark.readerId).firstOrNull;
+      }
       if (d.cards.any((c) => c.id == mark.thread)) {
         _activeConversation = mark.thread;
       }
@@ -891,16 +858,12 @@ class _Provenance extends StatelessWidget {
     required this.evidence,
     required this.suggestions,
     required this.onFollowup,
-    this.onOutline,
     this.trailing,
   });
   final StudyCanvasState owner;
   final List<Map> evidence;
   final List suggestions;
   final ValueChanged<String> onFollowup;
-
-  /// Starts 「整理为复习提纲」 after the learner confirms its sources.
-  final VoidCallback? onOutline;
 
   /// Sits at the end of the coverage line (the pin button).
   final Widget? trailing;
@@ -953,15 +916,6 @@ class _Provenance extends StatelessWidget {
             tooltip: l10n.studySuggestFollowupHint,
             visualDensity: VisualDensity.compact,
             onPressed: () => onFollowup('${s['text']}'),
-          )
-        else if (s['kind'] == 'propose_outline' && onOutline != null)
-          ActionChip(
-            key: const ValueKey('study-suggest-outline'),
-            avatar: const Icon(Icons.format_list_bulleted_rounded, size: 16),
-            label: Text(l10n.outlineAsk),
-            tooltip: l10n.outlineAskHint,
-            visualDensity: VisualDensity.compact,
-            onPressed: onOutline,
           ),
     ];
     return Column(

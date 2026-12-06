@@ -97,7 +97,7 @@ void main() {
   });
 
   testWidgets(
-    'hover previews without moving; a click flies clear of the sidebar and Esc returns',
+    'hover previews without moving; a click centers the source and Esc returns',
     (t) async {
       final key = await openWith(t, [
         turn('t1', '命中更快 [[e:e1]]，远处也提到 [[e:e2]][[e:e9]]。', [
@@ -133,8 +133,8 @@ void main() {
       expect(shown.top, greaterThanOrEqualTo(0));
       expect(
         shown.right,
-        lessThanOrEqualTo(1600 - 420),
-        reason: 'not under the sidebar',
+        lessThanOrEqualTo(1600),
+        reason: 'the complete source is on screen',
       );
       expect(d.canUndo, undo, reason: 'following a citation is not an edit');
 
@@ -143,7 +143,10 @@ void main() {
       expect(d.camera, camera);
       expect(d.zoom, zoom);
       expect(find.byKey(const ValueKey('study-return')), findsNothing);
-      expect(s.handleKey(escape), isFalse, reason: 'nothing left to return to');
+      expect(marks(), findsNWidgets(2));
+      expect(s.handleKey(escape), isTrue, reason: 'close the archived conversation reader');
+      await t.pumpAndSettle();
+      expect(s.handleKey(escape), isFalse);
       await fixture.close(t);
     },
   );

@@ -5,7 +5,7 @@ extension _StudyMaterialReader on StudyCanvasState {
     _ when _textCard == c && _focusedMaterial != c => _textEditor(c),
     'lecture' || 'video' || 'pdfdoc' => _cardMaterial(c),
     _ when _readerHostsAside(c) => const SizedBox.shrink(),
-    'conversation' when c.canvasAside => _passageConversation(c),
+    'conversation' => _passageConversation(c),
     'text' when c.generation == 'audio-recording' => _recordingBody(c),
     'text' when c.generation == 'import-pending' => _importBody(c),
     'text' when c.generation == 'office-original' || c.generation == 'file-original' => Center(child: TextButton.icon(
@@ -22,7 +22,6 @@ extension _StudyMaterialReader on StudyCanvasState {
       onHeight: (height) => _fitAsideHeight(c, height),
       child: _editingPassage == c.id ? _passageEditor(c) : _plainCardText(c),
     ),
-    'conversation' => _ThreadNode(owner: this, card: c),
     'pdf' when _pdfPageCard(c) => _cardMaterial(c),
     'image' || 'pdf' => Image(
       image: ResizeImage(
@@ -106,8 +105,6 @@ extension _StudyMaterialReader on StudyCanvasState {
       );
     }
     if (card.markdownReader) {
-      final lessonActive =
-          card.lessonNote && _lessonState['noteId'] == card.documentId;
       final related = document!.cards.where((other) =>
           !other.selectionAside && other.passageLinked && document!.visible(other.layer) &&
           other.sources.any((a) => a.objectId == card.id)).toList();
@@ -152,9 +149,7 @@ extension _StudyMaterialReader on StudyCanvasState {
       );
       final source = card.documentId.isNotEmpty ? 'document/${card.documentId}' :
           card.source.isNotEmpty ? 'source/${card.source}' : 'card/${card.id}';
-      final page = lessonActive
-          ? readingPage(_lessonState['bookmark'] as Map?, (m) => _lessonAction('position', {'bookmark': m}))
-          : _DocumentReadingPosition(
+      final page = _DocumentReadingPosition(
               key: ValueKey((widget.apiWorkspace, source)),
               api: widget.api, board: widget.apiWorkspace, source: source,
               buildPage: readingPage,
@@ -187,7 +182,7 @@ extension _StudyMaterialReader on StudyCanvasState {
                 if (event.direction != ScrollDirection.idle) _readerFollowingPassage = false;
                 return false;
               },
-              child: card.lessonNote ? _lessonReader(card, readingPage: page) : page,
+              child: page,
             )),
             if (aside != null)
               ConstrainedBox(
@@ -249,6 +244,7 @@ extension _StudyMaterialReader on StudyCanvasState {
         width: _penWidth, brush: _brush, pressure: _pressure,
         onLimit: () => _toast(l10n.studyInkLimit),
       ),
+      'conversation' => Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 540), child: _cardBody(d, card))),
       _ => _cardBody(d, card),
     };
     return Scaffold(
@@ -413,19 +409,38 @@ extension _StudyMaterialReader on StudyCanvasState {
         _readerFollowingPassage = true;
         _readerAsideId = card.id;
       });
+    } else if (card.canvasAside && card.sources.isEmpty && !card.collapsed) {
+      // Keep the source and its selection in place when the new composer fits.
+      if (!_visibleWorld.contains(card.rect.topLeft) || !_visibleWorld.contains(card.rect.bottomRight)) {
+        _centerInReadingArea(card.visualBounds, fromStart: true);
+      }
     } else {
       _revealCard(card);
     }
   }
 
-  Widget _passageConversation(StudyCard card) => _ConversationBody(
-    key: _conversationKeys.putIfAbsent(card.id, () => GlobalKey<_ConversationBodyState>()),
-    owner: this, card: card, active: false,
-    initial: _initialConversations[card.id] ?? (!card.passageAside || card.sources.isEmpty ? null : {
-      'query': _passageQuery(card.sources.first),
-      'visuals': <Map<String,dynamic>>[],
-    }),
-  );
+  Widget _passageConversation(StudyCard card) => card.canvasAside
+      ? _HistoricalAside(
+          key: ValueKey(card.conversationId),
+          owner: this,
+          card: card,
+        )
+      : _ConversationBody(
+          key: _conversationKeys.putIfAbsent(
+            card.id,
+            () => GlobalKey<_ConversationBodyState>(),
+          ),
+          owner: this,
+          card: card,
+          initial:
+              _initialConversations[card.id] ??
+              (!card.passageAside || card.sources.isEmpty
+                  ? null
+                  : {
+                      'query': _passageQuery(card.sources.first),
+                      'visuals': <Map<String, dynamic>>[],
+                    }),
+        );
 
   // Move the live reader between the card body and the expanded view.
   Widget _cardMaterial(StudyCard card) {
@@ -582,7 +597,6 @@ extension _StudyMaterialReader on StudyCanvasState {
         widget.api.fileUrl(card.path),
         fit: BoxFit.contain,
       ),
-      _ when card.lessonNote => _lessonReader(card),
       _ => ValueListenableBuilder<bool>(
         valueListenable: _pinching,
         child: _markdownPassage(card, card.text),

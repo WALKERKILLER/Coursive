@@ -169,7 +169,7 @@ test('restored conversation can be estimated by the shipped SDK before a follow-
 
 // Grounded answers (spec 0027): the host issues every citation ID.
 import { documentPassages, transcriptLines } from './canvas-evidence-text.mjs';
-import { assembleAnswer, playbackLinks, stripMarkers } from './canvas-agent.mjs';
+import { assembleAnswer, drawerDelivery, playbackLinks, stripMarkers } from './canvas-agent.mjs';
 test('passages keep UTF-16 offsets for Chinese and emoji text',()=>{
  const text='缓存命中 😀 很快。未命中时需要读取主存！Why? It is slower.';
  const parts=documentPassages(text);
@@ -454,4 +454,13 @@ test('whole-card image permission resolves the selected original and excludes cr
  assert.equal(result.state,'done',result.error);
  assert.deepEqual(loads,['/files/courses/L/original.png']);
  assert.equal(result.evidence[0].anchor.object_id,'image');
+});
+
+test('drawer delivery depends on a structured intent, not language or length', () => {
+ const ordinary = '## Uno\n' + 'è'.repeat(2400) + '\n## Dos\nFin.';
+ assert.deepEqual(drawerDelivery(ordinary), {text:ordinary, intent:'note'});
+ for (const intent of ['cards','handout']) {
+  assert.deepEqual(drawerDelivery(ordinary+'\n[[keep:'+intent+']]'), {text:ordinary, intent});
+ }
+ assert.equal(drawerDelivery('Explain [[keep:cards]] inline').intent,'note');
 });

@@ -72,7 +72,7 @@ Coursive keeps your courses on your own device, turns them into searchable, link
 
 Packages are attached to each release and pre-release on [Releases](https://github.com/WALKERKILLER/Coursive/releases):
 
-- **Linux**: AppImage, deb, rpm, Arch package and tarball, for x64 and arm64.
+- **Linux**: AppImage, deb, rpm, Arch package and tarball, for x64 and arm64. Installing a deb, rpm or Arch package registers the `coursive-app://` handler through its desktop entry. A plain tarball or an AppImage without desktop integration requires manual registration.
 - **Windows**: installer and portable zip.
 - **macOS**: dmg and zip. The app is not notarized: the first time, right-click it and choose Open.
 - **Android**: one APK per ABI (arm64-v8a, x86_64). Pre-release APKs are signed with a temporary key, so installing a later one needs an uninstall first, which removes the app's data.

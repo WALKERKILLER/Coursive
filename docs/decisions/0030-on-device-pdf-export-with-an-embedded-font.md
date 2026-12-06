@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Deprecated
 Class: feature
 
 ## Context and Problem Statement

@@ -26,19 +26,22 @@ import '../../core/open_path.dart' show revealPath, openStudyOriginal;
 import 'package:window_manager/window_manager.dart';
 
 import '../../core/api.dart';
+import '../../core/app_state.dart' show AppState;
 import '../../core/android_bridge.dart';
 import '../../core/clipboard_files.dart';
 import '../../core/format.dart';
 import '../../core/models.dart' hide Source;
 import '../../core/plugins.dart';
+import '../../core/profile.dart' show UserProfile;
 import '../../core/ui_slots.dart';
 import '../../theme/glass.dart';
 import '../../theme/tokens.dart';
 import '../../core/study_reference.dart';
 import '../../widgets/coursive_markdown.dart';
+import '../../widgets/loading.dart' show ExpressiveLoader;
 import '../../widgets/md_reader.dart' show MdReaderController;
-import '../../widgets/pickers.dart';
 import '../../widgets/reading_selection_menu.dart';
+import '../../widgets/user_avatar.dart' show UserAvatar;
 import '../../l10n/l10n.dart';
 import '../player/lecture_player.dart';
 import '../player/recording_page_builder.dart';
@@ -53,6 +56,9 @@ import '../plugins/plugin_contributions.dart' show PluginViewPatchScope;
 import '../player/pdf_dock.dart';
 import '../settings/models_page.dart' show AssistantModelButton;
 import '../assistant/assistant_controller.dart';
+import '../assistant/bot_avatar.dart'
+    show BotAvatar, BotMood, kBotMoodLabels, kDefaultBotShape;
+import '../assistant/bot_page.dart' show BotPage;
 
 import 'package:path/path.dart' as file_path;
 
@@ -76,7 +82,6 @@ import 'study_attachment.dart';
 import 'study_pdf_column.dart';
 import 'study_shape.dart';
 import 'outline_document.dart';
-import 'outline_pdf.dart';
 import 'reading_glow.dart';
 import 'study_selection_geometry.dart';
 import 'study_transform.dart';
@@ -103,7 +108,13 @@ part 'study_agent_ui.dart';
 part 'study_connection_tools.dart';
 part 'study_snapshot_capture.dart';
 part 'study_source_navigation.dart';
-part 'study_agent_stage.dart';
+part 'study_canvas_conversations.dart';
+part 'study_drawer.dart';
+part 'study_drawer_view.dart';
+part 'study_drawer_actions.dart';
+part 'study_conversation_card.dart';
+part 'study_conversation_sources.dart';
+part 'study_conversation_widgets.dart';
 part 'study_shelf_ui.dart';
 part 'study_brush_ui.dart';
 part 'study_interaction.dart';
@@ -111,7 +122,6 @@ part 'study_selection_overlay.dart';
 part 'study_interaction_widgets.dart';
 part 'study_markdown_reader.dart';
 part 'study_material_reader.dart';
-part 'study_lesson.dart';
 part 'study_conversation_ui.dart';
 part 'study_pdf_ui.dart';
 part 'study_toolbar_ui.dart';
@@ -127,9 +137,10 @@ part 'study_card_memory.dart';
 part 'study_viewport.dart';
 part 'study_transforms.dart';
 part 'study_evidence.dart';
-part 'study_outline_review.dart';
-part 'study_outline_export.dart';
 part 'study_plugin_ui.dart';
+
+const studyZoomInset = Space.md;
+const studyZoomWidth = 172.0;
 
 enum StudyTool { pan, select, pen, highlighter, eraser, region }
 
@@ -158,7 +169,6 @@ class StudyCanvas extends StatefulWidget {
     required this.onAsk,
     required this.onBack,
     this.fullscreen = false,
-    this.startLesson = false,
     this.initialCardId,
     this.onInitialCardShown,
     this.onNewCanvas,
@@ -190,7 +200,6 @@ class StudyCanvas extends StatefulWidget {
        onClassic = null,
        buildLectureReader = null,
        fullscreen = false,
-       startLesson = false,
        onInitialCardShown = null,
        seedLessonMaterials = false;
   final String? notebookId, title;
@@ -226,7 +235,7 @@ class StudyCanvas extends StatefulWidget {
   final Future<DockPDF> Function(String, String) openCanvasPDF;
   final VoidCallback onBack;
   final ValueChanged<String>? onAsk;
-  final bool fullscreen, startLesson;
+  final bool fullscreen;
   final String? initialCardId;
 
   /// Files dropped on the home screen to start this canvas with.
@@ -251,7 +260,17 @@ class StudyCanvasState extends State<StudyCanvas>
   AnimationController get _fly => _motion.fly;
   StudyTransformSession? get _transformSession => _transform.transformSession;
 
-  Future<void> openLesson() => _openLesson();
+  final _pendingDrawerPastes = <String>{};
+  String? _drawerCanvasId;
+  var _currentDrawerKey = GlobalKey<_CanvasDrawerState>();
+  GlobalKey<_CanvasDrawerState> get _drawerKey {
+    if (_drawerCanvasId != _canvasId) {
+      _drawerCanvasId = _canvasId;
+      _currentDrawerKey = GlobalKey<_CanvasDrawerState>();
+    }
+    return _currentDrawerKey;
+  }
+  (int, Offset)? _drawerBlankTap;
   List<Map> _deskDrafts = [];
   // Cards a desk assistant is reading, with who reads them.
   final _deskReading = <String, String>{};
@@ -328,6 +347,7 @@ class StudyCanvasState extends State<StudyCanvas>
   Offset? _eraserCursor, _pressureOrigin, _pressureStart;
   double _cursorRadius = 18, _pressureThreshold = .8;
   bool _pressureEraser = true, _temporaryEraser = false;
+  bool _draggingSnapshot = false;
   bool _selectionReady = false, _selectionDragging = false;
   bool _selectionToolbarDocked = false, _selectionMeasurePending = false;
   List<Rect> _selectionObstacles = [];
@@ -384,12 +404,10 @@ class StudyCanvasState extends State<StudyCanvas>
   String? _activeConversation;
 
   /// Conversations mounted this session; a hidden one keeps its run going.
-  final _liveThreads = <String>{};
 
   /// Last known turn count and question per conversation, for thread nodes.
   final _threadSummary = <String, Map>{};
   final _threadTick = ValueNotifier(0);
-  final _stageKeys = <GlobalKey>{};
   bool get _inlinePDF =>
       widget.pdfLibraryRoot != null &&
       (Platform.isMacOS ||
@@ -405,15 +423,9 @@ class StudyCanvasState extends State<StudyCanvas>
       c.pdfColumn.isNotEmpty &&
       document!.cards.any((p) => p.id == c.pdfColumn && p.type == 'pdfdoc');
   final _cardHeaderActions = <String, GlobalKey>{};
-  final _composerFocus = FocusNode(debugLabel: 'study-composer');
-  final _idleInput = TextEditingController();
 
   /// True while a stroke, pan or drag is under way; the stage steps back.
   final _gesturing = ValueNotifier(false);
-  bool _stageOpen = false;
-  bool _quickAsk = false, _quickSending = false, _quickImages = false;
-  String? _quickError;
-  final _quickInput = TextEditingController();
   final _sourceNavigations = <String, Future<void>>{};
   final _messageScroll = <String?, ScrollController>{};
   bool _snapshotting = false, _snapshotPreparing = false;
@@ -421,20 +433,9 @@ class StudyCanvasState extends State<StudyCanvas>
   List<Offset> _selectionPolygon = [];
 
   /// The screenshot previewed in the quick composer once 「看图」 is on.
-  StudySnapshot? _quickSnapshot;
-  bool _quickCapturing = false;
 
   /// Views left by following citations, newest last; see [_goBack].
   final _bookmarks = <_ViewMark>[];
-
-  /// The outline under review and, on a narrow window, whether the review
-  /// steps down to show the source.
-  _ReviewTarget? _review;
-  bool _reviewPeek = false;
-  final _reviewKey = GlobalKey();
-
-  /// The review item last pointed at or focused.
-  FocusNode? _reviewFocus;
 
   /// The citation under the pointer or keyboard focus, or the one just followed.
   final _evidenceFocus = ValueNotifier<Map?>(null);
@@ -485,9 +486,6 @@ class StudyCanvasState extends State<StudyCanvas>
   bool _erasing = false;
   int? _drawingPointer;
   bool _committingPlainInk = false;
-  Map<String, dynamic> _lessonState = {};
-  bool _lessonBusy = false, _lessonStarted = false;
-  Future<void> _lessonWrites = Future.value();
 
   @override
   void initState() {
@@ -569,7 +567,7 @@ class StudyCanvasState extends State<StudyCanvas>
       if (!mounted || document == null) return;
       final doc = document!;
       final stage = FocusManager.instance.primaryFocus?.context
-          ?.findAncestorStateOfType<_StageViewState>();
+          ?.findAncestorStateOfType<_ConversationCardViewState>();
       final inset = view.viewInsets.bottom;
       var lift = 0.0;
       if (inset > 0 &&
@@ -616,6 +614,7 @@ class StudyCanvasState extends State<StudyCanvas>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) _drawerKey.currentState?._persistDraft();
     if (state == AppLifecycleState.resumed) {
       if (_hasUnsavedEdits &&
           !_storage.remotePending &&
@@ -661,7 +660,6 @@ class StudyCanvasState extends State<StudyCanvas>
   bool get _editingCanvas =>
       _textCard != null ||
       _transformSession != null ||
-      _lessonBusy ||
       _importing ||
       _selectionBusy ||
       (document != null && document!.edit != _storage.savedEdit) ||
@@ -748,6 +746,11 @@ class StudyCanvasState extends State<StudyCanvas>
       _dismissConnection();
       return true;
     }
+    if (e.logicalKey == LogicalKeyboardKey.escape &&
+        _drawerKey.currentState?.expanded == true) {
+      _drawerKey.currentState?.dismiss();
+      return true;
+    }
     // Typing in the composer or a card must not switch tools.
     final focus = FocusManager.instance.primaryFocus?.context;
     if (focus != null &&
@@ -769,10 +772,6 @@ class StudyCanvasState extends State<StudyCanvas>
         _clearCardLink();
         return true;
       }
-      if (_quickAsk) {
-        _update(() => _quickAsk = false);
-        return true;
-      }
       if (_selectionReady || _selection.isNotEmpty) {
         _clearSelection();
         return true;
@@ -786,8 +785,7 @@ class StudyCanvasState extends State<StudyCanvas>
     if ((k == LogicalKeyboardKey.enter ||
             k == LogicalKeyboardKey.numpadEnter) &&
         _tool == StudyTool.region &&
-        _selectionReady &&
-        !_quickAsk) {
+        _selectionReady) {
       unawaited(_ask());
       return true;
     }
@@ -853,9 +851,6 @@ class StudyCanvasState extends State<StudyCanvas>
     _threadTick.dispose();
     _textInput.dispose();
     _textFocus.dispose();
-    _composerFocus.dispose();
-    _idleInput.dispose();
-    _quickInput.dispose();
     _evidenceFocus.dispose();
     _readerEvidence.dispose();
     _focusedMarkdown.dispose();
@@ -889,10 +884,14 @@ class StudyCanvasState extends State<StudyCanvas>
   Future<bool> flush({
     bool commitEditor = true,
     bool allowLocalRecovery = false,
-  }) => _flushCanvas(
-    commitEditor: commitEditor,
-    allowLocalRecovery: allowLocalRecovery,
-  );
+  }) async {
+    final drawer = _drawerKey.currentState;
+    if (drawer != null) {
+      drawer._persistDraft();
+      await drawer._writes[drawer.session];
+    }
+    return _flushCanvas(commitEditor:commitEditor,allowLocalRecovery:allowLocalRecovery);
+  }
 
   Future<void> exportRecovery() => _exportRecovery();
 

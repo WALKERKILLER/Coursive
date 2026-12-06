@@ -2,7 +2,9 @@ package library
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
+	"fmt"
 	"os"
 	"strings"
 	"testing"
@@ -71,4 +73,29 @@ func TestMaterialPassagesReadBoundedTextAndOnlyPreparedPDF(t *testing.T) {
 		t.Fatal(b, err)
 	}
 
+}
+
+func TestVerifyLongMaterialRangeReturnsCheckedPreview(t *testing.T) {
+	l, _ := reviewFixture(t)
+	ctx := t.Context()
+	c, err := l.CreateCanvas(ctx, "notes", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := strings.Repeat("甲", 3000) + "😀tail"
+	_, err = l.UploadFolderMaterial(ctx, c.ID, "long.md", strings.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	hash := fmt.Sprintf("%x", sha256.Sum256([]byte("long.md\x000\x00"+body)))
+	got, err := l.VerifyMaterialPassage(ctx, c.ID, "long.md", 0, 3006, nil, hash)
+	if err != nil || len([]rune(got.Text)) != 3000 || got.End != 3006 {
+		t.Fatal(got.End, err)
+	}
+	if _, err = l.VerifyMaterialPassage(ctx, c.ID, "long.md", 8000, 10, nil, hash); !errors.Is(err, ErrMaterialEvidenceStale) {
+		t.Fatal(err)
+	}
+	if _, err = l.VerifyMaterialPassage(ctx, c.ID, "long.md", 0, 3005, nil, hash); !errors.Is(err, ErrMaterialEvidenceStale) {
+		t.Fatal(err)
+	}
 }
