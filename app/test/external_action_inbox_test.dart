@@ -7,7 +7,12 @@ import 'package:coursive/features/home/external_action_inbox.dart';
 import 'package:coursive/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:coursive/features/study_canvas/study_canvas.dart';
+import 'package:coursive/features/study_canvas/study_document.dart';
+
+import 'support/study_canvas.dart' as fixture;
 import 'support/desk_capture.dart';
 
 class _Actions extends Api {
@@ -57,6 +62,124 @@ class _App extends AppState {
 }
 
 void main() {
+  testWidgets(
+    'one request follows a pushed canvas and accepts or dismisses there',
+    (t) async {
+      SharedPreferences.setMockInitialValues({});
+      t.view.physicalSize = const Size(1280, 850);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      final app = _App();
+      final boundary = GlobalKey();
+      late BuildContext shell;
+      await loadDeskCaptureFonts(t);
+      await t.pumpWidget(
+        RepaintBoundary(
+          key: boundary,
+          child: MaterialApp(
+            debugShowCheckedModeBanner: false,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            locale: const Locale('zh'),
+            home: Builder(
+              builder: (ctx) {
+                shell = ctx;
+                return const Scaffold(body: Text('Home'));
+              },
+            ),
+          ),
+        ),
+      );
+      final inbox = ExternalActionInbox(app, shell);
+      final api = fixture.FixtureApi(StudyDocument().json());
+      api.responses['${api.notebookCanvasPath('fixture')}/document'] = api.doc;
+      for (final action in ['dismiss', 'accept']) {
+        app.api.pending.add({
+          'request_id': action,
+          'action': 'open_canvas',
+          'input': {'title': '课程笔记'},
+          'caller': 'MCP',
+        });
+        app.stream.add({'type': 'desk_action'});
+        await t.pumpAndSettle();
+        if (action == 'dismiss') {
+          unawaited(
+            Navigator.of(shell).push<void>(
+              MaterialPageRoute(
+                builder: (_) => Scaffold(
+                  body: StudyCanvas.notebook(
+                    api: api,
+                    id: 'fixture',
+                    name: '课程笔记',
+                    onBack: () {},
+                  ),
+                ),
+              ),
+            ),
+          );
+          await t.pumpAndSettle();
+        }
+        expect(find.byType(StudyCanvas), findsOneWidget);
+        expect(find.byType(MaterialBanner), findsOneWidget);
+        if (action == 'dismiss') {
+          expect(t.getBottomLeft(find.byType(MaterialBanner)).dy,
+              lessThanOrEqualTo(t.getTopLeft(find.byType(StudyCanvas)).dy));
+          await t.tap(find.text('稍后处理'));
+          await t.pumpAndSettle();
+          expect(find.text('确认执行'), findsNothing);
+          expect(app.api.decisions, isEmpty);
+          await t.tap(find.text('查看'));
+          await t.pumpAndSettle();
+          await captureDeskWidget(
+            t,
+            boundary,
+            'COURSIVE_CANVAS_BANNER_CAPTURE',
+          );
+        }
+        await t.tap(find.text(action == 'accept' ? '确认执行' : '忽略'));
+        await t.pumpAndSettle();
+        expect(app.api.decisions.last, '/api/desk-actions/$action/$action');
+        expect(find.byType(MaterialBanner), findsNothing);
+      }
+      expect(app.api.decisions, hasLength(2));
+      inbox.dispose();
+      await app.stream.close();
+    },
+  );
+  testWidgets('requests arriving under a modal wait for its dismissal', (t) async {
+    final app = _App();
+    late BuildContext host;
+    await t.pumpWidget(MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      locale: const Locale('zh'),
+      home: Builder(builder: (context) {
+        host = context;
+        return const Scaffold(body: SizedBox.expand());
+      }),
+    ));
+    final inbox = ExternalActionInbox(app, host);
+    unawaited(showDialog<void>(context: host, barrierDismissible: false,
+      builder: (dialog) => AlertDialog(actions: [
+        TextButton(onPressed: () => Navigator.pop(dialog), child: const Text('Close')),
+      ])));
+    await t.pumpAndSettle();
+    app.api.pending.add({'request_id': 'modal', 'caller': 'MCP',
+      'action': 'open_canvas', 'input': {'title': 'Canvas'}});
+    await inbox.refresh();
+    await t.pumpAndSettle();
+    expect(find.text('确认执行').hitTestable(), findsNothing);
+    await t.tapAt(const Offset(60, 60));
+    expect(app.api.decisions, isEmpty);
+    await t.tap(find.text('Close'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('确认执行'));
+    await t.pumpAndSettle();
+    expect(app.api.decisions, ['/api/desk-actions/modal/accept']);
+    inbox.dispose();
+    await app.stream.close();
+  });
+
   testWidgets('creation requires foreground approval before navigating once', (
     t,
   ) async {

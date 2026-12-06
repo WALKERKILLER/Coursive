@@ -51,8 +51,10 @@ extension _CanvasInput on StudyCanvasState {
     for (final key in [
       _dockKey,
       _zoomKey,
+      _draftBarKey,
       _selectionMenuKey,
       _cardActionsKey,
+      _overviewActionsKey,
       _moduleKey,
       _toolbarKey,
       _topBarKey,
@@ -85,7 +87,7 @@ extension _CanvasInput on StudyCanvasState {
     }
     // Controls remain usable by the other hand during pen contact.
     if (_overControls(e.position, includePdf: false) ||
-        _contacts.videoControlPointers.contains(e.pointer)) {
+        _contacts.controlPointers.contains(e.pointer)) {
       return;
     }
     final point = _world(e.localPosition);
@@ -534,10 +536,10 @@ extension _CanvasInput on StudyCanvasState {
   Widget _videoInput(Widget child) => VideoCardHoldScope(
     writing: _writing,
     onSurfaceDown: (e) => _contacts.videoSurfacePointers.add(e.pointer),
-    onControlDown: (e) => _contacts.videoControlPointers.add(e.pointer),
+    onControlDown: (e) => _contacts.controlPointers.add(e.pointer),
     onSurfaceEnd: (e) {
       _contacts.videoSurfacePointers.remove(e.pointer);
-      _contacts.videoControlPointers.remove(e.pointer);
+      _contacts.controlPointers.remove(e.pointer);
     },
     child: child,
   );

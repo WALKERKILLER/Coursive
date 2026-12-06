@@ -348,6 +348,7 @@ class StudyCanvasState extends State<StudyCanvas>
 
   final _selectionMenuKey = GlobalKey();
   final _cardActionsKey = GlobalKey();
+  final _overviewActionsKey = GlobalKey();
   Rect? _selectionBounds;
   Offset? _eraserCursor, _pressureOrigin, _pressureStart;
   double _cursorRadius = 18, _pressureThreshold = .8;
@@ -402,6 +403,7 @@ class StudyCanvasState extends State<StudyCanvas>
   List<InkPoint>? _shapePreview;
   int _pressureKeep = 0;
 
+  final _draftBarKey = GlobalKey();
   final _topBarKey = GlobalKey();
   final _moduleKey = GlobalKey(), _toolbarKey = GlobalKey();
   final _conversationKeys = <String, GlobalKey<_ConversationBodyState>>{};

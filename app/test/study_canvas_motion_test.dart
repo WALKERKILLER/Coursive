@@ -5,9 +5,172 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:coursive/features/study_canvas/study_document.dart';
 import 'support/study_canvas.dart' as fixture;
+import 'support/desk_capture.dart';
 import 'support/study_ink.dart' show sheet;
 
 void main() {
+  testWidgets('25 unselected cards at 12% show only paper and titles', (
+    t,
+  ) async {
+    final doc = sheet()..zoom = .12;
+    for (var i = 0; i < 25; i++) {
+      doc.cards.add(
+        StudyCard(
+          id: 'tile-$i',
+          type: 'text',
+          layer: 'main',
+          title: '笔记 ${i + 1}',
+          rect: Rect.fromLTWH(
+            3700.0 + (i % 5) * 1120,
+            3200.0 + (i ~/ 5) * 630,
+            600,
+            400,
+          ),
+        ),
+      );
+    }
+    await loadDeskCaptureFonts(t);
+    final capture = GlobalKey();
+    await fixture.open(t, fixture.FixtureApi(doc.json()), capture: capture);
+    for (var i = 0; i < 25; i++) {
+      expect(find.text('笔记 ${i + 1}'), findsOneWidget);
+    }
+    expect(find.byTooltip('居中聚焦卡片'), findsNothing);
+    expect(find.byTooltip('展开阅读或播放'), findsNothing);
+    await t.tap(find.byKey(const ValueKey('study-overview/tile-2')));
+    await t.pump(const Duration(milliseconds: 350));
+    await t.pumpAndSettle();
+    expect(find.byTooltip('居中聚焦卡片').hitTestable(), findsOneWidget);
+    await captureDeskWidget(t, capture, 'COURSIVE_OVERVIEW_CAPTURE');
+    await fixture.close(t);
+  });
+
+  for (final trigger in ['button', 'double tap', 'pen', 'eraser']) {
+    testWidgets('overview focus via $trigger', (t) async {
+      final d = sheet()
+        ..cards.add(
+          StudyCard(
+            id: 'focus',
+            type: 'text',
+            title: 'Title',
+            layer: 'main',
+            rect: const Rect.fromLTWH(300, 310, 600, 480),
+          ),
+        );
+      final key = await fixture.open(t, fixture.FixtureApi(d.json()));
+      final actual = key.currentState!.document!;
+      final card = find.byKey(const ValueKey('study-card/focus'));
+      final at = t.getCenter(card);
+      final zoom = await t.createGesture(kind: PointerDeviceKind.trackpad);
+      await zoom.panZoomStart(at);
+      await zoom.panZoomUpdate(at, scale: .22);
+      await zoom.panZoomEnd();
+      await t.pumpAndSettle();
+      final overview = find.byKey(const ValueKey('study-overview/focus'));
+      final before = (actual.zoom, actual.camera);
+      if (trigger == 'button') {
+        expect(find.byTooltip('居中聚焦卡片'), findsNothing);
+        await t.tap(overview);
+        await t.pump(const Duration(milliseconds: 350));
+        await t.pumpAndSettle();
+        await t.tap(find.byTooltip('居中聚焦卡片'));
+      } else {
+        if (trigger != 'double tap') {
+          await t.tap(find.byKey(ValueKey('study-tool-$trigger')));
+          await t.pumpAndSettle();
+        }
+        final center = t.getCenter(overview);
+        await t.tapAt(center);
+        await t.pump(const Duration(milliseconds: 80));
+        await t.tapAt(center);
+      }
+      await t.pumpAndSettle();
+      if (trigger == 'pen' || trigger == 'eraser') {
+        expect((actual.zoom, actual.camera), before);
+      } else {
+        expect(actual.zoom, greaterThan(before.$1));
+        expect(overview, findsNothing);
+      }
+      await fixture.close(t);
+    });
+  }
+
+  for (final scale in [.12, .25]) {
+    testWidgets('one selected overview capsule follows the camera at $scale', (
+      t,
+    ) async {
+      final d = sheet()..zoom = scale;
+      for (final (id, x) in [('first', 2000.0), ('second', 3500.0)]) {
+        d.cards.add(
+          StudyCard(
+            id: id,
+            type: 'text',
+            title: id,
+            text: 'Read $id',
+            layer: 'main',
+            rect: Rect.fromLTWH(x, 2100, 260, 240),
+          ),
+        );
+      }
+      await fixture.open(t, fixture.FixtureApi(d.json()));
+      final first = find.byKey(const ValueKey('study-overview/first'));
+      final second = find.byKey(const ValueKey('study-overview/second'));
+      final focus = find.byTooltip('居中聚焦卡片');
+      final open = find.byTooltip('展开阅读或播放');
+      expect(focus, findsNothing);
+      expect(open, findsNothing);
+      for (final card in [first, second]) {
+        await t.tap(card);
+        await t.pump(const Duration(milliseconds: 350));
+        await t.pumpAndSettle();
+        for (final control in [focus, open]) {
+          expect(control.hitTestable(), findsOneWidget);
+          final rect = Rect.fromPoints(
+            t.getTopLeft(control),
+            t.getBottomRight(control),
+          );
+          expect(rect.width, greaterThanOrEqualTo(44));
+          expect(rect.height, greaterThanOrEqualTo(44));
+          expect(rect.bottom, lessThan(t.getTopLeft(card).dy));
+          expect(
+            t
+                .widget<Icon>(
+                  find.descendant(of: control, matching: find.byType(Icon)),
+                )
+                .size,
+            19,
+          );
+        }
+        expect(
+          t.getTopRight(focus).dx,
+          lessThanOrEqualTo(t.getTopLeft(open).dx),
+        );
+        expect(
+          (t.getCenter(focus).dx + t.getCenter(open).dx) / 2,
+          closeTo(t.getCenter(card).dx, .01),
+        );
+      }
+      final original = t.getCenter(focus);
+      final gesture = await t.createGesture(kind: PointerDeviceKind.trackpad);
+      const at = Offset(900, 710);
+      await gesture.panZoomStart(at);
+      await gesture.panZoomUpdate(at, pan: const Offset(72, 32));
+      await t.pump();
+      expect(t.getCenter(focus) - original, const Offset(72, 32));
+      await gesture.panZoomUpdate(at, pan: const Offset(-4000, 0));
+      await t.pump();
+      expect(focus, findsNothing);
+      await gesture.panZoomUpdate(at, pan: Offset.zero);
+      await gesture.panZoomEnd();
+      await t.pumpAndSettle();
+      await t.tap(open);
+      await t.pumpAndSettle();
+      expect(find.text('Read second', findRichText: true), findsOneWidget);
+      expect(focus, findsNothing);
+      await fixture.close(t);
+    });
+  }
+
   testWidgets('zooming out unmounts the card contents and restores them at the same world position', (t) async {
     final d = sheet()..cards.add(StudyCard(
       id: 'page', type: 'text', title: 'Title', text: 'Visible text contents',

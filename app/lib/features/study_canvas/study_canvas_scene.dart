@@ -146,22 +146,40 @@ extension _CanvasScene on StudyCanvasState {
     double labelSize,
     bool selected,
   ) {
-    final chrome = StudyChrome.of(context);
-    return DecoratedBox(
-      key: ValueKey('study-overview/${card.id}'),
-      decoration: BoxDecoration(
-        color: chrome.paper,
-        borderRadius: BorderRadius.circular(Corners.lg),
-        border: Border.all(
-          color: selected ? chrome.accent : chrome.line,
-        ),
-      ),
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          Center(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: Space.md),
+    return Transform.rotate(
+      angle: card.rotation,
+      child: RotatedBox(
+        quarterTurns: card.quarterTurns,
+        child: GestureDetector(
+          key: ValueKey('study-overview/${card.id}'),
+          behavior: HitTestBehavior.opaque,
+          onTapUp: _tool != StudyTool.select
+              ? null
+              : (details) {
+                  if (details.kind == PointerDeviceKind.stylus ||
+                      details.kind == PointerDeviceKind.invertedStylus) {
+                    return;
+                  }
+                  _update(() {
+                    _selection
+                      ..clear()
+                      ..add(card.id);
+                    _detail.clear();
+                    _selectionReady = false;
+                    _regionSelection = _selectionBounds = null;
+                    _selectionPolygon = [];
+                  });
+                },
+          onDoubleTap: _ink || _tool == StudyTool.eraser
+              ? null
+              : () => _centerCard(card),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: chrome.paper,
+              borderRadius: BorderRadius.circular(Corners.lg),
+              border: Border.all(color: selected ? chrome.accent : chrome.line),
+            ),
+            child: Center(
               child: Text(
                 title,
                 maxLines: 2,
@@ -172,16 +190,7 @@ extension _CanvasScene on StudyCanvasState {
               ),
             ),
           ),
-          Align(
-            alignment: Alignment.topRight,
-            child: IconButton(
-              tooltip: l10n.studyOpenMaterial,
-              iconSize: labelSize,
-              icon: const Icon(Icons.open_in_full_rounded),
-              onPressed: () => _openMaterialReader(card),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -248,11 +257,6 @@ extension _CanvasScene on StudyCanvasState {
       math.sqrt(1.25 * 1024 * 1024 / (stage.width * stage.height)),
     );
     Widget cardContents(StudyCard c) {
-      if (!_visibility.showsDetail(c.visualBounds) &&
-          !_runningAside(c) &&
-          c != _textCard) {
-        return overviewCard(c);
-      }
       final child = _card(c);
       if (freezeWorld ||
           cachedInkScene ||
@@ -332,32 +336,41 @@ extension _CanvasScene on StudyCanvasState {
                         a == _textCard ||
                         a.visualBounds.overlaps(cardStage)),
               ))
-                Positioned.fromRect(
-                  key: ValueKey('study-card/${c.id}'),
-                  rect: c.visualBounds.shift(-stage.topLeft),
-                  child: OverflowBox(
-                    minWidth: c.rect.width,
-                    maxWidth: c.rect.width,
-                    minHeight: c.rect.height,
-                    maxHeight: c.rect.height,
-                    child: Transform.rotate(
-                      angle: c.rotation,
-                      child: RepaintBoundary(
-                        child: RotatedBox(
-                          quarterTurns: c.quarterTurns,
-                          child: FittedBox(
-                            fit: BoxFit.fill,
-                            child: SizedBox(
-                              width: c.contentRect.width / c.contentScale,
-                              height: c.contentRect.height / c.contentScale,
-                              child: cardContents(c),
+                if (!_visibility.showsDetail(c.visualBounds) &&
+                    !_runningAside(c) &&
+                    c != _textCard)
+                  Positioned.fromRect(
+                    key: ValueKey('study-card/${c.id}'),
+                    rect: c.rect.shift(-stage.topLeft),
+                    child: overviewCard(c),
+                  )
+                else
+                  Positioned.fromRect(
+                    key: ValueKey('study-card/${c.id}'),
+                    rect: c.visualBounds.shift(-stage.topLeft),
+                    child: OverflowBox(
+                      minWidth: c.rect.width,
+                      maxWidth: c.rect.width,
+                      minHeight: c.rect.height,
+                      maxHeight: c.rect.height,
+                      child: Transform.rotate(
+                        angle: c.rotation,
+                        child: RepaintBoundary(
+                          child: RotatedBox(
+                            quarterTurns: c.quarterTurns,
+                            child: FittedBox(
+                              fit: BoxFit.fill,
+                              child: SizedBox(
+                                width: c.contentRect.width / c.contentScale,
+                                height: c.contentRect.height / c.contentScale,
+                                child: cardContents(c),
+                              ),
                             ),
                           ),
                         ),
                       ),
                     ),
                   ),
-                ),
               for (final o in d.pluginObjects.where(
                 (o) => o.rect.overlaps(stage),
               ))
@@ -436,11 +449,12 @@ extension _CanvasScene on StudyCanvasState {
       faces = {};
       return _canvasWorld(d, (card) {
         final title = _cardHeader(card);
-        final size = (14 / (d.zoom * card.contentScale)).clamp(18.0, 100.0);
+        final size = (14 / d.zoom).clamp(18.0, 100.0);
         final selected = _selection.contains(card.id);
         final key = (card, title, size, selected);
         return faces[key] =
-            previous[key] ?? _overviewCard(card, title, size, selected);
+            previous[key] ??
+            _overviewCard(card, title, size, selected);
       });
     }
 
@@ -640,6 +654,8 @@ extension _CanvasScene on StudyCanvasState {
                     _tool == StudyTool.region ||
                     (_wholeCardSelected && _drawingPointer == null)))
               _rotationHandle(),
+            if (_singleFrameCard case final card? when !_snapshotting)
+              _overviewActions(d, card),
             _cardLinkPreview(d),
             if (_editingConnectionId != null && _tool == StudyTool.select)
               _connectionControls(d),

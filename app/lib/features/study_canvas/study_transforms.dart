@@ -503,6 +503,7 @@ extension _StudyTransforms on StudyCanvasState {
             child: CustomSingleChildLayout(
               delegate: _FloatingLayout(screenBounds, _topBarsBottom, [
                 ..._selectionObstacles,
+                ?_overviewActionRect(d, card),
                 if (showGrips) ...[
                   Rect.fromCircle(center: grip, radius: hitRadius),
                   if (showCorners)
