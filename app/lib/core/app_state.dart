@@ -42,6 +42,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   Map<String, dynamic> health = const {};
 
   List<Course> courses = [];
+  bool coursesLoaded = false;
   bool coursesLoading = false;
   Object? coursesError;
 
@@ -71,6 +72,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     }
     final base = daemon.baseUrl;
     if (_api?.baseUrl == base) return;
+    _courseRequest++;
+    coursesLoaded = false;
     _api = Api(base, daemon.token);
     _restoringFolderBridge = defaultTargetPlatform == TargetPlatform.android;
     try {
@@ -198,6 +201,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       courses = list
           .map((e) => Course((e as Map).cast<String, dynamic>()))
           .toList();
+      coursesLoaded = true;
       coursesError = null;
     } catch (e) {
       if (request == _courseRequest) coursesError = e;

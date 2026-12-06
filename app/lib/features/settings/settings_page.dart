@@ -51,6 +51,7 @@ final _categories = [
     Icons.account_circle_outlined,
     l10n.settingsAccountHint,
     [
+      l10n.onboardReopen,
       l10n.settingsProfileKeyword,
       l10n.sourcesTitle,
       l10n.loginSignIn,
@@ -479,6 +480,14 @@ class _SettingsPageState extends State<SettingsPage> {
       'account' => [
         const SizedBox(height: Space.xl),
         const _AccountSection(),
+        ListTile(
+          leading: const Icon(Icons.school_outlined),
+          title: Text(l10n.onboardReopen),
+          onTap: () {
+            context.read<UiPrefs>().update((p) => p.onboardingRequested = true);
+            ShellNav.goTo(Tabs.home);
+          },
+        ),
         SettingsGroup(
           title: l10n.sourcesTitle,
           icon: Icons.extension_outlined,

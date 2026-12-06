@@ -431,7 +431,7 @@ func TestFolderImportRetractsRemovedRecordingAndTranscript(t *testing.T) {
 	exchange := t.TempDir()
 	a, b := folderIntegratedServer(t, exchange), folderIntegratedServer(t, exchange)
 	for _, device := range []*Server{a, b} {
-		settings := datasync.Settings{Kind: "folder", LocalFolder: exchange, CourseIDs: []string{"pilot"}, Media: true}
+		settings := datasync.Settings{Kind: "folder", LocalFolder: exchange, CourseIDs: []string{"pilot"}, Media: true, Video: new(true)}
 		if _, err := device.Data.Configure(device.Ctx, settings); err != nil {
 			t.Fatal(err)
 		}

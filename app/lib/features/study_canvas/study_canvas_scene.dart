@@ -635,6 +635,18 @@ extension _CanvasScene on StudyCanvasState {
                 ),
               ),
             ),
+            if (widget.standalone && !_newText && d.cards.isEmpty &&
+                d.strokes.isEmpty && d.pluginObjects.isEmpty && d.connections.isEmpty &&
+                _activeDeskDraft == null)
+              Center(child: IgnorePointer(child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: Space.xxl),
+                child: Text(switch (defaultTargetPlatform) {
+                  TargetPlatform.android || TargetPlatform.iOS || TargetPlatform.fuchsia => l10n.emptyCanvasMobileHint,
+                  _ => l10n.emptyCanvasHint,
+                }, textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant)),
+              ))),
             if (Platform.isMacOS)
               const Positioned(
                 top: 0,

@@ -130,8 +130,7 @@ void main() {
     await settle(tester);
     expect(find.text('所选课程在本机的占用'),findsOneWidget);
     await tester.ensureVisible(find.text('同步视频媒体文件'));
-    await tester.tap(find.text('同步视频媒体文件'));
-    await settle(tester);
+    expect(tester.widget<SwitchListTile>(find.widgetWithText(SwitchListTile, '同步视频媒体文件')).value, isFalse);
     final password = find.widgetWithText(TextField, '应用密码');
     final connect = find.widgetWithText(FilledButton, '连接并同步');
     expect(tester.widget<TextField>(password).obscureText, isTrue);
@@ -157,6 +156,36 @@ void main() {
     expect(calls, contains('POST /api/sync/run'));
     await tester.pumpWidget(const SizedBox());
   });
+
+  testWidgets('first folder setup after WebDAV media sync keeps video off', (t) async {
+    t.view.physicalSize = const Size(1000, 2400);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(MaterialApp(home: FolderSyncPage(api: (m, path, [body]) async => {
+      'kind': 'webdav', 'configured': true, 'media': true, 'video': true,
+    })));
+    await settle(t);
+    final tile = find.widgetWithText(SwitchListTile, '同步视频媒体文件');
+    await t.ensureVisible(tile);
+    expect(t.widget<SwitchListTile>(tile).value, isFalse);
+    await t.pumpWidget(const SizedBox());
+  });
+
+  for (final value in [true, false, null]) {
+    testWidgets('saved folder video choice $value survives loading', (t) async {
+      t.view.physicalSize = const Size(1000, 2400);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      await t.pumpWidget(MaterialApp(home: FolderSyncPage(api: (m, path, [body]) async => {
+        'kind': 'folder', 'configured': true, 'media': true, 'video': ?value,
+      })));
+      await settle(t);
+      final tile = find.widgetWithText(SwitchListTile, '同步视频媒体文件');
+      await t.ensureVisible(tile);
+      expect(t.widget<SwitchListTile>(tile).value, value ?? true);
+      await t.pumpWidget(const SizedBox());
+    });
+  }
 
   testWidgets('course sync only shows progress and results from its configured mode', (t) async {
     t.view.physicalSize = const Size(1000, 2400);

@@ -51,7 +51,7 @@ func writeFolderTest(t *testing.T, root, name, body string) {
 }
 func configureTest(t *testing.T, s *Service, folder string) {
 	t.Helper()
-	_, e := s.Configure(context.Background(), Settings{Kind: "folder", LocalFolder: folder, CourseIDs: []string{"local-pilot"}, Media: true})
+	_, e := s.Configure(context.Background(), Settings{Kind: "folder", LocalFolder: folder, CourseIDs: []string{"local-pilot"}, Media: true, Video: new(true)})
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -460,5 +460,28 @@ func TestFolderVideoOptOutAcrossDeleteEditAndResume(t *testing.T) {
 	}
 	if got := read(recoveryPath(br, ConflictDir, "edited.mp4", loser)); got != loser {
 		t.Fatal("conflict copy", got)
+	}
+}
+
+func TestFolderVideoDefaultsAndStoredSettings(t *testing.T) {
+	s, _ := folderFixture(t)
+	in := Settings{Kind: "folder", LocalFolder: t.TempDir(), CourseIDs: []string{"pilot"}, Media: true}
+	for _, want := range []bool{false, true, false} {
+		got, err := s.Configure(t.Context(), in)
+		if err != nil || got.Video == nil || *got.Video != want {
+			t.Fatalf("settings: %+v %v", got, err)
+		}
+		s = &Service{Roots: s.Roots}
+		if *s.folderVideo(nil) != want {
+			t.Fatalf("lost saved video %v", want)
+		}
+		in.Video = new(!want)
+	}
+	s.mu.Lock()
+	s.cfg.Media = true
+	s.cfg.Video = nil
+	s.mu.Unlock()
+	if !*s.folderVideo(nil) || *s.folderVideo(new(false)) {
+		t.Fatal("legacy media or explicit opt-out lost")
 	}
 }

@@ -1,5 +1,6 @@
 import 'dart:ui' show PointerDeviceKind;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -9,6 +10,22 @@ import 'support/desk_capture.dart';
 import 'support/study_ink.dart' show sheet;
 
 void main() {
+  testWidgets('empty notebook hint disappears after its first note', (t) async {
+    final api = fixture.FixtureApi(StudyDocument().json());
+    api.responses['${api.notebookCanvasPath('fixture')}/document'] = api.doc;
+    await fixture.open(t, api, notebook: true);
+    final hint = find.textContaining('添加第一张卡片');
+    expect(hint, findsOneWidget);
+    final mobile = defaultTargetPlatform == TargetPlatform.android;
+    expect(t.widget<Text>(hint).data!, contains(mobile ? '资料夹' : '拖入'));
+    await t.tap(find.byTooltip('插入文字笔记'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byKey(const ValueKey('study-inline-text')), '第一张卡片');
+    await t.tap(find.byTooltip('保存'));
+    await t.pumpAndSettle();
+    expect(hint, findsNothing);
+    await fixture.close(t);
+  }, variant: TargetPlatformVariant({TargetPlatform.android, TargetPlatform.macOS}));
   testWidgets('25 unselected cards at 12% show only paper and titles', (
     t,
   ) async {

@@ -67,6 +67,8 @@ class UiPrefs extends ChangeNotifier {
   // Layout, each null until customized (features/home/home_layout.dart,
   // shell_layout.dart).
   /// The home dashboard's tiles in order, as `module:WxH`.
+  bool onboardingComplete = false;
+  bool onboardingRequested = false;
   List<String>? homeTiles;
 
   /// The desktop rail's destinations in order; the first [railMain] carry
@@ -128,6 +130,8 @@ class UiPrefs extends ChangeNotifier {
     subtitleScale = (m['subtitleScale'] ?? 1.0).toDouble();
     showSubtitles = m['showSubtitles'] ?? true;
     outlineDetailed = m['outlineDetailed'] ?? false;
+    onboardingComplete = m['onboardingComplete'] == true;
+    onboardingRequested = m['onboardingRequested'] == true;
     homeTiles = (m['homeTiles'] as List?)?.cast<String>().toList();
     railOrder = (m['railOrder'] as List?)?.cast<String>().toList();
     railMain = m['railMain'] ?? 4;
@@ -168,6 +172,8 @@ class UiPrefs extends ChangeNotifier {
         'subtitleScale': subtitleScale,
         'showSubtitles': showSubtitles,
         'outlineDetailed': outlineDetailed,
+        'onboardingComplete': onboardingComplete,
+        'onboardingRequested': onboardingRequested,
         'homeTiles': homeTiles,
         'railOrder': railOrder,
         'railMain': railMain,

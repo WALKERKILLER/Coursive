@@ -522,13 +522,39 @@ class AppLocalizationsZh extends AppLocalizations {
   String get homeAllCourses => '全部课程';
 
   @override
-  String get homeFirstCourseTitle => '添加第一门课';
+  String get homeFirstCourseTitle => '连上我的课程';
+
+  @override
+  String get onboardAssistant => '接通 AI 助手（可选）';
+
+  @override
+  String get onboardAssistantBody =>
+      '使用外部模型时，相关转写、笔记和选中内容会发送给你选择的服务商。跳过这一步，学习资料将保留在本机。';
+
+  @override
+  String get onboardStart => '跳过，直接开始学习';
+
+  @override
+  String get onboardExplore => '先逛逛';
+
+  @override
+  String get onboardReopen => '重新打开新手引导';
+
+  @override
+  String get onboardVideoHint =>
+      '有在线播放源的录播可以按需播放。跨设备默认不同步视频文件，需要离线观看时可在课程同步设置中开启。';
+
+  @override
+  String get emptyCanvasMobileHint => '点「插入文字笔记」添加第一张卡片，也可以从资料夹导入文件。';
+
+  @override
+  String get emptyCanvasHint => '拖入课程资料，或点「插入文字笔记」添加第一张卡片。';
 
   @override
   String get homeFirstCourseBody => '从本机导入课堂录像，或连接学校的课程平台，就能开始看课、记笔记和复习。';
 
   @override
-  String get homeFirstCourseConnect => '连接课程平台';
+  String get homeFirstCourseConnect => '查找课程源插件';
 
   @override
   String get homeFirstCourseLocal => '录像、转写和笔记都保存在本机';
