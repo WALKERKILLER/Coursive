@@ -5412,6 +5412,8 @@
   "bridgeCloudUpload": "允许上传此文件",
   "bridgeCloudReview": "查看单文件授权",
   "bridgeCloudHelp": "服务商将收到文件名并返回上传地址。发送文件前还会向你确认接收地址。",
+  "bridgeDifferentUploadHost": "此上传地址不属于 MinerU 服务域名，请核对接收地址后再同意。",
+  "bridgeScheduleAdded": "已添加日程",
   "bridgeUploadHelp": "仅将所列指纹对应的文件发送到此接收地址。",
   "bridgeLocalFull": "在本机转写整份资料",
   "bridgeLocalClip": "在本机转写所选时间段"

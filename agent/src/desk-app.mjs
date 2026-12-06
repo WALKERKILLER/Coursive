@@ -14,7 +14,7 @@ export const appTools=[
  tool("list_canvases","Discover canvas metadata.",{query:str,course_id:str,offset:num,limit:num}),
  tool("list_courses","List synced courses.",{query:str}),
  tool("list_lectures","List lessons and local recording/transcript readiness.",{course_id:str,query:str},["course_id"]),
- tool("list_schedule","Read the learning schedule in an optional inclusive date range.",{from:str,to:str}),
+ tool("list_schedule","Read schedule entries for courses in the authorized canvas, within an optional inclusive date range.",{from:str,to:str}),
  tool("propose_schedule","Request a learner-reviewed calendar addition.",{title:str,due_date:str,due_time:str,kind:{enum:["task","homework","exam","activity","deadline"]},detail:str,course_id:str,lecture_id:str,request_id:str},["title","due_date"]),
  tool("request_lecture_download","Request foreground approval for local video, slides or courseware downloads.",{lecture_ids:{type:"array",items:str,minItems:1,maxItems:32},kinds:{type:"array",items:{enum:["video","slides","courseware"]}},request_id:str},["lecture_ids"]),
  tool("request_material_prepare","Request local transcription or separately consented MinerU processing of the bound file.",{canvas_id:str,path:str,action:{enum:["asr_clip","asr_full","mineru"]},range_ms:{type:"array",items:num,minItems:2,maxItems:2},request_id:str},["canvas_id","path","action"]),

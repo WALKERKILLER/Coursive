@@ -178,12 +178,14 @@ func (s *Server) applyStudyTask(ctx context.Context, a *appAction) error {
 	case "propose_schedule":
 		it := q.schedule()
 		course, ext := s.scheduleCreationInputs(ctx, it)
-		r, e := s.Lib.SaveScheduleOperation(ctx, digest([]byte(a.ID)), it, course, ext)
+		r, e := s.Lib.SaveDeskScheduleOperation(ctx, digest([]byte(a.ID)), it, course, ext)
 		if e != nil {
 			return studyError(e)
 		}
 		a.Receipt = map[string]any{"item_id": r.ID, "duplicate": r.Duplicate}
 		if r.Created {
+			a.Receipt["undo_id"] = "schedule-" + a.ID
+			a.Receipt["undo_available"] = true
 			s.scheduleChanged(r.ID)
 		}
 	case "request_lecture_download":
@@ -192,7 +194,7 @@ func (s *Server) applyStudyTask(ctx context.Context, a *appAction) error {
 			if s.Jobs == nil {
 				return apiError{503, "下载队列不可用"}
 			}
-			enqueue = s.Jobs.Enqueue
+			enqueue = s.Jobs.EnqueueReviewedDownload
 		}
 		var ids []string
 		for _, id := range q.Lectures {
@@ -301,4 +303,13 @@ func (s *Server) startDeskPreparation(a *appAction, q studyTaskInput) {
 		a.Challenge = ""
 		s.publishAction(a)
 	}()
+}
+
+func (s *Server) undoDeskSchedule(ctx context.Context, id string) (any, error) {
+	item, err := s.Lib.UndoDeskScheduleOperation(ctx, digest([]byte(id)))
+	if err != nil {
+		return nil, studyError(err)
+	}
+	s.scheduleChanged(item)
+	return map[string]any{"undone": true, "item_id": item, "undo_available": false}, nil
 }

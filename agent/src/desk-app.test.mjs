@@ -29,6 +29,8 @@ test("app and view grants stay private, status polling is read-only", async t=>{
  assert.deepEqual(JSON.parse(returned[0].text).binding,{canvas_id:"nb:fixture",base:"base"});
  await call("read_material_passage",{canvas_id:"nb:fixture",path:"a.md"});
  assert.deepEqual(seen.map(x=>x[1]),["Bearer pair-only","Bearer catalog-grant","Bearer catalog-grant","Bearer catalog-grant","Bearer view-grant"]);
+ await call("list_schedule",{});
+ assert.deepEqual(seen.at(-1),["/desk/app/tool/list_schedule","Bearer view-grant"]);
  assert.deepEqual(deskTools.map(t=>t.name),["canvas_map","source_slice","locate","propose"]);
  assert.ok(appTools.some(t=>t.name==="get_action_status"));
 });

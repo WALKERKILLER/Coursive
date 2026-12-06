@@ -15,7 +15,7 @@ app (Flutter) ── HTTP + SSE on 127.0.0.1, per-run token ──▶ daemon (Go
 agent host (Node.js) ── HTTP with a per-run token ──▶ daemon (its only data source)
 ```
 
-The external MCP client exchanges a local descriptor for a catalog session and a focus-scoped workspace grant. The daemon performs confined folder operations, persists undo receipts and verifies evidence. Flutter receives navigation and receipt events and merges receipts with its local edit history. The foreground app owns proposal acceptance and per-file cloud consent. [Bridge contract](specs/0041-external-mcp-canvas-and-material-bridge.md)
+The external MCP client exchanges a local descriptor for a catalog session. A learner-authorized canvas and its focus acknowledgment establish a separate workspace grant. The daemon performs confined folder operations, persists undo receipts and verifies evidence. Flutter receives navigation and receipt events and merges receipts with its local edit history. The foreground app owns proposal acceptance and per-file cloud consent. [Bridge contract](specs/0041-external-mcp-canvas-and-material-bridge.md)
 
 The app starts the daemon and the daemon supervises everything else: the agent host when the assistant runtime is installed, and one process per enabled source provider. The app opens on the local library as soon as the daemon answers; no account, sign-in or provider is needed to start.
 

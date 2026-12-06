@@ -56,7 +56,7 @@ func TestReviewedUploadEnforcesResolvedDestinationAtTransport(t *testing.T) {
 				t.Fatal(err)
 			}
 			asked := 0
-			ctx := ReviewUpload(t.Context(), "flash", svc.Status().Options, func(_ context.Context, url string) error {
+			ctx := ReviewUpload(t.Context(), "flash", svc.Status().Options, svc.Status().CredentialFingerprint, func(_ context.Context, url string) error {
 				asked++
 				if allow && url == destination {
 					return nil
@@ -76,4 +76,30 @@ func TestReviewedUploadEnforcesResolvedDestinationAtTransport(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestReviewedParseRejectsRotatedCredentialBeforeProviderContact(t *testing.T) {
+	dir := t.TempDir()
+	svc := NewService(filepath.Join(dir, "settings"), nil, nil)
+	svc.token = "synthetic-first-same-tail"
+	status := svc.Status()
+	ctx := ReviewUpload(t.Context(), status.Mode, status.Options, status.CredentialFingerprint, nil)
+	svc.token = "synthetic-second-same-tail"
+	var contacted atomic.Bool
+	svc.hc.Transport = denyProviderContact(func() { contacted.Store(true) })
+	file := filepath.Join(dir, "input.pdf")
+	if err := os.WriteFile(file, []byte("synthetic local document"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	_, _, err := svc.Parse(ctx, file, filepath.Join(dir, "result"), func(string, float64) {})
+	if err == nil || contacted.Load() {
+		t.Fatal("credential change reached provider")
+	}
+}
+
+type denyProviderContact func()
+
+func (d denyProviderContact) RoundTrip(*http.Request) (*http.Response, error) {
+	d()
+	return nil, errors.New("unexpected contact")
 }

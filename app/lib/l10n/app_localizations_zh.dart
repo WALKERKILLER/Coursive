@@ -9035,6 +9035,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get bridgeCloudHelp => '服务商将收到文件名并返回上传地址。发送文件前还会向你确认接收地址。';
 
   @override
+  String get bridgeDifferentUploadHost => '此上传地址不属于 MinerU 服务域名，请核对接收地址后再同意。';
+
+  @override
+  String get bridgeScheduleAdded => '已添加日程';
+
+  @override
   String get bridgeUploadHelp => '仅将所列指纹对应的文件发送到此接收地址。';
 
   @override

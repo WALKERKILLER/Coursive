@@ -24,6 +24,7 @@ import (
 )
 
 type deskPreparation struct {
+	Credential  [32]byte       `json:"-"`
 	Size        int64          `json:"size"`
 	Fingerprint string         `json:"sha256"`
 	Provider    string         `json:"provider,omitempty"`
@@ -63,6 +64,7 @@ func (s *Server) describePreparation(ctx context.Context, q studyTaskInput) (*de
 		v.Destination = mineru.UploadRequestEndpoint(st.Mode)
 		v.Mode = st.Mode
 		v.Options = st.Options
+		v.Credential = st.CredentialFingerprint
 		limit = st.MaxBytes
 		if v.Destination == "" {
 			return nil, apiError{409, "未知的云服务目标"}
@@ -154,7 +156,7 @@ func (s *Server) runPreparation(ctx context.Context, a *appAction, q studyTaskIn
 		}
 		return s.checkPreparation(ctx, q, expected)
 	}
-	guarded := mineru.ReviewUpload(ctx, expected.Mode, expected.Options, gate)
+	guarded := mineru.ReviewUpload(ctx, expected.Mode, expected.Options, expected.Credential, gate)
 	info, e := s.Lib.PrepareFolderPDF(guarded, q.Canvas, q.Path, reviewedDeskParser{s.deskParser(), expected})
 	if e != nil {
 		return nil, e

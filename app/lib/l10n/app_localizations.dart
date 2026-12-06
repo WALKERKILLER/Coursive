@@ -15885,6 +15885,18 @@ abstract class AppLocalizations {
   /// **'服务商将收到文件名并返回上传地址。发送文件前还会向你确认接收地址。'**
   String get bridgeCloudHelp;
 
+  /// No description provided for @bridgeDifferentUploadHost.
+  ///
+  /// In zh, this message translates to:
+  /// **'此上传地址不属于 MinerU 服务域名，请核对接收地址后再同意。'**
+  String get bridgeDifferentUploadHost;
+
+  /// No description provided for @bridgeScheduleAdded.
+  ///
+  /// In zh, this message translates to:
+  /// **'已添加日程'**
+  String get bridgeScheduleAdded;
+
   /// No description provided for @bridgeUploadHelp.
   ///
   /// In zh, this message translates to:

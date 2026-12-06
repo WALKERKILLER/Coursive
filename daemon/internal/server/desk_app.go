@@ -33,9 +33,9 @@ func toolCapability(name string) appCapability {
 	switch name {
 	case "list_courses", "list_lectures", "list_canvases", "get_action_status":
 		return catalogMetadata
-	case "create_canvas", "open_canvas":
+	case "create_canvas", "open_canvas", "request_lecture_download", "propose_schedule":
 		return requestReview
-	case "import_materials", "organize_folder", "search_library", "list_folder", "read_material_passage", "read_transcript":
+	case "list_schedule", "request_material_prepare", "import_materials", "organize_folder", "search_library", "list_folder", "read_material_passage", "read_transcript":
 		return workspaceContent
 	}
 	return 0
@@ -380,6 +380,9 @@ func (s *Server) runAppTool(w http.ResponseWriter, r *http.Request, g appGrant) 
 }
 func (s *Server) actionStatus(a *appAction) map[string]any {
 	out := map[string]any{"request_id": a.ID, "state": a.State}
+	if a.Name == "propose_schedule" {
+		out["undo_available"] = a.Receipt["undo_available"] == true && !a.Undone
+	}
 	if id, ok := a.Receipt["request_id"].(string); ok {
 		out["request_id"] = id
 	}
@@ -542,6 +545,15 @@ func (s *Server) decideAppAction(w http.ResponseWriter, r *http.Request) (any, e
 	defer b.mu.Unlock()
 	b.expire(time.Now())
 	a := b.actions[r.PathValue("id")]
+	if r.PathValue("decision") == "undo" {
+		if id, ok := strings.CutPrefix(r.PathValue("id"), "schedule-"); ok {
+			result, err := s.undoDeskSchedule(r.Context(), id)
+			if err == nil && b.actions[id] != nil {
+				b.actions[id].Undone = true
+			}
+			return result, err
+		}
+	}
 	if a == nil && r.PathValue("decision") == "undo" {
 		return s.undoFolder(r.Context(), r.PathValue("id"))
 	}
@@ -573,6 +585,16 @@ func (s *Server) decideAppAction(w http.ResponseWriter, r *http.Request) (any, e
 		if a.State != "accepted" {
 			return nil, library.ErrStudyConflict
 		}
+		if a.Name == "propose_schedule" {
+			if a.Receipt["undo_available"] != true {
+				return nil, apiError{409, "此回执未创建日程"}
+			}
+			result, err := s.undoDeskSchedule(r.Context(), a.ID)
+			if err == nil {
+				a.Undone = true
+			}
+			return result, err
+		}
 		if !a.Undone {
 			if a.Name != "open_canvas" && a.Name != "create_canvas" {
 				return nil, library.ErrStudyConflict
@@ -590,7 +612,7 @@ func (s *Server) decideAppAction(w http.ResponseWriter, r *http.Request) (any, e
 	default:
 		return nil, library.ErrStudyInvalid
 	}
-	return map[string]any{"request_id": a.ID, "state": a.State, "phase": a.Phase, "undo_available": a.Name == "open_canvas" || a.Name == "create_canvas" || a.Name == "import_materials" || a.Name == "organize_folder", "open": a.Approved && a.State == "pending", "canvas_id": a.Target, "receipt": a.Receipt}, nil
+	return map[string]any{"request_id": a.ID, "state": a.State, "phase": a.Phase, "undo_available": a.Name == "propose_schedule" && a.Receipt["undo_available"] == true && !a.Undone || a.Name == "open_canvas" || a.Name == "create_canvas" || a.Name == "import_materials" || a.Name == "organize_folder", "open": a.Approved && a.State == "pending", "canvas_id": a.Target, "receipt": a.Receipt}, nil
 }
 func (s *Server) applyAppAction(ctx context.Context, a *appAction) error {
 	switch a.Name {

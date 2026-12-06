@@ -27,7 +27,16 @@ class _Actions extends Api {
       failOnce = false;
       throw StateError("下载队列不可用");
     }
-    if (pending.first['action'] == 'create_canvas' && path.endsWith('/accept')) {
+    if (path.endsWith('/undo')) return {'undone': true};
+    if (pending.first['action'] == 'propose_schedule' &&
+        path.endsWith('/accept')) {
+      pending.clear();
+      return {
+        'receipt': {'undo_id': 'schedule-receipt'},
+      };
+    }
+    if (pending.first['action'] == 'create_canvas' &&
+        path.endsWith('/accept')) {
       pending.first['approved'] = true;
     } else {
       pending.clear();
@@ -102,7 +111,7 @@ void main() {
     inbox.dispose();
     await app.stream.close();
   });
-testWidgets(
+  testWidgets(
     'a cloud upload requires review of the specific file and resolved endpoint',
     (t) async {
       final app = _App();
@@ -159,6 +168,7 @@ testWidgets(
           fingerprint,
           'MinerU',
           destination,
+          '请核对接收地址',
         ]) {
           expect(
             find.descendant(
@@ -190,6 +200,44 @@ testWidgets(
       await app.stream.close();
     },
   );
+  testWidgets('a confirmed schedule offers receipt undo above the page', (
+    t,
+  ) async {
+    final app = _App();
+    late BuildContext host;
+    await t.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        locale: const Locale('zh'),
+        home: Builder(
+          builder: (ctx) {
+            host = ctx;
+            return const Scaffold(body: SizedBox.expand());
+          },
+        ),
+      ),
+    );
+    final inbox = ExternalActionInbox(app, host);
+    app.api.pending.add({
+      'request_id': 'schedule',
+      'caller': 'MCP',
+      'action': 'propose_schedule',
+      'input': {'title': 'Review'},
+    });
+    await inbox.refresh();
+    await t.pumpAndSettle();
+    await t.tap(find.text('确认执行'));
+    await t.pumpAndSettle();
+    expect(find.text('已添加日程'), findsOneWidget);
+    expect(find.byType(SnackBar), findsNothing);
+    await t.tap(find.text('撤销'));
+    await t.pumpAndSettle();
+    expect(app.api.decisions.last, '/api/desk-actions/schedule-receipt/undo');
+    expect(find.byType(MaterialBanner), findsNothing);
+    inbox.dispose();
+    await app.stream.close();
+  });
   testWidgets(
     'download confirmation errors replace stale feedback and allow retry',
     (t) async {

@@ -193,6 +193,7 @@ func TestAppBridgeExpiryDismissAndLoopback(t *testing.T) {
 	}
 	created := f.tool(key, "create_canvas", map[string]string{"title": "Created"}, 200).(map[string]any)
 	createdID := created["request_id"].(string)
+	f.decide(createdID, "accept")
 
 	f.server.bridge.actions[createdID].Deadline = time.Now().Add(-time.Minute)
 	status = f.tool(key, "get_action_status", map[string]string{"request_id": createdID}, 200).(map[string]any)

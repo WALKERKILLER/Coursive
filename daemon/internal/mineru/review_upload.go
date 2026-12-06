@@ -7,15 +7,16 @@ import (
 
 type uploadReviewKey struct{}
 type uploadReview struct {
-	mode      string
-	options   Options
-	authorize func(context.Context, string) error
+	mode       string
+	options    Options
+	credential [32]byte
+	authorize  func(context.Context, string) error
 }
 
 // ReviewUpload pins the provider recipe and asks for the resolved storage
 // destination immediately before sending the private local snapshot.
-func ReviewUpload(ctx context.Context, mode string, options Options, authorize func(context.Context, string) error) context.Context {
-	return context.WithValue(ctx, uploadReviewKey{}, uploadReview{mode, options, authorize})
+func ReviewUpload(ctx context.Context, mode string, options Options, credential [32]byte, authorize func(context.Context, string) error) context.Context {
+	return context.WithValue(ctx, uploadReviewKey{}, uploadReview{mode, options, credential, authorize})
 }
 func UploadRequestEndpoint(mode string) string {
 	switch mode {

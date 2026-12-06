@@ -168,7 +168,7 @@ class ExternalActionInbox with WidgetsBindingObserver {
 
   Future<void> _decide(String id, String action, [String? challenge]) async {
     try {
-      await app.api.post(
+      final result = await app.api.post(
         '/api/desk-actions/$id/$action',
         challenge == null ? null : {'challenge': challenge},
       );
@@ -176,11 +176,55 @@ class ExternalActionInbox with WidgetsBindingObserver {
       _banner?.close();
       _shown = null;
       _banner = null;
+      if (result case {'receipt': final Map receipt}) {
+        if (receipt['undo_id'] case final String id) _offerScheduleUndo(id);
+      }
       await refresh();
     } catch (error) {
       _error(error);
       await refresh();
     }
+  }
+
+  Timer? _undoExpiry;
+  ScaffoldFeatureController<MaterialBanner, MaterialBannerClosedReason>?
+  _scheduleBanner;
+
+  void _offerScheduleUndo(String id) {
+    final l = AppLocalizations.of(context);
+    _undoExpiry?.cancel();
+    _scheduleBanner?.close();
+    final banner = ScaffoldMessenger.of(context).showMaterialBanner(
+      MaterialBanner(
+        content: Text(l.bridgeScheduleAdded),
+        actions: [
+          TextButton(
+            onPressed: () => _scheduleBanner?.close(),
+            child: Text(l.commonClose),
+          ),
+          TextButton(
+            onPressed: () async {
+              _scheduleBanner?.close();
+              try {
+                await app.api.post('/api/desk-actions/$id/undo');
+              } catch (error) {
+                _error(error);
+              }
+            },
+            child: Text(l.commonUndo),
+          ),
+        ],
+      ),
+    );
+    _scheduleBanner = banner;
+    _undoExpiry = Timer(const Duration(seconds: 6), () {
+      if (!_closed && context.mounted && identical(banner, _scheduleBanner)) {
+        banner.close();
+      }
+    });
+    banner.closed.then((_) {
+      if (identical(banner, _scheduleBanner)) _scheduleBanner = null;
+    });
   }
 
   void _error(Object error) {
@@ -194,6 +238,7 @@ class ExternalActionInbox with WidgetsBindingObserver {
 
   void dispose() {
     _closed = true;
+    _undoExpiry?.cancel();
     app.removeListener(_connectionChanged);
     _events.cancel();
     WidgetsBinding.instance.removeObserver(this);
@@ -208,6 +253,12 @@ class ExternalActionDetails extends StatelessWidget {
     final l = AppLocalizations.of(context);
     final input = request['input'] as Map;
     final name = request['action'];
+    final upload = request['upload_destination'] as String?;
+    final host = upload == null
+        ? null
+        : Uri.tryParse(upload)?.host.toLowerCase();
+    final warnUpload =
+        host != null && host != 'mineru.net' && !host.endsWith('.mineru.net');
     final label = switch (name) {
       'create_canvas' => l.bridgeCreate,
       'open_canvas' => l.bridgeOpen,
@@ -248,8 +299,8 @@ class ExternalActionDetails extends StatelessWidget {
               '${p['size']} B · SHA-256 ${p['sha256']}',
               if (p['provider'] != null)
                 '${p['provider']} · ${p['destination']}',
-              if (request['upload_destination'] != null)
-                '${request['upload_destination']}',
+              ?upload,
+              if (warnUpload) l.bridgeDifferentUploadHost,
             ],
             for (final path in input['paths'] as List? ?? []) '$path',
             for (final op in input['ops'] as List? ?? [])
@@ -259,7 +310,9 @@ class ExternalActionDetails extends StatelessWidget {
                 if (op['to'] != null) '→ ${op['to']}',
               ].join(' '),
             if (name == 'create_canvas')
-              input['open_in_app'] == false ? l.bridgeCreateOnly : l.bridgeAlsoOpen,
+              input['open_in_app'] == false
+                  ? l.bridgeCreateOnly
+                  : l.bridgeAlsoOpen,
           ].join('\n'),
         ),
       ),

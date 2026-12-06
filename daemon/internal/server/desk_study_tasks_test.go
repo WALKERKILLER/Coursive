@@ -3,6 +3,7 @@ package server
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"encoding/binary"
 	"encoding/json"
 	"errors"
@@ -22,12 +23,13 @@ import (
 )
 
 type recordingCloud struct {
-	bytes atomic.Int64
-	mode  atomic.Value
+	credential atomic.Uint32
+	bytes      atomic.Int64
+	mode       atomic.Value
 }
 
 func (p *recordingCloud) Status() mineru.Status {
-	return mineru.Status{Mode: p.mode.Load().(string), MaxBytes: 1 << 20}
+	return mineru.Status{CredentialFingerprint: [32]byte{byte(p.credential.Load())}, Mode: p.mode.Load().(string), MaxBytes: 1 << 20}
 }
 func (p *recordingCloud) Parse(ctx context.Context, file, out string, _ mineru.Progress) (int, string, error) {
 	if e := mineru.ConfirmUpload(ctx, "https://storage.example.test/course/one.pdf?sig=private-fixture"); e != nil {
@@ -63,7 +65,7 @@ func (f *appFixture) waitPhase(id, want string) string {
 	return ""
 }
 func TestPerFileCloudReviewSendsZeroBytesUntilDestinationConsent(t *testing.T) {
-	for _, scenario := range []string{"dismiss", "cancel-at-upload", "changed-file", "changed-provider", "approved"} {
+	for _, scenario := range []string{"dismiss", "cancel-at-upload", "changed-file", "changed-provider", "changed-credential", "changed-before-reservation", "approved"} {
 		t.Run(scenario, func(t *testing.T) {
 			f := newAppFixture(t)
 			p := new(recordingCloud)
@@ -94,6 +96,14 @@ func TestPerFileCloudReviewSendsZeroBytesUntilDestinationConsent(t *testing.T) {
 			consent := "/api/desk-actions/" + id + "/consent"
 			f.call("POST", consent, f.server.ScheduledToken, map[string]string{"challenge": code}, 403)
 			f.call("POST", consent, f.server.Token, map[string]string{"challenge": "stale"}, 409)
+			if scenario == "changed-before-reservation" {
+				p.credential.Add(1)
+				f.call("POST", consent, f.server.Token, map[string]string{"challenge": code}, 412)
+				if p.bytes.Load() != 0 {
+					t.Fatal("file sent after credential change")
+				}
+				return
+			}
 			f.call("POST", consent, f.server.Token, map[string]string{"challenge": code}, 200)
 			upload := f.waitPhase(id, "upload")
 			if upload == code || upload == "" || p.bytes.Load() != 0 {
@@ -120,8 +130,12 @@ func TestPerFileCloudReviewSendsZeroBytesUntilDestinationConsent(t *testing.T) {
 				}
 				f.call("POST", consent, f.server.Token, map[string]string{"challenge": upload}, 412)
 				f.waitPhase(id, "expired")
-			case "changed-provider":
-				p.mode.Store("precise")
+			case "changed-provider", "changed-credential":
+				if scenario == "changed-provider" {
+					p.mode.Store("precise")
+				} else {
+					p.credential.Add(1)
+				}
 				f.call("POST", consent, f.server.Token, map[string]string{"challenge": upload}, 412)
 				f.waitPhase(id, "expired")
 			case "approved":
@@ -155,12 +169,13 @@ func TestLocalMaterialASRAndSchedule(t *testing.T) {
 	input := map[string]string{"request_id": "schedule-one", "title": "Review", "due_date": "2026-12-14", "kind": "task", "course_id": "math"}
 	req := f.tool(key, "propose_schedule", input, 200).(map[string]any)
 	id := req["request_id"].(string)
-	if rows := f.tool(key, "list_schedule", map[string]string{}, 200).([]any); len(rows) != 0 {
+	f.tool(key, "list_schedule", map[string]string{}, 403)
+	if rows := f.tool(scope, "list_schedule", map[string]string{}, 200).([]any); len(rows) != 0 {
 		t.Fatal("unconfirmed calendar write")
 	}
 	f.decide(id, "accept")
 	f.decide(id, "accept")
-	r := f.tool(key, "list_schedule", map[string]string{"from": "2026-12-14", "to": "2026-12-14"}, 200).([]any)
+	r := f.tool(scope, "list_schedule", map[string]string{"from": "2026-12-14", "to": "2026-12-14"}, 200).([]any)
 	if len(r) != 1 {
 		t.Fatal(r)
 	}
@@ -242,7 +257,7 @@ func TestExternalStudyWorkflowFromClosedCanvas(t *testing.T) {
 	calls := 0
 	f.server.bridge.download = func(c context.Context, id string, kinds []string) ([]store.Job, error) {
 		calls++
-		return manager.Enqueue(c, id, kinds)
+		return manager.EnqueueReviewedDownload(c, id, kinds)
 	}
 	download := f.tool(key, "request_lecture_download", map[string]any{"lecture_ids": []string{"math-1"}}, 200).(map[string]any)
 	if calls != 0 {
@@ -298,4 +313,77 @@ func TestExternalStudyWorkflowFromClosedCanvas(t *testing.T) {
 		}
 	}
 
+}
+
+func TestDeskScheduleReceiptProtectsEditsAndDuplicates(t *testing.T) {
+	f := newAppFixture(t)
+	key := f.grant()["key"].(string)
+	_, scope := f.createBound(key)
+	ctx := t.Context()
+	add := func(title, nonce, course string) map[string]any {
+		req := f.tool(key, "propose_schedule", map[string]string{"request_id": nonce, "title": title, "course_id": course, "due_date": "2026-12-14", "kind": "task"}, 200).(map[string]any)
+		return f.decide(req["request_id"].(string), "accept")
+	}
+	a := add("Review", "original", "math")
+	id := a["request_id"].(string)
+	receipt := a["receipt"].(map[string]any)
+	if a["undo_available"] != true || f.tool(key, "get_action_status", map[string]string{"request_id": id}, 200).(map[string]any)["undo_available"] != true {
+		t.Fatal("missing schedule undo")
+	}
+	dup := add("Review", "same-title", "math")
+	if dup["undo_available"] != false {
+		t.Fatal("duplicate can be undone")
+	}
+	f.call("POST", "/api/desk-actions/"+dup["request_id"].(string)+"/undo", f.server.Token, nil, 409)
+	add("Private", "other-course", "science")
+	rows := f.tool(scope, "list_schedule", map[string]string{}, 200).([]any)
+	if len(rows) != 1 || rows[0].(map[string]any)["title"] != "Review" {
+		t.Fatal("course isolation")
+	}
+	row, err := f.server.St.ScheduleItem(ctx, receipt["item_id"].(string))
+	if err != nil {
+		t.Fatal(err)
+	}
+	row.Title = "Edited by learner"
+	if err = f.server.Lib.SaveScheduleItem(ctx, row, nil); err != nil {
+		t.Fatal(err)
+	}
+	f.call("POST", "/api/desk-actions/"+id+"/undo", f.server.Token, nil, 409)
+	if kept, e := f.server.St.ScheduleItem(ctx, row.ID); e != nil || kept.Title != row.Title {
+		t.Fatal("edited schedule lost", e)
+	}
+	b := add("Remove me", "untouched", "math")
+	r := b["receipt"].(map[string]any)
+	delete(f.server.bridge.actions, b["request_id"].(string))
+	for range 2 {
+		if f.decide(r["undo_id"].(string), "undo")["undone"] != true {
+			t.Fatal("durable undo")
+		}
+	}
+	if _, err = f.server.St.ScheduleItem(ctx, r["item_id"].(string)); !errors.Is(err, sql.ErrNoRows) {
+		t.Fatal(err)
+	}
+}
+
+func TestReviewedDownloadKeepsPausedJob(t *testing.T) {
+	f := newAppFixture(t)
+	m := jobs.New(f.server.St, f.server.Lib, nil, nil, nil, f.server.Bus)
+	f.server.Jobs = m
+	ctx := t.Context()
+	original := store.Job{ID: "math-1-video", CourseID: "math", LectureID: "math-1", Kind: "video", State: "paused", Title: "Existing"}
+	if err := f.server.St.PutJob(ctx, original); err != nil {
+		t.Fatal(err)
+	}
+	key := f.grant()["key"].(string)
+	r := f.tool(key, "request_lecture_download", map[string]any{"lecture_ids": []string{"math-1"}, "kinds": []string{"video", "slides"}}, 200).(map[string]any)
+	accepted := f.decide(r["request_id"].(string), "accept")
+	if len(accepted["receipt"].(map[string]any)["job_ids"].([]any)) != 2 {
+		t.Fatal(accepted)
+	}
+	for kind, want := range map[string]string{"video": "paused", "slides": "queued"} {
+		job, err := f.server.St.Job(ctx, "math-1-"+kind)
+		if err != nil || job.State != want {
+			t.Fatal(job, err)
+		}
+	}
 }
