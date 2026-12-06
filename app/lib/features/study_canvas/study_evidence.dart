@@ -430,10 +430,20 @@ extension _StudyEvidence on StudyCanvasState {
 
   /// The canvas area between the top controls and the pen dock.
   Rect _openArea() {
+    final drawer = _drawerKey.currentState;
+    var available = _viewport.width;
+    if (drawer?.expanded == true) {
+      final covered = drawer!.drawerWidth(available);
+      if ((!drawer.pinned && covered > available / 2) || available - covered <= Space.lg * 2) {
+        drawer.dismiss();
+      } else {
+        available -= covered;
+      }
+    }
     return Rect.fromLTRB(
       Space.lg,
       _topBarsBottom + Space.xxxl,
-      _viewport.width - Space.lg,
+      available - Space.lg,
       _viewport.height - Space.huge,
     );
   }

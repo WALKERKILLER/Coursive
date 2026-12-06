@@ -248,14 +248,25 @@ void main() {
     await fixture.close(t);
   });
 
-  testWidgets('the canvas conversation opens in a card and leaves the toolbar available', (t) async {
-    final key = await fixture.open(t, fixture.FixtureApi(sheet().json()));
-    await t.tap(find.byKey(const ValueKey('study-ai-tab')));
-    await t.pumpAndSettle();
-    final card = key.currentState!.document!.cards.singleWhere((c) => c.type == 'conversation');
-    final frame = find.byKey(ValueKey('study-card/${card.id}'));
-    expect(find.descendant(of: frame, matching: find.byType(TextField)), findsOneWidget);
-    expect(find.byTooltip('页面与材料').hitTestable(), findsOneWidget);
-    await fixture.close(t);
-  });
+  testWidgets(
+    'the canvas conversation opens over the canvas and leaves the toolbar available',
+    (t) async {
+      final key = await fixture.open(t, fixture.FixtureApi(sheet().json()));
+      await t.tap(find.byKey(const ValueKey('study-ai-tab')));
+      await t.pumpAndSettle();
+      expect(
+        key.currentState!.document!.cards.where(
+          (c) => c.type == 'conversation',
+        ),
+        isEmpty,
+      );
+      final frame = find.byKey(const ValueKey('canvas-drawer'));
+      expect(
+        find.descendant(of: frame, matching: find.byType(TextField)),
+        findsOneWidget,
+      );
+      expect(find.byTooltip('页面与材料').hitTestable(), findsOneWidget);
+      await fixture.close(t);
+    },
+  );
 }

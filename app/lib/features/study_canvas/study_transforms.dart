@@ -310,16 +310,16 @@ extension _StudyTransforms on StudyCanvasState {
       : null;
 
   bool get _regionCanTransform =>
-      !_quickAsk && document!.canRotateSelection(_selection, _detail.strokeIds);
+      document!.canRotateSelection(_selection, _detail.strokeIds);
 
   Widget _transformFrame() {
     final d = document!;
     if (_drawingPointer != null ||
         _snapshotting ||
-        (!_selectionReady && (_quickAsk || _detail.objectId != null))) {
+        (!_selectionReady && _detail.objectId != null)) {
       return const SizedBox.shrink();
     }
-    if (_groupSelected && (!_groupTransform || _quickAsk)) return const SizedBox.shrink();
+    if (_groupSelected && !_groupTransform) return const SizedBox.shrink();
     final bounds = _selectionReady ? _selectionBounds : _boundsOfSelection();
     if (bounds == null) return const SizedBox.shrink();
     final single = _singleFrameCard;
@@ -345,7 +345,7 @@ extension _StudyTransforms on StudyCanvasState {
           corners,
           showGrips: showGrips,
           showCorners: single?.collapsed != true,
-          card: !_quickAsk && (_tool == StudyTool.select || _tool == StudyTool.region) ? single : null,
+          card: (_tool == StudyTool.select || _tool == StudyTool.region) ? single : null,
         ),
       ),
     );

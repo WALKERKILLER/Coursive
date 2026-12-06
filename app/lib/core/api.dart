@@ -178,6 +178,9 @@ class Api {
   Future<Map> materialPassage(String id, String path, {int offset = 0, int limit = 2000}) async =>
       await get('${canvasPath(id)}/folder/passage', {'path': path, 'offset': '$offset', 'limit': '$limit'}) as Map;
 
+  Future<Map> verifyMaterialPassage(String id, String path, {required int offset, required int end, required String fingerprint}) async =>
+      await get('${canvasPath(id)}/folder/passage', {'path': path,'offset':'$offset','limit':'${end-offset}','fingerprint':fingerprint}) as Map;
+
   /// Card, connection and file inventory, optionally ranked by viewport.
   Future<Map> canvasManifest(String id, {List<double>? viewport, int? maxBytes}) async =>
       await get('${canvasPath(id)}/manifest', {

@@ -146,7 +146,7 @@ extension _StudyShelf on StudyCanvasState {
         await _import(courseware: a.data as String, wholeCourse: true, at: at);
         return;
       case 'new-thread':
-        await _startConversation(bind: false, at: at);
+        await _startConversation(bind: false);
         return;
       case 'thread':
         final card = d.cards.where((c) => c.id == a.data).firstOrNull;

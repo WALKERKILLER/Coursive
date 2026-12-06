@@ -278,6 +278,7 @@ extension _StudyDesk on StudyCanvasState {
       if (!mounted) return;
       final kept = (receipt['retained'] as List?)?.length ?? 0;
       if (action == 'accepted') {
+        unawaited(_drawerSignal('proposal_accepted', task));
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: const Text('已应用整理'),

@@ -1277,3 +1277,7 @@ StudySelectionKind studyCardSelectionKind(StudyCard card) =>
       'lecture' || 'video' => StudySelectionKind.video,
       _ => StudySelectionKind.other,
     };
+
+/// Only an explicitly requested handout or card set enters batch review.
+bool studyAnswerNeedsDraft(Map turn) =>
+    const {'handout', 'cards'}.contains(turn['result']?['keep_intent']);

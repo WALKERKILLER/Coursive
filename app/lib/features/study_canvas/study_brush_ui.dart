@@ -191,8 +191,6 @@ extension _StudyBrushUI on StudyCanvasState {
       _detail.objectId = null;
       _detail.region = null;
       _selectionBounds = _boundsOfSelection();
-      _quickAsk = false;
-      _quickSnapshot = null;
     }
     _selectionReady = false;
     _cursor.value++;

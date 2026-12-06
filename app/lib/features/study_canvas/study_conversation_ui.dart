@@ -36,38 +36,13 @@ extension _StudyModules on StudyCanvasState {
     bool newConversation = false,
     bool bind = true,
   }) async {
-    final d = document;
-    if (d == null || !d.editable(d.activeLayer)) return;
-    final picked =
-        bind &&
-        (_selection.isNotEmpty ||
-            _detail.objectId != null ||
-            _regionSelection != null);
-    var state = _conversationKeys[_activeConversation]?.currentState;
-    // With 「看图」 on the region joins as one immutable screenshot; a new
-    // conversation starts with it off, so nothing is captured.
-    final snapshot =
-        picked &&
-            _regionSelection != null &&
-            !newConversation &&
-            (!_hasSelectedImage || _detail.strokeIds.isNotEmpty) &&
-            state?.data?['allow_images'] == true
-        ? await _prepareSelectionSnapshot()
-        : null;
-    if (!mounted) return;
-    state = _conversationKeys[_activeConversation]?.currentState;
-    if (newConversation || (state == null && (_activeConversation == null || picked))) {
-      await _startConversation(bind: bind, snapshot: snapshot,
-          allowImages: picked && _hasSelectedImage, captureRegion: _detail.strokeIds.isNotEmpty);
-    } else if (state != null && picked) {
-      await state.bind(snapshot?.query ?? _selectedQuery(), []);
-      if (snapshot != null) await state.attachSnapshot(snapshot);
-    }
-    if (!mounted) return;
-    _update(() {
-      _tool = StudyTool.select;
-    });
-    _activateThread(_activeConversation);
+    await _startConversation(
+      bind: bind,
+      allowImages:
+          bind &&
+          _regionSelection != null &&
+          (_hasSelectedImage || _detail.strokeIds.isNotEmpty),
+    );
   }
 
   /// Bind the card to the current conversation or a new one.
