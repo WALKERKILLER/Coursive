@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"math/rand/v2"
 	"net/http"
+	"slices"
 	"sync"
 	"time"
 
@@ -105,6 +106,8 @@ func (s *Server) watchEnabled(ctx context.Context) bool {
 // RunWatcher polls until ctx ends.
 func (s *Server) RunWatcher(ctx context.Context) {
 	w := s.watch()
+	var courseIDs []string
+	s.refreshLocalCourses(ctx, &courseIDs)
 	t := time.NewTicker(watchTick)
 	defer t.Stop()
 	for {
@@ -114,8 +117,36 @@ func (s *Server) RunWatcher(ctx context.Context) {
 		case <-t.C:
 		case <-w.kick:
 		}
+		s.refreshLocalCourses(ctx, &courseIDs)
 		s.watchOnce(ctx)
 	}
+}
+
+func (s *Server) refreshLocalCourses(ctx context.Context, previous *[]string) {
+	courses, err := s.St.Courses(ctx)
+	if err != nil {
+		return
+	}
+	arrived, err := s.Lib.DiscoverCourseFolders(ctx, courses)
+	if err != nil {
+		slog.Warn("discover course folders", "err", err)
+		return
+	}
+	if arrived {
+		courses, err = s.St.Courses(ctx)
+		if err != nil {
+			return
+		}
+	}
+	ids := make([]string, 0, len(courses))
+	for _, c := range courses {
+		ids = append(ids, c.ID)
+	}
+	slices.Sort(ids)
+	if arrived || !slices.Equal(ids, *previous) {
+		s.Bus.Publish("library_changed", nil)
+	}
+	*previous = ids
 }
 
 func (s *Server) watch() *watchState {

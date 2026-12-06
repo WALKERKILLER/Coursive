@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/walkerkiller/coursive/daemon/internal/canvasfiles"
@@ -27,12 +28,13 @@ func InNotebook(ctx context.Context, id string) bool {
 
 // Notebook identifies an independently opened vector canvas. CourseID is optional.
 type Notebook struct {
-	SchemaVersion int    `json:"schemaVersion,omitempty"`
-	ID            string `json:"id"`
-	Title         string `json:"title"`
-	CourseID      string `json:"course_id"`
-	Pinned        bool   `json:"pinned,omitempty"`
-	UpdatedAt     int64  `json:"updated_at,omitempty"`
+	SchemaVersion int      `json:"schemaVersion,omitempty"`
+	ID            string   `json:"id"`
+	Title         string   `json:"title"`
+	CourseID      string   `json:"course_id"`
+	PackIDs       []string `json:"pack_ids,omitempty"`
+	Pinned        bool     `json:"pinned,omitempty"`
+	UpdatedAt     int64    `json:"updated_at,omitempty"`
 }
 
 var notebookID = regexp.MustCompile("^[0-9a-f]{32}$")
@@ -51,27 +53,39 @@ func readNotebook(root *os.Root, id string) (Notebook, error) {
 		return n, err
 	}
 	defer f.Close()
-	if err = json.NewDecoder(io.LimitReader(f, 8192)).Decode(&n); err != nil {
+	if err = json.NewDecoder(io.LimitReader(f, 64<<10)).Decode(&n); err != nil {
 		return n, err
 	}
 	if n.ID != id {
 		return n, ErrStudyInvalid
 	}
+	if n.CourseID != "" && !slices.Contains(n.PackIDs, n.CourseID) {
+		n.PackIDs = append([]string{n.CourseID}, n.PackIDs...)
+	}
 	return n, nil
 }
 
 func (l *Library) CreateNotebook(ctx context.Context, title, courseID string) (Notebook, error) {
+	var packs []string
+	if courseID != "" {
+		packs = []string{courseID}
+	}
+	return l.createNotebook(ctx, title, packs)
+}
+
+func (l *Library) createNotebook(ctx context.Context, title string, packs []string) (Notebook, error) {
 	l.studyMu.Lock()
 	defer l.studyMu.Unlock()
 	title = strings.TrimSpace(title)
-	n := Notebook{ID: studyID(), Title: title, CourseID: courseID}
+	n := Notebook{ID: studyID(), Title: title, PackIDs: packs}
+	if len(packs) > 0 {
+		n.CourseID = packs[0]
+	}
 	if title == "" || len(title) > 512 {
 		return n, ErrStudyInvalid
 	}
-	if courseID != "" {
-		if _, err := l.Store.Course(ctx, courseID); err != nil {
-			return n, err
-		}
+	if err := l.validateCanvasCourses(ctx, packs); err != nil {
+		return n, err
 	}
 	r, err := os.OpenRoot(l.Root)
 	if err != nil {
@@ -135,7 +149,7 @@ func (l *Library) Notebooks(courseID string) ([]Notebook, error) {
 		if e != nil {
 			return nil, e
 		}
-		if courseID == "" || courseID == n.CourseID {
+		if courseID == "" || slices.Contains(n.PackIDs, courseID) {
 			out = append(out, n)
 		}
 	}

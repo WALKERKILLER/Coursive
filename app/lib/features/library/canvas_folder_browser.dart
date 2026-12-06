@@ -23,6 +23,7 @@ class CanvasFolderBrowser extends StatefulWidget {
     required this.canvas,
     required this.libraryRoot,
     this.onPlace,
+    this.onAddToCanvas,
     this.dragFile,
     this.legacy,
     this.active = true,
@@ -31,6 +32,7 @@ class CanvasFolderBrowser extends StatefulWidget {
   final String canvas;
   final String? libraryRoot;
   final ValueChanged<String>? onPlace;
+  final Future<void> Function(List<String>)? onAddToCanvas;
   final Widget Function(String path, Widget tile)? dragFile;
   final Widget? legacy;
   final bool active;
@@ -42,10 +44,12 @@ class CanvasFolderBrowser extends StatefulWidget {
 class _CanvasFolderBrowserState extends State<CanvasFolderBrowser>
     with WidgetsBindingObserver {
   String _dir = '', _libraryDir = '', _query = '';
+  final _selected = <String>{};
   final _search = TextEditingController();
   List<Map>? _items;
   Object? _error;
   bool _busy = false, _showLegacy = false, _truncated = false;
+  bool _choosingCanvas = false;
   int _request = 0;
   StreamSubscription? _events;
   StreamSubscription<FileSystemEvent>? _files;
@@ -78,6 +82,7 @@ class _CanvasFolderBrowserState extends State<CanvasFolderBrowser>
       _request++;
       _stopWatching();
       _events?.cancel();
+      _selected.clear();
       _dir = '';
       _query = '';
       _search.clear();
@@ -225,6 +230,16 @@ class _CanvasFolderBrowserState extends State<CanvasFolderBrowser>
     }
   }
 
+  Future<void> _addToCanvas(List<String> files) async {
+    if (_choosingCanvas || widget.onAddToCanvas == null) return;
+    _choosingCanvas = true;
+    try {
+      await widget.onAddToCanvas!(files);
+    } finally {
+      _choosingCanvas = false;
+    }
+  }
+
   void _report(String message) =>
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(message)));
@@ -347,7 +362,13 @@ class _CanvasFolderBrowserState extends State<CanvasFolderBrowser>
       'path': relative,
       'parse': result,
     });
-    await openCoursewareReader(context, file, lectureId: '', preparedBy: api, onRef: openRef);
+    await openCoursewareReader(
+      context,
+      file,
+      lectureId: '',
+      preparedBy: api,
+      onRef: openRef,
+    );
   }
 
   Future<void> _open(String relative) => _work(() async {
@@ -410,6 +431,14 @@ class _CanvasFolderBrowserState extends State<CanvasFolderBrowser>
         children: [
           Row(
             children: [
+              if (_selected.isNotEmpty)
+                IconButton(
+                  tooltip: l10n.coursePlaceItems,
+                  icon: const Icon(Icons.add_to_photos_outlined),
+                  onPressed: _busy
+                      ? null
+                      : () => _addToCanvas(_selected.toList()),
+                ),
               if (_dir.isNotEmpty)
                 BackButton(
                   onPressed: () => _navigate(
@@ -491,11 +520,20 @@ class _CanvasFolderBrowserState extends State<CanvasFolderBrowser>
                       final tile = ListTile(
                         dense: true,
                         key: ValueKey('material-entry-$rel'),
-                        leading: Icon(
-                          isDir
-                              ? Icons.folder_outlined
-                              : Icons.insert_drive_file_outlined,
-                        ),
+                        leading: !isDir && widget.onAddToCanvas != null
+                            ? Checkbox(
+                                value: _selected.contains(rel),
+                                onChanged: (_) => setState(
+                                  () => _selected.contains(rel)
+                                      ? _selected.remove(rel)
+                                      : _selected.add(rel),
+                                ),
+                              )
+                            : Icon(
+                                isDir
+                                    ? Icons.folder_outlined
+                                    : Icons.insert_drive_file_outlined,
+                              ),
                         title: Text(
                           _query.isEmpty ? path.posix.basename(rel) : rel,
                           maxLines: 2,
@@ -504,7 +542,9 @@ class _CanvasFolderBrowserState extends State<CanvasFolderBrowser>
                         onTap: () => isDir ? _navigate(rel) : _open(rel),
                         trailing: PopupMenuButton<String>(
                           onSelected: (action) {
-                            if (action == 'move') {
+                            if (action == 'canvas') {
+                              _addToCanvas([rel]);
+                            } else if (action == 'move') {
                               _move(rel);
                             } else if (action == 'parse') {
                               _parsePDF(rel);
@@ -513,6 +553,11 @@ class _CanvasFolderBrowserState extends State<CanvasFolderBrowser>
                             }
                           },
                           itemBuilder: (_) => [
+                            if (!isDir && widget.onAddToCanvas != null)
+                              PopupMenuItem(
+                                value: 'canvas',
+                                child: Text(l10n.coursePlaceItems),
+                              ),
                             if (!isDir && rel.toLowerCase().endsWith('.pdf'))
                               PopupMenuItem(
                                 value: 'parse',

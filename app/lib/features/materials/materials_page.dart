@@ -12,7 +12,6 @@ import '../../theme/prefs.dart';
 import '../../theme/tokens.dart';
 import '../courses/course_collection.dart';
 import '../courses/course_page.dart';
-import '../library/canvas_folder_browser.dart';
 import 'unified_search.dart';
 
 class MaterialsPage extends StatefulWidget {
@@ -24,33 +23,10 @@ class MaterialsPage extends StatefulWidget {
 class _MaterialsPageState extends State<MaterialsPage> {
   String query = '';
 
-  void _openFolder(Course course) {
+  void _openCourse(Course course) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (context) {
-          final app = context.read<AppState>();
-          return Scaffold(
-            appBar: AppBar(
-              title: Text(course.title),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.push(
-                    context,
-                    MaterialPageRoute<void>(
-                      builder: (_) => CoursePage(courseId: course.id),
-                    ),
-                  ),
-                  child: Text(l10n.commonCourses),
-                ),
-              ],
-            ),
-            body: CanvasFolderBrowser(
-              api: app.api,
-              canvas: 'course:${course.id}',
-              libraryRoot: app.daemon.libraryRoot,
-            ),
-          );
-        },
+        builder: (_) => CoursePage(courseId: course.id),
       ),
     );
   }
@@ -121,7 +97,7 @@ class _MaterialsPageState extends State<MaterialsPage> {
                             width: 280,
                             child: CourseRow(
                               course: matches[i],
-                              onTap: () => _openFolder(matches[i]),
+                              onTap: () => _openCourse(matches[i]),
                             ),
                           ),
                         ),
@@ -134,7 +110,7 @@ class _MaterialsPageState extends State<MaterialsPage> {
                     ),
                   ],
                 )
-              : CourseCollection(onOpen: _openFolder),
+              : CourseCollection(onOpen: _openCourse),
         ),
       ],
     );

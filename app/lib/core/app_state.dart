@@ -157,6 +157,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       case 'job_removed':
         jobs.remove((data as Map)['id']);
         notifyListeners();
+      case 'library_changed':
       case 'courses_changed':
         unawaited(loadCourses(quiet: true));
       case 'notification':
@@ -178,8 +179,11 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     } catch (_) {}
   }
 
+  int _courseRequest = 0;
+
   Future<void> loadCourses({bool sync = false, bool quiet = false}) async {
     if (!connected) return;
+    final request = ++_courseRequest;
     if (!quiet) {
       coursesLoading = true;
       coursesError = null;
@@ -189,15 +193,18 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       final list = jsonList(
         await api.get('/api/courses', sync ? {'sync': '1'} : null),
       );
+      if (request != _courseRequest || _disposed) return;
       courses = list
           .map((e) => Course((e as Map).cast<String, dynamic>()))
           .toList();
       coursesError = null;
     } catch (e) {
-      coursesError = e;
+      if (request == _courseRequest) coursesError = e;
     } finally {
-      coursesLoading = false;
-      notifyListeners();
+      if (request == _courseRequest && !_disposed) {
+        coursesLoading = false;
+        notifyListeners();
+      }
     }
   }
 

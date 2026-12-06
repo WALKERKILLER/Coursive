@@ -11,6 +11,7 @@ Non-goals: operating-system notifications, notifications while Coursive is close
 ## Contract
 
 ### Watcher
+- Local course discovery runs on startup and each one-minute tick, including without a signed-in source. A new portable course folder triggers indexing. New catalog course IDs and successful manual index rebuilds publish `library_changed` so the materials page refreshes in place.
 - Runs in coursive-daemon every minute while setting `watch.enabled` is not `false` (default on). A course is checked only while its source is signed in; learning-platform data from sources with the `lms` capability syncs every 30 minutes ([source-provider plugins](0024-source-provider-plugins.md)).
 - The course list is synced at most once an hour. A course is watched when it is not hidden, its end is less than 14 days ago (or unknown) and its start is less than 14 days ahead (or unknown).
 - Next check per course from its cached lectures: a lecture ending within 24 h → 10 minutes after its end; a lecture that ended without a replay → every 10 minutes for 3 h, every 30 minutes until 24 h, every 3 h until 7 days; otherwise a 6-hour sweep. Up to 10% jitter; failures retry after 10 minutes; courses are fetched one at a time, 2 s apart.

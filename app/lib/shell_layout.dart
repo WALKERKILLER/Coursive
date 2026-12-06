@@ -24,7 +24,7 @@ final shellDestinations = [
   ShellDestination(l10n.navTasks,Icons.schedule_outlined,Icons.schedule,l10n.commonScheduledTasks),
   ShellDestination(l10n.commonDownload,Icons.download_outlined,Icons.download,l10n.screenDownloads),
   ShellDestination(l10n.commonPlugins,Icons.extension_outlined,Icons.extension,l10n.commonPlugins),
-  ShellDestination(l10n.commonSettings,Icons.tune_outlined,Icons.tune,l10n.commonSettings),
+  ShellDestination(l10n.commonSettings,Icons.settings_rounded,Icons.settings,l10n.commonSettings),
 ];
 
 /// Where each destination sits on the desktop rail and the phone dock. The

@@ -8,6 +8,7 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -57,6 +58,7 @@ const lectureCanvasMetaFile = "canvas-meta.json"
 
 type canvasRef struct {
 	id, kind, raw, dir, title, course string
+	packs                             []string
 	pinned                            bool
 	metaUpdated                       int64
 }
@@ -102,7 +104,7 @@ func (l *Library) canvasRefLocked(ctx context.Context, root *os.Root, id string)
 		if err != nil {
 			return canvasRef{}, err
 		}
-		return canvasRef{id: "nb:" + raw, kind: kind, raw: raw, dir: "notebooks/" + raw, title: n.Title, course: n.CourseID, pinned: n.Pinned, metaUpdated: n.UpdatedAt}, nil
+		return canvasRef{id: "nb:" + raw, kind: kind, raw: raw, dir: "notebooks/" + raw, title: n.Title, course: n.CourseID, packs: n.PackIDs, pinned: n.Pinned, metaUpdated: n.UpdatedAt}, nil
 	}
 	lec, err := l.Store.Lecture(ctx, raw)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -112,6 +114,9 @@ func (l *Library) canvasRefLocked(ctx context.Context, root *os.Root, id string)
 		return canvasRef{}, err
 	}
 	ref := canvasRef{id: "lec:" + raw, kind: kind, raw: raw, dir: lec.Dir, title: lec.Title, course: lec.CourseID}
+	if lec.CourseID != "" {
+		ref.packs = []string{lec.CourseID}
+	}
 	if lec.Dir == "" {
 		return ref, os.ErrNotExist
 	}
@@ -180,9 +185,7 @@ func pendingDeskDrafts(root *os.Root, dir string, d StudyDocument) (int, error) 
 
 func (l *Library) canvasSummaryLocked(root *os.Root, ref canvasRef, visits map[string]int64) (CanvasSummary, error) {
 	s := CanvasSummary{ID: ref.id, Kind: ref.kind, Title: ref.title, PackIDs: []string{}, Pinned: ref.pinned, LastOpenedAt: visits[ref.kind+"/"+ref.raw] / 1000}
-	if ref.course != "" {
-		s.PackIDs = append(s.PackIDs, ref.course)
-	}
+	s.PackIDs = append(s.PackIDs, ref.packs...)
 	d, err := readStudy(root, ref.dir)
 	if err != nil {
 		return s, err
@@ -350,19 +353,27 @@ func (l *Library) CanvasSummaryOf(ctx context.Context, id string) (CanvasSummary
 	return l.canvasSummaryLocked(root, ref, visits)
 }
 
-// CreateCanvas starts a notebook, optionally in one course.
-func (l *Library) CreateCanvas(ctx context.Context, title string, packs []string) (CanvasSummary, error) {
-	if len(packs) > 1 {
-		return CanvasSummary{}, ErrStudyInvalid
+func (l *Library) validateCanvasCourses(ctx context.Context, packs []string) error {
+	if len(packs) > 32 {
+		return ErrStudyLimit
 	}
+	for i, course := range packs {
+		if course == "" || len(course) > 512 || slices.Contains(packs[:i], course) {
+			return ErrStudyInvalid
+		}
+		if _, err := l.Store.Course(ctx, course); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// CreateCanvas starts a notebook associated with its selected courses.
+func (l *Library) CreateCanvas(ctx context.Context, title string, packs []string) (CanvasSummary, error) {
 	if strings.TrimSpace(title) == "" {
 		title = UntitledCanvas
 	}
-	course := ""
-	if len(packs) == 1 {
-		course = packs[0]
-	}
-	n, err := l.CreateNotebook(ctx, title, course)
+	n, err := l.createNotebook(ctx, title, packs)
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return CanvasSummary{}, ErrStudyInvalid
@@ -396,16 +407,17 @@ func (l *Library) PatchCanvas(ctx context.Context, id string, p CanvasPatch) (Ca
 func (l *Library) patchCanvasMeta(ctx context.Context, id string, p CanvasPatch) error {
 	course := ""
 	if p.PackIDs != nil {
-		if len(*p.PackIDs) > 1 || strings.HasPrefix(id, "lec:") {
+		if strings.HasPrefix(id, "lec:") {
 			return ErrStudyInvalid
 		}
-		if len(*p.PackIDs) == 1 {
-			course = (*p.PackIDs)[0]
-			if _, err := l.Store.Course(ctx, course); errors.Is(err, sql.ErrNoRows) {
+		if err := l.validateCanvasCourses(ctx, *p.PackIDs); err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
 				return ErrStudyInvalid
-			} else if err != nil {
-				return err
 			}
+			return err
+		}
+		if len(*p.PackIDs) > 0 {
+			course = (*p.PackIDs)[0]
 		}
 	}
 	title := ""
@@ -426,6 +438,10 @@ func (l *Library) patchCanvasMeta(ctx context.Context, id string, p CanvasPatch)
 	if err != nil {
 		return err
 	}
+	return writeCanvasMeta(root, ref, p, title, course)
+}
+
+func writeCanvasMeta(root *os.Root, ref canvasRef, p CanvasPatch, title, course string) error {
 	rel := ref.dir + "/notebook.json"
 	if ref.kind == "lecture" {
 		rel = ref.dir + "/" + lectureCanvasMetaFile
@@ -458,7 +474,7 @@ func (l *Library) patchCanvasMeta(ctx context.Context, id string, p CanvasPatch)
 		errs = append(errs, set("title", title))
 	}
 	if p.PackIDs != nil {
-		errs = append(errs, set("course_id", course))
+		errs = append(errs, set("course_id", course), set("pack_ids", *p.PackIDs))
 	}
 	if p.Pinned != nil {
 		errs = append(errs, set("pinned", *p.Pinned))

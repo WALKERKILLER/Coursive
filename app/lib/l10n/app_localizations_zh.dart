@@ -689,8 +689,23 @@ class AppLocalizationsZh extends AppLocalizations {
   String get courseLoadingSchedule => '正在读取课表';
 
   @override
+  String get courseCanvases => '关联画布';
+
+  @override
+  String get courseNewCanvas => '新建本课画布';
+
+  @override
+  String get courseMaterialsFolder => '课程文件';
+
+  @override
+  String get coursePlaceItems => '添加到画布';
+
+  @override
+  String get coursePlaceInNew => '新建画布并加入';
+
+  @override
   String courseLectureTotal(Object length) {
-    return '$length 节课';
+    return '录播与课次 · $length 节课';
   }
 
   @override

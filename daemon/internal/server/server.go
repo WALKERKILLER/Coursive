@@ -227,6 +227,7 @@ func (s *Server) Handler() http.Handler {
 	h("GET /api/canvases/{id}/folder/passage", s.materialPassage)
 	h("GET /api/canvases/{id}/folder/file", s.canvasFolderFile)
 	h("POST /api/canvases/{id}/folder/file", s.canvasFolderFile)
+	h("POST /api/canvases/{id}/course-items", s.courseCanvasItems)
 	h("POST /api/canvases/{id}/folder/place", s.placeFolderMaterial)
 	h("POST /api/canvases/{id}/folder/parse", s.parseFolderPDF)
 	s.registerStudyCanvasRoutes(h)
@@ -269,6 +270,9 @@ func (s *Server) Handler() http.Handler {
 		var pending *library.MirrorRepairPending
 		if errors.As(err, &pending) {
 			return nil, apiError{http.StatusConflict, pending.Error()}
+		}
+		if err == nil {
+			s.Bus.Publish("library_changed", map[string]int{"indexed": n})
 		}
 		return map[string]int{"indexed": n}, err
 	})

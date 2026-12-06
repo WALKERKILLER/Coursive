@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/walkerkiller/coursive/daemon/internal/canvasfiles"
@@ -98,7 +99,7 @@ func (l *Library) searchCanvasCards(ctx context.Context, q, canvas, pack string,
 		tier := 4
 		if ref.id == canvas {
 			tier = 1
-		} else if pack != "" && ref.course == pack {
+		} else if pack != "" && slices.Contains(ref.packs, pack) {
 			tier = 2
 		}
 		for _, card := range c.cards {

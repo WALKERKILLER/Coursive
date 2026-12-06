@@ -3,6 +3,7 @@ package library
 import (
 	"errors"
 	"os"
+	"reflect"
 	"testing"
 )
 
@@ -29,7 +30,7 @@ func TestRecentCanvasesUseRealVisitsAndPreservePriorPlayback(t *testing.T) {
 		}
 	}
 	recent, err = l.RecentCanvases(ctx, 20)
-	if err != nil || len(recent) != 2 || recent[0].Notebook == nil || *recent[0].Notebook != n {
+	if err != nil || len(recent) != 2 || recent[0].Notebook == nil || !reflect.DeepEqual(*recent[0].Notebook, n) {
 		t.Fatalf("mixed order: %+v %v", recent, err)
 	}
 	if err = l.VisitCanvas(ctx, "lecture", "missing"); !errors.Is(err, os.ErrNotExist) {
