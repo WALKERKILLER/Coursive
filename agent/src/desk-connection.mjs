@@ -2,7 +2,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { homedir } from "node:os";
-import { deskClient } from "./desk-tools.mjs";
+import { deskClient, literalOrigin } from "./desk-tools.mjs";
 
 export function activeDeskClient(file = join(process.env.XDG_DATA_HOME ||
   join(homedir(), ".local", "share"), "coursive", "active-desk.json")) {
@@ -13,10 +13,8 @@ export function activeDeskClient(file = join(process.env.XDG_DATA_HOME ||
     let link;
     try { link = JSON.parse(await readFile(file, "utf8")); }
     catch { throw new Error("请先在 Coursive 中打开一张画布"); }
-    const origin = new URL(link.url);
-    if (origin.protocol !== "http:" || !["127.0.0.1","[::1]"].includes(origin.hostname) || !link.pair) {
-      throw new Error("无效的本机画布连接");
-    }
+    const origin=literalOrigin(link.url);
+    if (!link.pair) throw new Error("无效的本机画布连接");
     const firstPage = name === "canvas_map" && !args.offset;
     if (!session || pair !== link.pair || (submitted && firstPage)) {
       if (!firstPage) throw new Error("请先读取当前画布地图，再使用其中的地址");

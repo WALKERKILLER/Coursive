@@ -94,7 +94,9 @@ func (s *Server) issueDeskGrant(w http.ResponseWriter, g deskGrant) (any, error)
 	g.Task = hex.EncodeToString(raw)
 	g.Expires = now.Add(30 * time.Minute)
 	s.desk.keys[sha256.Sum256([]byte(key))] = g
-	w.Header().Set("Cache-Control", "no-store")
+	if w != nil {
+		w.Header().Set("Cache-Control", "no-store")
+	}
 	return map[string]any{"task": g.Task, "key": key, "expires_at": g.Expires.Unix()}, nil
 }
 func (s *Server) closeDeskSession(_ http.ResponseWriter, r *http.Request) (any, error) {
@@ -274,6 +276,20 @@ func (s *Server) runDeskTool(w http.ResponseWriter, r *http.Request, ctx context
 			s.Bus.Publish("desk_reading", map[string]any{"kind": g.Kind, "id": g.ID, "task": g.Task, "card": q.Card, "origin": origin})
 		}
 		src.ImagePath = ""
+		if r.PathValue("tool") == "source_slice" && src.Text != "" && src.Anchor.Fingerprint != "" {
+			canvas := "lec:" + g.ID
+			if g.Kind == "notebook" {
+				canvas = "nb:" + g.ID
+			}
+			token, e := s.bridge.proofs.issue(g.Task, g.Expires, evidenceRead{Tool: "source_slice", Canvas: canvas, Selection: &query, Version: digest([]byte(src.Text)), Anchor: src.Anchor})
+			if e != nil {
+				return nil, e
+			}
+			return struct {
+				library.StudyContextSource
+				SourceToken string `json:"source_token"`
+			}{src, token}, nil
+		}
 		return src, nil
 	case "propose":
 		draft, err := s.stageDeskDraft(w, r, ctx, g)

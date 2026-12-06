@@ -15644,6 +15644,36 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'画布文件夹'**
   String get folderRoot;
+
+  /// No description provided for @bridgeConfirm.
+  ///
+  /// In zh, this message translates to:
+  /// **'确认执行'**
+  String get bridgeConfirm;
+
+  /// No description provided for @bridgeConfirmed.
+  ///
+  /// In zh, this message translates to:
+  /// **'已确认外部助手操作'**
+  String get bridgeConfirmed;
+
+  /// No description provided for @bridgeCreate.
+  ///
+  /// In zh, this message translates to:
+  /// **'新建画布'**
+  String get bridgeCreate;
+
+  /// No description provided for @bridgeOpen.
+  ///
+  /// In zh, this message translates to:
+  /// **'打开画布'**
+  String get bridgeOpen;
+
+  /// No description provided for @bridgeAlsoOpen.
+  ///
+  /// In zh, this message translates to:
+  /// **'创建后切换到新画布'**
+  String get bridgeAlsoOpen;
 }
 
 class _AppLocalizationsDelegate

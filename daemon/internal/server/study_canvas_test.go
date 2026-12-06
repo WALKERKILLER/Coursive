@@ -36,6 +36,8 @@ func TestStudyCanvasAuthenticatedRoutes(t *testing.T) {
 	call := func(method, p, body, token string) *httptest.ResponseRecorder {
 		t.Helper()
 		r := httptest.NewRequest(method, p, strings.NewReader(body))
+		r.RemoteAddr = "127.0.0.1:43512"
+		r.Host = "127.0.0.1:1234"
 		r.Header.Set("Authorization", "Bearer "+token)
 		w := httptest.NewRecorder()
 		h.ServeHTTP(w, r)
@@ -293,6 +295,8 @@ func TestStandaloneNotebookRoundTrip(t *testing.T) {
 	call := func(t *testing.T, method, path, body string, code int, out any) {
 		t.Helper()
 		r := httptest.NewRequest(method, path, strings.NewReader(body))
+		r.RemoteAddr = "127.0.0.1:43512"
+		r.Host = "127.0.0.1:1234"
 		r.Header.Set("Authorization", "Bearer fixture")
 		w := httptest.NewRecorder()
 		h.ServeHTTP(w, r)

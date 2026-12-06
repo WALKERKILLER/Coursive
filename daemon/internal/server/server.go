@@ -86,6 +86,7 @@ type Server struct {
 
 	DeskPairFile, DeskOrigin string
 	desk                     deskSessions
+	bridge                   appBridge
 	syncMu                   sync.Mutex
 	lastCourse               time.Time
 	relayed                  relayCache
@@ -434,8 +435,16 @@ func (s *Server) Handler() http.Handler {
 	root := http.NewServeMux()
 	// This separate endpoint accepts only board capabilities. A board capability
 	// is never accepted as a general application or file-server credential.
-	root.HandleFunc("POST /desk/attach", s.attachDesk)
-	root.HandleFunc("POST /desk/tool/{tool}", s.deskTool)
+	desk := http.NewServeMux()
+	desk.HandleFunc("POST /desk/attach", s.attachDesk)
+	desk.HandleFunc("POST /desk/tool/{tool}", s.deskTool)
+	desk.HandleFunc("POST /desk/app/attach", s.attachApp)
+	desk.HandleFunc("POST /desk/app/bind", s.bindApp)
+	desk.HandleFunc("POST /desk/app/tool/{tool}", s.appTool)
+	root.Handle("/desk/", deskLoopback(desk))
+	h("GET /api/desk-actions", s.foregroundActions)
+	h("POST /api/desk-actions/{id}/{decision}", s.decideAppAction)
+	h("DELETE /api/desk-bridge/sessions/{id}", s.revokeAppSession)
 	root.Handle("/", s.auth(mux))
 	return root
 }

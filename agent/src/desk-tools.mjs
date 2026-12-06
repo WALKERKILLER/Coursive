@@ -1,3 +1,7 @@
+export function literalOrigin(value){
+ if(typeof value!=="string"||!/^http:\/\/(?:127\.0\.0\.1|\[::1\])(?::[0-9]+)?\/?$/.test(value))throw Error("无效的本机画布连接");
+ return new URL(value).origin;
+}
 // The pi model and the external MCP server expose exactly these schemas.
 const str = {type:"string"};
 const integer = {type:"integer",minimum:0};
@@ -16,8 +20,8 @@ export const deskTools = [
  {name:"propose",description:"Stage one reviewable batch. Move: id,x,y. Add: new id,layer,title,text,x,y. Connect: new id,from,to and optional from_edge,to_edge. Use existing visible editable layers. Only the user can accept.",inputSchema:object({title:str,base:str,operations:{type:"array",items:operation,minItems:1,maxItems:80}},["title","base","operations"])},
 ];
 export function deskClient(url, key) {
- const origin = new URL(url);
- if (origin.protocol !== "http:" || !["127.0.0.1","[::1]"].includes(origin.hostname) || !key) throw new Error("画布会话未授权");
+ const origin = literalOrigin(String(url));
+ if(!key)throw new Error("画布会话未授权");
  return async (name,args,signal) => {
   if(!deskTools.some(t=>t.name===name)) throw new Error("未知的画布操作");
   const res=await fetch(new URL("/desk/tool/"+name,origin),{method:"POST",redirect:"error",headers:{Authorization:"Bearer "+key,"Content-Type":"application/json"},signal,body:JSON.stringify(args)});

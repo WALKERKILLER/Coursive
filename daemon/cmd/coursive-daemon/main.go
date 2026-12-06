@@ -216,6 +216,9 @@ func run(dataDir, libRoot, addr, node, agentScript string, watchStdin bool) erro
 	}
 	port := ln.Addr().(*net.TCPAddr).Port
 	base := fmt.Sprintf("http://127.0.0.1:%d", port)
+	if ln.Addr().(*net.TCPAddr).IP.String() == "::1" {
+		base = "http://" + ln.Addr().String()
+	}
 
 	rt := &agentenv.Manager{Dir: filepath.Join(dataDir, "runtime"), FlagNode: node,
 		Publish: func(in agentenv.Install) { bus.Publish("runtime", in) }}
@@ -236,6 +239,14 @@ func run(dataDir, libRoot, addr, node, agentScript string, watchStdin bool) erro
 	rt.Restart = sup.Restart
 	local := &localasr.Manager{Dir: filepath.Join(dataDir, "asr")}
 	srv := &server.Server{DeskPairFile: filepath.Join(dataDir, "active-desk.json"), DeskOrigin: base, Token: token, HostKey: hostKey, ScheduledToken: scheduledToken, Sources: reg, Market: market, St: st, Lib: lib, Jobs: mgr, Eng: eng, Bus: bus, Agent: sup, Runtime: rt, Ctx: ctx, MinerU: parser, Local: local}
+	if ip := ln.Addr().(*net.TCPAddr).IP.String(); ip == "127.0.0.1" || ip == "::1" {
+		cleanup, err := srv.EnableAppBridge(filepath.Join(dataDir, "app-desk.json"))
+		if err != nil {
+			ln.Close()
+			return err
+		}
+		defer cleanup()
+	}
 	local.Publish = srv.OnLocalASR
 	// The assistant host is the plugin registry, the executor and the source
 	// of the approval mode until the Plugin Fabric store lands.
