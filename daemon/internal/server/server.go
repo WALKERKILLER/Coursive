@@ -437,6 +437,9 @@ func (s *Server) Handler() http.Handler {
 	h("POST /api/desk-actions/{id}/{decision}", s.decideAppAction)
 	h("GET /api/desk-bridge/sessions", s.deskBridgeSessions)
 	h("DELETE /api/desk-bridge/sessions/{id}", s.revokeAppSession)
+	h("GET /api/desk-bridge/trust", s.deskTrustSettings)
+	h("PUT /api/desk-bridge/trust", s.deskTrustSettings)
+	root.Handle("/api/desk-bridge/trust", deskLoopback(s.auth(mux)))
 	root.Handle("/", s.auth(mux))
 	return root
 }

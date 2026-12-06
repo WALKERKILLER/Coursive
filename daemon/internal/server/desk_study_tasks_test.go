@@ -77,6 +77,12 @@ func TestPerFileCloudReviewSendsZeroBytesUntilDestinationConsent(t *testing.T) {
 			if _, e := f.server.Lib.UploadFolderMaterial(t.Context(), canvas, "paper.pdf", strings.NewReader(body)); e != nil {
 				t.Fatal(e)
 			}
+			if scenario == "dismiss" || scenario == "changed-file" {
+				f.policy("full")
+				discovery := f.grant()["key"].(string)
+				binding := f.call("POST", "/desk/app/bind", discovery, map[string]string{"pair": f.currentPair()}, 200).(map[string]any)
+				scope = binding["key"].(string)
+			}
 			input := map[string]any{"canvas_id": canvas, "path": "paper.pdf", "action": "mineru"}
 			r := f.tool(scope, "request_material_prepare", input, 200).(map[string]any)
 			id := r["request_id"].(string)

@@ -57,6 +57,9 @@ type appGrant struct {
 	IssuedAt, Until             time.Time
 }
 type appBridge struct {
+	trustPath   string
+	trust       deskTrustPolicy
+	audit       deskAudit
 	mu          sync.Mutex
 	pair        [32]byte
 	enabled     bool
@@ -68,6 +71,7 @@ type appBridge struct {
 	localSpeech asr.Engine
 }
 type appAction struct {
+	RememberCanvas                         bool             `json:"remember_canvas,omitempty"`
 	Trusted                                bool             `json:"-"`
 	Phase                                  string           `json:"phase,omitempty"`
 	Challenge                              string           `json:"challenge,omitempty"`
@@ -120,6 +124,10 @@ func (s *Server) EnableAppBridge(file string) (func(), error) {
 	}
 	b := &s.bridge
 	b.mu.Lock()
+	if err := s.loadDeskTrust(file); err != nil {
+		b.mu.Unlock()
+		return nil, err
+	}
 	s.clearBridgeGrantsLocked()
 	b.enabled = true
 	b.pair = sha256.Sum256([]byte(key))
@@ -202,6 +210,7 @@ func (b *appBridge) expire(now time.Time) {
 				a.State = "accepted"
 				a.Failure = "已创建画布，前台切换超时"
 			}
+			b.audit.record(a.Name, a.Target, a.State, actionAuditSummary(a))
 		}
 		if now.Sub(a.Deadline) > time.Hour {
 			delete(b.actions, k)
@@ -320,7 +329,7 @@ func (s *Server) attachApp(w http.ResponseWriter, r *http.Request) {
 	now := time.Now()
 	until := now.Add(canvasIdle)
 	b.grants[sha256.Sum256([]byte(key))] = appGrant{IssuedAt: now, Caps: catalogMetadata | requestReview, Session: session, Until: until}
-	out := map[string]any{"key": key, "session": session, "expires_at": until.Unix()}
+	out := map[string]any{"key": key, "session": session, "expires_at": until.Unix(), "trust_policy_supported": true}
 	writeJSON(w, 200, out)
 }
 
@@ -347,7 +356,7 @@ func (s *Server) bindApp(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, apiError{401, "画布已切换"})
 		return
 	}
-	authorized, trusted := false, false
+	authorized, trusted := b.trust.Mode == "full", false
 	for _, previous := range b.grants {
 		if previous.Session == g.Session && previous.View == f.epoch && previous.Canvas == focusCanvas(f) && previous.Caps&workspaceContent != 0 && time.Now().Before(previous.Until) {
 			authorized = true
@@ -370,30 +379,11 @@ func (s *Server) revokeAppSession(_ http.ResponseWriter, r *http.Request) (any, 
 	b := &s.bridge
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	s.desk.mu.Lock()
-	defer s.desk.mu.Unlock()
-	id := r.PathValue("id")
-	b.proofs.mu.Lock()
-	for key, p := range b.proofs.items {
-		if p.Session == id {
-			delete(b.proofs.items, key)
-		}
+	// The owner can revoke even if this session expired while the menu was open.
+	if err := s.changeDeskTrust(deskTrustPolicy{Mode: "ask"}); err != nil {
+		return nil, err
 	}
-	b.proofs.mu.Unlock()
-	for k, g := range b.grants {
-		if g.Session == id {
-			delete(b.grants, k)
-			delete(s.desk.keys, k)
-		}
-	}
-	for _, a := range b.actions {
-		if a.Session == id && a.State == "pending" {
-			a.State = "expired"
-			if a.cancel != nil {
-				a.cancel()
-			}
-		}
-	}
+	b.audit.record("revoke_session", "", "revoked", "")
 	return map[string]bool{"revoked": true}, nil
 }
 
@@ -423,6 +413,9 @@ func (s *Server) appTool(w http.ResponseWriter, r *http.Request) {
 	}
 	result, err := s.runAppTool(w, r, g)
 	if err != nil {
+		if toolCapability(name) == requestReview || name == "import_materials" || name == "organize_folder" || name == "request_material_prepare" {
+			b.audit.record(name, g.Canvas, "failed", "")
+		}
 		writeErr(w, studyError(err))
 		return
 	}
@@ -510,12 +503,22 @@ func (s *Server) foregroundActions(_ http.ResponseWriter, _ *http.Request) (any,
 	out := []appAction{}
 	for _, a := range b.actions {
 		if a.State == "pending" && a.Phase != "working" {
-			out = append(out, *a)
+			item := *a
+			item.RememberCanvas = b.trust.Mode == "canvas"
+			out = append(out, item)
 		}
 	}
 	return out, nil
 }
 func (s *Server) publishAction(a *appAction) {
+	target := a.Target
+	if a.Name == "open_canvas" && target == "" {
+		var q lifecycleInput
+		if json.Unmarshal(a.Input, &q) == nil {
+			target = q.Canvas
+		}
+	}
+	s.bridge.audit.record(a.Name, target, a.State, actionAuditSummary(a))
 	if s.Bus != nil {
 		s.Bus.Publish("desk_action", map[string]string{"request_id": a.ID, "state": a.State})
 	}
@@ -586,7 +589,15 @@ func (s *Server) stageAppAction(w http.ResponseWriter, r *http.Request, g appGra
 	if err != nil {
 		return nil, err
 	}
-	if name == "open_canvas" && g.Caps&workspaceContent != 0 && g.Canvas == q.Canvas && a.State == "pending" && !a.Approved {
+	policy := s.bridge.trust
+	authorized := policy.Mode == "full"
+	if name == "open_canvas" {
+		sameLease := g.Caps&workspaceContent != 0 && g.Canvas == q.Canvas
+		remembered := policy.Mode == "canvas" && (q.Canvas == policy.Canvas ||
+			(policy.Course != "" && s.checkCourse(r.Context(), q.Canvas, policy.Course) == nil))
+		authorized = authorized || sameLease || remembered
+	}
+	if authorized && a.State == "pending" && !a.Approved {
 		a.Trusted = g.Trusted
 		if err := s.applyAppAction(r.Context(), a); err != nil {
 			if a.Target == "" || a.Name != "create_canvas" {
@@ -680,6 +691,15 @@ func (s *Server) decideAppAction(w http.ResponseWriter, r *http.Request) (any, e
 			}
 			if err := s.applyAppAction(r.Context(), a); err != nil {
 				return nil, err
+			}
+			// An explicit review remembers that target only. Course-wide access
+			// is a separate owner choice in Settings.
+			if b.trust.Mode == "canvas" && (a.Name == "open_canvas" || (a.Name == "create_canvas" && a.State != "accepted")) && a.Target != "" {
+				p := b.trust
+				p.Canvas = a.Target
+				if err := b.saveTrust(p); err != nil {
+					return nil, err
+				}
 			}
 		}
 	case "undo":

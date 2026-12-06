@@ -525,6 +525,52 @@ class AppLocalizationsZh extends AppLocalizations {
   String get homeFirstCourseTitle => '连上我的课程';
 
   @override
+  String get deskTrustTitle => '外部助手权限';
+
+  @override
+  String get deskTrustAsk => '每次确认';
+
+  @override
+  String get deskTrustAskHelp => '新建画布或首次打开目标画布时，先由你确认。';
+
+  @override
+  String get deskTrustCanvasMode => '信任指定画布或课程';
+
+  @override
+  String get deskTrustCanvasHelp =>
+      '记住当前画布。没有打开画布时，记住下次手动批准的目标。只有再次打开已授权目标时免确认。';
+
+  @override
+  String get deskTrustRememberReview => '确认后，这台设备会记住该画布，方便助手下次直接打开。';
+
+  @override
+  String get deskTrustTarget => '已记住的画布';
+
+  @override
+  String deskTrustCourse(String name) {
+    return '也信任课程「$name」中的画布';
+  }
+
+  @override
+  String get deskTrustFull => '完全信任已配对的本机助手';
+
+  @override
+  String get deskTrustFullHelp =>
+      '允许助手读取、新建或切换画布并提交待审草稿。助手可将本机文件直接导入或整理到画布资料目录，无需逐次确认。';
+
+  @override
+  String get deskTrustConsentHelp => '草稿由你接受。云端上传、录播下载和添加日程仍需确认。';
+
+  @override
+  String get deskTrustRevoke => '撤销已有授权，切回每次确认';
+
+  @override
+  String get deskTrustRecent => '近期外部操作';
+
+  @override
+  String get deskTrustEmpty => '本次启动后还没有外部操作。';
+
+  @override
   String get onboardAssistant => '接通 AI 助手（可选）';
 
   @override
@@ -8345,7 +8391,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get bridgeRevoke => '撤销授权';
 
   @override
-  String get bridgeRevoked => '已撤销此会话的授权';
+  String get bridgeRevoked => '已撤销已有授权，并切回每次确认';
 
   @override
   String get bridgeConfirm => '确认执行';

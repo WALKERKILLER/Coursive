@@ -44,6 +44,8 @@ extension _StudyDesk on StudyCanvasState {
           children: [
             if (sessions.isEmpty)
               Padding(padding: const EdgeInsets.all(24), child: Text(l10n.bridgeSessionsEmpty)),
+            if (sessions.isNotEmpty)
+              Padding(padding: const EdgeInsets.symmetric(horizontal: 24), child: Text(l10n.deskTrustRevoke)),
             for (final session in sessions)
               ListTile(
                 title: Text(session['caller'] as String),

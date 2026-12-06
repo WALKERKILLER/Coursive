@@ -25,6 +25,7 @@ import '../sources/sources_page.dart';
 import 'about_page.dart';
 import 'asr_settings.dart';
 import 'data_settings.dart';
+import 'desk_trust_page.dart';
 import 'diagnostics.dart';
 import 'knowledge_settings.dart';
 import 'mineru_settings.dart';
@@ -91,6 +92,7 @@ final _categories = [
     Icons.auto_awesome_outlined,
     l10n.settingsAssistantHint,
     [
+      l10n.deskTrustTitle,
       l10n.settingsModels,
       l10n.settingsVisionModel,
       l10n.settingsBotKeyword,
@@ -515,7 +517,16 @@ class _SettingsPageState extends State<SettingsPage> {
         SettingsGroup(
           title: l10n.commonAssistant,
           icon: Icons.auto_awesome_outlined,
-          children: [_AssistantSettings()],
+          children: [
+            _AssistantSettings(),
+            ListTile(
+              leading: const Icon(Icons.verified_user_outlined),
+              title: Text(l10n.deskTrustTitle),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => DeskTrustPage(api: context.read<AppState>().api),
+              )),
+            ),
+          ],
         ),
         SettingsGroup(
           title: l10n.commonPlugins,

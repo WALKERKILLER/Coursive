@@ -118,6 +118,7 @@ func (s *Server) undoFolder(ctx context.Context, id string) (any, error) {
 	if e != nil {
 		return nil, studyError(e)
 	}
+	s.bridge.audit.record("folder_undo", r.Canvas, "undone", "")
 	s.notifyDeskFolder(r.Canvas)
 	if s.Bus != nil {
 		s.Bus.Publish("desk_folder_receipt", map[string]any{"canvas_id": r.Canvas, "request_id": id, "undone": true})

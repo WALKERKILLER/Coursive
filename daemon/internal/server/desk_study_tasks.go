@@ -310,6 +310,7 @@ func (s *Server) undoDeskSchedule(ctx context.Context, id string) (any, error) {
 	if err != nil {
 		return nil, studyError(err)
 	}
+	s.bridge.audit.record("schedule_undo", "", "undone", "")
 	s.scheduleChanged(item)
 	return map[string]any{"undone": true, "item_id": item, "undo_available": false}, nil
 }

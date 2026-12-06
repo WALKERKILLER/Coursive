@@ -105,3 +105,38 @@ test("workspace activity slides the paired client session and a new focus needs 
  await assert.rejects(call("canvas_map",{}),/确认/);
  assert.equal(attaches,2);
 });
+
+test("paired client binds to successive foreground views only when the daemon allows it", async t=>{
+ const dir=await mkdtemp(join(tmpdir(),"coursive-follow-"));
+ t.after(()=>rm(dir,{recursive:true,force:true}));
+ let foreground="first", allow=true;
+ const calls=[];
+ const srv=createServer(async (req,res)=>{
+  let raw=""; for await(const chunk of req)raw+=chunk;
+  const body=JSON.parse(raw);
+  let result={};
+  if(req.url==="/desk/app/attach")result={key:"catalog",expires_at:Date.now()/1000+1800,trust_policy_supported:true};
+  else if(req.url==="/desk/app/bind"){
+   assert.equal(req.headers.authorization,"Bearer catalog");
+   assert.equal(body.pair,foreground);
+   if(allow)result={key:"scope-"+foreground,canvas_id:"nb:"+foreground,expires_at:Date.now()/1000+1800};
+   else {res.statusCode=403; result={error:"请先确认打开目标画布"};}
+  }else{
+   assert.equal(req.headers.authorization,"Bearer scope-"+foreground);
+   calls.push([foreground,req.url]);
+   if(req.url.endsWith("/propose"))result={state:"pending"};
+  }
+  res.end(JSON.stringify(result));
+ });
+ await new Promise(r=>srv.listen(0,"127.0.0.1",r));
+ t.after(()=>new Promise(r=>srv.close(r)));
+ const url="http://127.0.0.1:"+srv.address().port;
+ await writeFile(join(dir,"app-desk.json"),JSON.stringify({url,pair:"paired"}));
+ const focus=()=>writeFile(join(dir,"active-desk.json"),JSON.stringify({url,pair:foreground}));
+ const call=appDeskClient(dir);
+ await focus(); await call("canvas_map",{});
+ foreground="second";await focus();await call("propose",{});
+ allow=false;foreground="third";await focus();
+ await assert.rejects(call("canvas_map",{}),/确认/);
+ assert.deepEqual(calls,[["first","/desk/tool/canvas_map"],["second","/desk/tool/propose"]]);
+});
