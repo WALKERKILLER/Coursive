@@ -175,6 +175,9 @@ class Api {
     'source_card_id': sourceCardId,
   });
 
+  Future<Map> materialPassage(String id, String path, {int offset = 0, int limit = 2000}) async =>
+      await get('${canvasPath(id)}/folder/passage', {'path': path, 'offset': '$offset', 'limit': '$limit'}) as Map;
+
   /// Card, connection and file inventory, optionally ranked by viewport.
   Future<Map> canvasManifest(String id, {List<double>? viewport, int? maxBytes}) async =>
       await get('${canvasPath(id)}/manifest', {
@@ -182,6 +185,11 @@ class Api {
           for (final (i, key) in ['x', 'y', 'w', 'h'].indexed) key: '${viewport[i]}',
         if (maxBytes != null) 'max_bytes': '$maxBytes',
       }) as Map;
+  Future<Map> canvasSignal(String id, Map<String, dynamic> event) async =>
+      await post('${canvasPath(id)}/signals', {...event, 'canvas_id': id}) as Map;
+  Future<Map> canvasSignalStatus(String id, String receipt) async =>
+      await get('${canvasPath(id)}/signals/${Uri.encodeComponent(receipt)}') as Map;
+
   Future<List<String>> canvasSessions(String id) async =>
       List<String>.from((await get('${canvasPath(id)}/sessions'))['sessions'] as List);
 

@@ -53,6 +53,8 @@ type Library struct {
 	materialMu      sync.Mutex
 	enrolledCourses map[string]bool
 	materialParses  sync.Map
+	materialKeysMu  sync.Mutex
+	materialKeys    map[string]materialKeyEntry
 
 	// cardCache holds card text for search, by canvas id. Guarded by studyMu.
 	cardCache map[string]canvasCards
