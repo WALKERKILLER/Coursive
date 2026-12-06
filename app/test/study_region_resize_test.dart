@@ -27,6 +27,15 @@ Future<void> drag(
   await t.pumpAndSettle();
 }
 
+Future<void> sendCrop(WidgetTester t, SelectionApi api) async {
+  expect(api.uploads,isEmpty);
+  await t.tap(find.byKey(const ValueKey('drawer-image-consent-0')));
+  await t.enterText(find.byKey(const ValueKey('drawer-input')), 'verify crop');
+  await t.tap(find.byTooltip('发送问题'));
+  await t.pump();
+  await t.pump(const Duration(milliseconds:400));
+  await t.pumpAndSettle();
+}
 void main() {
   for (final kind in [
     PointerDeviceKind.mouse,
@@ -61,6 +70,7 @@ void main() {
         expect(jsonEncode(key.currentState!.document!.json()['strokes']), ink);
         await t.tap(find.byKey(const ValueKey('study-snapshot-attach')));
         await settleAsync(t);
+        await sendCrop(t,api);
         expect(api.metadata.single['bounds'], [card.rect.left, card.rect.top, card.rect.width, card.rect.height]);
         await t.pumpWidget(const SizedBox());
         await t.pumpAndSettle();
@@ -85,6 +95,7 @@ void main() {
       expect(t.getRect(button).top, greaterThanOrEqualTo(input.bottom));
       await t.tap(button);
       await settleAsync(t);
+      await sendCrop(t,api);
       expect(api.metadata.single['bounds'], [20.0, 20.0, 1560.0, 1060.0]);
       await t.pumpWidget(const SizedBox());
       await t.pumpAndSettle();
@@ -113,6 +124,7 @@ void main() {
       );
       await t.tap(button);
       await settleAsync(t);
+      await sendCrop(t,api);
       expect(api.metadata.single['bounds'], [230.0, 100.0, 320.0, 260.0]);
       await t.pumpWidget(const SizedBox());
       await t.pumpAndSettle();

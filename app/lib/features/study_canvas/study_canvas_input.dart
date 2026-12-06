@@ -30,9 +30,6 @@ extension _CanvasInput on StudyCanvasState {
   bool _sameInkSurface(String anchor) =>
       !_selectionReady &&
       !_wholeCardSelected &&
-      !_quickAsk &&
-      !_stageOpen &&
-      _review == null &&
       _shelfTab == null &&
       (anchor.isEmpty
           ? _selection.isEmpty
@@ -56,12 +53,10 @@ extension _CanvasInput on StudyCanvasState {
       _zoomKey,
       _selectionMenuKey,
       _cardActionsKey,
-      _reviewKey,
       _moduleKey,
       _toolbarKey,
       _topBarKey,
       _shelfKey,
-      ..._stageKeys,
       if (includePdf)
         for (final entry in _pdfBodies.entries)
           if (!_selectsPdf(entry.key) &&
@@ -99,6 +94,16 @@ extension _CanvasInput on StudyCanvasState {
           (c) => c.onCanvas && d.visible(c.layer) && c.containsWorld(point),
         )
         .lastOrNull;
+    _drawerBlankTap =
+        card == null &&
+            _drawerKey.currentState?.dismissible == true &&
+            _contacts.pointers.isEmpty &&
+            e.kind != PointerDeviceKind.stylus &&
+            !d.strokes.any(
+              (stroke) => stroke.bounds.inflate(3 / d.zoom).contains(point),
+            )
+        ? (e.pointer, e.position)
+        : null;
     if (_textCard?.containsWorld(point) == true) return;
     final actions = card == null
         ? null
@@ -195,7 +200,6 @@ extension _CanvasInput on StudyCanvasState {
     _contacts.start = _contacts.last = point;
     if (owner == StudyContactOwner.card ||
         (owner == StudyContactOwner.selection &&
-            !_quickAsk &&
             card != null &&
             card == _singleFrameCard)) {
       if (card == null || !d.editable(card.layer)) return;
@@ -539,6 +543,13 @@ extension _CanvasInput on StudyCanvasState {
   );
 
   void _up(PointerEvent e) {
+    final tap = _drawerBlankTap;
+    if (tap != null && tap.$1 == e.pointer) {
+      _drawerBlankTap = null;
+      if (e is PointerUpEvent && (e.position - tap.$2).distance <= kTouchSlop) {
+        _drawerKey.currentState?.dismiss();
+      }
+    }
     _trackStylusPresence(e);
     _contacts.blockedTouches.remove(e.pointer);
     _contacts.readingContacts.remove(e.pointer);
@@ -662,9 +673,6 @@ extension _CanvasInput on StudyCanvasState {
         );
       }
       // The composer's screenshot follows the resized region.
-      if (_transform.selectionHandle != null && _quickAsk && _quickImages) {
-        unawaited(_previewQuickVision());
-      }
       _transform.clearResize();
       _selectionDragging = false;
       _temporaryEraser = false;

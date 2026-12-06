@@ -1,13 +1,8 @@
 import { createHash } from "node:crypto";
-import { readLessonSlide } from "./vision.mjs";
-import { supportedClaims, verifiedLookup } from "./teaching-lookup.mjs";
 import { transcriptIndex } from "./teaching-evidence.mjs";
-import { entryFrom } from "./usage.mjs";
 
 const hash = text => createHash("sha256").update(text).digest("hex");
 const enc = encodeURIComponent;
-const idPattern = /^[A-Za-z0-9_-]{1,100}$/;
-const limit = 24000;
 
 function source(lectureId, kind, text, label, link, position, segments, role) {
   const fingerprint = hash(text);
@@ -35,59 +30,6 @@ export function transcriptSources(lectureId, segments) {
   }
   return windows.map(w => source(lectureId, "transcript", w.text.slice(0,850), "课堂录音 · "+w.pos+" 秒",
     "coursive://lecture/"+enc(lectureId)+"?t="+w.pos, w.pos, w.rows));
-}
-
-export async function lectureMaterials(call, lectureId, readSlide) {
-  const base = "/api/lectures/" + enc(lectureId);
-  const [segments, files] = await Promise.all([call("GET",base+"/transcript"), call("GET",base+"/courseware")]);
-  const windows = transcriptSources(lectureId, segments);
-  const chosen = sample(windows,20);
-  const sources = [...chosen], gaps = [];
-  const add = (...args) => sources.push(source(lectureId, ...args));
-  if (!windows.length) gaps.push("本节缺少可读转写");
-  else if (chosen.length<windows.length) gaps.push("转写按课堂顺序抽取了 "+chosen.length+" / "+windows.length+" 段");
-  const parsed = (files ?? []).filter(f=>f.parse?.state==="done");
-  const budgeted = sample(parsed,6);
-  if (budgeted.length < (files ?? []).length) gaps.push("读取了 "+budgeted.length+" / "+files.length+" 份课件");
-  if (!(files??[]).length) gaps.push("本节没有关联课件");
-  for (const f of budgeted) {
-    const at = async offset => {
-      try {
-        return await call("GET",base+"/courseware/text?path="+enc(f.path)+"&offset="+offset+"&max=800");
-      } catch (error) {
-        if (error.status !== 404 && error.status !== 409) throw error;
-        gaps.push(f.name+" 未能核对原件，请重新解析后再引用");
-        return null;
-      }
-    };
-    const first = await at(0);
-    if (!first?.text?.trim()) continue;
-    const offsets = [...new Set([0,Math.max(0,Math.floor((first.total-800)/2)), Math.max(0,first.total-800)])];
-    if (first.total > 2400) gaps.push(f.name+" 已抽取开头、中段和结尾");
-    for (const offset of offsets) {
-      const part = offset===0 ? first : await at(offset);
-      if (!part) break;
-      const text = part.text?.trim();
-      if (text) add("courseware",text,f.name,"coursive://courseware/"+enc(lectureId)+"?file="+enc(f.name)+"&q="+enc([...text].slice(0,28).join("")),offset);
-    }
-  }
-  if (readSlide) {
-    const slides = await call("GET",base+"/slides");
-    const selected = sample((slides ?? []).filter(s=>Number.isInteger(s.idx)),3);
-    let read = 0;
-    const signal = AbortSignal.timeout(45000);
-    for (const slide of selected) {
-      try {
-        const text = await readSlide(base+"/slides/"+slide.idx+"/image",signal);
-        if (!text?.trim()) break;
-        add("slide",text.trim().slice(0,1600),"课件截图 "+slide.idx+" · 图像转写",
-          "coursive://slide/"+enc(lectureId)+"/"+slide.idx,slide.idx);
-        read++;
-      } catch { if (signal.aborted) break; }
-    }
-    if (slides?.length) gaps.push("课件截图已识读 "+read+" / "+slides.length+" 张，截图文字可点回原图核对");
-  }
-  return {sources, coverage:gaps.length ? "资料范围 · "+gaps.join("。")+"。" : ""};
 }
 
 const readRole = name => {
@@ -206,60 +148,4 @@ export async function lectureEvidence(call, lectureId, readSlide, verify, {local
       failed && "部分资料读取失败",
     ].filter(Boolean).join("。"),
   };
-}
-
-export async function runLessonStudy({plugins,memory,pipeline,call},lectureId,input) {
-  if (!idPattern.test(lectureId) || !["open","status","attempt","position","answer","revise","hint","skip"].includes(input?.action))
-    throw Error("无效的课程学习请求。");
-  if (input.action==="answer" && (!idPattern.test(input.submissionId??"") || !idPattern.test(input.questionId??"") || typeof input.answer!=="string"))
-    throw Error("请从当前题目提交答案。");
-  const {course,lecture} = await call("GET","/api/lectures/"+enc(lectureId));
-  if (!course?.id || lecture?.id !== lectureId || lecture.course_id !== course.id) throw Error("无法确认节次所属课程。");
-  function plugin() {
-    const rec=plugins.enabled("course-tutor");
-    if (rec.mod?.lessonStudy?.version!==1 || !["library.read","workspace"].every(key=>rec.manifest.permissions.includes(key) && plugins.state.plugins["course-tutor"]?.granted?.includes(key))) throw Error("请在插件页启用支持讲义的课程伴学，并允许读取资料和工作目录。");
-    return rec;
-  }
-  const rec=plugin();
-  const dir=await rec.coursive.workspace("course-"+hash(course.id).slice(0,48));
-  const needsMemory=["open","revise"].includes(input.action);
-  const deadline = AbortSignal.timeout(330000);
-  return rec.mod.lessonStudy.run(dir,{...input,course:course.id,lecture:lectureId,title:lecture.title||course.title,
-    memory: needsMemory ? await memory.prompt({pinnedOnly:true,courseId:course.id}) : ""},{
-    skillTracking:true,
-    supportedClaims:claims=>{plugin(); return supportedClaims(pipeline,claims,deadline);},
-    materials:()=>lectureMaterials(call,lectureId,(path,signal)=>readLessonSlide(pipeline,path,signal)),
-    evidence:()=>{
-      plugin();
-      return lectureEvidence((...args)=>{ plugin(); return call(...args); }, lectureId,
-        (path,signal)=>{ plugin(); return readLessonSlide(pipeline,path,signal,true); },
-        (query,items)=>{plugin();return verifiedLookup(pipeline,query,items,deadline);});
-    },
-    model:async (systemPrompt,payload)=>{
-      plugin();
-      const model=await pipeline.currentModel();
-      if (!model) throw Error("请先在小 C 里选择可用模型。");
-      const result=await pipeline.runtime.completeSimple(model,{systemPrompt,messages:[{role:"user",content:JSON.stringify(payload),timestamp:Date.now()}]},
-        {signal:AbortSignal.any([deadline,AbortSignal.timeout(150000)]),maxTokens:8000});
-      pipeline.usage?.record(entryFrom(result,{purpose:"lesson"}));
-      if (["error","aborted","length"].includes(result.stopReason)) throw Error("模型未完成本次备课或评阅，请重试。");
-      const raw=result.content.filter(c=>c.type==="text").map(c=>c.text).join("").trim();
-      if (raw.length>limit) throw Error("讲义过长，请重试。");
-      plugin();
-      return JSON.parse(raw.replace(/^\x60\x60\x60(?:json)?\s*|\s*\x60\x60\x60$/gi,""));
-    },
-    note:async (id,title,body)=>{
-      plugin();
-      if (!/^lesson-[a-f0-9]{32}$/.test(id) || body.length>limit || typeof title!=="string" || !title.trim() || title.length>240) throw Error("讲义草稿无效。");
-      const path="/api/notes/"+id;
-      const existing=async ()=>{
-        const n=await call("GET",path);
-        if(n.lecture_id!==lectureId || n.course_id!==course.id) throw Error("已有笔记属于另一节课。");
-        return n;
-      };
-      try { return await existing(); } catch(e) { if(e.status!==404) throw e; }
-      try { return await call("PUT","/api/notes",{id, title, body, create_only:true, course_id:course.id, lecture_id:lectureId, source:"agent"}); }
-      catch(e){ if(e.status===409) return existing(); throw e; }
-    },
-  });
 }

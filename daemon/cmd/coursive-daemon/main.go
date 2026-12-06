@@ -8,6 +8,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -32,7 +33,6 @@ import (
 	"github.com/walkerkiller/coursive/daemon/internal/localasr"
 	"github.com/walkerkiller/coursive/daemon/internal/mineru"
 	"github.com/walkerkiller/coursive/daemon/internal/notify"
-	"github.com/walkerkiller/coursive/daemon/internal/notion"
 	"github.com/walkerkiller/coursive/daemon/internal/pluginbridge"
 	"github.com/walkerkiller/coursive/daemon/internal/rootfs"
 	"github.com/walkerkiller/coursive/daemon/internal/server"
@@ -140,6 +140,18 @@ type config struct {
 
 func run(dataDir, libRoot, addr, node, agentScript string, watchStdin bool) error {
 	if err := os.MkdirAll(dataDir, 0o700); err != nil {
+		return err
+	}
+	// The retired integration stored its sealed token and page index together.
+	notionPath := filepath.Join(dataDir, "notion.json")
+	if info, err := os.Lstat(notionPath); err == nil {
+		if info.IsDir() {
+			return errors.New("unexpected directory at retired Notion credential path")
+		}
+		if err := os.Remove(notionPath); err != nil && !os.IsNotExist(err) {
+			return err
+		}
+	} else if !os.IsNotExist(err) {
 		return err
 	}
 	cfgPath := filepath.Join(dataDir, "config.json")
@@ -264,8 +276,6 @@ func run(dataDir, libRoot, addr, node, agentScript string, watchStdin bool) erro
 
 	go reg.Refresh(ctx)
 	go mgr.Run(ctx)
-	srv.Notion = &notion.Service{Path: filepath.Join(dataDir, "notion.json"), Docs: srv.NotionDocs, Publish: bus.Publish,
-		HC: &http.Client{Timeout: 2 * time.Minute, Transport: transport}}
 	srv.Data = &datasync.Service{Roots: datasync.Roots{Library: cfg.LibraryRoot, Data: dataDir}, App: server.Version,
 		State: srv.UserState, MergeState: srv.MergeUserState, ApplyFiles: lib.ApplySyncFiles, CourseState: srv.CourseState, MergeCourseState: srv.MergeCourseState, Changed: srv.DataArrived, Publish: bus.Publish,
 		Seal: vault.Seal, Unseal: vault.Unseal}

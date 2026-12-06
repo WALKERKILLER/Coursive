@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:coursive/features/study_canvas/study_document.dart';
-import 'package:coursive/theme/glass.dart';
 import 'support/study_canvas.dart' as fixture;
 import 'support/study_ink.dart' show sheet;
 
@@ -249,29 +248,25 @@ void main() {
     await fixture.close(t);
   });
 
-  testWidgets('the AI sidebar is one glass pane with tonal content', (t) async {
-    final d = sheet();
-    await fixture.open(t, fixture.FixtureApi(d.json()));
-    await t.tap(find.byKey(const ValueKey('study-ai-tab')));
-    await t.pump();
-    await t.pump(const Duration(milliseconds: 80));
-    // It slides in rather than appearing at once.
-    final opacity = t.widget<FadeTransition>(
-      find
-          .ancestor(
-            of: find.byKey(const ValueKey('study-ai-close')),
-            matching: find.byType(FadeTransition),
-          )
-          .first,
-    );
-    expect(opacity.opacity.value, inExclusiveRange(0, 1));
-    await t.pumpAndSettle();
-    final field = find.byType(TextField).last;
-    expect(
-      find.ancestor(of: field, matching: find.byType(GlassSurface)),
-      findsOneWidget,
-      reason: 'content inside the sidebar must not blur a second time',
-    );
-    await fixture.close(t);
-  });
+  testWidgets(
+    'the canvas conversation opens over the canvas and leaves the toolbar available',
+    (t) async {
+      final key = await fixture.open(t, fixture.FixtureApi(sheet().json()));
+      await t.tap(find.byKey(const ValueKey('study-ai-tab')));
+      await t.pumpAndSettle();
+      expect(
+        key.currentState!.document!.cards.where(
+          (c) => c.type == 'conversation',
+        ),
+        isEmpty,
+      );
+      final frame = find.byKey(const ValueKey('canvas-drawer'));
+      expect(
+        find.descendant(of: frame, matching: find.byType(TextField)),
+        findsOneWidget,
+      );
+      expect(find.byTooltip('页面与材料').hitTestable(), findsOneWidget);
+      await fixture.close(t);
+    },
+  );
 }

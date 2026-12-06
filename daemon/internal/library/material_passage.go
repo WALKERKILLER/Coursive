@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -26,8 +27,51 @@ type MaterialPassage struct {
 // Read just the requested UTF-16 range. For a PDF, use its verified, content-keyed
 // Markdown cache. Reading evidence never starts an upload or parser.
 func (l *Library) MaterialPassage(ctx context.Context, id, rel string, offset, limit int, parser MaterialParser) (MaterialPassage, error) {
+	return l.materialPassage(ctx, id, rel, offset, limit, parser, 3000)
+}
+
+var ErrMaterialEvidenceStale = errors.New("原件与保存的引用不符")
+
+// VerifyMaterialPassage authenticates the entire saved range, then returns a bounded preview.
+func (l *Library) VerifyMaterialPassage(ctx context.Context, id, rel string, offset, limit int, parser MaterialParser, fingerprint string) (MaterialPassage, error) {
+	if len(fingerprint) != sha256.Size*2 {
+		return MaterialPassage{}, ErrStudyInvalid
+	}
+	if _, err := hex.DecodeString(fingerprint); err != nil {
+		return MaterialPassage{}, ErrStudyInvalid
+	}
+	if offset < 0 || offset > 1000000 || limit < 1 || !validMaterialPath(rel, false) || (!strings.EqualFold(path.Ext(rel), ".pdf") && !plainMaterial(rel)) {
+		return MaterialPassage{}, ErrStudyInvalid
+	}
+	if limit > 1000000 {
+		return MaterialPassage{}, ErrStudyLimit
+	}
+	out, err := l.materialPassage(ctx, id, rel, offset, limit, parser, 1000000)
+	if errors.Is(err, ErrStudyInvalid) {
+		return MaterialPassage{}, ErrMaterialEvidenceStale
+	}
+	if err != nil {
+		return out, err
+	}
+	if out.End != offset+limit || out.Fingerprint != fingerprint {
+		return MaterialPassage{}, ErrMaterialEvidenceStale
+	}
+	if limit > 3000 {
+		units := 0
+		for i, ch := range out.Text {
+			units += utf16.RuneLen(ch)
+			if units > 3000 {
+				out.Text = out.Text[:i]
+				break
+			}
+		}
+	}
+	return out, nil
+}
+
+func (l *Library) materialPassage(ctx context.Context, id, rel string, offset, limit int, parser MaterialParser, maxUnits int) (MaterialPassage, error) {
 	out := MaterialPassage{Path: rel, Offset: offset}
-	if !validMaterialPath(rel, false) || offset < 0 || offset > 1000000 || limit < 1 || limit > 3000 {
+	if !validMaterialPath(rel, false) || offset < 0 || offset > 1000000 || limit < 1 || limit > maxUnits {
 		return out, ErrStudyInvalid
 	}
 	l.studyMu.Lock()

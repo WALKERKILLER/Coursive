@@ -8,7 +8,20 @@ import 'package:coursive/features/study_canvas/study_document.dart';
 import 'support/study_canvas.dart' as fixture;
 
 class SaveApi extends fixture.FixtureApi {
-  SaveApi() : super(StudyDocument().json());
+  SaveApi()
+    : super(
+        (StudyDocument()
+              ..cards.add(
+                StudyCard(
+                  id: 'archive',
+                  type: 'conversation',
+                  layer: 'main',
+                  rect: const Rect.fromLTWH(0, 0, 200, 160),
+                  conversationId: 'saved',
+                ),
+              ))
+            .json(),
+      );
   bool fail = false;
   Completer<void>? gate;
   bool entered = false;
@@ -43,7 +56,8 @@ class SaveApi extends fixture.FixtureApi {
 
 Future<void> openConversation(WidgetTester t, SaveApi api) async {
   await fixture.open(t, api);
-  await fixture.startShelfConversation(t);
+  await t.tap(find.byKey(const ValueKey('study-ai-tab')));
+  await t.pumpAndSettle();
   await t.enterText(find.byType(TextField).last, '保留这个问题');
 }
 

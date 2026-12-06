@@ -31,46 +31,18 @@ extension _StudyModules on StudyCanvasState {
     };
   }
 
-  /// Brings the agent forward. With [newConversation] a new conversation
-  /// node starts; otherwise the selection joins the one on stage, or starts
-  /// one when nothing is on stage yet.
+  /// Opens the current conversation card or starts one beside the selection.
   Future<void> _openConversation({
     bool newConversation = false,
     bool bind = true,
   }) async {
-    final d = document;
-    if (d == null || !d.editable(d.activeLayer)) return;
-    final picked =
-        bind &&
-        (_selection.isNotEmpty ||
-            _detail.objectId != null ||
-            _regionSelection != null);
-    var state = _conversationKeys[_activeConversation]?.currentState;
-    // With 「看图」 on the region joins as one immutable screenshot; a new
-    // conversation starts with it off, so nothing is captured.
-    final snapshot =
-        picked &&
-            _regionSelection != null &&
-            !newConversation &&
-            (!_hasSelectedImage || _detail.strokeIds.isNotEmpty) &&
-            state?.data?['allow_images'] == true
-        ? await _prepareSelectionSnapshot()
-        : null;
-    if (!mounted) return;
-    state = _conversationKeys[_activeConversation]?.currentState;
-    if (newConversation || (state == null && picked)) {
-      await _startConversation(bind: bind, snapshot: snapshot,
-          allowImages: picked && _hasSelectedImage, captureRegion: _detail.strokeIds.isNotEmpty);
-    } else if (state != null && picked) {
-      await state.bind(snapshot?.query ?? _selectedQuery(), []);
-      if (snapshot != null) await state.attachSnapshot(snapshot);
-    }
-    if (!mounted) return;
-    _update(() {
-      _tool = StudyTool.select;
-      _stageOpen = true;
-    });
-    _composerFocus.requestFocus();
+    await _startConversation(
+      bind: bind,
+      allowImages:
+          bind &&
+          _regionSelection != null &&
+          (_hasSelectedImage || _detail.strokeIds.isNotEmpty),
+    );
   }
 
   /// Bind the card to the current conversation or a new one.
@@ -336,12 +308,10 @@ class _ConversationBody extends StatefulWidget {
     super.key,
     required this.owner,
     required this.card,
-    required this.active,
     this.initial,
   });
   final StudyCanvasState owner;
   final StudyCard card;
-  final bool active;
   final Map? initial;
   @override
   State<_ConversationBody> createState() => _ConversationBodyState();
@@ -390,7 +360,7 @@ class _ConversationBodyState extends State<_ConversationBody> {
       if (!mounted) return;
       data = Map<String, dynamic>.from(value as Map);
       data!['draft_attachments'] ??= <dynamic>[];
-      data!['context_scope'] ??= widget.card.passageAside && !owner.widget.standalone && (data!['revision'] ?? 0) == 0 ? 'course' : 'selected';
+      data!['context_scope'] ??= _asideAnchor != null && !owner.widget.standalone && (data!['revision'] ?? 0) == 0 ? 'course' : 'selected';
       final draft = '${data!['draft'] ?? ''}', passage = _asideAnchor;
       // Earlier builds placed their suggested question in the editable draft.
       final generatedDraft =
@@ -419,7 +389,7 @@ class _ConversationBodyState extends State<_ConversationBody> {
         );
         if (initial['snapshot'] is StudySnapshot)
           await attachSnapshot(initial['snapshot'] as StudySnapshot);
-        // The first question typed on the idle stage, or 「选择参考资料」.
+        // Apply the initial question or open the requested source chooser.
         owner._initialConversations.remove(widget.card.id);
         if (!mounted) return;
         if (initial['send'] is String) {
@@ -967,102 +937,6 @@ class _ConversationBodyState extends State<_ConversationBody> {
     }
   }
 
-  /// 「整理为复习提纲」: the learner confirms which bound material is read and
-  /// whether images may be, then the outline runs like a question.
-  Future<void> outline() async {
-    if (busy || loading || data == null) return;
-    final sources = (preview?['sources'] as List? ?? const [])
-        .whereType<Map>()
-        .toList();
-    var images = data!['allow_images'] == true;
-    final go = await showDialog<bool>(
-      context: context,
-      builder: (c) => StatefulBuilder(
-        builder: (c, update) {
-          final tt = Theme.of(c).textTheme;
-          final cs = Theme.of(c).colorScheme;
-          return AlertDialog(
-            title: Text(l10n.outlineConfirmTitle),
-            content: SizedBox(
-              width: 420,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    l10n.outlineConfirmBody,
-                    style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
-                  ),
-                  const SizedBox(height: Space.md),
-                  if (sources.isEmpty)
-                    Text(
-                      l10n.outlineNoSources,
-                      style: tt.bodySmall?.copyWith(color: cs.error),
-                    )
-                  else
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxHeight: 220),
-                      child: SingleChildScrollView(
-                        child: Wrap(
-                          spacing: Space.xs,
-                          runSpacing: Space.xs,
-                          children: [
-                            for (final s in sources)
-                              Chip(
-                                avatar: Icon(switch ('${s['kind']}') {
-                                  'video' => Icons.smart_display_outlined,
-                                  'ink' => Icons.gesture_rounded,
-                                  'image' => Icons.image_outlined,
-                                  _ => Icons.description_outlined,
-                                }, size: 16),
-                                label: Text(
-                                  '${s['label'] ?? s['id']}',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                                visualDensity: VisualDensity.compact,
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  const SizedBox(height: Space.sm),
-                  SwitchListTile(
-                    key: const ValueKey('outline-confirm-images'),
-                    contentPadding: EdgeInsets.zero,
-                    value: images,
-                    title: Text(l10n.studyAllowImages),
-                    subtitle: Text(l10n.outlineImagesHint, style: tt.bodySmall),
-                    onChanged: (v) => update(() => images = v),
-                  ),
-                ],
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(c, false),
-                child: Text(l10n.commonCancel),
-              ),
-              FilledButton(
-                key: const ValueKey('outline-confirm-start'),
-                onPressed: sources.isEmpty
-                    ? null
-                    : () => Navigator.pop(c, true),
-                child: Text(l10n.outlineConfirmStart),
-              ),
-            ],
-          );
-        },
-      ),
-    );
-    if (go != true || !mounted) return;
-    if (images != (data!['allow_images'] == true)) {
-      setState(() => data!['allow_images'] = images);
-      if (images) await captureBound();
-    }
-    await start(question: l10n.outlineAsk, task: 'propose_outline');
-  }
-
   Future<void> stop() async {
     _stopRequested = true;
     final id = runId;
@@ -1102,10 +976,6 @@ class _ConversationBodyState extends State<_ConversationBody> {
           }
         });
         await save();
-        // A finished draft opens for review; nothing is written until then.
-        if (mounted && outlineProposal(turn) != null) {
-          owner._openReview(widget.card.id, '${turn['id']}');
-        }
       } else if (out['state'] == 'error' || out['state'] == 'cancelled') {
         turn['state'] = out['state'];
         turn['error'] = out['error'];
@@ -1152,9 +1022,8 @@ class _ConversationBodyState extends State<_ConversationBody> {
         const {'pdf', 'pdfdoc', 'image'}.contains(s['kind']) &&
         ((s['anchor'] as Map?)?['region'] as List? ?? []).isEmpty);
     final scope = ready ? '${data!['context_scope']}' : 'selected';
-    return _StageView(
+    return _ConversationCardView(
       owner: owner,
-      active: widget.active,
       thread: widget.card,
       input: input,
       attachments: ready ? attachments : const [],
@@ -1178,7 +1047,6 @@ class _ConversationBodyState extends State<_ConversationBody> {
       live: live,
       error: error ?? referenceNotice,
       onSend: (_) => start(),
-      onOutline: ready && !busy ? outline : null,
       onStop: stop,
       onRetry: (turn) => start(retry: turn),
       onRemoveSource: removeSource,

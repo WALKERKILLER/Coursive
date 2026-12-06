@@ -127,8 +127,6 @@ final _categories = [
     Icons.local_library_outlined,
     l10n.settingsKnowledgeHint,
     [
-      'Obsidian',
-      'Notion',
       l10n.settingsLibraryLocation,
       l10n.knowledgeFolderTemplates,
       l10n.settingsSkillExport,
@@ -198,7 +196,6 @@ const _sectionAliases = {
   'player': 'appearance',
   'models': 'assistant', 'plugins': 'assistant',
   'downloads': 'transfer', 'transcript': 'transfer', 'courseware': 'transfer',
-  'obsidian': 'knowledge', 'notion': 'knowledge',
   'sync': 'data', 'backup': 'data', 'storage': 'data',
 };
 
