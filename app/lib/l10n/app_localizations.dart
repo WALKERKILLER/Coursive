@@ -10930,6 +10930,12 @@ abstract class AppLocalizations {
   /// **'无法打开这份资料'**
   String get studyOriginalUnavailable;
 
+  /// No description provided for @studyConnectionLimit.
+  ///
+  /// In zh, this message translates to:
+  /// **'画布最多可保存 4000 条连线'**
+  String get studyConnectionLimit;
+
   /// No description provided for @studyCardLimit.
   ///
   /// In zh, this message translates to:
@@ -12962,6 +12968,42 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'打开 AI 对话'**
   String get studyOpenAIConversation;
+
+  /// No description provided for @handoutChooseRecording.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择这条时间戳对应的录播'**
+  String get handoutChooseRecording;
+
+  /// No description provided for @handoutJumpOnce.
+  ///
+  /// In zh, this message translates to:
+  /// **'仅跳转这一次'**
+  String get handoutJumpOnce;
+
+  /// No description provided for @handoutBindTimestamp.
+  ///
+  /// In zh, this message translates to:
+  /// **'补全这条时间戳的链接'**
+  String get handoutBindTimestamp;
+
+  /// No description provided for @handoutBindCard.
+  ///
+  /// In zh, this message translates to:
+  /// **'将整张讲义绑定到此课次'**
+  String get handoutBindCard;
+
+  /// No description provided for @handoutRelated.
+  ///
+  /// In zh, this message translates to:
+  /// **'关联讲义'**
+  String get handoutRelated;
+
+  /// No description provided for @handoutInsertTime.
+  ///
+  /// In zh, this message translates to:
+  /// **'插入 [mm:ss]'**
+  String get handoutInsertTime;
 
   /// No description provided for @studyVideoUnavailable.
   ///

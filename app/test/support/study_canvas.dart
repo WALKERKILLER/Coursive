@@ -157,6 +157,8 @@ class FixturePlayer implements LecturePlayer {
   @override
   List<CoursewareFile> get courseware => [];
   @override
+  LectureMedia? get media => null;
+  @override
   bool get mediaLoading => false;
   @override
   Object? get mediaError => null;

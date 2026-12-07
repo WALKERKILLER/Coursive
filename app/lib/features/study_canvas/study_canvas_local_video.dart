@@ -1,5 +1,7 @@
 part of 'study_canvas.dart';
 
+typedef CanvasVideoPlayerBuilder = LecturePlayer Function({required Api api, required String lectureId, required UiPrefs prefs});
+
 class _LocalVideo extends StatefulWidget {
   const _LocalVideo({
     super.key,
@@ -54,7 +56,8 @@ class _LocalVideoState extends State<_LocalVideo> {
       if (!mounted) return false;
       final linked = await widget.linked();
       if (!mounted) return false;
-      final ctl = _session = LecturePlayer(
+      final create = context.read<CanvasVideoPlayerBuilder?>() ?? LecturePlayer.new;
+      final ctl = _session = create(
         api: widget.api,
         lectureId: linked?.lectureId ?? '',
         prefs: prefs,
@@ -79,17 +82,19 @@ class _LocalVideoState extends State<_LocalVideo> {
 
   Future<void> pause() async => _session?.pause();
 
-  Future<void> play({int? ticket, int? at}) async {
+  Future<bool> play({int? ticket, int? at}) async {
     final request = ticket ?? PlaybackFocus.instance.request();
     if (!await _ensureOpen() ||
         !mounted ||
-        !PlaybackFocus.instance.current(request))
-      return;
+        !PlaybackFocus.instance.current(request)) {
+      return false;
+    }
     if (at == null) {
       await _session?.play(ticket: request);
     } else {
       await _session?.playFrom(at, ticket: request);
     }
+    return _session?.error == null;
   }
 
   Future<void> seekPaused(int ms, {required int ticket}) async {

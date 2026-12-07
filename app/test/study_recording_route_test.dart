@@ -121,6 +121,7 @@ void main() {
           ),
         );
       final api = FixtureApi(doc.json())
+        ..responses['/api/lectures/next'] = {'lecture': {'id': 'next', 'has_playback': true}}
         ..responses['/api/lectures/archive'] = {
           'assets': [
             {'kind': 'video', 'path': 'class/archive.mp4'},
@@ -165,7 +166,7 @@ void main() {
       final opened = <_Request>[];
       await open(
         t,
-        FixtureApi(_handout().json()),
+        FixtureApi(_handout().json())..responses['/api/lectures/next'] = {'lecture': {'id': 'next', 'has_playback': true}},
         player: player,
         wrap: (app) => _recordings(app, opened),
       );

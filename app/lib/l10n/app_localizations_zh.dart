@@ -6276,6 +6276,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get studyOriginalUnavailable => '无法打开这份资料';
 
   @override
+  String get studyConnectionLimit => '画布最多可保存 4000 条连线';
+
+  @override
   String get studyCardLimit => '画布卡片超过 2000 张';
 
   @override
@@ -7443,6 +7446,24 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get studyOpenAIConversation => '打开 AI 对话';
+
+  @override
+  String get handoutChooseRecording => '选择这条时间戳对应的录播';
+
+  @override
+  String get handoutJumpOnce => '仅跳转这一次';
+
+  @override
+  String get handoutBindTimestamp => '补全这条时间戳的链接';
+
+  @override
+  String get handoutBindCard => '将整张讲义绑定到此课次';
+
+  @override
+  String get handoutRelated => '关联讲义';
+
+  @override
+  String get handoutInsertTime => '插入 [mm:ss]';
 
   @override
   String get studyVideoUnavailable => '视频暂不可用';
