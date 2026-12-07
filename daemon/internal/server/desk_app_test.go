@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
+	"github.com/walkerkiller/coursive/daemon/internal/vault"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -31,6 +32,9 @@ func newAppFixture(t *testing.T) *appFixture {
 	ctx := context.Background()
 	root := t.TempDir()
 	data := t.TempDir()
+	previous := vault.KeyPath
+	vault.KeyPath = filepath.Join(data, "seal.key")
+	t.Cleanup(func() { vault.KeyPath = previous })
 	st, e := store.Open(filepath.Join(root, "library.db"))
 	if e != nil {
 		t.Fatal(e)

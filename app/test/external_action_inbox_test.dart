@@ -95,6 +95,7 @@ void main() {
       api.responses['${api.notebookCanvasPath('fixture')}/document'] = api.doc;
       for (final action in ['dismiss', 'accept']) {
         app.api.pending.add({
+          'remember_canvas': action == 'accept',
           'request_id': action,
           'action': 'open_canvas',
           'input': {'title': '课程笔记'},
@@ -119,6 +120,10 @@ void main() {
           );
           await t.pumpAndSettle();
         }
+        expect(
+          find.textContaining('这台设备会记住该画布'),
+          action == 'accept' ? findsOneWidget : findsNothing,
+        );
         expect(find.byType(StudyCanvas), findsOneWidget);
         expect(find.byType(MaterialBanner), findsOneWidget);
         if (action == 'dismiss') {

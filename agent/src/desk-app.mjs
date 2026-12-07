@@ -73,14 +73,21 @@ export function appDeskClient(directory=join(process.env.XDG_DATA_HOME||join(hom
    }
   }
   const workspaceTool=["search_library","read_transcript","read_material_passage","list_folder","import_materials","organize_folder","request_material_prepare","list_schedule"].includes(name);
-  if(current.binding && (workspaceTool||old||name==="open_canvas")){
+  if((current.binding || current.trust_policy_supported) && (workspaceTool||old||name==="open_canvas")){
    let focus;
    try{focus=JSON.parse(await readFile(join(directory,"active-desk.json"),"utf8"));}catch(e){if(e.code!=="ENOENT")throw e;}
    if(focus){
-    if(literalOrigin(focus.url)!==origin || (current.focusPair && current.focusPair!==focus.pair)){
-     current.binding=undefined;
-    }else if(current.submitted && name==="canvas_map" && !args.offset){
-     useBinding(await post(origin,"/desk/app/bind",current.key,{pair:focus.pair},signal));
+    if(literalOrigin(focus.url)!==origin)throw Error("画布与本机连接不匹配");
+    if(current.focusPair && current.focusPair!==focus.pair)current.binding=undefined;
+    const needsBinding=!current.binding && current.trust_policy_supported && (workspaceTool||old);
+    if(needsBinding || (current.binding && current.submitted && name==="canvas_map" && !args.offset)){
+     const bind=()=>post(origin,"/desk/app/bind",current.key,{pair:focus.pair},signal);
+     try{useBinding(await bind());}
+     catch(error){
+      if(error.status!==401)throw error;
+      await attachCatalog();
+      useBinding(await bind());
+     }
     }
     current.focusPair=focus.pair;
    }
@@ -121,7 +128,11 @@ export function appDeskClient(directory=join(process.env.XDG_DATA_HOME||join(hom
   return [{type:"text",text:JSON.stringify(result)}];
  }
  return (name,args,signal)=>{
-  const pending=queue.then(()=>invoke(name,args,signal));
+  const pending=queue.then(()=>invoke(name,args,signal)).catch(error=>{
+   // Discard a revoked handle. Never replay a failed write automatically.
+   if(error.status===401)current=undefined;
+   throw error;
+  });
   queue=pending.catch(()=>{});return pending;
  };
 }

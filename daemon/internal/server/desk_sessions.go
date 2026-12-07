@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"os"
@@ -135,6 +136,9 @@ func (s *Server) deskDecision(_ http.ResponseWriter, r *http.Request) (any, erro
 		}
 	}()
 	state, e := s.Lib.DecideVerifiedDeskDraft(ctx, id, r.PathValue("task"), r.PathValue("action"), func(d *library.DeskDraft) error { return s.prepareDeskAcceptance(ctx, kind, id, d, files) }, files)
+	if e == nil && state.ExternalChange {
+		s.bridge.audit.record("propose", focusCanvas(deskFocus{kind: kind, id: id}), state.State, "")
+	}
 	if e == nil && s.Bus != nil {
 		s.Bus.Publish("desk_changed", map[string]any{"kind": kind, "id": id, "task": state.ID, "state": state.State})
 	}
@@ -381,6 +385,9 @@ func (s *Server) stageDeskDraft(w http.ResponseWriter, r *http.Request, ctx cont
 	draft, e := s.Lib.StageDeskDraft(ctx, g.ID, g.Task, library.DeskDraft{
 		Title: q.Title, Base: q.Base, Operations: q.Operations, Origin: origin,
 	})
+	if e == nil && g.Session != "" {
+		s.bridge.audit.record("propose", focusCanvas(deskFocus{kind: g.Kind, id: g.ID}), draft.Decision.State, fmt.Sprintf("%d 项卡片或连线操作", len(q.Operations)))
+	}
 	if e == nil && s.Bus != nil {
 		s.Bus.Publish("desk_changed", map[string]any{"kind": g.Kind, "id": g.ID, "task": g.Task, "state": draft.Decision.State})
 	}

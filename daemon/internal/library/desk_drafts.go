@@ -19,9 +19,10 @@ import (
 )
 
 type DeskDecision struct {
-	ID       string   `json:"id"`
-	State    string   `json:"state"`
-	Retained []string `json:"retained,omitempty"`
+	ExternalChange bool     `json:"-"`
+	ID             string   `json:"id"`
+	State          string   `json:"state"`
+	Retained       []string `json:"retained,omitempty"`
 	// At is when the state was last decided, in Unix seconds.
 	At int64 `json:"at,omitempty"`
 }
@@ -430,6 +431,7 @@ func (l *Library) DecideVerifiedDeskDraft(ctx context.Context, id, task, action 
 	if state.State == action {
 		return state, nil
 	}
+	defer func() { decision.ExternalChange = err == nil && draft.Origin == DeskDraftExternal }()
 	switch action {
 	case "accepted", "discarded":
 		if state.State != "pending" {

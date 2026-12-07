@@ -982,6 +982,90 @@ abstract class AppLocalizations {
   /// **'连上我的课程'**
   String get homeFirstCourseTitle;
 
+  /// No description provided for @deskTrustTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'外部助手权限'**
+  String get deskTrustTitle;
+
+  /// No description provided for @deskTrustAsk.
+  ///
+  /// In zh, this message translates to:
+  /// **'每次确认'**
+  String get deskTrustAsk;
+
+  /// No description provided for @deskTrustAskHelp.
+  ///
+  /// In zh, this message translates to:
+  /// **'新建画布或首次打开目标画布时，先由你确认。'**
+  String get deskTrustAskHelp;
+
+  /// No description provided for @deskTrustCanvasMode.
+  ///
+  /// In zh, this message translates to:
+  /// **'信任指定画布或课程'**
+  String get deskTrustCanvasMode;
+
+  /// No description provided for @deskTrustCanvasHelp.
+  ///
+  /// In zh, this message translates to:
+  /// **'记住当前画布。没有打开画布时，记住下次手动批准的目标。只有再次打开已授权目标时免确认。'**
+  String get deskTrustCanvasHelp;
+
+  /// No description provided for @deskTrustRememberReview.
+  ///
+  /// In zh, this message translates to:
+  /// **'确认后，这台设备会记住该画布，方便助手下次直接打开。'**
+  String get deskTrustRememberReview;
+
+  /// No description provided for @deskTrustTarget.
+  ///
+  /// In zh, this message translates to:
+  /// **'已记住的画布'**
+  String get deskTrustTarget;
+
+  /// No description provided for @deskTrustCourse.
+  ///
+  /// In zh, this message translates to:
+  /// **'也信任课程「{name}」中的画布'**
+  String deskTrustCourse(String name);
+
+  /// No description provided for @deskTrustFull.
+  ///
+  /// In zh, this message translates to:
+  /// **'完全信任已配对的本机助手'**
+  String get deskTrustFull;
+
+  /// No description provided for @deskTrustFullHelp.
+  ///
+  /// In zh, this message translates to:
+  /// **'允许助手读取、新建或切换画布并提交待审草稿。助手可将本机文件直接导入或整理到画布资料目录，无需逐次确认。'**
+  String get deskTrustFullHelp;
+
+  /// No description provided for @deskTrustConsentHelp.
+  ///
+  /// In zh, this message translates to:
+  /// **'草稿由你接受。云端上传、录播下载和添加日程仍需确认。'**
+  String get deskTrustConsentHelp;
+
+  /// No description provided for @deskTrustRevoke.
+  ///
+  /// In zh, this message translates to:
+  /// **'撤销已有授权，切回每次确认'**
+  String get deskTrustRevoke;
+
+  /// No description provided for @deskTrustRecent.
+  ///
+  /// In zh, this message translates to:
+  /// **'近期外部操作'**
+  String get deskTrustRecent;
+
+  /// No description provided for @deskTrustEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'本次启动后还没有外部操作。'**
+  String get deskTrustEmpty;
+
   /// No description provided for @onboardAssistant.
   ///
   /// In zh, this message translates to:
@@ -14658,7 +14742,7 @@ abstract class AppLocalizations {
   /// No description provided for @bridgeRevoked.
   ///
   /// In zh, this message translates to:
-  /// **'已撤销此会话的授权'**
+  /// **'已撤销已有授权，并切回每次确认'**
   String get bridgeRevoked;
 
   /// No description provided for @bridgeConfirm.

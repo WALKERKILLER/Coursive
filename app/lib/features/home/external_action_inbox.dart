@@ -139,6 +139,8 @@ class ExternalActionInbox with WidgetsBindingObserver {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     ExternalActionDetails(request: request),
+                    if (canTrust && request['remember_canvas'] == true)
+                      Text(l.deskTrustRememberReview),
                     if (canTrust)
                       StatefulBuilder(
                         builder: (context, update) => CheckboxListTile(
