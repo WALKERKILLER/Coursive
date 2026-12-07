@@ -22,8 +22,8 @@
       "layer": "main",
       "x": 80,
       "y": 80,
-      "w": 560,
-      "h": 420,
+      "w": 600,
+      "h": 850,
       "title": "Handout",
       "text": "# Unit one\n\n**Important**\n\n\u003e Measured evidence\n\n## Review\n\nA paragraph for reading.\n\nA paragraph for reading.\n\nA paragraph for reading.\n\nA paragraph for reading.\n\nA paragraph for reading.\n\nA paragraph for reading.\n\nA paragraph for reading.\n\nA paragraph for reading.\n\nA paragraph for reading.\n\nA paragraph for reading.\n\nA paragraph for reading.\n\nA paragraph for reading.\n\nA paragraph for reading.\n\nA paragraph for reading.\n\nA paragraph for reading.\n\nA paragraph for reading.\n\nA paragraph for reading.\n\nA paragraph for reading.\n\nA paragraph for reading.\n\nA paragraph for reading.\n\nA paragraph for reading.\n\nA paragraph for reading.\n\nA paragraph for reading.\n\nA paragraph for reading.\n\nA paragraph for reading.\n\nA paragraph for reading.\n\nA paragraph for reading.\n\nA paragraph for reading.\n\nEnd of the handout."
     },
@@ -34,8 +34,8 @@
       "layer": "main",
       "x": 840,
       "y": 80,
-      "w": 360,
-      "h": 180,
+      "w": 380,
+      "h": 260,
       "title": "Plain",
       "text": "**literal**"
     }

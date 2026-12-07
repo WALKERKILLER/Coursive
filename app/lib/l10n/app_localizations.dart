@@ -11403,6 +11403,12 @@ abstract class AppLocalizations {
   /// **'围绕指定资料持续提问，回答和整理结果都保留在此对话中。'**
   String get studyConversationEmpty;
 
+  /// No description provided for @studyCenterCard.
+  ///
+  /// In zh, this message translates to:
+  /// **'居中聚焦卡片'**
+  String get studyCenterCard;
+
   /// No description provided for @studyOpenMaterial.
   ///
   /// In zh, this message translates to:

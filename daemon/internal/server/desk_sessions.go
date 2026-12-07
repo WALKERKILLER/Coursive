@@ -1,6 +1,7 @@
 package server
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
@@ -325,11 +326,33 @@ func (s *Server) submitDeskDraft(w http.ResponseWriter, r *http.Request) (any, e
 	return draft, studyError(err)
 }
 
+// Stored drafts include host-generated material and geometry. Only the request
+// decoder rejects these fields; loading a historical draft must preserve them.
+type deskInputOperations []library.DeskOperation
+
+func (ops *deskInputOperations) UnmarshalJSON(data []byte) error {
+	var rows []map[string]json.RawMessage
+	if err := json.Unmarshal(data, &rows); err != nil {
+		return err
+	}
+	for _, row := range rows {
+		for key := range row {
+			switch strings.ToLower(key) {
+			case "initial_width", "initial_height", "verified", "material_sha256", "materialized":
+				return library.ErrStudyInvalid
+			}
+		}
+	}
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.DisallowUnknownFields()
+	return dec.Decode((*[]library.DeskOperation)(ops))
+}
+
 func (s *Server) stageDeskDraft(w http.ResponseWriter, r *http.Request, ctx context.Context, g deskGrant) (any, error) {
 	var q struct {
-		Title      string                  `json:"title"`
-		Base       string                  `json:"base"`
-		Operations []library.DeskOperation `json:"operations"`
+		Title      string              `json:"title"`
+		Base       string              `json:"base"`
+		Operations deskInputOperations `json:"operations"`
 	}
 	if e := deskBody(w, r, &q); e != nil {
 		return nil, e

@@ -81,6 +81,17 @@ extension _CanvasCamera on StudyCanvasState {
     _cameraChanged();
   }
 
+  void _centerCard(StudyCard card) {
+    final bounds = card.visualBounds;
+    final area = _openArea();
+    if (bounds.isEmpty || area.isEmpty) return;
+    final zoom = math
+        .min(area.width / bounds.width, area.height / bounds.height)
+        .clamp(.05, 1.25)
+        .toDouble();
+    _flyTo(area.center - bounds.center * zoom, zoom);
+  }
+
   void _fit({bool animate = true}) {
     final d = document!;
     final cards = d.cards.where((a) => a.onCanvas && d.visible(a.layer));

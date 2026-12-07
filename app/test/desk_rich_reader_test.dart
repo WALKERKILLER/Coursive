@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:coursive/features/study_canvas/study_document.dart';
 import 'package:coursive/widgets/coursive_markdown.dart';
+import 'package:coursive/theme/tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/painting.dart' show debugNetworkImageHttpClientProvider;
 import 'package:flutter_test/flutter_test.dart';
@@ -11,6 +12,65 @@ import 'support/desk_capture.dart';
 import 'support/study_canvas.dart' as fixture;
 
 void main() {
+  testWidgets('header focus fits portrait cards and caps compact card zoom', (
+    t,
+  ) async {
+    final data = jsonDecode(
+      File('../docs/specs/fixtures/desk-markdown-accepted.json')
+          .readAsStringSync(),
+    ) as Map<String, dynamic>;
+    final boundary = GlobalKey();
+    await loadDeskCaptureFonts(t);
+    for (final (id, pinned) in [
+      ('handout', false),
+      ('plain', false),
+      ('handout', true),
+    ]) {
+      final key = await fixture.open(
+        t,
+        fixture.FixtureApi(data),
+        capture: boundary,
+      );
+      if (pinned) {
+        await t.tap(find.byKey(const ValueKey('drawer-capsule')));
+        await t.pumpAndSettle();
+        await t.tap(find.byTooltip('钉住抽屉'));
+        await t.pumpAndSettle();
+      }
+      final doc = key.currentState!.document!;
+      final frame = find.byKey(ValueKey('study-card/$id'));
+      final button = find.descendant(
+        of: frame,
+        matching: find.byTooltip('居中聚焦卡片'),
+      );
+      await t.tap(button);
+      await t.pumpAndSettle();
+      final rect = t.getRect(frame);
+      final right = pinned
+          ? t.getRect(find.byKey(const ValueKey('canvas-drawer'))).left
+          : 1600.0;
+      final toolbar = t.getRect(
+        find.byKey(const ValueKey('study-top-navigation')),
+      );
+      final area = Rect.fromLTRB(
+        Space.lg,
+        toolbar.bottom + Space.xxxl,
+        right - Space.lg,
+        1100 - Space.huge,
+      );
+      expect(rect.center.dx, closeTo(area.center.dx, 1));
+      expect(rect.center.dy, closeTo(area.center.dy, 1));
+      expect(rect.top, greaterThanOrEqualTo(area.top - .01));
+      expect(rect.bottom, lessThanOrEqualTo(area.bottom + .01));
+      expect(rect.left, greaterThanOrEqualTo(area.left - .01));
+      expect(rect.right, lessThanOrEqualTo(area.right + .01));
+      expect(doc.zoom, lessThanOrEqualTo(1.25));
+      if (id == 'plain') expect(doc.zoom, 1.25);
+      if (id == 'handout' && !pinned)
+        await captureDeskWidget(t, boundary, 'COURSIVE_FOCUS_CAPTURE');
+      await fixture.close(t);
+    }
+  });
   testWidgets('assistant Markdown blocks remote image loads at render time', (
     t,
   ) async {
@@ -50,7 +110,7 @@ void main() {
       final card = key.currentState!.document!.cards.firstWhere(
         (c) => c.id == 'handout',
       );
-      expect(card.rect.size, const Size(560, 420));
+      expect(card.rect.size, const Size(600, 850));
       final frame = find.byKey(const ValueKey('study-card/handout'));
       final renderer = find.descendant(
         of: frame,
