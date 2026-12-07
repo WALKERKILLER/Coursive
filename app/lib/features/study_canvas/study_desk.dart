@@ -32,6 +32,40 @@ extension _StudyDesk on StudyCanvasState {
       )
       .firstOrNull;
 
+  Future<void> _manageDeskSessions() async {
+    final canvas = _canvasId;
+    try {
+      final sessions = await widget.api.get('/api/desk-bridge/sessions', {'canvas_id': canvas}) as List;
+      if (!mounted || canvas != _canvasId) return;
+      final id = await showDialog<String>(
+        context: context,
+        builder: (ctx) => SimpleDialog(
+          title: Text(l10n.bridgeSessions),
+          children: [
+            if (sessions.isEmpty)
+              Padding(padding: const EdgeInsets.all(24), child: Text(l10n.bridgeSessionsEmpty)),
+            for (final session in sessions)
+              ListTile(
+                title: Text(session['caller'] as String),
+                trailing: TextButton(
+                  onPressed: () => Navigator.pop(ctx, session['id'] as String),
+                  child: Text(l10n.bridgeRevoke),
+                ),
+              ),
+            Align(alignment: Alignment.centerRight, child: TextButton(
+              onPressed: () => Navigator.pop(ctx), child: Text(l10n.commonClose),
+            )),
+          ],
+        ),
+      );
+      if (!mounted || id == null) return;
+      await widget.api.delete('/api/desk-bridge/sessions/${Uri.encodeComponent(id)}');
+      if (mounted) _toast(l10n.bridgeRevoked);
+    } catch (error) {
+      if (mounted) _toast('$error');
+    }
+  }
+
   Future<void> _restoreDesk() async {
     await _loadDeskDrafts();
     if (!mounted) return;

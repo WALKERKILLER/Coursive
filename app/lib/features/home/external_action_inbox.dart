@@ -111,18 +111,43 @@ class ExternalActionInbox with WidgetsBindingObserver {
         request['challenge'] is String &&
         const {'provider', 'upload'}.contains(request['phase']);
     final messenger = ScaffoldMessenger.of(context);
+    final canTrust =
+        request['action'] == 'open_canvas' ||
+        (request['action'] == 'create_canvas' &&
+            request['input']?['open_in_app'] != false);
+    var trusted = false;
     _banner = messenger.showMaterialBanner(
       MaterialBanner(
         leading: const Icon(Icons.desktop_windows_outlined),
-        content: ExternalActionDetails(request: request),
+        content: canTrust
+            ? StatefulBuilder(
+                builder: (context, update) => Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    ExternalActionDetails(request: request),
+                    CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      controlAffinity: ListTileControlAffinity.leading,
+                      title: Text(l.bridgeTrustCanvas),
+                      subtitle: Text(l.bridgeIdleHelp),
+                      value: trusted,
+                      onChanged: (value) =>
+                          update(() => trusted = value == true),
+                    ),
+                  ],
+                ),
+              )
+            : ExternalActionDetails(request: request),
         actions: [
           TextButton(
             onPressed: () => _decide(id, 'dismiss'),
             child: Text(l.commonIgnore),
           ),
           FilledButton(
-            onPressed: () =>
-                cloud ? _reviewCloud(request) : _decide(id, 'accept'),
+            onPressed: () => cloud
+                ? _reviewCloud(request)
+                : _decide(id, 'accept', trust: trusted),
             child: Text(cloud ? l.bridgeCloudReview : l.bridgeConfirm),
           ),
         ],
@@ -162,15 +187,24 @@ class ExternalActionInbox with WidgetsBindingObserver {
     await _decide(
       request['request_id'],
       yes == true ? 'consent' : 'dismiss',
-      yes == true ? request['challenge'] : null,
+      challenge: yes == true ? request['challenge'] : null,
     );
   }
 
-  Future<void> _decide(String id, String action, [String? challenge]) async {
+  Future<void> _decide(
+    String id,
+    String action, {
+    String? challenge,
+    bool trust = false,
+  }) async {
     try {
       final result = await app.api.post(
         '/api/desk-actions/$id/$action',
-        challenge == null ? null : {'challenge': challenge},
+        challenge != null
+            ? {'challenge': challenge}
+            : trust
+            ? {'trust_canvas': true}
+            : null,
       );
       if (_closed || !context.mounted) return;
       _banner?.close();

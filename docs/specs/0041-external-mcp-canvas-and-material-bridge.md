@@ -1,6 +1,7 @@
 # External MCP canvas and material bridge
 
 Artifact-Version: 1
+Contract-Revision: 2
 Status: Approved
 Approved-By: deployment owner, 2026-12-06
 
@@ -13,6 +14,8 @@ A learner can start with Coursive open and no active canvas, find a course, gath
 ### Discovery and evidence reads
 
 The existing `canvas_map`, `source_slice`, `locate` and `propose` calls and the active-desk descriptor remain compatible. While the app runs, an app-level descriptor allows discovery before a canvas opens. The bridge uses literal HTTP loopback at `127.0.0.1` or `[::1]`, refuses redirects and issues a short-lived, revocable grant limited to the session, requested capabilities and authorized course or canvas. The stdio process receives only the discovery or session grant. The daemon owner token stays outside its environment, files, arguments and requests. Discovery only lists catalog metadata, submits requests for learner review and reads their status. Search snippets, passages and workspace bindings require a learner-authorized canvas and its current focus epoch. The active-view descriptor alone cannot upgrade a discovery session. Restart, expiry and revocation invalidate old grants.
+
+After the learner approves an open or a create-and-open, the foreground focus acknowledgment binds that same session. Both the original canvas tools and the material tools can use the binding immediately. Successful workspace activity while the same view remains focused slides the idle deadline by 30 minutes. The learner can select **Trust this canvas for this session** at approval to use a 60-minute idle window. The absolute lifetime from issuance is two hours, or four hours for a trusted workspace. Workspace activity never extends the catalog grant. A successful write returns its committed result even when the lease lapses before renewal. Catalog discovery, status polling, foreground heartbeats and invalid requests do not extend the workspace lease. Switching away invalidates the view even if the learner later returns to the same canvas. The canvas menu lists active external sessions and lets the learner revoke a session immediately. A trusted lease grants no additional operation or consent.
 
 | Read operation | Result |
 | --- | --- |
@@ -58,6 +61,7 @@ A stored operation without a format uses the legacy materializer, including its 
 
 ## Verification
 
+- Exercise the [sliding lease and explicit review contract](../../daemon/internal/server/desk_lease_test.go) under default and trusted sessions. Verify renewal, idle expiration, focus changes, owner revocation and separation from cloud, calendar, download and draft consent.
 - Exercise IPv4 and IPv6 loopback, blocked redirects, expired and cross-scope grants, operation retries and compatibility with all four original calls. Verify the stdio process uses scoped credentials throughout.
 - Use Go temporary directories for sensitive paths, symlink escapes, source replacement, bounded streaming, same-hash duplicates, concurrent retries, collision-safe undo and unchanged source bytes. Use fake cloud and job providers to prove that denial or a fingerprint change sends zero bytes.
 - Extend [desk draft tests](../../daemon/internal/library/desk_drafts_test.go) with serialized legacy pending and accepted fixtures, and new Markdown and explicit plain drafts. Exercise accept, restart, retry, undo, edited cards and attached ink. Verify unchanged cards undo and modified cards survive with retained IDs.
@@ -67,3 +71,5 @@ A stored operation without a format uses the legacy materializer, including its 
 ## Evidence
 
 The deployment owner approved reversible-first execution, the import limits and the evidence/cloud consent boundaries. The [accepted architecture decision](../decisions/0100-mcp-canvas-lifecycle-and-material-staging.md) records the alternatives.
+
+The [session approval example](../images/canvas-session-trust.png) illustrates the optional trust choice.

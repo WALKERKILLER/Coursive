@@ -60,7 +60,58 @@ class LostDeskReceiptApi extends RestartedDeskApi {
   }
 }
 
+class _GrantApi extends FixtureApi {
+  _GrantApi(super.doc);
+  String? revoked;
+  @override
+  Future<dynamic> delete(String path) async {
+    revoked = path;
+    return {'revoked': true};
+  }
+}
+
 void main() {
+  testWidgets('the canvas menu revokes the selected external session', (t) async {
+    SharedPreferences.setMockInitialValues({});
+    const id = '0123456789abcdef0123456789abcdef';
+    final api = _GrantApi(StudyDocument().json());
+    api.responses['/api/canvases/nb%3A$id/document'] = api.doc;
+    api.responses['/api/desk/notebook/$id/drafts'] = [];
+    api.responses['/api/desk-bridge/sessions'] = [
+      {'caller': 'MCP · fixture', 'id': 'external-fixture'},
+    ];
+    final prefs = await UiPrefs.load();
+    t.view.physicalSize = const Size(1000, 800);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(
+      MaterialApp(
+        theme: buildTheme(buildScheme(prefs, Brightness.light), prefs),
+        home: Scaffold(
+          body: StudyCanvasSurface(
+            prefs: prefs,
+            child: StudyCanvas.notebook(
+              api: api,
+              id: id,
+              name: '验收',
+              onBack: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('画布菜单'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('外部助手授权'));
+    await t.pumpAndSettle();
+    expect(find.text('MCP · fixture'), findsOneWidget);
+    await t.tap(find.text('撤销授权'));
+    await t.pumpAndSettle();
+    expect(api.revoked, '/api/desk-bridge/sessions/external-fixture');
+    await t.pumpWidget(const SizedBox());
+    await api.syncEvents.close();
+  });
   testWidgets('a card lights up while a desk assistant reads it', (t) async {
     SharedPreferences.setMockInitialValues({});
     const id = '0123456789abcdef0123456789abcdef';

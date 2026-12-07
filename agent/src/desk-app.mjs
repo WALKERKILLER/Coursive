@@ -32,11 +32,22 @@ export const appTools=[
 export function appDeskClient(directory=join(process.env.XDG_DATA_HOME||join(homedir(),".local","share"),"coursive")){
  let current,queue=Promise.resolve();
  const legacy=activeDeskClient(join(directory,"active-desk.json"));
+ function updateLease(value){
+  const expires=Number(value);
+  if(current && Number.isSafeInteger(expires) && expires>0)current.expires_at=Math.max(current.expires_at,expires);
+ }
+ function useBinding(binding){
+  current.binding=binding;
+  current.submitted=false;
+  current.focusPair=undefined;
+  updateLease(binding.expires_at);
+ }
  async function post(origin,path,key,args,signal){
   const response=await fetch(origin+path,{method:"POST",redirect:"error",signal,
    headers:{Authorization:"Bearer "+key,"Content-Type":"application/json"},body:JSON.stringify(args)});
   const result=await response.json();
   if(!response.ok)throw Object.assign(Error(result.error||"本机操作失败"),{status:response.status});
+  updateLease(response.headers.get("x-coursive-session-expires"));
   return result;
  }
  async function invoke(name,args,signal){
@@ -44,42 +55,58 @@ export function appDeskClient(directory=join(process.env.XDG_DATA_HOME||join(hom
   if(!old&&!appTools.some(t=>t.name===name))throw Error("未知的本机工具");
   let descriptor;
   try{descriptor=JSON.parse(await readFile(join(directory,"app-desk.json"),"utf8"));}
-  catch(e){if(e.code==="ENOENT"&&old)return legacy(name,args,signal);throw Error("请先启动 Coursive");}
+  catch(e){if(e.code==="ENOENT"&&old&&!current)return legacy(name,args,signal);throw Error("请先启动 Coursive");}
   const origin=literalOrigin(descriptor.url);
   if(typeof descriptor.pair!=="string"||!descriptor.pair)throw Error("缺少本机发现授权");
-  if(!current||current.pair!==descriptor.pair||current.origin!==origin||current.expires_at*1000<=Date.now()){
+  async function attachCatalog(){
    const lease=await post(origin,"/desk/app/attach",descriptor.pair,{},signal);
    current={...lease,pair:descriptor.pair,origin};
   }
-  const scoped=["search_library","read_transcript","read_material_passage","list_folder","import_materials","organize_folder","request_material_prepare","list_schedule"].includes(name) || (name==="open_canvas" && current.binding?.canvas_id===args.canvas_id);
-  if(current.binding && (scoped||(name==="canvas_map"&&!args.offset))){
+  if(!current||current.pair!==descriptor.pair||current.origin!==origin||current.expires_at*1000<=Date.now())await attachCatalog();
+  async function requestNavigation(){
+   const path="/desk/app/tool/"+name;
+   try{return await post(origin,path,current.key,args,signal);}
+   catch(error){
+    if(error.status!==401)throw error;
+    await attachCatalog();
+    return post(origin,path,current.key,args,signal);
+   }
+  }
+  const workspaceTool=["search_library","read_transcript","read_material_passage","list_folder","import_materials","organize_folder","request_material_prepare","list_schedule"].includes(name);
+  if(current.binding && (workspaceTool||old||name==="open_canvas")){
    let focus;
    try{focus=JSON.parse(await readFile(join(directory,"active-desk.json"),"utf8"));}catch(e){if(e.code!=="ENOENT")throw e;}
-   if(focus&&literalOrigin(focus.url)===origin && ((current.focusPair&&current.focusPair!==focus.pair)||(current.submitted&&name==="canvas_map"&&!args.offset))){
-    current.binding=await post(origin,"/desk/app/bind",current.key,{pair:focus.pair},signal);
-    current.submitted=false;
+   if(focus){
+    if(literalOrigin(focus.url)!==origin || (current.focusPair && current.focusPair!==focus.pair)){
+     current.binding=undefined;
+    }else if(current.submitted && name==="canvas_map" && !args.offset){
+     useBinding(await post(origin,"/desk/app/bind",current.key,{pair:focus.pair},signal));
+    }
+    current.focusPair=focus.pair;
    }
-   if(focus)current.focusPair=focus.pair;
   }
   if(old){
-   if(!current.binding)return legacy(name,args,signal);
-   let result;
-   try {
-    result=await deskClient(origin,current.binding.key)(name,args,signal);
-   } catch(error) {
-    if(error.status!==401||name!=="canvas_map"||args.offset)throw error;
-    const focus=JSON.parse(await readFile(join(directory,"active-desk.json"),"utf8"));
-    if(literalOrigin(focus.url)!==origin)throw error;
-    current.binding=await post(origin,"/desk/app/bind",current.key,{pair:focus.pair},signal);
-    current.focusPair=focus.pair;
-    result=await deskClient(origin,current.binding.key)(name,args,signal);
-   }
+   if(!current.binding)throw Error("请先在前台确认打开目标画布");
+   const result=await deskClient(origin,current.binding.key,updateLease)(name,args,signal);
    if(name==="propose")current.submitted=true;
    return result;
   }
-  const key=scoped?current.binding?.key:current.key;
+  const sameCanvas=name==="open_canvas" && current.binding?.canvas_id===args.canvas_id;
+  const key=workspaceTool||sameCanvas?current.binding?.key:current.key;
   if(!key)throw Error("请先在前台确认打开目标画布");
-  let result=await post(origin,"/desk/app/tool/"+name,key,args,signal);
+  let result;
+  if(sameCanvas){
+   try{result=await post(origin,"/desk/app/tool/open_canvas",key,args,signal);}
+   catch(error){
+    if(error.status!==401)throw error;
+    current.binding=undefined;
+    result=await requestNavigation();
+   }
+  }else if(name==="open_canvas" || name==="create_canvas"){
+   result=await requestNavigation();
+  }else{
+   result=await post(origin,"/desk/app/tool/"+name,key,args,signal);
+  }
   if ((name==="open_canvas" || name==="create_canvas") && result.state==="pending") {
    current.binding=undefined;
    for(let i=0;i<10 && result.state==="pending";i++){
@@ -88,7 +115,7 @@ export function appDeskClient(directory=join(process.env.XDG_DATA_HOME||join(hom
    }
   }
   if(result.binding){
-   current.binding=result.binding;
+   useBinding(result.binding);
    result.binding={canvas_id:result.binding.canvas_id,base:result.receipt?.base};
   }
   return [{type:"text",text:JSON.stringify(result)}];

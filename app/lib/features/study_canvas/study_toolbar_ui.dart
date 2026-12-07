@@ -370,6 +370,8 @@ extension _StudyToolbars on StudyCanvasState {
     icon: const Icon(Icons.more_horiz, size: 20),
     onSelected: (v) {
       switch (v) {
+        case 'sessions':
+          unawaited(_manageDeskSessions());
         case 'desk':
           unawaited(_openDesk());
         case 'save':
@@ -403,6 +405,7 @@ extension _StudyToolbars on StudyCanvasState {
         PopupMenuItem(value: 'save', child: Text(l10n.studySaveFailed))
       else if (_status != l10n.studySaved)
         PopupMenuItem(enabled: false, child: Text(_status)),
+      PopupMenuItem(value: 'sessions', child: Text(l10n.bridgeSessions)),
       PopupMenuItem(value: 'desk', child: Text(_deskRun == null ? '整理当前画布' : '查看整理进度')),
       if (!_showZoomControls)
         PopupMenuItem(value: 'fit', child: Text(l10n.studyFit)),

@@ -217,7 +217,9 @@ func (s *Server) appCatalog(w http.ResponseWriter, r *http.Request, g appGrant, 
 
 // currentWorkspace revalidates authority after a read that released bridge.mu.
 func (s *Server) currentWorkspace(r *http.Request, g appGrant) bool {
-	return s.bridge.grants[appBearer(r)] == g && time.Now().Before(g.Until) && s.activeDesk().epoch == g.View
+	current, ok := s.bridge.grants[appBearer(r)]
+	g.Until = current.Until // A parallel successful read may have renewed this same grant.
+	return ok && current == g && time.Now().Before(current.Until) && s.activeDesk().epoch == g.View
 }
 func containsQuery(value, query string) bool {
 	return strings.Contains(strings.ToLower(value), strings.ToLower(strings.TrimSpace(query)))

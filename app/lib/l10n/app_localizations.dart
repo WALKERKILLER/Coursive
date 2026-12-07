@@ -14577,6 +14577,42 @@ abstract class AppLocalizations {
   /// **'画布文件夹'**
   String get folderRoot;
 
+  /// No description provided for @bridgeTrustCanvas.
+  ///
+  /// In zh, this message translates to:
+  /// **'本次会话信任当前画布'**
+  String get bridgeTrustCanvas;
+
+  /// No description provided for @bridgeIdleHelp.
+  ///
+  /// In zh, this message translates to:
+  /// **'有效画布操作可顺延授权。默认闲置 30 分钟到期，从签发起最长 2 小时；勾选信任后闲置 60 分钟到期，最长 4 小时。切换画布即失效。'**
+  String get bridgeIdleHelp;
+
+  /// No description provided for @bridgeSessions.
+  ///
+  /// In zh, this message translates to:
+  /// **'外部助手授权'**
+  String get bridgeSessions;
+
+  /// No description provided for @bridgeSessionsEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前画布没有已授权的外部会话'**
+  String get bridgeSessionsEmpty;
+
+  /// No description provided for @bridgeRevoke.
+  ///
+  /// In zh, this message translates to:
+  /// **'撤销授权'**
+  String get bridgeRevoke;
+
+  /// No description provided for @bridgeRevoked.
+  ///
+  /// In zh, this message translates to:
+  /// **'已撤销此会话的授权'**
+  String get bridgeRevoked;
+
   /// No description provided for @bridgeConfirm.
   ///
   /// In zh, this message translates to:

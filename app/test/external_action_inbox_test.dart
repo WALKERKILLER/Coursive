@@ -63,14 +63,16 @@ void main() {
     final app = _App();
     final boundary = GlobalKey();
     late BuildContext host;
+    await loadDeskCaptureFonts(t);
     await t.pumpWidget(
-      MaterialApp(
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        locale: const Locale('zh'),
-        home: RepaintBoundary(
-          key: boundary,
-          child: Builder(
+      RepaintBoundary(
+        key: boundary,
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('zh'),
+          home: Builder(
             builder: (context) {
               host = context;
               return const Scaffold(body: SizedBox.expand());
@@ -100,6 +102,13 @@ void main() {
     await t.pumpAndSettle();
     expect(opened, isEmpty);
     expect(find.textContaining('线性代数复习'), findsOneWidget);
+    expect(
+      t.widget<CheckboxListTile>(find.byType(CheckboxListTile)).value,
+      isFalse,
+    );
+    await t.tap(find.text('本次会话信任当前画布'));
+    await t.pumpAndSettle();
+    await captureDeskWidget(t, boundary, 'COURSIVE_GRANT_CAPTURE');
     await t.tap(find.text('确认执行'));
     await t.pumpAndSettle();
     expect(opened.single['id'], 'nb:test');
@@ -108,6 +117,7 @@ void main() {
     expect(find.byType(MaterialBanner), findsNothing);
     expect(find.byType(SnackBar), findsNothing);
     expect(app.api.decisions, ['/api/desk-actions/request-1/accept']);
+    expect(app.api.bodies.single, {'trust_canvas': true});
     inbox.dispose();
     await app.stream.close();
   });
@@ -159,6 +169,7 @@ void main() {
         app.stream.add({'type': 'desk_action'});
         await t.pump();
         await t.pumpAndSettle();
+        expect(find.byType(CheckboxListTile), findsNothing);
         await t.tap(find.text('查看单文件授权'));
         await t.pumpAndSettle();
         final dialog = find.byType(AlertDialog);

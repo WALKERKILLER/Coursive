@@ -20,7 +20,7 @@ export const deskTools = [
  {name:"locate",description:"Move the open canvas to a verified card or source range.",inputSchema:object(selection,["card","revision"])},
  {name:"propose",description:"Stage one reviewable batch. Move: id,x,y. Add: new id,layer,title,text,x,y and optional width,height. Connect: new id,from,to and optional from_edge,to_edge. Use existing visible editable layers. New notes default to Markdown. Pass source_token strings from actual reads as sources. For native media use add_material_card with path, or add_lecture_card with lecture_id; both require id,layer,x,y. Only the user can accept.",inputSchema:object({title:str,base:str,operations:{type:"array",items:operation,minItems:1,maxItems:80}},["title","base","operations"])},
 ];
-export function deskClient(url, key) {
+export function deskClient(url, key, onLease) {
  const origin = literalOrigin(String(url));
  if(!key)throw new Error("画布会话未授权");
  return async (name,args,signal) => {
@@ -28,6 +28,7 @@ export function deskClient(url, key) {
   const res=await fetch(new URL("/desk/tool/"+name,origin),{method:"POST",redirect:"error",headers:{Authorization:"Bearer "+key,"Content-Type":"application/json"},signal,body:JSON.stringify(args)});
   const result=await res.json();
   if(!res.ok)throw Object.assign(new Error(result.error??"画布操作失败"),{status:res.status});
+  onLease?.(res.headers.get("x-coursive-session-expires"));
   if(result.mimeType==="image/png" && typeof result.data==="string")return [{type:"image",mimeType:result.mimeType,data:result.data}];
   return [{type:"text",text:JSON.stringify(result)}];
  };

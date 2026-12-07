@@ -7,9 +7,12 @@ import (
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
+	"maps"
 	"net"
 	"net/http"
 	"os"
+	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -41,10 +44,17 @@ func toolCapability(name string) appCapability {
 	return 0
 }
 
+const (
+	canvasIdle               = 30 * time.Minute
+	workspaceLifetime        = 2 * time.Hour
+	trustedWorkspaceLifetime = 4 * time.Hour
+)
+
 type appGrant struct {
+	Trusted                     bool
 	Caps                        appCapability
 	Session, Canvas, View, Task string
-	Until                       time.Time
+	IssuedAt, Until             time.Time
 }
 type appBridge struct {
 	mu          sync.Mutex
@@ -58,6 +68,7 @@ type appBridge struct {
 	localSpeech asr.Engine
 }
 type appAction struct {
+	Trusted                                bool             `json:"-"`
 	Phase                                  string           `json:"phase,omitempty"`
 	Challenge                              string           `json:"challenge,omitempty"`
 	Upload                                 string           `json:"upload_destination,omitempty"`
@@ -199,10 +210,21 @@ func (b *appBridge) expire(now time.Time) {
 }
 
 // Caller holds bridge.mu. Legacy and new tools share the same view lease.
-func (s *Server) workspaceGrant(session string, f deskFocus) (map[string]any, error) {
+func (s *Server) workspaceGrant(session string, f deskFocus, trusted bool) (map[string]any, error) {
 	s.desk.mu.Lock()
 	defer s.desk.mu.Unlock()
-	if s.desk.focus.epoch != f.epoch || !time.Now().Before(f.until) {
+	now := time.Now()
+	liveCatalog := false
+	for _, g := range s.bridge.grants {
+		if g.Session == session && g.View == "" && now.Before(g.Until) {
+			liveCatalog = true
+			break
+		}
+	}
+	if !liveCatalog {
+		return nil, apiError{401, "会话已到期"}
+	}
+	if s.desk.focus.epoch != f.epoch || !now.Before(s.desk.focus.until) {
 		return nil, apiError{409, "画布已切换"}
 	}
 	v, err := s.issueDeskGrant(nil, deskGrant{Session: session, Kind: f.kind, ID: f.id, View: f.epoch})
@@ -212,10 +234,72 @@ func (s *Server) workspaceGrant(session string, f deskFocus) (map[string]any, er
 	binding := v.(map[string]any)
 	key := sha256.Sum256([]byte(binding["key"].(string)))
 	g := s.desk.keys[key]
-	s.bridge.grants[key] = appGrant{Caps: catalogMetadata | requestReview | workspaceContent, Session: session, Canvas: focusCanvas(f), View: f.epoch, Task: g.Task, Until: g.Expires}
+	s.bridge.grants[key] = appGrant{IssuedAt: g.IssuedAt, Trusted: trusted, Caps: catalogMetadata | requestReview | workspaceContent, Session: session, Canvas: focusCanvas(f), View: f.epoch, Task: g.Task, Until: g.Expires}
+	binding["expires_at"] = s.slideWorkspace(key, now).Unix()
 	binding["canvas_id"] = focusCanvas(f)
 	binding["view"] = f.epoch
 	return binding, nil
+}
+
+// slideWorkspace updates both tool registries for this workspace only.
+// Caller holds bridge.mu and desk.mu; focus and authority must still be live.
+func (s *Server) slideWorkspace(key [32]byte, now time.Time) time.Time {
+	g := s.bridge.grants[key]
+	d := s.desk.keys[key]
+	idle, limit := canvasIdle, workspaceLifetime
+	if g.Trusted {
+		idle, limit = time.Hour, trustedWorkspaceLifetime
+	}
+	until := now.Add(idle)
+	if ceiling := g.IssuedAt.Add(limit); ceiling.Before(until) {
+		until = ceiling
+	}
+	g.Until, d.Expires = until, until
+	s.bridge.grants[key], s.desk.keys[key] = g, d
+	return until
+}
+
+// Caller holds bridge.mu. Polling, owner heartbeats and failed calls never reach here.
+func (s *Server) renewWorkspace(w http.ResponseWriter, key [32]byte) bool {
+	s.desk.mu.Lock()
+	defer s.desk.mu.Unlock()
+	now := time.Now()
+	g, ok := s.bridge.grants[key]
+	d := s.desk.keys[key]
+	focus := s.desk.focus
+	if !ok || g.View == "" || g.View != focus.epoch || d.View != g.View ||
+		!now.Before(focus.until) || !now.Before(g.Until) || !now.Before(d.Expires) {
+		return false
+	}
+	until := s.slideWorkspace(key, now)
+	w.Header().Set("X-Coursive-Session-Expires", strconv.FormatInt(until.Unix(), 10))
+	return true
+}
+
+func (s *Server) deskBridgeSessions(_ http.ResponseWriter, r *http.Request) (any, error) {
+	s.bridge.mu.Lock()
+	defer s.bridge.mu.Unlock()
+	f := s.activeDesk()
+	type summary struct {
+		ID      string `json:"id"`
+		Caller  string `json:"caller"`
+		Expires int64  `json:"expires_at"`
+	}
+	sessions := map[string]summary{}
+	now := time.Now()
+	if f.epoch != "" && r.URL.Query().Get("canvas_id") == focusCanvas(f) {
+		for _, g := range s.bridge.grants {
+			if g.View == f.epoch && now.Before(g.Until) && g.Until.Unix() > sessions[g.Session].Expires {
+				sessions[g.Session] = summary{g.Session, "MCP · " + g.Session[:8], g.Until.Unix()}
+			}
+		}
+	}
+	out := make([]summary, 0, len(sessions))
+	for _, item := range sessions {
+		out = append(out, item)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
+	return out, nil
 }
 
 func (s *Server) attachApp(w http.ResponseWriter, r *http.Request) {
@@ -233,8 +317,9 @@ func (s *Server) attachApp(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	key, session := rand.Text(), rand.Text()
-	until := time.Now().Add(30 * time.Minute)
-	b.grants[sha256.Sum256([]byte(key))] = appGrant{Caps: catalogMetadata | requestReview, Session: session, Until: until}
+	now := time.Now()
+	until := now.Add(canvasIdle)
+	b.grants[sha256.Sum256([]byte(key))] = appGrant{IssuedAt: now, Caps: catalogMetadata | requestReview, Session: session, Until: until}
 	out := map[string]any{"key": key, "session": session, "expires_at": until.Unix()}
 	writeJSON(w, 200, out)
 }
@@ -262,18 +347,18 @@ func (s *Server) bindApp(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, apiError{401, "画布已切换"})
 		return
 	}
-	authorized := false
+	authorized, trusted := false, false
 	for _, previous := range b.grants {
 		if previous.Session == g.Session && previous.View == f.epoch && previous.Canvas == focusCanvas(f) && previous.Caps&workspaceContent != 0 && time.Now().Before(previous.Until) {
 			authorized = true
-			break
+			trusted = trusted || previous.Trusted
 		}
 	}
 	if !authorized {
 		writeErr(w, apiError{403, "请先确认打开目标画布"})
 		return
 	}
-	binding, err := s.workspaceGrant(g.Session, f)
+	binding, err := s.workspaceGrant(g.Session, f, trusted)
 	if err != nil {
 		writeErr(w, err)
 		return
@@ -341,6 +426,9 @@ func (s *Server) appTool(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, studyError(err))
 		return
 	}
+	if required == workspaceContent && !s.renewWorkspace(w, appBearer(r)) {
+		w.Header().Set("X-Coursive-Lease-Status", "expired")
+	}
 	writeJSON(w, 200, result)
 }
 func (s *Server) runAppTool(w http.ResponseWriter, r *http.Request, g appGrant) (any, error) {
@@ -392,7 +480,12 @@ func (s *Server) actionStatus(a *appAction) map[string]any {
 	}
 	if a.State == "accepted" && a.Binding != nil {
 		if f := s.activeDesk(); a.Target == focusCanvas(f) && f.epoch == a.Binding["view"] {
-			out["binding"] = a.Binding
+			raw, _ := a.Binding["key"].(string)
+			if g, ok := s.bridge.grants[sha256.Sum256([]byte(raw))]; ok && time.Now().Before(g.Until) {
+				binding := maps.Clone(a.Binding)
+				binding["expires_at"] = g.Until.Unix()
+				out["binding"] = binding
+			}
 		}
 	}
 	return out
@@ -444,7 +537,7 @@ func (s *Server) finishBridgeNavigation() {
 		if err != nil {
 			continue
 		}
-		binding, err := s.workspaceGrant(a.Session, f)
+		binding, err := s.workspaceGrant(a.Session, f, a.Trusted)
 		if err != nil {
 			continue
 		}
@@ -494,6 +587,7 @@ func (s *Server) stageAppAction(w http.ResponseWriter, r *http.Request, g appGra
 		return nil, err
 	}
 	if name == "open_canvas" && g.Caps&workspaceContent != 0 && g.Canvas == q.Canvas && a.State == "pending" && !a.Approved {
+		a.Trusted = g.Trusted
 		if err := s.applyAppAction(r.Context(), a); err != nil {
 			if a.Target == "" || a.Name != "create_canvas" {
 				delete(s.bridge.actions, a.ID)
@@ -573,6 +667,17 @@ func (s *Server) decideAppAction(w http.ResponseWriter, r *http.Request) (any, e
 		}
 	case "accept":
 		if a.State == "pending" && !a.Approved {
+			if a.Name == "open_canvas" || a.Name == "create_canvas" {
+				var choice struct {
+					Trusted bool `json:"trust_canvas"`
+				}
+				if r.ContentLength != 0 {
+					if err := deskBody(w, r, &choice); err != nil {
+						return nil, err
+					}
+				}
+				a.Trusted = choice.Trusted
+			}
 			if err := s.applyAppAction(r.Context(), a); err != nil {
 				return nil, err
 			}
@@ -663,7 +768,7 @@ func (s *Server) applyAppAction(ctx context.Context, a *appAction) error {
 	if a.Name == "create_canvas" && q.Open != nil && !*q.Open {
 		a.State = "accepted"
 	} else if a.Target == focusCanvas(previous) {
-		binding, e := s.workspaceGrant(a.Session, previous)
+		binding, e := s.workspaceGrant(a.Session, previous, a.Trusted)
 		if e != nil {
 			return e
 		}
