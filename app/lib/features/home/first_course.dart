@@ -2,14 +2,40 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'package:provider/provider.dart';
+
+import '../../core/app_state.dart';
 import '../../l10n/l10n.dart';
+import '../../theme/prefs.dart';
+import '../settings/models_page.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/organic_shapes.dart';
 import '../courses/course_page.dart' show startLocalCourse;
 import '../plugins/plugins_page.dart' show openPlugins;
 
-/// 首页 without any course: one calm panel that starts the first one, either
-/// from videos on this device or from a course platform plugin.
+class FirstCourseGuide extends StatelessWidget {
+  const FirstCourseGuide({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.watch<AppState>();
+    final prefs = context.watch<UiPrefs>();
+    final firstVisit =
+        !prefs.onboardingComplete &&
+        app.coursesLoaded &&
+        app.courses.isEmpty &&
+        !app.coursesLoading &&
+        app.coursesError == null;
+    if (!firstVisit && !prefs.onboardingRequested) {
+      return const SizedBox.shrink();
+    }
+    return const Padding(
+      padding: EdgeInsets.only(bottom: Space.lg),
+      child: FirstCoursePanel(),
+    );
+  }
+}
+
 class FirstCoursePanel extends StatefulWidget {
   const FirstCoursePanel({super.key});
 
@@ -23,7 +49,22 @@ class _FirstCoursePanelState extends State<FirstCoursePanel>
     vsync: this,
     duration: Motion.long4 * 1.5,
   );
-  bool _hover = false;
+  bool _hover = false, _assistantStep = false;
+
+  void _next() {
+    setState(() => _assistantStep = true);
+    context.read<UiPrefs>().update((p) => p.onboardingRequested = true);
+  }
+
+  void _finish() => context.read<UiPrefs>().update((p) {
+    p.onboardingRequested = false;
+    p.onboardingComplete = true;
+  });
+
+  void _market() {
+    _next();
+    openPlugins(context, category: 'source');
+  }
 
   @override
   void didChangeDependencies() {
@@ -62,7 +103,9 @@ class _FirstCoursePanelState extends State<FirstCoursePanel>
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              l10n.homeFirstCourseTitle,
+              _assistantStep
+                  ? l10n.onboardAssistant
+                  : l10n.homeFirstCourseTitle,
               style: (wide ? tt.headlineMedium : tt.headlineSmall)?.copyWith(
                 fontWeight: FontWeight.w500,
               ),
@@ -72,7 +115,9 @@ class _FirstCoursePanelState extends State<FirstCoursePanel>
             ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 440),
               child: Text(
-                l10n.homeFirstCourseBody,
+                _assistantStep
+                    ? l10n.onboardAssistantBody
+                    : l10n.homeFirstCourseBody,
                 style: tt.bodyLarge?.copyWith(
                   color: cs.onSurfaceVariant,
                   height: 1.6,
@@ -87,19 +132,41 @@ class _FirstCoursePanelState extends State<FirstCoursePanel>
               runSpacing: Space.md,
               children: [
                 FilledButton.icon(
-                  onPressed: () => startLocalCourse(context),
+                  onPressed: _assistantStep ? _finish : _market,
                   style: FilledButton.styleFrom(minimumSize: const Size(0, 48)),
-                  icon: const Icon(Icons.add_rounded),
-                  label: Text(l10n.localCourseCreate),
-                ),
-                OutlinedButton.icon(
-                  onPressed: () => openPlugins(context),
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(0, 48),
+                  icon: Icon(
+                    _assistantStep
+                        ? Icons.arrow_forward
+                        : Icons.school_outlined,
                   ),
-                  icon: const Icon(Icons.school_outlined),
-                  label: Text(l10n.homeFirstCourseConnect),
+                  label: Text(
+                    _assistantStep
+                        ? l10n.onboardStart
+                        : l10n.homeFirstCourseConnect,
+                  ),
                 ),
+                OutlinedButton(
+                  onPressed: _assistantStep
+                      ? () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const ModelsPage(),
+                          ),
+                        )
+                      : () => startLocalCourse(
+                          context,
+                          onCreated: (_) => _next(),
+                        ),
+                  child: Text(
+                    _assistantStep
+                        ? l10n.settingsModels
+                        : l10n.localCourseCreate,
+                  ),
+                ),
+                if (!_assistantStep)
+                  TextButton(
+                    onPressed: _finish,
+                    child: Text(l10n.onboardExplore),
+                  ),
               ],
             ),
             const SizedBox(height: Space.lg),
@@ -114,7 +181,9 @@ class _FirstCoursePanelState extends State<FirstCoursePanel>
                 const SizedBox(width: Space.xs),
                 Flexible(
                   child: Text(
-                    l10n.homeFirstCourseLocal,
+                    _assistantStep
+                        ? l10n.onboardVideoHint
+                        : l10n.homeFirstCourseLocal,
                     style: tt.labelMedium?.copyWith(color: cs.onSurfaceVariant),
                   ),
                 ),

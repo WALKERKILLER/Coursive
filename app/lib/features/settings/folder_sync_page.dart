@@ -31,7 +31,7 @@ class _FolderSyncPageState extends State<FolderSyncPage> {
       _user = TextEditingController(),
       _pass = TextEditingController(),
       _folder = TextEditingController();
-  bool _busy = false, _media = true, _video = true, _auto = true;
+  bool _busy = false, _media = true, _video = false, _auto = true;
   bool _loaded = false;
   String _localFolder = '';
   Map<String, dynamic> _bridge = {};
@@ -106,7 +106,8 @@ class _FolderSyncPageState extends State<FolderSyncPage> {
           _user.text = '${s['user'] ?? ''}';
           _folder.text = '${s['folder'] ?? ''}';
           _media = s['configured'] != true || s['media'] == true;
-          _video = s['video'] as bool? ?? _media;
+          _video = s['kind'] == 'folder' && s['configured'] == true &&
+              (s['video'] as bool? ?? _media);
           _auto = s['configured'] != true || s['auto'] == true;
           if (s['kind'] == 'folder') {
             _selected.addAll((s['course_ids'] as List? ?? []).cast<String>());

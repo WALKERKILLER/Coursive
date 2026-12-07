@@ -117,13 +117,10 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
-    final app = context.watch<AppState>();
     final prefs = context.watch<UiPrefs>();
     final showQuote = context.select<UserProfile, bool>((p) => p.showQuote);
     final compact = context.isCompact;
     final pad = compact ? Space.lg : Space.xl;
-    // Without any course, starting one is the whole point of the page.
-    final first = app.courses.isEmpty && !app.coursesLoading && app.coursesError == null;
     final tiles = _visible(prefs, showQuote);
     return ValueListenableBuilder<bool>(
       valueListenable: HomePage.editing,
@@ -142,7 +139,7 @@ class _HomePageState extends State<HomePage> {
             children: [
               RefreshIndicator(
                 onRefresh: () async {
-                  await app.loadCourses(sync: true);
+                  await context.read<AppState>().loadCourses(sync: true);
                   if (mounted) setState(() => _revision++);
                 },
                 child: CustomScrollView(
@@ -168,11 +165,7 @@ class _HomePageState extends State<HomePage> {
                                       )
                                     : const SizedBox(width: double.infinity),
                               ),
-                              if (first)
-                                const Padding(
-                                  padding: EdgeInsets.only(bottom: Space.lg),
-                                  child: FirstCoursePanel(),
-                                ),
+                              const FirstCourseGuide(),
                               if (tiles.isEmpty)
                                 _NoTiles(onAdd: () => _add(tiles))
                               else

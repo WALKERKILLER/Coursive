@@ -98,10 +98,12 @@ String _err(Object e) => e is ApiError ? e.message : '$e';
 /// The view of the 插件 tab: 0 发现, 1 已安装. Links elsewhere set it before
 /// switching to the tab.
 final pluginsView = ValueNotifier<int>(0);
+final _marketCategory = ValueNotifier<String>('');
 
 /// Shows the 插件 tab, closing the assistant first when it covers the window.
-void openPlugins(BuildContext context, {bool installed = false}) {
+void openPlugins(BuildContext context, {bool installed = false, String category = ''}) {
   Navigator.of(context, rootNavigator: true).popUntil((r) => r.isFirst);
+  _marketCategory.value = category;
   pluginsView.value = installed ? 1 : 0;
   ShellNav.goTo(Tabs.plugins);
 }
@@ -187,7 +189,7 @@ class _PluginsPageState extends State<PluginsPage> {
   Object? _catalogError;
   bool _fetching = false;
   String _query = '';
-  String _category = '';
+  String get _category => _marketCategory.value;
   String? _picked; // 发现: the plugin in the side pane
   Map<String, dynamic>? _shown; // 发现: the pane's content, kept while it closes
   ({String id, bool source})? _selected; // 已安装: the plugin beside the list
@@ -196,6 +198,7 @@ class _PluginsPageState extends State<PluginsPage> {
   void initState() {
     super.initState();
     pluginsView.addListener(_onView);
+    _marketCategory.addListener(_onView);
     final store = context.read<PluginStore>();
     if (store.ready) {
       store.load();
@@ -206,6 +209,7 @@ class _PluginsPageState extends State<PluginsPage> {
   @override
   void dispose() {
     pluginsView.removeListener(_onView);
+    _marketCategory.removeListener(_onView);
     super.dispose();
   }
 
@@ -379,7 +383,7 @@ class _PluginsPageState extends State<PluginsPage> {
     final filtering = _query.trim().isNotEmpty || _category.isNotEmpty;
     final shown = all.where(_matches).toList();
     final featured = filtering ? const <Map<String, dynamic>>[] : all.where((p) => p['featured'] == true).toList();
-    final cats = {for (final p in all) ...jsonList(p['categories']).map((c) => '$c')}.where(pluginCategories.containsKey).toList();
+    final cats = {'source', for (final p in all) ...jsonList(p['categories']).map((c) => '$c')}.where(pluginCategories.containsKey).toList();
     final errors = jsonList(_catalog!['errors']);
     // Official plugins first, then one section per added catalog.
     final groups = <String, List<Map<String, dynamic>>>{};
@@ -430,8 +434,8 @@ class _PluginsPageState extends State<PluginsPage> {
         ),
         const SizedBox(height: Space.md),
         Wrap(spacing: Space.sm, runSpacing: Space.sm, children: [
-          FilterChip(label: Text(l10n.commonAll), selected: _category.isEmpty, onSelected: (_) => setState(() => _category = '')),
-          for (final c in cats) FilterChip(label: Text(pluginCategories[c]!), selected: _category == c, onSelected: (on) => setState(() => _category = on ? c : '')),
+          FilterChip(label: Text(l10n.commonAll), selected: _category.isEmpty, onSelected: (_) => _marketCategory.value = ''),
+          for (final c in cats) FilterChip(label: Text(pluginCategories[c]!), selected: _category == c, onSelected: (on) => _marketCategory.value = on ? c : ''),
         ]),
         if (errors.isNotEmpty) ...[
           const SizedBox(height: Space.lg),

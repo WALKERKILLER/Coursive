@@ -979,8 +979,56 @@ abstract class AppLocalizations {
   /// No description provided for @homeFirstCourseTitle.
   ///
   /// In zh, this message translates to:
-  /// **'添加第一门课'**
+  /// **'连上我的课程'**
   String get homeFirstCourseTitle;
+
+  /// No description provided for @onboardAssistant.
+  ///
+  /// In zh, this message translates to:
+  /// **'接通 AI 助手（可选）'**
+  String get onboardAssistant;
+
+  /// No description provided for @onboardAssistantBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'使用外部模型时，相关转写、笔记和选中内容会发送给你选择的服务商。跳过这一步，学习资料将保留在本机。'**
+  String get onboardAssistantBody;
+
+  /// No description provided for @onboardStart.
+  ///
+  /// In zh, this message translates to:
+  /// **'跳过，直接开始学习'**
+  String get onboardStart;
+
+  /// No description provided for @onboardExplore.
+  ///
+  /// In zh, this message translates to:
+  /// **'先逛逛'**
+  String get onboardExplore;
+
+  /// No description provided for @onboardReopen.
+  ///
+  /// In zh, this message translates to:
+  /// **'重新打开新手引导'**
+  String get onboardReopen;
+
+  /// No description provided for @onboardVideoHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'有在线播放源的录播可以按需播放。跨设备默认不同步视频文件，需要离线观看时可在课程同步设置中开启。'**
+  String get onboardVideoHint;
+
+  /// No description provided for @emptyCanvasMobileHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'点「插入文字笔记」添加第一张卡片，也可以从资料夹导入文件。'**
+  String get emptyCanvasMobileHint;
+
+  /// No description provided for @emptyCanvasHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'拖入课程资料，或点「插入文字笔记」添加第一张卡片。'**
+  String get emptyCanvasHint;
 
   /// No description provided for @homeFirstCourseBody.
   ///
@@ -991,7 +1039,7 @@ abstract class AppLocalizations {
   /// No description provided for @homeFirstCourseConnect.
   ///
   /// In zh, this message translates to:
-  /// **'连接课程平台'**
+  /// **'查找课程源插件'**
   String get homeFirstCourseConnect;
 
   /// No description provided for @homeFirstCourseLocal.

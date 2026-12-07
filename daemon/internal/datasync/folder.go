@@ -274,6 +274,23 @@ func (f *folderStorage) close() {
 		f.root.Close()
 	}
 }
+
+// New folder connections omit recordings. An existing connection keeps its
+// saved video choice, including the legacy media flag on older configurations.
+func (s *Service) folderVideo(requested *bool) *bool {
+	if requested != nil {
+		return requested
+	}
+	current := s.Status()
+	if current.Configured && current.Kind == "folder" {
+		if current.Video != nil {
+			return current.Video
+		}
+		return new(current.Media)
+	}
+	return new(false)
+}
+
 func (s *Service) configureFolder(ctx context.Context, in Settings) (Status, error) {
 	if len(in.CourseIDs) == 0 {
 		return Status{}, errors.New("请至少选择一门课程")
@@ -283,7 +300,7 @@ func (s *Service) configureFolder(ctx context.Context, in Settings) (Status, err
 			return Status{}, errors.New("课程标识无效")
 		}
 	}
-	c := config{Kind: "folder", CourseIDs: in.CourseIDs, BridgeURL: in.BridgeURL, Auto: in.Auto, Media: in.Media, Video: in.Video}
+	c := config{Kind: "folder", CourseIDs: in.CourseIDs, BridgeURL: in.BridgeURL, Auto: in.Auto, Media: in.Media, Video: s.folderVideo(in.Video)}
 	pass := ""
 	// The sync target is a WebDAV collection on the NAS. A local folder stays
 	// supported for the Android directory bridge and for tests.
@@ -1003,6 +1020,7 @@ func (s *Service) syncFolder(ctx context.Context) (Result, error) {
 
 // FolderPreview is read-only; configuration creates the versioned marker.
 func (s *Service) FolderPreview(ctx context.Context, in Settings) (map[string]any, error) {
+	in.Video = s.folderVideo(in.Video)
 	dirs, err := s.folderDirs(in.CourseIDs)
 	if err != nil {
 		return nil, err
