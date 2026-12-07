@@ -11,6 +11,8 @@ Let a person create a named course, import local videos as separate lessons, and
 
 ## Contract
 
+A portable lecture folder can contain a timed `transcript.srt` and a `lecture.json` with `source_url` without a local video. Its SRT segments remain searchable and readable. A timestamp opens an available native stream at the requested offset or links to the local course’s HTTP(S) source with a seconds parameter. Without either source the player keeps the transcript available.
+
 Local courses use the reserved `local-` ID namespace and the `local` term. School synchronization and recording polling skip their identities. School refresh retains them. They belong to the currently selected library and follow its existing school-profile isolation.
 
 The human course screen creates an empty course and can append selected video files. Uploads stream into temporary files, are limited to 4 GiB per video, and must contain a readable video track and a positive duration. A failed upload publishes no lesson; successful earlier files remain available and the UI names the failed file. The original files remain intact. Names never become filesystem paths supplied by a request. Source files and manifests live within the library, and the SQLite index can be rebuilt from them. Imported lessons keep selection order without inventing class dates.

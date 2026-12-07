@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/api.dart';
+import '../../core/format.dart';
 import '../../core/android_bridge.dart';
 import '../../core/app_state.dart';
 import '../../l10n/l10n.dart';
@@ -30,7 +31,7 @@ class _FolderSyncPageState extends State<FolderSyncPage> {
       _user = TextEditingController(),
       _pass = TextEditingController(),
       _folder = TextEditingController();
-  bool _busy = false, _media = true, _auto = true;
+  bool _busy = false, _media = true, _video = true, _auto = true;
   bool _loaded = false;
   String _localFolder = '';
   Map<String, dynamic> _bridge = {};
@@ -68,6 +69,7 @@ class _FolderSyncPageState extends State<FolderSyncPage> {
     },
     'course_ids': _selected.toList()..sort(),
     'media': _media,
+    'video': _video,
     'auto': _auto,
   };
 
@@ -104,6 +106,7 @@ class _FolderSyncPageState extends State<FolderSyncPage> {
           _user.text = '${s['user'] ?? ''}';
           _folder.text = '${s['folder'] ?? ''}';
           _media = s['configured'] != true || s['media'] == true;
+          _video = s['video'] as bool? ?? _media;
           _auto = s['configured'] != true || s['auto'] == true;
           if (s['kind'] == 'folder') {
             _selected.addAll((s['course_ids'] as List? ?? []).cast<String>());
@@ -118,12 +121,17 @@ class _FolderSyncPageState extends State<FolderSyncPage> {
     }
   }
 
+  Map? _usage;
+  int _previewRequest = 0;
+
   Future<Map<String, dynamic>> _preview() async {
+    final request = ++_previewRequest;
     final p = Map<String, dynamic>.from(
       await _call('POST', '/api/sync/folder/preview', _settings()) as Map,
     );
-    if (mounted) {
+    if (mounted && request == _previewRequest) {
       setState(() {
+        _usage = p;
         _courses = Map<String, dynamic>.from(p['courses'] as Map? ?? {});
       });
     }
@@ -182,6 +190,11 @@ class _FolderSyncPageState extends State<FolderSyncPage> {
     }
   }
 
+  String _mediaSummary(bool audio, bool video) => [
+    audio ? l10n.folderAudioIncluded : l10n.folderAudioExcluded,
+    video ? l10n.folderVideoIncluded : l10n.folderVideoExcluded,
+  ].join('、');
+
   Future<void> _connect() async {
     setState(() {
       _busy = true;
@@ -200,7 +213,7 @@ class _FolderSyncPageState extends State<FolderSyncPage> {
           content: Text(
             '${l10n.folderSyncSelected(_selected.length)}\n\n'
             '${l10n.folderSyncPreview(preview['files'] ?? 0, mb, preview['incoming_files'] ?? 0, remoteMb)}\n\n'
-            '${l10n.folderSyncPrivacy(_media)}',
+            '${l10n.folderSyncPrivacy(_mediaSummary(_media, _video))}',
           ),
           actions: [
             TextButton(
@@ -325,7 +338,9 @@ class _FolderSyncPageState extends State<FolderSyncPage> {
     final tt = Theme.of(context).textTheme;
     final on = _status['configured'] == true && _status['kind'] == 'folder';
     // Runs and results of whole-library WebDAV sync belong to its own page.
-    final last = on ? Map<String, dynamic>.from(_status['last'] as Map? ?? {}) : <String, dynamic>{};
+    final last = on
+        ? Map<String, dynamic>.from(_status['last'] as Map? ?? {})
+        : <String, dynamic>{};
     final running = on && _status['running'] == true;
     final host = Uri.tryParse('${_status['url'] ?? ''}')?.host ?? '';
     if (!_loaded) {
@@ -365,7 +380,15 @@ class _FolderSyncPageState extends State<FolderSyncPage> {
               : on && host.isNotEmpty
               ? l10n.webdavConnectedTo(host)
               : l10n.commonNotSet,
-          body: l10n.folderSyncBody,
+          body: on
+              ? [
+                  if ((_status['local_folder'] as String? ?? '').isNotEmpty)
+                    _status['local_folder']
+                  else
+                    '${_status['url'] ?? ''}/${_status['folder'] ?? ''}',
+                  _mediaSummary(_status['media'] == true, (_status['video'] ?? _status['media']) == true),
+                ].join(' · ')
+              : l10n.folderSyncBody,
         ),
         ListTile(
           leading: const Icon(Icons.folder_shared_outlined),
@@ -416,6 +439,18 @@ class _FolderSyncPageState extends State<FolderSyncPage> {
                   style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
                 ),
               ),
+            if (_usage case final usage? when usage['local_video_bytes'] is num)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(l10n.folderLocalSpace),
+                subtitle: Text(
+                  l10n.folderSpaceBreakdown(
+                    fmtBytes(usage['local_document_bytes'] as num? ?? 0),
+                    fmtBytes(usage['local_video_bytes'] as num),
+                    fmtBytes(usage['local_audio_bytes'] as num? ?? 0),
+                  ),
+                ),
+              ),
             for (final entry in _courses.entries)
               CheckboxListTile(
                 contentPadding: EdgeInsets.zero,
@@ -423,13 +458,16 @@ class _FolderSyncPageState extends State<FolderSyncPage> {
                 value: _selected.contains(entry.key),
                 onChanged: _busy
                     ? null
-                    : (v) => setState(() {
-                        if (v == true) {
-                          _selected.add(entry.key);
-                        } else {
-                          _selected.remove(entry.key);
-                        }
-                      }),
+                    : (v) {
+                        setState(() {
+                          if (v == true) {
+                            _selected.add(entry.key);
+                          } else {
+                            _selected.remove(entry.key);
+                          }
+                        });
+                        unawaited(_refreshCourses());
+                      },
               ),
             const SizedBox(height: Space.sm),
             Align(
@@ -451,8 +489,14 @@ class _FolderSyncPageState extends State<FolderSyncPage> {
           children: [
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: Text(l10n.webdavMedia),
-              subtitle: Text(l10n.webdavMediaHint),
+              title: Text(l10n.folderSyncVideo),
+              subtitle: Text(l10n.folderSyncVideoHint),
+              value: _video,
+              onChanged: _busy ? null : (v) => setState(() => _video = v),
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(l10n.folderSyncAudio),
               value: _media,
               onChanged: _busy ? null : (v) => setState(() => _media = v),
             ),

@@ -6532,8 +6532,38 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get folderSyncVideo => '同步视频媒体文件';
+
+  @override
+  String get folderSyncVideoHint =>
+      '视频和录音可分别选择。关闭视频同步后，已有视频会保留，转写、笔记、课件与画布仍会同步。';
+
+  @override
+  String get folderSyncAudio => '同步录音文件';
+
+  @override
+  String get folderAudioIncluded => '包含录音';
+
+  @override
+  String get folderAudioExcluded => '不含录音';
+
+  @override
+  String get folderVideoIncluded => '包含视频';
+
+  @override
+  String get folderVideoExcluded => '不含视频';
+
+  @override
+  String get folderLocalSpace => '所选课程在本机的占用';
+
+  @override
+  String folderSpaceBreakdown(Object docs, Object video, Object audio) {
+    return '文档、课件与画布 $docs · 视频 $video · 录音 $audio';
+  }
+
+  @override
   String folderSyncPrivacy(Object media) {
-    return '同步目录里的文件按原样保存，不做加密；视频音频$media。请使用可信的 NAS 账号。';
+    return '课程同步模式为「$media」。同步目录按原样保存文件，请选择可信的目录或账号。';
   }
 
   @override
@@ -9038,6 +9068,18 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get bridgeRecordingPending => '录播待下载';
+
+  @override
+  String get recordingUnavailable => '暂无录播';
+
+  @override
+  String get recordingOpenSource => '打开来源视频';
+
+  @override
+  String get recordingDownloadOffline => '下载离线缓存';
+
+  @override
+  String get transcriptOnlyRecording => '本课次可阅读转写，尚无可播放的视频来源。';
 
   @override
   String get bridgeRecordingOpen => '打开课次录播';

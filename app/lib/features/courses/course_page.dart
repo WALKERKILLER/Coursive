@@ -492,7 +492,7 @@ class _CoursePageState extends State<CoursePage> {
                                     ? _sel.remove(l.id)
                                     : _sel.add(l.id),
                               );
-                            } else if (l.hasPlayback) {
+                            } else if (l.hasStudyMaterial) {
                               _open(l);
                             }
                           },
@@ -803,7 +803,7 @@ class _LectureTileState extends State<_LectureTile> {
     final watched = l.durationS > 0 && l.positionMs > 0
         ? (l.positionMs / (l.durationS * 1000)).clamp(0.0, 1.0)
         : 0.0;
-    final disabled = !l.hasPlayback;
+    final disabled = !l.hasStudyMaterial;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: Space.xs),
@@ -934,7 +934,7 @@ class _LectureTileState extends State<_LectureTile> {
                       if (!widget.selecting && !disabled) ...[
                         IconButton(
                           tooltip: l10n.commonDownload,
-                          onPressed: widget.onDownload,
+                          onPressed: l.hasPlayback ? widget.onDownload : null,
                           icon: const Icon(Icons.download_outlined),
                         ),
                         IconButton.filledTonal(

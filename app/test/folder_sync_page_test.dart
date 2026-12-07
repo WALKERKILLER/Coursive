@@ -100,6 +100,7 @@ void main() {
           'courses': {'pilot': '操作系统期末速成', 'other': '另一门课'},
           'files': 165,
           'bytes': 433000000,
+          'local_video_bytes':400000000,'local_document_bytes':33000000,'local_audio_bytes':0,
         };
       }
       if (m == 'PUT') {
@@ -127,6 +128,10 @@ void main() {
     expect(find.text('操作系统期末速成'), findsOneWidget);
     await tester.tap(find.text('操作系统期末速成'));
     await settle(tester);
+    expect(find.text('所选课程在本机的占用'),findsOneWidget);
+    await tester.ensureVisible(find.text('同步视频媒体文件'));
+    await tester.tap(find.text('同步视频媒体文件'));
+    await settle(tester);
     final password = find.widgetWithText(TextField, '应用密码');
     final connect = find.widgetWithText(FilledButton, '连接并同步');
     expect(tester.widget<TextField>(password).obscureText, isTrue);
@@ -141,10 +146,12 @@ void main() {
     await settle(tester);
     expect(find.text('连接课程同步'), findsOneWidget);
     expect(saved, isNull);
+    expect(find.textContaining('包含录音、不含视频'), findsOneWidget);
     await tester.tap(find.widgetWithText(FilledButton, '连接并同步').last);
     await settle(tester);
     expect(saved?['course_ids'], ['pilot']);
     expect(saved?['kind'], 'folder');
+    expect(saved?['video'],false);
     expect(saved?['url'], 'https://nas.example.com/dav/');
     expect(saved?['password'], 'secret');
     expect(calls, contains('POST /api/sync/run'));

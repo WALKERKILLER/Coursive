@@ -13,10 +13,12 @@ import '../../theme/prefs.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/report_screen.dart';
 import '../../widgets/states.dart';
+import '../../widgets/coursive_markdown.dart' show openPlainLink;
 import '../assistant/assistant_controller.dart';
 import '../assistant/assistant_presentation.dart';
 import 'lecture_player.dart';
 import 'player_view.dart';
+import 'playback_focus.dart';
 import 'side_panel.dart';
 import '../library/notebooks.dart' show createBlankCanvas;
 import '../study_canvas/study_canvas.dart';
@@ -38,8 +40,12 @@ void revealPlayer(PlayerHandle p) {
 void seekOrOpen(BuildContext context, String lectureId, int seconds) {
   final p = context.read<PlayerHub>().value;
   if (p != null && (lectureId.isEmpty || p.lectureId == lectureId)) {
-    p.seekTo(seconds * 1000);
     revealPlayer(p);
+    if (p is LecturePlayer) {
+      unawaited(p.openCitedTime(seconds * 1000));
+    } else {
+      p.seekTo(seconds * 1000);
+    }
     return;
   }
   if (lectureId.isEmpty) {
@@ -48,7 +54,11 @@ void seekOrOpen(BuildContext context, String lectureId, int seconds) {
   }
   Navigator.of(context, rootNavigator: true).push(
     MaterialPageRoute(
-      builder: (_) => PlayerPage(lectureId: lectureId, startMs: seconds * 1000),
+      builder: (_) => PlayerPage(
+        lectureId: lectureId,
+        startMs: seconds * 1000,
+        openCitedSource: true,
+      ),
     ),
   );
 }
@@ -61,12 +71,13 @@ class PlayerPage extends StatefulWidget {
     this.canvasCardId,
     this.startInCanvas = false,
     this.openTranscript = false,
+    this.openCitedSource = false,
     this.playbackTicket,
   });
   final String lectureId;
   final int? startMs, playbackTicket;
   final String? canvasCardId;
-  final bool startInCanvas, openTranscript;
+  final bool startInCanvas, openTranscript, openCitedSource;
   @override
   State<PlayerPage> createState() => _PlayerPageState();
 }
@@ -113,9 +124,39 @@ class _PlayerPageState extends State<PlayerPage> {
       final state = _canvas.currentState;
       return state != null && await state.runAssistantCommand(op);
     };
+    ctl.onOpenSource = (url) async {
+      if (!mounted || ModalRoute.isCurrentOf(context) != true) return;
+      final open = await showDialog<bool>(
+        context: context,
+        builder: (dialog) => AlertDialog(
+          title: Text(l10n.recordingOpenSource),
+          content: Text(url.host),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialog, false),
+              child: Text(l10n.commonCancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialog, true),
+              child: Text(l10n.commonOpen),
+            ),
+          ],
+        ),
+      );
+      if (open == true && mounted && ModalRoute.isCurrentOf(context) == true) {
+        await openPlainLink(context, url.toString());
+      }
+    };
     ctl.addListener(_onCtl);
-    ctl.load(playbackTicket: widget.playbackTicket).then((_) {
-      if (mounted && ModalRoute.isCurrentOf(context) == true) _hub.value = ctl;
+    final ticket = widget.playbackTicket;
+    ctl.load(playbackTicket: ticket).then((_) {
+      if (!mounted || ModalRoute.isCurrentOf(context) != true) return;
+      _hub.value = ctl;
+      // A canvas playback ticket with a time comes from an explicit reading reference.
+      if (widget.startMs != null && ctl.media?.transcriptOnly == true &&
+          (widget.openCitedSource || ticket != null && PlaybackFocus.instance.current(ticket))) {
+        unawaited(ctl.openCitedTime(ctl.positionMs));
+      }
     });
     _sub = app.events.listen((e) {
       final d = e['data'];

@@ -20,6 +20,10 @@ extension _StudySourceNavigation on StudyCanvasState {
       (card) => card.onCanvas && d.visible(card.layer),
     );
     final isCurrent = lecture == widget._player?.lectureId;
+    if (isCurrent && time != null && widget.ctl.lecture?.has('video') == false) {
+      // An uncached timestamp opens the recording route or its source link.
+      return false;
+    }
     final card = (isCurrent
         ? available.where((card) => card.type == 'lecture').firstOrNull
         : null) ??

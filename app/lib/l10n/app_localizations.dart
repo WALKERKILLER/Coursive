@@ -11403,10 +11403,64 @@ abstract class AppLocalizations {
   /// **'已上传 {up} 项，已接收 {down} 项，冲突 {conflicts} 项。'**
   String folderSyncLastRun(Object up, Object down, Object conflicts);
 
+  /// No description provided for @folderSyncVideo.
+  ///
+  /// In zh, this message translates to:
+  /// **'同步视频媒体文件'**
+  String get folderSyncVideo;
+
+  /// No description provided for @folderSyncVideoHint.
+  ///
+  /// In zh, this message translates to:
+  /// **'视频和录音可分别选择。关闭视频同步后，已有视频会保留，转写、笔记、课件与画布仍会同步。'**
+  String get folderSyncVideoHint;
+
+  /// No description provided for @folderSyncAudio.
+  ///
+  /// In zh, this message translates to:
+  /// **'同步录音文件'**
+  String get folderSyncAudio;
+
+  /// No description provided for @folderAudioIncluded.
+  ///
+  /// In zh, this message translates to:
+  /// **'包含录音'**
+  String get folderAudioIncluded;
+
+  /// No description provided for @folderAudioExcluded.
+  ///
+  /// In zh, this message translates to:
+  /// **'不含录音'**
+  String get folderAudioExcluded;
+
+  /// No description provided for @folderVideoIncluded.
+  ///
+  /// In zh, this message translates to:
+  /// **'包含视频'**
+  String get folderVideoIncluded;
+
+  /// No description provided for @folderVideoExcluded.
+  ///
+  /// In zh, this message translates to:
+  /// **'不含视频'**
+  String get folderVideoExcluded;
+
+  /// No description provided for @folderLocalSpace.
+  ///
+  /// In zh, this message translates to:
+  /// **'所选课程在本机的占用'**
+  String get folderLocalSpace;
+
+  /// No description provided for @folderSpaceBreakdown.
+  ///
+  /// In zh, this message translates to:
+  /// **'文档、课件与画布 {docs} · 视频 {video} · 录音 {audio}'**
+  String folderSpaceBreakdown(Object docs, Object video, Object audio);
+
   /// No description provided for @folderSyncPrivacy.
   ///
   /// In zh, this message translates to:
-  /// **'同步目录里的文件按原样保存，不做加密；视频音频{media}。请使用可信的 NAS 账号。'**
+  /// **'课程同步模式为「{media}」。同步目录按原样保存文件，请选择可信的目录或账号。'**
   String folderSyncPrivacy(Object media);
 
   /// No description provided for @folderSyncSubtitle.
@@ -15914,6 +15968,30 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'录播待下载'**
   String get bridgeRecordingPending;
+
+  /// No description provided for @recordingUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂无录播'**
+  String get recordingUnavailable;
+
+  /// No description provided for @recordingOpenSource.
+  ///
+  /// In zh, this message translates to:
+  /// **'打开来源视频'**
+  String get recordingOpenSource;
+
+  /// No description provided for @recordingDownloadOffline.
+  ///
+  /// In zh, this message translates to:
+  /// **'下载离线缓存'**
+  String get recordingDownloadOffline;
+
+  /// No description provided for @transcriptOnlyRecording.
+  ///
+  /// In zh, this message translates to:
+  /// **'本课次可阅读转写，尚无可播放的视频来源。'**
+  String get transcriptOnlyRecording;
 
   /// No description provided for @bridgeRecordingOpen.
   ///

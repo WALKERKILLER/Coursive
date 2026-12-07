@@ -26,6 +26,7 @@ import '../../core/open_path.dart' show revealPath, openStudyOriginal;
 import 'package:window_manager/window_manager.dart';
 
 import '../../core/api.dart';
+import '../courses/download_sheet.dart' show showDownloadSheet;
 import '../../core/app_state.dart' show AppState;
 import '../../core/android_bridge.dart';
 import '../../core/clipboard_files.dart';

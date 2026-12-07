@@ -144,6 +144,7 @@ class PlayerViewState extends State<PlayerView> {
   }
 
   void seekBy(int s) {
+    if (ctl.media?.transcriptOnly == true) return;
     ctl.seekBy(s);
     toast(l10n.playerSeekToast(s > 0 ? '+' : '', s), s > 0 ? Icons.fast_forward_rounded : Icons.fast_rewind_rounded);
   }
@@ -289,6 +290,17 @@ class PlayerViewState extends State<PlayerView> {
                     : null,
               ),
             ),
+            if (ctl.media?.transcriptOnly == true)
+              Center(
+                child: switch (ctl.media?.sourceAt(0)) {
+                  final Uri source => FilledButton.tonalIcon(
+                    onPressed: () => ctl.openCitedTime(ctl.positionMs),
+                    icon: const Icon(Icons.open_in_new),
+                    label: Text('${l10n.recordingOpenSource} · ${source.host}'),
+                  ),
+                  null => Text(l10n.transcriptOnlyRecording, style: const TextStyle(color: Colors.white)),
+                },
+              ),
             // Picture-in-picture second view
             if (ctl.pipVideo != null)
               _PipWindow(
