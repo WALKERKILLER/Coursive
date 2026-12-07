@@ -516,6 +516,7 @@ extension _StudyDesk on StudyCanvasState {
                 top: top.toDouble(),
                 width: width,
                 child: Material(
+                  key: _draftBarKey,
                   color: colors.surfaceContainerHigh,
                   borderRadius: BorderRadius.circular(20),
                   elevation: 2,

@@ -31,6 +31,13 @@ class ExternalActionInbox with WidgetsBindingObserver {
   String _requestKey(Map r) => '${r['request_id']}/${r['challenge'] ?? ''}';
   ScaffoldFeatureController<MaterialBanner, MaterialBannerClosedReason>?
   _banner;
+  bool _deciding = false;
+
+  void _clearBanner() {
+    _banner?.close();
+    _banner = null;
+    _shown = null;
+  }
 
   void _connectionChanged() {
     if (!app.connected) {
@@ -89,9 +96,7 @@ class ExternalActionInbox with WidgetsBindingObserver {
             .where((r) => r['approved'] != true)
             .toList();
         if (_shown != null && !reviews.any((r) => _requestKey(r) == _shown)) {
-          _banner?.close();
-          _shown = null;
-          _banner = null;
+          _clearBanner();
         }
         if (_shown == null && reviews.isNotEmpty) _show(reviews.first);
       } while (_again);
@@ -103,53 +108,74 @@ class ExternalActionInbox with WidgetsBindingObserver {
     }
   }
 
-  void _show(Map request) {
+  void _show(Map request, {bool collapsed = false, bool trusted = false}) {
     final l = AppLocalizations.of(context);
     final id = request['request_id'] as String;
     _shown = _requestKey(request);
     final cloud =
         request['challenge'] is String &&
         const {'provider', 'upload'}.contains(request['phase']);
-    final messenger = ScaffoldMessenger.of(context);
     final canTrust =
         request['action'] == 'open_canvas' ||
         (request['action'] == 'create_canvas' &&
             request['input']?['open_in_app'] != false);
-    var trusted = false;
-    _banner = messenger.showMaterialBanner(
+    Widget onPage(Widget child) => Builder(
+      builder: (page) => ModalRoute.isCurrentOf(page) == true
+          ? child
+          : const SizedBox.shrink(),
+    );
+    void toggle() {
+      _clearBanner();
+      _show(request, collapsed: !collapsed, trusted: trusted);
+    }
+
+    _banner = ScaffoldMessenger.of(context).showMaterialBanner(
       MaterialBanner(
-        leading: const Icon(Icons.desktop_windows_outlined),
-        content: canTrust
-            ? StatefulBuilder(
-                builder: (context, update) => Column(
+        content: onPage(
+          collapsed
+              ? Text(l.bridgeSessions)
+              : Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     ExternalActionDetails(request: request),
-                    CheckboxListTile(
-                      contentPadding: EdgeInsets.zero,
-                      controlAffinity: ListTileControlAffinity.leading,
-                      title: Text(l.bridgeTrustCanvas),
-                      subtitle: Text(l.bridgeIdleHelp),
-                      value: trusted,
-                      onChanged: (value) =>
-                          update(() => trusted = value == true),
-                    ),
+                    if (canTrust)
+                      StatefulBuilder(
+                        builder: (context, update) => CheckboxListTile(
+                          contentPadding: EdgeInsets.zero,
+                          controlAffinity: ListTileControlAffinity.leading,
+                          title: Text(l.bridgeTrustCanvas),
+                          subtitle: Text(l.bridgeIdleHelp),
+                          value: trusted,
+                          onChanged: (value) =>
+                              update(() => trusted = value == true),
+                        ),
+                      ),
                   ],
                 ),
-              )
-            : ExternalActionDetails(request: request),
+        ),
         actions: [
-          TextButton(
-            onPressed: () => _decide(id, 'dismiss'),
-            child: Text(l.commonIgnore),
-          ),
-          FilledButton(
-            onPressed: () => cloud
-                ? _reviewCloud(request)
-                : _decide(id, 'accept', trust: trusted),
-            child: Text(cloud ? l.bridgeCloudReview : l.bridgeConfirm),
-          ),
+          if (collapsed)
+            onPage(TextButton(onPressed: toggle, child: Text(l.commonView)))
+          else ...[
+            onPage(
+              TextButton(onPressed: toggle, child: Text(l.folderSyncLater)),
+            ),
+            onPage(
+              TextButton(
+                onPressed: () => _decide(id, 'dismiss'),
+                child: Text(l.commonIgnore),
+              ),
+            ),
+            onPage(
+              FilledButton(
+                onPressed: () => cloud
+                    ? _reviewCloud(request)
+                    : _decide(id, 'accept', trust: trusted),
+                child: Text(cloud ? l.bridgeCloudReview : l.bridgeConfirm),
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -158,6 +184,8 @@ class ExternalActionInbox with WidgetsBindingObserver {
   Future<void> _reviewCloud(Map request) async {
     final l = AppLocalizations.of(context);
     final provider = request['phase'] == 'provider';
+    if (_deciding) return;
+    _deciding = true;
     final yes = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -183,6 +211,7 @@ class ExternalActionInbox with WidgetsBindingObserver {
         ],
       ),
     );
+    _deciding = false;
     if (_closed || !context.mounted || _shown != _requestKey(request)) return;
     await _decide(
       request['request_id'],
@@ -197,6 +226,9 @@ class ExternalActionInbox with WidgetsBindingObserver {
     String? challenge,
     bool trust = false,
   }) async {
+    if (_deciding) return;
+    _deciding = true;
+    final shown = _shown;
     try {
       final result = await app.api.post(
         '/api/desk-actions/$id/$action',
@@ -207,9 +239,7 @@ class ExternalActionInbox with WidgetsBindingObserver {
             : null,
       );
       if (_closed || !context.mounted) return;
-      _banner?.close();
-      _shown = null;
-      _banner = null;
+      if (_shown == shown) _clearBanner();
       if (result case {'receipt': final Map receipt}) {
         if (receipt['undo_id'] case final String id) _offerScheduleUndo(id);
       }
@@ -217,6 +247,8 @@ class ExternalActionInbox with WidgetsBindingObserver {
     } catch (error) {
       _error(error);
       await refresh();
+    } finally {
+      _deciding = false;
     }
   }
 
@@ -272,6 +304,7 @@ class ExternalActionInbox with WidgetsBindingObserver {
 
   void dispose() {
     _closed = true;
+    _clearBanner();
     _undoExpiry?.cancel();
     app.removeListener(_connectionChanged);
     _events.cancel();

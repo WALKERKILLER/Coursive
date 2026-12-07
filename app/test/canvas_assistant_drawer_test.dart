@@ -401,7 +401,13 @@ void main() {
       }
       expect(api.signals, isEmpty);
       expect(key.currentState!.document!.cards, hasLength(1));
-      await t.tap(find.text('全部接受'));
+      await t.tap(byKey('study-tool-pen'));
+      await t.pumpAndSettle();
+      final start = t.getCenter(find.text('全部接受'));
+      final stylus = await t.startGesture(start, kind: ui.PointerDeviceKind.stylus);
+      await stylus.moveBy(const Offset(3, 1));
+      await stylus.up();
+      expect(key.currentState!.document!.strokes, isEmpty);
       await t.pumpAndSettle();
       expect(api.actions, ['accepted']);
       expect(api.signals.single['kind'], 'proposal_accepted');

@@ -1,6 +1,100 @@
 part of 'study_canvas.dart';
 
 extension _StudyCardActions on StudyCanvasState {
+  static const _overviewTarget = 44.0;
+  static const _overviewSize = Size(_overviewTarget * 2 + 1, _overviewTarget);
+
+  Rect? _overviewActionRect(StudyDocument d, StudyCard card) {
+    final bounds = card.visualBounds;
+    if (_visibility.showsDetail(bounds) ||
+        _runningAside(card) ||
+        card == _textCard ||
+        !card.onCanvas ||
+        !d.visible(card.layer)) {
+      return null;
+    }
+    final screen = Rect.fromPoints(
+      bounds.topLeft * d.zoom + d.camera,
+      bounds.bottomRight * d.zoom + d.camera,
+    );
+    final viewport = Rect.fromLTRB(
+      8,
+      _topBarsBottom + 8,
+      _viewport.width - 8,
+      _viewport.height - 8,
+    );
+    if (!screen.overlaps(viewport)) return null;
+    // The rotation handle is 46 dp from the edge and has a 22 dp radius.
+    final anchor = _tool == StudyTool.pan
+        ? screen
+        : Rect.fromLTRB(
+            screen.left,
+            screen.top - 68,
+            screen.right,
+            screen.bottom + 22,
+          );
+    final at = studyFloatingPosition(
+      anchor,
+      viewport,
+      _selectionObstacles,
+      _overviewSize,
+    );
+    return at == null ? null : at & _overviewSize;
+  }
+
+  Widget _overviewActions(StudyDocument d, StudyCard card) {
+    Widget action(IconData icon, String label, VoidCallback run) =>
+        SizedBox.square(
+          dimension: _overviewTarget,
+          child: IconButton(
+            tooltip: label,
+            padding: EdgeInsets.zero,
+            icon: Icon(icon, size: 19, color: chrome.paperInk),
+            onPressed: run,
+          ),
+        );
+    return AnimatedBuilder(
+      animation: _camera,
+      builder: (_, child) {
+        final rect = _overviewActionRect(d, card);
+        return rect == null
+            ? const SizedBox.shrink()
+            : Positioned.fromRect(rect: rect, child: child!);
+      },
+      child: Listener(
+        key: _overviewActionsKey,
+        onPointerDown: (e) => _contacts.controlPointers.add(e.pointer),
+        onPointerUp: (e) => _contacts.controlPointers.remove(e.pointer),
+        onPointerCancel: (e) => _contacts.controlPointers.remove(e.pointer),
+        child: Material(
+          color: chrome.paper,
+          shape: StadiumBorder(side: BorderSide(color: chrome.line)),
+          elevation: 2,
+          shadowColor: chrome.shadow,
+          child: Row(
+            children: [
+              action(
+                Icons.center_focus_strong_rounded,
+                l10n.studyCenterCard,
+                () => _centerCard(card),
+              ),
+              SizedBox(
+                width: 1,
+                height: 18,
+                child: ColoredBox(color: chrome.line),
+              ),
+              action(
+                Icons.open_in_full_rounded,
+                l10n.studyOpenMaterial,
+                () => _openMaterialReader(card),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   List<Widget> _cardSelectionActions(StudyCard card) {
     final d = document!;
     final busy = _selectionBusy || _importing;

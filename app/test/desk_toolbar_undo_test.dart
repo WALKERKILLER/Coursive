@@ -116,7 +116,11 @@ void main() {
     final boundary = GlobalKey();
     await loadDeskCaptureFonts(t);
     final key = await fixture.open(t, api, capture: boundary);
+    await t.tap(find.byKey(const ValueKey('study-tool-pen')));
+    await t.pumpAndSettle();
+    final beforeAccept = key.currentState!.document!;
     await t.tap(find.text('全部接受'));
+    expect(beforeAccept.strokes, isEmpty);
     await t.pumpAndSettle();
     expect(
       key.currentState!.document!.cards.map((c) => c.id),

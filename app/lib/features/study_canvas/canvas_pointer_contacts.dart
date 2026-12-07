@@ -11,7 +11,7 @@ class CanvasPointerContacts {
   final readingContacts = <int>{};
   final blockedTouches = <int>{};
   final videoSurfacePointers = <int>{};
-  final videoControlPointers = <int>{};
+  final controlPointers = <int>{};
   final pointers = <int, Offset>{};
   final touchPointers = <int>{};
   final stylusPointers = <int>{};
