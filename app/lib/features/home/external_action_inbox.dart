@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/app_state.dart';
 import '../../l10n/app_localizations.dart';
-import 'canvas_start.dart';
+import '../library/canvas_navigation.dart';
 
 /// Surfaces pending requests even when the app started without a canvas.
 class ExternalActionInbox with WidgetsBindingObserver {

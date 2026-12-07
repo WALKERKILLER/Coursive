@@ -26,6 +26,7 @@ const fixtureNotebook = '0123456789abcdef0123456789abcdef';
 class ShellFixtureApi extends FixtureApi {
   ShellFixtureApi() : super(StudyDocument().json());
   final created = <String?>[];
+  final placements = <Map>[];
   final removed = <String>[];
   final patched = <String, Map>{};
   final uploads = <String>[];
@@ -68,6 +69,12 @@ class ShellFixtureApi extends FixtureApi {
 
   @override
   Future<dynamic> post(String path, [Object? body, Duration? timeout]) async {
+    if (path.endsWith('/course-items')) {
+      placements.add({'canvas': path, ...body as Map});
+      return {
+        'card_ids': ['placed'],
+      };
+    }
     if (path == '/api/library/reindex') {
       reindexes++;
       return {'indexed': 3};
@@ -132,6 +139,8 @@ class _FixtureApp extends AppState {
   _FixtureApp(this.api) : super(DaemonService());
   @override
   final ShellFixtureApi api;
+  @override
+  Stream<Map<String, dynamic>> get events => api.syncEvents.stream;
 }
 
 class _Agent extends AssistantController {
@@ -145,6 +154,7 @@ class _Agent extends AssistantController {
 Future<(ShellFixtureApi, AssistantController)> pump(
   WidgetTester t,
   Widget body, {
+  GlobalKey? capture,
   List<Map> canvases = const [],
   List<Map> searchHits = const [],
 }) async {
@@ -183,7 +193,12 @@ Future<(ShellFixtureApi, AssistantController)> pump(
           value: (_) => const SizedBox(key: ValueKey('assistant-view')),
         ),
       ],
-      child: MaterialApp(home: Scaffold(body: body)),
+      child: MaterialApp(
+        builder: capture == null
+            ? null
+            : (_, child) => RepaintBoundary(key: capture, child: child),
+        home: Scaffold(body: body),
+      ),
     ),
   );
   await t.pump();

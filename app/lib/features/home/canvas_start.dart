@@ -22,7 +22,7 @@ import '../../widgets/organic_shapes.dart';
 import '../../widgets/pickers.dart';
 import '../../widgets/states.dart';
 import '../library/notebooks.dart';
-import '../player/player_page.dart';
+import '../library/canvas_navigation.dart';
 
 final canvasBundleType = XTypeGroup(
   label: l10n.canvasBundleType,
@@ -57,21 +57,6 @@ Future<void> importCanvasFiles(BuildContext context, List<XFile> files) async {
     title: title.characters.take(100).toString(),
     files: files,
   );
-}
-
-/// Opens a canvas listed by /api/canvases.
-Future<void> openCanvasSummary(BuildContext context, Map canvas) async {
-  final id = canvas['id'] as String;
-  if (id.startsWith('lec:')) {
-    await Navigator.of(context, rootNavigator: true).push(
-      MaterialPageRoute(
-        builder: (_) =>
-            PlayerPage(lectureId: id.substring(4), startInCanvas: true),
-      ),
-    );
-    return;
-  }
-  await openNotebook(context, id, canvas['title'] as String? ?? '');
 }
 
 class CanvasGrid extends StatefulWidget {

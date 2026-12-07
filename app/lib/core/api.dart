@@ -146,6 +146,9 @@ class Api {
   Future<Map> placeCanvasFile(String id, String path) async =>
       await post('${canvasPath(id)}/folder/place', {'path': path}) as Map;
 
+  Future<Map> placeCourseItems(String id, String courseId, List<String> lectures, List<String> files) async =>
+      await post('${canvasPath(id)}/course-items', {'course_id': courseId, 'lecture_ids': lectures, 'files': files}, const Duration(minutes: 10)) as Map;
+
   Future<dynamic> listCanvases({String? packId, String? query, int? limit}) =>
       get('/api/canvases', {
         'pack_id': ?packId,

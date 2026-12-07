@@ -429,7 +429,12 @@
   "courseRefreshSchedule": "刷新课表",
   "commonMore": "更多",
   "courseLoadingSchedule": "正在读取课表",
-  "courseLectureTotal": "{length} 节课",
+  "courseCanvases": "关联画布",
+  "courseNewCanvas": "新建本课画布",
+  "courseMaterialsFolder": "课程文件",
+  "coursePlaceItems": "添加到画布",
+  "coursePlaceInNew": "新建画布并加入",
+  "courseLectureTotal": "录播与课次 · {length} 节课",
   "@courseLectureTotal": {
     "placeholders": {
       "length": {}

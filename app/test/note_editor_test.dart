@@ -9,6 +9,7 @@ import 'package:coursive/features/library/markdown_focus_reader.dart';
 import 'package:coursive/features/materials/materials_page.dart';
 
 import 'support/shell_fixture.dart' as shell;
+import 'support/desk_capture.dart';
 
 import 'package:coursive/l10n/l10n.dart';
 import 'package:flutter/material.dart';
@@ -59,35 +60,51 @@ void main() {
     await app.changes.close();
     app.dispose();
   });
-  Future<void> open(WidgetTester tester, {bool existing = true, String lectureId = ''}) =>
-      tester.pumpWidget(
-        ChangeNotifierProvider<AppState>.value(
-          value: app,
-          child: MaterialApp(
-            home: Scaffold(
-              body: MarkdownNoteForm(
-                note: existing
-                    ? Note({'id': 'n1', 'title': '算法', 'body': '初稿'})
-                    : null,
-                lectureId: lectureId,
-                onSaved: saved.add,
-              ),
-            ),
+  Future<void> open(
+    WidgetTester tester, {
+    bool existing = true,
+    String lectureId = '',
+  }) => tester.pumpWidget(
+    ChangeNotifierProvider<AppState>.value(
+      value: app,
+      child: MaterialApp(
+        home: Scaffold(
+          body: MarkdownNoteForm(
+            note: existing
+                ? Note({'id': 'n1', 'title': '算法', 'body': '初稿'})
+                : null,
+            lectureId: lectureId,
+            onSaved: saved.add,
           ),
         ),
-      );
+      ),
+    ),
+  );
   testWidgets(
-    'materials opens course folders and reads search hits in the focused editor',
+    'materials opens the course workspace, places selected files, and reads search hits',
     (t) async {
+      t.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      final capture = GlobalKey();
+      await loadDeskCaptureFonts(t);
       final (api, _) = await shell.pump(
         t,
         const MaterialsPage(),
+        capture: capture,
         searchHits: [
           {'kind': 'note', 'title': 'Search result', 'note_id': 'n1'},
-          {'kind': 'transcript', 'title': 'A transcript match', 'lecture_id': 'lecture', 'start_ms': 5000},
+          {
+            'kind': 'transcript',
+            'title': 'A transcript match',
+            'lecture_id': 'lecture',
+            'start_ms': 5000,
+          },
         ],
       );
-      api.responses['/api/library'] = {'stats': {'local_lectures': 3, 'bytes': 1024}};
+      api.responses['/api/library'] = {
+        'stats': {'local_lectures': 3, 'bytes': 1024},
+      };
       await t.tap(find.byTooltip(l10n.screenLibrary));
       await t.pumpAndSettle();
       expect(find.textContaining('3 ${l10n.libraryStatLocal}'), findsOneWidget);
@@ -106,11 +123,63 @@ void main() {
         'library_dir': 'courses/new',
         'items': [
           {'path': 'handout.pdf', 'directory': false},
+          {'path': 'summary.md', 'directory': false},
         ],
       };
+      api.responses['/api/courses/new/lectures'] = {
+        'course': {'id': 'new', 'title': 'Current Pack'},
+        'lectures': [
+          {
+            'id': 'intro',
+            'course_id': 'new',
+            'title': 'Introduction',
+            'has_playback': true,
+          },
+        ],
+      };
+      api.responses['/api/notes'] = [];
+      api.canvases = [
+        {
+          'id': 'nb:${shell.fixtureNotebook}',
+          'title': 'Reading notes',
+          'kind': 'notebook',
+          'pack_ids': ['new'],
+        },
+      ];
       await t.tap(find.text('Current Pack'));
       await t.pumpAndSettle();
+      expect(find.text(l10n.courseCanvases), findsOneWidget);
+      expect(find.text('Reading notes'), findsOneWidget);
+      api.canvases = [
+        {...api.canvases.single, 'title': 'Seminar notes'},
+      ];
+      api.syncEvents.add({'type': 'canvas_changed', 'data': {}});
+      await t.pumpAndSettle();
+      expect(find.text('Seminar notes'), findsOneWidget);
+      await captureDeskWidget(t, capture, 'COURSIVE_COURSE_CAPTURE');
+      await t.ensureVisible(find.text(l10n.courseMaterialsFolder));
+      await t.tap(find.text(l10n.courseMaterialsFolder));
+      await t.pumpAndSettle();
       expect(find.text('handout.pdf'), findsOneWidget);
+      for (final name in ['handout.pdf', 'summary.md']) {
+        await t.tap(
+          find.descendant(
+            of: find.byKey(ValueKey('material-entry-$name')),
+            matching: find.byType(Checkbox),
+          ),
+        );
+        await t.pump();
+      }
+      await t.tap(find.byTooltip(l10n.coursePlaceItems));
+      await t.pumpAndSettle();
+      await t.tap(find.text(l10n.coursePlaceInNew));
+      await t.pumpAndSettle();
+      expect(api.placements.single['files'], ['handout.pdf', 'summary.md']);
+      expect(api.placements.single['course_id'], 'new');
+      await t.tap(find.byTooltip(l10n.commonBack).first);
+      await t.pumpAndSettle();
+      await t.pageBack();
+      await t.pumpAndSettle();
       await t.pageBack();
       await t.pumpAndSettle();
       await t.enterText(find.byType(TextField), 'query');

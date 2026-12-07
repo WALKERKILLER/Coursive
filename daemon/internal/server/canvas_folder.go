@@ -152,3 +152,17 @@ func (s *Server) materialPassage(_ http.ResponseWriter, r *http.Request) (any, e
 	}
 	return out, materialError(err)
 }
+
+func (s *Server) courseCanvasItems(_ http.ResponseWriter, r *http.Request) (any, error) {
+	var req library.CourseCanvasItems
+	if err := decodeStrict(r.Body, 128<<10, &req); err != nil {
+		return nil, badRequest("无效的课程资料")
+	}
+	id := r.PathValue("id")
+	cards, err := s.Lib.PlaceCourseItems(r.Context(), id, req)
+	if err != nil {
+		return nil, materialError(err)
+	}
+	s.canvasChanged(id)
+	return map[string]any{"canvas_id": id, "card_ids": cards}, nil
+}

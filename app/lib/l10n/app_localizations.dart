@@ -1270,10 +1270,40 @@ abstract class AppLocalizations {
   /// **'正在读取课表'**
   String get courseLoadingSchedule;
 
+  /// No description provided for @courseCanvases.
+  ///
+  /// In zh, this message translates to:
+  /// **'关联画布'**
+  String get courseCanvases;
+
+  /// No description provided for @courseNewCanvas.
+  ///
+  /// In zh, this message translates to:
+  /// **'新建本课画布'**
+  String get courseNewCanvas;
+
+  /// No description provided for @courseMaterialsFolder.
+  ///
+  /// In zh, this message translates to:
+  /// **'课程文件'**
+  String get courseMaterialsFolder;
+
+  /// No description provided for @coursePlaceItems.
+  ///
+  /// In zh, this message translates to:
+  /// **'添加到画布'**
+  String get coursePlaceItems;
+
+  /// No description provided for @coursePlaceInNew.
+  ///
+  /// In zh, this message translates to:
+  /// **'新建画布并加入'**
+  String get coursePlaceInNew;
+
   /// No description provided for @courseLectureTotal.
   ///
   /// In zh, this message translates to:
-  /// **'{length} 节课'**
+  /// **'录播与课次 · {length} 节课'**
   String courseLectureTotal(Object length);
 
   /// No description provided for @courseNewestFirst.

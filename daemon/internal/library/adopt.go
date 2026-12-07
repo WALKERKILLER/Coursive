@@ -40,6 +40,44 @@ func isoUnix(s string) int64 {
 	return 0
 }
 
+// DiscoverCourseFolders checks only the top-level manifests of unindexed course
+// folders. Media and transcripts are scanned only when a new course arrives.
+func (l *Library) DiscoverCourseFolders(ctx context.Context, courses []store.Course) (bool, error) {
+	knownDirs := make(map[string]bool, len(courses))
+	knownIDs := make(map[string]bool, len(courses))
+	for _, c := range courses {
+		knownDirs[c.Dir] = true
+		knownIDs[c.ID] = c.Dir != ""
+	}
+	root, err := os.OpenRoot(l.Root)
+	if err != nil {
+		return false, err
+	}
+	defer root.Close()
+	if err = checkedLibraryDir(root, "courses", false); err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return false, nil
+		}
+		return false, err
+	}
+	entries, err := fs.ReadDir(root.FS(), "courses")
+	if err != nil {
+		return false, err
+	}
+	for _, entry := range entries {
+		dir := "courses/" + entry.Name()
+		if !entry.IsDir() || knownDirs[dir] {
+			continue
+		}
+		var cm courseMeta
+		if _, err := readLibraryManifest(ctx, root, dir+"/course.json", &cm); err != nil || cm.ID == "" || knownIDs[cm.ID] {
+			continue
+		}
+		_, err = l.Reindex(ctx)
+		return err == nil, err
+	}
+	return false, ctx.Err()
+}
 func (l *Library) reindexLectures(ctx context.Context) (int, error) {
 	root, err := os.OpenRoot(l.Root)
 	if err != nil {

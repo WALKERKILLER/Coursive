@@ -13,6 +13,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -338,7 +339,7 @@ func TestStandaloneNotebookRoundTrip(t *testing.T) {
 	}
 	var docs []library.Notebook
 	call(t, "GET", "/api/notebooks?course_id=os", "", 200, &docs)
-	if len(docs) != 1 || docs[0] != n {
+	if len(docs) != 1 || !reflect.DeepEqual(docs[0], n) {
 		t.Fatal(docs)
 	}
 	call(t, "GET", "/api/notebooks?course_id=other", "", 200, &docs)
