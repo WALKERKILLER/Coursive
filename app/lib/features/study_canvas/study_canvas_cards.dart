@@ -286,7 +286,9 @@ extension _CanvasCards on StudyCanvasState {
         () => _editCardMemory(c),
       ),
       if (!c.generated)
-        for (final source in c.sources.skip(c.passageLinked ? 1 : 0))
+        for (final source in c.sources.skip(
+          c.passageLinked || c.pinnedAnswer ? 1 : 0,
+        ))
           (
             l10n.studySelectionSource(
               source.page > 0 ? '${source.kind} · ${source.page}' : source.kind,
@@ -502,7 +504,8 @@ extension _CanvasCards on StudyCanvasState {
                             Icons.view_agenda_outlined,
                             _importing ? null : () => _expandPDFColumn(c),
                           ),
-                        if (c.passageLinked && c.sources.isNotEmpty)
+                        if ((c.passageLinked || c.pinnedAnswer) &&
+                            c.sources.isNotEmpty)
                           action(
                             l10n.studyBackToPassage,
                             Icons.reply_rounded,

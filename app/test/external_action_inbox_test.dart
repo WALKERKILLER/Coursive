@@ -72,6 +72,7 @@ void main() {
       final app = _App();
       final boundary = GlobalKey();
       late BuildContext shell;
+      var backTaps = 0;
       await loadDeskCaptureFonts(t);
       await t.pumpWidget(
         RepaintBoundary(
@@ -112,7 +113,7 @@ void main() {
                     api: api,
                     id: 'fixture',
                     name: '课程笔记',
-                    onBack: () {},
+                    onBack: () => backTaps++,
                   ),
                 ),
               ),
@@ -125,16 +126,38 @@ void main() {
           action == 'accept' ? findsOneWidget : findsNothing,
         );
         expect(find.byType(StudyCanvas), findsOneWidget);
-        expect(find.byType(MaterialBanner), findsOneWidget);
+        expect(find.byType(MaterialBanner), findsNothing);
+        final card = find.byKey(const ValueKey('external-action-card'));
+        expect(card, findsOneWidget);
         if (action == 'dismiss') {
-          expect(t.getBottomLeft(find.byType(MaterialBanner)).dy,
-              lessThanOrEqualTo(t.getTopLeft(find.byType(StudyCanvas)).dy));
+          expect(t.getSize(card).width, lessThanOrEqualTo(460));
+          expect(t.getTopLeft(find.byType(StudyCanvas)).dy, 0);
+          for (final width in [740.0, 1280.0]) {
+            t.view.physicalSize = Size(width, 850);
+            await t.pumpAndSettle();
+            final tools = find.byKey(const ValueKey('study-top-tools'));
+            expect(t.getRect(card).top, greaterThan(t.getRect(tools).bottom));
+            await t.tap(find.byTooltip('返回'));
+            await t.pumpAndSettle();
+          }
+          expect(backTaps, 2);
+          unawaited(showDialog<void>(context: t.element(find.byType(StudyCanvas)),
+            builder: (dialog) => AlertDialog(actions: [
+              TextButton(onPressed: () => Navigator.pop(dialog), child: const Text('Close')),
+            ])));
+          await t.pumpAndSettle();
+          expect(find.text('确认执行').hitTestable(), findsNothing);
+          await t.tap(find.text('Close'));
+          await t.pumpAndSettle();
+          expect(find.text('确认执行').hitTestable(), findsOneWidget);
           await t.tap(find.text('稍后处理'));
           await t.pumpAndSettle();
+          expect(find.byKey(const ValueKey('external-action-pill')), findsOneWidget);
           expect(find.text('确认执行'), findsNothing);
           expect(app.api.decisions, isEmpty);
           await t.tap(find.text('查看'));
           await t.pumpAndSettle();
+          expect(card, findsOneWidget);
           await captureDeskWidget(
             t,
             boundary,
@@ -144,6 +167,7 @@ void main() {
         await t.tap(find.text(action == 'accept' ? '确认执行' : '忽略'));
         await t.pumpAndSettle();
         expect(app.api.decisions.last, '/api/desk-actions/$action/$action');
+        expect(card, findsNothing);
         expect(find.byType(MaterialBanner), findsNothing);
       }
       expect(app.api.decisions, hasLength(2));
@@ -230,10 +254,8 @@ void main() {
     await t.pumpAndSettle();
     expect(opened, isEmpty);
     expect(find.textContaining('线性代数复习'), findsOneWidget);
-    expect(
-      t.widget<CheckboxListTile>(find.byType(CheckboxListTile)).value,
-      isFalse,
-    );
+    expect(t.widget<Checkbox>(find.byType(Checkbox)).value, isFalse);
+    expect(find.byType(CheckboxListTile), findsNothing);
     await t.tap(find.text('本次会话信任当前画布'));
     await t.pumpAndSettle();
     await captureDeskWidget(t, boundary, 'COURSIVE_GRANT_CAPTURE');
@@ -297,6 +319,7 @@ void main() {
         app.stream.add({'type': 'desk_action'});
         await t.pump();
         await t.pumpAndSettle();
+        expect(find.byType(Checkbox), findsNothing);
         expect(find.byType(CheckboxListTile), findsNothing);
         await t.tap(find.text('查看单文件授权'));
         await t.pumpAndSettle();
@@ -368,11 +391,14 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.text('确认执行'));
     await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('external-action-undo-card')), findsOneWidget);
     expect(find.text('已添加日程'), findsOneWidget);
     expect(find.byType(SnackBar), findsNothing);
+    expect(find.byType(MaterialBanner), findsNothing);
     await t.tap(find.text('撤销'));
     await t.pumpAndSettle();
     expect(app.api.decisions.last, '/api/desk-actions/schedule-receipt/undo');
+    expect(find.byKey(const ValueKey('external-action-undo-card')), findsNothing);
     expect(find.byType(MaterialBanner), findsNothing);
     inbox.dispose();
     await app.stream.close();

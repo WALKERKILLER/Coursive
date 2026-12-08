@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
 import '../../core/app_state.dart';
 import '../../l10n/app_localizations.dart';
 import '../library/canvas_navigation.dart';
+import '../study_canvas/canvas_toolbar_layout.dart';
 
 /// Surfaces pending requests even when the app started without a canvas.
 class ExternalActionInbox with WidgetsBindingObserver {
@@ -14,11 +16,15 @@ class ExternalActionInbox with WidgetsBindingObserver {
     this.navigate = openCanvasSummary,
   }) {
     WidgetsBinding.instance.addObserver(this);
+    FocusManager.instance.addListener(_onRouteActivity);
     _events = app.events
         .where((event) => event['type'] == 'desk_action')
         .listen((_) => refresh());
     app.addListener(_connectionChanged);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _connectionChanged());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _attachSecondaryAnimation();
+      _connectionChanged();
+    });
   }
 
   final Future<void> Function(BuildContext, Map) navigate;
@@ -28,15 +34,115 @@ class ExternalActionInbox with WidgetsBindingObserver {
   late final StreamSubscription<Map<String, dynamic>> _events;
   bool _closed = false, _connected = false, _loading = false, _again = false;
   String? _shown;
-  String _requestKey(Map r) => '${r['request_id']}/${r['challenge'] ?? ''}';
-  ScaffoldFeatureController<MaterialBanner, MaterialBannerClosedReason>?
-  _banner;
+  Map? _activeRequest;
+  bool _collapsed = false;
+  bool _trusted = false;
+  OverlayEntry? _bannerEntry;
+  OverlayEntry? _scheduleEntry;
+  Route<dynamic>? _lastTopRoute;
+  bool _hiddenByPopup = false;
+  bool _syncScheduled = false;
+  Animation<double>? _secondaryAnimation;
   bool _deciding = false;
+  Timer? _undoExpiry;
+
+  String _requestKey(Map r) => '${r['request_id']}/${r['challenge'] ?? ''}';
+
+  void _attachSecondaryAnimation() {
+    if (_closed || !context.mounted) return;
+    final anim = ModalRoute.of(context)?.secondaryAnimation;
+    if (anim != null && !identical(anim, _secondaryAnimation)) {
+      _secondaryAnimation?.removeListener(_onRouteActivity);
+      _secondaryAnimation = anim;
+      anim.addListener(_onRouteActivity);
+    }
+  }
+
+  OverlayState? _overlay() {
+    if (_closed || !context.mounted) return null;
+    return Overlay.maybeOf(context, rootOverlay: true) ??
+        Overlay.maybeOf(context);
+  }
+
+  Route<dynamic>? _topRoute() {
+    if (_closed || !context.mounted) return null;
+    final nav =
+        Navigator.maybeOf(context, rootNavigator: true) ??
+        Navigator.maybeOf(context);
+    Route<dynamic>? top;
+    nav?.popUntil((route) {
+      top = route;
+      return true;
+    });
+    return top;
+  }
+
+  void _onRouteActivity() {
+    if (_closed || !context.mounted) return;
+    if (_bannerEntry == null && _scheduleEntry == null) return;
+    if (_syncScheduled) return;
+    _syncScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _syncScheduled = false;
+      _syncOverlayOrder();
+    });
+  }
+
+  void _insertEntry(OverlayEntry entry) {
+    final overlay = _overlay();
+    if (overlay == null) return;
+    final top = _topRoute();
+    _lastTopRoute = top;
+    final popupBarrier =
+        (top is PopupRoute && top.overlayEntries.isNotEmpty)
+            ? top.overlayEntries.first
+            : null;
+    _hiddenByPopup = top is PopupRoute;
+    if (popupBarrier != null) {
+      overlay.insert(entry, below: popupBarrier);
+    } else {
+      overlay.insert(entry);
+    }
+  }
+
+  void _syncOverlayOrder() {
+    if (_closed || !context.mounted) return;
+    final overlay = _overlay();
+    if (overlay == null) return;
+    final top = _topRoute();
+    final isPopup = top is PopupRoute;
+    if (identical(top, _lastTopRoute) && isPopup == _hiddenByPopup) return;
+    _lastTopRoute = top;
+    _hiddenByPopup = isPopup;
+    final popupBarrier =
+        (top is PopupRoute && top.overlayEntries.isNotEmpty)
+            ? top.overlayEntries.first
+            : null;
+    for (final entry in [_bannerEntry, _scheduleEntry]) {
+      if (entry == null) continue;
+      if (entry.mounted) entry.remove();
+      if (popupBarrier != null) {
+        overlay.insert(entry, below: popupBarrier);
+      } else {
+        overlay.insert(entry);
+      }
+    }
+  }
 
   void _clearBanner() {
-    _banner?.close();
-    _banner = null;
+    if (_bannerEntry?.mounted == true) _bannerEntry!.remove();
+    _bannerEntry = null;
+    _activeRequest = null;
     _shown = null;
+    _collapsed = false;
+    _trusted = false;
+  }
+
+  void _clearScheduleBanner() {
+    _undoExpiry?.cancel();
+    _undoExpiry = null;
+    if (_scheduleEntry?.mounted == true) _scheduleEntry!.remove();
+    _scheduleEntry = null;
   }
 
   void _connectionChanged() {
@@ -109,9 +215,27 @@ class ExternalActionInbox with WidgetsBindingObserver {
   }
 
   void _show(Map request, {bool collapsed = false, bool trusted = false}) {
-    final l = AppLocalizations.of(context);
-    final id = request['request_id'] as String;
+    _clearBanner();
+    _attachSecondaryAnimation();
+    _activeRequest = request;
     _shown = _requestKey(request);
+    _collapsed = collapsed;
+    _trusted = trusted;
+    final entry = OverlayEntry(builder: _buildActionOverlay);
+    _bannerEntry = entry;
+    _insertEntry(entry);
+  }
+
+  Widget _buildActionOverlay(BuildContext overlayContext) {
+    final request = _activeRequest;
+    if (_closed || request == null || _hiddenByPopup || !context.mounted) {
+      return const SizedBox.shrink();
+    }
+    final l = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final tt = theme.textTheme;
+    final id = request['request_id'] as String;
     final cloud =
         request['challenge'] is String &&
         const {'provider', 'upload'}.contains(request['phase']);
@@ -119,66 +243,242 @@ class ExternalActionInbox with WidgetsBindingObserver {
         request['action'] == 'open_canvas' ||
         (request['action'] == 'create_canvas' &&
             request['input']?['open_in_app'] != false);
-    Widget onPage(Widget child) => Builder(
-      builder: (page) => ModalRoute.isCurrentOf(page) == true
-          ? child
-          : const SizedBox.shrink(),
-    );
+
     void toggle() {
-      _clearBanner();
-      _show(request, collapsed: !collapsed, trusted: trusted);
+      _collapsed = !_collapsed;
+      _bannerEntry?.markNeedsBuild();
     }
 
-    _banner = ScaffoldMessenger.of(context).showMaterialBanner(
-      MaterialBanner(
-        content: onPage(
-          collapsed
-              ? Text(l.bridgeSessions)
-              : Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    ExternalActionDetails(request: request),
-                    if (canTrust && request['remember_canvas'] == true)
-                      Text(l.deskTrustRememberReview),
-                    if (canTrust)
-                      StatefulBuilder(
-                        builder: (context, update) => CheckboxListTile(
-                          contentPadding: EdgeInsets.zero,
-                          controlAffinity: ListTileControlAffinity.leading,
-                          title: Text(l.bridgeTrustCanvas),
-                          subtitle: Text(l.bridgeIdleHelp),
-                          value: trusted,
-                          onChanged: (value) =>
-                              update(() => trusted = value == true),
+    return Positioned(
+      top: _belowToolbar(overlayContext),
+      left: 0,
+      right: 0,
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: _collapsed
+                ? Material(
+                    key: const ValueKey('external-action-pill'),
+                    color: cs.surfaceContainerLowest.withValues(alpha: 0.96),
+                    elevation: 6,
+                    shadowColor: cs.shadow.withValues(alpha: 0.14),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(999),
+                      side: BorderSide(
+                        color: cs.outlineVariant.withValues(alpha: 0.65),
+                      ),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 6, 8, 6),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.notifications_active_outlined,
+                            size: 16,
+                            color: cs.primary,
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            l.bridgeSessions,
+                            style: tt.labelLarge?.copyWith(color: cs.onSurface),
+                          ),
+                          const SizedBox(width: 4),
+                          TextButton(
+                            onPressed: toggle,
+                            style: TextButton.styleFrom(
+                              visualDensity: VisualDensity.compact,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 4,
+                              ),
+                              minimumSize: Size.zero,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                            child: Text(l.commonView),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                : ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 460),
+                    child: Material(
+                      key: const ValueKey('external-action-card'),
+                      color: cs.surfaceContainerLowest.withValues(alpha: 0.97),
+                      elevation: 8,
+                      shadowColor: cs.shadow.withValues(alpha: 0.15),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        side: BorderSide(
+                          color: cs.outlineVariant.withValues(alpha: 0.65),
                         ),
                       ),
-                  ],
-                ),
+                      clipBehavior: Clip.antiAlias,
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Container(
+                                  width: 30,
+                                  height: 30,
+                                  decoration: BoxDecoration(
+                                    color: cs.primaryContainer.withValues(
+                                      alpha: 0.75,
+                                    ),
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: Icon(
+                                    cloud
+                                        ? Icons.cloud_upload_outlined
+                                        : Icons.verified_user_outlined,
+                                    size: 17,
+                                    color: cs.onPrimaryContainer,
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      ExternalActionDetails(request: request),
+                                      if (canTrust &&
+                                          request['remember_canvas'] == true)
+                                        Padding(
+                                          padding: const EdgeInsets.only(
+                                            top: 4,
+                                          ),
+                                          child: Text(
+                                            l.deskTrustRememberReview,
+                                            style: tt.bodySmall?.copyWith(
+                                              color: cs.onSurfaceVariant,
+                                            ),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                            if (canTrust)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 10),
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(10),
+                                  onTap: () {
+                                    _trusted = !_trusted;
+                                    _bannerEntry?.markNeedsBuild();
+                                  },
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 6,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: cs.surfaceContainerLow,
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        SizedBox(
+                                          width: 20,
+                                          height: 20,
+                                          child: Checkbox(
+                                            value: _trusted,
+                                            visualDensity:
+                                                VisualDensity.compact,
+                                            materialTapTargetSize:
+                                                MaterialTapTargetSize
+                                                    .shrinkWrap,
+                                            onChanged: (value) {
+                                              _trusted = value == true;
+                                              _bannerEntry?.markNeedsBuild();
+                                            },
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Tooltip(
+                                            message: l.bridgeIdleHelp,
+                                            child: Text(
+                                              l.bridgeTrustCanvas,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: tt.bodySmall?.copyWith(
+                                                color: cs.onSurface,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            const SizedBox(height: 12),
+                            SizedBox(
+                              width: double.infinity,
+                              child: Wrap(
+                                alignment: WrapAlignment.end,
+                                spacing: 8,
+                                runSpacing: 6,
+                                children: [
+                                  TextButton(
+                                    onPressed: toggle,
+                                    style: TextButton.styleFrom(
+                                      visualDensity: VisualDensity.compact,
+                                    ),
+                                    child: Text(l.folderSyncLater),
+                                  ),
+                                  TextButton(
+                                    onPressed: () => _decide(id, 'dismiss'),
+                                    style: TextButton.styleFrom(
+                                      visualDensity: VisualDensity.compact,
+                                    ),
+                                    child: Text(l.commonIgnore),
+                                  ),
+                                  FilledButton(
+                                    onPressed: () => cloud
+                                        ? _reviewCloud(request)
+                                        : _decide(
+                                            id,
+                                            'accept',
+                                            trust: _trusted,
+                                          ),
+                                    style: FilledButton.styleFrom(
+                                      visualDensity: VisualDensity.compact,
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 14,
+                                        vertical: 8,
+                                      ),
+                                    ),
+                                    child: Text(
+                                      cloud
+                                          ? l.bridgeCloudReview
+                                          : l.bridgeConfirm,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+          ),
         ),
-        actions: [
-          if (collapsed)
-            onPage(TextButton(onPressed: toggle, child: Text(l.commonView)))
-          else ...[
-            onPage(
-              TextButton(onPressed: toggle, child: Text(l.folderSyncLater)),
-            ),
-            onPage(
-              TextButton(
-                onPressed: () => _decide(id, 'dismiss'),
-                child: Text(l.commonIgnore),
-              ),
-            ),
-            onPage(
-              FilledButton(
-                onPressed: () => cloud
-                    ? _reviewCloud(request)
-                    : _decide(id, 'accept', trust: trusted),
-                child: Text(cloud ? l.bridgeCloudReview : l.bridgeConfirm),
-              ),
-            ),
-          ],
-        ],
       ),
     );
   }
@@ -254,44 +554,109 @@ class ExternalActionInbox with WidgetsBindingObserver {
     }
   }
 
-  Timer? _undoExpiry;
-  ScaffoldFeatureController<MaterialBanner, MaterialBannerClosedReason>?
-  _scheduleBanner;
+  double _belowToolbar(BuildContext context) => math.max(
+    Theme.of(context).appBarTheme.toolbarHeight ?? kToolbarHeight,
+    CanvasToolbarLayout.bottom(MediaQuery.sizeOf(context).width),
+  );
 
   void _offerScheduleUndo(String id) {
-    final l = AppLocalizations.of(context);
-    _undoExpiry?.cancel();
-    _scheduleBanner?.close();
-    final banner = ScaffoldMessenger.of(context).showMaterialBanner(
-      MaterialBanner(
-        content: Text(l.bridgeScheduleAdded),
-        actions: [
-          TextButton(
-            onPressed: () => _scheduleBanner?.close(),
-            child: Text(l.commonClose),
+    _clearScheduleBanner();
+    late final OverlayEntry entry;
+    entry = OverlayEntry(
+      builder: (overlayContext) {
+        if (_closed || _hiddenByPopup || !context.mounted) {
+          return const SizedBox.shrink();
+        }
+        final l = AppLocalizations.of(context);
+        final theme = Theme.of(context);
+        final cs = theme.colorScheme;
+        final tt = theme.textTheme;
+        return Positioned(
+          top: _belowToolbar(overlayContext),
+          left: 0,
+          right: 0,
+          child: SafeArea(
+            bottom: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 420),
+                  child: Material(
+                    key: const ValueKey('external-action-undo-card'),
+                    color: cs.surfaceContainerLowest.withValues(alpha: 0.97),
+                    elevation: 6,
+                    shadowColor: cs.shadow.withValues(alpha: 0.14),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                      side: BorderSide(
+                        color: cs.outlineVariant.withValues(alpha: 0.65),
+                      ),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 10, 10, 10),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.event_available_outlined,
+                            size: 18,
+                            color: cs.primary,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              l.bridgeScheduleAdded,
+                              style: tt.bodyMedium?.copyWith(
+                                color: cs.onSurface,
+                              ),
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: _clearScheduleBanner,
+                            style: TextButton.styleFrom(
+                              visualDensity: VisualDensity.compact,
+                            ),
+                            child: Text(l.commonClose),
+                          ),
+                          FilledButton.tonal(
+                            onPressed: () async {
+                              _clearScheduleBanner();
+                              try {
+                                await app.api.post(
+                                  '/api/desk-actions/$id/undo',
+                                );
+                              } catch (error) {
+                                _error(error);
+                              }
+                            },
+                            style: FilledButton.styleFrom(
+                              visualDensity: VisualDensity.compact,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 6,
+                              ),
+                            ),
+                            child: Text(l.commonUndo),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
           ),
-          TextButton(
-            onPressed: () async {
-              _scheduleBanner?.close();
-              try {
-                await app.api.post('/api/desk-actions/$id/undo');
-              } catch (error) {
-                _error(error);
-              }
-            },
-            child: Text(l.commonUndo),
-          ),
-        ],
-      ),
+        );
+      },
     );
-    _scheduleBanner = banner;
+    _scheduleEntry = entry;
+    _insertEntry(entry);
     _undoExpiry = Timer(const Duration(seconds: 6), () {
-      if (!_closed && context.mounted && identical(banner, _scheduleBanner)) {
-        banner.close();
+      if (!_closed && context.mounted && identical(entry, _scheduleEntry)) {
+        _clearScheduleBanner();
       }
-    });
-    banner.closed.then((_) {
-      if (identical(banner, _scheduleBanner)) _scheduleBanner = null;
     });
   }
 
@@ -306,8 +671,11 @@ class ExternalActionInbox with WidgetsBindingObserver {
 
   void dispose() {
     _closed = true;
+    _secondaryAnimation?.removeListener(_onRouteActivity);
+    _secondaryAnimation = null;
+    FocusManager.instance.removeListener(_onRouteActivity);
     _clearBanner();
-    _undoExpiry?.cancel();
+    _clearScheduleBanner();
     app.removeListener(_connectionChanged);
     _events.cancel();
     WidgetsBinding.instance.removeObserver(this);

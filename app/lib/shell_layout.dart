@@ -18,7 +18,7 @@ class ShellDestination {
 
 /// The shell's destinations, by tab index.
 final shellDestinations = [
-  ShellDestination(l10n.navCanvas,Icons.grid_view_outlined,Icons.grid_view_rounded,l10n.navCanvas),
+  ShellDestination(l10n.navCanvas,Icons.home_outlined,Icons.home_rounded,l10n.navCanvas),
   ShellDestination(l10n.canvasMaterials,Icons.folder_outlined,Icons.folder,l10n.canvasMaterials),
   ShellDestination(l10n.commonSchedule,Icons.event_note_outlined,Icons.event_note,l10n.commonSchedule),
   ShellDestination(l10n.navTasks,Icons.schedule_outlined,Icons.schedule,l10n.commonScheduledTasks),

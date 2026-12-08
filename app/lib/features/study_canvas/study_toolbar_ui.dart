@@ -172,14 +172,11 @@ extension _StudyToolbars on StudyCanvasState {
   }) =>
       _action(label, icon, action, key: key, selected: selected, compact: true);
 
-  /// Height of the top controls; macOS leaves room for the window buttons.
-  static const double _topBarHeight = 36;
-  double get _topBarsInset => Platform.isMacOS ? 28 : Space.sm;
-  bool get _stackTopBars => _viewport.width < 900;
+  static const _topBarHeight = CanvasToolbarLayout.height;
+  double get _topBarsInset => CanvasToolbarLayout.top;
+  bool get _stackTopBars => CanvasToolbarLayout.stacked(_viewport.width);
   bool get _showZoomControls => _viewport.width >= 600;
-  double get _topBarsBottom =>
-      _topBarsInset +
-      (_stackTopBars ? 2 * _topBarHeight + Space.sm : _topBarHeight);
+  double get _topBarsBottom => CanvasToolbarLayout.bottom(_viewport.width);
 
   /// Related buttons share one glass capsule, as iOS 26 toolbars group
   /// them; a lone action keeps its own circle. Fewer panes also means fewer

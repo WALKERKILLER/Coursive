@@ -526,6 +526,15 @@ class _CanvasDrawerState extends State<_CanvasDrawer> {
           'context_key': status['context_key'] ?? '',
           'error': status['error'] ?? '',
         });
+        if (state == 'error' && chips.isEmpty && input.text.isEmpty) {
+          final failedChips = (turn['chips'] as List? ?? []).whereType<Map>();
+          if (failedChips.isNotEmpty) {
+            chips.addAll([
+              for (final c in failedChips)
+                Map<String, dynamic>.from(c)..remove('attachment_id'),
+            ]);
+          }
+        }
         setState(() {});
         _latest();
         await _save(turns);

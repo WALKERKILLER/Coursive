@@ -653,13 +653,15 @@ void main() {
   testWidgets(
     'a follow-up releases the prior selection and leaves course lookup on demand',
     (t) async {
-      final api = SelectionApi(document().json());
+      final api = SelectionApi(document().json())
+        ..answerResult = {'state': 'done', 'answer': 'First answer'};
       await fixture.open(t, api);
       await enclose(t, const Rect.fromLTRB(180, 200, 400, 440));
       await send(t, api);
       expect(api.request?['context_scope'], 'selected');
       await settleAsync(t);
       expect((api.request!['drawer']['chips'] as List), isNotEmpty);
+      expect(find.byType(InputChip), findsNothing);
       await t.enterText(
         find.byKey(const ValueKey('drawer-input')),
         'And across the course?',
