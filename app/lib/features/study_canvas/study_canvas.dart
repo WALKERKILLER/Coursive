@@ -14,7 +14,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:gpt_markdown/gpt_markdown.dart'
-    show GptMarkdownTheme, TableOverflow, TableStyle;
+    show GptMarkdownAnimation, GptMarkdownTheme, TableOverflow, TableStyle;
 import 'package:flutter/services.dart';
 import 'package:flutter/rendering.dart';
 import 'package:provider/provider.dart';

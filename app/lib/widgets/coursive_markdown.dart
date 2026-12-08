@@ -183,6 +183,7 @@ class CoursiveMarkdown extends StatelessWidget {
     this.evidenceBuilder,
     this.verifiedLinks = const {},
     this.linkDecorationStyle,
+    this.compactHeadings = false,
   });
 
   final String data;
@@ -206,6 +207,7 @@ class CoursiveMarkdown extends StatelessWidget {
   final GptMarkdownAnimation animation;
   final CodeBlockBuilder? codeBuilder;
   final TextDecorationStyle? linkDecorationStyle;
+  final bool compactHeadings;
 
   /// Renders a `coursive-evidence:<id>` link (a host-issued citation) inline.
   final Widget Function(String id, String label)? evidenceBuilder;
@@ -225,7 +227,7 @@ class CoursiveMarkdown extends StatelessWidget {
       times[uri] = (ref: stamp.ref, id: binding.id, until: binding.until, open: binding.open);
       return uri;
     });
-    return GptMarkdown(
+    final md = GptMarkdown(
       markdown,
       style: style,
       useDollarSignsForLatex: true,
@@ -234,6 +236,9 @@ class CoursiveMarkdown extends StatelessWidget {
       codeBuilder: codeBuilder,
       styleSheet: GptMarkdownStyleSheet(
         latex: LatexStyle(scrollBlockHorizontally: true, padding: const EdgeInsets.symmetric(vertical: Space.xs)),
+        heading: compactHeadings
+            ? const HeadingStyle(padding: EdgeInsets.only(top: 6, bottom: 2))
+            : null,
       ),
       headingBuilder: onFragment == null && _fragmentLink.hasMatch(data)
           ? _anchoredHeading
@@ -308,6 +313,21 @@ class CoursiveMarkdown extends StatelessWidget {
         }
         return _MdImage(url: resolveImageUrl(context, url, baseDir), width: w, height: h, onTap: onImage);
       },
+    );
+    if (!compactHeadings) return md;
+    final theme = Theme.of(context);
+    final tt = theme.textTheme;
+    return Theme(
+      data: theme.copyWith(
+        textTheme: tt.copyWith(
+          headlineLarge: tt.headlineLarge?.copyWith(fontSize: 18, fontWeight: FontWeight.w700, height: 1.35),
+          headlineMedium: tt.headlineMedium?.copyWith(fontSize: 16.5, fontWeight: FontWeight.w700, height: 1.35),
+          headlineSmall: tt.headlineSmall?.copyWith(fontSize: 15.5, fontWeight: FontWeight.w600, height: 1.35),
+          titleLarge: tt.titleLarge?.copyWith(fontSize: 15, fontWeight: FontWeight.w600, height: 1.35),
+          titleMedium: tt.titleMedium?.copyWith(fontSize: 14.5, fontWeight: FontWeight.w600, height: 1.35),
+        ),
+      ),
+      child: md,
     );
   }
 }

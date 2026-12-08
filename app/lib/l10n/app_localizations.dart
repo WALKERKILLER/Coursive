@@ -14985,6 +14985,72 @@ abstract class AppLocalizations {
   /// **'小 C 正在回答'**
   String get drawerBusy;
 
+  /// No description provided for @drawerScrollToBottom.
+  ///
+  /// In zh, this message translates to:
+  /// **'回到底部'**
+  String get drawerScrollToBottom;
+
+  /// No description provided for @drawerRegenerate.
+  ///
+  /// In zh, this message translates to:
+  /// **'重新生成'**
+  String get drawerRegenerate;
+
+  /// No description provided for @drawerRetry.
+  ///
+  /// In zh, this message translates to:
+  /// **'重试'**
+  String get drawerRetry;
+
+  /// No description provided for @drawerGenerating.
+  ///
+  /// In zh, this message translates to:
+  /// **'生成中…'**
+  String get drawerGenerating;
+
+  /// No description provided for @drawerThinking.
+  ///
+  /// In zh, this message translates to:
+  /// **'思考中…'**
+  String get drawerThinking;
+
+  /// No description provided for @drawerThoughtFor.
+  ///
+  /// In zh, this message translates to:
+  /// **'已思考 {seconds} 秒'**
+  String drawerThoughtFor(int seconds);
+
+  /// No description provided for @drawerThoughtProcess.
+  ///
+  /// In zh, this message translates to:
+  /// **'思考过程'**
+  String get drawerThoughtProcess;
+
+  /// No description provided for @drawerNewChat.
+  ///
+  /// In zh, this message translates to:
+  /// **'开启新对话'**
+  String get drawerNewChat;
+
+  /// No description provided for @drawerNewChatConfirmTitle.
+  ///
+  /// In zh, this message translates to:
+  /// **'开启新对话？'**
+  String get drawerNewChatConfirmTitle;
+
+  /// No description provided for @drawerNewChatConfirmBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'将清空当前画布的对话记录（已贴到画布的卡片与原讲义不受影响）。'**
+  String get drawerNewChatConfirmBody;
+
+  /// No description provided for @drawerResize.
+  ///
+  /// In zh, this message translates to:
+  /// **'拖动调整宽度'**
+  String get drawerResize;
+
   /// No description provided for @drawerPending.
   ///
   /// In zh, this message translates to:

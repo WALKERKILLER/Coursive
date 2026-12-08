@@ -147,3 +147,60 @@ test("markdown passage chip without raw start/end still forwards quote as select
  assert.equal(result.state,"done",result.error);
  assert.match(result.answer,/符号与真实世界含义/);
 });
+
+test("streaming forwards thinking_delta and keeps Chinese quotations streaming without freezing", async ()=>{
+ const canvas="nb:"+"c".repeat(32);
+ const manifest={canvas_id:canvas,title:"canvas",course_id:"",cards:[],edges:[],files:[],truncated:false};
+ const observedPartial=[];
+ let runnerRef=null, jobId="";
+ const runner=new CanvasRunner({currentModel:async()=>({id:"fixture"}),runtime:{streamSimple:()=>{
+  const events=[
+   {type:"thinking_delta",delta:"先拆解"},
+   {type:"thinking_delta",delta:"符号性"},
+   {type:"text_delta",delta:"对比「老板给小王画大饼」和“第二句”"},
+   {type:"text_delta",delta:"，继续流式输出[[e:e1]]"},
+  ];
+  let idx=0;
+  return {
+   async *[Symbol.asyncIterator](){
+    for(const ev of events){
+     idx++;
+     yield ev;
+     await new Promise(r=>setTimeout(r,95));
+     if(runnerRef&&jobId){
+      const snap=runnerRef.status(jobId);
+      if(snap.partial_answer)observedPartial.push(snap.partial_answer);
+     }
+    }
+   },
+   async result(){
+    return {role:"assistant",stopReason:"stop",usage:{},content:[
+     {type:"thinking",thinking:"先拆解符号性"},
+     {type:"text",text:"对比「老板给小王画大饼」和“第二句”，继续流式输出"},
+    ]};
+   },
+  };
+ }}},{
+  bindSession:async()=>{},
+  drawerMemory:async()=>"",
+  call:async(_method,path)=>{
+   if(path.includes("/manifest?"))return manifest;
+   if(path.endsWith("/context"))return {revision:1,object_ids:[],sources:[]};
+   if(path.includes("/conversations/"))return {turns:[{id:"t1",question:"讲讲",state:"running"}]};
+   assert.fail(path);
+  }});
+ runnerRef=runner;
+ const started=await runner.start({
+  notebook_id:"c".repeat(32),conversation_id:"drawer-c",turn_id:"t1",selection:{revision:1},
+  drawer:{canvas_id:canvas,session_id:"drawer-c",turn_id:"t1",viewport:[0,0,800,600],chips:[]},
+  question:"讲讲",
+ });
+ jobId=started.id;
+ await runner.jobs.get(jobId).done;
+ const done=runner.status(jobId);
+ assert.equal(done.state,"done",done.error);
+ assert.equal(done.thinking,"先拆解符号性");
+ assert.ok(done.thinking_ms>=1);
+ assert.ok(observedPartial.some(p=>p.includes("对比「老板给小王画大饼」和“第二句”")));
+ assert.ok(observedPartial.every(p=>!p.includes("[[e:")));
+});
