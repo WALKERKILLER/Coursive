@@ -1,7 +1,7 @@
 # Course folder sync uses immutable objects and device manifests
 
 ## Status
-Accepted
+Superseded by [0104](0104-full-library-sync.md)
 Class: architecture
 
 ## Context and Problem Statement

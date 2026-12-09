@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
+import 'package:window_manager/window_manager.dart';
 
 import 'package:flutter/foundation.dart';
 
@@ -11,19 +12,25 @@ import 'models.dart';
 import '../l10n/l10n.dart';
 
 /// Global app state fed by daemon's SSE event stream.
-class AppState extends ChangeNotifier with WidgetsBindingObserver {
+class AppState extends ChangeNotifier with WidgetsBindingObserver, WindowListener {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed &&
-        connected &&
-        !_restoringFolderBridge) {
-      unawaited(_syncFolderOnResume());
+    if (state == AppLifecycleState.resumed) {
+      onWindowFocus();
+    } else if (state == AppLifecycleState.inactive || state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
+      onWindowBlur();
     }
   }
 
-  Future<void> _syncFolderOnResume() async {
+  @override
+  void onWindowFocus() => unawaited(_syncLifecycle('resume'));
+  @override
+  void onWindowBlur() => unawaited(_syncLifecycle('flush'));
+
+  Future<void> _syncLifecycle(String action) async {
+    if (!connected || _restoringFolderBridge) return;
     try {
-      await api.call('POST', '/api/sync/folder/resume');
+      await api.call('POST','/api/sync/$action');
     } catch (_) {
       // The periodic sync can retry after a transient connection failure.
     }
@@ -61,6 +68,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<void> init() async {
     WidgetsBinding.instance.addObserver(this);
+    windowManager.addListener(this);
     daemon.addListener(_onDaemon);
     await _onDaemon();
   }
@@ -118,12 +126,10 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
         await api.put('/api/sync', {
           'kind': 'folder',
           ...bridge,
-          'course_ids': sync['course_ids'],
-          'auto': sync['auto'],
-          'media': sync['media'],
+          'restore_bridge': true,
           if(sync['video'] is bool) 'video':sync['video'],
         });
-        unawaited(_syncFolderOnResume());
+        await api.call('POST','/api/sync/resume');
       }
     } catch (_) {}
   }
@@ -338,6 +344,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    windowManager.removeListener(this);
     _disposed = true;
     _sse?.cancel();
     daemon.removeListener(_onDaemon);

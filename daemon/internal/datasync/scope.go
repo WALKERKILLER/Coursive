@@ -1,14 +1,16 @@
 // Package datasync moves a user's data between devices: backup archives to
-// export and restore, and a two-way sync of the library over WebDAV.
+// export and restore, and a full-library exchange over a directory, SAF or WebDAV.
 // Contract: docs/specs/0014-data-sync-and-backup.md
 package datasync
 
 import (
 	"fmt"
+	"golang.org/x/text/unicode/norm"
 	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 	"time"
@@ -31,16 +33,8 @@ func isVideo(rel string) bool {
 	return false
 }
 
-// For older clients audio also selects video. An explicit video setting is independent.
-func includeFolderFile(rel string, audio bool, video *bool) bool {
-	if isVideo(rel) {
-		if video != nil {
-			return *video
-		}
-		return audio
-	}
-	return audio || !IsMedia(rel)
-}
+// All non-video portable files (including recorded audio) are synchronized.
+func includeSyncFile(rel string, video *bool) bool { return !isVideo(rel) || video != nil && *video }
 
 // IsMedia reports whether rel is a video or audio file.
 func IsMedia(rel string) bool { return media[strings.ToLower(path.Ext(rel))] }
@@ -96,7 +90,7 @@ type Roots struct {
 
 // Abs maps an archive path to this device; false for paths outside the set.
 func (r Roots) Abs(p string) (string, bool) {
-	if p != path.Clean(p) || strings.Contains(p, "\\") || strings.HasPrefix(p, "/") {
+	if !portablePath(norm.NFC.String(p)) || p != path.Clean(p) || strings.Contains(p, "\\") || strings.HasPrefix(p, "/") {
 		return "", false
 	}
 	switch {
@@ -125,7 +119,7 @@ func dataAllowed(rel string) bool {
 	for _, d := range dataDirs {
 		if strings.HasPrefix(rel, d+"/") && !strings.Contains(rel[len(d)+1:], "..") {
 			for _, seg := range strings.Split(rel, "/") {
-				if strings.HasPrefix(seg, ".") {
+				if strings.HasPrefix(seg, ".") || strings.EqualFold(seg, "keys.json") || strings.EqualFold(seg, "seal.key") || strings.HasSuffix(seg, ".tmp") || strings.HasSuffix(seg, ".part.json") || strings.HasSuffix(seg, ".part") || strings.HasSuffix(seg, ".moving") {
 					return false
 				}
 			}
@@ -143,6 +137,26 @@ func checkScanRoot(root string) error {
 	}
 	if !st.IsDir() {
 		return fmt.Errorf("工作目录不是目录：%s", root)
+	}
+	return nil
+}
+
+// An empty mount point cannot establish a deletion of the last library files.
+func (r Roots) checkLibraryBaseline(base map[string]folderEntry, local map[string]File) error {
+	for p := range local {
+		if strings.HasPrefix(p, "library/") {
+			return nil
+		}
+	}
+	for p, v := range base {
+		if strings.HasPrefix(p, "library/") && v.Deleted == 0 {
+			// Removing the last course leaves the initialized courses directory.
+			st, err := os.Lstat(filepath.Join(r.Library, "courses"))
+			if err == nil && st.IsDir() {
+				return nil
+			}
+			return fmt.Errorf("资料库目录当前为空或未就绪，已阻止发布批量删除")
+		}
 	}
 	return nil
 }
@@ -200,12 +214,18 @@ func (r Roots) ScanData() ([]File, error) {
 		return nil
 	}
 	for _, f := range dataFiles {
+		if err := safeWorkingPath(filepath.Join(r.Data, filepath.FromSlash(f)), r.Data); err != nil {
+			return nil, err
+		}
 		if err := add(f); err != nil && !os.IsNotExist(err) {
 			return out, err
 		}
 	}
 	for _, d := range dataDirs {
 		root := filepath.Join(r.Data, filepath.FromSlash(d))
+		if err := safeWorkingPath(root, r.Data); err != nil {
+			return nil, err
+		}
 		err := filepath.WalkDir(root, func(p string, e fs.DirEntry, err error) error {
 			if err != nil {
 				if p == root && os.IsNotExist(err) {
@@ -255,7 +275,7 @@ func writeFile(dst string, mod time.Time, fill func(f *os.File) error) error {
 	if !mod.IsZero() {
 		os.Chtimes(tmp, mod, mod)
 	}
-	if err := os.Rename(tmp, dst); err != nil {
+	if err := writableOperation(dst, func() error { return os.Rename(tmp, dst) }); err != nil {
 		os.Remove(tmp)
 		return err
 	}
@@ -296,4 +316,27 @@ func (r Roots) retainIdentity() (func() error, error) {
 		}
 		return nil
 	}, nil
+}
+
+// Windows requires the destination's read-only attribute to be clear during
+// replacement or removal. Restore the old mode if publication fails.
+func writableOperation(dst string, commit func() error) error {
+	err := commit()
+	if err == nil || runtime.GOOS != "windows" {
+		return err
+	}
+	info, statErr := os.Lstat(dst)
+	if statErr != nil || !info.Mode().IsRegular() || info.Mode().Perm()&0200 != 0 {
+		return err
+	}
+	if os.Chmod(dst, info.Mode().Perm()|0200) != nil {
+		return err
+	}
+	if err = commit(); err != nil {
+		_ = os.Chmod(dst, info.Mode().Perm())
+	}
+	return err
+}
+func removeWorkingFile(dst string) error {
+	return writableOperation(dst, func() error { return os.Remove(dst) })
 }

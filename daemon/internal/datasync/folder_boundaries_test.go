@@ -11,7 +11,7 @@ import (
 )
 
 func TestFolderReenabledScopeKeepsLocalEdits(t *testing.T) {
-	for _, mode := range []string{"media", "course"} {
+	for _, mode := range []string{"video disabled", "video enabled"} {
 		t.Run(mode, func(t *testing.T) {
 			remote := t.TempDir()
 			a, ar := folderFixture(t)
@@ -27,12 +27,8 @@ func TestFolderReenabledScopeKeepsLocalEdits(t *testing.T) {
 			writeFolderTest(t, ar, rel, "second")
 			runFolderTest(t, a)
 			runFolderTest(t, b)
-			settings := Settings{Kind: "folder", LocalFolder: remote, CourseIDs: []string{"local-pilot"}, Media: true}
-			if mode == "media" {
-				settings.Media = false
-			} else {
-				settings.CourseIDs = []string{"other"}
-			}
+			settings := Settings{Kind: "folder", LocalFolder: remote, Media: true}
+			settings.Video = new(mode == "video enabled")
 			if _, err := a.Configure(context.Background(), settings); err != nil {
 				t.Fatal(err)
 			}
@@ -156,7 +152,7 @@ func TestFolderUnreadableBaseDoesNotResetHistory(t *testing.T) {
 	writeFolderTest(t, ar, "courses/pilot/course.json", `{"id":"local-pilot"}`)
 	configureTest(t, a, remote)
 	runFolderTest(t, a)
-	paths, err := filepath.Glob(filepath.Join(a.Roots.Data, "folder-base-*.json"))
+	paths, err := filepath.Glob(filepath.Join(a.Roots.Data, "library-base-*.json"))
 	if err != nil || len(paths) != 1 {
 		t.Fatal(paths, err)
 	}
@@ -213,7 +209,7 @@ func TestFolderManifestLimitRejectsOversizedDocument(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.Close()
-	if _, err = (&folderStorage{root: root}).get(context.Background(), "manifest.json"); err == nil {
+	if _, err = (&folderStorage{&LocalFolder{root}}).get(context.Background(), "manifest.json"); err == nil {
 		t.Fatal("oversized manifest silently truncated")
 	}
 }

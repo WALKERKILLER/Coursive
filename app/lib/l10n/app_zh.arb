@@ -2180,7 +2180,7 @@
   "webdavNextcloudHint": "地址形如 https://域名/remote.php/dav/files/用户名/；在「个人设置 → 安全」创建应用密码",
   "webdavAlistHint": "地址形如 http://主机:5244/dav/，账号和密码用 AList 的用户",
   "webdavOtherHint": "填写服务商提供的 WebDAV 地址、账号和密码",
-  "webdavSubtitle": "用坚果云、Nextcloud 等网盘在设备间同步",
+  "webdavSubtitle": "在设备间同步个人学习库",
   "webdavNeverSynced": "还没同步过",
   "webdavSyncedAgo": "{value}同步",
   "@webdavSyncedAgo": {
@@ -2189,9 +2189,11 @@
     }
   },
   "webdavStopTitle": "停止同步？",
-  "webdavStopBody": "会删除本机保存的 WebDAV 账号和同步记录。网盘和本机上的文件都会保留；之后重新设置时会按文件内容重新比对。",
-  "webdavStop": "停止同步",
-  "webdavTitle": "WebDAV 同步",
+  "webdavStopBody": "断开后保留本机和同步目录中的文件。",
+  "webdavStop": "断开连接",
+  "syncFolder": "同步文件夹",
+  "syncSelectFolder": "选择同步文件夹",
+  "webdavTitle": "学习数据同步",
   "webdavConnectedTo": "已连接 {host}",
   "@webdavConnectedTo": {
     "placeholders": {
@@ -2199,27 +2201,23 @@
     }
   },
   "commonNotSet": "未设置",
-  "webdavBody": "在电脑、手机之间同步课程库和助手对话：笔记、转写稿、PPT 截图、题目与学习记录、播放进度和书签。每台设备只上传改动过的文件；两边都改过的文件保留较新的一份，另一份放进冲突文件夹。",
-  "webdavPrivacy": "登录状态、模型密钥和本机设置不会上传，每台设备分别登录。同步目录里的文件按原样保存，不做加密，请使用可信的网盘。",
+  "webdavBody": "现有及新增课程、笔记本、画布和助手对话会在连接的设备间同步。",
+  "syncConfirmFullScope": "自动同步已暂停。请先阅读全库同步范围，再点击同步或开启自动同步。",
+  "syncRecoveryGuide": "对端删除或并发编辑覆盖的本机版本保存在资料库的 .sync-trash 目录。要恢复文件，请在文件管理器中显示隐藏文件，按备份中的相对路径将所需版本复制回原位置。",
+  "webdavPrivacy": "同步范围包括完整课程资料库、画布、笔记本、助手对话记录和学习记忆。文件按原样明文保存，不做加密。请仅使用个人可信的同步目录或网盘。登录状态、模型密钥和本机设置仅保存在本机。",
   "webdavEditAccount": "修改账号",
-  "webdavConnect": "连接网盘",
+  "webdavConnect": "选择同步位置",
   "webdavServer": "服务器地址",
   "webdavKeepPassword": "地址和账号都相同时，留空沿用已保存的密码",
   "webdavPasswordSealed": "用本机密钥加密保存",
   "webdavFolder": "同步目录",
   "webdavFolderHelper": "在网盘里新建，所有设备填同一个",
   "commonAutoSync": "自动同步",
-  "webdavAutoHint": "打开应用时、每 30 分钟，以及笔记改动约 2 分钟后",
-  "webdavMedia": "同步视频与录音",
-  "webdavMediaHint": "文件很大，会占用较多网盘空间和流量；不同步时可以在其他设备上重新下载",
+  "webdavAutoHint": "保存后同步，重新打开时检查其他设备的更新。",
+  "webdavMedia": "同步课程视频",
+  "webdavMediaHint": "讲义、录音和其他音频始终同步。",
   "webdavConnectAndSync": "连接并同步",
   "webdavSyncing": "正在同步",
-  "webdavConflicts": "{value} 个文件在两台设备上都改过，保留了较新的版本，另一份在冲突文件夹里",
-  "@webdavConflicts": {
-    "placeholders": {
-      "value": {}
-    }
-  },
   "webdavErrors": "{length} 个文件没有同步成功：{first}",
   "@webdavErrors": {
     "placeholders": {
@@ -2227,9 +2225,9 @@
       "first": {}
     }
   },
-  "webdavMediaTitle": "视频与录音",
+  "webdavMediaTitle": "课程视频",
   "webdavMediaOn": "一起同步",
-  "webdavMediaOff": "不同步，在其他设备上重新下载",
+  "webdavMediaOff": "暂停传输，保留已有视频",
   "commonModify": "修改",
   "syncUploaded": "上传 {value}",
   "@syncUploaded": {
@@ -4028,14 +4026,6 @@
       "remoteMb": {}
     }
   },
-  "folderSyncLastRun": "已上传 {up} 项，已接收 {down} 项，冲突 {conflicts} 项。",
-  "@folderSyncLastRun": {
-    "placeholders": {
-      "up": {},
-      "down": {},
-      "conflicts": {}
-    }
-  },
   "folderSyncVideo": "同步视频媒体文件",
   "folderSyncVideoHint": "视频和录音可分别选择。关闭视频同步后，已有视频会保留，转写、笔记、课件与画布仍会同步。",
   "folderSyncAudio": "同步录音文件",
@@ -4046,12 +4036,7 @@
   "folderLocalSpace": "所选课程在本机的占用",
   "folderSpaceBreakdown": "文档、课件与画布 {docs} · 视频 {video} · 录音 {audio}",
   "@folderSpaceBreakdown": {"placeholders":{"docs":{},"video":{},"audio":{}}},
-  "folderSyncPrivacy": "课程同步模式为「{media}」。同步目录按原样保存文件，请选择可信的目录或账号。",
-  "@folderSyncPrivacy": {
-    "placeholders": {
-      "media": {}
-    }
-  },
+  "folderSyncPrivacy": "同步范围包括完整课程资料库、画布、笔记本、助手对话记录和学习记忆。文件按原样明文保存，不做加密。请仅使用个人可信的同步目录或网盘。登录状态、模型密钥和本机设置仅保存在本机。",
   "folderSyncSubtitle": "选择课程，把学习成果同步到 NAS",
   "folderSyncUsingCourseSync": "当前按课程同步；整库 WebDAV 同步尚未启用",
   "folderSyncSettingsGroup": "课程同步",

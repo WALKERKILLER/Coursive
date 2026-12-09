@@ -39,6 +39,12 @@ class SyncFolderBridge(private val context: Context, private val tree: Uri) {
         } ?: throw SecurityException("文件夹授权失效")
         return found
     }
+    private fun recover(parent: String, name: String): String? =
+        recoverFolderDocument(children(parent), name) { id, target ->
+            val restored = DocumentsContract.renameDocument(resolver, uri(id), target)
+                ?: throw java.io.IOException("无法恢复目录中的上一版本")
+            DocumentsContract.getDocumentId(restored)
+        }
     private fun resolve(path: String, createParents: Boolean = false): Pair<String, String> {
         val parts = path.split('/')
         require(parts.all { it.isNotBlank() && it != "." && it != ".." && !it.contains('\\') })
@@ -61,7 +67,7 @@ class SyncFolderBridge(private val context: Context, private val tree: Uri) {
     private fun reply(out: OutputStream, status: Int, body: ByteArray = byteArrayOf()) {
         out.write("HTTP/1.1 $status Result\r\nConnection: close\r\nContent-Length: ${body.size}\r\nContent-Type: application/json\r\n\r\n".toByteArray()); out.write(body); out.flush()
     }
-    private fun handle(socket: Socket) {
+    @Synchronized private fun handle(socket: Socket) {
         socket.use {
             socket.soTimeout = 120000
             val input = BufferedInputStream(socket.getInputStream()); val output = socket.getOutputStream()
@@ -74,21 +80,28 @@ class SyncFolderBridge(private val context: Context, private val tree: Uri) {
                 val requestUri = Uri.parse(request[1]); val path = requestUri.getQueryParameter("path") ?: ""
                 if (request[0] == "GET" && requestUri.path == "/list" && path == "devices") {
                     val devices = children(rootId)["devices"]
-                    val names = if (devices == null) emptyList() else children(devices).keys.filter { it.endsWith(".json") }
+                    val names = if (devices == null) emptyList() else {
+                        val entries = children(devices)
+                        val names = entries.keys.map { it.substringBefore(".previous-") }
+                            .filter { it.matches(Regex("[a-f0-9]+\\.json")) }.distinct()
+                        names.filter { recover(devices, it) != null }
+                    }
                     reply(output, 200, JSONArray(names).toString().toByteArray()); return
                 }
                 require(requestUri.path == "/file")
                 val (parent, name) = resolve(path, request[0] == "PUT")
                 when (request[0]) {
                     "GET" -> {
-                        val id = children(parent)[name] ?: throw java.io.FileNotFoundException(path)
+                        val id = recover(parent,name) ?: throw java.io.FileNotFoundException(path)
                         resolver.openInputStream(uri(id))!!.use { source ->
                             output.write("HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Type: application/octet-stream\r\n\r\n".toByteArray()); source.copyTo(output); output.flush()
                         }
                     }
                     "PUT" -> {
+                        val previous = recover(parent,name)
+                        if (previous != null && headers["if-none-match"] == "*") { reply(output,412); return }
                         val length = headers["content-length"]?.toLongOrNull() ?: throw IllegalArgumentException("需要文件长度")
-                        require(length in 0..(3L*1024*1024*1024))
+                        require(length in 0..(4L*1024*1024*1024))
                         val temp = DocumentsContract.createDocument(resolver, uri(parent), "application/octet-stream", "$name.${System.nanoTime()}.tmp") ?: throw SecurityException("文件夹不可写")
                         try {
                             resolver.openOutputStream(temp, "wt")!!.use { dest ->
@@ -97,9 +110,9 @@ class SyncFolderBridge(private val context: Context, private val tree: Uri) {
                             }
                             publishFolderDocument(
                                 temporary = temp,
-                                previous = children(parent)[name]?.let { uri(it) },
+                                previous = previous?.let { uri(it) },
                                 name = name,
-                                backupName = "$name.previous-${System.nanoTime()}",
+                                backupName = "$name.previous-${System.currentTimeMillis()}",
                                 rename = { document, target ->
                                     DocumentsContract.renameDocument(resolver, document, target)
                                         ?: throw java.io.IOException("文件发布失败，已保留旧版本")

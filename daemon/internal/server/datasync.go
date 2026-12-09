@@ -80,13 +80,8 @@ func (s *Server) DataArrived(ctx context.Context, scope datasync.RefreshScope) d
 			}
 		}
 	}
-	if scope.Assistant {
-		if err := s.Data.MergeFolderSessionMetadata(); err != nil {
-			slog.Warn("merge folder conversation metadata", "err", err)
-			failed.Assistant = true
-		} else if s.Agent != nil {
-			s.Agent.Restart("") // the assistant reads its sessions and tasks at start
-		}
+	if scope.Assistant && s.Agent != nil {
+		s.Agent.Restart("")
 	}
 	return failed
 }
@@ -219,14 +214,17 @@ func (s *Server) publishAgentTaskIndex(w http.ResponseWriter, r *http.Request) (
 	return ok(), nil
 }
 
-func (s *Server) syncRun(resume bool) (any, error) {
+func (s *Server) syncRun(action string) (any, error) {
 	st := s.Data.Status()
 	run := s.Data.Sync
-	if resume {
-		if !st.Configured || !st.Auto || st.Kind != "folder" {
+	if action != "run" {
+		if !st.Configured || !st.Auto {
 			return st, nil
 		}
 		run = s.Data.SyncFolderOnResume
+		if action == "flush" {
+			return s.flushSync(st)
+		}
 	}
 	switch {
 	case !st.Configured:
@@ -242,6 +240,19 @@ func (s *Server) syncRun(resume bool) (any, error) {
 		}
 	}()
 	st.Running = true
+	return st, nil
+}
+
+func (s *Server) flushSync(st datasync.Status) (any, error) {
+	// Persist the intent before acknowledging a lifecycle transition.
+	if err := s.Data.MarkPending(); err != nil {
+		return nil, dataErr(err)
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(s.Ctx, 2*time.Hour)
+		defer cancel()
+		_, _ = s.Data.Flush(ctx)
+	}()
 	return st, nil
 }
 

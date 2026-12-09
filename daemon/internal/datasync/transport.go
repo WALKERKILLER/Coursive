@@ -1,0 +1,288 @@
+package datasync
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"github.com/walkerkiller/coursive/daemon/internal/filecommit"
+	"io"
+	"net/http"
+	"net/url"
+	"os"
+	"path"
+	"path/filepath"
+	"strings"
+	"time"
+)
+
+// Transport operates on one exchange root. The engine owns paths, manifests,
+// object verification and publication order across all three implementations.
+type Transport interface {
+	create(context.Context, string, []byte) error
+	open(context.Context, string) (io.ReadCloser, error)
+	put(context.Context, string, io.Reader) error
+	devices(context.Context) ([]string, error)
+	close()
+}
+type folderStorage struct{ Transport }
+type LocalFolder struct{ root *os.Root }
+type WebDAV struct{ dav *Client }
+type AndroidSAF struct {
+	remote, token string
+	hc            *http.Client
+}
+
+func (f *LocalFolder) close() { f.root.Close() }
+func (f *WebDAV) close()      {}
+func (f *AndroidSAF) close()  {}
+func validFolderPath(p string) bool {
+	return p != "" && path.Clean(p) == p && !strings.HasPrefix(p, "/") && !strings.Contains(p, "\\") && p != ".." && !strings.HasPrefix(p, "../")
+}
+func (f *folderStorage) get(ctx context.Context, p string) ([]byte, error) {
+	r, e := f.open(ctx, p)
+	if e != nil {
+		return nil, e
+	}
+	defer r.Close()
+	b, err := io.ReadAll(io.LimitReader(r, folderRecordLimit+1))
+	if err == nil && int64(len(b)) > folderRecordLimit {
+		return nil, fmt.Errorf("同步清单超过 32 MiB：%s", p)
+	}
+	return b, err
+}
+func (f *LocalFolder) open(ctx context.Context, p string) (io.ReadCloser, error) {
+	if !validFolderPath(p) {
+		return nil, errors.New("同步路径无效")
+	}
+	return f.root.Open(filepath.FromSlash(p))
+}
+func (f *WebDAV) open(ctx context.Context, p string) (io.ReadCloser, error) {
+	if !validFolderPath(p) {
+		return nil, errors.New("同步路径无效")
+	}
+	rc, _, err := f.dav.Get(ctx, p)
+	if errors.Is(err, ErrNotFound) {
+		return nil, os.ErrNotExist
+	}
+	return rc, err
+}
+func (f *AndroidSAF) open(ctx context.Context, p string) (io.ReadCloser, error) {
+	if !validFolderPath(p) {
+		return nil, errors.New("同步路径无效")
+	}
+	req, e := http.NewRequestWithContext(ctx, "GET", f.remote+"/file?path="+url.QueryEscape(p), nil)
+	if e != nil {
+		return nil, e
+	}
+	req.Header.Set("Authorization", "Bearer "+f.token)
+	resp, e := f.hc.Do(req)
+	if e != nil {
+		return nil, e
+	}
+	if resp.StatusCode != 200 {
+		resp.Body.Close()
+		if resp.StatusCode == 404 {
+			return nil, os.ErrNotExist
+		}
+		return nil, fmt.Errorf("文件夹授权不可用（HTTP %d），请重新选择文件夹", resp.StatusCode)
+	}
+	return resp.Body, nil
+
+}
+func (f *LocalFolder) put(ctx context.Context, p string, r io.Reader) error {
+	if !validFolderPath(p) {
+		return errors.New("同步路径无效")
+	}
+	if e := f.root.MkdirAll(filepath.FromSlash(path.Dir(p)), 0700); e != nil {
+		return e
+	}
+	return filecommit.Replace(f.root, filepath.FromSlash(p), r, 0600)
+}
+func (f *WebDAV) put(ctx context.Context, p string, r io.Reader) error {
+	if !validFolderPath(p) {
+		return errors.New("同步路径无效")
+	}
+	if e := f.dav.MkdirAll(ctx, parent(p)); e != nil {
+		return e
+	}
+	size := int64(-1)
+	switch v := r.(type) {
+	case *bytes.Reader:
+		size = int64(v.Len())
+	case *bytes.Buffer:
+		size = int64(v.Len())
+	case *os.File:
+		if st, err := v.Stat(); err == nil {
+			if off, err := v.Seek(0, io.SeekCurrent); err == nil {
+				size = st.Size() - off
+			}
+		}
+	}
+	used := false
+	_, e := f.dav.Put(ctx, p, func() (io.ReadCloser, int64, error) {
+		if used {
+			return nil, 0, errors.New("同步写入无法重试，请稍后重试")
+		}
+		used = true
+		return io.NopCloser(r), size, nil
+	}, "")
+	return e
+}
+func (f *AndroidSAF) put(ctx context.Context, p string, r io.Reader) error {
+	return f.write(ctx, p, r, false)
+}
+func (f *AndroidSAF) write(ctx context.Context, p string, r io.Reader, create bool) error {
+	if !validFolderPath(p) {
+		return errors.New("同步路径无效")
+	}
+	req, e := http.NewRequestWithContext(ctx, "PUT", f.remote+"/file?path="+url.QueryEscape(p), r)
+	if e != nil {
+		return e
+	}
+	if create {
+		req.Header.Set("If-None-Match", "*")
+	}
+	if file, ok := r.(*os.File); ok {
+		if st, err := file.Stat(); err == nil {
+			off, _ := file.Seek(0, io.SeekCurrent)
+			req.ContentLength = st.Size() - off
+		}
+	}
+	req.Header.Set("Authorization", "Bearer "+f.token)
+	resp, e := f.hc.Do(req)
+	if e != nil {
+		return e
+	}
+	defer resp.Body.Close()
+	if create && resp.StatusCode == http.StatusPreconditionFailed {
+		return os.ErrExist
+	}
+	if resp.StatusCode != 200 {
+		return fmt.Errorf("文件夹写入失败（HTTP %d），请检查授权", resp.StatusCode)
+	}
+	return nil
+
+}
+func (f *LocalFolder) devices(ctx context.Context) ([]string, error) {
+	d, e := f.root.Open("devices")
+	if os.IsNotExist(e) {
+		return nil, nil
+	}
+	if e != nil {
+		return nil, e
+	}
+	defer d.Close()
+	names, e := d.Readdirnames(-1)
+	return names, e
+}
+func (f *WebDAV) devices(ctx context.Context) ([]string, error) {
+	list, e := f.dav.List(ctx, "devices")
+	if errors.Is(e, ErrNotFound) {
+		return nil, nil
+	}
+	if e != nil {
+		return nil, e
+	}
+	names := make([]string, 0, len(list))
+	for _, x := range list {
+		if !x.Dir {
+			names = append(names, x.Name)
+		}
+	}
+	return names, nil
+}
+func (f *AndroidSAF) devices(ctx context.Context) ([]string, error) {
+	req, e := http.NewRequestWithContext(ctx, "GET", f.remote+"/list?path=devices", nil)
+	if e != nil {
+		return nil, e
+	}
+	req.Header.Set("Authorization", "Bearer "+f.token)
+	resp, e := f.hc.Do(req)
+	if e != nil {
+		return nil, e
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != 200 {
+		return nil, errors.New("无法读取授权文件夹，请重新授权")
+	}
+	var names []string
+	e = json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&names)
+	return names, e
+
+}
+func (s *Service) folderStorage(c config) (*folderStorage, error) {
+
+	if c.URL != "" {
+		pass := ""
+		if c.Pass != "" {
+			if s.Unseal == nil {
+				return nil, errStoredPassword
+			}
+			var e error
+			if pass, e = s.Unseal(c.Pass); e != nil || pass == "" {
+				return nil, errStoredPassword
+			}
+		}
+		dav, e := s.client(c.URL, c.Folder, c.User, pass)
+		if e != nil {
+			return nil, e
+		}
+		return &folderStorage{&WebDAV{dav}}, nil
+	}
+	if c.BridgeURL != "" {
+		u, e := url.Parse(c.BridgeURL)
+		if e != nil || u.Scheme != "http" || u.Hostname() != "127.0.0.1" || u.Path != "" {
+			return nil, errors.New("安卓目录桥接地址无效")
+		}
+		if s.Unseal == nil {
+			return nil, errors.New("缺少本机凭证解密器")
+		}
+		token, e := s.Unseal(c.BridgeToken)
+		if e != nil {
+			return nil, e
+		}
+		return &folderStorage{&AndroidSAF{strings.TrimRight(c.BridgeURL, "/"), token, &http.Client{Timeout: 10 * time.Minute}}}, nil
+	}
+	abs, e := filepath.Abs(c.LocalFolder)
+	if e != nil {
+		return nil, e
+	}
+	real, e := filepath.EvalSymlinks(abs)
+	st, statErr := os.Lstat(abs)
+	if e != nil || statErr != nil || !st.IsDir() || st.Mode()&os.ModeSymlink != 0 {
+		return nil, errors.New("请选择本机普通目录，不支持符号链接")
+	}
+	for _, root := range []string{s.Roots.Library, s.Roots.Data} {
+		r, err := filepath.EvalSymlinks(root)
+		if err != nil {
+			return nil, fmt.Errorf("工作目录不可用 %s：%w", root, err)
+		}
+		if real == r || strings.HasPrefix(real, r+string(os.PathSeparator)) || strings.HasPrefix(r, real+string(os.PathSeparator)) {
+			return nil, errors.New("同步目录必须与工作库和私有配置目录分开")
+		}
+	}
+	root, e := os.OpenRoot(real)
+	if e != nil {
+		return nil, e
+	}
+	return &folderStorage{&LocalFolder{root}}, nil
+}
+
+func (f *LocalFolder) create(ctx context.Context, p string, b []byte) error {
+	if !validFolderPath(p) {
+		return errors.New("无效的同步路径")
+	}
+	return filecommit.Create(f.root, filepath.FromSlash(p), bytes.NewReader(b), 0600)
+}
+func (f *WebDAV) create(ctx context.Context, p string, b []byte) error {
+	_, err := f.dav.Put(ctx, p, func() (io.ReadCloser, int64, error) { return io.NopCloser(bytes.NewReader(b)), int64(len(b)), nil }, "*")
+	if errors.Is(err, ErrChanged) {
+		return os.ErrExist
+	}
+	return err
+}
+func (f *AndroidSAF) create(ctx context.Context, p string, b []byte) error {
+	return f.write(ctx, p, bytes.NewReader(b), true)
+}

@@ -28,6 +28,20 @@ class FolderDocumentPublicationTest {
         fun publish() = publishFolderDocument("new", "old", "abc.json", "abc.json.previous", ::rename, ::delete)
     }
 
+    @Test fun restartRecoversLatestCompleteManifestOnce() {
+        val files = linkedMapOf("abc.json.previous-9" to "old", "abc.json.previous-10" to "latest",
+            "abc.json.previous-invalid" to "foreign", "abc.json.20.tmp" to "partial")
+        var renames = 0
+        repeat(2) {
+            assertEquals("latest", recoverFolderDocument(files, "abc.json") { id, name ->
+                renames++
+                files[name] = id
+                id
+            })
+        }
+        assertEquals(1, renames)
+    }
+
     @Test fun firstPublicationNeedsNoPreviousDocument() {
         val docs = Documents().apply { names.remove("old") }
         publishFolderDocument("new", null, "abc.json", "abc.json.previous", docs::rename, docs::delete)

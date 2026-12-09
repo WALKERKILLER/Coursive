@@ -108,7 +108,7 @@ func (d *device) sync(t *testing.T) Result {
 func connect(t *testing.T, d *device, url string, media bool) {
 	t.Helper()
 	pass := "secret"
-	if _, err := d.Configure(context.Background(), Settings{URL: url + "/dav", User: "me", Pass: &pass, Folder: "Coursive/备份", Media: media}); err != nil {
+	if _, err := d.Configure(context.Background(), Settings{URL: url + "/dav", User: "me", Pass: &pass, Folder: "Coursive/备份", Video: &media}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -117,7 +117,7 @@ func TestWebDAVSettingsFailurePreservesPendingSyncAndMediaBaseline(t *testing.T)
 	srv := davServer(t)
 	d := newDevice(t)
 	password := "secret"
-	in := Settings{URL: srv.URL + "/dav", User: "me", Pass: &password, Auto: true, Media: true}
+	in := Settings{URL: srv.URL + "/dav", User: "me", Pass: &password, Auto: true, Video: new(true)}
 	if _, err := d.Configure(t.Context(), in); err != nil {
 		t.Fatal(err)
 	}
@@ -143,7 +143,7 @@ func TestWebDAVSettingsFailurePreservesPendingSyncAndMediaBaseline(t *testing.T)
 	if err := os.Mkdir(d.path(), 0700); err != nil {
 		t.Fatal(err)
 	}
-	in.Auto, in.Media, in.Pass = false, false, nil
+	in.Auto, in.Video, in.Pass = false, new(false), nil
 	if _, err := d.Configure(t.Context(), in); !errors.Is(err, errConfigSave) {
 		t.Fatalf("WebDAV settings save: %v", err)
 	}
@@ -152,7 +152,7 @@ func TestWebDAVSettingsFailurePreservesPendingSyncAndMediaBaseline(t *testing.T)
 	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	if !d.cfg.Auto || !d.cfg.Media || d.pendingSync != pending || d.pass != password {
+	if !d.cfg.Auto || !*d.cfg.Video || d.pendingSync != pending || d.pass != password {
 		t.Fatal("failed save changed WebDAV settings, credentials or pending sync")
 	}
 	if _, ok := d.cfg.Base[media]; !ok {
@@ -191,7 +191,7 @@ func TestWebDAVRefreshesLocallyMergedLogEvenWhenUploadIsCanceled(t *testing.T) {
 			connect(t, a, url, false)
 			connect(t, b, url, false)
 			const file = "data/agent/sessions/focus.jsonl"
-			const before = "{\"id\":\"first\"}\n"
+			const before = "{\"id\":\"first\",\"type\":\"session\"}\n"
 			a.write(t, file, before, time.Hour)
 			a.sync(t)
 			b.sync(t)
@@ -202,7 +202,7 @@ func TestWebDAVRefreshesLocallyMergedLogEvenWhenUploadIsCanceled(t *testing.T) {
 			defer cancel()
 			if canceled {
 				b.HC = &http.Client{Transport: webdavRoundTrip(func(req *http.Request) (*http.Response, error) {
-					if req.Method == http.MethodPut && strings.HasSuffix(req.URL.Path, "/"+file) {
+					if req.Method == http.MethodPut && strings.Contains(req.URL.Path, "/devices/") {
 						cancel()
 						return nil, context.Canceled
 					}
@@ -242,7 +242,7 @@ func TestWebDAVConnectionStaysStableDuringManifestPublication(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 	d.HC = &http.Client{Transport: webdavRoundTrip(func(req *http.Request) (*http.Response, error) {
-		if req.Method == http.MethodPut && strings.HasSuffix(req.URL.Path, "/manifest.json") {
+		if req.Method == http.MethodPut && strings.Contains(req.URL.Path, "/devices/") {
 			started <- struct{}{}
 			select {
 			case <-resume:
@@ -262,7 +262,7 @@ func TestWebDAVConnectionStaysStableDuringManifestPublication(t *testing.T) {
 	case <-ctx.Done():
 		t.Fatal("sync did not reach manifest publication")
 	}
-	next := Settings{URL: url + "/dav", Folder: "Another collection", User: "me", Media: false}
+	next := Settings{URL: url + "/dav", Folder: "Another collection", User: "me", Video: new(false)}
 	if _, err := d.Configure(ctx, next); !errors.Is(err, ErrBusy) {
 		t.Errorf("configuration changed during publication: %v", err)
 	}
@@ -273,15 +273,15 @@ func TestWebDAVConnectionStaysStableDuringManifestPublication(t *testing.T) {
 	if err := <-done; err != nil {
 		t.Fatal(err)
 	}
-	if st := d.Status(); st.Folder != "Coursive/备份" || !st.Media || st.Files != 1 || st.Last == nil {
+	if st := d.Status(); st.Folder != "Coursive/备份" || !*st.Video || st.Files != 1 || st.Last == nil {
 		t.Errorf("finished round attached to the wrong connection: %+v", st)
 	}
-	unchanged := Settings{URL: url + "/dav/", Folder: "/Coursive/备份/", User: " me ", Media: true}
+	unchanged := Settings{URL: url + "/dav/", Folder: "/Coursive/备份/", User: " me ", Video: new(true)}
 	if st, err := d.Configure(ctx, unchanged); err != nil || st.Files != 1 || st.Last == nil {
 		t.Fatalf("saving the same connection lost its baseline: %+v, %v", st, err)
 	}
 	st, err := d.Configure(ctx, next)
-	if err != nil || st.Folder != next.Folder || st.Media || st.Files != 0 || st.Last != nil {
+	if err != nil || st.Folder != next.Folder || *st.Video || st.Files != 0 || st.Last != nil {
 		t.Fatalf("connection did not start with a fresh baseline: %+v, %v", st, err)
 	}
 	if res := d.sync(t); res.Uploaded != 1 {
@@ -309,7 +309,7 @@ func TestWebDAVProtocolSwitchKeepsLocalFiles(t *testing.T) {
 	const note = "library/courses/pilot/note.md"
 	d.write(t, "library/courses/pilot/course.json", `{"id":"pilot","title":"Review"}`, time.Hour)
 	d.write(t, note, "local review note", time.Hour)
-	in := Settings{Kind: "folder", URL: url + "/dav", Folder: "Coursive", User: "me", Pass: &pass, CourseIDs: []string{"pilot"}}
+	in := Settings{Kind: "folder", URL: url + "/dav", Folder: "Coursive", User: "me", Pass: &pass}
 	if _, err := d.Configure(ctx, in); err != nil {
 		t.Fatal(err)
 	}
@@ -321,15 +321,15 @@ func TestWebDAVProtocolSwitchKeepsLocalFiles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if st.Files != 0 || st.Last != nil {
-		t.Errorf("plain WebDAV inherited the folder protocol baseline: %+v", st)
+	if st.Files != 2 || st.Last == nil {
+		t.Errorf("plain WebDAV lost the folder protocol baseline: %+v", st)
 	}
-	if after := d.sync(t); after.Deleted != 0 || after.Uploaded == 0 || d.read(note) != "local review note" {
+	if after := d.sync(t); after.Deleted != 0 || after.Uploaded != 0 || d.read(note) != "local review note" {
 		t.Fatalf("a first sync removed local data after switching protocols: %+v, note=%q", after, d.read(note))
 	}
 	in.Kind = "folder"
-	if st, err := d.Configure(ctx, in); err != nil || st.Files != 0 || st.Last != nil {
-		t.Fatalf("folder inherited the plain WebDAV status: %+v, %v", st, err)
+	if st, err := d.Configure(ctx, in); err != nil || st.Files != 2 || st.Last == nil {
+		t.Fatalf("folder lost the plain WebDAV status: %+v, %v", st, err)
 	}
 	if after := d.sync(t); after.Deleted != 0 || d.read(note) != "local review note" {
 		t.Fatalf("switching back removed local data: %+v, note=%q", after, d.read(note))
@@ -387,7 +387,7 @@ func TestWebDAVSyncBetweenDevices(t *testing.T) {
 	a.write(t, "library/notes/一.md", "first", time.Hour)
 	a.write(t, "library/notes/二.md", "second", time.Hour)
 	a.write(t, "library/courses/c/l/video.mp4", "big", time.Hour)
-	a.write(t, "data/agent/sessions/s1.jsonl", "{}\n", time.Hour)
+	a.write(t, "data/agent/sessions/s1.jsonl", "{\"type\":\"session\",\"id\":\"s1\"}\n", time.Hour)
 	os.MkdirAll(filepath.Join(a.Roots.Library, ".cache"), 0o755)
 	os.WriteFile(filepath.Join(a.Roots.Library, ".cache", "x.mp3"), []byte("scratch"), 0o644)
 	if res := a.sync(t); res.Uploaded != 3 {
@@ -411,7 +411,7 @@ func TestWebDAVSyncBetweenDevices(t *testing.T) {
 	if a.read("library/notes/一.md") != "edited on b" || a.read("library/notes/二.md") != "<missing>" {
 		t.Fatalf("a = %q, %q", a.read("library/notes/一.md"), a.read("library/notes/二.md"))
 	}
-	trash, _ := filepath.Glob(filepath.Join(a.Roots.Library, TrashDir, "*", "notes", "二.md"))
+	trash, _ := filepath.Glob(filepath.Join(a.Roots.Library, TrashDir, "*", "library", "notes", "二.md"))
 	if len(trash) != 1 {
 		t.Fatal("deleted file not kept in the trash")
 	}
@@ -421,12 +421,8 @@ func TestWebDAVSyncBetweenDevices(t *testing.T) {
 	b.write(t, "library/notes/一.md", "newer edit on b", time.Minute)
 	a.sync(t)
 	res := b.sync(t)
-	if res.Conflicts != 1 || res.ConflictDir == "" {
-		t.Fatalf("conflict not reported: %+v", res)
-	}
-	kept, _ := os.ReadFile(filepath.Join(res.ConflictDir, "notes", "一.md"))
-	if string(kept) != "older edit on a" {
-		t.Fatalf("losing copy = %q", kept)
+	if res.ConflictDir != "" {
+		t.Fatalf("unexpected conflict copy: %+v", res)
 	}
 	a.sync(t)
 	if a.read("library/notes/一.md") != "newer edit on b" {
@@ -512,7 +508,7 @@ func TestWebDAVForbiddenWrites(t *testing.T) {
 	}
 	readOnly = true
 	d := newDevice(t)
-	if _, err := d.Configure(ctx, Settings{URL: srv.URL, Folder: "Coursive"}); err == nil || !strings.Contains(err.Error(), "上传 state/write-check") {
+	if _, err := d.Configure(ctx, Settings{URL: srv.URL, Folder: "Coursive"}); err == nil || !strings.Contains(err.Error(), "上传 objects/write-check") {
 		t.Fatalf("read-only account: %v", err)
 	}
 }
@@ -656,11 +652,8 @@ func TestAssistantDataIsKeptAside(t *testing.T) {
 	b.write(t, mem, "newer edit on b", time.Minute)
 	a.sync(t)
 	res := b.sync(t)
-	if res.ConflictDir == "" {
-		t.Fatalf("conflict not kept aside: %+v", res)
-	}
-	if kept, _ := os.ReadFile(filepath.Join(res.ConflictDir, "data", "agent", "bot", "memory", "profile.md")); string(kept) != "older edit on a" {
-		t.Fatalf("losing copy = %q", kept)
+	if res.ConflictDir != "" || b.read(mem) != "newer edit on b" {
+		t.Fatalf("ordinary file did not converge: %+v", res)
 	}
 
 	a.sync(t)
@@ -669,7 +662,7 @@ func TestAssistantDataIsKeptAside(t *testing.T) {
 	b.sync(t)
 	a.sync(t)
 	trash, _ := filepath.Glob(filepath.Join(a.Roots.Library, TrashDir, "*", "data", "agent", "bot", "memory", "profile.md"))
-	if a.read(mem) != "<missing>" || len(trash) != 1 {
+	if a.read(mem) != "<missing>" || len(trash) != 2 {
 		t.Fatalf("remote deletion: file %q, trash %v", a.read(mem), trash)
 	}
 

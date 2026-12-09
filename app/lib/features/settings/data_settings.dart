@@ -16,8 +16,7 @@ import '../../theme/tokens.dart';
 import '../../widgets/pickers.dart';
 import '../../widgets/states.dart';
 import 'settings_common.dart';
-import 'webdav_page.dart';
-import 'folder_sync_page.dart';
+import 'library_sync_page.dart';
 import '../../l10n/l10n.dart';
 
 // The 数据与同步 pane: sync between devices, backups, and what takes space.
@@ -273,7 +272,7 @@ class _DataSettingsState extends State<DataSettings> {
 
   void _openSync() =>
       Navigator.of(context)
-          .push(MaterialPageRoute(builder: (_) => const WebDavPage()))
+          .push(MaterialPageRoute(builder: (_) => LibrarySyncPage(api:widget.api,events:widget.events)))
           .then((_) => _load());
 
   @override
@@ -328,26 +327,6 @@ class _DataSettingsState extends State<DataSettings> {
               ),
               trailing: const Icon(Icons.chevron_right_rounded),
               onTap: _openSync,
-            ),
-          ],
-        ),
-        SettingsGroup(
-          title: l10n.folderSyncSettingsGroup,
-          icon: Icons.folder_copy_outlined,
-          children: [
-            ListTile(
-              title: Text(l10n.folderSyncTitle),
-              subtitle: Text(
-                _sync['kind'] == 'folder'
-                    ? '${_sync['url'] ?? ''}'
-                    : l10n.folderSyncSubtitle,
-              ),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.of(context)
-                  .push(
-                    MaterialPageRoute(builder: (_) => const FolderSyncPage()),
-                  )
-                  .then((_) => _load()),
             ),
           ],
         ),

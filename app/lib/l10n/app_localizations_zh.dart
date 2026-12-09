@@ -3667,7 +3667,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get webdavOtherHint => '填写服务商提供的 WebDAV 地址、账号和密码';
 
   @override
-  String get webdavSubtitle => '用坚果云、Nextcloud 等网盘在设备间同步';
+  String get webdavSubtitle => '在设备间同步个人学习库';
 
   @override
   String get webdavNeverSynced => '还没同步过';
@@ -3681,14 +3681,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get webdavStopTitle => '停止同步？';
 
   @override
-  String get webdavStopBody =>
-      '会删除本机保存的 WebDAV 账号和同步记录。网盘和本机上的文件都会保留；之后重新设置时会按文件内容重新比对。';
+  String get webdavStopBody => '断开后保留本机和同步目录中的文件。';
 
   @override
-  String get webdavStop => '停止同步';
+  String get webdavStop => '断开连接';
 
   @override
-  String get webdavTitle => 'WebDAV 同步';
+  String get syncFolder => '同步文件夹';
+
+  @override
+  String get syncSelectFolder => '选择同步文件夹';
+
+  @override
+  String get webdavTitle => '学习数据同步';
 
   @override
   String webdavConnectedTo(Object host) {
@@ -3699,18 +3704,24 @@ class AppLocalizationsZh extends AppLocalizations {
   String get commonNotSet => '未设置';
 
   @override
-  String get webdavBody =>
-      '在电脑、手机之间同步课程库和助手对话：笔记、转写稿、PPT 截图、题目与学习记录、播放进度和书签。每台设备只上传改动过的文件；两边都改过的文件保留较新的一份，另一份放进冲突文件夹。';
+  String get webdavBody => '现有及新增课程、笔记本、画布和助手对话会在连接的设备间同步。';
+
+  @override
+  String get syncConfirmFullScope => '自动同步已暂停。请先阅读全库同步范围，再点击同步或开启自动同步。';
+
+  @override
+  String get syncRecoveryGuide =>
+      '对端删除或并发编辑覆盖的本机版本保存在资料库的 .sync-trash 目录。要恢复文件，请在文件管理器中显示隐藏文件，按备份中的相对路径将所需版本复制回原位置。';
 
   @override
   String get webdavPrivacy =>
-      '登录状态、模型密钥和本机设置不会上传，每台设备分别登录。同步目录里的文件按原样保存，不做加密，请使用可信的网盘。';
+      '同步范围包括完整课程资料库、画布、笔记本、助手对话记录和学习记忆。文件按原样明文保存，不做加密。请仅使用个人可信的同步目录或网盘。登录状态、模型密钥和本机设置仅保存在本机。';
 
   @override
   String get webdavEditAccount => '修改账号';
 
   @override
-  String get webdavConnect => '连接网盘';
+  String get webdavConnect => '选择同步位置';
 
   @override
   String get webdavServer => '服务器地址';
@@ -3731,13 +3742,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get commonAutoSync => '自动同步';
 
   @override
-  String get webdavAutoHint => '打开应用时、每 30 分钟，以及笔记改动约 2 分钟后';
+  String get webdavAutoHint => '保存后同步，重新打开时检查其他设备的更新。';
 
   @override
-  String get webdavMedia => '同步视频与录音';
+  String get webdavMedia => '同步课程视频';
 
   @override
-  String get webdavMediaHint => '文件很大，会占用较多网盘空间和流量；不同步时可以在其他设备上重新下载';
+  String get webdavMediaHint => '讲义、录音和其他音频始终同步。';
 
   @override
   String get webdavConnectAndSync => '连接并同步';
@@ -3746,23 +3757,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get webdavSyncing => '正在同步';
 
   @override
-  String webdavConflicts(Object value) {
-    return '$value 个文件在两台设备上都改过，保留了较新的版本，另一份在冲突文件夹里';
-  }
-
-  @override
   String webdavErrors(Object length, Object first) {
     return '$length 个文件没有同步成功：$first';
   }
 
   @override
-  String get webdavMediaTitle => '视频与录音';
+  String get webdavMediaTitle => '课程视频';
 
   @override
   String get webdavMediaOn => '一起同步';
 
   @override
-  String get webdavMediaOff => '不同步，在其他设备上重新下载';
+  String get webdavMediaOff => '暂停传输，保留已有视频';
 
   @override
   String get commonModify => '修改';
@@ -6608,11 +6614,6 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String folderSyncLastRun(Object up, Object down, Object conflicts) {
-    return '已上传 $up 项，已接收 $down 项，冲突 $conflicts 项。';
-  }
-
-  @override
   String get folderSyncVideo => '同步视频媒体文件';
 
   @override
@@ -6643,9 +6644,8 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String folderSyncPrivacy(Object media) {
-    return '课程同步模式为「$media」。同步目录按原样保存文件，请选择可信的目录或账号。';
-  }
+  String get folderSyncPrivacy =>
+      '同步范围包括完整课程资料库、画布、笔记本、助手对话记录和学习记忆。文件按原样明文保存，不做加密。请仅使用个人可信的同步目录或网盘。登录状态、模型密钥和本机设置仅保存在本机。';
 
   @override
   String get folderSyncSubtitle => '选择课程，把学习成果同步到 NAS';

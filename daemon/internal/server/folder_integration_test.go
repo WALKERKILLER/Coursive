@@ -8,7 +8,6 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -38,8 +37,8 @@ func folderIntegratedServer(t *testing.T, exchange string) *Server {
 		t.Fatal(err)
 	}
 	s := &Server{St: st, Lib: lib, Bus: events.New(), Ctx: context.Background(), Token: "fixture"}
-	s.Data = &datasync.Service{Roots: datasync.Roots{Library: root, Data: data}, ApplyFiles: lib.ApplySyncFiles, CourseState: s.CourseState, MergeCourseState: s.MergeCourseState, Changed: s.DataArrived}
-	if _, err := s.Data.Configure(s.Ctx, datasync.Settings{Kind: "folder", LocalFolder: exchange, CourseIDs: []string{"pilot"}}); err != nil {
+	s.Data = &datasync.Service{Roots: datasync.Roots{Library: root, Data: data}, ApplyFiles: lib.ApplySyncFiles, LearningState: s.LearningState, MergeLearningState: s.MergeLearningState, Changed: s.DataArrived}
+	if _, err := s.Data.Configure(s.Ctx, datasync.Settings{Kind: "folder", LocalFolder: exchange}); err != nil {
 		t.Fatal(err)
 	}
 	return s
@@ -81,7 +80,7 @@ func TestSyncSettingsFailureLeavesConnectionIntact(t *testing.T) {
 			switch action {
 			case "change directory":
 				settings, err := json.Marshal(datasync.Settings{
-					Kind: "folder", LocalFolder: t.TempDir(), CourseIDs: before.CourseIDs,
+					Kind: "folder", LocalFolder: t.TempDir(),
 				})
 				if err != nil {
 					t.Fatal(err)
@@ -169,12 +168,12 @@ func TestFolderSyncOnResumeHonorsAutoAndKeepsManualSync(t *testing.T) {
 		}
 		return status
 	}
-	expectUpload := func() {
+	expectUpload := func(want int) {
 		t.Helper()
 		select {
 		case r := <-finished:
-			if r.Uploaded != 1 || r.Error != "" {
-				t.Fatalf("expected one upload: %+v", r)
+			if r.Uploaded != want || r.Error != "" {
+				t.Fatalf("expected %d uploads: %+v", want, r)
 			}
 		case <-time.After(5 * time.Second):
 			t.Fatal("sync did not finish")
@@ -184,19 +183,19 @@ func TestFolderSyncOnResumeHonorsAutoAndKeepsManualSync(t *testing.T) {
 		}
 	}
 	if run("/api/sync/folder/resume").Running {
-		expectUpload()
+		expectUpload(2)
 		t.Fatal("resuming started a transfer with Auto disabled")
 	}
 	if !run("/api/sync/run").Running {
 		t.Fatal("explicit sync was not accepted with Auto disabled")
 	}
-	expectUpload()
+	expectUpload(2)
 	s.Data.SetAuto(true)
 	putFolderIntegration(t, s.Lib.Root, "courses/pilot/note.md", "a new note")
 	if !run("/api/sync/folder/resume").Running {
 		t.Fatal("resume sync was not accepted with Auto enabled")
 	}
-	expectUpload()
+	expectUpload(1)
 	if err := s.Data.Disconnect(); err != nil {
 		t.Fatal(err)
 	}
@@ -293,7 +292,7 @@ func TestFolderSyncRetriesFailedIndexWithoutDownloadingAgain(t *testing.T) {
 	if _, err := b.St.DB.Exec("DROP TRIGGER block_note_reindex"); err != nil {
 		t.Fatal(err)
 	}
-	b.Data = &datasync.Service{Roots: b.Data.Roots, ApplyFiles: b.Lib.ApplySyncFiles, CourseState: b.CourseState, MergeCourseState: b.MergeCourseState, Changed: b.DataArrived}
+	b.Data = &datasync.Service{Roots: b.Data.Roots, ApplyFiles: b.Lib.ApplySyncFiles, LearningState: b.LearningState, MergeLearningState: b.MergeLearningState, Changed: b.DataArrived}
 	retry, err := b.Data.Sync(b.Ctx)
 	if err != nil || retry.Downloaded+retry.Deleted != 0 || len(retry.Errors) != 0 {
 		t.Fatalf("retry transferred bytes or retained a failure: %+v, %v", retry, err)
@@ -431,7 +430,7 @@ func TestFolderImportRetractsRemovedRecordingAndTranscript(t *testing.T) {
 	exchange := t.TempDir()
 	a, b := folderIntegratedServer(t, exchange), folderIntegratedServer(t, exchange)
 	for _, device := range []*Server{a, b} {
-		settings := datasync.Settings{Kind: "folder", LocalFolder: exchange, CourseIDs: []string{"pilot"}, Media: true, Video: new(true)}
+		settings := datasync.Settings{Kind: "folder", LocalFolder: exchange, Media: true, Video: new(true)}
 		if _, err := device.Data.Configure(device.Ctx, settings); err != nil {
 			t.Fatal(err)
 		}
@@ -524,179 +523,4 @@ func TestFolderImportRetractsRemovedTimeline(t *testing.T) {
 	if got, err := b.St.Timeline(b.Ctx, "one"); err != nil || len(got) != 0 {
 		t.Fatalf("receiver retained deleted chapters: %+v, %v", got, err)
 	}
-}
-
-func TestFolderRestoreCannotOverwriteAnotherCourseQuiz(t *testing.T) {
-	s := folderIntegratedServer(t, t.TempDir())
-	putFolderIntegration(t, s.Lib.Root, "courses/pilot/course.json", `{"id":"pilot"}`)
-	original := `{"quiz":{"course_id":"other"},"attempts":[]}`
-	putFolderIntegration(t, s.Lib.Root, "quizzes/q.json", original)
-	putFolderIntegration(t, s.Lib.Root, datasync.ConflictDir+"/folder-test/course-data/pilot/quizzes/q.json", `{"quiz":{"course_id":"pilot"},"attempts":[]}`)
-	rows, err := s.folderConflicts(nil, httptest.NewRequest("GET", "/", nil))
-	if err != nil {
-		t.Fatal(err)
-	}
-	id := rows.([]map[string]any)[0]["id"].(string)
-	hash, err := fileDigest(filepath.Join(s.Lib.Root, "quizzes/q.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	body, _ := json.Marshal(map[string]string{"action": "restore", "expected_hash": hash})
-	r := httptest.NewRequest("POST", "/api/sync/folder/conflicts/"+id+"/resolve", strings.NewReader(string(body)))
-	r.Header.Set("Authorization", "Bearer fixture")
-	w := httptest.NewRecorder()
-	s.Handler().ServeHTTP(w, r)
-	if w.Code < 400 {
-		t.Fatalf("restore crossed course scope: %d %s", w.Code, w.Body.String())
-	}
-	assertIntegrationBytes(t, s.Lib.Root, "quizzes/q.json", original)
-}
-
-func TestFolderNullPrivateIndexesReturnErrors(t *testing.T) {
-	for _, kind := range []string{"sessions", "resolutions"} {
-		t.Run(kind, func(t *testing.T) {
-			s := folderIntegratedServer(t, t.TempDir())
-			switch kind {
-			case "sessions":
-				putFolderIntegration(t, s.Data.Roots.Data, "agent/sessions-meta.json", "null")
-				putFolderIntegration(t, s.Data.Roots.Data, "agent/course-sessions/pilot.json", `{"s1":{"kind":"course","course_id":"pilot"}}`)
-				if err := s.Data.MergeFolderSessionMetadata(); err == nil {
-					t.Fatal("null metadata accepted")
-				}
-			case "resolutions":
-				putFolderIntegration(t, s.Data.Roots.Data, "folder-conflicts-resolved.json", "null")
-				if err := s.markFolderConflict("fixture"); err == nil {
-					t.Fatal("null resolution index accepted")
-				}
-			}
-		})
-	}
-}
-
-func TestFolderRestoreSelectedNoteKeepsBackupAndRejectsStalePreview(t *testing.T) {
-	s := folderIntegratedServer(t, t.TempDir())
-	putFolderIntegration(t, s.Lib.Root, "courses/pilot/course.json", `{"id":"pilot"}`)
-	target := "courses/pilot/note.md"
-	putFolderIntegration(t, s.Lib.Root, target, "current")
-	recovery := datasync.ConflictDir + "/folder-test/library/" + target
-	putFolderIntegration(t, s.Lib.Root, recovery, "recovered")
-	rows, err := s.folderConflicts(nil, httptest.NewRequest("GET", "/", nil))
-	if err != nil {
-		t.Fatal(err)
-	}
-	id := rows.([]map[string]any)[0]["id"].(string)
-	hash, err := fileDigest(filepath.Join(s.Lib.Root, target))
-	if err != nil {
-		t.Fatal(err)
-	}
-	resolve := func(hash string) int {
-		raw, _ := json.Marshal(map[string]string{"action": "restore", "expected_hash": hash})
-		r := httptest.NewRequest("POST", "/api/sync/folder/conflicts/"+id+"/resolve", strings.NewReader(string(raw)))
-		r.Header.Set("Authorization", "Bearer fixture")
-		w := httptest.NewRecorder()
-		s.Handler().ServeHTTP(w, r)
-		return w.Code
-	}
-	putFolderIntegration(t, s.Lib.Root, target, "saved after preview")
-	if status := resolve(hash); status != 409 {
-		t.Fatalf("stale preview: %d", status)
-	}
-	assertIntegrationBytes(t, s.Lib.Root, target, "saved after preview")
-	hash, err = fileDigest(filepath.Join(s.Lib.Root, target))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if status := resolve(hash); status != 200 {
-		t.Fatalf("valid restore: %d", status)
-	}
-	assertIntegrationBytes(t, s.Lib.Root, target, "recovered")
-	assertIntegrationBytes(t, s.Lib.Root, recovery, "recovered")
-	conflicts := filepath.Join(s.Lib.Root, datasync.ConflictDir)
-	entries, err := os.ReadDir(conflicts)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var backups []string
-	for _, entry := range entries {
-		if entry.IsDir() && strings.HasPrefix(entry.Name(), "manual-") {
-			backups = append(backups, entry.Name())
-		}
-	}
-	if len(backups) != 1 {
-		t.Fatalf("expected one manual backup: %v", backups)
-	}
-	assertIntegrationBytes(t, conflicts, filepath.Join(backups[0], "library", target), "saved after preview")
-}
-
-func TestFolderRestoreRefreshesInstalledFilesWhenAcknowledgementFails(t *testing.T) {
-	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
-		t.Skip("requires POSIX permissions and a non-root user")
-	}
-	s := folderIntegratedServer(t, t.TempDir())
-	putFolderIntegration(t, s.Lib.Root, "courses/pilot/course.json", `{"id":"pilot"}`)
-	target := "courses/pilot/note.md"
-	putFolderIntegration(t, s.Lib.Root, target, "original")
-	putFolderIntegration(t, s.Lib.Root, datasync.ConflictDir+"/folder-test/library/"+target, "restored")
-	rows, err := s.folderConflicts(nil, httptest.NewRequest("GET", "/", nil))
-	if err != nil {
-		t.Fatal(err)
-	}
-	id := rows.([]map[string]any)[0]["id"].(string)
-	hash, err := fileDigest(filepath.Join(s.Lib.Root, target))
-	if err != nil {
-		t.Fatal(err)
-	}
-	raw, _ := json.Marshal(map[string]string{"action": "restore", "expected_hash": hash})
-	if err := os.Chmod(s.Data.Roots.Data, 0500); err != nil {
-		t.Fatal(err)
-	}
-	defer os.Chmod(s.Data.Roots.Data, 0700)
-	messages, unsubscribe := s.Bus.Subscribe()
-	defer unsubscribe()
-	req := httptest.NewRequest("POST", "/api/sync/folder/conflicts/"+id+"/resolve", strings.NewReader(string(raw)))
-	req.Header.Set("Authorization", "Bearer fixture")
-	w := httptest.NewRecorder()
-	s.Handler().ServeHTTP(w, req)
-	if w.Code < 400 {
-		t.Fatal("acknowledgement write unexpectedly succeeded")
-	}
-	assertIntegrationBytes(t, s.Lib.Root, target, "restored")
-	refreshed := false
-	for len(messages) > 0 {
-		if strings.Contains(string(<-messages), `"type":"notes_changed"`) {
-			refreshed = true
-		}
-	}
-	if !refreshed {
-		t.Fatal("installed content left invisible after acknowledgement error")
-	}
-}
-
-func TestFolderRestoreRequiresActiveCourseScope(t *testing.T) {
-	s := folderIntegratedServer(t, t.TempDir())
-	putFolderIntegration(t, s.Lib.Root, "courses/pilot/course.json", `{"id":"pilot"}`)
-	target := "courses/pilot/note.md"
-	putFolderIntegration(t, s.Lib.Root, target, "current")
-	putFolderIntegration(t, s.Lib.Root, datasync.ConflictDir+"/folder-test/library/"+target, "recovered")
-	rows, err := s.folderConflicts(nil, httptest.NewRequest("GET", "/", nil))
-	if err != nil {
-		t.Fatal(err)
-	}
-	id := rows.([]map[string]any)[0]["id"].(string)
-	hash, err := fileDigest(filepath.Join(s.Lib.Root, target))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := s.Data.Disconnect(); err != nil {
-		t.Fatal(err)
-	}
-	body, _ := json.Marshal(map[string]string{"action": "restore", "expected_hash": hash})
-	req := httptest.NewRequest("POST", "/api/sync/folder/conflicts/"+id+"/resolve", strings.NewReader(string(body)))
-	req.Header.Set("Authorization", "Bearer fixture")
-	w := httptest.NewRecorder()
-	s.Handler().ServeHTTP(w, req)
-	if w.Code < 400 {
-		t.Fatal("disconnected scope allowed restoration")
-	}
-	assertIntegrationBytes(t, s.Lib.Root, target, "current")
 }

@@ -10,7 +10,7 @@ import (
 const (
 	pollInterval    = 5 * time.Second
 	webdavInterval  = 30 * time.Minute
-	webdavSaveDelay = 2 * time.Minute
+	webdavSaveDelay = 12 * time.Second
 	folderSaveDelay = 2 * time.Second
 )
 
@@ -21,6 +21,13 @@ type pendingSync struct {
 // Run polls the current connection after startup.
 func (s *Service) Run(ctx context.Context) {
 	s.cleanImports(24 * time.Hour)
+	s.mu.Lock()
+	s.loadLocked()
+	dirty := s.cfg.PendingSave
+	s.mu.Unlock()
+	if dirty {
+		s.runAutomaticSync(ctx, nil)
+	}
 	select {
 	case <-ctx.Done():
 		return
@@ -46,12 +53,17 @@ func (s *Service) Soon(ctx context.Context) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.loadLocked()
-	if !s.cfg.Auto || !s.cfg.configured() {
+	if !s.cfg.FullLibrary || !s.cfg.Auto || !s.cfg.configured() {
 		return
+	}
+	s.saveGeneration++
+	if !s.cfg.PendingSave {
+		s.cfg.PendingSave = true
+		s.saveLocked()
 	}
 	s.cancelPendingSyncLocked()
 	delay := webdavSaveDelay
-	if s.cfg.Kind == "folder" {
+	if s.cfg.URL == "" {
 		delay = folderSaveDelay
 	}
 	pending := &pendingSync{}
@@ -69,6 +81,7 @@ func (s *Service) cancelPendingSyncLocked() {
 func (s *Service) resetAutomaticSyncLocked() {
 	s.cancelPendingSyncLocked()
 	s.lastPoll = time.Time{}
+	s.lastResume = time.Time{}
 }
 
 func (s *Service) scheduleSyncLocked(ctx context.Context, pending *pendingSync, delay time.Duration) {
@@ -76,13 +89,13 @@ func (s *Service) scheduleSyncLocked(ctx context.Context, pending *pendingSync, 
 }
 
 func (s *Service) automaticSyncDueLocked(pending *pendingSync) bool {
-	if !s.cfg.Auto || !s.cfg.configured() {
+	if !s.cfg.FullLibrary || !s.cfg.Auto || !s.cfg.configured() {
 		return false
 	}
 	if pending != nil {
 		return pending == s.pendingSync
 	}
-	return s.cfg.Kind == "folder" || time.Since(s.lastPoll) >= webdavInterval
+	return s.cfg.PendingSave && s.pendingSync == nil || s.cfg.URL == "" || time.Since(s.lastPoll) >= webdavInterval
 }
 
 // Admission rechecks the pending work inside the transfer gate.
@@ -122,9 +135,34 @@ func (s *Service) runAutomaticSync(ctx context.Context, pending *pendingSync) {
 	}
 }
 
-// SyncFolderOnResume only starts an automatic round for a configured course folder.
+// SyncFolderOnResume keeps compatibility with clients that used the old route.
 func (s *Service) SyncFolderOnResume(ctx context.Context) (Result, error) {
 	return s.sync(ctx, func() bool {
-		return s.cfg.Kind == "folder" && s.cfg.Auto && s.cfg.configured()
+		if !s.cfg.FullLibrary || !s.cfg.Auto || !s.cfg.configured() || s.cfg.URL != "" && time.Since(s.lastResume) < 20*time.Second {
+			return false
+		}
+		s.lastResume = time.Now()
+		return true
 	})
+}
+
+// Flush marks work durable before a background transfer can be admitted.
+func (s *Service) MarkPending() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.loadLocked()
+	if !s.cfg.FullLibrary || !s.cfg.Auto || !s.cfg.configured() {
+		return nil
+	}
+	s.saveGeneration++
+	next := s.cfg
+	next.PendingSave = true
+	if err := s.persistConfigLocked(next); err != nil {
+		return err
+	}
+	s.cfg = next
+	return nil
+}
+func (s *Service) Flush(ctx context.Context) (Result, error) {
+	return s.sync(ctx, func() bool { return s.cfg.FullLibrary && s.cfg.Auto && s.cfg.PendingSave })
 }

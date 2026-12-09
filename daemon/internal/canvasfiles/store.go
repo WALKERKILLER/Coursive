@@ -10,11 +10,13 @@ import (
 	"path"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/walkerkiller/coursive/daemon/internal/filecommit"
 )
 
 type change struct {
+	UpdatedAt     int64             `json:"updated_at,omitempty"`
 	SchemaVersion int               `json:"schemaVersion,omitempty"`
 	Version       int               `json:"version,omitempty"`
 	Parents       []string          `json:"parents"`
@@ -186,6 +188,26 @@ func history(root *os.Root) ([]revision, bool, error) {
 	return out, delayed || len(nodes) != len(out), nil
 }
 
+// Ancestor membership is only tested between writers of the same part.
+func ancestor(index map[string]revision, id string, node revision) bool {
+	height := index[id].height
+	pending := append([]string(nil), node.Parents...)
+	seen := map[string]bool{}
+	for len(pending) > 0 {
+		last := len(pending) - 1
+		p := pending[last]
+		pending = pending[:last]
+		if p == id {
+			return true
+		}
+		if !seen[p] && index[p].height > height {
+			seen[p] = true
+			pending = append(pending, index[p].Parents...)
+		}
+	}
+	return false
+}
+
 // ReadAt projects the specified revision and its ancestors. An empty request
 // merges all complete heads. Concurrent versions remain readable by ID.
 func ReadAt(root *os.Root, target string) (View, error) {
@@ -216,11 +238,16 @@ func ReadAt(root *os.Root, target string) (View, error) {
 			return View{}, ErrIncomplete
 		}
 	}
+	index := make(map[string]revision, len(nodes))
+	for _, n := range nodes {
+		index[n.id] = n
+	}
 	excluded := map[string]bool{}
 	for {
 		parts := map[string]string{}
 		owners := map[string]string{}
 		tips := map[string]bool{}
+		frontier := map[string][]string{}
 		for _, n := range nodes {
 			if target != "" && !chosen[n.id] {
 				continue
@@ -238,13 +265,28 @@ func ReadAt(root *os.Root, target string) (View, error) {
 				delete(tips, p)
 			}
 			tips[n.id] = true
-			for k, h := range n.Parts {
-				if h == "" {
-					delete(parts, k)
-				} else {
-					parts[k] = h
+			for key := range n.Parts {
+				prior := frontier[key]
+				kept := prior[:0]
+				for _, id := range prior {
+					if !ancestor(index, id, n) {
+						kept = append(kept, id)
+					}
 				}
-				owners[k] = n.id
+				frontier[key] = append(kept, n.id)
+			}
+		}
+		for key, ids := range frontier {
+			winner := index[ids[0]]
+			for _, id := range ids[1:] {
+				other := index[id]
+				if other.UpdatedAt > winner.UpdatedAt || other.UpdatedAt == winner.UpdatedAt && other.id > winner.id {
+					winner = other
+				}
+			}
+			owners[key] = winner.id
+			if hash := winner.Parts[key]; hash != "" {
+				parts[key] = hash
 			}
 		}
 		if len(tips) == 0 {
@@ -355,7 +397,7 @@ func save(root *os.Root, base View, raw []byte, decisionID string) (View, error)
 			return View{}, err
 		}
 	}
-	manifest, err := json.Marshal(change{SchemaVersion: SchemaVersion, Parents: current.Heads, Parts: delta})
+	manifest, err := json.Marshal(change{UpdatedAt: time.Now().UnixMilli(), SchemaVersion: SchemaVersion, Parents: current.Heads, Parts: delta})
 	if err != nil {
 		return View{}, err
 	}

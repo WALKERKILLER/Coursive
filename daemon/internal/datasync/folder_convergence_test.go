@@ -51,6 +51,10 @@ func TestFolderThreeDeviceOfflineEditsAndDeletion(t *testing.T) {
 				t.Fatal(err)
 			}
 			writeFolderTest(t, devices[1].Roots.Library, rel, "edited while peer deleted")
+			stamp := time.Now().Add(time.Hour)
+			if err := os.Chtimes(filepath.Join(devices[1].Roots.Library, rel), stamp, stamp); err != nil {
+				t.Fatal(err)
+			}
 			converge()
 			for _, d := range devices {
 				assertFolderBytes(t, d.Roots.Library, rel, "edited while peer deleted")
@@ -75,7 +79,7 @@ func TestFolderInterruptedPublicationKeepsPreviousManifest(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer root.Close()
-	f := &folderStorage{root: root}
+	f := &folderStorage{&LocalFolder{root}}
 	ctx := context.Background()
 	path := "devices/abc.json"
 	if err := f.put(ctx, path, strings.NewReader("previous")); err != nil {
@@ -115,7 +119,7 @@ func TestFolderRenameFailureDoesNotRemoveExistingTarget(t *testing.T) {
 	if err := root.MkdirAll("devices/abc.json", 0700); err != nil {
 		t.Fatal(err)
 	}
-	f := &folderStorage{root: root}
+	f := &folderStorage{&LocalFolder{root}}
 	if err := f.put(context.Background(), "devices/abc.json", strings.NewReader("replacement")); err == nil {
 		t.Fatal("rename failure bypassed by deleting the target")
 	}

@@ -63,7 +63,7 @@ process.stdin.pause();
 
 	node.expect("snapshot")
 	p := filepath.Join(receiver.Data.Roots.Data, "agent", "sessions-meta.json")
-	healthy, err := os.ReadFile(p)
+	_, err := os.ReadFile(p)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,41 +71,17 @@ process.stdin.pause();
 	const secondLog = "{\"type\":\"session\",\"id\":\"imported-later\"}\n"
 	putFolderIntegration(t, sender.Data.Roots.Data, "agent/sessions/imported-later.jsonl", secondLog)
 	syncIntegrated(t, sender)
-	injectFailure := true
-	receiver.Data.Changed = func(ctx context.Context, scope datasync.RefreshScope) datasync.RefreshScope {
-		if scope.Assistant && injectFailure {
-			injectFailure = false
-			putFolderIntegration(t, receiver.Data.Roots.Data, "agent/sessions-meta.json", "null")
-		}
-		return receiver.DataArrived(ctx, scope)
-	}
-	result, err := receiver.Data.Sync(node.ctx)
-	if err != nil || !result.Partial {
-		t.Fatalf("session projection failure was not reported: %+v, %v", result, err)
-	}
-	assertIntegrationBytes(t, receiver.Data.Roots.Data, "agent/sessions/imported-later.jsonl", secondLog)
-	node.resume()
-	node.expect("rejected")
-	assertIntegrationBytes(t, receiver.Data.Roots.Data, "agent/sessions-meta.json", "null")
-	courseCache := "agent/course-sessions/pilot.json"
-	cache, err := os.ReadFile(filepath.Join(receiver.Data.Roots.Data, courseCache))
+	syncIntegrated(t, receiver)
+	// The canonical full index has been installed before Node resumes its edit.
+	healthy, err := os.ReadFile(p)
 	if err != nil {
 		t.Fatal(err)
 	}
-	result, err = receiver.Data.Sync(node.ctx)
-	if err != nil || !result.Partial || result.Uploaded != 0 || result.Downloaded != 0 || result.Deleted != 0 {
-		t.Fatalf("a failed retry should leave the received cache in place: %+v, %v", result, err)
-	}
-	assertIntegrationBytes(t, receiver.Data.Roots.Data, courseCache, string(cache))
+	putFolderIntegration(t, receiver.Data.Roots.Data, "agent/sessions-meta.json", "null")
+	node.resume()
+	node.expect("rejected")
+	assertIntegrationBytes(t, receiver.Data.Roots.Data, "agent/sessions-meta.json", "null")
 	putFolderIntegration(t, receiver.Data.Roots.Data, "agent/sessions-meta.json", string(healthy))
-	result, err = receiver.Data.Sync(node.ctx)
-	if err != nil || result.Partial || result.Downloaded != 0 {
-		t.Fatalf("pending session projection should recover without repeated transfer: %+v, %v", result, err)
-	}
-	projected, err := datasync.ReadFolderSessionMetadata(p)
-	if err != nil || projected["imported-later"]["course_id"] != "pilot" {
-		t.Fatalf("recovery did not project the previously received session: %v, %v", projected, err)
-	}
 	node.resume()
 	node.wait()
 	meta, err := datasync.ReadFolderSessionMetadata(p)
@@ -204,7 +180,7 @@ func TestAgentSessionDeletionValidatesAndWaitsBeforeChangingDisk(t *testing.T) {
 func TestFolderSessionCacheCannotUndoLocalReassignment(t *testing.T) {
 	root, data := t.TempDir(), t.TempDir()
 	sync := &datasync.Service{Roots: datasync.Roots{Library: root, Data: data}}
-	if _, err := sync.Configure(context.Background(), datasync.Settings{Kind: "folder", LocalFolder: t.TempDir(), CourseIDs: []string{"old"}}); err != nil {
+	if _, err := sync.Configure(context.Background(), datasync.Settings{Kind: "folder", LocalFolder: t.TempDir()}); err != nil {
 		t.Fatal(err)
 	}
 	dir := filepath.Join(data, "agent", "course-sessions")
@@ -218,7 +194,7 @@ func TestFolderSessionCacheCannotUndoLocalReassignment(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "old.json"), []byte(`{"moved":{"course_id":"old"},"ordinary":{"course_id":"old"},"received":{"course_id":"old","kind":"course"}}`), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if err := sync.MergeFolderSessionMetadata(); err != nil {
+	if _, err := sync.Sync(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	b, err := os.ReadFile(global)
@@ -229,14 +205,14 @@ func TestFolderSessionCacheCannotUndoLocalReassignment(t *testing.T) {
 	if err := json.Unmarshal(b, &meta); err != nil {
 		t.Fatal(err)
 	}
-	if meta["moved"]["course_id"] != "new" || meta["ordinary"]["kind"] != "chat" || meta["ordinary"]["course_id"] != "" || meta["received"]["course_id"] != "old" {
+	if meta["moved"]["course_id"] != "new" || meta["ordinary"]["kind"] != "chat" || meta["ordinary"]["course_id"] != "" || meta["received"] != nil {
 		t.Fatalf("wrong merged metadata: %s", b)
 	}
 	before, err := os.Stat(global)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := sync.MergeFolderSessionMetadata(); err != nil {
+	if _, err := sync.Sync(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	after, err := os.Stat(global)
