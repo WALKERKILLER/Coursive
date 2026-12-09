@@ -3735,7 +3735,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get webdavPrivacy =>
-      'Sync includes your full course library, canvases, notebooks, assistant conversations and learning memory. Files are stored as unencrypted plaintext. Use only a personal folder or cloud drive you trust. Login sessions, model keys and device settings stay on this device.';
+      'Sync includes your full course library, canvases, notebooks, assistant conversations and learning memory. Your nickname, avatar and home preferences also sync. Files are stored as unencrypted plaintext. Use only a personal folder or cloud drive you trust. Login sessions, model keys and device settings stay on this device.';
 
   @override
   String get webdavEditAccount => '修改账号';
@@ -3880,7 +3880,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get backupTitle => '备份与恢复';
 
   @override
-  String get backupIntro => '把课程库和助手对话打包成一个 zip，换电脑或重装时恢复。登录状态和密钥不在备份里。';
+  String get backupIntro =>
+      'The ZIP includes your course library, assistant conversations, nickname, avatar and home preferences. You can restore it on another device. Login sessions and keys stay on this device.';
+
+  @override
+  String get backupProfileOmitted =>
+      'The profile or avatar could not be read. This backup contains the remaining learning data.';
+
+  @override
+  String get profileRestoreOffline => 'Restore last offline profile edit';
 
   @override
   String get backupIncludeMedia => '包含视频与录音';
@@ -4568,7 +4576,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get profileTitle => '个人资料';
 
   @override
-  String get profileLocalOnly => '昵称和头像只保存在本机';
+  String get profileLocalOnly =>
+      'Your nickname, avatar and home preferences sync with your learning data across devices. Your course platform account is unaffected.';
 
   @override
   String get profileNickname => '昵称';
@@ -6665,7 +6674,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get folderSyncPrivacy =>
-      'Sync includes your full course library, canvases, notebooks, assistant conversations and learning memory. Files are stored as unencrypted plaintext. Use only a personal folder or cloud drive you trust. Login sessions, model keys and device settings stay on this device.';
+      'Sync includes your full course library, canvases, notebooks, assistant conversations and learning memory. Your nickname, avatar and home preferences also sync. Files are stored as unencrypted plaintext. Use only a personal folder or cloud drive you trust. Login sessions, model keys and device settings stay on this device.';
 
   @override
   String get folderSyncSubtitle => '选择课程，把学习成果同步到 NAS';
@@ -7381,7 +7390,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get scheduleOpenOnPlatform => '在学习平台打开';
 
   @override
-  String get settingsProfileLocal => '资料只保存在本机';
+  String get settingsProfileLocal =>
+      'Your nickname, avatar and home preferences sync with your learning data.';
 
   @override
   String get studyReferencesRemoved =>

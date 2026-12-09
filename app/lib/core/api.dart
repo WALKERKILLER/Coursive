@@ -69,6 +69,52 @@ class Api {
     return bytes.takeBytes();
   }
 
+  Future<Uint8List> profileAvatarBytes() => _profileImageRequest(null);
+
+  Future<Map> putProfileAvatar(
+    Uint8List image,
+    Map profile,
+    int expected, {
+    bool adopt = false,
+  }) async {
+    final response = await _profileImageRequest(
+      image, profile: profile, expected: expected, adopt: adopt,
+    );
+    return jsonDecode(utf8.decode(response)) as Map;
+  }
+
+  Future<Uint8List> _profileImageRequest(
+    Uint8List? image, {
+    Map? profile,
+    int? expected,
+    bool adopt = false,
+  }) async {
+    final request = http.Request(image == null ? 'GET' : 'PUT',
+        uri('/api/profile/avatar', {
+          if (expected != null) 'expected_updated_at': '$expected',
+          if (adopt) 'adopt': '1',
+        }))
+      ..followRedirects = false
+      ..headers['Authorization'] = 'Bearer $token';
+    if (image != null) {
+      request.headers['Content-Type'] = 'application/octet-stream';
+      request.headers['X-Coursive-Profile'] = base64Encode(utf8.encode(jsonEncode(profile)));
+      request.bodyBytes = image;
+    }
+    final response = await _client.send(request).timeout(const Duration(seconds: 30));
+    if (response.statusCode != 200) {
+      await response.stream.listen(null).cancel();
+      throw ApiError(response.statusCode, l10n.studyVisualReadFailed);
+    }
+    final bytes = BytesBuilder(copy: false);
+    final limit = image == null ? 4 << 20 : 16 << 10;
+    await for (final chunk in response.stream.timeout(const Duration(seconds: 30))) {
+      if (bytes.length + chunk.length > limit) throw FormatException(l10n.studyVisualFileTooLarge);
+      bytes.add(chunk);
+    }
+    return bytes.takeBytes();
+  }
+
   /// One request by method; paths may carry a query string. Widgets take
   /// this as an [ApiCall] so tests can answer without a daemon.
   Future<dynamic> call(String method, String path, [Object? body]) {

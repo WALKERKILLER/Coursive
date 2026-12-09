@@ -40,7 +40,10 @@ Widget buildHomeModule(BuildContext context, HomeTile tile, {VoidCallback? onCus
   final form = tile.size.form;
   return switch (tile.module) {
     HomeModule.greeting => GreetingTile(form: form, onCustomize: onCustomize),
-    HomeModule.quote => _QuoteTile(form: form),
+    HomeModule.quote => Selector<UserProfile, String>(
+        selector: (_, profile) => profile.quoteTypes.join(),
+        builder: (_, categories, _) => _QuoteTile(key: ValueKey(categories), form: form, categories: categories),
+      ),
     HomeModule.canvases => HomeTileFrame(
       module: tile.module,
       dense: form.strip,
@@ -617,14 +620,15 @@ class _AvatarButtonState extends State<_AvatarButton> {
 /// A line of 一言 beside an organic quote mark (tap it for another line; it
 /// morphs while loading).
 class _QuoteTile extends StatefulWidget {
-  const _QuoteTile({required this.form});
+  const _QuoteTile({super.key, required this.form, required this.categories});
+  final String categories;
   final TileForm form;
   @override
   State<_QuoteTile> createState() => _QuoteTileState();
 }
 
 class _QuoteTileState extends State<_QuoteTile> with SingleTickerProviderStateMixin {
-  Quote? _q = Hitokoto.current;
+  late Quote? _q = Hitokoto.current(widget.categories);
   bool _loading = false;
   bool _hover = false;
   late final _spin = AnimationController(vsync: this, duration: const Duration(milliseconds: 1100));
@@ -633,7 +637,7 @@ class _QuoteTileState extends State<_QuoteTile> with SingleTickerProviderStateMi
   void initState() {
     super.initState();
     if (_q == null) {
-      Hitokoto.cached().then((c) {
+      Hitokoto.cached(widget.categories).then((c) {
         if (mounted && _q == null && c != null) setState(() => _q = c);
       });
     }
@@ -653,7 +657,7 @@ class _QuoteTileState extends State<_QuoteTile> with SingleTickerProviderStateMi
     if (_loading) return;
     setState(() => _loading = true);
     if (!MediaQuery.disableAnimationsOf(context)) _spin.repeat();
-    final q = await Hitokoto.get(types: context.read<UserProfile>().quoteTypes, refresh: refresh);
+    final q = await Hitokoto.get(types: widget.categories.split(''), refresh: refresh);
     if (!mounted) return;
     // Let the mark finish its current cycle so it settles back to rest.
     _spin.animateTo(1, duration: _spin.duration! * (1 - _spin.value)).then((_) => _spin.value = 0);

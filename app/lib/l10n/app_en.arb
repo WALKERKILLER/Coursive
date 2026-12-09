@@ -9,8 +9,13 @@
   "deskTrustFullHelp": "Allow background access to local canvases, handwriting, annotations, materials, quiz results and learning memory. Once paired, the assistant can create courses and lessons, copy selected files into the library, create or open canvases, edit cards and connections, create quizzes, record learning progress, add calendar items, transcribe offline and download lesson files within quota. Any fully trusted paired session can undo a task with its receipt. You can also undo it from action history.",
   "deskTrustCanvasHelp": "The assistant can inspect the remembered canvas and canvases in its explicitly authorized course in the background. This includes document pages, handwriting, annotations, quiz results and learning memory. It can import and organize materials. You review proposed canvas edits.",
   "@@locale": "en",
-  "webdavPrivacy": "Sync includes your full course library, canvases, notebooks, assistant conversations and learning memory. Files are stored as unencrypted plaintext. Use only a personal folder or cloud drive you trust. Login sessions, model keys and device settings stay on this device.",
-  "folderSyncPrivacy": "Sync includes your full course library, canvases, notebooks, assistant conversations and learning memory. Files are stored as unencrypted plaintext. Use only a personal folder or cloud drive you trust. Login sessions, model keys and device settings stay on this device.",
+  "backupIntro": "The ZIP includes your course library, assistant conversations, nickname, avatar and home preferences. You can restore it on another device. Login sessions and keys stay on this device.",
+  "backupProfileOmitted": "The profile or avatar could not be read. This backup contains the remaining learning data.",
+  "profileRestoreOffline": "Restore last offline profile edit",
+  "profileLocalOnly": "Your nickname, avatar and home preferences sync with your learning data across devices. Your course platform account is unaffected.",
+  "settingsProfileLocal": "Your nickname, avatar and home preferences sync with your learning data.",
+  "webdavPrivacy": "Sync includes your full course library, canvases, notebooks, assistant conversations and learning memory. Your nickname, avatar and home preferences also sync. Files are stored as unencrypted plaintext. Use only a personal folder or cloud drive you trust. Login sessions, model keys and device settings stay on this device.",
+  "folderSyncPrivacy": "Sync includes your full course library, canvases, notebooks, assistant conversations and learning memory. Your nickname, avatar and home preferences also sync. Files are stored as unencrypted plaintext. Use only a personal folder or cloud drive you trust. Login sessions, model keys and device settings stay on this device.",
   "syncConfirmFullScope": "Automatic sync is paused. Review the full-library scope, then sync manually or enable automatic sync.",
   "syncRecoveryGuide": "Local versions displaced by a peer deletion or concurrent edit are in .sync-trash inside your library. Show hidden files in your file manager and copy the version you want back to its original relative path."
 }

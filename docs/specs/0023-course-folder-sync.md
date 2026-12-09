@@ -1,7 +1,7 @@
 # Full-library exchange
 
 Artifact-Version: 1
-Spec-Revision: 3
+Spec-Revision: 4
 Status: Approved
 
 ## Intent
@@ -11,6 +11,7 @@ One personal library is the replication unit across desktop and mobile. The [dat
 ## Contract
 
 - Local directories, Android persisted SAF trees and WebDAV collections implement the same object and device-manifest operations. The exchange contains library.json, immutable objects/<sha256> and devices/<device_id>.json. Each replica writes its own manifest after uploading its objects. Validate lengths, hashes, root identity and destination paths before applying a batch. A missing or damaged object leaves its working file and baseline intact while healthy paths advance. Report the path and digest and retry on the next round. Devices with verified source bytes repair missing and damaged exchange objects. An empty library mount cannot publish the removal of its known files.
+- Exchange format 4 includes display profiles. Readers accept formats 2 and 3, preserve library and device identities, and write the upgraded marker before publishing a format 4 manifest. All devices sharing the exchange must support format 4 to resume syncing. See the [upgrade note](../release-notes.md).
 - Logical paths use NFC and forward slashes. Reject traversal, Windows reserved characters, device names, trailing dots or spaces, and case-equivalent aliases before installation. Skip hidden metadata and partial downloads. Close file handles before atomic replacement.
 - For each ordinary file, retain causally maximal operations. Across concurrent operations choose descending (effective Unix milliseconds, delete over edit at equal time, content hash). Observing a merge does not create a new edit. A new local edit observes all versions previously installed. The displaced local version of a concurrent edit or peer deletion is recoverable under `.sync-trash` in the library.
 - Concurrent append logs merge deterministically by stable record identity and preserve sequence. Canvas changes retain their existing hashes. Newly saved changes may include updated_at in Unix milliseconds. For each part, discard ancestor writes, then compare concurrent writes by (updated_at, change ID), including deletions. Legacy timestamps default to zero.

@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS courses (
   progress      REAL NOT NULL DEFAULT 0,
   last_sub_id   TEXT NOT NULL DEFAULT '',
   last_learn_at TEXT NOT NULL DEFAULT '',
+  prefs_updated_at INTEGER NOT NULL DEFAULT 0,
   pinned        INTEGER NOT NULL DEFAULT 0,
   hidden        INTEGER NOT NULL DEFAULT 0,
   alias         TEXT NOT NULL DEFAULT '',  -- user-chosen display name

@@ -117,6 +117,10 @@ func (s *Server) Handler() http.Handler {
 		})
 	}
 	h("GET /api/health", s.health)
+	h("GET /api/profile", s.profile)
+	h("PUT /api/profile", s.profile)
+	h("GET /api/profile/avatar", s.profileAvatar)
+	h("PUT /api/profile/avatar", s.profileAvatar)
 	h("POST /api/desk/{kind}/{id}/focus/{view}/{action}", s.deskFocus)
 	h("POST /api/desk/{kind}/{id}/sessions", s.openDeskSession)
 	h("DELETE /api/desk/{kind}/{id}/sessions/{task}", s.closeDeskSession)

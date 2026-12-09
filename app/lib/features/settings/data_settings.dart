@@ -350,6 +350,7 @@ class _DataSettingsState extends State<DataSettings> {
               style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
             ),
             const SizedBox(height: Space.sm),
+            if (e?['profile_omitted'] == true) Text(l10n.backupProfileOmitted),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: Text(l10n.backupIncludeMedia),
@@ -498,6 +499,7 @@ class _RestoreDialogState extends State<_RestoreDialog> {
                 color: n('older') > 0 ? cs.tertiary : null,
               ),
               row(Icons.check_rounded, l10n.restoreSame, n('same')),
+              if (p['profile_omitted'] == true) Text(l10n.backupProfileOmitted),
               if (n('skipped') > 0)
                 row(Icons.block_rounded, l10n.restoreSkipped, n('skipped')),
               const SizedBox(height: Space.lg),

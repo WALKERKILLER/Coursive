@@ -33,6 +33,7 @@ Future<void> main(List<String> arguments) async {
   final daemon = DaemonService();
   unawaited(daemon.start());
   final app = AppState(daemon);
+  profile.bind(app);
   unawaited(app.init());
   ActivityTracker.instance = ActivityTracker(app);
   if (Platform.isAndroid) BackgroundWork(app);

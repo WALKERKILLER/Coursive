@@ -86,6 +86,7 @@ class _CanvasGridState extends State<CanvasGrid> {
     events = context.read<AppState>().events.listen((e) {
       if ([
         'canvas_changed',
+        'canvas_opened',
         'sync_done',
         'notes_changed',
         'lecture_changed',

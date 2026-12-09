@@ -63,7 +63,16 @@ func (s *Server) MergeUserState(ctx context.Context, b []byte) (bool, error) {
 	if err := json.Unmarshal(b, &st); err != nil {
 		return false, nil // an unreadable state is skipped, not fatal
 	}
-	return s.St.MergeUserState(ctx, st)
+	changed, err := s.St.MergeUserState(ctx, st)
+	if changed && err == nil {
+		s.homeStateChanged()
+	}
+	return changed, err
+}
+
+func (s *Server) homeStateChanged() {
+	s.Bus.Publish("canvas_changed", map[string]string{"reason": "sync"})
+	s.Bus.Publish("courses_changed", map[string]string{"reason": "sync"})
 }
 
 // DataArrived refreshes what reads files that came from another device.
@@ -79,6 +88,9 @@ func (s *Server) DataArrived(ctx context.Context, scope datasync.RefreshScope) d
 				s.Bus.Publish(kind, map[string]string{"reason": "sync"})
 			}
 		}
+	}
+	if scope.Assistant {
+		s.Bus.Publish("profile_changed", nil)
 	}
 	if scope.Assistant && s.Agent != nil {
 		s.Agent.Restart("")

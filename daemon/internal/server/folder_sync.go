@@ -50,5 +50,9 @@ func (s *Server) MergeLearningState(ctx context.Context, b []byte) (bool, error)
 			return false, fmt.Errorf("同步学习记录的课次不属于对应课程：%s", row.LectureID)
 		}
 	}
-	return s.St.MergeLearningState(ctx, state.User, state.Activity)
+	changed, err := s.St.MergeLearningState(ctx, state.User, state.Activity)
+	if changed && err == nil {
+		s.homeStateChanged()
+	}
+	return changed, err
 }

@@ -3,6 +3,7 @@ package datasync
 import (
 	"bufio"
 	"bytes"
+	dp "github.com/walkerkiller/coursive/daemon/internal/displayprofile"
 
 	"encoding/hex"
 	"encoding/json"
@@ -54,6 +55,12 @@ func validateFolderTransfer(entries map[string]folderEntry, local map[string]str
 	for p, v := range entries {
 		limit := folderObjectLimit
 		name := filepath.Base(p)
+		if strings.HasPrefix(p, "data/profile/") {
+			limit = dp.Limit(name)
+			if name != dp.Document && v.Deleted == 0 && !strings.HasPrefix(name, "avatar-"+v.Hash+".") {
+				return errors.New("头像名称与内容哈希不匹配")
+			}
+		}
 		if name == "course.json" || name == "lecture.json" || name == "metadata.json" || strings.Contains(p, "/quizzes/") {
 			limit = folderRecordLimit
 		}
@@ -182,6 +189,17 @@ func validateIndexes(files map[string]folderEntry, source func(string) string) e
 		abs := source(p)
 		parts := strings.Split(p, "/")
 		switch {
+		case p == "data/profile/profile.json":
+			_, profile, err := dp.ReadLocal(abs, dp.Document)
+			if err != nil {
+				return fmt.Errorf("%s: %w", p, err)
+			}
+			if profile.Kind == "file" {
+				image := "data/profile/" + profile.Value
+				if asset, ok := files[image]; !ok || asset.Deleted != 0 {
+					return &indexConflict{p, image, "资料所引用的头像尚未到达"}
+				}
+			}
 		case p == "data/agent/sessions-meta.json":
 			if _, err := ReadFolderSessionMetadata(abs); err != nil {
 				return fmt.Errorf("%s: %w", p, err)
