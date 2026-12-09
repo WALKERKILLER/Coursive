@@ -406,18 +406,44 @@ extension _DrawerView on _CanvasDrawerState {
                         runSpacing: Space.xs,
                         children: [
                           for (final c in chips)
-                            InputChip(
-                              visualDensity: VisualDensity.compact,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(
-                                  Corners.full,
-                                ),
-                              ),
-                              side: BorderSide.none,
-                              backgroundColor: cs.surfaceContainerLow,
-                              label: Text(c['label'] as String),
-                              onDeleted: busy ? null : () => removeChip(c),
-                              deleteButtonTooltipMessage: l10n.drawerRemove,
+                            Builder(
+                              builder: (context) {
+                                final labelText = '${c['label'] ?? ''}';
+                                final quote = _chipQuoteSnippet(c, maxChars: 26);
+                                final fullQuote = _chipQuoteSnippet(
+                                  c,
+                                  maxChars: 240,
+                                );
+                                return InputChip(
+                                  visualDensity: VisualDensity.compact,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(
+                                      Corners.full,
+                                    ),
+                                  ),
+                                  side: BorderSide.none,
+                                  backgroundColor: cs.surfaceContainerLow,
+                                  avatar: quote.isEmpty
+                                      ? null
+                                      : Icon(
+                                          Icons.format_quote_rounded,
+                                          size: 15,
+                                          color: cs.primary,
+                                        ),
+                                  label: Text(
+                                    quote.isEmpty
+                                        ? labelText
+                                        : '“$quote” · $labelText',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  tooltip: quote.isEmpty
+                                      ? null
+                                      : '$labelText\n“$fullQuote”',
+                                  onDeleted: busy ? null : () => removeChip(c),
+                                  deleteButtonTooltipMessage: l10n.drawerRemove,
+                                );
+                              },
                             ),
                         ],
                       ),
@@ -670,7 +696,14 @@ extension _DrawerView on _CanvasDrawerState {
     final pending = state == 'preparing' || state == 'running';
     final refs = studyTurnEvidence(turn) ?? [];
     final review = studyAnswerNeedsDraft(turn);
-    final archivedChips = (turn['chips'] as List? ?? []).whereType<Map>();
+    final archivedChips = (turn['chips'] as List? ?? [])
+        .whereType<Map>()
+        .toList();
+    final archivedQuotes = [
+      for (final c in archivedChips)
+        if (_chipQuoteSnippet(c, maxChars: 120).isNotEmpty)
+          _chipQuoteSnippet(c, maxChars: 120),
+    ];
     final hasUserAvatar =
         context.watch<UserProfile?>() != null &&
         context.watch<AppState?>() != null;
@@ -726,6 +759,35 @@ extension _DrawerView on _CanvasDrawerState {
                         ),
                     ],
                   ),
+                  if (archivedQuotes.isNotEmpty) ...[
+                    const SizedBox(height: Space.xs),
+                    for (final q in archivedQuotes)
+                      Container(
+                        margin: const EdgeInsets.only(bottom: 2),
+                        padding: const EdgeInsets.only(left: Space.sm),
+                        decoration: BoxDecoration(
+                          border: Border(
+                            left: BorderSide(
+                              color: cs.onPrimaryContainer.withValues(
+                                alpha: 0.35,
+                              ),
+                              width: 2,
+                            ),
+                          ),
+                        ),
+                        child: Text(
+                          '“$q”',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: tt.bodySmall?.copyWith(
+                            color: cs.onPrimaryContainer.withValues(
+                              alpha: 0.82,
+                            ),
+                            height: 1.35,
+                          ),
+                        ),
+                      ),
+                  ],
                   const SizedBox(height: Space.xs),
                 ],
                 Text(
@@ -1009,4 +1071,16 @@ class _HistoricalAsideState extends State<_HistoricalAside> {
       );
     },
   );
+}
+
+String _chipQuoteSnippet(Map chip, {int maxChars = 36}) {
+  final anchor = chip['anchor'];
+  final raw = (chip['quote'] ?? (anchor is Map ? anchor['quote'] : null) ?? '')
+      .toString()
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim();
+  if (raw.isEmpty) return '';
+  final chars = raw.characters;
+  if (chars.length <= maxChars) return raw;
+  return '${chars.take(maxChars)}…';
 }

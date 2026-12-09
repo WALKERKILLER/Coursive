@@ -146,11 +146,9 @@ Finder annotationInput() => find.descendant(
   matching: find.byType(TextField),
 );
 void main() {
-  testWidgets('standalone canvas keeps the selected passage and its answer together', (t) async {
+  testWidgets('standalone canvas opens in select tool and keeps the selected passage and its answer together', (t) async {
     final api = _NotebookAsideApi((sheet()..cards.add(imported())).json());
     final state = (await fixture.open(t, api, notebookId: _NotebookAsideApi.id)).currentState!;
-    await t.tap(find.byKey(const ValueKey('study-tool-select')));
-    await t.pumpAndSettle();
     await selectWord(t, 0, 7);
     await t.tap(find.text('旁问'));
     await t.pumpAndSettle();

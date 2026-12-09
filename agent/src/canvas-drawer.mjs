@@ -20,6 +20,7 @@ export function drawerRequest(request) {
  const selection={revision:request.selection?.revision,objects:[],selections:{},object_pages:{},video_ranges:{},selection:{},include_video:false};
  if(!Number.isSafeInteger(selection.revision) || selection.revision<0) fail("画布版本无效");
  const attached=new Set(), selected=new Set(), chipIds=new Set();
+ let excerpt=null;
  for(const chip of ctx.chips) {
   if(!fields(chip,["id","kind","label","object_id","path","quote","anchor","attachment_id"]) || !id(chip.id) ||
     chipIds.has(chip.id) || typeof chip.label!=="string" || chip.label.length>240 ||
@@ -42,6 +43,10 @@ export function drawerRequest(request) {
    if(chip.kind==="passage" && Number.isInteger(a.start) && Number.isInteger(a.end) && a.end>a.start){
     selection.selections[key]={object_id:key,start:a.start,end:a.end};
    }
+   if(chip.kind==="passage"){
+    const q=(typeof chip.quote==="string" && chip.quote.trim()) || (typeof a.quote==="string" && a.quote.trim()) || "";
+    if(!excerpt && q) excerpt={object_id:key,text:q.slice(0,1800)};
+   }
    if(a.page>0)selection.object_pages[key]=a.page;
    if(a.time_end_ms>a.time_start_ms)selection.video_ranges[key]=[a.time_start_ms,a.time_end_ms];
   } else if(chip.kind!=="region") fail("选区缺少卡片");
@@ -49,7 +54,7 @@ export function drawerRequest(request) {
  const attachments=(request.attachments??[]).filter(a=>attached.has(a.id));
  if(attachments.length!==attached.size) fail("选区截图未就绪");
  return {...request,drawer:ctx,selection,attachments,visuals:[],allow_images:attachments.length>0,
-  allow_source_images:false,history_images:"off",context_scope:"selected",selected_excerpt:null};
+  allow_source_images:false,history_images:"off",context_scope:"selected",selected_excerpt:excerpt};
 }
 
 export const originalTool = {
@@ -80,6 +85,15 @@ export class DrawerContext {
   Object.assign(this,{base,manifest,chips,memory,call});
   this.files=new Set([...manifest.files,...chips.filter(c=>c.kind==="file").map(c=>c.path)]);
  }
+ focusQuotes(){
+  const out=[];
+  for(const chip of this.chips){
+   if(chip.kind!=="passage")continue;
+   const quote=(typeof chip.quote==="string" && chip.quote.trim()) || (typeof chip.anchor?.quote==="string" && chip.anchor.quote.trim()) || "";
+   if(quote)out.push({label:chip.label || "",quote});
+  }
+  return out;
+ }
  prompt(context){
   const focus = context.sources.map(s => ({id:s.id, label:s.label, anchor:location(s.anchor)}));
   const attached = this.chips.map(({id,kind,label,path,anchor}) => ({id,kind,label,path,anchor:location(anchor)}));
@@ -96,8 +110,8 @@ export class DrawerContext {
    }
   }
   let available = DRAWER_CONTEXT_BYTES - jsonBytes(payload);
-  const excerpts = [...focus.map((item,i) => [item,"text",context.sources[i].text]),
-                    ...attached.map((item,i) => [item,"quote",this.chips[i].quote])].filter(([, , text]) => text);
+  const excerpts = [...attached.map((item,i) => [item,"quote",this.chips[i].quote || this.chips[i].anchor?.quote]),
+                    ...focus.map((item,i) => [item,"text",context.sources[i].text])].filter(([, , text]) => text);
   for (const [i,[item,key,text]] of excerpts.entries()) {
    const quota = Math.max(0, Math.floor(available/(excerpts.length-i)) - key.length - 6);
    const chars = [...neutralize(text.slice(0,4000))];

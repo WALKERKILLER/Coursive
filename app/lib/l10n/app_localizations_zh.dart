@@ -8068,7 +8068,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get navCanvas => '画布';
+  String get navCanvas => '首页';
 
   @override
   String get canvasDropOrBlank => '空白或拖入文件';

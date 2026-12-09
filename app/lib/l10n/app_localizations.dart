@@ -14124,7 +14124,7 @@ abstract class AppLocalizations {
   /// No description provided for @navCanvas.
   ///
   /// In zh, this message translates to:
-  /// **'画布'**
+  /// **'首页'**
   String get navCanvas;
 
   /// No description provided for @canvasDropOrBlank.

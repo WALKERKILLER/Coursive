@@ -1,8 +1,17 @@
 import 'package:coursive/core/shell_navigation.dart';
+import 'package:coursive/shell_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('primary navigation destination uses 首页 label and home icons', () {
+    final home = shellDestinations.first;
+    expect(home.label, '首页');
+    expect(home.screen, '首页');
+    expect(home.icon, Icons.home_outlined);
+    expect(home.selected, Icons.home_rounded);
+  });
+
   testWidgets('a disposed shell cannot navigate a replacement tab', (t) async {
     final first = GlobalKey<NavigatorState>();
     final next = GlobalKey<NavigatorState>();

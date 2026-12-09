@@ -76,6 +76,7 @@ import 'handout_lecture_links.dart';
 import '../../core/markdown_time.dart';
 import '../../widgets/timestamp_links.dart';
 import 'canvas_pointer_contacts.dart';
+import 'canvas_toolbar_layout.dart';
 import 'canvas_ink_gesture.dart';
 import 'canvas_selection_transform.dart';
 import 'canvas_camera_motion.dart';
@@ -514,7 +515,6 @@ class StudyCanvasState extends State<StudyCanvas>
     if (!Platform.isIOS) {
       FocusManager.instance.addEarlyKeyEventHandler(_onFilePaste);
     }
-    if (widget.standalone) _tool = StudyTool.pen;
     _load();
     unawaited(_restoreDesk());
     _storage.syncCheck = Timer.periodic(const Duration(seconds: 5), (_) {

@@ -4848,7 +4848,7 @@
   "canvasDesk": "最近画布",
   "canvasDraftCount": "{count} 个待审草稿",
   "@canvasDraftCount": {"placeholders":{"count":{"type":"int"}}},
-  "navCanvas": "画布",
+  "navCanvas": "首页",
   "canvasDropOrBlank": "空白或拖入文件",
   "canvasPin": "置顶",
   "canvasUnpin": "取消置顶",

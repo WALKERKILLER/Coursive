@@ -438,6 +438,26 @@ void main() {
       await fixture.close(t);
     },
   );
+  testWidgets('an error leaves a new composer draft unscoped', (t) async {
+    final api = DrawerApi(board().json());
+    await fixture.open(t, api);
+    await show(t);
+    await addFile(t);
+    api.pending = Completer();
+    await query(t, 'Question about the file');
+    expect(find.byType(InputChip), findsNothing);
+    await t.enterText(byKey('drawer-input'), 'Independent question');
+    api.pending!.complete({'id': 'job', 'state': 'error', 'error': 'offline'});
+    await t.pumpAndSettle();
+    expect(find.byType(InputChip), findsNothing);
+    api.pending = null;
+    await t.tap(find.byTooltip('发送问题'));
+    await t.pumpAndSettle();
+    expect(api.request!['question'], 'Independent question');
+    expect(api.request!['drawer']['chips'], isEmpty);
+    await fixture.close(t);
+  });
+
   testWidgets(
     'a restored job keeps control if another question is typed while loading',
     (t) async {
@@ -796,6 +816,64 @@ void main() {
       await t.sendKeyEvent(LogicalKeyboardKey.escape);
       await t.pumpAndSettle();
       expect(byKey('canvas-drawer'), findsNothing);
+      await fixture.close(t);
+    },
+  );
+
+  testWidgets(
+    'passage chip shows selected quote in composer and bubble, and restores on turn error',
+    (t) async {
+      final api = DrawerApi(citations.canvas().json());
+      await fixture.open(t, api);
+      final frame = find.byKey(const ValueKey('study-card/text'));
+      final selectable = t.widget<SelectableText>(
+        find.descendant(of: frame, matching: find.byType(SelectableText)).first,
+      );
+      selectable.onSelectionChanged!(
+        const TextSelection(baseOffset: 0, extentOffset: 4),
+        SelectionChangedCause.drag,
+      );
+      await t.tap(byKey('study-ai-tab'));
+      await t.pumpAndSettle();
+      expect(find.byType(InputChip), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(InputChip),
+          matching: find.textContaining('“'),
+        ),
+        findsOneWidget,
+      );
+      api.pending = Completer<Map>();
+      await query(t, '给我讲讲');
+      api.pending!.complete({
+        'id': 'job',
+        'state': 'error',
+        'error': 'auth expired',
+      });
+      await t.pumpAndSettle();
+      // User bubble keeps the quoted passage snippet.
+      expect(
+        find.descendant(
+          of: byKey('canvas-drawer'),
+          matching: find.textContaining('“'),
+        ),
+        findsAtLeastNWidgets(2),
+      );
+      // Failed turn restores the passage chip so the learner can retry directly.
+      expect(find.byType(InputChip), findsOneWidget);
+      api.pending = null;
+      await query(t, '再讲一遍');
+      await t.pumpAndSettle();
+      final sentChip = api.request!['drawer']['chips'].single as Map;
+      expect(sentChip['object_id'], 'text');
+      expect((sentChip['quote'] as String).trim(), isNotEmpty);
+      await t.tap(find.byTooltip('贴到画布'));
+      await t.pumpAndSettle();
+      final pinned = find.byTooltip('返回原文');
+      expect(pinned, findsOneWidget);
+      await t.tap(pinned);
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
       await fixture.close(t);
     },
   );

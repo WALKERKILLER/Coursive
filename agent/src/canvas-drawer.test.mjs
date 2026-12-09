@@ -110,3 +110,40 @@ test("sixteen richly annotated focus chips stay within the serialized UTF-8 prom
  for(const item of prompt.focus){assert(item.text.length>0);assert.equal(item.anchor.start,20);}
  assert.doesNotMatch(raw,/stroke_ids/);
 });
+
+test("markdown passage chip without raw start/end still forwards quote as selected_excerpt and user focus",async()=>{
+ const quote="符号接地问题（Symbol Grounding）正是语言学到现代多模态大模型的一条暗线";
+ const passageReq={
+  ...request,
+  drawer:{
+   ...request.drawer,
+   chips:[{id:"chip-md",kind:"passage",label:"第 1 讲：绪论",object_id:"note-01",quote,anchor:{id:"md-0-10-46",object_id:"note-01",kind:"text",start:0,end:0,quote}}],
+  },
+  question:"给我讲讲，有点没懂",
+ };
+ const parsed=drawerRequest(passageReq);
+ assert.deepEqual(parsed.selected_excerpt,{object_id:"note-01",text:quote});
+ assert.deepEqual(parsed.selection.objects,["note-01"]);
+
+ const manifest={canvas_id:canvas,title:"canvas",course_id:"",cards:[],edges:[],files:[],truncated:false};
+ const runner=new CanvasRunner({currentModel:async()=>({id:"fixture"}),runtime:{completeSimple:async(_m,input)=>{
+  const joined=JSON.stringify(input.messages);
+  assert.match(joined,/用户在本轮划选并重点提问的原文片段/);
+  assert.match(joined,/符号接地问题/);
+  assert.match(input.systemPrompt,/不要在回复中暴露内部卡片 ID/);
+  return {role:"assistant",stopReason:"stop",usage:{},content:[{type:"text",text:"这段话讲的是符号与真实世界含义的对应关系。"}]};
+ }}},{
+  bindSession:async()=>{},
+  drawerMemory:async()=>"",
+  call:async(_method,path)=>{
+   if(path.includes("/manifest?"))return manifest;
+   if(path.endsWith("/context"))return {revision:2,object_ids:["note-01"],sources:[{id:"note-01",label:"第 1 讲：绪论",kind:"text",text:"整张第 1 讲很长的内容……"+quote,anchor:{id:"object-note-01",object_id:"note-01",kind:"text"}}]};
+   if(path.includes("/conversations/"))return {turns:[{id:"t",question:"给我讲讲，有点没懂",state:"running"}]};
+   assert.fail(path);
+  }});
+ const started=await runner.start(passageReq);
+ await runner.jobs.get(started.id).done;
+ const result=runner.status(started.id);
+ assert.equal(result.state,"done",result.error);
+ assert.match(result.answer,/符号与真实世界含义/);
+});

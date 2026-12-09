@@ -39,7 +39,10 @@ extension _StudyMarkdownEditing on StudyCanvasState {
       _markdownMarksEdit = d.edit;
       _markdownMarks = {};
       for (final linked in d.cards) {
-        if (!linked.passageLinked || !d.visible(linked.layer)) continue;
+        if ((!linked.passageLinked && !linked.pinnedAnswer) ||
+            !d.visible(linked.layer)) {
+          continue;
+        }
         for (final anchor in linked.sources) {
           final parts = anchor.id.split('-');
           if (parts.length != 4 ||

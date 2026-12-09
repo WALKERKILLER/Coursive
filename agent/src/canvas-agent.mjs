@@ -584,7 +584,9 @@ export class CanvasRunner {
    const outline=request.task==="propose_outline";
    const history=outline||previous.length?[]:conversationMessages(priorTurns,view.context_key,{course:!!course,drawer:!!drawer});
    const background=memory?.preferences ? [{type:"text",text:"已保存的表达偏好（仅在适用时参考）："+JSON.stringify(memory.preferences)}] : [];
-   const messages=[...history,{role:"user",timestamp:Date.now(),content:[...background,...(drawer?[{type:"text",text:"本轮焦点和画布清单；历史学习记忆为非原始证据，不可直接签发引用标记。引用须重新读取本轮原件："+drawer.prompt(context)}]:[]),{type:"text",text:question},...snapshotContent]}];
+   const drawerQuotes=drawer?.focusQuotes?.() ?? [];
+   const drawerQuotePart=drawerQuotes.length?[{type:"text",text:"用户在本轮划选并重点提问的原文片段：\n"+drawerQuotes.map(q=>`- 来自「${neutralize(q.label||"当前卡片")}」：「${neutralize(q.quote.slice(0,1800))}」`).join("\n")+"\n请紧扣以上划选片段直接解答，不要说用户没有指明具体内容。"}]:[];
+   const messages=[...history,{role:"user",timestamp:Date.now(),content:[...background,...(drawer?[{type:"text",text:"本轮焦点和画布清单；历史学习记忆为非原始证据，不可直接签发引用标记。引用须重新读取本轮原件："+drawer.prompt(context)}]:[]),...drawerQuotePart,{type:"text",text:question},...snapshotContent]}];
    const tools=[...CANVAS_TOOLS,...(outline?[]:CARD_MEMORY_TOOLS),...(course&&!outline?COURSE_TOOLS.filter(t=>!request.notebook_id || ["search_course_materials","read_course_source"].includes(t.name)):[]),...(drawer?[originalTool]:[]),...(memory?.recall?[recallLearning(course)]:[]),...(previous.length?[readPrevious]:[])];
    const initialPrompt=outline?OUTLINE_SYSTEM:previous.length?CLARIFICATION_SYSTEM:SYSTEM;
    const locateTeacher = course && !request.notebook_id && !outline && /哪(?:一)?节课|哪(?:一)?段(?:录[音像课]|视频)|老师.{0,12}(?:哪[里儿]|何时|在哪)|(?:回听|回看).{0,6}(?:老师|讲解)/u.test(question);
@@ -609,7 +611,7 @@ export class CanvasRunner {
      view.partial_answer=text;
      if(text && view.first_text_ms==null)view.first_text_ms=Date.now()-job.started;
     };
-    try{res=await cancellable(canvasCompletion(this.pipeline.runtime,model,{systemPrompt:(round===0 || outline?initialPrompt:SYSTEM) + (drawer ? "\nFor an explicitly requested handout or set of cards, end with a separate line [[keep:handout]] or [[keep:cards]]. Ordinary explanations, including long or sectioned answers, have no delivery marker." : ""),messages,tools},{signal,maxTokens:outline?12000:6000},preview),signal);}
+    try{res=await cancellable(canvasCompletion(this.pipeline.runtime,model,{systemPrompt:(round===0 || outline?initialPrompt:SYSTEM) + (drawer ? "\n称呼画布卡片时始终使用可读标题（label），不要在回复中暴露内部卡片 ID（如 note-01、object-...）。当用户已划选原文片段（quote / selected_excerpt）时，直接围绕该片段讲解，再结合所在卡片上下文补充。\nFor an explicitly requested handout or set of cards, end with a separate line [[keep:handout]] or [[keep:cards]]. Ordinary explanations, including long or sectioned answers, have no delivery marker." : ""),messages,tools},{signal,maxTokens:outline?12000:6000},preview),signal);}
     catch(e){signal.throwIfAborted();throw new CanvasModelFailure(canvasModelError(e));}
     this.pipeline.usage?.record(entryFrom(res,{purpose:"canvas"}));signal.throwIfAborted();
     if(["error","aborted"].includes(res.stopReason))throw new CanvasModelFailure(canvasModelError({message:res.errorMessage}));
