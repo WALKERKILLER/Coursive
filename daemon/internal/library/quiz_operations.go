@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"os"
+	"slices"
 	"time"
 
 	"github.com/walkerkiller/coursive/daemon/internal/store"
@@ -36,7 +37,7 @@ func (l *Library) SaveQuizOperation(ctx context.Context, operation string, q sto
 		return result, false, err
 	}
 	receipt, err := op.receipt(store.Quiz{
-		Source: q.Source, Title: q.Title, CourseID: q.CourseID, LectureID: q.LectureID,
+		CanvasID: q.CanvasID, Source: q.Source, Title: q.Title, CourseID: q.CourseID, LectureID: q.LectureID,
 		Difficulty: q.Difficulty, Questions: q.Questions,
 	})
 	if err != nil {
@@ -85,4 +86,80 @@ func (l *Library) checkVacantQuizOperation(ctx context.Context, root *os.Root, i
 		return err
 	}
 	return nil
+}
+
+// UndoDeskQuiz removes only the quiz created by this operation. The study
+// lock protects practice references and the mirror lock serializes attempts.
+func (l *Library) UndoDeskQuiz(ctx context.Context, operation, id string) (bool, error) {
+	op, e := newCreationOperation("quiz", operation)
+	if e != nil || op.id != id {
+		return false, ErrStudyInvalid
+	}
+	l.studyMu.Lock()
+	defer l.studyMu.Unlock()
+	l.mirrorMu.Lock()
+	defer l.mirrorMu.Unlock()
+	if e = l.recoverMirrors(ctx); e != nil {
+		return false, e
+	}
+	root, e := os.OpenRoot(l.Root)
+	if e != nil {
+		return false, e
+	}
+	defer root.Close()
+	saved, e := op.read(ctx, root)
+	if e != nil {
+		return false, e
+	}
+	q, e := l.Store.Quiz(ctx, id)
+	if errors.Is(e, sql.ErrNoRows) {
+		return true, nil
+	}
+	if e != nil {
+		return false, e
+	}
+	expected, e := op.receipt(store.Quiz{CanvasID: q.CanvasID, Source: q.Source, Title: q.Title, CourseID: q.CourseID, LectureID: q.LectureID, Difficulty: q.Difficulty, Questions: q.Questions})
+	if e != nil {
+		return false, e
+	}
+	if expected.Request != saved.Request || q.Attempts != 0 {
+		return false, nil
+	}
+	ids, e := l.canvasIDs(ctx, "")
+	if e != nil {
+		return false, e
+	}
+	for _, canvas := range ids {
+		ref, e := l.canvasRefLocked(ctx, root, canvas)
+		if e != nil {
+			return false, e
+		}
+		exists, e := hasCanvas(root, ref.dir)
+		if e != nil {
+			return false, e
+		}
+		if !exists {
+			continue
+		}
+		d, e := readStudy(root, ref.dir)
+		if e != nil {
+			return false, e
+		}
+		if slices.ContainsFunc(d.Objects, func(o StudyObject) bool { return o.Type == "practice" && o.DocumentID == id }) {
+			return false, nil
+		}
+	}
+	// Keep a recovery copy. The conditional SQL deletion never touches attempts.
+	m := l.beginMirror()
+	e = l.Store.RemoveUnansweredQuiz(ctx, m.token(), id, func() error {
+		if e := m.writeJSON(".desk-actions/"+id+".quiz-backup", quizSnapshot(q, nil), true); e != nil {
+			return e
+		}
+		return m.publishJSON(quizFile(id), nil)
+	})
+	m.finish(ctx, e)
+	if errors.Is(e, sql.ErrNoRows) {
+		return false, nil
+	}
+	return e == nil, e
 }

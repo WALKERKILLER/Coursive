@@ -18,9 +18,10 @@ import (
 const materialDirectoryMarker = ".coursive-directory"
 
 type CanvasFolderItem struct {
-	Path      string `json:"path"`
-	Directory bool   `json:"directory"`
-	Size      int64  `json:"size"`
+	DeskVersion string `json:"-"`
+	Path        string `json:"path"`
+	Directory   bool   `json:"directory"`
+	Size        int64  `json:"size"`
 }
 
 type CanvasFolderListing struct {
@@ -342,6 +343,12 @@ func openRegularPath(root *os.Root, rel string) (*os.File, error) {
 // Upload can run alongside handwriting saves. Publish only if the destination
 // is still attached at the same path after all bytes have been written.
 func (l *Library) UploadFolderMaterial(ctx context.Context, id, rel string, src io.Reader) (CanvasFolderItem, error) {
+	return l.uploadFolderMaterial(ctx, id, rel, src, false)
+}
+func (l *Library) UploadDeskTranscript(ctx context.Context, id, rel string, src io.Reader) (CanvasFolderItem, error) {
+	return l.uploadFolderMaterial(ctx, id, rel, src, true)
+}
+func (l *Library) uploadFolderMaterial(ctx context.Context, id, rel string, src io.Reader, versioned bool) (CanvasFolderItem, error) {
 	var item CanvasFolderItem
 	if !validMaterialPath(rel, false) {
 		return item, ErrStudyInvalid
@@ -405,7 +412,11 @@ func (l *Library) UploadFolderMaterial(ctx context.Context, id, rel string, src 
 	if err = moveMaterialEntry(dir, stage, dir, name); err != nil {
 		return item, folderConflict(err)
 	}
-	return CanvasFolderItem{Path: rel, Size: n}, nil
+	item = CanvasFolderItem{Path: rel, Size: n}
+	if versioned {
+		item.DeskVersion, err = entryFingerprint(ctx, dir, name)
+	}
+	return item, err
 }
 
 func (l *Library) MoveFolderMaterial(ctx context.Context, id, from, to string) (CanvasFolderItem, error) {

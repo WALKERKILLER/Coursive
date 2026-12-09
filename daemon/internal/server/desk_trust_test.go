@@ -1,14 +1,17 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
-	"github.com/walkerkiller/coursive/daemon/internal/vault"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/walkerkiller/coursive/daemon/internal/store"
+	"github.com/walkerkiller/coursive/daemon/internal/vault"
 )
 
 const trustRoute = "/api/desk-bridge/trust"
@@ -86,29 +89,37 @@ func TestLocalTrustSurvivesRestartAndRevokesIssuedAuthority(t *testing.T) {
 		t.Fatal("missing foreground binding")
 	}
 	f.policy("full")
+	restored := f.policy("canvas")["policy"].(map[string]any)
+	if restored["canvas"] != canvas || restored["course"] != "math" {
+		t.Fatal("lost explicitly remembered scope", restored)
+	}
+	f.policy("full")
 	discovery = f.grant()["key"].(string)
 	f.call("POST", "/desk/app/bind", "unpaired", map[string]string{"pair": f.currentPair()}, 401)
 	binding := f.call("POST", "/desk/app/bind", discovery, map[string]string{"pair": f.currentPair()}, 200).(map[string]any)
 	scope = binding["key"].(string)
 	f.call("POST", "/desk/tool/canvas_map", scope, map[string]any{}, 200)
 	draft := boundDraft(f, scope, []map[string]any{{"op": "add", "id": "handout", "layer": "main", "text": "private note body", "title": "Private", "x": 10, "y": 10}}, 200)
-	if draft["state"] != "pending" {
-		t.Fatal("draft changed without review")
+	if draft["state"] != "accepted" || draft["receipt_id"] == nil {
+		t.Fatal("full policy did not commit", draft)
 	}
 	doc, err := f.server.documentFor(t.Context(), other.ID)
-	if err != nil || len(doc.Objects) != 0 {
-		t.Fatal("draft already changed saved cards", err)
+	if err != nil || len(doc.Objects) != 1 {
+		t.Fatal("missing committed card", err)
+	}
+	f.server.bridge.download = func(context.Context, string, []string) ([]store.Job, error) {
+		return []store.Job{{ID: "fixture-job"}}, nil
 	}
 	for _, v := range []struct {
 		name string
 		args any
 	}{
-		{"request_lecture_download", map[string]any{"lecture_ids": []string{"math-1"}, "kinds": []string{"video"}}},
+		{"request_lecture_download", map[string]any{"lecture_ids": []string{"math-1"}, "kinds": []string{"slides"}}},
 		{"propose_schedule", map[string]string{"title": "Private calendar", "due_date": "2027-01-01", "kind": "task"}},
 	} {
 		row := f.tool(scope, v.name, v.args, 200).(map[string]any)
-		if row["state"] != "pending" || row["receipt"] != nil {
-			t.Fatal("external effect accepted", v.name)
+		if row["state"] != "accepted" || row["receipt"] == nil {
+			t.Fatal(v.name, row)
 		}
 	}
 	f.focusNotebook(canvas)
@@ -132,7 +143,7 @@ func TestLocalTrustSurvivesRestartAndRevokesIssuedAuthority(t *testing.T) {
 		if row["action"] == "canvas_map" {
 			t.Fatal("read entered write history")
 		}
-		if row["action"] == "propose" && row["result"] == "pending" {
+		if row["action"] == "propose" && row["result"] == "accepted" {
 			found = row["summary"] != nil
 		}
 	}
@@ -269,7 +280,8 @@ func TestImportAuditSurvivesPollingAndRestart(t *testing.T) {
 	if err := os.WriteFile(file, []byte("private body"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	f.tool(scope, "import_materials", map[string]any{"paths": []string{file}, "canvas_id": canvas}, 200)
+	review := f.tool(scope, "import_materials", map[string]any{"paths": []string{file}, "canvas_id": canvas}, 200).(map[string]any)
+	f.decide(review["request_id"].(string), "accept")
 	for i := 0; i < 50; i++ {
 		f.call("POST", "/desk/tool/canvas_map", scope, map[string]any{}, 200)
 	}

@@ -516,7 +516,7 @@ func (l *Library) saveStudy(ctx context.Context, r *os.Root, dir, id string, d S
 	return l.saveStudyDecision(ctx, r, dir, id, d, nil)
 }
 
-func (l *Library) saveStudyDecision(ctx context.Context, r *os.Root, dir, id string, d StudyDocument, decision *DeskDecision) (StudyDocument, error) {
+func (l *Library) saveStudyDecision(ctx context.Context, r *os.Root, dir, id string, d StudyDocument, decision *DeskDecision, patches ...canvasfiles.DeskPatch) (StudyDocument, error) {
 	old, e := readStudy(r, dir)
 	if e != nil {
 		return d, e
@@ -545,6 +545,10 @@ func (l *Library) saveStudyDecision(ctx context.Context, r *os.Root, dir, id str
 		if id == "" {
 			switch object.Type {
 			case "text", "pdf", "pdfdoc", "image", "video", "conversation":
+			case "practice":
+				if object.Generation != "desk-quiz" || !validStudyID(object.DocumentID) {
+					return d, ErrStudyInvalid
+				}
 			default:
 				return d, ErrStudyInvalid
 			}
@@ -597,7 +601,7 @@ func (l *Library) saveStudyDecision(ctx context.Context, r *os.Root, dir, id str
 	defer board.Close()
 	var v canvasfiles.View
 	if decision != nil {
-		v, e = canvasfiles.SaveDeskChange(board, old.BaseHash, decision.ID, b)
+		v, e = canvasfiles.SaveDeskChange(board, old.BaseHash, decision.ID, b, patches...)
 	} else {
 		v, e = canvasfiles.SaveCurrent(board, old.BaseHash, b)
 	}

@@ -124,6 +124,7 @@ func (s *Server) Handler() http.Handler {
 	h("GET /api/desk/{kind}/{id}/folder-undo", s.folderUndoHistory)
 	h("GET /api/desk/{kind}/{id}/drafts", s.deskDraftList)
 	h("GET /api/desk/{kind}/{id}/drafts/{task}/material/{card}", s.previewDeskMaterial)
+	h("GET /api/desk-bridge/material-citation", s.quizMaterialCitation)
 	h("GET /api/desk/{kind}/{id}/drafts/{task}/sources/{anchor}", s.deskSourceLocation)
 	h("POST /api/desk/{kind}/{id}/drafts/{task}/{action}", s.deskDecision)
 	mux.HandleFunc("POST /api/plugin-actions", s.pluginAction)
@@ -440,6 +441,7 @@ func (s *Server) Handler() http.Handler {
 	desk.HandleFunc("POST /desk/app/bind", s.bindApp)
 	desk.HandleFunc("POST /desk/app/tool/{tool}", s.appTool)
 	root.Handle("/desk/", deskLoopback(desk))
+	h("GET /api/desk-bridge/receipts", s.deskReceiptHistory)
 	h("GET /api/desk-actions", s.foregroundActions)
 	h("POST /api/desk-actions/{id}/{decision}", s.decideAppAction)
 	h("GET /api/desk-bridge/sessions", s.deskBridgeSessions)
@@ -628,7 +630,11 @@ func (s *Server) lecture(_ http.ResponseWriter, r *http.Request) (any, error) {
 		}
 	}
 	tl, _ := s.St.Timeline(ctx, id)
-	return map[string]any{"lecture": l, "course": c, "assets": assets, "playback": pb, "bookmarks": bms,
+	attached, err := s.Lib.LectureAttachments(ctx, l)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"lecture": l, "course": c, "assets": assets, "attached_materials": attached, "playback": pb, "bookmarks": bms,
 		"notes": notes, "jobs": js, "timeline": tl, "library_root": s.Lib.Root}, nil
 }
 

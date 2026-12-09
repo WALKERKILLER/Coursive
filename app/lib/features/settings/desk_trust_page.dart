@@ -16,6 +16,8 @@ class DeskTrustPage extends StatefulWidget {
 
 class _DeskTrustPageState extends State<DeskTrustPage> {
   Map? status;
+  List<Map> receipts = [];
+  int unreadableReceipts = 0;
   String? error;
   bool busy = false;
 
@@ -37,6 +39,14 @@ class _DeskTrustPageState extends State<DeskTrustPage> {
           ? await widget.api.get(path)
           : await widget.api.put(path, {'mode': mode, 'course': ?course});
       if (mounted) setState(() => status = result as Map);
+      final history = await widget.api.get('/api/desk-bridge/receipts', {'diagnostics': '1'});
+      final rows = history is Map ? history['receipts'] : history;
+      if (mounted && rows is List) {
+        setState(() {
+          receipts = rows.whereType<Map>().toList();
+          unreadableReceipts = history is Map ? history['unreadable_count'] as int? ?? 0 : 0;
+        });
+      }
     } catch (e) {
       if (mounted) setState(() => error = '$e');
     } finally {
@@ -129,7 +139,26 @@ class _DeskTrustPageState extends State<DeskTrustPage> {
               l10n.deskTrustRecent,
               style: Theme.of(context).textTheme.titleMedium,
             ),
-            if (entries.isEmpty) Text(l10n.deskTrustEmpty),
+            if (unreadableReceipts > 0) Text(l10n.deskUnreadableReceipts(unreadableReceipts)),
+            for (final receipt in receipts)
+              ListTile(
+                title: Text('${receipt['action']}'),
+                subtitle: Text('${receipt['canvas_id'] ?? ''}'),
+                trailing: receipt['undone'] == true ? const Icon(Icons.check) : TextButton(
+                  onPressed: busy ? null : () async {
+                    try {
+                      final out = await widget.api.post('/api/desk-actions/${receipt['receipt_id']}/undo');
+                      if (!mounted) return;
+                      if (out is Map && out['retained'] is List && (out['retained'] as List).isNotEmpty) {
+                        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${l10n.deskRetained} · ${(out['retained'] as List).join(', ')}')));
+                      }
+                      await _load();
+                    } catch (e) { if (mounted) setState(() => error = '$e'); }
+                  },
+                  child: Text(l10n.commonUndo),
+                ),
+              ),
+            if (entries.isEmpty && receipts.isEmpty) Text(l10n.deskTrustEmpty),
             for (final e in entries)
               ListTile(
                 title: Text('${e['action']} · ${e['result']}'),

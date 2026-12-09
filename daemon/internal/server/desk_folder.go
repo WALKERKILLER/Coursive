@@ -3,12 +3,15 @@ package server
 import (
 	"context"
 	"encoding/json"
-	"github.com/walkerkiller/coursive/daemon/internal/library"
 	"net/http"
 	"path/filepath"
+	"strings"
+
+	"github.com/walkerkiller/coursive/daemon/internal/library"
 )
 
 type deskFolderInput struct {
+	Kinds   []string               `json:"kinds,omitempty"`
 	Request string                 `json:"request_id,omitempty"`
 	Canvas  string                 `json:"canvas_id,omitempty"`
 	Paths   []string               `json:"paths,omitempty"`
@@ -24,7 +27,7 @@ func (s *Server) stageDeskFolder(w http.ResponseWriter, r *http.Request, g appGr
 	if err := deskBody(w, r, &q); err != nil {
 		return nil, err
 	}
-	if g.View == "" || g.Canvas == "" || q.Canvas != "" && q.Canvas != g.Canvas {
+	if !g.Headless && g.View == "" || g.Canvas == "" || q.Canvas != "" && q.Canvas != g.Canvas {
 		return nil, apiError{403, "请先确认打开目标画布"}
 	}
 	q.Canvas = g.Canvas
@@ -60,6 +63,10 @@ func (s *Server) stageDeskFolder(w http.ResponseWriter, r *http.Request, g appGr
 			return nil, e
 		}
 	}
+	if s.bridge.trust.Mode == "ask" {
+		s.publishAction(a)
+		return s.actionStatus(a), nil
+	}
 	if e = s.applyDeskFolder(r.Context(), a); e != nil {
 		delete(s.bridge.actions, a.ID)
 		return nil, e
@@ -82,7 +89,7 @@ func setFolderReceipt(a *appAction, r library.DeskFolderReceipt) {
 	a.Approved = true
 }
 func (s *Server) applyDeskFolder(ctx context.Context, a *appAction) error {
-	if s.activeDesk().epoch != a.View {
+	if a.View != "" && s.activeDesk().epoch != a.View {
 		return apiError{409, "画布已切换，请在目标画布重新提交"}
 	}
 	var q deskFolderInput
@@ -94,7 +101,19 @@ func (s *Server) applyDeskFolder(ctx context.Context, a *appAction) error {
 	if e != nil && len(receipt.Changes) == 0 {
 		return studyError(e)
 	}
+	var links []library.LectureAttachment
+	if a.Name == "attach_lecture_materials" {
+		var err error
+		links, err = s.Lib.BindDeskLectureMaterials(ctx, receipt, q.Kinds)
+		if err != nil {
+			return err
+		}
+	}
 	setFolderReceipt(a, receipt)
+	if a.Name == "attach_lecture_materials" {
+		a.Receipt["materials"] = links
+		a.Receipt["lecture_id"] = strings.TrimPrefix(a.Target, "lec:")
+	}
 	if e != nil {
 		a.Receipt["partial"] = true
 	}

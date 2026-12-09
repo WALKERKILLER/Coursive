@@ -11,6 +11,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
 
 // The descriptor is local to this installation, outside the synced library.
@@ -21,7 +23,7 @@ type deskFocus struct {
 	until                 time.Time
 }
 
-func (s *Server) deskFocus(_ http.ResponseWriter, r *http.Request) (any, error) {
+func (s *Server) deskFocus(w http.ResponseWriter, r *http.Request) (any, error) {
 	view, kind, id, action := r.PathValue("view"), r.PathValue("kind"), r.PathValue("id"), r.PathValue("action")
 	if _, err := hex.DecodeString(view); err != nil || len(view) != 32 {
 		return nil, badRequest("无效的画布窗口")
@@ -29,6 +31,17 @@ func (s *Server) deskFocus(_ http.ResponseWriter, r *http.Request) (any, error) 
 	ctx, err := deskCtx(r.Context(), kind, id)
 	if err != nil {
 		return nil, err
+	}
+	var q struct {
+		Viewport []float64 `json:"viewport"`
+	}
+	if r.ContentLength != 0 {
+		if err := deskBody(w, r, &q); err != nil {
+			return nil, err
+		}
+		if q.Viewport != nil && !validDeskRect(q.Viewport) {
+			return nil, badRequest("无效的画布视口")
+		}
 	}
 	if action == "open" {
 		defer s.finishBridgeNavigation()
@@ -40,10 +53,12 @@ func (s *Server) deskFocus(_ http.ResponseWriter, r *http.Request) (any, error) 
 	until := time.Now().Add(45 * time.Second)
 	switch action {
 	case "close":
-		if matches {
-			*f = deskFocus{}
-			_ = os.Remove(s.DeskPairFile)
+		if !matches {
+			return map[string]bool{"ok": true}, nil
 		}
+
+		*f = deskFocus{}
+		_ = os.Remove(s.DeskPairFile)
 	case "renew":
 		if !matches || !time.Now().Before(f.until) {
 			return nil, apiError{409, "画布已切换"}
@@ -67,6 +82,11 @@ func (s *Server) deskFocus(_ http.ResponseWriter, r *http.Request) (any, error) 
 		*f = deskFocus{view: view, epoch: rand.Text(), kind: kind, id: id, secret: sha256.Sum256([]byte(key)), until: until}
 	default:
 		return nil, badRequest("未知的画布窗口操作")
+	}
+	if q.Viewport != nil {
+		if err := s.St.SaveDeskViewport(ctx, canvasForDesk(kind, id), store.DeskViewport(q.Viewport)); err != nil {
+			return nil, err
+		}
 	}
 	return map[string]bool{"ok": true}, nil
 }

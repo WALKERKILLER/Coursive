@@ -11,7 +11,36 @@ import 'package:flutter_test/flutter_test.dart';
 import 'support/desk_capture.dart';
 import 'support/study_canvas.dart' as fixture;
 
+class _ViewportApi extends fixture.FixtureApi {
+  _ViewportApi() : super(StudyDocument().json());
+  final updates = <List>[];
+
+  @override
+  Future<dynamic> post(String path, [Object? body, Duration? timeout]) async {
+    if (path.contains('/focus/')) {
+      if (body is Map && body['viewport'] is List) updates.add(body['viewport'] as List);
+      return {'ok': true};
+    }
+    return super.post(path, body, timeout);
+  }
+}
+
 void main() {
+  testWidgets('the device reports world coordinates after a canvas resize', (t) async {
+    final api = _ViewportApi();
+    final canvas = await fixture.open(t, api);
+    final doc = canvas.currentState!.document!;
+    expect(api.updates, isNotEmpty);
+    final initial = api.updates.last;
+    expect(initial[0], closeTo(-doc.camera.dx / doc.zoom, .01));
+    expect(initial[1], closeTo(-doc.camera.dy / doc.zoom, .01));
+    t.view.physicalSize = const Size(1200, 900);
+    await t.pumpAndSettle();
+    expect(api.updates.last[2], lessThan(initial[2] as num));
+    expect(api.updates.last[3], lessThan(initial[3] as num));
+    await fixture.close(t);
+  });
+
   testWidgets('header focus fits portrait cards and caps compact card zoom', (
     t,
   ) async {

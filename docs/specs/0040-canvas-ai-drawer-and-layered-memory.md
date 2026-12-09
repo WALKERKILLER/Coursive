@@ -1,7 +1,7 @@
 # Canvas assistant drawer and layered memory
 
 Artifact-Version: 1
-Spec-Revision: 2
+Spec-Revision: 4
 Status: Approved
 Approved-By: deployment owner, 2026-12-05
 
@@ -78,6 +78,8 @@ A material tool reads `GET /api/canvases/{id}/folder/passage` with a relative pa
 The worker admits up to 16 outstanding events and eight entries per destination file per UTC day. A summary occupies at most 512 UTF-8 bytes. Only three interactive receipts may trigger asynchronous distillation: an accepted proposal, an explicitly pasted answer, or a learner-confirmed correction. Ordinary dialog and scheduled runs do not promote chat to durable canvas, course or learner memory. The user can disable signal learning. Signal learning defaults to off. Apply a bounded summary, cap work per event and queue, and discard pending data when disabled. A failed or budget-rejected write leaves the accepted action intact and reports the memory outcome separately. Keep a stable receipt with its derived entry to deduplicate replay after restart. Updates go through the existing sensitiveKind and base_hash checks, including retries after contention. A stale event cannot undo a newer explicit correction.
 
 The app submits an interactive receipt to `POST /api/canvases/{id}/signals` and reads its outcome from `GET /api/canvases/{id}/signals/{receipt}`. The event envelope is an object with required strings `event_id`, `canvas_id`, `source_id`, `kind` (one of `proposal_accepted`, `answer_pasted`, `explicit_correction`) and `summary`. For answer_pasted and explicit_correction, session_id identifies a session bound to this canvas. answer_pasted also requires card_id for the text card matching the completed turn. Only explicit_correction accepts an optional scope, either canvas (default) or course (requires an associated course). proposal_accepted resolves the accepted non-scheduled batch without a session. Each saved entry has a readable provenance label and a receipt containing kind. Historical memory cannot issue citations. Resolve the receiving scope from the authenticated action and bound canvas. Reject event-shaped content supplied by a model, an ordinary question or a scheduler.
+
+External MCP learning-memory reads use the authorized course, canvas and real card. Every result carries `is_evidence: false` and `provenance: "learning_memory"`. No evidence token is issued. Updates share the card patch and course/canvas memory stores with the built-in assistant. Each line of an external observation stored in course or canvas memory carries the `[外部助手]` label, including after a client-supplied line break. Enforce scope, field and byte bounds and the sensitive-data filter before persistence or auditing. Profile and preferences are outside external write authority. Undo restores the prior value only when the after-state still matches.
 
 ## Plan
 

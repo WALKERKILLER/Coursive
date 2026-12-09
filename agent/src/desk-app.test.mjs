@@ -140,3 +140,25 @@ test("paired client binds to successive foreground views only when the daemon al
  await assert.rejects(call("canvas_map",{}),/确认/);
  assert.deepEqual(calls,[["first","/desk/tool/canvas_map"],["second","/desk/tool/propose"]]);
 });
+
+test("a targeted page read returns the PNG and its proof without navigating",async t=>{
+ const dir=await mkdtemp(join(tmpdir(),"coursive-headless-"));
+ t.after(()=>rm(dir,{recursive:true,force:true}));
+ const requests=[];
+ const srv=createServer(async(req,res)=>{
+  let data="";
+  for await(const part of req)data+=part;
+  requests.push({path:req.url,body:JSON.parse(data)});
+  const result=req.url.endsWith("/attach")?{key:"session",expires_at:Date.now()/1000+60,target_canvas_supported:true}:{mimeType:"image/png",data:"iVBORw0KGgo=",source_token:"read-page",page:2};
+  res.setHeader("content-type","application/json");res.end(JSON.stringify(result));
+ });
+ await new Promise(ok=>srv.listen(0,"127.0.0.1",ok));
+ t.after(()=>new Promise(ok=>srv.close(ok)));
+ await writeFile(join(dir,"app-desk.json"),JSON.stringify({url:"http://127.0.0.1:"+srv.address().port,pair:"discovery"}));
+ const args={canvas_id:"nb:test",path:"slides.pdf",page:2,include_image:true};
+ const result=await appDeskClient(dir)("read_material_page",args);
+ assert.deepEqual(requests.map(r=>r.path),["/desk/app/attach","/desk/app/tool/read_material_page"]);
+ assert.deepEqual(requests[1].body,args);
+ assert.deepEqual(JSON.parse(result[0].text),{source_token:"read-page",page:2});
+ assert.equal(result[1].type,"image");assert.equal(result[1].mimeType,"image/png");
+});

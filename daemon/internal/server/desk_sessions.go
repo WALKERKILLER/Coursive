@@ -21,6 +21,8 @@ import (
 )
 
 type deskGrant struct {
+	External, Direct                     bool
+	EvidenceTask                         string
 	Kind, ID, Task, Image, View, Session string
 	IssuedAt, Expires                    time.Time
 }
@@ -128,14 +130,25 @@ func (s *Server) deskDecision(_ http.ResponseWriter, r *http.Request) (any, erro
 	if e != nil {
 		return nil, e
 	}
-	files := make(map[string]*os.File)
-	defer func() {
-		for _, f := range files {
-			f.Close()
-			os.Remove(f.Name())
+	s.bridge.mu.Lock()
+	defer s.bridge.mu.Unlock()
+	state, e := s.decideDesk(ctx, kind, id, r.PathValue("task"), r.PathValue("action"))
+	if e == nil && state.State == "accepted" && s.bridge.trustPath != "" {
+		canvas := canvasForDesk(kind, id)
+		rows, _, err := s.receiptsMatching(func(r deskReceipt) bool {
+			return r.Name == "propose" && r.Canvas == canvas && r.PendingTask == state.ID && r.Result == nil
+		})
+		if err != nil {
+			return nil, err
 		}
-	}()
-	state, e := s.Lib.DecideVerifiedDeskDraft(ctx, id, r.PathValue("task"), r.PathValue("action"), func(d *library.DeskDraft) error { return s.prepareDeskAcceptance(ctx, kind, id, d, files) }, files)
+		for _, r := range rows {
+			r.Result = map[string]any{"state": "accepted", "task": state.ID, "receipt_id": r.ID}
+			if err = s.saveReceipt(r); err != nil {
+				return nil, err
+			}
+			s.receiptEvent(r)
+		}
+	}
 	if e == nil && state.ExternalChange {
 		s.bridge.audit.record("propose", focusCanvas(deskFocus{kind: kind, id: id}), state.State, "")
 	}
@@ -147,8 +160,33 @@ func (s *Server) deskDecision(_ http.ResponseWriter, r *http.Request) (any, erro
 		HistoryAt int64 `json:"history_at"`
 	}{state, time.Now().UnixMicro()}, studyError(e)
 }
+func (s *Server) decideDesk(ctx context.Context, kind, id, task, action string) (library.DeskDecision, error) {
+	files := make(map[string]*os.File)
+	defer func() {
+		for _, f := range files {
+			f.Close()
+			os.Remove(f.Name())
+		}
+	}()
+	return s.Lib.DecideVerifiedDeskDraft(ctx, id, task, action, func(d *library.DeskDraft) error { return s.prepareDeskAcceptance(ctx, kind, id, d, files) }, files)
+}
 func (s *Server) deskTool(w http.ResponseWriter, r *http.Request) {
 	key := appBearer(r)
+	s.bridge.mu.Lock()
+	s.refreshDeskPolicy()
+	_, paired := s.bridge.grants[key]
+	tool := r.PathValue("tool")
+	if tool == "read_canvas_region" && (!paired || s.bridge.trust.Mode == "ask") {
+		s.bridge.mu.Unlock()
+		writeErr(w, apiError{403, "请先授权画布画面检视"})
+		return
+	}
+	direct := paired && (tool == "read_canvas_region" || (s.bridge.trust.Mode == "full" && tool == "propose"))
+	s.bridge.mu.Unlock()
+	if direct {
+		s.appTool(w, r)
+		return
+	}
 	result, g, err := s.authorizedDeskTool(w, r, key)
 	if err != nil {
 		writeErr(w, studyError(err))
@@ -189,7 +227,19 @@ func (s *Server) authorizedDeskTool(w http.ResponseWriter, r *http.Request, key 
 }
 func (s *Server) runDeskTool(w http.ResponseWriter, r *http.Request, ctx context.Context, g deskGrant) (any, error) {
 	switch r.PathValue("tool") {
-	case "canvas_map":
+	case "read_canvas_region":
+		return s.readDeskRegion(w, r, ctx, g)
+	case "list_annotations":
+		var q struct{}
+		if e := deskBody(w, r, &q); e != nil {
+			return nil, e
+		}
+		doc, e := s.Lib.StudyCanvas(ctx, g.ID)
+		if e != nil {
+			return nil, e
+		}
+		return map[string]any{"annotations": deskAnnotations(doc), "base": doc.BaseHash}, nil
+	case "canvas_map", "get_canvas":
 		var q struct {
 			Offset int `json:"offset"`
 		}
@@ -243,7 +293,7 @@ func (s *Server) runDeskTool(w http.ResponseWriter, r *http.Request, ctx context
 				edges = append(edges, edge)
 			}
 		}
-		return map[string]any{"base": d.BaseHash, "revision": d.Revision, "layers": slices.DeleteFunc(slices.Clone(d.Layers), func(l library.StudyLayer) bool { return !l.Visible }), "cards": cards, "connections": edges, "total": n, "selection_image": g.Image != ""}, nil
+		return map[string]any{"canvas_id": canvasForDesk(g.Kind, g.ID), "ink_bounds": deskInkBounds(d), "base": d.BaseHash, "revision": d.Revision, "layers": slices.DeleteFunc(slices.Clone(d.Layers), func(l library.StudyLayer) bool { return !l.Visible }), "cards": cards, "connections": edges, "total": n, "selection_image": g.Image != ""}, nil
 	case "source_slice", "locate":
 		var q struct {
 			Card     string    `json:"card"`
@@ -299,7 +349,7 @@ func (s *Server) runDeskTool(w http.ResponseWriter, r *http.Request, ctx context
 		}
 		if s.Bus != nil {
 			origin := library.DeskDraftBuiltIn
-			if g.View != "" {
+			if g.External || g.View != "" {
 				origin = library.DeskDraftExternal
 			}
 			// The open canvas lights the card while the assistant reads it.
@@ -356,18 +406,39 @@ func (ops *deskInputOperations) UnmarshalJSON(data []byte) error {
 	for _, row := range rows {
 		for key := range row {
 			switch strings.ToLower(key) {
-			case "initial_width", "initial_height", "verified", "material_sha256", "materialized":
+			case "fields", "initial_width", "initial_height", "verified", "material_sha256", "materialized":
 				return library.ErrStudyInvalid
 			}
 		}
 	}
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.DisallowUnknownFields()
-	return dec.Decode((*[]library.DeskOperation)(ops))
+	if err := dec.Decode((*[]library.DeskOperation)(ops)); err != nil {
+		return err
+	}
+	for i, op := range *ops {
+		if op.Op != "update" && op.Op != "remove" && op.Op != "disconnect" {
+			continue
+		}
+		for k, v := range rows[i] {
+			if k == "op" || k == "id" {
+				continue
+			}
+			if op.Op != "update" || !slices.Contains([]string{"title", "text", "format", "x", "y", "width", "height", "layer", "sources"}, k) || string(v) == "null" {
+				return library.ErrStudyInvalid
+			}
+			(*ops)[i].Fields = append((*ops)[i].Fields, k)
+		}
+		slices.Sort((*ops)[i].Fields)
+	}
+	return nil
 }
 
 func (s *Server) stageDeskDraft(w http.ResponseWriter, r *http.Request, ctx context.Context, g deskGrant) (any, error) {
 	var q struct {
+		StageOnly  bool                `json:"stage_only"`
+		RequestID  string              `json:"request_id"`
+		TaskID     string              `json:"task_id"`
 		Title      string              `json:"title"`
 		Base       string              `json:"base"`
 		Operations deskInputOperations `json:"operations"`
@@ -375,21 +446,54 @@ func (s *Server) stageDeskDraft(w http.ResponseWriter, r *http.Request, ctx cont
 	if e := deskBody(w, r, &q); e != nil {
 		return nil, e
 	}
+	if g.External {
+		g.EvidenceTask = g.Task
+		if len(q.RequestID) > 128 || len(q.TaskID) > 128 {
+			return nil, library.ErrStudyLimit
+		}
+		if q.RequestID == "" {
+			g.Task = digest([]byte(library.NewID()))[:32]
+		} else {
+			g.Task = digest([]byte(canvasForDesk(g.Kind, g.ID) + "|propose|" + q.RequestID))[:32]
+		}
+	}
 	if e := s.describeRichOperations(ctx, g, q.Operations); e != nil {
 		return nil, e
 	}
 	origin := library.DeskDraftBuiltIn
-	if g.View != "" {
+	if g.External || g.View != "" {
 		origin = library.DeskDraftExternal
 	}
 	draft, e := s.Lib.StageDeskDraft(ctx, g.ID, g.Task, library.DeskDraft{
 		Title: q.Title, Base: q.Base, Operations: q.Operations, Origin: origin,
 	})
+	if e != nil {
+		return nil, e
+	}
+	out := map[string]any{"task": g.Task}
+	if g.Direct && !q.StageOnly {
+		result, err := s.decideDesk(ctx, g.Kind, g.ID, g.Task, "accepted")
+		if err != nil {
+			_, _ = s.decideDesk(ctx, g.Kind, g.ID, g.Task, "discarded")
+			return nil, err
+		}
+		draft.Decision = result
+		doc, err := s.Lib.StudyCanvas(ctx, g.ID)
+		if err != nil {
+			return nil, err
+		}
+		ids := []string{}
+		for _, op := range q.Operations {
+			ids = append(ids, op.ID)
+		}
+		out["base"], out["object_ids"], out["receipt_id"] = doc.BaseHash, ids, g.Task
+	}
 	if e == nil && g.Session != "" {
 		s.bridge.audit.record("propose", focusCanvas(deskFocus{kind: g.Kind, id: g.ID}), draft.Decision.State, fmt.Sprintf("%d 项卡片或连线操作", len(q.Operations)))
 	}
 	if e == nil && s.Bus != nil {
 		s.Bus.Publish("desk_changed", map[string]any{"kind": g.Kind, "id": g.ID, "task": g.Task, "state": draft.Decision.State})
 	}
-	return map[string]any{"task": g.Task, "state": draft.Decision.State}, e
+	out["state"] = draft.Decision.State
+	return out, e
 }

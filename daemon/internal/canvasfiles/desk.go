@@ -5,9 +5,23 @@ import (
 	"strings"
 )
 
+// DeskPatch contains only changes authorized by the validated operation.
+type DeskPatch struct {
+	Fields  map[string][]string // card ID to edited wire fields
+	Restore map[string]string   // record key to its verified pre-removal blob
+}
+
+func (v View) DeskRecord(kind, id string) (key, hash string) {
+	if kind != "cards" && kind != "edges" {
+		return "", ""
+	}
+	key = kind + "/" + digest([]byte(id))
+	return key, v.parts[key]
+}
+
 // Desk decisions may move existing cards, add or remove cards and edges, and
 // settle one receipt. Keep the rest of the verified revision in its disk form.
-func preserveDeskParts(next snapshot, prior View, raw []byte, decisionID string, read readBlob) error {
+func preserveDeskParts(next snapshot, prior View, raw []byte, decisionID string, read readBlob, patches ...DeskPatch) error {
 	if prior.Document == nil {
 		return ErrIncomplete
 	}
@@ -31,6 +45,15 @@ func preserveDeskParts(next snapshot, prior View, raw []byte, decisionID string,
 	receipt := "decisions/" + digest([]byte(decisionID))
 	if _, ok := next.parts[receipt]; !ok {
 		return ErrInvalid
+	}
+	var edits DeskPatch
+	if len(patches) > 0 {
+		edits = patches[0]
+	}
+	changed := map[string]string{}
+	for id := range edits.Fields {
+		key, _ := prior.DeskRecord("cards", id)
+		changed[id] = next.parts[key]
 	}
 	for key, hash := range prior.parts {
 		kind, _, _ := strings.Cut(key, "/")
@@ -56,6 +79,64 @@ func preserveDeskParts(next snapshot, prior View, raw []byte, decisionID string,
 				return err
 			}
 		}
+	}
+	for id, fields := range edits.Fields {
+		key, old := prior.DeskRecord("cards", id)
+		if old == "" {
+			return ErrInvalid
+		}
+		var projected, original document
+		var newValue, oldValue document
+		b, err := read(key, old)
+		if err != nil {
+			return err
+		}
+		if json.Unmarshal(b, &original) != nil || json.Unmarshal(original["value"], &oldValue) != nil ||
+			json.Unmarshal(next.files[blobPath(key, changed[id])], &projected) != nil || json.Unmarshal(projected["value"], &newValue) != nil {
+			return ErrInvalid
+		}
+		copyField := func(dst, src document, field string) {
+			if v := src[field]; v != nil {
+				dst[field] = v
+			} else {
+				delete(dst, field)
+			}
+		}
+		for _, field := range fields {
+			switch field {
+			case "title":
+				copyField(oldValue, newValue, "header_title")
+			case "width":
+				field = "w"
+			case "height":
+				field = "h"
+			case "text":
+				copyField(original, projected, "body")
+				continue
+			case "format", "sources", "layer", "x", "y":
+			default:
+				return ErrInvalid
+			}
+			copyField(oldValue, newValue, field)
+		}
+		original["value"], err = json.Marshal(oldValue)
+		if err != nil {
+			return err
+		}
+		if err = next.put(key, original); err != nil {
+			return err
+		}
+	}
+	for key, hash := range edits.Restore {
+		if !validKey(key) || (!strings.HasPrefix(key, "cards/") && !strings.HasPrefix(key, "edges/")) || !validHash(hash) || prior.parts[key] != "" || next.parts[key] == "" {
+			return ErrInvalid
+		}
+		b, e := read(key, hash)
+		if e != nil {
+			return e
+		}
+		next.parts[key] = hash
+		next.files[blobPath(key, hash)] = b
 	}
 	if hash := prior.parts[receipt]; hash != "" {
 		var r record

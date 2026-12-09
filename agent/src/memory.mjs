@@ -7,8 +7,8 @@
 // number guard (design only; no code taken).
 import { createSerialQueue } from "./serial-queue.mjs";
 import { replaceFile } from "./atomic-file.mjs";
-import { createHash } from "node:crypto";
-import { chmod, mkdir, readdir, readFile, rm, stat } from "node:fs/promises";
+import { createHash, randomUUID } from "node:crypto";
+import { chmod, mkdir, readdir, readFile, rename, rm, stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { Type } from "typebox";
 
@@ -216,6 +216,29 @@ export class MemoryStore {
 			return { ...r, action: old === null ? "created" : "appended" };
 		});
 	}
+
+    // Compare and publish under the same queue as all resident-assistant edits.
+    // Archiving an entry created by a reverted observation preserves its bytes.
+    deskCompare(path, expected, content) {
+        checkPath(path);
+        if (!/^(?:courses|canvases)\//.test(path)) throw bad("需要课程或画布记忆");
+        return this.serial(async () => {
+            const old = await this.current(path);
+            const hash = value => value === null ? null : createHash("sha256").update(value).digest("hex");
+            if (hash(old) !== expected) throw bad("学习记忆已被修改", 409);
+            if (content === null) {
+                if (old !== null) {
+                    const backup = join(this.dir, ".recovery", hash(old));
+                    await mkdir(dirname(backup), {recursive: true, mode: 0o700});
+                    await rename(join(this.dir, path), backup + "-" + randomUUID());
+                }
+            } else {
+                if (typeof content !== "string") throw bad("学习记忆格式无效");
+                await this.save(path, content, old, undefined, true);
+            }
+            return {hash:hash(content)};
+        });
+    }
 
 	remove(path, baseHash) {
 		checkPath(path);

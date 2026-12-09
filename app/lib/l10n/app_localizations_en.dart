@@ -10,6 +10,24 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get deskActualQuiz => 'Open quiz and record score';
+
+  @override
+  String deskUnreadableReceipts(int count) {
+    return 'Skipped $count unreadable receipts.';
+  }
+
+  @override
+  String get deskRetained => 'Items kept because of later changes';
+
+  @override
+  String get deskRememberCloud =>
+      'Remember this cloud parsing service for this course';
+
+  @override
+  String get deskTaskFinished => 'External assistant completed an action';
+
+  @override
   String get modelsCliCloud => '本地登录 · 云端推理';
 
   @override
@@ -544,7 +562,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskTrustCanvasHelp =>
-      '记住当前画布。没有打开画布时，记住下次手动批准的目标。只有再次打开已授权目标时免确认。';
+      'The assistant can inspect the remembered canvas and canvases in its explicitly authorized course in the background. This includes document pages, handwriting, annotations, quiz results and learning memory. It can import and organize materials. You review proposed canvas edits.';
 
   @override
   String get deskTrustRememberReview => '确认后，这台设备会记住该画布，方便助手下次直接打开。';
@@ -562,10 +580,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get deskTrustFullHelp =>
-      '允许助手读取、新建或切换画布并提交待审草稿。助手可将本机文件直接导入或整理到画布资料目录，无需逐次确认。';
+      'Allow background access to local canvases, handwriting, annotations, materials, quiz results and learning memory. Once paired, the assistant can create courses and lessons, copy selected files into the library, create or open canvases, edit cards and connections, create quizzes, record learning progress, add calendar items, transcribe offline and download lesson files within quota. Any fully trusted paired session can undo a task with its receipt. You can also undo it from action history.';
 
   @override
-  String get deskTrustConsentHelp => '草稿由你接受。云端上传、录播下载和添加日程仍需确认。';
+  String get deskTrustConsentHelp =>
+      'Cloud parsing requires your consent. Remembered course consent applies only in full trust. Choosing Ask or revoking access clears remembered grants. Credential changes require fresh consent. Undo preserves later edits, handwriting and quiz attempts.';
 
   @override
   String get deskTrustRevoke => '撤销已有授权，切回每次确认';

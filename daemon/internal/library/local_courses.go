@@ -43,19 +43,38 @@ func (l *Library) CreateLocalCourse(ctx context.Context, title, teacher string) 
 	if err != nil {
 		return store.Course{}, err
 	}
+	return l.createLocalCourse(ctx, id, title, teacher, "local", "")
+}
+func (l *Library) CreateDeskCourse(ctx context.Context, operation, title, term, description string) (store.Course, error) {
+	if strings.TrimSpace(title) == "" || utf8.RuneCountInString(title) > 200 || len(term) > 256 || len(description) > 8000 {
+		return store.Course{}, ErrStudyInvalid
+	}
+	if term == "" {
+		term = "local"
+	}
+	return l.createLocalCourse(ctx, "local-"+materialHash([]byte(operation))[:24], strings.TrimSpace(title), "", term, description)
+}
+func (l *Library) createLocalCourse(ctx context.Context, id, title, teacher, term, description string) (store.Course, error) {
 	l.mirrorMu.Lock()
 	defer l.mirrorMu.Unlock()
-	c := store.Course{ID: id, Title: title, Teacher: teacher, Term: "local", Teachers: json.RawMessage("[]")}
+	c := store.Course{ID: id, Title: title, Teacher: teacher, Term: term, Description: description, Teachers: json.RawMessage("[]")}
 	c.Dir = "courses/" + Sanitize(title, "本地课程") + " (" + id + ")"
 	root, err := os.OpenRoot(l.Root)
 	if err != nil {
 		return c, err
 	}
 	defer root.Close()
-	if err := root.Mkdir(c.Dir, 0755); err != nil {
+	if err = checkedLibraryDir(root, "courses", true); err != nil {
 		return c, err
 	}
-	if err := l.writeCourseJSON(c); err != nil {
+	if err := root.Mkdir(c.Dir, 0755); errors.Is(err, os.ErrExist) {
+		var saved courseMeta
+		if _, e := readLibraryManifest(ctx, root, c.Dir+"/course.json", &saved); e != nil || saved.ID != id || saved.Description != description || saved.Title != title || saved.Term != term {
+			return c, ErrStudyConflict
+		}
+	} else if err != nil {
+		return c, err
+	} else if err := l.writeCourseJSON(c); err != nil {
 		root.Remove(c.Dir)
 		return c, err
 	}

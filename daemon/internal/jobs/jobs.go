@@ -4,6 +4,7 @@ package jobs
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -143,6 +144,9 @@ func (m *Manager) enqueue(ctx context.Context, lectureID string, kinds []string,
 		if m.removing[id] {
 			return nil, errRemovalInProgress
 		}
+		if _, err := m.St.DB.ExecContext(ctx, "UPDATE jobs SET desk_owner='' WHERE id=? AND desk_owner<>''", id); err != nil {
+			return nil, err
+		}
 		j, lookupErr := m.St.Job(ctx, id)
 		if keepPaused && lookupErr == nil && j.State == "paused" {
 			out = append(out, j)
@@ -177,6 +181,108 @@ func (m *Manager) enqueue(ctx context.Context, lectureID string, kinds []string,
 	}
 	m.poke()
 	return out, nil
+}
+
+// EnqueueDeskDownload leaves existing jobs in their current state. Ownership
+// is recorded in the same insert as the queued job and survives a restart.
+func (m *Manager) EnqueueDeskDownload(ctx context.Context, owner, lectureID string, kinds []string, reviewed bool) ([]store.Job, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	lec, e := m.St.Lecture(ctx, lectureID)
+	if e != nil {
+		return nil, e
+	}
+	c, e := m.St.Course(ctx, lec.CourseID)
+	if e != nil {
+		return nil, e
+	}
+	if reviewed {
+		owner = "review-" + owner
+	} else {
+		owner = "auto-" + owner
+	}
+	rows := []store.Job{}
+	defer m.poke()
+	for _, k := range kinds {
+		id := jobID(lectureID, k)
+		if m.removing[id] {
+			return rows, errRemovalInProgress
+		}
+		if reviewed {
+			_, e = m.St.DB.ExecContext(ctx, `UPDATE jobs SET state='queued',error='',desk_owner=? WHERE id=? AND state='paused' AND error=? AND desk_owner LIKE 'auto-%'`, owner, id, dl.ErrReviewDownloadSize.Error())
+			if e != nil {
+				return rows, e
+			}
+		}
+		now := time.Now().Unix()
+		_, e = m.St.DB.ExecContext(ctx, `INSERT INTO jobs(id, course_id, lecture_id, kind, title, state, created_at, updated_at, desk_owner)
+			VALUES(?,?,?,?,?,'queued',?,?,?) ON CONFLICT(id) DO UPDATE SET desk_owner=CASE WHEN jobs.desk_owner LIKE 'auto-%' THEN 'auto-shared' ELSE '' END WHERE jobs.desk_owner<>excluded.desk_owner`, id, lec.CourseID, lectureID, k, strings.TrimSpace(c.Title+" · "+lec.Title), now, now, owner)
+		if e != nil {
+			return rows, e
+		}
+		j, e := m.St.Job(ctx, id)
+		if e != nil {
+			return rows, e
+		}
+		rows = append(rows, j)
+		m.Bus.Publish("job", j)
+	}
+	return rows, nil
+}
+
+// Undo only this task's outstanding work. Completed downloads and subsequent
+// user changes remain available under their existing job IDs.
+func (m *Manager) UndoDeskDownload(ctx context.Context, owner, id string) (bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var state, actual string
+	e := m.St.DB.QueryRowContext(ctx, "SELECT state,desk_owner FROM jobs WHERE id=?", id).Scan(&state, &actual)
+	if errors.Is(e, sql.ErrNoRows) {
+		return true, nil
+	}
+	if e != nil {
+		return false, e
+	}
+	if (actual != "auto-"+owner && actual != "review-"+owner) || m.removing[id] {
+		return false, nil
+	}
+	if state == "canceled" {
+		return true, nil
+	}
+	if state != "queued" && state != "running" {
+		return false, nil
+	}
+	return true, m.stopLocked(ctx, id, "canceled")
+}
+
+// Revocation stops outstanding assistant-owned downloads, including those
+// restored from a previous daemon process. Owner-controlled jobs carry no tag.
+func (m *Manager) RevokeDeskDownloads(ctx context.Context) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	rows, e := m.St.DB.QueryContext(ctx, "SELECT id FROM jobs WHERE desk_owner<>'' AND state IN ('running','queued')")
+	if e != nil {
+		return e
+	}
+	var ids []string
+	for rows.Next() {
+		var id string
+		if e = rows.Scan(&id); e != nil {
+			rows.Close()
+			return e
+		}
+		ids = append(ids, id)
+	}
+	e = errors.Join(rows.Err(), rows.Close())
+	if e != nil {
+		return e
+	}
+	for _, id := range ids {
+		if e = m.stopLocked(ctx, id, "canceled"); e != nil {
+			return e
+		}
+	}
+	return nil
 }
 
 // List merges persisted jobs with live speed/stage information.
@@ -247,6 +353,12 @@ func (m *Manager) Cancel(ctx context.Context, id string) error { return m.stop(c
 func (m *Manager) stop(ctx context.Context, id, reason string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if _, err := m.St.DB.ExecContext(ctx, "UPDATE jobs SET desk_owner='' WHERE id=? AND desk_owner<>''", id); err != nil {
+		return err
+	}
+	return m.stopLocked(ctx, id, reason)
+}
+func (m *Manager) stopLocked(ctx context.Context, id, reason string) error {
 	if m.removing[id] {
 		return errRemovalInProgress
 	}
@@ -263,7 +375,9 @@ func (m *Manager) stop(ctx context.Context, id, reason string) error {
 	}
 	if j.State == "queued" || (reason == "canceled" && j.State != "done") {
 		j.State = reason
-		m.St.PutJob(ctx, j)
+		if err := m.St.PutJob(ctx, j); err != nil {
+			return err
+		}
 		m.Bus.Publish("job", j)
 	}
 	return nil
@@ -272,6 +386,9 @@ func (m *Manager) stop(ctx context.Context, id, reason string) error {
 func (m *Manager) Resume(ctx context.Context, id string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if _, err := m.St.DB.ExecContext(ctx, "UPDATE jobs SET desk_owner='' WHERE id=? AND desk_owner<>''", id); err != nil {
+		return err
+	}
 	if m.removing[id] {
 		return errRemovalInProgress
 	}
@@ -382,17 +499,26 @@ func (m *Manager) run(ctx context.Context, rc *runCtl, j store.Job) {
 		}
 	}
 	var err error
-	switch j.Kind {
-	case "video":
-		err = m.runVideo(ctx, j, progress)
-	case "slides":
-		err = m.runSlides(ctx, j, progress)
-	case "courseware":
-		err = m.runCourseware(ctx, j, progress)
-	case "transcript":
-		err = m.runTranscript(ctx, j, progress)
-	case "parse":
-		err = m.runParse(ctx, j, progress)
+	if j.Kind == "video" || j.Kind == "slides" || j.Kind == "courseware" {
+		var owner string
+		err = m.St.DB.QueryRowContext(ctx, "SELECT desk_owner FROM jobs WHERE id=?", j.ID).Scan(&owner)
+		if err == nil && strings.HasPrefix(owner, "auto-") {
+			ctx = dl.WithTransferBudget(ctx, 512<<20)
+		}
+	}
+	if err == nil {
+		switch j.Kind {
+		case "video":
+			err = m.runVideo(ctx, j, progress)
+		case "slides":
+			err = m.runSlides(ctx, j, progress)
+		case "courseware":
+			err = m.runCourseware(ctx, j, progress)
+		case "transcript":
+			err = m.runTranscript(ctx, j, progress)
+		case "parse":
+			err = m.runParse(ctx, j, progress)
+		}
 	}
 	m.mu.Lock()
 	final := *live
@@ -401,6 +527,9 @@ func (m *Manager) run(ctx context.Context, rc *runCtl, j store.Job) {
 	switch {
 	case err == nil:
 		final.State, final.Progress, final.Error = "done", 1, ""
+		m.clearRetry(j.ID)
+	case errors.Is(err, dl.ErrReviewDownloadSize):
+		final.State, final.Error = "paused", err.Error()
 		m.clearRetry(j.ID)
 	case ctx.Err() != nil:
 		reason, _ := rc.reason.Load().(string)

@@ -74,10 +74,13 @@ func (l *Library) CreateNotebook(ctx context.Context, title, courseID string) (N
 }
 
 func (l *Library) createNotebook(ctx context.Context, title string, packs []string) (Notebook, error) {
+	return l.createNotebookID(ctx, studyID(), title, packs)
+}
+func (l *Library) createNotebookID(ctx context.Context, id, title string, packs []string) (Notebook, error) {
 	l.studyMu.Lock()
 	defer l.studyMu.Unlock()
 	title = strings.TrimSpace(title)
-	n := Notebook{ID: studyID(), Title: title, PackIDs: packs}
+	n := Notebook{ID: id, Title: title, PackIDs: packs}
 	if len(packs) > 0 {
 		n.CourseID = packs[0]
 	}
@@ -92,6 +95,14 @@ func (l *Library) createNotebook(ctx context.Context, title string, packs []stri
 		return n, err
 	}
 	defer r.Close()
+	if old, e := readNotebook(r, id); e == nil {
+		if old.Title != n.Title || !slices.Equal(old.PackIDs, packs) {
+			return n, ErrStudyConflict
+		}
+		return old, nil
+	} else if !errors.Is(e, os.ErrNotExist) {
+		return n, e
+	}
 	dir := "notebooks/" + n.ID
 	if err = checkedStudyDir(r, dir, true); err != nil {
 		return n, err

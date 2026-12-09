@@ -16,13 +16,22 @@ import (
 var little = binary.LittleEndian
 
 func readBinary(ctx context.Context, source *os.File, ext string, out *strings.Builder) error {
-	r, err := mscfb.New(source)
-	if err != nil {
-		return fmt.Errorf("%w: %v", ErrInvalid, err)
-	}
 	wanted := map[string][]byte{"worddocument": nil, "0table": nil, "1table": nil}
 	if ext == ".ppt" {
 		wanted = map[string][]byte{"powerpoint document": nil, "current user": nil}
+	}
+	if err := readCompound(ctx, source, wanted); err != nil {
+		return err
+	}
+	if ext == ".doc" {
+		return readWord97(wanted, out)
+	}
+	return readPowerPoint97(ctx, wanted["powerpoint document"], wanted["current user"], out)
+}
+func readCompound(ctx context.Context, source io.ReaderAt, wanted map[string][]byte) error {
+	r, err := mscfb.New(source)
+	if err != nil {
+		return fmt.Errorf("%w: %v", ErrInvalid, err)
 	}
 	for {
 		if err := ctx.Err(); err != nil {
@@ -47,10 +56,7 @@ func readBinary(ctx context.Context, source *os.File, ext string, out *strings.B
 			wanted[key] = data
 		}
 	}
-	if ext == ".doc" {
-		return readWord97(wanted, out)
-	}
-	return readPowerPoint97(ctx, wanted["powerpoint document"], wanted["current user"], out)
+	return nil
 }
 
 func utf16Text(data []byte) string {
@@ -191,7 +197,7 @@ func pptAt(data []byte, pos int) (pptRecord, int, error) {
 	}
 	raw := data[pos:]
 	n := int(little.Uint32(raw[4:]))
-	if n > len(raw)-8 {
+	if n < 0 || n > len(raw)-8 {
 		return pptRecord{}, 0, ErrInvalid
 	}
 	v := little.Uint16(raw)
@@ -199,6 +205,21 @@ func pptAt(data []byte, pos int) (pptRecord, int, error) {
 }
 
 func readPowerPoint97(ctx context.Context, data, user []byte, out *strings.Builder) error {
+	return currentPowerPoint(ctx, data, user, func(document pptRecord, offsets map[uint32]int) error {
+		for pos := 0; pos < len(document.body); {
+			record, next, err := pptAt(document.body, pos)
+			if err != nil {
+				return err
+			}
+			pos = next
+			if record.kind == 4080 && record.instance == 0 {
+				return readSlides(ctx, data, record.body, offsets, out)
+			}
+		}
+		return nil
+	})
+}
+func currentPowerPoint(ctx context.Context, data, user []byte, visit func(pptRecord, map[uint32]int) error) error {
 	current, _, err := pptAt(user, 0)
 	if err != nil || current.kind != 4086 || len(current.body) < 12 || little.Uint32(current.body[4:]) != 0xe391c05f {
 		return ErrInvalid
@@ -257,17 +278,7 @@ func readPowerPoint97(ctx context.Context, data, user []byte, out *strings.Build
 	if !ok || err != nil || document.kind != 1000 {
 		return ErrInvalid
 	}
-	for pos := 0; pos < len(document.body); {
-		record, next, err := pptAt(document.body, pos)
-		if err != nil {
-			return err
-		}
-		pos = next
-		if record.kind == 4080 && record.instance == 0 {
-			return readSlides(ctx, data, record.body, offsets, out)
-		}
-	}
-	return nil
+	return visit(document, offsets)
 }
 
 func readSlides(ctx context.Context, data, list []byte, offsets map[uint32]int, out *strings.Builder) error {

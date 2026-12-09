@@ -37,6 +37,7 @@ type QuizScore struct {
 }
 
 type Quiz struct {
+	CanvasID     string         `json:"canvas_id,omitempty"`
 	ID           string         `json:"id"`
 	Title        string         `json:"title"`
 	CourseID     string         `json:"course_id"`
@@ -259,23 +260,23 @@ func putQuiz(ctx context.Context, db querier, q Quiz) error {
 	if err != nil {
 		return err
 	}
-	_, err = db.ExecContext(ctx, `INSERT OR REPLACE INTO quizzes(id,title,course_id,lecture_id,difficulty,source,questions,created_at) VALUES(?,?,?,?,?,?,?,?)`,
-		q.ID, q.Title, q.CourseID, q.LectureID, q.Difficulty, q.Source, string(b), q.CreatedAt)
+	_, err = db.ExecContext(ctx, `INSERT OR REPLACE INTO quizzes(canvas_id,id,title,course_id,lecture_id,difficulty,source,questions,created_at) VALUES(?,?,?,?,?,?,?,?,?)`,
+		q.CanvasID, q.ID, q.Title, q.CourseID, q.LectureID, q.Difficulty, q.Source, string(b), q.CreatedAt)
 	return err
 }
 
-const quizCols = `q.id,q.title,q.course_id,q.lecture_id,COALESCE(l.title,''),q.difficulty,q.source,q.questions,q.created_at,
+const quizCols = `q.canvas_id,q.id,q.title,q.course_id,q.lecture_id,COALESCE(l.title,''),q.difficulty,q.source,q.questions,q.created_at,
  (SELECT COUNT(*) FROM quiz_attempts a WHERE a.quiz_id=q.id)`
 
 // quizListCols is quizCols without the questions: SQLite counts them, and
 // the list never decodes them.
-const quizListCols = `q.id,q.title,q.course_id,q.lecture_id,COALESCE(l.title,''),q.difficulty,q.source,json_array_length(q.questions),q.created_at,
+const quizListCols = `q.canvas_id,q.id,q.title,q.course_id,q.lecture_id,COALESCE(l.title,''),q.difficulty,q.source,json_array_length(q.questions),q.created_at,
  (SELECT COUNT(*) FROM quiz_attempts a WHERE a.quiz_id=q.id)`
 
 func scanQuiz(sc interface{ Scan(...any) error }) (Quiz, error) {
 	var q Quiz
 	var qs string
-	if err := sc.Scan(&q.ID, &q.Title, &q.CourseID, &q.LectureID, &q.LectureTitle, &q.Difficulty, &q.Source, &qs, &q.CreatedAt, &q.Attempts); err != nil {
+	if err := sc.Scan(&q.CanvasID, &q.ID, &q.Title, &q.CourseID, &q.LectureID, &q.LectureTitle, &q.Difficulty, &q.Source, &qs, &q.CreatedAt, &q.Attempts); err != nil {
 		return q, err
 	}
 	if err := json.Unmarshal([]byte(qs), &q.Questions); err != nil {
@@ -318,7 +319,7 @@ func (s *Store) Quizzes(ctx context.Context, courseID, lectureID string) ([]Quiz
 	out := []Quiz{}
 	for rows.Next() {
 		var q Quiz
-		if err := rows.Scan(&q.ID, &q.Title, &q.CourseID, &q.LectureID, &q.LectureTitle, &q.Difficulty, &q.Source, &q.Count, &q.CreatedAt, &q.Attempts); err != nil {
+		if err := rows.Scan(&q.CanvasID, &q.ID, &q.Title, &q.CourseID, &q.LectureID, &q.LectureTitle, &q.Difficulty, &q.Source, &q.Count, &q.CreatedAt, &q.Attempts); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -423,4 +424,18 @@ func quizAttempts(ctx context.Context, db querier, quizID string) ([]QuizAttempt
 		out = append(out, a)
 	}
 	return out, rows.Err()
+}
+
+func (s *Store) RemoveUnansweredQuiz(ctx context.Context, token, id string, archive func() error) error {
+	return s.mirrorFiles(ctx, token, func(tx *sql.Tx) error {
+		res, e := tx.ExecContext(ctx, `DELETE FROM quizzes WHERE id=? AND NOT EXISTS (SELECT 1 FROM quiz_attempts WHERE quiz_id=?)`, id, id)
+		if e != nil {
+			return e
+		}
+		n, e := res.RowsAffected()
+		if e == nil && n != 1 {
+			return sql.ErrNoRows
+		}
+		return e
+	}, archive)
 }

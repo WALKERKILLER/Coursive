@@ -1,6 +1,7 @@
 # Tutor quiz cards
 
 Artifact-Version: 1
+Contract-Revision: 2
 Status: Implemented
 
 ## Intent
@@ -13,6 +14,8 @@ This widens the assistant's write boundary (today: notes, schedule marks, outlin
 Non-goals (first version): flashcards, free-text answers graded by a model, sharing quiz sets, spaced repetition.
 
 ## Contract
+
+A paired external assistant can use the same quiz and attempt stores through the [local MCP bridge](0041-external-mcp-canvas-and-material-bridge.md). A `desk-quiz` practice card uses the saved quiz ID. Every question requires verified original material. Undo keeps a set with any learner attempts or surviving practice cards.
 
 ### Quiz set
 `{id, title, course_id, lecture_id?, difficulty: easy|medium|hard, created_at, source: agent|user, questions:[{id, stem, options:[{text, rationale}], answer, hint?, topic?, ref?}]}`

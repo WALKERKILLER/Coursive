@@ -20,6 +20,7 @@ const lectureManifestSchema = "coursive/lecture@1"
 const lectureManifestByteLimit = 32 << 20
 
 type lectureManifest struct {
+	Order       *int                  `json:"order,omitempty"`
 	Schema      string                `json:"schema"`
 	ID          string                `json:"id"`
 	CourseID    string                `json:"course_id"`
@@ -61,7 +62,7 @@ func lectureManifestFileForAsset(dir string, a store.Asset) lectureManifestFile 
 func newLectureManifest(course store.Course, lec store.Lecture, assets []store.Asset) lectureManifest {
 	return lectureManifest{
 		Schema: lectureManifestSchema, ID: lec.ID, CourseID: lec.CourseID, CourseTitle: course.Title,
-		Title: lec.Title, Date: lec.Date, BeginAt: unixISO(lec.BeginAt), EndAt: unixISO(lec.EndAt),
+		Title: lec.Title, Order: lec.Order, Date: lec.Date, BeginAt: unixISO(lec.BeginAt), EndAt: unixISO(lec.EndAt),
 		Lecturer: lec.Lecturer, Room: lec.Room, DurationS: lec.DurationS, URL: lec.URL,
 		Files: lectureManifestFiles(lec.Dir, assets), Notes: []string{}, UpdatedAt: time.Now().Format(time.RFC3339),
 	}

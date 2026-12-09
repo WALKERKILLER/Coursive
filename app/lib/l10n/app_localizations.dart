@@ -98,6 +98,36 @@ abstract class AppLocalizations {
     Locale('zh'),
   ];
 
+  /// No description provided for @deskActualQuiz.
+  ///
+  /// In zh, this message translates to:
+  /// **'打开测验并记录成绩'**
+  String get deskActualQuiz;
+
+  /// No description provided for @deskUnreadableReceipts.
+  ///
+  /// In zh, this message translates to:
+  /// **'有 {count} 份回执无法读取，已跳过。'**
+  String deskUnreadableReceipts(int count);
+
+  /// No description provided for @deskRetained.
+  ///
+  /// In zh, this message translates to:
+  /// **'已保留后续修改的项目'**
+  String get deskRetained;
+
+  /// No description provided for @deskRememberCloud.
+  ///
+  /// In zh, this message translates to:
+  /// **'在本课程内记住对此云端解析服务的授权'**
+  String get deskRememberCloud;
+
+  /// No description provided for @deskTaskFinished.
+  ///
+  /// In zh, this message translates to:
+  /// **'外部助手已完成操作'**
+  String get deskTaskFinished;
+
   /// No description provided for @modelsCliCloud.
   ///
   /// In zh, this message translates to:
@@ -1025,7 +1055,7 @@ abstract class AppLocalizations {
   /// No description provided for @deskTrustCanvasHelp.
   ///
   /// In zh, this message translates to:
-  /// **'记住当前画布。没有打开画布时，记住下次手动批准的目标。只有再次打开已授权目标时免确认。'**
+  /// **'助手可在后台查看已记住的画布和明确关联课程的画布，读取课件页、手写画面、批注、测验成绩和学习记忆。可导入和整理资料，画布草稿由你审核。'**
   String get deskTrustCanvasHelp;
 
   /// No description provided for @deskTrustRememberReview.
@@ -1055,13 +1085,13 @@ abstract class AppLocalizations {
   /// No description provided for @deskTrustFullHelp.
   ///
   /// In zh, this message translates to:
-  /// **'允许助手读取、新建或切换画布并提交待审草稿。助手可将本机文件直接导入或整理到画布资料目录，无需逐次确认。'**
+  /// **'助手可在后台查看本机画布、手写、批注、课件、测验成绩和学习记忆。配对后可直接建课、建课时、将选定文件复制入库、创建或打开画布、编辑卡片与连线、出题、记学习进度、加日程、离线转写，并在配额内下载课时资料。任何完全信任的已配对会话都可凭回执撤销该任务。你也可在操作记录中撤销。'**
   String get deskTrustFullHelp;
 
   /// No description provided for @deskTrustConsentHelp.
   ///
   /// In zh, this message translates to:
-  /// **'草稿由你接受。云端上传、录播下载和添加日程仍需确认。'**
+  /// **'云端解析需你同意。按课程记住的授权仅在完全信任时生效。切换到逐次确认或撤销权限会清除记住的授权，凭据变化后也需再次同意。撤销会保留后续编辑、手写和作答。'**
   String get deskTrustConsentHelp;
 
   /// No description provided for @deskTrustRevoke.

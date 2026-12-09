@@ -882,7 +882,14 @@ class _KnowledgeBody extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          ..._lessonBlocks(context, 0),
+          if (card.type == 'practice' && card.generation == 'desk-quiz' && card.documentId.isNotEmpty)
+            Semantics(label: l10n.deskActualQuiz, child: QuizCard(
+              key: ValueKey('native-quiz/${card.documentId}'),
+              quiz: Quiz({'id': card.documentId, 'title': card.title, 'count': card.blocks.length}),
+              live: true,
+            ))
+          else
+            ..._lessonBlocks(context, 0),
           if (card.sources.isNotEmpty) ...[
             const Divider(),
             Text('引用来源', style: Theme.of(context).textTheme.labelMedium),

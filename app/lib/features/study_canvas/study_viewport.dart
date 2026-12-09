@@ -25,7 +25,10 @@ extension _StudyViewport on StudyCanvasState {
 
   void _scheduleViewportSave() {
     _viewportTimer?.cancel();
-    _viewportTimer = Timer(const Duration(milliseconds: 800), _saveViewport);
+    _viewportTimer = Timer(const Duration(milliseconds: 800), () {
+      _saveViewport();
+      if (mounted && _externalAttached) unawaited(_touchExternalDesk());
+    });
   }
 
   void _saveViewport() {

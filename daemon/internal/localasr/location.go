@@ -315,3 +315,6 @@ func copyFile(src, dst string, perm fs.FileMode, tr *moveTracker) error {
 	}
 	return os.Rename(tmp, dst)
 }
+
+// AvailableBytes reports the free disk space on the volume containing dir.
+func AvailableBytes(dir string) (int64, error) { return freeSpace(dir) }

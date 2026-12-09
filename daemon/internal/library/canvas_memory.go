@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"reflect"
 	"slices"
 	"time"
 	"unicode/utf8"
@@ -158,6 +159,12 @@ func (l *Library) CanvasMemory(ctx context.Context, id string) (CanvasMemory, er
 
 // PatchCardMemory changes one card's notes; a card left with none is removed.
 func (l *Library) PatchCardMemory(ctx context.Context, id, card string, p CardMemoryPatch) (CanvasMemory, error) {
+	return l.PatchDeskCardMemory(ctx, id, card, p, nil, nil)
+}
+
+// The callback records both images before the write while studyMu still owns
+// the card. It can reject a changed preimage without mutating learner work.
+func (l *Library) PatchDeskCardMemory(ctx context.Context, id, card string, p CardMemoryPatch, restore *CardMemory, guard func(CardMemory, CardMemory) error) (CanvasMemory, error) {
 	if !validStudyID(card) {
 		return CanvasMemory{}, ErrStudyInvalid
 	}
@@ -183,7 +190,7 @@ func (l *Library) PatchCardMemory(ctx context.Context, id, card string, p CardMe
 	if err != nil {
 		return m, err
 	}
-	projectCanvasMemory(&m, d)
+	// Detached cards may return through task undo. Keep their private entries on disk.
 	c := m.Cards[card]
 	if p.Summary != nil {
 		c.Summary = *p.Summary
@@ -198,6 +205,21 @@ func (l *Library) PatchCardMemory(ctx context.Context, id, card string, p CardMe
 		return m, ErrStudyInvalid
 	}
 	c.UpdatedAt = time.Now().Unix()
+	if restore != nil {
+		c = *restore
+	}
+	if c.empty() {
+		c = CardMemory{}
+	}
+	if guard != nil {
+		if err = guard(m.Cards[card], c); err != nil {
+			return m, err
+		}
+	}
+	if reflect.DeepEqual(m.Cards[card], c) {
+		projectCanvasMemory(&m, d)
+		return m, nil
+	}
 	if c.empty() {
 		delete(m.Cards, card)
 	} else {
@@ -207,6 +229,7 @@ func (l *Library) PatchCardMemory(ctx context.Context, id, card string, p CardMe
 	if err = writeCanvasMemory(root, ref.dir, m); err != nil {
 		return m, err
 	}
+	projectCanvasMemory(&m, d)
 	return m, nil
 }
 

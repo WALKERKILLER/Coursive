@@ -217,6 +217,11 @@ func TestLocalMaterialASRAndSchedule(t *testing.T) {
 		if !strings.Contains(part["text"].(string), "local speech") || action == "asr_clip" && !strings.Contains(part["text"].(string), "00:00:00,100") {
 			t.Fatal(part)
 		}
+		f.decide(req["receipt_id"].(string), "undo")
+		if file, e := f.server.Lib.OpenFolderMaterial(t.Context(), canvas, out.(string)); e == nil {
+			file.Close()
+			t.Fatal("transcript was not archived")
+		}
 	}
 }
 func TestExternalStudyWorkflowFromClosedCanvas(t *testing.T) {
@@ -240,9 +245,10 @@ func TestExternalStudyWorkflowFromClosedCanvas(t *testing.T) {
 	pdftest.WriteTwoPagePDF(t, pdf)
 	const subdir = "课次/讲义"
 	r := f.tool(scope, "import_materials", map[string]any{"target_subdir": subdir, "paths": []string{md, pdf}}, 200).(map[string]any)
-	if r["state"] != "accepted" {
-		t.Fatal("local import waited for consent", r)
+	if r["state"] != "pending" {
+		t.Fatal("missing ask-mode review", r)
 	}
+	f.decide(r["request_id"].(string), "accept")
 	if inbox := f.call("GET", "/api/desk-actions", f.server.Token, nil, 200).([]any); len(inbox) != 0 {
 		t.Fatal("unexpected local approval", inbox)
 	}

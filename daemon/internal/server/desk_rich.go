@@ -5,7 +5,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-
 	"io"
 	"net/http"
 	"os"
@@ -23,17 +22,27 @@ func canvasForDesk(kind, id string) string {
 	}
 	return "lec:" + id
 }
-func (s *evidenceStore) lookup(task, canvas, token string) (evidenceRead, error) {
+func (s *evidenceStore) lookup(session, task, canvas, token string) (evidenceRead, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	p, ok := s.items[sha256.Sum256([]byte(token))]
-	if !ok || token == "" || p.Task != task || p.Read.Canvas != canvas || !time.Now().Before(p.Until) {
+	if !ok || token == "" || (p.Session != session || session == "" && p.Task != task) || p.Read.Canvas != canvas || !time.Now().Before(p.Until) {
 		return evidenceRead{}, apiError{403, "请在当前画布会话重新读取来源并使用返回的 source_token"}
 	}
 	return p.Read, nil
 }
 func (s *Server) verifyDeskRead(ctx context.Context, p evidenceRead) (string, error) {
 	changed := apiError{412, "证据原件或选区已变更，请重新读取并提交草稿"}
+	if p.Tool == "read_material_page" {
+		page, again, err := s.deskMaterialPage(ctx, p.Canvas, p.Args.Path, p.Args.Page)
+		if err != nil {
+			return "", err
+		}
+		if !reflect.DeepEqual(again, p) {
+			return "", changed
+		}
+		return page.Text, nil
+	}
 	if p.Tool == "source_slice" {
 		kind, id, e := library.SplitCanvasID(p.Canvas)
 		if e != nil || p.Selection == nil {
@@ -76,11 +85,15 @@ func (s *Server) describeRichOperations(ctx context.Context, g deskGrant, ops []
 	canvas := canvasForDesk(g.Kind, g.ID)
 	for i := range ops {
 		op := &ops[i]
-		if len(op.SourceTokens) > 16 || (len(op.SourceTokens) > 0 && op.Op != "add") {
+		if len(op.SourceTokens) > 16 || (len(op.SourceTokens) > 0 && op.Op != "add" && op.Op != "update") {
 			return library.ErrStudyInvalid
 		}
 		for _, token := range op.SourceTokens {
-			proof, e := s.bridge.proofs.lookup(g.Task, canvas, token)
+			task := g.EvidenceTask
+			if task == "" {
+				task = g.Task
+			}
+			proof, e := s.bridge.proofs.lookup(g.Session, task, canvas, token)
 			if e != nil {
 				return e
 			}
@@ -101,6 +114,14 @@ func (s *Server) describeRichOperations(ctx context.Context, g deskGrant, ops []
 		}
 		op.SourceTokens = nil
 		switch op.Op {
+		case "add_quiz_card":
+			q, e := s.scopedQuiz(ctx, canvas, op.QuizID)
+			if e != nil {
+				return e
+			}
+			if op.Title == "" {
+				op.Title = q.Title
+			}
 		case "add_lecture_card":
 			lec, e := s.St.Lecture(ctx, op.LectureID)
 			if e != nil {
@@ -195,6 +216,14 @@ func (s *Server) prepareDeskAcceptance(ctx context.Context, kind, id string, d *
 			if e := s.snapshotDeskMaterial(ctx, kind, id, op, files); e != nil {
 				return e
 			}
+		case "add_quiz_card":
+			q, e := s.scopedQuiz(ctx, canvasForDesk(kind, id), op.QuizID)
+			if e != nil {
+				return e
+			}
+			c := deskPracticeCard(q)
+			c.Title = op.Title
+			op.Materialized = &c
 		case "add_lecture_card":
 			lec, e := s.St.Lecture(ctx, op.LectureID)
 			if e != nil {

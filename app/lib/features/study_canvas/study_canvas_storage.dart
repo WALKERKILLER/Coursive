@@ -1,6 +1,13 @@
 part of 'study_canvas.dart';
 
 extension _CanvasStorage on StudyCanvasState {
+  Map<String, Object>? get _externalViewport {
+    if (document == null) return null;
+    final rect = _visibleWorld;
+    if (rect.isEmpty || !rect.isFinite) return null;
+    return {'viewport': [rect.left, rect.top, rect.width, rect.height]};
+  }
+
   Future<void> _touchExternalDesk() async {
     if (!(Platform.isMacOS || Platform.isWindows || Platform.isLinux) ||
         !mounted ||
@@ -14,7 +21,7 @@ extension _CanvasStorage on StudyCanvasState {
     _externalRefreshing = true;
     try {
       final action = visible ? (_externalAttached ? 'renew' : 'open') : 'close';
-      await api.post('$path/$action');
+      await api.post('$path/$action', _externalViewport);
       _externalAttached = visible;
       if (!mounted && visible) await api.post('$path/close');
     } catch (_) {

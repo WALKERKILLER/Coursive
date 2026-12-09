@@ -31,6 +31,8 @@ type DeskPoint struct {
 	Y float64 `json:"y"`
 }
 type DeskOperation struct {
+	QuizID          string   `json:"quiz_id,omitempty"`
+	Fields          []string `json:"fields,omitempty"`
 	Format          string   `json:"format,omitempty"`
 	Path            string   `json:"path,omitempty"`
 	LectureID       string   `json:"lecture_id,omitempty"`
@@ -67,16 +69,25 @@ const (
 	DeskDraftExternal DeskDraftOrigin = "external"
 )
 
+type DeskEditSnapshot struct {
+	EdgePositions []int             `json:"edge_positions,omitempty"`
+	Card          *StudyObject      `json:"card,omitempty"`
+	Position      int               `json:"position"`
+	Edges         []StudyConnection `json:"edges,omitempty"`
+}
 type DeskDraft struct {
-	Materialization int                  `json:"materialization,omitempty"`
-	SchemaVersion   int                  `json:"schemaVersion,omitempty"`
-	Origin          DeskDraftOrigin      `json:"origin,omitempty"`
-	ID              string               `json:"id"`
-	Title           string               `json:"title"`
-	Base            string               `json:"base"`
-	Operations      []DeskOperation      `json:"operations"`
-	Before          map[string]DeskPoint `json:"before,omitempty"`
-	Decision        DeskDecision         `json:"decision,omitzero"`
+	AssetImages     map[string]string            `json:"asset_images,omitempty"`
+	OriginalRecords map[string]map[string]string `json:"original_records,omitempty"`
+	Edits           map[string]DeskEditSnapshot  `json:"edits,omitempty"`
+	Materialization int                          `json:"materialization,omitempty"`
+	SchemaVersion   int                          `json:"schemaVersion,omitempty"`
+	Origin          DeskDraftOrigin              `json:"origin,omitempty"`
+	ID              string                       `json:"id"`
+	Title           string                       `json:"title"`
+	Base            string                       `json:"base"`
+	Operations      []DeskOperation              `json:"operations"`
+	Before          map[string]DeskPoint         `json:"before,omitempty"`
+	Decision        DeskDecision                 `json:"decision,omitzero"`
 }
 
 func deskStatus(d StudyDocument, id string) DeskDecision {
@@ -106,6 +117,26 @@ func readDeskDraft(r *os.Root, dir, task string) (DeskDraft, error) {
 	}
 	return draft, nil
 }
+
+// DeskDraftPending checks a single draft before its undo receipt is retired.
+func (l *Library) DeskDraftPending(ctx context.Context, id, task string) (bool, error) {
+	l.studyMu.Lock()
+	defer l.studyMu.Unlock()
+	root, dir, err := l.studyRoot(ctx, id)
+	if err != nil {
+		return false, err
+	}
+	defer root.Close()
+	if _, err := readDeskDraft(root, dir, task); err != nil {
+		return false, err
+	}
+	doc, err := readStudy(root, dir)
+	if err != nil {
+		return false, err
+	}
+	return deskStatus(doc, task).State == "pending", nil
+}
+
 func (l *Library) DeskDrafts(ctx context.Context, id string) ([]DeskDraft, error) {
 	l.studyMu.Lock()
 	defer l.studyMu.Unlock()
@@ -205,7 +236,11 @@ func planDeskChanges(d *StudyDocument, draft *DeskDraft, capture bool) error {
 		used[op.ID] = true
 		card := deskCard(d, op.ID)
 		switch op.Op {
-		case "move", "add", "add_material_card", "add_lecture_card":
+		case "update", "remove", "disconnect":
+			if err := planDeskEdit(d, draft, op, capture); err != nil {
+				return err
+			}
+		case "move", "add", "add_material_card", "add_lecture_card", "add_quiz_card":
 			if op.X == nil || op.Y == nil || !finite(*op.X) || !finite(*op.Y) || op.From != "" || op.To != "" || op.FromEdge != "" || op.ToEdge != "" {
 				return ErrStudyInvalid
 			}
@@ -228,6 +263,13 @@ func planDeskChanges(d *StudyDocument, draft *DeskDraft, capture bool) error {
 			before := DeskPoint{card.X, card.Y}
 			if capture {
 				draft.Before[card.ID] = before
+				if draft.Origin == DeskDraftExternal {
+					if draft.Edits == nil {
+						draft.Edits = map[string]DeskEditSnapshot{}
+					}
+					copy := *card
+					draft.Edits[card.ID] = DeskEditSnapshot{Card: &copy}
+				}
 			} else if original, ok := draft.Before[card.ID]; !ok || original != before {
 				return deskError("卡片位置已改变")
 			}
@@ -293,6 +335,39 @@ func (l *Library) StageDeskDraft(ctx context.Context, id, task string, proposal 
 	if e = planDeskChanges(&d, &proposal, true); e != nil {
 		return DeskDraft{}, e
 	}
+	if slices.ContainsFunc(proposal.Operations, func(op DeskOperation) bool { return op.Op == "remove" || op.Op == "disconnect" }) {
+		board, e := r.OpenRoot(dir)
+		if e != nil {
+			return DeskDraft{}, e
+		}
+		view, e := canvasfiles.Current(board)
+		board.Close()
+		if e != nil {
+			return DeskDraft{}, e
+		}
+		if view.Token != proposal.Base {
+			return DeskDraft{}, ErrStudyConflict
+		}
+		proposal.OriginalRecords = map[string]map[string]string{}
+		for _, op := range proposal.Operations {
+			if op.Op != "remove" && op.Op != "disconnect" {
+				continue
+			}
+			refs := map[string]string{}
+			remember := func(kind, id string) {
+				if k, h := view.DeskRecord(kind, id); h != "" {
+					refs[k] = h
+				}
+			}
+			if op.Op == "remove" {
+				remember("cards", op.ID)
+			}
+			for _, edge := range proposal.Edits[op.ID].Edges {
+				remember("edges", edge.ID)
+			}
+			proposal.OriginalRecords[op.ID] = refs
+		}
+	}
 	if e = validateStudy(d, r, dir, InNotebook(ctx, id)); e != nil {
 		return DeskDraft{}, e
 	}
@@ -310,7 +385,7 @@ func (l *Library) StageDeskDraft(ctx context.Context, id, task string, proposal 
 	return proposal, filecommit.PrivateBytes(r, dir+"/study-drafts/"+task+".json", b)
 }
 
-func undoDeskChanges(d *StudyDocument, draft DeskDraft) ([]string, error) {
+func undoDeskChanges(d *StudyDocument, draft DeskDraft, memory ...CanvasMemory) ([]string, error) {
 	retained := []string{}
 	for _, op := range slices.Backward(draft.Operations) {
 		keep := false
@@ -336,12 +411,20 @@ func undoDeskChanges(d *StudyDocument, draft DeskDraft) ([]string, error) {
 			if !ok || op.X == nil || op.Y == nil {
 				return nil, ErrStudyInvalid
 			}
-			if card.X == *op.X && card.Y == *op.Y && !card.PositionLocked && deskEditable(d, card.Layer) && !deskAnchoredInk(d, card.ID) {
+			unchanged := true
+			if saved := draft.Edits[op.ID].Card; saved != nil {
+				expected := *saved
+				expected.X, expected.Y = *op.X, *op.Y
+				unchanged = sameDeskCard(*card, expected)
+			}
+			if unchanged && card.X == *op.X && card.Y == *op.Y && !card.PositionLocked && deskEditable(d, card.Layer) && !deskAnchoredInk(d, card.ID) {
 				card.X, card.Y = before.X, before.Y
 			} else {
 				keep = true
 			}
-		case "add", "add_material_card", "add_lecture_card":
+		case "update", "remove", "disconnect":
+			keep = !undoDeskEdit(d, draft.Edits[op.ID], op)
+		case "add", "add_material_card", "add_lecture_card", "add_quiz_card":
 			if card == nil {
 				continue
 			}
@@ -354,7 +437,7 @@ func undoDeskChanges(d *StudyDocument, draft DeskDraft) ([]string, error) {
 			if card.PageAspect == 0.75 {
 				expected.PageAspect = card.PageAspect
 			}
-			keep = !reflect.DeepEqual(*card, expected) || !deskEditable(d, card.Layer) || deskAnchoredInk(d, op.ID) ||
+			keep = (len(memory) > 0 && !memory[0].Cards[op.ID].empty()) || !sameDeskCard(*card, expected) || !deskEditable(d, card.Layer) || deskAnchoredInk(d, op.ID) ||
 				slices.ContainsFunc(d.Connections, func(v StudyConnection) bool { return v.From == op.ID || v.To == op.ID }) ||
 				slices.ContainsFunc(d.Objects, func(v StudyObject) bool {
 					return slices.ContainsFunc(v.Sources, func(a StudyAnchor) bool { return a.ObjectID == op.ID })
@@ -438,6 +521,9 @@ func (l *Library) DecideVerifiedDeskDraft(ctx context.Context, id, task, action 
 			return state, ErrStudyConflict
 		}
 		if action == "accepted" {
+			if (draft.Origin == DeskDraftExternal || slices.ContainsFunc(draft.Operations, func(op DeskOperation) bool { return op.Op == "update" || op.Op == "remove" || op.Op == "disconnect" })) && draft.Base != d.BaseHash {
+				return state, deskError("画布已改变，请重新读取基线")
+			}
 			if richDeskDraft(draft) {
 				if verified == nil || draft.Base != d.BaseHash {
 					return state, deskError("请重新读取原件及画布后提交")
@@ -449,6 +535,12 @@ func (l *Library) DecideVerifiedDeskDraft(ctx context.Context, id, task, action 
 				draft.Operations = verified.Operations
 				for i := range draft.Operations {
 					op := &draft.Operations[i]
+					if op.Op == "add_quiz_card" {
+						q, err := l.Store.Quiz(ctx, op.QuizID)
+						if err != nil || q.ID != op.QuizID {
+							return state, ErrStudyConflict
+						}
+					}
 					if op.Op != "add_material_card" {
 						continue
 					}
@@ -469,6 +561,16 @@ func (l *Library) DecideVerifiedDeskDraft(ctx context.Context, id, task, action 
 					}
 					card.Title = op.Title
 					op.Materialized = &card
+				}
+				for _, p := range created {
+					version, err := entryFingerprint(ctx, r, p)
+					if err != nil {
+						return state, err
+					}
+					if draft.AssetImages == nil {
+						draft.AssetImages = map[string]string{}
+					}
+					draft.AssetImages[p] = version
 				}
 				data, err := json.Marshal(draft)
 				if err != nil {
@@ -494,7 +596,11 @@ func (l *Library) DecideVerifiedDeskDraft(ctx context.Context, id, task, action 
 		if state.State != "accepted" {
 			return state, ErrStudyConflict
 		}
-		state.Retained, e = undoDeskChanges(&d, draft)
+		memory, err := readCanvasMemory(r, dir)
+		if err != nil {
+			return state, err
+		}
+		state.Retained, e = undoDeskChanges(&d, draft, memory)
 		if e != nil {
 			return state, e
 		}
@@ -506,6 +612,22 @@ func (l *Library) DecideVerifiedDeskDraft(ctx context.Context, id, task, action 
 	if InNotebook(ctx, id) {
 		lecture = ""
 	}
-	_, e = l.saveStudyDecision(ctx, r, dir, lecture, d, &state)
+	patch := canvasfiles.DeskPatch{Fields: map[string][]string{}, Restore: map[string]string{}}
+	if action == "accepted" || action == "undone" {
+		for _, op := range draft.Operations {
+			if slices.Contains(state.Retained, op.ID) {
+				continue
+			}
+			if op.Op == "update" {
+				patch.Fields[op.ID] = op.Fields
+			}
+			if action == "undone" {
+				for k, h := range draft.OriginalRecords[op.ID] {
+					patch.Restore[k] = h
+				}
+			}
+		}
+	}
+	_, e = l.saveStudyDecision(ctx, r, dir, lecture, d, &state, patch)
 	return state, e
 }
