@@ -494,7 +494,7 @@ class _ConnectionPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.5 / d.zoom;
     for (final child in d.cards) {
-      if (!child.passageLinked && !child.pinnedAnswer) continue;
+      if (!child.derivedAsideCard) continue;
       final b = rects[child.id];
       if (b == null) continue;
       for (final anchor in child.sources) {

@@ -422,7 +422,7 @@ void main() {
       await t.tap(find.byTooltip('贴到画布'));
       await t.pumpAndSettle();
       final card = doc.cards.singleWhere((c) => c.pinnedAnswer);
-      expect(card.sources.single.objectId, 'text');
+      expect(card.sources.map((a) => a.objectId), ['text', 'far']);
       expect(card.text, '第一句 ');
       expect(card.rect.left, greaterThan(doc.cards.first.rect.right));
       expect(api.signals.single['card_id'], card.id);

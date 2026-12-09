@@ -161,7 +161,7 @@ class _NotebookPageState extends State<_NotebookPage> {
   final canvas = GlobalKey<StudyCanvasState>();
   bool leaving = false;
   Future<void> close() async {
-    if (leaving || (canvas.currentState?.returnFromSource() ?? false)) return;
+    if (leaving) return;
     leaving = true;
     if (await canvas.currentState?.flush(allowLocalRecovery: true) == false) {
       leaving = false;
@@ -176,7 +176,7 @@ class _NotebookPageState extends State<_NotebookPage> {
   Widget build(BuildContext context) => PopScope(
     canPop: false,
     onPopInvokedWithResult: (didPop, _) {
-      if (!didPop) close();
+      if (!didPop && !leaving && !(canvas.currentState?.returnFromSource() ?? false)) close();
     },
     child: Scaffold(
       body: StudyCanvasSurface(

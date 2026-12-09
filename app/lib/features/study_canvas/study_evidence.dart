@@ -104,6 +104,66 @@ List<Map>? studyTurnEvidence(Map turn) {
   return (result['evidence'] as List? ?? const []).whereType<Map>().toList();
 }
 
+/// Ordered provenance for both ways of keeping an answer.
+List<StudyAnchor> studyAnswerSources(
+  Map turn,
+  Iterable<StudyCard> cards,
+  String workspaceId,
+) {
+  final ids = cards.map((c) => c.id).toSet();
+  final selected = <StudyAnchor>[],
+      citations = <StudyAnchor>[],
+      sources = <StudyAnchor>[];
+  for (final chip in (turn['chips'] as List? ?? []).whereType<Map>()) {
+    final raw = chip['anchor'];
+    final anchor = raw is Map
+        ? StudyAnchor.fromJson(raw)
+        : StudyAnchor(
+            id: 'object-${chip['object_id']}',
+            objectId: '${chip['object_id']}',
+            kind: 'text',
+          );
+    final passage =
+        chip['kind'] == 'passage' &&
+        (anchor.quote.isNotEmpty || anchor.timeEndMs > anchor.timeStartMs);
+    (passage ? selected : sources).add(anchor);
+  }
+  for (final e in studyTurnEvidence(turn) ?? <Map>[]) {
+    if (e['status'] != 'verified' || e['course_source'] != null) continue;
+    if (e['anchor'] case final Map raw) {
+      final anchor = StudyAnchor.fromJson(raw);
+      final precise = const {'exact_text', 'timestamped_transcript'}.contains(e['kind']);
+      (precise ? citations : sources).add(anchor);
+    }
+  }
+  for (final raw
+      in ((turn['result'] as Map?)?['sources'] as List? ?? [])
+          .whereType<Map>()) {
+    sources.add(
+      StudyAnchor.fromJson({'id': 'object-${raw['object_id']}', ...raw}),
+    );
+  }
+  final seen = <String>{};
+  String location(StudyAnchor a) {
+    final fields = a.json()
+      ..remove('fingerprint')
+      ..remove('workspace_id');
+    // A legacy rendered-only locator distinguishes repeated quotations.
+    if (a.end > a.start || markdownBlockIndex(a.id) == null) fields.remove('id');
+    return jsonEncode(fields);
+  }
+
+  return [
+    for (final a in [...selected, ...citations, ...sources])
+      if ((a.workspaceId.isEmpty || a.workspaceId == workspaceId) &&
+          (ids.contains(a.objectId) ||
+              a.kind == 'ink' ||
+              a.objectId == 'lecture') &&
+          seen.add(location(a)))
+        a,
+  ].take(24).toList();
+}
+
 /// Where a citation points on the canvas, in world coordinates.
 class _EvidenceView {
   const _EvidenceView(this.card, this.rects, {this.page = 0}) : problem = null;
@@ -126,12 +186,34 @@ class _EvidenceView {
       rects.isEmpty ? card?.rect : rects.reduce((a, b) => a.expandToInclude(b));
 }
 
+/// Retains the reading position when viewport culling unmounts a card.
+class _MarkdownScroll extends ScrollController {
+  _MarkdownScroll() : super(keepScrollOffset: false);
+  double _saved = 0;
+  @override
+  double get initialScrollOffset => _saved;
+  double get readingOffset => hasClients ? offset : _saved;
+  @override
+  void detach(ScrollPosition position) {
+    if (position.hasPixels) _saved = position.pixels;
+    super.detach(position);
+  }
+
+  void restore(double offset) {
+    _saved = offset;
+    if (hasClients && position.hasContentDimensions) {
+      jumpTo(offset.clamp(position.minScrollExtent, position.maxScrollExtent));
+    }
+  }
+}
+
 /// A view left by following a citation.
 class _ViewMark {
   _ViewMark({
     required this.camera,
     required this.zoom,
     required this.selection,
+    required this.reading,
     this.focus,
     this.thread,
     this.readerId,
@@ -141,6 +223,7 @@ class _ViewMark {
   final Offset camera;
   final double zoom;
   final Set<String> selection;
+  final Map<String, double> reading;
 
   /// The conversation and reader to restore after following a source.
   final String? thread, readerId;
@@ -212,13 +295,36 @@ extension _StudyEvidence on StudyCanvasState {
     if (card == null || !d.visible(card.layer)) {
       return _EvidenceView.invalid(l10n.studyEvidenceMissing);
     }
+    if (card.markdownReader && a.quote.isNotEmpty) {
+      var revision = _passageRevisions[card];
+      if (revision == null || revision.text != card.text) {
+        _passageRevisions[card] = revision = PassageRevision(card.text);
+      }
+      final readerSec = markdownReaderSectionOffset(a.id);
+      final renderedOnly =
+          a.start == 0 &&
+          a.end == 0 &&
+          ((readerSec == null &&
+                  markdownBlockIndex(a.id) == -1 &&
+                  a.fingerprint == revision.hash) ||
+              (readerSec != null &&
+                  a.fingerprint == 'source-${revision.hash}'));
+      if (!renderedOnly &&
+          revision.source(a.quote, (
+                start: a.start,
+                end: a.end,
+              ), a.fingerprint) ==
+              null) {
+        return _EvidenceView.invalid(l10n.studyEvidenceStale);
+      }
+    }
     final upright = card.rotation == 0 && card.quarterTurns % 4 == 0;
     if (card.type == 'pdfdoc' && a.page > 0 && card.page != a.page) {
       return _EvidenceView(card, const [], page: a.page);
     }
     if (evidence['kind'] == 'exact_text' && a.end > a.start) {
       final text = card.type == 'pdfdoc' ? card.text : card.contentText;
-      if (a.end > text.length ||
+      if (a.start < 0 || a.end > text.length ||
           (a.quote.isNotEmpty && text.substring(a.start, a.end) != a.quote)) {
         return _EvidenceView.invalid(l10n.studyEvidenceStale);
       }
@@ -297,6 +403,7 @@ extension _StudyEvidence on StudyCanvasState {
   void _previewEvidence(Map? evidence) {
     if (identical(_evidenceFocus.value, evidence)) return;
     _evidenceLanding.reset();
+    _locatedEvidence = null;
     _evidenceFocus.value = evidence;
     if (evidence != null) _evidenceSweep.forward(from: 0);
   }
@@ -322,7 +429,11 @@ extension _StudyEvidence on StudyCanvasState {
     }
     final a = StudyAnchor.fromJson(evidence['anchor'] as Map? ?? const {});
     final card = view.card;
-    final markdownPassage = a.id.startsWith('md-') &&
+    final markdownPassage =
+        card?.id == a.objectId &&
+        a.quote.isNotEmpty &&
+        (markdownBlockIndex(a.id) != null ||
+            (evidence['kind'] == 'exact_text' && a.end > a.start)) &&
         (card?.markdownReader == true || card?.handout == true);
     if (markdownPassage && card!.collapsed) {
       d.checkpoint();
@@ -339,7 +450,7 @@ extension _StudyEvidence on StudyCanvasState {
       }
       if (!mounted || document != d || !d.cards.contains(card)) return;
       final text = '${page['text']}';
-      if (a.end > text.length ||
+      if (a.start < 0 || a.end > text.length ||
           (a.quote.isNotEmpty && text.substring(a.start, a.end) != a.quote)) {
         _toast(l10n.studyEvidenceStale);
         return;
@@ -349,6 +460,11 @@ extension _StudyEvidence on StudyCanvasState {
       camera: d.camera,
       zoom: d.zoom,
       selection: {..._selection},
+      reading: {
+        for (final id in {..._selection, ?card?.id, ?_focusedMaterial?.id})
+          if (_markdownScroll[id] case final controller?) id: controller.readingOffset
+          else if (id == card?.id && markdownPassage) id: 0,
+      },
       thread: _activeConversation,
       readerId: _focusedMaterial?.id,
       scroll: switch (_messageScroll[_activeConversation]) {
@@ -414,16 +530,40 @@ extension _StudyEvidence on StudyCanvasState {
     FocusManager.instance.primaryFocus?.unfocus(
       disposition: UnfocusDisposition.previouslyFocusedChild,
     );
+    final readerSec = card != null && card.markdownReader && a.start == 0 && a.end == 0
+        ? markdownReaderSectionOffset(a.id)
+        : null;
+    final openReaderSection =
+        readerSec != null &&
+        PassageRevision(card!.text).source(
+              a.quote,
+              (start: 0, end: 0),
+              a.fingerprint,
+            ) ==
+            null;
     _update(() {
-      _focusedMaterial = null;
+      _focusedMaterial = openReaderSection ? card : null;
       if (markdownPassage) _tool = StudyTool.select;
       _selection.clear();
       _regionSelection = null;
       _selectionReady = false;
     });
     _scene.value++;
+    if (openReaderSection) {
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        final section = await _focusedMarkdown.revealSourceOffset(readerSec);
+        if (section == readerSec && mounted && _focusedMaterial == card) {
+          _readerEvidence.value = {
+            'section_offset': section,
+            'anchor': a.json(),
+          };
+          WidgetsBinding.instance.scheduleFrame();
+        }
+      });
+      return;
+    }
     _flyToEvidence(view);
-    _evidenceFocus.value = evidence;
+    _evidenceFocus.value = _locatedEvidence = Map.of(evidence);
     _evidenceSweep.forward(from: 0);
     _evidenceLanding.forward(from: 0);
   }
@@ -474,6 +614,7 @@ extension _StudyEvidence on StudyCanvasState {
     final d = document;
     if (d == null || _bookmarks.isEmpty) return false;
     final mark = _bookmarks.removeLast();
+    _readerEvidence.value = null;
     final card = d.cards.where((c) => c.id == mark.card).firstOrNull;
     final page = mark.page;
     // Only a page the learner has not turned since is turned back.
@@ -506,14 +647,14 @@ extension _StudyEvidence on StudyCanvasState {
       }
     }
     _evidenceLanding.reset();
-    _evidenceFocus.value = null;
+    _evidenceFocus.value = _locatedEvidence = null;
     _update(() {
       _selection
         ..clear()
         ..addAll(mark.selection.where((id) => d.cards.any((c) => c.id == id)));
-      if (mark.readerId != null) {
-        _focusedMaterial = d.cards.where((c) => c.id == mark.readerId).firstOrNull;
-      }
+      _focusedMaterial = mark.readerId == null
+          ? null
+          : d.cards.where((c) => c.id == mark.readerId).firstOrNull;
       if (d.cards.any((c) => c.id == mark.thread)) {
         _activeConversation = mark.thread;
       }
@@ -538,6 +679,9 @@ extension _StudyEvidence on StudyCanvasState {
         _selectionReady = true;
       }
     });
+    for (final entry in mark.reading.entries) {
+      _markdownScroll[entry.key]?.restore(entry.value);
+    }
     // The messages scroll back to the answer the citation was in.
     if (mark.scroll case final offset?) {
       WidgetsBinding.instance.addPostFrameCallback((_) {

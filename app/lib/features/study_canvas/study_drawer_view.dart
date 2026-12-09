@@ -1300,37 +1300,38 @@ class _HistoricalAsideState extends State<_HistoricalAside> {
       for (final turn in turns) {
         studyUpgradeCitations(turn);
       }
-      return ListView(
-        shrinkWrap: true,
+      return Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8),
-        children: [
-          TextButton.icon(
-            icon: const Icon(Icons.open_in_new, size: 16),
-            label: Text(l10n.drawerContinue),
-            onPressed: () => widget.owner._drawerKey.currentState?.continueFrom(
-              widget.card,
-              turns,
-              draft,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextButton.icon(
+              icon: const Icon(Icons.open_in_new, size: 16),
+              label: Text(l10n.drawerContinue),
+              onPressed: () => widget.owner._drawerKey.currentState
+                  ?.continueFrom(widget.card, turns, draft),
             ),
-          ),
-          if (draft.isNotEmpty) ...[
-            Text(l10n.drawerUnsentDraft),
-            SelectableText(draft),
-          ],
-          if (turns.isEmpty && draft.isEmpty) Text(l10n.drawerHistoricalEmpty),
-          for (final t in turns) ...[
-            Text('${t['question'] ?? ''}'),
-            CoursiveMarkdown(
-              studyPlainAnswer('${t['answer'] ?? ''}'),
-              allowRemoteImages: false,
-            ),
-            for (final e in studyTurnEvidence(t) ?? <Map>[])
-              TextButton(
-                onPressed: () => widget.owner._drawerCitation(e),
-                child: Text('${e['label'] ?? e['id']}'),
+            if (draft.isNotEmpty) ...[
+              Text(l10n.drawerUnsentDraft),
+              SelectableText(draft),
+            ],
+            if (turns.isEmpty && draft.isEmpty)
+              Text(l10n.drawerHistoricalEmpty),
+            for (final t in turns) ...[
+              Text('${t['question'] ?? ''}'),
+              CoursiveMarkdown(
+                studyPlainAnswer('${t['answer'] ?? ''}'),
+                allowRemoteImages: false,
               ),
+              for (final e in studyTurnEvidence(t) ?? <Map>[])
+                TextButton(
+                  onPressed: () => widget.owner._drawerCitation(e),
+                  child: Text('${e['label'] ?? e['id']}'),
+                ),
+            ],
           ],
-        ],
+        ),
       );
     },
   );

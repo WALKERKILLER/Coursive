@@ -16,7 +16,7 @@ extension _CanvasScene on StudyCanvasState {
     final d = document;
     if (d == null) return const Center(child: CircularProgressIndicator());
     for (final card in d.cards) {
-      if (card.passageLinked &&
+      if (card.derivedAsideCard &&
           card.collapsed &&
           card.unfoldedLayoutWidth == null) {
         _fitFoldedAside(card);

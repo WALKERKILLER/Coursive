@@ -170,7 +170,7 @@ func TestStudyCanvasAuthenticatedRoutes(t *testing.T) {
 	d.Objects = append(d.Objects, imported.Objects...)
 	d.Objects = append(d.Objects, library.StudyObject{
 		ID: "connection-target", Type: "text", Layer: "main", X: 430, Y: 10,
-		W: 240, H: 100, Title: "Target",
+		W: 240, H: 100, Title: "Target", FitContent: true,
 	})
 	link := library.StudyConnection{
 		ID: "fixture-edge", From: imported.Objects[0].ID, To: "connection-target",
@@ -181,6 +181,19 @@ func TestStudyCanvasAuthenticatedRoutes(t *testing.T) {
 	if w = call("PUT", p, string(b), "fixture"); w.Code != 200 {
 		t.Fatal(w.Code, w.Body.String())
 	}
+	t.Run("fit_content survives a canvas save and read", func(t *testing.T) {
+		read := call("GET", p, "", "fixture")
+		var saved library.StudyDocument
+		if read.Code != http.StatusOK || json.Unmarshal(read.Body.Bytes(), &saved) != nil {
+			t.Fatal(read.Code, read.Body.String())
+		}
+		for _, card := range saved.Objects {
+			if card.ID == "connection-target" && card.FitContent {
+				return
+			}
+		}
+		t.Fatal("saved fit_content was lost")
+	})
 	t.Run("desk map reads stored card relationships", func(t *testing.T) {
 		session := call("POST", "/api/desk/lecture/l/sessions", "{}", "fixture")
 		var grant struct{ Key string }

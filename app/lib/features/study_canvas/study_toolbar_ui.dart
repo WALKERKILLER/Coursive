@@ -216,10 +216,28 @@ extension _StudyToolbars on StudyCanvasState {
   Widget _fixedTopBars() {
     // 返回 stands alone; the rest of each side is one group.
     final nav = _navigationActions();
-    final navigation = _topButtons('navigation', [
-      nav.take(1).toList(),
-      nav.skip(1).toList(),
-    ], key: _moduleKey);
+    final navigation = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _topButtons('navigation', [
+          nav.take(1).toList(),
+          nav.skip(1).toList(),
+        ], key: _moduleKey),
+        AnimatedSize(
+          duration: Motion.durationOf(context, Motion.short3),
+          child: _bookmarks.isEmpty || _focusedMaterial != null
+              ? const SizedBox.shrink()
+              : GlassSurface(
+                  radius: Corners.full,
+                  child: TextButton.icon(
+                    onPressed: _goBack,
+                    icon: const Icon(Icons.reply_rounded, size: 16),
+                    label: Text(l10n.studyPreviousView),
+                  ),
+                ),
+        ),
+      ],
+    );
     final actions = _topButtons('actions', [
       [_canvasMenu()],
     ]);
@@ -248,7 +266,20 @@ extension _StudyToolbars on StudyCanvasState {
         child: _stackTopBars
             ? Column(
                 children: [
-                  Row(children: [navigation, const Spacer(), actions]),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: navigation,
+                          ),
+                        ),
+                      ),
+                      actions,
+                    ],
+                  ),
                   const SizedBox(height: Space.sm),
                   Align(alignment: Alignment.topCenter, child: tools),
                 ],
@@ -258,7 +289,10 @@ extension _StudyToolbars on StudyCanvasState {
                   Expanded(
                     child: Align(
                       alignment: Alignment.centerLeft,
-                      child: navigation,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: navigation,
+                      ),
                     ),
                   ),
                   Expanded(flex: 3, child: Center(child: tools)),
@@ -570,7 +604,7 @@ extension _StudyToolbars on StudyCanvasState {
 
   void _locateMaterial(StudyCard card) {
     if (document?.cards.contains(card) != true) return;
-    if (card.passageLinked) {
+    if (card.derivedAsideCard) {
       _centerInReadingArea(card.visualBounds, fromStart: true);
       return;
     }
