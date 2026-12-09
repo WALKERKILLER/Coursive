@@ -12,6 +12,33 @@ import 'package:coursive/features/study_canvas/study_document.dart';
 import 'support/assistant_models.dart' show FakeApi, FakeApp;
 
 void main() {
+  testWidgets('CLI provider discloses cloud processing on the model page and picker', (t) async {
+    final api = FakeApi(), owner = FakeApp(api);
+    final assistant = AssistantController(owner, ScreenContext(), PlayerHub());
+    final data = {
+      'providers': [{
+        'id': 'antigravity-cli', 'name': 'Antigravity CLI', 'configured': true,
+        'models': [{'id': 'demo', 'name': 'Demo', 'available': true}],
+      }],
+    };
+    assistant.models = data;
+    await t.pumpWidget(ChangeNotifierProvider.value(value: assistant,
+      child: const MaterialApp(home: ModelsPage())));
+    api.read!.complete(data);
+    await t.pumpAndSettle();
+    final label = find.textContaining('本地登录 · 云端推理');
+    final destination = find.textContaining('发送至 Google');
+    await t.ensureVisible(destination);
+    expect(label, findsOneWidget);
+    await t.tap(destination);
+    await t.pumpAndSettle();
+    expect(find.byType(SearchBar), findsOneWidget);
+    expect(destination.hitTestable(), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+    assistant.dispose();
+    owner.dispose();
+  });
+
   testWidgets(
     'canvas sidebar offers the same usable model picker without overflow',
     (t) async {

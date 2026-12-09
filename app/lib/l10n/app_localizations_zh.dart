@@ -10,6 +10,12 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get modelsCliCloud => '本地登录 · 云端推理';
+
+  @override
+  String get modelsCliCloudDetails => '提示词与选中资料将通过本机登录的账号发送至 Google 处理。';
+
+  @override
   String get appTitle => 'Coursive';
 
   @override

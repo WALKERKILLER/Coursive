@@ -324,12 +324,19 @@ class _ProviderTile extends StatelessWidget {
     final models = jsonList(p['models']);
     final available = models.where((m) => (m as Map)['available'] == true).length;
     final preset = presetFor('${p['id']}');
+    final isLocalCli = p['id'] == 'antigravity-cli';
     return Material(
       color: cs.surfaceContainer,
       borderRadius: BorderRadius.circular(Corners.lg),
       child: InkWell(
         borderRadius: BorderRadius.circular(Corners.lg),
-        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ProviderSetupPage.existing(provider: p))),
+        onTap: () => isLocalCli
+            ? showModelPicker(context)
+            : Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => ProviderSetupPage.existing(provider: p),
+                ),
+              ),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(Space.lg, Space.md, Space.md, Space.md),
           child: Row(children: [
@@ -351,11 +358,17 @@ class _ProviderTile extends StatelessWidget {
                 Text(
                   [
                     p['configured'] == true ? l10n.modelsAvailableCount(available) : l10n.modelsNoKey,
-                    if ('${p['key_hint']}'.isNotEmpty) '${p['key_hint']}',
-                    if (p['custom'] == true) l10n.commonCustom else l10n.commonBuiltIn,
+                    if ((p['key_hint'] as String? ?? '').isNotEmpty) '${p['key_hint']}',
+                    if (isLocalCli)
+                      l10n.modelsCliCloud
+                    else if (p['custom'] == true)
+                      l10n.commonCustom
+                    else
+                      l10n.commonBuiltIn,
                   ].join(' · '),
                   style: tt.bodySmall?.copyWith(color: p['configured'] == true ? cs.onSurfaceVariant : cs.error),
                 ),
+                if (isLocalCli) Text(l10n.modelsCliCloudDetails, style: tt.bodySmall),
               ]),
             ),
             const Icon(Icons.chevron_right_rounded),
@@ -495,6 +508,11 @@ class _ModelPickerState extends State<_ModelPicker> {
                               ],
                             ),
                           ),
+                          if (p['id'] == 'antigravity-cli')
+                            Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: Space.lg),
+                              child: Text('${l10n.modelsCliCloud}。${l10n.modelsCliCloudDetails}', style: tt.bodySmall),
+                            ),
                           for (final m in ms)
                             ListTile(
                               shape: RoundedRectangleBorder(

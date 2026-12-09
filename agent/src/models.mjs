@@ -13,6 +13,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { ModelRuntime } from "@earendil-works/pi-coding-agent";
 import { Catalog } from "./catalog.mjs";
+import { AGY_PROVIDER_ID, registerAntigravityCliProvider } from "./antigravity-cli.mjs";
 import { entryFrom } from "./usage.mjs";
 
 export const DATA_DIR = process.env.AGENT_DATA_DIR ?? join(homedir(), ".local/share/coursive/agent");
@@ -97,6 +98,12 @@ export class ModelPipeline {
 		for (const [provider, key] of Object.entries(keys)) {
 			if (key) await runtime.setRuntimeApiKey(provider, key).catch(() => {});
 		}
+		void registerAntigravityCliProvider(runtime, {
+			dataDir: DATA_DIR,
+			onRefresh: () => {
+				if (this.runtime === runtime) for (const fn of this.listeners) fn();
+			},
+		}).then(reg => reg?.refreshed).catch(() => {});
 		this.runtime = runtime;
 		for (const fn of this.listeners) fn();
 	}
@@ -107,7 +114,7 @@ export class ModelPipeline {
 		const { provider, model } = this.prefs;
 		const available = await rt.getAvailable();
 		const picked = provider && model ? available.find((m) => m.provider === provider && m.id === model) : undefined;
-		return provider || model ? picked : available[0];
+		return provider || model ? picked : available.find(m => m.provider !== AGY_PROVIDER_ID);
 	}
 
 	/** The configured vision model, when it is usable and accepts images. */

@@ -48,13 +48,13 @@ export async function installedCodex() {
   return runtime && adapter ? { runtime, adapter } : null;
 }
 
-function providerEnv(names) {
+export function providerEnv(names, source = process.env) {
   const allowed = new Set([
     "HOME", "USERPROFILE", "PATH", "LOCALAPPDATA", "APPDATA", "SYSTEMROOT",
     "SystemRoot", "TMP", "TEMP", "TMPDIR", "LANG", "HTTPS_PROXY", "HTTP_PROXY", "NO_PROXY",
     ...names,
   ]);
-  return Object.fromEntries(Object.entries(process.env).filter(([name]) => allowed.has(name)));
+  return Object.fromEntries(Object.entries(source).filter(([name]) => allowed.has(name)));
 }
 
 export const codexEnv = () => providerEnv(["CODEX_HOME", "OPENAI_API_KEY", "CODEX_API_KEY"]);

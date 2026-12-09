@@ -141,14 +141,18 @@ class ProviderLogo extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final preset = presetFor(providerId);
+    final logoAsset = preset?.logo ??
+        (providerId == 'antigravity-cli' ? 'gemini-color.svg' : null);
     final inner = size * 0.6;
     Widget mark;
-    if (preset != null) {
+    if (logoAsset != null) {
       mark = SvgPicture.asset(
-        'assets/providers/${preset.logo}',
+        'assets/providers/$logoAsset',
         width: inner,
         height: inner,
-        colorFilter: preset.mono ? ColorFilter.mode(cs.onSurface, BlendMode.srcIn) : null,
+        colorFilter: (preset?.mono == true)
+            ? ColorFilter.mode(cs.onSurface, BlendMode.srcIn)
+            : null,
       );
     } else if (networkLogo != null) {
       mark = SvgPicture.network(

@@ -94,6 +94,18 @@ abstract class AppLocalizations {
   /// A list of this localizations delegate's supported locales.
   static const List<Locale> supportedLocales = <Locale>[Locale('zh')];
 
+  /// No description provided for @modelsCliCloud.
+  ///
+  /// In zh, this message translates to:
+  /// **'本地登录 · 云端推理'**
+  String get modelsCliCloud;
+
+  /// No description provided for @modelsCliCloudDetails.
+  ///
+  /// In zh, this message translates to:
+  /// **'提示词与选中资料将通过本机登录的账号发送至 Google 处理。'**
+  String get modelsCliCloudDetails;
+
   /// No description provided for @appTitle.
   ///
   /// In zh, this message translates to:

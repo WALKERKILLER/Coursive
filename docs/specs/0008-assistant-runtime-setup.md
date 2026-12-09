@@ -1,6 +1,7 @@
 # Assistant runtime setup
 
 Artifact-Version: 1
+Spec-Revision: 2
 Status: Approved
 
 ## Intent
@@ -13,6 +14,12 @@ This downloads and runs executables, so the sources are fixed (two mirrors of th
 Non-goals: installing or updating a system Node.js, upgrading the agent's dependencies (the lockfile decides), custom mirror URLs, automatic updates of the managed Node.js.
 
 ## Contract
+
+### Subscription CLI inference
+
+When the learner selects Antigravity CLI, the host sends the question and included context to Google using the locally signed-in CLI. The model settings and picker identify this destination. Discovery uses a bounded, dated model cache and a background refresh. An offline service cannot delay the host listener. The host never imports the CLI account token.
+
+Each turn uses an empty temporary working directory, an allowlisted environment, sandbox and plan mode, disabled slash commands and session-scoped deny rules for filesystem, terminal, web and MCP operations. User text and tool results are escaped within the prompt frames. The host bounds protocol lines and total output, returns classified errors, and stops the child process tree before reporting cancellation or removing the working directory. Windows launches an executable directly.
 
 ### State
 `GET /api/agent/runtime` →
@@ -54,6 +61,7 @@ coursive-daemon uses `-node` when given (`source: flag`); otherwise the Node.js 
 - Live: with `COURSIVE_NODE` pointing nowhere and no system Node.js on `PATH`, the app installs Node.js into the data directory and the assistant starts.
 
 ## Evidence
+- [CLI policy, bounded streaming, cancellation and discovery tests](../../agent/src/antigravity-cli.test.mjs) and [model settings and picker tests](../../app/test/model_picker_scroll_test.dart).
 - coursive-daemon: [agentenv.go](../../daemon/internal/agentenv/agentenv.go) with [agentenv_test.go](../../daemon/internal/agentenv/agentenv_test.go) (full install with a fake Node, checksum mismatch, version resolution, archive entries escaping the target refused, the npm time limit, a second start refused while one runs); supervisor restart in [supervisor.go](../../daemon/internal/agent/supervisor.go) with [supervisor_test.go](../../daemon/internal/agent/supervisor_test.go); routes in [server.go](../../daemon/internal/server/server.go).
 - App: [runtime_setup.dart](../../app/lib/features/assistant/runtime_setup.dart) with [runtime_setup_test.dart](../../app/test/runtime_setup_test.dart) (mirror choice, progress events, failure and retry); entry points in the assistant panel and 设置 → 助手 → 运行环境.
 - Live check (2026-10-21, release build): `GET /api/agent/runtime` reported the system Node.js (`source: flag`) and the agent's dependencies as ready.
