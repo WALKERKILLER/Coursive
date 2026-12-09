@@ -8,6 +8,7 @@ CREATE TABLE IF NOT EXISTS meta (
 );
 
 CREATE TABLE IF NOT EXISTS courses (
+  description TEXT NOT NULL DEFAULT '',
   id            TEXT PRIMARY KEY,          -- the source's course id
   source        TEXT NOT NULL DEFAULT '',  -- source id; '' predates sources
   url           TEXT NOT NULL DEFAULT '',  -- the course on its platform
@@ -32,6 +33,7 @@ CREATE TABLE IF NOT EXISTS courses (
 );
 
 CREATE TABLE IF NOT EXISTS lectures (
+  sort_order INTEGER,
   id           TEXT PRIMARY KEY,           -- the source's lecture id
   course_id    TEXT NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
   title        TEXT NOT NULL DEFAULT '',
@@ -128,6 +130,7 @@ CREATE TABLE IF NOT EXISTS jobs (
   error       TEXT NOT NULL DEFAULT '',
   created_at  INTEGER NOT NULL,
   updated_at  INTEGER NOT NULL,
+  desk_owner TEXT NOT NULL DEFAULT '',
   verify_legacy_parse INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS jobs_by_state ON jobs(state, created_at);
@@ -206,6 +209,7 @@ CREATE TABLE IF NOT EXISTS activity_reports (
 
 -- Practice quizzes (docs/specs/0002-tutor-quiz-cards.md), mirrored to quizzes/<id>.json.
 CREATE TABLE IF NOT EXISTS quizzes (
+  canvas_id TEXT NOT NULL DEFAULT '',
   id         TEXT PRIMARY KEY,
   title      TEXT NOT NULL,
   course_id  TEXT NOT NULL DEFAULT '',
@@ -239,4 +243,10 @@ CREATE TABLE IF NOT EXISTS canvas_visits (
   id TEXT NOT NULL,
   opened_at INTEGER NOT NULL,
   PRIMARY KEY(kind,id)
+);
+
+-- Device-local canvas views reported by the foreground app.
+CREATE TABLE IF NOT EXISTS desk_viewports (
+  canvas_id TEXT PRIMARY KEY,
+  x REAL NOT NULL, y REAL NOT NULL, width REAL NOT NULL, height REAL NOT NULL
 );

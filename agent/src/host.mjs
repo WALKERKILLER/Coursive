@@ -969,6 +969,10 @@ route("POST", "/bot/reset", async () => {
 	await bot.setSession(null);
 	return botView();
 });
+route("POST", "/bot/memory/desk-compare", async req => {
+    const {path, expected, content} = await body(req);
+    return memory.deskCompare(path, expected, content);
+});
 route("GET", "/bot/memory", async () => memory.list());
 route("GET", "/bot/memory/file", async (req) => memory.read(new URL(req.url, "http://x").searchParams.get("path")));
 route("PUT", "/bot/memory/file", async (req) => {

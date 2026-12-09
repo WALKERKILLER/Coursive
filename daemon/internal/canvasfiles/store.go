@@ -329,7 +329,7 @@ func Save(root *os.Root, base View, raw []byte) (View, error) {
 	return save(root, base, raw, "")
 }
 
-func save(root *os.Root, base View, raw []byte, decisionID string) (View, error) {
+func save(root *os.Root, base View, raw []byte, decisionID string, patches ...DeskPatch) (View, error) {
 	current, err := ReadAt(root, "")
 	if err != nil {
 		return View{}, err
@@ -347,7 +347,7 @@ func save(root *os.Root, base View, raw []byte, decisionID string) (View, error)
 	if decisionID != "" {
 		if err = preserveDeskParts(s, current, raw, decisionID, func(key, hash string) ([]byte, error) {
 			return readVerifiedPart(root, key, hash)
-		}); err != nil {
+		}, patches...); err != nil {
 			return View{}, err
 		}
 	}

@@ -24,6 +24,7 @@ import (
 )
 
 type deskPreparation struct {
+	Course      string         `json:"course_id,omitempty"`
 	Credential  [32]byte       `json:"-"`
 	Size        int64          `json:"size"`
 	Fingerprint string         `json:"sha256"`
@@ -60,6 +61,18 @@ func (s *Server) describePreparation(ctx context.Context, q studyTaskInput) (*de
 			return nil, apiError{503, "MinerU 不可用"}
 		}
 		st := parser.Status()
+		summary, e := s.Lib.CanvasSummaryOf(ctx, q.Canvas)
+		if e != nil {
+			return nil, e
+		}
+		if q.Course != "" {
+			if e = s.checkCourse(ctx, q.Canvas, q.Course); e != nil {
+				return nil, e
+			}
+			v.Course = q.Course
+		} else if len(summary.PackIDs) == 1 {
+			v.Course = summary.PackIDs[0]
+		}
 		v.Provider = "MinerU"
 		v.Destination = mineru.UploadRequestEndpoint(st.Mode)
 		v.Mode = st.Mode
@@ -125,6 +138,11 @@ func (s *Server) runPreparation(ctx context.Context, a *appAction, q studyTaskIn
 			if a.State != "pending" || !s.hasPreparationGrant(a) || ctx.Err() != nil {
 				s.bridge.mu.Unlock()
 				return context.Canceled
+			}
+			if s.rememberedCloud(expected) {
+				permitted = raw
+				s.bridge.mu.Unlock()
+				return s.checkPreparation(ctx, q, expected)
 			}
 			a.Phase = "upload"
 			a.Challenge = rand.Text()
@@ -237,7 +255,8 @@ func (s *Server) prepareLocalTranscript(ctx context.Context, q studyTaskInput, e
 		suffix += fmt.Sprintf("-%d-%d", offset, q.Range[1])
 	}
 	out := strings.TrimSuffix(q.Path, path.Ext(q.Path)) + ".asr-" + suffix + ".srt"
-	_, e = s.Lib.UploadFolderMaterial(ctx, q.Canvas, out, strings.NewReader(body.String()))
+	item, e := s.Lib.UploadDeskTranscript(ctx, q.Canvas, out, strings.NewReader(body.String()))
+	created := e == nil
 	if errors.Is(e, library.ErrStudyConflict) {
 		saved, readErr := s.Lib.OpenFolderMaterial(ctx, q.Canvas, out)
 		if readErr == nil {
@@ -252,7 +271,7 @@ func (s *Server) prepareLocalTranscript(ctx context.Context, q studyTaskInput, e
 		return nil, e
 	}
 	s.notifyDeskFolder(q.Canvas)
-	return map[string]any{"path": out, "source_sha256": expected.Fingerprint, "segments": len(lines), "engine": "sherpa-onnx"}, nil
+	return map[string]any{"path": out, "created": created, "entry_version": item.DeskVersion, "sha256": digest([]byte(body.String())), "source_sha256": expected.Fingerprint, "segments": len(lines), "engine": "sherpa-onnx"}, nil
 }
 func deskSRT(ms int64) string {
 	d := time.Duration(ms) * time.Millisecond

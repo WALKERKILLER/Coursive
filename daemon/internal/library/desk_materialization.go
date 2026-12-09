@@ -12,7 +12,7 @@ func normalizeDeskOperations(d *DeskDraft, version int) error {
 	for i := range d.Operations {
 		op := &d.Operations[i]
 		if op.RequestedWidth != nil || op.RequestedHeight != nil {
-			if version < 2 || op.Op != "add" || !validDeskDimension(op.RequestedWidth, 240, 1400) || !validDeskDimension(op.RequestedHeight, 120, 1800) {
+			if version < 2 || (op.Op != "add" && op.Op != "update") || !validDeskDimension(op.RequestedWidth, 240, 1400) || !validDeskDimension(op.RequestedHeight, 120, 1800) {
 				return ErrStudyInvalid
 			}
 		}
@@ -47,6 +47,14 @@ func normalizeDeskOperations(d *DeskDraft, version int) error {
 					op.Width, op.Height = 560, 420
 				}
 			}
+		case "update":
+			if op.Format != "" && op.Format != "text" && op.Format != "markdown" {
+				return ErrStudyInvalid
+			}
+		case "add_quiz_card":
+			if op.QuizID == "" || op.Path != "" || op.LectureID != "" || len(op.Verified) > 0 {
+				return ErrStudyInvalid
+			}
 		case "add_material_card", "add_lecture_card":
 			if version == 0 || op.Format != "" || len(op.Verified) > 0 || op.Text != "" || (op.Op == "add_material_card" && (op.Path == "" || op.MaterialSHA == "" || op.LectureID != "")) || (op.Op == "add_lecture_card" && (op.LectureID == "" || op.Path != "")) {
 				return ErrStudyInvalid
@@ -70,7 +78,7 @@ func validDeskDimension(value *float64, low, high float64) bool {
 
 func richDeskDraft(d DeskDraft) bool {
 	for _, op := range d.Operations {
-		if len(op.Verified) > 0 || op.Op == "add_material_card" || op.Op == "add_lecture_card" {
+		if len(op.Verified) > 0 || op.Op == "add_material_card" || op.Op == "add_lecture_card" || op.Op == "add_quiz_card" {
 			return true
 		}
 	}

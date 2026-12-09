@@ -22,15 +22,16 @@ import (
 // slide addresses.
 
 type courseMeta struct {
-	ID       string          `json:"id"`
-	Title    string          `json:"title"`
-	Alias    string          `json:"alias"`
-	Teacher  string          `json:"teacher"`
-	Teachers json.RawMessage `json:"teachers"`
-	College  string          `json:"college"`
-	Term     string          `json:"term"`
-	Source   string          `json:"source"`
-	URL      string          `json:"source_url"`
+	Description string          `json:"description,omitempty"`
+	ID          string          `json:"id"`
+	Title       string          `json:"title"`
+	Alias       string          `json:"alias"`
+	Teacher     string          `json:"teacher"`
+	Teachers    json.RawMessage `json:"teachers"`
+	College     string          `json:"college"`
+	Term        string          `json:"term"`
+	Source      string          `json:"source"`
+	URL         string          `json:"source_url"`
 }
 
 func isoUnix(s string) int64 {
@@ -103,7 +104,7 @@ func (l *Library) reindexLectures(ctx context.Context) (int, error) {
 			continue
 		}
 		if l.Store.AdoptCourse(ctx, store.Course{ID: cm.ID, Title: cm.Title, Alias: cm.Alias, Teacher: cm.Teacher,
-			Teachers: cm.Teachers, College: cm.College, Term: cm.Term, Source: cm.Source, URL: cm.URL, Dir: cdir}) != nil {
+			Teachers: cm.Teachers, College: cm.College, Description: cm.Description, Term: cm.Term, Source: cm.Source, URL: cm.URL, Dir: cdir}) != nil {
 			continue
 		}
 		lectures, _ := fs.ReadDir(library, cdir)
@@ -119,7 +120,7 @@ func (l *Library) reindexLectures(ctx context.Context) (int, error) {
 			if _, err := readLibraryManifest(ctx, root, dir+"/lecture.json", &lm); err != nil || lm.ID == "" || lm.CourseID != cm.ID {
 				continue
 			}
-			if l.Store.AdoptLecture(ctx, store.Lecture{ID: lm.ID, CourseID: lm.CourseID, Title: lm.Title, Date: lm.Date,
+			if l.Store.AdoptLecture(ctx, store.Lecture{ID: lm.ID, CourseID: lm.CourseID, Title: lm.Title, Order: lm.Order, Date: lm.Date,
 				BeginAt: isoUnix(lm.BeginAt), EndAt: isoUnix(lm.EndAt), Lecturer: lm.Lecturer, Room: lm.Room, URL: lm.URL,
 				HasPlayback: lm.DurationS > 0, DurationS: lm.DurationS, Dir: dir}) != nil {
 				continue

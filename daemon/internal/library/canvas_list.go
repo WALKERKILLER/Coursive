@@ -383,6 +383,13 @@ func (l *Library) CreateCanvas(ctx context.Context, title string, packs []string
 	return l.CanvasSummaryOf(ctx, "nb:"+n.ID)
 }
 
+func (l *Library) CreateDeskCanvas(ctx context.Context, operation, title string, packs []string) (CanvasSummary, error) {
+	n, e := l.createNotebookID(ctx, materialHash([]byte(operation))[:32], title, packs)
+	if e != nil {
+		return CanvasSummary{}, e
+	}
+	return l.CanvasSummaryOf(ctx, "nb:"+n.ID)
+}
 func (l *Library) PatchCanvas(ctx context.Context, id string, p CanvasPatch) (CanvasSummary, error) {
 	kind, raw, err := SplitCanvasID(id)
 	if err != nil {

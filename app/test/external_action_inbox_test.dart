@@ -62,6 +62,72 @@ class _App extends AppState {
 }
 
 void main() {
+  testWidgets('navigation undo returns to the same screen only for its own route', (t) async {
+    final app = _App();
+    late BuildContext shell;
+    await t.pumpWidget(MaterialApp(
+      home: Builder(builder: (context) {
+        shell = context;
+        return const Scaffold(body: Text('Library'));
+      }),
+    ));
+    final inbox = ExternalActionInbox(app, shell);
+    final nav = Navigator.of(shell);
+    void push(String id) {
+      nav.push(MaterialPageRoute<void>(
+        settings: RouteSettings(name: '/desk-action/$id'),
+        builder: (_) => Scaffold(body: Text(id)),
+      ));
+    }
+    void undo(String id) => app.stream.add({
+      'type': 'desk_restore_canvas',
+      'data': {'request_id': id},
+    });
+
+    push('first');
+    await t.pumpAndSettle();
+    push('second');
+    await t.pumpAndSettle();
+    undo('first');
+    await t.pumpAndSettle();
+    expect(find.text('second'), findsOneWidget);
+    undo('second');
+    await t.pumpAndSettle();
+    expect(find.text('first'), findsOneWidget);
+    undo('first');
+    await t.pumpAndSettle();
+    expect(find.text('Library'), findsOneWidget);
+    inbox.dispose();
+    await app.stream.close();
+  });
+
+  testWidgets('completed task leaves the foreground interactive and offers shared undo', (t) async {
+    final app = _App();
+    late BuildContext shell;
+    var taps=0;
+    await t.pumpWidget(MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      locale: const Locale('zh'),
+      home: Builder(builder: (ctx) {
+        shell=ctx;
+        return Scaffold(body: Center(child: TextButton(onPressed: () => taps++,child: const Text('继续学习'))));
+      }),
+    ));
+    final inbox=ExternalActionInbox(app,shell);
+    app.stream.add({'type':'desk_receipt','data':{'receipt_id':'receipt-test'}});
+    await t.pumpAndSettle();
+    expect(find.text('外部助手已完成操作'),findsOneWidget);
+    expect(find.byKey(const ValueKey('external-action-card')),findsNothing);
+    await t.tap(find.text('继续学习'));
+    expect(taps,1);
+    await t.tap(find.text('撤销'));
+    await t.pumpAndSettle();
+    expect(app.api.decisions,['/api/desk-actions/receipt-test/undo']);
+    inbox.dispose();
+    await app.stream.close();
+  });
+
   testWidgets(
     'one request follows a pushed canvas and accepts or dismisses there',
     (t) async {

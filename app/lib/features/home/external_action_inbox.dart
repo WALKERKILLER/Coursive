@@ -17,9 +17,21 @@ class ExternalActionInbox with WidgetsBindingObserver {
   }) {
     WidgetsBinding.instance.addObserver(this);
     FocusManager.instance.addListener(_onRouteActivity);
-    _events = app.events
-        .where((event) => event['type'] == 'desk_action')
-        .listen((_) => refresh());
+    _events = app.events.listen((event) {
+      final data = event['data'];
+      if (event['type'] == 'desk_action') unawaited(refresh());
+      if (event['type'] == 'desk_receipt' && data is Map && data['receipt_id'] is String) {
+        _offerScheduleUndo(data['receipt_id'] as String, task: true);
+      }
+      if (event['type'] == 'desk_restore_canvas' && data is Map) {
+        final action = data['request_id'];
+        final route = _topRoute();
+        if (action is String && route?.settings.name == '/desk-action/$action') {
+          // Return through the canvas's normal save-on-back handler.
+          unawaited(route!.navigator!.maybePop());
+        }
+      }
+    });
     app.addListener(_connectionChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _attachSecondaryAnimation();
@@ -190,6 +202,7 @@ class ExternalActionInbox with WidgetsBindingObserver {
           unawaited(
             navigate(context, {
               'id': nav['canvas_id'],
+              'desk_request_id': nav['request_id'],
               'title': (nav['input'] as Map?)?['title'] ?? '',
             }).catchError((Object error) {
               _opening = null;
@@ -488,9 +501,10 @@ class ExternalActionInbox with WidgetsBindingObserver {
     final provider = request['phase'] == 'provider';
     if (_deciding) return;
     _deciding = true;
+    bool remember = false;
     final yes = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => StatefulBuilder(builder: (ctx, update) => AlertDialog(
         title: Text(provider ? l.bridgeCloudProvider : l.bridgeCloudUpload),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -499,6 +513,13 @@ class ExternalActionInbox with WidgetsBindingObserver {
             Text(provider ? l.bridgeCloudHelp : l.bridgeUploadHelp),
             const SizedBox(height: 12),
             ExternalActionDetails(request: request),
+            if (request['can_remember_cloud'] == true)
+              CheckboxListTile(
+                title: Text(l.deskRememberCloud),
+                subtitle: Text('${request['preparation']?['course_id'] ?? ''}'),
+                value: remember,
+                onChanged: (v) => update(() => remember = v ?? false),
+              ),
           ],
         ),
         actions: [
@@ -511,13 +532,14 @@ class ExternalActionInbox with WidgetsBindingObserver {
             child: Text(provider ? l.bridgeCloudProvider : l.bridgeCloudUpload),
           ),
         ],
-      ),
+      )),
     );
     _deciding = false;
     if (_closed || !context.mounted || _shown != _requestKey(request)) return;
     await _decide(
       request['request_id'],
       yes == true ? 'consent' : 'dismiss',
+      remember: remember,
       challenge: yes == true ? request['challenge'] : null,
     );
   }
@@ -527,6 +549,7 @@ class ExternalActionInbox with WidgetsBindingObserver {
     String action, {
     String? challenge,
     bool trust = false,
+    bool remember = false,
   }) async {
     if (_deciding) return;
     _deciding = true;
@@ -535,7 +558,7 @@ class ExternalActionInbox with WidgetsBindingObserver {
       final result = await app.api.post(
         '/api/desk-actions/$id/$action',
         challenge != null
-            ? {'challenge': challenge}
+            ? {'challenge': challenge, if (remember) 'remember_course': true}
             : trust
             ? {'trust_canvas': true}
             : null,
@@ -559,7 +582,7 @@ class ExternalActionInbox with WidgetsBindingObserver {
     CanvasToolbarLayout.bottom(MediaQuery.sizeOf(context).width),
   );
 
-  void _offerScheduleUndo(String id) {
+  void _offerScheduleUndo(String id, {bool task = false}) {
     _clearScheduleBanner();
     late final OverlayEntry entry;
     entry = OverlayEntry(
@@ -607,7 +630,7 @@ class ExternalActionInbox with WidgetsBindingObserver {
                           const SizedBox(width: 10),
                           Expanded(
                             child: Text(
-                              l.bridgeScheduleAdded,
+                              task ? l.deskTaskFinished : l.bridgeScheduleAdded,
                               style: tt.bodyMedium?.copyWith(
                                 color: cs.onSurface,
                               ),
@@ -624,9 +647,18 @@ class ExternalActionInbox with WidgetsBindingObserver {
                             onPressed: () async {
                               _clearScheduleBanner();
                               try {
-                                await app.api.post(
-                                  '/api/desk-actions/$id/undo',
-                                );
+                                final result = await app.api.post('/api/desk-actions/$id/undo');
+                                if (context.mounted && result is Map) {
+                                  final retained = result['retained'];
+                                  final skipped = result['unreadable_count'];
+                                  final details = [
+                                    if (retained is List && retained.isNotEmpty) "${l.deskRetained} · ${retained.join(', ')}",
+                                    if (skipped is int && skipped > 0) l.deskUnreadableReceipts(skipped),
+                                  ];
+                                  if (details.isNotEmpty) {
+                                    ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(details.join('\n'))));
+                                  }
+                                }
                               } catch (error) {
                                 _error(error);
                               }

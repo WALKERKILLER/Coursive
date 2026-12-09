@@ -41,6 +41,11 @@ func TestScopedMaterialImportAndSourcedDraft(t *testing.T) {
 	if f.tool(scope, "import_materials", input, 200).(map[string]any)["request_id"] != a["request_id"] {
 		t.Fatal("duplicate")
 	}
+	if a["state"] != "pending" {
+		t.Fatal("ask must review file imports", a)
+	}
+	f.decide(a["request_id"].(string), "accept")
+	a = f.tool(scope, "import_materials", input, 200).(map[string]any)
 	id := a["request_id"].(string)
 	if a["state"] != "accepted" || a["receipt"].(map[string]any)["request_id"] != id {
 		t.Fatal(a)
@@ -176,6 +181,8 @@ func TestFolderRequestRecoveredAfterSessionAndActionReset(t *testing.T) {
 	}
 	args := map[string]any{"request_id": "move-once", "ops": []map[string]string{{"op": "rename", "path": "old.md", "to": "new.md"}}}
 	first := f.tool(scope, "organize_folder", args, 200).(map[string]any)
+	f.decide(first["request_id"].(string), "accept")
+	first = f.tool(scope, "organize_folder", args, 200).(map[string]any)
 	clear(f.server.bridge.actions)
 	lib, e := library.Open(f.server.Lib.Root, f.server.St)
 	if e != nil {

@@ -1,4 +1,7 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'core/app_state.dart';
 
 import 'l10n/l10n.dart';
 import 'core/study_reference.dart';
@@ -50,7 +53,25 @@ void routeReference(
     return;
   }
   if (ref is FileRef) {
-    openLibraryFile(context, ref.path);
+    final citation = ref.citation;
+    if (citation == null) {
+      openLibraryFile(context, ref.path);
+    } else {
+      final source = context.read<AppState>().api.get('/api/desk-bridge/material-citation',citation);
+      showDialog<void>(context:context,builder:(ctx) => AlertDialog(
+        title: Text(ref.path),
+        content: SizedBox(width:700,child:FutureBuilder<dynamic>(future:source,builder:(ctx,snapshot){
+          if(snapshot.hasError) return SelectableText(snapshot.error.toString());
+          if(!snapshot.hasData) return const Center(child:CircularProgressIndicator());
+          final data=snapshot.data as Map;
+          return SingleChildScrollView(child:Column(mainAxisSize: MainAxisSize.min, children:[
+            if(data['data'] case final String png) Image.memory(base64Decode(png)),
+            SelectableText(data['text'] as String? ?? ''),
+          ]));
+        })),
+        actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(MaterialLocalizations.of(ctx).closeButtonLabel))],
+      ));
+    }
     return;
   }
   if (ref is TimeRef && ref.quote == null) {

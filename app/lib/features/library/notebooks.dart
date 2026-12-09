@@ -121,11 +121,13 @@ Future<void> openNotebook(
   String? initialCardId,
   List<XFile> files = const [],
   bool discardIfEmpty = false,
+  RouteSettings? routeSettings,
 }) async {
   final api = context.read<AppState>().api;
   final raw = id.startsWith('nb:') ? id.substring(3) : id;
   final settled = await Navigator.of(context, rootNavigator: true).push<bool>(
     MaterialPageRoute(
+      settings: routeSettings,
       builder: (_) => _NotebookPage(
         id: raw,
         title: title,

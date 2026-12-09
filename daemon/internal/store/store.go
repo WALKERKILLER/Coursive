@@ -55,7 +55,8 @@ func now() int64 { return time.Now().Unix() }
 // ---- courses & lectures ----
 
 type Course struct {
-	ID string `json:"id"`
+	Description string `json:"description,omitempty"`
+	ID          string `json:"id"`
 	// Source is the id of the source the course came from; "" for courses
 	// indexed before sources were recorded, and for local courses.
 	Source       string          `json:"source"`
@@ -103,14 +104,14 @@ func (s *Store) UpsertCourse(ctx context.Context, c Course) error {
 	return err
 }
 
-const courseCols = `c.id,c.source,c.url,c.title,c.teacher,c.teachers_json,c.college,c.term,c.thumb,c.start_at,c.end_at,CASE WHEN c.id LIKE 'local-%' THEN (SELECT COUNT(*) FROM lectures WHERE course_id=c.id) ELSE c.lecture_total END,c.progress,
+const courseCols = `c.description,c.id,c.source,c.url,c.title,c.teacher,c.teachers_json,c.college,c.term,c.thumb,c.start_at,c.end_at,CASE WHEN c.id LIKE 'local-%' THEN (SELECT COUNT(*) FROM lectures WHERE course_id=c.id) ELSE c.lecture_total END,c.progress,
  c.last_sub_id,c.last_learn_at,c.pinned,c.hidden,c.alias,c.color,c.dir,c.synced_at,
  (SELECT COUNT(DISTINCT a.lecture_id) FROM assets a JOIN lectures l ON l.id=a.lecture_id WHERE l.course_id=c.id)`
 
 func scanCourse(sc interface{ Scan(...any) error }) (Course, error) {
 	var c Course
 	var teachers string
-	err := sc.Scan(&c.ID, &c.Source, &c.URL, &c.Title, &c.Teacher, &teachers, &c.College, &c.Term, &c.Thumb, &c.StartAt, &c.EndAt,
+	err := sc.Scan(&c.Description, &c.ID, &c.Source, &c.URL, &c.Title, &c.Teacher, &teachers, &c.College, &c.Term, &c.Thumb, &c.StartAt, &c.EndAt,
 		&c.LectureTotal, &c.Progress, &c.LastSubID, &c.LastLearnAt, &c.Pinned, &c.Hidden, &c.Alias, &c.Color, &c.Dir,
 		&c.SyncedAt, &c.LocalLectures)
 	c.Teachers = json.RawMessage(teachers)
@@ -172,6 +173,7 @@ func (s *Store) SetCourseDir(ctx context.Context, id, dir string) error {
 }
 
 type Lecture struct {
+	Order       *int   `json:"order,omitempty"`
 	ID          string `json:"id"`
 	CourseID    string `json:"course_id"`
 	Title       string `json:"title"`
@@ -227,7 +229,7 @@ func (s *Store) SetLectureDir(ctx context.Context, id, dir string) error {
 	return err
 }
 
-const lectureCols = `l.id,l.course_id,l.title,l.date,l.begin_at,l.end_at,l.lecturer,l.room,l.has_playback,l.url,l.duration_s,l.thumb,l.dir,
+const lectureCols = `l.sort_order,l.id,l.course_id,l.title,l.date,l.begin_at,l.end_at,l.lecturer,l.room,l.has_playback,l.url,l.duration_s,l.thumb,l.dir,
  COALESCE((SELECT group_concat(DISTINCT kind) FROM assets a WHERE a.lecture_id=l.id),''),
  COALESCE((SELECT position_ms FROM playback p WHERE p.lecture_id=l.id),0),
  (SELECT COUNT(*) FROM segments g WHERE g.lecture_id=l.id)`
@@ -235,7 +237,7 @@ const lectureCols = `l.id,l.course_id,l.title,l.date,l.begin_at,l.end_at,l.lectu
 func scanLecture(sc interface{ Scan(...any) error }) (Lecture, error) {
 	var l Lecture
 	var kinds string
-	err := sc.Scan(&l.ID, &l.CourseID, &l.Title, &l.Date, &l.BeginAt, &l.EndAt, &l.Lecturer, &l.Room, &l.HasPlayback,
+	err := sc.Scan(&l.Order, &l.ID, &l.CourseID, &l.Title, &l.Date, &l.BeginAt, &l.EndAt, &l.Lecturer, &l.Room, &l.HasPlayback,
 		&l.URL, &l.DurationS, &l.Thumb, &l.Dir, &kinds, &l.PositionMs, &l.Segments)
 	l.Assets = []string{}
 	if kinds != "" {
@@ -245,7 +247,7 @@ func scanLecture(sc interface{ Scan(...any) error }) (Lecture, error) {
 }
 
 func (s *Store) Lectures(ctx context.Context, courseID string) ([]Lecture, error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT `+lectureCols+` FROM lectures l WHERE l.course_id=? ORDER BY l.begin_at DESC, l.id DESC`, courseID)
+	rows, err := s.DB.QueryContext(ctx, `SELECT `+lectureCols+` FROM lectures l WHERE l.course_id=? ORDER BY l.sort_order IS NULL,l.sort_order,l.begin_at DESC, l.id DESC`, courseID)
 	if err != nil {
 		return nil, err
 	}

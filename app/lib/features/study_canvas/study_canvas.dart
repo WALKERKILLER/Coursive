@@ -65,6 +65,7 @@ import 'package:path/path.dart' as file_path;
 
 import '../player/video_card_hold.dart';
 import '../practice/quiz_models.dart';
+import '../practice/quiz.dart';
 import '../library/canvas_folder_browser.dart';
 import 'study_viewport_culling.dart';
 import 'study_canvas_papers.dart';
@@ -867,7 +868,7 @@ class StudyCanvasState extends State<StudyCanvas>
     if (_externalAttached) {
       unawaited(
         widget.api
-            .post('$_deskPath/focus/$_externalView/close')
+            .post('$_deskPath/focus/$_externalView/close', _externalViewport)
             .then<void>((_) {}, onError: (_) {}),
       );
     }

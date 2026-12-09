@@ -26,6 +26,7 @@ extension _CanvasScene on StudyCanvasState {
     _hasCanvasTools = _canvasToolContributions(context).isNotEmpty;
     return LayoutBuilder(
       builder: (_, size) {
+        final previousViewport = _viewport;
         _motion.viewport = Size(size.maxWidth, size.maxHeight);
         _measureSelectionControls();
         _selectionToolbarDocked =
@@ -41,6 +42,11 @@ extension _CanvasScene on StudyCanvasState {
             size.maxWidth,
             math.max(0, size.maxHeight - 56),
           );
+        }
+        if (_viewport != previousViewport) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) unawaited(_touchExternalDesk());
+          });
         }
         final reader = _focusedMaterial;
         final previousReader = _returnToMaterial;

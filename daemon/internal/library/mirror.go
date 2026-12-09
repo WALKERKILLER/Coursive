@@ -412,11 +412,11 @@ func journalPathValid(rel string) bool {
 func restoreMirrorMove(ctx context.Context, root *os.Root, e journalEntry, stage string, repair bool) error {
 	disposable := stage != "" && (e.Path == stage+"/output" || strings.HasPrefix(e.Path, stage+"/output/"))
 	stagedRemoval := stage != "" && path.Dir(e.MoveTo) == stage
-	if err := checkedStudyDir(root, path.Dir(e.Path), false); err != nil &&
+	if err := checkedLibraryDir(root, path.Dir(e.Path), false); err != nil &&
 		!(disposable && errors.Is(err, os.ErrNotExist)) {
 		return err
 	}
-	if err := checkedStudyDir(root, path.Dir(e.MoveTo), false); err != nil &&
+	if err := checkedLibraryDir(root, path.Dir(e.MoveTo), false); err != nil &&
 		!((disposable || stagedRemoval) && errors.Is(err, os.ErrNotExist)) {
 		return err
 	}

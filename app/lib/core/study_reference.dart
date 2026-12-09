@@ -62,6 +62,15 @@ sealed class CoursiveRef {
         ink: query['ink'] == '1',
       );
     }
+    if (host == 'material' && seg.length == 1 && query['file']?.isNotEmpty == true &&
+        RegExp(r'^[a-f0-9]{64}$').hasMatch(query['sha256'] ?? '')) {
+      return FileRef(query['file']!, citation: {
+        'canvas': seg.first, 'file': query['file']!, 'sha256': query['sha256']!,
+        if (query['page'] != null) 'page': query['page']!,
+        if (query['start'] != null) 'start': query['start']!,
+        if (query['end'] != null) 'end': query['end']!,
+      });
+    }
     if (host == 'file' && seg.isNotEmpty) return FileRef(seg.join('/'));
     return null;
   }
@@ -140,6 +149,7 @@ class CanvasRef extends CoursiveRef {
 
 /// A file in the course library, by its library-relative path.
 class FileRef extends CoursiveRef {
-  const FileRef(this.path);
+  const FileRef(this.path, {this.citation});
+  final Map<String,String>? citation;
   final String path;
 }

@@ -4,13 +4,16 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/json"
+	"maps"
 	"net/http"
 	"path"
 	"slices"
 	"strings"
 	"time"
 
+	"github.com/walkerkiller/coursive/daemon/internal/dl"
 	"github.com/walkerkiller/coursive/daemon/internal/library"
+	"github.com/walkerkiller/coursive/daemon/internal/localasr"
 	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
 
@@ -121,7 +124,7 @@ func (s *Server) stageStudyTask(w http.ResponseWriter, r *http.Request, g appGra
 			}
 		}
 	case "request_material_prepare":
-		if g.View == "" || g.Canvas == "" {
+		if !g.Headless && g.View == "" || g.Canvas == "" {
 			return nil, apiError{403, "请先打开目标画布"}
 		}
 		q.Canvas = g.Canvas
@@ -161,8 +164,14 @@ func (s *Server) stageStudyTask(w http.ResponseWriter, r *http.Request, g appGra
 	if a.Prepare == nil {
 		a.Prepare = descriptor
 	}
-	if a.State == "pending" {
-		s.publishAction(a)
+	if a.State == "pending" && a.Phase == "" {
+		if s.bridge.trust.Mode == "full" && (name != "request_lecture_download" || s.withinDownloadQuota(ctx, a, q)) {
+			if e = s.applyStudyTask(ctx, a); e != nil {
+				return nil, e
+			}
+		} else {
+			s.publishAction(a)
+		}
 	}
 	return s.actionStatus(a), nil
 }
@@ -194,19 +203,27 @@ func (s *Server) applyStudyTask(ctx context.Context, a *appAction) error {
 			if s.Jobs == nil {
 				return apiError{503, "下载队列不可用"}
 			}
-			enqueue = s.Jobs.EnqueueReviewedDownload
+			enqueue = func(ctx context.Context, id string, kinds []string) ([]store.Job, error) {
+				return s.Jobs.EnqueueDeskDownload(ctx, a.ID, id, kinds, a.OwnerReviewed)
+			}
 		}
-		var ids []string
+		var ids, failed []string
 		for _, id := range q.Lectures {
 			rows, e := enqueue(ctx, id, q.Kinds)
 			if e != nil {
-				return e
+				failed = append(failed, id)
 			}
 			for _, job := range rows {
 				ids = append(ids, job.ID)
 			}
 		}
+		if len(ids) == 0 && len(failed) > 0 {
+			return apiError{503, "下载队列不可用"}
+		}
 		a.Receipt = map[string]any{"job_ids": ids}
+		if len(failed) > 0 {
+			a.Receipt["failed_lectures"] = failed
+		}
 	case "request_material_prepare":
 		if a.Phase != "" {
 			return nil
@@ -214,7 +231,7 @@ func (s *Server) applyStudyTask(ctx context.Context, a *appAction) error {
 		if e := s.checkPreparation(ctx, q, a.Prepare); e != nil {
 			return e
 		}
-		if q.Action == "mineru" {
+		if q.Action == "mineru" && !s.rememberedCloud(a.Prepare) {
 			a.Phase = "provider"
 			a.Challenge = rand.Text()
 			s.publishAction(a)
@@ -231,11 +248,12 @@ func (s *Server) applyStudyTask(ctx context.Context, a *appAction) error {
 
 // Called with bridge.mu held while granting the next foreground step.
 func (s *Server) hasPreparationGrant(a *appAction) bool {
-	if !s.bridge.enabled || s.activeDesk().epoch != a.View {
+	s.refreshDeskPolicy()
+	if !s.bridge.enabled || a.View != "" && s.activeDesk().epoch != a.View {
 		return false
 	}
 	for _, g := range s.bridge.grants {
-		if g.Session == a.Session && g.View == a.View && time.Now().Before(g.Until) {
+		if g.Session == a.Session && g.View == a.View && (a.View != "" || s.trustedDeskTarget(s.Ctx, a.Target)) && time.Now().Before(g.Until) {
 			return true
 		}
 	}
@@ -244,6 +262,7 @@ func (s *Server) hasPreparationGrant(a *appAction) bool {
 func (s *Server) decideCloud(w http.ResponseWriter, r *http.Request, a *appAction) (any, error) {
 	var v struct {
 		Challenge string `json:"challenge"`
+		Remember  bool   `json:"remember_course"`
 	}
 	if e := deskBody(w, r, &v); e != nil {
 		return nil, e
@@ -263,6 +282,23 @@ func (s *Server) decideCloud(w http.ResponseWriter, r *http.Request, a *appActio
 		}
 		s.publishAction(a)
 		return nil, e
+	}
+	if v.Remember {
+		if s.bridge.trust.Mode != "full" || a.Prepare.Course == "" {
+			return nil, apiError{403, "需要明确的课程与全库授权"}
+		}
+		p := s.bridge.trust
+		p.Cloud = maps.Clone(p.Cloud)
+		if p.Cloud == nil {
+			p.Cloud = map[string]string{}
+		}
+		p.Cloud[a.Prepare.Course] = cloudGrantFingerprint(a.Prepare)
+		if len(p.Cloud) > 128 {
+			return nil, library.ErrStudyLimit
+		}
+		if e := s.bridge.saveTrust(p); e != nil {
+			return nil, e
+		}
 	}
 	a.Challenge = ""
 	switch a.Phase {
@@ -288,7 +324,9 @@ func (s *Server) startDeskPreparation(a *appAction, q studyTaskInput) {
 		receipt, e := s.runPreparation(ctx, a, q)
 		s.bridge.mu.Lock()
 		defer s.bridge.mu.Unlock()
-		if a.State != "pending" {
+		// A local publish can win the race with revocation. Record its receipt
+		// even when the session closed after the bytes were committed.
+		if a.State != "pending" && e != nil {
 			return
 		}
 		if e != nil {
@@ -313,4 +351,40 @@ func (s *Server) undoDeskSchedule(ctx context.Context, id string) (any, error) {
 	s.bridge.audit.record("schedule_undo", "", "undone", "")
 	s.scheduleChanged(item)
 	return map[string]any{"undone": true, "item_id": item, "undo_available": false}, nil
+}
+
+func cloudGrantFingerprint(d *deskPreparation) string {
+	b, _ := json.Marshal([]any{"coursive/course-cloud/v1", d.Course, d.Provider, d.Destination, d.Mode, d.Options, d.Credential})
+	return digest(b)
+}
+func (s *Server) rememberedCloud(d *deskPreparation) bool {
+	return s.bridge.trust.Mode == "full" && d != nil && d.Course != "" && s.bridge.trust.Cloud[d.Course] == cloudGrantFingerprint(d)
+}
+func (s *Server) withinDownloadQuota(ctx context.Context, a *appAction, q studyTaskInput) bool {
+	n := len(q.Lectures) * len(q.Kinds)
+	for _, lecture := range q.Lectures {
+		for _, kind := range q.Kinds {
+			j, e := s.St.Job(ctx, lecture+"-"+kind)
+			if e == nil && (j.Error == dl.ErrReviewDownloadSize.Error() || j.TotalBytes > 512<<20) {
+				return false
+			}
+		}
+	}
+	for _, other := range s.bridge.actions {
+		if other == a || other.Session != a.Session || other.Name != "request_lecture_download" {
+			continue
+		}
+		ids, _ := other.Receipt["job_ids"].([]string)
+		for _, id := range ids {
+			job, e := s.St.Job(ctx, id)
+			if e != nil || job.State == "queued" || job.State == "running" {
+				n++
+			}
+		}
+	}
+	if n > 4 {
+		return false
+	}
+	free, e := localasr.AvailableBytes(s.Lib.Root)
+	return e == nil && free > int64(n)*(512<<20)+(2<<30)
 }

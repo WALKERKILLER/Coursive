@@ -398,7 +398,7 @@ func (l *Library) writeCourseJSON(c store.Course) error {
 	return writeJSON(filepath.Join(l.Abs(c.Dir), "course.json"), map[string]any{
 		"schema": "coursive/course@1", "id": c.ID, "title": c.Title, "alias": c.Alias, "teacher": c.Teacher,
 		"teachers": c.Teachers, "college": c.College, "term": c.Term,
-		"source": c.Source, "source_url": c.URL,
+		"description": c.Description, "source": c.Source, "source_url": c.URL,
 	})
 }
 

@@ -18,19 +18,19 @@ func (s *Store) AdoptCourse(ctx context.Context, c Course) error {
 	if len(c.Teachers) == 0 {
 		c.Teachers = json.RawMessage("[]")
 	}
-	_, err := s.DB.ExecContext(ctx, `INSERT INTO courses(id,source,url,title,teacher,teachers_json,college,term,alias,dir) VALUES(?,?,?,?,?,?,?,?,?,?)
+	_, err := s.DB.ExecContext(ctx, `INSERT INTO courses(id,source,url,title,teacher,teachers_json,college,term,alias,dir,description) VALUES(?,?,?,?,?,?,?,?,?,?,?)
  ON CONFLICT(id) DO UPDATE SET dir=CASE WHEN courses.dir='' THEN excluded.dir ELSE courses.dir END,
  source=CASE WHEN courses.source='' THEN excluded.source ELSE courses.source END`,
-		c.ID, c.Source, c.URL, c.Title, c.Teacher, string(c.Teachers), c.College, c.Term, c.Alias, c.Dir)
+		c.ID, c.Source, c.URL, c.Title, c.Teacher, string(c.Teachers), c.College, c.Term, c.Alias, c.Dir, c.Description)
 	return err
 }
 
 // AdoptLecture adds a lecture found in the library's files, like AdoptCourse.
 func (s *Store) AdoptLecture(ctx context.Context, l Lecture) error {
-	_, err := s.DB.ExecContext(ctx, `INSERT INTO lectures(id,course_id,title,date,begin_at,end_at,lecturer,room,has_playback,url,duration_s,dir)
- VALUES(?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET dir=CASE WHEN lectures.dir='' THEN excluded.dir ELSE lectures.dir END,
+	_, err := s.DB.ExecContext(ctx, `INSERT INTO lectures(id,course_id,title,date,begin_at,end_at,lecturer,room,has_playback,url,duration_s,dir,sort_order)
+ VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET dir=CASE WHEN lectures.dir='' THEN excluded.dir ELSE lectures.dir END,
  url=CASE WHEN lectures.url='' AND lectures.course_id=excluded.course_id AND (lectures.dir='' OR lectures.dir=excluded.dir) THEN excluded.url ELSE lectures.url END`,
-		l.ID, l.CourseID, l.Title, l.Date, l.BeginAt, l.EndAt, l.Lecturer, l.Room, l.HasPlayback, l.URL, l.DurationS, l.Dir)
+		l.ID, l.CourseID, l.Title, l.Date, l.BeginAt, l.EndAt, l.Lecturer, l.Room, l.HasPlayback, l.URL, l.DurationS, l.Dir, l.Order)
 	return err
 }
 

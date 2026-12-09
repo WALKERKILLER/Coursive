@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:coursive/features/study_canvas/study_document.dart';
+import 'package:coursive/features/practice/quiz.dart';
+import 'support/study_canvas.dart' as fixture;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:coursive/core/api.dart';
@@ -70,6 +73,19 @@ Map<String, dynamic> _quiz() => {
     };
 
 void main() {
+  testWidgets('an external practice card opens the native quiz', (t) async {
+    final doc = StudyDocument();
+    doc.cards.add(StudyCard(id:'exam',type:'practice',layer:'main',rect:const Rect.fromLTWH(50,50,540,480),
+      title:'Reading practice',generation:'desk-quiz',documentId:'z1'));
+    final api=fixture.FixtureApi(doc.json());
+    api.responses['/api/quizzes/z1']=_quiz();
+    final app=_PracticeApp(api);
+    await fixture.open(t,api,wrap:(child)=>ChangeNotifierProvider<AppState>.value(value:app,child:child));
+    final quiz=find.byKey(const ValueKey('native-quiz/z1'));
+    expect(quiz,findsOneWidget);
+    expect(t.widget<QuizCard>(quiz).quiz.id,'z1');
+    await fixture.close(t);
+  });
   testWidgets('answer, reveal, finish and retry mistakes', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await UiPrefs.load();

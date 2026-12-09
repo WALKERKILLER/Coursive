@@ -34,11 +34,11 @@ const (
 
 func toolCapability(name string) appCapability {
 	switch name {
-	case "list_courses", "list_lectures", "list_canvases", "get_action_status":
+	case "undo_action", "list_courses", "list_lectures", "list_canvases", "get_action_status":
 		return catalogMetadata
-	case "create_canvas", "open_canvas", "request_lecture_download", "propose_schedule":
+	case "create_course", "create_lecture", "attach_lecture_materials", "create_canvas", "open_canvas", "request_lecture_download", "propose_schedule":
 		return requestReview
-	case "list_schedule", "request_material_prepare", "import_materials", "organize_folder", "search_library", "list_folder", "read_material_passage", "read_transcript":
+	case "canvas_map", "source_slice", "propose", "get_canvas", "list_annotations", "read_canvas_region", "list_material_pages", "read_material_page", "list_quizzes", "read_quiz_results", "create_quiz", "read_learning_memory", "note_learning_progress", "list_schedule", "request_material_prepare", "import_materials", "organize_folder", "search_library", "list_folder", "read_material_passage", "read_transcript":
 		return workspaceContent
 	}
 	return 0
@@ -51,6 +51,8 @@ const (
 )
 
 type appGrant struct {
+	ReceiptID                   string
+	Headless                    bool
 	Trusted                     bool
 	Caps                        appCapability
 	Session, Canvas, View, Task string
@@ -71,6 +73,9 @@ type appBridge struct {
 	localSpeech asr.Engine
 }
 type appAction struct {
+	OwnerReviewed                          bool             `json:"-"`
+	RememberCloud                          bool             `json:"can_remember_cloud,omitempty"`
+	Journal                                string           `json:"-"`
 	RememberCanvas                         bool             `json:"remember_canvas,omitempty"`
 	Trusted                                bool             `json:"-"`
 	Phase                                  string           `json:"phase,omitempty"`
@@ -329,7 +334,7 @@ func (s *Server) attachApp(w http.ResponseWriter, r *http.Request) {
 	now := time.Now()
 	until := now.Add(canvasIdle)
 	b.grants[sha256.Sum256([]byte(key))] = appGrant{IssuedAt: now, Caps: catalogMetadata | requestReview, Session: session, Until: until}
-	out := map[string]any{"key": key, "session": session, "expires_at": until.Unix(), "trust_policy_supported": true}
+	out := map[string]any{"key": key, "session": session, "expires_at": until.Unix(), "trust_policy_supported": true, "target_canvas_supported": true, "headless_full": b.trust.Mode == "full"}
 	writeJSON(w, 200, out)
 }
 
@@ -391,6 +396,7 @@ func (s *Server) appTool(w http.ResponseWriter, r *http.Request) {
 	b := &s.bridge
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	s.refreshDeskPolicy()
 	b.expire(time.Now())
 	g, ok := b.grants[appBearer(r)]
 	if !b.enabled || !ok || !time.Now().Before(g.Until) {
@@ -407,11 +413,19 @@ func (s *Server) appTool(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, apiError{404, "未知的本机工具"})
 		return
 	}
+	if required == workspaceContent {
+		var err error
+		g, err = s.resolveDeskTarget(w, r, g)
+		if err != nil {
+			writeErr(w, studyError(err))
+			return
+		}
+	}
 	if g.Caps&required == 0 {
 		writeErr(w, apiError{403, "请先确认打开目标画布"})
 		return
 	}
-	result, err := s.runAppTool(w, r, g)
+	result, err := s.trackedDeskTool(w, r, g)
 	if err != nil {
 		if toolCapability(name) == requestReview || name == "import_materials" || name == "organize_folder" || name == "request_material_prepare" {
 			b.audit.record(name, g.Canvas, "failed", "")
@@ -419,7 +433,7 @@ func (s *Server) appTool(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, studyError(err))
 		return
 	}
-	if required == workspaceContent && !s.renewWorkspace(w, appBearer(r)) {
+	if required == workspaceContent && !g.Headless && !s.renewWorkspace(w, appBearer(r)) {
 		w.Header().Set("X-Coursive-Lease-Status", "expired")
 	}
 	writeJSON(w, 200, result)
@@ -427,6 +441,40 @@ func (s *Server) appTool(w http.ResponseWriter, r *http.Request) {
 func (s *Server) runAppTool(w http.ResponseWriter, r *http.Request, g appGrant) (any, error) {
 	name := r.PathValue("tool")
 	switch name {
+	case "create_course", "create_lecture":
+		return s.courseTool(w, r, g, name)
+	case "attach_lecture_materials":
+		return s.attachLectureMaterials(w, r, g)
+	case "undo_action":
+		return s.deskUndoTool(w, r, g)
+	case "read_learning_memory", "note_learning_progress":
+		return s.memoryTool(w, r, g, name)
+	case "list_quizzes", "read_quiz_results", "create_quiz":
+		return s.quizTool(w, r, g, name)
+	case "list_material_pages", "read_material_page":
+		return s.inspectMaterial(w, r, g, name)
+	case "canvas_map", "get_canvas", "source_slice", "propose", "list_annotations", "read_canvas_region":
+		kind, id, err := library.SplitCanvasID(g.Canvas)
+		if err != nil {
+			return nil, err
+		}
+		ctx, err := deskCtx(r.Context(), kind, id)
+		if err != nil {
+			return nil, err
+		}
+		if name == "read_canvas_region" && s.bridge.trust.Mode == "ask" {
+			return nil, apiError{403, "请先授权画布画面检视"}
+		}
+		grant := deskGrant{Session: g.Session, Kind: kind, ID: id, Task: g.Task, View: g.View, Expires: g.Until, External: true, Direct: s.bridge.trust.Mode == "full"}
+		if name == "read_canvas_region" {
+			s.bridge.mu.Unlock()
+			result, e := func() (any, error) { defer s.bridge.mu.Lock(); return s.runDeskTool(w, r, ctx, grant) }()
+			if !s.currentWorkspace(r, g) {
+				return nil, apiError{401, "画布授权已失效"}
+			}
+			return result, e
+		}
+		return s.runDeskTool(w, r, ctx, grant)
 	case "list_schedule":
 		return s.readDeskSchedule(w, r, g)
 	case "request_material_prepare", "propose_schedule", "request_lecture_download":
@@ -505,12 +553,18 @@ func (s *Server) foregroundActions(_ http.ResponseWriter, _ *http.Request) (any,
 		if a.State == "pending" && a.Phase != "working" {
 			item := *a
 			item.RememberCanvas = b.trust.Mode == "canvas"
+			item.RememberCloud = b.trust.Mode == "full" && a.Prepare != nil && a.Prepare.Course != ""
 			out = append(out, item)
 		}
 	}
 	return out, nil
 }
 func (s *Server) publishAction(a *appAction) {
+	if a.Journal != "" && a.State == "accepted" {
+		if err := s.recordAcceptedAction(a); err != nil {
+			a.Failure = "操作已执行，回执等待恢复"
+		}
+	}
 	target := a.Target
 	if a.Name == "open_canvas" && target == "" {
 		var q lifecycleInput
@@ -546,7 +600,10 @@ func (s *Server) finishBridgeNavigation() {
 		}
 		a.Binding = binding
 		a.State = "accepted"
-		a.Receipt = map[string]any{"canvas_id": a.Target, "base": doc.BaseHash}
+		if a.Receipt == nil {
+			a.Receipt = map[string]any{}
+		}
+		a.Receipt["canvas_id"], a.Receipt["base"] = a.Target, doc.BaseHash
 		s.publishAction(a)
 	}
 }
@@ -634,7 +691,11 @@ func (s *Server) registerAppAction(g appGrant, name, nonce string, input any) (*
 	if sessionActions >= 256 || len(s.bridge.actions) >= 4096 {
 		return nil, apiError{429, "前台操作过多"}
 	}
-	a := &appAction{ID: rand.Text(), Name: name, State: "pending", Caller: "MCP · " + g.Session[:8], Session: g.Session, Nonce: nonce, View: g.View, Input: data, Deadline: time.Now().Add(5 * time.Minute), Target: g.Canvas}
+	id := rand.Text()
+	if g.ReceiptID != "" {
+		id = strings.TrimPrefix(g.ReceiptID, "receipt-")
+	}
+	a := &appAction{ID: id, Journal: g.ReceiptID, Name: name, State: "pending", Caller: "MCP · " + g.Session[:8], Session: g.Session, Nonce: nonce, View: g.View, Input: data, Deadline: time.Now().Add(5 * time.Minute), Target: g.Canvas}
 	if name == "create_canvas" {
 		a.Target = ""
 	}
@@ -650,6 +711,9 @@ func (s *Server) decideAppAction(w http.ResponseWriter, r *http.Request) (any, e
 	defer b.mu.Unlock()
 	b.expire(time.Now())
 	a := b.actions[r.PathValue("id")]
+	if r.PathValue("decision") == "undo" && strings.HasPrefix(r.PathValue("id"), "receipt-") {
+		return s.undoReceipt(r.Context(), r.PathValue("id"), nil)
+	}
 	if r.PathValue("decision") == "undo" {
 		if id, ok := strings.CutPrefix(r.PathValue("id"), "schedule-"); ok {
 			result, err := s.undoDeskSchedule(r.Context(), id)
@@ -689,6 +753,7 @@ func (s *Server) decideAppAction(w http.ResponseWriter, r *http.Request) (any, e
 				}
 				a.Trusted = choice.Trusted
 			}
+			a.OwnerReviewed = true
 			if err := s.applyAppAction(r.Context(), a); err != nil {
 				return nil, err
 			}
@@ -703,7 +768,7 @@ func (s *Server) decideAppAction(w http.ResponseWriter, r *http.Request) (any, e
 			}
 		}
 	case "undo":
-		if a.Name == "import_materials" || a.Name == "organize_folder" {
+		if a.Name == "import_materials" || a.Name == "organize_folder" || a.Name == "attach_lecture_materials" {
 			id, _ := a.folderIdentity()
 			return s.undoFolder(r.Context(), id)
 		}
@@ -739,12 +804,44 @@ func (s *Server) decideAppAction(w http.ResponseWriter, r *http.Request) (any, e
 	}
 	return map[string]any{"request_id": a.ID, "state": a.State, "phase": a.Phase, "undo_available": a.Name == "propose_schedule" && a.Receipt["undo_available"] == true && !a.Undone || a.Name == "open_canvas" || a.Name == "create_canvas" || a.Name == "import_materials" || a.Name == "organize_folder", "open": a.Approved && a.State == "pending", "canvas_id": a.Target, "receipt": a.Receipt}, nil
 }
+func (s *Server) queueLocalWrite(ctx context.Context, g appGrant, name, request string, input any) (any, error) {
+	a, e := s.registerAppAction(g, name, request, input)
+	if e != nil {
+		return nil, e
+	}
+	if a.State == "pending" {
+		if s.bridge.trust.Mode == "full" {
+			if e = s.applyAppAction(ctx, a); e != nil {
+				return nil, e
+			}
+		} else {
+			s.publishAction(a)
+		}
+	}
+	return s.actionStatus(a), nil
+}
 func (s *Server) applyAppAction(ctx context.Context, a *appAction) error {
 	switch a.Name {
+	case "note_learning_progress", "create_quiz", "create_course", "create_lecture":
+		var err error
+		if a.Name == "note_learning_progress" {
+			err = s.applyDeskMemory(ctx, a)
+		} else if a.Name == "create_quiz" {
+			err = s.applyDeskQuiz(ctx, a)
+		} else {
+			err = s.applyDeskCourse(ctx, a)
+		}
+		if err != nil {
+			return err
+		}
+		a.State = "accepted"
+		a.Approved = true
+		s.publishAction(a)
+		return nil
 	case "request_material_prepare", "request_lecture_download", "propose_schedule":
 		return s.applyStudyTask(ctx, a)
 	}
-	if a.Name == "import_materials" || a.Name == "organize_folder" {
+	if a.Name == "import_materials" || a.Name == "organize_folder" || a.Name == "attach_lecture_materials" {
 		return s.applyDeskFolder(ctx, a)
 	}
 	var q lifecycleInput
@@ -765,7 +862,7 @@ func (s *Server) applyAppAction(ctx context.Context, a *appAction) error {
 			packs = []string{q.Course}
 		}
 		if a.Target == "" {
-			summary, e := s.Lib.CreateCanvas(ctx, q.Title, packs)
+			summary, e := s.Lib.CreateDeskCanvas(ctx, a.ID, q.Title, packs)
 			if e != nil {
 				return e
 			}
@@ -785,6 +882,13 @@ func (s *Server) applyAppAction(ctx context.Context, a *appAction) error {
 	}
 	a.Approved = true
 	a.Receipt = map[string]any{"canvas_id": a.Target, "base": doc.BaseHash}
+	if a.Name == "create_canvas" {
+		image, e := s.Lib.DeskCreationImage(ctx, "canvas", strings.TrimPrefix(a.Target, "nb:"))
+		if e != nil {
+			return e
+		}
+		a.Receipt["created_hash"] = image
+	}
 	if a.Name == "create_canvas" && q.Open != nil && !*q.Open {
 		a.State = "accepted"
 	} else if a.Target == focusCanvas(previous) {

@@ -1,7 +1,7 @@
 # External MCP canvas and material bridge
 
 Artifact-Version: 1
-Contract-Revision: 2
+Contract-Revision: 4
 Status: Approved
 Approved-By: deployment owner, 2026-12-06
 
@@ -19,15 +19,15 @@ Under the default policy, after the learner approves an open or a create-and-ope
 
 ### Device-local trust
 
-The owner selects one policy in Settings. The daemon writes it atomically in the private runtime directory and reads it on startup. An installation-key HMAC authenticates the saved policy. Missing, unsigned, modified or unrecognized policies default to `ask`. The modes change navigation and binding only.
+The owner selects one policy in Settings. The daemon writes it atomically in the private runtime directory and reads it on startup. An installation-key HMAC authenticates the saved policy. Missing, unsigned, modified or unrecognized policies default to `ask`. Every external operation resolves its actual target before accessing data.
 
-| Mode | Authority granted to paired local clients |
+| Mode | Local authority |
 | --- | --- |
-| `ask` | Creation and first access to a canvas require foreground review. A valid binding may reopen the same view. |
-| `canvas` | Remember the selected foreground canvas or the next explicitly approved target. Only `open_canvas` may skip review for that ID. The owner can explicitly include one of that canvas’s linked courses. The daemon checks current course membership when opening a target. |
-| `full` | A live authenticated catalog session may exchange the current foreground descriptor for a view-bound grant and follow focus changes. Create and open may proceed immediately. Reads and draft submission require the current view. Imports and folder organization can write local files into its materials directory immediately. |
+| `ask` | Default. Access requires a foreground binding. The learner reviews writes or proposals before publication. |
+| `canvas` | Background reads and staged edits may target the remembered canvas or canvases linked to its explicitly authorized course. |
+| `full` | Pairing authorizes a session to create courses and lessons, copy selected materials into the library, and read and edit local canvases without per-canvas approval. The learner can request staging with `stage_only`. |
 
-Every policy change revokes previously issued app sessions and workspace grants, clears evidence handles, and cancels pending requests. Revoking from either the canvas menu or Settings persists `ask` and forgets saved scopes. Reattachment requires fresh approval. Editing a course selection preserves its remembered canvas. The owner credential and literal loopback are required to change policy. An external client cannot select a mode. Old view handles fail after focus changes. Downloads, schedule writes and per-file cloud consent still require foreground review in every mode. A proposed edit remains a pending batch and keeps the existing base, ink and undo protections.
+A policy change revokes live grants and evidence, and cancels queued requests. Only the device owner can change the policy. A missing or invalid HMAC selects `ask`. Cloud processing requires specific consent to the destination and credentials. The owner may remember a cloud service for one course. Switching between `canvas` and `full` preserves remembered choices. Only `full` sessions can reuse remembered cloud consent. Selecting `ask` or explicitly revoking access forgets these choices. Changing the credential fingerprint requires fresh consent.
 
 Settings reads the device-local JSONL journal of writes and approval transitions across restarts. It retains up to 2,048 entries for 30 days. Entries contain the time, operation, target, result and a bounded summary. Imports include the count and up to five basenames. Read polling, full paths, document text and credentials are excluded. See the [device trust decision](../decisions/0102-device-local-external-assistant-trust.md).
 
@@ -45,7 +45,7 @@ A search hit is a discovery result. An actual `source_slice`, transcript or mate
 
 ### Foreground actions and local materials
 
-Tier 1 runs navigation within an already authorized view, confined imports and folder organization immediately. Under the default policy, creation requires foreground approval showing title, course association and opening preference. Opening a new target requires approval naming its title and ID, even when it is already focused. The device-local trust policy above defines the opt-in navigation exceptions. A switch is delivered to the foreground app and acknowledged by its actual focus before a workspace grant is issued. A completed request returns its receipt; retrying the same request ID does not repeat the change. An absent valid target subdirectory is created component by component. Created directories and imported copies share one reversible receipt. Undo moves unchanged copies and empty created directories into recovery; occupied paths, edited copies and all originals survive. Tier 2 keeps the canvas proposal preview and explicit batch acceptance. Accepted batches and folder receipts enter the canvas toolbar / Cmd+Z history in edit order. Navigation leaves the reading area clear. Tier 3 requires explicit foreground review of downloads and schedule writes, with independent per-file cloud consent.
+In `full`, downloads within session concurrency and disk limits, offline transcription, local course and lecture creation, material attachment, quiz creation, schedule writes and progress notes may commit immediately. An over-budget download requires foreground review. Explicit navigation opens the requested view. Tool calls with `canvas_id` read or write that canvas in the background. Omitting the ID selects the current binding.
 
 - `create_canvas(title, course_id?, open_in_app?)` creates a standalone or course-linked canvas. `open_canvas(canvas_id)` switches the foreground workspace. A requested open must complete before returning an active binding with `canvas_id` and `base`.
 - `import_materials(canvas_id?, paths[], target_subdir?)` copies regular files into the target materials tree using the [course-material folder contract](0039-course-material-folders.md). It validates supported formats, deduplicates within the allowed destination by content hash, records individual outcomes and refreshes the index for the drawer’s material picker. Source bytes remain at their original paths.
@@ -63,11 +63,27 @@ New notes use a 380 × 260 canvas frame. Markdown exceeding 300 Unicode scalar v
 
 A stored operation without a format uses the legacy materializer, including its 360 × 180 geometry and absent format marker, for accept, replay and undo. When replaying an existing request, normalize against its stored version before comparing operations. For a new draft, derive the expected card from its persisted operation version and acceptance geometry or store an equivalent canonical receipt. Undo retains the full card equality check, existing page-aspect normalization and protections for locked layers, edits, attached ink, edges and references. A changed title, text, format, position or size retains the learner’s card and reports its ID. Stage, accept and undo remain idempotent across restarts.
 
-`add_material_card` references an existing PDF, image, Markdown file or local video inside the authorized materials tree. `add_lecture_card` references an existing synced lesson and represents a missing recording as pending download. Both use native card types, preserve originals and enter the same learner-reviewed batch as `add`. Only the foreground app may accept, reject or undo a draft.
+`add_material_card` references an existing PDF, image, Markdown file or local video inside the authorized materials tree. `add_lecture_card` references an existing synced lesson and represents a missing recording as pending download. Both preserve the originals and use the same batch and trust policy as `add`. The owner can decide a staged draft. A paired client can undo an authorized task by receipt.
 
 ### Preparation and scheduling
 
-`request_lecture_download(lecture_ids[], kinds?)` stages a download for foreground confirmation and then reuses the jobs queue. Existing paused downloads stay paused. `request_material_prepare(canvas_id, path, action, range_ms?)` requests local `asr_clip` or `asr_full` using the configured local sherpa-onnx recognizer, or cloud `mineru` parsing. Local transcription starts on this device after one foreground confirmation. The cloud path requires separate, explicit consent identifying each file, size, current fingerprint, provider and destination. Both confirmations pin the credential fingerprint, parsing options and file identity. The upload confirmation warns when the receiver is outside the MinerU service domain. A credential change invalidates the request before any file bytes are sent. Dismissal or a changed file or destination prevents transmission. A drawer selection, local import or proposed card grants no cloud permission. `list_schedule(from?, to?)` reads entries for courses linked to the authorized canvas. Discovery alone cannot read the calendar. `propose_schedule` stages an addition for review. An accepted addition returns an owner-only undo receipt. It can remove the unchanged row after a restart. Duplicate matches and learner edits are protected. Scheduled contexts retain their existing read-only or draft-only capabilities. Deleting originals, canvases or memories, writing the credential vault and externally accepting drafts remain unavailable.
+`request_lecture_download` uses the existing queue and preserves paused jobs. `full` admits four concurrent download items per session with disk headroom for each. Larger requests enter the foreground inbox. Each automatic item has a 512 MiB transfer allowance. When the remote size is unknown or exceeds that allowance, the queue pauses for owner review before writing the payload. `ask` requires review. Offline `asr_clip` and `asr_full` use the configured local recognizer. `mineru` requires foreground consent for the provider and upload destination. The owner may remember that provider configuration for the linked course. A file-specific approval pins the file bytes, provider, options and credentials. A changed credential requires new consent. Canceling before upload sends zero file bytes.
+
+`list_schedule` reads entries for courses linked to the authorized canvas. `propose_schedule` uses the write policy and returns an undo receipt for a new row. Undo preserves duplicate items and learner edits. Scheduled contexts keep their existing capabilities.
+
+### Reversible edits and inspection
+
+`get_canvas` returns the target identity and base. `canvas_map` includes bounded `ink_bounds` for visible layers, without points. `propose` accepts `update` of editable card fields, `remove` of a card and its incident edges, `disconnect` and `add_quiz_card`. Source changes require host-verified evidence from this session. Compare the base under the write lock. Protect ink and occupied or edited objects during application and undo. Notify the target view so it can refresh after an active edit ends.
+
+`list_material_pages` returns a paged catalogue (`offset`, `limit` up to 16) of PDF, PowerPoint and Open XML slides, including page dimensions and text titles. Slide inspection draws supported text and image shapes at the positions recorded in the file. Animations and embedded applications do not run. `read_material_page` uses one-based page numbers, normalized coordinates, an optional bounded PNG and an evidence handle tied to the material fingerprint and page. `read_canvas_region` intersects a rectangle with the last world-coordinate viewport reported by the local window for that canvas. An empty intersection returns an error. A canvas with no reported view uses a 1024 × 768 logical window at its initial camera. An explicit `card_id` selects the frame of a card on a visible layer, including on a closed canvas. `list_annotations` returns highlights, passage notes and derived answers with anchor status.
+
+`create_course` and `create_lecture` establish library identities. `attach_lecture_materials` applies the same source and copy checks as `import_materials`. `list_quizzes` and `read_quiz_results` expose scoped quiz history. `create_quiz` validates each question and its evidence and stores a durable Coursive reference. New exercise cards use the native practice renderer. The [memory contract](0040-canvas-ai-drawer-and-layered-memory.md) governs `read_learning_memory` and `note_learning_progress`.
+
+Each write accepts a `request_id` and `task_id`. A retry with identical intent returns its retained receipt. A changed request using the same identity conflicts. `undo_action(receipt_id)` checks each after-state against current data and returns restored and retained items. During the receipt retention period, undo survives restart and preserves subsequent notes, ink, attempts and independent edits. In device-wide `full` mode, any currently paired session may use a known receipt from another session. In `canvas` every task member must be in the authorized scope. In `ask` only the owner can confirm undo in the app.
+
+The local journal holds up to 512 receipts. Retention uses the most recent activity in each task, expires inactive tasks after 30 days and evicts the oldest completed tasks together under count pressure. Pending actions and staged proposals keep their task until decided. When all slots are needed by active tasks the daemon rejects a new write before applying it. Settings history and grouped undo report the number of unreadable receipts skipped during a scan. Local writes appear in history with a nonmodal undo affordance.
+
+No permission mode can edit handwriting or student attempts, erase original files, disclose secrets or authorize its own cloud transfer.
 
 ## Plan
 

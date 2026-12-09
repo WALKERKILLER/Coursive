@@ -129,6 +129,31 @@ func (e *Engine) SetMaxConns(n int) {
 	}
 }
 
+var ErrReviewDownloadSize = errors.New("下载大小超出本机自动额度或未知，请在下载页确认后继续")
+
+type transferBudgetKey struct{}
+
+func WithTransferBudget(ctx context.Context, bytes int64) context.Context {
+	var remaining atomic.Int64
+	remaining.Store(bytes)
+	return context.WithValue(ctx, transferBudgetKey{}, &remaining)
+}
+func reserveTransfer(ctx context.Context, n int64) error {
+	b, _ := ctx.Value(transferBudgetKey{}).(*atomic.Int64)
+	if b == nil {
+		return nil
+	}
+	for {
+		old := b.Load()
+		if n < 0 || n > old {
+			return ErrReviewDownloadSize
+		}
+		if b.CompareAndSwap(old, old-n) {
+			return nil
+		}
+	}
+}
+
 type Request struct {
 	URL    string
 	Header http.Header
@@ -211,6 +236,9 @@ func (e *Engine) Fetch(ctx context.Context, req Request, onProgress func(Progres
 	}
 	if !ranged || total <= 0 {
 		return j.single(ctx, onProgress)
+	}
+	if err := reserveTransfer(ctx, total); err != nil {
+		return err
 	}
 	part := req.Dest + ".part"
 	f, err := os.OpenFile(part, os.O_RDWR|os.O_CREATE, 0o644)
@@ -602,6 +630,9 @@ func (j *job) single(ctx context.Context, onProgress func(Progress)) error {
 	if resp.StatusCode != 200 {
 		return statusErr{resp.StatusCode}
 	}
+	if err := reserveTransfer(ctx, resp.ContentLength); err != nil {
+		return err
+	}
 	part := j.req.Dest + ".part"
 	if err := discardCheckpoint(part); err != nil {
 		return err
@@ -734,6 +765,10 @@ func (e *Engine) FetchSmall(ctx context.Context, u string, h http.Header, dest s
 			continue
 		}
 		if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
+			resp.Body.Close()
+			return 0, err
+		}
+		if err := reserveTransfer(ctx, resp.ContentLength); err != nil {
 			resp.Body.Close()
 			return 0, err
 		}

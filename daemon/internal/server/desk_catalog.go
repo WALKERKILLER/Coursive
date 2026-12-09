@@ -24,6 +24,7 @@ import (
 )
 
 type catalogInput struct {
+	Page            int      `json:"page,omitempty"`
 	ExpectedVersion string   `json:"expected_fingerprint,omitempty"`
 	Canvas          string   `json:"canvas_id"`
 	Course          string   `json:"course_id"`
@@ -217,7 +218,11 @@ func (s *Server) appCatalog(w http.ResponseWriter, r *http.Request, g appGrant, 
 
 // currentWorkspace revalidates authority after a read that released bridge.mu.
 func (s *Server) currentWorkspace(r *http.Request, g appGrant) bool {
+	s.refreshDeskPolicy()
 	current, ok := s.bridge.grants[appBearer(r)]
+	if g.Headless {
+		return ok && current.View == "" && current.Session == g.Session && time.Now().Before(current.Until) && s.trustedDeskTarget(r.Context(), g.Canvas)
+	}
 	g.Until = current.Until // A parallel successful read may have renewed this same grant.
 	return ok && current == g && time.Now().Before(current.Until) && s.activeDesk().epoch == g.View
 }
@@ -225,6 +230,10 @@ func containsQuery(value, query string) bool {
 	return strings.Contains(strings.ToLower(value), strings.ToLower(strings.TrimSpace(query)))
 }
 func (s *Server) checkCourse(ctx context.Context, canvas, course string) error {
+	if course != "" && canvas == "course:"+course {
+		_, e := s.St.Course(ctx, course)
+		return e
+	}
 	c, e := s.Lib.CanvasSummaryOf(ctx, canvas)
 	if e != nil {
 		return e

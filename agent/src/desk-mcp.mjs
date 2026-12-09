@@ -21,7 +21,7 @@ async function dispatch(req){
  case "tools/call":{
   const ac=new AbortController();running.set(req.id,ac);
   try{return reply({content:await call(req.params?.name,req.params?.arguments??{},ac.signal)});}
-  catch(e){return reply({isError:true,content:[{type:"text",text:e.message}]});}
+  catch(e){return reply({isError:true,structuredContent:{status:e.status??null,code:e.status===409?"conflict":"tool_error",message:e.message},content:[{type:"text",text:e.message}]});}
   finally{running.delete(req.id);}
  }
  default:return send({id:req.id,error:{code:-32601,message:"Method not found"}});

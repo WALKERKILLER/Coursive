@@ -33,12 +33,13 @@ type DeskFolderChange struct {
 	State   string `json:"state"`
 }
 type DeskFolderReceipt struct {
-	ID        string             `json:"id"`
-	InputHash string             `json:"input_hash,omitempty"`
-	Canvas    string             `json:"canvas_id"`
-	CreatedAt int64              `json:"created_at,omitempty"`
-	Complete  bool               `json:"complete"`
-	Changes   []DeskFolderChange `json:"changes"`
+	LectureLinks []LectureAttachment `json:"lecture_links,omitempty"`
+	ID           string              `json:"id"`
+	InputHash    string              `json:"input_hash,omitempty"`
+	Canvas       string              `json:"canvas_id"`
+	CreatedAt    int64               `json:"created_at,omitempty"`
+	Complete     bool                `json:"complete"`
+	Changes      []DeskFolderChange  `json:"changes"`
 }
 
 func ValidDeskFolderRequest(dir string, ops []DeskFolderOp) bool {
@@ -532,7 +533,7 @@ func (l *Library) UndoDeskFolder(ctx context.Context, id string) (DeskFolderRece
 			return r, e
 		}
 	}
-	return r, nil
+	return r, l.undoLectureLinks(ctx, r)
 }
 
 // DeskFolderHistory recovers reversible receipts for a canvas after a missed
@@ -584,4 +585,43 @@ func (l *Library) DeskFolderHistory(ctx context.Context, canvas string) ([]DeskU
 	}
 	slices.SortFunc(items, func(a, b DeskUndoItem) int { return cmp.Compare(a.At, b.At) })
 	return items[max(0, len(items)-40):], nil
+}
+
+func (l *Library) UndoDeskTranscript(ctx context.Context, canvas, rel, version, receipt string) (bool, error) {
+	if !validMaterialPath(rel, false) || !strings.HasSuffix(rel, ".srt") || !strings.HasPrefix(receipt, "receipt-") || !validMaterialPath(receipt, false) {
+		return false, ErrStudyInvalid
+	}
+	l.studyMu.Lock()
+	defer l.studyMu.Unlock()
+	root, _, e := l.openCanvasFolderRoot(ctx, canvas, false)
+	if e != nil {
+		return false, e
+	}
+	defer root.Close()
+	dir, e := openMaterialDirectory(root, path.Dir(rel))
+	if errors.Is(e, os.ErrNotExist) {
+		return true, nil
+	}
+	if e != nil {
+		return false, e
+	}
+	defer dir.Close()
+	name := path.Base(rel)
+	actual, e := entryFingerprint(ctx, dir, name)
+	if errors.Is(e, os.ErrNotExist) {
+		return true, nil
+	}
+	if e != nil {
+		return false, e
+	}
+	if actual != version {
+		return false, nil
+	}
+	recovery, e := openDeskRecovery(root, receipt)
+	if e != nil {
+		return false, e
+	}
+	defer recovery.Close()
+	e = moveMaterialEntry(dir, name, recovery, "transcript.srt")
+	return e == nil, e
 }
