@@ -22,10 +22,13 @@ func TestMergeUserState(t *testing.T) {
 	b.SavePlayback(ctx, "L2", Playback{PositionMs: 2000, Speed: 1.5})
 	b.DB.Exec(`UPDATE playback SET updated_at=updated_at-100`)
 	b.SavePlayback(ctx, "L1", Playback{PositionMs: 9000, Speed: 1})
-	b.DB.Exec(`UPDATE playback SET updated_at=updated_at-50 WHERE lecture_id='L1'`) // older than a's
 
 	sa, err := a.ExportUserState(ctx)
 	if err != nil {
+		t.Fatal(err)
+	}
+	// Pin the ordering to the exported record, independent of time spent opening SQLite.
+	if _, err := b.DB.Exec(`UPDATE playback SET updated_at=? WHERE lecture_id='L1'`, sa.Playback["L1"].UpdatedAt-50); err != nil {
 		t.Fatal(err)
 	}
 	changed, err := b.MergeUserState(ctx, sa)

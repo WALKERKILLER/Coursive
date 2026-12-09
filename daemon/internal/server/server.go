@@ -51,13 +51,15 @@ type Server struct {
 	// Sources runs the installed source plugins.
 	Sources *sources.Registry
 	// Market lists source plugins from the plugin index and installs them.
-	Market *sources.Market
-	St     *store.Store
-	Lib    *library.Library
-	Jobs   *jobs.Manager
-	Eng    *dl.Engine
-	Bus    *events.Bus
-	Agent  *agent.Supervisor
+	Market            *sources.Market
+	St                *store.Store
+	Lib               *library.Library
+	Jobs              *jobs.Manager
+	Eng               *dl.Engine
+	Bus               *events.Bus
+	Agent             agent.AgentTransport
+	EmbeddedHost      http.Handler
+	studyMediaWorkers sync.WaitGroup
 	// Runtime installs Node.js and the agent's dependencies.
 	Runtime *agentenv.Manager
 	// Ctx lives as long as the daemon; background work started by a request uses it.
@@ -95,6 +97,9 @@ type Server struct {
 }
 
 func (s *Server) Handler() http.Handler {
+	if s.Agent == nil {
+		s.Agent = &agent.Supervisor{}
+	}
 	mux := http.NewServeMux()
 	h := func(pattern string, f func(http.ResponseWriter, *http.Request) (any, error)) {
 		mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
@@ -421,7 +426,11 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/events", s.events)
 	mux.HandleFunc("GET /files/{rel...}", s.files)
 	mux.Handle("/agent/", s.Agent)
+	mux.Handle("/api/assistant/", http.StripPrefix("/api/assistant", s.Agent))
 	root := http.NewServeMux()
+	if s.EmbeddedHost != nil {
+		root.Handle("/_ipad/", s.EmbeddedHost)
+	}
 	// This separate endpoint accepts only board capabilities. A board capability
 	// is never accepted as a general application or file-server credential.
 	desk := http.NewServeMux()

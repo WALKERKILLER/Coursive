@@ -48,14 +48,15 @@ type Manager struct {
 	// ParseCourseware produces Markdown and images from an uploaded document.
 	ParseCourseware func(ctx context.Context, file, out string, progress mineru.Progress) (pages int, mode string, err error)
 
-	cfg      atomic.Pointer[Config]
-	mu       sync.Mutex
-	running  map[string]*runCtl
-	removing map[string]bool
-	live     map[string]*store.Job
-	busy     map[string]int
-	retry    map[string]retryState
-	wake     chan struct{}
+	cfg        atomic.Pointer[Config]
+	activeJobs sync.WaitGroup
+	mu         sync.Mutex
+	running    map[string]*runCtl
+	removing   map[string]bool
+	live       map[string]*store.Job
+	busy       map[string]int
+	retry      map[string]retryState
+	wake       chan struct{}
 }
 
 type runCtl struct {
@@ -318,6 +319,9 @@ func (m *Manager) Run(ctx context.Context) {
 	}
 }
 
+// WaitActive waits for all jobs once the scheduler has stopped.
+func (m *Manager) WaitActive() { m.activeJobs.Wait() }
+
 func (m *Manager) schedule(ctx context.Context) {
 	js, err := m.St.Jobs(ctx, "queued")
 	if err != nil {
@@ -349,7 +353,7 @@ func (m *Manager) schedule(ctx context.Context) {
 		m.live[j.ID] = &jj
 		m.mu.Unlock()
 		m.Bus.Publish("job", jj)
-		go m.run(jctx, rc, jj)
+		m.activeJobs.Go(func() { m.run(jctx, rc, jj) })
 	}
 }
 

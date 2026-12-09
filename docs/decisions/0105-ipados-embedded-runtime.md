@@ -24,6 +24,8 @@ Preserve the library and synchronization protocol, keep credentials local, share
 
 Choose the embedded backend. A c-archive exposes the daemon lifecycle and publishes an authenticated ephemeral loopback endpoint. Platform providers supply PDFKit and AVFoundation operations. A security-scoped bookmark grants access to the external sync folder while the shared engine retains responsibility for content and conflict resolution. WebKit runs the packaged JavaScript and WebAssembly with a bounded host storage interface. The runner owns the view lifecycle and can recreate it after process termination.
 
+The native settings controller authorizes model destinations and credentials together. The daemon seals that record outside WebKit storage and substitutes the credential only for a matching provider reference and origin. On upgrading an earlier iPad build, re-enter the provider key and confirm its endpoint in Settings. The app excludes its private data directory from device backups at every startup.
+
 ## Pros and Cons of the Options
 
 Pairing reuses the desktop runtime but requires another machine. A Swift backend can use native services directly but duplicates the data model and assistant rules. Embedding preserves those rules and requires explicit adapters for file access, transport, media processing and WebKit recovery. Providers that require child processes remain unavailable on iPad.

@@ -15,6 +15,12 @@ final class SyncFolders {
         return "bookmark:\(id)/\(url.lastPathComponent)"
     }
 
+    // UIDocumentPicker grants the scope on iOS. Persist its documented minimal
+    // bookmark and renew under the same handle when the provider moves it.
+    static func renew(stale: Bool, id: UUID, defaults: UserDefaults, make: () throws -> Data) throws {
+        if stale { defaults.set(try make(), forKey: "coursive.sync." + id.uuidString) }
+    }
+
     func acquire(_ handle: String) throws -> [String: Any] {
         guard handle.hasPrefix("bookmark:"), let raw = handle.dropFirst(9).split(separator: "/").first,
               let id = UUID(uuidString: String(raw)),
@@ -23,7 +29,15 @@ final class SyncFolders {
         }
         var stale = false
         let url = try URL(resolvingBookmarkData: data, options: .withoutUI, relativeTo: nil, bookmarkDataIsStale: &stale)
-        guard !stale, url.startAccessingSecurityScopedResource() else { throw NativeFailure.invalid("同步目录授权已失效，请重新选择") }
+        guard url.startAccessingSecurityScopedResource() else { throw NativeFailure.invalid("同步目录授权已失效，请重新选择") }
+        do {
+            try Self.renew(stale: stale, id: id, defaults: .standard) {
+                try url.bookmarkData(options: .minimalBookmark, includingResourceValuesForKeys: nil, relativeTo: nil)
+            }
+        } catch {
+            url.stopAccessingSecurityScopedResource()
+            throw NativeFailure.invalid("无法更新同步目录授权，请重新选择")
+        }
         let ready = DispatchSemaphore(value: 0)
         let release = DispatchSemaphore(value: 0)
         let lease = UUID().uuidString

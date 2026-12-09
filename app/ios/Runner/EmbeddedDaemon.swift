@@ -3,6 +3,34 @@ import Flutter
 import UIKit
 import UniformTypeIdentifiers
 
+enum NativeFiles {
+    static func preparePrivateData(_ directory: URL) throws {
+        var directory = directory
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try directory.setResourceValues(values)
+    }
+
+    static func checked(_ path: String, under roots: [URL]) throws -> URL {
+        let files = FileManager.default
+        guard path.hasPrefix("/"), !path.split(separator: "/").contains("..") else {
+            throw NativeFailure.invalid("原生服务路径无效")
+        }
+        let url = URL(fileURLWithPath: path)
+        // Resolve the parent separately because an output file may not exist yet.
+        let parent = url.deletingLastPathComponent().resolvingSymlinksInPath().standardizedFileURL
+        let file = parent.appendingPathComponent(url.lastPathComponent)
+        var isDirectory: ObjCBool = false
+        guard files.fileExists(atPath: parent.path, isDirectory: &isDirectory), isDirectory.boolValue,
+              (try? files.destinationOfSymbolicLink(atPath: file.path)) == nil,
+              roots.contains(where: { file.path.hasPrefix($0.path + "/") }) else {
+            throw NativeFailure.invalid("原生服务路径超出允许目录")
+        }
+        return file
+    }
+}
+
 private func nativeService(_ text: UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>? {
     return autoreleasepool {
         var response = [String: Any]()
@@ -11,20 +39,31 @@ private func nativeService(_ text: UnsafePointer<CChar>?) -> UnsafeMutablePointe
                   let op = args["op"] as? String, let source = args["source"] as? String else {
                 throw NativeFailure.invalid("原生服务请求无效")
             }
-            let input = URL(fileURLWithPath: source)
+            let files = FileManager.default
+            // Canonicalize the system-owned anchors only. A symlink replacing
+            // Coursive or .cache must never redefine the authorized subtree.
+            let documents = try files.url(for: .documentDirectory, in: .userDomainMask, appropriateFor: nil, create: false)
+            let library = documents.resolvingSymlinksInPath().standardizedFileURL.appendingPathComponent("Coursive")
+            let temp = files.temporaryDirectory.resolvingSymlinksInPath().standardizedFileURL
+            let readRoots = [library, temp]
+            let writeRoots = [library.appendingPathComponent(".cache"), temp]
+            let cancel = (args["id"] as? String).map { id in
+                MediaCancellation { id.withCString { CoursiveOperationCancelled(UnsafeMutablePointer(mutating: $0)) != 0 } }
+            }
             switch op {
             case "acquireFolder": response = try SyncFolders.shared.acquire(source)
             case "releaseFolder": SyncFolders.shared.release(source)
             case "duration":
-                response["seconds"] = try MediaService.duration(AVURLAsset(url: input), requireVideo: args["video"] as? Bool ?? false)
+                response["seconds"] = try MediaService.duration(AVURLAsset(url: try NativeFiles.checked(source, under: readRoots)), requireVideo: args["video"] as? Bool ?? false, cancel: cancel)
             default:
                 guard let output = args["output"] as? String else { throw NativeFailure.invalid("缺少输出路径") }
-                let dest = URL(fileURLWithPath: output)
+                let input = try NativeFiles.checked(source, under: readRoots)
+                let dest = try NativeFiles.checked(output, under: writeRoots)
                 let start = args["start"] as? Double ?? 0
                 switch op {
                 case "studyPDF": try StudyPDF.render(source: input, output: dest, page: args["page"] as? Int ?? 0)
-                case "audio": try MediaService.audio(AVURLAsset(url: input), start: start, end: args["end"] as? Double ?? 0, to: dest)
-                case "frame": try MediaService.frame(AVURLAsset(url: input), at: start, to: dest)
+                case "audio": try MediaService.audio(AVURLAsset(url: input), start: start, end: args["end"] as? Double ?? 0, to: dest, cancel: cancel)
+                case "frame": try MediaService.frame(AVURLAsset(url: input), at: start, to: dest, cancel: cancel)
                 default: throw NativeFailure.invalid("未知的原生服务")
                 }
             }
@@ -42,6 +81,7 @@ final class EmbeddedDaemon: NSObject, UIDocumentPickerDelegate {
     private let worker = DispatchQueue(label: "coursive.lifecycle")
     private let channel: FlutterMethodChannel
     private let notes = IosPdfNotes()
+    private let assistant = WebAssistant()
     private var pickResult: FlutterResult?
     private var connection: [String: Any]?
     private var backgroundTask: UIBackgroundTaskIdentifier = .invalid
@@ -62,15 +102,26 @@ final class EmbeddedDaemon: NSObject, UIDocumentPickerDelegate {
                 let files = FileManager.default
                 let library = try files.url(for: .documentDirectory, in: .userDomainMask, appropriateFor: nil, create: true).appendingPathComponent("Coursive")
                 let data = try files.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true).appendingPathComponent("coursive")
+                try NativeFiles.preparePrivateData(data)
+                guard let assets = Bundle.main.url(forResource: "CoursiveHost", withExtension: nil) else { throw NativeFailure.invalid("缺少助手资源") }
+                let a = strdup(assets.path)
+                defer { free(a) }
                 let l = strdup(library.path), d = strdup(data.path)
                 defer { free(l); free(d) }
-                guard let raw = CoursiveStart(l, d, nativeService) else { throw NativeFailure.invalid("Daemon 启动失败") }
+                guard let raw = CoursiveStart(l, d, a, nativeService) else { throw NativeFailure.invalid("Daemon 启动失败") }
                 defer { free(raw) }
                 guard let info = try JSONSerialization.jsonObject(with: Data(String(cString: raw).utf8)) as? [String: Any],
                       info["port"] is Int, info["token"] is String else {
                     throw NativeFailure.invalid("无法打开本机课程库")
                 }
-                DispatchQueue.main.async { self.connection = info; reply(info) }
+                guard let config = CoursiveWebConfig() else { throw NativeFailure.invalid("助手启动信息不可用") }
+                defer { free(config) }
+                let webData = Data(String(cString: config).utf8)
+                DispatchQueue.main.async {
+                    self.connection = info
+                    self.assistant.start(webData)
+                    reply(info)
+                }
             } catch {
                 DispatchQueue.main.async { reply(FlutterError(code: "daemon", message: error.localizedDescription, details: nil)) }
             }
@@ -89,7 +140,14 @@ final class EmbeddedDaemon: NSObject, UIDocumentPickerDelegate {
         case "start": start(reply: result)
         case "stop":
             connection = nil
-            worker.async { CoursiveStop(); DispatchQueue.main.async { result(nil) } }
+            assistant.stop()
+            worker.async {
+                let stopped = CoursiveStop() != 0
+                DispatchQueue.main.async {
+                    if stopped { result(nil) }
+                    else { result(FlutterError(code: "daemon_stopping", message: "后台任务仍在退出，请稍后重试", details: nil)) }
+                }
+            }
         case "pickSyncFolder":
             guard pickResult == nil, let controller = presenter else {
                 result(FlutterError(code: "picker", message: "目录选择器正在使用", details: nil)); return

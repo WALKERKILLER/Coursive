@@ -79,10 +79,10 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver, WindowListene
       return;
     }
     final base = daemon.baseUrl;
-    if (_api?.baseUrl == base) return;
+    if (_api?.baseUrl == base && _api?.token == daemon.token) return;
     _courseRequest++;
     coursesLoaded = false;
-    _api = Api(base, daemon.token);
+    _api = Api(base, daemon.token, providerSettingsKey: daemon.providerSettingsKey);
     _restoringFolderBridge = defaultTargetPlatform == TargetPlatform.android;
     try {
       try {

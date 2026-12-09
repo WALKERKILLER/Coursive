@@ -1,7 +1,7 @@
 # Data sync and backup
 
 Artifact-Version: 1
-Spec-Revision: 3
+Spec-Revision: 4
 Status: Approved
 
 ## Intent
@@ -9,6 +9,8 @@ Status: Approved
 A learner connects a personal library to a shared directory or WebDAV collection once. Existing and newly created courses, notebooks, notes, quizzes, workspaces, recordings and portable assistant state follow that library. Backup archives remain portable snapshots.
 
 ## Contract
+
+On iPad, the application excludes its private Application Support directory from operating-system backups before opening the daemon. The Files library and the user-selected synchronization exchange retain their own backup policies. Device authorization for model endpoints belongs to the local daemon and does not travel with portable assistant settings.
 
 - Paths under `library/` and `data/` reflect their working locations. The assistant allowlist covers assistant.json, sessions-meta.json, tasks.json, tasks-runs.jsonl, usage.jsonl and the sessions and bot subtrees under agent/. Device credentials, hidden files, indexes, temporary downloads and device settings stay local. Sync always includes audio. Its sole media option is video, off by default. Opting out suspends video transfer and deletion tracking.
 - Playback, bookmarks and their removals merge by record. Activity uses the maximum per device and time bucket. Received files trigger library reindex and refresh the assistant's session inventory.

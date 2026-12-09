@@ -189,23 +189,23 @@ class AssistantController extends ChangeNotifier {
   }
 
   Future<void> setKey(String provider, String key) async {
-    models = (await app.api.put('/agent/providers/${Uri.encodeComponent(provider)}/key', {'api_key': key}) as Map).cast<String, dynamic>();
+    models = (await app.api.saveProvider(provider, {'api_key': key}, keyOnly: true) as Map).cast<String, dynamic>();
     notifyListeners();
   }
 
   Future<void> upsertProvider(String id, Map<String, dynamic> body) async {
-    models = (await app.api.put('/agent/providers/${Uri.encodeComponent(id)}', body) as Map).cast<String, dynamic>();
+    models = (await app.api.saveProvider(id, body) as Map).cast<String, dynamic>();
     notifyListeners();
   }
 
   Future<void> removeProvider(String id) async {
-    models = (await app.api.delete('/agent/providers/${Uri.encodeComponent(id)}') as Map).cast<String, dynamic>();
+    models = (await app.api.removeProvider(id) as Map).cast<String, dynamic>();
     notifyListeners();
   }
 
   /// Model IDs offered by an endpoint, enriched with models.dev metadata.
   Future<List<Map<String, dynamic>>> discover({String? provider, String? baseUrl, String? api, String? apiKey, String? catalogId}) async {
-    final r = await app.api.post('/agent/discover', {
+    final r = await app.api.discoverProvider({
       'provider': ?provider,
       'base_url': ?baseUrl,
       'api': ?api,

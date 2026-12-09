@@ -243,7 +243,10 @@ class DaemonService extends ChangeNotifier {
     }));
   }
 
+  String? providerSettingsKey;
+
   void _connected(Map<String, dynamic> info) {
+    providerSettingsKey = info['settingsKey'] as String?;
     token = info['token'] as String? ?? token;
     port = info['port'] as int;
     libraryRoot = info['library'] as String? ?? '';
@@ -287,7 +290,9 @@ class DaemonService extends ChangeNotifier {
     _disposed = true;
     if (MobilePlatform.embedded) {
       MobilePlatform.iosChannel.setMethodCallHandler(null);
-      unawaited(MobilePlatform.iosChannel.invokeMethod<void>('stop'));
+      unawaited(MobilePlatform.iosChannel.invokeMethod<void>('stop').catchError((Object error) {
+        _log('Embedded daemon shutdown: $error');
+      }));
     }
     _proc?.stdin.close(); // daemon exits on stdin EOF
     _proc?.kill(ProcessSignal.sigterm);

@@ -14,6 +14,7 @@ import "C"
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"io"
@@ -21,6 +22,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"sync"
+	"time"
 	"unsafe"
 
 	"golang.org/x/sys/unix"
@@ -32,6 +34,7 @@ import (
 type services struct{ call C.CoursiveService }
 
 type nativeRequest struct {
+	ID     string  `json:"id,omitempty"`
 	Op     string  `json:"op"`
 	Source string  `json:"source,omitempty"`
 	Output string  `json:"output,omitempty"`
@@ -53,6 +56,14 @@ func (s services) invoke(ctx context.Context, q nativeRequest) (nativeReply, err
 	var out nativeReply
 	if e := ctx.Err(); e != nil {
 		return out, e
+	}
+	if q.Op == "audio" || q.Op == "frame" || q.Op == "duration" {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, 10*time.Minute)
+		defer cancel()
+		q.ID = rand.Text()
+		operations.Store(q.ID, ctx)
+		defer operations.Delete(q.ID)
 	}
 	data, e := json.Marshal(q)
 	if e != nil {
@@ -145,16 +156,16 @@ func (s services) acquireFolder(bookmark string) (string, func(), error) {
 	return r.Path, func() { s.invoke(context.Background(), nativeRequest{Op: "releaseFolder", Source: r.Lease}) }, nil
 }
 
-type instance struct {
-	cancel context.CancelFunc
-	done   chan struct{}
-	ready  bootstrap.Ready
-	err    error
-}
+var lifecycle bootstrap.Embedded
+var operations sync.Map
 
-var lifecycle struct {
-	sync.Mutex
-	current *instance
+//export CoursiveOperationCancelled
+func CoursiveOperationCancelled(id *C.char) C.int {
+	ctx, ok := operations.Load(C.GoString(id))
+	if !ok || ctx.(context.Context).Err() != nil {
+		return 1
+	}
+	return 0
 }
 
 func reply(value any) *C.char {
@@ -163,65 +174,45 @@ func reply(value any) *C.char {
 }
 
 //export CoursiveStart
-func CoursiveStart(libraryPath, dataPath *C.char, callback C.CoursiveService) *C.char {
-	lifecycle.Lock()
-	defer lifecycle.Unlock()
-	if old := lifecycle.current; old != nil {
-		select {
-		case <-old.done:
-			lifecycle.current = nil
-		default:
-			return reply(old.ready)
-		}
-	}
+func CoursiveStart(libraryPath, dataPath, assetsPath *C.char, callback C.CoursiveService) *C.char {
 	lib, data := C.GoString(libraryPath), C.GoString(dataPath)
-	if !filepath.IsAbs(lib) || !filepath.IsAbs(data) || callback == nil {
+	if !filepath.IsAbs(lib) || !filepath.IsAbs(data) || !filepath.IsAbs(C.GoString(assetsPath)) || callback == nil {
 		return reply(map[string]string{"error": "invalid application directories or services"})
 	}
-	ctx, cancel := context.WithCancel(context.Background())
-	inst := &instance{cancel: cancel, done: make(chan struct{})}
-	ready := make(chan bootstrap.Ready, 1)
-	native := services{callback}
-	opts := bootstrap.Options{ExternalProcessReason: "iPadOS 不支持外部可执行来源插件", DataDir: data, Library: lib, Addr: "127.0.0.1:0", PDF: native, Media: native, AcquireFolder: native.acquireFolder}
-	go func() {
-		defer close(inst.done)
-		defer cancel()
-		inst.err = bootstrap.Run(ctx, opts, func(info bootstrap.Ready) { ready <- info })
-	}()
-	select {
-	case info := <-ready:
-		inst.ready = info
-		lifecycle.current = inst
-		return reply(info)
-	case <-inst.done:
-		if inst.err != nil {
-			return reply(map[string]string{"error": inst.err.Error()})
-		}
-		return reply(map[string]string{"error": "daemon stopped during startup"})
+	assets := C.GoString(assetsPath)
+	info, err := lifecycle.Start(func(ctx context.Context, started func(bootstrap.Ready, bootstrap.WebHostConfig)) error {
+		var web bootstrap.WebHostConfig
+		native := services{callback}
+		opts := bootstrap.Options{WebAssets: assets, WebConfig: func(config bootstrap.WebHostConfig) { web = config }, ExternalProcessReason: "iPadOS 不支持外部可执行来源插件", DataDir: data, Library: lib, Addr: "127.0.0.1:0", PDF: native, Media: native, AcquireFolder: native.acquireFolder}
+		return bootstrap.Run(ctx, opts, func(r bootstrap.Ready) { started(r, web) })
+	})
+	if err != nil {
+		return reply(map[string]string{"error": err.Error()})
 	}
+	return reply(info)
+}
+
+//export CoursiveWebConfig
+func CoursiveWebConfig() *C.char {
+	config, ok := lifecycle.Config()
+	if !ok {
+		return nil
+	}
+	return reply(config)
 }
 
 //export CoursiveStop
-func CoursiveStop() {
-	lifecycle.Lock()
-	defer lifecycle.Unlock()
-	if inst := lifecycle.current; inst != nil {
-		inst.cancel()
-		<-inst.done
-		lifecycle.current = nil
+func CoursiveStop() C.int {
+	if lifecycle.Stop(3 * time.Second) {
+		return 1
 	}
+	return 0
 }
 
 //export CoursiveHealthy
 func CoursiveHealthy() C.int {
-	lifecycle.Lock()
-	defer lifecycle.Unlock()
-	if inst := lifecycle.current; inst != nil {
-		select {
-		case <-inst.done:
-		default:
-			return 1
-		}
+	if _, ok := lifecycle.Config(); ok {
+		return 1
 	}
 	return 0
 }

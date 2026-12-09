@@ -39,7 +39,18 @@ type config struct {
 	LibraryRoot string `json:"library_root"`
 }
 
+// WebHostConfig is passed directly to the private native WebKit owner.
+type WebHostConfig struct {
+	AssetKey       string `json:"assetKey"`
+	Origin         string `json:"origin"`
+	Token          string `json:"token"`
+	HostKey        string `json:"hostKey"`
+	ScheduledToken string `json:"scheduledToken"`
+}
+
 type Options struct {
+	WebAssets                        string
+	WebConfig                        func(WebHostConfig)
 	DataDir, Library, DefaultLibrary string
 	Addr, Node, AgentScript, Token   string
 	ExternalProcessReason            string
@@ -49,11 +60,12 @@ type Options struct {
 }
 
 type Ready struct {
-	Port    int    `json:"port"`
-	Token   string `json:"token"`
-	Library string `json:"library"`
-	Data    string `json:"data"`
-	Version string `json:"version"`
+	SettingsKey string `json:"settingsKey,omitempty"`
+	Port        int    `json:"port"`
+	Token       string `json:"token"`
+	Library     string `json:"library"`
+	Data        string `json:"data"`
+	Version     string `json:"version"`
 }
 
 // Run serves until the caller cancels ctx. ready publishes a single initialized instance.
@@ -157,17 +169,38 @@ func Run(ctx context.Context, opts Options, ready func(Ready)) error {
 	node, _ = rt.Node() // -node, else the Node.js an in-app install left
 	hostKey := rand.Text()
 	scheduledToken := rand.Text()
-	sup := &agent.Supervisor{Node: node, Script: agentScript, Token: token, Env: []string{
+	var sup agent.AgentTransport = &agent.Supervisor{Node: node, Script: agentScript, Token: token, Env: []string{
 		"COURSIVE_URL=" + base,
 		"COURSIVE_HOST_KEY=" + hostKey,
 		"COURSIVE_SCHEDULED_TOKEN=" + scheduledToken,
 		"AGENT_DATA_DIR=" + filepath.Join(dataDir, "agent"), "LIBRARY_ROOT=" + cfg.LibraryRoot,
 	}}
+	var hostHandler http.Handler
+	var settingsKey string
+	if opts.WebAssets != "" {
+		storage, err := agent.OpenHostStorage(filepath.Join(dataDir, "agent"), cfg.LibraryRoot, opts.WebAssets)
+		if err != nil {
+			ln.Close()
+			return err
+		}
+		defer storage.Close()
+		settingsKey = rand.Text()
+		grants, err := agent.OpenProviderGrants(dataDir, os.DirFS(opts.WebAssets))
+		if err != nil {
+			ln.Close()
+			return err
+		}
+		web := &agent.WebHost{Grants: grants, SettingsKey: settingsKey, AssetKey: rand.Text(), ScheduledToken: scheduledToken, WebTransport: &agent.WebTransport{Origin: base, Token: token, HostKey: hostKey}, Storage: storage, Assets: os.DirFS(opts.WebAssets)}
+		sup = web
+		hostHandler = web.Handler()
+		rt.Embedded = true
+		opts.WebConfig(WebHostConfig{Origin: base, Token: token, HostKey: hostKey, ScheduledToken: scheduledToken, AssetKey: web.AssetKey})
+	}
 	parser := mineru.NewService(filepath.Join(dataDir, "mineru.json"), vault.Seal, vault.Unseal)
 	mgr.ParseCourseware = parser.Parse
 	rt.Restart = sup.Restart
 	local := &localasr.Manager{Dir: filepath.Join(dataDir, "asr")}
-	srv := &server.Server{DeskPairFile: filepath.Join(dataDir, "active-desk.json"), DeskOrigin: base, Token: token, HostKey: hostKey, ScheduledToken: scheduledToken, Sources: reg, Market: market, St: st, Lib: lib, Jobs: mgr, Eng: eng, Bus: bus, Agent: sup, Runtime: rt, Ctx: ctx, MinerU: parser, Local: local}
+	srv := &server.Server{DeskPairFile: filepath.Join(dataDir, "active-desk.json"), DeskOrigin: base, Token: token, HostKey: hostKey, ScheduledToken: scheduledToken, Sources: reg, Market: market, St: st, Lib: lib, Jobs: mgr, Eng: eng, Bus: bus, Agent: sup, EmbeddedHost: hostHandler, Runtime: rt, Ctx: ctx, MinerU: parser, Local: local}
 	if ip := ln.Addr().(*net.TCPAddr).IP.String(); ip == "127.0.0.1" || ip == "::1" {
 		cleanup, err := srv.EnableAppBridge(filepath.Join(dataDir, "app-desk.json"))
 		if err != nil {
@@ -193,7 +226,13 @@ func Run(ctx context.Context, opts Options, ready func(Ready)) error {
 		}}
 
 	var workers sync.WaitGroup
-	defer func() { cancel(); workers.Wait() }()
+	defer func() {
+		cancel()
+		workers.Wait()
+		if opts.WebAssets != "" {
+			mgr.WaitActive()
+		}
+	}()
 	workers.Go(func() { reg.Refresh(ctx) })
 	workers.Go(func() { mgr.Run(ctx) })
 	srv.Data = &datasync.Service{AcquireFolder: opts.AcquireFolder, Roots: datasync.Roots{Library: cfg.LibraryRoot, Data: dataDir}, App: server.Version,
@@ -220,15 +259,25 @@ func Run(ctx context.Context, opts Options, ready func(Ready)) error {
 	})
 
 	hs := &http.Server{Handler: srv.Handler(), ReadHeaderTimeout: 10 * time.Second}
+	if opts.WebAssets != "" {
+		hs.BaseContext = func(net.Listener) context.Context { return ctx }
+	}
 	workers.Go(func() {
 		<-ctx.Done()
+		if opts.WebAssets != "" {
+			// Stop returns to UIKit on a deadline. Keep the database owned until
+			// cancelled request handlers have left their native callbacks.
+			_ = hs.Shutdown(context.Background())
+			srv.WaitStudyMedia()
+			return
+		}
 		sctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 		defer cancel()
 		if err := hs.Shutdown(sctx); err != nil {
 			hs.Close()
 		}
 	})
-	ready(Ready{Port: port, Token: token, Library: cfg.LibraryRoot, Data: dataDir, Version: server.Version})
+	ready(Ready{SettingsKey: settingsKey, Port: port, Token: token, Library: cfg.LibraryRoot, Data: dataDir, Version: server.Version})
 	slog.Info("daemon listening", "addr", ln.Addr().String(), "library", cfg.LibraryRoot)
 	if err := hs.Serve(ln); err != nil && err != http.ErrServerClosed {
 		return err

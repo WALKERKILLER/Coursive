@@ -55,6 +55,7 @@ var ErrRunning = errors.New("运行环境正在安装")
 
 // Status is what GET /api/agent/runtime returns.
 type Status struct {
+	Engine  string     `json:"engine,omitempty"`
 	Node    NodeStatus `json:"node"`
 	Deps    DepsStatus `json:"deps"`
 	Install Install    `json:"install"`
@@ -82,6 +83,7 @@ type Install struct {
 
 // Manager reports and installs the runtime. Set the exported fields before use.
 type Manager struct {
+	Embedded bool   // WebKit and the assistant resources ship with the application.
 	Dir      string // <data>/runtime
 	AgentDir string // holds package.json and package-lock.json; "" when unknown
 	FlagNode string // -node given to daemon
@@ -179,6 +181,9 @@ func (m *Manager) depsOK() bool {
 
 // Status checks the binary and the dependencies.
 func (m *Manager) Status(ctx context.Context) Status {
+	if m.Embedded {
+		return Status{Engine: "webkit", Deps: DepsStatus{OK: true}, Install: Install{State: "done", Progress: 1}}
+	}
 	path, source := m.Node()
 	ns := NodeStatus{Path: path, Source: source}
 	if path != "" {
@@ -217,6 +222,9 @@ func (m *Manager) logf(format string, a ...any) {
 
 // Start begins an install in the background; ctx bounds it.
 func (m *Manager) Start(ctx context.Context, mirror string) error {
+	if m.Embedded {
+		return nil
+	}
 	mr, ok := m.mirrors()[mirror]
 	if !ok {
 		return fmt.Errorf("未知的下载源 %q", mirror)

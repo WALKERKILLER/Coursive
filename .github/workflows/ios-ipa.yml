@@ -15,7 +15,7 @@ concurrency:
 jobs:
   ipa:
     runs-on: macos-latest
-    timeout-minutes: 60
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
@@ -36,6 +36,14 @@ jobs:
           xcrun --sdk iphoneos --show-sdk-version
           if ! command -v pod >/dev/null; then brew install cocoapods; fi
           pod --version
+      - name: Bundle and exercise the shared assistant in WebKit
+        run: |
+          npm ci --prefix agent
+          npm --prefix agent run bundle:ios -- ../app/ios/Runner/CoursiveHost
+          swiftc scripts/ios/host-smoke.swift -o "$RUNNER_TEMP/webkit-smoke"
+          export COURSIVE_TEST_WEBKIT="$RUNNER_TEMP/webkit-smoke"
+          export COURSIVE_TEST_HOST_ASSETS="$PWD/app/ios/Runner/CoursiveHost"
+          (cd daemon && go test -count=1 -run '^TestWebKitHost$' ./internal/bootstrap)
       - name: Linkable Go daemon for iPad
         run: bash scripts/ios/build-daemon.sh
       - name: Validate the Flutter client
@@ -44,6 +52,21 @@ jobs:
           flutter pub get
           flutter analyze --no-fatal-infos
           flutter test -j 4
+      - name: Run RunnerTests on an iPad simulator
+        run: |
+          bash scripts/ios/build-daemon.sh iphonesimulator
+          (cd app && flutter build ios --simulator --debug --config-only)
+          device=$(xcrun simctl list devices available -j | jq -er '
+            [.devices | to_entries[] | select(.key | contains("SimRuntime.iOS-")) |
+             .value[] | select(.name | startswith("iPad")) | .udid] | last')
+          xcrun simctl boot "$device"
+          xcrun simctl bootstatus "$device" -b
+          xcodebuild test -workspace app/ios/Runner.xcworkspace -scheme Runner \
+            -configuration Debug -destination "platform=iOS Simulator,id=$device" \
+            -parallel-testing-enabled NO -only-testing:RunnerTests \
+            -resultBundlePath "$RUNNER_TEMP/RunnerTests.xcresult"
+          xcrun xcresulttool get test-results tests --path "$RUNNER_TEMP/RunnerTests.xcresult" |
+            jq -e 'any(.. | objects; (.name // "" | startswith("testWorkingCopyCanBeResavedWithItsOriginalIdentity")) and .result == "Passed")'
       - name: Build Runner
         working-directory: app
         run: flutter build ios --release --no-codesign
@@ -51,6 +74,9 @@ jobs:
         run: |
           app=app/build/ios/iphoneos/Runner.app
           test -x "$app/Runner"
+          for file in host.html view.js ios-host.bundle.js quickjs.wasm codemode-worker.js provider-origins.json; do
+            cmp "$app/CoursiveHost/$file" "app/ios/Runner/CoursiveHost/$file"
+          done
           lipo "$app/Runner" -verify_arch arm64
           test "$(/usr/libexec/PlistBuddy -c 'Print UIDeviceFamily:0' "$app/Info.plist")" = 2
           mkdir -p "$RUNNER_TEMP/package/Payload"

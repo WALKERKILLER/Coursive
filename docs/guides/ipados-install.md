@@ -1,6 +1,6 @@
 # Install Coursive on an iPad
 
-Open the successful **iPadOS IPA** run for the desired commit in GitHub Actions. Download the **Coursive-iPadOS-unsigned** artifact and extract its outer ZIP to obtain Coursive-iPadOS-unsigned.ipa. Installation requires an Apple development signature and a provisioning profile covering the device.
+Open the successful **iPadOS IPA** run for the desired commit in GitHub Actions. Download the **Coursive-iPadOS-unsigned** artifact and extract its outer ZIP to obtain Coursive-iPadOS-unsigned.ipa. The packaged assistant requires iPadOS 17 or later for WebKit scheduling. Installation requires an Apple development signature and a provisioning profile covering the device.
 
 ## Install the downloaded IPA
 
@@ -11,7 +11,7 @@ Open the successful **iPadOS IPA** run for the desired commit in GitHub Actions.
 
 ## Install with Xcode and an Apple ID
 
-On a development Mac with Xcode, Flutter and CocoaPods, check out the exact commit from the build. Run `bash scripts/ios/build-daemon.sh` from the repository root. In the app directory, run `flutter pub get` and `flutter build ios --config-only --release --no-codesign`. Install the pods from app/ios with `pod install`, then open Runner.xcworkspace.
+On a development Mac with Xcode, Flutter and CocoaPods, check out the exact commit from the build. Run `npm ci --prefix agent`, `npm --prefix agent run bundle:ios -- ../app/ios/Runner/CoursiveHost`, and `bash scripts/ios/build-daemon.sh` from the repository root. In the app directory, run `flutter pub get` and `flutter build ios --config-only --release --no-codesign`. Install the pods from app/ios with `pod install`, then open Runner.xcworkspace.
 
 Add your Apple ID to Xcode, select the Runner target and enable **Automatically manage signing** under **Signing & Capabilities**. Choose your team and a bundle identifier it can provision. Connect the iPad, select it as the run destination and use **Product → Run**. Xcode signs and installs Runner. Subsequent launches use the daemon in the app.
 

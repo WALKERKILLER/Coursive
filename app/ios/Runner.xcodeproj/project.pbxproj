@@ -12,6 +12,7 @@
 		3B3967161E833CAA004F5970 /* AppFrameworkInfo.plist in Resources */ = {isa = PBXBuildFile; fileRef = 3B3967151E833CAA004F5970 /* AppFrameworkInfo.plist */; };
 		74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74858FAE1ED2DC5600515810 /* AppDelegate.swift */; };
 		7884E8682EC3CC0700C636F2 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */; };
+		FDA787B22990478D846C968D /* WebAssistant.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8120E0CA5E5A4C168A45A020 /* WebAssistant.swift */; };
 		22AE759E6B8044644C301AAA /* PDFWorkingCopy.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3759D36D48509A62B134616 /* PDFWorkingCopy.swift */; };
 		7FA0EFB2F6F908C7FD35856F /* SyncFolders.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73AE3AC016ED78711C10D79A /* SyncFolders.swift */; };
 		BB25917268A68B88E89EB93F /* MediaService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17320B6672198C3F9999624E /* MediaService.swift */; };
@@ -20,6 +21,7 @@
 		FF71C9047FE0757F3F494340 /* IosPdfNotes.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6CC5D5488E0D8A62D397BC3 /* IosPdfNotes.swift */; };
 		78A318202AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage in Frameworks */ = {isa = PBXBuildFile; productRef = 78A3181F2AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage */; };
 		97C146FC1CF9000F007C117D /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FA1CF9000F007C117D /* Main.storyboard */; };
+		8EF1DEFC2B804FF98DC6387A /* CoursiveHost in Resources */ = {isa = PBXBuildFile; fileRef = 979BBAF43FD946EAB90837EE /* CoursiveHost */; };
 		97C146FE1CF9000F007C117D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FD1CF9000F007C117D /* Assets.xcassets */; };
 		97C147011CF9000F007C117D /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FF1CF9000F007C117D /* LaunchScreen.storyboard */; };
 /* End PBXBuildFile section */
@@ -56,6 +58,7 @@
 		74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "Runner-Bridging-Header.h"; sourceTree = "<group>"; };
 		74858FAE1ED2DC5600515810 /* AppDelegate.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
+		8120E0CA5E5A4C168A45A020 /* WebAssistant.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebAssistant.swift; sourceTree = "<group>"; };
 		F3759D36D48509A62B134616 /* PDFWorkingCopy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PDFWorkingCopy.swift; sourceTree = "<group>"; };
 		73AE3AC016ED78711C10D79A /* SyncFolders.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncFolders.swift; sourceTree = "<group>"; };
 		17320B6672198C3F9999624E /* MediaService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaService.swift; sourceTree = "<group>"; };
@@ -68,6 +71,7 @@
 		9740EEB31CF90195004384FC /* Generated.xcconfig */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.xcconfig; name = Generated.xcconfig; path = Flutter/Generated.xcconfig; sourceTree = "<group>"; };
 		97C146EE1CF9000F007C117D /* Runner.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Runner.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		97C146FB1CF9000F007C117D /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/Main.storyboard; sourceTree = "<group>"; };
+		979BBAF43FD946EAB90837EE /* CoursiveHost */ = {isa = PBXFileReference; lastKnownFileType = folder; path = CoursiveHost; sourceTree = "<group>"; };
 		97C146FD1CF9000F007C117D /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		97C147001CF9000F007C117D /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/LaunchScreen.storyboard; sourceTree = "<group>"; };
 		97C147021CF9000F007C117D /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
@@ -128,6 +132,7 @@
 			isa = PBXGroup;
 			children = (
 				97C146FA1CF9000F007C117D /* Main.storyboard */,
+				979BBAF43FD946EAB90837EE /* CoursiveHost */,
 				97C146FD1CF9000F007C117D /* Assets.xcassets */,
 				97C146FF1CF9000F007C117D /* LaunchScreen.storyboard */,
 				97C147021CF9000F007C117D /* Info.plist */,
@@ -135,6 +140,7 @@
 				1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */,
 				74858FAE1ED2DC5600515810 /* AppDelegate.swift */,
 				7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */,
+				8120E0CA5E5A4C168A45A020 /* WebAssistant.swift */,
 				F3759D36D48509A62B134616 /* PDFWorkingCopy.swift */,
 				73AE3AC016ED78711C10D79A /* SyncFolders.swift */,
 				17320B6672198C3F9999624E /* MediaService.swift */,
@@ -245,6 +251,7 @@
 			files = (
 				97C147011CF9000F007C117D /* LaunchScreen.storyboard in Resources */,
 				3B3967161E833CAA004F5970 /* AppFrameworkInfo.plist in Resources */,
+				8EF1DEFC2B804FF98DC6387A /* CoursiveHost in Resources */,
 				97C146FE1CF9000F007C117D /* Assets.xcassets in Resources */,
 				97C146FC1CF9000F007C117D /* Main.storyboard in Resources */,
 			);
@@ -302,6 +309,7 @@
 				74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */,
 				1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */,
 				7884E8682EC3CC0700C636F2 /* SceneDelegate.swift in Sources */,
+				FDA787B22990478D846C968D /* WebAssistant.swift in Sources */,
 				22AE759E6B8044644C301AAA /* PDFWorkingCopy.swift in Sources */,
 				7FA0EFB2F6F908C7FD35856F /* SyncFolders.swift in Sources */,
 				BB25917268A68B88E89EB93F /* MediaService.swift in Sources */,
@@ -384,7 +392,8 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				HEADER_SEARCH_PATHS = ("$(inherited)", "$(PROJECT_DIR)/Native/$(PLATFORM_NAME)");
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				SDKROOT = iphoneos;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
@@ -511,7 +520,8 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				HEADER_SEARCH_PATHS = ("$(inherited)", "$(PROJECT_DIR)/Native/$(PLATFORM_NAME)");
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				MTL_ENABLE_DEBUG_INFO = YES;
 				ONLY_ACTIVE_ARCH = YES;
 				SDKROOT = iphoneos;
@@ -563,7 +573,8 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				HEADER_SEARCH_PATHS = ("$(inherited)", "$(PROJECT_DIR)/Native/$(PLATFORM_NAME)");
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				SDKROOT = iphoneos;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;

@@ -25,7 +25,8 @@ class RuntimeStatus {
   double get progress => ((_install['progress'] as num?) ?? 0).toDouble().clamp(0, 1);
   String get error => '${_install['error'] ?? ''}';
   List<String> get log => ((_install['log'] as List?) ?? const []).map((e) => '$e').toList();
-  bool get ready => nodeOk && depsOk;
+  bool get embedded => j['engine'] == 'webkit';
+  bool get ready => (embedded || nodeOk) && depsOk;
   bool get running => state == 'running';
 
   RuntimeStatus withInstall(Map<String, dynamic> install) => RuntimeStatus({...j, 'install': install});
@@ -101,6 +102,13 @@ class _RuntimeSetupCardState extends State<RuntimeSetupCard> {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     final st = _st;
+    if (st?.embedded == true) {
+      return ListTile(
+        leading: const Icon(Icons.check_circle_outline),
+        title: Text(l10n.runtimeReady),
+        subtitle: const Text('WebKit'),
+      );
+    }
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 480),
       child: Card.filled(

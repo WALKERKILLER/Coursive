@@ -220,7 +220,12 @@ export class ModelPipeline {
 		if (!/^https?:\/\//.test(baseUrl ?? "")) throw new Error("Base URL 需以 http(s):// 开头");
 		const list = (models ?? []).filter((m) => m?.id);
 		if (!list.length) throw new Error("至少填写一个模型 ID");
-		await this.#updateProviders({ models: MODELS, links: LINKS }, async ({ models: file, links }) => {
+		const files = { models: MODELS, links: LINKS };
+		if (process.platform === "ios") files.keys = KEYS;
+		await this.#updateProviders(files, async ({ models: file, links, keys }) => {
+			// The embedded daemon supplies one scoped reference in the model record.
+			// A legacy key override must not shadow that reference on the next call.
+			if (keys) delete keys[id];
 			const prev = Object.hasOwn(file.providers, id) ? file.providers[id] : {};
 			if (catalogId) links[id] = { ...links[id], catalogId };
 			const hint = catalogId ?? links[id]?.catalogId;
@@ -229,7 +234,7 @@ export class ModelPipeline {
 				baseUrl,
 				api,
 				apiKey: apiKey === undefined ? prev.apiKey : apiKey || "none",
-				...(headers && Object.keys(headers).length ? { headers } : {}),
+				...(headers ? { headers } : {}),
 				models: await Promise.all(
 					list.map(async (m) => {
 						// Fill gaps from models.dev so context limits and prices are known.

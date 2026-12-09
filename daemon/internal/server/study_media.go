@@ -85,7 +85,7 @@ func (s *Server) studyMedia(w http.ResponseWriter, r *http.Request) (any, error)
 	ctx, cancel := context.WithTimeout(base, 150*time.Second)
 	job := &studyMediaTask{notebook: notebook, owner: s, lecture: r.PathValue("id"), id: id, state: "running", message: "读取选定的短片段", cancel: cancel}
 	studyMediaTasks.jobs[id] = job
-	go func() {
+	s.studyMediaWorkers.Go(func() {
 		defer cancel()
 		result, e := s.Lib.PrepareStudyClip(ctx, job.lecture, q.ObjectID, q.From, q.To, q.Frame, q.Transcribe, func(ctx context.Context, f *os.File, temp string) (library.StudyMediaClip, error) {
 			var out library.StudyMediaClip
@@ -162,7 +162,7 @@ func (s *Server) studyMedia(w http.ResponseWriter, r *http.Request) (any, error)
 			job.message = "片段已缓存"
 			job.result = result
 		}
-	}()
+	})
 	return map[string]any{"id": id, "state": "running"}, nil
 }
 
@@ -206,3 +206,6 @@ func clipFFmpeg(ctx context.Context, f *os.File, from float64, args ...string) e
 	}
 	return nil
 }
+
+// WaitStudyMedia waits after the HTTP server has stopped admitting new work.
+func (s *Server) WaitStudyMedia() { s.studyMediaWorkers.Wait() }

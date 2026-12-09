@@ -24,7 +24,8 @@ typedef ApiCall = Future<dynamic> Function(
 
 /// HTTP client for daemon (and the agent host behind /agent).
 class Api {
-  Api(this.baseUrl, this.token);
+  Api(this.baseUrl, this.token, {this.providerSettingsKey});
+  final String? providerSettingsKey;
   final String baseUrl;
   final String token;
   final _client = http.Client();
@@ -86,9 +87,14 @@ class Api {
     Object? body,
     Map<String, String>? query,
     Duration? timeout,
+    bool providerSettings = false,
   }) async {
     final req = http.Request(method, uri(path, query))
       ..headers.addAll(_headers);
+    if (providerSettings && providerSettingsKey != null) {
+      req.headers['X-Coursive-Settings'] = providerSettingsKey!;
+      req.followRedirects = false;
+    }
     if (body != null) req.body = jsonEncode(body);
     final streamed = await _client
         .send(req)
@@ -113,6 +119,14 @@ class Api {
     }
     return data;
   }
+
+  /// Only the native settings form may authorize a model credential or destination.
+  Future<dynamic> saveProvider(String id, Object body, {bool keyOnly = false}) =>
+      _send('PUT', '/agent/providers/${Uri.encodeComponent(id)}${keyOnly ? '/key' : ''}', body: body, providerSettings: true);
+  Future<dynamic> removeProvider(String id) =>
+      _send('DELETE', '/agent/providers/${Uri.encodeComponent(id)}', providerSettings: true);
+  Future<dynamic> discoverProvider(Object body) =>
+      _send('POST', '/agent/discover', body: body, providerSettings: true);
 
   Future<dynamic> get(String path, [Map<String, String>? query]) =>
       _send('GET', path, query: query);
