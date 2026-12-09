@@ -73,11 +73,6 @@ func TestWebDAVPasswordFollowsItsAddressAndAccount(t *testing.T) {
 			_, err := s.Configure(ctx, in)
 			return err
 		}},
-		{"preview", func(ctx context.Context, s *Service, in Settings) error {
-			in.Kind = "folder"
-			_, err := s.FolderPreview(ctx, in)
-			return err
-		}},
 	} {
 		t.Run(flow.name, func(t *testing.T) {
 			empty := ""
@@ -97,7 +92,7 @@ func TestWebDAVPasswordFollowsItsAddressAndAccount(t *testing.T) {
 					d.write(t, "library/courses/pilot/course.json", `{"id":"pilot"}`, time.Hour)
 					err := flow.run(t.Context(), d.Service, Settings{
 						URL: attempt.base, User: attempt.user, Pass: attempt.password,
-						Folder: "Another collection", CourseIDs: []string{"pilot"},
+						Folder: "Another collection",
 					})
 					if attempt.wantsChallenge {
 						var response *HTTPError

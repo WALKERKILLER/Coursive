@@ -37,76 +37,35 @@ func assertFolderBytes(t *testing.T, root, path, want string) {
 		t.Fatalf("%s changed: %q, %v", path, b, err)
 	}
 }
-func TestFolderRejectsSharedDestinationOwnership(t *testing.T) {
-	for _, kind := range []string{"quiz", "chat", "unclassified-chat", "metadata", "delete-quiz", "delete-chat"} {
-		t.Run(kind, func(t *testing.T) {
+
+// Course-only paths describe a version 2 exchange. A v3 writer must only
+// advertise the canonical, scoped destination, even for a tombstone.
+func TestFolderRejectsLegacyDestinationInCurrentManifest(t *testing.T) {
+	for _, path := range []string{"course-data/other/quizzes/q.json", "course-data/other/assistant/s.jsonl", "course-data/other/metadata.json", "data/agent/keys.json"} {
+		t.Run(path, func(t *testing.T) {
 			remote := t.TempDir()
 			a, ar := folderFixture(t)
 			b, br := folderFixture(t)
-			writeFolderTest(t, ar, "courses/pilot/course.json", `{"id":"local-pilot"}`)
-			destRoot, dest, original := br, "quizzes/shared.json", `{"quiz":{"course_id":"other"},"attempts":[]}`
-			if strings.Contains(kind, "quiz") {
-				writeFolderTest(t, ar, dest, `{"quiz":{"course_id":"local-pilot"},"attempts":[]}`)
-			} else {
-				destRoot, dest, original = b.Roots.Data, "agent/sessions/shared.jsonl", "{\"type\":\"session\",\"id\":\"shared\"}\n{\"id\":\"old\"}\n"
-				writeFolderTest(t, a.Roots.Data, "agent/sessions-meta.json", `{"shared":{"course_id":"local-pilot","kind":"course"}}`)
-				writeFolderTest(t, a.Roots.Data, "agent/sessions/shared.jsonl", "{\"type\":\"session\",\"id\":\"shared\"}\n{\"id\":\"new\"}\n")
-				if kind != "unclassified-chat" {
-					writeFolderTest(t, b.Roots.Data, "agent/sessions-meta.json", `{"shared":{"course_id":"other","kind":"course"}}`)
-				}
-			}
-			writeFolderTest(t, destRoot, dest, original)
+			writeFolderTest(t, ar, "courses/pilot/course.json", `{"id":"pilot"}`)
 			configureTest(t, a, remote)
 			configureTest(t, b, remote)
 			runFolderTest(t, a)
-			if strings.HasPrefix(kind, "delete-") || kind == "metadata" {
-				editFolderManifest(t, remote, a.cfg.DeviceID, func(m *folderManifest) {
-					for p, v := range m.Files {
-						if strings.Contains(p, "/quizzes/") || strings.Contains(p, "/assistant/") {
-							if kind == "metadata" {
-								delete(m.Files, p)
-							} else {
-								v.Hash = ""
-								v.Size = 0
-								v.Deleted = 1
-								m.Files[p] = v
-							}
-						}
-					}
-				})
+			editFolderManifest(t, remote, a.cfg.DeviceID, func(m *folderManifest) { m.Files[path] = m.Files["library/courses/pilot/course.json"] })
+			if _, err := b.Sync(t.Context()); err == nil {
+				t.Fatal("accepted forbidden path", path)
 			}
-			if _, err := b.Sync(context.Background()); err == nil {
-				t.Fatal("accepted another course's global destination")
-			}
-			assertFolderBytes(t, destRoot, dest, original)
 			if _, err := os.Stat(filepath.Join(br, "courses/pilot/course.json")); !os.IsNotExist(err) {
-				t.Fatal("partial import before ownership rejection")
-			}
-			if kind != "quiz" && kind != "delete-quiz" && kind != "unclassified-chat" {
-				assertFolderBytes(t, b.Roots.Data, "agent/sessions-meta.json", `{"shared":{"course_id":"other","kind":"course"}}`)
+				t.Fatal("partially applied", err)
 			}
 		})
 	}
 }
-func TestFolderRejectsCourseDirectoryTakeover(t *testing.T) {
-	for _, body := range []string{`{"id":"other"}`, `invalid`} {
-		t.Run(body, func(t *testing.T) {
-			remote := t.TempDir()
-			a, ar := folderFixture(t)
-			b, br := folderFixture(t)
-			writeFolderTest(t, ar, "courses/pilot/course.json", `{"id":"local-pilot"}`)
-			writeFolderTest(t, ar, "courses/pilot/note.md", "remote")
-			writeFolderTest(t, br, "courses/pilot/course.json", body)
-			writeFolderTest(t, br, "courses/pilot/note.md", "keep")
-			configureTest(t, a, remote)
-			configureTest(t, b, remote)
-			runFolderTest(t, a)
-			if _, err := b.Sync(context.Background()); err == nil {
-				t.Fatal("accepted another course directory")
-			}
-			assertFolderBytes(t, br, "courses/pilot/course.json", body)
-			assertFolderBytes(t, br, "courses/pilot/note.md", "keep")
-		})
+func TestFolderRefusesMalformedCourseIndex(t *testing.T) {
+	a, ar := folderFixture(t)
+	configureTest(t, a, t.TempDir())
+	writeFolderTest(t, ar, "courses/pilot/course.json", "invalid")
+	if _, err := a.Sync(t.Context()); err == nil {
+		t.Fatal("published malformed course index")
 	}
 }
 func TestFolderRejectsOversizedGenerationBeforeObjectRead(t *testing.T) {
@@ -131,7 +90,7 @@ func TestFolderRejectsOversizedGenerationBeforeObjectRead(t *testing.T) {
 					p := "library/courses/pilot/video" + string(rune('a'+i)) + ".mp4"
 					if tc.alternative {
 						v := m.Files["library/courses/pilot/course.json"]
-						v.Alternatives = []Entry{e}
+						v.Frontier = []operation{{v.Entry, v.Clock}, {e, map[string]uint64{"remote": 1}}}
 						m.Files["library/courses/pilot/course.json"] = v
 					} else {
 						m.Files[p] = folderEntry{Entry: e, Clock: map[string]uint64{"remote": 1}}
@@ -172,9 +131,7 @@ func TestFolderCourseRecordsRoundTrip(t *testing.T) {
 	writeFolderTest(t, a.Roots.Data, "agent/sessions/shared-other.jsonl", "{\"type\":\"session\",\"id\":\"other\"}\n")
 	runFolderTest(t, a)
 	runFolderTest(t, b)
-	if _, err := os.Stat(filepath.Join(b.Roots.Data, "agent/sessions/shared-other.jsonl")); !os.IsNotExist(err) {
-		t.Fatal("filename substring exported another chat")
-	}
+	assertFolderBytes(t, b.Roots.Data, "agent/sessions/shared-other.jsonl", "{\"type\":\"session\",\"id\":\"other\"}\n")
 }
 
 func TestFolderScanFailureDoesNotPublishDeletion(t *testing.T) {
@@ -237,7 +194,7 @@ func TestFolderScanFailureDoesNotPublishDeletion(t *testing.T) {
 func TestFolderTransferBudgetBoundaries(t *testing.T) {
 	a := Entry{Hash: strings.Repeat("a", 64), Size: 4 << 30}
 	b := Entry{Hash: strings.Repeat("b", 64), Size: 4 << 30}
-	entries := map[string]folderEntry{"a": {Entry: a}, "b": {Entry: b}, "alias": {Entry: a, Alternatives: []Entry{a}}}
+	entries := map[string]folderEntry{"a": {Entry: a}, "b": {Entry: b}, "alias": {Entry: a, Frontier: []operation{{Entry: a}}}}
 	if err := validateFolderTransfer(entries, nil); err != nil {
 		t.Fatal("exact budget or shared hash rejected", err)
 	}
@@ -262,11 +219,11 @@ func TestFolderRecordMergeBoundsAllVersions(t *testing.T) {
 	defer root.Close()
 	a := Entry{Hash: strings.Repeat("a", 64), Size: 20 << 20}
 	b := Entry{Hash: strings.Repeat("b", 64), Size: 20 << 20}
-	entries := map[string]folderEntry{"course-data/pilot/quizzes/q.json": {Entry: a, Alternatives: []Entry{b}}}
-	if err := (&Service{}).mergeFolderRecords(context.Background(), &folderStorage{root: root}, entries); err != nil {
-		t.Fatal("oversized merge opened objects before checking total", err)
+	entries := map[string]folderEntry{"library/quizzes/q.json": {Entry: a, Frontier: []operation{{Entry: a}, {Entry: b}}}}
+	if err := (&Service{}).mergeFolderRecords(context.Background(), &folderStorage{&LocalFolder{root}}, entries, map[string]error{}); err == nil || !strings.Contains(err.Error(), "大小") {
+		t.Fatal("oversized merge should stop before opening objects", err)
 	}
-	if len(entries["course-data/pilot/quizzes/q.json"].Alternatives) != 1 {
+	if len(entries["library/quizzes/q.json"].Frontier) != 2 {
 		t.Fatal("oversized merge dropped conflict versions")
 	}
 }

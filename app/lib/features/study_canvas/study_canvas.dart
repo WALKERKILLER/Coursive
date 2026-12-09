@@ -854,6 +854,7 @@ class StudyCanvasState extends State<StudyCanvas>
 
   @override
   void dispose() {
+    unawaited(widget.api.flushSync());
     widget._player?.position.removeListener(_lessonPosition);
     _lecturePosition.dispose();
     _hasLecturePosition.dispose();

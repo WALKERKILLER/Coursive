@@ -7,7 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
-	"maps"
+
 	"net/http"
 	"net/url"
 	"os"
@@ -20,7 +20,7 @@ import (
 )
 
 const (
-	// ConflictDir keeps the losing copy of files changed on two devices.
+	// ConflictDir retains displaced local files from explicit backup restores.
 	ConflictDir = ".sync-conflicts"
 	// TrashDir keeps library files deleted on another device.
 	TrashDir = ".sync-trash"
@@ -45,24 +45,26 @@ type Service struct {
 	State      func(ctx context.Context) ([]byte, error)
 	MergeState func(ctx context.Context, b []byte) (bool, error)
 	// Changed refreshes requested readers and returns the scopes that still need work.
-	Changed          func(context.Context, RefreshScope) RefreshScope
-	Publish          func(kind string, data any)
-	Seal             func(string) (string, error)
-	Unseal           func(string) (string, error)
-	CourseState      func(context.Context, []string) ([]byte, error)
-	MergeCourseState func(context.Context, []string, []byte) (bool, error)
+	Changed            func(context.Context, RefreshScope) RefreshScope
+	Publish            func(kind string, data any)
+	Seal               func(string) (string, error)
+	Unseal             func(string) (string, error)
+	LearningState      func(context.Context) ([]byte, error)
+	MergeLearningState func(context.Context, []byte) (bool, error)
 
-	mu          sync.Mutex
-	cfg         config
-	pass        string
-	loaded      bool
-	newDevice   bool
-	running     bool
-	progress    *Progress
-	pendingSync *pendingSync
-	lastPoll    time.Time
-	runMu       operationGate // serialize transfers and connection changes
-	refreshMu   sync.Mutex    // serialize refresh with manual conflict application
+	mu             sync.Mutex
+	cfg            config
+	pass           string
+	loaded         bool
+	newDevice      bool
+	running        bool
+	progress       *Progress
+	pendingSync    *pendingSync
+	lastResume     time.Time
+	saveGeneration uint64
+	lastPoll       time.Time
+	runMu          operationGate // serialize transfers and connection changes
+	refreshMu      sync.Mutex    // serialize reader refreshes
 }
 
 type RefreshScope struct {
@@ -132,9 +134,11 @@ func (s *Service) WaitForLibraryWrite(ctx context.Context, write func() error) e
 }
 
 type config struct {
-	Kind               string           `json:"kind,omitempty"`
-	LocalFolder        string           `json:"local_folder,omitempty"`
-	CourseIDs          []string         `json:"course_ids,omitempty"`
+	FullLibrary bool   `json:"full_library_confirmed,omitempty"`
+	PendingSave bool   `json:"pending_save,omitempty"`
+	Kind        string `json:"kind,omitempty"`
+	LocalFolder string `json:"local_folder,omitempty"`
+
 	BridgeURL          string           `json:"bridge_url,omitempty"`
 	BridgeToken        string           `json:"bridge_token_sealed,omitempty"`
 	URL                string           `json:"url,omitempty"`
@@ -158,18 +162,19 @@ func (c config) configured() bool {
 
 // Settings are the user-editable part of the sync configuration.
 type Settings struct {
-	Kind        string   `json:"kind,omitempty"`
-	LocalFolder string   `json:"local_folder,omitempty"`
-	CourseIDs   []string `json:"course_ids,omitempty"`
-	BridgeURL   string   `json:"bridge_url,omitempty"`
-	BridgeToken string   `json:"bridge_token,omitempty"`
-	URL         string   `json:"url"`
-	User        string   `json:"user"`
-	Pass        *string  `json:"password,omitempty"` // nil can reuse a password for this address and user
-	Folder      string   `json:"folder"`
-	Auto        bool     `json:"auto"`
-	Media       bool     `json:"media"`
-	Video       *bool    `json:"video,omitempty"`
+	RestoreBridge bool   `json:"restore_bridge,omitempty"`
+	Kind          string `json:"kind,omitempty"`
+	LocalFolder   string `json:"local_folder,omitempty"`
+
+	BridgeURL   string  `json:"bridge_url,omitempty"`
+	BridgeToken string  `json:"bridge_token,omitempty"`
+	URL         string  `json:"url"`
+	User        string  `json:"user"`
+	Pass        *string `json:"password,omitempty"` // nil can reuse a password for this address and user
+	Folder      string  `json:"folder"`
+	Auto        bool    `json:"auto"`
+	Media       bool    `json:"media"`
+	Video       *bool   `json:"video,omitempty"`
 }
 
 type Progress struct {
@@ -184,7 +189,6 @@ type Result struct {
 	Uploaded    int      `json:"uploaded"`
 	Downloaded  int      `json:"downloaded"`
 	Deleted     int      `json:"deleted"`
-	Conflicts   int      `json:"conflicts"`
 	Bytes       int64    `json:"bytes"`
 	ConflictDir string   `json:"conflict_dir,omitempty"`
 	Errors      []string `json:"errors,omitempty"`
@@ -193,9 +197,10 @@ type Result struct {
 }
 
 type Status struct {
-	Kind        string    `json:"kind"`
-	LocalFolder string    `json:"local_folder,omitempty"`
-	CourseIDs   []string  `json:"course_ids,omitempty"`
+	ScopeConfirmationPending bool   `json:"scope_confirmation_pending,omitempty"`
+	Kind                     string `json:"kind"`
+	LocalFolder              string `json:"local_folder,omitempty"`
+
 	Configured  bool      `json:"configured"`
 	URL         string    `json:"url,omitempty"`
 	User        string    `json:"user,omitempty"`
@@ -220,6 +225,12 @@ func (s *Service) loadLocked() {
 	s.loaded = true
 	if b, err := os.ReadFile(s.path()); err == nil {
 		json.Unmarshal(b, &s.cfg)
+	}
+	if s.cfg.configured() && s.cfg.Video == nil {
+		s.cfg.Video = new(s.cfg.Media)
+	}
+	if s.cfg.URL != "" {
+		s.cfg.Kind = "webdav"
 	}
 	if s.cfg.Pass != "" && s.Unseal != nil {
 		if pass, err := s.Unseal(s.cfg.Pass); err == nil {
@@ -350,8 +361,8 @@ func (s *Service) Status() Status {
 	if kind == "" {
 		kind = "webdav"
 	}
-	return Status{Kind: kind, LocalFolder: c.LocalFolder, CourseIDs: c.CourseIDs, Configured: c.configured(), URL: c.URL, User: c.User, HasPassword: c.Pass != "", Folder: c.Folder,
-		Auto: c.Auto, Media: c.Media, Video: c.Video, Device: s.deviceName(), Files: len(c.Base), Running: s.running,
+	return Status{Kind: kind, LocalFolder: c.LocalFolder, Configured: c.configured(), URL: c.URL, User: c.User, HasPassword: c.Pass != "", Folder: c.Folder,
+		ScopeConfirmationPending: c.configured() && !c.FullLibrary, Auto: c.Auto && c.FullLibrary, Media: c.Media, Video: c.Video, Device: s.deviceName(), Files: len(c.Base), Running: s.running,
 		Progress: s.progress, Last: c.Last}
 }
 
@@ -439,73 +450,10 @@ func (s *Service) Configure(ctx context.Context, in Settings) (Status, error) {
 		return Status{}, ErrBusy
 	}
 	defer s.runMu.Unlock()
-	if in.Kind == "folder" {
-		return s.configureFolder(ctx, in)
-	}
-	if in.Kind != "" && in.Kind != "webdav" {
+	if in.Kind != "" && in.Kind != "webdav" && in.Kind != "folder" {
 		return Status{}, errors.New("不支持的同步方式")
 	}
-	addr, folder, err := normalize(in.URL, in.Folder)
-	if err != nil {
-		return Status{}, err
-	}
-	user := strings.TrimSpace(in.User)
-	pass, err := s.webdavPassword(addr, user, in.Pass)
-	if err != nil {
-		return Status{}, err
-	}
-	root, err := s.client(addr, "", user, pass)
-	if err != nil {
-		return Status{}, err
-	}
-	if err := root.Check(ctx); err != nil {
-		return Status{}, err
-	}
-	if err := root.MkdirAll(ctx, folder); err != nil {
-		return Status{}, err
-	}
-	dir, err := s.client(addr, folder, user, pass)
-	if err != nil {
-		return Status{}, err
-	}
-	if err := dir.CheckWrite(ctx, "state/write-check"); err != nil {
-		return Status{}, err
-	}
-	sealed := ""
-	if pass != "" {
-		if s.Seal == nil {
-			return Status{}, errors.New("无法安全保存密码")
-		}
-		if sealed, err = s.Seal(pass); err != nil {
-			return Status{}, err
-		}
-	}
-	s.mu.Lock()
-	s.loadLocked()
-	next := s.cfg
-	if next.Kind == "folder" || next.URL != addr || next.Folder != folder || next.User != user {
-		// Folder manifests and WebDAV manifests acknowledge different file sets.
-		next.Base, next.StateHash, next.Last = nil, "", nil
-	} else if next.Media && !in.Media {
-		// Media now stay out of the sync: forget them so they are never
-		// read as deleted on this device.
-		next.Base = maps.Clone(next.Base)
-		for p := range next.Base {
-			if IsMedia(p) {
-				delete(next.Base, p)
-			}
-		}
-	}
-	next.URL, next.User, next.Pass, next.Folder = addr, user, sealed, folder
-	next.Kind, next.LocalFolder, next.CourseIDs, next.BridgeURL, next.BridgeToken = "webdav", "", nil, "", ""
-	next.Auto, next.Media = in.Auto, in.Media
-	err = s.installConnectionLocked(next, pass)
-	s.mu.Unlock()
-	if err != nil {
-		return Status{}, err
-	}
-	s.publish("sync_changed", map[string]string{"what": "configure"})
-	return s.Status(), nil
+	return s.configureFolder(ctx, in)
 }
 
 // SetAuto turns automatic sync on or off without checking the account.
@@ -514,6 +462,9 @@ func (s *Service) SetAuto(auto bool) (Status, error) {
 	s.loadLocked()
 	next := s.cfg
 	next.Auto = auto
+	if auto {
+		next.FullLibrary = true
+	}
 	if err := s.persistConfigLocked(next); err != nil {
 		s.mu.Unlock()
 		return Status{}, err

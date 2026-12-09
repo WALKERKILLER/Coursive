@@ -391,10 +391,6 @@ func (s *Server) Handler() http.Handler {
 	})
 	h("GET /api/sync", func(http.ResponseWriter, *http.Request) (any, error) { return s.Data.Status(), nil })
 	h("PUT /api/sync", s.syncConfigure)
-	h("POST /api/sync/folder/preview", s.folderPreview)
-	h("GET /api/sync/folder/conflicts", s.folderConflicts)
-	h("GET /api/sync/folder/conflicts/{conflict}", s.folderConflict)
-	h("POST /api/sync/folder/conflicts/{conflict}/resolve", s.folderConflict)
 	h("POST /api/sync/auto", func(_ http.ResponseWriter, r *http.Request) (any, error) {
 		var in struct {
 			Auto bool `json:"auto"`
@@ -405,8 +401,10 @@ func (s *Server) Handler() http.Handler {
 		status, err := s.Data.SetAuto(in.Auto)
 		return status, dataErr(err)
 	})
-	h("POST /api/sync/run", func(http.ResponseWriter, *http.Request) (any, error) { return s.syncRun(false) })
-	h("POST /api/sync/folder/resume", func(http.ResponseWriter, *http.Request) (any, error) { return s.syncRun(true) })
+	h("POST /api/sync/run", func(http.ResponseWriter, *http.Request) (any, error) { return s.syncRun("run") })
+	h("POST /api/sync/flush", func(http.ResponseWriter, *http.Request) (any, error) { return s.syncRun("flush") })
+	h("POST /api/sync/resume", func(http.ResponseWriter, *http.Request) (any, error) { return s.syncRun("resume") })
+	h("POST /api/sync/folder/resume", func(http.ResponseWriter, *http.Request) (any, error) { return s.syncRun("resume") })
 	h("DELETE /api/sync", func(http.ResponseWriter, *http.Request) (any, error) {
 		if err := s.Data.Disconnect(); err != nil {
 			return nil, dataErr(err)

@@ -1,0 +1,7 @@
+{
+  "@@locale": "en",
+  "webdavPrivacy": "Sync includes your full course library, canvases, notebooks, assistant conversations and learning memory. Files are stored as unencrypted plaintext. Use only a personal folder or cloud drive you trust. Login sessions, model keys and device settings stay on this device.",
+  "folderSyncPrivacy": "Sync includes your full course library, canvases, notebooks, assistant conversations and learning memory. Files are stored as unencrypted plaintext. Use only a personal folder or cloud drive you trust. Login sessions, model keys and device settings stay on this device.",
+  "syncConfirmFullScope": "Automatic sync is paused. Review the full-library scope, then sync manually or enable automatic sync.",
+  "syncRecoveryGuide": "Local versions displaced by a peer deletion or concurrent edit are in .sync-trash inside your library. Show hidden files in your file manager and copy the version you want back to its original relative path."
+}

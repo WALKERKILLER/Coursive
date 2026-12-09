@@ -25,3 +25,16 @@ internal fun <T : Any> publishFolderDocument(
         try { delete(backup) } catch (_: Exception) { }
     }
 }
+
+/** Ignore incomplete uploads. Only a previously published document can be restored. */
+internal fun <T : Any> recoverFolderDocument(
+    entries: Map<String, T>, name: String, rename: (T, String) -> T,
+): T? {
+    entries[name]?.let { return it }
+    val prefix = "$name.previous-"
+    val previous = entries.mapNotNull { (key, document) ->
+        if (!key.startsWith(prefix)) null
+        else key.removePrefix(prefix).toLongOrNull()?.let { it to document }
+    }.maxByOrNull { it.first }
+    return previous?.let { rename(it.second, name) }
+}

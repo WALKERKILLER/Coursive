@@ -421,7 +421,7 @@ export function operateTools(deps, conv) {
 			name: "open_page",
 			label: "打开页面",
 			description:
-				"Navigate the app for the user. targets: home, courses, course (course_id), lecture (lecture_id, optional t seconds), canvas (lecture_id), note (note_id), schedule (optional day YYYY-MM-DD), downloads, library, sources, lms, tasks, plugins, settings (optional section), activity, usage, bot.",
+				"Navigate the app for the user. targets: home, courses, course (course_id), lecture (lecture_id, optional t seconds), canvas (lecture_id), note (note_id), schedule (optional day YYYY-MM-DD), downloads, library, sources, lms, tasks, plugins, settings (section sync opens whole-library folder and WebDAV settings), activity, usage, bot.",
 			promptSnippet: "open_page(target, …): navigate the app (course, lecture, note, schedule, downloads, settings, …)",
 			parameters: Type.Object({
 				target: lit(["home", "courses", "course", "lecture", "canvas", "note", "schedule", "downloads", "library", "sources", "lms", "tasks", "plugins", "settings", "activity", "usage", "bot"]),

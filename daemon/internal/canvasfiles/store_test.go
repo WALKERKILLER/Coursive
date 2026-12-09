@@ -186,3 +186,57 @@ func TestCanvasWaitsForFirstRevisionParts(t *testing.T) {
 		t.Fatal(view, err)
 	}
 }
+
+func TestCanvasCausalFrontierIgnoresHeightAndClockSkew(t *testing.T) {
+	// Stamp each synthetic save explicitly, keeping all addresses content-based.
+	stamp := func(root *os.Root, view View, ms int64) View {
+		t.Helper()
+		old := "changes/" + view.Heads[0] + ".json"
+		b, err := root.ReadFile(old)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var op change
+		if err = json.Unmarshal(b, &op); err != nil {
+			t.Fatal(err)
+		}
+		op.UpdatedAt = ms
+		b, err = json.Marshal(op)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = publish(root, "changes/"+digest(b)+".json", b); err != nil {
+			t.Fatal(err)
+		}
+		if err = root.Remove(old); err != nil {
+			t.Fatal(err)
+		}
+		next, err := ReadAt(root, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return next
+	}
+	a, b := openTestStore(t), openTestStore(t)
+	initial := stamp(a, saveTestStore(t, a, View{}, fixture), 0)
+	transfer(t, a, b, "")
+	left := strings.Replace(fixture, "original", "older edit", 1)
+	first := stamp(a, saveTestStore(t, a, initial, left), 5000)
+	// A descendant with an earlier timestamp supersedes its future-dated parent.
+	left = strings.NewReplacer("older edit", "descendant", "independent", "other changed").Replace(left)
+	tall := stamp(a, saveTestStore(t, a, first, left), 1000)
+	if !strings.Contains(string(tall.Document), "descendant") {
+		t.Fatal("ancestor won")
+	}
+	right := strings.Replace(fixture, `{"id":"a","type":"text","text":"original","references":[3]},`, "", 1)
+	stamp(b, saveTestStore(t, b, initial, right), 2000)
+	transfer(t, a, b, "")
+	transfer(t, b, a, "")
+	for _, root := range []*os.Root{a, b} {
+		v, err := ReadAt(root, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		equalDocument(t, v.Document, []byte(strings.Replace(right, "independent", "other changed", 1)))
+	}
+}

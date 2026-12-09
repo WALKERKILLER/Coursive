@@ -3,7 +3,7 @@ package datasync
 import (
 	"bufio"
 	"bytes"
-	"context"
+
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -57,19 +57,22 @@ func validateFolderTransfer(entries map[string]folderEntry, local map[string]str
 		if name == "course.json" || name == "lecture.json" || name == "metadata.json" || strings.Contains(p, "/quizzes/") {
 			limit = folderRecordLimit
 		}
-		if strings.HasPrefix(p, "course-data/") && strings.Contains(p, "/tutor/") {
+		if strings.HasPrefix(p, "library/workspaces/course-tutor/course-") && tutorEventName.MatchString(name) {
 			limit = folderRecordLimit
 			if v.Deleted == 0 && name != v.Hash+".json" {
 				return errors.New("伴学保存点与内容哈希不匹配")
 			}
-			if len(v.Alternatives) > 0 {
+			for _, op := range v.Frontier {
+				if op.Hash == v.Hash && op.Deleted == 0 {
+					continue
+				}
 				return errors.New("不可变伴学保存点出现内容冲突")
 			}
 		}
-		if strings.HasPrefix(p, "course-data/") && strings.HasSuffix(p, "/memory.md") {
+		if strings.HasPrefix(p, "data/agent/bot/memory/courses/") && strings.HasSuffix(p, ".md") {
 			limit = 16 * 1024
 		}
-		if strings.HasSuffix(p, "/memory.md.edited") {
+		if strings.HasPrefix(p, "data/agent/bot/memory/courses/") && strings.HasSuffix(p, ".md.edited") {
 			limit = 32
 		}
 		if v.Deleted == 0 {
@@ -77,38 +80,15 @@ func validateFolderTransfer(entries map[string]folderEntry, local map[string]str
 				return err
 			}
 		}
-		for _, a := range v.Alternatives {
+		for _, op := range v.Frontier {
+			a := op.Entry
+			if a.Deleted != 0 {
+				continue
+			}
 			if err := add(a, true, limit); err != nil {
 				return err
 			}
 		}
-	}
-	return nil
-}
-
-func (s *Service) validateFolderCourseDir(id, dir string, dirs map[string]string) error {
-	for other, target := range dirs {
-		if other != id && target == dir {
-			return errors.New("同步课程目录已被其他课程使用")
-		}
-	}
-	abs := filepath.Join(s.Roots.Library, filepath.FromSlash(dir))
-	if err := safeWorkingPath(filepath.Join(abs, "course.json"), s.Roots.Library); err != nil {
-		return err
-	}
-	if _, err := os.Stat(abs); errors.Is(err, os.ErrNotExist) {
-		return nil
-	} else if err != nil {
-		return err
-	}
-	var c struct {
-		ID string `json:"id"`
-	}
-	if err := ReadFolderIndex(filepath.Join(abs, "course.json"), &c); err != nil {
-		return fmt.Errorf("无法确认同步目标课程归属：%w", err)
-	}
-	if c.ID != id {
-		return errors.New("同步目标目录属于其他课程，已停止导入")
 	}
 	return nil
 }
@@ -167,207 +147,6 @@ func folderSessionID(p string) (id string, err error) {
 	return h.ID, nil
 }
 
-type folderSessionMeta map[string]struct {
-	CourseID string `json:"course_id"`
-}
-
-// Global quiz/session destinations and session IDs must retain their owner.
-// Run the full preflight inside ApplyFiles, before any file can be installed.
-func (s *Service) validateFolderTargets(ctx context.Context, entries map[string]folderEntry, staged map[string]string, released map[string]bool) error {
-	hasExtras := false
-	for p := range entries {
-		abs, ok := s.folderAbs(p)
-		if !ok {
-			return errors.New("同步文件路径无效")
-		}
-		root := s.Roots.Library
-		if folderPrivateData(p) {
-			root = s.Roots.Data
-		}
-		if err := safeWorkingPath(abs, root); err != nil {
-			return err
-		}
-		if strings.HasPrefix(p, "course-data/") {
-			hasExtras = true
-		}
-	}
-	if !hasExtras {
-		return nil
-	}
-	current := folderSessionMeta{}
-	if err := ReadFolderIndex(s.sessionIndexPath(), &current); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return err
-	}
-	owners := map[string]string{}
-	for id, m := range current {
-		owners[id] = m.CourseID
-	}
-	// The global index is authoritative. Selected import caches only supply
-	// missing IDs while a newly received session awaits server indexing.
-	for p, v := range entries {
-		if !strings.HasPrefix(p, "course-data/") || !strings.HasSuffix(p, "/metadata.json") || v.Deleted != 0 {
-			continue
-		}
-		abs, _ := s.folderAbs(p)
-		var meta folderSessionMeta
-		if err := ReadFolderIndex(abs, &meta); err != nil {
-			if errors.Is(err, os.ErrNotExist) {
-				continue
-			}
-			return err
-		}
-		course := strings.Split(p, "/")[1]
-		for id, m := range meta {
-			if _, ok := current[id]; ok {
-				continue
-			}
-			if m.CourseID != course {
-				return fmt.Errorf("本机会话索引归属无效：%s", abs)
-			}
-			if old, ok := owners[id]; ok && old != course {
-				return fmt.Errorf("本机会话索引归属冲突：%s", abs)
-			}
-			owners[id] = course
-		}
-	}
-	headers, _, err := s.folderSessionHeaders(ctx)
-	if err != nil {
-		return err
-	}
-	sessionPaths := map[string][]string{}
-	for p, id := range headers {
-		sessionPaths[id] = append(sessionPaths[id], p)
-		if _, ok := owners[id]; !ok {
-			owners[id] = ""
-		}
-	}
-	source := func(p string, v folderEntry) string {
-		if staged[v.Hash] != "" {
-			return staged[v.Hash]
-		}
-		abs, _ := s.folderAbs(p)
-		return abs
-	}
-	for p, v := range entries {
-		if !strings.HasPrefix(p, "course-data/") || !strings.HasSuffix(p, "/metadata.json") || v.Deleted != 0 {
-			continue
-		}
-		course := strings.Split(p, "/")[1]
-		var meta folderSessionMeta
-		if err := ReadFolderIndex(source(p, v), &meta); err != nil {
-			return err
-		}
-		for id, m := range meta {
-			if id == "" || m.CourseID != course {
-				return errors.New("同步会话索引不属于所选课程")
-			}
-			if owner, ok := owners[id]; ok && owner != course {
-				return errors.New("同步会话标识已属于其他课程或普通聊天")
-			}
-			owners[id] = course
-		}
-	}
-	targets := map[string]string{}
-	incomingSessions := map[string]string{}
-	for p, v := range entries {
-		if !strings.HasPrefix(p, "course-data/") {
-			continue
-		}
-		if v.Deleted != 0 && released[p] {
-			continue
-		}
-		abs, ok := s.folderAbs(p)
-		if !ok {
-			return errors.New("同步文件路径无效")
-		}
-		course := strings.Split(p, "/")[1]
-		if owner, ok := targets[abs]; ok && owner != course {
-			return errors.New("多个课程指向同一同步目标")
-		}
-		targets[abs] = course
-		root := s.Roots.Data
-		if !folderPrivateData(p) {
-			root = s.Roots.Library
-		}
-		if err := safeWorkingPath(abs, root); err != nil {
-			return err
-		}
-		_, err := os.Stat(abs)
-		exists := err == nil
-		if err != nil && !errors.Is(err, os.ErrNotExist) {
-			return err
-		}
-		if strings.Contains(p, "/tutor/") && v.Deleted == 0 {
-			var event struct {
-				Format int    `json:"format"`
-				Parent string `json:"parent"`
-				Fields struct {
-					Course string `json:"course"`
-				} `json:"fields"`
-			}
-			if err := ReadFolderIndex(source(p, v), &event); err != nil {
-				return err
-			}
-			if event.Format != 1 || (event.Parent == "" && event.Fields.Course != course) ||
-				(event.Fields.Course != "" && event.Fields.Course != course) ||
-				(event.Parent != "" && !tutorEventName.MatchString(event.Parent+".json")) {
-				return errors.New("伴学保存点无效或属于其他课程")
-			}
-		}
-		if strings.Contains(p, "/quizzes/") && exists {
-			var doc struct {
-				Quiz struct {
-					CourseID string `json:"course_id"`
-				} `json:"quiz"`
-			}
-			if err := ReadFolderIndex(abs, &doc); err != nil {
-				return err
-			}
-			if doc.Quiz.CourseID != course {
-				return errors.New("同步练习目标属于其他课程")
-			}
-		}
-		if !strings.Contains(p, "/assistant/") {
-			continue
-		}
-		localID := ""
-		if exists {
-			localID, err = folderSessionID(abs)
-			if err != nil {
-				return err
-			}
-			if owners[localID] != course {
-				return errors.New("同步会话目标属于其他课程或普通聊天")
-			}
-		}
-		if v.Deleted != 0 {
-			continue
-		}
-		id, err := folderSessionID(source(p, v))
-		if err != nil {
-			return err
-		}
-		if owners[id] != course || (exists && localID != id) {
-			return errors.New("同步会话正文与课程归属不一致")
-		}
-		if old, ok := incomingSessions[id]; ok && old != abs {
-			return fmt.Errorf("同步会话重复：%s 与 %s", old, abs)
-		}
-		incomingSessions[id] = abs
-		for _, old := range sessionPaths[id] {
-			if old == abs {
-				continue
-			}
-			oldPath := "course-data/" + course + "/assistant/" + filepath.Base(old)
-			tombstone, ok := entries[oldPath]
-			if !ok || tombstone.Deleted == 0 {
-				return fmt.Errorf("同步会话标识已使用其他文件名：%s；改名需同时删除旧路径", old)
-			}
-		}
-	}
-	return nil
-}
-
 // ReadFolderSessionMetadata rejects missing/null entries instead of treating
 // a damaged ownership index as instructions to release sessions.
 func ReadFolderSessionMetadata(p string) (map[string]map[string]any, error) {
@@ -383,38 +162,66 @@ func ReadFolderSessionMetadata(p string) (map[string]map[string]any, error) {
 	return entries, nil
 }
 
-// ValidateFolderRestore applies the same scope and ownership checks as an
-// automatic import. The caller holds its working-library write lock.
-func (s *Service) ValidateFolderRestore(ctx context.Context, p, source string) error {
-	dirs, err := s.folderDirs(s.Status().CourseIDs)
-	if err != nil {
-		return err
-	}
-	if !folderScoped(p, dirs) {
-		return errors.New("恢复目标不属于已选择的同步课程")
-	}
-	for id, dir := range dirs {
-		if err := s.validateFolderCourseDir(id, dir, dirs); err != nil {
-			return err
+// Both documents participate in a cross-file identity constraint.
+type indexConflict struct {
+	left, right, message string
+}
+
+func (e *indexConflict) Error() string { return fmt.Sprintf("%s：%s, %s", e.message, e.left, e.right) }
+
+// Validate the projected library before installing its first file. The source
+// is either the verified staging object or the existing device file.
+func validateIndexes(files map[string]folderEntry, source func(string) string) error {
+	courses := map[string]string{}
+	lectures := map[string]string{}
+	sessions := map[string]string{}
+	for p, e := range files {
+		if e.Deleted != 0 {
+			continue
+		}
+		abs := source(p)
+		parts := strings.Split(p, "/")
+		switch {
+		case p == "data/agent/sessions-meta.json":
+			if _, err := ReadFolderSessionMetadata(abs); err != nil {
+				return fmt.Errorf("%s: %w", p, err)
+			}
+		case strings.HasPrefix(p, "data/agent/sessions/") && strings.HasSuffix(p, ".jsonl"):
+			id, err := folderSessionID(abs)
+			if err != nil {
+				return fmt.Errorf("%s: %w", p, err)
+			}
+			if old, exists := sessions[id]; exists {
+				return &indexConflict{old, p, "会话标识重复"}
+			}
+			sessions[id] = p
+		case strings.HasPrefix(p, "library/quizzes/") && strings.HasSuffix(p, ".json"):
+			var doc map[string]json.RawMessage
+			if err := ReadFolderIndex(abs, &doc); err != nil {
+				return fmt.Errorf("%s: %w", p, err)
+			}
+		case len(parts) >= 4 && parts[0] == "library" && parts[1] == "courses":
+			if (len(parts) != 4 || parts[3] != "course.json") && parts[len(parts)-1] != "lecture.json" {
+				continue
+			}
+			var doc struct {
+				ID       string
+				CourseID string `json:"course_id"`
+			}
+			if err := ReadFolderIndex(abs, &doc); err != nil {
+				return fmt.Errorf("%s: %w", p, err)
+			}
+			if parts[3] == "course.json" {
+				courses[parts[2]] = doc.ID
+			} else {
+				lectures[p] = doc.CourseID
+			}
 		}
 	}
-	st, err := os.Stat(source)
-	if err != nil {
-		return err
+	for p, id := range lectures {
+		if course := courses[strings.Split(p, "/")[2]]; course != "" && id != "" && course != id {
+			return &indexConflict{"library/courses/" + strings.Split(p, "/")[2] + "/course.json", p, "课次与目录中的课程标识不一致"}
+		}
 	}
-	if !st.Mode().IsRegular() {
-		return errors.New("冲突副本不是普通文件")
-	}
-	hash, err := hashFile(source)
-	if err != nil {
-		return err
-	}
-	entries := map[string]folderEntry{p: {Entry: Entry{Hash: hash, Size: st.Size()}}}
-	if err := validateFolderTransfer(entries, nil); err != nil {
-		return err
-	}
-	if err := validateFolderDocument(p, source, dirs); err != nil {
-		return err
-	}
-	return s.validateFolderTargets(ctx, entries, map[string]string{hash: source}, nil)
+	return nil
 }

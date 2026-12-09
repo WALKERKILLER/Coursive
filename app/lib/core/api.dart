@@ -221,10 +221,11 @@ class Api {
     'limit': '$limit',
   });
 
-  Future<dynamic> previewFolderSync(Map<String, dynamic> settings) =>
-      post('/api/sync/folder/preview', settings);
-  Future<dynamic> configureFolderSync(Map<String, dynamic> settings) =>
-      put('/api/sync', {'kind': 'folder', ...settings});
+  Future<void> flushSync() async {
+    try { await post('/api/sync/flush'); } on Exception {
+      // A save also schedules a durable daemon-side retry.
+    }
+  }
   Future<dynamic> syncNow() => post('/api/sync/run');
   Future<dynamic> libraryCatalog({String? courseId}) => get(
     '/api/library/catalog${courseId == null ? '' : '?course_id=${Uri.encodeComponent(courseId)}'}',

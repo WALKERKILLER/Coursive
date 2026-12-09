@@ -277,7 +277,7 @@ func run(dataDir, libRoot, addr, node, agentScript string, watchStdin bool) erro
 	go reg.Refresh(ctx)
 	go mgr.Run(ctx)
 	srv.Data = &datasync.Service{Roots: datasync.Roots{Library: cfg.LibraryRoot, Data: dataDir}, App: server.Version,
-		State: srv.UserState, MergeState: srv.MergeUserState, ApplyFiles: lib.ApplySyncFiles, CourseState: srv.CourseState, MergeCourseState: srv.MergeCourseState, Changed: srv.DataArrived, Publish: bus.Publish,
+		State: srv.UserState, MergeState: srv.MergeUserState, ApplyFiles: lib.ApplySyncFiles, LearningState: srv.LearningState, MergeLearningState: srv.MergeLearningState, Changed: srv.DataArrived, Publish: bus.Publish,
 		Seal: vault.Seal, Unseal: vault.Unseal}
 	go srv.Data.Run(ctx)
 	go srv.RunWatcher(ctx)

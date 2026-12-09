@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/intl.dart' as intl;
 
+import 'app_localizations_en.dart';
 import 'app_localizations_zh.dart';
 
 // ignore_for_file: type=lint
@@ -92,7 +93,10 @@ abstract class AppLocalizations {
       ];
 
   /// A list of this localizations delegate's supported locales.
-  static const List<Locale> supportedLocales = <Locale>[Locale('zh')];
+  static const List<Locale> supportedLocales = <Locale>[
+    Locale('en'),
+    Locale('zh'),
+  ];
 
   /// No description provided for @modelsCliCloud.
   ///
@@ -6468,7 +6472,7 @@ abstract class AppLocalizations {
   /// No description provided for @webdavSubtitle.
   ///
   /// In zh, this message translates to:
-  /// **'用坚果云、Nextcloud 等网盘在设备间同步'**
+  /// **'在设备间同步个人学习库'**
   String get webdavSubtitle;
 
   /// No description provided for @webdavNeverSynced.
@@ -6492,19 +6496,31 @@ abstract class AppLocalizations {
   /// No description provided for @webdavStopBody.
   ///
   /// In zh, this message translates to:
-  /// **'会删除本机保存的 WebDAV 账号和同步记录。网盘和本机上的文件都会保留；之后重新设置时会按文件内容重新比对。'**
+  /// **'断开后保留本机和同步目录中的文件。'**
   String get webdavStopBody;
 
   /// No description provided for @webdavStop.
   ///
   /// In zh, this message translates to:
-  /// **'停止同步'**
+  /// **'断开连接'**
   String get webdavStop;
+
+  /// No description provided for @syncFolder.
+  ///
+  /// In zh, this message translates to:
+  /// **'同步文件夹'**
+  String get syncFolder;
+
+  /// No description provided for @syncSelectFolder.
+  ///
+  /// In zh, this message translates to:
+  /// **'选择同步文件夹'**
+  String get syncSelectFolder;
 
   /// No description provided for @webdavTitle.
   ///
   /// In zh, this message translates to:
-  /// **'WebDAV 同步'**
+  /// **'学习数据同步'**
   String get webdavTitle;
 
   /// No description provided for @webdavConnectedTo.
@@ -6522,13 +6538,25 @@ abstract class AppLocalizations {
   /// No description provided for @webdavBody.
   ///
   /// In zh, this message translates to:
-  /// **'在电脑、手机之间同步课程库和助手对话：笔记、转写稿、PPT 截图、题目与学习记录、播放进度和书签。每台设备只上传改动过的文件；两边都改过的文件保留较新的一份，另一份放进冲突文件夹。'**
+  /// **'现有及新增课程、笔记本、画布和助手对话会在连接的设备间同步。'**
   String get webdavBody;
+
+  /// No description provided for @syncConfirmFullScope.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动同步已暂停。请先阅读全库同步范围，再点击同步或开启自动同步。'**
+  String get syncConfirmFullScope;
+
+  /// No description provided for @syncRecoveryGuide.
+  ///
+  /// In zh, this message translates to:
+  /// **'对端删除或并发编辑覆盖的本机版本保存在资料库的 .sync-trash 目录。要恢复文件，请在文件管理器中显示隐藏文件，按备份中的相对路径将所需版本复制回原位置。'**
+  String get syncRecoveryGuide;
 
   /// No description provided for @webdavPrivacy.
   ///
   /// In zh, this message translates to:
-  /// **'登录状态、模型密钥和本机设置不会上传，每台设备分别登录。同步目录里的文件按原样保存，不做加密，请使用可信的网盘。'**
+  /// **'同步范围包括完整课程资料库、画布、笔记本、助手对话记录和学习记忆。文件按原样明文保存，不做加密。请仅使用个人可信的同步目录或网盘。登录状态、模型密钥和本机设置仅保存在本机。'**
   String get webdavPrivacy;
 
   /// No description provided for @webdavEditAccount.
@@ -6540,7 +6568,7 @@ abstract class AppLocalizations {
   /// No description provided for @webdavConnect.
   ///
   /// In zh, this message translates to:
-  /// **'连接网盘'**
+  /// **'选择同步位置'**
   String get webdavConnect;
 
   /// No description provided for @webdavServer.
@@ -6582,19 +6610,19 @@ abstract class AppLocalizations {
   /// No description provided for @webdavAutoHint.
   ///
   /// In zh, this message translates to:
-  /// **'打开应用时、每 30 分钟，以及笔记改动约 2 分钟后'**
+  /// **'保存后同步，重新打开时检查其他设备的更新。'**
   String get webdavAutoHint;
 
   /// No description provided for @webdavMedia.
   ///
   /// In zh, this message translates to:
-  /// **'同步视频与录音'**
+  /// **'同步课程视频'**
   String get webdavMedia;
 
   /// No description provided for @webdavMediaHint.
   ///
   /// In zh, this message translates to:
-  /// **'文件很大，会占用较多网盘空间和流量；不同步时可以在其他设备上重新下载'**
+  /// **'讲义、录音和其他音频始终同步。'**
   String get webdavMediaHint;
 
   /// No description provided for @webdavConnectAndSync.
@@ -6609,12 +6637,6 @@ abstract class AppLocalizations {
   /// **'正在同步'**
   String get webdavSyncing;
 
-  /// No description provided for @webdavConflicts.
-  ///
-  /// In zh, this message translates to:
-  /// **'{value} 个文件在两台设备上都改过，保留了较新的版本，另一份在冲突文件夹里'**
-  String webdavConflicts(Object value);
-
   /// No description provided for @webdavErrors.
   ///
   /// In zh, this message translates to:
@@ -6624,7 +6646,7 @@ abstract class AppLocalizations {
   /// No description provided for @webdavMediaTitle.
   ///
   /// In zh, this message translates to:
-  /// **'视频与录音'**
+  /// **'课程视频'**
   String get webdavMediaTitle;
 
   /// No description provided for @webdavMediaOn.
@@ -6636,7 +6658,7 @@ abstract class AppLocalizations {
   /// No description provided for @webdavMediaOff.
   ///
   /// In zh, this message translates to:
-  /// **'不同步，在其他设备上重新下载'**
+  /// **'暂停传输，保留已有视频'**
   String get webdavMediaOff;
 
   /// No description provided for @commonModify.
@@ -11547,12 +11569,6 @@ abstract class AppLocalizations {
     Object remoteMb,
   );
 
-  /// No description provided for @folderSyncLastRun.
-  ///
-  /// In zh, this message translates to:
-  /// **'已上传 {up} 项，已接收 {down} 项，冲突 {conflicts} 项。'**
-  String folderSyncLastRun(Object up, Object down, Object conflicts);
-
   /// No description provided for @folderSyncVideo.
   ///
   /// In zh, this message translates to:
@@ -11610,8 +11626,8 @@ abstract class AppLocalizations {
   /// No description provided for @folderSyncPrivacy.
   ///
   /// In zh, this message translates to:
-  /// **'课程同步模式为「{media}」。同步目录按原样保存文件，请选择可信的目录或账号。'**
-  String folderSyncPrivacy(Object media);
+  /// **'同步范围包括完整课程资料库、画布、笔记本、助手对话记录和学习记忆。文件按原样明文保存，不做加密。请仅使用个人可信的同步目录或网盘。登录状态、模型密钥和本机设置仅保存在本机。'**
+  String get folderSyncPrivacy;
 
   /// No description provided for @folderSyncSubtitle.
   ///
@@ -16527,7 +16543,7 @@ class _AppLocalizationsDelegate
 
   @override
   bool isSupported(Locale locale) =>
-      <String>['zh'].contains(locale.languageCode);
+      <String>['en', 'zh'].contains(locale.languageCode);
 
   @override
   bool shouldReload(_AppLocalizationsDelegate old) => false;
@@ -16536,6 +16552,8 @@ class _AppLocalizationsDelegate
 AppLocalizations lookupAppLocalizations(Locale locale) {
   // Lookup logic when only language code is specified.
   switch (locale.languageCode) {
+    case 'en':
+      return AppLocalizationsEn();
     case 'zh':
       return AppLocalizationsZh();
   }

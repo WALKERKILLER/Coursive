@@ -539,7 +539,9 @@ test("list_downloads reports states, progress and errors", async () => {
 test("open_page needs the id its target names", async () => {
 	const { tools, done } = await setup();
 	try {
-		await assert.rejects(tools.open_page.execute("1", { target: "lecture" }), /lecture_id/);
+		const sync = await tools.open_page.execute("sync", { target: "settings", section: "sync" });
+        assert.deepEqual(sync.details.result.app_op, { op: "open", target: "settings", section: "sync" });
+        await assert.rejects(tools.open_page.execute("1", { target: "lecture" }), /lecture_id/);
 		const r = await tools.open_page.execute("2", { target: "lecture", lecture_id: "l1", t: 90 });
 		assert.deepEqual(r.details.result.app_op, { op: "open", target: "lecture", lecture_id: "l1", t: 90 });
 	} finally {
