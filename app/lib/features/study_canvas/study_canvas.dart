@@ -72,6 +72,9 @@ import 'study_image_reader.dart';
 import 'study_paper_reader.dart';
 import '../player/recording_navigation.dart';
 import 'study_document.dart';
+import 'handout_lecture_links.dart';
+import '../../core/markdown_time.dart';
+import '../../widgets/timestamp_links.dart';
 import 'canvas_pointer_contacts.dart';
 import 'canvas_ink_gesture.dart';
 import 'canvas_selection_transform.dart';
@@ -110,6 +113,7 @@ part 'study_agent_ui.dart';
 part 'study_connection_tools.dart';
 part 'study_snapshot_capture.dart';
 part 'study_source_navigation.dart';
+part 'study_handout_time.dart';
 part 'study_canvas_conversations.dart';
 part 'study_drawer.dart';
 part 'study_drawer_view.dart';
@@ -481,6 +485,13 @@ class StudyCanvasState extends State<StudyCanvas>
   final _videoRates = <String, double>{};
   final _localVideoKeys = <String, GlobalKey<_LocalVideoState>>{};
   final _recordings = <(String, String), Future<LinkedRecording?>>{};
+  final _hasLecturePosition = ValueNotifier(false);
+  final _lecturePosition = ValueNotifier<LecturePosition?>(null);
+  final _receiptLectures = <String, String>{};
+  final _receiptReads = <String, Future<void>>{};
+  HandoutLectureLinks? _handoutLinks;
+  StudyDocument? _linkDocument;
+  int? _linkEdit;
   final _localVideoTimes = <String, int>{};
   Rect? _regionSelection, _sourceHighlight;
   void _update(VoidCallback action) => setState(action);
@@ -498,6 +509,8 @@ class StudyCanvasState extends State<StudyCanvas>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    widget._player?.position.addListener(_lessonPosition);
+    if (widget._player?.playing == true || widget.playheadMs > 0) _lessonPosition();
     if (!Platform.isIOS) {
       FocusManager.instance.addEarlyKeyEventHandler(_onFilePaste);
     }
@@ -821,7 +834,25 @@ class StudyCanvasState extends State<StudyCanvas>
   }
 
   @override
+  void didUpdateWidget(StudyCanvas oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget._player != widget._player || oldWidget.notebookId != widget.notebookId) {
+      oldWidget._player?.position.removeListener(_lessonPosition);
+      widget._player?.position.addListener(_lessonPosition);
+      _lecturePosition.value = null;
+      _hasLecturePosition.value = false;
+      _handoutLinks = null;
+      _receiptLectures.clear();
+      _receiptReads.clear();
+      if (widget._player?.playing == true || widget.playheadMs > 0) _lessonPosition();
+    }
+  }
+
+  @override
   void dispose() {
+    widget._player?.position.removeListener(_lessonPosition);
+    _lecturePosition.dispose();
+    _hasLecturePosition.dispose();
     final recorder = _microphone;
     _microphone = null;
     if (recorder != null) unawaited(_closeMicrophone(recorder));

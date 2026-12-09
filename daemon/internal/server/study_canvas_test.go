@@ -346,6 +346,31 @@ func TestStandaloneNotebookRoundTrip(t *testing.T) {
 	if len(docs) != 0 {
 		t.Fatal(docs)
 	}
+	t.Run("handout binding and timestamp URI survive notebook save and reopen", func(t *testing.T) {
+		var book library.Notebook
+		call(t, "POST", "/api/notebooks", `{"title":"Handout bindings"}`, http.StatusOK, &book)
+		path := "/api/canvases/nb%3A" + book.ID + "/document"
+		var doc library.StudyDocument
+		call(t, "GET", path, "", http.StatusOK, &doc)
+		const text = "[12:48] note and [20:00](coursive://lecture/other?t=1200)"
+		doc.Objects = []library.StudyObject{
+			{ID: "note", Type: "text", Layer: "main", W: 400, H: 240, Format: "markdown", Text: text},
+			{ID: "film", Type: "video", Layer: "main", W: 400, H: 240, Generation: "desk-lecture", DocumentID: "lesson"},
+		}
+		doc.Connections = []library.StudyConnection{{ID: "association", From: "note", To: "film"}}
+		body, err := json.Marshal(doc)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var saved, reopened library.StudyDocument
+		call(t, "PUT", path, string(body), http.StatusOK, &saved)
+		h = handler()
+		call(t, "GET", path, "", http.StatusOK, &reopened)
+		if reopened.Revision != doc.Revision+1 || reopened.BaseHash != saved.BaseHash ||
+			!reflect.DeepEqual(reopened.Objects, doc.Objects) || !reflect.DeepEqual(reopened.Connections, doc.Connections) {
+			t.Fatalf("notebook binding did not round trip: %+v", reopened)
+		}
+	})
 	t.Run("paged PDF upload and owner-scoped page lookup", func(t *testing.T) {
 		pdftest.RequirePagedRenderer(t)
 		path := filepath.Join(t.TempDir(), "two.pdf")

@@ -338,6 +338,7 @@ extension _CanvasScene on StudyCanvasState {
               ))
                 if (!_visibility.showsDetail(c.visualBounds) &&
                     !_runningAside(c) &&
+                    c.id != _activeLocalVideo &&
                     c != _textCard)
                   Positioned.fromRect(
                     key: ValueKey('study-card/${c.id}'),

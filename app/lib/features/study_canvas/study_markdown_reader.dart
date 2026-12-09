@@ -62,10 +62,16 @@ extension _StudyMarkdownEditing on StudyCanvasState {
     final header = sectionOffset == null && block < 0 && body == card.text ? coursiveMarkdownBodyStart(body) : 0;
     if (header > 0) body = body.substring(header);
     final rawOffset = sectionOffset ?? (header == 0 ? null : header);
-    final content = rendered ?? CoursiveMarkdown(
+    final links = _lectureLinks;
+    final content = MarkdownTimeScope(clock: _lecturePosition, bind: (stamp) {
+      if (card.sources.any(HandoutLectureLinks.receipt)) unawaited(_readTimeSources(card, stamp.ref));
+      final id = links.resolve(card, stamp.ref, block < 0 ? (rawOffset ?? 0) + stamp.offset : null).lectureId ?? '';
+      return (id: id, until: links.endExclusive(card, stamp.ref, id),
+        open: () => _openHandoutTime(card, stamp, (rawOffset ?? 0) + stamp.offset, block));
+    }, child: rendered ?? CoursiveMarkdown(
       body,
       allowRemoteImages: !card.assistantMarkdown,
-      lectureId: widget.standalone ? '' : widget.ctl.lectureId,
+      lectureId: links.resolve(card).lectureId ?? '',
       onRef: _openMarkdownReference,
       linkDecorationStyle: TextDecorationStyle.dashed,
       baseDir: card.originalPath.isEmpty
@@ -76,7 +82,7 @@ extension _StudyMarkdownEditing on StudyCanvasState {
         height: 1.55,
         color: StudyChrome.of(context).ink,
       ),
-    );
+    ));
     final marks = _snapshotting
         ? const <_MarkdownMark>[]
         : _marksFor(card, block);

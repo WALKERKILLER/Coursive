@@ -540,7 +540,14 @@ extension _StudyMaterialReader on StudyCanvasState {
       _update(() => _activeLocalVideo = card.id);
       await WidgetsBinding.instance.endOfFrame;
       if (mounted && focus.current(ticket) && _activeLocalVideo == card.id) {
-        await _localVideoKeys[card.id]?.currentState?.play(ticket: ticket, at: at);
+        while (_localVideoKeys[card.id]?.currentState == null && _fly.isAnimating) {
+          await WidgetsBinding.instance.endOfFrame;
+          if (!mounted || !focus.current(ticket) || _activeLocalVideo != card.id) return;
+        }
+        final video = _localVideoKeys[card.id]?.currentState;
+        if (video == null || !await video.play(ticket: ticket, at: at)) {
+          if (mounted && focus.current(ticket)) _toast(l10n.studyVideoUnavailable);
+        }
       }
     } catch (_) {
       if (mounted) _toast(l10n.studyVideoUnavailable);
@@ -550,7 +557,7 @@ extension _StudyMaterialReader on StudyCanvasState {
   Widget _materialBody(StudyCard card) => KeyedSubtree(
     key: _materialReaders.putIfAbsent(card.id, GlobalKey.new),
     child: switch (card.type) {
-      'video' when card.generation == 'desk-lecture' => _DeskLecturePreview(api:widget.api,lecture:card.documentId,open:()=>_playReadingReference(card.documentId,0)),
+      'video' when card.generation == 'desk-lecture' => _DeskLecturePreview(api:widget.api,lecture:_lectureLinks.recordingId(card),open:()=>_playReadingReference(_lectureLinks.recordingId(card),0)),
       'lecture' when widget.ctl.mediaLoading && widget.ctl.source == null =>
         const Center(child: CircularProgressIndicator()),
       'lecture' when widget.ctl.mediaError != null => Center(
@@ -578,7 +585,10 @@ extension _StudyMaterialReader on StudyCanvasState {
         focused: _focusedMaterial?.id == card.id,
         onReady: () { if (mounted && _focusedMaterial == card) _update(() {}); },
         initialMs: _localVideoTimes[card.id],
-        onPosition: (ms) => _localVideoTimes[card.id] = ms,
+        onPosition: (ms) {
+          _localVideoTimes[card.id] = ms;
+          if (_activeLocalVideo == card.id) _publishPosition(card.sourceLectureId, ms);
+        },
       ),
       'pdfdoc' when _inlinePDF => _CanvasPdf(
         key: _pdfBodies.putIfAbsent(
@@ -644,12 +654,16 @@ extension _StudyMaterialReader on StudyCanvasState {
     if (!widget.standalone) await widget.ctl.pause();
     if (!mounted || !focus.current(request) || ModalRoute.isCurrentOf(context) != true) return;
     final buildRecording = context.read<RecordingPageBuilder>();
+    final origin = document;
     await Navigator.of(context, rootNavigator: true).push(
       MaterialPageRoute(
-        builder: (_) => buildRecording(
-          lectureId: lecture,
-          startMs: ms,
-          playbackTicket: request,
+        builder: (_) => Provider<CanvasRecordingPosition>.value(
+          value: (id, position) {
+            if (mounted && document == origin && id == lecture) {
+              _publishPosition(id, position.inMilliseconds);
+            }
+          },
+          child: buildRecording(lectureId: lecture, startMs: ms, playbackTicket: request),
         ),
       ),
     );

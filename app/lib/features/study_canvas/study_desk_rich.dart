@@ -1,6 +1,28 @@
 part of 'study_canvas.dart';
 
+bool _hasDeskRecording(Map data) {
+  final lecture = Lecture(Map<String, dynamic>.from(data['lecture'] as Map? ?? {}));
+  return lecture.hasStudyMaterial || (data['assets'] as List? ?? const []).whereType<Map>().any((a) => a['kind'] == 'video' || a['kind'] == 'transcript');
+}
+
 extension _RichDeskPreview on StudyCanvasState {
+  Future<void> _openDeskTime(String lecture, int? time, {bool waitForFocus = false}) async {
+    final focus = PlaybackFocus.instance;
+    final ticket = focus.request();
+    try {
+      final info = await widget.api.get('/api/lectures/${Uri.encodeComponent(lecture)}') as Map;
+      if (!mounted || !focus.current(ticket)) return;
+      if (!_hasDeskRecording(info)) { _toast(l10n.studyVideoUnavailable); return; }
+      while (waitForFocus && _fly.isAnimating) {
+        await WidgetsBinding.instance.endOfFrame;
+        if (!mounted || !focus.current(ticket)) return;
+      }
+      await _playReadingReference(lecture, time, ticket: ticket);
+    } catch (_) {
+      if (mounted && focus.current(ticket)) _toast(l10n.studyVideoUnavailable);
+    }
+  }
+
   Widget _deskSourceButtons(List<StudyAnchor> sources) => SingleChildScrollView(
     scrollDirection: Axis.horizontal,
     child: Row(
@@ -17,12 +39,16 @@ extension _RichDeskPreview on StudyCanvasState {
     ),
   );
 
-  Future<void> _readDeskSource(StudyAnchor source) async {
+  Future<Map> _deskSourceReceipt(StudyAnchor source) async {
     final task = source.documentId.substring('desk-source/'.length);
+    return await widget.api.get(
+      '$_deskPath/drafts/${Uri.encodeComponent(task)}/sources/${Uri.encodeComponent(source.id)}',
+    ) as Map;
+  }
+
+  Future<void> _readDeskSource(StudyAnchor source) async {
     try {
-      final result = await widget.api.get(
-        '$_deskPath/drafts/$task/sources/${Uri.encodeComponent(source.id)}',
-      ) as Map;
+      final result = await _deskSourceReceipt(source);
       if (!mounted) return;
       final anchor = StudyAnchor.fromJson(result['anchor'] as Map);
       if (result['kind'] == 'read_transcript') {
@@ -215,7 +241,7 @@ class _DeskLecturePreviewState extends State<_DeskLecturePreview> {
       );
       final online =
           !lecture.courseId.startsWith('local-') && lecture.hasPlayback;
-      final available = local || online || lecture.hasStudyMaterial;
+      final available = _hasDeskRecording(data);
       return Center(
         child: Wrap(
           alignment: WrapAlignment.center,

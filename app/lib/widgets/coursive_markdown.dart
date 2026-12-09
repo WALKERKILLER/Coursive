@@ -10,18 +10,12 @@ import '../core/app_state.dart';
 import '../core/daemon_service.dart';
 import '../core/open_path.dart';
 import '../core/study_reference.dart';
+import '../core/markdown_time.dart';
+export '../core/markdown_time.dart' show coursiveMarkdownBodyStart, prepareMarkdown;
 import '../theme/tokens.dart';
 import 'states.dart';
 import 'timestamp_links.dart';
 import '../l10n/l10n.dart';
-
-/// Raw UTF-16 offset of the student-visible body of a Coursive note.
-int coursiveMarkdownBodyStart(String markdown) {
-  if (!markdown.startsWith('---')) return 0;
-  final prefix = RegExp(r'^---\r?\n(?:[^\n]*\n){0,24}?---(?:\r?\n|$)').firstMatch(markdown);
-  if (prefix == null || !RegExp(r'^schema: coursive/note@1\r?$', multiLine: true).hasMatch(prefix[0]!)) return 0;
-  return prefix.end;
-}
 
 const _evidenceScheme = 'coursive-evidence:';
 
@@ -169,71 +163,6 @@ Future<void> openPlainLink(BuildContext context, String url) async {
   if (!ok && context.mounted) showSnack(context, l10n.linkCannotOpen);
 }
 
-// Regions that must reach the renderer untouched, in priority order, plus the
-// two repairs: bare math environments and `$ x $` with padding spaces.
-final _regions = RegExp(
-  [
-    r'(\$\$[\s\S]*?\$\$)', // 1 display $$
-    r'(\\\[[\s\S]*?\\\])', // 2 display \[ \]
-    r'(\\\([\s\S]*?\\\))', // 3 inline \( \)
-    r'(`[^`\n]*`)', // 4 inline code
-    r'(\\begin\{((?:equation|align|gather|multline|aligned|gathered|alignat|cases|array|split|[pbvBV]?matrix)\*?)\}[\s\S]*?\\end\{\6\})', // 5 bare environment (6 = name)
-    r'(?<![\\$])\$ +([^$\n]+?) +\$(?!\$)', // 7 spaced inline
-    r'((?<![\\$])\$[^$\n]+?\$(?!\$))', // 8 inline $
-  ].join('|'),
-);
-final _fenceLine = RegExp(r'^\s*(```|~~~)');
-final _mathy = RegExp(r'[\\^_=]');
-final _cjk = RegExp(r'[㐀-鿿]');
-
-/// Prepares model-written Markdown for rendering. Fenced and inline code and
-/// all math stay as written; bare `\begin{aligned}…` blocks get `$$`
-/// delimiters, `$ x $` loses its padding when it is clearly math, and
-/// `[mm:ss]` timestamps elsewhere become `coursive://` links.
-String prepareMarkdown(String md, {String lectureId = ''}) {
-  final out = StringBuffer();
-  final text = StringBuffer();
-  var fence = false;
-  void flushText() {
-    if (text.isEmpty) return;
-    out.write(_prepareText(text.toString(), lectureId));
-    text.clear();
-  }
-
-  for (final line in md.split('\n')) {
-    final isFence = _fenceLine.hasMatch(line);
-    if (fence || isFence) {
-      flushText();
-      out.write('$line\n');
-      if (isFence) fence = !fence;
-    } else {
-      text.write('$line\n');
-    }
-  }
-  flushText();
-  final s = out.toString();
-  return md.endsWith('\n') ? s : s.substring(0, s.length - 1);
-}
-
-String _prepareText(String s, String lectureId) {
-  final buf = StringBuffer();
-  var at = 0;
-  for (final m in _regions.allMatches(s)) {
-    buf.write(linkifyPlain(s.substring(at, m.start), lectureId: lectureId));
-    if (m[5] != null) {
-      buf.write('\n\$\$\n${m[5]}\n\$\$\n');
-    } else if (m[7] != null) {
-      final body = m[7]!;
-      buf.write(_mathy.hasMatch(body) && !_cjk.hasMatch(body) ? '\$$body\$' : m[0]);
-    } else {
-      buf.write(m[0]);
-    }
-    at = m.end;
-  }
-  buf.write(linkifyPlain(s.substring(at), lectureId: lectureId));
-  return buf.toString();
-}
-
 /// The app's Markdown renderer for chat, notes and parsed courseware: LaTeX
 /// (inline at text size, display formulas scrolling sideways when wide),
 /// tappable timestamps and references, and images from the course library.
@@ -287,8 +216,17 @@ class CoursiveMarkdown extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final scope = context.dependOnInheritedWidgetOfExactType<MarkdownTimeScope>();
+    final times = <String, ({TimeRef ref, String id, int until, VoidCallback open})>{};
+    final markdown = prepareMarkdown(data, lectureId: lectureId, onTime: scope == null ? null : (stamp) {
+      if (stamp.ref.quote != null) return null;
+      final binding = scope.bind(stamp);
+      final uri = '${lectureTimeUri(binding.id, stamp.ref.seconds, stamp.ref.endMs)}#stamp-${stamp.offset}';
+      times[uri] = (ref: stamp.ref, id: binding.id, until: binding.until, open: binding.open);
+      return uri;
+    });
     return GptMarkdown(
-      prepareMarkdown(data, lectureId: lectureId),
+      markdown,
       style: style,
       useDollarSignsForLatex: true,
       isStreaming: isStreaming,
@@ -309,6 +247,8 @@ class CoursiveMarkdown extends StatelessWidget {
         ),
       ),
       onLinkTap: (url, _) {
+        final timestamp = times[url];
+        if (timestamp != null) { timestamp.open(); return; }
         final follow = verifiedLinks[url];
         if (follow != null) {
           follow();
@@ -329,6 +269,14 @@ class CoursiveMarkdown extends StatelessWidget {
       inlineLinkBuilder: (d) {
         if (evidenceBuilder != null && d.url.startsWith(_evidenceScheme)) {
           return WidgetSpan(alignment: PlaceholderAlignment.middle, child: evidenceBuilder!(d.url.substring(_evidenceScheme.length), d.label));
+        }
+        final stamp = times[d.url];
+        if (stamp != null) {
+          return WidgetSpan(alignment: PlaceholderAlignment.middle, child: TimestampChip(
+            label: d.label, onTap: stamp.open, clock: scope!.clock,
+            external: stamp.id.isNotEmpty && lectureId.isNotEmpty && stamp.id != lectureId,
+            activeAt: (p) => p.lectureId == stamp.id && p.seconds >= stamp.ref.seconds && p.seconds < stamp.until,
+          ));
         }
         final ref = CoursiveRef.parse(d.url);
         if (ref == null || onRef == null) {

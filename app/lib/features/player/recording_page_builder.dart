@@ -7,3 +7,6 @@ typedef RecordingPageBuilder = Widget Function({
   int? startMs,
   required int playbackTicket,
 });
+
+/// Reports the position reached in a recording opened from a canvas.
+typedef CanvasRecordingPosition = void Function(String lectureId, Duration position);

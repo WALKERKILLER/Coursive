@@ -16,12 +16,14 @@ sealed class CoursiveRef {
     if (seconds != null &&
         (host == 'seek' ||
             (host == 'lecture' && uri.pathSegments.isNotEmpty))) {
+      final end = int.tryParse(query['end'] ?? '');
       return TimeRef(
         host == 'seek' ? '' : uri.pathSegments.first,
         seconds,
         quote: verified ? query['q'] : null,
         startMs: int.tryParse(query['start_ms'] ?? ''),
-        endMs: int.tryParse(query['end_ms'] ?? ''),
+        endMs: int.tryParse(query['end_ms'] ?? '') ??
+            (end == null ? null : end * 1000),
       );
     }
     final seg = uri.pathSegments;

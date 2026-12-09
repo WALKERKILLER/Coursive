@@ -18,6 +18,7 @@ import '../assistant/assistant_controller.dart';
 import '../assistant/assistant_presentation.dart';
 import 'lecture_player.dart';
 import 'player_view.dart';
+import 'recording_page_builder.dart';
 import 'playback_focus.dart';
 import 'side_panel.dart';
 import '../library/notebooks.dart' show createBlankCanvas;
@@ -84,6 +85,7 @@ class PlayerPage extends StatefulWidget {
 
 class _PlayerPageState extends State<PlayerPage> {
   late final LecturePlayer ctl;
+  VoidCallback? _reportRecordingPosition;
   final _view = GlobalKey<PlayerViewState>();
   final _focus = FocusNode(debugLabel: 'player');
   bool _fullscreen = false;
@@ -147,6 +149,11 @@ class _PlayerPageState extends State<PlayerPage> {
         await openPlainLink(context, url.toString());
       }
     };
+    final reportPosition = context.read<CanvasRecordingPosition?>();
+    if (reportPosition != null) {
+      _reportRecordingPosition = () => reportPosition(ctl.lectureId, ctl.position.value);
+      ctl.position.addListener(_reportRecordingPosition!);
+    }
     ctl.addListener(_onCtl);
     final ticket = widget.playbackTicket;
     ctl.load(playbackTicket: ticket).then((_) {
@@ -206,6 +213,7 @@ class _PlayerPageState extends State<PlayerPage> {
     _sub?.cancel();
     _holdTimer?.cancel();
     _focus.dispose();
+    if (_reportRecordingPosition case final listener?) ctl.position.removeListener(listener);
     ctl.removeListener(_onCtl);
     if (_hub.value == ctl) {
       final previous = _previousPlayer;

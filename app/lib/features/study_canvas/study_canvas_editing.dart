@@ -347,6 +347,11 @@ extension _CanvasEditing on StudyCanvasState {
         Row(
           mainAxisAlignment: MainAxisAlignment.end,
           children: [
+            if (card.markdownReader)
+              ValueListenableBuilder<bool>(valueListenable: _hasLecturePosition,
+                builder: (_, available, _) => !available ? const SizedBox.shrink() : IconButton(
+                  tooltip: l10n.handoutInsertTime, icon: const Icon(Icons.more_time_rounded, size: 18),
+                  onPressed: _textSaving ? null : () => _insertLectureTime(card))),
             IconButton(
               tooltip: l10n.commonCancel,
               icon: const Icon(Icons.close, size: 18),

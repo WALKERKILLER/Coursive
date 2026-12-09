@@ -13,24 +13,37 @@ extension _StudySourceNavigation on StudyCanvasState {
     'anchor': anchor.json(),
   });
 
-  bool _showCanvasRecording(String lecture, int? time) {
+  bool _showCanvasRecording(String lecture, int? time, {bool play = false}) {
     final d = document!;
     if (lecture.isEmpty) return false;
     final available = d.cards.where(
       (card) => card.onCanvas && d.visible(card.layer),
     );
     final isCurrent = lecture == widget._player?.lectureId;
-    if (isCurrent && time != null && widget.ctl.lecture?.has('video') == false) {
-      // An uncached timestamp opens the recording route or its source link.
-      return false;
-    }
-    final card = (isCurrent
-        ? available.where((card) => card.type == 'lecture').firstOrNull
-        : null) ??
-        available.where(
-          (card) => card.type == 'video' && card.sourceLectureId == lecture,
-        ).firstOrNull;
+    final videos = available.where((c) => c.type == 'video');
+    final local = videos.where((c) => c.generation != 'desk-lecture' && c.sourceLectureId == lecture).firstOrNull;
+    final lesson = isCurrent ? available.where((c) => c.type == 'lecture').firstOrNull : null;
+    final online = videos.where((c) => c.generation == 'desk-lecture' && _lectureLinks.recordingId(c) == lecture).firstOrNull;
+    final card = local ?? lesson ?? online;
     if (card == null) return false;
+    if (card == online || play && time != null) {
+      _focusHandoutTarget(card);
+      if (card == local) {
+        unawaited(_openVideo(card, expanded: false, at: time));
+      } else if (card == lesson && widget.ctl.media?.transcriptOnly == true) {
+        if (widget.ctl.media?.sourceAt(time ?? 0) == null) {
+          _toast(l10n.studyVideoUnavailable);
+        } else {
+          unawaited(widget.ctl.openCitedTime(time ?? 0));
+        }
+      } else if (card == lesson && widget.ctl.source != null) {
+        unawaited(widget.ctl.playFrom(time ?? 0).catchError((_) { if (mounted) _toast(l10n.studyVideoUnavailable); }));
+      } else {
+        unawaited(_openDeskTime(lecture, time, waitForFocus: true));
+      }
+      return true;
+    }
+    if (card == lesson && time != null && widget.ctl.lecture?.has('video') == false) return false;
     _showCanvasReference(card, time: time);
     return true;
   }
