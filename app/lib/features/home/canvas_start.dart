@@ -2,7 +2,8 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 
-import 'package:desktop_drop/desktop_drop.dart';
+import '../../core/platform_drop_target.dart';
+import '../../core/mobile_platform.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -28,6 +29,7 @@ final canvasBundleType = XTypeGroup(
   label: l10n.canvasBundleType,
   extensions: const ['coursive'],
   mimeTypes: const ['application/zip'],
+  uniformTypeIdentifiers: const ['app.coursive.canvas-bundle'],
 );
 
 bool _isBundle(XFile f) => path.extension(f.name).toLowerCase() == '.coursive';
@@ -135,7 +137,8 @@ class _CanvasGridState extends State<CanvasGrid> {
     );
     final name = '$title.coursive';
     final android = !kIsWeb && Platform.isAndroid;
-    final target = android
+    final staging = MobilePlatform.embedded ? await Directory.systemTemp.createTemp('coursive-bundle-') : null;
+    final target = staging != null ? path.join(staging.path, name) : android
         ? '${(await AndroidBridge.info())['cacheDir']}/$name'
         : await pickSavePath(
             context,
@@ -143,15 +146,18 @@ class _CanvasGridState extends State<CanvasGrid> {
             type: canvasBundleType,
             confirm: l10n.commonExport,
           );
-    if (target == null || !mounted) return;
+    if (target == null || !mounted) {
+      if (staging != null) await staging.delete(recursive: true);
+      return;
+    }
     setState(() => working = true);
     try {
       await api.download('${api.canvasPath(item['id'] as String)}/bundle', {
         if (media) 'media': '1',
       }, File(target));
       if (!mounted) return;
-      if (android) {
-        final saved = await AndroidBridge.saveAs(
+      if (staging != null || android) {
+        final saved = staging != null ? await MobilePlatform.share(target) : await AndroidBridge.saveAs(
           target,
           name: name,
           mime: 'application/zip',
@@ -174,6 +180,7 @@ class _CanvasGridState extends State<CanvasGrid> {
     } catch (e) {
       if (mounted) showSnack(context, '$e');
     } finally {
+      if (staging != null) await staging.delete(recursive: true);
       if (mounted) setState(() => working = false);
     }
   }
@@ -273,7 +280,7 @@ class _CanvasGridState extends State<CanvasGrid> {
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
-    return DropTarget(
+    return PlatformDropTarget(
       onDragEntered: (_) => setState(() => hovering = true),
       onDragExited: (_) => setState(() => hovering = false),
       onDragDone: (detail) {

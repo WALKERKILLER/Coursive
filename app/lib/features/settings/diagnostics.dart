@@ -98,6 +98,7 @@ class _DiagnosticsState extends State<Diagnostics> {
           'windows' => 'Windows',
           'macos' => 'macOS',
           'android' => 'Android',
+          'ios' => 'iPadOS',
           final os => os,
         };
 
@@ -173,6 +174,7 @@ class _DiagnosticsState extends State<Diagnostics> {
         Icons.smart_toy_outlined,
         l10n.commonAssistant,
         switch (agentState) {
+          'ready' when _runtime?['engine'] == 'webkit' => 'WebKit',
           'ready' =>
             node?['version'] != null
                 ? l10n.diagAgentRunningNode(node!['version'])

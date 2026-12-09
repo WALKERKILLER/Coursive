@@ -1,11 +1,10 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
-import 'package:window_manager/window_manager.dart';
+import '../../core/desktop_window.dart';
+import '../../core/mobile_platform.dart';
 
 import '../../core/app_state.dart';
 import '../../core/format.dart';
@@ -104,8 +103,7 @@ class _PlayerPageState extends State<PlayerPage> {
   Timer? _holdTimer;
   bool _held = false;
 
-  bool get _desktop =>
-      !kIsWeb && (Platform.isLinux || Platform.isWindows || Platform.isMacOS);
+  bool get _desktop => MobilePlatform.desktop;
 
   @override
   void initState() {
@@ -227,7 +225,7 @@ class _PlayerPageState extends State<PlayerPage> {
 
   Future<void> _setFullscreen(bool v) async {
     if (_desktop) {
-      await windowManager.setFullScreen(v);
+      await DesktopWindow.fullscreen(v);
     } else {
       await SystemChrome.setEnabledSystemUIMode(
         v ? SystemUiMode.immersiveSticky : SystemUiMode.edgeToEdge,

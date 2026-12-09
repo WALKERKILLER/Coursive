@@ -52,7 +52,7 @@ try {
 } catch (e) {
 	console.error(`usage backfill: ${e.message}`);
 }
-setInterval(() => usage.prune().catch((e) => console.error(`usage prune: ${e.message}`)), 86_400_000).unref();
+setInterval(() => usage.prune().catch((e) => console.error(`usage prune: ${e.message}`)), 86_400_000).unref?.();
 
 // The resident bot (docs/specs/0007-resident-bot-and-course-agents.md).
 const bot = new Bot(DATA_DIR);
@@ -1035,4 +1035,4 @@ for (const sig of ["SIGINT", "SIGTERM"]) {
 const parentPid = process.ppid;
 setInterval(() => {
 	if (process.ppid !== parentPid) process.kill(process.pid, "SIGTERM");
-}, 3000).unref();
+}, 3000).unref?.();

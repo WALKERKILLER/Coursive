@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
-import 'package:window_manager/window_manager.dart';
+import 'desktop_window.dart';
 
 import 'package:flutter/foundation.dart';
 
@@ -68,7 +68,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver, WindowListene
 
   Future<void> init() async {
     WidgetsBinding.instance.addObserver(this);
-    windowManager.addListener(this);
+    DesktopWindow.addListener(this);
     daemon.addListener(_onDaemon);
     await _onDaemon();
   }
@@ -79,10 +79,10 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver, WindowListene
       return;
     }
     final base = daemon.baseUrl;
-    if (_api?.baseUrl == base) return;
+    if (_api?.baseUrl == base && _api?.token == daemon.token) return;
     _courseRequest++;
     coursesLoaded = false;
-    _api = Api(base, daemon.token);
+    _api = Api(base, daemon.token, providerSettingsKey: daemon.providerSettingsKey);
     _restoringFolderBridge = defaultTargetPlatform == TargetPlatform.android;
     try {
       try {
@@ -344,7 +344,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver, WindowListene
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    windowManager.removeListener(this);
+    DesktopWindow.removeListener(this);
     _disposed = true;
     _sse?.cancel();
     daemon.removeListener(_onDaemon);

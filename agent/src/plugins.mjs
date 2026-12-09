@@ -10,7 +10,8 @@ import { createHash, randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
 import { chmod, cp, lstat, mkdir, readdir, readFile, realpath, rename, rm, stat } from "node:fs/promises";
 import { extname, isAbsolute, join, normalize, relative, resolve, sep } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
+import { loadPluginModule } from "./plugin-module.mjs";
 import { promisify } from "node:util";
 import { problems, satisfiesApi, trimDotSlash } from "./plugin-manifest.mjs";
 
@@ -921,7 +922,7 @@ export class PluginHost {
 				rec.skills = await readSkills(dir, rec.manifest.skills);
 				if (!rec.manifest.agent) continue;
 				rec.coursive = this.coursiveApi(rec);
-				const mod = await import(`${pathToFileURL(join(dir, rec.manifest.agent)).href}?g=${this.generation}`);
+				const mod = await loadPluginModule(join(dir, rec.manifest.agent), this.generation);
 				if (mod.default !== undefined && typeof mod.default !== "function") throw new Error("agent 模块的 default 导出应为函数 (pi, coursive)");
 				if (typeof mod.activate === "function") await mod.activate(rec.coursive);
 				if (typeof mod.default === "function") await mod.default(this.wrapPi(stubPi(), rec, true), rec.coursive);

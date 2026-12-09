@@ -24,7 +24,7 @@ type PDFPreview struct {
 
 // PreviewPDF renders page of the PDF read from r in a private temporary
 // directory with the same renderer as study canvas pages. Nothing is kept.
-func PreviewPDF(ctx context.Context, r io.Reader, page int) (PDFPreview, error) {
+func (l *Library) PreviewPDF(ctx context.Context, r io.Reader, page int) (PDFPreview, error) {
 	var out PDFPreview
 	b, e := io.ReadAll(io.LimitReader(r, PDFPreviewLimit+1))
 	if e != nil {
@@ -45,7 +45,7 @@ func PreviewPDF(ctx context.Context, r io.Reader, page int) (PDFPreview, error) 
 	if e = os.WriteFile(source, b, 0o600); e != nil {
 		return out, e
 	}
-	p, e := renderStudyPage(ctx, source, temp, page)
+	p, e := l.renderPage(ctx, source, temp, page)
 	if e != nil {
 		return out, e
 	}

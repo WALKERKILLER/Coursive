@@ -48,14 +48,15 @@ type Manager struct {
 	// ParseCourseware produces Markdown and images from an uploaded document.
 	ParseCourseware func(ctx context.Context, file, out string, progress mineru.Progress) (pages int, mode string, err error)
 
-	cfg      atomic.Pointer[Config]
-	mu       sync.Mutex
-	running  map[string]*runCtl
-	removing map[string]bool
-	live     map[string]*store.Job
-	busy     map[string]int
-	retry    map[string]retryState
-	wake     chan struct{}
+	cfg        atomic.Pointer[Config]
+	activeJobs sync.WaitGroup
+	mu         sync.Mutex
+	running    map[string]*runCtl
+	removing   map[string]bool
+	live       map[string]*store.Job
+	busy       map[string]int
+	retry      map[string]retryState
+	wake       chan struct{}
 }
 
 type runCtl struct {
@@ -318,6 +319,9 @@ func (m *Manager) Run(ctx context.Context) {
 	}
 }
 
+// WaitActive waits for all jobs once the scheduler has stopped.
+func (m *Manager) WaitActive() { m.activeJobs.Wait() }
+
 func (m *Manager) schedule(ctx context.Context) {
 	js, err := m.St.Jobs(ctx, "queued")
 	if err != nil {
@@ -349,7 +353,7 @@ func (m *Manager) schedule(ctx context.Context) {
 		m.live[j.ID] = &jj
 		m.mu.Unlock()
 		m.Bus.Publish("job", jj)
-		go m.run(jctx, rc, jj)
+		m.activeJobs.Go(func() { m.run(jctx, rc, jj) })
 	}
 }
 
@@ -668,7 +672,7 @@ func (m *Manager) localVideo(ctx context.Context, lectureID string) string {
 }
 
 func (m *Manager) runTranscript(ctx context.Context, j store.Job, p progressFn) error {
-	if !asr.HasFFmpeg() {
+	if m.Lib.Media == nil && !asr.HasFFmpeg() {
 		return errors.New("未找到 ffmpeg，无法提取音频；请打开首页「功能准备」或设置 → 诊断查看安装说明，安装后重新检查并重试任务")
 	}
 	if _, _, _, err := m.Lib.EnsureLecture(ctx, j.LectureID); err != nil {
@@ -710,22 +714,32 @@ func (m *Manager) runTranscript(ctx context.Context, j store.Job, p progressFn) 
 		}
 		src = tmpVideo
 	}
-	mp3 := filepath.Join(cache, j.LectureID+".mp3")
+	extension := ".mp3"
+	if m.Lib.Media != nil {
+		extension = ".wav"
+	}
+	audio := filepath.Join(cache, j.LectureID+extension)
 	defer func() {
 		if tmpVideo != "" {
 			os.Remove(tmpVideo)
 		}
-		os.Remove(mp3)
+		os.Remove(audio)
 	}()
 	p(func(j *store.Job) { j.Stage, j.Speed, j.Conns, j.Progress = "提取音频", 0, 0, 0.55 })
-	if err := asr.ExtractAudio(ctx, src, "", mp3); err != nil {
+	var extractErr error
+	if m.Lib.Media != nil {
+		extractErr = m.Lib.Media.Audio(ctx, src, audio, 0, 0)
+	} else {
+		extractErr = asr.ExtractAudio(ctx, src, "", audio)
+	}
+	if err := extractErr; err != nil {
 		return err
 	}
 	var utts []asr.Utterance
 	var engine string
 	var err error
 	for attempt := 1; attempt <= 3; attempt++ {
-		utts, engine, err = m.ASR.Transcribe(ctx, mp3, func(stage string, frac float64) {
+		utts, engine, err = m.ASR.Transcribe(ctx, audio, func(stage string, frac float64) {
 			p(func(j *store.Job) { j.Stage, j.Progress = stage, 0.6+0.35*min(frac, 1) })
 		})
 		if err == nil || ctx.Err() != nil {

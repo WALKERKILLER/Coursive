@@ -14,8 +14,7 @@ class _DiscoveryApi extends FakeApi {
   final requests = <Completer<dynamic>>[];
 
   @override
-  Future<dynamic> post(String path, [Object? body, Duration? timeout]) {
-    expect(path, '/agent/discover');
+  Future<dynamic> discoverProvider(Object body) {
     final reply = Completer<dynamic>();
     requests.add(reply);
     return reply.future;

@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
 import 'workspace.dart';
+import 'mobile_platform.dart';
 import '../l10n/l10n.dart';
 
 /// [setup]: on Android, the Linux workspace daemon runs in is not installed.
@@ -92,6 +93,13 @@ class DaemonService extends ChangeNotifier {
   }
 
   Future<void> start() async {
+    if (MobilePlatform.embedded) {
+      MobilePlatform.iosChannel.setMethodCallHandler((call) async {
+        if (call.method == 'connected' && !_disposed) {
+          _connected(Map<String, dynamic>.from(call.arguments as Map));
+        }
+      });
+    }
     token = _token();
     await _spawn();
   }
@@ -132,6 +140,16 @@ class DaemonService extends ChangeNotifier {
   }
 
   Future<void> _spawn() async {
+    if (MobilePlatform.embedded) {
+      try {
+        final ready = await MobilePlatform.iosChannel.invokeMapMethod<String,dynamic>('start');
+        if (ready == null) throw const FormatException('Missing daemon connection');
+        if (!_disposed) _connected(ready);
+      } catch (e) {
+        if (!_disposed) _fail(l10n.daemonCannotStart(e));
+      }
+      return;
+    }
     final ws = workspace;
     if (ws != null) return _spawnInWorkspace(ws);
     final exe = Platform.isWindows ? 'coursive-daemon.exe' : 'coursive-daemon';
@@ -202,13 +220,7 @@ class DaemonService extends ChangeNotifier {
       const ready = 'COURSIVE_READY ';
       if (line.startsWith(ready)) {
         final info = jsonDecode(line.substring(ready.length)) as Map<String, dynamic>;
-        port = info['port'] as int;
-        libraryRoot = info['library'] as String? ?? '';
-        state = DaemonState.ready;
-        error = null;
-        _restarts = 0;
-        if (!_ready.isCompleted) _ready.complete();
-        notifyListeners();
+        _connected(info);
       } else {
         _log(line);
       }
@@ -229,6 +241,20 @@ class DaemonService extends ChangeNotifier {
         await _spawn();
       }
     }));
+  }
+
+  String? providerSettingsKey;
+
+  void _connected(Map<String, dynamic> info) {
+    providerSettingsKey = info['settingsKey'] as String?;
+    token = info['token'] as String? ?? token;
+    port = info['port'] as int;
+    libraryRoot = info['library'] as String? ?? '';
+    state = DaemonState.ready;
+    error = null;
+    _restarts = 0;
+    if (!_ready.isCompleted) _ready.complete();
+    notifyListeners();
   }
 
   void _log(String line) {
@@ -262,6 +288,12 @@ class DaemonService extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    if (MobilePlatform.embedded) {
+      MobilePlatform.iosChannel.setMethodCallHandler(null);
+      unawaited(MobilePlatform.iosChannel.invokeMethod<void>('stop').catchError((Object error) {
+        _log('Embedded daemon shutdown: $error');
+      }));
+    }
     _proc?.stdin.close(); // daemon exits on stdin EOF
     _proc?.kill(ProcessSignal.sigterm);
     super.dispose();

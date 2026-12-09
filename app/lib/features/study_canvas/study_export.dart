@@ -127,11 +127,12 @@ extension _StudySelectionExport on StudyCanvasState {
     required String mime,
     List<XTypeGroup> types = const [],
   }) async {
-    if (defaultTargetPlatform == TargetPlatform.android) {
+    if (MobilePlatform.embedded || defaultTargetPlatform == TargetPlatform.android) {
       final temp = await Directory.systemTemp.createTemp('coursive-export-');
       try {
-        final file = await File(file_path.join(temp.path, 'export'))
+        final file = await File(file_path.join(temp.path, file_path.basename(name)))
             .writeAsString(content);
+        if (MobilePlatform.embedded) return await MobilePlatform.share(file.path);
         return await AndroidBridge.saveAs(file.path, name: name, mime: mime);
       } finally {
         await temp.delete(recursive: true);

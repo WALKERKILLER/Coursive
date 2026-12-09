@@ -19,7 +19,9 @@ const kCoursewareExts = ['pdf', 'ppt', 'pptx', 'doc', 'docx', 'xls', 'xlsx', 'pn
 /// Lets the user pick documents and uploads them to a lecture. daemon queues
 /// MinerU parsing when automatic parsing is on.
 Future<int> pickAndUploadCourseware(BuildContext context, String lectureId) async {
-  final files = await openFiles(acceptedTypeGroups: [XTypeGroup(label: l10n.assetCourseware, extensions: kCoursewareExts)]);
+  final files = await openFiles(acceptedTypeGroups: [XTypeGroup(label: l10n.assetCourseware, extensions: kCoursewareExts,
+    uniformTypeIdentifiers: const ['com.adobe.pdf', 'public.image', 'com.microsoft.powerpoint.ppt', 'com.microsoft.word.doc', 'com.microsoft.excel.xls',
+      'org.openxmlformats.presentationml.presentation', 'org.openxmlformats.wordprocessingml.document', 'org.openxmlformats.spreadsheetml.sheet'])]);
   if (files.isEmpty || !context.mounted) return 0;
   final api = context.read<AppState>().api;
   var ok = 0;

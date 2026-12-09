@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:desktop_drop/desktop_drop.dart';
+import '../../core/platform_drop_target.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -423,7 +423,7 @@ class _CanvasFolderBrowserState extends State<CanvasFolderBrowser>
       );
     }
     final items = _items;
-    return DropTarget(
+    return PlatformDropTarget(
       enable: widget.active && !_busy,
       onDragDone: (e) =>
           unawaited(_upload(e.files.whereType<DropItemFile>().toList())),

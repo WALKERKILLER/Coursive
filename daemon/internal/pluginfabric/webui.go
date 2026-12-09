@@ -816,6 +816,8 @@ func WebUIAdmissionFor(platform string) WebUIAdmission {
 var webUIAdmissions = map[string]WebUIAdmission{
 	"android": {Platform: "android", Status: AdmissionSupported, Engine: "system-webview", Renderer: true, Review: ReviewPending,
 		Reason: "Android 系统 WebView 渲染器等待单独的安全评审；评审通过前只在实验预览中打开"},
+	"ios": {Platform: "ios", Status: AdmissionSupported, Engine: "wkwebview", Renderer: true, Review: ReviewPending,
+		Reason: "iPadOS WKWebView 渲染器等待安全评审，仅支持实验预览"},
 	"macos": {Platform: "macos", Status: AdmissionSupported, Engine: "wkwebview", Renderer: true, Review: ReviewPending,
 		Reason: "macOS WKWebView 渲染器等待单独的安全评审；评审通过前只在实验预览中打开"},
 	"windows": {Platform: "windows", Status: AdmissionNeedsReview, Engine: "webview2", Review: ReviewPending,

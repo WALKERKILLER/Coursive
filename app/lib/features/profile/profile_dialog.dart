@@ -36,7 +36,7 @@ class _ProfileDialogState extends State<_ProfileDialog> {
 
   Future<void> _pickFile() async {
     final f = await openFile(acceptedTypeGroups: [
-      XTypeGroup(label: l10n.commonImage, extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp'], mimeTypes: ['image/*']),
+      XTypeGroup(label: l10n.commonImage, extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp'], mimeTypes: ['image/*'], uniformTypeIdentifiers: ['public.image']),
     ]);
     if (f == null || !mounted) return;
     try {

@@ -36,6 +36,10 @@ func (s *Supervisor) Call(ctx context.Context, method, path string, in, out any)
 	if st.State != "ready" || st.Port == 0 {
 		return ErrNotReady
 	}
+	return callHost(ctx, http.DefaultClient.Do, fmt.Sprintf("http://127.0.0.1:%d", st.Port), s.Token, method, path, in, out)
+}
+
+func callHost(ctx context.Context, send func(*http.Request) (*http.Response, error), origin, token, method, path string, in, out any) error {
 	var body io.Reader
 	if in != nil {
 		b, err := json.Marshal(in)
@@ -44,13 +48,13 @@ func (s *Supervisor) Call(ctx context.Context, method, path string, in, out any)
 		}
 		body = bytes.NewReader(b)
 	}
-	req, err := http.NewRequestWithContext(ctx, method, fmt.Sprintf("http://127.0.0.1:%d%s", st.Port, path), body)
+	req, err := http.NewRequestWithContext(ctx, method, origin+path, body)
 	if err != nil {
 		return err
 	}
-	req.Header.Set("Authorization", "Bearer "+s.Token)
+	req.Header.Set("Authorization", "Bearer "+token)
 	req.Header.Set("Content-Type", "application/json")
-	res, err := http.DefaultClient.Do(req)
+	res, err := send(req)
 	if err != nil {
 		return err
 	}
@@ -78,7 +82,7 @@ func (s *Supervisor) Call(ctx context.Context, method, path string, in, out any)
 // writes, and its prefs give the approval mode. Only
 // v3 plugins declare bridge actions; a v1 plugin keeps its own action route.
 // Contract: docs/specs/0032-ui-extension-protocol.md (Action bridge and UI state).
-type Plugins struct{ Agent *Supervisor }
+type Plugins struct{ Agent AgentTransport }
 
 // hostPlugin is the part of the host's plugin view the bridge reads.
 type hostPlugin struct {

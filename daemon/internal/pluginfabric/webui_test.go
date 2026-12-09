@@ -512,10 +512,10 @@ func TestWebUIAdmissionMatrix(t *testing.T) {
 			t.Fatalf("%s has no admission reason", a.Platform)
 		}
 	}
-	if len(byPlatform) != 4 {
+	if len(byPlatform) != 5 {
 		t.Fatalf("admission matrix has %d platforms", len(byPlatform))
 	}
-	for _, p := range []string{"android", "macos"} {
+	for _, p := range []string{"android", "macos", "ios"} {
 		if got := byPlatform[p]; got.Status != AdmissionSupported || !got.Renderer || !got.Previewable() ||
 			got.FallbackReason() != FallbackReviewPending {
 			t.Fatalf("%s = %+v", p, got)

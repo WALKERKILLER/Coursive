@@ -341,13 +341,19 @@ extension _CanvasInput on StudyCanvasState {
     _contacts.start = e.localPosition;
   }
 
-  double _pressure(PointerEvent e) =>
-      e.kind == PointerDeviceKind.stylus ||
-          e.kind == PointerDeviceKind.invertedStylus
-      ? ((e.pressure - e.pressureMin) /
-                math.max(.001, e.pressureMax - e.pressureMin))
-            .clamp(.05, 1)
-      : .7;
+  double _pressure(PointerEvent event) {
+    if (event.kind != PointerDeviceKind.stylus &&
+        event.kind != PointerDeviceKind.invertedStylus) return .7;
+    final pressure = ((event.pressure - event.pressureMin) /
+        math.max(.001, event.pressureMax - event.pressureMin)).clamp(.05, 1.0);
+    if (MobilePlatform.embedded && _brush.family == 'pencil' && event.tilt.isFinite) {
+      // A tilted pencil lays down a broader mark. Persist the effective sample
+      // in the shared ink format so other clients replay the same stroke.
+      return pressure + (1 - pressure) * .5 * math.sin(event.tilt.abs().clamp(0, math.pi / 2));
+    }
+    return pressure;
+  }
+
   void _move(PointerMoveEvent e) {
     _trackStylusPresence(e);
     if (_drawingPointer == e.pointer) _realStylus(e);

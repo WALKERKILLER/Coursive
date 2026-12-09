@@ -12,7 +12,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:path/path.dart' as path;
 
 import '../../l10n/l10n.dart';
-import '../../core/android_bridge.dart';
+import '../../core/mobile_platform.dart';
 import '../../core/ink_erase.dart';
 import '../../core/ink_curve.dart';
 import '../study_canvas/study_shape.dart';
@@ -151,9 +151,9 @@ class DockPDF {
     }
   }
 
-  Future<T> _android<T>(String op, String input, {int? page, Map? edit}) {
+  Future<T> _mobile<T>(String op, String input, {int? page, Map? edit}) {
     final id = ++_requestId;
-    final work = AndroidBridge.pdfNotes<T>(
+    final work = MobilePlatform.pdfNotes<T>(
       op,
       input,
       output,
@@ -162,7 +162,7 @@ class DockPDF {
       requestId: id,
     );
     return _bounded(op == 'render' || op == 'navigation', work.then((v) => v!), () {
-      unawaited(AndroidBridge.cancelPDFNotes(id));
+      unawaited(MobilePlatform.cancelPDFNotes(id));
     });
   }
 
@@ -200,7 +200,7 @@ class DockPDF {
   }
 
   Future<Map> command(String op, [Map? payload]) async {
-    if (Platform.isAndroid) return _android<Map>(op, source, edit: payload);
+    if (MobilePlatform.mobile) return _mobile<Map>(op, source, edit: payload);
     return jsonDecode(
       utf8.decode(await _native([op, source, output], payload: payload)),
     ) as Map;
@@ -209,7 +209,7 @@ class DockPDF {
   Future<Map> navigation(String query, int first) async {
     if (_closing) throw StateError(l10n.pdfDockChanged);
     final request = {'query': query, 'from': first};
-    if (Platform.isAndroid) return _android<Map>('navigation', snapshot, edit: request);
+    if (MobilePlatform.mobile) return _mobile<Map>('navigation', snapshot, edit: request);
     final bytes = await _native(['navigation', snapshot, output], payload: request);
     return jsonDecode(utf8.decode(bytes)) as Map;
   }
@@ -225,8 +225,8 @@ class DockPDF {
     final file = File(path.join(cache.path, '$page.png'));
     if (await file.exists()) return file.readAsBytes();
     if (_closing) throw StateError('PDF reader closed');
-    final data = Platform.isAndroid
-        ? await _android<Uint8List>(
+    final data = MobilePlatform.mobile
+        ? await _mobile<Uint8List>(
             'render',
             snapshot,
             page: page,

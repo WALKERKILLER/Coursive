@@ -65,6 +65,7 @@ class _LocalCourseDialogState extends State<LocalCourseDialog> {
                 acceptedTypeGroups: [
                   const XTypeGroup(
                     label: 'Video',
+                    uniformTypeIdentifiers: ['public.movie', 'org.matroska.mkv', 'org.webmproject.webm'],
                     extensions: ['mp4', 'mov', 'm4v', 'mkv', 'webm'],
                   ),
                 ],

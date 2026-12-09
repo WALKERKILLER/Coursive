@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/android_bridge.dart';
+import '../../core/mobile_platform.dart';
 import '../../core/api.dart';
 import '../../core/app_state.dart';
 import '../../core/format.dart';
@@ -95,7 +96,8 @@ class _DataSettingsState extends State<DataSettings> {
     );
     // Android saves through the system's document screen after the export.
     final android = !kIsWeb && Platform.isAndroid;
-    final path = android
+    final staging = MobilePlatform.embedded ? await Directory.systemTemp.createTemp('coursive-export-') : null;
+    final path = staging != null ? '${staging.path}/$name' : android
         ? '${(await AndroidBridge.info())['cacheDir']}/$name'
         : await pickSavePath(
             context,
@@ -103,7 +105,10 @@ class _DataSettingsState extends State<DataSettings> {
             type: _backupType,
             confirm: l10n.commonExport,
           );
-    if (path == null || !mounted) return;
+    if (path == null || !mounted) {
+      if (staging != null) await staging.delete(recursive: true);
+      return;
+    }
     final e = _estimate ?? {};
     setState(() {
       _task = l10n.commonExporting;
@@ -121,6 +126,11 @@ class _DataSettingsState extends State<DataSettings> {
         onProgress: (n) => mounted ? setState(() => _done = n) : null,
       );
       if (!mounted) return;
+      if (staging != null) {
+        final saved = await MobilePlatform.share(path);
+        if (mounted) showSnack(context, saved ? l10n.backupSaved(fmtBytes(_done)) : l10n.backupNotSaved);
+        return;
+      }
       if (android) {
         final saved = await AndroidBridge.saveAs(
           path,
@@ -144,6 +154,7 @@ class _DataSettingsState extends State<DataSettings> {
     } catch (err) {
       if (mounted) showSnack(context, l10n.backupExportFailed(err));
     } finally {
+      if (staging != null) await staging.delete(recursive: true);
       if (mounted) setState(() => _task = null);
     }
   }

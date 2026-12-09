@@ -71,6 +71,7 @@ A platform renders Web UI pages for users only after its renderer passes a separ
 |---|---|---|---|
 | android | pending | system-webview | — |
 | macos | pending | wkwebview | — |
+| ios | pending | wkwebview | — |
 | windows | pending | webview2 | — |
 | linux | pending | webkitgtk | — |
 

@@ -36,11 +36,14 @@ var (
 )
 
 // Service owns backups and the WebDAV sync.
+type FolderAccess func(bookmark string) (path string, release func(), err error)
+
 type Service struct {
-	ApplyFiles func(func() error) error
-	Roots      Roots
-	App        string // version written into backups
-	HC         *http.Client
+	AcquireFolder FolderAccess
+	ApplyFiles    func(func() error) error
+	Roots         Roots
+	App           string // version written into backups
+	HC            *http.Client
 	// State and MergeState carry the personal state kept in the index.
 	State      func(ctx context.Context) ([]byte, error)
 	MergeState func(ctx context.Context, b []byte) (bool, error)
