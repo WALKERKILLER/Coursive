@@ -715,7 +715,7 @@ func (l *Library) importStudyAssetAt(ctx context.Context, r *os.Root, dir, name 
 		out.Objects = []StudyObject{object}
 	case "pdf":
 		if paged {
-			page, e := renderStudyPage(ctx, source, temp, 1)
+			page, e := l.renderPage(ctx, source, temp, 1)
 			if e != nil {
 				return out, e
 			}
@@ -731,7 +731,7 @@ func (l *Library) importStudyAssetAt(ctx context.Context, r *os.Root, dir, name 
 			out.Objects = []StudyObject{object}
 			break
 		}
-		if e = renderStudyPDF(ctx, source, temp); e != nil {
+		if e = l.renderPDF(ctx, source, temp); e != nil {
 			return out, e
 		}
 		b, e := os.ReadFile(filepath.Join(temp, "pages.json"))

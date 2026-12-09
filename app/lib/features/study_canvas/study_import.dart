@@ -12,7 +12,6 @@ const _recordingExtensions = {
   'mp3',
 };
 const _officeExtensions = {'doc', 'docx', 'ppt', 'pptx'};
-Future<Uint8List?> _readClipboardImage() => Pasteboard.image;
 
 String? _clipboardImageExtension(Uint8List bytes) {
   bool matches(List<int> signature, [int at = 0]) =>

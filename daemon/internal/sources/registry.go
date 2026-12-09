@@ -113,6 +113,7 @@ type stateFile struct {
 
 // Registry is the set of installed source plugins and their providers.
 type Registry struct {
+	UnavailableReason string
 	// Dir holds one directory per installed plugin.
 	Dir string
 	// DataDir holds each source's working directory and vault.
@@ -181,7 +182,7 @@ func (r *Registry) saveStateLocked() error {
 func (r *Registry) syncProvidersLocked() {
 	want := map[string]bool{}
 	for id, m := range r.manifests {
-		if !r.enabled[id] {
+		if !r.enabled[id] || r.UnavailableReason != "" {
 			continue
 		}
 		for _, s := range m.Coursive.Contributes.Sources {
@@ -235,7 +236,7 @@ func (r *Registry) infoLocked(id string) PluginInfo {
 		Enabled: r.enabled[id], Hosts: []string{}, Sources: []Snapshot{}}
 	for _, s := range m.Coursive.Contributes.Sources {
 		in.Hosts = append(in.Hosts, s.Hosts...)
-		if _, ok := s.Executable[Platform()]; ok {
+		if _, ok := s.Executable[Platform()]; ok && r.UnavailableReason == "" {
 			in.Available = true
 		}
 		if p, ok := r.providers[id+"/"+s.ID]; ok {
@@ -268,7 +269,7 @@ func (r *Registry) Preview(from string) (PluginInfo, error) {
 		Hosts: []string{}, Sources: []Snapshot{}}
 	for _, s := range m.Coursive.Contributes.Sources {
 		in.Hosts = append(in.Hosts, s.Hosts...)
-		if rel, ok := s.Executable[Platform()]; ok {
+		if rel, ok := s.Executable[Platform()]; ok && r.UnavailableReason == "" {
 			if _, err := os.Stat(filepath.Join(from, filepath.FromSlash(rel))); err == nil {
 				in.Available = true
 			}
@@ -397,6 +398,9 @@ func (r *Registry) SetEnabled(id string, on bool) (PluginInfo, error) {
 
 // Provider returns one source's provider.
 func (r *Registry) Provider(id string) (*Provider, error) {
+	if r.UnavailableReason != "" {
+		return nil, errorf(KindInvalid, "%s", r.UnavailableReason)
+	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if p, ok := r.providers[id]; ok {

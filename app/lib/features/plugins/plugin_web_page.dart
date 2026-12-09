@@ -336,7 +336,7 @@ class _PreviewNotice extends StatelessWidget {
   }
 }
 
-/// The system WebView renderer (Android System WebView, macOS WKWebView).
+/// The system WebView renderer (Android System WebView, macOS and iPadOS WKWebView).
 ///
 /// JavaScript runs only in the page the daemon built; device permissions are
 /// denied, file and content access are off, mixed content is never allowed, and

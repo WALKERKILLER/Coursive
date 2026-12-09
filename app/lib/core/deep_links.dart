@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:window_manager/window_manager.dart';
+import 'desktop_window.dart';
 
 import 'shell_navigation.dart';
 import '../features/player/player_page.dart';
@@ -66,9 +66,6 @@ class DeepLinks {
         openRef(context, ref);
       }
     }
-    if (links.isNotEmpty && (Platform.isLinux || Platform.isWindows || Platform.isMacOS)) {
-      windowManager.show();
-      windowManager.focus();
-    }
+    if (links.isNotEmpty) DesktopWindow.focus();
   }
 }

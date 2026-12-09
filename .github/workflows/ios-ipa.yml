@@ -1,0 +1,64 @@
+name: iPadOS IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/ipados-standalone]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ipados-package-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ipa:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: daemon/go.mod
+          cache-dependency-path: daemon/go.sum
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.7'
+          channel: stable
+          cache: true
+      - name: Prepare the device toolchain
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          if ! command -v pod >/dev/null; then brew install cocoapods; fi
+          pod --version
+      - name: Linkable Go daemon for iPad
+        run: bash scripts/ios/build-daemon.sh
+      - name: Validate the Flutter client
+        working-directory: app
+        run: |
+          flutter pub get
+          flutter analyze --no-fatal-infos
+          flutter test -j 4
+      - name: Build Runner
+        working-directory: app
+        run: flutter build ios --release --no-codesign
+      - name: Package the unsigned device application
+        run: |
+          app=app/build/ios/iphoneos/Runner.app
+          test -x "$app/Runner"
+          lipo "$app/Runner" -verify_arch arm64
+          test "$(/usr/libexec/PlistBuddy -c 'Print UIDeviceFamily:0' "$app/Info.plist")" = 2
+          mkdir -p "$RUNNER_TEMP/package/Payload"
+          ditto "$app" "$RUNNER_TEMP/package/Payload/Runner.app"
+          (cd "$RUNNER_TEMP/package" && /usr/bin/zip -qry "$GITHUB_WORKSPACE/Coursive-iPadOS-unsigned.ipa" Payload)
+          unzip -tq Coursive-iPadOS-unsigned.ipa
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Coursive-iPadOS-unsigned
+          path: Coursive-iPadOS-unsigned.ipa
+          if-no-files-found: error

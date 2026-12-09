@@ -245,7 +245,33 @@ func (s *Service) folderStorage(c config) (*folderStorage, error) {
 		}
 		return &folderStorage{&AndroidSAF{strings.TrimRight(c.BridgeURL, "/"), token, &http.Client{Timeout: 10 * time.Minute}}}, nil
 	}
-	abs, e := filepath.Abs(c.LocalFolder)
+	if s.AcquireFolder != nil {
+		path, release, err := s.AcquireFolder(c.LocalFolder)
+		if err != nil {
+			return nil, err
+		}
+		storage, err := s.localStorage(path)
+		if err != nil {
+			release()
+			return nil, err
+		}
+		return &folderStorage{&leasedFolder{storage.Transport, release}}, nil
+	}
+	return s.localStorage(c.LocalFolder)
+}
+
+type leasedFolder struct {
+	Transport
+	release func()
+}
+
+func (f *leasedFolder) close() {
+	f.Transport.close()
+	f.release()
+}
+
+func (s *Service) localStorage(path string) (*folderStorage, error) {
+	abs, e := filepath.Abs(path)
 	if e != nil {
 		return nil, e
 	}

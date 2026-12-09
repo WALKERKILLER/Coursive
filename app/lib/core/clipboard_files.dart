@@ -1,9 +1,15 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:pasteboard/pasteboard.dart';
+
+Future<Uint8List?> readClipboardBitmap() => Pasteboard.image;
 
 /// Read Finder's file URLs only when the user invokes Paste. AppKit resolves
 /// percent escapes and preserves multiple files and non-ASCII names.
 Future<List<String>> readMacClipboardFiles() async {
+  if (!Platform.isMacOS) return const [];
   final result = await Process.run('/usr/bin/osascript', [
     '-l',
     'JavaScript',

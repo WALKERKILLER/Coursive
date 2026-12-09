@@ -76,7 +76,7 @@ extension _CanvasScene on StudyCanvasState {
                 excluding: overlay != null,
                 child: Offstage(
                   offstage: overlay != null,
-                  child: DropTarget(
+                  child: PlatformDropTarget(
                     enable:
                         overlay == null &&
                         !_importing &&

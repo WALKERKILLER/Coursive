@@ -24,6 +24,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/walkerkiller/coursive/daemon/internal/filecommit"
+	"github.com/walkerkiller/coursive/daemon/internal/media"
 	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
 
@@ -35,6 +36,8 @@ type Templates struct {
 var DefaultTemplates = Templates{Course: "{title}", Lecture: "{date} {title}"}
 
 type Library struct {
+	Media media.MediaProvider
+	PDF   PDFProvider
 	Root  string
 	Store *store.Store
 	mu    sync.Mutex

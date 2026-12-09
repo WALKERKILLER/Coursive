@@ -11,6 +11,7 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../core/android_bridge.dart';
+import '../../core/mobile_platform.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/states.dart';
 import 'settings_common.dart';
@@ -152,7 +153,9 @@ class _LibrarySyncPageState extends State<LibrarySyncPage> {
   Future<void> _pickFolder() async {
     try {
       final Map<String, dynamic>? picked;
-      if (defaultTargetPlatform == TargetPlatform.android) {
+      if (MobilePlatform.embedded) {
+        picked = await MobilePlatform.pickFolder();
+      } else if (defaultTargetPlatform == TargetPlatform.android) {
         picked = await AndroidBridge.pickSyncFolder(_st?['local_folder'] as String?);
       } else {
         final dir = await getDirectoryPath();

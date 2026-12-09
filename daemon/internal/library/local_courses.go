@@ -137,7 +137,7 @@ func (l *Library) ImportLocalVideo(ctx context.Context, courseID, name string, i
 	if n == 0 {
 		return store.Lecture{}, fmt.Errorf("%w：视频文件为空", ErrLocalInvalid)
 	}
-	duration, err := localVideoDuration(ctx, l.Abs(tmp+"/video"+ext))
+	duration, err := l.videoDuration(ctx, l.Abs(tmp+"/video"+ext))
 	if err != nil {
 		return store.Lecture{}, err
 	}
@@ -192,6 +192,20 @@ func (l *Library) ImportLocalVideo(ctx context.Context, courseID, name string, i
 		return lec, err
 	}
 	return l.Store.Lecture(ctx, id)
+}
+
+func (l *Library) videoDuration(ctx context.Context, filename string) (int64, error) {
+	if l.Media == nil {
+		return localVideoDuration(ctx, filename)
+	}
+	seconds, err := l.Media.Duration(ctx, filename, true)
+	if err != nil {
+		return 0, err
+	}
+	if seconds <= 0 || seconds > 365*86400 || math.IsNaN(seconds) {
+		return 0, ErrLocalInvalid
+	}
+	return int64(math.Ceil(seconds)), nil
 }
 
 func localVideoDuration(ctx context.Context, filename string) (int64, error) {

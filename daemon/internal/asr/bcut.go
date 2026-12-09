@@ -110,6 +110,10 @@ func (c *Client) Transcribe(ctx context.Context, mp3 string, onStage Stage) ([]U
 	if len(data) == 0 {
 		return nil, errors.New("音频为空")
 	}
+	format := "mp3"
+	if len(data) >= 12 && string(data[:4]) == "RIFF" && string(data[8:12]) == "WAVE" {
+		format = "wav"
+	}
 	var up struct {
 		InBossKey  string   `json:"in_boss_key"`
 		ResourceID string   `json:"resource_id"`
@@ -119,7 +123,7 @@ func (c *Client) Transcribe(ctx context.Context, mp3 string, onStage Stage) ([]U
 	}
 	if err := retry(ctx, 3, func() error {
 		return c.call(ctx, http.MethodPost, api+"/resource/create", map[string]any{
-			"type": 2, "name": "audio.mp3", "size": len(data), "ResourceFileType": "mp3", "model_id": "8",
+			"type": 2, "name": "audio." + format, "size": len(data), "ResourceFileType": format, "model_id": "8",
 		}, &up)
 	}); err != nil {
 		return nil, err

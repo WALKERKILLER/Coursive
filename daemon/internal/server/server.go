@@ -520,8 +520,16 @@ func decode(r *http.Request, v any) error {
 func ok() map[string]bool { return map[string]bool{"ok": true} }
 
 func (s *Server) health(http.ResponseWriter, *http.Request) (any, error) {
-	return map[string]any{"version": Version, "ffmpeg": asr.HasFFmpeg(), "agent": s.Agent.Status(),
-		"sources": s.sourceState(), "library": s.Lib.Root, "media_tools": mediaTools(), "pdf_backend": pdfBackend()}, nil
+	tools, backend := mediaTools(), pdfBackend()
+	if s.Lib.PDF != nil {
+		tools["study_pdf"] = true
+		backend = "pdfkit"
+	}
+	if s.Lib.Media != nil {
+		tools["native_media"] = true
+	}
+	return map[string]any{"version": Version, "ffmpeg": s.Lib.Media != nil || asr.HasFFmpeg(), "agent": s.Agent.Status(),
+		"sources": s.sourceState(), "library": s.Lib.Root, "media_tools": tools, "pdf_backend": backend}, nil
 }
 
 // ---- courses ----

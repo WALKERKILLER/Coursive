@@ -239,7 +239,7 @@ func (l *Library) canvasPDFPage(ctx context.Context, id, source string, page int
 		return out, e
 	}
 	defer os.RemoveAll(temp)
-	out, e = renderStudyPage(ctx, "", temp, page, f)
+	out, e = l.renderPage(ctx, "", temp, page, f)
 	if e != nil {
 		return out, e
 	}

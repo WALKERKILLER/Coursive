@@ -93,7 +93,7 @@ func TestPluginWebAdmissionAndFallbacks(t *testing.T) {
 		Platforms []pluginfabric.WebUIAdmission `json:"platforms"`
 		Preview   bool                          `json:"preview"`
 	}
-	if webCall(t, webServer(&actionExecutor{}, false), "GET", "/api/plugin-web/admission", nil, &adm); len(adm.Platforms) != 4 || adm.Preview {
+	if webCall(t, webServer(&actionExecutor{}, false), "GET", "/api/plugin-web/admission", nil, &adm); len(adm.Platforms) != 5 || adm.Preview {
 		t.Fatalf("admission = %+v", adm)
 	}
 	for name, c := range map[string]struct {

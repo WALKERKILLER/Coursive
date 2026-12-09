@@ -125,5 +125,5 @@ func (l *Library) PreviewClassroomPage(ctx context.Context, lecture, file, revis
 	if hex.EncodeToString(sum[:]) != revision {
 		return out, fileChanged(file)
 	}
-	return PreviewPDF(ctx, bytes.NewReader(data), page)
+	return l.PreviewPDF(ctx, bytes.NewReader(data), page)
 }

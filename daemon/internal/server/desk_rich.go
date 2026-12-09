@@ -276,7 +276,7 @@ func (s *Server) previewDeskMaterial(w http.ResponseWriter, r *http.Request) (an
 			}
 			switch strings.ToLower(path.Ext(op.Path)) {
 			case ".pdf":
-				v, e := library.PreviewPDF(ctx, f, 1)
+				v, e := s.Lib.PreviewPDF(ctx, f, 1)
 				return v, studyError(e)
 			case ".md", ".markdown":
 				b, e := io.ReadAll(io.LimitReader(f, 64001))

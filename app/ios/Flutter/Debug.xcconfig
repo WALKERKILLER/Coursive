@@ -1,0 +1,4 @@
+#include? "Pods/Target Support Files/Pods-Runner/Pods-Runner.debug.xcconfig"
+#include "Generated.xcconfig"
+HEADER_SEARCH_PATHS = $(inherited) "$(PROJECT_DIR)/Native"
+OTHER_LDFLAGS = $(inherited) "$(PROJECT_DIR)/Native/libcoursive_daemon.a" -framework Security -framework CoreFoundation -lresolv

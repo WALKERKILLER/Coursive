@@ -4,8 +4,8 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:desktop_drop/desktop_drop.dart';
-import 'package:pasteboard/pasteboard.dart';
+import '../../core/platform_drop_target.dart';
+import '../../core/mobile_platform.dart';
 import 'package:record/record.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:crypto/crypto.dart' show sha256;
@@ -23,7 +23,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/open_path.dart' show revealPath, openStudyOriginal;
 
-import 'package:window_manager/window_manager.dart';
+import '../../core/desktop_window.dart';
 
 import '../../core/api.dart';
 import '../courses/download_sheet.dart' show showDownloadSheet;
@@ -173,7 +173,7 @@ class StudyCanvas extends StatefulWidget {
     this.pdfLibraryRoot,
     this.openCanvasPDF = DockPDF.open,
     this.readClipboardFiles = readMacClipboardFiles,
-    this.readClipboardImage = _readClipboardImage,
+    this.readClipboardImage = readClipboardBitmap,
     required this.onAsk,
     required this.onBack,
     this.fullscreen = false,
@@ -196,7 +196,7 @@ class StudyCanvas extends StatefulWidget {
     this.pdfLibraryRoot,
     this.openCanvasPDF = DockPDF.open,
     this.readClipboardFiles = readMacClipboardFiles,
-    this.readClipboardImage = _readClipboardImage,
+    this.readClipboardImage = readClipboardBitmap,
     this.onNewCanvas,
     required this.onBack,
   }) : notebookId = id,
@@ -425,7 +425,7 @@ class StudyCanvasState extends State<StudyCanvas>
       widget.pdfLibraryRoot != null &&
       (Platform.isMacOS ||
           Platform.isWindows ||
-          Platform.isAndroid ||
+          MobilePlatform.mobile ||
           widget.openCanvasPDF != DockPDF.open);
   final _pdfBodies = <String, GlobalKey<_CanvasPdfState>>{};
   final _papers = StudyCanvasPapers();
@@ -568,13 +568,10 @@ class StudyCanvasState extends State<StudyCanvas>
   }
 
   Future<void> _titlebar(bool canvas) async {
-    if (!Platform.isMacOS) return;
     try {
-      await windowManager.setTitleBarStyle(
-        canvas ? TitleBarStyle.hidden : TitleBarStyle.normal,
-      );
+      await DesktopWindow.canvasTitleBar(canvas);
       if (canvas && !mounted) {
-        await windowManager.setTitleBarStyle(TitleBarStyle.normal);
+        await DesktopWindow.canvasTitleBar(false);
       }
     } on PlatformException catch (_) {
       // Window chrome is optional; canvas navigation remains in the toolbar.

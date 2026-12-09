@@ -14,6 +14,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/walkerkiller/coursive/daemon/internal/media"
 )
 
 // Engine is one transcription channel: a free cloud service or a local model.
@@ -106,6 +108,7 @@ type cached struct {
 // and a failing channel cools down while others take over. Finished chunks
 // are remembered, so a retried job only redoes what is missing.
 type Pool struct {
+	Media  media.MediaProvider
 	mu     sync.Mutex
 	wake   chan struct{}
 	chans  []*channel
@@ -373,7 +376,15 @@ func (p *Pool) Transcribe(ctx context.Context, audio string, onStage Stage) ([]U
 	// Re-extracting the same lecture gives the same file, so a rerun job
 	// still finds the chunks an earlier run finished.
 	ident := fmt.Sprintf("%s|%d", audio, fi.Size())
-	total := probeSeconds(ctx, audio)
+	var total float64
+	if p.Media != nil {
+		total, err = p.Media.Duration(ctx, audio, false)
+		if err != nil {
+			return nil, "", err
+		}
+	} else {
+		total = probeSeconds(ctx, audio)
+	}
 	var chunks []chunk
 	if total <= 0 || total <= chunkSec+120 {
 		chunks = []chunk{{key: ident + "|all", path: audio, lo: -1, hi: 1e12, secs: max(total, 1)}}
@@ -469,8 +480,15 @@ func (p *Pool) Transcribe(ctx context.Context, audio string, onStage Stage) ([]U
 			defer func() { <-sem }()
 			ck := &chunks[i]
 			if ck.path == "" {
-				ck.path = filepath.Join(dir, fmt.Sprintf("%03d.mp3", i))
-				if err := cut(ctx, audio, ck.path, ck.start, ck.end); err != nil {
+				var err error
+				if p.Media != nil {
+					ck.path = filepath.Join(dir, fmt.Sprintf("%03d.wav", i))
+					err = p.Media.Audio(ctx, audio, ck.path, ck.start, ck.end)
+				} else {
+					ck.path = filepath.Join(dir, fmt.Sprintf("%03d.mp3", i))
+					err = cut(ctx, audio, ck.path, ck.start, ck.end)
+				}
+				if err != nil {
 					cancel(err)
 					return
 				}
