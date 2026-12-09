@@ -82,7 +82,9 @@ class StudyCard {
   final StudyOrigin? origin;
   bool collapsed;
   bool positionLocked;
+  /// Saved expanded height in canvas units, before quarter-turn rotation.
   double expandedH;
+  double get expandedLayoutHeight => expandedH / contentScale;
   // A folded aside is drawn at its title width. The saved frame keeps the
   // unfolded layout width so opening an older canvas needs no migration.
   double? unfoldedLayoutWidth;
@@ -174,9 +176,11 @@ class StudyCard {
   bool get selectionAside => type == 'conversation' && generation == 'selection-aside';
   bool get canvasAside => passageAside || selectionAside;
   // For asides, a zero saved expanded height means fit the content.
-  bool get fitsAsideHeight => passageLinked && expandedH == 0;
+  bool get fitsAsideHeight => derivedAsideCard && expandedH == 0;
   bool get passageNote => type == 'text' && generation == 'markdown-annotation';
   bool get passageLinked => canvasAside || passageNote;
+  bool get textPinnedAnswer => type == 'text' && pinnedAnswer;
+  bool get derivedAsideCard => passageLinked || textPinnedAnswer;
   bool get onCanvas => type != 'conversation' || canvasAside;
   bool get duplicable => type != 'lecture' && type != 'conversation';
   bool get readerCard => generated || markdownReader;
@@ -196,49 +200,63 @@ class StudyCard {
         : '$value\n用户作答\n${keys.map((k) => '$k: ${responses[k]}').join('\n')}';
   }
 
-  factory StudyCard.fromJson(Map m) => StudyCard(
-    id: '${m['id']}',
-    type: '${m['type']}',
-    layer: '${m['layer']}',
-    rect: Rect.fromLTWH(
-      _n(m['x']),
-      _n(m['y']),
-      _n(m['w'], 600),
-      _n(m['h'], 440),
-    ),
-    title: '${m['title'] ?? ''}',
-    headerTitle: '${m['header_title'] ?? ''}',
-    format: '${m['format'] ?? ''}',
-    text: '${m['text'] ?? ''}',
-    path: '${m['path'] ?? ''}',
-    source: '${m['source'] ?? ''}',
-    documentId: '${m['document_id'] ?? m['source'] ?? ''}',
-    page: (m['page'] as num? ?? 0).toInt(),
-    pageCount: (m['page_count'] as num? ?? 0).toInt(),
-    pageAspect: _n(m['page_aspect'], .75),
-    textBoxes: (m['text_boxes'] as List? ?? []).cast<Map>(),
-    generation: '${m['generation'] ?? ''}',
-    conversationId: '${m['conversation_id'] ?? ''}',
-    sourceLectureId: '${m['source_lecture_id'] ?? ''}',
-    originalPath: '${m['original_path'] ?? ''}',
-    pdfColumn: '${m['pdf_column'] ?? ''}',
-    pdfPaged: m['pdf_paged'] == true,
-    collapsed: m['collapsed'] == true,
-    positionLocked: m['position_locked'] == true,
-    expandedH: _n(m['expanded_h']),
-    rotation: _n(m['rotation']),
-    contentScale: _n(m['content_scale'], 1),
-    quarterTurns: (m['quarter_turns'] as num? ?? 0).toInt(),
-    origin: StudyOrigin.fromJson(m['origin']),
-    responses: Map<String, String>.from(m['responses'] as Map? ?? {}),
-    blocks: [
-      for (final b in m['blocks'] as List? ?? []) StudyBlock.fromJson(b as Map),
-    ],
-    sources: [
-      for (final a in m['sources'] as List? ?? [])
-        StudyAnchor.fromJson(a as Map),
-    ],
-  );
+  factory StudyCard.fromJson(Map m) {
+    final card = StudyCard(
+      id: '${m['id']}',
+      type: '${m['type']}',
+      layer: '${m['layer']}',
+      rect: Rect.fromLTWH(
+        _n(m['x']),
+        _n(m['y']),
+        _n(m['w'], 600),
+        _n(m['h'], 440),
+      ),
+      title: '${m['title'] ?? ''}',
+      headerTitle: '${m['header_title'] ?? ''}',
+      format: '${m['format'] ?? ''}',
+      text: '${m['text'] ?? ''}',
+      path: '${m['path'] ?? ''}',
+      source: '${m['source'] ?? ''}',
+      documentId: '${m['document_id'] ?? m['source'] ?? ''}',
+      page: (m['page'] as num? ?? 0).toInt(),
+      pageCount: (m['page_count'] as num? ?? 0).toInt(),
+      pageAspect: _n(m['page_aspect'], .75),
+      textBoxes: (m['text_boxes'] as List? ?? []).cast<Map>(),
+      generation: '${m['generation'] ?? ''}',
+      conversationId: '${m['conversation_id'] ?? ''}',
+      sourceLectureId: '${m['source_lecture_id'] ?? ''}',
+      originalPath: '${m['original_path'] ?? ''}',
+      pdfColumn: '${m['pdf_column'] ?? ''}',
+      pdfPaged: m['pdf_paged'] == true,
+      collapsed: m['collapsed'] == true,
+      positionLocked: m['position_locked'] == true,
+      expandedH: _n(m['expanded_h']),
+      rotation: _n(m['rotation']),
+      contentScale: _n(m['content_scale'], 1),
+      quarterTurns: (m['quarter_turns'] as num? ?? 0).toInt(),
+      origin: StudyOrigin.fromJson(m['origin']),
+      responses: Map<String, String>.from(m['responses'] as Map? ?? {}),
+      blocks: [
+        for (final b in m['blocks'] as List? ?? [])
+          StudyBlock.fromJson(b as Map),
+      ],
+      sources: [
+        for (final a in m['sources'] as List? ?? [])
+          StudyAnchor.fromJson(a as Map),
+      ],
+    );
+    if (card.textPinnedAnswer &&
+        !card.collapsed &&
+        card.expandedH == 0 &&
+        m['fit_content'] != true) {
+      final height = card.contentRect.height;
+      if ((height - 240).abs() > .01 && (height - 300).abs() > .01) {
+        card.expandedH = height;
+      }
+    }
+    return card;
+  }
+
   StudyCard copy() => StudyCard(
     id: id,
     type: type,
@@ -304,6 +322,7 @@ class StudyCard {
     'collapsed': collapsed,
     if (positionLocked) 'position_locked': true,
     'expanded_h': expandedH,
+    if (textPinnedAnswer && fitsAsideHeight) 'fit_content': true,
     if (rotation != 0) 'rotation': rotation,
     if (contentScale != 1) 'content_scale': contentScale,
     if (quarterTurns != 0) 'quarter_turns': quarterTurns,

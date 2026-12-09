@@ -87,6 +87,7 @@ import 'study_attachment.dart';
 import 'study_pdf_column.dart';
 import 'study_shape.dart';
 import 'outline_document.dart';
+import 'markdown_passage_locator.dart';
 import 'reading_glow.dart';
 import 'study_selection_geometry.dart';
 import 'study_transform.dart';
@@ -313,7 +314,7 @@ class StudyCanvasState extends State<StudyCanvas>
   StudyDocument? document;
   StudyDocument? _markdownMarksDocument;
   int _markdownMarksEdit = -1;
-  Map<String, Map<int, List<_MarkdownMark>>> _markdownMarks = {};
+  Map<String, Map<int?, List<_MarkdownMark>>> _markdownMarks = {};
 
   /// Enabled plugins and whether one offers a canvas tool, read in [build].
   Set<String> _enabledPlugins = const {};
@@ -439,6 +440,7 @@ class StudyCanvasState extends State<StudyCanvas>
   /// True while a stroke, pan or drag is under way; the stage steps back.
   final _gesturing = ValueNotifier(false);
   final _sourceNavigations = <String, Future<void>>{};
+  final _markdownScroll = <String, _MarkdownScroll>{};
   final _messageScroll = <String?, ScrollController>{};
   bool _snapshotting = false, _snapshotPreparing = false;
   final _snapshotFrames = <String, Uint8List>{};
@@ -450,6 +452,8 @@ class StudyCanvasState extends State<StudyCanvas>
   final _bookmarks = <_ViewMark>[];
 
   /// The citation under the pointer or keyboard focus, or the one just followed.
+  final _passageRevisions = Expando<PassageRevision>();
+  Map? _locatedEvidence;
   final _evidenceFocus = ValueNotifier<Map?>(null);
   late final _evidenceSweep = AnimationController(
     vsync: this,
@@ -892,6 +896,7 @@ class StudyCanvasState extends State<StudyCanvas>
     _threadTick.dispose();
     _textInput.dispose();
     _textFocus.dispose();
+    for (final c in _markdownScroll.values) { c.dispose(); }
     _evidenceFocus.dispose();
     _readerEvidence.dispose();
     _focusedMarkdown.dispose();

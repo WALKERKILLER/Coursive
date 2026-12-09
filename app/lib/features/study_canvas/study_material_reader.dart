@@ -18,10 +18,6 @@ extension _StudyMaterialReader on StudyCanvasState {
           if (mounted) _toast(l10n.studyOriginalUnavailable);
         }
       }, icon: const Icon(Icons.open_in_new), label: Text(c.text, maxLines: 1, overflow: TextOverflow.ellipsis))),
-    'text' when c.passageNote => _AnnotationMeasure(
-      onHeight: (height) => _fitAsideHeight(c, height),
-      child: _editingPassage == c.id ? _passageEditor(c) : _plainCardText(c),
-    ),
     'pdf' when _pdfPageCard(c) => _cardMaterial(c),
     'image' || 'pdf' => Image(
       image: ResizeImage(
@@ -34,8 +30,7 @@ extension _StudyMaterialReader on StudyCanvasState {
       errorBuilder: (_, error, stack) =>
           Center(child: Text(l10n.studyImageFailed)),
     ),
-    'text' when c.markdownReader => _cardMaterial(c),
-    'text' when c.sources.any((a) => a.documentId.startsWith('desk-source/')) => Column(children: [Expanded(child:_plainCardText(c)), _deskSourceButtons(c.sources)]),
+    'text' => _textReadingBody(c),
     'note' ||
     'explanation' ||
     'knowledge' ||
@@ -62,7 +57,7 @@ extension _StudyMaterialReader on StudyCanvasState {
         },
       ),
     ),
-    _ => _plainCardText(c),
+    _ => SingleChildScrollView(child: _plainCardText(c)),
   };
 
   void _openMaterialReader(StudyCard card) {
@@ -79,6 +74,7 @@ extension _StudyMaterialReader on StudyCanvasState {
     _update(() {
       _tool = StudyTool.select;
       if (_returnToMaterial == null) _dismissReaderAside();
+      _readerEvidence.value = null;
       _focusedMaterial = card;
       if (card.type == 'video') _activeLocalVideo = card.id;
     });
@@ -93,6 +89,7 @@ extension _StudyMaterialReader on StudyCanvasState {
     }
     _update(() {
       if (_returnToMaterial == null) _dismissReaderAside();
+      _readerEvidence.value = null;
       _focusedMaterial = _returnToMaterial;
       _returnToMaterial = null;
     });
@@ -107,7 +104,7 @@ extension _StudyMaterialReader on StudyCanvasState {
     }
     if (card.markdownReader) {
       final related = document!.cards.where((other) =>
-          !other.selectionAside && other.passageLinked && document!.visible(other.layer) &&
+          !other.selectionAside && other.derivedAsideCard && document!.visible(other.layer) &&
           other.sources.any((a) => a.objectId == card.id)).toList();
       final aside = related.where(_readerHostsAside).firstOrNull;
       Widget readingPage(Map? mark, ValueChanged<Map<String, dynamic>>? save) => MarkdownFocusReader(
@@ -202,16 +199,17 @@ extension _StudyMaterialReader on StudyCanvasState {
                     Expanded(child: Text(_cardHeader(aside), maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: Theme.of(context).textTheme.titleSmall)),
-                    Tooltip(message: l10n.studyBackToPassage, excludeFromSemantics: true,
-                      child: TextButton.icon(
-                        onPressed: () {
-                          _readerFollowingPassage = true;
-                          unawaited(_returnToReaderPassage(card, aside));
-                        },
-                        icon: const Icon(Icons.reply, size: 18),
-                        label: Text(l10n.studyBackToPassage),
+                    if (_readerPassageAnchor(card, aside) != null)
+                      Tooltip(message: l10n.studyBackToPassage, excludeFromSemantics: true,
+                        child: TextButton.icon(
+                          onPressed: () {
+                            _readerFollowingPassage = true;
+                            unawaited(_returnToReaderPassage(card, aside));
+                          },
+                          icon: const Icon(Icons.reply, size: 18),
+                          label: Text(l10n.studyBackToPassage),
+                        ),
                       ),
-                    ),
                     if (aside.passageNote && document!.editable(aside.layer) &&
                         _editingPassage != aside.id)
                       IconButton(tooltip: l10n.studyEditAnnotation,
@@ -223,10 +221,9 @@ extension _StudyMaterialReader on StudyCanvasState {
                         onPressed: () => _update(_dismissReaderAside),
                         icon: Icon(wide ? Icons.chevron_right : Icons.expand_more)),
                   ]),
-                  Flexible(child: aside.passageAside ? _passageConversation(aside)
-                      : _editingPassage == aside.id
-                          ? SingleChildScrollView(child: _passageEditor(aside))
-                          : _plainCardText(aside)),
+                  Flexible(child: aside.passageAside
+                      ? _passageConversation(aside)
+                      : _textReadingBody(aside, sidebar: true)),
                 ])),
               ),
           ]);
@@ -354,33 +351,52 @@ extension _StudyMaterialReader on StudyCanvasState {
     d.changed();
   }
 
+  StudyAnchor? _readerPassageAnchor(StudyCard source, StudyCard aside) =>
+      aside.sources
+          .where((a) => a.objectId == source.id && a.quote.isNotEmpty)
+          .firstOrNull;
+
   Future<void> _returnToReaderPassage(StudyCard source, StudyCard aside, {bool automatic = false}) async {
-    final anchor = aside.sources.where((a) => a.objectId == source.id).firstOrNull;
-    if (anchor == null || anchor.quote.isEmpty) {
-      if (!automatic) _toast(l10n.studyEvidenceStale);
-      return;
-    }
+    final anchor = _readerPassageAnchor(source, aside);
+    if (anchor == null) return;
+    final origin = document;
     final body = source.text;
-    final fingerprint = outlineNoteHash(body);
-    var start = anchor.start;
-    if (anchor.fingerprint.replaceFirst(RegExp(r'^source-'), '') != fingerprint ||
-        start < 0 || anchor.end <= start || anchor.end > body.length ||
-        body.substring(start, anchor.end) != anchor.quote) {
-      // Older cards can have just a rendered locator. Resolve an unambiguous
-      // quotation without changing the saved anchor or guessing a duplicate.
-      start = body.indexOf(anchor.quote);
-      if (start < 0 || start != body.lastIndexOf(anchor.quote)) {
+    final revision = PassageRevision(body);
+    final sectionOffset = markdownReaderSectionOffset(anchor.id);
+    if (sectionOffset != null && anchor.start == 0 && anchor.end == 0) {
+      if (anchor.fingerprint != 'source-${revision.hash}') {
         if (!automatic) _toast(l10n.studyEvidenceStale);
         return;
       }
+      final section = await _focusedMarkdown.revealSourceOffset(sectionOffset);
+      if (section == null ||
+          section != sectionOffset ||
+          !mounted ||
+          document != origin ||
+          !_readerHostsAside(aside) ||
+          source.text != body) {
+        return;
+      }
+      _readerEvidence.value = {
+        'section_offset': section,
+        'anchor': anchor.json(),
+      };
+      WidgetsBinding.instance.scheduleFrame();
+      return;
     }
+    final range = revision.source(anchor.quote, (start: anchor.start, end: anchor.end), anchor.fingerprint);
+    if (range == null) {
+      if (!automatic) _toast(l10n.studyEvidenceStale);
+      return;
+    }
+    final start = range.start;
     final section = await _focusedMarkdown.revealSourceOffset(start);
-    if (section == null || !mounted || !_readerHostsAside(aside) ||
+    if (section == null || !mounted || document != origin || !_readerHostsAside(aside) ||
         source.text != body) return;
     _readerEvidence.value = {
       'section_offset': section,
-      'anchor': {...anchor.json(), 'start': start, 'end': start + anchor.quote.length,
-        'fingerprint': 'source-$fingerprint'},
+      'anchor': {...anchor.json(), 'start': start, 'end': range.end,
+        'fingerprint': 'source-${revision.hash}'},
     };
     WidgetsBinding.instance.scheduleFrame();
   }
@@ -388,7 +404,7 @@ extension _StudyMaterialReader on StudyCanvasState {
   bool _readerHostsAside(StudyCard aside) {
     final source = _returnToMaterial ?? _focusedMaterial;
     return source != null && source.markdownReader && source != _textCard &&
-        !widget.fullscreen && aside.id == _readerAsideId &&
+        !widget.fullscreen && aside.derivedAsideCard && aside.id == _readerAsideId &&
         aside.sources.any((a) => a.objectId == source.id);
   }
 
@@ -421,10 +437,14 @@ extension _StudyMaterialReader on StudyCanvasState {
   }
 
   Widget _passageConversation(StudyCard card) => card.canvasAside
-      ? _HistoricalAside(
-          key: ValueKey(card.conversationId),
-          owner: this,
-          card: card,
+      ? _readingScroll(
+          card,
+          _HistoricalAside(
+            key: ValueKey(card.conversationId),
+            owner: this,
+            card: card,
+          ),
+          canvas: !_readerHostsAside(card) && _focusedMaterial != card,
         )
       : _ConversationBody(
           key: _conversationKeys.putIfAbsent(
@@ -452,10 +472,7 @@ extension _StudyMaterialReader on StudyCanvasState {
         (_inlinePDF && card.type == 'pdfdoc' && card.collapsed)) {
       return const SizedBox.shrink();
     }
-    Widget body = _materialBody(card);
-    if (card.type == 'text' && card.sources.any((a) => a.documentId.startsWith('desk-source/'))) {
-      body = Column(crossAxisAlignment: CrossAxisAlignment.stretch,children:[Expanded(child:body),_deskSourceButtons(card.sources)]);
-    }
+    final body = _materialBody(card);
     return card.type == 'video' || card.type == 'lecture'
         ? _snapshotVideo(card, _videoInput(body))
         : body;
@@ -612,19 +629,53 @@ extension _StudyMaterialReader on StudyCanvasState {
         widget.api.fileUrl(card.path),
         fit: BoxFit.contain,
       ),
-      _ => ValueListenableBuilder<bool>(
-        valueListenable: _pinching,
-        child: _markdownPassage(card, card.text),
-        builder: (_, pinching, body) => SingleChildScrollView(
-          key: PageStorageKey('study-reader/${card.id}'),
-          primary: false,
-          physics: pinching ? const NeverScrollableScrollPhysics() : null,
-          padding: const EdgeInsets.all(18),
-          child: body,
-        ),
-      ),
+      _ => _textReadingBody(card),
     },
   );
+
+  Widget _textReadingBody(StudyCard card, {bool sidebar = false}) {
+    final canvas = !sidebar && (_focusedMaterial != card || card.markdownReader);
+    if (_editingPassage == card.id) {
+      return _passageEditor(card, canvas: canvas);
+    }
+    final markdown = card.markdownReader || (sidebar && card.textPinnedAnswer);
+    Widget body = markdown
+        ? Padding(
+            padding: const EdgeInsets.all(18),
+            child: _markdownPassage(card, card.text),
+          )
+        : _plainCardText(card);
+    if (card.sources.any((a) => a.documentId.startsWith('desk-source/'))) {
+      body = Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [body, _deskSourceButtons(card.sources)],
+      );
+    }
+    return _readingScroll(card, body, canvas: canvas);
+  }
+
+  Widget _readingScroll(StudyCard card, Widget body, {required bool canvas}) {
+    return ValueListenableBuilder<bool>(
+      key: ObjectKey(document),
+      valueListenable: _pinching,
+      child: canvas && !card.collapsed && card.fitsAsideHeight
+          ? _AnnotationMeasure(
+              onHeight: (h) => _fitAsideHeight(card, h),
+              child: body,
+            )
+          : body,
+      builder: (_, pinching, child) => SingleChildScrollView(
+        key: PageStorageKey('study-reader/${card.id}'),
+        controller: canvas && card.markdownReader
+            ? _markdownScroll.putIfAbsent(card.id, _MarkdownScroll.new)
+            : null,
+        primary: false,
+        physics: pinching ? const NeverScrollableScrollPhysics() : null,
+        child: child,
+      ),
+    );
+  }
 
   Future<void> _playReadingReference(
     String lecture,

@@ -233,7 +233,7 @@ class StudyTransformSession {
       final height = card.contentRect.height;
       card.expandedH =
           resizedFrame != null &&
-              old.passageLinked &&
+              old.derivedAsideCard &&
               (height - old.contentRect.height).abs() > .5
           ? height
           : old.expandedH * _scale;

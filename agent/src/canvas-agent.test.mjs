@@ -41,6 +41,10 @@ test('unavailable visual input never grants citation credit',async()=>{
  const observed=new CanvasToolScope(context(),{visual:async()=>({mode:'image',content:[{type:'image',data:'fixture-pixels',mimeType:'image/png'}]})});
  const r=await observed.execute('inspect_canvas_region',{source_id:'ink'});
  assert.equal(r.content[1].type,'image');assert(observed.seen.has('ink'));
+ const { evidence_id } = JSON.parse(r.content[0].text);
+ const { evidence } = assembleAnswer('Sketch [[e:' + evidence_id + ']]', observed.evidence);
+ assert.equal(evidence[0].kind, 'visual_observation');
+ assert.deepEqual(evidence[0].anchor, {...context().sources[2].anchor, quote: ''});
 });
 const message=(content,stopReason='toolUse')=>({role:'assistant',content,stopReason,model:'protocol-fixture',provider:'test',timestamp:Date.now(),usage:{}});
 const tool=(id,name,args={})=>({type:'toolCall',id,name,arguments:args});

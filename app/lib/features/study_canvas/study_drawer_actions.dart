@@ -91,27 +91,7 @@ extension _DrawerActions on StudyCanvasState {
     if (d == null || !d.editable(d.activeLayer)) return;
     final id = turn['id'] as String, answer = turn['answer'] as String;
     final title = '${turn['question']}'.characters.take(60).toString();
-    final anchors = <StudyAnchor>[];
-    for (final chip in (turn['chips'] as List? ?? []).whereType<Map>()) {
-      if (chip['anchor'] case final Map anchor) {
-        anchors.add(StudyAnchor.fromJson(anchor));
-      } else if (chip['object_id'] case final String card) {
-        anchors.add(StudyAnchor(id: card, objectId: card, kind: 'text'));
-      }
-    }
-    if (anchors.isEmpty) {
-      for (final value
-          in (turn['result']?['sources'] as List? ?? []).whereType<Map>()) {
-        if (d.cards.any((c) => c.id == value['object_id'])) {
-          anchors.add(
-            StudyAnchor.fromJson({
-              'id': 'object-${value['object_id']}',
-              ...value,
-            }),
-          );
-        }
-      }
-    }
+    final anchors = studyAnswerSources(turn, d.cards, widget.workspaceId);
     final first = anchors.firstOrNull;
     final source = first == null
         ? null

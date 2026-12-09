@@ -70,6 +70,7 @@ type StudyObject struct {
 	Collapsed       bool              `json:"collapsed,omitempty"`
 	PositionLocked  bool              `json:"position_locked,omitempty"`
 	ExpandedH       float64           `json:"expanded_h,omitempty"`
+	FitContent      bool              `json:"fit_content,omitempty"`
 	SourceLectureID string            `json:"source_lecture_id,omitempty"`
 	OriginalPath    string            `json:"original_path,omitempty"`
 	PDFPaged        bool              `json:"pdf_paged,omitempty"`

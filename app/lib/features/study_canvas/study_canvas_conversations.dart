@@ -29,6 +29,7 @@ extension _CanvasConversations on StudyCanvasState {
     Map<String, dynamic>? sourceQuery,
     StudyCard? beside,
     StudyAnchor? passageAnchor,
+    String? passageQuote,
 
   }) async {
     final drawer = _drawerKey.currentState;
@@ -102,17 +103,14 @@ extension _CanvasConversations on StudyCanvasState {
           final start = selection['start'] as int,
               end = selection['end'] as int;
           if (start >= 0 && end > start && end <= card.contentText.length) {
+            final quote = card.contentText.substring(start, end).characters.take(1800).toString();
             a = StudyAnchor(
               id: 'object-${card.id}',
               objectId: card.id,
               kind: 'text',
               start: start,
-              end: end,
-              quote: card.contentText
-                  .substring(start, end)
-                  .characters
-                  .take(1800)
-                  .toString(),
+              end: start + quote.length,
+              quote: quote,
             );
           }
         }
@@ -154,7 +152,7 @@ extension _CanvasConversations on StudyCanvasState {
             ).json()
           else 'anchor': ?selected,
           if (a != null && a.quote.isNotEmpty)
-            'quote': a.quote.characters.take(1800).toString(),
+            'quote': (passageQuote ?? a.quote).characters.take(1800).toString(),
         });
       }
       drawer.attach(focus, snapshot);
@@ -232,17 +230,7 @@ extension _CanvasConversations on StudyCanvasState {
       }
       blocks = _handoutBlocks(cardText);
     }
-    // Course passages have no card here until followed; the pin keeps the
-    // canvas sources it can lead back to.
-    final evidence = studyTurnEvidence(turn)
-        ?.where((e) => e['course_source'] == null);
-    final seen = <String>{};
-    final anchors = [
-      for (final a
-          in evidence?.map((e) => e['anchor']) ??
-              ((turn['result'] as Map?)?['sources'] as List? ?? []))
-        if (a is Map && seen.add(jsonEncode(a))) StudyAnchor.fromJson(a),
-    ].take(24).toList();
+    final anchors = studyAnswerSources(turn, d.cards, widget.workspaceId);
     final source = d.cards
         .where((c) => anchors.any((a) => a.objectId == c.id))
         .firstOrNull;
@@ -434,7 +422,7 @@ extension _CanvasConversations on StudyCanvasState {
         ..add(card.id);
     });
     _scene.value++;
-    if (card.passageLinked) {
+    if (card.derivedAsideCard) {
       _centerInReadingArea(card.visualBounds, fromStart: true);
     } else {
       _reveal(card.rect);

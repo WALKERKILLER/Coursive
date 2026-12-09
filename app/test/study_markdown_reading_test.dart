@@ -28,12 +28,14 @@ StudyCard imported([String source = 'assets/source.MARKDOWN']) => StudyCard(
       '# CPU\n\n**process** and process\n\n${List.filled(18, '阅读下一段').join('\n\n')}',
 );
 
-Future<void> selectWord(WidgetTester t, int from, int to) async {
-  final paragraph = t.renderObject<RenderParagraph>(
+Future<void> selectWord(WidgetTester t, int from, int to) => selectRange(t,
+    t.renderObject<RenderParagraph>(
     find
         .byWidgetPredicate((w) => w is RichText && w.text.toPlainText() == line)
         .first,
-  );
+  ), from, to);
+
+Future<void> selectRange(WidgetTester t, RenderParagraph paragraph, int from, int to) async {
   final rect = paragraph.getBoxesForSelection(
     TextSelection(baseOffset: from, extentOffset: to),
   );
@@ -146,6 +148,167 @@ Finder annotationInput() => find.descendant(
   matching: find.byType(TextField),
 );
 void main() {
+  test('pinned text preserves legacy resized frames and round-trips automatic height', () {
+    final saved = imported().json()..['generation'] = 'canvas-turn:q:a';
+    saved['quarter_turns'] = 1;
+    saved['content_scale'] = 2;
+    saved['w'] = 1280;
+    expect(StudyCard.fromJson(saved).expandedH, 1280);
+    for (final width in [240, 300]) {
+      saved['w'] = width;
+      expect(StudyCard.fromJson(saved).fitsAsideHeight, isTrue);
+    }
+    for (final width in [480, 600]) {
+      saved['w'] = width;
+      expect(StudyCard.fromJson(saved).expandedH, width);
+    }
+    saved['w'] = 482;
+    saved['fit_content'] = true;
+    expect(StudyCard.fromJson(StudyCard.fromJson(saved).json()).fitsAsideHeight, isTrue);
+    saved['type'] = 'practice';
+    final practice = StudyCard.fromJson(saved);
+    expect(practice.handout, isTrue);
+    expect(practice.derivedAsideCard, isFalse);
+  });
+
+  testWidgets('scaled manual answer keeps its canvas height through folding and a saved round trip', (t) async {
+    final answer = imported().json()
+      ..['generation'] = 'canvas-turn:q:a'
+      ..['content_scale'] = 1.5
+      ..['w'] = 520.0
+      ..['h'] = 360.0;
+    final api = _AsideApi((sheet()..cards.add(StudyCard.fromJson(answer))).json());
+    final frame = find.byKey(const ValueKey('study-card/md'));
+    var key = await fixture.open(t, api);
+    await t.tap(find.descendant(of: frame, matching: find.byTooltip('收起')));
+    await t.pumpAndSettle();
+    expect(key.currentState!.document!.cards.single.contentRect.height, 60);
+    await key.currentState!.flush();
+    await fixture.close(t);
+    key = await fixture.open(t, api);
+    await t.tap(find.descendant(of: frame, matching: find.byTooltip('展开模块')));
+    await t.pumpAndSettle();
+    final reopened = key.currentState!.document!.cards.single;
+    expect(reopened.contentRect.height, 360);
+    expect(reopened.expandedH, 360);
+    expect(reopened.expandedLayoutHeight, 240);
+    await fixture.close(t);
+  });
+
+  testWidgets('selection crosses a timestamp chip in a frontmatter lecture', (t) async {
+    const excerpt = '进😀** [01:23] *结束';
+    final source = imported()..text = '---\nschema: coursive/note@1\n---\n- **$excerpt*';
+    final key = await fixture.open(t, _AsideApi((sheet()..cards.add(source)).json()));
+    await t.tap(find.byKey(const ValueKey('study-tool-select')));
+    await t.pumpAndSettle();
+    final paragraph = t.renderObject<RenderParagraph>(find.byWidgetPredicate((w) =>
+        w is RichText && w.text.toPlainText().startsWith('进😀') &&
+        w.text.toPlainText().contains('\uFFFC')).first);
+    await selectRange(t, paragraph, 0, paragraph.text.toPlainText().length);
+    await t.tap(find.text('加注释'));
+    await t.pumpAndSettle();
+    final anchor = key.currentState!.document!.cards.last.sources.single;
+    expect((anchor.start, anchor.end), (source.text.indexOf(excerpt), source.text.indexOf(excerpt) + excerpt.length));
+    expect(anchor.quote, excerpt);
+    await fixture.close(t);
+  });
+
+  testWidgets('a pinned Markdown answer fits, folds and opens beside its source', (t) async {
+    final source = imported();
+    final at = source.text.lastIndexOf('process');
+    final pin = StudyCard(id: 'answer', type: 'text', layer: 'main', title: '回答',
+        text: '**解释**', rect: const Rect.fromLTWH(800, 200, 400, 240),
+        generation: 'canvas-turn:q:a', sources: [StudyAnchor(id: 'object-md',
+            objectId: 'md', kind: 'text', quote: 'process', start: at, end: at + 7)]);
+    final key = await fixture.open(t, _AsideApi((sheet()..cards.addAll([source, pin])).json()));
+    final live = key.currentState!.document!.cards.last;
+    final frame = find.byKey(const ValueKey('study-card/answer'));
+    expect(live.rect.height, lessThan(120));
+    await t.tap(find.descendant(of: frame, matching: find.byTooltip('收起')));
+    await t.pumpAndSettle();
+    expect(live.rect.height, 40);
+    expect(live.rect.width, lessThan(400));
+    await t.tap(find.descendant(of: frame, matching: find.byTooltip('展开模块')));
+    await t.pumpAndSettle();
+    expect(live.rect.width, 400);
+    await t.tap(find.descendant(of: find.byKey(const ValueKey('study-card/md')),
+        matching: find.byTooltip('展开阅读或播放')));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('更多'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('本文旁注'));
+    await t.pumpAndSettle();
+    await t.tap(find.widgetWithText(MenuItemButton, '回答'));
+    await t.pumpAndSettle();
+    expect(find.byWidgetPredicate((w) => w is CoursiveMarkdown && w.data == '**解释**'), findsOneWidget);
+    expect(find.widgetWithText(TextButton, '返回原文'), findsOneWidget);
+    await fixture.close(t);
+  });
+
+  testWidgets('inline LaTeX preserves later selection offsets and whole-card sidebar answers omit back-to-passage', (t) async {
+    final source = imported()
+      ..text = '# 注意力\n\n缩放因子 \$\\sqrt{d_k}\$ 防止梯度消失\n\n多头注意力并行子空间';
+    final cardPin = StudyCard(
+      id: 'whole-answer',
+      type: 'text',
+      layer: 'main',
+      title: '整卡总结',
+      text: '总结正文',
+      rect: const Rect.fromLTWH(800, 200, 400, 240),
+      generation: 'canvas-turn:q:whole',
+      sources: [StudyAnchor(id: 'object-md', objectId: 'md', kind: 'text')],
+    );
+    final key = await fixture.open(
+      t,
+      _AsideApi((sheet()..cards.addAll([source, cardPin])).json()),
+    );
+    final paragraph = t.renderObject<RenderParagraph>(
+      find
+          .byWidgetPredicate(
+            (w) => w is RichText && w.text.toPlainText() == '多头注意力并行子空间',
+          )
+          .first,
+    );
+    final boxes = paragraph.getBoxesForSelection(
+      const TextSelection(baseOffset: 0, extentOffset: 5),
+    );
+    final start = paragraph.localToGlobal(
+      boxes.first.toRect().centerLeft + const Offset(.2, 0),
+    );
+    final end = paragraph.localToGlobal(
+      boxes.last.toRect().centerRight - const Offset(.2, 0),
+    );
+    final pointer = await t.startGesture(start, kind: ui.PointerDeviceKind.mouse);
+    await pointer.moveTo(Offset.lerp(start, end, .5)!);
+    await t.pump();
+    await pointer.moveTo(end);
+    await pointer.up();
+    await t.pumpAndSettle();
+    await t.tap(find.text('加注释'));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('保存'));
+    await t.pumpAndSettle();
+    final note = key.currentState!.document!.cards.singleWhere((c) => c.passageNote);
+    expect(note.sources.single.quote, '多头注意力');
+    expect(note.sources.single.start, source.text.indexOf('多头注意力'));
+
+    await t.tap(
+      find.descendant(
+        of: find.byKey(const ValueKey('study-card/md')),
+        matching: find.byTooltip('展开阅读或播放'),
+      ),
+    );
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('更多'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('本文旁注'));
+    await t.pumpAndSettle();
+    await t.tap(find.widgetWithText(MenuItemButton, '整卡总结'));
+    await t.pumpAndSettle();
+    expect(find.widgetWithText(TextButton, '返回原文'), findsNothing);
+    await fixture.close(t);
+  });
+
   testWidgets('standalone canvas opens in select tool and keeps the selected passage and its answer together', (t) async {
     final api = _NotebookAsideApi((sheet()..cards.add(imported())).json());
     final state = (await fixture.open(t, api, notebookId: _NotebookAsideApi.id)).currentState!;
@@ -416,6 +579,16 @@ void main() {
     await t.tap(find.byTooltip('返回原文'));
     await t.pumpAndSettle();
     expectCentered();
+    // Rebuilding the cited section after normal navigation must leave the
+    // user's explicit heading jump at the top, even with the aside still open.
+    final controller = t.widget<MarkdownReader>(reader).controller;
+    controller.jumpToSection(0);
+    await t.pumpAndSettle();
+    controller.jumpToSection(32);
+    await t.pumpAndSettle();
+    final heading = find.descendant(of: reader, matching: find.byWidgetPredicate((w) =>
+        w is RichText && w.text.toPlainText().trim() == '章节 32'));
+    expect(t.getRect(heading).top - t.getRect(reader).top, inInclusiveRange(0, 64));
     expect(doc.cards.singleWhere((c) => c.passageNote).collapsed, isTrue);
     expect(doc.camera, camera);
     await fixture.close(t);
@@ -688,7 +861,7 @@ void main() {
     final card = key.currentState!.document!.cards.last;
     final frame = find.byKey(const ValueKey('study-card/aside'));
     expect(card.title,'旁问 · process');
-    expect(card.rect.height,160);
+    expect(card.rect.height,440);
     expect(find.descendant(of:frame,matching:find.byType(TextField)),findsNothing);
     final list=find.descendant(of:frame,matching:find.byType(Scrollable)).first;
     expect(t.state<ScrollableState>(list).position.maxScrollExtent,greaterThan(0));
@@ -759,7 +932,10 @@ void main() {
       await t.enterText(annotationInput(), List.filled(24, '多行注释').join('\n'));
       await t.pumpAndSettle();
       expect(card.rect.height, inInclusiveRange(300, 440));
+      expect(inCard(find.byTooltip('保存')).hitTestable(), findsOneWidget);
       await t.enterText(annotationInput(), '短注释');
+      await t.pumpAndSettle();
+      expect(inCard(find.byTooltip('保存')).hitTestable(), findsOneWidget);
       await t.tap(inCard(find.byTooltip('保存')));
       await t.pumpAndSettle();
       expect(card.rect.height, lessThan(120));
@@ -1219,9 +1395,9 @@ void main() {
       await t.tap(find.byTooltip('保存'));
       await t.pumpAndSettle();
       final a = key.currentState!.document!.cards.last.sources.single;
-      expect(a.quote, 'process and');
-      expect(a.start, 0);
-      expect(a.end, 0);
+      expect(a.quote, 'process** and');
+      expect(a.start, imported().text.indexOf(a.quote));
+      expect(a.end, a.start + a.quote.length);
       await selectWord(t, 0, 11);
       expect(find.text('编辑注释 · 跨格式的摘句'), findsOneWidget);
       await t.tap(find.text('旁问'));
@@ -1231,7 +1407,7 @@ void main() {
       await t.enterText(input,'这是什么意思？');await t.tap(find.byTooltip('发送问题'));await t.pumpAndSettle();
       final chip=api.request!['drawer']['chips'].single;
       expect((chip['object_id'],chip['quote']),(a.objectId,'process and'));
-      expect((chip['anchor']['start'],chip['anchor']['end']),(0,0));
+      expect((chip['anchor']['start'],chip['anchor']['end']),(a.start,a.end));
       expect(api.conversations.values.single['turns'].single['question'],'这是什么意思？');
       await fixture.close(t);
     },

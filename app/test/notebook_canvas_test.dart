@@ -7,6 +7,8 @@ import 'package:flutter/services.dart';
 import 'package:coursive/features/player/pdf_dock.dart';
 
 import 'package:coursive/features/study_canvas/study_canvas_papers.dart';
+import 'package:coursive/features/library/notebooks.dart';
+import 'support/shell_fixture.dart' as shell;
 import 'support/pdf_dock.dart' show TestPDF;
 
 import 'dart:ui' show PointerDeviceKind;
@@ -132,6 +134,27 @@ class _RetryPaper extends TestPDF {
 }
 
 void main() {
+  testWidgets('notebook back arrow closes the route even with a source bookmark', (t) async {
+    final (api, _) = await shell.pump(t, Builder(builder: (context) => TextButton(
+      onPressed: () => openNotebook(context, bookId, '笔记'), child: const Text('打开笔记'))));
+    api.doc = (StudyDocument()..cards = [
+      StudyCard(id: 'src', type: 'text', layer: 'main', title: '原文',
+          rect: const Rect.fromLTWH(50, 150, 300, 200)),
+      StudyCard(id: 'pin', type: 'text', layer: 'main', title: '回答',
+          generation: 'canvas-turn:q:a', rect: const Rect.fromLTWH(420, 180, 400, 240),
+          sources: [StudyAnchor(id: 'object-src', objectId: 'src', kind: 'text')]),
+    ]).json();
+    await t.tap(find.text('打开笔记'));
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('返回原文'));
+    await t.pumpAndSettle();
+    expect(find.text('返回上一视图'), findsOneWidget);
+    await t.tap(find.byTooltip('返回').first);
+    await t.pumpAndSettle();
+    expect(find.text('打开笔记'), findsOneWidget);
+    expect(find.byType(StudyCanvas), findsNothing);
+  });
+
   test('offscreen PDF with unsaved ink retries before eviction', () async {
     final papers = StudyCanvasPapers(), pdf = _RetryPaper();
     final lease = papers.acquire('source','notes', () async => pdf);

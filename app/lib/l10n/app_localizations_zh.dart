@@ -7832,6 +7832,9 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get studyPreviousView => '返回上一视图';
+
+  @override
   String get studyBackToPassage => '返回原文';
 
   @override

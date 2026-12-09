@@ -13671,6 +13671,12 @@ abstract class AppLocalizations {
   /// **'打开旁问 {index}'**
   String studyOpenPassageAside(int index);
 
+  /// No description provided for @studyPreviousView.
+  ///
+  /// In zh, this message translates to:
+  /// **'返回上一视图'**
+  String get studyPreviousView;
+
   /// No description provided for @studyBackToPassage.
   ///
   /// In zh, this message translates to:

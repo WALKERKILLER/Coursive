@@ -8,28 +8,36 @@ class _MarkdownPassage {
     this.locator,
     this.fingerprint,
     this.range,
+    this.sourceQuote,
+    this.revision,
   );
-  final String quote, locator, fingerprint;
+  final String quote, locator, fingerprint, sourceQuote;
   final TextRange? range;
 
+  final PassageRevision revision;
+
   bool matches(StudyAnchor anchor) {
-    if (anchor.quote != quote) return false;
-    if (range != null && anchor.end > anchor.start &&
-        anchor.fingerprint.replaceFirst(RegExp(r'^source-'), '') ==
-            fingerprint.replaceFirst(RegExp(r'^source-'), '')) {
-      return anchor.start == range!.start && anchor.end == range!.end;
+    if (anchor.end > anchor.start) {
+      if (range == null || !revision.accepts(anchor.fingerprint)) return false;
+      return anchor.quote == sourceQuote &&
+          anchor.start == range!.start &&
+          anchor.end == range!.end;
     }
-    if (anchor.fingerprint == fingerprint) return anchor.id == locator;
-    if (anchor.fingerprint == 'source-$fingerprint' && range != null) {
-      return anchor.start == range!.start && anchor.end == range!.end;
-    }
-    // An edit before a repeated word can make an old offset refer to another
-    // occurrence. Keep its note on the canvas without guessing a new target.
-    return false;
+    return anchor.quote == quote &&
+        anchor.id == locator &&
+        anchor.fingerprint == fingerprint;
   }
 }
 
 typedef _MarkdownMark = ({StudyAnchor anchor, bool highlight});
+
+typedef _MarkdownFragment = ({
+  RenderBox renderObject,
+  RenderParagraph? paragraph,
+  int start,
+  String text,
+  String? mathSource,
+});
 
 extension _StudyMarkdownEditing on StudyCanvasState {
   List<_MarkdownMark> _marksFor(StudyCard card, int block) {
@@ -39,30 +47,33 @@ extension _StudyMarkdownEditing on StudyCanvasState {
       _markdownMarksEdit = d.edit;
       _markdownMarks = {};
       for (final linked in d.cards) {
-        if ((!linked.passageLinked && !linked.pinnedAnswer) ||
-            !d.visible(linked.layer)) {
+        if (!linked.derivedAsideCard || !d.visible(linked.layer)) {
           continue;
         }
         for (final anchor in linked.sources) {
-          final parts = anchor.id.split('-');
-          if (parts.length != 4 ||
-              parts.first != 'md' ||
-              anchor.quote.isEmpty) {
-            continue;
-          }
-          final section = int.tryParse(parts[1]);
-          if (section == null) continue;
+          if (anchor.quote.isEmpty) continue;
+          final block = markdownBlockIndex(anchor.id);
+          if (block == null && anchor.end <= anchor.start) continue;
           (_markdownMarks[anchor.objectId] ??= {})
-              .putIfAbsent(section - 1, () => [])
+              .putIfAbsent(block, () => [])
               .add((anchor: anchor, highlight: linked.passageNote));
         }
       }
     }
-    return _markdownMarks[card.id]?[block] ?? const [];
+    final marks = _markdownMarks[card.id];
+    return [...?marks?[block], ...?marks?[null]];
   }
 
-  Widget _markdownPassage(StudyCard card, String body, {int block = -1, int? sectionOffset, Widget? rendered}) {
-    final header = sectionOffset == null && block < 0 && body == card.text ? coursiveMarkdownBodyStart(body) : 0;
+  Widget _markdownPassage(
+    StudyCard card,
+    String body, {
+    int block = -1,
+    int? sectionOffset,
+    Widget? rendered,
+  }) {
+    final header = sectionOffset == null && block < 0 && body == card.text
+        ? coursiveMarkdownBodyStart(body)
+        : 0;
     if (header > 0) body = body.substring(header);
     final rawOffset = sectionOffset ?? (header == 0 ? null : header);
     final links = _lectureLinks;
@@ -97,7 +108,8 @@ extension _StudyMarkdownEditing on StudyCanvasState {
         block: block,
         body: body,
         sectionOffset: rawOffset,
-        sourceText: rawOffset == null ? null : card.text,
+        isReaderSection: sectionOffset != null,
+        sourceText: block < 0 ? card.text : card.contentText,
         selectable: selectable,
         marks: marks,
         findNote: (p) => document!.cards
@@ -114,25 +126,39 @@ extension _StudyMarkdownEditing on StudyCanvasState {
         },
         linkedAsides: (p) => document!.cards.where(
           (c) =>
-              c.passageAside &&
+              c.derivedAsideCard &&
+              !c.passageNote &&
               document!.visible(c.layer) &&
               c.sources.any((a) => a.objectId == card.id && p.matches(a)),
         ),
         reveal: _showPassageCard,
+        takeReveal: (evidence) {
+          if (sectionOffset != null) {
+            if (!identical(_readerEvidence.value, evidence)) return false;
+            _readerEvidence.value = null;
+          } else {
+            if (!identical(_locatedEvidence, evidence) || _evidenceLanding.isCompleted) return false;
+            _locatedEvidence = null;
+          }
+          return true;
+        },
         evidence: sectionOffset == null ? _evidenceFocus : _readerEvidence,
         onPassageMissing: () => _toast(l10n.studyEvidenceStale),
         aside: (p) {
-                final anchor = _passageAnchor(card, p);
-                _startConversation(
-                  beside: card,
-                  passageAnchor: anchor,
-                  sourceQuery: _passageQuery(anchor),
-                );
-              },
+          final anchor = _passageAnchor(card, p);
+          _startConversation(
+            beside: card,
+            passageAnchor: anchor,
+            passageQuote: p.quote,
+            sourceQuery: _passageQuery(anchor),
+          );
+        },
         child: bodyWidget,
       );
     }
-    if (_tool != StudyTool.select || _snapshotting) return passage(false, content);
+
+    if (_tool != StudyTool.select || _snapshotting)
+      return passage(false, content);
     return ValueListenableBuilder<bool>(
       valueListenable: _pinching,
       child: content,
@@ -164,52 +190,25 @@ extension _StudyMarkdownEditing on StudyCanvasState {
   void _rebaseMarkdownNotes(StudyCard card, String next) {
     final old = card.text;
     if (!card.markdownReader || old == next) return;
-    final notes = document!.cards
-        .where(
-          (c) =>
-              c.passageLinked &&
-              c.sources.length == 1 &&
-              c.sources.single.objectId == card.id &&
-              c.sources.single.end > c.sources.single.start,
-        )
-        .toList();
-    if (notes.isEmpty) return;
-    int prefix = 0, suffix = 0;
-    final shorter = math.min(old.length, next.length);
-    while (prefix < shorter &&
-        old.codeUnitAt(prefix) == next.codeUnitAt(prefix)) {
-      prefix++;
-    }
-    while (suffix < shorter - prefix &&
-        old.codeUnitAt(old.length - suffix - 1) ==
-            next.codeUnitAt(next.length - suffix - 1)) {
-      suffix++;
-    }
-    final oldHash = outlineNoteHash(old), nextHash = outlineNoteHash(next);
-    for (final note in notes) {
-      final a = note.sources.single;
-      if (a.fingerprint != oldHash && a.fingerprint != 'source-$oldHash') {
-        continue;
+    final edit = MarkdownPassageEdit(old, next);
+    for (final note in document!.cards.where((c) => c.derivedAsideCard)) {
+      for (var i = 0; i < note.sources.length; i++) {
+        final anchor = note.sources[i];
+        if (anchor.objectId != card.id) continue;
+        final range = edit.move(
+          (start: anchor.start, end: anchor.end),
+          anchor.quote,
+          anchor.fingerprint,
+        );
+        if (range == null) continue;
+        note.sources = List.of(note.sources)
+          ..[i] = StudyAnchor.fromJson({
+            ...anchor.json(),
+            'start': range.start,
+            'end': range.end,
+            'fingerprint': 'source-${edit.next.hash}',
+          });
       }
-      if (a.end > old.length || old.substring(a.start, a.end) != a.quote) {
-        continue;
-      }
-      final int delta;
-      if (a.end <= prefix) {
-        delta = 0;
-      } else if (a.start >= old.length - suffix) {
-        delta = next.length - old.length;
-      } else {
-        continue;
-      }
-      note.sources = [
-        StudyAnchor.fromJson({
-          ...a.json(),
-          'start': a.start + delta,
-          'end': a.end + delta,
-          'fingerprint': 'source-$nextHash',
-        }),
-      ];
     }
   }
 
@@ -222,7 +221,7 @@ extension _StudyMarkdownEditing on StudyCanvasState {
         start: passage.range?.start ?? 0,
         end: passage.range?.end ?? 0,
         fingerprint: passage.fingerprint,
-        quote: passage.quote,
+        quote: passage.sourceQuote,
       );
 
   Map<String, dynamic> _passageQuery(StudyAnchor a) => {
@@ -277,20 +276,28 @@ extension _StudyMarkdownEditing on StudyCanvasState {
     _showPassageCard(note);
   }
 
-  Widget _passageEditor(StudyCard card) => Padding(
-    padding: const EdgeInsets.all(Space.sm),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(child: TextFormField(
+  Widget _passageEditor(StudyCard card, {required bool canvas}) {
+    final field = ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 40),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(Space.sm, Space.sm, 0, Space.sm),
+        child: TextFormField(
           key: ObjectKey(card),
           initialValue: card.text,
           autofocus: true,
           minLines: 1,
           maxLines: null,
           maxLength: 2000,
-          buildCounter: (_, {required currentLength, required isFocused, maxLength}) => null,
-          decoration: InputDecoration.collapsed(hintText: l10n.studyAnnotationHint),
+          buildCounter:
+              (
+                _, {
+                required currentLength,
+                required isFocused,
+                maxLength,
+              }) => null,
+          decoration: InputDecoration.collapsed(
+            hintText: l10n.studyAnnotationHint,
+          ),
           onChanged: (value) {
             final d = document!;
             if (!d.editable(card.layer) || !d.cards.contains(card)) return;
@@ -301,18 +308,29 @@ extension _StudyMarkdownEditing on StudyCanvasState {
             card.text = value;
             d.changed();
           },
-        )),
-        IconButton(
-          tooltip: l10n.commonSave,
-          icon: const Icon(Icons.check, size: 18),
-          onPressed: () => _update(() {
-            _editingPassage = null;
-            _passageEditCheckpoint = null;
-          }),
+        ),
+      ),
+    );
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(child: _readingScroll(card, field, canvas: canvas)),
+        Padding(
+          padding: const EdgeInsets.only(top: 2, right: Space.xs),
+          child: IconButton(
+            tooltip: l10n.commonSave,
+            constraints: const BoxConstraints.tightFor(width: 36, height: 36),
+            padding: EdgeInsets.zero,
+            icon: const Icon(Icons.check, size: 18),
+            onPressed: () => _update(() {
+              _editingPassage = null;
+              _passageEditCheckpoint = null;
+            }),
+          ),
         ),
       ],
-    ),
-  );
+    );
+  }
 }
 
 class _AnnotationMeasure extends SingleChildRenderObjectWidget {
@@ -346,6 +364,7 @@ class _SelectableMarkdownPassage extends StatefulWidget {
     super.key,
     required this.card,
     this.sectionOffset,
+    required this.isReaderSection,
     this.sourceText,
     required this.block,
     required this.body,
@@ -356,6 +375,7 @@ class _SelectableMarkdownPassage extends StatefulWidget {
     required this.linkedAsides,
     required this.reveal,
     required this.evidence,
+    required this.takeReveal,
     required this.onPassageMissing,
     required this.annotate,
     required this.edit,
@@ -365,6 +385,7 @@ class _SelectableMarkdownPassage extends StatefulWidget {
   final String body;
   final int block;
   final int? sectionOffset;
+  final bool isReaderSection;
   final String? sourceText;
   final bool selectable;
   final List<_MarkdownMark> marks;
@@ -372,6 +393,7 @@ class _SelectableMarkdownPassage extends StatefulWidget {
   final Iterable<StudyCard> Function(_MarkdownPassage) linkedAsides;
   final ValueChanged<StudyCard> reveal;
   final ValueListenable<Map?> evidence;
+  final bool Function(Map) takeReveal;
   final VoidCallback onPassageMissing;
   final StudyCard? Function(_MarkdownPassage) findNote;
   final void Function(_MarkdownPassage, StudyCard?) annotate;
@@ -390,7 +412,7 @@ class _SelectableMarkdownPassageState
   final _passageBoxes = ValueNotifier<List<Rect>>(const []);
   Timer? _clearPassage;
   String _quote = '';
-  String? _fingerprint;
+  PassageRevision? _revision;
   _MarkdownPassage? _lastPassage;
   @override
   void initState() {
@@ -399,20 +421,44 @@ class _SelectableMarkdownPassageState
     _scrollToCitation();
   }
 
-  List<({RenderParagraph paragraph, int start, String text})> _fragments(
-    RenderObject root,
-  ) {
-    final fragments = <({RenderParagraph paragraph, int start, String text})>[];
+  List<_MarkdownFragment> _fragments(RenderObject root) {
+    final fragments = <_MarkdownFragment>[];
     void collect(RenderObject node) {
       if (node is RenderParagraph && node.registrar != null) {
-        final text = node.text.toPlainText(includeSemanticsLabels: false);
-        var offset = 0;
-        for (final piece in text.split('\uFFFC')) {
-          if (piece.isNotEmpty) {
-            fragments.add((paragraph: node, start: offset, text: piece));
+        // Inline chips and formulas register their own selectables. Visit them
+        // at their placeholder, between the surrounding text runs.
+        final inline = <RenderObject>[];
+        node.visitChildren(inline.add);
+        var child = 0, offset = 0;
+        node.text.visitChildren((span) {
+          if (span is PlaceholderSpan) {
+            if (child < inline.length) collect(inline[child++]);
+            offset++;
+          } else if (span is TextSpan && span.text?.isNotEmpty == true) {
+            fragments.add((
+              renderObject: node,
+              paragraph: node,
+              start: offset,
+              text: span.text!,
+              mathSource: null,
+            ));
+            offset += span.text!.length;
           }
-          offset += piece.length + 1;
+          return true;
+        });
+        return;
+      }
+      if (node is RenderMath && node.registrar != null) {
+        if (node.contentLength > 0) {
+          fragments.add((
+            renderObject: node,
+            paragraph: null,
+            start: 0,
+            text: '\uFFFC' * node.contentLength,
+            mathSource: node.result?.source.original,
+          ));
         }
+        return;
       }
       node.visitChildren(collect);
     }
@@ -421,9 +467,9 @@ class _SelectableMarkdownPassageState
     return fragments;
   }
 
-  Iterable<({RenderParagraph paragraph, Rect box})> _rangeBoxes(
+  Iterable<({RenderBox renderObject, Rect box})> _rangeBoxes(
     TextRange range,
-    List<({RenderParagraph paragraph, int start, String text})> fragments, {
+    List<_MarkdownFragment> fragments, {
     ui.BoxHeightStyle boxHeightStyle = ui.BoxHeightStyle.tight,
   }) sync* {
     var offset = 0;
@@ -432,14 +478,22 @@ class _SelectableMarkdownPassageState
       final to = math.min(fragment.text.length, range.end - offset);
       offset += fragment.text.length;
       if (from < to) {
-        for (final box in fragment.paragraph.getBoxesForSelection(
-          TextSelection(
-            baseOffset: fragment.start + from,
-            extentOffset: fragment.start + to,
-          ),
-          boxHeightStyle: boxHeightStyle,
-        )) {
-          yield (paragraph: fragment.paragraph, box: box.toRect());
+        final paragraph = fragment.paragraph;
+        if (paragraph != null) {
+          for (final box in paragraph.getBoxesForSelection(
+            TextSelection(
+              baseOffset: fragment.start + from,
+              extentOffset: fragment.start + to,
+            ),
+            boxHeightStyle: boxHeightStyle,
+          )) {
+            yield (renderObject: paragraph, box: box.toRect());
+          }
+        } else {
+          yield (
+            renderObject: fragment.renderObject,
+            box: Offset.zero & fragment.renderObject.size,
+          );
         }
       }
       if (offset >= range.end) break;
@@ -453,9 +507,9 @@ class _SelectableMarkdownPassageState
     final root = _passagePaint.currentContext?.findRenderObject();
     if (root == null) return;
     final fragments = _fragments(root);
-    final rendered = fragments.map((f) => f.text).join();
+    final locator = _locator(fragments);
     for (final mark in widget.marks) {
-      final range = _renderedRange(mark.anchor, rendered);
+      final range = _renderedRange(mark.anchor, locator);
       if (range == null) continue;
       final boxes =
           _rangeBoxes(
@@ -466,7 +520,7 @@ class _SelectableMarkdownPassageState
                 : ui.BoxHeightStyle.max,
           ).map(
             (part) => MatrixUtils.transformRect(
-              part.paragraph.getTransformTo(root),
+              part.renderObject.getTransformTo(root),
               part.box,
             ),
           );
@@ -512,7 +566,7 @@ class _SelectableMarkdownPassageState
     }
     final anchor = StudyAnchor.fromJson(evidence['anchor'] as Map);
     if (anchor.objectId != widget.card.id ||
-        !anchor.id.startsWith('md-${widget.block + 1}-') ||
+        (markdownBlockIndex(anchor.id) ?? widget.block) != widget.block ||
         anchor.quote.isEmpty) {
       return;
     }
@@ -527,26 +581,32 @@ class _SelectableMarkdownPassageState
       final root = paintContext?.findRenderObject();
       if (paintContext == null || root == null) return;
       final fragments = _fragments(root);
-      final rendered = fragments.map((f) => f.text).join();
-      final range = _renderedRange(anchor, rendered);
+      final locator = _locator(fragments);
+      final range = _renderedRange(anchor, locator);
       if (range == null) {
-        widget.onPassageMissing();
+        if ((widget.block < 0 || markdownBlockIndex(anchor.id) == widget.block) &&
+            widget.takeReveal(evidence)) {
+          widget.onPassageMissing();
+        }
         return;
       }
       final boxes = <Rect>[];
-      RenderParagraph? targetParagraph;
+      RenderBox? targetObject;
       Rect? targetLine;
-      for (final (:paragraph, :box) in _rangeBoxes(range, fragments)) {
-        targetParagraph ??= paragraph;
+      for (final (:renderObject, :box) in _rangeBoxes(range, fragments)) {
+        targetObject ??= renderObject;
         targetLine ??= box;
         boxes.add(
           MatrixUtils.transformRect(
-            paragraph.getTransformTo(root),
+            renderObject.getTransformTo(root),
             box,
           ).inflate(2),
         );
       }
-      if (targetParagraph == null || targetLine == null) return;
+      if (targetObject == null || targetLine == null) return;
+      final reveal = widget.takeReveal(evidence);
+      _passageBoxes.value = boxes;
+      if (!reveal) return;
       _desktopMenu.remove();
       _area.currentState?.selectableRegion.clearSelection();
       final scroll = Scrollable.maybeOf(paintContext);
@@ -555,9 +615,9 @@ class _SelectableMarkdownPassageState
           axisDirectionToAxis(scroll.widget.axisDirection) == Axis.vertical &&
           scroll.position.hasContentDimensions &&
           viewport != null) {
-        // A horizontally scrolling table may need to reveal the cell too.
-        if (RenderAbstractViewport.maybeOf(targetParagraph) != viewport) {
-          targetParagraph.showOnScreen(rect: targetLine);
+        // A horizontally scrolling table or formula may need to reveal too.
+        if (RenderAbstractViewport.maybeOf(targetObject) != viewport) {
+          targetObject.showOnScreen(rect: targetLine);
         }
         final position = scroll.position;
         final passage = boxes.reduce((a, b) => a.expandToInclude(b));
@@ -571,65 +631,65 @@ class _SelectableMarkdownPassageState
           offset.clamp(position.minScrollExtent, position.maxScrollExtent),
         );
       } else {
-        targetParagraph.showOnScreen(rect: targetLine);
+        targetObject.showOnScreen(rect: targetLine);
       }
-      _passageBoxes.value = boxes;
       _clearPassage = Timer(const Duration(milliseconds: 2400), () {
         _passageBoxes.value = const [];
       });
     });
   }
 
-  TextRange? _renderedRange(StudyAnchor anchor, String rendered) {
-    final hash = _fingerprint ??= outlineNoteHash(widget.sourceText ?? widget.body);
-    if (widget.sectionOffset == null && anchor.fingerprint == hash) {
-      final parts = anchor.id.split('-');
-      final start = int.tryParse(parts.elementAtOrNull(2) ?? '');
-      final end = int.tryParse(parts.elementAtOrNull(3) ?? '');
-      if (start != null &&
-          end != null &&
-          start >= 0 &&
-          end >= start &&
-          end <= rendered.length &&
-          rendered.substring(start, end) == anchor.quote) {
-        return TextRange(start: start, end: end);
-      }
-    }
-    // After an edit the rendered offset may have shifted. Resolve only a
-    // candidate that still maps to the verified raw source offsets.
-    if (anchor.quote.isEmpty ||
-        anchor.end <= anchor.start ||
-        (anchor.fingerprint != hash && anchor.fingerprint != 'source-$hash')) {
-      return null;
-    }
-    final base = _sourceBase;
-    for (
-      var start = rendered.indexOf(anchor.quote);
-      start >= 0;
-      start = rendered.indexOf(anchor.quote, start + 1)
-    ) {
-      final end = start + anchor.quote.length;
-      final exact = _sourceRange(start, end, anchor.quote);
-      if (exact != null &&
-          exact.start + base == anchor.start &&
-          exact.end + base == anchor.end) {
-        return TextRange(start: start, end: end);
-      }
-    }
-    return null;
+  MarkdownPassageLocator _locator(List<_MarkdownFragment> fragments) =>
+      MarkdownPassageLocator(
+        revision: _revision ??= PassageRevision(
+          widget.sourceText ?? widget.body,
+        ),
+        body: widget.body,
+        base: _sourceBase,
+        runs: fragments.map((f) => f.text).toList(),
+        mathSources: fragments.map((f) => f.mathSource).toList(),
+        isReaderSection: widget.isReaderSection,
+      );
+
+  TextRange? _renderedRange(
+    StudyAnchor anchor,
+    MarkdownPassageLocator locator,
+  ) {
+    final renderedOffsets = markdownRenderedOffsets(anchor.id);
+    // Before full-document fingerprints, handout locators hashed their block.
+    final legacy =
+        widget.block >= 0 &&
+        markdownBlockIndex(anchor.id) == widget.block &&
+        anchor.fingerprint == outlineNoteHash(widget.body);
+    final range = locator.toRendered(
+      saved: (start: anchor.start, end: anchor.end),
+      quote: anchor.quote,
+      fingerprint: legacy ? locator.revision.hash : anchor.fingerprint,
+      rendered:
+          markdownBlockIndex(anchor.id) == widget.block
+          ? renderedOffsets
+          : null,
+      readerSectionOffset: markdownReaderSectionOffset(anchor.id),
+      currentSectionOffset: widget.sectionOffset,
+    );
+    return range == null ? null : TextRange(start: range.start, end: range.end);
   }
 
-  int get _sourceBase => widget.sectionOffset ?? (widget.block < 0
-      ? 0
-      : widget.card.blocks
-            .take(widget.block)
-            .fold<int>(0, (n, b) => n + b.plainText.length + 1));
+  int get _sourceBase =>
+      widget.sectionOffset ??
+      (widget.block < 0
+          ? 0
+          : widget.card.blocks
+                .take(widget.block)
+                .fold<int>(0, (n, b) => n + b.plainText.length + 1));
 
   @override
   void didUpdateWidget(_SelectableMarkdownPassage old) {
     super.didUpdateWidget(old);
-    if (old.body != widget.body || old.sectionOffset != widget.sectionOffset || old.sourceText != widget.sourceText) {
-      _fingerprint = null;
+    if (old.body != widget.body ||
+        old.sectionOffset != widget.sectionOffset ||
+        old.sourceText != widget.sourceText) {
+      _revision = null;
       _lastPassage = null;
       _quote = '';
       _passageBoxes.value = const [];
@@ -656,99 +716,36 @@ class _SelectableMarkdownPassageState
     if (r == null || _quote.trim().isEmpty || _quote.length > 2000) return null;
     final start = math.min(r.startOffset, r.endOffset),
         end = math.max(r.startOffset, r.endOffset);
-    final locator = 'md-${widget.block + 1}-$start-$end';
+    final baseLocator = 'md-${widget.block + 1}-$start-$end';
+    final sectionLocator = widget.sectionOffset == null
+        ? baseLocator
+        : 'md-s${widget.sectionOffset}-$start-$end';
     final previous = _lastPassage;
     if (previous != null &&
         previous.quote == _quote &&
-        previous.locator == locator &&
+        (previous.locator == baseLocator ||
+            previous.locator == sectionLocator) &&
         widget.block < 0) {
       return previous;
     }
-    final body = widget.body;
-    final localRange = _sourceRange(start, end, _quote);
-    TextRange? exact;
-    if (localRange != null) {
-      final base = _sourceBase;
-      exact = TextRange(
-        start: base + localRange.start,
-        end: base + localRange.end,
-      );
-    }
+    final root = _passagePaint.currentContext?.findRenderObject();
+    if (root == null) return null;
+    final map = _locator(_fragments(root));
+    final exact = map.toSource((start: start, end: end), _quote);
+    final locator = widget.isReaderSection && exact == null
+        ? sectionLocator
+        : baseLocator;
+    final raw = map.revision.text;
     return _lastPassage = _MarkdownPassage(
       _quote,
       locator,
-      widget.sectionOffset != null
-          ? 'source-${_fingerprint ??= outlineNoteHash(widget.sourceText ?? widget.body)}'
-          : _fingerprint ??= outlineNoteHash(body),
-      exact,
+      widget.isReaderSection
+          ? 'source-${map.revision.hash}'
+          : map.revision.hash,
+      exact == null ? null : TextRange(start: exact.start, end: exact.end),
+      exact == null ? _quote : raw.substring(exact.start, exact.end),
+      map.revision,
     );
-  }
-
-  // Match the renderer's actual text spans to the Markdown in both directions.
-  // Generated labels, reordered widgets and ambiguous matches degrade to a
-  // quotation bound to the card, never an offset into an unrelated occurrence.
-  TextRange? _sourceRange(int start, int end, String quote) {
-    final runs = <String>[];
-    void collect(RenderObject node) {
-      if (node is RenderParagraph && node.registrar != null) {
-        node.text.visitChildren((span) {
-          if (span is TextSpan && span.text?.isNotEmpty == true) {
-            runs.add(span.text!);
-          }
-          return true;
-        });
-      }
-      node.visitChildren(collect);
-    }
-
-    final root = _area.currentContext?.findRenderObject();
-    if (root == null) return null;
-    collect(root);
-    final display = runs.join();
-    if (start < 0 ||
-        end > display.length ||
-        display.substring(start, end) != quote) {
-      return null;
-    }
-    final raw = widget.body;
-    final earliest = <int>[];
-    var consumed = 0;
-    for (final run in runs) {
-      if (run.trim().isEmpty) {
-        earliest.add(-1);
-        continue;
-      }
-      final at = raw.indexOf(run, consumed);
-      if (at < 0) return null;
-      earliest.add(at);
-      consumed = at + run.length;
-    }
-    var limit = raw.length, visibleEnd = display.length;
-    int? rawStart, rawEnd;
-    for (var i = runs.length - 1; i >= 0; i--) {
-      final run = runs[i], visibleStart = visibleEnd - run.length;
-      if (earliest[i] < 0) {
-        visibleEnd = visibleStart;
-        continue;
-      }
-      if (limit < run.length) return null;
-      final at = raw.lastIndexOf(run, limit - run.length);
-      if (at < 0) return null;
-      if (start < visibleEnd && end > visibleStart) {
-        if (earliest[i] != at) return null;
-        if (start >= visibleStart) rawStart = at + start - visibleStart;
-        if (end <= visibleEnd) rawEnd = at + end - visibleStart;
-      }
-      visibleEnd = visibleStart;
-      limit = at;
-      if (rawStart != null && rawEnd != null) break;
-    }
-    if (rawStart == null ||
-        rawEnd == null ||
-        raw.substring(rawStart, rawEnd) != quote) {
-      return null;
-    }
-    return TextRange(start: rawStart, end: rawEnd);
   }
 
   Widget _menu(
