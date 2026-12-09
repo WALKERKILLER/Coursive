@@ -1,6 +1,7 @@
 # Canvas assistant drawer and layered memory
 
 Artifact-Version: 1
+Spec-Revision: 2
 Status: Approved
 Approved-By: deployment owner, 2026-12-05
 
@@ -12,7 +13,7 @@ A learner can ask about a selection without moving the paper or leaving a chat w
 
 ### Drawer and durable canvas content
 
-Each canvas opens with a capsule at the upper right. Opening it or asking from a card, a lasso, a PDF or a Markdown selection (including focused readers) slides a right-aligned drawer over the existing canvas. Its width is 360–420 logical pixels where space permits, capped at the available width on narrower devices. Opening, pinning and closing keep the underlying viewport size, world transform and saved device viewport identical. An unpinned drawer dismisses on a blank-paper tap. A pinned drawer leaves uncovered paper interactive for handwriting and reading.
+Each canvas opens with a capsule at the upper right. Opening it or asking from a card, a lasso, a PDF or a Markdown selection (including focused readers) slides a right-aligned drawer over the existing canvas. Its initial width is 360–420 logical pixels. At widths above 420 the learner can resize it from 340 up to 680 logical pixels, capped at 65% of available width with a 360-pixel upper-limit floor. Narrower windows use the full width. The device preference `drawerWidth` stores the chosen width. Reflow preserves the visible question anchor. A retry replaces the original turn and reuses its saved attachment receipts. Opening, pinning and closing keep the underlying viewport size, world transform and saved device viewport identical. An unpinned drawer dismisses on a blank-paper tap. A pinned drawer leaves uncovered paper interactive for handwriting and reading.
 
 Each pending focus is a removable chip above the composer. The scope line names the live focus count and map. Typing @ searches the associated course or standalone materials directory. Selecting an original attaches its relative identity. Reading its contents requires a bounded tool call. Sending freezes that turn’s chips on its user bubble and clears the composer’s chips after the turn is admitted. A rejected send preserves the draft. New selections can be attached while an earlier response streams. A selected crop stays in memory until the learner checks its image attachment and sends. Removing the crop or closing the drawer before sending performs no upload. Unsent text is saved to the originating session after a short debounce and when leaving the canvas. Reopening the same canvas restores its own conversation. A different canvas cannot resume it by guessing its session ID.
 

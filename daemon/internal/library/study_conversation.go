@@ -66,6 +66,8 @@ type StudyTurn struct {
 	Task         string            `json:"task,omitempty"`
 	Question     string            `json:"question"`
 	Answer       string            `json:"answer"`
+	Thinking     string            `json:"thinking,omitempty"`
+	ThinkingMs   int               `json:"thinking_ms,omitempty"`
 	ContextKey   string            `json:"context_key"`
 	State        string            `json:"state"`
 	Error        string            `json:"error,omitempty"`
@@ -380,7 +382,7 @@ func (l *Library) StudyConversation(ctx context.Context, lecture, id string, nex
 	}
 	seen := map[string]bool{}
 	for _, t := range next.Turns {
-		if !validTurnFocus(t.Chips) || !validStudyID(t.ID) || seen[t.ID] || len(t.Question) > 16000 || len(t.Answer) > 48000 || len(t.ContextKey) > 128 || len(t.Error) > 4000 || len(t.Result) > 400000 || !validStudyTurnResult(t.Result) {
+		if !validTurnFocus(t.Chips) || !validStudyID(t.ID) || seen[t.ID] || len(t.Question) > 16000 || len(t.Answer) > 48000 || len(t.Thinking) > 48000 || t.ThinkingMs < 0 || len(t.ContextKey) > 128 || len(t.Error) > 4000 || len(t.Result) > 400000 || !validStudyTurnResult(t.Result) {
 			return old, ErrStudyInvalid
 		}
 		if t.ContextScope != "" && t.ContextScope != "selected" && t.ContextScope != "course" {

@@ -108,6 +108,32 @@ class _DelayedUpload extends SelectionApi {
 }
 
 void main() {
+  testWidgets('retry reuses crop receipts once and replaces the failed bubble', (t) async {
+    final api = SelectionApi(document().json());
+    await fixture.open(t, api);
+    await enclose(t, const Rect.fromLTRB(180, 180, 500, 500));
+    await allowImages(t);
+    await send(t, api);
+    final original = api.request!;
+    expect(original['attachments'], hasLength(1));
+    final turnId = original['turn_id'];
+    expect(find.byType(InputChip), findsWidgets);
+    api.answerResult = {'state': 'done', 'answer': 'Retried'};
+    final retry = find.byKey(ValueKey('drawer-regenerate-$turnId'));
+    await t.ensureVisible(retry);
+    await t.tap(retry);
+    await t.pumpAndSettle();
+    expect(api.uploads, hasLength(1));
+    expect(api.request!['turn_id'], turnId);
+    expect(api.request!['drawer']['chips'], original['drawer']['chips']);
+    expect(api.request!['attachments'], original['attachments']);
+    expect((api.request!['drawer']['chips'] as List).where((c) => c['attachment_id'] == 'snapshot-1'), hasLength(1));
+    expect(api.conversations.values.single['turns'], hasLength(1));
+    expect(find.byType(InputChip), findsNothing);
+    expect(t.widget<TextField>(find.byKey(const ValueKey('drawer-input'))).controller!.text, isEmpty);
+    await fixture.close(t);
+  });
+
   testWidgets(
     'stopping an in-flight screenshot saves its receipt without starting a run',
     (t) async {

@@ -377,22 +377,39 @@ function cancellable(work,signal){
 }
 // Only explanatory prose is visible during generation. The final response
 // resolves classroom quotations, links and evidence against verified sources.
-async function canvasCompletion(runtime, model, context, options, preview) {
- if (!preview || typeof runtime.streamSimple !== "function")
+async function canvasCompletion(runtime, model, context, options, preview, onThinking) {
+ if (!preview && !onThinking || typeof runtime.streamSimple !== "function")
   return runtime.completeSimple(model,context,options);
  const stream=runtime.streamSimple(model,context,options);
- let text="", hasTool=false, last=0;
+ let text="", thinking="", hasTool=false, last=0, lastThink=0, thinkStart=0;
  for await (const event of stream) {
   options.signal.throwIfAborted();
-  if(event.type==="toolcall_start"){hasTool=true;preview("");}
-  if(hasTool || event.type!=="text_delta")continue;
-  text=(text+event.delta).slice(0,12000);
+  if(event.type==="toolcall_start"){hasTool=true;preview?.("");}
+  if(hasTool)continue;
+  if(event.type==="thinking_delta" && onThinking && event.delta){
+   if(!thinkStart)thinkStart=Date.now();
+   thinking=(thinking+event.delta).slice(0,24000);
+   const now=Date.now();
+   if(!lastThink || now-lastThink>=100){
+    lastThink=now;
+    onThinking(thinking, Math.max(1, now-thinkStart));
+   }
+   continue;
+  }
+  if(event.type!=="text_delta" || !preview)continue;
+  if(thinkStart && !text && onThinking){
+   onThinking(thinking, Math.max(1, Date.now()-thinkStart));
+  }
+  text=(text+event.delta).slice(0,24000);
   const now=Date.now();
-  if(last && now-last<100)continue;
+  if(last && now-last<80)continue;
   last=now;
-  // Preserve the verified source renderer as the sole handler for links.
-  const end=text.search(/[“"「『〈《\[<\ue000]/u);
+  // Preserve the verified source renderer for internal markers/links while letting prose & quotes stream.
+  const end=text.search(/\[\[|<|\ue000|\[[^\]]*\]\(\s*coursive:/u);
   preview((end<0?text:text.slice(0,end)).trimEnd());
+ }
+ if(thinkStart && thinking && onThinking){
+  onThinking(thinking, Math.max(1, Date.now()-thinkStart));
  }
  return stream.result();
 }
@@ -611,8 +628,18 @@ export class CanvasRunner {
      view.partial_answer=text;
      if(text && view.first_text_ms==null)view.first_text_ms=Date.now()-job.started;
     };
-    try{res=await cancellable(canvasCompletion(this.pipeline.runtime,model,{systemPrompt:(round===0 || outline?initialPrompt:SYSTEM) + (drawer ? "\n称呼画布卡片时始终使用可读标题（label），不要在回复中暴露内部卡片 ID（如 note-01、object-...）。当用户已划选原文片段（quote / selected_excerpt）时，直接围绕该片段讲解，再结合所在卡片上下文补充。\nFor an explicitly requested handout or set of cards, end with a separate line [[keep:handout]] or [[keep:cards]]. Ordinary explanations, including long or sectioned answers, have no delivery marker." : ""),messages,tools},{signal,maxTokens:outline?12000:6000},preview),signal);}
+    const onThinking=(thinkingText, ms)=>{
+     if(signal.aborted || !thinkingText)return;
+     view.thinking=thinkingText;
+     view.thinking_ms=ms;
+    };
+    try{res=await cancellable(canvasCompletion(this.pipeline.runtime,model,{systemPrompt:(round===0 || outline?initialPrompt:SYSTEM) + (drawer ? "\n称呼画布卡片时始终使用可读标题（label），不要在回复中暴露内部卡片 ID（如 note-01、object-...）。当用户已划选原文片段（quote / selected_excerpt）时，直接围绕该片段讲解，再结合所在卡片上下文补充。\nFor an explicitly requested handout or set of cards, end with a separate line [[keep:handout]] or [[keep:cards]]. Ordinary explanations, including long or sectioned answers, have no delivery marker." : ""),messages,tools},{signal,maxTokens:outline?12000:6000},preview,onThinking),signal);}
     catch(e){signal.throwIfAborted();throw new CanvasModelFailure(canvasModelError(e));}
+    const finalThinking=res.content.filter(c=>c.type==="thinking" && typeof c.thinking==="string" && c.thinking).map(c=>c.thinking).join("\n").slice(0,24000);
+    if(finalThinking && !view.thinking){
+     view.thinking=finalThinking;
+     view.thinking_ms=Math.max(1, Date.now()-job.started);
+    }
     this.pipeline.usage?.record(entryFrom(res,{purpose:"canvas"}));signal.throwIfAborted();
     if(["error","aborted"].includes(res.stopReason))throw new CanvasModelFailure(canvasModelError({message:res.errorMessage}));
     if(JSON.stringify(res.content).length>120000)throw new Error("模型输出超过限制");

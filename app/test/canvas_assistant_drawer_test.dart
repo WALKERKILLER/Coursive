@@ -169,6 +169,47 @@ StudyDocument board() => StudyDocument()
     ),
   );
 void main() {
+  testWidgets('streaming across 400 characters and drawer reflow preserve reading position', (t) async {
+    final api = DrawerApi(board().json())..answer = 'Previous answer with text wrapping across the drawer. ' * 100;
+    await fixture.open(t, api);
+    await show(t);
+    await query(t, 'Previous question');
+    await t.pumpAndSettle();
+    api.pending = Completer<Map>();
+    await query(t, 'Anchored question');
+    final question = byKey("drawer-turn-${api.request!['turn_id']}");
+    final position = Scrollable.of(t.element(question)).position;
+    Future<void> partial(int length) async {
+      api.pending!.complete({'id': 'job', 'state': 'running', 'partial_answer': 'w' * length});
+      api.pending = Completer<Map>();
+      await t.pump(const Duration(milliseconds: 180));
+      await t.pump(const Duration(milliseconds: 180));
+      await t.pump();
+    }
+    await partial(399);
+    final extent = position.maxScrollExtent;
+    await partial(400);
+    expect((position.maxScrollExtent - extent).abs(), lessThan(40));
+    final y = t.getTopLeft(question).dy;
+    await t.drag(byKey('drawer-resize-handle'), const Offset(-100, 0));
+    await t.pump();
+    expect(t.getTopLeft(question).dy, closeTo(y, 2));
+    api.pending!.complete({'id': 'job', 'state': 'done', 'answer': 'Finished'});
+    await t.pumpAndSettle();
+    await fixture.close(t);
+  });
+
+  testWidgets('Enter sends a non-composing drawer question', (t) async {
+    final api = DrawerApi(board().json());
+    await fixture.open(t, api);
+    await show(t);
+    await t.enterText(byKey('drawer-input'), 'Keyboard question');
+    await t.sendKeyEvent(LogicalKeyboardKey.enter);
+    await t.pumpAndSettle();
+    expect(api.request?['question'], 'Keyboard question');
+    await fixture.close(t);
+  });
+
   testWidgets('a long sectioned explanation can be pasted as one note', (
     t,
   ) async {
@@ -177,6 +218,13 @@ void main() {
     final key = await fixture.open(t, api);
     await show(t);
     await query(t, 'Explain');
+    await t.pumpAndSettle();
+    final scrollBtn = byKey('drawer-scroll-bottom');
+    if (scrollBtn.evaluate().isNotEmpty) {
+      await t.tap(scrollBtn);
+      await t.pumpAndSettle();
+    }
+    await t.ensureVisible(find.byTooltip('贴到画布'));
     await t.pumpAndSettle();
     await t.tap(find.byTooltip('贴到画布'));
     await t.pumpAndSettle();
@@ -874,6 +922,112 @@ void main() {
       await t.tap(pinned);
       await t.pumpAndSettle();
       expect(t.takeException(), isNull);
+      await fixture.close(t);
+    },
+  );
+
+  testWidgets(
+    'drawer supports SelectionArea, IME-safe Enter, live streaming, thinking toggle, regenerate, resize and new chat',
+    (t) async {
+      final api = DrawerApi(citations.canvas().json());
+      await fixture.open(t, api);
+      await show(t);
+
+      // 1. SelectionArea is present inside the drawer
+      expect(
+        find.descendant(
+          of: byKey('canvas-drawer'),
+          matching: find.byType(SelectionArea),
+        ),
+        findsOneWidget,
+      );
+
+      // 2. IME composing Enter does NOT send
+      final inputField = t.widget<TextField>(byKey('drawer-input'));
+      await t.tap(byKey('drawer-input'));
+      await t.pump();
+      inputField.controller!.value = const TextEditingValue(
+        text: 'nihao',
+        selection: TextSelection.collapsed(offset: 5),
+        composing: TextRange(start: 0, end: 5),
+      );
+      await t.pump();
+      await t.sendKeyEvent(LogicalKeyboardKey.enter);
+      await t.pump(const Duration(milliseconds: 200));
+      expect(api.request, isNull);
+      inputField.controller!.clear();
+
+      // 3. Live streaming partial_answer + generating indicator + collapsible thinking
+      api.pending = Completer<Map>();
+      await query(t, '讲讲这个概念');
+      expect(api.request, isNotNull);
+      final firstTurnId = api.request!['turn_id'] as String;
+      api.pending!.complete({
+        'id': 'job',
+        'state': 'running',
+        'answer': '',
+        'partial_answer': '流式第一段内容',
+        'thinking': '先思考定义和直觉',
+        'thinking_ms': 2400,
+      });
+      api.pending = Completer<Map>();
+      await t.pump(const Duration(milliseconds: 160));
+      expect(find.textContaining('流式第一段内容', findRichText: true), findsOneWidget);
+      expect(byKey('drawer-generating'), findsOneWidget);
+      expect(byKey('drawer-thinking-$firstTurnId'), findsOneWidget);
+      expect(find.text('先思考定义和直觉'), findsNothing);
+      await t.tap(byKey('drawer-thinking-$firstTurnId'));
+      await t.pump();
+      expect(find.text('先思考定义和直觉'), findsOneWidget);
+
+      // Complete streaming with a long response and verify it does NOT hijack scroll to bottom
+      final longAnswer = [
+        '## 开头标题',
+        for (var i = 1; i <= 35; i++) '这是第 $i 段用于验证不强拽滚动条的回答正文。',
+      ].join('\n\n');
+      api.pending!.complete({
+        'id': 'job',
+        'state': 'done',
+        'answer': longAnswer,
+        'thinking': '先思考定义和直觉',
+        'thinking_ms': 2400,
+      });
+      await t.pumpAndSettle();
+      expect(byKey('drawer-generating'), findsNothing);
+      expect(byKey('drawer-scroll-bottom'), findsOneWidget);
+      expect(find.textContaining('开头标题', findRichText: true), findsOneWidget);
+
+      // 4. Tap scroll-to-bottom button, then regenerate
+      await t.tap(byKey('drawer-scroll-bottom'));
+      await t.pumpAndSettle();
+      api.pending = null;
+      api.answer = '重新生成后的精简回答';
+      await t.ensureVisible(byKey('drawer-regenerate-$firstTurnId'));
+      await t.pumpAndSettle();
+      await t.tap(byKey('drawer-regenerate-$firstTurnId'));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 200));
+      await t.pumpAndSettle();
+      expect(api.request!['question'], '讲讲这个概念');
+      expect(find.textContaining('重新生成后的精简回答', findRichText: true), findsOneWidget);
+
+      // 5. Drag left edge handle to resize drawer wider
+      final beforeWidth = t.getSize(byKey('canvas-drawer')).width;
+      await t.drag(byKey('drawer-resize-handle'), const Offset(-100, 0));
+      await t.pumpAndSettle();
+      expect(t.getSize(byKey('canvas-drawer')).width, greaterThan(beforeWidth));
+
+      // 6. New chat clears conversation after confirmation
+      await t.tap(byKey('drawer-new-chat'));
+      await t.pumpAndSettle();
+      await t.tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.widgetWithText(FilledButton, '开启新对话'),
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(find.textContaining('重新生成后的精简回答', findRichText: true), findsNothing);
       await fixture.close(t);
     },
   );

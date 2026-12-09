@@ -8516,6 +8516,41 @@ class AppLocalizationsZh extends AppLocalizations {
   String get drawerBusy => '小 C 正在回答';
 
   @override
+  String get drawerScrollToBottom => '回到底部';
+
+  @override
+  String get drawerRegenerate => '重新生成';
+
+  @override
+  String get drawerRetry => '重试';
+
+  @override
+  String get drawerGenerating => '生成中…';
+
+  @override
+  String get drawerThinking => '思考中…';
+
+  @override
+  String drawerThoughtFor(int seconds) {
+    return '已思考 $seconds 秒';
+  }
+
+  @override
+  String get drawerThoughtProcess => '思考过程';
+
+  @override
+  String get drawerNewChat => '开启新对话';
+
+  @override
+  String get drawerNewChatConfirmTitle => '开启新对话？';
+
+  @override
+  String get drawerNewChatConfirmBody => '将清空当前画布的对话记录（已贴到画布的卡片与原讲义不受影响）。';
+
+  @override
+  String get drawerResize => '拖动调整宽度';
+
+  @override
   String get drawerPending => '上次回答尚未完成';
 
   @override

@@ -161,6 +161,21 @@ extension _DrawerView on _CanvasDrawerState {
                 ),
               ),
               IconButton(
+                key: const ValueKey('drawer-new-chat'),
+                tooltip: l10n.drawerNewChat,
+                visualDensity: VisualDensity.compact,
+                onPressed: (!busy && (turns.isNotEmpty || copied.isNotEmpty))
+                    ? () => _confirmNewChat(context)
+                    : null,
+                icon: Icon(
+                  Icons.add_comment_outlined,
+                  size: 19,
+                  color: (!busy && (turns.isNotEmpty || copied.isNotEmpty))
+                      ? cs.onSurfaceVariant
+                      : cs.onSurface.withValues(alpha: 0.28),
+                ),
+              ),
+              IconButton(
                 tooltip: pinned ? l10n.drawerUnpin : l10n.drawerPin,
                 isSelected: pinned,
                 visualDensity: VisualDensity.compact,
@@ -492,6 +507,10 @@ extension _DrawerView on _CanvasDrawerState {
                             const SingleActivator(
                               LogicalKeyboardKey.enter,
                             ): () {
+                              final composing = input.value.composing;
+                              if (composing.isValid && !composing.isCollapsed) {
+                                return;
+                              }
                               if (!busy && binding == 0) send();
                             },
                           },
@@ -571,11 +590,16 @@ extension _DrawerView on _CanvasDrawerState {
     final cs = Theme.of(context).colorScheme;
     final assistant = context.watch<AssistantController?>();
     final prefs = context.watch<UiPrefs?>();
+    if (!_resizing && prefs != null && prefs.drawerWidth > 0) {
+      _prefWidth = prefs.drawerWidth;
+    }
     return Positioned.fill(
       child: LayoutBuilder(
         builder: (context, box) {
           final width = drawerWidth(box.maxWidth);
           final compact = box.maxWidth <= 420;
+          final anchoredTail = copied.isEmpty ? turns.lastOrNull : null;
+          final minResponseHeight = math.max(0.0, (box.maxHeight - 280) * 0.55);
           return Stack(
             children: [
               if (!expanded)
@@ -633,46 +657,148 @@ extension _DrawerView on _CanvasDrawerState {
                                     ),
                             ),
                             clipBehavior: Clip.antiAlias,
-                            child: SafeArea(
-                              left: false,
-                              top: false,
-                              child: Column(
-                                children: [
-                                  _header(context, assistant),
-                                  Expanded(
-                                    child: MediaQuery(
-                                      data: MediaQuery.of(context).copyWith(
-                                        textScaler: TextScaler.linear(
-                                          MediaQuery.textScalerOf(context)
-                                                  .scale(1) *
-                                              (prefs?.chatTextScale ?? 1.0),
+                            child: Stack(
+                              children: [
+                                SafeArea(
+                                  left: false,
+                                  top: false,
+                                  child: Column(
+                                    children: [
+                                      _header(context, assistant),
+                                      Expanded(
+                                        child: Stack(
+                                          children: [
+                                            MediaQuery(
+                                              data: MediaQuery.of(context).copyWith(
+                                                textScaler: TextScaler.linear(
+                                                  MediaQuery.textScalerOf(context)
+                                                          .scale(1) *
+                                                      (prefs?.chatTextScale ?? 1.0),
+                                                ),
+                                              ),
+                                              child: SelectionArea(
+                                                child: SingleChildScrollView(
+                                                  controller: scroll,
+                                                  padding: const EdgeInsets.fromLTRB(
+                                                    Space.md,
+                                                    Space.xs,
+                                                    Space.md,
+                                                    Space.md,
+                                                  ),
+                                                  child: Column(
+                                                    crossAxisAlignment:
+                                                        CrossAxisAlignment.stretch,
+                                                    children: [
+                                                      if (loaded &&
+                                                          turns.isEmpty &&
+                                                          copied.isEmpty)
+                                                        _welcome(
+                                                          context,
+                                                          assistant,
+                                                        ),
+                                                      for (final turn in [
+                                                        ...turns,
+                                                        ...copied,
+                                                      ])
+                                                        _bubble(
+                                                          turn,
+                                                          prefs: prefs,
+                                                          minAnswerHeight: identical(turn, anchoredTail) &&
+                                                              turn['id'] == _anchorTurnId ? minResponseHeight : 0,
+                                                        ),
+                                                    ],
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                            if (_showScrollDown)
+                                              Positioned(
+                                                right: Space.md,
+                                                bottom: Space.sm,
+                                                child: Material(
+                                                  key: const ValueKey(
+                                                    'drawer-scroll-bottom',
+                                                  ),
+                                                  color: cs.surfaceContainerHighest,
+                                                  elevation: 3,
+                                                  shadowColor: cs.shadow
+                                                      .withValues(alpha: 0.18),
+                                                  shape: CircleBorder(
+                                                    side: BorderSide(
+                                                      color: cs.outlineVariant
+                                                          .withValues(alpha: 0.6),
+                                                    ),
+                                                  ),
+                                                  clipBehavior: Clip.antiAlias,
+                                                  child: IconButton(
+                                                    tooltip: l10n.drawerScrollToBottom,
+                                                    visualDensity:
+                                                        VisualDensity.compact,
+                                                    iconSize: 18,
+                                                    onPressed: scrollToBottom,
+                                                    icon: Icon(
+                                                      Icons
+                                                          .arrow_downward_rounded,
+                                                      color: cs.onSurface,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                          ],
                                         ),
                                       ),
-                                      child: ListView(
-                                        controller: scroll,
-                                        padding: const EdgeInsets.fromLTRB(
-                                          Space.lg,
-                                          Space.xs,
-                                          Space.lg,
-                                          Space.md,
+                                      _composer(context, box),
+                                    ],
+                                  ),
+                                ),
+                                if (!compact)
+                                  Positioned(
+                                    left: 0,
+                                    top: 0,
+                                    bottom: 0,
+                                    width: 8,
+                                    child: Tooltip(
+                                      message: l10n.drawerResize,
+                                      waitDuration:
+                                          const Duration(milliseconds: 600),
+                                      child: MouseRegion(
+                                        cursor: SystemMouseCursors.resizeLeftRight,
+                                        onEnter: (_) => setResizeHover(true),
+                                        onExit: (_) => setResizeHover(false),
+                                        child: GestureDetector(
+                                          key: const ValueKey(
+                                            'drawer-resize-handle',
+                                          ),
+                                          behavior: HitTestBehavior.translucent,
+                                          onHorizontalDragUpdate: (d) =>
+                                              resizeDrawer(
+                                                d.delta.dx,
+                                                box.maxWidth,
+                                              ),
+                                          onHorizontalDragEnd: (_) =>
+                                              finishResizeDrawer(prefs),
+                                          onHorizontalDragCancel: () =>
+                                              finishResizeDrawer(prefs),
+                                          child: AnimatedContainer(
+                                            duration: Motion.durationOf(
+                                              context,
+                                              Motion.short2,
+                                            ),
+                                            alignment: Alignment.centerLeft,
+                                            child: Container(
+                                              width: _resizing || _resizeHover
+                                                  ? 3
+                                                  : 0,
+                                              color: cs.primary.withValues(
+                                                alpha: _resizing ? 0.55 : 0.25,
+                                              ),
+                                            ),
+                                          ),
                                         ),
-                                        children: [
-                                          if (loaded &&
-                                              turns.isEmpty &&
-                                              copied.isEmpty)
-                                            _welcome(context, assistant),
-                                          for (final turn in [
-                                            ...turns,
-                                            ...copied,
-                                          ])
-                                            _bubble(turn, prefs: prefs),
-                                        ],
                                       ),
                                     ),
                                   ),
-                                  _composer(context, box),
-                                ],
-                              ),
+                              ],
                             ),
                           ),
                         ),
@@ -687,7 +813,30 @@ extension _DrawerView on _CanvasDrawerState {
     );
   }
 
-  Widget _bubble(Map<String, dynamic> turn, {UiPrefs? prefs}) {
+  Future<void> _confirmNewChat(BuildContext context) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l10n.drawerNewChatConfirmTitle),
+        content: Text(l10n.drawerNewChatConfirmBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(l10n.commonCancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(l10n.drawerNewChat),
+          ),
+        ],
+      ),
+    );
+    if (ok == true && mounted) {
+      await clearConversation();
+    }
+  }
+
+  Widget _bubble(Map<String, dynamic> turn, {UiPrefs? prefs, double minAnswerHeight = 0}) {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     final question = turn['question'] as String? ?? '';
@@ -809,12 +958,95 @@ extension _DrawerView on _CanvasDrawerState {
       ],
     );
 
+    final turnId = '${turn['id'] ?? ''}';
+    final thinking = '${turn['thinking'] ?? (turn['result'] is Map ? (turn['result'] as Map)['thinking'] : null) ?? ''}'.trim();
+    final thinkingMs = (turn['thinking_ms'] ?? (turn['result'] is Map ? (turn['result'] as Map)['thinking_ms'] : null)) as num?;
+    final showThinking = thinking.isNotEmpty && (prefs?.showThinking ?? true);
+    final thinkingOpen = _thinkingExpanded[turnId] ?? false;
+
     final assistantParts = <Widget>[
+      if (showThinking)
+        Container(
+          key: ValueKey('drawer-thinking-$turnId'),
+          margin: const EdgeInsets.only(bottom: Space.xs),
+          decoration: BoxDecoration(
+            color: cs.surfaceContainerHighest.withValues(alpha: 0.55),
+            borderRadius: BorderRadius.circular(Corners.md),
+            border: Border.all(
+              color: cs.outlineVariant.withValues(alpha: 0.5),
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              InkWell(
+                borderRadius: BorderRadius.circular(Corners.md),
+                onTap: () => toggleThinking(turnId, thinkingOpen),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: Space.sm,
+                    vertical: 6,
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.psychology_outlined,
+                        size: 15,
+                        color: cs.onSurfaceVariant,
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          pending && answer.isEmpty
+                              ? l10n.drawerThinking
+                              : (thinkingMs != null && thinkingMs >= 500
+                                    ? l10n.drawerThoughtFor(
+                                        math.max(1, (thinkingMs / 1000).round()),
+                                      )
+                                    : l10n.drawerThoughtProcess),
+                          style: tt.labelMedium?.copyWith(
+                            color: cs.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                      Icon(
+                        thinkingOpen
+                            ? Icons.keyboard_arrow_up_rounded
+                            : Icons.keyboard_arrow_down_rounded,
+                        size: 16,
+                        color: cs.onSurfaceVariant,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              if (thinkingOpen)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    Space.sm,
+                    0,
+                    Space.sm,
+                    Space.sm,
+                  ),
+                  child: Text(
+                    thinking,
+                    style: tt.bodySmall?.copyWith(
+                      color: cs.onSurfaceVariant,
+                      height: 1.45,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
       if (answer.isNotEmpty)
         CoursiveMarkdown(
           studyEvidenceMarkdown(answer, refs),
           allowRemoteImages: false,
-          style: tt.bodyMedium?.copyWith(height: 1.65),
+          compactHeadings: true,
+          isStreaming: pending,
+          animation: prefs?.streamAnimation ?? GptMarkdownAnimation.none,
+          style: tt.bodyMedium?.copyWith(height: 1.6),
           evidenceBuilder: (id, _) {
             final i = refs.indexWhere((r) => r['id'] == id);
             if (i < 0) return const SizedBox.shrink();
@@ -852,6 +1084,22 @@ extension _DrawerView on _CanvasDrawerState {
                   overflow: TextOverflow.ellipsis,
                   style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
                 ),
+              ),
+            ],
+          ),
+        ),
+      if (pending && answer.isNotEmpty)
+        Padding(
+          key: const ValueKey('drawer-generating'),
+          padding: const EdgeInsets.only(top: 2, bottom: 2),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const ExpressiveLoader(size: 14),
+              const SizedBox(width: 6),
+              Text(
+                l10n.drawerGenerating,
+                style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant),
               ),
             ],
           ),
@@ -908,22 +1156,23 @@ extension _DrawerView on _CanvasDrawerState {
             ],
           ),
         ),
-      if (answer.isNotEmpty && !pending)
+      if (!pending && (answer.isNotEmpty || state == 'error' || state == 'cancelled'))
         Row(
           children: [
-            IconButton(
-              visualDensity: VisualDensity.compact,
-              iconSize: 16,
-              tooltip: l10n.commonCopy,
-              onPressed: () {
-                Clipboard.setData(
-                  ClipboardData(text: studyPlainAnswer(answer)),
-                );
-                owner._toast(l10n.commonCopied);
-              },
-              icon: const Icon(Icons.copy_rounded),
-            ),
-            if (state == 'done')
+            if (answer.isNotEmpty)
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                iconSize: 16,
+                tooltip: l10n.commonCopy,
+                onPressed: () {
+                  Clipboard.setData(
+                    ClipboardData(text: studyPlainAnswer(answer)),
+                  );
+                  owner._toast(l10n.commonCopied);
+                },
+                icon: const Icon(Icons.copy_rounded),
+              ),
+            if (answer.isNotEmpty && state == 'done')
               IconButton(
                 visualDensity: VisualDensity.compact,
                 iconSize: 18,
@@ -933,7 +1182,16 @@ extension _DrawerView on _CanvasDrawerState {
                   review ? Icons.preview_outlined : Icons.note_add_outlined,
                 ),
               ),
-            if (state == 'done')
+            if (question.isNotEmpty)
+              IconButton(
+                key: ValueKey('drawer-regenerate-$turnId'),
+                visualDensity: VisualDensity.compact,
+                iconSize: 17,
+                tooltip: state == 'error' ? l10n.drawerRetry : l10n.drawerRegenerate,
+                onPressed: (busy || binding > 0) ? null : () => regenerate(turn),
+                icon: const Icon(Icons.refresh_rounded),
+              ),
+            if (answer.isNotEmpty && state == 'done')
               PopupMenuButton<String>(
                 tooltip: l10n.drawerCorrection,
                 padding: EdgeInsets.zero,
@@ -972,36 +1230,41 @@ extension _DrawerView on _CanvasDrawerState {
     );
 
     return Padding(
-      key: ValueKey('drawer-turn-${turn['id']}'),
+      key: ValueKey('drawer-turn-$turnId'),
       padding: const EdgeInsets.only(bottom: Space.xs),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          userBubble,
-          if (assistantParts.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: Space.xs, bottom: Space.sm),
-              child: prefs?.chatBubbles == true
-                  ? Container(
-                      padding: const EdgeInsets.fromLTRB(
-                        Space.lg,
-                        Space.md,
-                        Space.lg,
-                        Space.xs,
-                      ),
-                      decoration: BoxDecoration(
-                        color: cs.surfaceContainer,
-                        borderRadius: const BorderRadius.only(
-                          topLeft: Radius.circular(Corners.sm),
-                          topRight: Radius.circular(Corners.xl),
-                          bottomLeft: Radius.circular(Corners.xl),
-                          bottomRight: Radius.circular(Corners.xl),
-                        ),
-                      ),
-                      child: assistantContent,
-                    )
-                  : assistantContent,
+          KeyedSubtree(key: _turnKey(turnId), child: userBubble),
+          ConstrainedBox(
+            constraints: BoxConstraints(minHeight: minAnswerHeight),
+            child: Align(
+              alignment: Alignment.topLeft,
+              child: assistantParts.isEmpty ? const SizedBox.shrink() : Padding(
+                  padding: const EdgeInsets.only(top: Space.xs, bottom: Space.sm),
+                  child: prefs?.chatBubbles == true
+                      ? Container(
+                          padding: const EdgeInsets.fromLTRB(
+                            Space.md,
+                            Space.md,
+                            Space.md,
+                            Space.xs,
+                          ),
+                          decoration: BoxDecoration(
+                            color: cs.surfaceContainer,
+                            borderRadius: const BorderRadius.only(
+                              topLeft: Radius.circular(Corners.sm),
+                              topRight: Radius.circular(Corners.xl),
+                              bottomLeft: Radius.circular(Corners.xl),
+                              bottomRight: Radius.circular(Corners.xl),
+                            ),
+                          ),
+                          child: assistantContent,
+                        )
+                      : assistantContent,
+                ),
             ),
+          ),
         ],
       ),
     );
