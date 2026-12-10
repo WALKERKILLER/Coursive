@@ -39,17 +39,11 @@ class CoursiveApp extends StatelessWidget {
     return DynamicColorBuilder(
       builder: (light, dark) {
         final accent = light?.primary;
-        final lightTheme = buildTheme(
-          buildScheme(prefs, Brightness.light, systemAccent: accent),
+        final lightTheme = themeFor(prefs, Brightness.light, accent);
+        final darkTheme = themeFor(
           prefs,
-        );
-        final darkTheme = buildTheme(
-          buildScheme(
-            prefs,
-            Brightness.dark,
-            systemAccent: dark?.primary ?? accent,
-          ),
-          prefs,
+          Brightness.dark,
+          dark?.primary ?? accent,
         );
         return MaterialApp(
           onGenerateTitle: (context) => l10n.appTitle,

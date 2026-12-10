@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 
@@ -220,10 +221,12 @@ class _DashboardGridState extends State<DashboardGrid>
             clipBehavior: Clip.none,
             children: [
               for (final (i, t) in order.indexed)
-                AnimatedPositioned.fromRect(
+                _SpringPositioned(
                   key: ValueKey(t.module),
-                  duration: _dragging == null ? duration : duration * 0.75,
-                  curve: Motion.emphasized,
+                  // Under a drag the others make way quickly.
+                  spring: _dragging == null
+                      ? Motion.springDefault
+                      : Motion.springFast,
                   rect: rect(slots[i]),
                   child: _Tile(
                     tile: t,
@@ -251,17 +254,10 @@ class _DashboardGridState extends State<DashboardGrid>
                       _endDrag();
                       setState(() => _preview = null);
                     },
-                    // Laid out at its new size at once, the module is
-                    // revealed as the tile grows rather than squeezed.
-                    child: ClipRect(
-                      child: OverflowBox(
-                        alignment: Alignment.topLeft,
-                        minWidth: rect(slots[i]).width,
-                        maxWidth: rect(slots[i]).width,
-                        minHeight: rect(slots[i]).height,
-                        maxHeight: rect(slots[i]).height,
-                        child: widget.builder(context, t.fit(cols)),
-                      ),
+                    child: _Morph(
+                      grid: t.fit(cols).size,
+                      size: rect(slots[i]).size,
+                      child: widget.builder(context, t.fit(cols)),
                     ),
                   ),
                 ),
@@ -270,6 +266,133 @@ class _DashboardGridState extends State<DashboardGrid>
         ),
       );
     },
+  );
+}
+
+/// Places [child] at [rect] in a stack and moves and resizes it on an M3
+/// spatial spring. A new target mid-flight keeps the current velocity, so
+/// tiles reflowing under a drag or a quick series of resizes glide on
+/// instead of restarting. Reduced motion places it at once.
+class _SpringPositioned extends StatefulWidget {
+  const _SpringPositioned({
+    super.key,
+    required this.rect,
+    required this.spring,
+    required this.child,
+  });
+
+  final Rect rect;
+  final SpringDescription spring;
+  final Widget child;
+
+  @override
+  State<_SpringPositioned> createState() => _SpringPositionedState();
+}
+
+class _SpringPositionedState extends State<_SpringPositioned>
+    with SingleTickerProviderStateMixin {
+  static const _tolerance = Tolerance(distance: 0.05, velocity: 0.5);
+  late final _ticker = createTicker(_tick);
+  late var _x = _parts(widget.rect);
+  var _v = List.filled(4, 0.0);
+  List<SpringSimulation>? _sims;
+
+  static List<double> _parts(Rect r) => [r.left, r.top, r.width, r.height];
+
+  @override
+  void didUpdateWidget(_SpringPositioned old) {
+    super.didUpdateWidget(old);
+    if (old.rect == widget.rect) return;
+    final to = _parts(widget.rect);
+    _ticker.stop();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _settle();
+      return;
+    }
+    _sims = [
+      for (var i = 0; i < 4; i++)
+        SpringSimulation(
+          widget.spring,
+          _x[i],
+          to[i],
+          _v[i],
+          tolerance: _tolerance,
+        ),
+    ];
+    _ticker.start();
+  }
+
+  void _settle() {
+    _x = _parts(widget.rect);
+    _v = List.filled(4, 0.0);
+    _sims = null;
+  }
+
+  void _tick(Duration elapsed) {
+    final sims = _sims;
+    if (sims == null) return;
+    final t = elapsed.inMicroseconds / Duration.microsecondsPerSecond;
+    if (sims.every((s) => s.isDone(t))) {
+      _ticker.stop();
+      setState(_settle);
+      return;
+    }
+    setState(() {
+      for (var i = 0; i < 4; i++) {
+        _x[i] = sims[i].x(t);
+        _v[i] = sims[i].dx(t);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _ticker.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Positioned(
+    left: _x[0],
+    top: _x[1],
+    // A spring may overshoot a little; a size never goes below zero.
+    width: math.max(0, _x[2]),
+    height: math.max(0, _x[3]),
+    child: widget.child,
+  );
+}
+
+/// A tile's module laid out once at its final [size] and revealed through
+/// the tile's rounded outline as that springs to it, so the module is never
+/// squeezed. When the tile takes another [grid] size, the old layout fades
+/// out under the new one (M3 fade through) instead of jumping.
+class _Morph extends StatelessWidget {
+  const _Morph({required this.grid, required this.size, required this.child});
+
+  final TileSize grid;
+  final Size size;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+    borderRadius: BorderRadius.circular(Corners.xl),
+    child: AnimatedSwitcher(
+      duration: Motion.durationOf(context, Motion.medium2),
+      switchInCurve: Motion.emphasizedDecelerate,
+      switchOutCurve: Motion.emphasizedAccelerate,
+      layoutBuilder: (current, previous) =>
+          Stack(clipBehavior: Clip.none, children: [...previous, ?current]),
+      child: OverflowBox(
+        key: ValueKey(grid),
+        alignment: Alignment.topLeft,
+        minWidth: size.width,
+        maxWidth: size.width,
+        minHeight: size.height,
+        maxHeight: size.height,
+        // Moving and resizing composite the module rather than repaint it.
+        child: RepaintBoundary(child: child),
+      ),
+    ),
   );
 }
 
