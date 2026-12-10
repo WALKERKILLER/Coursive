@@ -56,6 +56,8 @@ import '../plugins/plugin_actions.dart' show PluginViewPatch;
 import '../plugins/plugin_contributions.dart' show PluginViewPatchScope;
 import '../player/pdf_dock.dart';
 import '../settings/models_page.dart' show AssistantModelButton, showModelPicker;
+import '../assistant/assistant_aurora.dart'
+    show AssistantLiveText, AuroraEdge;
 import '../assistant/assistant_controller.dart';
 import '../assistant/bot_avatar.dart'
     show BotAvatar, BotMood, kBotMoodLabels, kDefaultBotShape;

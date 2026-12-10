@@ -3764,6 +3764,36 @@ abstract class AppLocalizations {
   /// **'{botName}，{value}'**
   String botMoodLabel(Object botName, Object value);
 
+  /// No description provided for @assistantLauncherAsk.
+  ///
+  /// In zh, this message translates to:
+  /// **'问 {botName}'**
+  String assistantLauncherAsk(Object botName);
+
+  /// No description provided for @assistantLauncherStatus.
+  ///
+  /// In zh, this message translates to:
+  /// **'{botName} {value}'**
+  String assistantLauncherStatus(Object botName, Object value);
+
+  /// No description provided for @assistantLauncherCourse.
+  ///
+  /// In zh, this message translates to:
+  /// **'打开「{value}」的课程助手'**
+  String assistantLauncherCourse(Object value);
+
+  /// No description provided for @assistantScopeBot.
+  ///
+  /// In zh, this message translates to:
+  /// **'回到 {botName}'**
+  String assistantScopeBot(Object botName);
+
+  /// No description provided for @assistantScopeChat.
+  ///
+  /// In zh, this message translates to:
+  /// **'普通对话'**
+  String get assistantScopeChat;
+
   /// No description provided for @memoryEmptyShort.
   ///
   /// In zh, this message translates to:

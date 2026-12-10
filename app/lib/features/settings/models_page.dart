@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/api.dart';
 import '../../theme/tokens.dart';
+import '../../widgets/page_fab.dart';
 import '../../widgets/states.dart';
 import '../assistant/assistant_controller.dart';
 import '../assistant/thinking_control.dart';
@@ -119,7 +120,7 @@ class _ModelsPageState extends State<ModelsPage> {
           ),
         ],
       ),
-      floatingActionButton: m == null ? null : FloatingActionButton.extended(onPressed: _add, icon: const Icon(Icons.add_rounded), label: Text(l10n.modelsAddProvider)),
+      floatingActionButton: m == null ? null : PageFab(child: FloatingActionButton.extended(onPressed: _add, icon: const Icon(Icons.add_rounded), label: Text(l10n.modelsAddProvider))),
       body: !a.ready
           ? EmptyState(icon: Icons.smart_toy_outlined, title: l10n.modelsAssistantNotStarted, body: l10n.modelsAssistantNotStartedBody)
           : m == null

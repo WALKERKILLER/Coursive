@@ -356,10 +356,33 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver, WindowListene
 /// What the user is looking at, shared with the assistant.
 class ScreenContext extends ChangeNotifier {
   Map<String, String> value = {'screen': l10n.navCanvas};
+
+  /// Visible reporters, the latest last. A page under a root-navigator route
+  /// (the player) stays here and takes over again once that route closes.
+  final _reports = <Object, Map<String, String>>{};
+  bool _disposed = false;
+
   void set(Map<String, String> v) {
     if (mapEquals(v, value)) return;
     value = v;
     notifyListeners();
+  }
+
+  void report(Object owner, Map<String, String> v) {
+    _reports.remove(owner);
+    _reports[owner] = v;
+    set(v);
+  }
+
+  void retract(Object owner) {
+    if (_disposed || _reports.remove(owner) == null) return;
+    if (_reports.isNotEmpty) set(_reports.values.last);
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
   }
 }
 

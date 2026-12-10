@@ -2116,6 +2116,29 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String assistantLauncherAsk(Object botName) {
+    return '问 $botName';
+  }
+
+  @override
+  String assistantLauncherStatus(Object botName, Object value) {
+    return '$botName $value';
+  }
+
+  @override
+  String assistantLauncherCourse(Object value) {
+    return '打开「$value」的课程助手';
+  }
+
+  @override
+  String assistantScopeBot(Object botName) {
+    return '回到 $botName';
+  }
+
+  @override
+  String get assistantScopeChat => '普通对话';
+
+  @override
   String get memoryEmptyShort => '还没有记忆';
 
   @override

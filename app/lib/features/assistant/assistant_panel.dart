@@ -38,6 +38,7 @@ import '../settings/provider_presets.dart';
 import '../usage/usage_page.dart';
 import 'assistant_controller.dart';
 import 'assistant_presentation.dart';
+import 'assistant_scope.dart';
 import 'bot_avatar.dart';
 import 'bot_ops.dart';
 import 'bot_page.dart';
@@ -263,6 +264,14 @@ class _AssistantPanelState extends State<AssistantPanel> {
     final cs = Theme.of(context).colorScheme;
     final isBot = a.view == 'bot';
     final course = a.course ?? a.pendingCourse;
+    final screen = context.watch<ScreenContext?>()?.value ?? const <String, String>{};
+    // One course at a time: the open conversation's, else the one on screen,
+    // else the course agent last left for the bot.
+    final screenCourse = (screen['course_id'] ?? '').isNotEmpty && (screen['course'] ?? '').isNotEmpty
+        ? (id: screen['course_id']!, title: screen['course']!)
+        : null;
+    final scopeCourse = isBot ? screenCourse ?? a.recentCourse : course;
+    final status = !isBot && course != null && !a.busy ? l10n.courseAssistant : kBotMoodLabels[a.mood]!;
     return Padding(
       padding: const EdgeInsets.fromLTRB(Space.sm, Space.sm, Space.sm, Space.xs),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -275,7 +284,27 @@ class _AssistantPanelState extends State<AssistantPanel> {
               onTap: () => Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => const BotPage())),
               child: Padding(
                 padding: const EdgeInsets.all(Space.xs),
-                child: BotAvatar(size: 36, shape: a.botShape, color: a.botColor, mood: a.mood),
+                child: Stack(clipBehavior: Clip.none, children: [
+                  BotAvatar(size: 36, shape: a.botShape, color: a.botColor, mood: a.mood),
+                  // A course badge while the bot talks as a course's agent.
+                  Positioned(
+                    right: -3,
+                    bottom: -3,
+                    child: AnimatedScale(
+                      scale: !isBot && course != null ? 1 : 0,
+                      duration: Motion.durationOf(context, Motion.medium4),
+                      curve: Curves.easeOutBack,
+                      child: Container(
+                        padding: const EdgeInsets.all(2.5),
+                        decoration: ShapeDecoration(
+                          color: cs.secondaryContainer,
+                          shape: CircleBorder(side: BorderSide(color: cs.surfaceContainerLow, width: 2)),
+                        ),
+                        child: Icon(Icons.school_rounded, size: 11, color: cs.onSecondaryContainer),
+                      ),
+                    ),
+                  ),
+                ]),
               ),
             ),
           ),
@@ -286,12 +315,25 @@ class _AssistantPanelState extends State<AssistantPanel> {
               onTap: () => Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => const BotPage())),
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: Space.xs, vertical: 2),
-                child: Text(
-                  a.botName,
-                  style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w600),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  Text(
+                    a.botName,
+                    style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  AnimatedSwitcher(
+                    duration: Motion.durationOf(context, Motion.medium2),
+                    layoutBuilder: (current, previous) => Stack(alignment: Alignment.centerLeft, children: [...previous, ?current]),
+                    child: Text(
+                      status,
+                      key: ValueKey(status),
+                      style: tt.labelMedium?.copyWith(color: a.busy ? cs.primary : cs.onSurfaceVariant),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ]),
               ),
             ),
           ),
@@ -332,17 +374,34 @@ class _AssistantPanelState extends State<AssistantPanel> {
         const SizedBox(height: Space.xs),
         Row(children: [
           const SizedBox(width: Space.sm),
-          if (!isBot && course != null)
-            Flexible(
+          if (!isBot || scopeCourse != null)
+            // A cap rather than a flex share, so the model chip keeps the rest.
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 240),
               child: Padding(
                 padding: const EdgeInsets.only(right: Space.sm),
-                child: Chip(
-                  avatar: Icon(Icons.school_outlined, size: 16, color: cs.onSecondaryContainer),
-                  label: Text(course.title.isEmpty ? l10n.courseAssistant : course.title, overflow: TextOverflow.ellipsis),
-                  backgroundColor: cs.secondaryContainer,
-                  labelStyle: tt.labelMedium?.copyWith(color: cs.onSecondaryContainer),
-                  side: BorderSide.none,
-                  visualDensity: VisualDensity.compact,
+                child: AssistantScopeSwitch(
+                  key: const ValueKey('assistant-scope'),
+                  onBot: isBot,
+                  bot: (
+                    leading: const Icon(Icons.auto_awesome_rounded),
+                    label: a.botName,
+                    tooltip: l10n.assistantScopeBot(a.botName),
+                    onTap: a.busy ? null : a.showBot,
+                  ),
+                  other: scopeCourse == null
+                      ? (
+                          leading: const Icon(Icons.chat_bubble_outline_rounded),
+                          label: l10n.assistantScopeChat,
+                          tooltip: l10n.assistantScopeChat,
+                          onTap: null,
+                        )
+                      : (
+                          leading: const Icon(Icons.school_rounded),
+                          label: scopeCourse.title.isEmpty ? l10n.courseAssistant : scopeCourse.title,
+                          tooltip: l10n.assistantLauncherCourse(scopeCourse.title),
+                          onTap: a.busy ? null : () => a.openCourseAgent(scopeCourse.id, scopeCourse.title),
+                        ),
                 ),
               ),
             ),

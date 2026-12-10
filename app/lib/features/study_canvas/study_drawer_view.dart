@@ -21,6 +21,12 @@ extension _DrawerView on _CanvasDrawerState {
     return assistant?.mood ?? BotMood.idle;
   }
 
+  // Keep widget tests free of an infinite ticker while animating live in-app.
+  bool _animate(BuildContext context) =>
+      !(const bool.fromEnvironment('FLUTTER_TEST') ||
+          (!kIsWeb && Platform.environment.containsKey('FLUTTER_TEST'))) &&
+      !MediaQuery.disableAnimationsOf(context);
+
   Widget _botAvatar(
     BuildContext context,
     AssistantController? assistant, {
@@ -31,11 +37,7 @@ extension _DrawerView on _CanvasDrawerState {
     shape: assistant?.botShape ?? kDefaultBotShape,
     color: assistant?.botColor ?? 'theme',
     mood: _botMood(assistant),
-    // Keep widget tests free of an infinite ticker while animating live in-app.
-    animate:
-        !(const bool.fromEnvironment('FLUTTER_TEST') ||
-            (!kIsWeb && Platform.environment.containsKey('FLUTTER_TEST'))) &&
-        !MediaQuery.disableAnimationsOf(context),
+    animate: _animate(context),
     followPointer: followPointer,
   );
 
@@ -47,11 +49,17 @@ extension _DrawerView on _CanvasDrawerState {
     ).push(MaterialPageRoute(builder: (_) => const BotPage()));
   }
 
+  /// The collapsed drawer: the mascot in the same glass capsule as the app's
+  /// assistant launcher, saying what it does while it answers.
   Widget _collapsedPill(BuildContext context, AssistantController? assistant) {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     final name = assistant?.botName ?? l10n.drawerTitle;
     final mood = _botMood(assistant);
+    final live = busy && _animate(context);
+    final label = busy
+        ? l10n.assistantLauncherStatus(name, kBotMoodLabels[mood]!)
+        : name;
     return Semantics(
       button: true,
       label: l10n.botMoodLabel(name, kBotMoodLabels[mood]!),
@@ -59,44 +67,51 @@ extension _DrawerView on _CanvasDrawerState {
         message: name,
         child: SizedBox(
           height: _StudyToolbars._topBarHeight,
-          child: Material(
-            key: const ValueKey('drawer-capsule'),
-            color: cs.surfaceContainerLowest.withValues(alpha: 0.96),
-            elevation: 2,
-            shadowColor: cs.shadow.withValues(alpha: 0.14),
-            shape: StadiumBorder(
-              side: BorderSide(
-                color: cs.outlineVariant.withValues(alpha: 0.65),
-              ),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: open,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  Space.xs + 2,
-                  0,
-                  Space.md,
-                  0,
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _botAvatar(
-                      context,
-                      assistant,
-                      size: 24,
-                      followPointer: false,
+          child: AuroraEdge(
+            active: live,
+            strong: busy,
+            child: GlassSurface(
+              key: const ValueKey('drawer-capsule'),
+              radius: Corners.full,
+              depth: GlassDepth.float,
+              child: Material(
+                type: MaterialType.transparency,
+                child: InkWell(
+                  customBorder: const StadiumBorder(),
+                  onTap: open,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      Space.xs + 2,
+                      0,
+                      Space.md,
+                      0,
                     ),
-                    const SizedBox(width: Space.xs + 2),
-                    Text(
-                      name,
-                      style: tt.labelLarge?.copyWith(
-                        color: cs.primary,
-                        fontWeight: FontWeight.w600,
-                      ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _botAvatar(
+                          context,
+                          assistant,
+                          size: 24,
+                          followPointer: false,
+                        ),
+                        const SizedBox(width: Space.xs + 2),
+                        AnimatedSize(
+                          duration: Motion.durationOf(context, Motion.medium2),
+                          curve: Motion.emphasized,
+                          alignment: Alignment.centerLeft,
+                          child: AssistantLiveText(
+                            label,
+                            live: live,
+                            style: tt.labelLarge?.copyWith(
+                              color: cs.primary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
+                  ),
                 ),
               ),
             ),
@@ -133,7 +148,34 @@ extension _DrawerView on _CanvasDrawerState {
                       : () => _openBotPage(context, assistant),
                   child: Padding(
                     padding: const EdgeInsets.all(Space.xs),
-                    child: _botAvatar(context, assistant, size: 36),
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        _botAvatar(context, assistant, size: 36),
+                        // The badge of a conversation scoped to this canvas.
+                        Positioned(
+                          right: -3,
+                          bottom: -3,
+                          child: Container(
+                            padding: const EdgeInsets.all(2.5),
+                            decoration: ShapeDecoration(
+                              color: cs.secondaryContainer,
+                              shape: CircleBorder(
+                                side: BorderSide(
+                                  color: cs.surfaceContainerLow,
+                                  width: 2,
+                                ),
+                              ),
+                            ),
+                            child: Icon(
+                              Icons.dashboard_rounded,
+                              size: 11,
+                              color: cs.onSecondaryContainer,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -149,13 +191,35 @@ extension _DrawerView on _CanvasDrawerState {
                       horizontal: Space.xs,
                       vertical: 2,
                     ),
-                    child: Text(
-                      name,
-                      style: tt.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          name,
+                          style: tt.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        AnimatedSwitcher(
+                          duration: Motion.durationOf(context, Motion.medium2),
+                          layoutBuilder: (current, previous) => Stack(
+                            alignment: Alignment.centerLeft,
+                            children: [...previous, ?current],
+                          ),
+                          child: Text(
+                            busy ? kBotMoodLabels[mood]! : l10n.drawerCanvas,
+                            key: ValueKey(busy ? mood : null),
+                            style: tt.labelMedium?.copyWith(
+                              color: busy ? cs.primary : cs.onSurfaceVariant,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
@@ -199,28 +263,6 @@ extension _DrawerView on _CanvasDrawerState {
               padding: const EdgeInsets.only(left: Space.sm, right: Space.xs),
               child: Row(
                 children: [
-                  Flexible(
-                    child: Padding(
-                      padding: const EdgeInsets.only(right: Space.sm),
-                      child: Chip(
-                        avatar: Icon(
-                          Icons.dashboard_outlined,
-                          size: 16,
-                          color: cs.onSecondaryContainer,
-                        ),
-                        label: Text(
-                          l10n.drawerCanvas,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        backgroundColor: cs.secondaryContainer,
-                        labelStyle: tt.labelMedium?.copyWith(
-                          color: cs.onSecondaryContainer,
-                        ),
-                        side: BorderSide.none,
-                        visualDensity: VisualDensity.compact,
-                      ),
-                    ),
-                  ),
                   Flexible(child: AssistantModelButton(enabled: !busy)),
                 ],
               ),
@@ -627,165 +669,169 @@ extension _DrawerView on _CanvasDrawerState {
                             compact ? 0 : Space.sm,
                             compact ? 0 : Space.sm,
                           ),
-                          child: Material(
-                            color: cs.surfaceContainerLow,
-                            elevation: compact ? 6 : 4,
-                            shadowColor: cs.shadow.withValues(alpha: 0.16),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: compact
-                                  ? BorderRadius.zero
-                                  : BorderRadius.circular(Corners.xl),
-                              side: compact
-                                  ? BorderSide.none
-                                  : BorderSide(
-                                      color: cs.outlineVariant.withValues(
-                                        alpha: 0.45,
+                          child: AuroraEdge(
+                            active: busy && _animate(context),
+                            radius: compact ? 0 : Corners.xl,
+                            child: Material(
+                              color: cs.surfaceContainerLow,
+                              elevation: compact ? 6 : 4,
+                              shadowColor: cs.shadow.withValues(alpha: 0.16),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: compact
+                                    ? BorderRadius.zero
+                                    : BorderRadius.circular(Corners.xl),
+                                side: compact
+                                    ? BorderSide.none
+                                    : BorderSide(
+                                        color: cs.outlineVariant.withValues(
+                                          alpha: 0.45,
+                                        ),
                                       ),
-                                    ),
-                            ),
-                            clipBehavior: Clip.antiAlias,
-                            child: Stack(
-                              children: [
-                                SafeArea(
-                                  left: false,
-                                  top: false,
-                                  child: Column(
-                                    children: [
-                                      _header(context, assistant),
-                                      Expanded(
-                                        child: Stack(
-                                          children: [
-                                            MediaQuery(
-                                              data: MediaQuery.of(context).copyWith(
-                                                textScaler: TextScaler.linear(
-                                                  MediaQuery.textScalerOf(context)
-                                                          .scale(1) *
-                                                      (prefs?.chatTextScale ?? 1.0),
-                                                ),
-                                              ),
-                                              child: SelectionArea(
-                                                child: SingleChildScrollView(
-                                                  controller: scroll,
-                                                  padding: const EdgeInsets.fromLTRB(
-                                                    Space.md,
-                                                    Space.xs,
-                                                    Space.md,
-                                                    Space.md,
-                                                  ),
-                                                  child: Column(
-                                                    crossAxisAlignment:
-                                                        CrossAxisAlignment.stretch,
-                                                    children: [
-                                                      if (loaded &&
-                                                          turns.isEmpty &&
-                                                          copied.isEmpty)
-                                                        _welcome(
-                                                          context,
-                                                          assistant,
-                                                        ),
-                                                      for (final turn in [
-                                                        ...turns,
-                                                        ...copied,
-                                                      ])
-                                                        _bubble(
-                                                          turn,
-                                                          prefs: prefs,
-                                                          minAnswerHeight: identical(turn, anchoredTail) &&
-                                                              turn['id'] == _anchorTurnId ? minResponseHeight : 0,
-                                                        ),
-                                                    ],
+                              ),
+                              clipBehavior: Clip.antiAlias,
+                              child: Stack(
+                                children: [
+                                  SafeArea(
+                                    left: false,
+                                    top: false,
+                                    child: Column(
+                                      children: [
+                                        _header(context, assistant),
+                                        Expanded(
+                                          child: Stack(
+                                            children: [
+                                              MediaQuery(
+                                                data: MediaQuery.of(context).copyWith(
+                                                  textScaler: TextScaler.linear(
+                                                    MediaQuery.textScalerOf(context)
+                                                            .scale(1) *
+                                                        (prefs?.chatTextScale ?? 1.0),
                                                   ),
                                                 ),
-                                              ),
-                                            ),
-                                            if (_showScrollDown)
-                                              Positioned(
-                                                right: Space.md,
-                                                bottom: Space.sm,
-                                                child: Material(
-                                                  key: const ValueKey(
-                                                    'drawer-scroll-bottom',
-                                                  ),
-                                                  color: cs.surfaceContainerHighest,
-                                                  elevation: 3,
-                                                  shadowColor: cs.shadow
-                                                      .withValues(alpha: 0.18),
-                                                  shape: CircleBorder(
-                                                    side: BorderSide(
-                                                      color: cs.outlineVariant
-                                                          .withValues(alpha: 0.6),
+                                                child: SelectionArea(
+                                                  child: SingleChildScrollView(
+                                                    controller: scroll,
+                                                    padding: const EdgeInsets.fromLTRB(
+                                                      Space.md,
+                                                      Space.xs,
+                                                      Space.md,
+                                                      Space.md,
                                                     ),
-                                                  ),
-                                                  clipBehavior: Clip.antiAlias,
-                                                  child: IconButton(
-                                                    tooltip: l10n.drawerScrollToBottom,
-                                                    visualDensity:
-                                                        VisualDensity.compact,
-                                                    iconSize: 18,
-                                                    onPressed: scrollToBottom,
-                                                    icon: Icon(
-                                                      Icons
-                                                          .arrow_downward_rounded,
-                                                      color: cs.onSurface,
+                                                    child: Column(
+                                                      crossAxisAlignment:
+                                                          CrossAxisAlignment.stretch,
+                                                      children: [
+                                                        if (loaded &&
+                                                            turns.isEmpty &&
+                                                            copied.isEmpty)
+                                                          _welcome(
+                                                            context,
+                                                            assistant,
+                                                          ),
+                                                        for (final turn in [
+                                                          ...turns,
+                                                          ...copied,
+                                                        ])
+                                                          _bubble(
+                                                            turn,
+                                                            prefs: prefs,
+                                                            minAnswerHeight: identical(turn, anchoredTail) &&
+                                                                turn['id'] == _anchorTurnId ? minResponseHeight : 0,
+                                                          ),
+                                                      ],
                                                     ),
                                                   ),
                                                 ),
                                               ),
-                                          ],
-                                        ),
-                                      ),
-                                      _composer(context, box),
-                                    ],
-                                  ),
-                                ),
-                                if (!compact)
-                                  Positioned(
-                                    left: 0,
-                                    top: 0,
-                                    bottom: 0,
-                                    width: 8,
-                                    child: Tooltip(
-                                      message: l10n.drawerResize,
-                                      waitDuration:
-                                          const Duration(milliseconds: 600),
-                                      child: MouseRegion(
-                                        cursor: SystemMouseCursors.resizeLeftRight,
-                                        onEnter: (_) => setResizeHover(true),
-                                        onExit: (_) => setResizeHover(false),
-                                        child: GestureDetector(
-                                          key: const ValueKey(
-                                            'drawer-resize-handle',
+                                              if (_showScrollDown)
+                                                Positioned(
+                                                  right: Space.md,
+                                                  bottom: Space.sm,
+                                                  child: Material(
+                                                    key: const ValueKey(
+                                                      'drawer-scroll-bottom',
+                                                    ),
+                                                    color: cs.surfaceContainerHighest,
+                                                    elevation: 3,
+                                                    shadowColor: cs.shadow
+                                                        .withValues(alpha: 0.18),
+                                                    shape: CircleBorder(
+                                                      side: BorderSide(
+                                                        color: cs.outlineVariant
+                                                            .withValues(alpha: 0.6),
+                                                      ),
+                                                    ),
+                                                    clipBehavior: Clip.antiAlias,
+                                                    child: IconButton(
+                                                      tooltip: l10n.drawerScrollToBottom,
+                                                      visualDensity:
+                                                          VisualDensity.compact,
+                                                      iconSize: 18,
+                                                      onPressed: scrollToBottom,
+                                                      icon: Icon(
+                                                        Icons
+                                                            .arrow_downward_rounded,
+                                                        color: cs.onSurface,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ),
+                                            ],
                                           ),
-                                          behavior: HitTestBehavior.translucent,
-                                          onHorizontalDragUpdate: (d) =>
-                                              resizeDrawer(
-                                                d.delta.dx,
-                                                box.maxWidth,
-                                              ),
-                                          onHorizontalDragEnd: (_) =>
-                                              finishResizeDrawer(prefs),
-                                          onHorizontalDragCancel: () =>
-                                              finishResizeDrawer(prefs),
-                                          child: AnimatedContainer(
-                                            duration: Motion.durationOf(
-                                              context,
-                                              Motion.short2,
+                                        ),
+                                        _composer(context, box),
+                                      ],
+                                    ),
+                                  ),
+                                  if (!compact)
+                                    Positioned(
+                                      left: 0,
+                                      top: 0,
+                                      bottom: 0,
+                                      width: 8,
+                                      child: Tooltip(
+                                        message: l10n.drawerResize,
+                                        waitDuration:
+                                            const Duration(milliseconds: 600),
+                                        child: MouseRegion(
+                                          cursor: SystemMouseCursors.resizeLeftRight,
+                                          onEnter: (_) => setResizeHover(true),
+                                          onExit: (_) => setResizeHover(false),
+                                          child: GestureDetector(
+                                            key: const ValueKey(
+                                              'drawer-resize-handle',
                                             ),
-                                            alignment: Alignment.centerLeft,
-                                            child: Container(
-                                              width: _resizing || _resizeHover
-                                                  ? 3
-                                                  : 0,
-                                              color: cs.primary.withValues(
-                                                alpha: _resizing ? 0.55 : 0.25,
+                                            behavior: HitTestBehavior.translucent,
+                                            onHorizontalDragUpdate: (d) =>
+                                                resizeDrawer(
+                                                  d.delta.dx,
+                                                  box.maxWidth,
+                                                ),
+                                            onHorizontalDragEnd: (_) =>
+                                                finishResizeDrawer(prefs),
+                                            onHorizontalDragCancel: () =>
+                                                finishResizeDrawer(prefs),
+                                            child: AnimatedContainer(
+                                              duration: Motion.durationOf(
+                                                context,
+                                                Motion.short2,
+                                              ),
+                                              alignment: Alignment.centerLeft,
+                                              child: Container(
+                                                width: _resizing || _resizeHover
+                                                    ? 3
+                                                    : 0,
+                                                color: cs.primary.withValues(
+                                                  alpha: _resizing ? 0.55 : 0.25,
+                                                ),
                                               ),
                                             ),
                                           ),
                                         ),
                                       ),
                                     ),
-                                  ),
-                              ],
+                                ],
+                              ),
                             ),
                           ),
                         ),
