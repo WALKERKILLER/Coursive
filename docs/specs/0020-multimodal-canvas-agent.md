@@ -1,6 +1,7 @@
 # Multimodal canvas agent and drawing controls
 
 Artifact-Version: 1
+Spec-Revision: 2
 Status: Approved
 Approved-By: local deployment owner (upstream maintainer review pending), explicit chat approval on 2026-10-29
 
@@ -13,6 +14,8 @@ Extend the existing Flutter study canvas into a workspace that exposes task-rele
 The owner requested this scope in chat on 2026-10-29. This contract amends the no-agent-canvas-write scope of [0019](0019-lecture-study-canvas.md) only for user-triggered canvas runs. Existing chat tools, note-overwrite guards, transcript coverage guards, resident memory and applied-action permissions retain their own contracts.
 
 ## Contract
+
+The built-in drawer follows the [workspace scope and visual consent contract](0040-canvas-ai-drawer-and-layered-memory.md#workspace-tools). The selection rules below apply to selection-based runs.
 
 Canvas context contains workspace/lecture identity, focused and explicitly selected object identifiers, selected text ranges, selected world/normalized object regions, selected stroke identifiers, current video time or an explicit interval, source anchors, availability and bounded excerpts. A reviewable context picker appears before inference and lets the user remove sources, include nearby lecture transcript and authorize visual attachments. Hidden layers and unselected material are excluded. When nothing is selected, explain the default current-video context rather than silently reading all canvas cards.
 

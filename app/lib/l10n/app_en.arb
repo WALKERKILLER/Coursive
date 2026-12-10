@@ -1,4 +1,38 @@
 {
+  "workspaceModelVision": "Image input",
+  "workspaceAutomatic": "Detect automatically",
+  "workspaceEnabled": "On",
+  "workspaceDisabled": "Off",
+  "workspaceVisuals": "Allow canvas and original images",
+  "workspaceAutomaticDelivery": "Apply reversible changes automatically",
+  "workspaceReviewedDelivery": "Review changes before applying",
+  "workspaceCurrentView": "Current view",
+  "workspaceEnableRetry": "Enable images and retry",
+  "workspaceConfigureVision": "Select a vision model",
+  "workspaceCards": "Canvas cards",
+  "workspaceMaterials": "Materials and lessons",
+  "workspacePage": "Choose a page",
+  "workspaceActivity": "Activity",
+  "workspaceApply": "Apply to canvas",
+  "workspaceLocate": "Locate",
+  "workspaceUndo": "Undo",
+  "workspaceUpdated": "Canvas updated",
+  "workspaceAdded": "Added {count} cards",
+  "workspaceSteps": "Completed {count} steps",
+  "@workspaceAdded": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@workspaceSteps": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "deskActualQuiz": "Open quiz and record score",
   "deskUnreadableReceipts": "Skipped {count} unreadable receipts.",
   "@deskUnreadableReceipts": {"placeholders": {"count": {"type": "int"}}},

@@ -38,6 +38,7 @@ type catalogInput struct {
 	Kinds           []string `json:"kinds"`
 }
 type evidenceRead struct {
+	ImageHash string                       `json:"image_hash,omitempty"`
 	Tool      string                       `json:"tool"`
 	Canvas    string                       `json:"canvas"`
 	Args      catalogInput                 `json:"args,omitempty"`
@@ -57,6 +58,9 @@ type evidenceStore struct {
 }
 
 func (s *evidenceStore) issue(session, task string, until time.Time, read evidenceRead) (string, error) {
+	if read.Tool == "" || read.Canvas == "" || read.Version == "" || read.Anchor.ID == "" {
+		return "", library.ErrStudyInvalid
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.items == nil {

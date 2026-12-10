@@ -67,6 +67,7 @@ sealed class CoursiveRef {
       return FileRef(query['file']!, citation: {
         'canvas': seg.first, 'file': query['file']!, 'sha256': query['sha256']!,
         if (query['page'] != null) 'page': query['page']!,
+        if (query['lecture_id'] != null) 'lecture_id': query['lecture_id']!,
         if (query['start'] != null) 'start': query['start']!,
         if (query['end'] != null) 'end': query['end']!,
       });

@@ -253,47 +253,7 @@ func (s *Server) runDeskTool(w http.ResponseWriter, r *http.Request, ctx context
 		if e != nil {
 			return nil, e
 		}
-		layers := map[string]bool{}
-		for _, l := range d.Layers {
-			layers[l.ID] = l.Visible
-		}
-		cards := []map[string]any{}
-		visible := map[string]bool{}
-		page := map[string]bool{}
-		n := 0
-		attached := map[string]bool{}
-		for _, v := range d.Strokes {
-			if v.Anchor != "" {
-				attached[v.Anchor] = true
-			}
-		}
-		for _, c := range d.Objects {
-			if !layers[c.Layer] {
-				continue
-			}
-			visible[c.ID] = true
-			n++
-			if n <= q.Offset || len(cards) >= 80 {
-				continue
-			}
-			title := c.HeaderTitle
-			if title == "" {
-				title = c.Title
-			}
-			excerpt := []rune(strings.TrimSpace(c.Text))
-			if len(excerpt) > 100 {
-				excerpt = excerpt[:100]
-			}
-			page[c.ID] = true
-			cards = append(cards, map[string]any{"id": c.ID, "type": c.Type, "layer": c.Layer, "title": title, "summary": string(excerpt), "x": c.X, "y": c.Y, "w": c.W, "h": c.H, "rotation": c.Rotation, "anchored_ink": attached[c.ID], "locked": c.PositionLocked})
-		}
-		edges := []library.StudyConnection{}
-		for _, edge := range d.Connections {
-			if visible[edge.From] && visible[edge.To] && (page[edge.From] || page[edge.To]) {
-				edges = append(edges, edge)
-			}
-		}
-		return map[string]any{"canvas_id": canvasForDesk(g.Kind, g.ID), "ink_bounds": deskInkBounds(d), "base": d.BaseHash, "revision": d.Revision, "layers": slices.DeleteFunc(slices.Clone(d.Layers), func(l library.StudyLayer) bool { return !l.Visible }), "cards": cards, "connections": edges, "total": n, "selection_image": g.Image != ""}, nil
+		return deskCanvasMap(d, g, q.Offset, ""), nil
 	case "source_slice", "locate":
 		var q struct {
 			Card     string    `json:"card"`
@@ -455,6 +415,15 @@ func (s *Server) stageDeskDraft(w http.ResponseWriter, r *http.Request, ctx cont
 			g.Task = digest([]byte(library.NewID()))[:32]
 		} else {
 			g.Task = digest([]byte(canvasForDesk(g.Kind, g.ID) + "|propose|" + q.RequestID))[:32]
+		}
+	}
+	if r.PathValue("tool") == "propose_canvas_changes" {
+		for _, op := range q.Operations {
+			switch op.Op {
+			case "add", "update", "remove", "connect", "disconnect", "add_quiz_card":
+			default:
+				return nil, badRequest("不支持这种画布修改")
+			}
 		}
 	}
 	if e := s.describeRichOperations(ctx, g, q.Operations); e != nil {

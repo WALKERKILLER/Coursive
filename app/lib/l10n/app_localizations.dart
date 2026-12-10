@@ -98,6 +98,126 @@ abstract class AppLocalizations {
     Locale('zh'),
   ];
 
+  /// No description provided for @workspaceModelVision.
+  ///
+  /// In zh, this message translates to:
+  /// **'支持看图'**
+  String get workspaceModelVision;
+
+  /// No description provided for @workspaceAutomatic.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动识别'**
+  String get workspaceAutomatic;
+
+  /// No description provided for @workspaceEnabled.
+  ///
+  /// In zh, this message translates to:
+  /// **'开启'**
+  String get workspaceEnabled;
+
+  /// No description provided for @workspaceDisabled.
+  ///
+  /// In zh, this message translates to:
+  /// **'关闭'**
+  String get workspaceDisabled;
+
+  /// No description provided for @workspaceVisuals.
+  ///
+  /// In zh, this message translates to:
+  /// **'允许查看画布与课件画面'**
+  String get workspaceVisuals;
+
+  /// No description provided for @workspaceAutomaticDelivery.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动应用可撤销的修改'**
+  String get workspaceAutomaticDelivery;
+
+  /// No description provided for @workspaceReviewedDelivery.
+  ///
+  /// In zh, this message translates to:
+  /// **'画布修改需点击应用'**
+  String get workspaceReviewedDelivery;
+
+  /// No description provided for @workspaceCurrentView.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前视图'**
+  String get workspaceCurrentView;
+
+  /// No description provided for @workspaceEnableRetry.
+  ///
+  /// In zh, this message translates to:
+  /// **'开启画布看图并重试'**
+  String get workspaceEnableRetry;
+
+  /// No description provided for @workspaceConfigureVision.
+  ///
+  /// In zh, this message translates to:
+  /// **'切换支持看图的模型'**
+  String get workspaceConfigureVision;
+
+  /// No description provided for @workspaceCards.
+  ///
+  /// In zh, this message translates to:
+  /// **'当前画布卡片'**
+  String get workspaceCards;
+
+  /// No description provided for @workspaceMaterials.
+  ///
+  /// In zh, this message translates to:
+  /// **'素材与关联课程'**
+  String get workspaceMaterials;
+
+  /// No description provided for @workspacePage.
+  ///
+  /// In zh, this message translates to:
+  /// **'指定页码'**
+  String get workspacePage;
+
+  /// No description provided for @workspaceActivity.
+  ///
+  /// In zh, this message translates to:
+  /// **'本轮工具活动'**
+  String get workspaceActivity;
+
+  /// No description provided for @workspaceApply.
+  ///
+  /// In zh, this message translates to:
+  /// **'应用到画布'**
+  String get workspaceApply;
+
+  /// No description provided for @workspaceLocate.
+  ///
+  /// In zh, this message translates to:
+  /// **'定位查看'**
+  String get workspaceLocate;
+
+  /// No description provided for @workspaceUndo.
+  ///
+  /// In zh, this message translates to:
+  /// **'一键撤销'**
+  String get workspaceUndo;
+
+  /// No description provided for @workspaceUpdated.
+  ///
+  /// In zh, this message translates to:
+  /// **'已更新画布'**
+  String get workspaceUpdated;
+
+  /// No description provided for @workspaceAdded.
+  ///
+  /// In zh, this message translates to:
+  /// **'新增 {count} 张卡片'**
+  String workspaceAdded(int count);
+
+  /// No description provided for @workspaceSteps.
+  ///
+  /// In zh, this message translates to:
+  /// **'已完成 {count} 项操作'**
+  String workspaceSteps(int count);
+
   /// No description provided for @deskActualQuiz.
   ///
   /// In zh, this message translates to:
@@ -14926,7 +15046,7 @@ abstract class AppLocalizations {
   /// No description provided for @drawerScope.
   ///
   /// In zh, this message translates to:
-  /// **'正在看：本轮选区（{count} 项）· 本画布骨架'**
+  /// **'当前画布 · {count} 个手动引用'**
   String drawerScope(int count);
 
   /// No description provided for @drawerRegion.

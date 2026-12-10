@@ -2,6 +2,7 @@ package server
 
 import (
 	"math"
+	"slices"
 	"strings"
 
 	"github.com/walkerkiller/coursive/daemon/internal/library"
@@ -90,6 +91,12 @@ func deskInkBounds(d library.StudyDocument) []inkBox {
 
 func deskAnnotations(d library.StudyDocument) []map[string]any {
 	v := visibleDesk(d)
+	hiddenCards := map[string]bool{}
+	for _, card := range d.Objects {
+		if !v.layers[card.Layer] {
+			hiddenCards[card.ID] = true
+		}
+	}
 	out := []map[string]any{}
 	for _, c := range d.Objects {
 		if !v.layers[c.Layer] {
@@ -107,6 +114,9 @@ func deskAnnotations(d library.StudyDocument) []map[string]any {
 		}
 		anchors := []map[string]any{}
 		for _, a := range c.Sources {
+			if hiddenCards[a.ObjectID] {
+				continue
+			}
 			source, ok := v.cards[a.ObjectID]
 			state := "unavailable"
 			if ok {
@@ -129,4 +139,48 @@ func deskAnnotations(d library.StudyDocument) []map[string]any {
 		}
 	}
 	return out
+}
+
+func deskCanvasMap(d library.StudyDocument, g deskGrant, offset int, query string) map[string]any {
+	v := visibleDesk(d)
+	cards := []map[string]any{}
+	page := map[string]bool{}
+	n := 0
+	attached := map[string]bool{}
+	for _, stroke := range d.Strokes {
+		if stroke.Anchor != "" && v.stroke(stroke) {
+			attached[stroke.Anchor] = true
+		}
+	}
+	for _, c := range d.Objects {
+		if !v.layers[c.Layer] {
+			continue
+		}
+		if query != "" && !strings.Contains(strings.ToLower(c.HeaderTitle+" "+c.Title+" "+c.Type), query) {
+			continue
+		}
+		n++
+		if n <= offset || len(cards) >= 80 {
+			continue
+		}
+		title := c.HeaderTitle
+		if title == "" {
+			title = c.Title
+		}
+		excerpt := []rune(strings.TrimSpace(c.Text))
+		if len(excerpt) > 100 {
+			excerpt = excerpt[:100]
+		}
+		page[c.ID] = true
+		cards = append(cards, map[string]any{"id": c.ID, "type": c.Type, "layer": c.Layer, "title": title, "summary": string(excerpt), "x": c.X, "y": c.Y, "w": c.W, "h": c.H, "rotation": c.Rotation, "anchored_ink": attached[c.ID], "locked": c.PositionLocked, "page": c.Page, "page_count": c.PageCount})
+	}
+	edges := []library.StudyConnection{}
+	for _, edge := range d.Connections {
+		_, fromVisible := v.cards[edge.From]
+		_, toVisible := v.cards[edge.To]
+		if fromVisible && toVisible && (page[edge.From] || page[edge.To]) {
+			edges = append(edges, edge)
+		}
+	}
+	return map[string]any{"canvas_id": canvasForDesk(g.Kind, g.ID), "ink_bounds": deskInkBounds(d), "base": d.BaseHash, "revision": d.Revision, "layers": slices.DeleteFunc(slices.Clone(d.Layers), func(l library.StudyLayer) bool { return !l.Visible }), "cards": cards, "connections": edges, "total": n, "selection_image": g.Image != ""}
 }

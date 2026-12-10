@@ -20,6 +20,36 @@ class _CanvasDrawerState extends State<_CanvasDrawer> {
   List<Map<String, dynamic>> turns = [];
   final copied = <Map<String, dynamic>>[];
   List<String> matches = [];
+  List<StudyCard> cardMatches = [];
+  List<Map> lessonMatches = [];
+  String? ignoredFocus;
+  bool localVisuals = true, localAutoApply = false;
+  final activityExpanded = <String>{};
+  bool get visuals => context.read<UiPrefs?>()?.drawerVisuals ?? localVisuals;
+  bool get autoApply => context.read<UiPrefs?>()?.drawerAutoApply ?? localAutoApply;
+  void setVisuals(bool on) {
+    context.read<UiPrefs?>()?.update((p) => p.drawerVisuals = on);
+    setState(() => localVisuals = on);
+  }
+  void toggleDelivery() {
+    final on = !autoApply;
+    context.read<UiPrefs?>()?.update((p) => p.drawerAutoApply = on);
+    setState(() => localAutoApply = on);
+  }
+  Future<void> undoQuiz(Map turn, Map quiz) async {
+    try {
+      final result = await api.post('${api.canvasPath(canvas)}/workspace-quiz/undo', {
+        'session_id': session, 'turn_id': turn['id'], 'quiz_id': quiz['quiz_id'],
+      }) as Map;
+      if (!mounted) return;
+      if (result['undone'] != true) {owner._toast(l10n.bridgeRetained); return;}
+      setState(() => quiz['undone'] = true);
+      await _save(turns);
+    } catch (e) {if (mounted) owner._toast(l10n.deskUndoFailed('$e'));}
+  }
+
+  void toggleActivity(String id) => setState(() { if (!activityExpanded.remove(id)) activityExpanded.add(id); });
+  void ignoreFocus(String id) => setState(() => ignoredFocus = id);
   bool expanded = false, pinned = false, busy = false, loaded = false;
   double? _dragWidth;
   double _prefWidth = 0;
@@ -372,6 +402,10 @@ class _CanvasDrawerState extends State<_CanvasDrawer> {
   });
   void removeChip(Map chip) => setState(() {
     chips.remove(chip);
+    final focus = ambientFocus;
+    if (focus != null && focus['object_id'] == chip['object_id']) {
+      ignoredFocus = focus['id'] as String;
+    }
     snapshots.remove(chip['id']);
     approvedImages.remove(chip['id']);
   });
@@ -414,9 +448,16 @@ class _CanvasDrawerState extends State<_CanvasDrawer> {
     debounce?.cancel();
     final term = RegExp(r'(?:^|\s)@([^@\n]*)$').firstMatch(value)?.group(1);
     if (term == null) {
-      setState(() => matches = []);
+      setState(() {matches = [];cardMatches = [];lessonMatches = [];});
       return;
     }
+    final query = term.trim().toLowerCase();
+    final doc = owner.document;
+    setState(() {
+      matches = []; lessonMatches = [];
+      cardMatches = doc?.cards.where((c) => c.onCanvas && doc.visible(c.layer) &&
+          owner._cardHeader(c).toLowerCase().contains(query)).take(8).toList() ?? [];
+    });
     debounce = Timer(const Duration(milliseconds: 140), () async {
       try {
         final result = await api.listCanvasFolder(canvas, '', term.trim());
@@ -429,6 +470,13 @@ class _CanvasDrawerState extends State<_CanvasDrawer> {
                 item['path'] as String,
           ].take(8).toList(),
         );
+        final scope = result['owner_canvas_id'];
+        if (scope is String && scope.startsWith('course:')) {
+          final rows = await api.get('${api.canvasPath(canvas)}/course-resources', {'q': query}) as List;
+          if (!mounted || searchTicket != ticket) return;
+          setState(() => lessonMatches = rows.whereType<Map>().toList());
+
+        }
       } catch (error) {
         if (mounted && ticket == searchTicket) {
           setState(() => problem = '$error');
@@ -489,6 +537,9 @@ class _CanvasDrawerState extends State<_CanvasDrawer> {
       for (final c in (retryTurn['chips'] as List? ?? []).whereType<Map>())
         Map<String, dynamic>.from(c),
     ];
+    final ambient = retryTurn == null ? ambientFocus : retryTurn['ambient_focus'];
+    final useVisuals = visuals;
+    final apply = autoApply;
     final inheriting = retryTurn == null ? List.of(copied) : <Map<String, dynamic>>[];
     final receiptTurn = retryTurn ?? turns.lastOrNull;
     final receipts = {
@@ -529,7 +580,7 @@ class _CanvasDrawerState extends State<_CanvasDrawer> {
       for (final c in focus) {
         if (!mounted || cancelling) break;
         final shot = images[c['id']];
-        final a = shot == null ? receipts[c['attachment_id']] : await shot.upload(api, workspace);
+        final a = !useVisuals ? null : shot == null ? receipts[c['attachment_id']] : await shot.upload(api, workspace);
         if (a != null) attachments.add(a);
         archived.add({...c, if (a != null) 'attachment_id': a['id']});
       }
@@ -543,6 +594,7 @@ class _CanvasDrawerState extends State<_CanvasDrawer> {
         'state': interrupted ? 'cancelled' : 'preparing',
         'context_scope': 'selected',
         'chips': archived,
+        if (ambient != null) 'ambient_focus': ambient,
         'attachments': attachments,
       };
       if (interrupted) {
@@ -619,6 +671,9 @@ class _CanvasDrawerState extends State<_CanvasDrawer> {
             viewport.height,
           ],
           'chips': archived,
+          if (ambient != null) 'ambient_focus': ambient,
+          'allow_visuals': useVisuals,
+          'auto_apply': apply,
         },
       }) as Map;
       if (!mounted || cancelling) {
@@ -639,7 +694,7 @@ class _CanvasDrawerState extends State<_CanvasDrawer> {
           approvedImages.remove(c['id']);
         }
         if (preset == null && input.text == draft) input.clear();
-        matches = [];
+        matches = []; cardMatches = []; lessonMatches = [];
         searchTicket++;
         _anchorTurnId = id;
         next['result'] = {'run_id': run};
@@ -678,6 +733,7 @@ class _CanvasDrawerState extends State<_CanvasDrawer> {
       final live = '${status['answer'] ?? ''}';
       final partial = '${status['partial_answer'] ?? ''}';
       turn['answer'] = live.isNotEmpty ? live : partial;
+      if (status['activities'] is List) turn['activities'] = status['activities'];
       final liveThinking = '${status['thinking'] ?? ''}';
       if (liveThinking.isNotEmpty) {
         turn['thinking'] = liveThinking;
@@ -686,6 +742,8 @@ class _CanvasDrawerState extends State<_CanvasDrawer> {
         }
       }
       if (!['preparing', 'running'].contains(state)) {
+        activityExpanded.remove(turn['id']);
+        turn.remove('activities');
         turn.addAll({
           'state': state,
           'result': status,

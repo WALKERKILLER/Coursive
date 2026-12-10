@@ -46,6 +46,8 @@ class UiPrefs extends ChangeNotifier {
   GptMarkdownAnimation streamAnimation = GptMarkdownAnimation.fade;
   double chatTextScale = 1.0;
   double drawerWidth = 0;
+  bool drawerVisuals = true;
+  bool drawerAutoApply = false;
   bool assistantDocked = true;
 
   // Course page: lectures run from the first to the last unless flipped.
@@ -120,6 +122,8 @@ class UiPrefs extends ChangeNotifier {
     showThinking = m['showThinking'] ?? true;
     streamAnimation = GptMarkdownAnimation.values.byName(m['streamAnimation'] ?? streamAnimation.name);
     chatTextScale = (m['chatTextScale'] ?? 1.0).toDouble();
+    drawerVisuals = m['drawerVisuals'] ?? true;
+    drawerAutoApply = m['drawerAutoApply'] ?? false;
     drawerWidth = (m['drawerWidth'] ?? 0).toDouble();
     assistantDocked = m['assistantDocked'] ?? true;
     lecturesNewestFirst = m['lecturesNewestFirst'] ?? false;
@@ -164,6 +168,8 @@ class UiPrefs extends ChangeNotifier {
         'streamAnimation': streamAnimation.name,
         'chatTextScale': chatTextScale,
         'drawerWidth': drawerWidth,
+        'drawerVisuals': drawerVisuals,
+        'drawerAutoApply': drawerAutoApply,
         'assistantDocked': assistantDocked,
         'lecturesNewestFirst': lecturesNewestFirst,
         'defaultSpeed': defaultSpeed,

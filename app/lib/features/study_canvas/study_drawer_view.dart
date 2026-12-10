@@ -353,6 +353,18 @@ extension _DrawerView on _CanvasDrawerState {
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
+                      IconButton(
+                        key: const ValueKey('drawer-visuals'), visualDensity: VisualDensity.compact,
+                        tooltip: l10n.workspaceVisuals, isSelected: visuals,
+                        onPressed: busy ? null : () => setVisuals(!visuals),
+                        icon: Icon(visuals ? Icons.visibility_outlined : Icons.visibility_off_outlined, size: 17),
+                      ),
+                      IconButton(
+                        visualDensity: VisualDensity.compact,
+                        tooltip: autoApply ? l10n.workspaceAutomaticDelivery : l10n.workspaceReviewedDelivery,
+                        onPressed: busy ? null : toggleDelivery,
+                        icon: Icon(autoApply ? Icons.bolt : Icons.rate_review_outlined, size: 17),
+                      ),
                       if (owner._regionSelection != null && snapshots.isEmpty)
                         TextButton.icon(
                           style: TextButton.styleFrom(
@@ -408,6 +420,13 @@ extension _DrawerView on _CanvasDrawerState {
                         ],
                       ),
                     ),
+                  if (ambientFocus case final focus?)
+                    Align(alignment: Alignment.centerLeft, child: InputChip(
+                      key: const ValueKey('drawer-ambient-focus'), visualDensity: VisualDensity.compact,
+                      avatar: const Icon(Icons.center_focus_weak, size: 16),
+                      label: Text('${l10n.workspaceCurrentView} · ${focus['label']}', maxLines: 1, overflow: TextOverflow.ellipsis),
+                      onDeleted: () => ignoreFocus(focus['id'] as String),
+                    )),
                   if (chips.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.fromLTRB(
@@ -463,40 +482,8 @@ extension _DrawerView on _CanvasDrawerState {
                         ],
                       ),
                     ),
-                  if (matches.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(
-                        Space.xs,
-                        Space.xs,
-                        Space.xs,
-                        0,
-                      ),
-                      child: Material(
-                        color: cs.surfaceContainerLow,
-                        borderRadius: BorderRadius.circular(Corners.lg),
-                        clipBehavior: Clip.antiAlias,
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            for (final path in matches)
-                              ListTile(
-                                dense: true,
-                                visualDensity: VisualDensity.compact,
-                                title: Text(
-                                  path,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                                leading: const Icon(
-                                  Icons.description_outlined,
-                                  size: 16,
-                                ),
-                                onTap: () => chooseFile(path),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
+                  if (matches.isNotEmpty || cardMatches.isNotEmpty || lessonMatches.isNotEmpty)
+                    _resourceMenu(),
                   const SizedBox(height: Space.xs),
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.end,
@@ -965,6 +952,7 @@ extension _DrawerView on _CanvasDrawerState {
     final thinkingOpen = _thinkingExpanded[turnId] ?? false;
 
     final assistantParts = <Widget>[
+      if (_activities(turn).isNotEmpty) _activityList(turn, pending),
       if (showThinking)
         Container(
           key: ValueKey('drawer-thinking-$turnId'),
@@ -1130,6 +1118,22 @@ extension _DrawerView on _CanvasDrawerState {
             ],
           ),
         ),
+      if (turn['result'] case {'recovery_action': {'type': final String type}})
+        ActionChip(
+          label: Text(type == 'enable_visuals' ? l10n.workspaceEnableRetry : l10n.workspaceConfigureVision),
+          onPressed: busy ? null : () async {
+            if (type == 'enable_visuals') { setVisuals(true); await regenerate(turn); }
+            else { await showModelPicker(context); }
+          },
+        ),
+      if (turn['result'] case {'quiz': final Map quiz}) ...[
+        if (quiz['undone'] != true)
+          QuizCard(quiz: Quiz({'id': quiz['quiz_id'], 'title': quiz['title'], 'count': quiz['count']}), dense: true),
+        if (quiz['undone'] != true)
+          TextButton(onPressed: () => undoQuiz(turn, quiz), child: Text(l10n.workspaceUndo))
+        else Text(l10n.commonUndone),
+      ],
+      if (turn['result'] case {'canvas_receipt': final Map receipt}) _receipt(receipt),
       if ('${turn['error'] ?? ''}'.isNotEmpty)
         Container(
           margin: const EdgeInsets.only(top: Space.sm),
@@ -1172,7 +1176,7 @@ extension _DrawerView on _CanvasDrawerState {
                 },
                 icon: const Icon(Icons.copy_rounded),
               ),
-            if (answer.isNotEmpty && state == 'done')
+            if (answer.isNotEmpty && state == 'done' && turn['result']?['canvas_receipt'] == null && turn['result']?['quiz'] == null)
               IconButton(
                 visualDensity: VisualDensity.compact,
                 iconSize: 18,

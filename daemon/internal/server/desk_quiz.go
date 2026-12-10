@@ -155,6 +155,9 @@ func (s *Server) verifyQuizEvidence(ctx context.Context, p evidenceRead) error {
 		if e != nil {
 			return e
 		}
+		if p.ImageHash != "" {
+			return nil
+		}
 		if p.Anchor.Kind == "pdf" && p.Anchor.Page > 0 && text != "" {
 			d, e := s.Lib.StudyCanvas(ctx, id)
 			if e != nil {
@@ -198,6 +201,9 @@ func quizEvidenceLink(p evidenceRead) string {
 		return "coursive://" + host + "/" + url.PathEscape(id) + "/" + url.PathEscape(p.Anchor.ObjectID)
 	}
 	q := url.Values{"sha256": {p.Version}}
+	if p.Args.Lecture != "" {
+		q.Set("lecture_id", p.Args.Lecture)
+	}
 	if p.Args.Path != "" {
 		q.Set("file", p.Args.Path)
 	}
@@ -274,7 +280,7 @@ func (s *Server) quizMaterialCitation(_ http.ResponseWriter, r *http.Request) (a
 		if e != nil {
 			return nil, library.ErrStudyInvalid
 		}
-		p, proof, e := s.deskMaterialPage(r.Context(), canvas, file, page)
+		p, proof, e := s.drawerPage(r.Context(), canvas, q.Get("lecture_id"), file, page)
 		if e != nil {
 			return nil, e
 		}

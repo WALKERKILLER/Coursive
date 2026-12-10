@@ -20,6 +20,43 @@ func boundDraft(f *appFixture, scope string, ops []map[string]any, want int) map
 	m := f.call("POST", "/desk/tool/canvas_map", scope, map[string]any{}, 200).(map[string]any)
 	return f.call("POST", "/desk/tool/propose", scope, map[string]any{"base": m["base"], "title": "Review", "operations": ops}, want).(map[string]any)
 }
+func TestDeskAnnotationAnchorsDistinguishHiddenAndMissingCards(t *testing.T) {
+	doc := library.StudyDocument{
+		Layers: []library.StudyLayer{{ID: "main", Visible: true}, {ID: "hidden"}},
+		Objects: []library.StudyObject{
+			{ID: "note", Layer: "main", Type: "text", Generation: "markdown-annotation", Sources: []library.StudyAnchor{
+				{ObjectID: "sheet", Quote: "visible"}, {ObjectID: "sheet", Quote: "former text"},
+				{ObjectID: "private", Quote: "hidden"}, {ObjectID: "deleted", Quote: "saved quote"},
+			}},
+			{ID: "sheet", Layer: "main", Text: "visible", Page: 1}, {ID: "private", Layer: "hidden"},
+		},
+	}
+	anchors := deskAnnotations(doc)[0]["anchors"].([]map[string]any)
+	if len(anchors) != 3 || anchors[0]["status"] != "linked" || anchors[1]["status"] != "changed" ||
+		anchors[2]["object_id"] != "deleted" || anchors[2]["status"] != "unavailable" {
+		t.Fatalf("unexpected visible annotation anchors: %v", anchors)
+	}
+	points := [][3]float64{{10, 10, 1}}
+	for _, tc := range []struct {
+		name, layer     string
+		page            int
+		collapsed, want bool
+	}{
+		{"current page", "main", 1, false, true}, {"hidden layer", "hidden", 1, false, false},
+		{"other page", "main", 2, false, false}, {"collapsed card", "main", 1, true, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			doc.Objects[1].Collapsed = tc.collapsed
+			doc.Strokes = []library.StudyStroke{{Layer: tc.layer, Anchor: "sheet", Page: tc.page, Points: points}}
+			m := deskCanvasMap(doc, deskGrant{}, 0, "")
+			cards := m["cards"].([]map[string]any)
+			if cards[1]["anchored_ink"] != tc.want || (len(m["ink_bounds"].([]inkBox)) > 0) != tc.want {
+				t.Fatalf("inconsistent ink visibility: %v", m)
+			}
+		})
+	}
+}
+
 func TestScopedMaterialImportAndSourcedDraft(t *testing.T) {
 	pdftest.RequirePagedRenderer(t)
 	f := newAppFixture(t)
