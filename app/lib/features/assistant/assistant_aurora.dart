@@ -137,7 +137,8 @@ class _AuroraEdgeState extends State<AuroraEdge> with TickerProviderStateMixin {
         ),
         child: child,
       ),
-      child: widget.child,
+      // The edge turns every frame; the content it frames need not repaint.
+      child: RepaintBoundary(child: widget.child),
     );
   }
 }
