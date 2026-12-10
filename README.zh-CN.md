@@ -8,8 +8,8 @@
 
 <h1>Coursive</h1>
 
-<p><strong>面向录播课程的本地优先学习画布</strong><br />
-<sub>把字幕、画面、笔记和 AI 的理解编织成知识网络，像连笔书写一样自由</sub></p>
+<p><strong>本地优先的录播课学习应用</strong><br />
+<sub>文字稿、课件、笔记和助手放在同一张画布上，文件都在你自己的设备里</sub></p>
 
 <p>
 <a href="https://github.com/WALKERKILLER/Coursive/stargazers"><img height="22" src="https://m3-markdown-badges.vercel.app/stars/3/3/WALKERKILLER/Coursive" alt="Stars" /></a>
@@ -38,44 +38,38 @@
 </a>
 
 <p>
-<sub><em>阅读<a href="docs/overview.md">文档</a> · 浏览<a href="https://github.com/WALKERKILLER/coursive-plugins">插件</a> · 关注<a href="docs/migration.md">迁移进度</a> · 参与<a href="https://github.com/WALKERKILLER/Coursive/discussions">讨论</a></em></sub>
+<sub><em>访问<a href="https://co.ryusel.com/zh-cn/">官网</a> · 阅读<a href="docs/overview.md">文档</a> · 浏览<a href="https://github.com/WALKERKILLER/coursive-plugins">插件</a> · 参与<a href="https://github.com/WALKERKILLER/Coursive/discussions">讨论</a></em></sub>
 </p>
 <br />
 
 </div>
 
-> **注意**：Coursive 正在逐个模块迁入本仓库。每个部分重构完成后，代码会连同完整的提交历史一起迁入。在此之前，本仓库只包含治理规则、文档、品牌素材和设计契约，暂时没有可安装的版本。
-
 ## 名字的由来
 
-**Coursive** 由 **Course** 和 **Cursive** 组合而成：
-
-- **Course**（课程）：一节课留下的全部内容，包括视频、讲课内容、屏幕上的课件和你的笔记。
-- **Cursive**（连笔书写）：一气呵成的手写体，笔尖不离纸面，每个字母都连着下一个字母。
-- **合在一起**：字幕、画面、笔记和助手的理解不是互不相干的文件，而是同一条连续的笔画。它们写在一张画布上，你可以像手写一样自由地书写。
+**Coursive** 是 **course**（课程）和 **cursive**（连笔字）的组合。一门课会留下录播、文字稿、课件和笔记，Coursive 把它们连在一起，就像连笔字把字母连在一起。
 
 ## Coursive 是什么
 
-Coursive 把课程保存在你自己的设备上，变成可搜索、相互链接的资料，并配有一张画布和一位助手，帮助你思考：
+Coursive 把课程保存在你自己的设备上，让它们可以搜索，并提供一张画布和一个助手来帮你学习：
 
-- **本地优先的课程库**：把课程视频和课件导入你自己的文件夹。可重建的索引让所有内容都能搜索，不需要任何账号。
-- **可信的字幕**：支持云端或完全本地的语音识别，字幕与视频对齐。校对建议由你决定采纳或忽略。
-- **课件与画面**：课件被解析为可搜索的文本。视频按关键帧采样，任何时刻的屏幕内容一点即达。
-- **学习画布**：一张无限画布，承载手写、触控笔笔迹、卡片和摘录。每张卡片都连回对应的时间点、课件页或笔记。
-- **会引用出处的助手**：了解课程内容的对话、大纲、笔记和练习题。每项操作都有记录、可以撤销，审批方式由你选择。
-- **插件**：视图、工具、技能和内容来源都从插件市场安装。下载时自动选择最快的 GitHub 镜像，并校验每个文件。
-- **数据由你掌握**：可以导出到 Markdown 工具、备份，或通过你选择的存储在多台设备间同步课程文件夹。
+- **本地课程库**：把课程视频和课件导入你自己的文件夹。索引可以随时重建，所有内容都能搜索，不需要账号。
+- **文字稿**：语音识别可以用云端服务，也可以完全在本机运行，文字稿与视频对齐。校对建议要你接受才会生效。
+- **课件与画面**：课件上的文字可以搜索，视频按关键帧采样，能看到任意时刻屏幕上的内容。
+- **学习画布**：在无限画布上手写、用触控笔书写、放卡片和摘录。每张卡片都连回对应的时间点、课件页或笔记。
+- **会标出处的助手**：根据课程内容对话、写提纲、整理笔记、出练习题，每一点都标了出处编号。它做的改动可以撤销，哪些操作要先问你由你决定。
+- **插件**：视图、工具、技能和课程来源从插件市场安装。下载时自动选最快的 GitHub 镜像，并校验每个文件。
+- **导出与同步**：可以导出为 Markdown、备份，或通过你选择的存储在多台设备之间同步课程文件夹。
 
 ## 安装
 
-### 从 Releases 安装
+### 下载
 
-每个正式版和预发布版的安装包都附在 [Releases](https://github.com/WALKERKILLER/Coursive/releases) 页面：
+[官网](https://co.ryusel.com/zh-cn/)会按你的系统给出对应的安装包，并选最快的下载线路。每个正式版和预发布版的安装包也都在 [Releases](https://github.com/WALKERKILLER/Coursive/releases) 页面；`latest` 版本以固定文件名保存当前版本的安装包，例如 `releases/download/latest/coursive-windows-x64-setup.exe`（见[发布规则](docs/release-policy.md#the-latest-channel)）。
 
 - **Linux**：AppImage、deb、rpm、Arch 软件包和 tar 包，支持 x64 和 arm64。
 - **Windows**：安装程序和免安装 zip 包。
 - **macOS**：dmg 和 zip 包。应用未经公证，首次打开时请右键点按应用并选择「打开」。
-- **Android**：每种 ABI 一个 APK（arm64-v8a、x86_64）。预发布版 APK 使用临时签名，安装之后的版本需要先卸载，卸载会删除应用数据。
+- **Android**：每种 ABI 一个 APK（arm64-v8a、x86_64）。
 
 ### 从源码构建
 
@@ -89,7 +83,7 @@ cd Coursive
 ./app/build/linux/x64/release/bundle/coursive
 ```
 
-工具链、其他平台和测试命令见 [docs/development.md](docs/development.md) 与 [AGENTS.md](AGENTS.md#commands)。
+工具链、其他平台和测试命令见 [docs/development.md](docs/development.md) 与 [AGENTS.md](AGENTS.md#commands)。官网用 `cd site && npm ci && npm run build` 构建。
 
 ## 目录结构
 
@@ -106,7 +100,8 @@ Coursive/
 │   ├── decisions/      # 架构与流程决策（MADR）
 │   ├── postmortems/    # 事故复盘，每篇都连到防护措施
 │   └── specs/          # 变更契约：Draft → Approved → Implemented
-└── scripts/            # 治理检查和品牌素材导出脚本
+├── scripts/            # 治理检查、发布脚本和品牌素材导出脚本
+└── site/               # 官网（Astro），发布到 GitHub Pages
 ```
 
 应用、守护进程和助手宿主三者的关系见 [docs/architecture.md](docs/architecture.md)。

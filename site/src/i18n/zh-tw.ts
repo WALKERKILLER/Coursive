@@ -190,7 +190,7 @@ export const zhTW: Dict = {
       windows: { name: 'Windows', note: '' },
       macos: { name: 'macOS', note: '應用程式還沒有經過公證。第一次開啟時，按右鍵點選 Coursive 並選擇「打開」。' },
       linux: { name: 'Linux', note: '' },
-      android: { name: 'Android', note: '預覽版使用臨時簽章。安裝較新的版本前需要先解除安裝舊版，這會刪除應用程式裡的資料。' },
+      android: { name: 'Android', note: '' },
     },
     kinds: {
       setup: '安裝程式', winzip: '免安裝版（.zip）', dmg: '磁碟映像（.dmg）', maczip: '應用程式（.zip）', appimage: 'AppImage', deb: 'Debian、Ubuntu（.deb）',
