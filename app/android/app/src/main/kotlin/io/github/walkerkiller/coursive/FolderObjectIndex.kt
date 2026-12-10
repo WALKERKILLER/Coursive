@@ -3,16 +3,17 @@ package io.github.walkerkiller.coursive
 import java.io.FileNotFoundException
 
 /** One SAF tree, accessed under its bridge's request lock. Only immutable object
- * names are indexed. Backups are recovery candidates until successfully renamed. */
+ * names are indexed. Backups are recovery candidates until successfully renamed;
+ * [restore] gets a backup's ID, the object name and the backup's own name. */
 internal class FolderObjectIndex(
     private val directory: (create: Boolean) -> String?,
     private val children: (String) -> Map<String, String>,
-    private val restore: (String, String) -> String,
+    private val restore: (String, String, String) -> String,
     private val now: () -> Long = { System.nanoTime() / 1_000_000 },
 ) {
     private var objectsDirectoryId: String? = null
     private val objects = mutableMapOf<String, String>()
-    private val backups = mutableMapOf<String, Pair<Long, String>>()
+    private val backups = mutableMapOf<String, Triple<Long, String, String>>()
     private var scannedAt = 0L
     private var scannedSize = 0
     private var lastMiss: String? = null
@@ -36,7 +37,7 @@ internal class FolderObjectIndex(
                 val match = BACKUP_NAME.matchEntire(name) ?: continue
                 val hash = match.groupValues[1]
                 val stamp = match.groupValues[2].toLongOrNull() ?: continue
-                if (stamp > (backups[hash]?.first ?: -1)) backups[hash] = stamp to id
+                if (stamp > (backups[hash]?.first ?: -1)) backups[hash] = Triple(stamp, name, id)
             }
         }
         scannedAt = now()
@@ -44,25 +45,40 @@ internal class FolderObjectIndex(
         objectsDirectoryId = parent
     }
 
-    private fun lookup(name: String, writing: Boolean, conditional: Boolean = false): String? {
+    private fun lookup(
+        name: String,
+        writing: Boolean,
+        conditional: Boolean = false,
+        expected: Boolean = false,
+    ): String? {
         // Conditional writes require a live existence check, even after a GET miss.
-        if (objectsDirectoryId == null || conditional) scan(writing)
+        val fresh = objectsDirectoryId == null || conditional
+        if (fresh) scan(writing)
         objects[name]?.let { return it }
-        val expired = now() - scannedAt >= 2_000
-        // During a growing upload, space out full scans geometrically. Repeated
-        // reads of a missing name and idle directories still refresh after expiry.
-        val pairedPut = writing && lastMiss == name
-        val refreshAfterMiss = if (pairedPut) {
-            now() - missedAt >= 2_000 && objects.size == scannedSize
+        val refresh = if (expected) {
+            // A download expects the object: another device may have published it
+            // since the last scan, so a miss is confirmed by a scan of its own.
+            // Only objects that are really absent pay for one.
+            !fresh
         } else {
-            objects.size == missSize || lastMiss == name
+            // An upload probe expects most misses. During a growing upload, space
+            // out full scans geometrically. Repeated reads of a missing name and
+            // idle directories still refresh after expiry.
+            val expired = now() - scannedAt >= 2_000
+            val pairedPut = writing && lastMiss == name
+            val refreshAfterMiss = if (pairedPut) {
+                now() - missedAt >= 2_000 && objects.size == scannedSize
+            } else {
+                objects.size == missSize || lastMiss == name
+            }
+            expired && (refreshAfterMiss || objects.size >= maxOf(1L, 2L * scannedSize))
         }
-        if (expired && (refreshAfterMiss || objects.size >= maxOf(1L, 2L * scannedSize))) {
+        if (refresh) {
             scan(writing)
             objects[name]?.let { return it }
         }
-        backups[name]?.let { (_, backup) ->
-            val id = try { restore(backup, name) } catch (failure: Exception) {
+        backups[name]?.let { (_, backupName, backup) ->
+            val id = try { restore(backup, name, backupName) } catch (failure: Exception) {
                 clear()
                 throw failure
             }
@@ -76,14 +92,16 @@ internal class FolderObjectIndex(
         return null
     }
 
-    fun <T> open(name: String, openDocument: (String) -> T): T {
+    /** [expected] marks a read of an object the caller knows was published (a
+     * download) rather than an upload's probe for whether to publish it. */
+    fun <T> open(name: String, expected: Boolean, openDocument: (String) -> T): T {
         try {
-            val id = lookup(name, false) ?: throw FileNotFoundException(name)
+            val id = lookup(name, false, expected = expected) ?: throw FileNotFoundException(name)
             return try {
                 openDocument(id)
             } catch (_: FileNotFoundException) {
                 clear()
-                val fresh = lookup(name, false) ?: throw FileNotFoundException(name)
+                val fresh = lookup(name, false, expected = expected) ?: throw FileNotFoundException(name)
                 try { openDocument(fresh) } catch (missing: FileNotFoundException) {
                     clear()
                     throw missing

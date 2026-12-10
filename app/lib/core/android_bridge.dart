@@ -57,7 +57,7 @@ abstract final class AndroidBridge {
     try {
       return await use(file);
     } finally {
-      await file.delete();
+      await file.delete().catchError((_) => file);
     }
   }
 

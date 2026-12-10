@@ -45,7 +45,7 @@ class SyncFolderBridge(private val context: Context, private val tree: Uri) {
         return DocumentsContract.getDocumentId(renamed)
     }
     private fun recover(parent: String, name: String): String? =
-        recoverFolderDocument(children(parent), name, ::rename)
+        recoverFolderDocument(children(parent), name, ::displayName, ::rename)
 
     private fun directory(name: String, create: Boolean): String? =
         children(rootId)[name] ?: if (create) {
@@ -60,8 +60,8 @@ class SyncFolderBridge(private val context: Context, private val tree: Uri) {
             it.getString(0)
         } ?: throw SecurityException("文件夹授权失效")
 
-    private val objectIndex = FolderObjectIndex({ directory("objects", it) }, ::children, { id, name ->
-        rename(id, name).also { if (displayName(it) != name) throw java.io.IOException("对象名称已变化，请重试") }
+    private val objectIndex = FolderObjectIndex({ directory("objects", it) }, ::children, { id, name, backupName ->
+        restoreFolderDocument(id, name, backupName, ::rename, ::displayName)
     })
 
     private fun publish(parent: String, name: String, previous: String?, input: InputStream, length: Long): String {
@@ -84,19 +84,12 @@ class SyncFolderBridge(private val context: Context, private val tree: Uri) {
             }
             return publishFolderDocument(tempId, previous, name, "$name.previous-${System.currentTimeMillis()}",
                 rename = { id, target ->
-                    val moved = rename(id, target)
-                    if (id == tempId && target == name) {
-                        published = true
-                        // Some providers choose a numbered sibling if another writer won the name.
-                        // Check this one URI before recording it or retiring the previous version.
-                        if (FolderObjectIndex.OBJECT_NAME.matches(name) && displayName(moved) != name) {
-                            DocumentsContract.deleteDocument(resolver, uri(moved))
-                            throw java.io.IOException("对象名称已被占用，请重试")
-                        }
-                    }
-                    moved
+                    rename(id, target).also { if (id == tempId && target == name) published = true }
                 },
                 delete = { if (!DocumentsContract.deleteDocument(resolver, uri(it))) throw java.io.IOException("旧版本清理失败") },
+                // Some providers choose a numbered sibling if another writer won the name.
+                // Check the one final URI before recording it or retiring the previous version.
+                nameOf = ::displayName,
             )
         } catch (failure: Exception) {
             if (!published) {
@@ -148,7 +141,9 @@ class SyncFolderBridge(private val context: Context, private val tree: Uri) {
                 when (request[0]) {
                     "GET" -> {
                         fun open(id: String) = resolver.openInputStream(uri(id)) ?: throw java.io.IOException("无法打开文件")
-                        val stream = if (objectPath) objectIndex.open(name, ::open) else
+                        // The daemon marks an upload's existence check; other reads expect the object.
+                        val expected = requestUri.getQueryParameter("probe") != "1"
+                        val stream = if (objectPath) objectIndex.open(name, expected, ::open) else
                             open(recover(metadataParent(false), name) ?: throw java.io.FileNotFoundException(path))
                         stream.use { source ->
                             output.write("HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Type: application/octet-stream\r\n\r\n".toByteArray())

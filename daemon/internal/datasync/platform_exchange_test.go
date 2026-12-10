@@ -395,3 +395,33 @@ func TestLegacyWebDAVOnlyFilesReachNewDevices(t *testing.T) {
 		t.Fatal("changed legacy inventory", err)
 	}
 }
+
+// Only upload probes may be answered from the bridge's throttled index; a
+// download must make the bridge look for objects another device wrote.
+func TestAndroidSAFMarksUploadProbes(t *testing.T) {
+	probes := map[string]string{}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == "PUT" {
+			io.Copy(io.Discard, r.Body)
+			return
+		}
+		probes[r.URL.Query().Get("path")] = r.URL.Query().Get("probe")
+		http.NotFound(w, r)
+	}))
+	defer srv.Close()
+	d := newDevice(t)
+	body := "object body"
+	writeFolderTest(t, d.Roots.Data, "note.md", body)
+	abs := filepath.Join(d.Roots.Data, "note.md")
+	f := &folderStorage{&AndroidSAF{srv.URL, "fixture", srv.Client()}}
+	h := fmt.Sprintf("%x", sha256.Sum256([]byte(body)))
+	if uploaded, err := d.ensureObject(t.Context(), f, File{Abs: abs, Size: int64(len(body))}, h); err != nil || !uploaded {
+		t.Fatal(uploaded, err)
+	}
+	if _, err := f.open(t.Context(), "objects/other"); !os.IsNotExist(err) {
+		t.Fatal(err)
+	}
+	if probes["objects/"+h] != "1" || probes["objects/other"] != "" {
+		t.Fatalf("probes %v", probes)
+	}
+}

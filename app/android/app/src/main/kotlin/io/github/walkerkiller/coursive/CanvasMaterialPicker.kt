@@ -27,9 +27,13 @@ internal class CanvasMaterialPicker(private val activity: Activity) {
             result.error("busy", "请选择已打开窗口中的文件", null)
             return
         }
-        val types = if (backup) listOf("application/zip", "application/x-zip-compressed") else call.argument<List<String>>("extensions").orEmpty()
-            .map { MimeTypeMap.getSingleton().getMimeTypeFromExtension(it) ?: "application/octet-stream" }
-            .distinct()
+        val types = if (backup) {
+            listOf("application/zip", "application/x-zip-compressed")
+        } else {
+            call.argument<List<String>>("extensions").orEmpty()
+                .map { MimeTypeMap.getSingleton().getMimeTypeFromExtension(it) ?: "application/octet-stream" }
+                .distinct()
+        }
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = "*/*"

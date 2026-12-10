@@ -18,14 +18,14 @@ class FolderObjectIndexTest {
         val index = FolderObjectIndex(
             directory = { queries++; rows++; "objects-dir" }, // one child in the grant root
             children = { queries++; rows += files.size; files.toMap() },
-            restore = { backup, name ->
+            restore = { backup, name, _ ->
                 files.entries.removeAll { it.value == backup }
                 restorations++
                 (backup + "-restored").also { files[name] = it }
             },
             now = { time },
         )
-        fun read(name: String) = index.open(name) { id ->
+        fun read(name: String, expected: Boolean = true) = index.open(name, expected) { id ->
             if (files[name] != id) throw FileNotFoundException(id)
             id
         }
@@ -48,7 +48,7 @@ class FolderObjectIndexTest {
         repeat(count) {
             val hash = name(it)
             tree.time += 25 // expire the time window repeatedly during this upload
-            assertThrows(FileNotFoundException::class.java) { tree.read(hash) }
+            assertThrows(FileNotFoundException::class.java) { tree.read(hash, false) }
             assertTrue(tree.index.put(hash, false) { parent, previous ->
                 assertEquals("objects-dir", parent)
                 assertNull(previous)
@@ -65,7 +65,7 @@ class FolderObjectIndexTest {
         repeat(count) {
             val hash = name(it)
             tree.time += 3000
-            assertThrows(FileNotFoundException::class.java) { tree.read(hash) }
+            assertThrows(FileNotFoundException::class.java) { tree.read(hash, false) }
             tree.time += 3000
             tree.index.put(hash, false) { _, _ -> hash.also { tree.files[hash] = it } }
         }
@@ -76,13 +76,43 @@ class FolderObjectIndexTest {
         println("slow upload: $count objects, ${tree.queries} directory queries, ${tree.rows} cursor rows")
     }
 
+    @Test fun downloadsDuringAnUploadSeeObjectsWrittenElsewhere() {
+        val tree = Tree()
+        var external = 0
+        repeat(count) {
+            val hash = name(it)
+            tree.time += 25
+            assertThrows(FileNotFoundException::class.java) { tree.read(hash, false) }
+            tree.index.put(hash, false) { _, _ -> "renamed-$it".also { id -> tree.files[hash] = id } }
+            if (it % 50 == 0) {
+                val other = name(count + it)
+                tree.files[other] = "external-$it"
+                assertEquals("external-$it", tree.read(other))
+                external++
+            }
+        }
+        // Each download that misses the index pays one scan; the upload stays bounded.
+        assertTrue(tree.queries <= 32 + 2 * external)
+        println("upload with downloads: $count objects, $external downloads, ${tree.queries} directory queries")
+    }
+
+    @Test fun expectedMissScansOnceAndProbeMissUsesTheIndex() {
+        val tree = Tree()
+        assertThrows(FileNotFoundException::class.java) { tree.read(name(6)) }
+        assertEquals(2, tree.queries)
+        assertThrows(FileNotFoundException::class.java) { tree.read(name(6)) }
+        assertEquals(4, tree.queries)
+        assertThrows(FileNotFoundException::class.java) { tree.read(name(7), false) }
+        assertEquals(4, tree.queries)
+    }
+
     @Test fun expiredMissAndStaleIdSeeExternalChanges() {
         val tree = Tree()
         val hash = name(1)
-        assertThrows(FileNotFoundException::class.java) { tree.read(hash) }
+        assertThrows(FileNotFoundException::class.java) { tree.read(hash, false) }
         tree.files[hash] = "external"
         tree.time += 2001
-        assertEquals("external", tree.read(hash))
+        assertEquals("external", tree.read(hash, false))
         tree.files[hash] = "moved"
         val before = tree.queries
         assertEquals("moved", tree.read(hash))
@@ -93,7 +123,7 @@ class FolderObjectIndexTest {
         tree.time += 2001
         var opens = 0
         assertThrows(FileNotFoundException::class.java) {
-            tree.index.open(hash) { opens++; throw FileNotFoundException(it) }
+            tree.index.open(hash, true) { opens++; throw FileNotFoundException(it) }
         }
         assertEquals(2, opens)
     }
@@ -141,7 +171,7 @@ class FolderObjectIndexTest {
         assertEquals("first", first.read(hash))
         assertEquals("second", second.read(hash))
         assertThrows(SecurityException::class.java) {
-            first.index.open(hash) { throw SecurityException("grant revoked") }
+            first.index.open(hash, true) { throw SecurityException("grant revoked") }
         }
         val before = first.queries
         first.files[hash] = "regranted"

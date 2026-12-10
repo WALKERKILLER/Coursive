@@ -71,7 +71,8 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
 
   bool _saving = false;
   String? _test;
-  bool _testOk = false;
+  // Null: saved without a test.
+  bool? _testOk = false;
 
   @override
   void initState() {
@@ -247,7 +248,7 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
       showSnack(context, saved);
       if (model == null) {
         setState(() {
-          _testOk = true;
+          _testOk = null;
           _test = '$saved\n${l10n.providerNoTestModel}';
         });
         return;
@@ -462,9 +463,13 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
                       style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
                     )
                   : Row(key: ValueKey(_test), children: [
-                      Icon(_testOk ? Icons.check_circle_rounded : Icons.error_outline_rounded, color: _testOk ? cs.primary : cs.error, size: 20),
+                      switch (_testOk) {
+                        true => Icon(Icons.check_circle_rounded, color: cs.primary, size: 20),
+                        false => Icon(Icons.error_outline_rounded, color: cs.error, size: 20),
+                        null => Icon(Icons.info_outline_rounded, color: cs.onSurfaceVariant, size: 20),
+                      },
                       const SizedBox(width: Space.sm),
-                      Expanded(child: Text(_test!, style: tt.bodySmall?.copyWith(color: _testOk ? cs.onSurface : cs.error))),
+                      Expanded(child: Text(_test!, style: tt.bodySmall?.copyWith(color: _testOk == false ? cs.error : cs.onSurface))),
                     ]),
             ),
           ),

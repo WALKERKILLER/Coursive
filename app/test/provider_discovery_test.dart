@@ -117,6 +117,8 @@ void main() {
         expect(api.probes, isEmpty);
         expect(api.defaults, isEmpty);
         expect(find.textContaining(l10n.providerNoTestModel), findsOneWidget);
+        expect(find.byIcon(Icons.info_outline_rounded), findsOneWidget);
+        expect(find.byIcon(Icons.check_circle_rounded), findsNothing);
       } else {
         expect(api.probes, [selected]);
         expect(api.defaults, [{'provider': provider, 'model': selected}]);
