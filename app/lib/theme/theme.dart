@@ -18,6 +18,31 @@ ColorScheme buildScheme(UiPrefs p, Brightness b, {Color? systemAccent}) {
   );
 }
 
+final _themes = <Object, ThemeData>{};
+
+/// The theme for the appearance preferences only. Other preferences (the
+/// home layout, panel widths) change while the user drags and resizes; a
+/// rebuilt theme compares unequal, and MaterialApp would animate the whole
+/// app's theme under that motion.
+ThemeData themeFor(UiPrefs p, Brightness b, Color? accent) {
+  final key = (
+    b,
+    accent,
+    p.seed,
+    p.variant,
+    p.contrast,
+    p.dynamicColor,
+    p.fontFamily,
+    p.compactDensity,
+    p.glass,
+  );
+  if (!_themes.containsKey(key) && _themes.length >= 8) _themes.clear();
+  return _themes[key] ??= buildTheme(
+    buildScheme(p, b, systemAccent: accent),
+    p,
+  );
+}
+
 /// Material 3 theme with component styling tuned to the M3 spec: tonal
 /// surfaces instead of shadows, full-round actions, 8dp spacing.
 ThemeData buildTheme(ColorScheme cs, UiPrefs p) {
