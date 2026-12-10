@@ -29,7 +29,7 @@ Setup per platform is in [docs/development.md](docs/development.md). Before push
 - Commit messages and pull request titles use `type(scope): summary`, where type is `feat`, `fix`, `docs`, `ci`, `refactor`, `test` or `chore`, and scope is `app`, `daemon`, `agent`, `plugins`, `brand`, or omitted for cross-cutting changes. Example: `fix(daemon): resume transcription chunks after restart`.
 - Keep one topic per pull request and fill in the [template](.github/pull_request_template.md): what changed, why, affected parts, platforms tested, and verification.
 - UI changes include a screenshot or short recording.
-- Never commit credentials, local data (the course library or the app's data directory), build outputs, or code copied from GPL/AGPL projects; see the project rules in [AGENTS.md](AGENTS.md#project-rules).
+- Never commit credentials, local data (the course library or the app's data directory), build outputs, or third-party code that fails the [project’s licensing rules](AGENTS.md#project-rules). Read the [contribution grant](README.md#license) before submitting.
 - Core code, docs and assets never name a specific institution or course platform; that knowledge belongs in a source plugin.
 - Pull requests into `dev` are squash- or rebase-merged by the code owner after approval. Migration pull requests that import history are merge commits, so every original commit keeps its author ([docs/migration.md](docs/migration.md#history)), and so are promotions into `main`.
 

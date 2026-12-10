@@ -1,40 +1,29 @@
 part of 'study_canvas.dart';
 
 extension _StudyStylus on StudyCanvasState {
-  bool get _touchBlocked =>
-      _stylusPointers.isNotEmpty || (_palmCooldown?.isActive ?? false);
+  bool get _touchBlocked => _contacts.touchBlocked;
 
   void _trackStylusPresence(PointerEvent e) {
     if (e.kind != PointerDeviceKind.stylus &&
-        e.kind != PointerDeviceKind.invertedStylus)
+        e.kind != PointerDeviceKind.invertedStylus) {
       return;
-    // Hover protects handwriting, but must not cancel deliberate navigation
-    // or moving selected objects. Actual pen contact remains authoritative.
-    if (e is PointerHoverEvent && !_ink && _tool != StudyTool.eraser) return;
-    if (e is PointerDownEvent) _stylusPointers.add(e.pointer);
+    }
+    if (e is PointerHoverEvent) return;
     if (e is PointerUpEvent || e is PointerCancelEvent) {
-      _stylusPointers.remove(e.pointer);
+      _contacts.stylusPointers.remove(e.pointer);
+      return;
     }
-    // Active contact is authoritative even when the pen stops reporting moves.
-    // Lift/cancel restarts the grace period for a palm still resting nearby.
-    _palmCooldown?.cancel();
-    _palmCooldown = Timer(const Duration(seconds: 1), () {});
-    if (_touchPointers.isEmpty) return;
-    // A palm that touched first cannot resume navigation when the pen lifts.
-    // Only a fresh down after the grace period may start another gesture.
-    for (final pointer in _touchPointers) {
-      _pointers.remove(pointer);
-    }
-    _touchPointers.clear();
-    _cancelCardHold();
-    _panCamera = null;
-    _pinchDistance = _pinchZoom = null;
-    _pinchWorld = null;
+    if (e is! PointerDownEvent) return;
+    _contacts.stylusPointers.add(e.pointer);
+    _finishTransform();
+    _contacts.claimStylus();
+    _pinching.value = false;
+    _contacts.cancelCardHold();
+    _contacts.panCamera = null;
+    _contacts.pinchDistance = _contacts.pinchZoom = null;
+    _contacts.pinchWorld = null;
     _dragCard = null;
-    _heldCardNeedsCheckpoint = false;
-    _resize = false;
-    _start = _last = null;
-    if (_pointers.isEmpty) _gesturing.value = false;
+    _contacts.start = _contacts.last = null;
   }
 
   Future<void> _startStylus() async {
@@ -81,11 +70,12 @@ extension _StudyStylus on StudyCanvasState {
       return;
     }
     if (ModalRoute.of(context)?.isCurrent == false ||
-        WidgetsBinding.instance.lifecycleState == AppLifecycleState.paused)
+        WidgetsBinding.instance.lifecycleState == AppLifecycleState.paused) {
       return;
+    }
     if (value['type'] == 'toggleEraser') {
       // A button pressed while drawing must not change a stroke's tool halfway.
-      if (!_penButtons || _pointers.isNotEmpty || document == null) return;
+      if (!_penButtons || _contacts.pointers.isNotEmpty || document == null) return;
       if (_tool == StudyTool.eraser) {
         _pickPen(_presetIndex);
       } else {
@@ -98,10 +88,11 @@ extension _StudyStylus on StudyCanvasState {
         !_predictionEnabled ||
         _drawingPointer == null ||
         _shape != null ||
-        _points.isEmpty ||
+        _inkGesture.points.isEmpty ||
         _lastRealStylusTime != value['time'] ||
-        !_ink)
+        !_ink) {
       return;
+    }
     final box = _inputSurface.currentContext?.findRenderObject() as RenderBox?;
     final x = value['x'], y = value['y'], samples = value['points'];
     if (box == null || x is! num || y is! num || samples is! List) return;
@@ -111,8 +102,9 @@ extension _StudyStylus on StudyCanvasState {
     for (final sample in samples.take(8)) {
       if (sample is! List ||
           sample.length != 3 ||
-          sample.any((v) => v is! num || !v.isFinite))
+          sample.any((v) => v is! num || !v.isFinite)) {
         continue;
+      }
       final p = Offset(
         (sample[0] as num).toDouble(),
         (sample[1] as num).toDouble(),

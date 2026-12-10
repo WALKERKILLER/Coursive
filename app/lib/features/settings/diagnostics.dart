@@ -11,9 +11,10 @@ import '../../core/daemon_service.dart';
 import '../../core/open_path.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/states.dart';
+import '../../widgets/reading_selection_menu.dart';
 import '../assistant/runtime_setup.dart';
 import 'models_page.dart';
-import 'settings_page.dart';
+import 'settings_focus.dart';
 import '../setup/media_tools_help.dart';
 import '../setup/workspace_setup_page.dart';
 import '../../l10n/l10n.dart';
@@ -97,6 +98,7 @@ class _DiagnosticsState extends State<Diagnostics> {
           'windows' => 'Windows',
           'macos' => 'macOS',
           'android' => 'Android',
+          'ios' => 'iPadOS',
           final os => os,
         };
 
@@ -164,7 +166,7 @@ class _DiagnosticsState extends State<Diagnostics> {
             ? _Health.pending
             : (_asrEnabled ? _Health.ok : _Health.attention),
         action: FilledButton.tonal(
-          onPressed: () => SettingsNav.open('transfer'),
+          onPressed: () => context.read<SettingsFocus>().value = 'transfer',
           child: Text(l10n.setupConfigure),
         ),
       ),
@@ -172,6 +174,7 @@ class _DiagnosticsState extends State<Diagnostics> {
         Icons.smart_toy_outlined,
         l10n.commonAssistant,
         switch (agentState) {
+          'ready' when _runtime?['engine'] == 'webkit' => 'WebKit',
           'ready' =>
             node?['version'] != null
                 ? l10n.diagAgentRunningNode(node!['version'])
@@ -208,7 +211,7 @@ class _DiagnosticsState extends State<Diagnostics> {
         _Health.attention,
       );
     }
-    final nativePdf = pdf && _pdfBackend == 'pdfkit';
+    final nativePdf = pdf && const {'pdfkit', 'pdfium'}.contains(_pdfBackend);
     final names = pdf
         ? (nativePdf ? ['study_pdf'] : ['pdfinfo', 'pdftoppm', 'pdftotext'])
         : ['ffmpeg', 'ffprobe'];
@@ -375,7 +378,7 @@ class _Summary extends StatelessWidget {
       child: Row(
         children: [
           AnimatedContainer(
-            duration: Motion.medium2,
+            duration: Motion.durationOf(context, Motion.medium2),
             curve: Motion.emphasized,
             width: 56,
             height: 56,
@@ -784,6 +787,7 @@ Future<void> showLogViewer(
                     ),
                   )
                 : SelectionArea(
+                    contextMenuBuilder: readingSelectionMenu,
                     child: ListView.builder(
                       reverse: true,
                       padding: const EdgeInsets.all(Space.lg),

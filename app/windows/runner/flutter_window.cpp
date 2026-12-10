@@ -25,6 +25,15 @@ bool FlutterWindow::OnCreate() {
     return false;
   }
   RegisterPlugins(flutter_controller_->engine());
+  links_ = std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+      flutter_controller_->engine()->messenger(), "coursive/links",
+      &flutter::StandardMethodCodec::GetInstance());
+  links_->SetMethodCallHandler([this](const auto& call, auto result) {
+    if (call.method_name() != "initial") {result->NotImplemented(); return;}
+    links_ready_ = true;
+    result->Success(flutter::EncodableValue(pending_links_));
+    pending_links_.clear();
+  });
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
@@ -40,6 +49,7 @@ bool FlutterWindow::OnCreate() {
 }
 
 void FlutterWindow::OnDestroy() {
+  links_.reset();
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
   }
@@ -52,6 +62,20 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
   // Give Flutter, including plugins, an opportunity to handle window messages.
+  if (message == WM_COPYDATA && links_) {
+    const auto* data = reinterpret_cast<const COPYDATASTRUCT*>(lparam);
+    if (data && data->dwData == 0x4355524C && data->lpData && data->cbData <= 16384) {
+      const std::string url(static_cast<const char*>(data->lpData), data->cbData);
+      if (url.rfind("coursive-app://", 0) == 0) {
+        if (links_ready_) {
+          links_->InvokeMethod("open", std::make_unique<flutter::EncodableValue>(url));
+        } else if (pending_links_.size() < 64) {
+          pending_links_.emplace_back(url);
+        }
+        return TRUE;
+      }
+    }
+  }
   if (flutter_controller_) {
     std::optional<LRESULT> result =
         flutter_controller_->HandleTopLevelWindowProc(hwnd, message, wparam,

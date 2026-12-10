@@ -1,0 +1,174 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+
+import '../../core/api.dart';
+import '../../l10n/l10n.dart';
+import '../../widgets/coursive_markdown.dart';
+import '../library/markdown_material.dart';
+import '../library/notebooks.dart';
+import '../player/player_page.dart';
+
+/// Canvas card, transcript, note and courseware matches from /api/unified-search. With a
+/// canvas or pack, matches from other courses fold under one heading.
+class UnifiedResults extends StatefulWidget {
+  const UnifiedResults({
+    super.key,
+    required this.api,
+    required this.query,
+    this.canvas,
+    this.pack,
+  });
+  final Api api;
+  final String query;
+  final String? canvas, pack;
+  @override
+  State<UnifiedResults> createState() => _UnifiedResultsState();
+}
+
+class _UnifiedResultsState extends State<UnifiedResults> {
+  List<Map> hits = [];
+  Object? error;
+  bool loading = false;
+  int version = 0;
+  Timer? debounce;
+  @override
+  void initState() {
+    super.initState();
+    schedule();
+  }
+
+  @override
+  void didUpdateWidget(UnifiedResults old) {
+    super.didUpdateWidget(old);
+    if (old.query != widget.query ||
+        old.canvas != widget.canvas ||
+        old.pack != widget.pack)
+      schedule();
+  }
+
+  void schedule() {
+    final token = ++version;
+    debounce?.cancel();
+    hits = [];
+    error = null;
+    loading = widget.query.trim().isNotEmpty;
+    if (!loading) return;
+    debounce = Timer(const Duration(milliseconds: 180), () async {
+      try {
+        final rows = (await widget.api.unifiedSearch(
+          widget.query,
+          canvasId: widget.canvas,
+          packId: widget.pack,
+        ) as List).cast<Map>();
+        if (mounted && token == version)
+          setState(() {
+            hits = rows;
+            loading = false;
+          });
+      } catch (e) {
+        if (mounted && token == version)
+          setState(() {
+            error = e;
+            loading = false;
+          });
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    debounce?.cancel();
+    super.dispose();
+  }
+
+  void open(Map h) {
+    switch (h['kind']) {
+      case 'card':
+        final canvas = h['canvas_id'] as String;
+        if (canvas.startsWith('lec:')) {
+          Navigator.of(context, rootNavigator: true).push(
+            MaterialPageRoute(
+              builder: (_) => PlayerPage(
+                lectureId: canvas.substring(4),
+                canvasCardId: h['card_id'],
+              ),
+            ),
+          );
+        } else {
+          openNotebook(
+            context,
+            canvas,
+            h['canvas_title'] as String? ?? '',
+            initialCardId: h['card_id'],
+          );
+        }
+      case 'note':
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => MarkdownMaterialPage.note(h['note_id'])),
+        );
+      case 'transcript':
+        seekOrOpen(
+          context,
+          h['lecture_id'],
+          (h['start_ms'] as int? ?? 0) ~/ 1000,
+        );
+      case 'courseware':
+        openLibraryFile(context, h['path']);
+    }
+  }
+
+  Widget row(Map h) {
+    final (icon, kind) = switch (h['kind']) {
+      'card' => (
+        Icons.gesture,
+        l10n.searchKindCard(h['canvas_title'] as String? ?? ''),
+      ),
+      'transcript' => (Icons.subtitles_outlined, l10n.searchKindTranscript),
+      'note' => (Icons.edit_note, l10n.searchKindNote),
+      _ => (Icons.description_outlined, l10n.searchKindCourseware),
+    };
+    final snippet = (h['snippet'] as String? ?? '').trim();
+    return ListTile(
+      leading: Icon(icon),
+      title: Text(
+        h['title'] as String? ?? '',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      subtitle: Text(
+        snippet.isEmpty ? kind : '$kind · $snippet',
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+      ),
+      onTap: () => open(h),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (loading) return const Center(child: CircularProgressIndicator());
+    if (error != null)
+      return TextButton(
+        onPressed: () => setState(schedule),
+        child: Text(l10n.commonRetry),
+      );
+    if (hits.isEmpty) return Center(child: Text(l10n.readerNoMatches));
+    final scoped = widget.canvas != null || widget.pack != null;
+    return ListView(
+      children: [
+        for (final h in hits)
+          if (!scoped || h['tier'] != 4) row(h),
+        if (scoped && hits.any((h) => h['tier'] == 4))
+          ExpansionTile(
+            title: Text(l10n.searchOtherCourses),
+            children: [
+              for (final h in hits)
+                if (h['tier'] == 4) row(h),
+            ],
+          ),
+      ],
+    );
+  }
+}

@@ -3,62 +3,110 @@ package datasync
 import (
 	"bufio"
 	"bytes"
+	"container/heap"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"io"
 	"sort"
 	"strings"
-	"time"
 )
 
-// Merge only append-only, uniquely identified records. Changed records with the
-// same ID remain a file conflict rather than being spliced into invalid history.
+type recordQueue struct{ sort.StringSlice }
+
+func (q *recordQueue) Push(v any) { q.StringSlice = append(q.StringSlice, v.(string)) }
+func (q *recordQueue) Pop() any {
+	n := q.Len() - 1
+	v := q.StringSlice[n]
+	q.StringSlice = q.StringSlice[:n]
+	return v
+}
+
+// An edge preserves the order of two neighbouring records in a replica.
+// Stable IDs break ties between independent additions.
 func mergeIdentified(groups [][]json.RawMessage) ([]json.RawMessage, bool) {
-	seen := map[string]json.RawMessage{}
-	out := []json.RawMessage{}
+	rows := map[string]json.RawMessage{}
+	next := map[string]map[string]bool{}
+	indegree := map[string]int{}
 	for _, group := range groups {
+		previous := ""
+		seen := map[string]bool{}
 		for _, raw := range group {
-			var item map[string]json.RawMessage
-			if json.Unmarshal(raw, &item) != nil {
+			var item map[string]any
+			dec := json.NewDecoder(bytes.NewReader(raw))
+			dec.UseNumber()
+			if dec.Decode(&item) != nil || item == nil {
 				return nil, false
 			}
-			var id string
-			json.Unmarshal(item["id"], &id)
-			if id == "" {
-				var canonical any
-				json.Unmarshal(raw, &canonical)
-				b, _ := json.Marshal(canonical)
-				h := sha256.Sum256(b)
-				id = hex.EncodeToString(h[:])
+			canonical, err := json.Marshal(item)
+			if err != nil {
+				return nil, false
 			}
-			var canonical any
-			json.Unmarshal(raw, &canonical)
-			normalized, _ := json.Marshal(canonical)
-			if old, ok := seen[id]; ok {
-				if !bytes.Equal(old, normalized) {
-					return nil, false
-				}
+			id, _ := item["id"].(string)
+			if id == "" {
+				h := sha256.Sum256(canonical)
+				id = "hash:" + hex.EncodeToString(h[:])
+			} else {
+				id = "id:" + id
+			}
+			if existing := rows[id]; existing != nil && !bytes.Equal(existing, canonical) {
+				return nil, false
+			}
+			rows[id] = canonical
+			if seen[id] {
 				continue
 			}
-			seen[id] = normalized
-			out = append(out, normalized)
+			seen[id] = true
+			if previous != "" {
+				if next[previous] == nil {
+					next[previous] = map[string]bool{}
+				}
+				if !next[previous][id] {
+					next[previous][id] = true
+					indegree[id]++
+				}
+			}
+			previous = id
 		}
 	}
-	return out, true
+	ready := &recordQueue{}
+	for id := range rows {
+		if indegree[id] == 0 {
+			heap.Push(ready, id)
+		}
+	}
+	merged := make([]json.RawMessage, 0, len(rows))
+	for ready.Len() > 0 {
+		id := heap.Pop(ready).(string)
+		merged = append(merged, rows[id])
+		for child := range next[id] {
+			indegree[child]--
+			if indegree[child] == 0 {
+				heap.Push(ready, child)
+			}
+		}
+	}
+	return merged, len(merged) == len(rows)
 }
-func (s *Service) mergeFolderRecords(ctx context.Context, f *folderStorage, entries map[string]folderEntry) error {
-	s.mu.Lock()
-	deviceID := s.cfg.DeviceID
-	s.mu.Unlock()
+func (s *Service) mergeFolderRecords(ctx context.Context, f *folderStorage, entries map[string]folderEntry, unavailable map[string]error) error {
+paths:
 	for p, v := range entries {
-		metadata := strings.HasSuffix(p, "/metadata.json")
-		if !strings.HasPrefix(p, "course-data/") || len(v.Alternatives) == 0 || (!metadata && !strings.Contains(p, "/quizzes/") && !strings.Contains(p, "/assistant/")) {
+		metadata := p == "data/agent/sessions-meta.json"
+		if v.Deleted != 0 || len(v.Frontier) < 2 || (!metadata && !strings.HasSuffix(p, ".jsonl") && !strings.HasPrefix(p, "library/quizzes/")) {
 			continue
 		}
-		versions := append([]Entry{v.Entry}, v.Alternatives...)
+		var versions []Entry
+		seen := map[string]bool{}
+		for _, op := range v.Frontier {
+			if op.Deleted == 0 && !seen[op.Hash] {
+				versions = append(versions, op.Entry)
+				seen[op.Hash] = true
+			}
+		}
+		if len(versions) < 2 {
+			continue
+		}
 		// Stable version order gives append-only record unions deterministic bytes.
 		// Metadata retains the selected version's fields for an existing session.
 		if !metadata {
@@ -74,24 +122,21 @@ func (s *Service) mergeFolderRecords(ctx context.Context, f *folderStorage, entr
 			mergeBytes += entry.Size
 		}
 		if mergeBytes > folderRecordLimit {
-			continue
+			return fmt.Errorf("并发记录超过合并大小限制：%s", p)
 		}
 		contents := [][]byte{}
 		for _, entry := range versions {
-			r, e := f.open(ctx, "objects/"+entry.Hash)
-			if e != nil {
-				return e
+			var buf bytes.Buffer
+			r, err := f.open(ctx, "objects/"+entry.Hash)
+			if err == nil {
+				err = copyVerified(ctx, &buf, r, entry.Size, entry.Hash)
+				r.Close()
 			}
-			b, e := io.ReadAll(io.LimitReader(r, entry.Size+1))
-			r.Close()
-			if e != nil {
-				return e
+			if err != nil {
+				unavailable[p] = fmt.Errorf("%s (%s): %w", p, hashPrefix(entry.Hash), err)
+				continue paths
 			}
-			sum := sha256.Sum256(b)
-			if int64(len(b)) != entry.Size || hex.EncodeToString(sum[:]) != entry.Hash {
-				contents = nil
-				break
-			}
+			b := buf.Bytes()
 			contents = append(contents, b)
 		}
 		if len(contents) == 0 {
@@ -100,7 +145,7 @@ func (s *Service) mergeFolderRecords(ctx context.Context, f *folderStorage, entr
 		var b []byte
 		if metadata {
 			var err error
-			b, err = mergeFolderSessionMetadata(contents, strings.Split(p, "/")[1])
+			b, err = mergeFolderSessionMetadata(contents, "")
 			if err != nil {
 				return fmt.Errorf("%s：%w", p, err)
 			}
@@ -176,11 +221,8 @@ func (s *Service) mergeFolderRecords(ctx context.Context, f *folderStorage, entr
 		if e := f.put(ctx, "objects/"+hash, bytes.NewReader(b)); e != nil {
 			return e
 		}
-		v.Entry = Entry{Hash: hash, Size: int64(len(b)), MTime: time.Now().UnixMilli()}
-		// A synthesized file is a new causal event, not one of its inputs.
-		v.Clock = joinClock(v.Clock, nil)
-		v.Clock[deviceID]++
-		v.Alternatives = nil
+		v.Hash = hash
+		v.Size = int64(len(b))
 		entries[p] = v
 	}
 	return nil
@@ -199,7 +241,7 @@ func mergeFolderSessionMetadata(contents [][]byte, course string) ([]byte, error
 			var owner struct {
 				CourseID string `json:"course_id"`
 			}
-			if id == "" || json.Unmarshal(raw, &owner) != nil || owner.CourseID != course {
+			if id == "" || bytes.Equal(bytes.TrimSpace(raw), []byte("null")) || json.Unmarshal(raw, &owner) != nil || (course != "" && owner.CourseID != course) {
 				return nil, fmt.Errorf("会话索引归属无效")
 			}
 			if _, exists := merged[id]; !exists {

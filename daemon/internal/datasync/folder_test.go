@@ -2,13 +2,35 @@ package datasync
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
+	"runtime"
 	"strings"
 	"testing"
-	"time"
 )
+
+func TestFolderIndexScanRejectsLinkedRecords(t *testing.T) {
+	root := t.TempDir()
+	const index = "quizzes"
+	writeFolderTest(t, root, index+"/quiz.json", "{}")
+	paths, err := folderPaths(root, index, ".json")
+	if err != nil || len(paths) != 1 || filepath.Base(paths[0]) != "quiz.json" {
+		t.Fatalf("scan regular index: %v %v", paths, err)
+	}
+	if err := os.Symlink("quiz.json", filepath.Join(root, index, "alias.json")); err != nil {
+		if runtime.GOOS == "windows" {
+			t.Skipf("creating symlinks requires privileges: %v", err)
+		}
+		t.Fatal(err)
+	}
+	if paths, err := folderPaths(root, index, ".json"); err == nil || len(paths) != 0 {
+		t.Fatalf("scan accepted an alias: %v %v", paths, err)
+	}
+}
 
 func folderFixture(t *testing.T) (*Service, string) {
 	t.Helper()
@@ -29,7 +51,7 @@ func writeFolderTest(t *testing.T, root, name, body string) {
 }
 func configureTest(t *testing.T, s *Service, folder string) {
 	t.Helper()
-	_, e := s.Configure(context.Background(), Settings{Kind: "folder", LocalFolder: folder, CourseIDs: []string{"local-pilot"}, Media: true})
+	_, e := s.Configure(context.Background(), Settings{Kind: "folder", LocalFolder: folder, Media: true, Video: new(true)})
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -59,18 +81,15 @@ func TestFolderSyncPreservesCourseAndConcurrentEdits(t *testing.T) {
 	if got, e := os.ReadFile(filepath.Join(br, "courses/速成/video.mp4")); e != nil || string(got) != "video" {
 		t.Fatalf("media %q %v", got, e)
 	}
-	if _, e := os.Stat(filepath.Join(br, "courses/别的课")); !os.IsNotExist(e) {
-		t.Fatal("unselected course escaped")
+	if _, e := os.Stat(filepath.Join(br, "courses/别的课")); e != nil {
+		t.Fatal("new course missing")
 	}
 	runFolderTest(t, a)
 	writeFolderTest(t, ar, "courses/速成/note.md", "edited a")
 	writeFolderTest(t, br, "courses/速成/note.md", "edited b")
 	runFolderTest(t, a)
-	r := runFolderTest(t, b)
+	runFolderTest(t, b)
 	runFolderTest(t, a)
-	if r.Conflicts == 0 {
-		t.Fatal("independent edits not retained")
-	}
 	aa, _ := os.ReadFile(filepath.Join(ar, "courses/速成/note.md"))
 	bb, _ := os.ReadFile(filepath.Join(br, "courses/速成/note.md"))
 	if string(aa) != string(bb) {
@@ -106,22 +125,44 @@ func TestFolderIncompleteObjectsLeaveWorkingFilesIntact(t *testing.T) {
 	runFolderTest(t, a)
 	h, _ := hashFile(filepath.Join(ar, "courses/test/note.md"))
 	object := filepath.Join(remote, "objects", h)
-	saved, _ := os.ReadFile(object)
-	os.Remove(object)
-	if _, e := b.Sync(context.Background()); e == nil {
-		t.Fatal("accepted missing object")
+	writeFolderTest(t, ar, "courses/test/healthy.md", "arrived")
+	runFolderTest(t, a)
+	for _, missing := range []bool{true, false} {
+		if missing {
+			if err := os.Remove(object); err != nil {
+				t.Fatal(err)
+			}
+		} else {
+			writeFolderTest(t, remote, "objects/"+h, "bad")
+		}
+		res, err := b.Sync(t.Context())
+		if err == nil || !res.Partial || !strings.Contains(err.Error(), "courses/test/note.md") || !strings.Contains(err.Error(), hashPrefix(h)) {
+			t.Fatal(res, err)
+		}
+		for file, want := range map[string]string{"note.md": "one", "healthy.md": "arrived"} {
+			raw, err := os.ReadFile(filepath.Join(br, "courses/test", file))
+			if err != nil || string(raw) != want {
+				t.Fatal(file, string(raw), err)
+			}
+		}
+		raw, err := os.ReadFile(filepath.Join(remote, "devices", b.DeviceID()+".json"))
+		var manifest folderManifest
+		if err != nil || json.Unmarshal(raw, &manifest) != nil || manifest.Files["library/courses/test/note.md"].Hash == h || manifest.Files["library/courses/test/healthy.md"].Hash == "" {
+			t.Fatal("wrong receiver manifest", string(raw), err)
+		}
+		if b.cfg.Base["library/courses/test/note.md"].Hash == h {
+			t.Fatal("acknowledged unavailable object")
+		}
+		if runFolderTest(t, a).Uploaded != 1 {
+			t.Fatal("unchanged source did not repair the object")
+		}
+		raw, err = os.ReadFile(object)
+		if err != nil || string(raw) != "two" {
+			t.Fatal(string(raw), err)
+		}
 	}
-	v, _ := os.ReadFile(filepath.Join(br, "courses/test/note.md"))
-	if string(v) != "one" {
-		t.Fatal("incomplete generation changed library")
-	}
-	os.WriteFile(object, []byte("bad"), 0600)
-	if _, e := b.Sync(context.Background()); e == nil {
-		t.Fatal("accepted corrupt object")
-	}
-	os.WriteFile(object, saved, 0600)
 	runFolderTest(t, b)
-	v, _ = os.ReadFile(filepath.Join(br, "courses/test/note.md"))
+	v, _ := os.ReadFile(filepath.Join(br, "courses/test/note.md"))
 	if string(v) != "two" {
 		t.Fatal("retry did not finish")
 	}
@@ -151,22 +192,6 @@ func TestFolderRejectsUnknownVersionsAndSymlinkTarget(t *testing.T) {
 	}
 }
 
-func TestFolderPreviewListsRemoteCoursesWithoutLocalLibrary(t *testing.T) {
-	remote := t.TempDir()
-	a, ar := folderFixture(t)
-	writeFolderTest(t, ar, "courses/速成/course.json", `{"id":"local-pilot","title":"速成"}`)
-	configureTest(t, a, remote)
-	runFolderTest(t, a)
-	b, _ := folderFixture(t)
-	preview, e := b.FolderPreview(context.Background(), Settings{Kind: "folder", LocalFolder: remote})
-	if e != nil {
-		t.Fatal(e)
-	}
-	courses := preview["courses"].(map[string]string)
-	if courses["local-pilot"] == "" {
-		t.Fatal("new device cannot discover course")
-	}
-}
 func TestRecordMergeKeepsBothAttemptsAndRejectsChangedIDs(t *testing.T) {
 	rows, ok := mergeIdentified([][]json.RawMessage{{json.RawMessage(`{"id":"a","v":1}`)}, {json.RawMessage(`{"id":"a","v":1}`), json.RawMessage(`{"id":"b","v":2}`)}})
 	if !ok || len(rows) != 2 {
@@ -186,61 +211,11 @@ func TestFolderRejectsOutOfScopeIndexBeforeApplyingFiles(t *testing.T) {
 	writeFolderTest(t, ar, "courses/pilot/one/lecture.json", `{"id":"lecture","course_id":"other"}`)
 	configureTest(t, a, remote)
 	configureTest(t, b, remote)
-	runFolderTest(t, a)
-	if _, err := b.Sync(context.Background()); err == nil {
-		t.Fatal("accepted an unselected lecture")
+	if _, err := a.Sync(context.Background()); err == nil {
+		t.Fatal("published a lecture with the wrong course ID")
 	}
 	if _, err := os.Stat(filepath.Join(br, "courses/pilot/course.json")); !os.IsNotExist(err) {
 		t.Fatal("partial import before scope validation")
-	}
-}
-
-func TestFolderCanvasLatestSaveWinsWithoutBlockingConflict(t *testing.T) {
-	remote := t.TempDir()
-	a, ar := folderFixture(t)
-	b, br := folderFixture(t)
-	rel := "courses/速成/study-canvas.json"
-	writeFolderTest(t, ar, "courses/速成/course.json", `{"id":"local-pilot"}`)
-	writeFolderTest(t, ar, rel, `{"version":3,"revision":1,"strokes":[]}`)
-	configureTest(t, a, remote)
-	configureTest(t, b, remote)
-	runFolderTest(t, a)
-	runFolderTest(t, b)
-	runFolderTest(t, a)
-	earlier := `{"version":3,"revision":2,"strokes":[{"id":"earlier"}]}`
-	latest := `{"version":3,"revision":2,"strokes":[{"id":"latest"}]}`
-	writeFolderTest(t, ar, rel, earlier)
-	writeFolderTest(t, br, rel, latest)
-	at := time.Now()
-	if err := os.Chtimes(filepath.Join(ar, rel), at.Add(-time.Second), at.Add(-time.Second)); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Chtimes(filepath.Join(br, rel), at, at); err != nil {
-		t.Fatal(err)
-	}
-	runFolderTest(t, a)
-	result := runFolderTest(t, b)
-	runFolderTest(t, a)
-	runFolderTest(t, b)
-	if result.Conflicts != 0 {
-		t.Fatal("canvas blocked on manual conflict", result)
-	}
-	for _, root := range []string{ar, br} {
-		got, err := os.ReadFile(filepath.Join(root, rel))
-		if err != nil || string(got) != latest {
-			t.Fatalf("latest canvas not selected: %q %v", got, err)
-		}
-		found := false
-		filepath.WalkDir(filepath.Join(root, TrashDir), func(p string, d os.DirEntry, err error) error {
-			if err == nil && !d.IsDir() {
-				raw, _ := os.ReadFile(p)
-				found = found || string(raw) == earlier
-			}
-			return nil
-		})
-		if !found {
-			t.Fatal("superseded canvas has no recovery copy")
-		}
 	}
 }
 
@@ -265,13 +240,13 @@ func TestFolderSyncOverWebDAV(t *testing.T) {
 	for _, d := range []*Service{a, b} {
 		if _, e := d.Configure(ctx, Settings{
 			Kind: "folder", URL: srv.URL + "/dav/", User: "me", Pass: &pass,
-			Folder: "Coursive", CourseIDs: []string{"local-pilot"}, Media: true,
+			Folder: "Coursive", Media: true,
 		}); e != nil {
 			t.Fatal(e)
 		}
 	}
 	st := a.Status()
-	if st.Kind != "folder" || st.URL == "" || !st.Configured || !st.HasPassword || st.Folder != "Coursive" {
+	if st.Kind != "webdav" || st.URL == "" || !st.Configured || !st.HasPassword || st.Folder != "Coursive" {
 		t.Fatalf("status %+v", st)
 	}
 	runFolderTest(t, a)
@@ -282,8 +257,8 @@ func TestFolderSyncOverWebDAV(t *testing.T) {
 	if got, e := os.ReadFile(filepath.Join(br, "courses/速成/note.md")); e != nil || string(got) != "hello" {
 		t.Fatalf("note %q %v", got, e)
 	}
-	if _, e := os.Stat(filepath.Join(br, "courses/别的课")); !os.IsNotExist(e) {
-		t.Fatal("unselected course escaped")
+	if _, e := os.Stat(filepath.Join(br, "courses/别的课")); e != nil {
+		t.Fatal("new course missing")
 	}
 	// A second device edit must come back to the first over the same account.
 	writeFolderTest(t, br, "courses/速成/note.md", "from b")
@@ -303,12 +278,308 @@ func TestFolderSyncRejectsBadWebDAVAccount(t *testing.T) {
 	bad := "wrong"
 	_, e := s.Configure(ctx, Settings{
 		Kind: "folder", URL: srv.URL + "/dav/", User: "me", Pass: &bad,
-		Folder: "Coursive", CourseIDs: []string{"local-pilot"},
+		Folder: "Coursive",
 	})
 	if e == nil || !strings.Contains(e.Error(), "账号或应用密码不正确") {
 		t.Fatalf("bad account accepted: %v", e)
 	}
 	if s.Status().Configured {
 		t.Fatal("failed configuration was saved")
+	}
+}
+
+func TestFolderVideoCanBeExcludedWithoutDeletingEitherReplica(t *testing.T) {
+	ctx := context.Background()
+	remote := t.TempDir()
+	a, ar := folderFixture(t)
+	b, br := folderFixture(t)
+	const dir = "courses/study/"
+	for file, data := range map[string]string{"course.json": `{"id":"local-pilot","title":"Study"}`, "day/video.mp4": "first video", "day/transcript.srt": "captions", "day/slides.pptx": "slides", "day/canvas.json": "canvas", "day/audio.m4a": "audio"} {
+		writeFolderTest(t, ar, dir+file, data)
+	}
+	configureTest(t, a, remote)
+	setVideo := func(on bool) Settings {
+		t.Helper()
+		in := Settings{Kind: "folder", LocalFolder: remote, Media: true, Video: &on}
+		s, err := b.Configure(ctx, in)
+		if err != nil || s.Video == nil || *s.Video != on {
+			t.Fatal("video setting", s, err)
+		}
+		return in
+	}
+	runFolderTest(t, a)
+	setVideo(false)
+	runFolderTest(t, b)
+	video := filepath.Join(br, dir, "day/video.mp4")
+	if _, err := os.Stat(video); !os.IsNotExist(err) {
+		t.Fatal("received excluded recording", err)
+	}
+	for _, file := range []string{"transcript.srt", "slides.pptx", "canvas.json", "audio.m4a"} {
+		if _, err := os.Stat(filepath.Join(br, dir, "day", file)); err != nil {
+			t.Fatal(file, err)
+		}
+	}
+	setVideo(true)
+	runFolderTest(t, b)
+	setVideo(false)
+	writeFolderTest(t, ar, dir+"day/video.mp4", "updated recording")
+	runFolderTest(t, a)
+	runFolderTest(t, b)
+	read := func(name string) string {
+		t.Helper()
+		v, e := os.ReadFile(name)
+		if e != nil {
+			t.Fatal(e)
+		}
+		return string(v)
+	}
+	if read(video) != "first video" || read(filepath.Join(ar, dir, "day/video.mp4")) != "updated recording" {
+		t.Fatal("excluded video changed")
+	}
+	setVideo(true)
+	runFolderTest(t, b)
+	if read(video) != "updated recording" {
+		t.Fatal("did not resume from previous baseline")
+	}
+}
+
+func TestFolderAudioAndVideoSelection(t *testing.T) {
+	for _, video := range []*bool{nil, new(false), new(true)} {
+		for path, want := range map[string]bool{"note.md": true, "audio.m4a": true, "recording.mp4": video != nil && *video, "other.AVI": video != nil && *video} {
+			if includeSyncFile(path, video) != want {
+				t.Errorf("%s: want %v", path, want)
+			}
+		}
+	}
+}
+
+func TestFolderVideoOptOutAcrossDeleteEditAndResume(t *testing.T) {
+	remote := t.TempDir()
+	a, ar := folderFixture(t)
+	b, br := folderFixture(t)
+	const dir = "courses/study/"
+	writeFolderTest(t, ar, dir+"course.json", `{"id":"local-pilot","title":"Study"}`)
+	for _, file := range []string{"removed.mp4", "edited.mp4"} {
+		writeFolderTest(t, ar, dir+file, "original")
+	}
+	configureTest(t, a, remote)
+	configureTest(t, b, remote)
+	runFolderTest(t, a)
+	runFolderTest(t, b)
+	video := func(on bool) {
+		t.Helper()
+		_, err := b.Configure(t.Context(), Settings{Kind: "folder", LocalFolder: remote, Media: true, Video: &on})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	read := func(path string) string {
+		t.Helper()
+		b, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	video(false)
+	if err := os.Remove(filepath.Join(ar, dir, "removed.mp4")); err != nil {
+		t.Fatal(err)
+	}
+	writeFolderTest(t, ar, dir+"edited.mp4", "remote edit")
+	writeFolderTest(t, ar, dir+"note.md", "still synced")
+	writeFolderTest(t, br, dir+"edited.mp4", "local edit")
+	writeFolderTest(t, br, dir+"new.mp4", "local new")
+	runFolderTest(t, a)
+	runFolderTest(t, b)
+	runFolderTest(t, a)
+	for path, want := range map[string]string{"removed.mp4": "original", "edited.mp4": "local edit", "new.mp4": "local new", "note.md": "still synced"} {
+		if got := read(filepath.Join(br, dir, path)); got != want {
+			t.Fatal(path, got)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(ar, dir, "new.mp4")); !os.IsNotExist(err) {
+		t.Fatal("excluded addition was published", err)
+	}
+	if got := read(filepath.Join(ar, dir, "edited.mp4")); got != "remote edit" {
+		t.Fatal(got)
+	}
+	bases, err := filepath.Glob(filepath.Join(b.Roots.Data, "library-base-*.json"))
+	if err != nil || len(bases) != 1 {
+		t.Fatal(bases, err)
+	}
+	var disk folderBase
+	if err = json.Unmarshal([]byte(read(bases[0])), &disk); err != nil {
+		t.Fatal(err)
+	}
+	entries := map[string]Entry{}
+	for p, v := range disk.Files {
+		entries[p] = v.Entry
+	}
+	if !reflect.DeepEqual(entries, b.cfg.Base) || b.Status().Files != len(entries) || entries["library/"+dir+"removed.mp4"].Hash == "" {
+		t.Fatal("excluded baseline differs", entries, b.cfg.Base)
+	}
+	video(true)
+	runFolderTest(t, b)
+	runFolderTest(t, a)
+	runFolderTest(t, b)
+	for _, root := range []string{ar, br} {
+		if _, err := os.Stat(filepath.Join(root, dir, "removed.mp4")); !os.IsNotExist(err) {
+			t.Fatal("deletion did not resume", err)
+		}
+		if got := read(filepath.Join(root, dir, "new.mp4")); got != "local new" {
+			t.Fatal(got)
+		}
+	}
+	recoveryPath := func(root, folder, file, content string) string {
+		sum := sha256.Sum256([]byte(content))
+		return filepath.Join(root, folder, fmt.Sprintf("folder-%x", sum[:6]), "library", dir, file)
+	}
+	if got := read(recoveryPath(br, TrashDir, "removed.mp4", "original")); got != "original" {
+		t.Fatal(got)
+	}
+	winner := read(filepath.Join(br, dir, "edited.mp4"))
+	if winner != read(filepath.Join(ar, dir, "edited.mp4")) {
+		t.Fatal("edit did not converge")
+	}
+	if winner != "local edit" && winner != "remote edit" {
+		t.Fatal(winner)
+	}
+	for _, root := range []string{ar, br} {
+		if _, err := os.Stat(filepath.Join(root, ConflictDir)); !os.IsNotExist(err) {
+			t.Fatal("unexpected conflict directory", err)
+		}
+	}
+}
+
+func TestFolderVideoDefaultsAndStoredSettings(t *testing.T) {
+	s, _ := folderFixture(t)
+	in := Settings{Kind: "folder", LocalFolder: t.TempDir(), Media: true}
+	for _, want := range []bool{false, true, false} {
+		got, err := s.Configure(t.Context(), in)
+		if err != nil || got.Video == nil || *got.Video != want {
+			t.Fatalf("settings: %+v %v", got, err)
+		}
+		s = &Service{Roots: s.Roots}
+		if *s.folderVideo(nil) != want {
+			t.Fatalf("lost saved video %v", want)
+		}
+		in.Video = new(!want)
+	}
+	s.mu.Lock()
+	s.cfg.Media = true
+	s.cfg.Video = nil
+	s.mu.Unlock()
+	if !*s.folderVideo(nil) || *s.folderVideo(new(false)) {
+		t.Fatal("legacy media or explicit opt-out lost")
+	}
+}
+
+func TestHashedTombstoneWithoutLocalFile(t *testing.T) {
+	remote := t.TempDir()
+	a, ar := folderFixture(t)
+	b, br := folderFixture(t)
+	writeFolderTest(t, ar, "notes/lost.md", "initial")
+	configureTest(t, a, remote)
+	configureTest(t, b, remote)
+	runFolderTest(t, a)
+	const path = "library/notes/lost.md"
+	editFolderManifest(t, remote, a.DeviceID(), func(m *folderManifest) {
+		old := m.Files[path]
+		old.Deleted = old.MTime + 1
+		old.Clock[a.DeviceID()]++
+		m.Files[path] = old
+	})
+	for range 2 {
+		runFolderTest(t, b)
+		if b.cfg.Base[path].Deleted == 0 || b.cfg.Base[path].Hash == "" {
+			t.Fatal(b.cfg.Base[path])
+		}
+		if _, err := os.Stat(filepath.Join(br, TrashDir)); !os.IsNotExist(err) {
+			t.Fatal("created trash for absent file", err)
+		}
+	}
+}
+
+func TestEmptyMountCannotPublishLibraryDeletion(t *testing.T) {
+	remote := t.TempDir()
+	a, ar := folderFixture(t)
+	writeFolderTest(t, ar, "notes/item.md", "saved")
+	configureTest(t, a, remote)
+	runFolderTest(t, a)
+	file := filepath.Join(remote, "devices", a.DeviceID()+".json")
+	before, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(filepath.Join(ar, "notes")); err != nil {
+		t.Fatal(err)
+	}
+	writeFolderTest(t, a.Roots.Data, "agent/usage.jsonl", "{}")
+	if _, err := a.Sync(t.Context()); err == nil || !strings.Contains(err.Error(), "已阻止发布批量删除") {
+		t.Fatal(err)
+	}
+	after, err := os.ReadFile(file)
+	if err != nil || string(after) != string(before) {
+		t.Fatal("published tombstones", err)
+	}
+}
+
+func TestAutomaticSyncReportsPanicsAndAllowsRetry(t *testing.T) {
+	s, root := folderFixture(t)
+	configureTest(t, s, t.TempDir())
+	if _, err := s.SetAuto(true); err != nil {
+		t.Fatal(err)
+	}
+	writeFolderTest(t, root, "notes/note.md", "retry")
+	s.ApplyFiles = func(func() error) error { panic("bad input") }
+	s.runAutomaticSync(t.Context(), nil)
+	st := s.Status()
+	if st.Running || st.Last == nil || st.Last.Error == "" || !st.Last.Partial {
+		t.Fatal(st)
+	}
+	s.ApplyFiles = nil
+	s.runAutomaticSync(t.Context(), nil)
+	if s.Status().Last.Error != "" {
+		t.Fatal(s.Status().Last)
+	}
+}
+
+func TestDamagedCourseIndexDefersDependentLectureOnly(t *testing.T) {
+	remote := t.TempDir()
+	a, ar := folderFixture(t)
+	b, br := folderFixture(t)
+	configureTest(t, a, remote)
+	configureTest(t, b, remote)
+	const course = "courses/pilot/course.json"
+	const lecture = "courses/pilot/week/lecture.json"
+	for _, id := range []string{"old", "replacement"} {
+		writeFolderTest(t, ar, course, fmt.Sprintf(`{"id":%q}`, id))
+		writeFolderTest(t, ar, lecture, fmt.Sprintf(`{"id":"week","course_id":%q}`, id))
+		writeFolderTest(t, ar, "note.md", id)
+		runFolderTest(t, a)
+		if id == "old" {
+			runFolderTest(t, b)
+		}
+	}
+	h, err := hashFile(filepath.Join(ar, course))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(filepath.Join(remote, "objects", h)); err != nil {
+		t.Fatal(err)
+	}
+	res, err := b.Sync(t.Context())
+	if err == nil || !res.Partial || len(res.Errors) != 2 {
+		t.Fatal(res, err)
+	}
+	for p, want := range map[string]string{course: `{"id":"old"}`, lecture: `{"id":"week","course_id":"old"}`, "note.md": "replacement"} {
+		got, err := os.ReadFile(filepath.Join(br, p))
+		if err != nil || string(got) != want {
+			t.Fatal(p, string(got), err)
+		}
+	}
+	runFolderTest(t, a)
+	if r := runFolderTest(t, b); r.Downloaded != 2 {
+		t.Fatal(r)
 	}
 }

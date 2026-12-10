@@ -1,0 +1,7 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="io.github.walkerkiller.coursive.syncfixture">
+    <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="33"/>
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <application android:debuggable="true" android:usesCleartextTraffic="true" android:label="Sync grant test">
+        <activity android:name="io.github.walkerkiller.coursive.GrantFixture" android:exported="true"/>
+    </application>
+</manifest>

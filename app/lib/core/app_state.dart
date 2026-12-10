@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
+import 'desktop_window.dart';
 
 import 'package:flutter/foundation.dart';
 
@@ -11,22 +12,27 @@ import 'models.dart';
 import '../l10n/l10n.dart';
 
 /// Global app state fed by daemon's SSE event stream.
-class AppState extends ChangeNotifier with WidgetsBindingObserver {
+class AppState extends ChangeNotifier with WidgetsBindingObserver, WindowListener {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && connected) {
-      unawaited(
-        api
-            .get('/api/sync')
-            .then((s) {
-              if (s is Map && s['kind'] == 'folder' && s['configured'] == true)
-                return api.post('/api/sync/run');
-              return null;
-            })
-            .catchError((_) {
-              return null;
-            }),
-      );
+    if (state == AppLifecycleState.resumed) {
+      onWindowFocus();
+    } else if (state == AppLifecycleState.inactive || state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
+      onWindowBlur();
+    }
+  }
+
+  @override
+  void onWindowFocus() => unawaited(_syncLifecycle('resume'));
+  @override
+  void onWindowBlur() => unawaited(_syncLifecycle('flush'));
+
+  Future<void> _syncLifecycle(String action) async {
+    if (!connected || _restoringFolderBridge) return;
+    try {
+      await api.call('POST','/api/sync/$action');
+    } catch (_) {
+      // The periodic sync can retry after a transient connection failure.
     }
   }
 
@@ -43,6 +49,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   Map<String, dynamic> health = const {};
 
   List<Course> courses = [];
+  bool coursesLoaded = false;
   bool coursesLoading = false;
   Object? coursesError;
 
@@ -57,9 +64,11 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   StreamSubscription? _sse;
   bool _disposed = false;
+  bool _restoringFolderBridge = false;
 
   Future<void> init() async {
     WidgetsBinding.instance.addObserver(this);
+    DesktopWindow.addListener(this);
     daemon.addListener(_onDaemon);
     await _onDaemon();
   }
@@ -70,28 +79,17 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       return;
     }
     final base = daemon.baseUrl;
-    if (_api?.baseUrl == base) return;
-    _api = Api(base, daemon.token);
+    if (_api?.baseUrl == base && _api?.token == daemon.token) return;
+    _courseRequest++;
+    coursesLoaded = false;
+    _api = Api(base, daemon.token, providerSettingsKey: daemon.providerSettingsKey);
+    _restoringFolderBridge = defaultTargetPlatform == TargetPlatform.android;
     try {
-      health = (await api.get('/api/health') as Map).cast<String, dynamic>();
-      if (defaultTargetPlatform == TargetPlatform.android) {
-        final sync = await api.get('/api/sync') as Map;
-        if (sync['kind'] == 'folder') {
-          try {
-            final bridge = await AndroidBridge.syncFolderBridge();
-            if (bridge != null &&
-                bridge['local_folder'] == sync['local_folder']) {
-              await api.put('/api/sync', {
-                'kind': 'folder',
-                ...bridge,
-                'course_ids': sync['course_ids'],
-                'auto': sync['auto'],
-                'media': sync['media'],
-              });
-              unawaited(api.post('/api/sync/run'));
-            }
-          } catch (_) {}
-        }
+      try {
+        health = (await api.get('/api/health') as Map).cast<String, dynamic>();
+        if (_restoringFolderBridge) await _restoreFolderBridge();
+      } finally {
+        _restoringFolderBridge = false;
       }
       await loadSources(notify: false);
       final js = jsonList(await api.get('/api/jobs'));
@@ -112,6 +110,28 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     _connectEvents();
     notifyListeners();
     unawaited(loadCourses());
+  }
+
+  Future<void> _restoreFolderBridge() async {
+    final sync = await api.get('/api/sync') as Map;
+    final folder = sync['local_folder'];
+    if (sync['kind'] != 'folder' ||
+        folder is! String ||
+        !folder.startsWith('content:')) {
+      return;
+    }
+    try {
+      final bridge = await AndroidBridge.syncFolderBridge(folder);
+      if (bridge != null && bridge['local_folder'] == folder) {
+        await api.put('/api/sync', {
+          'kind': 'folder',
+          ...bridge,
+          'restore_bridge': true,
+          if(sync['video'] is bool) 'video':sync['video'],
+        });
+        await api.call('POST','/api/sync/resume');
+      }
+    } catch (_) {}
   }
 
   void _connectEvents() {
@@ -147,6 +167,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       case 'job_removed':
         jobs.remove((data as Map)['id']);
         notifyListeners();
+      case 'library_changed':
       case 'courses_changed':
         unawaited(loadCourses(quiet: true));
       case 'notification':
@@ -168,8 +189,11 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     } catch (_) {}
   }
 
+  int _courseRequest = 0;
+
   Future<void> loadCourses({bool sync = false, bool quiet = false}) async {
     if (!connected) return;
+    final request = ++_courseRequest;
     if (!quiet) {
       coursesLoading = true;
       coursesError = null;
@@ -179,15 +203,19 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       final list = jsonList(
         await api.get('/api/courses', sync ? {'sync': '1'} : null),
       );
+      if (request != _courseRequest || _disposed) return;
       courses = list
           .map((e) => Course((e as Map).cast<String, dynamic>()))
           .toList();
+      coursesLoaded = true;
       coursesError = null;
     } catch (e) {
-      coursesError = e;
+      if (request == _courseRequest) coursesError = e;
     } finally {
-      coursesLoading = false;
-      notifyListeners();
+      if (request == _courseRequest && !_disposed) {
+        coursesLoading = false;
+        notifyListeners();
+      }
     }
   }
 
@@ -226,7 +254,11 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   /// The first signed-in source account's name, as a profile fallback.
   String get accountName =>
-      sources.where((s) => s.signedIn && s.account.isNotEmpty).firstOrNull?.account ?? '';
+      sources
+          .where((s) => s.signedIn && s.account.isNotEmpty)
+          .firstOrNull
+          ?.account ??
+      '';
 
   Future<void> patchCourse(String id, Map<String, dynamic> patch) async {
     await api.patch('/api/courses/$id', patch);
@@ -312,6 +344,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    DesktopWindow.removeListener(this);
     _disposed = true;
     _sse?.cancel();
     daemon.removeListener(_onDaemon);
@@ -322,11 +355,34 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
 /// What the user is looking at, shared with the assistant.
 class ScreenContext extends ChangeNotifier {
-  Map<String, String> value = {'screen': l10n.screenHome};
+  Map<String, String> value = {'screen': l10n.navCanvas};
+
+  /// Visible reporters, the latest last. A page under a root-navigator route
+  /// (the player) stays here and takes over again once that route closes.
+  final _reports = <Object, Map<String, String>>{};
+  bool _disposed = false;
+
   void set(Map<String, String> v) {
     if (mapEquals(v, value)) return;
     value = v;
     notifyListeners();
+  }
+
+  void report(Object owner, Map<String, String> v) {
+    _reports.remove(owner);
+    _reports[owner] = v;
+    set(v);
+  }
+
+  void retract(Object owner) {
+    if (_disposed || _reports.remove(owner) == null) return;
+    if (_reports.isNotEmpty) set(_reports.values.last);
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
   }
 }
 
@@ -339,4 +395,19 @@ abstract class PlayerHandle {
 
 class PlayerHub extends ValueNotifier<PlayerHandle?> {
   PlayerHub() : super(null);
+  bool _disposed = false;
+
+  void detach(PlayerHandle player) {
+    // Route disposal runs while Flutter locks the widget tree.
+    if (!identical(value, player)) return;
+    scheduleMicrotask(() {
+      if (!_disposed && identical(value, player)) value = null;
+    });
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
 }

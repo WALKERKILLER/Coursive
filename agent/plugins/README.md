@@ -2,6 +2,8 @@
 
 This guide walks through a plugin from an empty folder to an installed, working plugin. The full contract (manifest fields, permissions, the `look` API, routes) is [spec 0004](../../docs/specs/0004-plugin-platform.md); this folder holds the official plugins and their [catalog](catalog.json). The copyable manifest-v3 package is [_template](_template/README.md) and the v3 author guide is [plugin-v3-guide.md](../../docs/plugin-v3-guide.md), with [Review Lab](_examples/review-lab/README.md) as a worked example; neither is in the catalog, so they never load as installed plugins.
 
+The plugin template and the examples in this guide, including Review Lab, are available under the [MIT License](https://opensource.org/license/mit). A third-party plugin that only uses the documented plugin API is treated as a separate work, and the maintainers do not require a particular license for it. That does not cover copied code: anything taken from the template or the examples keeps its MIT copyright and permission notices, and anything derived from the core stays under `AGPL-3.0-only`. The core and its bundled Socratic plugin use `AGPL-3.0-only` under the [open-source license](../../LICENSE).
+
 ## 1. The manifest
 
 A plugin is a folder with a `package.json` that has a `coursive` key:

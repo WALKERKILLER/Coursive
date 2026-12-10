@@ -1,0 +1,60 @@
+---
+import '@fontsource-variable/google-sans-flex';
+import '@fontsource-variable/caveat';
+import '../styles/global.css';
+import { LOCALES, dict, localePath, type Locale } from '../i18n';
+import { seedCss, courseCss } from '../theme/scheme';
+import { courseSeeds } from '../replica/courses';
+import { favicon, favicon32, touchIcon, social } from '../brand';
+import { FONT_MIRROR, WENKAI_CSS } from '../fonts.mjs';
+
+interface Props { locale: Locale }
+const { locale } = Astro.props;
+const t = dict(locale);
+const canonical = new URL(localePath(locale), Astro.site);
+const hreflang = { en: 'en', 'zh-cn': 'zh-CN', 'zh-tw': 'zh-TW' } as const;
+// Every palette is computed here at build time; the browser only swaps classes.
+const css = seedCss() + courseCss(courseSeeds);
+---
+
+<!doctype html>
+<html lang={t.htmlLang} class="mdui-theme-light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>{t.meta.title}</title>
+    <meta name="description" content={t.meta.description} />
+    <link rel="canonical" href={canonical} />
+    {LOCALES.map((l) => <link rel="alternate" hreflang={hreflang[l]} href={new URL(localePath(l), Astro.site)} />)}
+    <link rel="alternate" hreflang="x-default" href={new URL(localePath('en'), Astro.site)} />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={t.meta.title} />
+    <meta property="og:description" content={t.meta.description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:image" content={new URL(social, Astro.site)} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#f9f9ff" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href={favicon} sizes="any" />
+    <link rel="icon" href={favicon32} type="image/png" sizes="32x32" />
+    <link rel="apple-touch-icon" href={touchIcon} />
+    <link rel="preconnect" href={FONT_MIRROR} crossorigin />
+    {locale !== 'en' && <link rel="stylesheet" href={WENKAI_CSS} media="print" onload="this.removeAttribute('media')" />}
+    <script is:inline>
+      // Applies the stored appearance before first paint (scripts/theme.ts owns later changes).
+      (function () {
+        var d = document.documentElement, mode = 'system', seed = 'azure';
+        try { mode = localStorage.getItem('coursive.theme') || mode; seed = localStorage.getItem('coursive.seed') || seed; } catch (e) {}
+        var dark = mode === 'dark' || (mode !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+        d.classList.toggle('mdui-theme-dark', dark);
+        d.classList.toggle('mdui-theme-light', !dark);
+        if (/^[a-z]+$/.test(seed) && seed !== 'azure') d.classList.add('seed-' + seed);
+      })();
+    </script>
+    <style is:inline set:html={css}></style>
+  </head>
+  <body>
+    <a class="skip" href="#main">{t.skip}</a>
+    <slot />
+  </body>
+</html>

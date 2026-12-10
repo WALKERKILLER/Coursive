@@ -37,6 +37,7 @@ type QuizScore struct {
 }
 
 type Quiz struct {
+	CanvasID     string         `json:"canvas_id,omitempty"`
 	ID           string         `json:"id"`
 	Title        string         `json:"title"`
 	CourseID     string         `json:"course_id"`
@@ -204,40 +205,12 @@ func CheckAttempt(q Quiz, a QuizAttempt) error {
 	return nil
 }
 
-// Mirror writes the file copy of a set inside its transaction and returns
-// how to undo the write if the transaction then fails to commit.
-type Mirror func(q Quiz, attempts []QuizAttempt) (undo func(), err error)
-
-// mirrored runs change in a transaction, records token (see
-// MirrorCommitted) and then mirror; a mirror failure rolls the change back,
-// and a commit failure calls the mirror's undo, so the index and the file
-// copy agree whatever fails.
-func (s *Store) mirrored(ctx context.Context, token string, change func(tx *sql.Tx) error, mirror func(tx *sql.Tx) (func(), error)) error {
-	tx, err := s.DB.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	if err := change(tx); err != nil {
-		return err
-	}
-	if err := markMirrorCommit(ctx, tx, token); err != nil {
-		return err
-	}
-	undo, err := mirror(tx)
-	if err != nil {
-		return err
-	}
-	if err := commitTx(tx); err != nil {
-		undo()
-		return err
-	}
-	return nil
-}
+// QuizMirror publishes the index's quiz and attempts before it commits.
+type QuizMirror func(q Quiz, attempts []QuizAttempt) error
 
 // PutQuizMirrored stores a new set and writes its file copy; a library
 // already holding MaxQuizzes sets refuses it.
-func (s *Store) PutQuizMirrored(ctx context.Context, token string, q Quiz, mirror Mirror) error {
+func (s *Store) PutQuizMirrored(ctx context.Context, token string, q Quiz, mirror QuizMirror) error {
 	return s.mirrored(ctx, token, func(tx *sql.Tx) error {
 		var n int
 		if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM quizzes WHERE id<>?`, q.ID).Scan(&n); err != nil {
@@ -247,13 +220,13 @@ func (s *Store) PutQuizMirrored(ctx context.Context, token string, q Quiz, mirro
 		}
 		return putQuiz(ctx, tx, q)
 	},
-		func(*sql.Tx) (func(), error) { return mirror(q, []QuizAttempt{}) })
+		func(*sql.Tx) error { return mirror(q, []QuizAttempt{}) })
 }
 
 // PutQuizAttemptMirrored stores an attempt, trims the set to MaxAttempts and
 // rewrites the set's file copy with the attempts kept. A set deleted since q was read gives sql.ErrNoRows, so
 // an attempt never brings a deleted set's file back.
-func (s *Store) PutQuizAttemptMirrored(ctx context.Context, token string, q Quiz, a QuizAttempt, mirror Mirror) error {
+func (s *Store) PutQuizAttemptMirrored(ctx context.Context, token string, q Quiz, a QuizAttempt, mirror QuizMirror) error {
 	return s.mirrored(ctx, token, func(tx *sql.Tx) error {
 		var n int
 		if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM quizzes WHERE id=?`, q.ID).Scan(&n); err != nil {
@@ -266,20 +239,18 @@ func (s *Store) PutQuizAttemptMirrored(ctx context.Context, token string, q Quiz
 		}
 		return trimAttempts(ctx, tx, q.ID)
 	},
-		func(tx *sql.Tx) (func(), error) {
+		func(tx *sql.Tx) error {
 			attempts, err := quizAttempts(ctx, tx, q.ID)
 			if err != nil {
-				return nil, err
+				return err
 			}
 			return mirror(q, attempts)
 		})
 }
 
-// DeleteQuizMirrored deletes a set with its attempts in one transaction;
-// remove deletes the file copy and returns how to restore it.
-func (s *Store) DeleteQuizMirrored(ctx context.Context, token, id string, remove func() (func(), error)) error {
-	return s.mirrored(ctx, token, func(tx *sql.Tx) error { return deleteQuiz(ctx, tx, id) },
-		func(*sql.Tx) (func(), error) { return remove() })
+// DeleteQuizMirrored removes a set, its attempts and its file copy.
+func (s *Store) DeleteQuizMirrored(ctx context.Context, token, id string, remove func() error) error {
+	return s.mirrorFiles(ctx, token, func(tx *sql.Tx) error { return deleteQuiz(ctx, tx, id) }, remove)
 }
 
 func (s *Store) PutQuiz(ctx context.Context, q Quiz) error { return putQuiz(ctx, s.DB, q) }
@@ -289,23 +260,23 @@ func putQuiz(ctx context.Context, db querier, q Quiz) error {
 	if err != nil {
 		return err
 	}
-	_, err = db.ExecContext(ctx, `INSERT OR REPLACE INTO quizzes(id,title,course_id,lecture_id,difficulty,source,questions,created_at) VALUES(?,?,?,?,?,?,?,?)`,
-		q.ID, q.Title, q.CourseID, q.LectureID, q.Difficulty, q.Source, string(b), q.CreatedAt)
+	_, err = db.ExecContext(ctx, `INSERT OR REPLACE INTO quizzes(canvas_id,id,title,course_id,lecture_id,difficulty,source,questions,created_at) VALUES(?,?,?,?,?,?,?,?,?)`,
+		q.CanvasID, q.ID, q.Title, q.CourseID, q.LectureID, q.Difficulty, q.Source, string(b), q.CreatedAt)
 	return err
 }
 
-const quizCols = `q.id,q.title,q.course_id,q.lecture_id,COALESCE(l.title,''),q.difficulty,q.source,q.questions,q.created_at,
+const quizCols = `q.canvas_id,q.id,q.title,q.course_id,q.lecture_id,COALESCE(l.title,''),q.difficulty,q.source,q.questions,q.created_at,
  (SELECT COUNT(*) FROM quiz_attempts a WHERE a.quiz_id=q.id)`
 
 // quizListCols is quizCols without the questions: SQLite counts them, and
 // the list never decodes them.
-const quizListCols = `q.id,q.title,q.course_id,q.lecture_id,COALESCE(l.title,''),q.difficulty,q.source,json_array_length(q.questions),q.created_at,
+const quizListCols = `q.canvas_id,q.id,q.title,q.course_id,q.lecture_id,COALESCE(l.title,''),q.difficulty,q.source,json_array_length(q.questions),q.created_at,
  (SELECT COUNT(*) FROM quiz_attempts a WHERE a.quiz_id=q.id)`
 
 func scanQuiz(sc interface{ Scan(...any) error }) (Quiz, error) {
 	var q Quiz
 	var qs string
-	if err := sc.Scan(&q.ID, &q.Title, &q.CourseID, &q.LectureID, &q.LectureTitle, &q.Difficulty, &q.Source, &qs, &q.CreatedAt, &q.Attempts); err != nil {
+	if err := sc.Scan(&q.CanvasID, &q.ID, &q.Title, &q.CourseID, &q.LectureID, &q.LectureTitle, &q.Difficulty, &q.Source, &qs, &q.CreatedAt, &q.Attempts); err != nil {
 		return q, err
 	}
 	if err := json.Unmarshal([]byte(qs), &q.Questions); err != nil {
@@ -348,7 +319,7 @@ func (s *Store) Quizzes(ctx context.Context, courseID, lectureID string) ([]Quiz
 	out := []Quiz{}
 	for rows.Next() {
 		var q Quiz
-		if err := rows.Scan(&q.ID, &q.Title, &q.CourseID, &q.LectureID, &q.LectureTitle, &q.Difficulty, &q.Source, &q.Count, &q.CreatedAt, &q.Attempts); err != nil {
+		if err := rows.Scan(&q.CanvasID, &q.ID, &q.Title, &q.CourseID, &q.LectureID, &q.LectureTitle, &q.Difficulty, &q.Source, &q.Count, &q.CreatedAt, &q.Attempts); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -377,8 +348,7 @@ func (s *Store) Quiz(ctx context.Context, id string) (Quiz, error) {
 
 // DeleteQuiz deletes a set and its attempts together.
 func (s *Store) DeleteQuiz(ctx context.Context, id string) error {
-	return s.mirrored(ctx, "", func(tx *sql.Tx) error { return deleteQuiz(ctx, tx, id) },
-		func(*sql.Tx) (func(), error) { return func() {}, nil })
+	return s.mirrored(ctx, "", func(tx *sql.Tx) error { return deleteQuiz(ctx, tx, id) }, nil)
 }
 
 func deleteQuiz(ctx context.Context, db querier, id string) error {
@@ -454,4 +424,18 @@ func quizAttempts(ctx context.Context, db querier, quizID string) ([]QuizAttempt
 		out = append(out, a)
 	}
 	return out, rows.Err()
+}
+
+func (s *Store) RemoveUnansweredQuiz(ctx context.Context, token, id string, archive func() error) error {
+	return s.mirrorFiles(ctx, token, func(tx *sql.Tx) error {
+		res, e := tx.ExecContext(ctx, `DELETE FROM quizzes WHERE id=? AND NOT EXISTS (SELECT 1 FROM quiz_attempts WHERE quiz_id=?)`, id, id)
+		if e != nil {
+			return e
+		}
+		n, e := res.RowsAffected()
+		if e == nil && n != 1 {
+			return sql.ErrNoRows
+		}
+		return e
+	}, archive)
 }

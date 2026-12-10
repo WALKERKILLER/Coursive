@@ -27,5 +27,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(find.text('灵感'), findsOneWidget);
+    expect(find.text('昵称、头像与首页偏好会随学习数据同步到你的其他设备，不影响课程平台账号'), findsOneWidget);
   });
 }

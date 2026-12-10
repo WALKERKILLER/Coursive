@@ -3,14 +3,19 @@
 package vault
 
 import (
+	"bytes"
 	"crypto/aes"
 	"crypto/cipher"
+	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
 	"errors"
 	"os"
 	"path/filepath"
+	"sync"
+
+	"github.com/walkerkiller/coursive/daemon/internal/filecommit"
 )
 
 // KeyPath is the per-install key used to seal secrets at rest.
@@ -18,20 +23,43 @@ import (
 // key; it is not a substitute for an OS keychain against a local attacker.
 var KeyPath string
 
+var keyMu sync.Mutex
+
 func sealKey() ([]byte, error) {
+	keyMu.Lock()
+	defer keyMu.Unlock()
 	if KeyPath == "" {
 		return nil, errors.New("seal key path not set")
 	}
 	b, err := os.ReadFile(KeyPath)
-	if err == nil && len(b) == 32 {
+	if err == nil {
+		if len(b) != 32 {
+			return nil, errors.New("invalid seal key")
+		}
 		return b, nil
 	}
-	b = make([]byte, 32)
-	if _, err := rand.Read(b); err != nil {
+	if !errors.Is(err, os.ErrNotExist) {
 		return nil, err
 	}
-	os.MkdirAll(filepath.Dir(KeyPath), 0o700)
-	if err := os.WriteFile(KeyPath, b, 0o600); err != nil {
+	b = make([]byte, 32)
+	if _, err = rand.Read(b); err != nil {
+		return nil, err
+	}
+	if err = os.MkdirAll(filepath.Dir(KeyPath), 0700); err != nil {
+		return nil, err
+	}
+	root, err := os.OpenRoot(filepath.Dir(KeyPath))
+	if err != nil {
+		return nil, err
+	}
+	defer root.Close()
+	if err = filecommit.Create(root, filepath.Base(KeyPath), bytes.NewReader(b), 0600); err != nil {
+		if errors.Is(err, os.ErrExist) {
+			existing, err := root.ReadFile(filepath.Base(KeyPath))
+			if err == nil && len(existing) == 32 {
+				return existing, nil
+			}
+		}
 		return nil, err
 	}
 	return b, nil
@@ -77,3 +105,15 @@ func unseal(s string) (string, error) {
 // with the per-install key.
 func Seal(plain string) (string, error) { return seal(plain) }
 func Unseal(s string) (string, error)   { return unseal(s) }
+
+// DeskPolicyMAC authenticates policy bytes in a domain separate from vault secrets.
+func DeskPolicyMAC(data []byte) ([]byte, error) {
+	key, err := sealKey()
+	if err != nil {
+		return nil, err
+	}
+	mac := hmac.New(sha256.New, key)
+	mac.Write([]byte("coursive/desk-policy/v1\x00"))
+	mac.Write(data)
+	return mac.Sum(nil), nil
+}

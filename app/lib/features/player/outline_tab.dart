@@ -71,17 +71,34 @@ class _OutlineTabState extends State<OutlineTab> with AutomaticKeepAliveClientMi
     prefs.update((p) => p.outlineDetailed = detailed);
     if (ctl.chapters.isEmpty || ctl.outlineBusy) return;
     final old = ctl.chapters;
-    await ctl.generateOutline(detailed: detailed);
+    final saved = await ctl.generateOutline(detailed: detailed);
     if (!mounted) return;
     final e = ctl.outlineError;
     if (e != null) return showSnack(context, l10n.outlineFailed(e));
-    showSnack(context, l10n.outlineRedone(detailed ? l10n.outlineDetailed : l10n.outlineConcise), action: l10n.commonUndo, onAction: () async {
-      prefs.update((p) => p.outlineDetailed = !detailed);
-      await ctl.api.put('/api/lectures/${ctl.lectureId}/timeline', {
-        'chapters': [for (final c in old) c.j],
-      });
-      ctl.reloadTimeline();
-    });
+    if (saved == null) return;
+    showSnack(
+      context,
+      l10n.outlineRedone(detailed ? l10n.outlineDetailed : l10n.outlineConcise),
+      action: l10n.commonUndo,
+      onAction: () async {
+        if (await _restoreOutline(old, saved)) {
+          prefs.update((p) => p.outlineDetailed = !detailed);
+        }
+      },
+    );
+  }
+
+  Future<bool> _restoreOutline(
+    List<Chapter> previous,
+    List<Chapter> expected,
+  ) async {
+    try {
+      await widget.ctl.restoreOutline(previous, expected);
+      return true;
+    } catch (error) {
+      if (mounted) showSnack(context, l10n.outlineFailed('$error'));
+      return false;
+    }
   }
 
   /// 精简 | 详细: the grain of the next outline (and of this one, rewritten).
@@ -168,10 +185,7 @@ class _OutlineTabState extends State<OutlineTab> with AutomaticKeepAliveClientMi
                         await ctl.deleteOutline();
                         if (!context.mounted) return;
                         showSnack(context, l10n.outlineDeleted, action: l10n.commonUndo, onAction: () async {
-                          await ctl.api.put('/api/lectures/${ctl.lectureId}/timeline', {
-                            'chapters': [for (final c in old) c.j],
-                          });
-                          ctl.reloadTimeline();
+                          await _restoreOutline(old, const []);
                         });
                       },
                 child: Text(l10n.commonDelete),
@@ -182,7 +196,7 @@ class _OutlineTabState extends State<OutlineTab> with AutomaticKeepAliveClientMi
         ]),
       ),
       AnimatedSwitcher(
-        duration: Motion.medium2,
+        duration: Motion.durationOf(context, Motion.medium2),
         child: ctl.outlineBusy ? const LinearProgressIndicator(minHeight: 2) : const SizedBox(height: 2),
       ),
       Expanded(
@@ -236,7 +250,7 @@ class _ChapterRow extends StatelessWidget {
           child: Column(children: [
             Container(width: 2, height: 14, color: first ? Colors.transparent : (state == _Pass.ahead ? cs.outlineVariant : cs.primary)),
             AnimatedContainer(
-              duration: Motion.medium2,
+              duration: Motion.durationOf(context, Motion.medium2),
               curve: Motion.emphasized,
               width: now ? 24 : 20,
               height: now ? 24 : 20,
@@ -260,7 +274,7 @@ class _ChapterRow extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.only(bottom: Space.xs),
             child: AnimatedContainer(
-              duration: Motion.medium2,
+              duration: Motion.durationOf(context, Motion.medium2),
               curve: Motion.emphasized,
               decoration: BoxDecoration(color: now ? cs.secondaryContainer : Colors.transparent, borderRadius: BorderRadius.circular(Corners.lg)),
               child: InkWell(
@@ -319,7 +333,17 @@ class _Drafting extends StatefulWidget {
 }
 
 class _DraftingState extends State<_Drafting> with SingleTickerProviderStateMixin {
-  late final _pulse = AnimationController(vsync: this, duration: const Duration(milliseconds: 1400))..repeat(reverse: true);
+  late final _pulse = AnimationController(vsync: this, duration: const Duration(milliseconds: 1400));
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context) || !TickerMode.of(context)) {
+      _pulse.stop();
+      _pulse.value = 1;
+    } else if (!_pulse.isAnimating) {
+      _pulse.repeat(reverse: true);
+    }
+  }
 
   @override
   void dispose() {

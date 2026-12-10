@@ -10,6 +10,93 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get workspaceModelVision => '支持看图';
+
+  @override
+  String get workspaceAutomatic => '自动识别';
+
+  @override
+  String get workspaceEnabled => '开启';
+
+  @override
+  String get workspaceDisabled => '关闭';
+
+  @override
+  String get workspaceVisuals => '允许查看画布与课件画面';
+
+  @override
+  String get workspaceAutomaticDelivery => '自动应用可撤销的修改';
+
+  @override
+  String get workspaceReviewedDelivery => '画布修改需点击应用';
+
+  @override
+  String get workspaceCurrentView => '当前视图';
+
+  @override
+  String get workspaceEnableRetry => '开启画布看图并重试';
+
+  @override
+  String get workspaceConfigureVision => '切换支持看图的模型';
+
+  @override
+  String get workspaceCards => '当前画布卡片';
+
+  @override
+  String get workspaceMaterials => '素材与关联课程';
+
+  @override
+  String get workspacePage => '指定页码';
+
+  @override
+  String get workspaceActivity => '本轮工具活动';
+
+  @override
+  String get workspaceApply => '应用到画布';
+
+  @override
+  String get workspaceLocate => '定位查看';
+
+  @override
+  String get workspaceUndo => '一键撤销';
+
+  @override
+  String get workspaceUpdated => '已更新画布';
+
+  @override
+  String workspaceAdded(int count) {
+    return '新增 $count 张卡片';
+  }
+
+  @override
+  String workspaceSteps(int count) {
+    return '已完成 $count 项操作';
+  }
+
+  @override
+  String get deskActualQuiz => '打开测验并记录成绩';
+
+  @override
+  String deskUnreadableReceipts(int count) {
+    return '有 $count 份回执无法读取，已跳过。';
+  }
+
+  @override
+  String get deskRetained => '已保留后续修改的项目';
+
+  @override
+  String get deskRememberCloud => '在本课程内记住对此云端解析服务的授权';
+
+  @override
+  String get deskTaskFinished => '外部助手已完成操作';
+
+  @override
+  String get modelsCliCloud => '本地登录 · 云端推理';
+
+  @override
+  String get modelsCliCloudDetails => '提示词与选中资料将通过本机登录的账号发送至 Google 处理。';
+
+  @override
   String get appTitle => 'Coursive';
 
   @override
@@ -423,6 +510,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get linkCannotOpen => '这个链接无法打开';
 
   @override
+  String get linkHeadingNotFound => '找不到链接指向的标题';
+
+  @override
   String get markdownImageUnavailable => '图片不可用';
 
   @override
@@ -498,7 +588,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get homeStatistics => '统计';
 
   @override
-  String get homeContinueWatching => '继续观看';
+  String get homeContinueLearning => '继续学习';
+
+  @override
+  String get homeCreateCanvas => '新建画布';
 
   @override
   String get homeDownloading => '正在下载';
@@ -516,13 +609,86 @@ class AppLocalizationsZh extends AppLocalizations {
   String get homeAllCourses => '全部课程';
 
   @override
-  String get homeFirstCourseTitle => '添加第一门课';
+  String get homeFirstCourseTitle => '连上我的课程';
+
+  @override
+  String get deskTrustTitle => '外部助手权限';
+
+  @override
+  String get deskTrustAsk => '每次确认';
+
+  @override
+  String get deskTrustAskHelp => '新建画布或首次打开目标画布时，先由你确认。';
+
+  @override
+  String get deskTrustCanvasMode => '信任指定画布或课程';
+
+  @override
+  String get deskTrustCanvasHelp =>
+      '助手可在后台查看已记住的画布和明确关联课程的画布，读取课件页、手写画面、批注、测验成绩和学习记忆。可导入和整理资料，画布草稿由你审核。';
+
+  @override
+  String get deskTrustRememberReview => '确认后，这台设备会记住该画布，方便助手下次直接打开。';
+
+  @override
+  String get deskTrustTarget => '已记住的画布';
+
+  @override
+  String deskTrustCourse(String name) {
+    return '也信任课程「$name」中的画布';
+  }
+
+  @override
+  String get deskTrustFull => '完全信任已配对的本机助手';
+
+  @override
+  String get deskTrustFullHelp =>
+      '助手可在后台查看本机画布、手写、批注、课件、测验成绩和学习记忆。配对后可直接建课、建课时、将选定文件复制入库、创建或打开画布、编辑卡片与连线、出题、记学习进度、加日程、离线转写，并在配额内下载课时资料。任何完全信任的已配对会话都可凭回执撤销该任务。你也可在操作记录中撤销。';
+
+  @override
+  String get deskTrustConsentHelp =>
+      '云端解析需你同意。按课程记住的授权仅在完全信任时生效。切换到逐次确认或撤销权限会清除记住的授权，凭据变化后也需再次同意。撤销会保留后续编辑、手写和作答。';
+
+  @override
+  String get deskTrustRevoke => '撤销已有授权，切回每次确认';
+
+  @override
+  String get deskTrustRecent => '近期外部操作';
+
+  @override
+  String get deskTrustEmpty => '本次启动后还没有外部操作。';
+
+  @override
+  String get onboardAssistant => '接通 AI 助手（可选）';
+
+  @override
+  String get onboardAssistantBody =>
+      '使用外部模型时，相关转写、笔记和选中内容会发送给你选择的服务商。跳过这一步，学习资料将保留在本机。';
+
+  @override
+  String get onboardStart => '跳过，直接开始学习';
+
+  @override
+  String get onboardExplore => '先逛逛';
+
+  @override
+  String get onboardReopen => '重新打开新手引导';
+
+  @override
+  String get onboardVideoHint =>
+      '有在线播放源的录播可以按需播放。跨设备默认不同步视频文件，需要离线观看时可在课程同步设置中开启。';
+
+  @override
+  String get emptyCanvasMobileHint => '点「插入文字笔记」添加第一张卡片，也可以从资料夹导入文件。';
+
+  @override
+  String get emptyCanvasHint => '拖入课程资料，或点「插入文字笔记」添加第一张卡片。';
 
   @override
   String get homeFirstCourseBody => '从本机导入课堂录像，或连接学校的课程平台，就能开始看课、记笔记和复习。';
 
   @override
-  String get homeFirstCourseConnect => '连接课程平台';
+  String get homeFirstCourseConnect => '查找课程源插件';
 
   @override
   String get homeFirstCourseLocal => '录像、转写和笔记都保存在本机';
@@ -554,23 +720,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get coursesSync => '从来源同步课程';
-
-  @override
-  String get coursesSearchHint => '搜索课程或老师';
-
-  @override
-  String get coursesAllTerms => '全部学期';
-
-  @override
-  String coursesHiddenCount(Object hiddenCount) {
-    return '已隐藏 $hiddenCount';
-  }
-
-  @override
-  String get coursesSyncing => '正在加载课程';
-
-  @override
-  String get coursesEmptyTerm => '这个学期没有课程';
 
   @override
   String coursesNoMatch(Object text) {
@@ -646,7 +795,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get downloadSavedToLibrary => '文件保存在课程库里，按课程与日期整理';
 
   @override
-  String get downloadNeedsFfmpeg => '请先在首页「功能准备」检查并安装 ffmpeg';
+  String get downloadNeedsFfmpeg => '转写前请先安装 ffmpeg';
 
   @override
   String get downloadNoCourseware =>
@@ -700,8 +849,23 @@ class AppLocalizationsZh extends AppLocalizations {
   String get courseLoadingSchedule => '正在读取课表';
 
   @override
+  String get courseCanvases => '关联画布';
+
+  @override
+  String get courseNewCanvas => '新建本课画布';
+
+  @override
+  String get courseMaterialsFolder => '课程文件';
+
+  @override
+  String get coursePlaceItems => '添加到画布';
+
+  @override
+  String get coursePlaceInNew => '新建画布并加入';
+
+  @override
   String courseLectureTotal(Object length) {
-    return '$length 节课';
+    return '录播与课次 · $length 节课';
   }
 
   @override
@@ -781,6 +945,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get playerCollapsePanel => '收起侧栏';
+
+  @override
+  String get playerToCanvas => '切换到学习画布';
 
   @override
   String get playerExpandPanel => '展开侧栏';
@@ -1286,11 +1453,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get noteUnsaved => '未保存';
 
   @override
-  String searchFailed(Object e) {
-    return '搜索失败：$e';
-  }
-
-  @override
   String get screenLibrary => '资料库';
 
   @override
@@ -1392,6 +1554,16 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get noteMine => '我的笔记';
+
+  @override
+  String noteSnapshotNumber(int idx) {
+    return '课堂快照 · 第 $idx 张';
+  }
+
+  @override
+  String notePDFPage(String file, int page) {
+    return '$file · 第 $page 页';
+  }
 
   @override
   String noteSlideRef(Object slideIdx, Object value) {
@@ -1602,7 +1774,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tasksCostLimit => '单次上限';
 
   @override
-  String get tasksReadOnly => '只读：结果写在总结里，不改动课程库';
+  String get tasksReadOnly => '只读；画布建议需你审核后才会生效';
 
   @override
   String tasksAllowed(Object value) {
@@ -1666,14 +1838,14 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get taskTemplateReviewPrompt =>
-      '看看今天有哪些课的转写已经完成，为每节课写一份简明的复盘笔记并保存：核心概念、关键公式与例题、老师强调的要点，附时间戳。没有新课就简单说明。';
+      '看看今天有哪些课的转写已经完成，在本次会话中逐节列出复盘要点：核心概念、关键公式与例题、老师强调的要点，附时间戳。没有新课就简单说明。';
 
   @override
   String get taskTemplateQuizName => '每周一出一组复习题';
 
   @override
   String get taskTemplateQuizPrompt =>
-      '回顾上周转写过的课程，为每门课出一组 10 道中等难度的选择题并保存为练习，重点覆盖上周的新内容。';
+      '回顾上周转写过的课程，为每门课在本次会话中列出 10 道中等难度的选择题，重点覆盖上周的新内容。';
 
   @override
   String get taskTemplateDeadlinesName => '每天早上汇总近期截止';
@@ -1704,11 +1876,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get commonWeekly => '每周';
 
   @override
-  String get tasksAllowLabel => '允许它';
-
-  @override
-  String get tasksAllowHint =>
-      '运行时只允许勾选的写入；都不选则只读，结果写在总结里。任务读到的转写稿、课件等资料不能让它做别的修改。';
+  String get tasksAllowLabel => '保留的写入权限';
 
   @override
   String get tasksLimits => '限制';
@@ -1944,6 +2112,29 @@ class AppLocalizationsZh extends AppLocalizations {
   String botMoodLabel(Object botName, Object value) {
     return '$botName，$value';
   }
+
+  @override
+  String assistantLauncherAsk(Object botName) {
+    return '问 $botName';
+  }
+
+  @override
+  String assistantLauncherStatus(Object botName, Object value) {
+    return '$botName $value';
+  }
+
+  @override
+  String assistantLauncherCourse(Object value) {
+    return '打开「$value」的课程助手';
+  }
+
+  @override
+  String assistantScopeBot(Object botName) {
+    return '回到 $botName';
+  }
+
+  @override
+  String get assistantScopeChat => '普通对话';
 
   @override
   String get memoryEmptyShort => '还没有记忆';
@@ -2469,6 +2660,27 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get commonModel => '模型';
+
+  @override
+  String get gptLogin => '登录 ChatGPT';
+
+  @override
+  String get gptLoginDone => '小 C 已连接 GPT';
+
+  @override
+  String get gptLoginRestarted => '助手已重启，请重新发起登录。';
+
+  @override
+  String get gptLoginPortBusy => '本机登录端口 1455 正被占用，请结束其他登录后重试。';
+
+  @override
+  String get gptLoginFailed => '登录未完成，请检查网络后重试';
+
+  @override
+  String get modelPrefsSaveFailed => '模型选择未能保存，请重新选择模型后发送';
+
+  @override
+  String get modelPrefsRetry => '模型设置保存失败，请重试。';
 
   @override
   String get modelsImportPi => '导入 Pi CLI 配置';
@@ -3449,29 +3661,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get watchCheckNow => '立即检查';
 
   @override
-  String get obsidianVault => 'Obsidian 仓库';
-
-  @override
   String get commonSaved => '已保存';
-
-  @override
-  String get obsidianChooseVaultFirst => '先选择 Obsidian 仓库文件夹';
-
-  @override
-  String obsidianExported(Object value, Object value2, Object value3) {
-    return '已导出：新写入 $value，未变 $value2，清理 $value3';
-  }
-
-  @override
-  String obsidianConflicts(Object conflicts) {
-    return '$conflicts 个文件在 Obsidian 中改过，已保留你的版本（笔记的新版本另存为「(Coursive)」副本）';
-  }
-
-  @override
-  String get obsidianNotVault => '目标文件夹不是 Obsidian 仓库（没有 .obsidian），仍已导出';
-
-  @override
-  String get listSemicolon => '；';
 
   @override
   String commonExportFailed(Object e) {
@@ -3479,202 +3669,28 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get linkRegistered => '已注册：点击 coursive-app:// 链接会打开 Coursive';
-
-  @override
-  String linkRegisterPartial(Object name, Object stderr) {
-    return '已写入 $name，但 xdg-mime 失败：$stderr';
-  }
-
-  @override
-  String linkRegisterFailed(Object e) {
-    return '注册失败：$e';
-  }
-
-  @override
-  String get obsidianNoVault => '未设置仓库';
-
-  @override
-  String obsidianStatus(Object value, Object value2) {
-    return '导出到 $value$value2';
-  }
-
-  @override
   String get commonAutoSuffix => ' · 自动';
-
-  @override
-  String get obsidianBody =>
-      '把课程库单向导出到 Obsidian 仓库的一个文件夹：总的「课程库」页，每门课一个文件夹，里面分「笔记」（按节次，含引用的 PPT 和课件）和「转写稿」。点击时间戳会回到 Coursive；在 Obsidian 里改过的文件不会被覆盖。';
 
   @override
   String get commonLocation => '位置';
 
   @override
-  String get obsidianFolder => '仓库内的文件夹';
-
-  @override
-  String get obsidianFolderHelper => '只写入这个文件夹，仓库里的其他笔记不受影响';
-
-  @override
-  String get obsidianSaveLocation => '保存位置';
-
-  @override
   String get commonExport => '导出';
-
-  @override
-  String get obsidianAutoExport => '笔记变化后自动导出';
-
-  @override
-  String get obsidianAutoExportHint => '保存或删除笔记后几秒内刷新';
 
   @override
   String get commonExporting => '正在导出';
 
   @override
-  String get commonExportNow => '立即导出';
-
-  @override
-  String get obsidianBackLinks => '回到 Coursive';
-
-  @override
-  String get obsidianBackLinksBody =>
-      '导出的时间戳和课次链接是 coursive-app:// 链接。注册后，在 Obsidian 里点击会打开对应的课和时刻。';
-
-  @override
-  String get linkRegister => '注册 coursive-app:// 链接';
-
-  @override
-  String get notionSubtitle => '同步到你的 Notion 工作区';
-
-  @override
   String get commonSyncing => '正在同步…';
-
-  @override
-  String get notionNoParent => '已连接 · 还没选同步位置';
-
-  @override
-  String notionStatus(Object value, Object value2, Object value3) {
-    return '$value · $value2 个页面$value3';
-  }
-
-  @override
-  String get notionDisconnectTitle => '断开 Notion？';
-
-  @override
-  String get notionDisconnectBody =>
-      '会删除本机保存的令牌和同步记录。已经同步到 Notion 的页面会留在那里；之后重新连接时会新建一份。';
-
-  @override
-  String get commonDisconnect => '断开';
-
-  @override
-  String get notionChangeParentTitle => '换一个同步位置？';
-
-  @override
-  String get notionChangeParentBody => '之后会在新页面下重新创建课程库。原来同步过去的页面留在原处，不再更新。';
-
-  @override
-  String notionConnectedTo(Object value) {
-    return '已连接到 $value';
-  }
-
-  @override
-  String get notionWorkspace => '工作区';
-
-  @override
-  String get commonNotConnected => '未连接';
-
-  @override
-  String get notionBody =>
-      '把课程库同步到 Notion 的一个页面下：每门课、每节课一个页面，下面是笔记和转写稿。只写入 Coursive 创建的页面；在 Notion 里改过的页面不会被覆盖。';
-
-  @override
-  String get notionCreateIntegration => '创建集成';
-
-  @override
-  String get notionStep1 =>
-      '在 Notion 的「集成」页新建一个 Internal 集成，名称填 Coursive，选择要同步到的工作区';
-
-  @override
-  String get notionStep2 => '在「功能」里保留读取、更新和插入内容，其余可以关闭';
-
-  @override
-  String get notionStep3 => '复制「Internal Integration Secret」，粘贴到下面';
-
-  @override
-  String get notionOpenIntegrations => '打开 Notion 集成页';
-
-  @override
-  String get notionSecret => '集成密钥';
-
-  @override
-  String get notionSecretHelper => '用本机密钥加密保存，只用来访问你授权给集成的页面';
 
   @override
   String get commonConnecting => '正在连接';
 
   @override
-  String get notionShareHint => '连接后，还要在 Notion 里把一个页面分享给这个集成，课程库会建在那个页面下面。';
-
-  @override
-  String get notionParent => '同步位置';
-
-  @override
-  String get notionParentStep1 => '在 Notion 打开想放课程库的页面';
-
-  @override
-  String get notionParentStep2 => '点右上角「···」→「连接」，选择你的集成';
-
-  @override
-  String get notionParentStep3 => '回到这里选择这个页面';
-
-  @override
-  String get notionChoosePage => '选择页面';
-
-  @override
-  String get notionParentHint => '课程库在这个页面下的「Coursive 课程库」里';
-
-  @override
-  String get notionOpenInNotion => '在 Notion 中打开';
-
-  @override
-  String get notionIntegration => '集成';
-
-  @override
-  String notionSecretTail(Object value) {
-    return '集成密钥 ••••$value';
-  }
-
-  @override
-  String get notionLimits =>
-      'Notion 里的时间戳显示为文字，图片和课件不上传；需要跳回课堂时刻可以用 Obsidian 导出。';
-
-  @override
   String get commonSync => '同步';
 
   @override
-  String get notionAutoSync => '笔记变化后自动同步';
-
-  @override
-  String get notionAutoSyncHint => '保存或删除笔记约 1 分钟后，只同步改动的页面';
-
-  @override
-  String commonSyncProgress(Object done, Object total) {
-    return '正在同步 $done / $total';
-  }
-
-  @override
   String get commonChecking => '正在检查';
-
-  @override
-  String notionConflicts(Object length) {
-    return '$length 个页面在 Notion 里改过，保留了你的版本';
-  }
-
-  @override
-  String notionErrors(Object length) {
-    return '$length 个页面没有同步成功';
-  }
 
   @override
   String get commonStartSync => '开始同步';
@@ -3683,78 +3699,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get commonSyncNow => '立即同步';
 
   @override
-  String get notionFullCheckHint => '逐页确认还在，补建在 Notion 里删掉的页面；页面多时较慢';
-
-  @override
-  String get notionFullCheck => '完整检查';
-
-  @override
-  String syncCreated(Object value) {
-    return '新建 $value';
-  }
-
-  @override
-  String syncUpdated(Object value) {
-    return '更新 $value';
-  }
-
-  @override
-  String syncTrashed(Object value) {
-    return '移到废纸篓 $value';
-  }
-
-  @override
-  String syncUnchanged(Object value) {
-    return '未变 $value';
-  }
-
-  @override
   String commonLastSynced(Object value) {
     return '上次同步 $value';
   }
 
   @override
-  String notionMoreItems(Object value) {
-    return '还有 $value 项';
-  }
-
-  @override
-  String get notionChooseParent => '选择同步位置';
-
-  @override
-  String get notionChooseParentHint => '这里只列出分享给集成的页面。也可以粘贴页面链接。';
-
-  @override
-  String get notionSearchHint => '搜索页面或粘贴链接';
-
-  @override
-  String get notionUseLink => '使用这个链接';
-
-  @override
-  String get commonUntitled => '无标题';
-
-  @override
-  String get notionNoPages => '集成还没有可用的页面';
-
-  @override
-  String notionNoMatch(Object q) {
-    return '没有找到「$q」';
-  }
-
-  @override
-  String get notionShareSteps => '在 Notion 打开目标页面，点右上角「···」→「连接」，选择你的集成，然后刷新。';
-
-  @override
   String get commonRefresh => '刷新';
-
-  @override
-  String get knowledgeConnectApps => '连接到笔记应用';
-
-  @override
-  String get knowledgeObsidianSubtitle => '导出到本地仓库，时间戳可点回 Coursive';
-
-  @override
-  String get knowledgeAutoExportSuffix => ' · 自动导出';
 
   @override
   String get commonOpen => '打开';
@@ -3796,9 +3746,6 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get commonConnected => '已连接';
-
-  @override
   String get webdavAccount => '账号';
 
   @override
@@ -3825,7 +3772,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get webdavOtherHint => '填写服务商提供的 WebDAV 地址、账号和密码';
 
   @override
-  String get webdavSubtitle => '用坚果云、Nextcloud 等网盘在设备间同步';
+  String get webdavSubtitle => '在设备间同步个人学习库';
 
   @override
   String get webdavNeverSynced => '还没同步过';
@@ -3839,14 +3786,19 @@ class AppLocalizationsZh extends AppLocalizations {
   String get webdavStopTitle => '停止同步？';
 
   @override
-  String get webdavStopBody =>
-      '会删除本机保存的 WebDAV 账号和同步记录。网盘和本机上的文件都会保留；之后重新设置时会按文件内容重新比对。';
+  String get webdavStopBody => '断开后保留本机和同步目录中的文件。';
 
   @override
-  String get webdavStop => '停止同步';
+  String get webdavStop => '断开连接';
 
   @override
-  String get webdavTitle => 'WebDAV 同步';
+  String get syncFolder => '同步文件夹';
+
+  @override
+  String get syncSelectFolder => '选择同步文件夹';
+
+  @override
+  String get webdavTitle => '学习数据同步';
 
   @override
   String webdavConnectedTo(Object host) {
@@ -3857,24 +3809,30 @@ class AppLocalizationsZh extends AppLocalizations {
   String get commonNotSet => '未设置';
 
   @override
-  String get webdavBody =>
-      '在电脑、手机之间同步课程库和助手对话：笔记、转写稿、PPT 截图、题目与学习记录、播放进度和书签。每台设备只上传改动过的文件；两边都改过的文件保留较新的一份，另一份放进冲突文件夹。';
+  String get webdavBody => '现有及新增课程、笔记本、画布和助手对话会在连接的设备间同步。';
+
+  @override
+  String get syncConfirmFullScope => '自动同步已暂停。请先阅读全库同步范围，再点击同步或开启自动同步。';
+
+  @override
+  String get syncRecoveryGuide =>
+      '对端删除或并发编辑覆盖的本机版本保存在资料库的 .sync-trash 目录。要恢复文件，请在文件管理器中显示隐藏文件，按备份中的相对路径将所需版本复制回原位置。';
 
   @override
   String get webdavPrivacy =>
-      '登录状态、模型密钥和本机设置不会上传，每台设备分别登录。同步目录里的文件按原样保存，不做加密，请使用可信的网盘。';
+      '同步范围包括完整课程资料库、画布、笔记本、助手对话记录和学习记忆。昵称、头像与首页偏好也会同步。文件按原样明文保存，不做加密。请仅使用个人可信的同步目录或网盘。登录状态、模型密钥和本机设置仅保存在本机。';
 
   @override
   String get webdavEditAccount => '修改账号';
 
   @override
-  String get webdavConnect => '连接网盘';
+  String get webdavConnect => '选择同步位置';
 
   @override
   String get webdavServer => '服务器地址';
 
   @override
-  String get webdavKeepPassword => '留空则沿用已保存的密码';
+  String get webdavKeepPassword => '地址和账号都相同时，留空沿用已保存的密码';
 
   @override
   String get webdavPasswordSealed => '用本机密钥加密保存';
@@ -3889,13 +3847,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get commonAutoSync => '自动同步';
 
   @override
-  String get webdavAutoHint => '打开应用时、每 30 分钟，以及笔记改动约 2 分钟后';
+  String get webdavAutoHint => '保存后同步，重新打开时检查其他设备的更新。';
 
   @override
-  String get webdavMedia => '同步视频与录音';
+  String get webdavMedia => '同步课程视频';
 
   @override
-  String get webdavMediaHint => '文件很大，会占用较多网盘空间和流量；不同步时可以在其他设备上重新下载';
+  String get webdavMediaHint => '讲义、录音和其他音频始终同步。';
 
   @override
   String get webdavConnectAndSync => '连接并同步';
@@ -3904,23 +3862,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get webdavSyncing => '正在同步';
 
   @override
-  String webdavConflicts(Object value) {
-    return '$value 个文件在两台设备上都改过，保留了较新的版本，另一份在冲突文件夹里';
-  }
-
-  @override
   String webdavErrors(Object length, Object first) {
     return '$length 个文件没有同步成功：$first';
   }
 
   @override
-  String get webdavMediaTitle => '视频与录音';
+  String get webdavMediaTitle => '课程视频';
 
   @override
   String get webdavMediaOn => '一起同步';
 
   @override
-  String get webdavMediaOff => '不同步，在其他设备上重新下载';
+  String get webdavMediaOff => '暂停传输，保留已有视频';
 
   @override
   String get commonModify => '修改';
@@ -4012,7 +3965,14 @@ class AppLocalizationsZh extends AppLocalizations {
   String get backupTitle => '备份与恢复';
 
   @override
-  String get backupIntro => '把课程库和助手对话打包成一个 zip，换电脑或重装时恢复。登录状态和密钥不在备份里。';
+  String get backupIntro =>
+      'ZIP 备份包含课程库、助手对话、昵称、头像和首页偏好，可在其他设备上恢复。登录状态和密钥仅保存在本机。';
+
+  @override
+  String get backupProfileOmitted => '个人资料或头像读取失败，备份仅包含其余学习数据。';
+
+  @override
+  String get profileRestoreOffline => '恢复最近的离线个人资料';
 
   @override
   String get backupIncludeMedia => '包含视频与录音';
@@ -4326,6 +4286,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsSlidesFollow => 'PPT 跟随播放';
 
   @override
+  String get settingsLectureView => '打开课次时';
+
+  @override
+  String get settingsLectureViewCanvas => '学习画布';
+
+  @override
+  String get settingsLectureViewPlayer => '视频页';
+
+  @override
   String get settingsShortcuts => '快捷键';
 
   @override
@@ -4395,7 +4364,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsKnowledge => '知识库';
 
   @override
-  String get settingsKnowledgeHint => '课程库、Obsidian、Notion';
+  String get settingsKnowledgeHint => '课程库位置、文件夹命名和导出';
 
   @override
   String get settingsLibraryLocation => '课程库位置';
@@ -4691,7 +4660,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get profileTitle => '个人资料';
 
   @override
-  String get profileLocalOnly => '昵称和头像只保存在本机';
+  String get profileLocalOnly => '昵称、头像与首页偏好会随学习数据同步到你的其他设备，不影响课程平台账号';
 
   @override
   String get profileNickname => '昵称';
@@ -4717,7 +4686,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get profileBackground => '底色';
 
   @override
-  String get profileShowQuote => '首页显示一言';
+  String get profileShowQuote => '在画布页显示一言';
 
   @override
   String get profileShowQuoteHint => '欢迎语下方展示一句文学、诗词或哲思';
@@ -5318,11 +5287,6 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String practiceRetryTitle(Object title) {
-    return '重做错题 · $title';
-  }
-
-  @override
   String practiceQuestionNumber(Object number) {
     return '第 $number 题';
   }
@@ -5886,6 +5850,13 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get pluginsCommunity => '社区插件';
+
+  @override
+  String get pluginsCommunityWarning =>
+      '社区插件，经维护者审核后收录在 Coursive 插件目录。它与助手运行在同一进程中，请确认你信任作者。';
+
+  @override
   String pluginsThirdPartyWarning(Object value) {
     return '第三方插件，来源：$value。它与助手运行在同一进程中，请确认你信任作者。';
   }
@@ -6198,7 +6169,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get approvalAutoDetail => '直接执行，可以撤销';
 
   @override
-  String get approvalDeleteNote => '删除文件在两种模式下都会先问你';
+  String get approvalDeleteNote => '永久删除、覆盖原件和批量修改都会先问你';
 
   @override
   String get approvalSwitchHint => 'Shift+Tab 切换';
@@ -6290,11 +6261,6 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String catalogFulltextTitle(int count) {
-    return '正文检索（按课程）· $count 条';
-  }
-
-  @override
   String catalogLoadFailed(String error) {
     return '无法读取资料列表：$error';
   }
@@ -6372,6 +6338,27 @@ class AppLocalizationsZh extends AppLocalizations {
   String get studySaved => '已保存到本机';
 
   @override
+  String get studyDefaultLineColor => '默认线色';
+
+  @override
+  String get studyConnectionFit => '取景这条连线';
+
+  @override
+  String get studyConnectionNone => '无方向';
+
+  @override
+  String get studyConnectionForward => '单向';
+
+  @override
+  String get studyConnectionBoth => '双向';
+
+  @override
+  String get studyConnectionRemove => '移除关联';
+
+  @override
+  String get studyConnectionLabel => '关系说明';
+
+  @override
   String get studyPendingSave => '等待保存';
 
   @override
@@ -6396,7 +6383,24 @@ class AppLocalizationsZh extends AppLocalizations {
   String get studyImporting => '正在导入并处理素材…';
 
   @override
-  String get studyFileTooLarge => '文件超过 300 MiB，请拆分后导入';
+  String studyImportSizeLimit(int size) {
+    return '文件超过 $size MiB 的导入上限';
+  }
+
+  @override
+  String get studyTextSizeLimit => '正文超过 800 KB，请缩短后保存';
+
+  @override
+  String get studyRetryImport => '重新选择文件';
+
+  @override
+  String get studyRetrySameFile => '请选择与卡片同名的原文件';
+
+  @override
+  String get studyOriginalUnavailable => '无法打开这份资料';
+
+  @override
+  String get studyConnectionLimit => '画布最多可保存 4000 条连线';
 
   @override
   String get studyCardLimit => '画布卡片超过 2000 张';
@@ -6441,7 +6445,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get studyRecoverySaved => '已导出恢复文件；素材仍在本机课程目录';
 
   @override
-  String get studyClassic => '使用传统播放器';
+  String get studyClassic => '切换到视频页';
 
   @override
   String get studyBack => '返回课程';
@@ -6524,6 +6528,60 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get studyForkCard => '从其他画布添加卡片…';
+
+  @override
+  String get studyForkCardHint => '搜索其他画布上的卡片';
+
+  @override
+  String studyForkCardFailed(String error) {
+    return '无法添加卡片：$error';
+  }
+
+  @override
+  String get studyCardOrigin => '打开来源卡片';
+
+  @override
+  String get deskApplied => '已应用';
+
+  @override
+  String deskReading(String reader) {
+    return '$reader正在读';
+  }
+
+  @override
+  String deskUndoneKept(int count) {
+    return '已撤销，保留 $count 项后续修改';
+  }
+
+  @override
+  String get studyCardMemory => '卡片记忆';
+
+  @override
+  String get studyCardMemoryHint => '记下这张卡片学到哪里。小 C 回答时会参考，但不会当作引用来源。';
+
+  @override
+  String get studyCardMemorySummary => '概括';
+
+  @override
+  String get studyCardMemoryMastery => '掌握程度';
+
+  @override
+  String get studyCardMemoryQuestions => '仍未弄懂的问题（每行一个）';
+
+  @override
+  String get studyMasteryNone => '未标记';
+
+  @override
+  String get studyMasteryLearning => '学习中';
+
+  @override
+  String get studyMasteryReview => '待复习';
+
+  @override
+  String get studyMasteryMastered => '已掌握';
+
+  @override
   String studyExportError(String error) {
     return '无法导出：$error';
   }
@@ -6584,7 +6642,19 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get folderSyncBody =>
-      '把选中的课程直接同步到 NAS 的 WebDAV 目录。每台设备只发布改动过的文件，接收端合并并保留冲突副本；来源登录、模型密钥和本机设置留在本机。';
+      '通过 NAS WebDAV 或 Syncthing 文件夹同步选中的课程。来源登录、模型密钥和本机设置留在本机；画布以最新保存版本为准，并保留恢复副本。';
+
+  @override
+  String get folderSyncLocalFolder => '选择 Syncthing 同步文件夹';
+
+  @override
+  String get folderSyncLocalHint => '选择专用交换目录，两端由 Syncthing 保持一致。';
+
+  @override
+  String get folderSyncLocalConnected => '已连接同步文件夹';
+
+  @override
+  String get folderSyncUseWebDav => '使用 WebDAV';
 
   @override
   String get folderSyncAccount => 'NAS 账号';
@@ -6656,14 +6726,38 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String folderSyncLastRun(Object up, Object down, Object conflicts) {
-    return '已上传 $up 项，已接收 $down 项，冲突 $conflicts 项。';
+  String get folderSyncVideo => '同步视频媒体文件';
+
+  @override
+  String get folderSyncVideoHint =>
+      '视频和录音可分别选择。关闭视频同步后，已有视频会保留，转写、笔记、课件与画布仍会同步。';
+
+  @override
+  String get folderSyncAudio => '同步录音文件';
+
+  @override
+  String get folderAudioIncluded => '包含录音';
+
+  @override
+  String get folderAudioExcluded => '不含录音';
+
+  @override
+  String get folderVideoIncluded => '包含视频';
+
+  @override
+  String get folderVideoExcluded => '不含视频';
+
+  @override
+  String get folderLocalSpace => '所选课程在本机的占用';
+
+  @override
+  String folderSpaceBreakdown(Object docs, Object video, Object audio) {
+    return '文档、课件与画布 $docs · 视频 $video · 录音 $audio';
   }
 
   @override
-  String folderSyncPrivacy(Object media) {
-    return '同步目录里的文件按原样保存，不做加密；视频音频$media。请使用可信的 NAS 账号。';
-  }
+  String get folderSyncPrivacy =>
+      '同步范围包括完整课程资料库、画布、笔记本、助手对话记录和学习记忆。昵称、头像与首页偏好也会同步。文件按原样明文保存，不做加密。请仅使用个人可信的同步目录或网盘。登录状态、模型密钥和本机设置仅保存在本机。';
 
   @override
   String get folderSyncSubtitle => '选择课程，把学习成果同步到 NAS';
@@ -6678,6 +6772,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get studyConversationEmpty => '围绕指定资料持续提问，回答和整理结果都保留在此对话中。';
 
   @override
+  String get studyCenterCard => '居中聚焦卡片';
+
+  @override
+  String get studyOpenMaterial => '展开阅读或播放';
+
+  @override
+  String get studyCreateBlankCanvas => '新建空白画布';
+
+  @override
   String get studyOpenCanvas => '打开画布';
 
   @override
@@ -6687,12 +6790,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String studyThreadTitle(Object n) {
     return '对话 $n';
   }
-
-  @override
-  String get studyThreadActive => '正在对话';
-
-  @override
-  String get studyThreadActiveHint => '这段对话在画布下方的输入框上继续。';
 
   @override
   String studyThreadTurns(int count) {
@@ -6706,36 +6803,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get studyThreadEmpty => '还没有提问';
-
-  @override
-  String get studyThreadOpen => '继续';
-
-  @override
   String get studyThreadNew => '新对话';
-
-  @override
-  String get studyStageCollapse => '收起对话';
-
-  @override
-  String studyStageExpand(int count) {
-    return '展开对话（$count 轮）';
-  }
-
-  @override
-  String get studyStageTitle => '从画布上的资料问起';
-
-  @override
-  String get studyStageBody => '选中卡片、圈出一段笔迹，或把卡片拖进输入框，回答会以这些资料为依据。';
-
-  @override
-  String get studyIdeaSummary => '概括这一页的要点';
-
-  @override
-  String get studyIdeaExplain => '把选中的部分讲得更易懂';
-
-  @override
-  String get studyIdeaQuiz => '出三道题考考我';
 
   @override
   String get studyComposerHint => '就画布上的资料提问';
@@ -6824,6 +6892,10 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get studyConversationConflict =>
+      '画布有两个版本。请在顶部工具栏选择「保留本机」或「采用另一端」，再发送旁问。';
+
+  @override
   String get studyConversationUnsaved => '无法整理资料：画布还没保存，请稍后重试';
 
   @override
@@ -6834,6 +6906,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get studyCardExpand => '展开模块';
+
+  @override
+  String get studyCardFitContent => '适应内容高度';
+
+  @override
+  String get studyAddLectureCard => '添加当前课程视频';
 
   @override
   String get studyCardCollapse => '折叠模块';
@@ -6872,9 +6950,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get studyShelf => '课次素材';
-
-  @override
-  String get studyShelfFromVideo => '字幕 · 资料 · 练习';
 
   @override
   String get studyShelfHint => '拖到画布上，或点 ＋ 放到视野中央';
@@ -6941,7 +7016,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get studyShelfThreadHint => '放到画布上，在下方输入框提问';
+  String get studyShelfThreadHint => '打开小 C，在当前画布中提问';
 
   @override
   String studyShelfLoadFailed(Object error) {
@@ -6968,15 +7043,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get coursesEmptyBody => '新建一门课程，从本机导入课堂录像，就能开始看课、记笔记和复习。';
-
-  @override
-  String get coursesEmptySources => '安装来源插件';
-
-  @override
-  String get coursesClearSearch => '清除搜索';
-
-  @override
-  String get coursesViewAllTerms => '查看全部学期';
 
   @override
   String get coursesAllHidden => '课程都已隐藏';
@@ -7150,6 +7216,74 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get sourcesMarketVerifying => '正在下载并校验…';
+
+  @override
+  String get sourcesMirrors => '下载线路…';
+
+  @override
+  String get sourcesMirrorsTitle => '下载线路';
+
+  @override
+  String get sourcesMirrorsBody =>
+      '插件目录和安装包从 GitHub 下载。直连不畅时可以经镜像线路下载；线路只转发文件，目录的签名和安装包的校验值照常核对，线路无法改动内容。';
+
+  @override
+  String get sourcesMirrorsChoice => '线路选择';
+
+  @override
+  String get sourcesMirrorsAuto => '自动';
+
+  @override
+  String get sourcesMirrorsAutoBody => '按测速结果最快的优先，失败时依次换下一条';
+
+  @override
+  String sourcesMirrorsUsing(Object name) {
+    return '正在使用 $name';
+  }
+
+  @override
+  String get sourcesMirrorsTest => '测速';
+
+  @override
+  String get sourcesMirrorsTesting => '测速中…';
+
+  @override
+  String sourcesMirrorsTestedAt(Object time) {
+    return '上次测速 $time';
+  }
+
+  @override
+  String get sourcesMirrorsUntested => '未测速';
+
+  @override
+  String sourcesMirrorsResult(Object latency, Object speed) {
+    return '$latency ms · $speed';
+  }
+
+  @override
+  String sourcesMirrorsFailed(Object error) {
+    return '不可用：$error';
+  }
+
+  @override
+  String get sourcesMirrorsCustom => '自定义';
+
+  @override
+  String get sourcesMirrorsAdd => '添加线路';
+
+  @override
+  String get sourcesMirrorsName => '名称';
+
+  @override
+  String get sourcesMirrorsTemplate => '地址';
+
+  @override
+  String sourcesMirrorsTemplateHelper(Object example) {
+    return '以 https 开头，GitHub 原地址处写 $example';
+  }
+
+  @override
+  String get sourcesMirrorsSwitch => '换线路';
 
   @override
   String get sourcesDisabled => '已停用';
@@ -7339,7 +7473,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get scheduleOpenOnPlatform => '在学习平台打开';
 
   @override
-  String get settingsProfileLocal => '资料只保存在本机';
+  String get settingsProfileLocal => '昵称、头像与首页偏好会随学习数据同步';
 
   @override
   String get studyReferencesRemoved =>
@@ -7381,13 +7515,97 @@ class AppLocalizationsZh extends AppLocalizations {
   String get studyCaptureCard => '截图成卡片';
 
   @override
-  String get studySelectionMore => '选区工具';
+  String get studyExportSelectedMarkdown => '导出选区为 Markdown';
+
+  @override
+  String get studyRecordStart => '开始录音';
+
+  @override
+  String get studyRecordStop => '结束并保存录音';
+
+  @override
+  String get studyRecordRecover => '保存本机录音';
+
+  @override
+  String get studyRecordMissing => '这台设备还没有这份录音';
+
+  @override
+  String get studyRecordPermission => '在系统设置中允许 Coursive 使用麦克风，即可录音';
+
+  @override
+  String get studyPasteWebLink => '粘贴链接';
+
+  @override
+  String get studyNoWebLink => '请先复制网页链接';
+
+  @override
+  String get studySelectionNote => '选区笔记';
+
+  @override
+  String get studyInkSource => '手写原处';
+
+  @override
+  String get studySelectionOrigin => '回到画布';
+
+  @override
+  String get studySelectionMore => '更多操作';
+
+  @override
+  String get studyDuplicateCard => '创建副本';
+
+  @override
+  String get studyTransformSelection => '调整大小或旋转';
+
+  @override
+  String get studySelectionColor => '选区改色';
+
+  @override
+  String get studySelectionWidth => '选区粗细';
+
+  @override
+  String get studyOpenAIConversation => '打开 AI 对话';
+
+  @override
+  String get handoutChooseRecording => '选择这条时间戳对应的录播';
+
+  @override
+  String get handoutJumpOnce => '仅跳转这一次';
+
+  @override
+  String get handoutBindTimestamp => '补全这条时间戳的链接';
+
+  @override
+  String get handoutBindCard => '将整张讲义绑定到此课次';
+
+  @override
+  String get handoutRelated => '关联讲义';
+
+  @override
+  String get handoutInsertTime => '插入 [mm:ss]';
+
+  @override
+  String get studyVideoUnavailable => '视频暂不可用';
+
+  @override
+  String get studyLockPosition => '锁定位置';
+
+  @override
+  String get studyUnlockPosition => '解锁位置';
+
+  @override
+  String get studyCropRectangle => '矩形裁剪';
+
+  @override
+  String get studyCropFreehand => '自由裁剪';
+
+  @override
+  String get studyCropKeepCopy => '裁剪为副本';
 
   @override
   String get studyRotateSelection => '顺时针旋转 90°';
 
   @override
-  String get studyRotateUnsupported => '旋转支持笔迹和展开的图片；请取消选择其他类型或锁定的对象';
+  String get studyRotateUnsupported => '请选择可编辑的卡片或笔迹；锁定图层上的对象无法旋转';
 
   @override
   String get studyEditShape => '编辑形状锚点';
@@ -7560,8 +7778,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get setupConfigure => '配置';
 
   @override
-  String get setupPdfHelperMissing =>
-      '内置 PDFKit 组件缺失，请更新或重新安装包含 PDF 组件的应用；安装 Poppler 不能替代此组件';
+  String get setupPdfHelperMissing => '内置 PDF 组件缺失，请更新或重新安装 Coursive';
 
   @override
   String get setupPdfUnsupported => '当前平台的画布 PDF 导入尚未支持，不能仅靠安装组件启用；已导入的页面仍可查看';
@@ -7593,15 +7810,6 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get studyReturn => '返回原处';
-
-  @override
-  String get studyReturnKeys => 'Esc 或 Alt+←';
-
-  @override
-  String get studyReturnKeysMac => 'Esc 或 ⌘[';
-
-  @override
   String studyCoveragePassages(int count) {
     return '$count 段原文';
   }
@@ -7625,9 +7833,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String studyCoverageLead(String parts) {
     return '依据 $parts';
   }
-
-  @override
-  String get studyCoverageNone => '未引用资料原文，内容可能来自常识或推断';
 
   @override
   String studySuggestOpen(String locator) {
@@ -7694,6 +7899,1120 @@ class AppLocalizationsZh extends AppLocalizations {
   String get studyQuickNeedsVision => '选中的内容没有可读文字。打开「看图」后，助手才能读懂它。';
 
   @override
+  String get outlineContents => '目录';
+
+  @override
+  String get studyPanTool => '移动画布（H）';
+
+  @override
+  String get studyReadTool => '阅读与选择（V）';
+
+  @override
+  String get studyEditMarkdown => '编辑 Markdown';
+
+  @override
+  String get studyAddAnnotation => '加注释';
+
+  @override
+  String get studyEditAnnotation => '编辑注释';
+
+  @override
+  String get studyAnnotationHint => '写下释义或自己的理解';
+
+  @override
+  String get studyPassageQuestion => '这段话在原文里是什么意思？';
+
+  @override
+  String get studyQuickCreate => '生成';
+
+  @override
+  String get studyQuickHandout => '生成讲义';
+
+  @override
+  String get studyHandoutPrompt =>
+      '把本轮选中的材料做成一张可以自学的 Markdown 讲义。用一个简短的一级标题开头。先解释关键概念，再给一个分步例子，提示易错点。讲解告一段落时用独立二级标题「自测」接一道简答题，只写题干；之后可以继续下一个二级标题的讲解。每张卡最多两道题，资料不足可省略。课堂内容引用本轮实际读到的原文，补充例子注明是示例。不要给自测答案，也不要用代码围栏包住整张讲义。';
+
+  @override
+  String get studyReaderAsides => '本文旁注';
+
+  @override
+  String get studyHandoutAside => '旁问';
+
+  @override
+  String studyOpenPassageAside(int index) {
+    return '打开旁问 $index';
+  }
+
+  @override
+  String get studyPreviousView => '返回上一视图';
+
+  @override
+  String get studyBackToPassage => '返回原文';
+
+  @override
+  String get studyHandoutReview => '核对作答';
+
+  @override
+  String get studyHandoutContinue => '继续阅读';
+
+  @override
+  String get studyHandoutReviewPrompt =>
+      '请核对我对这道讲义自测的作答。指出我写对的一步和需要补的一步，用讲义与原文依据说明。没有依据的细节请指出，不要替我改写作答。';
+
+  @override
+  String get outlineOrientation => '方向';
+
+  @override
+  String studySourcesCount(int count) {
+    return '$count 份资料';
+  }
+
+  @override
+  String studySourcesReading(String label) {
+    return '正在读 · $label';
+  }
+
+  @override
+  String get studySourcesShow => '展开资料列表';
+
+  @override
+  String get studySourcesHide => '收起资料列表';
+
+  @override
+  String get studySnapshotDrag => '拖入对话，附上选区截图';
+
+  @override
+  String get studySnapshotVideoFailed => '无法取得选区中的视频画面，请检查本地视频和 ffmpeg 后重试';
+
+  @override
+  String get studySnapshotTooLarge => '截图超过 3 MiB，请缩小选区';
+
+  @override
+  String get studySnapshotRemove => '移除截图';
+
+  @override
+  String get studySnapshotRetry => '重试上传';
+
+  @override
+  String get studyCitationUnavailable => '来源已变更或不可用，保留当前阅读位置';
+
+  @override
+  String get studyCourseScopeChip => '全课程';
+
+  @override
+  String get studyCourseScopeHint => '允许助手检索并读取本课程的本地资料；关闭时只读你绑定的内容';
+
+  @override
+  String get studyAgentSearchingCourse => '正在检索本课程资料…';
+
+  @override
+  String get studyAgentReadingCourse => '正在读课程资料…';
+
+  @override
+  String get studyAgentLookingShot => '正在看截图…';
+
+  @override
+  String get studyAgentCheckingQuotes => '正在核对引文…';
+
+  @override
+  String get studyShot => '选区截图';
+
+  @override
+  String get documentCreate => '新建';
+
+  @override
+  String get documentMarkdown => '文字笔记';
+
+  @override
+  String get documentCanvas => '画布';
+
+  @override
+  String get documentCanvasTitle => '画布名称';
+
+  @override
+  String get documentUngrouped => '未归入课程';
+
+  @override
+  String get courseDocuments => '笔记与画布';
+
+  @override
+  String get pdfDockCanvasRead => '在卡片内滚动阅读';
+
+  @override
+  String get pdfDockOpen => '并排批注 PDF';
+
+  @override
+  String get pdfDockCropped => '此 PDF 已裁剪，可在原页书写';
+
+  @override
+  String get pdfDockMargin => '右侧白边';
+
+  @override
+  String get pdfDockPen => '鼠标书写';
+
+  @override
+  String get pdfDockChanged => '批注版已发生变化，请重新打开';
+
+  @override
+  String get pdfDockSaving => '正在写入 PDF…';
+
+  @override
+  String get pdfDockSaved => '已保存到批注版 PDF';
+
+  @override
+  String get pdfDockHint => '笔或鼠标书写，触控或滚轮翻页';
+
+  @override
+  String get pdfDockChoose => '选择本机 PDF…';
+
+  @override
+  String get pdfDockSuffix => ' · 批注版';
+
+  @override
+  String get pdfCardEraser => '橡皮擦';
+
+  @override
+  String get pdfCardPrevious => '上一页';
+
+  @override
+  String get pdfCardNext => '下一页';
+
+  @override
+  String get pdfCardView => 'PDF 视图';
+
+  @override
+  String get pdfCardColumns => '展开为一列';
+
+  @override
+  String get pdfCardPaged => '左右翻页';
+
+  @override
+  String get pdfCardScroll => '上下滚动';
+
+  @override
+  String get modelsSwitchFailed => '模型切换未保存，请检查连接后重试';
+
+  @override
+  String get studyRestoreUpright => '恢复正向';
+
+  @override
+  String get modelsReviewGuidance => '复习讲义写法';
+
+  @override
+  String get modelsReviewGuidanceHint => '例如：讲每种算法时，先带我做一个例子。';
+
+  @override
+  String get coursesSortRecent => '最近学习';
+
+  @override
+  String get coursesSortName => '名称';
+
+  @override
+  String get coursesSortProgress => '学习进度';
+
+  @override
+  String get coursesSortLectures => '课次数量';
+
+  @override
+  String get coursesSortTerm => '学期';
+
+  @override
+  String get coursesSortCustom => '自定义顺序';
+
+  @override
+  String get coursesSortReverse => '倒序';
+
+  @override
+  String get coursesPinnedFirst => '置顶的排在前面';
+
+  @override
+  String get coursesView => '显示方式';
+
+  @override
+  String get coursesViewCards => '卡片';
+
+  @override
+  String get coursesViewList => '列表';
+
+  @override
+  String get coursesSizeSmall => '小卡片';
+
+  @override
+  String get coursesSizeMedium => '中卡片';
+
+  @override
+  String get coursesSizeLarge => '大卡片';
+
+  @override
+  String get coursesGroupByTerm => '按学期分组';
+
+  @override
+  String get coursesPinnedSection => '已置顶';
+
+  @override
+  String coursesCount(int count) {
+    return '$count 门课程';
+  }
+
+  @override
+  String get coursesDragHint => '拖动卡片即可调整顺序';
+
+  @override
+  String get coursesHoldHint => '按住卡片拖动即可调整顺序';
+
+  @override
+  String canvasCardCount(int count) {
+    return '$count 张卡片';
+  }
+
+  @override
+  String get canvasStartNew => '新建画布';
+
+  @override
+  String get canvasUntitled => '未命名画布';
+
+  @override
+  String get canvasMaterials => '资料';
+
+  @override
+  String get canvasSourcePacks => '资料包';
+
+  @override
+  String get canvasAllFiles => '文件与索引';
+
+  @override
+  String get canvasDesk => '最近画布';
+
+  @override
+  String canvasDraftCount(int count) {
+    return '$count 个待审草稿';
+  }
+
+  @override
+  String get navCanvas => '首页';
+
+  @override
+  String get canvasDropOrBlank => '空白或拖入文件';
+
+  @override
+  String get canvasPin => '置顶';
+
+  @override
+  String get canvasUnpin => '取消置顶';
+
+  @override
+  String get canvasDeleteTitle => '删除画布';
+
+  @override
+  String canvasDeleteBody(String title) {
+    return '确定要删除「$title」吗？此操作无法撤销。';
+  }
+
+  @override
+  String canvasDeleteLectureBody(String title) {
+    return '确定要清除「$title」的画布内容吗？原课程录像与课件文件会保留。';
+  }
+
+  @override
+  String get navEditTitle => '自定义导航';
+
+  @override
+  String get navEditRail => '侧边栏';
+
+  @override
+  String get navEditDock => '底栏';
+
+  @override
+  String get navEditRailHint => '拖动排序。分隔线以上的页面带标签显示，以下的作为图标收在侧边栏底部；分隔线也可以拖动。';
+
+  @override
+  String get navEditDockHint => '底栏放三到五个页面，拖动排序。设置始终保留，其余页面从设置进入。';
+
+  @override
+  String get navEditFoot => '底部图标';
+
+  @override
+  String get navEditSettingsStays => '设置始终在底栏';
+
+  @override
+  String get navEditRailBody => '右键点侧边栏也能打开';
+
+  @override
+  String get navEditDockBody => '选择手机底栏的页面和顺序';
+
+  @override
+  String get layoutReset => '恢复默认';
+
+  @override
+  String get homeLayoutSettings => '首页与导航';
+
+  @override
+  String get homeLayoutEditHome => '编辑首页';
+
+  @override
+  String get homeLayoutEditHomeBody => '拖动排列模块、调整大小，按住或右键模块也能进入';
+
+  @override
+  String get homeLayoutResetAll => '恢复默认布局';
+
+  @override
+  String get homeLayoutResetAllBody => '首页、侧边栏和底栏回到初始布局';
+
+  @override
+  String get homeModuleGreeting => '问候';
+
+  @override
+  String get homeModuleQuote => '一言';
+
+  @override
+  String get homeModuleContinue => '继续学习';
+
+  @override
+  String get homeModuleDownloads => '下载';
+
+  @override
+  String get homeModuleQuick => '快捷操作';
+
+  @override
+  String get homeModuleCourses => '本学期课程';
+
+  @override
+  String get homeModuleGreetingBody => '头像、日期和问候语';
+
+  @override
+  String get homeModuleQuoteBody => '一句话，点引号换一句';
+
+  @override
+  String get homeModuleCanvasesBody => '最近打开的画布，可拖入文件新建';
+
+  @override
+  String get homeModuleContinueBody => '最近看过的课，接着上次的进度';
+
+  @override
+  String get homeModuleUpNextBody => '两周内要交的作业和日程';
+
+  @override
+  String get homeModuleDownloadsBody => '正在进行的下载和进度';
+
+  @override
+  String get homeModuleQuickBody => '新建画布、导入文件、助手和日程';
+
+  @override
+  String get homeModuleActivityBody => '本周学习时长、连续天数和热力图';
+
+  @override
+  String get homeModuleCoursesBody => '本学期最近学过的课程';
+
+  @override
+  String homeTileRemove(String title) {
+    return '移除「$title」';
+  }
+
+  @override
+  String get homeSizeSmall => '小方块';
+
+  @override
+  String get homeSizeTall => '竖条';
+
+  @override
+  String get homeSizeWide => '长条';
+
+  @override
+  String get homeSizeLarge => '大方块';
+
+  @override
+  String get homeSizeBanner => '横幅';
+
+  @override
+  String get homeSizeHero => '大横幅';
+
+  @override
+  String homeTodayDue(int count) {
+    return '今天还有 $count 项待办';
+  }
+
+  @override
+  String get homeTodayClear => '今天没有待办';
+
+  @override
+  String get homeResume => '继续播放';
+
+  @override
+  String get homeTileResize => '调整大小';
+
+  @override
+  String get homeTileEarlier => '前移';
+
+  @override
+  String get homeTileLater => '后移';
+
+  @override
+  String get homeImportFiles => '导入文件';
+
+  @override
+  String get homeCustomize => '自定义首页';
+
+  @override
+  String get homeContinueEmpty => '还没有看过的课';
+
+  @override
+  String get homeUpNextEmpty => '两周内没有安排';
+
+  @override
+  String get homeDownloadsActive => '个下载进行中';
+
+  @override
+  String get homeDownloadsIdle => '没有进行中的下载';
+
+  @override
+  String get homeCoursesEmpty => '还没有课程';
+
+  @override
+  String get homeLayoutReset => '首页已恢复默认布局';
+
+  @override
+  String get homeEditTitle => '编辑首页';
+
+  @override
+  String get homeEditHint => '拖动模块排列，点右下角调整大小，点左上角移除。按 Esc 完成。';
+
+  @override
+  String get homeEditHintTouch => '按住模块拖动排列，点右下角调整大小，点左上角移除。';
+
+  @override
+  String get homeNoTiles => '首页还没有模块';
+
+  @override
+  String get homeAddModule => '添加模块';
+
+  @override
+  String get homeAllModulesShown => '所有模块都已在首页上';
+
+  @override
+  String get canvasDropToStart => '松手开始新画布';
+
+  @override
+  String get canvasFirstHint => '空白开始，或把 PDF、视频、笔记拖进来';
+
+  @override
+  String get canvasLectureBadge => '课次';
+
+  @override
+  String get canvasExportBundle => '导出画布包';
+
+  @override
+  String get canvasExportBundleMedia => '导出画布包（含视频）';
+
+  @override
+  String get canvasImportBundle => '导入画布包…';
+
+  @override
+  String get canvasBundleType => 'Coursive 画布包';
+
+  @override
+  String get canvasBundleSaved => '画布包已导出';
+
+  @override
+  String get canvasBundleNotSaved => '画布包未保存';
+
+  @override
+  String searchKindCard(String canvas) {
+    return '画布 · $canvas';
+  }
+
+  @override
+  String get searchKindTranscript => '转写';
+
+  @override
+  String get searchKindNote => '笔记';
+
+  @override
+  String get searchKindCourseware => '课件';
+
+  @override
+  String get searchOtherCourses => '其他课程';
+
+  @override
+  String get studySearchPaper => '搜索 PDF 全文';
+
+  @override
+  String get studyPaperText => '选择本页文字';
+
+  @override
+  String get studyGoToPage => '跳到页码';
+
+  @override
+  String studyPaperPage(int page) {
+    return '第 $page 页';
+  }
+
+  @override
+  String get studyPaperNoText => '这页没有可选文字。';
+
+  @override
+  String get studyPaperNoMatch => '没有找到匹配的文字。';
+
+  @override
+  String get studyPaperExcerptLimit => '每次最多摘录 1500 个字符。';
+
+  @override
+  String get studyImageAnnotate => '在图片上手写';
+
+  @override
+  String get studySaveRecordingFrame => '把当前画面放到画布';
+
+  @override
+  String get studySaveCaption => '把当前字幕放到画布';
+
+  @override
+  String get studyNoCaptionAtTime => '当前位置没有字幕';
+
+  @override
+  String get studyTranscribeClip => '转写当前位置起的 30 秒';
+
+  @override
+  String get studyClipNoSpeech => '这段录像没有识别到语音';
+
+  @override
+  String get folderNew => '新建文件夹';
+
+  @override
+  String get folderMovePath => '移到文件夹内的新路径';
+
+  @override
+  String get folderInvalidName => '文件名无效';
+
+  @override
+  String get folderUpload => '导入文件';
+
+  @override
+  String get folderRefresh => '刷新文件夹';
+
+  @override
+  String get folderSearch => '搜索文件名或文本内容';
+
+  @override
+  String get folderCourseSources => '课程来源';
+
+  @override
+  String get folderEmpty => '文件夹为空';
+
+  @override
+  String get folderNoResults => '没有匹配的文件';
+
+  @override
+  String get folderMove => '移动或重命名';
+
+  @override
+  String get folderRefineSearch => '已显示前 200 项，请缩小搜索范围';
+
+  @override
+  String get folderParsePDF => '用 MinerU 解析 PDF';
+
+  @override
+  String get folderParseDescription =>
+      '首次解析会将这个 PDF 发送给 MinerU。结果保存在本机，之后可以直接阅读。';
+
+  @override
+  String get folderRoot => '画布文件夹';
+
+  @override
+  String get bridgeTrustCanvas => '本次会话信任当前画布';
+
+  @override
+  String get bridgeIdleHelp =>
+      '有效画布操作可顺延授权。默认闲置 30 分钟到期，从签发起最长 2 小时；勾选信任后闲置 60 分钟到期，最长 4 小时。切换画布即失效。';
+
+  @override
+  String get bridgeSessions => '外部助手授权';
+
+  @override
+  String get bridgeSessionsEmpty => '当前画布没有已授权的外部会话';
+
+  @override
+  String get bridgeRevoke => '撤销授权';
+
+  @override
+  String get bridgeRevoked => '已撤销已有授权，并切回每次确认';
+
+  @override
+  String get bridgeConfirm => '确认执行';
+
+  @override
+  String get bridgeConfirmed => '已确认外部助手操作';
+
+  @override
+  String get bridgeCreate => '新建画布';
+
+  @override
+  String get bridgeOpen => '打开画布';
+
+  @override
+  String get bridgeCreateOnly => '仅创建，停留在当前页面';
+
+  @override
+  String get bridgeAlsoOpen => '创建后切换到新画布';
+
+  @override
+  String get drawerTitle => '画布小 C';
+
+  @override
+  String get drawerPin => '钉住抽屉';
+
+  @override
+  String get drawerUnpin => '取消钉住';
+
+  @override
+  String get drawerClose => '收起小 C';
+
+  @override
+  String drawerScope(int count) {
+    return '当前画布 · $count 个手动引用';
+  }
+
+  @override
+  String get drawerRegion => '手写或图像选区';
+
+  @override
+  String get drawerHint => '问小 C，输入 @ 引用素材';
+
+  @override
+  String get drawerSend => '发送问题';
+
+  @override
+  String get drawerSendImage => '随问题发送截图';
+
+  @override
+  String get drawerPasted => '已贴到画布';
+
+  @override
+  String get drawerLocatedPaste => '已定位到贴过的卡片';
+
+  @override
+  String get drawerPaste => '贴到画布';
+
+  @override
+  String get drawerReview => '预览待确认草稿';
+
+  @override
+  String get drawerContinue => '在右侧小 C 继续';
+
+  @override
+  String get drawerCorrection => '记住这条纠正';
+
+  @override
+  String get drawerCanvas => '仅此画布';
+
+  @override
+  String get drawerCourse => '本课程';
+
+  @override
+  String get drawerUnsentDraft => '未发送的草稿';
+
+  @override
+  String get drawerLearn => '从已确认的画布操作学习';
+
+  @override
+  String get drawerChipLimit => '每轮最多引用 16 项，包括两张选区图像';
+
+  @override
+  String get drawerSignalFailed => '学习记录未保存';
+
+  @override
+  String get drawerHistoricalEmpty => '尚无已保存的消息';
+
+  @override
+  String get drawerEmpty => '选择卡片或圈选手写内容，即可带入问题。';
+
+  @override
+  String get drawerAttachment => '引用素材';
+
+  @override
+  String get drawerBusy => '小 C 正在回答';
+
+  @override
+  String get drawerScrollToBottom => '回到底部';
+
+  @override
+  String get drawerRegenerate => '重新生成';
+
+  @override
+  String get drawerRetry => '重试';
+
+  @override
+  String get drawerGenerating => '生成中…';
+
+  @override
+  String get drawerThinking => '思考中…';
+
+  @override
+  String drawerThoughtFor(int seconds) {
+    return '已思考 $seconds 秒';
+  }
+
+  @override
+  String get drawerThoughtProcess => '思考过程';
+
+  @override
+  String get drawerNewChat => '开启新对话';
+
+  @override
+  String get drawerNewChatConfirmTitle => '开启新对话？';
+
+  @override
+  String get drawerNewChatConfirmBody => '将清空当前画布的对话记录（已贴到画布的卡片与原讲义不受影响）。';
+
+  @override
+  String get drawerResize => '拖动调整宽度';
+
+  @override
+  String get drawerPending => '上次回答尚未完成';
+
+  @override
+  String get drawerAccepted => '已提交学习记录';
+
+  @override
+  String get drawerNoFiles => '没有找到匹配的素材';
+
+  @override
+  String get drawerFull => '会话已达消息上限';
+
+  @override
+  String get drawerRemove => '移除此资料';
+
+  @override
+  String get drawerCapture => '附加选区图像';
+
+  @override
+  String get lessonLoading => '正在读取本节资料并打开讲义…';
+
+  @override
+  String get lessonStudyStart => '学这节课';
+
+  @override
+  String get lessonChooseProgress => '选择要继续的学习记录';
+
+  @override
+  String get lessonPractice => '回答本节练习';
+
+  @override
+  String get lessonSubmit => '提交作答';
+
+  @override
+  String get lessonRevision => '生成讲义修订建议';
+
+  @override
+  String get lessonShowHint => '看提示';
+
+  @override
+  String get lessonNextTopic => '下一主题';
+
+  @override
+  String get obsidianVault => 'Obsidian 仓库';
+
+  @override
+  String get obsidianChooseVaultFirst => '先选择 Obsidian 仓库文件夹';
+
+  @override
+  String obsidianExported(Object value, Object value2, Object value3) {
+    return '已导出：新写入 $value，未变 $value2，清理 $value3';
+  }
+
+  @override
+  String obsidianConflicts(Object conflicts) {
+    return '$conflicts 个文件在 Obsidian 中改过，已保留你的版本（笔记的新版本另存为「(Coursive)」副本）';
+  }
+
+  @override
+  String get obsidianNotVault => '目标文件夹不是 Obsidian 仓库（没有 .obsidian），仍已导出';
+
+  @override
+  String get listSemicolon => '；';
+
+  @override
+  String get linkRegistered => '已注册：点击 coursive-app:// 链接会打开 Coursive';
+
+  @override
+  String linkRegisterPartial(Object name, Object stderr) {
+    return '已写入 $name，但 xdg-mime 失败：$stderr';
+  }
+
+  @override
+  String linkRegisterFailed(Object e) {
+    return '注册失败：$e';
+  }
+
+  @override
+  String get obsidianNoVault => '未设置仓库';
+
+  @override
+  String obsidianStatus(Object value, Object value2) {
+    return '导出到 $value$value2';
+  }
+
+  @override
+  String get obsidianBody =>
+      '把课程库单向导出到 Obsidian 仓库的一个文件夹：总的「课程库」页，每门课一个文件夹，里面分「笔记」（按节次，含引用的 PPT 和课件）和「转写稿」。点击时间戳会回到 Coursive；在 Obsidian 里改过的文件不会被覆盖。';
+
+  @override
+  String get obsidianFolder => '仓库内的文件夹';
+
+  @override
+  String get obsidianFolderHelper => '只写入这个文件夹，仓库里的其他笔记不受影响';
+
+  @override
+  String get obsidianSaveLocation => '保存位置';
+
+  @override
+  String get obsidianAutoExport => '笔记变化后自动导出';
+
+  @override
+  String get obsidianAutoExportHint => '保存或删除笔记后几秒内刷新';
+
+  @override
+  String get commonExportNow => '立即导出';
+
+  @override
+  String get obsidianBackLinks => '回到 Coursive';
+
+  @override
+  String get obsidianBackLinksBody =>
+      '导出的时间戳和课次链接是 coursive-app:// 链接。注册后，在 Obsidian 里点击会打开对应的课和时刻。';
+
+  @override
+  String get linkRegister => '注册 coursive-app:// 链接';
+
+  @override
+  String get notionSubtitle => '同步到你的 Notion 工作区';
+
+  @override
+  String get notionNoParent => '已连接 · 还没选同步位置';
+
+  @override
+  String notionStatus(Object value, Object value2, Object value3) {
+    return '$value · $value2 个页面$value3';
+  }
+
+  @override
+  String get notionDisconnectTitle => '断开 Notion？';
+
+  @override
+  String get notionDisconnectBody =>
+      '会删除本机保存的令牌和同步记录。已经同步到 Notion 的页面会留在那里；之后重新连接时会新建一份。';
+
+  @override
+  String get commonDisconnect => '断开';
+
+  @override
+  String get notionChangeParentTitle => '换一个同步位置？';
+
+  @override
+  String get notionChangeParentBody => '之后会在新页面下重新创建课程库。原来同步过去的页面留在原处，不再更新。';
+
+  @override
+  String notionConnectedTo(Object value) {
+    return '已连接到 $value';
+  }
+
+  @override
+  String get notionWorkspace => '工作区';
+
+  @override
+  String get commonNotConnected => '未连接';
+
+  @override
+  String get notionBody =>
+      '把课程库同步到 Notion 的一个页面下：每门课、每节课一个页面，下面是笔记和转写稿。只写入 Coursive 创建的页面；在 Notion 里改过的页面不会被覆盖。';
+
+  @override
+  String get notionCreateIntegration => '创建集成';
+
+  @override
+  String get notionStep1 =>
+      '在 Notion 的「集成」页新建一个 Internal 集成，名称填 Coursive，选择要同步到的工作区';
+
+  @override
+  String get notionStep2 => '在「功能」里保留读取、更新和插入内容，其余可以关闭';
+
+  @override
+  String get notionStep3 => '复制「Internal Integration Secret」，粘贴到下面';
+
+  @override
+  String get notionOpenIntegrations => '打开 Notion 集成页';
+
+  @override
+  String get notionSecret => '集成密钥';
+
+  @override
+  String get notionSecretHelper => '用本机密钥加密保存，只用来访问你授权给集成的页面';
+
+  @override
+  String get notionShareHint => '连接后，还要在 Notion 里把一个页面分享给这个集成，课程库会建在那个页面下面。';
+
+  @override
+  String get notionParent => '同步位置';
+
+  @override
+  String get notionParentStep1 => '在 Notion 打开想放课程库的页面';
+
+  @override
+  String get notionParentStep2 => '点右上角「···」→「连接」，选择你的集成';
+
+  @override
+  String get notionParentStep3 => '回到这里选择这个页面';
+
+  @override
+  String get notionChoosePage => '选择页面';
+
+  @override
+  String get notionParentHint => '课程库在这个页面下的「Coursive 课程库」里';
+
+  @override
+  String get notionOpenInNotion => '在 Notion 中打开';
+
+  @override
+  String get notionIntegration => '集成';
+
+  @override
+  String notionSecretTail(Object value) {
+    return '集成密钥 ••••$value';
+  }
+
+  @override
+  String get notionLimits =>
+      'Notion 里的时间戳显示为文字，图片和课件不上传；需要跳回课堂时刻可以用 Obsidian 导出。';
+
+  @override
+  String get notionAutoSync => '笔记变化后自动同步';
+
+  @override
+  String get notionAutoSyncHint => '保存或删除笔记约 1 分钟后，只同步改动的页面';
+
+  @override
+  String commonSyncProgress(Object done, Object total) {
+    return '正在同步 $done / $total';
+  }
+
+  @override
+  String notionConflicts(Object length) {
+    return '$length 个页面在 Notion 里改过，保留了你的版本';
+  }
+
+  @override
+  String notionErrors(Object length) {
+    return '$length 个页面没有同步成功';
+  }
+
+  @override
+  String get notionFullCheckHint => '逐页确认还在，补建在 Notion 里删掉的页面；页面多时较慢';
+
+  @override
+  String get notionFullCheck => '完整检查';
+
+  @override
+  String syncCreated(Object value) {
+    return '新建 $value';
+  }
+
+  @override
+  String syncUpdated(Object value) {
+    return '更新 $value';
+  }
+
+  @override
+  String syncTrashed(Object value) {
+    return '移到废纸篓 $value';
+  }
+
+  @override
+  String syncUnchanged(Object value) {
+    return '未变 $value';
+  }
+
+  @override
+  String notionMoreItems(Object value) {
+    return '还有 $value 项';
+  }
+
+  @override
+  String get notionChooseParent => '选择同步位置';
+
+  @override
+  String get notionChooseParentHint => '这里只列出分享给集成的页面。也可以粘贴页面链接。';
+
+  @override
+  String get notionSearchHint => '搜索页面或粘贴链接';
+
+  @override
+  String get notionUseLink => '使用这个链接';
+
+  @override
+  String get commonUntitled => '无标题';
+
+  @override
+  String get notionNoPages => '集成还没有可用的页面';
+
+  @override
+  String notionNoMatch(Object q) {
+    return '没有找到「$q」';
+  }
+
+  @override
+  String get notionShareSteps => '在 Notion 打开目标页面，点右上角「···」→「连接」，选择你的集成，然后刷新。';
+
+  @override
+  String get knowledgeConnectApps => '连接到笔记应用';
+
+  @override
+  String get knowledgeObsidianSubtitle => '导出到本地仓库，时间戳可点回 Coursive';
+
+  @override
+  String get knowledgeAutoExportSuffix => ' · 自动导出';
+
+  @override
+  String get commonConnected => '已连接';
+
+  @override
+  String practiceRetryTitle(Object title) {
+    return '重做错题 · $title';
+  }
+
+  @override
+  String get studyThreadActive => '正在对话';
+
+  @override
+  String get studyThreadActiveHint => '这段对话在画布下方的输入框上继续。';
+
+  @override
+  String get studyThreadEmpty => '还没有提问';
+
+  @override
+  String get studyThreadOpen => '继续';
+
+  @override
+  String get studyStageCollapse => '收起对话';
+
+  @override
+  String studyStageExpand(int count) {
+    return '展开对话（$count 轮）';
+  }
+
+  @override
+  String get studyStageTitle => '从画布上的资料问起';
+
+  @override
+  String get studyStageBody => '选中卡片、圈出一段笔迹，或把卡片拖进输入框，回答会以这些资料为依据。';
+
+  @override
+  String get studyIdeaSummary => '概括这一页的要点';
+
+  @override
+  String get studyIdeaExplain => '把选中的部分讲得更易懂';
+
+  @override
+  String get studyIdeaQuiz => '出三道题考考我';
+
+  @override
   String get outlineChoiceMastered => '已掌握';
 
   @override
@@ -7754,9 +9073,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String outlinePdfMeta(String date, int sections, int items, int sources) {
     return '$date · $sections 节 · $items 条 · $sources 处来源';
   }
-
-  @override
-  String get outlineContents => '目录';
 
   @override
   String get outlineSourceStale => '依据已失效';
@@ -7971,9 +9287,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get outlinePaper => '纸张';
 
   @override
-  String get outlineOrientation => '方向';
-
-  @override
   String get outlinePortrait => '竖版';
 
   @override
@@ -8019,57 +9332,172 @@ class AppLocalizationsZh extends AppLocalizations {
   String get outlineNextPage => '下一页';
 
   @override
-  String studySourcesCount(int count) {
-    return '$count 份资料';
+  String get bridgeDraftPreview => '预览草稿内容';
+
+  @override
+  String get bridgeRecordingPending => '录播待下载';
+
+  @override
+  String get recordingUnavailable => '暂无录播';
+
+  @override
+  String get recordingOpenSource => '打开来源视频';
+
+  @override
+  String get recordingDownloadOffline => '下载离线缓存';
+
+  @override
+  String get transcriptOnlyRecording => '本课次可阅读转写，尚无可播放的视频来源。';
+
+  @override
+  String get bridgeRecordingOpen => '打开课次录播';
+
+  @override
+  String get bridgeRetained => '已保留发生变更的项目';
+
+  @override
+  String get deskOriginExternal => '外部助手';
+
+  @override
+  String get deskOriginUnknown => '来源未记录';
+
+  @override
+  String get deskFinished => '本次整理已结束';
+
+  @override
+  String get deskAlreadyRunning => '已有整理任务在运行';
+
+  @override
+  String get deskSaveFirst => '请先保存画布后重试';
+
+  @override
+  String get deskSaveFailed => '无法保存整理进度，请重试';
+
+  @override
+  String deskCancelFailed(String reason) {
+    return '取消失败 · $reason';
   }
 
   @override
-  String studySourcesReading(String label) {
-    return '正在读 · $label';
+  String get deskUndoDone => '已撤销这次整理';
+
+  @override
+  String deskUpdateFailed(String reason) {
+    return '草稿未能更新 · $reason';
   }
 
   @override
-  String get studySourcesShow => '展开资料列表';
+  String deskChangeCount(String origin, int count) {
+    return '$origin · $count 项改动';
+  }
 
   @override
-  String get studySourcesHide => '收起资料列表';
+  String get deskAcceptAll => '全部接受';
 
   @override
-  String get studySnapshotDrag => '拖入对话，附上选区截图';
+  String get deskDiscard => '放弃草稿';
 
   @override
-  String get studySnapshotVideoFailed => '无法取得选区中的视频画面，请检查本地视频和 ffmpeg 后重试';
+  String deskStartFailed(String reason) {
+    return '无法开始整理 · $reason';
+  }
 
   @override
-  String get studySnapshotTooLarge => '截图超过 3 MiB，请缩小选区';
+  String get deskOrganizing => '正在整理画布';
 
   @override
-  String get studySnapshotRemove => '移除截图';
+  String get deskOrganize => '整理画布';
 
   @override
-  String get studySnapshotRetry => '重试上传';
+  String get deskViewDraft => '查看草稿';
 
   @override
-  String get studyCitationUnavailable => '来源已变更或不可用，保留当前阅读位置';
+  String get deskPrompt => '想怎样整理这张画布？';
 
   @override
-  String get studyCourseScopeChip => '全课程';
+  String get deskRunningHelp => '可以继续读写。草稿准备好后会出现在相关卡片旁。';
 
   @override
-  String get studyCourseScopeHint => '允许助手检索并读取本课程的本地资料；关闭时只读你绑定的内容';
+  String get deskStop => '停止整理';
 
   @override
-  String get studyAgentSearchingCourse => '正在检索本课程资料…';
+  String get deskGenerate => '生成草稿';
 
   @override
-  String get studyAgentReadingCourse => '正在读课程资料…';
+  String deskMoveCard(String title) {
+    return '移动 · $title';
+  }
 
   @override
-  String get studyAgentLookingShot => '正在看截图…';
+  String get deskRetryBusy => '正在处理画布操作，请稍后再试';
 
   @override
-  String get studyAgentCheckingQuotes => '正在核对引文…';
+  String get deskUndoUnavailable => '撤销回执已失效';
 
   @override
-  String get studyShot => '选区截图';
+  String deskUndoFailed(String reason) {
+    return '未能撤销此次操作 · $reason';
+  }
+
+  @override
+  String get bridgePrepare => '准备画布资料';
+
+  @override
+  String get bridgeDownload => '将课次资料下载到本机';
+
+  @override
+  String get bridgeSchedule => '添加日程';
+
+  @override
+  String get bridgeCloudProvider => '允许向 MinerU 申请上传地址';
+
+  @override
+  String get bridgeCloudUpload => '允许上传此文件';
+
+  @override
+  String get bridgeCloudReview => '查看单文件授权';
+
+  @override
+  String get bridgeCloudHelp => '服务商将收到文件名并返回上传地址。发送文件前还会向你确认接收地址。';
+
+  @override
+  String get bridgeDifferentUploadHost => '此上传地址不属于 MinerU 服务域名，请核对接收地址后再同意。';
+
+  @override
+  String get bridgeScheduleAdded => '已添加日程';
+
+  @override
+  String get bridgeUploadHelp => '仅将所列指纹对应的文件发送到此接收地址。';
+
+  @override
+  String get bridgeLocalFull => '在本机转写整份资料';
+
+  @override
+  String get bridgeLocalClip => '在本机转写所选时间段';
+
+  @override
+  String get providerCredentialSaved => '密钥已保存';
+
+  @override
+  String get providerNoTestModel => '没有适合自动测试的文本模型。请在模型设置中手动选择。';
+
+  @override
+  String providerTestFailed(String model, String reason) {
+    return '$model 连通性测试未通过。$reason';
+  }
+
+  @override
+  String get providerTestAuthentication => '认证失败（401）。请检查密钥是否正确或已过期。';
+
+  @override
+  String get providerTestPermission => '无权访问（403）。请检查账号或密钥对该模型的访问权限。';
+
+  @override
+  String get providerTestMissing => '模型不可用（404）。请刷新模型列表并选择其他模型。';
+
+  @override
+  String get providerTestQuota => '配额不足或请求受限（429）。密钥可能有效，请换用其他模型或稍后重试。';
+
+  @override
+  String get providerTestNetwork => '请检查服务地址和网络连接，然后重试。';
 }

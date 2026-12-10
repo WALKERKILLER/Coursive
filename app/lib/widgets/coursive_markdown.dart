@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:gpt_markdown/gpt_markdown.dart';
 import 'package:path/path.dart' as p;
 import 'package:provider/provider.dart';
@@ -8,69 +9,134 @@ import 'package:val_latex_flutter/val_latex_flutter.dart';
 import '../core/app_state.dart';
 import '../core/daemon_service.dart';
 import '../core/open_path.dart';
+import '../core/study_reference.dart';
+import '../core/markdown_time.dart';
+export '../core/markdown_time.dart' show coursiveMarkdownBodyStart, prepareMarkdown;
 import '../theme/tokens.dart';
 import 'states.dart';
 import 'timestamp_links.dart';
 import '../l10n/l10n.dart';
 
-/// A `coursive://` reference inside Markdown: a moment of a lecture, one of its
-/// slides, a passage of uploaded courseware, a whole lecture or a file in
-/// the course library.
-sealed class CoursiveRef {
-  const CoursiveRef();
+const _evidenceScheme = 'coursive-evidence:';
 
-  static CoursiveRef? parse(String url) {
-    final u = Uri.tryParse(url);
-    // coursive-app:// is the same link as exported for other programs.
-    if (u == null || (u.scheme != 'coursive' && u.scheme != 'coursive-app')) return null;
-    final t = TimeLink.parse(url);
-    if (t != null) return TimeRef(t.lectureId, t.seconds);
-    final seg = u.pathSegments;
-    if (u.host == 'slide' && seg.length >= 2) {
-      final idx = int.tryParse(seg[1]);
-      return idx == null ? null : SlideRef(seg[0], idx);
+const _imageExts = {'.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp'};
+
+/// Fragment IDs for headings in document order, including repeated headings.
+class MarkdownHeadingIds {
+  static final _punctuation = RegExp(r'[^\p{L}\p{M}\p{N}_\s-]', unicode: true);
+  static final _whitespace = RegExp(r'\s');
+  final _used = <String>{};
+
+  String add(String title) {
+    final base = title.trim().toLowerCase()
+        .replaceAll(_punctuation, '')
+        .replaceAll(_whitespace, '-');
+    var id = base;
+    for (var suffix = 1; !_used.add(id); suffix++) {
+      id = '$base-$suffix';
     }
-    if (u.host == 'courseware' && seg.isNotEmpty) {
-      return CoursewareRef(seg[0], u.queryParameters['file'] ?? '', u.queryParameters['q'] ?? '');
+    return id;
+  }
+}
+
+class _HeadingTarget extends StatelessWidget {
+  const _HeadingTarget({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Semantics(header: true, child: child);
+}
+
+String? _headingText(RenderObject? object) {
+  if (object is RenderParagraph) {
+    return object.text.toPlainText(
+      includeSemanticsLabels: false,
+      includePlaceholders: false,
+    );
+  }
+  String? text;
+  object?.visitChildren((child) => text ??= _headingText(child));
+  return text;
+}
+
+Widget _anchoredHeading(
+  BuildContext context,
+  int level,
+  Widget content,
+  HeadingStyle style,
+) {
+  final theme = GptMarkdownTheme.of(context);
+  if (level == 1 && (style.showDivider ?? theme.autoAddDividerLineAfterH1)) {
+    // Preserve the heading divider's selectable newline and space.
+    content = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        content,
+        Text.rich(
+          TextSpan(children: [
+            const TextSpan(text: '\n ', style: TextStyle(fontSize: 0, height: 0)),
+            WidgetSpan(
+              child: Padding(
+                padding: style.dividerPadding ?? theme.hrLinePadding,
+                child: SizedBox(
+                  width: MediaQuery.sizeOf(context).width,
+                  height: style.dividerThickness ?? theme.hrLineThickness,
+                  child: ColoredBox(color: style.dividerColor ?? theme.hrLineColor),
+                ),
+              ),
+            ),
+          ]),
+          textScaler: TextScaler.noScaling,
+        ),
+      ],
+    );
+  }
+  return _HeadingTarget(
+    child: Padding(padding: style.padding ?? EdgeInsets.zero, child: content),
+  );
+}
+
+bool _revealHeading(BuildContext document, String fragment) {
+  if (fragment.isEmpty) {
+    final scroll = Scrollable.maybeOf(document, axis: Axis.vertical);
+    if (scroll == null) return false;
+    scroll.position.jumpTo(scroll.position.minScrollExtent);
+    return true;
+  }
+  final ids = MarkdownHeadingIds();
+  Element? target;
+  void find(Element element) {
+    if (target != null) return;
+    if (element.widget is _HeadingTarget) {
+      final title = _headingText(element.findRenderObject());
+      if (title != null && ids.add(title) == fragment) target = element;
+      return;
     }
-    if (u.host == 'lecture' && seg.isNotEmpty) return LectureRef(seg[0]);
-    if (u.host == 'file' && seg.isNotEmpty) return FileRef(seg.join('/'));
+    element.visitChildElements(find);
+  }
+  document.visitChildElements(find);
+  final heading = target;
+  if (heading == null) return false;
+  final scroll = Scrollable.maybeOf(heading, axis: Axis.vertical);
+  final box = heading.findRenderObject();
+  if (scroll != null && box != null) {
+    scroll.position.ensureVisible(box, alignment: .02);
+  }
+  return true;
+}
+
+String? _decodeFragment(String url) {
+  try {
+    return Uri.decodeComponent(Uri.parse(url).fragment).toLowerCase();
+  } on ArgumentError {
+    return null;
+  } on FormatException {
     return null;
   }
 }
 
-class TimeRef extends CoursiveRef {
-  const TimeRef(this.lectureId, this.seconds);
-  final String lectureId; // empty: the lecture in context
-  final int seconds;
-}
-
-class SlideRef extends CoursiveRef {
-  const SlideRef(this.lectureId, this.idx);
-  final String lectureId;
-  final int idx;
-}
-
-class CoursewareRef extends CoursiveRef {
-  const CoursewareRef(this.lectureId, this.file, this.query);
-  final String lectureId, file, query;
-}
-
-/// A lecture without a time: opens the player where the user left off.
-class LectureRef extends CoursiveRef {
-  const LectureRef(this.lectureId);
-  final String lectureId;
-}
-
-/// A file in the course library, by its library-relative path.
-class FileRef extends CoursiveRef {
-  const FileRef(this.path);
-  final String path;
-}
-
-const _evidenceScheme = 'coursive-evidence:';
-
-const _imageExts = {'.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp'};
+final _fragmentLink = RegExp(r'\]\(\s*<?#|\]:[ \t]*<?#');
 
 /// Opens a library file: images in the viewer, anything else with the
 /// system's default app.
@@ -97,71 +163,6 @@ Future<void> openPlainLink(BuildContext context, String url) async {
   if (!ok && context.mounted) showSnack(context, l10n.linkCannotOpen);
 }
 
-// Regions that must reach the renderer untouched, in priority order, plus the
-// two repairs: bare math environments and `$ x $` with padding spaces.
-final _regions = RegExp(
-  [
-    r'(\$\$[\s\S]*?\$\$)', // 1 display $$
-    r'(\\\[[\s\S]*?\\\])', // 2 display \[ \]
-    r'(\\\([\s\S]*?\\\))', // 3 inline \( \)
-    r'(`[^`\n]*`)', // 4 inline code
-    r'(\\begin\{((?:equation|align|gather|multline|aligned|gathered|alignat|cases|array|split|[pbvBV]?matrix)\*?)\}[\s\S]*?\\end\{\6\})', // 5 bare environment (6 = name)
-    r'(?<![\\$])\$ +([^$\n]+?) +\$(?!\$)', // 7 spaced inline
-    r'((?<![\\$])\$[^$\n]+?\$(?!\$))', // 8 inline $
-  ].join('|'),
-);
-final _fenceLine = RegExp(r'^\s*(```|~~~)');
-final _mathy = RegExp(r'[\\^_=]');
-final _cjk = RegExp(r'[㐀-鿿]');
-
-/// Prepares model-written Markdown for rendering. Fenced and inline code and
-/// all math stay as written; bare `\begin{aligned}…` blocks get `$$`
-/// delimiters, `$ x $` loses its padding when it is clearly math, and
-/// `[mm:ss]` timestamps elsewhere become `coursive://` links.
-String prepareMarkdown(String md, {String lectureId = ''}) {
-  final out = StringBuffer();
-  final text = StringBuffer();
-  var fence = false;
-  void flushText() {
-    if (text.isEmpty) return;
-    out.write(_prepareText(text.toString(), lectureId));
-    text.clear();
-  }
-
-  for (final line in md.split('\n')) {
-    final isFence = _fenceLine.hasMatch(line);
-    if (fence || isFence) {
-      flushText();
-      out.write('$line\n');
-      if (isFence) fence = !fence;
-    } else {
-      text.write('$line\n');
-    }
-  }
-  flushText();
-  final s = out.toString();
-  return md.endsWith('\n') ? s : s.substring(0, s.length - 1);
-}
-
-String _prepareText(String s, String lectureId) {
-  final buf = StringBuffer();
-  var at = 0;
-  for (final m in _regions.allMatches(s)) {
-    buf.write(linkifyPlain(s.substring(at, m.start), lectureId: lectureId));
-    if (m[5] != null) {
-      buf.write('\n\$\$\n${m[5]}\n\$\$\n');
-    } else if (m[7] != null) {
-      final body = m[7]!;
-      buf.write(_mathy.hasMatch(body) && !_cjk.hasMatch(body) ? '\$$body\$' : m[0]);
-    } else {
-      buf.write(m[0]);
-    }
-    at = m.end;
-  }
-  buf.write(linkifyPlain(s.substring(at), lectureId: lectureId));
-  return buf.toString();
-}
-
 /// The app's Markdown renderer for chat, notes and parsed courseware: LaTeX
 /// (inline at text size, display formulas scrolling sideways when wide),
 /// tappable timestamps and references, and images from the course library.
@@ -173,11 +174,16 @@ class CoursiveMarkdown extends StatelessWidget {
     this.lectureId = '',
     this.baseDir = '',
     this.onRef,
+    this.onFragment,
     this.onImage,
+    this.allowRemoteImages = true,
     this.isStreaming = false,
     this.animation = GptMarkdownAnimation.none,
     this.codeBuilder,
     this.evidenceBuilder,
+    this.verifiedLinks = const {},
+    this.linkDecorationStyle,
+    this.compactHeadings = false,
   });
 
   final String data;
@@ -191,20 +197,38 @@ class CoursiveMarkdown extends StatelessWidget {
   final String baseDir;
   final ValueChanged<CoursiveRef>? onRef;
 
+  /// Handles links within a document whose sections render separately.
+  final bool Function(String target)? onFragment;
+
   /// Tap on an image; defaults to a zoomable viewer.
   final void Function(String url)? onImage;
+  final bool allowRemoteImages;
   final bool isStreaming;
   final GptMarkdownAnimation animation;
   final CodeBlockBuilder? codeBuilder;
+  final TextDecorationStyle? linkDecorationStyle;
+  final bool compactHeadings;
 
   /// Renders a `coursive-evidence:<id>` link (a host-issued citation) inline.
   final Widget Function(String id, String label)? evidenceBuilder;
 
+  /// Host-verified destinations in a grounded answer, including table links.
+  final Map<String, VoidCallback> verifiedLinks;
+
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    return GptMarkdown(
-      prepareMarkdown(data, lectureId: lectureId),
+    final scope = context.dependOnInheritedWidgetOfExactType<MarkdownTimeScope>();
+    final times = <String, ({TimeRef ref, String id, int until, VoidCallback open})>{};
+    final markdown = prepareMarkdown(data, lectureId: lectureId, onTime: scope == null ? null : (stamp) {
+      if (stamp.ref.quote != null) return null;
+      final binding = scope.bind(stamp);
+      final uri = '${lectureTimeUri(binding.id, stamp.ref.seconds, stamp.ref.endMs)}#stamp-${stamp.offset}';
+      times[uri] = (ref: stamp.ref, id: binding.id, until: binding.until, open: binding.open);
+      return uri;
+    });
+    final md = GptMarkdown(
+      markdown,
       style: style,
       useDollarSignsForLatex: true,
       isStreaming: isStreaming,
@@ -212,7 +236,13 @@ class CoursiveMarkdown extends StatelessWidget {
       codeBuilder: codeBuilder,
       styleSheet: GptMarkdownStyleSheet(
         latex: LatexStyle(scrollBlockHorizontally: true, padding: const EdgeInsets.symmetric(vertical: Space.xs)),
+        heading: compactHeadings
+            ? const HeadingStyle(padding: EdgeInsets.only(top: 6, bottom: 2))
+            : null,
       ),
+      headingBuilder: onFragment == null && _fragmentLink.hasMatch(data)
+          ? _anchoredHeading
+          : null,
       inlineLatexBuilder: (d) => d.asWidgetSpan(
         Math.tex(
           d.tex,
@@ -222,7 +252,22 @@ class CoursiveMarkdown extends StatelessWidget {
         ),
       ),
       onLinkTap: (url, _) {
+        final timestamp = times[url];
+        if (timestamp != null) { timestamp.open(); return; }
+        final follow = verifiedLinks[url];
+        if (follow != null) {
+          follow();
+          return;
+        }
         if (url.startsWith(_evidenceScheme)) return;
+        if (url.startsWith('#')) {
+          final fragment = _decodeFragment(url);
+          if (fragment == null ||
+              !(onFragment?.call(fragment) ?? _revealHeading(context, fragment))) {
+            showSnack(context, l10n.linkHeadingNotFound);
+          }
+          return;
+        }
         final ref = CoursiveRef.parse(url);
         ref != null && onRef != null ? onRef!(ref) : openPlainLink(context, url);
       },
@@ -230,8 +275,22 @@ class CoursiveMarkdown extends StatelessWidget {
         if (evidenceBuilder != null && d.url.startsWith(_evidenceScheme)) {
           return WidgetSpan(alignment: PlaceholderAlignment.middle, child: evidenceBuilder!(d.url.substring(_evidenceScheme.length), d.label));
         }
+        final stamp = times[d.url];
+        if (stamp != null) {
+          return WidgetSpan(alignment: PlaceholderAlignment.middle, child: TimestampChip(
+            label: d.label, onTap: stamp.open, clock: scope!.clock,
+            external: stamp.id.isNotEmpty && lectureId.isNotEmpty && stamp.id != lectureId,
+            activeAt: (p) => p.lectureId == stamp.id && p.seconds >= stamp.ref.seconds && p.seconds < stamp.until,
+          ));
+        }
         final ref = CoursiveRef.parse(d.url);
-        if (ref == null || onRef == null) return d.defaultSpan();
+        if (ref == null || onRef == null) {
+          return d.defaultSpan(
+            style: linkDecorationStyle == null
+                ? null
+                : d.style.copyWith(decorationStyle: linkDecorationStyle),
+          );
+        }
         return WidgetSpan(
           alignment: PlaceholderAlignment.middle,
           child: switch (ref) {
@@ -239,11 +298,36 @@ class CoursiveMarkdown extends StatelessWidget {
             SlideRef() => RefChip(icon: Icons.slideshow_outlined, label: d.label, onTap: () => onRef!(ref)),
             CoursewareRef() => RefChip(icon: Icons.description_outlined, label: d.label, onTap: () => onRef!(ref)),
             LectureRef() => RefChip(icon: Icons.ondemand_video_rounded, label: d.label, onTap: () => onRef!(ref)),
+            NoteRef() => RefChip(icon: Icons.description_outlined, label: d.label, onTap: () => onRef!(ref)),
+            CanvasRef() => RefChip(icon: Icons.dashboard_outlined, label: d.label, onTap: () => onRef!(ref)),
             FileRef() => RefChip(icon: Icons.attach_file_rounded, label: d.label, onTap: () => onRef!(ref)),
           },
         );
       },
-      imageBuilder: (context, url, w, h) => _MdImage(url: resolveImageUrl(context, url, baseDir), width: w, height: h, onTap: onImage),
+      imageBuilder: (context, url, w, h) {
+        if (!allowRemoteImages) {
+          final uri = Uri.tryParse(url.trim());
+          if (uri == null || uri.hasAuthority || uri.hasScheme || url.contains(r'\')) {
+            return const Icon(Icons.hide_image_outlined, size: 18);
+          }
+        }
+        return _MdImage(url: resolveImageUrl(context, url, baseDir), width: w, height: h, onTap: onImage);
+      },
+    );
+    if (!compactHeadings) return md;
+    final theme = Theme.of(context);
+    final tt = theme.textTheme;
+    return Theme(
+      data: theme.copyWith(
+        textTheme: tt.copyWith(
+          headlineLarge: tt.headlineLarge?.copyWith(fontSize: 18, fontWeight: FontWeight.w700, height: 1.35),
+          headlineMedium: tt.headlineMedium?.copyWith(fontSize: 16.5, fontWeight: FontWeight.w700, height: 1.35),
+          headlineSmall: tt.headlineSmall?.copyWith(fontSize: 15.5, fontWeight: FontWeight.w600, height: 1.35),
+          titleLarge: tt.titleLarge?.copyWith(fontSize: 15, fontWeight: FontWeight.w600, height: 1.35),
+          titleMedium: tt.titleMedium?.copyWith(fontSize: 14.5, fontWeight: FontWeight.w600, height: 1.35),
+        ),
+      ),
+      child: md,
     );
   }
 }
@@ -283,7 +367,7 @@ class _MdImage extends StatelessWidget {
               child: Image.network(
                 url,
                 fit: BoxFit.contain,
-                frameBuilder: (_, child, frame, sync) => AnimatedOpacity(opacity: frame == null && !sync ? 0 : 1, duration: Motion.medium1, child: child),
+                frameBuilder: (_, child, frame, sync) => AnimatedOpacity(opacity: frame == null && !sync ? 0 : 1, duration: Motion.durationOf(context, Motion.medium1), child: child),
                 errorBuilder: (_, _, _) => Container(
                   padding: const EdgeInsets.all(Space.md),
                   color: cs.surfaceContainerHighest,

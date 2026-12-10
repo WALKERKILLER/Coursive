@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
 import 'workspace.dart';
+import 'mobile_platform.dart';
 import '../l10n/l10n.dart';
 
 /// [setup]: on Android, the Linux workspace daemon runs in is not installed.
@@ -92,6 +93,13 @@ class DaemonService extends ChangeNotifier {
   }
 
   Future<void> start() async {
+    if (MobilePlatform.embedded) {
+      MobilePlatform.iosChannel.setMethodCallHandler((call) async {
+        if (call.method == 'connected' && !_disposed) {
+          _connected(Map<String, dynamic>.from(call.arguments as Map));
+        }
+      });
+    }
     token = _token();
     await _spawn();
   }
@@ -102,7 +110,46 @@ class DaemonService extends ChangeNotifier {
     await _spawn();
   }
 
+  // Finder launches do not inherit shell proxy settings. Give the local Node
+  // assistant the same explicit HTTP(S) proxy as the macOS network service.
+  Future<Map<String, String>> _macAssistantProxy() async {
+    if (!Platform.isMacOS) return {};
+    try {
+      final result = await Process.run('/usr/sbin/scutil', ['--proxy']);
+      final values = <String,String>{};
+      for (final line in result.stdout.toString().split('\n')) {
+        final m = RegExp(r'^\s*(HTTPS?\w+)\s*:\s*(.+)$').firstMatch(line);
+        if (m != null) values[m[1]!] = m[2]!.trim();
+      }
+      final env = <String,String>{};
+      for (final protocol in ['HTTP', 'HTTPS']) {
+        final host = values['${protocol}Proxy'];
+        final port = int.tryParse(values['${protocol}Port'] ?? '');
+        if (values['${protocol}Enable'] != '1' || host == null || port == null) continue;
+        final url = Uri(scheme:'http', host:host, port:port).toString();
+        env['${protocol}_PROXY'] = url;
+        env['${protocol.toLowerCase()}_proxy'] = url;
+      }
+      if (env.isNotEmpty || Platform.environment.containsKey('HTTPS_PROXY')) {
+        env['NODE_USE_ENV_PROXY'] = '1';
+        final bypass = ['127.0.0.1','localhost','::1',Platform.environment['NO_PROXY'] ?? Platform.environment['no_proxy'] ?? ''].where((v)=>v.isNotEmpty).join(',');
+        env['NO_PROXY'] = env['no_proxy'] = bypass;
+      }
+      return env;
+    } catch (_) { return {}; }
+  }
+
   Future<void> _spawn() async {
+    if (MobilePlatform.embedded) {
+      try {
+        final ready = await MobilePlatform.iosChannel.invokeMapMethod<String,dynamic>('start');
+        if (ready == null) throw const FormatException('Missing daemon connection');
+        if (!_disposed) _connected(ready);
+      } catch (e) {
+        if (!_disposed) _fail(l10n.daemonCannotStart(e));
+      }
+      return;
+    }
     final ws = workspace;
     if (ws != null) return _spawnInWorkspace(ws);
     final exe = Platform.isWindows ? 'coursive-daemon.exe' : 'coursive-daemon';
@@ -121,6 +168,7 @@ class DaemonService extends ChangeNotifier {
     if (node != null) args.addAll(['-node', node]);
     await _launch(bin, args, {
       'COURSIVE_TOKEN': token,
+      ...await _macAssistantProxy(),
       if (Platform.isMacOS) 'PATH': macOSDaemonPath(Platform.environment['PATH']),
     });
   }
@@ -150,7 +198,10 @@ class DaemonService extends ChangeNotifier {
       '-data', ws.dataDir,
       '-library', ws.library,
       '-agent', '${ws.agentDir}/src/host.mjs',
-    ], env: {'COURSIVE_TOKEN': token, if (ws.device.isNotEmpty) 'COURSIVE_DEVICE': ws.device});
+    ], env: {
+      'COURSIVE_TOKEN': token,
+      if (ws.device.isNotEmpty) 'COURSIVE_DEVICE': ws.device,
+    });
     await _launch(exe, args, env);
   }
 
@@ -169,13 +220,7 @@ class DaemonService extends ChangeNotifier {
       const ready = 'COURSIVE_READY ';
       if (line.startsWith(ready)) {
         final info = jsonDecode(line.substring(ready.length)) as Map<String, dynamic>;
-        port = info['port'] as int;
-        libraryRoot = info['library'] as String? ?? '';
-        state = DaemonState.ready;
-        error = null;
-        _restarts = 0;
-        if (!_ready.isCompleted) _ready.complete();
-        notifyListeners();
+        _connected(info);
       } else {
         _log(line);
       }
@@ -196,6 +241,20 @@ class DaemonService extends ChangeNotifier {
         await _spawn();
       }
     }));
+  }
+
+  String? providerSettingsKey;
+
+  void _connected(Map<String, dynamic> info) {
+    providerSettingsKey = info['settingsKey'] as String?;
+    token = info['token'] as String? ?? token;
+    port = info['port'] as int;
+    libraryRoot = info['library'] as String? ?? '';
+    state = DaemonState.ready;
+    error = null;
+    _restarts = 0;
+    if (!_ready.isCompleted) _ready.complete();
+    notifyListeners();
   }
 
   void _log(String line) {
@@ -229,6 +288,12 @@ class DaemonService extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    if (MobilePlatform.embedded) {
+      MobilePlatform.iosChannel.setMethodCallHandler(null);
+      unawaited(MobilePlatform.iosChannel.invokeMethod<void>('stop').catchError((Object error) {
+        _log('Embedded daemon shutdown: $error');
+      }));
+    }
     _proc?.stdin.close(); // daemon exits on stdin EOF
     _proc?.kill(ProcessSignal.sigterm);
     super.dispose();

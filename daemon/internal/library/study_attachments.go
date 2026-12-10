@@ -7,9 +7,12 @@ import (
 	"image/png"
 	"io"
 	"os"
+
+	"github.com/walkerkiller/coursive/daemon/internal/filecommit"
 )
 
 const StudyAttachmentLimit = 3 << 20
+const StudySelectionMetadataLimit = 2 << 20
 
 // Selection is frozen before the sidebar changes the canvas viewport. Sources
 // describe provenance, never authority to read arbitrary files.
@@ -85,7 +88,7 @@ func (l *Library) SaveStudyAttachment(ctx context.Context, lecture string, r io.
 	if _, e = png.Decode(bytes.NewReader(b)); e != nil {
 		return a, ErrStudyInvalid
 	}
-	if len(selection.Bounds) != 4 || selection.Bounds[2] <= 0 || selection.Bounds[3] <= 0 || len(selection.Polygon) > 4096 || len(selection.Sources) > 24 {
+	if len(selection.Bounds) != 4 || selection.Bounds[2] <= 0 || selection.Bounds[3] <= 0 || len(selection.Polygon) > 4096 || len(selection.Sources) > maxStudyObjects+2 {
 		return a, ErrStudyInvalid
 	}
 	for _, p := range selection.Polygon {
@@ -99,7 +102,7 @@ func (l *Library) SaveStudyAttachment(ctx context.Context, lecture string, r io.
 		}
 	}
 	meta, _ := json.Marshal(selection)
-	if len(meta) > 64<<10 {
+	if len(meta) > StudySelectionMetadataLimit {
 		return a, ErrStudyLimit
 	}
 	l.studyMu.Lock()
@@ -115,11 +118,11 @@ func (l *Library) SaveStudyAttachment(ctx context.Context, lecture string, r io.
 	}
 	a = StudyAttachment{ID: studyID(), SHA256: studyHash(string(b)), MimeType: "image/png", Width: config.Width, Height: config.Height, Selection: selection}
 	a.Resource = dir + "/" + a.ID + ".png"
-	if e = writeStudyBytes(root, a.Resource, b); e != nil {
+	if e = filecommit.PrivateBytes(root, a.Resource, b); e != nil {
 		return a, e
 	}
 	meta, _ = json.Marshal(a)
-	e = writeStudyBytes(root, dir+"/"+a.ID+".json", meta)
+	e = filecommit.PrivateBytes(root, dir+"/"+a.ID+".json", meta)
 	return a, e
 }
 func validateStudyAttachments(root *os.Root, dir string, attachments []StudyAttachment) error {

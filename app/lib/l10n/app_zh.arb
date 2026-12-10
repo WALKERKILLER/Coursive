@@ -1,5 +1,47 @@
 {
+  "workspaceModelVision": "支持看图",
+  "workspaceAutomatic": "自动识别",
+  "workspaceEnabled": "开启",
+  "workspaceDisabled": "关闭",
+  "workspaceVisuals": "允许查看画布与课件画面",
+  "workspaceAutomaticDelivery": "自动应用可撤销的修改",
+  "workspaceReviewedDelivery": "画布修改需点击应用",
+  "workspaceCurrentView": "当前视图",
+  "workspaceEnableRetry": "开启画布看图并重试",
+  "workspaceConfigureVision": "切换支持看图的模型",
+  "workspaceCards": "当前画布卡片",
+  "workspaceMaterials": "素材与关联课程",
+  "workspacePage": "指定页码",
+  "workspaceActivity": "本轮工具活动",
+  "workspaceApply": "应用到画布",
+  "workspaceLocate": "定位查看",
+  "workspaceUndo": "一键撤销",
+  "workspaceUpdated": "已更新画布",
+  "workspaceAdded": "新增 {count} 张卡片",
+  "workspaceSteps": "已完成 {count} 项操作",
+  "@workspaceAdded": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@workspaceSteps": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deskActualQuiz": "打开测验并记录成绩",
+  "deskUnreadableReceipts": "有 {count} 份回执无法读取，已跳过。",
+  "@deskUnreadableReceipts": {"placeholders": {"count": {"type": "int"}}},
+  "deskRetained": "已保留后续修改的项目",
+  "deskRememberCloud": "在本课程内记住对此云端解析服务的授权",
+  "deskTaskFinished": "外部助手已完成操作",
   "@@locale": "zh",
+  "modelsCliCloud": "本地登录 · 云端推理",
+  "modelsCliCloudDetails": "提示词与选中资料将通过本机登录的账号发送至 Google 处理。",
   "appTitle": "Coursive",
   "levelStandard": "标准",
   "levelMedium": "中",
@@ -301,6 +343,7 @@
     }
   },
   "linkCannotOpen": "这个链接无法打开",
+  "linkHeadingNotFound": "找不到链接指向的标题",
   "markdownImageUnavailable": "图片不可用",
   "timestampOpenLecture": "打开对应课次并跳到这里",
   "timestampSeek": "跳到这里播放",
@@ -326,15 +369,39 @@
   "commonSchedule": "日程",
   "commonActivity": "学习足迹",
   "homeStatistics": "统计",
-  "homeContinueWatching": "继续观看",
+  "homeContinueLearning": "继续学习",
+  "homeCreateCanvas": "新建画布",
   "homeDownloading": "正在下载",
   "commonAll": "全部",
   "commonCourses": "课程",
   "homeThisTermCourses": "本学期课程",
   "homeAllCourses": "全部课程",
-  "homeFirstCourseTitle": "添加第一门课",
+  "homeFirstCourseTitle": "连上我的课程",
+  "deskTrustTitle": "外部助手权限",
+  "deskTrustAsk": "每次确认",
+  "deskTrustAskHelp": "新建画布或首次打开目标画布时，先由你确认。",
+  "deskTrustCanvasMode": "信任指定画布或课程",
+  "deskTrustCanvasHelp": "助手可在后台查看已记住的画布和明确关联课程的画布，读取课件页、手写画面、批注、测验成绩和学习记忆。可导入和整理资料，画布草稿由你审核。",
+  "deskTrustRememberReview": "确认后，这台设备会记住该画布，方便助手下次直接打开。",
+  "deskTrustTarget": "已记住的画布",
+  "deskTrustCourse": "也信任课程「{name}」中的画布",
+  "@deskTrustCourse": {"placeholders": {"name": {"type": "String"}}},
+  "deskTrustFull": "完全信任已配对的本机助手",
+  "deskTrustFullHelp": "助手可在后台查看本机画布、手写、批注、课件、测验成绩和学习记忆。配对后可直接建课、建课时、将选定文件复制入库、创建或打开画布、编辑卡片与连线、出题、记学习进度、加日程、离线转写，并在配额内下载课时资料。任何完全信任的已配对会话都可凭回执撤销该任务。你也可在操作记录中撤销。",
+  "deskTrustConsentHelp": "云端解析需你同意。按课程记住的授权仅在完全信任时生效。切换到逐次确认或撤销权限会清除记住的授权，凭据变化后也需再次同意。撤销会保留后续编辑、手写和作答。",
+  "deskTrustRevoke": "撤销已有授权，切回每次确认",
+  "deskTrustRecent": "近期外部操作",
+  "deskTrustEmpty": "本次启动后还没有外部操作。",
+  "onboardAssistant": "接通 AI 助手（可选）",
+  "onboardAssistantBody": "使用外部模型时，相关转写、笔记和选中内容会发送给你选择的服务商。跳过这一步，学习资料将保留在本机。",
+  "onboardStart": "跳过，直接开始学习",
+  "onboardExplore": "先逛逛",
+  "onboardReopen": "重新打开新手引导",
+  "onboardVideoHint": "有在线播放源的录播可以按需播放。跨设备默认不同步视频文件，需要离线观看时可在课程同步设置中开启。",
+  "emptyCanvasMobileHint": "点「插入文字笔记」添加第一张卡片，也可以从资料夹导入文件。",
+  "emptyCanvasHint": "拖入课程资料，或点「插入文字笔记」添加第一张卡片。",
   "homeFirstCourseBody": "从本机导入课堂录像，或连接学校的课程平台，就能开始看课、记笔记和复习。",
-  "homeFirstCourseConnect": "连接课程平台",
+  "homeFirstCourseConnect": "查找课程源插件",
   "homeFirstCourseLocal": "录像、转写和笔记都保存在本机",
   "commonLibrary": "课程库",
   "homeGreeting": "{greeting}，",
@@ -354,16 +421,6 @@
     }
   },
   "coursesSync": "从来源同步课程",
-  "coursesSearchHint": "搜索课程或老师",
-  "coursesAllTerms": "全部学期",
-  "coursesHiddenCount": "已隐藏 {hiddenCount}",
-  "@coursesHiddenCount": {
-    "placeholders": {
-      "hiddenCount": {}
-    }
-  },
-  "coursesSyncing": "正在加载课程",
-  "coursesEmptyTerm": "这个学期没有课程",
   "coursesNoMatch": "没有匹配“{text}”的课程",
   "@coursesNoMatch": {
     "placeholders": {
@@ -410,7 +467,7 @@
     }
   },
   "downloadSavedToLibrary": "文件保存在课程库里，按课程与日期整理",
-  "downloadNeedsFfmpeg": "请先在首页「功能准备」检查并安装 ffmpeg",
+  "downloadNeedsFfmpeg": "转写前请先安装 ffmpeg",
   "downloadNoCourseware": "平台不提供课件。在播放器的「资料 → 课件」里上传，MinerU 会解析成可检索的文字。",
   "downloadDeleteVideoAfterAsr": "已开启「转写完成后删除视频」：视频会在文字稿生成后被删除",
   "downloadDeleteLocalVideoAfterAsr": "已开启「转写完成后删除视频」：本地已有的视频会在转写完成后删除",
@@ -437,7 +494,12 @@
   "courseRefreshSchedule": "刷新课表",
   "commonMore": "更多",
   "courseLoadingSchedule": "正在读取课表",
-  "courseLectureTotal": "{length} 节课",
+  "courseCanvases": "关联画布",
+  "courseNewCanvas": "新建本课画布",
+  "courseMaterialsFolder": "课程文件",
+  "coursePlaceItems": "添加到画布",
+  "coursePlaceInNew": "新建画布并加入",
+  "courseLectureTotal": "录播与课次 · {length} 节课",
   "@courseLectureTotal": {
     "placeholders": {
       "length": {}
@@ -509,6 +571,7 @@
   },
   "commonBack": "返回",
   "playerCollapsePanel": "收起侧栏",
+  "playerToCanvas": "切换到学习画布",
   "playerExpandPanel": "展开侧栏",
   "playerLocalSuffix": "（本地）",
   "playerPip": "画中画",
@@ -823,12 +886,6 @@
   "noteEditorHintTimestamp": "点“插入时间”记录当前播放位置，",
   "noteInsertTime": "插入时间",
   "noteUnsaved": "未保存",
-  "searchFailed": "搜索失败：{e}",
-  "@searchFailed": {
-    "placeholders": {
-      "e": {}
-    }
-  },
   "screenLibrary": "资料库",
   "libraryWriteNote": "写笔记",
   "librarySearchTitle": "全文搜索所有文字稿与笔记",
@@ -889,6 +946,10 @@
   },
   "noteByAssistant": "助手整理",
   "noteMine": "我的笔记",
+  "noteSnapshotNumber": "课堂快照 · 第 {idx} 张",
+  "@noteSnapshotNumber": {"placeholders":{"idx":{"type":"int"}}},
+  "notePDFPage": "{file} · 第 {page} 页",
+  "@notePDFPage": {"placeholders":{"file":{"type":"String"},"page":{"type":"int"}}},
   "noteSlideRef": "PPT 第 {slideIdx} 张 · {value}",
   "@noteSlideRef": {
     "placeholders": {
@@ -1039,7 +1100,7 @@
   "tasksNeverRun": "还没运行",
   "tasksCostLimitCatchUp": "单次上限 · 补跑",
   "tasksCostLimit": "单次上限",
-  "tasksReadOnly": "只读：结果写在总结里，不改动课程库",
+  "tasksReadOnly": "只读；画布建议需你审核后才会生效",
   "tasksAllowed": "允许：{value}",
   "@tasksAllowed": {
     "placeholders": {
@@ -1078,9 +1139,9 @@
   "tasksWriteSchedule": "标记与修改日程",
   "tasksWriteQuizzes": "创建练习",
   "taskTemplateReviewName": "每晚复盘今天的课",
-  "taskTemplateReviewPrompt": "看看今天有哪些课的转写已经完成，为每节课写一份简明的复盘笔记并保存：核心概念、关键公式与例题、老师强调的要点，附时间戳。没有新课就简单说明。",
+  "taskTemplateReviewPrompt": "看看今天有哪些课的转写已经完成，在本次会话中逐节列出复盘要点：核心概念、关键公式与例题、老师强调的要点，附时间戳。没有新课就简单说明。",
   "taskTemplateQuizName": "每周一出一组复习题",
-  "taskTemplateQuizPrompt": "回顾上周转写过的课程，为每门课出一组 10 道中等难度的选择题并保存为练习，重点覆盖上周的新内容。",
+  "taskTemplateQuizPrompt": "回顾上周转写过的课程，为每门课在本次会话中列出 10 道中等难度的选择题，重点覆盖上周的新内容。",
   "taskTemplateDeadlinesName": "每天早上汇总近期截止",
   "taskTemplateDeadlinesPrompt": "列出今天起 7 天内的作业、考试和截止事项，按日期排序，提醒最紧急的两件；如果有已经过期但没完成的也指出来。",
   "tasksNewTitle": "新建定时任务",
@@ -1090,8 +1151,7 @@
   "commonTime": "时间",
   "commonDaily": "每天",
   "commonWeekly": "每周",
-  "tasksAllowLabel": "允许它",
-  "tasksAllowHint": "运行时只允许勾选的写入；都不选则只读，结果写在总结里。任务读到的转写稿、课件等资料不能让它做别的修改。",
+  "tasksAllowLabel": "保留的写入权限",
   "tasksLimits": "限制",
   "tasksCostLimitLabel": "单次费用上限",
   "tasksCostLimitHelper": "超过后中止这次运行（按模型价格估算）",
@@ -1212,6 +1272,32 @@
       "value": {}
     }
   },
+  "assistantLauncherAsk": "问 {botName}",
+  "@assistantLauncherAsk": {
+    "placeholders": {
+      "botName": {}
+    }
+  },
+  "assistantLauncherStatus": "{botName} {value}",
+  "@assistantLauncherStatus": {
+    "placeholders": {
+      "botName": {},
+      "value": {}
+    }
+  },
+  "assistantLauncherCourse": "打开「{value}」的课程助手",
+  "@assistantLauncherCourse": {
+    "placeholders": {
+      "value": {}
+    }
+  },
+  "assistantScopeBot": "回到 {botName}",
+  "@assistantScopeBot": {
+    "placeholders": {
+      "botName": {}
+    }
+  },
+  "assistantScopeChat": "普通对话",
   "memoryEmptyShort": "还没有记忆",
   "memoryCount": "记得 {length} 件事",
   "@memoryCount": {
@@ -1479,6 +1565,13 @@
   "thinkingHintMax": "尽可能深入，最慢，花费也最多",
   "thinkingSheetBody": "更强的思考回答更周全，也更慢、更费 token。",
   "commonModel": "模型",
+  "gptLogin": "登录 ChatGPT",
+  "gptLoginDone": "小 C 已连接 GPT",
+  "gptLoginRestarted": "助手已重启，请重新发起登录。",
+  "gptLoginPortBusy": "本机登录端口 1455 正被占用，请结束其他登录后重试。",
+  "gptLoginFailed": "登录未完成，请检查网络后重试",
+  "modelPrefsSaveFailed": "模型设置保存失败，请重新选择后再发送。",
+  "modelPrefsRetry": "模型设置保存失败，请重试。",
   "modelsImportPi": "导入 Pi CLI 配置",
   "modelsCatalogUpdated": "已更新 models.dev 目录",
   "modelsUpdateCatalog": "更新 models.dev 目录",
@@ -2104,196 +2197,30 @@
     }
   },
   "watchCheckNow": "立即检查",
-  "obsidianVault": "Obsidian 仓库",
   "commonSaved": "已保存",
-  "obsidianChooseVaultFirst": "先选择 Obsidian 仓库文件夹",
-  "obsidianExported": "已导出：新写入 {value}，未变 {value2}，清理 {value3}",
-  "@obsidianExported": {
-    "placeholders": {
-      "value": {},
-      "value2": {},
-      "value3": {}
-    }
-  },
-  "obsidianConflicts": "{conflicts} 个文件在 Obsidian 中改过，已保留你的版本（笔记的新版本另存为「(Coursive)」副本）",
-  "@obsidianConflicts": {
-    "placeholders": {
-      "conflicts": {}
-    }
-  },
-  "obsidianNotVault": "目标文件夹不是 Obsidian 仓库（没有 .obsidian），仍已导出",
-  "listSemicolon": "；",
   "commonExportFailed": "导出失败：{e}",
   "@commonExportFailed": {
     "placeholders": {
       "e": {}
     }
   },
-  "linkRegistered": "已注册：点击 coursive-app:// 链接会打开 Coursive",
-  "linkRegisterPartial": "已写入 {name}，但 xdg-mime 失败：{stderr}",
-  "@linkRegisterPartial": {
-    "placeholders": {
-      "name": {},
-      "stderr": {}
-    }
-  },
-  "linkRegisterFailed": "注册失败：{e}",
-  "@linkRegisterFailed": {
-    "placeholders": {
-      "e": {}
-    }
-  },
-  "obsidianNoVault": "未设置仓库",
-  "obsidianStatus": "导出到 {value}{value2}",
-  "@obsidianStatus": {
-    "placeholders": {
-      "value": {},
-      "value2": {}
-    }
-  },
   "commonAutoSuffix": " · 自动",
-  "obsidianBody": "把课程库单向导出到 Obsidian 仓库的一个文件夹：总的「课程库」页，每门课一个文件夹，里面分「笔记」（按节次，含引用的 PPT 和课件）和「转写稿」。点击时间戳会回到 Coursive；在 Obsidian 里改过的文件不会被覆盖。",
   "commonLocation": "位置",
-  "obsidianFolder": "仓库内的文件夹",
-  "obsidianFolderHelper": "只写入这个文件夹，仓库里的其他笔记不受影响",
-  "obsidianSaveLocation": "保存位置",
   "commonExport": "导出",
-  "obsidianAutoExport": "笔记变化后自动导出",
-  "obsidianAutoExportHint": "保存或删除笔记后几秒内刷新",
   "commonExporting": "正在导出",
-  "commonExportNow": "立即导出",
-  "obsidianBackLinks": "回到 Coursive",
-  "obsidianBackLinksBody": "导出的时间戳和课次链接是 coursive-app:// 链接。注册后，在 Obsidian 里点击会打开对应的课和时刻。",
-  "linkRegister": "注册 coursive-app:// 链接",
-  "notionSubtitle": "同步到你的 Notion 工作区",
   "commonSyncing": "正在同步…",
-  "notionNoParent": "已连接 · 还没选同步位置",
-  "notionStatus": "{value} · {value2} 个页面{value3}",
-  "@notionStatus": {
-    "placeholders": {
-      "value": {},
-      "value2": {},
-      "value3": {}
-    }
-  },
-  "notionDisconnectTitle": "断开 Notion？",
-  "notionDisconnectBody": "会删除本机保存的令牌和同步记录。已经同步到 Notion 的页面会留在那里；之后重新连接时会新建一份。",
-  "commonDisconnect": "断开",
-  "notionChangeParentTitle": "换一个同步位置？",
-  "notionChangeParentBody": "之后会在新页面下重新创建课程库。原来同步过去的页面留在原处，不再更新。",
-  "notionConnectedTo": "已连接到 {value}",
-  "@notionConnectedTo": {
-    "placeholders": {
-      "value": {}
-    }
-  },
-  "notionWorkspace": "工作区",
-  "commonNotConnected": "未连接",
-  "notionBody": "把课程库同步到 Notion 的一个页面下：每门课、每节课一个页面，下面是笔记和转写稿。只写入 Coursive 创建的页面；在 Notion 里改过的页面不会被覆盖。",
-  "notionCreateIntegration": "创建集成",
-  "notionStep1": "在 Notion 的「集成」页新建一个 Internal 集成，名称填 Coursive，选择要同步到的工作区",
-  "notionStep2": "在「功能」里保留读取、更新和插入内容，其余可以关闭",
-  "notionStep3": "复制「Internal Integration Secret」，粘贴到下面",
-  "notionOpenIntegrations": "打开 Notion 集成页",
-  "notionSecret": "集成密钥",
-  "notionSecretHelper": "用本机密钥加密保存，只用来访问你授权给集成的页面",
   "commonConnecting": "正在连接",
-  "notionShareHint": "连接后，还要在 Notion 里把一个页面分享给这个集成，课程库会建在那个页面下面。",
-  "notionParent": "同步位置",
-  "notionParentStep1": "在 Notion 打开想放课程库的页面",
-  "notionParentStep2": "点右上角「···」→「连接」，选择你的集成",
-  "notionParentStep3": "回到这里选择这个页面",
-  "notionChoosePage": "选择页面",
-  "notionParentHint": "课程库在这个页面下的「Coursive 课程库」里",
-  "notionOpenInNotion": "在 Notion 中打开",
-  "notionIntegration": "集成",
-  "notionSecretTail": "集成密钥 ••••{value}",
-  "@notionSecretTail": {
-    "placeholders": {
-      "value": {}
-    }
-  },
-  "notionLimits": "Notion 里的时间戳显示为文字，图片和课件不上传；需要跳回课堂时刻可以用 Obsidian 导出。",
   "commonSync": "同步",
-  "notionAutoSync": "笔记变化后自动同步",
-  "notionAutoSyncHint": "保存或删除笔记约 1 分钟后，只同步改动的页面",
-  "commonSyncProgress": "正在同步 {done} / {total}",
-  "@commonSyncProgress": {
-    "placeholders": {
-      "done": {},
-      "total": {}
-    }
-  },
   "commonChecking": "正在检查",
-  "notionConflicts": "{length} 个页面在 Notion 里改过，保留了你的版本",
-  "@notionConflicts": {
-    "placeholders": {
-      "length": {}
-    }
-  },
-  "notionErrors": "{length} 个页面没有同步成功",
-  "@notionErrors": {
-    "placeholders": {
-      "length": {}
-    }
-  },
   "commonStartSync": "开始同步",
   "commonSyncNow": "立即同步",
-  "notionFullCheckHint": "逐页确认还在，补建在 Notion 里删掉的页面；页面多时较慢",
-  "notionFullCheck": "完整检查",
-  "syncCreated": "新建 {value}",
-  "@syncCreated": {
-    "placeholders": {
-      "value": {}
-    }
-  },
-  "syncUpdated": "更新 {value}",
-  "@syncUpdated": {
-    "placeholders": {
-      "value": {}
-    }
-  },
-  "syncTrashed": "移到废纸篓 {value}",
-  "@syncTrashed": {
-    "placeholders": {
-      "value": {}
-    }
-  },
-  "syncUnchanged": "未变 {value}",
-  "@syncUnchanged": {
-    "placeholders": {
-      "value": {}
-    }
-  },
   "commonLastSynced": "上次同步 {value}",
   "@commonLastSynced": {
     "placeholders": {
       "value": {}
     }
   },
-  "notionMoreItems": "还有 {value} 项",
-  "@notionMoreItems": {
-    "placeholders": {
-      "value": {}
-    }
-  },
-  "notionChooseParent": "选择同步位置",
-  "notionChooseParentHint": "这里只列出分享给集成的页面。也可以粘贴页面链接。",
-  "notionSearchHint": "搜索页面或粘贴链接",
-  "notionUseLink": "使用这个链接",
-  "commonUntitled": "无标题",
-  "notionNoPages": "集成还没有可用的页面",
-  "notionNoMatch": "没有找到「{q}」",
-  "@notionNoMatch": {
-    "placeholders": {
-      "q": {}
-    }
-  },
-  "notionShareSteps": "在 Notion 打开目标页面，点右上角「···」→「连接」，选择你的集成，然后刷新。",
   "commonRefresh": "刷新",
-  "knowledgeConnectApps": "连接到笔记应用",
-  "knowledgeObsidianSubtitle": "导出到本地仓库，时间戳可点回 Coursive",
-  "knowledgeAutoExportSuffix": " · 自动导出",
   "commonOpen": "打开",
   "knowledgeFolderTemplates": "文件夹命名模板",
   "knowledgeFolderTemplatesHint": "课程可用 '{'title'}' '{'teacher'}' '{'term'}' '{'id'}'；课次可用 '{'date'}' '{'title'}' '{'sub_id'}' '{'lecturer'}'。只影响之后新建的文件夹。",
@@ -2311,7 +2238,6 @@
       "value": {}
     }
   },
-  "commonConnected": "已连接",
   "webdavAccount": "账号",
   "webdavAppPassword": "应用密码",
   "webdavJianguoyun": "坚果云",
@@ -2320,7 +2246,7 @@
   "webdavNextcloudHint": "地址形如 https://域名/remote.php/dav/files/用户名/；在「个人设置 → 安全」创建应用密码",
   "webdavAlistHint": "地址形如 http://主机:5244/dav/，账号和密码用 AList 的用户",
   "webdavOtherHint": "填写服务商提供的 WebDAV 地址、账号和密码",
-  "webdavSubtitle": "用坚果云、Nextcloud 等网盘在设备间同步",
+  "webdavSubtitle": "在设备间同步个人学习库",
   "webdavNeverSynced": "还没同步过",
   "webdavSyncedAgo": "{value}同步",
   "@webdavSyncedAgo": {
@@ -2329,9 +2255,11 @@
     }
   },
   "webdavStopTitle": "停止同步？",
-  "webdavStopBody": "会删除本机保存的 WebDAV 账号和同步记录。网盘和本机上的文件都会保留；之后重新设置时会按文件内容重新比对。",
-  "webdavStop": "停止同步",
-  "webdavTitle": "WebDAV 同步",
+  "webdavStopBody": "断开后保留本机和同步目录中的文件。",
+  "webdavStop": "断开连接",
+  "syncFolder": "同步文件夹",
+  "syncSelectFolder": "选择同步文件夹",
+  "webdavTitle": "学习数据同步",
   "webdavConnectedTo": "已连接 {host}",
   "@webdavConnectedTo": {
     "placeholders": {
@@ -2339,27 +2267,23 @@
     }
   },
   "commonNotSet": "未设置",
-  "webdavBody": "在电脑、手机之间同步课程库和助手对话：笔记、转写稿、PPT 截图、题目与学习记录、播放进度和书签。每台设备只上传改动过的文件；两边都改过的文件保留较新的一份，另一份放进冲突文件夹。",
-  "webdavPrivacy": "登录状态、模型密钥和本机设置不会上传，每台设备分别登录。同步目录里的文件按原样保存，不做加密，请使用可信的网盘。",
+  "webdavBody": "现有及新增课程、笔记本、画布和助手对话会在连接的设备间同步。",
+  "syncConfirmFullScope": "自动同步已暂停。请先阅读全库同步范围，再点击同步或开启自动同步。",
+  "syncRecoveryGuide": "对端删除或并发编辑覆盖的本机版本保存在资料库的 .sync-trash 目录。要恢复文件，请在文件管理器中显示隐藏文件，按备份中的相对路径将所需版本复制回原位置。",
+  "webdavPrivacy": "同步范围包括完整课程资料库、画布、笔记本、助手对话记录和学习记忆。昵称、头像与首页偏好也会同步。文件按原样明文保存，不做加密。请仅使用个人可信的同步目录或网盘。登录状态、模型密钥和本机设置仅保存在本机。",
   "webdavEditAccount": "修改账号",
-  "webdavConnect": "连接网盘",
+  "webdavConnect": "选择同步位置",
   "webdavServer": "服务器地址",
-  "webdavKeepPassword": "留空则沿用已保存的密码",
+  "webdavKeepPassword": "地址和账号都相同时，留空沿用已保存的密码",
   "webdavPasswordSealed": "用本机密钥加密保存",
   "webdavFolder": "同步目录",
   "webdavFolderHelper": "在网盘里新建，所有设备填同一个",
   "commonAutoSync": "自动同步",
-  "webdavAutoHint": "打开应用时、每 30 分钟，以及笔记改动约 2 分钟后",
-  "webdavMedia": "同步视频与录音",
-  "webdavMediaHint": "文件很大，会占用较多网盘空间和流量；不同步时可以在其他设备上重新下载",
+  "webdavAutoHint": "保存后同步，重新打开时检查其他设备的更新。",
+  "webdavMedia": "同步课程视频",
+  "webdavMediaHint": "讲义、录音和其他音频始终同步。",
   "webdavConnectAndSync": "连接并同步",
   "webdavSyncing": "正在同步",
-  "webdavConflicts": "{value} 个文件在两台设备上都改过，保留了较新的版本，另一份在冲突文件夹里",
-  "@webdavConflicts": {
-    "placeholders": {
-      "value": {}
-    }
-  },
   "webdavErrors": "{length} 个文件没有同步成功：{first}",
   "@webdavErrors": {
     "placeholders": {
@@ -2367,9 +2291,9 @@
       "first": {}
     }
   },
-  "webdavMediaTitle": "视频与录音",
+  "webdavMediaTitle": "课程视频",
   "webdavMediaOn": "一起同步",
-  "webdavMediaOff": "不同步，在其他设备上重新下载",
+  "webdavMediaOff": "暂停传输，保留已有视频",
   "commonModify": "修改",
   "syncUploaded": "上传 {value}",
   "@syncUploaded": {
@@ -2446,7 +2370,9 @@
   },
   "dataSyncTitle": "多端同步",
   "backupTitle": "备份与恢复",
-  "backupIntro": "把课程库和助手对话打包成一个 zip，换电脑或重装时恢复。登录状态和密钥不在备份里。",
+  "backupIntro": "ZIP 备份包含课程库、助手对话、昵称、头像和首页偏好，可在其他设备上恢复。登录状态和密钥仅保存在本机。",
+  "backupProfileOmitted": "个人资料或头像读取失败，备份仅包含其余学习数据。",
+  "profileRestoreOffline": "恢复最近的离线个人资料",
   "backupIncludeMedia": "包含视频与录音",
   "backupNoMedia": "课程库里还没有视频",
   "backupMediaSize": "{value} 个文件，另需 {value2}",
@@ -2608,6 +2534,9 @@
   "settingsResume": "从上次位置继续",
   "settingsShowSubtitles": "显示字幕",
   "settingsSlidesFollow": "PPT 跟随播放",
+  "settingsLectureView": "打开课次时",
+  "settingsLectureViewCanvas": "学习画布",
+  "settingsLectureViewPlayer": "视频页",
   "settingsShortcuts": "快捷键",
   "settingsAssistant": "助手与插件",
   "settingsAssistantHint": "模型、Bot、插件",
@@ -2631,7 +2560,7 @@
   "settingsLocalModels": "本地模型",
   "settingsMineru": "MinerU 课件解析",
   "settingsKnowledge": "知识库",
-  "settingsKnowledgeHint": "课程库、Obsidian、Notion",
+  "settingsKnowledgeHint": "课程库位置、文件夹命名和导出",
   "settingsLibraryLocation": "课程库位置",
   "settingsSkillExport": "技能格式导出",
   "settingsData": "数据与同步",
@@ -2792,7 +2721,7 @@
   "profileRandomShape": "随机生成图形",
   "profileResetInitial": "重置为首字",
   "profileTitle": "个人资料",
-  "profileLocalOnly": "昵称和头像只保存在本机",
+  "profileLocalOnly": "昵称、头像与首页偏好会随学习数据同步到你的其他设备，不影响课程平台账号",
   "profileNickname": "昵称",
   "profileNicknameHelper": "留空则显示「{fallback}」",
   "@profileNicknameHelper": {
@@ -2805,7 +2734,7 @@
   "profileShuffle": "换一批",
   "profileShape": "轮廓",
   "profileBackground": "底色",
-  "profileShowQuote": "首页显示一言",
+  "profileShowQuote": "在画布页显示一言",
   "profileShowQuoteHint": "欢迎语下方展示一句文学、诗词或哲思",
   "profileChangeAvatar": "更换头像",
   "profileBackgroundIndex": "底色 {index}",
@@ -3230,12 +3159,6 @@
       "id": {}
     }
   },
-  "practiceRetryTitle": "重做错题 · {title}",
-  "@practiceRetryTitle": {
-    "placeholders": {
-      "title": {}
-    }
-  },
   "practiceQuestionNumber": "第 {number} 题",
   "@practiceQuestionNumber": {
     "placeholders": {
@@ -3624,6 +3547,8 @@
       "value": {}
     }
   },
+  "pluginsCommunity": "社区插件",
+  "pluginsCommunityWarning": "社区插件，经维护者审核后收录在 Coursive 插件目录。它与助手运行在同一进程中，请确认你信任作者。",
   "pluginsThirdPartyWarning": "第三方插件，来源：{value}。它与助手运行在同一进程中，请确认你信任作者。",
   "@pluginsThirdPartyWarning": {
     "placeholders": {
@@ -3857,7 +3782,7 @@
   "approvalAuto": "自动",
   "approvalAskDetail": "改动先生成卡片，由你应用",
   "approvalAutoDetail": "直接执行，可以撤销",
-  "approvalDeleteNote": "删除文件在两种模式下都会先问你",
+  "approvalDeleteNote": "永久删除、覆盖原件和批量修改都会先问你",
   "approvalSwitchHint": "Shift+Tab 切换",
   "approvalFailed": "无法切换操作模式。确认助手已启动后再试",
   "aboutTagline": "课堂录像的回放、转写与笔记",
@@ -3888,14 +3813,6 @@
   "catalogSearchHint": "搜索文件名；同时检索文字稿与笔记正文",
   "catalogTitle": "资料 · {count} 项",
   "@catalogTitle": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "catalogFulltextTitle": "正文检索（按课程）· {count} 条",
-  "@catalogFulltextTitle": {
     "placeholders": {
       "count": {
         "type": "int"
@@ -3987,6 +3904,13 @@
   },
   "studyOpening": "正在打开画布",
   "studySaved": "已保存到本机",
+  "studyDefaultLineColor": "默认线色",
+  "studyConnectionFit": "取景这条连线",
+  "studyConnectionNone": "无方向",
+  "studyConnectionForward": "单向",
+  "studyConnectionBoth": "双向",
+  "studyConnectionRemove": "移除关联",
+  "studyConnectionLabel": "关系说明",
   "studyPendingSave": "等待保存",
   "studySaving": "保存中…",
   "studySaveFailed": "保存失败 · 点击重试",
@@ -3995,7 +3919,13 @@
   "studyMaterials": "学习材料",
   "studyPickLayer": "请先选择可编辑的图层",
   "studyImporting": "正在导入并处理素材…",
-  "studyFileTooLarge": "文件超过 300 MiB，请拆分后导入",
+  "studyImportSizeLimit": "文件超过 {size} MiB 的导入上限",
+  "@studyImportSizeLimit": {"placeholders":{"size":{"type":"int"}}},
+  "studyTextSizeLimit": "正文超过 800 KB，请缩短后保存",
+  "studyRetryImport": "重新选择文件",
+  "studyRetrySameFile": "请选择与卡片同名的原文件",
+  "studyOriginalUnavailable": "无法打开这份资料",
+  "studyConnectionLimit": "画布最多可保存 4000 条连线",
   "studyCardLimit": "画布卡片超过 2000 张",
   "studyAddText": "添加文字笔记",
   "studyEditText": "编辑文字",
@@ -4010,7 +3940,7 @@
   "studyToggleVisible": "显示或隐藏",
   "studyToggleLocked": "锁定或解锁",
   "studyRecoverySaved": "已导出恢复文件；素材仍在本机课程目录",
-  "studyClassic": "使用传统播放器",
+  "studyClassic": "切换到视频页",
   "studyBack": "返回课程",
   "studyTitle": "学习画布",
   "studyPlayer": "播放器",
@@ -4044,6 +3974,43 @@
       }
     }
   },
+  "studyForkCard": "从其他画布添加卡片…",
+  "studyForkCardHint": "搜索其他画布上的卡片",
+  "studyForkCardFailed": "无法添加卡片：{error}",
+  "@studyForkCardFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "studyCardOrigin": "打开来源卡片",
+  "deskApplied": "已应用",
+  "deskReading": "{reader}正在读",
+  "@deskReading": {
+    "placeholders": {
+      "reader": {
+        "type": "String"
+      }
+    }
+  },
+  "deskUndoneKept": "已撤销，保留 {count} 项后续修改",
+  "@deskUndoneKept": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "studyCardMemory": "卡片记忆",
+  "studyCardMemoryHint": "记下这张卡片学到哪里。小 C 回答时会参考，但不会当作引用来源。",
+  "studyCardMemorySummary": "概括",
+  "studyCardMemoryMastery": "掌握程度",
+  "studyCardMemoryQuestions": "仍未弄懂的问题（每行一个）",
+  "studyMasteryNone": "未标记",
+  "studyMasteryLearning": "学习中",
+  "studyMasteryReview": "待复习",
+  "studyMasteryMastered": "已掌握",
   "studyExportError": "无法导出：{error}",
   "@studyExportError": {
     "placeholders": {
@@ -4089,7 +4056,11 @@
   "localVideosPartialSaved": "课程和已导入的课次都已保留。继续导入会从这个视频开始。",
   "localVideoLimit": "超过 4 GiB，请移除后再导入",
   "folderSyncTitle": "课程同步",
-  "folderSyncBody": "把选中的课程直接同步到 NAS 的 WebDAV 目录。每台设备只发布改动过的文件，接收端合并并保留冲突副本；来源登录、模型密钥和本机设置留在本机。",
+  "folderSyncBody": "通过 NAS WebDAV 或 Syncthing 文件夹同步选中的课程。来源登录、模型密钥和本机设置留在本机；画布以最新保存版本为准，并保留恢复副本。",
+  "folderSyncLocalFolder": "选择 Syncthing 同步文件夹",
+  "folderSyncLocalHint": "选择专用交换目录，两端由 Syncthing 保持一致。",
+  "folderSyncLocalConnected": "已连接同步文件夹",
+  "folderSyncUseWebDav": "使用 WebDAV",
   "folderSyncAccount": "NAS 账号",
   "folderSyncAccountHint": "和整库同步共用一个账号与目录，课程放在 courses/ 下",
   "folderSyncCourses": "同步的课程",
@@ -4123,24 +4094,24 @@
       "remoteMb": {}
     }
   },
-  "folderSyncLastRun": "已上传 {up} 项，已接收 {down} 项，冲突 {conflicts} 项。",
-  "@folderSyncLastRun": {
-    "placeholders": {
-      "up": {},
-      "down": {},
-      "conflicts": {}
-    }
-  },
-  "folderSyncPrivacy": "同步目录里的文件按原样保存，不做加密；视频音频{media}。请使用可信的 NAS 账号。",
-  "@folderSyncPrivacy": {
-    "placeholders": {
-      "media": {}
-    }
-  },
+  "folderSyncVideo": "同步视频媒体文件",
+  "folderSyncVideoHint": "视频和录音可分别选择。关闭视频同步后，已有视频会保留，转写、笔记、课件与画布仍会同步。",
+  "folderSyncAudio": "同步录音文件",
+  "folderAudioIncluded": "包含录音",
+  "folderAudioExcluded": "不含录音",
+  "folderVideoIncluded": "包含视频",
+  "folderVideoExcluded": "不含视频",
+  "folderLocalSpace": "所选课程在本机的占用",
+  "folderSpaceBreakdown": "文档、课件与画布 {docs} · 视频 {video} · 录音 {audio}",
+  "@folderSpaceBreakdown": {"placeholders":{"docs":{},"video":{},"audio":{}}},
+  "folderSyncPrivacy": "同步范围包括完整课程资料库、画布、笔记本、助手对话记录和学习记忆。昵称、头像与首页偏好也会同步。文件按原样明文保存，不做加密。请仅使用个人可信的同步目录或网盘。登录状态、模型密钥和本机设置仅保存在本机。",
   "folderSyncSubtitle": "选择课程，把学习成果同步到 NAS",
   "folderSyncUsingCourseSync": "当前按课程同步；整库 WebDAV 同步尚未启用",
   "folderSyncSettingsGroup": "课程同步",
   "studyConversationEmpty": "围绕指定资料持续提问，回答和整理结果都保留在此对话中。",
+  "studyCenterCard": "居中聚焦卡片",
+  "studyOpenMaterial": "展开阅读或播放",
+  "studyCreateBlankCanvas": "新建空白画布",
   "studyOpenCanvas": "打开画布",
   "studyExitCanvas": "退出画布",
   "studyThreadTitle": "对话 {n}",
@@ -4149,8 +4120,6 @@
       "n": {}
     }
   },
-  "studyThreadActive": "正在对话",
-  "studyThreadActiveHint": "这段对话在画布下方的输入框上继续。",
   "studyThreadTurns": "{count, plural, =0{还没有提问} other{{count} 轮问答}}",
   "@studyThreadTurns": {
     "placeholders": {
@@ -4159,23 +4128,7 @@
       }
     }
   },
-  "studyThreadEmpty": "还没有提问",
-  "studyThreadOpen": "继续",
   "studyThreadNew": "新对话",
-  "studyStageCollapse": "收起对话",
-  "studyStageExpand": "展开对话（{count} 轮）",
-  "@studyStageExpand": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "studyStageTitle": "从画布上的资料问起",
-  "studyStageBody": "选中卡片、圈出一段笔迹，或把卡片拖进输入框，回答会以这些资料为依据。",
-  "studyIdeaSummary": "概括这一页的要点",
-  "studyIdeaExplain": "把选中的部分讲得更易懂",
-  "studyIdeaQuiz": "出三道题考考我",
   "studyComposerHint": "就画布上的资料提问",
   "studyComposerDrop": "松开，加入这段对话",
   "studyPickSources": "选择参考资料",
@@ -4236,10 +4189,13 @@
       "error": {}
     }
   },
+  "studyConversationConflict": "画布有两个版本。请在顶部工具栏选择「保留本机」或「采用另一端」，再发送旁问。",
   "studyConversationUnsaved": "无法整理资料：画布还没保存，请稍后重试",
   "studyVisualChanged": "圈选的画面已经变了，请重新圈选后再加入对话",
   "studyConversationFull": "这段对话已满 300 轮，请开始新对话",
   "studyCardExpand": "展开模块",
+  "studyCardFitContent": "适应内容高度",
+  "studyAddLectureCard": "添加当前课程视频",
   "studyCardCollapse": "折叠模块",
   "studyCardFoldColumn": "收起整列",
   "studyCardSelectText": "选择文档文字",
@@ -4259,7 +4215,6 @@
   "settingsGlassHint": "画布工具栏与输入框透出下方内容；关闭后改为实色",
   "settingsGlassHighContrast": "高对比度下使用实色",
   "studyShelf": "课次素材",
-  "studyShelfFromVideo": "字幕 · 资料 · 练习",
   "studyShelfHint": "拖到画布上，或点 ＋ 放到视野中央",
   "studyShelfHintTouch": "长按拖到画布上，或点 ＋ 放到视野中央",
   "studyShelfTranscript": "字幕",
@@ -4294,7 +4249,7 @@
       }
     }
   },
-  "studyShelfThreadHint": "放到画布上，在下方输入框提问",
+  "studyShelfThreadHint": "打开小 C，在当前画布中提问",
   "studyShelfLoadFailed": "无法加载：{error}",
   "@studyShelfLoadFailed": {
     "placeholders": {
@@ -4323,9 +4278,6 @@
   },
   "coursesEmptyTitle": "还没有课程",
   "coursesEmptyBody": "新建一门课程，从本机导入课堂录像，就能开始看课、记笔记和复习。",
-  "coursesEmptySources": "安装来源插件",
-  "coursesClearSearch": "清除搜索",
-  "coursesViewAllTerms": "查看全部学期",
   "coursesAllHidden": "课程都已隐藏",
   "coursesShowHidden": "显示已隐藏的课程",
   "localCourseCreateBody": "课程保存在本机。课堂录像可以现在导入，也可以稍后添加。",
@@ -4452,6 +4404,51 @@
     }
   },
   "sourcesMarketVerifying": "正在下载并校验…",
+  "sourcesMirrors": "下载线路…",
+  "sourcesMirrorsTitle": "下载线路",
+  "sourcesMirrorsBody": "插件目录和安装包从 GitHub 下载。直连不畅时可以经镜像线路下载；线路只转发文件，目录的签名和安装包的校验值照常核对，线路无法改动内容。",
+  "sourcesMirrorsChoice": "线路选择",
+  "sourcesMirrorsAuto": "自动",
+  "sourcesMirrorsAutoBody": "按测速结果最快的优先，失败时依次换下一条",
+  "sourcesMirrorsUsing": "正在使用 {name}",
+  "@sourcesMirrorsUsing": {
+    "placeholders": {
+      "name": {}
+    }
+  },
+  "sourcesMirrorsTest": "测速",
+  "sourcesMirrorsTesting": "测速中…",
+  "sourcesMirrorsTestedAt": "上次测速 {time}",
+  "@sourcesMirrorsTestedAt": {
+    "placeholders": {
+      "time": {}
+    }
+  },
+  "sourcesMirrorsUntested": "未测速",
+  "sourcesMirrorsResult": "{latency} ms · {speed}",
+  "@sourcesMirrorsResult": {
+    "placeholders": {
+      "latency": {},
+      "speed": {}
+    }
+  },
+  "sourcesMirrorsFailed": "不可用：{error}",
+  "@sourcesMirrorsFailed": {
+    "placeholders": {
+      "error": {}
+    }
+  },
+  "sourcesMirrorsCustom": "自定义",
+  "sourcesMirrorsAdd": "添加线路",
+  "sourcesMirrorsName": "名称",
+  "sourcesMirrorsTemplate": "地址",
+  "sourcesMirrorsTemplateHelper": "以 https 开头，GitHub 原地址处写 {example}",
+  "@sourcesMirrorsTemplateHelper": {
+    "placeholders": {
+      "example": {}
+    }
+  },
+  "sourcesMirrorsSwitch": "换线路",
   "sourcesDisabled": "已停用",
   "sourcesNone": "未安装来源插件",
   "sourcesSummary": "{count} 个来源 · {signed} 个已登录",
@@ -4578,7 +4575,7 @@
   "lmsDownloadToCourse": "下载到课程文件夹",
   "lmsNoAnnouncements": "没有通知",
   "scheduleOpenOnPlatform": "在学习平台打开",
-  "settingsProfileLocal": "资料只保存在本机",
+  "settingsProfileLocal": "昵称、头像与首页偏好会随学习数据同步",
   "studyReferencesRemoved": "已移除失效或已隐藏的资料引用。请确认参考资料后再发送；如需手写截图，请重新框选。",
   "studySelectionNeedsSource": "请圈选卡片、资料内容或笔迹后再附图提问",
   "studySelectionImageLimit": "每次最多附两张选区图，请缩小选区或关闭“附选区图”",
@@ -4598,9 +4595,37 @@
   "studySelectOther": "其他卡片",
   "studyCaptureLasso": "截图套索",
   "studyCaptureCard": "截图成卡片",
-  "studySelectionMore": "选区工具",
+  "studyExportSelectedMarkdown": "导出选区为 Markdown",
+  "studyRecordStart": "开始录音",
+  "studyRecordStop": "结束并保存录音",
+  "studyRecordRecover": "保存本机录音",
+  "studyRecordMissing": "这台设备还没有这份录音",
+  "studyRecordPermission": "在系统设置中允许 Coursive 使用麦克风，即可录音",
+  "studyPasteWebLink": "粘贴链接",
+  "studyNoWebLink": "请先复制网页链接",
+  "studySelectionNote": "选区笔记",
+  "studyInkSource": "手写原处",
+  "studySelectionOrigin": "回到画布",
+  "studySelectionMore": "更多操作",
+  "studyDuplicateCard": "创建副本",
+  "studyTransformSelection": "调整大小或旋转",
+  "studySelectionColor": "选区改色",
+  "studySelectionWidth": "选区粗细",
+  "studyOpenAIConversation": "打开 AI 对话",
+  "handoutChooseRecording": "选择这条时间戳对应的录播",
+  "handoutJumpOnce": "仅跳转这一次",
+  "handoutBindTimestamp": "补全这条时间戳的链接",
+  "handoutBindCard": "将整张讲义绑定到此课次",
+  "handoutRelated": "关联讲义",
+  "handoutInsertTime": "插入 [mm:ss]",
+  "studyVideoUnavailable": "视频暂不可用",
+  "studyLockPosition": "锁定位置",
+  "studyUnlockPosition": "解锁位置",
+  "studyCropRectangle": "矩形裁剪",
+  "studyCropFreehand": "自由裁剪",
+  "studyCropKeepCopy": "裁剪为副本",
   "studyRotateSelection": "顺时针旋转 90°",
-  "studyRotateUnsupported": "旋转支持笔迹和展开的图片；请取消选择其他类型或锁定的对象",
+  "studyRotateUnsupported": "请选择可编辑的卡片或笔迹；锁定图层上的对象无法旋转",
   "studyEditShape": "编辑形状锚点",
   "studyShapeUnavailable": "请选择一笔完整的直线、箭头、圆或多边形",
   "studyRecognizeInk": "手写转文字",
@@ -4674,7 +4699,7 @@
   "setupAsrMissing": "没有启用的识别渠道，请选择云端渠道或安装本地模型",
   "setupAsrConfigured": "已有启用的识别渠道；还需音频提取组件，网络、配额和模型运行状态请在转写设置查看",
   "setupConfigure": "配置",
-  "setupPdfHelperMissing": "内置 PDFKit 组件缺失，请更新或重新安装包含 PDF 组件的应用；安装 Poppler 不能替代此组件",
+  "setupPdfHelperMissing": "内置 PDF 组件缺失，请更新或重新安装 Coursive",
   "setupPdfUnsupported": "当前平台的画布 PDF 导入尚未支持，不能仅靠安装组件启用；已导入的页面仍可查看",
   "studyEvidenceStale": "来源已失效：原文已修改或删除",
   "studyEvidenceOtherLecture": "此来源属于其他课次，请先打开对应课次",
@@ -4694,9 +4719,6 @@
       }
     }
   },
-  "studyReturn": "返回原处",
-  "studyReturnKeys": "Esc 或 Alt+←",
-  "studyReturnKeysMac": "Esc 或 ⌘[",
   "studyCoveragePassages": "{count} 段原文",
   "@studyCoveragePassages": {
     "placeholders": {
@@ -4737,7 +4759,6 @@
       }
     }
   },
-  "studyCoverageNone": "未引用资料原文，内容可能来自常识或推断",
   "studySuggestOpen": "回看 {locator}",
   "@studySuggestOpen": {
     "placeholders": {
@@ -4772,6 +4793,416 @@
   "studyQuickHint": "问问选中的内容…",
   "studyQuickKeys": "Enter 发送 · Esc 返回",
   "studyQuickNeedsVision": "选中的内容没有可读文字。打开「看图」后，助手才能读懂它。",
+  "outlineContents": "目录",
+  "studyPanTool": "移动画布（H）",
+  "studyReadTool": "阅读与选择（V）",
+  "studyEditMarkdown": "编辑 Markdown",
+  "studyAddAnnotation": "加注释",
+  "studyEditAnnotation": "编辑注释",
+  "studyAnnotationHint": "写下释义或自己的理解",
+  "studyPassageQuestion": "这段话在原文里是什么意思？",
+  "studyQuickCreate": "生成",
+  "studyQuickHandout": "生成讲义",
+  "studyHandoutPrompt": "把本轮选中的材料做成一张可以自学的 Markdown 讲义。用一个简短的一级标题开头。先解释关键概念，再给一个分步例子，提示易错点。讲解告一段落时用独立二级标题「自测」接一道简答题，只写题干；之后可以继续下一个二级标题的讲解。每张卡最多两道题，资料不足可省略。课堂内容引用本轮实际读到的原文，补充例子注明是示例。不要给自测答案，也不要用代码围栏包住整张讲义。",
+  "studyReaderAsides": "本文旁注",
+  "studyHandoutAside": "旁问",
+  "studyOpenPassageAside": "打开旁问 {index}",
+  "@studyOpenPassageAside": { "placeholders": { "index": { "type": "int" } } },
+  "studyPreviousView": "返回上一视图",
+  "studyBackToPassage": "返回原文",
+  "studyHandoutReview": "核对作答",
+  "studyHandoutContinue": "继续阅读",
+  "studyHandoutReviewPrompt": "请核对我对这道讲义自测的作答。指出我写对的一步和需要补的一步，用讲义与原文依据说明。没有依据的细节请指出，不要替我改写作答。",
+  "outlineOrientation": "方向",
+  "studySourcesCount": "{count} 份资料",
+  "@studySourcesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "studySourcesReading": "正在读 · {label}",
+  "@studySourcesReading": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "studySourcesShow": "展开资料列表",
+  "studySourcesHide": "收起资料列表",
+  "studySnapshotDrag": "拖入对话，附上选区截图",
+  "studySnapshotVideoFailed": "无法取得选区中的视频画面，请检查本地视频和 ffmpeg 后重试",
+  "studySnapshotTooLarge": "截图超过 3 MiB，请缩小选区",
+  "studySnapshotRemove": "移除截图",
+  "studySnapshotRetry": "重试上传",
+  "studyCitationUnavailable": "来源已变更或不可用，保留当前阅读位置",
+  "studyCourseScopeChip": "全课程",
+  "studyCourseScopeHint": "允许助手检索并读取本课程的本地资料；关闭时只读你绑定的内容",
+  "studyAgentSearchingCourse": "正在检索本课程资料…",
+  "studyAgentReadingCourse": "正在读课程资料…",
+  "studyAgentLookingShot": "正在看截图…",
+  "studyAgentCheckingQuotes": "正在核对引文…",
+  "studyShot": "选区截图",
+  "documentCreate": "新建",
+  "documentMarkdown": "文字笔记",
+  "documentCanvas": "画布",
+  "documentCanvasTitle": "画布名称",
+  "documentUngrouped": "未归入课程",
+  "courseDocuments": "笔记与画布",
+  "pdfDockCanvasRead": "在卡片内滚动阅读",
+  "pdfDockOpen": "并排批注 PDF",
+  "pdfDockCropped": "此 PDF 已裁剪，可在原页书写",
+  "pdfDockMargin": "右侧白边",
+  "pdfDockPen": "鼠标书写",
+  "pdfDockChanged": "批注版已发生变化，请重新打开",
+  "pdfDockSaving": "正在写入 PDF…",
+  "pdfDockSaved": "已保存到批注版 PDF",
+  "pdfDockHint": "笔或鼠标书写，触控或滚轮翻页",
+  "pdfDockChoose": "选择本机 PDF…",
+  "pdfDockSuffix": " · 批注版",
+  "pdfCardEraser": "橡皮擦",
+  "pdfCardPrevious": "上一页",
+  "pdfCardNext": "下一页",
+  "pdfCardView": "PDF 视图",
+  "pdfCardColumns": "展开为一列",
+  "pdfCardPaged": "左右翻页",
+  "pdfCardScroll": "上下滚动",
+  "modelsSwitchFailed": "模型切换未保存，请检查连接后重试",
+  "studyRestoreUpright": "恢复正向",
+  "modelPrefsSaveFailed": "模型选择未能保存，请重新选择模型后发送",
+  "modelsReviewGuidance": "复习讲义写法",
+  "modelsReviewGuidanceHint": "例如：讲每种算法时，先带我做一个例子。",
+  "coursesSortRecent": "最近学习",
+  "coursesSortName": "名称",
+  "coursesSortProgress": "学习进度",
+  "coursesSortLectures": "课次数量",
+  "coursesSortTerm": "学期",
+  "coursesSortCustom": "自定义顺序",
+  "coursesSortReverse": "倒序",
+  "coursesPinnedFirst": "置顶的排在前面",
+  "coursesView": "显示方式",
+  "coursesViewCards": "卡片",
+  "coursesViewList": "列表",
+  "coursesSizeSmall": "小卡片",
+  "coursesSizeMedium": "中卡片",
+  "coursesSizeLarge": "大卡片",
+  "coursesGroupByTerm": "按学期分组",
+  "coursesPinnedSection": "已置顶",
+  "coursesCount": "{count} 门课程",
+  "@coursesCount": {"placeholders":{"count":{"type":"int"}}},
+  "coursesDragHint": "拖动卡片即可调整顺序",
+  "coursesHoldHint": "按住卡片拖动即可调整顺序",
+  "canvasCardCount": "{count} 张卡片",
+  "@canvasCardCount": {"placeholders":{"count":{"type":"int"}}},
+  "canvasStartNew": "新建画布",
+  "canvasUntitled": "未命名画布",
+  "canvasMaterials": "资料",
+  "canvasSourcePacks": "资料包",
+  "canvasAllFiles": "文件与索引",
+  "canvasDesk": "最近画布",
+  "canvasDraftCount": "{count} 个待审草稿",
+  "@canvasDraftCount": {"placeholders":{"count":{"type":"int"}}},
+  "navCanvas": "首页",
+  "canvasDropOrBlank": "空白或拖入文件",
+  "canvasPin": "置顶",
+  "canvasUnpin": "取消置顶",
+  "canvasDeleteTitle": "删除画布",
+  "canvasDeleteBody": "确定要删除「{title}」吗？此操作无法撤销。",
+  "@canvasDeleteBody": {"placeholders":{"title":{"type":"String"}}},
+  "canvasDeleteLectureBody": "确定要清除「{title}」的画布内容吗？原课程录像与课件文件会保留。",
+  "@canvasDeleteLectureBody": {"placeholders":{"title":{"type":"String"}}},
+  "navEditTitle": "自定义导航",
+  "navEditRail": "侧边栏",
+  "navEditDock": "底栏",
+  "navEditRailHint": "拖动排序。分隔线以上的页面带标签显示，以下的作为图标收在侧边栏底部；分隔线也可以拖动。",
+  "navEditDockHint": "底栏放三到五个页面，拖动排序。设置始终保留，其余页面从设置进入。",
+  "navEditFoot": "底部图标",
+  "navEditSettingsStays": "设置始终在底栏",
+  "navEditRailBody": "右键点侧边栏也能打开",
+  "navEditDockBody": "选择手机底栏的页面和顺序",
+  "layoutReset": "恢复默认",
+  "homeLayoutSettings": "首页与导航",
+  "homeLayoutEditHome": "编辑首页",
+  "homeLayoutEditHomeBody": "拖动排列模块、调整大小，按住或右键模块也能进入",
+  "homeLayoutResetAll": "恢复默认布局",
+  "homeLayoutResetAllBody": "首页、侧边栏和底栏回到初始布局",
+  "homeModuleGreeting": "问候",
+  "homeModuleQuote": "一言",
+  "homeModuleContinue": "继续学习",
+  "homeModuleDownloads": "下载",
+  "homeModuleQuick": "快捷操作",
+  "homeModuleCourses": "本学期课程",
+  "homeModuleGreetingBody": "头像、日期和问候语",
+  "homeModuleQuoteBody": "一句话，点引号换一句",
+  "homeModuleCanvasesBody": "最近打开的画布，可拖入文件新建",
+  "homeModuleContinueBody": "最近看过的课，接着上次的进度",
+  "homeModuleUpNextBody": "两周内要交的作业和日程",
+  "homeModuleDownloadsBody": "正在进行的下载和进度",
+  "homeModuleQuickBody": "新建画布、导入文件、助手和日程",
+  "homeModuleActivityBody": "本周学习时长、连续天数和热力图",
+  "homeModuleCoursesBody": "本学期最近学过的课程",
+  "homeTileRemove": "移除「{title}」",
+  "@homeTileRemove": {"placeholders":{"title":{"type":"String"}}},
+  "homeSizeSmall": "小方块",
+  "homeSizeTall": "竖条",
+  "homeSizeWide": "长条",
+  "homeSizeLarge": "大方块",
+  "homeSizeBanner": "横幅",
+  "homeSizeHero": "大横幅",
+  "homeTodayDue": "今天还有 {count} 项待办",
+  "@homeTodayDue": {"placeholders":{"count":{"type":"int"}}},
+  "homeTodayClear": "今天没有待办",
+  "homeResume": "继续播放",
+  "homeTileResize": "调整大小",
+  "homeTileEarlier": "前移",
+  "homeTileLater": "后移",
+  "homeImportFiles": "导入文件",
+  "homeCustomize": "自定义首页",
+  "homeContinueEmpty": "还没有看过的课",
+  "homeUpNextEmpty": "两周内没有安排",
+  "homeDownloadsActive": "个下载进行中",
+  "homeDownloadsIdle": "没有进行中的下载",
+  "homeCoursesEmpty": "还没有课程",
+  "homeLayoutReset": "首页已恢复默认布局",
+  "homeEditTitle": "编辑首页",
+  "homeEditHint": "拖动模块排列，点右下角调整大小，点左上角移除。按 Esc 完成。",
+  "homeEditHintTouch": "按住模块拖动排列，点右下角调整大小，点左上角移除。",
+  "homeNoTiles": "首页还没有模块",
+  "homeAddModule": "添加模块",
+  "homeAllModulesShown": "所有模块都已在首页上",
+  "canvasDropToStart": "松手开始新画布",
+  "canvasFirstHint": "空白开始，或把 PDF、视频、笔记拖进来",
+  "canvasLectureBadge": "课次",
+  "canvasExportBundle": "导出画布包",
+  "canvasExportBundleMedia": "导出画布包（含视频）",
+  "canvasImportBundle": "导入画布包…",
+  "canvasBundleType": "Coursive 画布包",
+  "canvasBundleSaved": "画布包已导出",
+  "canvasBundleNotSaved": "画布包未保存",
+  "searchKindCard": "画布 · {canvas}",
+  "@searchKindCard": {
+    "placeholders": {
+      "canvas": {
+        "type": "String"
+      }
+    }
+  },
+  "searchKindTranscript": "转写",
+  "searchKindNote": "笔记",
+  "searchKindCourseware": "课件",
+  "searchOtherCourses": "其他课程",
+  "studySearchPaper": "搜索 PDF 全文",
+  "studyPaperText": "选择本页文字",
+  "studyGoToPage": "跳到页码",
+  "studyPaperPage": "第 {page} 页",
+  "@studyPaperPage": {
+    "placeholders": {
+      "page": {
+        "type": "int"
+      }
+    }
+  },
+  "studyPaperNoText": "这页没有可选文字。",
+  "studyPaperNoMatch": "没有找到匹配的文字。",
+  "studyPaperExcerptLimit": "每次最多摘录 1500 个字符。",
+  "studyImageAnnotate": "在图片上手写",
+  "studySaveRecordingFrame": "把当前画面放到画布",
+  "studySaveCaption": "把当前字幕放到画布",
+  "studyNoCaptionAtTime": "当前位置没有字幕",
+  "studyTranscribeClip": "转写当前位置起的 30 秒",
+  "studyClipNoSpeech": "这段录像没有识别到语音",
+  "folderNew": "新建文件夹",
+  "folderMovePath": "移到文件夹内的新路径",
+  "folderInvalidName": "文件名无效",
+  "folderUpload": "导入文件",
+  "folderRefresh": "刷新文件夹",
+  "folderSearch": "搜索文件名或文本内容",
+  "folderCourseSources": "课程来源",
+  "folderEmpty": "文件夹为空",
+  "folderNoResults": "没有匹配的文件",
+  "folderMove": "移动或重命名",
+  "folderRefineSearch": "已显示前 200 项，请缩小搜索范围",
+  "folderParsePDF": "用 MinerU 解析 PDF",
+  "folderParseDescription": "首次解析会将这个 PDF 发送给 MinerU。结果保存在本机，之后可以直接阅读。",
+  "folderRoot": "画布文件夹",
+  "bridgeTrustCanvas": "本次会话信任当前画布",
+  "bridgeIdleHelp": "有效画布操作可顺延授权。默认闲置 30 分钟到期，从签发起最长 2 小时；勾选信任后闲置 60 分钟到期，最长 4 小时。切换画布即失效。",
+  "bridgeSessions": "外部助手授权",
+  "bridgeSessionsEmpty": "当前画布没有已授权的外部会话",
+  "bridgeRevoke": "撤销授权",
+  "bridgeRevoked": "已撤销已有授权，并切回每次确认",
+  "bridgeConfirm": "确认执行",
+  "bridgeConfirmed": "已确认外部助手操作",
+  "bridgeCreate": "新建画布",
+  "bridgeOpen": "打开画布",
+  "bridgeCreateOnly": "仅创建，停留在当前页面",
+  "bridgeAlsoOpen": "创建后切换到新画布",
+  "drawerTitle": "画布小 C",
+  "drawerPin": "钉住抽屉",
+  "drawerUnpin": "取消钉住",
+  "drawerClose": "收起小 C",
+  "drawerScope": "当前画布 · {count} 个手动引用",
+  "@drawerScope": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "drawerRegion": "手写或图像选区",
+  "drawerHint": "问小 C，输入 @ 引用素材",
+  "drawerSend": "发送问题",
+  "drawerSendImage": "随问题发送截图",
+  "drawerPasted": "已贴到画布",
+  "drawerLocatedPaste": "已定位到贴过的卡片",
+  "drawerPaste": "贴到画布",
+  "drawerReview": "预览待确认草稿",
+  "drawerContinue": "在右侧小 C 继续",
+  "drawerCorrection": "记住这条纠正",
+  "drawerCanvas": "仅此画布",
+  "drawerCourse": "本课程",
+  "drawerUnsentDraft": "未发送的草稿",
+  "drawerLearn": "从已确认的画布操作学习",
+  "drawerChipLimit": "每轮最多引用 16 项，包括两张选区图像",
+  "drawerSignalFailed": "学习记录未保存",
+  "drawerHistoricalEmpty": "尚无已保存的消息",
+  "drawerEmpty": "选择卡片或圈选手写内容，即可带入问题。",
+  "drawerAttachment": "引用素材",
+  "drawerBusy": "小 C 正在回答",
+  "drawerScrollToBottom": "回到底部",
+  "drawerRegenerate": "重新生成",
+  "drawerRetry": "重试",
+  "drawerGenerating": "生成中…",
+  "drawerThinking": "思考中…",
+  "drawerThoughtFor": "已思考 {seconds} 秒",
+  "@drawerThoughtFor": {"placeholders": {"seconds": {"type": "int"}}},
+  "drawerThoughtProcess": "思考过程",
+  "drawerNewChat": "开启新对话",
+  "drawerNewChatConfirmTitle": "开启新对话？",
+  "drawerNewChatConfirmBody": "将清空当前画布的对话记录（已贴到画布的卡片与原讲义不受影响）。",
+  "drawerResize": "拖动调整宽度",
+  "drawerPending": "上次回答尚未完成",
+  "drawerAccepted": "已提交学习记录",
+  "drawerNoFiles": "没有找到匹配的素材",
+  "drawerFull": "会话已达消息上限",
+  "drawerRemove": "移除此资料",
+  "drawerCapture": "附加选区图像",
+  "lessonLoading": "正在读取本节资料并打开讲义…",
+  "lessonStudyStart": "学这节课",
+  "lessonChooseProgress": "选择要继续的学习记录",
+  "lessonPractice": "回答本节练习",
+  "lessonSubmit": "提交作答",
+  "lessonRevision": "生成讲义修订建议",
+  "lessonShowHint": "看提示",
+  "lessonNextTopic": "下一主题",
+  "obsidianVault": "Obsidian 仓库",
+  "obsidianChooseVaultFirst": "先选择 Obsidian 仓库文件夹",
+  "obsidianExported": "已导出：新写入 {value}，未变 {value2}，清理 {value3}",
+  "@obsidianExported": {"placeholders": {"value": {}, "value2": {}, "value3": {}}},
+  "obsidianConflicts": "{conflicts} 个文件在 Obsidian 中改过，已保留你的版本（笔记的新版本另存为「(Coursive)」副本）",
+  "@obsidianConflicts": {"placeholders": {"conflicts": {}}},
+  "obsidianNotVault": "目标文件夹不是 Obsidian 仓库（没有 .obsidian），仍已导出",
+  "listSemicolon": "；",
+  "linkRegistered": "已注册：点击 coursive-app:// 链接会打开 Coursive",
+  "linkRegisterPartial": "已写入 {name}，但 xdg-mime 失败：{stderr}",
+  "@linkRegisterPartial": {"placeholders": {"name": {}, "stderr": {}}},
+  "linkRegisterFailed": "注册失败：{e}",
+  "@linkRegisterFailed": {"placeholders": {"e": {}}},
+  "obsidianNoVault": "未设置仓库",
+  "obsidianStatus": "导出到 {value}{value2}",
+  "@obsidianStatus": {"placeholders": {"value": {}, "value2": {}}},
+  "obsidianBody": "把课程库单向导出到 Obsidian 仓库的一个文件夹：总的「课程库」页，每门课一个文件夹，里面分「笔记」（按节次，含引用的 PPT 和课件）和「转写稿」。点击时间戳会回到 Coursive；在 Obsidian 里改过的文件不会被覆盖。",
+  "obsidianFolder": "仓库内的文件夹",
+  "obsidianFolderHelper": "只写入这个文件夹，仓库里的其他笔记不受影响",
+  "obsidianSaveLocation": "保存位置",
+  "obsidianAutoExport": "笔记变化后自动导出",
+  "obsidianAutoExportHint": "保存或删除笔记后几秒内刷新",
+  "commonExportNow": "立即导出",
+  "obsidianBackLinks": "回到 Coursive",
+  "obsidianBackLinksBody": "导出的时间戳和课次链接是 coursive-app:// 链接。注册后，在 Obsidian 里点击会打开对应的课和时刻。",
+  "linkRegister": "注册 coursive-app:// 链接",
+  "notionSubtitle": "同步到你的 Notion 工作区",
+  "notionNoParent": "已连接 · 还没选同步位置",
+  "notionStatus": "{value} · {value2} 个页面{value3}",
+  "@notionStatus": {"placeholders": {"value": {}, "value2": {}, "value3": {}}},
+  "notionDisconnectTitle": "断开 Notion？",
+  "notionDisconnectBody": "会删除本机保存的令牌和同步记录。已经同步到 Notion 的页面会留在那里；之后重新连接时会新建一份。",
+  "commonDisconnect": "断开",
+  "notionChangeParentTitle": "换一个同步位置？",
+  "notionChangeParentBody": "之后会在新页面下重新创建课程库。原来同步过去的页面留在原处，不再更新。",
+  "notionConnectedTo": "已连接到 {value}",
+  "@notionConnectedTo": {"placeholders": {"value": {}}},
+  "notionWorkspace": "工作区",
+  "commonNotConnected": "未连接",
+  "notionBody": "把课程库同步到 Notion 的一个页面下：每门课、每节课一个页面，下面是笔记和转写稿。只写入 Coursive 创建的页面；在 Notion 里改过的页面不会被覆盖。",
+  "notionCreateIntegration": "创建集成",
+  "notionStep1": "在 Notion 的「集成」页新建一个 Internal 集成，名称填 Coursive，选择要同步到的工作区",
+  "notionStep2": "在「功能」里保留读取、更新和插入内容，其余可以关闭",
+  "notionStep3": "复制「Internal Integration Secret」，粘贴到下面",
+  "notionOpenIntegrations": "打开 Notion 集成页",
+  "notionSecret": "集成密钥",
+  "notionSecretHelper": "用本机密钥加密保存，只用来访问你授权给集成的页面",
+  "notionShareHint": "连接后，还要在 Notion 里把一个页面分享给这个集成，课程库会建在那个页面下面。",
+  "notionParent": "同步位置",
+  "notionParentStep1": "在 Notion 打开想放课程库的页面",
+  "notionParentStep2": "点右上角「···」→「连接」，选择你的集成",
+  "notionParentStep3": "回到这里选择这个页面",
+  "notionChoosePage": "选择页面",
+  "notionParentHint": "课程库在这个页面下的「Coursive 课程库」里",
+  "notionOpenInNotion": "在 Notion 中打开",
+  "notionIntegration": "集成",
+  "notionSecretTail": "集成密钥 ••••{value}",
+  "@notionSecretTail": {"placeholders": {"value": {}}},
+  "notionLimits": "Notion 里的时间戳显示为文字，图片和课件不上传；需要跳回课堂时刻可以用 Obsidian 导出。",
+  "notionAutoSync": "笔记变化后自动同步",
+  "notionAutoSyncHint": "保存或删除笔记约 1 分钟后，只同步改动的页面",
+  "commonSyncProgress": "正在同步 {done} / {total}",
+  "@commonSyncProgress": {"placeholders": {"done": {}, "total": {}}},
+  "notionConflicts": "{length} 个页面在 Notion 里改过，保留了你的版本",
+  "@notionConflicts": {"placeholders": {"length": {}}},
+  "notionErrors": "{length} 个页面没有同步成功",
+  "@notionErrors": {"placeholders": {"length": {}}},
+  "notionFullCheckHint": "逐页确认还在，补建在 Notion 里删掉的页面；页面多时较慢",
+  "notionFullCheck": "完整检查",
+  "syncCreated": "新建 {value}",
+  "@syncCreated": {"placeholders": {"value": {}}},
+  "syncUpdated": "更新 {value}",
+  "@syncUpdated": {"placeholders": {"value": {}}},
+  "syncTrashed": "移到废纸篓 {value}",
+  "@syncTrashed": {"placeholders": {"value": {}}},
+  "syncUnchanged": "未变 {value}",
+  "@syncUnchanged": {"placeholders": {"value": {}}},
+  "notionMoreItems": "还有 {value} 项",
+  "@notionMoreItems": {"placeholders": {"value": {}}},
+  "notionChooseParent": "选择同步位置",
+  "notionChooseParentHint": "这里只列出分享给集成的页面。也可以粘贴页面链接。",
+  "notionSearchHint": "搜索页面或粘贴链接",
+  "notionUseLink": "使用这个链接",
+  "commonUntitled": "无标题",
+  "notionNoPages": "集成还没有可用的页面",
+  "notionNoMatch": "没有找到「{q}」",
+  "@notionNoMatch": {"placeholders": {"q": {}}},
+  "notionShareSteps": "在 Notion 打开目标页面，点右上角「···」→「连接」，选择你的集成，然后刷新。",
+  "knowledgeConnectApps": "连接到笔记应用",
+  "knowledgeObsidianSubtitle": "导出到本地仓库，时间戳可点回 Coursive",
+  "knowledgeAutoExportSuffix": " · 自动导出",
+  "commonConnected": "已连接",
+  "practiceRetryTitle": "重做错题 · {title}",
+  "@practiceRetryTitle": {"placeholders": {"title": {}}},
+  "studyThreadActive": "正在对话",
+  "studyThreadActiveHint": "这段对话在画布下方的输入框上继续。",
+  "studyThreadEmpty": "还没有提问",
+  "studyThreadOpen": "继续",
+  "studyStageCollapse": "收起对话",
+  "studyStageExpand": "展开对话（{count} 轮）",
+  "@studyStageExpand": {"placeholders": {"count": {"type": "int"}}},
+  "studyStageTitle": "从画布上的资料问起",
+  "studyStageBody": "选中卡片、圈出一段笔迹，或把卡片拖进输入框，回答会以这些资料为依据。",
+  "studyIdeaSummary": "概括这一页的要点",
+  "studyIdeaExplain": "把选中的部分讲得更易懂",
+  "studyIdeaQuiz": "出三道题考考我",
   "outlineChoiceMastered": "已掌握",
   "outlineChoiceKey": "重点",
   "outlineChoiceReview": "待复习",
@@ -4792,59 +5223,16 @@
   "outlineSources": "来源",
   "outlineOpenSource": "在 Coursive 中打开",
   "outlinePdfMeta": "{date} · {sections} 节 · {items} 条 · {sources} 处来源",
-  "@outlinePdfMeta": {
-    "placeholders": {
-      "date": {
-        "type": "String"
-      },
-      "sections": {
-        "type": "int"
-      },
-      "items": {
-        "type": "int"
-      },
-      "sources": {
-        "type": "int"
-      }
-    }
-  },
-  "outlineContents": "目录",
+  "@outlinePdfMeta": {"placeholders": {"date": {"type": "String"}, "sections": {"type": "int"}, "items": {"type": "int"}, "sources": {"type": "int"}}},
   "outlineSourceStale": "依据已失效",
   "outlineReviewed": "已审核 {done}/{total}",
-  "@outlineReviewed": {
-    "placeholders": {
-      "done": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
-      }
-    }
-  },
+  "@outlineReviewed": {"placeholders": {"done": {"type": "int"}, "total": {"type": "int"}}},
   "outlineStaleCount": "依据失效 {n}",
-  "@outlineStaleCount": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
+  "@outlineStaleCount": {"placeholders": {"n": {"type": "int"}}},
   "outlineMarksCount": "{n} 个标记待解释",
-  "@outlineMarksCount": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
+  "@outlineMarksCount": {"placeholders": {"n": {"type": "int"}}},
   "outlineUnverifiedCount": "未核实 {n}",
-  "@outlineUnverifiedCount": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
+  "@outlineUnverifiedCount": {"placeholders": {"n": {"type": "int"}}},
   "outlineClose": "关闭审核，草稿会保留",
   "outlineUndo": "撤销",
   "outlineAccept": "采纳",
@@ -4877,13 +5265,7 @@
   "outlineSaved": "已保存为本课笔记",
   "outlineDirty": "有修改尚未更新到笔记",
   "outlineSaveFailed": "无法保存笔记：{error}",
-  "@outlineSaveFailed": {
-    "placeholders": {
-      "error": {
-        "type": "String"
-      }
-    }
-  },
+  "@outlineSaveFailed": {"placeholders": {"error": {"type": "String"}}},
   "outlineSaveConflict": "无法保存：这份笔记已在其他地方修改。本机的审核内容仍在，可以另存一份",
   "outlineSaveCopy": "另存为新笔记",
   "outlineRetry": "重试",
@@ -4893,21 +5275,9 @@
   "outlineExportMarkdown": "导出 Markdown",
   "outlineExportPdf": "导出 PDF",
   "outlineExportSaved": "已导出到 {path}",
-  "@outlineExportSaved": {
-    "placeholders": {
-      "path": {
-        "type": "String"
-      }
-    }
-  },
+  "@outlineExportSaved": {"placeholders": {"path": {"type": "String"}}},
   "outlineExportFailed": "无法导出：{error}",
-  "@outlineExportFailed": {
-    "placeholders": {
-      "error": {
-        "type": "String"
-      }
-    }
-  },
+  "@outlineExportFailed": {"placeholders": {"error": {"type": "String"}}},
   "outlineKeys": "A 采纳 · F 待查 · Enter 改写 · Alt+↑↓ 移动 · Esc 关闭",
   "outlinePeekOutline": "提纲",
   "outlinePeekSource": "原文",
@@ -4921,91 +5291,94 @@
   "outlineImagesHint": "允许助手查看选区图像，用于读懂手写和扫描件",
   "outlineNoSources": "这个对话还没有绑定资料",
   "outlineCardSummary": "{sections} 节 · {items} 条",
-  "@outlineCardSummary": {
-    "placeholders": {
-      "sections": {
-        "type": "int"
-      },
-      "items": {
-        "type": "int"
-      }
-    }
-  },
+  "@outlineCardSummary": {"placeholders": {"sections": {"type": "int"}, "items": {"type": "int"}}},
   "outlineCardSaved": "已存为笔记",
   "outlineCardDraft": "草稿",
   "outlineOpenReview": "审核提纲",
   "outlinePdfTitle": "导出 PDF",
   "outlinePaper": "纸张",
-  "outlineOrientation": "方向",
   "outlinePortrait": "竖版",
   "outlineLandscape": "横版",
   "outlineMargins": "页边距",
   "outlineMarginStandard": "标准",
   "outlineMarginCompact": "紧凑",
   "outlinePdfPage": "{page} / {count}",
-  "@outlinePdfPage": {
-    "placeholders": {
-      "page": {
-        "type": "int"
-      },
-      "count": {
-        "type": "int"
-      }
-    }
-  },
+  "@outlinePdfPage": {"placeholders": {"page": {"type": "int"}, "count": {"type": "int"}}},
   "outlinePdfTextLayer": "文字可选择复制",
   "outlinePdfSave": "保存 PDF",
   "outlinePdfMarkdown": "改存 Markdown",
   "outlinePdfMissing": "无法导出 PDF：内嵌字体缺少「{chars}」等 {n} 个字符，可以改存 Markdown",
-  "@outlinePdfMissing": {
-    "placeholders": {
-      "chars": {
-        "type": "String"
-      },
-      "n": {
-        "type": "int"
-      }
-    }
-  },
+  "@outlinePdfMissing": {"placeholders": {"chars": {"type": "String"}, "n": {"type": "int"}}},
   "outlinePdfPreviewFailed": "无法预览：{error}。仍可保存同一份 PDF",
-  "@outlinePdfPreviewFailed": {
-    "placeholders": {
-      "error": {
-        "type": "String"
-      }
-    }
-  },
+  "@outlinePdfPreviewFailed": {"placeholders": {"error": {"type": "String"}}},
   "outlinePrevPage": "上一页",
   "outlineNextPage": "下一页",
-  "studySourcesCount": "{count} 份资料",
-  "@studySourcesCount": {
+  "bridgeDraftPreview": "预览草稿内容",
+  "bridgeRecordingPending": "录播待下载",
+  "recordingUnavailable": "暂无录播",
+  "recordingOpenSource": "打开来源视频",
+  "recordingDownloadOffline": "下载离线缓存",
+  "transcriptOnlyRecording": "本课次可阅读转写，尚无可播放的视频来源。",
+  "bridgeRecordingOpen": "打开课次录播",
+  "bridgeRetained": "已保留发生变更的项目",
+  "deskOriginExternal": "外部助手",
+  "deskOriginUnknown": "来源未记录",
+  "deskFinished": "本次整理已结束",
+  "deskAlreadyRunning": "已有整理任务在运行",
+  "deskSaveFirst": "请先保存画布后重试",
+  "deskSaveFailed": "无法保存整理进度，请重试",
+  "deskCancelFailed": "取消失败 · {reason}",
+  "@deskCancelFailed": {"placeholders": {"reason": {"type": "String"}}},
+  "deskUndoDone": "已撤销这次整理",
+  "deskUpdateFailed": "草稿未能更新 · {reason}",
+  "@deskUpdateFailed": {"placeholders": {"reason": {"type": "String"}}},
+  "deskChangeCount": "{origin} · {count} 项改动",
+  "@deskChangeCount": {"placeholders": {"origin": {"type": "String"}, "count": {"type": "int"}}},
+  "deskAcceptAll": "全部接受",
+  "deskDiscard": "放弃草稿",
+  "deskStartFailed": "无法开始整理 · {reason}",
+  "@deskStartFailed": {"placeholders": {"reason": {"type": "String"}}},
+  "deskOrganizing": "正在整理画布",
+  "deskOrganize": "整理画布",
+  "deskViewDraft": "查看草稿",
+  "deskPrompt": "想怎样整理这张画布？",
+  "deskRunningHelp": "可以继续读写。草稿准备好后会出现在相关卡片旁。",
+  "deskStop": "停止整理",
+  "deskGenerate": "生成草稿",
+  "deskMoveCard": "移动 · {title}",
+  "@deskMoveCard": {"placeholders": {"title": {"type": "String"}}},
+  "deskRetryBusy": "正在处理画布操作，请稍后再试",
+  "deskUndoUnavailable": "撤销回执已失效",
+  "deskUndoFailed": "未能撤销此次操作 · {reason}",
+  "@deskUndoFailed": {"placeholders": {"reason": {"type": "String"}}},
+  "bridgePrepare": "准备画布资料",
+  "bridgeDownload": "将课次资料下载到本机",
+  "bridgeSchedule": "添加日程",
+  "bridgeCloudProvider": "允许向 MinerU 申请上传地址",
+  "bridgeCloudUpload": "允许上传此文件",
+  "bridgeCloudReview": "查看单文件授权",
+  "bridgeCloudHelp": "服务商将收到文件名并返回上传地址。发送文件前还会向你确认接收地址。",
+  "bridgeDifferentUploadHost": "此上传地址不属于 MinerU 服务域名，请核对接收地址后再同意。",
+  "bridgeScheduleAdded": "已添加日程",
+  "bridgeUploadHelp": "仅将所列指纹对应的文件发送到此接收地址。",
+  "bridgeLocalFull": "在本机转写整份资料",
+  "bridgeLocalClip": "在本机转写所选时间段",
+  "providerCredentialSaved": "密钥已保存",
+  "providerNoTestModel": "没有适合自动测试的文本模型。请在模型设置中手动选择。",
+  "providerTestFailed": "{model} 连通性测试未通过。{reason}",
+  "providerTestAuthentication": "认证失败（401）。请检查密钥是否正确或已过期。",
+  "providerTestPermission": "无权访问（403）。请检查账号或密钥对该模型的访问权限。",
+  "providerTestMissing": "模型不可用（404）。请刷新模型列表并选择其他模型。",
+  "providerTestQuota": "配额不足或请求受限（429）。密钥可能有效，请换用其他模型或稍后重试。",
+  "providerTestNetwork": "请检查服务地址和网络连接，然后重试。",
+  "@providerTestFailed": {
     "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "studySourcesReading": "正在读 · {label}",
-  "@studySourcesReading": {
-    "placeholders": {
-      "label": {
+      "model": {
+        "type": "String"
+      },
+      "reason": {
         "type": "String"
       }
     }
-  },
-  "studySourcesShow": "展开资料列表",
-  "studySourcesHide": "收起资料列表",
-  "studySnapshotDrag": "拖入对话，附上选区截图",
-  "studySnapshotVideoFailed": "无法取得选区中的视频画面，请检查本地视频和 ffmpeg 后重试",
-  "studySnapshotTooLarge": "截图超过 3 MiB，请缩小选区",
-  "studySnapshotRemove": "移除截图",
-  "studySnapshotRetry": "重试上传",
-  "studyCitationUnavailable": "来源已变更或不可用，保留当前阅读位置",
-  "studyCourseScopeChip": "全课程",
-  "studyCourseScopeHint": "允许助手检索并读取本课程的本地资料；关闭时只读你绑定的内容",
-  "studyAgentSearchingCourse": "正在检索本课程资料…",
-  "studyAgentReadingCourse": "正在读课程资料…",
-  "studyAgentLookingShot": "正在看截图…",
-  "studyAgentCheckingQuotes": "正在核对引文…",
-  "studyShot": "选区截图"
+  }
 }

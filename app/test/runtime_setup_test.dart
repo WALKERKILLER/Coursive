@@ -48,6 +48,17 @@ void main() {
     expect(find.text('重试'), findsOneWidget);
   });
 
+  testWidgets('the bundled assistant uses WebKit on iPad', (tester) async {
+    Future<dynamic> api(String method, String path, [Object? body]) async {
+      expect(method, 'GET');
+      return {...status(deps: true), 'engine': 'webkit'};
+    }
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: RuntimeSetupCard(api: api, events: const Stream.empty()))));
+    await tester.pumpAndSettle();
+    expect(find.text('WebKit'), findsOneWidget);
+    expect(find.text('开始安装'), findsNothing);
+  });
+
   testWidgets('a ready runtime offers only a recheck', (tester) async {
     Future<dynamic> api(String method, String path, [Object? body]) async => status(node: true, deps: true);
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: RuntimeSetupCard(api: api, events: const Stream.empty()))));

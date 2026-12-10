@@ -165,9 +165,15 @@ func TestActivityRefusesASymlinkedDirectory(t *testing.T) {
 	if ents, _ := os.ReadDir(outside); len(ents) != 0 {
 		t.Fatalf("wrote outside the library: %v", ents)
 	}
+	target := filepath.Join(outside, "2026.json")
+	if err := os.WriteFile(target, []byte(`{"rows":[{"day":"2026-10-13","kind":"read","seconds":60}]}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := l.Reindex(ctx); err != nil || n != 0 {
+		t.Fatalf("reindex imported a snapshot through the linked directory: %d, %v", n, err)
+	}
 	os.Remove(filepath.Join(l.Root, "activity"))
 	os.Mkdir(filepath.Join(l.Root, "activity"), 0o755)
-	target := filepath.Join(outside, "2026.json")
 	os.WriteFile(target, []byte("{}"), 0o644)
 	os.Symlink(target, filepath.Join(l.Root, "activity", "2026.json"))
 	if err := l.AddActivity(ctx, "", "2026-10-13", "read", "", "", 60, 0); err == nil {
@@ -175,5 +181,47 @@ func TestActivityRefusesASymlinkedDirectory(t *testing.T) {
 	}
 	if b, _ := os.ReadFile(target); string(b) != "{}" {
 		t.Fatalf("outside file changed: %s", b)
+	}
+}
+
+func TestActivityCommitFailureRestoresYearAndAllowsRetry(t *testing.T) {
+	l, st := openLib(t)
+	ctx := context.Background()
+	add := func(id string, seconds int64) error {
+		return l.AddActivity(ctx, id, "2026-10-13", "watch", "", "", seconds, 0)
+	}
+	if err := add("first", 120); err != nil {
+		t.Fatal(err)
+	}
+	path := l.Abs("activity/2026.json")
+	before, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	allowCommit := rejectMirrorCommit(t, st.DB, "UPDATE ON activity")
+	requireMirrorCommitFailure(t, add("second", 30))
+	after, err := os.ReadFile(path)
+	if err != nil || string(after) != string(before) {
+		t.Fatalf("activity file changed: %q, %v", after, err)
+	}
+	if rows, err := st.ActivityRows(ctx); err != nil || len(rows) != 1 || rows[0].Seconds != 120 {
+		t.Fatalf("unexpected committed rows: %+v, %v", rows, err)
+	}
+	allowCommit()
+	if err := add("second", 30); err != nil {
+		t.Fatal(err)
+	}
+	past := time.Now().Add(-time.Hour).Truncate(time.Second)
+	if err := os.Chtimes(path, past, past); err != nil {
+		t.Fatal(err)
+	}
+	if err := add("second", 30); err != nil {
+		t.Fatal(err)
+	}
+	if info, err := os.Stat(path); err != nil || !info.ModTime().Equal(past) {
+		t.Fatalf("a duplicate report rewrote its year file: %v", err)
+	}
+	if rows, err := st.ActivityRows(ctx); err != nil || len(rows) != 1 || rows[0].Seconds != 150 {
+		t.Fatalf("retry was lost or counted twice: %+v, %v", rows, err)
 	}
 }

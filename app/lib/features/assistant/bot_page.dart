@@ -223,6 +223,11 @@ class _BotPageState extends State<BotPage> {
               onChanged: (v) => _patch({'memory': {'auto': v}}),
             ),
             SwitchListTile(
+              title: Text(l10n.drawerLearn),
+              value: memory['canvas_signals'] == true,
+              onChanged: (v) => _patch({'memory': {'canvas_signals': v}}),
+            ),
+            SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: Text(l10n.memoryFromCourses),
               subtitle: Text(l10n.memoryFromCoursesHint),
@@ -405,7 +410,7 @@ class _ShapeOption extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(Corners.lg),
         child: AnimatedContainer(
-          duration: Motion.medium2,
+          duration: Motion.durationOf(context, Motion.medium2),
           curve: Motion.emphasized,
           width: 80,
           padding: const EdgeInsets.symmetric(vertical: Space.sm),

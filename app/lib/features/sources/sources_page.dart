@@ -10,7 +10,7 @@ import '../../widgets/adaptive_sheet.dart';
 import '../../widgets/pickers.dart';
 import '../../widgets/states.dart';
 import '../lms/lms_page.dart';
-import '../plugins/plugins_page.dart' show PluginGlyph;
+import '../../widgets/plugin_glyph.dart';
 import 'sign_in_sheet.dart';
 
 /// 课程 → 来源: installed source plugins, each source's sign-in state,
@@ -64,7 +64,7 @@ class SourcesPage extends StatelessWidget {
                         ),
                         const SizedBox(height: Space.xl),
                         for (final p in app.plugins) ...[
-                          _PluginCard(plugin: p),
+                          SourcePluginCard(plugin: p),
                           const SizedBox(height: Space.lg),
                         ],
                         Align(
@@ -310,8 +310,8 @@ class _Consent extends StatelessWidget {
   }
 }
 
-class _PluginCard extends StatelessWidget {
-  const _PluginCard({required this.plugin});
+class SourcePluginCard extends StatelessWidget {
+  const SourcePluginCard({super.key, required this.plugin});
   final SourcePlugin plugin;
 
   Future<void> _menu(BuildContext context, String v) async {

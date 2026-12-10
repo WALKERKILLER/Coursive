@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -13,6 +14,65 @@ import (
 	"testing"
 	"time"
 )
+
+func TestCheckpointRequiresItsMatchingPartFile(t *testing.T) {
+	const payload = "the actual recording bytes"
+	const validator = `"recording-v1"`
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("ETag", validator)
+		http.ServeContent(w, r, "v.mp4", time.Time{}, bytes.NewReader([]byte(payload)))
+	}))
+	defer server.Close()
+	engine := New(server.Client().Transport, Options{MaxConns: 1})
+	for _, partial := range []bool{false, true} {
+		t.Run(fmt.Sprintf("short part exists %t", partial), func(t *testing.T) {
+			dest := filepath.Join(t.TempDir(), "video.mp4")
+			total := int64(len(payload))
+			raw, err := json.Marshal(state{Total: total, Validator: validator + "|",
+				Segments: []*segment{{Start: 0, End: total - 1, Pos: total}}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(dest+".part.json", raw, 0600); err != nil {
+				t.Fatal(err)
+			}
+			if partial {
+				if err := os.WriteFile(dest+".part", []byte("short"), 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := engine.Fetch(t.Context(), Request{URL: server.URL, Dest: dest}, nil); err != nil {
+				t.Fatal(err)
+			}
+			if got, err := os.ReadFile(dest); err != nil || string(got) != payload {
+				t.Fatalf("download accepted orphaned checkpoint: %q, %v", got, err)
+			}
+		})
+	}
+}
+
+func TestSingleDownloadClearsPreviousRangeCheckpoint(t *testing.T) {
+	const payload = "recording from a server without ranges"
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		fmt.Fprint(w, payload)
+	}))
+	defer server.Close()
+	dest := filepath.Join(t.TempDir(), "video.mp4")
+	checkpoint := dest + ".part.json"
+	if err := os.WriteFile(checkpoint, []byte("old range checkpoint"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	engine := New(server.Client().Transport, Options{MaxConns: 1})
+	if err := engine.Fetch(t.Context(), Request{URL: server.URL, Dest: dest}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if data, err := os.ReadFile(dest); err != nil || string(data) != payload {
+		t.Fatalf("single-stream download = %q, %v", data, err)
+	}
+	if _, err := os.Stat(checkpoint); !os.IsNotExist(err) {
+		t.Fatalf("single-stream download left the old range checkpoint: %v", err)
+	}
+}
 
 func TestSegmentedRefreshAndResume(t *testing.T) {
 	data := make([]byte, 9<<20+12345)

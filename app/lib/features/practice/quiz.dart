@@ -6,87 +6,9 @@ import 'package:provider/provider.dart';
 import '../../core/api.dart';
 import '../../core/app_state.dart';
 import '../../theme/tokens.dart';
-import '../../widgets/states.dart';
-import '../assistant/assistant_controller.dart';
-import '../assistant/assistant_panel.dart';
-import 'practice_page.dart';
 import '../../l10n/l10n.dart';
-
-// Practice quizzes (docs/specs/0002-tutor-quiz-cards.md).
-
-int _int(Object? v) => (v as num?)?.toInt() ?? 0;
-
-class QuizOption {
-  QuizOption(Map j)
-      : text = '${j['text'] ?? ''}',
-        rationale = '${j['rationale'] ?? ''}';
-  final String text, rationale;
-}
-
-class QuizQuestion {
-  QuizQuestion(Map j)
-      : stem = '${j['stem'] ?? ''}',
-        options = [for (final o in (j['options'] as List? ?? const [])) QuizOption(o as Map)],
-        answer = _int(j['answer']),
-        hint = '${j['hint'] ?? ''}',
-        topic = '${j['topic'] ?? ''}',
-        ref = '${j['ref'] ?? ''}';
-  final String stem, hint, topic, ref;
-  final List<QuizOption> options;
-  final int answer;
-}
-
-class QuizScore {
-  QuizScore(Map j)
-      : correct = _int(j['correct']),
-        total = _int(j['total']),
-        answers = (j['answers'] as List?)?.map(_int).toList();
-  final int correct, total;
-  final List<int>? answers;
-  String get label => '$correct/$total';
-}
-
-class Quiz {
-  Quiz(Map<String, dynamic> j)
-      : id = '${j['id'] ?? ''}',
-        title = '${j['title'] ?? ''}',
-        lectureId = '${j['lecture_id'] ?? ''}',
-        lectureTitle = '${j['lecture_title'] ?? ''}',
-        difficulty = '${j['difficulty'] ?? 'medium'}',
-        source = '${j['source'] ?? ''}',
-        count = _int(j['count']),
-        attempts = _int(j['attempts']),
-        questions = [for (final q in (j['questions'] as List? ?? const [])) QuizQuestion(q as Map)],
-        best = j['best'] is Map ? QuizScore(j['best'] as Map) : null,
-        last = j['last'] is Map ? QuizScore(j['last'] as Map) : null;
-  final String id, title, lectureId, lectureTitle, difficulty, source;
-  final int count, attempts;
-  final List<QuizQuestion> questions;
-  final QuizScore? best, last;
-
-  String get meta => [if (lectureTitle.isNotEmpty) lectureTitle, l10n.quizCount(count), difficultyLabel(difficulty)].join(' · ');
-}
-
-String difficultyLabel(String d) => switch (d) {
-      'easy' => l10n.quizEasy,
-      'hard' => l10n.quizHard,
-      _ => l10n.quizMedium,
-    };
-
-/// Sends [prompt] to the assistant and shows it in a sheet over the current
-/// screen, so the student keeps their place.
-Future<void> askInSheet(BuildContext context, String prompt) async {
-  final a = context.read<AssistantController>();
-  if (!a.ready || a.busy) {
-    showSnack(context, a.busy ? l10n.quizAssistantBusy : l10n.quizAssistantNotReady);
-    return;
-  }
-  unawaited(a.send(prompt));
-  await showAssistantSheet(context);
-}
-
-Future<void> openPractice(BuildContext context, String quizId) =>
-    Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => PracticePage(quizId: quizId)));
+import 'inline_practice.dart';
+import 'quiz_models.dart';
 
 /// A practice set: in chat after the assistant writes one, under a lecture and
 /// in the library. With [live] it loads the latest scores and follows changes.
@@ -105,6 +27,7 @@ class QuizCard extends StatefulWidget {
 class _QuizCardState extends State<QuizCard> {
   late Quiz _quiz = widget.quiz;
   bool _gone = false;
+  bool _expanded = false;
   StreamSubscription? _sub;
 
   @override
@@ -144,7 +67,16 @@ class _QuizCardState extends State<QuizCard> {
     final tt = Theme.of(context).textTheme;
     final q = _quiz;
     final score = _gone ? l10n.commonDeleted : (q.best == null ? l10n.quizNone : l10n.quizBestAttempts(q.best!.label, q.attempts));
-    final start = _gone ? null : () => openPractice(context, q.id);
+    if (_expanded && !_gone) {
+      return SizedBox(
+        height: MediaQuery.sizeOf(context).height * .7,
+        child: InlinePractice(quizId: q.id, onClose: () {
+          setState(() => _expanded = false);
+          unawaited(_refresh());
+        }),
+      );
+    }
+    final start = _gone ? null : () => setState(() => _expanded = true);
     final icon = Container(
       width: 40,
       height: 40,

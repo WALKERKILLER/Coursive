@@ -1,24 +1,86 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/api.dart';
+import '../../core/app_state.dart';
+import '../../core/models.dart';
 import '../../core/plugins.dart';
 import '../../core/plugin_navigation.dart';
-import '../../shell.dart';
+import '../../core/shell_navigation.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/horizontal_scroller.dart';
 import '../../widgets/pickers.dart';
+import '../../widgets/plugin_glyph.dart';
 import '../../widgets/states.dart';
-import '../practice/quiz.dart' show askInSheet;
+import '../assistant/assistant_presentation.dart' show askInSheet;
 import '../sources/source_market.dart';
+import '../sources/source_mirrors.dart';
+import '../sources/sources_page.dart';
 import 'plugin_views.dart';
 import '../../l10n/l10n.dart';
 
 // The 插件 tab: discover, install and manage plugins
 // (docs/specs/0004-plugin-platform.md).
+
+/// Lists the pages contributed by active plugins and opens them through the
+/// host outlet. This is the mobile extension center and the desktop launcher
+/// until the rail learns to pin plugin pages.
+class PluginPageLauncher extends StatelessWidget {
+  const PluginPageLauncher({super.key, required this.store});
+
+  final PluginStore store;
+
+  @override
+  Widget build(BuildContext context) {
+    final registry = context.watch<PluginNavigationRegistry?>();
+    final pages = <(PluginEntry, PluginPageContribution)>[];
+    for (final entry in store.entries('pages')) {
+      final page = PluginPageContribution.fromEntry(entry);
+      // Legacy action pages are invoked directly. Document pages must match
+      // the contribution accepted by the running host.
+      final active = registry != null && page.hostRendered
+          ? registry.currentPage(page)
+          : page;
+      if (active != null) pages.add((entry, active));
+    }
+    if (pages.isEmpty) return const SizedBox.shrink();
+    final tt = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(Space.md, Space.md, 0, Space.sm),
+          child: Text(
+            l10n.pluginPages,
+            style: tt.labelLarge?.copyWith(color: cs.onSurfaceVariant),
+          ),
+        ),
+        for (final (entry, page) in pages)
+          ListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: Space.md),
+            leading: Icon(pluginIcon(page.icon), color: cs.primary),
+            title: Text(page.title),
+            subtitle: Text(
+              page.pluginId,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () => page.hostRendered
+                ? Navigator.of(context, rootNavigator: true).push(
+                    MaterialPageRoute(
+                      builder: (_) => PluginPageOutlet(page: page),
+                    ),
+                  )
+                : runPluginEntry(context, entry, const {}),
+          ),
+      ],
+    );
+  }
+}
 
 final _surfaceLabels = {
   'note.toolbar': l10n.pluginSlotNoteToolbar,
@@ -36,10 +98,12 @@ String _err(Object e) => e is ApiError ? e.message : '$e';
 /// The view of the 插件 tab: 0 发现, 1 已安装. Links elsewhere set it before
 /// switching to the tab.
 final pluginsView = ValueNotifier<int>(0);
+final _marketCategory = ValueNotifier<String>('');
 
 /// Shows the 插件 tab, closing the assistant first when it covers the window.
-void openPlugins(BuildContext context, {bool installed = false}) {
+void openPlugins(BuildContext context, {bool installed = false, String category = ''}) {
   Navigator.of(context, rootNavigator: true).popUntil((r) => r.isFirst);
+  _marketCategory.value = category;
   pluginsView.value = installed ? 1 : 0;
   ShellNav.goTo(Tabs.plugins);
 }
@@ -77,20 +141,22 @@ class PluginSettingsSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final store = context.watch<PluginStore>();
-    final on = store.active.length;
+    final app = context.watch<AppState>();
+    final sources = app.plugins;
+    final on = store.active.length + sources.where((p) => p.enabled).length;
     final attention = store.attention;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       ListTile(
         contentPadding: EdgeInsets.zero,
         leading: const Icon(Icons.extension_outlined),
         title: Text(l10n.pluginsInstalled),
-        subtitle: Text(!store.ready
+        subtitle: Text(!store.ready && sources.isEmpty
             ? l10n.pluginsAfterAssistant
-            : store.installed.isEmpty
+            : store.installed.isEmpty && sources.isEmpty
                 ? l10n.pluginsNoneInstalled
                 : l10n.pluginsEnabledSummary(on, attention > 0 ? l10n.pluginsAttentionSuffix(attention) : '')),
         trailing: attention > 0 ? Badge(label: Text('$attention')) : const Icon(Icons.chevron_right_rounded),
-        enabled: store.ready,
+        enabled: app.connected || store.ready,
         onTap: () => openPlugins(context, installed: true),
       ),
       ListTile(
@@ -99,7 +165,7 @@ class PluginSettingsSection extends StatelessWidget {
         title: Text(l10n.pluginsDiscover),
         subtitle: Text(l10n.pluginsTagline),
         trailing: const Icon(Icons.chevron_right_rounded),
-        enabled: store.ready,
+        enabled: app.connected || store.ready,
         onTap: () => openPlugins(context),
       ),
     ]);
@@ -123,15 +189,16 @@ class _PluginsPageState extends State<PluginsPage> {
   Object? _catalogError;
   bool _fetching = false;
   String _query = '';
-  String _category = '';
+  String get _category => _marketCategory.value;
   String? _picked; // 发现: the plugin in the side pane
   Map<String, dynamic>? _shown; // 发现: the pane's content, kept while it closes
-  String? _selected; // 已安装: the plugin beside the list
+  ({String id, bool source})? _selected; // 已安装: the plugin beside the list
 
   @override
   void initState() {
     super.initState();
     pluginsView.addListener(_onView);
+    _marketCategory.addListener(_onView);
     final store = context.read<PluginStore>();
     if (store.ready) {
       store.load();
@@ -142,6 +209,7 @@ class _PluginsPageState extends State<PluginsPage> {
   @override
   void dispose() {
     pluginsView.removeListener(_onView);
+    _marketCategory.removeListener(_onView);
     super.dispose();
   }
 
@@ -165,7 +233,13 @@ class _PluginsPageState extends State<PluginsPage> {
     }
   }
 
-  Future<void> _refresh() => Future.wait([context.read<PluginStore>().load(), _loadCatalog()]);
+  Future<void> _refresh() {
+    final store = context.read<PluginStore>();
+    return Future.wait([
+      context.read<AppState>().loadSources(),
+      if (store.ready) ...[store.load(), _loadCatalog()],
+    ]);
+  }
 
   List<Map<String, dynamic>> get _listings => [for (final p in jsonList(_catalog?['plugins'])) (p as Map).cast<String, dynamic>()];
 
@@ -188,6 +262,7 @@ class _PluginsPageState extends State<PluginsPage> {
   @override
   Widget build(BuildContext context) {
     final store = context.watch<PluginStore>();
+    final sources = context.watch<AppState>().plugins;
     if (store.ready && _catalog == null && _catalogError == null && !_fetching) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && _catalog == null) _loadCatalog();
@@ -210,18 +285,18 @@ class _PluginsPageState extends State<PluginsPage> {
               EmptyState(icon: Icons.extension_outlined, title: l10n.pluginsAfterAssistant, body: l10n.pluginsNeedAssistant),
             ]),
           );
-        } else if (!store.ready) {
+        } else if (!store.ready && sources.isEmpty) {
           body = EmptyState(icon: Icons.extension_outlined, title: l10n.pluginsAfterAssistant, body: l10n.pluginsNeedAssistant);
         } else if (view == 0) {
           body = _discover(store, pad, box.maxWidth, wide);
         } else {
-          body = _installed(store, pad, box.maxWidth, wide);
+          body = _installed(store, sources, pad, box.maxWidth, wide);
         }
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          _header(store, pad, compact),
+          _header(store, sources, pad, compact),
           Expanded(
             child: AnimatedSwitcher(
-              duration: Motion.medium2,
+              duration: Motion.durationOf(context, Motion.medium2),
               switchInCurve: Motion.emphasizedDecelerate,
               switchOutCurve: Motion.emphasizedAccelerate,
               layoutBuilder: _fill,
@@ -233,11 +308,11 @@ class _PluginsPageState extends State<PluginsPage> {
     );
   }
 
-  Widget _header(PluginStore store, double pad, bool compact) {
+  Widget _header(PluginStore store, List<SourcePlugin> sources, double pad, bool compact) {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
-    final n = store.installed.length;
-    final on = store.active.length;
+    final n = store.installed.length + sources.length;
+    final on = store.active.length + sources.where((p) => p.enabled).length;
     final attention = store.attention;
     final updates = _listings.where((p) => p['update'] == true).length;
     final sub = n == 0
@@ -287,7 +362,7 @@ class _PluginsPageState extends State<PluginsPage> {
       borderRadius: Corners.all(Corners.xl),
       clipBehavior: Clip.antiAlias,
       child: AnimatedSwitcher(
-        duration: Motion.medium2,
+        duration: Motion.durationOf(context, Motion.medium2),
         switchInCurve: Motion.emphasizedDecelerate,
         switchOutCurve: Motion.emphasizedAccelerate,
         layoutBuilder: _fill,
@@ -308,12 +383,17 @@ class _PluginsPageState extends State<PluginsPage> {
     final filtering = _query.trim().isNotEmpty || _category.isNotEmpty;
     final shown = all.where(_matches).toList();
     final featured = filtering ? const <Map<String, dynamic>>[] : all.where((p) => p['featured'] == true).toList();
-    final cats = {for (final p in all) ...jsonList(p['categories']).map((c) => '$c')}.where(pluginCategories.containsKey).toList();
+    final cats = {'source', for (final p in all) ...jsonList(p['categories']).map((c) => '$c')}.where(pluginCategories.containsKey).toList();
     final errors = jsonList(_catalog!['errors']);
     // Official plugins first, then one section per added catalog.
     final groups = <String, List<Map<String, dynamic>>>{};
     for (final p in shown) {
-      groups.putIfAbsent(p['official'] == true ? '' : '${p['catalog'] ?? l10n.pluginsOtherSource}', () => []).add(p);
+      final group = switch (p) {
+        {'official': true} => '',
+        {'community': true} => l10n.pluginsCommunity,
+        _ => '${p['catalog'] ?? l10n.pluginsOtherSource}',
+      };
+      groups.putIfAbsent(group, () => []).add(p);
     }
     void open(Map<String, dynamic> p) {
       if (!wide) return _openDetail(p);
@@ -354,8 +434,8 @@ class _PluginsPageState extends State<PluginsPage> {
         ),
         const SizedBox(height: Space.md),
         Wrap(spacing: Space.sm, runSpacing: Space.sm, children: [
-          FilterChip(label: Text(l10n.commonAll), selected: _category.isEmpty, onSelected: (_) => setState(() => _category = '')),
-          for (final c in cats) FilterChip(label: Text(pluginCategories[c]!), selected: _category == c, onSelected: (on) => setState(() => _category = on ? c : '')),
+          FilterChip(label: Text(l10n.commonAll), selected: _category.isEmpty, onSelected: (_) => _marketCategory.value = ''),
+          for (final c in cats) FilterChip(label: Text(pluginCategories[c]!), selected: _category == c, onSelected: (on) => _marketCategory.value = on ? c : ''),
         ]),
         if (errors.isNotEmpty) ...[
           const SizedBox(height: Space.lg),
@@ -406,7 +486,7 @@ class _PluginsPageState extends State<PluginsPage> {
       child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Expanded(child: list),
         AnimatedContainer(
-          duration: Motion.medium4,
+          duration: Motion.durationOf(context, Motion.medium4),
           curve: Motion.emphasized,
           width: _picked == null ? 0 : paneW + pad,
           child: ClipRect(
@@ -425,12 +505,12 @@ class _PluginsPageState extends State<PluginsPage> {
     );
   }
 
-  Widget _installed(PluginStore store, double pad, double width, bool wide) {
+  Widget _installed(PluginStore store, List<SourcePlugin> sources, double pad, double width, bool wide) {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
-    if (!store.loaded) return const CenteredLoader();
-    if (store.error != null && store.installed.isEmpty) return ErrorState(error: store.error!, onRetry: store.load);
-    if (store.installed.isEmpty) {
+    if (sources.isEmpty && store.installed.isEmpty) {
+      if (!store.loaded) return const CenteredLoader();
+      if (store.error != null) return ErrorState(error: store.error!, onRetry: store.load);
       return EmptyState(
         icon: Icons.extension_outlined,
         title: l10n.pluginsNoneInstalled,
@@ -444,7 +524,13 @@ class _PluginsPageState extends State<PluginsPage> {
       (l10n.commonDisabled, store.installed.where((p) => p['state'] == 'disabled').toList()),
     ];
     final flat = [for (final (_, items) in groups) ...items];
-    final sel = flat.firstWhere((p) => p['id'] == _selected, orElse: () => flat.first);
+    final sourceSelection = _selected?.source == true
+        ? sources.where((p) => p.id == _selected?.id).firstOrNull
+        : null;
+    final selectedAgent = _selected?.source == false
+        ? flat.where((p) => p['id'] == _selected?.id).firstOrNull ?? flat.firstOrNull
+        : flat.firstOrNull;
+    final selectedSource = sourceSelection ?? (selectedAgent == null ? sources.firstOrNull : null);
     Future<void> toggle(Map<String, dynamic> p, bool v) async {
       try {
         await store.update('${p['id']}', {'enabled': v});
@@ -453,14 +539,36 @@ class _PluginsPageState extends State<PluginsPage> {
       }
     }
 
+    Widget heading(String title, int count) => Padding(
+          padding: const EdgeInsets.fromLTRB(Space.md, Space.md, 0, Space.sm),
+          child: Text('$title · $count', style: tt.labelLarge?.copyWith(color: cs.onSurfaceVariant)),
+        );
+
     List<Widget> rows({required bool cards}) => [
           PluginPageLauncher(store: store),
+          if (sources.isNotEmpty) ...[
+            heading(l10n.sourcesMarketTitle, sources.length),
+            for (final p in sources)
+              Padding(
+                padding: EdgeInsets.only(bottom: cards ? Space.sm : Space.xs),
+                child: cards
+                    ? SourcePluginCard(key: ValueKey(p.id), plugin: p)
+                    : _InstalledRow(
+                        plugin: {
+                          'id': p.id,
+                          'icon': p.icon.isEmpty ? 'school' : p.icon,
+                          'title': p.title,
+                          'summary': p.enabled ? l10n.sourcesVersion(p.version) : l10n.sourcesDisabled,
+                          'state': p.enabled ? 'enabled' : 'disabled',
+                        },
+                        selected: p == selectedSource,
+                        onTap: () => setState(() => _selected = (id: p.id, source: true)),
+                      ),
+              ),
+          ],
           for (final (title, items) in groups)
             if (items.isNotEmpty) ...[
-              Padding(
-                padding: const EdgeInsets.fromLTRB(Space.md, Space.md, 0, Space.sm),
-                child: Text('$title · ${items.length}', style: tt.labelLarge?.copyWith(color: cs.onSurfaceVariant)),
-              ),
+              heading(title, items.length),
               for (final p in items)
                 Padding(
                   padding: EdgeInsets.only(bottom: cards ? Space.sm : Space.xs),
@@ -468,8 +576,10 @@ class _PluginsPageState extends State<PluginsPage> {
                     plugin: p,
                     card: cards,
                     update: _listing('${p['id']}')?['update'] == true,
-                    selected: !cards && p == sel,
-                    onTap: cards ? () => _openDetail(_listing('${p['id']}') ?? p) : () => setState(() => _selected = '${p['id']}'),
+                    selected: !cards && selectedSource == null && p == selectedAgent,
+                    onTap: cards
+                        ? () => _openDetail(_listing('${p['id']}') ?? p)
+                        : () => setState(() => _selected = (id: '${p['id']}', source: false)),
                     onToggle: cards && p['state'] != 'needs_consent' ? (v) => toggle(p, v) : null,
                   ),
                 ),
@@ -494,7 +604,11 @@ class _PluginsPageState extends State<PluginsPage> {
             child: ListView(padding: const EdgeInsets.only(bottom: Space.xl), children: rows(cards: false)),
           ),
           const SizedBox(width: Space.md),
-          Expanded(child: _pane(_listing('${sel['id']}') ?? sel)),
+          Expanded(
+            child: selectedSource != null
+                ? ListView(children: [SourcePluginCard(key: ValueKey(selectedSource.id), plugin: selectedSource)])
+                : _pane(_listing('${selectedAgent!['id']}') ?? selectedAgent),
+          ),
         ]),
       ),
     );
@@ -532,6 +646,11 @@ class _SourcesMenu extends StatelessWidget {
           child: Text(l10n.pluginsInstallFrom),
         ),
         const Divider(height: Space.sm),
+        MenuItemButton(
+          leadingIcon: const Icon(Icons.route_outlined, size: 20),
+          onPressed: context.select<AppState, bool>((a) => a.connected) ? () => openMirrors(context, changed: onChanged) : null,
+          child: Text(l10n.sourcesMirrors),
+        ),
         MenuItemButton(
           leadingIcon: const Icon(Icons.refresh_rounded, size: 20),
           onPressed: store.ready ? onChanged : null,
@@ -655,53 +774,6 @@ class _InstalledRow extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-/// The plugin's icon on a tonal, softly scalloped shape. With [id] the tone
-/// rotates among primary, secondary and tertiary so neighbours differ.
-class PluginGlyph extends StatelessWidget {
-  const PluginGlyph({super.key, required this.icon, this.id, this.size = 48, this.muted = false, this.color, this.onColor});
-  final Object? icon, id;
-  final double size;
-  final bool muted;
-  final Color? color, onColor;
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final shape = size >= 64
-        ? const StarBorder(points: 9, innerRadiusRatio: 0.86, pointRounding: 0.55, valleyRounding: 0.45)
-        : RoundedRectangleBorder(borderRadius: BorderRadius.circular(size * 0.32)) as ShapeBorder;
-    final image = pluginIconImage(icon);
-    if (image != null) {
-      // A logo keeps its own colors on white, in light and dark themes.
-      final mark = image.svg
-          ? SvgPicture.memory(image.bytes, fit: BoxFit.contain)
-          : Image.memory(image.bytes, fit: BoxFit.contain, gaplessPlayback: true, filterQuality: FilterQuality.medium);
-      return Container(
-        width: size,
-        height: size,
-        padding: EdgeInsets.all(size * (size >= 64 ? 0.2 : 0.12)),
-        decoration: ShapeDecoration(color: Colors.white, shape: shape),
-        child: Opacity(opacity: muted ? 0.5 : 1, child: mark),
-      );
-    }
-    final (bg, fg) = muted
-        ? (cs.surfaceContainerHighest, cs.outline)
-        : color != null
-            ? (color!, onColor ?? cs.onPrimaryContainer)
-            : switch (id == null ? 0 : '$id'.codeUnits.fold(0, (a, b) => a + b) % 3) {
-                0 => (cs.primaryContainer, cs.onPrimaryContainer),
-                1 => (cs.secondaryContainer, cs.onSecondaryContainer),
-                _ => (cs.tertiaryContainer, cs.onTertiaryContainer),
-              };
-    return Container(
-      width: size,
-      height: size,
-      decoration: ShapeDecoration(color: bg, shape: shape),
-      child: Icon(pluginIcon(icon), size: size * 0.5, color: fg),
     );
   }
 }
@@ -1091,6 +1163,7 @@ class ConsentDialog extends StatelessWidget {
     final added = {for (final p in jsonList(update?['added_permissions'])) '$p'};
     final perms = [for (final p in jsonList(m['permissions'])) (p as Map).cast<String, dynamic>()];
     final official = preview['official'] == true;
+    final community = preview['community'] == true;
     return AlertDialog(
       icon: PluginGlyph(icon: m['icon'], size: 56),
       title: Text(update == null ? l10n.pluginsInstallTitle(m['title']) : l10n.pluginsUpdateTitle(m['title'])),
@@ -1112,7 +1185,7 @@ class ConsentDialog extends StatelessWidget {
                   Icon(Icons.shield_outlined, size: 18, color: cs.onTertiaryContainer),
                   const SizedBox(width: Space.sm),
                   Expanded(
-                    child: Text(l10n.pluginsThirdPartyWarning(preview['source']),
+                    child: Text(community ? l10n.pluginsCommunityWarning : l10n.pluginsThirdPartyWarning(preview['source']),
                         style: tt.bodySmall?.copyWith(color: cs.onTertiaryContainer)),
                   ),
                 ]),

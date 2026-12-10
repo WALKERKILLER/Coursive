@@ -3,12 +3,25 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../lib/features/study_canvas/study_document.dart';
-import '../lib/features/study_canvas/study_query.dart';
-import 'study_canvas_ui_test.dart' as fixture;
+import 'package:coursive/features/study_canvas/study_document.dart';
+import 'package:coursive/features/study_canvas/study_query.dart';
+import 'support/study_canvas.dart' as fixture;
 
 class StaleConversationApi extends fixture.FixtureApi {
-  StaleConversationApi(super.doc);
+  StaleConversationApi(Map<String, dynamic> data)
+    : super({
+        ...data,
+        'objects': [
+          ...data['objects'],
+          StudyCard(
+            id: 'archive',
+            type: 'conversation',
+            layer: 'main',
+            rect: const Rect.fromLTWH(0, 0, 200, 160),
+            conversationId: 'saved',
+          ).json(),
+        ],
+      });
   @override
   Future<dynamic> studyConversation(String lecture, String id) async => {
     'version': 1,
@@ -151,9 +164,7 @@ void main() {
         }
         final api = StaleLectureApi(d.json());
         await fixture.open(t, api);
-        await t.tap(find.byTooltip('添加模块'));
-        await t.pumpAndSettle();
-        await t.tap(find.widgetWithText(PopupMenuItem<String>, 'AI 对话'));
+        await t.tap(find.byKey(const ValueKey('study-ai-tab')));
         await t.pumpAndSettle();
         expect(api.request, isNull);
         expect(api.conversations.values.single['draft'], '保留我的问题');
@@ -243,9 +254,7 @@ void main() {
         );
       final api = StaleConversationApi(d.json());
       final key = await fixture.open(t, api);
-      await t.tap(find.byTooltip('添加模块'));
-      await t.pumpAndSettle();
-      await t.tap(find.widgetWithText(PopupMenuItem<String>, 'AI 对话'));
+      await t.tap(find.byKey(const ValueKey('study-ai-tab')));
       await t.pumpAndSettle();
       expect(find.text('无效的学习画布'), findsNothing);
       expect(find.textContaining('已移除失效'), findsOneWidget);

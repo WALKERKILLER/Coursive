@@ -34,9 +34,17 @@ The workflow picks the version, opens a draft pre-release on the current `dev` c
 
 The stable packages are rebuilt from the merge commit, whose files equal the pre-release's, because the version is compiled into each package.
 
+## The latest channel
+
+The pre-release `latest` holds copies of the current packages under names without a version, such as `coursive-windows-x64-setup.exe`, so `https://github.com/WALKERKILLER/Coursive/releases/download/latest/<name>` always fetches the current build. The website links there. The current release is the newest stable release, or the newest pre-release while there is no stable release yet.
+
+[scripts/release-latest.mjs](../scripts/release-latest.mjs) keeps it, through [release-latest.yml](../.github/workflows/release-latest.yml), which both release workflows call after publishing and which then rebuilds the website. It copies each package only after checking it against the size and SHA-256 that GitHub records, adds the download probe and a `SHA256SUMS.txt`, skips files that already match and removes files the current release no longer has. A comment in the notes records which release the channel holds; the script never moves the channel to an older version and leaves alone a `latest` release without that comment. Run it by hand with `gh workflow run release-latest.yml --ref dev`, or preview it with `node scripts/release-latest.mjs --dry-run`.
+
+`latest` is the only release whose files change after publishing. Its tag does not start with `v`, so the build number, the update check and the version rules ignore it, and it stays a pre-release so that GitHub's Latest badge stays on the real release. Its tag and source archives stay on the commit where the channel was created.
+
 ## Recovery
 
 - A failed build leaves its release a draft and creates no tag. Re-run the failed jobs of the same run: packages are re-attached with `--clobber` and the draft is published when they all succeed.
 - **Release / Publish** can be run on `main` from Actions to retry the newest promotion; it reuses that promotion's draft.
-- A published release is never rebuilt, re-tagged or edited to different packages. A broken release is followed by a new version.
+- A published release is never rebuilt, re-tagged or edited to different packages; `latest` is the exception. A broken release is followed by a new version. A failed channel refresh leaves the previous files in place; run **Release / Latest** again.
 - Without the Android signing secrets the APKs carry a debug signature; see the Android job in [build.yml](../.github/workflows/build.yml).

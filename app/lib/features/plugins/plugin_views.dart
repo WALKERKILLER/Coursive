@@ -8,10 +8,11 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/api.dart';
 import '../../core/plugins.dart';
 import '../../theme/tokens.dart';
-import '../../widgets/coursive_markdown.dart';
+import '../../core/study_reference.dart' show CoursiveRef;
+import '../../widgets/plugin_glyph.dart';
 import '../../widgets/states.dart';
-import '../library/note_reader.dart' show openRef;
-import '../practice/quiz.dart' show askInSheet;
+import '../../core/reference_navigation.dart';
+import '../assistant/assistant_presentation.dart' show askInSheet;
 import '../../l10n/l10n.dart';
 
 /// Renders one declarative view. Plugins send data, never UI code; the app

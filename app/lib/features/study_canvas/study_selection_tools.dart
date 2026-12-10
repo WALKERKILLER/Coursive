@@ -60,71 +60,117 @@ extension _StudySelectionTools on StudyCanvasState {
     );
   }
 
+  bool get _canDuplicateSelection =>
+      _detail.strokeIds.isNotEmpty ||
+      document!.cards.any(
+        (c) => _selection.contains(c.id) && c.duplicable,
+      );
+
+  Future<void> _setSelectionWidth() async {
+    final w = await showDialog<double>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: Text(l10n.studySelectionWidth),
+        children: [
+          for (final width in [1.0, 2.0, 3.0, 5.0, 8.0, 12.0])
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(ctx, width),
+              child: Text('${width.toInt()}'),
+            ),
+        ],
+      ),
+    );
+    if (!mounted || w == null || _selectionBounds == null) return;
+    final r = _selectionBounds!;
+    document!.checkpoint();
+    _transformSelection(r, r, width: w);
+  }
+
   /// Editing actions for a selection, behind the bar's 「…」.
-  Widget _selectionActions() {
+  Widget _selectionActions({StudyCard? directCard}) {
     final content = _selection.isNotEmpty || _detail.strokeIds.isNotEmpty;
     final ink = _detail.strokeIds.isNotEmpty;
     return PopupMenuButton<String>(
-      key: const ValueKey('study-selection-actions'),
+      key: ValueKey(directCard == null ? 'study-selection-actions' : 'study-card-selection-more'),
       tooltip: l10n.studySelectionMore,
+      style: _actionBarButtonStyle(context),
       enabled: !_selectionBusy,
-      icon: Icon(_selectionBusy ? Icons.hourglass_top : Icons.more_horiz),
+      icon: Icon(
+        _selectionBusy ? Icons.hourglass_top : Icons.more_horiz,
+        size: 17,
+      ),
       itemBuilder: (_) => [
-        PopupMenuItem(value: 'copy', enabled: content, child: const Text('复制')),
-        PopupMenuItem(
-          value: 'paste',
-          enabled: _copiedBounds != null,
-          child: const Text('粘贴'),
-        ),
-        PopupMenuItem(
-          value: 'duplicate',
-          enabled: content,
-          child: const Text('副本'),
-        ),
-        const PopupMenuDivider(),
-        PopupMenuItem(value: 'rotate', child: Text(l10n.studyRotateSelection)),
-        PopupMenuItem(
-          value: 'shape',
-          enabled: ink,
-          child: Text(l10n.studyEditShape),
-        ),
-        PopupMenuItem(
-          value: 'recognize',
-          enabled: ink,
-          child: Text(l10n.studyRecognizeInk),
-        ),
-        if (_linkStart != null)
+        if (content) PopupMenuItem(value: 'export-md', child: Text(l10n.studyExportSelectedMarkdown)),
+        if (directCard == null) ...[
+          if (ink && !widget.standalone)
+            PopupMenuItem(value: 'excerpt', child: Text(l10n.studyExcerpt)),
+          if (content && _linkStart == null)
+            PopupMenuItem(value: 'relate', child: Text(l10n.studyRelate)),
+          if (ink) PopupMenuItem(value: 'width', child: Text(l10n.studySelectionWidth)),
           PopupMenuItem(
-            value: 'cancel-link',
-            child: Text(l10n.studyLinkCancel),
+            value: 'duplicate',
+            enabled: _canDuplicateSelection,
+            child: Text(l10n.studyDuplicateCard),
           ),
-        PopupMenuItem(
-          value: 'filters',
-          child: Text(l10n.studySelectionFilters),
-        ),
-        const PopupMenuDivider(),
-        PopupMenuItem(
-          value: 'delete',
-          enabled: content,
-          child: const Text('删除'),
-        ),
+          const PopupMenuDivider(),
+          PopupMenuItem(value: 'rotate', child: Text(l10n.studyRotateSelection)),
+          PopupMenuItem(
+            value: 'upright',
+            enabled: _selection.length == 1,
+            child: Text(l10n.studyRestoreUpright),
+          ),
+          PopupMenuItem(
+            value: 'shape',
+            enabled: ink,
+            child: Text(l10n.studyEditShape),
+          ),
+          if (_linkStart != null)
+            PopupMenuItem(
+              value: 'cancel-link',
+              child: Text(l10n.studyLinkCancel),
+            ),
+          PopupMenuItem(
+            value: 'filters',
+            child: Text(l10n.studySelectionFilters),
+          ),
+          const PopupMenuDivider(),
+          PopupMenuItem(
+            value: 'delete',
+            enabled: content,
+            child: Text(l10n.commonDelete),
+          ),
+        ],
         PopupMenuItem(value: 'clear', child: Text(l10n.studySelectionClear)),
       ],
       onSelected: (value) {
         switch (value) {
-          case 'copy':
-            _copySelection();
-          case 'paste':
-            _pasteSelection();
+          case 'export-md':
+            _selectionJob(_exportSelectionMarkdown);
           case 'duplicate':
-            _copySelection();
-            _pasteSelection();
+            _duplicateSelection();
           case 'rotate':
             _selectionJob(_rotateSelected);
+          case 'upright':
+            final d = document!;
+            final card = d.cards.where((c) => _selection.contains(c.id)).single;
+            final session = StudyTransformSession(
+              d,
+              Set.of(_selection),
+              {},
+              pivot: card.rect.center,
+            );
+            session.preview(angle: -StudyCardTransform(card).angle);
+            session.commit();
+            _scene.value++;
+            _update(() {});
           case 'shape':
             _selectionJob(_editSelectedShape);
-          case 'recognize':
-            _selectionJob(_recognizeSelectedInk);
+          case 'excerpt':
+            unawaited(_captureRegionCard());
+          case 'relate':
+            _selectionJob(_linkSelection);
+          case 'width':
+            unawaited(_setSelectionWidth());
           case 'cancel-link':
             _update(() {
               _linkStart = null;
@@ -166,7 +212,7 @@ extension _StudySelectionTools on StudyCanvasState {
     if (!await flush()) throw FormatException(l10n.studySelectionChanged);
     if (!mounted) return [];
     query['revision'] = document!.revision;
-    final context = await widget.api.studyContext(widget.ctl.lectureId, query);
+    final context = await widget.api.studyContext(widget.apiWorkspace, query);
     return [
       for (final s in context['sources'] as List? ?? [])
         StudyAnchor.fromJson(s['anchor'] as Map),
@@ -177,6 +223,15 @@ extension _StudySelectionTools on StudyCanvasState {
     Rect region, {
     List<Offset> polygon = const [],
   }) async {
+    _update(() => _visibility.capture = region);
+    try {
+      return await _paintRegion(region, polygon);
+    } finally {
+      if (mounted) _update(() => _visibility.capture = null);
+    }
+  }
+
+  Future<Uint8List> _paintRegion(Rect region, List<Offset> polygon) async {
     final d = document!;
     await WidgetsBinding.instance.endOfFrame;
     if (!mounted) throw FormatException(l10n.studySelectionChanged);
@@ -329,6 +384,8 @@ extension _StudySelectionTools on StudyCanvasState {
     await flush();
   }
 
+  Widget _rotationHandle() => _transformFrame();
+
   Future<void> _rotateSelected() async {
     final d = document!;
     if (!d.canRotateSelection(_selection, _detail.strokeIds))
@@ -355,8 +412,7 @@ extension _StudySelectionTools on StudyCanvasState {
     final ink = d.strokes
         .where((s) => _detail.strokeIds.contains(s.id))
         .toList();
-    if (_selection.isNotEmpty ||
-        ink.isEmpty ||
+    if (ink.isEmpty ||
         ink.map((s) => s.gesture).toSet().length != 1 ||
         ink.any((s) => !d.editable(s.layer)))
       throw FormatException(l10n.studyShapeUnavailable);

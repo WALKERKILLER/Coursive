@@ -5,7 +5,8 @@ import (
 	"errors"
 	"net/http"
 	"path/filepath"
-	"sort"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/walkerkiller/coursive/daemon/internal/library"
@@ -77,7 +78,7 @@ func lmsErr(err error) error {
 		return nil
 	case errors.Is(err, lms.ErrNotFound):
 		return apiError{http.StatusNotFound, err.Error()}
-	case errors.Is(err, lms.ErrNoSource):
+	case errors.Is(err, lms.ErrNoSource), errors.Is(err, lms.ErrAssignmentChanged):
 		return apiError{http.StatusConflict, err.Error()}
 	}
 	return err
@@ -93,7 +94,7 @@ func (s *Server) lmsSync(ctx context.Context) error {
 	s.lmsLink(ctx)
 	err := s.LMS.Sync(ctx)
 	if s.lmsLink(ctx) {
-		s.Bus.Publish("schedule_changed", map[string]string{"id": "lms"})
+		s.scheduleChanged("lms")
 	}
 	return err
 }
@@ -136,7 +137,7 @@ func (s *Server) lmsSetLink(_ http.ResponseWriter, r *http.Request) (any, error)
 		s.lmsLink(r.Context())
 	}
 	s.Bus.Publish("lms_changed", map[string]string{"what": "links", "source": in.Source})
-	s.Bus.Publish("schedule_changed", map[string]string{"id": "lms"})
+	s.scheduleChanged("lms")
 	return map[string]any{"sources": s.LMS.Status()}, nil
 }
 
@@ -157,7 +158,8 @@ func (s *Server) lmsDownload(_ http.ResponseWriter, r *http.Request) (any, error
 		return nil, lmsErr(lms.ErrNotFound)
 	}
 	rel := "学习平台/" + library.Sanitize(name, "课程-"+in.Course)
-	if c := s.LMS.LinkedCourse(in.Source, in.Course); c != "" {
+	linked := s.LMS.LinkedCourse(in.Source, in.Course)
+	if c := linked; c != "" {
 		if dir, err := s.Lib.EnsureCourse(ctx, c); err == nil {
 			rel = dir + "/学习平台"
 		}
@@ -169,7 +171,13 @@ func (s *Server) lmsDownload(_ http.ResponseWriter, r *http.Request) (any, error
 	if err != nil {
 		return nil, lmsErr(err)
 	}
-	return map[string]string{"path": rel + "/" + filepath.Base(p)}, nil
+	source := rel + "/" + filepath.Base(p)
+	if linked != "" && strings.HasPrefix(rel, "courses/") {
+		if err := s.Lib.PublishPlatformMaterial(dctx, linked, source); err != nil {
+			return nil, materialError(err)
+		}
+	}
+	return map[string]string{"path": source}, nil
 }
 
 // ---- schedule merge ----
@@ -217,30 +225,11 @@ func mergeSchedule(a, b []store.ScheduleItem) []store.ScheduleItem {
 		return a
 	}
 	out := append(a, b...)
-	sort.SliceStable(out, func(i, j int) bool {
-		x, y := out[i], out[j]
-		if x.DueDate != y.DueDate {
-			return x.DueDate < y.DueDate
-		}
-		if (x.DueTime == "") != (y.DueTime == "") {
-			return x.DueTime == ""
-		}
-		if x.DueTime != y.DueTime {
-			return x.DueTime < y.DueTime
-		}
-		return x.CreatedAt < y.CreatedAt
-	})
+	slices.SortStableFunc(out, store.CompareScheduleItems)
 	return out
 }
 
 func (s *Server) lmsScheduleItem(ctx context.Context, id string) (store.ScheduleItem, error) {
-	for _, it := range s.lmsItems(ctx, store.ScheduleQuery{}) {
-		if it.ID == id {
-			return it, nil
-		}
-	}
-	// An assignment outside the due-dated schedule view (for example one
-	// without a due date) still needs an acknowledgement after a local change.
 	if s.LMS == nil {
 		return store.ScheduleItem{}, lmsErr(lms.ErrNotFound)
 	}
@@ -249,22 +238,19 @@ func (s *Server) lmsScheduleItem(ctx context.Context, id string) (store.Schedule
 		return store.ScheduleItem{}, lmsErr(err)
 	}
 	title := it.CourseName
-	if cs, err := s.St.Courses(ctx); err == nil {
-		for _, c := range cs {
-			if c.ID == it.CourseID {
-				title = c.Title
-				if c.Alias != "" {
-					title = c.Alias
-				}
-				break
+	if it.CourseID != "" {
+		if c, err := s.St.Course(ctx, it.CourseID); err == nil {
+			title = c.Title
+			if c.Alias != "" {
+				title = c.Alias
 			}
 		}
 	}
 	return lmsScheduleEntry(it, title), nil
 }
 
-// patchLMSItem changes only local state of an assignment: done, or
-// hidden: false to undo a delete.
+// patchLMSItem changes local completion, optionally using the confirmation
+// snapshot, or unhides an assignment.
 func (s *Server) patchLMSItem(r *http.Request, id string) (any, error) {
 	var p map[string]any
 	if err := decode(r, &p); err != nil {
@@ -272,10 +258,25 @@ func (s *Server) patchLMSItem(r *http.Request, id string) (any, error) {
 	}
 	done, isDone := p["done"].(bool)
 	hidden, isHidden := p["hidden"].(bool)
+	rawBase, hasBase := p["base"]
 	var err error
 	switch {
-	case len(p) == 1 && isDone:
-		err = s.LMS.SetDone(id, done)
+	case isDone && (len(p) == 1 || (len(p) == 2 && hasBase)):
+		var base *lms.CompletionBase
+		if hasBase {
+			snapshot, _ := rawBase.(map[string]any)
+			title, hasTitle := snapshot["title"].(string)
+			course, hasCourse := snapshot["course_id"].(string)
+			date, hasDate := snapshot["due_date"].(string)
+			at, hasTime := snapshot["due_time"].(string)
+			wasDone, hasDone := snapshot["done"].(bool)
+			if snapshot["source"] != "lms" || snapshot["kind"] != "homework" ||
+				!hasTitle || !hasCourse || !hasDate || !hasTime || !hasDone {
+				return nil, badRequest("作业确认记录无效，请重新查看")
+			}
+			base = &lms.CompletionBase{Title: title, CourseID: course, DueDate: date, DueTime: at, Done: wasDone}
+		}
+		err = s.LMS.SetDone(id, done, base)
 	case len(p) == 1 && isHidden && !hidden:
 		err = s.LMS.Unhide(id)
 	default:
@@ -284,6 +285,6 @@ func (s *Server) patchLMSItem(r *http.Request, id string) (any, error) {
 	if err != nil {
 		return nil, lmsErr(err)
 	}
-	s.Bus.Publish("schedule_changed", map[string]string{"id": id})
+	s.scheduleChanged(id)
 	return s.lmsScheduleItem(r.Context(), id)
 }

@@ -2,17 +2,20 @@
 // plugins as Pi inline extensions with a permission-gated Coursive API.
 // Contract: docs/specs/0004-plugin-platform.md; why Pi extensions:
 // docs/decisions/0005-plugins-as-pi-extensions-with-declarative-views.md
+import { readStoredJSON } from "./stored-json.mjs";
+import { replaceFile, settleFileWrites } from "./atomic-file.mjs";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { spawn as spawnProcess, execFile } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
-import { chmod, cp, lstat, mkdir, readdir, readFile, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
+import { chmod, cp, lstat, mkdir, readdir, readFile, realpath, rename, rm, stat } from "node:fs/promises";
 import { extname, isAbsolute, join, normalize, relative, resolve, sep } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { fileURLToPath } from "node:url";
+import { loadPluginModule } from "./plugin-module.mjs";
 import { promisify } from "node:util";
 import { problems, satisfiesApi, trimDotSlash } from "./plugin-manifest.mjs";
 
-export const PLUGIN_API_VERSION = "1.0.0";
+export const PLUGIN_API_VERSION = "1.1.0";
 // The manifest API a v3 package (`coursive.api`, docs/specs/0031-plugin-fabric-core.md)
 // is checked against. A v1 package keeps `engine` against PLUGIN_API_VERSION.
 export const HOST_API_VERSION = "3.0.0";
@@ -325,7 +328,8 @@ function manifestV1(pkg) {
 		pages: list(c.pages, "contributes.pages").map((e) => entry(e, "pages", () => ({}))),
 		blocks: list(c.blocks, "contributes.blocks").filter((v) => views.includes(v)),
 	};
-	if (!engineSatisfied(m.engine)) throw Object.assign(bad(`需要插件接口 ${m.engine}，当前为 ${PLUGIN_API_VERSION}`), { incompatible: true });
+	// The optional course context extends, and still supports, the 1.0 API.
+	if (!engineSatisfied(m.engine) && !engineSatisfied(m.engine, "1.0.0")) throw Object.assign(bad(`需要插件接口 ${m.engine}，当前为 ${PLUGIN_API_VERSION}`), { incompatible: true });
 	return {
 		...base,
 		schema: 1,
@@ -524,15 +528,17 @@ export class PluginHost {
 	 * @param {(e: object) => void} [o.notify] plugin events for the app
 	 * @param {(sessionId: string) => any} [o.convOf] conversation for a session id (tool guard)
 	 * @param {(conv: any, tool: object) => object} [o.guard] wraps a tool with the turn budget
+	 * @param {(method: string, path: string, body?: any) => Promise<any>} [o.hostDaemon] daemon client for host-only routes (index installs)
 	 * @param {Function} [o.fetch] for user catalogs
 	 * @param {number} [o.actionTimeoutMs] how long an action may run
 	 */
-	constructor({ dataDir, libraryRoot, bundledDir, daemon, notify = () => {}, convOf = () => null, guard = (_c, t) => t, fetch = globalThis.fetch, actionTimeoutMs = ACTION_TIMEOUT_MS }) {
+	constructor({ dataDir, libraryRoot, bundledDir, daemon, hostDaemon = daemon, notify = () => {}, convOf = () => null, guard = (_c, t) => t, fetch = globalThis.fetch, actionTimeoutMs = ACTION_TIMEOUT_MS }) {
 		this.root = join(dataDir, "plugins");
 		this.stateFile = join(dataDir, "plugins.json");
 		this.libraryRoot = libraryRoot;
 		this.bundledDir = bundledDir;
 		this.daemon = daemon;
+		this.hostDaemon = hostDaemon;
 		this.notify = notify;
 		this.convOf = convOf;
 		this.guard = guard;
@@ -559,10 +565,7 @@ export class PluginHost {
 	}
 
 	async save() {
-		const tmp = `${this.stateFile}.tmp`;
-		await writeFile(tmp, JSON.stringify({ schema: "coursive/plugins@1", ...this.state }, null, 1), { mode: PRIVATE });
-		await chmod(tmp, PRIVATE);
-		await rename(tmp, this.stateFile);
+		await replaceFile(this.stateFile, JSON.stringify({ schema: "coursive/plugins@1", ...this.state }, null, 1));
 	}
 
 	// ---- packages and catalogs ----
@@ -598,10 +601,51 @@ export class PluginHost {
 		return out;
 	}
 
+	/**
+	 * The plugins of the signed plugin index that run here, newest version this
+	 * host supports. The daemon verifies the index; community plugins in it are
+	 * reviewed before they are listed, so they install without 允许第三方插件.
+	 */
+	async indexCatalog() {
+		const data = await this.daemon("GET", "/api/plugins/index");
+		const out = [];
+		for (const e of Array.isArray(data?.plugins) ? data.plugins : []) {
+			if (!ID.test(e.id ?? "")) continue;
+			const v = (Array.isArray(e.versions) ? e.versions : [])
+				.filter((x) => typeof x?.version === "string" && (satisfiesApi(x.engine, HOST_API_VERSION) || engineSatisfied(x.engine)))
+				.sort((a, b) => compareVersions(b.version, a.version))[0];
+			if (!v) continue;
+			const official = e.official === true;
+			out.push({
+				id: e.id,
+				version: v.version,
+				title: String(e.title ?? e.id).slice(0, 24),
+				summary: String(e.summary ?? "").slice(0, 80),
+				icon: /^[a-z_0-9]{1,40}$/.test(e.icon ?? "") ? e.icon : "extension",
+				categories: (Array.isArray(e.categories) ? e.categories : []).filter((x) => x in CATEGORIES),
+				author: String(e.author ?? ""),
+				homepage: typeof e.homepage === "string" && e.homepage.startsWith("https://") ? e.homepage : undefined,
+				source: `index:${e.id}@${v.version}`,
+				official,
+				community: !official,
+				catalog: official ? "official" : "社区插件",
+			});
+		}
+		return { entries: out, notice: typeof data?.notice === "string" ? data.notice : "" };
+	}
+
 	/** Every catalog's plugins with install state; user catalogs that fail to load are reported. */
 	async catalog() {
 		const entries = await this.officialCatalog();
 		const errors = [];
+		let index = { notice: "", error: "" };
+		try {
+			const listed = await this.indexCatalog();
+			index.notice = listed.notice;
+			for (const e of listed.entries) if (!entries.some((x) => x.id === e.id)) entries.push(e);
+		} catch (err) {
+			index.error = String(err?.message ?? err).slice(0, 200);
+		}
 		for (const c of this.state.catalogs) {
 			try {
 				const res = await this.fetch(c.url, { signal: AbortSignal.timeout(15_000) });
@@ -630,6 +674,7 @@ export class PluginHost {
 			allow_third_party: this.state.allow_third_party,
 			catalogs: this.state.catalogs,
 			errors,
+			index,
 			plugins: entries.map((e) => {
 				const s = this.state.plugins[e.id];
 				return { ...e, installed: s ? { version: s.version, enabled: s.enabled } : null, update: s && e.version && compareVersions(e.version, s.version) > 0 };
@@ -667,15 +712,28 @@ export class PluginHost {
 	async preview(source) {
 		source = String(source ?? "").trim();
 		const official = source.startsWith("bundled:");
-		if (!official && !this.state.allow_third_party) throw bad("第三方插件未开启：设置 → 插件 → 允许第三方插件", 403);
+		const listed = /^index:([a-z][a-z0-9-]{1,31})@(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$/.exec(source);
+		if (source.startsWith("index:") && !listed) throw bad("插件目录来源应为 index:id@版本");
+		if (!official && !listed && !this.state.allow_third_party) throw bad("第三方插件未开启：设置 → 插件 → 允许第三方插件", 403);
 		const token = randomBytes(12).toString("hex");
 		const dir = join(this.root, "staging", token);
+		let community = false;
 		await mkdir(dir, { recursive: true });
 		try {
 			if (official) {
 				const rel = source.slice(8);
 				if (!ID.test(rel)) throw bad("官方插件不存在", 404);
 				await cp(join(this.bundledDir, rel), dir, { recursive: true });
+			} else if (listed) {
+				// The daemon downloads along the user's routes and checks the
+				// package against the signed index before handing it over.
+				const staged = await this.hostDaemon("POST", `/api/plugins/index/${listed[1]}/stage`, { version: listed[2] });
+				community = staged.official !== true;
+				try {
+					await cp(staged.dir, dir, { recursive: true });
+				} finally {
+					await this.hostDaemon("DELETE", `/api/plugins/index/staged/${encodeURIComponent(staged.token)}`).catch(() => {});
+				}
 			} else if (source.startsWith("path:")) {
 				const p = source.slice(5);
 				if (!isAbsolute(p)) throw bad("本地路径应为绝对路径");
@@ -693,9 +751,12 @@ export class PluginHost {
 				await execFileP("git", ["clone", "--depth", "1", "--branch", ref, "--", url, dir], { timeout: 120_000 });
 				await rm(join(dir, ".git"), { recursive: true, force: true });
 			} else {
-				throw bad("来源应为 bundled:、path:、npm: 或 git:");
+				throw bad("来源应为 bundled:、index:、path:、npm: 或 git:");
 			}
 			const manifest = await this.readManifest(dir);
+			if (listed && (manifest.id !== listed[1] || manifest.version !== listed[2])) {
+				throw bad(`插件包是 ${manifest.id}@${manifest.version}，目录登记的是 ${listed[1]}@${listed[2]}`);
+			}
 			if (!official && (await this.isOfficialId(manifest.id))) throw bad(`id ${manifest.id} 属于官方插件`);
 			const web = await webIndex(dir, manifest.web);
 			const old = this.state.plugins[manifest.id];
@@ -704,6 +765,8 @@ export class PluginHost {
 			return {
 				token,
 				official,
+				// From the signed index's reviewed community section.
+				community,
 				source,
 				manifest: publicManifest(manifest),
 				update: old ? { from: old.version, added_permissions: manifest.permissions.filter((p) => !old.granted.includes(p)) } : null,
@@ -792,7 +855,9 @@ export class PluginHost {
 		await this.save();
 		await this.reload();
 		if (!s.source.startsWith("bundled:")) await rm(join(this.root, "pkgs", id), { recursive: true, force: true });
-		await rm(join(this.root, "data", id), { recursive: true, force: true });
+		const dataDir = join(this.root, "data", id);
+		await settleFileWrites(join(dataDir, "storage.json"));
+		await rm(dataDir, { recursive: true, force: true });
 	}
 
 	// ---- runtime ----
@@ -857,7 +922,7 @@ export class PluginHost {
 				rec.skills = await readSkills(dir, rec.manifest.skills);
 				if (!rec.manifest.agent) continue;
 				rec.coursive = this.coursiveApi(rec);
-				const mod = await import(`${pathToFileURL(join(dir, rec.manifest.agent)).href}?g=${this.generation}`);
+				const mod = await loadPluginModule(join(dir, rec.manifest.agent), this.generation);
 				if (mod.default !== undefined && typeof mod.default !== "function") throw new Error("agent 模块的 default 导出应为函数 (pi, coursive)");
 				if (typeof mod.activate === "function") await mod.activate(rec.coursive);
 				if (typeof mod.default === "function") await mod.default(this.wrapPi(stubPi(), rec, true), rec.coursive);
@@ -872,11 +937,25 @@ export class PluginHost {
 	}
 
 	/** Pi inline extensions for a new conversation, one per loaded plugin. */
-	extensionFactories() {
+	extensionFactories(conversation) {
 		const out = [];
+		const host = this;
 		for (const [id, rec] of this.loaded) {
 			if (rec.error || typeof rec.mod?.default !== "function") continue;
-			out.push({ name: id, factory: (pi) => rec.mod.default(this.wrapPi(pi, rec, false), rec.coursive) });
+			const scopedApi = conversation?.kind === "course" && conversation.course_id
+				? Object.freeze({
+					...rec.coursive,
+					get currentCourseId() {
+						const state = host.state.plugins[id];
+						if (state?.enabled &&
+							rec.manifest.permissions.includes("library.read") &&
+							state.granted.includes("library.read")) {
+							return conversation.course_id;
+						}
+					},
+				})
+				: rec.coursive;
+			out.push({ name: id, factory: (pi) => rec.mod.default(this.wrapPi(pi, rec, false), scopedApi) });
 		}
 		return out;
 	}
@@ -941,6 +1020,13 @@ export class PluginHost {
 		};
 		const settings = () => host.state.plugins[id]?.settings ?? {};
 		const dataDir = join(host.root, "data", id);
+		const storageFile = join(dataDir, "storage.json");
+		const installation = host.state.plugins[id];
+		const checkStorageWrite = () => {
+			checkNotTimedOut();
+			checkNotInTask();
+			if (host.state.plugins[id] !== installation || !installation) throw bad("插件未安装", 404);
+		};
 		const ports = () => {
 			const out = new Set();
 			for (const [k, p] of Object.entries(m.settings.properties)) {
@@ -986,24 +1072,24 @@ export class PluginHost {
 				if (typeof dispose === "function") rec.effects.push(dispose);
 			},
 			storage: Object.freeze({
-				dir: async () => (checkNotInTask(), await mkdir(dataDir, { recursive: true }), dataDir),
+				dir: async () => (checkStorageWrite(), await mkdir(dataDir, { recursive: true }), dataDir),
 				get: async (key) => {
 					try {
-						return JSON.parse(await readFile(join(dataDir, "storage.json"), "utf8"))[key];
+						const entries = JSON.parse(await readFile(storageFile, "utf8"));
+						return Object.hasOwn(entries, key) ? entries[key] : undefined;
 					} catch {
 						return undefined;
 					}
 				},
 				set: async (key, value) => {
-					checkNotTimedOut();
-					checkNotInTask();
-					await mkdir(dataDir, { recursive: true });
-					let all = {};
-					try {
-						all = JSON.parse(await readFile(join(dataDir, "storage.json"), "utf8"));
-					} catch {}
-					all[key] = value;
-					await writeFile(join(dataDir, "storage.json"), JSON.stringify(all), { mode: PRIVATE });
+					checkStorageWrite();
+					await replaceFile(storageFile, async () => {
+						checkStorageWrite();
+						await mkdir(dataDir, { recursive: true });
+						const entries = await readStoredJSON(storageFile, {});
+						checkStorageWrite();
+						return JSON.stringify({ ...entries, [key]: value });
+					});
 				},
 			}),
 			async workspace(name) {

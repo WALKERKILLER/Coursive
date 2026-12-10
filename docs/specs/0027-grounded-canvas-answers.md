@@ -1,6 +1,7 @@
 # Grounded canvas answers and user-led source navigation
 
 Artifact-Version: 1
+Spec-Revision: 2
 Status: Approved
 Approved-By: maintainer (WALKERKILLER) through the settled decisions of [epic 18](https://github.com/WALKERKILLER/Coursive/issues/18) and sub-issues 19–22, with the explicit request to implement them on 2026-11-07; the pull request review confirms this record.
 
@@ -12,12 +13,14 @@ This contract extends [0020](0020-multimodal-canvas-agent.md) and [0021](0021-mo
 
 ## Contract
 
+The built-in drawer follows the [workspace scope and visual consent contract](0040-canvas-ai-drawer-and-layered-memory.md#workspace-tools). The selection rules below apply to selection-based runs.
+
 ### Selection and asking
 
-- A rectangle or lasso that partly covers a PDF, image or video card records only that object's normalized region; only a fully enclosed card is selected as a whole and can be moved. Ink is bound by stroke IDs. The original card and ink are never modified by asking.
-- A compact action bar sits 8 dp off the selection's top-right corner, flips below when the top is obstructed, keeps 12 dp from window edges, and offers 「问 AI」 (primary), 「摘录」 (capture the region as a sourced image card) and 「关联」 (region link), plus a menu for editing actions. Targets are at least 44 dp. Enter opens the question, Esc steps back. No radial menu.
+- A free lasso closes with a straight segment at pen lift. A rectangle or closed lasso selects every eligible card it touches, including contact with an edge or corner of a rotated card. A sole card with no selected ink shows its own frame and handles. Multiple cards or any selected ink keep the drawn outline. Ink is bound by stroke ID, including handwriting on a selected card. Asking binds each selected card as a whole source, with the displayed PDF page or video time. An attached screenshot uses this same source list.
+- A compact action bar sits 8 dp off the selection's top-right corner, flips below when the top is obstructed, keeps 12 dp from window edges, and offers 「问 AI」 (primary), 「摘录」 (capture the region as a sourced image card) and 「关联」 (region link), plus a menu for editing actions. Selection actions keep their 44 dp targets over the 32 dp bar. Hover and keyboard focus change the icon or label colour. A press dims it. The same feedback applies to the pen dock, navigation, zoom and card tools. Pens and colour samples retain their hue and dim on hover or press. See the [toolbar feedback example](../images/canvas-toolbar-feedback.png). Enter opens the question, Esc steps back. No radial menu.
 - 「问 AI」 expands into an in-place composer about 360 dp wide (at most 420 dp and the window width minus 24 dp). Chips name each bound source with its page, time range, stroke count or region and whether readable text is present; each chip can be removed, and 「+」 adds a card. Dropping a card on an existing conversation binds it without sending.
-- 「看图」 is off by default. While it is off, no selection screenshot is taken and requests carry `visuals: []`. Selections without readable text (ink, scanned pages) say so and offer to enable it; when enabled, the actual crop is previewed before sending. A send freezes the bound selection and revision. Failure keeps the draft, selection and video range and never records a duplicate successful turn; a revision conflict asks the learner to rebind. Collapsing the sidebar does not cancel a run.
+- A lasso containing an image or a scanned page starts with 「看图」 enabled so the assistant can inspect the whole selected original. The learner can turn it off before sending. Other selections start with it off. Explicitly enabling a selection screenshot previews its pixels before sending. The assistant can page through the source list and read additional text on demand at the bound revision. A send freezes the bound selection and revision. Failure keeps the draft, selection and video range and never records a duplicate successful turn; a revision conflict asks the learner to rebind. Collapsing the sidebar does not cancel a run.
 
 ### PDF region text
 
@@ -34,11 +37,13 @@ For a paged PDF, a region without a text range reads the page's real text boxes:
 
 - Markers render as numbered superscripts. Hover or keyboard focus highlights the cited passage on the canvas (the actual text lines, region, stroke bounds or video card) and previews its quote; it never moves the camera or a video. Offscreen sources get an edge indicator instead of a long line. Touch shows the preview on tap with an explicit locate action.
 - Activating a citation first validates workspace, object, visible layer, page text, quote, ink and time. Invalid evidence shows 「来源已失效」 or 「无法定位」 and pushes nothing. Valid evidence pushes a view bookmark (camera, zoom, selection, PDF reading page, video time, sidebar state; at most 10, oldest dropped) and flies to the target within the area left by the sidebar and safe insets, `zoom = min(availableW / targetW, availableH / targetH)` clamped to 0.05–2.0, instantly under reduced motion. Pen, touch, wheel or pinch input cancels a flight.
-- PDF page changes made by navigation are reading state: they add no undo entry and no document edit, and a return restores the page. A video citation seeks to the verified time and pauses; a return restores the earlier time only if the learner has not played or moved the video since. Citations to another lecture are not followed automatically.
-- 「返回原处」, Esc, Alt+← / ⌘[ and the system back action restore bookmarks in LIFO order.
+- PDF page changes made by navigation are reading state: they add no undo entry and no document edit, and a return restores the page. A video citation seeks to the verified time and pauses; a return restores the earlier time only if the learner has not played or moved the video since. Citations to another lecture are not followed automatically. A Markdown passage lands centered in the card’s reading viewport within its scroll limits.
+- Esc, Alt+← / ⌘[ and the system back action restore bookmarks in LIFO order.
 
 ### Answer provenance and pins
 
+- The arrow tool gives imported Markdown and pinned answers a native text selection. Selecting a passage opens actions to annotate, open a scoped question draft, or edit the Markdown. Annotations are ordinary local cards with a source quotation. Rendered selection offsets distinguish repeated words. Only a verified literal source range is used for exact text queries. Editing a card updates anchors in the unchanged prefix and suffix of its text. Imported files retain their original bytes.
+- The selection composer's 「生成」 menu offers 「生成讲义」 and 「整理提纲」. Handouts use the regular grounded answer run and render as Markdown. 「留在画布」 keeps the source anchors and makes up to two self-checks into inline exercises using the existing practice card. Each answer stays on its card. The learner can open a card-scoped aside, ask the assistant to check an answer or expand the next part of the handout.
 - An answer shows a coverage line (passages, transcript lines, inspected regions, stale citations) and its suggestions.
 - 「留在画布」 creates the editable text card through the existing undo path with the turn's anchors and `generation = "canvas-turn:<conversation_id>:<turn_id>"` (a stable hash when longer than 100 characters). The pinned card is found by generation, not by text: identical answers in different turns pin separately, a second click reveals the existing card, an edited card stays linked, and a deleted card can be pinned again. Placement avoids existing cards and ink near the source.
 

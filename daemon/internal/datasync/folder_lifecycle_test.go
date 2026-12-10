@@ -139,16 +139,15 @@ func TestFolderLocalReassignmentDoesNotDeleteSessionOrBlock(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(a.Roots.Data, "agent/course-sessions/local-pilot.json")); !os.IsNotExist(err) {
 		t.Fatal("empty export cache retained")
 	}
-	if _, err := os.Stat(filepath.Join(b.Roots.Data, old)); !os.IsNotExist(err) {
-		t.Fatal("old course membership not released on peer")
-	}
+	assertFolderBytes(t, b.Roots.Data, old, body)
+	assertFolderBytes(t, b.Roots.Data, "agent/sessions-meta.json", moved)
 }
 
-func TestFolderUnrelatedMalformedGlobalsDoNotBlock(t *testing.T) {
+func TestFolderNonIndexFilesRemainPortable(t *testing.T) {
 	a, b, _, _, body := folderChatFixture(t)
 	for _, s := range []*Service{a, b} {
-		writeFolderTest(t, s.Roots.Library, "quizzes/notes.json", `[]`)
-		writeFolderTest(t, s.Roots.Data, "agent/sessions/broken.jsonl", "not a session")
+		writeFolderTest(t, s.Roots.Library, "quizzes/notes.txt", `[]`)
+		writeFolderTest(t, s.Roots.Data, "agent/sessions/notes.txt", "not a session")
 		writeFolderTest(t, s.Roots.Data, "agent/course-sessions/unselected.json", "not json")
 	}
 	for i := 0; i < 2; i++ {
@@ -157,8 +156,8 @@ func TestFolderUnrelatedMalformedGlobalsDoNotBlock(t *testing.T) {
 	}
 	assertFolderBytes(t, b.Roots.Data, "agent/sessions/old_s1.jsonl", body)
 	for _, s := range []*Service{a, b} {
-		assertFolderBytes(t, s.Roots.Library, "quizzes/notes.json", `[]`)
-		assertFolderBytes(t, s.Roots.Data, "agent/sessions/broken.jsonl", "not a session")
+		assertFolderBytes(t, s.Roots.Library, "quizzes/notes.txt", `[]`)
+		assertFolderBytes(t, s.Roots.Data, "agent/sessions/notes.txt", "not a session")
 	}
 }
 
@@ -206,7 +205,7 @@ func TestFolderExportsSeveralCoursesWithoutMixingSessions(t *testing.T) {
 	writeFolderTest(t, root, "courses/pilot/course.json", `{"id":"local-pilot"}`)
 	// Use the public sync path and inspect the exported manifest's ownership.
 	remote := t.TempDir()
-	if _, err := s.Configure(context.Background(), Settings{Kind: "folder", LocalFolder: remote, CourseIDs: ids, Media: true}); err != nil {
+	if _, err := s.Configure(context.Background(), Settings{Kind: "folder", LocalFolder: remote, Media: true}); err != nil {
 		t.Fatal(err)
 	}
 	// Each course needs a stable local directory to establish scope.
@@ -223,7 +222,7 @@ func TestFolderExportsSeveralCoursesWithoutMixingSessions(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, id := range ids {
-		if _, ok := m.Files["course-data/"+id+"/assistant/"+id+".jsonl"]; !ok {
+		if _, ok := m.Files["data/agent/sessions/"+id+".jsonl"]; !ok {
 			t.Fatal("missing course session", id)
 		}
 	}
@@ -263,7 +262,7 @@ func TestFolderDuplicateSessionWithoutRenameTombstoneIsRejected(t *testing.T) {
 		t.Fatal(err)
 	}
 	runFolderTest(t, a)
-	editFolderManifest(t, remote, a.cfg.DeviceID, func(m *folderManifest) { delete(m.Files, "course-data/local-pilot/assistant/old_s1.jsonl") })
+	editFolderManifest(t, remote, a.cfg.DeviceID, func(m *folderManifest) { delete(m.Files, "data/agent/sessions/old_s1.jsonl") })
 	if _, err := b.Sync(context.Background()); err == nil {
 		t.Fatal("duplicate ID without explicit old-path deletion accepted")
 	}
@@ -310,7 +309,7 @@ func TestFolderRemovedCourseDoesNotPoisonLaterRounds(t *testing.T) {
 	// Simulate upgrading a private baseline written before course ownership
 	// was recorded. A normal round must migrate it while the marker exists.
 	for _, dev := range []*Service{a, b} {
-		bases, err := filepath.Glob(filepath.Join(dev.Roots.Data, "folder-base-*.json"))
+		bases, err := filepath.Glob(filepath.Join(dev.Roots.Data, "library-base-*.json"))
 		if err != nil || len(bases) != 1 {
 			t.Fatal(bases, err)
 		}

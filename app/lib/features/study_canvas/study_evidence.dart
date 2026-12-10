@@ -104,6 +104,66 @@ List<Map>? studyTurnEvidence(Map turn) {
   return (result['evidence'] as List? ?? const []).whereType<Map>().toList();
 }
 
+/// Ordered provenance for both ways of keeping an answer.
+List<StudyAnchor> studyAnswerSources(
+  Map turn,
+  Iterable<StudyCard> cards,
+  String workspaceId,
+) {
+  final ids = cards.map((c) => c.id).toSet();
+  final selected = <StudyAnchor>[],
+      citations = <StudyAnchor>[],
+      sources = <StudyAnchor>[];
+  for (final chip in (turn['chips'] as List? ?? []).whereType<Map>()) {
+    final raw = chip['anchor'];
+    final anchor = raw is Map
+        ? StudyAnchor.fromJson(raw)
+        : StudyAnchor(
+            id: 'object-${chip['object_id']}',
+            objectId: '${chip['object_id']}',
+            kind: 'text',
+          );
+    final passage =
+        chip['kind'] == 'passage' &&
+        (anchor.quote.isNotEmpty || anchor.timeEndMs > anchor.timeStartMs);
+    (passage ? selected : sources).add(anchor);
+  }
+  for (final e in studyTurnEvidence(turn) ?? <Map>[]) {
+    if (e['status'] != 'verified' || e['course_source'] != null) continue;
+    if (e['anchor'] case final Map raw) {
+      final anchor = StudyAnchor.fromJson(raw);
+      final precise = const {'exact_text', 'timestamped_transcript'}.contains(e['kind']);
+      (precise ? citations : sources).add(anchor);
+    }
+  }
+  for (final raw
+      in ((turn['result'] as Map?)?['sources'] as List? ?? [])
+          .whereType<Map>()) {
+    sources.add(
+      StudyAnchor.fromJson({'id': 'object-${raw['object_id']}', ...raw}),
+    );
+  }
+  final seen = <String>{};
+  String location(StudyAnchor a) {
+    final fields = a.json()
+      ..remove('fingerprint')
+      ..remove('workspace_id');
+    // A legacy rendered-only locator distinguishes repeated quotations.
+    if (a.end > a.start || markdownBlockIndex(a.id) == null) fields.remove('id');
+    return jsonEncode(fields);
+  }
+
+  return [
+    for (final a in [...selected, ...citations, ...sources])
+      if ((a.workspaceId.isEmpty || a.workspaceId == workspaceId) &&
+          (ids.contains(a.objectId) ||
+              a.kind == 'ink' ||
+              a.objectId == 'lecture') &&
+          seen.add(location(a)))
+        a,
+  ].take(24).toList();
+}
+
 /// Where a citation points on the canvas, in world coordinates.
 class _EvidenceView {
   const _EvidenceView(this.card, this.rects, {this.page = 0}) : problem = null;
@@ -126,26 +186,47 @@ class _EvidenceView {
       rects.isEmpty ? card?.rect : rects.reduce((a, b) => a.expandToInclude(b));
 }
 
+/// Retains the reading position when viewport culling unmounts a card.
+class _MarkdownScroll extends ScrollController {
+  _MarkdownScroll() : super(keepScrollOffset: false);
+  double _saved = 0;
+  @override
+  double get initialScrollOffset => _saved;
+  double get readingOffset => hasClients ? offset : _saved;
+  @override
+  void detach(ScrollPosition position) {
+    if (position.hasPixels) _saved = position.pixels;
+    super.detach(position);
+  }
+
+  void restore(double offset) {
+    _saved = offset;
+    if (hasClients && position.hasContentDimensions) {
+      jumpTo(offset.clamp(position.minScrollExtent, position.maxScrollExtent));
+    }
+  }
+}
+
 /// A view left by following a citation.
 class _ViewMark {
   _ViewMark({
     required this.camera,
     required this.zoom,
-    required this.stageOpen,
     required this.selection,
-    this.reviewPeek = false,
+    required this.reading,
     this.focus,
     this.thread,
+    this.readerId,
     this.scroll,
     this.region,
   });
   final Offset camera;
   final double zoom;
-  final bool stageOpen, reviewPeek;
   final Set<String> selection;
+  final Map<String, double> reading;
 
-  /// The conversation on stage and how far its messages were scrolled.
-  final String? thread;
+  /// The conversation and reader to restore after following a source.
+  final String? thread, readerId;
   final double? scroll;
 
   /// A lassoed region, kept so the learner can ask about it again.
@@ -172,6 +253,18 @@ class _ViewMark {
 }
 
 extension _StudyEvidence on StudyCanvasState {
+  void _showVideoFrame(String id, int ms) {
+    final focus = PlaybackFocus.instance;
+    final ticket = focus.request();
+    _activeLocalVideo = id;
+    _localVideoTimes[id] = ms;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _activeLocalVideo == id && focus.current(ticket)) {
+        unawaited(_localVideoKeys[id]?.currentState?.seekPaused(ms, ticket: ticket));
+      }
+    });
+  }
+
   StudyCard? _evidenceCard(StudyAnchor a) => document!.cards
       .where(
         (c) =>
@@ -187,32 +280,51 @@ extension _StudyEvidence on StudyCanvasState {
       return _EvidenceView.invalid(l10n.studyEvidenceStale);
     }
     // A course passage is checked against its file when it is followed.
-    if (evidence['course_source'] is Map) return const _EvidenceView(null, []);
-    if (a.workspaceId.isNotEmpty && a.workspaceId != widget.ctl.lectureId) {
+    if (evidence['teaching_ref'] is String || evidence['course_source'] is Map) return const _EvidenceView(null, []);
+    if (a.workspaceId.isNotEmpty && a.workspaceId != widget.workspaceId) {
       return _EvidenceView.invalid(l10n.studyEvidenceOtherLecture);
     }
     if (a.kind == 'ink') {
-      final ink = d.strokes
-          .where((s) => a.strokeIds.contains(s.id) && d.visible(s.layer))
-          .toList();
-      if (ink.isEmpty || ink.length != a.strokeIds.length) {
+      final bounds = d.linkedInkBounds(a.strokeIds, region: a.inkRegion);
+      if (bounds == null) {
         return _EvidenceView.invalid(l10n.studyEvidenceStale);
       }
-      return _EvidenceView(null, [
-        ink.map((s) => s.bounds).reduce((x, y) => x.expandToInclude(y)),
-      ]);
+      return _EvidenceView(null, [bounds]);
     }
     final card = _evidenceCard(a);
     if (card == null || !d.visible(card.layer)) {
       return _EvidenceView.invalid(l10n.studyEvidenceMissing);
     }
-    final upright = card.quarterTurns % 4 == 0;
+    if (card.markdownReader && a.quote.isNotEmpty) {
+      var revision = _passageRevisions[card];
+      if (revision == null || revision.text != card.text) {
+        _passageRevisions[card] = revision = PassageRevision(card.text);
+      }
+      final readerSec = markdownReaderSectionOffset(a.id);
+      final renderedOnly =
+          a.start == 0 &&
+          a.end == 0 &&
+          ((readerSec == null &&
+                  markdownBlockIndex(a.id) == -1 &&
+                  a.fingerprint == revision.hash) ||
+              (readerSec != null &&
+                  a.fingerprint == 'source-${revision.hash}'));
+      if (!renderedOnly &&
+          revision.source(a.quote, (
+                start: a.start,
+                end: a.end,
+              ), a.fingerprint) ==
+              null) {
+        return _EvidenceView.invalid(l10n.studyEvidenceStale);
+      }
+    }
+    final upright = card.rotation == 0 && card.quarterTurns % 4 == 0;
     if (card.type == 'pdfdoc' && a.page > 0 && card.page != a.page) {
       return _EvidenceView(card, const [], page: a.page);
     }
     if (evidence['kind'] == 'exact_text' && a.end > a.start) {
       final text = card.type == 'pdfdoc' ? card.text : card.contentText;
-      if (a.end > text.length ||
+      if (a.start < 0 || a.end > text.length ||
           (a.quote.isNotEmpty && text.substring(a.start, a.end) != a.quote)) {
         return _EvidenceView.invalid(l10n.studyEvidenceStale);
       }
@@ -264,6 +376,18 @@ extension _StudyEvidence on StudyCanvasState {
 
   /// A short locator: page, time range, region or ink.
   String _evidenceLocator(Map evidence) {
+    // Saved classroom references carry their verified interval in the link.
+    // Use the same interval the source reader opens, including for older turns.
+    if (evidence['teaching_ref'] case final String link) {
+      final target = CoursiveRef.parse(link);
+      if (target is TimeRef) {
+        final start = target.startMs ?? target.seconds * 1000;
+        final end = target.endMs;
+        return end != null && end > start
+            ? '${fmtClock(start)}–${fmtClock(end)}'
+            : fmtClock(start);
+      }
+    }
     final a = StudyAnchor.fromJson(evidence['anchor'] as Map? ?? const {});
     return switch ('${evidence['kind']}') {
       'timestamped_transcript' =>
@@ -279,6 +403,7 @@ extension _StudyEvidence on StudyCanvasState {
   void _previewEvidence(Map? evidence) {
     if (identical(_evidenceFocus.value, evidence)) return;
     _evidenceLanding.reset();
+    _locatedEvidence = null;
     _evidenceFocus.value = evidence;
     if (evidence != null) _evidenceSweep.forward(from: 0);
   }
@@ -287,6 +412,13 @@ extension _StudyEvidence on StudyCanvasState {
   Future<void> _followEvidence(Map evidence) async {
     final d = document;
     if (d == null) return;
+    if (evidence['teaching_ref'] case final String link) {
+      final ref = CoursiveRef.parse(link);
+      if (ref is TimeRef || ref is SlideRef || ref is CoursewareRef) {
+        _openMarkdownReference(ref!);
+      }
+      return;
+    }
     if (evidence['course_source'] is Map) {
       return _followCourseEvidence(evidence);
     }
@@ -297,21 +429,28 @@ extension _StudyEvidence on StudyCanvasState {
     }
     final a = StudyAnchor.fromJson(evidence['anchor'] as Map? ?? const {});
     final card = view.card;
+    final markdownPassage =
+        card?.id == a.objectId &&
+        a.quote.isNotEmpty &&
+        (markdownBlockIndex(a.id) != null ||
+            (evidence['kind'] == 'exact_text' && a.end > a.start)) &&
+        (card?.markdownReader == true || card?.handout == true);
+    if (markdownPassage && card!.collapsed) {
+      d.checkpoint();
+      _setCardCollapsed(card, false);
+      d.changed();
+    }
     Map? page;
     if (view.page > 0 && card != null) {
       try {
-        page = await widget.api.studyPDFPage(
-          widget.ctl.lectureId,
-          card.source,
-          view.page,
-        ) as Map;
+        page = await _loadPDFPage(card, view.page) as Map;
       } catch (_) {
         if (mounted) _toast(l10n.studyEvidenceMissing);
         return;
       }
       if (!mounted || document != d || !d.cards.contains(card)) return;
       final text = '${page['text']}';
-      if (a.end > text.length ||
+      if (a.start < 0 || a.end > text.length ||
           (a.quote.isNotEmpty && text.substring(a.start, a.end) != a.quote)) {
         _toast(l10n.studyEvidenceStale);
         return;
@@ -320,10 +459,14 @@ extension _StudyEvidence on StudyCanvasState {
     final mark = _ViewMark(
       camera: d.camera,
       zoom: d.zoom,
-      stageOpen: _stageOpen,
       selection: {..._selection},
-      reviewPeek: _reviewPeek,
+      reading: {
+        for (final id in {..._selection, ?card?.id, ?_focusedMaterial?.id})
+          if (_markdownScroll[id] case final controller?) id: controller.readingOffset
+          else if (id == card?.id && markdownPassage) id: 0,
+      },
       thread: _activeConversation,
+      readerId: _focusedMaterial?.id,
       scroll: switch (_messageScroll[_activeConversation]) {
         final c? when c.hasClients => c.offset,
         _ => null,
@@ -342,12 +485,7 @@ extension _StudyEvidence on StudyCanvasState {
         ),
         _ => null,
       },
-      // A click on a citation in the review leaves no node focused; the
-      // item it was clicked in is where the learner returns.
-      focus: switch (FocusManager.instance.primaryFocus) {
-        final FocusScopeNode _ when _review != null => _reviewFocus,
-        final node => node,
-      },
+      focus: FocusManager.instance.primaryFocus,
     );
     if (page != null && card != null) {
       mark
@@ -376,19 +514,14 @@ extension _StudyEvidence on StudyCanvasState {
         ..videoAt = a.timeStartMs;
       if (card.type == 'lecture') {
         mark.videoBefore = widget.ctl.position.value.inMilliseconds;
-        widget.ctl.seekTo(a.timeStartMs);
-        unawaited(widget.ctl.player.pause());
+        unawaited(widget.ctl.showFrameAt(a.timeStartMs));
       } else {
         final local = _localVideoKeys[card.id]?.currentState;
         mark.videoBefore =
-            local?.player.state.position.inMilliseconds ??
+            local?.positionMs ??
             _localVideoTimes[card.id] ??
             0;
-        _localVideoTimes[card.id] = a.timeStartMs;
-        // A player still opening seeks once it is ready.
-        if (local != null) {
-          unawaited(local.seekPaused(a.timeStartMs).catchError((_) {}));
-        }
+        _showVideoFrame(card.id, a.timeStartMs);
       }
     }
     _bookmarks.add(mark);
@@ -397,88 +530,81 @@ extension _StudyEvidence on StudyCanvasState {
     FocusManager.instance.primaryFocus?.unfocus(
       disposition: UnfocusDisposition.previouslyFocusedChild,
     );
+    final readerSec = card != null && card.markdownReader && a.start == 0 && a.end == 0
+        ? markdownReaderSectionOffset(a.id)
+        : null;
+    final openReaderSection =
+        readerSec != null &&
+        PassageRevision(card!.text).source(
+              a.quote,
+              (start: 0, end: 0),
+              a.fingerprint,
+            ) ==
+            null;
     _update(() {
-      // A narrow window gives the whole view to the source until the return.
-      if (_viewport.width < 720) {
-        _stageOpen = false;
-        if (_review != null) _reviewPeek = true;
-      }
+      _focusedMaterial = openReaderSection ? card : null;
+      if (markdownPassage) _tool = StudyTool.select;
       _selection.clear();
       _regionSelection = null;
       _selectionReady = false;
     });
     _scene.value++;
+    if (openReaderSection) {
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        final section = await _focusedMarkdown.revealSourceOffset(readerSec);
+        if (section == readerSec && mounted && _focusedMaterial == card) {
+          _readerEvidence.value = {
+            'section_offset': section,
+            'anchor': a.json(),
+          };
+          WidgetsBinding.instance.scheduleFrame();
+        }
+      });
+      return;
+    }
     _flyToEvidence(view);
-    _evidenceFocus.value = evidence;
+    _evidenceFocus.value = _locatedEvidence = Map.of(evidence);
     _evidenceSweep.forward(from: 0);
     _evidenceLanding.forward(from: 0);
   }
 
-  /// The part of the window that shows the canvas, without the sidebar,
-  /// the top controls and the pen dock.
+  /// The canvas area between the top controls and the pen dock.
   Rect _openArea() {
-    var area = Rect.fromLTRB(
+    final drawer = _drawerKey.currentState;
+    var available = _viewport.width;
+    if (drawer?.expanded == true) {
+      final covered = drawer!.drawerWidth(available);
+      if ((!drawer.pinned && covered > available / 2) || available - covered <= Space.lg * 2) {
+        drawer.dismiss();
+      } else {
+        available -= covered;
+      }
+    }
+    return Rect.fromLTRB(
       Space.lg,
       _topBarsBottom + Space.xxxl,
-      _viewport.width - Space.lg,
+      available - Space.lg,
       _viewport.height - Space.huge,
     );
-    // The open review takes its side, or the bottom of a narrow window.
-    if (_reviewRect case final r?) {
-      area = _reviewNarrow
-          ? Rect.fromLTRB(
-              area.left,
-              area.top,
-              area.right,
-              math.min(area.bottom, r.top - Space.sm),
-            )
-          : r.center.dx < _viewport.width / 2
-          ? Rect.fromLTRB(
-              math.max(area.left, r.right + Space.lg),
-              area.top,
-              area.right,
-              area.bottom,
-            )
-          : Rect.fromLTRB(
-              area.left,
-              area.top,
-              math.min(area.right, r.left - Space.lg),
-              area.bottom,
-            );
-    }
-    if (_stageOpen && _viewport.width >= 720) {
-      final w =
-          math.min(420.0, math.max(240.0, _viewport.width - 16)) + Space.lg;
-      area = _aiPlacement.edge == StudyDockEdge.left
-          ? Rect.fromLTRB(area.left + w, area.top, area.right, area.bottom)
-          : Rect.fromLTRB(area.left, area.top, area.right - w, area.bottom);
-    }
-    return area;
   }
 
   void _flyToEvidence(_EvidenceView view) {
-    var target = view.bounds;
-    if (target == null) return;
-    final card = view.card;
-    if (card != null && view.rects.isNotEmpty && card.type == 'pdfdoc') {
-      // Read a passage across the page's width, with the lines around it.
-      final page = _sourceBounds(card);
-      target = Rect.fromLTRB(
-        page.left,
-        math.max(page.top, target.top - page.height * .12),
-        page.right,
-        math.min(page.bottom, target.bottom + page.height * .12),
-      );
-    }
+    final target = view.bounds;
+    if (target != null) _centerInReadingArea(target);
+  }
+
+  void _centerInReadingArea(Rect target, {bool fromStart = false}) {
     final area = _openArea();
-    final zoom = math
-        .min(
-          area.width / math.max(1, target.width),
-          area.height / math.max(1, target.height),
-        )
-        .clamp(.05, 2.0)
-        .toDouble();
-    _flyTo(area.center - target.center * zoom, zoom);
+    if (area.isEmpty || target.isEmpty) return;
+    final zoom = document!.zoom;
+    final center = area.center - target.center * zoom;
+    final position = fromStart
+        ? Offset(
+            target.width * zoom > area.width ? area.left - target.left * zoom : center.dx,
+            target.height * zoom > area.height ? area.top - target.top * zoom : center.dy,
+          )
+        : center;
+    _flyTo(position, zoom);
   }
 
   /// Restores the newest view left by a citation; false when there is none.
@@ -488,6 +614,7 @@ extension _StudyEvidence on StudyCanvasState {
     final d = document;
     if (d == null || _bookmarks.isEmpty) return false;
     final mark = _bookmarks.removeLast();
+    _readerEvidence.value = null;
     final card = d.cards.where((c) => c.id == mark.card).firstOrNull;
     final page = mark.page;
     // Only a page the learner has not turned since is turned back.
@@ -502,37 +629,32 @@ extension _StudyEvidence on StudyCanvasState {
     final video = d.cards.where((c) => c.id == mark.video).firstOrNull;
     if (video != null) {
       if (video.type == 'lecture') {
-        final player = widget.ctl.player;
-        if (!player.state.playing &&
+        if (!widget.ctl.playing &&
             (widget.ctl.position.value.inMilliseconds - mark.videoAt).abs() <=
                 1500) {
-          widget.ctl.seekTo(mark.videoBefore);
+          unawaited(widget.ctl.showFrameAt(mark.videoBefore));
         }
       } else {
         final local = _localVideoKeys[video.id]?.currentState;
         final at =
-            local?.player.state.position.inMilliseconds ??
+            local?.positionMs ??
             _localVideoTimes[video.id] ??
             mark.videoAt;
-        if (local?.player.state.playing != true &&
+        if (local?.isPlaying != true &&
             (at - mark.videoAt).abs() <= 1500) {
-          _localVideoTimes[video.id] = mark.videoBefore;
-          if (local != null) {
-            unawaited(
-              local.player.seek(Duration(milliseconds: mark.videoBefore)),
-            );
-          }
+          _showVideoFrame(video.id, mark.videoBefore);
         }
       }
     }
     _evidenceLanding.reset();
-    _evidenceFocus.value = null;
+    _evidenceFocus.value = _locatedEvidence = null;
     _update(() {
-      _stageOpen = mark.stageOpen;
-      _reviewPeek = mark.reviewPeek;
       _selection
         ..clear()
         ..addAll(mark.selection.where((id) => d.cards.any((c) => c.id == id)));
+      _focusedMaterial = mark.readerId == null
+          ? null
+          : d.cards.where((c) => c.id == mark.readerId).firstOrNull;
       if (d.cards.any((c) => c.id == mark.thread)) {
         _activeConversation = mark.thread;
       }
@@ -557,6 +679,9 @@ extension _StudyEvidence on StudyCanvasState {
         _selectionReady = true;
       }
     });
+    for (final entry in mark.reading.entries) {
+      _markdownScroll[entry.key]?.restore(entry.value);
+    }
     // The messages scroll back to the answer the citation was in.
     if (mark.scroll case final offset?) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -576,91 +701,6 @@ extension _StudyEvidence on StudyCanvasState {
       });
     }
     return true;
-  }
-
-  /// 「返回原处」, shown while a citation's view can be left.
-  Widget _returnPill() => Positioned(
-    top: _topBarsBottom + Space.sm,
-    left: 0,
-    right: 0,
-    child: Center(
-      child: AnimatedSwitcher(
-        duration: Motion.medium1,
-        switchInCurve: Motion.emphasizedDecelerate,
-        switchOutCurve: Motion.emphasizedAccelerate,
-        transitionBuilder: (child, a) => FadeTransition(
-          opacity: a,
-          child: SlideTransition(
-            position: Tween(
-              begin: const Offset(0, -.4),
-              end: Offset.zero,
-            ).animate(a),
-            child: child,
-          ),
-        ),
-        child: _bookmarks.isEmpty
-            ? const SizedBox.shrink()
-            : _ReturnPill(
-                key: _returnKey,
-                count: _bookmarks.length,
-                onPressed: _goBack,
-              ),
-      ),
-    ),
-  );
-}
-
-class _ReturnPill extends StatelessWidget {
-  const _ReturnPill({super.key, required this.count, required this.onPressed});
-  final int count;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final tt = Theme.of(context).textTheme;
-    final mac = Theme.of(context).platform == TargetPlatform.macOS;
-    return GlassSurface(
-      radius: Corners.full,
-      depth: GlassDepth.float,
-      child: Tooltip(
-        message: mac ? l10n.studyReturnKeysMac : l10n.studyReturnKeys,
-        child: InkWell(
-          key: const ValueKey('study-return'),
-          customBorder: const StadiumBorder(),
-          onTap: onPressed,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 44),
-            child: Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(
-                Space.md,
-                Space.xs,
-                Space.lg,
-                Space.xs,
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.undo_rounded, size: 18, color: cs.primary),
-                  const SizedBox(width: Space.sm),
-                  Text(l10n.studyReturn, style: tt.labelLarge),
-                  if (count > 1) ...[
-                    const SizedBox(width: Space.sm),
-                    Text(
-                      '$count',
-                      style: tt.labelMedium?.copyWith(
-                        color: cs.onSurfaceVariant,
-                        fontFeatures: const [ui.FontFeature.tabularFigures()],
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
   }
 }
 
@@ -741,7 +781,7 @@ class _CitationMarkState extends State<_CitationMark> {
         : owner._evidenceView(widget.evidence).problem;
     final active = _hover || _focus || _pinned;
     final mark = AnimatedContainer(
-      duration: Motion.short3,
+      duration: Motion.durationOf(context, Motion.short3),
       constraints: BoxConstraints(minWidth: size * 1.05),
       padding: const EdgeInsets.symmetric(horizontal: 3.5, vertical: .5),
       decoration: BoxDecoration(
@@ -962,16 +1002,12 @@ class _Provenance extends StatelessWidget {
     required this.evidence,
     required this.suggestions,
     required this.onFollowup,
-    this.onOutline,
     this.trailing,
   });
   final StudyCanvasState owner;
   final List<Map> evidence;
   final List suggestions;
   final ValueChanged<String> onFollowup;
-
-  /// Starts 「整理为复习提纲」 after the learner confirms its sources.
-  final VoidCallback? onOutline;
 
   /// Sits at the end of the coverage line (the pin button).
   final Widget? trailing;
@@ -1024,39 +1060,31 @@ class _Provenance extends StatelessWidget {
             tooltip: l10n.studySuggestFollowupHint,
             visualDensity: VisualDensity.compact,
             onPressed: () => onFollowup('${s['text']}'),
-          )
-        else if (s['kind'] == 'propose_outline' && onOutline != null)
-          ActionChip(
-            key: const ValueKey('study-suggest-outline'),
-            avatar: const Icon(Icons.format_list_bulleted_rounded, size: 16),
-            label: Text(l10n.outlineAsk),
-            tooltip: l10n.outlineAskHint,
-            visualDensity: VisualDensity.compact,
-            onPressed: onOutline,
           ),
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                parts.isEmpty
-                    ? l10n.studyCoverageNone
-                    : [
-                        l10n.studyCoverageLead(parts.join(' · ')),
-                        if (stale > 0) l10n.studyCoverageStale(stale),
-                      ].join(' · '),
-                key: const ValueKey('study-coverage'),
-                style: tt.labelSmall?.copyWith(
-                  color: stale > 0 ? cs.error : cs.onSurfaceVariant,
+        if (parts.isNotEmpty)
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  [
+                    l10n.studyCoverageLead(parts.join(' · ')),
+                    if (stale > 0) l10n.studyCoverageStale(stale),
+                  ].join(' · '),
+                  key: const ValueKey('study-coverage'),
+                  style: tt.labelSmall?.copyWith(
+                    color: stale > 0 ? cs.error : cs.onSurfaceVariant,
+                  ),
                 ),
               ),
-            ),
-            ?trailing,
-          ],
-        ),
+              ?trailing,
+            ],
+          )
+        else if (trailing != null)
+          Align(alignment: AlignmentDirectional.centerEnd, child: trailing),
         if (next.isNotEmpty) ...[
           const SizedBox(height: Space.sm),
           Wrap(spacing: Space.xs, runSpacing: Space.xs, children: next),

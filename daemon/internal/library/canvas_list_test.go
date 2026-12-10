@@ -1,0 +1,188 @@
+package library
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"strings"
+	"testing"
+)
+
+func TestCanvasListPatchAndDelete(t *testing.T) {
+	l, _ := reviewFixture(t)
+	ctx := context.Background()
+	list := func() []CanvasSummary {
+		t.Helper()
+		v, e := l.ListCanvases(ctx, "", "", 0)
+		if e != nil {
+			t.Fatal(e)
+		}
+		return v
+	}
+	if v := list(); len(v) != 0 {
+		t.Fatal("lecture without a saved canvas listed", v)
+	}
+	nb, e := l.CreateCanvas(ctx, "", []string{"os"})
+	if e != nil || nb.Kind != "notebook" || nb.Title != UntitledCanvas || len(nb.PackIDs) != 1 || nb.PackIDs[0] != "os" || !strings.HasPrefix(nb.ID, "nb:") {
+		t.Fatal(e, nb)
+	}
+	if _, e = l.CreateCanvas(ctx, "x", []string{"missing"}); !errors.Is(e, ErrStudyInvalid) {
+		t.Fatal(e)
+	}
+	d, e := l.StudyCanvas(ctx, "one")
+	if e != nil {
+		t.Fatal(e)
+	}
+	d.Objects = append(d.Objects, StudyObject{ID: "c", Type: "text", Layer: "main", Text: "卡片", X: 1, Y: 1, W: 200, H: 100})
+	if _, e = l.SaveStudyCanvas(ctx, "one", d); e != nil {
+		t.Fatal(e)
+	}
+	if v := list(); len(v) != 2 {
+		t.Fatal(v)
+	}
+	title, pinned := "复习", true
+	lec, e := l.PatchCanvas(ctx, "lec:one", CanvasPatch{Title: &title, Pinned: &pinned})
+	if e != nil || lec.Title != "复习" || !lec.Pinned || lec.CardCount == 0 {
+		t.Fatal(e, lec)
+	}
+	if v := list(); v[0].ID != "lec:one" {
+		t.Fatal("pinned canvas not first", v)
+	}
+	if _, e = l.PatchCanvas(ctx, "lec:one", CanvasPatch{PackIDs: &[]string{}}); !errors.Is(e, ErrStudyInvalid) {
+		t.Fatal(e)
+	}
+
+	// Fields this version does not know survive a patch.
+	raw := strings.TrimPrefix(nb.ID, "nb:")
+	rel := "notebooks/" + raw + "/notebook.json"
+	b, e := os.ReadFile(l.Abs(rel))
+	if e != nil {
+		t.Fatal(e)
+	}
+	fields := map[string]any{}
+	if e = json.Unmarshal(b, &fields); e != nil {
+		t.Fatal(e)
+	}
+	fields["future"] = "kept"
+	if b, e = json.Marshal(fields); e != nil {
+		t.Fatal(e)
+	}
+	if e = os.WriteFile(l.Abs(rel), b, 0o600); e != nil {
+		t.Fatal(e)
+	}
+	opened := int64(1)
+	got, e := l.PatchCanvas(ctx, nb.ID, CanvasPatch{Pinned: &pinned, LastOpenedAt: &opened})
+	if e != nil || !got.Pinned || got.LastOpenedAt == 0 {
+		t.Fatal(e, got)
+	}
+	if b, _ = os.ReadFile(l.Abs(rel)); !strings.Contains(string(b), `"future":"kept"`) {
+		t.Fatal(string(b))
+	}
+	if v := list(); v[0].ID != nb.ID {
+		t.Fatal("recently opened pinned canvas not first", v)
+	}
+
+	if e = l.DeleteCanvas(ctx, "lec:one", true); !errors.Is(e, ErrStudyConflict) {
+		t.Fatal(e)
+	}
+	if e = l.DeleteCanvas(ctx, nb.ID, true); e != nil {
+		t.Fatal(e)
+	}
+	if e = l.DeleteCanvas(ctx, "lec:one", false); e != nil {
+		t.Fatal(e)
+	}
+	if v := list(); len(v) != 0 {
+		t.Fatal(v)
+	}
+	if _, e = l.Store.Lecture(ctx, "one"); e != nil {
+		t.Fatal("lecture removed with its canvas", e)
+	}
+	if _, e = l.CanvasSummaryOf(ctx, "bad"); !errors.Is(e, ErrStudyInvalid) {
+		t.Fatal(e)
+	}
+}
+
+func TestUnifiedSearchRanksCanvasCourseFirst(t *testing.T) {
+	l, _ := reviewFixture(t)
+	ctx := context.Background()
+	for _, q := range []string{"TLB", "地址"} {
+		hits, e := l.UnifiedSearch(ctx, q, "lec:one", "", 0)
+		if e != nil || len(hits) == 0 || hits[0].Kind != "transcript" || hits[0].Tier != 3 || hits[0].LectureID != "one" {
+			t.Fatal(q, e, hits)
+		}
+	}
+	if hits, e := l.UnifiedSearch(ctx, "  ", "", "", 0); e != nil || len(hits) != 0 {
+		t.Fatal(e, hits)
+	}
+	if _, e := l.UnifiedSearch(ctx, strings.Repeat("a", 1025), "", "", 0); !errors.Is(e, ErrStudyLimit) {
+		t.Fatal(e)
+	}
+}
+
+func TestUnifiedSearchFindsCardsNearestFirst(t *testing.T) {
+	l, _ := reviewFixture(t)
+	ctx := context.Background()
+	nb, e := l.CreateCanvas(ctx, "复习", []string{"os"})
+	if e != nil {
+		t.Fatal(e)
+	}
+	raw := strings.TrimPrefix(nb.ID, "nb:")
+	card := func(id, text string) StudyObject {
+		return StudyObject{ID: id, Type: "text", Layer: "main", Text: text, X: 1, Y: 1, W: 200, H: 100}
+	}
+	d, e := l.NotebookCanvas(ctx, raw, nil)
+	if e != nil {
+		t.Fatal(e)
+	}
+	d.Objects = append(d.Objects, card("nb-card", "快表命中时跳过页表"))
+	if d, e = l.NotebookCanvas(ctx, raw, &d); e != nil {
+		t.Fatal(e)
+	}
+	lec, e := l.StudyCanvas(ctx, "one")
+	if e != nil {
+		t.Fatal(e)
+	}
+	lec.Objects = append(lec.Objects, card("lec-card", "快表就是 TLB"))
+	if lec, e = l.SaveStudyCanvas(ctx, "one", lec); e != nil {
+		t.Fatal(e)
+	}
+	cards := func(q, canvas string) []string {
+		t.Helper()
+		hits, e := l.UnifiedSearch(ctx, q, canvas, "", 0)
+		if e != nil {
+			t.Fatal(e)
+		}
+		var out []string
+		for _, h := range hits {
+			if h.Kind == "card" {
+				out = append(out, fmt.Sprintf("%s/%s/%d", h.CanvasID, h.CardID, h.Tier))
+			}
+		}
+		return out
+	}
+	if got := cards("快表", nb.ID); strings.Join(got, " ") != nb.ID+"/nb-card/1 lec:one/lec-card/2" {
+		t.Fatal(got)
+	}
+	if got := cards("快表", ""); len(got) != 2 || !strings.HasSuffix(got[0], "/4") {
+		t.Fatal(got)
+	}
+	// A save is seen at once, without a restart.
+	lec.Objects[len(lec.Objects)-1].Text = "转换后备缓冲"
+	if _, e = l.SaveStudyCanvas(ctx, "one", lec); e != nil {
+		t.Fatal(e)
+	}
+	if got := cards("快表", "lec:one"); strings.Join(got, " ") != nb.ID+"/nb-card/2" {
+		t.Fatal(got)
+	}
+	if got := cards("后备缓冲", "lec:one"); strings.Join(got, " ") != "lec:one/lec-card/1" {
+		t.Fatal(got)
+	}
+	if e = l.DeleteCanvas(ctx, nb.ID, false); e != nil {
+		t.Fatal(e)
+	}
+	if got := cards("快表", ""); len(got) != 0 {
+		t.Fatal(got)
+	}
+}

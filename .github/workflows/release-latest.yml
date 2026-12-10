@@ -1,0 +1,40 @@
+name: Release / Latest
+
+# Refreshes the `latest` release, the website's download channel
+# (docs/release-policy.md, "The latest channel"): versionless copies of the
+# newest stable release's packages, or the newest pre-release's while there is
+# no stable release. The release workflows call it after publishing; run it by
+# hand with
+#   gh workflow run release-latest.yml --ref dev
+# Then it rebuilds the website, which shows the version and sizes.
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: release-latest
+  cancel-in-progress: false
+
+jobs:
+  latest:
+    name: Refresh the latest release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Copy the packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/release-latest.mjs --repo "$GITHUB_REPOSITORY"
+      - name: Rebuild the website
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # A release made with this token starts no other workflow by itself.
+        run: gh workflow run site.yml --ref dev --repo "$GITHUB_REPOSITORY" || echo "::warning::Could not start the site build; run the Site workflow by hand."

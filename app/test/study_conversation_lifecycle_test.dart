@@ -3,12 +3,25 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../lib/core/api.dart';
-import '../lib/features/study_canvas/study_document.dart';
-import 'study_canvas_ui_test.dart' as fixture;
+import 'package:coursive/core/api.dart';
+import 'package:coursive/features/study_canvas/study_document.dart';
+import 'support/study_canvas.dart' as fixture;
 
 class SaveApi extends fixture.FixtureApi {
-  SaveApi() : super(StudyDocument().json());
+  SaveApi()
+    : super(
+        (StudyDocument()
+              ..cards.add(
+                StudyCard(
+                  id: 'archive',
+                  type: 'conversation',
+                  layer: 'main',
+                  rect: const Rect.fromLTWH(0, 0, 200, 160),
+                  conversationId: 'saved',
+                ),
+              ))
+            .json(),
+      );
   bool fail = false;
   Completer<void>? gate;
   bool entered = false;
@@ -43,9 +56,7 @@ class SaveApi extends fixture.FixtureApi {
 
 Future<void> openConversation(WidgetTester t, SaveApi api) async {
   await fixture.open(t, api);
-  await t.tap(find.byTooltip('添加模块'));
-  await t.pumpAndSettle();
-  await t.tap(find.widgetWithText(PopupMenuItem<String>, 'AI 对话'));
+  await t.tap(find.byKey(const ValueKey('study-ai-tab')));
   await t.pumpAndSettle();
   await t.enterText(find.byType(TextField).last, '保留这个问题');
 }

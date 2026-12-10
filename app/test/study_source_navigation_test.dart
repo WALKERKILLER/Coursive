@@ -5,8 +5,8 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../lib/features/study_canvas/study_document.dart';
-import 'study_canvas_ui_test.dart' as fixture;
+import 'package:coursive/features/study_canvas/study_document.dart';
+import 'support/study_canvas.dart' as fixture;
 
 Map<String, dynamic> evidence(int number) => {
   'id': 'file-$number',
@@ -108,8 +108,6 @@ Finder mark(int n) => find.descendant(
 Future<void> follow(WidgetTester t, int n) =>
     t.tap(mark(n), kind: PointerDeviceKind.mouse);
 
-final back = find.byKey(const ValueKey('study-return'));
-
 void main() {
   for (final concurrent in [false, true]) {
     testWidgets(
@@ -155,6 +153,8 @@ void main() {
                 .id,
             'legacy-excerpt',
           );
+          expect(key.currentState!.returnFromSource(), isTrue);
+          await t.pumpAndSettle();
         }
         await follow(t, 2);
         await t.pump();
@@ -174,7 +174,7 @@ void main() {
           cards.map((c) => c.text),
           unorderedEquals([evidence(1)['text'], longer]),
         );
-        expect(back, findsOneWidget);
+        expect(key.currentState!.returnFromSource(), isTrue);
         await t.pumpWidget(const SizedBox());
         await t.pumpAndSettle();
       },
@@ -198,7 +198,7 @@ void main() {
       await t.pump();
       await t.pump(const Duration(seconds: 1));
       expect(d.camera, before);
-      expect(back, findsNothing);
+      expect(mark(1), findsOneWidget);
       api.saveGate!.complete();
       await t.pumpAndSettle();
       expect(
@@ -207,7 +207,7 @@ void main() {
         ),
         hasLength(1),
       );
-      expect(back, findsOneWidget);
+      expect(key.currentState!.returnFromSource(), isTrue);
       await t.pumpWidget(const SizedBox());
       await t.pumpAndSettle();
     },
@@ -220,7 +220,6 @@ void main() {
     final key = await fixture.open(t, api);
     await t.tap(find.byKey(const ValueKey('study-ai-tab')));
     await t.pumpAndSettle();
-    await t.tap(find.byKey(const ValueKey('study-tool-hand')));
     await follow(t, 1);
     await t.pump();
     await t.pump(const Duration(milliseconds: 50));
@@ -261,14 +260,18 @@ void main() {
       final camera1 = d.camera;
       final origin = t.getTopLeft(find.byKey(const ValueKey('study-input')));
       final screen = origin + first.rect.center * d.zoom + d.camera;
-      expect(screen.dx, lessThan(t.getTopLeft(find.byType(TextField).last).dx));
+      expect(t.getRect(find.byKey(const ValueKey('study-input'))).contains(screen), isTrue);
+      await t.tap(find.byKey(const ValueKey('study-ai-tab')));
+      await t.pumpAndSettle();
       await follow(t, 2);
       await t.pumpAndSettle();
       first.text = 'User edit while viewing another source';
-      await t.tap(back);
+      expect(key.currentState!.returnFromSource(), isTrue);
       await t.pumpAndSettle();
       expect((d.camera - camera1).distance, lessThan(1));
-      await t.tap(back);
+      expect(key.currentState!.returnFromSource(), isTrue); // Close the second reader visit.
+      await t.pumpAndSettle();
+      expect(key.currentState!.returnFromSource(), isTrue);
       await t.pumpAndSettle();
       expect((d.camera - start).distance, lessThan(1));
       expect(d.zoom, closeTo(zoom, .001));

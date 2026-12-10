@@ -1,16 +1,21 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"github.com/walkerkiller/coursive/daemon/internal/library"
 	"io"
 	"net/http"
+	"os"
 	"path"
 	"strconv"
 )
 
 func studyError(e error) error {
+	if errors.Is(e, os.ErrNotExist) {
+		return apiError{404, "文档不存在"}
+	}
 	if errors.Is(e, library.ErrStudyConflict) {
 		return apiError{409, e.Error()}
 	}
@@ -22,10 +27,31 @@ func studyError(e error) error {
 	}
 	return e
 }
+func (s *Server) createNotebook(w http.ResponseWriter, r *http.Request) (any, error) {
+	var q library.Notebook
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192)).Decode(&q); err != nil {
+		return nil, badRequest("无效的画布标题或课程")
+	}
+	n, e := s.Lib.CreateNotebook(r.Context(), q.Title, q.CourseID)
+	if e == nil {
+		s.Bus.Publish("notes_changed", map[string]string{"course_id": n.CourseID, "canvas_id": n.ID})
+	}
+	return n, studyError(e)
+}
 func (s *Server) studyCanvas(w http.ResponseWriter, r *http.Request) (any, error) {
 	id := r.PathValue("id")
+	standalone := library.InNotebook(r.Context(), id)
 	if r.Method == "GET" {
-		d, e := s.Lib.StudyCanvas(r.Context(), id)
+		var d library.StudyDocument
+		var e error
+		if standalone {
+			d, e = s.Lib.NotebookCanvas(r.Context(), id, nil)
+		} else {
+			d, e = s.Lib.StudyCanvas(r.Context(), id)
+		}
+		if e == nil && d.BaseHash != "" && r.URL.Query().Get("known") == d.BaseHash {
+			return map[string]string{"base_hash": d.BaseHash}, nil
+		}
 		return d, studyError(e)
 	}
 	var d library.StudyDocument
@@ -36,7 +62,11 @@ func (s *Server) studyCanvas(w http.ResponseWriter, r *http.Request) (any, error
 	if e = json.Unmarshal(b, &d); e != nil {
 		return nil, badRequest("画布 JSON 无效")
 	}
-	d, e = s.Lib.SaveStudyCanvas(r.Context(), id, d)
+	if standalone {
+		d, e = s.Lib.NotebookCanvas(r.Context(), id, &d)
+	} else {
+		d, e = s.Lib.SaveStudyCanvas(r.Context(), id, d)
+	}
 	if e != nil {
 		return nil, studyError(e)
 	}
@@ -46,7 +76,11 @@ func (s *Server) studyCanvasImport(w http.ResponseWriter, r *http.Request) (any,
 	id := r.PathValue("id")
 	q := r.URL.Query()
 	name := q.Get("name")
-	reader := io.Reader(http.MaxBytesReader(w, r.Body, library.StudyAssetLimit+1))
+	if library.InNotebook(r.Context(), id) {
+		out, err := s.Lib.ImportNotebookAsset(r.Context(), id, name, http.MaxBytesReader(w, r.Body, library.StudyUploadLimit(name)+1), q.Get("paged") == "1")
+		return out, studyError(err)
+	}
+	reader := io.Reader(http.MaxBytesReader(w, r.Body, library.StudyUploadLimit(name)+1))
 	if rel := q.Get("path"); rel != "" {
 		f, e := s.Lib.StudySource(r.Context(), id, rel)
 		if e != nil {
@@ -62,7 +96,7 @@ func (s *Server) studyCanvasImport(w http.ResponseWriter, r *http.Request) (any,
 
 func (s *Server) studyCanvasContext(w http.ResponseWriter, r *http.Request) (any, error) {
 	var q library.StudyContextRequest
-	if e := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10)).Decode(&q); e != nil {
+	if e := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<20)).Decode(&q); e != nil {
 		return nil, badRequest("画布上下文请求无效")
 	}
 	out, e := s.Lib.StudyContext(r.Context(), r.PathValue("id"), q)
@@ -92,25 +126,35 @@ func (s *Server) studyMaterial(w http.ResponseWriter, r *http.Request) (any, err
 }
 
 func (s *Server) studyPDFPage(w http.ResponseWriter, r *http.Request) (any, error) {
-	page, e := strconv.Atoi(r.URL.Query().Get("page"))
-	if e != nil {
-		return nil, badRequest("页码无效")
+	if library.InNotebook(r.Context(), r.PathValue("id")) {
+		return canvasPDFPage(r, s.Lib.NotebookPDFPage)
 	}
-	out, e := s.Lib.StudyPDFPage(r.Context(), r.PathValue("id"), r.URL.Query().Get("source"), page)
-	return out, studyError(e)
+	return canvasPDFPage(r, s.Lib.StudyPDFPage)
 }
-
-// exportPDFPreview renders one page of a PDF the app is about to save.
-func (s *Server) exportPDFPreview(w http.ResponseWriter, r *http.Request) (any, error) {
+func canvasPDFPage(r *http.Request, load func(context.Context, string, string, int) (library.StudyPDFPage, error)) (any, error) {
 	page, e := strconv.Atoi(r.URL.Query().Get("page"))
 	if e != nil {
 		return nil, badRequest("页码无效")
 	}
-	out, e := library.PreviewPDF(r.Context(), http.MaxBytesReader(w, r.Body, library.PDFPreviewLimit+1), page)
+	out, e := load(r.Context(), r.PathValue("id"), r.URL.Query().Get("source"), page)
 	return out, studyError(e)
 }
 
 func (s *Server) studyVideoFile(w http.ResponseWriter, r *http.Request) (any, error) {
 	s.studyMediaFile(w, r)
 	return nil, nil
+}
+
+func (s *Server) studyReadingPosition(w http.ResponseWriter, r *http.Request) (any, error) {
+	var next *library.ReadingPosition
+	var device string
+	if r.Method == http.MethodPut {
+		next = new(library.ReadingPosition)
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192)).Decode(next); err != nil {
+			return nil, badRequest("无效的阅读位置")
+		}
+		device = s.Data.DeviceID()
+	}
+	p, err := s.Lib.StudyReadingPosition(r.Context(), r.PathValue("id"), r.PathValue("material"), device, next)
+	return map[string]any{"bookmark": p}, studyError(err)
 }

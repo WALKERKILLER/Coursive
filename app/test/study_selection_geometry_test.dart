@@ -28,6 +28,28 @@ List<Offset> region(double y) => [
   Offset(30, y + 2),
 ];
 void main() {
+  test('closed lasso includes exact edge contact and rejects empty bounding-box corners', () {
+    final card = StudyCard(id: 'card', type: 'text', layer: 'main',
+        rect: const Rect.fromLTRB(20, 20, 40, 40));
+    bool hit(List<Offset> points) {
+      final path = Path()..addPolygon(points, true);
+      return card.touchesLasso(points, path, path.getBounds());
+    }
+    List<Offset> box(Rect r) => [r.topLeft, r.topRight, r.bottomRight, r.bottomLeft];
+    expect(hit(box(const Rect.fromLTRB(5, 5, 20, 20))), isTrue);
+    expect(hit(box(const Rect.fromLTRB(22, 5, 28, 20))), isTrue);
+    expect(hit(box(const Rect.fromLTRB(22, 5, 28, 19.999))), isFalse);
+    expect(hit(box(const Rect.fromLTRB(23, 23, 27, 27))), isTrue);
+    expect(hit(box(const Rect.fromLTRB(0, 0, 60, 60))), isTrue);
+    // Only the straight edge from last to first touches the card.
+    expect(hit(const [Offset(0, 40), Offset(0, 0), Offset(40, 0)]), isTrue);
+    expect(hit(const [Offset.zero, Offset(50, 0), Offset(50, 10),
+      Offset(10, 10), Offset(10, 50), Offset(0, 50)]), isFalse);
+    card.rotation = .75;
+    final corner = card.visualBounds.topLeft;
+    expect(hit(box(Rect.fromLTWH(corner.dx, corner.dy, 2, 2))), isFalse);
+  });
+
   test('legacy paged PDF source anchors retain a persistable PDF kind', () {
     final anchor = StudyAnchor.fromJson({
       'id': 'object-page',
@@ -38,6 +60,34 @@ void main() {
     expect(anchor.json()['kind'], 'pdf');
     expect(anchor.page, 3);
     expect(anchor.objectId, 'page');
+  });
+  test('a concave lasso selects whole gestures only where ink meets it', () {
+    StudyStroke dot(String id, Offset point, {String? gesture}) => StudyStroke(
+      id: id,
+      layer: 'main',
+      width: 2,
+      color: 0xff111111,
+      gesture: gesture,
+      points: [InkPoint(point, 1)],
+    );
+    final d = StudyDocument()
+      ..strokes = [
+        dot('inside', const Offset(8, 8), gesture: 'one'),
+        dot('outside-piece', const Offset(80, 80), gesture: 'one'),
+        dot('in-cutout', const Offset(40, 40)),
+        stroke('crosses', 1),
+      ];
+    expect(
+      d.strokesInPolygon(const [
+        Offset(0, 0),
+        Offset(60, 0),
+        Offset(60, 18),
+        Offset(18, 18),
+        Offset(18, 60),
+        Offset(0, 60),
+      ]),
+      {'inside', 'outside-piece', 'crosses'},
+    );
   });
   test('painted outline selects pressure-dependent width, caps and dots', () {
     final d = StudyDocument()
@@ -98,10 +148,20 @@ void main() {
         ),
       ]
       ..strokes = [stroke('ink', 1)];
-    expect(d.canRotateSelection({'video'}, {'ink'}), false);
+    expect(d.canRotateSelection({'video'}, {'ink'}), true);
+    d.rotateSelection({'video'}, {'ink'}, Offset.zero, radians: .51);
+    final saved = StudyDocument.fromJson(d.json());
+    expect(saved.cards.single.rotation, closeTo(.51, 1e-10));
+    expect(saved.json()['version'], 6);
+    expect(
+      saved.cards.single.containsWorld(saved.cards.single.rect.center),
+      true,
+    );
+    d.undo();
+    d.layers.first.locked = true;
     d.rotateSelection({'video'}, {'ink'}, Offset.zero);
-    expect(d.edit, 0);
-    expect(d.canUndo, false);
+    expect(d.cards.single.rotation, 0);
+    expect(d.cards.single.quarterTurns, 0);
     d.cards = [
       StudyCard(
         id: 'image',

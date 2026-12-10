@@ -4,19 +4,20 @@ import 'package:path/path.dart' as p;
 import 'package:url_launcher/url_launcher.dart';
 
 import 'android_bridge.dart';
+import 'mobile_platform.dart';
 
 /// Whether folders can be shown in a file manager. Android apps keep their
 /// files private, so there is none to show them in.
-bool get canOpenFolders => !Platform.isAndroid;
+bool get canOpenFolders => MobilePlatform.desktop;
 
 /// Opens a file or folder with the platform's default handler. On Android
 /// files open in another app, web addresses in the browser, folders not at
 /// all.
 Future<bool> openPath(String path) async {
-  if (Platform.isAndroid) {
+  if (MobilePlatform.mobile) {
     final uri = Uri.tryParse(path);
     if (uri != null && (uri.scheme == 'http' || uri.scheme == 'https')) return launchUrl(uri, mode: LaunchMode.externalApplication);
-    return AndroidBridge.openFile(p.normalize(path));
+    return MobilePlatform.embedded ? MobilePlatform.share(p.normalize(path)) : AndroidBridge.openFile(p.normalize(path));
   }
   path = p.normalize(path);
   try {
@@ -42,6 +43,7 @@ Future<bool> openPath(String path) async {
 /// back to opening the parent folder.
 Future<bool> revealPath(String path) async {
   path = p.normalize(path);
+  if (MobilePlatform.embedded) return MobilePlatform.share(path);
   if (Platform.isAndroid) return AndroidBridge.openFile(path);
   try {
     if (Platform.isMacOS) return (await Process.run('open', ['-R', path])).exitCode == 0;
@@ -67,3 +69,15 @@ Future<bool> revealPath(String path) async {
   }
   return openPath(FileSystemEntity.isDirectorySync(path) ? path : p.dirname(path));
 }
+
+// Unknown formats are selected in the desktop file manager for inspection.
+const _viewableOriginals = {
+  '.pdf', '.doc', '.docx', '.ppt', '.pptx', '.xls', '.xlsx', '.odt', '.odp',
+  '.txt', '.md', '.csv', '.rtf', '.jpg', '.jpeg', '.png', '.gif', '.webp',
+  '.heic', '.tiff', '.mp4', '.mov', '.mkv', '.webm', '.mp3', '.m4a', '.wav',
+};
+
+Future<bool> openStudyOriginal(String file) =>
+    Platform.isAndroid || _viewableOriginals.contains(p.extension(file).toLowerCase())
+        ? openPath(file)
+        : revealPath(file);

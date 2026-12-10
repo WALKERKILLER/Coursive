@@ -12,7 +12,7 @@ description: |
   with a resident assistant. Bundles the coursive-daemon daemon and the assistant host.
 vendor: Coursive
 homepage: https://github.com/WALKERKILLER/Coursive
-license: MIT
+license: AGPL-3.0-only
 
 contents:
   - src: ${STAGE}/

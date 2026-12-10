@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:provider/provider.dart';
-import 'package:window_manager/window_manager.dart';
+import 'core/desktop_window.dart';
 
 import 'app.dart';
 import 'core/activity_tracker.dart';
@@ -21,28 +21,19 @@ import 'core/profile.dart';
 import 'features/assistant/assistant_controller.dart';
 import 'features/assistant/task_inbox.dart';
 import 'features/schedule/schedule_store.dart';
-import 'features/schedule/schedule_widgets.dart';
+import 'features/settings/settings_focus.dart';
 import 'theme/prefs.dart';
 
-Future<void> main() async {
+Future<void> main(List<String> arguments) async {
   WidgetsFlutterBinding.ensureInitialized();
   MediaKit.ensureInitialized();
-  final desktop = Platform.isLinux || Platform.isWindows || Platform.isMacOS;
-  if (desktop) {
-    await windowManager.ensureInitialized();
-    await windowManager.waitUntilReadyToShow(
-      const WindowOptions(size: Size(1320, 860), minimumSize: Size(380, 560), title: 'Coursive', center: true),
-      () async {
-        await windowManager.show();
-        await windowManager.focus();
-      },
-    );
-  }
+  await DesktopWindow.initialize();
   final prefs = await UiPrefs.load();
   final profile = await UserProfile.load();
   final daemon = DaemonService();
   unawaited(daemon.start());
   final app = AppState(daemon);
+  profile.bind(app);
   unawaited(app.init());
   ActivityTracker.instance = ActivityTracker(app);
   if (Platform.isAndroid) BackgroundWork(app);
@@ -74,8 +65,9 @@ Future<void> main() async {
         return builders;
       }),
       ChangeNotifierProvider(create: (_) => ScheduleFocus()),
+      ChangeNotifierProvider(create: (_) => SettingsFocus()),
     ],
     child: const CoursiveApp(),
   ));
-  unawaited(DeepLinks.start());
+  unawaited(DeepLinks.start(arguments));
 }

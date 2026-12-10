@@ -6,38 +6,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:media_kit/media_kit.dart';
 
-import '../lib/features/study_canvas/study_canvas.dart';
-import '../lib/features/study_canvas/study_document.dart';
-import 'study_canvas_ui_test.dart' as fixture;
-
-const passage = '第一句足够长了。';
-const pageText = '$passage第二句是更多内容。';
-
-Map<String, dynamic> evidence(
-  String id,
-  String object, {
-  int start = 0,
-  int end = 8,
-  String quote = passage,
-  String kind = 'exact_text',
-  Map<String, dynamic> anchor = const {},
-}) => {
-  'id': id,
-  'source_id': 'object-$object',
-  'kind': kind,
-  'status': 'verified',
-  'label': 'Card $object',
-  'anchor': {
-    'id': 'object-$object',
-    'workspace_id': 'fixture',
-    'object_id': object,
-    'kind': 'text',
-    'start': start,
-    'end': end,
-    'quote': quote,
-    ...anchor,
-  },
-};
+import 'package:coursive/features/study_canvas/study_canvas.dart';
+import 'package:coursive/features/study_canvas/study_document.dart';
+import 'support/study_canvas.dart' as fixture;
+import 'support/study_citations.dart';
 
 Map<String, dynamic> turn(
   String id,
@@ -58,72 +30,11 @@ Map<String, dynamic> turn(
   },
 };
 
-StudyDocument canvas() => StudyDocument()
-  ..camera = Offset.zero
-  ..zoom = 1
-  ..cards.addAll([
-    StudyCard(
-      id: 'text',
-      type: 'text',
-      layer: 'main',
-      rect: const Rect.fromLTWH(100, 150, 300, 200),
-      title: '讲义',
-      text: pageText,
-    ),
-    StudyCard(
-      id: 'far',
-      type: 'text',
-      layer: 'main',
-      rect: const Rect.fromLTWH(2600, 1800, 300, 200),
-      title: '远处',
-      text: 'Far away text.',
-    ),
-    StudyCard(
-      id: 'chat',
-      type: 'conversation',
-      layer: 'main',
-      rect: const Rect.fromLTWH(500, 600, 300, 200),
-      title: '对话 1',
-      conversationId: 'chat',
-    ),
-  ]);
-
-/// Opens the canvas with a saved conversation already on stage.
-Future<GlobalKey<StudyCanvasState>> openWith(
-  WidgetTester t,
-  List<Map> turns, {
-  fixture.FixtureApi? api,
-  StudyDocument? doc,
-  fixture.FixturePlayer? player,
-}) async {
-  final a = api ?? fixture.FixtureApi((doc ?? canvas()).json());
-  a.conversations['chat'] = {
-    'version': 1,
-    'revision': 1,
-    'id': 'chat',
-    'draft': '',
-    'query': {'objects': [], 'selection': {}, 'include_video': false},
-    'turns': turns,
-  };
-  final key = await fixture.open(t, a, player: player);
-  await t.tap(find.byKey(const ValueKey('study-ai-tab')));
-  await t.pumpAndSettle();
-  return key;
-}
-
-Finder marks() =>
-    find.byWidgetPredicate((w) => w.runtimeType.toString() == '_CitationMark');
-
 const escape = KeyDownEvent(
   physicalKey: PhysicalKeyboardKey.escape,
   logicalKey: LogicalKeyboardKey.escape,
   timeStamp: Duration.zero,
 );
-
-Future<void> close(WidgetTester t) async {
-  await t.pumpWidget(const SizedBox());
-  await t.pumpAndSettle();
-}
 
 class PagedApi extends fixture.FixtureApi {
   PagedApi(super.doc);
@@ -157,7 +68,7 @@ class SeekPlayer extends fixture.FixturePlayer {
   final fake = FakeMedia();
   final seeks = <int>[];
   @override
-  Player get player => fake;
+  Future<void> pause() => fake.pause();
   @override
   void seekTo(int ms) {
     seeks.add(ms);
@@ -185,8 +96,91 @@ void main() {
     expect(long, isNot(studyPinGeneration('c' * 80, '${'t' * 39}u')));
   });
 
+  test('answer sources prefer the selected occurrence and retain distinct local evidence', () {
+    final chosen = evidence('e1', 'text'), cited = evidence('e2', 'far');
+    final saved = turn('read', 'answer', [cited, chosen,
+        {...cited, 'status': 'stale'}, {...chosen, 'course_source': {'id': 'elsewhere'}}])
+      ..['chips'] = [
+        {'kind': 'card', 'object_id': 'text'},
+        {'kind': 'passage', 'anchor': {...chosen['anchor'] as Map, 'id': 'md-0-0-8', 'workspace_id': ''}},
+      ];
+    final sources = studyAnswerSources(saved, canvas().cards, 'fixture');
+    expect(sources.map((a) => (a.id, a.objectId, a.end)), [
+      ('md-0-0-8', 'text', 8), ('object-far', 'far', 8), ('object-text', 'text', 0),
+    ]);
+  });
+
+  test('pinned answers retain local visual and slide evidence', () {
+    final photo = evidence('image', 'far', kind: 'visual_observation',
+        start: 0, end: 0, quote: '', anchor: {'kind': 'image'});
+    final slide = evidence('slide', 'text', anchor: {'kind': 'slide', 'page': 3})
+      ..['teaching_ref'] = 'coursive://slide/lecture/3?v=1';
+    final saved = turn('read', 'answer', [photo, slide,
+      {...photo, 'course_source': {'id': 'another-course'}},
+      {...slide, 'status': 'stale'}]);
+    final sources = studyAnswerSources(saved, canvas().cards, 'fixture');
+    expect(sources.map((a) => (a.objectId, a.kind, a.page)), [
+      ('text', 'slide', 3), ('far', 'image', 0),
+    ]);
+  });
+
+  testWidgets('hover leaves Markdown in place, following scrolls and the visible return restores it', (t) async {
+    final doc = canvas();
+    final card = doc.cards.first..format = 'markdown';
+    card.text = List.generate(60, (i) => '**进程** 第 $i 节').join('\n\n');
+    final at = card.text.lastIndexOf('进程');
+    final e = evidence('e1', card.id, start: at, end: at+2, quote: '进程');
+    final key = await openWith(t, [turn('read', '具体见 [[e:e1]]', [e])], doc: doc);
+    final scroll = t.widget<SingleChildScrollView>(
+      find.byKey(const PageStorageKey<String>('study-reader/text'), skipOffstage: false),
+    ).controller!.position;
+    scroll.jumpTo(82);
+    final camera = key.currentState!.document!.camera;
+    final pointer = await t.createGesture(kind: PointerDeviceKind.mouse);
+    await pointer.addPointer(location: Offset.zero);
+    await pointer.moveTo(t.getCenter(marks().first));
+    await t.pumpAndSettle();
+    expect(scroll.pixels, 82);
+    await t.tap(marks().first, kind: PointerDeviceKind.mouse);
+    await t.pumpAndSettle();
+    expect(scroll.pixels, greaterThan(82));
+    await t.tap(find.text('返回上一视图'));
+    await t.pumpAndSettle();
+    expect(scroll.pixels, 82);
+    expect(key.currentState!.document!.camera, camera);
+    expect(find.text('返回上一视图'), findsNothing);
+    await pointer.removePointer();
+    await fixture.close(t);
+  });
+
+  testWidgets('document replacement discards prior navigation and card scroll positions', (t) async {
+    final doc = canvas();
+    final card = doc.cards.first..format = 'markdown';
+    card.text = List.generate(60, (i) => '第 $i 段讲义').join('\n\n');
+    final api = fixture.FixtureApi(doc.json());
+    final cite = evidence('e1', card.id, end: 1, quote: '第');
+    final key = await openWith(t, [turn('read', '[[e:e1]]', [cite])], doc: doc, api: api);
+    ScrollController scroll() => t.widget<SingleChildScrollView>(
+      find.byKey(const PageStorageKey<String>('study-reader/text'), skipOffstage: false),
+    ).controller!;
+    scroll().jumpTo(90);
+    await t.tap(marks().first, kind: PointerDeviceKind.mouse);
+    await t.pumpAndSettle();
+    expect(find.text('返回上一视图'), findsOneWidget);
+    final oldController = scroll();
+    final replacement = StudyDocument.fromJson(api.doc)..baseHash = 'new-document';
+    api.doc = replacement.json();
+    api.syncEvents.add({'type': 'sync_done', 'data': {'downloaded': 1}});
+    await t.pumpAndSettle();
+    expect(key.currentState!.document!.baseHash, 'new-document');
+    expect(find.text('返回上一视图'), findsNothing);
+    expect(scroll(), isNot(same(oldController)));
+    expect(scroll().offset, 0);
+    await fixture.close(t);
+  });
+
   testWidgets(
-    'hover previews without moving; a click flies clear of the sidebar and Esc returns',
+    'hover previews without moving; a click centers the source and Esc returns',
     (t) async {
       final key = await openWith(t, [
         turn('t1', '命中更快 [[e:e1]]，远处也提到 [[e:e2]][[e:e9]]。', [
@@ -212,7 +206,7 @@ void main() {
 
       await t.tap(marks().at(1), kind: PointerDeviceKind.mouse);
       await t.pumpAndSettle();
-      expect(find.byKey(const ValueKey('study-return')), findsOneWidget);
+      expect(find.text('返回原处'), findsNothing);
       final far = d.cards.firstWhere((c) => c.id == 'far').rect;
       final shown = Rect.fromPoints(
         far.topLeft * d.zoom + d.camera,
@@ -222,8 +216,8 @@ void main() {
       expect(shown.top, greaterThanOrEqualTo(0));
       expect(
         shown.right,
-        lessThanOrEqualTo(1600 - 420),
-        reason: 'not under the sidebar',
+        lessThanOrEqualTo(1600),
+        reason: 'the complete source is on screen',
       );
       expect(d.canUndo, undo, reason: 'following a citation is not an edit');
 
@@ -232,8 +226,11 @@ void main() {
       expect(d.camera, camera);
       expect(d.zoom, zoom);
       expect(find.byKey(const ValueKey('study-return')), findsNothing);
-      expect(s.handleKey(escape), isFalse, reason: 'nothing left to return to');
-      await close(t);
+      expect(marks(), findsNWidgets(2));
+      expect(s.handleKey(escape), isTrue, reason: 'close the archived conversation reader');
+      await t.pumpAndSettle();
+      expect(s.handleKey(escape), isFalse);
+      await fixture.close(t);
     },
   );
 
@@ -250,7 +247,7 @@ void main() {
     expect(quote.left, greaterThanOrEqualTo(12));
     expect(quote.right, lessThanOrEqualTo(412 - 12));
     expect(t.takeException(), isNull);
-    await close(t);
+    await fixture.close(t);
   });
 
   testWidgets('pointer input stops a flight where it is', (t) async {
@@ -264,7 +261,7 @@ void main() {
     final stopped = d.camera;
     await t.pumpAndSettle();
     expect(d.camera, stopped);
-    await close(t);
+    await fixture.close(t);
   });
 
   testWidgets('stale and forged citations push nothing', (t) async {
@@ -283,7 +280,7 @@ void main() {
     expect(find.text('来源已失效：原文已修改或删除'), findsOneWidget);
     expect(find.byKey(const ValueKey('study-return')), findsNothing);
     expect(d.camera, camera);
-    await close(t);
+    await fixture.close(t);
   });
 
   testWidgets(
@@ -325,7 +322,7 @@ void main() {
       await t.pumpAndSettle();
       expect(pdf.page, 1);
       expect(pdf.text, 'Page one');
-      await close(t);
+      await fixture.close(t);
     },
   );
 
@@ -376,7 +373,7 @@ void main() {
       expect(key.currentState!.handleKey(escape), isTrue);
       await t.pumpAndSettle();
       expect(player.seeks, [512000, 530000]);
-      await close(t);
+      await fixture.close(t);
     },
   );
 
@@ -414,7 +411,7 @@ void main() {
       d.changed();
       await t.pumpAndSettle();
       expect(find.text('留在画布'), findsNWidgets(2));
-      await close(t);
+      await fixture.close(t);
     },
   );
 }

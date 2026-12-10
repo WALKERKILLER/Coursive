@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/api.dart';
 import '../../theme/tokens.dart';
+import '../../widgets/page_fab.dart';
 import '../../widgets/states.dart';
 import '../assistant/assistant_controller.dart';
 import '../assistant/thinking_control.dart';
@@ -11,10 +13,6 @@ import 'model_meta.dart';
 import 'provider_presets.dart';
 import 'provider_setup_page.dart';
 import '../../l10n/l10n.dart';
-import '../../shell.dart';
-
-List<Map<String, dynamic>> providersOf(Map<String, dynamic>? models) =>
-    jsonList(models?['providers']).whereType<Map>().map((e) => e.cast<String, dynamic>()).toList();
 
 /// Overview of the Pi SDK model pipeline: the default model, providers the
 /// user has set up, and the entry to the guided "add provider" flow.
@@ -31,6 +29,49 @@ class _ModelsPageState extends State<ModelsPage> {
     context.read<AssistantController>().loadModels();
   }
 
+  bool _loggingIn = false;
+  Future<void> _loginGPT() async {
+    if (_loggingIn) return;
+    setState(() => _loggingIn = true);
+    final assistant = context.read<AssistantController>();
+    try {
+      final started = await assistant.app.api.post('/agent/openai-login');
+      if (started['status'] == 'done') {
+        await assistant.loadModels();
+        if (mounted) showSnack(context, l10n.gptLoginDone);
+        return;
+      }
+      final url = Uri.parse(started['url'] as String);
+      if (url.scheme != 'https' || url.host != 'auth.openai.com' ||
+          !await launchUrl(url, mode: LaunchMode.externalApplication)) {
+        throw StateError(l10n.gptLoginFailed);
+      }
+      for (var i = 0; mounted && i < 155; i++) {
+        await Future<void>.delayed(const Duration(seconds: 2));
+        if (!mounted) return;
+        final status = await assistant.app.api.get('/agent/openai-login');
+        if (status['status'] == 'done') {
+          await assistant.loadModels();
+          if (mounted) showSnack(context, l10n.gptLoginDone);
+          return;
+        }
+        if (status['status'] == 'idle') {
+          if (mounted) showSnack(context, l10n.gptLoginRestarted);
+          return;
+        }
+        if (status['status'] == 'error') {
+          if (mounted) showSnack(context, status['phase'] == 'callback_busy' ? l10n.gptLoginPortBusy : l10n.gptLoginFailed);
+          return;
+        }
+      }
+      if (mounted) showSnack(context, l10n.gptLoginFailed);
+    } catch (error) {
+      if (mounted) showSnack(context, error.toString().contains('登录端口 1455') ? l10n.gptLoginPortBusy : l10n.gptLoginFailed);
+    } finally {
+      if (mounted) setState(() => _loggingIn = false);
+    }
+  }
+
   void _add() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AddProviderPage()));
 
   @override
@@ -39,12 +80,14 @@ class _ModelsPageState extends State<ModelsPage> {
     final tt = Theme.of(context).textTheme;
     final cs = Theme.of(context).colorScheme;
     final m = a.models;
-    final mine = providersOf(m).where((p) => p['configured'] == true || p['custom'] == true).toList();
+    final mine = a.providers.where((p) => p['configured'] == true || p['custom'] == true).toList();
 
     return Scaffold(
       appBar: AppBar(
         title: Text(l10n.commonModel),
         actions: [
+          TextButton.icon(onPressed:a.ready && !_loggingIn ? _loginGPT : null,
+            icon:const Icon(Icons.login),label:Text(l10n.gptLogin)),
           MenuAnchor(
             menuChildren: [
               if (m?['pi_cli_available'] == true)
@@ -172,8 +215,13 @@ class _CurrentCard extends StatefulWidget {
 class _CurrentCardState extends State<_CurrentCard> {
   late final _persona = TextEditingController(text: '${(widget.a.models?['prefs'] as Map?)?['persona'] ?? ''}');
 
+  late final _reviewGuidance = TextEditingController(
+    text: '${(widget.a.models?['prefs'] as Map?)?['reviewGuidance'] ?? ''}',
+  );
+
   @override
   void dispose() {
+    _reviewGuidance.dispose();
     _persona.dispose();
     super.dispose();
   }
@@ -186,7 +234,7 @@ class _CurrentCardState extends State<_CurrentCard> {
     final sel = a.selected!;
     final info = a.selectedModelInfo ?? const {};
     final prefs = (a.models?['prefs'] as Map?) ?? const {};
-    final providerName = providersOf(a.models).firstWhere((p) => p['id'] == sel['provider'], orElse: () => {'name': sel['provider']})['name'];
+    final providerName = a.providers.firstWhere((p) => p['id'] == sel['provider'], orElse: () => {'name': sel['provider']})['name'];
     // A Material, not a Container, so the switch row's ink shows on it.
     return Material(
       color: cs.primaryContainer,
@@ -230,6 +278,30 @@ class _CurrentCardState extends State<_CurrentCard> {
               ),
             ),
           ),
+          const SizedBox(height: Space.md),
+          TextField(
+            controller: _reviewGuidance,
+            minLines: 1,
+            maxLines: 4,
+            maxLength: 3000,
+            decoration: InputDecoration(
+              labelText: l10n.modelsReviewGuidance,
+              hintText: l10n.modelsReviewGuidanceHint,
+              fillColor: cs.surface.withValues(alpha: 0.7),
+              suffixIcon: IconButton(
+                tooltip: l10n.commonSave,
+                icon: const Icon(Icons.check_rounded),
+                onPressed: () async {
+                  try {
+                    await a.setPrefs({'reviewGuidance': _reviewGuidance.text.trim()});
+                    if (context.mounted) showSnack(context, l10n.commonSaved);
+                  } catch (_) {
+                    if (context.mounted) showSnack(context, l10n.modelPrefsSaveFailed);
+                  }
+                },
+              ),
+            ),
+          ),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             value: prefs['autoTitle'] != false,
@@ -253,12 +325,19 @@ class _ProviderTile extends StatelessWidget {
     final models = jsonList(p['models']);
     final available = models.where((m) => (m as Map)['available'] == true).length;
     final preset = presetFor('${p['id']}');
+    final isLocalCli = p['id'] == 'antigravity-cli';
     return Material(
       color: cs.surfaceContainer,
       borderRadius: BorderRadius.circular(Corners.lg),
       child: InkWell(
         borderRadius: BorderRadius.circular(Corners.lg),
-        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ProviderSetupPage.existing(provider: p))),
+        onTap: () => isLocalCli
+            ? showModelPicker(context)
+            : Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => ProviderSetupPage.existing(provider: p),
+                ),
+              ),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(Space.lg, Space.md, Space.md, Space.md),
           child: Row(children: [
@@ -280,11 +359,17 @@ class _ProviderTile extends StatelessWidget {
                 Text(
                   [
                     p['configured'] == true ? l10n.modelsAvailableCount(available) : l10n.modelsNoKey,
-                    if ('${p['key_hint']}'.isNotEmpty) '${p['key_hint']}',
-                    if (p['custom'] == true) l10n.commonCustom else l10n.commonBuiltIn,
+                    if ((p['key_hint'] as String? ?? '').isNotEmpty) '${p['key_hint']}',
+                    if (isLocalCli)
+                      l10n.modelsCliCloud
+                    else if (p['custom'] == true)
+                      l10n.commonCustom
+                    else
+                      l10n.commonBuiltIn,
                   ].join(' · '),
                   style: tt.bodySmall?.copyWith(color: p['configured'] == true ? cs.onSurfaceVariant : cs.error),
                 ),
+                if (isLocalCli) Text(l10n.modelsCliCloudDetails, style: tt.bodySmall),
               ]),
             ),
             const Icon(Icons.chevron_right_rounded),
@@ -297,13 +382,17 @@ class _ProviderTile extends StatelessWidget {
 
 /// Searchable picker over every usable model of every configured provider.
 Future<void> showModelPicker(BuildContext context) {
+  final controller = context.read<AssistantController>();
   return showModalBottomSheet(
     context: context,
     useRootNavigator: true,
     isScrollControlled: true,
     showDragHandle: true,
     constraints: const BoxConstraints(maxWidth: 640),
-    builder: (_) => const _ModelPicker(),
+    builder: (_) => ChangeNotifierProvider.value(
+      value: controller,
+      child: const _ModelPicker(),
+    ),
   );
 }
 
@@ -315,6 +404,8 @@ class _ModelPicker extends StatefulWidget {
 
 class _ModelPickerState extends State<_ModelPicker> {
   final _q = TextEditingController();
+  bool _saving = false;
+  String? _error;
   @override
   void dispose() {
     _q.dispose();
@@ -328,60 +419,184 @@ class _ModelPickerState extends State<_ModelPicker> {
     final cs = Theme.of(context).colorScheme;
     final q = _q.text.trim().toLowerCase();
     final groups = <(Map<String, dynamic>, List<Map<String, dynamic>>)>[];
-    for (final p in providersOf(a.models).where((p) => p['configured'] == true)) {
+    for (final p in a.providers.where((p) => p['configured'] == true)) {
       final ms = jsonList(p['models'])
           .whereType<Map>()
           .map((e) => e.cast<String, dynamic>())
-          .where((m) => m['available'] == true && (q.isEmpty || '${m['id']} ${m['name']} ${p['name']}'.toLowerCase().contains(q)))
+          .where(
+            (m) =>
+                m['available'] == true &&
+                (q.isEmpty ||
+                    '${m['id']} ${m['name']} ${p['name']}'
+                        .toLowerCase()
+                        .contains(q)),
+          )
           .toList();
       if (ms.isNotEmpty) groups.add((p, ms));
     }
-    return DraggableScrollableSheet(
-      expand: false,
-      initialChildSize: 0.75,
-      maxChildSize: 0.95,
-      builder: (context, scroll) => Column(children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(Space.xl, 0, Space.xl, Space.md),
-          child: SearchBar(
-            controller: _q,
-            autoFocus: true,
-            hintText: l10n.modelsSearch,
-            leading: const Icon(Icons.search_rounded),
-            onChanged: (_) => setState(() {}),
-            elevation: const WidgetStatePropertyAll(0),
-            backgroundColor: WidgetStatePropertyAll(cs.surfaceContainerHighest),
-          ),
-        ),
-        Expanded(
-          child: groups.isEmpty
-              ? Center(child: Text(l10n.modelsNoneAvailable, style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant)))
-              : ListView(controller: scroll, padding: const EdgeInsets.fromLTRB(Space.md, 0, Space.md, Space.xl), children: [
-                  for (final (p, ms) in groups) ...[
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(Space.sm, Space.md, Space.sm, Space.xs),
-                      child: Row(children: [
-                        ProviderLogo(providerId: '${p['id']}', name: '${p['name']}', size: 24),
-                        const SizedBox(width: Space.sm),
-                        Text(presetFor('${p['id']}')?.name ?? '${p['name']}', style: tt.labelLarge?.copyWith(color: cs.primary)),
-                      ]),
-                    ),
-                    for (final m in ms)
-                      ListTile(
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Corners.lg)),
-                        selected: a.selected?['provider'] == p['id'] && a.selected?['model'] == m['id'],
-                        selectedTileColor: cs.secondaryContainer,
-                        title: Text('${m['name']}'),
-                        subtitle: Padding(padding: const EdgeInsets.only(top: 4), child: ModelBadges(m: m, dense: true)),
-                        onTap: () {
-                          a.setPrefs({'provider': p['id'], 'model': m['id']});
-                          Navigator.pop(context);
-                        },
+    return SafeArea(
+      child: SizedBox(
+        height:
+            (MediaQuery.sizeOf(context).height * .78 -
+                    MediaQuery.viewInsetsOf(context).bottom)
+                .clamp(180.0, 720.0),
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                Space.xl,
+                0,
+                Space.xl,
+                Space.md,
+              ),
+              child: SearchBar(
+                controller: _q,
+                autoFocus: false,
+                hintText: l10n.modelsSearch,
+                leading: const Icon(Icons.search_rounded),
+                onChanged: (_) => setState(() {}),
+                elevation: const WidgetStatePropertyAll(0),
+                backgroundColor: WidgetStatePropertyAll(
+                  cs.surfaceContainerHighest,
+                ),
+              ),
+            ),
+            Expanded(
+              child: groups.isEmpty
+                  ? Center(
+                      child: Text(
+                        l10n.modelsNoneAvailable,
+                        style: tt.bodyMedium?.copyWith(
+                          color: cs.onSurfaceVariant,
+                        ),
                       ),
-                  ],
-                ]),
+                    )
+                  : ListView(
+                      key: const ValueKey('model-picker-list'),
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      keyboardDismissBehavior:
+                          ScrollViewKeyboardDismissBehavior.onDrag,
+                      padding: const EdgeInsets.fromLTRB(
+                        Space.md,
+                        0,
+                        Space.md,
+                        Space.xl,
+                      ),
+                      children: [
+                        for (final (p, ms) in groups) ...[
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(
+                              Space.sm,
+                              Space.md,
+                              Space.sm,
+                              Space.xs,
+                            ),
+                            child: Row(
+                              children: [
+                                ProviderLogo(
+                                  providerId: '${p['id']}',
+                                  name: '${p['name']}',
+                                  size: 24,
+                                ),
+                                const SizedBox(width: Space.sm),
+                                Text(
+                                  presetFor('${p['id']}')?.name ??
+                                      '${p['name']}',
+                                  style: tt.labelLarge?.copyWith(
+                                    color: cs.primary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (p['id'] == 'antigravity-cli')
+                            Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: Space.lg),
+                              child: Text('${l10n.modelsCliCloud}。${l10n.modelsCliCloudDetails}', style: tt.bodySmall),
+                            ),
+                          for (final m in ms)
+                            ListTile(
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(Corners.lg),
+                              ),
+                              selected:
+                                  a.selected?['provider'] == p['id'] &&
+                                  a.selected?['model'] == m['id'],
+                              selectedTileColor: cs.secondaryContainer,
+                              title: Text('${m['name']}'),
+                              subtitle: Padding(
+                                padding: const EdgeInsets.only(top: 4),
+                                child: ModelBadges(m: m, dense: true),
+                              ),
+                              enabled: !_saving,
+                              onTap: () async {
+                                setState(() {
+                                  _saving = true;
+                                  _error = null;
+                                });
+                                try {
+                                  await a.setPrefs({
+                                    'provider': p['id'],
+                                    'model': m['id'],
+                                  });
+                                  if (context.mounted) Navigator.pop(context);
+                                } catch (_) {
+                                  if (mounted)
+                                    setState(() {
+                                      _saving = false;
+                                      _error = l10n.modelsSwitchFailed;
+                                    });
+                                }
+                              },
+                            ),
+                        ],
+                      ],
+                    ),
+            ),
+            if (_saving) const LinearProgressIndicator(),
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.all(Space.md),
+                child: Text(_error!, style: TextStyle(color: cs.error)),
+              ),
+          ],
         ),
-      ]),
+      ),
+    );
+  }
+}
+
+/// Shared by the assistant and the canvas sidebar; no nested model submenus.
+class AssistantModelButton extends StatelessWidget {
+  const AssistantModelButton({super.key, this.enabled = true});
+  final bool enabled;
+  @override
+  Widget build(BuildContext context) {
+    final a = context.watch<AssistantController?>();
+    if (a == null) return const SizedBox.shrink();
+    final cs = Theme.of(context).colorScheme;
+    final sel = a.selected;
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 200),
+      child: ActionChip(
+        key: const ValueKey('assistant-model-picker'),
+        avatar: sel == null
+            ? Icon(Icons.bolt_rounded, size: 16, color: cs.primary)
+            : ProviderLogo(providerId: '${sel['provider']}', size: 18),
+        label: Text(a.modelLabel, maxLines: 1, overflow: TextOverflow.ellipsis),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(Corners.full),
+        ),
+        side: BorderSide.none,
+        backgroundColor: cs.surfaceContainerHigh,
+        visualDensity: VisualDensity.compact,
+        onPressed: !enabled
+            ? null
+            : () async {
+                await a.loadModels();
+                if (context.mounted) await showModelPicker(context);
+              },
+      ),
     );
   }
 }

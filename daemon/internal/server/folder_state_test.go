@@ -3,10 +3,12 @@ package server
 import (
 	"context"
 	"encoding/json"
-	"github.com/walkerkiller/coursive/daemon/internal/store"
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/walkerkiller/coursive/daemon/internal/events"
+	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
 
 func folderStateServer(t *testing.T) *Server {
@@ -25,7 +27,7 @@ func folderStateServer(t *testing.T) *Server {
 			t.Fatal(err)
 		}
 	}
-	return &Server{St: st}
+	return &Server{St: st, Bus: events.New()}
 }
 
 func TestFolderActivityMergeReportsOnlyChanges(t *testing.T) {
@@ -35,7 +37,7 @@ func TestFolderActivityMergeReportsOnlyChanges(t *testing.T) {
 	for i, seconds := range []int64{60, 60, 30, 90} {
 		row.Seconds = seconds
 		b, _ := json.Marshal(coursePortableState{Activity: []store.ActivityRow{row}})
-		changed, err := s.MergeCourseState(ctx, []string{"selected"}, b)
+		changed, err := s.MergeLearningState(ctx, b)
 		if err != nil || changed != (i == 0 || i == 3) {
 			t.Fatalf("round %d: changed=%v error=%v", i, changed, err)
 		}
@@ -47,17 +49,15 @@ func TestFolderActivityMergeReportsOnlyChanges(t *testing.T) {
 }
 
 func TestFolderActivityRejectsInvalidRowsBeforeUserState(t *testing.T) {
-	for _, kind := range []string{"wrong-lecture", "wrong-selected-lecture", "invalid-totals", "invalid-kind"} {
+	for _, kind := range []string{"wrong-lecture", "missing-lecture", "invalid-totals", "invalid-kind"} {
 		t.Run(kind, func(t *testing.T) {
 			s := folderStateServer(t)
 			ctx := context.Background()
 			row := store.ActivityRow{Day: time.Now().Format("2006-01-02"), Kind: "watch", CourseID: "selected", LectureID: "selected-lecture", Seconds: 60}
-			selected := []string{"selected"}
-			if kind == "wrong-selected-lecture" {
-				selected = append(selected, "other")
-			}
 			switch kind {
-			case "wrong-lecture", "wrong-selected-lecture":
+			case "missing-lecture":
+				row.LectureID = "unknown"
+			case "wrong-lecture":
 				row.LectureID = "other-lecture"
 			case "invalid-totals":
 				row.Seconds = -1
@@ -65,7 +65,7 @@ func TestFolderActivityRejectsInvalidRowsBeforeUserState(t *testing.T) {
 				row.Kind = "unknown"
 			}
 			b, _ := json.Marshal(coursePortableState{User: store.UserState{Playback: map[string]store.PlaybackRecord{"selected-lecture": {Playback: store.Playback{PositionMs: 999, Speed: 1}, UpdatedAt: time.Now().UnixMilli()}}}, Activity: []store.ActivityRow{{Day: row.Day, Kind: "read", CourseID: "selected", Seconds: 30}, row}})
-			if _, err := s.MergeCourseState(ctx, selected, b); err == nil {
+			if _, err := s.MergeLearningState(ctx, b); err == nil {
 				t.Fatal("invalid activity accepted")
 			}
 			rows, _ := s.St.ActivityRows(ctx)
@@ -95,11 +95,33 @@ func TestFolderBookmarkCannotDeleteOtherCourseByID(t *testing.T) {
 	forged.Deleted = true
 	forged.UpdatedAt++
 	b, _ := json.Marshal(coursePortableState{User: store.UserState{Bookmarks: []store.Bookmark{forged}}})
-	if _, err := s.MergeCourseState(ctx, []string{"selected"}, b); err == nil {
+	if _, err := s.MergeLearningState(ctx, b); err == nil {
 		t.Fatal("cross-course bookmark ID accepted")
 	}
 	kept, err := s.St.Bookmarks(ctx, "other-lecture")
 	if err != nil || len(kept) != 1 {
 		t.Fatal("unselected bookmark modified", kept, err)
+	}
+}
+
+func TestGlobalActivitySurvivesFullLibraryExchange(t *testing.T) {
+	a, b := folderStateServer(t), folderStateServer(t)
+	raw, _ := json.Marshal(coursePortableState{Activity: []store.ActivityRow{{Day: "2026-12-08", Kind: "read", Seconds: 30}}})
+	if _, err := a.MergeLearningState(t.Context(), raw); err != nil {
+		t.Fatal(err)
+	}
+	data, err := a.LearningState(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 2; i++ {
+		changed, err := b.MergeLearningState(t.Context(), data)
+		if err != nil || changed != (i == 0) {
+			t.Fatal(changed, err)
+		}
+	}
+	rows, err := b.St.ActivityRows(t.Context())
+	if err != nil || len(rows) != 1 || rows[0].Seconds != 30 {
+		t.Fatal(rows, err)
 	}
 }

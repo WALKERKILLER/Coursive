@@ -8,6 +8,7 @@ CREATE TABLE IF NOT EXISTS meta (
 );
 
 CREATE TABLE IF NOT EXISTS courses (
+  description TEXT NOT NULL DEFAULT '',
   id            TEXT PRIMARY KEY,          -- the source's course id
   source        TEXT NOT NULL DEFAULT '',  -- source id; '' predates sources
   url           TEXT NOT NULL DEFAULT '',  -- the course on its platform
@@ -23,6 +24,7 @@ CREATE TABLE IF NOT EXISTS courses (
   progress      REAL NOT NULL DEFAULT 0,
   last_sub_id   TEXT NOT NULL DEFAULT '',
   last_learn_at TEXT NOT NULL DEFAULT '',
+  prefs_updated_at INTEGER NOT NULL DEFAULT 0,
   pinned        INTEGER NOT NULL DEFAULT 0,
   hidden        INTEGER NOT NULL DEFAULT 0,
   alias         TEXT NOT NULL DEFAULT '',  -- user-chosen display name
@@ -32,6 +34,7 @@ CREATE TABLE IF NOT EXISTS courses (
 );
 
 CREATE TABLE IF NOT EXISTS lectures (
+  sort_order INTEGER,
   id           TEXT PRIMARY KEY,           -- the source's lecture id
   course_id    TEXT NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
   title        TEXT NOT NULL DEFAULT '',
@@ -119,7 +122,7 @@ CREATE TABLE IF NOT EXISTS jobs (
   id          TEXT PRIMARY KEY,
   course_id   TEXT NOT NULL,
   lecture_id  TEXT NOT NULL,
-  kind        TEXT NOT NULL,             -- video | slides | courseware | transcript
+  kind        TEXT NOT NULL,             -- video | slides | courseware | transcript | parse
   title       TEXT NOT NULL DEFAULT '',
   state       TEXT NOT NULL,             -- queued | running | paused | done | failed | canceled
   done_bytes  INTEGER NOT NULL DEFAULT 0,
@@ -127,7 +130,9 @@ CREATE TABLE IF NOT EXISTS jobs (
   progress    REAL NOT NULL DEFAULT 0,
   error       TEXT NOT NULL DEFAULT '',
   created_at  INTEGER NOT NULL,
-  updated_at  INTEGER NOT NULL
+  updated_at  INTEGER NOT NULL,
+  desk_owner TEXT NOT NULL DEFAULT '',
+  verify_legacy_parse INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS jobs_by_state ON jobs(state, created_at);
 
@@ -205,6 +210,7 @@ CREATE TABLE IF NOT EXISTS activity_reports (
 
 -- Practice quizzes (docs/specs/0002-tutor-quiz-cards.md), mirrored to quizzes/<id>.json.
 CREATE TABLE IF NOT EXISTS quizzes (
+  canvas_id TEXT NOT NULL DEFAULT '',
   id         TEXT PRIMARY KEY,
   title      TEXT NOT NULL,
   course_id  TEXT NOT NULL DEFAULT '',
@@ -230,4 +236,18 @@ CREATE INDEX IF NOT EXISTS quiz_attempts_by_quiz ON quiz_attempts(quiz_id);
 CREATE TABLE IF NOT EXISTS mirror_commits (
   token TEXT PRIMARY KEY,
   at    INTEGER NOT NULL
+);
+
+-- Explicit canvas visits are independent of playback position and background reads.
+CREATE TABLE IF NOT EXISTS canvas_visits (
+  kind TEXT NOT NULL CHECK(kind IN ('lecture','notebook')),
+  id TEXT NOT NULL,
+  opened_at INTEGER NOT NULL,
+  PRIMARY KEY(kind,id)
+);
+
+-- Device-local canvas views reported by the foreground app.
+CREATE TABLE IF NOT EXISTS desk_viewports (
+  canvas_id TEXT PRIMARY KEY,
+  x REAL NOT NULL, y REAL NOT NULL, width REAL NOT NULL, height REAL NOT NULL
 );

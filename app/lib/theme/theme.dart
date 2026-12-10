@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -14,6 +15,31 @@ ColorScheme buildScheme(UiPrefs p, Brightness b, {Color? systemAccent}) {
     brightness: b,
     dynamicSchemeVariant: p.variant,
     contrastLevel: p.contrast.value,
+  );
+}
+
+final _themes = <Object, ThemeData>{};
+
+/// The theme for the appearance preferences only. Other preferences (the
+/// home layout, panel widths) change while the user drags and resizes; a
+/// rebuilt theme compares unequal, and MaterialApp would animate the whole
+/// app's theme under that motion.
+ThemeData themeFor(UiPrefs p, Brightness b, Color? accent) {
+  final key = (
+    b,
+    accent,
+    p.seed,
+    p.variant,
+    p.contrast,
+    p.dynamicColor,
+    p.fontFamily,
+    p.compactDensity,
+    p.glass,
+  );
+  if (!_themes.containsKey(key) && _themes.length >= 8) _themes.clear();
+  return _themes[key] ??= buildTheme(
+    buildScheme(p, b, systemAccent: accent),
+    p,
   );
 }
 
@@ -45,11 +71,12 @@ ThemeData buildTheme(ColorScheme cs, UiPrefs p) {
     extensions: [GlassStyle(enabled: p.glass && p.contrast != ContrastLevel.high)],
     textTheme: text,
     scaffoldBackgroundColor: cs.surface,
-    pageTransitionsTheme: const PageTransitionsTheme(builders: {
+    pageTransitionsTheme: const _CoursiveTransitions(builders: {
       TargetPlatform.android: PredictiveBackPageTransitionsBuilder(),
-      TargetPlatform.linux: FadeForwardsPageTransitionsBuilder(),
-      TargetPlatform.windows: FadeForwardsPageTransitionsBuilder(),
-      TargetPlatform.macOS: FadeForwardsPageTransitionsBuilder(),
+      TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+      TargetPlatform.linux: _DesktopFade(),
+      TargetPlatform.windows: _DesktopFade(),
+      TargetPlatform.macOS: _DesktopFade(),
     }),
     appBarTheme: AppBarTheme(
       backgroundColor: cs.surface,
@@ -178,4 +205,42 @@ ThemeData buildTheme(ColorScheme cs, UiPrefs p) {
       ),
     ),
   );
+}
+
+class _CoursiveTransitions extends PageTransitionsTheme {
+  const _CoursiveTransitions({required super.builders});
+
+  @override
+  Widget buildTransitions<T>(PageRoute<T> route, BuildContext context,
+      Animation<double> animation, Animation<double> secondaryAnimation, Widget child) {
+    if (MediaQuery.disableAnimationsOf(context) && !route.popGestureInProgress) {
+      // Keep the platform gesture recognizer mounted even when transitions are instant.
+      return super.buildTransitions(route, context, kAlwaysCompleteAnimation, kAlwaysDismissedAnimation, child);
+    }
+    return super.buildTransitions(route, context, animation, secondaryAnimation, child);
+  }
+}
+
+/// MD3 fade-through. Pages are transparent over the shell backdrop, so the
+/// covered page fades out before the new one fades in: two layouts never
+/// show through each other, and a shared Hero flies over an empty stage.
+class _DesktopFade extends PageTransitionsBuilder {
+  const _DesktopFade();
+  @override
+  Duration get transitionDuration => Motion.medium4;
+  @override
+  Duration get reverseTransitionDuration => Motion.medium1;
+
+  static final _enter = CurveTween(curve: const Interval(0.35, 1, curve: Motion.emphasizedDecelerate));
+  static final _exit = Tween(begin: 1.0, end: 0.0)
+      .chain(CurveTween(curve: const Interval(0, 0.35, curve: Motion.standardAccelerate)));
+
+  @override
+  Widget buildTransitions<T>(PageRoute<T> route, BuildContext context,
+      Animation<double> animation, Animation<double> secondaryAnimation, Widget child) {
+    return FadeTransition(
+      opacity: secondaryAnimation.drive(_exit),
+      child: FadeTransition(opacity: animation.drive(_enter), child: child),
+    );
+  }
 }

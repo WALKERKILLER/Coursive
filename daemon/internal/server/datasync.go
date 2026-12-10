@@ -2,9 +2,12 @@ package server
 
 import (
 	"context"
+	"crypto/subtle"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"log/slog"
 	"net/http"
@@ -60,29 +63,39 @@ func (s *Server) MergeUserState(ctx context.Context, b []byte) (bool, error) {
 	if err := json.Unmarshal(b, &st); err != nil {
 		return false, nil // an unreadable state is skipped, not fatal
 	}
-	return s.St.MergeUserState(ctx, st)
+	changed, err := s.St.MergeUserState(ctx, st)
+	if changed && err == nil {
+		s.homeStateChanged()
+	}
+	return changed, err
+}
+
+func (s *Server) homeStateChanged() {
+	s.Bus.Publish("canvas_changed", map[string]string{"reason": "sync"})
+	s.Bus.Publish("courses_changed", map[string]string{"reason": "sync"})
 }
 
 // DataArrived refreshes what reads files that came from another device.
-func (s *Server) DataArrived(ctx context.Context, library, data bool) {
-	if library {
+func (s *Server) DataArrived(ctx context.Context, scope datasync.RefreshScope) datasync.RefreshScope {
+	var failed datasync.RefreshScope
+	if scope.Library {
 		if _, err := s.Lib.Reindex(ctx); err != nil {
 			slog.Warn("reindex after sync", "err", err)
-		}
-		// The events the pages already reload on.
-		for _, kind := range []string{"courses_changed", "lecture_changed", "notes_changed", "schedule_changed",
-			"activity_changed", "quizzes_changed"} {
-			s.Bus.Publish(kind, map[string]string{"reason": "sync"})
-		}
-	}
-	if data {
-		if err := s.mergeFolderSessionMetadata(); err != nil {
-			slog.Warn("merge folder conversation metadata", "err", err)
+			failed.Library = true
+		} else {
+			for _, kind := range []string{"courses_changed", "lecture_changed", "notes_changed", "schedule_changed",
+				"activity_changed", "quizzes_changed"} {
+				s.Bus.Publish(kind, map[string]string{"reason": "sync"})
+			}
 		}
 	}
-	if data && s.Agent != nil {
-		s.Agent.Restart("") // the assistant reads its sessions and tasks at start
+	if scope.Assistant {
+		s.Bus.Publish("profile_changed", nil)
 	}
+	if scope.Assistant && s.Agent != nil {
+		s.Agent.Restart("")
+	}
+	return failed
 }
 
 func (s *Server) dataExport(w http.ResponseWriter, r *http.Request) {
@@ -129,8 +142,102 @@ func (s *Server) syncConfigure(_ http.ResponseWriter, r *http.Request) (any, err
 	return st, nil
 }
 
-func (s *Server) syncRun(http.ResponseWriter, *http.Request) (any, error) {
+// hostOnly limits a route to the supervised assistant host. Session scopes
+// and scheduled tasks' write grants bound what the assistant may change, so
+// the processes its tools start, which can hold the API token, must not
+// rewrite them.
+func (s *Server) hostOnly(f func(http.ResponseWriter, *http.Request) (any, error)) func(http.ResponseWriter, *http.Request) (any, error) {
+	return func(w http.ResponseWriter, r *http.Request) (any, error) {
+		if s.HostKey == "" || subtle.ConstantTimeCompare([]byte(s.HostKey), []byte(r.Header.Get(HostKeyHeader))) != 1 {
+			return nil, apiError{http.StatusForbidden, "只有助手进程可以修改"}
+		}
+		return f(w, r)
+	}
+}
+
+// HostKeyHeader carries Server.HostKey.
+const HostKeyHeader = "X-Coursive-Host-Key"
+
+// Both metadata routes address entries in the same sessions-meta.json.
+func validSessionID(id string) bool {
+	return id != "" && len(id) <= 256 && !strings.ContainsAny(id, "/\\\x00\r\n")
+}
+
+func (s *Server) editAgentSession(_ http.ResponseWriter, r *http.Request) (any, error) {
+	id := r.PathValue("session")
+	if !validSessionID(id) {
+		return nil, badRequest("会话标识无效")
+	}
+	var kind *datasync.SessionKind
+	logName := ""
+	if r.Method == http.MethodPut {
+		kind = &datasync.SessionKind{}
+		if err := decode(r, kind); err != nil {
+			return nil, err
+		}
+		switch kind.Kind {
+		case "bot", "course", "chat", "task":
+		default:
+			return nil, badRequest("未知会话类型")
+		}
+	} else {
+		logName = r.URL.Query().Get("log")
+	}
+	if err := s.Data.EditSessionKind(r.Context(), id, kind, logName); err != nil {
+		if errors.Is(err, datasync.ErrSessionLogMismatch) || errors.Is(err, datasync.ErrSessionOwner) {
+			return nil, apiError{http.StatusConflict, err.Error()}
+		}
+		return nil, dataErr(err)
+	}
+	return ok(), nil
+}
+
+func (s *Server) publishAgentTaskIndex(w http.ResponseWriter, r *http.Request) (any, error) {
+	var expected string
+	match, missing := r.Header.Get("If-Match"), r.Header.Get("If-None-Match")
+	switch {
+	case match == "" && missing == "*":
+	case len(match) == 66 && match[0] == '"' && match[65] == '"' && missing == "":
+		expected = match[1:65]
+		if _, err := hex.DecodeString(expected); err != nil {
+			return nil, badRequest("任务清单版本无效")
+		}
+	default:
+		return nil, badRequest("缺少或提供了多项任务清单版本")
+	}
+	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, datasync.TaskIndexLimit))
+	if err != nil {
+		var size *http.MaxBytesError
+		if errors.As(err, &size) {
+			return nil, apiError{http.StatusRequestEntityTooLarge, "定时任务清单超过 32 MiB"}
+		}
+		return nil, badRequest("无法读取定时任务清单")
+	}
+	if err := s.Data.PublishTaskIndex(r.Context(), expected, data); err != nil {
+		switch {
+		case errors.Is(err, datasync.ErrTaskIndexChanged):
+			return nil, apiError{http.StatusConflict, err.Error()}
+		case errors.Is(err, datasync.ErrTaskIndexInvalid):
+			return nil, badRequest(err.Error())
+		default:
+			return nil, dataErr(err)
+		}
+	}
+	return ok(), nil
+}
+
+func (s *Server) syncRun(action string) (any, error) {
 	st := s.Data.Status()
+	run := s.Data.Sync
+	if action != "run" {
+		if !st.Configured || !st.Auto {
+			return st, nil
+		}
+		run = s.Data.SyncFolderOnResume
+		if action == "flush" {
+			return s.flushSync(st)
+		}
+	}
 	switch {
 	case !st.Configured:
 		return nil, dataErr(datasync.ErrNotConfigured)
@@ -140,11 +247,24 @@ func (s *Server) syncRun(http.ResponseWriter, *http.Request) (any, error) {
 	go func() {
 		ctx, cancel := context.WithTimeout(s.Ctx, 2*time.Hour)
 		defer cancel()
-		if _, err := s.Data.Sync(ctx); err != nil && !errors.Is(err, datasync.ErrBusy) {
-			slog.Warn("webdav sync", "err", err)
+		if _, err := run(ctx); err != nil && !errors.Is(err, datasync.ErrBusy) {
+			slog.Warn("sync", "err", err)
 		}
 	}()
 	st.Running = true
+	return st, nil
+}
+
+func (s *Server) flushSync(st datasync.Status) (any, error) {
+	// Persist the intent before acknowledging a lifecycle transition.
+	if err := s.Data.MarkPending(); err != nil {
+		return nil, dataErr(err)
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(s.Ctx, 2*time.Hour)
+		defer cancel()
+		_, _ = s.Data.Flush(ctx)
+	}()
 	return st, nil
 }
 

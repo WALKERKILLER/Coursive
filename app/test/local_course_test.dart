@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
@@ -9,9 +8,15 @@ import 'package:coursive/core/api.dart';
 import 'package:coursive/core/app_state.dart';
 import 'package:coursive/core/daemon_service.dart';
 import 'package:coursive/core/models.dart';
-import 'package:coursive/features/courses/courses_page.dart';
+import 'package:coursive/core/plugins.dart';
+import 'package:coursive/features/courses/course_page.dart';
+import 'package:coursive/features/courses/course_collection.dart';
+import 'package:coursive/theme/prefs.dart';
+import 'package:coursive/l10n/l10n.dart';
+import 'package:coursive/theme/tokens.dart';
 import 'package:coursive/features/courses/local_course_dialog.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class LocalApi extends Api {
   LocalApi() : super('http://localhost', 'test');
@@ -38,6 +43,29 @@ class LocalApi extends Api {
   }
 }
 
+class _CourseDetailApi extends LocalApi {
+  @override
+  Future<dynamic> get(String path, [Map<String, String>? query]) async {
+    if (path == '/api/courses/local-test/lectures') {
+      return {
+        'course': {'id': 'local-test', 'title': '新课程', 'term': 'local'},
+        'lectures': [],
+      };
+    }
+    throw StateError('Unexpected request: $path');
+  }
+}
+
+/// Holds the lecture list until [gate] completes.
+class _PendingDetailApi extends _CourseDetailApi {
+  final gate = Completer<void>();
+  @override
+  Future<dynamic> get(String path, [Map<String, String>? query]) async {
+    await gate.future;
+    return super.get(path, query);
+  }
+}
+
 /// Holds course creation until [gate] completes.
 class _SlowApi extends LocalApi {
   final gate = Completer<void>();
@@ -52,6 +80,12 @@ class _SlowApi extends LocalApi {
 class _App extends AppState {
   _App(this._api) : super(DaemonService());
   final Api _api;
+  final patches = <(String, Map<String, dynamic>)>[];
+  @override
+  Future<void> patchCourse(String id, Map<String, dynamic> patch) async {
+    patches.add((id, patch));
+  }
+
   @override
   Api get api => _api;
   @override
@@ -82,6 +116,20 @@ Future<void> pumpDialog(
       home: Scaffold(
         body: LocalCourseDialog(api: api, pickFiles: () async => files),
       ),
+    ),
+  );
+}
+
+Future<void> pumpCollection(WidgetTester tester, AppState app) async {
+  SharedPreferences.setMockInitialValues({});
+  final prefs = await UiPrefs.load();
+  await tester.pumpWidget(
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider<AppState>.value(value: app),
+        ChangeNotifierProvider<UiPrefs>.value(value: prefs),
+      ],
+      child: const MaterialApp(home: Scaffold(body: CourseCollection())),
     ),
   );
 }
@@ -134,19 +182,86 @@ void main() {
     expect(api.uploaded, ['02.mp4']);
   });
 
-  testWidgets('an empty course list starts a local course', (tester) async {
-    final app = _App(LocalApi());
+  testWidgets('course list rename can be cancelled, reopened and saved', (
+    tester,
+  ) async {
+    final app = _App(LocalApi())
+      ..courses = [
+        Course({'id': 'local-demo', 'title': '操作系统', 'alias': '旧名'}),
+      ];
+    await pumpCollection(tester, app);
+    Future<void> rename() async {
+      await tester.longPress(find.text('旧名'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('重命名'));
+      await tester.pumpAndSettle();
+    }
+
+    await rename();
+    final field = find.descendant(
+      of: find.byType(AlertDialog),
+      matching: find.byType(TextField),
+    );
+    await tester.enterText(field, '草稿');
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
+    expect(app.patches, isEmpty);
+    await rename();
+    expect(tester.widget<TextField>(field).controller!.text, '旧名');
+    await tester.enterText(field, '  新名  ');
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    expect(app.patches.single.$1, 'local-demo');
+    expect(app.patches.single.$2, {'alias': '新名'});
+  });
+
+  testWidgets('creating from an existing list opens the returned course once', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await UiPrefs.load();
+    final api = _CourseDetailApi();
+    final app = _App(api)
+      ..courses = [
+        Course({'id': 'local-first', 'title': '原课程', 'term': 'local'}),
+      ];
     await tester.pumpWidget(
-      ChangeNotifierProvider<AppState>.value(
-        value: app,
-        child: const MaterialApp(home: Scaffold(body: CoursesPage())),
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<AppState>.value(value: app),
+          ChangeNotifierProvider<UiPrefs>.value(value: prefs),
+          ChangeNotifierProvider(create: (_) => ScreenContext()),
+          ChangeNotifierProvider(create: (_) => PluginStore(app)),
+        ],
+        child: const MaterialApp(home: Scaffold(body: CourseCollection())),
       ),
     );
+    await tester.tap(find.byTooltip(l10n.coursesView));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(l10n.localCourseCreate));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField).first, '新课程');
+    await tester.tap(find.widgetWithText(FilledButton, '创建课程'));
+    // The course header keeps animating while the detail route is visible.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(api.creates, 1);
+    expect(
+      tester.widget<CoursePage>(find.byType(CoursePage)).courseId,
+      'local-test',
+    );
+    expect(find.byType(LocalCourseDialog), findsNothing);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('原课程'), findsOneWidget);
+  });
+
+  testWidgets('an empty course list starts a local course', (tester) async {
+    final app = _App(LocalApi());
+    await pumpCollection(tester, app);
     expect(find.text('还没有课程'), findsOneWidget);
-    expect(find.widgetWithText(TextButton, '安装来源插件'), findsOneWidget);
-    expect(find.byTooltip('从来源同步课程'), findsNothing);
-    expect(find.byType(FloatingActionButton), findsNothing);
-    expect(find.byType(SearchBar), findsNothing);
     await tester.tap(find.widgetWithText(FilledButton, '新建课程'));
     await tester.pumpAndSettle();
     expect(find.widgetWithText(FilledButton, '创建课程'), findsOneWidget);
@@ -159,12 +274,7 @@ void main() {
     tester.view.physicalSize = const Size(400, 860);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(
-      ChangeNotifierProvider<AppState>.value(
-        value: _App(LocalApi()),
-        child: const MaterialApp(home: Scaffold(body: CoursesPage())),
-      ),
-    );
+    await pumpCollection(tester, _App(LocalApi()));
     await tester.tap(find.widgetWithText(FilledButton, '新建课程'));
     await tester.pumpAndSettle();
     expect(find.byType(BottomSheet), findsOneWidget);
@@ -224,6 +334,36 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(LocalCourseDialog), findsNothing);
     expect(result, 'local-test');
+  });
+
+  testWidgets('the course page shows its loader only after the transition', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await UiPrefs.load();
+    final api = _PendingDetailApi();
+    final app = _App(api)
+      ..courses = [
+        Course({'id': 'local-test', 'title': '新课程', 'term': 'local'}),
+      ];
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<AppState>.value(value: app),
+          ChangeNotifierProvider<UiPrefs>.value(value: prefs),
+          ChangeNotifierProvider(create: (_) => ScreenContext()),
+          ChangeNotifierProvider(create: (_) => PluginStore(app)),
+        ],
+        child: const MaterialApp(home: CoursePage(courseId: 'local-test')),
+      ),
+    );
+    expect(find.text('正在读取课表'), findsNothing);
+    await tester.pump(Motion.medium4);
+    expect(find.text('正在读取课表'), findsOneWidget);
+    api.gate.complete();
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('正在读取课表'), findsNothing);
   });
 
   test('local course has a distinct label', () {

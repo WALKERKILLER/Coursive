@@ -4,9 +4,16 @@ import 'package:provider/provider.dart';
 
 import 'core/app_state.dart';
 import 'core/deep_links.dart';
+import 'core/reference_navigation.dart';
+import 'core/shell_navigation.dart';
 import 'core/daemon_service.dart';
+import 'features/assistant/assistant_panel.dart';
+import 'features/assistant/assistant_presentation.dart';
 import 'features/assistant/tasks_page.dart';
+import 'features/player/player_page.dart';
+import 'features/player/recording_page_builder.dart';
 import 'features/setup/workspace_setup_page.dart';
+import 'reference_routes.dart';
 import 'shell.dart';
 import 'theme/prefs.dart';
 import 'theme/theme.dart';
@@ -16,7 +23,12 @@ import 'l10n/l10n.dart';
 
 /// App-wide snackbars and navigation for events that arrive on any screen.
 final rootMessenger = GlobalKey<ScaffoldMessengerState>();
-final rootNavigator = rootNavigatorKey;
+
+Widget _buildAssistantView(AssistantPlacement placement) => switch (placement) {
+  AssistantPlacement.docked => const AssistantPanel(AssistantPlacement.docked),
+  AssistantPlacement.fullscreen => const AssistantPanel(AssistantPlacement.fullscreen),
+  AssistantPlacement.embedded => const AssistantPanel(AssistantPlacement.embedded),
+};
 
 class CoursiveApp extends StatelessWidget {
   const CoursiveApp({super.key});
@@ -27,17 +39,11 @@ class CoursiveApp extends StatelessWidget {
     return DynamicColorBuilder(
       builder: (light, dark) {
         final accent = light?.primary;
-        final lightTheme = buildTheme(
-          buildScheme(prefs, Brightness.light, systemAccent: accent),
+        final lightTheme = themeFor(prefs, Brightness.light, accent);
+        final darkTheme = themeFor(
           prefs,
-        );
-        final darkTheme = buildTheme(
-          buildScheme(
-            prefs,
-            Brightness.dark,
-            systemAccent: dark?.primary ?? accent,
-          ),
-          prefs,
+          Brightness.dark,
+          dark?.primary ?? accent,
         );
         return MaterialApp(
           onGenerateTitle: (context) => l10n.appTitle,
@@ -46,11 +52,11 @@ class CoursiveApp extends StatelessWidget {
           supportedLocales: AppLocalizations.supportedLocales,
           locale: const Locale('zh'),
           scaffoldMessengerKey: rootMessenger,
-          navigatorKey: rootNavigator,
+          navigatorKey: rootNavigatorKey,
           theme: lightTheme,
           darkTheme: darkTheme,
           themeMode: prefs.themeMode,
-          themeAnimationDuration: Motion.medium2,
+          themeAnimationDuration: prefs.reduceMotion ? Duration.zero : Motion.durationOf(context, Motion.short4),
           themeAnimationCurve: Motion.standard,
           builder: (context, child) {
             l10n = AppLocalizations.of(context);
@@ -60,10 +66,17 @@ class CoursiveApp extends StatelessWidget {
                 textScaler: TextScaler.linear(prefs.textScale),
                 disableAnimations: prefs.reduceMotion || mq.disableAnimations,
               ),
-              child: TaskRunListener(
-                messenger: rootMessenger,
-                navigator: rootNavigator,
-                child: child!,
+              child: MultiProvider(
+                providers: [
+                  Provider<OpenReference>.value(value: routeReference),
+                  Provider<AssistantViewBuilder>.value(value: _buildAssistantView),
+                  Provider<RecordingPageBuilder>.value(value: PlayerPage.new),
+                ],
+                child: TaskRunListener(
+                  messenger: rootMessenger,
+                  navigator: rootNavigatorKey,
+                  child: child!,
+                ),
               ),
             );
           },
@@ -109,16 +122,25 @@ class RootGate extends StatelessWidget {
       child = const AppShell(key: ValueKey('shell'));
       WidgetsBinding.instance.addPostFrameCallback((_) => DeepLinks.ready());
     }
+    // The switcher stays in the tree either way: toggling motion must not
+    // remount the shell and drop every tab's navigation.
+    final reduce = MediaQuery.disableAnimationsOf(context);
     return AnimatedSwitcher(
-      duration: Motion.long2,
+      duration: reduce ? Duration.zero : Motion.short4,
+      reverseDuration: reduce ? Duration.zero : Motion.short2,
+      layoutBuilder: (current, outgoing) => Stack(
+        alignment: Alignment.center,
+        children: [
+          for (final old in outgoing)
+            ExcludeFocus(child: ExcludeSemantics(child: IgnorePointer(child: old))),
+          ?current,
+        ],
+      ),
       switchInCurve: Motion.emphasizedDecelerate,
       switchOutCurve: Motion.emphasizedAccelerate,
       transitionBuilder: (c, a) => FadeTransition(
         opacity: a,
-        child: ScaleTransition(
-          scale: Tween(begin: 0.96, end: 1.0).animate(a),
-          child: c,
-        ),
+        child: c,
       ),
       child: child,
     );

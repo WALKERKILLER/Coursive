@@ -12,10 +12,17 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
+import java.util.concurrent.Executors
 import kotlin.concurrent.thread
 
 class MainActivity : FlutterActivity() {
     private var stylus: StylusBridge? = null
+    private lateinit var materials: CanvasMaterialPicker
+    // Bound live PDF parsers and raster buffers across all canvas readers.
+    private val pdfNotesExecutor = Executors.newSingleThreadExecutor()
+
+    // Accessed only on the platform thread, including completion callbacks.
+    private val pdfJobs = mutableMapOf<Int, Pair<java.util.concurrent.Future<*>, MethodChannel.Result>>()
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         val handled = super.dispatchTouchEvent(event)
@@ -34,6 +41,10 @@ class MainActivity : FlutterActivity() {
     override fun onPause() { stylus?.reset(); super.onPause() }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        pdfJobs.values.forEach { (job, _) -> job.cancel(true) }
+        pdfJobs.clear()
+        pdfNotesExecutor.shutdownNow()
+        materials.dispose()
         stylus?.dispose(); stylus = null
         super.cleanUpFlutterEngine(flutterEngine)
     }
@@ -46,11 +57,13 @@ class MainActivity : FlutterActivity() {
     private var dartReady = false
 
     // A "saveAs" waiting for the system's create-document screen.
+    private var configuredTree: String? = null
     private var folderPicking: MethodChannel.Result? = null
     private var saving: Pair<File, MethodChannel.Result>? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        materials = CanvasMaterialPicker(this)
         stylus = StylusBridge(this, flutterEngine.dartExecutor.binaryMessenger)
         linkOf(intent)?.let { pending.add(it) }
         links = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "coursive/links").apply {
@@ -71,6 +84,29 @@ class MainActivity : FlutterActivity() {
 
     private fun onAndroid(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
+            "pickBackup" -> materials.pick(call, result, backup = true)
+            "pickCanvasMaterials" -> materials.pick(call, result)
+            "nextMaterialChunk" -> materials.next(call.argument<String>("id")!!, result)
+            "releaseCanvasMaterials" -> materials.release(call.argument<List<String>>("ids").orEmpty(), result)
+            "cancelPDFNotes" -> {
+                pdfJobs.remove(call.argument<Int>("requestId"))?.let { (job, pending) ->
+                    job.cancel(true)
+                    pending.error("cancelled", "PDF operation cancelled", null)
+                }
+                result.success(null)
+            }
+            "pdfNotes" -> {
+                val id = call.argument<Int>("requestId")!!
+                val job = pdfNotesExecutor.submit {
+                    try {
+                        val value = AndroidPdfNotes.run(this, call)
+                        runOnUiThread { pdfJobs.remove(id)?.second?.success(value) }
+                    } catch (e: Exception) {
+                        runOnUiThread { pdfJobs.remove(id)?.second?.error("pdf", e.message, null) }
+                    }
+                }
+                pdfJobs[id] = job to result
+            }
             "info" -> result.success(
                 mapOf(
                     "nativeLibraryDir" to applicationInfo.nativeLibraryDir,
@@ -123,12 +159,13 @@ class MainActivity : FlutterActivity() {
                 }
             }
             "pickSyncFolder" -> {
+                configuredTree = call.argument<String>("configuredTree")
                 folderPicking?.success(null);folderPicking=result
                 val pick=Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
                 try { startActivityForResult(pick, FOLDER_REQUEST) } catch (e:Exception) { folderPicking=null;result.error("folder",e.message,null) }
             }
             "syncFolderBridge" -> {
-                val saved=getSharedPreferences("coursive-folder",MODE_PRIVATE).getString("uri",null)
+                val saved = call.argument<String>("tree")
                 try { result.success(if(saved==null) null else SyncFolderBridge.open(this,android.net.Uri.parse(saved))) } catch(e:Exception) { result.error("folder","文件夹授权已失效，请重新选择",null) }
             }
             "keepAlive" -> {
@@ -149,13 +186,16 @@ class MainActivity : FlutterActivity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         @Suppress("DEPRECATION")
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == CanvasMaterialPicker.REQUEST) {
+            materials.finish(resultCode == RESULT_OK, data)
+            return
+        }
         if(requestCode==FOLDER_REQUEST) {
             val result=folderPicking ?: return;folderPicking=null;val tree=data?.data
             if(resultCode!=RESULT_OK || tree==null) { result.success(null);return }
             try {
                 contentResolver.takePersistableUriPermission(tree, (data?.flags ?: 0) and (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION))
-                getSharedPreferences("coursive-folder",MODE_PRIVATE).edit().putString("uri",tree.toString()).apply()
-                result.success(SyncFolderBridge.open(this,tree))
+                result.success(SyncFolderBridge.open(this, tree, keep = configuredTree))
             } catch(e:Exception) { result.error("folder",e.message,null) };return
         }
         if (requestCode != SAVE_REQUEST) return

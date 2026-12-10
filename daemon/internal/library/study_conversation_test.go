@@ -7,11 +7,46 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/walkerkiller/coursive/daemon/internal/canvasfiles"
 )
 
-func TestStudyConversationIsolationCASAndUpgradeBackup(t *testing.T) {
+func TestStudyConversationAmbientFocusRoundTrip(t *testing.T) {
+	l, _ := reviewFixture(t)
+	ctx := t.Context()
+	c, err := l.StudyConversation(ctx, "one", "drawer", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, kind := range []string{"card", "passage"} {
+		focus := StudyFocusChip{ID: "focus", Kind: kind, ObjectID: "page", Label: "Worksheet", Anchor: &StudyAnchor{ID: "object-page", Kind: "pdf", ObjectID: "page", Page: 2}}
+		c.Turns = append(c.Turns, StudyTurn{ID: kind, State: "done", AmbientFocus: &focus})
+		if _, err = l.StudyConversation(ctx, "one", "drawer", &c); err != nil {
+			t.Fatal(err)
+		}
+		c, err = l.StudyConversation(ctx, "one", "drawer", nil)
+		if err != nil || !reflect.DeepEqual(c.Turns[len(c.Turns)-1].AmbientFocus, &focus) {
+			t.Fatal("lost ambient focus", err)
+		}
+	}
+	for _, focus := range []StudyFocusChip{
+		{ID: "focus", Kind: "file", Path: "notes.md"},
+		{ID: "focus", Kind: "region"},
+		{ID: "focus", Kind: "lesson", ObjectID: "lesson"},
+		{ID: "focus", Kind: "courseware", ObjectID: "lesson", Path: "slides.pdf"},
+		{ID: "focus", Kind: "passage"},
+	} {
+		c.Turns[0].AmbientFocus = &focus
+		if _, err = l.StudyConversation(ctx, "one", "drawer", &c); !errors.Is(err, ErrStudyInvalid) {
+			t.Fatalf("accepted invalid ambient focus %+v: %v", focus, err)
+		}
+	}
+}
+
+func TestStudyConversationIsolationCASAndSplitHistory(t *testing.T) {
 	l, _ := reviewFixture(t)
 	ctx := context.Background()
 	before, e := l.StudyCanvas(ctx, "one")
@@ -24,8 +59,15 @@ func TestStudyConversationIsolationCASAndUpgradeBackup(t *testing.T) {
 		t.Fatal(e)
 	}
 	lec, _ := l.Store.Lecture(ctx, "one")
-	file := filepath.Join(l.Root, lec.Dir, "study-canvas.json")
-	original, _ := os.ReadFile(file)
+	board, e := os.OpenRoot(filepath.Join(l.Root, lec.Dir))
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer board.Close()
+	original, e := canvasfiles.Current(board)
+	if e != nil {
+		t.Fatal(e)
+	}
 	for _, id := range []string{"first", "second"} {
 		c, e := l.StudyConversation(ctx, "one", id, nil)
 		if e != nil {
@@ -54,8 +96,8 @@ func TestStudyConversationIsolationCASAndUpgradeBackup(t *testing.T) {
 	if _, e = l.SaveStudyCanvas(ctx, "one", before); e != nil {
 		t.Fatal(e)
 	}
-	backup, e := os.ReadFile(filepath.Join(l.Root, lec.Dir, "study-canvas.pre-v3.json"))
-	if e != nil || string(backup) != string(original) {
+	backup, e := canvasfiles.Export(board, original.Heads[0])
+	if e != nil || string(backup.Document) != string(original.Document) {
 		t.Fatal("upgrade did not preserve original bytes", e)
 	}
 	reopened, e := l.StudyCanvas(ctx, "one")

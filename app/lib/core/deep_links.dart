@@ -2,23 +2,24 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:window_manager/window_manager.dart';
+import 'desktop_window.dart';
 
+import 'shell_navigation.dart';
 import '../features/player/player_page.dart';
-
-/// The app's root navigator, so links from other programs can open screens.
-final rootNavigatorKey = GlobalKey<NavigatorState>();
+import 'reference_navigation.dart';
+import 'study_reference.dart';
 
 /// Receives `coursive-app://` links that the operating system hands to the app
 /// (the Linux runner and the Android activity, over the `coursive/links`
-/// channel), for example a timestamp clicked in an exported Obsidian note.
+/// channel), for example a timestamp clicked in exported Markdown.
 /// Links wait until the main screen is up, then open.
 class DeepLinks {
   static const _channel = MethodChannel('coursive/links');
   static final _pending = <Uri>[];
   static bool _ready = false;
 
-  static Future<void> start() async {
+  static Future<void> start([List<String> arguments = const []]) async {
+    if (Platform.isWindows) arguments.where((s) => s.length <= 16384).forEach(_receive);
     _channel.setMethodCallHandler((call) async {
       if (call.method == 'open' && call.arguments is String) _receive(call.arguments as String);
     });
@@ -50,18 +51,21 @@ class DeepLinks {
     final links = List.of(_pending);
     _pending.clear();
     for (final uri in links) {
-      if (uri.host != 'lecture' || uri.pathSegments.isEmpty) continue;
-      final id = uri.pathSegments.first;
-      final t = int.tryParse(uri.queryParameters['t'] ?? '');
-      if (t != null) {
-        seekOrOpen(context, id, t);
-      } else {
-        Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => PlayerPage(lectureId: id)));
+      if (!const {'canvas', 'notebook', 'note', 'lecture'}.contains(uri.host)) {
+        continue;
+      }
+      final ref = CoursiveRef.fromUri(uri);
+      if (ref is TimeRef) {
+        // A system lecture link seeks playback even if it carries an excerpt.
+        openRef(context, TimeRef(ref.lectureId, ref.seconds));
+      } else if (ref is LectureRef) {
+        Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(
+          builder: (_) => PlayerPage(lectureId: ref.lectureId, startInCanvas: true),
+        ));
+      } else if (ref != null) {
+        openRef(context, ref);
       }
     }
-    if (links.isNotEmpty && (Platform.isLinux || Platform.isWindows || Platform.isMacOS)) {
-      windowManager.show();
-      windowManager.focus();
-    }
+    if (links.isNotEmpty) DesktopWindow.focus();
   }
 }

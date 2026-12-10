@@ -34,6 +34,7 @@ void main() {
   Map<String, dynamic> morning() => {
         'id': 't2',
         'name': '早间截止',
+        'writes': ['notes'],
         'prompt': '汇总截止',
         'schedule': {'type': 'weekly', 'days': [1, 2, 3, 4, 5], 'time': '08:00'},
         'enabled': false,
@@ -71,11 +72,12 @@ void main() {
     expect(find.text('每晚复盘'), findsNWidgets(2)); // list row and detail header
     expect(find.text(r'超出费用上限 · 昨天 21:30 · $0.21'), findsOneWidget); // row
     expect(find.text('超出费用上限 · 昨天 21:30'), findsOneWidget); // detail history
-    expect(find.text('只读：结果写在总结里，不改动课程库'), findsOneWidget); // a task without writes
+    expect(find.text('只读；画布建议需你审核后才会生效'), findsOneWidget); // a task without writes
 
     await tester.tap(find.text('早间截止'));
     await tester.pumpAndSettle();
     expect(find.text('汇总截止'), findsOneWidget);
+    expect(find.text('只读；画布建议需你审核后才会生效'), findsOneWidget);
     expect(find.byType(Switch), findsOneWidget); // only in the detail pane
     await tester.tap(find.byType(Switch));
     await tester.pumpAndSettle();
@@ -123,7 +125,7 @@ void main() {
     expect(body['name'], '每周一出一组复习题');
     expect(body['schedule'], {'type': 'weekly', 'days': [1, 5], 'time': '08:00'});
     expect(body['catch_up'], true);
-    expect(body['writes'], ['quiz']); // the template allows only what it produces
+    expect(body['writes'], isEmpty);
     expect(find.text('新建定时任务'), findsNothing); // dialog closed
 
     await tester.tap(find.text('新建任务'));
@@ -132,13 +134,11 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('工作日'));
     await tester.pump();
-    await tester.ensureVisible(find.text('标记与修改日程'));
-    await tester.tap(find.text('标记与修改日程'));
-    await tester.pump();
+    expect(find.text('标记与修改日程'), findsNothing);
     await tester.tap(find.text('保存'));
     await tester.pumpAndSettle();
     body = calls.where((c) => c.$1 == 'POST').last.$3 as Map;
     expect(body['schedule'], {'type': 'weekly', 'days': [1, 2, 3, 4, 5], 'time': '21:30'});
-    expect(body['writes'], ['notes', 'schedule']);
+    expect(body['writes'], isEmpty);
   });
 }

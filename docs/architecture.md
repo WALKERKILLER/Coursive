@@ -15,6 +15,8 @@ app (Flutter) ── HTTP + SSE on 127.0.0.1, per-run token ──▶ daemon (Go
 agent host (Node.js) ── HTTP with a per-run token ──▶ daemon (its only data source)
 ```
 
+The external MCP client exchanges a local descriptor for a catalog session. A learner-authorized canvas and its focus acknowledgment establish a separate workspace grant. The daemon performs confined folder operations, persists undo receipts and verifies evidence. Flutter receives navigation and receipt events and merges receipts with its local edit history. The foreground app owns proposal acceptance and per-file cloud consent. [Bridge contract](specs/0041-external-mcp-canvas-and-material-bridge.md)
+
 The app starts the daemon and the daemon supervises everything else: the agent host when the assistant runtime is installed, and one process per enabled source provider. The app opens on the local library as soon as the daemon answers; no account, sign-in or provider is needed to start.
 
 The app finds the daemon through `COURSIVE_DAEMON`, `COURSIVE_AGENT` and `COURSIVE_NODE`, then next to its executable, then the development tree ([daemon_service.dart](../app/lib/core/daemon_service.dart)). On Android the same daemon and agent host run in an Ubuntu workspace started with proot from the APK's native library folder ([workspace.dart](../app/lib/core/workspace.dart), [decision 0013](decisions/0013-android-runs-coursive-daemon-in-a-proot-ubuntu-workspace.md), [draft spec](specs/draft-android-app.md)).
@@ -27,6 +29,7 @@ The app finds the daemon through `COURSIVE_DAEMON`, `COURSIVE_AGENT` and `COURSI
 | `daemon/` | Local HTTP API and event stream, library and index, jobs, credential vault, plugin store and source-provider supervision, sync |
 | `agent/` | Assistant host: conversations, course-aware tools, scheduled tasks, and agent plugins loaded as Pi extensions |
 | `assets/brand/` | Logo master and every platform icon, produced by [export-brand-icons.sh](../scripts/export-brand-icons.sh) |
+| `site/` | Public website (Astro, static): an interactive replica of the app, the download page with mirror probing, three languages; deployed to GitHub Pages ([decision 0110](decisions/0110-static-website-with-a-live-app-replica.md)) |
 | `scripts/` | Governance gates and repository tooling |
 
 ### Module map
@@ -49,7 +52,6 @@ The app finds the daemon through `COURSIVE_DAEMON`, `COURSIVE_AGENT` and `COURSI
 | `daemon/internal/library` | On-disk library layout, courseware search, schedule, timeline, README for AI tools |
 | `daemon/internal/library/study_*.go` | Validated canvas documents, bounded material/PDF imports, source context and scoped conversation persistence ([study workspace](study-canvas.md)) |
 | `daemon/internal/portable` | Converts library Markdown (`coursive://` links, timestamps, math) to plain Markdown for exports |
-| `daemon/internal/notion` | Notion API client (pacing, retries) and the one-way sync of `library.KnowledgeDocs` with edit detection ([spec 0013](specs/0013-notion-sync.md), [decision 0011](decisions/0011-notion-sync-through-an-internal-integration.md)) |
 | `daemon/internal/datasync` | Backup archives, a WebDAV client and the three-way sync of the library and the assistant's portable data ([spec 0014](specs/0014-data-sync-and-backup.md), [decision 0012](decisions/0012-webdav-sync-with-a-shared-manifest.md)) |
 | `daemon/internal/datasync/folder*.go` | Course-scoped folder transport, immutable objects, device manifests and portable record merging ([contract](specs/0023-course-folder-sync.md)) |
 | `daemon/internal/store` | SQLite schema and FTS index ([schema.sql](../daemon/internal/store/schema.sql)); rebuildable from library files (schedule and activity via their JSON mirrors) |
@@ -61,18 +63,20 @@ The app finds the daemon through `COURSIVE_DAEMON`, `COURSIVE_AGENT` and `COURSI
 | `agent/src/sessions.mjs` | Finds and opens conversations whatever library path they recorded, so ones synced from another device open here |
 | `agent/src/http.mjs` | Request body reading with the 1 MiB limit and 30 s deadline, HTTP error replies |
 | `agent/src/tools.mjs` | Tool groups, `find_tools`, note playbook, write guards |
-| `agent/src/models.mjs`, `catalog.mjs` | Providers, model preferences, models.dev metadata |
+| `agent/src/models.mjs`, `catalog.mjs` | Providers, model preferences, models.dev metadata ([selection and sign-in](assistant-models.md)) |
 | `agent/src/timeline.mjs`, `vision.mjs`, `daemon.mjs` | Outline generation, image bridge for text-only models, daemon client |
 | `agent/src/canvas-agent.mjs`, `transcript-review.mjs` | Bounded, user-triggered canvas model runs and non-destructive transcript suggestions |
 | `agent/src/usage.mjs` | Usage ledger (`usage.jsonl`): one line per model call, summaries and call paging |
 | `agent/src/practice.mjs` | Quiz grounding checks and playbook for `create_quiz` |
 | `agent/src/tasks.mjs` | Scheduled tasks: validation, next-run computation, queue and run history (`tasks.json`, `tasks-runs.jsonl`) |
-| `agent/src/bot.mjs` | The resident bot: identity (`bot.json`), conversation kinds (`sessions-meta.json`), proposals, consolidation scheduling and transcripts |
+| `agent/src/bot.mjs` | The resident bot: identity (`bot.json`), conversation kinds (`sessions-meta.json`), proposals, consolidation scheduling and checkpoints |
+| `agent/src/consolidation-input.mjs` | Selects pending turns within one budget and produces course-scoped transcripts, evidence times and their matching checkpoints |
 | `agent/src/memory.mjs` | Bot memory files: paths, limits, sensitive-value guard, hash-checked writes, prompt injection and memory tools |
 | `agent/src/operate.mjs` | The bot's app operations: settings registry, operate tools, proposal ops and undo |
 | `agent/src/plugins.mjs` | Plugin host: manifests, install state (`plugins.json`), catalogs, loading plugins as Pi extensions, the permission-gated Coursive API, actions |
 | `agent/src/capabilities.mjs` | Capability inspector: the read-only `list_capabilities`, `inspect_service` and `inspect_slot` tools over plugin, service and slot state, with permissions, cost and readable failure reasons ([spec 0031](specs/0031-plugin-fabric-core.md)) |
 | `agent/plugins/` | Official plugins and their catalog; the [plugin author guide](../agent/plugins/README.md) |
+| `app/lib/app.dart` and `app/lib/reference_routes.dart` | Flutter root composition and [study reference dispatch](decisions/0051-compose-study-reference-routes-at-the-app-root.md) |
 | `app/lib/core` | daemon client (`api.dart`), daemon discovery and startup, the Android workspace and platform bridge (`workspace.dart`, `android_bridge.dart`, `background_work.dart`), app state, models, study-time tracker (`activity_tracker.dart`), installed plugins and their contributions (`plugins.dart`) |
 | `app/lib/features/plugins` | The plugin tab, the native view catalog, and the typed action-bridge client (`plugin_actions.dart`) |
 | `app/lib/features/study_canvas` | Canvas rendering, materials, local ink, docked controls, source selection and scoped conversation UI ([controls](drawing-controls.md)) |

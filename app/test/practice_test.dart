@@ -1,10 +1,44 @@
 import 'package:flutter/material.dart';
+import 'package:coursive/features/study_canvas/study_document.dart';
+import 'package:coursive/features/practice/quiz.dart';
+import 'support/study_canvas.dart' as fixture;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:coursive/features/practice/practice_page.dart';
+import 'package:coursive/core/api.dart';
+import 'package:coursive/core/app_state.dart';
+import 'package:coursive/core/daemon_service.dart';
+import 'package:coursive/features/assistant/assistant_controller.dart';
+import 'package:coursive/features/assistant/assistant_presentation.dart';
+import 'package:coursive/features/practice/inline_practice.dart';
 import 'package:coursive/theme/prefs.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+class _ChatApi extends Api {
+  _ChatApi() : super('http://127.0.0.1', 'synthetic');
+
+  final prompts = <String>[];
+
+  @override
+  Stream<Map<String, dynamic>> sse(
+    String path, {
+    String method = 'GET',
+    Object? body,
+  }) async* {
+    expect(path, '/agent/chat');
+    expect(method, 'POST');
+    prompts.add((body as Map)['message'] as String);
+  }
+}
+
+class _PracticeApp extends AppState {
+  _PracticeApp(this.client) : super(DaemonService());
+
+  final Api client;
+
+  @override
+  Api get api => client;
+}
 
 Map<String, dynamic> _quiz() => {
       'id': 'z1',
@@ -39,6 +73,19 @@ Map<String, dynamic> _quiz() => {
     };
 
 void main() {
+  testWidgets('an external practice card opens the native quiz', (t) async {
+    final doc = StudyDocument();
+    doc.cards.add(StudyCard(id:'exam',type:'practice',layer:'main',rect:const Rect.fromLTWH(50,50,540,480),
+      title:'Reading practice',generation:'desk-quiz',documentId:'z1'));
+    final api=fixture.FixtureApi(doc.json());
+    api.responses['/api/quizzes/z1']=_quiz();
+    final app=_PracticeApp(api);
+    await fixture.open(t,api,wrap:(child)=>ChangeNotifierProvider<AppState>.value(value:app,child:child));
+    final quiz=find.byKey(const ValueKey('native-quiz/z1'));
+    expect(quiz,findsOneWidget);
+    expect(t.widget<QuizCard>(quiz).quiz.id,'z1');
+    await fixture.close(t);
+  });
   testWidgets('answer, reveal, finish and retry mistakes', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await UiPrefs.load();
@@ -58,7 +105,7 @@ void main() {
 
     await tester.pumpWidget(ChangeNotifierProvider.value(
       value: prefs,
-      child: MaterialApp(home: PracticePage(quizId: 'z1', fetch: fetch)),
+      child: MaterialApp(home: Scaffold(body: InlinePractice(quizId: 'z1', fetch: fetch))),
     ));
     await tester.pumpAndSettle();
     expect(find.text('1 / 2'), findsOneWidget);
@@ -100,4 +147,91 @@ void main() {
     expect(find.text('重做完成'), findsOneWidget);
     expect(posted, hasLength(1)); // retakes are not recorded
   });
+
+  testWidgets(
+    'practice explanation uses a root sheet and keeps the current answer',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await UiPrefs.load();
+      final api = _ChatApi();
+      final owner = _PracticeApp(api);
+      final screen = ScreenContext();
+      final players = PlayerHub();
+      final assistant = AssistantController(owner, screen, players);
+      addTearDown(() {
+        assistant.dispose();
+        screen.dispose();
+        players.dispose();
+        owner.dispose();
+        prefs.dispose();
+      });
+      await tester.binding.setSurfaceSize(const Size(900, 1200));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final root = GlobalKey<NavigatorState>();
+      final tab = GlobalKey<NavigatorState>();
+
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider.value(value: prefs),
+            ChangeNotifierProvider.value(value: assistant),
+          ],
+          child: MaterialApp(
+            navigatorKey: root,
+            builder: (_, child) => Provider<AssistantViewBuilder>.value(
+              value: (placement) {
+                expect(placement, AssistantPlacement.embedded);
+                return Builder(builder: (context) => TextButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: const Text('关闭助手'),
+                ));
+              },
+              child: child!,
+            ),
+            home: Navigator(
+              key: tab,
+              onGenerateRoute: (_) => MaterialPageRoute(
+                builder: (_) => Scaffold(body: InlinePractice(
+                  quizId: 'z1',
+                  fetch: (_, _, [_]) async => _quiz(),
+                )),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('冲激函数'));
+      await tester.pumpAndSettle();
+      final explain = find.text('讲解');
+      expect(explain, findsOneWidget);
+
+      owner.agent = {'state': 'starting'};
+      await tester.tap(explain);
+      await tester.pumpAndSettle();
+      expect(find.text('助手还没有就绪'), findsOneWidget);
+      expect(api.prompts, isEmpty);
+      expect(root.currentState!.canPop(), isFalse);
+
+      owner.agent = {'state': 'ready'};
+      await tester.tap(explain);
+      await tester.pumpAndSettle();
+      expect(root.currentState!.canPop(), isTrue);
+      expect(tab.currentState!.canPop(), isFalse);
+      expect(api.prompts.single, contains('矩形脉冲的频谱是？'));
+      await tester.tap(find.text('关闭助手'));
+      await tester.pumpAndSettle();
+      expect(find.text('1 / 2'), findsOneWidget);
+      expect(find.text('你的选择'), findsOneWidget);
+      expect(root.currentState!.canPop(), isFalse);
+
+      await tester.tap(explain);
+      await tester.pumpAndSettle();
+      expect(find.text('关闭助手'), findsOneWidget);
+      expect(api.prompts, hasLength(2));
+      await tester.pumpWidget(const SizedBox.shrink());
+      // Let the completed reply's avatar feedback expire.
+      await tester.pump(const Duration(seconds: 3));
+    },
+  );
 }

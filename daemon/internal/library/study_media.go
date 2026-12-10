@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+
+	"github.com/walkerkiller/coursive/daemon/internal/filecommit"
 )
 
 type StudyMediaClip struct {
@@ -31,7 +33,7 @@ func (l *Library) studyMediaFile(ctx context.Context, lecture, object string) (*
 			}
 			return l.StudySource(ctx, lecture, o.Path)
 		}
-		if o.Type == "lecture" {
+		if o.Type == "lecture" && !InNotebook(ctx, lecture) {
 			assets, e := l.Store.Assets(ctx, lecture)
 			if e != nil {
 				return nil, e
@@ -70,6 +72,10 @@ func (l *Library) CachedStudyClip(ctx context.Context, lecture, object string, f
 	f.Close()
 	l.studyMu.Lock()
 	defer l.studyMu.Unlock()
+	return l.readClipCacheLocked(ctx, lecture, key)
+}
+func (l *Library) readClipCacheLocked(ctx context.Context, lecture, key string) (StudyMediaClip, bool) {
+	var out StudyMediaClip
 	r, dir, e := l.studyRoot(ctx, lecture)
 	if e != nil {
 		return out, false
@@ -80,15 +86,32 @@ func (l *Library) CachedStudyClip(ctx context.Context, lecture, object string, f
 		return out, false
 	}
 	e = json.Unmarshal(b, &out)
-	return out, e == nil
+	if e != nil {
+		return StudyMediaClip{}, false
+	}
+	if out.ImagePath != "" {
+		if out.ImagePath != dir+"/.study-cache/"+key+".png" {
+			return StudyMediaClip{}, false
+		}
+		if st, err := r.Lstat(out.ImagePath); err != nil || !st.Mode().IsRegular() {
+			out.ImagePath = ""
+		}
+	}
+	return out, true
 }
-func (l *Library) PrepareStudyClip(ctx context.Context, lecture, object string, from, to int64, render func(context.Context, *os.File, string) (StudyMediaClip, error)) (StudyMediaClip, error) {
+func (l *Library) PrepareStudyClip(ctx context.Context, lecture, object string, from, to int64, frame, transcript bool, render func(context.Context, *os.File, string) (StudyMediaClip, error)) (StudyMediaClip, error) {
 	var out StudyMediaClip
 	f, key, e := l.studyClipKey(ctx, lecture, object, from, to)
 	if e != nil {
 		return out, e
 	}
 	defer f.Close()
+	l.studyMu.Lock()
+	cached, ok := l.readClipCacheLocked(ctx, lecture, key)
+	l.studyMu.Unlock()
+	if ok && (!frame || cached.ImagePath != "") && (!transcript || cached.Text != "") {
+		return cached, nil
+	}
 	temp, e := os.MkdirTemp("", "coursive-study-clip-")
 	if e != nil {
 		return out, e
@@ -121,8 +144,17 @@ func (l *Library) PrepareStudyClip(ctx context.Context, lecture, object string, 
 			return out, ErrStudyLimit
 		}
 		out.ImagePath = dir + "/" + key + ".png"
-		if e = writeStudyBytes(r, out.ImagePath, b); e != nil {
+		if e = filecommit.PrivateBytes(r, out.ImagePath, b); e != nil {
 			return out, e
+		}
+	}
+	if previous, ok := l.readClipCacheLocked(ctx, lecture, key); ok {
+		if out.Text == "" && previous.Text != "" {
+			out.Text = previous.Text
+			out.Availability = previous.Availability
+		}
+		if out.ImagePath == "" {
+			out.ImagePath = previous.ImagePath
 		}
 	}
 	out.Fingerprint = studyHash(out.Text + key)
@@ -130,6 +162,6 @@ func (l *Library) PrepareStudyClip(ctx context.Context, lecture, object string, 
 	if e != nil {
 		return out, e
 	}
-	e = writeStudyBytes(r, dir+"/"+key+".json", b)
+	e = filecommit.PrivateBytes(r, dir+"/"+key+".json", b)
 	return out, e
 }

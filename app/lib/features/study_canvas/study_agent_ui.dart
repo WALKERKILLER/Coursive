@@ -161,6 +161,42 @@ extension _StudyAgentUI on StudyCanvasState {
     d.changed();
   }
 
+  Future<void> _editConnection(StudyConnection link, Offset globalPoint) async {
+    final d = document!;
+    bool editable() =>
+        d.connections.contains(link) &&
+        [link.from, link.to].every(
+          (id) => d.cards.any((c) => c.id == id && d.editable(c.layer)),
+        );
+    if (!editable()) return;
+    final overlay =
+        Navigator.of(context).overlay!.context.findRenderObject() as RenderBox;
+    final point = overlay.globalToLocal(globalPoint);
+    final previous = link.label;
+
+    final label = await showMenu<String>(
+      context: context,
+      position: RelativeRect.fromSize(
+        Rect.fromLTWH(point.dx, point.dy, 0, 0),
+        overlay.size,
+      ),
+      requestFocus: true,
+      items: [_ConnectionEditor(previous)],
+    );
+    if (!mounted) return;
+
+    if (document != d ||
+        !editable() ||
+        link.label != previous ||
+        label == null ||
+        label == previous)
+      return;
+    d.checkpoint();
+    link.label = label;
+    link.showLabel = label.isNotEmpty;
+    d.changed();
+  }
+
   Future<void> _connectionSettings() async {
     await showModalBottomSheet<void>(
       context: context,
@@ -190,59 +226,37 @@ extension _StudyAgentUI on StudyCanvasState {
                         b != null &&
                         document!.editable(a.layer) &&
                         document!.editable(b.layer);
-                    return ListTile(
-                      title: Text(
-                        '${a?.title ?? link.from} → ${b?.title ?? link.to}',
-                      ),
-                      subtitle: Text(link.label),
-                      onTap: editable
-                          ? () async {
-                              final input = TextEditingController(
-                                text: link.label,
-                              );
-                              final label = await showDialog<String>(
-                                context: c,
-                                builder: (d) => AlertDialog(
-                                  title: const Text('关系说明'),
-                                  content: TextField(
-                                    controller: input,
-                                    maxLength: 240,
+                    return Builder(
+                      builder: (rowContext) => ListTile(
+                        title: Text(
+                          '${a?.title ?? link.from} → ${b?.title ?? link.to}',
+                        ),
+                        subtitle: link.label.isEmpty ? null : Text(link.label),
+                        onTap: editable
+                            ? () async {
+                                final row =
+                                    rowContext.findRenderObject() as RenderBox;
+                                await _editConnection(
+                                  link,
+                                  row.localToGlobal(
+                                    row.size.center(Offset.zero),
                                   ),
-                                  actions: [
-                                    TextButton(
-                                      onPressed: () => Navigator.pop(d),
-                                      child: const Text('取消'),
-                                    ),
-                                    FilledButton(
-                                      onPressed: () =>
-                                          Navigator.pop(d, input.text),
-                                      child: const Text('保存'),
-                                    ),
-                                  ],
-                                ),
-                              );
-                              Future.delayed(
-                                const Duration(milliseconds: 400),
-                                input.dispose,
-                              );
-                              if (!mounted || label == null) return;
-                              document!.checkpoint();
-                              link.label = label;
-                              document!.changed();
-                              if (c.mounted) refresh(() {});
-                            }
-                          : null,
-                      trailing: IconButton(
-                        tooltip: '移除关联',
-                        onPressed: editable
-                            ? () {
-                                document!.checkpoint();
-                                document!.connections.remove(link);
-                                document!.changed();
-                                refresh(() {});
+                                );
+                                if (c.mounted) refresh(() {});
                               }
                             : null,
-                        icon: const Icon(Icons.link_off),
+                        trailing: IconButton(
+                          tooltip: '移除关联',
+                          onPressed: editable
+                              ? () {
+                                  document!.checkpoint();
+                                  document!.connections.remove(link);
+                                  document!.changed();
+                                  refresh(() {});
+                                }
+                              : null,
+                          icon: const Icon(Icons.link_off),
+                        ),
                       ),
                     );
                   },
@@ -256,65 +270,297 @@ extension _StudyAgentUI on StudyCanvasState {
   }
 }
 
+class _ConnectionEditor extends PopupMenuEntry<String> {
+  const _ConnectionEditor(this.label);
+  final String label;
+  @override
+  double get height => 64;
+  @override
+  bool represents(String? value) => false;
+  @override
+  State<_ConnectionEditor> createState() => _ConnectionEditorState();
+}
+
+class _ConnectionEditorState extends State<_ConnectionEditor> {
+  late String label = widget.label;
+  void save() => Navigator.of(context).pop(label.trim());
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+    child: SizedBox(
+      width: 260,
+      child: Row(
+        children: [
+          Expanded(
+            child: TextFormField(
+              autofocus: true,
+              initialValue: widget.label,
+              maxLength: 240,
+              textInputAction: TextInputAction.done,
+              decoration: InputDecoration(
+                labelText: l10n.studyConnectionLabel,
+                counterText: '',
+              ),
+              onChanged: (value) => label = value,
+              onFieldSubmitted: (_) => save(),
+            ),
+          ),
+          IconButton(
+            onPressed: save,
+            tooltip: l10n.commonSave,
+            icon: const Icon(Icons.check),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+// Keep hover repaints off the connection, ink and card layers.
+class _ConnectionSurface extends StatefulWidget {
+  const _ConnectionSurface({required this.painter, required this.hoverEnabled});
+  final _ConnectionPainter painter;
+  final bool hoverEnabled;
+
+  @override
+  State<_ConnectionSurface> createState() => _ConnectionSurfaceState();
+}
+
+class _ConnectionSurfaceState extends State<_ConnectionSurface>
+    with SingleTickerProviderStateMixin {
+  late final progress = AnimationController(
+    vsync: this,
+    duration: Motion.short2,
+  );
+  final starts = <String, double>{};
+  String? target;
+
+  double amount(String id) => ui.lerpDouble(
+    starts[id] ?? 0,
+    id == target ? 1 : 0,
+    Motion.emphasized.transform(progress.value),
+  )!;
+
+  void hover(String? next) {
+    if (next == target) return;
+    for (final id in starts.keys.toList()) {
+      final value = amount(id);
+      if (value == 0) {
+        starts.remove(id);
+      } else {
+        starts[id] = value;
+      }
+    }
+    target = next;
+    if (next != null) starts.putIfAbsent(next, () => 0);
+    if (MediaQuery.disableAnimationsOf(context)) {
+      progress.value = 1;
+    } else {
+      progress.forward(from: 0);
+    }
+  }
+
+  @override
+  void didUpdateWidget(_ConnectionSurface old) {
+    super.didUpdateWidget(old);
+    if (!widget.hoverEnabled ||
+        old.painter.stage != widget.painter.stage ||
+        old.painter.document != widget.painter.document ||
+        widget.painter.editingId != old.painter.editingId) {
+      starts.clear();
+      target = null;
+      progress.stop();
+    }
+  }
+
+  @override
+  void dispose() {
+    progress.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final base = widget.painter;
+    return MouseRegion(
+      opaque: false,
+      onExit: (_) => hover(null),
+      onHover: (e) {
+        if (!widget.hoverEnabled ||
+            e.kind != PointerDeviceKind.mouse ||
+            e.buttons != 0) {
+          return;
+        }
+        final point = e.localPosition + base.stage.topLeft;
+        final radius = 9 / base.document.zoom;
+        String? hit;
+        for (final route in base.visibleRoutes.values) {
+          if (!route.bounds.inflate(radius).contains(point)) continue;
+          if (_pathHit(route.path, point, radius) != null) {
+            hit = route.link.id;
+          }
+        }
+        hover(hit);
+      },
+      child: IgnorePointer(
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            RepaintBoundary(child: CustomPaint(painter: base)),
+            RepaintBoundary(
+              child: CustomPaint(
+                key: const ValueKey('study-connection-hover'),
+                painter: _HoverStrokePainter(this, base),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _HoverStrokePainter extends CustomPainter {
+  _HoverStrokePainter(this.motion, this.base) : super(repaint: motion.progress);
+  final _ConnectionSurfaceState motion;
+  final _ConnectionPainter base;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (motion.starts.isEmpty) return;
+    canvas.save();
+    canvas.translate(-base.stage.left, -base.stage.top);
+    for (final rect in base.labelRects) {
+      canvas.clipRect(rect, clipOp: ui.ClipOp.difference);
+    }
+    for (final id in motion.starts.keys) {
+      final t = motion.amount(id);
+      final route = base.visibleRoutes[id];
+      if (t <= 0 || route == null || id == base.editingId) continue;
+      final color = route.link.color == 0
+          ? base.chrome.accent
+          : Color(route.link.color);
+      canvas.drawPath(
+        route.path,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeCap = StrokeCap.round
+          ..strokeWidth = (1.8 + 1.5 * t) / base.document.zoom
+          ..color = color.withValues(alpha: .85 * t),
+      );
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_HoverStrokePainter old) => old.base != base;
+}
+
 class _ConnectionPainter extends CustomPainter {
-  _ConnectionPainter(this.document, this.stage, Listenable repaint, this.chrome)
-    : super(repaint: repaint);
+  _ConnectionPainter(
+    this.document,
+    this.stage,
+    Listenable repaint,
+    this.chrome,
+    this.editingId,
+    this.editingLabel,
+    this.draggingId,
+  ) : super(repaint: repaint);
   final StudyDocument document;
   final Rect stage;
   final StudyChrome chrome;
+  final String? editingId;
+  final bool editingLabel;
+  final String? draggingId;
+  final visibleRoutes = <String, ({StudyConnection link, Path path, Rect bounds})>{};
+  final labelRects = <Rect>[];
+
   @override
   void paint(Canvas canvas, Size size) {
     final d = document,
-        rects = {
+        cards = {
           for (final c in document.cards)
-            if (d.visible(c.layer)) c.id: c.rect,
+            if (c.onCanvas && d.visible(c.layer)) c.id: c,
+        },
+        rects = {
+          for (final c in cards.values) c.id: c.visualBounds,
           for (final o in document.pluginObjects) o.id: o.rect,
         };
     canvas.save();
     canvas.translate(-stage.left, -stage.top);
     final viewport = stage;
-    Offset edge(Rect r, Offset toward) {
-      final delta = toward - r.center;
-      final scale = math.min(
-        delta.dx.abs() < .001 ? double.infinity : r.width / 2 / delta.dx.abs(),
-        delta.dy.abs() < .001 ? double.infinity : r.height / 2 / delta.dy.abs(),
-      );
-      return scale.isFinite ? r.center + delta * scale : r.center;
+    final dash = Paint()
+      ..color = chrome.accent.withValues(alpha: .58)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5 / d.zoom;
+    for (final child in d.cards) {
+      if (!child.derivedAsideCard) continue;
+      final b = rects[child.id];
+      if (b == null) continue;
+      for (final anchor in child.sources) {
+        final a = anchor.kind == 'ink'
+            ? (d.linkedInkBounds(anchor.strokeIds, region: anchor.inkRegion) ??
+                  anchor.region)
+            : rects[anchor.objectId];
+        if (a == null || !a.expandToInclude(b).overlaps(viewport)) continue;
+        final start = _edgeTowards(a, b.center),
+            end = _edgeTowards(b, a.center);
+        final mid = (start.dx + end.dx) / 2;
+        final curve = Path()
+          ..moveTo(start.dx, start.dy)
+          ..cubicTo(mid, start.dy, mid, end.dy, end.dx, end.dy);
+        // Bound path subdivision even if the two cards are kilometres apart.
+        canvas.save();
+        canvas.clipRect(viewport);
+        for (final m in curve.computeMetrics()) {
+          final step = math.max(10 / d.zoom, m.length / 512);
+          for (double t = 0; t < m.length; t += step) {
+            canvas.drawPath(m.extractPath(t, t + step / 2), dash);
+          }
+        }
+        canvas.restore();
+      }
     }
-
-    for (final link in d.connections) {
-      final a = rects[link.from], b = rects[link.to];
-      if (a == null || b == null) continue;
-      if (!Rect.fromPoints(a.center, b.center).inflate(60).overlaps(viewport))
-        continue;
-      final start = edge(a, b.center),
-          end = edge(b, a.center),
-          mid = (start + end) / 2;
-      final path = Path()
-        ..moveTo(start.dx, start.dy)
-        ..cubicTo(mid.dx, start.dy, mid.dx, end.dy, end.dx, end.dy);
-      canvas.drawPath(
-        path,
-        Paint()
-          ..color = chrome.accent.withValues(alpha: .65)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2 / d.zoom,
-      );
-      canvas.drawCircle(end, 4 / d.zoom, Paint()..color = chrome.accent);
-      final label = TextPainter(
-        text: TextSpan(
-          text: link.label,
-          style: TextStyle(
-            color: chrome.onAccentSoft,
-            fontSize: 12 / d.zoom,
-            backgroundColor: chrome.accentSoft,
-          ),
-        ),
-        textDirection: TextDirection.ltr,
-        maxLines: 2,
-      )..layout(maxWidth: 180 / d.zoom);
-      label.paint(canvas, mid - Offset(label.width / 2, label.height / 2));
-      label.dispose();
+    visibleRoutes.clear();
+    labelRects.clear();
+    for (final curve in _connectionPaths(d, cards, rects, viewport)) {
+      if (curve.link.id == draggingId) continue;
+      visibleRoutes[curve.link.id] = (link: curve.link, path: curve.path, bounds: curve.path.getBounds());
+      final selected = curve.link.id == editingId;
+      final color = curve.link.color == 0 ? chrome.accent : Color(curve.link.color);
+      final paint = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round;
+      if (selected) {
+        canvas.drawPath(curve.path, paint
+          ..color = color.withValues(alpha: .15)
+          ..strokeWidth = 10 / d.zoom);
+      }
+      canvas.drawPath(curve.path, paint
+        ..color = color.withValues(alpha: selected ? 1 : .74)
+        ..strokeWidth = (selected ? 3.5 : 1.8) / d.zoom);
+      final metric = curve.path.computeMetrics().firstOrNull;
+      if (metric == null) continue;
+      _drawConnectionArrows(canvas, metric, curve.link.direction, color, d.zoom);
+      if (!(selected && editingLabel) && curve.link.showLabel && curve.link.label.isNotEmpty) {
+        final center = metric.getTangentForOffset(metric.length / 2)?.position;
+        if (center == null) continue;
+        final text = TextPainter(
+          text: TextSpan(text: curve.link.label, style: TextStyle(fontSize: 13, color: chrome.ink)),
+          textDirection: TextDirection.ltr, maxLines: 1, ellipsis: '…',
+        )..layout(maxWidth: 220);
+        canvas.save();
+        canvas.translate(center.dx, center.dy);
+        canvas.scale(1 / d.zoom);
+        final rect = Rect.fromCenter(center: Offset.zero, width: text.width+12, height: text.height+4);
+        labelRects.add(Rect.fromCenter(
+          center: center, width: rect.width / d.zoom, height: rect.height / d.zoom,
+        ));
+        canvas.drawRRect(RRect.fromRectAndRadius(rect, const Radius.circular(4)), Paint()..color=chrome.paper);
+        text.paint(canvas, Offset(-text.width/2,-text.height/2));
+        canvas.restore();
+        text.dispose();
+      }
     }
     canvas.restore();
   }
@@ -325,6 +571,161 @@ class _ConnectionPainter extends CustomPainter {
   bool shouldRebuildSemantics(_ConnectionPainter old) => false;
 }
 
+Offset _edgeTowards(Rect r, Offset toward) {
+  final delta = toward - r.center;
+  final scale = math.min(
+    delta.dx.abs() < .001 ? double.infinity : r.width / 2 / delta.dx.abs(),
+    delta.dy.abs() < .001 ? double.infinity : r.height / 2 / delta.dy.abs(),
+  );
+  return scale.isFinite ? r.center + delta * scale : r.center;
+}
+
+Iterable<({StudyConnection link, Path path, Offset end})> _connectionPaths(
+  StudyDocument d,
+  Map<String, StudyCard> cards,
+  Map<String, Rect> rects,
+  Rect viewport, {Iterable<StudyConnection>? links}
+) sync* {
+  for (final link in links ?? d.connections) {
+    final a = rects[link.from], b = rects[link.to];
+    if (a == null || b == null) continue;
+    final from = cards[link.from], to = cards[link.to];
+    final start = from != null && link.fromEdge != null
+        ? StudyCardTransform(from).edgeCenter(link.fromEdge!)
+        : _edgeTowards(a, b.center);
+    final end = to != null && link.toEdge != null
+        ? StudyCardTransform(to).edgeCenter(link.toEdge!)
+        : _edgeTowards(b, a.center);
+    final fixed = link.fromEdge != null && link.toEdge != null;
+    final bounds = fixed
+        ? Rect.fromPoints(start, end).inflate(120 / d.zoom)
+        : Rect.fromPoints(a.center, b.center).inflate(60);
+    if (!bounds.overlaps(viewport)) continue;
+    final midX = (start.dx + end.dx) / 2;
+    final path = fixed
+        ? _cardLinkPath(start, end, from?.rect.center, to?.rect.center, d.zoom)
+        : (Path()
+            ..moveTo(start.dx, start.dy)
+            ..cubicTo(midX, start.dy, midX, end.dy, end.dx, end.dy));
+    yield (link: link, path: path, end: end);
+  }
+}
+
+({StudyConnection link, bool fromEnd, Offset fixedPoint})? _connectionAt(
+  StudyDocument d,
+  Offset point,
+) {
+  final cards = {
+    for (final c in d.cards)
+      if (c.onCanvas && d.visible(c.layer)) c.id: c,
+  };
+  final rects = {
+    for (final c in cards.values) c.id: c.visualBounds,
+    for (final o in d.pluginObjects) o.id: o.rect,
+  };
+  final radius = 10 / d.zoom;
+  final area = Rect.fromCircle(center: point, radius: radius);
+  ({StudyConnection link, bool fromEnd, Offset fixedPoint})? hit;
+  double nearest = double.infinity;
+  for (final curve in _connectionPaths(d, cards, rects, area)) {
+    if (!curve.path.getBounds().inflate(radius).contains(point)) continue;
+    final position = _pathHit(curve.path, point, radius);
+    if (position == null || position.distanceSquared > nearest) continue;
+    nearest = position.distanceSquared;
+    final metric = position.metric;
+    final fromEnd = position.offset < metric.length / 2;
+    hit = (
+      link: curve.link,
+      fromEnd: fromEnd,
+      fixedPoint: metric.getTangentForOffset(fromEnd ? metric.length : 0)!.position,
+    );
+  }
+  return hit;
+}
+
+({ui.PathMetric metric, double offset, double distanceSquared})? _pathHit(
+  Path path,
+  Offset point,
+  double radius,
+) {
+  final metric = path.computeMetrics().firstOrNull;
+  if (metric == null || metric.length == 0) return null;
+  double? closest;
+  double distanceSquared = radius * radius;
+  double offset = 0;
+  var start = metric.getTangentForOffset(0)!.position;
+  while (offset < metric.length) {
+    // A distant section cannot enter the hit radius before this arc step.
+    final step = math.max(radius / 2, (start - point).distance - radius);
+    final next = math.min(metric.length, offset + step);
+    final end = metric.getTangentForOffset(next)!.position;
+    final segment = end - start;
+    final towards = point - start;
+    final fraction = segment == Offset.zero
+        ? 0.0
+        : ((towards.dx * segment.dx + towards.dy * segment.dy) /
+                  segment.distanceSquared)
+              .clamp(0.0, 1.0);
+    final distance = (start + segment * fraction - point).distanceSquared;
+    if (distance <= distanceSquared) {
+      distanceSquared = distance;
+      closest = offset + (next - offset) * fraction;
+    }
+    offset = next;
+    start = end;
+  }
+  return closest == null
+      ? null
+      : (metric: metric, offset: closest, distanceSquared: distanceSquared);
+}
+
+void _drawConnectionArrows(
+  Canvas canvas,
+  ui.PathMetric metric,
+  String direction,
+  Color color,
+  double zoom,
+) {
+  void arrow(double at, double sign) {
+    final t = metric.getTangentForOffset(at);
+    if (t == null) return;
+    final back = t.vector * (sign * 9 / zoom);
+    final base = t.position - back;
+    final side = Offset(-back.dy, back.dx) * .48;
+    canvas.drawPath(
+      Path()
+        ..moveTo(t.position.dx, t.position.dy)
+        ..lineTo(base.dx + side.dx, base.dy + side.dy)
+        ..lineTo(base.dx - side.dx, base.dy - side.dy)
+        ..close(),
+      Paint()..color = color,
+    );
+  }
+
+  if (direction != 'none') arrow(metric.length, 1);
+  if (direction == 'both') arrow(0, -1);
+}
+
+Path _cardLinkPath(
+  Offset start,
+  Offset end,
+  Offset? from,
+  Offset? to,
+  double zoom,
+) {
+  final reach = ((end - start).distance * .4).clamp(18 / zoom, 120 / zoom);
+  Offset control(Offset point, Offset? center) {
+    if (center == null) return point;
+    final outward = point - center;
+    return point + outward * (reach / math.max(.001, outward.distance));
+  }
+
+  final a = control(start, from), b = control(end, to);
+  return Path()
+    ..moveTo(start.dx, start.dy)
+    ..cubicTo(a.dx, a.dy, b.dx, b.dy, end.dx, end.dy);
+}
+
 class _KnowledgeBody extends StatelessWidget {
   const _KnowledgeBody({
     required this.card,
@@ -332,120 +733,163 @@ class _KnowledgeBody extends StatelessWidget {
     required this.onBeginAnswer,
     required this.onAnswer,
     required this.editable,
+    this.onExercise,
+    this.markdown,
   });
   final StudyCard card;
   final ValueChanged<StudyAnchor> onSource;
   final VoidCallback onBeginAnswer;
   final void Function(int, String) onAnswer;
   final bool editable;
+  final void Function(int index, bool review)? onExercise;
+  final Widget Function(int index, String body)? markdown;
+  List<Widget> _lessonBlocks(BuildContext context, int start) {
+    final widgets = <Widget>[];
+    for (var i = start; i < card.blocks.length; i++) {
+      widgets.add(_block(context, i));
+      if (onExercise != null &&
+          card.blocks[i].type == 'exercise' &&
+          i < card.blocks.length - 1) {
+        widgets.add(
+          ExpansionTile(
+            key: PageStorageKey('study-reader/${card.id}/continue/$i'),
+            title: Text(l10n.studyHandoutContinue),
+            children: _lessonBlocks(context, i + 1),
+          ),
+        );
+        break;
+      }
+    }
+    return widgets;
+  }
+
+  Widget _block(BuildContext context, int index) {
+    final b = card.blocks[index];
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: switch (b.type) {
+        'heading' => SelectableText(
+          b.text,
+          style: TextStyle(
+            fontSize: 19,
+            fontWeight: FontWeight.bold,
+            color: StudyChrome.of(context).ink,
+          ),
+        ),
+        'list' || 'steps' => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (var i = 0; i < b.items.length; i++)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: SelectableText(
+                  '${b.type == 'steps' ? '${i + 1}.' : '•'} ${b.items[i]}',
+                ),
+              ),
+          ],
+        ),
+        'table' => SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: DataTable(
+            columns: [for (final c in b.columns) DataColumn(label: Text(c))],
+            rows: [
+              for (final r in b.rows)
+                DataRow(
+                  cells: [for (final v in r) DataCell(SelectableText(v))],
+                ),
+            ],
+          ),
+        ),
+        'code' => Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(12),
+          color: StudyChrome.of(context).surfaceSoft,
+          child: SelectableText(
+            '${b.language}\n${b.text}',
+            style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
+          ),
+        ),
+        'math' => SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Math.tex(b.text, onError: (_, _) => SelectableText(b.text)),
+        ),
+        'exercise' => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SelectableText(
+              b.text,
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+            _StudyAnswer(
+              key: ValueKey('${card.id}/answer/${index}'),
+              value: card.responses['${index}'] ?? '',
+              enabled: editable,
+              onBegin: onBeginAnswer,
+              onChanged: (v) => onAnswer(index, v),
+            ),
+            if (onExercise case final action?)
+              Wrap(
+                children: [
+                  TextButton(
+                    onPressed: editable ? () => action(index, false) : null,
+                    child: Text(l10n.studyHandoutAside),
+                  ),
+                  TextButton(
+                    onPressed:
+                        editable &&
+                            (card.responses['$index']?.trim().isNotEmpty ??
+                                false)
+                        ? () => action(index, true)
+                        : null,
+                    child: Text(l10n.studyHandoutReview),
+                  ),
+                ],
+              ),
+            if (b.hint.isNotEmpty)
+              ExpansionTile(
+                title: const Text('提示'),
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.all(8),
+                    child: SelectableText(b.hint),
+                  ),
+                ],
+              ),
+            if (b.answer.isNotEmpty)
+              ExpansionTile(
+                title: const Text('答案与解析'),
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.all(8),
+                    child: SelectableText(b.answer),
+                  ),
+                ],
+              ),
+          ],
+        ),
+        _ => markdown?.call(index, b.text) ?? CoursiveMarkdown(b.text, allowRemoteImages: false),
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) => Material(
     type: MaterialType.transparency,
     child: SingleChildScrollView(
+      key: PageStorageKey("study-reader/${card.id}"),
+      primary: false,
       padding: const EdgeInsets.all(18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          for (final b in card.blocks)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: switch (b.type) {
-                'heading' => SelectableText(
-                  b.text,
-                  style: TextStyle(
-                    fontSize: 19,
-                    fontWeight: FontWeight.bold,
-                    color: StudyChrome.of(context).ink,
-                  ),
-                ),
-                'list' || 'steps' => Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    for (var i = 0; i < b.items.length; i++)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 6),
-                        child: SelectableText(
-                          '${b.type == 'steps' ? '${i + 1}.' : '•'} ${b.items[i]}',
-                        ),
-                      ),
-                  ],
-                ),
-                'table' => SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: DataTable(
-                    columns: [
-                      for (final c in b.columns) DataColumn(label: Text(c)),
-                    ],
-                    rows: [
-                      for (final r in b.rows)
-                        DataRow(
-                          cells: [
-                            for (final v in r) DataCell(SelectableText(v)),
-                          ],
-                        ),
-                    ],
-                  ),
-                ),
-                'code' => Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(12),
-                  color: StudyChrome.of(context).surfaceSoft,
-                  child: SelectableText(
-                    '${b.language}\n${b.text}',
-                    style: const TextStyle(
-                      fontFamily: 'monospace',
-                      fontSize: 13,
-                    ),
-                  ),
-                ),
-                'math' => SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Math.tex(
-                    b.text,
-                    onError: (_, _) => SelectableText(b.text),
-                  ),
-                ),
-                'exercise' => Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SelectableText(
-                      b.text,
-                      style: const TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                    _StudyAnswer(
-                      key: ValueKey(
-                        '${card.id}/answer/${card.blocks.indexOf(b)}',
-                      ),
-                      value: card.responses['${card.blocks.indexOf(b)}'] ?? '',
-                      enabled: editable,
-                      onBegin: onBeginAnswer,
-                      onChanged: (v) => onAnswer(card.blocks.indexOf(b), v),
-                    ),
-                    if (b.hint.isNotEmpty)
-                      ExpansionTile(
-                        title: const Text('提示'),
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.all(8),
-                            child: SelectableText(b.hint),
-                          ),
-                        ],
-                      ),
-                    if (b.answer.isNotEmpty)
-                      ExpansionTile(
-                        title: const Text('答案与解析'),
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.all(8),
-                            child: SelectableText(b.answer),
-                          ),
-                        ],
-                      ),
-                  ],
-                ),
-                _ => SelectableText(b.text),
-              },
-            ),
+          if (card.type == 'practice' && card.generation == 'desk-quiz' && card.documentId.isNotEmpty)
+            Semantics(label: l10n.deskActualQuiz, child: QuizCard(
+              key: ValueKey('native-quiz/${card.documentId}'),
+              quiz: Quiz({'id': card.documentId, 'title': card.title, 'count': card.blocks.length}),
+              live: true,
+            ))
+          else
+            ..._lessonBlocks(context, 0),
           if (card.sources.isNotEmpty) ...[
             const Divider(),
             Text('引用来源', style: Theme.of(context).textTheme.labelMedium),

@@ -129,12 +129,47 @@ func (e *Engine) SetMaxConns(n int) {
 	}
 }
 
+var ErrReviewDownloadSize = errors.New("下载大小超出本机自动额度或未知，请在下载页确认后继续")
+
+type transferBudgetKey struct{}
+
+func WithTransferBudget(ctx context.Context, bytes int64) context.Context {
+	var remaining atomic.Int64
+	remaining.Store(bytes)
+	return context.WithValue(ctx, transferBudgetKey{}, &remaining)
+}
+func reserveTransfer(ctx context.Context, n int64) error {
+	b, _ := ctx.Value(transferBudgetKey{}).(*atomic.Int64)
+	if b == nil {
+		return nil
+	}
+	for {
+		old := b.Load()
+		if n < 0 || n > old {
+			return ErrReviewDownloadSize
+		}
+		if b.CompareAndSwap(old, old-n) {
+			return nil
+		}
+	}
+}
+
 type Request struct {
 	URL    string
 	Header http.Header
 	Dest   string
 	// Refresh returns a freshly signed URL when the old one is rejected.
 	Refresh func(ctx context.Context) (string, error)
+	// Publish receives the completed part or a cached destination. It owns
+	// publication to Dest. A failure retains the part and its checkpoint.
+	Publish func(readyPath string) error
+}
+
+func (r Request) publish(part string) error {
+	if r.Publish != nil {
+		return r.Publish(part)
+	}
+	return os.Rename(part, r.Dest)
 }
 
 type Progress struct {
@@ -179,7 +214,12 @@ func (s statusErr) Unwrap() error { return errStatus }
 // Fetch downloads req.URL to req.Dest, resuming an earlier partial download.
 func (e *Engine) Fetch(ctx context.Context, req Request, onProgress func(Progress)) error {
 	if fi, err := os.Stat(req.Dest); err == nil && fi.Size() > 0 {
-		if _, err := os.Stat(req.Dest + ".part.json"); errors.Is(err, os.ErrNotExist) {
+		if _, err := os.Stat(req.Dest + ".part.json"); req.Publish != nil || errors.Is(err, os.ErrNotExist) {
+			if req.Publish != nil {
+				if err := req.Publish(req.Dest); err != nil {
+					return err
+				}
+			}
 			if onProgress != nil {
 				onProgress(Progress{Done: fi.Size(), Total: fi.Size()})
 			}
@@ -197,15 +237,43 @@ func (e *Engine) Fetch(ctx context.Context, req Request, onProgress func(Progres
 	if !ranged || total <= 0 {
 		return j.single(ctx, onProgress)
 	}
+	if err := reserveTransfer(ctx, total); err != nil {
+		return err
+	}
 	part := req.Dest + ".part"
+	f, err := os.OpenFile(part, os.O_RDWR|os.O_CREATE, 0o644)
+	if err != nil {
+		return err
+	}
+	info, err := f.Stat()
+	if err != nil {
+		f.Close()
+		return err
+	}
+	j.f = f
 	j.st = state{Total: total, Validator: validator}
-	if b, err := os.ReadFile(part + ".json"); err == nil {
+	if info.Size() == total {
+		// A checkpoint records positions in its companion file. It cannot
+		// resume a missing or shorter file just filled by Truncate.
+		b, err := os.ReadFile(part + ".json")
 		var old state
-		if json.Unmarshal(b, &old) == nil && old.Total == total && old.Validator == validator && len(old.Segments) > 0 {
+		if err == nil && json.Unmarshal(b, &old) == nil && old.Total == total &&
+			old.Validator == validator && len(old.Segments) > 0 {
 			j.st = old
 		}
 	}
 	if len(j.st.Segments) == 0 {
+		// Retire stale metadata before growing or reusing the payload.
+		if err := discardCheckpoint(part); err != nil {
+			f.Close()
+			return err
+		}
+		if info.Size() != total {
+			if err := f.Truncate(total); err != nil {
+				f.Close()
+				return err
+			}
+		}
 		n := int(min(int64(e.opt.MaxConns), max(1, total/e.opt.MinChunk)))
 		size := total / int64(n)
 		for i := 0; i < n; i++ {
@@ -215,17 +283,6 @@ func (e *Engine) Fetch(ctx context.Context, req Request, onProgress func(Progres
 			}
 			s.Pos = s.Start
 			j.st.Segments = append(j.st.Segments, s)
-		}
-	}
-	f, err := os.OpenFile(part, os.O_RDWR|os.O_CREATE, 0o644)
-	if err != nil {
-		return err
-	}
-	j.f = f
-	if fi, _ := f.Stat(); fi.Size() != total {
-		if err := f.Truncate(total); err != nil {
-			f.Close()
-			return err
 		}
 	}
 	var done int64
@@ -261,8 +318,7 @@ func (e *Engine) Fetch(ctx context.Context, req Request, onProgress func(Progres
 	j.checkpoint()
 	close(errc)
 	ferr := <-errc
-	syncErr := f.Sync()
-	f.Close()
+	syncErr := errors.Join(f.Sync(), f.Close())
 	if ferr == nil && ctx.Err() != nil && j.remaining() > 0 {
 		ferr = context.Canceled
 	}
@@ -275,7 +331,7 @@ func (e *Engine) Fetch(ctx context.Context, req Request, onProgress func(Progres
 	if syncErr != nil {
 		return syncErr
 	}
-	if err := os.Rename(part, req.Dest); err != nil {
+	if err := req.publish(part); err != nil {
 		return err
 	}
 	os.Remove(part + ".json")
@@ -574,7 +630,13 @@ func (j *job) single(ctx context.Context, onProgress func(Progress)) error {
 	if resp.StatusCode != 200 {
 		return statusErr{resp.StatusCode}
 	}
+	if err := reserveTransfer(ctx, resp.ContentLength); err != nil {
+		return err
+	}
 	part := j.req.Dest + ".part"
+	if err := discardCheckpoint(part); err != nil {
+		return err
+	}
 	f, err := os.Create(part)
 	if err != nil {
 		return err
@@ -599,6 +661,9 @@ func (j *job) single(ctx context.Context, onProgress func(Progress)) error {
 	j.e.bufs.Put(bp)
 	cancel()
 	<-tickDone
+	if err == nil && j.req.Publish != nil {
+		err = f.Sync()
+	}
 	if cerr := f.Close(); err == nil {
 		err = cerr
 	}
@@ -606,12 +671,20 @@ func (j *job) single(ctx context.Context, onProgress func(Progress)) error {
 		os.Remove(part)
 		return err
 	}
-	return os.Rename(part, j.req.Dest)
+	return j.req.publish(part)
 }
 
 type writerFunc func([]byte) (int, error)
 
 func (w writerFunc) Write(p []byte) (int, error) { return w(p) }
+
+func discardCheckpoint(part string) error {
+	err := os.Remove(part + ".json")
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	return err
+}
 
 func (j *job) checkpoint() {
 	if j.st.Segments == nil {
@@ -691,7 +764,14 @@ func (e *Engine) FetchSmall(ctx context.Context, u string, h http.Header, dest s
 			}
 			continue
 		}
-		os.MkdirAll(filepath.Dir(dest), 0o755)
+		if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
+			resp.Body.Close()
+			return 0, err
+		}
+		if err := reserveTransfer(ctx, resp.ContentLength); err != nil {
+			resp.Body.Close()
+			return 0, err
+		}
 		tmp := dest + ".part"
 		f, err := os.Create(tmp)
 		if err != nil {
@@ -702,9 +782,10 @@ func (e *Engine) FetchSmall(ctx context.Context, u string, h http.Header, dest s
 		n, err := io.CopyBuffer(f, resp.Body, *bp)
 		e.bufs.Put(bp)
 		resp.Body.Close()
-		if cerr := f.Close(); err == nil {
-			err = cerr
+		if err == nil {
+			err = f.Sync()
 		}
+		err = errors.Join(err, f.Close())
 		if err != nil {
 			os.Remove(tmp)
 			last = err

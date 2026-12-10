@@ -13,7 +13,9 @@ import '../../widgets/user_avatar.dart';
 import '../assistant/assistant_controller.dart';
 import '../plugins/plugins_page.dart';
 import '../profile/profile_dialog.dart';
-import '../../shell.dart';
+import '../../core/shell_navigation.dart';
+import '../../shell_layout.dart';
+import '../home/home_page.dart';
 import '../assistant/bot_avatar.dart';
 import '../assistant/bot_page.dart';
 import '../assistant/runtime_setup.dart';
@@ -23,19 +25,15 @@ import '../sources/sources_page.dart';
 import 'about_page.dart';
 import 'asr_settings.dart';
 import 'data_settings.dart';
+import 'desk_trust_page.dart';
 import 'diagnostics.dart';
 import 'knowledge_settings.dart';
 import 'mineru_settings.dart';
 import 'models_page.dart';
 import 'settings_common.dart';
+import 'settings_focus.dart';
 import 'watch_settings.dart';
 import '../../l10n/l10n.dart';
-
-/// Opens a settings category from elsewhere (the bot's `open_page settings`).
-abstract final class SettingsNav {
-  static final section = ValueNotifier<String?>(null);
-  static void open(String section) => SettingsNav.section.value = section;
-}
 
 /// One row in the list pane and the pane it opens.
 class _Category {
@@ -54,6 +52,7 @@ final _categories = [
     Icons.account_circle_outlined,
     l10n.settingsAccountHint,
     [
+      l10n.onboardReopen,
       l10n.settingsProfileKeyword,
       l10n.sourcesTitle,
       l10n.loginSignIn,
@@ -76,6 +75,7 @@ final _categories = [
       l10n.settingsTextSize,
       l10n.settingsCompact,
       l10n.settingsReduceMotion, //
+      l10n.settingsLectureView,
       l10n.settingsDefaultSpeed,
       l10n.settingsBoostSpeed,
       l10n.settingsSeekStepKeyword,
@@ -92,6 +92,7 @@ final _categories = [
     Icons.auto_awesome_outlined,
     l10n.settingsAssistantHint,
     [
+      l10n.deskTrustTitle,
       l10n.settingsModels,
       l10n.settingsVisionModel,
       l10n.settingsBotKeyword,
@@ -129,8 +130,6 @@ final _categories = [
     Icons.local_library_outlined,
     l10n.settingsKnowledgeHint,
     [
-      'Obsidian',
-      'Notion',
       l10n.settingsLibraryLocation,
       l10n.knowledgeFolderTemplates,
       l10n.settingsSkillExport,
@@ -197,15 +196,10 @@ final _categories = [
 
 /// The bot's section names (agent/src/operate.mjs) → categories.
 const _sectionAliases = {
-  'account': 'account', //
-  'appearance': 'appearance', 'player': 'appearance',
-  'assistant': 'assistant', 'models': 'assistant', 'plugins': 'assistant',
+  'player': 'appearance',
+  'models': 'assistant', 'plugins': 'assistant',
   'downloads': 'transfer', 'transcript': 'transfer', 'courseware': 'transfer',
-  'knowledge': 'knowledge', 'obsidian': 'knowledge', 'notion': 'knowledge',
-  'data': 'data', 'sync': 'data', 'backup': 'data', 'storage': 'data',
-  'notifications': 'notifications',
-  'diagnostics': 'diagnostics',
-  'about': 'about',
+  'sync': 'data', 'backup': 'data', 'storage': 'data',
 };
 
 /// Width from which the list and the open category sit side by side.
@@ -218,6 +212,7 @@ class SettingsPage extends StatefulWidget {
 }
 
 class _SettingsPageState extends State<SettingsPage> {
+  late final SettingsFocus _focus;
   late final _settings = ServerSettings(context.read<AppState>().api);
   final _query = TextEditingController();
   String _selected = _categories.first.id;
@@ -227,24 +222,24 @@ class _SettingsPageState extends State<SettingsPage> {
   void initState() {
     super.initState();
     _settings.load().catchError((_) {});
-    SettingsNav.section.addListener(_deepLink);
+    _focus = context.read<SettingsFocus>()..addListener(_deepLink);
     WidgetsBinding.instance.addPostFrameCallback((_) => _deepLink());
   }
 
   @override
   void dispose() {
-    SettingsNav.section.removeListener(_deepLink);
+    _focus.removeListener(_deepLink);
     _settings.dispose();
     _query.dispose();
     super.dispose();
   }
 
   void _deepLink() {
-    final s = SettingsNav.section.value;
+    final s = _focus.value;
     if (s == null || !mounted) return;
-    SettingsNav.section.value = null;
-    final id = _sectionAliases[s];
-    if (id == null) return;
+    _focus.value = null;
+    final id = _sectionAliases[s] ?? s;
+    if (!_categories.any((category) => category.id == id)) return;
     Navigator.of(context).popUntil((r) => r.isFirst);
     _query.clear();
     _open(id);
@@ -376,6 +371,10 @@ class _SettingsPageState extends State<SettingsPage> {
                 onChanged: (_) => setState(() {}),
               ),
               const SizedBox(height: Space.lg),
+              if (compact && q.isEmpty) Wrap(children:[
+                TextButton.icon(onPressed:()=>ShellScope.of(context).goTo(Tabs.downloads),icon:const Icon(Icons.download_outlined),label:Text(l10n.commonDownload)),
+                TextButton.icon(onPressed:()=>ShellScope.of(context).goTo(Tabs.plugins),icon:const Icon(Icons.extension_outlined),label:Text(l10n.commonPlugins)),
+              ]),
               if (q.isEmpty)
                 for (final c in _categories)
                   _CategoryTile(
@@ -483,6 +482,14 @@ class _SettingsPageState extends State<SettingsPage> {
       'account' => [
         const SizedBox(height: Space.xl),
         const _AccountSection(),
+        ListTile(
+          leading: const Icon(Icons.school_outlined),
+          title: Text(l10n.onboardReopen),
+          onTap: () {
+            context.read<UiPrefs>().update((p) => p.onboardingRequested = true);
+            ShellNav.goTo(Tabs.home);
+          },
+        ),
         SettingsGroup(
           title: l10n.sourcesTitle,
           icon: Icons.extension_outlined,
@@ -500,12 +507,26 @@ class _SettingsPageState extends State<SettingsPage> {
           icon: Icons.play_circle_outline_rounded,
           children: [_PlayerSettings()],
         ),
+        SettingsGroup(
+          title: l10n.homeLayoutSettings,
+          icon: Icons.dashboard_customize_outlined,
+          children: const [_LayoutSettings()],
+        ),
       ],
       'assistant' => [
         SettingsGroup(
           title: l10n.commonAssistant,
           icon: Icons.auto_awesome_outlined,
-          children: [_AssistantSettings()],
+          children: [
+            _AssistantSettings(),
+            ListTile(
+              leading: const Icon(Icons.verified_user_outlined),
+              title: Text(l10n.deskTrustTitle),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => DeskTrustPage(api: context.read<AppState>().api),
+              )),
+            ),
+          ],
         ),
         SettingsGroup(
           title: l10n.commonPlugins,
@@ -660,7 +681,7 @@ class _CategoryTile extends StatelessWidget {
     final leading = account
         ? const UserAvatar(size: 40)
         : AnimatedContainer(
-            duration: Motion.medium1,
+            duration: Motion.durationOf(context, Motion.medium1),
             curve: Motion.emphasized,
             width: 40,
             height: 40,
@@ -814,6 +835,39 @@ class _AccountSection extends StatelessWidget {
 }
 
 /// The settings rows for sources and their learning platforms.
+/// Entries for the home dashboard, the rail and the dock layouts.
+class _LayoutSettings extends StatelessWidget {
+  const _LayoutSettings();
+
+  @override
+  Widget build(BuildContext context) {
+    Widget tile(IconData icon, String title, String body, VoidCallback onTap, {bool chevron = true}) => ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: Icon(icon),
+      title: Text(title),
+      subtitle: Text(body),
+      trailing: chevron ? const Icon(Icons.chevron_right_rounded) : null,
+      onTap: onTap,
+    );
+    return Column(children: [
+      tile(Icons.dashboard_outlined, l10n.homeLayoutEditHome, l10n.homeLayoutEditHomeBody, () {
+        ShellNav.goTo(Tabs.home);
+        HomePage.editing.value = true;
+      }),
+      tile(Icons.view_sidebar_outlined, l10n.navEditRail, l10n.navEditRailBody,
+          () => showNavEditor(context, NavTarget.rail)),
+      tile(Icons.call_to_action_outlined, l10n.navEditDock, l10n.navEditDockBody,
+          () => showNavEditor(context, NavTarget.dock)),
+      tile(Icons.restart_alt_rounded, l10n.homeLayoutResetAll, l10n.homeLayoutResetAllBody, () {
+        final prefs = context.read<UiPrefs>();
+        NavLayout.reset(prefs);
+        prefs.update((p) => p.homeTiles = null);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.homeLayoutReset)));
+      }, chevron: false),
+    ]);
+  }
+}
+
 class _SourcesEntry extends StatelessWidget {
   const _SourcesEntry();
   @override
@@ -900,7 +954,7 @@ class _Appearance extends StatelessWidget {
               ),
             AnimatedOpacity(
               opacity: hasSystem && p.dynamicColor ? 0.4 : 1,
-              duration: Motion.medium1,
+              duration: Motion.durationOf(context, Motion.medium1),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -920,7 +974,7 @@ class _Appearance extends StatelessWidget {
                               x.dynamicColor = false;
                             }),
                             child: AnimatedContainer(
-                              duration: Motion.medium1,
+                              duration: Motion.durationOf(context, Motion.medium1),
                               curve: Motion.emphasized,
                               width: 44,
                               height: 44,
@@ -1038,6 +1092,22 @@ class _PlayerSettings extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: Space.sm),
+          child: Row(
+            children: [
+              Expanded(child: Text(l10n.settingsLectureView)),
+              SegmentedButton<bool>(
+                segments: [
+                  ButtonSegment(value: true, label: Text(l10n.settingsLectureViewCanvas)),
+                  ButtonSegment(value: false, label: Text(l10n.settingsLectureViewPlayer)),
+                ],
+                selected: {p.lectureCanvas},
+                onSelectionChanged: (s) => p.update((x) => x.lectureCanvas = s.single),
+              ),
+            ],
+          ),
+        ),
         _SliderTile(
           title: l10n.settingsDefaultSpeed,
           value: p.defaultSpeed,
@@ -1272,7 +1342,7 @@ class _VisionModelTile extends StatelessWidget {
 
   Future<void> _pick(BuildContext context, String current) async {
     final options = <(String, String, String)>[];
-    for (final p in jsonList(a.models?['providers']).whereType<Map>()) {
+    for (final p in a.providers) {
       for (final m in jsonList(p['models']).whereType<Map>()) {
         if (m['available'] == true && m['vision'] == true)
           options.add((

@@ -175,10 +175,31 @@ jobs:
           channel: stable
           cache: true
 
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+
       - name: Build
         run: |
           (cd daemon && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X github.com/walkerkiller/coursive/daemon/internal/server.Version=$VERSION" -o bin/coursive-daemon.exe ./cmd/coursive-daemon)
           (cd app && flutter pub get && flutter build windows --release --build-name '${{ needs.prepare.outputs.build_name }}' --build-number '${{ inputs.build }}')
+
+      - name: Verify Windows release bundle and executable version
+        shell: pwsh
+        env:
+          BUILD_NAME: ${{ needs.prepare.outputs.build_name }}
+          BUILD_NUMBER: ${{ inputs.build }}
+        run: |
+          $bundle = 'app/build/windows/x64/runner/Release'
+          ./scripts/desktop/verify-windows-bundle.ps1 -AppDirectory app -BundleDirectory $bundle
+          $info = (Get-Item "$bundle/coursive.exe").VersionInfo
+          $text = "$env:BUILD_NAME+$env:BUILD_NUMBER"
+          $revision = [Math]::Min([long]$env:BUILD_NUMBER, [long]65535)
+          $fixed = [Version]"$env:BUILD_NAME.$revision"
+          if ($info.FileVersion -cne $text -or $info.ProductVersion -cne $text -or
+              $info.FileVersionRaw -ne $fixed -or $info.ProductVersionRaw -ne $fixed) {
+            throw "Unexpected Windows version: file $($info.FileVersion) ($($info.FileVersionRaw)), product $($info.ProductVersion) ($($info.ProductVersionRaw)); expected $text ($fixed)"
+          }
 
       - name: Stage
         run: |
@@ -189,6 +210,12 @@ jobs:
           (cd "$stage/agent" && npm ci --omit=dev)
           daemon/bin/coursive-daemon.exe prune "$stage/agent/node_modules"
           cp LICENSE "$stage/"
+
+      - name: Package PDF reader
+        shell: pwsh
+        run: |
+          $stage = Resolve-Path app/build/windows/x64/runner/Release
+          ./scripts/desktop/pack-windows-pdf.ps1 -Destination "$stage/pdf-notes"
 
       - name: Package
         shell: pwsh
@@ -252,6 +279,11 @@ jobs:
           done
           lipo -create -output bin/coursive-study-pdf bin/coursive-study-pdf-arm64 bin/coursive-study-pdf-x86_64
           lipo bin/coursive-study-pdf -verify_arch arm64 x86_64
+          for a in arm64 x86_64; do
+            xcrun swiftc -O -target "$a-apple-macosx11.0" ../scripts/desktop/pdf-notes-render.swift -o "bin/coursive-pdf-notes-render-$a"
+          done
+          lipo -create -output bin/coursive-pdf-notes-render bin/coursive-pdf-notes-render-arm64 bin/coursive-pdf-notes-render-x86_64
+          lipo bin/coursive-pdf-notes-render -verify_arch arm64 x86_64
           cd ../app
           flutter pub get
           flutter build macos --release --build-name '${{ needs.prepare.outputs.build_name }}' --build-number '${{ inputs.build }}'
@@ -269,6 +301,12 @@ jobs:
           cp -r agent/src agent/plugins agent/package.json agent/package-lock.json "$res/agent/"
           (cd "$res/agent" && npm ci --omit=dev)
           daemon/bin/coursive-daemon prune "$res/agent/node_modules"
+          mkdir -p "$res/pdf-notes"
+          python3 -m venv "$RUNNER_TEMP/pdf-notes-venv"
+          "$RUNNER_TEMP/pdf-notes-venv/bin/python" -m pip install -r scripts/desktop/pdf-notes-requirements.txt
+          "$RUNNER_TEMP/pdf-notes-venv/bin/python" scripts/desktop/build-pdf-notes.py "$res/pdf-notes/coursive-pdf-notes"
+          cp daemon/bin/coursive-pdf-notes-render "$res/pdf-notes/"
+          test -x "$res/pdf-notes/coursive-pdf-notes"
           cp LICENSE "$res/"
           codesign --force --deep --sign - "$app"
           codesign --verify --deep --strict "$app"

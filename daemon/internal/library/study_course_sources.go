@@ -3,7 +3,7 @@ package library
 import (
 	"context"
 	"encoding/json"
-	"io"
+	"errors"
 	"os"
 	"path"
 	"strings"
@@ -57,108 +57,111 @@ func (l *Library) studyCourseCatalog(ctx context.Context, lecture string) ([]Cat
 	}
 	return l.CourseCatalog(ctx, lec.CourseID)
 }
-func readBoundedStudyFile(root *os.Root, rel string) ([]byte, error) {
-	if path.Clean(rel) != rel || checkedStudyDir(root, path.Dir(rel), false) != nil {
+
+const studySourceByteLimit = 32 << 20
+
+func readBoundedStudyFile(ctx context.Context, root *os.Root, rel string) ([]byte, error) {
+	if path.Clean(rel) != rel {
 		return nil, ErrStudyInvalid
 	}
-	st, e := root.Lstat(rel)
-	if e != nil || !st.Mode().IsRegular() {
+	f, e := courseFileOpen(root, rel)
+	if errors.Is(e, os.ErrNotExist) {
 		return nil, ErrStudyInvalid
 	}
-	if st.Size() > 32<<20 {
-		return nil, ErrStudyLimit
-	}
-	f, e := root.Open(rel)
 	if e != nil {
 		return nil, e
 	}
 	defer f.Close()
-	return io.ReadAll(io.LimitReader(f, (32<<20)+1))
+	return readMaterialBytes(ctx, f, studySourceByteLimit)
 }
 func (l *Library) ReadStudyCourseSource(ctx context.Context, lecture string, q StudySourceRead) (StudyCourseSource, error) {
 	var out StudyCourseSource
 	if q.Offset < 0 || q.Limit < 0 {
 		return out, ErrStudyInvalid
 	}
+	items, err := l.studyCourseCatalog(ctx, lecture)
+	if err != nil {
+		return out, err
+	}
+	item, ok := lookupCourseFile(items, l.currentCoursewarePath(ctx, q.Source.Path))
+	if !ok {
+		return out, ErrStudyInvalid
+	}
+	root, err := os.OpenRoot(l.Root)
+	if err != nil {
+		return out, err
+	}
+	defer root.Close()
+	source, _, err := l.readCatalogStudySource(ctx, root, item, items, q)
+	return source, err
+}
+
+// The caller resolves and checks the catalog scope. The original hash is also
+// the file version returned by the course material inspector.
+func (l *Library) readCatalogStudySource(ctx context.Context, root *os.Root, item CatalogItem, items []CatalogItem, q StudySourceRead) (StudyCourseSource, string, error) {
 	if q.Limit == 0 || q.Limit > 12000 {
 		q.Limit = 12000
 	}
-	items, e := l.studyCourseCatalog(ctx, lecture)
-	if e != nil {
-		return out, e
-	}
-	var item *CatalogItem
-	for i := range items {
-		if items[i].Path == q.Source.Path {
-			item = &items[i]
-			break
-		}
-	}
-	if item == nil {
-		return out, ErrStudyInvalid
-	}
-	out = catalogStudySource(*item)
-	root, e := os.OpenRoot(l.Root)
-	if e != nil {
-		return out, e
-	}
-	defer root.Close()
-	original, e := readBoundedStudyFile(root, item.Path)
-	if e != nil {
-		return out, e
-	}
-	text := original
+	out := catalogStudySource(item)
+	var text, pageBytes []byte
 	var blocks pageIndex
-	var pageBytes []byte
+	var originalHash string
 	switch item.FileType {
 	case "txt", "md", "srt", "vtt", "csv", "c", "h", "py":
 		out.Representation = "file_text"
+		var err error
+		text, err = readBoundedStudyFile(ctx, root, item.Path)
+		if err != nil {
+			return out, "", err
+		}
 	default:
 		out.Representation = "parsed_markdown"
 		found := false
-		assets, e := l.Courseware(ctx, item.LectureID)
-		if e != nil {
-			return out, e
+		assets, err := l.Courseware(ctx, item.LectureID)
+		if err != nil {
+			return out, "", err
 		}
 		for _, a := range assets {
 			if a.Path != item.Path {
 				continue
 			}
 			m := CoursewareInfo(a)
-			if m.Parse != nil && m.Parse.State == "done" && strings.HasPrefix(m.Parse.MD, ParsedDir(item.Path)+"/") {
-				text, e = readBoundedStudyFile(root, m.Parse.MD)
-				if directory, err := root.Open(path.Dir(m.Parse.MD)); err == nil {
-					entries, _ := directory.ReadDir(-1)
-					directory.Close()
-					for _, entry := range entries {
-						if strings.HasSuffix(entry.Name(), "content_list.json") {
-							pageBytes, _ = readBoundedStudyFile(root, path.Dir(m.Parse.MD)+"/"+entry.Name())
-							_ = json.Unmarshal(pageBytes, &blocks)
-							break
-						}
-					}
-				}
-				if e != nil {
-					return out, e
-				}
-				found = true
+			f, inputHash, err := m.OpenParsedMarkdown(ctx, root, a.Path)
+			if errors.Is(err, ErrCoursewareUnparsed) || errors.Is(err, ErrCoursewareUnverified) {
+				break
 			}
+			if err != nil {
+				return out, "", err
+			}
+			text, err = readMaterialBytes(ctx, f, studySourceByteLimit)
+			f.Close()
+			if err != nil {
+				return out, "", err
+			}
+			blocks, pageBytes = m.readPageIndex(ctx, root, a.Path, studySourceByteLimit)
+			originalHash = inputHash
+			found = true
+			break
 		}
 		if !found {
-			return out, nil
+			return out, "", nil
 		}
 	}
 	if !utf8.Valid(text) {
-		return out, ErrStudyInvalid
+		return out, "", ErrStudyInvalid
 	}
-	out.Fingerprint = studyHash(studyHash(string(original)) + "/" + studyHash(string(text)) + "/" + studyHash(string(pageBytes)))
+	textHash := materialHash(text)
+	if out.Representation == "file_text" {
+		originalHash = textHash
+	}
+	out.Fingerprint = studyHash(originalHash + "/" + textHash + "/" + materialHash(pageBytes))
 	if q.Source.Fingerprint != "" && q.Source.Fingerprint != out.Fingerprint {
-		return out, ErrStudyConflict
+		return out, "", ErrStudyConflict
 	}
 	out.Availability = "readable"
 	r := []rune(string(text))
 	if q.Offset > len(r) {
-		return out, ErrStudyInvalid
+		return out, "", ErrStudyInvalid
 	}
 	end := min(q.Offset+q.Limit, len(r))
 	out.Offset = q.Offset
@@ -190,7 +193,7 @@ func (l *Library) ReadStudyCourseSource(ctx context.Context, lecture string, q S
 	if item.Category == "transcript" {
 		segs, e := l.Store.Segments(ctx, item.LectureID, 0, 0)
 		if e != nil {
-			return out, e
+			return out, "", e
 		}
 		matched := false
 		for _, seg := range segs {
@@ -219,9 +222,9 @@ func (l *Library) ReadStudyCourseSource(ctx context.Context, lecture string, q S
 		}
 	}
 	if q.Source.Fingerprint != "" && q.Source.VideoPath != out.VideoPath {
-		return out, ErrStudyConflict
+		return out, "", ErrStudyConflict
 	}
-	return out, nil
+	return out, originalHash, nil
 }
 func (l *Library) ResolveStudyCourseSource(ctx context.Context, lecture string, q StudySourceRead) (StudyCourseSource, error) {
 	if q.Source.Fingerprint == "" || q.Source.End <= q.Source.Offset {
@@ -301,7 +304,7 @@ func (l *Library) SearchStudyCourseSources(ctx context.Context, lecture, query s
 					s.TimeStartMs = h.StartMs
 					if h.Kind == "segment" {
 						segs, _ := l.Store.Segments(ctx, it.LectureID, h.StartMs, h.StartMs+1)
-						raw, err := readBoundedStudyFile(root, it.Path)
+						raw, err := readBoundedStudyFile(ctx, root, it.Path)
 						if err != nil {
 							continue
 						}
@@ -337,7 +340,7 @@ func (l *Library) SearchStudyCourseSources(ctx context.Context, lecture, query s
 		s := catalogStudySource(it)
 		switch it.FileType {
 		case "txt", "md", "srt", "vtt", "csv", "c", "h", "py":
-			b, err := readBoundedStudyFile(root, it.Path)
+			b, err := readBoundedStudyFile(ctx, root, it.Path)
 			if err != nil || !utf8.Valid(b) {
 				continue
 			}

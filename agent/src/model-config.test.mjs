@@ -1,0 +1,244 @@
+import assert from "node:assert/strict";
+import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test, { after, beforeEach } from "node:test";
+
+const dir = await mkdtemp(join(tmpdir(), "coursive-model-config-"));
+after(() => rm(dir, { recursive: true, force: true }));
+process.env.AGENT_DATA_DIR = dir;
+const { ModelPipeline } = await import("./models.mjs");
+const prefsFile = join(dir, "assistant.json");
+beforeEach(async () => {
+	await Promise.all(["assistant.json", "model-choice.json", "models.json", "keys.json", "provider-links.json"].map(
+		(name) => rm(join(dir, name), { recursive: true, force: true }),
+	));
+});
+
+test("a failed preference publication cannot change the active approval mode", async () => {
+	const pipeline = new ModelPipeline();
+	const notifications = [];
+	pipeline.onChange(() => notifications.push(pipeline.prefs.approval));
+	await pipeline.setPrefs({ approval: "ask" });
+	if (process.platform !== "win32" && process.getuid?.() !== 0) {
+		await chmod(dir, 0o500);
+		try {
+			await assert.rejects(pipeline.setPrefs({ approval: "auto" }), { code: "EACCES" });
+			assert.equal(JSON.parse(await readFile(prefsFile, "utf8")).approval, "ask");
+			assert.equal(pipeline.prefs.approval, "ask");
+			assert.deepEqual(notifications, ["ask"]);
+		} finally {
+			await chmod(dir, 0o700);
+		}
+	}
+	await rm(prefsFile);
+	await mkdir(prefsFile);
+	try {
+		await assert.rejects(pipeline.setPrefs({ approval: "auto" }));
+		assert.equal(pipeline.prefs.approval, "ask");
+		assert.deepEqual(notifications, ["ask"]);
+	} finally {
+		await rm(prefsFile, { recursive: true });
+	}
+});
+
+test("preference patches retain synced and unknown fields and refuse malformed data", async () => {
+	const pipeline = new ModelPipeline();
+	await writeFile(prefsFile, JSON.stringify({ provider: "remote", approval: "ask", futureSetting: [3] }));
+	await Promise.all([pipeline.setPrefs({ model: "one" }), pipeline.setPrefs({ persona: "examples" })]);
+	assert.deepEqual(pipeline.prefs.futureSetting, [3]);
+	assert.equal(pipeline.prefs.provider, "remote");
+	assert.equal(pipeline.prefs.model, "one");
+	assert.equal(pipeline.prefs.persona, "examples");
+	assert.deepEqual(JSON.parse(await readFile(prefsFile, "utf8")), {
+		approval: "ask", futureSetting: [3], persona: "examples",
+	});
+	assert.deepEqual(JSON.parse(await readFile(join(dir, "model-choice.json"), "utf8")), {
+		version: 1, provider: "remote", model: "one", vision: "",
+	});
+	for (const bytes of ["broken config fixture", "[]", "null"]) {
+		await writeFile(prefsFile, bytes);
+		await assert.rejects(pipeline.setPrefs({ approval: "auto" }), (e) => !e.message.includes("broken config fixture"));
+		assert.equal(await readFile(prefsFile, "utf8"), bytes);
+		assert.equal(pipeline.prefs.approval, "ask");
+	}
+	await writeFile(prefsFile, "{}");
+	await pipeline.setPrefs({ approval: "ask" });
+	assert.equal(pipeline.prefs.approval, "ask");
+});
+
+test("missing preferences use the default; damaged startup preferences require approval", async () => {
+	await rm(prefsFile, { force: true });
+	const pipeline = new ModelPipeline();
+	pipeline.rebuild = async () => {};
+	await pipeline.init();
+	assert.equal(pipeline.prefs.approval, "auto");
+	for (const bytes of ["{", "null", '{"approval":"unexpected"}']) {
+		await writeFile(prefsFile, bytes);
+		await pipeline.init();
+		assert.equal(pipeline.prefs.approval, "ask");
+		assert.equal(await readFile(prefsFile, "utf8"), bytes);
+		await assert.rejects(pipeline.setPrefs({ persona: "test" }));
+	}
+	await pipeline.setPrefs({ approval: "ask" });
+	assert.equal(JSON.parse(await readFile(prefsFile, "utf8")).approval, "ask");
+});
+
+test("provider mutations keep independent credentials and endpoints in submission order", async () => {
+	const pipeline = new ModelPipeline();
+	pipeline.rebuild = async () => {};
+	pipeline.catalog.lookup = async () => ({});
+	const endpoint = (id) => ({ id, api: "openai-completions", baseUrl: "http://localhost:9", models: [{ id: "demo" }], catalogId: id });
+	await Promise.all([
+		pipeline.upsertProvider(endpoint("one")), pipeline.upsertProvider(endpoint("two")),
+		pipeline.setKey("one", "fixture-one"), pipeline.setKey("two", "fixture-two"),
+	]);
+	const read = async (name) => JSON.parse(await readFile(join(dir, name), "utf8"));
+	assert.deepEqual(Object.keys((await read("models.json")).providers).sort(), ["one", "two"]);
+	assert.deepEqual(Object.keys(await read("provider-links.json")).sort(), ["one", "two"]);
+	assert.deepEqual(await read("keys.json"), { one: "fixture-one", two: "fixture-two" });
+	await Promise.all([pipeline.removeProvider("one"), pipeline.upsertProvider(endpoint("three"))]);
+	assert.deepEqual(Object.keys((await read("models.json")).providers).sort(), ["three", "two"]);
+	assert.deepEqual(await read("keys.json"), { two: "fixture-two" });
+});
+
+test("a failed catalog lookup does not publish an orphan link", async () => {
+	const pipeline = new ModelPipeline();
+	const linksPath = join(dir, "provider-links.json");
+	await writeFile(linksPath, "{}");
+	pipeline.catalog.lookup = async () => { throw new Error("fixture offline"); };
+	await assert.rejects(pipeline.upsertProvider({
+		id: "offline", api: "openai-completions", baseUrl: "http://localhost:9",
+		models: [{ id: "missing" }], catalogId: "fixture",
+	}), /fixture offline/);
+	assert.equal(await readFile(linksPath, "utf8"), "{}");
+});
+
+test("removing a provider leaves all files intact if any required input is damaged", async () => {
+	const pipeline = new ModelPipeline();
+	pipeline.rebuild = async () => {};
+	const saved = { "models.json": '{"providers":{"sample":{}}}', "provider-links.json": '{"sample":{}}', "keys.json": "[" };
+	for (const [name, bytes] of Object.entries(saved)) await writeFile(join(dir, name), bytes);
+	await assert.rejects(pipeline.removeProvider("sample"));
+	for (const [name, bytes] of Object.entries(saved)) assert.equal(await readFile(join(dir, name), "utf8"), bytes);
+});
+
+test("Pi import restores exact credentials and model bytes after a later preferences failure, then retries", async () => {
+	const piDir = await mkdtemp(join(dir, "pi-"));
+	const pipeline = new ModelPipeline({ piDir });
+	let rebuilds = 0;
+	pipeline.rebuild = async () => { rebuilds++; };
+	const files = { "models.json": '{ "providers": {} }\n', "keys.json": '{ "other": "keep-fixture" }\n' };
+	for (const [name, bytes] of Object.entries(files)) await writeFile(join(dir, name), bytes);
+	await writeFile(join(piDir, "models.json"), '{"providers":{"new":{"api":"openai-completions"}}}');
+	await writeFile(join(piDir, "auth.json"), '{"new":{"type":"api_key","key":"fixture"}}');
+	await writeFile(join(piDir, "settings.json"), '{"defaultProvider":"new","defaultModel":"example"}');
+	await writeFile(prefsFile, "bad prefs");
+	await assert.rejects(pipeline.importPiCli(), /assistant.json/);
+	assert.equal(rebuilds, 0);
+	for (const [name, bytes] of Object.entries(files)) assert.equal(await readFile(join(dir, name), "utf8"), bytes);
+	await writeFile(prefsFile, '{"approval":"ask"}');
+	assert.deepEqual(await pipeline.importPiCli(), { providers: 1, keys: 1 });
+	assert.equal(rebuilds, 1);
+	assert.equal(pipeline.prefs.provider, "new");
+	assert.equal(pipeline.prefs.approval, "ask");
+	assert.deepEqual(JSON.parse(await readFile(join(dir, "keys.json"), "utf8")), { other: "keep-fixture", new: "fixture" });
+});
+
+test("a slow catalog lookup cannot overwrite externally changed models or delay approval edits", async () => {
+	const pipeline = new ModelPipeline();
+	pipeline.rebuild = async () => {};
+	let resume;
+	const paused = new Promise((resolve) => {
+		pipeline.catalog.lookup = () => new Promise((done) => {
+			resume = done;
+			resolve();
+		});
+	});
+	const saving = pipeline.upsertProvider({
+		id: "delayed", api: "openai-completions", baseUrl: "http://localhost:9",
+		models: [{ id: "demo" }], catalogId: "demo",
+	});
+	await paused;
+	const external = '{"providers":{},"editedElsewhere":true}';
+	try {
+		await writeFile(join(dir, "models.json"), external);
+		await pipeline.setPrefs({ approval: "ask" });
+	} finally {
+		resume({});
+	}
+	await assert.rejects(saving, /重试/);
+	assert.equal(await readFile(join(dir, "models.json"), "utf8"), external);
+});
+
+test("a real Pi runtime sees the saved local endpoint and its removal after restart", async () => {
+	const piDir = await mkdtemp(join(dir, "empty-pi-"));
+	const pipeline = new ModelPipeline({ piDir });
+	pipeline.catalog.lookup = async () => ({});
+	await pipeline.init();
+	await pipeline.upsertProvider({
+		id: "local-fixture", baseUrl: "http://127.0.0.1:9/v1", api: "openai-completions",
+		apiKey: "fixture-only", models: [{ id: "demo" }],
+	});
+	const restarted = new ModelPipeline({ piDir });
+	await restarted.init();
+	assert.equal(restarted.runtime.getModel("local-fixture", "demo")?.id, "demo");
+	await restarted.removeProvider("local-fixture");
+	assert.equal(restarted.runtime.getModel("local-fixture", "demo"), undefined);
+});
+
+test("rollback retains an intervening external edit and removes a newly created credentials file", async () => {
+	const { editProviderFiles } = await import("./provider-files.mjs");
+	const paths = { models: join(dir, "models.json"), keys: join(dir, "keys.json") };
+	const external = '{"providers":{},"fromSync":true}';
+	await assert.rejects(editProviderFiles(paths, ({ models, keys }) => {
+		models.providers.fixture = {};
+		keys.fixture = "temporary-fixture";
+	}, async () => {
+		await writeFile(paths.models, external);
+		throw new Error("fixture publication failure");
+	}), (e) => e instanceof AggregateError && e.errors[0].message === "fixture publication failure");
+	assert.equal(await readFile(paths.models, "utf8"), external);
+	await assert.rejects(readFile(paths.keys), { code: "ENOENT" });
+});
+
+test("provider descriptions reveal at most the suffix of a long key and no short credential", async () => {
+	const piDir = await mkdtemp(join(dir, "empty-pi-"));
+	const pipeline = new ModelPipeline({ piDir });
+	const ids = ["long", "short", "custom", "unset"];
+	pipeline.runtime = {
+		getAvailable: async () => [], getProviders: () => ids.map((id) => ({ id })),
+		getProviderAuthStatus: () => ({}), getModels: () => [], getError: () => null,
+	};
+	await writeFile(join(dir, "keys.json"), '{"long":"fixture-prefix-4321","short":"xy"}');
+	await writeFile(join(dir, "models.json"), '{"providers":{"custom":{"apiKey":"fixture-custom-9876"}}}');
+	const { providers } = await pipeline.describe();
+	assert.deepEqual(Object.fromEntries(providers.map((p) => [p.id, p.key_hint])), {
+		long: "…4321", short: "…", custom: "…9876", unset: "",
+	});
+});
+
+test("a saved custom provider retains special models and distinguishes unknown prices from free", async () => {
+	const piDir = await mkdtemp(join(dir, "empty-pi-"));
+	const p = new ModelPipeline({ piDir });
+	p.catalog.lookup = async () => ({});
+	await p.init();
+	const endpoint = { id: "custom-probe", api: "openai-completions", baseUrl: "http://127.0.0.1:9/v1", apiKey: "fixture" };
+	await p.upsertProvider({ ...endpoint, models: [
+		{ id: "a-mini" }, { id: "b-mini", cost_in: 0 }, { id: "c-mini", cost_in: 0, cost_out: 0 }, { id: "deep-research" },
+	] });
+	await p.setPrefs({ provider: "custom-probe", model: "deep-research" });
+	const description = await p.describe();
+	const provider = description.providers.find(row => row.id === endpoint.id);
+	assert.equal(provider.test_model, "c-mini");
+	assert.equal(description.selected.model, "deep-research");
+	assert.equal(provider.models.find(m => m.id === "a-mini").cost_in, null);
+	assert.equal(provider.models.find(m => m.id === "b-mini").cost_out, null);
+	assert.equal(provider.models.find(m => m.id === "c-mini").cost_in, 0);
+	let tested;
+	p.runtime.completeSimple = async (m) => { tested = m.id; return { content: [] }; };
+	await p.test(endpoint.id);
+	assert.equal(tested, provider.test_model);
+	await p.upsertProvider({ ...endpoint, models: [{ id: "solo" }] });
+	assert.equal((await p.describe()).providers.find(row => row.id === endpoint.id).test_model, "solo");
+});

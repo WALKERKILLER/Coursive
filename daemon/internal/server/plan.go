@@ -2,9 +2,13 @@ package server
 
 import (
 	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"io"
 	"net/http"
 	"os"
-	"path/filepath"
+	"path"
 	"strconv"
 	"strings"
 	"time"
@@ -33,8 +37,7 @@ func validTime(s string) bool {
 	return err == nil
 }
 
-func (s *Server) scheduleChanged(ctx context.Context, id string) {
-	s.Lib.WriteSchedule(ctx)
+func (s *Server) scheduleChanged(id string) {
 	s.Bus.Publish("schedule_changed", map[string]string{"id": id})
 }
 
@@ -47,6 +50,21 @@ func (s *Server) schedule(_ http.ResponseWriter, r *http.Request) (any, error) {
 		return nil, err
 	}
 	return mergeSchedule(items, s.lmsItems(r.Context(), sq)), nil
+}
+
+func (s *Server) scheduleItem(_ http.ResponseWriter, r *http.Request) (any, error) {
+	return s.scheduleItemByID(r.Context(), r.PathValue("id"))
+}
+
+func (s *Server) scheduleItemByID(ctx context.Context, id string) (store.ScheduleItem, error) {
+	if lms.IsItem(id) {
+		return s.lmsScheduleItem(ctx, id)
+	}
+	item, err := s.St.ScheduleItem(ctx, id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return item, apiError{http.StatusNotFound, "没有这条日程"}
+	}
+	return item, err
 }
 
 func checkItem(it *store.ScheduleItem) error {
@@ -67,53 +85,56 @@ func checkItem(it *store.ScheduleItem) error {
 	return nil
 }
 
-func normTitle(s string) string {
-	return strings.Map(func(r rune) rune {
-		if strings.ContainsRune(" \t,，。.、:：;；!！?？\"“”'‘’()（）《》", r) {
-			return -1
-		}
-		return r
-	}, s)
-}
-
-func (s *Server) addSchedule(_ http.ResponseWriter, r *http.Request) (any, error) {
-	ctx := r.Context()
+func readScheduleCreation(r *http.Request) (store.ScheduleItem, error) {
 	var it store.ScheduleItem
 	if err := decode(r, &it); err != nil {
-		return nil, err
+		return it, err
 	}
 	if err := checkItem(&it); err != nil {
-		return nil, err
+		return it, err
 	}
 	if it.Source != "agent" {
 		it.Source = "user"
 	}
-	if it.LectureID != "" && it.CourseID == "" {
-		if l, err := s.St.Lecture(ctx, it.LectureID); err == nil {
-			it.CourseID = l.CourseID
-		}
-	}
-	if it.Source == "agent" {
-		// The assistant may mark the same thing twice; keep the first.
-		q := store.ScheduleQuery{From: it.DueDate, To: it.DueDate, CourseID: it.CourseID}
-		same, _ := s.St.Schedule(ctx, q)
-		same = mergeSchedule(same, s.lmsItems(ctx, q))
-		for _, x := range same {
-			if normTitle(x.Title) == normTitle(it.Title) {
-				return map[string]any{"item": x, "duplicate": true}, nil
-			}
-		}
-	}
+	it.CourseID = strings.TrimSpace(it.CourseID)
 	if it.TMs == 0 && it.LectureID == "" {
 		it.TMs = -1
 	}
-	it.ID, it.Done, it.CreatedAt = library.NewID(), false, 0
-	if err := s.St.PutScheduleItem(ctx, it); err != nil {
+	it.ID, it.Done, it.CreatedAt, it.UpdatedAt = "", false, 0, 0
+	it.CourseTitle, it.Lecture, it.URL = "", "", ""
+	return it, nil
+}
+
+func (s *Server) scheduleCreationInputs(ctx context.Context, it store.ScheduleItem) (string, []store.ScheduleItem) {
+	courseID := it.CourseID
+	if it.LectureID != "" && courseID == "" {
+		if l, err := s.St.Lecture(ctx, it.LectureID); err == nil {
+			courseID = l.CourseID
+		}
+	}
+	if it.Source == "agent" && courseID != "" {
+		q := store.ScheduleQuery{From: it.DueDate, To: it.DueDate, CourseID: courseID}
+		return courseID, s.lmsItems(ctx, q)
+	}
+	return courseID, nil
+}
+
+func (s *Server) addSchedule(_ http.ResponseWriter, r *http.Request) (any, error) {
+	ctx := r.Context()
+	it, err := readScheduleCreation(r)
+	if err != nil {
 		return nil, err
 	}
-	out, err := s.St.ScheduleItem(ctx, it.ID)
-	s.scheduleChanged(ctx, it.ID)
-	return map[string]any{"item": out, "duplicate": false}, err
+	courseID, external := s.scheduleCreationInputs(ctx, it)
+	it.ID, it.CourseID = library.NewID(), courseID
+	out, duplicate, err := s.Lib.CreateScheduleItem(ctx, it, external)
+	if err != nil {
+		return nil, err
+	}
+	if !duplicate {
+		s.scheduleChanged(out.ID)
+	}
+	return map[string]any{"item": out, "duplicate": duplicate}, nil
 }
 
 func (s *Server) patchSchedule(_ http.ResponseWriter, r *http.Request) (any, error) {
@@ -126,16 +147,21 @@ func (s *Server) patchSchedule(_ http.ResponseWriter, r *http.Request) (any, err
 		return nil, err
 	}
 	var p struct {
-		Kind     *string `json:"kind"`
-		Title    *string `json:"title"`
-		Detail   *string `json:"detail"`
-		DueDate  *string `json:"due_date"`
-		DueTime  *string `json:"due_time"`
-		CourseID *string `json:"course_id"`
-		Done     *bool   `json:"done"`
+		Base     *store.ScheduleItem `json:"base"`
+		Kind     *string             `json:"kind"`
+		Title    *string             `json:"title"`
+		Detail   *string             `json:"detail"`
+		DueDate  *string             `json:"due_date"`
+		DueTime  *string             `json:"due_time"`
+		CourseID *string             `json:"course_id"`
+		Done     *bool               `json:"done"`
 	}
 	if err := decode(r, &p); err != nil {
 		return nil, err
+	}
+	before := it
+	if base := p.Base; base != nil && (base.Source != it.Source || base.Kind != it.Kind || base.CourseID != it.CourseID || base.Title != it.Title || base.DueDate != it.DueDate || base.DueTime != it.DueTime || base.Done != it.Done) {
+		return nil, apiError{http.StatusConflict, "日程已变化，请重新查看"}
 	}
 	set := func(dst *string, v *string) {
 		if v != nil {
@@ -154,10 +180,12 @@ func (s *Server) patchSchedule(_ http.ResponseWriter, r *http.Request) (any, err
 	if err := checkItem(&it); err != nil {
 		return nil, err
 	}
-	if err := s.St.PutScheduleItem(ctx, it); err != nil {
+	if err := s.Lib.SaveScheduleItem(ctx, it, &before); errors.Is(err, store.ErrScheduleChanged) {
+		return nil, apiError{http.StatusConflict, err.Error()}
+	} else if err != nil {
 		return nil, err
 	}
-	s.scheduleChanged(ctx, id)
+	s.scheduleChanged(id)
 	return s.St.ScheduleItem(ctx, id)
 }
 
@@ -167,14 +195,44 @@ func (s *Server) deleteSchedule(_ http.ResponseWriter, r *http.Request) (any, er
 		if err := s.LMS.Hide(id); err != nil {
 			return nil, lmsErr(err)
 		}
-		s.Bus.Publish("schedule_changed", map[string]string{"id": id})
+		s.scheduleChanged(id)
 		return ok(), nil
 	}
-	if err := s.St.DeleteScheduleItem(ctx, id); err != nil {
+	return s.removeSchedule(ctx, id, nil)
+}
+
+func (s *Server) removeSchedule(ctx context.Context, id string, before *store.ScheduleItem) (any, error) {
+	if err := s.Lib.DeleteScheduleItem(ctx, id, before); errors.Is(err, sql.ErrNoRows) {
+		return ok(), nil
+	} else if errors.Is(err, store.ErrScheduleChanged) {
+		return nil, apiError{http.StatusConflict, err.Error()}
+	} else if err != nil {
 		return nil, err
 	}
-	s.scheduleChanged(ctx, id)
+	s.scheduleChanged(id)
 	return ok(), nil
+}
+
+func (s *Server) deleteConfirmedSchedule(_ http.ResponseWriter, r *http.Request) (any, error) {
+	id := r.PathValue("id")
+	var in struct {
+		Base json.RawMessage `json:"base"`
+	}
+	if err := decode(r, &in); err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	var base store.ScheduleItem
+	if json.Unmarshal(in.Base, &fields) != nil || json.Unmarshal(in.Base, &base) != nil ||
+		base.ID != id || base.Source != "agent" || lms.IsItem(id) {
+		return nil, badRequest("删除日程需要有效的助手操作卡")
+	}
+	for _, field := range []string{"id", "kind", "title", "detail", "due_date", "due_time", "course_id", "lecture_id", "t_ms", "quote", "source", "done", "created_at", "updated_at"} {
+		if raw := fields[field]; raw == nil || string(raw) == "null" {
+			return nil, badRequest("删除日程需要完整的确认记录")
+		}
+	}
+	return s.removeSchedule(r.Context(), id, &base)
 }
 
 // ---- timeline ----
@@ -184,19 +242,40 @@ func (s *Server) timeline(_ http.ResponseWriter, r *http.Request) (any, error) {
 }
 
 func (s *Server) putTimeline(_ http.ResponseWriter, r *http.Request) (any, error) {
+	return s.writeTimeline(r, false)
+}
+
+func (s *Server) putConfirmedTimeline(_ http.ResponseWriter, r *http.Request) (any, error) {
+	return s.writeTimeline(r, true)
+}
+
+func (s *Server) writeTimeline(r *http.Request, confirmed bool) (any, error) {
 	ctx, id := r.Context(), r.PathValue("id")
 	var in struct {
+		Base     []store.Chapter `json:"base"`
 		Chapters []store.Chapter `json:"chapters"`
 		Text     string          `json:"text"` // skill format, used when chapters is empty
 	}
 	if err := decode(r, &in); err != nil {
 		return nil, err
 	}
+	if confirmed && in.Base == nil {
+		return nil, badRequest("保存大纲需要原来的章节版本")
+	}
 	chs := in.Chapters
 	if len(chs) == 0 {
 		chs = library.ParseTimeline(in.Text)
 	}
-	out, err := s.Lib.SaveTimeline(ctx, id, chs)
+	var out []store.Chapter
+	var err error
+	if confirmed {
+		out, err = s.Lib.SaveTimelineIfCurrent(ctx, id, chs, in.Base)
+	} else {
+		out, err = s.Lib.SaveTimeline(ctx, id, chs)
+	}
+	if errors.Is(err, store.ErrTimelineChanged) {
+		return nil, apiError{http.StatusConflict, err.Error()}
+	}
 	if err != nil {
 		return nil, badRequest(err.Error())
 	}
@@ -239,6 +318,13 @@ func (s *Server) courseware(_ http.ResponseWriter, r *http.Request) (any, error)
 		m := library.CoursewareInfo(a)
 		out = append(out, coursewareView{Path: a.Path, Name: m.Name, Bytes: a.Bytes, CreatedAt: a.CreatedAt, Uploaded: m.Uploaded, Parse: m.Parse})
 	}
+	if rel := r.URL.Query().Get("former_path"); rel != "" {
+		if a, ok := s.Lib.FormerLectureCourseware(r.Context(), r.PathValue("id"), rel); ok {
+			m := library.CoursewareInfo(a)
+			return []coursewareView{{Path: a.Path, Name: m.Name, Bytes: a.Bytes, CreatedAt: a.CreatedAt, Uploaded: m.Uploaded, Parse: m.Parse}}, nil
+		}
+		return []coursewareView{}, nil
+	}
 	return out, nil
 }
 
@@ -255,7 +341,7 @@ func (s *Server) uploadCourseware(_ http.ResponseWriter, r *http.Request) (any, 
 	}
 	var queued bool
 	if s.MinerU != nil && s.MinerU.AutoParse() && r.URL.Query().Get("parse") != "0" {
-		_, err := s.Jobs.Enqueue(ctx, id, []string{"parse"})
+		_, err := s.Jobs.EnqueueAutoParse(ctx, id)
 		queued = err == nil
 	}
 	s.publishLecture(ctx, id, "courseware")
@@ -281,15 +367,29 @@ func (s *Server) coursewareText(_ http.ResponseWriter, r *http.Request) (any, er
 	if err != nil {
 		return nil, err
 	}
+	former, hasFormer := s.Lib.FormerLectureCourseware(ctx, id, q.Get("path"))
+	if hasFormer {
+		as = append(as, former)
+	}
 	for _, a := range as {
 		m := library.CoursewareInfo(a)
-		if a.Path != q.Get("path") && m.Name != q.Get("path") {
+		if a.Path != q.Get("path") && m.Name != q.Get("path") && (!hasFormer || a.Path != former.Path) {
 			continue
 		}
-		if m.Parse == nil || m.Parse.State != "done" {
-			return nil, badRequest("这个课件还没有解析")
+		root, err := os.OpenRoot(s.Lib.Root)
+		if err != nil {
+			return nil, err
 		}
-		b, err := os.ReadFile(s.Lib.Abs(m.Parse.MD))
+		defer root.Close()
+		f, _, err := m.OpenParsedMarkdown(ctx, root, a.Path)
+		if errors.Is(err, library.ErrCoursewareUnparsed) {
+			return nil, badRequest(err.Error())
+		}
+		if err != nil {
+			return nil, studyError(err)
+		}
+		defer f.Close()
+		b, err := io.ReadAll(f)
 		if err != nil {
 			return nil, err
 		}
@@ -302,7 +402,7 @@ func (s *Server) coursewareText(_ http.ResponseWriter, r *http.Request) (any, er
 		off = min(max(off, 0), len(text))
 		end := min(off+n, len(text))
 		return map[string]any{"name": m.Name, "pages": m.Parse.Pages, "total": len(text), "offset": off, "next": end,
-			"more": end < len(text), "text": string(text[off:end]), "dir": filepath.ToSlash(filepath.Dir(m.Parse.MD))}, nil
+			"more": end < len(text), "text": string(text[off:end]), "dir": path.Dir(m.Parse.MD)}, nil
 	}
 	return nil, apiError{http.StatusNotFound, "没有这个课件"}
 }
@@ -339,6 +439,22 @@ func (s *Server) testMinerU(_ http.ResponseWriter, r *http.Request) (any, error)
 
 // searchCourseware searches the parsed courseware of a lecture, or of its
 // whole course with scope=course.
+func (s *Server) classroomPagePreview(_ http.ResponseWriter, r *http.Request) (any, error) {
+	q := r.URL.Query()
+	page, _ := strconv.Atoi(q.Get("page"))
+	out, err := s.Lib.PreviewClassroomPage(r.Context(), r.PathValue("id"), q.Get("file"), q.Get("rev"), page)
+	return out, studyError(err)
+}
+
+func (s *Server) displayedCoursewarePage(_ http.ResponseWriter, r *http.Request) (any, error) {
+	text := r.URL.Query().Get("visible")
+	if len(text) == 0 || len(text) > 8192 {
+		return nil, badRequest("快照文字长度无效")
+	}
+	match, err := s.Lib.DisplayedPDFPage(r.Context(), r.PathValue("id"), text)
+	return map[string]any{"match": match}, studyError(err)
+}
+
 func (s *Server) searchCourseware(_ http.ResponseWriter, r *http.Request) (any, error) {
 	ctx, id, q := r.Context(), r.PathValue("id"), r.URL.Query()
 	ids := []string{id}

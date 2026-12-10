@@ -1,12 +1,15 @@
 package lms
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -15,17 +18,19 @@ import (
 )
 
 type fakePlatform struct {
-	mu      sync.Mutex
-	courses []sources.LMSCourse
-	as      map[string][]sources.Assignment
-	anns    []sources.Announcement
-	files   map[string][]sources.File
-	fail    error
+	mu          sync.Mutex
+	courses     []sources.LMSCourse
+	as          map[string][]sources.Assignment
+	anns        []sources.Announcement
+	files       map[string][]sources.File
+	fail        error
+	courseReads int
 }
 
 func (f *fakePlatform) LMSCourses(context.Context) ([]sources.LMSCourse, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	f.courseReads++
 	return f.courses, f.fail
 }
 
@@ -47,6 +52,22 @@ func (f *fakePlatform) LMSFiles(_ context.Context, c string) ([]sources.File, er
 
 func (f *fakePlatform) LMSFileAddress(_ context.Context, fl sources.File) (sources.Address, error) {
 	return sources.Address{URL: "https://files.example/" + fl.ID}, nil
+}
+
+type pausedPlatform struct {
+	*fakePlatform
+	started chan struct{}
+	resume  chan struct{}
+}
+
+func (p *pausedPlatform) LMSCourses(ctx context.Context) ([]sources.LMSCourse, error) {
+	close(p.started)
+	select {
+	case <-p.resume:
+		return p.fakePlatform.LMSCourses(ctx)
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
 }
 
 func at(d time.Duration) *time.Time { t := time.Now().Add(d); return &t }
@@ -119,10 +140,10 @@ func TestItemsDoneHide(t *testing.T) {
 	if !items[2].Done {
 		t.Fatal("submitted assignment should be done")
 	}
-	if err := s.SetDone("lms:demo:a1", true); err != nil || !s.Items()[0].Done {
+	if err := s.SetDone("lms:demo:a1", true, nil); err != nil || !s.Items()[0].Done {
 		t.Fatal("set done", err)
 	}
-	if err := s.SetDone("lms:demo:a3", false); err != nil || s.Items()[2].Done {
+	if err := s.SetDone("lms:demo:a3", false, nil); err != nil || s.Items()[2].Done {
 		t.Fatal("undo submitted", err)
 	}
 	if err := s.Hide("lms:demo:a2"); err != nil || len(s.Items()) != 2 {
@@ -131,7 +152,7 @@ func TestItemsDoneHide(t *testing.T) {
 	if err := s.Unhide("lms:demo:a2"); err != nil || len(s.Items()) != 3 {
 		t.Fatal("unhide", err)
 	}
-	if err := s.SetDone("lms:demo:missing", true); !errors.Is(err, ErrNotFound) {
+	if err := s.SetDone("lms:demo:missing", true, nil); !errors.Is(err, ErrNotFound) {
 		t.Fatal("missing", err)
 	}
 	if !IsItem("lms:demo:a1") || IsItem("todo:1") {
@@ -202,6 +223,252 @@ func TestStatusDetailAndErrors(t *testing.T) {
 	s.Forget("demo")
 	if len(s.Status()) != 0 {
 		t.Fatal("forget")
+	}
+}
+
+func TestStatusDoesNotCacheAnUnsyncedSource(t *testing.T) {
+	s, _ := newService(t, demo())
+	if st := s.Status(); len(st) != 1 || !st[0].SignedIn || len(st[0].Courses) != 0 {
+		t.Fatalf("signed in, before the first refresh: %+v", st)
+	}
+	s.Sources = nil
+	if st := s.Status(); len(st) != 0 {
+		t.Fatalf("status created a cached source: %+v", st)
+	}
+}
+
+func TestCourseDetailReadsTheCachedCourseWithoutEnumeratingSources(t *testing.T) {
+	s, _ := newService(t, demo())
+	if err := s.Sync(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetDone("lms:demo:a1", true, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetLink("demo", "c1", "library", false); err != nil {
+		t.Fatal(err)
+	}
+	sourceReads := 0
+	s.Sources = func() []Source {
+		sourceReads++
+		return nil
+	}
+	d, err := s.Detail("demo", "c1")
+	if err != nil || d.Course.LibraryCourse != "library" || !d.Course.Manual || d.Course.Open != 1 ||
+		d.Course.Total != 2 || len(d.Assignments) != 2 || d.Assignments[0].ID != "a2" ||
+		d.Assignments[1].ID != "a1" || !d.Assignments[1].Done || len(d.Announcements) != 1 {
+		t.Fatalf("cached detail: %+v, %v", d, err)
+	}
+	s.Forget("demo")
+	if _, err := s.Detail("demo", "c1"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("forgotten course: %v", err)
+	}
+	if sourceReads != 0 {
+		t.Fatalf("cached detail queried the source registry %d times", sourceReads)
+	}
+}
+
+func TestCourseDetailDoesNotMixConcurrentRefreshes(t *testing.T) {
+	p := demo()
+	setVersion := func(version int) {
+		label := fmt.Sprint(version)
+		p.mu.Lock()
+		defer p.mu.Unlock()
+		p.courses = []sources.LMSCourse{{ID: "c1", Title: label}}
+		p.as["c1"] = []sources.Assignment{{ID: "a1", Title: label}}
+	}
+	setVersion(0)
+	s, _ := newService(t, p)
+	ctx := context.Background()
+	if err := s.Sync(ctx); err != nil {
+		t.Fatal(err)
+	}
+	result := make(chan error, 1)
+	go func() {
+		for version := 1; version <= 30; version++ {
+			setVersion(version)
+			if err := s.Sync(ctx); err != nil {
+				result <- err
+				return
+			}
+		}
+		result <- nil
+	}()
+	for range 200 {
+		d, err := s.Detail("demo", "c1")
+		if err != nil || len(d.Assignments) != 1 || d.Course.Title != d.Assignments[0].Title {
+			t.Errorf("detail mixed refresh versions: %+v, %v", d, err)
+			break
+		}
+	}
+	if err := <-result; err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestUnreadableStateSurvivesRefreshAndCanBeRestored(t *testing.T) {
+	ctx := context.Background()
+	p := demo()
+	original, _ := newService(t, p)
+	if err := original.Sync(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := original.SetDone("lms:demo:a1", true, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := original.Hide("lms:demo:a2"); err != nil {
+		t.Fatal(err)
+	}
+	if err := original.SetLink("demo", "c1", "library", false); err != nil {
+		t.Fatal(err)
+	}
+	saved, err := os.ReadFile(original.Path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A v1 snapshot can carry additional attributes from another writer.
+	saved = append([]byte("{\n  \"extra\": true,"), saved[1:]...)
+
+	for _, tt := range []struct {
+		name, contents string
+	}{
+		{"truncated", `{"version":1,"sources":{"demo":`},
+		{"wrong entry type", `{"version":1,"sources":{"demo":{ "done": [] }}}`},
+		{"missing version", `{"sources":{}}`},
+		{"missing sources", `{"version":1}`},
+		{"null root", `null`},
+		{"null source", `{"version":1,"sources":{"demo":null}}`},
+		{"future version", `{"version":2,"sources":{}}`},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			s, _ := newService(t, p)
+			damaged := []byte(tt.contents)
+			if err := os.WriteFile(s.Path, damaged, 0600); err != nil {
+				t.Fatal(err)
+			}
+			beforeReads := p.courseReads
+			refreshErr := s.Sync(ctx)
+			after, err := os.ReadFile(s.Path)
+			if err != nil || !bytes.Equal(damaged, after) {
+				t.Fatalf("refresh replaced the unreadable state: %v", err)
+			}
+			if !errors.Is(refreshErr, errStateUnavailable) || p.courseReads != beforeReads {
+				t.Fatalf("refresh failed to stop before fetching courses: %v", refreshErr)
+			}
+			if views := s.Status(); len(views) != 1 || views[0].Error == "" || len(views[0].Courses) != 0 {
+				t.Fatalf("unexpected status for unreadable state: %+v", views)
+			}
+			if err := s.SetDone("lms:demo:a1", false, nil); !errors.Is(err, errStateUnavailable) {
+				t.Fatalf("write attempted without a readable state: %v", err)
+			}
+			if err := os.WriteFile(s.Path, saved, 0600); err != nil {
+				t.Fatal(err)
+			}
+			it, err := s.Item("lms:demo:a1")
+			if err != nil || !it.Done || it.CourseID != "library" {
+				t.Fatalf("restored overrides unavailable: %+v, %v", it, err)
+			}
+			if _, err := s.Item("lms:demo:a2"); !errors.Is(err, ErrNotFound) {
+				t.Fatalf("restored hidden assignment appeared: %v", err)
+			}
+			if views := s.Status(); len(views) != 1 || views[0].Error != "" || len(views[0].Courses) != 2 {
+				t.Fatalf("status did not recover: %+v", views)
+			}
+		})
+	}
+}
+
+func TestForgetInvalidatesAnInFlightRefreshWithoutAffectingAReinstalledSource(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	seed := demo()
+	s, _ := newService(t, seed)
+	if err := s.Sync(ctx); err != nil {
+		t.Fatal(err)
+	}
+	old := &pausedPlatform{fakePlatform: demo(), started: make(chan struct{}), resume: make(chan struct{})}
+	fresh := &pausedPlatform{fakePlatform: demo(), started: make(chan struct{}), resume: make(chan struct{})}
+	fresh.courses[0].Title = "New installation"
+	var providers atomic.Value
+	providers.Store([]Source{{ID: "demo", Platform: old}})
+	s.Sources = func() []Source { return providers.Load().([]Source) }
+	notifications := make(chan notify.Item, 8)
+	s.Notify = func(it notify.Item) bool { notifications <- it; return true }
+	oldDone, freshDone := make(chan error, 1), make(chan error, 1)
+	go func() { oldDone <- s.Sync(ctx) }()
+	select {
+	case <-old.started:
+	case <-ctx.Done():
+		t.Fatal("old refresh did not start")
+	}
+	providers.Store([]Source{})
+	s.Forget("demo")
+	forgotten, err := os.ReadFile(s.Path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	providers.Store([]Source{{ID: "demo", Platform: fresh}})
+	go func() { freshDone <- s.Sync(ctx) }()
+	select {
+	case <-fresh.started:
+	case err := <-freshDone:
+		t.Fatalf("reinstalled source could not start its refresh: %v", err)
+	case <-ctx.Done():
+		t.Fatal("reinstalled source did not start")
+	}
+	close(old.resume)
+	if err := <-oldDone; err != nil {
+		t.Fatal(err)
+	}
+	if status := s.Status(); len(status) != 1 || !status[0].Syncing || len(status[0].Courses) != 0 || status[0].Error != "" {
+		t.Fatalf("old refresh affected the new installation: %+v", status)
+	}
+	select {
+	case got := <-notifications:
+		t.Fatalf("old refresh published a notification: %+v", got)
+	default:
+	}
+	if after, err := os.ReadFile(s.Path); err != nil || !bytes.Equal(after, forgotten) {
+		t.Fatalf("old refresh rewrote the local snapshot: %v", err)
+	}
+	close(fresh.resume)
+	if err := <-freshDone; err != nil {
+		t.Fatal(err)
+	}
+	reopened := &Service{Path: s.Path}
+	detail, err := reopened.Detail("demo", "c1")
+	if err != nil || detail.Course.Title != "New installation" {
+		t.Fatalf("new installation did not refresh: %+v, %v", detail, err)
+	}
+}
+
+func TestForgetSkipsARemovedProviderAlreadyQueuedForRefresh(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	first := &pausedPlatform{fakePlatform: demo(), started: make(chan struct{}), resume: make(chan struct{})}
+	removed := demo()
+	var providers atomic.Value
+	providers.Store([]Source{{ID: "first", Platform: first}, {ID: "removed", Platform: removed}})
+	s := &Service{Path: filepath.Join(t.TempDir(), "lms.json"), Sources: func() []Source { return providers.Load().([]Source) }}
+	done := make(chan error, 1)
+	go func() { done <- s.Sync(ctx) }()
+	select {
+	case <-first.started:
+	case <-ctx.Done():
+		t.Fatal("first source did not start")
+	}
+	providers.Store([]Source{{ID: "first", Platform: first}})
+	s.Forget("removed")
+	close(first.resume)
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	if removed.courseReads != 0 {
+		t.Fatal("queued refresh contacted the removed provider")
+	}
+	if status := s.Status(); len(status) != 1 || status[0].Source != "first" || len(status[0].Courses) == 0 {
+		t.Fatalf("refresh of surviving source: %+v", status)
 	}
 }
 

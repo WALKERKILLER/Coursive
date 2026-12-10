@@ -3,7 +3,7 @@
   "repoSeedVersion": "0.6.2",
   "lastSyncCommit": null,
   "config": {
-    "license": "MIT",
+    "license": "AGPL-3.0-only",
     "branchConvention": "main",
     "monorepo": false
   },
@@ -172,7 +172,7 @@
     },
     {
       "path": "LICENSE",
-      "sha256": "9ce923757a0e9bf6c0417a80406c53bebe76833ed62317b7100a6b0131fc7680",
+      "sha256": "b95c02bdeba5c25d788ff072dce367c813610a19c09ff911643aad7c276c67bc",
       "category": "meta",
       "capability": "baseline",
       "userModified": true

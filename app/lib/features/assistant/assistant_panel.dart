@@ -10,21 +10,26 @@ import '../../core/api.dart';
 import '../../core/app_state.dart';
 import '../../core/format.dart';
 import '../../core/plugins.dart';
-import '../../shell.dart';
+import '../../core/reference_navigation.dart';
+import '../../core/shell_navigation.dart';
 import '../../theme/prefs.dart';
 import '../../theme/tokens.dart';
+import '../../widgets/reading_selection_menu.dart';
 import '../../widgets/horizontal_scroller.dart';
 import '../../widgets/loading.dart';
+import '../../widgets/plugin_glyph.dart';
 import '../../widgets/states.dart';
 import '../../widgets/user_avatar.dart';
 import '../courses/course_page.dart';
 import '../courses/download_sheet.dart';
+import '../../core/study_reference.dart';
 import '../../widgets/coursive_markdown.dart';
-import '../library/note_reader.dart';
+import '../library/markdown_material.dart';
 import '../player/player_page.dart';
 import '../plugins/plugin_views.dart';
 import '../plugins/plugins_page.dart';
 import '../practice/quiz.dart';
+import '../practice/quiz_models.dart';
 import '../schedule/schedule_widgets.dart';
 import '../settings/model_meta.dart';
 import '../settings/models_page.dart';
@@ -32,6 +37,8 @@ import 'thinking_control.dart';
 import '../settings/provider_presets.dart';
 import '../usage/usage_page.dart';
 import 'assistant_controller.dart';
+import 'assistant_presentation.dart';
+import 'assistant_scope.dart';
 import 'bot_avatar.dart';
 import 'bot_ops.dart';
 import 'bot_page.dart';
@@ -61,6 +68,9 @@ final _toolLabels = {
   'list_courseware': (l10n.toolListCourseware, Icons.folder_open_outlined),
   'read_courseware': (l10n.toolReadCourseware, Icons.article_outlined),
   'search_courseware': (l10n.toolSearchCourseware, Icons.plagiarism_outlined),
+  'list_course_files': (l10n.toolListCourseware, Icons.folder_open_outlined),
+  'read_course_file': (l10n.toolReadCourseware, Icons.article_outlined),
+  'organize_course_files': (l10n.toolOrganizeCourses, Icons.drive_file_move_outlined),
   'view_slides': (l10n.toolListSlides, Icons.slideshow_outlined),
   'view_images': (l10n.toolViewImage, Icons.image_outlined),
   'create_quiz': (l10n.toolCreateQuiz, Icons.quiz_outlined),
@@ -87,45 +97,12 @@ final _toolLabels = {
   'memory_delete': (l10n.toolForget, Icons.auto_delete_outlined),
 };
 
-/// Opens the assistant: docks it on wide windows, full screen on phones.
-void openAssistantPanel(BuildContext context) {
-  if (context.sizeClass.index >= SizeClass.expanded.index) {
-    context.read<UiPrefs>().update((p) => p.assistantDocked = true);
-    return;
-  }
-  Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(
-    fullscreenDialog: true,
-    builder: (_) => const Scaffold(body: SafeArea(child: AssistantPanel(docked: false))),
-  ));
-}
-
-/// Opens a course's agent in the assistant (the course page's 课程助手).
-Future<void> openCourseAssistant(BuildContext context, String courseId, String title) async {
-  final a = context.read<AssistantController>();
-  openAssistantPanel(context);
-  await a.openCourseAgent(courseId, title);
-}
-
-/// Shows the assistant over the current screen in a sheet, so the user keeps
-/// their place (practice, task history).
-Future<void> showAssistantSheet(BuildContext context) => showModalBottomSheet(
-      context: context,
-      useRootNavigator: true,
-      isScrollControlled: true,
-      showDragHandle: true,
-      useSafeArea: true,
-      constraints: const BoxConstraints(maxWidth: 720),
-      builder: (_) => const FractionallySizedBox(heightFactor: 0.85, child: AssistantPanel(docked: true, embedded: true)),
-    );
-
 /// Resident assistant: docked beside the shell on wide windows, full screen on
 /// phones, and as a tab inside the player.
 class AssistantPanel extends StatefulWidget {
-  const AssistantPanel({super.key, required this.docked, this.embedded = false});
-  final bool docked;
+  const AssistantPanel(this.placement, {super.key});
 
-  /// Inside another surface (player tab): no close/undock controls.
-  final bool embedded;
+  final AssistantPlacement placement;
 
   @override
   State<AssistantPanel> createState() => _AssistantPanelState();
@@ -145,7 +122,7 @@ class _AssistantPanelState extends State<AssistantPanel> {
     final assistant = context.read<AssistantController>();
     _focus.addListener(() => assistant.setComposerFocused(_focus.hasFocus));
     // A full-screen panel steps aside when the bot opens a tab behind it.
-    if (!widget.docked && !widget.embedded) {
+    if (widget.placement == AssistantPlacement.fullscreen) {
       _ops = assistant.appOps.listen((op) {
         const tabs = {'home', 'courses', 'course', 'note', 'schedule', 'downloads', 'library', 'tasks', 'plugins', 'settings'};
         if (!mounted || op['op'] != 'open' || !tabs.contains(op['target'])) return;
@@ -174,14 +151,19 @@ class _AssistantPanelState extends State<AssistantPanel> {
   void _send() {
     final a = context.read<AssistantController>();
     final t = _input.text;
-    if (t.trim().isEmpty || a.busy) return;
+    if (t.trim().isEmpty || a.busy || a.loadingSession) return;
     _input.clear();
     a.send(t);
     _toBottom();
   }
 
   void _toBottom() {
-    if (_scroll.hasClients) _scroll.animateTo(0, duration: Motion.medium2, curve: Motion.emphasized);
+    if (!_scroll.hasClients) return;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _scroll.jumpTo(0);
+    } else {
+      _scroll.animateTo(0, duration: Motion.short4, curve: Motion.emphasized);
+    }
   }
 
   void runAction(Map<String, dynamic> act) {
@@ -193,7 +175,7 @@ class _AssistantPanelState extends State<AssistantPanel> {
     final secs = (act['seconds'] as num?)?.toInt();
     final root = Navigator.of(context, rootNavigator: true);
     void leaveFullscreenPanel() {
-      if (!widget.docked && !widget.embedded) Navigator.of(context).maybePop();
+      if (widget.placement == AssistantPlacement.fullscreen) Navigator.of(context).maybePop();
     }
 
     switch (act['kind']) {
@@ -213,23 +195,28 @@ class _AssistantPanelState extends State<AssistantPanel> {
         if (lectureId.isEmpty) return showSnack(context, l10n.botNoLecture);
         leaveFullscreenPanel();
         root.push(MaterialPageRoute(builder: (_) => PlayerPage(lectureId: lectureId, startMs: secs == null ? null : secs * 1000)));
+      case 'open_canvas':
+        final cardId = '${act['card_id'] ?? ''}';
+        if (lectureId.isEmpty || cardId.isEmpty) return showSnack(context, l10n.botNoLecture);
+        leaveFullscreenPanel();
+        root.push(MaterialPageRoute(builder: (_) => PlayerPage(lectureId: lectureId, canvasCardId: cardId)));
       case 'open_course':
         if (courseId.isEmpty) return showSnack(context, l10n.botNoCourse);
         leaveFullscreenPanel();
-        if (widget.embedded) root.maybePop();
+        if (widget.placement == AssistantPlacement.embedded) root.maybePop();
         ShellNav.push(Tabs.courses, CoursePage(courseId: courseId));
       case 'open_note':
         final id = '${act['note_id'] ?? ''}';
         if (id.isEmpty) return showSnack(context, l10n.botNoNote);
         leaveFullscreenPanel();
-        if (widget.embedded) root.maybePop();
-        ShellNav.push(Tabs.library, NotePage(noteId: id));
+        if (widget.placement == AssistantPlacement.embedded) root.maybePop();
+        ShellNav.push(Tabs.library, MarkdownMaterialPage.note(id));
       case 'download':
         if (lectureId.isEmpty) return showSnack(context, l10n.botNoDownload);
         showDownloadSheet(context, [lectureId], kinds: [for (final k in (act['kinds'] as List?) ?? const []) '$k']);
       case 'open_schedule':
         leaveFullscreenPanel();
-        if (widget.embedded) root.maybePop();
+        if (widget.placement == AssistantPlacement.embedded) root.maybePop();
         ShellNav.goTo(Tabs.schedule);
       default:
         showSnack(context, l10n.botUnsupported);
@@ -247,7 +234,7 @@ class _AssistantPanelState extends State<AssistantPanel> {
           Positioned.fill(child: _body(context, a)),
           // Session history slides over the conversation.
           AnimatedPositioned(
-            duration: Motion.medium4,
+            duration: Motion.durationOf(context, Motion.medium4),
             curve: Motion.emphasized,
             top: 0,
             bottom: 0,
@@ -277,6 +264,14 @@ class _AssistantPanelState extends State<AssistantPanel> {
     final cs = Theme.of(context).colorScheme;
     final isBot = a.view == 'bot';
     final course = a.course ?? a.pendingCourse;
+    final screen = context.watch<ScreenContext?>()?.value ?? const <String, String>{};
+    // One course at a time: the open conversation's, else the one on screen,
+    // else the course agent last left for the bot.
+    final screenCourse = (screen['course_id'] ?? '').isNotEmpty && (screen['course'] ?? '').isNotEmpty
+        ? (id: screen['course_id']!, title: screen['course']!)
+        : null;
+    final scopeCourse = isBot ? screenCourse ?? a.recentCourse : course;
+    final status = !isBot && course != null && !a.busy ? l10n.courseAssistant : kBotMoodLabels[a.mood]!;
     return Padding(
       padding: const EdgeInsets.fromLTRB(Space.sm, Space.sm, Space.sm, Space.xs),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -289,63 +284,124 @@ class _AssistantPanelState extends State<AssistantPanel> {
               onTap: () => Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => const BotPage())),
               child: Padding(
                 padding: const EdgeInsets.all(Space.xs),
-                child: BotAvatar(size: 36, shape: a.botShape, color: a.botColor, mood: a.mood),
+                child: Stack(clipBehavior: Clip.none, children: [
+                  BotAvatar(size: 36, shape: a.botShape, color: a.botColor, mood: a.mood),
+                  // A course badge while the bot talks as a course's agent.
+                  Positioned(
+                    right: -3,
+                    bottom: -3,
+                    child: AnimatedScale(
+                      scale: !isBot && course != null ? 1 : 0,
+                      duration: Motion.durationOf(context, Motion.medium4),
+                      curve: Curves.easeOutBack,
+                      child: Container(
+                        padding: const EdgeInsets.all(2.5),
+                        decoration: ShapeDecoration(
+                          color: cs.secondaryContainer,
+                          shape: CircleBorder(side: BorderSide(color: cs.surfaceContainerLow, width: 2)),
+                        ),
+                        child: Icon(Icons.school_rounded, size: 11, color: cs.onSecondaryContainer),
+                      ),
+                    ),
+                  ),
+                ]),
               ),
             ),
           ),
           const SizedBox(width: Space.xs),
           Expanded(
-            child: AssistantViewSwitch(
-              botName: a.botName,
-              view: a.view,
-              onChanged: a.busy
-                  ? null
-                  : (v) {
-                      setState(() => _history = false);
-                      v == 'bot' ? a.showBot() : a.showSessions();
-                    },
+            child: InkWell(
+              borderRadius: BorderRadius.circular(Corners.sm),
+              onTap: () => Navigator.of(context, rootNavigator: true).push(MaterialPageRoute(builder: (_) => const BotPage())),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: Space.xs, vertical: 2),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  Text(
+                    a.botName,
+                    style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  AnimatedSwitcher(
+                    duration: Motion.durationOf(context, Motion.medium2),
+                    layoutBuilder: (current, previous) => Stack(alignment: Alignment.centerLeft, children: [...previous, ?current]),
+                    child: Text(
+                      status,
+                      key: ValueKey(status),
+                      style: tt.labelMedium?.copyWith(color: a.busy ? cs.primary : cs.onSurfaceVariant),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ]),
+              ),
             ),
           ),
-          if (!isBot) IconButton(tooltip: l10n.chatNewSession, onPressed: a.busy ? null : a.newChat, icon: const Icon(Icons.add_comment_outlined)),
-          if (!widget.embedded)
           IconButton(
-            tooltip: widget.docked ? l10n.commonCollapse : l10n.commonClose,
+            tooltip: l10n.chatAllSessions,
+            isSelected: _history,
+            visualDensity: VisualDensity.compact,
             onPressed: () {
-              if (widget.docked) {
-                context.read<UiPrefs>().update((p) => p.assistantDocked = false);
-              } else {
-                Navigator.of(context).maybePop();
-              }
+              setState(() => _history = !_history);
+              if (_history) a.refreshSessions();
             },
-            icon: Icon(widget.docked ? Icons.last_page_rounded : Icons.close_rounded, color: cs.onSurfaceVariant),
+            icon: const Icon(Icons.history_rounded),
           ),
+          IconButton(
+            tooltip: l10n.chatNewSession,
+            visualDensity: VisualDensity.compact,
+            onPressed: a.busy
+                ? null
+                : () {
+                    setState(() => _history = false);
+                    a.newChat();
+                  },
+            icon: const Icon(Icons.add_comment_outlined),
+          ),
+          if (widget.placement != AssistantPlacement.embedded)
+            IconButton(
+              tooltip: widget.placement == AssistantPlacement.docked ? l10n.commonCollapse : l10n.commonClose,
+              onPressed: () {
+                if (widget.placement == AssistantPlacement.docked) {
+                  context.read<UiPrefs>().update((p) => p.assistantDocked = false);
+                } else {
+                  Navigator.of(context).maybePop();
+                }
+              },
+              icon: Icon(widget.placement == AssistantPlacement.docked ? Icons.last_page_rounded : Icons.close_rounded, color: cs.onSurfaceVariant),
+            ),
         ]),
         const SizedBox(height: Space.xs),
         Row(children: [
-          if (!isBot)
-            IconButton(
-              tooltip: l10n.chatAllSessions,
-              isSelected: _history,
-              visualDensity: VisualDensity.compact,
-              onPressed: () {
-                setState(() => _history = !_history);
-                if (_history) a.refreshSessions();
-              },
-              icon: const Icon(Icons.forum_outlined),
-            )
-          else
-            const SizedBox(width: Space.sm),
-          if (!isBot && course != null)
-            Flexible(
+          const SizedBox(width: Space.sm),
+          if (!isBot || scopeCourse != null)
+            // A cap rather than a flex share, so the model chip keeps the rest.
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 240),
               child: Padding(
                 padding: const EdgeInsets.only(right: Space.sm),
-                child: Chip(
-                  avatar: Icon(Icons.school_outlined, size: 16, color: cs.onSecondaryContainer),
-                  label: Text(course.title.isEmpty ? l10n.courseAssistant : course.title, overflow: TextOverflow.ellipsis),
-                  backgroundColor: cs.secondaryContainer,
-                  labelStyle: tt.labelMedium?.copyWith(color: cs.onSecondaryContainer),
-                  side: BorderSide.none,
-                  visualDensity: VisualDensity.compact,
+                child: AssistantScopeSwitch(
+                  key: const ValueKey('assistant-scope'),
+                  onBot: isBot,
+                  bot: (
+                    leading: const Icon(Icons.auto_awesome_rounded),
+                    label: a.botName,
+                    tooltip: l10n.assistantScopeBot(a.botName),
+                    onTap: a.busy ? null : a.showBot,
+                  ),
+                  other: scopeCourse == null
+                      ? (
+                          leading: const Icon(Icons.chat_bubble_outline_rounded),
+                          label: l10n.assistantScopeChat,
+                          tooltip: l10n.assistantScopeChat,
+                          onTap: null,
+                        )
+                      : (
+                          leading: const Icon(Icons.school_rounded),
+                          label: scopeCourse.title.isEmpty ? l10n.courseAssistant : scopeCourse.title,
+                          tooltip: l10n.assistantLauncherCourse(scopeCourse.title),
+                          onTap: a.busy ? null : () => a.openCourseAgent(scopeCourse.id, scopeCourse.title),
+                        ),
                 ),
               ),
             ),
@@ -382,7 +438,7 @@ class _AssistantPanelState extends State<AssistantPanel> {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     final groups = <String, List<ChatSession>>{};
-    for (final s in a.sessions.where((s) => s.kind != 'bot')) {
+    for (final s in a.sessions) {
       final g = switch (s.kind) {
         'course' => s.course.isEmpty ? l10n.courseAssistant : s.course,
         'task' => l10n.commonScheduledTasks,
@@ -419,7 +475,7 @@ class _AssistantPanelState extends State<AssistantPanel> {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Corners.full)),
       title: Text(s.title, maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: Text(l10n.chatSessionMeta(fmtRelative(s.modified), s.messages)),
-      trailing: IconButton(
+      trailing: s.kind == 'bot' ? null : IconButton(
         icon: const Icon(Icons.delete_outline_rounded, size: 20),
         tooltip: l10n.commonDelete,
         onPressed: () => a.deleteSession(s.id),
@@ -464,6 +520,7 @@ class _AssistantPanelState extends State<AssistantPanel> {
     return MediaQuery(
       data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(MediaQuery.textScalerOf(context).scale(1) * prefs.chatTextScale)),
       child: SelectionArea(
+        contextMenuBuilder: readingSelectionMenu,
         child: ListView.builder(
           controller: _scroll,
           reverse: true,
@@ -626,7 +683,7 @@ class _AssistantPanelState extends State<AssistantPanel> {
             ListenableBuilder(
               listenable: _input,
               builder: (context, _) => AnimatedSwitcher(
-                duration: Motion.short4,
+                duration: Motion.durationOf(context, Motion.short4),
                 transitionBuilder: (c, an) => ScaleTransition(scale: an, child: c),
                 child: a.busy
                     ? IconButton.filledTonal(key: const ValueKey('stop'), tooltip: l10n.commonStop, onPressed: a.stop, icon: const Icon(Icons.stop_rounded))
@@ -749,56 +806,6 @@ void _setApproval(BuildContext context, AssistantController a, String mode) {
   });
 }
 
-/// Switches the assistant between the bot and the session list. Both names
-/// show in full where they fit; on a narrower panel (a long bot name, large
-/// text) the segments become icons with tooltips rather than cutting the
-/// name off.
-class AssistantViewSwitch extends StatelessWidget {
-  const AssistantViewSwitch({super.key, required this.botName, required this.view, required this.onChanged});
-  final String botName;
-
-  /// 'bot' or 'sessions'.
-  final String view;
-  final ValueChanged<String>? onChanged;
-
-  /// Horizontal padding and borders of the two compact segments.
-  static const _chrome = 2 * 2 * Space.lg + 3;
-
-  @override
-  Widget build(BuildContext context) {
-    final style = Theme.of(context).textTheme.labelLarge;
-    final scaler = MediaQuery.textScalerOf(context);
-    double width(String t) {
-      final p = TextPainter(text: TextSpan(text: t, style: style), textDirection: Directionality.of(context), textScaler: scaler, maxLines: 1)..layout();
-      final w = p.width;
-      p.dispose();
-      return w;
-    }
-
-    return LayoutBuilder(builder: (context, box) {
-      final labels = box.maxWidth >= width(botName) + width(l10n.chatSessions) + _chrome;
-      return Align(
-        alignment: AlignmentDirectional.centerStart,
-        child: SegmentedButton<String>(
-          showSelectedIcon: false,
-          style: const ButtonStyle(visualDensity: VisualDensity.compact, tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-          segments: labels
-              ? [
-                  ButtonSegment(value: 'bot', label: Text(botName, maxLines: 1, softWrap: false)),
-                  ButtonSegment(value: 'sessions', label: Text(l10n.chatSessions, maxLines: 1, softWrap: false)),
-                ]
-              : [
-                  ButtonSegment(value: 'bot', icon: const Icon(Icons.smart_toy_outlined), tooltip: botName),
-                  ButtonSegment(value: 'sessions', icon: const Icon(Icons.forum_outlined), tooltip: l10n.chatSessions),
-                ],
-          selected: {view},
-          onSelectionChanged: onChanged == null ? null : (v) => onChanged!(v.first),
-        ),
-      );
-    });
-  }
-}
-
 /// The composer's "+" menu: plugin actions for the chat, and the way to
 /// manage plugins.
 class _PlusMenu extends StatelessWidget {
@@ -861,7 +868,7 @@ class _ModeChips extends StatelessWidget {
         if ((store.byId(e.pluginId)?['status'] as Map?)?['active'] == true) e,
     ];
     return AnimatedSize(
-      duration: Motion.medium2,
+      duration: Motion.durationOf(context, Motion.medium2),
       curve: Motion.emphasized,
       alignment: Alignment.topLeft,
       child: on.isEmpty
@@ -892,24 +899,14 @@ class _ModelChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final providers = jsonProviders(a.models);
     final sel = a.selected;
     return MenuAnchor(
       menuChildren: [
-        for (final p in providers.where((p) => p['configured'] == true))
-          SubmenuButton(
-            leadingIcon: ProviderLogo(providerId: '${p['id']}', name: '${p['name']}', size: 22),
-            menuChildren: [
-              for (final m in (p['models'] as List).cast<Map>().where((m) => m['available'] == true).take(12))
-                MenuItemButton(
-                  leadingIcon: Icon(sel != null && sel['provider'] == p['id'] && sel['model'] == m['id'] ? Icons.check_rounded : null, size: 18),
-                  trailingIcon: m['reasoning'] == true ? const Icon(Icons.psychology_outlined, size: 16) : null,
-                  onPressed: () => a.setPrefs({'provider': p['id'], 'model': m['id']}),
-                  child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 260), child: Text('${m['name']}', overflow: TextOverflow.ellipsis)),
-                ),
-            ],
-            child: Text('${p['name']}'),
-          ),
+        MenuItemButton(
+          leadingIcon: const Icon(Icons.swap_horiz_rounded, size: 18),
+          onPressed: () => showModelPicker(context),
+          child: Text(l10n.modelsSearchAll),
+        ),
         if (sel?['reasoning'] == true) ...[
           const Divider(),
           if (context.isCompact)
@@ -1026,7 +1023,7 @@ class _ContextMeter extends StatelessWidget {
                 height: 22,
                 child: TweenAnimationBuilder<double>(
                   tween: Tween(end: frac),
-                  duration: Motion.long2,
+                  duration: Motion.durationOf(context, Motion.long2),
                   curve: Motion.emphasized,
                   builder: (_, v, _) => CircularProgressIndicator(
                     value: v,
@@ -1040,9 +1037,6 @@ class _ContextMeter extends StatelessWidget {
     );
   }
 }
-
-List<Map<String, dynamic>> jsonProviders(Map<String, dynamic>? models) =>
-    ((models?['providers'] as List?) ?? const []).whereType<Map>().map((e) => e.cast<String, dynamic>()).toList();
 
 class _UserBubble extends StatelessWidget {
   const _UserBubble({required this.text});
@@ -1116,22 +1110,32 @@ class _AssistantTurn extends StatelessWidget {
               onUndo: () => a.undoProposal(b),
             ));
           }
-          if (d?['schedule'] is Map && b.name == 'mark_schedule') {
-            children.add(ScheduleChatCard(data: (d!['schedule'] as Map).cast<String, dynamic>(), duplicate: d['duplicate'] == true));
+          final result = d?['result'] as Map?;
+          if (result?['note_id'] is String && result?['card_id'] is String) {
+            children.add(_Actions(actions: [
+              {'kind': 'open_note', 'label': l10n.commonNotes, 'note_id': result!['note_id']},
+              {'kind': 'open_canvas', 'label': l10n.studyOpenCanvas, 'lecture_id': result['lecture_id'], 'card_id': result['card_id']},
+            ], onAction: onAction));
+          }
+          if ((result?['item'] ?? d?['schedule']) is Map && b.name == 'mark_schedule') {
+            final item = (result?['item'] ?? d?['schedule']) as Map;
+            children.add(ScheduleChatCard(data: item.cast<String, dynamic>(), duplicate: (result?['duplicate'] ?? d?['duplicate']) == true));
           }
           if (b.name == 'view_slides' && d?['slides'] is List) {
             children.add(_SlideStrip(lectureId: '${d!['lecture_id'] ?? ''}', slides: [for (final x in d['slides'] as List) (x as num).toInt()], mode: '${d['mode'] ?? ''}'));
           }
-          if (b.name == 'create_quiz' && d?['quiz'] is Map) {
-            final q = Quiz((d!['quiz'] as Map).cast<String, dynamic>());
+          if (b.name == 'create_quiz' && (result?['quiz'] ?? d?['quiz']) is Map) {
+            final q = Quiz(((result?['quiz'] ?? d?['quiz']) as Map).cast<String, dynamic>());
             children.add(QuizCard(key: ValueKey(q.id), quiz: q, live: true));
           }
-          if (b.name == 'save_note' && d?['note'] is Map) {
-            children.add(_NoteCard(note: (d!['note'] as Map).cast<String, dynamic>(), onAction: onAction));
+          if (b.name == 'save_note' && (result?['note'] ?? d?['note']) is Map) {
+            final note = (result?['note'] ?? d?['note']) as Map;
+            children.add(_NoteCard(note: note.cast<String, dynamic>(), onAction: onAction));
           }
           if (d?['view'] is Map) children.add(PluginView(view: (d!['view'] as Map).cast<String, dynamic>()));
-          if (d?['timeline'] is List && (d!['timeline'] as List).isNotEmpty) {
-            children.add(_OutlineCard(lectureId: '${d['lecture_id'] ?? ''}', chapters: jsonList(d['timeline']), onAction: onAction));
+          final timeline = result?['timeline'] ?? d?['timeline'];
+          if (timeline is List && timeline.isNotEmpty) {
+            children.add(_OutlineCard(lectureId: '${result?['lecture_id'] ?? d?['lecture_id'] ?? ''}', chapters: jsonList(timeline), onAction: onAction));
           }
         default:
           if (b.text.isNotEmpty) {
@@ -1273,7 +1277,7 @@ class _ThinkingBlockState extends State<_ThinkingBlock> {
     final tt = Theme.of(context).textTheme;
     final open = _open ?? widget.live;
     return AnimatedContainer(
-      duration: Motion.medium2,
+      duration: Motion.durationOf(context, Motion.medium2),
       curve: Motion.emphasized,
       decoration: BoxDecoration(
         color: cs.surfaceContainerHigh.withValues(alpha: open ? 1 : 0.6),
@@ -1292,14 +1296,14 @@ class _ThinkingBlockState extends State<_ThinkingBlock> {
               const SizedBox(width: 4),
               AnimatedRotation(
                 turns: open ? 0.5 : 0,
-                duration: Motion.medium1,
+                duration: Motion.durationOf(context, Motion.medium1),
                 child: Icon(Icons.expand_more_rounded, size: 18, color: cs.onSurfaceVariant),
               ),
             ]),
           ),
         ),
         AnimatedSize(
-          duration: Motion.medium2,
+          duration: Motion.durationOf(context, Motion.medium2),
           curve: Motion.emphasized,
           alignment: Alignment.topCenter,
           child: open
@@ -1344,7 +1348,7 @@ class _ToolCardState extends State<_ToolCard> {
         borderRadius: BorderRadius.circular(Corners.full),
         onTap: () => setState(() => _open = !_open),
         child: AnimatedContainer(
-          duration: Motion.medium1,
+          duration: Motion.durationOf(context, Motion.medium1),
           padding: const EdgeInsets.symmetric(horizontal: Space.md, vertical: 6),
           decoration: BoxDecoration(
             color: b.error ? cs.errorContainer : cs.secondaryContainer.withValues(alpha: b.running ? 1 : 0.55),
@@ -1361,7 +1365,7 @@ class _ToolCardState extends State<_ToolCard> {
         ),
       ),
       AnimatedSize(
-        duration: Motion.medium2,
+        duration: Motion.durationOf(context, Motion.medium2),
         curve: Motion.emphasized,
         alignment: Alignment.topLeft,
         child: _open

@@ -43,19 +43,38 @@ func (l *Library) CreateLocalCourse(ctx context.Context, title, teacher string) 
 	if err != nil {
 		return store.Course{}, err
 	}
+	return l.createLocalCourse(ctx, id, title, teacher, "local", "")
+}
+func (l *Library) CreateDeskCourse(ctx context.Context, operation, title, term, description string) (store.Course, error) {
+	if strings.TrimSpace(title) == "" || utf8.RuneCountInString(title) > 200 || len(term) > 256 || len(description) > 8000 {
+		return store.Course{}, ErrStudyInvalid
+	}
+	if term == "" {
+		term = "local"
+	}
+	return l.createLocalCourse(ctx, "local-"+materialHash([]byte(operation))[:24], strings.TrimSpace(title), "", term, description)
+}
+func (l *Library) createLocalCourse(ctx context.Context, id, title, teacher, term, description string) (store.Course, error) {
 	l.mirrorMu.Lock()
 	defer l.mirrorMu.Unlock()
-	c := store.Course{ID: id, Title: title, Teacher: teacher, Term: "local", Teachers: json.RawMessage("[]")}
+	c := store.Course{ID: id, Title: title, Teacher: teacher, Term: term, Description: description, Teachers: json.RawMessage("[]")}
 	c.Dir = "courses/" + Sanitize(title, "本地课程") + " (" + id + ")"
 	root, err := os.OpenRoot(l.Root)
 	if err != nil {
 		return c, err
 	}
 	defer root.Close()
-	if err := root.Mkdir(c.Dir, 0755); err != nil {
+	if err = checkedLibraryDir(root, "courses", true); err != nil {
 		return c, err
 	}
-	if err := l.writeCourseJSON(c); err != nil {
+	if err := root.Mkdir(c.Dir, 0755); errors.Is(err, os.ErrExist) {
+		var saved courseMeta
+		if _, e := readLibraryManifest(ctx, root, c.Dir+"/course.json", &saved); e != nil || saved.ID != id || saved.Description != description || saved.Title != title || saved.Term != term {
+			return c, ErrStudyConflict
+		}
+	} else if err != nil {
+		return c, err
+	} else if err := l.writeCourseJSON(c); err != nil {
 		root.Remove(c.Dir)
 		return c, err
 	}
@@ -137,7 +156,7 @@ func (l *Library) ImportLocalVideo(ctx context.Context, courseID, name string, i
 	if n == 0 {
 		return store.Lecture{}, fmt.Errorf("%w：视频文件为空", ErrLocalInvalid)
 	}
-	duration, err := localVideoDuration(ctx, l.Abs(tmp+"/video"+ext))
+	duration, err := l.videoDuration(ctx, l.Abs(tmp+"/video"+ext))
 	if err != nil {
 		return store.Lecture{}, err
 	}
@@ -150,10 +169,8 @@ func (l *Library) ImportLocalVideo(ctx context.Context, courseID, name string, i
 	checksum := hex.EncodeToString(digest.Sum(nil))
 	meta, _ := json.Marshal(map[string]any{"name": name, "uploaded": true, "sha256": checksum})
 	a := store.Asset{LectureID: id, Kind: "video", Path: lec.Dir + "/video" + ext, Bytes: n, Meta: meta}
-	manifest := map[string]any{"schema": "coursive/lecture@1", "id": id, "course_id": c.ID,
-		"course_title": c.Title, "title": title, "date": "", "begin_at": "", "end_at": "",
-		"lecturer": c.Teacher, "duration_seconds": duration, "source": "local", "source_url": "",
-		"files": []map[string]any{{"kind": "video", "path": "video" + ext, "bytes": n, "meta": json.RawMessage(meta)}}}
+	manifest := newLectureManifest(c, lec, []store.Asset{a})
+	manifest.Source = "local"
 	if err := writeJSON(l.Abs(tmp+"/lecture.json"), manifest); err != nil {
 		return store.Lecture{}, err
 	}
@@ -194,6 +211,20 @@ func (l *Library) ImportLocalVideo(ctx context.Context, courseID, name string, i
 		return lec, err
 	}
 	return l.Store.Lecture(ctx, id)
+}
+
+func (l *Library) videoDuration(ctx context.Context, filename string) (int64, error) {
+	if l.Media == nil {
+		return localVideoDuration(ctx, filename)
+	}
+	seconds, err := l.Media.Duration(ctx, filename, true)
+	if err != nil {
+		return 0, err
+	}
+	if seconds <= 0 || seconds > 365*86400 || math.IsNaN(seconds) {
+		return 0, ErrLocalInvalid
+	}
+	return int64(math.Ceil(seconds)), nil
 }
 
 func localVideoDuration(ctx context.Context, filename string) (int64, error) {

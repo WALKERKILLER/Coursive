@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/states.dart';
 import '../assistant/assistant_controller.dart';
-import 'models_page.dart';
 import 'provider_presets.dart';
 import 'provider_setup_page.dart';
 import '../../l10n/l10n.dart';
@@ -47,7 +46,7 @@ class _AddProviderPageState extends State<AddProviderPage> {
     final cs = Theme.of(context).colorScheme;
     final tt = Theme.of(context).textTheme;
     final q = _q.text.trim();
-    final configured = {for (final p in providersOf(a.models)) if (p['configured'] == true || p['custom'] == true) '${p['id']}'};
+    final configured = {for (final p in a.providers) if (p['configured'] == true || p['custom'] == true) '${p['id']}'};
     final presets = kProviderPresets.where((p) => (_region == null || p.region == _region) && (q.isEmpty || p.matches(q))).toList();
     final presetCatalogIds = {for (final p in kProviderPresets) ?p.catalog};
     final more = (_catalog ?? const [])
@@ -209,7 +208,7 @@ class _PresetTileState extends State<_PresetTile> {
       onEnter: (_) => setState(() => _hover = true),
       onExit: (_) => setState(() => _hover = false),
       child: AnimatedContainer(
-        duration: Motion.medium1,
+        duration: Motion.durationOf(context, Motion.medium1),
         curve: Motion.emphasized,
         height: 132,
         decoration: BoxDecoration(
@@ -225,7 +224,7 @@ class _PresetTileState extends State<_PresetTile> {
               padding: const EdgeInsets.all(Space.md),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  AnimatedScale(scale: _hover ? 1.08 : 1, duration: Motion.medium2, curve: Motion.emphasized, child: ProviderLogo(providerId: p.providerId, size: 44)),
+                  AnimatedScale(scale: _hover ? 1.08 : 1, duration: Motion.durationOf(context, Motion.medium2), curve: Motion.emphasized, child: ProviderLogo(providerId: p.providerId, size: 44)),
                   const Spacer(),
                   if (widget.added)
                     Icon(Icons.check_circle_rounded, size: 20, color: cs.primary)

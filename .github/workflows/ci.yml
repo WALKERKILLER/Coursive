@@ -22,7 +22,8 @@ jobs:
   # through `if:`; GitHub reports a skipped job as successful, so the required
   # checks still pass. Markdown-only changes skip every build job.
   # The Linux build of the app runs for its native side (app/linux, the
-  # pubspec) and on every push.
+  # pubspec) and on every push that changes more than the website, which
+  # has its own workflow (site.yml).
   changes:
     name: changes
     runs-on: ubuntu-latest
@@ -48,13 +49,17 @@ jobs:
           fi
           code="$(printf '%s\n' "${files:-}" | grep -Ev '\.md$' || true)"
           for part in daemon agent app; do
-            if [ "$all" = true ] || printf '%s\n' "$code" | grep -Eq "^(${part}/|\.github/workflows/ci\.yml$)"; then
+            pattern="^(${part}/|\.github/workflows/ci\.yml$)"
+            if [ "$part" = daemon ]; then pattern="$pattern|^agent/"; fi
+            if [ "$part" = app ]; then pattern="$pattern|^scripts/flutter-architecture/"; fi
+            if [ "$all" = true ] || printf '%s\n' "$code" | grep -Eq "$pattern"; then
               echo "$part=true" >> "$GITHUB_OUTPUT"
             else
               echo "$part=false" >> "$GITHUB_OUTPUT"
             fi
           done
-          if [ "$all" = true ] || [ "$GITHUB_EVENT_NAME" = push ] \
+          beyond_site="$(printf '%s\n' "$code" | grep -Ev '^(site/|\.github/workflows/site\.yml$|$)' || true)"
+          if [ "$all" = true ] || { [ "$GITHUB_EVENT_NAME" = push ] && [ -n "$beyond_site" ]; } \
             || printf '%s\n' "$code" | grep -Eq '^(app/linux/|app/pubspec\.(yaml|lock)$|\.github/workflows/ci\.yml$)'; then
             echo "app_linux=true" >> "$GITHUB_OUTPUT"
           else
@@ -72,7 +77,7 @@ jobs:
           node-version: 24
       - run: node scripts/run-gates.mjs
       - name: Release rules
-        run: node --test scripts/release.test.mjs
+        run: node --test scripts/release.test.mjs scripts/release-latest.test.mjs
       - name: Brand exports match the master
         run: node scripts/check-brand-assets.mjs
 
@@ -96,6 +101,14 @@ jobs:
           unformatted="$(gofmt -l .)"
           if [ -n "$unformatted" ]; then echo "$unformatted"; exit 1; fi
       - run: go vet ./...
+      # The folder sync integration test launches the Node assistant.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: agent/package-lock.json
+      - run: npm ci
+        working-directory: agent
       - run: go test -count=1 -race ./...
       - run: go build -trimpath -ldflags='-s -w' -o bin/coursive-daemon ./cmd/coursive-daemon
       # MoeJS is an optional experiment (decision 0036); the shipped daemon never links it.
@@ -154,6 +167,9 @@ jobs:
           cache-dependency-path: agent/package-lock.json
       - run: npm ci
         working-directory: agent
+      - name: Assistant writes and retries across Go and Node
+        run: go test -race -count=1 ./internal/server -run '^TestNode(AndFolderSyncPreserveBothSessionEdits|TaskIndexRejectsStaleEditsAndAdmissionsAfterBackupRestore|CourseFileCardDistinguishesSyncBusyFromPermanentConflict)$'
+        working-directory: daemon
       - run: go build -o "$RUNNER_TEMP/coursive-daemon" ./cmd/coursive-daemon
         working-directory: daemon
       - run: node agent/scripts/review-lab-e2e.mjs --daemon "$RUNNER_TEMP/coursive-daemon"
@@ -177,8 +193,21 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get
+      - name: Flutter architecture checks
+        working-directory: scripts/flutter-architecture
+        run: |
+          dart pub get --enforce-lockfile
+          dart run check.dart
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
+      - name: Dense canvas regression
+        run: flutter test benchmark/dense_canvas_test.dart
+      - name: PDF working-copy and package regression
+        working-directory: .
+        run: |
+          python3 -m venv "$RUNNER_TEMP/pdf-notes-tests"
+          "$RUNNER_TEMP/pdf-notes-tests/bin/python" -m pip install -r scripts/desktop/pdf-windows-requirements.txt
+          "$RUNNER_TEMP/pdf-notes-tests/bin/python" -m unittest discover -s scripts/desktop -p 'test_*.py'
 
   app-linux:
     name: app (Linux build)
@@ -194,14 +223,13 @@ jobs:
       - name: Linux build dependencies
         timeout-minutes: 15
         run: |
-          # The runner's Azure mirror sometimes trickles at a few dozen kB/s
-          # for many minutes (actions/runner-images#14823): give each try a
-          # deadline and fall back to the main archive.
+          # Retry slow Azure and regional EC2 mirrors against the main archive
+          # (actions/runner-images#14823).
           pkgs="clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libmpv-dev"
           deps() { sudo timeout 180 apt-get update -q && sudo timeout 300 apt-get install -y -q --no-install-recommends $pkgs; }
           deps || {
             for f in /etc/apt/apt-mirrors.txt /etc/apt/sources.list /etc/apt/sources.list.d/*; do
-              [ -f "$f" ] && sudo sed -i 's#azure\.archive\.ubuntu\.com#archive.ubuntu.com#g' "$f"
+              [ -f "$f" ] && sudo sed -E -i 's#(https?://)(azure|[a-z0-9-]+\.ec2)\.archive\.ubuntu\.com/#\1archive.ubuntu.com/#g' "$f"
             done
             deps
           }

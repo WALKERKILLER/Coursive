@@ -4,16 +4,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../lib/features/study_canvas/study_document.dart';
-import '../lib/l10n/l10n.dart';
-import 'study_canvas_ui_test.dart' as fixture;
+import 'package:coursive/features/study_canvas/study_document.dart';
+import 'package:coursive/l10n/l10n.dart';
+import 'support/study_canvas.dart' as fixture;
 
 Future<void> lasso(WidgetTester t, Rect rect, {bool tool = true}) async {
   if (tool) {
     await t.tap(find.byKey(const ValueKey('study-tool-region')));
     await t.pumpAndSettle();
+    await t.tap(find.byTooltip('矩形框选'));
+    await t.pumpAndSettle();
   }
-  // The region tool draws a rectangle by default.
+  // Rectangle mode is explicit.
   final origin = t.getTopLeft(find.byKey(const ValueKey('study-input')));
   final g = await t.startGesture(
     origin + rect.topLeft,
@@ -48,17 +50,21 @@ StudyDocument page() => StudyDocument()
     ),
   );
 
+StudyDocument twoCards() => page()
+  ..cards.add(StudyCard(id: 'second', type: 'text', layer: 'main',
+      rect: const Rect.fromLTWH(300, 210, 180, 360)));
+
 void main() {
   testWidgets(
-    'the bar sits off the top-right corner and flips below near the top',
+    'the bar sits centered above the selection and flips below near the top',
     (t) async {
-      await fixture.open(t, fixture.FixtureApi(page().json()));
+      await fixture.open(t, fixture.FixtureApi(twoCards().json()));
       await lasso(t, const Rect.fromLTRB(280, 400, 560, 560));
       final bar = find.byKey(const ValueKey('study-selection-bar'));
       expect(bar, findsOneWidget);
       expect(find.text('问 AI'), findsOneWidget);
-      expect(find.text('摘录'), findsOneWidget);
-      expect(find.text('关联'), findsOneWidget);
+      expect(find.byTooltip(l10n.studyExcerptHint), findsOneWidget);
+      expect(find.byTooltip(l10n.studyTransformSelection), findsOneWidget);
       expect(
         find.text('复制'),
         findsNothing,
@@ -66,10 +72,10 @@ void main() {
       );
       var r = t.getRect(bar);
       expect(r.bottom, closeTo(400 - 8, .5));
-      expect(r.right, closeTo(560, .5));
-      expect(r.height, greaterThanOrEqualTo(44));
+      expect(r.center.dx, closeTo(420, .5));
+      expect(r.height, 44);
 
-      await lasso(t, const Rect.fromLTRB(230, 60, 560, 300), tool: false);
+      await lasso(t, const Rect.fromLTRB(230, 100, 560, 300), tool: false);
       r = t.getRect(bar);
       expect(
         r.top,
@@ -93,19 +99,16 @@ void main() {
       isTrue,
     );
     await t.pumpAndSettle();
-    final composer = find.byKey(const ValueKey('study-quick-composer'));
+    final composer = find.byKey(const ValueKey('canvas-drawer'));
     expect(composer, findsOneWidget);
     expect(t.getSize(composer).width, lessThanOrEqualTo(420));
     // A region over real words reads text; 「看图」 stays off.
-    expect(find.byIcon(Icons.short_text_rounded), findsOneWidget);
+    expect(find.byType(InputChip), findsOneWidget);
     expect(
       find.byKey(const ValueKey('study-quick-needs-vision')),
       findsNothing,
     );
-    await t.enterText(
-      find.byKey(const ValueKey('study-quick-question')),
-      '为什么慢',
-    );
+    await t.enterText(find.byKey(const ValueKey('drawer-input')), '为什么慢');
     await t.sendKeyEvent(LogicalKeyboardKey.escape);
     await t.pumpAndSettle();
     expect(composer, findsNothing);
@@ -117,7 +120,7 @@ void main() {
     await t.pumpAndSettle();
     expect(
       t
-          .widget<TextField>(find.byKey(const ValueKey('study-quick-question')))
+          .widget<TextField>(find.byKey(const ValueKey('drawer-input')))
           .controller!
           .text,
       '为什么慢',
@@ -139,21 +142,21 @@ void main() {
   });
 
   testWidgets(
-    'a blank page region says it needs 「看图」, and a chip can be removed',
+    'a blank corner binds the readable whole page, and its chip can be removed',
     (t) async {
       await fixture.open(t, fixture.FixtureApi(page().json()));
       await lasso(t, const Rect.fromLTRB(280, 480, 440, 560));
       await t.tap(find.text('问 AI'));
       await t.pumpAndSettle();
-      expect(find.byIcon(Icons.image_search_rounded), findsOneWidget);
+      expect(find.byType(InputChip), findsOneWidget);
       expect(
         find.byKey(const ValueKey('study-quick-needs-vision')),
-        findsOneWidget,
+        findsNothing,
       );
-      expect(find.text('第 2 页 · 局部'), findsOneWidget);
+      expect(find.textContaining('P2'), findsWidgets);
       await t.tap(find.byTooltip('移除此资料'));
       await t.pumpAndSettle();
-      expect(find.byKey(const ValueKey('study-bound-page')), findsNothing);
+      expect(find.byType(InputChip), findsNothing);
       await t.pumpWidget(const SizedBox());
       await t.pumpAndSettle();
     },
@@ -162,7 +165,7 @@ void main() {
   testWidgets('on a phone the bar fits: secondary verbs keep only icons', (
     t,
   ) async {
-    await fixture.open(t, fixture.FixtureApi(page().json()));
+    await fixture.open(t, fixture.FixtureApi(twoCards().json()));
     t.view.physicalSize = const Size(412, 900);
     await t.pumpAndSettle();
     await lasso(t, const Rect.fromLTRB(220, 400, 380, 520));
@@ -173,7 +176,7 @@ void main() {
     expect(find.text('问 AI'), findsOneWidget);
     expect(find.text('摘录'), findsNothing);
     expect(find.byTooltip(l10n.studyExcerptHint), findsOneWidget);
-    expect(find.byTooltip(l10n.studyRelateHint), findsOneWidget);
+    expect(find.byTooltip(l10n.studyTransformSelection), findsOneWidget);
     await t.pumpWidget(const SizedBox());
     await t.pumpAndSettle();
   });

@@ -18,19 +18,44 @@ func (s *Store) AdoptCourse(ctx context.Context, c Course) error {
 	if len(c.Teachers) == 0 {
 		c.Teachers = json.RawMessage("[]")
 	}
-	_, err := s.DB.ExecContext(ctx, `INSERT INTO courses(id,source,url,title,teacher,teachers_json,college,term,alias,dir) VALUES(?,?,?,?,?,?,?,?,?,?)
+	_, err := s.DB.ExecContext(ctx, `INSERT INTO courses(id,source,url,title,teacher,teachers_json,college,term,alias,dir,description) VALUES(?,?,?,?,?,?,?,?,?,?,?)
  ON CONFLICT(id) DO UPDATE SET dir=CASE WHEN courses.dir='' THEN excluded.dir ELSE courses.dir END,
  source=CASE WHEN courses.source='' THEN excluded.source ELSE courses.source END`,
-		c.ID, c.Source, c.URL, c.Title, c.Teacher, string(c.Teachers), c.College, c.Term, c.Alias, c.Dir)
+		c.ID, c.Source, c.URL, c.Title, c.Teacher, string(c.Teachers), c.College, c.Term, c.Alias, c.Dir, c.Description)
 	return err
 }
 
 // AdoptLecture adds a lecture found in the library's files, like AdoptCourse.
 func (s *Store) AdoptLecture(ctx context.Context, l Lecture) error {
-	_, err := s.DB.ExecContext(ctx, `INSERT INTO lectures(id,course_id,title,date,begin_at,end_at,lecturer,room,has_playback,url,duration_s,dir)
- VALUES(?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET dir=CASE WHEN lectures.dir='' THEN excluded.dir ELSE lectures.dir END`,
-		l.ID, l.CourseID, l.Title, l.Date, l.BeginAt, l.EndAt, l.Lecturer, l.Room, l.HasPlayback, l.URL, l.DurationS, l.Dir)
+	_, err := s.DB.ExecContext(ctx, `INSERT INTO lectures(id,course_id,title,date,begin_at,end_at,lecturer,room,has_playback,url,duration_s,dir,sort_order)
+ VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET dir=CASE WHEN lectures.dir='' THEN excluded.dir ELSE lectures.dir END,
+ url=CASE WHEN lectures.url='' AND lectures.course_id=excluded.course_id AND (lectures.dir='' OR lectures.dir=excluded.dir) THEN excluded.url ELSE lectures.url END`,
+		l.ID, l.CourseID, l.Title, l.Date, l.BeginAt, l.EndAt, l.Lecturer, l.Room, l.HasPlayback, l.URL, l.DurationS, l.Dir, l.Order)
 	return err
+}
+
+type LectureFolder struct {
+	ID       string
+	CourseID string
+	Dir      string
+}
+
+// LectureDirectories returns the registered folder and owner of each local lecture.
+func (s *Store) LectureDirectories(ctx context.Context) ([]LectureFolder, error) {
+	rows, err := s.DB.QueryContext(ctx, `SELECT id,course_id,dir FROM lectures WHERE dir<>''`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []LectureFolder
+	for rows.Next() {
+		var folder LectureFolder
+		if err := rows.Scan(&folder.ID, &folder.CourseID, &folder.Dir); err != nil {
+			return nil, err
+		}
+		out = append(out, folder)
+	}
+	return out, rows.Err()
 }
 
 // PlaybackRecord is a lecture's playback position with when it was saved.
@@ -41,8 +66,10 @@ type PlaybackRecord struct {
 
 // UserState is the personal state kept only in the index.
 type UserState struct {
-	Playback  map[string]PlaybackRecord `json:"playback"`
-	Bookmarks []Bookmark                `json:"bookmarks"`
+	CanvasVisits []CanvasVisit             `json:"canvas_visits,omitempty"`
+	CoursePrefs  map[string]CoursePref     `json:"course_prefs,omitempty"`
+	Playback     map[string]PlaybackRecord `json:"playback"`
+	Bookmarks    []Bookmark                `json:"bookmarks"`
 }
 
 func (s *Store) ExportUserState(ctx context.Context) (UserState, error) {
@@ -82,7 +109,11 @@ func (s *Store) ExportUserState(ctx context.Context) (UserState, error) {
 		}
 		st.Bookmarks = append(st.Bookmarks, b)
 	}
-	return st, rows.Err()
+	if err := rows.Err(); err != nil {
+		return st, err
+	}
+	rows.Close()
+	return st, s.exportHomeState(ctx, &st)
 }
 
 // MergeUserState takes the newer playback position of each lecture and the
@@ -99,7 +130,10 @@ func (s *Store) MergeLearningState(ctx context.Context, in UserState, activity [
 		return false, err
 	}
 	defer tx.Rollback()
-	changed := false
+	changed, err := mergeHomeState(ctx, tx, in)
+	if err != nil {
+		return false, err
+	}
 	for id, p := range in.Playback {
 		if p.UpdatedAt < 100000000000 {
 			p.UpdatedAt *= 1000

@@ -1,81 +1,14 @@
-import 'study_quick_question_test.dart' show SelectionApi;
-
 import 'dart:convert';
-import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../lib/features/study_canvas/study_document.dart';
-import 'study_canvas_ui_test.dart' as fixture;
-
-StudyDocument sheet() => StudyDocument()
-  ..camera = Offset.zero
-  ..zoom = 1;
-StudyStroke stroke(
-  String id, {
-  double y = 350,
-  String layer = 'main',
-  String? gesture,
-}) => StudyStroke(
-  id: id,
-  layer: layer,
-  gesture: gesture,
-  color: 0xff26354a,
-  width: 3,
-  points: [
-    for (var x = 300; x <= 500; x += 4) InkPoint(Offset(x.toDouble(), y), .6),
-  ],
-);
-Future<void> close(WidgetTester t) async {
-  await t.pumpWidget(const SizedBox());
-  await t.pumpAndSettle();
-}
-
-Future<void> selectInk(WidgetTester t) async {
-  await t.tap(find.byKey(const ValueKey('study-tool-region')));
-  await t.pumpAndSettle();
-  await t.tap(find.byTooltip('自由套索'));
-  await t.pumpAndSettle();
-  final origin = t.getTopLeft(find.byKey(const ValueKey('study-input')));
-  final g = await t.startGesture(
-    origin + const Offset(275, 320),
-    kind: ui.PointerDeviceKind.stylus,
-  );
-  for (final p in [
-    const Offset(530, 320),
-    const Offset(530, 390),
-    const Offset(275, 390),
-    const Offset(275, 320),
-  ]) {
-    await g.moveTo(origin + p);
-    await t.pump();
-  }
-  await g.up();
-  await t.pumpAndSettle();
-}
-
-Future<void> saveReviewImage(
-  WidgetTester t,
-  GlobalKey capture,
-  String name,
-) async {
-  final folder = Platform.environment['STUDY_REVIEW_IMAGES'];
-  if (folder == null) return;
-  final boundary =
-      capture.currentContext!.findRenderObject() as RenderRepaintBoundary;
-  final image = (await t.runAsync(() => boundary.toImage(pixelRatio: 1)))!;
-  final bytes = (await t.runAsync(
-    () => image.toByteData(format: ui.ImageByteFormat.png),
-  ))!;
-  await t.runAsync(
-    () => File('$folder/$name.png').writeAsBytes(bytes.buffer.asUint8List()),
-  );
-  image.dispose();
-}
+import 'package:coursive/features/study_canvas/study_document.dart';
+import 'support/study_canvas.dart' as fixture;
+import 'support/study_ink.dart';
+import 'support/study_selection.dart' show SelectionApi, settleAsync;
 
 void main() {
   test('lasso selects sparse crossing segments and whole gesture, excludes hidden layers', () {
@@ -123,6 +56,25 @@ void main() {
     d.undo();
     expect(jsonEncode(d.json()), old);
   });
+  testWidgets('writing from the arrow keeps the selected highlighter', (t) async {
+    final key = await fixture.open(t, fixture.FixtureApi(sheet().json()));
+    await t.tap(find.byKey(const ValueKey('study-pen-4')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('study-tool-select')));
+    await t.pumpAndSettle();
+    final origin = t.getTopLeft(find.byKey(const ValueKey('study-input')));
+    final pen = await t.startGesture(
+      origin + const Offset(330, 380),
+      kind: ui.PointerDeviceKind.stylus,
+    );
+    await pen.moveBy(const Offset(90, 30));
+    await pen.up();
+    await t.pumpAndSettle();
+    final stroke = key.currentState!.document!.strokes.single;
+    expect(stroke.brush?.family, 'highlighter');
+    expect(stroke.tool, 'highlighter');
+    await fixture.close(t);
+  });
   testWidgets(
     'arrow pans blank canvas; dock collapse and expand never create a selection or stroke',
     (t) async {
@@ -135,7 +87,7 @@ void main() {
       );
       await t.pumpAndSettle();
       expect(d.camera, const Offset(130, 65));
-      expect(find.text('副本'), findsNothing);
+      expect(find.text('创建副本'), findsNothing);
       await t.tap(find.byKey(const ValueKey('study-tool-pen')));
       await t.pumpAndSettle();
       await t.tap(find.byTooltip('收起笔盒'));
@@ -143,9 +95,9 @@ void main() {
       await t.tap(find.byTooltip('展开笔盒'));
       await t.pumpAndSettle();
       expect(d.strokes, isEmpty);
-      expect(find.text('副本'), findsNothing);
+      expect(find.text('创建副本'), findsNothing);
       expect(t.takeException(), isNull);
-      await close(t);
+      await fixture.close(t);
     },
   );
   testWidgets(
@@ -190,7 +142,7 @@ void main() {
       );
       await g.up();
       await t.pumpAndSettle();
-      await close(t);
+      await fixture.close(t);
     },
   );
   testWidgets(
@@ -257,7 +209,7 @@ void main() {
       );
       await t.pump(const Duration(milliseconds: 500));
       expect(jsonEncode(d.strokes.map((s) => s.json()).toList()), before);
-      await close(t);
+      await fixture.close(t);
     },
   );
   testWidgets(
@@ -285,12 +237,11 @@ void main() {
       );
       await t.tap(find.byTooltip('选区改色'));
       await t.pumpAndSettle();
+      expect(find.text('#000000'), findsOneWidget);
       await t.tap(find.text('#e65365'));
       await t.pumpAndSettle();
       expect(current.strokes.single.color, 0xffe65365);
-      await t.tap(find.byKey(const ValueKey('study-selection-actions')));
-      await t.pumpAndSettle();
-      await t.tap(find.text('副本'));
+      await t.tap(find.byTooltip('创建副本'));
       await t.pumpAndSettle();
       expect(current.strokes.length, 2);
       current.undo();
@@ -299,7 +250,7 @@ void main() {
       await key.currentState!.flush();
       expect(StudyDocument.fromJson(api.doc).strokes.single.color, 0xffe65365);
       expect(t.takeException(), isNull);
-      await close(t);
+      await fixture.close(t);
     },
   );
   testWidgets(
@@ -318,7 +269,7 @@ void main() {
         );
       final key = await fixture.open(t, fixture.FixtureApi(d.json()));
       final cardFinder = find.byKey(const ValueKey('study-card/text'));
-      final element = t.element(cardFinder), widget = t.widget(cardFinder);
+      final idleCard = t.widget(cardFinder);
       final g1 = await t.startGesture(
         const Offset(350, 600),
         pointer: 31,
@@ -329,9 +280,17 @@ void main() {
         pointer: 32,
         kind: ui.PointerDeviceKind.touch,
       );
+      await t.pump(); // Reader scrolling freezes once when the second finger joins.
+      final element = t.element(cardFinder), widget = t.widget(cardFinder);
+      expect(widget, same(idleCard), reason: 'the first pinch frame reuses the idle card');
+      var notifications = 0;
+      key.currentState!.cameraUpdates.addListener(() => notifications++);
       for (var i = 1; i <= 10; i++) {
-        await g2.moveTo(Offset(550 + i * 10, 600));
+        for (var j = 1; j <= 5; j++) {
+          await g2.moveTo(Offset(550 + (i - 1) * 10 + j * 2, 600));
+        }
         await t.pump(const Duration(milliseconds: 16));
+        expect(notifications, i, reason: 'publish the latest pinch transform once per frame');
       }
       expect(identical(t.element(cardFinder), element), true);
       expect(
@@ -346,7 +305,7 @@ void main() {
       final rect = t.getRect(find.text('保留的卡片'));
       expect(rect.width, greaterThan(0));
       expect(t.takeException(), isNull);
-      await close(t);
+      await fixture.close(t);
     },
   );
   testWidgets('tablet portrait tool settings stay within screen', (t) async {
@@ -360,7 +319,7 @@ void main() {
     expect(t.getRect(find.byType(Dialog)).right, lessThanOrEqualTo(800));
     await saveReviewImage(t, capture, 'pen-settings');
     expect(t.takeException(), isNull);
-    await close(t);
+    await fixture.close(t);
   });
   testWidgets(
     'moving pressure and devices without pressure ranges do not trigger erasing',
@@ -426,7 +385,7 @@ void main() {
           position: origin + const Offset(400, 350),
         ),
       );
-      await close(t);
+      await fixture.close(t);
     },
   );
   testWidgets(
@@ -453,6 +412,7 @@ void main() {
           points: [
             const InkPoint(Offset(300, 350), .5),
             const InkPoint(Offset(500, 350), .5),
+            const InkPoint(Offset(665, 350), .5),
           ],
         ),
       );
@@ -461,24 +421,35 @@ void main() {
       await selectInk(t);
       final before = key.currentState!.document!.cards.single.rect;
       await t.tap(find.text('问 AI').last);
-      await t.pumpAndSettle();
+      await settleAsync(t);
       expect(api.request, isNull);
-      await t.enterText(
-        find.byKey(const ValueKey('study-quick-question')),
-        '解释选区',
-      );
-      await t.runAsync(() async {
-        await t.tap(find.byTooltip('发送问题'));
-        for (var i = 0; i < 80 && api.request == null; i++) {
-          await t.pump();
-          await Future<void>.delayed(const Duration(milliseconds: 10));
-        }
-      });
+      expect(api.uploads,isEmpty);
+      await t.tap(find.byKey(const ValueKey('drawer-image-consent-0')));
+      await t.enterText(find.byKey(const ValueKey('drawer-input')), '解释选区');
+      await t.tap(find.byTooltip('发送问题'));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 400));
       await t.pumpAndSettle();
       expect(api.request?['question'], '解释选区');
-      expect(api.request?['visuals'], isEmpty);
+      expect(
+        key.currentState!.document!.cards.where((card) => card.canvasAside),
+        isEmpty,
+      );
+      final chip = (api.request!['drawer']['chips'] as List).singleWhere(
+        (c) => c['kind'] == 'region',
+      );
+      final anchor = StudyAnchor.fromJson(chip['anchor']);
+      expect(anchor.strokeIds, ['s']);
+      expect(anchor.inkRegion!.right, lessThan(.8));
+      final doc = key.currentState!.document!;
+      final target = doc.linkedInkBounds(anchor.strokeIds, region: anchor.inkRegion)!;
+      expect(target.right, closeTo(530, 2));
+      expect(doc.linkedInkBounds(anchor.strokeIds)!.right, greaterThan(660));
+      expect(api.uploads, hasLength(1));
+
+      expect(api.request!['attachments'], hasLength(1));
       expect(api.selection?['objects'], ['pdf-page']);
-      expect(api.selection?['selection']['object_id'], 'pdf-page');
+      expect(api.selection?['selection']['object_id'], isEmpty);
       expect(api.selection?['selection']['stroke_ids'], ['s']);
       expect(
         key.currentState!.document!.cards
@@ -486,7 +457,7 @@ void main() {
             .rect,
         before,
       );
-      await close(t);
+      await fixture.close(t);
     },
   );
 }

@@ -7,9 +7,9 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../lib/features/study_canvas/study_document.dart';
-import 'study_canvas_ui_test.dart' as fixture;
-import 'study_handwriting_test.dart' show close;
+import 'package:coursive/features/study_canvas/study_document.dart';
+import 'support/study_canvas.dart' as fixture;
+
 
 Future<void> native(WidgetTester t, Map value) async {
   await t.binding.defaultBinaryMessenger.handlePlatformMessage(
@@ -120,7 +120,7 @@ void main() {
       );
       await native(t, event);
       expect(await pixel(t, capture, probe), before);
-      await close(t);
+      await fixture.close(t);
       debugDefaultTargetPlatformOverride = null;
     },
   );
@@ -191,7 +191,7 @@ void main() {
       );
       expect(edited.strokes.length, 2);
       expect(edited.strokes.last.tool, 'pen');
-      await close(t);
+      await fixture.close(t);
       debugDefaultTargetPlatformOverride = null;
     },
   );

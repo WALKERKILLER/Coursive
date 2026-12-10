@@ -8,7 +8,6 @@ import '../../theme/tokens.dart';
 import '../../widgets/states.dart';
 import '../assistant/assistant_controller.dart';
 import 'model_meta.dart';
-import 'models_page.dart';
 import 'provider_presets.dart';
 import '../../l10n/l10n.dart';
 
@@ -66,11 +65,14 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
   List<Map<String, dynamic>>? _offered;
   String _offeredFrom = '';
   bool _loadingModels = false;
+  // Model lists answer one endpoint; a reply for an earlier one is dropped.
+  int _modelRequest = 0;
   String? _modelsError;
 
   bool _saving = false;
   String? _test;
-  bool _testOk = false;
+  // Null: saved without a test.
+  bool? _testOk = false;
 
   @override
   void initState() {
@@ -100,7 +102,8 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
       _id.text = '${x['id']}';
       _base.text = '${x['base_url']}';
       if (_apiLabels.containsKey(x['api'])) _api = '${x['api']}';
-      _catalogId = '${x['catalog_id']}'.isEmpty ? presetFor('${x['id']}')?.catalog : '${x['catalog_id']}';
+      final catalog = x['catalog_id'] as String?;
+      _catalogId = catalog == null || catalog.isEmpty ? presetFor('${x['id']}')?.catalog : catalog;
       _keyUrl = presetFor('${x['id']}')?.keyUrl ?? '';
       _needsKey = presetFor('${x['id']}')?.needsKey ?? true;
       if (_catalogId != null) _networkLogo = 'https://models.dev/logos/$_catalogId.svg';
@@ -113,7 +116,7 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
     }
     // Pre-existing preset that was already added: open in edit mode.
     if (_isNew && p != null) {
-      final existing = providersOf(context.read<AssistantController>().models).where((m) => m['id'] == p.providerId).firstOrNull;
+      final existing = context.read<AssistantController>().providers.where((m) => m['id'] == p.providerId).firstOrNull;
       if (existing != null && (existing['configured'] == true || existing['custom'] == true)) {
         _isNew = false;
         for (final m in jsonList(existing['models']).whereType<Map>()) {
@@ -134,55 +137,58 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
 
   AssistantController get _a => context.read<AssistantController>();
 
-  Map<String, dynamic>? get _registered => providersOf(_a.models).where((m) => m['id'] == _id.text.trim()).firstOrNull;
+  Map<String, dynamic>? get _registered => _a.providers.where((m) => m['id'] == _id.text.trim()).firstOrNull;
 
   List<Map<String, dynamic>> _piModels() =>
-      jsonList(_registered?['models'] ?? providersOf(_a.models).where((m) => m['id'] == _id.text.trim()).firstOrNull?['models'])
+      jsonList(_registered?['models'])
           .whereType<Map>()
           .map((e) => e.cast<String, dynamic>())
           .toList();
 
   bool get _configured => _registered?['configured'] == true;
 
-  Future<void> _fetchModels() async {
+  /// The endpoint changed: a pending model list no longer applies.
+  void _endpointChanged() => setState(() {
+    _modelRequest++;
+    _loadingModels = false;
+  });
+
+  Future<void> _loadModels(Future<List<Map<String, dynamic>>> Function() fetch, String from) async {
+    final request = ++_modelRequest;
     setState(() {
       _loadingModels = true;
       _modelsError = null;
     });
+    bool current() => mounted && request == _modelRequest;
     try {
-      final list = await _a.discover(
-        provider: _isNew ? null : _id.text.trim(),
-        baseUrl: _base.text.trim(),
-        api: _api,
-        apiKey: _key.text.trim(),
-        catalogId: _catalogId,
-      );
-      setState(() {
-        _offered = list;
-        _offeredFrom = l10n.providerSource;
-      });
+      final list = await fetch();
+      if (current()) {
+        setState(() {
+          _offered = list;
+          _offeredFrom = from;
+        });
+      }
     } catch (e) {
-      setState(() => _modelsError = e is ApiError ? e.message : '$e');
+      if (current()) setState(() => _modelsError = e is ApiError ? e.message : '$e');
     } finally {
-      if (mounted) setState(() => _loadingModels = false);
+      if (current()) setState(() => _loadingModels = false);
     }
   }
 
+  Future<void> _fetchModels() => _loadModels(
+    () => _a.discover(
+      provider: _isNew ? null : _id.text.trim(),
+      baseUrl: _base.text.trim(),
+      api: _api,
+      apiKey: _key.text.trim(),
+      catalogId: _catalogId,
+    ),
+    l10n.providerSource,
+  );
+
   Future<void> _fromCatalog() async {
     if (_catalogId == null) return;
-    setState(() => _loadingModels = true);
-    try {
-      final list = await _a.catalogModels(_catalogId!);
-      setState(() {
-        _offered = list;
-        _offeredFrom = 'models.dev';
-        _modelsError = null;
-      });
-    } catch (e) {
-      setState(() => _modelsError = '$e');
-    } finally {
-      if (mounted) setState(() => _loadingModels = false);
-    }
+    await _loadModels(() => _a.catalogModels(_catalogId!), 'models.dev');
   }
 
   void _addManual() {
@@ -197,6 +203,7 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
   Future<void> _save({bool test = true}) async {
     final id = _id.text.trim();
     final key = _key.text.trim();
+    final previousSelection = _a.selected;
     if (!_builtin && _chosen.isEmpty) {
       showSnack(context, l10n.providerPickModel);
       return;
@@ -224,7 +231,7 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
                 'id': m['id'],
                 if (m['name'] != null && m['name'] != m['id']) 'name': m['name'],
                 'reasoning': m['reasoning'] == true,
-                'vision': m['vision'] == true,
+                if (m['vision'] is bool) 'vision': m['vision'],
                 'context_window': ?m['context_window'],
                 'max_tokens': ?m['max_tokens'],
                 'cost_in': ?m['cost_in'],
@@ -235,12 +242,21 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
         });
       }
       _isNew = false;
-      final models = _builtin ? _piModels().where((m) => m['available'] == true).toList() : _chosen.values.toList();
-      if (_a.selected == null && models.isNotEmpty) {
-        await _a.setPrefs({'provider': id, 'model': models.first['id']});
+      if (!mounted) return;
+      final model = _registered?['test_model'] as String?;
+      final saved = key.isNotEmpty && _needsKey ? l10n.providerCredentialSaved : l10n.providerSaved(_name);
+      showSnack(context, saved);
+      if (model == null) {
+        setState(() {
+          _testOk = null;
+          _test = '$saved\n${l10n.providerNoTestModel}';
+        });
+        return;
       }
-      if (mounted) showSnack(context, l10n.providerSaved(_name));
-      if (test && models.isNotEmpty) await _runTest('${models.first['id']}');
+      if (previousSelection == null && _a.explicitModelChoice == null) {
+        await _a.setPrefs({'provider': id, 'model': model});
+      }
+      if (mounted && test) await _runTest(model, saved);
     } catch (e) {
       if (mounted) showSnack(context, e is ApiError ? e.message : '$e');
     } finally {
@@ -248,18 +264,27 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
     }
   }
 
-  Future<void> _runTest(String model) async {
+  Future<void> _runTest(String model, String saved) async {
     setState(() => _test = null);
     try {
       final r = await _a.testProvider(_id.text.trim(), model);
+      if (!mounted) return;
       setState(() {
         _testOk = true;
-        _test = l10n.providerTestOk(r['model'], r['latency_ms']);
+        _test = '$saved\n${l10n.providerTestOk(r['model'], r['latency_ms'])}';
       });
     } catch (e) {
+      if (!mounted) return;
+      final reason = switch (e is ApiError ? e.status : null) {
+        401 => l10n.providerTestAuthentication,
+        403 => l10n.providerTestPermission,
+        404 => l10n.providerTestMissing,
+        429 => l10n.providerTestQuota,
+        _ => l10n.providerTestNetwork,
+      };
       setState(() {
         _testOk = false;
-        _test = e is ApiError ? e.message : '$e';
+        _test = '$saved\n${l10n.providerTestFailed(model, reason)}';
       });
     }
   }
@@ -333,7 +358,7 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
                   TextField(
                     controller: _key,
                     obscureText: !_showKey,
-                    onChanged: (_) => setState(() {}),
+                    onChanged: (_) => _endpointChanged(),
                     decoration: InputDecoration(
                       labelText: 'API Key',
                       hintText: _configured ? l10n.providerKeySaved(_registered?['key_hint'] ?? '') : l10n.providerKeyHint,
@@ -343,7 +368,9 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
                           tooltip: l10n.commonPaste,
                           onPressed: () async {
                             final d = await Clipboard.getData(Clipboard.kTextPlain);
-                            if (d?.text != null) setState(() => _key.text = d!.text!.trim());
+                            if (d?.text == null || !mounted) return;
+                            _key.text = d!.text!.trim();
+                            _endpointChanged();
                           },
                           icon: const Icon(Icons.content_paste_rounded),
                         ),
@@ -370,6 +397,7 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
                   const SizedBox(height: Space.sm),
                   TextField(
                     controller: _base,
+                    onChanged: (_) => _endpointChanged(),
                     decoration: const InputDecoration(labelText: 'Base URL', prefixIcon: Icon(Icons.link_rounded)),
                   ),
                   const SizedBox(height: Space.sm),
@@ -380,12 +408,12 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
                       padding: const EdgeInsets.symmetric(vertical: Space.sm),
                       child: Row(children: [
                         Text(l10n.commonAdvanced, style: tt.labelLarge?.copyWith(color: cs.primary)),
-                        AnimatedRotation(turns: _advanced ? 0.5 : 0, duration: Motion.medium1, child: Icon(Icons.expand_more_rounded, color: cs.primary)),
+                        AnimatedRotation(turns: _advanced ? 0.5 : 0, duration: Motion.durationOf(context, Motion.medium1), child: Icon(Icons.expand_more_rounded, color: cs.primary)),
                       ]),
                     ),
                   ),
                   AnimatedSize(
-                    duration: Motion.medium2,
+                    duration: Motion.durationOf(context, Motion.medium2),
                     curve: Motion.emphasized,
                     child: !_advanced
                         ? const SizedBox(width: double.infinity)
@@ -394,7 +422,10 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
                               initialValue: _api,
                               decoration: InputDecoration(labelText: l10n.providerApi),
                               items: [for (final e in _apiLabels.entries) DropdownMenuItem(value: e.key, child: Text(e.value))],
-                              onChanged: (v) => setState(() => _api = v ?? _api),
+                              onChanged: (v) {
+                                _api = v ?? _api;
+                                _endpointChanged();
+                              },
                             ),
                             const SizedBox(height: Space.sm),
                             TextField(
@@ -424,7 +455,7 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
         child: Row(children: [
           Expanded(
             child: AnimatedSwitcher(
-              duration: Motion.medium1,
+              duration: Motion.durationOf(context, Motion.medium1),
               child: _test == null
                   ? Text(
                       _builtin ? l10n.providerTestsOnSave : l10n.providerChosenModels(_chosen.length),
@@ -432,9 +463,13 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
                       style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
                     )
                   : Row(key: ValueKey(_test), children: [
-                      Icon(_testOk ? Icons.check_circle_rounded : Icons.error_outline_rounded, color: _testOk ? cs.primary : cs.error, size: 20),
+                      switch (_testOk) {
+                        true => Icon(Icons.check_circle_rounded, color: cs.primary, size: 20),
+                        false => Icon(Icons.error_outline_rounded, color: cs.error, size: 20),
+                        null => Icon(Icons.info_outline_rounded, color: cs.onSurfaceVariant, size: 20),
+                      },
                       const SizedBox(width: Space.sm),
-                      Expanded(child: Text(_test!, style: tt.bodySmall?.copyWith(color: _testOk ? cs.onSurface : cs.error), maxLines: 2, overflow: TextOverflow.ellipsis)),
+                      Expanded(child: Text(_test!, style: tt.bodySmall?.copyWith(color: _testOk == false ? cs.error : cs.onSurface))),
                     ]),
             ),
           ),
@@ -492,6 +527,22 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
         ),
       );
 
+  Future<void> _editModelVision(Map<String, dynamic> model) async {
+    final value = await showDialog<String>(
+      context: context,
+      builder: (dialog) => SimpleDialog(title: Text(l10n.workspaceModelVision), children: [
+        for (final entry in {'auto': l10n.workspaceAutomatic, 'on': l10n.workspaceEnabled, 'off': l10n.workspaceDisabled}.entries)
+          SimpleDialogOption(onPressed: () => Navigator.pop(dialog, entry.key), child: Text(entry.value)),
+      ]),
+    );
+    if (!mounted || value == null) return;
+    setState(() {
+      final next = {...model};
+      if (value == 'auto') { next.remove('vision'); } else { next['vision'] = value == 'on'; }
+      _chosen[model['id'] as String] = next;
+    });
+  }
+
   Widget _customModels(BuildContext context) {
     final tt = Theme.of(context).textTheme;
     final cs = Theme.of(context).colorScheme;
@@ -506,6 +557,7 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
             InputChip(
               label: Text('${m['id']}'),
               avatar: m['reasoning'] == true ? const Icon(Icons.psychology_outlined, size: 16) : null,
+              onPressed: () => _editModelVision(m),
               onDeleted: () => setState(() => _chosen.remove(m['id'])),
             ),
         ]),
@@ -537,28 +589,33 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
           Text(l10n.providerOfferedCount(offered.length, _offeredFrom), style: tt.labelSmall?.copyWith(color: cs.onSurfaceVariant)),
         ]),
         const SizedBox(height: Space.xs),
-        Container(
+        // A Material surface, not a decoration, so the rows' ink stays visible.
+        ConstrainedBox(
           constraints: const BoxConstraints(maxHeight: 440),
-          decoration: BoxDecoration(color: cs.surfaceContainerLow, borderRadius: BorderRadius.circular(Corners.lg)),
-          child: offered.isEmpty
-              ? Padding(padding: const EdgeInsets.all(Space.lg), child: Text(l10n.providerNoMatch, style: tt.bodyMedium))
-              : ListView.builder(
-                  shrinkWrap: true,
-                  padding: const EdgeInsets.symmetric(vertical: Space.xs),
-                  itemCount: offered.length,
-                  itemBuilder: (context, i) {
-                    final m = offered[i];
-                    final on = _chosen.containsKey(m['id']);
-                    return CheckboxListTile(
-                      dense: true,
-                      value: on,
-                      controlAffinity: ListTileControlAffinity.leading,
-                      title: Text('${m['id']}', style: tt.bodyMedium),
-                      subtitle: m['known'] == false ? Text(l10n.providerNotInCatalog, style: tt.labelSmall?.copyWith(color: cs.outline)) : ModelBadges(m: m, dense: true),
-                      onChanged: (v) => setState(() => v == true ? _chosen['${m['id']}'] = m : _chosen.remove(m['id'])),
-                    );
-                  },
-                ),
+          child: Material(
+            color: cs.surfaceContainerLow,
+            borderRadius: BorderRadius.circular(Corners.lg),
+            clipBehavior: Clip.antiAlias,
+            child: offered.isEmpty
+                ? Padding(padding: const EdgeInsets.all(Space.lg), child: Text(l10n.providerNoMatch, style: tt.bodyMedium))
+                : ListView.builder(
+                    shrinkWrap: true,
+                    padding: const EdgeInsets.symmetric(vertical: Space.xs),
+                    itemCount: offered.length,
+                    itemBuilder: (context, i) {
+                      final m = offered[i];
+                      final on = _chosen.containsKey(m['id']);
+                      return CheckboxListTile(
+                        dense: true,
+                        value: on,
+                        controlAffinity: ListTileControlAffinity.leading,
+                        title: Text('${m['id']}', style: tt.bodyMedium),
+                        subtitle: m['known'] == false ? Text(l10n.providerNotInCatalog, style: tt.labelSmall?.copyWith(color: cs.outline)) : ModelBadges(m: m, dense: true),
+                        onChanged: (v) => setState(() => v == true ? _chosen['${m['id']}'] = m : _chosen.remove(m['id'])),
+                      );
+                    },
+                  ),
+          ),
         ),
       ],
       const SizedBox(height: Space.md),
@@ -598,7 +655,7 @@ class _Step extends StatelessWidget {
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Row(children: [
             AnimatedContainer(
-              duration: Motion.medium2,
+              duration: Motion.durationOf(context, Motion.medium2),
               width: 28,
               height: 28,
               decoration: BoxDecoration(color: done ? cs.primary : cs.secondaryContainer, shape: BoxShape.circle),

@@ -3,7 +3,7 @@
 // become relative file links or coursive-app:// deep links, bare [mm:ss]
 // timestamps become deep links, and \( \) / \[ \] math becomes $ / $$.
 //
-// The rules mirror prepareMarkdown and linkifyTimestamps in
+// The rules mirror prepareMarkdown and linkifyPlain in
 // app/lib/widgets/coursive_markdown.dart and timestamp_links.dart.
 package portable
 
@@ -45,9 +45,6 @@ type Converter struct {
 	// Use records a library file a converted document links to, so the
 	// exporter can copy it.
 	Use func(rel string)
-	// NoDeepLinks keeps timestamps and lecture links as plain text, for
-	// targets that only accept web links (Notion).
-	NoDeepLinks bool
 }
 
 // Doc identifies the document being converted.
@@ -170,7 +167,7 @@ func (c *Converter) links(s string, doc Doc) string {
 		g := coursiveLink.FindStringSubmatch(m)
 		return c.link(g[1] == "!", g[2], g[3], doc)
 	})
-	if doc.LectureID == "" || c.NoDeepLinks {
+	if doc.LectureID == "" {
 		return s
 	}
 	var b strings.Builder
@@ -235,7 +232,7 @@ func (c *Converter) link(image bool, label, raw string, doc Doc) string {
 			id = seg[0]
 		}
 		sec, err := strconv.ParseInt(q.Get("t"), 10, 64)
-		if id == "" || err != nil || c.NoDeepLinks {
+		if id == "" || err != nil {
 			return label
 		}
 		return fmt.Sprintf("[%s](%s)", label, LectureLink(id, sec))

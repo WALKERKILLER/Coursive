@@ -16,7 +16,10 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/walkerkiller/coursive/daemon/internal/canvasfiles"
+	"github.com/walkerkiller/coursive/daemon/internal/filecommit"
 	"github.com/walkerkiller/coursive/daemon/internal/pluginfabric"
+	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
 
 const StudyDocumentLimit = 32 << 20
@@ -38,6 +41,9 @@ type StudyCamera struct {
 	Z float64 `json:"z"`
 }
 type StudyObject struct {
+	Format          string            `json:"format,omitempty"`
+	ContentScale    float64           `json:"content_scale,omitempty"`
+	Rotation        float64           `json:"rotation,omitempty"`
 	QuarterTurns    int               `json:"quarter_turns,omitempty"`
 	ID              string            `json:"id"`
 	Type            string            `json:"type"`
@@ -47,6 +53,7 @@ type StudyObject struct {
 	W               float64           `json:"w"`
 	H               float64           `json:"h"`
 	Title           string            `json:"title"`
+	HeaderTitle     string            `json:"header_title,omitempty"`
 	Text            string            `json:"text,omitempty"`
 	Path            string            `json:"path,omitempty"`
 	Source          string            `json:"source,omitempty"`
@@ -61,10 +68,14 @@ type StudyObject struct {
 	Responses       map[string]string `json:"responses,omitempty"`
 	ConversationID  string            `json:"conversation_id,omitempty"`
 	Collapsed       bool              `json:"collapsed,omitempty"`
+	PositionLocked  bool              `json:"position_locked,omitempty"`
 	ExpandedH       float64           `json:"expanded_h,omitempty"`
+	FitContent      bool              `json:"fit_content,omitempty"`
 	SourceLectureID string            `json:"source_lecture_id,omitempty"`
 	OriginalPath    string            `json:"original_path,omitempty"`
+	PDFPaged        bool              `json:"pdf_paged,omitempty"`
 	PDFColumn       string            `json:"pdf_column,omitempty"`
+	Origin          *StudyOrigin      `json:"origin,omitempty"`
 }
 type StudyStroke struct {
 	ID      string       `json:"id"`
@@ -81,15 +92,16 @@ type StudyStroke struct {
 
 // StudyDocument is a lecture-local vector document, not a Markdown note. See spec 0019.
 type StudyDocument struct {
-	BaseHash    string            `json:"base_hash,omitempty"`
-	Version     int               `json:"version"`
-	Revision    int64             `json:"revision"`
-	Camera      StudyCamera       `json:"camera"`
-	Layers      []StudyLayer      `json:"layers"`
-	Objects     []StudyObject     `json:"objects"`
-	Strokes     []StudyStroke     `json:"strokes"`
-	Connections []StudyConnection `json:"connections,omitempty"`
-	AppliedRuns []string          `json:"applied_runs,omitempty"`
+	BaseHash      string            `json:"base_hash,omitempty"`
+	Version       int               `json:"version"`
+	Revision      int64             `json:"revision"`
+	Camera        StudyCamera       `json:"camera"`
+	Layers        []StudyLayer      `json:"layers"`
+	Objects       []StudyObject     `json:"objects"`
+	Strokes       []StudyStroke     `json:"strokes"`
+	Connections   []StudyConnection `json:"connections,omitempty"`
+	DeskDecisions []DeskDecision    `json:"desk_decisions,omitempty"`
+	AppliedRuns   []string          `json:"applied_runs,omitempty"`
 	// PluginObjects are what plugins put on the canvas, in the shared
 	// CanvasObject contract (docs/specs/0032-ui-extension-protocol.md). They
 	// need version 5, so an app that cannot show them refuses the document
@@ -112,34 +124,22 @@ func validStudyID(v string) bool {
 	return len(v) > 0 && len(v) <= 100 && !strings.ContainsAny(v, "/\\\x00")
 }
 
+func isStudyDir(rel string) bool {
+	return strings.HasPrefix(rel, "courses/") || strings.HasPrefix(rel, "notebooks/")
+}
+
 // checkedStudyDir rejects symlinks, including those that remain inside the root.
 func checkedStudyDir(root *os.Root, rel string, create bool) error {
-	if rel == "" || path.Clean(rel) != rel || strings.HasPrefix(rel, "/") || strings.Contains(rel, "\\") || !strings.HasPrefix(rel, "courses/") {
+	if !isStudyDir(rel) {
 		return ErrStudyInvalid
 	}
-	parts := strings.Split(rel, "/")
-	for i := range parts {
-		if parts[i] == ".." || parts[i] == "." || parts[i] == "" {
-			return ErrStudyInvalid
-		}
-		p := strings.Join(parts[:i+1], "/")
-		st, e := root.Lstat(p)
-		if os.IsNotExist(e) && create {
-			e = root.Mkdir(p, 0700)
-			if e == nil {
-				st, e = root.Lstat(p)
-			}
-		}
-		if e != nil {
-			return e
-		}
-		if !st.IsDir() || st.Mode()&os.ModeSymlink != 0 {
-			return ErrStudyInvalid
-		}
-	}
-	return nil
+	return checkedLibraryDir(root, rel, create)
 }
+
 func (l *Library) studyRoot(ctx context.Context, id string) (*os.Root, string, error) {
+	if InNotebook(ctx, id) {
+		return l.notebookRoot(id)
+	}
 	lec, e := l.Store.Lecture(ctx, id)
 	if e != nil {
 		return nil, "", e
@@ -149,54 +149,79 @@ func (l *Library) studyRoot(ctx context.Context, id string) (*os.Root, string, e
 		return nil, "", e
 	}
 	fail := func(e error) (*os.Root, string, error) { root.Close(); return nil, "", e }
-	if lec.Dir == "" {
-		c, e := l.Store.Course(ctx, lec.CourseID)
-		if e != nil {
-			return fail(e)
-		}
-		if c.Dir == "" {
-			c.Dir = "courses/" + l.courseDirName(c) + "-" + fmt.Sprintf("%x", sha256.Sum256([]byte(c.ID)))[:12]
-			if e = checkedStudyDir(root, c.Dir, true); e != nil {
-				return fail(e)
-			}
-			if e = seedStudyManifest(root, c.Dir+"/course.json", "coursive/course@1", c, nil); e != nil {
-				return fail(e)
-			}
-			if e = l.Store.SetCourseDir(ctx, c.ID, c.Dir); e != nil {
-				return fail(e)
-			}
-		}
-		lec.Dir = c.Dir + "/" + l.lectureDirName(lec) + "-" + fmt.Sprintf("%x", sha256.Sum256([]byte(lec.ID)))[:12]
+	if lec.Dir != "" {
 		if e = checkedStudyDir(root, lec.Dir, true); e != nil {
 			return fail(e)
 		}
-		if e = seedStudyManifest(root, lec.Dir+"/lecture.json", "coursive/lecture@1", lec, map[string]any{"begin_at": unixISO(lec.BeginAt), "end_at": unixISO(lec.EndAt), "duration_seconds": lec.DurationS, "course_title": c.Title}); e != nil {
-			return fail(e)
-		}
-		if e = l.Store.SetLectureDir(ctx, id, lec.Dir); e != nil {
-			return fail(e)
+		if _, e = root.Lstat(lec.Dir + "/lecture.json"); !os.IsNotExist(e) {
+			if e != nil {
+				return fail(e)
+			}
+			return root, lec.Dir, nil
 		}
 	}
-	if e = checkedStudyDir(root, lec.Dir, true); e != nil {
+	dir, e := l.ensureStudyLectureDir(ctx, root, id)
+	if e != nil {
 		return fail(e)
 	}
-	return root, lec.Dir, nil
+	return root, dir, nil
+}
+
+// First use and library downloads must agree on which directory owns a lecture.
+// This follows the studyMu -> mirrorMu order used by ApplySyncFiles.
+func (l *Library) ensureStudyLectureDir(ctx context.Context, root *os.Root, id string) (string, error) {
+	l.mirrorMu.Lock()
+	defer l.mirrorMu.Unlock()
+	if err := l.recoverMirrors(ctx); err != nil {
+		return "", err
+	}
+	lec, err := l.Store.Lecture(ctx, id)
+	if err != nil {
+		return "", err
+	}
+	if lec.Dir != "" {
+		if err := checkedStudyDir(root, lec.Dir, true); err != nil {
+			return "", err
+		}
+		// An unfinished download may have registered its directory without a manifest.
+		if _, err := root.Lstat(lec.Dir + "/lecture.json"); os.IsNotExist(err) {
+			return lec.Dir, l.writeLectureJSONLocked(ctx, id)
+		} else {
+			return lec.Dir, err
+		}
+	}
+	c, err := l.Store.Course(ctx, lec.CourseID)
+	if err != nil {
+		return "", err
+	}
+	if c.Dir == "" {
+		c.Dir = "courses/" + l.courseDirName(c) + "-" + fmt.Sprintf("%x", sha256.Sum256([]byte(c.ID)))[:12]
+		if err := checkedStudyDir(root, c.Dir, true); err != nil {
+			return "", err
+		}
+		manifest := struct {
+			store.Course
+			Schema string `json:"schema"`
+		}{Course: c, Schema: "coursive/course@1"}
+		if err := seedStudyManifest(root, c.Dir+"/course.json", c.ID, manifest); err != nil {
+			return "", err
+		}
+		if err := l.Store.SetCourseDir(ctx, c.ID, c.Dir); err != nil {
+			return "", err
+		}
+	}
+	lec.Dir = c.Dir + "/" + l.lectureDirName(lec) + "-" + fmt.Sprintf("%x", sha256.Sum256([]byte(lec.ID)))[:12]
+	if err := checkedStudyDir(root, lec.Dir, true); err != nil {
+		return "", err
+	}
+	if err := seedStudyManifest(root, lec.Dir+"/lecture.json", id, newLectureManifest(c, lec, nil)); err != nil {
+		return "", err
+	}
+	return lec.Dir, l.Store.SetLectureDir(ctx, id, lec.Dir)
 }
 
 // First-use manifests keep a streamed lecture discoverable when the SQLite index is rebuilt.
-func seedStudyManifest(root *os.Root, rel, schema string, record any, extra map[string]any) error {
-	b, e := json.Marshal(record)
-	if e != nil {
-		return e
-	}
-	var m map[string]any
-	if e = json.Unmarshal(b, &m); e != nil {
-		return e
-	}
-	m["schema"] = schema
-	for k, v := range extra {
-		m[k] = v
-	}
+func seedStudyManifest(root *os.Root, rel, id string, record any) error {
 	if st, statErr := root.Lstat(rel); statErr == nil {
 		if !st.Mode().IsRegular() {
 			return ErrStudyInvalid
@@ -206,54 +231,95 @@ func seedStudyManifest(root *os.Root, rel, schema string, record any, extra map[
 			return e
 		}
 		defer f.Close()
-		var old map[string]any
-		e = json.NewDecoder(io.LimitReader(f, 1<<20)).Decode(&old)
-		if e != nil || old["id"] != m["id"] {
+		var old struct {
+			ID string `json:"id"`
+		}
+		if e := json.NewDecoder(io.LimitReader(f, 1<<20)).Decode(&old); e != nil || old.ID != id {
 			return ErrStudyInvalid
 		}
 		return nil
 	} else if !os.IsNotExist(statErr) {
 		return statErr
 	}
-	b, e = json.Marshal(m)
+	b, e := json.Marshal(record)
 	if e != nil {
 		return e
 	}
-	return writeStudyBytes(root, rel, b)
+	return filecommit.PrivateBytes(root, rel, b)
 }
-func readStudy(root *os.Root, rel string) (StudyDocument, error) {
-	st, e := root.Lstat(rel)
-	if os.IsNotExist(e) {
-		return emptyStudy(), nil
+
+// legacyStudyFile is the single document that releases before the split file
+// set wrote. A canvas without a split file set opens from it; the first save
+// publishes the split set from that content and leaves the file in place.
+const legacyStudyFile = "study-canvas.json"
+
+func readStudy(root *os.Root, dir string) (StudyDocument, error) {
+	board, err := root.OpenRoot(dir)
+	if err != nil {
+		return StudyDocument{}, err
 	}
-	if e != nil {
-		return StudyDocument{}, e
-	}
-	if !st.Mode().IsRegular() {
-		return StudyDocument{}, ErrStudyInvalid
-	}
-	f, e := root.Open(rel)
-	if e != nil {
-		return StudyDocument{}, e
-	}
-	defer f.Close()
-	b, e := io.ReadAll(io.LimitReader(f, StudyDocumentLimit+1))
-	if e != nil {
-		return StudyDocument{}, e
-	}
-	if len(b) > StudyDocumentLimit {
-		return StudyDocument{}, ErrStudyLimit
+	defer board.Close()
+	var raw []byte
+	token := ""
+	if _, err = board.Lstat(canvasfiles.Directory); errors.Is(err, os.ErrNotExist) {
+		if raw, err = readLegacyStudy(board); err != nil || raw == nil {
+			return emptyStudy(), err
+		}
+	} else {
+		view, err := canvasfiles.Current(board)
+		if errors.Is(err, os.ErrNotExist) {
+			return emptyStudy(), nil
+		}
+		if errors.Is(err, canvasfiles.ErrIncomplete) || err == nil && view.Document == nil {
+			return StudyDocument{}, errors.Join(ErrStudyConflict, canvasfiles.ErrIncomplete)
+		}
+		if err != nil {
+			return StudyDocument{}, err
+		}
+		raw, token = view.Document, view.Token
 	}
 	var d StudyDocument
-	e = json.Unmarshal(b, &d)
-	if e != nil {
-		return d, fmt.Errorf("画布文件无法读取：%w", e)
+	if err := json.Unmarshal(raw, &d); err != nil {
+		return d, fmt.Errorf("画布文件无法读取：%w", err)
 	}
-	sum := sha256.Sum256(b)
-	d.BaseHash = hex.EncodeToString(sum[:])
+	d.Camera = emptyStudy().Camera
+	if strings.HasPrefix(dir, "notebooks/") {
+		d.Camera.Z = 1
+	}
+	d.BaseHash = token
 	return d, nil
 }
+
+// readLegacyStudy returns nil when the board has no legacy document.
+func readLegacyStudy(board *os.Root) ([]byte, error) {
+	st, err := board.Lstat(legacyStudyFile)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if !st.Mode().IsRegular() {
+		return nil, ErrStudyInvalid
+	}
+	f, err := board.Open(legacyStudyFile)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	b, err := io.ReadAll(io.LimitReader(f, StudyDocumentLimit+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(b) > StudyDocumentLimit {
+		return nil, ErrStudyLimit
+	}
+	return b, nil
+}
 func (l *Library) StudyCanvas(ctx context.Context, id string) (StudyDocument, error) {
+	if InNotebook(ctx, id) {
+		return l.NotebookCanvas(ctx, id, nil)
+	}
 	l.studyMu.Lock()
 	defer l.studyMu.Unlock()
 	r, dir, e := l.studyRoot(ctx, id)
@@ -261,9 +327,16 @@ func (l *Library) StudyCanvas(ctx context.Context, id string) (StudyDocument, er
 		return StudyDocument{}, e
 	}
 	defer r.Close()
-	return readStudy(r, dir+"/study-canvas.json")
+	return readStudy(r, dir)
 }
-func validateStudy(d StudyDocument, root *os.Root, dir string) error {
+
+const maxStudyObjects = 2000
+const maxStudyStrokes = 30000
+
+const studyPositionLockFormat = 8
+const deskDecisionFormat = 9
+
+func validateStudy(d StudyDocument, root *os.Root, dir string, standalone bool) error {
 	invalid := func(s string) error { return fmt.Errorf("%w：%s", ErrStudyInvalid, s) }
 	if len(d.AppliedRuns) > 256 {
 		return ErrStudyLimit
@@ -273,10 +346,10 @@ func validateStudy(d StudyDocument, root *os.Root, dir string) error {
 			return ErrStudyInvalid
 		}
 	}
-	if (d.Version < 1 || d.Version > 5) || d.Revision < 0 || !finite(d.Camera.X) || !finite(d.Camera.Y) || !finite(d.Camera.Z) || d.Camera.Z < 0.05 || d.Camera.Z > 8 {
-		return invalid("版本或视图")
+	if (d.Version < 1 || d.Version > deskDecisionFormat) || d.Revision < 0 {
+		return invalid("版本")
 	}
-	if len(d.Layers) < 1 || len(d.Layers) > 32 || len(d.Objects) > 2000 || len(d.Strokes) > 30000 {
+	if len(d.Layers) < 1 || len(d.Layers) > 32 || len(d.Objects) > maxStudyObjects || len(d.Strokes) > maxStudyStrokes {
 		return ErrStudyLimit
 	}
 	layers := map[string]bool{}
@@ -289,27 +362,39 @@ func validateStudy(d StudyDocument, root *os.Root, dir string) error {
 		}
 		layers[a.ID] = true
 	}
-	asset := func(p string) bool {
+	asset := func(p string, localCache bool) bool {
 		if p == "" {
 			return true
 		}
-		if !strings.HasPrefix(p, dir+"/study-assets/") || path.Clean(p) != p || strings.Contains(p, "\\") {
+		if !canvasfiles.PortablePath(p) || (!strings.HasPrefix(p, dir+"/study-assets/") && !(localCache && strings.HasPrefix(p, dir+"/.study-cache/"))) {
 			return false
 		}
-		if checkedStudyDir(root, path.Dir(p), false) != nil {
-			return false
+		if err := checkedStudyDir(root, path.Dir(p), false); err != nil {
+			return errors.Is(err, os.ErrNotExist)
 		}
-		st, e := root.Lstat(p)
-		return e == nil && st.Mode().IsRegular()
+		st, err := root.Lstat(p)
+		return errors.Is(err, os.ErrNotExist) || err == nil && st.Mode().IsRegular()
 	}
 	for _, a := range d.Objects {
-		if a.QuarterTurns < 0 || a.QuarterTurns > 3 || (a.QuarterTurns != 0 && (d.Version < 4 || a.Type != "image")) {
+		if a.Format != "" && (a.Type != "text" || (a.Format != "text" && a.Format != "markdown")) {
+			return invalid("卡片文字格式")
+		}
+		if a.PositionLocked && d.Version < studyPositionLockFormat {
+			return invalid("卡片位置锁定需要画布格式 8")
+		}
+		if a.ContentScale != 0 && (d.Version < 7 || !finite(a.ContentScale) || a.ContentScale < 0.05 || a.ContentScale > 20) {
+			return invalid("卡片比例或画布版本")
+		}
+		if a.QuarterTurns < 0 || a.QuarterTurns > 3 || (a.QuarterTurns != 0 && (d.Version < 4 || (d.Version < 6 && a.Type != "image"))) || !finite(a.Rotation) || math.Abs(a.Rotation) > math.Pi || (a.Rotation != 0 && d.Version < 6) {
 			return invalid("旋转角度或画布版本")
 		}
 		if a.PDFColumn != "" && !validStudyID(a.PDFColumn) {
 			return invalid("PDF 列标识")
 		}
-		if !validStudyID(a.ID) || ids[a.ID] || !layers[a.Layer] || !finite(a.X) || !finite(a.Y) || !finite(a.W) || !finite(a.H) || a.W < 24 || a.H < 24 || a.W > 100000 || a.H > 100000 || len(a.Title) > 960 || len(a.Text) > 800000 || !utf8.ValidString(a.Text) || !asset(a.Path) || !asset(a.Source) {
+		if a.Origin != nil && !a.Origin.valid() {
+			return invalid("卡片来源")
+		}
+		if !validStudyID(a.ID) || ids[a.ID] || !layers[a.Layer] || !finite(a.X) || !finite(a.Y) || !finite(a.W) || !finite(a.H) || a.W < 24 || a.H < 24 || a.W > 100000 || a.H > 100000 || len(a.Title) > 960 || len(a.HeaderTitle) > 960 || len(a.Text) > 800000 || !utf8.ValidString(a.Text) || !asset(a.Path, a.Type == "pdfdoc") || !asset(a.Source, false) {
 			return invalid("卡片或素材引用")
 		}
 		if a.Type == "conversation" && !validStudyID(a.ConversationID) {
@@ -326,10 +411,10 @@ func validateStudy(d StudyDocument, root *os.Root, dir string) error {
 		if a.Page < 0 || a.PageCount < 0 || a.PageCount > 5000 || len(a.TextBoxes) > 20000 {
 			return invalid("文档页码或文字位置")
 		}
-		if a.Type == "pdfdoc" && (!finite(a.PageAspect) || a.PageAspect <= 0 || a.Source == "" || a.Path == "" || a.Page < 1 || a.Page > a.PageCount) {
+		if a.Type == "pdfdoc" && (!finite(a.PageAspect) || a.PageAspect <= 0 || a.Source == "" || a.Page < 1 || a.Page > a.PageCount) {
 			return invalid("分页文档")
 		}
-		if (a.Type == "image" || a.Type == "pdf" || a.Type == "video") && a.Path == "" && !(a.Type == "video" && a.OriginalPath != "") {
+		if (a.Type == "image" || a.Type == "pdf" || a.Type == "video") && a.Path == "" && !(a.Type == "video" && (a.OriginalPath != "" || (a.Generation == "desk-lecture" && validStudyID(a.DocumentID)))) {
 			return invalid("缺少素材")
 		}
 		if a.Type == "lecture" {
@@ -344,8 +429,8 @@ func validateStudy(d StudyDocument, root *os.Root, dir string) error {
 			return e
 		}
 	}
-	if lectures != 1 {
-		return invalid("须保留一张课次视频卡片")
+	if standalone && lectures != 0 {
+		return invalid("独立画布包含录课")
 	}
 	n := 0
 	for _, a := range d.Strokes {
@@ -383,7 +468,7 @@ func validateStudy(d StudyDocument, root *os.Root, dir string) error {
 	if len(d.PluginObjects) > 0 && d.Version < 5 {
 		return invalid("插件对象需要画布版本 5")
 	}
-	if len(d.Objects)+len(d.PluginObjects) > 2000 {
+	if len(d.Objects)+len(d.PluginObjects) > maxStudyObjects {
 		return ErrStudyLimit
 	}
 	for _, o := range d.PluginObjects {
@@ -398,9 +483,19 @@ func validateStudy(d StudyDocument, root *os.Root, dir string) error {
 	if len(d.Connections) > 4000 {
 		return ErrStudyLimit
 	}
+	validEdge := func(edge string) bool {
+		switch edge {
+		case "", "top", "right", "bottom", "left":
+			return true
+		}
+		return false
+	}
 	for _, c := range d.Connections {
 		if !validStudyID(c.ID) || ids[c.ID] || !objects[c.From] || !objects[c.To] || c.From == c.To || len(c.Label) > 960 {
 			return invalid("知识关联")
+		}
+		if !validEdge(c.FromEdge) || !validEdge(c.ToEdge) || (c.FromEdge == "") != (c.ToEdge == "") {
+			return invalid("连线端点")
 		}
 		ids[c.ID] = true
 	}
@@ -414,42 +509,82 @@ func (l *Library) SaveStudyCanvas(ctx context.Context, id string, d StudyDocumen
 		return d, e
 	}
 	defer r.Close()
-	old, e := readStudy(r, dir+"/study-canvas.json")
+	return l.saveStudy(ctx, r, dir, id, d)
+}
+
+func (l *Library) saveStudy(ctx context.Context, r *os.Root, dir, id string, d StudyDocument) (StudyDocument, error) {
+	return l.saveStudyDecision(ctx, r, dir, id, d, nil)
+}
+
+func (l *Library) saveStudyDecision(ctx context.Context, r *os.Root, dir, id string, d StudyDocument, decision *DeskDecision, patches ...canvasfiles.DeskPatch) (StudyDocument, error) {
+	old, e := readStudy(r, dir)
 	if e != nil {
 		return d, e
 	}
 	if old.Revision != d.Revision || d.BaseHash != "" && d.BaseHash != old.BaseHash {
 		return d, ErrStudyConflict
 	}
-	for _, object := range d.Objects {
-		if object.Type == "video" && object.OriginalPath != "" && object.Path == "" {
-			f, err := l.StudyCourseSource(ctx, id, object.OriginalPath)
-			if err != nil {
-				return d, err
+	// Decisions are daemon-owned. Ordinary card edits cannot erase or forge receipts.
+	d.DeskDecisions = old.DeskDecisions
+	if decision != nil {
+		d.Version = max(d.Version, deskDecisionFormat)
+		d.DeskDecisions = append([]DeskDecision(nil), old.DeskDecisions...)
+		replaced := false
+		for i, current := range d.DeskDecisions {
+			if current.ID == decision.ID {
+				d.DeskDecisions[i] = *decision
+				replaced = true
+				break
 			}
-			f.Close()
+		}
+		if !replaced {
+			d.DeskDecisions = append(d.DeskDecisions, *decision)
 		}
 	}
-	if e = validateStudy(d, r, dir); e != nil {
+	for _, object := range d.Objects {
+		if id == "" {
+			switch object.Type {
+			case "text", "pdf", "pdfdoc", "image", "video", "conversation":
+			case "practice":
+				if object.Generation != "desk-quiz" || !validStudyID(object.DocumentID) {
+					return d, ErrStudyInvalid
+				}
+			default:
+				return d, ErrStudyInvalid
+			}
+			if object.OriginalPath != "" || object.SourceLectureID != "" || object.Generation == "linked-note" {
+				return d, ErrStudyInvalid
+			}
+			for _, a := range object.Sources {
+				if (a.WorkspaceID != "" && a.WorkspaceID != path.Base(dir)) || a.SourceLectureID != "" || a.OriginalPath != "" {
+					return d, ErrStudyInvalid
+				}
+			}
+		}
+		if object.Type == "video" && object.OriginalPath != "" && object.Path == "" {
+			f, err := l.StudyCourseSource(ctx, id, object.OriginalPath)
+			if err != nil && !errors.Is(err, os.ErrNotExist) {
+				return d, err
+			}
+			if f != nil {
+				f.Close()
+			}
+		}
+	}
+	if e = validateStudy(d, r, dir, id == ""); e != nil {
 		return d, e
 	}
 	if old.Version > d.Version {
 		return d, ErrStudyInvalid
 	}
-	if old.Version < d.Version && old.Revision > 0 {
-		previous, err := r.ReadFile(dir + "/study-canvas.json")
-		if err != nil {
-			return d, err
-		}
-		backup := dir + fmt.Sprintf("/study-canvas.pre-v%d.json", d.Version)
-		if _, err = r.Lstat(backup); os.IsNotExist(err) {
-			if err = writeStudyBytes(r, backup, previous); err != nil {
-				return d, err
+	if d.Version < studyPositionLockFormat {
+		for _, card := range old.Objects {
+			if card.PositionLocked {
+				return d, ErrStudyInvalid
 			}
-		} else if err != nil {
-			return d, err
 		}
 	}
+	d.Camera = old.Camera
 	d.Revision++
 	d.BaseHash = ""
 	b, e := json.Marshal(d)
@@ -459,29 +594,25 @@ func (l *Library) SaveStudyCanvas(ctx context.Context, id string, d StudyDocumen
 	if len(b) > StudyDocumentLimit {
 		return d, ErrStudyLimit
 	}
-	e = writeStudyBytes(r, dir+"/study-canvas.json", b)
-	sum := sha256.Sum256(b)
-	d.BaseHash = hex.EncodeToString(sum[:])
-	return d, e
-}
-func writeStudyBytes(r *os.Root, rel string, b []byte) error {
-	tmp := rel + "." + studyID() + ".tmp"
-	f, e := r.OpenFile(tmp, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+	board, e := r.OpenRoot(dir)
 	if e != nil {
-		return e
+		return d, e
 	}
-	defer r.Remove(tmp)
-	_, e = f.Write(b)
-	if e == nil {
-		e = f.Sync()
+	defer board.Close()
+	var v canvasfiles.View
+	if decision != nil {
+		v, e = canvasfiles.SaveDeskChange(board, old.BaseHash, decision.ID, b, patches...)
+	} else {
+		v, e = canvasfiles.SaveCurrent(board, old.BaseHash, b)
 	}
-	if c := f.Close(); e == nil {
-		e = c
+	if errors.Is(e, canvasfiles.ErrConflict) || errors.Is(e, canvasfiles.ErrIncomplete) {
+		return d, errors.Join(ErrStudyConflict, e)
 	}
 	if e != nil {
-		return e
+		return d, e
 	}
-	return r.Rename(tmp, rel)
+	d.BaseHash = v.Token
+	return d, nil
 }
 
 type StudyImport struct {
@@ -490,12 +621,34 @@ type StudyImport struct {
 
 // ImportStudyAsset converts in a private temporary directory and publishes the entire asset set with one rename.
 func (l *Library) ImportStudyAsset(ctx context.Context, id, name string, reader io.Reader) (StudyImport, error) {
-	return l.importStudyAsset(ctx, id, name, reader, false)
+	return l.importStudyAsset(ctx, id, name, reader, false, false)
 }
 func (l *Library) ImportStudyModule(ctx context.Context, id, name string, reader io.Reader) (StudyImport, error) {
-	return l.importStudyAsset(ctx, id, name, reader, true)
+	return l.importStudyAsset(ctx, id, name, reader, true, false)
 }
-func (l *Library) importStudyAsset(ctx context.Context, id, name string, reader io.Reader, paged bool) (StudyImport, error) {
+func (l *Library) ImportNotebookAsset(ctx context.Context, id, name string, reader io.Reader, paged bool) (StudyImport, error) {
+	return l.importStudyAsset(ctx, id, name, reader, paged, true)
+}
+func (l *Library) importStudyAsset(ctx context.Context, id, name string, reader io.Reader, paged, standalone bool) (StudyImport, error) {
+	l.studyMu.Lock()
+	var r *os.Root
+	var dir string
+	var e error
+	if standalone {
+		r, dir, e = l.notebookRoot(id)
+	} else {
+		r, dir, e = l.studyRoot(ctx, id)
+	}
+	l.studyMu.Unlock()
+	if e != nil {
+		return StudyImport{}, e
+	}
+	defer r.Close()
+	return l.importStudyAssetAt(ctx, r, dir, name, reader, paged, nil)
+}
+
+// A draft records only newly published, private batches for rollback by its owning decision.
+func (l *Library) importStudyAssetAt(ctx context.Context, r *os.Root, dir, name string, reader io.Reader, paged bool, created *[]string) (StudyImport, error) {
 	var out StudyImport
 	ext := strings.ToLower(filepath.Ext(name))
 	kind := ""
@@ -504,20 +657,24 @@ func (l *Library) importStudyAsset(ctx context.Context, id, name string, reader 
 		kind = "image"
 	case ".pdf":
 		kind = "pdf"
-	case ".txt", ".md", ".markdown":
+	case ".txt", ".md", ".markdown", ".vtt", ".srt":
 		kind = "text"
-	case ".mp4", ".mov", ".m4v", ".webm", ".mkv":
+	case ".doc", ".docx", ".ppt", ".pptx":
+		kind = "office"
+	case ".mp4", ".mov", ".m4v", ".webm", ".mkv", ".m4a", ".wav", ".ogg", ".mp3":
 		kind = "video"
 	default:
-		return out, fmt.Errorf("%w：支持 PDF、图片、TXT/Markdown 和视频", ErrStudyInvalid)
+		kind = "file"
+		if len(ext) > 20 || strings.Trim(ext, ".abcdefghijklmnopqrstuvwxyz0123456789_+-") != "" || ext == "." {
+			ext = ".bin"
+		}
 	}
-	l.studyMu.Lock()
-	r, dir, e := l.studyRoot(ctx, id)
-	l.studyMu.Unlock()
-	if e != nil {
-		return out, e
+	if kind == "office" {
+		return l.importOriginal(ctx, r, dir, name, ext, "text", reader, created)
 	}
-	defer r.Close()
+	if kind == "video" || kind == "file" {
+		return l.importOriginal(ctx, r, dir, name, ext, kind, reader, created)
+	}
 	temp, e := os.MkdirTemp("", "coursive-study-import-")
 	if e != nil {
 		return out, e
@@ -556,10 +713,13 @@ func (l *Library) importStudyAsset(ctx context.Context, id, name string, reader 
 			return out, fmt.Errorf("%w：文字文件须为 UTF-8", ErrStudyInvalid)
 		}
 		object.Text = string(b)
+		if ext == ".md" || ext == ".markdown" || longReadingText(object.Text) {
+			object.W, object.H = 600, 850
+		}
 		out.Objects = []StudyObject{object}
 	case "pdf":
 		if paged {
-			page, e := renderStudyPage(ctx, source, temp, 1)
+			page, e := l.renderPage(ctx, source, temp, 1)
 			if e != nil {
 				return out, e
 			}
@@ -575,7 +735,7 @@ func (l *Library) importStudyAsset(ctx context.Context, id, name string, reader 
 			out.Objects = []StudyObject{object}
 			break
 		}
-		if e = renderStudyPDF(ctx, source, temp); e != nil {
+		if e = l.renderPDF(ctx, source, temp); e != nil {
 			return out, e
 		}
 		b, e := os.ReadFile(filepath.Join(temp, "pages.json"))
@@ -609,7 +769,8 @@ func (l *Library) importStudyAsset(ctx context.Context, id, name string, reader 
 			a.Y = float64(i) * (a.H + 50)
 			out.Objects = append(out.Objects, a)
 		}
-	default:
+	case "image":
+		object.W, object.H = imageReadingSize(source)
 		object.Path = "source" + ext
 		out.Objects = []StudyObject{object}
 	}
@@ -632,7 +793,7 @@ func (l *Library) importStudyAsset(ctx context.Context, id, name string, reader 
 		if en.IsDir() || en.Type()&os.ModeSymlink != 0 {
 			return out, ErrStudyInvalid
 		}
-		if en.Name() == "pages.json" {
+		if en.Name() == "pages.json" || paged && kind == "pdf" && en.Name() != "source"+ext {
 			continue
 		}
 		s, e := en.Info()
@@ -668,8 +829,27 @@ func (l *Library) importStudyAsset(ctx context.Context, id, name string, reader 
 	if e = r.Rename(stage, dest); e != nil {
 		return out, e
 	}
+	if created != nil {
+		*created = append(*created, dest)
+	}
 	for i := range out.Objects {
-		if out.Objects[i].Path != "" {
+		if paged && kind == "pdf" {
+			card := &out.Objects[i]
+			if err := checkedStudyDir(r, studyPDFCacheDir(dir, dest+"/source"+ext), true); err != nil {
+				return out, err
+			}
+			if created != nil {
+				*created = append(*created, studyPDFCacheDir(dir, dest+"/source"+ext))
+			}
+			b, err := os.ReadFile(filepath.Join(temp, card.Path))
+			if err != nil {
+				return out, err
+			}
+			card.Path = studyPDFCacheDir(dir, dest+"/source"+ext) + "/" + card.Path
+			if err = filecommit.PrivateBytes(r, card.Path, b); err != nil {
+				return out, err
+			}
+		} else if out.Objects[i].Path != "" {
 			out.Objects[i].Path = dest + "/" + out.Objects[i].Path
 		}
 		out.Objects[i].Source = dest + "/source" + ext
@@ -686,8 +866,15 @@ func (l *Library) StudySource(ctx context.Context, id, rel string) (*os.File, er
 		return nil, e
 	}
 	defer r.Close()
-	if path.Clean(rel) != rel || !strings.HasPrefix(rel, dir+"/") || checkedStudyDir(r, path.Dir(rel), false) != nil {
+	return openStudySource(r, dir, rel)
+}
+
+func openStudySource(r *os.Root, dir, rel string) (*os.File, error) {
+	if !canvasfiles.PortablePath(rel) || !strings.HasPrefix(rel, dir+"/") {
 		return nil, ErrStudyInvalid
+	}
+	if err := checkedStudyDir(r, path.Dir(rel), false); err != nil {
+		return nil, err
 	}
 	st, e := r.Lstat(rel)
 	if e != nil {

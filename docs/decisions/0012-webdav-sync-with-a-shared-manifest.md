@@ -1,7 +1,7 @@
 # WebDAV sync keeps a shared manifest and a per-device base
 
 ## Status
-Proposed
+Superseded by [0104](0104-full-library-sync.md)
 Class: feature
 
 ## Context and Problem Statement

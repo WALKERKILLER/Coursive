@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -17,14 +18,28 @@ import (
 	"golang.org/x/net/webdav"
 )
 
+type webdavRoundTrip func(*http.Request) (*http.Response, error)
+
+func (f webdavRoundTrip) RoundTrip(req *http.Request) (*http.Response, error) {
+	return f(req)
+}
+
 func davServer(t *testing.T) *httptest.Server {
-	h := &webdav.Handler{Prefix: "/dav", FileSystem: webdav.NewMemFS(), LockSystem: webdav.NewMemLS()}
+	return davServerForAccounts(t, map[string]string{"me": "secret"})
+}
+
+func davServerForAccounts(t *testing.T, accounts map[string]string) *httptest.Server {
+	files := make(map[string]*webdav.Handler, len(accounts))
+	for user := range accounts {
+		files[user] = &webdav.Handler{Prefix: "/dav", FileSystem: webdav.NewMemFS(), LockSystem: webdav.NewMemLS()}
+	}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if u, p, ok := r.BasicAuth(); !ok || u != "me" || p != "secret" {
+		user, pass, auth := r.BasicAuth()
+		if h := files[user]; auth && h != nil && pass == accounts[user] {
+			h.ServeHTTP(w, r)
+		} else {
 			w.WriteHeader(http.StatusUnauthorized)
-			return
 		}
-		h.ServeHTTP(w, r)
 	}))
 	t.Cleanup(srv.Close)
 	return srv
@@ -43,13 +58,14 @@ func newDevice(t *testing.T) *device {
 		App:    "test",
 		Seal:   func(s string) (string, error) { return "sealed:" + s, nil },
 		Unseal: func(s string) (string, error) { return strings.TrimPrefix(s, "sealed:"), nil },
-		Changed: func(_ context.Context, lib, data bool) {
-			if lib {
+		Changed: func(_ context.Context, scope RefreshScope) RefreshScope {
+			if scope.Library {
 				d.changedLib++
 			}
-			if data {
+			if scope.Assistant {
 				d.changedData++
 			}
+			return RefreshScope{}
 		},
 	}
 	os.MkdirAll(d.Roots.Library, 0o755)
@@ -92,8 +108,55 @@ func (d *device) sync(t *testing.T) Result {
 func connect(t *testing.T, d *device, url string, media bool) {
 	t.Helper()
 	pass := "secret"
-	if _, err := d.Configure(context.Background(), Settings{URL: url + "/dav", User: "me", Pass: &pass, Folder: "Coursive/备份", Media: media}); err != nil {
+	if _, err := d.Configure(context.Background(), Settings{URL: url + "/dav", User: "me", Pass: &pass, Folder: "Coursive/备份", Video: &media}); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestWebDAVSettingsFailurePreservesPendingSyncAndMediaBaseline(t *testing.T) {
+	srv := davServer(t)
+	d := newDevice(t)
+	password := "secret"
+	in := Settings{URL: srv.URL + "/dav", User: "me", Pass: &password, Auto: true, Video: new(true)}
+	if _, err := d.Configure(t.Context(), in); err != nil {
+		t.Fatal(err)
+	}
+	const media = "library/courses/course/lecture/video.mp4"
+	d.mu.Lock()
+	d.cfg.Base = map[string]Entry{media: {}}
+	d.mu.Unlock()
+	d.Soon(t.Context())
+	d.mu.Lock()
+	pending := d.pendingSync
+	d.mu.Unlock()
+	t.Cleanup(func() {
+		d.mu.Lock()
+		defer d.mu.Unlock()
+		d.cancelPendingSyncLocked()
+	})
+	if pending == nil {
+		t.Fatal("missing pending sync")
+	}
+	if err := os.Rename(d.path(), d.path()+".previous"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(d.path(), 0700); err != nil {
+		t.Fatal(err)
+	}
+	in.Auto, in.Video, in.Pass = false, new(false), nil
+	if _, err := d.Configure(t.Context(), in); !errors.Is(err, errConfigSave) {
+		t.Fatalf("WebDAV settings save: %v", err)
+	}
+	if _, err := d.SetAuto(false); !errors.Is(err, errConfigSave) {
+		t.Fatalf("automatic sync settings save: %v", err)
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if !d.cfg.Auto || !*d.cfg.Video || d.pendingSync != pending || d.pass != password {
+		t.Fatal("failed save changed WebDAV settings, credentials or pending sync")
+	}
+	if _, ok := d.cfg.Base[media]; !ok {
+		t.Fatal("failed save discarded the live media baseline")
 	}
 }
 
@@ -101,6 +164,7 @@ func TestScopeKeepsSecretsAndScratchOut(t *testing.T) {
 	r := Roots{Library: "/lib", Data: "/data"}
 	for _, p := range []string{
 		"library/../x", "library/.cache/1.mp4", "library/library.db", "library/a/video.mp4.part",
+		"library/courses/course/lecture/video.mp4.part.json", "library/courses/course/lecture/courseware/original.pdf.part.json",
 		"data/seal.key", "data/session.json", "data/agent/keys.json", "data/agent/auth.json", "data/agent/models.json",
 		"data/agent/plugins/x/storage.json", "/etc/passwd", "library//a", "library/a/../../b",
 	} {
@@ -115,6 +179,205 @@ func TestScopeKeepsSecretsAndScratchOut(t *testing.T) {
 	}
 }
 
+func TestWebDAVRefreshesLocallyMergedLogEvenWhenUploadIsCanceled(t *testing.T) {
+	for _, canceled := range []bool{false, true} {
+		name := "uploaded"
+		if canceled {
+			name = "canceled"
+		}
+		t.Run(name, func(t *testing.T) {
+			url := davServer(t).URL
+			a, b := newDevice(t), newDevice(t)
+			connect(t, a, url, false)
+			connect(t, b, url, false)
+			const file = "data/agent/sessions/focus.jsonl"
+			const before = "{\"id\":\"first\",\"type\":\"session\"}\n"
+			a.write(t, file, before, time.Hour)
+			a.sync(t)
+			b.sync(t)
+			a.write(t, file, before+"{\"id\":\"peer\"}\n", 5*time.Minute)
+			b.write(t, file, before+"{\"id\":\"local\"}\n", time.Minute)
+			a.sync(t)
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			if canceled {
+				b.HC = &http.Client{Transport: webdavRoundTrip(func(req *http.Request) (*http.Response, error) {
+					if req.Method == http.MethodPut && strings.Contains(req.URL.Path, "/devices/") {
+						cancel()
+						return nil, context.Canceled
+					}
+					return http.DefaultTransport.RoundTrip(req)
+				})}
+			}
+			const want = before + "{\"id\":\"local\"}\n{\"id\":\"peer\"}\n"
+			refreshes := 0
+			b.Changed = func(ctx context.Context, scope RefreshScope) RefreshScope {
+				refreshes++
+				if ctx.Err() != nil || scope.Library || !scope.Assistant || b.read(file) != want {
+					t.Errorf("refresh saw the wrong change: scope=%+v err=%v body=%q", scope, ctx.Err(), b.read(file))
+				}
+				if _, ok := ctx.Deadline(); !ok {
+					t.Error("refresh has no deadline")
+				}
+				return RefreshScope{}
+			}
+			if _, err := b.Sync(ctx); (canceled && !errors.Is(err, context.Canceled)) || (!canceled && err != nil) {
+				t.Fatalf("sync error = %v", err)
+			}
+			if b.read(file) != want || refreshes != 1 {
+				t.Fatalf("local merge = %q, refresh count = %d", b.read(file), refreshes)
+			}
+		})
+	}
+}
+
+func TestWebDAVConnectionStaysStableDuringManifestPublication(t *testing.T) {
+	url := davServerForAccounts(t, map[string]string{"me": "secret", "other": "other-secret"}).URL
+	d := newDevice(t)
+	connect(t, d, url, true)
+	const note = "library/notes/local.md"
+	d.write(t, note, "local review note", time.Hour)
+	started := make(chan struct{}, 1)
+	resume := make(chan struct{})
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	d.HC = &http.Client{Transport: webdavRoundTrip(func(req *http.Request) (*http.Response, error) {
+		if req.Method == http.MethodPut && strings.Contains(req.URL.Path, "/devices/") {
+			started <- struct{}{}
+			select {
+			case <-resume:
+			case <-req.Context().Done():
+				return nil, req.Context().Err()
+			}
+		}
+		return http.DefaultTransport.RoundTrip(req)
+	})}
+	done := make(chan error, 1)
+	go func() {
+		_, err := d.Sync(ctx)
+		done <- err
+	}()
+	select {
+	case <-started:
+	case <-ctx.Done():
+		t.Fatal("sync did not reach manifest publication")
+	}
+	next := Settings{URL: url + "/dav", Folder: "Another collection", User: "me", Video: new(false)}
+	if _, err := d.Configure(ctx, next); !errors.Is(err, ErrBusy) {
+		t.Errorf("configuration changed during publication: %v", err)
+	}
+	if err := d.Disconnect(); !errors.Is(err, ErrBusy) {
+		t.Errorf("connection disconnected during publication: %v", err)
+	}
+	close(resume)
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	if st := d.Status(); st.Folder != "Coursive/备份" || !*st.Video || st.Files != 1 || st.Last == nil {
+		t.Errorf("finished round attached to the wrong connection: %+v", st)
+	}
+	unchanged := Settings{URL: url + "/dav/", Folder: "/Coursive/备份/", User: " me ", Video: new(true)}
+	if st, err := d.Configure(ctx, unchanged); err != nil || st.Files != 1 || st.Last == nil {
+		t.Fatalf("saving the same connection lost its baseline: %+v, %v", st, err)
+	}
+	st, err := d.Configure(ctx, next)
+	if err != nil || st.Folder != next.Folder || *st.Video || st.Files != 0 || st.Last != nil {
+		t.Fatalf("connection did not start with a fresh baseline: %+v, %v", st, err)
+	}
+	if res := d.sync(t); res.Uploaded != 1 {
+		t.Fatalf("new collection did not establish its own baseline: %+v", res)
+	}
+	pass := "other-secret"
+	next.User, next.Pass = "other", &pass
+	st, err = d.Configure(ctx, next)
+	if err != nil || st.User != "other" || st.Files != 0 || st.Last != nil {
+		t.Fatalf("account inherited the previous user's baseline: %+v, %v", st, err)
+	}
+	if err := d.Disconnect(); err != nil || d.Status().Configured {
+		t.Fatalf("idle disconnect failed: %v", err)
+	}
+	if got := d.read(note); got != "local review note" {
+		t.Fatalf("disconnect changed the working file: %q", got)
+	}
+}
+
+func TestWebDAVProtocolSwitchKeepsLocalFiles(t *testing.T) {
+	url := davServer(t).URL
+	d := newDevice(t)
+	pass := "secret"
+	ctx := t.Context()
+	const note = "library/courses/pilot/note.md"
+	d.write(t, "library/courses/pilot/course.json", `{"id":"pilot","title":"Review"}`, time.Hour)
+	d.write(t, note, "local review note", time.Hour)
+	in := Settings{Kind: "folder", URL: url + "/dav", Folder: "Coursive", User: "me", Pass: &pass}
+	if _, err := d.Configure(ctx, in); err != nil {
+		t.Fatal(err)
+	}
+	if before := d.sync(t); before.Uploaded == 0 || d.Status().Files == 0 {
+		t.Fatalf("folder transport did not establish a baseline: %+v", before)
+	}
+	in.Kind = "webdav"
+	st, err := d.Configure(ctx, in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.Files != 2 || st.Last == nil {
+		t.Errorf("plain WebDAV lost the folder protocol baseline: %+v", st)
+	}
+	if after := d.sync(t); after.Deleted != 0 || after.Uploaded != 0 || d.read(note) != "local review note" {
+		t.Fatalf("a first sync removed local data after switching protocols: %+v, note=%q", after, d.read(note))
+	}
+	in.Kind = "folder"
+	if st, err := d.Configure(ctx, in); err != nil || st.Files != 2 || st.Last == nil {
+		t.Fatalf("folder lost the plain WebDAV status: %+v, %v", st, err)
+	}
+	if after := d.sync(t); after.Deleted != 0 || d.read(note) != "local review note" {
+		t.Fatalf("switching back removed local data: %+v, note=%q", after, d.read(note))
+	}
+}
+
+func TestRefreshRetryOnlyReopensTheFailedScope(t *testing.T) {
+	d := newDevice(t)
+	all := RefreshScope{Library: true, Assistant: true}
+	want := RefreshScope{Library: true}
+	d.Changed = func(_ context.Context, scope RefreshScope) RefreshScope {
+		if scope != all {
+			t.Fatalf("initial refresh = %+v", scope)
+		}
+		return want
+	}
+	if failed := d.RefreshFiles(t.Context(), all); failed != want {
+		t.Fatalf("failed scopes = %+v, want %+v", failed, want)
+	}
+	if err := d.Disconnect(); err != nil {
+		t.Fatal(err)
+	}
+	other := &Service{Roots: Roots{Library: t.TempDir(), Data: d.Roots.Data}}
+	other.Changed = func(_ context.Context, scope RefreshScope) RefreshScope {
+		t.Fatalf("pending refresh targeted a different library: %+v", scope)
+		return RefreshScope{}
+	}
+	other.RefreshFiles(t.Context(), RefreshScope{})
+	resumed := &device{Service: &Service{Roots: d.Roots, Seal: d.Seal, Unseal: d.Unseal}}
+	connect(t, resumed, davServer(t).URL, false)
+	calls := 0
+	resumed.Changed = func(_ context.Context, scope RefreshScope) RefreshScope {
+		calls++
+		if scope != want {
+			t.Fatalf("retry reloaded an unaffected reader: %+v", scope)
+		}
+		return RefreshScope{}
+	}
+	for range 2 {
+		if r := resumed.sync(t); r.Downloaded+r.Uploaded+r.Deleted != 0 || r.Partial || len(r.Errors) != 0 {
+			t.Fatalf("refresh changed a transfer-free WebDAV round: %+v", r)
+		}
+	}
+	if calls != 1 {
+		t.Fatalf("expected one retry across independent service instances, got %d", calls)
+	}
+}
+
 func TestWebDAVSyncBetweenDevices(t *testing.T) {
 	srv := davServer(t)
 	a, b := newDevice(t), newDevice(t)
@@ -124,7 +387,7 @@ func TestWebDAVSyncBetweenDevices(t *testing.T) {
 	a.write(t, "library/notes/一.md", "first", time.Hour)
 	a.write(t, "library/notes/二.md", "second", time.Hour)
 	a.write(t, "library/courses/c/l/video.mp4", "big", time.Hour)
-	a.write(t, "data/agent/sessions/s1.jsonl", "{}\n", time.Hour)
+	a.write(t, "data/agent/sessions/s1.jsonl", "{\"type\":\"session\",\"id\":\"s1\"}\n", time.Hour)
 	os.MkdirAll(filepath.Join(a.Roots.Library, ".cache"), 0o755)
 	os.WriteFile(filepath.Join(a.Roots.Library, ".cache", "x.mp3"), []byte("scratch"), 0o644)
 	if res := a.sync(t); res.Uploaded != 3 {
@@ -148,7 +411,7 @@ func TestWebDAVSyncBetweenDevices(t *testing.T) {
 	if a.read("library/notes/一.md") != "edited on b" || a.read("library/notes/二.md") != "<missing>" {
 		t.Fatalf("a = %q, %q", a.read("library/notes/一.md"), a.read("library/notes/二.md"))
 	}
-	trash, _ := filepath.Glob(filepath.Join(a.Roots.Library, TrashDir, "*", "notes", "二.md"))
+	trash, _ := filepath.Glob(filepath.Join(a.Roots.Library, TrashDir, "*", "library", "notes", "二.md"))
 	if len(trash) != 1 {
 		t.Fatal("deleted file not kept in the trash")
 	}
@@ -158,12 +421,8 @@ func TestWebDAVSyncBetweenDevices(t *testing.T) {
 	b.write(t, "library/notes/一.md", "newer edit on b", time.Minute)
 	a.sync(t)
 	res := b.sync(t)
-	if res.Conflicts != 1 || res.ConflictDir == "" {
-		t.Fatalf("conflict not reported: %+v", res)
-	}
-	kept, _ := os.ReadFile(filepath.Join(res.ConflictDir, "notes", "一.md"))
-	if string(kept) != "older edit on a" {
-		t.Fatalf("losing copy = %q", kept)
+	if res.ConflictDir != "" {
+		t.Fatalf("unexpected conflict copy: %+v", res)
 	}
 	a.sync(t)
 	if a.read("library/notes/一.md") != "newer edit on b" {
@@ -249,7 +508,7 @@ func TestWebDAVForbiddenWrites(t *testing.T) {
 	}
 	readOnly = true
 	d := newDevice(t)
-	if _, err := d.Configure(ctx, Settings{URL: srv.URL, Folder: "Coursive"}); err == nil || !strings.Contains(err.Error(), "上传 state/write-check") {
+	if _, err := d.Configure(ctx, Settings{URL: srv.URL, Folder: "Coursive"}); err == nil || !strings.Contains(err.Error(), "上传 objects/write-check") {
 		t.Fatalf("read-only account: %v", err)
 	}
 }
@@ -393,11 +652,8 @@ func TestAssistantDataIsKeptAside(t *testing.T) {
 	b.write(t, mem, "newer edit on b", time.Minute)
 	a.sync(t)
 	res := b.sync(t)
-	if res.ConflictDir == "" {
-		t.Fatalf("conflict not kept aside: %+v", res)
-	}
-	if kept, _ := os.ReadFile(filepath.Join(res.ConflictDir, "data", "agent", "bot", "memory", "profile.md")); string(kept) != "older edit on a" {
-		t.Fatalf("losing copy = %q", kept)
+	if res.ConflictDir != "" || b.read(mem) != "newer edit on b" {
+		t.Fatalf("ordinary file did not converge: %+v", res)
 	}
 
 	a.sync(t)
@@ -406,7 +662,7 @@ func TestAssistantDataIsKeptAside(t *testing.T) {
 	b.sync(t)
 	a.sync(t)
 	trash, _ := filepath.Glob(filepath.Join(a.Roots.Library, TrashDir, "*", "data", "agent", "bot", "memory", "profile.md"))
-	if a.read(mem) != "<missing>" || len(trash) != 1 {
+	if a.read(mem) != "<missing>" || len(trash) != 2 {
 		t.Fatalf("remote deletion: file %q, trash %v", a.read(mem), trash)
 	}
 
@@ -434,9 +690,7 @@ func TestAssistantDataIsKeptAside(t *testing.T) {
 func TestCanvasConversationBackupRoundTrip(t *testing.T) {
 	a, b := newDevice(t), newDevice(t)
 	files := map[string]string{
-		"library/courses/c/l/study-canvas.json":               `{"version":3,"objects":[{"id":"chat","conversation_id":"thread","x":320,"y":80}]}`,
 		"library/courses/c/l/study-conversations/thread.json": `{"version":1,"draft":"draft","turns":[{"question":"q","answer":"a","context_key":"scope"}]}`,
-		"library/courses/c/l/study-canvas.pre-v3.json":        `{"version":2}`,
 	}
 	for p, value := range files {
 		a.write(t, p, value, time.Hour)
@@ -456,5 +710,77 @@ func TestCanvasConversationBackupRoundTrip(t *testing.T) {
 		if b.read(p) != value {
 			t.Fatalf("canvas/conversation data changed: %s", p)
 		}
+	}
+}
+
+func TestConfirmedWriteWaitsForSyncAndHonoursCancellation(t *testing.T) {
+	var s Service
+	if !s.runMu.TryLock() {
+		t.Fatal("operation gate already occupied")
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if err := s.WaitForLibraryWrite(ctx, func() error { t.Error("canceled write executed"); return nil }); err != context.Canceled {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() { done <- s.WaitForLibraryWrite(context.Background(), func() error { return nil }) }()
+	select {
+	case <-done:
+		t.Fatal("write entered an active sync")
+	case <-time.After(75 * time.Millisecond):
+	}
+	s.runMu.Unlock()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("write did not resume")
+	}
+}
+
+func TestRestoreWaitsForFolderSyncAndKeepsCanceledPreview(t *testing.T) {
+	a, b := newDevice(t), newDevice(t)
+	const note = "library/notes/demo.md"
+	a.write(t, note, "course demo", time.Hour)
+	var backup bytes.Buffer
+	if err := a.Export(t.Context(), &backup, false); err != nil {
+		t.Fatal(err)
+	}
+	pv, err := b.Receive(t.Context(), &backup)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !b.runMu.TryLock() {
+		t.Fatal("could not simulate active folder sync")
+	}
+	wait, cancel := context.WithTimeout(t.Context(), 30*time.Millisecond)
+	defer cancel()
+	if _, err := b.Restore(wait, pv.ID, "merge"); err != context.DeadlineExceeded {
+		t.Fatalf("canceled restore: %v", err)
+	}
+	if b.read(note) != "<missing>" {
+		t.Fatal("canceled restore wrote the note")
+	}
+	done := make(chan error, 1)
+	go func() { _, err := b.Restore(t.Context(), pv.ID, "merge"); done <- err }()
+	select {
+	case err := <-done:
+		t.Fatalf("restore finished during active sync: %v", err)
+	case <-time.After(20 * time.Millisecond):
+	}
+	b.runMu.Unlock()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("confirmed restore did not resume")
+	}
+	if b.read(note) != "course demo" {
+		t.Fatal("restored note missing")
 	}
 }

@@ -36,7 +36,7 @@ class _ProfileDialogState extends State<_ProfileDialog> {
 
   Future<void> _pickFile() async {
     final f = await openFile(acceptedTypeGroups: [
-      XTypeGroup(label: l10n.commonImage, extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp'], mimeTypes: ['image/*']),
+      XTypeGroup(label: l10n.commonImage, extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif'], mimeTypes: ['image/*'], uniformTypeIdentifiers: ['public.image']),
     ]);
     if (f == null || !mounted) return;
     try {
@@ -137,7 +137,7 @@ class _ProfileDialogState extends State<_ProfileDialog> {
               // The six picks share the row; each ring takes 10 px around its avatar.
               final size = math.min(52.0, (box.maxWidth - Space.xs * (_ideas.length - 1)) / _ideas.length - 10);
               return AnimatedSwitcher(
-                duration: Motion.medium2,
+                duration: Motion.durationOf(context, Motion.medium2),
                 child: Row(
                   key: ValueKey(_ideas.first),
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -163,7 +163,7 @@ class _ProfileDialogState extends State<_ProfileDialog> {
               onSelectionChanged: (s) => p.update((x) => x.frame = s.first),
             ),
             AnimatedSize(
-              duration: Motion.medium2,
+              duration: Motion.durationOf(context, Motion.medium2),
               curve: Motion.emphasized,
               alignment: Alignment.topCenter,
               child: toned
@@ -180,6 +180,19 @@ class _ProfileDialogState extends State<_ProfileDialog> {
                   : const SizedBox(width: double.infinity),
             ),
             const SizedBox(height: Space.md),
+            if (p.hasOfflineCopy)
+              TextButton.icon(
+                icon: const Icon(Icons.restore),
+                label: Text(l10n.profileRestoreOffline),
+                onPressed: () async {
+                  try {
+                    await p.restoreOfflineEdit();
+                    if (mounted) _name.text = p.nickname;
+                  } catch (e) {
+                    if (mounted) showSnack(context, e.toString());
+                  }
+                },
+              ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: Text(l10n.profileShowQuote),
@@ -218,11 +231,11 @@ class _EditableAvatarState extends State<_EditableAvatar> {
           onTap: widget.onTap,
           child: AnimatedScale(
             scale: _hover ? 1.04 : 1,
-            duration: Motion.medium2,
+            duration: Motion.durationOf(context, Motion.medium2),
             curve: Motion.emphasized,
             child: Stack(clipBehavior: Clip.none, children: [
               AnimatedSwitcher(
-                duration: Motion.medium2,
+                duration: Motion.durationOf(context, Motion.medium2),
                 switchInCurve: Motion.emphasizedDecelerate,
                 transitionBuilder: (c, a) => ScaleTransition(scale: Tween(begin: 0.85, end: 1.0).animate(a), child: FadeTransition(opacity: a, child: c)),
                 child: KeyedSubtree(key: ValueKey(context.select<UserProfile, Object>((p) => (p.kind, p.value, p.frame))), child: const UserAvatar(size: 104)),
@@ -257,7 +270,7 @@ class _Pick extends StatelessWidget {
       onTap: onTap,
       radius: 32,
       child: AnimatedContainer(
-        duration: Motion.medium1,
+        duration: Motion.durationOf(context, Motion.medium1),
         padding: const EdgeInsets.all(3),
         decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: selected ? cs.primary : Colors.transparent, width: 2)),
         child: child,
@@ -281,7 +294,7 @@ class _ToneDot extends StatelessWidget {
         onTap: onTap,
         radius: 22,
         child: AnimatedContainer(
-          duration: Motion.medium1,
+          duration: Motion.durationOf(context, Motion.medium1),
           width: 32,
           height: 32,
           decoration: BoxDecoration(
@@ -296,12 +309,17 @@ class _ToneDot extends StatelessWidget {
   }
 }
 
+bool _validImageUrl(String s) {
+  final url = Uri.tryParse(s);
+  return s.length <= 2048 && url != null && (url.scheme == 'https' || url.scheme == 'http') && url.host.isNotEmpty && url.userInfo.isEmpty;
+}
+
 /// Image link or QQ number input with a live, debounced preview.
 Future<String?> _showLinkDialog(BuildContext context, {required bool qq}) {
   final ctl = TextEditingController();
   Timer? debounce;
   var preview = '';
-  bool valid(String s) => qq ? UserProfile.validQQ(s) : RegExp(r'^https?://\S+$').hasMatch(s.trim());
+  bool valid(String s) => qq ? UserProfile.validQQ(s) : _validImageUrl(s.trim());
   return showDialog<String>(
     context: context,
     builder: (context) => StatefulBuilder(builder: (context, set) {
@@ -313,7 +331,7 @@ Future<String?> _showLinkDialog(BuildContext context, {required bool qq}) {
           width: 360,
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             AnimatedSwitcher(
-              duration: Motion.medium2,
+              duration: Motion.durationOf(context, Motion.medium2),
               child: preview.isEmpty
                   ? Container(
                       key: const ValueKey(0),
@@ -418,7 +436,7 @@ Future<String?> showEmojiPicker(BuildContext context, {String initial = ''}) {
             SizedBox(
               height: 200,
               child: AnimatedSwitcher(
-                duration: Motion.medium1,
+                duration: Motion.durationOf(context, Motion.medium1),
                 child: GridView.builder(
                   key: ValueKey(group),
                   gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 48, mainAxisSpacing: 4, crossAxisSpacing: 4),

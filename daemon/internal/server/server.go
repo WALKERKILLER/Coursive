@@ -17,6 +17,7 @@ import (
 	"path"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -34,7 +35,6 @@ import (
 	"github.com/walkerkiller/coursive/daemon/internal/localasr"
 	"github.com/walkerkiller/coursive/daemon/internal/mineru"
 	"github.com/walkerkiller/coursive/daemon/internal/notify"
-	"github.com/walkerkiller/coursive/daemon/internal/notion"
 	"github.com/walkerkiller/coursive/daemon/internal/pluginbridge"
 	"github.com/walkerkiller/coursive/daemon/internal/sources"
 	"github.com/walkerkiller/coursive/daemon/internal/store"
@@ -45,16 +45,21 @@ var Version = "0.1.0"
 
 type Server struct {
 	Token string
+	// HostKey is private to the supervised assistant process; see hostOnly.
+	HostKey        string
+	ScheduledToken string
 	// Sources runs the installed source plugins.
 	Sources *sources.Registry
 	// Market lists source plugins from the plugin index and installs them.
-	Market *sources.Market
-	St     *store.Store
-	Lib    *library.Library
-	Jobs   *jobs.Manager
-	Eng    *dl.Engine
-	Bus    *events.Bus
-	Agent  *agent.Supervisor
+	Market            *sources.Market
+	St                *store.Store
+	Lib               *library.Library
+	Jobs              *jobs.Manager
+	Eng               *dl.Engine
+	Bus               *events.Bus
+	Agent             agent.AgentTransport
+	EmbeddedHost      http.Handler
+	studyMediaWorkers sync.WaitGroup
 	// Runtime installs Node.js and the agent's dependencies.
 	Runtime *agentenv.Manager
 	// Ctx lives as long as the daemon; background work started by a request uses it.
@@ -67,8 +72,6 @@ type Server struct {
 	Notes *notify.Feed
 	// LMS keeps learning-platform data from sources that announce lms.
 	LMS *lms.Service
-	// Notion syncs notes and transcripts into a Notion workspace.
-	Notion *notion.Service
 	// Data makes backups and syncs the library over WebDAV.
 	Data *datasync.Service
 	// PluginActions answers declarative UI actions. A nil bridge answers
@@ -81,22 +84,22 @@ type Server struct {
 	// passed its security review yet (COURSIVE_WEBUI_PREVIEW=1, development only).
 	PluginWebPreview bool
 
-	syncMu        sync.Mutex
-	lastCourse    time.Time
-	relayed       relayCache
-	slideHeaders  sync.Map // lecture id -> map[slide url]headers
-	web           webSessions
-	watchOnceInit sync.Once
-	w             *watchState
-
-	obsidianMu      sync.Mutex
-	obsidianTimer   *time.Timer
-	obsidianRunning bool // an automatic export is in progress
-	obsidianPending bool // notes changed during it; export again after
-	notionTimer     *time.Timer
+	DeskPairFile, DeskOrigin string
+	desk                     deskSessions
+	bridge                   appBridge
+	syncMu                   sync.Mutex
+	lastCourse               time.Time
+	relayed                  relayCache
+	slideHeaders             sync.Map // lecture id -> map[slide url]headers
+	web                      webSessions
+	watchOnceInit            sync.Once
+	w                        *watchState
 }
 
 func (s *Server) Handler() http.Handler {
+	if s.Agent == nil {
+		s.Agent = &agent.Supervisor{}
+	}
 	mux := http.NewServeMux()
 	h := func(pattern string, f func(http.ResponseWriter, *http.Request) (any, error)) {
 		mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
@@ -105,7 +108,7 @@ func (s *Server) Handler() http.Handler {
 				writeErr(w, err)
 				return
 			}
-			if s.Data != nil && r.Method != "GET" && !strings.HasPrefix(r.URL.Path, "/api/sync") && !strings.HasPrefix(r.URL.Path, "/api/data") {
+			if s.Data != nil && r.Method != "GET" && pattern != "POST /api/desk/{kind}/{id}/focus/{view}/{action}" && pattern != "POST /api/courses/{id}/material-files/batches" && !strings.HasPrefix(r.URL.Path, "/api/sync") && !strings.HasPrefix(r.URL.Path, "/api/data") {
 				s.Data.Soon(s.Ctx)
 			}
 			if v != nil {
@@ -114,6 +117,20 @@ func (s *Server) Handler() http.Handler {
 		})
 	}
 	h("GET /api/health", s.health)
+	h("GET /api/profile", s.profile)
+	h("PUT /api/profile", s.profile)
+	h("GET /api/profile/avatar", s.profileAvatar)
+	h("PUT /api/profile/avatar", s.profileAvatar)
+	h("POST /api/desk/{kind}/{id}/focus/{view}/{action}", s.deskFocus)
+	h("POST /api/desk/{kind}/{id}/sessions", s.openDeskSession)
+	h("DELETE /api/desk/{kind}/{id}/sessions/{task}", s.closeDeskSession)
+	h("POST /api/desk/{kind}/{id}/drafts/{task}", s.submitDeskDraft)
+	h("GET /api/desk/{kind}/{id}/folder-undo", s.folderUndoHistory)
+	h("GET /api/desk/{kind}/{id}/drafts", s.deskDraftList)
+	h("GET /api/desk/{kind}/{id}/drafts/{task}/material/{card}", s.previewDeskMaterial)
+	h("GET /api/desk-bridge/material-citation", s.quizMaterialCitation)
+	h("GET /api/desk/{kind}/{id}/drafts/{task}/sources/{anchor}", s.deskSourceLocation)
+	h("POST /api/desk/{kind}/{id}/drafts/{task}/{action}", s.deskDecision)
 	mux.HandleFunc("POST /api/plugin-actions", s.pluginAction)
 	mux.HandleFunc("GET /api/plugin-actions/state", s.pluginViewState)
 	mux.HandleFunc("GET /api/plugin-actions/proposals/{id}", s.pluginProposal)
@@ -143,6 +160,16 @@ func (s *Server) Handler() http.Handler {
 		return ok(), s.St.DeleteBookmark(r.Context(), id)
 	})
 	h("GET /api/recent", func(_ http.ResponseWriter, r *http.Request) (any, error) { return s.St.RecentLectures(r.Context(), 20) })
+	h("GET /api/recent/canvases", func(_ http.ResponseWriter, r *http.Request) (any, error) {
+		return s.Lib.RecentCanvases(r.Context(), 20)
+	})
+	h("POST /api/recent/canvases/{kind}/{id}", func(_ http.ResponseWriter, r *http.Request) (any, error) {
+		err := s.Lib.VisitCanvas(r.Context(), r.PathValue("kind"), r.PathValue("id"))
+		if err == nil {
+			s.Bus.Publish("canvas_opened", map[string]string{"kind": r.PathValue("kind"), "id": r.PathValue("id")})
+		}
+		return ok(), studyError(err)
+	})
 
 	h("GET /api/jobs", func(_ http.ResponseWriter, r *http.Request) (any, error) { return s.Jobs.List(r.Context()) })
 	h("POST /api/jobs", s.enqueue)
@@ -201,6 +228,39 @@ func (s *Server) Handler() http.Handler {
 		return s.St.Note(r.Context(), r.PathValue("id"))
 	})
 	h("PUT /api/notes", s.putNote)
+	h("GET /api/notebooks", func(_ http.ResponseWriter, r *http.Request) (any, error) {
+		return s.Lib.Notebooks(r.URL.Query().Get("course_id"))
+	})
+	h("POST /api/notebooks", s.createNotebook)
+	h("GET /api/canvases/{id}/folder", s.canvasFolder)
+	h("POST /api/canvases/{id}/folder", s.canvasFolder)
+	h("PATCH /api/canvases/{id}/folder", s.canvasFolder)
+	h("GET /api/canvases/{id}/folder/passage", s.materialPassage)
+	h("GET /api/canvases/{id}/folder/file", s.canvasFolderFile)
+	h("POST /api/canvases/{id}/folder/file", s.canvasFolderFile)
+	h("POST /api/canvases/{id}/course-items", s.courseCanvasItems)
+	h("POST /api/canvases/{id}/folder/place", s.placeFolderMaterial)
+	h("POST /api/canvases/{id}/folder/parse", s.parseFolderPDF)
+	s.registerStudyCanvasRoutes(h)
+	h("GET /api/canvases", s.listCanvases)
+	h("POST /api/canvases", s.createCanvas)
+	h("PATCH /api/canvases/{id}", s.patchCanvas)
+	h("DELETE /api/canvases/{id}", s.deleteCanvas)
+	mux.HandleFunc("GET /api/canvases/{id}/bundle", s.canvasBundle)
+	h("POST /api/canvases/import-bundle", s.importCanvasBundle)
+	h("POST /api/canvases/{id}/fork-card", s.forkCard)
+	mux.Handle("POST /api/canvases/{id}/signals", s.Agent)
+	mux.Handle("GET /api/canvases/{id}/signals/{receipt}", s.Agent)
+	h("POST /api/canvases/{id}/workspace/{tool}", s.hostOnly(s.drawerTool))
+	h("POST /api/canvases/{id}/workspace-quiz/undo", s.undoDrawerQuiz)
+	h("GET /api/canvases/{id}/course-resources", s.drawerCourseResources)
+	h("GET /api/canvases/{id}/folder/page", s.drawerMaterialPreview)
+	h("GET /api/canvases/{id}/manifest", s.canvasManifest)
+	h("GET /api/canvases/{id}/sessions", s.canvasSessions)
+	h("PUT /api/canvases/{id}/sessions/{session}", s.hostOnly(s.canvasSessions))
+	h("GET /api/canvases/{id}/memory", s.canvasMemory)
+	h("PATCH /api/canvases/{id}/memory/cards/{card}", s.patchCardMemory)
+	h("GET /api/unified-search", s.unifiedSearch)
 	h("DELETE /api/notes/{id}", func(_ http.ResponseWriter, r *http.Request) (any, error) {
 		err := s.Lib.DeleteNote(r.Context(), r.PathValue("id"))
 		if err == nil {
@@ -221,17 +281,17 @@ func (s *Server) Handler() http.Handler {
 	h("PATCH /api/lectures/{id}/transcript-review", s.transcriptReview)
 	h("GET /api/lectures/{id}/transcript-review/context", s.transcriptReviewContext)
 	h("POST /api/library/reindex", func(_ http.ResponseWriter, r *http.Request) (any, error) {
-		n, err := s.Lib.Reindex(r.Context())
+		n, err := s.Lib.RepairAndReindex(r.Context())
+		var pending *library.MirrorRepairPending
+		if errors.As(err, &pending) {
+			return nil, apiError{http.StatusConflict, pending.Error()}
+		}
+		if err == nil {
+			s.Bus.Publish("library_changed", map[string]int{"indexed": n})
+		}
 		return map[string]int{"indexed": n}, err
 	})
 	h("POST /api/library/export", s.export)
-	h("POST /api/library/obsidian", s.exportObsidian)
-	h("GET /api/notion", s.notionStatus)
-	h("PUT /api/notion", s.notionConfigure)
-	h("POST /api/notion/connect", s.notionConnect)
-	h("POST /api/notion/disconnect", s.notionDisconnect)
-	h("GET /api/notion/pages", s.notionPages)
-	h("POST /api/notion/sync", s.notionSync)
 	h("GET /api/asr", func(http.ResponseWriter, *http.Request) (any, error) {
 		cfg, chans, events := s.Jobs.ASR.Status()
 		return map[string]any{"config": cfg, "channels": chans, "events": events}, nil
@@ -272,6 +332,9 @@ func (s *Server) Handler() http.Handler {
 	h("GET /api/activity/day", s.activityDay)
 	h("POST /api/activity", s.addActivity)
 	h("POST /api/agent/event", s.agentEvent)
+	h("PUT /api/agent/session-metadata/{session}", s.hostOnly(s.editAgentSession))
+	h("DELETE /api/agent/session-metadata/{session}", s.hostOnly(s.editAgentSession))
+	h("PUT /api/agent/task-index", s.hostOnly(s.publishAgentTaskIndex))
 	h("GET /api/agent/runtime", func(_ http.ResponseWriter, r *http.Request) (any, error) { return s.Runtime.Status(r.Context()), nil })
 	h("POST /api/agent/runtime/install", func(_ http.ResponseWriter, r *http.Request) (any, error) {
 		var in struct {
@@ -292,41 +355,38 @@ func (s *Server) Handler() http.Handler {
 	})
 	h("GET /api/quizzes", s.quizzes)
 	h("POST /api/quizzes", s.addQuiz)
+	h("GET /api/creation-operations/{kind}/{id}", s.creationOperationStatus)
+	h("POST /api/creation-operations/{kind}/{id}", s.applyCreationOperation)
 	h("GET /api/quizzes/{id}", s.quiz)
 	h("DELETE /api/quizzes/{id}", s.deleteQuiz)
 	h("POST /api/quizzes/{id}/attempts", s.addQuizAttempt)
 	h("GET /api/schedule", s.schedule)
+	h("GET /api/schedule/{id}", s.scheduleItem)
 	h("POST /api/schedule", s.addSchedule)
 	h("PATCH /api/schedule/{id}", s.patchSchedule)
 	h("DELETE /api/schedule/{id}", s.deleteSchedule)
+	h("POST /api/schedule/{id}/confirmed-delete", s.deleteConfirmedSchedule)
 
 	h("GET /api/lectures/{id}/timeline", s.timeline)
 	h("PUT /api/lectures/{id}/timeline", s.putTimeline)
+	h("PUT /api/lectures/{id}/timeline/confirmed", s.putConfirmedTimeline)
 	h("DELETE /api/lectures/{id}/timeline", s.deleteTimeline)
-	h("GET /api/lectures/{id}/study-canvas", s.studyCanvas)
-	h("PUT /api/lectures/{id}/study-canvas", s.studyCanvas)
-	h("POST /api/lectures/{id}/study-canvas/assets", s.studyCanvasImport)
-	h("POST /api/lectures/{id}/study-canvas/context", s.studyCanvasContext)
-	h("POST /api/lectures/{id}/study-canvas/attachments", s.studyAttachmentUpload)
-	h("GET /api/lectures/{id}/study-canvas/attachments/{attachment}", s.studyAttachmentRead)
-	h("GET /api/lectures/{id}/study-canvas/attachments/{attachment}/image", s.studyAttachmentRead)
-	h("POST /api/lectures/{id}/study-canvas/sources/search", s.studyCourseSources)
-	h("POST /api/lectures/{id}/study-canvas/sources/read", s.studyCourseSources)
-	h("POST /api/lectures/{id}/study-canvas/sources/resolve", s.studyCourseSources)
-	h("GET /api/lectures/{id}/study-canvas/conversations/{conversation}", s.studyConversation)
-	h("PUT /api/lectures/{id}/study-canvas/conversations/{conversation}", s.studyConversation)
-	h("POST /api/lectures/{id}/study-canvas/material", s.studyMaterial)
-	h("GET /api/lectures/{id}/study-canvas/pdf-page", s.studyPDFPage)
-	h("POST /api/export/pdf-preview", s.exportPDFPreview)
-	h("GET /api/lectures/{id}/study-canvas/media-file/{object}", s.studyVideoFile)
-	h("POST /api/lectures/{id}/study-canvas/media", s.studyMedia)
-	h("GET /api/lectures/{id}/study-canvas/media/{media}", s.studyMedia)
-	h("DELETE /api/lectures/{id}/study-canvas/media/{media}", s.studyMedia)
 	h("GET /api/lectures/{id}/courseware", s.courseware)
 	h("POST /api/lectures/{id}/courseware", s.uploadCourseware)
 	h("DELETE /api/lectures/{id}/courseware", s.deleteCourseware)
 	h("GET /api/lectures/{id}/courseware/text", s.coursewareText)
 	h("GET /api/lectures/{id}/courseware/search", s.searchCourseware)
+	h("GET /api/lectures/{id}/courseware/displayed-page", s.displayedCoursewarePage)
+	h("GET /api/lectures/{id}/courseware/page-preview", s.classroomPagePreview)
+	h("POST /api/courses/{id}/review-handout", s.courseReview)
+	h("POST /api/courses/{id}/canvas-note", s.linkCourseNote)
+	h("POST /api/courses/{id}/material-folder", s.courseFolder)
+	h("GET /api/courses/{id}/material-files", s.courseFiles)
+	h("GET /api/courses/{id}/material-files/read", s.readCourseFile)
+	h("POST /api/courses/{id}/material-files/batches", s.previewCourseFiles)
+	h("GET /api/material-file-batches/{id}", s.courseFileBatchState)
+	h("POST /api/material-file-batches/{id}/apply", s.applyCourseFiles)
+	h("POST /api/material-file-batches/{id}/undo", s.undoCourseFiles)
 	mux.HandleFunc("GET /api/lectures/{id}/slides/{idx}/image", s.slideImage)
 	mux.HandleFunc("GET /api/lectures/{id}/streams/{n}", s.relayStream)
 	h("GET /api/storage", s.storage)
@@ -345,11 +405,6 @@ func (s *Server) Handler() http.Handler {
 	})
 	h("GET /api/sync", func(http.ResponseWriter, *http.Request) (any, error) { return s.Data.Status(), nil })
 	h("PUT /api/sync", s.syncConfigure)
-	h("POST /api/sync/folder/preview", s.folderPreview)
-	h("POST /api/lectures/{id}/study-canvas/draft", s.folderDraft)
-	h("GET /api/sync/folder/conflicts", s.folderConflicts)
-	h("GET /api/sync/folder/conflicts/{conflict}", s.folderConflict)
-	h("POST /api/sync/folder/conflicts/{conflict}/resolve", s.folderConflict)
 	h("POST /api/sync/auto", func(_ http.ResponseWriter, r *http.Request) (any, error) {
 		var in struct {
 			Auto bool `json:"auto"`
@@ -357,11 +412,17 @@ func (s *Server) Handler() http.Handler {
 		if err := decode(r, &in); err != nil {
 			return nil, err
 		}
-		return s.Data.SetAuto(in.Auto), nil
+		status, err := s.Data.SetAuto(in.Auto)
+		return status, dataErr(err)
 	})
-	h("POST /api/sync/run", s.syncRun)
+	h("POST /api/sync/run", func(http.ResponseWriter, *http.Request) (any, error) { return s.syncRun("run") })
+	h("POST /api/sync/flush", func(http.ResponseWriter, *http.Request) (any, error) { return s.syncRun("flush") })
+	h("POST /api/sync/resume", func(http.ResponseWriter, *http.Request) (any, error) { return s.syncRun("resume") })
+	h("POST /api/sync/folder/resume", func(http.ResponseWriter, *http.Request) (any, error) { return s.syncRun("resume") })
 	h("DELETE /api/sync", func(http.ResponseWriter, *http.Request) (any, error) {
-		s.Data.Disconnect()
+		if err := s.Data.Disconnect(); err != nil {
+			return nil, dataErr(err)
+		}
 		return s.Data.Status(), nil
 	})
 	h("GET /api/mineru", s.mineruStatus)
@@ -374,11 +435,34 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/events", s.events)
 	mux.HandleFunc("GET /files/{rel...}", s.files)
 	mux.Handle("/agent/", s.Agent)
-	return s.auth(mux)
+	mux.Handle("/api/assistant/", http.StripPrefix("/api/assistant", s.Agent))
+	root := http.NewServeMux()
+	if s.EmbeddedHost != nil {
+		root.Handle("/_ipad/", s.EmbeddedHost)
+	}
+	// This separate endpoint accepts only board capabilities. A board capability
+	// is never accepted as a general application or file-server credential.
+	desk := http.NewServeMux()
+	desk.HandleFunc("POST /desk/attach", s.attachDesk)
+	desk.HandleFunc("POST /desk/tool/{tool}", s.deskTool)
+	desk.HandleFunc("POST /desk/app/attach", s.attachApp)
+	desk.HandleFunc("POST /desk/app/bind", s.bindApp)
+	desk.HandleFunc("POST /desk/app/tool/{tool}", s.appTool)
+	root.Handle("/desk/", deskLoopback(desk))
+	h("GET /api/desk-bridge/receipts", s.deskReceiptHistory)
+	h("GET /api/desk-actions", s.foregroundActions)
+	h("POST /api/desk-actions/{id}/{decision}", s.decideAppAction)
+	h("GET /api/desk-bridge/sessions", s.deskBridgeSessions)
+	h("DELETE /api/desk-bridge/sessions/{id}", s.revokeAppSession)
+	h("GET /api/desk-bridge/trust", s.deskTrustSettings)
+	h("PUT /api/desk-bridge/trust", s.deskTrustSettings)
+	root.Handle("/api/desk-bridge/trust", deskLoopback(s.auth(mux)))
+	root.Handle("/", s.auth(mux))
+	return root
 }
 
 // auth accepts the token as a Bearer header or ?token= (for media players).
-func (s *Server) auth(next http.Handler) http.Handler {
+func (s *Server) auth(next *http.ServeMux) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/api/health" {
 			next.ServeHTTP(w, r)
@@ -388,7 +472,14 @@ func (s *Server) auth(next http.Handler) http.Handler {
 		if tok == "" {
 			tok = r.URL.Query().Get("token")
 		}
-		if subtle.ConstantTimeCompare([]byte(tok), []byte(s.Token)) != 1 {
+		if s.ScheduledToken != "" && subtle.ConstantTimeCompare([]byte(tok), []byte(s.ScheduledToken)) == 1 {
+			_, pattern := next.Handler(r)
+			if !scheduledRoute(pattern) {
+				writeJSON(w, http.StatusForbidden, map[string]string{"error": "scheduled task cannot perform this operation"})
+				return
+			}
+			r = r.WithContext(context.WithValue(r.Context(), scheduledRequestKey{}, true))
+		} else if subtle.ConstantTimeCompare([]byte(tok), []byte(s.Token)) != 1 {
 			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized"})
 			return
 		}
@@ -403,13 +494,19 @@ type apiError struct {
 
 func (e apiError) Error() string { return e.Msg }
 
+type retryableAPIError struct{ apiError }
+
 func badRequest(msg string) error { return apiError{http.StatusBadRequest, msg} }
 
 func writeErr(w http.ResponseWriter, err error) {
 	code := http.StatusInternalServerError
 	var ae apiError
+	var retry retryableAPIError
 	var se *sources.Error
 	switch {
+	case errors.As(err, &retry):
+		writeJSON(w, retry.Code, map[string]any{"error": retry.Msg, "retryable": true})
+		return
 	case errors.As(err, &ae):
 		code = ae.Code
 	case errors.As(err, &se):
@@ -442,8 +539,16 @@ func decode(r *http.Request, v any) error {
 func ok() map[string]bool { return map[string]bool{"ok": true} }
 
 func (s *Server) health(http.ResponseWriter, *http.Request) (any, error) {
-	return map[string]any{"version": Version, "ffmpeg": asr.HasFFmpeg(), "agent": s.Agent.Status(),
-		"sources": s.sourceState(), "library": s.Lib.Root, "media_tools": mediaTools(), "pdf_backend": pdfBackend()}, nil
+	tools, backend := mediaTools(), pdfBackend()
+	if s.Lib.PDF != nil {
+		tools["study_pdf"] = true
+		backend = "pdfkit"
+	}
+	if s.Lib.Media != nil {
+		tools["native_media"] = true
+	}
+	return map[string]any{"version": Version, "ffmpeg": s.Lib.Media != nil || asr.HasFFmpeg(), "agent": s.Agent.Status(),
+		"sources": s.sourceState(), "library": s.Lib.Root, "media_tools": tools, "pdf_backend": backend}, nil
 }
 
 // ---- courses ----
@@ -454,7 +559,7 @@ func (s *Server) courses(_ http.ResponseWriter, r *http.Request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if len(s.Sources.SignedIn()) == 0 {
+	if isScheduled(ctx) || len(s.Sources.SignedIn()) == 0 {
 		return s.markRefreshable(cs), nil
 	}
 	if r.URL.Query().Get("sync") == "1" || len(cs) == 0 {
@@ -498,7 +603,7 @@ func (s *Server) lectures(_ http.ResponseWriter, r *http.Request) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if r.URL.Query().Get("sync") == "1" || len(ls) == 0 {
+	if !isScheduled(ctx) && (r.URL.Query().Get("sync") == "1" || len(ls) == 0) {
 		if err := s.syncLectures(ctx, id); err != nil && len(ls) == 0 {
 			return nil, err
 		}
@@ -533,7 +638,11 @@ func (s *Server) lecture(_ http.ResponseWriter, r *http.Request) (any, error) {
 		}
 	}
 	tl, _ := s.St.Timeline(ctx, id)
-	return map[string]any{"lecture": l, "course": c, "assets": assets, "playback": pb, "bookmarks": bms,
+	attached, err := s.Lib.LectureAttachments(ctx, l)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]any{"lecture": l, "course": c, "assets": assets, "attached_materials": attached, "playback": pb, "bookmarks": bms,
 		"notes": notes, "jobs": js, "timeline": tl, "library_root": s.Lib.Root}, nil
 }
 
@@ -560,6 +669,14 @@ func (s *Server) media(_ http.ResponseWriter, r *http.Request) (any, error) {
 	}
 	if store.IsLocalCourse(l.CourseID) {
 		if localStream == nil {
+			source, err := url.Parse(l.URL)
+			external := ""
+			if err == nil && source.Hostname() != "" && source.User == nil && (source.Scheme == "http" || source.Scheme == "https") {
+				external = source.String()
+			}
+			if external != "" || l.Segments > 0 || slices.Contains(l.Assets, "transcript") {
+				return map[string]any{"streams": []playStream{}, "duration": l.DurationS, "transcript_only": true, "source_url": external}, nil
+			}
 			return nil, apiError{404, "无法播放：本地视频文件不存在，请重新导入"}
 		}
 		return localResult()
@@ -645,7 +762,13 @@ func (s *Server) localVideoStream(r *http.Request, id string) *playStream {
 // files) so the player can show slides while streaming.
 func (s *Server) slides(_ http.ResponseWriter, r *http.Request) (any, error) {
 	ctx, id := r.Context(), r.PathValue("id")
-	sl, err := s.lectureSlides(ctx, id)
+	var sl []store.Slide
+	var err error
+	if r.URL.Query().Get("local") == "1" {
+		sl, err = s.St.Slides(ctx, id)
+	} else {
+		sl, err = s.lectureSlides(ctx, id)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -670,7 +793,7 @@ func (s *Server) lectureSlides(ctx context.Context, id string) ([]store.Slide, e
 	if err != nil {
 		return nil, err
 	}
-	if len(sl) == 0 {
+	if len(sl) == 0 && !isScheduled(ctx) {
 		l, err := s.St.Lecture(ctx, id)
 		if err != nil {
 			return nil, err
@@ -686,7 +809,10 @@ func (s *Server) lectureSlides(ctx context.Context, id string) ([]store.Slide, e
 			sl = append(sl, store.Slide{Idx: i + 1, TSec: sn.TSec, IsKey: sn.Key, RemoteURL: sn.URL})
 		}
 		if len(sl) > 0 {
-			s.St.ReplaceSlides(ctx, id, sl)
+			if err := s.St.SeedRemoteSlides(ctx, id, sl); err != nil {
+				return nil, err
+			}
+			return s.St.Slides(ctx, id)
 		}
 	}
 	return sl, nil
@@ -744,7 +870,11 @@ func (s *Server) slideImage(w http.ResponseWriter, r *http.Request) {
 		}
 		w.Header().Set("Cache-Control", "private, max-age=86400")
 		if x.Path != "" {
-			if abs := s.Lib.Abs(x.Path); fileExists(abs) {
+			if isScheduled(ctx) {
+				if s.serveCourseImage(w, r, x.Path) {
+					return
+				}
+			} else if abs := s.Lib.Abs(x.Path); fileExists(abs) {
 				http.ServeFile(w, r, abs)
 				return
 			}
@@ -819,16 +949,12 @@ func (s *Server) removeAsset(_ http.ResponseWriter, r *http.Request) (any, error
 	if err != nil {
 		return nil, err
 	}
-	jid := id + "-" + kind
-	if j, err := s.St.Job(ctx, jid); err == nil && (j.State == "running" || j.State == "queued") {
-		return nil, badRequest("该任务正在进行，请先取消")
+	freed, err := s.Jobs.RemoveLectureAsset(ctx, id, kind)
+	if errors.Is(err, jobs.ErrJobStillActive) {
+		return nil, badRequest(err.Error())
 	}
-	freed, err := s.Lib.RemoveAsset(ctx, id, kind)
 	if err != nil {
 		return nil, err
-	}
-	if j, err := s.St.Job(ctx, jid); err == nil && j.State == "done" {
-		s.Jobs.Remove(ctx, jid)
 	}
 	s.Bus.Publish("lecture_changed", map[string]string{"lecture_id": id, "course_id": l.CourseID})
 	return map[string]any{"ok": true, "freed": freed}, nil
@@ -881,10 +1007,14 @@ func (s *Server) putNote(_ http.ResponseWriter, r *http.Request) (any, error) {
 		return nil, apiError{409, "其他设备已修改此笔记，请另存本机编辑"}
 	}
 	if err == nil {
-		s.Bus.Publish("notes_changed", map[string]string{"id": n.ID, "lecture_id": n.LectureID, "course_id": n.CourseID})
-		s.knowledgeChanged()
+		s.notesChanged(n)
 	}
 	return n, err
+}
+
+func (s *Server) notesChanged(n store.Note) {
+	s.Bus.Publish("notes_changed", map[string]string{"id": n.ID, "lecture_id": n.LectureID, "course_id": n.CourseID})
+	s.knowledgeChanged()
 }
 
 // ---- settings & library ----
@@ -958,87 +1088,10 @@ func (s *Server) export(_ http.ResponseWriter, r *http.Request) (any, error) {
 	return map[string]any{"exported": n, "root": in.Root}, err
 }
 
-// obsidianTarget reads the saved Obsidian export settings.
-func (s *Server) obsidianTarget(ctx context.Context) (vault, folder string, auto bool) {
-	kv, err := s.St.Settings(ctx)
-	if err != nil {
-		return "", "", false
-	}
-	json.Unmarshal(kv["obsidian.vault"], &vault)
-	json.Unmarshal(kv["obsidian.folder"], &folder)
-	json.Unmarshal(kv["obsidian.auto"], &auto)
-	return vault, folder, auto
-}
-
-// exportObsidian refreshes the Obsidian export, into the vault named in the
-// body or else the saved one.
-func (s *Server) exportObsidian(_ http.ResponseWriter, r *http.Request) (any, error) {
-	var in struct {
-		Vault  string `json:"vault"`
-		Folder string `json:"folder"`
-	}
-	if err := decode(r, &in); err != nil {
-		return nil, err
-	}
-	if in.Vault == "" {
-		in.Vault, in.Folder, _ = s.obsidianTarget(r.Context())
-	}
-	if _, err := s.Lib.ObsidianRoot(in.Vault, in.Folder); err != nil {
-		return nil, badRequest(err.Error())
-	}
-	return s.Lib.ExportObsidian(r.Context(), in.Vault, in.Folder)
-}
-
-// exportObsidianSoon refreshes the Obsidian export shortly after notes
-// change, when automatic export is on. Bursts of saves export once; while
-// an export runs, further changes queue a single follow-up instead of
-// piling up goroutines. Settings are read when the export starts, so
-// turning automatic export off or changing the vault takes effect at once.
-func (s *Server) exportObsidianSoon() {
-	if _, _, auto := s.obsidianTarget(context.Background()); !auto {
-		return
-	}
-	s.obsidianMu.Lock()
-	defer s.obsidianMu.Unlock()
-	if s.obsidianRunning {
-		s.obsidianPending = true
-		return
-	}
-	if s.obsidianTimer != nil {
-		s.obsidianTimer.Stop()
-	}
-	s.obsidianTimer = time.AfterFunc(3*time.Second, s.runObsidianExport)
-}
-
-func (s *Server) runObsidianExport() {
-	s.obsidianMu.Lock()
-	if s.obsidianRunning {
-		s.obsidianPending = true
-		s.obsidianMu.Unlock()
-		return
-	}
-	s.obsidianRunning = true
-	s.obsidianMu.Unlock()
-
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
-	if vault, folder, auto := s.obsidianTarget(ctx); auto && vault != "" {
-		res, err := s.Lib.ExportObsidian(ctx, vault, folder)
-		event := map[string]any{"result": res}
-		if err != nil {
-			slog.Warn("obsidian export", "err", err)
-			event["error"] = err.Error()
-		}
-		s.Bus.Publish("obsidian_exported", event)
-	}
-	cancel()
-
-	s.obsidianMu.Lock()
-	s.obsidianRunning = false
-	again := s.obsidianPending
-	s.obsidianPending = false
-	s.obsidianMu.Unlock()
-	if again {
-		s.exportObsidianSoon()
+// knowledgeChanged queues device sync after notes change.
+func (s *Server) knowledgeChanged() {
+	if s.Data != nil {
+		s.Data.Soon(s.Ctx)
 	}
 }
 
@@ -1075,8 +1128,39 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) files(w http.ResponseWriter, r *http.Request) {
+	if isScheduled(r.Context()) {
+		if !s.serveCourseImage(w, r, r.PathValue("rel")) {
+			http.NotFound(w, r)
+		}
+		return
+	}
 	rel := path.Clean("/" + r.PathValue("rel"))
-	abs := s.Lib.Abs(strings.TrimPrefix(rel, "/"))
+	if first, _, _ := strings.Cut(strings.TrimPrefix(rel, "/"), "/"); first == ".course-material-batches" || first == ".mirror-journal" {
+		http.NotFound(w, r)
+		return
+	}
+	name := strings.TrimPrefix(rel, "/")
+	if strings.Contains(rel, "/canvas-material-receipts/") || strings.HasSuffix(rel, "/canvas-material-receipts") {
+		http.NotFound(w, r)
+		return
+	}
+	for _, open := range []func(string) (*os.File, bool, error){s.Lib.OpenLegacyFolderMaterial, s.Lib.OpenDerivedMaterial} {
+		if file, handled, err := open(name); handled {
+			if err != nil {
+				http.NotFound(w, r)
+				return
+			}
+			defer file.Close()
+			info, err := file.Stat()
+			if err != nil {
+				http.NotFound(w, r)
+				return
+			}
+			http.ServeContent(w, r, info.Name(), info.ModTime(), file)
+			return
+		}
+	}
+	abs := s.Lib.Abs(name)
 	if !strings.HasPrefix(abs, filepath.Clean(s.Lib.Root)+string(filepath.Separator)) {
 		http.NotFound(w, r)
 		return
@@ -1085,11 +1169,31 @@ func (s *Server) files(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
+	if _, err := os.Lstat(abs); os.IsNotExist(err) {
+		if f, err := s.Lib.OpenFormerCourseware(r.Context(), strings.TrimPrefix(rel, "/")); err == nil {
+			defer f.Close()
+			if info, err := f.Stat(); err == nil {
+				http.ServeContent(w, r, info.Name(), info.ModTime(), f)
+				return
+			}
+		}
+	}
 	http.ServeFile(w, r, abs)
 }
 
+var windowsPDFReady = sync.OnceValue(func() bool {
+	exe, err := os.Executable()
+	if err != nil {
+		return false
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+	defer cancel()
+	helper := filepath.Join(filepath.Dir(exe), "pdf-notes", "coursive-pdf-notes.exe")
+	return exec.CommandContext(ctx, helper, "probe").Run() == nil
+})
+
 // mediaTools reports executables available to the same process that runs jobs.
-// Presence is not a decoder, model or network connectivity test.
+// On Windows the bundled PDF helper must also load its renderer.
 func mediaTools() map[string]bool {
 	tools := make(map[string]bool)
 	for _, name := range []string{"ffmpeg", "ffprobe", "pdfinfo", "pdftoppm", "pdftotext"} {
@@ -1098,6 +1202,8 @@ func mediaTools() map[string]bool {
 	}
 	tools["study_pdf"] = false
 	switch pdfBackend() {
+	case "pdfium":
+		tools["study_pdf"] = windowsPDFReady()
 	case "pdfkit":
 		if exe, err := os.Executable(); err == nil {
 			_, err = exec.LookPath(filepath.Join(filepath.Dir(exe), "coursive-study-pdf"))
@@ -1113,6 +1219,8 @@ func pdfBackend() string {
 	switch runtime.GOOS {
 	case "darwin":
 		return "pdfkit"
+	case "windows":
+		return "pdfium"
 	case "linux":
 		return "poppler"
 	default:

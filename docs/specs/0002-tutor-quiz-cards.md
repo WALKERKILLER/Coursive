@@ -1,6 +1,7 @@
 # Tutor quiz cards
 
 Artifact-Version: 1
+Contract-Revision: 2
 Status: Implemented
 
 ## Intent
@@ -13,6 +14,8 @@ This widens the assistant's write boundary (today: notes, schedule marks, outlin
 Non-goals (first version): flashcards, free-text answers graded by a model, sharing quiz sets, spaced repetition.
 
 ## Contract
+
+A paired external assistant can use the same quiz and attempt stores through the [local MCP bridge](0041-external-mcp-canvas-and-material-bridge.md). A `desk-quiz` practice card uses the saved quiz ID. Every question requires verified original material. Undo keeps a set with any learner attempts or surviving practice cards.
 
 ### Quiz set
 `{id, title, course_id, lecture_id?, difficulty: easy|medium|hard, created_at, source: agent|user, questions:[{id, stem, options:[{text, rationale}], answer, hint?, topic?, ref?}]}`
@@ -29,7 +32,7 @@ Non-goals (first version): flashcards, free-text answers graded by a model, shar
 - New tool group `practice` loaded through `find_tools`: `create_quiz` (saves a set), `list_quizzes`, `read_quiz_results` (scores and the questions the student missed).
 - The tool description and a playbook (returned by `find_tools`, like the notes playbook) require reading the source material first, one fact per question, plausible distractors, a rationale for every option, and a `ref` for every question.
 - `create_quiz` refuses a set when: the whole-lecture transcript was not read in this conversation (more than 10% unread, as for notes; `partial: true` for a part of the lecture or a lecture without transcript); a `ref` is not a valid `coursive://` link to the same lecture; a timestamp `ref` lies outside the transcript spans read (±90 s); or with 4+ questions every answer is at the same position.
-- The tool result renders in chat as a quiz card.
+- The tool result renders in chat as a quiz card. New operation cards use a stable creation receipt. Retrying a card recovers its existing quiz and attempts. The personal library retains the receipt after quiz deletion to prevent replay from recreating it.
 
 ### UI
 - Chat quiz card: title, lecture, `10 题 · 中等`, best score if taken, primary button 开始练习.
@@ -55,8 +58,10 @@ Non-goals (first version): flashcards, free-text answers graded by a model, shar
 - Live: ask the assistant for 5 medium questions on a transcribed lecture; every question has a working source link; the attempt appears in the heatmap day sheet.
 
 ## Evidence
-- Store: [quiz.go](../../daemon/internal/store/quiz.go) with [quiz_test.go](../../daemon/internal/store/quiz_test.go) (validation cases including size limits, grading, a list that skips the questions, the set cap, best and last scores, activity counts and day detail, delete with attempts); mirror [library/quiz.go](../../daemon/internal/library/quiz.go) with [quiz_test.go](../../daemon/internal/library/quiz_test.go) (unknown lecture, restore by reindex, invalid attempts skipped on reindex, attempts replaced by the file's on reindex, file removed on delete, set kept when the file cannot be removed, set and attempt not kept when the file write fails, an attempt on a deleted set refused, an interrupted delete restored on open); [quiz_mirror_test.go](../../daemon/internal/store/quiz_mirror_test.go) (a failed commit keeps the set and its attempts and restores the file); handlers [server/quiz.go](../../daemon/internal/server/quiz.go).
+- Store: [quiz.go](../../daemon/internal/store/quiz.go) with [quiz_test.go](../../daemon/internal/store/quiz_test.go) (validation cases including size limits, grading, a list that skips the questions, the set cap, best and last scores, activity counts and day detail, delete with attempts); mirror [library/quiz.go](../../daemon/internal/library/quiz.go) with [quiz_test.go](../../daemon/internal/library/quiz_test.go) (unknown lecture, restore by reindex, invalid attempts skipped on reindex, attempts replaced by the file's on reindex, file removed on delete, set kept when the file cannot be removed, set and attempt not kept when the file write fails, an attempt on a deleted set refused, an interrupted delete restored on open, a failed commit keeping the set and attempts and restoring the file). HTTP handlers are in [server/quiz.go](../../daemon/internal/server/quiz.go).
 - Agent: [practice.mjs](../../agent/src/practice.mjs) (ref parsing including malformed escapes, grounding checks, playbook) with [practice.test.mjs](../../agent/src/practice.test.mjs); tools `create_quiz`, `list_quizzes`, `read_quiz_results` in [tools.mjs](../../agent/src/tools.mjs); system prompt in [host.mjs](../../agent/src/host.mjs).
-- App: [quiz.dart](../../app/lib/features/practice/quiz.dart) (models, card, list, generation sheet, assistant sheet), [practice_page.dart](../../app/lib/features/practice/practice_page.dart); [practice_test.dart](../../app/test/practice_test.dart) drives hint, wrong and right answers (tap and keyboard), the recorded answers, the summary and an unrecorded retake.
+- App: [quiz.dart](../../app/lib/features/practice/quiz.dart) (models, card, list, generation sheet, assistant sheet), [inline_practice.dart](../../app/lib/features/practice/inline_practice.dart); [practice_test.dart](../../app/test/practice_test.dart) drives hint, wrong and right answers (tap and keyboard), the recorded answers, the summary and an unrecorded retake.
 - Live check (2026-10-14, coursive-daemon API): an agent set without `ref` was rejected with the question number; a valid set got the course and lecture title and wrote `quizzes/<id>.json`; a wrong-length attempt returned 400; a correct attempt returned the best score and showed in today's activity day; deleting removed the rows, the file and the day's count.
 - Not verified: an end-to-end generation by a live model (it spends the user's tokens; the grounding checks are unit-tested) and the visual design.
+
+Practice now expands in the originating quiz card or activity entry. Existing attempts and scores use the same storage endpoints.

@@ -14,17 +14,18 @@ const PDFPreviewLimit = 40 << 20
 // PDFPreview is one rendered page of a PDF the app generated, with the text
 // its text layer yields, so the preview shows the bytes that will be saved.
 type PDFPreview struct {
-	Page   int    `json:"page"`
-	Count  int    `json:"count"`
-	Width  int    `json:"width"`
-	Height int    `json:"height"`
-	Text   string `json:"text"`
-	PNG    []byte `json:"png"`
+	Page   int            `json:"page"`
+	Count  int            `json:"count"`
+	Width  int            `json:"width"`
+	Height int            `json:"height"`
+	Text   string         `json:"text"`
+	Boxes  []StudyTextBox `json:"boxes,omitempty"`
+	PNG    []byte         `json:"png"`
 }
 
 // PreviewPDF renders page of the PDF read from r in a private temporary
 // directory with the same renderer as study canvas pages. Nothing is kept.
-func PreviewPDF(ctx context.Context, r io.Reader, page int) (PDFPreview, error) {
+func (l *Library) PreviewPDF(ctx context.Context, r io.Reader, page int) (PDFPreview, error) {
 	var out PDFPreview
 	b, e := io.ReadAll(io.LimitReader(r, PDFPreviewLimit+1))
 	if e != nil {
@@ -45,7 +46,7 @@ func PreviewPDF(ctx context.Context, r io.Reader, page int) (PDFPreview, error) 
 	if e = os.WriteFile(source, b, 0o600); e != nil {
 		return out, e
 	}
-	p, e := renderStudyPage(ctx, source, temp, page)
+	p, e := l.renderPage(ctx, source, temp, page)
 	if e != nil {
 		return out, e
 	}
@@ -56,5 +57,5 @@ func PreviewPDF(ctx context.Context, r io.Reader, page int) (PDFPreview, error) 
 	if len(image) > 8<<20 {
 		return out, ErrStudyLimit
 	}
-	return PDFPreview{Page: page, Count: p.Count, Width: p.Width, Height: p.Height, Text: p.Text, PNG: image}, nil
+	return PDFPreview{Page: page, Count: p.Count, Width: p.Width, Height: p.Height, Text: p.Text, PNG: image, Boxes: p.Boxes}, nil
 }

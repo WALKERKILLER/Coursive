@@ -1,7 +1,7 @@
 // Timeline outlines (时间轴大纲) as in the course-notes skill: one model
 // call over the (uniformly sampled) transcript, then daemon normalizes the
 // chapters so they tile the lecture from 00:00 to its end.
-import { api, get } from "./daemon.mjs";
+import { api, get, saveConfirmedTimeline, timelinePath } from "./daemon.mjs";
 import { entryFrom } from "./usage.mjs";
 
 const enc = encodeURIComponent;
@@ -78,7 +78,13 @@ ${slideTimes ? `PPT 换页时间（可作为分段参考）：${slideTimes}\n` :
  * saved chapters.
  * @param {import("./models.mjs").ModelPipeline} pipeline
  */
-export async function generateTimeline(pipeline, lectureId, signal, detail = "concise") {
+export async function generateTimeline(pipeline, lectureId, signal, detail, before) {
+	const base = before ?? await get(timelinePath(lectureId));
+	const text = await draftTimeline(pipeline, lectureId, signal, detail);
+	return saveConfirmedTimeline(api, lectureId, text, base);
+}
+
+export async function draftTimeline(pipeline, lectureId, signal, detail = "concise") {
 	const r = await get(`/api/lectures/${enc(lectureId)}`);
 	const segs = await get(`/api/lectures/${enc(lectureId)}/transcript`);
 	if (!segs.length) throw new Error("这节课还没有文字稿，先转写再生成大纲");
@@ -89,7 +95,7 @@ export async function generateTimeline(pipeline, lectureId, signal, detail = "co
 		slideTimes = sl.filter((s) => s.is_key).map((s) => mmss(s.t_sec * 1000)).slice(0, 80).join(", ");
 	} catch {}
 	const model = await pipeline.currentModel();
-	if (!model) throw new Error("还没有可用的模型。请在 设置 → 模型 中添加 API Key。");
+	if (!model) throw new Error("所选模型不可用，请在设置中检查对应服务的登录或重新选择模型。");
 	const sys = prompt({ course: r.course.title, lecture: r.lecture.title, date: r.lecture.date }, durMs, slideTimes, detail);
 	const body = transcriptDigest(segs);
 	const deadline = AbortSignal.timeout(180_000);
@@ -116,5 +122,5 @@ export async function generateTimeline(pipeline, lectureId, signal, detail = "co
 		const lines = text.split("\n").filter((l) => /\d{1,3}:\d{2}\s*[-–—~～]\s*\d{1,3}:\d{2}/.test(l));
 		if (lines.length >= 2) break;
 	}
-	return api("PUT", `/api/lectures/${enc(lectureId)}/timeline`, { text });
+	return text;
 }

@@ -49,6 +49,11 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
+[Registry]
+Root: HKCU; Subkey: "Software\Classes\coursive-app"; ValueType: string; ValueName: ""; ValueData: "URL:Coursive"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\coursive-app"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
+Root: HKCU; Subkey: "Software\Classes\coursive-app\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\coursive.exe"" ""%1"""
+
 [Icons]
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\coursive.exe"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\coursive.exe"; Tasks: desktopicon

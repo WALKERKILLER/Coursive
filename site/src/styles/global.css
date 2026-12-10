@@ -1,0 +1,154 @@
+@import 'mdui/mdui.css';
+
+:root {
+  --font-sans: 'Google Sans Flex Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'HarmonyOS Sans SC', 'Noto Sans CJK SC', 'Source Han Sans SC', 'Microsoft YaHei', sans-serif;
+  --font-hand: 'Caveat Variable', cursive;
+  /* Han text falls through Caveat to LXGW WenKai, linked on Chinese pages, then system Kai faces. */
+  --font-hand-han: 'Caveat Variable', 'LXGW WenKai', 'Kaiti SC', 'STKaiti', 'KaiTi', 'BiauKai', 'TW-Kai', serif;
+  --mdui-font-family: var(--font-sans);
+
+  --page-max: 1240px;
+  --gutter: clamp(16px, 4vw, 48px);
+  --section-gap: clamp(96px, 14vw, 184px);
+
+  --text-display: clamp(44px, 7vw, 104px);
+  --text-h2: clamp(36px, 5.4vw, 76px);
+  --text-h3: clamp(22px, 2.2vw, 30px);
+  --text-lead: clamp(18px, 1.5vw, 21px);
+
+  --ease-emphasized: cubic-bezier(0.2, 0, 0, 1);
+  --ease-decelerate: cubic-bezier(0.05, 0.7, 0.1, 1);
+  --ease-accelerate: cubic-bezier(0.3, 0, 0.8, 0.15);
+}
+
+/* Colour roles as ready colours. Declared on every theme scope so a nested
+   .mdui-theme-dark section resolves them against its own palette. */
+:root, .mdui-theme-light, .mdui-theme-dark {
+  --c-primary: rgb(var(--mdui-color-primary));
+  --c-on-primary: rgb(var(--mdui-color-on-primary));
+  --c-primary-container: rgb(var(--mdui-color-primary-container));
+  --c-on-primary-container: rgb(var(--mdui-color-on-primary-container));
+  --c-secondary: rgb(var(--mdui-color-secondary));
+  --c-on-secondary: rgb(var(--mdui-color-on-secondary));
+  --c-secondary-container: rgb(var(--mdui-color-secondary-container));
+  --c-on-secondary-container: rgb(var(--mdui-color-on-secondary-container));
+  --c-tertiary: rgb(var(--mdui-color-tertiary));
+  --c-on-tertiary: rgb(var(--mdui-color-on-tertiary));
+  --c-tertiary-container: rgb(var(--mdui-color-tertiary-container));
+  --c-on-tertiary-container: rgb(var(--mdui-color-on-tertiary-container));
+  --c-error: rgb(var(--mdui-color-error));
+  --c-on-error: rgb(var(--mdui-color-on-error));
+  --c-error-container: rgb(var(--mdui-color-error-container));
+  --c-on-error-container: rgb(var(--mdui-color-on-error-container));
+  --c-surface: rgb(var(--mdui-color-surface));
+  --c-on-surface: rgb(var(--mdui-color-on-surface));
+  --c-on-surface-variant: rgb(var(--mdui-color-on-surface-variant));
+  --c-outline: rgb(var(--mdui-color-outline));
+  --c-outline-variant: rgb(var(--mdui-color-outline-variant));
+  --c-inverse-surface: rgb(var(--mdui-color-inverse-surface));
+  --c-inverse-on-surface: rgb(var(--mdui-color-inverse-on-surface));
+  --c-inverse-primary: rgb(var(--mdui-color-inverse-primary));
+  --c-surface-lowest: rgb(var(--mdui-color-surface-container-lowest));
+  --c-surface-low: rgb(var(--mdui-color-surface-container-low));
+  --c-surface-container: rgb(var(--mdui-color-surface-container));
+  --c-surface-high: rgb(var(--mdui-color-surface-container-high));
+  --c-surface-highest: rgb(var(--mdui-color-surface-container-highest));
+}
+
+.mdui-theme-light { color-scheme: light; }
+.mdui-theme-dark { color-scheme: dark; }
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html {
+  -webkit-text-size-adjust: 100%;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  scroll-behavior: smooth;
+  scroll-padding-top: 96px;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--c-on-surface);
+  background: var(--c-surface);
+  text-rendering: optimizeLegibility;
+}
+
+:lang(zh) body { line-height: 1.75; }
+
+h1, h2, h3, p { margin: 0; }
+h1, h2, h3 { text-wrap: balance; font-weight: 600; }
+p { text-wrap: pretty; }
+a { color: inherit; }
+img, svg { display: block; max-width: 100%; }
+button { font: inherit; }
+
+::selection { background: var(--c-primary-container); color: var(--c-on-primary-container); }
+
+:focus-visible { outline: 2px solid var(--c-primary); outline-offset: 2px; }
+
+.wrap { width: min(100% - 2 * var(--gutter), var(--page-max)); margin-inline: auto; }
+
+.display {
+  font-size: var(--text-display);
+  line-height: .95;
+  letter-spacing: -0.05em;
+  font-weight: 620;
+}
+.h2 {
+  font-size: var(--text-h2);
+  line-height: 1;
+  letter-spacing: -0.042em;
+  font-weight: 600;
+}
+.h3 {
+  font-size: var(--text-h3);
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+  font-weight: 600;
+}
+.lead {
+  font-size: var(--text-lead);
+  line-height: 1.5;
+  color: var(--c-on-surface-variant);
+  max-width: 34em;
+}
+/* Han text is set tighter in line and never negatively tracked. */
+:lang(zh) .display { line-height: 1.12; letter-spacing: 0; }
+:lang(zh) .h2 { line-height: 1.15; letter-spacing: 0; }
+:lang(zh) .h3 { letter-spacing: 0; }
+:lang(zh) .lead { max-width: 30em; line-height: 1.7; }
+
+.hand { font-family: var(--font-hand); font-weight: 500; }
+:lang(zh) .hand { font-family: var(--font-hand-han); }
+
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+
+.skip {
+  position: absolute; inset-inline-start: 16px; top: -64px; z-index: 100;
+  padding: 10px 16px; border-radius: 999px;
+  background: var(--c-inverse-surface); color: var(--c-inverse-on-surface);
+  transition: top .2s var(--ease-emphasized);
+}
+.skip:focus { top: 16px; }
+
+/* Theme changes: a circular reveal where View Transitions exist, a short
+   colour cross-fade elsewhere, nothing under reduced motion. */
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+.theme-fading, .theme-fading * {
+  transition-property: color, background-color, border-color, fill, stroke, box-shadow !important;
+  transition-duration: .35s !important;
+  transition-timing-function: var(--ease-emphasized) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}

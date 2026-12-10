@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:coursive/core/api.dart';
 import 'package:coursive/features/settings/data_settings.dart';
-import 'package:coursive/features/settings/webdav_page.dart';
+import 'package:coursive/features/settings/library_sync_page.dart';
 
 class Fake {
   Map<String, dynamic> status = {'configured': false, 'has_password': false, 'folder': 'Coursive', 'auto': false, 'media': false, 'running': false};
@@ -17,7 +17,7 @@ class Fake {
       case ('PUT', '/api/sync'):
         if (failPut != null) throw failPut!;
         final b = body as Map;
-        status = {...status, 'configured': true, 'has_password': true, 'url': b['url'], 'user': b['user'], 'folder': b['folder'], 'auto': b['auto'], 'media': b['media']};
+        status = {...status, 'kind': 'webdav', 'configured': true, 'has_password': true, 'url': b['url'], 'user': b['user'], 'folder': b['folder'], 'auto': b['auto'], 'video': b['video']};
       case ('POST', '/api/sync/run'):
         status = {...status, 'running': true};
       case ('POST', '/api/sync/auto'):
@@ -37,11 +37,40 @@ void main() {
     addTearDown(tester.view.reset);
     events = StreamController<Map<String, dynamic>>.broadcast();
     addTearDown(events.close);
-    await tester.pumpWidget(MaterialApp(home: WebDavPage(api: api.call, events: events.stream)));
+    await tester.pumpWidget(MaterialApp(home: LibrarySyncPage(api: api.call, events: events.stream)));
     await tester.pumpAndSettle();
   }
 
   setUp(() => api = Fake());
+
+  testWidgets('shows the full scope, plaintext storage and recovery before resuming sync', (tester) async {
+    api.status = {...api.status, 'configured': true, 'kind': 'folder', 'scope_confirmation_pending': true};
+    await open(tester);
+    for (final term in ['完整课程资料库', '画布', '笔记本', '助手对话记录', '学习记忆', '明文', '不做加密', '个人可信', '登录状态、模型密钥和本机设置']) {
+      expect(find.textContaining(term), findsWidgets);
+    }
+    expect(find.textContaining('自动同步已暂停'), findsOneWidget);
+    expect(find.textContaining('.sync-trash'), findsOneWidget);
+    expect(api.calls.where((c) => c.$2 == '/api/sync/run'), isEmpty);
+  });
+
+  testWidgets('connecting whole-library WebDAV after course sync starts exactly one run', (tester) async {
+    api.status = {...api.status, 'kind': 'folder', 'configured': true};
+    await open(tester);
+    await tester.tap(find.text('修改'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('WebDAV'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField,'服务器地址'),'https://fixture.invalid/dav');
+    await tester.enterText(find.byType(TextField).at(1), 'local');
+    await tester.enterText(find.byType(TextField).at(2), 'test');
+    await tester.pump();
+    await tester.tap(find.widgetWithText(FilledButton, '保存'));
+    await tester.pump();
+    await tester.pump();
+    expect(api.calls.where((c) => c.$1 == 'POST' && c.$2 == '/api/sync/run'), hasLength(1));
+    await tester.pumpWidget(const SizedBox());
+  });
 
   testWidgets('connects to 坚果云 and starts the first sync', (tester) async {
     await open(tester);
@@ -60,7 +89,7 @@ void main() {
 
     final put = api.calls.firstWhere((c) => c.$1 == 'PUT');
     final b = put.$3 as Map;
-    expect((b['url'], b['user'], b['password'], b['folder'], b['media']), ('https://dav.jianguoyun.com/dav/', 'me@example.com', 'app-pass-1', 'Coursive', false));
+    expect((b['url'], b['user'], b['password'], b['folder'], b['video']), ('https://dav.jianguoyun.com/dav/', 'me@example.com', 'app-pass-1', 'Coursive', false));
     expect(api.calls.any((c) => c.$2 == '/api/sync/run'), isTrue);
     expect(find.text('已连接 dav.jianguoyun.com'), findsOneWidget);
     expect(find.textContaining('app-pass-1'), findsNothing);
@@ -85,7 +114,7 @@ void main() {
     expect(find.text('未设置'), findsOneWidget);
   });
 
-  testWidgets('reports conflicts and keeps the saved password when editing', (tester) async {
+  testWidgets('shows transfer counts and keeps the saved password when editing', (tester) async {
     api.status = {
       'configured': true, 'has_password': true, 'url': 'https://dav.jianguoyun.com/dav/', 'user': 'me@example.com', 'folder': 'Coursive',
       'auto': true, 'media': false, 'running': false,
@@ -93,12 +122,12 @@ void main() {
     };
     await open(tester);
     expect(find.text('上传 2 · 下载 5'), findsOneWidget);
-    expect(find.textContaining('1 个文件在两台设备上都改过'), findsOneWidget);
-    expect(find.widgetWithText(TextButton, '查看'), findsOneWidget);
+    expect(find.textContaining('1 个文件在两台设备上都改过'), findsNothing);
+    expect(find.widgetWithText(TextButton, '查看'), findsNothing);
 
     await tester.tap(find.widgetWithText(OutlinedButton, '修改'));
     await tester.pumpAndSettle();
-    expect(find.text('留空则沿用已保存的密码'), findsOneWidget);
+    expect(find.text('地址和账号都相同时，留空沿用已保存的密码'), findsOneWidget);
     await tester.tap(find.widgetWithText(FilledButton, '保存'));
     await tester.pumpAndSettle();
     final b = api.calls.lastWhere((c) => c.$1 == 'PUT').$3 as Map;
@@ -109,7 +138,7 @@ void main() {
   phoneLayouts();
 
   test('summary', () {
-    expect(webdavSummary({'configured': false}), contains('坚果云'));
+    expect(webdavSummary({'configured': false}), contains('学习库'));
     expect(webdavSummary({'configured': true, 'running': true}), '正在同步…');
     expect(webdavSummary({'configured': true, 'url': 'https://dav.jianguoyun.com/dav/', 'auto': true, 'last': {'at': 0}}), 'dav.jianguoyun.com · 还没同步过 · 自动');
     expect(webdavSummary({'configured': true, 'last': {'error': '网盘空间不足'}}), '网盘空间不足');
@@ -150,7 +179,7 @@ void phoneLayouts() {
         home: Scaffold(body: SingleChildScrollView(child: DataSettings(api: call, events: const Stream.empty()))),
       ));
       await tester.pumpAndSettle();
-      expect(find.text('WebDAV 同步'), findsOneWidget);
+      expect(find.text('学习数据同步'), findsOneWidget);
       expect(find.textContaining('dav.jianguoyun.com'), findsOneWidget);
       expect(find.text('导出备份 · 约 700 MB'), findsOneWidget);
       expect(find.text('3.0 GB'), findsOneWidget);
@@ -164,14 +193,14 @@ void phoneLayouts() {
 
       // The sync page, empty and connected.
       final api = Fake();
-      await tester.pumpWidget(MaterialApp(home: WebDavPage(api: api.call, events: const Stream.empty())));
+      await tester.pumpWidget(MaterialApp(home: LibrarySyncPage(api: api.call, events: const Stream.empty())));
       await tester.pumpAndSettle();
       api.status = {
         'configured': true, 'has_password': true, 'url': 'https://cloud.example.com/remote.php/dav/files/someone-with-a-long-name/', 'user': 'someone@example.com',
         'folder': 'Coursive', 'auto': true, 'media': true, 'running': false,
         'last': {'at': 1, 'error': 'WebDAV 服务器暂时限制了请求次数，稍后会自动继续', 'partial': true, 'errors': ['library/courses/很长的课程名称/很长的节次名称/notes/笔记.md：HTTP 500']},
       };
-      await tester.pumpWidget(MaterialApp(home: WebDavPage(key: UniqueKey(), api: api.call, events: const Stream.empty())));
+      await tester.pumpWidget(MaterialApp(home: LibrarySyncPage(key: UniqueKey(), api: api.call, events: const Stream.empty())));
       await tester.pumpAndSettle();
       expect(find.textContaining('1 个文件没有同步成功'), findsOneWidget);
     });

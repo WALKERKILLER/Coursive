@@ -6,7 +6,7 @@ import 'package:coursive/core/app_state.dart';
 import 'package:coursive/core/daemon_service.dart';
 import 'package:coursive/core/models.dart';
 import 'package:coursive/features/activity/activity_page.dart';
-import 'package:coursive/features/library/note_reader.dart';
+import 'package:coursive/features/library/markdown_focus_reader.dart';
 import 'package:coursive/widgets/heatmap.dart';
 
 void main() {

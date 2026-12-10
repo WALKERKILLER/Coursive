@@ -1,7 +1,6 @@
 part of 'study_canvas.dart';
 
-// Following bound material and passages read through 「全课程」. Both land
-// as a citation does, with one 「返回原处」 (specs 0027 and 0029).
+// Bound material and passages from 「全课程」 share citation navigation.
 
 extension _StudySourceNavigation on StudyCanvasState {
   /// A bound material's pill or a card's source, shown like a citation.
@@ -13,6 +12,87 @@ extension _StudySourceNavigation on StudyCanvasState {
     'status': 'verified',
     'anchor': anchor.json(),
   });
+
+  bool _showCanvasRecording(String lecture, int? time, {bool play = false}) {
+    final d = document!;
+    if (lecture.isEmpty) return false;
+    final available = d.cards.where(
+      (card) => card.onCanvas && d.visible(card.layer),
+    );
+    final isCurrent = lecture == widget._player?.lectureId;
+    final videos = available.where((c) => c.type == 'video');
+    final local = videos.where((c) => c.generation != 'desk-lecture' && c.sourceLectureId == lecture).firstOrNull;
+    final lesson = isCurrent ? available.where((c) => c.type == 'lecture').firstOrNull : null;
+    final online = videos.where((c) => c.generation == 'desk-lecture' && _lectureLinks.recordingId(c) == lecture).firstOrNull;
+    final card = local ?? lesson ?? online;
+    if (card == null) return false;
+    if (card == online || play && time != null) {
+      _focusHandoutTarget(card);
+      if (card == local) {
+        unawaited(_openVideo(card, expanded: false, at: time));
+      } else if (card == lesson && widget.ctl.media?.transcriptOnly == true) {
+        if (widget.ctl.media?.sourceAt(time ?? 0) == null) {
+          _toast(l10n.studyVideoUnavailable);
+        } else {
+          unawaited(widget.ctl.openCitedTime(time ?? 0));
+        }
+      } else if (card == lesson && widget.ctl.source != null) {
+        unawaited(widget.ctl.playFrom(time ?? 0).catchError((_) { if (mounted) _toast(l10n.studyVideoUnavailable); }));
+      } else {
+        unawaited(_openDeskTime(lecture, time, waitForFocus: true));
+      }
+      return true;
+    }
+    if (card == lesson && time != null && widget.ctl.lecture?.has('video') == false) return false;
+    _showCanvasReference(card, time: time);
+    return true;
+  }
+
+  bool _followCanvasReference(CoursiveRef ref, String lecture) {
+    if (ref is CanvasRef && ref.notebook == widget.standalone &&
+        ref.lectureId == (widget.notebookId ?? lecture)) {
+      return _showExportTarget(ref.targetId);
+    }
+    if (ref is TimeRef && ref.quote == null) {
+      return _showCanvasRecording(
+        ref.lectureId.isEmpty ? lecture : ref.lectureId,
+        ref.startMs ?? ref.seconds * 1000,
+      );
+    }
+    if (ref is LectureRef) return _showCanvasRecording(ref.lectureId, null);
+    final d = document!;
+    final card = d.cards.where((card) {
+      if (!card.onCanvas || !d.visible(card.layer)) return false;
+      return switch (ref) {
+        CanvasRef() => false,
+        NoteRef() => card.markdownReader && ref.noteId == card.documentId,
+        FileRef() => ref.path == card.originalPath || ref.path == card.path,
+        _ => false,
+      };
+    }).firstOrNull;
+    if (card == null) return false;
+    _showCanvasReference(card);
+    return true;
+  }
+
+  void _showCanvasReference(StudyCard card, {int? time}) {
+    if (_focusedMaterial != null) {
+      _update(() {
+        _focusedMaterial = null;
+        _returnToMaterial = null;
+      });
+    }
+    if (card.collapsed && document!.editable(card.layer)) {
+      _setCardCollapsed(card, false);
+      document!.changed();
+    }
+    unawaited(_focusSource(StudyAnchor(
+      id: studyId(),
+      objectId: card.id,
+      kind: time == null ? 'source' : 'video',
+      timeStartMs: time ?? 0,
+    )));
+  }
 
   /// A course passage is re-read by the daemon first; a second click while
   /// that runs joins it instead of importing the material twice.
@@ -48,6 +128,13 @@ extension _StudySourceNavigation on StudyCanvasState {
       final page = (source['page'] as num? ?? 0).toInt();
       final exactPDF = source['kind'] == 'pdf' && page > 0;
       final video = source['video_path'] != null;
+      if (video && (source['time_end_ms'] as num? ?? 0) > (source['time_start_ms'] as num? ?? 0)) {
+        final time = (source['time_start_ms'] as num? ?? 0).toInt();
+        if (!_showCanvasRecording(lecture, time)) {
+          await _playReadingReference(lecture, time);
+        }
+        return;
+      }
       final excerpt = !video && !exactPDF;
       final identity = excerpt
           ? 'excerpt:${source['id']}:${source['offset']}:${source['end']}:${source['fingerprint']}'

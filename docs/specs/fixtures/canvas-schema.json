@@ -1,0 +1,46 @@
+{
+  "version": 9,
+  "revision": 4,
+  "camera": {"x": 95, "y": -23, "z": 1.5},
+  "selection": ["slide"],
+  "hover": "slide",
+  "drag_preview": {"x": 99},
+  "render_cache": {"path": "/Users/example/temporary.png"},
+  "future_board": {"enabled": true},
+  "layers": [{"id": "main", "name": "Notes", "visible": true}],
+  "objects": [
+    {
+      "id": "slide",
+      "type": "pdfdoc",
+      "layer": "main",
+      "x": 41.5, "y": -2, "w": 600, "h": 370, "rotation": 0.2,
+      "title": "Lecture slides",
+      "text": "前😀后",
+      "source": "notebooks/fixture/study-assets/slides/source.pdf",
+      "path": "notebooks/fixture/.study-cache/local/page-3.png",
+      "document_id": "slides",
+      "page": 3, "page_count": 8, "page_aspect": 1.6,
+      "future_field": "optional",
+      "sources": [
+        {"id": "object-slide", "object_id": "slide", "kind": "pdf", "page": 3, "start": 1, "end": 3, "quote": "😀", "region": [0.2, 0.1, 0.5, 0.3]},
+        {"id": "object-video", "object_id": "recording", "kind": "video", "time_start_ms": 1250, "time_end_ms": 2100, "quote": "讲解"}
+      ]
+    },
+    {
+      "id": "recording",
+      "type": "video",
+      "layer": "main",
+      "x": 730, "y": 2, "w": 570, "h": 370,
+      "title": "Lecture recording",
+      "path": "notebooks/fixture/study-assets/full/source.mp4",
+      "source": "notebooks/fixture/study-assets/full/source.mp4"
+    }
+  ],
+  "connections": [{"id": "link", "from": "slide", "to": "recording", "from_edge": "right", "to_edge": "left", "label": ""}],
+  "strokes": [{
+    "id": "pen-1", "gesture": "gesture-1", "layer": "main", "anchor": "slide", "page": 3,
+    "tool": "pen", "color": 4278190080, "width": 2.5, "points": [[20, 30, 0.2], [22.1, 31, 0.9]],
+    "future_tilt": [0.5, 0.75]
+  }],
+  "desk_decisions": [{"id": "draft-1", "state": "accepted", "at": 1767225600}]
+}

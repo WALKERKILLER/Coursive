@@ -1,4 +1,4 @@
-import 'dart:convert';
+import 'dart:collection';
 import 'dart:math' as math;
 import 'dart:ui';
 
@@ -6,12 +6,15 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart' show HSLColor;
 
 import '../../l10n/l10n.dart';
+import '../../core/ink_erase.dart';
 import 'study_content.dart';
 import 'study_brush.dart';
 import 'study_plugin_objects.dart';
 export 'study_content.dart';
 export 'study_brush.dart';
 export 'study_plugin_objects.dart';
+
+part 'study_stroke_index.dart';
 
 String studyId() =>
     '${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}-${_nextId++}';
@@ -40,6 +43,8 @@ class StudyCard {
     required this.layer,
     required this.rect,
     this.title = '',
+    this.headerTitle = '',
+    this.format = '',
     this.text = '',
     this.path = '',
     this.source = '',
@@ -53,9 +58,14 @@ class StudyCard {
     this.sourceLectureId = '',
     this.originalPath = '',
     this.pdfColumn = '',
+    this.pdfPaged = false,
     this.collapsed = false,
+    this.positionLocked = false,
     this.expandedH = 0,
     this.quarterTurns = 0,
+    this.rotation = 0,
+    this.contentScale = 1,
+    this.origin,
     List<StudyBlock>? blocks,
     List<StudyAnchor>? sources,
     Map<String, String>? responses,
@@ -63,29 +73,125 @@ class StudyCard {
        blocks = blocks ?? [],
        sources = sources ?? [];
   final String id, type;
-  String layer, title, text, path, source;
+  String layer, title, headerTitle, text, path, source, format;
   Rect rect;
   String documentId, generation, conversationId, sourceLectureId, originalPath;
   String pdfColumn;
+  bool pdfPaged;
+  // Set on a card copied from another canvas.
+  final StudyOrigin? origin;
   bool collapsed;
+  bool positionLocked;
+  /// Saved expanded height in canvas units, before quarter-turn rotation.
   double expandedH;
+  double get expandedLayoutHeight => expandedH / contentScale;
+  // A folded aside is drawn at its title width. The saved frame keeps the
+  // unfolded layout width so opening an older canvas needs no migration.
+  double? unfoldedLayoutWidth;
+
+  Rect withLayoutWidth(double width) {
+    final worldWidth = width * contentScale;
+    final delta = (worldWidth - contentRect.width) / 2;
+    final angle = rotation + quarterTurns * math.pi / 2;
+    return Rect.fromCenter(
+      center: rect.center + Offset(delta * math.cos(angle), delta * math.sin(angle)),
+      width: quarterTurns.isEven ? worldWidth : rect.width,
+      height: quarterTurns.isEven ? rect.height : worldWidth,
+    );
+  }
   int page, pageCount, quarterTurns;
+  double rotation, contentScale;
   double pageAspect;
+  Offset mapWorld(Offset world, double angle) {
+    final v = world - rect.center;
+    return rect.center +
+        Offset(
+          v.dx * math.cos(angle) - v.dy * math.sin(angle),
+          v.dx * math.sin(angle) + v.dy * math.cos(angle),
+        );
+  }
+
+  List<Offset> get corners => [
+    for (final p in [
+      rect.topLeft,
+      rect.topRight,
+      rect.bottomRight,
+      rect.bottomLeft,
+    ])
+      mapWorld(p, rotation),
+  ];
+  Rect get visualBounds {
+    if (rotation == 0) return rect;
+    final points = corners;
+    return points
+        .skip(1)
+        .fold(
+          Rect.fromPoints(points.first, points.first),
+          (r, p) => r.expandToInclude(Rect.fromPoints(p, p)),
+        );
+  }
+
+  /// Contact with the boundary counts, including the lasso's closing segment.
+  bool touchesLasso(List<Offset> polygon, Path loop, Rect bounds) {
+    if (polygon.length < 3) return false;
+    const tolerance = 1e-7;
+    if (!visualBounds.inflate(tolerance).overlaps(bounds)) return false;
+    final frame = corners;
+    if (loop.contains(frame.first) || containsWorld(polygon.first)) return true;
+    for (var i = 0; i < polygon.length; i++) {
+      final a = polygon[i], b = polygon[(i + 1) % polygon.length];
+      for (var j = 0; j < frame.length; j++) {
+        if (_segmentsNear(a, b, frame[j], frame[(j + 1) % frame.length], tolerance)) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  Rect get contentRect => quarterTurns.isEven
+      ? rect
+      : Rect.fromCenter(
+          center: rect.center,
+          width: rect.height,
+          height: rect.width,
+        );
+  Offset contentPoint(Offset p) =>
+      mapWorld(p, -rotation - quarterTurns * math.pi / 2);
+  bool containsWorld(Offset p) => rect.contains(mapWorld(p, -rotation));
   List<Map> textBoxes;
   List<StudyBlock> blocks;
   List<StudyAnchor> sources;
   Map<String, String> responses;
+  bool get lessonNote => type == 'text' && generation == 'lesson-note' && RegExp(r'^lesson-[0-9a-f]{32}$').hasMatch(documentId);
+  bool get linkedNote => type == 'text' && generation == 'linked-note' && documentId.isNotEmpty;
+  bool get importControl => const {'import-pending', 'office-original', 'file-original', 'web-link', 'audio-recording'}.contains(generation);
+  bool get assistantMarkdown => format == 'markdown' || lessonNote || pinnedAnswer;
+  bool get markdownReader =>
+      type == 'text' &&
+      (format == 'markdown' || format != 'text' && (lessonNote || linkedNote || pinnedAnswer ||
+          source.toLowerCase().endsWith('.md') ||
+          source.toLowerCase().endsWith('.markdown')));
+  bool get passageAside => type == 'conversation' && generation == 'markdown-aside';
+  bool get selectionAside => type == 'conversation' && generation == 'selection-aside';
+  bool get canvasAside => passageAside || selectionAside;
+  // For asides, a zero saved expanded height means fit the content.
+  bool get fitsAsideHeight => derivedAsideCard && expandedH == 0;
+  bool get passageNote => type == 'text' && generation == 'markdown-annotation';
+  bool get passageLinked => canvasAside || passageNote;
+  bool get textPinnedAnswer => type == 'text' && pinnedAnswer;
+  bool get derivedAsideCard => passageLinked || textPinnedAnswer;
+  bool get onCanvas => type != 'conversation' || canvasAside;
+  bool get duplicable => type != 'lecture' && type != 'conversation';
+  bool get readerCard => generated || markdownReader;
+  bool get readingSurface =>
+      readerCard || canvasAside || type == 'text' || type == 'pdf' || type == 'pdfdoc';
+  bool get pinnedAnswer =>
+      (type == 'text' || type == 'practice') &&
+      generation.startsWith('canvas-turn:');
+  bool get handout => type == 'practice' && pinnedAnswer;
   bool get generated =>
       const {'note', 'explanation', 'knowledge', 'practice'}.contains(type);
-  String get contentStamp => jsonEncode({
-    "type": type,
-    "text": text,
-    "path": path,
-    "source": source,
-    "page": page,
-    "blocks": blocks.map((b) => b.json()).toList(),
-    "responses": responses,
-  });
   String get contentText {
     final value = generated ? blocks.map((b) => b.plainText).join('\n') : text;
     final keys = responses.keys.toList()..sort();
@@ -94,53 +200,112 @@ class StudyCard {
         : '$value\n用户作答\n${keys.map((k) => '$k: ${responses[k]}').join('\n')}';
   }
 
-  factory StudyCard.fromJson(Map m) => StudyCard(
-    id: '${m['id']}',
-    type: '${m['type']}',
-    layer: '${m['layer']}',
-    rect: Rect.fromLTWH(
-      _n(m['x']),
-      _n(m['y']),
-      _n(m['w'], 600),
-      _n(m['h'], 440),
-    ),
-    title: '${m['title'] ?? ''}',
-    text: '${m['text'] ?? ''}',
-    path: '${m['path'] ?? ''}',
-    source: '${m['source'] ?? ''}',
-    documentId: '${m['document_id'] ?? m['source'] ?? ''}',
-    page: (m['page'] as num? ?? 0).toInt(),
-    pageCount: (m['page_count'] as num? ?? 0).toInt(),
-    pageAspect: _n(m['page_aspect'], .75),
-    textBoxes: (m['text_boxes'] as List? ?? []).cast<Map>(),
-    generation: '${m['generation'] ?? ''}',
-    conversationId: '${m['conversation_id'] ?? ''}',
-    sourceLectureId: '${m['source_lecture_id'] ?? ''}',
-    originalPath: '${m['original_path'] ?? ''}',
-    pdfColumn: '${m['pdf_column'] ?? ''}',
-    collapsed: m['collapsed'] == true,
-    expandedH: _n(m['expanded_h']),
-    quarterTurns: (m['quarter_turns'] as num? ?? 0).toInt(),
-    responses: Map<String, String>.from(m['responses'] as Map? ?? {}),
-    blocks: [
-      for (final b in m['blocks'] as List? ?? []) StudyBlock.fromJson(b as Map),
-    ],
-    sources: [
-      for (final a in m['sources'] as List? ?? [])
-        StudyAnchor.fromJson(a as Map),
-    ],
-  );
-  StudyCard copy() => StudyCard.fromJson(json());
-  Map<String, dynamic> json() => {
+  factory StudyCard.fromJson(Map m) {
+    final card = StudyCard(
+      id: '${m['id']}',
+      type: '${m['type']}',
+      layer: '${m['layer']}',
+      rect: Rect.fromLTWH(
+        _n(m['x']),
+        _n(m['y']),
+        _n(m['w'], 600),
+        _n(m['h'], 440),
+      ),
+      title: '${m['title'] ?? ''}',
+      headerTitle: '${m['header_title'] ?? ''}',
+      format: '${m['format'] ?? ''}',
+      text: '${m['text'] ?? ''}',
+      path: '${m['path'] ?? ''}',
+      source: '${m['source'] ?? ''}',
+      documentId: '${m['document_id'] ?? m['source'] ?? ''}',
+      page: (m['page'] as num? ?? 0).toInt(),
+      pageCount: (m['page_count'] as num? ?? 0).toInt(),
+      pageAspect: _n(m['page_aspect'], .75),
+      textBoxes: (m['text_boxes'] as List? ?? []).cast<Map>(),
+      generation: '${m['generation'] ?? ''}',
+      conversationId: '${m['conversation_id'] ?? ''}',
+      sourceLectureId: '${m['source_lecture_id'] ?? ''}',
+      originalPath: '${m['original_path'] ?? ''}',
+      pdfColumn: '${m['pdf_column'] ?? ''}',
+      pdfPaged: m['pdf_paged'] == true,
+      collapsed: m['collapsed'] == true,
+      positionLocked: m['position_locked'] == true,
+      expandedH: _n(m['expanded_h']),
+      rotation: _n(m['rotation']),
+      contentScale: _n(m['content_scale'], 1),
+      quarterTurns: (m['quarter_turns'] as num? ?? 0).toInt(),
+      origin: StudyOrigin.fromJson(m['origin']),
+      responses: Map<String, String>.from(m['responses'] as Map? ?? {}),
+      blocks: [
+        for (final b in m['blocks'] as List? ?? [])
+          StudyBlock.fromJson(b as Map),
+      ],
+      sources: [
+        for (final a in m['sources'] as List? ?? [])
+          StudyAnchor.fromJson(a as Map),
+      ],
+    );
+    if (card.textPinnedAnswer &&
+        !card.collapsed &&
+        card.expandedH == 0 &&
+        m['fit_content'] != true) {
+      final height = card.contentRect.height;
+      if ((height - 240).abs() > .01 && (height - 300).abs() > .01) {
+        card.expandedH = height;
+      }
+    }
+    return card;
+  }
+
+  StudyCard copy() => StudyCard(
+    id: id,
+    type: type,
+    layer: layer,
+    rect: rect,
+    title: title,
+    headerTitle: headerTitle,
+    format: format,
+    text: text,
+    path: path,
+    source: source,
+    documentId: documentId,
+    page: page,
+    pageCount: pageCount,
+    pageAspect: pageAspect,
+    textBoxes: textBoxes,
+    generation: generation,
+    conversationId: conversationId,
+    sourceLectureId: sourceLectureId,
+    originalPath: originalPath,
+    pdfColumn: pdfColumn,
+    pdfPaged: pdfPaged,
+    collapsed: collapsed,
+    positionLocked: positionLocked,
+    expandedH: expandedH,
+    quarterTurns: quarterTurns,
+    rotation: rotation,
+    contentScale: contentScale,
+    origin: origin,
+    blocks: [for (final block in blocks) block.copy()],
+    sources: List.of(sources),
+    responses: Map.of(responses),
+  )..unfoldedLayoutWidth = unfoldedLayoutWidth;
+  Map<String, dynamic> json() {
+    final frame = collapsed && unfoldedLayoutWidth != null
+        ? withLayoutWidth(unfoldedLayoutWidth!)
+        : rect;
+    return {
     'id': id,
     'type': type,
     'layer': layer,
-    'x': rect.left,
-    'y': rect.top,
-    'w': rect.width,
-    'h': rect.height,
+    'x': frame.left,
+    'y': frame.top,
+    'w': frame.width,
+    'h': frame.height,
     'title': title,
-    'text': text,
+    if (headerTitle.isNotEmpty) 'header_title': headerTitle,
+    if (format.isNotEmpty) 'format': format,
+    if (!linkedNote) 'text': text,
     'path': path,
     'source': source,
     'document_id': documentId,
@@ -153,12 +318,42 @@ class StudyCard {
     'source_lecture_id': sourceLectureId,
     'original_path': originalPath,
     if (pdfColumn.isNotEmpty) 'pdf_column': pdfColumn,
+    if (pdfPaged) 'pdf_paged': true,
     'collapsed': collapsed,
+    if (positionLocked) 'position_locked': true,
     'expanded_h': expandedH,
+    if (textPinnedAnswer && fitsAsideHeight) 'fit_content': true,
+    if (rotation != 0) 'rotation': rotation,
+    if (contentScale != 1) 'content_scale': contentScale,
     if (quarterTurns != 0) 'quarter_turns': quarterTurns,
+    if (origin != null) 'origin': origin!.json(),
     'responses': responses,
     'blocks': blocks.map((b) => b.json()).toList(),
     'sources': sources.map((a) => a.json()).toList(),
+    };
+  }
+}
+
+/// The card a copy was made from, at the source canvas's revision then.
+class StudyOrigin {
+  const StudyOrigin(this.canvasId, this.cardId, this.revision, this.forkedAt);
+  final String canvasId, cardId;
+  final int revision, forkedAt;
+  bool get notebook => canvasId.startsWith('nb:');
+  String get rawCanvasId => canvasId.substring(canvasId.indexOf(':') + 1);
+  static StudyOrigin? fromJson(Object? m) => m is Map && m['canvas_id'] is String && m['card_id'] is String
+      ? StudyOrigin(
+          m['canvas_id'] as String,
+          m['card_id'] as String,
+          (m['revision'] as num? ?? 0).toInt(),
+          (m['forked_at'] as num? ?? 0).toInt(),
+        )
+      : null;
+  Map<String, dynamic> json() => {
+    'canvas_id': canvasId,
+    'card_id': cardId,
+    'revision': revision,
+    'forked_at': forkedAt,
   };
 }
 
@@ -166,6 +361,10 @@ class InkPoint {
   const InkPoint(this.p, this.pressure);
   final Offset p;
   final double pressure;
+  static InkPoint lerp(InkPoint a, InkPoint b, double t) => InkPoint(
+    Offset.lerp(a.p, b.p, t)!,
+    a.pressure + (b.pressure - a.pressure) * t,
+  );
   List<double> json() => [p.dx, p.dy, pressure];
 }
 
@@ -200,7 +399,15 @@ class StudyStroke {
   void paint(Canvas canvas, {bool dark = false}) {
     Picture record(int c) {
       final recorder = PictureRecorder();
-      paintInk(Canvas(recorder), points, c, width, tool, brush: brush);
+      paintInk(
+        Canvas(recorder),
+        points,
+        c,
+        width,
+        tool,
+        brush: brush,
+        darkPaper: dark,
+      );
       return recorder.endRecording();
     }
 
@@ -263,16 +470,27 @@ void paintInk(
   int color,
   double width,
   String tool, {
+  bool darkPaper = false,
   StudyBrush? brush,
 }) {
   if (points.isEmpty) return;
   final paint = Paint()
     ..color = Color(color)
         .withValues(alpha: brush?.opacity ?? (tool == 'highlighter' ? .3 : 1))
+    ..blendMode = tool == 'highlighter' && !darkPaper
+        ? BlendMode.darken
+        : BlendMode.srcOver
     ..strokeCap = brush?.squareTip == true ? StrokeCap.square : StrokeCap.round
     ..strokeJoin = StrokeJoin.round;
   if (points.length == 1) {
-    canvas.drawCircle(points.first.p, width * .5, paint);
+    if (tool == 'highlighter' && brush?.squareTip == true) {
+      canvas.drawRect(
+        Rect.fromCenter(center: points.first.p, width: width, height: width),
+        paint,
+      );
+    } else {
+      canvas.drawCircle(points.first.p, width * .5, paint);
+    }
     return;
   }
   if (tool == 'highlighter') {
@@ -286,6 +504,57 @@ void paintInk(
         ..style = PaintingStyle.stroke
         ..strokeWidth = width,
     );
+    return;
+  }
+  // A constant-width opaque round pen has the same outline along a single
+  // round-joined path. Submit it once, including when replaying legacy ink.
+  final fixedWidth =
+      brush?.family == 'ballpoint' ||
+      brush?.pressure == 0 ||
+      points.every((p) => p.pressure == points.first.pressure);
+  if (fixedWidth &&
+      brush?.family != 'pencil' &&
+      brush?.squareTip != true &&
+      (brush?.opacity ?? 1) == 1 &&
+      points.length > 2) {
+    paint.strokeWidth =
+        width *
+        (brush?.radiusScale(points.first.pressure) ??
+            (.35 + .65 * points.first.pressure));
+    final path = Path()..moveTo(points.first.p.dx, points.first.p.dy);
+    var hasLength = false;
+    for (final p in points.skip(1)) {
+      hasLength |= p.p != points.first.p;
+      path.lineTo(p.p.dx, p.p.dy);
+    }
+    if (hasLength) {
+      canvas.drawPath(path, paint..style = PaintingStyle.stroke);
+    } else {
+      canvas.drawCircle(points.first.p, paint.strokeWidth / 2, paint);
+    }
+    return;
+  }
+  // Adjacent pressure samples with nearly identical radii share a stroked
+  // path. The original samples still drive editing, export and subsequent zoom.
+  if (points.length >= 4 && brush?.family != 'pencil' &&
+      brush?.squareTip != true && (brush?.opacity ?? 1) == 1) {
+    final tolerance = math.min(.06, width * .025);
+    var path = Path()..moveTo(points.first.p.dx, points.first.p.dy);
+    double? runWidth;
+    paint.style = PaintingStyle.stroke;
+    for (var i = 1; i < points.length; i++) {
+      final a = points[i-1], b = points[i];
+      final pressure = (a.pressure + b.pressure) * .5;
+      final next = width * (brush?.radiusScale(pressure) ?? (.35 + .65 * pressure));
+      if (runWidth != null && (runWidth-next).abs() > tolerance) {
+        canvas.drawPath(path, paint..strokeWidth = runWidth);
+        path = Path()..moveTo(a.p.dx, a.p.dy);
+        runWidth = null;
+      }
+      runWidth ??= next;
+      path.lineTo(b.p.dx,b.p.dy);
+    }
+    canvas.drawPath(path, paint..strokeWidth = runWidth!);
     return;
   }
   for (var i = 1; i < points.length; i++) {
@@ -316,17 +585,27 @@ void paintInk(
   }
 }
 
-class _StudySnapshot {
+sealed class _UndoStep {
+  _UndoStep([int? at]) : time = at ?? DateTime.now().microsecondsSinceEpoch;
+  final int time;
+}
+
+class _ReceiptUndo extends _UndoStep {
+  _ReceiptUndo(this.key, this.apply, int at) : super(at);
+  final String key;
+  final Future<void> Function() apply;
+}
+
+class _StudySnapshot extends _UndoStep {
   _StudySnapshot(StudyDocument d)
-    : appliedRuns = Set.of(d.appliedRuns),
-      layers = d.layers.map((a) => a.copy()).toList(),
+    : layers = d.layers.map((a) => a.copy()).toList(),
       cards = d.cards.map((a) => a.copy()).toList(),
-      connections = d.connections
-          .map((a) => StudyConnection.fromJson(a.json()))
-          .toList(),
-      strokes = List.of(d.strokes),
+      connections = [
+        for (final link in d.connections)
+          link.copy(),
+      ],
+      strokes = d._ink.snapshot(),
       pluginObjects = List.of(d.pluginObjects);
-  final Set<String> appliedRuns;
   final List<StudyLayer> layers;
   final List<StudyCard> cards;
   final List<StudyStroke> strokes;
@@ -335,31 +614,90 @@ class _StudySnapshot {
 }
 
 class StudyDocument extends ChangeNotifier {
+  static const currentFormatVersion = 9;
+  static const _positionLockFormat = 8;
   int revision = 0, edit = 0, formatVersion = 3;
 
   /// The plugin-object revision a plugin batch is checked against. It moves on
   /// every change to [pluginObjects], undo and redo included, and is not saved.
   int pluginRevision = 0;
   String baseHash = "";
-  Set<String> appliedRuns = {};
-  Offset camera = const Offset(40, 70);
+  // Historical receipts survive saves but do not participate in canvas edits.
+  Set<String> _legacyAppliedRuns = const {};
+  Offset _savedCamera = const Offset(40, 70);
+  // A soft keyboard briefly reveals the focused composer on this device.
+  double keyboardLift = 0;
+  Offset get camera => _savedCamera - Offset(0, keyboardLift);
+  set camera(Offset value) {
+    _savedCamera = value;
+    keyboardLift = 0;
+  }
   double zoom = .75;
   String activeLayer = 'main';
   List<StudyLayer> layers = [StudyLayer('main', l10n.studyDefaultLayer)];
   List<StudyCard> cards = [];
-  List<StudyStroke> strokes = [];
+  _IndexedStrokes _ink = _IndexedStrokes(const []);
+  List<StudyStroke> get strokes => _ink;
+  set strokes(List<StudyStroke> value) => _ink = _IndexedStrokes(value);
+  Rect? linkedInkBounds(Iterable<String> ids, {Rect? region}) {
+    Rect? bounds;
+    for (final id in ids) {
+      final stroke = _ink.byId(id);
+      if (stroke == null || !visible(stroke.layer)) return null;
+      bounds = bounds?.expandToInclude(stroke.bounds) ?? stroke.bounds;
+    }
+    if (bounds == null || region == null) return bounds;
+    return Rect.fromLTWH(
+      bounds.left + region.left * bounds.width,
+      bounds.top + region.top * bounds.height,
+      region.width * bounds.width,
+      region.height * bounds.height,
+    ).intersect(bounds);
+  }
+
+  int get inkPointCount => _ink.pointCount;
+  Iterable<StudyStroke> inkIn(Rect area) =>
+      _ink.intersecting(area).map((i) => _ink[i]);
+  Iterable<StudyStroke> inkOnCard(String id) => _ink.anchored(id);
   List<StudyConnection> connections = [];
 
   /// Persistent plugin output (`pluginfabric.CanvasObject`), saved as
   /// `plugin_objects` in format 5. The canvas draws them and never hit-tests
   /// them, so they cannot take a stroke or a selection.
   List<StudyPluginObject> pluginObjects = [];
-  final _undo = <_StudySnapshot>[], _redo = <_StudySnapshot>[];
+  List<_UndoStep> _undo = [];
+  final _redo = <_StudySnapshot>[];
+
+  void inheritUndo(StudyDocument previous, {required bool keepSnapshots}) {
+    _undo = previous._undo;
+    if (!keepSnapshots) discardSnapshotUndo();
+  }
+
+  void discardSnapshotUndo() {
+    _undo.removeWhere((step) => step is _StudySnapshot);
+    _redo.clear();
+  }
+
+  void addReceiptUndo(String key, int time, Future<void> Function() apply) {
+    if (_undo.whereType<_ReceiptUndo>().any((s) => s.key == key)) return;
+    final step = _ReceiptUndo(key, apply, time);
+    final next = _undo.indexWhere((s) => s.time > time);
+    _undo.insert(next < 0 ? _undo.length : next, step);
+    if (_undo.length > 40) _undo.removeAt(0);
+    _redo.clear();
+  }
+
+  void removeReceiptUndo(String key) {
+    _undo.removeWhere((s) => s is _ReceiptUndo && s.key == key);
+    _redo.clear();
+  }
+
   bool get canUndo => _undo.isNotEmpty;
   bool get canRedo => _redo.isNotEmpty;
   bool visible(String id) => layers.any((a) => a.id == id && a.visible);
   bool strokeVisible(StudyStroke s) {
     if (!visible(s.layer)) return false;
+    if (s.anchor.isEmpty) return true;
     final card = cards.where((c) => c.id == s.anchor).firstOrNull;
     return card == null ||
         (!card.collapsed && (s.page == 0 || card.page == s.page));
@@ -368,27 +706,35 @@ class StudyDocument extends ChangeNotifier {
   bool editable(String id) =>
       layers.any((a) => a.id == id && a.visible && !a.locked);
   bool canTransformCard(StudyCard card) =>
+      !card.positionLocked &&
       editable(card.layer) &&
-      !strokes.any(
-        (s) =>
-            s.anchor == card.id &&
-            layers.any((l) => l.id == s.layer && l.locked),
-      );
+      (!layers.any((l) => l.locked) ||
+          !inkOnCard(card.id).any(
+            (s) => layers.any((l) => l.id == s.layer && l.locked),
+          ));
+  bool canRemoveCard(StudyCard card) {
+    bool removable(StudyCard c) => canTransformCard(c) &&
+        inkOnCard(c.id).every((stroke) => editable(stroke.layer));
+    return removable(card) && (card.pdfColumn != card.id ||
+        cards.where((c) => c.pdfColumn == card.id).every(removable));
+  }
+
   factory StudyDocument.fromJson(Map m) {
-    if (m['version'] != 1 &&
-        m['version'] != 2 &&
-        m['version'] != 3 &&
-        m['version'] != 4 &&
-        m['version'] != 5)
+    final version = m['version'];
+    if (version is! int || version < 1 || version > currentFormatVersion) {
       throw FormatException(l10n.studyUnknownVersion);
+    }
     final d = StudyDocument();
-    d.formatVersion = math.max(3, (m['version'] as num).toInt());
+    d.formatVersion = math.max(3, version);
     d.revision = (m['revision'] as num).toInt();
     d.baseHash = m['base_hash'] as String? ?? '';
-    d.appliedRuns = (m['applied_runs'] as List? ?? []).cast<String>().toSet();
-    final c = m['camera'] as Map;
-    d.camera = Offset(_n(c['x']), _n(c['y']));
-    d.zoom = _n(c['z'], 1).clamp(.05, 8);
+    d._legacyAppliedRuns = Set.unmodifiable(
+      (m['applied_runs'] as List? ?? []).cast<String>(),
+    );
+    if (m['camera'] case final Map c) {
+      d.camera = Offset(_n(c['x']), _n(c['y']));
+      d.zoom = _n(c['z'], 1).clamp(.05, 8);
+    }
     d.layers = [
       for (final a in m['layers'] as List)
         StudyLayer(
@@ -415,20 +761,37 @@ class StudyDocument extends ChangeNotifier {
       for (final a in m['plugin_objects'] as List? ?? [])
         StudyPluginObject.fromJson(a),
     ];
+    // A candidate wrote position locks before assigning them a format.
+    if (d.cards.any((card) => card.positionLocked)) {
+      d.formatVersion = math.max(d.formatVersion, _positionLockFormat);
+    }
     return d;
   }
   StudyDocument();
-  Map<String, dynamic> json() => {
+  Map<String, dynamic> json({bool includeView = true}) => {
     'version': math.max(
       formatVersion,
-      pluginObjects.isNotEmpty
+      cards.any((c) => c.positionLocked)
+          ? _positionLockFormat
+          : cards.any((c) => c.contentScale != 1)
+          ? 7
+          : cards.any(
+              (c) =>
+                  c.rotation != 0 || (c.quarterTurns != 0 && c.type != 'image'),
+            )
+          ? 6
+          : pluginObjects.isNotEmpty
           ? 5
-          : (cards.any((c) => c.quarterTurns != 0) ? 4 : 3),
+          : cards.any((c) => c.quarterTurns != 0)
+          ? 4
+          : 3,
     ),
     'revision': revision,
     if (baseHash.isNotEmpty) 'base_hash': baseHash,
-    'applied_runs': appliedRuns.toList(),
-    'camera': {'x': camera.dx, 'y': camera.dy, 'z': zoom},
+    if (_legacyAppliedRuns.isNotEmpty)
+      'applied_runs': _legacyAppliedRuns.toList(),
+    if (includeView)
+      'camera': {'x': _savedCamera.dx, 'y': _savedCamera.dy, 'z': zoom},
     'layers': layers.map((a) => a.json()).toList(),
     'objects': cards.map((a) => a.json()).toList(),
     'strokes': strokes.map((a) => a.json()).toList(),
@@ -437,7 +800,8 @@ class StudyDocument extends ChangeNotifier {
       'plugin_objects': pluginObjects.map((a) => a.json()).toList(),
   };
   static List<StudyStroke> chunks(StudyStroke s) {
-    if (s.points.length <= 65) return [s];
+    // A translucent gesture must composite once, including after reopening.
+    if (s.tool == 'highlighter' || s.points.length <= 65) return [s];
     return [
       for (var i = 0; i < s.points.length - 1; i += 64)
         StudyStroke(
@@ -467,13 +831,13 @@ class StudyDocument extends ChangeNotifier {
   }
 
   void _restore(_StudySnapshot s) {
-    appliedRuns = Set.of(s.appliedRuns);
     layers = s.layers.map((a) => a.copy()).toList();
     cards = s.cards.map((a) => a.copy()).toList();
-    strokes = List.of(s.strokes);
-    connections = s.connections
-        .map((a) => StudyConnection.fromJson(a.json()))
-        .toList();
+    strokes = s.strokes;
+    connections = [
+      for (final link in s.connections)
+        link.copy(),
+    ];
     if (s.pluginObjects.length != pluginObjects.length ||
         Iterable.generate(pluginObjects.length)
             .any((i) => !identical(s.pluginObjects[i], pluginObjects[i])))
@@ -483,10 +847,15 @@ class StudyDocument extends ChangeNotifier {
     changed();
   }
 
-  void undo() {
+  Future<void> undo() async {
     if (!canUndo) return;
+    final last = _undo.last;
+    if (last is _ReceiptUndo) {
+      await last.apply();
+      return;
+    }
     _redo.add(_StudySnapshot(this));
-    _restore(_undo.removeLast());
+    _restore(_undo.removeLast() as _StudySnapshot);
   }
 
   void redo() {
@@ -541,6 +910,19 @@ class StudyDocument extends ChangeNotifier {
     changed();
   }
 
+  void renamePluginObject(StudyPluginObject object, String title) {
+    final index = pluginObjects.indexOf(object);
+    if (index < 0 || object.title == title) return;
+    final raw = object.json();
+    raw['content']['title'] = title;
+    raw['revision'] = object.revision + 1;
+    final renamed = StudyPluginObject.fromJson(raw);
+    checkpoint();
+    pluginObjects = [...pluginObjects]..[index] = renamed;
+    pluginRevision++;
+    changed();
+  }
+
   /// Removes one plugin object at the user's request, as one undo entry.
   void removePluginObject(String id) {
     if (!pluginObjects.any((o) => o.id == id)) return;
@@ -552,167 +934,6 @@ class StudyDocument extends ChangeNotifier {
     connections.removeWhere((c) => c.from == id || c.to == id);
     pluginRevision++;
     changed();
-  }
-
-  /// Validate every staged operation before creating one undo entry.
-  List<String> applyAgentBatch(
-    Map result,
-    int expectedEdit,
-    Rect viewport, {
-    bool allowUpdates = false,
-    Map<String, String>? expectedContents,
-  }) {
-    if (appliedRuns.contains('${result['id']}')) return [];
-    if (expectedContents != null) {
-      for (final entry in expectedContents.entries) {
-        if (entry.key.startsWith('ink/')) {
-          final stroke = strokes
-              .where((s) => s.id == entry.key.substring(4))
-              .firstOrNull;
-          if (stroke == null || jsonEncode(stroke.json()) != entry.value)
-            throw const FormatException('引用的笔迹已改变，请重新生成');
-          continue;
-        }
-        final card = cards.where((c) => c.id == entry.key).firstOrNull;
-        if (card == null || card.contentStamp != entry.value)
-          throw const FormatException("引用资料或待修改内容已改变，请重新生成");
-      }
-    }
-    if (expectedContents == null && edit != expectedEdit)
-      throw const FormatException('画布在生成期间已改变，请重新生成以免覆盖你的编辑');
-    if (!editable(activeLayer)) throw const FormatException('请先选择可编辑图层');
-    final ops = result['operations'] as List;
-    if (ops.length > 20) throw const FormatException('单次最多 20 个画布操作');
-    final anchors = {
-      for (final a in result['sources'] as List)
-        '${a['id']}': StudyAnchor.fromJson(a as Map),
-    };
-    final allowedEdits = (result['editable_ids'] as List? ?? [])
-        .cast<String>()
-        .toSet();
-    final next = cards.map((c) => c.copy()).toList();
-    final links = connections
-        .map((c) => StudyConnection.fromJson(c.json()))
-        .toList();
-    final created = <String>[];
-    List<StudyAnchor> citations(Map op) => [
-      for (final id in op['source_ids'] as List? ?? [])
-        anchors['$id'] ?? (throw const FormatException('生成物引用了本次没有提供的来源')),
-    ];
-    List<StudyBlock> blocks(Map op) {
-      final values = op['blocks'] as List? ?? [];
-      if (values.isEmpty || values.length > 32)
-        throw const FormatException('卡片内容结构无效');
-      final out = [for (final v in values) StudyBlock.fromJson(v as Map)];
-      for (final b in out) {
-        if (!const {
-              'heading',
-              'paragraph',
-              'list',
-              'steps',
-              'table',
-              'code',
-              'math',
-              'exercise',
-            }.contains(b.type) ||
-            b.plainText.length > 12000 ||
-            b.items.length > 30 ||
-            b.rows.length > 30 ||
-            b.columns.length > 8 ||
-            (b.type == 'table' &&
-                (b.columns.isEmpty ||
-                    b.rows.any((r) => r.length != b.columns.length)))) {
-          throw const FormatException('卡片内容超过限制或结构无效');
-        }
-      }
-      return out;
-    }
-
-    Rect place() {
-      for (var i = 0; i < 150; i++) {
-        final p =
-            viewport.topLeft +
-            Offset(30 + (i % 3) * 560.0, 30 + (i ~/ 3) * 480.0);
-        final r = Rect.fromLTWH(p.dx, p.dy, 520, 440);
-        if (!next.any(
-          (c) => visible(c.layer) && c.rect.inflate(16).overlaps(r),
-        ))
-          return r;
-      }
-      throw const FormatException('附近空间不足，请移动到画布空白处重试');
-    }
-
-    for (final raw in ops) {
-      final op = raw as Map, kind = op['op'];
-      if (kind == 'create') {
-        final id = '${op['id']}',
-            title = '${op['title']}',
-            type = '${op['kind']}';
-        if (next.any((c) => c.id == id) ||
-            !const {
-              'note',
-              'explanation',
-              'knowledge',
-              'practice',
-            }.contains(type) ||
-            title.length > 240)
-          throw const FormatException('生成卡片标识或类型无效');
-        next.add(
-          StudyCard(
-            id: id,
-            type: type,
-            layer: activeLayer,
-            rect: place(),
-            title: title,
-            blocks: blocks(op),
-            sources: citations(op),
-            generation: '${result['id']}',
-          ),
-        );
-        created.add(id);
-      } else if (kind == 'update') {
-        if (!allowUpdates) throw const FormatException('修改已有卡片前需要确认预览');
-        final c = next.where((c) => c.id == op['object_id']).firstOrNull;
-        if (c == null ||
-            !c.generated ||
-            !editable(c.layer) ||
-            !allowedEdits.contains(c.id))
-          throw const FormatException('只能修改本次选中的可编辑知识卡片');
-        final title = '${op['title']}';
-        if (title.length > 240) throw const FormatException('标题过长');
-        final cited = citations(op)
-            .expand((a) => a.objectId == c.id ? c.sources : [a])
-            .toList();
-        c
-          ..title = title
-          ..blocks = blocks(op)
-          ..responses = {}
-          ..sources = cited;
-      } else if (kind == 'connect') {
-        final from = '${op['from']}',
-            to = '${op['to']}',
-            label = '${op['label']}';
-        if (from == to ||
-            !next.any((c) => c.id == from && editable(c.layer)) ||
-            !next.any((c) => c.id == to && editable(c.layer)) ||
-            label.length > 240)
-          throw const FormatException('关联对象或标签无效');
-        links.add(StudyConnection('${op['id']}', from, to, label));
-      } else if (kind != 'focus') {
-        throw const FormatException('未知画布操作');
-      }
-    }
-    if (next.length > 2000 || links.length > 4000)
-      throw const FormatException('画布对象数量超过限制');
-    if (ops.any((o) => o['op'] != 'focus')) {
-      checkpoint();
-      appliedRuns.add('${result['id']}');
-      if (appliedRuns.length > 256) appliedRuns.remove(appliedRuns.first);
-      cards = next;
-      connections = links;
-      changed();
-    }
-    return created;
   }
 
   void transformCards(Set<String> ids, Rect from, Rect to) {
@@ -750,31 +971,62 @@ class StudyDocument extends ChangeNotifier {
     changed();
   }
 
-  /// Quarter turns retain axis-aligned card hit areas; image content rotates
-  /// together with its frame, while ink uses the same world-space pivot.
+  /// Cards and attached ink share the selection pivot. A locked member blocks the group.
   bool canRotateSelection(Set<String> cardsIds, Set<String> inkIds) {
     final selected = cards.where((c) => cardsIds.contains(c.id)).toList();
     return (selected.isNotEmpty || inkIds.isNotEmpty) &&
         selected.every(
-          (c) => c.type == 'image' && !c.collapsed && canTransformCard(c),
+          (card) =>
+              canTransformCard(card) &&
+              (!layers.any((layer) => !layer.visible) ||
+                  inkOnCard(card.id).every((stroke) => editable(stroke.layer))),
         ) &&
-        strokes
-            .where((s) => inkIds.contains(s.id) || cardsIds.contains(s.anchor))
-            .every((s) => editable(s.layer));
+        (inkIds.isEmpty ||
+            !layers.any((layer) => layer.locked || !layer.visible) ||
+            strokes
+                .where((stroke) => inkIds.contains(stroke.id))
+                .every((stroke) => editable(stroke.layer)));
   }
 
-  void rotateSelection(Set<String> cardIds, Set<String> inkIds, Offset pivot) {
+  void rotateSelection(
+    Set<String> cardIds,
+    Set<String> inkIds,
+    Offset pivot, {
+    double? radians,
+    bool recordUndo = true,
+  }) {
     if (!canRotateSelection(cardIds, inkIds)) return;
-    Offset turn(Offset p) => pivot + Offset(-(p - pivot).dy, (p - pivot).dx);
-    checkpoint();
+    final quarter = radians == null;
+    final angle = radians ?? math.pi / 2;
+    if (!angle.isFinite || angle == 0) return;
+    final cs = math.cos(angle), sn = math.sin(angle);
+    Offset turn(Offset p) {
+      final v = p - pivot;
+      return pivot +
+          (quarter
+              ? Offset(-v.dy, v.dx)
+              : Offset(cs * v.dx - sn * v.dy, sn * v.dx + cs * v.dy));
+    }
+
+    if (recordUndo) checkpoint();
     for (final c in cards.where((c) => cardIds.contains(c.id))) {
       c.rect = Rect.fromCenter(
         center: turn(c.rect.center),
-        width: c.rect.height,
-        height: c.rect.width,
+        width: quarter ? c.rect.height : c.rect.width,
+        height: quarter ? c.rect.width : c.rect.height,
       );
-      c.quarterTurns = (c.quarterTurns + 1) % 4;
-      formatVersion = 4;
+      if (quarter) {
+        c.quarterTurns = (c.quarterTurns + 1) % 4;
+      } else {
+        c.rotation = math.atan2(
+          math.sin(c.rotation + angle),
+          math.cos(c.rotation + angle),
+        );
+      }
+      formatVersion = math.max(
+        formatVersion,
+        quarter && c.type == 'image' ? 4 : 6,
+      );
     }
     strokes = [
       for (final s in strokes)
@@ -799,35 +1051,31 @@ class StudyDocument extends ChangeNotifier {
 
   bool erase(Offset a, Offset b, double radius) {
     final hit = Rect.fromPoints(a, b).inflate(radius);
-    var touched = false;
-    final next = <StudyStroke>[];
-    for (final s in strokes) {
-      if (!editable(s.layer) || !strokeVisible(s) || !s.bounds.overlaps(hit)) {
-        next.add(s);
+    final replacements = <(int, List<StudyStroke>)>[];
+    for (final i in _ink.intersecting(hit)) {
+      final s = strokes[i];
+      if (!editable(s.layer) || !strokeVisible(s)) continue;
+      final eraser = InkEraser(
+        [a, b],
+        const Size(1, 1),
+        radius + s.width / 2,
+        'partial',
+      );
+      final fragments = eraser.clipSamples(
+        s.points,
+        position: (sample) => sample.p,
+        interpolate: InkPoint.lerp,
+        bounds: s.bounds,
+      );
+      if (fragments.length == 1 && identical(fragments.first, s.points)) {
         continue;
       }
-      final fragments = <List<InkPoint>>[];
-      var fragment = <InkPoint>[];
-      for (var i = 0; i < s.points.length; i++) {
-        final p = s.points[i];
-        final erased = _distanceToSegment(p.p, a, b) <= radius + s.width / 2;
-        final cross =
-            i > 0 &&
-            _segmentsNear(s.points[i - 1].p, p.p, a, b, radius + s.width / 2);
-        if (erased || cross) {
-          if (fragment.isNotEmpty) fragments.add(fragment);
-          fragment = [];
-          touched = true;
-        }
-        if (!erased) fragment.add(p);
-      }
-      if (fragment.isNotEmpty) fragments.add(fragment);
-      for (final f in fragments) {
-        next.add(
+      replacements.add((i, [
+        for (final fragment in fragments)
           StudyStroke(
             id: studyId(),
             layer: s.layer,
-            points: f,
+            points: fragment,
             color: s.color,
             width: s.width,
             tool: s.tool,
@@ -836,20 +1084,33 @@ class StudyDocument extends ChangeNotifier {
             gesture: s.gesture,
             brush: s.brush,
           ),
-        );
+      ]));
+    }
+    if (replacements.isEmpty) return false;
+    // Splits stay at their original paint position.
+    if (replacements.length == 1) {
+      final (i, pieces) = replacements.single;
+      _ink.replaceRange(i, i + 1, pieces);
+    } else {
+      // A sweep through stacked ink can replace many strokes at once.
+      final next = <StudyStroke>[];
+      var start = 0;
+      for (final (i, pieces) in replacements) {
+        next.addAll(strokes.getRange(start, i));
+        next.addAll(pieces);
+        start = i + 1;
       }
-    }
-    if (touched) {
+      next.addAll(strokes.getRange(start, strokes.length));
       strokes = next;
-      changed();
     }
-    return touched;
+    changed();
+    return true;
   }
 
   bool eraseWhole(Offset a, Offset b, double radius) {
     final hit = Rect.fromPoints(a, b).inflate(radius), gestures = <String>{};
-    for (final s in strokes) {
-      if (!editable(s.layer) || !strokeVisible(s) || !s.bounds.overlaps(hit))
+    for (final s in inkIn(hit)) {
+      if (!editable(s.layer) || !strokeVisible(s))
         continue;
       if (s.points.length == 1 &&
           _distanceToSegment(s.points.first.p, a, b) <= radius + s.width / 2)
@@ -892,10 +1153,9 @@ class StudyDocument extends ChangeNotifier {
     }
 
     final hit = <String>{};
-    for (final s in strokes) {
+    for (final s in inkIn(bounds)) {
       if (editable(s.layer) &&
           strokeVisible(s) &&
-          s.bounds.overlaps(bounds) &&
           s.points.any((p) => inside(p.p)))
         hit.add(s.gesture);
     }
@@ -913,8 +1173,14 @@ class StudyDocument extends ChangeNotifier {
       region = region.expandToInclude(Rect.fromPoints(p, p));
     final loop = Path()..addPolygon(polygon, true);
     final hit = <String>{};
-    for (final s in strokes.where(strokeVisible)) {
-      if (!s.bounds.overlaps(region)) continue;
+    for (final s in inkIn(region).where(strokeVisible)) {
+      if (hit.contains(s.gesture) || s.points.isEmpty) continue;
+      // An ink sample inside the lasso already proves an intersection.
+      // Only edge grazes and segments crossing between samples need path ops.
+      if (s.width > 0 && s.points.any((point) => loop.contains(point.p))) {
+        hit.add(s.gesture);
+        continue;
+      }
       final intersection = Path.combine(
         PathOperation.intersect,
         loop,
@@ -922,8 +1188,9 @@ class StudyDocument extends ChangeNotifier {
       );
       if (!intersection.getBounds().isEmpty) hit.add(s.gesture);
     }
+    if (hit.isEmpty) return {};
     return strokes
-        .where((s) => strokeVisible(s) && hit.contains(s.gesture))
+        .where((s) => hit.contains(s.gesture) && strokeVisible(s))
         .map((s) => s.id)
         .toSet();
   }
@@ -1076,3 +1343,7 @@ StudySelectionKind studyCardSelectionKind(StudyCard card) =>
       'lecture' || 'video' => StudySelectionKind.video,
       _ => StudySelectionKind.other,
     };
+
+/// Only an explicitly requested handout or card set enters batch review.
+bool studyAnswerNeedsDraft(Map turn) =>
+    const {'handout', 'cards'}.contains(turn['result']?['keep_intent']);

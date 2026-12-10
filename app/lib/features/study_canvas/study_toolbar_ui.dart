@@ -7,6 +7,114 @@ const _paperColors = {
   0xffeef0f4: '浅灰',
 };
 
+/// Only the foreground reacts. A selection action has a 44 dp hit target
+/// over a 32 dp surface, so painting the target would spill onto the paper.
+ButtonStyle _canvasToolFeedback(
+  BuildContext context, {
+  Color? color,
+  bool alert = false,
+}) {
+  final scheme = Theme.of(context).colorScheme;
+  final normal = color ?? scheme.onSurface;
+  final active = alert
+      ? Color.lerp(normal, scheme.onSurface, .24)!
+      : scheme.primary;
+  final foreground = WidgetStateProperty.resolveWith<Color>((states) {
+    if (states.contains(WidgetState.disabled)) {
+      return normal.withValues(alpha: .38);
+    }
+    if (states.contains(WidgetState.pressed)) {
+      return active.withValues(alpha: .72);
+    }
+    if (states.contains(WidgetState.hovered) ||
+        states.contains(WidgetState.focused)) {
+      return active;
+    }
+    return normal;
+  });
+  return ButtonStyle(
+    iconColor: foreground,
+    foregroundColor: foreground,
+    overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+    splashFactory: NoSplash.splashFactory,
+    animationDuration: MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 100),
+  );
+}
+
+/// Pens, swatches and width samples already encode information in their colour.
+Widget _artworkFeedback(
+  BuildContext context,
+  Set<WidgetState> states,
+  Widget? child,
+) {
+  final focused = states.contains(WidgetState.focused);
+  final opacity = states.contains(WidgetState.pressed)
+      ? .72
+      : states.contains(WidgetState.hovered)
+      ? .82
+      : 1.0;
+  return DecoratedBox(
+    position: DecorationPosition.foreground,
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(4),
+      border: focused
+          ? Border.all(color: Theme.of(context).colorScheme.primary)
+          : null,
+    ),
+    child: AnimatedOpacity(
+      opacity: opacity,
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 100),
+      child: child,
+    ),
+  );
+}
+
+/// Feed the same InkWell states to the custom-painted pen controls.
+class _CanvasInkTool extends StatefulWidget {
+  const _CanvasInkTool({
+    this.inkKey,
+    required this.onTap,
+    this.onLongPress,
+    required this.child,
+  });
+  final Key? inkKey;
+  final VoidCallback onTap;
+  final VoidCallback? onLongPress;
+  final Widget child;
+
+  @override
+  State<_CanvasInkTool> createState() => _CanvasInkToolState();
+}
+
+class _CanvasInkToolState extends State<_CanvasInkTool> {
+  final states = WidgetStatesController();
+  @override
+  void dispose() {
+    states.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      ValueListenableBuilder<Set<WidgetState>>(
+        valueListenable: states,
+        builder: _artworkFeedback,
+        child: InkWell(
+          key: widget.inkKey,
+          statesController: states,
+          overlayColor: const WidgetStatePropertyAll(Colors.transparent),
+          splashFactory: NoSplash.splashFactory,
+          onTap: widget.onTap,
+          onLongPress: widget.onLongPress,
+          child: widget.child,
+        ),
+      );
+}
+
 // Layout and interaction reference: Notein 1.2.607.0 on the user's tablet.
 // Independently drawn controls; provenance is retained in drawing-controls.md.
 extension _StudyToolbars on StudyCanvasState {
@@ -25,14 +133,20 @@ extension _StudyToolbars on StudyCanvasState {
       tooltip: label,
       onPressed: action,
       isSelected: selected,
-      style: IconButton.styleFrom(
-        minimumSize: compact ? const Size(32, 32) : const Size(40, 40),
-        padding: EdgeInsets.all(compact ? 5 : 8),
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        backgroundColor: selected ? cs.secondaryContainer : Colors.transparent,
-        foregroundColor: selected ? cs.onSecondaryContainer : cs.onSurface,
-        disabledForegroundColor: cs.onSurface.withValues(alpha: .38),
-      ),
+      style:
+          _canvasToolFeedback(
+            context,
+            color: selected ? cs.onSecondaryContainer : cs.onSurface,
+          ).merge(
+            IconButton.styleFrom(
+              minimumSize: compact ? const Size(32, 32) : const Size(40, 40),
+              padding: EdgeInsets.all(compact ? 5 : 8),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              backgroundColor: selected
+                  ? cs.secondaryContainer
+                  : Colors.transparent,
+            ),
+          ),
       icon: Icon(icon, size: compact ? 20 : 22),
     );
   }
@@ -58,13 +172,11 @@ extension _StudyToolbars on StudyCanvasState {
   }) =>
       _action(label, icon, action, key: key, selected: selected, compact: true);
 
-  /// Height of the top controls; macOS leaves room for the window buttons.
-  static const double _topBarHeight = 36;
-  double get _topBarsInset => Platform.isMacOS ? 28 : Space.sm;
-  bool get _stackTopBars => _viewport.width < 900;
-  double get _topBarsBottom =>
-      _topBarsInset +
-      (_stackTopBars ? 2 * _topBarHeight + Space.sm : _topBarHeight);
+  static const _topBarHeight = CanvasToolbarLayout.height;
+  double get _topBarsInset => CanvasToolbarLayout.top;
+  bool get _stackTopBars => CanvasToolbarLayout.stacked(_viewport.width);
+  bool get _showZoomControls => _viewport.width >= 600;
+  double get _topBarsBottom => CanvasToolbarLayout.bottom(_viewport.width);
 
   /// Related buttons share one glass capsule, as iOS 26 toolbars group
   /// them; a lone action keeps its own circle. Fewer panes also means fewer
@@ -103,14 +215,31 @@ extension _StudyToolbars on StudyCanvasState {
 
   Widget _fixedTopBars() {
     // 返回 stands alone; the rest of each side is one group.
-    final nav = _navigationActions(), act = _canvasActions();
-    final navigation = _topButtons('navigation', [
-      nav.take(1).toList(),
-      nav.skip(1).toList(),
-    ], key: _moduleKey);
+    final nav = _navigationActions();
+    final navigation = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _topButtons('navigation', [
+          nav.take(1).toList(),
+          nav.skip(1).toList(),
+        ], key: _moduleKey),
+        AnimatedSize(
+          duration: Motion.durationOf(context, Motion.short3),
+          child: _bookmarks.isEmpty || _focusedMaterial != null
+              ? const SizedBox.shrink()
+              : GlassSurface(
+                  radius: Corners.full,
+                  child: TextButton.icon(
+                    onPressed: _goBack,
+                    icon: const Icon(Icons.reply_rounded, size: 16),
+                    label: Text(l10n.studyPreviousView),
+                  ),
+                ),
+        ),
+      ],
+    );
     final actions = _topButtons('actions', [
-      act.take(act.length - 1).toList(),
-      [act.last],
+      [_canvasMenu()],
     ]);
     final tools = GlassSurface(
       key: _toolbarKey,
@@ -137,18 +266,42 @@ extension _StudyToolbars on StudyCanvasState {
         child: _stackTopBars
             ? Column(
                 children: [
-                  Row(children: [navigation, const Spacer(), actions]),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: navigation,
+                          ),
+                        ),
+                      ),
+                      actions,
+                    ],
+                  ),
                   const SizedBox(height: Space.sm),
                   Align(alignment: Alignment.topCenter, child: tools),
                 ],
               )
             : Row(
                 children: [
-                  navigation,
-                  const SizedBox(width: Space.lg),
-                  Expanded(child: Center(child: tools)),
-                  const SizedBox(width: Space.lg),
-                  actions,
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: navigation,
+                      ),
+                    ),
+                  ),
+                  Expanded(flex: 3, child: Center(child: tools)),
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: actions,
+                    ),
+                  ),
                 ],
               ),
       ),
@@ -159,18 +312,28 @@ extension _StudyToolbars on StudyCanvasState {
     _topAction('返回', Icons.arrow_back, widget.onBack),
     _topAction('页面与材料', Icons.view_sidebar_outlined, _pageIndex),
     _topAction(
-      l10n.studyShelf,
-      Icons.inventory_2_outlined,
-      () => _toggleShelf(),
-      key: const ValueKey('study-open-shelf'),
-      selected: _shelfTab != null,
+      l10n.folderRoot,
+      Icons.folder_open_outlined,
+      _openMaterialFolder,
     ),
-    _topAction('手写 / 浏览', Icons.draw_outlined, () {
-      if (_ink)
-        _chooseTool(StudyTool.select);
-      else
-        _pickPen(_presetIndex);
-    }, selected: _ink),
+    _topAction(l10n.studyOpenAIConversation, Icons.forum_outlined, () {
+      final archive = _threads
+          .where((c) => !c.canvasAside && c.id == _activeConversation)
+          .firstOrNull;
+      if (archive != null && _selection.isEmpty && _regionSelection == null) {
+        _activateThread(archive.id);
+      } else {
+        unawaited(_ask());
+      }
+    }, key: const ValueKey('study-ai-tab')),
+    if (!widget.standalone)
+      _topAction(
+        l10n.studyShelf,
+        Icons.inventory_2_outlined,
+        () => _toggleShelf(),
+        key: const ValueKey('study-open-shelf'),
+        selected: _shelfTab != null,
+      ),
   ];
 
   List<Widget> _toolbarActions() {
@@ -180,30 +343,22 @@ extension _StudyToolbars on StudyCanvasState {
       _topAction(l10n.studyRedo, Icons.redo, d.canRedo ? d.redo : null),
       _divider(false, compact: true),
       _topAction(
-        '箭头：选择对象 / 拖动空白或资料页面移动画布',
+        l10n.studyPanTool,
+        Icons.pan_tool_outlined,
+        () => _chooseTool(StudyTool.pan),
+        key: const ValueKey('study-tool-pan'),
+        selected: _tool == StudyTool.pan,
+      ),
+      _topAction(
+        l10n.studyReadTool,
         Icons.near_me_outlined,
         () => _chooseTool(StudyTool.select),
         key: const ValueKey('study-tool-select'),
         selected: _tool == StudyTool.select,
       ),
-      _topAction(
-        l10n.studyHandTool,
-        Icons.pan_tool_outlined,
-        () => _chooseTool(StudyTool.hand),
-        key: const ValueKey('study-tool-hand'),
-        selected: _tool == StudyTool.hand,
-      ),
-      _topAction(
-        '套索 / 框选',
-        Icons.gesture,
-        () => _chooseTool(StudyTool.region),
-        key: const ValueKey('study-tool-region'),
-        selected: _tool == StudyTool.region,
-      ),
       _divider(false, compact: true),
       _topAction('插入文字笔记', Icons.text_fields, () => _text()),
       _topAction('插入图片、PDF 或文件', Icons.image_outlined, () => _import()),
-      _topAction('课程资料', Icons.folder_open_outlined, _courseMaterials),
       _divider(false, compact: true),
       _topAction(l10n.studyLayers, Icons.layers_outlined, _layers),
       if (_pluginsOffered)
@@ -227,81 +382,74 @@ extension _StudyToolbars on StudyCanvasState {
     ];
   }
 
-  List<Widget> _canvasActions() => [
-    PopupMenuButton<String>(
-      tooltip: '添加模块',
-      padding: EdgeInsets.zero,
-      style: IconButton.styleFrom(
-        minimumSize: const Size(32, 32),
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      ),
-      icon: const Icon(Icons.add, size: 20),
-      onSelected: (v) {
-        switch (v) {
-          case 'video':
-            _videoModules();
-          case 'file':
-            _import();
-          case 'course':
-            _courseMaterials();
-          case 'note':
-            _text();
-          case 'chat':
-            _openConversation(newConversation: true, bind: false);
-        }
-      },
-      itemBuilder: (_) => const [
-        PopupMenuItem(value: 'video', child: Text('视频')),
-        PopupMenuItem(value: 'file', child: Text('文件')),
-        PopupMenuItem(value: 'course', child: Text('课程资料')),
-        PopupMenuItem(value: 'note', child: Text('笔记')),
-        PopupMenuItem(value: 'chat', child: Text('AI 对话')),
-      ],
-    ),
-    _topAction('显示全部卡片', Icons.open_in_full, _fit),
-    _topAction(
-      _status,
-      _saveError != null ? Icons.error_outline : Icons.cloud_done_outlined,
-      () => flush(),
-    ),
-    PopupMenuButton<String>(
-      tooltip: widget.ctl.lecture?.shortTitle ?? '画布菜单',
-      padding: EdgeInsets.zero,
-      style: IconButton.styleFrom(
-        minimumSize: const Size(32, 32),
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      ),
-      icon: const Icon(Icons.more_horiz, size: 20),
-      onSelected: (v) {
-        switch (v) {
-          case 'classic':
-            widget.onClassic();
-          case 'links':
-            _connectionSettings();
-          case 'export':
-            exportRecovery();
-          case 'fit':
-            _fit();
-          case 'brush':
-            _advancedPenSettings();
-          case 'paper':
-            _paperSettings();
-        }
-      },
-      itemBuilder: (_) => [
-        PopupMenuItem(
-          enabled: false,
-          child: Text(widget.ctl.lecture?.shortTitle ?? '学习画布'),
+  Widget _canvasMenu() => PopupMenuButton<String>(
+    tooltip: _saveError == null ? '画布菜单' : l10n.studySaveFailed,
+    padding: EdgeInsets.zero,
+    style:
+        _canvasToolFeedback(
+          context,
+          color: _saveError == null
+              ? null
+              : Theme.of(context).colorScheme.error,
+          alert: _saveError != null,
+        ).merge(
+          IconButton.styleFrom(
+            minimumSize: const Size(32, 32),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
         ),
-        const PopupMenuItem(value: 'fit', child: Text('显示全部材料')),
-        const PopupMenuItem(value: 'brush', child: Text('画笔与橡皮设置')),
-        const PopupMenuItem(value: 'links', child: Text('管理知识关联')),
-        const PopupMenuItem(value: 'export', child: Text('导出画布副本')),
-        const PopupMenuDivider(),
-        PopupMenuItem(value: 'classic', child: Text(l10n.studyExitCanvas)),
-      ],
-    ),
-  ];
+    icon: const Icon(Icons.more_horiz, size: 20),
+    onSelected: (v) {
+      switch (v) {
+        case 'sessions':
+          unawaited(_manageDeskSessions());
+        case 'desk':
+          unawaited(_openDesk());
+        case 'save':
+          flush();
+        case 'fit':
+          _fit();
+        case 'record':
+          unawaited(_recordingCard == null ? _startRecording() : _finishRecording());
+        case 'paste':
+          unawaited(_import(fromClipboard: true));
+        case 'fork':
+          unawaited(_forkCard());
+        case 'brush':
+          _advancedPenSettings();
+        case 'links':
+          _connectionSettings();
+        case 'export':
+          exportRecovery();
+        case 'new-canvas':
+          widget.onNewCanvas?.call();
+      }
+    },
+    itemBuilder: (_) => [
+      PopupMenuItem(
+        enabled: false,
+        child: Text(
+          widget.title ?? widget._player?.lecture?.shortTitle ?? '学习画布',
+        ),
+      ),
+      if (_saveError != null)
+        PopupMenuItem(value: 'save', child: Text(l10n.studySaveFailed))
+      else if (_status != l10n.studySaved)
+        PopupMenuItem(enabled: false, child: Text(_status)),
+      PopupMenuItem(value: 'sessions', child: Text(l10n.bridgeSessions)),
+      PopupMenuItem(value: 'desk', child: Text(_deskRun == null ? '整理当前画布' : '查看整理进度')),
+      if (!_showZoomControls)
+        PopupMenuItem(value: 'fit', child: Text(l10n.studyFit)),
+      PopupMenuItem(value:'record', enabled: !_recordingTransition, child:Text(_recordingCard == null ? l10n.studyRecordStart : l10n.studyRecordStop)),
+      PopupMenuItem(value: 'paste', child: Text(l10n.commonPaste)),
+      PopupMenuItem(value: 'fork', child: Text(l10n.studyForkCard)),
+      const PopupMenuItem(value: 'brush', child: Text('画笔与橡皮设置')),
+      const PopupMenuItem(value: 'links', child: Text('管理知识关联')),
+      const PopupMenuItem(value: 'export', child: Text('导出画布副本')),
+      if (widget.onNewCanvas != null)
+        PopupMenuItem(value: 'new-canvas', child: Text(l10n.studyCreateBlankCanvas)),
+    ],
+  );
 
   Future<void> _paperSettings() async {
     await showDialog<void>(
@@ -404,7 +552,7 @@ extension _StudyToolbars on StudyCanvasState {
   }
 
   Future<void> _pageIndex() async {
-    final selected = await showDialog<String>(
+    final selected = await showDialog<VoidCallback>(
       context: context,
       builder: (c) => Dialog(
         child: SizedBox(
@@ -416,6 +564,18 @@ extension _StudyToolbars on StudyCanvasState {
               Expanded(
                 child: ListView(
                   children: [
+                    if (!widget.standalone) ...[
+                      ListTile(
+                        leading: const Icon(Icons.folder_outlined),
+                        title: const Text('课程资料'),
+                        onTap: () => Navigator.pop(c, _courseMaterials),
+                      ),
+                      ListTile(
+                        leading: const Icon(Icons.video_library_outlined),
+                        title: const Text('视频'),
+                        onTap: () => Navigator.pop(c, _videoModules),
+                      ),
+                    ],
                     for (final card in document!.cards)
                       ListTile(
                         leading: Icon(
@@ -426,10 +586,10 @@ extension _StudyToolbars on StudyCanvasState {
                               : Icons.description_outlined,
                         ),
                         title: Text(
-                          card.title.isEmpty ? card.type : card.title,
+                          _cardHeader(card).isEmpty ? card.type : _cardHeader(card),
                           maxLines: 2,
                         ),
-                        onTap: () => Navigator.pop(c, card.id),
+                        onTap: () => Navigator.pop<VoidCallback>(c, () => _locateMaterial(card)),
                       ),
                   ],
                 ),
@@ -439,11 +599,28 @@ extension _StudyToolbars on StudyCanvasState {
         ),
       ),
     );
-    if (!mounted || selected == null) return;
-    final card = document!.cards.where((c) => c.id == selected).firstOrNull;
-    if (card == null) return;
+    if (mounted) selected?.call();
+  }
+
+  void _locateMaterial(StudyCard card) {
+    if (document?.cards.contains(card) != true) return;
+    if (card.derivedAsideCard) {
+      _centerInReadingArea(card.visualBounds, fromStart: true);
+      return;
+    }
     document!.camera =
         _viewport.center(Offset.zero) - card.rect.center * document!.zoom;
     _cameraChanged();
   }
+}
+
+/// Leave native macOS window controls free to receive clicks.
+class _MacWindowDragStrip extends StatelessWidget {
+  const _MacWindowDragStrip();
+
+  @override
+  Widget build(BuildContext context) => const Padding(
+        padding: EdgeInsets.only(left: 80),
+        child: DragToMoveArea(child: SizedBox.expand()),
+      );
 }

@@ -45,12 +45,17 @@ class UiPrefs extends ChangeNotifier {
   bool showThinking = true;
   GptMarkdownAnimation streamAnimation = GptMarkdownAnimation.fade;
   double chatTextScale = 1.0;
+  double drawerWidth = 0;
+  bool drawerVisuals = true;
+  bool drawerAutoApply = false;
   bool assistantDocked = true;
 
   // Course page: lectures run from the first to the last unless flipped.
   bool lecturesNewestFirst = false;
 
   // Player
+  /// Opening a lecture shows its study canvas, or the video page with its side panel.
+  bool lectureCanvas = true;
   double defaultSpeed = 1.0;
   double boostSpeed = 2.0;
   int seekStepSec = 10;
@@ -61,6 +66,36 @@ class UiPrefs extends ChangeNotifier {
 
   /// Outlines cut by topic rather than by the lecture's main stages.
   bool outlineDetailed = false;
+
+  // Layout, each null until customized (features/home/home_layout.dart,
+  // shell_layout.dart).
+  /// The home dashboard's tiles in order, as `module:WxH`.
+  bool onboardingComplete = false;
+  bool onboardingRequested = false;
+  List<String>? homeTiles;
+
+  /// The desktop rail's destinations in order; the first [railMain] carry
+  /// labels, the rest sit as icons at its foot.
+  List<String>? railOrder;
+  int railMain = 4;
+
+  /// The phone dock's destinations in order.
+  List<String>? dockTabs;
+
+  // The course collection (features/courses/course_collection.dart).
+  /// A [CourseSort] name; `custom` follows [courseOrder].
+  String courseSort = 'recent';
+  bool courseReverse = false;
+  bool coursePinnedFirst = true;
+
+  /// `cards` or `list`; cards come in sizes 0–2.
+  String courseView = 'cards';
+  int courseSize = 1;
+  bool courseGroup = true;
+  bool courseShowHidden = false;
+
+  /// Course ids in the user's own order.
+  List<String>? courseOrder;
 
   void _read() {
     final raw = _sp.getString('ui');
@@ -87,6 +122,9 @@ class UiPrefs extends ChangeNotifier {
     showThinking = m['showThinking'] ?? true;
     streamAnimation = GptMarkdownAnimation.values.byName(m['streamAnimation'] ?? streamAnimation.name);
     chatTextScale = (m['chatTextScale'] ?? 1.0).toDouble();
+    drawerVisuals = m['drawerVisuals'] ?? true;
+    drawerAutoApply = m['drawerAutoApply'] ?? false;
+    drawerWidth = (m['drawerWidth'] ?? 0).toDouble();
     assistantDocked = m['assistantDocked'] ?? true;
     lecturesNewestFirst = m['lecturesNewestFirst'] ?? false;
     defaultSpeed = (m['defaultSpeed'] ?? 1.0).toDouble();
@@ -94,9 +132,24 @@ class UiPrefs extends ChangeNotifier {
     seekStepSec = m['seekStepSec'] ?? 10;
     autoResume = m['autoResume'] ?? true;
     slideFollow = m['slideFollow'] ?? true;
+    lectureCanvas = m['lectureCanvas'] ?? true;
     subtitleScale = (m['subtitleScale'] ?? 1.0).toDouble();
     showSubtitles = m['showSubtitles'] ?? true;
     outlineDetailed = m['outlineDetailed'] ?? false;
+    onboardingComplete = m['onboardingComplete'] == true;
+    onboardingRequested = m['onboardingRequested'] == true;
+    homeTiles = (m['homeTiles'] as List?)?.cast<String>().toList();
+    railOrder = (m['railOrder'] as List?)?.cast<String>().toList();
+    railMain = m['railMain'] ?? 4;
+    dockTabs = (m['dockTabs'] as List?)?.cast<String>().toList();
+    courseSort = m['courseSort'] ?? 'recent';
+    courseReverse = m['courseReverse'] ?? false;
+    coursePinnedFirst = m['coursePinnedFirst'] ?? true;
+    courseView = m['courseView'] ?? 'cards';
+    courseSize = ((m['courseSize'] ?? 1) as int).clamp(0, 2);
+    courseGroup = m['courseGroup'] ?? true;
+    courseShowHidden = m['courseShowHidden'] ?? false;
+    courseOrder = (m['courseOrder'] as List?)?.cast<String>().toList();
   }
 
   Map<String, dynamic> _toJson() => {
@@ -114,6 +167,9 @@ class UiPrefs extends ChangeNotifier {
         'showThinking': showThinking,
         'streamAnimation': streamAnimation.name,
         'chatTextScale': chatTextScale,
+        'drawerWidth': drawerWidth,
+        'drawerVisuals': drawerVisuals,
+        'drawerAutoApply': drawerAutoApply,
         'assistantDocked': assistantDocked,
         'lecturesNewestFirst': lecturesNewestFirst,
         'defaultSpeed': defaultSpeed,
@@ -121,9 +177,24 @@ class UiPrefs extends ChangeNotifier {
         'seekStepSec': seekStepSec,
         'autoResume': autoResume,
         'slideFollow': slideFollow,
+        'lectureCanvas': lectureCanvas,
         'subtitleScale': subtitleScale,
         'showSubtitles': showSubtitles,
         'outlineDetailed': outlineDetailed,
+        'onboardingComplete': onboardingComplete,
+        'onboardingRequested': onboardingRequested,
+        'homeTiles': homeTiles,
+        'railOrder': railOrder,
+        'railMain': railMain,
+        'dockTabs': dockTabs,
+        'courseSort': courseSort,
+        'courseReverse': courseReverse,
+        'coursePinnedFirst': coursePinnedFirst,
+        'courseView': courseView,
+        'courseSize': courseSize,
+        'courseGroup': courseGroup,
+        'courseShowHidden': courseShowHidden,
+        'courseOrder': courseOrder,
       };
 
   /// The preferences as stored (the assistant reads its registry keys).

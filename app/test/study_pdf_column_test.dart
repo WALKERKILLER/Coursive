@@ -3,29 +3,11 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../lib/features/study_canvas/study_document.dart';
-import '../lib/features/study_canvas/study_pdf_column.dart';
-import 'study_canvas_ui_test.dart' as fixture;
+import 'package:coursive/features/study_canvas/study_document.dart';
+import 'package:coursive/features/study_canvas/study_pdf_column.dart';
+import 'support/study_canvas.dart' as fixture;
+import 'support/study_pdf.dart';
 
-StudyCard pdf() => StudyCard(
-  id: 'pdf',
-  type: 'pdfdoc',
-  layer: 'main',
-  rect: const Rect.fromLTWH(40, 180, 600, 472),
-  title: '操作系统课件.pdf',
-  page: 2,
-  pageCount: 3,
-  pageAspect: 1.5,
-  source: 'study-assets/book/source.pdf',
-  path: 'study-assets/book/page-2.png',
-);
-Map page(int n) => {
-  'file': 'study-assets/book/page-$n.png',
-  'width': 1200,
-  'height': 800,
-  'text': 'Page $n',
-  'boxes': [],
-};
 StudyStroke ink(String anchor, int page, Offset point) => StudyStroke(
   id: studyId(),
   layer: 'main',
@@ -36,17 +18,50 @@ StudyStroke ink(String anchor, int page, Offset point) => StudyStroke(
   width: 3,
 );
 
-class PDFApi extends fixture.FixtureApi {
-  PDFApi(super.doc);
-  int? fail;
-  @override
-  Future<dynamic> studyPDFPage(String id, String source, int number) async {
-    if (number == fail) throw StateError('temporary renderer failure');
-    return page(number);
-  }
-}
-
 void main() {
+  test(
+    'erasing legacy PDF ink keeps pressure after rotation, save and undo',
+    () {
+      final doc = StudyDocument(), card = pdf()..rotation = .6;
+      doc.cards.add(card);
+      final paper = studyOriginalPaper(card, 1.5);
+      Offset world(double x) => card.mapWorld(
+        Offset(paper.left + x * paper.width, paper.center.dy),
+        card.rotation,
+      );
+      final source = StudyStroke(
+        id: 'pressure-ramp',
+        layer: 'main',
+        anchor: card.id,
+        page: 2,
+        color: 0xff000000,
+        width: 3,
+        points: [InkPoint(world(.1), .1), InkPoint(world(.9), .9)],
+      );
+      doc.strokes.add(source);
+      doc.erasePDFInk(
+        card,
+        2,
+        1.5,
+        [const Offset(.5, .5)],
+        const Size(600, 400),
+        12,
+        'partial',
+      );
+      final restored = StudyDocument.fromJson(doc.json()).strokes;
+      expect(restored, hasLength(2));
+      for (final fragment in restored) {
+        expect(fragment.anchor, card.id);
+        expect(fragment.page, 2);
+        for (final sample in fragment.points) {
+          final x = (card.contentPoint(sample.p).dx - paper.left) / paper.width;
+          expect(sample.pressure, closeTo(x, .000001));
+        }
+      }
+      doc.undo();
+      expect(doc.strokes.single.json(), source.json());
+    },
+  );
   test('page ink survives column expansion, new writing, movement, collapse and reopening', () {
     final d = StudyDocument();
     final root = pdf();

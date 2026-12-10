@@ -30,9 +30,38 @@ extension _StudyShelf on StudyCanvasState {
   /// edge on phones, where dragging needs a long press.
   bool get _shelfSide => _viewport.width >= 720;
 
-  void _toggleShelf([_ShelfTab? tab]) => _update(() {
-    _shelfTab = _shelfTab == null || (tab != null && tab != _shelfTab)
-        ? (tab ?? _shelfShown ?? _ShelfTab.transcript)
+  Future<void> _openMaterialFolder() async {
+    final d = document;
+    if (d == null) return;
+    final canvas = widget.standalone ? 'nb:${widget.notebookId}' : 'lec:${widget.ctl.lectureId}';
+    final relative = await showDialog<String>(context: context,builder:(route)=> Align(
+      alignment: Alignment.centerLeft,child: SafeArea(child:Drawer(
+        child: CanvasFolderBrowser(api: widget.api,canvas:canvas,libraryRoot:widget.pdfLibraryRoot,
+          onPlace:(path)=>Navigator.pop(route,path)),
+      )),
+    ));
+    if (relative == null || !mounted || document != d || !d.editable(d.activeLayer)) return;
+    try {
+      final result = await widget.api.placeCanvasFile(canvas,relative);
+      if (!mounted || document != d || !d.editable(d.activeLayer)) return;
+      final cards = [for (final row in result['objects'] as List) StudyCard.fromJson(row as Map)];
+      if (cards.isEmpty || d.cards.length+cards.length>2000) throw FormatException(l10n.studyCardLimit);
+      d.checkpoint();
+      var at = _world(_viewport.center(Offset.zero));
+      for (final card in cards) {
+        card.layer = d.activeLayer;
+        card.rect = Rect.fromCenter(center:at,width:card.rect.width,height:card.rect.height);
+        d.cards.add(card);
+        at += Offset(0,card.rect.height+32);
+      }
+      d.changed();
+      _revealCard(cards.first);
+    } catch(e) { if(mounted) _toast(l10n.studyImportError('$e')); }
+  }
+
+  void _toggleShelf() => _update(() {
+    _shelfTab = _shelfTab == null
+        ? _shelfShown ?? _ShelfTab.transcript
         : null;
     _shelfShown = _shelfTab ?? _shelfShown;
   });
@@ -48,7 +77,7 @@ extension _StudyShelf on StudyCanvasState {
       _topBarsBottom + 8,
     );
     return AnimatedPositioned(
-      duration: Motion.medium2,
+      duration: Motion.durationOf(context, Motion.medium2),
       curve: Motion.emphasized,
       left: side ? (tab == null ? -360 : Space.md) : Space.sm,
       right: side ? null : Space.sm,
@@ -117,7 +146,7 @@ extension _StudyShelf on StudyCanvasState {
         await _import(courseware: a.data as String, wholeCourse: true, at: at);
         return;
       case 'new-thread':
-        await _startConversation(bind: false, at: at);
+        await _startConversation(bind: false);
         return;
       case 'thread':
         final card = d.cards.where((c) => c.id == a.data).firstOrNull;
@@ -137,7 +166,7 @@ extension _StudyShelf on StudyCanvasState {
       card = switch (a.kind) {
         'segments' => _transcriptCard(a.data as List<Segment>, at),
         'quiz' => await _practiceCard(a.data as String, at),
-        'note' => await _noteCard(a.data as String, at),
+        'note' => await _noteCard(a.data as String, at: at),
         _ => null,
       };
     } catch (e) {
@@ -159,7 +188,7 @@ extension _StudyShelf on StudyCanvasState {
     );
   }
 
-  StudyCard _transcriptCard(List<Segment> all, Offset at) {
+  StudyCard _transcriptCard(List<Segment> all, Offset at, {StudyCard? source}) {
     // Eight lines a paragraph, within the 32 blocks a card holds.
     final segments = all.take(256).toList();
     final blocks = <StudyBlock>[
@@ -194,9 +223,9 @@ extension _StudyShelf on StudyCanvasState {
       sources: [
         StudyAnchor(
           id: studyId(),
-          objectId: 'lecture',
+          objectId: source?.id ?? 'lecture',
           kind: 'video',
-          workspaceId: widget.ctl.lectureId,
+          workspaceId: widget.apiWorkspace,
           timeStartMs: first.startMs,
           timeEndMs: math.max(first.startMs, last.endMs),
           quote: quote.substring(0, math.min(200, quote.length)),
@@ -239,18 +268,34 @@ extension _StudyShelf on StudyCanvasState {
     );
   }
 
-  Future<StudyCard?> _noteCard(String id, Offset at) async {
+  Future<StudyCard?> _noteCard(String id, {Offset? at}) async {
+    final d = document!;
     final note = Note(
       ((await widget.api.get('/api/notes/${Uri.encodeComponent(id)}')) as Map)
           .cast<String, dynamic>(),
     );
-    if (!mounted) return null;
+    if (!mounted || document != d) return null;
+    final center = at ?? Offset.zero;
+    if (!widget.standalone && note.courseId == widget.ctl.course?.id) {
+      final lesson = note.lectureId == widget.ctl.lectureId &&
+          RegExp(r'^lesson-[a-f0-9]{32}$').hasMatch(id);
+      return StudyCard(
+        id: studyId(),
+        type: 'text',
+        layer: d.activeLayer,
+        generation: lesson ? 'lesson-note' : 'linked-note',
+        documentId: id,
+        rect: Rect.fromCenter(center: center, width: 540, height: 500),
+        title: note.title,
+        text: note.body,
+      );
+    }
     final blocks = studyBlocksFromMarkdown(note.body);
     return StudyCard(
       id: studyId(),
       type: 'note',
       layer: document!.activeLayer,
-      rect: Rect.fromCenter(center: at, width: 480, height: 420),
+      rect: Rect.fromCenter(center: center, width: 480, height: 420),
       title: note.title.isEmpty ? l10n.studyShelfNotes : note.title,
       blocks: blocks.isEmpty ? [StudyBlock(type: 'paragraph')] : blocks,
     );
@@ -564,7 +609,7 @@ class _ShelfState extends State<_Shelf> {
                         child: Column(
                           children: [
                             AnimatedContainer(
-                              duration: Motion.short4,
+                              duration: Motion.durationOf(context, Motion.short4),
                               curve: Motion.emphasized,
                               width: 48,
                               height: 30,
@@ -604,7 +649,7 @@ class _ShelfState extends State<_Shelf> {
           ),
           Expanded(
             child: AnimatedSwitcher(
-              duration: Motion.short4,
+              duration: Motion.durationOf(context, Motion.short4),
               child: KeyedSubtree(
                 key: ValueKey(widget.tab),
                 child: switch (widget.tab) {
@@ -729,7 +774,7 @@ class _ShelfState extends State<_Shelf> {
                       customBorder: RoundedSuperellipseBorder(
                         borderRadius: BorderRadius.circular(Corners.md),
                       ),
-                      onTap: () => ctl.seekTo(s.startMs),
+                      onTap: () => ctl.openCitedTime(s.startMs),
                       child: Padding(
                         padding: const EdgeInsets.fromLTRB(
                           Space.sm,

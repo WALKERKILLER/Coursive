@@ -68,6 +68,7 @@ class ChatSession {
 class AssistantController extends ChangeNotifier {
   AssistantController(this.app, this.screen, this.players) {
     app.addListener(_onApp);
+    screen.addListener(_followScreen);
     _events = app.events.listen(_onAppEvent);
   }
   final AppState app;
@@ -93,6 +94,11 @@ class AssistantController extends ChangeNotifier {
   bool get busy => messages.isNotEmpty && messages.last.streaming;
   String get agentState => '${app.agent['state'] ?? 'starting'}';
   String get agentError => '${app.agent['error'] ?? ''}';
+
+  List<Map<String, dynamic>> get providers => jsonList(models?['providers'])
+      .whereType<Map>()
+      .map((entry) => entry.cast<String, dynamic>())
+      .toList();
 
   Map<String, dynamic>? get selected => models?['selected'] as Map<String, dynamic>?;
   String get modelLabel {
@@ -129,7 +135,7 @@ class AssistantController extends ChangeNotifier {
       _wasReady = true;
       unawaited(refreshSessions());
       unawaited(loadModels());
-      unawaited(loadBot(openThread: view == 'bot' && sessionId == null && messages.isEmpty));
+      unawaited(loadBot(openThread: _selection == 0 && view == 'bot' && sessionId == null && messages.isEmpty));
       if (_appState != null) unawaited(pushAppState(_appState!));
     } else if (!ready) {
       _wasReady = false;
@@ -143,9 +149,17 @@ class AssistantController extends ChangeNotifier {
 
   // ---- models ----
 
+  Future<void> _preferenceWrite = Future.value();
+  int _prefsGeneration = 0;
+  Object? _preferenceError;
+
   Future<void> loadModels() async {
+    final generation = _prefsGeneration;
+    await _preferenceWrite;
     try {
-      models = (await app.api.get('/agent/models') as Map).cast<String, dynamic>();
+      final result = (await app.api.get('/agent/models') as Map).cast<String, dynamic>();
+      if (generation != _prefsGeneration) return;
+      models = result;
       modelsError = null;
     } catch (e) {
       modelsError = e;
@@ -153,29 +167,46 @@ class AssistantController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> setPrefs(Map<String, dynamic> patch) async {
-    models = (await app.api.put('/agent/prefs', patch) as Map).cast<String, dynamic>();
-    notifyListeners();
+  Future<void> waitForPreferences() async {
+    await _preferenceWrite;
+    if (_preferenceError != null) throw StateError(l10n.modelPrefsSaveFailed);
+  }
+
+  Future<void> setPrefs(Map<String, dynamic> patch) {
+    final changesModel = patch.containsKey('provider') || patch.containsKey('model');
+    ++_prefsGeneration;
+    final write = _preferenceWrite.then((_) async {
+      models = (await app.api.put('/agent/prefs', patch) as Map).cast<String, dynamic>();
+      modelsError = null;
+      if (changesModel) _preferenceError = null;
+      notifyListeners();
+    });
+    _preferenceWrite = write.catchError((Object e) {
+      modelsError = e;
+      if (changesModel) _preferenceError = e;
+      notifyListeners();
+    });
+    return write;
   }
 
   Future<void> setKey(String provider, String key) async {
-    models = (await app.api.put('/agent/providers/${Uri.encodeComponent(provider)}/key', {'api_key': key}) as Map).cast<String, dynamic>();
+    models = (await app.api.saveProvider(provider, {'api_key': key}, keyOnly: true) as Map).cast<String, dynamic>();
     notifyListeners();
   }
 
   Future<void> upsertProvider(String id, Map<String, dynamic> body) async {
-    models = (await app.api.put('/agent/providers/${Uri.encodeComponent(id)}', body) as Map).cast<String, dynamic>();
+    models = (await app.api.saveProvider(id, body) as Map).cast<String, dynamic>();
     notifyListeners();
   }
 
   Future<void> removeProvider(String id) async {
-    models = (await app.api.delete('/agent/providers/${Uri.encodeComponent(id)}') as Map).cast<String, dynamic>();
+    models = (await app.api.removeProvider(id) as Map).cast<String, dynamic>();
     notifyListeners();
   }
 
   /// Model IDs offered by an endpoint, enriched with models.dev metadata.
   Future<List<Map<String, dynamic>>> discover({String? provider, String? baseUrl, String? api, String? apiKey, String? catalogId}) async {
-    final r = await app.api.post('/agent/discover', {
+    final r = await app.api.discoverProvider({
       'provider': ?provider,
       'base_url': ?baseUrl,
       'api': ?api,
@@ -200,10 +231,18 @@ class AssistantController extends ChangeNotifier {
   }
 
   /// Metadata of the selected model from the provider registry.
+  Map<String, dynamic>? get explicitModelChoice {
+    final prefs = models?['prefs'] as Map?;
+    final provider = prefs?['provider'];
+    final model = prefs?['model'];
+    if (provider is! String || provider.isEmpty || model is! String || model.isEmpty) return null;
+    return {'provider': provider, 'model': model};
+  }
+
   Map<String, dynamic>? get selectedModelInfo {
     final s = selected;
     if (s == null) return null;
-    for (final p in jsonList(models?['providers']).whereType<Map>()) {
+    for (final p in providers) {
       if (p['id'] != s['provider']) continue;
       for (final m in jsonList(p['models']).whereType<Map>()) {
         if (m['id'] == s['model']) return m.cast<String, dynamic>();
@@ -234,6 +273,7 @@ class AssistantController extends ChangeNotifier {
   bool consolidating = false;
 
   /// 'bot' shows the bot's single thread; 'sessions' course agents and chats.
+  int _selection = 0;
   String view = 'bot';
 
   /// The course of a course agent not yet started (it starts with the first message).
@@ -241,6 +281,9 @@ class AssistantController extends ChangeNotifier {
 
   /// The course of the open conversation, when it is a course agent.
   ({String id, String title})? course;
+
+  /// The course agent last left for the bot, which the panel offers back.
+  ({String id, String title})? recentCourse;
 
   bool composerFocused = false;
   DateTime? _happyUntil, _confusedUntil;
@@ -319,7 +362,7 @@ class AssistantController extends ChangeNotifier {
       consolidating = bot['consolidating'] == true;
       notifyListeners();
       final id = bot['session_id'];
-      if (openThread && id is String && id.isNotEmpty && view == 'bot' && sessionId == null) await openSession(id);
+      if (openThread && id is String && id.isNotEmpty && _selection == 0 && view == 'bot' && sessionId == null) await openSession(id);
     } catch (_) {}
   }
 
@@ -371,9 +414,10 @@ class AssistantController extends ChangeNotifier {
     } catch (_) {}
   }
 
-  /// Shows the bot's thread.
+  /// Returns to the bot's thread.
   Future<void> showBot() async {
-    if (busy) return;
+    if (busy || view == 'bot') return;
+    recentCourse = course ?? pendingCourse ?? recentCourse;
     view = 'bot';
     pendingCourse = null;
     _clear();
@@ -382,20 +426,24 @@ class AssistantController extends ChangeNotifier {
     if (id is String && id.isNotEmpty) await openSession(id);
   }
 
-  /// Shows course agents and chats, starting from a new conversation.
-  void showSessions() {
-    if (busy) return;
-    view = 'sessions';
-    _clear();
-    notifyListeners();
-    unawaited(refreshSessions());
+  /// An idle course agent follows the course on screen, so the panel never
+  /// talks about one course while the page shows another.
+  void _followScreen() {
+    final id = screen.value['course_id'] ?? '';
+    final title = screen.value['course'] ?? '';
+    final current = course ?? pendingCourse;
+    if (busy || view == 'bot' || current == null) return;
+    if (id.isEmpty || title.isEmpty || id == current.id) return;
+    unawaited(openCourseAgent(id, title));
   }
 
   /// Opens the latest conversation of a course's agent, or prepares a new one.
   Future<void> openCourseAgent(String courseId, String title, {bool fresh = false}) async {
     if (busy) return;
+    final selection = ++_selection;
     view = 'sessions';
     await refreshSessions();
+    if (selection != _selection || _disposed) return;
     final latest = fresh ? null : sessions.where((s) => s.kind == 'course' && s.courseId == courseId).firstOrNull;
     if (latest != null) {
       pendingCourse = null;
@@ -409,6 +457,8 @@ class AssistantController extends ChangeNotifier {
   }
 
   void _clear() {
+    _selection++;
+    loadingSession = false;
     sessionId = null;
     messages = [];
     stats = null;
@@ -418,11 +468,18 @@ class AssistantController extends ChangeNotifier {
   Future<Map<String, dynamic>> _proposal(ChatBlock b, String action) async {
     final id = '${b.proposal?['id']}';
     final r = (await app.api.post('/agent/proposals/$id/$action') as Map).cast<String, dynamic>();
-    final p = {...?b.proposal, 'state': r['state']};
-    b.details = {...?b.details, 'proposal': p};
-    notifyListeners();
+    final p = {
+      ...?b.proposal,
+      'state': r['state'],
+      if (r['undoable'] is bool) 'undoable': r['undoable'],
+    };
     final result = (r['result'] as Map?)?.cast<String, dynamic>();
+    b.details = {...?b.details, 'proposal': p, 'result': ?result};
+    notifyListeners();
     if (result?['app'] is Map) _appOps.add({'op': 'prefs', 'set': result!['app'], 'silent': true});
+    if (result?['app_op'] is Map) {
+      _appOps.add((result!['app_op'] as Map).cast<String, dynamic>());
+    }
     return r;
   }
 
@@ -443,6 +500,9 @@ class AssistantController extends ChangeNotifier {
     b.details = {...?b.details, 'app': {...?b.appOp, 'undone': true}};
     final result = (r['result'] as Map?)?.cast<String, dynamic>();
     if (result?['app'] is Map) _appOps.add({'op': 'prefs', 'set': result!['app'], 'silent': true});
+    if (result?['app_op'] is Map) {
+      _appOps.add((result!['app_op'] as Map).cast<String, dynamic>());
+    }
     notifyListeners();
   }
 
@@ -477,12 +537,14 @@ class AssistantController extends ChangeNotifier {
 
   Future<void> openSession(String id) async {
     if (busy || id == sessionId) return;
+    final selection = ++_selection;
     sessionId = id;
     loadingSession = true;
     messages = [];
     notifyListeners();
     try {
       final r = (await app.api.get('/agent/sessions/$id') as Map).cast<String, dynamic>();
+      if (selection != _selection || _disposed) return;
       messages = _fromHistory(jsonList(r['messages']));
       stats = (r['stats'] as Map?)?.cast<String, dynamic>();
       view = r['kind'] == 'bot' && id == bot['session_id'] ? 'bot' : 'sessions';
@@ -490,6 +552,7 @@ class AssistantController extends ChangeNotifier {
       course = cid.isEmpty ? null : (id: cid, title: '${r['course'] ?? ''}');
       pendingCourse = null;
     } catch (e) {
+      if (selection != _selection || _disposed) return;
       messages = [ChatMessage.assistant()..error = l10n.chatOpenFailed(e)];
     }
     loadingSession = false;
@@ -555,7 +618,14 @@ class AssistantController extends ChangeNotifier {
 
   Future<void> send(String text) async {
     final msg = text.trim();
-    if (msg.isEmpty || busy || !ready) return;
+    await _preferenceWrite;
+    if (msg.isEmpty || busy || loadingSession || !ready) return;
+    if (_preferenceError != null) {
+      final reply = ChatMessage.assistant()..error = l10n.modelPrefsSaveFailed;
+      messages = [...messages, reply];
+      notifyListeners();
+      return;
+    }
     ActivityTracker.instance?.count('ask', lectureId: players.value?.lectureId ?? '');
     final reply = ChatMessage.assistant()..streaming = true;
     messages = [...messages, ChatMessage.user(msg), reply];
@@ -566,6 +636,7 @@ class AssistantController extends ChangeNotifier {
       'session_id': ?sessionId,
       if (sessionId == null && view == 'bot') 'agent': 'bot',
       if (sessionId == null && view != 'bot') 'course_id': ?pendingCourse?.id,
+      if (explicitModelChoice case final choice?) 'model_choice': {'provider':choice['provider'],'model':choice['model']},
       'message': msg,
       'context': _context(),
     }).listen(
@@ -595,6 +666,7 @@ class AssistantController extends ChangeNotifier {
           pendingCourse = null;
         }
       case 'block':
+        r.error = null;
         r.blocks.add(e['kind'] == 'thinking' ? ChatBlock.thinking() : ChatBlock.text());
         r.status = null;
       case 'text':
@@ -633,8 +705,9 @@ class AssistantController extends ChangeNotifier {
                   'cost': ((prev['cost'] as num?) ?? 0) + ((u['cost'] as num?) ?? 0),
                 };
         }
-        if (e['error'] != null) r.error = '${e['error']}';
+        r.error = e['error']?.toString();
       case 'status':
+        if (e['retrying'] == true) r.error = null;
         r.status = '${e['text']}';
       case 'error':
         r.error = '${e['message']}';
@@ -699,6 +772,7 @@ class AssistantController extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     app.removeListener(_onApp);
+    screen.removeListener(_followScreen);
     _stream?.cancel();
     _events?.cancel();
     _moodTimer?.cancel();

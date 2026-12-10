@@ -10,19 +10,21 @@ import '../../core/models.dart';
 import '../../theme/prefs.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/states.dart';
+import '../../widgets/reading_selection_menu.dart';
 import '../courses/download_sheet.dart';
-import '../library/note_editor.dart';
+import '../library/markdown_material.dart';
 import '../courseware/courseware.dart';
 import '../schedule/schedule_store.dart';
+import '../schedule/schedule_kind.dart';
 import '../schedule/schedule_widgets.dart';
 import 'lecture_player.dart';
 import 'outline_tab.dart';
 import 'transcript_review.dart';
-import 'player_page.dart';
-import '../library/note_reader.dart';
+import '../../core/reference_navigation.dart';
+import '../library/markdown_focus_reader.dart';
 import '../plugins/plugin_views.dart';
 import '../practice/quiz.dart';
-import '../../widgets/coursive_markdown.dart';
+import '../../core/study_reference.dart';
 import '../../l10n/l10n.dart';
 
 /// Outline / transcript / materials / notes (and the assistant) beside or
@@ -249,7 +251,7 @@ class _MaterialsTabState extends State<_MaterialsTab>
         ),
         Expanded(
           child: AnimatedSwitcher(
-            duration: Motion.medium2,
+            duration: Motion.durationOf(context, Motion.medium2),
             switchInCurve: Motion.emphasizedDecelerate,
             child: slides
                 ? _SlidesTab(key: const ValueKey('ppt'), ctl: ctl)
@@ -258,6 +260,7 @@ class _MaterialsTabState extends State<_MaterialsTab>
                     lectureId: ctl.lectureId,
                     files: ctl.courseware,
                     onChanged: ctl.reloadCourseware,
+                    onRef: openRef,
                   ),
           ),
         ),
@@ -290,10 +293,13 @@ class _SlidesTabState extends State<_SlidesTab>
   void initState() {
     super.initState();
     widget.ctl.position.addListener(_onPos);
+    widget.ctl.seekEvents.addListener(_onSeek);
+    WidgetsBinding.instance.addPostFrameCallback((_){if(mounted) _onPos();});
   }
 
   @override
   void dispose() {
+    widget.ctl.seekEvents.removeListener(_onSeek);
     widget.ctl.position.removeListener(_onPos);
     _scroll.dispose();
     super.dispose();
@@ -316,9 +322,10 @@ class _SlidesTabState extends State<_SlidesTab>
     return ans;
   }
 
-  void _onPos() {
+  void _onSeek(){ _userScrolled=DateTime(0); _onPos(force:true); }
+  void _onPos({bool force=false}) {
     final i = _indexAt(widget.ctl.positionMs);
-    if (i == _current) return;
+    if (!force && i == _current) return;
     setState(() => _current = i);
     final follow = context.read<UiPrefs>().slideFollow;
     if (follow &&
@@ -410,7 +417,7 @@ class _SlidesTabState extends State<_SlidesTab>
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             AnimatedContainer(
-                              duration: Motion.medium2,
+                              duration: Motion.durationOf(context, Motion.medium2),
                               curve: Motion.emphasized,
                               padding: EdgeInsets.all(on ? 3 : 0),
                               decoration: BoxDecoration(
@@ -438,7 +445,7 @@ class _SlidesTabState extends State<_SlidesTab>
                                           opacity: frame == null && !sync
                                               ? 0
                                               : 1,
-                                          duration: Motion.medium1,
+                                          duration: Motion.durationOf(context, Motion.medium1),
                                           child: child,
                                         ),
                                     errorBuilder: (_, _, _) => ColoredBox(
@@ -810,6 +817,7 @@ class _TranscriptTabState extends State<_TranscriptTab>
               return false;
             },
             child: SelectionArea(
+              contextMenuBuilder: readingSelectionMenu,
               child: ListView.builder(
                 controller: _scroll,
                 padding: const EdgeInsets.fromLTRB(
@@ -827,7 +835,7 @@ class _TranscriptTabState extends State<_TranscriptTab>
                   final row = KeyedSubtree(
                     key: _keys.putIfAbsent(i, GlobalKey.new),
                     child: AnimatedContainer(
-                      duration: Motion.medium1,
+                      duration: Motion.durationOf(context, Motion.medium1),
                       curve: Motion.emphasized,
                       margin: const EdgeInsets.only(bottom: 2),
                       decoration: BoxDecoration(
@@ -836,7 +844,7 @@ class _TranscriptTabState extends State<_TranscriptTab>
                       ),
                       child: InkWell(
                         borderRadius: BorderRadius.circular(Corners.md),
-                        onTap: () => ctl.seekTo(s.startMs),
+                        onTap: () => ctl.openCitedTime(s.startMs),
                         child: Padding(
                           padding: const EdgeInsets.symmetric(
                             horizontal: Space.sm,
@@ -1057,16 +1065,17 @@ class _NotesTabState extends State<_NotesTab>
     final tt = Theme.of(context).textTheme;
     void seek(TimeRef t) {
       if (t.lectureId.isEmpty || t.lectureId == ctl.lectureId) {
-        ctl.seekTo(t.seconds * 1000);
+        ctl.openCitedTime(t.startMs ?? t.seconds * 1000);
       } else {
-        seekOrOpen(context, t.lectureId, t.seconds);
+        openRef(context, t);
       }
     }
 
     if (_editing != null && !_write) {
+      final note = _editing!;
       return NoteInlineReader(
-        key: ValueKey(_editing!.id),
-        note: _editing!,
+        key: ValueKey(note.id),
+        note: note,
         onSeek: seek,
         onBack: () => setState(() => _editing = null),
         onEdit: () => setState(() => _write = true),
@@ -1075,14 +1084,13 @@ class _NotesTabState extends State<_NotesTab>
     if (_editing != null || _new) {
       return Padding(
         padding: const EdgeInsets.all(Space.md),
-        child: NoteEditor(
+        child: MarkdownNoteForm(
           key: ValueKey(_editing?.id ?? 'new'),
           note: _editing,
           courseId: ctl.lecture?.courseId ?? '',
           lectureId: ctl.lectureId,
           timestamp: () => ctl.positionMs,
-          onSeek: seek,
-          edit: true,
+          onRef: (ref) => openRef(context, ref, lectureId: ctl.lectureId, onSeek: seek),
           onSaved: (n) {
             ctl.reloadNotes();
             if (_editing != null) _editing = n;

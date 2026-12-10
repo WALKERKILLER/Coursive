@@ -11,17 +11,34 @@ import '../../core/ui_slots.dart';
 import '../../theme/prefs.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/course_visuals.dart';
+import '../../widgets/page_fab.dart';
 import '../../widgets/report_screen.dart';
 import '../../widgets/states.dart';
-import '../assistant/assistant_panel.dart';
+import '../assistant/assistant_presentation.dart';
 import '../player/player_page.dart';
 import '../lms/lms_course.dart';
+import 'course_workspace.dart';
 import '../plugins/plugin_views.dart';
-import 'courses_page.dart';
+import 'course_menu.dart';
 import 'download_sheet.dart';
 import 'local_course_dialog.dart';
 import '../../l10n/l10n.dart';
-import '../../shell.dart';
+
+/// Creates a course on this device and opens it. [onCreated] runs once the
+/// course exists, before it opens.
+Future<void> startLocalCourse(
+  BuildContext context, {
+  ValueChanged<String>? onCreated,
+}) async {
+  final app = context.read<AppState>();
+  final id = await openLocalCourseDialog(context, app.api);
+  if (!context.mounted || id == null) return;
+  onCreated?.call(id);
+  await app.loadCourses();
+  if (!context.mounted) return;
+  await Navigator.of(context)
+      .push(MaterialPageRoute(builder: (_) => CoursePage(courseId: id)));
+}
 
 class CoursePage extends StatefulWidget {
   const CoursePage({super.key, required this.courseId});
@@ -39,6 +56,10 @@ class _CoursePageState extends State<CoursePage> {
   bool _localNewestFirst = false;
   final Set<String> _sel = {};
   StreamSubscription? _sub;
+  // The loader waits out the route transition: a quick read shows no
+  // spinner under the course art flying into the header.
+  bool _slow = false;
+  Timer? _slowTimer;
 
   bool get _selecting => _sel.isNotEmpty;
 
@@ -47,17 +68,22 @@ class _CoursePageState extends State<CoursePage> {
     super.initState();
     _course = context.read<AppState>().course(widget.courseId);
     _load();
+    _slowTimer = Timer(Motion.medium4, () {
+      if (mounted) setState(() => _slow = true);
+    });
     _sub = context.read<AppState>().events.listen((e) {
       final d = e['data'];
-      if (e['type'] == 'lecture_changed' &&
-          d is Map &&
-          d['course_id'] == widget.courseId)
+      if (e['type'] == 'library_changed' ||
+          e['type'] == 'lecture_changed' &&
+              d is Map &&
+              d['course_id'] == widget.courseId)
         _load(quiet: true);
     });
   }
 
   @override
   void dispose() {
+    _slowTimer?.cancel();
     _sub?.cancel();
     super.dispose();
   }
@@ -90,7 +116,14 @@ class _CoursePageState extends State<CoursePage> {
   }
 
   void _open(Lecture l) => Navigator.of(context, rootNavigator: true)
-      .push(MaterialPageRoute(builder: (_) => PlayerPage(lectureId: l.id)))
+      .push(
+        MaterialPageRoute(
+          builder: (_) => PlayerPage(
+            lectureId: l.id,
+            startInCanvas: context.read<UiPrefs>().lectureCanvas,
+          ),
+        ),
+      )
       .then((_) => _load(quiet: true));
 
   @override
@@ -164,14 +197,14 @@ class _CoursePageState extends State<CoursePage> {
           ),
         ),
         child: Scaffold(
-          backgroundColor: Colors.transparent,
+          backgroundColor: base.colorScheme.surface,
           body: CustomScrollView(
             slivers: [
               SliverAppBar(
                 pinned: true,
                 backgroundColor: base.colorScheme.surfaceContainerLowest,
                 title: AnimatedSwitcher(
-                  duration: Motion.short4,
+                  duration: Motion.durationOf(context, Motion.short4),
                   child: _selecting
                       ? Text(
                           l10n.courseSelectedCount(_sel.length),
@@ -187,14 +220,25 @@ class _CoursePageState extends State<CoursePage> {
                     : null,
                 actions: _selecting
                     ? [
+                        IconButton(
+                          tooltip: l10n.coursePlaceItems,
+                          icon: const Icon(Icons.add_to_photos_outlined),
+                          onPressed: _sel.isEmpty
+                              ? null
+                              : () => addCourseItems(
+                                  context,
+                                  widget.courseId,
+                                  lectures: _sel.toList(),
+                                ),
+                        ),
                         TextButton(
                           onPressed: () => setState(
-                            () => _sel.length == playable.length
+                            () => _sel.length == list.length
                                 ? _sel.clear()
-                                : _sel.addAll(playable.map((l) => l.id)),
+                                : _sel.addAll(list.map((l) => l.id)),
                           ),
                           child: Text(
-                            _sel.length == playable.length
+                            _sel.length == list.length
                                 ? l10n.commonDeselectAll
                                 : l10n.commonSelectAll,
                           ),
@@ -216,7 +260,9 @@ class _CoursePageState extends State<CoursePage> {
                               await app.loadCourses(quiet: true);
                             },
                           ),
-                        if (course != null)
+                        // Wide windows reach the course agent from the
+                        // assistant launcher's course segment instead.
+                        if (course != null && context.sizeClass.index < SizeClass.expanded.index)
                           Padding(
                             padding: const EdgeInsets.only(right: Space.xs),
                             child: FilledButton.tonalIcon(
@@ -285,6 +331,18 @@ class _CoursePageState extends State<CoursePage> {
                     ),
                   ),
                 ),
+              if (course != null)
+                SliverToBoxAdapter(
+                  child: ContentWidth(
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(horizontal: pad),
+                      child: CourseDocuments(
+                        key: ValueKey(widget.courseId),
+                        courseId: widget.courseId,
+                      ),
+                    ),
+                  ),
+                ),
               SliverToBoxAdapter(
                 child: ContentWidth(
                   child: Padding(
@@ -304,7 +362,9 @@ class _CoursePageState extends State<CoursePage> {
                   ),
                 ),
               ),
-              if (_loading)
+              if (_loading && !_slow)
+                const SliverToBoxAdapter(child: SizedBox.shrink())
+              else if (_loading)
                 SliverFillRemaining(
                   hasScrollBody: false,
                   child: CenteredLoader(label: l10n.courseLoadingSchedule),
@@ -344,7 +404,10 @@ class _CoursePageState extends State<CoursePage> {
                                   ),
                             icon: AnimatedRotation(
                               turns: newestFirst ? 0 : 0.5,
-                              duration: Motion.medium2,
+                              duration: Motion.durationOf(
+                                context,
+                                Motion.medium2,
+                              ),
                               curve: Motion.emphasized,
                               child: const Icon(
                                 Icons.arrow_downward_rounded,
@@ -427,19 +490,21 @@ class _CoursePageState extends State<CoursePage> {
                           selected: _sel.contains(l.id),
                           onTap: () {
                             if (_selecting) {
-                              if (l.hasPlayback)
-                                setState(
-                                  () => _sel.contains(l.id)
-                                      ? _sel.remove(l.id)
-                                      : _sel.add(l.id),
-                                );
-                            } else if (l.hasPlayback) {
+                              setState(
+                                () => _sel.contains(l.id)
+                                    ? _sel.remove(l.id)
+                                    : _sel.add(l.id),
+                              );
+                            } else if (l.hasStudyMaterial) {
                               _open(l);
                             }
                           },
-                          onLongPress: l.hasPlayback
-                              ? () => setState(() => _sel.add(l.id))
-                              : null,
+                          onLongPress: () => setState(() => _sel.add(l.id)),
+                          onAdd: () => addCourseItems(
+                            context,
+                            widget.courseId,
+                            lectures: [l.id],
+                          ),
                           onDownload: () => showDownloadSheet(context, [
                             l.id,
                           ], title: l.shortTitle),
@@ -455,16 +520,20 @@ class _CoursePageState extends State<CoursePage> {
             visible: _selecting,
             child: AnimatedScale(
               scale: _selecting ? 1 : 0,
-              duration: Motion.medium2,
+              duration: Motion.durationOf(context, Motion.medium2),
               curve: _selecting
                   ? Motion.emphasizedDecelerate
                   : Motion.emphasizedAccelerate,
               child: FloatingActionButton.extended(
                 heroTag: null,
-                onPressed: !_selecting
+                onPressed: !playable.any((l) => _sel.contains(l.id))
                     ? null
                     : () async {
-                        final ids = _sel.toList();
+                        final ids = playable
+                            .where((l) => _sel.contains(l.id))
+                            .map((l) => l.id)
+                            .toList();
+                        if (ids.isEmpty) return;
                         await showDownloadSheet(context, ids);
                         if (mounted) setState(_sel.clear);
                       },
@@ -542,7 +611,7 @@ class _HeaderState extends State<_Header> with SingleTickerProviderStateMixin {
           borderRadius: BorderRadius.circular(Corners.xl),
           child: TweenAnimationBuilder<double>(
             tween: Tween(end: _hover ? 1 : 0),
-            duration: Motion.long4,
+            duration: Motion.durationOf(context, Motion.long4),
             curve: Motion.emphasized,
             builder: (_, t, _) => AnimatedBuilder(
               animation: _spin,
@@ -710,11 +779,12 @@ class _LectureTile extends StatefulWidget {
     required this.onTap,
     required this.onLongPress,
     required this.onDownload,
+    required this.onAdd,
   });
   final Lecture lecture;
   final int ordinal;
   final bool selecting, selected;
-  final VoidCallback onTap, onDownload;
+  final VoidCallback onTap, onDownload, onAdd;
   final VoidCallback? onLongPress;
 
   @override
@@ -739,7 +809,7 @@ class _LectureTileState extends State<_LectureTile> {
     final watched = l.durationS > 0 && l.positionMs > 0
         ? (l.positionMs / (l.durationS * 1000)).clamp(0.0, 1.0)
         : 0.0;
-    final disabled = !l.hasPlayback;
+    final disabled = !l.hasStudyMaterial;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: Space.xs),
@@ -747,7 +817,7 @@ class _LectureTileState extends State<_LectureTile> {
         onEnter: (_) => setState(() => _hover = true),
         onExit: (_) => setState(() => _hover = false),
         child: AnimatedContainer(
-          duration: Motion.medium1,
+          duration: Motion.durationOf(context, Motion.medium1),
           curve: Motion.emphasized,
           decoration: BoxDecoration(
             color: widget.selected
@@ -777,7 +847,7 @@ class _LectureTileState extends State<_LectureTile> {
                   child: Row(
                     children: [
                       AnimatedSwitcher(
-                        duration: Motion.short4,
+                        duration: Motion.durationOf(context, Motion.short4),
                         transitionBuilder: (c, a) =>
                             ScaleTransition(scale: a, child: c),
                         child: widget.selecting
@@ -786,9 +856,7 @@ class _LectureTileState extends State<_LectureTile> {
                                 width: 52,
                                 child: Checkbox(
                                   value: widget.selected,
-                                  onChanged: disabled
-                                      ? null
-                                      : (_) => widget.onTap(),
+                                  onChanged: (_) => widget.onTap(),
                                 ),
                               )
                             : _DateBlock(key: const ValueKey('date'), date: d),
@@ -808,7 +876,7 @@ class _LectureTileState extends State<_LectureTile> {
                             Text(
                               [
                                 l10n.lectureOrdinal(widget.ordinal),
-                                fmtLectureDate(d),
+                                if (d != null) fmtLectureDate(d),
                                 if (l.durationS > 0) fmtDuration(l.durationS),
                                 if (l.room.isNotEmpty) l.room,
                                 if (disabled)
@@ -841,7 +909,10 @@ class _LectureTileState extends State<_LectureTile> {
                               ),
                             ],
                             AnimatedSize(
-                              duration: Motion.medium2,
+                              duration: Motion.durationOf(
+                                context,
+                                Motion.medium2,
+                              ),
                               curve: Motion.emphasized,
                               child: active.isEmpty
                                   ? const SizedBox(width: double.infinity)
@@ -860,10 +931,16 @@ class _LectureTileState extends State<_LectureTile> {
                           ],
                         ),
                       ),
+                      if (!widget.selecting)
+                        IconButton(
+                          tooltip: l10n.coursePlaceItems,
+                          onPressed: widget.onAdd,
+                          icon: const Icon(Icons.add_to_photos_outlined),
+                        ),
                       if (!widget.selecting && !disabled) ...[
                         IconButton(
                           tooltip: l10n.commonDownload,
-                          onPressed: widget.onDownload,
+                          onPressed: l.hasPlayback ? widget.onDownload : null,
                           icon: const Icon(Icons.download_outlined),
                         ),
                         IconButton.filledTonal(
@@ -899,7 +976,7 @@ class _DateBlock extends StatelessWidget {
         borderRadius: BorderRadius.circular(Corners.md),
       ),
       child: date == null
-          ? Icon(Icons.event_outlined, color: cs.onPrimaryContainer)
+          ? Icon(Icons.play_circle_outline, color: cs.onPrimaryContainer)
           : Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [

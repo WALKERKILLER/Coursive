@@ -8,7 +8,7 @@ import '../../core/format.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/states.dart';
 import 'assistant_controller.dart';
-import 'assistant_panel.dart';
+import 'assistant_presentation.dart';
 import 'task_inbox.dart';
 import '../../l10n/l10n.dart';
 
@@ -619,7 +619,6 @@ class _TaskDetailViewState extends State<TaskDetailView> {
     final last = _runs.isEmpty ? null : _runs.first;
     final tile = widget.embedded ? cs.surfaceContainer : cs.surfaceContainerLow;
     final pad = context.isCompact ? Space.lg : Space.xl;
-    final writes = [for (final w in (t['writes'] as List? ?? const [])) kTaskWrites['$w']?.$1 ?? '$w'];
     return ListView(padding: EdgeInsets.fromLTRB(pad, widget.embedded ? Space.xl : Space.sm, pad, Space.xxxl), children: [
       ContentWidth(
         max: 760,
@@ -688,10 +687,10 @@ class _TaskDetailViewState extends State<TaskDetailView> {
           ]),
           const SizedBox(height: Space.md),
           Row(children: [
-            Icon(writes.isEmpty ? Icons.lock_outline_rounded : Icons.edit_note_rounded, size: 18, color: cs.onSurfaceVariant),
+            Icon(Icons.lock_outline_rounded, size: 18, color: cs.onSurfaceVariant),
             const SizedBox(width: Space.sm),
             Expanded(
-              child: Text(writes.isEmpty ? l10n.tasksReadOnly : l10n.tasksAllowed(writes.join(l10n.listSeparator)), style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
+              child: Text(l10n.tasksReadOnly, style: tt.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
             ),
           ]),
           const SizedBox(height: Space.xl),
@@ -865,30 +864,21 @@ class _TemplateCard extends StatelessWidget {
   }
 }
 
-/// Ready-made tasks offered when the list is empty.
-/// What a run may change (the agent's TASK_WRITES); other writes are refused.
-final kTaskWrites = {
-  'notes': (l10n.tasksWriteNotes, Icons.edit_note_rounded),
-  'schedule': (l10n.tasksWriteSchedule, Icons.event_available_outlined),
-  'quiz': (l10n.tasksWriteQuizzes, Icons.quiz_outlined),
-};
-
 class TaskTemplate {
-  const TaskTemplate(this.name, this.icon, this.prompt, this.schedule, this.writes);
+  const TaskTemplate(this.name, this.icon, this.prompt, this.schedule);
   final String name, prompt;
   final IconData icon;
   final Map<String, Object> schedule;
-  final List<String> writes;
-  Map<String, dynamic> toJson() => {'name': name, 'prompt': prompt, 'schedule': schedule, 'writes': writes};
+  Map<String, dynamic> toJson() => {'name': name, 'prompt': prompt, 'schedule': schedule};
 }
 
 final kTaskTemplates = [
   TaskTemplate(l10n.taskTemplateReviewName, Icons.nightlight_outlined,
-      l10n.taskTemplateReviewPrompt, {'type': 'daily', 'time': '21:30'}, ['notes']),
+      l10n.taskTemplateReviewPrompt, {'type': 'daily', 'time': '21:30'}),
   TaskTemplate(l10n.taskTemplateQuizName, Icons.quiz_outlined,
-      l10n.taskTemplateQuizPrompt, {'type': 'weekly', 'days': [1], 'time': '08:00'}, ['quiz']),
+      l10n.taskTemplateQuizPrompt, {'type': 'weekly', 'days': [1], 'time': '08:00'}),
   TaskTemplate(l10n.taskTemplateDeadlinesName, Icons.event_note_outlined,
-      l10n.taskTemplateDeadlinesPrompt, {'type': 'daily', 'time': '08:00'}, []),
+      l10n.taskTemplateDeadlinesPrompt, {'type': 'daily', 'time': '08:00'}),
 ];
 
 /// Creates or edits a task; returns the saved task.
@@ -925,7 +915,6 @@ class _TaskEditorState extends State<_TaskEditor> {
   late Set<int> _days = {for (final d in ((_src['schedule'] as Map?)?['days'] as List? ?? const [1])) (d as num).toInt()};
   late DateTime _once = DateTime.tryParse('${(_src['schedule'] as Map?)?['at'] ?? ''}') ?? DateTime.now().add(const Duration(hours: 1));
   late bool _catchUp = _src['catch_up'] != false;
-  late final Set<String> _writes = {for (final w in (_src['writes'] as List? ?? const [])) '$w'};
   bool _saving = false;
   String? _error;
 
@@ -962,7 +951,7 @@ class _TaskEditorState extends State<_TaskEditor> {
       'schedule': _schedule,
       'budget_usd': double.tryParse(_budget.text.trim()) ?? -1,
       'catch_up': _catchUp,
-      'writes': _writes.toList()..sort(),
+      'writes': <String>[],
     };
     try {
       final id = widget.task?['id'];
@@ -1024,9 +1013,6 @@ class _TaskEditorState extends State<_TaskEditor> {
                   _type = '${t.schedule['type']}';
                   _time = _parseTime('${t.schedule['time']}');
                   if (t.schedule['days'] case final List d) _days = {for (final x in d) x as int};
-                  _writes
-                    ..clear()
-                    ..addAll(t.writes);
                 }),
               ),
           ]),
@@ -1069,19 +1055,9 @@ class _TaskEditorState extends State<_TaskEditor> {
           if (_type == 'once') OutlinedButton.icon(onPressed: _pickDate, icon: const Icon(Icons.calendar_today_outlined, size: 18), label: Text(l10n.dateMonthDay(_once.month, _once.day))),
           OutlinedButton.icon(onPressed: _pickTime, icon: const Icon(Icons.schedule_rounded, size: 18), label: Text(_type == 'once' ? _hm(_once) : _hhmm)),
         ]),
-        label(l10n.tasksAllowLabel),
-        Wrap(spacing: Space.sm, runSpacing: Space.sm, children: [
-          for (final MapEntry(key: k, value: (name, icon)) in kTaskWrites.entries)
-            FilterChip(
-              avatar: Icon(icon, size: 18),
-              label: Text(name),
-              selected: _writes.contains(k),
-              onSelected: (on) => setState(() => on ? _writes.add(k) : _writes.remove(k)),
-            ),
-        ]),
         Padding(
-          padding: const EdgeInsets.only(top: Space.xs),
-          child: Text(l10n.tasksAllowHint, style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+          padding: const EdgeInsets.only(top: Space.md),
+          child: Text(l10n.tasksReadOnly),
         ),
         label(l10n.tasksLimits),
         TextField(

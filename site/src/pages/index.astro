@@ -1,0 +1,19 @@
+---
+import Base from '../layouts/Base.astro';
+import Home from '../components/Home.astro';
+import { localePath } from '../i18n';
+---
+
+<Base locale="en">
+  <script is:inline define:vars={{ cn: localePath('zh-cn'), tw: localePath('zh-tw') }}>
+    // First visit with a Chinese browser: open the matching translation, unless a language was chosen before.
+    try {
+      if (!localStorage.getItem('coursive.lang')) {
+        var l = (navigator.languages || [navigator.language]).join(',').toLowerCase();
+        var first = l.split(',')[0];
+        if (first.indexOf('zh') === 0) location.replace(/zh-(tw|hk|mo|hant)/.test(first) ? tw : cn);
+      }
+    } catch (e) {}
+  </script>
+  <Home locale="en" />
+</Base>

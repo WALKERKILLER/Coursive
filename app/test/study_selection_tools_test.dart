@@ -1,79 +1,15 @@
+import 'package:coursive/l10n/l10n.dart';
+
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../lib/features/study_canvas/study_document.dart';
-import 'study_canvas_ui_test.dart' as fixture;
+import 'package:coursive/features/study_canvas/study_document.dart';
 
-class ToolsApi extends fixture.FixtureApi {
-  ToolsApi(super.doc);
-  Uint8List? uploaded;
-  int starts = 0;
-  @override
-  Future<dynamic> importStudyAsset(
-    String id,
-    String name,
-    Stream<List<int>> data,
-    int length,
-  ) async {
-    final b = BytesBuilder();
-    await for (final c in data) {
-      b.add(c);
-    }
-    uploaded = b.toBytes();
-    return {
-      'objects': [
-        StudyCard(
-          id: 'capture',
-          type: 'image',
-          layer: 'main',
-          rect: const Rect.fromLTWH(0, 0, 320, 240),
-        ).json(),
-      ],
-    };
-  }
-
-  @override
-  Future<dynamic> studyContext(String id, Map<String, dynamic> q) async => {
-    'sources': [
-      for (final key in q['objects'] as List? ?? [])
-        {
-          'anchor': {
-            'id': 'object-$key',
-            'kind': 'text',
-            'object_id': key,
-            'page': 3,
-          },
-        },
-      if (((q['selection'] as Map?)?['stroke_ids'] as List? ?? []).isNotEmpty)
-        {
-          'anchor': {
-            'id': 'selected-ink',
-            'kind': 'ink',
-            'object_id': '',
-            'stroke_ids': q['selection']['stroke_ids'],
-          },
-        },
-    ],
-  };
-  @override
-  Future<dynamic> startCanvasRun(Map<String, dynamic> v) async {
-    starts++;
-    request = v;
-    return {'id': 'recognition'};
-  }
-
-  @override
-  Future<dynamic> canvasRun(String id) async => {
-    'state': 'done',
-    'answer': 'Recognized writing',
-  };
-  @override
-  Future<dynamic> cancelCanvasRun(String id) async => {'state': 'cancelled'};
-}
+import 'support/study_canvas.dart' as fixture;
+import 'support/study_selection.dart' show ToolsApi, settleAsync;
 
 StudyDocument doc() => StudyDocument()
   ..camera = Offset.zero
@@ -103,8 +39,7 @@ StudyDocument doc() => StudyDocument()
 Future<void> select(WidgetTester t, Rect r) async {
   await t.tap(find.byKey(const ValueKey('study-tool-region')));
   await t.pumpAndSettle();
-  await t.tap(find.byTooltip('自由套索'));
-  await t.pumpAndSettle();
+  // Exercise the default freehand mode.
   final o = t.getTopLeft(find.byKey(const ValueKey('study-input')));
   final g = await t.startGesture(o + r.topLeft, kind: PointerDeviceKind.stylus);
   for (final p in [r.topRight, r.bottomRight, r.bottomLeft, r.topLeft]) {
@@ -122,17 +57,131 @@ Future<void> menu(WidgetTester t, String text) async {
   await t.pump();
 }
 
-Future<void> settleAsync(WidgetTester t) async {
-  await t.runAsync(() async {
-    for (var i = 0; i < 35; i++) {
-      await t.pump();
-      await Future<void>.delayed(const Duration(milliseconds: 10));
-    }
-  });
-  await t.pumpAndSettle();
-}
-
 void main() {
+  testWidgets('lasso snaps to a rotated card and its corner resizes the card', (t) async {
+    final original = doc()..strokes.clear();
+    original.cards.single.rotation = .12;
+    final key = await fixture.open(t, ToolsApi(original.json()));
+    final card = key.currentState!.document!.cards.single;
+    final origin = t.getTopLeft(find.byKey(const ValueKey('study-input')));
+    final tip = card.corners.first;
+    await select(t, Rect.fromPoints(tip - const Offset(30, 30), tip + const Offset(1, 1)));
+    final corner = find.byKey(const ValueKey('study-resize-handle-0'));
+    expect((t.getCenter(corner) - origin - card.corners.first).distance, lessThan(1));
+    final opposite = card.corners[2];
+    final before = card.rect;
+    await t.drag(corner, const Offset(-45, 20), kind: PointerDeviceKind.mouse);
+    await t.pumpAndSettle();
+    expect(card.rect, isNot(before));
+    expect((card.corners[2] - opposite).distance, lessThan(1));
+    await fixture.close(t);
+  });
+
+  testWidgets('mixed selection moves a card and loose ink with a single undo', (t) async {
+    final key = await fixture.open(t, ToolsApi(doc().json()));
+    final board = key.currentState!.document!;
+    final before = board.cards.single.rect;
+    final ink = board.strokes.single.points.first.p;
+    await select(t, before.inflate(25));
+    expect(find.byKey(const ValueKey('study-rotation-handle')), findsNothing);
+    final origin = t.getTopLeft(find.byKey(const ValueKey('study-input')));
+    const offset = Offset(72, 41);
+    final drag = await t.startGesture(origin + before.center, kind: PointerDeviceKind.mouse);
+    await drag.moveBy(offset);
+    await drag.up();
+    await t.pumpAndSettle();
+    expect(board.cards.single.rect, before.shift(offset));
+    expect(board.strokes.single.points.first.p, ink + offset);
+    board.undo();
+    await t.pumpAndSettle();
+    expect(board.cards.single.rect, before);
+    expect(board.strokes.single.points.first.p, ink);
+    await fixture.close(t);
+  });
+
+  testWidgets(
+    'ink lasso drags fixed strokes and exposes transforms only on request',
+    (t) async {
+      final document = doc()
+        ..cards.clear()
+        ..strokes = [
+          StudyStroke(
+            id: 'ink',
+            layer: 'main',
+            width: 12,
+            color: 0xff26354a,
+            points: [
+              const InkPoint(Offset(320, 250), 1),
+              const InkPoint(Offset(400, 430), 1),
+            ],
+          ),
+        ];
+      final key = await fixture.open(t, ToolsApi(document.json()));
+      final input = find.byKey(const ValueKey('study-input'));
+      final origin = t.getTopLeft(input);
+      final grip = find.byKey(const ValueKey('study-rotation-handle'));
+      final bar = find.byKey(const ValueKey('study-selection-bar'));
+      const crop = Rect.fromLTRB(340, 355, 445, 460);
+      await select(t, crop);
+      expect(grip, findsNothing);
+      expect(find.byKey(const ValueKey('study-selection-outline')), findsNothing);
+      final feedback = t.widget<CustomPaint>(
+        find.byKey(const ValueKey('study-feedback')),
+      );
+      final recorded = TestRecordingCanvas();
+      feedback.painter!.paint(recorded, t.getSize(input));
+      expect(
+        recorded.invocations.where((c) => c.invocation.memberName == #drawPath),
+        isNotEmpty,
+      );
+      expect(
+        t.getRect(bar).overlaps(document.strokes.single.bounds.shift(origin)),
+        isFalse,
+      );
+      expect(find.byTooltip('更多操作'), findsOneWidget);
+      final first = document.strokes.single.points.first.p;
+      const delta = Offset(55, 30);
+      final move = await t.startGesture(
+        origin + crop.center,
+        kind: PointerDeviceKind.mouse,
+      );
+      await move.moveBy(delta);
+      await t.pump();
+
+      await move.cancel();
+      await t.pumpAndSettle();
+      expect(key.currentState!.document!.strokes.single.points.first.p, first);
+      final second = await t.startGesture(
+        origin + crop.center,
+        kind: PointerDeviceKind.mouse,
+      );
+      await second.moveBy(delta);
+      await second.up();
+      await t.pumpAndSettle();
+      expect(key.currentState!.document!.strokes.single.points.first.p, first + delta);
+      await t.tap(find.byTooltip(l10n.studyTransformSelection));
+      await t.pumpAndSettle();
+      expect(bar, findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('study-card-selection-bar')),
+        findsNothing,
+      );
+      expect(grip, findsOneWidget);
+      final d = key.currentState!.document!;
+      final start = d.strokes.single.points.first.p;
+      final rotate = await t.startGesture(
+        t.getCenter(grip),
+        kind: PointerDeviceKind.mouse,
+      );
+      await rotate.moveBy(const Offset(90, 90));
+      await rotate.up();
+      await t.pumpAndSettle();
+      expect(d.strokes.single.points.first.p, isNot(start));
+      expect(find.byKey(const ValueKey('study-selection-outline')), findsOneWidget);
+      await fixture.close(t);
+    },
+  );
+
   testWidgets('filter excludes document while selecting ink', (t) async {
     final api = ToolsApi(doc().json());
     final key = await fixture.open(t, api);
@@ -163,7 +212,7 @@ void main() {
       key.currentState!.document!.strokes.map((s) => s.json()).toList(),
     );
     await select(t, const Rect.fromLTRB(180, 180, 620, 520));
-    await t.tap(find.text('摘录'));
+    await menu(t, '摘录');
     await settleAsync(t);
     expect(api.uploaded?.take(8), [137, 80, 78, 71, 13, 10, 26, 10]);
     final d = key.currentState!.document!;
@@ -181,7 +230,7 @@ void main() {
       final api = ToolsApi(doc().json());
       final key = await fixture.open(t, api);
       await select(t, const Rect.fromLTRB(240, 280, 400, 320));
-      await menu(t, '手写转文字');
+      await t.tap(find.byTooltip(l10n.studyRecognizeInk));
       await t.pump(const Duration(milliseconds: 350));
       expect(api.starts, 0);
       await t.tap(find.text('开始识别'));
@@ -217,10 +266,10 @@ void main() {
     final api = ToolsApi(original.json());
     final key = await fixture.open(t, api);
     await select(t, const Rect.fromLTRB(220, 220, 450, 400));
-    await t.tap(find.text('关联'));
+    await menu(t, '关联');
     await settleAsync(t);
     await select(t, const Rect.fromLTRB(820, 220, 1100, 400));
-    await t.tap(find.text('连到这里'));
+    await t.tap(find.byTooltip(l10n.studyRelateHereHint));
     await settleAsync(t);
     final d = key.currentState!.document!;
     expect(d.cards.length, 4);

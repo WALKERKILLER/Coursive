@@ -2,36 +2,40 @@ part of 'study_canvas.dart';
 
 extension _StudySnapshotCapture on StudyCanvasState {
   Future<StudySnapshot> _prepareSelectionSnapshot() async {
-    final d = document!, region = _regionSelection;
+    // An IME can shrink the canvas after the selection was made. Restore the
+    // reading viewport before measuring/rasterising it; do not move the camera.
+    if (View.of(context).viewInsets.bottom > 0) {
+      FocusManager.instance.primaryFocus?.unfocus();
+      await SystemChannels.textInput.invokeMethod<void>('TextInput.hide');
+      for (
+        var i = 0;
+        i < 30 && mounted && View.of(context).viewInsets.bottom > 0;
+        i++
+      ) {
+        await Future<void>.delayed(const Duration(milliseconds: 30));
+      }
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted) throw FormatException(l10n.studySelectionChanged);
+    }
+    final single = _singleFrameCard;
+    Rect? currentRegion() => single == null ? _regionSelection : _singleFrameCard?.visualBounds;
+    final d = document!, region = currentRegion();
     if (region == null) throw FormatException(l10n.studySelectionEmpty);
-    final polygon = List<Offset>.of(_selectionPolygon);
+    final polygon = List<Offset>.of(single?.corners ?? _selectionPolygon);
     final zoom = d.zoom, camera = d.camera, edit = d.edit;
     final query = _selectedQuery();
-    final cards = d.cards
-        .where(
-          (c) =>
-              c.type != 'conversation' &&
-              d.visible(c.layer) &&
-              c.rect.overlaps(region),
-        )
-        .toList();
-    query['objects'] = cards.map((c) => c.id).toList();
-    query['object_pages'] = {
-      for (final c in cards)
-        if (c.type == 'pdfdoc') c.id: c.page,
-    };
-    query['include_video'] = cards.any((c) => c.type == 'lecture');
-    query['object_video_ms'] = {
-      for (final c in cards)
-        if (c.type == 'video') c.id: _localVideoTimes[c.id] ?? 0,
-    };
+    final selectedIds = (query['objects'] as List).toSet();
+    final selectedInk = Set.of(_detail.strokeIds);
+    final cards = d.cards.where((card) => selectedIds.contains(card.id));
     void check() {
       if (!mounted ||
           document != d ||
           d.edit != edit ||
           d.zoom != zoom ||
           d.camera != camera ||
-          _regionSelection != region) {
+          currentRegion() != region ||
+          !setEquals(selectedInk, _detail.strokeIds) ||
+          !setEquals(selectedIds, (_selectedQuery()['objects'] as List).toSet())) {
         throw FormatException(l10n.studySelectionChanged);
       }
     }
@@ -46,46 +50,12 @@ extension _StudySnapshotCapture on StudyCanvasState {
       )) {
         final ms = c.type == 'lecture'
             ? query['video_ms'] as int
-            : (query['object_video_ms'] as Map)[c.id] as int;
-        final task = await widget.api.prepareStudyMedia(widget.ctl.lectureId, {
-          'object_id': c.id,
-          'from_ms': ms,
-          'to_ms': ms + 1,
-          'frame': true,
-          'transcribe': false,
-        });
-        final deadline = DateTime.now().add(const Duration(seconds: 150));
-        try {
-          while (true) {
-            check();
-            final current = await widget.api.studyMediaTask(
-              widget.ctl.lectureId,
-              '${task['id']}',
-            );
-            if (current['state'] == 'done') {
-              final file = '${current['result']?['image_path'] ?? ''}';
-              if (file.isEmpty) {
-                throw FormatException(l10n.studySnapshotVideoFailed);
-              }
-              final bytes = await widget.api.studyImageBytes(file);
-              check();
-              final provider = MemoryImage(bytes);
-              await precacheImage(provider, context);
-              _snapshotFrames[c.id] = bytes;
-              break;
-            }
-            if (current['state'] != 'running' ||
-                DateTime.now().isAfter(deadline)) {
-              throw FormatException(l10n.studySnapshotVideoFailed);
-            }
-            await Future<void>.delayed(const Duration(milliseconds: 250));
-          }
-        } finally {
-          await widget.api.cancelStudyMedia(
-            widget.ctl.lectureId,
-            '${task['id']}',
-          );
-        }
+            : ((query['object_video_ms'] as Map)[c.id] as int? ?? 0);
+        final bytes = await _recordingFrame(c, ms, check);
+        check();
+        if (!mounted) throw FormatException(l10n.studySelectionChanged);
+        await precacheImage(MemoryImage(bytes), context);
+        _snapshotFrames[c.id] = bytes;
       }
       check();
       _update(() => _snapshotting = true);
@@ -98,10 +68,49 @@ extension _StudySnapshotCapture on StudyCanvasState {
         'bounds': [region.left, region.top, region.width, region.height],
         'polygon': polygon.map((p) => [p.dx, p.dy]).toList(),
         'sources': sources.map((a) => a.json()).toList(),
-      });
+      }, query: query);
     } finally {
       _snapshotFrames.clear();
       if (mounted) _update(() => _snapshotting = false);
+    }
+  }
+
+  Future<Uint8List> _recordingFrame(StudyCard c, int ms, VoidCallback check) async {
+    final task = await widget.api.prepareStudyMedia(widget.apiWorkspace, {
+      'object_id': c.id,
+      'from_ms': ms,
+      'to_ms': ms + 1,
+      'frame': true,
+      'transcribe': false,
+    });
+    final deadline = DateTime.now().add(const Duration(seconds: 150));
+    try {
+      while (true) {
+        check();
+        final current = await widget.api.studyMediaTask(
+          widget.apiWorkspace,
+          '${task['id']}',
+        );
+        if (current['state'] == 'done') {
+          final file = '${current['result']?['image_path'] ?? ''}';
+          if (file.isEmpty) {
+            throw FormatException(l10n.studySnapshotVideoFailed);
+          }
+          final bytes = await widget.api.studyImageBytes(file);
+          check();
+          return bytes;
+        }
+        if (current['state'] != 'running' ||
+            DateTime.now().isAfter(deadline)) {
+          throw FormatException(l10n.studySnapshotVideoFailed);
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 250));
+      }
+    } finally {
+      await widget.api.cancelStudyMedia(
+        widget.apiWorkspace,
+        '${task['id']}',
+      );
     }
   }
 
@@ -124,15 +133,18 @@ extension _StudySnapshotCapture on StudyCanvasState {
     return Draggable<StudySelectionDrop>(
       data: drop,
       maxSimultaneousDrags: _selectionBusy || _snapshotPreparing ? 0 : 1,
+      onDragEnd: (_) { if (mounted) _update(() => _draggingSnapshot = false); },
       onDragStarted: () {
-        _update(() => _snapshotPreparing = true);
+        _update(() {
+          _draggingSnapshot = true;
+          _snapshotPreparing = true;
+        });
         drop.snapshot = _prepareSelectionSnapshot();
         // Catch immediately even when the user drops outside the composer.
         drop.snapshot!.then(
           (_) {
             if (mounted) {
               _update(() {
-                _stageOpen = true;
                 _snapshotPreparing = false;
               });
             }
@@ -164,6 +176,7 @@ extension _StudySnapshotCapture on StudyCanvasState {
       // A tap attaches it too, for those who do not drag.
       child: IconButton(
         key: const ValueKey('study-snapshot-attach'),
+        style: _canvasToolFeedback(context),
         tooltip: l10n.studySnapshotDrag,
         onPressed: _selectionBusy || _snapshotPreparing
             ? null
@@ -174,30 +187,24 @@ extension _StudySnapshotCapture on StudyCanvasState {
                     StudySelectionDrop()
                       ..snapshot = _prepareSelectionSnapshot(),
                   );
-                  if (mounted) _update(() => _stageOpen = true);
                 } finally {
                   if (mounted) _update(() => _snapshotPreparing = false);
                 }
               }),
         icon: _snapshotPreparing
             ? const ReadingOrb()
-            : const Icon(Icons.add_photo_alternate_outlined, size: 20),
+            : const Icon(Icons.add_photo_alternate_outlined, size: 16),
       ),
     );
   }
 
-  Future<void> _acceptSnapshot(StudySelectionDrop drop) async {
+  Future<void> _acceptSnapshot(StudySelectionDrop drop, {String? threadId}) async {
     try {
       final pending = drop.snapshot;
       if (pending == null) return;
       final snapshot = await pending;
       if (!mounted) return;
-      var state = _conversationKeys[_activeConversation]?.currentState;
-      if (state == null) {
-        await _startConversation(bind: false, snapshot: snapshot);
-      } else {
-        await state.attachSnapshot(snapshot);
-      }
+      await _startConversation(bind: false, snapshot: snapshot);
     } catch (e) {
       if (mounted) _toast('$e');
     }

@@ -3,10 +3,13 @@ package datasync
 import (
 	"archive/zip"
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
+	dp "github.com/walkerkiller/coursive/daemon/internal/displayprofile"
 	"io"
+	"log/slog"
 	"os"
 	"path"
 	"path/filepath"
@@ -36,19 +39,21 @@ type Entry struct {
 }
 
 type BackupManifest struct {
-	Format  string           `json:"format"`
-	Version int              `json:"version"`
-	Created int64            `json:"created"`
-	Device  string           `json:"device"`
-	App     string           `json:"app"`
-	Media   bool             `json:"media"`
-	Files   map[string]Entry `json:"files"`
+	ProfileOmitted bool             `json:"profile_omitted,omitempty"`
+	Format         string           `json:"format"`
+	Version        int              `json:"version"`
+	Created        int64            `json:"created"`
+	Device         string           `json:"device"`
+	App            string           `json:"app"`
+	Media          bool             `json:"media"`
+	Files          map[string]Entry `json:"files"`
 }
 
 // Estimate is what an export would contain.
 type Estimate struct {
-	Files int   `json:"files"`
-	Bytes int64 `json:"bytes"`
+	ProfileOmitted bool  `json:"profile_omitted,omitempty"`
+	Files          int   `json:"files"`
+	Bytes          int64 `json:"bytes"`
 	// Media are the videos and recordings left out unless asked for.
 	MediaFiles int   `json:"media_files"`
 	MediaBytes int64 `json:"media_bytes"`
@@ -56,9 +61,10 @@ type Estimate struct {
 
 func (s *Service) Estimate() Estimate {
 	var e Estimate
-	// Estimates may be partial; export and sync require a complete scan.
+	// The estimate and archive expose the same warning when the profile pair is unreadable.
 	library, _ := s.Roots.ScanLibrary(true)
-	data, _ := s.Roots.ScanData()
+	data, err := s.Roots.ScanData()
+	e.ProfileOmitted = errors.Is(err, errProfileUnavailable)
 	for _, f := range append(library, data...) {
 		if IsMedia(f.Path) {
 			e.MediaFiles++
@@ -77,16 +83,21 @@ var stored = map[string]bool{".jpg": true, ".jpeg": true, ".png": true, ".webp":
 
 // Export writes a backup archive to w.
 func (s *Service) Export(ctx context.Context, w io.Writer, withMedia bool) error {
+	if err := s.runMu.acquire(ctx); err != nil {
+		return err
+	}
+	defer s.runMu.Unlock()
 	library, err := s.Roots.ScanLibrary(withMedia)
 	if err != nil {
 		return err
 	}
 	data, err := s.Roots.ScanData()
-	if err != nil {
+	omitted := errors.Is(err, errProfileUnavailable)
+	if err != nil && !omitted {
 		return err
 	}
 	files := append(library, data...)
-	m := BackupManifest{Format: backupFormat, Version: 1, Created: time.Now().UnixMilli(), Device: s.deviceName(),
+	m := BackupManifest{ProfileOmitted: omitted, Format: backupFormat, Version: 1, Created: time.Now().UnixMilli(), Device: s.deviceName(),
 		App: s.App, Media: withMedia, Files: map[string]Entry{}}
 	for _, f := range files {
 		m.Files[f.Path] = Entry{Size: f.Size, MTime: f.ModTime.UnixMilli()}
@@ -127,6 +138,19 @@ func (s *Service) Export(ctx context.Context, w io.Writer, withMedia bool) error
 		if err != nil {
 			return err
 		}
+		if name, ok := strings.CutPrefix(f.Path, "data/profile/"); ok {
+			if err := safeWorkingPath(f.Abs, s.Roots.Data); err != nil {
+				return err
+			}
+			b, _, err := dp.ReadLocal(f.Abs, name)
+			if err != nil {
+				return err
+			}
+			if _, err := fw.Write(b); err != nil {
+				return err
+			}
+			continue
+		}
 		src, err := os.Open(f.Abs)
 		if err != nil {
 			continue // deleted since the scan
@@ -142,17 +166,18 @@ func (s *Service) Export(ctx context.Context, w io.Writer, withMedia bool) error
 
 // Preview summarizes a backup before it is restored.
 type Preview struct {
-	ID      string `json:"id"`
-	Created int64  `json:"created"`
-	Device  string `json:"device"`
-	App     string `json:"app"`
-	Media   bool   `json:"media"`
-	Files   int    `json:"files"`
-	Bytes   int64  `json:"bytes"`
-	New     int    `json:"new"`   // not on this device
-	Newer   int    `json:"newer"` // newer in the backup
-	Older   int    `json:"older"` // newer on this device
-	Same    int    `json:"same"`
+	ProfileOmitted bool   `json:"profile_omitted,omitempty"`
+	ID             string `json:"id"`
+	Created        int64  `json:"created"`
+	Device         string `json:"device"`
+	App            string `json:"app"`
+	Media          bool   `json:"media"`
+	Files          int    `json:"files"`
+	Bytes          int64  `json:"bytes"`
+	New            int    `json:"new"`   // not on this device
+	Newer          int    `json:"newer"` // newer in the backup
+	Older          int    `json:"older"` // newer on this device
+	Same           int    `json:"same"`
 	// Skipped are entries outside what a backup may restore (credentials,
 	// paths escaping the library).
 	Skipped int  `json:"skipped"`
@@ -266,7 +291,10 @@ func (s *Service) Inspect(id string) (Preview, error) {
 		return Preview{}, err
 	}
 	defer zr.Close()
-	pv := Preview{ID: id, Created: m.Created, Device: m.Device, App: m.App, Media: m.Media}
+	if _, err := backupProfile(zr.File); err != nil {
+		return Preview{}, fmt.Errorf("%w: %v", ErrNotBackup, err)
+	}
+	pv := Preview{ProfileOmitted: m.ProfileOmitted, ID: id, Created: m.Created, Device: m.Device, App: m.App, Media: m.Media}
 	for _, f := range zr.File {
 		switch {
 		case f.Name == manifestName:
@@ -322,10 +350,19 @@ func (s *Service) Restore(ctx context.Context, id, mode string) (RestoreResult, 
 	if mode != "merge" && mode != "overwrite" {
 		return res, errors.New("未知的恢复方式")
 	}
-	if !s.runMu.TryLock() {
+	wait, cancel := context.WithTimeout(ctx, 2*time.Minute)
+	defer cancel()
+	if err := s.runMu.acquire(wait); err != nil {
+		if ctx.Err() != nil {
+			return res, ctx.Err()
+		}
 		return res, ErrBusy
 	}
 	defer s.runMu.Unlock()
+	checkRoots, err := s.Roots.retainIdentity()
+	if err != nil {
+		return res, err
+	}
 	p, err := s.importPath(id)
 	if err != nil {
 		return res, err
@@ -335,19 +372,35 @@ func (s *Service) Restore(ctx context.Context, id, mode string) (RestoreResult, 
 		return res, err
 	}
 	defer zr.Close()
-	conflicts := filepath.Join(s.Roots.Library, ConflictDir, time.Now().Format("2006-01-02_150405")+"-restore")
+	incoming, err := backupProfile(zr.File)
+	if err != nil {
+		return res, err
+	}
+	refreshed := false
+	var state []byte
+	defer func() {
+		if !refreshed && checkRoots() == nil {
+			s.RefreshFiles(ctx, RefreshScope{Library: res.Library, Assistant: res.Data})
+		}
+	}()
+	conflicts := filepath.Join(s.Roots.Library, ConflictDir, recoveryStamp()+"-restore")
 	for _, f := range zr.File {
 		if err := ctx.Err(); err != nil {
 			return res, err
 		}
 		if f.Name == stateName {
 			if s.MergeState != nil {
-				if b, err := readZip(f, 64<<20); err == nil {
-					if changed, err := s.MergeState(ctx, b); err == nil && changed {
-						res.Library = true
-					}
+				if f.UncompressedSize64 > 64<<20 {
+					return res, ErrNotBackup
+				}
+				state, err = readZip(f, 64<<20)
+				if err != nil {
+					return res, err
 				}
 			}
+			continue
+		}
+		if strings.HasPrefix(f.Name, "data/profile/") {
 			continue
 		}
 		abs, ok := s.Roots.Abs(f.Name)
@@ -359,6 +412,11 @@ func (s *Service) Restore(ctx context.Context, id, mode string) (RestoreResult, 
 		if v == vSame || (v == vOlder && mode == "merge") {
 			res.Kept++
 			continue
+		}
+		if f.Name == "data/"+assistantPrefsRelative {
+			if err := s.Roots.preserveModelChoice(); err != nil {
+				return res, err
+			}
 		}
 		if v == vOlder {
 			if err := copyAside(abs, keptPath(conflicts, f.Name)); err != nil {
@@ -389,9 +447,28 @@ func (s *Service) Restore(ctx context.Context, id, mode string) (RestoreResult, 
 			res.Data = true
 		}
 	}
+	if incoming != nil {
+		if err := s.restoreProfile(incoming, mode, conflicts, &res); err != nil {
+			return res, err
+		}
+	}
+	if err := checkRoots(); err != nil {
+		return res, err
+	}
+	failed := s.RefreshFiles(ctx, RefreshScope{Library: res.Library, Assistant: res.Data})
+	refreshed = true
+	if failed.Library {
+		return res, errors.New("资料库索引尚未更新，请重试恢复")
+	}
+	if len(state) > 0 {
+		changed, err := s.MergeState(ctx, state)
+		if err != nil {
+			return res, err
+		}
+		res.Library = res.Library || changed
+	}
 	zr.Close()
 	os.Remove(p)
-	s.changed(ctx, res.Library, res.Data)
 	return res, nil
 }
 
@@ -405,13 +482,21 @@ func readZip(f *zip.File, limit int64) ([]byte, error) {
 }
 
 // copyAside keeps a copy of a file that is about to be replaced.
+// Repeated runs within one clock tick must retain separate recovery copies.
+func recoveryStamp() string {
+	return time.Now().Format("2006-01-02_150405") + "-" + rand.Text()
+}
+
 func copyAside(src, dst string) error {
 	in, err := os.Open(src)
 	if err != nil {
-		return nil
+		return err
 	}
 	defer in.Close()
-	fi, _ := in.Stat()
+	fi, err := in.Stat()
+	if err != nil {
+		return err
+	}
 	return writeFile(dst, fi.ModTime(), func(f *os.File) error {
 		_, err := io.Copy(f, in)
 		return err
@@ -428,4 +513,110 @@ func (c *ctxReader) Read(p []byte) (int, error) {
 		return 0, err
 	}
 	return c.r.Read(p)
+}
+
+// Treat the document and its immutable image as a single backup selection.
+type archiveProfile struct {
+	profile         dp.Profile
+	document, image []byte
+	modified        time.Time
+}
+
+func backupProfile(files []*zip.File) (*archiveProfile, error) {
+	entries := map[string]*zip.File{}
+	for _, f := range files {
+		name, ok := strings.CutPrefix(f.Name, "data/profile/")
+		if !ok || !dp.Allowed(name) {
+			continue
+		}
+		if entries[name] != nil || !f.Mode().IsRegular() || f.UncompressedSize64 > uint64(dp.Limit(name)) {
+			return nil, ErrNotBackup
+		}
+		entries[name] = f
+	}
+	if len(entries) == 0 {
+		return nil, nil
+	}
+	read := func(name string) ([]byte, dp.Profile, error) {
+		f := entries[name]
+		if f == nil {
+			return nil, dp.Profile{}, ErrNotBackup
+		}
+		rc, err := f.Open()
+		if err != nil {
+			return nil, dp.Profile{}, err
+		}
+		defer rc.Close()
+		return dp.Read(rc, name)
+	}
+	doc, p, err := read(dp.Document)
+	if err != nil {
+		return nil, err
+	}
+	archive := &archiveProfile{profile: p, document: doc, modified: entries[dp.Document].Modified}
+	if p.Kind == "file" {
+		archive.image, _, err = read(p.Value)
+		if err != nil {
+			return nil, err
+		}
+	}
+	return archive, nil
+}
+
+func (s *Service) restoreProfile(a *archiveProfile, mode, conflicts string, res *RestoreResult) error {
+	dir := filepath.Join(s.Roots.Data, "profile")
+	path := filepath.Join(dir, dp.Document)
+	if err := safeWorkingPath(path, s.Roots.Data); err != nil {
+		return err
+	}
+	_, old, err := dp.ReadLocal(path, dp.Document)
+	if err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	if old.UpdatedAt >= a.profile.UpdatedAt && mode == "merge" {
+		res.Kept++
+		return nil
+	}
+	if old.UpdatedAt > a.profile.UpdatedAt {
+		if err := copyAside(path, keptPath(conflicts, "data/profile/"+dp.Document)); err != nil {
+			return err
+		}
+		if old.Kind == "file" {
+			src := filepath.Join(dir, old.Value)
+			if err := safeWorkingPath(src, s.Roots.Data); err != nil {
+				return err
+			}
+			if err := copyAside(src, keptPath(conflicts, "data/profile/"+old.Value)); err != nil {
+				return err
+			}
+		}
+		res.Conflict = conflicts
+	}
+	write := func(name string, b []byte) error {
+		path := filepath.Join(dir, name)
+		if err := safeWorkingPath(path, s.Roots.Data); err != nil {
+			return err
+		}
+		if err := writeFile(path, a.modified, func(f *os.File) error { _, err := f.Write(b); return err }); err != nil {
+			return err
+		}
+		res.Written++
+		res.Bytes += int64(len(b))
+		res.Data = true
+		return nil
+	}
+	if a.image != nil {
+		if err := write(a.profile.Value, a.image); err != nil {
+			return err
+		}
+	}
+	if err := write(dp.Document, a.document); err != nil {
+		return err
+	}
+	if old.Kind == "file" && (a.profile.Kind != "file" || old.Value != a.profile.Value) {
+		if err := removeWorkingFile(filepath.Join(dir, old.Value)); err != nil && !os.IsNotExist(err) {
+			slog.Warn("could not retire previous avatar after restore", "err", err)
+		}
+	}
+	return nil
 }

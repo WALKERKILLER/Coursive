@@ -3,8 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:coursive/core/api.dart';
 import 'package:coursive/core/app_state.dart';
 import 'package:coursive/core/daemon_service.dart';
-import 'package:coursive/features/plugins/plugins_page.dart';
 import 'package:coursive/features/sources/source_market.dart';
+import 'package:coursive/widgets/plugin_glyph.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:provider/provider.dart';
 

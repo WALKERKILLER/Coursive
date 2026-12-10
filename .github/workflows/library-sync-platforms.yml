@@ -1,0 +1,65 @@
+name: Library sync platforms
+on:
+  push:
+    branches: ['feat/**']
+  pull_request:
+    branches: [dev, main]
+    paths: ['daemon/internal/datasync/**', 'daemon/internal/canvasfiles/**', 'app/android/sync-test/**', '**/SyncFolderBridge.kt', '**/FolderDocumentPublication*.kt', '**/FolderObjectIndex*.kt', '**/BackupStaging*.kt', '.github/workflows/library-sync-platforms.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: daemon/go.mod
+          cache-dependency-path: daemon/go.sum
+      - name: Three replicas over folders and WebDAV
+        working-directory: daemon
+        run: go test -v -count=1 ./internal/datasync ./internal/canvasfiles -run 'TestThreePlatform|TestPortableLibrary|TestLegacyExchange|TestCanvasCausal'
+
+  tablet:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: daemon/go.mod
+          cache-dependency-path: daemon/go.sum
+      - name: Build the Android test binary and SAF grant fixture
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-35' 'build-tools;35.0.0'
+          if ! command -v kotlinc >/dev/null; then
+            curl -fsSL --retry 3 https://github.com/JetBrains/kotlin/releases/download/v2.2.21/kotlin-compiler-2.2.21.zip -o "$RUNNER_TEMP/kotlin.zip"
+            unzip -q "$RUNNER_TEMP/kotlin.zip" -d "$RUNNER_TEMP/compiler"
+            export PATH="$RUNNER_TEMP/compiler/kotlinc/bin:$PATH"
+          fi
+          bash app/android/sync-test/build.sh "$RUNNER_TEMP/sync-fixture"
+          cd daemon
+          export CC="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/x86_64-linux-android29-clang"
+          GOOS=android GOARCH=amd64 CGO_ENABLED=1 go test -c -o "$RUNNER_TEMP/sync-test" ./internal/datasync
+      - name: Allow emulator acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          arch: x86_64
+          disable-animations: true
+          script: |
+            python3 app/android/sync-test/grant.py "$RUNNER_TEMP/sync-fixture/fixture.apk"
+            adb push "$RUNNER_TEMP/sync-test" /data/local/tmp/coursive-sync-test
+            adb shell chmod 755 /data/local/tmp/coursive-sync-test
+            adb shell 'TMPDIR=/data/local/tmp /data/local/tmp/coursive-sync-test -test.v -test.run="TestThreePlatform|TestPortableLibrary|TestLegacyExchange"'

@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/android_bridge.dart';
+import '../../core/mobile_platform.dart';
 import '../../core/api.dart';
 import '../../core/app_state.dart';
 import '../../core/format.dart';
@@ -16,8 +17,7 @@ import '../../theme/tokens.dart';
 import '../../widgets/pickers.dart';
 import '../../widgets/states.dart';
 import 'settings_common.dart';
-import 'webdav_page.dart';
-import 'folder_sync_page.dart';
+import 'library_sync_page.dart';
 import '../../l10n/l10n.dart';
 
 // The 数据与同步 pane: sync between devices, backups, and what takes space.
@@ -96,7 +96,8 @@ class _DataSettingsState extends State<DataSettings> {
     );
     // Android saves through the system's document screen after the export.
     final android = !kIsWeb && Platform.isAndroid;
-    final path = android
+    final staging = MobilePlatform.embedded ? await Directory.systemTemp.createTemp('coursive-export-') : null;
+    final path = staging != null ? '${staging.path}/$name' : android
         ? '${(await AndroidBridge.info())['cacheDir']}/$name'
         : await pickSavePath(
             context,
@@ -104,7 +105,10 @@ class _DataSettingsState extends State<DataSettings> {
             type: _backupType,
             confirm: l10n.commonExport,
           );
-    if (path == null || !mounted) return;
+    if (path == null || !mounted) {
+      if (staging != null) await staging.delete(recursive: true);
+      return;
+    }
     final e = _estimate ?? {};
     setState(() {
       _task = l10n.commonExporting;
@@ -122,6 +126,11 @@ class _DataSettingsState extends State<DataSettings> {
         onProgress: (n) => mounted ? setState(() => _done = n) : null,
       );
       if (!mounted) return;
+      if (staging != null) {
+        final saved = await MobilePlatform.share(path);
+        if (mounted) showSnack(context, saved ? l10n.backupSaved(fmtBytes(_done)) : l10n.backupNotSaved);
+        return;
+      }
       if (android) {
         final saved = await AndroidBridge.saveAs(
           path,
@@ -145,50 +154,56 @@ class _DataSettingsState extends State<DataSettings> {
     } catch (err) {
       if (mounted) showSnack(context, l10n.backupExportFailed(err));
     } finally {
+      if (staging != null) await staging.delete(recursive: true);
       if (mounted) setState(() => _task = null);
     }
   }
 
   Future<void> _restore() async {
-    XFile? file;
-    try {
-      file = await openFile(acceptedTypeGroups: [_backupType]);
-    } on PlatformException catch (e) {
-      if (mounted)
-        showSnack(context, l10n.commonFilePickerFailed(e.message ?? e.code));
-      return;
-    }
-    if (file == null || !mounted) return;
-    final api = context.read<AppState>().api;
-    final length = await file.length();
-    setState(() {
-      _task = l10n.backupReading;
-      _done = 0;
-      _total = length;
-    });
-    Map<String, dynamic> preview;
-    try {
-      var sent = 0;
-      final data = file.openRead().map((c) {
-        sent += c.length;
-        if (mounted) setState(() => _done = sent);
-        return c;
+    late final api = context.read<AppState>().api;
+    Future<Map<String, dynamic>?> upload(XFile file) async {
+      if (!mounted) return null;
+      final length = await file.length();
+      if (!mounted) return null;
+      setState(() {
+        _task = l10n.backupReading;
+        _done = 0;
+        _total = length;
       });
-      preview = _map(
-        await api.upload('/api/data/import', const {}, data, length),
-      );
-    } catch (e) {
-      if (mounted) {
-        setState(() => _task = null);
-        showSnack(context, '$e');
-      }
-      return;
+      var sent = 0;
+      final data = file.openRead().map((chunk) {
+        sent += chunk.length;
+        if (mounted) setState(() => _done = sent);
+        return chunk;
+      });
+      return _map(await api.upload('/api/data/import', const {}, data, length));
     }
-    if (!mounted) return;
-    setState(() => _task = null);
+
+    final Map<String, dynamic>? preview;
+    try {
+      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+        setState(() {
+          _task = l10n.backupReading;
+          _done = _total = 0;
+        });
+        preview = await AndroidBridge.withBackupFile((file) => upload(XFile(file.path)));
+      } else {
+        final file = await openFile(acceptedTypeGroups: [_backupType]);
+        preview = file == null ? null : await upload(file);
+      }
+    } on PlatformException catch (e) {
+      if (mounted) showSnack(context, l10n.commonFilePickerFailed(e.message ?? e.code));
+      return;
+    } catch (e) {
+      if (mounted) showSnack(context, l10n.backupRestoreFailed(e));
+      return;
+    } finally {
+      if (mounted) setState(() => _task = null);
+    }
+    if (preview == null || !mounted) return;
     final mode = await showDialog<String>(
       context: context,
-      builder: (_) => _RestoreDialog(preview: preview),
+      builder: (_) => _RestoreDialog(preview: preview!),
     );
     final id = '${preview['id']}';
     if (mode == null) {
@@ -273,7 +288,7 @@ class _DataSettingsState extends State<DataSettings> {
 
   void _openSync() =>
       Navigator.of(context)
-          .push(MaterialPageRoute(builder: (_) => const WebDavPage()))
+          .push(MaterialPageRoute(builder: (_) => LibrarySyncPage(api:widget.api,events:widget.events)))
           .then((_) => _load());
 
   @override
@@ -332,26 +347,6 @@ class _DataSettingsState extends State<DataSettings> {
           ],
         ),
         SettingsGroup(
-          title: l10n.folderSyncSettingsGroup,
-          icon: Icons.folder_copy_outlined,
-          children: [
-            ListTile(
-              title: Text(l10n.folderSyncTitle),
-              subtitle: Text(
-                _sync['kind'] == 'folder'
-                    ? '${_sync['url'] ?? ''}'
-                    : l10n.folderSyncSubtitle,
-              ),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.of(context)
-                  .push(
-                    MaterialPageRoute(builder: (_) => const FolderSyncPage()),
-                  )
-                  .then((_) => _load()),
-            ),
-          ],
-        ),
-        SettingsGroup(
           title: l10n.backupTitle,
           icon: Icons.inventory_2_outlined,
           children: [
@@ -360,6 +355,7 @@ class _DataSettingsState extends State<DataSettings> {
               style: tt.bodySmall?.copyWith(color: cs.onSurfaceVariant),
             ),
             const SizedBox(height: Space.sm),
+            if (e?['profile_omitted'] == true) Text(l10n.backupProfileOmitted),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: Text(l10n.backupIncludeMedia),
@@ -379,7 +375,7 @@ class _DataSettingsState extends State<DataSettings> {
                   : (v) => setState(() => _media = v),
             ),
             AnimatedSize(
-              duration: Motion.medium2,
+              duration: Motion.durationOf(context, Motion.medium2),
               curve: Motion.emphasized,
               alignment: Alignment.topCenter,
               child: !busy
@@ -508,6 +504,7 @@ class _RestoreDialogState extends State<_RestoreDialog> {
                 color: n('older') > 0 ? cs.tertiary : null,
               ),
               row(Icons.check_rounded, l10n.restoreSame, n('same')),
+              if (p['profile_omitted'] == true) Text(l10n.backupProfileOmitted),
               if (n('skipped') > 0)
                 row(Icons.block_rounded, l10n.restoreSkipped, n('skipped')),
               const SizedBox(height: Space.lg),

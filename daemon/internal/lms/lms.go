@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -22,13 +23,15 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/walkerkiller/coursive/daemon/internal/filecommit"
 	"github.com/walkerkiller/coursive/daemon/internal/notify"
 	"github.com/walkerkiller/coursive/daemon/internal/sources"
 )
 
 const (
-	dueSoon   = 24 * time.Hour
-	annWindow = 30 * 24 * time.Hour
+	dueSoon      = 24 * time.Hour
+	annWindow    = 30 * 24 * time.Hour
+	stateVersion = 1
 	// Every is how often the daemon syncs learning platforms.
 	Every = 30 * time.Minute
 )
@@ -82,42 +85,87 @@ type Service struct {
 	// Fetch downloads an address to a file.
 	Fetch func(ctx context.Context, a sources.Address, dest string) error
 
-	mu      sync.Mutex
-	st      stateFile
-	loaded  bool
-	syncing map[string]bool
-	errs    map[string]string
+	mu          sync.Mutex
+	st          stateFile
+	loaded      bool
+	syncing     map[string]uint64
+	errs        map[string]string
+	forgetCount uint64
+	forgottenAt map[string]uint64
 }
 
 var (
 	ErrNotFound = errors.New("没有这项学习平台内容")
 	// ErrNoSource means no signed-in source offers a learning platform.
-	ErrNoSource = errors.New("没有已登录的学习平台来源")
+	ErrNoSource          = errors.New("没有已登录的学习平台来源")
+	ErrAssignmentChanged = errors.New("作业已变化，请重新查看")
+	errStateNotSaved     = errors.New("学习平台状态未保存，请重试")
+	errStateUnavailable  = errors.New("学习平台状态无法读取，已有文件已保留")
 )
 
-func (s *Service) loadLocked() {
+func (s *Service) loadLocked() error {
 	if s.loaded {
-		return
+		return nil
 	}
-	s.loaded = true
-	s.st = stateFile{Version: 1, Sources: map[string]*platformState{}}
-	if b, err := os.ReadFile(s.Path); err == nil {
-		json.Unmarshal(b, &s.st)
+	var state stateFile
+	b, err := os.ReadFile(s.Path)
+	switch {
+	case errors.Is(err, os.ErrNotExist):
+		if _, entryErr := os.Lstat(s.Path); !errors.Is(entryErr, os.ErrNotExist) {
+			return errStateUnavailable
+		}
+		state = stateFile{Version: stateVersion, Sources: map[string]*platformState{}}
+	case err != nil:
+		slog.Debug("lms: state read failed", "err", err)
+		return errStateUnavailable
+	default:
+		if err := json.Unmarshal(b, &state); err != nil {
+			slog.Debug("lms: state decode failed", "err", err)
+			return errStateUnavailable
+		}
+		if state.Version != stateVersion || state.Sources == nil {
+			return errStateUnavailable
+		}
+		for _, platform := range state.Sources {
+			if platform == nil {
+				return errStateUnavailable
+			}
+		}
 	}
-	if s.st.Sources == nil {
-		s.st.Sources = map[string]*platformState{}
-	}
-	s.syncing, s.errs = map[string]bool{}, map[string]string{}
+	s.st, s.loaded = state, true
+	s.syncing, s.errs = map[string]uint64{}, map[string]string{}
+	return nil
 }
 
-func (s *Service) saveLocked() {
-	b, _ := json.MarshalIndent(s.st, "", "  ")
-	tmp := s.Path + ".tmp"
-	if err := os.WriteFile(tmp, b, 0o600); err != nil {
-		slog.Warn("lms: save failed", "err", err)
-		return
+func (s *Service) saveLocked() error {
+	b, err := json.MarshalIndent(s.st, "", "  ")
+	if err == nil {
+		err = filecommit.WriteFile(s.Path, b, 0o600)
 	}
-	os.Rename(tmp, s.Path)
+	if err != nil {
+		slog.Warn("lms: save failed", "err", err)
+		return errStateNotSaved
+	}
+	return nil
+}
+
+// saveOverrideLocked leaves readers and the next snapshot on the previous
+// value when a user change cannot be published.
+func saveOverrideLocked[V any](s *Service, field *map[string]V, key string, value V, keep bool) error {
+	before := *field
+	next := make(map[string]V, len(before)+1)
+	maps.Copy(next, before)
+	if keep {
+		next[key] = value
+	} else {
+		delete(next, key)
+	}
+	*field = next
+	if err := s.saveLocked(); err != nil {
+		*field = before
+		return err
+	}
+	return nil
 }
 
 func (s *Service) publish(kind string, data any) {
@@ -154,28 +202,35 @@ func (s *Service) Sync(ctx context.Context) error {
 	if s.Sources == nil {
 		return ErrNoSource
 	}
+	s.mu.Lock()
+	before := s.forgetCount
+	s.mu.Unlock()
 	srcs := s.Sources()
 	if len(srcs) == 0 {
 		return ErrNoSource
 	}
 	var errs []error
 	for _, src := range srcs {
-		if err := s.syncOne(ctx, src); err != nil {
+		if err := s.syncOne(ctx, src, before); err != nil {
 			errs = append(errs, fmt.Errorf("%s：%w", src.Title, err))
 		}
 	}
 	return errors.Join(errs...)
 }
 
-func (s *Service) syncOne(ctx context.Context, src Source) error {
+func (s *Service) syncOne(ctx context.Context, src Source, before uint64) error {
 	s.mu.Lock()
-	s.loadLocked()
-	if s.syncing[src.ID] {
+	if err := s.loadLocked(); err != nil {
+		s.mu.Unlock()
+		return err
+	}
+	if _, running := s.syncing[src.ID]; running || s.forgottenAt[src.ID] > before {
 		s.mu.Unlock()
 		return nil
 	}
-	s.syncing[src.ID] = true
-	first := s.platformLocked(src.ID).SyncedAt == 0
+	s.syncing[src.ID] = before
+	cached := s.st.Sources[src.ID]
+	first := cached == nil || cached.SyncedAt == 0
 	s.mu.Unlock()
 	s.publish("lms_changed", map[string]string{"what": "syncing", "source": src.ID})
 
@@ -202,6 +257,10 @@ func (s *Service) syncOne(ctx context.Context, src Source) error {
 			return ctx.Err()
 		}
 		s.mu.Lock()
+		if !s.ownsSyncLocked(src.ID, before) {
+			s.mu.Unlock()
+			return nil
+		}
 		ps := s.platformLocked(src.ID)
 		changed := assignmentsChanged(ps.Assignments, as)
 		ps.Title, ps.Courses, ps.Assignments = src.Title, cs, as
@@ -210,7 +269,7 @@ func (s *Service) syncOne(ctx context.Context, src Source) error {
 		}
 		ps.SyncedAt = time.Now().UnixMilli()
 		items := s.newsLocked(src.ID, ps, first)
-		s.saveLocked()
+		_ = s.saveLocked()
 		s.mu.Unlock()
 		for _, it := range items {
 			if s.Notify != nil {
@@ -223,7 +282,11 @@ func (s *Service) syncOne(ctx context.Context, src Source) error {
 		return nil
 	}()
 	s.mu.Lock()
-	s.syncing[src.ID] = false
+	if !s.ownsSyncLocked(src.ID, before) {
+		s.mu.Unlock()
+		return nil
+	}
+	delete(s.syncing, src.ID)
 	if err != nil {
 		s.errs[src.ID] = err.Error()
 	} else {
@@ -232,6 +295,11 @@ func (s *Service) syncOne(ctx context.Context, src Source) error {
 	s.mu.Unlock()
 	s.publish("lms_changed", map[string]string{"what": "synced", "source": src.ID})
 	return err
+}
+
+func (s *Service) ownsSyncLocked(source string, before uint64) bool {
+	owner, running := s.syncing[source]
+	return running && owner == before
 }
 
 func assignmentsChanged(a, b map[string][]sources.Assignment) bool {
@@ -345,7 +413,7 @@ func (s *Service) Status() []SourceStatus {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.loadLocked()
+	readErr := s.loadLocked()
 	ids := map[string]bool{}
 	for id := range live {
 		ids[id] = true
@@ -356,25 +424,36 @@ func (s *Service) Status() []SourceStatus {
 	now := time.Now()
 	out := []SourceStatus{}
 	for id := range ids {
-		ps := s.platformLocked(id)
-		st := SourceStatus{Source: id, Title: ps.Title, Syncing: s.syncing[id], Error: s.errs[id], SyncedAt: ps.SyncedAt, Courses: []CourseView{}}
+		ps := s.st.Sources[id]
+		if ps == nil {
+			ps = &platformState{}
+		}
+		_, syncing := s.syncing[id]
+		st := SourceStatus{Source: id, Title: ps.Title, Syncing: syncing, Error: s.errs[id], SyncedAt: ps.SyncedAt, Courses: []CourseView{}}
 		if src, ok := live[id]; ok {
 			st.SignedIn, st.Title = true, src.Title
 		}
+		if readErr != nil {
+			st.Error = readErr.Error()
+		}
 		for _, co := range ps.Courses {
-			v := CourseView{LMSCourse: co, LibraryCourse: ps.Links[co.ID].Course, Manual: ps.Links[co.ID].Manual}
-			for _, a := range ps.Assignments[co.ID] {
-				v.Total++
-				if !doneLocked(ps, id, a) && a.DueAt != nil && a.DueAt.After(now) {
-					v.Open++
-				}
-			}
-			st.Courses = append(st.Courses, v)
+			st.Courses = append(st.Courses, courseViewLocked(id, ps, co, now))
 		}
 		out = append(out, st)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Source < out[j].Source })
 	return out
+}
+
+func courseViewLocked(source string, ps *platformState, course sources.LMSCourse, now time.Time) CourseView {
+	link, assignments := ps.Links[course.ID], ps.Assignments[course.ID]
+	view := CourseView{LMSCourse: course, LibraryCourse: link.Course, Manual: link.Manual, Total: len(assignments)}
+	for _, a := range assignments {
+		if !doneLocked(ps, source, a) && a.DueAt != nil && a.DueAt.After(now) {
+			view.Open++
+		}
+	}
+	return view
 }
 
 // ---- schedule ----
@@ -413,7 +492,9 @@ func itemLocked(source string, ps *platformState, co sources.LMSCourse, a source
 func (s *Service) Items() []Item {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.loadLocked()
+	if s.loadLocked() != nil {
+		return nil
+	}
 	var out []Item
 	for source, ps := range s.st.Sources {
 		for _, co := range ps.Courses {
@@ -434,7 +515,9 @@ func (s *Service) Items() []Item {
 func (s *Service) Item(id string) (Item, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.loadLocked()
+	if err := s.loadLocked(); err != nil {
+		return Item{}, err
+	}
 	source, ps, course, a, ok := s.findLocked(id)
 	if !ok || ps.Hidden[id] {
 		return Item{}, ErrNotFound
@@ -467,25 +550,32 @@ func (s *Service) findLocked(id string) (string, *platformState, string, sources
 	return "", nil, "", sources.Assignment{}, false
 }
 
-// SetDone overrides an assignment's done state locally; the platform is not changed.
-func (s *Service) SetDone(id string, done bool) error {
+// CompletionBase holds the assignment fields shown when a change was proposed.
+type CompletionBase struct {
+	Title, CourseID, DueDate, DueTime string
+	Done                              bool
+}
+
+// SetDone changes a local override. A supplied base must still match a visible
+// assignment when the override is written.
+func (s *Service) SetDone(id string, done bool, base *CompletionBase) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.loadLocked()
-	_, ps, _, a, ok := s.findLocked(id)
+	if err := s.loadLocked(); err != nil {
+		return err
+	}
+	source, ps, course, a, ok := s.findLocked(id)
 	if !ok {
 		return ErrNotFound
 	}
-	if ps.Done == nil {
-		ps.Done = map[string]bool{}
+	if base != nil {
+		it := itemLocked(source, ps, sources.LMSCourse{ID: course}, a)
+		current := CompletionBase{Title: it.Title, CourseID: it.CourseID, DueDate: it.DueDate, DueTime: it.DueTime, Done: it.Done}
+		if ps.Hidden[id] || current != *base {
+			return ErrAssignmentChanged
+		}
 	}
-	if done == a.Submitted {
-		delete(ps.Done, id)
-	} else {
-		ps.Done[id] = done
-	}
-	s.saveLocked()
-	return nil
+	return saveOverrideLocked(s, &ps.Done, id, done, done != a.Submitted)
 }
 
 // Hide removes an assignment from the schedule; Unhide puts it back.
@@ -496,21 +586,14 @@ func (s *Service) Unhide(id string) error { return s.setHidden(id, false) }
 func (s *Service) setHidden(id string, hidden bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.loadLocked()
+	if err := s.loadLocked(); err != nil {
+		return err
+	}
 	_, ps, _, _, ok := s.findLocked(id)
 	if !ok {
 		return ErrNotFound
 	}
-	if ps.Hidden == nil {
-		ps.Hidden = map[string]bool{}
-	}
-	if hidden {
-		ps.Hidden[id] = true
-	} else {
-		delete(ps.Hidden, id)
-	}
-	s.saveLocked()
-	return nil
+	return saveOverrideLocked(s, &ps.Hidden, id, true, hidden)
 }
 
 // ---- links ----
@@ -535,7 +618,9 @@ func normName(s string) string {
 func (s *Service) AutoLink(refs []Ref) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.loadLocked()
+	if s.loadLocked() != nil {
+		return false
+	}
 	changed := false
 	for _, ps := range s.st.Sources {
 		if ps.Links == nil {
@@ -553,7 +638,7 @@ func (s *Service) AutoLink(refs []Ref) bool {
 		}
 	}
 	if changed {
-		s.saveLocked()
+		_ = s.saveLocked()
 	}
 	return changed
 }
@@ -590,7 +675,9 @@ func match(name string, refs []Ref) string {
 func (s *Service) SetLink(source, course, library string, auto bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.loadLocked()
+	if err := s.loadLocked(); err != nil {
+		return err
+	}
 	ps := s.st.Sources[source]
 	found := false
 	if ps != nil {
@@ -601,16 +688,7 @@ func (s *Service) SetLink(source, course, library string, auto bool) error {
 	if !found {
 		return ErrNotFound
 	}
-	if ps.Links == nil {
-		ps.Links = map[string]Link{}
-	}
-	if auto {
-		delete(ps.Links, course)
-	} else {
-		ps.Links[course] = Link{Course: library, Manual: true}
-	}
-	s.saveLocked()
-	return nil
+	return saveOverrideLocked(s, &ps.Links, course, Link{Course: library, Manual: true}, !auto)
 }
 
 // ---- course detail and files ----
@@ -631,26 +709,28 @@ type CourseDetail struct {
 
 // Detail returns a cached course, newest deadlines first.
 func (s *Service) Detail(source, course string) (CourseDetail, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.loadLocked(); err != nil {
+		return CourseDetail{}, err
+	}
+	ps := s.st.Sources[source]
+	if ps == nil {
+		return CourseDetail{}, ErrNotFound
+	}
 	var d CourseDetail
 	found := false
-	for _, st := range s.Status() {
-		if st.Source != source {
-			continue
-		}
-		for _, v := range st.Courses {
-			if v.ID == course {
-				d.Course, found = v, true
-			}
+	for _, co := range ps.Courses {
+		if co.ID == course {
+			d.Course, found = courseViewLocked(source, ps, co, time.Now()), true
+			break
 		}
 	}
 	if !found {
 		return d, ErrNotFound
 	}
 	d.Source = source
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	ps := s.st.Sources[source]
-	d.Assignments = []AssignmentView{}
+	d.Assignments = make([]AssignmentView, 0, len(ps.Assignments[course]))
 	for _, a := range ps.Assignments[course] {
 		d.Assignments = append(d.Assignments, AssignmentView{Assignment: a, Done: doneLocked(ps, source, a)})
 	}
@@ -743,7 +823,9 @@ func SafeName(s, fallback string) string {
 func (s *Service) CourseName(source, course string) string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.loadLocked()
+	if s.loadLocked() != nil {
+		return ""
+	}
 	if ps := s.st.Sources[source]; ps != nil {
 		for _, co := range ps.Courses {
 			if co.ID == course {
@@ -758,7 +840,9 @@ func (s *Service) CourseName(source, course string) string {
 func (s *Service) LinkedCourse(source, course string) string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.loadLocked()
+	if s.loadLocked() != nil {
+		return ""
+	}
 	if ps := s.st.Sources[source]; ps != nil {
 		return ps.Links[course].Course
 	}
@@ -769,9 +853,18 @@ func (s *Service) LinkedCourse(source, course string) string {
 func (s *Service) Forget(source string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.loadLocked()
+	if s.forgottenAt == nil {
+		s.forgottenAt = map[string]uint64{}
+	}
+	s.forgetCount++
+	s.forgottenAt[source] = s.forgetCount
+	delete(s.syncing, source)
+	delete(s.errs, source)
+	if s.loadLocked() != nil {
+		return
+	}
 	if _, ok := s.st.Sources[source]; ok {
 		delete(s.st.Sources, source)
-		s.saveLocked()
+		_ = s.saveLocked()
 	}
 }

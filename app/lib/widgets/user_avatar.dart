@@ -1,4 +1,4 @@
-import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -47,7 +47,7 @@ class UserAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.watch<UserProfile>();
-    return AvatarView(kind: p.kind, value: p.value, tone: p.tone, frame: p.frame, name: userDisplayName(context), size: size);
+    return AvatarView(bytes: p.avatarBytes, kind: p.kind, value: p.value, tone: p.tone, frame: p.frame, name: userDisplayName(context), size: size);
   }
 }
 
@@ -55,6 +55,7 @@ class UserAvatar extends StatelessWidget {
 class AvatarView extends StatelessWidget {
   const AvatarView({
     super.key,
+    this.bytes,
     required this.kind,
     required this.value,
     this.tone = 0,
@@ -62,6 +63,7 @@ class AvatarView extends StatelessWidget {
     this.name = '',
     this.size = 40,
   });
+  final Uint8List? bytes;
   final AvatarKind kind;
   final String value;
   final int tone;
@@ -87,7 +89,7 @@ class AvatarView extends StatelessWidget {
           child: Center(child: Text(value, style: TextStyle(fontSize: size * 0.54, height: 1.15), textAlign: TextAlign.center)),
         ),
       AvatarKind.art => _ArtAvatar(seed: value),
-      AvatarKind.file => Image.file(File(value), fit: BoxFit.cover, gaplessPlayback: true, errorBuilder: (_, _, _) => initial()),
+      AvatarKind.file => bytes == null ? initial() : Image.memory(bytes!, fit: BoxFit.cover, gaplessPlayback: true, errorBuilder: (_, _, _) => initial()),
       AvatarKind.url => Image.network(value, fit: BoxFit.cover, gaplessPlayback: true, errorBuilder: (_, _, _) => initial()),
       AvatarKind.initial => initial(),
     };
