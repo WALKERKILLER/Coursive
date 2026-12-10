@@ -188,7 +188,7 @@ export const en = {
       windows: { name: 'Windows', note: '' },
       macos: { name: 'macOS', note: 'Not notarized yet. The first time, right-click Coursive and choose Open.' },
       linux: { name: 'Linux', note: '' },
-      android: { name: 'Android', note: 'Preview builds use a temporary signing key. To install a newer one, uninstall the old one first; this removes the app’s data.' },
+      android: { name: 'Android', note: '' },
     },
     kinds: {
       setup: 'Installer', winzip: 'Portable (.zip)', dmg: 'Disk image (.dmg)', maczip: 'App (.zip)', appimage: 'AppImage', deb: 'Debian, Ubuntu (.deb)',

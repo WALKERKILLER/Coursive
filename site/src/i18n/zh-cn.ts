@@ -190,7 +190,7 @@ export const zhCN: Dict = {
       windows: { name: 'Windows', note: '' },
       macos: { name: 'macOS', note: '应用还没有经过公证。第一次打开时，右键点击 Coursive 并选择“打开”。' },
       linux: { name: 'Linux', note: '' },
-      android: { name: 'Android', note: '预览版使用临时签名。安装更新的版本前需要先卸载旧版本，这会删除应用里的数据。' },
+      android: { name: 'Android', note: '' },
     },
     kinds: {
       setup: '安装程序', winzip: '免安装版（.zip）', dmg: '磁盘映像（.dmg）', maczip: '应用（.zip）', appimage: 'AppImage', deb: 'Debian、Ubuntu（.deb）',
