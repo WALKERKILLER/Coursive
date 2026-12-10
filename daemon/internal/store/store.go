@@ -120,7 +120,7 @@ func scanCourse(sc interface{ Scan(...any) error }) (Course, error) {
 
 func (s *Store) Courses(ctx context.Context) ([]Course, error) {
 	rows, err := s.DB.QueryContext(ctx, `SELECT `+courseCols+` FROM courses c
- ORDER BY c.pinned DESC, c.term DESC, c.last_learn_at DESC, c.start_at DESC`)
+ ORDER BY c.pinned DESC, c.term DESC, c.last_learn_at DESC, c.start_at DESC, c.id`)
 	if err != nil {
 		return nil, err
 	}
@@ -149,12 +149,8 @@ func (s *Store) PatchCourse(ctx context.Context, id string, patch map[string]any
 		if !allowed[k] {
 			return fmt.Errorf("field %q is not editable", k)
 		}
-		if b, ok := v.(bool); ok {
-			if b {
-				v = 1
-			} else {
-				v = 0
-			}
+		if !validCourseField(k, v) {
+			return fmt.Errorf("invalid course preference %q", k)
 		}
 		sets = append(sets, k+"=?")
 		args = append(args, v)
@@ -162,7 +158,8 @@ func (s *Store) PatchCourse(ctx context.Context, id string, patch map[string]any
 	if len(sets) == 0 {
 		return nil
 	}
-	args = append(args, id)
+	sets = append(sets, "prefs_updated_at=MAX(prefs_updated_at+1,?)")
+	args = append(args, time.Now().UnixMilli(), id)
 	_, err := s.DB.ExecContext(ctx, "UPDATE courses SET "+strings.Join(sets, ",")+" WHERE id=?", args...)
 	return err
 }

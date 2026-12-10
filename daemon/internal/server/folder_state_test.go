@@ -3,10 +3,12 @@ package server
 import (
 	"context"
 	"encoding/json"
-	"github.com/walkerkiller/coursive/daemon/internal/store"
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/walkerkiller/coursive/daemon/internal/events"
+	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
 
 func folderStateServer(t *testing.T) *Server {
@@ -25,7 +27,7 @@ func folderStateServer(t *testing.T) *Server {
 			t.Fatal(err)
 		}
 	}
-	return &Server{St: st}
+	return &Server{St: st, Bus: events.New()}
 }
 
 func TestFolderActivityMergeReportsOnlyChanges(t *testing.T) {

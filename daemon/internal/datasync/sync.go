@@ -54,9 +54,9 @@ func (s *Service) localFilesScoped(ctx context.Context, media bool, accept func(
 	if err != nil {
 		return nil, nil, err
 	}
-	data, err := s.Roots.ScanData()
-	if err != nil {
-		return nil, nil, err
+	data, scanErr := s.Roots.ScanData()
+	if scanErr != nil && !errors.Is(scanErr, errProfileUnavailable) {
+		return nil, nil, scanErr
 	}
 	all := append(library, data...)
 	for i, f := range all {
@@ -87,7 +87,7 @@ func (s *Service) localFilesScoped(ctx context.Context, media bool, accept func(
 	if b, err := json.Marshal(next); err == nil {
 		writeFile(s.cachePath(), time.Time{}, func(f *os.File) error { _, err := f.Write(b); return err })
 	}
-	return files, hashes, nil
+	return files, hashes, scanErr
 }
 
 // Sync runs one round on the configured connection.

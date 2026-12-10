@@ -4,7 +4,9 @@
 package datasync
 
 import (
+	"errors"
 	"fmt"
+	dp "github.com/walkerkiller/coursive/daemon/internal/displayprofile"
 	"golang.org/x/text/unicode/norm"
 	"io/fs"
 	"os"
@@ -72,7 +74,7 @@ var dataFiles = []string{
 	"agent/usage.jsonl",
 }
 
-var dataDirs = []string{"agent/sessions", "agent/bot"}
+var dataDirs = []string{"agent/sessions", "agent/bot", "profile"}
 
 // File is one file of the data set.
 type File struct {
@@ -111,6 +113,9 @@ func (r Roots) Abs(p string) (string, bool) {
 }
 
 func dataAllowed(rel string) bool {
+	if name, ok := strings.CutPrefix(rel, "profile/"); ok {
+		return dp.Allowed(name)
+	}
 	for _, f := range dataFiles {
 		if rel == f {
 			return true
@@ -196,12 +201,15 @@ func (r Roots) ScanLibrary(withMedia bool) ([]File, error) {
 	return out, err
 }
 
+var errProfileUnavailable = errors.New("个人资料或头像不可用，本轮已跳过此资料。请检查资料或重新选择头像后重试")
+
 // ScanData lists portable files; an unreadable subtree is not a deletion.
 func (r Roots) ScanData() ([]File, error) {
 	if err := checkScanRoot(r.Data); err != nil {
 		return nil, err
 	}
 	var out []File
+	var profileErr error
 	add := func(rel string) error {
 		p := filepath.Join(r.Data, filepath.FromSlash(rel))
 		fi, err := os.Lstat(p)
@@ -225,6 +233,29 @@ func (r Roots) ScanData() ([]File, error) {
 		root := filepath.Join(r.Data, filepath.FromSlash(d))
 		if err := safeWorkingPath(root, r.Data); err != nil {
 			return nil, err
+		}
+		if d == "profile" {
+			doc := filepath.Join(root, dp.Document)
+			_, profile, err := dp.ReadLocal(doc, dp.Document)
+			if os.IsNotExist(err) {
+				continue
+			}
+			if err == nil && profile.Kind == "file" {
+				_, _, err = dp.ReadLocal(filepath.Join(root, profile.Value), profile.Value)
+			}
+			if err != nil {
+				profileErr = fmt.Errorf("%w: %v", errProfileUnavailable, err)
+				continue
+			}
+			if err := add("profile/" + dp.Document); err != nil {
+				return nil, err
+			}
+			if profile.Kind == "file" {
+				if err := add("profile/" + profile.Value); err != nil {
+					return nil, err
+				}
+			}
+			continue
 		}
 		err := filepath.WalkDir(root, func(p string, e fs.DirEntry, err error) error {
 			if err != nil {
@@ -250,7 +281,7 @@ func (r Roots) ScanData() ([]File, error) {
 		}
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Path < out[j].Path })
-	return out, nil
+	return out, profileErr
 }
 
 // writeFile replaces dst atomically with the bytes from fill.

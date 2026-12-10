@@ -207,6 +207,14 @@ func TestFolderSyncOnResumeHonorsAutoAndKeepsManualSync(t *testing.T) {
 func TestPartialRestoreIndexesCompletedNotes(t *testing.T) {
 	exchange := t.TempDir()
 	a, b := folderIntegratedServer(t, exchange), folderIntegratedServer(t, exchange)
+	// Both installations generate the same README. Give it the same ZIP-precision
+	// timestamp so machine load cannot turn it into an extra restore write.
+	stamp := time.Unix(1700000000, 0)
+	for _, s := range []*Server{a, b} {
+		if err := os.Chtimes(s.Lib.Abs("README.md"), stamp, stamp); err != nil {
+			t.Fatal(err)
+		}
+	}
 	note, err := a.Lib.SaveNote(a.Ctx, store.Note{ID: "partial", Title: "A review", Body: "Keep this note"})
 	if err != nil {
 		t.Fatal(err)

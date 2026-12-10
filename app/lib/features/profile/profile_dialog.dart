@@ -36,7 +36,7 @@ class _ProfileDialogState extends State<_ProfileDialog> {
 
   Future<void> _pickFile() async {
     final f = await openFile(acceptedTypeGroups: [
-      XTypeGroup(label: l10n.commonImage, extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp'], mimeTypes: ['image/*'], uniformTypeIdentifiers: ['public.image']),
+      XTypeGroup(label: l10n.commonImage, extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif'], mimeTypes: ['image/*'], uniformTypeIdentifiers: ['public.image']),
     ]);
     if (f == null || !mounted) return;
     try {
@@ -180,6 +180,19 @@ class _ProfileDialogState extends State<_ProfileDialog> {
                   : const SizedBox(width: double.infinity),
             ),
             const SizedBox(height: Space.md),
+            if (p.hasOfflineCopy)
+              TextButton.icon(
+                icon: const Icon(Icons.restore),
+                label: Text(l10n.profileRestoreOffline),
+                onPressed: () async {
+                  try {
+                    await p.restoreOfflineEdit();
+                    if (mounted) _name.text = p.nickname;
+                  } catch (e) {
+                    if (mounted) showSnack(context, e.toString());
+                  }
+                },
+              ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: Text(l10n.profileShowQuote),
@@ -296,12 +309,17 @@ class _ToneDot extends StatelessWidget {
   }
 }
 
+bool _validImageUrl(String s) {
+  final url = Uri.tryParse(s);
+  return s.length <= 2048 && url != null && (url.scheme == 'https' || url.scheme == 'http') && url.host.isNotEmpty && url.userInfo.isEmpty;
+}
+
 /// Image link or QQ number input with a live, debounced preview.
 Future<String?> _showLinkDialog(BuildContext context, {required bool qq}) {
   final ctl = TextEditingController();
   Timer? debounce;
   var preview = '';
-  bool valid(String s) => qq ? UserProfile.validQQ(s) : RegExp(r'^https?://\S+$').hasMatch(s.trim());
+  bool valid(String s) => qq ? UserProfile.validQQ(s) : _validImageUrl(s.trim());
   return showDialog<String>(
     context: context,
     builder: (context) => StatefulBuilder(builder: (context, set) {

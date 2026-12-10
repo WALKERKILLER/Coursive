@@ -66,8 +66,10 @@ type PlaybackRecord struct {
 
 // UserState is the personal state kept only in the index.
 type UserState struct {
-	Playback  map[string]PlaybackRecord `json:"playback"`
-	Bookmarks []Bookmark                `json:"bookmarks"`
+	CanvasVisits []CanvasVisit             `json:"canvas_visits,omitempty"`
+	CoursePrefs  map[string]CoursePref     `json:"course_prefs,omitempty"`
+	Playback     map[string]PlaybackRecord `json:"playback"`
+	Bookmarks    []Bookmark                `json:"bookmarks"`
 }
 
 func (s *Store) ExportUserState(ctx context.Context) (UserState, error) {
@@ -107,7 +109,11 @@ func (s *Store) ExportUserState(ctx context.Context) (UserState, error) {
 		}
 		st.Bookmarks = append(st.Bookmarks, b)
 	}
-	return st, rows.Err()
+	if err := rows.Err(); err != nil {
+		return st, err
+	}
+	rows.Close()
+	return st, s.exportHomeState(ctx, &st)
 }
 
 // MergeUserState takes the newer playback position of each lecture and the
@@ -124,7 +130,10 @@ func (s *Store) MergeLearningState(ctx context.Context, in UserState, activity [
 		return false, err
 	}
 	defer tx.Rollback()
-	changed := false
+	changed, err := mergeHomeState(ctx, tx, in)
+	if err != nil {
+		return false, err
+	}
 	for id, p := range in.Playback {
 		if p.UpdatedAt < 100000000000 {
 			p.UpdatedAt *= 1000

@@ -19,7 +19,7 @@ import (
 
 // Canvases of the library under one identity: nb:<hex> for notebooks and
 // lec:<lecture id> for lecture canvases. A lecture canvas keeps its own title
-// and pin in canvas-meta.json; the last use is the device's own canvas visit.
+// and pin in canvas-meta.json; recent use follows the latest explicit visit in the library.
 // Contract: docs/specs/0038-local-canvas-files.md
 
 // UntitledCanvas names a canvas started without a title.
@@ -34,7 +34,8 @@ type CanvasSummary struct {
 	CardCount     int      `json:"card_count"`
 	PendingDrafts int      `json:"pending_drafts"`
 	UpdatedAt     int64    `json:"updated_at"`
-	LastOpenedAt  int64    `json:"last_opened_at"`
+	openedMillis  int64
+	LastOpenedAt  int64 `json:"last_opened_at"`
 }
 
 // CanvasPatch changes a canvas's title, course or pin; LastOpenedAt records
@@ -184,7 +185,7 @@ func pendingDeskDrafts(root *os.Root, dir string, d StudyDocument) (int, error) 
 }
 
 func (l *Library) canvasSummaryLocked(root *os.Root, ref canvasRef, visits map[string]int64) (CanvasSummary, error) {
-	s := CanvasSummary{ID: ref.id, Kind: ref.kind, Title: ref.title, PackIDs: []string{}, Pinned: ref.pinned, LastOpenedAt: visits[ref.kind+"/"+ref.raw] / 1000}
+	s := CanvasSummary{ID: ref.id, Kind: ref.kind, Title: ref.title, PackIDs: []string{}, Pinned: ref.pinned, openedMillis: visits[ref.kind+"/"+ref.raw], LastOpenedAt: visits[ref.kind+"/"+ref.raw] / 1000}
 	s.PackIDs = append(s.PackIDs, ref.packs...)
 	d, err := readStudy(root, ref.dir)
 	if err != nil {
@@ -275,7 +276,7 @@ func (l *Library) canvasRefsLocked(ctx context.Context, root *os.Root, ids []str
 }
 
 // ListCanvases lists notebooks and lecture canvases with a saved canvas,
-// pinned first, then by last use on this device and last change.
+// pinned first, then by latest visit and last change.
 func (l *Library) ListCanvases(ctx context.Context, pack, q string, limit int) ([]CanvasSummary, error) {
 	if limit < 0 {
 		return nil, ErrStudyInvalid
@@ -319,8 +320,8 @@ func (l *Library) ListCanvases(ctx context.Context, pack, q string, limit int) (
 		if a.Pinned != b.Pinned {
 			return a.Pinned
 		}
-		if a.LastOpenedAt != b.LastOpenedAt {
-			return a.LastOpenedAt > b.LastOpenedAt
+		if a.openedMillis != b.openedMillis {
+			return a.openedMillis > b.openedMillis
 		}
 		if a.UpdatedAt != b.UpdatedAt {
 			return a.UpdatedAt > b.UpdatedAt

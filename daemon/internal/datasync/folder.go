@@ -19,10 +19,13 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	dp "github.com/walkerkiller/coursive/daemon/internal/displayprofile"
 )
 
 const folderFormat = "coursive-folder"
-const folderVersion = 3
+const folderVersion = 4
+const profilePath = "data/profile/profile.json"
 
 type folderMarker struct {
 	LegacyManifest string `json:"legacy_manifest,omitempty"`
@@ -163,7 +166,7 @@ func (s *Service) configureFolder(ctx context.Context, in Settings) (Status, err
 }
 func decodeMarker(b []byte) (folderMarker, error) {
 	var m folderMarker
-	if json.Unmarshal(b, &m) != nil || m.Format != folderFormat || (m.Version != folderVersion && m.Version != 2) || len(m.ID) != 32 {
+	if json.Unmarshal(b, &m) != nil || m.Format != folderFormat || (m.Version < 2 || m.Version > folderVersion) || len(m.ID) != 32 {
 		return m, errors.New("同步资料库格式不兼容，请升级应用或选择新的专用目录")
 	}
 	if _, err := hex.DecodeString(m.ID); err != nil {
@@ -253,7 +256,7 @@ func (s *Service) syncFolder(ctx context.Context) (Result, error) {
 			return result, e
 		}
 		var m folderManifest
-		if json.Unmarshal(b, &m) != nil || m.Format != folderFormat || (m.Version != folderVersion && m.Version != 2) || m.Library != marker.ID {
+		if json.Unmarshal(b, &m) != nil || m.Format != folderFormat || (m.Version < 2 || m.Version > folderVersion) || m.Library != marker.ID {
 			return result, errors.New("设备清单格式不兼容或传输尚未完成，请稍后重试")
 		}
 		if m.Files == nil || m.Device == "" || m.Device+".json" != name {
@@ -267,7 +270,10 @@ func (s *Service) syncFolder(ctx context.Context) (Result, error) {
 		manifests = append(manifests, m)
 	}
 
-	enabled := func(p string) bool { return includeSyncFile(p, c.Video) }
+	var profileErr error
+	enabled := func(p string) bool {
+		return includeSyncFile(p, c.Video) && !(profileErr != nil && strings.HasPrefix(p, "data/profile/"))
+	}
 	combined := map[string]folderEntry{}
 	for _, m := range manifests {
 		for p, v := range m.Files {
@@ -283,7 +289,15 @@ func (s *Service) syncFolder(ctx context.Context) (Result, error) {
 		}
 	}
 	local, hashes, e := s.localFilesScoped(ctx, true, func(file File) bool { return enabled(file.Path) })
-	if e != nil {
+	if errors.Is(e, errProfileUnavailable) {
+		// Suspend both sides of this profile. Missing bytes cannot establish a deletion.
+		profileErr = e
+		for p := range combined {
+			if !enabled(p) {
+				delete(combined, p)
+			}
+		}
+	} else if e != nil {
 		return result, e
 	}
 	if err := s.Roots.checkLibraryBaseline(base.Files, local); err != nil {
@@ -348,6 +362,20 @@ func (s *Service) syncFolder(ctx context.Context) (Result, error) {
 		if present {
 			v.Size = lf.Size
 			v.MTime = lf.ModTime.UnixMilli()
+			if p == profilePath {
+				_, profile, err := dp.ReadLocal(lf.Abs, dp.Document)
+				if err != nil {
+					return result, err
+				}
+				if profile.UpdatedAt == dp.AdoptedVersion {
+					// A cache adoption can seed an empty exchange. Any observed user
+					// edit or removal wins, even when this device has a newer clock.
+					if peer := combined[p]; peer.Deleted != 0 || (peer.Hash != "" && peer.MTime > dp.AdoptedVersion) {
+						continue
+					}
+					v.MTime = dp.AdoptedVersion
+				}
+			}
 		} else {
 			v.MTime = time.Now().UnixMilli()
 			v.Deleted = v.MTime
@@ -411,6 +439,25 @@ func (s *Service) syncFolder(ctx context.Context) (Result, error) {
 		staged[entry.Hash] = p
 		return nil
 	}
+	// The selected profile owns its image. Concurrent edits may keep a photo
+	// that a different device has already retired.
+	if doc, ok := combined[profilePath]; ok && doc.Deleted == 0 {
+		source := local[profilePath].Abs
+		if doc.Hash != hashes[profilePath] {
+			if err := stageObject(doc.Entry); err != nil {
+				unavailable[profilePath] = fmt.Errorf("%s: %w", profilePath, err)
+			}
+			source = staged[doc.Hash]
+		}
+		if unavailable[profilePath] == nil {
+			if err := selectProfileImage(ctx, f, source, c.DeviceID, stage, combined, staged, unavailable); err != nil {
+				return result, err
+			}
+			if err := validateFolderTransfer(combined, hashes); err != nil {
+				return result, err
+			}
+		}
+	}
 	projected := map[string]folderEntry{}
 	next := map[string]folderEntry{}
 	retain := func(p string, cause error) {
@@ -439,6 +486,12 @@ func (s *Service) syncFolder(ctx context.Context) (Result, error) {
 			}
 			retain(p, err)
 			continue
+		}
+		if strings.HasPrefix(p, "data/profile/avatar-") && v.Deleted == 0 && staged[v.Hash] != "" {
+			if _, _, err := dp.ReadLocal(staged[v.Hash], filepath.Base(p)); err != nil {
+				retain(p, fmt.Errorf("%s: %w", p, err))
+				continue
+			}
 		}
 		projected[p] = v
 	}
@@ -475,7 +528,15 @@ func (s *Service) syncFolder(ctx context.Context) (Result, error) {
 			keys = append(keys, p)
 		}
 	}
-	sort.Strings(keys)
+	// Publish new image bytes before their profile, then retire the old image.
+	retireAvatar := func(p string) bool { return strings.HasPrefix(p, "data/profile/avatar-") && combined[p].Deleted != 0 }
+	sort.Slice(keys, func(i, j int) bool {
+		a, b := keys[i], keys[j]
+		if retireAvatar(a) != retireAvatar(b) {
+			return !retireAvatar(a)
+		}
+		return a < b
+	})
 	sort.Strings(result.Errors)
 	var libraryChanged, dataChanged bool
 
@@ -644,7 +705,7 @@ func (s *Service) syncFolder(ctx context.Context) (Result, error) {
 		return result, err
 	}
 	manifest := folderManifest{Format: folderFormat, Version: folderVersion, Library: marker.ID, Device: c.DeviceID, Files: next, State: state}
-	// Keep already published video operations available while transfer is disabled.
+	// Keep previously published entries available while their paths are suspended.
 	for _, m := range manifests {
 		if m.Device == c.DeviceID {
 			for p, v := range m.Files {
@@ -661,9 +722,9 @@ func (s *Service) syncFolder(ctx context.Context) (Result, error) {
 	if int64(len(out)) > folderRecordLimit {
 		return result, errors.New("同步清单过大")
 	}
-	// A v2 marker keeps the old peer protocol active until all manifests,
+	// Keep the previous marker active until all manifests,
 	// paths and payloads have passed validation. Keep its stable library ID.
-	if marker.Version == 2 {
+	if marker.Version < folderVersion {
 		marker.Version = folderVersion
 		upgraded, _ := json.Marshal(marker)
 		if err := f.put(ctx, "library.json", bytes.NewReader(upgraded)); err != nil {
@@ -698,6 +759,10 @@ func (s *Service) syncFolder(ctx context.Context) (Result, error) {
 		s.cfg.Base[p] = v.Entry
 	}
 	s.mu.Unlock()
+	if profileErr != nil {
+		result.Errors = append(result.Errors, profileErr.Error())
+		result.Partial = true
+	}
 	if len(result.Errors) > 0 {
 		return result, errors.New(result.Errors[0])
 	}

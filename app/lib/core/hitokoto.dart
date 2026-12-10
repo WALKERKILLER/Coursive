@@ -33,11 +33,13 @@ const _fallback = [
 /// Fetches a quote once per app session; refresh on demand. The last quote
 /// is kept so the greeting renders instantly next launch or offline.
 abstract final class Hitokoto {
-  static Quote? _current;
-  static Quote? get current => _current;
+  static final _current = <String, Quote>{};
+  static Quote? current(String categories) => _current[categories];
 
   static Future<Quote> get({List<String> types = const ['d', 'i', 'k'], bool refresh = false}) async {
-    if (_current != null && !refresh) return _current!;
+    final categories = types.join();
+    final previous = current(categories);
+    if (previous != null && !refresh) return previous;
     final sp = await SharedPreferences.getInstance();
     try {
       final q = [for (final t in types) 'c=$t', 'encode=json', 'max_length=48'].join('&');
@@ -46,21 +48,19 @@ abstract final class Hitokoto {
       final m = jsonDecode(utf8.decode(r.bodyBytes)) as Map;
       final quote = Quote('${m['hitokoto'] ?? ''}'.trim(), from: '${m['from'] ?? ''}'.trim(), who: '${m['from_who'] ?? ''}'.trim());
       if (quote.text.isEmpty) throw Exception('empty');
-      await sp.setString('hitokoto.last', jsonEncode(quote.toJson()));
-      return _current = quote;
+      await sp.setString('hitokoto.last.$categories', jsonEncode(quote.toJson()));
+      return _current[categories] = quote;
     } catch (_) {
-      if (refresh || _current == null) {
-        final raw = sp.getString('hitokoto.last');
-        if (raw != null && !refresh) return _current = Quote.fromJson(jsonDecode(raw) as Map);
-        return _current = _fallback[math.Random().nextInt(_fallback.length)];
-      }
-      return _current!;
+      final saved = refresh ? null : await cached(categories);
+      return _current[categories] = saved ?? _fallback[math.Random().nextInt(_fallback.length)];
     }
   }
 
-  /// The cached quote from a previous launch, for an instant first frame.
-  static Future<Quote?> cached() async {
-    final raw = (await SharedPreferences.getInstance()).getString('hitokoto.last');
+  /// Older clients stored a single quote for the default categories.
+  static Future<Quote?> cached(String categories) async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString('hitokoto.last.$categories') ??
+        (categories == 'dik' ? prefs.getString('hitokoto.last') : null);
     return raw == null ? null : Quote.fromJson(jsonDecode(raw) as Map);
   }
 }

@@ -3733,7 +3733,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get webdavPrivacy =>
-      '同步范围包括完整课程资料库、画布、笔记本、助手对话记录和学习记忆。文件按原样明文保存，不做加密。请仅使用个人可信的同步目录或网盘。登录状态、模型密钥和本机设置仅保存在本机。';
+      '同步范围包括完整课程资料库、画布、笔记本、助手对话记录和学习记忆。昵称、头像与首页偏好也会同步。文件按原样明文保存，不做加密。请仅使用个人可信的同步目录或网盘。登录状态、模型密钥和本机设置仅保存在本机。';
 
   @override
   String get webdavEditAccount => '修改账号';
@@ -3878,7 +3878,14 @@ class AppLocalizationsZh extends AppLocalizations {
   String get backupTitle => '备份与恢复';
 
   @override
-  String get backupIntro => '把课程库和助手对话打包成一个 zip，换电脑或重装时恢复。登录状态和密钥不在备份里。';
+  String get backupIntro =>
+      'ZIP 备份包含课程库、助手对话、昵称、头像和首页偏好，可在其他设备上恢复。登录状态和密钥仅保存在本机。';
+
+  @override
+  String get backupProfileOmitted => '个人资料或头像读取失败，备份仅包含其余学习数据。';
+
+  @override
+  String get profileRestoreOffline => '恢复最近的离线个人资料';
 
   @override
   String get backupIncludeMedia => '包含视频与录音';
@@ -4566,7 +4573,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get profileTitle => '个人资料';
 
   @override
-  String get profileLocalOnly => '昵称和头像只保存在本机';
+  String get profileLocalOnly => '昵称、头像与首页偏好会随学习数据同步到你的其他设备，不影响课程平台账号';
 
   @override
   String get profileNickname => '昵称';
@@ -6663,7 +6670,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get folderSyncPrivacy =>
-      '同步范围包括完整课程资料库、画布、笔记本、助手对话记录和学习记忆。文件按原样明文保存，不做加密。请仅使用个人可信的同步目录或网盘。登录状态、模型密钥和本机设置仅保存在本机。';
+      '同步范围包括完整课程资料库、画布、笔记本、助手对话记录和学习记忆。昵称、头像与首页偏好也会同步。文件按原样明文保存，不做加密。请仅使用个人可信的同步目录或网盘。登录状态、模型密钥和本机设置仅保存在本机。';
 
   @override
   String get folderSyncSubtitle => '选择课程，把学习成果同步到 NAS';
@@ -7379,7 +7386,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get scheduleOpenOnPlatform => '在学习平台打开';
 
   @override
-  String get settingsProfileLocal => '资料只保存在本机';
+  String get settingsProfileLocal => '昵称、头像与首页偏好会随学习数据同步';
 
   @override
   String get studyReferencesRemoved =>

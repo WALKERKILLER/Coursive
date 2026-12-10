@@ -4,6 +4,7 @@ package store
 func (s *Store) ensureColumns() error {
 	for _, c := range []struct{ table, name, ddl string }{
 		{"quizzes", "canvas_id", `ALTER TABLE quizzes ADD COLUMN canvas_id TEXT NOT NULL DEFAULT ''`},
+		{"courses", "prefs_updated_at", `ALTER TABLE courses ADD COLUMN prefs_updated_at INTEGER NOT NULL DEFAULT 0`},
 		{"courses", "description", `ALTER TABLE courses ADD COLUMN description TEXT NOT NULL DEFAULT ''`},
 		{"lectures", "sort_order", `ALTER TABLE lectures ADD COLUMN sort_order INTEGER`},
 		{"courses", "source", `ALTER TABLE courses ADD COLUMN source TEXT NOT NULL DEFAULT ''`},
