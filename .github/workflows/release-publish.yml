@@ -67,6 +67,9 @@ jobs:
             gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "Coursive $VERSION" \
               --generate-notes ${PREVIOUS:+--notes-start-tag "$PREVIOUS"}
           fi
+          # The website times each download mirror by fetching this small image through it.
+          cp assets/brand/logo/coursive-rounded-128.png "$RUNNER_TEMP/coursive-download-probe.png"
+          gh release upload "$TAG" "$RUNNER_TEMP/coursive-download-probe.png" --clobber
 
   build:
     name: Build
@@ -94,3 +97,11 @@ jobs:
           gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest
           sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG" -q .sha)
           [ "$sha" = "$GITHUB_SHA" ] || { echo "::error::$TAG points at $sha, not $GITHUB_SHA"; exit 1; }
+
+  latest:
+    name: Latest channel
+    needs: publish
+    permissions:
+      contents: write
+      actions: write
+    uses: ./.github/workflows/release-latest.yml

@@ -1,0 +1,135 @@
+---
+// Three floating pills, after Meiro's header (https://meiro.elianiva.com/, design reference only):
+// the mark, the section links, and language, appearance and download.
+import Icon from './Icon.svelte';
+import { LOCALES, LOCALE_NAMES, dict, localePath, type Locale } from '../i18n';
+import { logo } from '../brand';
+
+const { locale } = Astro.props as { locale: Locale };
+const t = dict(locale);
+// A short mark for each language in its own script, shown before its name in the menu.
+const glyphs: Record<Locale, string> = { en: 'En', 'zh-cn': '简', 'zh-tw': '繁' };
+const modes = [['system', 'brightnessAuto'], ['light', 'lightMode'], ['dark', 'darkMode']] as const;
+const links = [
+  ['preview', 'preview', 'devices'],
+  ['tour', 'tour', 'slideshow'],
+  ['features', 'features', 'autoAwesome'],
+  ['privacy', 'privacy', 'lock'],
+] as const;
+---
+
+<header class="hdr">
+  <a class="pill brand" href={localePath(locale)} aria-label={t.nav.home}>
+    <img src={logo} width="28" height="28" alt="" />
+    <span>Coursive</span>
+  </a>
+  <nav class="pill links" aria-label="Coursive">
+    {links.map(([id, key, icon]) => (
+      <a href={`#${id}`} data-spy={id}><Icon name={icon} size={18} /><span>{t.nav[key]}</span></a>
+    ))}
+  </nav>
+  <div class="pill acts">
+    <mdui-dropdown placement="bottom-end">
+      <mdui-button-icon slot="trigger" aria-label={t.language} title={t.language}><Icon name="translate" /></mdui-button-icon>
+      <mdui-menu selects="single" value={locale}>
+        {LOCALES.map((l) => (
+          <mdui-menu-item value={l} href={localePath(l)} data-lang={l} lang={dict(l).htmlLang}>
+            <span slot="icon" class="glyph" aria-hidden="true">{glyphs[l]}</span>
+            <span slot="selected-icon" class="glyph" aria-hidden="true">{glyphs[l]}</span>
+            {LOCALE_NAMES[l]}
+            <span slot="end-icon" class="tick"><Icon name="check" size={20} /></span>
+          </mdui-menu-item>
+        ))}
+      </mdui-menu>
+    </mdui-dropdown>
+    <mdui-dropdown placement="bottom-end" class="theme-menu">
+      <mdui-button-icon slot="trigger" aria-label={t.theme.label} title={t.theme.label} class="theme-btn">
+        <span class="ti" data-mode="system"><Icon name="brightnessAuto" /></span>
+        <span class="ti" data-mode="light"><Icon name="lightMode" /></span>
+        <span class="ti" data-mode="dark"><Icon name="darkMode" /></span>
+      </mdui-button-icon>
+      <mdui-menu selects="single" value="system">
+        {modes.map(([mode, icon]) => (
+          <mdui-menu-item value={mode}>
+            <span slot="icon" class="mi"><Icon name={icon} size={20} /></span>
+            <span slot="selected-icon" class="mi"><Icon name={icon} size={20} /></span>
+            {t.theme[mode]}
+            <span slot="end-icon" class="tick"><Icon name="check" size={20} /></span>
+          </mdui-menu-item>
+        ))}
+      </mdui-menu>
+    </mdui-dropdown>
+    <a class="cta" href="#download">{t.nav.download}</a>
+  </div>
+</header>
+
+<script>
+  import 'mdui/components/dropdown.js';
+  import 'mdui/components/menu.js';
+  import 'mdui/components/menu-item.js';
+  import 'mdui/components/button-icon.js';
+  import { getMode, onTheme, originOf, setMode, watchTheme, type Mode } from '../scripts/theme';
+
+  watchTheme();
+  const btn = document.querySelector<HTMLElement>('.theme-btn')!;
+  const menu = document.querySelector<HTMLElement & { value: string }>('.theme-menu mdui-menu')!;
+  const show = (mode: Mode) => {
+    btn.dataset.mode = mode;
+    menu.value = mode;
+  };
+  show(getMode());
+  onTheme((s) => show(s.mode));
+  menu.addEventListener('change', () => setMode(menu.value as Mode, originOf(btn)));
+
+  // Remember an explicit language choice so the root page stops redirecting.
+  document.querySelectorAll<HTMLElement>('[data-lang]').forEach((el) =>
+    el.addEventListener('click', () => {
+      try { localStorage.setItem('coursive.lang', el.dataset.lang!); } catch {}
+    }),
+  );
+
+  // Highlight the section in view.
+  const links = new Map([...document.querySelectorAll<HTMLAnchorElement>('[data-spy]')].map((a) => [a.dataset.spy!, a]));
+  const io = new IntersectionObserver(
+    (entries) => {
+      for (const e of entries) if (e.isIntersecting) links.forEach((a, id) => a.classList.toggle('on', id === e.target.id));
+    },
+    { rootMargin: '-45% 0px -50% 0px' },
+  );
+  links.forEach((_, id) => { const s = document.getElementById(id); if (s) io.observe(s); });
+</script>
+
+<style>
+  .hdr { position: fixed; inset: 12px 0 auto; z-index: 50; width: min(100% - 2 * var(--gutter), var(--page-max)); margin-inline: auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; pointer-events: none; }
+  .pill { pointer-events: auto; display: flex; align-items: center; height: 52px; padding: 6px; border-radius: 999px; background: rgba(var(--mdui-color-surface-container-lowest), .82); backdrop-filter: blur(16px) saturate(1.6); -webkit-backdrop-filter: blur(16px) saturate(1.6); box-shadow: 0 1px 2px rgb(0 0 0 / .06), 0 4px 16px rgb(0 0 0 / .06), inset 0 0 0 1px rgba(var(--mdui-color-outline-variant), .5); }
+  .brand { gap: 10px; padding: 6px 18px 6px 12px; text-decoration: none; color: var(--c-on-surface); font-weight: 650; font-size: 18px; letter-spacing: -.01em; }
+  .brand img { border-radius: 8px; }
+  .links { gap: 2px; }
+  .links a { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border-radius: 999px; color: var(--c-on-surface-variant); text-decoration: none; font-size: 15px; font-weight: 500; transition: background-color .2s var(--ease-emphasized), color .2s var(--ease-emphasized); }
+  .links a:hover { background: rgba(var(--mdui-color-on-surface), .06); color: var(--c-on-surface); }
+  .links a.on { background: var(--c-secondary-container); color: var(--c-on-secondary-container); }
+  .acts { gap: 4px; }
+  mdui-button-icon { color: var(--c-on-surface-variant); }
+  mdui-button-icon:not(:defined) { display: inline-grid; place-items: center; width: 40px; height: 40px; }
+  mdui-menu:not(:defined), mdui-dropdown:not(:defined) mdui-menu { display: none; }
+  mdui-menu { --shape-corner: 16px; min-width: 200px; }
+  .mi, .glyph { display: inline-grid; place-items: center; width: 24px; height: 24px; color: var(--c-on-surface-variant); }
+  .glyph { border-radius: 7px; box-shadow: inset 0 0 0 1.5px currentColor; font-size: 12px; font-weight: 650; line-height: 1; letter-spacing: 0; }
+  mdui-menu-item[selected] .mi, mdui-menu-item[selected] .glyph { color: var(--c-primary); }
+  .tick { display: inline-grid; color: var(--c-primary); }
+  mdui-menu-item:not([selected]) .tick { visibility: hidden; }
+  .theme-btn .ti { display: none; }
+  .theme-btn[data-mode='system'] .ti[data-mode='system'], .theme-btn[data-mode='light'] .ti[data-mode='light'], .theme-btn[data-mode='dark'] .ti[data-mode='dark'], .theme-btn:not([data-mode]) .ti[data-mode='system'] { display: inline-grid; animation: icon-in .3s var(--ease-emphasized); }
+  @keyframes icon-in { from { opacity: 0; scale: .25; filter: blur(4px); } }
+  .cta { display: inline-flex; align-items: center; height: 40px; padding: 0 22px; margin-left: 4px; border-radius: 999px; background: var(--c-primary); color: var(--c-on-primary); text-decoration: none; font-weight: 600; font-size: 15px; transition: scale .15s var(--ease-emphasized), box-shadow .2s; }
+  .cta:hover { box-shadow: 0 2px 8px rgb(0 0 0 / .16); }
+  .cta:active { scale: .96; }
+  @media (max-width: 900px) { .links a span { display: none; } .links a { padding: 0 12px; } }
+  /* Phones: one bar across the top instead of floating pills, so content never shows between them. */
+  @media (max-width: 640px) {
+    .hdr { inset: 8px 0 auto; width: calc(100% - 16px); height: 56px; padding: 4px 4px 4px 8px; border-radius: 999px; pointer-events: auto; background: rgba(var(--mdui-color-surface-container-lowest), .86); backdrop-filter: blur(16px) saturate(1.6); -webkit-backdrop-filter: blur(16px) saturate(1.6); box-shadow: 0 1px 2px rgb(0 0 0 / .06), 0 4px 16px rgb(0 0 0 / .08), inset 0 0 0 1px rgba(var(--mdui-color-outline-variant), .5); }
+    .pill { height: 48px; background: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+    .links { display: none; }
+    .brand { padding: 6px 8px 6px 4px; font-size: 17px; }
+  }
+</style>

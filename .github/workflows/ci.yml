@@ -22,7 +22,8 @@ jobs:
   # through `if:`; GitHub reports a skipped job as successful, so the required
   # checks still pass. Markdown-only changes skip every build job.
   # The Linux build of the app runs for its native side (app/linux, the
-  # pubspec) and on every push.
+  # pubspec) and on every push that changes more than the website, which
+  # has its own workflow (site.yml).
   changes:
     name: changes
     runs-on: ubuntu-latest
@@ -57,7 +58,8 @@ jobs:
               echo "$part=false" >> "$GITHUB_OUTPUT"
             fi
           done
-          if [ "$all" = true ] || [ "$GITHUB_EVENT_NAME" = push ] \
+          beyond_site="$(printf '%s\n' "$code" | grep -Ev '^(site/|\.github/workflows/site\.yml$|$)' || true)"
+          if [ "$all" = true ] || { [ "$GITHUB_EVENT_NAME" = push ] && [ -n "$beyond_site" ]; } \
             || printf '%s\n' "$code" | grep -Eq '^(app/linux/|app/pubspec\.(yaml|lock)$|\.github/workflows/ci\.yml$)'; then
             echo "app_linux=true" >> "$GITHUB_OUTPUT"
           else
@@ -75,7 +77,7 @@ jobs:
           node-version: 24
       - run: node scripts/run-gates.mjs
       - name: Release rules
-        run: node --test scripts/release.test.mjs
+        run: node --test scripts/release.test.mjs scripts/release-latest.test.mjs
       - name: Brand exports match the master
         run: node scripts/check-brand-assets.mjs
 
