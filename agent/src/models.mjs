@@ -3,11 +3,11 @@
 // App-owned files in AGENT_DATA_DIR (never the user's ~/.pi unless imported):
 //   models.json     Pi-format custom providers (OpenAI/Anthropic/Google-compatible endpoints)
 //   keys.json       API keys for built-in providers, applied with setRuntimeApiKey (0600)
-//   assistant.json  selected provider/model/thinking level and prompt preferences
+//   assistant.json  portable thinking, approval and prompt preferences
+//   model-choice.json  installation-local provider, model and vision preferences
 import { editProviderFiles, providerEntries } from "./provider-files.mjs";
 import { createSerialQueue } from "./serial-queue.mjs";
 import { readStoredJSON } from "./stored-json.mjs";
-import { replaceFile } from "./atomic-file.mjs";
 import { mkdir, readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -20,6 +20,8 @@ export const DATA_DIR = process.env.AGENT_DATA_DIR ?? join(homedir(), ".local/sh
 const MODELS = join(DATA_DIR, "models.json");
 const KEYS = join(DATA_DIR, "keys.json");
 const PREFS = join(DATA_DIR, "assistant.json");
+const DEVICE_CHOICE = join(DATA_DIR, "model-choice.json");
+const choiceFields = ["provider", "model", "vision"];
 // App-only provider metadata (models.dev link, preset id); kept out of models.json.
 const LINKS = join(DATA_DIR, "provider-links.json");
 const PI_DIR = join(homedir(), ".pi", "agent");
@@ -32,11 +34,6 @@ async function readJSON(path, fallback) {
 	} catch {
 		return fallback;
 	}
-}
-
-async function writeJSON(path, value, mode = 0o600) {
-	await mkdir(DATA_DIR, { recursive: true });
-	await replaceFile(path, JSON.stringify(value, null, 2) + "\n", mode);
 }
 
 function keyHint(key) {
@@ -99,13 +96,12 @@ export class ModelPipeline {
 	async init() {
 		await mkdir(DATA_DIR, { recursive: true });
 		try {
-			this.prefs = validateStoredPrefs({ ...DEFAULT_PREFS, ...await readStoredJSON(PREFS, {}) });
-			this.#prefsError = null;
+			await this.#savePrefs(() => null, false);
 		} catch {
 			// A damaged file cannot authorize automatic actions. Keep the host
 			// available so its configuration error can be shown in Settings.
 			this.prefs = { ...DEFAULT_PREFS, approval: "ask" };
-			this.#prefsError = "无法读取 assistant.json，暂时使用询问模式。请检查文件后重试。";
+			this.#prefsError = "无法读取助手偏好或本机模型选择，暂时使用询问模式。请检查文件后重试。";
 		}
 		await this.rebuild();
 	}
@@ -225,12 +221,31 @@ export class ModelPipeline {
 
 	#savePrefs(changesFor, notify = true) {
 		return this.#queuePrefs(async () => {
-			const current = { ...DEFAULT_PREFS, ...await readStoredJSON(PREFS, {}) };
-			const changes = changesFor(current);
-			if (changes) Object.assign(current, changes);
-			validateStoredPrefs(current);
-			if (changes) await writeJSON(PREFS, current, 0o644);
-			this.prefs = current;
+			await mkdir(DATA_DIR, { recursive: true });
+			// This migration must survive a later failed portable edit: the daemon
+			// may already have observed the private file and installed a peer's prefs.
+			await editProviderFiles({ choice: DEVICE_CHOICE }, async ({ choice }) => {
+				if (Object.keys(choice).length) return;
+				const legacy = await readStoredJSON(PREFS, {});
+				choice.version = 1;
+				for (const key of choiceFields) choice[key] = legacy[key] ?? DEFAULT_PREFS[key];
+			});
+			this.prefs = await editProviderFiles({ choice: DEVICE_CHOICE, shared: PREFS }, ({ choice, shared }) => {
+				if (choice.version !== 1) throw new Error("本机模型选择的文件版本无效");
+				const current = { ...DEFAULT_PREFS, ...shared };
+				for (const key of choiceFields) current[key] = choice[key] ?? DEFAULT_PREFS[key];
+				const changes = changesFor(current);
+				if (changes) Object.assign(current, changes);
+				validateStoredPrefs(current);
+				for (const key of choiceFields) {
+					choice[key] = current[key];
+					delete shared[key];
+				}
+				for (const [key, value] of Object.entries(changes ?? {})) {
+					if (!choiceFields.includes(key)) shared[key] = value;
+				}
+				return current;
+			});
 			this.#prefsError = null;
 			if (notify) for (const fn of this.listeners) fn();
 		});

@@ -67,7 +67,7 @@ func libraryFile(rel string, withMedia bool) bool {
 // device settings stay on the device: sealed values cannot be opened on
 // another one anyway.
 var dataFiles = []string{
-	"agent/assistant.json",
+	assistantPrefsRelative, // model-choice.json stays on this installation
 	sessionIndexRelative,
 	taskIndexRelative,
 	"agent/tasks-runs.jsonl",

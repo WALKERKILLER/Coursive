@@ -4,6 +4,8 @@ This reference describes model selection and the installation-local ChatGPT sign
 
 ## Selection
 
+Each device stores its chat provider, model and vision model in `model-choice.json`. On upgrade it takes the choices already on that device. Sync and backup restore preserve them even if an older peer sends its model preferences before the assistant starts. Persona, review guidance, automatic titles, approval and thinking preferences still travel in `assistant.json`.
+
 With no saved provider or model, the assistant selects an available ordinary text model. It prefers lightweight families such as Flash, Lite, Mini and Nano. Within each group it prefers the lowest combined input and output price, followed by candidates with unknown prices. Deep research, embedding and dedicated media models remain available for explicit selection.
 
 When you save a provider, the app uses its recommended text model for one connection test. If no model qualifies, the app saves the configuration and prompts you to choose a model. The result names the model and reports connection errors separately from credential storage. Testing an explicit model ID that has disappeared returns HTTP 404.

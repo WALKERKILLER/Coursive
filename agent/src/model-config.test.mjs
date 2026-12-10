@@ -10,7 +10,7 @@ process.env.AGENT_DATA_DIR = dir;
 const { ModelPipeline } = await import("./models.mjs");
 const prefsFile = join(dir, "assistant.json");
 beforeEach(async () => {
-	await Promise.all(["assistant.json", "models.json", "keys.json", "provider-links.json"].map(
+	await Promise.all(["assistant.json", "model-choice.json", "models.json", "keys.json", "provider-links.json"].map(
 		(name) => rm(join(dir, name), { recursive: true, force: true }),
 	));
 });
@@ -50,7 +50,12 @@ test("preference patches retain synced and unknown fields and refuse malformed d
 	assert.equal(pipeline.prefs.provider, "remote");
 	assert.equal(pipeline.prefs.model, "one");
 	assert.equal(pipeline.prefs.persona, "examples");
-	assert.deepEqual(JSON.parse(await readFile(prefsFile, "utf8")), pipeline.prefs);
+	assert.deepEqual(JSON.parse(await readFile(prefsFile, "utf8")), {
+		approval: "ask", futureSetting: [3], persona: "examples",
+	});
+	assert.deepEqual(JSON.parse(await readFile(join(dir, "model-choice.json"), "utf8")), {
+		version: 1, provider: "remote", model: "one", vision: "",
+	});
 	for (const bytes of ["broken config fixture", "[]", "null"]) {
 		await writeFile(prefsFile, bytes);
 		await assert.rejects(pipeline.setPrefs({ approval: "auto" }), (e) => !e.message.includes("broken config fixture"));

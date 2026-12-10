@@ -24,6 +24,19 @@ func (s *Service) CanvasSessions(canvas string) ([]string, error) {
 }
 
 func (s *Service) BindCanvasSession(ctx context.Context, canvas, course, id string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	// The index is published atomically. An existing binding is a read;
+	// creations and course changes recheck ownership inside the write gate.
+	meta, _, err := s.readSessionIndex()
+	if err != nil {
+		return err
+	}
+	entry := meta[id]
+	if entry["kind"] == "canvas" && entry["canvas_id"] == canvas && (course == "" || entry["course_id"] == course) {
+		return nil
+	}
 	return s.WaitForLibraryWrite(ctx, func() error {
 		meta, _, err := s.readSessionIndex()
 		if err != nil {

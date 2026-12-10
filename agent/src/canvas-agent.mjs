@@ -723,7 +723,7 @@ export class CanvasRunner {
   }catch(e){
    view.state=ac.signal.aborted?"cancelled":"error";
    view.error=e instanceof CanvasModelFailure?e.message:ac.signal.aborted?"已取消，本轮未产生回答":signal.aborted?"任务超时，请重试":String(e.message).includes("所选模型不可用")?e.message:
-    /上下文|选择|来源|画布|工具|图像|限定|未在|超过|提纲/.test(e.message)?String(e.message).slice(0,200):PUBLIC_ERROR;
+    /上下文|选择|来源|画布|工具|图像|限定|未在|超过|提纲|同步|稍后再试/.test(e.message)?String(e.message).slice(0,200):PUBLIC_ERROR;
   }finally{delete view.partial_answer;view.elapsed_ms=Date.now()-job.started;}
  }
 }

@@ -413,6 +413,11 @@ func (s *Service) Restore(ctx context.Context, id, mode string) (RestoreResult, 
 			res.Kept++
 			continue
 		}
+		if f.Name == "data/"+assistantPrefsRelative {
+			if err := s.Roots.preserveModelChoice(); err != nil {
+				return res, err
+			}
+		}
 		if v == vOlder {
 			if err := copyAside(abs, keptPath(conflicts, f.Name)); err != nil {
 				return res, err

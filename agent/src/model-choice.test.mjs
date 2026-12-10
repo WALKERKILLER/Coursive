@@ -1,6 +1,12 @@
-import test from "node:test";
+import test, { after } from "node:test";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import assert from "node:assert/strict";
-import { ModelPipeline } from "./models.mjs";
+const dir = await mkdtemp(join(tmpdir(), "coursive-device-choice-"));
+process.env.AGENT_DATA_DIR = dir;
+after(() => rm(dir, { recursive: true, force: true }));
+const { ModelPipeline } = await import("./models.mjs");
 
 test("explicit selection never sends a prompt to the first available provider", async () => {
 	const pipeline = new ModelPipeline();
@@ -78,4 +84,45 @@ test("probe errors preserve actionable HTTP status and make only one call", asyn
 		await assert.rejects(pipeline.test(m.provider, m.id), { status: code });
 		assert.equal(calls, 1);
 	}
+});
+
+test("legacy model choices migrate locally and ignore a peer across restarts and preference edits", async () => {
+	const shared = join(dir, "assistant.json");
+	const selected = { provider: "tablet", model: "chat", vision: "tablet/visual" };
+	await writeFile(shared, JSON.stringify({ ...selected, persona: "before" }));
+	const chat = { provider: "tablet", id: "chat" };
+	const visual = { provider: "tablet", id: "visual", input: ["image"] };
+	const start = async () => {
+		const p = new ModelPipeline({ piDir: dir });
+		p.rebuild = async () => { p.runtime = { getAvailable: async () => [chat, visual] }; };
+		await p.init();
+		return p;
+	};
+	await start();
+	assert.deepEqual(JSON.parse(await readFile(shared)), { persona: "before" });
+	const peer = { provider: "antigravity-cli", model: "mac", vision: "mac/vision" };
+	const portable = { persona: "tutor", reviewGuidance: "brief", autoTitle: false, approval: "ask", thinking: "low" };
+	await writeFile(shared, JSON.stringify({ ...portable, ...peer }));
+	const p = await start();
+	assert.equal(await p.currentModel(), chat);
+	assert.equal(await p.visionModel(), visual);
+	assert.deepEqual(p.prefs, { ...selected, ...portable });
+	await p.setPrefs({ provider: "tablet", model: "explicit-offline", vision: "" });
+	assert.deepEqual(JSON.parse(await readFile(shared)), portable);
+	assert.equal(await (await start()).currentModel(), undefined);
+});
+
+test("a failed portable edit retains the migrated device choice for the next sync", async () => {
+	const selected = { provider: "windows", model: "local", vision: "" };
+	const shared = join(dir, "assistant.json");
+	await rm(join(dir, "model-choice.json"), { force: true });
+	await writeFile(shared, JSON.stringify({ ...selected, approval: "invalid" }));
+	const p = new ModelPipeline();
+	await assert.rejects(p.setPrefs({ persona: "new" }), /审批模式/);
+	assert.deepEqual(JSON.parse(await readFile(join(dir, "model-choice.json"))), { version: 1, ...selected });
+	await writeFile(shared, JSON.stringify({ provider: "antigravity-cli", model: "mac", approval: "ask" }));
+	await p.setPrefs({ persona: "ok" });
+	assert.equal(p.prefs.provider, "windows");
+	assert.equal(p.prefs.model, "local");
+	assert.equal(p.prefs.approval, "ask");
 });
