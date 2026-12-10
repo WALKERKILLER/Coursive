@@ -51,5 +51,15 @@
   "webdavPrivacy": "Sync includes your full course library, canvases, notebooks, assistant conversations and learning memory. Your nickname, avatar and home preferences also sync. Files are stored as unencrypted plaintext. Use only a personal folder or cloud drive you trust. Login sessions, model keys and device settings stay on this device.",
   "folderSyncPrivacy": "Sync includes your full course library, canvases, notebooks, assistant conversations and learning memory. Your nickname, avatar and home preferences also sync. Files are stored as unencrypted plaintext. Use only a personal folder or cloud drive you trust. Login sessions, model keys and device settings stay on this device.",
   "syncConfirmFullScope": "Automatic sync is paused. Review the full-library scope, then sync manually or enable automatic sync.",
-  "syncRecoveryGuide": "Local versions displaced by a peer deletion or concurrent edit are in .sync-trash inside your library. Show hidden files in your file manager and copy the version you want back to its original relative path."
+  "syncRecoveryGuide": "Local versions displaced by a peer deletion or concurrent edit are in .sync-trash inside your library. Show hidden files in your file manager and copy the version you want back to its original relative path.",
+  "providerSaved": "Saved {name}",
+  "providerTestOk": "{value} responded in {value2} ms",
+  "providerCredentialSaved": "API key saved",
+  "providerNoTestModel": "No text model is suitable for an automatic test. Choose a model in settings.",
+  "providerTestFailed": "Connection test failed for {model}. {reason}",
+  "providerTestAuthentication": "Authentication failed (401). Check whether the key is correct and current.",
+  "providerTestPermission": "Access denied (403). Check the model permissions for this account or key.",
+  "providerTestMissing": "Model unavailable (404). Refresh the model list and choose another model.",
+  "providerTestQuota": "Quota or rate limit reached (429). The key may be valid. Choose another model or try again later.",
+  "providerTestNetwork": "Check the endpoint and network connection, then try again."
 }

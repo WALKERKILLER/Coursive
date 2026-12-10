@@ -479,6 +479,7 @@ class StudyCanvasState extends State<StudyCanvas>
   bool _recordingTransition = false;
   DateTime? _recordingStarted;
   final _importProgress = <String, ValueNotifier<double?>>{};
+  bool _denseAndroidScene = false;
   Timer? _cullTimer;
   Timer? _viewportTimer;
   final _scene = ValueNotifier(0), _live = ValueNotifier(0);

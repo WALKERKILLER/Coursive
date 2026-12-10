@@ -39,25 +39,68 @@ class SyncFolderBridge(private val context: Context, private val tree: Uri) {
         } ?: throw SecurityException("文件夹授权失效")
         return found
     }
-    private fun recover(parent: String, name: String): String? =
-        recoverFolderDocument(children(parent), name) { id, target ->
-            val restored = DocumentsContract.renameDocument(resolver, uri(id), target)
-                ?: throw java.io.IOException("无法恢复目录中的上一版本")
-            DocumentsContract.getDocumentId(restored)
-        }
-    private fun resolve(path: String, createParents: Boolean = false): Pair<String, String> {
-        val parts = path.split('/')
-        require(parts.all { it.isNotBlank() && it != "." && it != ".." && !it.contains('\\') })
-        require(path == "library.json" || (parts.size == 2 && (parts[0] == "objects" && parts[1].matches(Regex("[a-f0-9]{64}")) || parts[0] == "devices" && parts[1].matches(Regex("[a-f0-9]+\\.json")))))
-        var parent = rootId
-        for (name in parts.dropLast(1)) {
-            parent = children(parent)[name] ?: if (createParents) {
-                val created = DocumentsContract.createDocument(resolver, uri(parent), DocumentsContract.Document.MIME_TYPE_DIR, name) ?: throw SecurityException("目录不可写")
-                DocumentsContract.getDocumentId(created)
-            } else throw java.io.FileNotFoundException(path)
-        }
-        return parent to parts.last()
+    private fun rename(id: String, name: String): String {
+        val renamed = DocumentsContract.renameDocument(resolver, uri(id), name)
+            ?: throw java.io.IOException("文件重命名失败")
+        return DocumentsContract.getDocumentId(renamed)
     }
+    private fun recover(parent: String, name: String): String? =
+        recoverFolderDocument(children(parent), name, ::displayName, ::rename)
+
+    private fun directory(name: String, create: Boolean): String? =
+        children(rootId)[name] ?: if (create) {
+            val created = DocumentsContract.createDocument(resolver, uri(rootId), DocumentsContract.Document.MIME_TYPE_DIR, name)
+                ?: throw SecurityException("目录不可写")
+            DocumentsContract.getDocumentId(created)
+        } else null
+
+    private fun displayName(id: String): String =
+        resolver.query(uri(id), arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)?.use {
+            if (!it.moveToFirst()) throw java.io.FileNotFoundException(id)
+            it.getString(0)
+        } ?: throw SecurityException("文件夹授权失效")
+
+    private val objectIndex = FolderObjectIndex({ directory("objects", it) }, ::children, { id, name, backupName ->
+        restoreFolderDocument(id, name, backupName, ::rename, ::displayName)
+    })
+
+    private fun publish(parent: String, name: String, previous: String?, input: InputStream, length: Long): String {
+        require(length in 0..(4L * 1024 * 1024 * 1024))
+        val temp = DocumentsContract.createDocument(resolver, uri(parent), "application/octet-stream", "$name.${System.nanoTime()}.tmp")
+            ?: throw SecurityException("文件夹不可写")
+        val tempId = DocumentsContract.getDocumentId(temp)
+        var published = false
+        try {
+            val sink = resolver.openOutputStream(temp, "wt") ?: throw java.io.IOException("无法打开临时文件")
+            sink.use { dest ->
+                val buffer = ByteArray(65536)
+                var left = length
+                while (left > 0) {
+                    val n = input.read(buffer, 0, minOf(left, buffer.size.toLong()).toInt())
+                    if (n < 0) throw java.io.EOFException()
+                    dest.write(buffer, 0, n)
+                    left -= n
+                }
+            }
+            return publishFolderDocument(tempId, previous, name, "$name.previous-${System.currentTimeMillis()}",
+                rename = { id, target ->
+                    rename(id, target).also { if (id == tempId && target == name) published = true }
+                },
+                delete = { if (!DocumentsContract.deleteDocument(resolver, uri(it))) throw java.io.IOException("旧版本清理失败") },
+                // Some providers choose a numbered sibling if another writer won the name.
+                // Check the one final URI before recording it or retiring the previous version.
+                nameOf = ::displayName,
+            )
+        } catch (failure: Exception) {
+            if (!published) {
+                try { DocumentsContract.deleteDocument(resolver, temp) }
+                catch (denied: SecurityException) { denied.addSuppressed(failure); throw denied }
+                catch (cleanup: Exception) { failure.addSuppressed(cleanup) }
+            }
+            throw failure
+        }
+    }
+
     private fun line(input: InputStream): String {
         val b = java.io.ByteArrayOutputStream()
         while (b.size() <= 8192) { val c = input.read(); if (c < 0 || c == 10) break; if (c != 13) b.write(c) }
@@ -89,49 +132,40 @@ class SyncFolderBridge(private val context: Context, private val tree: Uri) {
                     reply(output, 200, JSONArray(names).toString().toByteArray()); return
                 }
                 require(requestUri.path == "/file")
-                val (parent, name) = resolve(path, request[0] == "PUT")
+                val name = path.substringAfterLast('/')
+                val objectPath = path == "objects/$name" && FolderObjectIndex.OBJECT_NAME.matches(name)
+                val devicePath = path == "devices/$name" && name.matches(Regex("[a-f0-9]+[.]json"))
+                require(objectPath || devicePath || path == "library.json")
+                fun metadataParent(create: Boolean) = if (devicePath) directory("devices", create)
+                    ?: throw java.io.FileNotFoundException(path) else rootId
                 when (request[0]) {
                     "GET" -> {
-                        val id = recover(parent,name) ?: throw java.io.FileNotFoundException(path)
-                        resolver.openInputStream(uri(id))!!.use { source ->
-                            output.write("HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Type: application/octet-stream\r\n\r\n".toByteArray()); source.copyTo(output); output.flush()
+                        fun open(id: String) = resolver.openInputStream(uri(id)) ?: throw java.io.IOException("无法打开文件")
+                        // The daemon marks an upload's existence check; other reads expect the object.
+                        val expected = requestUri.getQueryParameter("probe") != "1"
+                        val stream = if (objectPath) objectIndex.open(name, expected, ::open) else
+                            open(recover(metadataParent(false), name) ?: throw java.io.FileNotFoundException(path))
+                        stream.use { source ->
+                            output.write("HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Type: application/octet-stream\r\n\r\n".toByteArray())
+                            source.copyTo(output)
+                            output.flush()
                         }
                     }
                     "PUT" -> {
-                        val previous = recover(parent,name)
-                        if (previous != null && headers["if-none-match"] == "*") { reply(output,412); return }
-                        val length = headers["content-length"]?.toLongOrNull() ?: throw IllegalArgumentException("需要文件长度")
-                        require(length in 0..(4L*1024*1024*1024))
-                        val temp = DocumentsContract.createDocument(resolver, uri(parent), "application/octet-stream", "$name.${System.nanoTime()}.tmp") ?: throw SecurityException("文件夹不可写")
-                        try {
-                            resolver.openOutputStream(temp, "wt")!!.use { dest ->
-                                val buffer = ByteArray(65536); var left = length
-                                while (left > 0) { val n = input.read(buffer, 0, minOf(left, buffer.size.toLong()).toInt()); if (n < 0) throw java.io.EOFException(); dest.write(buffer,0,n);left-=n }
-                            }
-                            publishFolderDocument(
-                                temporary = temp,
-                                previous = previous?.let { uri(it) },
-                                name = name,
-                                backupName = "$name.previous-${System.currentTimeMillis()}",
-                                rename = { document, target ->
-                                    DocumentsContract.renameDocument(resolver, document, target)
-                                        ?: throw java.io.IOException("文件发布失败，已保留旧版本")
-                                },
-                                delete = { document ->
-                                    if (!DocumentsContract.deleteDocument(resolver, document)) {
-                                        throw java.io.IOException("旧版本清理失败")
-                                    }
-                                },
-                            )
-                        } catch (e: Exception) { try { DocumentsContract.deleteDocument(resolver,temp) } catch (_:Exception) {}; throw e }
-                        // A disconnected client must not delete a published document:
-                        // providers may keep the temporary document's ID after rename.
-                        reply(output,200)
+                        val conditional = headers["if-none-match"] == "*"
+                        fun write(parent: String, previous: String?) = publish(parent, name, previous, input,
+                            headers["content-length"]?.toLongOrNull() ?: throw IllegalArgumentException("需要文件长度"))
+                        val written = if (objectPath) objectIndex.put(name, conditional, ::write) else {
+                            val parent = metadataParent(true)
+                            val previous = recover(parent, name)
+                            if (conditional && previous != null) false else { write(parent, previous); true }
+                        }
+                        reply(output, if (written) 200 else 412)
                     }
                     else -> reply(output,405)
                 }
             } catch (_: java.io.FileNotFoundException) { reply(output,404) }
-              catch (_: SecurityException) { reply(output,403) }
+              catch (_: SecurityException) { objectIndex.clear(); reply(output,403) }
               catch (_: Exception) { try { reply(output,400) } catch (_: Exception) {} }
         }
     }

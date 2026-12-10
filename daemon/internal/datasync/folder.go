@@ -606,6 +606,11 @@ func (s *Service) syncFolder(ctx context.Context) (Result, error) {
 				if err := checkCurrent(p); err != nil {
 					return err
 				}
+				if p == "data/"+assistantPrefsRelative {
+					if err := s.Roots.preserveModelChoice(); err != nil {
+						return err
+					}
+				}
 				if hashes[p] != "" && (v.Deleted != 0 || len(v.Frontier) > 1) {
 					trash := filepath.Join(s.Roots.Library, TrashDir, "folder-"+hashPrefix(hashes[p]), filepath.FromSlash(p))
 					if err := safeWorkingPath(trash, s.Roots.Library); err != nil {

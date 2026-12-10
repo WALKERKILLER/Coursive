@@ -468,3 +468,19 @@ test('drawer delivery depends on a structured intent, not language or length', (
  }
  assert.equal(drawerDelivery('Explain [[keep:cards]] inline').intent,'note');
 });
+
+test('drawer binding reports a busy sync before contacting a model', async () => {
+ for (const reason of ['正在同步或恢复数据，请稍候', '资料库忙碌，请稍后再试']) {
+  let bindings=0, completions=0;
+  const runner=new CanvasRunner({currentModel:async()=>({id:'fixture'}),runtime:{
+   completeSimple:async()=>{completions++; throw new Error('unexpected completion');},
+  }},{call:async()=>context(),bindSession:async()=>{bindings++;throw new Error(reason);}});
+  const start=await runner.start({lecture_id:'L',conversation_id:'thread',turn_id:'turn',question:'继续',
+   selection:{revision:7},drawer:{canvas_id:'lec:L',session_id:'thread',turn_id:'turn',chips:[],viewport:[0,0,400,500]}});
+  const result=await settled(runner,start.id);
+  assert.equal(result.state,'error');
+  assert.equal(result.error,reason);
+  assert.equal(bindings,1);
+  assert.equal(completions,0);
+ }
+});

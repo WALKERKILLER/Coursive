@@ -19,14 +19,21 @@ internal class CanvasMaterialPicker(private val activity: Activity) {
     private val selected = mutableMapOf<String, Material>()
     private var picking: MethodChannel.Result? = null
 
-    fun pick(call: MethodCall, result: MethodChannel.Result) {
+    private var pickingBackup = false
+    private var disposed = false
+
+    fun pick(call: MethodCall, result: MethodChannel.Result, backup: Boolean = false) {
         if (picking != null) {
             result.error("busy", "请选择已打开窗口中的文件", null)
             return
         }
-        val types = call.argument<List<String>>("extensions").orEmpty()
-            .map { MimeTypeMap.getSingleton().getMimeTypeFromExtension(it) ?: "application/octet-stream" }
-            .distinct()
+        val types = if (backup) {
+            listOf("application/zip", "application/x-zip-compressed")
+        } else {
+            call.argument<List<String>>("extensions").orEmpty()
+                .map { MimeTypeMap.getSingleton().getMimeTypeFromExtension(it) ?: "application/octet-stream" }
+                .distinct()
+        }
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = "*/*"
@@ -34,6 +41,7 @@ internal class CanvasMaterialPicker(private val activity: Activity) {
             if (types.isNotEmpty()) putExtra(Intent.EXTRA_MIME_TYPES, types.toTypedArray())
         }
         picking = result
+        pickingBackup = backup
         try {
             activity.startActivityForResult(intent, REQUEST)
         } catch (e: Exception) {
@@ -51,6 +59,24 @@ internal class CanvasMaterialPicker(private val activity: Activity) {
             data.clipData?.let { clips ->
                 for (i in 0 until clips.itemCount) clips.getItemAt(i).uri?.let { uris.add(it) }
             }
+        }
+        if (pickingBackup) {
+            val uri = uris.singleOrNull()
+            if (uri == null) { result.success(null); return }
+            worker.execute {
+                try {
+                    val local = stageBackup(activity.cacheDir) {
+                        require(uri.scheme == "content") { "无法访问这个文件" }
+                        activity.contentResolver.openInputStream(uri) ?: error("无法读取备份")
+                    }
+                    activity.runOnUiThread {
+                        if (disposed) local.delete() else result.success(local.absolutePath)
+                    }
+                } catch (failure: Exception) {
+                    activity.runOnUiThread { if (!disposed) result.error("backup", failure.message, null) }
+                }
+            }
+            return
         }
         worker.execute {
             val materials = mutableMapOf<String, Material>()
@@ -106,7 +132,8 @@ internal class CanvasMaterialPicker(private val activity: Activity) {
     }
 
     fun dispose() {
-        picking?.success(emptyList<Any>())
+        disposed = true
+        picking?.success(if (pickingBackup) null else emptyList<Any>())
         picking = null
         worker.execute { selected.keys.toList().forEach(::release) }
         worker.shutdown()

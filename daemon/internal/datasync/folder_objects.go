@@ -33,7 +33,7 @@ var errObjectMismatch = errors.New("文件大小或哈希校验失败")
 
 func (s *Service) ensureObject(ctx context.Context, f *folderStorage, file File, h string) (bool, error) {
 	name := "objects/" + h
-	r, err := f.open(ctx, name)
+	r, err := f.open(uploadProbe(ctx), name)
 	if err == nil {
 		err = copyVerified(ctx, io.Discard, r, file.Size, h)
 		r.Close()

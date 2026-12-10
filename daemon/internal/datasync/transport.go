@@ -37,6 +37,16 @@ type AndroidSAF struct {
 func (f *LocalFolder) close() { f.root.Close() }
 func (f *WebDAV) close()      {}
 func (f *AndroidSAF) close()  {}
+
+type uploadProbeKey struct{}
+
+// uploadProbe marks reads that only ask whether an upload is still needed.
+// The SAF bridge may answer their misses from its throttled index, while
+// other reads rescan the folder so objects written elsewhere are found.
+func uploadProbe(ctx context.Context) context.Context {
+	return context.WithValue(ctx, uploadProbeKey{}, true)
+}
+
 func validFolderPath(p string) bool {
 	return p != "" && path.Clean(p) == p && !strings.HasPrefix(p, "/") && !strings.Contains(p, "\\") && p != ".." && !strings.HasPrefix(p, "../")
 }
@@ -72,7 +82,11 @@ func (f *AndroidSAF) open(ctx context.Context, p string) (io.ReadCloser, error) 
 	if !validFolderPath(p) {
 		return nil, errors.New("同步路径无效")
 	}
-	req, e := http.NewRequestWithContext(ctx, "GET", f.remote+"/file?path="+url.QueryEscape(p), nil)
+	u := f.remote + "/file?path=" + url.QueryEscape(p)
+	if ctx.Value(uploadProbeKey{}) != nil {
+		u += "&probe=1"
+	}
+	req, e := http.NewRequestWithContext(ctx, "GET", u, nil)
 	if e != nil {
 		return nil, e
 	}

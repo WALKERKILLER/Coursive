@@ -10,7 +10,7 @@ process.env.AGENT_DATA_DIR = dir;
 const { ModelPipeline } = await import("./models.mjs");
 const prefsFile = join(dir, "assistant.json");
 beforeEach(async () => {
-	await Promise.all(["assistant.json", "models.json", "keys.json", "provider-links.json"].map(
+	await Promise.all(["assistant.json", "model-choice.json", "models.json", "keys.json", "provider-links.json"].map(
 		(name) => rm(join(dir, name), { recursive: true, force: true }),
 	));
 });
@@ -50,7 +50,12 @@ test("preference patches retain synced and unknown fields and refuse malformed d
 	assert.equal(pipeline.prefs.provider, "remote");
 	assert.equal(pipeline.prefs.model, "one");
 	assert.equal(pipeline.prefs.persona, "examples");
-	assert.deepEqual(JSON.parse(await readFile(prefsFile, "utf8")), pipeline.prefs);
+	assert.deepEqual(JSON.parse(await readFile(prefsFile, "utf8")), {
+		approval: "ask", futureSetting: [3], persona: "examples",
+	});
+	assert.deepEqual(JSON.parse(await readFile(join(dir, "model-choice.json"), "utf8")), {
+		version: 1, provider: "remote", model: "one", vision: "",
+	});
 	for (const bytes of ["broken config fixture", "[]", "null"]) {
 		await writeFile(prefsFile, bytes);
 		await assert.rejects(pipeline.setPrefs({ approval: "auto" }), (e) => !e.message.includes("broken config fixture"));
@@ -211,4 +216,29 @@ test("provider descriptions reveal at most the suffix of a long key and no short
 	assert.deepEqual(Object.fromEntries(providers.map((p) => [p.id, p.key_hint])), {
 		long: "…4321", short: "…", custom: "…9876", unset: "",
 	});
+});
+
+test("a saved custom provider retains special models and distinguishes unknown prices from free", async () => {
+	const piDir = await mkdtemp(join(dir, "empty-pi-"));
+	const p = new ModelPipeline({ piDir });
+	p.catalog.lookup = async () => ({});
+	await p.init();
+	const endpoint = { id: "custom-probe", api: "openai-completions", baseUrl: "http://127.0.0.1:9/v1", apiKey: "fixture" };
+	await p.upsertProvider({ ...endpoint, models: [
+		{ id: "a-mini" }, { id: "b-mini", cost_in: 0 }, { id: "c-mini", cost_in: 0, cost_out: 0 }, { id: "deep-research" },
+	] });
+	await p.setPrefs({ provider: "custom-probe", model: "deep-research" });
+	const description = await p.describe();
+	const provider = description.providers.find(row => row.id === endpoint.id);
+	assert.equal(provider.test_model, "c-mini");
+	assert.equal(description.selected.model, "deep-research");
+	assert.equal(provider.models.find(m => m.id === "a-mini").cost_in, null);
+	assert.equal(provider.models.find(m => m.id === "b-mini").cost_out, null);
+	assert.equal(provider.models.find(m => m.id === "c-mini").cost_in, 0);
+	let tested;
+	p.runtime.completeSimple = async (m) => { tested = m.id; return { content: [] }; };
+	await p.test(endpoint.id);
+	assert.equal(tested, provider.test_model);
+	await p.upsertProvider({ ...endpoint, models: [{ id: "solo" }] });
+	assert.equal((await p.describe()).providers.find(row => row.id === endpoint.id).test_model, "solo");
 });

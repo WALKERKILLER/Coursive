@@ -2912,12 +2912,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String providerSaved(Object name) {
-    return '已保存 $name';
+    return 'Saved $name';
   }
 
   @override
   String providerTestOk(Object value, Object value2) {
-    return '$value 响应正常 · $value2 ms';
+    return '$value responded in $value2 ms';
   }
 
   @override
@@ -9457,4 +9457,36 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get bridgeLocalClip => '在本机转写所选时间段';
+
+  @override
+  String get providerCredentialSaved => 'API key saved';
+
+  @override
+  String get providerNoTestModel =>
+      'No text model is suitable for an automatic test. Choose a model in settings.';
+
+  @override
+  String providerTestFailed(String model, String reason) {
+    return 'Connection test failed for $model. $reason';
+  }
+
+  @override
+  String get providerTestAuthentication =>
+      'Authentication failed (401). Check whether the key is correct and current.';
+
+  @override
+  String get providerTestPermission =>
+      'Access denied (403). Check the model permissions for this account or key.';
+
+  @override
+  String get providerTestMissing =>
+      'Model unavailable (404). Refresh the model list and choose another model.';
+
+  @override
+  String get providerTestQuota =>
+      'Quota or rate limit reached (429). The key may be valid. Choose another model or try again later.';
+
+  @override
+  String get providerTestNetwork =>
+      'Check the endpoint and network connection, then try again.';
 }

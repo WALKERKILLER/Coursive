@@ -16692,6 +16692,54 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'在本机转写所选时间段'**
   String get bridgeLocalClip;
+
+  /// No description provided for @providerCredentialSaved.
+  ///
+  /// In zh, this message translates to:
+  /// **'密钥已保存'**
+  String get providerCredentialSaved;
+
+  /// No description provided for @providerNoTestModel.
+  ///
+  /// In zh, this message translates to:
+  /// **'没有适合自动测试的文本模型。请在模型设置中手动选择。'**
+  String get providerNoTestModel;
+
+  /// No description provided for @providerTestFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'{model} 连通性测试未通过。{reason}'**
+  String providerTestFailed(String model, String reason);
+
+  /// No description provided for @providerTestAuthentication.
+  ///
+  /// In zh, this message translates to:
+  /// **'认证失败（401）。请检查密钥是否正确或已过期。'**
+  String get providerTestAuthentication;
+
+  /// No description provided for @providerTestPermission.
+  ///
+  /// In zh, this message translates to:
+  /// **'无权访问（403）。请检查账号或密钥对该模型的访问权限。'**
+  String get providerTestPermission;
+
+  /// No description provided for @providerTestMissing.
+  ///
+  /// In zh, this message translates to:
+  /// **'模型不可用（404）。请刷新模型列表并选择其他模型。'**
+  String get providerTestMissing;
+
+  /// No description provided for @providerTestQuota.
+  ///
+  /// In zh, this message translates to:
+  /// **'配额不足或请求受限（429）。密钥可能有效，请换用其他模型或稍后重试。'**
+  String get providerTestQuota;
+
+  /// No description provided for @providerTestNetwork.
+  ///
+  /// In zh, this message translates to:
+  /// **'请检查服务地址和网络连接，然后重试。'**
+  String get providerTestNetwork;
 }
 
 class _AppLocalizationsDelegate
