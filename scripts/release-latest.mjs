@@ -122,7 +122,10 @@ function main(argv) {
     console.log(JSON.stringify({ repo, source: src.tag_name, channel: p.current, upload, remove: p.remove, dryRun: dry }));
     if (dry) return;
     if (!alias) {
-      const sha = gh(['api', `repos/${repo}/commits/${src.tag_name}`, '-q', '.sha']).trim();
+      // The alias tag does not follow the version. In Actions it marks the run's
+      // own commit: the workflow token may not create a ref to an older commit
+      // whose workflow files differ from the current ones (HTTP 403).
+      const sha = process.env.GITHUB_SHA || gh(['api', `repos/${repo}/commits/${src.tag_name}`, '-q', '.sha']).trim();
       gh(['release', 'create', ALIAS, '--repo', repo, '--prerelease', '--latest=false', '--target', sha, '--title', 'Coursive (latest)', '--notes', p.notes]);
     }
     // One file at a time, so a failure leaves every other link working; a rerun finishes the rest.
