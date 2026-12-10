@@ -68,6 +68,7 @@ class ChatSession {
 class AssistantController extends ChangeNotifier {
   AssistantController(this.app, this.screen, this.players) {
     app.addListener(_onApp);
+    screen.addListener(_followScreen);
     _events = app.events.listen(_onAppEvent);
   }
   final AppState app;
@@ -281,6 +282,9 @@ class AssistantController extends ChangeNotifier {
   /// The course of the open conversation, when it is a course agent.
   ({String id, String title})? course;
 
+  /// The course agent last left for the bot, which the panel offers back.
+  ({String id, String title})? recentCourse;
+
   bool composerFocused = false;
   DateTime? _happyUntil, _confusedUntil;
   Timer? _moodTimer;
@@ -408,6 +412,29 @@ class AssistantController extends ChangeNotifier {
     try {
       await app.api.put('/agent/app-state', prefs);
     } catch (_) {}
+  }
+
+  /// Returns to the bot's thread.
+  Future<void> showBot() async {
+    if (busy || view == 'bot') return;
+    recentCourse = course ?? pendingCourse ?? recentCourse;
+    view = 'bot';
+    pendingCourse = null;
+    _clear();
+    notifyListeners();
+    final id = bot['session_id'];
+    if (id is String && id.isNotEmpty) await openSession(id);
+  }
+
+  /// An idle course agent follows the course on screen, so the panel never
+  /// talks about one course while the page shows another.
+  void _followScreen() {
+    final id = screen.value['course_id'] ?? '';
+    final title = screen.value['course'] ?? '';
+    final current = course ?? pendingCourse;
+    if (busy || view == 'bot' || current == null) return;
+    if (id.isEmpty || title.isEmpty || id == current.id) return;
+    unawaited(openCourseAgent(id, title));
   }
 
   /// Opens the latest conversation of a course's agent, or prepares a new one.
@@ -745,6 +772,7 @@ class AssistantController extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     app.removeListener(_onApp);
+    screen.removeListener(_followScreen);
     _stream?.cancel();
     _events?.cancel();
     _moodTimer?.cancel();

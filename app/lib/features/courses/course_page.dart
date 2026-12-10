@@ -11,6 +11,7 @@ import '../../core/ui_slots.dart';
 import '../../theme/prefs.dart';
 import '../../theme/tokens.dart';
 import '../../widgets/course_visuals.dart';
+import '../../widgets/page_fab.dart';
 import '../../widgets/report_screen.dart';
 import '../../widgets/states.dart';
 import '../assistant/assistant_presentation.dart';
@@ -259,7 +260,9 @@ class _CoursePageState extends State<CoursePage> {
                               await app.loadCourses(quiet: true);
                             },
                           ),
-                        if (course != null)
+                        // Wide windows reach the course agent from the
+                        // assistant launcher's course segment instead.
+                        if (course != null && context.sizeClass.index < SizeClass.expanded.index)
                           Padding(
                             padding: const EdgeInsets.only(right: Space.xs),
                             child: FilledButton.tonalIcon(
@@ -513,27 +516,30 @@ class _CoursePageState extends State<CoursePage> {
               ],
             ],
           ),
-          floatingActionButton: AnimatedScale(
-            scale: _selecting ? 1 : 0,
-            duration: Motion.durationOf(context, Motion.medium2),
-            curve: _selecting
-                ? Motion.emphasizedDecelerate
-                : Motion.emphasizedAccelerate,
-            child: FloatingActionButton.extended(
-              heroTag: null,
-              onPressed: !playable.any((l) => _sel.contains(l.id))
-                  ? null
-                  : () async {
-                      final ids = playable
-                          .where((l) => _sel.contains(l.id))
-                          .map((l) => l.id)
-                          .toList();
-                      if (ids.isEmpty) return;
-                      await showDownloadSheet(context, ids);
-                      if (mounted) setState(_sel.clear);
-                    },
-              icon: const Icon(Icons.download_rounded),
-              label: Text(l10n.courseDownloadSelected(_sel.length)),
+          floatingActionButton: PageFab(
+            visible: _selecting,
+            child: AnimatedScale(
+              scale: _selecting ? 1 : 0,
+              duration: Motion.durationOf(context, Motion.medium2),
+              curve: _selecting
+                  ? Motion.emphasizedDecelerate
+                  : Motion.emphasizedAccelerate,
+              child: FloatingActionButton.extended(
+                heroTag: null,
+                onPressed: !playable.any((l) => _sel.contains(l.id))
+                    ? null
+                    : () async {
+                        final ids = playable
+                            .where((l) => _sel.contains(l.id))
+                            .map((l) => l.id)
+                            .toList();
+                        if (ids.isEmpty) return;
+                        await showDownloadSheet(context, ids);
+                        if (mounted) setState(_sel.clear);
+                      },
+                icon: const Icon(Icons.download_rounded),
+                label: Text(l10n.courseDownloadSelected(_sel.length)),
+              ),
             ),
           ),
         ),

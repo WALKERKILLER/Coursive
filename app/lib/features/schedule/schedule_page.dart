@@ -5,6 +5,7 @@ import '../../core/app_state.dart';
 import '../../core/format.dart';
 import '../../core/models.dart';
 import '../../theme/tokens.dart';
+import '../../widgets/page_fab.dart';
 import '../../widgets/report_screen.dart';
 import '../../widgets/states.dart';
 import 'schedule_store.dart';
@@ -124,11 +125,13 @@ class _SchedulePageState extends State<SchedulePage> {
       value: {'screen': l10n.commonSchedule, 'open_items': '$open', 'overdue': '$overdue', 'selected_day': isoDate(_selected)},
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        floatingActionButton: FloatingActionButton.extended(
-          heroTag: 'schedule-add',
-          onPressed: () => showScheduleEditor(context, day: _selected.isBefore(dayOf(DateTime.now())) ? null : _selected),
-          icon: const Icon(Icons.add_rounded),
-          label: Text(l10n.commonNew),
+        floatingActionButton: PageFab(
+          child: FloatingActionButton.extended(
+            heroTag: 'schedule-add',
+            onPressed: () => showScheduleEditor(context, day: _selected.isBefore(dayOf(DateTime.now())) ? null : _selected),
+            icon: const Icon(Icons.add_rounded),
+            label: Text(l10n.commonNew),
+          ),
         ),
         body: wide
             ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

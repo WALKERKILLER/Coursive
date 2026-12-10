@@ -1272,6 +1272,32 @@
       "value": {}
     }
   },
+  "assistantLauncherAsk": "问 {botName}",
+  "@assistantLauncherAsk": {
+    "placeholders": {
+      "botName": {}
+    }
+  },
+  "assistantLauncherStatus": "{botName} {value}",
+  "@assistantLauncherStatus": {
+    "placeholders": {
+      "botName": {},
+      "value": {}
+    }
+  },
+  "assistantLauncherCourse": "打开「{value}」的课程助手",
+  "@assistantLauncherCourse": {
+    "placeholders": {
+      "value": {}
+    }
+  },
+  "assistantScopeBot": "回到 {botName}",
+  "@assistantScopeBot": {
+    "placeholders": {
+      "botName": {}
+    }
+  },
+  "assistantScopeChat": "普通对话",
   "memoryEmptyShort": "还没有记忆",
   "memoryCount": "记得 {length} 件事",
   "@memoryCount": {

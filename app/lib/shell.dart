@@ -9,7 +9,9 @@ import 'core/app_state.dart';
 import 'core/models.dart';
 import 'core/shell_navigation.dart';
 import 'core/plugins.dart';
+import 'features/assistant/assistant_aurora.dart';
 import 'features/assistant/assistant_controller.dart';
+import 'features/assistant/assistant_launcher.dart';
 import 'features/assistant/assistant_presentation.dart';
 import 'features/assistant/bot_avatar.dart';
 import 'features/assistant/bot_ops.dart';
@@ -34,6 +36,8 @@ import 'theme/tokens.dart';
 import 'widgets/glass_dock.dart';
 import 'widgets/glass_rail.dart';
 import 'widgets/organic_shapes.dart';
+import 'widgets/page_fab.dart';
+import 'widgets/report_screen.dart';
 import 'widgets/states.dart';
 import 'widgets/user_avatar.dart';
 import 'l10n/l10n.dart';
@@ -175,8 +179,14 @@ class _AppShellState extends State<AppShell> {
                 child: Navigator(
                   key: _navKeys[i],
                   observers: [_observers[i]],
-                  onGenerateRoute: (_) =>
-                      MaterialPageRoute(builder: (_) => _root(i)),
+                  // The root reports the tab itself, so leaving a course or
+                  // lecture page drops what it reported.
+                  onGenerateRoute: (_) => MaterialPageRoute(
+                    builder: (_) => ReportScreen(
+                      value: {'screen': _dests[i].screen},
+                      child: _root(i),
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -362,11 +372,9 @@ class _AppShellState extends State<AppShell> {
                       Positioned.fill(child: content),
                       if (!docked)
                         const Positioned(
-                          right: Space.md,
-                          top: Space.md,
-                          child: _AssistantTopRightPill(
-                            key: ValueKey('shell-assistant-right'),
-                          ),
+                          right: Space.lg,
+                          bottom: Space.lg,
+                          child: PageFabClearance(child: AssistantLauncher()),
                         ),
                     ],
                   ),
@@ -387,13 +395,7 @@ class _AppShellState extends State<AppShell> {
                     ),
                     child: SizedBox(
                       width: sc.index >= SizeClass.large.index ? 440 : 380,
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(Corners.xl),
-                        child: ColoredBox(
-                          color: cs.surfaceContainerLow,
-                          child: buildAssistantView(context, AssistantPlacement.docked),
-                        ),
-                      ),
+                      child: const _DockedAssistant(),
                     ),
                   )
                 : const SizedBox(height: double.infinity),
@@ -585,132 +587,31 @@ class _BrandPainter extends CustomPainter {
   bool shouldRepaint(_BrandPainter o) => o.fill != fill || o.ring != ring;
 }
 
-/// Wraps a page's own floating action button. On phones the assistant's
-/// button sits in the same corner; while a wrapped button shows on the
-/// current tab and route, the assistant's moves up above it.
-class PageFab extends StatefulWidget {
-  const PageFab({super.key, this.visible = true, required this.child});
-
-  /// False while the page keeps the button but hides it (e.g. scaled to zero).
-  final bool visible;
-  final Widget child;
-
-  /// Height of the wrapped buttons (standard and extended FABs).
-  static const double height = 56;
-
-  /// Whether some page's button shows now.
-  static final shown = ValueNotifier(false);
-  static final _showing = <_PageFabState>{};
-
-  @override
-  State<PageFab> createState() => _PageFabState();
-}
-
-class _PageFabState extends State<PageFab> {
-  bool _on = false;
-
-  void _report(bool on) {
-    if (on == _on) return;
-    _on = on;
-    on ? PageFab._showing.add(this) : PageFab._showing.remove(this);
-    // Reported after the frame: the shell's button may not rebuild during this build.
-    WidgetsBinding.instance.addPostFrameCallback(
-      (_) => PageFab.shown.value = PageFab._showing.isNotEmpty,
-    );
-  }
-
-  @override
-  void dispose() {
-    _report(false);
-    super.dispose();
-  }
+/// The docked panel: it slides in from the launcher's edge, and an aurora
+/// edge brightens and turns while the bot works.
+class _DockedAssistant extends StatelessWidget {
+  const _DockedAssistant();
 
   @override
   Widget build(BuildContext context) {
-    // Hidden tabs run with tickers off; covered routes are not current.
-    _report(
-      widget.visible &&
-          TickerMode.valuesOf(context).enabled &&
-          (ModalRoute.isCurrentOf(context) ?? true),
-    );
-    return widget.child;
-  }
-}
-
-/// Holds the shell's own floating button clear of a page's: the page's keeps
-/// the corner and this one rises above it on the same right edge.
-class PageFabClearance extends StatelessWidget {
-  const PageFabClearance({super.key, required this.child});
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => ValueListenableBuilder<bool>(
-    valueListenable: PageFab.shown,
-    builder: (context, up, child) => AnimatedPadding(
-      padding: EdgeInsets.only(bottom: up ? PageFab.height + Space.md : 0),
-      duration: MediaQuery.disableAnimationsOf(context)
-          ? Duration.zero
-          : Motion.medium2,
-      curve: Motion.emphasized,
-      child: child,
-    ),
-    child: child,
-  );
-}
-
-/// Clean top-right pill button that re-expands the docked assistant panel in
-/// the exact same top-right position where the collapse button sits.
-class _AssistantTopRightPill extends StatelessWidget {
-  const _AssistantTopRightPill({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final a = context.watch<AssistantController>();
+    final busy = context.select<AssistantController, bool>((a) => a.busy);
     final cs = Theme.of(context).colorScheme;
-    final tt = Theme.of(context).textTheme;
-    return Semantics(
-      button: true,
-      label: l10n.botMoodLabel(a.botName, kBotMoodLabels[a.mood]!),
-      child: Tooltip(
-        message: a.botName,
-        child: Material(
-          color: cs.surfaceContainerLowest.withValues(alpha: 0.96),
-          elevation: 2,
-          shadowColor: cs.shadow.withValues(alpha: 0.14),
-          shape: StadiumBorder(
-            side: BorderSide(color: cs.outlineVariant.withValues(alpha: 0.65)),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: () => openAssistantPanel(context),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(
-                Space.xs + 2,
-                Space.xs,
-                Space.md,
-                Space.xs,
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  BotAvatar(
-                    size: 28,
-                    shape: a.botShape,
-                    color: a.botColor,
-                    mood: a.mood,
-                    followPointer: false,
-                  ),
-                  const SizedBox(width: Space.xs + 2),
-                  Text(
-                    a.botName,
-                    style: tt.labelLarge?.copyWith(
-                      color: cs.primary,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
-              ),
-            ),
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: Motion.durationOf(context, Motion.long2),
+      curve: Motion.emphasizedDecelerate,
+      builder: (context, t, child) => Opacity(
+        opacity: t,
+        child: Transform.translate(offset: Offset(24 * (1 - t), 0), child: child),
+      ),
+      child: AuroraEdge(
+        active: busy,
+        radius: Corners.xl,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(Corners.xl),
+          child: ColoredBox(
+            color: cs.surfaceContainerLow,
+            child: buildAssistantView(context, AssistantPlacement.docked),
           ),
         ),
       ),
