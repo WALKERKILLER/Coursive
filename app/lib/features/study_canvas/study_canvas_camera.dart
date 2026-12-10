@@ -21,7 +21,8 @@ extension _CanvasCamera on StudyCanvasState {
         stage == null ||
         !stage.contains(view.topLeft) ||
         !stage.contains(view.bottomRight)) {
-      if (_visibility.overview && _tool == StudyTool.pan) {
+      if ((_visibility.overview && _tool == StudyTool.pan) ||
+          (_denseAndroidScene && (_tool == StudyTool.pan || _pdfPinching))) {
         _worldLayout.value++;
       } else {
         _update(() {});
@@ -29,7 +30,12 @@ extension _CanvasCamera on StudyCanvasState {
     }
     _cullTimer?.cancel();
     _cullTimer = Timer(const Duration(milliseconds: 300), () {
-      if (mounted) _update(() {}); // Re-cull once the view settles.
+      if (!mounted) return;
+      if (_denseAndroidScene && _tool == StudyTool.pan) {
+        _worldLayout.value++;
+      } else {
+        _update(() {});
+      }
     });
   }
 

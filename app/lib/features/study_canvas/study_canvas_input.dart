@@ -569,6 +569,12 @@ extension _CanvasInput on StudyCanvasState {
       _finishTransform(cancel: e is PointerCancelEvent);
     }
     _contacts.cancelCardHold();
+    final cameraOnlyGesture =
+        _denseAndroidScene &&
+        _tool == StudyTool.pan &&
+        _gesturing.value &&
+        (_contacts.panCamera != null || _pdfPinching) &&
+        _drawingPointer == null;
     _contacts.touchPointers.remove(e.pointer);
     if (_pdfPinching && _contacts.touchPointers.isEmpty) {
       _pinching.value = false;
@@ -695,7 +701,7 @@ extension _CanvasInput on StudyCanvasState {
       _erasing = false;
       _contacts.pinchDistance = null;
       _scene.value++;
-      if (!repaintInkOnly) _update(() {});
+      if (!repaintInkOnly && !cameraOnlyGesture) _update(() {});
     }
   }
 }

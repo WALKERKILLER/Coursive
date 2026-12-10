@@ -15,6 +15,8 @@ extension _CanvasScene on StudyCanvasState {
     }
     final d = document;
     if (d == null) return const Center(child: CircularProgressIndicator());
+    _denseAndroidScene =
+        defaultTargetPlatform == TargetPlatform.android && studyDenseScene(d);
     for (final card in d.cards) {
       if (card.derivedAsideCard &&
           card.collapsed &&
@@ -59,7 +61,7 @@ extension _CanvasScene on StudyCanvasState {
                 builder: (context, pinching, canvas) => GlassBackdropScope(
                   enabled:
                       defaultTargetPlatform != TargetPlatform.android ||
-                      (!_writing && !pinching && !_denseAndroidScene(d)),
+                      (!_writing && !pinching && !_denseAndroidScene),
                   child: canvas!,
                 ),
               ),
@@ -138,10 +140,6 @@ extension _CanvasScene on StudyCanvasState {
     );
   }
 
-  bool _denseAndroidScene(StudyDocument d) =>
-      defaultTargetPlatform == TargetPlatform.android &&
-      (d.cards.length >= 32 || d.strokes.length >= 512);
-
   bool _runningAside(StudyCard card) =>
       card.canvasAside &&
       _conversationKeys[card.id]?.currentState?.busy == true;
@@ -204,6 +202,7 @@ extension _CanvasScene on StudyCanvasState {
   Widget _canvasWorld(
     StudyDocument d,
     Widget Function(StudyCard) overviewCard,
+    Widget Function(StudyCard) richCard,
   ) {
     final view = _visibleWorld;
     final cardStage = _visibility.layout(view, d.zoom);
@@ -214,7 +213,7 @@ extension _CanvasScene on StudyCanvasState {
     _localVideoKeys.removeWhere((id, _) => !cardIds.contains(id));
     _documentReaders.removeWhere((id, _) => !cardIds.contains(id));
     _localVideoTimes.removeWhere((id, _) => !cardIds.contains(id));
-    final denseScene = _denseAndroidScene(d);
+    final denseScene = _denseAndroidScene;
     final cachedStage = _motion.stage;
     final compactStage = denseScene || _visibility.overview;
     final retainStage =
@@ -263,6 +262,7 @@ extension _CanvasScene on StudyCanvasState {
       math.sqrt(1.25 * 1024 * 1024 / (stage.width * stage.height)),
     );
     Widget cardContents(StudyCard c) {
+      if (freezeWorld && c.readerCard) return richCard(c);
       final child = _card(c);
       if (freezeWorld ||
           cachedInkScene ||
@@ -451,8 +451,11 @@ extension _CanvasScene on StudyCanvasState {
     // layouts, and release cards as soon as they leave the mounted stage.
     // A workspace rebuild (including theme or locale changes) starts fresh.
     var faces = <(StudyCard, String, double, bool), Widget>{};
+    var readers = <StudyCard, Widget>{};
     Widget buildWorld(BuildContext context, int revision, Widget? child) {
       final previous = faces;
+      final previousReaders = readers;
+      readers = {};
       faces = {};
       return _canvasWorld(d, (card) {
         final title = _cardHeader(card);
@@ -462,7 +465,7 @@ extension _CanvasScene on StudyCanvasState {
         return faces[key] =
             previous[key] ??
             _overviewCard(card, title, size, selected);
-      });
+      }, (card) => readers[card] = previousReaders[card] ?? _card(card));
     }
 
     return RepaintBoundary(
