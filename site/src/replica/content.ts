@@ -1,0 +1,311 @@
+// What the replica shows: its interface strings and a small demo library.
+// The Chinese interface strings are the app's own (app/lib/l10n/app_zh.arb);
+// Traditional Chinese is converted from them at build time (see i18n/tw.ts).
+// Demo courses and people are invented and name no real institution.
+
+export interface Line { t: number; text: string }
+export interface Chapter { t: number; title: string }
+
+const zh = {
+  nav: { home: '首页', library: '资料', schedule: '日程', tasks: '定时', downloads: '下载', plugins: '插件', settings: '设置', notifications: '通知' },
+  greeting: { night: '夜深了', morning: '早上好', afternoon: '下午好', evening: '晚上好', named: '{g}，' },
+  weekdays: ['周日', '周一', '周二', '周三', '周四', '周五', '周六'],
+  weekShort: ['一', '二', '三', '四', '五', '六', '日'],
+  monthDay: '{m}月{d}日',
+  monthTitle: '{y}年{m}月',
+  monthShort: '{m}月',
+  quote: { text: '不积跬步，无以至千里；不积小流，无以成江海。', by: '——《荀子·劝学》' },
+  home: {
+    canvases: '最近画布', newCanvas: '新建画布', newCanvasHint: '空白或拖入文件', cards: '{n} 张卡片', justNow: '刚刚',
+    continue: '继续学习', upNext: '接下来', daysLeft: '还有 {n} 天', downloads: '没有进行中的下载',
+  },
+  dash: {
+    noon: '中午好', todayDue: '今天还有 {n} 项待办', todayClear: '今天没有待办', resume: '继续播放', import: '导入文件', all: '全部', stats: '统计',
+    thisWeek: '本周', streak: '连续学习', longest: '最长连续', less: '少', more: '多', termCourses: '本学期课程', lectures: '{n} 节', lectureBadge: '课次',
+    drafts: '{n} 个待审草稿', nextQuote: '换一句', dlActive: '个下载进行中', dlIdle: '没有进行中的下载', customize: '自定义首页', assistant: '助手', schedule: '日程',
+    hm: '{h} 小时 {m} 分', days: '{n} 天', month: '{m}月', heatRows: ['周一', '周三', '周五'], ago: { h: '{n} 小时前', d: '{n} 天前', y: '昨天' },
+    edit: {
+      title: '编辑首页', hint: '拖动模块排列，点右下角调整大小，点左上角移除。按 Esc 完成。', hintTouch: '按住模块拖动排列，点右下角调整大小，点左上角移除。',
+      add: '添加模块', allShown: '所有模块都已在首页上', none: '首页还没有模块', reset: '恢复默认', done: '完成', rail: '侧边栏', dock: '底栏',
+      remove: '移除「{t}」', resize: '调整大小', wasReset: '首页已恢复默认布局', undo: '撤销',
+    },
+    sizes: { small: '小方块', tall: '竖条', wide: '长条', large: '大方块', banner: '横幅', hero: '大横幅' },
+    modules: {
+      greeting: ['问候', '头像、日期和问候语'], quote: ['一言', '一句话，点引号换一句'], canvases: ['最近画布', '最近打开的画布，可拖入文件新建'],
+      continueWatching: ['继续学习', '最近看过的课，接着上次的进度'], upNext: ['接下来', '两周内要交的作业和日程'], downloads: ['下载', '正在进行的下载和进度'],
+      quickActions: ['快捷操作', '新建画布、导入文件、助手和日程'], activity: ['学习足迹', '本周学习时长、连续天数和热力图'], courses: ['本学期课程', '本学期最近学过的课程'],
+    } as Record<string, [string, string]>,
+  },
+  library: {
+    search: '搜索文件名；同时检索文字稿与笔记正文', count: '{n} 门课程', sort: '最近学习', pinned: '已置顶', term: '2026 秋',
+    lectures: '{n} 节', empty: '没有找到“{q}”', clear: '清除搜索',
+  },
+  course: {
+    canvases: '关联画布', newCanvas: '新建本课画布', textNotes: '文字笔记', files: '课程文件', recordings: '录播与课次 · {n} 节课',
+    oldestFirst: '第一节在前', batch: '批量下载', unscheduled: '未排期', start: '开始学习', continue: '继续学习',
+    stats: ['{n} 节', '本地 {n} 节', '学习进度 {n}%'], session: '第 {n} 节 · 1 小时 30 分',
+  },
+  lecture: {
+    tabs: ['大纲', '文字稿', '资料', '笔记', '助手'], review: 'AI 审校', showReview: '显示 AI 旁注',
+    reviewHint: '保留原文，自动检查整节课的疑似识别错误。', find: '在文字稿中查找', todo: '待办 · 复习 SIFT 描述子 · 明天',
+    noMatch: '没有找到“{q}”', notesEmpty: '在播放时按 N 记一笔，笔记会带上当前时间。', materials: ['第 5 讲 特征描述.pdf', 'SIFT 原论文笔记.md'],
+    ask: '问问这节课', speed: '1.0×',
+  },
+  schedule: { title: '日程', pending: '{n} 项待办', todo: '待办', all: '全部', empty: '这天没有安排', add: '添加', kinds: { review: '待办', deadline: '截止', exam: '考试' }, new: '新建' },
+  tasks: {
+    title: '定时任务', subtitle: '按计划在新对话里复盘、出题、汇总截止事项', tabs: ['任务', '运行记录'], new: '新建任务',
+    items: [
+      { title: '每周复盘', when: '每周日 21:00', what: '回顾本周看过的课，整理成一页笔记' },
+      { title: '考前出题', when: '考试前 3 天 9:00', what: '按考试范围出 10 道练习题' },
+      { title: '截止提醒', when: '每天 8:00', what: '汇总三天内的截止事项' },
+    ],
+  },
+  downloads: { title: '下载', active: '进行中', done: '已完成', speed: '{s}/s', items: ['第 6 讲 · 特征匹配与图像拼接', '第 5 讲 · 特征描述'] },
+  plugins: {
+    title: '插件', subtitle: '让助手学会新本事：换一种方式讲题、把笔记画成导图、连接你常用的工具', discover: '发现', installedTab: '已安装',
+    sources: '来源', search: '搜索插件', all: '全部', market: '来源插件', official: 'Coursive 官方', community: '社区插件',
+    install: '安装', installed: '已安装', verifying: '正在下载并校验…', version: '版本 {v}', published: '发布于 {d}', homepage: '主页',
+    more: '想要更多？允许第三方插件后，可以添加社区的插件目录，或从文件夹、npm、Git 安装。安装前都会列出它需要的权限。', allow: '允许',
+    empty: '暂时无法读取插件目录', close: '关闭', noMatch: '没有找到插件', count: '{n} 个已安装 · 全部启用',
+    none: '还没有安装插件', noneBody: '在「发现」里挑几个：换一种方式讲题、把笔记画成导图、连接你常用的工具。', goDiscover: '去发现',
+    categories: { notes: '笔记', visualize: '可视化', review: '复习', programming: '编程', connector: '连接器', tutor: '学习方式', assignment: '作业' } as Record<string, string>,
+  },
+  settings: {
+    title: '设置', search: '搜索设置',
+    sections: [
+      ['账户与来源', '个人资料、来源插件'], ['外观与播放', '主题、字体、播放器'], ['助手与插件', '模型、Bot、插件'], ['下载与转写', '下载速度、语音转写、课件解析'],
+      ['知识库', '课程库位置、文件夹命名和导出'], ['数据与同步', 'WebDAV 同步、备份恢复、存储空间'], ['通知', '新回放、新课次与自动检查'], ['诊断', '后台状态与日志'],
+    ],
+    theme: '主题', themeModes: ['跟随系统', '浅色', '深色'], seed: '主题色',
+    seeds: ['湛蓝', '黛青', '松绿', '琥珀', '朱砂', '海棠', '藤紫', '石墨'],
+    glass: '液态玻璃', glassHint: '导航和浮动面板半透明', profileHint: '昵称、头像与首页偏好会随学习数据同步', editProfile: '编辑个人资料',
+    sources: '来源', noSources: '未安装来源插件', onboarding: '重新打开新手引导',
+  },
+  assistant: {
+    name: '小 C', mood: '在这儿', scope: '当前：{c}', auto: '自动', input: '问点什么…', model: 'deepseek-chat',
+    hello: '我能看到你正在看的课。问我这节课的内容，或者让我整理笔记、出题。',
+    thinking: '正在看第 5 讲的文字稿…', saved: '已保存为笔记', undo: '撤销', undone: '已撤销', cite: '第 5 讲 · {t}',
+    demoOnly: '这是一段演示对话，试试下面的问题。',
+    prompts: ['SIFT 为什么对旋转不敏感？', '把第 5 讲整理成提纲', '出 3 道练习题'],
+    answers: [
+      '它先在关键点周围算出一个主方向，再让所有梯度都相对这个方向计算。图像整体旋转时，主方向跟着转，描述子本身不变。',
+      '第 5 讲 · 特征描述\n1. 回顾特征检测\n2. SIFT 描述子：16×16 邻域，4×4 小格，8 个方向\n3. 旋转与尺度不变性：主方向\n4. 小结',
+      '1. SIFT 描述子有多少维？为什么？\n2. 归一化解决了哪种变化？\n3. 主方向是怎么算出来的？',
+    ],
+  },
+  canvas: {
+    title: 'SIFT 复习', saved: '已保存到本机', drawHint: '选一支笔，在画布上写写画画',
+    tools: {
+      back: '返回', index: '页面与材料索引', shelf: '课次素材', chat: 'AI 对话', files: '资料', undo: '撤销', redo: '重做', hand: '移动', select: '选择',
+      text: '文字笔记', image: '图片', layers: '图层', shot: '截图', more: '更多', palette: '调色板', zoomIn: '放大', zoomOut: '缩小', fit: '显示全部材料',
+      pens: ['钢笔', '圆珠笔', '铅笔', '记号笔', '荧光笔', '橡皮', '套索'],
+    },
+    video: '第 5 讲 · 特征描述',
+    handout: {
+      title: '讲义 · 特征描述', heading: 'SIFT 描述子', mastery: '学习中',
+      items: [{ t: 600, text: '回顾特征检测' }, { t: 618, text: '16×16 邻域，分成 4×4 个小格' }, { t: 636, text: '128 维向量与归一化' }, { t: 654, text: '主方向与旋转不变性' }] as Line[],
+      note: '每格统计 8 个方向的梯度直方图，', mark: '光照变化靠归一化抵消。',
+    },
+    pdf: { title: '第 5 讲 特征描述.pdf', page: '2 / 18', ink: '= 128 维！' },
+    excerpt: { title: '摘录', at: 627 },
+    quiz: { title: '练习', q: 'SIFT 描述子有多少维？', options: ['64', '128', '256'], answer: 1, right: '答对了：4×4 个小格 × 8 个方向 = 128。', wrong: '再想想：4×4 个小格，每格 8 个方向。' },
+    actions: { ask: '问 AI', excerpt: '摘录', link: '关联', shot: '附上截图' },
+    ask: {
+      prompt: '为什么要分成 4×4 个小格？', image: '附选区图', aside: '旁问', reading: '正在阅读…', keep: '留在画布', kept: '已在画布', input: '就画布上的资料提问',
+      answer: '分成小格能保留关键点周围的空间布局，同时容忍小的位移[1]。每格只统计 8 个方向的梯度[2]，整块邻域就得到 4×4×8 = 128 维的向量[3]。',
+    },
+    shelf: { title: '课次素材', add: '放到画布' },
+  },
+  demo: {
+    term: '2026 秋',
+    courses: {
+      cv: ['计算机视觉', '林老师'], fluid: ['海洋流体力学', '周老师'], arch: ['计算机组成原理', '陈老师'], aiphys: ['人工智能与物理学', '许老师'],
+      prob: ['概率论与数理统计', '王老师'], rs: ['海洋遥感', '赵老师'], audio: ['音响技术', '何老师'], lab: ['现代分析测试技术', '孙老师'],
+    } as Record<string, [string, string]>,
+    lecture: '第 {n} 讲 · {t}',
+    lectures: ['绪论', '图像形成', '滤波与边缘', '特征检测', '特征描述', '特征匹配与图像拼接', '相机标定', '立体视觉'],
+    quotes: [['学而不思则罔，思而不学则殆。', '——《论语·为政》'], ['纸上得来终觉浅，绝知此事要躬行。', '——陆游《冬夜读书示子聿》'], ['博学之，审问之，慎思之，明辨之，笃行之。', '——《礼记·中庸》']] as [string, string][],
+    recent: [{ c: 'cv', n: 5, pos: 627, dur: 5400 }, { c: 'prob', n: 7, pos: 2310, dur: 5400, t: '条件概率与独立性' }, { c: 'fluid', n: 3, pos: 4020, dur: 5400, t: '边界层' }, { c: 'cv', n: 4, pos: 5400, dur: 5400 }, { c: 'arch', n: 6, pos: 900, dur: 5400, t: '流水线' }] as { c: string; n: number; pos: number; dur: number; t?: string }[],
+    desk: [
+      { title: 'SIFT 复习', course: 'cv', cards: 5, ago: 0, pinned: true },
+      { title: '第 5 讲 · 特征描述', course: 'cv', cards: 3, ago: 2, lecture: true },
+      { title: '贝叶斯公式推导', course: 'prob', cards: 3, ago: 26, drafts: 2 },
+      { title: '期中复习提纲', cards: 4, ago: 50 },
+      { title: '边界层笔记', course: 'fluid', cards: 2, ago: 120 },
+    ] as { title: string; course?: string; cards: number; ago: number; pinned?: boolean; lecture?: boolean; drafts?: number }[],
+    canvases: ['SIFT 复习', '贝叶斯公式推导'],
+    schedule: ['复习 SIFT 描述子', '作业 3：图像拼接', '期中测验'],
+    chapters: [{ t: 600, title: '回顾特征检测' }, { t: 618, title: 'SIFT 描述子' }, { t: 654, title: '旋转与尺度不变性' }, { t: 690, title: '小结' }] as Chapter[],
+    transcript: [
+      { t: 600, text: '好，我们开始今天的内容。上节课讲了特征检测，今天讲特征描述。' },
+      { t: 609, text: '一个好的描述子要对旋转、尺度和光照变化保持稳定。' },
+      { t: 618, text: '先看 SIFT：在关键点周围取 16×16 的邻域。' },
+      { t: 627, text: '把邻域分成 4×4 个小格，每格统计 8 个方向的梯度直方图。' },
+      { t: 636, text: '这样得到 128 维的向量，再做归一化。' },
+      { t: 645, text: '归一化之后，光照的整体变化就被抵消掉了。' },
+      { t: 654, text: '那旋转怎么办？我们先算一个主方向。' },
+      { t: 663, text: '所有梯度都相对这个主方向来计算，旋转不变性就有了。' },
+      { t: 672, text: '尺度呢？关键点检测时已经给出了尺度，邻域按这个尺度取。' },
+      { t: 681, text: '所以同一个角点，放大缩小以后取到的是同一块内容。' },
+      { t: 690, text: '下面我们看一个匹配的例子。' },
+      { t: 699, text: '两张图各提取描述子，按欧氏距离找最近邻。' },
+    ] as Line[],
+    slides: ['回顾：特征检测', 'SIFT 描述子', '主方向', '小结'],
+    slideNotes: ['角点：两个方向上都有明显变化', '16×16 邻域 → 4×4 小格 × 8 方向 = 128 维', '梯度都相对主方向计算', '描述子对旋转、尺度、光照稳定'],
+    cards: ['邻域分成 4×4 小格，每格 8 个方向', '主方向 → 旋转不变'],
+  },
+};
+
+export type ReplicaText = typeof zh;
+
+const en: ReplicaText = {
+  nav: { home: 'Home', library: 'Library', schedule: 'Schedule', tasks: 'Tasks', downloads: 'Downloads', plugins: 'Plugins', settings: 'Settings', notifications: 'Notifications' },
+  greeting: { night: 'Up late', morning: 'Good morning', afternoon: 'Good afternoon', evening: 'Good evening', named: '{g}, ' },
+  weekdays: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
+  weekShort: ['M', 'T', 'W', 'T', 'F', 'S', 'S'],
+  monthDay: '{M} {d}',
+  monthTitle: '{M} {y}',
+  monthShort: '{M}',
+  quote: { text: 'A journey of a thousand miles is made of single steps; rivers and seas are made of small streams.', by: '— Xunzi, An Exhortation to Learning' },
+  home: {
+    canvases: 'Recent canvases', newCanvas: 'New canvas', newCanvasHint: 'Start blank or drop a file', cards: '{n} cards', justNow: 'just now',
+    continue: 'Continue learning', upNext: 'Up next', daysLeft: 'in {n} days', downloads: 'No downloads in progress',
+  },
+  dash: {
+    noon: 'Good day', todayDue: '{n} to do today', todayClear: 'Nothing due today', resume: 'Resume', import: 'Import files', all: 'All', stats: 'Statistics',
+    thisWeek: 'This week', streak: 'Streak', longest: 'Longest streak', less: 'Less', more: 'More', termCourses: 'This term', lectures: '{n} lectures', lectureBadge: 'Lecture',
+    drafts: '{n} drafts to review', nextQuote: 'Another quote', dlActive: 'downloading', dlIdle: 'No downloads in progress', customize: 'Customise home', assistant: 'Assistant', schedule: 'Schedule',
+    hm: '{h} h {m} min', days: '{n} days', month: '{M}', heatRows: ['Mon', 'Wed', 'Fri'], ago: { h: '{n} h ago', d: '{n} days ago', y: 'yesterday' },
+    edit: {
+      title: 'Edit home', hint: 'Drag tiles to arrange them, use the corner chip to resize, and the badge to remove. Press Esc when done.', hintTouch: 'Hold a tile to move it, use the corner chip to resize, and the badge to remove.',
+      add: 'Add a tile', allShown: 'Every tile is already on your home page', none: 'Your home page has no tiles', reset: 'Reset', done: 'Done', rail: 'Sidebar', dock: 'Bottom bar',
+      remove: 'Remove “{t}”', resize: 'Resize', wasReset: 'Home layout reset', undo: 'Undo',
+    },
+    sizes: { small: 'Small', tall: 'Tall', wide: 'Wide', large: 'Large', banner: 'Banner', hero: 'Large banner' },
+    modules: {
+      greeting: ['Greeting', 'Your avatar, the date and a greeting'], quote: ['Quote', 'A line to read; tap the mark for another'], canvases: ['Recent canvases', 'Canvases you opened lately; drop files to start one'],
+      continueWatching: ['Continue learning', 'Lectures you watched lately, from where you stopped'], upNext: ['Up next', 'Assignments and plans for the next two weeks'], downloads: ['Downloads', 'Downloads in progress'],
+      quickActions: ['Quick actions', 'New canvas, import files, assistant and schedule'], activity: ['Study activity', 'Time this week, streaks and a heatmap'], courses: ['This term', 'Courses you studied lately this term'],
+    },
+  },
+  library: {
+    search: 'Search file names, transcripts and notes', count: '{n} courses', sort: 'Recently studied', pinned: 'Pinned', term: 'Fall 2026',
+    lectures: '{n} lectures', empty: 'Nothing matches “{q}”', clear: 'Clear search',
+  },
+  course: {
+    canvases: 'Canvases', newCanvas: 'New canvas for this course', textNotes: 'Text notes', files: 'Course files', recordings: 'Recordings · {n} lectures',
+    oldestFirst: 'Oldest first', batch: 'Download several', unscheduled: 'Unscheduled', start: 'Start learning', continue: 'Continue learning',
+    stats: ['{n} lectures', '{n} on this device', '{n}% studied'], session: 'Session {n} · 1 h 30 min',
+  },
+  lecture: {
+    tabs: ['Outline', 'Transcript', 'Files', 'Notes', 'Assistant'], review: 'AI review', showReview: 'Show AI notes',
+    reviewHint: 'Keeps the original and flags likely recognition errors across the lecture.', find: 'Find in transcript', todo: 'To-do · Review SIFT descriptors · Tomorrow',
+    noMatch: 'Nothing matches “{q}”', notesEmpty: 'Press N while watching to take a note at the current time.', materials: ['Lecture 5 Feature description.pdf', 'Notes on the SIFT paper.md'],
+    ask: 'Ask about this lecture', speed: '1.0×',
+  },
+  schedule: { title: 'Schedule', pending: '{n} to do', todo: 'To do', all: 'All', empty: 'Nothing planned for this day', add: 'Add', kinds: { review: 'To do', deadline: 'Due', exam: 'Exam' }, new: 'New' },
+  tasks: {
+    title: 'Scheduled tasks', subtitle: 'Reviews, quizzes and deadline round-ups that run on a schedule, each in a new chat', tabs: ['Tasks', 'Runs'], new: 'New task',
+    items: [
+      { title: 'Weekly review', when: 'Sundays at 21:00', what: 'Go over the week’s lectures and write a one-page summary' },
+      { title: 'Exam practice', when: '3 days before an exam, 9:00', what: 'Write 10 practice questions on the exam topics' },
+      { title: 'Deadline round-up', when: 'Every day at 8:00', what: 'List everything due in the next three days' },
+    ],
+  },
+  downloads: { title: 'Downloads', active: 'In progress', done: 'Finished', speed: '{s}/s', items: ['Lecture 6 · Feature matching and stitching', 'Lecture 5 · Feature description'] },
+  plugins: {
+    title: 'Plugins', subtitle: 'Teach the assistant new skills: other ways to explain, notes drawn as mind maps, the tools you already use', discover: 'Discover', installedTab: 'Installed',
+    sources: 'Sources', search: 'Search plugins', all: 'All', market: 'Course sources', official: 'Coursive official', community: 'Community',
+    install: 'Install', installed: 'Installed', verifying: 'Downloading and verifying…', version: 'Version {v}', published: 'Published {d}', homepage: 'Homepage',
+    more: 'Want more? Allow third-party plugins to add community catalogs, or install from a folder, npm or Git. Each install lists the permissions it needs first.', allow: 'Allow',
+    empty: 'The plugin catalog couldn’t be loaded', close: 'Close', noMatch: 'No plugins found', count: '{n} installed · all on',
+    none: 'No plugins installed yet', noneBody: 'Pick a few in Discover: other ways to explain, notes drawn as mind maps, the tools you already use.', goDiscover: 'Go to Discover',
+    categories: { notes: 'Notes', visualize: 'Visualize', review: 'Review', programming: 'Programming', connector: 'Connectors', tutor: 'Tutoring', assignment: 'Assignments' },
+  },
+  settings: {
+    title: 'Settings', search: 'Search settings',
+    sections: [
+      ['Account and sources', 'Profile, source plugins'], ['Appearance and playback', 'Theme, fonts, player'], ['Assistant and plugins', 'Models, bot, plugins'], ['Downloads and transcription', 'Speed, speech recognition, slides'],
+      ['Library', 'Location, folder names, export'], ['Data and sync', 'WebDAV sync, backup, storage'], ['Notifications', 'New recordings and lectures'], ['Diagnostics', 'Background status and logs'],
+    ],
+    theme: 'Theme', themeModes: ['System', 'Light', 'Dark'], seed: 'Accent colour',
+    seeds: ['Azure', 'Teal', 'Pine', 'Amber', 'Cinnabar', 'Begonia', 'Wisteria', 'Graphite'],
+    glass: 'Liquid glass', glassHint: 'Translucent navigation and floating panels', profileHint: 'Your nickname, avatar and home layout sync with your study data', editProfile: 'Edit profile',
+    sources: 'Sources', noSources: 'No source plugins installed', onboarding: 'Show the welcome guide again',
+  },
+  assistant: {
+    name: 'Little C', mood: 'Here', scope: 'Current: {c}', auto: 'Auto', input: 'Ask something…', model: 'deepseek-chat',
+    hello: 'I can see the lecture you’re on. Ask about it, or have me write an outline or a quiz.',
+    thinking: 'Reading the transcript of lecture 5…', saved: 'Saved as a note', undo: 'Undo', undone: 'Undone', cite: 'Lecture 5 · {t}',
+    demoOnly: 'This is a demo conversation. Try one of the questions below.',
+    prompts: ['Why is SIFT unaffected by rotation?', 'Outline lecture 5', 'Write 3 practice questions'],
+    answers: [
+      'It first finds a dominant orientation around the keypoint, then measures every gradient relative to it. When the whole image turns, that orientation turns too, so the descriptor stays the same.',
+      'Lecture 5 · Feature description\n1. Recap of feature detection\n2. The SIFT descriptor: a 16×16 patch, 4×4 cells, 8 orientations\n3. Rotation and scale invariance: the dominant orientation\n4. Summary',
+      '1. How many dimensions does a SIFT descriptor have, and why?\n2. Which change does normalisation cancel out?\n3. How is the dominant orientation found?',
+    ],
+  },
+  canvas: {
+    title: 'SIFT review', saved: 'Saved on this device', drawHint: 'Pick a pen and write on the canvas',
+    tools: {
+      back: 'Back', index: 'Pages and materials', shelf: 'Lecture materials', chat: 'AI chat', files: 'Files', undo: 'Undo', redo: 'Redo', hand: 'Move', select: 'Select',
+      text: 'Text note', image: 'Image', layers: 'Layers', shot: 'Screenshot', more: 'More', palette: 'Colours', zoomIn: 'Zoom in', zoomOut: 'Zoom out', fit: 'Show everything',
+      pens: ['Fountain pen', 'Ballpoint', 'Pencil', 'Marker', 'Highlighter', 'Eraser', 'Lasso'],
+    },
+    video: 'Lecture 5 · Feature description',
+    handout: {
+      title: 'Handout · Feature description', heading: 'The SIFT descriptor', mastery: 'Learning',
+      items: [{ t: 600, text: 'Recap: feature detection' }, { t: 618, text: 'A 16×16 patch in 4×4 cells' }, { t: 636, text: '128 dimensions, normalised' }, { t: 654, text: 'Dominant orientation and rotation' }],
+      note: 'Each cell holds a histogram of 8 gradient directions; ', mark: 'normalising cancels lighting changes.',
+    },
+    pdf: { title: 'Lecture 5 Feature description.pdf', page: '2 / 18', ink: '= 128-D!' },
+    excerpt: { title: 'Excerpt', at: 627 },
+    quiz: { title: 'Practice', q: 'How many dimensions does a SIFT descriptor have?', options: ['64', '128', '256'], answer: 1, right: 'Right: 4×4 cells × 8 directions = 128.', wrong: 'Not quite: 4×4 cells, 8 directions each.' },
+    actions: { ask: 'Ask AI', excerpt: 'Excerpt', link: 'Link', shot: 'Attach screenshot' },
+    ask: {
+      prompt: 'Why split the patch into 4×4 cells?', image: 'Attach selection', aside: 'Aside', reading: 'Reading…', keep: 'Keep on canvas', kept: 'On the canvas', input: 'Ask about what’s on the canvas',
+      answer: 'Cells keep the layout around the keypoint while tolerating small shifts[1]. Each cell only counts 8 gradient directions[2], so the whole patch becomes a 4×4×8 = 128-dimensional vector[3].',
+    },
+    shelf: { title: 'Lecture materials', add: 'Add to canvas' },
+  },
+  demo: {
+    term: 'Fall 2026',
+    courses: {
+      cv: ['Computer Vision', 'Dr. Lin'], fluid: ['Ocean Fluid Dynamics', 'Dr. Zhou'], arch: ['Computer Organization', 'Dr. Chen'], aiphys: ['AI and Physics', 'Dr. Xu'],
+      prob: ['Probability and Statistics', 'Dr. Wang'], rs: ['Ocean Remote Sensing', 'Dr. Zhao'], audio: ['Audio Engineering', 'Dr. He'], lab: ['Analytical Instruments', 'Dr. Sun'],
+    },
+    lecture: 'Lecture {n} · {t}',
+    lectures: ['Introduction', 'Image formation', 'Filtering and edges', 'Feature detection', 'Feature description', 'Matching and stitching', 'Camera calibration', 'Stereo vision'],
+    quotes: [['Learning without thought is labour lost; thought without learning is perilous.', '— The Analects'], ['What you learn from books stays shallow; to know a thing, do it.', '— Lu You'], ['Study widely, ask carefully, think it through, judge clearly, then act on it.', '— The Doctrine of the Mean']],
+    recent: [{ c: 'cv', n: 5, pos: 627, dur: 5400 }, { c: 'prob', n: 7, pos: 2310, dur: 5400, t: 'Conditional probability' }, { c: 'fluid', n: 3, pos: 4020, dur: 5400, t: 'Boundary layers' }, { c: 'cv', n: 4, pos: 5400, dur: 5400 }, { c: 'arch', n: 6, pos: 900, dur: 5400, t: 'Pipelining' }],
+    desk: [
+      { title: 'SIFT review', course: 'cv', cards: 5, ago: 0, pinned: true },
+      { title: 'Lecture 5 · Feature description', course: 'cv', cards: 3, ago: 2, lecture: true },
+      { title: 'Deriving Bayes’ rule', course: 'prob', cards: 3, ago: 26, drafts: 2 },
+      { title: 'Midterm outline', cards: 4, ago: 50 },
+      { title: 'Boundary layer notes', course: 'fluid', cards: 2, ago: 120 },
+    ],
+    canvases: ['SIFT review', 'Deriving Bayes’ rule'],
+    schedule: ['Review SIFT descriptors', 'Assignment 3: image stitching', 'Midterm quiz'],
+    chapters: [{ t: 600, title: 'Recap: feature detection' }, { t: 618, title: 'The SIFT descriptor' }, { t: 654, title: 'Rotation and scale' }, { t: 690, title: 'Summary' }],
+    transcript: [
+      { t: 600, text: 'Right, let’s begin. Last time we covered feature detection; today it’s feature description.' },
+      { t: 609, text: 'A good descriptor stays stable under rotation, scale and lighting changes.' },
+      { t: 618, text: 'Take SIFT first: a 16 by 16 patch around the keypoint.' },
+      { t: 627, text: 'Split the patch into 4 by 4 cells, each with a histogram of 8 gradient directions.' },
+      { t: 636, text: 'That gives a 128-dimensional vector, which we then normalise.' },
+      { t: 645, text: 'After normalising, an overall change in lighting cancels out.' },
+      { t: 654, text: 'What about rotation? First we find a dominant orientation.' },
+      { t: 663, text: 'Every gradient is measured relative to it, and that gives rotation invariance.' },
+      { t: 672, text: 'And scale? Detection already gives each keypoint a scale, and the patch follows it.' },
+      { t: 681, text: 'So the same corner covers the same content when the image is zoomed.' },
+      { t: 690, text: 'Now let’s look at a matching example.' },
+      { t: 699, text: 'Extract descriptors from both images and pair nearest neighbours by Euclidean distance.' },
+    ],
+    slides: ['Recap: feature detection', 'The SIFT descriptor', 'Dominant orientation', 'Summary'],
+    slideNotes: ['Corners change in both directions', '16×16 patch → 4×4 cells × 8 directions = 128-D', 'Gradients relative to the dominant orientation', 'Stable under rotation, scale and lighting'],
+    cards: ['4×4 cells, 8 directions each', 'Dominant orientation → rotation invariance'],
+  },
+};
+
+export const replicaText = { en, zh };

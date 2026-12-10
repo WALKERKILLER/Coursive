@@ -1,0 +1,80 @@
+/* Shared pieces of the replica, sized with the app's tokens (app/lib/theme/tokens.dart)
+   and the M3 type scale the app's theme uses. Everything is scoped under .rp. */
+.rp {
+  --glass: rgba(var(--mdui-color-surface-container-lowest), .62);
+  --glass-panel: rgba(var(--mdui-color-surface-container-lowest), .78);
+  --glass-blur: blur(16px) saturate(1.8);
+  --glass-shadow: 0 6px 12px rgb(0 0 0 / .1);
+  --glass-rim: inset 0 0 0 .5px rgb(255 255 255 / .7), inset 0 1px 0 rgb(255 255 255 / .55);
+  --state: currentColor;
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  height: 100%;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 20px;
+  letter-spacing: .01em;
+  color: var(--c-on-surface);
+  background: var(--c-surface);
+  container: rp / inline-size;
+  -webkit-tap-highlight-color: transparent;
+  cursor: default;
+  user-select: none;
+}
+.mdui-theme-dark .rp {
+  --glass: color-mix(in srgb, color-mix(in srgb, rgb(var(--mdui-color-surface-container-high)) 65%, rgb(var(--mdui-color-surface-bright))) 58%, transparent);
+  --glass-panel: color-mix(in srgb, color-mix(in srgb, rgb(var(--mdui-color-surface-container-high)) 65%, rgb(var(--mdui-color-surface-bright))) 74%, transparent);
+  --glass-blur: blur(16px) saturate(1.5);
+  --glass-shadow: 0 6px 12px rgb(0 0 0 / .42);
+  --glass-rim: inset 0 0 0 .5px rgb(255 255 255 / .14), inset 0 1px 0 rgb(255 255 255 / .1);
+}
+.rp *, .rp *::before, .rp *::after { box-sizing: border-box; }
+.rp button { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; text-align: inherit; letter-spacing: inherit; }
+.rp input { font: inherit; color: inherit; background: none; border: 0; outline: 0; padding: 0; min-width: 0; }
+.rp input::placeholder { color: var(--c-on-surface-variant); opacity: 1; }
+.rp :focus-visible { outline: 2px solid var(--c-primary); outline-offset: 2px; }
+.rp p, .rp h2, .rp h3, .rp ul, .rp ol { margin: 0; padding: 0; }
+.rp li { list-style: none; }
+
+.rp .glass { background: var(--glass); backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur); box-shadow: var(--glass-shadow), var(--glass-rim); }
+
+/* M3 type scale */
+.rp .hl-m { font-size: 28px; line-height: 36px; font-weight: 400; letter-spacing: 0; }
+.rp .hl-s { font-size: 24px; line-height: 32px; font-weight: 400; letter-spacing: 0; }
+.rp .ti-l { font-size: 22px; line-height: 28px; font-weight: 500; letter-spacing: 0; }
+.rp .ti-m { font-size: 16px; line-height: 24px; font-weight: 500; letter-spacing: .01em; }
+.rp .ti-s { font-size: 14px; line-height: 20px; font-weight: 500; }
+.rp .bo-l { font-size: 16px; line-height: 24px; }
+.rp .bo-m { font-size: 14px; line-height: 20px; }
+.rp .bo-s { font-size: 12px; line-height: 16px; letter-spacing: .03em; }
+.rp .la-l { font-size: 14px; line-height: 20px; font-weight: 500; }
+.rp .la-m { font-size: 12px; line-height: 16px; font-weight: 500; letter-spacing: .04em; }
+.rp .la-s { font-size: 11px; line-height: 16px; font-weight: 500; letter-spacing: .04em; }
+.rp .var { color: var(--c-on-surface-variant); }
+.rp .num { font-variant-numeric: tabular-nums; }
+.rp .ell { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+
+/* State layers: 8 % on hover, 10 % pressed, as M3. */
+.rp .st { position: relative; overflow: hidden; }
+.rp .st::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: var(--state); opacity: 0; pointer-events: none; transition: opacity .15s linear; }
+.rp .st:hover::after { opacity: .08; }
+.rp .st:active::after { opacity: .1; }
+
+.rp .ib { width: 40px; height: 40px; border-radius: 999px; display: inline-grid; place-items: center; color: var(--c-on-surface-variant); flex: none; }
+.rp .ib.on { color: var(--c-primary); }
+.rp .btn { height: 40px; padding: 0 24px; border-radius: 999px; display: inline-flex; align-items: center; gap: 8px; font-weight: 500; flex: none; white-space: nowrap; transition: scale .15s var(--ease-emphasized); }
+.rp .btn:active { scale: .96; }
+.rp .btn.icon { padding-left: 16px; }
+.rp .btn.filled { background: var(--c-primary); color: var(--c-on-primary); }
+.rp .btn.tonal { background: var(--c-secondary-container); color: var(--c-on-secondary-container); }
+.rp .btn.text { padding: 0 12px; color: var(--c-primary); }
+.rp .chip { height: 32px; padding: 0 12px; border-radius: 8px; display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--c-outline-variant); font-weight: 500; white-space: nowrap; }
+.rp .chip.sel { background: var(--c-secondary-container); color: var(--c-on-secondary-container); border-color: transparent; }
+.rp .seg { display: inline-flex; height: 40px; border: 1px solid var(--c-outline); border-radius: 999px; overflow: hidden; flex: none; }
+.rp .seg > button { padding: 0 16px; display: inline-flex; align-items: center; gap: 8px; font-weight: 500; transition: background-color .2s var(--ease-emphasized); }
+.rp .seg > button + button { border-left: 1px solid var(--c-outline); }
+.rp .seg > button.sel { background: var(--c-secondary-container); color: var(--c-on-secondary-container); }
+.rp .tile { background: var(--c-surface-low); border-radius: 28px; }
+.rp .badge-ic { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; background: var(--c-secondary-container); color: var(--c-on-secondary-container); flex: none; }
+.rp .scroll { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--c-outline-variant) transparent; }

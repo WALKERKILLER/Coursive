@@ -29,6 +29,7 @@ The app finds the daemon through `COURSIVE_DAEMON`, `COURSIVE_AGENT` and `COURSI
 | `daemon/` | Local HTTP API and event stream, library and index, jobs, credential vault, plugin store and source-provider supervision, sync |
 | `agent/` | Assistant host: conversations, course-aware tools, scheduled tasks, and agent plugins loaded as Pi extensions |
 | `assets/brand/` | Logo master and every platform icon, produced by [export-brand-icons.sh](../scripts/export-brand-icons.sh) |
+| `site/` | Public website (Astro, static): an interactive replica of the app, the download page with mirror probing, three languages; deployed to GitHub Pages ([decision 0110](decisions/0110-static-website-with-a-live-app-replica.md)) |
 | `scripts/` | Governance gates and repository tooling |
 
 ### Module map

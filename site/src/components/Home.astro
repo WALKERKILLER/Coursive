@@ -1,0 +1,200 @@
+---
+// The landing page, shared by every locale. Layout and rhythm follow Meiro's site
+// (https://meiro.elianiva.com/, design reference only, no code): a pastel hero
+// with a live app window, a guided screen tour and a dark band that walks through the assistants.
+import Header from './Header.astro';
+import Icon from './Icon.svelte';
+import Preview from './Preview.svelte';
+import Tour from './Tour.svelte';
+import Colour from './Colour.svelte';
+import Download from './Download.svelte';
+import Agents from './Agents.svelte';
+import { dict, replicaFor, type Locale } from '../i18n';
+import { loadDownloads } from '../data/release';
+import { loadPlugins } from '../data/plugins';
+import { shapeD } from '../replica/shapes';
+import { REPO_URL } from '../brand';
+
+const { locale } = Astro.props as { locale: Locale };
+const t = dict(locale);
+const rt = replicaFor(locale);
+const { release, mirrors } = await loadDownloads();
+const { plugins } = await loadPlugins();
+const shapes = ['cookie9', 'clover4', 'softBurst', 'pentagon', 'gem', 'sunny'] as const;
+const releases = `${REPO_URL}/releases`;
+---
+
+<Header locale={locale} />
+<main id="main">
+  <section class="hero" id="preview">
+    <div class="wrap intro">
+      <h1 class="display">
+        {t.hero.title.map((line, i) => i === t.hero.accent
+          ? <span class="accent">{line}<svg class="stroke" viewBox="0 0 520 40" preserveAspectRatio="none" aria-hidden="true"><path d="M6 26 C 70 8, 140 34, 210 22 S 330 6, 380 20 C 420 31, 446 12, 430 8 C 414 4, 404 30, 440 32 C 470 34, 492 22, 514 16" pathLength="1" /></svg></span>
+          : <span>{line}</span>)}
+      </h1>
+      <p class="lead">{t.hero.lead}</p>
+      <div class="ctas">
+        <a class="primary" href="#download" data-os-label={t.hero.download}><Icon name="download" size={22} /><span>{t.hero.downloadAny}</span></a>
+        <a class="secondary" href={REPO_URL} rel="noopener">{t.hero.source}</a>
+      </div>
+      <p class="note">{t.hero.note}</p>
+    </div>
+    <div class="wrap stage">
+      <p class="hand" aria-hidden="true">{t.hero.hand}<svg viewBox="0 0 80 60" class="arrow"><path d="M70 6 C 40 4, 18 18, 12 46 M4 36 L12 48 L22 38" /></svg></p>
+      <Preview client:idle text={rt} locale={locale} label={t.hero.replica} plugins={plugins} />
+    </div>
+  </section>
+
+  <section class="sec" id="tour">
+    <div class="wrap">
+      <h2 class="h2">{t.tour.title}</h2>
+      <p class="lead sub">{t.tour.lead}</p>
+      <Tour client:visible steps={t.tour.steps} text={rt} locale={locale} label={t.hero.replica} plugins={plugins} />
+    </div>
+  </section>
+
+  <section class="agents mdui-theme-dark" id="agents" aria-labelledby="agents-title">
+    <div class="wrap">
+      <h2 class="h2" id="agents-title">{t.agents.title}</h2>
+      <p class="lead sub">{t.agents.lead}</p>
+      <Agents client:visible t={t.agents} />
+    </div>
+  </section>
+
+  <section class="sec" id="colour">
+    <div class="wrap">
+      <h2 class="h2">{t.colour.title}</h2>
+      <p class="lead sub">{t.colour.lead}</p>
+      <Colour client:visible names={t.colour.seeds} modes={{ system: t.theme.system, light: t.theme.light, dark: t.theme.dark }} text={rt} locale={locale} label={t.colour.phone} plugins={plugins} />
+    </div>
+  </section>
+
+  <section class="sec" id="features">
+    <div class="wrap">
+      <h2 class="h2">{t.features.title}</h2>
+      <ul class="bento">
+        {t.features.items.map((f, i) => (
+          <li>
+            <span class="mark"><svg viewBox="0 0 56 56" aria-hidden="true"><path d={shapeD(shapes[i], 0, 0, 56, 56)} /></svg><Icon name={f.icon as 'draw'} size={26} /></span>
+            <h3 class="h3">{f.title}</h3>
+            <p>{f.body}</p>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </section>
+
+  <section class="sec privacy" id="privacy">
+    <div class="wrap cols">
+      <div class="side"><h2 class="h2">{t.privacy.title}</h2><p class="lead">{t.privacy.lead}</p></div>
+      <ul>
+        {t.privacy.items.map((p) => (
+          <li><span class="pi"><Icon name={p.icon as 'lock'} /></span><div><h3>{p.title}</h3><p>{p.body}</p></div></li>
+        ))}
+      </ul>
+    </div>
+  </section>
+
+  <section class="sec dl" id="download">
+    <div class="wrap">
+      <h2 class="h2">{t.download.title}</h2>
+      <Download client:visible release={release} mirrors={mirrors} t={t.download} releasesUrl={releases} locale={locale} />
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    <div><p class="fb">Coursive</p><p>{t.footer.tagline}</p><p class="lic">{t.footer.licence}</p></div>
+    <nav aria-label={t.footer.links.github}>
+      <a href={REPO_URL} rel="noopener">{t.footer.links.github}</a>
+      <a href={releases} rel="noopener">{t.footer.links.releases}</a>
+      <a href={`${REPO_URL}/blob/main/docs/overview.md`} rel="noopener">{t.footer.links.docs}</a>
+      <a href={`${REPO_URL}/discussions`} rel="noopener">{t.footer.links.discussions}</a>
+      <a href={`${REPO_URL}/issues/new/choose`} rel="noopener">{t.footer.links.issues}</a>
+    </nav>
+  </div>
+</footer>
+
+<script>
+  // Name the visitor's system on the hero button.
+  const a = document.querySelector<HTMLAnchorElement>('[data-os-label]');
+  const ua = navigator.userAgent;
+  const os = /Android/i.test(ua) ? 'Android' : /iPhone|iPad|iPod/i.test(ua) ? null : /Mac/i.test(ua) ? 'macOS' : /Win/i.test(ua) ? 'Windows' : /Linux|X11/i.test(ua) ? 'Linux' : null;
+  if (a && os) a.querySelector('span')!.textContent = a.dataset.osLabel!.replace('{os}', os);
+</script>
+
+<style>
+  .hero { position: relative; padding-top: clamp(120px, 16vw, 176px); background: linear-gradient(to bottom, color-mix(in srgb, var(--c-primary-container) 72%, var(--c-surface)) 0 calc(100% - clamp(180px, 22vw, 320px)), var(--c-surface) 0); }
+  .intro { text-align: center; display: flex; flex-direction: column; align-items: center; }
+  .display span { display: block; }
+  .accent { position: relative; color: var(--c-primary); width: fit-content; margin-inline: auto; }
+  .stroke { position: absolute; left: -2%; right: -2%; bottom: -.16em; width: 104%; height: .32em; overflow: visible; }
+  .stroke path { fill: none; stroke: var(--c-tertiary); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 1.4s .35s var(--ease-emphasized) forwards; vector-effect: non-scaling-stroke; }
+  @keyframes draw { to { stroke-dashoffset: 0; } }
+  .intro .lead { margin-top: clamp(24px, 3vw, 36px); color: var(--c-on-surface); opacity: .82; }
+  .ctas { display: flex; gap: 12px 28px; align-items: center; justify-content: center; flex-wrap: wrap; margin-top: 36px; }
+  .primary { display: inline-flex; align-items: center; gap: 10px; height: 60px; padding: 0 30px 0 26px; border-radius: 999px; background: var(--c-primary); color: var(--c-on-primary); font-size: 18px; font-weight: 600; text-decoration: none; transition: scale .15s var(--ease-emphasized), box-shadow .25s var(--ease-emphasized); }
+  .primary:hover { box-shadow: 0 6px 18px -4px rgba(var(--mdui-color-primary), .5); }
+  .primary:active { scale: .96; }
+  .secondary { color: var(--c-on-surface); font-weight: 600; font-size: 17px; text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 6px; }
+  .secondary:hover { color: var(--c-primary); }
+  .note { margin-top: 18px; font-size: 14px; color: var(--c-on-surface-variant); }
+  .stage { position: relative; margin-top: clamp(40px, 6vw, 72px); }
+  .hand { position: absolute; right: 4%; top: -76px; font-family: var(--font-hand); font-size: clamp(22px, 2.2vw, 28px); line-height: 1.05; color: var(--c-on-surface); white-space: pre-line; text-align: right; rotate: -4deg; }
+  :lang(zh) .hand { font-family: var(--font-hand-han); font-size: clamp(20px, 2vw, 26px); line-height: 1.3; }
+  .arrow { position: absolute; left: -64px; bottom: -36px; width: 64px; height: 48px; overflow: visible; }
+  .arrow path { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+
+  .sec { padding-block: var(--section-gap) 0; }
+  .sub { margin: 20px 0 clamp(36px, 5vw, 64px); }
+
+  .agents { margin-top: var(--section-gap); padding-block: var(--section-gap); background: rgb(var(--mdui-color-surface-container-lowest)); color: var(--c-on-surface); }
+  .agents .sub { margin-bottom: 0; max-width: 60ch; color: var(--c-on-surface-variant); }
+
+  .bento { list-style: none; margin: clamp(36px, 5vw, 64px) 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .bento li { background: var(--c-surface-low); border-radius: 32px; padding: clamp(24px, 3vw, 36px); display: flex; flex-direction: column; gap: 12px; min-height: 240px; }
+  .bento li:nth-child(1), .bento li:nth-child(5) { background: var(--c-primary-container); color: var(--c-on-primary-container); }
+  .bento li:nth-child(1) p, .bento li:nth-child(5) p { color: inherit; opacity: .8; }
+  .bento p { color: var(--c-on-surface-variant); font-size: 16px; line-height: 1.6; }
+  .mark { position: relative; width: 56px; height: 56px; display: grid; place-items: center; color: var(--c-on-secondary-container); margin-bottom: auto; }
+  .mark svg { position: absolute; inset: 0; fill: var(--c-secondary-container); transition: rotate .8s var(--ease-emphasized); }
+  li:nth-child(1) .mark svg, li:nth-child(5) .mark svg { fill: var(--c-surface-lowest); }
+  li:hover .mark svg { rotate: 45deg; }
+  .mark :global(.icon) { position: relative; }
+  .bento .h3 { margin-top: 28px; }
+
+  .cols { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: clamp(32px, 6vw, 96px); align-items: start; }
+  .side { position: sticky; top: 112px; }
+  .side .lead { margin-top: 20px; }
+  .privacy ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+  .privacy li { display: flex; gap: 20px; padding: 28px 0; border-top: 1px solid var(--c-outline-variant); }
+  .privacy li:last-child { border-bottom: 1px solid var(--c-outline-variant); }
+  .pi { width: 48px; height: 48px; flex: none; border-radius: 16px; display: grid; place-items: center; background: var(--c-tertiary-container); color: var(--c-on-tertiary-container); }
+  .privacy h3 { font-size: 20px; font-weight: 600; margin-bottom: 6px; }
+  .privacy p { color: var(--c-on-surface-variant); line-height: 1.6; }
+
+  .dl .h2 { margin-bottom: 24px; }
+  .foot { margin-top: var(--section-gap); padding: 48px 0 56px; background: var(--c-surface-container); }
+  .foot .wrap { display: flex; justify-content: space-between; gap: 32px; flex-wrap: wrap; }
+  .fb { font-weight: 700; font-size: 20px; }
+  .foot p { color: var(--c-on-surface-variant); font-size: 15px; }
+  .lic { margin-top: 12px; font-size: 13px !important; }
+  .foot nav { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: flex-start; }
+  .foot a { color: var(--c-on-surface); text-decoration: none; font-weight: 500; }
+  .foot a:hover { color: var(--c-primary); text-decoration: underline; text-underline-offset: 4px; }
+
+  @media (max-width: 900px) {
+    .bento { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .cols { grid-template-columns: 1fr; }
+    .side { position: static; }
+    .hand { display: none; }
+  }
+  @media (max-width: 600px) {
+    .bento { grid-template-columns: 1fr; }
+    .bento li { min-height: 0; }
+    .primary { height: 56px; font-size: 17px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .stroke path { animation: none; stroke-dashoffset: 0; } }
+</style>
