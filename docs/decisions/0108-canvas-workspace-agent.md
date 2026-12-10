@@ -1,4 +1,4 @@
-# Scope the built-in assistant to the open canvas
+# 0108. Scope the built-in assistant to the open canvas
 
 ## Status
 
@@ -21,7 +21,7 @@ Resolve references across turns, isolate hidden layers and other canvases, keep 
 
 ## Decision Outcome
 
-Choose option 2. A removable ambient focus names the active page. Persist its coordinates for follow-ups and read fresh evidence for each answer. Render originals independently from the ink layer. Read handwritten regions only on request with vision enabled. Use reviewed or automatically applied reversible batches for explicit delivery requests.
+Choose option 2. A removable ambient focus names the active page. Persist its coordinates for follow-ups and read fresh evidence for each answer. Render originals independently from the ink layer. Read handwritten regions only on request with vision enabled. The built-in drawer stages explicit canvas edits for review by default. A learner can enable automatic application in a device preference shared across drawers. Each request still binds one canvas, session and turn. Both modes keep receipts for undo and preserve later learner work. The [paired-assistant grant](0106-reversible-local-assistant-actions.md) authorizes its own local target independently of this preference.
 
 ## Pros and Cons of the Options
 

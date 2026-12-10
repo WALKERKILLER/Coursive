@@ -58,6 +58,9 @@ type evidenceStore struct {
 }
 
 func (s *evidenceStore) issue(session, task string, until time.Time, read evidenceRead) (string, error) {
+	if read.Tool == "" || read.Canvas == "" || read.Version == "" || read.Anchor.ID == "" {
+		return "", library.ErrStudyInvalid
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.items == nil {

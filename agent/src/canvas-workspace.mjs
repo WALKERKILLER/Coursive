@@ -288,16 +288,15 @@ export class CanvasWorkspace {
     );
     const s = r.source;
     if (!s?.anchor || !r.source_token) throw new Error("原件读取失败");
+    if (name === "read_canvas_card" && Number.isSafeInteger(r.revision))
+      this.revision = Math.max(this.revision, r.revision);
     if (scope.sources.get(s.id)?.anchor?.page === s.anchor.page) scope.seen.add(s.id);
     this.remember(s);
-    // Preserve the original card ID in its anchor while keeping pages distinct for quote checks.
-    if (s.anchor.page)
-      s.id =
-        "page-" +
-        createHash("sha256")
-          .update(JSON.stringify([s.id, s.anchor.page]))
-          .digest("hex")
-          .slice(0, 32);
+    // Keep quote checks scoped to the page and original text actually read.
+    s.id = "read-" + createHash("sha256")
+      .update(JSON.stringify([s.id, s.anchor.page, s.anchor.fingerprint]))
+      .digest("hex")
+      .slice(0, 32);
     const chunk = s.text ?? "";
     scope.texts.set(s.id, (scope.texts.get(s.id) ?? "") + chunk);
     const passages =

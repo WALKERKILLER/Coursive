@@ -2,6 +2,7 @@ package server
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"path"
@@ -173,9 +174,7 @@ func (s *Server) drawerTool(w http.ResponseWriter, r *http.Request) (any, error)
 		if !ok {
 			return nil, badRequest("未找到可见卡片")
 		}
-		if doc.Revision != q.Revision {
-			return nil, studyError(library.ErrStudyConflict)
-		}
+		out["revision"] = doc.Revision
 		if q.Page > 0 && card.Type != "pdfdoc" && (card.Type != "pdf" || card.Page != q.Page) {
 			return nil, badRequest("卡片没有这一页")
 		}
@@ -192,11 +191,14 @@ func (s *Server) drawerTool(w http.ResponseWriter, r *http.Request) (any, error)
 			out["source"] = library.StudyContextSource{ID: read.Anchor.ID, Label: card.Title, Kind: "video", Text: text, Anchor: read.Anchor}
 			break
 		}
-		sel := library.StudyContextRequest{Revision: q.Revision, Objects: []string{q.Card}, TextOffset: q.Offset}
+		sel := library.StudyContextRequest{Revision: doc.Revision, Objects: []string{q.Card}, TextOffset: q.Offset}
 		if q.Page > 0 {
 			sel.ObjectPages = map[string]int{q.Card: q.Page}
 		}
 		data, e := s.Lib.StudyContext(ctx, id, sel)
+		if errors.Is(e, library.ErrStudyConflict) {
+			return nil, apiError{409, "画布在读取期间已更新，请再次调用 read_canvas_card"}
+		}
 		if e != nil {
 			return nil, studyError(e)
 		}

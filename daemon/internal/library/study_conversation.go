@@ -391,7 +391,10 @@ func (l *Library) StudyConversation(ctx context.Context, lecture, id string, nex
 	}
 	seen := map[string]bool{}
 	for _, t := range next.Turns {
-		if (t.AmbientFocus != nil && !validTurnFocus([]StudyFocusChip{*t.AmbientFocus})) || !validTurnFocus(t.Chips) || !validStudyID(t.ID) || seen[t.ID] || len(t.Question) > 16000 || len(t.Answer) > 48000 || len(t.Thinking) > 48000 || t.ThinkingMs < 0 || len(t.ContextKey) > 128 || len(t.Error) > 4000 || len(t.Result) > 400000 || !validStudyTurnResult(t.Result) {
+		if a := t.AmbientFocus; a != nil && ((a.Kind != "card" && a.Kind != "passage") || !validTurnFocus([]StudyFocusChip{*a})) {
+			return old, ErrStudyInvalid
+		}
+		if !validTurnFocus(t.Chips) || !validStudyID(t.ID) || seen[t.ID] || len(t.Question) > 16000 || len(t.Answer) > 48000 || len(t.Thinking) > 48000 || t.ThinkingMs < 0 || len(t.ContextKey) > 128 || len(t.Error) > 4000 || len(t.Result) > 400000 || !validStudyTurnResult(t.Result) {
 			return old, ErrStudyInvalid
 		}
 		if t.ContextScope != "" && t.ContextScope != "selected" && t.ContextScope != "course" {

@@ -11,6 +11,17 @@ import { MemoryStore,canvasMemoryPath,courseMemoryPath } from "./memory.mjs";
 const canvas="lec:L", sid="drawer-1";
 const turn={id:"t",question:"请用流程图解释。",answer:"保存这条。后面是例子。",state:"done"};
 const request={drawer:{canvas_id:canvas,session_id:sid,turn_id:"t",viewport:[0,0,400,500],chips:[]},lecture_id:"L",conversation_id:sid,turn_id:"t",question:"问题",selection:{revision:2,objects:["old"]}};
+test("explicit chips take priority when ambient focus reaches the 16-chip limit", () => {
+ const chips = Array.from({ length: 16 }, (_, i) => ({ id: "chip-" + i, kind: "card", label: "Card", object_id: "card-" + i }));
+ const ambient = { id: "ambient", kind: "card", label: "Current page", object_id: "current" };
+ const merge = (chips, focus) => drawerRequest({ ...request, drawer: { ...request.drawer, chips, ambient_focus: focus } });
+ const full = merge(chips, ambient);
+ assert.deepEqual(full.drawer.chips, chips);
+ assert.deepEqual(full.selection.objects, chips.map(c => c.object_id));
+ assert.deepEqual(merge(chips.slice(1), ambient).drawer.chips, [...chips.slice(1), ambient]);
+ assert.deepEqual(merge(chips, { ...ambient, object_id: chips[0].object_id }).drawer.chips, chips);
+});
+
 test("drawer runs send only this turn's chips and lazy evidence, even when an earlier turn had an image",async()=>{
  const calls=[];
  const manifest={canvas_id:canvas,title:"canvas",course_id:"course",cards:[],edges:[],files:["reading.md"],truncated:false};

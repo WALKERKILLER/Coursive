@@ -20,7 +20,9 @@ export function drawerRequest(request) {
  if (["allow_visuals","auto_apply"].some(k=>ctx[k]!==undefined && typeof ctx[k]!=="boolean"))fail("无效的画布偏好");
  const ambient=ctx.ambient_focus;
  if(ambient && (!["card","passage"].includes(ambient.kind)||!id(ambient.object_id)))fail("环境焦点无效");
- const chips=ambient && !ctx.chips.some(c=>c.object_id===ambient.object_id) ? [...ctx.chips,ambient] : ctx.chips;
+ const merged = ambient && !ctx.chips.some(c => c?.object_id === ambient.object_id)
+  ? [...ctx.chips, ambient] : ctx.chips;
+ const chips = merged.slice(0, 16);
  const selection={revision:request.selection?.revision,objects:[],selections:{},object_pages:{},video_ranges:{},selection:{},include_video:false};
  if(!Number.isSafeInteger(selection.revision) || selection.revision<0) fail("画布版本无效");
  const attached=new Set(), selected=new Set(), chipIds=new Set();

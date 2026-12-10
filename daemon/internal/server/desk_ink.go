@@ -91,6 +91,12 @@ func deskInkBounds(d library.StudyDocument) []inkBox {
 
 func deskAnnotations(d library.StudyDocument) []map[string]any {
 	v := visibleDesk(d)
+	hiddenCards := map[string]bool{}
+	for _, card := range d.Objects {
+		if !v.layers[card.Layer] {
+			hiddenCards[card.ID] = true
+		}
+	}
 	out := []map[string]any{}
 	for _, c := range d.Objects {
 		if !v.layers[c.Layer] {
@@ -108,6 +114,9 @@ func deskAnnotations(d library.StudyDocument) []map[string]any {
 		}
 		anchors := []map[string]any{}
 		for _, a := range c.Sources {
+			if hiddenCards[a.ObjectID] {
+				continue
+			}
 			source, ok := v.cards[a.ObjectID]
 			state := "unavailable"
 			if ok {
@@ -115,9 +124,6 @@ func deskAnnotations(d library.StudyDocument) []map[string]any {
 				if a.Quote != "" && source.Text != "" && !strings.Contains(source.Text, a.Quote) {
 					state = "changed"
 				}
-			}
-			if !ok {
-				continue
 			}
 			anchors = append(anchors, map[string]any{"id": a.ID, "object_id": a.ObjectID, "kind": a.Kind, "page": a.Page, "start": a.Start, "end": a.End, "status": state, "quote": a.Quote})
 		}
@@ -136,25 +142,20 @@ func deskAnnotations(d library.StudyDocument) []map[string]any {
 }
 
 func deskCanvasMap(d library.StudyDocument, g deskGrant, offset int, query string) map[string]any {
-	layers := map[string]bool{}
-	for _, l := range d.Layers {
-		layers[l.ID] = l.Visible
-	}
+	v := visibleDesk(d)
 	cards := []map[string]any{}
-	visible := map[string]bool{}
 	page := map[string]bool{}
 	n := 0
 	attached := map[string]bool{}
-	for _, v := range d.Strokes {
-		if layers[v.Layer] && v.Anchor != "" {
-			attached[v.Anchor] = true
+	for _, stroke := range d.Strokes {
+		if stroke.Anchor != "" && v.stroke(stroke) {
+			attached[stroke.Anchor] = true
 		}
 	}
 	for _, c := range d.Objects {
-		if !layers[c.Layer] {
+		if !v.layers[c.Layer] {
 			continue
 		}
-		visible[c.ID] = true
 		if query != "" && !strings.Contains(strings.ToLower(c.HeaderTitle+" "+c.Title+" "+c.Type), query) {
 			continue
 		}
@@ -175,7 +176,9 @@ func deskCanvasMap(d library.StudyDocument, g deskGrant, offset int, query strin
 	}
 	edges := []library.StudyConnection{}
 	for _, edge := range d.Connections {
-		if visible[edge.From] && visible[edge.To] && (page[edge.From] || page[edge.To]) {
+		_, fromVisible := v.cards[edge.From]
+		_, toVisible := v.cards[edge.To]
+		if fromVisible && toVisible && (page[edge.From] || page[edge.To]) {
 			edges = append(edges, edge)
 		}
 	}

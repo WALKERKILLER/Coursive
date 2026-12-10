@@ -10,13 +10,38 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"reflect"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/walkerkiller/coursive/daemon/internal/library"
 	"github.com/walkerkiller/coursive/daemon/internal/pdftest"
 	"github.com/walkerkiller/coursive/daemon/internal/store"
 )
+
+func drawerTestClient(t *testing.T, s *Server) func(string, string, any, int) map[string]any {
+	t.Helper()
+	h := s.Handler()
+	return func(method, route string, body any, code int) map[string]any {
+		t.Helper()
+		b, _ := json.Marshal(body)
+		req := httptest.NewRequest(method, route, bytes.NewReader(b))
+		req.Header.Set("Authorization", "Bearer fixture")
+		req.Header.Set(HostKeyHeader, s.HostKey)
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, req)
+		if w.Code != code {
+			t.Fatalf("%s: %d %.350s", route, w.Code, w.Body.String())
+		}
+		var out map[string]any
+		if err := json.Unmarshal(w.Body.Bytes(), &out); err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+}
 
 func TestDrawerReadsWorksheetAndPreservesLaterWork(t *testing.T) {
 	pdftest.RequirePagedRenderer(t)
@@ -64,24 +89,7 @@ func TestDrawerReadsWorksheetAndPreservesLaterWork(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	h := s.Handler()
-	call := func(method, route string, body any, code int) map[string]any {
-		t.Helper()
-		b, _ := json.Marshal(body)
-		req := httptest.NewRequest(method, route, bytes.NewReader(b))
-		req.Header.Set("Authorization", "Bearer fixture")
-		req.Header.Set(HostKeyHeader, s.HostKey)
-		w := httptest.NewRecorder()
-		h.ServeHTTP(w, req)
-		if w.Code != code {
-			t.Fatalf("%s: %d %.350s", route, w.Code, w.Body.String())
-		}
-		var out map[string]any
-		if err := json.Unmarshal(w.Body.Bytes(), &out); err != nil {
-			t.Fatal(err)
-		}
-		return out
-	}
+	call := drawerTestClient(t, s)
 	base := "/api/canvases/" + url.PathEscape(canvas.ID)
 	q := "?session=chat&turn=first&run=run1"
 	call("PUT", base+"/sessions/chat", nil, 200)
@@ -102,6 +110,17 @@ func TestDrawerReadsWorksheetAndPreservesLaterWork(t *testing.T) {
 			t.Fatal(e)
 		}
 		return b
+	}
+	leasesBefore := len(s.bridge.proofs.items)
+	for _, list := range []string{"list_canvas_cards", "list_canvas_annotations", "list_workspace_materials", "list_material_pages"} {
+		args := map[string]any{}
+		if list == "list_material_pages" {
+			args["path"] = "worksheet.pdf"
+		}
+		out := tool(list, "", args, 200)
+		if _, issued := out["source_token"]; issued || len(s.bridge.proofs.items) != leasesBefore {
+			t.Fatalf("%s issued evidence for a listing", list)
+		}
 	}
 	m := tool("list_canvas_cards", "", map[string]any{}, 200)
 	if m["total"] != float64(2) || strings.Contains(fmt.Sprint(m), "private") {
@@ -163,6 +182,72 @@ func TestDrawerReadsWorksheetAndPreservesLaterWork(t *testing.T) {
 	attempts, e := s.St.QuizAttempts(ctx, quiz["quiz_id"].(string))
 	if e != nil || len(attempts) != 1 {
 		t.Fatal("lost practice attempt", e)
+	}
+}
+
+func TestDrawerReadsLatestRevisionAndReviewsBeforeWriting(t *testing.T) {
+	s := folderIntegratedServer(t, t.TempDir())
+	s.HostKey = "fixture-host"
+	canvas, err := s.Lib.CreateCanvas(s.Ctx, "Review", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := strings.TrimPrefix(canvas.ID, "nb:")
+	document := func(next *library.StudyDocument) library.StudyDocument {
+		t.Helper()
+		d, err := s.Lib.NotebookCanvas(s.Ctx, id, next)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return d
+	}
+	d := document(nil)
+	d.Objects = append(d.Objects, library.StudyObject{ID: "note", Type: "text", Layer: "main", Text: "first", W: 120, H: 80})
+	d = document(&d)
+	base := "/api/canvases/" + url.PathEscape(canvas.ID)
+	call := drawerTestClient(t, s)
+	call("PUT", base+"/sessions/chat", nil, 200)
+	workspace := base + "/workspace/"
+	run := "?session=chat&turn=first&run=run1"
+	read := func() map[string]any {
+		t.Helper()
+		return call("POST", workspace+"read_canvas_card"+run, map[string]any{"card_id": "note", "revision": d.Revision}, 200)
+	}
+	original := read()
+	d.Objects[0].Text = "learner revision"
+	d.Strokes = append(d.Strokes, library.StudyStroke{ID: "ink", Tool: "pen", Layer: "main", Width: 2, Points: [][3]float64{{0, 0, 1}, {10, 10, 1}}})
+	document(&d)
+	before := document(nil)
+	fresh := read()
+	if before.Revision <= d.Revision || fresh["revision"] != float64(before.Revision) || fresh["source"].(map[string]any)["text"] != "learner revision" {
+		t.Fatal("card read did not follow the learner edit", fresh)
+	}
+	op := map[string]any{"op": "add", "id": "summary", "title": "Summary", "text": "Reviewed note", "layer": "main", "x": 300, "y": 50, "sources": []any{fresh["source_token"]}}
+	proposal := map[string]any{"base": d.BaseHash, "title": "Review", "operations": []any{op}}
+	route := workspace + "propose_canvas_changes" + run + "&edit=1"
+	call("POST", route, proposal, 409)
+	proposal["base"] = before.BaseHash
+	op["sources"] = []any{original["source_token"]}
+	call("POST", route, proposal, 412)
+	op["sources"] = []any{fresh["source_token"]}
+	receipt := call("POST", route, proposal, 200)
+	if receipt["state"] != "pending" || !reflect.DeepEqual(before, document(nil)) {
+		t.Fatal("staging changed the canvas before confirmation", receipt)
+	}
+	call("POST", "/api/desk/notebook/"+id+"/drafts/"+receipt["task"].(string)+"/accepted", nil, 200)
+	after := document(nil)
+	if after.Revision <= before.Revision || len(after.Objects) != len(before.Objects)+1 ||
+		!slices.ContainsFunc(after.Objects, func(c library.StudyObject) bool { return c.ID == "summary" && c.Text == "Reviewed note" }) ||
+		!reflect.DeepEqual(after.Strokes, before.Strokes) {
+		t.Fatal("confirmation did not apply the reviewed card and preserve ink")
+	}
+}
+
+func TestEmptyEvidenceCannotReserveLease(t *testing.T) {
+	var proofs evidenceStore
+	token, err := proofs.issue("session", "task", time.Now().Add(time.Minute), evidenceRead{})
+	if err == nil || token != "" || len(proofs.items) != 0 {
+		t.Fatal("empty evidence allocated a lease")
 	}
 }
 

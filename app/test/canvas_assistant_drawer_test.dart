@@ -30,6 +30,7 @@ class DrawerApi extends fixture.FixtureApi {
   List<Map> evidence = [];
   Map<String, dynamic> starting = {}, finished = {};
   bool reject = false;
+  Future<Map> Function(Map body)? quizUndo;
   int? fileError;
   int? verifiedEnd;
   String pageText = citations.pageText;
@@ -116,6 +117,7 @@ class DrawerApi extends fixture.FixtureApi {
 
   @override
   Future<dynamic> post(String path, [Object? body, Duration? timeout]) async {
+    if (path.endsWith('/workspace-quiz/undo')) return quizUndo!(body as Map);
     if (path.contains('/drafts/')) {
       final id = path.split('/drafts/').last.split('/').first;
       if (path.endsWith(id)) {
@@ -225,6 +227,54 @@ void main() {
     expect(api.actions,contains('undone'));
     await fixture.close(t);
   });
+  testWidgets('quiz undo persists only after the daemon confirms removal', (t) async {
+    final api = DrawerApi(board().json())
+      ..finished = {'quiz': {'quiz_id': 'quiz-1', 'title': '练习一', 'count': 1}};
+    await fixture.open(t, api);
+    await show(t);
+    await query(t, '请出一道练习题');
+    await t.pumpAndSettle();
+    final session = api.request!['conversation_id'];
+    Map savedQuiz() => api.conversations[session]!['turns'].single['result']['quiz'] as Map;
+    final undo = find.widgetWithText(TextButton, l10n.workspaceUndo);
+    Future<void> tapUndo() async {
+      await t.ensureVisible(undo);
+      await t.tap(undo);
+      await t.pumpAndSettle();
+    }
+
+    api.quizUndo = (_) async => {'undone': false};
+    await tapUndo();
+    expect(find.text(l10n.bridgeRetained), findsOneWidget);
+    expect(savedQuiz()['undone'], isNot(true));
+    expect(undo, findsOneWidget);
+
+    await t.pump(const Duration(seconds: 3));
+    await t.pumpAndSettle();
+    api.quizUndo = (_) async => throw StateError('offline');
+    await tapUndo();
+    expect(find.textContaining('offline'), findsOneWidget);
+    expect(savedQuiz()['undone'], isNot(true));
+    expect(undo, findsOneWidget);
+
+    await t.pump(const Duration(seconds: 3));
+    await t.pumpAndSettle();
+    api.quizUndo = (body) async {
+      expect(body, {'session_id': session, 'turn_id': api.request!['turn_id'], 'quiz_id': 'quiz-1'});
+      return {'undone': true};
+    };
+    await tapUndo();
+    expect(savedQuiz()['undone'], isTrue);
+    expect(find.text(l10n.commonUndone), findsOneWidget);
+    expect(undo, findsNothing);
+    await fixture.close(t);
+    await fixture.open(t, api, resetPreferences: false);
+    await show(t);
+    expect(find.text(l10n.commonUndone), findsOneWidget);
+    expect(undo, findsNothing);
+    await fixture.close(t);
+  });
+
   testWidgets('visual recovery enables images and retries the same turn', (t) async {
     final api = DrawerApi(board().json())..finished={'recovery_action':{'type':'enable_visuals'}};
     await fixture.open(t, api); await show(t);

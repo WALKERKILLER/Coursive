@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { CanvasRunner } from "./canvas-agent.mjs";
-import { familyVision } from "./catalog.mjs";
-import { workspaceIntent } from "./canvas-workspace.mjs";
+import { CanvasRunner, CanvasToolScope, invalidQuotations } from "./canvas-agent.mjs";
+import { Catalog, familyVision } from "./catalog.mjs";
+import { CanvasWorkspace, workspaceIntent } from "./canvas-workspace.mjs";
 
 const notebook = "a".repeat(32),
   canvas = "nb:" + notebook,
@@ -217,6 +217,56 @@ test("drawer worksheet follows a card, discovers a different page, and resumes f
   assert(c.activities.every((a) => a.status === "done" && !a.summary.includes(card)));
 });
 
+test("a learner edit during a run refreshes card reads without changing the proposal base", async () => {
+  const original = "initial note before the edit";
+  let revision = 1, text = original;
+  const revisions = [];
+  const context = { revision, sources: [], object_ids: [] };
+  const scope = new CanvasToolScope(context);
+  const workspace = new CanvasWorkspace(
+    { base: "/canvas", manifest, chips: [] },
+    { question: "add a card", drawer: { viewport: [0, 0, 500, 500] }, conversation_id: session, turn_id: "turn" },
+    { id: "run" }, context, null,
+    async (_method, path, args) => {
+      const name = path.split("?")[0].split("/").at(-1);
+      if (name === "list_canvas_cards") return { cards: [], ink_bounds: [], layers: [{id: "main"}], base: "current-base" };
+      if (name === "propose_canvas_changes") {
+        assert.equal(args.base, "current-base");
+        throw new Error("canvas changed before staging");
+      }
+      assert.equal(name, "read_canvas_card");
+      revisions.push(args.revision);
+      return { revision, source_token: "proof-" + revision,
+        source: { id: "note", kind: "text", label: "Note", text, anchor: { object_id: "note", fingerprint: "v" + revision } } };
+    },
+  );
+  const read = async () => JSON.parse((await workspace.execute("read_canvas_card", { card_id: "note" }, scope)).content[0].text);
+  assert.equal((await read()).passages[0].text, text);
+  revision++;
+  text = "edited note after the learner wrote";
+  const fresh = (await read()).passages[0];
+  assert.equal(fresh.text, text);
+  assert.deepEqual(invalidQuotations("“" + original + "”[[e:" + fresh.evidence_id + "]]", scope), [fresh.evidence_id]);
+  assert.equal((await read()).passages[0].text, text);
+  assert.deepEqual(revisions, [1, 1, 2]);
+  await assert.rejects(workspace.execute("propose_canvas_changes", { title: "Summary", operations: [{ op: "add", id: "summary" }] }, scope), /changed before staging/);
+  assert.equal(workspace.view.canvas_receipt, undefined);
+});
+
+test("catalog vision uses declared input modalities, then attachment support, then model family", async () => {
+  const catalog = new Catalog(".");
+  for (const input of [undefined, ["text"], ["text", "image"], []]) {
+    for (const attachment of [undefined, true, false]) {
+      for (const id of ["gpt-4o", "gpt-4o-audio-preview"]) {
+        const model = { id, attachment, modalities: { input } };
+        catalog.load = async () => ({ fixture: { models: { [id]: model } } });
+        const expected = input !== undefined ? input.includes("image") : attachment ?? (id === "gpt-4o");
+        assert.equal((await catalog.lookup(id, "fixture")).vision, expected, JSON.stringify(model));
+      }
+    }
+  }
+});
+
 test("vision inference respects known model families and explicit edit requests control tools", () => {
   for (const id of [
     "gemini-2.5-pro",
@@ -234,7 +284,7 @@ test("vision inference respects known model families and explicit edit requests 
     "doubao-vision",
   ])
     assert(familyVision(id), id);
-  for (const id of ["qwen-text-only", "gemini-embedding", "o1-miniature-text-only", "custom-text"])
+  for (const id of ["gpt-4o-audio-preview", "openai/gpt-4o-mini-audio-preview", "gpt-4o-realtime-preview", "gpt-4o-transcribe", "qwen-text-only", "gemini-embedding", "o1-miniature-text-only", "custom-text"])
     assert(!familyVision(id), id);
   for (const q of [
     "这页第1题怎么做？",
