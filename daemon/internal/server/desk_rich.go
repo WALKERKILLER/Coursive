@@ -34,7 +34,7 @@ func (s *evidenceStore) lookup(session, task, canvas, token string) (evidenceRea
 func (s *Server) verifyDeskRead(ctx context.Context, p evidenceRead) (string, error) {
 	changed := apiError{412, "证据原件或选区已变更，请重新读取并提交草稿"}
 	if p.Tool == "read_material_page" {
-		page, again, err := s.deskMaterialPage(ctx, p.Canvas, p.Args.Path, p.Args.Page)
+		page, again, err := s.drawerPage(ctx, p.Canvas, p.Args.Lecture, p.Args.Path, p.Args.Page)
 		if err != nil {
 			return "", err
 		}
@@ -64,6 +64,12 @@ func (s *Server) verifyDeskRead(ctx context.Context, p evidenceRead) (string, er
 		}
 		for _, v := range result.Sources {
 			if digest([]byte(v.Text)) == p.Version && reflect.DeepEqual(p.Anchor, v.Anchor) {
+				if p.ImageHash != "" {
+					raw, _, err := s.drawerOriginalImage(ctx, id, v.ImagePath)
+					if err != nil || digest(raw) != p.ImageHash {
+						return "", changed
+					}
+				}
 				return v.Text, nil
 			}
 		}

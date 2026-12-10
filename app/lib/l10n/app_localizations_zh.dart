@@ -10,6 +10,70 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get workspaceModelVision => '支持看图';
+
+  @override
+  String get workspaceAutomatic => '自动识别';
+
+  @override
+  String get workspaceEnabled => '开启';
+
+  @override
+  String get workspaceDisabled => '关闭';
+
+  @override
+  String get workspaceVisuals => '允许查看画布与课件画面';
+
+  @override
+  String get workspaceAutomaticDelivery => '自动应用可撤销的修改';
+
+  @override
+  String get workspaceReviewedDelivery => '画布修改需点击应用';
+
+  @override
+  String get workspaceCurrentView => '当前视图';
+
+  @override
+  String get workspaceEnableRetry => '开启画布看图并重试';
+
+  @override
+  String get workspaceConfigureVision => '切换支持看图的模型';
+
+  @override
+  String get workspaceCards => '当前画布卡片';
+
+  @override
+  String get workspaceMaterials => '素材与关联课程';
+
+  @override
+  String get workspacePage => '指定页码';
+
+  @override
+  String get workspaceActivity => '本轮工具活动';
+
+  @override
+  String get workspaceApply => '应用到画布';
+
+  @override
+  String get workspaceLocate => '定位查看';
+
+  @override
+  String get workspaceUndo => '一键撤销';
+
+  @override
+  String get workspaceUpdated => '已更新画布';
+
+  @override
+  String workspaceAdded(int count) {
+    return '新增 $count 张卡片';
+  }
+
+  @override
+  String workspaceSteps(int count) {
+    return '已完成 $count 项操作';
+  }
+
+  @override
   String get deskActualQuiz => '打开测验并记录成绩';
 
   @override
@@ -8480,7 +8544,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String drawerScope(int count) {
-    return '正在看：本轮选区（$count 项）· 本画布骨架';
+    return '当前画布 · $count 个手动引用';
   }
 
   @override

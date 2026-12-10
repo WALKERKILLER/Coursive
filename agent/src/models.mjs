@@ -12,7 +12,7 @@ import { mkdir, readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { ModelRuntime } from "@earendil-works/pi-coding-agent";
-import { Catalog } from "./catalog.mjs";
+import { Catalog, familyVision } from "./catalog.mjs";
 import { AGY_PROVIDER_ID, registerAntigravityCliProvider } from "./antigravity-cli.mjs";
 import { entryFrom } from "./usage.mjs";
 
@@ -248,7 +248,7 @@ export class ModelPipeline {
 							id: m.id,
 							...(pick(m.name, c.name) && pick(m.name, c.name) !== m.id ? { name: pick(m.name, c.name) } : {}),
 							reasoning: m.reasoning ?? c.reasoning ?? false,
-							input: (m.vision ?? c.vision) ? ["text", "image"] : ["text"],
+							input: (m.vision ?? c.vision ?? familyVision(m.id)) ? ["text", "image"] : ["text"],
 							...(ctx ? { contextWindow: ctx } : {}),
 							...(out ? { maxTokens: out } : {}),
 							...(cin != null || cout != null

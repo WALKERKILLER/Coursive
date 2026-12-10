@@ -38,6 +38,7 @@ type catalogInput struct {
 	Kinds           []string `json:"kinds"`
 }
 type evidenceRead struct {
+	ImageHash string                       `json:"image_hash,omitempty"`
 	Tool      string                       `json:"tool"`
 	Canvas    string                       `json:"canvas"`
 	Args      catalogInput                 `json:"args,omitempty"`

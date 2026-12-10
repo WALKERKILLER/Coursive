@@ -130,6 +130,11 @@ export class Catalog {
 	}
 }
 
+export function familyVision(id) {
+ const model=String(id).toLowerCase().split("/").at(-1);
+ return !/(?:embedding|tts|audio-only|text-only|^o1-(?:mini|preview))/.test(model) && /^(?:gemini-|gpt-4o|gpt-4\.1|o(?:1|3|4-mini)(?:-|$)|claude-(?:3|.*-4)|qwen.*-vl|qvq|glm-4(?:\.\d+)?v|pixtral|doubao.*vision)/.test(model);
+}
+
 function meta(m) {
 	return {
 		name: m.name ?? m.id,
@@ -140,7 +145,7 @@ function meta(m) {
 		cache_read: m.cost?.cache_read ?? null,
 		cache_write: m.cost?.cache_write ?? null,
 		reasoning: !!m.reasoning,
-		vision: (m.modalities?.input ?? []).includes("image") || !!m.attachment,
+		vision: m.modalities?.input?.includes("image") ?? m.attachment ?? familyVision(m.id),
 		tool_call: m.tool_call !== false,
 		knowledge: m.knowledge ?? "",
 		release_date: m.release_date ?? "",

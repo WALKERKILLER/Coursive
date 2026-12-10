@@ -1,0 +1,250 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { CanvasRunner } from "./canvas-agent.mjs";
+import { familyVision } from "./catalog.mjs";
+import { workspaceIntent } from "./canvas-workspace.mjs";
+
+const notebook = "a".repeat(32),
+  canvas = "nb:" + notebook,
+  session = "drawer-worksheet";
+const pdf = "电路图作业.pdf",
+  card = "worksheet";
+const manifest = {
+  canvas_id: canvas,
+  course_id: "",
+  cards: [
+    { id: card, title: pdf },
+    { id: "note", title: "读书笔记" },
+  ],
+  edges: [],
+  files: [pdf],
+};
+const pageSource = (page, material = false) => ({
+  id: material ? "material" : "object-" + card,
+  label: pdf,
+  kind: "pdfdoc",
+  text: String(page),
+  image_path: "cache/page-" + page + ".png",
+  anchor: {
+    id: material ? "material" : "object-" + card,
+    object_id: material ? "" : card,
+    original_path: material ? pdf : "",
+    kind: "pdf",
+    page,
+    fingerprint: "hash-" + page,
+  },
+});
+const ask = (name, args) => ({
+  role: "assistant",
+  stopReason: "toolUse",
+  usage: {},
+  content: [{ type: "toolCall", id: name, name, arguments: args }],
+});
+const answer = (text) => ({
+  role: "assistant",
+  stopReason: "stop",
+  usage: {},
+  content: [{ type: "text", text }],
+});
+const chip = { id: "focus", kind: "card", label: pdf, object_id: card };
+const pictures = (p) => Buffer.from("resolved-original-page-" + p).toString("base64");
+
+test("drawer worksheet follows a card, discovers a different page, and resumes from saved coordinates without old pixels", async () => {
+  const turns = [],
+    calls = [];
+  let inspect,
+    canSee = true,
+    bridge = false;
+  const runner = new CanvasRunner(
+    {
+      currentModel: async () => ({ id: "vision", input: canSee ? ["text", "image"] : ["text"] }),
+      visionModel: async () => (bridge ? { id: "fixture-vision", provider: "test" } : null),
+      runtime: {
+        completeSimple: (model, input) => {
+          if (model.id !== "fixture-vision") return inspect(input);
+          assert(input.messages[0].content.some((v) => v.type === "image" && v.data === pictures(1)));
+          return answer("图中输入 A 连接反相器。");
+        },
+      },
+    },
+    {
+      bindSession: async (c, s) => assert.deepEqual([c, s], [canvas, session]),
+      call: async (_method, path, body) => {
+        if (path.includes("/manifest?")) return manifest;
+        if (path.endsWith("/context"))
+          return {
+            revision: 1,
+            sources: body.objects.includes(card) ? [pageSource(1)] : [],
+            object_ids: body.objects,
+          };
+        if (path.includes("/conversations/")) return { turns };
+        assert.fail(path);
+      },
+      workspaceCall: async (_method, path, args) => {
+        const url = new URL(path, "http://localhost"),
+          name = url.pathname.split("/").at(-1);
+        calls.push([name, args]);
+        if (name === "list_canvas_cards") return { cards: manifest.cards, total: 2 };
+        const material = name === "read_material_page";
+        if (material) assert.equal(args.path, pdf);
+        else assert.equal(args.card_id, card);
+        const p = args.page ?? 1,
+          enabled = url.searchParams.get("visuals") === "1";
+        return {
+          source: pageSource(p, material),
+          source_token: "token-" + p,
+          visual_needed: true,
+          ...(enabled ? { data: pictures(p), mimeType: "image/png" } : {}),
+        };
+      },
+    },
+  );
+  async function run(question, chips, model, extra = {}) {
+    const id = "t" + (turns.length + 1),
+      turn = { id, question, state: "running", chips };
+    turns.push(turn);
+    inspect = model;
+    const job = await runner.start({
+      notebook_id: notebook,
+      question,
+      turn_id: id,
+      conversation_id: session,
+      selection: { revision: 1 },
+      drawer: {
+        canvas_id: canvas,
+        session_id: session,
+        turn_id: id,
+        viewport: [0, 0, 500, 500],
+        chips,
+        ...extra,
+      },
+    });
+    await runner.jobs.get(job.id).done;
+    const result = runner.status(job.id);
+    assert.equal(result.state, "done", result.error);
+    Object.assign(turn, { state: "done", answer: result.answer, result });
+    return result;
+  }
+  function cite(input, page) {
+    const content = input.messages.at(-1).content;
+    assert(content.some((v) => v.type === "image" && v.data === pictures(page)));
+    const evidence = content
+      .filter((v) => v.type === "text")
+      .map((v) => {
+        try {
+          return JSON.parse(v.text);
+        } catch {
+          return {};
+        }
+      })
+      .find((v) => v.evidence_id);
+    return answer("输出取决于输入电平。 [[e:" + evidence.evidence_id + "]]");
+  }
+  const a = await run("帮我做作业", [chip], (input) => cite(input, 1));
+  assert.equal(a.evidence[0].kind, "visual_observation");
+  assert.equal(a.evidence[0].anchor.page, 1);
+  const b = await run("看看画布上那份作业 PDF 第 2 页", [], (input) => {
+    assert(!JSON.stringify(input.messages).includes(pictures(1)));
+    const last = input.messages.at(-1);
+    if (last.role === "user") return ask("list_canvas_cards", { query: "作业" });
+    if (last.toolName === "list_canvas_cards")
+      return ask("read_canvas_card", { card_id: card, page: 2, include_image: true });
+    return cite(input, 2);
+  });
+  assert.equal(b.evidence[0].anchor.object_id, card);
+  assert.equal(b.source_coordinates[0].page, 2);
+  const c = await run("那下一页第 3 题呢？", [], (input) => {
+    if (input.messages.at(-1).role === "user") {
+      assert.match(input.messages.at(-3).content[0].text, /"card_id":"worksheet".*"page":2/);
+      assert(!JSON.stringify(input.messages).includes(pictures(2)));
+      return ask("read_canvas_card", { card_id: card, page: 3 });
+    }
+    return cite(input, 3);
+  });
+  assert.equal(c.evidence[0].anchor.page, 3);
+  const d = await run("请读这份素材的图", [{ id: "file", kind: "file", label: pdf, path: pdf }], (input) =>
+    input.messages.at(-1).role === "user"
+      ? ask("read_material_page", { path: pdf, page: 1, include_image: true })
+      : cite(input, 1),
+  );
+  assert.equal(d.evidence[0].anchor.original_path, pdf);
+  const off = await run(
+    "这页的图说明什么？",
+    [],
+    (input) => {
+      assert(!input.messages.some((m) => m.content.some((v) => v.type === "image")));
+      return answer("看图才能回答。");
+    },
+    { ambient_focus: chip, allow_visuals: false },
+  );
+  assert.equal(off.recovery_action.type, "enable_visuals");
+  assert(!off.evidence.length);
+  canSee = false;
+  const unavailable = await run("看看这页的图", [chip], (input) => {
+    assert(!input.messages.at(-1).content.some((v) => v.type === "image"));
+    return answer("需要识图模型。");
+  });
+  assert.equal(unavailable.recovery_action.type, "configure_vision");
+  bridge = true;
+  const described = await run("看这页作业图", [chip], (input) => {
+    const content = input.messages.at(-1).content;
+    assert(!content.some((c) => c.type === "image"));
+    assert(content.some((c) => c.text?.includes("图中输入 A 连接反相器")));
+    const proof = content
+      .map((c) => {
+        try {
+          return JSON.parse(c.text);
+        } catch {
+          return {};
+        }
+      })
+      .find((c) => c.evidence_id);
+    return answer("A 连接反相器。 [[e:" + proof.evidence_id + "]]");
+  });
+  assert.equal(described.evidence[0].kind, "visual_observation");
+  canSee = true;
+  let page = 0;
+  await run("查阅各页", [], (input) => {
+    const last = input.messages.at(-1);
+    if (page > 0 && page <= 6)
+      assert(last.content.some((c) => c.type === "image" && c.data === pictures(page)));
+    if (page === 7) {
+      assert(last.isError && last.content.some((c) => c.text?.includes("上限")));
+      return answer("本轮已查阅六页。");
+    }
+    return ask("read_canvas_card", { card_id: card, page: ++page, include_image: true });
+  });
+  assert(c.activities.every((a) => a.status === "done" && !a.summary.includes(card)));
+});
+
+test("vision inference respects known model families and explicit edit requests control tools", () => {
+  for (const id of [
+    "gemini-2.5-pro",
+    "gpt-4o-mini",
+    "gpt-4.1",
+    "o1",
+    "o3",
+    "o4-mini",
+    "claude-3-sonnet",
+    "claude-sonnet-4-5",
+    "qwen2.5-vl",
+    "qvq-max",
+    "glm-4v",
+    "pixtral-12b",
+    "doubao-vision",
+  ])
+    assert(familyVision(id), id);
+  for (const id of ["qwen-text-only", "gemini-embedding", "o1-miniature-text-only", "custom-text"])
+    assert(!familyVision(id), id);
+  for (const q of [
+    "这页第1题怎么做？",
+    "不要创建卡片，直接给我讲",
+    "如何创建画布卡片？",
+    "这张新建的卡片讲什么？",
+  ])
+    assert(!workspaceIntent(q).edit, q);
+  assert(workspaceIntent("请在画布上添加一张笔记卡").edit);
+  assert(workspaceIntent("根据这页出一道练习题").quiz);
+  assert(workspaceIntent("看看我的手写真值表对不对").ink);
+  assert(!workspaceIntent("不要检查手写，只读题目").ink);
+});

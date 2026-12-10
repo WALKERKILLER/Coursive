@@ -10,6 +10,71 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get workspaceModelVision => 'Image input';
+
+  @override
+  String get workspaceAutomatic => 'Detect automatically';
+
+  @override
+  String get workspaceEnabled => 'On';
+
+  @override
+  String get workspaceDisabled => 'Off';
+
+  @override
+  String get workspaceVisuals => 'Allow canvas and original images';
+
+  @override
+  String get workspaceAutomaticDelivery =>
+      'Apply reversible changes automatically';
+
+  @override
+  String get workspaceReviewedDelivery => 'Review changes before applying';
+
+  @override
+  String get workspaceCurrentView => 'Current view';
+
+  @override
+  String get workspaceEnableRetry => 'Enable images and retry';
+
+  @override
+  String get workspaceConfigureVision => 'Select a vision model';
+
+  @override
+  String get workspaceCards => 'Canvas cards';
+
+  @override
+  String get workspaceMaterials => 'Materials and lessons';
+
+  @override
+  String get workspacePage => 'Choose a page';
+
+  @override
+  String get workspaceActivity => 'Activity';
+
+  @override
+  String get workspaceApply => 'Apply to canvas';
+
+  @override
+  String get workspaceLocate => 'Locate';
+
+  @override
+  String get workspaceUndo => 'Undo';
+
+  @override
+  String get workspaceUpdated => 'Canvas updated';
+
+  @override
+  String workspaceAdded(int count) {
+    return 'Added $count cards';
+  }
+
+  @override
+  String workspaceSteps(int count) {
+    return 'Completed $count steps';
+  }
+
+  @override
   String get deskActualQuiz => 'Open quiz and record score';
 
   @override
@@ -8485,7 +8550,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String drawerScope(int count) {
-    return '正在看：本轮选区（$count 项）· 本画布骨架';
+    return '当前画布 · $count 个手动引用';
   }
 
   @override

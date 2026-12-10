@@ -1,0 +1,418 @@
+import { createHash } from "node:crypto";
+import { Type } from "typebox";
+import { neutralize } from "./canvas-evidence-text.mjs";
+
+const str = (maxLength = 120) => Type.String({ minLength: 1, maxLength });
+const page = Type.Integer({ minimum: 1, maximum: 5000 });
+const offset = Type.Optional(Type.Integer({ minimum: 0, maximum: 1000000 }));
+const tool = (name, description, fields) => ({
+  name,
+  description,
+  parameters: Type.Object(fields, { additionalProperties: false }),
+});
+const image = Type.Optional(Type.Boolean());
+const evidence = Type.Array(str(16), { maxItems: 16 });
+const operation = Type.Object(
+  {
+    op: Type.Union(
+      ["add", "update", "remove", "connect", "disconnect", "add_quiz_card"].map((v) => Type.Literal(v)),
+    ),
+    id: str(),
+    title: Type.Optional(str(240)),
+    text: Type.Optional(str(12000)),
+    layer: Type.Optional(str()),
+    x: Type.Optional(Type.Number()),
+    y: Type.Optional(Type.Number()),
+    from: Type.Optional(str()),
+    to: Type.Optional(str()),
+    format: Type.Optional(str(20)),
+    quiz_id: Type.Optional(str()),
+    evidence_ids: Type.Optional(evidence),
+  },
+  { additionalProperties: false },
+);
+const question = Type.Object(
+  {
+    stem: str(1500),
+    answer: Type.Integer({ minimum: 0, maximum: 5 }),
+    evidence_id: str(16),
+    options: Type.Array(Type.Object({ text: str(500), rationale: str(800) }), { minItems: 2, maxItems: 6 }),
+  },
+  { additionalProperties: false },
+);
+
+const reads = [
+  tool("list_workspace_materials", "分页列出当前素材目录或检索关联课次与课件。目录可用 path 继续打开。", {
+    path: Type.Optional(str(4096)),
+    query: Type.Optional(str()),
+    offset,
+  }),
+  tool("read_lesson_transcript", "读取当前画布关联课次的一分钟转写。offset 是起始毫秒。", {
+    lecture_id: str(),
+    offset,
+  }),
+  tool("list_canvas_cards", "分页检索当前画布可见卡片、页码、位置、连线与手写区域。", {
+    query: Type.Optional(str()),
+    offset,
+  }),
+  tool(
+    "read_canvas_card",
+    "读取可见卡片或指定 PDF 页，默认当前页。文字稀疏会自动看原图，图表题可指定 include_image。",
+    { card_id: str(), page: Type.Optional(page), offset, include_image: image },
+  ),
+  tool("list_material_pages", "列出本画布素材目录内原件的页码。", {
+    path: str(4096),
+    lecture_id: Type.Optional(str()),
+    offset,
+  }),
+  tool("read_material_page", "直接读取素材 PDF 或幻灯片原件一页，图表题可指定看图。", {
+    path: str(4096),
+    lecture_id: Type.Optional(str()),
+    page,
+    include_image: image,
+  }),
+  tool("list_canvas_annotations", "读取可见高光、旁注和原文锚点。", {
+    card_id: Type.Optional(str()),
+    offset,
+  }),
+];
+const inkTool = tool("inspect_canvas_view", "学生明确问手写或圈画时查看可见卡片或视口。", {
+  card_id: Type.Optional(str()),
+  region: Type.Optional(Type.Array(Type.Number(), { minItems: 4, maxItems: 4 })),
+});
+const editTool = tool(
+  "propose_canvas_changes",
+  "一次提交本轮画布变更。以清单中的卡片标识为修改目标。新增卡片可用短标识，不指定位置时自动避让。引用填本轮读取的 evidence_ids。",
+  { title: str(160), operations: Type.Array(operation, { minItems: 1, maxItems: 60 }) },
+);
+const quizTool = tool(
+  "create_canvas_quiz",
+  "按学生要求创建原生单选测验，每题引用本轮读取的原件。使用返回的 quiz_id 添加练习卡。",
+  { title: str(80), questions: Type.Array(question, { minItems: 1, maxItems: 30 }) },
+);
+const textResult = (value) => ({ content: [{ type: "text", text: neutralize(JSON.stringify(value)) }] });
+
+export function workspaceIntent(text) {
+  const negative =
+    /(?:只在对话|直接回答|用文字回答|reply in chat|just explain)/iu.test(text) ||
+    /(?:不要|别|不用|禁止|如何|怎么使用|为什么|是否支持|怎么(?:才能)?(?:创建|添加|修改)|how (?:do|can) I|do not|don't|without).{0,32}(?:卡|笔记|练习|测验|画布|连线|card|canvas|quiz)/iu.test(
+      text,
+    );
+  const descriptive =
+    /(?:刚|已经|刚刚|之前|刚才|新建的|新建好|创建的|修改的|删除的|更新的|添加的).{0,20}(?:卡|画布)|(?:创建|修改|删除|连接|整理)(?:过|了)的|(?:如何|能否介绍|怎么使用|what happens|what does|explain how)/iu.test(
+      text,
+    );
+  const quiz =
+    !negative &&
+    !descriptive &&
+    /(?:出|生成|创建|制作|设计|编写|做一套).{0,14}(?:练习题|测验|习题|quiz)|给我(?:一套|一组|几道|一道)(?:练习题|习题|测验)|(?:create|make|generate)\b.{0,20}\bquiz\b/iu.test(
+      text,
+    );
+  const edit =
+    !negative &&
+    !descriptive &&
+    (quiz ||
+      /(?:添加|新增|创建|新建|建一|做一张|做成|生成|整理|修改|更新|删除|移除|连接|连线|断开|放到|贴到|放上).{0,24}(?:卡|画布|连线)|(?:卡片|笔记卡|画布).{0,15}(?:连起来|连线|删掉|断开|改成)|(?:add|create|update|remove|disconnect|connect|edit)\b.{0,32}\b(?:canvas|cards?|connection)\b/iu.test(
+        text,
+      ));
+  const suppressInk =
+    /(?:不要|不用|别|无需|忽略|不看|without|ignore|do not|don\x27t).{0,18}(?:手写|笔迹|我写|圈画|handwrit|my working)/iu.test(
+      text,
+    );
+  const ink =
+    !suppressInk &&
+    /(?:手写|笔迹|我写|我画|圈画|批注|handwrit|my (?:working|diagram|annotation))/iu.test(text);
+  return {
+    quiz,
+    edit,
+    ink:
+      ink && !/(?:手写|圈画|笔迹|handwriting).{0,4}(?:识别原理|是什么|的定义|recognition works)/iu.test(text),
+  };
+}
+
+const summaries = {
+  list_canvas_cards: "检索画布卡片",
+  list_workspace_materials: "查找学习素材",
+  read_lesson_transcript: "查阅课堂转写",
+  list_canvas_annotations: "查阅画布批注",
+  inspect_canvas_view: "查看手写与圈画",
+  propose_canvas_changes: "整理画布卡片",
+  create_canvas_quiz: "制作练习题",
+  search_course_materials: "检索课程资料",
+  find_classroom_passage: "查找课堂讲解",
+  get_video_context: "读取课程转写",
+  inspect_canvas_region: "查看选区画面",
+  get_canvas_context: "查看当前选区",
+  read_material_passage: "阅读素材原文",
+  list_material_pages: "查看原件页码",
+};
+export function activitySummary(name, args, cards = []) {
+  if (name === "read_canvas_card" || name === "read_material_page") {
+    const card = cards.find((c) => c.id === args.card_id);
+    const title = card?.title || args.path?.split("/").at(-1);
+    const p = args.page || card?.page;
+    return (
+      "阅读" + (title ? "「" + String(title).slice(0, 64) + "」" : "卡片") + (p ? "第 " + p + " 页" : "")
+    );
+  }
+  if (name === "search_course_materials" && args.query)
+    return "检索课程资料「" + String(args.query).slice(0, 36) + "」";
+  return summaries[name] || "查阅学习资料";
+}
+
+function transcriptLink(anchor) {
+  if (anchor.kind !== "video" || !anchor.source_lecture_id) return {};
+  const query = new URLSearchParams({
+    v: "1",
+    t: String(Math.floor((anchor.time_start_ms ?? 0) / 1000)),
+    start_ms: String(anchor.time_start_ms ?? 0),
+    end_ms: String(anchor.time_end_ms ?? 0),
+  });
+  return { teaching_ref: "coursive://lecture/" + encodeURIComponent(anchor.source_lecture_id) + "?" + query };
+}
+
+export class CanvasWorkspace {
+  constructor(drawer, request, view, context, observe, call) {
+    this.drawer = drawer;
+    this.view = view;
+    this.revision = context.revision;
+    this.observe = observe;
+    this.hostCall = call;
+    this.policy = workspaceIntent(request.question);
+    this.visuals = request.drawer.allow_visuals !== false;
+    this.viewport = request.drawer.viewport;
+    this.query = new URLSearchParams({
+      session: request.conversation_id,
+      turn: request.turn_id,
+      run: view.id,
+      visuals: this.visuals ? "1" : "0",
+      ink: this.policy.ink ? "1" : "0",
+      edit: this.policy.edit ? "1" : "0",
+      quiz: this.policy.quiz ? "1" : "0",
+      auto_apply: request.drawer.auto_apply === true ? "1" : "0",
+    });
+    this.tools = [
+      ...reads,
+      ...(this.policy.ink ? [inkTool] : []),
+      ...(this.policy.edit ? [editTool] : []),
+      ...(this.policy.quiz ? [quizTool] : []),
+    ];
+    this.cards = [...drawer.manifest.cards];
+    this.tokens = new Map();
+    view.source_coordinates = [];
+    view.activities = [];
+  }
+  call(name, args) {
+    return this.hostCall("POST", this.drawer.base + "/workspace/" + name + "?" + this.query, args);
+  }
+  token(id) {
+    const t = this.tokens.get(id);
+    if (!t) throw new Error("请重新读取引用的原件");
+    return t;
+  }
+  remember(s) {
+    const c = {
+      label: s.label,
+      card_id: s.anchor.object_id,
+      path: s.anchor.original_path,
+      lecture_id: s.anchor.source_lecture_id,
+      page: s.anchor.page,
+    };
+    if (
+      !this.view.source_coordinates.some(
+        (v) => v.card_id === c.card_id && v.path === c.path && v.page === c.page,
+      )
+    )
+      this.view.source_coordinates.push(c);
+  }
+  async execute(name, args, scope, signal) {
+    if (name === "propose_canvas_changes") return this.propose(args);
+    if (name === "create_canvas_quiz") {
+      const result = await this.call(name, {
+        title: args.title,
+        questions: args.questions.map(({ evidence_id, ...q }) => ({
+          ...q,
+          source_token: this.token(evidence_id),
+        })),
+      });
+      this.view.quiz = result;
+      return textResult(result);
+    }
+    if (name === "inspect_canvas_view") {
+      if (!this.visuals) return this.blocked("enable_visuals");
+      const r = await this.call(name, args.card_id || args.region ? args : { region: this.viewport });
+      return this.image(r, "画布手写区域", signal);
+    }
+    if (name === "list_canvas_cards") {
+      const result = await this.call(name, args);
+      this.cards.push(...result.cards);
+      return textResult(result);
+    }
+    if (name.startsWith("list_")) {
+      const attached = this.drawer.chips.find((c) => c.kind === "courseware" && c.path === args.path);
+      return textResult(
+        await this.call(
+          name,
+          attached && name === "list_material_pages"
+            ? { ...args, lecture_id: args.lecture_id ?? attached.object_id }
+            : args,
+        ),
+      );
+    }
+    if (name === "read_material_passage" || name === "read_lesson_transcript") {
+      const r = await this.call(name, args),
+        s = r.source;
+      if (!s?.anchor || !r.source_token) throw new Error("没有可核实的来源");
+      if (name === "read_material_passage") s.id = "file-" + s.id;
+      else
+        s.label =
+          this.drawer.chips.find((c) => c.kind === "lesson" && c.object_id === args.lecture_id)?.label ||
+          "课堂转写";
+      scope.texts.set(s.id, s.text);
+      this.remember(s);
+      const id = scope.issue(
+        s,
+        name === "read_material_passage" ? "exact_text" : "timestamped_transcript",
+        s.anchor,
+        transcriptLink(s.anchor),
+      );
+      this.tokens.set(id, r.source_token);
+      return textResult({ evidence_id: id, text: s.text, next_offset: r.next_offset });
+    }
+    const original = this.drawer.chips.find((c) => c.kind === "courseware" && c.path === args.path);
+    const r = await this.call(
+      name,
+      name === "read_canvas_card"
+        ? { ...args, revision: this.revision }
+        : { ...args, lecture_id: args.lecture_id ?? original?.object_id },
+    );
+    const s = r.source;
+    if (!s?.anchor || !r.source_token) throw new Error("原件读取失败");
+    if (scope.sources.get(s.id)?.anchor?.page === s.anchor.page) scope.seen.add(s.id);
+    this.remember(s);
+    // Preserve the original card ID in its anchor while keeping pages distinct for quote checks.
+    if (s.anchor.page)
+      s.id =
+        "page-" +
+        createHash("sha256")
+          .update(JSON.stringify([s.id, s.anchor.page]))
+          .digest("hex")
+          .slice(0, 32);
+    const chunk = s.text ?? "";
+    scope.texts.set(s.id, (scope.texts.get(s.id) ?? "") + chunk);
+    const passages =
+      s.kind === "video" && s.text?.trim()
+        ? [
+            {
+              evidence_id: scope.issue(s, "timestamped_transcript", s.anchor, transcriptLink(s.anchor)),
+              text: neutralize(s.text),
+            },
+          ]
+        : scope.passages(s, args.offset ?? 0);
+    for (const p of passages) if (p.evidence_id) this.tokens.set(p.evidence_id, r.source_token);
+    const result = textResult({
+      label: s.label,
+      page: s.anchor.page,
+      passages,
+      next_offset: s.next_text_offset,
+    });
+    if (r.data && this.visuals) {
+      const visual = await this.image(r, s.label, signal);
+      if (visual.mode !== "unavailable") {
+        const id = scope.issue(s, "visual_observation", { ...s.anchor, quote: "" });
+        this.tokens.set(id, r.source_token);
+        result.content.push({ type: "text", text: JSON.stringify({ evidence_id: id, page: s.anchor.page }) });
+      }
+      result.mode = visual.mode;
+      result.content.push(...visual.content);
+    } else if (!this.visuals && (r.visual_needed || args.include_image)) {
+      result.mode = "unavailable";
+      result.content.push(...this.blocked("enable_visuals").content);
+    }
+    return result;
+  }
+  blocked(action) {
+    this.view.recovery_action = { type: action };
+    return {
+      mode: "unavailable",
+      content: [
+        {
+          type: "text",
+          text:
+            action === "enable_visuals"
+              ? "画布看图已关闭。开启后可重试。"
+              : "当前模型无法看图。请选择支持看图的模型。",
+        },
+      ],
+    };
+  }
+  async image(r, label, signal) {
+    if (typeof r.data !== "string" || r.data.length > 12 * 1024 * 1024) throw new Error("原件画面超过上限");
+    const seen = await this.observe(
+      label,
+      { bytes: Buffer.from(r.data, "base64"), mimeType: r.mimeType },
+      signal,
+    );
+    return seen.mode === "unavailable" ? this.blocked("configure_vision") : seen;
+  }
+  async propose(args) {
+    if (this.view.canvas_receipt) return textResult(this.view.canvas_receipt);
+    const map = await this.call("list_canvas_cards", {});
+    const obstacles = [...map.ink_bounds.map((b) => ({ ...b, w: b.width, h: b.height })), ...map.cards];
+    const operations = args.operations.map(({ evidence_ids, ...op }) => {
+      if (!["add", "update", "remove", "connect", "disconnect", "add_quiz_card"].includes(op.op))
+        throw new Error("不支持这种画布修改");
+      if (op.sources) throw new Error("引用须使用本轮证据编号");
+      if (evidence_ids?.length) op.sources = evidence_ids.map((id) => this.token(id));
+      if (op.op === "add" || op.op === "add_quiz_card") {
+        op.x ??= this.viewport[0] + 48;
+        op.y ??= this.viewport[1] + 48;
+        op.layer ??= map.layers.find((l) => !l.locked)?.id;
+        const longNote =
+          op.format !== "text" &&
+          ([...(op.text ?? "")].length > 300 || (op.text ?? "").split("\n").length > 5);
+        const [w, h] = op.op === "add_quiz_card" ? [540, 480] : longNote ? [600, 850] : [380, 260];
+        for (const b of obstacles.toSorted((a, b) => a.y - b.y)) {
+          if (op.x + w > b.x && op.x < b.x + b.w && op.y + h > b.y && op.y < b.y + b.h) op.y = b.y + b.h + 24;
+        }
+        obstacles.push({ ...op, w, h });
+      }
+      return op;
+    });
+    const result = await this.call("propose_canvas_changes", {
+      base: map.base,
+      title: args.title,
+      operations,
+    });
+    this.view.canvas_receipt = {
+      title: args.title,
+      added: operations.filter((o) => o.op.startsWith("add")).length,
+      card_id: operations.find((o) => ["add", "add_quiz_card", "update"].includes(o.op))?.id,
+      ...result,
+    };
+    return textResult(this.view.canvas_receipt);
+  }
+}
+
+export function historyCoordinates(turn) {
+  const list = (value) => (Array.isArray(value) ? value : []);
+  const bounded = (value, limit) => (typeof value === "string" ? value.slice(0, limit) : undefined);
+  const rows = [
+    ...list(turn.chips),
+    turn.ambient_focus,
+    ...list(turn.result?.sources),
+    ...list(turn.result?.source_coordinates),
+  ];
+  const coordinates = rows
+    .filter((c) => c && typeof c === "object")
+    .slice(-8)
+    .map((c) => ({
+      label: bounded(c.label, 120),
+      card_id: bounded(c.card_id || c.object_id, 120),
+      path: bounded(c.path || c.original_path, 512),
+      lecture_id: bounded(c.lecture_id || c.source_lecture_id, 120),
+      page: Number.isInteger(c.page || c.anchor?.page) ? c.page || c.anchor.page : undefined,
+    }))
+    .filter((c) => c.card_id || c.path);
+  return coordinates.length ? "\n[本轮曾查看] " + neutralize(JSON.stringify(coordinates)).slice(0, 1500) : "";
+}

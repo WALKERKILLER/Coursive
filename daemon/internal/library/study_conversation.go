@@ -43,6 +43,14 @@ func validTurnFocus(chips []StudyFocusChip) bool {
 			if !validStudyID(chip.ObjectID) {
 				return false
 			}
+		case "courseware":
+			if !validMaterialPath(chip.Path, false) || !validStudyID(chip.ObjectID) {
+				return false
+			}
+		case "lesson":
+			if !validStudyID(chip.ObjectID) {
+				return false
+			}
 		case "file":
 			if !validMaterialPath(chip.Path, false) {
 				return false
@@ -59,6 +67,7 @@ func validTurnFocus(chips []StudyFocusChip) bool {
 }
 
 type StudyTurn struct {
+	AmbientFocus *StudyFocusChip   `json:"ambient_focus,omitempty"`
 	Chips        []StudyFocusChip  `json:"chips,omitempty"`
 	Attachments  []StudyAttachment `json:"attachments,omitempty"`
 	ContextScope string            `json:"context_scope,omitempty"`
@@ -382,7 +391,7 @@ func (l *Library) StudyConversation(ctx context.Context, lecture, id string, nex
 	}
 	seen := map[string]bool{}
 	for _, t := range next.Turns {
-		if !validTurnFocus(t.Chips) || !validStudyID(t.ID) || seen[t.ID] || len(t.Question) > 16000 || len(t.Answer) > 48000 || len(t.Thinking) > 48000 || t.ThinkingMs < 0 || len(t.ContextKey) > 128 || len(t.Error) > 4000 || len(t.Result) > 400000 || !validStudyTurnResult(t.Result) {
+		if (t.AmbientFocus != nil && !validTurnFocus([]StudyFocusChip{*t.AmbientFocus})) || !validTurnFocus(t.Chips) || !validStudyID(t.ID) || seen[t.ID] || len(t.Question) > 16000 || len(t.Answer) > 48000 || len(t.Thinking) > 48000 || t.ThinkingMs < 0 || len(t.ContextKey) > 128 || len(t.Error) > 4000 || len(t.Result) > 400000 || !validStudyTurnResult(t.Result) {
 			return old, ErrStudyInvalid
 		}
 		if t.ContextScope != "" && t.ContextScope != "selected" && t.ContextScope != "course" {

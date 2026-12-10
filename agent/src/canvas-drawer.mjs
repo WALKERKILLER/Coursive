@@ -11,26 +11,32 @@ const fields = (object, allowed) => object && typeof object === "object" && !Arr
 // must never reattach a removed source. The persisted conversation remains scoped to this canvas.
 export function drawerRequest(request) {
  const ctx=request.drawer;
- if (!fields(ctx,["canvas_id","session_id","turn_id","viewport","chips"])) fail("无效的画布问题");
+ if (!fields(ctx,["canvas_id","session_id","turn_id","viewport","chips","allow_visuals","auto_apply","ambient_focus"])) fail("无效的画布问题");
  const canvas=request.notebook_id ? "nb:"+request.notebook_id : "lec:"+request.lecture_id;
  if(ctx.canvas_id!==canvas || !id(ctx.session_id) || !id(ctx.turn_id) || ctx.turn_id!==request.turn_id ||
     ctx.session_id!==request.conversation_id || !Array.isArray(ctx.chips) || ctx.chips.length>16 ||
     !Array.isArray(ctx.viewport) || ctx.viewport.length!==4 || !ctx.viewport.every(Number.isFinite) ||
     ctx.viewport[2]<=0 || ctx.viewport[3]<=0) fail("画布问题归属或视口无效");
+ if (["allow_visuals","auto_apply"].some(k=>ctx[k]!==undefined && typeof ctx[k]!=="boolean"))fail("无效的画布偏好");
+ const ambient=ctx.ambient_focus;
+ if(ambient && (!["card","passage"].includes(ambient.kind)||!id(ambient.object_id)))fail("环境焦点无效");
+ const chips=ambient && !ctx.chips.some(c=>c.object_id===ambient.object_id) ? [...ctx.chips,ambient] : ctx.chips;
  const selection={revision:request.selection?.revision,objects:[],selections:{},object_pages:{},video_ranges:{},selection:{},include_video:false};
  if(!Number.isSafeInteger(selection.revision) || selection.revision<0) fail("画布版本无效");
  const attached=new Set(), selected=new Set(), chipIds=new Set();
  let excerpt=null;
- for(const chip of ctx.chips) {
+ for(const chip of chips) {
   if(!fields(chip,["id","kind","label","object_id","path","quote","anchor","attachment_id"]) || !id(chip.id) ||
     chipIds.has(chip.id) || typeof chip.label!=="string" || chip.label.length>240 ||
-    !["card","passage","region","file"].includes(chip.kind)) fail("焦点标签无效");
+    !["card","passage","region","file","lesson","courseware"].includes(chip.kind)) fail("焦点标签无效");
   chipIds.add(chip.id);
-  if(chip.kind==="file"){
+  if(chip.kind==="lesson"){if(!id(chip.object_id))fail("课次标识无效");continue;}
+  if(chip.kind==="file" || chip.kind==="courseware"){
+   if(chip.kind==="courseware" && !id(chip.object_id))fail("课件归属无效");
    if(typeof chip.path!=="string"||chip.path.length>4096||chip.path.split("/").some(p=>!p||p.startsWith(".")||p.includes("\\"))) fail("素材路径无效");
    continue;
   }
-  if(chip.kind==="region" && chip.attachment_id) attached.add(chip.attachment_id);
+  if(ctx.allow_visuals!==false && chip.kind==="region" && chip.attachment_id) attached.add(chip.attachment_id);
   const a=chip.anchor??{};
   if(!fields(a,["id","workspace_id","object_id","kind","document_id","source_lecture_id","original_path","page","start","end","time_start_ms","time_end_ms","fingerprint","quote","region","ink_region","stroke_ids"]) ||
     JSON.stringify(a).length>12000) fail("选区定位无效");
@@ -53,7 +59,7 @@ export function drawerRequest(request) {
  }
  const attachments=(request.attachments??[]).filter(a=>attached.has(a.id));
  if(attachments.length!==attached.size) fail("选区截图未就绪");
- return {...request,drawer:ctx,selection,attachments,visuals:[],allow_images:attachments.length>0,
+ return {...request,drawer:{...ctx,chips},selection,attachments,visuals:[],allow_images:attachments.length>0,
   allow_source_images:false,history_images:"off",context_scope:"selected",selected_excerpt:excerpt};
 }
 
@@ -96,7 +102,7 @@ export class DrawerContext {
  }
  prompt(context){
   const focus = context.sources.map(s => ({id:s.id, label:s.label, anchor:location(s.anchor)}));
-  const attached = this.chips.map(({id,kind,label,path,anchor}) => ({id,kind,label,path,anchor:location(anchor)}));
+  const attached = this.chips.map(({id,kind,label,path,object_id,anchor}) => ({id,kind,label,path,object_id,anchor:location(anchor)}));
   const payload = {focus, attached, manifest:this.manifest, memory:this.memory, truncated:false};
   // Material paths, labels and memory can themselves exceed the limit. The
   // tool scope keeps all chip IDs and authorized paths even when display details shrink.

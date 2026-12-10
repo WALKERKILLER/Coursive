@@ -1,6 +1,7 @@
 # Grounded canvas answers and user-led source navigation
 
 Artifact-Version: 1
+Spec-Revision: 2
 Status: Approved
 Approved-By: maintainer (WALKERKILLER) through the settled decisions of [epic 18](https://github.com/WALKERKILLER/Coursive/issues/18) and sub-issues 19–22, with the explicit request to implement them on 2026-11-07; the pull request review confirms this record.
 
@@ -11,6 +12,8 @@ Turn a canvas selection into a question whose answer can be checked against the 
 This contract extends [0020](0020-multimodal-canvas-agent.md) and [0021](0021-modular-canvas-conversations.md). Their read-only tool boundary, scoped history, conversation sidecars, budgets (20 tool calls, 12 model rounds, 180 seconds, 3 visual reads) and explicit pins stay in force. Non-goals: model-driven camera moves or seeks, automatic tours, periodic screenshots, whole-video upload, canvas writes by the model and the tutor mode researched in issue 27.
 
 ## Contract
+
+The built-in drawer follows the [workspace scope and visual consent contract](0040-canvas-ai-drawer-and-layered-memory.md#workspace-tools). The selection rules below apply to selection-based runs.
 
 ### Selection and asking
 

@@ -229,7 +229,7 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
                 'id': m['id'],
                 if (m['name'] != null && m['name'] != m['id']) 'name': m['name'],
                 'reasoning': m['reasoning'] == true,
-                'vision': m['vision'] == true,
+                if (m['vision'] is bool) 'vision': m['vision'],
                 'context_window': ?m['context_window'],
                 'max_tokens': ?m['max_tokens'],
                 'cost_in': ?m['cost_in'],
@@ -503,6 +503,22 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
         ),
       );
 
+  Future<void> _editModelVision(Map<String, dynamic> model) async {
+    final value = await showDialog<String>(
+      context: context,
+      builder: (dialog) => SimpleDialog(title: Text(l10n.workspaceModelVision), children: [
+        for (final entry in {'auto': l10n.workspaceAutomatic, 'on': l10n.workspaceEnabled, 'off': l10n.workspaceDisabled}.entries)
+          SimpleDialogOption(onPressed: () => Navigator.pop(dialog, entry.key), child: Text(entry.value)),
+      ]),
+    );
+    if (!mounted || value == null) return;
+    setState(() {
+      final next = {...model};
+      if (value == 'auto') { next.remove('vision'); } else { next['vision'] = value == 'on'; }
+      _chosen[model['id'] as String] = next;
+    });
+  }
+
   Widget _customModels(BuildContext context) {
     final tt = Theme.of(context).textTheme;
     final cs = Theme.of(context).colorScheme;
@@ -517,6 +533,7 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
             InputChip(
               label: Text('${m['id']}'),
               avatar: m['reasoning'] == true ? const Icon(Icons.psychology_outlined, size: 16) : null,
+              onPressed: () => _editModelVision(m),
               onDeleted: () => setState(() => _chosen.remove(m['id'])),
             ),
         ]),

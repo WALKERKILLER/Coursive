@@ -34,6 +34,20 @@ extension _DrawerActions on StudyCanvasState {
 
   Future<void> _drawerCitation(Map evidence) async {
     final anchor = evidence['anchor'] as Map?;
+    if (anchor != null && anchor['kind'] == 'pdf' && (anchor['object_id'] ?? '') == '' && anchor['original_path'] is String) {
+      try {
+        final preview = await widget.api.get('${widget.api.canvasPath(_canvasId)}/folder/page', {
+          if (anchor['source_lecture_id'] is String) 'lecture_id': anchor['source_lecture_id'] as String,
+          'path': anchor['original_path'] as String, 'page': '${anchor['page']}', 'fingerprint': anchor['fingerprint'] as String,
+        }) as Map;
+        if (!mounted) return;
+        await showDialog<void>(context: context, builder: (_) => AlertDialog(
+          title: Text("${anchor['original_path']} · P${anchor['page']}"),
+          content: InteractiveViewer(child: Image.memory(base64Decode(preview['data'] as String))),
+        ));
+      } on ApiError catch (error) { if (mounted) _toast(error.status == 412 ? l10n.studyEvidenceStale : l10n.studyEvidenceMissing); }
+      return;
+    }
     if (anchor == null ||
         !('${evidence['source_id']}'.startsWith('file-')) ||
         (anchor['object_id'] ?? '') != '' ||

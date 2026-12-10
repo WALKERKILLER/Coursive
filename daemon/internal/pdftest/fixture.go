@@ -27,6 +27,11 @@ func WriteTwoPagePDF(t *testing.T, p string) {
 		body := "BT /F1 24 Tf 72 500 Td (" + text + ") Tj ET\n"
 		objects[3+2*i] = fmt.Sprintf("<< /Length %d >>\nstream\n%sendstream", len(body), body)
 	}
+	writePDF(t, p, objects)
+}
+
+func writePDF(t *testing.T, p string, objects []string) {
+	t.Helper()
 	var b bytes.Buffer
 	b.WriteString("%PDF-1.4\n")
 	offsets := []int{0}
@@ -79,4 +84,16 @@ func RequirePagedRenderer(t *testing.T) {
 	default:
 		RequirePoppler(t)
 	}
+}
+
+// WriteCircuitWorksheet draws each diagram as paths. Only the folio is selectable text.
+func WriteCircuitWorksheet(t *testing.T, p string) {
+	t.Helper()
+	objects := []string{"<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [4 0 R 6 0 R 8 0 R] /Count 3 >>", "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"}
+	for i := 1; i <= 3; i++ {
+		page := fmt.Sprintf("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 320 220] /Resources << /Font << /F1 3 0 R >> >> /Contents %d 0 R >>", 3+2*i)
+		stream := fmt.Sprintf("2 w 20 120 m 100 120 l S 20 100 m 100 100 l S 100 90 48 40 re S 148 110 m %d 110 l S BT /F1 12 Tf 155 12 Td (%d) Tj ET\n", 180+10*i, i)
+		objects = append(objects, page, fmt.Sprintf("<< /Length %d >>\nstream\n%sendstream", len(stream), stream))
+	}
+	writePDF(t, p, objects)
 }

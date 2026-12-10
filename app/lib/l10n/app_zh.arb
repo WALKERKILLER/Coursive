@@ -1,4 +1,38 @@
 {
+  "workspaceModelVision": "支持看图",
+  "workspaceAutomatic": "自动识别",
+  "workspaceEnabled": "开启",
+  "workspaceDisabled": "关闭",
+  "workspaceVisuals": "允许查看画布与课件画面",
+  "workspaceAutomaticDelivery": "自动应用可撤销的修改",
+  "workspaceReviewedDelivery": "画布修改需点击应用",
+  "workspaceCurrentView": "当前视图",
+  "workspaceEnableRetry": "开启画布看图并重试",
+  "workspaceConfigureVision": "切换支持看图的模型",
+  "workspaceCards": "当前画布卡片",
+  "workspaceMaterials": "素材与关联课程",
+  "workspacePage": "指定页码",
+  "workspaceActivity": "本轮工具活动",
+  "workspaceApply": "应用到画布",
+  "workspaceLocate": "定位查看",
+  "workspaceUndo": "一键撤销",
+  "workspaceUpdated": "已更新画布",
+  "workspaceAdded": "新增 {count} 张卡片",
+  "workspaceSteps": "已完成 {count} 项操作",
+  "@workspaceAdded": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@workspaceSteps": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "deskActualQuiz": "打开测验并记录成绩",
   "deskUnreadableReceipts": "有 {count} 份回执无法读取，已跳过。",
   "@deskUnreadableReceipts": {"placeholders": {"count": {"type": "int"}}},
@@ -4983,7 +5017,7 @@
   "drawerPin": "钉住抽屉",
   "drawerUnpin": "取消钉住",
   "drawerClose": "收起小 C",
-  "drawerScope": "正在看：本轮选区（{count} 项）· 本画布骨架",
+  "drawerScope": "当前画布 · {count} 个手动引用",
   "@drawerScope": {
     "placeholders": {
       "count": {

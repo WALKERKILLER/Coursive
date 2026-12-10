@@ -55,7 +55,7 @@ import '../plugins/canvas_fallback.dart';
 import '../plugins/plugin_actions.dart' show PluginViewPatch;
 import '../plugins/plugin_contributions.dart' show PluginViewPatchScope;
 import '../player/pdf_dock.dart';
-import '../settings/models_page.dart' show AssistantModelButton;
+import '../settings/models_page.dart' show AssistantModelButton, showModelPicker;
 import '../assistant/assistant_controller.dart';
 import '../assistant/bot_avatar.dart'
     show BotAvatar, BotMood, kBotMoodLabels, kDefaultBotShape;
@@ -120,6 +120,7 @@ part 'study_handout_time.dart';
 part 'study_canvas_conversations.dart';
 part 'study_drawer.dart';
 part 'study_drawer_view.dart';
+part 'study_drawer_workspace.dart';
 part 'study_drawer_actions.dart';
 part 'study_conversation_card.dart';
 part 'study_conversation_sources.dart';

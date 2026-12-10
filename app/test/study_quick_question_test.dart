@@ -687,7 +687,8 @@ void main() {
       expect(api.request?['context_scope'], 'selected');
       await settleAsync(t);
       expect((api.request!['drawer']['chips'] as List), isNotEmpty);
-      expect(find.byType(InputChip), findsNothing);
+      expect(find.byTooltip('移除此资料'), findsNothing);
+      expect(find.byKey(const ValueKey('drawer-ambient-focus')), findsOneWidget);
       await t.enterText(
         find.byKey(const ValueKey('drawer-input')),
         'And across the course?',
