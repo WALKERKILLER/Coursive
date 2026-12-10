@@ -4,7 +4,7 @@ on:
     branches: ['feat/**']
   pull_request:
     branches: [dev, main]
-    paths: ['daemon/internal/datasync/**', 'daemon/internal/canvasfiles/**', 'app/android/sync-test/**', '**/SyncFolderBridge.kt', '**/FolderDocumentPublication*.kt', '.github/workflows/library-sync-platforms.yml']
+    paths: ['daemon/internal/datasync/**', 'daemon/internal/canvasfiles/**', 'app/android/sync-test/**', '**/SyncFolderBridge.kt', '**/FolderDocumentPublication*.kt', '**/FolderObjectIndex*.kt', '**/BackupStaging*.kt', '.github/workflows/library-sync-platforms.yml']
   workflow_dispatch:
 
 permissions:

@@ -40,10 +40,11 @@ class GrantFixture : Activity() {
                 check(contentResolver.persistedUriPermissions.any { it.uri == tree && it.isReadPermission && it.isWritePermission })
                 val bridge = SyncFolderBridge(this,tree)
                 val descriptor = bridge.descriptor()
-                fun exchange(path: String, body: String? = null): String {
+                fun exchange(path: String, body: String? = null, status: Int = 200, createOnly: Boolean = false): String {
                     val connection = URL(descriptor.getValue("bridge_url") + path).openConnection() as HttpURLConnection
                     try {
                         connection.setRequestProperty("Authorization", "Bearer " + descriptor.getValue("bridge_token"))
+                        if (createOnly) connection.setRequestProperty("If-None-Match", "*")
                         if (body != null) {
                             val bytes = body.toByteArray()
                             connection.requestMethod = "PUT"
@@ -51,12 +52,18 @@ class GrantFixture : Activity() {
                             connection.setFixedLengthStreamingMode(bytes.size)
                             connection.outputStream.use { it.write(bytes) }
                         }
-                        check(connection.responseCode == 200) { "HTTP ${connection.responseCode} for $path" }
+                        check(connection.responseCode == status) { "HTTP ${connection.responseCode} for $path" }
+                        if (status != 200) return ""
                         return connection.inputStream.bufferedReader().use { it.readText() }
                     } finally { connection.disconnect() }
                 }
                 val path = "/file?path=devices/abc.json"
+                val objectPath = "/file?path=objects/" + "a".repeat(64)
                 if (!restarting) {
+                    exchange(objectPath, status = 404)
+                    exchange(objectPath, "fixture object")
+                    exchange(objectPath, "do not replace", status = 412, createOnly = true)
+                    check(exchange(objectPath) == "fixture object")
                     exchange(path,"first")
                     exchange(path,"complete")
                     check(exchange(path) == "complete")
@@ -67,6 +74,9 @@ class GrantFixture : Activity() {
                 } else {
                     check(exchange("/list?path=devices").contains("abc.json"))
                     check(exchange(path) == "complete")
+                    check(exchange(objectPath) == "fixture object")
+                    contentResolver.releasePersistableUriPermission(tree, flags)
+                    exchange(objectPath, status = 403)
                 }
                 bridge.close()
                 Log.i("SyncGrantFixture", if (restarting) "PASS restored" else "PASS first")

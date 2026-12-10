@@ -53,11 +53,40 @@ function validateStoredPrefs(prefs) {
 	return prefs;
 }
 
+// A connection probe is a single text completion. Specialized endpoints can be
+// configured and selected explicitly even when they cannot serve that probe.
+const specialModel = /(?:deep[\s_-]*research|embed(?:ding)?|rerank|(?:^|[^a-z])(?:tts|asr|stt|audio|realtime|transcri(?:be|ption)|whisper|speech|imagen|veo|sora|dall[\s_-]*e|flux|stable[\s_-]*diffusion|video|image)(?:[^a-z]|$)|imagegen|videogen|text.to.(?:image|video|speech))/i;
+const lightModel = /(?:^|[^a-z])(?:flash|lite|mini|nano)(?:[^a-z]|$)/i;
+
+function probeModel(models, prices = m => m) {
+	const label = m => m.id + " " + (m.name ?? "");
+	const price = m => {
+		const { cost_in, cost_out } = prices(m);
+		return Number.isFinite(cost_in) && Number.isFinite(cost_out) ? cost_in + cost_out : Infinity;
+	};
+	return models.filter(m => m.id && m.available !== false && !specialModel.test(label(m)))
+		.sort((a, b) => Number(lightModel.test(label(b))) - Number(lightModel.test(label(a)))
+			|| price(a) - price(b) || a.id.localeCompare(b.id))[0];
+}
+
+function modelPrices(m, configured) {
+	// Pi fills missing custom prices with zero. Keep the distinction from a declared free model.
+	const cost = configured ? configured.cost : m.cost;
+	return { cost_in: cost?.input ?? null, cost_out: cost?.output ?? null };
+}
+
+function probeFailure(error) {
+	const message = typeof error === "string" ? error : error?.message ?? "";
+	const status = Number(error?.status ?? error?.statusCode ?? message.match(/\b(401|403|404|429)\b/)?.[1]);
+	return Object.assign(new Error("测试模型请求失败"), { status: [401, 403, 404, 429].includes(status) ? status : 502 });
+}
+
 export class ModelPipeline {
 	runtime = null;
 	prefs = { ...DEFAULT_PREFS };
 	#queueProviders = createSerialQueue();
 	#piDir;
+	#customModels = new Map();
 	#queuePrefs = createSerialQueue();
 	#prefsError = null;
 	listeners = new Set();
@@ -104,17 +133,26 @@ export class ModelPipeline {
 				if (this.runtime === runtime) for (const fn of this.listeners) fn();
 			},
 		}).then(reg => reg?.refreshed).catch(() => {});
+		const custom = (await readJSON(MODELS, {})).providers ?? {};
+		this.#customModels = new Map(Object.entries(custom).flatMap(([id, p]) =>
+			(p.models ?? []).map(m => [id + "/" + m.id, m])));
 		this.runtime = runtime;
 		for (const fn of this.listeners) fn();
 	}
 
-	/** Use the first available model only before a user makes a choice. */
+	#availableProbe(models) {
+		return probeModel(models, m => modelPrices(m, this.#customModels.get(m.provider + "/" + m.id)));
+	}
+
+	/** An explicit preference stays authoritative even while its model is unavailable. */
 	async currentModel() {
 		const rt = this.runtime;
 		const { provider, model } = this.prefs;
 		const available = await rt.getAvailable();
 		const picked = provider && model ? available.find((m) => m.provider === provider && m.id === model) : undefined;
-		return provider || model ? picked : available.find(m => m.provider !== AGY_PROVIDER_ID);
+		if (provider || model) return picked;
+		const eligible = available.filter(m => m.provider !== AGY_PROVIDER_ID);
+		return this.#availableProbe(eligible);
 	}
 
 	/** The configured vision model, when it is usable and accepts images. */
@@ -134,6 +172,8 @@ export class ModelPipeline {
 		const available = new Set((await rt.getAvailable()).map((m) => `${m.provider}/${m.id}`));
 		const providers = rt.getProviders().map((p) => {
 			const status = rt.getProviderAuthStatus(p.id);
+			const c = custom[p.id];
+			const configured = new Map((c?.models ?? []).map(m => [m.id, m]));
 			const models = rt.getModels(p.id).map((m) => ({
 				id: m.id,
 				name: m.name ?? m.id,
@@ -141,13 +181,12 @@ export class ModelPipeline {
 				vision: (m.input ?? []).includes("image"),
 				context_window: m.contextWindow ?? 0,
 				max_tokens: m.maxTokens ?? 0,
-				cost_in: m.cost?.input ?? null,
-				cost_out: m.cost?.output ?? null,
+				...modelPrices(m, configured.get(m.id)),
 				cache_read: m.cost?.cacheRead ?? null,
 				available: available.has(`${p.id}/${m.id}`),
 			}));
-			const c = custom[p.id];
 			return {
+				test_model: probeModel(models)?.id ?? null,
 				id: p.id,
 				name: p.name ?? p.id,
 				base_url: c?.baseUrl ?? p.baseUrl ?? "",
@@ -242,8 +281,8 @@ export class ModelPipeline {
 						const pick = (a, b) => (a !== undefined && a !== null && a !== "" && a !== 0 ? a : b);
 						const ctx = Number(pick(m.context_window, c.context_window)) || 0;
 						const out = Number(pick(m.max_tokens, c.max_tokens)) || 0;
-						const cin = pick(m.cost_in, c.cost_in);
-						const cout = pick(m.cost_out, c.cost_out);
+						const cin = m.cost_in ?? c.cost_in;
+						const cout = m.cost_out ?? c.cost_out;
 						return {
 							id: m.id,
 							...(pick(m.name, c.name) && pick(m.name, c.name) !== m.id ? { name: pick(m.name, c.name) } : {}),
@@ -251,11 +290,11 @@ export class ModelPipeline {
 							input: (m.vision ?? c.vision ?? familyVision(m.id)) ? ["text", "image"] : ["text"],
 							...(ctx ? { contextWindow: ctx } : {}),
 							...(out ? { maxTokens: out } : {}),
-							...(cin != null || cout != null
+							...(cin != null && cout != null
 								? {
 										cost: {
-											input: Number(cin ?? 0),
-											output: Number(cout ?? 0),
+											input: Number(cin),
+											output: Number(cout),
 											cacheRead: Number(pick(m.cache_read, c.cache_read) ?? 0),
 											cacheWrite: Number(pick(m.cache_write, c.cache_write) ?? 0),
 										},
@@ -348,16 +387,28 @@ export class ModelPipeline {
 	/** Round-trip a tiny request to verify credentials and endpoint. */
 	async test(provider, model) {
 		const rt = this.runtime;
-		const m = rt.getModel(provider, model) ?? (await rt.getAvailable(provider))[0];
-		if (!m) throw new Error("该提供商没有可用模型（检查 API Key）");
+		let m;
+		if (model !== undefined) {
+			m = typeof model === "string" && model.length > 0 && rt.getModel(provider, model);
+			if (!m) throw Object.assign(new Error("指定的测试模型不可用，请重新选择模型"), { status: 404 });
+		} else {
+			const available = await rt.getAvailable(provider);
+			m = this.#availableProbe(available);
+			if (!m) throw new Error("没有适合自动测试的文本模型，请自行选择模型");
+		}
 		const t0 = Date.now();
-		const res = await rt.completeSimple(
-			m,
-			{ messages: [{ role: "user", content: [{ type: "text", text: "Reply with: ok" }], timestamp: Date.now() }] },
-			{ signal: AbortSignal.timeout(30_000), maxTokens: 64 },
-		);
+		let res;
+		try {
+			res = await rt.completeSimple(
+				m,
+				{ messages: [{ role: "user", content: [{ type: "text", text: "Reply with: ok" }], timestamp: Date.now() }] },
+				{ signal: AbortSignal.timeout(30_000), maxTokens: 64, maxRetries: 0 },
+			);
+		} catch (error) {
+			throw probeFailure(error);
+		}
 		this.usage?.record(entryFrom(res, { purpose: "test" }));
-		if (res.stopReason === "error") throw new Error(res.errorMessage ?? "请求失败");
+		if (res.stopReason === "error") throw probeFailure(res.errorMessage);
 		const reply = res.content.filter((c) => c.type === "text").map((c) => c.text).join("").trim();
 		return { model: `${m.provider}/${m.id}`, latency_ms: Date.now() - t0, reply: reply.slice(0, 80) };
 	}

@@ -84,6 +84,7 @@ class MainActivity : FlutterActivity() {
 
     private fun onAndroid(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
+            "pickBackup" -> materials.pick(call, result, backup = true)
             "pickCanvasMaterials" -> materials.pick(call, result)
             "nextMaterialChunk" -> materials.next(call.argument<String>("id")!!, result)
             "releaseCanvasMaterials" -> materials.release(call.argument<List<String>>("ids").orEmpty(), result)

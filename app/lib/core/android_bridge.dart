@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/services.dart';
 
 /// The Android side of the app: MainActivity's "coursive/android" channel.
@@ -45,6 +47,19 @@ abstract final class AndroidBridge {
         'mime': mime,
       }) ??
       false;
+
+  /// The native picker stages one ZIP in the app cache. Its lifetime ends when
+  /// the consumer finishes, including early returns and failed uploads.
+  static Future<T?> withBackupFile<T>(Future<T?> Function(File) use) async {
+    final path = await _ch.invokeMethod<String>('pickBackup');
+    if (path == null) return null;
+    final file = File(path);
+    try {
+      return await use(file);
+    } finally {
+      await file.delete();
+    }
+  }
 
   static Future<Map<String, dynamic>?> pickSyncFolder(String? configuredTree) =>
       _ch.invokeMapMethod<String, dynamic>('pickSyncFolder', {

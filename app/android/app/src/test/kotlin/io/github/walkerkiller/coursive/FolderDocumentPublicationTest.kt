@@ -48,6 +48,27 @@ class FolderDocumentPublicationTest {
         assertEquals(mapOf("new" to "abc.json"), docs.names)
     }
 
+    @Test fun publicationReturnsNewProviderIdAfterRename() {
+        val docs = mutableMapOf("temp" to "upload.tmp", "old" to "live")
+        val published = publishFolderDocument("temp", "old", "live", "live.previous-7", { id, name ->
+            checkNotNull(docs.remove(id))
+            val moved = id + "-renamed"
+            docs[moved] = name
+            moved
+        }, { docs.remove(it) })
+        assertEquals("temp-renamed", published)
+        assertEquals(mapOf(published to "live"), docs)
+    }
+
+    @Test fun deniedBackupCleanupPropagatesWithPublishedDocumentIntact() {
+        val docs = Documents()
+        assertThrows(SecurityException::class.java) {
+            publishFolderDocument("new", "old", "abc.json", "abc.json.previous", docs::rename,
+                { throw SecurityException("grant revoked") })
+        }
+        assertEquals("abc.json", docs.names["new"])
+    }
+
     @Test fun failedBackupLeavesOriginalDocumentInPlace() {
         val docs = Documents().apply { failBackup = true }
         assertThrows(IOException::class.java) { docs.publish() }

@@ -9,21 +9,23 @@ internal fun <T : Any> publishFolderDocument(
     backupName: String,
     rename: (T, String) -> T,
     delete: (T) -> Unit,
-) {
+): T {
     val backup = previous?.let { rename(it, backupName) }
-    try {
+    val published = try {
         rename(temporary, name)
     } catch (failure: Exception) {
         if (backup != null) {
             try { rename(backup, name) }
+            catch (denied: SecurityException) { denied.addSuppressed(failure); throw denied }
             catch (rollback: Exception) { failure.addSuppressed(rollback) }
         }
         throw failure
     }
     // The new document is authoritative even if cleanup is temporarily denied.
     if (backup != null) {
-        try { delete(backup) } catch (_: Exception) { }
+        try { delete(backup) } catch (denied: SecurityException) { throw denied } catch (_: Exception) { }
     }
+    return published
 }
 
 /** Ignore incomplete uploads. Only a previously published document can be restored. */

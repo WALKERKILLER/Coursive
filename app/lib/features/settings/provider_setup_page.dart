@@ -202,6 +202,7 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
   Future<void> _save({bool test = true}) async {
     final id = _id.text.trim();
     final key = _key.text.trim();
+    final previousSelection = _a.selected;
     if (!_builtin && _chosen.isEmpty) {
       showSnack(context, l10n.providerPickModel);
       return;
@@ -240,12 +241,21 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
         });
       }
       _isNew = false;
-      final models = _builtin ? _piModels().where((m) => m['available'] == true).toList() : _chosen.values.toList();
-      if (_a.selected == null && models.isNotEmpty) {
-        await _a.setPrefs({'provider': id, 'model': models.first['id']});
+      if (!mounted) return;
+      final model = _registered?['test_model'] as String?;
+      final saved = key.isNotEmpty && _needsKey ? l10n.providerCredentialSaved : l10n.providerSaved(_name);
+      showSnack(context, saved);
+      if (model == null) {
+        setState(() {
+          _testOk = true;
+          _test = '$saved\n${l10n.providerNoTestModel}';
+        });
+        return;
       }
-      if (mounted) showSnack(context, l10n.providerSaved(_name));
-      if (test && models.isNotEmpty) await _runTest('${models.first['id']}');
+      if (previousSelection == null && _a.explicitModelChoice == null) {
+        await _a.setPrefs({'provider': id, 'model': model});
+      }
+      if (mounted && test) await _runTest(model, saved);
     } catch (e) {
       if (mounted) showSnack(context, e is ApiError ? e.message : '$e');
     } finally {
@@ -253,18 +263,27 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
     }
   }
 
-  Future<void> _runTest(String model) async {
+  Future<void> _runTest(String model, String saved) async {
     setState(() => _test = null);
     try {
       final r = await _a.testProvider(_id.text.trim(), model);
+      if (!mounted) return;
       setState(() {
         _testOk = true;
-        _test = l10n.providerTestOk(r['model'], r['latency_ms']);
+        _test = '$saved\n${l10n.providerTestOk(r['model'], r['latency_ms'])}';
       });
     } catch (e) {
+      if (!mounted) return;
+      final reason = switch (e is ApiError ? e.status : null) {
+        401 => l10n.providerTestAuthentication,
+        403 => l10n.providerTestPermission,
+        404 => l10n.providerTestMissing,
+        429 => l10n.providerTestQuota,
+        _ => l10n.providerTestNetwork,
+      };
       setState(() {
         _testOk = false;
-        _test = e is ApiError ? e.message : '$e';
+        _test = '$saved\n${l10n.providerTestFailed(model, reason)}';
       });
     }
   }
@@ -445,7 +464,7 @@ class _ProviderSetupPageState extends State<ProviderSetupPage> {
                   : Row(key: ValueKey(_test), children: [
                       Icon(_testOk ? Icons.check_circle_rounded : Icons.error_outline_rounded, color: _testOk ? cs.primary : cs.error, size: 20),
                       const SizedBox(width: Space.sm),
-                      Expanded(child: Text(_test!, style: tt.bodySmall?.copyWith(color: _testOk ? cs.onSurface : cs.error), maxLines: 2, overflow: TextOverflow.ellipsis)),
+                      Expanded(child: Text(_test!, style: tt.bodySmall?.copyWith(color: _testOk ? cs.onSurface : cs.error))),
                     ]),
             ),
           ),

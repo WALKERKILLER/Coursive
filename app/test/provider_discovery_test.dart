@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:coursive/core/api.dart';
 import 'package:coursive/core/app_state.dart';
 import 'package:coursive/features/assistant/assistant_controller.dart';
 import 'package:coursive/features/settings/provider_setup_page.dart';
@@ -26,7 +27,104 @@ class _DiscoveryApi extends FakeApi {
   }
 }
 
+class ProbeApi extends FakeApi {
+  ProbeApi(this.provider, {this.previous, this.status});
+  final Map<String, dynamic> provider;
+  final Map<String, dynamic>? previous;
+  final int? status;
+  final probes = <String>[];
+  final defaults = <Object>[];
+  Map<String, dynamic> get description => {
+    'providers': [provider],
+    'prefs': previous ?? {},
+    'selected': previous,
+  };
+
+  @override
+  Future<dynamic> saveProvider(String id, Object body, {bool keyOnly = false}) async {
+    expect(id, provider['id']);
+    expect((body as Map)['api_key'], 'fixture');
+    return description;
+  }
+
+  @override
+  Future<dynamic> put(String path, Object body) async {
+    expect(path, '/agent/prefs');
+    defaults.add(body);
+    return description;
+  }
+
+  @override
+  Future<dynamic> post(String path, [Object? body, Duration? timeout]) async {
+    expect(path, '/agent/providers/${provider["id"]}/test');
+    final id = (body as Map)['model'] as String;
+    probes.add(id);
+    if (status != null) throw ApiError(status!, 'fixture upstream error');
+    return {'model': id, 'latency_ms': 1};
+  }
+}
+
+Future<void> saveAndTest(WidgetTester t, ProbeApi api) async {
+  final app = FakeApp(api);
+  final controller = AssistantController(app, ScreenContext(), PlayerHub())..models = api.description;
+  t.view.physicalSize = const Size(1000, 1600);
+  t.view.devicePixelRatio = 1;
+  addTearDown(t.view.reset);
+  addTearDown(controller.dispose);
+  addTearDown(app.dispose);
+  await t.pumpWidget(ChangeNotifierProvider.value(
+    value: controller,
+    child: MaterialApp(home: ProviderSetupPage.existing(provider: api.provider)),
+  ));
+  await t.enterText(find.widgetWithText(TextField, 'API Key'), 'fixture');
+  await t.tap(find.text(l10n.commonSave));
+  await t.pumpAndSettle();
+}
+
 void main() {
+  for (final (status, reason) in [
+    (401, l10n.providerTestAuthentication), (403, l10n.providerTestPermission),
+    (404, l10n.providerTestMissing), (429, l10n.providerTestQuota),
+  ]) {
+    testWidgets('saved credentials and one failed probe ($status) keep the explicit default', (t) async {
+      final api = ProbeApi({
+        'id': 'fixture', 'name': 'Fixture', 'custom': true, 'base_url': 'https://fixture.invalid',
+        'models': [{'id': 'deep-research'}, {'id': 'chat-lite'}], 'test_model': 'chat-lite',
+      }, previous: {'provider': 'other', 'model': 'my-choice'}, status: status);
+      await saveAndTest(t, api);
+      expect(api.probes, ['chat-lite']);
+      expect(api.defaults, isEmpty);
+      expect(find.text("${l10n.providerCredentialSaved}\n${l10n.providerTestFailed('chat-lite', reason)}"), findsOneWidget);
+    });
+  }
+
+
+  for (final (provider, models, selected) in [
+    ('google', ['deep-research-max-preview', 'gemini-6-flash-lite'], 'gemini-6-flash-lite'),
+    ('google', ['gemini-17-flash', 'deep-research-max-preview'], 'gemini-17-flash'),
+    ('compatible', ['unknown-mini', 'known-lite'], 'known-lite'),
+    ('custom', ['only-chat'], 'only-chat'),
+    ('special', ['video-generation', 'deep-research'], null),
+  ]) {
+    testWidgets('save uses the registry probe for $provider $models', (t) async {
+      final api = ProbeApi({
+        'id': provider, 'name': provider, 'custom': true, 'base_url': 'https://fixture.invalid',
+        'models': [for (final id in models) {'id': id, 'cost_in': id == 'known-lite' ? 0.1 : null}],
+        'test_model': selected,
+      });
+      await saveAndTest(t, api);
+      if (selected == null) {
+        expect(api.probes, isEmpty);
+        expect(api.defaults, isEmpty);
+        expect(find.textContaining(l10n.providerNoTestModel), findsOneWidget);
+      } else {
+        expect(api.probes, [selected]);
+        expect(api.defaults, [{'provider': provider, 'model': selected}]);
+        expect(find.textContaining(l10n.providerTestOk(selected, 1)), findsOneWidget);
+      }
+    });
+  }
+
   testWidgets('provider save preserves automatic image capability and manual overrides', (t) async {
     final api=_DiscoveryApi(), app=FakeApp(api);
     final controller=AssistantController(app,ScreenContext(),PlayerHub());

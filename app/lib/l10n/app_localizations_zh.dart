@@ -9451,4 +9451,30 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get bridgeLocalClip => '在本机转写所选时间段';
+
+  @override
+  String get providerCredentialSaved => '密钥已保存';
+
+  @override
+  String get providerNoTestModel => '没有适合自动测试的文本模型。请在模型设置中手动选择。';
+
+  @override
+  String providerTestFailed(String model, String reason) {
+    return '$model 连通性测试未通过。$reason';
+  }
+
+  @override
+  String get providerTestAuthentication => '认证失败（401）。请检查密钥是否正确或已过期。';
+
+  @override
+  String get providerTestPermission => '无权访问（403）。请检查账号或密钥对该模型的访问权限。';
+
+  @override
+  String get providerTestMissing => '模型不可用（404）。请刷新模型列表并选择其他模型。';
+
+  @override
+  String get providerTestQuota => '配额不足或请求受限（429）。密钥可能有效，请换用其他模型或稍后重试。';
+
+  @override
+  String get providerTestNetwork => '请检查服务地址和网络连接，然后重试。';
 }

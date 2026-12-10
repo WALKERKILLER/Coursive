@@ -212,3 +212,28 @@ test("provider descriptions reveal at most the suffix of a long key and no short
 		long: "…4321", short: "…", custom: "…9876", unset: "",
 	});
 });
+
+test("a saved custom provider retains special models and distinguishes unknown prices from free", async () => {
+	const piDir = await mkdtemp(join(dir, "empty-pi-"));
+	const p = new ModelPipeline({ piDir });
+	p.catalog.lookup = async () => ({});
+	await p.init();
+	const endpoint = { id: "custom-probe", api: "openai-completions", baseUrl: "http://127.0.0.1:9/v1", apiKey: "fixture" };
+	await p.upsertProvider({ ...endpoint, models: [
+		{ id: "a-mini" }, { id: "b-mini", cost_in: 0 }, { id: "c-mini", cost_in: 0, cost_out: 0 }, { id: "deep-research" },
+	] });
+	await p.setPrefs({ provider: "custom-probe", model: "deep-research" });
+	const description = await p.describe();
+	const provider = description.providers.find(row => row.id === endpoint.id);
+	assert.equal(provider.test_model, "c-mini");
+	assert.equal(description.selected.model, "deep-research");
+	assert.equal(provider.models.find(m => m.id === "a-mini").cost_in, null);
+	assert.equal(provider.models.find(m => m.id === "b-mini").cost_out, null);
+	assert.equal(provider.models.find(m => m.id === "c-mini").cost_in, 0);
+	let tested;
+	p.runtime.completeSimple = async (m) => { tested = m.id; return { content: [] }; };
+	await p.test(endpoint.id);
+	assert.equal(tested, provider.test_model);
+	await p.upsertProvider({ ...endpoint, models: [{ id: "solo" }] });
+	assert.equal((await p.describe()).providers.find(row => row.id === endpoint.id).test_model, "solo");
+});

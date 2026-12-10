@@ -160,45 +160,50 @@ class _DataSettingsState extends State<DataSettings> {
   }
 
   Future<void> _restore() async {
-    XFile? file;
-    try {
-      file = await openFile(acceptedTypeGroups: [_backupType]);
-    } on PlatformException catch (e) {
-      if (mounted)
-        showSnack(context, l10n.commonFilePickerFailed(e.message ?? e.code));
-      return;
-    }
-    if (file == null || !mounted) return;
-    final api = context.read<AppState>().api;
-    final length = await file.length();
-    setState(() {
-      _task = l10n.backupReading;
-      _done = 0;
-      _total = length;
-    });
-    Map<String, dynamic> preview;
-    try {
-      var sent = 0;
-      final data = file.openRead().map((c) {
-        sent += c.length;
-        if (mounted) setState(() => _done = sent);
-        return c;
+    late final api = context.read<AppState>().api;
+    Future<Map<String, dynamic>?> upload(XFile file) async {
+      if (!mounted) return null;
+      final length = await file.length();
+      if (!mounted) return null;
+      setState(() {
+        _task = l10n.backupReading;
+        _done = 0;
+        _total = length;
       });
-      preview = _map(
-        await api.upload('/api/data/import', const {}, data, length),
-      );
-    } catch (e) {
-      if (mounted) {
-        setState(() => _task = null);
-        showSnack(context, '$e');
-      }
-      return;
+      var sent = 0;
+      final data = file.openRead().map((chunk) {
+        sent += chunk.length;
+        if (mounted) setState(() => _done = sent);
+        return chunk;
+      });
+      return _map(await api.upload('/api/data/import', const {}, data, length));
     }
-    if (!mounted) return;
-    setState(() => _task = null);
+
+    final Map<String, dynamic>? preview;
+    try {
+      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+        setState(() {
+          _task = l10n.backupReading;
+          _done = _total = 0;
+        });
+        preview = await AndroidBridge.withBackupFile((file) => upload(XFile(file.path)));
+      } else {
+        final file = await openFile(acceptedTypeGroups: [_backupType]);
+        preview = file == null ? null : await upload(file);
+      }
+    } on PlatformException catch (e) {
+      if (mounted) showSnack(context, l10n.commonFilePickerFailed(e.message ?? e.code));
+      return;
+    } catch (e) {
+      if (mounted) showSnack(context, l10n.backupRestoreFailed(e));
+      return;
+    } finally {
+      if (mounted) setState(() => _task = null);
+    }
+    if (preview == null || !mounted) return;
     final mode = await showDialog<String>(
       context: context,
-      builder: (_) => _RestoreDialog(preview: preview),
+      builder: (_) => _RestoreDialog(preview: preview!),
     );
     final id = '${preview['id']}';
     if (mode == null) {
