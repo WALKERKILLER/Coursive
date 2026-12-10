@@ -8,6 +8,27 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 const _a = HomeModule.canvases, _b = HomeModule.downloads;
 
+var _mounts = 0;
+
+class _Module extends StatefulWidget {
+  const _Module(this.label);
+  final String label;
+  @override
+  State<_Module> createState() => _ModuleState();
+}
+
+class _ModuleState extends State<_Module> {
+  @override
+  void initState() {
+    super.initState();
+    _mounts++;
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      ColoredBox(color: Colors.blueGrey, child: Text(widget.label));
+}
+
 Widget _grid(List<HomeTile> tiles, {bool reduce = false}) => MaterialApp(
   home: MediaQuery(
     data: MediaQueryData(size: const Size(800, 900), disableAnimations: reduce),
@@ -19,10 +40,8 @@ Widget _grid(List<HomeTile> tiles, {bool reduce = false}) => MaterialApp(
           editing: false,
           onChanged: (_) {},
           onEdit: () {},
-          builder: (context, t) => ColoredBox(
-            color: Colors.blueGrey,
-            child: Text('${t.module.name} ${t.size.w}x${t.size.h}'),
-          ),
+          builder: (context, t) =>
+              _Module('${t.module.name} ${t.size.w}x${t.size.h}'),
         ),
       ),
     ),
@@ -58,17 +77,14 @@ void main() {
     expect(_top(t), end);
   });
 
-  testWidgets('a resized tile fades its old layout out under the new', (
-    t,
-  ) async {
+  testWidgets('a resized module keeps its state and data', (t) async {
     await t.pumpWidget(_grid(before));
+    _mounts = 0;
     await t.pumpWidget(_grid(after));
-    await t.pump(const Duration(milliseconds: 80));
-    expect(find.text('${_a.name} 2x1'), findsOneWidget);
-    expect(find.text('${_a.name} 4x1'), findsOneWidget);
     await t.pumpAndSettle();
     expect(find.text('${_a.name} 2x1'), findsNothing);
     expect(find.text('${_a.name} 4x1'), findsOneWidget);
+    expect(_mounts, 0);
   });
 
   testWidgets('reduced motion places tiles at once', (t) async {

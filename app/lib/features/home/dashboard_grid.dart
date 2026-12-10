@@ -255,7 +255,6 @@ class _DashboardGridState extends State<DashboardGrid>
                       setState(() => _preview = null);
                     },
                     child: _Morph(
-                      grid: t.fit(cols).size,
                       size: rect(slots[i]).size,
                       child: widget.builder(context, t.fit(cols)),
                     ),
@@ -364,34 +363,25 @@ class _SpringPositionedState extends State<_SpringPositioned>
 
 /// A tile's module laid out once at its final [size] and revealed through
 /// the tile's rounded outline as that springs to it, so the module is never
-/// squeezed. When the tile takes another [grid] size, the old layout fades
-/// out under the new one (M3 fade through) instead of jumping.
+/// squeezed. It stays one element across sizes: modules load their data
+/// when mounted, and a resize must not reload them.
 class _Morph extends StatelessWidget {
-  const _Morph({required this.grid, required this.size, required this.child});
+  const _Morph({required this.size, required this.child});
 
-  final TileSize grid;
   final Size size;
   final Widget child;
 
   @override
   Widget build(BuildContext context) => ClipRRect(
     borderRadius: BorderRadius.circular(Corners.xl),
-    child: AnimatedSwitcher(
-      duration: Motion.durationOf(context, Motion.medium2),
-      switchInCurve: Motion.emphasizedDecelerate,
-      switchOutCurve: Motion.emphasizedAccelerate,
-      layoutBuilder: (current, previous) =>
-          Stack(clipBehavior: Clip.none, children: [...previous, ?current]),
-      child: OverflowBox(
-        key: ValueKey(grid),
-        alignment: Alignment.topLeft,
-        minWidth: size.width,
-        maxWidth: size.width,
-        minHeight: size.height,
-        maxHeight: size.height,
-        // Moving and resizing composite the module rather than repaint it.
-        child: RepaintBoundary(child: child),
-      ),
+    child: OverflowBox(
+      alignment: Alignment.topLeft,
+      minWidth: size.width,
+      maxWidth: size.width,
+      minHeight: size.height,
+      maxHeight: size.height,
+      // Moving and resizing composite the module rather than repaint it.
+      child: RepaintBoundary(child: child),
     ),
   );
 }
