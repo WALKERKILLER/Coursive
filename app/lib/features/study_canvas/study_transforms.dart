@@ -147,8 +147,9 @@ extension _StudyTransforms on StudyCanvasState {
       return;
     }
     final d = document!, session = _transform.transformSession!;
-    final p = _world(_surfacePoint(e.position));
-    _contacts.pointers[e.pointer] = _surfacePoint(e.position);
+    final event = _surfaceEvent(e) as PointerMoveEvent;
+    if (!_contacts.move(event)) return;
+    final p = _world(event.localPosition);
     if (_transform.transformCorner != null &&
         _singleFrameCard != null &&
         session.resizesSingleCard) {

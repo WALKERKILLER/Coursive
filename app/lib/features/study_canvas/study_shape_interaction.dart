@@ -42,7 +42,7 @@ extension _StudyShapeInteraction on StudyCanvasState {
       final shape = recognizeStudyShape([
         for (final p in _inkGesture.points) p.p,
       ], zoom: document!.zoom);
-      final local = _contacts.pointers[pointer];
+      final local = _contacts.positionOf(pointer);
       if (shape == null || local == null) return;
       _clearPrediction();
       _shape = shape;

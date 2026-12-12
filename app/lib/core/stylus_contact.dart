@@ -4,9 +4,11 @@ import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
 
-bool isPen(PointerEvent e) =>
-    e.kind == PointerDeviceKind.stylus ||
-    e.kind == PointerDeviceKind.invertedStylus;
+bool isPenKind(PointerDeviceKind? kind) =>
+    kind == PointerDeviceKind.stylus ||
+    kind == PointerDeviceKind.invertedStylus;
+
+bool isPen(PointerEvent e) => isPenKind(e.kind);
 
 bool temporaryEraser(PointerEvent e, {required bool buttons}) =>
     e.kind == PointerDeviceKind.invertedStylus ||

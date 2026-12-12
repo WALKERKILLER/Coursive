@@ -692,7 +692,7 @@ class StudyDocument extends ChangeNotifier {
   }
 
   Iterable<StudyCard> cardsById(Iterable<String> ids) => _cards.ordered(ids);
-  StudyCard? cardAt(Offset p) => cardsIn(Rect.fromCircle(center:p,radius:.001))
+  StudyCard? cardAt(Offset p) => cardsIn(Rect.fromCircle(center: p, radius: .001))
       .where((c) => c.onCanvas && visible(c.layer) && c.containsWorld(p))
       .lastOrNull;
   int inkPage(String id) {
@@ -746,7 +746,7 @@ class StudyDocument extends ChangeNotifier {
   /// Persistent plugin output (`pluginfabric.CanvasObject`), saved as
   /// `plugin_objects` in format 5. The canvas draws them and never hit-tests
   /// them, so they cannot take a stroke or a selection.
-  final _plugins = SpatialList<StudyPluginObject>((o)=>o.id, (o)=>o.rect);
+  final _plugins = SpatialList<StudyPluginObject>((o) => o.id, (o) => o.rect);
   List<StudyPluginObject> get pluginObjects => _plugins;
   set pluginObjects(List<StudyPluginObject> values) =>
       _plugins.replaceRange(0, _plugins.length, values);
@@ -1191,7 +1191,7 @@ class StudyDocument extends ChangeNotifier {
       }
       replacements.add((i, [
         for (final fragment in fragments)
-          s.withPoints(fragment,id:studyId()),
+          s.withPoints(fragment, id: studyId()),
       ]));
     }
     if (replacements.isEmpty) return false;

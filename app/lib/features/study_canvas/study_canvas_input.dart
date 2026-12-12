@@ -159,8 +159,10 @@ extension _CanvasInput on StudyCanvasState {
   }
 
   void _preemptTouch() {
-    if (_contacts.touchPointers.isEmpty) return;
-    _cancelInteraction(rollback: _contacts.state == CanvasGesture.speculativeTouch);
+    if (!_contacts.touching) return;
+    _cancelInteraction(
+      rollback: _contacts.state == CanvasGesture.speculativeTouch,
+    );
   }
 
   void _down(PointerDownEvent e) {
@@ -177,7 +179,7 @@ extension _CanvasInput on StudyCanvasState {
     _drawerBlankTap =
         card == null &&
             _drawerKey.currentState?.dismissible == true &&
-            _contacts.pointers.isEmpty &&
+            _contacts.pointerIds.isEmpty &&
             e.kind != PointerDeviceKind.stylus &&
             !d
                 .inkIn(Rect.fromCircle(center: point, radius: 3 / d.zoom))
@@ -217,11 +219,19 @@ extension _CanvasInput on StudyCanvasState {
     _dispatchContact(e, point, card, pan);
   }
 
-  void _dispatchContact(PointerDownEvent e, Offset point, StudyCard? card, bool pan) {
+  void _dispatchContact(
+    PointerDownEvent e,
+    Offset point,
+    StudyCard? card,
+    bool pan,
+  ) {
     final d = document!;
     final header = card != null && _inHeader(card, point);
     final paper =
-        card != null && _inlinePDF && (card.type == 'pdfdoc' || _pdfPageCard(card)) && !header;
+        card != null &&
+        _inlinePDF &&
+        (card.type == 'pdfdoc' || _pdfPageCard(card)) &&
+        !header;
     final reading =
         card != null &&
         !header &&
@@ -241,18 +251,20 @@ extension _CanvasInput on StudyCanvasState {
           (_cropOnly &&
               _selectionReady &&
               _selectionBounds != null &&
-              studySelectionHandleAt(_selectionBounds!, point, 16 / d.zoom) != null),
+              studySelectionHandleAt(_selectionBounds!, point, 16 / d.zoom) !=
+                  null),
       pan: pan,
     );
-    _contacts.start = _contacts.last = point;
+    _contacts.worldStart = _contacts.last = point;
     switch (owner) {
       case StudyContactOwner.card:
-      case StudyContactOwner.selection when card != null && card == _singleFrameCard:
+      case StudyContactOwner.selection
+          when card != null && card == _singleFrameCard:
         if (card != null && d.editable(card.layer)) _beginCardDrag(card, point);
       case StudyContactOwner.paper:
       case StudyContactOwner.reading:
         _contacts.claim(CanvasGesture.contentReading);
-        _contacts.start = _contacts.last = null;
+        _contacts.worldStart = _contacts.last = null;
       case StudyContactOwner.selection:
         _beginRegion(point);
       case StudyContactOwner.ink:
@@ -274,7 +286,7 @@ extension _CanvasInput on StudyCanvasState {
       _transform.selectionResizePolygon = List.of(_selectionPolygon);
       _contacts.claim(CanvasGesture.objectTransform);
     } else if (_insideGroup(point)) {
-      _beginTranslation(point,_selectionBounds!);
+      _beginTranslation(point, _selectionBounds!);
     } else {
       _selectionReady = false;
       _selectionBounds = null;
@@ -361,7 +373,7 @@ extension _CanvasInput on StudyCanvasState {
         _update(() {});
       }
     }
-    _contacts.claim(CanvasGesture.cameraPan);
+    _contacts.beginPan(d.camera);
     if (!pan &&
         card != null &&
         e.kind == PointerDeviceKind.touch &&
@@ -369,15 +381,12 @@ extension _CanvasInput on StudyCanvasState {
         d.editable(card.layer)) {
       _contacts.watchHold(e.localPosition, canvasCardHoldDelay, () {
         if (!mounted || d.cardById(card.id) != card) return;
-        _contacts.panCamera = null;
         _motion.interrupt();
         _beginCardDrag(card, point);
         unawaited(HapticFeedback.selectionClick());
       });
     }
     _motion.beginPan(e, defaultTargetPlatform);
-    _contacts.panCamera = d.camera;
-    _contacts.start = e.localPosition;
   }
 
   void _move(PointerMoveEvent e) {
@@ -401,10 +410,7 @@ extension _CanvasInput on StudyCanvasState {
     final p = _world(e.localPosition);
     if (_contacts.role == CanvasGesture.cameraPan) {
       _motion.sample(e);
-      _motion.position(
-        d,
-        _contacts.panCamera! + e.localPosition - _contacts.start!,
-      );
+      _motion.position(d, _contacts.pan);
       return;
     }
     switch (_contacts.role) {
@@ -460,7 +466,7 @@ extension _CanvasInput on StudyCanvasState {
       final to = studyResizeSelection(
         _transform.selectionResizeStart!,
         _transform.selectionHandle!,
-        p - _contacts.start!,
+        p - _contacts.worldStart!,
         24 / d.zoom,
       );
       final original = _transform.selectionResizeStart!;
@@ -488,7 +494,7 @@ extension _CanvasInput on StudyCanvasState {
     final d = document!;
     if (_marquee != null) {
       _marquee = _lassoRectangle
-          ? Rect.fromPoints(_contacts.start!, p)
+          ? Rect.fromPoints(_contacts.worldStart!, p)
           : _marquee!.expandToInclude(Rect.fromPoints(p, p));
       if (!_lassoRectangle && (_lasso.last - p).distance > 2 / d.zoom) {
         if (_lasso.length >= 2048) {
@@ -530,12 +536,8 @@ extension _CanvasInput on StudyCanvasState {
 
   Widget _videoInput(Widget child) => VideoCardHoldScope(
     writing: _writing,
-    onSurfaceDown: (e) => _contacts.videoSurfacePointers.add(e.pointer),
     onControlDown: (e) => _contacts.controlPointers.add(e.pointer),
-    onSurfaceEnd: (e) {
-      _contacts.videoSurfacePointers.remove(e.pointer);
-      _contacts.controlPointers.remove(e.pointer);
-    },
+    onSurfaceEnd: (e) => _contacts.controlPointers.remove(e.pointer),
     child: child,
   );
 
@@ -579,7 +581,7 @@ extension _CanvasInput on StudyCanvasState {
     // A nested PDF receives a new pen before this ancestor sees the down.
     // Cancel only the old contact, never the pen that is taking over.
     if (_contacts.role == CanvasGesture.contentReading) {
-      for (final pointer in _contacts.pointers.keys) {
+      for (final pointer in _contacts.pointerIds) {
         for (final key in _pdfBodies.values) {
           key.currentState?._reader.currentState?.cancelInk(pointer);
         }
@@ -647,7 +649,7 @@ extension _CanvasInput on StudyCanvasState {
   }
 
   void _up(PointerEvent e) {
-    if (!_contacts.pointers.containsKey(e.pointer)) return;
+    if (_contacts.positionOf(e.pointer) == null) return;
     if (e is PointerCancelEvent) {
       _cancelInteraction();
       return;
@@ -660,7 +662,7 @@ extension _CanvasInput on StudyCanvasState {
         (e.position - tap.$2).distance <= kTouchSlop) {
       _drawerKey.currentState?.dismiss();
     }
-    if (_links.press!=null) _endCardLink(e);
+    if (_links.press != null) _endCardLink(e);
     if (_transformSession != null) _finishTransform();
     final cameraOnly =
         role == CanvasGesture.cameraPan ||
@@ -686,7 +688,7 @@ extension _CanvasInput on StudyCanvasState {
     _finishRegion(e);
     _contacts.reset();
     _cursor.value++;
-    if (role==CanvasGesture.objectDragging) return;
+    if (role == CanvasGesture.objectDragging) return;
     if (!cameraOnly && !writing && role != CanvasGesture.contentReading) {
       _scene.value++;
       _update(() {});

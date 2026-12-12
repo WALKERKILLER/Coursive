@@ -641,7 +641,7 @@ class PDFDockState extends State<PDFDock> with WidgetsBindingObserver {
   }
 
   Widget _sheet(int i) => _PDFSheet(
-    key: ValueKey((pdf,i)),
+    key: ValueKey((pdf, i)),
     sheets: _sheets,
     pdf: pdf,
     number: i + 1,
@@ -948,15 +948,20 @@ class _PDFSheetState extends State<_PDFSheet> {
   }
 
   Offset _point(PointerEvent event) {
-    final p = MatrixUtils.transformPoint(_toPaper,event.position);
-    return Offset((p.dx / _paper.width).clamp(0.0, 1+widget.pdf.margin/100),
-        (p.dy / _paper.height).clamp(0.0,1.0));
+    final p = MatrixUtils.transformPoint(_toPaper, event.position);
+    return Offset(
+      (p.dx / _paper.width).clamp(0.0, 1 + widget.pdf.margin / 100),
+      (p.dy / _paper.height).clamp(0.0, 1.0),
+    );
   }
 
   void _start(PointerDownEvent e, RenderBox box) {
     pointer = e.pointer;
     _toPaper = Matrix4.inverted(box.getTransformTo(null));
-    _paper = Size(box.size.width / (1+widget.pdf.margin/100),box.size.height);
+    _paper = Size(
+      box.size.width / (1 + widget.pdf.margin / 100),
+      box.size.height,
+    );
     erase = widget.erasing || temporaryEraser(e, buttons: widget.penButtons);
     _inkCurve.reset();
     live = [_point(e)];
@@ -966,11 +971,15 @@ class _PDFSheetState extends State<_PDFSheet> {
       _processed = 0;
       _preview = _PageErase(widget.pdf.strokes.onPage(widget.number));
     } else {
-      active = DockStroke(widget.number, live,
+      active = DockStroke(
+        widget.number,
+        live,
         argb: widget.inkColor.toARGB32(),
-        width: widget.penWidth == null ? .003 :
-            widget.penWidth! * _sampleWidth(e) / _paper.width,
-        square: widget.squareTip, marker: widget.marker,
+        width: widget.penWidth == null
+            ? .003
+            : widget.penWidth! * _sampleWidth(e) / _paper.width,
+        square: widget.squareTip,
+        marker: widget.marker,
       );
     }
     _updateIntent(e);
@@ -1024,23 +1033,21 @@ class _PDFSheetState extends State<_PDFSheet> {
   double _sampleWidth(PointerDownEvent e) {
     final brush = widget.brush;
     if (brush == null || !isPen(e)) return 1;
-    return brush.radiusScale(penPressure(e, pencil:brush.family == 'pencil'));
+    return brush.radiusScale(penPressure(e, pencil: brush.family == 'pencil'));
   }
 
   void _updateIntent(PointerEvent e) {
     if (erase || active == null) return;
     final screen = e.position;
     _press.observe(e, widget.pressureThreshold, () {
-        if (active == null) return;
-        final at = live.last;
-        erase = true;
-        active = null;
-        live = [at];
-        _processed = 0;
-        _preview = _PageErase(
-          widget.pdf.strokes.onPage(widget.number),
-        );
-        _queueFrame();
+      if (active == null) return;
+      final at = live.last;
+      erase = true;
+      active = null;
+      live = [at];
+      _processed = 0;
+      _preview = _PageErase(widget.pdf.strokes.onPage(widget.number));
+      _queueFrame();
     });
     if (_press.pending) {
       _shapeHold?.cancel();

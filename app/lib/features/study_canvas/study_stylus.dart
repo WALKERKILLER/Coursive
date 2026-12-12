@@ -50,7 +50,7 @@ extension _StudyStylus on StudyCanvasState {
     }
     if (value['type'] == 'toggleEraser') {
       // A button pressed while drawing must not change a stroke's tool halfway.
-      if (!_penButtons || _contacts.pointers.isNotEmpty || document == null) return;
+      if (!_penButtons || _contacts.pointerIds.isNotEmpty || document == null) return;
       if (_tool == StudyTool.eraser) {
         _pickPen(_presetIndex);
       } else {

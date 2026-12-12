@@ -3,19 +3,16 @@ import 'package:flutter/widgets.dart';
 
 const canvasCardHoldDelay = Duration(milliseconds: 600);
 
-/// Marks picture contacts for the canvas's shared pan, pinch and hold router.
-/// Playback controls stay outside this surface and retain their own gestures.
+/// Only playback controls opt out of the shared canvas gesture router.
 class VideoCardHoldScope extends InheritedWidget {
   const VideoCardHoldScope({
     super.key,
-    required this.onSurfaceDown,
     required this.onSurfaceEnd,
     this.onControlDown,
     this.writing = false,
     required super.child,
   });
   final bool writing;
-  final ValueChanged<PointerDownEvent> onSurfaceDown;
   final ValueChanged<PointerDownEvent>? onControlDown;
   final ValueChanged<PointerEvent> onSurfaceEnd;
 
@@ -24,7 +21,8 @@ class VideoCardHoldScope extends InheritedWidget {
 
   @override
   bool updateShouldNotify(VideoCardHoldScope oldWidget) =>
-      writing != oldWidget.writing || onControlDown != oldWidget.onControlDown || onSurfaceDown != oldWidget.onSurfaceDown ||
+      writing != oldWidget.writing ||
+      onControlDown != oldWidget.onControlDown ||
       onSurfaceEnd != oldWidget.onSurfaceEnd;
 }
 
@@ -35,8 +33,12 @@ class VideoCardControls extends StatelessWidget {
   Widget build(BuildContext context) {
     final scope = VideoCardHoldScope.maybeOf(context);
     if (scope == null) return child;
-    return Listener(onPointerDown: scope.onControlDown, onPointerUp: scope.onSurfaceEnd,
-        onPointerCancel: scope.onSurfaceEnd, child: child);
+    return Listener(
+      onPointerDown: scope.onControlDown,
+      onPointerUp: scope.onSurfaceEnd,
+      onPointerCancel: scope.onSurfaceEnd,
+      child: child,
+    );
   }
 }
 
@@ -64,11 +66,7 @@ class VideoCardHoldRegion extends StatelessWidget {
     return Listener(
       behavior: HitTestBehavior.opaque,
       onPointerDown: (e) {
-        if (picture(e)) {
-          scope.onSurfaceDown(e);
-        } else {
-          scope.onControlDown?.call(e);
-        }
+        if (!picture(e)) scope.onControlDown?.call(e);
       },
       onPointerUp: scope.onSurfaceEnd,
       onPointerCancel: scope.onSurfaceEnd,

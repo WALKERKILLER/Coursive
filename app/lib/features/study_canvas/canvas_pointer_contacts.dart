@@ -29,9 +29,11 @@ class CanvasGestureArbiter implements GestureArenaMember {
   CanvasGestureArbiter({required this.editing});
   final bool Function() editing;
   final controlPointers = <int>{};
-  final videoSurfacePointers = <int>{};
-  final pointers = <int, Offset>{};
-  final touchPointers = <int>{};
+  final _pointers = <int, Offset>{};
+  PointerDeviceKind? _device;
+  bool get touching => _device == PointerDeviceKind.touch;
+  Iterable<int> get pointerIds => _pointers.keys;
+  Offset? positionOf(int id) => _pointers[id];
   final pinching = ValueNotifier(false);
   final holdCue = ValueNotifier<Offset?>(null);
   final panning = ValueNotifier(false);
@@ -43,15 +45,21 @@ class CanvasGestureArbiter implements GestureArenaMember {
       : _role;
   CanvasGesture get state =>
       _speculation != null ? CanvasGesture.speculativeTouch : role;
-  int? _pen, _waiting;
+  Offset? _waiting;
   int? get drawingPointer =>
-      role == CanvasGesture.inkDrawing ? pointers.keys.firstOrNull : null;
+      role == CanvasGesture.inkDrawing ? _pointers.keys.firstOrNull : null;
   Timer? _speculation, _guard, _hold;
   Offset? _holdOrigin;
   bool get holding => _hold != null;
-  bool get active => pointers.isNotEmpty || trackpad != null;
-  Offset? start, last;
-  Offset? panCamera;
+  bool get active => _pointers.isNotEmpty || trackpad != null;
+  Offset? worldStart, last;
+  Offset? _panOffset;
+  Offset get pan => _panOffset! + _pointers.values.single;
+  void beginPan(Offset camera) {
+    _panOffset = camera - _pointers.values.single;
+    claim(CanvasGesture.cameraPan);
+  }
+
   double? pinchZoom;
   Offset? pinchWorld;
   double? _distance;
@@ -66,7 +74,7 @@ class CanvasGestureArbiter implements GestureArenaMember {
 
   Offset? _hover;
   void hover(PointerHoverEvent e) {
-    if (!isPen(e) || _pen != null) return;
+    if (!isPen(e) || isPenKind(_device)) return;
     _hover = e.localPosition;
     _protect();
   }
@@ -86,7 +94,7 @@ class CanvasGestureArbiter implements GestureArenaMember {
       // A fresh finger resting still through cooldown can now navigate.
       if (_waiting != null) {
         _waiting = null;
-        claim(CanvasGesture.cameraPan);
+        beginPan(initialView!.$1);
       }
     });
   }
@@ -115,25 +123,24 @@ class CanvasGestureArbiter implements GestureArenaMember {
     if (finger) {
       _arenas[id] = GestureBinding.instance.gestureArena.add(id, this);
     }
-    if (_pen != null ||
-        (finger && _large(e)) ||
-        (pointers.isNotEmpty && (!finger || touchPointers.length != 1))) {
+    if ((finger && _large(e)) ||
+        (_pointers.isNotEmpty &&
+            (!finger || !touching || _pointers.length != 1))) {
       _capture(id);
       return ContactDecision.blocked;
     }
+    _device = e.kind;
     if (isPen(e)) {
-      _pen = id;
       _hover = null;
       _guard?.cancel();
       _guard = null;
     }
     initialView ??= (camera, zoom);
-    pointers[id] = e.localPosition;
+    _pointers[id] = e.localPosition;
     if (!finger) return ContactDecision.route;
-    touchPointers.add(id);
-    if (touchPointers.length == 2) {
+    if (_pointers.length == 2) {
       _capture(id);
-      _capture(touchPointers.first);
+      _capture(_pointers.keys.first);
       _waiting = null;
       _guard?.cancel();
       _guard = null;
@@ -147,9 +154,7 @@ class CanvasGestureArbiter implements GestureArenaMember {
     if (_guard != null &&
         (_hover == null || (_hover! - e.localPosition).distance <= 360)) {
       _capture(id);
-      _waiting = id;
-      start = e.localPosition;
-      panCamera = camera;
+      _waiting = e.localPosition;
       claim(CanvasGesture.speculativeTouch);
       return ContactDecision.blocked;
     }
@@ -175,11 +180,11 @@ class CanvasGestureArbiter implements GestureArenaMember {
   void _promote(Offset camera, double zoom) {
     _speculation?.cancel();
     _speculation = null;
-    final a = pointers.values.first, b = pointers.values.last;
+    final a = _pointers.values.first, b = _pointers.values.last;
     _distance = (a - b).distance;
     pinchZoom = zoom;
     pinchWorld = ((a + b) / 2 - camera) / zoom;
-    panCamera = null;
+    _panOffset = null;
     claim(CanvasGesture.cameraPinch);
   }
 
@@ -193,7 +198,7 @@ class CanvasGestureArbiter implements GestureArenaMember {
     _holdOrigin = holdCue.value = at;
     _hold = Timer(delay, () {
       cancelCardHold();
-      _capture(touchPointers.single);
+      _capture(_pointers.keys.single);
       _stopReader(rollback: false);
       action();
     });
@@ -206,11 +211,11 @@ class CanvasGestureArbiter implements GestureArenaMember {
   }
 
   bool move(PointerMoveEvent e) {
-    if (!pointers.containsKey(e.pointer)) return false;
-    pointers[e.pointer] = e.localPosition;
+    if (!_pointers.containsKey(e.pointer)) return false;
+    _pointers[e.pointer] = e.localPosition;
     if (_waiting != null) {
       // A blocked palm must not turn into a pan when cooldown expires.
-      if ((e.localPosition - start!).distance > kTouchSlop) _waiting = null;
+      if ((e.localPosition - _waiting!).distance > kTouchSlop) _waiting = null;
       return false;
     }
     if (_role == CanvasGesture.speculativeTouch) return false;
@@ -223,7 +228,7 @@ class CanvasGestureArbiter implements GestureArenaMember {
   }
 
   (Offset, Offset, double) get pinch {
-    final a = pointers.values.first, b = pointers.values.last;
+    final a = _pointers.values.first, b = _pointers.values.last;
     final distance = (a - b).distance;
     if (_distance! < 1) _distance = distance < 1 ? 1 : distance;
     return (pinchWorld!, (a + b) / 2, pinchZoom! * distance / _distance!);
@@ -251,27 +256,21 @@ class CanvasGestureArbiter implements GestureArenaMember {
 
   /// Returns true when the remaining finger has inherited the camera.
   bool lift(PointerEvent e, Offset camera) {
-    if (_pen == e.pointer) {
-      _pen = null;
-      _protect();
-    }
+    if (_pointers.remove(e.pointer) == null) return false;
+    if (isPenKind(_device)) _protect();
+    if (_pointers.isEmpty) _device = null;
     _arenas.remove(e.pointer)?.resolve(GestureDisposition.rejected);
-    pointers.remove(e.pointer);
-    touchPointers.remove(e.pointer);
     cancelCardHold();
-    if (_role != CanvasGesture.cameraPinch || touchPointers.length != 1) {
+    if (_role != CanvasGesture.cameraPinch || _pointers.length != 1)
       return false;
-    }
-    start = pointers.values.single;
-    panCamera = camera;
     pinchZoom = null;
     pinchWorld = null;
-    claim(CanvasGesture.cameraPan);
+    beginPan(camera);
     return true;
   }
 
   void reset({bool rollback = false}) {
-    if (pointers.isNotEmpty) _stopReader(rollback: rollback);
+    if (_pointers.isNotEmpty) _stopReader(rollback: rollback);
     if (rollback) restoreSelection?.call();
     for (final pointer in _arenas.keys.toList()) {
       _capture(pointer);
@@ -280,14 +279,14 @@ class CanvasGestureArbiter implements GestureArenaMember {
     restoreSelection = null;
     trackpad = null;
     initialView = null;
-    if (_pen != null) _protect();
-    _pen = _waiting = null;
+    if (isPenKind(_device)) _protect();
+    _device = null;
+    _waiting = null;
     _speculation?.cancel();
     _speculation = null;
     cancelCardHold();
-    pointers.clear();
-    touchPointers.clear();
-    panCamera = start = last = pinchWorld = null;
+    _pointers.clear();
+    _panOffset = worldStart = last = pinchWorld = null;
     pinchZoom = _distance = null;
     claim(CanvasGesture.idle);
   }

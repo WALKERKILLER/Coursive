@@ -104,7 +104,7 @@ extension _StudyConnectionTools on StudyCanvasState {
             80,
           );
           void change(VoidCallback action) {
-            if (document != d || d.connectionById(link.id)!=link || !editable) {
+            if (document != d || d.connectionById(link.id) != link || !editable) {
               return;
             }
             d.checkpointConnection(link.id);

@@ -296,7 +296,7 @@ extension _CanvasStorage on StudyCanvasState {
     _scene.value++;
     _status = l10n.studyPendingSave;
     // A transform publishes geometry and controls once, after its commit.
-    if (_drawingPointer == null && !_erasing && _transformSession==null) {
+    if (_drawingPointer == null && !_erasing && _transformSession == null) {
       _update(() {});
     }
   }

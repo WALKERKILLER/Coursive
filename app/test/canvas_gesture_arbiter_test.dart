@@ -119,6 +119,28 @@ void main() {
     );
   }
 
+  testWidgets('cooldown motion never leaks into the next pan sample', (
+    t,
+  ) async {
+    final key = await fixture.open(t, fixture.FixtureApi(sheet().json()));
+    final d = key.currentState!.document!;
+    final at = origin(t) + const Offset(500, 500);
+    final pen = await t.startGesture(
+      at,
+      kind: PointerDeviceKind.stylus,
+      pointer: 91,
+    );
+    await pen.up();
+    final finger = await t.startGesture(at, pointer: 92);
+    await finger.moveBy(const Offset(10, 4));
+    await t.pump(const Duration(milliseconds: 141));
+    expect(d.camera, Offset.zero);
+    await finger.moveBy(const Offset(1, 2));
+    expect(d.camera, const Offset(1, 2));
+    await finger.up();
+    await fixture.close(t);
+  });
+
   testWidgets(
     'pen cooldown admits two fingers immediately and downgrades without a jump',
     (t) async {

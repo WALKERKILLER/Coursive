@@ -77,7 +77,8 @@ void main() {
           false,
         );
         expect(a.state, CanvasGesture.idle);
-        expect(a.touchPointers, isEmpty);
+        expect(a.touching, false);
+        expect(a.pointerIds, isEmpty);
         expect(a.initialView, isNull);
       }
       a.dispose();

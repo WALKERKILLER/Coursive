@@ -412,7 +412,7 @@ extension _CanvasCards on StudyCanvasState {
       ignoring: !d.editable(c.layer),
       child: ValueListenableBuilder(
         valueListenable: _transform.controls,
-        builder: (_,_,body) {
+        builder: (_, _, body) {
           final selected = !_snapshotting && _selection.contains(c.id);
           return Container(
             decoration: ShapeDecoration(
@@ -429,7 +429,7 @@ extension _CanvasCards on StudyCanvasState {
                 BoxShadow(
                   color: chrome.shadow.withValues(alpha: selected ? .045 : .08),
                   blurRadius: selected ? 8 : 14,
-                  offset: const Offset(0,3),
+                  offset: const Offset(0, 3),
                 ),
               ],
             ),

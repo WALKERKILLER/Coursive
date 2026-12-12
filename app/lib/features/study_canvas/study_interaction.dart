@@ -40,11 +40,11 @@ extension _StudyInteraction on StudyCanvasState {
   void _watchPressure(PointerEvent e) {
     final pointer = e.pointer, keep = _inkGesture.points.length - 1;
     _inkGesture.press.observe(e, _pressureEraser ? _pressureThreshold : null, () {
-      final local = _contacts.pointers[pointer];
+      final local = _contacts.positionOf(pointer);
       if (!mounted || _drawingPointer != pointer || local == null) return;
       _resetShape();
       final prefix = keep <= 1 ? null :
-          _inkGesture.stroke(document!,_inkGesture.points.take(keep).toList());
+          _inkGesture.stroke(document!, _inkGesture.points.take(keep).toList());
       _inkGesture.clear();
       _contacts.claim(CanvasGesture.inkErasing);
       _startErase(local, _world(local), prefix: prefix);

@@ -1,5 +1,7 @@
 import 'dart:ui';
 
+import '../../core/stylus_contact.dart';
+
 /// The header is 36 layout pixels tall. Preserve a usable strip when zoomed
 /// out, without stealing the body of a thumbnail or a magnified reader.
 bool studyHeaderHit(double localY, double height, double scale) =>
@@ -21,9 +23,7 @@ StudyContactOwner studyContactOwner({
   bool pan = false,
   bool selectionHandle = false,
 }) {
-  final pen =
-      kind == PointerDeviceKind.stylus ||
-      kind == PointerDeviceKind.invertedStylus;
+  final pen = isPenKind(kind);
   if (lasso && (pen || kind == PointerDeviceKind.mouse || selectionHandle))
     return StudyContactOwner.selection;
   if (pen) return paper ? StudyContactOwner.paper : StudyContactOwner.ink;

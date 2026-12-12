@@ -31,7 +31,7 @@ extension _StudySelectionOverlay on StudyCanvasState {
         }
       }
       if (!listEquals(obstacles, _selectionObstacles)) {
-        _selectionObstacles=obstacles;
+        _selectionObstacles = obstacles;
         if (_selectionReady) {
           _update(() {});
         } else {
