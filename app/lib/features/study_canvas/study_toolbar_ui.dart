@@ -339,8 +339,14 @@ extension _StudyToolbars on StudyCanvasState {
   List<Widget> _toolbarActions() {
     final d = document!;
     return [
-      _topAction(l10n.commonUndo, Icons.undo, d.canUndo ? d.undo : null),
-      _topAction(l10n.studyRedo, Icons.redo, d.canRedo ? d.redo : null),
+      ValueListenableBuilder(
+        valueListenable: _transform.controls,
+        builder: (_, _, _) => _topAction(l10n.commonUndo, Icons.undo, d.canUndo ? d.undo : null),
+      ),
+      ValueListenableBuilder(
+        valueListenable: _transform.controls,
+        builder: (_, _, _) => _topAction(l10n.studyRedo, Icons.redo, d.canRedo ? d.redo : null),
+      ),
       _divider(false, compact: true),
       _topAction(
         l10n.studyPanTool,
