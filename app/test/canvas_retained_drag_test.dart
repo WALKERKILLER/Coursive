@@ -60,6 +60,51 @@ StudyDocument scene(List<InkPoint> points) => sheet()
   );
 
 void main() {
+  testWidgets('thumbnail hits follow rotation, translation and cancel', (t) async {
+    final source = sheet()
+      ..zoom = .25
+      ..cards.add(
+        StudyCard(
+          id: 'a',
+          type: 'text',
+          layer: 'main',
+          rect: const Rect.fromLTWH(1320, 1450, 880, 340),
+        ),
+      );
+    final key = await fixture.open(t, fixture.FixtureApi(source.json()));
+    final d = key.currentState!.document!;
+    final card = d.cards.single;
+    final face = find.byKey(const ValueKey('study-overview/a'));
+    RenderBox box() => t.renderObject<RenderBox>(face);
+    bool hit(Offset p) {
+      final target = box();
+      return t.hitTestOnBinding(p).path.any((e) => e.target == target);
+    }
+
+    const tip = Offset(700, 132);
+    final flat = box().localToGlobal(tip);
+    expect(hit(flat), isTrue);
+    card.rotation = .68;
+    d.changed();
+    await t.pumpAndSettle();
+    final turned = box().localToGlobal(tip);
+    expect(hit(turned), isTrue);
+    expect(hit(flat), isFalse);
+    final grip = box().localToGlobal(const Offset(330, 35));
+    final drag = await t.startGesture(grip, kind: PointerDeviceKind.mouse);
+    await t.pump();
+    const delta = Offset(320, 60);
+    await drag.moveBy(delta);
+    await t.pump();
+    expect(hit(turned + delta), isTrue);
+    expect(hit(turned), isFalse);
+    await drag.cancel();
+    await t.pumpAndSettle();
+    expect(hit(turned), isTrue);
+    expect(hit(turned + delta), isFalse);
+    await fixture.close(t);
+  });
+
   testWidgets('untitled thumbnails keep their hit area through renaming', (
     t,
   ) async {

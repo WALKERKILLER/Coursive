@@ -67,7 +67,11 @@ class _PreviewTransform extends RenderTransform {
     _sync();
   }
 
-  void _sync() => transform = matrix?.call() ?? Matrix4.identity();
+  void _sync() {
+    // A stationary card needs no inverse matrix for stylus and mouse hits.
+    transformHitTests = matrix != null;
+    transform = matrix?.call() ?? Matrix4.identity();
+  }
 
   @override
   void attach(PipelineOwner owner) {

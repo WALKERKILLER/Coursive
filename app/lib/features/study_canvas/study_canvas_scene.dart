@@ -151,6 +151,7 @@ extension _CanvasScene on StudyCanvasState {
   ) {
     return Transform.rotate(
       angle: card.rotation,
+      transformHitTests: card.rotation != 0,
       child: RotatedBox(
         quarterTurns: card.quarterTurns,
         child: GestureDetector(
