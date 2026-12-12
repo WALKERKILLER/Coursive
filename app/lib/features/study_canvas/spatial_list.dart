@@ -105,9 +105,18 @@ class SpatialList<T> extends ListBase<T> {
         if (bucket != null) collect(bucket);
       },
       () {
-        for (final bucket in _cells.values) {
+        // A sparse, zoomed-out view spans many empty cells. Reject remote
+        // buckets before looking at the objects they contain.
+        _cells.forEach((cell, bucket) {
+          final (x, y) = cell;
+          if (x * cellSize >= area.right ||
+              (x + 1) * cellSize <= area.left ||
+              y * cellSize >= area.bottom ||
+              (y + 1) * cellSize <= area.top) {
+            return;
+          }
           collect(bucket);
-        }
+        });
       },
     );
     for (final id in include) {

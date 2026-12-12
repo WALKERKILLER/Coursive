@@ -1,11 +1,36 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
+import 'package:coursive/features/study_canvas/spatial_list.dart';
 import 'package:coursive/features/study_canvas/study_document.dart';
 import 'package:coursive/features/study_canvas/study_transform.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('sparse overview windows include negative seams and oversize geometry in paint order', () {
+    final bounds = [
+      const Rect.fromLTWH(-1000000, -1000000, 30, 30),
+      const Rect.fromLTWH(-256, -129, 2, 2),
+      const Rect.fromLTWH(-128, -128, 128, 128),
+      const Rect.fromLTWH(-100000, -4, 200000, 8),
+      const Rect.fromLTWH(128, 0, 128, 128),
+      const Rect.fromLTWH(1000000, 1000000, 30, 30),
+    ];
+    final index = SpatialList<int>(
+      (i) => 's$i',
+      (i) => bounds[i],
+      cellSize: 128,
+    )..addAll(List.generate(bounds.length, (i) => i));
+    for (final x in [-256.0, -255.9, -128.0, 0.0, 128.0, 256.0]) {
+      final window = Rect.fromLTWH(x, -128, 8000, 5200);
+      final expected = index.where((i) => bounds[i].overlaps(window)).toList();
+      expect(index.within(window), orderedEquals(expected));
+      expect(
+        index.within(window, include: const ['s0', 's5']),
+        orderedEquals([0, ...expected, 5]),
+      );
+    }
+  });
   test('corner-only contact crosses a grid seam, a real gap stays empty', () {
     final d = StudyDocument();
     addTearDown(d.dispose);
