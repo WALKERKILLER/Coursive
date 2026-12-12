@@ -100,7 +100,7 @@ extension _CanvasStorage on StudyCanvasState {
         d.inheritUndo(previous, keepSnapshots: _changingDraft != null && !adoptingRemote);
         previous.dispose();
       }
-      _fly.stop();
+      _motion.interrupt();
       _bookmarks.clear();
       _readerEvidence.value = null;
       _evidenceFocus.value = _locatedEvidence = null;

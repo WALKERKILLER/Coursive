@@ -143,7 +143,7 @@ extension _StudyTransforms on StudyCanvasState {
         !d.editable(card.layer)) {
       return;
     }
-    _fly.stop();
+    _motion.interrupt();
     _cardLinkDrag = (
       pointer: e.pointer,
       document: d,

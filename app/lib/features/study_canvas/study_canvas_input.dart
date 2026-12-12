@@ -124,7 +124,7 @@ extension _CanvasInput on StudyCanvasState {
     }
     _contacts.cancelCardHold();
     _realStylus(e);
-    _fly.stop();
+    _motion.interrupt();
     if (_drawingPointer != null && _drawingPointer != e.pointer) return;
     final stylus =
         e.kind == PointerDeviceKind.stylus ||
@@ -337,6 +337,7 @@ extension _CanvasInput on StudyCanvasState {
         _update(() {});
       }
     }
+    _motion.beginPan(e, defaultTargetPlatform);
     _contacts.panCamera = d.camera;
     _contacts.start = e.localPosition;
   }
@@ -376,13 +377,11 @@ extension _CanvasInput on StudyCanvasState {
         _contacts.pinchDistance != null &&
         _drawingPointer == null) {
       final p = _contacts.pointers.values.toList();
-      d.zoom =
-          (_contacts.pinchZoom! *
-                  (p[0] - p[1]).distance /
-                  math.max(1, _contacts.pinchDistance!))
-              .clamp(.05, 8);
-      d.camera = (p[0] + p[1]) / 2 - _contacts.pinchWorld! * d.zoom;
-      _queueCameraChange();
+      _motion.anchor(
+        d, _contacts.pinchWorld!, (p[0] + p[1]) / 2,
+        _contacts.pinchZoom! * (p[0] - p[1]).distance /
+            math.max(1, _contacts.pinchDistance!),
+      );
       return;
     }
     if (_contacts.pointers.length > 1) return;
@@ -390,8 +389,8 @@ extension _CanvasInput on StudyCanvasState {
     final p = _world(e.localPosition);
     if (_pdfPinching) return;
     if (_contacts.panCamera != null) {
-      d.camera = _contacts.panCamera! + e.localPosition - _contacts.start!;
-      _queueCameraChange();
+      _motion.sample(e);
+      _motion.position(d, _contacts.panCamera! + e.localPosition - _contacts.start!);
       return;
     }
     if (_drawingPointer == e.pointer) {
@@ -570,11 +569,12 @@ extension _CanvasInput on StudyCanvasState {
     }
     _contacts.cancelCardHold();
     final cameraOnlyGesture =
-        _denseAndroidScene &&
-        _tool == StudyTool.pan &&
         _gesturing.value &&
         (_contacts.panCamera != null || _pdfPinching) &&
         _drawingPointer == null;
+    if (_contacts.panCamera != null) {
+      _motion.endPan(d, e, reduceMotion: MediaQuery.disableAnimationsOf(context));
+    }
     _contacts.touchPointers.remove(e.pointer);
     if (_pdfPinching && _contacts.touchPointers.isEmpty) {
       _pinching.value = false;
@@ -700,8 +700,10 @@ extension _CanvasInput on StudyCanvasState {
       _dragCard = null;
       _erasing = false;
       _contacts.pinchDistance = null;
-      _scene.value++;
-      if (!repaintInkOnly && !cameraOnlyGesture) _update(() {});
+      if (!cameraOnlyGesture) {
+        _scene.value++;
+        if (!repaintInkOnly) _update(() {});
+      }
     }
   }
 }

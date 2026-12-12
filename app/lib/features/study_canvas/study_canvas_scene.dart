@@ -501,7 +501,7 @@ extension _CanvasScene on StudyCanvasState {
                   return;
                 _contacts.trackpadReading =
                     _tool != StudyTool.pan && _overReader(e.localPosition);
-                _fly.stop();
+                _motion.interrupt();
                 _contacts.pinchZoom = d.zoom;
                 _contacts.pinchWorld = _world(e.localPosition);
                 _contacts.panCamera = d.camera;
@@ -513,10 +513,10 @@ extension _CanvasScene on StudyCanvasState {
                   return;
                 if (e.scale != 1) _contacts.trackpadReading = false;
                 if (_contacts.trackpadReading) return;
-                d.zoom = (_contacts.pinchZoom! * e.scale).clamp(.05, 8);
-                d.camera =
-                    e.localPosition + e.pan - _contacts.pinchWorld! * d.zoom;
-                _cameraChanged();
+                _motion.anchor(
+                  d, _contacts.pinchWorld!, e.localPosition + e.pan,
+                  _contacts.pinchZoom! * e.scale,
+                );
               },
               onPointerPanZoomEnd: (_) {
                 _contacts.pinchWorld = null;

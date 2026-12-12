@@ -1,13 +1,17 @@
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../theme/tokens.dart';
 import 'study_document.dart';
 
-class CanvasCameraMotion {
-  CanvasCameraMotion(this.vsync);
+/// The document holds the full precision input target for same-frame hit tests.
+/// Only the frame callback publishes that target to the retained scene.
+class CameraController {
+  CameraController(this.vsync, this.publish);
   final TickerProvider vsync;
+  final VoidCallback publish;
   final revision = ValueNotifier(0);
   Size viewport = const Size(1000, 700);
   Rect? stage;
@@ -16,13 +20,95 @@ class CanvasCameraMotion {
   late final fly = AnimationController(vsync: vsync, duration: Motion.long2)
     ..addListener(() => _flyStep?.call());
   void Function()? _flyStep;
+  VelocityTracker? _velocity;
+  Duration? _lastSample;
+  void Function(Duration)? _glide;
 
-  void queueFrame(VoidCallback update) {
-    if (_frame != null) return;
-    _frame = WidgetsBinding.instance.scheduleFrameCallback((_) {
+  void queueFrame() {
+    _frame ??= WidgetsBinding.instance.scheduleFrameCallback((time) {
       _frame = null;
-      update();
+      _glide?.call(time);
+      publish();
     });
+  }
+
+  void interrupt() {
+    fly.stop();
+    _flyStep = null;
+    _glide = null;
+    _velocity = null;
+    _lastSample = null;
+  }
+
+  void position(StudyDocument d, Offset camera) {
+    if (!camera.isFinite) return;
+    d.camera = camera;
+    queueFrame();
+  }
+
+  void anchor(StudyDocument d, Offset world, Offset screen, double zoom) {
+    if (!zoom.isFinite || !world.isFinite || !screen.isFinite) return;
+    d.zoom = zoom.clamp(.05, 8);
+    position(d, screen - world * d.zoom);
+  }
+
+  void zoomBy(StudyDocument d, Offset screen, double factor) {
+    interrupt();
+    anchor(d, (screen - d.camera) / d.zoom, screen, d.zoom * factor);
+  }
+
+  // Wheel and PanZoom streams carry native momentum. Only a raw, one-finger
+  // Android drag can seed a fling. A pinch, cancellation or pause clears it.
+  void beginPan(PointerDownEvent e, TargetPlatform platform) {
+    interrupt();
+    if (e.kind != PointerDeviceKind.touch ||
+        platform != TargetPlatform.android) {
+      return;
+    }
+    _velocity = VelocityTracker.withKind(e.kind);
+    sample(e);
+  }
+
+  void sample(PointerEvent e) {
+    if (_velocity == null) return;
+    _lastSample = e.timeStamp;
+    _velocity!.addPosition(e.timeStamp, e.localPosition);
+  }
+
+  void endPan(StudyDocument d, PointerEvent e, {required bool reduceMotion}) {
+    final tracker = _velocity, last = _lastSample;
+    _velocity = null;
+    _lastSample = null;
+    if (tracker == null ||
+        e is! PointerUpEvent ||
+        reduceMotion ||
+        last == null ||
+        e.timeStamp - last > const Duration(milliseconds: 50)) {
+      return;
+    }
+    final estimate = tracker.getVelocityEstimate();
+    if (estimate == null ||
+        estimate.duration.inMilliseconds < 30 ||
+        estimate.offset.distance < 24) {
+      return;
+    }
+    final velocity = estimate.pixelsPerSecond;
+    if (!velocity.isFinite || velocity.distance < 420) return;
+    final initial =
+        velocity / velocity.distance * math.min(velocity.distance, 5000);
+    final origin = d.camera;
+    Duration? start;
+    _glide = (time) {
+      final seconds = (time - (start ??= time)).inMicroseconds / 1e6;
+      final decay = math.exp(-6 * seconds);
+      d.camera = origin + initial * ((1 - decay) / 6);
+      if (initial.distance * decay > 10) {
+        queueFrame();
+      } else {
+        _glide = null;
+      }
+    };
+    queueFrame();
   }
 
   /// Moves the view to [camera] at [zoom] along one eased path. The point
@@ -35,15 +121,14 @@ class CanvasCameraMotion {
     double zoom, {
     required bool reduceMotion,
     required bool Function() isCurrent,
-    required VoidCallback changed,
   }) {
-    fly.stop();
+    interrupt();
     if (reduceMotion ||
         ((d.camera - camera).distance < 1 && (d.zoom - zoom).abs() < .001)) {
       d
         ..zoom = zoom
         ..camera = camera;
-      changed();
+      queueFrame();
       return;
     }
     final centre = viewport.center(Offset.zero);
@@ -59,7 +144,7 @@ class CanvasCameraMotion {
         d.zoom = z0 * math.pow(zoom / z0, t);
         d.camera = centre - Offset.lerp(from, to, t)! * d.zoom;
       }
-      changed();
+      queueFrame();
     };
     fly.forward(from: 0);
   }

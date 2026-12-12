@@ -69,7 +69,7 @@ extension _StudyMaterialReader on StudyCanvasState {
   }
 
   void _focusReader(StudyCard card) {
-    _fly.stop();
+    _motion.interrupt();
     FocusManager.instance.primaryFocus?.unfocus();
     _update(() {
       _tool = StudyTool.select;

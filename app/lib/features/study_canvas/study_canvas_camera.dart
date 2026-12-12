@@ -7,36 +7,29 @@ extension _CanvasCamera on StudyCanvasState {
   bool get _ink => _tool == StudyTool.pen || _tool == StudyTool.highlighter;
   bool get _writing =>
       _ink || _tool == StudyTool.eraser || _tool == StudyTool.region;
-  void _queueCameraChange() => _motion.queueFrame(() {
-    if (mounted && document != null) _publishCamera();
-  });
-
-  void _cameraChanged() => _publishCamera();
+  void _cameraChanged() {
+    _motion.interrupt();
+    _motion.queueFrame();
+  }
 
   void _publishCamera() {
+    final d = document;
+    if (!mounted || d == null) return;
     _camera.value++;
     _scheduleViewportSave();
     final stage = _motion.stage, view = _visibleWorld;
-    if (_visibility.needsLayout(view, document!.zoom) ||
+    if (_visibility.needsLayout(view, d.zoom) ||
         stage == null ||
         !stage.contains(view.topLeft) ||
         !stage.contains(view.bottomRight)) {
-      if ((_visibility.overview && _tool == StudyTool.pan) ||
-          (_denseAndroidScene && (_tool == StudyTool.pan || _pdfPinching))) {
-        _worldLayout.value++;
-      } else {
-        _update(() {});
-      }
+      _worldLayout.value++;
     }
     _cullTimer?.cancel();
-    _cullTimer = Timer(const Duration(milliseconds: 300), () {
-      if (!mounted) return;
-      if (_denseAndroidScene && _tool == StudyTool.pan) {
-        _worldLayout.value++;
-      } else {
-        _update(() {});
-      }
-    });
+    if (_motion.stageZoom != d.zoom || _visibility.overview) {
+      _cullTimer = Timer(const Duration(milliseconds: 300), () {
+        if (mounted && identical(document, d)) _worldLayout.value++;
+      });
+    }
   }
 
   void _flyTo(Offset camera, double zoom) {
@@ -47,7 +40,6 @@ extension _CanvasCamera on StudyCanvasState {
       zoom,
       reduceMotion: MediaQuery.disableAnimationsOf(context),
       isCurrent: () => identical(document, d),
-      changed: _cameraChanged,
     );
   }
 
@@ -63,29 +55,19 @@ extension _CanvasCamera on StudyCanvasState {
       return;
     }
     GestureBinding.instance.pointerSignalResolver.register(e, (_) {
-      _fly.stop();
       final d = document!;
       if (HardwareKeyboard.instance.isMetaPressed ||
           HardwareKeyboard.instance.isControlPressed) {
-        final p = _world(e.localPosition);
-        d.zoom = (d.zoom * math.exp(-e.scrollDelta.dy * .002)).clamp(.05, 8);
-        d.camera = e.localPosition - p * d.zoom;
+        _motion.zoomBy(d, e.localPosition, math.exp(-e.scrollDelta.dy * .002));
       } else {
-        d.camera -= e.scrollDelta;
+        _motion.interrupt();
+        _motion.position(d, d.camera - e.scrollDelta);
       }
-      _cameraChanged();
     });
   }
 
-  void _zoomBy(double factor) {
-    _fly.stop();
-    final d = document!,
-        center = _viewport.center(Offset.zero),
-        p = _world(_viewport.center(Offset.zero));
-    d.zoom = (d.zoom * factor).clamp(.05, 8);
-    d.camera = center - p * d.zoom;
-    _cameraChanged();
-  }
+  void _zoomBy(double factor) =>
+      _motion.zoomBy(document!, _viewport.center(Offset.zero), factor);
 
   void _centerCard(StudyCard card) {
     final bounds = card.visualBounds;

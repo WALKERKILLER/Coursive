@@ -265,7 +265,7 @@ class StudyCanvasState extends State<StudyCanvas>
   final _contacts = CanvasPointerContacts();
   final _inkGesture = CanvasInkGesture();
   final _transform = CanvasSelectionTransform();
-  late final _motion = CanvasCameraMotion(this);
+  late final _motion = CameraController(this, _publishCamera);
 
   Size get _viewport => _motion.viewport;
   ValueNotifier<int> get _camera => _motion.revision;
@@ -636,7 +636,7 @@ class StudyCanvasState extends State<StudyCanvas>
       }
       if ((lift - doc.keyboardLift).abs() < .5) return;
       doc.keyboardLift = lift;
-      setState(() => _camera.value++);
+      _motion.queueFrame();
     });
     WidgetsBinding.instance.ensureVisualUpdate();
   }
@@ -658,6 +658,7 @@ class StudyCanvasState extends State<StudyCanvas>
     }
     if (state != AppLifecycleState.resumed) {
       _focusedMarkdown.saveVisiblePosition();
+      _motion.interrupt();
       _finishTransform(cancel: true);
       _contacts.cancelCardHold();
       _cancelShapeHold();
