@@ -9,6 +9,40 @@ import 'support/study_canvas.dart' as fixture;
 import 'support/study_ink.dart' show sheet;
 
 void main() {
+  test('overview only remounts at its shared card and ink boundary', () {
+    final v = StudyViewportCulling();
+    addTearDown(v.dispose);
+    const view = Rect.fromLTWH(0, 0, 6400, 4400);
+    const zoom = .25;
+    var cards = v.layout(view, zoom);
+    Rect stage(Rect window) =>
+        v.stageFor(window, zoom, dense: true, pinching: false);
+    var ink = stage(view);
+    // A new window must be ready in the very frame the view leaves an edge.
+    for (final delta in const [
+      Offset(1, 1),
+      Offset(-1, -1),
+      Offset(1, -1),
+      Offset(-1, 1),
+    ]) {
+      final start = cards.center;
+      final tick = v.revision.value;
+      for (final pixels in [80.0, 192.0, 240.0, 287.99, 288.01]) {
+        final next = view.shift(start - view.center + delta * (pixels / zoom));
+        v.cameraMoved(next, zoom);
+        if (pixels < 288) {
+          expect(v.revision.value, tick);
+        } else {
+          expect(v.revision.value, tick + 1);
+          cards = v.layout(next, zoom);
+          ink = stage(next);
+        }
+        expect(ink, cards);
+        expect(cards.contains(next.topLeft), isTrue);
+        expect(cards.contains(next.bottomRight), isTrue);
+      }
+    }
+  });
   testWidgets('overview covers the screen without an idle pan rebuild', (
     t,
   ) async {

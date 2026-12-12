@@ -118,8 +118,11 @@ class StudyViewportCulling {
     _large.clear();
     _zoom = zoom;
     overview = _overviewAt(zoom);
-    _inner = view.inflate(192 / zoom);
-    return view.inflate(_cardMargin / zoom);
+    final cards = view.inflate(_cardMargin / zoom);
+    // Thumbnails and ink already have matching overscan. Publish one layout
+    // as the view leaves it. Keep early mounting for full-size readers.
+    _inner = overview ? cards : view.inflate(192 / zoom);
+    return cards;
   }
 
   // A large, still-readable card can stay live inside a field of thumbnails.
