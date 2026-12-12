@@ -89,10 +89,18 @@ class SpatialList<T> extends ListBase<T> {
   }
 
   List<int> intersecting(Rect area, {Iterable<String> include = const []}) {
-    final candidates = <_Slot<T>>{};
+    // A slot may occur in many cells. Group by 32 consecutive document
+    // positions so a dense view sorts groups, not every visible stroke.
+    // These masks belong only to this query, even across insertion or undo.
+    final masks = <int, int>{};
+    void add(_Slot<T> entry) {
+      final index = entry.index, group = index >> 5;
+      masks[group] = (masks[group] ?? 0) | (1 << (index & 31));
+    }
+
     void collect(Iterable<_Slot<T>> entries) {
       for (final entry in entries) {
-        if (entry.bounds!.overlaps(area)) candidates.add(entry);
+        if (entry.bounds!.overlaps(area)) add(entry);
       }
     }
 
@@ -121,9 +129,20 @@ class SpatialList<T> extends ListBase<T> {
     );
     for (final id in include) {
       final entry = _byId[id];
-      if (entry != null) candidates.add(entry);
+      if (entry != null) add(entry);
     }
-    return candidates.map((s) => s.index).toList()..sort();
+    final indices = <int>[];
+    final groups = masks.keys.toList()..sort();
+    for (final group in groups) {
+      var bits = masks[group]!;
+      while (bits != 0) {
+        // Extract and clear the lowest set bit, preserving paint order.
+        final offset = (bits & -bits).bitLength - 1;
+        indices.add((group << 5) + offset);
+        bits &= bits - 1;
+      }
+    }
+    return indices;
   }
 
   Iterable<T> within(Rect area, {Iterable<String> include = const []}) =>

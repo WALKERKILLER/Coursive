@@ -7,6 +7,42 @@ import 'package:coursive/features/study_canvas/study_transform.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test(
+    'grid duplicates and explicit inclusions keep order across slot blocks',
+    () {
+      const area = Rect.fromLTWH(0, 0, 16, 16);
+      Rect bounds(int i) => i % 5 == 0
+          ? const Rect.fromLTWH(200, 200, 30, 30)
+          : const Rect.fromLTWH(-7, -8, 24, 27);
+      final index = SpatialList<int>((i) => 's$i', bounds, cellSize: 8)
+        ..addAll(List.generate(161, (i) => i));
+      const extra = ['s160', 's31', 's95', 's31', 's0', 'missing'];
+      void check() {
+        final slots = [
+          for (var i = 0; i < index.length; i++)
+            if (bounds(index[i]).overlaps(area) ||
+                extra.contains('s${index[i]}'))
+              i,
+        ];
+        expect(index.intersecting(area, include: extra), orderedEquals(slots));
+        expect(
+          index.within(area, include: extra),
+          orderedEquals(slots.map((i) => index[i])),
+        );
+      }
+
+      check();
+      index.removeRange(1, 32);
+      check();
+      index.insertAll(31, List.generate(31, (i) => i + 1));
+      check();
+      index.setRange(0, index.length, index.reversed.toList());
+      check();
+      index.clear();
+      check();
+    },
+  );
+
   test('sparse overview windows include negative seams and oversize geometry in paint order', () {
     final bounds = [
       const Rect.fromLTWH(-1000000, -1000000, 30, 30),
