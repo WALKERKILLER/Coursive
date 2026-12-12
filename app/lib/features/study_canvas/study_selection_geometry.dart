@@ -189,3 +189,24 @@ List<Rect> _subtract(Rect r, Rect blocked) {
     Rect.fromLTRB(cut.right, r.top, r.right, r.bottom),
   ].where((r) => !r.isEmpty).toList();
 }
+
+/// The edge index follows the four clockwise corners from the top left.
+/// Keep links clear of corner grips, even on rotated or very small cards.
+Rect studyLinkTarget(List<Offset> points, int i, double cornerRadius) {
+  final a = points[i], b = points[(i + 1) % 4];
+  final midpoint = (a + b) / 2;
+  final opposite = (points[(i + 2) % 4] + points[(i + 3) % 4]) / 2;
+  final across = midpoint - opposite;
+  final clearance = (a - b).distance / 2;
+  final radius = math.min(
+    18.0,
+    math.min(
+      math.max(6.0, clearance - cornerRadius),
+      math.max(6.0, across.distance / 3),
+    ),
+  );
+  final at = across.distance < 24 && across.distance > 0
+      ? midpoint + across / across.distance * 6
+      : midpoint;
+  return Rect.fromCircle(center: at, radius: radius);
+}

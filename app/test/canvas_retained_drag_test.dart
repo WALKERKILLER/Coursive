@@ -227,10 +227,25 @@ void main() {
       );
       await t.pump();
       final stroke = d.strokes.single, rect = d.cards.first.rect;
+      final rotate = find.byKey(const ValueKey('study-rotation-handle'));
+      final port = find.byKey(const ValueKey('study-card-link-right'));
+      late Widget rotateHit, portHit;
+      late Offset rotateAt, portAt;
       for (int i = 1; i <= 48; i++) {
         await g.moveBy(const Offset(3, 2));
         await t.pump();
-        expect(t.getTopLeft(card), start + Offset(3.0 * i, 2.0 * i));
+        final step = Offset(3.0 * i, 2.0 * i);
+        expect(t.getTopLeft(card), start + step);
+        if (i == 1) {
+          rotateHit = t.widget(rotate);
+          portHit = t.widget(port);
+          rotateAt = t.getCenter(rotate) - step;
+          portAt = t.getCenter(port) - step;
+        }
+        expect(t.widget(rotate), same(rotateHit));
+        expect(t.widget(port), same(portHit));
+        expect(t.getCenter(rotate), rotateAt + step);
+        expect(t.getCenter(port), portAt + step);
         expect(t.widget(finder), same(body));
         expect(t.widget(neighbor), same(other));
         expect(d.strokes.single, same(stroke));
