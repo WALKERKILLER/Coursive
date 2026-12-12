@@ -9,6 +9,29 @@ import 'support/study_canvas.dart' as fixture;
 import 'support/study_ink.dart' show sheet;
 
 void main() {
+  testWidgets('overview covers the screen without an idle pan rebuild', (
+    t,
+  ) async {
+    final v = StudyViewportCulling();
+    addTearDown(v.dispose);
+    const view = Rect.fromLTWH(0, 0, 6400, 4400);
+    const zoom = .25;
+    final cards = v.layout(view, zoom);
+    final stage = v.stageFor(view, zoom, dense: true, pinching: false);
+    expect(stage, cards);
+    final next = view.shift(const Offset(80, 20));
+    expect(stage.contains(next.topLeft), isTrue);
+    expect(stage.contains(next.bottomRight), isTrue);
+    final before = v.revision.value;
+    v.cameraMoved(next, zoom);
+    await t.pump(const Duration(milliseconds: 301));
+    expect(v.revision.value, before);
+    v.cameraMoved(next, .26);
+    await t.pump(const Duration(milliseconds: 301));
+    expect(v.revision.value, before + 1);
+    v.cameraMoved(view.shift(const Offset(1200, 0)), zoom);
+    expect(v.revision.value, before + 2);
+  });
   testWidgets(
     'a thousand handoffs release holds, arenas and pending callbacks',
     (t) async {

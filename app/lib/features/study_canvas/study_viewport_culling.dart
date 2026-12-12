@@ -35,6 +35,7 @@ bool studyDenseScene(StudyDocument document) {
 /// The camera transforms the existing scene until the viewport approaches its
 /// edge. A smaller inner margin triggers layout before new cards enter view.
 class StudyViewportCulling {
+  static const _cardMargin = 288.0;
   final pictures = CanvasInkPictures();
   final revision = ValueNotifier(0);
   Timer? _settle;
@@ -50,6 +51,7 @@ class StudyViewportCulling {
     _settle = null;
     _stage = null;
     _stageZoom = 0;
+    _zoom = 1;
     pictures.clear();
     _large.clear();
     _previous = const {};
@@ -78,7 +80,7 @@ class StudyViewportCulling {
       revision.value++;
     }
     _settle?.cancel();
-    if (_stageZoom != zoom || overview) {
+    if (_zoom != zoom) {
       _settle = Timer(
         const Duration(milliseconds: 300),
         () => revision.value++,
@@ -101,7 +103,12 @@ class StudyViewportCulling {
       return _stage!;
     }
     _stageZoom = zoom;
-    return _stage = view.inflate(view.longestSide * (compact ? .35 : 1));
+    // In overview, bound the ink query to the thumbnail overscan. A
+    // proportion of a large display can otherwise include entire extra rows.
+    final margin = overview
+        ? _cardMargin / zoom
+        : view.longestSide * (dense ? .35 : 1);
+    return _stage = view.inflate(margin);
   }
 
   bool _overviewAt(double zoom) => overview ? zoom < .36 : zoom < .30;
@@ -112,7 +119,7 @@ class StudyViewportCulling {
     _zoom = zoom;
     overview = _overviewAt(zoom);
     _inner = view.inflate(192 / zoom);
-    return view.inflate(288 / zoom);
+    return view.inflate(_cardMargin / zoom);
   }
 
   // A large, still-readable card can stay live inside a field of thumbnails.
