@@ -437,7 +437,6 @@ class StudyCanvasState extends State<StudyCanvas>
   final _cardHeaderActions = <String, GlobalKey>{};
 
   /// True while a stroke, pan or drag is under way; the stage steps back.
-  ValueNotifier<bool> get _gesturing => _contacts.moving;
   final _sourceNavigations = <String, Future<void>>{};
   final _markdownScroll = <String, _MarkdownScroll>{};
   final _messageScroll = <String?, ScrollController>{};
@@ -476,10 +475,8 @@ class StudyCanvasState extends State<StudyCanvas>
   bool _recordingTransition = false;
   DateTime? _recordingStarted;
   final _importProgress = <String, ValueNotifier<double?>>{};
-  Timer? _cullTimer;
   Timer? _viewportTimer;
   final _scene = ValueNotifier(0), _live = ValueNotifier(0);
-  final _worldLayout = ValueNotifier(0);
   final _selection = <String>{};
   final _detail = StudySelection();
   final _capture = GlobalKey();
@@ -855,7 +852,6 @@ class StudyCanvasState extends State<StudyCanvas>
     final recorder = _microphone;
     _microphone = null;
     if (recorder != null) unawaited(_closeMicrophone(recorder));
-    _contacts.cancelCardHold();
     unawaited(_titlebar(false));
     FocusManager.instance.removeEarlyKeyEventHandler(_earlyCanvasKey);
     WidgetsBinding.instance.removeObserver(this);
@@ -868,7 +864,6 @@ class StudyCanvasState extends State<StudyCanvas>
     }
     _deskPoll?.cancel();
     _storage.syncCheck?.cancel();
-    _cullTimer?.cancel();
     if (_viewportTimer?.isActive ?? false) _saveViewport();
     for (final timer in _deskReadTimers.values) {
       timer.cancel();
@@ -884,7 +879,7 @@ class StudyCanvasState extends State<StudyCanvas>
     _predictionExpiry?.cancel();
     unawaited(_stylusEvents?.cancel());
     _transform.dispose();
-    _visibility.reset();
+    _visibility.dispose();
     _motion.dispose();
     _contacts.dispose();
     _cursor.dispose();
@@ -903,7 +898,6 @@ class StudyCanvasState extends State<StudyCanvas>
     document?.removeListener(_changed);
     document?.dispose();
     _inkGesture.dispose();
-    _worldLayout.dispose();
     _scene.dispose();
     _live.dispose();
     super.dispose();

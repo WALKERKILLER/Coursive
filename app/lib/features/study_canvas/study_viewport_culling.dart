@@ -1,10 +1,10 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
 
 import 'canvas_ink_pictures.dart';
-
 import 'study_document.dart';
 
 const _richTextWeightLimit = 16000;
@@ -35,11 +35,20 @@ bool studyDenseScene(StudyDocument document) {
 /// edge. A smaller inner margin triggers layout before new cards enter view.
 class StudyViewportCulling {
   final pictures = CanvasInkPictures();
+  final revision = ValueNotifier(0);
+  Timer? _settle;
+  Rect? _stage;
+  double _stageZoom = 0;
+  double get stageZoom => _stageZoom;
   Rect _inner = Rect.zero;
   final _large = <String>{};
   Set<String> _previous = const {};
   double _zoom = 1;
   void reset() {
+    _settle?.cancel();
+    _settle = null;
+    _stage = null;
+    _stageZoom = 0;
     pictures.clear();
     _large.clear();
     _previous = const {};
@@ -51,10 +60,48 @@ class StudyViewportCulling {
   bool overview = false;
   Rect? capture;
 
-  bool needsLayout(Rect view, double zoom) =>
-      !_inner.contains(view.topLeft) ||
-      !_inner.contains(view.bottomRight) ||
-      overview != _overviewAt(zoom);
+  void dispose() {
+    reset();
+    revision.dispose();
+  }
+
+  static bool _covers(Rect? area, Rect view) =>
+      area != null &&
+      area.contains(view.topLeft) &&
+      area.contains(view.bottomRight);
+
+  void cameraMoved(Rect view, double zoom) {
+    if (!_covers(_inner, view) ||
+        !_covers(_stage, view) ||
+        overview != _overviewAt(zoom)) {
+      revision.value++;
+    }
+    _settle?.cancel();
+    if (_stageZoom != zoom || overview) {
+      _settle = Timer(
+        const Duration(milliseconds: 300),
+        () => revision.value++,
+      );
+    }
+  }
+
+  /// Dense worlds keep a fixed compositor origin across nearby views. A
+  /// changed resolution is applied after navigation, not per pointer event.
+  Rect stageFor(
+    Rect view,
+    double zoom, {
+    required bool dense,
+    required bool pinching,
+  }) {
+    final compact = dense || overview;
+    if (compact &&
+        _covers(_stage, view) &&
+        (pinching || (zoom >= _stageZoom * .72 && zoom <= _stageZoom * 1.45))) {
+      return _stage!;
+    }
+    _stageZoom = zoom;
+    return _stage = view.inflate(view.longestSide * (compact ? .35 : 1));
+  }
 
   bool _overviewAt(double zoom) => overview ? zoom < .36 : zoom < .30;
 

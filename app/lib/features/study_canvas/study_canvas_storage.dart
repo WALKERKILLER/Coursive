@@ -66,7 +66,7 @@ extension _CanvasStorage on StudyCanvasState {
       if (synced == null) unawaited(_recordVisit());
       if (replacingSeed != null) {
         if (document?.edit != replacingSeed ||
-            _contacts.pointers.isNotEmpty ||
+            _contacts.active ||
             _textCard != null) {
           return;
         }
@@ -101,7 +101,6 @@ extension _CanvasStorage on StudyCanvasState {
         previous.dispose();
       }
       _motion.interrupt();
-      _motion.stage = null;
       _visibility.reset();
       _bookmarks.clear();
       _readerEvidence.value = null;
@@ -174,7 +173,7 @@ extension _CanvasStorage on StudyCanvasState {
     if (_storage.refreshing ||
         !mounted ||
         _editingCanvas ||
-        _contacts.pointers.isNotEmpty) {
+        _contacts.active) {
       return;
     }
     _storage.refreshing = true;
@@ -192,7 +191,7 @@ extension _CanvasStorage on StudyCanvasState {
       if (!mounted ||
           document != d ||
           _editingCanvas ||
-          _contacts.pointers.isNotEmpty) {
+          _contacts.active) {
         return;
       }
       if ((remote['base_hash'] as String? ?? '') == d.baseHash) {

@@ -62,7 +62,7 @@ extension _StudyTransforms on StudyCanvasState {
       _update(() {});
       return;
     }
-    _worldLayout.value++;
+    _visibility.revision.value++;
     _transform.controls.value++;
     _measureSelectionControls();
   }
@@ -137,7 +137,6 @@ extension _StudyTransforms on StudyCanvasState {
     _transform.rotationBase = single == null ? 0 : StudyCardTransform(single).angle;
     _transform.angleSnap = StudyAngleSnap();
     _transform.rotatePivot = corner == null ? pivot : null;
-    _gesturing.value = true;
     _storage.cancelSave();
     _update(() {});
   }

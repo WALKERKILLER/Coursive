@@ -17,19 +17,7 @@ extension _CanvasCamera on StudyCanvasState {
     if (!mounted || d == null) return;
     _camera.value++;
     _scheduleViewportSave();
-    final stage = _motion.stage, view = _visibleWorld;
-    if (_visibility.needsLayout(view, d.zoom) ||
-        stage == null ||
-        !stage.contains(view.topLeft) ||
-        !stage.contains(view.bottomRight)) {
-      _worldLayout.value++;
-    }
-    _cullTimer?.cancel();
-    if (_motion.stageZoom != d.zoom || _visibility.overview) {
-      _cullTimer = Timer(const Duration(milliseconds: 300), () {
-        if (mounted && identical(document, d)) _worldLayout.value++;
-      });
-    }
+    _visibility.cameraMoved(_visibleWorld, d.zoom);
   }
 
   void _flyTo(Offset camera, double zoom) {

@@ -14,8 +14,6 @@ class CameraController {
   final VoidCallback publish;
   final revision = ValueNotifier(0);
   Size viewport = const Size(1000, 700);
-  Rect? stage;
-  double stageZoom = 0;
   int? _frame;
   late final fly = AnimationController(vsync: vsync, duration: Motion.long2)
     ..addListener(() => _flyStep?.call());
@@ -135,8 +133,9 @@ class CameraController {
     final z0 = d.zoom, from = (centre - d.camera) / z0;
     final to = (centre - camera) / zoom;
     _flyStep = () {
-      if (!isCurrent()) return fly.stop();
+      if (!isCurrent()) return interrupt();
       if (fly.isCompleted) {
+        _flyStep = null;
         d.zoom = zoom;
         d.camera = camera;
       } else {
@@ -150,6 +149,7 @@ class CameraController {
   }
 
   void dispose() {
+    interrupt();
     fly.dispose();
     if (_frame case final frame?) {
       WidgetsBinding.instance.cancelFrameCallbackWithId(frame);

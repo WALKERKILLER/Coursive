@@ -34,7 +34,7 @@ class CanvasGestureArbiter implements GestureArenaMember {
   final touchPointers = <int>{};
   final pinching = ValueNotifier(false);
   final holdCue = ValueNotifier<Offset?>(null);
-  final moving = ValueNotifier(false);
+  final panning = ValueNotifier(false);
   final _arenas = <int, GestureArenaEntry>{};
 
   CanvasGesture _role = CanvasGesture.idle;
@@ -82,6 +82,7 @@ class CanvasGestureArbiter implements GestureArenaMember {
     _guard?.cancel();
     _guard = Timer(const Duration(milliseconds: 140), () {
       _guard = null;
+      _hover = null;
       // A fresh finger resting still through cooldown can now navigate.
       if (_waiting != null) {
         _waiting = null;
@@ -184,6 +185,7 @@ class CanvasGestureArbiter implements GestureArenaMember {
 
   void claim(CanvasGesture role) {
     _role = role;
+    if (role != CanvasGesture.cameraPan) panning.value = false;
     pinching.value = role == CanvasGesture.cameraPinch;
   }
 
@@ -216,7 +218,7 @@ class CanvasGestureArbiter implements GestureArenaMember {
       if ((e.localPosition - _holdOrigin!).distance <= 8) return false;
       cancelCardHold();
     }
-    moving.value = true;
+    panning.value = role == CanvasGesture.cameraPan;
     return true;
   }
 
@@ -287,7 +289,6 @@ class CanvasGestureArbiter implements GestureArenaMember {
     panCamera = start = last = pinchWorld = null;
     pinchZoom = _distance = null;
     claim(CanvasGesture.idle);
-    moving.value = false;
   }
 
   void dispose() {
@@ -295,6 +296,6 @@ class CanvasGestureArbiter implements GestureArenaMember {
     _guard?.cancel();
     holdCue.dispose();
     pinching.dispose();
-    moving.dispose();
+    panning.dispose();
   }
 }

@@ -220,25 +220,7 @@ extension _CanvasScene on StudyCanvasState {
     final budget = CanvasRasterBudget(defaultTargetPlatform,
         MediaQuery.devicePixelRatioOf(context));
     final denseScene = budget.enabled && dense;
-    final cachedStage = _motion.stage;
-    final compactStage = denseScene || _visibility.overview;
-    final retainStage =
-        compactStage &&
-        cachedStage != null &&
-        cachedStage.contains(view.topLeft) &&
-        cachedStage.contains(view.bottomRight) &&
-        (_pdfPinching ||
-            (d.zoom >= _motion.stageZoom * .72 &&
-                d.zoom <= _motion.stageZoom * 1.45));
-    final stage = retainStage
-        ? cachedStage
-        : view.inflate(
-            math.max(_viewport.width, _viewport.height) /
-                d.zoom *
-                (compactStage ? .35 : 1),
-          );
-    if (!retainStage) _motion.stageZoom = d.zoom;
-    _motion.stage = stage;
+    final stage = _visibility.stageFor(view, d.zoom, dense: denseScene, pinching: _pdfPinching);
     // Budget the temporary textures together. Very large or offscreen cards
     // stay live. Video textures stay attached to their own compositor.
     final pixelRatio = budget.pixelRatio;
@@ -253,7 +235,7 @@ extension _CanvasScene on StudyCanvasState {
         !_visibility.overview &&
         widget._player?.playing != true &&
         !_localVideoKeys.values.any((k) => k.currentState?.isPlaying == true);
-    final previewRatio = budget.previewRatio(stage.size,_motion.stageZoom);
+    final previewRatio = budget.previewRatio(stage.size,_visibility.stageZoom);
     Widget cardContents(StudyCard c) {
       final child = richCard(c);
       if (freezeWorld ||
@@ -313,7 +295,7 @@ extension _CanvasScene on StudyCanvasState {
         child: _PinchWorldPreview(
           enabled: freezeWorld,
           pinching: _pinching,
-          panning: _tool == StudyTool.pan ? _gesturing : null,
+          panning: _tool == StudyTool.pan ? _contacts.panning : null,
           ratio: previewRatio,
           child: Stack(
             clipBehavior: Clip.none,
@@ -564,7 +546,7 @@ extension _CanvasScene on StudyCanvasState {
                             // Camera changes transform an already laid-out world. Media widgets and
                             // recorded ink are retained until the visible area leaves this bounded stage.
                             ValueListenableBuilder<int>(
-                              valueListenable: _worldLayout,
+                              valueListenable: _visibility.revision,
                               builder: buildWorld,
                             ),
                             Positioned.fill(
