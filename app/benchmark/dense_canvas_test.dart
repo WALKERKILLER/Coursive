@@ -4,53 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:coursive/features/study_canvas/study_document.dart';
+import '../test/support/dense_canvas.dart';
 import '../test/support/study_canvas.dart' as fixture;
 
 // Run with flutter test benchmark/dense_canvas_test.dart --reporter expanded.
 // The widget driver measures input and framework work, not display latency.
-StudyDocument dense() {
-  final d = StudyDocument()
-    ..camera = Offset.zero
-    ..zoom = 1;
-  for (int i = 0; i < 120; i++) {
-    final x = 2400.0 * (i % 12), y = 1800.0 * (i ~/ 12);
-    final type = i == 0 ? 'lecture' : const ['pdf', 'image', 'text'][i % 3];
-    d.cards.add(
-      StudyCard(
-        id: 'c$i',
-        type: type,
-        layer: 'main',
-        rect: Rect.fromLTWH(x + 50, y + 80, 400, 260),
-        source: type == 'text' ? 'a.md' : '',
-        text: 'Study notes',
-        page: 1,
-        pageCount: 4,
-      ),
-    );
-  }
-  for (int i = 0; i < 10000; i++) {
-    final k = i ~/ 84,
-        j = i % 84,
-        x = 2400.0 * (k % 12) + 60 + j % 8 * 40,
-        y = 1800.0 * (k ~/ 12) + 140 + j ~/ 8 * 12;
-    d.strokes.add(
-      StudyStroke(
-        id: 's$i',
-        layer: 'main',
-        anchor: i % 2 == 0 ? 'c$k' : '',
-        width: 2,
-        color: 0xff000000,
-        points: [
-          for (int n = 0; n < 16; n++)
-            InkPoint(Offset(x + n, y + ((n % 3) * .6)), .55),
-        ],
-      ),
-    );
-  }
-  return d;
-}
-
 void expectWithinBudget(String name, List<int> samples, Duration budget) {
   samples.sort();
   final p50 = samples[samples.length ~/ 2];

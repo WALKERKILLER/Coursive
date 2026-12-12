@@ -4,7 +4,7 @@ import 'package:coursive/core/api.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'dense_canvas_test.dart' show dense;
+import '../test/support/dense_canvas.dart';
 
 // Use the same scene, warmups and sample count for both encoders.
 // Dispatch includes detaching the document and the isolate handoff.
