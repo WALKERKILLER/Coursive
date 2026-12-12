@@ -6,6 +6,30 @@ import 'package:coursive/features/study_canvas/study_transform.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('corner-only contact crosses a grid seam, a real gap stays empty', () {
+    final d = StudyDocument();
+    addTearDown(d.dispose);
+    d.cards.add(
+      StudyCard(
+        id: 'at-seam',
+        type: 'image',
+        layer: 'main',
+        rect: const Rect.fromLTWH(512, 512, 200, 200),
+      ),
+    );
+    final r = const Rect.fromLTRB(400, 400, 512, 512);
+    Iterable<StudyCard> hit(Rect box) => d.cardsInLasso([
+      box.topLeft,
+      box.topRight,
+      box.bottomRight,
+      box.bottomLeft,
+    ], box);
+    expect(hit(r).single.id, 'at-seam');
+    expect(hit(r.shift(const Offset(-.01, 0))), isEmpty);
+    d.cards.first.rect = d.cards.first.rect.shift(const Offset(-512, -512));
+    expect(hit(r), isEmpty);
+  });
+
   StudyCard card(int i) => StudyCard(
     id: 'c$i',
     type: 'text',

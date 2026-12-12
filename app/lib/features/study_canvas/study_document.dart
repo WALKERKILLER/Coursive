@@ -158,9 +158,11 @@ class StudyCard {
   }
 
   /// Contact with the boundary counts, including the lasso's closing segment.
+  static const lassoTolerance = 1e-7;
+
   bool touchesLasso(List<Offset> polygon, Path loop, Rect bounds) {
     if (polygon.length < 3) return false;
-    const tolerance = 1e-7;
+    const tolerance = lassoTolerance;
     if (!visualBounds.inflate(tolerance).overlaps(bounds)) return false;
     final frame = corners;
     if (loop.contains(frame.first) || containsWorld(polygon.first)) return true;
@@ -669,6 +671,16 @@ class StudyDocument extends ChangeNotifier {
   StudyCard? cardById(String id) => _cards.byId(id);
   Iterable<StudyCard> cardsIn(Rect area, {Iterable<String> include = const []}) =>
       _cards.within(area, include: include);
+  Iterable<StudyCard> cardsInLasso(List<Offset> polygon, Rect bounds) {
+    // The narrow test includes tangencies. A strict bounds overlap would
+    // discard a card when the lasso touches exactly one of its corners.
+    final loop = Path()..addPolygon(polygon, true);
+    return cardsIn(bounds.inflate(StudyCard.lassoTolerance)).where(
+      (card) => card.onCanvas && visible(card.layer) &&
+          card.touchesLasso(polygon, loop, bounds),
+    );
+  }
+
   Iterable<StudyCard> cardsById(Iterable<String> ids) => _cards.ordered(ids);
   StudyCard? cardAt(Offset p) => cardsIn(Rect.fromCircle(center:p,radius:.001))
       .where((c) => c.onCanvas && visible(c.layer) && c.containsWorld(p))

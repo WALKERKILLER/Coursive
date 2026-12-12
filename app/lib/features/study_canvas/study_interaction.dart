@@ -74,14 +74,10 @@ extension _StudyInteraction on StudyCanvasState {
       _detail.strokeIds.addAll(d.strokesInPolygon(polygon));
     }
     _selection.clear();
-    final loop = Path()..addPolygon(polygon, true);
-    for (final c in d.cardsIn(r).where(
-      (c) =>
-          c.onCanvas &&
-          d.visible(c.layer) &&
-          _selectionKinds.contains(studyCardSelectionKind(c)),
-    )) {
-      if (c.touchesLasso(polygon, loop, r)) _selection.add(c.id);
+    for (final card in d.cardsInLasso(polygon, r)) {
+      if (_selectionKinds.contains(studyCardSelectionKind(card))) {
+        _selection.add(card.id);
+      }
     }
     _setSelectionCrop(r, polygon);
     if (keepCrop || _captureLasso) {

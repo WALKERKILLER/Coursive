@@ -91,11 +91,11 @@ class CanvasGestureArbiter implements GestureArenaMember {
   }
 
   void claimInk(PointerEvent e, CanvasGesture role) {
-    if (isPen(e)) {
-      GestureBinding.instance.gestureArena
-          .add(e.pointer, this)
-          .resolve(GestureDisposition.accepted);
-    }
+    // An explicit mouse brush competes with selectable text just like a pen.
+    // Fingers still belong to the reader when the brush is selected.
+    GestureBinding.instance.gestureArena
+        .add(e.pointer, this)
+        .resolve(GestureDisposition.accepted);
     claim(role);
   }
 
