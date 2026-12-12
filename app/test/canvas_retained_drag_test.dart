@@ -60,6 +60,46 @@ StudyDocument scene(List<InkPoint> points) => sheet()
   );
 
 void main() {
+  testWidgets('untitled thumbnails keep their hit area through renaming', (
+    t,
+  ) async {
+    final source = sheet()
+      ..zoom = .25
+      ..cards.add(
+        StudyCard(
+          id: 'plain',
+          type: 'text',
+          layer: 'main',
+          rect: const Rect.fromLTWH(1400, 1150, 700, 600),
+        ),
+      );
+    final key = await fixture.open(t, fixture.FixtureApi(source.json()));
+    final d = key.currentState!.document!;
+    final face = find.byKey(const ValueKey('study-overview/plain'));
+    final labels = find.descendant(of: face, matching: find.byType(Text));
+    final rect = t.getRect(face);
+    expect(rect.size, const Size(175, 150));
+    expect(labels, findsNothing);
+    await t.tap(find.byKey(const ValueKey('study-tool-select')));
+    await t.pumpAndSettle();
+    await t.tapAt(rect.centerRight - const Offset(4, 0));
+    await t.pump(const Duration(milliseconds: 400));
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('study-rotation-handle')), findsOneWidget);
+    for (final title in ['New title', '']) {
+      d.cards.single.headerTitle = title;
+      d.changed();
+      await t.pumpAndSettle();
+      expect(t.getRect(face), rect);
+      if (title.isEmpty) {
+        expect(labels, findsNothing);
+      } else {
+        expect(t.widget<Text>(labels).data, title);
+      }
+    }
+    await fixture.close(t);
+  });
+
   testWidgets(
     'repeated moves keep the selected menu and only change history availability',
     (t) async {

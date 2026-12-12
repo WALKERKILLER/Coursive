@@ -182,16 +182,18 @@ extension _CanvasScene on StudyCanvasState {
               borderRadius: BorderRadius.circular(Corners.lg),
               border: Border.all(color: selected ? chrome.accent : chrome.line),
             ),
-            child: Center(
-              child: Text(
-                title,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.titleMedium
-                    ?.copyWith(fontSize: labelSize),
-              ),
-            ),
+            child: title.isEmpty
+                ? null
+                : Center(
+                    child: Text(
+                      title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.titleMedium
+                          ?.copyWith(fontSize: labelSize),
+                    ),
+                  ),
           ),
         ),
       ),
