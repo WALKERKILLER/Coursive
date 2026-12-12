@@ -61,9 +61,8 @@ class CanvasGestureArbiter implements GestureArenaMember {
     claim(CanvasGesture.cameraPan);
   }
 
-  double? pinchZoom;
-  Offset? pinchWorld;
-  double? _distance;
+  ({Offset world, double zoom, double span})? _pinch;
+  double? get pinchZoom => _pinch?.zoom;
   (Offset, double)? initialView;
   VoidCallback? restoreSelection;
   (ScrollableState, double)? _scroll;
@@ -200,9 +199,11 @@ class CanvasGestureArbiter implements GestureArenaMember {
     _speculation?.cancel();
     _speculation = null;
     final a = _pointers.values.first, b = _pointers.values.last;
-    _distance = (a - b).distance;
-    pinchZoom = zoom;
-    pinchWorld = ((a + b) / 2 - camera) / zoom;
+    _pinch = (
+      world: ((a + b) / 2 - camera) / zoom,
+      zoom: zoom,
+      span: (a - b).distance,
+    );
     _panOffset = blankTapStart = null;
     claim(CanvasGesture.cameraPinch);
   }
@@ -248,9 +249,14 @@ class CanvasGestureArbiter implements GestureArenaMember {
 
   (Offset, Offset, double) get pinch {
     final a = _pointers.values.first, b = _pointers.values.last;
-    final distance = (a - b).distance;
-    if (_distance! < 1) _distance = distance < 1 ? 1 : distance;
-    return (pinchWorld!, (a + b) / 2, pinchZoom! * distance / _distance!);
+    final start = _pinch!;
+    final center = (a + b) / 2, span = (a - b).distance;
+    // Coincident contacts have a usable midpoint but no scale reference yet.
+    if (start.span < 1) {
+      _pinch = (world: start.world, zoom: start.zoom, span: span);
+      return (start.world, center, start.zoom);
+    }
+    return (start.world, center, start.zoom * span / start.span);
   }
 
   bool observeScroll(ScrollStartNotification event) {
@@ -283,8 +289,7 @@ class CanvasGestureArbiter implements GestureArenaMember {
     if (_role != CanvasGesture.cameraPinch || _pointers.length != 1) {
       return false;
     }
-    pinchZoom = null;
-    pinchWorld = null;
+    _pinch = null;
     beginPan(camera);
     return true;
   }
@@ -306,8 +311,8 @@ class CanvasGestureArbiter implements GestureArenaMember {
     _speculation = null;
     cancelCardHold();
     _pointers.clear();
-    _panOffset = worldStart = last = blankTapStart = pinchWorld = null;
-    pinchZoom = _distance = null;
+    _panOffset = worldStart = last = blankTapStart = null;
+    _pinch = null;
     claim(CanvasGesture.idle);
   }
 

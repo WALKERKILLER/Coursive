@@ -15,6 +15,27 @@ class _Frames extends ChangeNotifier {
 }
 
 void main() {
+  testWidgets('coincident touches pan until the pinch has a usable span', (
+    t,
+  ) async {
+    final key = await fixture.open(t, fixture.FixtureApi(sheet().json()));
+    final d = key.currentState!.document!;
+    const world = Offset(600, 480);
+    final at = t.getTopLeft(find.byKey(const ValueKey('study-input'))) + world;
+    final a = await t.startGesture(at, pointer: 21);
+    final b = await t.startGesture(at, pointer: 22);
+    for (final dx in [.25, .5, 40.0, 60.0]) {
+      await b.moveTo(at + Offset(dx, 0));
+      expect(d.zoom, dx > 40 ? 1.5 : 1);
+      expect(d.camera + world * d.zoom, world + Offset(dx / 2, 0));
+    }
+    await a.cancel();
+    await b.up();
+    expect(d.zoom, 1);
+    expect(d.camera, Offset.zero);
+    await fixture.close(t);
+  });
+
   testWidgets('only the active trackpad can move or finish its camera', (
     t,
   ) async {
