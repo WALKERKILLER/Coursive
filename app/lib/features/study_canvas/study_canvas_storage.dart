@@ -485,9 +485,9 @@ class _CanvasPersistence {
   Future<bool>? saving;
   int savedEdit = 0;
 
-  void scheduleSave(VoidCallback save) {
+  void scheduleSave(VoidCallback save, {Duration delay = const Duration(seconds: 1)}) {
     cancelSave();
-    _saveTimer = Timer(const Duration(seconds: 1), save);
+    _saveTimer = Timer(delay, save);
   }
 
   void cancelSave() => _saveTimer?.cancel();

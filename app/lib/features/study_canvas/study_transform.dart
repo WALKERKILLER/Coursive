@@ -58,6 +58,14 @@ class StudyCardTransform {
     toWorld(Offset(0, layoutSize.height)),
   ];
 
+  StudyCardEdge nearestEdge(Offset point) => StudyCardEdge.values.reduce(
+    (a, b) =>
+        (edgeCenter(a) - point).distanceSquared <=
+            (edgeCenter(b) - point).distanceSquared
+        ? a
+        : b,
+  );
+
   Offset edgeCenter(StudyCardEdge edge) {
     final size = layoutSize;
     return toWorld(switch (edge) {
@@ -117,6 +125,7 @@ class StudyTransformSession extends ChangeNotifier {
   };
   double _scale = 1, _angle = 0;
   Offset _translation = Offset.zero;
+  Offset get translation => _translation;
   Matrix4 _matrix = Matrix4.identity();
   Offset project(Offset p) => MatrixUtils.transformPoint(_matrix, p);
 

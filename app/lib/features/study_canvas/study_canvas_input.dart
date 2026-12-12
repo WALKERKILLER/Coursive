@@ -121,10 +121,11 @@ extension _CanvasInput on StudyCanvasState {
 
   void _beginCardDrag(StudyCard card, Offset point) {
     final d = document!;
-    if (!_selection.contains(card.id)) {
-      _selection
-        ..clear()
-        ..add(card.id);
+    final extend = HardwareKeyboard.instance.isShiftPressed;
+    final selected = _selection.contains(card.id) && _detail.objectId == null;
+    if (!selected) {
+      if (!extend) _selection.clear();
+      _selection.add(card.id);
     }
     _detail.clear();
     _selectionReady = false;
@@ -132,17 +133,29 @@ extension _CanvasInput on StudyCanvasState {
     _selectionPolygon = [];
     _selectionBounds = null;
     if (d.canTransformCard(card)) {
-      _contacts.claim(CanvasGesture.objectDragging);
-      _transform.transformSession = StudyTransformSession(
-        d,
-        Set.of(_selection),
-        {},
-        pivot: card.rect.center,
-      );
-      _transform.transformStart = point;
-      _storage.cancelSave();
+      _beginTranslation(point, _boundsOfSelection()!);
     }
     _update(() {});
+  }
+
+  void _beginTranslation(Offset point, Rect bounds) {
+    final d = document!;
+    final cards = Set.of(_selection);
+    final duplicate = HardwareKeyboard.instance.isAltPressed;
+    if (duplicate && d.cardsById(cards).any((c) => !c.duplicable)) return;
+    _contacts.claim(CanvasGesture.objectDragging);
+    _transform.drag = CanvasSnap(
+      bounds,
+      operation: duplicate ? DragOperation.copy : DragOperation.move,
+    );
+    _transform.transformSession = StudyTransformSession(
+      d,
+      cards,
+      Set.of(_detail.strokeIds),
+      pivot: bounds.center,
+    );
+    _transform.transformStart = point;
+    _storage.cancelSave();
   }
 
   void _preemptTouch() {
@@ -278,14 +291,7 @@ extension _CanvasInput on StudyCanvasState {
       _transform.selectionResizePolygon = List.of(_selectionPolygon);
       _contacts.claim(CanvasGesture.objectTransform);
     } else if (_insideGroup(point)) {
-      _transform.transformSession = StudyTransformSession(
-        d,
-        Set.of(_selection),
-        Set.of(_detail.strokeIds),
-        pivot: _selectionBounds!.center,
-      );
-      _transform.transformStart = point;
-      _contacts.claim(CanvasGesture.objectDragging);
+      _beginTranslation(point,_selectionBounds!);
     } else {
       _selectionReady = false;
       _selectionBounds = null;
@@ -395,7 +401,14 @@ extension _CanvasInput on StudyCanvasState {
     if (!_contacts.move(e)) return;
     if (_drawingPointer == e.pointer) _realStylus(e);
     final d = document!;
-    if (_moveConnectionPress(e)) return;
+    final link = _links.press;
+    if (link != null && link.pointer == e.pointer) {
+      if (_links.tip.value != null ||
+          (e.position - link.down).distance >= link.slop) {
+        _links.move(e.localPosition);
+      }
+      return;
+    }
     if (_contacts.role == CanvasGesture.cameraPinch) {
       final (world, screen, zoom) = _contacts.pinch;
       _motion.anchor(d, world, screen, zoom);
@@ -510,8 +523,24 @@ extension _CanvasInput on StudyCanvasState {
   }
 
   void _moveHeldCard(Offset p) {
-    _transform.transformSession?.preview(
-      translation: p - _transform.transformStart,
+    final d = document!, drag = _transform.drag!, session = _transformSession!;
+    final raw = p - _transform.transformStart;
+    Iterable<Rect> targets(Rect area) => d
+        .cardsIn(area)
+        .where(
+          (c) =>
+              c.onCanvas &&
+              d.visible(c.layer) &&
+              !session.cardIds.contains(c.id),
+        )
+        .map((c) => c.visualBounds);
+    session.preview(
+      translation: drag.update(
+        raw,
+        d.zoom,
+        targets,
+        shift: HardwareKeyboard.instance.isShiftPressed,
+      ),
     );
     _cursor.value++;
   }
@@ -537,8 +566,7 @@ extension _CanvasInput on StudyCanvasState {
 
   void _discardPreview() {
     _drawerBlankTap = null;
-    _connectionPress = null;
-    if (_cardLinkDrag != null) _clearCardLink();
+    _links.clear();
     _finishTransform(cancel: true);
     _transform.clearResize();
     _marquee = null;
@@ -649,11 +677,7 @@ extension _CanvasInput on StudyCanvasState {
         (e.position - tap.$2).distance <= kTouchSlop) {
       _drawerKey.currentState?.dismiss();
     }
-    if (_connectionPress != null) {
-      _endConnectionPress(e);
-    } else if (_cardLinkDrag != null) {
-      _endCardLink(e);
-    }
+    if (_links.press!=null) _endCardLink(e);
     if (_transformSession != null) _finishTransform();
     final cameraOnly =
         role == CanvasGesture.cameraPan ||

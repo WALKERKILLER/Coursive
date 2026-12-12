@@ -124,52 +124,32 @@ extension _StudyInteraction on StudyCanvasState {
         : bounds.reduce((a, b) => a.expandToInclude(b));
   }
 
-  void _transformSelection(Rect from, Rect to, {int? color, double? width}) {
+  void _styleInk(Rect bounds, {int? color, double? width}) {
     final d = document!;
-    // Anchored ink is transformed by its selected parent exactly once.
-    final ink = d.strokes
-        .where(
-          (s) =>
-              _detail.strokeIds.contains(s.id) &&
-              !_selection.contains(s.anchor),
-        )
-        .map((s) => s.id)
-        .toSet();
-    if (_selection.isNotEmpty && color == null && width == null) {
-      d.transformCards(_selection, from, to);
-    }
+    final ink = d
+        .selectedInk(const {}, _detail.strokeIds)
+        .where((s) => d.editable(s.layer))
+        .toList();
+    if (ink.isEmpty) return;
+    d.checkpointTransform(const [], ink);
     d.transformInk(
-      color != null || width != null ? _detail.strokeIds : ink,
-      from,
-      to,
+      _detail.strokeIds,
+      bounds,
+      bounds,
       color: color,
       width: width,
     );
-    if (color == null && width == null) {
-      _selectionBounds = _boundsOfSelection() ?? to;
-      _selectionPolygon = [];
-      _regionSelection = _selectionBounds;
-      _detail.region = _selectionBounds;
-      _detail.objectId = null;
-    }
     _cursor.value++;
     _update(() {});
   }
 
-  void _duplicateSelection() {
+  void _duplicateSelection({Offset? offset}) {
     final d = document!;
     final bounds = _selectionBounds ?? _boundsOfSelection();
     if (bounds == null) return;
-    final cards = d.cards
-        .where((c) => _selection.contains(c.id) && c.duplicable)
-        .toList();
+    final cards = d.cardsById(_selection).where((c) => c.duplicable).toList();
     final cardIds = {for (final c in cards) c.id: studyId()};
-    final ink = d.strokes
-        .where(
-          (s) =>
-              _detail.strokeIds.contains(s.id) || cardIds.containsKey(s.anchor),
-        )
-        .toList();
+    final ink = d.selectedInk(cardIds.keys.toSet(), _detail.strokeIds);
     if (cards.isEmpty && ink.isEmpty) return;
     if (d.cards.length + cards.length > 2000 ||
         d.strokes.length + ink.length > 29000 ||
@@ -182,11 +162,13 @@ extension _StudyInteraction on StudyCanvasState {
       _toast(l10n.studyLayerUnavailable);
       return;
     }
-    d.checkpoint();
+    d.checkpointAppend();
     final direct = _tool != StudyTool.region;
-    final delta = _visibleWorld.contains(bounds.center)
-        ? Offset(28 / d.zoom, 28 / d.zoom)
-        : _visibleWorld.center - bounds.center;
+    final delta =
+        offset ??
+        (_visibleWorld.contains(bounds.center)
+            ? Offset(28 / d.zoom, 28 / d.zoom)
+            : _visibleWorld.center - bounds.center);
     final gestureIds = {for (final s in ink) s.gesture: studyId()};
     _detail.clear();
     _selection.clear();
@@ -224,7 +206,8 @@ extension _StudyInteraction on StudyCanvasState {
     _selectionPolygon = [];
     _regionSelection = direct ? null : _selectionBounds;
     _detail.region = _regionSelection;
-    _selectionReady = !direct && (_selection.length != 1 || _detail.strokeIds.isNotEmpty);
+    _selectionReady =
+        !direct && (_selection.length != 1 || _detail.strokeIds.isNotEmpty);
     _cropOnly = false;
     _groupTransform = false;
     d.changed();

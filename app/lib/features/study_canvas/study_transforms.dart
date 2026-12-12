@@ -10,15 +10,65 @@ extension _StudyTransforms on StudyCanvasState {
       (_inputSurface.currentContext!.findRenderObject() as RenderBox)
           .globalToLocal(global);
 
+  bool _keyboardTransform(LogicalKeyboardKey key, HardwareKeyboard keys) {
+    final zoom = switch (key) {
+      LogicalKeyboardKey.equal ||
+      LogicalKeyboardKey.add ||
+      LogicalKeyboardKey.numpadAdd => 1.2,
+      LogicalKeyboardKey.minus || LogicalKeyboardKey.numpadSubtract => 1 / 1.2,
+      _ => null,
+    };
+    if (zoom != null) {
+      _zoomBy(zoom);
+      return true;
+    }
+    final direction = switch (key) {
+      LogicalKeyboardKey.arrowLeft => const Offset(-1, 0),
+      LogicalKeyboardKey.arrowRight => const Offset(1, 0),
+      LogicalKeyboardKey.arrowUp => const Offset(0, -1),
+      LogicalKeyboardKey.arrowDown => const Offset(0, 1),
+      _ => null,
+    };
+    if (direction == null ||
+        keys.isMetaPressed ||
+        keys.isControlPressed ||
+        _selectionBusy ||
+        _detail.objectId != null ||
+        (!_selectionReady && _selection.isEmpty) ||
+        (_selectionReady && _cropOnly)) {
+      return false;
+    }
+    final bounds = _boundsOfSelection();
+    if (bounds == null || !_regionCanTransform) return false;
+    final d = document!;
+    _motion.interrupt();
+    _transform.transformSession =
+        StudyTransformSession(
+          d,
+          _selection,
+          _detail.strokeIds,
+          pivot: bounds.center,
+        )..preview(
+          translation: direction * ((keys.isShiftPressed ? 10 : 1) / d.zoom),
+        );
+    _finishTransform();
+    return true;
+  }
+
   void _finishTransform({bool cancel = false}) {
     final session = _transform.transformSession;
+    final copy = _transform.drag?.operation == DragOperation.copy;
+    _transform.drag = null;
     _transform.transformSession = null;
     _transform.transformPointer = null;
     _transform.transformCorner = null;
     _transform.rotatePivot = null;
     if (session == null) return;
-    if (cancel) session.cancel();
-    final committed = !cancel && session.commit();
+    if (cancel || copy) session.cancel();
+    final committed = !cancel && !copy && session.commit();
+    if (copy && !cancel && session.changed) {
+      _duplicateSelection(offset: session.translation);
+    }
     final crop = _regionSelection;
     if (_selectionReady && crop != null) {
       if (committed) {
@@ -136,81 +186,62 @@ extension _StudyTransforms on StudyCanvasState {
     }
     if (!_routeContact(_surfaceEvent(e) as PointerDownEvent)) return;
     _contacts.claim(CanvasGesture.connectionDragging);
-    _cardLinkDrag = (
-      pointer: e.pointer,
-      document: d,
-      card: card,
-      edge: edge,
-      down: e.position,
-      reconnect: null,
-    );
-    _cardLinkTip.value = _surfacePoint(e.position);
-  }
-
-  ({StudyCard card, StudyCardEdge edge})? _cardLinkTarget(
-    StudyDocument d,
-    StudyCard source,
-    StudyCardEdge from,
-    Offset point,
-  ) {
-    if (source.containsWorld(point)) return null;
-    final sourcePoint = StudyCardTransform(source).edgeCenter(from);
-    final radius = 22 / d.zoom;
-    for (final card in d.cardsIn(Rect.fromCircle(center: point, radius: radius)).toList().reversed) {
-      if (card.id == source.id ||
-          !card.onCanvas ||
-          !d.editable(card.layer) ||
-          !card.visualBounds.inflate(radius).contains(point)) {
-        continue;
-      }
-      final transform = StudyCardTransform(card);
-      final precise = _nearestCardEdge(transform, point);
-      if ((transform.edgeCenter(precise) - point).distance <= radius) {
-        return (card: card, edge: precise);
-      }
-      if (card.containsWorld(point)) {
-        return (card: card, edge: _nearestCardEdge(transform, sourcePoint));
-      }
-    }
-    return null;
-  }
-
-  void _clearCardLink() {
-    final repaint = _draggingConnectionId != null;
-    _cardLinkDrag = null;
-    _cardLinkTip.value = null;
-    if (repaint) _update(() {});
+    _links.begin(LinkPress(e.pointer, e.position, d, card, edge));
+    _links.move(_surfacePoint(e.position));
   }
 
   void _endCardLink(PointerEvent e) {
-    final drag = _cardLinkDrag;
+    final drag = _links.press;
     if (drag == null || drag.pointer != e.pointer) return;
-    _clearCardLink();
+    final moved = _links.tip.value != null;
+    _links.clear();
     final d = drag.document;
+    if (!moved && drag.reconnect != null) {
+      final link = drag.reconnect!.link;
+      if (e is PointerUpEvent &&
+          (e.position - drag.down).distance < drag.slop &&
+          d == document &&
+          d.connectionById(link.id) == link) {
+        _update(() => _editingConnectionId = link.id);
+      }
+      return;
+    }
+    final card = drag.card;
+    if (card == null) return;
     if (e is! PointerUpEvent ||
         (e.position - drag.down).distance < 6 ||
         document != d ||
-        !d.cards.contains(drag.card) ||
-        !d.editable(drag.card.layer)) {
-      return;
-    }
-    final reconnect = drag.reconnect;
-    final link = reconnect?.link;
-    final index = link == null ? -1 : d.connections.indexOf(link);
-    if (link == null && d.connections.length >= 4000) return;
-    if (link != null &&
-        (index < 0 ||
-            _editableConnectionCard(d, link.from) == null ||
-            _editableConnectionCard(d, link.to) == null)) {
+        d.cardById(card.id) != card ||
+        !d.editable(card.layer)) {
       return;
     }
     final drop = _surfacePoint(e.position);
     if (!(Offset.zero & _viewport).contains(drop)) return;
-    final target = _cardLinkTarget(d, drag.card, drag.edge, _world(drop));
+    final target = drag.resolve(drop);
     if (target == null) return;
+    _commitCardLink(d, card, drag, target);
+  }
+
+  void _commitCardLink(
+    StudyDocument d,
+    StudyCard card,
+    LinkPress drag,
+    Port target,
+  ) {
+    final reconnect = drag.reconnect;
+    final link = reconnect?.link;
+    final index = link == null ? -1 : d.connectionSlot(link.id);
+    if (link == null && d.connections.length >= 4000) return;
+    if (link != null &&
+        (index < 0 ||
+            d.connections[index] != link ||
+            _editableConnectionCard(d, link.from) == null ||
+            _editableConnectionCard(d, link.to) == null)) {
+      return;
+    }
     final moveFrom = reconnect?.fromEnd == true;
-    final from = moveFrom ? target.card.id : drag.card.id;
-    final to = moveFrom ? drag.card.id : target.card.id;
+    final from = moveFrom ? target.card.id : card.id;
+    final to = moveFrom ? card.id : target.card.id;
     final fromEdge = moveFrom ? target.edge : drag.edge;
     final toEdge = moveFrom ? drag.edge : target.edge;
     bool matches(StudyConnection c) =>
@@ -219,10 +250,11 @@ extension _StudyTransforms on StudyCanvasState {
         c.fromEdge == fromEdge &&
         c.toEdge == toEdge;
     if (d.connectionsFor([from]).any(matches)) return;
-    d.checkpoint();
+    final id = link?.id ?? studyId();
+    d.checkpointConnection(id);
     if (link == null) {
       d.connections.add(
-        StudyConnection(studyId(), from, to, '', fromEdge: fromEdge, toEdge: toEdge),
+        StudyConnection(id, from, to, '', fromEdge: fromEdge, toEdge: toEdge),
       );
     } else {
       d.connections[index] = link.copy(
@@ -233,29 +265,32 @@ extension _StudyTransforms on StudyCanvasState {
       );
     }
     d.changed();
-    _scene.value++;
-    unawaited(flush());
+    // Keep prompt link persistence, after the drop frame and outside the input callback.
+    _storage.scheduleSave(
+      _saveWhenIdle,
+      delay: const Duration(milliseconds: 32),
+    );
   }
 
   Widget _cardLinkPreview(StudyDocument d) => Positioned.fill(
     child: IgnorePointer(
       child: AnimatedBuilder(
-        animation: _cardLinkTip,
+        animation: _links.tip,
         builder: (_, _) {
-          final drag = _cardLinkDrag;
-          final tip = _cardLinkTip.value;
-          if (drag == null || tip == null || drag.document != d) {
+          final drag = _links.press;
+          final preview = _links.tip.value;
+          if (drag == null || preview == null || drag.document != d) {
             return const SizedBox.shrink();
           }
           Offset screen(Offset p) => p * d.zoom + d.camera;
-          final target = _cardLinkTarget(d, drag.card, drag.edge, _world(tip));
+          final (tip, target) = preview;
           final fixed = screen(
-            StudyCardTransform(drag.card).edgeCenter(drag.edge),
+            StudyCardTransform(drag.card!).edgeCenter(drag.edge),
           );
           final moving = target == null
               ? tip
               : screen(StudyCardTransform(target.card).edgeCenter(target.edge));
-          final fixedCenter = screen(drag.card.rect.center);
+          final fixedCenter = screen(drag.card!.rect.center);
           final movingCenter = target == null
               ? null
               : screen(target.card.rect.center);
@@ -443,8 +478,8 @@ extension _StudyTransforms on StudyCanvasState {
             onPointerMove: (e) {
               if (_contacts.role != CanvasGesture.connectionDragging) {
                 _move(_surfaceEvent(e) as PointerMoveEvent);
-              } else if (_cardLinkDrag?.pointer == e.pointer) {
-                _cardLinkTip.value = _surfacePoint(e.position);
+              } else if (_links.press?.pointer == e.pointer) {
+                _links.move(_surfacePoint(e.position));
               }
             },
             onPointerUp: (e) => _up(_surfaceEvent(e)),
@@ -530,15 +565,6 @@ extension _StudyTransforms on StudyCanvasState {
     );
   }
 }
-
-StudyCardEdge _nearestCardEdge(StudyCardTransform transform, Offset point) =>
-    StudyCardEdge.values.reduce(
-      (a, b) =>
-          (transform.edgeCenter(a) - point).distanceSquared <=
-              (transform.edgeCenter(b) - point).distanceSquared
-          ? a
-          : b,
-    );
 
 class _CardLinkPreviewPainter extends CustomPainter {
   _CardLinkPreviewPainter(

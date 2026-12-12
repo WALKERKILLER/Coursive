@@ -192,8 +192,7 @@ extension _StudySelectionOverlay on StudyCanvasState {
           onSelected: (c) {
             final r = _selectionBounds;
             if (r == null) return;
-            document!.checkpoint();
-            _transformSelection(r, r, color: c);
+            _styleInk(r, color: c);
           },
         ),
       if (ink && !widget.standalone)

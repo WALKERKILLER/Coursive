@@ -713,6 +713,7 @@ class StudyDocument extends ChangeNotifier {
   List<StudyConnection> get connections => _edges;
   set connections(List<StudyConnection> values) =>
       _edges.replaceRange(0, _edges.length, values);
+  int connectionSlot(String id) => _edges.indexOfId(id);
   StudyConnection? connectionById(String id) => _edges.byId(id);
   Iterable<StudyConnection> connectionsFor(Iterable<String> ids) =>
       _edges.ordered({for (final id in ids) ...?_edges.adjacent[id]});
@@ -925,8 +926,14 @@ class StudyDocument extends ChangeNotifier {
   void checkpointTransform(List<StudyCard> cards, List<StudyStroke> ink) =>
       _record(_TransformUndo(cards, ink));
 
+  void checkpointConnection(String id) =>
+      _record(_ConnectionUndo.capture(this, id));
+
+  void checkpointAppend() =>
+      _record(_AppendUndo(strokes.length, const [], cardStart: cards.length));
+
   void checkpointInkTail(int start) =>
-      _record(_InkTailUndo(start, strokes.sublist(start)));
+      _record(_AppendUndo(start, strokes.sublist(start)));
 
   void _record(_DocumentUndo step) {
     _undo.add(step);
@@ -960,7 +967,7 @@ class StudyDocument extends ChangeNotifier {
 
   void addStroke(StudyStroke s) {
     if (s.points.isEmpty) return;
-    _record(_InkTailUndo(strokes.length, const []));
+    _record(_AppendUndo(strokes.length, const []));
     strokes.addAll(chunks(s));
     changed();
   }
@@ -1295,23 +1302,25 @@ class StudyDocument extends ChangeNotifier {
   }) {
     final sx = to.width / math.max(.001, from.width);
     final sy = to.height / math.max(.001, from.height);
-    var touched = false;
-    strokes = [
-      for (final s in strokes)
-        if (ids.contains(s.id) && editable(s.layer))
-          (() {
-            touched = true;
-            return StudyStroke(
-              id: s.id,
-              layer: s.layer,
-              anchor: s.anchor,
-              page: s.page,
-              gesture: s.gesture,
-              tool: s.tool,
-              brush: s.brush,
-              color: color ?? s.color,
-              width: (width ?? s.width * math.sqrt(sx * sy)).clamp(.2, 80),
-              points: [
+    final selection = _ink
+        .ordered(ids)
+        .where((s) => editable(s.layer))
+        .toList();
+    if (selection.isEmpty) return;
+    for (final s in selection) {
+      strokes[strokeSlot(s.id)] = StudyStroke(
+        id: s.id,
+        layer: s.layer,
+        anchor: s.anchor,
+        page: s.page,
+        gesture: s.gesture,
+        tool: s.tool,
+        brush: s.brush,
+        color: color ?? s.color,
+        width: (width ?? s.width * math.sqrt(sx * sy)).clamp(.2, 80),
+        points: from == to
+            ? s.points
+            : [
                 for (final p in s.points)
                   InkPoint(
                     Offset(
@@ -1321,12 +1330,9 @@ class StudyDocument extends ChangeNotifier {
                     p.pressure,
                   ),
               ],
-            );
-          })()
-        else
-          s,
-    ];
-    if (touched) changed();
+      );
+    }
+    changed();
   }
 
   String contextText(Set<String> ids) {

@@ -80,6 +80,7 @@ import 'handout_lecture_links.dart';
 import '../../core/markdown_time.dart';
 import '../../widgets/timestamp_links.dart';
 import 'canvas_pointer_contacts.dart';
+import 'canvas_snap.dart';
 import 'canvas_toolbar_layout.dart';
 import 'canvas_ink_gesture.dart';
 import 'canvas_ink_pictures.dart';
@@ -391,19 +392,9 @@ class StudyCanvasState extends State<StudyCanvas>
   List<StudyAnchor>? _linkStart;
   Rect? _linkStartBounds;
   Timer? _shapeTimer;
-  ({
-    int pointer,
-    StudyDocument document,
-    StudyCard card,
-    StudyCardEdge edge,
-    Offset down,
-    ({StudyConnection link, bool fromEnd})? reconnect,
-  })?
-  _cardLinkDrag;
-  _ConnectionPress? _connectionPress;
+  final _links = ConnectionGesture();
   String? _editingConnectionId;
   _EdgePanel? _edgePanel;
-  final _cardLinkTip = ValueNotifier<Offset?>(null);
   final _inputSurface = GlobalKey();
   bool _keyboardFramePending = false;
   StreamSubscription? _stylusEvents;
@@ -767,7 +758,7 @@ class StudyCanvasState extends State<StudyCanvas>
   }
 
   bool handleKey(KeyEvent e) {
-    if (e is! KeyDownEvent || document == null) return false;
+    if (document == null || (e is! KeyDownEvent && e is! KeyRepeatEvent)) return false;
     if (e.logicalKey == LogicalKeyboardKey.escape &&
         _contacts.active) {
       _cancelInteraction();
@@ -805,6 +796,9 @@ class StudyCanvasState extends State<StudyCanvas>
       }
       return _goBack();
     }
+    if (_contacts.active) return false;
+    if (!keys.isAltPressed && _keyboardTransform(k, keys)) return true;
+    if (e is KeyRepeatEvent) return false;
     if ((keys.isAltPressed && k == LogicalKeyboardKey.arrowLeft) ||
         (keys.isMetaPressed && k == LogicalKeyboardKey.bracketLeft)) {
       return _goBack();
@@ -903,7 +897,7 @@ class StudyCanvasState extends State<StudyCanvas>
     _focusedMarkdown.dispose();
     _evidenceSweep.dispose();
     _evidenceLanding.dispose();
-    _cardLinkTip.dispose();
+    _links.dispose();
     _dropHint.dispose();
     unawaited(_papers.close());
     document?.removeListener(_changed);

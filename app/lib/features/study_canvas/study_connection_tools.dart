@@ -2,86 +2,51 @@ part of 'study_canvas.dart';
 
 enum _EdgePanel { label, color, direction }
 
-class _ConnectionPress {
-  _ConnectionPress(this.pointer, this.down, this.link, this.slop);
-  final int pointer;
-  final Offset down;
-  final StudyConnection link;
-  final double slop;
-  bool dragged = false;
-}
-
 extension _StudyConnectionTools on StudyCanvasState {
-  String? get _draggingConnectionId => _cardLinkTip.value == null
-      ? null
-      : _cardLinkDrag?.reconnect?.link.id;
-
   StudyCard? _editableConnectionCard(StudyDocument d, String id) {
     final c = d.cardById(id);
     return c != null && c.onCanvas && d.editable(c.layer) ? c : null;
   }
 
-  bool _beginConnectionPress(PointerDownEvent e, StudyDocument d, Offset point) {
+  bool _beginConnectionPress(
+    PointerDownEvent e,
+    StudyDocument d,
+    Offset point,
+  ) {
     if (e.buttons != kPrimaryButton ||
         e.kind == PointerDeviceKind.invertedStylus ||
         d.connections.isEmpty ||
-        d.pluginsIn(Rect.fromCircle(center: point, radius: .01)).any((o) => o.rect.contains(point))) {
+        d
+            .pluginsIn(Rect.fromCircle(center: point, radius: .01))
+            .any((o) => o.rect.contains(point))) {
       return false;
     }
     final hit = _connectionAt(d, point);
     if (hit == null) return false;
     final link = hit.link;
-    _connectionPress = _ConnectionPress(
-      e.pointer,
-      e.position,
-      link,
-      e.kind == PointerDeviceKind.touch ? kTouchSlop : 6,
-    );
     final from = _editableConnectionCard(d, link.from);
     final to = _editableConnectionCard(d, link.to);
-    if (from != null && to != null) {
-      final fixed = hit.fromEnd ? to : from;
-      final edge = hit.fromEnd ? link.toEdge : link.fromEdge;
-      _cardLinkDrag = (
-        pointer: e.pointer,
-        document: d,
-        card: fixed,
-        edge: edge ?? _nearestCardEdge(StudyCardTransform(fixed), hit.fixedPoint),
-        down: e.position,
+    final fixed = from == null || to == null
+        ? null
+        : hit.fromEnd
+        ? to
+        : from;
+    final edge = hit.fromEnd ? link.toEdge : link.fromEdge;
+    _links.begin(
+      LinkPress(
+        e.pointer,
+        e.position,
+        d,
+        fixed,
+        edge ??
+            (fixed == null
+                ? StudyCardEdge.left
+                : StudyCardTransform(fixed).nearestEdge(hit.fixedPoint)),
+        slop: e.kind == PointerDeviceKind.touch ? kTouchSlop : 6,
         reconnect: (link: link, fromEnd: hit.fromEnd),
-      );
-    }
+      ),
+    );
     return true;
-  }
-
-  bool _moveConnectionPress(PointerMoveEvent e) {
-    final press = _connectionPress;
-    if (press == null || press.pointer != e.pointer) return false;
-    _contacts.pointers[e.pointer] = e.localPosition;
-    final started =
-        !press.dragged && (e.position - press.down).distance >= press.slop;
-    if (started) press.dragged = true;
-    if (press.dragged && _cardLinkDrag?.pointer == e.pointer) {
-      _cardLinkTip.value = e.localPosition;
-      if (started) _update(() {});
-    }
-    return true;
-  }
-
-  void _endConnectionPress(PointerEvent e) {
-    final press = _connectionPress;
-    if (press == null || press.pointer != e.pointer) return;
-    _connectionPress = null;
-    if (press.dragged) {
-      _endCardLink(e);
-    } else {
-      _clearCardLink();
-      if (e is PointerUpEvent &&
-          (e.position - press.down).distance < press.slop &&
-          document!.connections.contains(press.link)) {
-        _update(() => _editingConnectionId = press.link.id);
-      }
-    }
   }
 
   void _dismissConnection() => _update(() {
@@ -139,10 +104,10 @@ extension _StudyConnectionTools on StudyCanvasState {
             80,
           );
           void change(VoidCallback action) {
-            if (document != d || !d.connections.contains(link) || !editable) {
+            if (document != d || d.connectionById(link.id)!=link || !editable) {
               return;
             }
-            d.checkpoint();
+            d.checkpointConnection(link.id);
             action();
             _update(() => _edgePanel = null);
             d.changed();
@@ -221,7 +186,7 @@ extension _StudyConnectionTools on StudyCanvasState {
                             l10n.studyConnectionRemove,
                             Icons.delete_outline,
                             () {
-                              change(() => d.connections.remove(link));
+                              change(() => d.connections.removeAt(d.connectionSlot(link.id)));
                               _dismissConnection();
                             },
                           ),

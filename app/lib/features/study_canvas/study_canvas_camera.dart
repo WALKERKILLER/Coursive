@@ -45,7 +45,7 @@ extension _CanvasCamera on StudyCanvasState {
 
   void _scroll(PointerSignalEvent e) {
     if (e is! PointerScrollEvent ||
-        _cardLinkDrag != null ||
+        _links.press != null ||
         _contacts.active ||
         _overControls(e.position, includePdf: _tool != StudyTool.pan) ||
         (_tool == StudyTool.select &&

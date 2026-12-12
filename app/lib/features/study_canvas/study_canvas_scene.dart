@@ -281,6 +281,7 @@ extension _CanvasScene on StudyCanvasState {
     }
 
     final session = _transform.transformSession;
+    final edges = _transform.drag?.operation == DragOperation.copy ? null : session;
     Widget placed(StudyCard c, Rect frame, Widget child) => Positioned.fromRect(
       key: ValueKey('study-frame/${c.id}'),
       rect: frame.shift(-stage.topLeft),
@@ -318,31 +319,39 @@ extension _CanvasScene on StudyCanvasState {
             clipBehavior: Clip.none,
             children: [
               Positioned.fill(
-                child: _ConnectionSurface(
-                  hoverEnabled:
-                      _tool == StudyTool.select &&
-                      _draggingConnectionId == null,
-                  painter: _ConnectionPainter(
-                    d,
-                    stage,
-                    d.derivedCards.isEmpty ? null : _scene,
-                    chrome,
-                    _editingConnectionId,
-                    _edgePanel == _EdgePanel.label,
-                    _draggingConnectionId,
-                    excluded: session,
+                child: AnimatedBuilder(
+                  animation: _links,
+                  builder: (_, _) => _ConnectionSurface(
+                    hoverEnabled:
+                        _tool == StudyTool.select && _links.draggingId == null,
+                    painter: _ConnectionPainter(
+                      d,
+                      stage,
+                      d.derivedCards.isEmpty ? null : _scene,
+                      chrome,
+                      _editingConnectionId,
+                      _edgePanel == _EdgePanel.label,
+                      _links.draggingId,
+                      excluded: edges,
+                    ),
                   ),
                 ),
               ),
-              if (session != null && (session.links.isNotEmpty || session.derived.isNotEmpty))
+              if (edges != null &&
+                  (edges.links.isNotEmpty || edges.derived.isNotEmpty))
                 Positioned.fill(
                   child: IgnorePointer(
                     child: RepaintBoundary(
                       child: CustomPaint(
                         painter: _ConnectionPainter(
-                          d, stage, session, chrome, _editingConnectionId,
-                          _edgePanel == _EdgePanel.label, _draggingConnectionId,
-                          moving: session,
+                          d,
+                          stage,
+                          edges,
+                          chrome,
+                          _editingConnectionId,
+                          _edgePanel == _EdgePanel.label,
+                          _links.draggingId,
+                          moving: edges,
                         ),
                       ),
                     ),
@@ -503,7 +512,7 @@ extension _CanvasScene on StudyCanvasState {
               onPointerCancel: _up,
               onPointerSignal: _scroll,
               onPointerPanZoomStart: (e) {
-                if (_cardLinkDrag != null ||
+                if (_links.press != null ||
                     _drawingPointer != null ||
                     _erasing ||
                     _overControls(e.position, includePdf: false))

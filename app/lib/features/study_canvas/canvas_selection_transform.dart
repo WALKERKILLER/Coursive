@@ -1,5 +1,6 @@
 import 'dart:ui';
 
+import 'canvas_snap.dart';
 import 'study_selection_geometry.dart';
 import 'study_transform.dart';
 
@@ -7,6 +8,7 @@ class CanvasSelectionTransform {
   Offset? rotatePivot;
   double rotateLast = 0;
   StudyTransformSession? transformSession;
+  CanvasSnap? drag;
   int? transformPointer, transformCorner;
   Offset transformStart = Offset.zero, transformVector = Offset.zero;
   double rotationRaw = 0, rotationBase = 0;

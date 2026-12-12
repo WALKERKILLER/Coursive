@@ -16,16 +16,55 @@ sealed class _DocumentUndo extends _UndoStep {
   void restore(StudyDocument d);
 }
 
-/// Appending ink and fitting a shape only replace the tail of the paint order.
-class _InkTailUndo extends _DocumentUndo {
-  _InkTailUndo(this.start, this.tail);
+/// A link edit preserves both endpoint adjacency and the original paint slot.
+class _ConnectionUndo extends _DocumentUndo {
+  _ConnectionUndo.capture(StudyDocument d, this.id)
+    : slot = d.connectionSlot(id),
+      old = d.connectionById(id)?.copy();
+  final String id;
+  final int slot;
+  final StudyConnection? old;
+  @override
+  _ConnectionUndo inverse(StudyDocument d) => _ConnectionUndo.capture(d, id);
+  @override
+  void restore(StudyDocument d) {
+    final current = d.connectionSlot(id);
+    if (old == null) {
+      if (current >= 0) d.connections.removeAt(current);
+    } else if (current < 0) {
+      d.connections.insert(slot, old!.copy());
+    } else {
+      d.connections[current] = old!.copy();
+    }
+    d.changed();
+  }
+}
+
+/// Ink, fitted shapes and duplicated groups only replace the corresponding tails.
+class _AppendUndo extends _DocumentUndo {
+  _AppendUndo(this.start, this.tail, {this.cardStart, this.cards = const []});
+  final int? cardStart;
+  final List<StudyCard> cards;
   final int start;
   final List<StudyStroke> tail;
   @override
-  _InkTailUndo inverse(StudyDocument d) =>
-      _InkTailUndo(start, d.strokes.sublist(start));
+  _AppendUndo inverse(StudyDocument d) => _AppendUndo(
+    start,
+    d.strokes.sublist(start),
+    cardStart: cardStart,
+    cards: cardStart == null
+        ? const []
+        : d.cards.skip(cardStart!).map((c) => c.copy()).toList(),
+  );
   @override
   void restore(StudyDocument d) {
+    if (cardStart != null) {
+      d.cards.replaceRange(
+        cardStart!,
+        d.cards.length,
+        cards.map((c) => c.copy()),
+      );
+    }
     d.strokes.replaceRange(start, d.strokes.length, tail);
     d.changed();
   }

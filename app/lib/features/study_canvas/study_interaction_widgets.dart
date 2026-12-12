@@ -186,6 +186,22 @@ class _InteractionFeedback extends CustomPainter {
       }
     }
 
+    final drag = s._transform.drag;
+    if (drag != null) {
+      if (drag.operation == DragOperation.copy) {
+        dash(
+          Path()..addRect(
+            Rect.fromPoints(
+              screen(drag.frame.topLeft),
+              screen(drag.frame.bottomRight),
+            ),
+          ),
+        );
+      }
+      for (final guide in drag.guides) {
+        canvas.drawLine(screen(guide.from), screen(guide.to), line);
+      }
+    }
     final loop = s._erasing ? s._eraserLasso : s._lasso;
     if (loop.length > 1 && !(s._lassoRectangle && !s._erasing)) {
       final path = Path()..addPolygon(loop.map(screen).toList(), s._erasing);
