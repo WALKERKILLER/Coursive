@@ -1173,7 +1173,11 @@ class StudyDocument extends ChangeNotifier {
 
   void _replaceInk(int at, int count, List<StudyStroke> pieces) {
     _erase?._changes.add((at, strokes.sublist(at, at + count), pieces));
-    _ink.replaceRange(at, at + count, pieces);
+    if (count == 1 && pieces.length == 1) {
+      _ink[at] = pieces.single;
+    } else {
+      _ink.replaceRange(at, at + count, pieces);
+    }
   }
 
   void finishErase({required bool cancel}) {

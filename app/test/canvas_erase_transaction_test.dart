@@ -7,6 +7,39 @@ import 'support/study_canvas.dart' as fixture;
 import 'support/study_ink.dart';
 
 void main() {
+  test(
+    'trimming one endpoint keeps the original slot across cancel and undo',
+    () async {
+      final doc = sheet();
+      addTearDown(doc.dispose);
+      doc.strokes.addAll([
+        for (var i = 0; i < 130; i++) stroke('s$i', y: 10.0 * i),
+      ]);
+      final original = doc.strokes[63], next = doc.strokes[64];
+      final before = doc.json();
+      const tip = Offset(300, 630);
+      for (final cancel in [true, false]) {
+        doc.beginErase();
+        expect(doc.erase(tip, const Offset(318, 630), 2), isTrue);
+        final trimmed = doc.strokes[63];
+        expect(trimmed.points.first.p.dx, greaterThan(318));
+        expect(doc.strokes.length, 130);
+        expect(doc.strokeSlot('s63'), -1);
+        expect(doc.strokeSlot(trimmed.id), 63);
+        expect(doc.strokes[64], same(next));
+        expect(doc.inkIn(Rect.fromCircle(center: tip, radius: 2)), isEmpty);
+        expect(doc.json(), before);
+        doc.finishErase(cancel: cancel);
+        if (!cancel) await doc.undo();
+        expect(doc.strokes[63], same(original));
+        expect(doc.json(), before);
+      }
+      doc.redo();
+      expect(doc.strokes[63].points.first.p.dx, greaterThan(318));
+      expect(doc.strokeSlot(next.id), 64);
+    },
+  );
+
   test('cuts are provisional, preserve redo on cancellation and never leak to disk', () async {
     final d = sheet()..strokes.add(stroke('a'));
     d.addStroke(stroke('b', y: 510));
