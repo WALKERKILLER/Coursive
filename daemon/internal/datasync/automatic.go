@@ -33,14 +33,19 @@ func (s *Service) Run(ctx context.Context) {
 		return
 	case <-time.After(20 * time.Second):
 	}
-	t := time.NewTicker(pollInterval)
-	defer t.Stop()
+	// Count from completion. A ticker can leave the next poll ready while
+	// a slow transfer is still holding the operation gate.
+	delay := pollInterval
 	for {
-		s.runAutomaticSync(ctx, nil)
+		if s.runAutomaticSync(ctx, nil) {
+			delay = min(2*delay, time.Minute)
+		} else {
+			delay = pollInterval
+		}
 		select {
 		case <-ctx.Done():
 			return
-		case <-t.C:
+		case <-time.After(delay):
 		}
 	}
 }
@@ -111,17 +116,19 @@ func (s *Service) admitAutomaticSyncLocked(pending *pendingSync) bool {
 	return true
 }
 
-func (s *Service) runAutomaticSync(ctx context.Context, pending *pendingSync) {
+// runAutomaticSync reports whether the next poll should back off. Busy
+// work stays due and explicit saves keep their independent debounce.
+func (s *Service) runAutomaticSync(ctx context.Context, pending *pendingSync) bool {
 	s.mu.Lock()
 	s.loadLocked()
 	due := s.automaticSyncDueLocked(pending)
 	s.mu.Unlock()
 	if !due {
-		return
+		return false
 	}
 	round, cancel := context.WithTimeout(ctx, 2*time.Hour)
 	defer cancel()
-	_, err := s.sync(round, func() bool { return s.admitAutomaticSyncLocked(pending) })
+	result, err := s.sync(round, func() bool { return s.admitAutomaticSyncLocked(pending) })
 	if errors.Is(err, ErrBusy) {
 		if pending != nil {
 			s.mu.Lock()
@@ -130,9 +137,12 @@ func (s *Service) runAutomaticSync(ctx context.Context, pending *pendingSync) {
 			}
 			s.mu.Unlock()
 		}
-	} else if err != nil && ctx.Err() == nil {
+		return false
+	}
+	if err != nil && ctx.Err() == nil {
 		slog.Warn("automatic sync", "err", err)
 	}
+	return err != nil || result.Partial
 }
 
 // SyncFolderOnResume keeps compatibility with clients that used the old route.

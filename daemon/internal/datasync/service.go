@@ -26,6 +26,7 @@ const (
 	TrashDir = ".sync-trash"
 
 	receivedRefreshTimeout = 30 * time.Second
+	syncIndexTimeout       = 10 * time.Minute
 )
 
 var (
@@ -73,6 +74,7 @@ type Service struct {
 type RefreshScope struct {
 	Library   bool
 	Assistant bool
+	Canvases  bool // file-backed readers, independent of the course index
 }
 
 // A confirmed operation can wait for its turn. Periodic sync only takes an
@@ -314,10 +316,12 @@ func (s *Service) RefreshFiles(ctx context.Context, arrived RefreshScope) Refres
 	s.mu.Lock()
 	s.loadLocked()
 	pending := s.pendingRefreshLocked()
+	syncing := s.running
 	s.mu.Unlock()
 	scope := RefreshScope{
 		Library:   pending.Library || arrived.Library,
 		Assistant: pending.Assistant || arrived.Assistant,
+		Canvases:  arrived.Canvases,
 	}
 	if scope == (RefreshScope{}) {
 		return scope
@@ -326,23 +330,50 @@ func (s *Service) RefreshFiles(ctx context.Context, arrived RefreshScope) Refres
 	if err != nil {
 		return scope
 	}
-	// Already installed files still need to be visible after cancellation.
-	refresh, cancel := context.WithTimeout(context.WithoutCancel(ctx), receivedRefreshTimeout)
-	defer cancel()
-	failed := s.Changed(refresh, scope)
-	if failed == pending || checkRoots() != nil {
-		return failed
+	timeout := receivedRefreshTimeout
+	if syncing && scope.Library {
+		// A restart during indexing leaves identical files on disk. Record
+		// the work before starting so an unchanged round will retry it.
+		if !pending.Library || pending.Assistant != scope.Assistant {
+			pending.Library, pending.Assistant = true, scope.Assistant
+			s.savePendingRefresh(pending)
+		}
+		s.setProgress(&Progress{Step: "更新资料库索引"})
+		if ctx.Err() == nil {
+			timeout = syncIndexTimeout
+		}
 	}
+	// Already installed files still need to be visible after cancellation.
+	refresh, cancel := context.WithTimeout(context.WithoutCancel(ctx), timeout)
+	defer cancel()
+	if timeout > receivedRefreshTimeout {
+		// Shutdown gives an active import only the ordinary cleanup window.
+		stop := context.AfterFunc(ctx, func() {
+			select {
+			case <-refresh.Done():
+			case <-time.After(receivedRefreshTimeout):
+				cancel()
+			}
+		})
+		defer stop()
+	}
+	failed := s.Changed(refresh, scope)
+	if failed != pending && checkRoots() == nil {
+		s.savePendingRefresh(failed)
+	}
+	return failed
+}
+
+func (s *Service) savePendingRefresh(scope RefreshScope) {
 	s.mu.Lock()
-	if failed.Library {
+	defer s.mu.Unlock()
+	if scope.Library {
 		s.cfg.PendingLibraryRoot = filepath.Clean(s.Roots.Library)
-	} else if pending.Library {
+	} else if s.pendingRefreshLocked().Library {
 		s.cfg.PendingLibraryRoot = ""
 	}
-	s.cfg.PendingAssistant = failed.Assistant
+	s.cfg.PendingAssistant = scope.Assistant
 	s.saveLocked()
-	s.mu.Unlock()
-	return failed
 }
 
 // deviceName labels this device in the remote manifest and in backups;

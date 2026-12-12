@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path"
 	"path/filepath"
 	"reflect"
 	"sort"
@@ -194,6 +195,20 @@ func joinClock(a, b map[string]uint64) map[string]uint64 {
 	}
 	return out
 }
+
+// Only files actually installed or removed can invalidate a local reader.
+func (scope *RefreshScope) recordFile(p string) {
+	lectureMeta, _ := path.Match("library/courses/*/*/canvas-meta.json", p)
+	switch {
+	case strings.HasPrefix(p, "data/"):
+		scope.Assistant = true
+	case strings.HasPrefix(p, "library/notebooks/"), lectureMeta:
+		scope.Canvases = true
+	default:
+		scope.Library = true
+	}
+}
+
 func (s *Service) syncFolder(ctx context.Context) (Result, error) {
 	var result Result
 	checkRoots, e := s.Roots.retainIdentity()
@@ -214,7 +229,7 @@ func (s *Service) syncFolder(ctx context.Context) (Result, error) {
 		if err := checkReady(); err != nil {
 			return result, err
 		}
-		if s.RefreshFiles(ctx, RefreshScope{}).Assistant {
+		if failed := s.RefreshFiles(ctx, RefreshScope{}); failed.Assistant || failed.Library {
 			return result, nil
 		}
 	}
@@ -331,7 +346,12 @@ func (s *Service) syncFolder(ctx context.Context) (Result, error) {
 		return result, err
 	}
 	verified := map[string]bool{}
+	checked := 0
 	for p := range paths {
+		if checked%50 == 0 {
+			s.setProgress(&Progress{Step: "校验并上传文件", Done: checked, Total: len(paths), Bytes: result.Bytes})
+		}
+		checked++
 		if err := checkReady(); err != nil {
 			return result, err
 		}
@@ -386,6 +406,7 @@ func (s *Service) syncFolder(ctx context.Context) (Result, error) {
 	if err := validateFolderTransfer(combined, hashes); err != nil {
 		return result, err
 	}
+	s.setProgress(&Progress{Step: "接收并校验文件", Bytes: result.Bytes})
 	records := map[string]folderEntry{}
 	for p, v := range combined {
 		if len(v.Frontier) < 2 {
@@ -538,8 +559,9 @@ func (s *Service) syncFolder(ctx context.Context) (Result, error) {
 		return a < b
 	})
 	sort.Strings(result.Errors)
-	var libraryChanged, dataChanged bool
+	var arrived RefreshScope
 
+	s.setProgress(&Progress{Step: "写入本地文件", Bytes: result.Bytes})
 	destinations := map[string]string{}
 	for _, p := range keys {
 		root := s.Roots.Library
@@ -641,11 +663,7 @@ func (s *Service) syncFolder(ctx context.Context) (Result, error) {
 					result.Downloaded++
 					result.Bytes += v.Size
 				}
-				if strings.HasPrefix(p, "data/") {
-					dataChanged = true
-				} else {
-					libraryChanged = true
-				}
+				arrived.recordFile(p)
 			}
 			next[p] = v
 		}
@@ -656,12 +674,12 @@ func (s *Service) syncFolder(ctx context.Context) (Result, error) {
 	} else {
 		e = apply()
 	}
-	changed := libraryChanged || dataChanged
+	changed := arrived != (RefreshScope{})
 	var failed RefreshScope
 	if checkRoots() == nil {
 		// Even a partial apply must refresh the index; cancellation must not hide
 		// already installed files. The original error still reaches the caller.
-		failed = s.RefreshFiles(ctx, RefreshScope{Library: libraryChanged, Assistant: dataChanged})
+		failed = s.RefreshFiles(ctx, arrived)
 	}
 	if e != nil {
 		result.Partial = result.Partial || changed
@@ -681,6 +699,7 @@ func (s *Service) syncFolder(ctx context.Context) (Result, error) {
 		mergeState = s.MergeState
 	}
 	if mergeState != nil && !result.Partial {
+		s.setProgress(&Progress{Step: "合并学习记录", Bytes: result.Bytes})
 		for _, m := range manifests {
 			if len(m.State) == 0 {
 				continue
@@ -689,11 +708,14 @@ func (s *Service) syncFolder(ctx context.Context) (Result, error) {
 			if err != nil {
 				return result, err
 			}
-			if did {
+			// MergeLearningState writes the index and notifies its readers
+			// directly. Only the legacy state adapter relies on Changed.
+			if did && s.MergeLearningState == nil {
 				s.RefreshFiles(ctx, RefreshScope{Library: true})
 			}
 		}
 	}
+	s.setProgress(&Progress{Step: "发布设备清单", Bytes: result.Bytes})
 	exportState := s.LearningState
 	if exportState == nil {
 		exportState = s.State

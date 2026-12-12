@@ -98,6 +98,23 @@ func TestAutomaticSyncCoalescesLocalChanges(t *testing.T) {
 	})
 }
 
+func TestManualSyncConsumesDebouncedSave(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s, root := folderFixture(t)
+		writeFolderTest(t, root, "notes/one.md", "new note")
+		if _, err := s.Configure(t.Context(), Settings{Kind: "folder", LocalFolder: t.TempDir(), Auto: true}); err != nil {
+			t.Fatal(err)
+		}
+		s.Soon(t.Context())
+		first := runFolderTest(t, s)
+		time.Sleep(3 * time.Second)
+		synctest.Wait()
+		if last := s.Status().Last; last == nil || last.At != first.At || last.Uploaded != 1 {
+			t.Fatalf("saved edit started a duplicate round: %+v", last)
+		}
+	})
+}
+
 func TestBusyAutomaticSyncKeepsThePendingLocalEdit(t *testing.T) {
 	for _, action := range []string{"retry", "disable after contention"} {
 		t.Run(action, func(t *testing.T) {
@@ -135,6 +152,51 @@ func TestBusyAutomaticSyncKeepsThePendingLocalEdit(t *testing.T) {
 			})
 		})
 	}
+}
+
+func TestSlowFolderPollBacksOffAfterFailedRefresh(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		exchange := t.TempDir()
+		a, root := folderFixture(t)
+		configureTest(t, a, exchange)
+		writeFolderTest(t, root, "courses/pilot/course.json", `{"id":"pilot"}`)
+		runFolderTest(t, a)
+		b, _ := folderFixture(t)
+		if _, err := b.Configure(t.Context(), Settings{Kind: "folder", LocalFolder: exchange, Auto: true}); err != nil {
+			t.Fatal(err)
+		}
+		attempts := 0
+		b.Changed = func(_ context.Context, scope RefreshScope) RefreshScope {
+			attempts++
+			if attempts == 1 {
+				time.Sleep(12 * time.Second)
+			}
+			if attempts <= 2 {
+				return scope
+			}
+			return RefreshScope{}
+		}
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		go b.Run(ctx)
+		time.Sleep(33 * time.Second)
+		synctest.Wait()
+		first := b.Status().Last
+		if first == nil || !first.Partial || first.Downloaded != 1 {
+			t.Fatalf("long poll immediately repeated: %+v", first)
+		}
+		time.Sleep(20 * time.Second)
+		synctest.Wait()
+		second := b.Status().Last
+		if second == nil || !second.Partial || second.At == first.At || second.Downloaded != 0 {
+			t.Fatalf("failed refresh did not space out retries: %+v", second)
+		}
+		time.Sleep(10 * time.Second)
+		synctest.Wait()
+		if last := b.Status().Last; last == nil || last.Partial || last.Downloaded != 0 || last.Error != "" {
+			t.Fatalf("pending index did not recover: %+v", last)
+		}
+	})
 }
 
 func TestBusyPeriodicPollLeavesWebDAVRoundDue(t *testing.T) {

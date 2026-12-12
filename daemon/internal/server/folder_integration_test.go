@@ -328,6 +328,77 @@ func assertIntegrationBytes(t *testing.T, root, rel, want string) {
 	}
 }
 
+func TestFolderUnpinRefreshesCanvasWithoutReindex(t *testing.T) {
+	exchange := t.TempDir()
+	a, b := folderIntegratedServer(t, exchange), folderIntegratedServer(t, exchange)
+	canvas, err := a.Lib.CreateCanvas(a.Ctx, "Review", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, pinned := range []bool{true, false} {
+		if _, err := a.Lib.PatchCanvas(a.Ctx, canvas.ID, library.CanvasPatch{Pinned: &pinned}); err != nil {
+			t.Fatal(err)
+		}
+		syncIntegrated(t, a)
+		stream, unsubscribe := b.Bus.Subscribe()
+		result, err := b.Data.Sync(b.Ctx)
+		unsubscribe()
+		if err != nil || result.Partial || result.Downloaded == 0 {
+			t.Fatalf("canvas receipt: %+v, %v", result, err)
+		}
+		got, err := b.Lib.CanvasSummaryOf(b.Ctx, canvas.ID)
+		if err != nil || got.Pinned != pinned {
+			t.Fatalf("want pinned=%v, got %+v, %v", pinned, got, err)
+		}
+		seen := syncEventTypes(t, stream)
+		if !seen["canvas_changed"] || !seen["notes_changed"] || seen["courses_changed"] {
+			t.Fatalf("canvas receipt notified the wrong readers: %v", seen)
+		}
+	}
+}
+
+func TestFolderPlaybackOnlyUpdatesReadersWithoutReindex(t *testing.T) {
+	exchange := t.TempDir()
+	a, b := folderIntegratedServer(t, exchange), folderIntegratedServer(t, exchange)
+	putFolderIntegration(t, a.Lib.Root, "courses/pilot/course.json", `{"id":"pilot","title":"Pilot"}`)
+	putFolderIntegration(t, a.Lib.Root, "courses/pilot/one/lecture.json", `{"id":"one","course_id":"pilot","title":"One"}`)
+	if _, err := a.Lib.Reindex(a.Ctx); err != nil {
+		t.Fatal(err)
+	}
+	syncIntegrated(t, a)
+	syncIntegrated(t, b)
+	if err := a.St.SavePlayback(a.Ctx, "one", store.Playback{PositionMs: 5000, Speed: 1}); err != nil {
+		t.Fatal(err)
+	}
+	syncIntegrated(t, a)
+	stream, unsubscribe := b.Bus.Subscribe()
+	defer unsubscribe()
+	result, err := b.Data.Sync(b.Ctx)
+	if err != nil || result.Partial || result.Downloaded != 0 {
+		t.Fatalf("state-only sync: %+v, %v", result, err)
+	}
+	if playback, err := b.St.Playback(b.Ctx, "one"); err != nil || playback.PositionMs != 5000 {
+		t.Fatalf("playback: %+v, %v", playback, err)
+	}
+	seen := syncEventTypes(t, stream)
+	if !seen["lecture_changed"] || !seen["activity_changed"] || !seen["courses_changed"] || !seen["canvas_changed"] || seen["notes_changed"] {
+		t.Fatalf("state-only sync notified the wrong readers: %v", seen)
+	}
+}
+
+func syncEventTypes(t *testing.T, stream <-chan []byte) map[string]bool {
+	t.Helper()
+	seen := map[string]bool{}
+	for len(stream) > 0 {
+		var event events.Event
+		if err := json.Unmarshal(<-stream, &event); err != nil {
+			t.Fatal(err)
+		}
+		seen[event.Type] = true
+	}
+	return seen
+}
+
 func TestFolderImportReindexesFilesSessionsAndUserState(t *testing.T) {
 	exchange := t.TempDir()
 	a, b := folderIntegratedServer(t, exchange), folderIntegratedServer(t, exchange)
