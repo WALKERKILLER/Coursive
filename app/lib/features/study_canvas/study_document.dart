@@ -15,6 +15,7 @@ export 'study_brush.dart';
 export 'study_plugin_objects.dart';
 
 part 'study_document_index.dart';
+part 'study_history.dart';
 
 String studyId() =>
     '${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}-${_nextId++}';
@@ -609,59 +610,6 @@ void paintInk(
   }
 }
 
-sealed class _UndoStep {
-  _UndoStep([int? at]) : time = at ?? DateTime.now().microsecondsSinceEpoch;
-  final int time;
-}
-
-class _ReceiptUndo extends _UndoStep {
-  _ReceiptUndo(this.key, this.apply, int at) : super(at);
-  final String key;
-  final Future<void> Function() apply;
-}
-
-sealed class _DocumentUndo extends _UndoStep {
-  _DocumentUndo inverse(StudyDocument d);
-  void restore(StudyDocument d);
-}
-
-/// Appending ink and fitting a shape only replace the tail of the paint order.
-class _InkTailUndo extends _DocumentUndo {
-  _InkTailUndo(this.start, this.tail);
-  final int start;
-  final List<StudyStroke> tail;
-  @override
-  _InkTailUndo inverse(StudyDocument d) =>
-      _InkTailUndo(start, d.strokes.sublist(start));
-  @override
-  void restore(StudyDocument d) {
-    d.strokes.replaceRange(start, d.strokes.length, tail);
-    d.changed();
-  }
-}
-
-class _StudySnapshot extends _DocumentUndo {
-  @override
-  _StudySnapshot inverse(StudyDocument d) => _StudySnapshot(d);
-  @override
-  void restore(StudyDocument d) => d._restore(this);
-
-  _StudySnapshot(StudyDocument d)
-    : layers = d.layers.map((a) => a.copy()).toList(),
-      cards = d.cards.map((a) => a.copy()).toList(),
-      connections = [
-        for (final link in d.connections)
-          link.copy(),
-      ],
-      strokes = d.strokes.toList(),
-      pluginObjects = List.of(d.pluginObjects);
-  final List<StudyLayer> layers;
-  final List<StudyCard> cards;
-  final List<StudyStroke> strokes;
-  final List<StudyConnection> connections;
-  final List<StudyPluginObject> pluginObjects;
-}
-
 class StudyDocument extends ChangeNotifier {
   static const currentFormatVersion = 9;
   static const _positionLockFormat = 8;
@@ -702,20 +650,21 @@ class StudyDocument extends ChangeNotifier {
   }
   StudyStroke? strokeById(String id) => _ink.byId(id);
   int strokeSlot(String id) => _ink.indexOfId(id);
-  List<(int,StudyStroke)> selectedInk(Set<String> cards, Set<String> ink) {
+  List<StudyStroke> selectedInk(Set<String> cards, Set<String> ink) {
     final ids = {...ink, for (final id in cards) ...?_ink._anchors[id]};
-    return [for(final s in _ink.ordered(ids)) (strokeSlot(s.id),s)];
+    return _ink.ordered(ids).toList();
   }
 
   _IndexedStrokes _ink = _IndexedStrokes(const []);
   List<StudyStroke> get strokes => _ink;
   set strokes(List<StudyStroke> value) => _ink = _IndexedStrokes(value);
-  Rect? linkedInkBounds(Iterable<String> ids, {Rect? region}) {
+  Rect? linkedInkBounds(Iterable<String> ids, {Rect? region, Rect Function(StudyStroke)? project}) {
     Rect? bounds;
     for (final id in ids) {
       final stroke = _ink.byId(id);
       if (stroke == null || !visible(stroke.layer)) return null;
-      bounds = bounds?.expandToInclude(stroke.bounds) ?? stroke.bounds;
+      final box = project?.call(stroke) ?? stroke.bounds;
+      bounds = bounds?.expandToInclude(box) ?? box;
     }
     if (bounds == null || region == null) return bounds;
     return Rect.fromLTWH(
@@ -918,6 +867,9 @@ class StudyDocument extends ChangeNotifier {
 
   void checkpoint() => _record(_StudySnapshot(this));
 
+  void checkpointTransform(List<StudyCard> cards, List<StudyStroke> ink) =>
+      _record(_TransformUndo(cards, ink));
+
   void checkpointInkTail(int start) =>
       _record(_InkTailUndo(start, strokes.sublist(start)));
 
@@ -930,23 +882,6 @@ class StudyDocument extends ChangeNotifier {
   void changed() {
     edit++;
     notifyListeners();
-  }
-
-  void _restore(_StudySnapshot s) {
-    layers = s.layers.map((a) => a.copy()).toList();
-    cards = s.cards.map((a) => a.copy()).toList();
-    strokes = s.strokes;
-    connections = [
-      for (final link in s.connections)
-        link.copy(),
-    ];
-    if (s.pluginObjects.length != pluginObjects.length ||
-        Iterable.generate(pluginObjects.length)
-            .any((i) => !identical(s.pluginObjects[i], pluginObjects[i])))
-      pluginRevision++;
-    pluginObjects = List.of(s.pluginObjects);
-    if (!layers.any((a) => a.id == activeLayer)) activeLayer = layers.first.id;
-    changed();
   }
 
   Future<void> undo() async {

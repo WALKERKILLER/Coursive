@@ -109,7 +109,7 @@ void main() {
             ),
           );
           expect(
-            d.selectedInk(ids, {'s1'}).map((e) => e.$2),
+            d.selectedInk(ids, {'s1'}),
             d.strokes.where((s) => ids.contains(s.anchor) || s.id == 's1'),
           );
           expect(d.inkPointCount, d.strokes.length * 16);

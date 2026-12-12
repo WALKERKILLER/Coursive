@@ -2,9 +2,11 @@ part of 'study_canvas.dart';
 
 extension _StudySelectionOverlay on StudyCanvasState {
   bool get _showSelectionControls =>
-      _selectionReady ||
-      ((_tool == StudyTool.select || _tool == StudyTool.region) &&
-          _wholeCardSelected);
+      _transform.transformSession == null &&
+      !_selectionDragging &&
+      (_selectionReady ||
+          ((_tool == StudyTool.select || _tool == StudyTool.region) &&
+              _wholeCardSelected));
 
   void _measureSelectionControls() {
     if (_selectionMeasurePending || !_showSelectionControls) return;

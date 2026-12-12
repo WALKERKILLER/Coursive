@@ -297,6 +297,18 @@ extension _CanvasScene on StudyCanvasState {
       );
     }
 
+    final session = _transform.transformSession;
+    Widget placed(StudyCard c, Rect frame, Widget child) => Positioned.fromRect(
+      key: ValueKey('study-frame/${c.id}'),
+      rect: frame.shift(-stage.topLeft),
+      child: TransientTransformLayer(
+        session: session?.cardIds.contains(c.id) == true ? session : null,
+        origin: frame.topLeft,
+        card: true,
+        child: KeyedSubtree(key: ValueKey('study-card/${c.id}'), child: child),
+      ),
+    );
+
     return Positioned(
       left: 0,
       top: 0,
@@ -335,9 +347,24 @@ extension _CanvasScene on StudyCanvasState {
                     _editingConnectionId,
                     _edgePanel == _EdgePanel.label,
                     _draggingConnectionId,
+                    excluded: session,
                   ),
                 ),
               ),
+              if (session != null && (session.links.isNotEmpty || session.derived.isNotEmpty))
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: RepaintBoundary(
+                      child: CustomPaint(
+                        painter: _ConnectionPainter(
+                          d, stage, session, chrome, _editingConnectionId,
+                          _edgePanel == _EdgePanel.label, _draggingConnectionId,
+                          moving: session,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               for (final c in [...d.cardsIn(cardStage, include: retained), if (_newText) _textCard!].where(
                 (a) =>
                     a.onCanvas &&
@@ -350,16 +377,9 @@ extension _CanvasScene on StudyCanvasState {
                     !_runningAside(c) &&
                     c.id != _activeLocalVideo &&
                     c != _textCard)
-                  Positioned.fromRect(
-                    key: ValueKey('study-card/${c.id}'),
-                    rect: c.rect.shift(-stage.topLeft),
-                    child: overviewCard(c),
-                  )
+                  placed(c, c.rect, overviewCard(c))
                 else
-                  Positioned.fromRect(
-                    key: ValueKey('study-card/${c.id}'),
-                    rect: c.visualBounds.shift(-stage.topLeft),
-                    child: OverflowBox(
+                  placed(c, c.visualBounds, OverflowBox(
                       minWidth: c.rect.width,
                       maxWidth: c.rect.width,
                       minHeight: c.rect.height,
@@ -400,6 +420,9 @@ extension _CanvasScene on StudyCanvasState {
                           _dark,
                         );
                         if (ink.isEmpty) return const SizedBox.shrink();
+                        if (!preview && session != null && session.originalInk.isNotEmpty) {
+                          return _InkScene.dragging(ink, stage, session);
+                        }
                         final tail = ink.length ~/ 64 * 64;
                         final history = ink.take(tail).toList();
                         Rect? historyBounds;

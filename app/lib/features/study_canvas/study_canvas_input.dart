@@ -486,13 +486,8 @@ extension _CanvasInput on StudyCanvasState {
         _selectionBounds = to;
         _selectionPolygon = polygon;
         _cursor.value++;
-        _update(() {});
       } else {
-        _transform.transformSession?.preview(
-          translation: p - _transform.transformStart,
-        );
-        _scene.value++;
-        _update(() {});
+        _moveHeldCard(p);
       }
       _contacts.last = p;
       return;
@@ -524,8 +519,7 @@ extension _CanvasInput on StudyCanvasState {
     _transform.transformSession?.preview(
       translation: p - _transform.transformStart,
     );
-    _scene.value++;
-    _update(() {});
+    _cursor.value++;
   }
 
   Widget _videoInput(Widget child) => VideoCardHoldScope(

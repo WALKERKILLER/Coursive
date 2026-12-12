@@ -1,6 +1,9 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show Matrix4, MatrixUtils;
+
 import 'study_document.dart';
 
 double studyAngle(double radians) =>
@@ -80,45 +83,65 @@ class StudyCardTransform {
 
 /// Selected geometry is previewed from one snapshot. No edit or history entry
 /// is published until commit; PDF-native annotations are not part of this data.
-class StudyTransformSession {
+class StudyTransformSession extends ChangeNotifier {
   StudyTransformSession(
     this.document,
     Set<String> cards,
     Set<String> ink, {
     required this.pivot,
   }) : singleCard = cards.length == 1 && ink.isEmpty,
-       originals = [
-         for (final c in document.cardsById(cards)) c.copy(),
-       ],
-       originalInk = document.selectedInk(cards, ink),
-       format = document.formatVersion {
+       originals = [for (final c in document.cardsById(cards)) c.copy()],
+       originalInk = document.selectedInk(cards, ink) {
     allowed = document.canRotateSelection(cards, ink);
   }
   final bool singleCard;
   final StudyDocument document;
   final List<StudyCard> originals;
-  final List<(int, StudyStroke)> originalInk;
-
-  int _liveSlot(int slot, String id) {
-    final strokes = document.strokes;
-    if (slot < strokes.length && strokes[slot].id == id) return slot;
-    return document.strokeSlot(id);
-  }
+  final List<StudyStroke> originalInk;
 
   final Offset pivot;
-  final int format;
   late final bool allowed;
+  late final cardIds = originals.map((c) => c.id).toSet();
+  late final strokeIds = originalInk.map((e) => e.id).toSet();
+  late final links = document.connectionsFor(cardIds).toList();
+  late final edgeIds = links.map((link) => link.id).toSet();
+  late final derived = {
+    for (final child in document.derivedCards)
+      if (cardIds.contains(child.id) ||
+          child.sources.any(
+            (a) =>
+                cardIds.contains(a.objectId) ||
+                a.strokeIds.any(strokeIds.contains),
+          ))
+        child.id,
+  };
   double _scale = 1, _angle = 0;
   Offset _translation = Offset.zero;
-  double _cosAngle = 1, _sinAngle = 0;
-  Offset project(Offset p) {
-    final v = (p - pivot) * _scale;
-    return pivot +
-        Offset(
-          v.dx * _cosAngle - v.dy * _sinAngle,
-          v.dx * _sinAngle + v.dy * _cosAngle,
-        ) +
-        _translation;
+  Matrix4 _matrix = Matrix4.identity();
+  Offset project(Offset p) => MatrixUtils.transformPoint(_matrix, p);
+
+  // An independent corner resize changes the frame while retaining ink
+  // relative to the top left. Other operations share one world transform.
+  Matrix4 localMatrix(Offset origin, {bool card = false}) {
+    final result = Matrix4.translationValues(-origin.dx, -origin.dy, 0);
+    final frame = _resizedFrame;
+    if (card && frame != null) {
+      final old = originals.single;
+      result
+        ..translateByDouble(frame.center.dx, frame.center.dy, 0, 1)
+        ..rotateZ(old.rotation)
+        ..scaleByDouble(
+          frame.width / old.rect.width,
+          frame.height / old.rect.height,
+          1,
+          1,
+        )
+        ..rotateZ(-old.rotation)
+        ..translateByDouble(-old.rect.center.dx, -old.rect.center.dy, 0, 1);
+    } else {
+      result.multiply(_matrix);
+    }
+    return result..translateByDouble(origin.dx, origin.dy, 0, 1);
   }
 
   Rect? _resizedFrame;
@@ -129,7 +152,10 @@ class StudyTransformSession {
       studyAngle(_angle).abs() > 1e-9 ||
       _translation.distance > 1e-9;
 
-  double limitScale(double value) {
+  late final _limits = _scaleLimits();
+  double limitScale(double value) => value.clamp(_limits.$1, _limits.$2);
+
+  (double, double) _scaleLimits() {
     var lo = .05, hi = 20.0;
     for (final c in originals) {
       lo = math.max(lo, math.max(24 / c.rect.width, 24 / c.rect.height));
@@ -140,7 +166,7 @@ class StudyTransformSession {
       );
       hi = math.min(hi, 20 / c.contentScale);
     }
-    return value.clamp(lo, hi);
+    return (math.min(lo, 1.0), math.max(hi, 1.0));
   }
 
   bool get resizesSingleCard => singleCard && originals.length == 1;
@@ -204,95 +230,98 @@ class StudyTransformSession {
         !scale.isFinite ||
         !angle.isFinite ||
         !translation.dx.isFinite ||
-        !translation.dy.isFinite)
+        !translation.dy.isFinite) {
       return;
+    }
     _resizedFrame = resizedFrame;
-    _scale = limitScale(scale);
+    _scale = scale == 1 ? 1 : limitScale(scale);
     _angle = angle;
     _translation = translation;
-    _cosAngle = math.cos(angle);
-    _sinAngle = math.sin(angle);
-
-    for (final old in originals) {
-      final card = document.cardById(old.id);
-      if (card == null) continue;
-      card.rect =
-          resizedFrame ??
-          Rect.fromCenter(
-            center: project(old.rect.center),
-            width: old.rect.width * _scale,
-            height: old.rect.height * _scale,
-          );
-      card.contentScale = old.contentScale * _scale;
-      card.rotation = studyAngle(old.rotation + angle);
-      final height = card.contentRect.height;
-      card.expandedH =
-          resizedFrame != null &&
-              old.derivedAsideCard &&
-              (height - old.contentRect.height).abs() > .5
-          ? height
-          : old.expandedH * _scale;
-    }
-    for (final (slot, old) in originalInk) {
-      final index = _liveSlot(slot, old.id);
-      if (index < 0) continue;
-      document.strokes[index] = StudyStroke(
-        id: old.id,
-        layer: old.layer,
-        gesture: old.gesture,
-        anchor: old.anchor,
-        page: old.page,
-        color: old.color,
-        width: old.width * _scale,
-        tool: old.tool,
-        brush: old.brush,
-        points: [
-          for (final p in old.points) InkPoint(project(p.p), p.pressure),
-        ],
-      );
-    }
+    _matrix =
+        Matrix4.translationValues(
+            pivot.dx + translation.dx,
+            pivot.dy + translation.dy,
+            0,
+          )
+          ..rotateZ(angle)
+          ..scaleByDouble(_scale, _scale, 1, 1)
+          ..translateByDouble(-pivot.dx, -pivot.dy, 0, 1);
+    notifyListeners();
   }
 
-  void _restore() {
-    for (final old in originals) {
-      final c = document.cardById(old.id);
-      if (c != null) {
-        c.rect = old.rect;
-        c.rotation = old.rotation;
-        c.contentScale = old.contentScale;
-        c.expandedH = old.expandedH;
-      }
-    }
-    for (final (slot, old) in originalInk) {
-      final index = _liveSlot(slot, old.id);
-      if (index >= 0) document.strokes[index] = old;
-    }
-    document.formatVersion = format;
+  Rect inkBounds(StudyStroke stroke) => strokeIds.contains(stroke.id)
+      ? MatrixUtils.transformRect(_matrix, stroke.bounds)
+      : stroke.bounds;
+
+  StudyCard projectedCard(StudyCard old) {
+    final frame =
+        _resizedFrame ??
+        Rect.fromCenter(
+          center: project(old.rect.center),
+          width: old.rect.width * _scale,
+          height: old.rect.height * _scale,
+        );
+    final card = StudyCard(
+      id: old.id,
+      type: old.type,
+      layer: old.layer,
+      rect: frame,
+      rotation: studyAngle(old.rotation + _angle),
+      quarterTurns: old.quarterTurns,
+      contentScale: old.contentScale * _scale,
+    );
+    final height = card.contentRect.height;
+    card.expandedH =
+        _resizedFrame != null &&
+            old.derivedAsideCard &&
+            (height - old.contentRect.height).abs() > .5
+        ? height
+        : old.expandedH * _scale;
+    return card;
   }
+
+  StudyStroke projectedStroke(StudyStroke old) => StudyStroke(
+    id: old.id,
+    layer: old.layer,
+    gesture: old.gesture,
+    anchor: old.anchor,
+    page: old.page,
+    color: old.color,
+    width: old.width * _scale,
+    tool: old.tool,
+    brush: old.brush,
+    points: [for (final p in old.points) InkPoint(project(p.p), p.pressure)],
+  );
 
   bool commit() {
     if (_closed) return false;
-    _restore();
-    if (allowed && changed) {
-      document.checkpoint();
-      _preview(
-        scale: _scale,
-        angle: _angle,
-        translation: _translation,
-        resizedFrame: _resizedFrame,
-      );
-      if (originals.any((c) => (c.contentScale * _scale - 1).abs() > 1e-9))
-        document.formatVersion = math.max(format, 7);
-      else if (_angle != 0 && originals.isNotEmpty)
-        document.formatVersion = math.max(format, 6);
-      document.changed();
-    }
     _closed = true;
-    return allowed && changed;
+    if (!allowed ||
+        !changed ||
+        originals.any((c) => document.cardById(c.id) == null) ||
+        originalInk.any((e) => !identical(document.strokeById(e.id), e))) {
+      return false;
+    }
+    document.checkpointTransform(originals, originalInk);
+    for (final old in originals) {
+      final card = document.cardById(old.id)!;
+      final next = projectedCard(old);
+      card.rect = next.rect;
+      card.contentScale = next.contentScale;
+      card.rotation = next.rotation;
+      card.expandedH = next.expandedH;
+    }
+    for (final old in originalInk) {
+      document.strokes[document.strokeSlot(old.id)] = projectedStroke(old);
+    }
+    if (originals.any((c) => (c.contentScale * _scale - 1).abs() > 1e-9)) {
+      document.formatVersion = math.max(document.formatVersion, 7);
+    } else if (_angle != 0 && originals.isNotEmpty) {
+      document.formatVersion = math.max(document.formatVersion, 6);
+    }
+    document.changed();
+    return true;
   }
 
-  void cancel() {
-    if (!_closed) _restore();
-    _closed = true;
-  }
+  void cancel() => _closed = true;
 }

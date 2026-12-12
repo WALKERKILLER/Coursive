@@ -1,0 +1,149 @@
+import 'dart:collection';
+
+import 'package:coursive/features/study_canvas/study_document.dart';
+import 'package:coursive/features/study_canvas/study_transform.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'support/study_canvas.dart' as fixture;
+import 'support/study_ink.dart' show sheet;
+
+class _CountedPoints extends ListBase<InkPoint> {
+  int reads = 0;
+  @override
+  int get length => 100000;
+  @override
+  set length(int value) => throw UnsupportedError('immutable');
+  @override
+  InkPoint operator [](int index) {
+    reads++;
+    return InkPoint(
+      Offset((index % 1200).toDouble(), (index ~/ 1200).toDouble()),
+      .7,
+    );
+  }
+
+  @override
+  void operator []=(int index, InkPoint point) =>
+      throw UnsupportedError('immutable');
+}
+
+StudyDocument scene(List<InkPoint> points) => sheet()
+  ..cards.addAll([
+    StudyCard(
+      id: 'a',
+      type: 'text',
+      layer: 'main',
+      rect: const Rect.fromLTWH(180, 180, 400, 260),
+      text: 'Retained content',
+    ),
+    StudyCard(
+      id: 'b',
+      type: 'text',
+      layer: 'main',
+      rect: const Rect.fromLTWH(900, 330, 380, 260),
+      text: 'Neighbor',
+    ),
+  ])
+  ..connections.add(StudyConnection('link', 'a', 'b', ''))
+  ..strokes.add(
+    StudyStroke(
+      id: 'ink',
+      layer: 'main',
+      anchor: 'a',
+      points: points,
+      color: 0xff333333,
+      width: 3,
+    ),
+  );
+
+void main() {
+  test('combined transforms project geometry without reading any historical samples', () {
+    final points = _CountedPoints(), d = scene(points);
+    addTearDown(d.dispose);
+    final session = StudyTransformSession(
+      d,
+      {'a', 'b'},
+      {'ink'},
+      pivot: const Offset(100, 100),
+    );
+    addTearDown(session.dispose);
+    final before = d.cards.first.rect, original = d.strokes.single;
+    points.reads = 0;
+    for (int i = 1; i <= 500; i++) {
+      session.preview(
+        scale: 1 + i * .001,
+        angle: i * .001,
+        translation: Offset(i * .3, 12),
+      );
+      expect(
+        (session.projectedCard(d.cards.first).rect.center -
+                session.project(before.center))
+            .distance,
+        lessThan(1e-8),
+      );
+    }
+    expect(points.reads, 0);
+    expect(session.edgeIds, {'link'});
+    expect(d.cards.first.rect, before);
+    expect(d.strokes.single, same(original));
+    expect(d.canUndo, false);
+    final end = session.project(before.center);
+    expect(session.commit(), true);
+    expect(session.commit(), false);
+    expect((d.cards.first.rect.center - end).distance, lessThan(1e-8));
+    expect(d.strokes.single.points.length, 100000);
+    expect(d.strokes.single.width, 4.5);
+    d.undo();
+    expect(d.strokes.single, same(original));
+    expect(d.cards.first.rect, before);
+    expect(d.canUndo, false);
+    d.redo();
+    expect((d.cards.first.rect.center - end).distance, lessThan(1e-8));
+  });
+
+  testWidgets(
+    'drag paints the moving frame, retains both bodies and commits once on up',
+    (t) async {
+      final api = fixture.FixtureApi(
+        scene([const InkPoint(Offset(200, 230), .8)]).json(),
+      );
+      final key = await fixture.open(t, api);
+      final d = key.currentState!.document!;
+      final card = find.byKey(const ValueKey('study-card/a'));
+      final start = t.getTopLeft(card);
+      final g = await t.startGesture(
+        start + const Offset(80, 17),
+        kind: PointerDeviceKind.mouse,
+      );
+      await t.pump();
+      final finder = find.text('Retained content', findRichText: true).first;
+      final neighbor = find.text('Neighbor', findRichText: true).first;
+      final body = t.widget(finder), other = t.widget(neighbor);
+      final stroke = d.strokes.single, rect = d.cards.first.rect;
+      for (int i = 1; i <= 48; i++) {
+        await g.moveBy(const Offset(3, 2));
+        await t.pump();
+        expect(t.getTopLeft(card), start + Offset(3.0 * i, 2.0 * i));
+        expect(t.widget(finder), same(body));
+        expect(t.widget(neighbor), same(other));
+        expect(d.strokes.single, same(stroke));
+        expect(d.cards.first.rect, rect);
+        expect(d.canUndo, false);
+      }
+      await g.up();
+      await t.pump();
+      expect(d.edit, 1);
+      expect(d.cards.first.rect, rect.shift(const Offset(144, 96)));
+      expect(d.strokes.single.points.first.p, const Offset(344, 326));
+      expect(api.doc['revision'], 0);
+      await d.undo();
+      await t.pump();
+      expect(d.cards.first.rect, rect);
+      expect(d.strokes.single, same(stroke));
+      expect(d.canUndo, false);
+      await fixture.close(t);
+    },
+  );
+}

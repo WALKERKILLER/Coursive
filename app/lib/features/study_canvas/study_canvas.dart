@@ -94,6 +94,7 @@ import 'markdown_passage_locator.dart';
 import 'reading_glow.dart';
 import 'study_selection_geometry.dart';
 import 'study_transform.dart';
+import 'transient_transform_layer.dart';
 import 'study_input_router.dart';
 
 import 'package:val_latex_flutter/val_latex_flutter.dart' hide Segment;
@@ -894,6 +895,7 @@ class StudyCanvasState extends State<StudyCanvas>
     _shapeTimer?.cancel();
     _predictionExpiry?.cancel();
     unawaited(_stylusEvents?.cancel());
+    _transform.transformSession?.dispose();
     _motion.dispose();
     _contacts.dispose();
     _cursor.dispose();

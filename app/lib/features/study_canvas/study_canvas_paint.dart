@@ -217,6 +217,27 @@ class _InkScene extends CustomPainter {
     return visible;
   }
 
+  // Split only on selection boundaries so translucent strokes retain their
+  // original compositing order. Each run is recorded once per gesture.
+  static Widget dragging(List<(StudyStroke, bool)> ink, Rect stage,
+      StudyTransformSession session) {
+    final runs = <Widget>[];
+    bool moves(int i) => session.strokeIds.contains(ink[i].$1.id);
+    for (int start = 0; start < ink.length;) {
+      final moving = moves(start);
+      var end = start + 1;
+      while (end < ink.length && moves(end) == moving) { end++; }
+      final layer = RepaintBoundary(
+        child: CustomPaint(painter: _InkScene(ink.sublist(start, end), stage)),
+      );
+      runs.add(moving ? TransientTransformLayer(
+        session: session, origin: stage.topLeft, child: layer,
+      ) : layer);
+      start = end;
+    }
+    return Stack(fit: StackFit.expand, children: runs);
+  }
+
   @override
   void paint(Canvas c, Size s) {
     c.save();

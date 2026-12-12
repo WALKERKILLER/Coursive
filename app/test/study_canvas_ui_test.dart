@@ -401,11 +401,18 @@ void main() {
     final card = key.currentState!.document!.cards.singleWhere((c) => c.id == 'rotate-card');
     await drag.moveTo(pivot + Offset(-v.dy * .25, v.dy));
     await t.pump();
-    expect(card.rotation, greaterThan(.2));
+    final rotatedTop = t.getCenter(find.byKey(const ValueKey('study-card-link-top')));
+    expect((rotatedTop - pivot).direction - (top - pivot).direction, greaterThan(.2));
+    expect(card.rotation, 0);
     await drag.moveTo(pivot + Offset(-v.dy * .05, v.dy));
     await drag.up();
     await t.pumpAndSettle();
     expect(card.rotation, 0);
+    final repeat = await t.startGesture(grip, kind: PointerDeviceKind.mouse);
+    await repeat.moveTo(pivot + Offset(-v.dy * .25, v.dy));
+    await repeat.up();
+    await t.pumpAndSettle();
+    expect(card.rotation, greaterThan(.2));
   });
 
   testWidgets('legacy microphone take shows its date and keeps its stored identity', (t) async {

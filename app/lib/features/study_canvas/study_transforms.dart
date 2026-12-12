@@ -18,14 +18,11 @@ extension _StudyTransforms on StudyCanvasState {
     _transform.rotatePivot = null;
     _dragCard = null;
     if (session == null) return;
-    if (cancel) {
-      session.cancel();
-    } else {
-      session.commit();
-    }
+    if (cancel) session.cancel();
+    final committed = !cancel && session.commit();
     final crop = _regionSelection;
     if (_selectionReady && crop != null) {
-      if (!cancel && session.allowed && session.changed) {
+      if (committed) {
         final single = _singleFrameCard;
         final polygon = single?.corners ??
             (_selectionPolygon.isEmpty ? _rectCorners(crop) : _selectionPolygon)
@@ -40,7 +37,8 @@ extension _StudyTransforms on StudyCanvasState {
     _scene.value++;
     _cursor.value++;
     if (mounted) _update(() => _transform.rotationLabel = null);
-    if (!cancel) unawaited(flush());
+    session.dispose();
+    if (!committed && _hasUnsavedEdits) _storage.scheduleSave(_saveWhenIdle);
   }
 
   void _beginGrip(PointerDownEvent e, {int? corner}) {
@@ -121,9 +119,7 @@ extension _StudyTransforms on StudyCanvasState {
       _transform.rotationLabel =
           '${(degrees.abs() == 180 ? 180 : degrees).toStringAsFixed(1)}°';
     }
-    _scene.value++;
     _cursor.value++;
-    _update(() {});
   }
 
   void _endGrip(PointerEvent e) {
@@ -328,25 +324,23 @@ extension _StudyTransforms on StudyCanvasState {
       return const SizedBox.shrink();
     }
     final session = _transform.transformSession;
-    var corners = single == null
+    final original = single == null
         ? _rectCorners(bounds)
         : StudyCardTransform(single).corners;
-    if (_selectionReady && session != null && single == null) {
-      corners = corners.map(session.project).toList();
-    }
-    // Keep the frame in screen space so its grips stay the same size.
-    // Project it from the same camera update that moves the cards.
     return Positioned.fill(
       child: AnimatedBuilder(
-        animation: _camera,
-        builder: (_, _) => _screenTransformFrame(
-          d,
-          _pointsBounds(corners),
-          corners,
-          showGrips: showGrips,
-          showCorners: single?.collapsed != true,
-          card: (_tool == StudyTool.select || _tool == StudyTool.region) ? single : null,
-        ),
+        animation: Listenable.merge([_camera, session, if (_cropOnly) _cursor]),
+        builder: (_, _) {
+          final corners = _transform.selectionHandle != null ? _rectCorners(_selectionBounds!) : session == null ? original :
+              single == null ? original.map(session.project).toList() :
+              StudyCardTransform(session.projectedCard(single)).corners;
+          return _screenTransformFrame(
+            d, _pointsBounds(corners), corners,
+            showGrips: showGrips,
+            showCorners: single?.collapsed != true,
+            card: (_tool == StudyTool.select || _tool == StudyTool.region) ? single : null,
+          );
+        },
       ),
     );
   }

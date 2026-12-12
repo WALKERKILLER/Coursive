@@ -466,8 +466,12 @@ class _ConnectionPainter extends CustomPainter {
     this.chrome,
     this.editingId,
     this.editingLabel,
-    this.draggingId,
-  ) : super(repaint: repaint);
+    this.draggingId, {
+    this.excluded,
+    this.moving,
+  }) : super(repaint: repaint);
+  final StudyTransformSession? excluded;
+  final StudyTransformSession? moving;
   final StudyDocument document;
   final Rect stage;
   final StudyChrome chrome;
@@ -480,7 +484,7 @@ class _ConnectionPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final d = document;
-    final endpoints = _ConnectionEndpoints(d);
+    final endpoints = _ConnectionEndpoints(d, moving);
     canvas.save();
     canvas.translate(-stage.left, -stage.top);
     final viewport = stage;
@@ -488,12 +492,15 @@ class _ConnectionPainter extends CustomPainter {
       ..color = chrome.accent.withValues(alpha: .58)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.5 / d.zoom;
-    for (final child in d.derivedCards) {
+    final children = moving == null
+        ? d.derivedCards.where((c) => excluded?.derived.contains(c.id) != true)
+        : d.cardsById(moving!.derived);
+    for (final child in children) {
       final b = endpoints.bounds(child.id);
       if (b == null) continue;
       for (final anchor in child.sources) {
         final a = anchor.kind == 'ink'
-            ? (d.linkedInkBounds(anchor.strokeIds, region: anchor.inkRegion) ??
+            ? (d.linkedInkBounds(anchor.strokeIds, region: anchor.inkRegion, project: moving?.inkBounds) ??
                   anchor.region)
             : endpoints.bounds(anchor.objectId);
         if (a == null || !a.expandToInclude(b).overlaps(viewport)) continue;
@@ -517,7 +524,10 @@ class _ConnectionPainter extends CustomPainter {
     }
     visibleRoutes.clear();
     labelRects.clear();
-    for (final curve in _connectionPaths(d, endpoints, viewport)) {
+    final links = moving != null
+        ? moving!.links
+        : d.connectionsIn(viewport).where((e) => excluded?.edgeIds.contains(e.id) != true);
+    for (final curve in _connectionPaths(d, endpoints, viewport, links: links)) {
       if (curve.link.id == draggingId) continue;
       visibleRoutes[curve.link.id] = (link: curve.link, path: curve.path, bounds: curve.path.getBounds());
       final selected = curve.link.id == editingId;
@@ -575,11 +585,13 @@ Offset _edgeTowards(Rect r, Offset toward) {
 }
 
 class _ConnectionEndpoints {
-  _ConnectionEndpoints(this.document);
+  _ConnectionEndpoints(this.document, [this.moving]);
+  final StudyTransformSession? moving;
   final StudyDocument document;
   StudyCard? card(String id) {
     final c = document.cardById(id);
-    return c != null && c.onCanvas && document.visible(c.layer) ? c : null;
+    if (c == null || !c.onCanvas || !document.visible(c.layer)) return null;
+    return moving?.cardIds.contains(id) == true ? moving!.projectedCard(c) : c;
   }
   Rect? bounds(String id) =>
       card(id)?.visualBounds ?? document.pluginById(id)?.rect;
