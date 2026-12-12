@@ -396,6 +396,13 @@ extension _CanvasScene on StudyCanvasState {
     ];
   }
 
+  // A repaint boundary alone still lets descendant updates schedule layout
+  // on the workspace's LayoutBuilder. Give each tightly sized layer its own
+  // build scope so changing the readout or a stroke stays inside that layer.
+  Widget _isolateUpdates(Widget child) => RepaintBoundary(
+    child: LayoutBuilder(builder: (_, _) => child),
+  );
+
   Widget _worldInk(
     StudyDocument d,
     Rect stage,
@@ -403,7 +410,7 @@ extension _CanvasScene on StudyCanvasState {
     required bool preview,
   }) => Positioned.fill(
     child: IgnorePointer(
-      child: ValueListenableBuilder<int>(
+      child: _isolateUpdates(ValueListenableBuilder<int>(
         valueListenable: preview ? _inkGesture.prefixRevision : _scene,
         builder: (_, _, _) {
           final session = _transformSession;
@@ -421,7 +428,7 @@ extension _CanvasScene on StudyCanvasState {
           }
           return _inkLayers(d, stage, ink, budget, preview: preview);
         },
-      ),
+      )),
     ),
   );
 
@@ -455,10 +462,8 @@ extension _CanvasScene on StudyCanvasState {
               pixelRatio: budget.pixelRatio * d.zoom,
             ),
           ),
-        RepaintBoundary(
-          child: CustomPaint(
-            painter: _InkScene(tail == 0 ? ink : ink.sublist(tail), stage, _visibility.pictures),
-          ),
+        CustomPaint(
+          painter: _InkScene(tail == 0 ? ink : ink.sublist(tail), stage, _visibility.pictures),
         ),
       ],
     );
@@ -511,7 +516,8 @@ extension _CanvasScene on StudyCanvasState {
           _editingControls(d),
           if (!_selectionToolbarDocked) _selectionToolbar(),
           if (!widget.standalone) _shelf(),
-          if (_showZoomControls) _zoomControls(),
+          if (_showZoomControls)
+            _isolateUpdates(Stack(clipBehavior: Clip.none, children: [_zoomControls()])),
         ],
       ),
     ),
