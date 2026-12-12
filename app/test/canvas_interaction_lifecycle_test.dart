@@ -117,7 +117,7 @@ void main() {
           a.active || a.holding || a.pinching.value || a.panning.value,
           false,
         );
-        expect(a.state, CanvasGesture.idle);
+        expect(a.role, CanvasGesture.idle);
         expect(a.touching, false);
         expect(a.pointerIds, isEmpty);
         expect(a.initialView, isNull);

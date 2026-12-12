@@ -168,10 +168,7 @@ extension _CanvasInput on StudyCanvasState {
   }
 
   void _preemptTouch() {
-    if (!_contacts.touching) return;
-    _cancelInteraction(
-      rollback: _contacts.state == CanvasGesture.speculativeTouch,
-    );
+    if (_contacts.touching) _cancelInteraction();
   }
 
   void _down(PointerDownEvent e) {
@@ -565,13 +562,12 @@ extension _CanvasInput on StudyCanvasState {
     _cursor.value++;
   }
 
-  void _cancelInteraction({bool rollback = true}) {
+  void _cancelInteraction() {
     _motion.interrupt();
     final d = document;
     final origin = _contacts.initialView;
     if (d != null &&
         origin != null &&
-        rollback &&
         (d.camera != origin.$1 || d.zoom != origin.$2)) {
       d.zoom = origin.$2;
       _motion.position(d, origin.$1);
@@ -589,7 +585,7 @@ extension _CanvasInput on StudyCanvasState {
     }
     if (_drawingPointer != null || _erasing) _clearInkInput();
     _discardPreview();
-    _contacts.reset(rollback: rollback);
+    _contacts.reset(rollback: true);
     if (redraw) {
       _scene.value++;
       _update(() {});
@@ -664,7 +660,7 @@ extension _CanvasInput on StudyCanvasState {
     final cameraOnly =
         role == CanvasGesture.cameraPan ||
         role == CanvasGesture.cameraPinch ||
-        role == CanvasGesture.speculativeTouch;
+        role == CanvasGesture.guardedTouch;
     if (role == CanvasGesture.cameraPan) {
       _motion.endPan(
         d,

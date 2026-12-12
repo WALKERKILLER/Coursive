@@ -21,7 +21,7 @@ Cancellation must restore the starting state. A completed gesture must preserve 
 
 ## Decision Outcome
 
-The [arbiter](../../app/lib/features/study_canvas/canvas_pointer_contacts.dart) owns contact transitions and the rollback origin. A [transform session](../../app/lib/features/study_canvas/study_transform.dart) projects the selected records and connected endpoints from the original geometry. The renderer applies its matrix to contiguous runs in paint order. The document owns indexes and history. Geometry, appended ink and link edits record only the affected entries.
+The [arbiter](../../app/lib/features/study_canvas/canvas_pointer_contacts.dart) owns contact transitions and the rollback origin. The last finger lifting ends the touch sequence. A pen taking over sooner cancels the whole sequence, including reader scroll, camera, selection and geometry. An elapsed-time cutoff would let those previews commit at different times. A [transform session](../../app/lib/features/study_canvas/study_transform.dart) projects the selected records and connected endpoints from the original geometry. The renderer applies its matrix to contiguous runs in paint order. The document owns indexes and history. Geometry, appended ink and link edits record only the affected entries.
 
 Partial erasure can cut a fragment made earlier in the same gesture. An ordered replacement journal lets the next cut query the live index. Cancellation reverses the journal. A save made during the gesture projects the committed ink by reversing those replacements on a private list. Mixed layer and content edits retain a full checkpoint because they replace several kinds of records and can change their order. External undo receipts keep their existing execution and ordering rules.
 

@@ -24,9 +24,14 @@ void main() {
     final at = t.getTopLeft(find.byKey(const ValueKey('study-input'))) + world;
     final a = await t.startGesture(at, pointer: 21);
     final b = await t.startGesture(at, pointer: 22);
-    for (final dx in [.25, .5, 40.0, 60.0]) {
+    for (final dx in [
+      .25,
+      .5,
+      for (double step = 1; step <= 2 * kScaleSlop; step++) step,
+      3 * kScaleSlop,
+    ]) {
       await b.moveTo(at + Offset(dx, 0));
-      expect(d.zoom, dx > 40 ? 1.5 : 1);
+      expect(d.zoom, dx > 2 * kScaleSlop ? 1.5 : 1, reason: 'span $dx');
       expect(d.camera + world * d.zoom, world + Offset(dx / 2, 0));
     }
     await a.cancel();

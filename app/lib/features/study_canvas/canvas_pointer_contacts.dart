@@ -7,7 +7,7 @@ import '../../core/stylus_contact.dart';
 
 enum CanvasGesture {
   idle,
-  speculativeTouch,
+  guardedTouch,
   cameraPan,
   cameraPinch,
   objectDragging,
@@ -43,12 +43,10 @@ class CanvasGestureArbiter implements GestureArenaMember {
   CanvasGesture get role => _role == CanvasGesture.idle && editing()
       ? CanvasGesture.textEditing
       : _role;
-  CanvasGesture get state =>
-      _speculation != null ? CanvasGesture.speculativeTouch : role;
   Offset? _waiting;
   int? get drawingPointer =>
       role == CanvasGesture.inkDrawing ? _pointers.keys.firstOrNull : null;
-  Timer? _speculation, _guard, _hold;
+  Timer? _guard, _hold;
   Offset? _holdOrigin;
   bool get holding => _hold != null;
   bool get active => _pointers.isNotEmpty || _trackpad != null;
@@ -158,13 +156,9 @@ class CanvasGestureArbiter implements GestureArenaMember {
         (_hover == null || (_hover! - e.localPosition).distance <= 360)) {
       _capture(id);
       _waiting = e.localPosition;
-      claim(CanvasGesture.speculativeTouch);
+      claim(CanvasGesture.guardedTouch);
       return ContactDecision.blocked;
     }
-    _speculation = Timer(
-      const Duration(milliseconds: 110),
-      () => _speculation = null,
-    );
     return ContactDecision.route;
   }
 
@@ -196,8 +190,6 @@ class CanvasGestureArbiter implements GestureArenaMember {
   }
 
   void _promote(Offset camera, double zoom) {
-    _speculation?.cancel();
-    _speculation = null;
     final a = _pointers.values.first, b = _pointers.values.last;
     _pinch = (
       world: ((a + b) / 2 - camera) / zoom,
@@ -238,7 +230,7 @@ class CanvasGestureArbiter implements GestureArenaMember {
       if ((e.localPosition - _waiting!).distance > kTouchSlop) _waiting = null;
       return false;
     }
-    if (_role == CanvasGesture.speculativeTouch) return false;
+    if (_role == CanvasGesture.guardedTouch) return false;
     if (_holdOrigin != null) {
       if ((e.localPosition - _holdOrigin!).distance <= 8) return false;
       cancelCardHold();
@@ -251,9 +243,13 @@ class CanvasGestureArbiter implements GestureArenaMember {
     final a = _pointers.values.first, b = _pointers.values.last;
     final start = _pinch!;
     final center = (a + b) / 2, span = (a - b).distance;
-    // Coincident contacts have a usable midpoint but no scale reference yet.
-    if (start.span < 1) {
-      _pinch = (world: start.world, zoom: start.zoom, span: span);
+    // Each finger can drift by one slop radius. Keep panning until the
+    // first sample outside both radii can serve as the scale denominator.
+    const minSpan = 2 * kScaleSlop;
+    if (start.span < minSpan) {
+      if (span >= minSpan) {
+        _pinch = (world: start.world, zoom: start.zoom, span: span);
+      }
       return (start.world, center, start.zoom);
     }
     return (start.world, center, start.zoom * span / start.span);
@@ -271,8 +267,9 @@ class CanvasGestureArbiter implements GestureArenaMember {
   }
 
   void _stopReader({required bool rollback}) {
+    // Promotion freezes the reader. Its origin survives until the last
+    // finger lifts, so cancellation can still undo the entire sequence.
     final view = _scroll;
-    _scroll = null;
     if (view == null || !view.$1.mounted) return;
     final pos = view.$1.position;
     // Ends an already accepted ScrollDragController, including its ballistic.
@@ -307,8 +304,6 @@ class CanvasGestureArbiter implements GestureArenaMember {
     if (isPenKind(_device)) _protect();
     _device = null;
     _waiting = null;
-    _speculation?.cancel();
-    _speculation = null;
     cancelCardHold();
     _pointers.clear();
     _panOffset = worldStart = last = blankTapStart = null;

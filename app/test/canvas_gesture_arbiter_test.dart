@@ -133,7 +133,7 @@ void main() {
 
   for (final surface in ['blank', 'header', 'reader']) {
     testWidgets(
-      'pen preempts speculative $surface and restores the original coordinates',
+      'pen preempts a held $surface gesture and restores its coordinates',
       (t) async {
         final key = await fixture.open(
           t,
@@ -149,7 +149,7 @@ void main() {
         final finger = await t.startGesture(base + start, pointer: 11);
         await finger.moveBy(const Offset(0, -32));
         await finger.moveBy(const Offset(0, -34));
-        await t.pump(const Duration(milliseconds: 40));
+        await t.pump(const Duration(milliseconds: 200));
         if (surface == 'blank') expect(d.camera.dy, -66);
         if (surface == 'reader') expect(scroll(t).pixels, greaterThan(0));
         if (surface == 'header') {
@@ -182,6 +182,65 @@ void main() {
       },
     );
   }
+
+  testWidgets('pen cancels a held header drag and its provisional selection', (
+    t,
+  ) async {
+    final key = await fixture.open(
+      t,
+      fixture.FixtureApi((sheet()..cards.add(reader())).json()),
+    );
+    final d = key.currentState!.document!, base = origin(t);
+    final rect = d.cards.single.rect;
+    final grip = find.byKey(const ValueKey('study-rotation-handle'));
+    expect(grip, findsNothing);
+    final finger = await t.startGesture(
+      base + rect.topLeft + const Offset(120, 18),
+    );
+    await finger.moveBy(const Offset(40, 18));
+    await t.pump(const Duration(milliseconds: 200));
+    final pen = await t.startGesture(
+      base + const Offset(900, 650),
+      kind: PointerDeviceKind.stylus,
+    );
+    await pen.cancel();
+    await finger.up();
+    await t.pumpAndSettle();
+    expect(d.cards.single.rect, rect);
+    expect(d.canUndo, isFalse);
+    expect(grip, findsNothing);
+    await fixture.close(t);
+  });
+
+  testWidgets('pen rolls back a reader scroll promoted to a pinch', (t) async {
+    final key = await fixture.open(
+      t,
+      fixture.FixtureApi((sheet()..cards.add(reader())).json()),
+    );
+    final d = key.currentState!.document!, base = origin(t);
+    final at = base + reader().rect.center;
+    scroll(t).jumpTo(18);
+    final a = await t.startGesture(at);
+    await a.moveBy(const Offset(0, -39));
+    await a.moveBy(const Offset(0, -45));
+    expect(scroll(t).pixels, greaterThan(18));
+    final b = await t.startGesture(at + const Offset(160, -84));
+    await b.moveBy(const Offset(32, 0));
+    await t.pump(const Duration(milliseconds: 200));
+    expect(d.zoom, closeTo(1.2, .001));
+    final pen = await t.startGesture(
+      base + const Offset(900, 650),
+      kind: PointerDeviceKind.stylus,
+    );
+    await b.up();
+    await a.up();
+    await pen.up();
+    await t.pumpAndSettle();
+    expect((d.camera, d.zoom), (Offset.zero, 1));
+    expect(scroll(t).pixels, 18);
+    expect(d.strokes.single.points.first.p, const Offset(900, 650));
+    await fixture.close(t);
+  });
 
   testWidgets('cooldown motion never leaks into the next pan sample', (
     t,
