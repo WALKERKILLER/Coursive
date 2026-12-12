@@ -582,25 +582,20 @@ extension _CanvasScene on StudyCanvasState {
           onPointerCancel: _up,
           onPointerSignal: _scroll,
           onPointerPanZoomStart: (e) {
-            if (_contacts.active || _overControls(e.position, includePdf: false)) return;
-            _motion.interrupt();
-            _contacts.beginTrackpad(
+            if (_overControls(e.position, includePdf: false)) return;
+            final accepted = _contacts.beginTrackpad(
               e,
               d.camera,
               d.zoom,
               reading: _tool != StudyTool.pan && _overReader(e.localPosition),
             );
+            if (accepted) _motion.interrupt();
           },
           onPointerPanZoomUpdate: (e) {
-            final target = _contacts.trackpad;
-            if (target == null) return;
-            if (e.scale != 1) _contacts.claim(CanvasGesture.cameraPinch);
-            if (_contacts.role == CanvasGesture.contentReading) return;
-            _motion.anchor(d, target.$1, e.localPosition + e.pan, target.$2 * e.scale);
+            final target = _contacts.updateTrackpad(e);
+            if (target != null) _motion.anchor(d, target.$1, target.$2, target.$3);
           },
-          onPointerPanZoomEnd: (_) {
-            if (_contacts.trackpad != null) _contacts.reset();
-          },
+          onPointerPanZoomEnd: _contacts.endTrackpad,
           child: MouseRegion(
             onExit: (_) {
               _eraserCursor = null;

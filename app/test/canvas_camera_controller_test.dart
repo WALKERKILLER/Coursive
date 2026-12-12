@@ -15,6 +15,59 @@ class _Frames extends ChangeNotifier {
 }
 
 void main() {
+  testWidgets('only the active trackpad can move or finish its camera', (
+    t,
+  ) async {
+    final key = await fixture.open(t, fixture.FixtureApi(sheet().json()));
+    final d = key.currentState!.document!;
+    const at = Offset(700, 470);
+    final first = await t.createGesture(kind: PointerDeviceKind.trackpad);
+    final other = await t.createGesture(kind: PointerDeviceKind.trackpad);
+    await first.panZoomStart(at);
+    await first.panZoomUpdate(at, pan: const Offset(13, 8));
+    await other.panZoomStart(at);
+    await other.panZoomUpdate(at, scale: 1.2);
+    final afterForeignUpdate = (d.camera, d.zoom);
+    await other.panZoomEnd();
+    await first.panZoomUpdate(at, pan: const Offset(29, 16));
+    await first.panZoomEnd();
+    expect(afterForeignUpdate, (const Offset(13, 8), 1.0));
+    expect(d.camera, const Offset(29, 16));
+    expect(d.canUndo, isFalse);
+    await fixture.close(t);
+  });
+
+  testWidgets('system cancel restores a trackpad view and releases the wheel', (
+    t,
+  ) async {
+    final doc = sheet()
+      ..camera = const Offset(-32, 6)
+      ..zoom = .75;
+    final key = await fixture.open(t, fixture.FixtureApi(doc.json()));
+    final d = key.currentState!.document!;
+    final original = (d.camera, d.zoom);
+    const at = Offset(700, 470);
+    final pad = TestPointer(81, PointerDeviceKind.trackpad);
+    await t.sendEventToBinding(pad.panZoomStart(at));
+    await t.sendEventToBinding(pad.panZoomUpdate(at, scale: 1.6));
+    await t.pump();
+    expect(d.zoom, closeTo(1.2, .001));
+    await t.sendEventToBinding(const PointerCancelEvent(pointer: 81));
+    await t.pump();
+    final cancelled = (d.camera, d.zoom);
+    await t.sendEventToBinding(
+      const PointerScrollEvent(
+        position: at,
+        kind: PointerDeviceKind.mouse,
+        scrollDelta: Offset(0, 15),
+      ),
+    );
+    expect(cancelled, original);
+    expect(d.camera, original.$1 - const Offset(0, 15));
+    expect(d.canUndo, isFalse);
+    await fixture.close(t);
+  });
+
   testWidgets('world rebinds origin and document and detaches its clock', (
     t,
   ) async {

@@ -72,7 +72,6 @@ extension _CanvasInput on StudyCanvasState {
 
   bool _routeContact(PointerDownEvent e) {
     final d = document!;
-    if (_contacts.trackpad != null) _contacts.reset();
     final decision = _contacts.begin(e, d.camera, d.zoom);
     if (decision == ContactDecision.blocked) return false;
     _motion.interrupt();
@@ -649,7 +648,7 @@ extension _CanvasInput on StudyCanvasState {
   }
 
   void _up(PointerEvent e) {
-    if (_contacts.positionOf(e.pointer) == null) return;
+    if (!_contacts.owns(e.pointer)) return;
     if (e is PointerCancelEvent) {
       _cancelInteraction();
       return;

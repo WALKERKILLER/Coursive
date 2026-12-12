@@ -51,7 +51,8 @@ class CanvasGestureArbiter implements GestureArenaMember {
   Timer? _speculation, _guard, _hold;
   Offset? _holdOrigin;
   bool get holding => _hold != null;
-  bool get active => _pointers.isNotEmpty || trackpad != null;
+  bool get active => _pointers.isNotEmpty || _trackpad != null;
+  bool owns(int id) => _pointers.containsKey(id) || _trackpad?.pointer == id;
   Offset? worldStart, last;
   Offset? _panOffset;
   Offset get pan => _panOffset! + _pointers.values.single;
@@ -120,10 +121,13 @@ class CanvasGestureArbiter implements GestureArenaMember {
   ContactDecision begin(PointerDownEvent e, Offset camera, double zoom) {
     final finger = e.kind == PointerDeviceKind.touch;
     final id = e.pointer;
+    final palm = finger && _large(e);
+    // End the old sequence before enrolling the new finger in the arena.
+    if (!palm && _trackpad != null) reset();
     if (finger) {
       _arenas[id] = GestureBinding.instance.gestureArena.add(id, this);
     }
-    if ((finger && _large(e)) ||
+    if (palm ||
         (_pointers.isNotEmpty &&
             (!finger || !touching || _pointers.length != 1))) {
       _capture(id);
@@ -165,16 +169,31 @@ class CanvasGestureArbiter implements GestureArenaMember {
     return ContactDecision.route;
   }
 
-  (Offset, double)? trackpad;
-  void beginTrackpad(
+  ({int pointer, Offset world})? _trackpad;
+  bool beginTrackpad(
     PointerPanZoomStartEvent e,
     Offset camera,
     double zoom, {
     required bool reading,
   }) {
+    if (active) return false;
     initialView = (camera, zoom);
-    trackpad = ((e.localPosition - camera) / zoom, zoom);
+    _trackpad = (pointer: e.pointer, world: (e.localPosition - camera) / zoom);
     claim(reading ? CanvasGesture.contentReading : CanvasGesture.cameraPan);
+    return true;
+  }
+
+  // A refused or superseded sequence can still deliver updates and an end.
+  (Offset, Offset, double)? updateTrackpad(PointerPanZoomUpdateEvent e) {
+    final pad = _trackpad;
+    if (pad == null || pad.pointer != e.pointer) return null;
+    if (e.scale != 1) claim(CanvasGesture.cameraPinch);
+    if (role == CanvasGesture.contentReading) return null;
+    return (pad.world, e.localPosition + e.pan, initialView!.$2 * e.scale);
+  }
+
+  void endTrackpad(PointerPanZoomEndEvent e) {
+    if (_trackpad?.pointer == e.pointer) reset();
   }
 
   void _promote(Offset camera, double zoom) {
@@ -271,14 +290,14 @@ class CanvasGestureArbiter implements GestureArenaMember {
   }
 
   void reset({bool rollback = false}) {
-    if (_pointers.isNotEmpty) _stopReader(rollback: rollback);
+    if (rollback || _pointers.isNotEmpty) _stopReader(rollback: rollback);
     if (rollback) restoreSelection?.call();
     for (final pointer in _arenas.keys.toList()) {
       _capture(pointer);
     }
     _scroll = null;
     restoreSelection = null;
-    trackpad = null;
+    _trackpad = null;
     initialView = null;
     if (isPenKind(_device)) _protect();
     _device = null;

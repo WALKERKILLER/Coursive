@@ -31,6 +31,32 @@ ScrollPosition scroll(WidgetTester t) => t
     .position;
 
 void main() {
+  testWidgets('reader takes a fresh finger from a superseded trackpad', (
+    t,
+  ) async {
+    final key = await fixture.open(
+      t,
+      fixture.FixtureApi((sheet()..cards.add(reader())).json()),
+    );
+    final d = key.currentState!.document!, base = origin(t);
+    final pad = await t.createGesture(kind: PointerDeviceKind.trackpad);
+    final at = base + const Offset(900, 500);
+    await pad.panZoomStart(at);
+    await pad.panZoomUpdate(at, pan: const Offset(10, 5));
+    await t.pump();
+    final finger = await t.startGesture(base + const Offset(520, 450));
+    await finger.moveBy(const Offset(0, -50));
+    await pad.panZoomUpdate(at, scale: 2);
+    await pad.panZoomEnd();
+    await finger.moveBy(const Offset(0, -60));
+    await t.pump();
+    expect(scroll(t).pixels, greaterThan(0));
+    expect(d.camera, const Offset(10, 5));
+    expect(d.zoom, 1);
+    await finger.up();
+    await fixture.close(t);
+  });
+
   test('screen-space header leaves room for the body at every zoom', () {
     for (final scale in [.2, .5, 1.0, 2.5]) {
       expect(studyHeaderHit(22 / scale, 400, scale), true);
