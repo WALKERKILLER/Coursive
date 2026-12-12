@@ -14,7 +14,10 @@ void main() {
     addTearDown(v.dispose);
     const view = Rect.fromLTWH(0, 0, 6400, 4400);
     const zoom = .25;
-    var cards = v.layout(view, zoom);
+    final doc = sheet()..zoom = zoom;
+    addTearDown(doc.dispose);
+    v.layout(view, doc);
+    var cards = v.coverage;
     Rect stage(Rect window) =>
         v.stageFor(window, zoom, dense: true, pinching: false);
     var ink = stage(view);
@@ -34,7 +37,8 @@ void main() {
           expect(v.revision.value, tick);
         } else {
           expect(v.revision.value, tick + 1);
-          cards = v.layout(next, zoom);
+          v.layout(next, doc);
+          cards = v.coverage;
           ink = stage(next);
         }
         expect(ink, cards);
@@ -50,7 +54,10 @@ void main() {
     addTearDown(v.dispose);
     const view = Rect.fromLTWH(0, 0, 6400, 4400);
     const zoom = .25;
-    final cards = v.layout(view, zoom);
+    final doc = sheet()..zoom = zoom;
+    addTearDown(doc.dispose);
+    v.layout(view, doc);
+    final cards = v.coverage;
     final stage = v.stageFor(view, zoom, dense: true, pinching: false);
     expect(stage, cards);
     final next = view.shift(const Offset(80, 20));
@@ -147,18 +154,20 @@ void main() {
     'viewport resets discard old layout and deferred resolution work',
     (t) async {
       final v = StudyViewportCulling();
+      final doc = sheet();
+      addTearDown(doc.dispose);
       var changes = 0;
       v.revision.addListener(() => changes++);
       const view = Rect.fromLTWH(0, 0, 1400, 800);
       for (var i = 0; i < 300; i++) {
         v.reset();
-        v.layout(view, 1);
+        v.layout(view, doc..zoom = 1);
         final old = v.stageFor(view, 1, dense: true, pinching: false);
         final next = view.shift(const Offset(10, 20));
         expect(v.stageFor(next, 1.1, dense: true, pinching: true), old);
         v.cameraMoved(next, 1.1);
         v.reset();
-        v.layout(next, 1.1);
+        v.layout(next, doc..zoom = 1.1);
         expect(v.stageFor(next, 1.1, dense: true, pinching: false), isNot(old));
       }
       await t.pump(const Duration(seconds: 1));

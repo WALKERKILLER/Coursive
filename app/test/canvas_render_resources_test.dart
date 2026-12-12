@@ -281,6 +281,9 @@ void main() {
 
   test('oversize cards retain detail with hysteresis and a new document starts fresh', () {
     final view = StudyViewportCulling();
+    final doc = sheet();
+    addTearDown(doc.dispose);
+    addTearDown(view.dispose);
     final card = StudyCard(
       id: 'wide',
       type: 'text',
@@ -288,7 +291,7 @@ void main() {
       rect: const Rect.fromLTWH(100, 200, 1400, 1000),
     );
     bool rich(double z) {
-      view.layout(const Rect.fromLTWH(0, 0, 2000, 2000), z);
+      view.layout(const Rect.fromLTWH(0, 0, 2000, 2000), doc..zoom = z);
       return view.showCard(card);
     }
 

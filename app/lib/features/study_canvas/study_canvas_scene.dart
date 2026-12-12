@@ -207,7 +207,7 @@ extension _CanvasScene on StudyCanvasState {
     bool dense,
   ) {
     final view = _visibleWorld;
-    final cardStage = _visibility.layout(view, d.zoom);
+    final mounted = _mountedCards(d, view);
     final budget = CanvasRasterBudget(
       defaultTargetPlatform,
       MediaQuery.devicePixelRatioOf(context),
@@ -236,7 +236,7 @@ extension _CanvasScene on StudyCanvasState {
           clipBehavior: Clip.none,
           children: [
             ..._worldLinks(d, stage),
-            for (final c in _mountedCards(d, cardStage))
+            for (final c in mounted)
               if (!_visibility.showCard(c) &&
                   !_runningAside(c) &&
                   c.id != _activeLocalVideo &&
@@ -272,26 +272,24 @@ extension _CanvasScene on StudyCanvasState {
     );
   }
 
-  Iterable<StudyCard> _mountedCards(StudyDocument d, Rect area) {
+  List<StudyCard> _mountedCards(StudyDocument d, Rect view) {
     // The original bounds stay fixed during the preview. Keep the whole
     // selection mounted so a drag can bring a group member back into view.
-    final retained = [
+    final retained = <String>{
       ...?_transformSession?.cardIds,
       for (final entry in _conversationKeys.entries)
         if (entry.value.currentState?.busy == true) entry.key,
       if (_textCard != null && !_newText) _textCard!.id,
-    ];
+    };
     _cardHeaderActions.removeWhere((id, _) => d.cardById(id) == null);
     _pdfBodies.removeWhere((id, _) => d.cardById(id) == null);
     _videoRates.removeWhere((id, _) => d.cardById(id) == null);
     _localVideoKeys.removeWhere((id, _) => d.cardById(id) == null);
     _documentReaders.removeWhere((id, _) => d.cardById(id) == null);
     _localVideoTimes.removeWhere((id, _) => d.cardById(id) == null);
-    return [
-      for (final c in d.cardsIn(area, include: retained))
-        if (c.onCanvas && d.visible(c.layer)) c,
-      if (_newText) _textCard!,
-    ];
+    final cards = _visibility.layout(view, d, retain: retained);
+    if (_newText) cards.add(_textCard!);
+    return cards;
   }
 
   Widget _cardPreview(StudyCard c, Widget child, CanvasRasterBudget budget) {

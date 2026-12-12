@@ -113,15 +113,49 @@ class StudyViewportCulling {
 
   bool _overviewAt(double zoom) => overview ? zoom < .36 : zoom < .30;
 
-  Rect layout(Rect view, double zoom) {
+  /// Camera movement inside this rectangle needs no new readers.
+  Rect get coverage => _inner;
+
+  List<StudyCard> layout(
+    Rect view,
+    StudyDocument document, {
+    Set<String> retain = const {},
+  }) {
     _previous = Set.of(_large);
     _large.clear();
-    _zoom = zoom;
-    overview = _overviewAt(zoom);
-    final cards = view.inflate(_cardMargin / zoom);
-    // Thumbnails and ink already have matching overscan. Publish one layout
-    // as the view leaves it. Keep early mounting for full-size readers.
-    _inner = overview ? cards : view.inflate(192 / zoom);
+    _zoom = document.zoom;
+    overview = _overviewAt(_zoom);
+    final area = view.inflate(_cardMargin / _zoom);
+    // Keep a 96 px head start for readers. Look one such strip beyond the
+    // mount area in the same spatial query. Empty space can be crossed
+    // without mounting a new row. Overview shares the ink boundary.
+    final lead = overview ? 0.0 : 96 / _zoom;
+    final query = area.inflate(lead);
+    var safe = query;
+    final cards = <StudyCard>[];
+    for (final card in document.cardsIn(query, include: retain)) {
+      if (!card.onCanvas || !document.visible(card.layer)) continue;
+      final bounds = overview ? null : card.visualBounds;
+      if (bounds == null || bounds.overlaps(area) || retain.contains(card.id)) {
+        cards.add(card);
+        continue;
+      }
+      safe = Rect.fromLTRB(
+        bounds.right <= area.left
+            ? math.max(safe.left, bounds.right)
+            : safe.left,
+        bounds.bottom <= area.top
+            ? math.max(safe.top, bounds.bottom)
+            : safe.top,
+        bounds.left >= area.right
+            ? math.min(safe.right, bounds.left)
+            : safe.right,
+        bounds.top >= area.bottom
+            ? math.min(safe.bottom, bounds.top)
+            : safe.bottom,
+      );
+    }
+    _inner = safe.deflate(lead);
     return cards;
   }
 
