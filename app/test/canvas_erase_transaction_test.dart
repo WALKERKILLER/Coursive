@@ -7,6 +7,46 @@ import 'support/study_canvas.dart' as fixture;
 import 'support/study_ink.dart';
 
 void main() {
+  test('stacked cuts keep paint order, intervening marks and journal slots', () async {
+    final d = sheet();
+    final thick = stroke('thick');
+    addTearDown(d.dispose);
+    d.strokes.addAll([
+      for (var i = 0; i < 63; i++) stroke('prefix$i', y: 100),
+      stroke('thin'),
+      thick.withPoints(thick.points, width: 18),
+      stroke('gap', y: 510),
+      for (var i = 0; i < 70; i++) stroke('s$i'),
+      stroke('end', y: 510),
+    ]);
+    final before = d.json(), original = d.strokes.toList();
+    for (final cancel in [true, false]) {
+      d.beginErase();
+      expect(d.erase(const Offset(400, 330), const Offset(400, 370), 3), isTrue);
+      final pieces = d.strokes.skip(63).toList();
+      expect(pieces.take(4).map((s) => s.gesture), ['thin', 'thin', 'thick', 'thick']);
+      expect(pieces[0].points.last.p.dx, greaterThan(pieces[2].points.last.p.dx));
+      expect(pieces[4], same(original[65]));
+      expect(pieces.skip(5).take(140).map((s) => s.gesture),
+          [for (var i = 0; i < 70; i++) ...['s$i', 's$i']]);
+      expect(d.strokeSlot('end'), 208);
+      expect(d.json(), before);
+      expect(d.eraseWhole(const Offset(320, 330), const Offset(320, 370), 3), isTrue);
+      expect(d.strokes.skip(63), [original[65], original.last]);
+      expect(d.json(), before);
+      d.finishErase(cancel: cancel);
+      if (!cancel) await d.undo();
+      expect(d.strokes, original);
+      expect(d.json(), before);
+      expect(d.canUndo, isFalse);
+    }
+    d.redo();
+    expect(d.strokeSlot('gap'), 63);
+    expect(d.strokeSlot('end'), 64);
+    expect(d.inkIn(const Rect.fromLTWH(290, 310, 220, 80)), isEmpty);
+    expect(d.inkPointCount, original.first.points.length * 65);
+  });
+
   test(
     'trimming one endpoint keeps the original slot across cancel and undo',
     () async {

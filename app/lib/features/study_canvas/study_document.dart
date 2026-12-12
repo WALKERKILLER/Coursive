@@ -1173,8 +1173,10 @@ class StudyDocument extends ChangeNotifier {
 
   void _replaceInk(int at, int count, List<StudyStroke> pieces) {
     _erase?._changes.add((at, strokes.sublist(at, at + count), pieces));
-    if (count == 1 && pieces.length == 1) {
-      _ink[at] = pieces.single;
+    if (count == pieces.length) {
+      for (var i = 0; i < count; i++) {
+        _ink[at + i] = pieces[i];
+      }
     } else {
       _ink.replaceRange(at, at + count, pieces);
     }
@@ -1195,15 +1197,14 @@ class StudyDocument extends ChangeNotifier {
   bool erase(Offset a, Offset b, double radius) {
     final hit = Rect.fromPoints(a, b).inflate(radius);
     final replacements = <(int, List<StudyStroke>)>[];
+    InkEraser? eraser;
     for (final i in _ink.intersecting(hit)) {
       final s = strokes[i];
       if (!editable(s.layer) || !strokeVisible(s)) continue;
-      final eraser = InkEraser(
-        [a, b],
-        const Size(1, 1),
-        radius + s.width / 2,
-        'partial',
-      );
+      final reach = radius + s.width / 2;
+      if (eraser == null || eraser.radius != reach) {
+        eraser = InkEraser([a, b], const Size(1, 1), reach, 'partial');
+      }
       final fragments = eraser.clipSamples(
         s.points,
         position: (sample) => sample.p,
@@ -1219,19 +1220,33 @@ class StudyDocument extends ChangeNotifier {
       ]));
     }
     if (replacements.isEmpty) return false;
-    // Splits stay at their original paint position.
-    for (final (index, pieces) in replacements.reversed) {
-      _replaceInk(index, 1, pieces);
-    }
+    _applyCuts(replacements);
     if (_erase == null) changed();
     return true;
   }
 
   void _removeGestures(Set<String> ids) {
-    final slots = _ink.gestures(ids).where((s) => editable(s.layer))
-        .map((s) => strokeSlot(s.id)).toList();
-    for(final slot in slots.reversed) {
-      _replaceInk(slot, 1, const []);
+    _applyCuts([
+      for (final s in _ink.gestures(ids))
+        if (editable(s.layer)) (strokeSlot(s.id), const <StudyStroke>[]),
+    ]);
+  }
+
+  // Both queries return document order. Splice each contiguous run once so a
+  // cut through stacked strokes shifts the tail only once, including on undo.
+  void _applyCuts(List<(int, List<StudyStroke>)> cuts) {
+    var end = cuts.length;
+    while (end > 0) {
+      var start = end - 1;
+      while (start > 0 && cuts[start - 1].$1 + 1 == cuts[start].$1) {
+        start--;
+      }
+      final count = end - start;
+      final pieces = count == 1
+          ? cuts[start].$2
+          : [for (var i = start; i < end; i++) ...cuts[i].$2];
+      _replaceInk(cuts[start].$1, count, pieces);
+      end = start;
     }
   }
 
