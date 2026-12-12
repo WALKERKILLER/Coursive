@@ -117,6 +117,19 @@ void main() {
       const Offset(168, 950),
     );
   });
+  test('link undo tolerates a shorter connection list', () async {
+    final d = scene();
+    addTearDown(d.dispose);
+    d.connections.add(StudyConnection('ba', 'b', 'a', 'restore'));
+    d.checkpointConnection('ba');
+    d.connections.clear();
+    d.changed();
+    await d.undo();
+    expect(d.connectionsFor(['b']).single.label, 'restore');
+    expect(d.connectionSlot('ba'), 0);
+    d.redo();
+    expect(d.connectionsFor(['a', 'b']), isEmpty);
+  });
   test(
     'edge edit, removal and insertion restore paint order and adjacency',
     () async {

@@ -32,7 +32,7 @@ class _ConnectionUndo extends _DocumentUndo {
     if (old == null) {
       if (current >= 0) d.connections.removeAt(current);
     } else if (current < 0) {
-      d.connections.insert(slot, old!.copy());
+      d.connections.insert(slot.clamp(0, d.connections.length), old!.copy());
     } else {
       d.connections[current] = old!.copy();
     }
