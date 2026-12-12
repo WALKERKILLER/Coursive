@@ -500,11 +500,13 @@ extension _CanvasScene on StudyCanvasState {
           fit: StackFit.expand,
           children: [
             // Only the paper's hit-test path can start a drawing gesture.
-            Listener(
+            NotificationListener<ScrollStartNotification>(
+              onNotification: _contacts.observeScroll,
+              child: Listener(
               key: const ValueKey('study-input'),
               behavior: HitTestBehavior.translucent,
               onPointerHover: (e) {
-                _trackStylusPresence(e);
+                _contacts.hover(e);
                 if (_onPdf(e.position)) {
                   _clearPaperCursor();
                   return;
@@ -524,28 +526,20 @@ extension _CanvasScene on StudyCanvasState {
                     _erasing ||
                     _overControls(e.position, includePdf: false))
                   return;
-                _contacts.trackpadReading =
-                    _tool != StudyTool.pan && _overReader(e.localPosition);
+                if (_contacts.pointers.isNotEmpty) return;
                 _motion.interrupt();
-                _contacts.pinchZoom = d.zoom;
-                _contacts.pinchWorld = _world(e.localPosition);
-                _contacts.panCamera = d.camera;
+                _contacts.beginTrackpad(e, d.camera, d.zoom,
+                    reading: _tool != StudyTool.pan && _overReader(e.localPosition));
               },
               onPointerPanZoomUpdate: (e) {
-                if (_contacts.pinchWorld == null ||
-                    _contacts.pinchZoom == null ||
-                    _contacts.panCamera == null)
-                  return;
-                if (e.scale != 1) _contacts.trackpadReading = false;
-                if (_contacts.trackpadReading) return;
-                _motion.anchor(
-                  d, _contacts.pinchWorld!, e.localPosition + e.pan,
-                  _contacts.pinchZoom! * e.scale,
-                );
+                final target = _contacts.trackpad;
+                if (target == null) return;
+                if (e.scale != 1) _contacts.claim(CanvasGesture.cameraPinch);
+                if (_contacts.role == CanvasGesture.contentReading) return;
+                _motion.anchor(d, target.$1, e.localPosition + e.pan, target.$2 * e.scale);
               },
               onPointerPanZoomEnd: (_) {
-                _contacts.pinchWorld = null;
-                _contacts.panCamera = null;
+                if (_contacts.trackpad != null) _contacts.reset();
               },
               child: MouseRegion(
                 onExit: (_) {
@@ -661,7 +655,7 @@ extension _CanvasScene on StudyCanvasState {
                   ],
                 ),
               ),
-            ),
+            )),
             if (widget.standalone && !_newText && d.cards.isEmpty &&
                 d.strokes.isEmpty && d.pluginObjects.isEmpty && d.connections.isEmpty &&
                 _activeDeskDraft == null)

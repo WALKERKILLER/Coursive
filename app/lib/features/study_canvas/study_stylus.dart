@@ -1,31 +1,6 @@
 part of 'study_canvas.dart';
 
 extension _StudyStylus on StudyCanvasState {
-  bool get _touchBlocked => _contacts.touchBlocked;
-
-  void _trackStylusPresence(PointerEvent e) {
-    if (e.kind != PointerDeviceKind.stylus &&
-        e.kind != PointerDeviceKind.invertedStylus) {
-      return;
-    }
-    if (e is PointerHoverEvent) return;
-    if (e is PointerUpEvent || e is PointerCancelEvent) {
-      _contacts.stylusPointers.remove(e.pointer);
-      return;
-    }
-    if (e is! PointerDownEvent) return;
-    _contacts.stylusPointers.add(e.pointer);
-    _finishTransform();
-    _contacts.claimStylus();
-    _pinching.value = false;
-    _contacts.cancelCardHold();
-    _contacts.panCamera = null;
-    _contacts.pinchDistance = _contacts.pinchZoom = null;
-    _contacts.pinchWorld = null;
-    _dragCard = null;
-    _contacts.start = _contacts.last = null;
-  }
-
   Future<void> _startStylus() async {
     if (defaultTargetPlatform != TargetPlatform.android) return;
     // Probe first: EventChannel reports a missing native plugin globally.

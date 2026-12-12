@@ -16,7 +16,7 @@ extension _StudyShapeInteraction on StudyCanvasState {
 
   void _watchShape(PointerEvent event) {
     if (!_presets[_presetIndex].shapeAssist ||
-        _contacts.cardHoldTimer != null ||
+        _contacts.holding ||
         _pressureTimer != null ||
         _shape != null ||
         !_ink) {

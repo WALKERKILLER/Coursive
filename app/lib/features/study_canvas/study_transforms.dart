@@ -16,7 +16,6 @@ extension _StudyTransforms on StudyCanvasState {
     _transform.transformPointer = null;
     _transform.transformCorner = null;
     _transform.rotatePivot = null;
-    _dragCard = null;
     if (session == null) return;
     if (cancel) session.cancel();
     final committed = !cancel && session.commit();
@@ -42,9 +41,8 @@ extension _StudyTransforms on StudyCanvasState {
   }
 
   void _beginGrip(PointerDownEvent e, {int? corner}) {
-    if (_transform.transformSession != null ||
-        _drawingPointer != null ||
-        _cardLinkDrag != null) {
+    if (_contacts.active) {
+      _down(_surfaceEvent(e) as PointerDownEvent);
       return;
     }
     final d = document!,
@@ -58,6 +56,9 @@ extension _StudyTransforms on StudyCanvasState {
         : StudyCardTransform(single).corners;
     final local = _surfacePoint(e.position), world = _world(local);
     final pivot = corner == null ? bounds.center : corners[(corner + 2) % 4];
+    final event = _surfaceEvent(e) as PointerDownEvent;
+    if (!_routeContact(event)) return;
+    _contacts.claim(CanvasGesture.objectTransform);
     _transform.transformSession = StudyTransformSession(
       d,
       Set.of(_selection),
@@ -73,8 +74,6 @@ extension _StudyTransforms on StudyCanvasState {
     _transform.rotationBase = single == null ? 0 : StudyCardTransform(single).angle;
     _transform.angleSnap = StudyAngleSnap();
     _transform.rotatePivot = corner == null ? pivot : null;
-    _contacts.pointers[e.pointer] = local;
-    if (e.kind == PointerDeviceKind.touch) _contacts.touchPointers.add(e.pointer);
     _gesturing.value = true;
     _storage.cancelSave();
     _update(() {});
@@ -123,23 +122,20 @@ extension _StudyTransforms on StudyCanvasState {
   }
 
   void _endGrip(PointerEvent e) {
-    if (_transform.transformPointer == e.pointer) {
-      _finishTransform(cancel: e is PointerCancelEvent);
-    }
     _up(_surfaceEvent(e));
   }
 
   void _beginCardLink(PointerDownEvent e, StudyCard card, StudyCardEdge edge) {
     final d = document!;
-    if (e.buttons != kPrimaryButton ||
-        _cardLinkDrag != null ||
-        _drawingPointer != null ||
-        _transform.transformSession != null ||
-        _contacts.pointers.isNotEmpty ||
-        !d.editable(card.layer)) {
+    if (_contacts.active) {
+      _down(_surfaceEvent(e) as PointerDownEvent);
       return;
     }
-    _motion.interrupt();
+    if (e.buttons != kPrimaryButton || !d.editable(card.layer)) {
+      return;
+    }
+    if (!_routeContact(_surfaceEvent(e) as PointerDownEvent)) return;
+    _contacts.claim(CanvasGesture.connectionDragging);
     _cardLinkDrag = (
       pointer: e.pointer,
       document: d,
@@ -442,12 +438,14 @@ extension _StudyTransforms on StudyCanvasState {
             behavior: HitTestBehavior.opaque,
             onPointerDown: (e) => _beginCardLink(e, source, edge),
             onPointerMove: (e) {
-              if (_cardLinkDrag?.pointer == e.pointer) {
+              if (_contacts.role != CanvasGesture.connectionDragging) {
+                _move(_surfaceEvent(e) as PointerMoveEvent);
+              } else if (_cardLinkDrag?.pointer == e.pointer) {
                 _cardLinkTip.value = _surfacePoint(e.position);
               }
             },
-            onPointerUp: _endCardLink,
-            onPointerCancel: _endCardLink,
+            onPointerUp: (e) => _up(_surfaceEvent(e)),
+            onPointerCancel: (e) => _up(_surfaceEvent(e)),
             child: MouseRegion(
               cursor: SystemMouseCursors.precise,
               child: Center(
@@ -490,7 +488,6 @@ extension _StudyTransforms on StudyCanvasState {
           for (final edge in StudyCardEdge.values) port(card, edge),
         if (showGrips) handle(grip),
         if (_transform.rotationLabel == null &&
-            _dragCard == null &&
             _transform.transformSession == null &&
             card != null && !_selectionReady)
           Positioned.fill(

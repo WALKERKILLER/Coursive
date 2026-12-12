@@ -17,7 +17,7 @@ extension _StudyInteraction on StudyCanvasState {
 
   void _startErase(Offset local, Offset p, {StudyStroke? prefix}) {
     document!.beginErase(prefix: prefix);
-    _erasing = true;
+    _contacts.claim(CanvasGesture.inkErasing);
     if (_selectionReady || _selection.isNotEmpty) {
       _update(() {
         _selectionReady = false;
@@ -85,8 +85,6 @@ extension _StudyInteraction on StudyCanvasState {
       );
       _inkGesture.points = [];
       _inkGesture.clearPrefix();
-      _drawingPointer = null;
-      _temporaryEraser = true;
       _startErase(local, _world(local), prefix: prefix);
       _scene.value++;
       _live.value++;

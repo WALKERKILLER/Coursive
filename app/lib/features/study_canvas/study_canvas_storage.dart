@@ -300,7 +300,7 @@ extension _CanvasStorage on StudyCanvasState {
   }
 
   void _saveWhenIdle() {
-    if (_drawingPointer != null || _erasing || _dragCard != null) {
+    if (_drawingPointer != null || _erasing || _transformSession != null) {
       _storage.scheduleSave(_saveWhenIdle);
     } else {
       unawaited(flush(commitEditor: false));

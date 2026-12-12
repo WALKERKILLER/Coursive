@@ -167,6 +167,7 @@ extension _StudyBrushUI on StudyCanvasState {
   }
 
   void _chooseTool(StudyTool tool) {
+    _contacts.toolSelected();
     if (_editingConnectionId != null) _dismissConnection();
     if (_connectionPress != null && tool != _tool) {
       _connectionPress = null;

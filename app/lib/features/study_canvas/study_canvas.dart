@@ -263,7 +263,7 @@ class StudyCanvasState extends State<StudyCanvas>
   late final _storage = _CanvasPersistence(widget.draftKey);
   bool get _remotePending => _storage.remotePending;
   Object? get _saveError => _storage.saveError;
-  final _contacts = CanvasPointerContacts();
+  late final _contacts = CanvasGestureArbiter(editing: () => _textCard != null);
   final _inkGesture = CanvasInkGesture();
   final _transform = CanvasSelectionTransform();
   late final _motion = CameraController(this, _publishCamera);
@@ -363,9 +363,12 @@ class StudyCanvasState extends State<StudyCanvas>
   Rect? _selectionBounds;
   Offset? _eraserCursor, _pressureOrigin, _pressureStart;
   double _cursorRadius = 18, _pressureThreshold = .8;
-  bool _pressureEraser = true, _temporaryEraser = false;
+  bool _pressureEraser = true;
+  bool get _temporaryEraser => _erasing && _tool != StudyTool.eraser;
   bool _draggingSnapshot = false;
-  bool _selectionReady = false, _selectionDragging = false;
+  bool _selectionReady = false;
+  bool get _selectionDragging => _transform.selectionHandle != null ||
+      (_selectionReady && _contacts.role == CanvasGesture.objectDragging);
   bool _selectionToolbarDocked = false, _selectionMeasurePending = false;
   List<Rect> _selectionObstacles = [];
   bool _groupTransform = false, _cropOnly = false;
@@ -443,7 +446,7 @@ class StudyCanvasState extends State<StudyCanvas>
   final _cardHeaderActions = <String, GlobalKey>{};
 
   /// True while a stroke, pan or drag is under way; the stage steps back.
-  final _gesturing = ValueNotifier(false);
+  ValueNotifier<bool> get _gesturing => _contacts.moving;
   final _sourceNavigations = <String, Future<void>>{};
   final _markdownScroll = <String, _MarkdownScroll>{};
   final _messageScroll = <String?, ScrollController>{};
@@ -507,13 +510,12 @@ class StudyCanvasState extends State<StudyCanvas>
   Rect? _regionSelection, _sourceHighlight;
   void _update(VoidCallback action) => setState(action);
   String _anchor = '';
-  final _pinching = ValueNotifier(false);
+  ValueNotifier<bool> get _pinching => _contacts.pinching;
   bool get _pdfPinching => _pinching.value;
   Rect? _marquee;
-  String? _dragCard;
   final int _cardTextEpoch = 0;
-  bool _erasing = false;
-  int? _drawingPointer;
+  bool get _erasing => _contacts.role == CanvasGesture.inkErasing;
+  int? get _drawingPointer => _contacts.drawingPointer;
   bool _committingPlainInk = false;
 
   @override
@@ -522,9 +524,7 @@ class StudyCanvasState extends State<StudyCanvas>
     WidgetsBinding.instance.addObserver(this);
     widget._player?.position.addListener(_lessonPosition);
     if (widget._player?.playing == true || widget.playheadMs > 0) _lessonPosition();
-    if (!Platform.isIOS) {
-      FocusManager.instance.addEarlyKeyEventHandler(_onFilePaste);
-    }
+    FocusManager.instance.addEarlyKeyEventHandler(_earlyCanvasKey);
     _load();
     unawaited(_restoreDesk());
     _storage.syncCheck = Timer.periodic(const Duration(seconds: 5), (_) {
@@ -659,11 +659,7 @@ class StudyCanvasState extends State<StudyCanvas>
     }
     if (state != AppLifecycleState.resumed) {
       _focusedMarkdown.saveVisiblePosition();
-      _motion.interrupt();
-      _finishTransform(cancel: true);
-      _contacts.cancelCardHold();
-      _cancelShapeHold();
-      _clearPrediction();
+      _cancelInteraction();
     } else {
       unawaited(_configureStylus());
     }
@@ -697,7 +693,6 @@ class StudyCanvasState extends State<StudyCanvas>
       _storage.saving != null ||
       _drawingPointer != null ||
       _erasing ||
-      _dragCard != null ||
       _transform.rotatePivot != null ||
       _pdfPinching;
 
@@ -729,10 +724,8 @@ class StudyCanvasState extends State<StudyCanvas>
 
   // macOS text-selection shortcuts can consume Paste before the player Focus
   // receives it. Route only the active canvas gesture before normal dispatch.
-  KeyEventResult _onFilePaste(KeyEvent event) {
+  KeyEventResult _earlyCanvasKey(KeyEvent event) {
     if (event is! KeyDownEvent ||
-        event.logicalKey != LogicalKeyboardKey.keyV ||
-        !_commandOnly() ||
         !mounted ||
         document == null ||
         widget.fullscreen ||
@@ -740,6 +733,12 @@ class StudyCanvasState extends State<StudyCanvas>
         ModalRoute.of(context)?.isCurrent != true) {
       return KeyEventResult.ignored;
     }
+    if (event.logicalKey == LogicalKeyboardKey.escape && _contacts.active) {
+      _cancelInteraction();
+      return KeyEventResult.handled;
+    }
+    if (Platform.isIOS || event.logicalKey != LogicalKeyboardKey.keyV ||
+        !_commandOnly()) return KeyEventResult.ignored;
     final contextWithFocus = FocusManager.instance.primaryFocus?.context;
     final field = contextWithFocus?.widget is EditableText
         ? contextWithFocus!.widget as EditableText
@@ -773,6 +772,11 @@ class StudyCanvasState extends State<StudyCanvas>
   bool handleKey(KeyEvent e) {
     if (e is! KeyDownEvent || document == null) return false;
     if (e.logicalKey == LogicalKeyboardKey.escape &&
+        _contacts.active) {
+      _cancelInteraction();
+      return true;
+    }
+    if (e.logicalKey == LogicalKeyboardKey.escape &&
         _editingConnectionId != null) {
       _dismissConnection();
       return true;
@@ -798,11 +802,6 @@ class StudyCanvasState extends State<StudyCanvas>
     }
     // Esc steps back one level: composer, selection, then a followed citation.
     if (k == LogicalKeyboardKey.escape) {
-      if (_cardLinkDrag != null) {
-        _connectionPress = null;
-        _clearCardLink();
-        return true;
-      }
       if (_selectionReady || _selection.isNotEmpty) {
         _clearSelection();
         return true;
@@ -867,9 +866,7 @@ class StudyCanvasState extends State<StudyCanvas>
     if (recorder != null) unawaited(_closeMicrophone(recorder));
     _contacts.cancelCardHold();
     unawaited(_titlebar(false));
-    if (!Platform.isIOS) {
-      FocusManager.instance.removeEarlyKeyEventHandler(_onFilePaste);
-    }
+    FocusManager.instance.removeEarlyKeyEventHandler(_earlyCanvasKey);
     WidgetsBinding.instance.removeObserver(this);
     if (_externalAttached) {
       unawaited(
@@ -909,9 +906,7 @@ class StudyCanvasState extends State<StudyCanvas>
     _focusedMarkdown.dispose();
     _evidenceSweep.dispose();
     _evidenceLanding.dispose();
-    _gesturing.dispose();
     _cardLinkTip.dispose();
-    _pinching.dispose();
     _dropHint.dispose();
     unawaited(_papers.close());
     document?.removeListener(_changed);
