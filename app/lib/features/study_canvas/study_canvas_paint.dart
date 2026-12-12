@@ -64,6 +64,11 @@ class _PinchCardPreviewState extends State<_PinchCardPreview> {
   void didUpdateWidget(_PinchCardPreview oldWidget) {
     super.didUpdateWidget(oldWidget);
     _controller.allowSnapshotting = widget.active;
+    if (widget.active &&
+        (oldWidget.pixelRatio != widget.pixelRatio ||
+            oldWidget.child != widget.child)) {
+      _controller.clear();
+    }
   }
 
   @override
@@ -132,7 +137,11 @@ class _Paper extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_Paper old) => true;
+  bool shouldRepaint(_Paper old) =>
+      old.document != document ||
+      old.style != style ||
+      old.color != color ||
+      old.scheme != scheme;
 }
 
 /// A paused drawing is sampled once. Keep this separate from live ink so a
@@ -184,7 +193,8 @@ class _StoredInkLayerState extends State<_StoredInkLayer> {
 }
 
 class _InkScene extends CustomPainter {
-  _InkScene(this.ink, this.stage);
+  _InkScene(this.ink, this.stage, this.pictures);
+  final CanvasInkPictures pictures;
   final List<(StudyStroke, bool)> ink;
   final Rect stage;
 
@@ -193,56 +203,66 @@ class _InkScene extends CustomPainter {
   static List<(StudyStroke, bool)> visible(
     StudyDocument d,
     Iterable<StudyStroke> strokes,
-    Rect viewport,
     bool inlinePDF,
     bool dark,
   ) {
-    if (strokes is List<StudyStroke> && strokes.isEmpty) return const [];
-    final cards = {for (final card in d.cards) card.id: card};
-    final layers = {
-      for (final l in d.layers)
-        if (l.visible) l.id,
-    };
-    final printed = dark
-        ? {
-            for (final card in d.cards)
-              if (studyOnPrintedPage(card.type)) card.id,
-          }
-        : const <String>{};
-    final inCard = inlinePDF
-        ? {
-            for (final card in d.cards)
-              if ((card.type == 'pdfdoc' && !card.collapsed) ||
-                  (card.type == 'pdf' &&
-                      card.pdfColumn.isNotEmpty &&
-                      cards[card.pdfColumn]?.type == 'pdfdoc'))
-                card.id,
-          }
-        : const <String>{};
     final visible = <(StudyStroke, bool)>[];
     for (final stroke in strokes) {
-      if (!stroke.bounds.overlaps(viewport) ||
-          !layers.contains(stroke.layer) ||
-          inCard.contains(stroke.anchor)) {
+      if (!d.strokeVisible(stroke)) continue;
+      final card = d.cardById(stroke.anchor);
+      if (inlinePDF &&
+          card != null &&
+          ((card.type == 'pdfdoc' && !card.collapsed) ||
+              (card.type == 'pdf' &&
+                  card.pdfColumn.isNotEmpty &&
+                  d.cardById(card.pdfColumn)?.type == 'pdfdoc'))) {
         continue;
       }
-      final card = cards[stroke.anchor];
-      if (card != null &&
-          (card.collapsed || (stroke.page != 0 && stroke.page != card.page))) {
-        continue;
-      }
-      visible.add((stroke, dark && !printed.contains(stroke.anchor)));
+      visible.add((stroke, dark && !studyOnPrintedPage(card?.type)));
     }
     return visible;
+  }
+
+  // Split only on selection boundaries so translucent strokes retain their
+  // original compositing order. Each run is recorded once per gesture.
+  static Widget dragging(
+    List<(StudyStroke, bool)> ink,
+    Rect stage,
+    StudyTransformSession session,
+    CanvasInkPictures pictures,
+  ) {
+    final runs = <Widget>[];
+    bool moves(int i) => session.strokeIds.contains(ink[i].$1.id);
+    for (int start = 0; start < ink.length;) {
+      final moving = moves(start);
+      var end = start + 1;
+      while (end < ink.length && moves(end) == moving) {
+        end++;
+      }
+      final layer = RepaintBoundary(
+        child: CustomPaint(
+          painter: _InkScene(ink.sublist(start, end), stage, pictures),
+        ),
+      );
+      runs.add(
+        moving
+            ? TransientTransformLayer(
+                session: session,
+                origin: stage.topLeft,
+                child: layer,
+              )
+            : layer,
+      );
+      start = end;
+    }
+    return Stack(fit: StackFit.expand, children: runs);
   }
 
   @override
   void paint(Canvas c, Size s) {
     c.save();
     c.translate(-stage.left, -stage.top);
-    for (final (stroke, dark) in ink) {
-      stroke.paint(c, dark: dark);
-    }
+    pictures.paint(c, ink);
     c.restore();
   }
 
@@ -256,43 +276,44 @@ class _InkScene extends CustomPainter {
 class _InkTail extends CustomPainter {
   _InkTail({
     required this.document,
-    required this.points,
-    required this.start,
-    required this.color,
-    required this.width,
-    required this.tool,
-    required this.brush,
-    required this.darkPaper,
+    required this.gesture,
+    required this.prediction,
+    required this.shape,
+    required this.dark,
     required Listenable repaint,
   }) : super(repaint: repaint);
   final StudyDocument document;
-  final List<InkPoint> Function() points;
-  final int Function() start, color;
-  final double Function() width;
-  final StudyTool Function() tool;
-  final StudyBrush Function() brush;
-  final bool Function() darkPaper;
+  final CanvasInkGesture gesture;
+  final List<InkPoint> Function() prediction;
+  final List<InkPoint>? Function() shape;
+  final bool dark;
+
   @override
   void paint(Canvas c, Size s) {
-    final p = points();
+    final fitted = shape(), forecast = prediction();
+    final p = fitted ?? gesture.tail(forecast);
     if (p.isEmpty) return;
+    final darkPaper =
+        dark && !studyOnPrintedPage(document.cardById(gesture.anchor)?.type);
     c.save();
     c.translate(document.camera.dx, document.camera.dy);
     c.scale(document.zoom);
     paintInk(
       c,
-      start() == 0 ? p : p.sublist(start()),
-      color(),
-      width(),
-      tool() == StudyTool.highlighter ? 'highlighter' : 'pen',
-      brush: brush(),
-      darkPaper: darkPaper(),
+      p,
+      darkPaper ? inkOnDark(gesture.color, gesture.tool) : gesture.color,
+      gesture.width,
+      gesture.tool,
+      brush: gesture.brush,
+      darkPaper: darkPaper,
+      markerPath: fitted == null ? gesture.markerPath(forecast) : null,
     );
     c.restore();
   }
 
   @override
-  bool shouldRepaint(_InkTail old) => true;
+  bool shouldRepaint(_InkTail old) =>
+      old.document != document || old.dark != dark;
   @override
   bool shouldRebuildSemantics(_InkTail old) => false;
 }

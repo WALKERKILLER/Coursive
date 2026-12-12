@@ -66,7 +66,7 @@ extension _CanvasStorage on StudyCanvasState {
       if (synced == null) unawaited(_recordVisit());
       if (replacingSeed != null) {
         if (document?.edit != replacingSeed ||
-            _contacts.pointers.isNotEmpty ||
+            _contacts.active ||
             _textCard != null) {
           return;
         }
@@ -100,7 +100,8 @@ extension _CanvasStorage on StudyCanvasState {
         d.inheritUndo(previous, keepSnapshots: _changingDraft != null && !adoptingRemote);
         previous.dispose();
       }
-      _fly.stop();
+      _motion.interrupt();
+      _visibility.reset();
       _bookmarks.clear();
       _readerEvidence.value = null;
       _evidenceFocus.value = _locatedEvidence = null;
@@ -112,6 +113,7 @@ extension _CanvasStorage on StudyCanvasState {
         }
       });
       document = d;
+      _motion.syncZoom(d);
       if (previous == null) unawaited(_restoreFolderUndo());
       final restoring = rawDraft != null;
       _storage.recoveryBaseRead = restoring
@@ -172,7 +174,7 @@ extension _CanvasStorage on StudyCanvasState {
     if (_storage.refreshing ||
         !mounted ||
         _editingCanvas ||
-        _contacts.pointers.isNotEmpty) {
+        _contacts.active) {
       return;
     }
     _storage.refreshing = true;
@@ -190,7 +192,7 @@ extension _CanvasStorage on StudyCanvasState {
       if (!mounted ||
           document != d ||
           _editingCanvas ||
-          _contacts.pointers.isNotEmpty) {
+          _contacts.active) {
         return;
       }
       if ((remote['base_hash'] as String? ?? '') == d.baseHash) {
@@ -284,10 +286,8 @@ extension _CanvasStorage on StudyCanvasState {
       _focusedMaterial = _liveTextCard(document!, focused);
     }
     if (_selectionReady) {
-      final strokes = document!.strokes.map((s) => s.id).toSet();
-      final cards = document!.cards.map((c) => c.id).toSet();
-      _detail.strokeIds.removeWhere((id) => !strokes.contains(id));
-      _selection.removeWhere((id) => !cards.contains(id));
+      _detail.strokeIds.removeWhere((id) => document!.strokeById(id) == null);
+      _selection.removeWhere((id) => document!.cardById(id) == null);
       _selectionBounds = _regionSelection ?? _boundsOfSelection();
       if (_selectionBounds == null && _detail.objectId == null) {
         _selectionReady = false;
@@ -295,14 +295,15 @@ extension _CanvasStorage on StudyCanvasState {
     }
     _storage.scheduleSave(_saveWhenIdle);
     _scene.value++;
-    if (_status != l10n.studyPendingSave ||
-        (!_committingPlainInk && !_erasing)) {
-      _update(() => _status = l10n.studyPendingSave);
+    _status = l10n.studyPendingSave;
+    // A transform publishes geometry and controls once, after its commit.
+    if (_drawingPointer == null && !_erasing && _transformSession == null) {
+      _update(() {});
     }
   }
 
   void _saveWhenIdle() {
-    if (_drawingPointer != null || _erasing || _dragCard != null) {
+    if (_contacts.active || _transformSession != null) {
       _storage.scheduleSave(_saveWhenIdle);
     } else {
       unawaited(flush(commitEditor: false));
@@ -367,10 +368,12 @@ extension _CanvasStorage on StudyCanvasState {
   bool _isOpenDocument(StudyDocument d) =>
       mounted && !_disposed && identical(document, d);
 
-  StudyRecoveryBase _compareRecoveryBase(StudyDocument d, Map remote) {
+  Future<StudyRecoveryBase> _compareRecoveryBase(StudyDocument d, Map remote) async {
     final current = StudyDocument.fromJson(remote);
     try {
-      final match = StudyRecoveryDraft.compare(d, current);
+      final edit = d.edit;
+      final match = await _storage.recoveryDraft.compare(d, current);
+      if (!_isOpenDocument(d)) return StudyRecoveryBase.changed;
       _storage.recoveryBaseRead = null;
       _storage.remotePending = match == StudyRecoveryBase.changed;
       _storage.remoteDocument = _storage.remotePending ? remote : null;
@@ -378,7 +381,7 @@ extension _CanvasStorage on StudyCanvasState {
         d.revision = current.revision;
         d.baseHash = current.baseHash;
         d.formatVersion = math.max(d.formatVersion, current.formatVersion);
-        _storage.savedEdit = d.edit;
+        _storage.savedEdit = edit;
       }
       return match;
     } finally {
@@ -386,12 +389,25 @@ extension _CanvasStorage on StudyCanvasState {
     }
   }
 
+  Future<void> _saveRevision(StudyDocument d, int edit) async {
+    // No results may cross a document replacement or acknowledge later edits.
+    final payload = d.saveSnapshot();
+    final out = await widget.save(payload) as Map;
+    if (!_isOpenDocument(d)) return;
+    d.formatVersion = math.max(d.formatVersion, payload['version'] as int);
+    d.revision = (out['revision'] as num).toInt();
+    d.baseHash = out['base_hash'] as String? ?? '';
+    _storage.savedEdit = edit;
+  }
+
   Future<bool> _saveLoop(StudyDocument d) async {
     try {
       if (_storage.recoveryBaseRead != null) {
         final remote = await widget.load() as Map;
         if (!_isOpenDocument(d)) return false;
-        if (_compareRecoveryBase(d, remote) == StudyRecoveryBase.changed) {
+        final match = await _compareRecoveryBase(d, remote);
+        if (!_isOpenDocument(d)) return false;
+        if (match == StudyRecoveryBase.changed) {
           _update(() => _status = l10n.studyPendingSave);
           await _checkpointRecoveryDraft(d);
           return false;
@@ -401,11 +417,10 @@ extension _CanvasStorage on StudyCanvasState {
         while (d.edit != _storage.savedEdit) {
           if (!_isOpenDocument(d)) return false;
           final edit = d.edit;
-          _update(() => _status = l10n.studySaving);
-          final payload = d.json(includeView: false);
-          Map out;
+          // The menu reads status when opened. Only an error changes its icon.
+          _status = l10n.studySaving;
           try {
-            out = await widget.save(payload) as Map;
+            await _saveRevision(d, edit);
           } on ApiError catch (e) {
             if (e.status != 409 || !_isOpenDocument(d)) rethrow;
             _storage.recoveryBaseRead = _RecoveryBaseRead.rejectedSave;
@@ -417,29 +432,20 @@ extension _CanvasStorage on StudyCanvasState {
               if (!identical(document, d)) return true;
               if (!_isOpenDocument(d)) return false;
             }
-            if (_compareRecoveryBase(d, remote) ==
-                StudyRecoveryBase.alreadySaved) {
+            final match = await _compareRecoveryBase(d, remote);
+            if (!_isOpenDocument(d)) return false;
+            if (match == StudyRecoveryBase.alreadySaved) {
               continue;
             }
             rethrow;
           }
-          if (!_isOpenDocument(d)) return false;
-          d.formatVersion = math.max(
-            d.formatVersion,
-            payload['version'] as int,
-          );
-          d.revision = (out['revision'] as num).toInt();
-          d.baseHash = out['base_hash'] as String? ?? '';
-          _storage.savedEdit = edit;
         }
         if (!_isOpenDocument(d)) return false;
         await _storage.recoveryDraft.clear();
         if (!_isOpenDocument(d)) return false;
       } while (d.edit != _storage.savedEdit);
-      _update(() {
-        _storage.saveError = null;
-        _status = l10n.studySaved;
-      });
+      _status = l10n.studySaved;
+      if (_storage.saveError != null) _update(() => _storage.saveError = null);
       return true;
     } catch (e) {
       if (!_isOpenDocument(d)) return false;
@@ -456,7 +462,7 @@ extension _CanvasStorage on StudyCanvasState {
     if (current == null) return;
     try {
       final saved = await _saveCanvasText(
-        jsonEncode(current.json()),
+        await widget.api.encodeCanvasText(current.saveSnapshot(includeView: true)),
         name: '学习画布-${widget.notebookId ?? widget.ctl.lectureId}.json',
         mime: 'application/json',
       );
@@ -468,7 +474,8 @@ extension _CanvasStorage on StudyCanvasState {
 }
 
 class _CanvasPersistence {
-  _CanvasPersistence(String key) : recoveryDraft = StudyRecoveryDraft(key);
+  _CanvasPersistence(String key, Api api)
+      : recoveryDraft = StudyRecoveryDraft(key, api.encodeCanvasText);
   Object? loadError, saveError;
   Timer? _saveTimer;
   Timer? syncCheck;
@@ -481,9 +488,9 @@ class _CanvasPersistence {
   Future<bool>? saving;
   int savedEdit = 0;
 
-  void scheduleSave(VoidCallback save) {
+  void scheduleSave(VoidCallback save, {Duration delay = const Duration(seconds: 1)}) {
     cancelSave();
-    _saveTimer = Timer(const Duration(seconds: 1), save);
+    _saveTimer = Timer(delay, save);
   }
 
   void cancelSave() => _saveTimer?.cancel();

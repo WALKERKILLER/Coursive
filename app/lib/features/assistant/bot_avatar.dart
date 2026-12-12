@@ -150,6 +150,21 @@ class _Pose {
   // The topper of [from] shrinks while the one of [shape] grows; 1 when settled.
   double morph = 1;
   late Float64List radii;
+
+  // A morph replaces the profile on each tick. Between morphs the shell
+  // stays fixed while breathing and gaze change only the paint transform.
+  (Float64List, double, Path)? _outline;
+
+  Path outline(double radius) {
+    final last = _outline;
+    if (last != null && identical(last.$1, radii) && last.$2 == radius) {
+      return last.$3;
+    }
+    final path = shapePath(radii, Rect.fromCircle(center: Offset.zero, radius: radius));
+    _outline = (radii, radius, path);
+    return path;
+  }
+
   String shape = kDefaultBotShape, from = kDefaultBotShape;
 }
 
@@ -470,7 +485,7 @@ class _BotPainter extends CustomPainter {
     final c = size.center(Offset.zero).translate(0, r * 0.12);
     final fine = size.shortestSide >= 44; // details that only read at larger sizes
     final f = _lerpFace(_faceOf(p.from), _faceOf(p.shape), p.morph);
-    final body = shapePath(p.radii, Rect.fromCircle(center: Offset.zero, radius: r));
+    final body = p.outline(r);
     final b = body.getBounds();
 
     // Contact shadow: tighter and darker when the body is down, fainter as it lifts.

@@ -1,10 +1,45 @@
 import 'dart:ui';
 
+import 'package:coursive/features/study_canvas/study_selection_geometry.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../lib/features/study_canvas/study_selection_geometry.dart';
-
 void main() {
+  test(
+    'link targets shrink between corners and face outward on rotated cards',
+    () {
+      const points = [
+        Offset(0, 0),
+        Offset(60, 0),
+        Offset(60, 120),
+        Offset(0, 120),
+      ];
+      expect(
+        studyLinkTarget(points, 0, 22),
+        const Rect.fromLTWH(22, -8, 16, 16),
+      );
+      expect(
+        studyLinkTarget(points, 0, 0),
+        const Rect.fromLTWH(12, -18, 36, 36),
+      );
+      expect(
+        studyLinkTarget(points, 1, 22),
+        const Rect.fromLTWH(42, 42, 36, 36),
+      );
+      final rotated = [for (final p in points) Offset(-p.dy * .1, p.dx * .1)];
+      expect(
+        studyLinkTarget(rotated, 0, 22),
+        const Rect.fromLTWH(0, -3, 12, 12),
+      );
+      expect(
+        studyLinkTarget(rotated, 2, 22),
+        const Rect.fromLTWH(-24, -3, 12, 12),
+      );
+      expect(
+        studyLinkTarget(List.filled(4, Offset.zero), 1, 22),
+        const Rect.fromLTWH(-6, -6, 12, 12),
+      );
+    },
+  );
   test(
     'every edge changes only its axis and keeps the opposite edge fixed',
     () {

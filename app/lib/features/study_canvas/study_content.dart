@@ -19,8 +19,8 @@ class StudyAnchor {
     this.quote = '',
     this.region,
     this.inkRegion,
-    this.strokeIds = const [],
-  });
+    List<String> strokeIds = const [],
+  }) : strokeIds = List.unmodifiable(strokeIds);
   final String id,
       objectId,
       kind,
@@ -123,9 +123,9 @@ class StudyBlock {
   StudyBlock copy() => StudyBlock(
     type: type,
     text: text,
-    items: items,
-    columns: columns,
-    rows: List.of(rows),
+    items: List.of(items),
+    columns: List.of(columns),
+    rows: [for (final row in rows) List.of(row)],
     language: language,
     hint: hint,
     answer: answer,

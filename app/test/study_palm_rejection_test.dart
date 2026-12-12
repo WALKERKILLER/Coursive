@@ -9,6 +9,66 @@ import 'support/study_ink.dart' show sheet;
 import 'support/study_pdf.dart' as pdf;
 
 void main() {
+  testWidgets('pinch and cancellation discard a pending blank tap', (t) async {
+    final key = await fixture.open(t, fixture.FixtureApi(sheet().json()));
+    final drawer = find.byKey(const ValueKey('canvas-drawer'));
+    await t.tap(find.byKey(const ValueKey('drawer-capsule')));
+    await t.pumpAndSettle();
+    const at = Offset(720, 540);
+    final first = await t.startGesture(at);
+    final second = await t.startGesture(at + const Offset(120, 0));
+    await second.up();
+    await first.up();
+    await t.pumpAndSettle();
+    expect(drawer, findsOneWidget);
+    final next = await t.startGesture(at);
+    await next.cancel();
+    final pen = await t.startGesture(at, kind: ui.PointerDeviceKind.stylus);
+    await pen.up();
+    await t.pumpAndSettle();
+    expect(drawer, findsOneWidget);
+    expect(key.currentState!.document!.strokes, hasLength(1));
+    await fixture.close(t);
+  });
+
+  for (final source in ['hover', 'pen up', 'pen tail']) {
+    testWidgets('$source on blank paper cannot dismiss the drawer', (t) async {
+      final key = await fixture.open(t, fixture.FixtureApi(sheet().json()));
+      final d = key.currentState!.document!;
+      final drawer = find.byKey(const ValueKey('canvas-drawer'));
+      await t.tap(find.byKey(const ValueKey('drawer-capsule')));
+      await t.pumpAndSettle();
+      expect(drawer, findsOneWidget);
+      const at = Offset(720, 540);
+      if (source == 'hover') {
+        await t.sendEventToBinding(
+          const PointerHoverEvent(
+            kind: ui.PointerDeviceKind.stylus,
+            position: at,
+          ),
+        );
+      } else {
+        final pen = await t.startGesture(
+          at,
+          kind: source == 'pen tail'
+              ? ui.PointerDeviceKind.invertedStylus
+              : ui.PointerDeviceKind.stylus,
+        );
+        await pen.up();
+      }
+      if (source != 'pen tail') await t.tapAt(at + const Offset(80, 0));
+      await t.pump(const Duration(milliseconds: 150));
+      await t.pumpAndSettle();
+      expect(drawer, findsOneWidget);
+      expect(d.camera, Offset.zero);
+      expect(d.strokes, hasLength(source == 'pen up' ? 1 : 0));
+      await t.tapAt(at + const Offset(80, 0));
+      await t.pumpAndSettle();
+      expect(drawer, findsNothing);
+      await fixture.close(t);
+    });
+  }
+
   testWidgets('hover does not block a fresh camera gesture or a title drag', (
     t,
   ) async {

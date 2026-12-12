@@ -50,42 +50,6 @@ class DropFixtureApi extends FixtureApi {
   }
 }
 
-class DelayedCanvasSaveApi extends FixtureApi {
-  DelayedCanvasSaveApi(super.doc);
-  Completer<void>? nextWrite;
-  Completer<void>? nextReply;
-  bool offline = false;
-  bool loseAcknowledgement = false;
-  int saveAttempts = 0;
-
-  @override
-  Future<dynamic> studyCanvas(String id) async {
-    if (offline) throw const SocketException('fixture offline');
-    return super.studyCanvas(id);
-  }
-
-  @override
-  Future<dynamic> saveStudyCanvas(
-    String id,
-    Map<String, dynamic> document,
-  ) async {
-    saveAttempts++;
-    final write = nextWrite;
-    final reply = nextReply;
-    nextWrite = null;
-    nextReply = null;
-    if (write != null) await write.future;
-    if (offline) throw const SocketException('fixture offline');
-    final saved = await super.saveStudyCanvas(id, document);
-    if (reply != null) await reply.future;
-    if (loseAcknowledgement) {
-      loseAcknowledgement = false;
-      throw const SocketException('fixture lost acknowledgement');
-    }
-    return saved;
-  }
-}
-
 class CountingStroke extends StudyStroke {
   CountingStroke(String id)
     : super(
@@ -100,9 +64,9 @@ class CountingStroke extends StudyStroke {
       );
   int paints = 0;
   @override
-  void paint(Canvas canvas, {bool dark = false}) {
+  void recordInk(Canvas canvas, {bool dark = false}) {
     paints++;
-    super.paint(canvas, dark: dark);
+    super.recordInk(canvas, dark: dark);
   }
 }
 
@@ -401,11 +365,18 @@ void main() {
     final card = key.currentState!.document!.cards.singleWhere((c) => c.id == 'rotate-card');
     await drag.moveTo(pivot + Offset(-v.dy * .25, v.dy));
     await t.pump();
-    expect(card.rotation, greaterThan(.2));
+    final rotatedTop = t.getCenter(find.byKey(const ValueKey('study-card-link-top')));
+    expect((rotatedTop - pivot).direction - (top - pivot).direction, greaterThan(.2));
+    expect(card.rotation, 0);
     await drag.moveTo(pivot + Offset(-v.dy * .05, v.dy));
     await drag.up();
     await t.pumpAndSettle();
     expect(card.rotation, 0);
+    final repeat = await t.startGesture(grip, kind: PointerDeviceKind.mouse);
+    await repeat.moveTo(pivot + Offset(-v.dy * .25, v.dy));
+    await repeat.up();
+    await t.pumpAndSettle();
+    expect(card.rotation, greaterThan(.2));
   });
 
   testWidgets('legacy microphone take shows its date and keeps its stored identity', (t) async {

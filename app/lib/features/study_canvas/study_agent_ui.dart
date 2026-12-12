@@ -394,8 +394,10 @@ class _ConnectionSurfaceState extends State<_ConnectionSurface>
         final point = e.localPosition + base.stage.topLeft;
         final radius = 9 / base.document.zoom;
         String? hit;
-        for (final route in base.visibleRoutes.values) {
-          if (!route.bounds.inflate(radius).contains(point)) continue;
+        final hitBox = Rect.fromCircle(center: point, radius: radius);
+        for (final edge in base.document.connectionsIn(hitBox)) {
+          final route = base.visibleRoutes[edge.id];
+          if (route == null || !route.bounds.inflate(radius).contains(point)) continue;
           if (_pathHit(route.path, point, radius) != null) {
             hit = route.link.id;
           }
@@ -460,12 +462,16 @@ class _ConnectionPainter extends CustomPainter {
   _ConnectionPainter(
     this.document,
     this.stage,
-    Listenable repaint,
+    Listenable? repaint,
     this.chrome,
     this.editingId,
     this.editingLabel,
-    this.draggingId,
-  ) : super(repaint: repaint);
+    this.draggingId, {
+    this.excluded,
+    this.moving,
+  }) : super(repaint: repaint);
+  final StudyTransformSession? excluded;
+  final StudyTransformSession? moving;
   final StudyDocument document;
   final Rect stage;
   final StudyChrome chrome;
@@ -477,15 +483,8 @@ class _ConnectionPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final d = document,
-        cards = {
-          for (final c in document.cards)
-            if (c.onCanvas && d.visible(c.layer)) c.id: c,
-        },
-        rects = {
-          for (final c in cards.values) c.id: c.visualBounds,
-          for (final o in document.pluginObjects) o.id: o.rect,
-        };
+    final d = document;
+    final endpoints = _ConnectionEndpoints(d, moving);
     canvas.save();
     canvas.translate(-stage.left, -stage.top);
     final viewport = stage;
@@ -493,15 +492,17 @@ class _ConnectionPainter extends CustomPainter {
       ..color = chrome.accent.withValues(alpha: .58)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.5 / d.zoom;
-    for (final child in d.cards) {
-      if (!child.derivedAsideCard) continue;
-      final b = rects[child.id];
+    final children = moving == null
+        ? d.derivedCards.where((c) => excluded?.derived.contains(c.id) != true)
+        : d.cardsById(moving!.derived);
+    for (final child in children) {
+      final b = endpoints.bounds(child.id);
       if (b == null) continue;
       for (final anchor in child.sources) {
         final a = anchor.kind == 'ink'
-            ? (d.linkedInkBounds(anchor.strokeIds, region: anchor.inkRegion) ??
+            ? (d.linkedInkBounds(anchor.strokeIds, region: anchor.inkRegion, project: moving?.inkBounds) ??
                   anchor.region)
-            : rects[anchor.objectId];
+            : endpoints.bounds(anchor.objectId);
         if (a == null || !a.expandToInclude(b).overlaps(viewport)) continue;
         final start = _edgeTowards(a, b.center),
             end = _edgeTowards(b, a.center);
@@ -523,7 +524,10 @@ class _ConnectionPainter extends CustomPainter {
     }
     visibleRoutes.clear();
     labelRects.clear();
-    for (final curve in _connectionPaths(d, cards, rects, viewport)) {
+    final links = moving != null
+        ? moving!.links
+        : d.connectionsIn(viewport).where((e) => excluded?.edgeIds.contains(e.id) != true);
+    for (final curve in _connectionPaths(d, endpoints, viewport, links: links)) {
       if (curve.link.id == draggingId) continue;
       visibleRoutes[curve.link.id] = (link: curve.link, path: curve.path, bounds: curve.path.getBounds());
       final selected = curve.link.id == editingId;
@@ -580,16 +584,28 @@ Offset _edgeTowards(Rect r, Offset toward) {
   return scale.isFinite ? r.center + delta * scale : r.center;
 }
 
+class _ConnectionEndpoints {
+  _ConnectionEndpoints(this.document, [this.moving]);
+  final StudyTransformSession? moving;
+  final StudyDocument document;
+  StudyCard? card(String id) {
+    final c = document.cardById(id);
+    if (c == null || !c.onCanvas || !document.visible(c.layer)) return null;
+    return moving?.cardIds.contains(id) == true ? moving!.projectedCard(c) : c;
+  }
+  Rect? bounds(String id) =>
+      card(id)?.visualBounds ?? document.pluginById(id)?.rect;
+}
+
 Iterable<({StudyConnection link, Path path, Offset end})> _connectionPaths(
   StudyDocument d,
-  Map<String, StudyCard> cards,
-  Map<String, Rect> rects,
+  _ConnectionEndpoints endpoints,
   Rect viewport, {Iterable<StudyConnection>? links}
 ) sync* {
-  for (final link in links ?? d.connections) {
-    final a = rects[link.from], b = rects[link.to];
+  for (final link in links ?? d.connectionsIn(viewport)) {
+    final a = endpoints.bounds(link.from), b = endpoints.bounds(link.to);
     if (a == null || b == null) continue;
-    final from = cards[link.from], to = cards[link.to];
+    final from = endpoints.card(link.from), to = endpoints.card(link.to);
     final start = from != null && link.fromEdge != null
         ? StudyCardTransform(from).edgeCenter(link.fromEdge!)
         : _edgeTowards(a, b.center);
@@ -615,19 +631,11 @@ Iterable<({StudyConnection link, Path path, Offset end})> _connectionPaths(
   StudyDocument d,
   Offset point,
 ) {
-  final cards = {
-    for (final c in d.cards)
-      if (c.onCanvas && d.visible(c.layer)) c.id: c,
-  };
-  final rects = {
-    for (final c in cards.values) c.id: c.visualBounds,
-    for (final o in d.pluginObjects) o.id: o.rect,
-  };
   final radius = 10 / d.zoom;
   final area = Rect.fromCircle(center: point, radius: radius);
   ({StudyConnection link, bool fromEnd, Offset fixedPoint})? hit;
   double nearest = double.infinity;
-  for (final curve in _connectionPaths(d, cards, rects, area)) {
+  for (final curve in _connectionPaths(d, _ConnectionEndpoints(d), area)) {
     if (!curve.path.getBounds().inflate(radius).contains(point)) continue;
     final position = _pathHit(curve.path, point, radius);
     if (position == null || position.distanceSquared > nearest) continue;

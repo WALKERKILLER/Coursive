@@ -94,8 +94,11 @@ void main() {
         await t.runAsync(() async {
           restoring = (button.onPressed! as Future<void> Function())();
           if (mode == 'success') {
+            // The ZIP can disappear before its delete Future resumes. Wait
+            // for the preview route so the next pump builds the dialog.
+            final navigator = t.state<NavigatorState>(find.byType(Navigator));
             final limit = DateTime.now().add(const Duration(seconds: 5));
-            while (staged.existsSync() && DateTime.now().isBefore(limit)) {
+            while (!navigator.canPop() && DateTime.now().isBefore(limit)) {
               await Future<void>.delayed(const Duration(milliseconds: 10));
             }
           } else {
