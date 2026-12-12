@@ -10,6 +10,61 @@ import 'package:coursive/features/player/pdf_dock.dart';
 import 'support/pdf_dock.dart';
 
 void main() {
+  for (final direction in TextDirection.values) {
+    testWidgets('pen hits the restored page before layout in $direction', (
+      t,
+    ) async {
+      final pdf = TestPDF();
+      addTearDown(pdf.close);
+      late ScrollPosition position;
+      await t.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Directionality(
+              textDirection: direction,
+              child: Transform.rotate(
+                angle: .12,
+                child: PDFDock(
+                  pdf: pdf,
+                  horizontal: true,
+                  embedded: true,
+                  onPenDown: () => position.jumpTo(0),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      final pages = find.byType(PageView);
+      position = t
+          .state<ScrollableState>(
+            find.descendant(of: pages, matching: find.byType(Scrollable)),
+          )
+          .position;
+      final at = t.getCenter(pages);
+      final hand = await t.startGesture(at, pointer: 40);
+      final delta = Offset(direction == TextDirection.ltr ? -64 : 64, 0);
+      await hand.moveBy(delta);
+      await hand.moveBy(delta);
+      await t.pump(const Duration(milliseconds: 35));
+      expect(position.pixels, greaterThan(40));
+      final nib = await t.startGesture(
+        at,
+        pointer: 41,
+        kind: ui.PointerDeviceKind.stylus,
+      );
+      await nib.up();
+      await hand.up();
+      await t.pumpAndSettle();
+      expect(position.pixels, 0);
+      final mark = pdf.strokes.single;
+      expect(mark.page, 1);
+      expect((mark.points.first - const Offset(.5, .5)).distance, lessThan(1e-6));
+      await t.pumpWidget(const SizedBox());
+    });
+  }
+
   test(
     'PDF saves append only new ink and replace after erase or reorder',
     () async {

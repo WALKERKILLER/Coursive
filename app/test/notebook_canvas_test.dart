@@ -526,6 +526,27 @@ void main() {
     await next.up();
     expect(pdf.strokes, hasLength(2));
     await t.pump(const Duration(milliseconds: 160));
+    final reference = pdf.strokes.last;
+    final hand = await t.startGesture(center, pointer: 704);
+    await hand.moveBy(const Offset(0, -35));
+    await hand.moveBy(const Offset(0, -28));
+    await t.pump(const Duration(milliseconds: 35));
+    expect(activeScroll.pixels, greaterThan(savedOffset));
+    final nib = await t.startGesture(
+      center,
+      pointer: 705,
+      kind: PointerDeviceKind.stylus,
+    );
+    await t.pump();
+    await nib.moveBy(const Offset(38, 4));
+    await nib.up();
+    await hand.up();
+    expect(activeScroll.pixels, closeTo(savedOffset, 1));
+    expect(pdf.strokes, hasLength(3));
+    expect(pdf.strokes.last.page, reference.page);
+    expect(pdf.strokes.last.points.first, reference.points.first);
+    expect(pdf.strokes.last.points.last, reference.points.last);
+    await t.pump(const Duration(milliseconds: 160));
     final a = await t.startGesture(center - const Offset(60, 0), pointer: 51);
     final b = await t.startGesture(center + const Offset(60, 0), pointer: 52);
     await t.pump();

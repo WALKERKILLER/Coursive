@@ -8,6 +8,7 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:path/path.dart' as path;
 
@@ -508,6 +509,27 @@ class PDFDockState extends State<PDFDock> with WidgetsBindingObserver {
   bool get _mouseInk =>
       widget.erasing || _localErase || (widget.allowMouseInk && _mousePen);
 
+  // A pen can roll back a touch scroll between frames. jumpTo has updated
+  // the scroll position, but the sheet may still carry the old paint offset.
+  // Use its offset within the document for both hit testing and the stroke.
+  Matrix4? _screenToSheet(RenderBox box) {
+    final view = RenderAbstractViewport.maybeOf(box);
+    if (widget.singlePage != null || view is! RenderViewport) {
+      return Matrix4.tryInvert(box.getTransformTo(null));
+    }
+    final sheet = box.getTransformTo(view);
+    final leading = view.getOffsetToReveal(box, 0).offset - view.offset.pixels;
+    final vertical = view.axis == Axis.vertical;
+    final extent = vertical
+        ? view.size.height - box.size.height
+        : view.size.width - box.size.width;
+    final start = axisDirectionIsReversed(view.axisDirection)
+        ? extent - leading
+        : leading;
+    sheet.setEntry(vertical ? 1 : 0, 3, start);
+    return Matrix4.tryInvert(view.getTransformTo(null)..multiply(sheet));
+  }
+
   // Scrollable temporarily ignores its descendants during an active drag.
   // Resolve the page above that boundary so a pen can always take over.
   void _down(PointerDownEvent e) {
@@ -521,9 +543,11 @@ class PDFDockState extends State<PDFDock> with WidgetsBindingObserver {
     for (final sheet in _sheets) {
       final box = sheet.context.findRenderObject() as RenderBox?;
       if (box == null || !box.attached || !box.hasSize) continue;
-      final local = box.globalToLocal(e.position);
+      final toSheet = _screenToSheet(box);
+      if (toSheet == null) continue;
+      final local = MatrixUtils.transformPoint(toSheet, e.position);
       if (!box.size.contains(local)) continue;
-      sheet._start(e, box);
+      sheet._start(e, box.size, toSheet);
       return;
     }
   }
@@ -955,13 +979,10 @@ class _PDFSheetState extends State<_PDFSheet> {
     );
   }
 
-  void _start(PointerDownEvent e, RenderBox box) {
+  void _start(PointerDownEvent e, Size size, Matrix4 toSheet) {
     pointer = e.pointer;
-    _toPaper = Matrix4.inverted(box.getTransformTo(null));
-    _paper = Size(
-      box.size.width / (1 + widget.pdf.margin / 100),
-      box.size.height,
-    );
+    _toPaper = toSheet;
+    _paper = Size(size.width / (1 + widget.pdf.margin / 100), size.height);
     erase = widget.erasing || temporaryEraser(e, buttons: widget.penButtons);
     _inkCurve.reset();
     live = [_point(e)];
