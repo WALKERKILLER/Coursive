@@ -1,5 +1,44 @@
 part of 'study_document.dart';
 
+// Readers draw individual document strokes. The canvas records batches via
+// recordInk instead, so recording a batch never populates this cache.
+class _StrokePictures {
+  static const _limit = 2048;
+  Map<StudyStroke, (Picture, bool)>? _live = Map.identity();
+  late final handle = WeakReference(this);
+
+  void paint(Canvas canvas, StudyStroke ink, bool dark) {
+    final entries = _live;
+    if (entries == null) {
+      ink.recordInk(canvas, dark: dark);
+      return;
+    }
+    final old = entries[ink];
+    if (old != null && old.$2 == dark) {
+      canvas.drawPicture(old.$1);
+      return;
+    }
+    if (old != null) remove(ink);
+    if (entries.length >= _limit) remove(entries.keys.first);
+    final recorder = PictureRecorder();
+    ink.recordInk(Canvas(recorder), dark: dark);
+    final picture = recorder.endRecording();
+    entries[ink] = (picture, dark);
+    canvas.drawPicture(picture);
+  }
+
+  void remove(StudyStroke ink) => _live?.remove(ink)?.$1.dispose();
+
+  void dispose() {
+    final entries = _live;
+    if (entries == null) return;
+    _live = null;
+    for (final entry in entries.values) {
+      entry.$1.dispose();
+    }
+  }
+}
+
 class _IndexedStrokes extends SpatialList<StudyStroke> {
   _IndexedStrokes(Iterable<StudyStroke> values)
     : super(
@@ -10,6 +49,7 @@ class _IndexedStrokes extends SpatialList<StudyStroke> {
     addAll(values);
   }
   final _anchors = <String, Set<String>>{}, _gestures = <String, Set<String>>{};
+  final pictures = _StrokePictures();
   int pointCount = 0;
   Iterable<StudyStroke> anchored(String id) =>
       ordered(_anchors[id] ?? const []);
@@ -18,6 +58,7 @@ class _IndexedStrokes extends SpatialList<StudyStroke> {
 
   @override
   void attached(StudyStroke value) {
+    if (value.points.length <= 65) value._pictures = pictures.handle;
     pointCount += value.points.length;
     (_anchors[value.anchor] ??= {}).add(value.id);
     (_gestures[value.gesture] ??= {}).add(value.id);
@@ -25,6 +66,8 @@ class _IndexedStrokes extends SpatialList<StudyStroke> {
 
   @override
   void detached(StudyStroke value) {
+    pictures.remove(value);
+    if (value._pictures?.target == pictures) value._pictures = null;
     pointCount -= value.points.length;
     _anchors[value.anchor]?.remove(value.id);
     _gestures[value.gesture]?.remove(value.id);

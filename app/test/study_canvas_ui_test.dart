@@ -100,9 +100,9 @@ class CountingStroke extends StudyStroke {
       );
   int paints = 0;
   @override
-  void paint(Canvas canvas, {bool dark = false}) {
+  void recordInk(Canvas canvas, {bool dark = false}) {
     paints++;
-    super.paint(canvas, dark: dark);
+    super.recordInk(canvas, dark: dark);
   }
 }
 

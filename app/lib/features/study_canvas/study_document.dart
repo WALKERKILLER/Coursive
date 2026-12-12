@@ -469,7 +469,21 @@ class StudyStroke {
     brush: brush,
   );
 
+  // A stroke may outlive its document in history. Borrow the last attached
+  // collection's renderer without keeping it or the other strokes alive.
+  WeakReference<_StrokePictures>? _pictures;
+
   void paint(Canvas canvas, {bool dark = false}) {
+    final pictures = _pictures?.target;
+    if (pictures == null) {
+      recordInk(canvas, dark: dark);
+    } else {
+      pictures.paint(canvas, this, dark);
+    }
+  }
+
+  /// Record the original samples once, into either a batch or a direct replay.
+  void recordInk(Canvas canvas, {bool dark = false}) {
     paintInk(
       canvas,
       points,
@@ -708,7 +722,10 @@ class StudyDocument extends ChangeNotifier {
 
   _IndexedStrokes _ink = _IndexedStrokes(const []);
   List<StudyStroke> get strokes => _ink;
-  set strokes(List<StudyStroke> value) => _ink = _IndexedStrokes(value);
+  set strokes(List<StudyStroke> value) {
+    _ink.pictures.dispose();
+    _ink = _IndexedStrokes(value);
+  }
   Rect? linkedInkBounds(Iterable<String> ids, {Rect? region, Rect Function(StudyStroke)? project}) {
     Rect? bounds;
     for (final id in ids) {
@@ -861,6 +878,7 @@ class StudyDocument extends ChangeNotifier {
 
   @override
   void dispose() {
+    _ink.pictures.dispose();
     _cards.release();
     _plugins.boundsChanged = null;
     super.dispose();

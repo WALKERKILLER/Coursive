@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'dart:isolate';
 import 'dart:ui';
 
 import 'package:coursive/features/study_canvas/canvas_ink_pictures.dart';
@@ -22,13 +24,147 @@ class _Trace extends StudyStroke {
       );
   int paints = 0;
   @override
-  void paint(Canvas canvas, {bool dark = false}) {
+  void recordInk(Canvas canvas, {bool dark = false}) {
     paints++;
-    super.paint(canvas, dark: dark);
+    super.recordInk(canvas, dark: dark);
   }
 }
 
 void main() {
+  test('reader replay survives shared strokes leaving either document', () {
+    final recorder = PictureRecorder(), ink = _Trace('one', 8);
+    final canvas = Canvas(recorder);
+    final a = StudyDocument()..strokes.add(ink);
+    ink.paint(canvas);
+    final b = StudyDocument()..strokes.add(ink);
+    ink.paint(canvas);
+    expect(ink.paints, 2);
+    a.strokes.clear();
+    ink.paint(canvas);
+    expect(ink.paints, 2);
+    a.strokes.add(ink);
+    ink.paint(canvas);
+    a.dispose();
+    ink.paint(canvas);
+    expect(ink.paints, 4);
+    b.dispose();
+    recorder.endRecording().dispose();
+  });
+
+  test(
+    'replaying a stroke after undo preserves pixels and detached JSON',
+    () async {
+      final doc = StudyDocument();
+      addTearDown(doc.dispose);
+      final stroke = _Trace('shared', 22);
+      doc.addStroke(stroke);
+
+      Future<List<int>> render({required bool raw, required bool dark}) async {
+        final recorder = PictureRecorder();
+        final canvas = Canvas(recorder)
+          ..drawColor(const Color(0xffdddddd), BlendMode.src)
+          ..translate(2, 2)
+          ..scale(1.25);
+        if (raw) {
+          stroke.recordInk(canvas, dark: dark);
+        } else {
+          stroke.paint(canvas, dark: dark);
+        }
+        final picture = recorder.endRecording();
+        final image = await picture.toImage(36, 20);
+        final data = await image.toByteData();
+        image.dispose();
+        picture.dispose();
+        return data!.buffer.asUint8List();
+      }
+
+      for (final dark in [false, false, true, true]) {
+        final expected = await render(raw: true, dark: dark);
+        expect(await render(raw: false, dark: dark), orderedEquals(expected));
+      }
+      await doc.undo();
+      expect(doc.strokes, isEmpty);
+      doc.redo();
+      expect(doc.strokes.single, same(stroke));
+      final expected = await render(raw: true, dark: true);
+      expect(await render(raw: false, dark: true), orderedEquals(expected));
+      final snapshot = doc.saveSnapshot();
+      expect(
+        await Isolate.run(() => jsonEncode(snapshot)),
+        jsonEncode(doc.json(includeView: false)),
+      );
+    },
+  );
+
+  test('direct reader pictures retire with each stroke or the document', () {
+    final recorder = PictureRecorder(), ink = _Trace('s', 65);
+    final canvas = Canvas(recorder), doc = StudyDocument();
+    final captured = <Picture>[];
+    final previous = Picture.onCreate;
+    Picture.onCreate = (picture) {
+      captured.add(picture);
+      previous?.call(picture);
+    };
+    addTearDown(() {
+      Picture.onCreate = previous;
+      recorder.endRecording().dispose();
+    });
+    doc.strokes.add(ink);
+    ink.paint(canvas);
+    ink.paint(canvas);
+    expect(ink.paints, 1);
+    final light = captured.single;
+    ink.paint(canvas, dark: true);
+    expect(light.debugDisposed, isTrue);
+    final dark = captured.last;
+    doc.strokes.removeAt(0);
+    expect(dark.debugDisposed, isTrue);
+    doc.strokes.add(ink);
+    ink.paint(canvas);
+    final rebound = captured.last;
+    doc.strokes = [ink];
+    expect(rebound.debugDisposed, isTrue);
+    ink.paint(canvas);
+    doc.dispose();
+    expect(captured.length, 4);
+    expect(captured.every((picture) => picture.debugDisposed), isTrue);
+    ink.paint(canvas);
+    expect(captured.length, 4);
+  });
+
+  test('bounded reader replay does not duplicate batch or oversized ink', () {
+    final recorder = PictureRecorder();
+    final canvas = Canvas(recorder), doc = StudyDocument();
+    final ink = List.generate(2049, (i) => _Trace('r$i', 3));
+    final long = _Trace('legacy', 66);
+    doc.strokes.addAll([...ink, long]);
+    final created = <Picture>[];
+    final previous = Picture.onCreate;
+    Picture.onCreate = (p) {
+      created.add(p);
+      previous?.call(p);
+    };
+    addTearDown(() {
+      Picture.onCreate = previous;
+      recorder.endRecording().dispose();
+    });
+    final batch = CanvasInkPictures();
+    batch.paint(canvas, [(ink.first, false), (ink.last, false)]);
+    expect(created.length, 1);
+    batch.clear();
+    expect(created.single.debugDisposed, isTrue);
+    long.paint(canvas);
+    expect(created.length, 1);
+    for (final stroke in ink) {
+      stroke.paint(canvas);
+    }
+    expect(created.length, 2050);
+    expect(created[1].debugDisposed, isTrue);
+    expect(created.skip(2).any((p) => p.debugDisposed), isFalse);
+    doc.dispose();
+    expect(created.every((p) => p.debugDisposed), isTrue);
+  });
+
   test(
     'pictures reuse ordered ranges only while all identities and tones match',
     () {

@@ -36,7 +36,7 @@ class CanvasInkPictures {
       final row = ink[i];
       // Oversize legacy highlighters must still composite in a single pass.
       if (row.$1.points.length > maxPoints || maxPictures < 1) {
-        row.$1.paint(c, dark: row.$2);
+        row.$1.recordInk(c, dark: row.$2);
         i++;
         continue;
       }
@@ -68,7 +68,7 @@ class CanvasInkPictures {
       }
       keys.add(key);
       samples += row.$1.points.length;
-      row.$1.paint(canvas, dark: row.$2);
+      row.$1.recordInk(canvas, dark: row.$2);
     }
     while (_entries.length >= maxPictures || _points + samples > maxPoints) {
       _release(_entries.remove(_entries.keys.first)!);
