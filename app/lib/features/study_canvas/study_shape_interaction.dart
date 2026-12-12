@@ -17,7 +17,7 @@ extension _StudyShapeInteraction on StudyCanvasState {
   void _watchShape(PointerEvent event) {
     if (!_presets[_presetIndex].shapeAssist ||
         _contacts.holding ||
-        _pressureTimer != null ||
+        _inkGesture.press.pending ||
         _shape != null ||
         !_ink) {
       _cancelShapeHold();
@@ -34,7 +34,7 @@ extension _StudyShapeInteraction on StudyCanvasState {
       _shapeTimer = null;
       if (!mounted ||
           _drawingPointer != pointer ||
-          _pressureTimer != null ||
+          _inkGesture.press.pending ||
           ModalRoute.of(context)?.isCurrent == false ||
           _inkGesture.points.length < 3) {
         return;

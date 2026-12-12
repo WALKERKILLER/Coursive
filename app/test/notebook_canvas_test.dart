@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart' show PointerHoverEvent;
 import 'package:flutter/services.dart';
 
 import 'package:coursive/features/player/pdf_dock.dart';
@@ -499,6 +500,33 @@ void main() {
     final actual = canvasKey.currentState!.document!;
     final center = t.getCenter(list);
     final savedOffset = activeScroll.pixels;
+    // The dock and paper share ownership of the same touch sequence.
+    await t.sendEventToBinding(PointerHoverEvent(
+      position: center, kind: PointerDeviceKind.stylus,
+    ));
+    await t.dragFrom(center, const Offset(0,-60));
+    await t.pump();
+    expect(activeScroll.pixels, closeTo(savedOffset, 1));
+    await t.pump(const Duration(milliseconds: 160));
+    final palm = await t.startGesture(center, pointer: 701);
+    await palm.moveBy(const Offset(0,-35));
+    await palm.moveBy(const Offset(0,-28));
+    expect(activeScroll.pixels, greaterThan(savedOffset));
+    final pen = await t.startGesture(center, pointer:702, kind: PointerDeviceKind.stylus);
+    await t.pump();
+    expect(activeScroll.pixels, closeTo(savedOffset, 1));
+    expect(t.state<PDFDockState>(reader).writing, isTrue);
+    await pen.moveBy(const Offset(38, 4));
+    await pen.up();
+    await palm.up();
+    expect(pdf.strokes, hasLength(2));
+    final next = await t.startGesture(center, pointer:703, kind:PointerDeviceKind.stylus);
+    expect(t.state<PDFDockState>(reader).writing, isTrue);
+    await t.sendKeyEvent(LogicalKeyboardKey.escape);
+    expect(t.state<PDFDockState>(reader).writing, isFalse);
+    await next.up();
+    expect(pdf.strokes, hasLength(2));
+    await t.pump(const Duration(milliseconds: 160));
     final a = await t.startGesture(center - const Offset(60, 0), pointer: 51);
     final b = await t.startGesture(center + const Offset(60, 0), pointer: 52);
     await t.pump();
@@ -508,6 +536,11 @@ void main() {
     expect(actual.zoom, greaterThan(1.45));
     expect(activeScroll.pixels, closeTo(savedOffset, 1));
     await a.up();
+    final release = actual.camera;
+    await b.moveBy(const Offset(24,12));
+    await t.pump();
+    expect((actual.camera-release-const Offset(24,12)).distance,lessThan(.001));
+    expect(activeScroll.pixels, closeTo(savedOffset, 1));
     await b.up();
     await t.pumpAndSettle();
     await t.pumpWidget(const SizedBox());

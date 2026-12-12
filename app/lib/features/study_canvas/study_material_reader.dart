@@ -239,7 +239,7 @@ extension _StudyMaterialReader on StudyCanvasState {
         key: ValueKey('study-image-reader/${card.id}'),
         image: NetworkImage(widget.api.fileUrl(card.path)), document: d, card: card,
         border: _selection.contains(card.id) ? 2 : 1, color: _color,
-        width: _penWidth, brush: _brush, pressure: _pressure,
+        width: _penWidth, brush: _brush, pressure: (event) => penPressure(event, pencil: _brush.family == 'pencil'),
         onLimit: () => _toast(l10n.studyInkLimit),
       ),
       'conversation' => Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 540), child: _cardBody(d, card))),

@@ -582,42 +582,12 @@ extension _CanvasScene on StudyCanvasState {
                                   child: CustomPaint(
                                     painter: _InkTail(
                                       document: d,
-                                      points: () =>
-                                          _shapePreview ??
-                                          (_predicted.isEmpty
-                                              ? _inkGesture.points
-                                              : [
-                                                  ..._inkGesture.points.skip(
-                                                    _inkGesture.prefixEnd,
-                                                  ),
-                                                  ..._predicted,
-                                                ]),
-                                      start: () => _predicted.isEmpty
-                                          ? _inkGesture.prefixEnd
-                                          : 0,
-                                      color: () =>
-                                          _dark &&
-                                              !studyOnPrintedPage(
-                                                d.cardById(_anchor)?.type,
-                                              )
-                                          ? inkOnDark(
-                                              _gestureColor,
-                                              _tool == StudyTool.highlighter
-                                                  ? 'highlighter'
-                                                  : 'pen',
-                                            )
-                                          : _gestureColor,
-                                      width: () => _gestureWidth,
-                                      brush: () => _gestureBrush,
-                                      darkPaper: () =>
-                                          _dark &&
-                                          !studyOnPrintedPage(
-                                            d.cardById(_anchor)?.type,
-                                          ),
-                                      tool: () => _tool,
+                                      gesture: _inkGesture,
+                                      prediction: () => _predicted,
+                                      shape: () => _shapePreview,
+                                      dark: _dark,
                                       repaint: Listenable.merge([
                                         _live,
-                                        _scene,
                                         _camera,
                                       ]),
                                     ),
@@ -656,9 +626,11 @@ extension _CanvasScene on StudyCanvasState {
                 ),
               ),
             )),
-            if (widget.standalone && !_newText && d.cards.isEmpty &&
+            if (widget.standalone) ValueListenableBuilder(
+              valueListenable:_inkGesture.controls,
+              builder: (_,_,_) => !_newText && d.cards.isEmpty &&
                 d.strokes.isEmpty && d.pluginObjects.isEmpty && d.connections.isEmpty &&
-                _activeDeskDraft == null)
+                _activeDeskDraft == null ?
               Center(child: IgnorePointer(child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: Space.xxl),
                 child: Text(switch (defaultTargetPlatform) {
@@ -667,7 +639,7 @@ extension _CanvasScene on StudyCanvasState {
                 }, textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                     color: Theme.of(context).colorScheme.onSurfaceVariant)),
-              ))),
+              ))) : const SizedBox.shrink()),
             if (Platform.isMacOS)
               const Positioned(
                 top: 0,
@@ -681,18 +653,22 @@ extension _CanvasScene on StudyCanvasState {
             if (_activeDeskDraft case final draft?) _deskOverlay(draft, d),
             if (_deskReading.isNotEmpty) _deskReadingOverlay(d),
             _HoldCue(at: _contacts.holdCue),
-            _DockGroup(topInset: _topBarsBottom + 8, children: [_penDock()]),
-            if (_tool != StudyTool.pan &&
-                (_tool == StudyTool.select ||
-                    _tool == StudyTool.region ||
-                    (_wholeCardSelected && _drawingPointer == null)))
-              _rotationHandle(),
-            if (_singleFrameCard case final card? when !_snapshotting)
-              _overviewActions(d, card),
-            _cardLinkPreview(d),
-            if (_editingConnectionId != null && _tool == StudyTool.select)
-              _connectionControls(d),
-            _fixedTopBars(),
+            ValueListenableBuilder(
+              valueListenable: _inkGesture.controls,
+              builder: (_,_,_) => Stack(fit: StackFit.expand, children: [
+                _DockGroup(topInset: _topBarsBottom + 8, children: [_penDock()]),
+                if (_tool != StudyTool.pan &&
+                    (_tool == StudyTool.select || _tool == StudyTool.region ||
+                        (_wholeCardSelected && _drawingPointer == null)))
+                  _rotationHandle(),
+                if (_singleFrameCard case final card? when !_snapshotting)
+                  _overviewActions(d,card),
+                _cardLinkPreview(d),
+                if (_editingConnectionId != null && _tool == StudyTool.select)
+                  _connectionControls(d),
+                _fixedTopBars(),
+              ]),
+            ),
             if (!_selectionToolbarDocked) _selectionToolbar(),
             if (!widget.standalone) _shelf(),
             if (_showZoomControls)

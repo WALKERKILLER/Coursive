@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../core/stylus_contact.dart';
+
 enum CanvasGesture {
   idle,
   speculativeTouch,
@@ -19,10 +21,6 @@ enum CanvasGesture {
 }
 
 enum ContactDecision { route, blocked, pinch }
-
-bool isCanvasPen(PointerEvent e) =>
-    e.kind == PointerDeviceKind.stylus ||
-    e.kind == PointerDeviceKind.invertedStylus;
 
 /// Owns the camera contact sequence and its right to displace a nested reader.
 /// Roles are exclusive. A provisional finger may move its target immediately,
@@ -68,7 +66,7 @@ class CanvasGestureArbiter implements GestureArenaMember {
 
   Offset? _hover;
   void hover(PointerHoverEvent e) {
-    if (!isCanvasPen(e) || _pen != null) return;
+    if (!isPen(e) || _pen != null) return;
     _hover = e.localPosition;
     _protect();
   }
@@ -92,6 +90,15 @@ class CanvasGestureArbiter implements GestureArenaMember {
     });
   }
 
+  void claimInk(PointerEvent e, CanvasGesture role) {
+    if (isPen(e)) {
+      GestureBinding.instance.gestureArena
+          .add(e.pointer, this)
+          .resolve(GestureDisposition.accepted);
+    }
+    claim(role);
+  }
+
   void _capture(int pointer) {
     _arenas.remove(pointer)?.resolve(GestureDisposition.accepted);
   }
@@ -113,7 +120,7 @@ class CanvasGestureArbiter implements GestureArenaMember {
       _capture(id);
       return ContactDecision.blocked;
     }
-    if (isCanvasPen(e)) {
+    if (isPen(e)) {
       _pen = id;
       _hover = null;
       _guard?.cancel();

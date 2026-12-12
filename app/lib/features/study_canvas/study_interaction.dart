@@ -17,7 +17,6 @@ extension _StudyInteraction on StudyCanvasState {
 
   void _startErase(Offset local, Offset p, {StudyStroke? prefix}) {
     document!.beginErase(prefix: prefix);
-    _contacts.claim(CanvasGesture.inkErasing);
     if (_selectionReady || _selection.isNotEmpty) {
       _update(() {
         _selectionReady = false;
@@ -39,52 +38,15 @@ extension _StudyInteraction on StudyCanvasState {
   // Erase is a press-and-hold at touchdown. Once the pen has travelled,
   // endpoint holds belong to shape recognition, even with heavy pressure.
   void _watchPressure(PointerEvent e) {
-    if (_pressureStart != null &&
-        (e.localPosition - _pressureStart!).distance > 6) {
-      _pressureStart = null;
-    }
-    if (_pressureStart == null ||
-        !_pressureEraser ||
-        _shape != null ||
-        e.kind != PointerDeviceKind.stylus ||
-        e.pressureMax <= e.pressureMin ||
-        _pressure(e) < _pressureThreshold) {
-      _pressureTimer?.cancel();
-      _pressureTimer = null;
-      _pressureOrigin = null;
-      return;
-    }
-    if (_pressureOrigin != null &&
-        (e.localPosition - _pressureOrigin!).distance <= 6) {
-      return;
-    }
-    _pressureTimer?.cancel();
-    _pressureOrigin = e.localPosition;
-    _pressureKeep = math.max(0, _inkGesture.points.length - 1);
-    final pointer = e.pointer;
-    _pressureTimer = Timer(const Duration(milliseconds: 380), () {
-      _pressureTimer = null;
-      if (!mounted || _drawingPointer != pointer || _pressureOrigin == null) {
-        return;
-      }
+    final pointer = e.pointer, keep = _inkGesture.points.length - 1;
+    _inkGesture.press.observe(e, _pressureEraser ? _pressureThreshold : null, () {
       final local = _contacts.pointers[pointer];
-      if (local == null) return;
-      final d = document!;
-      _contacts.cancelCardHold();
+      if (!mounted || _drawingPointer != pointer || local == null) return;
       _resetShape();
-      final prefix = _pressureKeep <= 1 ? null : StudyStroke(
-        id: studyId(),
-        layer: d.activeLayer,
-        points: _inkGesture.points.take(_pressureKeep).toList(),
-        color: _gestureColor,
-        width: _gestureWidth,
-        brush: _gestureBrush,
-        tool: _tool == StudyTool.highlighter ? 'highlighter' : 'pen',
-        anchor: _anchor,
-        page: d.inkPage(_anchor),
-      );
-      _inkGesture.points = [];
-      _inkGesture.clearPrefix();
+      final prefix = keep <= 1 ? null :
+          _inkGesture.stroke(document!,_inkGesture.points.take(keep).toList());
+      _inkGesture.clear();
+      _contacts.claim(CanvasGesture.inkErasing);
       _startErase(local, _world(local), prefix: prefix);
       _scene.value++;
       _live.value++;

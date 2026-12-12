@@ -293,10 +293,8 @@ extension _CanvasStorage on StudyCanvasState {
     }
     _storage.scheduleSave(_saveWhenIdle);
     _scene.value++;
-    if (_status != l10n.studyPendingSave ||
-        (!_committingPlainInk && !_erasing)) {
-      _update(() => _status = l10n.studyPendingSave);
-    }
+    _status = l10n.studyPendingSave;
+    if (_drawingPointer == null && !_erasing) _update(() {});
   }
 
   void _saveWhenIdle() {

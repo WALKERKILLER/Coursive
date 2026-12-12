@@ -32,18 +32,6 @@ extension _CanvasInput on StudyCanvasState {
     }
   }
 
-  // Repainting the ink is sufficient between consecutive strokes on the same
-  // surface. A selection, sidebar, history change or tool switch needs chrome.
-  bool _sameInkSurface(String anchor) =>
-      !_selectionReady &&
-      !_wholeCardSelected &&
-      _shelfTab == null &&
-      (anchor.isEmpty
-          ? _selection.isEmpty
-          : _selection.length == 1 &&
-                _selection.contains(anchor) &&
-                _detail.objectId == anchor);
-
   bool _selectsPdf(String id) =>
       _tool == StudyTool.region ||
       (_tool == StudyTool.select &&
@@ -157,6 +145,11 @@ extension _CanvasInput on StudyCanvasState {
     _update(() {});
   }
 
+  void _preemptTouch() {
+    if (_contacts.touchPointers.isEmpty) return;
+    _cancelInteraction(rollback: _contacts.state == CanvasGesture.speculativeTouch);
+  }
+
   void _down(PointerDownEvent e) {
     final d = document!;
     if (_editingConnectionId != null) _dismissConnection();
@@ -165,11 +158,7 @@ extension _CanvasInput on StudyCanvasState {
         _contacts.controlPointers.contains(e.pointer)) {
       return;
     }
-    if (isCanvasPen(e) && _contacts.touchPointers.isNotEmpty) {
-      _cancelInteraction(
-        rollback: _contacts.state == CanvasGesture.speculativeTouch,
-      );
-    }
+    if (isPen(e)) _preemptTouch();
     final point = _world(e.localPosition);
     final card = d.cardAt(point);
     _drawerBlankTap =
@@ -206,7 +195,7 @@ extension _CanvasInput on StudyCanvasState {
     if (_tool == StudyTool.select &&
         !pan &&
         card == null &&
-        !isCanvasPen(e) &&
+        !isPen(e) &&
         _beginConnectionPress(e, d, point)) {
       _contacts.claim(CanvasGesture.connectionDragging);
       _clearSelection();
@@ -314,13 +303,11 @@ extension _CanvasInput on StudyCanvasState {
   }
 
   void _beginInk(PointerDownEvent e, Offset point, StudyCard? card) {
-    final d = document!, stylus = isCanvasPen(e);
+    final d = document!, stylus = isPen(e);
     final switchToPen = _tool == StudyTool.select && stylus;
     if (switchToPen) _tool = _brushTool;
-    final temporary =
-        e.kind == PointerDeviceKind.invertedStylus ||
-        (_penButtons && stylus && (e.buttons & kPrimaryStylusButton) != 0);
-    if (_tool == StudyTool.eraser || temporary) {
+    if (_tool == StudyTool.eraser || temporaryEraser(e, buttons: _penButtons)) {
+      _contacts.claimInk(e, CanvasGesture.inkErasing);
       _startErase(e.localPosition, point);
       return;
     }
@@ -333,24 +320,23 @@ extension _CanvasInput on StudyCanvasState {
       _toast(l10n.studyInkLimit);
       return;
     }
-    final remaining = 499900 - used;
-    _inkGesture.pointBudget = _tool == StudyTool.highlighter
-        ? remaining
-        : math.min(remaining * 64 ~/ 65, (29999 - d.strokes.length) * 64);
-    _contacts.claim(CanvasGesture.inkDrawing);
-    _pressureStart = e.localPosition;
+    _contacts.claimInk(e, CanvasGesture.inkDrawing);
     _resetShape();
-    _gestureBrush = _brush;
-    _gestureWidth = _penWidth;
-    _gestureColor = _color;
-    _inkGesture.inkCurve.reset();
-    _inkGesture.points = [InkPoint(point, _pressure(e))];
-    _inkGesture.clearPrefix();
-    _anchor = card?.id ?? '';
+    _inkGesture.begin(
+      d,
+      InkPoint(point, penPressure(e, pencil: _brush.family == 'pencil')),
+      surface: card?.id ?? '',
+      preset: _brush,
+      size: _penWidth,
+      argb: _color,
+      highlighter: _tool == StudyTool.highlighter,
+    );
     _watchPressure(e);
     _watchShape(e);
     _live.value++;
-    if (switchToPen || !_sameInkSurface(_anchor)) _update(() {});
+    if (switchToPen || _wholeCardSelected || _selectionReady) {
+      _inkGesture.controls.value++;
+    }
   }
 
   void _beginNavigation(
@@ -405,27 +391,6 @@ extension _CanvasInput on StudyCanvasState {
     _contacts.start = e.localPosition;
   }
 
-  double _pressure(PointerEvent event) {
-    if (event.kind != PointerDeviceKind.stylus &&
-        event.kind != PointerDeviceKind.invertedStylus)
-      return .7;
-    final pressure =
-        ((event.pressure - event.pressureMin) /
-                math.max(.001, event.pressureMax - event.pressureMin))
-            .clamp(.05, 1.0);
-    if (MobilePlatform.embedded &&
-        _brush.family == 'pencil' &&
-        event.tilt.isFinite) {
-      // A tilted pencil lays down a broader mark. Persist the effective sample
-      // in the shared ink format so other clients replay the same stroke.
-      return pressure +
-          (1 - pressure) *
-              .5 *
-              math.sin(event.tilt.abs().clamp(0, math.pi / 2));
-    }
-    return pressure;
-  }
-
   void _move(PointerMoveEvent e) {
     if (!_contacts.move(e)) return;
     if (_drawingPointer == e.pointer) _realStylus(e);
@@ -470,50 +435,11 @@ extension _CanvasInput on StudyCanvasState {
     }
     _watchPressure(e);
     _watchShape(e);
-    final previous = _inkGesture.points.last,
-        delta = (p - previous.p) * (1 - _gestureBrush.smoothing * .7);
-    if (delta.distance < .4 / d.zoom ||
-        _inkGesture.points.length >= _inkGesture.pointBudget) {
-      return;
-    }
-    final pressure = _pressure(e);
-    _inkGesture.inkCurve.append(
-      previous.p,
-      previous.p + delta,
-      d.zoom,
-      (position, t) {
-        _inkGesture.points.add(
-          InkPoint(
-            position,
-            previous.pressure + (pressure - previous.pressure) * t,
-          ),
-        );
-      },
-      limit: _inkGesture.pointBudget - _inkGesture.points.length,
-      maxStep: _gestureBrush.family == 'highlighter' ? double.infinity : 4,
+    _inkGesture.append(
+      d,
+      p,
+      penPressure(e, pencil: _inkGesture.brush.family == 'pencil'),
     );
-    // Painting translucent chunks separately leaves dark bands at their joins.
-    while (_gestureBrush.family != 'highlighter' &&
-        _inkGesture.points.length - _inkGesture.prefixEnd > 65) {
-      _inkGesture.prefix.add(
-        StudyStroke(
-          id: studyId(),
-          layer: d.activeLayer,
-          points: _inkGesture.points.sublist(
-            _inkGesture.prefixEnd,
-            _inkGesture.prefixEnd + 65,
-          ),
-          color: _gestureColor,
-          width: _gestureWidth,
-          brush: _gestureBrush,
-          tool: _tool == StudyTool.highlighter ? 'highlighter' : 'pen',
-          anchor: _anchor,
-          page: d.inkPage(_anchor),
-        ),
-      );
-      _inkGesture.prefixEnd += 64;
-      _inkGesture.prefixRevision.value++;
-    }
     _live.value++;
   }
 
@@ -604,12 +530,8 @@ extension _CanvasInput on StudyCanvasState {
   void _clearInkInput() {
     _clearPrediction();
     _lastRealStylusTime = null;
-    _pressureTimer?.cancel();
-    _pressureTimer = null;
-    _pressureOrigin = _pressureStart = null;
     _resetShape();
-    _inkGesture.points = [];
-    _inkGesture.clearPrefix();
+    _inkGesture.clear();
     _live.value++;
   }
 
@@ -643,6 +565,15 @@ extension _CanvasInput on StudyCanvasState {
         _contacts.restoreSelection != null ||
         _transformSession != null;
     if (_erasing) d?.finishErase(cancel: true);
+    // A nested PDF receives a new pen before this ancestor sees the down.
+    // Cancel only the old contact, never the pen that is taking over.
+    if (_contacts.role == CanvasGesture.contentReading) {
+      for (final pointer in _contacts.pointers.keys) {
+        for (final key in _pdfBodies.values) {
+          key.currentState?._reader.currentState?.cancelInk(pointer);
+        }
+      }
+    }
     if (_drawingPointer != null || _erasing) _clearInkInput();
     _discardPreview();
     _contacts.reset(rollback: rollback);
@@ -652,37 +583,25 @@ extension _CanvasInput on StudyCanvasState {
     }
   }
 
-  void _commitInk(PointerEvent e, StudyDocument d, bool repaintInkOnly) {
-    if (_shape == null &&
-        _inkGesture.points.isNotEmpty &&
-        _inkGesture.points.length < _inkGesture.pointBudget) {
-      final last = _inkGesture.points.last, tip = _world(e.localPosition);
-      if ((tip - last.p).distance * d.zoom > .4) {
-        _inkGesture.inkCurve.append(last.p, tip, d.zoom, (p, t) {
-          _inkGesture.points.add(InkPoint(p, last.pressure));
-        }, limit: _inkGesture.pointBudget - _inkGesture.points.length);
-      }
+  void _commitInk(PointerEvent e, StudyDocument d) {
+    if (_shape == null && _inkGesture.points.isNotEmpty) {
+      _inkGesture.append(
+        d,
+        _world(e.localPosition),
+        _inkGesture.points.last.pressure,
+        lift: true,
+      );
     }
     final firstNew = d.strokes.length;
-    _committingPlainInk = repaintInkOnly;
-    try {
-      d.addStroke(
-        StudyStroke(
-          id: studyId(),
-          layer: d.activeLayer,
-          points: List.of(_inkGesture.points),
-          color: _gestureColor,
-          width: _gestureWidth,
-          brush: _gestureBrush,
-          tool: _tool == StudyTool.highlighter ? 'highlighter' : 'pen',
-          anchor: _anchor,
-          page: d.inkPage(_anchor),
-        ),
-      );
-      _commitShape(firstNew);
-    } finally {
-      _committingPlainInk = false;
-    }
+    final controlsChanged =
+        !d.canUndo ||
+        d.canRedo ||
+        _wholeCardSelected ||
+        _selectionReady ||
+        (_selection.firstOrNull ?? '') != _inkGesture.anchor;
+    d.addStroke(_inkGesture.stroke(d));
+    _commitShape(firstNew);
+    if (controlsChanged) _inkGesture.controls.value++;
     final added = d.strokes.getRange(firstNew, d.strokes.length);
     _detail.clear();
     _detail.strokeIds.addAll(added.map((s) => s.id));
@@ -693,7 +612,7 @@ extension _CanvasInput on StudyCanvasState {
     _selectionPolygon = [];
     _regionSelection = region;
     _selection.clear();
-    final anchored = d.cardById(_anchor);
+    final anchored = d.cardById(_inkGesture.anchor);
     if (anchored != null) {
       _selection.add(anchored.id);
       _detail.objectId = anchored.id;
@@ -747,12 +666,8 @@ extension _CanvasInput on StudyCanvasState {
         reduceMotion: MediaQuery.disableAnimationsOf(context),
       );
     }
-    final repaintInkOnly =
-        _drawingPointer == e.pointer &&
-        d.canUndo &&
-        !d.canRedo &&
-        _sameInkSurface(_anchor);
-    if (_drawingPointer == e.pointer) _commitInk(e, d, repaintInkOnly);
+    final writing = _drawingPointer == e.pointer;
+    if (writing) _commitInk(e, d);
     if (_erasing) {
       if (_eraserMode == 'lasso') d.eraseLasso(_eraserLasso);
       d.finishErase(cancel: false);
@@ -764,9 +679,9 @@ extension _CanvasInput on StudyCanvasState {
     _finishRegion(e);
     _contacts.reset();
     _cursor.value++;
-    if (!cameraOnly) {
+    if (!cameraOnly && !writing && role != CanvasGesture.contentReading) {
       _scene.value++;
-      if (!repaintInkOnly) _update(() {});
+      _update(() {});
     }
   }
 }

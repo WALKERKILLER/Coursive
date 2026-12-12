@@ -6,6 +6,7 @@ import 'dart:ui' as ui;
 
 import '../../core/platform_drop_target.dart';
 import '../../core/mobile_platform.dart';
+import '../../core/stylus_contact.dart';
 import 'package:record/record.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:crypto/crypto.dart' show sha256;
@@ -331,9 +332,9 @@ class StudyCanvasState extends State<StudyCanvas>
   final _highlightWidths = <double>[12, 22, 32];
   List<double> get _widthSlots =>
       _brush.family == 'highlighter' ? _highlightWidths : _normalWidths;
-  StudyBrush _brush = const StudyBrush(), _gestureBrush = const StudyBrush();
-  double _gestureWidth = 3, _eraserSize = 18;
-  int _gestureColor = 0xff25344a, _presetIndex = 0;
+  StudyBrush _brush = const StudyBrush();
+  double _eraserSize = 18;
+  int _presetIndex = 0;
   List<StudyPenPreset> _presets = StudyPenPreset.defaults();
   String _eraserMode = 'partial', _paperStyle = 'ruled';
   int _paperColor = 0xffffffff;
@@ -361,7 +362,7 @@ class StudyCanvasState extends State<StudyCanvas>
   final _cardActionsKey = GlobalKey();
   final _overviewActionsKey = GlobalKey();
   Rect? _selectionBounds;
-  Offset? _eraserCursor, _pressureOrigin, _pressureStart;
+  Offset? _eraserCursor;
   double _cursorRadius = 18, _pressureThreshold = .8;
   bool _pressureEraser = true;
   bool get _temporaryEraser => _erasing && _tool != StudyTool.eraser;
@@ -388,7 +389,6 @@ class StudyCanvasState extends State<StudyCanvas>
   bool _selectionBusy = false;
   List<StudyAnchor>? _linkStart;
   Rect? _linkStartBounds;
-  Timer? _pressureTimer;
   Timer? _shapeTimer;
   ({
     int pointer,
@@ -415,7 +415,6 @@ class StudyCanvasState extends State<StudyCanvas>
   Offset? _shapeHoldOrigin, _shapeHandle;
   StudyShape? _shape;
   List<InkPoint>? _shapePreview;
-  int _pressureKeep = 0;
 
   final _draftBarKey = GlobalKey();
   final _topBarKey = GlobalKey();
@@ -442,7 +441,7 @@ class StudyCanvasState extends State<StudyCanvas>
       _inlinePDF &&
       c.type == 'pdf' &&
       c.pdfColumn.isNotEmpty &&
-      document!.cards.any((p) => p.id == c.pdfColumn && p.type == 'pdfdoc');
+      document!.cardById(c.pdfColumn)?.type == 'pdfdoc';
   final _cardHeaderActions = <String, GlobalKey>{};
 
   /// True while a stroke, pan or drag is under way; the stage steps back.
@@ -509,14 +508,12 @@ class StudyCanvasState extends State<StudyCanvas>
   final _localVideoTimes = <String, int>{};
   Rect? _regionSelection, _sourceHighlight;
   void _update(VoidCallback action) => setState(action);
-  String _anchor = '';
   ValueNotifier<bool> get _pinching => _contacts.pinching;
   bool get _pdfPinching => _pinching.value;
   Rect? _marquee;
   final int _cardTextEpoch = 0;
   bool get _erasing => _contacts.role == CanvasGesture.inkErasing;
   int? get _drawingPointer => _contacts.drawingPointer;
-  bool _committingPlainInk = false;
 
   @override
   void initState() {
@@ -889,7 +886,6 @@ class StudyCanvasState extends State<StudyCanvas>
       unawaited(_checkpointRecoveryDraft(document!));
     }
     _storage.syncSubscription?.cancel();
-    _pressureTimer?.cancel();
     _shapeTimer?.cancel();
     _predictionExpiry?.cancel();
     unawaited(_stylusEvents?.cancel());

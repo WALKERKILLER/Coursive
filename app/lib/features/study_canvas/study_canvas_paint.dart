@@ -258,43 +258,40 @@ class _InkScene extends CustomPainter {
 class _InkTail extends CustomPainter {
   _InkTail({
     required this.document,
-    required this.points,
-    required this.start,
-    required this.color,
-    required this.width,
-    required this.tool,
-    required this.brush,
-    required this.darkPaper,
+    required this.gesture,
+    required this.prediction,
+    required this.shape,
+    required this.dark,
     required Listenable repaint,
   }) : super(repaint: repaint);
   final StudyDocument document;
-  final List<InkPoint> Function() points;
-  final int Function() start, color;
-  final double Function() width;
-  final StudyTool Function() tool;
-  final StudyBrush Function() brush;
-  final bool Function() darkPaper;
+  final CanvasInkGesture gesture;
+  final List<InkPoint> Function() prediction;
+  final List<InkPoint>? Function() shape;
+  final bool dark;
+
   @override
   void paint(Canvas c, Size s) {
-    final p = points();
+    final fitted = shape(), forecast = prediction();
+    final p = fitted ?? gesture.tail(forecast);
     if (p.isEmpty) return;
+    final darkPaper = dark && !studyOnPrintedPage(document.cardById(gesture.anchor)?.type);
     c.save();
     c.translate(document.camera.dx, document.camera.dy);
     c.scale(document.zoom);
     paintInk(
       c,
-      start() == 0 ? p : p.sublist(start()),
-      color(),
-      width(),
-      tool() == StudyTool.highlighter ? 'highlighter' : 'pen',
-      brush: brush(),
-      darkPaper: darkPaper(),
+      p,
+      darkPaper ? inkOnDark(gesture.color,gesture.tool) : gesture.color,
+      gesture.width,gesture.tool,
+      brush:gesture.brush, darkPaper:darkPaper,
+      markerPath:fitted == null ? gesture.markerPath(forecast) : null,
     );
     c.restore();
   }
 
   @override
-  bool shouldRepaint(_InkTail old) => true;
+  bool shouldRepaint(_InkTail old) => old.document != document || old.dark != dark;
   @override
   bool shouldRebuildSemantics(_InkTail old) => false;
 }

@@ -496,6 +496,7 @@ void paintInk(
   double width,
   String tool, {
   bool darkPaper = false,
+  Path? markerPath,
   StudyBrush? brush,
 }) {
   if (points.isEmpty) return;
@@ -519,9 +520,11 @@ void paintInk(
     return;
   }
   if (tool == 'highlighter') {
-    final path = Path()..moveTo(points.first.p.dx, points.first.p.dy);
-    for (final point in points.skip(1)) {
-      path.lineTo(point.p.dx, point.p.dy);
+    final path = markerPath ?? (Path()..moveTo(points.first.p.dx, points.first.p.dy));
+    if (markerPath == null) {
+      for (final point in points.skip(1)) {
+        path.lineTo(point.p.dx, point.p.dy);
+      }
     }
     canvas.drawPath(
       path,
