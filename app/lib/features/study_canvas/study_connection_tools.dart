@@ -16,15 +16,16 @@ extension _StudyConnectionTools on StudyCanvasState {
       ? null
       : _cardLinkDrag?.reconnect?.link.id;
 
-  StudyCard? _editableConnectionCard(StudyDocument d, String id) => d.cards
-      .where((c) => c.id == id && c.onCanvas && d.editable(c.layer))
-      .firstOrNull;
+  StudyCard? _editableConnectionCard(StudyDocument d, String id) {
+    final c = d.cardById(id);
+    return c != null && c.onCanvas && d.editable(c.layer) ? c : null;
+  }
 
   bool _beginConnectionPress(PointerDownEvent e, StudyDocument d, Offset point) {
     if (e.buttons != kPrimaryButton ||
         e.kind == PointerDeviceKind.invertedStylus ||
         d.connections.isEmpty ||
-        d.pluginObjects.any((o) => o.rect.contains(point))) {
+        d.pluginsIn(Rect.fromCircle(center: point, radius: .01)).any((o) => o.rect.contains(point))) {
       return false;
     }
     final hit = _connectionAt(d, point);
@@ -89,34 +90,20 @@ extension _StudyConnectionTools on StudyCanvasState {
   });
 
   Widget _connectionControls(StudyDocument d) {
-    final link = d.connections
-        .where((c) => c.id == _editingConnectionId)
-        .firstOrNull;
+    final link = d.connectionById(_editingConnectionId!);
     if (link == null) return const SizedBox.shrink();
-    final cards = {
-      for (final c in d.cards)
-        if ((c.id == link.from || c.id == link.to) &&
-            c.onCanvas &&
-            d.visible(c.layer))
-          c.id: c,
-    };
-    final bounds = {
-      for (final c in cards.values) c.id: c.visualBounds,
-      for (final p in d.pluginObjects)
-        if (p.id == link.from || p.id == link.to) p.id: p.rect,
-    };
-    final from = bounds[link.from], to = bounds[link.to];
+    final endpoints = _ConnectionEndpoints(d);
+    final from = endpoints.bounds(link.from), to = endpoints.bounds(link.to);
     if (from == null || to == null) return const SizedBox.shrink();
-    final editable =
-        cards.length == 2 && cards.values.every((c) => d.editable(c.layer));
+    final editable = _editableConnectionCard(d, link.from) != null &&
+        _editableConnectionCard(d, link.to) != null;
     return Positioned.fill(
       child: AnimatedBuilder(
         animation: _camera,
         builder: (_, _) {
           final curve = _connectionPaths(
             d,
-            cards,
-            bounds,
+            endpoints,
             _visibleWorld,
             links: [link],
           ).firstOrNull;

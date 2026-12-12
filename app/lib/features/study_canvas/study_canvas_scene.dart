@@ -17,7 +17,7 @@ extension _CanvasScene on StudyCanvasState {
     if (d == null) return const Center(child: CircularProgressIndicator());
     _denseAndroidScene =
         defaultTargetPlatform == TargetPlatform.android && studyDenseScene(d);
-    for (final card in d.cards) {
+    for (final card in d.derivedCards) {
       if (card.derivedAsideCard &&
           card.collapsed &&
           card.unfoldedLayoutWidth == null) {
@@ -206,13 +206,17 @@ extension _CanvasScene on StudyCanvasState {
   ) {
     final view = _visibleWorld;
     final cardStage = _visibility.layout(view, d.zoom);
-    final cardIds = d.cards.map((c) => c.id).toSet();
-    _cardHeaderActions.removeWhere((id, _) => !cardIds.contains(id));
-    _pdfBodies.removeWhere((id, _) => !cardIds.contains(id));
-    _videoRates.removeWhere((id, _) => !cardIds.contains(id));
-    _localVideoKeys.removeWhere((id, _) => !cardIds.contains(id));
-    _documentReaders.removeWhere((id, _) => !cardIds.contains(id));
-    _localVideoTimes.removeWhere((id, _) => !cardIds.contains(id));
+    final retained = [
+      for (final entry in _conversationKeys.entries)
+        if (entry.value.currentState?.busy == true) entry.key,
+      if (_textCard != null && !_newText) _textCard!.id,
+    ];
+    _cardHeaderActions.removeWhere((id, _) => d.cardById(id) == null);
+    _pdfBodies.removeWhere((id, _) => d.cardById(id) == null);
+    _videoRates.removeWhere((id, _) => d.cardById(id) == null);
+    _localVideoKeys.removeWhere((id, _) => d.cardById(id) == null);
+    _documentReaders.removeWhere((id, _) => d.cardById(id) == null);
+    _localVideoTimes.removeWhere((id, _) => d.cardById(id) == null);
     final denseScene = _denseAndroidScene;
     final cachedStage = _motion.stage;
     final compactStage = denseScene || _visibility.overview;
@@ -334,7 +338,7 @@ extension _CanvasScene on StudyCanvasState {
                   ),
                 ),
               ),
-              for (final c in [...d.cards, if (_newText) _textCard!].where(
+              for (final c in [...d.cardsIn(cardStage, include: retained), if (_newText) _textCard!].where(
                 (a) =>
                     a.onCanvas &&
                     d.visible(a.layer) &&
@@ -378,9 +382,7 @@ extension _CanvasScene on StudyCanvasState {
                       ),
                     ),
                   ),
-              for (final o in d.pluginObjects.where(
-                (o) => o.rect.overlaps(stage),
-              ))
+              for (final o in d.pluginsIn(stage))
                 _pluginObject(o, stage, _enabledPlugins.contains(o.pluginId)),
               for (final preview in [false, true])
                 Positioned.fill(
@@ -579,12 +581,7 @@ extension _CanvasScene on StudyCanvasState {
                                       color: () =>
                                           _dark &&
                                               !studyOnPrintedPage(
-                                                d.cards
-                                                    .where(
-                                                      (c) => c.id == _anchor,
-                                                    )
-                                                    .firstOrNull
-                                                    ?.type,
+                                                d.cardById(_anchor)?.type,
                                               )
                                           ? inkOnDark(
                                               _gestureColor,
@@ -598,10 +595,7 @@ extension _CanvasScene on StudyCanvasState {
                                       darkPaper: () =>
                                           _dark &&
                                           !studyOnPrintedPage(
-                                            d.cards
-                                                .where((c) => c.id == _anchor)
-                                                .firstOrNull
-                                                ?.type,
+                                            d.cardById(_anchor)?.type,
                                           ),
                                       tool: () => _tool,
                                       repaint: Listenable.merge([

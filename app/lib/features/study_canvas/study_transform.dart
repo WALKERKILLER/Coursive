@@ -88,14 +88,9 @@ class StudyTransformSession {
     required this.pivot,
   }) : singleCard = cards.length == 1 && ink.isEmpty,
        originals = [
-         for (final c in document.cards)
-           if (cards.contains(c.id)) c.copy(),
+         for (final c in document.cardsById(cards)) c.copy(),
        ],
-       originalInk = [
-         for (final (slot, stroke) in document.strokes.indexed)
-           if (ink.contains(stroke.id) || cards.contains(stroke.anchor))
-             (slot, stroke),
-       ],
+       originalInk = document.selectedInk(cards, ink),
        format = document.formatVersion {
     allowed = document.canRotateSelection(cards, ink);
   }
@@ -107,7 +102,7 @@ class StudyTransformSession {
   int _liveSlot(int slot, String id) {
     final strokes = document.strokes;
     if (slot < strokes.length && strokes[slot].id == id) return slot;
-    return strokes.indexWhere((s) => s.id == id);
+    return document.strokeSlot(id);
   }
 
   final Offset pivot;
@@ -219,7 +214,7 @@ class StudyTransformSession {
     _sinAngle = math.sin(angle);
 
     for (final old in originals) {
-      final card = document.cards.where((c) => c.id == old.id).firstOrNull;
+      final card = document.cardById(old.id);
       if (card == null) continue;
       card.rect =
           resizedFrame ??
@@ -260,7 +255,7 @@ class StudyTransformSession {
 
   void _restore() {
     for (final old in originals) {
-      final c = document.cards.where((c) => c.id == old.id).firstOrNull;
+      final c = document.cardById(old.id);
       if (c != null) {
         c.rect = old.rect;
         c.rotation = old.rotation;

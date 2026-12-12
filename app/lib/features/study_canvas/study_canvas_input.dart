@@ -3,9 +3,7 @@ part of 'study_canvas.dart';
 extension _CanvasInput on StudyCanvasState {
   bool _overReader(Offset local) {
     final point = _world(local);
-    final card = document!.cards
-        .where((c) => document!.visible(c.layer) && c.containsWorld(point))
-        .lastOrNull;
+    final card = document!.cardAt(point);
     return card != null &&
         !card.collapsed &&
         card.readingSurface &&
@@ -91,17 +89,13 @@ extension _CanvasInput on StudyCanvasState {
       return;
     }
     final point = _world(e.localPosition);
-    final card = d.cards
-        .where(
-          (c) => c.onCanvas && d.visible(c.layer) && c.containsWorld(point),
-        )
-        .lastOrNull;
+    final card = d.cardAt(point);
     _drawerBlankTap =
         card == null &&
             _drawerKey.currentState?.dismissible == true &&
             _contacts.pointers.isEmpty &&
             e.kind != PointerDeviceKind.stylus &&
-            !d.strokes.any(
+            !d.inkIn(Rect.fromCircle(center: point, radius: 3 / d.zoom)).any(
               (stroke) => stroke.bounds.inflate(3 / d.zoom).contains(point),
             )
         ? (e.pointer, e.position)
@@ -439,11 +433,7 @@ extension _CanvasInput on StudyCanvasState {
             tool: _tool == StudyTool.highlighter ? 'highlighter' : 'pen',
             anchor: _anchor,
             page:
-                d.cards
-                    .where((c) => c.id == _anchor && c.type == 'pdfdoc')
-                    .firstOrNull
-                    ?.page ??
-                0,
+                d.inkPage(_anchor),
           ),
         );
         _inkGesture.prefixEnd += 64;
@@ -626,11 +616,7 @@ extension _CanvasInput on StudyCanvasState {
             tool: _tool == StudyTool.highlighter ? 'highlighter' : 'pen',
             anchor: _anchor,
             page:
-                d.cards
-                    .where((c) => c.id == _anchor && c.type == 'pdfdoc')
-                    .firstOrNull
-                    ?.page ??
-                0,
+                d.inkPage(_anchor),
           ),
         );
         _commitShape(firstNew);
@@ -647,7 +633,7 @@ extension _CanvasInput on StudyCanvasState {
       _selectionPolygon = [];
       _regionSelection = region;
       _selection.clear();
-      final anchored = d.cards.where((c) => c.id == _anchor).firstOrNull;
+      final anchored = d.cardById(_anchor);
       if (anchored != null) {
         _selection.add(anchored.id);
         _detail.objectId = anchored.id;

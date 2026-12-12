@@ -134,7 +134,7 @@ extension _StudyInteraction on StudyCanvasState {
     }
     _selection.clear();
     final loop = Path()..addPolygon(polygon, true);
-    for (final c in d.cards.where(
+    for (final c in d.cardsIn(r).where(
       (c) =>
           c.onCanvas &&
           d.visible(c.layer) &&
@@ -149,7 +149,7 @@ extension _StudyInteraction on StudyCanvasState {
     }
     if (_selection.length == 1 && _detail.strokeIds.isEmpty) {
       _detail.clear();
-      final card = d.cards.firstWhere((card) => _selection.contains(card.id));
+      final card = d.cardById(_selection.single)!;
       _selectionPolygon = card.corners;
       _selectionBounds = _regionSelection = card.visualBounds;
       _detail.region = _regionSelection;
@@ -175,12 +175,8 @@ extension _StudyInteraction on StudyCanvasState {
   Rect? _boundsOfSelection() {
     final d = document!;
     final bounds = [
-      if (_detail.strokeIds.isNotEmpty)
-        for (final s in d.strokes)
-          if (_detail.strokeIds.contains(s.id)) s.bounds,
-      if (_selection.isNotEmpty)
-        for (final c in d.cards)
-          if (_selection.contains(c.id)) c.visualBounds,
+      for (final id in _detail.strokeIds) ?d.strokeById(id)?.bounds,
+      for (final id in _selection) ?d.cardById(id)?.visualBounds,
     ];
     return bounds.isEmpty
         ? null

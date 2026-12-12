@@ -198,40 +198,21 @@ class _InkScene extends CustomPainter {
     bool dark,
   ) {
     if (strokes is List<StudyStroke> && strokes.isEmpty) return const [];
-    final cards = {for (final card in d.cards) card.id: card};
-    final layers = {
-      for (final l in d.layers)
-        if (l.visible) l.id,
-    };
-    final printed = dark
-        ? {
-            for (final card in d.cards)
-              if (studyOnPrintedPage(card.type)) card.id,
-          }
-        : const <String>{};
-    final inCard = inlinePDF
-        ? {
-            for (final card in d.cards)
-              if ((card.type == 'pdfdoc' && !card.collapsed) ||
-                  (card.type == 'pdf' &&
-                      card.pdfColumn.isNotEmpty &&
-                      cards[card.pdfColumn]?.type == 'pdfdoc'))
-                card.id,
-          }
-        : const <String>{};
     final visible = <(StudyStroke, bool)>[];
     for (final stroke in strokes) {
-      if (!stroke.bounds.overlaps(viewport) ||
-          !layers.contains(stroke.layer) ||
-          inCard.contains(stroke.anchor)) {
+      if (!stroke.bounds.overlaps(viewport) || !d.visible(stroke.layer)) continue;
+      final card = d.cardById(stroke.anchor);
+      if (inlinePDF && card != null &&
+          ((card.type == 'pdfdoc' && !card.collapsed) ||
+              (card.type == 'pdf' && card.pdfColumn.isNotEmpty &&
+                  d.cardById(card.pdfColumn)?.type == 'pdfdoc'))) {
         continue;
       }
-      final card = cards[stroke.anchor];
       if (card != null &&
           (card.collapsed || (stroke.page != 0 && stroke.page != card.page))) {
         continue;
       }
-      visible.add((stroke, dark && !printed.contains(stroke.anchor)));
+      visible.add((stroke, dark && !studyOnPrintedPage(card?.type)));
     }
     return visible;
   }

@@ -1,0 +1,176 @@
+import 'dart:math' as math;
+import 'dart:ui';
+
+import 'package:coursive/features/study_canvas/study_document.dart';
+import 'package:coursive/features/study_canvas/study_transform.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  StudyCard card(int i) => StudyCard(
+    id: 'c$i',
+    type: 'text',
+    layer: 'main',
+    rect: Rect.fromLTWH((i % 35 - 10) * 520.0, (i ~/ 35 - 5) * 440.0, 460, 280),
+  );
+  StudyStroke stroke(int i) => StudyStroke(
+    id: 's$i',
+    layer: 'main',
+    anchor: 'c${i % 1000}',
+    color: 0xff000000,
+    width: 3,
+    points: [
+      for (var j = 0; j < 16; j++)
+        InkPoint(Offset(i % 35 * 501.0 + j, (i ~/ 35 % 30) * 440.0 + j), .5),
+    ],
+  );
+  test(
+    'ink tail and document history interleave across the 40-step limit',
+    () async {
+      final d = StudyDocument();
+      addTearDown(d.dispose);
+      d.cards.add(card(1));
+      final states = [d.json()];
+      for (int i = 0; i < 45; i++) {
+        if (i % 5 == 0) {
+          d.checkpoint();
+          d.cards.first.title = 'v$i';
+          d.changed();
+        } else {
+          d.addStroke(stroke(i));
+        }
+        states.add(d.json());
+      }
+      for (int i = 44; i >= 5; i--) {
+        await d.undo();
+        expect(d.json(), states[i]);
+      }
+      expect(d.canUndo, isFalse);
+      for (int i = 6; i <= 45; i++) {
+        d.redo();
+        expect(d.json(), states[i]);
+      }
+      await d.undo();
+      d.addStroke(stroke(70));
+      expect(d.canRedo, isFalse);
+      expect(d.strokeById('s70'), same(d.strokes.last));
+    },
+  );
+
+  for (final count in [0, 60, 1000]) {
+    test(
+      'ordered canvas queries and adjacency match exhaustive results for $count cards',
+      () async {
+        final d = StudyDocument();
+        addTearDown(d.dispose);
+        d.cards.addAll(List.generate(count, card));
+        d.strokes.addAll(List.generate(count * 10, stroke));
+        for (var i = 0; i < count * 3; i++) {
+          d.connections.add(
+            StudyConnection(
+              'e$i',
+              'c${i % count}',
+              'c${(i + 1 + i ~/ count) % count}',
+              '',
+            ),
+          );
+        }
+        void verify() {
+          for (final area in [
+            const Rect.fromLTWH(-5400, -2400, 840, 900),
+            const Rect.fromLTWH(0, 0, 1200, 760),
+            const Rect.fromLTWH(3000, 1200, 960, 680),
+            const Rect.fromLTWH(-1e9, -1e9, 2e9, 2e9),
+          ]) {
+            expect(
+              d.cardsIn(area),
+              d.cards.where((c) => c.visualBounds.overlaps(area)),
+            );
+            expect(
+              d.inkIn(area),
+              d.strokes.where((s) => s.bounds.overlaps(area)),
+            );
+            expect(
+              d.connectionsIn(area),
+              d.connections.where((link) {
+                final a = d.cardById(link.from), b = d.cardById(link.to);
+                return a != null &&
+                    b != null &&
+                    a.visualBounds
+                        .expandToInclude(b.visualBounds)
+                        .overlaps(area.inflate(120 / d.zoom));
+              }),
+            );
+          }
+          final ids = {'c0', 'c4', 'c8'};
+          expect(
+            d.connectionsFor(ids),
+            d.connections.where(
+              (c) => ids.contains(c.from) || ids.contains(c.to),
+            ),
+          );
+          expect(
+            d.selectedInk(ids, {'s1'}).map((e) => e.$2),
+            d.strokes.where((s) => ids.contains(s.anchor) || s.id == 's1'),
+          );
+          expect(d.inkPointCount, d.strokes.length * 16);
+        }
+
+        verify();
+        if (count == 0) return;
+        d.checkpoint();
+        d.cards.first
+          ..rect = const Rect.fromLTWH(-50000, -200, 100000, 1000)
+          ..rotation = .013;
+        d.cards.insert(1, card(5000)..rect = d.cards.first.rect);
+        expect(d.cardAt(const Offset(-12000, 0))?.id, 'c5000');
+        expect(
+          d.cardAt(Offset.zero),
+          d.cards.lastWhere((c) => c.containsWorld(Offset.zero)),
+        );
+        d.connections[0] = d.connections[0].copy(from: 'c4', to: 'c8');
+        d.connections.removeRange(2, 8);
+        d.strokes.replaceRange(60, 145, [stroke(40000), stroke(40001)]);
+        d.cards.removeAt(3);
+        d.changed();
+        verify();
+        StudyTransformSession(d, {'c4', 'c8'}, {'s1'}, pivot: Offset.zero)
+          ..preview(
+            scale: 1.2,
+            angle: math.pi / 3,
+            translation: const Offset(44, 50),
+          )
+          ..commit();
+        verify();
+        await d.undo();
+        verify();
+        await d.undo();
+        verify();
+        d.redo();
+        d.redo();
+        verify();
+      },
+    );
+  }
+  test('random local mutations preserve slots, including changes across page seams', () {
+    final random = math.Random(51), d = StudyDocument();
+    addTearDown(d.dispose);
+    final reference = List.generate(200, stroke);
+    d.strokes = reference;
+    for (var n = 0; n < 250; n++) {
+      final start = random.nextInt(reference.length + 1);
+      final end = math.min(start + random.nextInt(5), reference.length);
+      final patch = List.generate(
+        random.nextInt(6),
+        (j) => stroke(300 + n * 6 + j),
+      );
+      reference.replaceRange(start, end, patch);
+      d.strokes.replaceRange(start, end, patch);
+      expect(d.strokes, reference);
+      for (var i = 0; i < reference.length; i++) {
+        if (d.strokeSlot(reference[i].id) != i) {
+          fail('stale slot at iteration $n, index $i');
+        }
+      }
+    }
+  });
+}

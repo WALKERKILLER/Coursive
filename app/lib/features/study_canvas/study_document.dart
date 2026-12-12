@@ -1,4 +1,3 @@
-import 'dart:collection';
 import 'dart:math' as math;
 import 'dart:ui';
 
@@ -8,13 +7,14 @@ import 'package:flutter/painting.dart' show HSLColor;
 import '../../l10n/l10n.dart';
 import '../../core/ink_erase.dart';
 import 'study_content.dart';
+import 'spatial_list.dart';
 import 'study_brush.dart';
 import 'study_plugin_objects.dart';
 export 'study_content.dart';
 export 'study_brush.dart';
 export 'study_plugin_objects.dart';
 
-part 'study_stroke_index.dart';
+part 'study_document_index.dart';
 
 String studyId() =>
     '${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}-${_nextId++}';
@@ -41,7 +41,7 @@ class StudyCard {
     required this.id,
     required this.type,
     required this.layer,
-    required this.rect,
+    required this._rect,
     this.title = '',
     this.headerTitle = '',
     this.format = '',
@@ -53,7 +53,7 @@ class StudyCard {
     this.pageCount = 0,
     this.pageAspect = .75,
     this.textBoxes = const [],
-    this.generation = '',
+    this._generation = '',
     this.conversationId = '',
     this.sourceLectureId = '',
     this.originalPath = '',
@@ -63,7 +63,7 @@ class StudyCard {
     this.positionLocked = false,
     this.expandedH = 0,
     this.quarterTurns = 0,
-    this.rotation = 0,
+    this._rotation = 0,
     this.contentScale = 1,
     this.origin,
     List<StudyBlock>? blocks,
@@ -74,8 +74,26 @@ class StudyCard {
        sources = sources ?? [];
   final String id, type;
   String layer, title, headerTitle, text, path, source, format;
-  Rect rect;
-  String documentId, generation, conversationId, sourceLectureId, originalPath;
+  // A card may be shared by a fixture or a second in-memory document.
+  final _indexes = <_CardIndex>{};
+  void _geometryChanged() {
+    for (final index in _indexes) {
+      index.moved(this);
+    }
+  }
+  Rect _rect;
+  Rect get rect => _rect;
+  set rect(Rect value) {
+    if (_rect == value) return;
+    _rect = value;
+    _geometryChanged();
+  }
+  String documentId, _generation, conversationId, sourceLectureId, originalPath;
+  String get generation => _generation;
+  set generation(String value) {
+    _generation = value;
+    _geometryChanged();
+  }
   String pdfColumn;
   bool pdfPaged;
   // Set on a card copied from another canvas.
@@ -100,7 +118,13 @@ class StudyCard {
     );
   }
   int page, pageCount, quarterTurns;
-  double rotation, contentScale;
+  double _rotation, contentScale;
+  double get rotation => _rotation;
+  set rotation(double value) {
+    if (_rotation == value) return;
+    _rotation = value;
+    _geometryChanged();
+  }
   double pageAspect;
   Offset mapWorld(Offset world, double angle) {
     final v = world - rect.center;
@@ -596,7 +620,32 @@ class _ReceiptUndo extends _UndoStep {
   final Future<void> Function() apply;
 }
 
-class _StudySnapshot extends _UndoStep {
+sealed class _DocumentUndo extends _UndoStep {
+  _DocumentUndo inverse(StudyDocument d);
+  void restore(StudyDocument d);
+}
+
+/// Appending ink and fitting a shape only replace the tail of the paint order.
+class _InkTailUndo extends _DocumentUndo {
+  _InkTailUndo(this.start, this.tail);
+  final int start;
+  final List<StudyStroke> tail;
+  @override
+  _InkTailUndo inverse(StudyDocument d) =>
+      _InkTailUndo(start, d.strokes.sublist(start));
+  @override
+  void restore(StudyDocument d) {
+    d.strokes.replaceRange(start, d.strokes.length, tail);
+    d.changed();
+  }
+}
+
+class _StudySnapshot extends _DocumentUndo {
+  @override
+  _StudySnapshot inverse(StudyDocument d) => _StudySnapshot(d);
+  @override
+  void restore(StudyDocument d) => d._restore(this);
+
   _StudySnapshot(StudyDocument d)
     : layers = d.layers.map((a) => a.copy()).toList(),
       cards = d.cards.map((a) => a.copy()).toList(),
@@ -604,7 +653,7 @@ class _StudySnapshot extends _UndoStep {
         for (final link in d.connections)
           link.copy(),
       ],
-      strokes = d._ink.snapshot(),
+      strokes = d.strokes.toList(),
       pluginObjects = List.of(d.pluginObjects);
   final List<StudyLayer> layers;
   final List<StudyCard> cards;
@@ -635,7 +684,29 @@ class StudyDocument extends ChangeNotifier {
   double zoom = .75;
   String activeLayer = 'main';
   List<StudyLayer> layers = [StudyLayer('main', l10n.studyDefaultLayer)];
-  List<StudyCard> cards = [];
+  final _cards = _CardIndex();
+  List<StudyCard> get cards => _cards;
+  set cards(List<StudyCard> values) =>
+      _cards.replaceRange(0, _cards.length, values);
+  Iterable<StudyCard> get derivedCards => _cards.ordered(_cards.derived);
+  StudyCard? cardById(String id) => _cards.byId(id);
+  Iterable<StudyCard> cardsIn(Rect area, {Iterable<String> include = const []}) =>
+      _cards.within(area, include: include);
+  Iterable<StudyCard> cardsById(Iterable<String> ids) => _cards.ordered(ids);
+  StudyCard? cardAt(Offset p) => cardsIn(Rect.fromCircle(center:p,radius:.001))
+      .where((c) => c.onCanvas && visible(c.layer) && c.containsWorld(p))
+      .lastOrNull;
+  int inkPage(String id) {
+    final card = cardById(id);
+    return card?.type == 'pdfdoc' ? card!.page : 0;
+  }
+  StudyStroke? strokeById(String id) => _ink.byId(id);
+  int strokeSlot(String id) => _ink.indexOfId(id);
+  List<(int,StudyStroke)> selectedInk(Set<String> cards, Set<String> ink) {
+    final ids = {...ink, for (final id in cards) ...?_ink._anchors[id]};
+    return [for(final s in _ink.ordered(ids)) (strokeSlot(s.id),s)];
+  }
+
   _IndexedStrokes _ink = _IndexedStrokes(const []);
   List<StudyStroke> get strokes => _ink;
   set strokes(List<StudyStroke> value) => _ink = _IndexedStrokes(value);
@@ -659,14 +730,29 @@ class StudyDocument extends ChangeNotifier {
   Iterable<StudyStroke> inkIn(Rect area) =>
       _ink.intersecting(area).map((i) => _ink[i]);
   Iterable<StudyStroke> inkOnCard(String id) => _ink.anchored(id);
-  List<StudyConnection> connections = [];
+  late final _edges = _ConnectionIndex((id) =>
+      cardById(id)?.visualBounds ?? _plugins.byId(id)?.rect);
+  List<StudyConnection> get connections => _edges;
+  set connections(List<StudyConnection> values) =>
+      _edges.replaceRange(0, _edges.length, values);
+  StudyConnection? connectionById(String id) => _edges.byId(id);
+  Iterable<StudyConnection> connectionsFor(Iterable<String> ids) =>
+      _edges.ordered({for (final id in ids) ...?_edges.adjacent[id]});
+  Iterable<StudyConnection> connectionsIn(Rect area) =>
+      _edges.within(area.inflate(math.max(120 / zoom, 60)));
+
 
   /// Persistent plugin output (`pluginfabric.CanvasObject`), saved as
   /// `plugin_objects` in format 5. The canvas draws them and never hit-tests
   /// them, so they cannot take a stroke or a selection.
-  List<StudyPluginObject> pluginObjects = [];
+  final _plugins = SpatialList<StudyPluginObject>((o)=>o.id, (o)=>o.rect);
+  List<StudyPluginObject> get pluginObjects => _plugins;
+  set pluginObjects(List<StudyPluginObject> values) =>
+      _plugins.replaceRange(0, _plugins.length, values);
+  StudyPluginObject? pluginById(String id) => _plugins.byId(id);
+  Iterable<StudyPluginObject> pluginsIn(Rect area) => _plugins.within(area);
   List<_UndoStep> _undo = [];
-  final _redo = <_StudySnapshot>[];
+  final _redo = <_DocumentUndo>[];
 
   void inheritUndo(StudyDocument previous, {required bool keepSnapshots}) {
     _undo = previous._undo;
@@ -674,7 +760,7 @@ class StudyDocument extends ChangeNotifier {
   }
 
   void discardSnapshotUndo() {
-    _undo.removeWhere((step) => step is _StudySnapshot);
+    _undo.removeWhere((step) => step is _DocumentUndo);
     _redo.clear();
   }
 
@@ -698,7 +784,7 @@ class StudyDocument extends ChangeNotifier {
   bool strokeVisible(StudyStroke s) {
     if (!visible(s.layer)) return false;
     if (s.anchor.isEmpty) return true;
-    final card = cards.where((c) => c.id == s.anchor).firstOrNull;
+    final card = cardById(s.anchor);
     return card == null ||
         (!card.collapsed && (s.page == 0 || card.page == s.page));
   }
@@ -767,7 +853,18 @@ class StudyDocument extends ChangeNotifier {
     }
     return d;
   }
-  StudyDocument();
+  StudyDocument() {
+    _cards.boundsChanged = _edges.moved;
+    _plugins.boundsChanged = _edges.moved;
+  }
+
+  @override
+  void dispose() {
+    _cards.release();
+    _plugins.boundsChanged = null;
+    super.dispose();
+  }
+
   Map<String, dynamic> json({bool includeView = true}) => {
     'version': math.max(
       formatVersion,
@@ -819,8 +916,13 @@ class StudyDocument extends ChangeNotifier {
     ];
   }
 
-  void checkpoint() {
-    _undo.add(_StudySnapshot(this));
+  void checkpoint() => _record(_StudySnapshot(this));
+
+  void checkpointInkTail(int start) =>
+      _record(_InkTailUndo(start, strokes.sublist(start)));
+
+  void _record(_DocumentUndo step) {
+    _undo.add(step);
     if (_undo.length > 40) _undo.removeAt(0);
     _redo.clear();
   }
@@ -854,19 +956,21 @@ class StudyDocument extends ChangeNotifier {
       await last.apply();
       return;
     }
-    _redo.add(_StudySnapshot(this));
-    _restore(_undo.removeLast() as _StudySnapshot);
+    final step = _undo.removeLast() as _DocumentUndo;
+    _redo.add(step.inverse(this));
+    step.restore(this);
   }
 
   void redo() {
     if (!canRedo) return;
-    _undo.add(_StudySnapshot(this));
-    _restore(_redo.removeLast());
+    final step = _redo.removeLast();
+    _undo.add(step.inverse(this));
+    step.restore(this);
   }
 
   void addStroke(StudyStroke s) {
     if (s.points.isEmpty) return;
-    checkpoint();
+    _record(_InkTailUndo(strokes.length, const []));
     strokes.addAll(chunks(s));
     changed();
   }
@@ -973,7 +1077,7 @@ class StudyDocument extends ChangeNotifier {
 
   /// Cards and attached ink share the selection pivot. A locked member blocks the group.
   bool canRotateSelection(Set<String> cardsIds, Set<String> inkIds) {
-    final selected = cards.where((c) => cardsIds.contains(c.id)).toList();
+    final selected = cardsById(cardsIds).toList();
     return (selected.isNotEmpty || inkIds.isNotEmpty) &&
         selected.every(
           (card) =>
@@ -983,8 +1087,7 @@ class StudyDocument extends ChangeNotifier {
         ) &&
         (inkIds.isEmpty ||
             !layers.any((layer) => layer.locked || !layer.visible) ||
-            strokes
-                .where((stroke) => inkIds.contains(stroke.id))
+            _ink.ordered(inkIds)
                 .every((stroke) => editable(stroke.layer)));
   }
 
@@ -1088,23 +1191,19 @@ class StudyDocument extends ChangeNotifier {
     }
     if (replacements.isEmpty) return false;
     // Splits stay at their original paint position.
-    if (replacements.length == 1) {
-      final (i, pieces) = replacements.single;
-      _ink.replaceRange(i, i + 1, pieces);
-    } else {
-      // A sweep through stacked ink can replace many strokes at once.
-      final next = <StudyStroke>[];
-      var start = 0;
-      for (final (i, pieces) in replacements) {
-        next.addAll(strokes.getRange(start, i));
-        next.addAll(pieces);
-        start = i + 1;
-      }
-      next.addAll(strokes.getRange(start, strokes.length));
-      strokes = next;
+    for (final (index, pieces) in replacements.reversed) {
+      _ink.replaceRange(index, index + 1, pieces);
     }
     changed();
     return true;
+  }
+
+  void _removeGestures(Set<String> ids) {
+    final slots = _ink.gestures(ids).where((s) => editable(s.layer))
+        .map((s) => strokeSlot(s.id)).toList();
+    for(final slot in slots.reversed) {
+      _ink.removeAt(slot);
+    }
   }
 
   bool eraseWhole(Offset a, Offset b, double radius) {
@@ -1129,9 +1228,7 @@ class StudyDocument extends ChangeNotifier {
       }
     }
     if (gestures.isEmpty) return false;
-    strokes.removeWhere(
-      (s) => editable(s.layer) && gestures.contains(s.gesture),
-    );
+    _removeGestures(gestures);
     changed();
     return true;
   }
@@ -1160,7 +1257,7 @@ class StudyDocument extends ChangeNotifier {
         hit.add(s.gesture);
     }
     if (hit.isEmpty) return false;
-    strokes.removeWhere((s) => editable(s.layer) && hit.contains(s.gesture));
+    _removeGestures(hit);
     changed();
     return true;
   }
@@ -1189,8 +1286,8 @@ class StudyDocument extends ChangeNotifier {
       if (!intersection.getBounds().isEmpty) hit.add(s.gesture);
     }
     if (hit.isEmpty) return {};
-    return strokes
-        .where((s) => hit.contains(s.gesture) && strokeVisible(s))
+    return _ink.gestures(hit)
+        .where(strokeVisible)
         .map((s) => s.id)
         .toSet();
   }

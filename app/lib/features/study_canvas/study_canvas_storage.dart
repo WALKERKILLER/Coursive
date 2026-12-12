@@ -284,10 +284,8 @@ extension _CanvasStorage on StudyCanvasState {
       _focusedMaterial = _liveTextCard(document!, focused);
     }
     if (_selectionReady) {
-      final strokes = document!.strokes.map((s) => s.id).toSet();
-      final cards = document!.cards.map((c) => c.id).toSet();
-      _detail.strokeIds.removeWhere((id) => !strokes.contains(id));
-      _selection.removeWhere((id) => !cards.contains(id));
+      _detail.strokeIds.removeWhere((id) => document!.strokeById(id) == null);
+      _selection.removeWhere((id) => document!.cardById(id) == null);
       _selectionBounds = _regionSelection ?? _boundsOfSelection();
       if (_selectionBounds == null && _detail.objectId == null) {
         _selectionReady = false;

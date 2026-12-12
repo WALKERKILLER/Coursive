@@ -70,7 +70,7 @@ extension _StudyShapeInteraction on StudyCanvasState {
     final d = document!, original = document!.strokes.last;
     // The first checkpoint restores the actual freehand input; a second undo
     // removes that physical stroke. No shape-only fields enter the sync format.
-    d.checkpoint();
+    d.checkpointInkTail(firstNew);
     d.strokes.removeRange(firstNew, d.strokes.length);
     d.strokes.addAll(
       StudyDocument.chunks(

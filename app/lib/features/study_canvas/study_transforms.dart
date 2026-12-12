@@ -164,7 +164,7 @@ extension _StudyTransforms on StudyCanvasState {
     if (source.containsWorld(point)) return null;
     final sourcePoint = StudyCardTransform(source).edgeCenter(from);
     final radius = 22 / d.zoom;
-    for (final card in d.cards.reversed) {
+    for (final card in d.cardsIn(Rect.fromCircle(center: point, radius: radius)).toList().reversed) {
       if (card.id == source.id ||
           !card.onCanvas ||
           !d.editable(card.layer) ||
@@ -226,7 +226,7 @@ extension _StudyTransforms on StudyCanvasState {
         c.to == to &&
         c.fromEdge == fromEdge &&
         c.toEdge == toEdge;
-    if (d.connections.any(matches)) return;
+    if (d.connectionsFor([from]).any(matches)) return;
     d.checkpoint();
     if (link == null) {
       d.connections.add(
@@ -306,7 +306,7 @@ extension _StudyTransforms on StudyCanvasState {
   StudyCard? get _singleFrameCard =>
       (!_selectionReady || !_cropOnly) && _detail.objectId == null &&
       _selection.length == 1 && _detail.strokeIds.isEmpty
-      ? document!.cards.where((c) => _selection.contains(c.id)).firstOrNull
+      ? document!.cardById(_selection.single)
       : null;
 
   bool get _regionCanTransform =>
