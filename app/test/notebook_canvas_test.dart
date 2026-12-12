@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -374,6 +375,7 @@ void main() {
       () => Directory.systemTemp.createTemp('coursive-card-test-'),
     );
     addTearDown(() => tmp!.deleteSync(recursive: true));
+    final opened = Completer<String>.sync();
     final pdf = TestPDF();
     final doc = StudyDocument()..zoom = 1;
     doc.cards.add(
@@ -408,7 +410,7 @@ void main() {
               name: 'Canvas',
               pdfLibraryRoot: tmp!.path,
               openCanvasPDF: (src, out) async {
-                expect(out, endsWith('courseware/Lecture · 批注版.pdf'));
+                opened.complete(out);
                 return pdf;
               },
               onBack: () {},
@@ -417,18 +419,24 @@ void main() {
         ),
       ),
     );
+    // Start the reader on the real event loop so recursive directory IO
+    // can complete before the next simulated frame.
+    final output = await t.runAsync(() async {
+      await t.pump();
+      final path = await opened.future.timeout(
+        const Duration(milliseconds: 400),
+      );
+      // Drain the real microtasks that pass the PDF lease to FutureBuilder.
+      await Future<void>.delayed(Duration.zero);
+      return path;
+    });
+    expect(output, endsWith('courseware/Lecture · 批注版.pdf'));
+    expect(File(output!).parent.existsSync(), isTrue);
     await t.pump();
     final reader = find.descendant(
       of: find.byKey(const ValueKey('study-card/slides')),
       matching: find.byType(PDFDock),
     );
-    // Recursive directory creation alternates real IO and fake microtasks.
-    // Let each event advance without spending the wait budget on sleeps.
-    final opening = Stopwatch()..start();
-    while (reader.evaluate().isEmpty && opening.elapsedMilliseconds < 400) {
-      await t.runAsync(() => Future<void>.delayed(Duration.zero));
-      await t.pump();
-    }
     expect(reader, findsOneWidget);
     final list = find.descendant(of: reader, matching: find.byType(ListView));
     final before = canvasKey.currentState!.document!.camera;
@@ -477,7 +485,7 @@ void main() {
     expect(pos.pixels, offset);
     await t.tap(find.byTooltip('PDF 视图'));
     await t.pumpAndSettle();
-    await t.tap(find.text('左右翻页').last);
+    await t.tap(find.widgetWithText(CheckedPopupMenuItem<String>, '左右翻页'));
     await t.pumpAndSettle();
     expect(find.byType(PageView), findsOneWidget);
     expect(
@@ -486,7 +494,7 @@ void main() {
     );
     await t.tap(find.byTooltip('PDF 视图'));
     await t.pumpAndSettle();
-    await t.tap(find.text('上下滚动').last);
+    await t.tap(find.widgetWithText(CheckedPopupMenuItem<String>, '上下滚动'));
     await t.pumpAndSettle();
     expect(
       find.descendant(of: reader, matching: find.byType(ListView)),
