@@ -242,6 +242,24 @@ class SpatialList<T> extends ListBase<T> {
     }
   }
 
+  // ListBase writes through []= one slot at a time. During a permutation
+  // that temporarily duplicates IDs and detaches still-live secondary keys.
+  @override
+  void setRange(int start, int end, Iterable<T> iterable, [int skipCount = 0]) {
+    RangeError.checkValidRange(start, end, length);
+    RangeError.checkNotNegative(skipCount);
+    final count = end - start;
+    final replacement = iterable.skip(skipCount).take(count).toList();
+    if (replacement.length != count) throw StateError('Too few elements');
+    replaceRange(start, end, replacement);
+  }
+
+  @override
+  void setAll(int index, Iterable<T> iterable) {
+    final replacement = iterable.toList();
+    replaceRange(index, index + replacement.length, replacement);
+  }
+
   @override
   void sort([int Function(T, T)? compare]) {
     final sorted = toList()..sort(compare);

@@ -48,6 +48,33 @@ void main() {
     ],
   );
   test(
+    'bulk reordering rebinds geometry, anchors and adjacency across pages',
+    () {
+      final d = StudyDocument();
+      addTearDown(d.dispose);
+      d.cards.addAll(List.generate(129, card));
+      d.strokes.addAll(List.generate(129, stroke));
+      d.connections.addAll(
+        List.generate(129, (i) => StudyConnection('e$i', 'c$i', 'c0', '')),
+      );
+      final before = d.cards[12].rect;
+      d.cards.setRange(0, 129, d.cards.reversed.toList());
+      d.strokes.setAll(0, d.strokes.reversed.toList());
+      d.connections.setRange(0, 129, d.connections.reversed.toList());
+      expect(d.cards[116].id, 'c12');
+      expect(d.inkOnCard('c116').single.id, 's116');
+      expect(d.connectionsFor(['c116']).single.id, 'e116');
+      final moved = d.cardById('c116')!;
+      moved.rect = before.shift(const Offset(0, 100000));
+      expect(d.cardAt(moved.rect.center), same(moved));
+      expect(d.connectionsIn(moved.rect).map((e) => e.id), contains('e116'));
+      expect(d.inkPointCount, 129 * 16);
+      expect(() => d.cards.setRange(0, 3, [card(500)]), throwsStateError);
+      expect(d.cardById('c116'), same(moved));
+    },
+  );
+
+  test(
     'ink tail and document history interleave across the 40-step limit',
     () async {
       final d = StudyDocument();
