@@ -11,8 +11,9 @@ const _richTextWeightLimit = 16000;
 
 /// Short-circuit on string lengths so estimating typesetting work never parses Markdown.
 bool studyDenseScene(StudyDocument document) {
-  if (document.cards.length >= 32 || document.strokes.length >= 512)
+  if (document.cards.length >= 32 || document.strokes.length >= 512) {
     return true;
+  }
   var weight = 0;
   for (final card in document.cards) {
     if (card.collapsed || !document.visible(card.layer)) continue;

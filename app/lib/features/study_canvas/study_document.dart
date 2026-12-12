@@ -285,8 +285,8 @@ class StudyCard {
     return card;
   }
 
-  StudyCard copy() => StudyCard(
-    id: id,
+  StudyCard copy({String? id}) => StudyCard(
+    id: id ?? this.id,
     type: type,
     layer: layer,
     rect: rect,
@@ -444,19 +444,30 @@ class StudyStroke {
     Rect.fromCircle(center: points.first.p, radius: width),
     (r, p) => r.expandToInclude(Rect.fromCircle(center: p.p, radius: width)),
   );
-  StudyStroke withPoints(List<InkPoint> samples, {String? id, double? width}) =>
-      StudyStroke(
-        id: id ?? this.id,
-        layer: layer,
-        points: samples,
-        color: color,
-        width: width ?? this.width,
-        tool: tool,
-        anchor: anchor,
-        page: page,
-        gesture: gesture,
-        brush: brush,
-      );
+  List<InkPoint> mappedPoints(Offset Function(Offset) project) => [
+    for (final p in points) InkPoint(project(p.p), p.pressure),
+  ];
+
+  StudyStroke withPoints(
+    List<InkPoint> samples, {
+    String? id,
+    double? width,
+    int? color,
+    String? layer,
+    String? gesture,
+    String? anchor,
+  }) => StudyStroke(
+    id: id ?? this.id,
+    layer: layer ?? this.layer,
+    points: samples,
+    color: color ?? this.color,
+    width: width ?? this.width,
+    tool: tool,
+    anchor: anchor ?? this.anchor,
+    page: page,
+    gesture: gesture ?? this.gesture,
+    brush: brush,
+  );
 
   void paint(Canvas canvas, {bool dark = false}) {
     paintInk(
@@ -676,8 +687,7 @@ class StudyDocument extends ChangeNotifier {
     // discard a card when the lasso touches exactly one of its corners.
     final loop = Path()..addPolygon(polygon, true);
     return cardsIn(bounds.inflate(StudyCard.lassoTolerance)).where(
-      (card) => card.onCanvas && visible(card.layer) &&
-          card.touchesLasso(polygon, loop, bounds),
+      (card) => card.onCanvas && visible(card.layer) && card.touchesLasso(polygon, loop, bounds),
     );
   }
 
@@ -1050,27 +1060,20 @@ class StudyDocument extends ChangeNotifier {
   }
 
   void transformCards(Set<String> ids, Rect from, Rect to) {
-    final movable = cards
-        .where((c) => ids.contains(c.id) && canTransformCard(c))
-        .map((c) => c.id)
-        .toSet();
+    final movable = cardsById(ids).where(canTransformCard).toList();
     final sx = to.width / from.width, sy = to.height / from.height;
-    Offset move(Offset p) => Offset(
-      to.left + (p.dx - from.left) * sx,
-      to.top + (p.dy - from.top) * sy,
-    );
-    for (final c in cards.where((a) => movable.contains(a.id))) {
-      final tl = move(c.rect.topLeft), br = move(c.rect.bottomRight);
-      c.rect = Rect.fromPoints(tl, br);
+    Offset move(Offset p) =>
+        Offset(to.left + (p.dx - from.left) * sx, to.top + (p.dy - from.top) * sy);
+    for (final c in movable) {
+      c.rect = Rect.fromPoints(move(c.rect.topLeft), move(c.rect.bottomRight));
     }
-    strokes = [
-      for (final s in strokes)
-        if (movable.contains(s.anchor))
-          s.withPoints([for (final p in s.points) InkPoint(move(p.p), p.pressure)],
-              width:s.width * math.sqrt(sx*sy))
-        else
-          s,
-    ];
+    final ink = selectedInk({for (final c in movable) c.id}, const {});
+    for (final s in ink) {
+      strokes[strokeSlot(s.id)] = s.withPoints(
+        s.mappedPoints(move),
+        width: s.width * math.sqrt(sx * sy),
+      );
+    }
     changed();
   }
 
@@ -1105,13 +1108,13 @@ class StudyDocument extends ChangeNotifier {
     Offset turn(Offset p) {
       final v = p - pivot;
       return pivot +
-          (quarter
-              ? Offset(-v.dy, v.dx)
-              : Offset(cs * v.dx - sn * v.dy, sn * v.dx + cs * v.dy));
+          (quarter ? Offset(-v.dy, v.dx) : Offset(cs * v.dx - sn * v.dy, sn * v.dx + cs * v.dy));
     }
 
-    if (recordUndo) checkpoint();
-    for (final c in cards.where((c) => cardIds.contains(c.id))) {
+    final selected = cardsById(cardIds).toList();
+    final ink = selectedInk(cardIds, inkIds);
+    if (recordUndo) checkpointTransform([for (final c in selected) c.copy()], ink);
+    for (final c in selected) {
       c.rect = Rect.fromCenter(
         center: turn(c.rect.center),
         width: quarter ? c.rect.height : c.rect.width,
@@ -1120,23 +1123,13 @@ class StudyDocument extends ChangeNotifier {
       if (quarter) {
         c.quarterTurns = (c.quarterTurns + 1) % 4;
       } else {
-        c.rotation = math.atan2(
-          math.sin(c.rotation + angle),
-          math.cos(c.rotation + angle),
-        );
+        c.rotation = math.atan2(math.sin(c.rotation + angle), math.cos(c.rotation + angle));
       }
-      formatVersion = math.max(
-        formatVersion,
-        quarter && c.type == 'image' ? 4 : 6,
-      );
+      formatVersion = math.max(formatVersion, quarter && c.type == 'image' ? 4 : 6);
     }
-    strokes = [
-      for (final s in strokes)
-        if (inkIds.contains(s.id) || cardIds.contains(s.anchor))
-          s.withPoints([for (final p in s.points) InkPoint(turn(p.p), p.pressure)])
-        else
-          s,
-    ];
+    for (final s in ink) {
+      strokes[strokeSlot(s.id)] = s.withPoints(s.mappedPoints(turn));
+    }
     changed();
   }
 
@@ -1305,43 +1298,20 @@ class StudyDocument extends ChangeNotifier {
   }
 
   /// Caller owns the gesture checkpoint; source IDs survive edits and undo.
-  void transformInk(
-    Set<String> ids,
-    Rect from,
-    Rect to, {
-    int? color,
-    double? width,
-  }) {
+  void transformInk(Set<String> ids, Rect from, Rect to, {int? color, double? width}) {
     final sx = to.width / math.max(.001, from.width);
     final sy = to.height / math.max(.001, from.height);
-    final selection = _ink
-        .ordered(ids)
-        .where((s) => editable(s.layer))
-        .toList();
+    final selection = _ink.ordered(ids).where((s) => editable(s.layer)).toList();
     if (selection.isEmpty) return;
     for (final s in selection) {
-      strokes[strokeSlot(s.id)] = StudyStroke(
-        id: s.id,
-        layer: s.layer,
-        anchor: s.anchor,
-        page: s.page,
-        gesture: s.gesture,
-        tool: s.tool,
-        brush: s.brush,
-        color: color ?? s.color,
-        width: (width ?? s.width * math.sqrt(sx * sy)).clamp(.2, 80),
-        points: from == to
+      strokes[strokeSlot(s.id)] = s.withPoints(
+        from == to
             ? s.points
-            : [
-                for (final p in s.points)
-                  InkPoint(
-                    Offset(
-                      to.left + (p.p.dx - from.left) * sx,
-                      to.top + (p.p.dy - from.top) * sy,
-                    ),
-                    p.pressure,
-                  ),
-              ],
+            : s.mappedPoints(
+                (p) => Offset(to.left + (p.dx - from.left) * sx, to.top + (p.dy - from.top) * sy),
+              ),
+        color: color,
+        width: (width ?? s.width * math.sqrt(sx * sy)).clamp(.2, 80),
       );
     }
     changed();

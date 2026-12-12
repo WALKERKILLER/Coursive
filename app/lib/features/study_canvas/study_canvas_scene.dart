@@ -413,7 +413,7 @@ extension _CanvasScene on StudyCanvasState {
     child: IgnorePointer(
       child: ValueListenableBuilder<int>(
         valueListenable: preview ? _inkGesture.prefixRevision : _scene,
-        builder: (_, __, ___) {
+        builder: (_, _, _) {
           final session = _transformSession;
           final ink = _InkScene.visible(
             d,
@@ -568,8 +568,9 @@ extension _CanvasScene on StudyCanvasState {
               _clearPaperCursor();
               return;
             }
-            if (_tool == StudyTool.eraser || e.kind == PointerDeviceKind.invertedStylus)
+            if (_tool == StudyTool.eraser || e.kind == PointerDeviceKind.invertedStylus) {
               _updateEraserCursor(e.localPosition);
+            }
           },
           onPointerDown: _down,
           onPointerMove: _move,
@@ -577,12 +578,7 @@ extension _CanvasScene on StudyCanvasState {
           onPointerCancel: _up,
           onPointerSignal: _scroll,
           onPointerPanZoomStart: (e) {
-            if (_links.press != null ||
-                _drawingPointer != null ||
-                _erasing ||
-                _overControls(e.position, includePdf: false))
-              return;
-            if (_contacts.pointers.isNotEmpty) return;
+            if (_contacts.active || _overControls(e.position, includePdf: false)) return;
             _motion.interrupt();
             _contacts.beginTrackpad(
               e,

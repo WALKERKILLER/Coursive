@@ -217,19 +217,11 @@ extension _CanvasInput on StudyCanvasState {
     _dispatchContact(e, point, card, pan);
   }
 
-  void _dispatchContact(
-    PointerDownEvent e,
-    Offset point,
-    StudyCard? card,
-    bool pan,
-  ) {
+  void _dispatchContact(PointerDownEvent e, Offset point, StudyCard? card, bool pan) {
     final d = document!;
     final header = card != null && _inHeader(card, point);
     final paper =
-        card != null &&
-        _inlinePDF &&
-        (card.type == 'pdfdoc' || _pdfPageCard(card)) &&
-        !header;
+        card != null && _inlinePDF && (card.type == 'pdfdoc' || _pdfPageCard(card)) && !header;
     final reading =
         card != null &&
         !header &&
@@ -249,33 +241,24 @@ extension _CanvasInput on StudyCanvasState {
           (_cropOnly &&
               _selectionReady &&
               _selectionBounds != null &&
-              studySelectionHandleAt(_selectionBounds!, point, 16 / d.zoom) !=
-                  null),
+              studySelectionHandleAt(_selectionBounds!, point, 16 / d.zoom) != null),
       pan: pan,
     );
     _contacts.start = _contacts.last = point;
-    if (owner == StudyContactOwner.card ||
-        (owner == StudyContactOwner.selection &&
-            card != null &&
-            card == _singleFrameCard)) {
-      if (card != null && d.editable(card.layer)) _beginCardDrag(card, point);
-      return;
-    }
-    if (owner == StudyContactOwner.paper ||
-        owner == StudyContactOwner.reading) {
-      _contacts.claim(CanvasGesture.contentReading);
-      _contacts.start = _contacts.last = null;
-      return;
-    }
     switch (owner) {
+      case StudyContactOwner.card:
+      case StudyContactOwner.selection when card != null && card == _singleFrameCard:
+        if (card != null && d.editable(card.layer)) _beginCardDrag(card, point);
+      case StudyContactOwner.paper:
+      case StudyContactOwner.reading:
+        _contacts.claim(CanvasGesture.contentReading);
+        _contacts.start = _contacts.last = null;
       case StudyContactOwner.selection:
         _beginRegion(point);
       case StudyContactOwner.ink:
         _beginInk(e, point, card);
       case StudyContactOwner.camera:
         _beginNavigation(e, point, card, pan);
-      default:
-        return;
     }
   }
 

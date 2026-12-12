@@ -723,7 +723,9 @@ class StudyCanvasState extends State<StudyCanvas>
       return KeyEventResult.handled;
     }
     if (Platform.isIOS || event.logicalKey != LogicalKeyboardKey.keyV ||
-        !_commandOnly()) return KeyEventResult.ignored;
+        !_commandOnly()) {
+      return KeyEventResult.ignored;
+    }
     final contextWithFocus = FocusManager.instance.primaryFocus?.context;
     final field = contextWithFocus?.widget is EditableText
         ? contextWithFocus!.widget as EditableText

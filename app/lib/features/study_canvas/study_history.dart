@@ -81,8 +81,9 @@ class _StudySnapshot extends _DocumentUndo {
     d.connections = [for (final link in connections) link.copy()];
     if (!listEquals(pluginObjects, d.pluginObjects)) d.pluginRevision++;
     d.pluginObjects = List.of(pluginObjects);
-    if (!d.layers.any((a) => a.id == d.activeLayer))
+    if (!d.layers.any((a) => a.id == d.activeLayer)) {
       d.activeLayer = d.layers.first.id;
+    }
     d.changed();
   }
 
@@ -118,6 +119,7 @@ class _TransformUndo extends _DocumentUndo {
       final c = d.cardById(old.id);
       if (c == null) continue;
       c.rect = old.rect;
+      c.quarterTurns = old.quarterTurns;
       c.rotation = old.rotation;
       c.contentScale = old.contentScale;
       c.expandedH = old.expandedH;

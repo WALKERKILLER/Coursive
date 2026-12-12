@@ -289,9 +289,8 @@ class StudyTransformSession extends ChangeNotifier {
     return card;
   }
 
-  StudyStroke projectedStroke(StudyStroke old) => old.withPoints([
-    for (final p in old.points) InkPoint(project(p.p), p.pressure),
-  ], width: old.width * _scale);
+  StudyStroke projectedStroke(StudyStroke old) =>
+      old.withPoints(old.mappedPoints(project), width: old.width * _scale);
 
   bool commit() {
     if (_closed) return false;

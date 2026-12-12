@@ -388,6 +388,17 @@ extension _CanvasStorage on StudyCanvasState {
     }
   }
 
+  Future<void> _saveRevision(StudyDocument d, int edit) async {
+    // No results may cross a document replacement or acknowledge later edits.
+    final payload = d.saveSnapshot();
+    final out = await widget.save(payload) as Map;
+    if (!_isOpenDocument(d)) return;
+    d.formatVersion = math.max(d.formatVersion, payload['version'] as int);
+    d.revision = (out['revision'] as num).toInt();
+    d.baseHash = out['base_hash'] as String? ?? '';
+    _storage.savedEdit = edit;
+  }
+
   Future<bool> _saveLoop(StudyDocument d) async {
     try {
       if (_storage.recoveryBaseRead != null) {
@@ -407,10 +418,8 @@ extension _CanvasStorage on StudyCanvasState {
           final edit = d.edit;
           // The menu reads status when opened. Only an error changes its icon.
           _status = l10n.studySaving;
-          final payload = d.saveSnapshot();
-          Map out;
           try {
-            out = await widget.save(payload) as Map;
+            await _saveRevision(d, edit);
           } on ApiError catch (e) {
             if (e.status != 409 || !_isOpenDocument(d)) rethrow;
             _storage.recoveryBaseRead = _RecoveryBaseRead.rejectedSave;
@@ -429,14 +438,6 @@ extension _CanvasStorage on StudyCanvasState {
             }
             rethrow;
           }
-          if (!_isOpenDocument(d)) return false;
-          d.formatVersion = math.max(
-            d.formatVersion,
-            payload['version'] as int,
-          );
-          d.revision = (out['revision'] as num).toInt();
-          d.baseHash = out['base_hash'] as String? ?? '';
-          _storage.savedEdit = edit;
         }
         if (!_isOpenDocument(d)) return false;
         await _storage.recoveryDraft.clear();

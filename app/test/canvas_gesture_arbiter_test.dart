@@ -88,11 +88,12 @@ void main() {
         await t.pump(const Duration(milliseconds: 40));
         if (surface == 'blank') expect(d.camera.dy, -66);
         if (surface == 'reader') expect(scroll(t).pixels, greaterThan(0));
-        if (surface == 'header')
+        if (surface == 'header') {
           expect(
             t.getTopLeft(find.byKey(const ValueKey('study-card/md'))),
             base + old.topLeft - const Offset(0, 66),
           );
+        }
         final pen = await t.startGesture(
           base + const Offset(900, 650),
           kind: PointerDeviceKind.stylus,

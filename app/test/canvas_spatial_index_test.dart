@@ -74,6 +74,27 @@ void main() {
     },
   );
 
+  test('quarter turns undo just the mapped selection, preserving unrelated identity', () async {
+    final d = StudyDocument();
+    addTearDown(d.dispose);
+    final untouched = card(2), neighbor = stroke(2), original = stroke(1);
+    d.cards.addAll([card(1), untouched]);
+    d.strokes.addAll([original, neighbor]);
+    d.rotateSelection({'c1'}, {'s1'}, Offset.zero);
+    expect(
+      d.inkOnCard('c1').single.points.first.p,
+      Offset(-original.points.first.p.dy, original.points.first.p.dx),
+    );
+    await d.undo();
+    expect(d.inkOnCard('c1').single, same(original));
+    expect(d.cards.first.quarterTurns, 0);
+    expect(d.cardById('c2'), same(untouched));
+    d.redo();
+    expect(d.cards.first.quarterTurns, 1);
+    expect(d.cardById('c2'), same(untouched));
+    expect(d.strokeById('s2'), same(neighbor));
+  });
+
   test(
     'ink tail and document history interleave across the 40-step limit',
     () async {

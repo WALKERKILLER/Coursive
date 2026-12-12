@@ -149,8 +149,7 @@ extension _StudyInteraction on StudyCanvasState {
     if (cards.isEmpty && ink.isEmpty) return;
     if (d.cards.length + cards.length > 2000 ||
         d.strokes.length + ink.length > 29000 ||
-        d.inkPointCount + ink.fold<int>(0, (n, s) => n + s.points.length) >
-            490000) {
+        d.inkPointCount + ink.fold<int>(0, (n, s) => n + s.points.length) > 490000) {
       _toast(l10n.studyCardLimit);
       return;
     }
@@ -169,28 +168,21 @@ extension _StudyInteraction on StudyCanvasState {
     _detail.clear();
     _selection.clear();
     for (final card in cards) {
-      final copy = StudyCard.fromJson({
-        ...card.json(),
-        'id': cardIds[card.id],
-        'pdf_column': cardIds[card.pdfColumn] ?? '',
-        'layer': d.activeLayer,
-        'position_locked': false,
-      })..rect = card.rect.shift(delta);
+      final copy = card.copy(id: cardIds[card.id])
+        ..pdfColumn = cardIds[card.pdfColumn] ?? ''
+        ..layer = d.activeLayer
+        ..positionLocked = false
+        ..rect = card.rect.shift(delta);
       d.cards.add(copy);
       _selection.add(copy.id);
     }
     for (final s in ink) {
-      final copy = StudyStroke(
+      final copy = s.withPoints(
+        s.mappedPoints((p) => p + delta),
         id: studyId(),
         layer: d.activeLayer,
         gesture: gestureIds[s.gesture],
-        anchor: cardIds[s.anchor] ?? s.anchor,
-        page: s.page,
-        points: [for (final p in s.points) InkPoint(p.p + delta, p.pressure)],
-        color: s.color,
-        width: s.width,
-        tool: s.tool,
-        brush: s.brush,
+        anchor: cardIds[s.anchor],
       );
       d.strokes.add(copy);
       if (!direct || !_selection.contains(copy.anchor)) {
@@ -202,8 +194,7 @@ extension _StudyInteraction on StudyCanvasState {
     _selectionPolygon = [];
     _regionSelection = direct ? null : _selectionBounds;
     _detail.region = _regionSelection;
-    _selectionReady =
-        !direct && (_selection.length != 1 || _detail.strokeIds.isNotEmpty);
+    _selectionReady = !direct && (_selection.length != 1 || _detail.strokeIds.isNotEmpty);
     _cropOnly = false;
     _groupTransform = false;
     d.changed();

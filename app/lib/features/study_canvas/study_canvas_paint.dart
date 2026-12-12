@@ -66,8 +66,9 @@ class _PinchCardPreviewState extends State<_PinchCardPreview> {
     _controller.allowSnapshotting = widget.active;
     if (widget.active &&
         (oldWidget.pixelRatio != widget.pixelRatio ||
-            oldWidget.child != widget.child))
+            oldWidget.child != widget.child)) {
       _controller.clear();
+    }
   }
 
   @override
@@ -209,8 +210,9 @@ class _InkScene extends CustomPainter {
     if (strokes is List<StudyStroke> && strokes.isEmpty) return const [];
     final visible = <(StudyStroke, bool)>[];
     for (final stroke in strokes) {
-      if (!stroke.bounds.overlaps(viewport) || !d.visible(stroke.layer))
+      if (!stroke.bounds.overlaps(viewport) || !d.visible(stroke.layer)) {
         continue;
+      }
       final card = d.cardById(stroke.anchor);
       if (inlinePDF &&
           card != null &&
