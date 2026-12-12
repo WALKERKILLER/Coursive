@@ -48,7 +48,7 @@ extension _CanvasInput on StudyCanvasState {
       _zoomKey,
       _draftBarKey,
       _selectionMenuKey,
-      _cardActionsKey,
+      if (_transformSession == null) _cardActionsKey,
       _overviewActionsKey,
       _moduleKey,
       _toolbarKey,

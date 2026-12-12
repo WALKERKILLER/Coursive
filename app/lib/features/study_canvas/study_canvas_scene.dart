@@ -529,6 +529,8 @@ extension _CanvasScene on StudyCanvasState {
   Widget _editingControls(StudyDocument d) {
     StudyTool? tool;
     late Widget palette, bars;
+    StudyCard? selected;
+    Widget? actions;
     return ValueListenableBuilder(
       valueListenable: _transform.controls,
       builder: (_, _, _) {
@@ -537,16 +539,26 @@ extension _CanvasScene on StudyCanvasState {
           bars = _fixedTopBars();
           tool = _tool;
         }
+        // Retain the existing menu through a translation, but do not
+        // create one on first contact. Editing content rebuilds this scope.
+        final direct = _tool == StudyTool.select || _tool == StudyTool.region;
+        final card = direct && !_selectionReady ? _singleFrameCard : null;
+        if (card != selected) {
+          selected = card;
+          actions = null;
+        }
+        if (card != null && _transformSession == null) {
+          actions ??= _cardSelectionBar(card);
+        }
         return Stack(
           fit: StackFit.expand,
           children: [
             palette,
             if (_tool != StudyTool.pan &&
-                (_tool == StudyTool.select ||
-                    _tool == StudyTool.region ||
-                    (_wholeCardSelected && _drawingPointer == null)))
-              _rotationHandle(),
-            if (_singleFrameCard case final card? when !_snapshotting) _overviewActions(d, card),
+                (direct || (_wholeCardSelected && _drawingPointer == null)))
+              _transformFrame(actions),
+            if (_singleFrameCard case final target? when !_snapshotting)
+              _overviewActions(d, target),
             _cardLinkPreview(d),
             if (_editingConnectionId != null && _tool == StudyTool.select) _connectionControls(d),
             bars,

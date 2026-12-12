@@ -338,15 +338,25 @@ extension _StudyToolbars on StudyCanvasState {
 
   List<Widget> _toolbarActions() {
     final d = document!;
+    // Selection movement can notify controls without changing history.
+    // Both button variants belong to this toolbar's theme and document.
+    Widget history(
+      String label,
+      IconData icon,
+      bool Function() available,
+      VoidCallback action,
+    ) {
+      final enabled = _topAction(label, icon, action);
+      final disabled = _topAction(label, icon, null);
+      return ValueListenableBuilder(
+        valueListenable: _transform.controls,
+        builder: (_, _, _) => available() ? enabled : disabled,
+      );
+    }
+
     return [
-      ValueListenableBuilder(
-        valueListenable: _transform.controls,
-        builder: (_, _, _) => _topAction(l10n.commonUndo, Icons.undo, d.canUndo ? d.undo : null),
-      ),
-      ValueListenableBuilder(
-        valueListenable: _transform.controls,
-        builder: (_, _, _) => _topAction(l10n.studyRedo, Icons.redo, d.canRedo ? d.redo : null),
-      ),
+      history(l10n.commonUndo, Icons.undo, () => d.canUndo, d.undo),
+      history(l10n.studyRedo, Icons.redo, () => d.canRedo, d.redo),
       _divider(false, compact: true),
       _topAction(
         l10n.studyPanTool,

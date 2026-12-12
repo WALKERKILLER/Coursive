@@ -352,7 +352,7 @@ extension _StudyTransforms on StudyCanvasState {
   bool get _regionCanTransform =>
       document!.canRotateSelection(_selection, _detail.strokeIds);
 
-  Widget _transformFrame() {
+  Widget _transformFrame(Widget? actions) {
     final d = document!;
     if (_drawingPointer != null ||
         _snapshotting ||
@@ -374,17 +374,31 @@ extension _StudyTransforms on StudyCanvasState {
     return Positioned.fill(
       child: AnimatedBuilder(
         animation: Listenable.merge([_camera, session, if (_cropOnly) _cursor]),
-        child: single != null && !_selectionReady && session == null
-            ? _cardSelectionBar(single) : null,
+        child: actions == null
+            ? null
+            : Visibility(
+                visible: session == null,
+                maintainState: true,
+                child: actions,
+              ),
         builder: (_, bar) {
-          final corners = _transform.selectionHandle != null ? _rectCorners(_selectionBounds!) : session == null ? original :
-              single == null ? original.map(session.project).toList() :
-              StudyCardTransform(session.projectedCard(single)).corners;
+          final corners = _transform.selectionHandle != null
+              ? _rectCorners(_selectionBounds!)
+              : session == null
+              ? original
+              : single == null
+              ? original.map(session.project).toList()
+              : StudyCardTransform(session.projectedCard(single)).corners;
           return _screenTransformFrame(
-            d, _pointsBounds(corners), corners,
-            bar: bar, showGrips: showGrips,
+            d,
+            _pointsBounds(corners),
+            corners,
+            bar: bar,
+            showGrips: showGrips,
             showCorners: single?.collapsed != true,
-            card: (_tool == StudyTool.select || _tool == StudyTool.region) ? single : null,
+            card: (_tool == StudyTool.select || _tool == StudyTool.region)
+                ? single
+                : null,
           );
         },
       ),
@@ -538,9 +552,7 @@ extension _StudyTransforms on StudyCanvasState {
         if (hasPorts)
           for (final edge in StudyCardEdge.values) port(card, edge),
         if (showGrips) handle(grip),
-        if (_transform.rotationLabel == null &&
-            _transform.transformSession == null &&
-            card != null && bar != null)
+        if (card != null && bar != null)
           Positioned.fill(
             child: CustomSingleChildLayout(
               delegate: _FloatingLayout(screenBounds, _topBarsBottom, [

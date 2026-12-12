@@ -381,8 +381,6 @@ extension _StudySelectionTools on StudyCanvasState {
     await flush();
   }
 
-  Widget _rotationHandle() => _transformFrame();
-
   Future<void> _rotateSelected() async {
     final d = document!;
     if (!d.canRotateSelection(_selection, _detail.strokeIds))

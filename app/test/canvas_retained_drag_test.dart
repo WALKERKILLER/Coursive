@@ -60,6 +60,60 @@ StudyDocument scene(List<InkPoint> points) => sheet()
   );
 
 void main() {
+  testWidgets(
+    'repeated moves keep the selected menu and only change history availability',
+    (t) async {
+      final key = await fixture.open(
+        t,
+        fixture.FixtureApi(
+          scene([const InkPoint(Offset(200, 230), .8)]).json(),
+        ),
+      );
+      final d = key.currentState!.document!;
+      final card = find.byKey(const ValueKey('study-card/a'));
+      final menu = find.byKey(const ValueKey('study-card-selection-bar'));
+      Offset grip() => t.getTopLeft(card) + const Offset(85, 17);
+      IconButton button(IconData icon) => t.widget<IconButton>(
+        find
+            .ancestor(of: find.byIcon(icon), matching: find.byType(IconButton))
+            .first,
+      );
+      await t.tapAt(grip(), kind: PointerDeviceKind.mouse);
+      await t.pumpAndSettle();
+      final actions = t.widget(menu);
+      var undo = button(Icons.undo);
+      final redo = button(Icons.redo);
+      expect(undo.onPressed, isNull);
+      expect(redo.onPressed, isNull);
+      for (var i = 0; i < 3; i++) {
+        final g = await t.startGesture(grip(), kind: PointerDeviceKind.mouse);
+        await g.moveBy(const Offset(25, 5));
+        await t.pump();
+        expect(menu, findsNothing);
+        expect(button(Icons.undo), same(undo));
+        await g.up();
+        await t.pumpAndSettle();
+        expect(t.widget(menu), same(actions));
+        expect(button(Icons.redo), same(redo));
+        if (i > 0) expect(button(Icons.undo), same(undo));
+        undo = button(Icons.undo);
+        expect(undo.onPressed, isNotNull);
+      }
+      expect(d.edit, 3);
+      await d.undo();
+      await t.pumpAndSettle();
+      expect(button(Icons.redo).onPressed, isNotNull);
+      await t.tapAt(
+        t.getTopLeft(find.byKey(const ValueKey('study-card/b'))) +
+            const Offset(70, 15),
+        kind: PointerDeviceKind.mouse,
+      );
+      await t.pumpAndSettle();
+      expect(t.widget(menu), isNot(same(actions)));
+      await fixture.close(t);
+    },
+  );
+
   testWidgets('a grouped drag brings an offstage card back before release', (
     t,
   ) async {
