@@ -202,6 +202,8 @@ jobs:
       - run: flutter test
       - name: Dense canvas regression
         run: flutter test benchmark/dense_canvas_test.dart
+      - name: Canvas save parity and timings
+        run: flutter test --reporter expanded benchmark/canvas_save_test.dart
       - name: PDF working-copy and package regression
         working-directory: .
         run: |

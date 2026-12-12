@@ -268,6 +268,14 @@ void main() {
     await select(t, const Rect.fromLTRB(220, 220, 450, 400));
     await menu(t, '关联');
     await settleAsync(t);
+    final hint = find.text(l10n.studyLinkPending);
+    expect(hint, findsOneWidget);
+    // The pending-link hint can cover the region button on a small viewport.
+    final bar = t.widget<SnackBar>(find.ancestor(of: hint, matching: find.byType(SnackBar)));
+    await t.pump(bar.duration);
+    await t.pumpAndSettle();
+    expect(hint, findsNothing);
+    expect(find.byKey(const ValueKey('study-tool-region')).hitTestable(), findsOneWidget);
     await select(t, const Rect.fromLTRB(820, 220, 1100, 400));
     await t.tap(find.byTooltip(l10n.studyRelateHereHint));
     await settleAsync(t);

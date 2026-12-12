@@ -8,6 +8,7 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:path/path.dart' as path;
 
@@ -15,6 +16,8 @@ import '../../l10n/l10n.dart';
 import '../../core/mobile_platform.dart';
 import '../../core/ink_erase.dart';
 import '../../core/ink_curve.dart';
+import '../../core/stylus_contact.dart';
+import '../study_canvas/study_brush.dart';
 import '../study_canvas/study_shape.dart';
 
 /// A local PDF working copy. The opening revision is rendered throughout this
@@ -442,6 +445,9 @@ class PDFDock extends StatefulWidget {
     this.freezeScroll = false,
     this.shapeAssist = false,
     this.pressureThreshold,
+    this.brush,
+    this.penButtons = true,
+    this.onPenDown,
     this.canvasZoom = 1,
     this.erasing = false,
     this.inkColor = const Color(DockStroke.defaultColor),
@@ -460,6 +466,9 @@ class PDFDock extends StatefulWidget {
   final VoidCallback? onClose;
   final bool freezeScroll, shapeAssist, embedded;
   final double? pressureThreshold;
+  final StudyBrush? brush;
+  final bool penButtons;
+  final VoidCallback? onPenDown;
   final double canvasZoom;
   final bool horizontal, erasing, allowMouseInk, squareTip, marker;
   final Color inkColor;
@@ -488,9 +497,87 @@ class PDFDockState extends State<PDFDock> with WidgetsBindingObserver {
   );
   late int _page = _pages.initialPage;
   final _vertical = ScrollController();
-  bool get writing =>
-      _sheets.values.any((key) => key.currentState?.pointer != null);
-  final _sheets = <int, GlobalKey<_PDFSheetState>>{};
+  final _sheets = <_PDFSheetState>{};
+  _PDFSheetState? get _writer =>
+      _sheets.where((s) => s.pointer != null).firstOrNull;
+  bool get writing => _writer != null;
+  void cancelInk(int pointer) {
+    final sheet = _writer;
+    if (sheet?.pointer == pointer) sheet!._finish();
+  }
+
+  bool get _mouseInk =>
+      widget.erasing || _localErase || (widget.allowMouseInk && _mousePen);
+
+  // A pen can roll back a touch scroll between frames. jumpTo has updated
+  // the scroll position, but the sheet may still carry the old paint offset.
+  // Use its offset within the document for both hit testing and the stroke.
+  Matrix4? _screenToSheet(RenderBox box) {
+    final view = RenderAbstractViewport.maybeOf(box);
+    if (widget.singlePage != null || view is! RenderViewport) {
+      return Matrix4.tryInvert(box.getTransformTo(null));
+    }
+    final sheet = box.getTransformTo(view);
+    final leading = view.getOffsetToReveal(box, 0).offset - view.offset.pixels;
+    final vertical = view.axis == Axis.vertical;
+    final extent = vertical
+        ? view.size.height - box.size.height
+        : view.size.width - box.size.width;
+    final start = axisDirectionIsReversed(view.axisDirection)
+        ? extent - leading
+        : leading;
+    sheet.setEntry(vertical ? 1 : 0, 3, start);
+    return Matrix4.tryInvert(view.getTransformTo(null)..multiply(sheet));
+  }
+
+  // Scrollable temporarily ignores its descendants during an active drag.
+  // Resolve the page above that boundary so a pen can always take over.
+  void _down(PointerDownEvent e) {
+    if (writing) return;
+    if (isPen(e)) {
+      widget.onPenDown?.call();
+    } else if (!_mouseInk || e.kind != PointerDeviceKind.mouse ||
+        e.buttons != kPrimaryButton) {
+      return;
+    }
+    for (final sheet in _sheets) {
+      final box = sheet.context.findRenderObject() as RenderBox?;
+      if (box == null || !box.attached || !box.hasSize) continue;
+      final toSheet = _screenToSheet(box);
+      if (toSheet == null) continue;
+      final local = MatrixUtils.transformPoint(toSheet, e.position);
+      if (!box.size.contains(local)) continue;
+      sheet._start(e, box.size, toSheet);
+      return;
+    }
+  }
+
+  Widget _inkSurface(Widget child) {
+    final devices = {
+      PointerDeviceKind.stylus,
+      PointerDeviceKind.invertedStylus,
+      if (_mouseInk) PointerDeviceKind.mouse,
+    };
+    return RawGestureDetector(
+      behavior: HitTestBehavior.opaque,
+      gestures: {
+        EagerGestureRecognizer:
+            GestureRecognizerFactoryWithHandlers<EagerGestureRecognizer>(
+              () => EagerGestureRecognizer(supportedDevices: devices),
+              (r) => r.supportedDevices = devices,
+            ),
+      },
+      child: Listener(
+        behavior: HitTestBehavior.opaque,
+        onPointerDown: _down,
+        onPointerMove: (e) => _writer?._move(e),
+        onPointerUp: (e) => _writer?._commit(e),
+        onPointerCancel: (e) => cancelInk(e.pointer),
+        child: child,
+      ),
+    );
+  }
+
   double _pageExtent(int index, double width) =>
       (width - 12) / (pdf.sizes[index].aspectRatio * (1 + pdf.margin / 100)) + 10;
 
@@ -578,7 +665,8 @@ class PDFDockState extends State<PDFDock> with WidgetsBindingObserver {
   }
 
   Widget _sheet(int i) => _PDFSheet(
-    key: _sheets.putIfAbsent(i, () => GlobalKey<_PDFSheetState>()),
+    key: ValueKey((pdf, i)),
+    sheets: _sheets,
     pdf: pdf,
     number: i + 1,
     inkColor: widget.inkColor,
@@ -587,8 +675,9 @@ class PDFDockState extends State<PDFDock> with WidgetsBindingObserver {
     marker: widget.marker,
     shapeAssist: widget.shapeAssist,
     pressureThreshold: widget.pressureThreshold,
+    brush: widget.brush,
+    penButtons: widget.penButtons,
     zoom: widget.canvasZoom,
-    mousePen: widget.allowMouseInk && _mousePen,
     erasing: widget.erasing || _localErase,
     eraseMode: widget.eraseMode,
     eraseRadius: widget.eraseRadius,
@@ -647,7 +736,7 @@ class PDFDockState extends State<PDFDock> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     if (widget.singlePage case final int page)
-      return Center(child: _sheet(page - 1));
+      return _inkSurface(Center(child: _sheet(page - 1)));
     return Material(
       color: Theme.of(context).colorScheme.surface,
       child: Column(
@@ -768,7 +857,7 @@ class PDFDockState extends State<PDFDock> with WidgetsBindingObserver {
             ),
           const Divider(height: 1),
           Expanded(
-            child: widget.horizontal
+            child: _inkSurface(widget.horizontal
                 ? PageView.builder(
                     physics: widget.freezeScroll
                         ? const NeverScrollableScrollPhysics()
@@ -795,7 +884,7 @@ class PDFDockState extends State<PDFDock> with WidgetsBindingObserver {
                         child: _sheet(i),
                       ),
                     ),
-                  )),
+                  ))),
           ),
           if (widget.horizontal)
             Row(
@@ -835,9 +924,11 @@ class _PDFSheet extends StatefulWidget {
     super.key,
     required this.pdf,
     required this.number,
-    required this.mousePen,
+    required this.sheets,
     required this.shapeAssist,
     required this.pressureThreshold,
+    required this.brush,
+    required this.penButtons,
     required this.zoom,
     required this.inkColor,
     required this.penWidth,
@@ -854,8 +945,11 @@ class _PDFSheet extends StatefulWidget {
   final int number;
   final bool shapeAssist;
   final double? pressureThreshold;
+  final StudyBrush? brush;
+  final bool penButtons;
   final double zoom;
-  final bool mousePen, erasing, squareTip, marker;
+  final Set<_PDFSheetState> sheets;
+  final bool erasing, squareTip, marker;
   final Color inkColor;
   final double? penWidth;
   final double eraseRadius;
@@ -870,6 +964,72 @@ class _PDFSheet extends StatefulWidget {
 class _PDFSheetState extends State<_PDFSheet> {
   late Future<Uint8List> image = widget.pdf.render(widget.number);
   int? pointer;
+  late Matrix4 _toPaper;
+  @override
+  void initState() {
+    super.initState();
+    widget.sheets.add(this);
+  }
+
+  Offset _point(PointerEvent event) {
+    final p = MatrixUtils.transformPoint(_toPaper, event.position);
+    return Offset(
+      (p.dx / _paper.width).clamp(0.0, 1 + widget.pdf.margin / 100),
+      (p.dy / _paper.height).clamp(0.0, 1.0),
+    );
+  }
+
+  void _start(PointerDownEvent e, Size size, Matrix4 toSheet) {
+    pointer = e.pointer;
+    _toPaper = toSheet;
+    _paper = Size(size.width / (1 + widget.pdf.margin / 100), size.height);
+    erase = widget.erasing || temporaryEraser(e, buttons: widget.penButtons);
+    _inkCurve.reset();
+    live = [_point(e)];
+    _radius = widget.eraseRadius;
+    _mode = widget.eraseMode;
+    if (erase) {
+      _processed = 0;
+      _preview = _PageErase(widget.pdf.strokes.onPage(widget.number));
+    } else {
+      active = DockStroke(
+        widget.number,
+        live,
+        argb: widget.inkColor.toARGB32(),
+        width: widget.penWidth == null
+            ? .003
+            : widget.penWidth! * _sampleWidth(e) / _paper.width,
+        square: widget.squareTip,
+        marker: widget.marker,
+      );
+    }
+    _updateIntent(e);
+    _queueFrame();
+  }
+
+  void _move(PointerMoveEvent e) {
+    if (e.pointer != pointer) return;
+    _append(_point(e));
+    _updateIntent(e);
+    _queueFrame();
+  }
+
+  void _commit(PointerUpEvent e) {
+    if (e.pointer != pointer) return;
+    _append(_point(e));
+    var changed = true;
+    if (erase) {
+      _applyTrail(end: true);
+      changed = _preview!.replacements.isNotEmpty;
+      _preview!.commit(widget.pdf.strokes);
+      widget.onEraseLegacy?.call(widget.number, live, _paper, _radius, _mode);
+    } else {
+      widget.pdf.strokes.add(active!);
+    }
+    _finish();
+    if (changed) widget.onChanged(erased: erase);
+  }
+
   bool erase = false;
   DockStroke? active;
   List<Offset> live = [];
@@ -882,41 +1042,39 @@ class _PDFSheetState extends State<_PDFSheet> {
   late double _radius;
   late String _mode;
 
-  Timer? _pressureHold, _shapeHold;
-  Offset? _downAt, _holdAt;
+  final _press = PenPress();
+  Timer? _shapeHold;
+  Offset? _holdAt;
   StudyShape? _shape;
   Offset? _shapeTip;
   Offset _local(Offset p) => Offset(p.dx * _paper.width, p.dy * _paper.height);
   Offset _normal(Offset p) => Offset(p.dx / _paper.width, p.dy / _paper.height);
+  // DockStroke stores one width per mark. Sample the same brush response
+  // at touchdown without changing that format or fragmenting gesture IDs.
+  double _sampleWidth(PointerDownEvent e) {
+    final brush = widget.brush;
+    if (brush == null || !isPen(e)) return 1;
+    return brush.radiusScale(penPressure(e, pencil: brush.family == 'pencil'));
+  }
+
   void _updateIntent(PointerEvent e) {
     if (erase || active == null) return;
     final screen = e.position;
-    if (_downAt != null && (screen - _downAt!).distance > 6) _downAt = null;
-    final threshold = widget.pressureThreshold;
-    if (_downAt != null &&
-        threshold != null &&
-        e.kind == PointerDeviceKind.stylus &&
-        e.pressureMax > e.pressureMin &&
-        (e.pressure - e.pressureMin) / (e.pressureMax - e.pressureMin) >=
-            threshold) {
+    _press.observe(e, widget.pressureThreshold, () {
+      if (active == null) return;
+      final at = live.last;
+      erase = true;
+      active = null;
+      live = [at];
+      _processed = 0;
+      _preview = _PageErase(widget.pdf.strokes.onPage(widget.number));
+      _queueFrame();
+    });
+    if (_press.pending) {
       _shapeHold?.cancel();
       _holdAt = null;
-      _pressureHold ??= Timer(const Duration(milliseconds: 380), () {
-        if (active == null) return;
-        final at = live.last;
-        erase = true;
-        active = null;
-        live = [at];
-        _processed = 0;
-        _preview = _PageErase(
-          widget.pdf.strokes.onPage(widget.number),
-        );
-        _queueFrame();
-      });
       return;
     }
-    _pressureHold?.cancel();
-    _pressureHold = null;
     if (!widget.shapeAssist || _shape != null || live.length < 3) return;
     if (_holdAt != null && (screen - _holdAt!).distance <= 6) return;
     _holdAt = screen;
@@ -986,12 +1144,11 @@ class _PDFSheetState extends State<_PDFSheet> {
   }
 
   void _finish() {
-    _pressureHold?.cancel();
-    _pressureHold = null;
+    _press.reset();
     _shapeHold?.cancel();
     _shapeHold = null;
     _shape = null;
-    _shapeTip = _holdAt = _downAt = null;
+    _shapeTip = _holdAt = null;
     if (_frame != null)
       SchedulerBinding.instance.cancelFrameCallbackWithId(_frame!);
     _frame = null;
@@ -1005,9 +1162,10 @@ class _PDFSheetState extends State<_PDFSheet> {
 
   @override
   void dispose() {
+    widget.sheets.remove(this);
     if (_frame != null)
       SchedulerBinding.instance.cancelFrameCallbackWithId(_frame!);
-    _pressureHold?.cancel();
+    _press.reset();
     _shapeHold?.cancel();
     _motion.dispose();
     _marks.dispose();
@@ -1023,8 +1181,6 @@ class _PDFSheetState extends State<_PDFSheet> {
       child: LayoutBuilder(
         builder: (context, b) {
           final w = b.maxWidth / factor, h = b.maxHeight;
-          Offset point(Offset p) =>
-              Offset((p.dx / w).clamp(0.0, factor), (p.dy / h).clamp(0.0, 1.0));
           return ColoredBox(
             color: Colors.white,
             child: Stack(
@@ -1069,107 +1225,7 @@ class _PDFSheetState extends State<_PDFSheet> {
                       ),
                     ),
                   ),
-                // The enclosing scroll view handles fingers and the wheel; the ink
-                // recognizer claims only pen/mouse gestures before the scroll drag.
-                RawGestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  gestures: {
-                    EagerGestureRecognizer:
-                        GestureRecognizerFactoryWithHandlers<
-                          EagerGestureRecognizer
-                        >(
-                          () => EagerGestureRecognizer(
-                            supportedDevices: {
-                              PointerDeviceKind.stylus,
-                              PointerDeviceKind.invertedStylus,
-                              if (widget.mousePen || widget.erasing)
-                                PointerDeviceKind.mouse,
-                            },
-                          ),
-                          (r) {
-                            r.supportedDevices = {
-                              PointerDeviceKind.stylus,
-                              PointerDeviceKind.invertedStylus,
-                              if (widget.mousePen || widget.erasing)
-                                PointerDeviceKind.mouse,
-                            };
-                          },
-                        ),
-                  },
-                  child: Listener(
-                    behavior: HitTestBehavior.opaque,
-                    onPointerDown: (e) {
-                      if (pointer != null ||
-                          (e.kind != PointerDeviceKind.stylus &&
-                              e.kind != PointerDeviceKind.invertedStylus &&
-                              !((widget.mousePen || widget.erasing) &&
-                                  e.kind == PointerDeviceKind.mouse &&
-                                  e.buttons == kPrimaryButton)))
-                        return;
-                      pointer = e.pointer;
-                      erase =
-                          widget.erasing ||
-                          e.kind == PointerDeviceKind.invertedStylus;
-                      _inkCurve.reset();
-                      live = [point(e.localPosition)];
-                      active = erase
-                          ? null
-                          : DockStroke(
-                              widget.number,
-                              live,
-                              argb: widget.inkColor.toARGB32(),
-                              width: widget.penWidth == null
-                                  ? .003
-                                  : widget.penWidth! / w,
-                              square: widget.squareTip,
-                              marker: widget.marker,
-                            );
-                      _paper = Size(w, h);
-                      _radius = widget.eraseRadius;
-                      _mode = widget.eraseMode;
-                      if (erase) {
-                        _processed = 0;
-                        _preview = _PageErase(
-                          pdf.strokes.where((s) => s.page == widget.number),
-                        );
-                      }
-                      _downAt = e.position;
-                      _updateIntent(e);
-                      _queueFrame();
-                    },
-                    onPointerMove: (e) {
-                      if (e.pointer != pointer) return;
-                      final p = point(e.localPosition);
-                      _append(p);
-                      _updateIntent(e);
-                      _queueFrame();
-                    },
-                    onPointerCancel: (e) {
-                      if (e.pointer == pointer) _finish();
-                    },
-                    onPointerUp: (e) {
-                      if (e.pointer != pointer) return;
-                      final p = point(e.localPosition);
-                      _append(p);
-                      var changed = true;
-                      if (erase) {
-                        _applyTrail(end: true);
-                        changed = _preview!.replacements.isNotEmpty;
-                        _preview!.commit(pdf.strokes);
-                        widget.onEraseLegacy?.call(
-                          widget.number,
-                          live,
-                          _paper,
-                          _radius,
-                          _mode,
-                        );
-                      } else {
-                        pdf.strokes.add(active!);
-                      }
-                      _finish();
-                      if (changed) widget.onChanged(erased: erase);
-                    },
-                    child: Stack(
+                Stack(
                       fit: StackFit.expand,
                       children: [
                         RepaintBoundary(
@@ -1226,8 +1282,6 @@ class _PDFSheetState extends State<_PDFSheet> {
                           ),
                         ),
                       ],
-                    ),
-                  ),
                 ),
               ],
             ),

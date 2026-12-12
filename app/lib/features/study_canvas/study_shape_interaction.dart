@@ -16,8 +16,8 @@ extension _StudyShapeInteraction on StudyCanvasState {
 
   void _watchShape(PointerEvent event) {
     if (!_presets[_presetIndex].shapeAssist ||
-        _contacts.cardHoldTimer != null ||
-        _pressureTimer != null ||
+        _contacts.holding ||
+        _inkGesture.press.pending ||
         _shape != null ||
         !_ink) {
       _cancelShapeHold();
@@ -34,7 +34,7 @@ extension _StudyShapeInteraction on StudyCanvasState {
       _shapeTimer = null;
       if (!mounted ||
           _drawingPointer != pointer ||
-          _pressureTimer != null ||
+          _inkGesture.press.pending ||
           ModalRoute.of(context)?.isCurrent == false ||
           _inkGesture.points.length < 3) {
         return;
@@ -42,7 +42,7 @@ extension _StudyShapeInteraction on StudyCanvasState {
       final shape = recognizeStudyShape([
         for (final p in _inkGesture.points) p.p,
       ], zoom: document!.zoom);
-      final local = _contacts.pointers[pointer];
+      final local = _contacts.positionOf(pointer);
       if (shape == null || local == null) return;
       _clearPrediction();
       _shape = shape;
@@ -70,7 +70,7 @@ extension _StudyShapeInteraction on StudyCanvasState {
     final d = document!, original = document!.strokes.last;
     // The first checkpoint restores the actual freehand input; a second undo
     // removes that physical stroke. No shape-only fields enter the sync format.
-    d.checkpoint();
+    d.checkpointInkTail(firstNew);
     d.strokes.removeRange(firstNew, d.strokes.length);
     d.strokes.addAll(
       StudyDocument.chunks(

@@ -2,9 +2,11 @@ part of 'study_canvas.dart';
 
 extension _StudySelectionOverlay on StudyCanvasState {
   bool get _showSelectionControls =>
-      _selectionReady ||
-      ((_tool == StudyTool.select || _tool == StudyTool.region) &&
-          _wholeCardSelected);
+      _transform.transformSession == null &&
+      !_selectionDragging &&
+      (_selectionReady ||
+          ((_tool == StudyTool.select || _tool == StudyTool.region) &&
+              _wholeCardSelected));
 
   void _measureSelectionControls() {
     if (_selectionMeasurePending || !_showSelectionControls) return;
@@ -29,7 +31,12 @@ extension _StudySelectionOverlay on StudyCanvasState {
         }
       }
       if (!listEquals(obstacles, _selectionObstacles)) {
-        _update(() => _selectionObstacles = obstacles);
+        _selectionObstacles = obstacles;
+        if (_selectionReady) {
+          _update(() {});
+        } else {
+          _transform.controls.value++;
+        }
       }
     });
   }
@@ -190,8 +197,7 @@ extension _StudySelectionOverlay on StudyCanvasState {
           onSelected: (c) {
             final r = _selectionBounds;
             if (r == null) return;
-            document!.checkpoint();
-            _transformSelection(r, r, color: c);
+            _styleInk(r, color: c);
           },
         ),
       if (ink && !widget.standalone)

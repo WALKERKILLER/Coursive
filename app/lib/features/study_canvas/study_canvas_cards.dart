@@ -227,18 +227,8 @@ extension _CanvasCards on StudyCanvasState {
 
   Widget _card(StudyCard c) {
     final d = document!,
-        selected = !_snapshotting && _selection.contains(c.id),
         chrome = StudyChrome.of(context),
         cs = Theme.of(context).colorScheme;
-    final shape = RoundedSuperellipseBorder(
-      borderRadius: BorderRadius.circular(Corners.lg),
-      side: BorderSide(
-        color: selected
-            ? chrome.accent
-            : cs.onSurface.withValues(alpha: _dark ? .12 : .08),
-        width: selected ? 2 : 1,
-      ),
-    );
     Widget action(String tooltip, IconData icon, VoidCallback? onPressed) {
       final button = IconButton(
         tooltip: tooltip,
@@ -420,24 +410,33 @@ extension _CanvasCards on StudyCanvasState {
     );
     return IgnorePointer(
       ignoring: !d.editable(c.layer),
-      child: Container(
-        decoration: ShapeDecoration(
-          color: chrome.paper,
-          shape: shape,
-          // Dark cards separate by a tonal step; a shadow would only muddy.
-          shadows: _dark
-              ? null
-              : [
-                  BoxShadow(
-                    color: chrome.shadow.withValues(
-                      alpha: selected ? .045 : .08,
-                    ),
-                    blurRadius: selected ? 8 : 14,
-                    offset: const Offset(0, 3),
-                  ),
-                ],
-        ),
-        clipBehavior: Clip.antiAlias,
+      child: ValueListenableBuilder(
+        valueListenable: _transform.controls,
+        builder: (_, _, body) {
+          final selected = !_snapshotting && _selection.contains(c.id);
+          return Container(
+            decoration: ShapeDecoration(
+              color: chrome.paper,
+              shape: RoundedSuperellipseBorder(
+                borderRadius: BorderRadius.circular(Corners.lg),
+                side: BorderSide(
+                  color: selected ? chrome.accent :
+                      cs.onSurface.withValues(alpha: _dark ? .12 : .08),
+                  width: selected ? 2 : 1,
+                ),
+              ),
+              shadows: _dark ? null : [
+                BoxShadow(
+                  color: chrome.shadow.withValues(alpha: selected ? .045 : .08),
+                  blurRadius: selected ? 8 : 14,
+                  offset: const Offset(0, 3),
+                ),
+              ],
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: body,
+          );
+        },
         child: Column(
           children: [
             SizedBox(
@@ -670,8 +669,6 @@ extension _CanvasCards on StudyCanvasState {
                   offstage: c.collapsed,
                   child: IgnorePointer(
                     ignoring:
-                        (c.type == 'text' &&
-                            (_ink || _tool == StudyTool.eraser)) ||
                         (_tool == StudyTool.region &&
                             !(c.canvasAside && _draggingSnapshot)) ||
                         (_tool == StudyTool.pan && c.readingSurface),

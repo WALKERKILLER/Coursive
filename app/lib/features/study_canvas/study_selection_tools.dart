@@ -62,9 +62,7 @@ extension _StudySelectionTools on StudyCanvasState {
 
   bool get _canDuplicateSelection =>
       _detail.strokeIds.isNotEmpty ||
-      document!.cards.any(
-        (c) => _selection.contains(c.id) && c.duplicable,
-      );
+      document!.cardsById(_selection).any((c) => c.duplicable);
 
   Future<void> _setSelectionWidth() async {
     final w = await showDialog<double>(
@@ -82,8 +80,7 @@ extension _StudySelectionTools on StudyCanvasState {
     );
     if (!mounted || w == null || _selectionBounds == null) return;
     final r = _selectionBounds!;
-    document!.checkpoint();
-    _transformSelection(r, r, width: w);
+    _styleInk(r, width: w);
   }
 
   /// Editing actions for a selection, behind the bar's 「…」.
@@ -383,8 +380,6 @@ extension _StudySelectionTools on StudyCanvasState {
     _linkStartBounds = null;
     await flush();
   }
-
-  Widget _rotationHandle() => _transformFrame();
 
   Future<void> _rotateSelected() async {
     final d = document!;

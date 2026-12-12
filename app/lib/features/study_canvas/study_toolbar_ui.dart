@@ -336,25 +336,49 @@ extension _StudyToolbars on StudyCanvasState {
       ),
   ];
 
+  // During a gesture only the history and mode buttons can change. Keep
+  // both appearances local to the current document, theme and layout.
+  Widget _toolbarChoice(bool Function() active, Widget Function(bool) button) {
+    final on = button(true), off = button(false);
+    return ValueListenableBuilder(
+      valueListenable: _transform.controls,
+      builder: (_, _, _) => active() ? on : off,
+    );
+  }
+
   List<Widget> _toolbarActions() {
     final d = document!;
     return [
-      _topAction(l10n.commonUndo, Icons.undo, d.canUndo ? d.undo : null),
-      _topAction(l10n.studyRedo, Icons.redo, d.canRedo ? d.redo : null),
-      _divider(false, compact: true),
-      _topAction(
-        l10n.studyPanTool,
-        Icons.pan_tool_outlined,
-        () => _chooseTool(StudyTool.pan),
-        key: const ValueKey('study-tool-pan'),
-        selected: _tool == StudyTool.pan,
+      _toolbarChoice(
+        () => d.canUndo,
+        (enabled) =>
+            _topAction(l10n.commonUndo, Icons.undo, enabled ? d.undo : null),
       ),
-      _topAction(
-        l10n.studyReadTool,
-        Icons.near_me_outlined,
-        () => _chooseTool(StudyTool.select),
-        key: const ValueKey('study-tool-select'),
-        selected: _tool == StudyTool.select,
+      _toolbarChoice(
+        () => d.canRedo,
+        (enabled) =>
+            _topAction(l10n.studyRedo, Icons.redo, enabled ? d.redo : null),
+      ),
+      _divider(false, compact: true),
+      _toolbarChoice(
+        () => _tool == StudyTool.pan,
+        (selected) => _topAction(
+          l10n.studyPanTool,
+          Icons.pan_tool_outlined,
+          () => _chooseTool(StudyTool.pan),
+          key: const ValueKey('study-tool-pan'),
+          selected: selected,
+        ),
+      ),
+      _toolbarChoice(
+        () => _tool == StudyTool.select,
+        (selected) => _topAction(
+          l10n.studyReadTool,
+          Icons.near_me_outlined,
+          () => _chooseTool(StudyTool.select),
+          key: const ValueKey('study-tool-select'),
+          selected: selected,
+        ),
       ),
       _divider(false, compact: true),
       _topAction('插入文字笔记', Icons.text_fields, () => _text()),

@@ -69,6 +69,15 @@ void main() {
           final session = StudyTransformSession(d, {'card'}, {}, pivot: fixed);
           expect(session.resizesSingleCard, true);
           session.previewCorner(corner, delta);
+          expect(c.rect, before);
+          final projected = StudyCardTransform(session.projectedCard(c));
+          expect(projected.layoutSize.width, closeTo(size.width + 80, 1e-8));
+          expect(projected.layoutSize.height, closeTo(size.height, 1e-8));
+          expect((projected.corners[(corner + 2) % 4] - fixed).distance, lessThan(1e-8));
+          final previewPoint = session.project(d.strokes.single.points.first.p);
+          expect((projected.toLocal(previewPoint) - ink).distance, lessThan(1e-8));
+          expect(d.canUndo, false);
+          session.commit();
           expect(t.layoutSize.width, closeTo(size.width + 80, 1e-8));
           expect(t.layoutSize.height, closeTo(size.height, 1e-8));
           expect(
@@ -80,8 +89,6 @@ void main() {
             lessThan(1e-8),
           );
           expect(d.strokes.single.width, 3);
-          expect(d.canUndo, false);
-          session.commit();
           final resized = c.rect;
           final saved = StudyDocument.fromJson(d.json()).cards.single;
           expect(saved.rect, resized);
@@ -103,6 +110,15 @@ void main() {
       final logical = transform.layoutSize;
       final session = StudyTransformSession(d, {'card'}, {'ink'}, pivot: fixed);
       session.preview(scale: 2);
+      final preview = session.projectedCard(c);
+      expect((StudyCardTransform(preview).corners.first - fixed).distance, lessThan(1e-8));
+      expect(preview.contentScale, 2);
+      expect(session.projectedStroke(d.strokes.single).width, 6);
+      expect(c.contentScale, 1);
+      expect(d.strokes.single.width, 3);
+      expect(d.edit, 0);
+      expect(d.canUndo, isFalse);
+      session.commit();
       expect(
         (StudyCardTransform(c).corners[0] - fixed).distance,
         lessThan(1e-8),
@@ -113,9 +129,6 @@ void main() {
       );
       expect(c.contentScale, 2);
       expect(d.strokes.single.width, 6);
-      expect(d.edit, 0);
-      expect(d.canUndo, isFalse);
-      session.commit();
       expect(d.json()['version'], 7);
       expect(d.edit, 1);
       final reopen = StudyDocument.fromJson(d.json());

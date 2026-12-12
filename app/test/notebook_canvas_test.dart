@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -373,6 +374,8 @@ void main() {
     final tmp = await t.runAsync(
       () => Directory.systemTemp.createTemp('coursive-card-test-'),
     );
+    addTearDown(() => tmp!.deleteSync(recursive: true));
+    final opened = Completer<String>.sync();
     final pdf = TestPDF();
     final doc = StudyDocument()..zoom = 1;
     doc.cards.add(
@@ -407,7 +410,7 @@ void main() {
               name: 'Canvas',
               pdfLibraryRoot: tmp!.path,
               openCanvasPDF: (src, out) async {
-                expect(out, endsWith('courseware/Lecture · 批注版.pdf'));
+                opened.complete(out);
                 return pdf;
               },
               onBack: () {},
@@ -416,17 +419,24 @@ void main() {
         ),
       ),
     );
+    // Start the reader on the real event loop so recursive directory IO
+    // can complete before the next simulated frame.
+    final output = await t.runAsync(() async {
+      await t.pump();
+      final path = await opened.future.timeout(
+        const Duration(milliseconds: 400),
+      );
+      // Drain the real microtasks that pass the PDF lease to FutureBuilder.
+      await Future<void>.delayed(Duration.zero);
+      return path;
+    });
+    expect(output, endsWith('courseware/Lecture · 批注版.pdf'));
+    expect(File(output!).parent.existsSync(), isTrue);
     await t.pump();
     final reader = find.descendant(
       of: find.byKey(const ValueKey('study-card/slides')),
       matching: find.byType(PDFDock),
     );
-    for (int i = 0; i < 20 && reader.evaluate().isEmpty; i++) {
-      await t.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 20)),
-      );
-      await t.pump();
-    }
     expect(reader, findsOneWidget);
     final list = find.descendant(of: reader, matching: find.byType(ListView));
     final before = canvasKey.currentState!.document!.camera;
@@ -475,7 +485,7 @@ void main() {
     expect(pos.pixels, offset);
     await t.tap(find.byTooltip('PDF 视图'));
     await t.pumpAndSettle();
-    await t.tap(find.text('左右翻页').last);
+    await t.tap(find.widgetWithText(CheckedPopupMenuItem<String>, '左右翻页'));
     await t.pumpAndSettle();
     expect(find.byType(PageView), findsOneWidget);
     expect(
@@ -484,7 +494,7 @@ void main() {
     );
     await t.tap(find.byTooltip('PDF 视图'));
     await t.pumpAndSettle();
-    await t.tap(find.text('上下滚动').last);
+    await t.tap(find.widgetWithText(CheckedPopupMenuItem<String>, '上下滚动'));
     await t.pumpAndSettle();
     expect(
       find.descendant(of: reader, matching: find.byType(ListView)),
@@ -499,6 +509,54 @@ void main() {
     final actual = canvasKey.currentState!.document!;
     final center = t.getCenter(list);
     final savedOffset = activeScroll.pixels;
+    // The dock and paper share ownership of the same touch sequence.
+    await t.sendEventToBinding(PointerHoverEvent(
+      position: center, kind: PointerDeviceKind.stylus,
+    ));
+    await t.dragFrom(center, const Offset(0,-60));
+    await t.pump();
+    expect(activeScroll.pixels, closeTo(savedOffset, 1));
+    await t.pump(const Duration(milliseconds: 160));
+    final palm = await t.startGesture(center, pointer: 701);
+    await palm.moveBy(const Offset(0,-35));
+    await palm.moveBy(const Offset(0,-28));
+    expect(activeScroll.pixels, greaterThan(savedOffset));
+    final pen = await t.startGesture(center, pointer:702, kind: PointerDeviceKind.stylus);
+    await t.pump();
+    expect(activeScroll.pixels, closeTo(savedOffset, 1));
+    expect(t.state<PDFDockState>(reader).writing, isTrue);
+    await pen.moveBy(const Offset(38, 4));
+    await pen.up();
+    await palm.up();
+    expect(pdf.strokes, hasLength(2));
+    final next = await t.startGesture(center, pointer:703, kind:PointerDeviceKind.stylus);
+    expect(t.state<PDFDockState>(reader).writing, isTrue);
+    await t.sendKeyEvent(LogicalKeyboardKey.escape);
+    expect(t.state<PDFDockState>(reader).writing, isFalse);
+    await next.up();
+    expect(pdf.strokes, hasLength(2));
+    await t.pump(const Duration(milliseconds: 160));
+    final reference = pdf.strokes.last;
+    final hand = await t.startGesture(center, pointer: 704);
+    await hand.moveBy(const Offset(0, -35));
+    await hand.moveBy(const Offset(0, -28));
+    await t.pump(const Duration(milliseconds: 35));
+    expect(activeScroll.pixels, greaterThan(savedOffset));
+    final nib = await t.startGesture(
+      center,
+      pointer: 705,
+      kind: PointerDeviceKind.stylus,
+    );
+    await t.pump();
+    await nib.moveBy(const Offset(38, 4));
+    await nib.up();
+    await hand.up();
+    expect(activeScroll.pixels, closeTo(savedOffset, 1));
+    expect(pdf.strokes, hasLength(3));
+    expect(pdf.strokes.last.page, reference.page);
+    expect(pdf.strokes.last.points.first, reference.points.first);
+    expect(pdf.strokes.last.points.last, reference.points.last);
+    await t.pump(const Duration(milliseconds: 160));
     final a = await t.startGesture(center - const Offset(60, 0), pointer: 51);
     final b = await t.startGesture(center + const Offset(60, 0), pointer: 52);
     await t.pump();
@@ -508,10 +566,14 @@ void main() {
     expect(actual.zoom, greaterThan(1.45));
     expect(activeScroll.pixels, closeTo(savedOffset, 1));
     await a.up();
+    final release = actual.camera;
+    await b.moveBy(const Offset(24,12));
+    await t.pump();
+    expect((actual.camera-release-const Offset(24,12)).distance,lessThan(.001));
+    expect(activeScroll.pixels, closeTo(savedOffset, 1));
     await b.up();
     await t.pumpAndSettle();
     await t.pumpWidget(const SizedBox());
-    await t.runAsync(() => tmp.delete(recursive: true));
   });
   testWidgets('draw, pan and reopen a notebook without a lecture player', (
     t,

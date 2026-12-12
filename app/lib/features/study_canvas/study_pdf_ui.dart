@@ -249,6 +249,9 @@ class _CanvasPdfState extends State<_CanvasPdf> {
         builder: (_, pinching, _) => PDFDock(
           key: _reader,
           freezeScroll: pinching,
+          brush: widget.owner._brush,
+          penButtons: widget.owner._penButtons,
+          onPenDown: reading ? null : widget.owner._preemptTouch,
           embedded: !reading,
           shapeAssist:
               widget.owner._presets[widget.owner._presetIndex].shapeAssist,

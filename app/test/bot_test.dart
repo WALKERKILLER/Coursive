@@ -36,6 +36,36 @@ Widget _host(Widget child, {bool reduceMotion = false}) => MaterialApp(
     );
 
 void main() {
+  testWidgets('canvas avatar reuses its shell until the size or morph changes', (tester) async {
+    final target = find.descendant(of: find.byType(BotAvatar), matching: find.byType(CustomPaint));
+    Path shell() {
+      final canvas = TestRecordingCanvas();
+      tester.widget<CustomPaint>(target).painter!.paint(canvas, tester.getSize(target));
+      final draw = canvas.invocations.map((call) => call.invocation).singleWhere(
+        (call) => call.memberName == #drawPath && (call.positionalArguments.last as Paint).shader != null,
+      );
+      return draw.positionalArguments.first as Path;
+    }
+
+    await tester.pumpWidget(_host(const BotAvatar(size: 24, shape: 'mochi')));
+    final small = shell();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(shell(), same(small));
+    await tester.pumpWidget(_host(const BotAvatar(size: 48, shape: 'mochi')));
+    final large = shell();
+    expect(large.getBounds().width, closeTo(small.getBounds().width * 2, .001));
+    await tester.pumpWidget(_host(const BotAvatar(size: 48, shape: 'capsule')));
+    await tester.pump(const Duration(milliseconds: 100));
+    final changing = shell();
+    expect(changing.getBounds(), isNot(large.getBounds()));
+    await tester.pump(const Duration(milliseconds: 550));
+    final settled = shell();
+    expect(settled.getBounds(), isNot(changing.getBounds()));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(shell(), same(settled));
+    await tester.pumpWidget(const SizedBox());
+  });
+
   test('every bot shape is a smooth profile without lobes or creases', () {
     for (final e in kBotShapes.values) {
       final r = shapeRadii(e.$1);

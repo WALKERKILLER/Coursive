@@ -9,20 +9,14 @@ extension _StudyInteraction on StudyCanvasState {
 
   void _eraseAt(Offset a, Offset b) {
     final d = document!;
-    if (_eraserMode == 'stroke') {
-      d.eraseWhole(a, b, _eraserSize / d.zoom);
-    } else {
-      d.erase(a, b, _eraserSize / d.zoom);
-    }
+    final hit = _eraserMode == 'stroke'
+        ? d.eraseWhole(a, b, _eraserSize / d.zoom)
+        : d.erase(a, b, _eraserSize / d.zoom);
+    if (hit) _scene.value++;
   }
 
-  void _beginErase(PointerEvent e, Offset p) {
-    document!.checkpoint();
-    _startErase(e.localPosition, p);
-  }
-
-  void _startErase(Offset local, Offset p) {
-    _erasing = true;
+  void _startErase(Offset local, Offset p, {StudyStroke? prefix}) {
+    document!.beginErase(prefix: prefix);
     if (_selectionReady || _selection.isNotEmpty) {
       _update(() {
         _selectionReady = false;
@@ -44,69 +38,16 @@ extension _StudyInteraction on StudyCanvasState {
   // Erase is a press-and-hold at touchdown. Once the pen has travelled,
   // endpoint holds belong to shape recognition, even with heavy pressure.
   void _watchPressure(PointerEvent e) {
-    if (_pressureStart != null &&
-        (e.localPosition - _pressureStart!).distance > 6) {
-      _pressureStart = null;
-    }
-    if (_pressureStart == null ||
-        !_pressureEraser ||
-        _shape != null ||
-        e.kind != PointerDeviceKind.stylus ||
-        e.pressureMax <= e.pressureMin ||
-        _pressure(e) < _pressureThreshold) {
-      _pressureTimer?.cancel();
-      _pressureTimer = null;
-      _pressureOrigin = null;
-      return;
-    }
-    if (_pressureOrigin != null &&
-        (e.localPosition - _pressureOrigin!).distance <= 6) {
-      return;
-    }
-    _pressureTimer?.cancel();
-    _pressureOrigin = e.localPosition;
-    _pressureKeep = math.max(0, _inkGesture.points.length - 1);
-    final pointer = e.pointer;
-    _pressureTimer = Timer(const Duration(milliseconds: 380), () {
-      _pressureTimer = null;
-      if (!mounted || _drawingPointer != pointer || _pressureOrigin == null) {
-        return;
-      }
-      final local = _contacts.pointers[pointer];
-      if (local == null) return;
-      final d = document!;
-      _contacts.cancelCardHold();
+    final pointer = e.pointer, keep = _inkGesture.points.length - 1;
+    _inkGesture.press.observe(e, _pressureEraser ? _pressureThreshold : null, () {
+      final local = _contacts.positionOf(pointer);
+      if (!mounted || _drawingPointer != pointer || local == null) return;
       _resetShape();
-      d.checkpoint();
-      // Keep writing before the hold; remove only the stationary trigger tail.
-      if (_pressureKeep > 1) {
-        d.strokes.addAll(
-          StudyDocument.chunks(
-            StudyStroke(
-              id: studyId(),
-              layer: d.activeLayer,
-              points: _inkGesture.points.take(_pressureKeep).toList(),
-              color: _gestureColor,
-              width: _gestureWidth,
-              brush: _gestureBrush,
-              tool: _tool == StudyTool.highlighter ? 'highlighter' : 'pen',
-              anchor: _anchor,
-              page:
-                  d.cards
-                      .where((c) => c.id == _anchor && c.type == 'pdfdoc')
-                      .firstOrNull
-                      ?.page ??
-                  0,
-            ),
-          ),
-        );
-        d.changed();
-      }
-      _inkGesture.points = [];
-      _inkGesture.clearPrefix();
-      _drawingPointer = null;
-      _temporaryEraser = true;
-      _startErase(local, _world(local));
+      final prefix = keep <= 1 ? null :
+          _inkGesture.stroke(document!, _inkGesture.points.take(keep).toList());
+      _inkGesture.clear();
+      _contacts.claim(CanvasGesture.inkErasing);
+      _startErase(local, _world(local), prefix: prefix);
       _scene.value++;
       _live.value++;
       unawaited(HapticFeedback.selectionClick());
@@ -133,14 +74,10 @@ extension _StudyInteraction on StudyCanvasState {
       _detail.strokeIds.addAll(d.strokesInPolygon(polygon));
     }
     _selection.clear();
-    final loop = Path()..addPolygon(polygon, true);
-    for (final c in d.cards.where(
-      (c) =>
-          c.onCanvas &&
-          d.visible(c.layer) &&
-          _selectionKinds.contains(studyCardSelectionKind(c)),
-    )) {
-      if (c.touchesLasso(polygon, loop, r)) _selection.add(c.id);
+    for (final card in d.cardsInLasso(polygon, r)) {
+      if (_selectionKinds.contains(studyCardSelectionKind(card))) {
+        _selection.add(card.id);
+      }
     }
     _setSelectionCrop(r, polygon);
     if (keepCrop || _captureLasso) {
@@ -149,7 +86,7 @@ extension _StudyInteraction on StudyCanvasState {
     }
     if (_selection.length == 1 && _detail.strokeIds.isEmpty) {
       _detail.clear();
-      final card = d.cards.firstWhere((card) => _selection.contains(card.id));
+      final card = d.cardById(_selection.single)!;
       _selectionPolygon = card.corners;
       _selectionBounds = _regionSelection = card.visualBounds;
       _detail.region = _regionSelection;
@@ -175,69 +112,44 @@ extension _StudyInteraction on StudyCanvasState {
   Rect? _boundsOfSelection() {
     final d = document!;
     final bounds = [
-      if (_detail.strokeIds.isNotEmpty)
-        for (final s in d.strokes)
-          if (_detail.strokeIds.contains(s.id)) s.bounds,
-      if (_selection.isNotEmpty)
-        for (final c in d.cards)
-          if (_selection.contains(c.id)) c.visualBounds,
+      for (final id in _detail.strokeIds) ?d.strokeById(id)?.bounds,
+      for (final id in _selection) ?d.cardById(id)?.visualBounds,
     ];
     return bounds.isEmpty
         ? null
         : bounds.reduce((a, b) => a.expandToInclude(b));
   }
 
-  void _transformSelection(Rect from, Rect to, {int? color, double? width}) {
+  void _styleInk(Rect bounds, {int? color, double? width}) {
     final d = document!;
-    // Anchored ink is transformed by its selected parent exactly once.
-    final ink = d.strokes
-        .where(
-          (s) =>
-              _detail.strokeIds.contains(s.id) &&
-              !_selection.contains(s.anchor),
-        )
-        .map((s) => s.id)
-        .toSet();
-    if (_selection.isNotEmpty && color == null && width == null) {
-      d.transformCards(_selection, from, to);
-    }
+    final ink = d
+        .selectedInk(const {}, _detail.strokeIds)
+        .where((s) => d.editable(s.layer))
+        .toList();
+    if (ink.isEmpty) return;
+    d.checkpointTransform(const [], ink);
     d.transformInk(
-      color != null || width != null ? _detail.strokeIds : ink,
-      from,
-      to,
+      _detail.strokeIds,
+      bounds,
+      bounds,
       color: color,
       width: width,
     );
-    if (color == null && width == null) {
-      _selectionBounds = _boundsOfSelection() ?? to;
-      _selectionPolygon = [];
-      _regionSelection = _selectionBounds;
-      _detail.region = _selectionBounds;
-      _detail.objectId = null;
-    }
     _cursor.value++;
     _update(() {});
   }
 
-  void _duplicateSelection() {
+  void _duplicateSelection({Offset? offset}) {
     final d = document!;
     final bounds = _selectionBounds ?? _boundsOfSelection();
     if (bounds == null) return;
-    final cards = d.cards
-        .where((c) => _selection.contains(c.id) && c.duplicable)
-        .toList();
+    final cards = d.cardsById(_selection).where((c) => c.duplicable).toList();
     final cardIds = {for (final c in cards) c.id: studyId()};
-    final ink = d.strokes
-        .where(
-          (s) =>
-              _detail.strokeIds.contains(s.id) || cardIds.containsKey(s.anchor),
-        )
-        .toList();
+    final ink = d.selectedInk(cardIds.keys.toSet(), _detail.strokeIds);
     if (cards.isEmpty && ink.isEmpty) return;
     if (d.cards.length + cards.length > 2000 ||
         d.strokes.length + ink.length > 29000 ||
-        d.inkPointCount + ink.fold<int>(0, (n, s) => n + s.points.length) >
-            490000) {
+        d.inkPointCount + ink.fold<int>(0, (n, s) => n + s.points.length) > 490000) {
       _toast(l10n.studyCardLimit);
       return;
     }
@@ -245,37 +157,32 @@ extension _StudyInteraction on StudyCanvasState {
       _toast(l10n.studyLayerUnavailable);
       return;
     }
-    d.checkpoint();
+    d.checkpointAppend();
     final direct = _tool != StudyTool.region;
-    final delta = _visibleWorld.contains(bounds.center)
-        ? Offset(28 / d.zoom, 28 / d.zoom)
-        : _visibleWorld.center - bounds.center;
+    final delta =
+        offset ??
+        (_visibleWorld.contains(bounds.center)
+            ? Offset(28 / d.zoom, 28 / d.zoom)
+            : _visibleWorld.center - bounds.center);
     final gestureIds = {for (final s in ink) s.gesture: studyId()};
     _detail.clear();
     _selection.clear();
     for (final card in cards) {
-      final copy = StudyCard.fromJson({
-        ...card.json(),
-        'id': cardIds[card.id],
-        'pdf_column': cardIds[card.pdfColumn] ?? '',
-        'layer': d.activeLayer,
-        'position_locked': false,
-      })..rect = card.rect.shift(delta);
+      final copy = card.copy(id: cardIds[card.id])
+        ..pdfColumn = cardIds[card.pdfColumn] ?? ''
+        ..layer = d.activeLayer
+        ..positionLocked = false
+        ..rect = card.rect.shift(delta);
       d.cards.add(copy);
       _selection.add(copy.id);
     }
     for (final s in ink) {
-      final copy = StudyStroke(
+      final copy = s.withPoints(
+        s.mappedPoints((p) => p + delta),
         id: studyId(),
         layer: d.activeLayer,
         gesture: gestureIds[s.gesture],
-        anchor: cardIds[s.anchor] ?? s.anchor,
-        page: s.page,
-        points: [for (final p in s.points) InkPoint(p.p + delta, p.pressure)],
-        color: s.color,
-        width: s.width,
-        tool: s.tool,
-        brush: s.brush,
+        anchor: cardIds[s.anchor],
       );
       d.strokes.add(copy);
       if (!direct || !_selection.contains(copy.anchor)) {
