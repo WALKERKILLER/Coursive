@@ -48,20 +48,29 @@ class _IndexedStrokes extends SpatialList<StudyStroke> {
       ) {
     addAll(values);
   }
-  final _anchors = <String, Set<String>>{}, _gestures = <String, Set<String>>{};
+  final _anchors = <String, Set<String>>{};
+  // The main index already covers strokes whose ID is their gesture ID.
+  // Keep only additional members, including chunks and eraser fragments.
+  final _fragments = <String, Set<String>>{};
   final pictures = _StrokePictures();
   int pointCount = 0;
   Iterable<StudyStroke> anchored(String id) =>
       ordered(_anchors[id] ?? const []);
-  Iterable<StudyStroke> gestures(Set<String> ids) =>
-      ordered(ids.expand((id) => _gestures[id] ?? const <String>{}));
+  Iterable<StudyStroke> gestures(Set<String> ids) => ordered([
+    for (final id in ids) ...[
+      if (byId(id)?.gesture == id) id,
+      ...?_fragments[id],
+    ],
+  ]);
 
   @override
   void attached(StudyStroke value) {
     if (value.points.length <= 65) value._pictures = pictures.handle;
     pointCount += value.points.length;
     (_anchors[value.anchor] ??= {}).add(value.id);
-    (_gestures[value.gesture] ??= {}).add(value.id);
+    if (value.gesture != value.id) {
+      (_fragments[value.gesture] ??= {}).add(value.id);
+    }
   }
 
   @override
@@ -70,11 +79,11 @@ class _IndexedStrokes extends SpatialList<StudyStroke> {
     if (value._pictures?.target == pictures) value._pictures = null;
     pointCount -= value.points.length;
     _anchors[value.anchor]?.remove(value.id);
-    _gestures[value.gesture]?.remove(value.id);
     if (_anchors[value.anchor]?.isEmpty == true) _anchors.remove(value.anchor);
-    if (_gestures[value.gesture]?.isEmpty == true) {
-      _gestures.remove(value.gesture);
-    }
+    if (value.gesture == value.id) return;
+    final parts = _fragments[value.gesture];
+    parts?.remove(value.id);
+    if (parts?.isEmpty == true) _fragments.remove(value.gesture);
   }
 }
 

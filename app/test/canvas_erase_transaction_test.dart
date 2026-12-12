@@ -7,6 +7,47 @@ import 'support/study_canvas.dart' as fixture;
 import 'support/study_ink.dart';
 
 void main() {
+  test('gesture names and stroke IDs can overlap', () async {
+    final d = sheet();
+    addTearDown(d.dispose);
+    final left = stroke('shared', y: 100, gesture: 'first');
+    final middle = stroke('first', y: 200);
+    final right = stroke('last', y: 300, gesture: 'shared');
+    d.strokes.addAll([left, middle, right]);
+    final original = d.json();
+    const lasso = [
+      Offset(290, 90), Offset(510, 90),
+      Offset(510, 110), Offset(290, 110),
+    ];
+    expect(d.strokesInPolygon(lasso).toList(), ['shared', 'first']);
+    d.beginErase();
+    expect(
+      d.eraseWhole(const Offset(400, 288), const Offset(400, 312), 2),
+      isTrue,
+    );
+    d.finishErase(cancel: false);
+    expect(d.strokes, [left, middle]);
+    await d.undo();
+    expect(d.json(), original);
+    d.redo();
+    expect(d.strokes, [left, middle]);
+    await d.undo();
+
+    d.beginErase();
+    expect(d.erase(const Offset(400, 188), const Offset(400, 212), 2), isTrue);
+    expect(d.strokeById('first'), isNull);
+    expect(
+      d.strokesInPolygon(lasso).toList(),
+      d.strokes.take(3).map((s) => s.id),
+    );
+    expect(d.eraseLasso(lasso), isTrue);
+    expect(d.strokes, [right]);
+    d.finishErase(cancel: true);
+    expect(d.json(), original);
+    expect(d.strokesInPolygon(lasso).toList(), ['shared', 'first']);
+    expect(d.canUndo, isFalse);
+  });
+
   test('stacked cuts keep paint order, intervening marks and journal slots', () async {
     final d = sheet();
     final thick = stroke('thick');
