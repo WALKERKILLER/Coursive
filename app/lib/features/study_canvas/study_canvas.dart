@@ -82,6 +82,7 @@ import '../../widgets/timestamp_links.dart';
 import 'canvas_pointer_contacts.dart';
 import 'canvas_toolbar_layout.dart';
 import 'canvas_ink_gesture.dart';
+import 'canvas_ink_pictures.dart';
 import 'canvas_selection_transform.dart';
 import 'canvas_camera_motion.dart';
 import 'study_recovery_draft.dart';
@@ -484,7 +485,6 @@ class StudyCanvasState extends State<StudyCanvas>
   bool _recordingTransition = false;
   DateTime? _recordingStarted;
   final _importProgress = <String, ValueNotifier<double?>>{};
-  bool _denseAndroidScene = false;
   Timer? _cullTimer;
   Timer? _viewportTimer;
   final _scene = ValueNotifier(0), _live = ValueNotifier(0);
@@ -890,6 +890,7 @@ class StudyCanvasState extends State<StudyCanvas>
     _predictionExpiry?.cancel();
     unawaited(_stylusEvents?.cancel());
     _transform.transformSession?.dispose();
+    _visibility.reset();
     _motion.dispose();
     _contacts.dispose();
     _cursor.dispose();

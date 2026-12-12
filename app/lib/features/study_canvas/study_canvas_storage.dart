@@ -101,6 +101,8 @@ extension _CanvasStorage on StudyCanvasState {
         previous.dispose();
       }
       _motion.interrupt();
+      _motion.stage = null;
+      _visibility.reset();
       _bookmarks.clear();
       _readerEvidence.value = null;
       _evidenceFocus.value = _locatedEvidence = null;

@@ -6,7 +6,7 @@ extension _StudyCardActions on StudyCanvasState {
 
   Rect? _overviewActionRect(StudyDocument d, StudyCard card) {
     final bounds = card.visualBounds;
-    if (_visibility.showsDetail(bounds) ||
+    if (_visibility.showsDetail(card) ||
         _runningAside(card) ||
         card == _textCard ||
         !card.onCanvas ||

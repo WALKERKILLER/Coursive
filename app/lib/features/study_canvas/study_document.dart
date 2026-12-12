@@ -416,30 +416,9 @@ class StudyStroke {
     Rect.fromCircle(center: points.first.p, radius: width),
     (r, p) => r.expandToInclude(Rect.fromCircle(center: p.p, radius: width)),
   );
-  // Pictures are bounded to 64 segments. Long input never regenerates its prefix.
-  // CustomPainter's repaint boundary: https://api.flutter.dev/flutter/rendering/CustomPainter-class.html
-  Picture? _picture, _darkPicture;
-
-  /// [dark] draws dark ink light for dark paper (see [inkOnDark]).
   void paint(Canvas canvas, {bool dark = false}) {
-    Picture record(int c) {
-      final recorder = PictureRecorder();
-      paintInk(
-        Canvas(recorder),
-        points,
-        c,
-        width,
-        tool,
-        brush: brush,
-        darkPaper: dark,
-      );
-      return recorder.endRecording();
-    }
-
-    final picture = dark
-        ? (_darkPicture ??= record(inkOnDark(color, tool)))
-        : (_picture ??= record(color));
-    canvas.drawPicture(picture);
+    paintInk(canvas, points, dark ? inkOnDark(color,tool) : color, width, tool,
+        brush:brush, darkPaper:dark);
   }
 
   Map<String, dynamic> json() => {

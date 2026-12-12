@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'package:coursive/core/stylus_contact.dart';
 import 'package:coursive/features/player/pdf_dock.dart';
 import 'package:coursive/features/study_canvas/canvas_ink_gesture.dart';
-import 'package:coursive/features/study_canvas/study_brush.dart';
 import 'package:coursive/features/study_canvas/study_document.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';

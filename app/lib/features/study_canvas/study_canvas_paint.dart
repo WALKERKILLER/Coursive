@@ -64,6 +64,10 @@ class _PinchCardPreviewState extends State<_PinchCardPreview> {
   void didUpdateWidget(_PinchCardPreview oldWidget) {
     super.didUpdateWidget(oldWidget);
     _controller.allowSnapshotting = widget.active;
+    if (widget.active &&
+        (oldWidget.pixelRatio != widget.pixelRatio ||
+            oldWidget.child != widget.child))
+      _controller.clear();
   }
 
   @override
@@ -132,7 +136,11 @@ class _Paper extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_Paper old) => true;
+  bool shouldRepaint(_Paper old) =>
+      old.document != document ||
+      old.style != style ||
+      old.color != color ||
+      old.scheme != scheme;
 }
 
 /// A paused drawing is sampled once. Keep this separate from live ink so a
@@ -184,7 +192,8 @@ class _StoredInkLayerState extends State<_StoredInkLayer> {
 }
 
 class _InkScene extends CustomPainter {
-  _InkScene(this.ink, this.stage);
+  _InkScene(this.ink, this.stage, this.pictures);
+  final CanvasInkPictures pictures;
   final List<(StudyStroke, bool)> ink;
   final Rect stage;
 
@@ -200,11 +209,14 @@ class _InkScene extends CustomPainter {
     if (strokes is List<StudyStroke> && strokes.isEmpty) return const [];
     final visible = <(StudyStroke, bool)>[];
     for (final stroke in strokes) {
-      if (!stroke.bounds.overlaps(viewport) || !d.visible(stroke.layer)) continue;
+      if (!stroke.bounds.overlaps(viewport) || !d.visible(stroke.layer))
+        continue;
       final card = d.cardById(stroke.anchor);
-      if (inlinePDF && card != null &&
+      if (inlinePDF &&
+          card != null &&
           ((card.type == 'pdfdoc' && !card.collapsed) ||
-              (card.type == 'pdf' && card.pdfColumn.isNotEmpty &&
+              (card.type == 'pdf' &&
+                  card.pdfColumn.isNotEmpty &&
                   d.cardById(card.pdfColumn)?.type == 'pdfdoc'))) {
         continue;
       }
@@ -219,20 +231,34 @@ class _InkScene extends CustomPainter {
 
   // Split only on selection boundaries so translucent strokes retain their
   // original compositing order. Each run is recorded once per gesture.
-  static Widget dragging(List<(StudyStroke, bool)> ink, Rect stage,
-      StudyTransformSession session) {
+  static Widget dragging(
+    List<(StudyStroke, bool)> ink,
+    Rect stage,
+    StudyTransformSession session,
+    CanvasInkPictures pictures,
+  ) {
     final runs = <Widget>[];
     bool moves(int i) => session.strokeIds.contains(ink[i].$1.id);
     for (int start = 0; start < ink.length;) {
       final moving = moves(start);
       var end = start + 1;
-      while (end < ink.length && moves(end) == moving) { end++; }
+      while (end < ink.length && moves(end) == moving) {
+        end++;
+      }
       final layer = RepaintBoundary(
-        child: CustomPaint(painter: _InkScene(ink.sublist(start, end), stage)),
+        child: CustomPaint(
+          painter: _InkScene(ink.sublist(start, end), stage, pictures),
+        ),
       );
-      runs.add(moving ? TransientTransformLayer(
-        session: session, origin: stage.topLeft, child: layer,
-      ) : layer);
+      runs.add(
+        moving
+            ? TransientTransformLayer(
+                session: session,
+                origin: stage.topLeft,
+                child: layer,
+              )
+            : layer,
+      );
       start = end;
     }
     return Stack(fit: StackFit.expand, children: runs);
@@ -243,7 +269,7 @@ class _InkScene extends CustomPainter {
     c.save();
     c.translate(-stage.left, -stage.top);
     for (final (stroke, dark) in ink) {
-      stroke.paint(c, dark: dark);
+      pictures.paint(c, stroke, dark);
     }
     c.restore();
   }
@@ -275,23 +301,27 @@ class _InkTail extends CustomPainter {
     final fitted = shape(), forecast = prediction();
     final p = fitted ?? gesture.tail(forecast);
     if (p.isEmpty) return;
-    final darkPaper = dark && !studyOnPrintedPage(document.cardById(gesture.anchor)?.type);
+    final darkPaper =
+        dark && !studyOnPrintedPage(document.cardById(gesture.anchor)?.type);
     c.save();
     c.translate(document.camera.dx, document.camera.dy);
     c.scale(document.zoom);
     paintInk(
       c,
       p,
-      darkPaper ? inkOnDark(gesture.color,gesture.tool) : gesture.color,
-      gesture.width,gesture.tool,
-      brush:gesture.brush, darkPaper:darkPaper,
-      markerPath:fitted == null ? gesture.markerPath(forecast) : null,
+      darkPaper ? inkOnDark(gesture.color, gesture.tool) : gesture.color,
+      gesture.width,
+      gesture.tool,
+      brush: gesture.brush,
+      darkPaper: darkPaper,
+      markerPath: fitted == null ? gesture.markerPath(forecast) : null,
     );
     c.restore();
   }
 
   @override
-  bool shouldRepaint(_InkTail old) => old.document != document || old.dark != dark;
+  bool shouldRepaint(_InkTail old) =>
+      old.document != document || old.dark != dark;
   @override
   bool shouldRebuildSemantics(_InkTail old) => false;
 }

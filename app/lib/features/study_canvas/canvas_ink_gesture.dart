@@ -6,7 +6,6 @@ import 'package:flutter/foundation.dart';
 
 import '../../core/ink_curve.dart';
 import '../../core/stylus_contact.dart';
-import 'study_brush.dart';
 import 'study_document.dart';
 
 /// Fixed-length, read-only view. Prefixes live only for this gesture. The

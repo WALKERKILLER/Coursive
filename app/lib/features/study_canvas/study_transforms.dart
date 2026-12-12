@@ -326,13 +326,15 @@ extension _StudyTransforms on StudyCanvasState {
     return Positioned.fill(
       child: AnimatedBuilder(
         animation: Listenable.merge([_camera, session, if (_cropOnly) _cursor]),
-        builder: (_, _) {
+        child: single != null && !_selectionReady && session == null
+            ? _cardSelectionBar(single) : null,
+        builder: (_, bar) {
           final corners = _transform.selectionHandle != null ? _rectCorners(_selectionBounds!) : session == null ? original :
               single == null ? original.map(session.project).toList() :
               StudyCardTransform(session.projectedCard(single)).corners;
           return _screenTransformFrame(
             d, _pointsBounds(corners), corners,
-            showGrips: showGrips,
+            bar: bar, showGrips: showGrips,
             showCorners: single?.collapsed != true,
             card: (_tool == StudyTool.select || _tool == StudyTool.region) ? single : null,
           );
@@ -345,6 +347,7 @@ extension _StudyTransforms on StudyCanvasState {
     StudyDocument d,
     Rect bounds,
     List<Offset> corners, {
+    required Widget? bar,
     required bool showGrips,
     required bool showCorners,
     required StudyCard? card,
@@ -489,7 +492,7 @@ extension _StudyTransforms on StudyCanvasState {
         if (showGrips) handle(grip),
         if (_transform.rotationLabel == null &&
             _transform.transformSession == null &&
-            card != null && !_selectionReady)
+            card != null && bar != null)
           Positioned.fill(
             child: CustomSingleChildLayout(
               delegate: _FloatingLayout(screenBounds, _topBarsBottom, [
@@ -502,7 +505,7 @@ extension _StudyTransforms on StudyCanvasState {
                       Rect.fromCircle(center: corner, radius: hitRadius),
                 ],
               ], keepAbove: true),
-              child: _cardSelectionBar(card),
+              child: bar,
             ),
           ),
         if (_transform.rotationLabel != null)

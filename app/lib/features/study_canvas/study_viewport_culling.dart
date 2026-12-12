@@ -1,4 +1,9 @@
+import 'dart:math' as math;
 import 'dart:ui';
+
+import 'package:flutter/foundation.dart';
+
+import 'canvas_ink_pictures.dart';
 
 import 'study_document.dart';
 
@@ -6,7 +11,8 @@ const _richTextWeightLimit = 16000;
 
 /// Short-circuit on string lengths so estimating typesetting work never parses Markdown.
 bool studyDenseScene(StudyDocument document) {
-  if (document.cards.length >= 32 || document.strokes.length >= 512) return true;
+  if (document.cards.length >= 32 || document.strokes.length >= 512)
+    return true;
   var weight = 0;
   for (final card in document.cards) {
     if (card.collapsed || !document.visible(card.layer)) continue;
@@ -28,7 +34,20 @@ bool studyDenseScene(StudyDocument document) {
 /// The camera transforms the existing scene until the viewport approaches its
 /// edge. A smaller inner margin triggers layout before new cards enter view.
 class StudyViewportCulling {
+  final pictures = CanvasInkPictures();
   Rect _inner = Rect.zero;
+  final _large = <String>{};
+  Set<String> _previous = const {};
+  double _zoom = 1;
+  void reset() {
+    pictures.clear();
+    _large.clear();
+    _previous = const {};
+    _inner = Rect.zero;
+    overview = false;
+    capture = null;
+  }
+
   bool overview = false;
   Rect? capture;
 
@@ -40,11 +59,75 @@ class StudyViewportCulling {
   bool _overviewAt(double zoom) => overview ? zoom < .36 : zoom < .30;
 
   Rect layout(Rect view, double zoom) {
+    _previous = Set.of(_large);
+    _large.clear();
+    _zoom = zoom;
     overview = _overviewAt(zoom);
     _inner = view.inflate(192 / zoom);
     return view.inflate(288 / zoom);
   }
 
-  bool showsDetail(Rect card) =>
-      !overview || (capture?.overlaps(card) ?? false);
+  // A large, still-readable card can stay live inside a field of thumbnails.
+  // The two sets hold only the current and previous mounted stage.
+  bool showCard(StudyCard card) {
+    final bounds = card.visualBounds;
+    if (!overview || (capture?.overlaps(bounds) ?? false)) return true;
+    final threshold = _previous.contains(card.id) ? 200 : 240;
+    if (card.contentRect.shortestSide * _zoom < threshold) return false;
+    _large.add(card.id);
+    return true;
+  }
+
+  bool showsDetail(StudyCard card) =>
+      !overview ||
+      _large.contains(card.id) ||
+      (capture?.overlaps(card.visualBounds) ?? false);
+}
+
+/// Pixel budgets are per mounted world, not per card. At most 6 Mi pixels
+/// for navigation, 4 Mi for history and 2 Mi for a live stroke prefix.
+/// Only a temporary navigation preview may run below display resolution.
+class CanvasRasterBudget {
+  CanvasRasterBudget(TargetPlatform platform, this.pixelRatio)
+    : enabled = const {
+        TargetPlatform.android,
+        TargetPlatform.iOS,
+        TargetPlatform.macOS,
+      }.contains(platform);
+  final bool enabled;
+  final double pixelRatio;
+  static const _mi = 1024 * 1024;
+  int _remaining = 6 * _mi;
+
+  int? _pixels(Size size, double ratio) {
+    if (!enabled ||
+        size.isEmpty ||
+        !size.isFinite ||
+        !ratio.isFinite ||
+        ratio <= 0 ||
+        size.longestSide * ratio > 4096) {
+      return null;
+    }
+    return (size.width * ratio).ceil() * (size.height * ratio).ceil();
+  }
+
+  bool reserveCard(Size size, double ratio) {
+    final cost = _pixels(size, ratio);
+    if (cost == null || cost > _remaining) return false;
+    _remaining -= cost;
+    return true;
+  }
+
+  bool fullResolutionInk(Size size, double zoom, {required bool preview}) {
+    final cost = _pixels(size, pixelRatio * zoom);
+    return cost != null && cost <= (preview ? 2 : 4) * _mi;
+  }
+
+  double previewRatio(Size stage, double zoom) => math.min(
+    pixelRatio * zoom,
+    math.min(
+      3072 / stage.longestSide,
+      math.sqrt(1.25 * _mi / stage.width / stage.height),
+    ),
+  );
 }

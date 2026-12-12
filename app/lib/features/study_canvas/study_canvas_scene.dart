@@ -15,8 +15,7 @@ extension _CanvasScene on StudyCanvasState {
     }
     final d = document;
     if (d == null) return const Center(child: CircularProgressIndicator());
-    _denseAndroidScene =
-        defaultTargetPlatform == TargetPlatform.android && studyDenseScene(d);
+    final dense = studyDenseScene(d);
     for (final card in d.derivedCards) {
       if (card.derivedAsideCard &&
           card.collapsed &&
@@ -57,11 +56,11 @@ extension _CanvasScene on StudyCanvasState {
             Expanded(
               child: ValueListenableBuilder<bool>(
                 valueListenable: _pinching,
-                child: _canvas(d),
+                child: _canvas(d, dense),
                 builder: (context, pinching, canvas) => GlassBackdropScope(
                   enabled:
                       defaultTargetPlatform != TargetPlatform.android ||
-                      (!_writing && !pinching && !_denseAndroidScene),
+                      (!_writing && !pinching && !dense),
                   child: canvas!,
                 ),
               ),
@@ -203,6 +202,7 @@ extension _CanvasScene on StudyCanvasState {
     StudyDocument d,
     Widget Function(StudyCard) overviewCard,
     Widget Function(StudyCard) richCard,
+    bool dense,
   ) {
     final view = _visibleWorld;
     final cardStage = _visibility.layout(view, d.zoom);
@@ -217,7 +217,9 @@ extension _CanvasScene on StudyCanvasState {
     _localVideoKeys.removeWhere((id, _) => d.cardById(id) == null);
     _documentReaders.removeWhere((id, _) => d.cardById(id) == null);
     _localVideoTimes.removeWhere((id, _) => d.cardById(id) == null);
-    final denseScene = _denseAndroidScene;
+    final budget = CanvasRasterBudget(defaultTargetPlatform,
+        MediaQuery.devicePixelRatioOf(context));
+    final denseScene = budget.enabled && dense;
     final cachedStage = _motion.stage;
     final compactStage = denseScene || _visibility.overview;
     final retainStage =
@@ -239,8 +241,7 @@ extension _CanvasScene on StudyCanvasState {
     _motion.stage = stage;
     // Budget the temporary textures together. Very large or offscreen cards
     // stay live. Video textures stay attached to their own compositor.
-    var remainingPixels = 6 * 1024 * 1024.0;
-    final pixelRatio = MediaQuery.devicePixelRatioOf(context);
+    final pixelRatio = budget.pixelRatio;
     // A dense, paused scene can be sampled once at display resolution.
     // Keep the original live tree mounted for text focus and scroll state.
     // Hardware video stays on its own texture while playing.
@@ -252,25 +253,12 @@ extension _CanvasScene on StudyCanvasState {
         !_visibility.overview &&
         widget._player?.playing != true &&
         !_localVideoKeys.values.any((k) => k.currentState?.isPlaying == true);
-    final worldRatio = math.min(
-      pixelRatio * (denseScene ? _motion.stageZoom : d.zoom),
-      math.min(
-        3072 / stage.longestSide,
-        math.sqrt(6 * 1024 * 1024 / (stage.width * stage.height)),
-      ),
-    );
-    // Keep the recorded ink sharp. The temporary gesture texture can be
-    // smaller, since the live layers reappear as soon as the gesture ends.
-    final previewRatio = math.min(
-      worldRatio,
-      math.sqrt(1.25 * 1024 * 1024 / (stage.width * stage.height)),
-    );
+    final previewRatio = budget.previewRatio(stage.size,_motion.stageZoom);
     Widget cardContents(StudyCard c) {
-      if (freezeWorld && c.readerCard) return richCard(c);
-      final child = _card(c);
+      final child = richCard(c);
       if (freezeWorld ||
           cachedInkScene ||
-          defaultTargetPlatform != TargetPlatform.android ||
+          !budget.enabled ||
           !(const {'text', 'pdf', 'pdfdoc', 'conversation'}.contains(c.type))) {
         return child;
       }
@@ -280,12 +268,7 @@ extension _CanvasScene on StudyCanvasState {
       final ratio =
           pixelRatio *
           math.min(1.0, (_contacts.pinchZoom ?? d.zoom) * c.contentScale);
-      final pixels = size.width * size.height * ratio * ratio;
-      final capture =
-          c.visualBounds.overlaps(view) &&
-          pixels <= remainingPixels &&
-          size.longestSide * ratio <= 4096;
-      if (capture) remainingPixels -= pixels;
+      final capture = c.visualBounds.overlaps(view) && budget.reserveCard(size,ratio);
       return ValueListenableBuilder<bool>(
         valueListenable: _pinching,
         child: child,
@@ -342,7 +325,7 @@ extension _CanvasScene on StudyCanvasState {
                   painter: _ConnectionPainter(
                     d,
                     stage,
-                    _scene,
+                    d.derivedCards.isEmpty ? null : _scene,
                     chrome,
                     _editingConnectionId,
                     _edgePanel == _EdgePanel.label,
@@ -373,7 +356,7 @@ extension _CanvasScene on StudyCanvasState {
                         a == _textCard ||
                         a.visualBounds.overlaps(cardStage)),
               ))
-                if (!_visibility.showsDetail(c.visualBounds) &&
+                if (!_visibility.showCard(c) &&
                     !_runningAside(c) &&
                     c.id != _activeLocalVideo &&
                     c != _textCard)
@@ -421,7 +404,7 @@ extension _CanvasScene on StudyCanvasState {
                         );
                         if (ink.isEmpty) return const SizedBox.shrink();
                         if (!preview && session != null && session.originalInk.isNotEmpty) {
-                          return _InkScene.dragging(ink, stage, session);
+                          return _InkScene.dragging(ink, stage, session, _visibility.pictures);
                         }
                         final tail = ink.length ~/ 64 * 64;
                         final history = ink.take(tail).toList();
@@ -439,22 +422,21 @@ extension _CanvasScene on StudyCanvasState {
                               Positioned.fromRect(
                                 rect: area.shift(-stage.topLeft),
                                 child: _StoredInkLayer(
-                                  painter: _InkScene(history, area),
+                                  painter: _InkScene(history, area, _visibility.pictures),
                                   cache:
                                       !_visibility.overview &&
-                                      defaultTargetPlatform ==
-                                          TargetPlatform.android &&
+                                      budget.fullResolutionInk(area.size, d.zoom, preview: preview) &&
                                       (preview
                                           ? history.length >= 64
                                           : d.inkPointCount >= 50000),
-                                  pixelRatio: worldRatio,
+                                  pixelRatio: pixelRatio * d.zoom,
                                 ),
                               ),
                             RepaintBoundary(
                               child: CustomPaint(
                                 painter: _InkScene(
                                   tail == 0 ? ink : ink.sublist(tail),
-                                  stage,
+                                  stage, _visibility.pictures,
                                 ),
                               ),
                             ),
@@ -471,7 +453,7 @@ extension _CanvasScene on StudyCanvasState {
     );
   }
 
-  Widget _canvas(StudyDocument d) {
+  Widget _canvas(StudyDocument d, bool dense) {
     // A pan moves existing overview cards. Keep their faces across camera
     // layouts, and release cards as soon as they leave the mounted stage.
     // A workspace rebuild (including theme or locale changes) starts fresh.
@@ -490,7 +472,7 @@ extension _CanvasScene on StudyCanvasState {
         return faces[key] =
             previous[key] ??
             _overviewCard(card, title, size, selected);
-      }, (card) => readers[card] = previousReaders[card] ?? _card(card));
+      }, (card) => readers[card] = previousReaders[card] ?? _card(card),dense);
     }
 
     return RepaintBoundary(

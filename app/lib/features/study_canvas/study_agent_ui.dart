@@ -462,7 +462,7 @@ class _ConnectionPainter extends CustomPainter {
   _ConnectionPainter(
     this.document,
     this.stage,
-    Listenable repaint,
+    Listenable? repaint,
     this.chrome,
     this.editingId,
     this.editingLabel,
