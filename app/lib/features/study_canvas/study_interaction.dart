@@ -9,19 +9,14 @@ extension _StudyInteraction on StudyCanvasState {
 
   void _eraseAt(Offset a, Offset b) {
     final d = document!;
-    if (_eraserMode == 'stroke') {
-      d.eraseWhole(a, b, _eraserSize / d.zoom);
-    } else {
-      d.erase(a, b, _eraserSize / d.zoom);
-    }
+    final hit = _eraserMode == 'stroke'
+        ? d.eraseWhole(a, b, _eraserSize / d.zoom)
+        : d.erase(a, b, _eraserSize / d.zoom);
+    if (hit) _scene.value++;
   }
 
-  void _beginErase(PointerEvent e, Offset p) {
-    document!.checkpoint();
-    _startErase(e.localPosition, p);
-  }
-
-  void _startErase(Offset local, Offset p) {
+  void _startErase(Offset local, Offset p, {StudyStroke? prefix}) {
+    document!.beginErase(prefix: prefix);
     _erasing = true;
     if (_selectionReady || _selection.isNotEmpty) {
       _update(() {
@@ -77,36 +72,22 @@ extension _StudyInteraction on StudyCanvasState {
       final d = document!;
       _contacts.cancelCardHold();
       _resetShape();
-      d.checkpoint();
-      // Keep writing before the hold; remove only the stationary trigger tail.
-      if (_pressureKeep > 1) {
-        d.strokes.addAll(
-          StudyDocument.chunks(
-            StudyStroke(
-              id: studyId(),
-              layer: d.activeLayer,
-              points: _inkGesture.points.take(_pressureKeep).toList(),
-              color: _gestureColor,
-              width: _gestureWidth,
-              brush: _gestureBrush,
-              tool: _tool == StudyTool.highlighter ? 'highlighter' : 'pen',
-              anchor: _anchor,
-              page:
-                  d.cards
-                      .where((c) => c.id == _anchor && c.type == 'pdfdoc')
-                      .firstOrNull
-                      ?.page ??
-                  0,
-            ),
-          ),
-        );
-        d.changed();
-      }
+      final prefix = _pressureKeep <= 1 ? null : StudyStroke(
+        id: studyId(),
+        layer: d.activeLayer,
+        points: _inkGesture.points.take(_pressureKeep).toList(),
+        color: _gestureColor,
+        width: _gestureWidth,
+        brush: _gestureBrush,
+        tool: _tool == StudyTool.highlighter ? 'highlighter' : 'pen',
+        anchor: _anchor,
+        page: d.inkPage(_anchor),
+      );
       _inkGesture.points = [];
       _inkGesture.clearPrefix();
       _drawingPointer = null;
       _temporaryEraser = true;
-      _startErase(local, _world(local));
+      _startErase(local, _world(local), prefix: prefix);
       _scene.value++;
       _live.value++;
       unawaited(HapticFeedback.selectionClick());

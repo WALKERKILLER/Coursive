@@ -273,7 +273,7 @@ extension _CanvasInput on StudyCanvasState {
           (_penButtons && stylus && (e.buttons & kPrimaryStylusButton) != 0);
       if (_tool == StudyTool.eraser || temporary) {
         _temporaryEraser = temporary;
-        _beginErase(e, point);
+        _startErase(e.localPosition, point);
         return;
       }
       if (!d.editable(d.activeLayer)) {
@@ -653,6 +653,7 @@ extension _CanvasInput on StudyCanvasState {
         d.eraseLasso(_eraserLasso);
         _eraserLasso.clear();
       }
+      if (_erasing) d.finishErase(cancel: e is PointerCancelEvent);
       if (_tool == StudyTool.region &&
           _marquee != null &&
           e is! PointerCancelEvent) {

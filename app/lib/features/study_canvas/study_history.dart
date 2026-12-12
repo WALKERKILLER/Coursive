@@ -51,7 +51,7 @@ class _StudySnapshot extends _DocumentUndo {
     : layers = d.layers.map((a) => a.copy()).toList(),
       cards = d.cards.map((a) => a.copy()).toList(),
       connections = [for (final link in d.connections) link.copy()],
-      strokes = d.strokes.toList(),
+      strokes = d._committedInk.toList(),
       pluginObjects = List.of(d.pluginObjects);
   final List<StudyLayer> layers;
   final List<StudyCard> cards;
@@ -87,6 +87,31 @@ class _TransformUndo extends _DocumentUndo {
       final slot = d.strokeSlot(old.id);
       if (slot >= 0) d.strokes[slot] = old;
     }
+    d.changed();
+  }
+}
+
+/// One ordered journal per contact. Each cut affects only the slots it hits.
+/// Replay in reverse slot/time order, including cuts through earlier fragments.
+class _EraseUndo extends _DocumentUndo {
+  _EraseUndo(this._changes, [this._reverse = true]);
+  final List<(int, List<StudyStroke>, List<StudyStroke>)> _changes;
+  final bool _reverse;
+
+  void apply(List<StudyStroke> ink) {
+    final order = _reverse ? _changes.reversed : _changes;
+    for (final (slot, before, after) in order) {
+      final remove = _reverse ? after : before;
+      ink.replaceRange(slot, slot + remove.length, _reverse ? before : after);
+    }
+  }
+
+  @override
+  _EraseUndo inverse(StudyDocument d) => _EraseUndo(_changes, !_reverse);
+
+  @override
+  void restore(StudyDocument d) {
+    apply(d.strokes);
     d.changed();
   }
 }

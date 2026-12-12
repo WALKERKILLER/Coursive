@@ -840,7 +840,7 @@ class StudyDocument extends ChangeNotifier {
       'camera': {'x': _savedCamera.dx, 'y': _savedCamera.dy, 'z': zoom},
     'layers': layers.map((a) => a.json()).toList(),
     'objects': cards.map((a) => a.json()).toList(),
-    'strokes': strokes.map((a) => a.json()).toList(),
+    'strokes': _committedInk.map((a) => a.json()).toList(),
     'connections': connections.map((a) => a.json()).toList(),
     if (pluginObjects.isNotEmpty)
       'plugin_objects': pluginObjects.map((a) => a.json()).toList(),
@@ -885,7 +885,7 @@ class StudyDocument extends ChangeNotifier {
   }
 
   Future<void> undo() async {
-    if (!canUndo) return;
+    if (_erase != null || !canUndo) return;
     final last = _undo.last;
     if (last is _ReceiptUndo) {
       await last.apply();
@@ -897,7 +897,7 @@ class StudyDocument extends ChangeNotifier {
   }
 
   void redo() {
-    if (!canRedo) return;
+    if (_erase != null || !canRedo) return;
     final step = _redo.removeLast();
     _undo.add(step.inverse(this));
     step.restore(this);
@@ -1087,6 +1087,41 @@ class StudyDocument extends ChangeNotifier {
     changed();
   }
 
+  _EraseUndo? _erase;
+  // An in-flight save or recovery checkpoint must never see provisional cuts.
+  List<StudyStroke> get _committedInk {
+    final journal = _erase;
+    if (journal == null) return strokes;
+    final original = strokes.toList();
+    journal.apply(original);
+    return original;
+  }
+
+  void beginErase({StudyStroke? prefix}) {
+    if (_erase != null) throw StateError('Erase already in progress');
+    _erase = _EraseUndo([]);
+    if (prefix != null) {
+      _replaceInk(strokes.length, 0, chunks(prefix));
+    }
+  }
+
+  void _replaceInk(int at, int count, List<StudyStroke> pieces) {
+    _erase?._changes.add((at, strokes.sublist(at, at + count), pieces));
+    _ink.replaceRange(at, at + count, pieces);
+  }
+
+  void finishErase({required bool cancel}) {
+    final step = _erase;
+    _erase = null;
+    if (step == null || step._changes.isEmpty) return;
+    if (cancel) {
+      step.apply(strokes);
+    } else {
+      _record(step);
+      changed();
+    }
+  }
+
   bool erase(Offset a, Offset b, double radius) {
     final hit = Rect.fromPoints(a, b).inflate(radius);
     final replacements = <(int, List<StudyStroke>)>[];
@@ -1127,9 +1162,9 @@ class StudyDocument extends ChangeNotifier {
     if (replacements.isEmpty) return false;
     // Splits stay at their original paint position.
     for (final (index, pieces) in replacements.reversed) {
-      _ink.replaceRange(index, index + 1, pieces);
+      _replaceInk(index, 1, pieces);
     }
-    changed();
+    if (_erase == null) changed();
     return true;
   }
 
@@ -1137,7 +1172,7 @@ class StudyDocument extends ChangeNotifier {
     final slots = _ink.gestures(ids).where((s) => editable(s.layer))
         .map((s) => strokeSlot(s.id)).toList();
     for(final slot in slots.reversed) {
-      _ink.removeAt(slot);
+      _replaceInk(slot, 1, const []);
     }
   }
 
@@ -1164,7 +1199,7 @@ class StudyDocument extends ChangeNotifier {
     }
     if (gestures.isEmpty) return false;
     _removeGestures(gestures);
-    changed();
+    if (_erase == null) changed();
     return true;
   }
 
@@ -1193,7 +1228,7 @@ class StudyDocument extends ChangeNotifier {
     }
     if (hit.isEmpty) return false;
     _removeGestures(hit);
-    changed();
+    if (_erase == null) changed();
     return true;
   }
 

@@ -1,0 +1,98 @@
+import 'dart:ui';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'support/study_canvas.dart' as fixture;
+import 'support/study_ink.dart';
+
+void main() {
+  test('cuts are provisional, preserve redo on cancellation and never leak to disk', () async {
+    final d = sheet()..strokes.add(stroke('a'));
+    d.addStroke(stroke('b', y: 510));
+    await d.undo();
+    final before = d.json(), edit = d.edit;
+    final original = d.strokes.single;
+    for (final cancel in [true, false]) {
+      d.beginErase(prefix: stroke('prefix', y: 560));
+      for (final x in [350.0, 405.0, 460.0]) {
+        expect(d.erase(Offset(x, 330), Offset(x, 370), 8), true);
+        expect(d.json(), before);
+        expect(d.edit, edit);
+      }
+      expect(d.strokes.length, 5);
+      d.finishErase(cancel: cancel);
+      if (cancel) {
+        expect(d.canRedo, true);
+        expect(d.strokes.single, same(original));
+        expect(d.canUndo, false);
+      }
+    }
+    final after = d.json();
+    expect(d.edit, edit + 1);
+    expect(d.canRedo, false);
+    for (int i = 0; i < 10; i++) {
+      await d.undo();
+      expect(d.json(), before);
+      expect(d.strokeSlot('a'), 0);
+      expect(d.canUndo, false);
+      d.redo();
+      expect(d.json(), after);
+      expect(d.strokeSlot('prefix'), 4);
+    }
+  });
+
+  test(
+    'misses add no history, whole gesture and lasso share one transaction',
+    () async {
+      final d = sheet()
+        ..strokes.addAll([
+          stroke('a', gesture: 'g'),
+          stroke('b', y: 410),
+          stroke('c', y: 450, gesture: 'g'),
+        ]);
+      d.beginErase();
+      d.eraseWhole(Offset.zero, Offset.zero, 10);
+      d.finishErase(cancel: false);
+      expect(d.canUndo, false);
+      final before = d.json();
+      d.beginErase();
+      d.eraseWhole(const Offset(350, 340), const Offset(350, 360), 8);
+      expect(d.strokes.single.id, 'b');
+      d.eraseLasso(const [
+        Offset(300, 390),
+        Offset(400, 390),
+        Offset(350, 440),
+      ]);
+      expect(d.strokes, isEmpty);
+      d.finishErase(cancel: false);
+      expect(d.edit, 1);
+      await d.undo();
+      expect(d.json(), before);
+      d.redo();
+      expect(d.inkPointCount, 0);
+    },
+  );
+
+  testWidgets('system cancellation restores an inverted pen cut without undo', (
+    t,
+  ) async {
+    final api = fixture.FixtureApi((sheet()..strokes.add(stroke('a'))).json());
+    final key = await fixture.open(t, api);
+    final d = key.currentState!.document!;
+    final old = d.strokes.single;
+    final origin = t.getTopLeft(find.byKey(const ValueKey('study-input')));
+    final g = await t.startGesture(
+      origin + const Offset(400, 350),
+      kind: PointerDeviceKind.invertedStylus,
+    );
+    await t.pump();
+    expect(d.strokeSlot('a'), -1);
+    await g.cancel();
+    await t.pumpAndSettle();
+    expect(d.strokes.single, same(old));
+    expect(d.edit, 0);
+    expect(d.canUndo, false);
+    await fixture.close(t);
+  });
+}

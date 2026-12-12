@@ -885,6 +885,7 @@ class StudyCanvasState extends State<StudyCanvas>
     for (final timer in _deskReadTimers.values) {
       timer.cancel();
     }
+    document?.finishErase(cancel: true);
     _disposed = true;
     _storage.cancelSave();
     if (_hasUnsavedEdits) {
