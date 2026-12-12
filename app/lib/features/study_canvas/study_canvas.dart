@@ -286,7 +286,6 @@ class StudyCanvasState extends State<StudyCanvas>
     }
     return _currentDrawerKey;
   }
-  (int, Offset)? _drawerBlankTap;
   List<Map> _deskDrafts = [];
   // Cards a desk assistant is reading, with who reads them.
   final _deskReading = <String, String>{};

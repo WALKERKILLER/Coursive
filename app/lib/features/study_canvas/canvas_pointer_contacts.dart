@@ -53,7 +53,7 @@ class CanvasGestureArbiter implements GestureArenaMember {
   bool get holding => _hold != null;
   bool get active => _pointers.isNotEmpty || _trackpad != null;
   bool owns(int id) => _pointers.containsKey(id) || _trackpad?.pointer == id;
-  Offset? worldStart, last;
+  Offset? worldStart, last, blankTapStart;
   Offset? _panOffset;
   Offset get pan => _panOffset! + _pointers.values.single;
   void beginPan(Offset camera) {
@@ -203,7 +203,7 @@ class CanvasGestureArbiter implements GestureArenaMember {
     _distance = (a - b).distance;
     pinchZoom = zoom;
     pinchWorld = ((a + b) / 2 - camera) / zoom;
-    _panOffset = null;
+    _panOffset = blankTapStart = null;
     claim(CanvasGesture.cameraPinch);
   }
 
@@ -306,7 +306,7 @@ class CanvasGestureArbiter implements GestureArenaMember {
     _speculation = null;
     cancelCardHold();
     _pointers.clear();
-    _panOffset = worldStart = last = pinchWorld = null;
+    _panOffset = worldStart = last = blankTapStart = pinchWorld = null;
     pinchZoom = _distance = null;
     claim(CanvasGesture.idle);
   }

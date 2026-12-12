@@ -185,18 +185,6 @@ extension _CanvasInput on StudyCanvasState {
     if (isPen(e)) _preemptTouch();
     final point = _world(e.localPosition);
     final card = d.cardAt(point);
-    _drawerBlankTap =
-        card == null &&
-            _drawerKey.currentState?.dismissible == true &&
-            _contacts.pointerIds.isEmpty &&
-            e.kind != PointerDeviceKind.stylus &&
-            !d
-                .inkIn(Rect.fromCircle(center: point, radius: 3 / d.zoom))
-                .any(
-                  (stroke) => stroke.bounds.inflate(3 / d.zoom).contains(point),
-                )
-        ? (e.pointer, e.position)
-        : null;
     if (_textCard?.containsWorld(point) == true) return;
     final actions = card == null
         ? null
@@ -208,6 +196,14 @@ extension _CanvasInput on StudyCanvasState {
       return;
     }
     if (!_routeContact(e)) return;
+    if (card == null &&
+        !isPen(e) &&
+        _drawerKey.currentState?.dismissible == true &&
+        !d.inkIn(Rect.fromCircle(center: point, radius: 3 / d.zoom)).any(
+          (stroke) => stroke.bounds.inflate(3 / d.zoom).contains(point),
+        )) {
+      _contacts.blankTapStart = e.position;
+    }
     _realStylus(e);
     final pan =
         _tool == StudyTool.pan ||
@@ -559,7 +555,6 @@ extension _CanvasInput on StudyCanvasState {
   }
 
   void _discardPreview() {
-    _drawerBlankTap = null;
     _links.clear();
     _finishTransform(cancel: true);
     _transform.clearResize();
@@ -660,11 +655,8 @@ extension _CanvasInput on StudyCanvasState {
       return;
     }
     final d = document!, role = _contacts.role;
-    final tap = _drawerBlankTap;
-    _drawerBlankTap = null;
-    if (tap != null &&
-        tap.$1 == e.pointer &&
-        (e.position - tap.$2).distance <= kTouchSlop) {
+    final tap = _contacts.blankTapStart;
+    if (tap != null && (e.position - tap).distance <= kTouchSlop) {
       _drawerKey.currentState?.dismiss();
     }
     if (_links.press != null) _endCardLink(e);
