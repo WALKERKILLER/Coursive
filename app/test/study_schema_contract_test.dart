@@ -8,6 +8,46 @@ import '../lib/features/study_canvas/study_document.dart';
 
 void main() {
   test(
+    'wire version uses the highest requirement independently of paint order',
+    () {
+      final d = StudyDocument();
+      addTearDown(d.dispose);
+      void check(int version) {
+        expect(d.json()['version'], version);
+        expect(d.saveSnapshot()['version'], version);
+      }
+
+      StudyCard card(String type) => StudyCard(
+        id: type,
+        type: type,
+        layer: 'main',
+        rect: const Rect.fromLTWH(0, 0, 380, 260),
+      );
+      final image = card('image'), note = card('text');
+      d.cards.addAll([image, note]);
+      check(3);
+      image.quarterTurns = 1;
+      check(4);
+      note.quarterTurns = 2;
+      check(6);
+      image.contentScale = 2;
+      check(7);
+      d.cards.setAll(0, d.cards.reversed);
+      check(7);
+      note.positionLocked = true;
+      check(8);
+      d.formatVersion = 9;
+      check(9);
+      note.positionLocked = false;
+      d.formatVersion = 3;
+      image.contentScale = 1;
+      note.quarterTurns = 0;
+      image.rotation = .2;
+      check(6);
+    },
+  );
+
+  test(
     'canvas fixture keeps shared geometry, address units and entity IDs',
     () {
       final fixture = File('../docs/specs/fixtures/canvas-schema.json');

@@ -874,6 +874,24 @@ class StudyDocument extends ChangeNotifier {
   Map<String, dynamic> json({bool includeView = true}) =>
       _payload(includeView, null);
 
+  // Never downgrade a file that already uses a newer schema. A single pass
+  // chooses the highest geometry requirement across all card types.
+  int get _wireVersion {
+    var version = math.max(formatVersion, pluginObjects.isEmpty ? 3 : 5);
+    if (version >= _positionLockFormat) return version;
+    for (final card in cards) {
+      if (card.positionLocked) return _positionLockFormat;
+      if (card.contentScale != 1) {
+        version = 7;
+      } else if (card.rotation != 0) {
+        version = math.max(version, 6);
+      } else if (card.quarterTurns != 0) {
+        version = math.max(version, card.type == 'image' ? 4 : 6);
+      }
+    }
+    return version;
+  }
+
   Map<String, dynamic> _payload(bool includeView, _StudySnapshot? snapshot) {
     List<Map<String, dynamic>> rows<T>(
       List<T> items,
@@ -884,24 +902,7 @@ class StudyDocument extends ChangeNotifier {
     }
 
     return {
-      'version': math.max(
-        formatVersion,
-        cards.any((c) => c.positionLocked)
-            ? _positionLockFormat
-            : cards.any((c) => c.contentScale != 1)
-            ? 7
-            : cards.any(
-                (c) =>
-                    c.rotation != 0 ||
-                    (c.quarterTurns != 0 && c.type != 'image'),
-              )
-            ? 6
-            : pluginObjects.isNotEmpty
-            ? 5
-            : cards.any((c) => c.quarterTurns != 0)
-            ? 4
-            : 3,
-      ),
+      'version': _wireVersion,
       'revision': revision,
       if (baseHash.isNotEmpty) 'base_hash': baseHash,
       if (_legacyAppliedRuns.isNotEmpty)
