@@ -411,7 +411,7 @@ extension _CanvasCards on StudyCanvasState {
     return IgnorePointer(
       ignoring: !d.editable(c.layer),
       child: ValueListenableBuilder(
-        valueListenable: _inkGesture.controls,
+        valueListenable: _transform.controls,
         builder: (_,_,body) {
           final selected = !_snapshotting && _selection.contains(c.id);
           return Container(

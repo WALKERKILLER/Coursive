@@ -113,14 +113,14 @@ void main() {
       final d = key.currentState!.document!;
       final card = find.byKey(const ValueKey('study-card/a'));
       final start = t.getTopLeft(card);
+      final finder = find.text('Retained content', findRichText: true).first;
+      final neighbor = find.text('Neighbor', findRichText: true).first;
+      final body = t.widget(finder), other = t.widget(neighbor);
       final g = await t.startGesture(
         start + const Offset(80, 17),
         kind: PointerDeviceKind.mouse,
       );
       await t.pump();
-      final finder = find.text('Retained content', findRichText: true).first;
-      final neighbor = find.text('Neighbor', findRichText: true).first;
-      final body = t.widget(finder), other = t.widget(neighbor);
       final stroke = d.strokes.single, rect = d.cards.first.rect;
       for (int i = 1; i <= 48; i++) {
         await g.moveBy(const Offset(3, 2));
@@ -134,6 +134,8 @@ void main() {
       }
       await g.up();
       await t.pump();
+      expect(t.widget(finder), same(body));
+      expect(t.widget(neighbor), same(other));
       expect(d.edit, 1);
       expect(d.cards.first.rect, rect.shift(const Offset(144, 96)));
       expect(d.strokes.single.points.first.p, const Offset(344, 326));

@@ -55,17 +55,29 @@ extension _StudyTransforms on StudyCanvasState {
     return true;
   }
 
+  void _refreshSelection() {
+    // Region controls can dock below the workspace and resize it. Direct
+    // manipulation in Select changes only placements and selection chrome.
+    if (_tool != StudyTool.select || _selectionReady || _selectionToolbarDocked) {
+      _update(() {});
+      return;
+    }
+    _worldLayout.value++;
+    _transform.controls.value++;
+    _measureSelectionControls();
+  }
+
   void _finishTransform({bool cancel = false}) {
     final session = _transform.transformSession;
     final copy = _transform.drag?.operation == DragOperation.copy;
     _transform.drag = null;
-    _transform.transformSession = null;
     _transform.transformPointer = null;
     _transform.transformCorner = null;
     _transform.rotatePivot = null;
     if (session == null) return;
     if (cancel || copy) session.cancel();
     final committed = !cancel && !copy && session.commit();
+    _transform.transformSession = null;
     if (copy && !cancel && session.changed) {
       _duplicateSelection(offset: session.translation);
     }
@@ -85,7 +97,8 @@ extension _StudyTransforms on StudyCanvasState {
     }
     _scene.value++;
     _cursor.value++;
-    if (mounted) _update(() => _transform.rotationLabel = null);
+    _transform.rotationLabel = null;
+    if (mounted) _refreshSelection();
     session.dispose();
     if (!committed && _hasUnsavedEdits) _storage.scheduleSave(_saveWhenIdle);
   }

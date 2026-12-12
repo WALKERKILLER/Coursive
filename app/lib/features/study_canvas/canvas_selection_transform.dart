@@ -1,10 +1,20 @@
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart';
+
 import 'canvas_snap.dart';
 import 'study_selection_geometry.dart';
 import 'study_transform.dart';
 
 class CanvasSelectionTransform {
+  // Selection decoration and the tools displaying the selection share this
+  // invalidation boundary. Content widgets are not subscribers.
+  final controls = ValueNotifier(0);
+  void dispose() {
+    transformSession?.dispose();
+    controls.dispose();
+  }
+
   Offset? rotatePivot;
   double rotateLast = 0;
   StudyTransformSession? transformSession;

@@ -135,7 +135,7 @@ extension _CanvasInput on StudyCanvasState {
     if (d.canTransformCard(card)) {
       _beginTranslation(point, _boundsOfSelection()!);
     }
-    _update(() {});
+    _refreshSelection();
   }
 
   void _beginTranslation(Offset point, Rect bounds) {
@@ -341,7 +341,7 @@ extension _CanvasInput on StudyCanvasState {
     _watchShape(e);
     _live.value++;
     if (switchToPen || _wholeCardSelected || _selectionReady) {
-      _inkGesture.controls.value++;
+      _transform.controls.value++;
     }
   }
 
@@ -629,7 +629,7 @@ extension _CanvasInput on StudyCanvasState {
         (_selection.firstOrNull ?? '') != _inkGesture.anchor;
     d.addStroke(_inkGesture.stroke(d));
     _commitShape(firstNew);
-    if (controlsChanged) _inkGesture.controls.value++;
+    if (controlsChanged) _transform.controls.value++;
     final added = d.strokes.getRange(firstNew, d.strokes.length);
     _detail.clear();
     _detail.strokeIds.addAll(added.map((s) => s.id));
@@ -703,6 +703,7 @@ extension _CanvasInput on StudyCanvasState {
     _finishRegion(e);
     _contacts.reset();
     _cursor.value++;
+    if (role==CanvasGesture.objectDragging) return;
     if (!cameraOnly && !writing && role != CanvasGesture.contentReading) {
       _scene.value++;
       _update(() {});

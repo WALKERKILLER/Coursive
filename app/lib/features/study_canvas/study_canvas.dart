@@ -883,7 +883,7 @@ class StudyCanvasState extends State<StudyCanvas>
     _shapeTimer?.cancel();
     _predictionExpiry?.cancel();
     unawaited(_stylusEvents?.cancel());
-    _transform.transformSession?.dispose();
+    _transform.dispose();
     _visibility.reset();
     _motion.dispose();
     _contacts.dispose();

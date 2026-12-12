@@ -296,7 +296,10 @@ extension _CanvasStorage on StudyCanvasState {
     _storage.scheduleSave(_saveWhenIdle);
     _scene.value++;
     _status = l10n.studyPendingSave;
-    if (_drawingPointer == null && !_erasing) _update(() {});
+    // A transform publishes geometry and controls once, after its commit.
+    if (_drawingPointer == null && !_erasing && _transformSession==null) {
+      _update(() {});
+    }
   }
 
   void _saveWhenIdle() {
@@ -403,7 +406,8 @@ extension _CanvasStorage on StudyCanvasState {
         while (d.edit != _storage.savedEdit) {
           if (!_isOpenDocument(d)) return false;
           final edit = d.edit;
-          _update(() => _status = l10n.studySaving);
+          // The menu reads status when opened. Only an error changes its icon.
+          _status = l10n.studySaving;
           final payload = d.saveSnapshot();
           Map out;
           try {
@@ -439,10 +443,8 @@ extension _CanvasStorage on StudyCanvasState {
         await _storage.recoveryDraft.clear();
         if (!_isOpenDocument(d)) return false;
       } while (d.edit != _storage.savedEdit);
-      _update(() {
-        _storage.saveError = null;
-        _status = l10n.studySaved;
-      });
+      _status = l10n.studySaved;
+      if (_storage.saveError != null) _update(() => _storage.saveError = null);
       return true;
     } catch (e) {
       if (!_isOpenDocument(d)) return false;

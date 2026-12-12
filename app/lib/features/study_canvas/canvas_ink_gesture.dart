@@ -36,7 +36,6 @@ class CanvasInkGesture {
   final prefix = <StudyStroke>[];
   int _prefixEnd = 0;
   final prefixRevision = ValueNotifier(0);
-  final controls = ValueNotifier(0);
   final press = PenPress();
   final _curve = InkCurve();
   int _budget = 0;
@@ -151,6 +150,5 @@ class CanvasInkGesture {
   void dispose() {
     clear();
     prefixRevision.dispose();
-    controls.dispose();
   }
 }

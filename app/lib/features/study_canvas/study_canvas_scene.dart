@@ -618,7 +618,7 @@ extension _CanvasScene on StudyCanvasState {
               ),
             )),
             if (widget.standalone) ValueListenableBuilder(
-              valueListenable:_inkGesture.controls,
+              valueListenable:_transform.controls,
               builder: (_,_,_) => !_newText && d.cards.isEmpty &&
                 d.strokes.isEmpty && d.pluginObjects.isEmpty && d.connections.isEmpty &&
                 _activeDeskDraft == null ?
@@ -645,7 +645,7 @@ extension _CanvasScene on StudyCanvasState {
             if (_deskReading.isNotEmpty) _deskReadingOverlay(d),
             _HoldCue(at: _contacts.holdCue),
             ValueListenableBuilder(
-              valueListenable: _inkGesture.controls,
+              valueListenable: _transform.controls,
               builder: (_,_,_) => Stack(fit: StackFit.expand, children: [
                 _DockGroup(topInset: _topBarsBottom + 8, children: [_penDock()]),
                 if (_tool != StudyTool.pan &&
