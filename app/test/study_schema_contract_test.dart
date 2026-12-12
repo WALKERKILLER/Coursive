@@ -36,12 +36,16 @@ void main() {
       check(7);
       note.positionLocked = true;
       check(8);
+      d.cards.setAll(0, d.cards.reversed);
+      check(8);
       d.formatVersion = 9;
       check(9);
       note.positionLocked = false;
       d.formatVersion = 3;
       image.contentScale = 1;
       note.quarterTurns = 0;
+      d.formatVersion = 5;
+      check(5);
       image.rotation = .2;
       check(6);
     },

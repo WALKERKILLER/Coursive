@@ -881,10 +881,11 @@ class StudyDocument extends ChangeNotifier {
     if (version >= _positionLockFormat) return version;
     for (final card in cards) {
       if (card.positionLocked) return _positionLockFormat;
-      if (card.contentScale != 1) {
-        version = 7;
-      } else if (card.rotation != 0) {
-        version = math.max(version, 6);
+      if (card.contentScale != 1) version = 7;
+      // Once rotation is supported, only scaling or a lock can raise the floor.
+      if (version >= 6) continue;
+      if (card.rotation != 0) {
+        version = 6;
       } else if (card.quarterTurns != 0) {
         version = math.max(version, card.type == 'image' ? 4 : 6);
       }

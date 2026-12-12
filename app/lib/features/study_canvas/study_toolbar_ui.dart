@@ -338,8 +338,7 @@ extension _StudyToolbars on StudyCanvasState {
 
   List<Widget> _toolbarActions() {
     final d = document!;
-    // Selection movement can notify controls without changing history.
-    // Both button variants belong to this toolbar's theme and document.
+    // Retain both states across drags within the current document and theme.
     Widget history(
       String label,
       IconData icon,
