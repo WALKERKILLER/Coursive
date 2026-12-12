@@ -373,6 +373,7 @@ void main() {
     final tmp = await t.runAsync(
       () => Directory.systemTemp.createTemp('coursive-card-test-'),
     );
+    addTearDown(() => tmp!.deleteSync(recursive: true));
     final pdf = TestPDF();
     final doc = StudyDocument()..zoom = 1;
     doc.cards.add(
@@ -421,10 +422,11 @@ void main() {
       of: find.byKey(const ValueKey('study-card/slides')),
       matching: find.byType(PDFDock),
     );
-    for (int i = 0; i < 20 && reader.evaluate().isEmpty; i++) {
-      await t.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 20)),
-      );
+    // Recursive directory creation alternates real IO and fake microtasks.
+    // Let each event advance without spending the wait budget on sleeps.
+    final opening = Stopwatch()..start();
+    while (reader.evaluate().isEmpty && opening.elapsedMilliseconds < 400) {
+      await t.runAsync(() => Future<void>.delayed(Duration.zero));
       await t.pump();
     }
     expect(reader, findsOneWidget);
@@ -564,7 +566,6 @@ void main() {
     await b.up();
     await t.pumpAndSettle();
     await t.pumpWidget(const SizedBox());
-    await t.runAsync(() => tmp.delete(recursive: true));
   });
   testWidgets('draw, pan and reopen a notebook without a lecture player', (
     t,
