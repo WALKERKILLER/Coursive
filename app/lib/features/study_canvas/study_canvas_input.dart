@@ -100,6 +100,15 @@ extension _CanvasInput on StudyCanvasState {
       _selectionReady,
     );
     _contacts.restoreSelection = () {
+      // A frame may have published the first finger's deselection before
+      // another finger promotes it to a pinch.
+      final changed =
+          _selectionReady != ready ||
+          _selectionBounds != bounds ||
+          _regionSelection != crop ||
+          _detail.objectId != id ||
+          !setEquals(_selection, cards) ||
+          !setEquals(_detail.strokeIds, ink);
       _selection
         ..clear()
         ..addAll(cards);
@@ -115,6 +124,7 @@ extension _CanvasInput on StudyCanvasState {
       _regionSelection = crop;
       _selectionPolygon = polygon;
       _selectionReady = ready;
+      if (changed) _refreshSelection();
     };
   }
 
@@ -571,11 +581,7 @@ extension _CanvasInput on StudyCanvasState {
       d.zoom = origin.$2;
       _motion.position(d, origin.$1);
     }
-    final redraw =
-        _erasing ||
-        _drawingPointer != null ||
-        _contacts.restoreSelection != null ||
-        _transformSession != null;
+    final redraw = _erasing || _drawingPointer != null || _transformSession != null;
     if (_erasing) d?.finishErase(cancel: true);
     // A nested PDF receives a new pen before this ancestor sees the down.
     // Cancel only the old contact, never the pen that is taking over.

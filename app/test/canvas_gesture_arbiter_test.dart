@@ -31,6 +31,44 @@ ScrollPosition scroll(WidgetTester t) => t
     .position;
 
 void main() {
+  testWidgets('pinch restores the visible selection after a blank touch', (
+    t,
+  ) async {
+    final key = await fixture.open(
+      t,
+      fixture.FixtureApi((sheet()..cards.add(reader())).json()),
+    );
+    final d = key.currentState!.document!;
+    final base = origin(t), card = d.cards.single;
+    final grip = find.byKey(const ValueKey('study-rotation-handle'));
+    await t.tapAt(base + card.rect.topLeft + const Offset(120, 18));
+    await t.pumpAndSettle();
+    expect(grip, findsOneWidget);
+    final before = card.rect;
+    final a = await t.startGesture(base + const Offset(900, 420), pointer: 61);
+    await t.pump(const Duration(milliseconds: 30));
+    final b = await t.startGesture(base + const Offset(1100, 420), pointer: 62);
+    await b.moveBy(const Offset(20, 0));
+    await t.pump();
+    expect(d.zoom, closeTo(1.1, .00001));
+    await a.up();
+    await b.up();
+    await t.pumpAndSettle();
+    expect(grip, findsOneWidget);
+    expect(d.canUndo, isFalse);
+    final moved = key.currentState!.handleKey(
+      const KeyDownEvent(
+        physicalKey: PhysicalKeyboardKey.arrowRight,
+        logicalKey: LogicalKeyboardKey.arrowRight,
+        timeStamp: Duration.zero,
+      ),
+    );
+    expect(moved, isTrue);
+    await t.pumpAndSettle();
+    expect(card.rect.left - before.left, closeTo(1 / d.zoom, .00001));
+    await fixture.close(t);
+  });
+
   testWidgets('reader takes a fresh finger from a superseded trackpad', (
     t,
   ) async {
