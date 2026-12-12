@@ -60,6 +60,72 @@ extension _StudyPenPalette on StudyCanvasState {
     ),
   );
 
+  // The first pen contact can switch from selection to drawing between
+  // workspace builds. Only the current preset, color and width can light up.
+  Widget _penChoice(bool matches, Widget Function(bool) button) =>
+      matches ? _toolbarChoice(() => _ink, button) : button(false);
+
+  Widget _presetButton(int i, bool vertical) => _penChoice(
+    i == _presetIndex,
+    (selected) => _palettePen(
+      vertical: vertical,
+      label: '${_presets[i].name}：点选，再点设置',
+      key: i == 0 ? const ValueKey('study-tool-pen') : ValueKey('study-pen-$i'),
+      anchor: _penItemKeys.putIfAbsent(i, GlobalKey.new),
+      selected: selected,
+      pick: () {
+        if (i == _presetIndex && _ink && !_wholeCardSelected)
+          _penSettings();
+        else
+          _pickPen(i);
+      },
+      settings: () {
+        _pickPen(i);
+        _penSettings();
+      },
+      child: CustomPaint(
+        painter: _PalettePenPainter(
+          _presets[i].color,
+          _presets[i].brush.family,
+        ),
+      ),
+    ),
+  );
+
+  Widget _colorButton(int color) => _penChoice(
+    _color == color,
+    (selected) => Tooltip(
+      message: '切换笔色 #${(color & 0xffffff).toRadixString(16)}',
+      child: _CanvasInkTool(
+        inkKey: ValueKey('study-pen-color-$color'),
+        onTap: () => _quickPen(color: color),
+        onLongPress: () => _advancedPenSettings(tab: 1),
+        child: Container(
+          width: 16,
+          height: 16,
+          decoration: BoxDecoration(
+            color: Color(color),
+            borderRadius: BorderRadius.circular(4),
+            border: Border.all(
+              color: color == 0xffffffff
+                  ? StudyChrome.of(context).line
+                  : Colors.transparent,
+            ),
+          ),
+          child: selected
+              ? Icon(
+                  Icons.check,
+                  size: 13,
+                  color: Color(color).computeLuminance() > .55
+                      ? Colors.black
+                      : Colors.white,
+                )
+              : null,
+        ),
+      ),
+    ),
+  );
+
   StudyEdgeDock _penDock() => StudyEdgeDock(
     key: const ValueKey('dock-pens'),
     id: 'pens',
@@ -88,32 +154,7 @@ extension _StudyPenPalette on StudyCanvasState {
           () => _advancedPenSettings(eraser: _tool == StudyTool.eraser),
           compact: true,
         ),
-        for (var i = 0; i < _presets.length; i++)
-          _palettePen(
-            vertical: vertical,
-            label: '${_presets[i].name}：点选，再点设置',
-            key: i == 0
-                ? const ValueKey('study-tool-pen')
-                : ValueKey('study-pen-$i'),
-            anchor: _penItemKeys.putIfAbsent(i, GlobalKey.new),
-            selected: i == _presetIndex && _ink,
-            pick: () {
-              if (i == _presetIndex && _ink && !_wholeCardSelected)
-                _penSettings();
-              else
-                _pickPen(i);
-            },
-            settings: () {
-              _pickPen(i);
-              _penSettings();
-            },
-            child: CustomPaint(
-              painter: _PalettePenPainter(
-                _presets[i].color,
-                _presets[i].brush.family,
-              ),
-            ),
-          ),
+        for (var i = 0; i < _presets.length; i++) _presetButton(i, vertical),
         _palettePen(
           vertical: vertical,
           label: '橡皮：再点设置',
@@ -179,43 +220,14 @@ extension _StudyPenPalette on StudyCanvasState {
               direction: vertical ? Axis.vertical : Axis.horizontal,
               spacing: 3,
               runSpacing: 2,
-              children: [
-                for (final color in _quickColors)
-                  Tooltip(
-                    message: '切换笔色 #${(color & 0xffffff).toRadixString(16)}',
-                    child: _CanvasInkTool(
-                      inkKey: ValueKey('study-pen-color-$color'),
-                      onTap: () => _quickPen(color: color),
-                      onLongPress: () => _advancedPenSettings(tab: 1),
-                      child: Container(
-                        width: 16,
-                        height: 16,
-                        decoration: BoxDecoration(
-                          color: Color(color),
-                          borderRadius: BorderRadius.circular(4),
-                          border: Border.all(
-                            color: color == 0xffffffff
-                                ? StudyChrome.of(context).line
-                                : Colors.transparent,
-                          ),
-                        ),
-                        child: _color == color && _ink
-                            ? Icon(
-                                Icons.check,
-                                size: 13,
-                                color: Color(color).computeLuminance() > .55
-                                    ? Colors.black
-                                    : Colors.white,
-                              )
-                            : null,
-                      ),
-                    ),
-                  ),
-              ],
+              children: [for (final color in _quickColors) _colorButton(color)],
             ),
           ),
           for (var i = 0; i < _widthSlots.length; i++)
-            _widthButton(i, vertical),
+            _penChoice(
+              (_penWidth - _widthSlots[i]).abs() < .05,
+              (selected) => _widthButton(i, vertical, selected),
+            ),
         ],
       ],
     ],
@@ -225,7 +237,7 @@ extension _StudyPenPalette on StudyCanvasState {
       ? value.toInt().toString()
       : value.toStringAsFixed(1);
 
-  Widget _widthButton(int slot, bool vertical) {
+  Widget _widthButton(int slot, bool vertical, bool selected) {
     final width = _widthSlots[slot];
     return SizedBox(
       width: 36,
@@ -233,7 +245,7 @@ extension _StudyPenPalette on StudyCanvasState {
       child: Builder(
         builder: (anchor) => IconButton(
           tooltip: '笔宽 ${_widthLabel(width)}',
-          isSelected: _ink && (_penWidth - width).abs() < .05,
+          isSelected: selected,
           style: _canvasToolFeedback(context)
               .copyWith(backgroundBuilder: _artworkFeedback)
               .merge(
@@ -255,7 +267,7 @@ extension _StudyPenPalette on StudyCanvasState {
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     border: Border.all(
-                      color: _ink && (_penWidth - width).abs() < .05
+                      color: selected
                           ? StudyChrome.of(context).accent
                           : StudyChrome.of(context).line,
                       width: 1.5,

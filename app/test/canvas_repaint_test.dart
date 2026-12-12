@@ -67,4 +67,55 @@ void main() {
     }
     await fixture.close(t);
   });
+
+  testWidgets('stylus updates active tools without replacing the bars', (
+    t,
+  ) async {
+    final key = await fixture.open(t, fixture.FixtureApi(sheet().json()));
+    Finder control(String name) => find.byKey(ValueKey(name));
+    final select = control('study-tool-select');
+    final swatch = control('study-pen-color-4293284709');
+    final tools = control('study-top-tools');
+    final dock = control('dock-pens');
+    final width = find.byWidgetPredicate(
+      (w) => w is IconButton && w.tooltip == '笔宽 3',
+    );
+    final mark = find.descendant(
+      of: swatch,
+      matching: find.byIcon(Icons.check),
+    );
+    await t.tap(swatch);
+    await t.pumpAndSettle();
+    await t.tap(select);
+    await t.pumpAndSettle();
+    final workspace = t.renderObject(find.byKey(key));
+    final top = t.widget(tools), palette = t.widget(dock);
+    expect(t.widget<IconButton>(select).isSelected, isTrue);
+    expect(t.widget<IconButton>(width).isSelected, isFalse);
+    expect(mark, findsNothing);
+
+    final pen = await t.startGesture(
+      t.getCenter(control('study-input')),
+      kind: PointerDeviceKind.stylus,
+    );
+    final painted = await _paintFrame(t);
+    expect(t.widget<IconButton>(select).isSelected, isFalse);
+    expect(t.widget<IconButton>(width).isSelected, isTrue);
+    expect(mark, findsOneWidget);
+    expect(t.widget(tools), same(top));
+    expect(t.widget(dock), same(palette));
+    expect(painted, isNot(contains(workspace)));
+    await pen.moveBy(const Offset(28, 4));
+    await pen.up();
+    await t.pumpAndSettle();
+    final stroke = key.currentState!.document!.strokes.single;
+    expect(stroke.width, 3);
+    expect(stroke.color, 4293284709);
+    await t.tap(select);
+    await t.pumpAndSettle();
+    expect(t.widget<IconButton>(select).isSelected, isTrue);
+    expect(t.widget<IconButton>(width).isSelected, isFalse);
+    expect(mark, findsNothing);
+    await fixture.close(t);
+  });
 }

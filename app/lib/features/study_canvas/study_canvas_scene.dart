@@ -511,7 +511,7 @@ extension _CanvasScene on StudyCanvasState {
           if (_activeDeskDraft case final draft?) _deskOverlay(draft, d),
           if (_deskReading.isNotEmpty) _deskReadingOverlay(d),
           _HoldCue(at: _contacts.holdCue),
-          _editingControls(d),
+          _isolateUpdates(_editingControls(d)),
           if (!_selectionToolbarDocked) _selectionToolbar(),
           if (!widget.standalone) _shelf(),
           if (_showZoomControls)
@@ -524,18 +524,13 @@ extension _CanvasScene on StudyCanvasState {
   // Keep chrome in this build only. The workspace is rebuilt on theme, document
   // or settings changes. Moving the selection alone never alters tool buttons.
   Widget _editingControls(StudyDocument d) {
-    StudyTool? tool;
-    late Widget palette, bars;
+    final palette = _DockGroup(topInset: _topBarsBottom + 8, children: [_penDock()]);
+    final bars = _fixedTopBars();
     StudyCard? selected;
     Widget? actions;
     return ValueListenableBuilder(
       valueListenable: _transform.controls,
       builder: (_, _, _) {
-        if (tool != _tool) {
-          palette = _DockGroup(topInset: _topBarsBottom + 8, children: [_penDock()]);
-          bars = _fixedTopBars();
-          tool = _tool;
-        }
         // Retain the existing menu through a translation, but do not
         // create one on first contact. Editing content rebuilds this scope.
         final direct = _tool == StudyTool.select || _tool == StudyTool.region;
