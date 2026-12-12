@@ -300,7 +300,7 @@ class StudyCard {
     page: page,
     pageCount: pageCount,
     pageAspect: pageAspect,
-    textBoxes: textBoxes,
+    textBoxes: [for (final box in textBoxes) Map.of(box)],
     generation: generation,
     conversationId: conversationId,
     sourceLectureId: sourceLectureId,

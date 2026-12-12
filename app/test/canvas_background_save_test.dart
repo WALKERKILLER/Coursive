@@ -9,17 +9,7 @@ import 'package:coursive/features/study_canvas/study_recovery_draft.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-class _MeasuredStroke extends StudyStroke {
-  _MeasuredStroke()
-    : super(
-        id: 'trace',
-        layer: 'main',
-        color: 0xff003355,
-        width: 3,
-        points: [
-          for (int i = 0; i < 65; i++) InkPoint(Offset(i.toDouble(), 50), .6),
-        ],
-      );
+class _MeasuredBrush extends StudyBrush {
   int localEncodes = 0;
   @override
   Map<String, dynamic> json() {
@@ -28,7 +18,7 @@ class _MeasuredStroke extends StudyStroke {
   }
 }
 
-StudyDocument _original() => StudyDocument()
+StudyDocument _original({StudyBrush brush = const StudyBrush()}) => StudyDocument()
   ..revision = 15
   ..baseHash = 'base'
   ..cards.addAll([
@@ -42,7 +32,18 @@ StudyDocument _original() => StudyDocument()
       ),
   ])
   ..connections.add(StudyConnection('id', 'c1', 'c2', 'edge'))
-  ..strokes.add(_MeasuredStroke());
+  ..strokes.add(
+    StudyStroke(
+      id: 'trace',
+      layer: 'main',
+      color: 0xff003355,
+      width: 3,
+      brush: brush,
+      points: [
+        for (int i = 0; i < 65; i++) InkPoint(Offset(i.toDouble(), 50), .6),
+      ],
+    ),
+  );
 
 void main() {
   test('packed samples preserve precision and stroke boundaries after the original is edited', () async {
@@ -76,7 +77,7 @@ void main() {
     );
   });
 
-  test('real HTTP and recovery workers encode a stable revision without projecting any rows locally', () async {
+  test('HTTP and recovery encode the captured stroke on workers', () async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     addTearDown(() => server.close(force: true));
     final api = Api('http://127.0.0.1:${server.port}', 'probe');
@@ -88,9 +89,11 @@ void main() {
       request.response.write('{"revision":16,"base_hash":"next"}');
       await request.response.close();
     });
-    final d = _original(), stroke = _MeasuredStroke();
-    d.strokes[0] = stroke;
-    final expected = jsonEncode(_original().json(includeView: false));
+    final brush = _MeasuredBrush();
+    final d = _original(brush: brush);
+    final reference = _original();
+    final expected = jsonEncode(reference.json(includeView: false));
+    reference.dispose();
     final payload = d.saveSnapshot();
     d.cards.first.title = 'edited';
     d.connections.first.label = 'new';
@@ -101,7 +104,51 @@ void main() {
     expect(output['revision'], 16);
     expect(await received.future, expected);
     expect(await api.encodeCanvasText(payload), expected);
-    expect(stroke.localEncodes, 0);
+    expect(brush.localEncodes, 0);
+    // Positive control on the packed payload used by both workers.
+    expect(jsonEncode(payload), expected);
+    expect(brush.localEncodes, 1);
+  });
+
+  test('a queued draft owns its nested card content at checkpoint time', () async {
+    SharedPreferences.setMockInitialValues({});
+    final first = Completer<String>();
+    final busy = StudyRecoveryDraft('content', (_) => first.future);
+    final next = StudyRecoveryDraft('content', (data) async => jsonEncode(data));
+    final d = _original();
+    addTearDown(d.dispose);
+    final pending = busy.checkpoint(d);
+    final card = d.cards.first;
+    final ids = ['trace'];
+    card.textBoxes = [
+      {'start': 2, 'end': 8},
+    ];
+    card.blocks.add(
+      StudyBlock(
+        type: 'table',
+        items: ['a'],
+        columns: ['b'],
+        rows: [
+          ['c'],
+        ],
+      ),
+    );
+    card.sources.add(
+      StudyAnchor(id: 'src', objectId: 'c0', kind: 'ink', strokeIds: ids),
+    );
+    d.changed();
+    final expected = jsonEncode(d.json(includeView: false));
+    final queued = next.checkpoint(d);
+    card.textBoxes.single['end'] = 24;
+    card.textBoxes.clear();
+    card.blocks.single.items[0] = 'changed';
+    card.blocks.single.columns[0] = 'changed';
+    card.blocks.single.rows.single[0] = 'changed';
+    ids.clear();
+    d.changed();
+    first.complete('{}');
+    await Future.wait([pending, queued]);
+    expect(await next.read(), expected);
   });
 
   test(
@@ -119,6 +166,7 @@ void main() {
       final old = StudyRecoveryDraft(key, encode),
           next = StudyRecoveryDraft(key, encode);
       final d = _original();
+      addTearDown(d.dispose);
       final a = old.checkpoint(d);
       expect(old.checkpoint(d), same(a));
       final b = old.clear();
@@ -149,6 +197,7 @@ void main() {
         return jsonEncode(data);
       });
       final d = _original();
+      addTearDown(d.dispose);
       await expectLater(queue.checkpoint(d), throwsStateError);
       expect(await queue.read(), 'prior');
       await queue.checkpoint(d);

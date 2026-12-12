@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show SocketException;
 import 'dart:typed_data';
 
 import 'package:coursive/core/api.dart';
@@ -149,6 +150,42 @@ class FixtureApi extends Api {
     'error': '尚未配置模型，请到设置添加',
     'trace': [],
   };
+}
+
+class DelayedCanvasSaveApi extends FixtureApi {
+  DelayedCanvasSaveApi(super.doc);
+  Completer<void>? nextWrite;
+  Completer<void>? nextReply;
+  bool offline = false;
+  bool loseAcknowledgement = false;
+  int saveAttempts = 0;
+
+  @override
+  Future<dynamic> studyCanvas(String id) async {
+    if (offline) throw const SocketException('fixture offline');
+    return super.studyCanvas(id);
+  }
+
+  @override
+  Future<dynamic> saveStudyCanvas(
+    String id,
+    Map<String, dynamic> document,
+  ) async {
+    saveAttempts++;
+    final write = nextWrite;
+    final reply = nextReply;
+    nextWrite = null;
+    nextReply = null;
+    if (write != null) await write.future;
+    if (offline) throw const SocketException('fixture offline');
+    final saved = await super.saveStudyCanvas(id, document);
+    if (reply != null) await reply.future;
+    if (loseAcknowledgement) {
+      loseAcknowledgement = false;
+      throw const SocketException('fixture lost acknowledgement');
+    }
+    return saved;
+  }
 }
 
 class FixturePlayer implements LecturePlayer {

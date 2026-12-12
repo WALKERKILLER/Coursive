@@ -627,6 +627,19 @@ class StudyCanvasState extends State<StudyCanvas>
   }
 
   @override
+  Future<ui.AppExitResponse> didRequestAppExit() async {
+    // A cancelable exit can wait for the same save barrier as navigation.
+    // Forced disposal only has time to enqueue a detached local checkpoint.
+    try {
+      final saved = await flush(allowLocalRecovery: true);
+      if (saved) return ui.AppExitResponse.exit;
+    } catch (error) {
+      _showSaveError(error);
+    }
+    return ui.AppExitResponse.cancel;
+  }
+
+  @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed) _drawerKey.currentState?._persistDraft();
     if (state == AppLifecycleState.resumed) {
@@ -644,14 +657,9 @@ class StudyCanvasState extends State<StudyCanvas>
     if (state != AppLifecycleState.resumed) {
       _focusedMarkdown.saveVisiblePosition();
       _cancelInteraction();
+      if (_hasUnsavedEdits) unawaited(_checkpointRecoveryDraft(document!));
     } else {
       unawaited(_configureStylus());
-    }
-    if ((state == AppLifecycleState.inactive ||
-            state == AppLifecycleState.hidden ||
-            state == AppLifecycleState.paused) &&
-        _hasUnsavedEdits) {
-      unawaited(_checkpointRecoveryDraft(document!));
     }
   }
 
