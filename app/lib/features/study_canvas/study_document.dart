@@ -401,11 +401,11 @@ class InkPoint {
 /// retain their exact precision. Never retained in the document or its history.
 class _PackedPoints extends ListBase<InkPoint> {
   _PackedPoints(List<InkPoint> source) : data = Float64List(source.length * 3) {
-    var i = 0;
-    for (final sample in source) {
-      data[i++] = sample.p.dx;
-      data[i++] = sample.p.dy;
-      data[i++] = sample.pressure;
+    for (var n = 0, offset = 0; n < source.length; n++) {
+      final sample = source[n];
+      data[offset++] = sample.p.dx;
+      data[offset++] = sample.p.dy;
+      data[offset++] = sample.pressure;
     }
   }
   final Float64List data;

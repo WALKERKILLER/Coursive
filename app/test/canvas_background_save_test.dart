@@ -45,6 +45,37 @@ StudyDocument _original() => StudyDocument()
   ..strokes.add(_MeasuredStroke());
 
 void main() {
+  test('packed samples preserve precision and stroke boundaries after the original is edited', () async {
+    final doc = StudyDocument();
+    addTearDown(doc.dispose);
+    for (final size in [1, 2, 63, 64, 65, 66, 4097]) {
+      doc.strokes.add(
+        StudyStroke(
+          id: 's$size',
+          layer: 'main',
+          width: 2.5,
+          color: 0xff334455,
+          tool: size > 65 ? 'highlighter' : 'pen',
+          points: [
+            for (var i = 0; i < size; i++)
+              InkPoint(Offset(-i / 7.0, size + i / 31.0), (i % 11) / 11.0),
+          ],
+        ),
+      );
+    }
+    final expected = jsonEncode(doc.json(includeView: false));
+    final detached = doc.saveSnapshot();
+    final original = doc.strokes.toList();
+    doc.strokes.clear();
+    for (final stroke in original) {
+      stroke.points.clear();
+    }
+    expect(
+      await Api('http://127.0.0.1:9', 'fixture').encodeCanvasText(detached),
+      expected,
+    );
+  });
+
   test('real HTTP and recovery workers encode a stable revision without projecting any rows locally', () async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     addTearDown(() => server.close(force: true));
