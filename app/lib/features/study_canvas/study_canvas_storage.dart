@@ -300,7 +300,7 @@ extension _CanvasStorage on StudyCanvasState {
   }
 
   void _saveWhenIdle() {
-    if (_drawingPointer != null || _erasing || _transformSession != null) {
+    if (_contacts.active || _transformSession != null) {
       _storage.scheduleSave(_saveWhenIdle);
     } else {
       unawaited(flush(commitEditor: false));
@@ -365,10 +365,12 @@ extension _CanvasStorage on StudyCanvasState {
   bool _isOpenDocument(StudyDocument d) =>
       mounted && !_disposed && identical(document, d);
 
-  StudyRecoveryBase _compareRecoveryBase(StudyDocument d, Map remote) {
+  Future<StudyRecoveryBase> _compareRecoveryBase(StudyDocument d, Map remote) async {
     final current = StudyDocument.fromJson(remote);
     try {
-      final match = StudyRecoveryDraft.compare(d, current);
+      final edit = d.edit;
+      final match = await _storage.recoveryDraft.compare(d, current);
+      if (!_isOpenDocument(d)) return StudyRecoveryBase.changed;
       _storage.recoveryBaseRead = null;
       _storage.remotePending = match == StudyRecoveryBase.changed;
       _storage.remoteDocument = _storage.remotePending ? remote : null;
@@ -376,7 +378,7 @@ extension _CanvasStorage on StudyCanvasState {
         d.revision = current.revision;
         d.baseHash = current.baseHash;
         d.formatVersion = math.max(d.formatVersion, current.formatVersion);
-        _storage.savedEdit = d.edit;
+        _storage.savedEdit = edit;
       }
       return match;
     } finally {
@@ -389,7 +391,9 @@ extension _CanvasStorage on StudyCanvasState {
       if (_storage.recoveryBaseRead != null) {
         final remote = await widget.load() as Map;
         if (!_isOpenDocument(d)) return false;
-        if (_compareRecoveryBase(d, remote) == StudyRecoveryBase.changed) {
+        final match = await _compareRecoveryBase(d, remote);
+        if (!_isOpenDocument(d)) return false;
+        if (match == StudyRecoveryBase.changed) {
           _update(() => _status = l10n.studyPendingSave);
           await _checkpointRecoveryDraft(d);
           return false;
@@ -400,7 +404,7 @@ extension _CanvasStorage on StudyCanvasState {
           if (!_isOpenDocument(d)) return false;
           final edit = d.edit;
           _update(() => _status = l10n.studySaving);
-          final payload = d.json(includeView: false);
+          final payload = d.saveSnapshot();
           Map out;
           try {
             out = await widget.save(payload) as Map;
@@ -415,8 +419,9 @@ extension _CanvasStorage on StudyCanvasState {
               if (!identical(document, d)) return true;
               if (!_isOpenDocument(d)) return false;
             }
-            if (_compareRecoveryBase(d, remote) ==
-                StudyRecoveryBase.alreadySaved) {
+            final match = await _compareRecoveryBase(d, remote);
+            if (!_isOpenDocument(d)) return false;
+            if (match == StudyRecoveryBase.alreadySaved) {
               continue;
             }
             rethrow;
@@ -454,7 +459,7 @@ extension _CanvasStorage on StudyCanvasState {
     if (current == null) return;
     try {
       final saved = await _saveCanvasText(
-        jsonEncode(current.json()),
+        await widget.api.encodeCanvasText(current.saveSnapshot(includeView: true)),
         name: '学习画布-${widget.notebookId ?? widget.ctl.lectureId}.json',
         mime: 'application/json',
       );
@@ -466,7 +471,8 @@ extension _CanvasStorage on StudyCanvasState {
 }
 
 class _CanvasPersistence {
-  _CanvasPersistence(String key) : recoveryDraft = StudyRecoveryDraft(key);
+  _CanvasPersistence(String key, Api api)
+      : recoveryDraft = StudyRecoveryDraft(key, api.encodeCanvasText);
   Object? loadError, saveError;
   Timer? _saveTimer;
   Timer? syncCheck;

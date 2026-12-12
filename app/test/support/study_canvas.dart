@@ -15,6 +15,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 class FixtureApi extends Api {
   FixtureApi(this.doc) : super('http://127.0.0.1:9', 'fixture');
+  // Widget tests run under a virtual clock. The real worker and HTTP body
+  // are tested separately with a loopback daemon in real time.
+  @override
+  Future<String> encodeCanvasText(Map<String, dynamic> document) async =>
+      jsonEncode(document);
+
   Map<String, dynamic> doc;
   final responses = <String, dynamic>{};
 

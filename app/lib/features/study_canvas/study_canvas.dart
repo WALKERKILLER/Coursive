@@ -262,7 +262,7 @@ class StudyCanvas extends StatefulWidget {
 
 class StudyCanvasState extends State<StudyCanvas>
     with WidgetsBindingObserver, TickerProviderStateMixin {
-  late final _storage = _CanvasPersistence(widget.draftKey);
+  late final _storage = _CanvasPersistence(widget.draftKey, widget.api);
   bool get _remotePending => _storage.remotePending;
   Object? get _saveError => _storage.saveError;
   late final _contacts = CanvasGestureArbiter(editing: () => _textCard != null);

@@ -1,3 +1,4 @@
+import 'dart:collection';
 import 'dart:math' as math;
 import 'dart:ui';
 
@@ -393,6 +394,31 @@ class InkPoint {
   List<double> json() => [p.dx, p.dy, pressure];
 }
 
+/// Transfer-only view. A typed buffer keeps isolate handoff proportional to
+/// the byte count instead of traversing two heap objects per sample. Doubles
+/// retain their exact precision. Never retained in the document or its history.
+class _PackedPoints extends ListBase<InkPoint> {
+  _PackedPoints(List<InkPoint> source) : data = Float64List(source.length * 3) {
+    var i = 0;
+    for (final sample in source) {
+      data[i++] = sample.p.dx;
+      data[i++] = sample.p.dy;
+      data[i++] = sample.pressure;
+    }
+  }
+  final Float64List data;
+  @override
+  int get length => data.length ~/ 3;
+  @override
+  set length(int value) => throw UnsupportedError('read only');
+  @override
+  InkPoint operator [](int i) =>
+      InkPoint(Offset(data[i * 3], data[i * 3 + 1]), data[i * 3 + 2]);
+  @override
+  void operator []=(int i, InkPoint point) =>
+      throw UnsupportedError('read only');
+}
+
 class StudyStroke {
   StudyStroke({
     required this.id,
@@ -416,9 +442,30 @@ class StudyStroke {
     Rect.fromCircle(center: points.first.p, radius: width),
     (r, p) => r.expandToInclude(Rect.fromCircle(center: p.p, radius: width)),
   );
+  StudyStroke withPoints(List<InkPoint> samples, {String? id, double? width}) =>
+      StudyStroke(
+        id: id ?? this.id,
+        layer: layer,
+        points: samples,
+        color: color,
+        width: width ?? this.width,
+        tool: tool,
+        anchor: anchor,
+        page: page,
+        gesture: gesture,
+        brush: brush,
+      );
+
   void paint(Canvas canvas, {bool dark = false}) {
-    paintInk(canvas, points, dark ? inkOnDark(color,tool) : color, width, tool,
-        brush:brush, darkPaper:dark);
+    paintInk(
+      canvas,
+      points,
+      dark ? inkOnDark(color, tool) : color,
+      width,
+      tool,
+      brush: brush,
+      darkPaper: dark,
+    );
   }
 
   Map<String, dynamic> json() => {
@@ -796,53 +843,79 @@ class StudyDocument extends ChangeNotifier {
     super.dispose();
   }
 
-  Map<String, dynamic> json({bool includeView = true}) => {
-    'version': math.max(
-      formatVersion,
-      cards.any((c) => c.positionLocked)
-          ? _positionLockFormat
-          : cards.any((c) => c.contentScale != 1)
-          ? 7
-          : cards.any(
-              (c) =>
-                  c.rotation != 0 || (c.quarterTurns != 0 && c.type != 'image'),
-            )
-          ? 6
-          : pluginObjects.isNotEmpty
-          ? 5
-          : cards.any((c) => c.quarterTurns != 0)
-          ? 4
-          : 3,
-    ),
-    'revision': revision,
-    if (baseHash.isNotEmpty) 'base_hash': baseHash,
-    if (_legacyAppliedRuns.isNotEmpty)
-      'applied_runs': _legacyAppliedRuns.toList(),
-    if (includeView)
-      'camera': {'x': _savedCamera.dx, 'y': _savedCamera.dy, 'z': zoom},
-    'layers': layers.map((a) => a.json()).toList(),
-    'objects': cards.map((a) => a.json()).toList(),
-    'strokes': _committedInk.map((a) => a.json()).toList(),
-    'connections': connections.map((a) => a.json()).toList(),
-    if (pluginObjects.isNotEmpty)
-      'plugin_objects': pluginObjects.map((a) => a.json()).toList(),
-  };
+  /// Detach mutable records at one revision. Pack samples for transfer, then
+  /// defer row projection and JSON allocation to the background encoder.
+  Map<String, dynamic> saveSnapshot({bool includeView = false}) =>
+      _payload(includeView, _StudySnapshot(this));
+
+  Map<String, dynamic> json({bool includeView = true}) =>
+      _payload(includeView, null);
+
+  Map<String, dynamic> _payload(bool includeView, _StudySnapshot? snapshot) {
+    List<Map<String, dynamic>> rows<T>(
+      List<T> items,
+      Map<String, dynamic> Function(T) encode,
+    ) {
+      final values = items.map(encode);
+      return snapshot == null ? values.toList() : UnmodifiableListView(values);
+    }
+
+    return {
+      'version': math.max(
+        formatVersion,
+        cards.any((c) => c.positionLocked)
+            ? _positionLockFormat
+            : cards.any((c) => c.contentScale != 1)
+            ? 7
+            : cards.any(
+                (c) =>
+                    c.rotation != 0 ||
+                    (c.quarterTurns != 0 && c.type != 'image'),
+              )
+            ? 6
+            : pluginObjects.isNotEmpty
+            ? 5
+            : cards.any((c) => c.quarterTurns != 0)
+            ? 4
+            : 3,
+      ),
+      'revision': revision,
+      if (baseHash.isNotEmpty) 'base_hash': baseHash,
+      if (_legacyAppliedRuns.isNotEmpty)
+        'applied_runs': _legacyAppliedRuns.toList(),
+      if (includeView)
+        'camera': {'x': _savedCamera.dx, 'y': _savedCamera.dy, 'z': zoom},
+      'layers': rows(snapshot?.layers ?? layers, (a) => a.json()),
+      'objects': rows(snapshot?.cards ?? cards, (a) => a.json()),
+      'strokes': rows(
+        snapshot == null
+            ? _committedInk
+            : [
+                for (final s in snapshot.strokes)
+                  s.withPoints(_PackedPoints(s.points)),
+              ],
+        (a) => a.json(),
+      ),
+      'connections': rows(
+        snapshot?.connections ?? connections,
+        (a) => a.json(),
+      ),
+      if (pluginObjects.isNotEmpty)
+        'plugin_objects': rows(
+          snapshot?.pluginObjects ?? pluginObjects,
+          (a) => a.json(),
+        ),
+    };
+  }
+
   static List<StudyStroke> chunks(StudyStroke s) {
     // A translucent gesture must composite once, including after reopening.
     if (s.tool == 'highlighter' || s.points.length <= 65) return [s];
     return [
       for (var i = 0; i < s.points.length - 1; i += 64)
-        StudyStroke(
+        s.withPoints(
+          s.points.sublist(i, math.min(i + 65, s.points.length)),
           id: '${s.id}-$i',
-          layer: s.layer,
-          points: s.points.sublist(i, math.min(i + 65, s.points.length)),
-          color: s.color,
-          width: s.width,
-          tool: s.tool,
-          anchor: s.anchor,
-          page: s.page,
-          gesture: s.gesture,
-          brush: s.brush,
         ),
     ];
   }
@@ -974,18 +1047,8 @@ class StudyDocument extends ChangeNotifier {
     strokes = [
       for (final s in strokes)
         if (movable.contains(s.anchor))
-          StudyStroke(
-            id: s.id,
-            layer: s.layer,
-            points: [for (final p in s.points) InkPoint(move(p.p), p.pressure)],
-            color: s.color,
-            width: s.width * math.sqrt(sx * sy),
-            tool: s.tool,
-            anchor: s.anchor,
-            page: s.page,
-            gesture: s.gesture,
-            brush: s.brush,
-          )
+          s.withPoints([for (final p in s.points) InkPoint(move(p.p), p.pressure)],
+              width:s.width * math.sqrt(sx*sy))
         else
           s,
     ];
@@ -1051,18 +1114,7 @@ class StudyDocument extends ChangeNotifier {
     strokes = [
       for (final s in strokes)
         if (inkIds.contains(s.id) || cardIds.contains(s.anchor))
-          StudyStroke(
-            id: s.id,
-            layer: s.layer,
-            anchor: s.anchor,
-            page: s.page,
-            gesture: s.gesture,
-            tool: s.tool,
-            brush: s.brush,
-            color: s.color,
-            width: s.width,
-            points: [for (final p in s.points) InkPoint(turn(p.p), p.pressure)],
-          )
+          s.withPoints([for (final p in s.points) InkPoint(turn(p.p), p.pressure)])
         else
           s,
     ];
@@ -1127,18 +1179,7 @@ class StudyDocument extends ChangeNotifier {
       }
       replacements.add((i, [
         for (final fragment in fragments)
-          StudyStroke(
-            id: studyId(),
-            layer: s.layer,
-            points: fragment,
-            color: s.color,
-            width: s.width,
-            tool: s.tool,
-            anchor: s.anchor,
-            page: s.page,
-            gesture: s.gesture,
-            brush: s.brush,
-          ),
+          s.withPoints(fragment,id:studyId()),
       ]));
     }
     if (replacements.isEmpty) return false;

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
@@ -127,6 +128,14 @@ class Api {
     );
   }
 
+  // Only detached canvas payloads cross an isolate boundary. Keeping these
+  // functions free of client state also keeps sockets and headers out of it.
+  Future<String> encodeCanvasText(Map<String, dynamic> document) =>
+      Isolate.run(() => jsonEncode(document));
+
+  static Future<List<int>> _canvasBytes(Object document) =>
+      Isolate.run(() => JsonUtf8Encoder().convert(document));
+
   Future<dynamic> _send(
     String method,
     String path, {
@@ -141,7 +150,14 @@ class Api {
       req.headers['X-Coursive-Settings'] = providerSettingsKey!;
       req.followRedirects = false;
     }
-    if (body != null) req.body = jsonEncode(body);
+    if (body != null) {
+      if (method == 'PUT' && path.startsWith('/api/canvases/') &&
+          path.endsWith('/document')) {
+        req.bodyBytes = await _canvasBytes(body);
+      } else {
+        req.body = jsonEncode(body);
+      }
+    }
     final streamed = await _client
         .send(req)
         .timeout(timeout ?? const Duration(seconds: 90));
