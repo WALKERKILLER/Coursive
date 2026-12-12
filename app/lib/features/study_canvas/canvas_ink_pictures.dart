@@ -2,49 +2,90 @@ import 'dart:ui';
 
 import 'study_document.dart';
 
-/// Only the mounted canvas owns native pictures. A stroke's immutable sample
-/// identity and paper tone determine its picture; the camera never does.
-/// Replaced strokes cannot hit stale entries, including undo and redo.
+typedef _Key = (Object, bool);
+typedef _Batch = ({List<_Key> keys, Picture picture, int samples});
+
+/// Each picture records up to 64 consecutive strokes, in document order.
+/// Its first key locates a candidate. Every stroke and tone must still match
+/// before playback, including after edits, cropping the view, undo and redo.
 class CanvasInkPictures {
   CanvasInkPictures({this.maxPictures = 4096, this.maxPoints = 262144});
+  static const batchSize = 64;
   final int maxPictures, maxPoints;
   // A prefix may be a short view of a much larger in-flight list. A weak
   // identity token lets the sample buffer die independently of its picture.
   final _identity = Expando<Object>();
-  final _entries = <(Object, bool), (Picture, int)>{};
+  final _entries = <_Key, _Batch>{};
   int _points = 0;
   int get length => _entries.length;
   int get points => _points;
 
-  void paint(Canvas c, StudyStroke stroke, bool dark) {
-    final key = (_identity[stroke] ??= Object(), dark);
-    var entry = _entries.remove(key);
-    if (entry == null) {
-      final count = stroke.points.length;
-      // An oversize legacy highlighter must still draw in one pass.
-      if (count > maxPoints || maxPictures < 1) {
-        stroke.paint(c, dark: dark);
-        return;
-      }
-      while (_entries.length >= maxPictures || _points + count > maxPoints) {
-        final (picture, samples) = _entries.remove(_entries.keys.first)!;
-        _points -= samples;
-        picture.dispose();
-      }
-      final recorder = PictureRecorder();
-      stroke.paint(Canvas(recorder), dark: dark);
-      entry = (recorder.endRecording(), count);
-      _points += count;
+  _Key _key((StudyStroke, bool) row) =>
+      (_identity[row.$1] ??= Object(), row.$2);
+
+  bool _matches(_Batch batch, List<(StudyStroke, bool)> ink, int start) {
+    if (start + batch.keys.length > ink.length) return false;
+    for (int i = 1; i < batch.keys.length; i++) {
+      if (batch.keys[i] != _key(ink[start + i])) return false;
     }
-    _entries[key] = entry;
-    c.drawPicture(entry.$1);
+    return true;
+  }
+
+  void paint(Canvas c, List<(StudyStroke, bool)> ink) {
+    for (int i = 0; i < ink.length;) {
+      final row = ink[i];
+      // Oversize legacy highlighters must still composite in a single pass.
+      if (row.$1.points.length > maxPoints || maxPictures < 1) {
+        row.$1.paint(c, dark: row.$2);
+        i++;
+        continue;
+      }
+      final key = _key(row);
+      var batch = _entries.remove(key);
+      if (batch != null && !_matches(batch, ink, i)) {
+        _release(batch);
+        batch = null;
+      }
+      batch ??= _record(ink, i);
+      _entries[key] = batch;
+      c.drawPicture(batch.picture);
+      i += batch.keys.length;
+    }
+  }
+
+  _Batch _record(List<(StudyStroke, bool)> ink, int start) {
+    final keys = <_Key>[];
+    final recorder = PictureRecorder();
+    final canvas = Canvas(recorder);
+    int samples = 0;
+    for (var i = start; i < ink.length && keys.length < batchSize; i++) {
+      final row = ink[i];
+      final key = _key(row);
+      // Splice a newly visible prefix without disturbing a cached suffix.
+      if (_entries.containsKey(key) ||
+          samples + row.$1.points.length > maxPoints) {
+        break;
+      }
+      keys.add(key);
+      samples += row.$1.points.length;
+      row.$1.paint(canvas, dark: row.$2);
+    }
+    while (_entries.length >= maxPictures || _points + samples > maxPoints) {
+      _release(_entries.remove(_entries.keys.first)!);
+    }
+    _points += samples;
+    return (keys: keys, picture: recorder.endRecording(), samples: samples);
+  }
+
+  void _release(_Batch batch) {
+    _points -= batch.samples;
+    batch.picture.dispose();
   }
 
   void clear() {
-    for (final (picture, _) in _entries.values) {
-      picture.dispose();
+    for (final batch in _entries.values) {
+      _release(batch);
     }
     _entries.clear();
-    _points = 0;
   }
 }

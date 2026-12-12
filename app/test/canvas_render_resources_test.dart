@@ -29,6 +29,91 @@ class _Trace extends StudyStroke {
 }
 
 void main() {
+  test(
+    'pictures reuse ordered ranges only while all identities and tones match',
+    () {
+      final resources = CanvasInkPictures();
+      final recorder = PictureRecorder(),
+          ink = [for (var i = 0; i < 150; i++) _Trace('row$i', 3)];
+      final canvas = Canvas(recorder);
+      void draw(List<_Trace> rows) =>
+          resources.paint(canvas, [for (final item in rows) (item, false)]);
+      draw(ink);
+      expect(resources.length, lessThan(10));
+      draw(ink);
+      expect(ink.every((s) => s.paints == 1), isTrue);
+      final replacement = _Trace('row15', 3);
+      draw([...ink.take(15), replacement, ...ink.skip(16)]);
+      expect(replacement.paints, 1);
+      expect(ink.last.paints, 1);
+      resources.paint(canvas, [(ink.first, false), (ink[1], true)]);
+      expect(ink[1].paints, greaterThan(2));
+      resources.clear();
+      recorder.endRecording().dispose();
+    },
+  );
+
+  test('cached layers match source pixels across overlapping pens, edits and reordering', () async {
+    final resources = CanvasInkPictures(maxPictures: 3, maxPoints: 200);
+    addTearDown(resources.clear);
+    final ink = [
+      for (var i = 0; i < 90; i++)
+        (
+          StudyStroke(
+            id: 's$i',
+            layer: 'main',
+            color: i.isEven ? 0xff124789 : 0xfffe429e,
+            tool: i % 3 == 0 ? 'highlighter' : 'pen',
+            width: 5,
+            points: [
+              InkPoint(Offset(2.5, i % 30 + .5), .7),
+              InkPoint(Offset(29.5, 32 - i % 30.0), .9),
+            ],
+          ),
+          i % 4 == 0,
+        ),
+    ];
+    Future<List<int>> render(
+      List<(StudyStroke, bool)> rows, {
+      required bool cached,
+    }) async {
+      final recorder = PictureRecorder();
+      final c = Canvas(recorder)
+        ..drawColor(const Color(0xffededed), BlendMode.src);
+      if (cached) {
+        resources.paint(c, rows);
+      } else {
+        for (final (stroke, dark) in rows) {
+          stroke.paint(c, dark: dark);
+        }
+      }
+      final picture = recorder.endRecording();
+      final image = await picture.toImage(32, 32);
+      final bytes = await image.toByteData();
+      image.dispose();
+      picture.dispose();
+      return bytes!.buffer.asUint8List();
+    }
+
+    final changed = ink[42].$1.withPoints([
+      const InkPoint(Offset(4, 30), .7),
+    ], color: 0xff11aa11);
+    for (final rows in [
+      ink,
+      ink,
+      [...ink.take(42), (changed, false), ...ink.skip(43)],
+      ink.sublist(8, 80),
+      [...ink.take(2), ...ink.skip(3)],
+      ink.reversed.toList(),
+      ink,
+    ]) {
+      final expected = await render(rows, cached: false);
+      expect(await render(rows, cached: true), orderedEquals(expected));
+      expect(resources.length, lessThanOrEqualTo(3));
+      expect(resources.points, lessThanOrEqualTo(200));
+    }
+  });
+
   test('vector cache is bounded by sample count and objects, with identity and tone invalidation', () {
     final resources = CanvasInkPictures(maxPictures: 2, maxPoints: 100);
     final recorder = PictureRecorder(),
@@ -37,19 +122,19 @@ void main() {
     final c = Canvas(recorder);
     for (int i = 0; i < 100; i++) {
       c.translate(1, 2);
-      resources.paint(c, old, false);
+      resources.paint(c, [(old, false)]);
     }
     expect(old.paints, 1);
-    resources.paint(c, next, false);
-    resources.paint(c, old, true);
+    resources.paint(c, [(next, false)]);
+    resources.paint(c, [(old, true)]);
     expect(old.paints, 2);
     expect(next.paints, 1);
     expect(resources.length, 2);
     expect(resources.points, 90);
-    resources.paint(c, _Trace('third', 75), false);
+    resources.paint(c, [(_Trace('third', 75), false)]);
     expect(resources.points, 75);
     final long = _Trace('long', 101);
-    resources.paint(c, long, true);
+    resources.paint(c, [(long, true)]);
     expect(long.paints, 1);
     expect(resources.points, 75);
     resources.clear();

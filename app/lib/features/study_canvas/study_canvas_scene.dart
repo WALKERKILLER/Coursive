@@ -430,7 +430,8 @@ extension _CanvasScene on StudyCanvasState {
     CanvasRasterBudget budget, {
     required bool preview,
   }) {
-    final tail = ink.length ~/ 64 * 64;
+    const stride = CanvasInkPictures.batchSize;
+    final tail = ink.length ~/ stride * stride;
     final history = ink.take(tail).toList();
     Rect? historyBounds;
     for (final (stroke, _) in history) {
@@ -448,7 +449,7 @@ extension _CanvasScene on StudyCanvasState {
               cache:
                   !_visibility.overview &&
                   budget.fullResolutionInk(area.size, d.zoom, preview: preview) &&
-                  (preview ? history.length >= 64 : d.inkPointCount >= 50000),
+                  (preview ? history.length >= stride : d.inkPointCount >= 50000),
               pixelRatio: budget.pixelRatio * d.zoom,
             ),
           ),

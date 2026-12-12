@@ -262,9 +262,7 @@ class _InkScene extends CustomPainter {
   void paint(Canvas c, Size s) {
     c.save();
     c.translate(-stage.left, -stage.top);
-    for (final (stroke, dark) in ink) {
-      pictures.paint(c, stroke, dark);
-    }
+    pictures.paint(c, ink);
     c.restore();
   }
 
