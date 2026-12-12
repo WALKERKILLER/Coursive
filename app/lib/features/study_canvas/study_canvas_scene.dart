@@ -281,7 +281,10 @@ extension _CanvasScene on StudyCanvasState {
   }
 
   Iterable<StudyCard> _mountedCards(StudyDocument d, Rect area) {
+    // The original bounds stay fixed during the preview. Keep the whole
+    // selection mounted so a drag can bring a group member back into view.
     final retained = [
+      ...?_transformSession?.cardIds,
       for (final entry in _conversationKeys.entries)
         if (entry.value.currentState?.busy == true) entry.key,
       if (_textCard != null && !_newText) _textCard!.id,
@@ -294,10 +297,7 @@ extension _CanvasScene on StudyCanvasState {
     _localVideoTimes.removeWhere((id, _) => d.cardById(id) == null);
     return [
       for (final c in d.cardsIn(area, include: retained))
-        if (c.onCanvas &&
-            d.visible(c.layer) &&
-            (_runningAside(c) || c == _textCard || c.visualBounds.overlaps(area)))
-          c,
+        if (c.onCanvas && d.visible(c.layer)) c,
       if (_newText) _textCard!,
     ];
   }
@@ -417,8 +417,9 @@ extension _CanvasScene on StudyCanvasState {
           final session = _transformSession;
           final ink = _InkScene.visible(
             d,
-            preview ? _inkGesture.prefix : d.inkIn(stage),
-            stage,
+            preview
+                ? _inkGesture.prefix.where((s) => s.bounds.overlaps(stage))
+                : d.inkIn(stage, include: session?.strokeIds ?? const []),
             _inlinePDF,
             _dark,
           );

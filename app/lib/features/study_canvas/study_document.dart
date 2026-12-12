@@ -727,8 +727,8 @@ class StudyDocument extends ChangeNotifier {
   }
 
   int get inkPointCount => _ink.pointCount;
-  Iterable<StudyStroke> inkIn(Rect area) =>
-      _ink.intersecting(area).map((i) => _ink[i]);
+  Iterable<StudyStroke> inkIn(Rect area, {Iterable<String> include = const []}) =>
+      _ink.within(area, include: include);
   Iterable<StudyStroke> inkOnCard(String id) => _ink.anchored(id);
   late final _edges = _ConnectionIndex((id) =>
       cardById(id)?.visualBounds ?? _plugins.byId(id)?.rect);

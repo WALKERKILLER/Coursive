@@ -261,8 +261,9 @@ class CanvasGestureArbiter implements GestureArenaMember {
     if (_pointers.isEmpty) _device = null;
     _arenas.remove(e.pointer)?.resolve(GestureDisposition.rejected);
     cancelCardHold();
-    if (_role != CanvasGesture.cameraPinch || _pointers.length != 1)
+    if (_role != CanvasGesture.cameraPinch || _pointers.length != 1) {
       return false;
+    }
     pinchZoom = null;
     pinchWorld = null;
     beginPan(camera);

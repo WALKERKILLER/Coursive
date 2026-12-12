@@ -24,13 +24,15 @@ StudyContactOwner studyContactOwner({
   bool selectionHandle = false,
 }) {
   final pen = isPenKind(kind);
-  if (lasso && (pen || kind == PointerDeviceKind.mouse || selectionHandle))
+  if (lasso && (pen || kind == PointerDeviceKind.mouse || selectionHandle)) {
     return StudyContactOwner.selection;
+  }
   if (pen) return paper ? StudyContactOwner.paper : StudyContactOwner.ink;
   if (pan) return StudyContactOwner.camera;
   if (header) return StudyContactOwner.card;
-  if (kind == PointerDeviceKind.mouse && inkTool)
+  if (kind == PointerDeviceKind.mouse && inkTool) {
     return paper ? StudyContactOwner.paper : StudyContactOwner.ink;
+  }
   if (reading) return StudyContactOwner.reading;
   return StudyContactOwner.camera;
 }

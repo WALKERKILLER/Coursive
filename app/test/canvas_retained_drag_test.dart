@@ -4,6 +4,7 @@ import 'package:coursive/features/study_canvas/study_document.dart';
 import 'package:coursive/features/study_canvas/study_transform.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/study_canvas.dart' as fixture;
@@ -59,6 +60,54 @@ StudyDocument scene(List<InkPoint> points) => sheet()
   );
 
 void main() {
+  testWidgets('a grouped drag brings an offstage card back before release', (
+    t,
+  ) async {
+    final source = scene([const InkPoint(Offset(200, 230), .8)]);
+    source.cards.last.rect = const Rect.fromLTWH(1230, 185, 315, 245);
+    final key = await fixture.open(t, fixture.FixtureApi(source.json()));
+    final d = key.currentState!.document!;
+    final a = find.byKey(const ValueKey('study-card/a'));
+    final b = find.byKey(const ValueKey('study-card/b'));
+    const grip = Offset(72, 16);
+    final start = t.getTopLeft(b);
+    await t.tapAt(t.getTopLeft(a) + grip, kind: PointerDeviceKind.mouse);
+    await t.pump();
+    await t.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await t.tapAt(start + grip, kind: PointerDeviceKind.mouse);
+    await t.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await t.pump();
+    await t.sendKeyDownEvent(LogicalKeyboardKey.space);
+    const shift = Offset(850, 0);
+    final pan = await t.startGesture(
+      const Offset(300, 610),
+      kind: PointerDeviceKind.mouse,
+    );
+    await pan.moveBy(shift);
+    await pan.up();
+    await t.sendKeyUpEvent(LogicalKeyboardKey.space);
+    await t.pumpAndSettle();
+    expect(d.camera, shift);
+    const offscreen = Rect.fromLTWH(2000, 2000, 250, 250);
+    expect(d.inkIn(offscreen), isEmpty);
+    expect(d.inkIn(offscreen, include: {'ink'}).single, same(d.strokes.single));
+    expect(b, findsNothing);
+    final drag = await t.startGesture(
+      t.getTopLeft(a) + grip,
+      kind: PointerDeviceKind.mouse,
+    );
+    await t.pump();
+    await drag.moveBy(-shift);
+    await t.pump();
+    expect(b, findsOneWidget);
+    expect(t.getTopLeft(b), start);
+    expect(d.cards.last.rect.left, 1230);
+    await drag.cancel();
+    await t.pump();
+    expect(d.canUndo, isFalse);
+    expect(b, findsNothing);
+    await fixture.close(t);
+  });
   test('combined transforms project geometry without reading any historical samples', () {
     final points = _CountedPoints(), d = scene(points);
     addTearDown(d.dispose);

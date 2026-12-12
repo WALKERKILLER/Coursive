@@ -203,16 +203,12 @@ class _InkScene extends CustomPainter {
   static List<(StudyStroke, bool)> visible(
     StudyDocument d,
     Iterable<StudyStroke> strokes,
-    Rect viewport,
     bool inlinePDF,
     bool dark,
   ) {
-    if (strokes is List<StudyStroke> && strokes.isEmpty) return const [];
     final visible = <(StudyStroke, bool)>[];
     for (final stroke in strokes) {
-      if (!stroke.bounds.overlaps(viewport) || !d.visible(stroke.layer)) {
-        continue;
-      }
+      if (!d.strokeVisible(stroke)) continue;
       final card = d.cardById(stroke.anchor);
       if (inlinePDF &&
           card != null &&
@@ -220,10 +216,6 @@ class _InkScene extends CustomPainter {
               (card.type == 'pdf' &&
                   card.pdfColumn.isNotEmpty &&
                   d.cardById(card.pdfColumn)?.type == 'pdfdoc'))) {
-        continue;
-      }
-      if (card != null &&
-          (card.collapsed || (stroke.page != 0 && stroke.page != card.page))) {
         continue;
       }
       visible.add((stroke, dark && !studyOnPrintedPage(card?.type)));
