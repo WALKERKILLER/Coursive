@@ -113,6 +113,7 @@ extension _CanvasStorage on StudyCanvasState {
         }
       });
       document = d;
+      _motion.syncZoom(d);
       if (previous == null) unawaited(_restoreFolderUndo());
       final restoring = rawDraft != null;
       _storage.recoveryBaseRead = restoring

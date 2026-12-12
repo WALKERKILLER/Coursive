@@ -261,20 +261,10 @@ extension _CanvasScene on StudyCanvasState {
   Widget _cameraTransform(StudyDocument d, Rect stage, Widget world) {
     return Positioned.fromRect(
       rect: Offset.zero & stage.size,
-      child: AnimatedBuilder(
-        animation: _camera,
-        builder: (_, child) => Transform(
-          alignment: Alignment.topLeft,
-          transform: Matrix4.identity()
-            ..translateByDouble(
-              d.camera.dx + stage.left * d.zoom,
-              d.camera.dy + stage.top * d.zoom,
-              0,
-              1,
-            )
-            ..scaleByDouble(d.zoom, d.zoom, 1, 1),
-          child: child,
-        ),
+      child: TransientTransformLayer.camera(
+        camera: _camera,
+        document: d,
+        origin: stage.topLeft,
         child: world,
       ),
     );
@@ -518,7 +508,7 @@ extension _CanvasScene on StudyCanvasState {
           _editingControls(d),
           if (!_selectionToolbarDocked) _selectionToolbar(),
           if (!widget.standalone) _shelf(),
-          if (_showZoomControls) _zoomControls(d),
+          if (_showZoomControls) _zoomControls(),
         ],
       ),
     ),
@@ -697,7 +687,7 @@ extension _CanvasScene on StudyCanvasState {
     );
   }
 
-  Widget _zoomControls(StudyDocument d) => Positioned(
+  Widget _zoomControls() => Positioned(
     right: studyZoomInset,
     bottom: studyZoomInset,
     child: GlassSurface(
@@ -715,11 +705,11 @@ extension _CanvasScene on StudyCanvasState {
             icon: const Icon(Icons.remove_rounded, size: 18),
           ),
           ValueListenableBuilder<int>(
-            valueListenable: _camera,
+            valueListenable: _motion.zoomPercent,
             builder: (_, value, child) => SizedBox(
               width: 44,
               child: Text(
-                '${(d.zoom * 100).round()}%',
+                '$value%',
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.labelMedium
                     ?.copyWith(fontFeatures: const [FontFeature.tabularFigures()]),

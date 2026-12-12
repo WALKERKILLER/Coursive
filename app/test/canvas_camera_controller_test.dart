@@ -1,5 +1,6 @@
-
 import 'package:coursive/features/study_canvas/canvas_camera_motion.dart';
+import 'package:coursive/features/study_canvas/study_document.dart';
+import 'package:coursive/features/study_canvas/transient_transform_layer.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -8,7 +9,95 @@ import 'package:flutter_test/flutter_test.dart';
 import 'support/study_canvas.dart' as fixture;
 import 'support/study_ink.dart' show sheet;
 
+class _Frames extends ChangeNotifier {
+  bool get listening => hasListeners;
+  void publish() => notifyListeners();
+}
+
 void main() {
+  testWidgets('world rebinds origin and document and detaches its clock', (
+    t,
+  ) async {
+    final a = _Frames(), b = _Frames();
+    final first = sheet(), second = sheet()..zoom = 2;
+    const body = SizedBox(key: ValueKey('world'));
+    final world = find.byKey(body.key!);
+    Future<void> render(_Frames frames, StudyDocument doc, Offset at) =>
+        t.pumpWidget(
+          TransientTransformLayer.camera(
+            camera: frames,
+            document: doc,
+            origin: at,
+            child: body,
+          ),
+        );
+    await render(a, first, Offset.zero);
+    expect(a.listening, isTrue);
+    const origin = Offset(-21, -15);
+    await render(a, second, origin);
+    expect(t.getTopLeft(world), origin * 2);
+    second.camera = const Offset(12, 14);
+    a.publish();
+    await t.pump();
+    expect(t.getTopLeft(world), origin * 2 + second.camera);
+    await render(b, second, Offset.zero);
+    expect(a.listening, isFalse);
+    expect(b.listening, isTrue);
+    expect(t.getTopLeft(world), second.camera);
+    await t.pumpWidget(const SizedBox());
+    expect(b.listening, isFalse);
+    a.dispose();
+    b.dispose();
+    first.dispose();
+    second.dispose();
+  });
+  testWidgets(
+    'restored zoom stays mounted while the world pans at display precision',
+    (t) async {
+      final source = sheet()
+        ..zoom = .75
+        ..cards.add(
+          StudyCard(
+            id: 'a',
+            type: 'text',
+            layer: 'main',
+            rect: const Rect.fromLTWH(240, 210, 420, 230),
+            text: 'Camera',
+          ),
+        );
+      final key = await fixture.open(t, fixture.FixtureApi(source.json()));
+      final card = find.byKey(const ValueKey('study-card/a'));
+      final percent = find.text('75%');
+      final label = t.widget(percent);
+      final initial = t.getTopLeft(card);
+      final origin = t.getTopLeft(find.byKey(const ValueKey('study-input')));
+      final trackpad = await t.createGesture(kind: PointerDeviceKind.trackpad);
+      final focus = origin + const Offset(740, 430);
+      await trackpad.panZoomStart(focus);
+      for (var i = 1; i <= 6; i++) {
+        final delta = Offset(-2.25 * i, -1.5 * i);
+        await trackpad.panZoomUpdate(focus, pan: delta);
+        await t.pump();
+        expect(t.getTopLeft(card), initial + delta);
+        expect(t.widget(percent), same(label));
+      }
+      await trackpad.panZoomUpdate(focus, scale: 1.2);
+      await t.pump();
+      expect(find.text('90%'), findsOneWidget);
+      final d = key.currentState!.document!;
+      expect(
+        (t.getTopLeft(card) -
+                origin -
+                d.camera -
+                d.cards.single.rect.topLeft * d.zoom)
+            .distance,
+        lessThan(.001),
+      );
+      await trackpad.panZoomEnd();
+      await fixture.close(t);
+    },
+  );
+
   testWidgets(
     'mixed wheel, modifier and trackpad input publishes once with a stable focus',
     (t) async {

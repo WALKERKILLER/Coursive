@@ -15,6 +15,7 @@ extension _CanvasCamera on StudyCanvasState {
   void _publishCamera() {
     final d = document;
     if (!mounted || d == null) return;
+    _motion.syncZoom(d);
     _camera.value++;
     _scheduleViewportSave();
     _visibility.cameraMoved(_visibleWorld, d.zoom);

@@ -13,6 +13,11 @@ class CameraController {
   final TickerProvider vsync;
   final VoidCallback publish;
   final revision = ValueNotifier(0);
+  final zoomPercent = ValueNotifier(100);
+
+  // This display projection also needs seeding when a saved view is restored.
+  void syncZoom(StudyDocument d) => zoomPercent.value = (d.zoom * 100).round();
+
   Size viewport = const Size(1000, 700);
   int? _frame;
   late final fly = AnimationController(vsync: vsync, duration: Motion.long2)
@@ -154,6 +159,7 @@ class CameraController {
     if (_frame case final frame?) {
       WidgetsBinding.instance.cancelFrameCallbackWithId(frame);
     }
+    zoomPercent.dispose();
     revision.dispose();
   }
 }
