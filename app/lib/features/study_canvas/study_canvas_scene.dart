@@ -238,7 +238,20 @@ extension _CanvasScene on StudyCanvasState {
           children: [
             ..._worldLinks(d, stage),
             for (final c in mounted)
-              _placedCard(c, stage, overviewCard, richCard, freezeWorld || cachedInkScene ? null : budget),
+              if (!_visibility.showCard(c) &&
+                  !_runningAside(c) &&
+                  c.id != _activeLocalVideo &&
+                  c != _textCard)
+                _placedCard(c, stage, _thumbnail(c, overviewCard(c), richCard), overview: true)
+              else
+                _placedCard(
+                  c,
+                  stage,
+                  freezeWorld || cachedInkScene
+                      ? richCard(c)
+                      : _cardPreview(c, richCard(c), budget),
+                  overview: false,
+                ),
             for (final o in d.pluginsIn(stage))
               _pluginObject(o, stage, _enabledPlugins.contains(o.pluginId)),
             for (final preview in [false, true]) _worldInk(d, stage, budget, preview: preview),
@@ -289,9 +302,7 @@ extension _CanvasScene on StudyCanvasState {
     // raster scale for the gesture so each pointer sample can reuse it.
     final ratio =
         budget.pixelRatio * math.min(1.0, (_contacts.pinchZoom ?? document!.zoom) * c.contentScale);
-    final capture = _visibility.showsDetail(c) &&
-        c.visualBounds.overlaps(_visibleWorld) &&
-        budget.reserveCard(size, ratio);
+    final capture = c.visualBounds.overlaps(_visibleWorld) && budget.reserveCard(size, ratio);
     return ValueListenableBuilder<bool>(
       valueListenable: _pinching,
       child: child,
@@ -300,36 +311,25 @@ extension _CanvasScene on StudyCanvasState {
     );
   }
 
-  Widget _placedCard(
-    StudyCard c,
-    Rect stage,
-    Widget Function(StudyCard) overviewCard,
-    Widget Function(StudyCard) richCard,
-    CanvasRasterBudget? budget,
-  ) {
-    final overview = !_visibility.showCard(c) &&
-        !_runningAside(c) && c.id != _activeLocalVideo && c != _textCard;
-    final paper = (c.type == 'pdfdoc' && _inlinePDF) || _pdfPageCard(c);
-    // Only keep readers already open on this stage. Crossing back during
-    // the same gesture should not reopen each file or reset its scroll.
-    final retain = overview && paper && _pdfPinching && _pdfBodies[c.id]?.currentState != null;
-    Widget child;
-    if (overview && !retain) {
-      child = overviewCard(c);
-    } else {
-      final body = richCard(c);
-      child = _rotatedCard(c, budget == null ? body : _cardPreview(c, body, budget));
-      if (paper) {
-        child = Stack(
-          fit: StackFit.expand,
-          clipBehavior: Clip.none,
-          children: [
-            Visibility(visible: !overview, maintainState: true, child: child),
-            if (overview) overviewCard(c),
-          ],
-        );
-      }
-    }
+  Widget _thumbnail(StudyCard card, Widget face, Widget Function(StudyCard) richCard) {
+    // The existing PDF GlobalKey moves the reader across this boundary.
+    // Never open an unseen paper just to show its thumbnail.
+    if (!_pdfPinching || _pdfBodies[card.id]?.currentState == null) return face;
+    return Stack(
+      fit: StackFit.expand,
+      clipBehavior: Clip.none,
+      children: [
+        Visibility(
+          visible: false,
+          maintainState: true,
+          child: _rotatedCard(card, richCard(card)),
+        ),
+        face,
+      ],
+    );
+  }
+
+  Widget _placedCard(StudyCard c, Rect stage, Widget child, {required bool overview}) {
     final session = _transformSession;
     final frame = overview ? c.rect : c.visualBounds;
     return Positioned.fromRect(
@@ -341,7 +341,7 @@ extension _CanvasScene on StudyCanvasState {
         card: true,
         child: KeyedSubtree(
           key: ValueKey('study-card/${c.id}'),
-          child: child,
+          child: overview ? child : _rotatedCard(c, child),
         ),
       ),
     );
