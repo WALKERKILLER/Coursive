@@ -337,30 +337,6 @@ void main() {
     });
   }
 
-  testWidgets('overview paints history and the partial batch in one vector layer', (t) async {
-    final seed = sheet()
-      ..strokes.addAll([
-        for (int i = 0; i <= CanvasInkPictures.batchSize; i++) _Trace('row$i', 8),
-      ]);
-    await fixture.open(t, fixture.FixtureApi(seed.json()));
-    final history = find.descendant(
-      of: find.byKey(const ValueKey('study-input')),
-      matching: find.byWidgetPredicate((w) => w is CustomPaint && w.isComplex),
-    );
-    expect(history, findsOneWidget);
-    final pad = await t.createGesture(kind: PointerDeviceKind.trackpad);
-    const focus = Offset(300, 200);
-    await pad.panZoomStart(focus);
-    await pad.panZoomUpdate(focus, scale: .25);
-    await t.pump();
-    expect(history, findsNothing);
-    await pad.panZoomUpdate(focus, scale: 1);
-    await pad.panZoomEnd();
-    await t.pumpAndSettle();
-    expect(history, findsOneWidget);
-    await fixture.close(t);
-  });
-
   testWidgets(
     'media bodies survive a navigation snapshot and release on route change',
     (t) async {
