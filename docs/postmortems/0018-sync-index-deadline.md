@@ -25,3 +25,4 @@ Only selected cache misses advanced the local file counter. Later phases left th
 - [Folder receipts](../../daemon/internal/datasync/folder_test.go) exercise slow indexing, cancellation, restart and progress on a warm cache.
 - [Reader integration](../../daemon/internal/server/folder_integration_test.go) checks pin changes and playback against real files, the index and page events.
 - [Automatic polling](../../daemon/internal/datasync/automatic_test.go) exercises consecutive failures with a simulated clock and checks that a completed save does not start a duplicate round.
+- [Reindex cancellation](../../daemon/internal/library/reindex_cancel_test.go) holds the index write lock so a deadline lands in the tail phases, where a zero count used to pass for success.

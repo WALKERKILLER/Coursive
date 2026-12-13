@@ -350,7 +350,9 @@ func (s *Service) Restore(ctx context.Context, id, mode string) (RestoreResult, 
 	if mode != "merge" && mode != "overwrite" {
 		return res, errors.New("未知的恢复方式")
 	}
-	wait, cancel := context.WithTimeout(ctx, 2*time.Minute)
+	// A running round may hold the gate for a whole library index budget plus
+	// the cancellation cleanup window, so a confirmed restore waits that long.
+	wait, cancel := context.WithTimeout(ctx, syncIndexTimeout+receivedRefreshTimeout)
 	defer cancel()
 	if err := s.runMu.acquire(wait); err != nil {
 		if ctx.Err() != nil {
@@ -380,7 +382,7 @@ func (s *Service) Restore(ctx context.Context, id, mode string) (RestoreResult, 
 	var state []byte
 	defer func() {
 		if !refreshed && checkRoots() == nil {
-			s.RefreshFiles(ctx, RefreshScope{Library: res.Library, Assistant: res.Data})
+			s.RefreshFiles(ctx, RefreshScope{Library: res.Library, Assistant: res.Data}, syncIndexTimeout)
 		}
 	}()
 	conflicts := filepath.Join(s.Roots.Library, ConflictDir, recoveryStamp()+"-restore")
@@ -455,7 +457,7 @@ func (s *Service) Restore(ctx context.Context, id, mode string) (RestoreResult, 
 	if err := checkRoots(); err != nil {
 		return res, err
 	}
-	failed := s.RefreshFiles(ctx, RefreshScope{Library: res.Library, Assistant: res.Data})
+	failed := s.RefreshFiles(ctx, RefreshScope{Library: res.Library, Assistant: res.Data}, syncIndexTimeout)
 	refreshed = true
 	if failed.Library {
 		return res, errors.New("资料库索引尚未更新，请重试恢复")

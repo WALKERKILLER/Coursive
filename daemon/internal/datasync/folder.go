@@ -22,6 +22,7 @@ import (
 	"time"
 
 	dp "github.com/walkerkiller/coursive/daemon/internal/displayprofile"
+	"github.com/walkerkiller/coursive/daemon/internal/library"
 )
 
 const folderFormat = "coursive-folder"
@@ -198,7 +199,7 @@ func joinClock(a, b map[string]uint64) map[string]uint64 {
 
 // Only files actually installed or removed can invalidate a local reader.
 func (scope *RefreshScope) recordFile(p string) {
-	lectureMeta, _ := path.Match("library/courses/*/*/canvas-meta.json", p)
+	lectureMeta, _ := path.Match("library/courses/*/*/"+library.LectureCanvasMetaFile, p)
 	switch {
 	case strings.HasPrefix(p, "data/"):
 		scope.Assistant = true
@@ -229,7 +230,7 @@ func (s *Service) syncFolder(ctx context.Context) (Result, error) {
 		if err := checkReady(); err != nil {
 			return result, err
 		}
-		if failed := s.RefreshFiles(ctx, RefreshScope{}); failed.Assistant || failed.Library {
+		if failed := s.RefreshFiles(ctx, RefreshScope{}, syncIndexTimeout); failed.Assistant || failed.Library {
 			return result, nil
 		}
 	}
@@ -679,7 +680,7 @@ func (s *Service) syncFolder(ctx context.Context) (Result, error) {
 	if checkRoots() == nil {
 		// Even a partial apply must refresh the index; cancellation must not hide
 		// already installed files. The original error still reaches the caller.
-		failed = s.RefreshFiles(ctx, arrived)
+		failed = s.RefreshFiles(ctx, arrived, syncIndexTimeout)
 	}
 	if e != nil {
 		result.Partial = result.Partial || changed
@@ -711,7 +712,7 @@ func (s *Service) syncFolder(ctx context.Context) (Result, error) {
 			// MergeLearningState writes the index and notifies its readers
 			// directly. Only the legacy state adapter relies on Changed.
 			if did && s.MergeLearningState == nil {
-				s.RefreshFiles(ctx, RefreshScope{Library: true})
+				s.RefreshFiles(ctx, RefreshScope{Library: true}, syncIndexTimeout)
 			}
 		}
 	}

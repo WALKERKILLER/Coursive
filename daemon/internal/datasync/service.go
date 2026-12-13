@@ -307,7 +307,9 @@ func (s *Service) pendingRefreshLocked() RefreshScope {
 }
 
 // RefreshFiles refreshes installed files and retries failed local work.
-func (s *Service) RefreshFiles(ctx context.Context, arrived RefreshScope) RefreshScope {
+// budget bounds the library index phase; a non-positive budget falls back to
+// the ordinary cleanup window.
+func (s *Service) RefreshFiles(ctx context.Context, arrived RefreshScope, budget time.Duration) RefreshScope {
 	if s.Changed == nil {
 		return RefreshScope{}
 	}
@@ -316,7 +318,6 @@ func (s *Service) RefreshFiles(ctx context.Context, arrived RefreshScope) Refres
 	s.mu.Lock()
 	s.loadLocked()
 	pending := s.pendingRefreshLocked()
-	syncing := s.running
 	s.mu.Unlock()
 	scope := RefreshScope{
 		Library:   pending.Library || arrived.Library,
@@ -331,7 +332,11 @@ func (s *Service) RefreshFiles(ctx context.Context, arrived RefreshScope) Refres
 		return scope
 	}
 	timeout := receivedRefreshTimeout
-	if syncing && scope.Library {
+	if scope.Library {
+		if budget <= 0 {
+			budget = receivedRefreshTimeout
+		}
+		timeout = budget
 		// A restart during indexing leaves identical files on disk. Record
 		// the work before starting so an unchanged round will retry it.
 		if !pending.Library || pending.Assistant != scope.Assistant {
@@ -339,8 +344,8 @@ func (s *Service) RefreshFiles(ctx context.Context, arrived RefreshScope) Refres
 			s.savePendingRefresh(pending)
 		}
 		s.setProgress(&Progress{Step: "更新资料库索引"})
-		if ctx.Err() == nil {
-			timeout = syncIndexTimeout
+		if ctx.Err() != nil {
+			timeout = receivedRefreshTimeout
 		}
 	}
 	// Already installed files still need to be visible after cancellation.

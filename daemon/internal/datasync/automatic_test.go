@@ -1,9 +1,12 @@
 package datasync
 
 import (
+	"bytes"
 	"context"
 	"io"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -113,6 +116,108 @@ func TestManualSyncConsumesDebouncedSave(t *testing.T) {
 			t.Fatalf("saved edit started a duplicate round: %+v", last)
 		}
 	})
+}
+
+// A save that arrives while a round runs belongs to the next round.
+func TestSaveDuringRoundSurvivesToTheNextRound(t *testing.T) {
+	exchange := t.TempDir()
+	peer, peerRoot := folderFixture(t)
+	configureTest(t, peer, exchange)
+	local, _ := folderFixture(t)
+	if _, err := local.Configure(t.Context(), Settings{Kind: "folder", LocalFolder: exchange, Auto: true}); err != nil {
+		t.Fatal(err)
+	}
+	writeFolderTest(t, peerRoot, "notes/remote.md", "incoming")
+	runFolderTest(t, peer)
+
+	saved := false
+	local.Changed = func(_ context.Context, _ RefreshScope) RefreshScope {
+		if !saved {
+			saved = true
+			if err := local.MarkPending(); err != nil {
+				t.Error(err)
+			}
+		}
+		return RefreshScope{}
+	}
+	runFolderTest(t, local)
+	if !saved {
+		t.Fatal("the round never refreshed the downloaded note")
+	}
+	local.mu.Lock()
+	pending := local.cfg.PendingSave
+	local.mu.Unlock()
+	if !pending {
+		t.Fatal("a round consumed the save that arrived while it ran")
+	}
+	local.Changed = func(context.Context, RefreshScope) RefreshScope { return RefreshScope{} }
+	runFolderTest(t, local)
+	local.mu.Lock()
+	pending = local.cfg.PendingSave
+	local.mu.Unlock()
+	if pending {
+		t.Fatal("the following round kept the pending save")
+	}
+}
+
+// A refresh that fails after a transfer keeps both the pending refresh and the
+// pending save, so the next round retries the index instead of consuming them.
+func TestFailedLibraryRefreshKeepsPendingSaveAndRefresh(t *testing.T) {
+	exchange := t.TempDir()
+	peer, peerRoot := folderFixture(t)
+	configureTest(t, peer, exchange)
+	local, _ := folderFixture(t)
+	if _, err := local.Configure(t.Context(), Settings{Kind: "folder", LocalFolder: exchange, Auto: true}); err != nil {
+		t.Fatal(err)
+	}
+	writeFolderTest(t, peerRoot, "notes/remote.md", "incoming")
+	runFolderTest(t, peer)
+	if err := local.MarkPending(); err != nil {
+		t.Fatal(err)
+	}
+	local.Changed = func(context.Context, RefreshScope) RefreshScope { return RefreshScope{Library: true} }
+	res := runFolderTest(t, local)
+	if !res.Partial {
+		t.Fatalf("a failed index left the round complete: %+v", res)
+	}
+	local.mu.Lock()
+	pendingSave := local.cfg.PendingSave
+	pendingLibrary := local.cfg.PendingLibraryRoot == filepath.Clean(local.Roots.Library)
+	local.mu.Unlock()
+	if !pendingLibrary {
+		t.Fatal("a failed index did not record the pending refresh")
+	}
+	if !pendingSave {
+		t.Fatal("a failed index consumed the pending save")
+	}
+}
+
+// Learning state and the device manifest follow a finished index.
+func TestFailedRefreshWithholdsTheDeviceManifest(t *testing.T) {
+	exchange := t.TempDir()
+	peer, peerRoot := folderFixture(t)
+	configureTest(t, peer, exchange)
+	local, _ := folderFixture(t)
+	configureTest(t, local, exchange)
+	writeFolderTest(t, peerRoot, "notes/first.md", "first")
+	runFolderTest(t, peer)
+	runFolderTest(t, local)
+	own := filepath.Join(exchange, "devices", local.DeviceID()+".json")
+	published, err := os.ReadFile(own)
+	if err != nil {
+		t.Fatalf("the first round did not publish the device manifest: %v", err)
+	}
+	writeFolderTest(t, peerRoot, "notes/second.md", "second")
+	runFolderTest(t, peer)
+	local.Changed = func(context.Context, RefreshScope) RefreshScope { return RefreshScope{Library: true} }
+	res := runFolderTest(t, local)
+	if res.Downloaded == 0 || !res.Partial {
+		t.Fatalf("the round did not report the failed index: %+v", res)
+	}
+	after, err := os.ReadFile(own)
+	if err != nil || !bytes.Equal(after, published) {
+		t.Fatalf("a failed index published the device manifest: %v", err)
+	}
 }
 
 func TestBusyAutomaticSyncKeepsThePendingLocalEdit(t *testing.T) {
