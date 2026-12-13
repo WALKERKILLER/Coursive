@@ -368,7 +368,7 @@ void main() {
     expect(exports.first.path, isNot(exports.last.path));
   }, variant: const TargetPlatformVariant({TargetPlatform.android}));
 
-  testWidgets('PDF scroll and ink stay inside the canvas card', (t) async {
+  Future<void> checkPaper(WidgetTester t, {required bool dense}) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await UiPrefs.load(), api = _NotebookApi();
     final tmp = await t.runAsync(
@@ -378,6 +378,17 @@ void main() {
     final opened = Completer<String>.sync();
     final pdf = TestPDF();
     final doc = StudyDocument()..zoom = 1;
+    if (dense) {
+      for (var i = 0; i < 512; i++) {
+        doc.strokes.add(StudyStroke(
+          id: 'line$i',
+          layer: 'main',
+          color: 0xff000000,
+          width: 2,
+          points: [InkPoint(Offset(i.toDouble(), 760), .5)],
+        ));
+      }
+    }
     doc.cards.add(
       StudyCard(
         id: 'slides',
@@ -461,6 +472,14 @@ void main() {
     await t.pump();
     expect(find.byKey(const ValueKey('study-overview/slides')), findsOneWidget);
     expect(reader, findsNothing);
+    if (dense) {
+      expect(readerState.mounted, isFalse);
+      await pad.panZoomEnd();
+      await t.pumpAndSettle();
+      expect(find.byType(PDFDock, skipOffstage: false), findsNothing);
+      await t.pumpWidget(const SizedBox());
+      return;
+    }
     expect(readerState.mounted, isTrue);
     await pad.panZoomUpdate(focus, scale: 1);
     await pad.panZoomEnd();
@@ -598,7 +617,15 @@ void main() {
     await t.pumpAndSettle();
     expect(find.byType(PDFDock, skipOffstage: false), findsNothing);
     await t.pumpWidget(const SizedBox());
-  });
+  }
+
+  testWidgets('PDF scroll and ink stay inside the canvas card', (t) => checkPaper(t, dense: false));
+  testWidgets(
+    'whole-world previews release PDF readers immediately in overview',
+    (t) => checkPaper(t, dense: true),
+    variant: const TargetPlatformVariant({TargetPlatform.android}),
+  );
+
   testWidgets('draw, pan and reopen a notebook without a lecture player', (
     t,
   ) async {

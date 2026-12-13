@@ -499,7 +499,9 @@ class StudyCanvasState extends State<StudyCanvas>
   bool get _pdfPinching => _pinching.value;
 
   void _releaseOverviewReaders() {
-    if (!_pdfPinching && _visibility.overview && _pdfBodies.isNotEmpty) {
+    if (!_pdfPinching &&
+        _visibility.overview &&
+        _pdfBodies.values.any((key) => key.currentState != null)) {
       _visibility.revision.value++;
     }
   }

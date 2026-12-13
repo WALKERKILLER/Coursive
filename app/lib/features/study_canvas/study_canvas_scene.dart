@@ -219,11 +219,11 @@ extension _CanvasScene on StudyCanvasState {
     // Hardware video stays on its own texture while playing.
     final cachedInkScene = denseScene && d.inkPointCount >= 200000;
     // Overview thumbnails are already lighter than an additional stage bitmap.
-    final freezeWorld =
+    final worldPreview =
         denseScene &&
-        !_visibility.overview &&
         widget._player?.playing != true &&
         !_localVideoKeys.values.any((k) => k.currentState?.isPlaying == true);
+    final freezeWorld = worldPreview && !_visibility.overview;
     final previewRatio = budget.previewRatio(stage.size, _visibility.stageZoom);
     return _cameraTransform(
       d,
@@ -244,6 +244,7 @@ extension _CanvasScene on StudyCanvasState {
                 overviewCard,
                 richCard,
                 freezeWorld || cachedInkScene ? null : budget,
+                retainReader: !worldPreview,
               ),
             for (final o in d.pluginsIn(stage))
               _pluginObject(o, stage, _enabledPlugins.contains(o.pluginId)),
@@ -311,11 +312,14 @@ extension _CanvasScene on StudyCanvasState {
     Rect stage,
     Widget Function(StudyCard) overviewCard,
     Widget Function(StudyCard) richCard,
-    CanvasRasterBudget? budget,
-  ) {
+    CanvasRasterBudget? budget, {
+    required bool retainReader,
+  }) {
     final overview = !_visibility.showCard(c) &&
         !_runningAside(c) && c.id != _activeLocalVideo && c != _textCard;
-    final paper = c.type == 'pdfdoc' ? _inlinePDF : _pdfPageCard(c);
+    // Whole-world previews change parents at the overview boundary.
+    // Moving live readers through that transition stalls dense scenes.
+    final paper = retainReader && (c.type == 'pdfdoc' ? _inlinePDF : _pdfPageCard(c));
     // Only keep readers already open on this stage. Crossing back during
     // the same gesture should not reopen each file or reset its scroll.
     final retain = overview && paper && _pdfPinching && _pdfBodies[c.id]?.currentState != null;
