@@ -368,3 +368,37 @@ func TestPersistedFlushAndResumeCooldown(t *testing.T) {
 		t.Fatal("did not resume", r, err)
 	}
 }
+
+// A restore rebuilds the index outside a sync round, so it must ask for the
+// library budget itself instead of inheriting the cleanup window.
+func TestRestoreIndexesWithinTheLibraryBudget(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		source := newDevice(t)
+		const note = "library/notes/demo.md"
+		source.write(t, note, "course demo", time.Hour)
+		var backup bytes.Buffer
+		if err := source.Export(t.Context(), &backup, false); err != nil {
+			t.Fatal(err)
+		}
+		target := newDevice(t)
+		pv, err := target.Receive(t.Context(), &backup)
+		if err != nil {
+			t.Fatal(err)
+		}
+		target.Changed = func(ctx context.Context, _ RefreshScope) RefreshScope {
+			select {
+			case <-ctx.Done():
+				return RefreshScope{Library: true}
+			case <-time.After(90 * time.Second):
+			}
+			return RefreshScope{}
+		}
+		res, err := target.Restore(t.Context(), pv.ID, "overwrite")
+		if err != nil {
+			t.Fatalf("restore cut its index at the cleanup window: %v", err)
+		}
+		if !res.Library {
+			t.Fatalf("restore did not refresh the library: %+v", res)
+		}
+	})
+}

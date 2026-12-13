@@ -1,7 +1,7 @@
 # Data sync and backup
 
 Artifact-Version: 1
-Spec-Revision: 5
+Spec-Revision: 6
 Status: Approved
 
 ## Intent
