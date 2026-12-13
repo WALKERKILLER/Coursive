@@ -7,13 +7,16 @@
   // section comes near, so a page built before a release still shows it.
   import { onMount } from 'svelte';
   import Icon from './Icon.svelte';
-  import { CHANNEL, REPO, toRelease, type Asset, type Mirror, type Platform, type Release } from '../data/assets';
+  import { channels, REPO, type Asset, type Mirror, type Platform, type Release } from '../data/assets';
   import type { Dict } from '../i18n/en';
   import type { IconName } from '../icons';
 
-  let { release, mirrors, t, releasesUrl, locale }: { release: Release | null; mirrors: Mirror[]; t: Dict['download']; releasesUrl: string; locale: string } = $props();
+  let { stable, beta, mirrors, t, releasesUrl, locale }: { stable: Release | null; beta: Release | null; mirrors: Mirror[]; t: Dict['download']; releasesUrl: string; locale: string } = $props();
+
+  type Channel = 'stable' | 'beta';
 
   const KEY = 'coursive.route';
+  const CHANNEL_KEY = 'coursive.channel';
   const TTL = 30 * 60 * 1000;
   const order: Platform[] = ['windows', 'macos', 'linux', 'android'];
   const icon: Record<Platform, IconName> = { windows: 'window', macos: 'laptopMac', linux: 'terminal', android: 'android' };
@@ -26,9 +29,21 @@
   let times = $state<Record<string, number | null>>({});
   let testing = $state(false);
   let picking = $state(false);
-  let live = $state<Release | null>(null);
+  let liveStable = $state<Release | null>(null);
+  let liveBeta = $state<Release | null>(null);
+  let channel = $state<Channel>(stable || !beta ? 'stable' : 'beta');
   let root: HTMLElement;
-  const rel = $derived(live ?? release);
+  const stableRel = $derived(liveStable ?? stable);
+  const betaRel = $derived(liveBeta ?? beta);
+  // A channel with nothing behind it falls back to the other one rather than
+  // showing an empty download section.
+  const rel = $derived(channel === 'beta' ? (betaRel ?? stableRel) : (stableRel ?? betaRel));
+  const choices = $derived(
+    [
+      { id: 'stable' as Channel, label: t.channel.stable, release: stableRel },
+      { id: 'beta' as Channel, label: t.channel.beta, release: betaRel },
+    ].filter((c) => c.release),
+  );
 
   const byPlatform = (p: Platform) => (rel?.assets ?? []).filter((a) => a.platform === p);
   const primary = (p: Platform) => {
@@ -86,20 +101,43 @@
     }
   }
 
+  // A release older than the one this page was built with would point back in
+  // time, so only a newer one for either channel replaces it.
+  function apply(s: Release | null, b: Release | null) {
+    if (s && (!stable || Date.parse(s.date) >= Date.parse(stable.date))) liveStable = s;
+    if (b && (!beta || Date.parse(b.date) >= Date.parse(beta.date))) liveBeta = b;
+  }
+
   async function refresh() {
     const key = 'coursive.release';
     try {
       const hit = JSON.parse(sessionStorage.getItem(key) ?? 'null');
-      if (hit && Date.now() - hit.at < 10 * 60 * 1000) return void (live = hit.release);
+      if (hit && Date.now() - hit.at < 10 * 60 * 1000) return void apply(hit.stable, hit.beta);
     } catch {}
     try {
-      const res = await fetch(`https://api.github.com/repos/${REPO}/releases/tags/${CHANNEL}`, { headers: { Accept: 'application/vnd.github+json' } });
-      const r = res.ok ? toRelease(await res.json()) : null;
-      // A channel that is behind the build's release would point back in time.
-      if (!r || (release && Date.parse(r.date) < Date.parse(release.date))) return;
-      live = r;
-      sessionStorage.setItem(key, JSON.stringify({ at: Date.now(), release: r }));
+      const res = await fetch(`https://api.github.com/repos/${REPO}/releases?per_page=30`, { headers: { Accept: 'application/vnd.github+json' } });
+      if (!res.ok) return;
+      const { stable: s, beta: b } = channels(await res.json());
+      apply(s, b);
+      sessionStorage.setItem(key, JSON.stringify({ at: Date.now(), stable: liveStable, beta: liveBeta }));
     } catch {}
+  }
+
+  function setChannel(id: Channel) {
+    channel = id;
+    picking = false;
+    try { localStorage.setItem(CHANNEL_KEY, id); } catch {}
+  }
+
+  // The segmented control is a radiogroup: arrows move the choice and the focus.
+  function onChannelKey(e: KeyboardEvent, i: number) {
+    const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+    if (!step) return;
+    e.preventDefault();
+    const next = choices[(i + step + choices.length) % choices.length];
+    setChannel(next.id);
+    const group = (e.currentTarget as HTMLElement).closest('[role="radiogroup"]');
+    group?.querySelectorAll<HTMLButtonElement>('[role="radio"]')[choices.indexOf(next)]?.focus();
   }
 
   function choose(id: string) {
@@ -112,6 +150,10 @@
   onMount(() => {
     os = detect();
     let restored = false;
+    try {
+      const savedChannel = localStorage.getItem(CHANNEL_KEY);
+      if ((savedChannel === 'beta' && betaRel) || (savedChannel === 'stable' && stableRel)) channel = savedChannel;
+    } catch {}
     try {
       const saved = JSON.parse(localStorage.getItem(KEY) ?? 'null');
       if (saved && mirrors.some((m) => m.id === saved.id) && (saved.manual || (Date.now() - saved.at < TTL && saved.tag === rel?.tag))) {
@@ -132,7 +174,26 @@
 
 <div class="dl" bind:this={root}>
   {#if rel}
+    {#if choices.length > 1}
+      <div class="channels" role="radiogroup" aria-label={t.channel.label}>
+        {#each choices as c, i (c.id)}
+          <button
+            role="radio"
+            aria-checked={channel === c.id}
+            class:sel={channel === c.id}
+            tabindex={channel === c.id ? 0 : -1}
+            onclick={() => setChannel(c.id)}
+            onkeydown={(e) => onChannelKey(e, i)}
+          >
+            {#if channel === c.id}<Icon name="check" size={18} />{/if}
+            <span>{c.label}</span>
+            <span class="tag">{c.release!.version}</span>
+          </button>
+        {/each}
+      </div>
+    {/if}
     <p class="ver">{t.version.replace('{v}', rel.version).replace('{date}', date)}{#if rel.prerelease}<span class="pre">{t.preview}</span>{/if}</p>
+    {#if channel === 'beta' && rel.prerelease}<p class="channel-note">{t.channel.note}</p>{/if}
     <div class="route">
       <span class="chip" aria-live="polite">
         <Icon name="speed" size={18} />
@@ -180,6 +241,16 @@
 
 <style>
   .dl { display: flex; flex-direction: column; gap: 20px; }
+  /* MD3 segmented button: one outlined pill, the chosen segment filled. */
+  .channels { align-self: flex-start; display: inline-flex; border: 1px solid var(--c-outline); border-radius: 999px; overflow: hidden; max-width: 100%; }
+  .channels button { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 18px; border: 0; background: none; color: var(--c-on-surface); font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; transition: background-color .15s; }
+  .channels button + button { border-left: 1px solid var(--c-outline); }
+  .channels button:hover:not(.sel) { background: color-mix(in srgb, var(--c-on-surface) 8%, transparent); }
+  .channels button.sel { background: var(--c-secondary-container); color: var(--c-on-secondary-container); }
+  .channels button:focus-visible { outline: 2px solid var(--c-primary); outline-offset: -2px; }
+  .channels .tag { color: var(--c-on-surface-variant); font-variant-numeric: tabular-nums; font-weight: 400; }
+  .channels button.sel .tag { color: inherit; opacity: .8; }
+  .channel-note { color: var(--c-on-surface-variant); font-size: 14px; line-height: 1.55; margin-top: -8px; }
   .ver { color: var(--c-on-surface-variant); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   .pre { font-size: 13px; padding: 2px 10px; border-radius: 999px; background: var(--c-tertiary-container); color: var(--c-on-tertiary-container); }
   .route { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
@@ -217,4 +288,14 @@
   .note { font-size: 13px; line-height: 1.55; opacity: .8; }
   .all { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; color: var(--c-primary); font-weight: 500; text-decoration: none; }
   .all:hover { text-decoration: underline; text-underline-offset: 4px; }
+
+  /* Two segments with versions need the width of the section on a phone. */
+  @media (max-width: 520px) {
+    .channels { align-self: stretch; display: flex; }
+    .channels button { flex: 1; justify-content: center; padding: 0 10px; min-width: 0; }
+    .channels button .tag { display: none; }
+  }
+  @media (pointer: coarse) {
+    .channels button { min-height: 48px; }
+  }
 </style>
