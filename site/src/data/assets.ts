@@ -48,3 +48,28 @@ export function toRelease(r: any): Release | null {
   const tag = mark?.tag ?? r.tag_name;
   return { tag, version: tag.replace(/^v/, ''), date: mark?.published ?? r.published_at, prerelease: mark?.prerelease ?? r.prerelease, url: mark?.url ?? r.html_url, assets, probe };
 }
+
+// The same order as scripts/release-latest.mjs: newest stable release, else newest pre-release.
+const SEMVER = /^v(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$/;
+export function newer(a: string, b: string) {
+  const x = SEMVER.exec(a)!, y = SEMVER.exec(b)!;
+  for (let i = 1; i <= 3; i++) if (+x[i] !== +y[i]) return +x[i] > +y[i];
+  if (!x[4] || !y[4]) return !x[4] && !!y[4];
+  const p = x[4].split('.'), q = y[4].split('.');
+  for (let i = 0; i < Math.max(p.length, q.length); i++) {
+    if (p[i] === undefined || q[i] === undefined) return q[i] === undefined;
+    if (p[i] === q[i]) continue;
+    const n = /^\d+$/.test(p[i]), m = /^\d+$/.test(q[i]);
+    return n && m ? +p[i] > +q[i] : n !== m ? m : p[i] > q[i];
+  }
+  return false;
+}
+
+/** The newest stable and newest pre-release, each aliased to the `latest` channel when it names that tag. */
+export function channels(list: any[]): { stable: Release | null; beta: Release | null } {
+  const versions = list.filter((r) => !r.draft && SEMVER.test(r.tag_name));
+  const newest = (rs: any[]) => rs.reduce<any>((best, r) => (!best || newer(r.tag_name, best.tag_name) ? r : best), null);
+  const alias = toRelease(list.find((r) => r.tag_name === CHANNEL) ?? null);
+  const pick = (raw: any) => (alias && raw && alias.tag === raw.tag_name ? alias : raw ? toRelease(raw) : null);
+  return { stable: pick(newest(versions.filter((r) => !r.prerelease))), beta: pick(newest(versions.filter((r) => r.prerelease))) };
+}

@@ -18,7 +18,7 @@ import { REPO_URL } from '../brand';
 const { locale } = Astro.props as { locale: Locale };
 const t = dict(locale);
 const rt = replicaFor(locale);
-const { release, mirrors } = await loadDownloads();
+const { stable, beta, mirrors } = await loadDownloads();
 const { plugins } = await loadPlugins();
 const shapes = ['cookie9', 'clover4', 'softBurst', 'pentagon', 'gem', 'sunny'] as const;
 const releases = `${REPO_URL}/releases`;
@@ -99,7 +99,7 @@ const releases = `${REPO_URL}/releases`;
   <section class="sec dl" id="download">
     <div class="wrap">
       <h2 class="h2">{t.download.title}</h2>
-      <Download client:visible release={release} mirrors={mirrors} t={t.download} releasesUrl={releases} locale={locale} />
+      <Download client:visible stable={stable} beta={beta} mirrors={mirrors} t={t.download} releasesUrl={releases} locale={locale} />
     </div>
   </section>
 </main>

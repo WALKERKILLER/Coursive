@@ -174,6 +174,12 @@ export const zhTW: Dict = {
     title: '下載 Coursive',
     version: '版本 {v} · {date}',
     preview: '預覽版',
+    channel: {
+      label: '版本通道',
+      stable: '正式版',
+      beta: '測試版',
+      note: '測試版包含還在驗證中的改動。需要一切穩定可用的話，請留在正式版。',
+    },
     routeAuto: '從 {name} 下載（對你最快）',
     routeManual: '從 {name} 下載',
     testing: '正在找最快的下載線路…',

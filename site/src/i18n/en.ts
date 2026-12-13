@@ -172,6 +172,12 @@ export const en = {
     title: 'Download Coursive',
     version: 'Version {v} · {date}',
     preview: 'Preview release',
+    channel: {
+      label: 'Release channel',
+      stable: 'Stable',
+      beta: 'Beta',
+      note: 'Beta builds carry changes that are still being tested. Keep the stable version if you need everything to work.',
+    },
     routeAuto: 'Downloading from {name} (fastest for you)',
     routeManual: 'Downloading from {name}',
     testing: 'Finding the fastest download server…',
