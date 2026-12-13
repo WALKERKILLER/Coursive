@@ -1,9 +1,12 @@
 package datasync
 
 import (
+	"bytes"
 	"context"
 	"io"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -98,6 +101,125 @@ func TestAutomaticSyncCoalescesLocalChanges(t *testing.T) {
 	})
 }
 
+func TestManualSyncConsumesDebouncedSave(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s, root := folderFixture(t)
+		writeFolderTest(t, root, "notes/one.md", "new note")
+		if _, err := s.Configure(t.Context(), Settings{Kind: "folder", LocalFolder: t.TempDir(), Auto: true}); err != nil {
+			t.Fatal(err)
+		}
+		s.Soon(t.Context())
+		first := runFolderTest(t, s)
+		time.Sleep(3 * time.Second)
+		synctest.Wait()
+		if last := s.Status().Last; last == nil || last.At != first.At || last.Uploaded != 1 {
+			t.Fatalf("saved edit started a duplicate round: %+v", last)
+		}
+	})
+}
+
+// A save that arrives while a round runs belongs to the next round.
+func TestSaveDuringRoundSurvivesToTheNextRound(t *testing.T) {
+	exchange := t.TempDir()
+	peer, peerRoot := folderFixture(t)
+	configureTest(t, peer, exchange)
+	local, _ := folderFixture(t)
+	if _, err := local.Configure(t.Context(), Settings{Kind: "folder", LocalFolder: exchange, Auto: true}); err != nil {
+		t.Fatal(err)
+	}
+	writeFolderTest(t, peerRoot, "notes/remote.md", "incoming")
+	runFolderTest(t, peer)
+
+	saved := false
+	local.Changed = func(_ context.Context, _ RefreshScope) RefreshScope {
+		if !saved {
+			saved = true
+			if err := local.MarkPending(); err != nil {
+				t.Error(err)
+			}
+		}
+		return RefreshScope{}
+	}
+	runFolderTest(t, local)
+	if !saved {
+		t.Fatal("the round never refreshed the downloaded note")
+	}
+	local.mu.Lock()
+	pending := local.cfg.PendingSave
+	local.mu.Unlock()
+	if !pending {
+		t.Fatal("a round consumed the save that arrived while it ran")
+	}
+	local.Changed = func(context.Context, RefreshScope) RefreshScope { return RefreshScope{} }
+	runFolderTest(t, local)
+	local.mu.Lock()
+	pending = local.cfg.PendingSave
+	local.mu.Unlock()
+	if pending {
+		t.Fatal("the following round kept the pending save")
+	}
+}
+
+// A refresh that fails after a transfer keeps both the pending refresh and the
+// pending save, so the next round retries the index instead of consuming them.
+func TestFailedLibraryRefreshKeepsPendingSaveAndRefresh(t *testing.T) {
+	exchange := t.TempDir()
+	peer, peerRoot := folderFixture(t)
+	configureTest(t, peer, exchange)
+	local, _ := folderFixture(t)
+	if _, err := local.Configure(t.Context(), Settings{Kind: "folder", LocalFolder: exchange, Auto: true}); err != nil {
+		t.Fatal(err)
+	}
+	writeFolderTest(t, peerRoot, "notes/remote.md", "incoming")
+	runFolderTest(t, peer)
+	if err := local.MarkPending(); err != nil {
+		t.Fatal(err)
+	}
+	local.Changed = func(context.Context, RefreshScope) RefreshScope { return RefreshScope{Library: true} }
+	res := runFolderTest(t, local)
+	if !res.Partial {
+		t.Fatalf("a failed index left the round complete: %+v", res)
+	}
+	local.mu.Lock()
+	pendingSave := local.cfg.PendingSave
+	pendingLibrary := local.cfg.PendingLibraryRoot == filepath.Clean(local.Roots.Library)
+	local.mu.Unlock()
+	if !pendingLibrary {
+		t.Fatal("a failed index did not record the pending refresh")
+	}
+	if !pendingSave {
+		t.Fatal("a failed index consumed the pending save")
+	}
+}
+
+// Learning state and the device manifest follow a finished index.
+func TestFailedRefreshWithholdsTheDeviceManifest(t *testing.T) {
+	exchange := t.TempDir()
+	peer, peerRoot := folderFixture(t)
+	configureTest(t, peer, exchange)
+	local, _ := folderFixture(t)
+	configureTest(t, local, exchange)
+	writeFolderTest(t, peerRoot, "notes/first.md", "first")
+	runFolderTest(t, peer)
+	runFolderTest(t, local)
+	own := filepath.Join(exchange, "devices", local.DeviceID()+".json")
+	published, err := os.ReadFile(own)
+	if err != nil {
+		t.Fatalf("the first round did not publish the device manifest: %v", err)
+	}
+	writeFolderTest(t, peerRoot, "notes/second.md", "second")
+	runFolderTest(t, peer)
+	local.Changed = func(context.Context, RefreshScope) RefreshScope { return RefreshScope{Library: true} }
+	res := runFolderTest(t, local)
+	if res.Downloaded == 0 || !res.Partial {
+		t.Fatalf("the round did not report the failed index: %+v", res)
+	}
+	after, err := os.ReadFile(own)
+	if err != nil || !bytes.Equal(after, published) {
+		t.Fatalf("a failed index published the device manifest: %v", err)
+	}
+}
+
 func TestBusyAutomaticSyncKeepsThePendingLocalEdit(t *testing.T) {
 	for _, action := range []string{"retry", "disable after contention"} {
 		t.Run(action, func(t *testing.T) {
@@ -135,6 +257,51 @@ func TestBusyAutomaticSyncKeepsThePendingLocalEdit(t *testing.T) {
 			})
 		})
 	}
+}
+
+func TestSlowFolderPollBacksOffAfterFailedRefresh(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		exchange := t.TempDir()
+		a, root := folderFixture(t)
+		configureTest(t, a, exchange)
+		writeFolderTest(t, root, "courses/pilot/course.json", `{"id":"pilot"}`)
+		runFolderTest(t, a)
+		b, _ := folderFixture(t)
+		if _, err := b.Configure(t.Context(), Settings{Kind: "folder", LocalFolder: exchange, Auto: true}); err != nil {
+			t.Fatal(err)
+		}
+		attempts := 0
+		b.Changed = func(_ context.Context, scope RefreshScope) RefreshScope {
+			attempts++
+			if attempts == 1 {
+				time.Sleep(12 * time.Second)
+			}
+			if attempts <= 2 {
+				return scope
+			}
+			return RefreshScope{}
+		}
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		go b.Run(ctx)
+		time.Sleep(33 * time.Second)
+		synctest.Wait()
+		first := b.Status().Last
+		if first == nil || !first.Partial || first.Downloaded != 1 {
+			t.Fatalf("long poll immediately repeated: %+v", first)
+		}
+		time.Sleep(20 * time.Second)
+		synctest.Wait()
+		second := b.Status().Last
+		if second == nil || !second.Partial || second.At == first.At || second.Downloaded != 0 {
+			t.Fatalf("failed refresh did not space out retries: %+v", second)
+		}
+		time.Sleep(10 * time.Second)
+		synctest.Wait()
+		if last := b.Status().Last; last == nil || last.Partial || last.Downloaded != 0 || last.Error != "" {
+			t.Fatalf("pending index did not recover: %+v", last)
+		}
+	})
 }
 
 func TestBusyPeriodicPollLeavesWebDAVRoundDue(t *testing.T) {
@@ -200,4 +367,38 @@ func TestPersistedFlushAndResumeCooldown(t *testing.T) {
 	if r, err := restarted.SyncFolderOnResume(t.Context()); err != nil || r.At == 0 {
 		t.Fatal("did not resume", r, err)
 	}
+}
+
+// A restore rebuilds the index outside a sync round, so it must ask for the
+// library budget itself instead of inheriting the cleanup window.
+func TestRestoreIndexesWithinTheLibraryBudget(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		source := newDevice(t)
+		const note = "library/notes/demo.md"
+		source.write(t, note, "course demo", time.Hour)
+		var backup bytes.Buffer
+		if err := source.Export(t.Context(), &backup, false); err != nil {
+			t.Fatal(err)
+		}
+		target := newDevice(t)
+		pv, err := target.Receive(t.Context(), &backup)
+		if err != nil {
+			t.Fatal(err)
+		}
+		target.Changed = func(ctx context.Context, _ RefreshScope) RefreshScope {
+			select {
+			case <-ctx.Done():
+				return RefreshScope{Library: true}
+			case <-time.After(90 * time.Second):
+			}
+			return RefreshScope{}
+		}
+		res, err := target.Restore(t.Context(), pv.ID, "overwrite")
+		if err != nil {
+			t.Fatalf("restore cut its index at the cleanup window: %v", err)
+		}
+		if !res.Library {
+			t.Fatalf("restore did not refresh the library: %+v", res)
+		}
+	})
 }

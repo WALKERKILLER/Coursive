@@ -78,6 +78,9 @@ func (s *Server) homeStateChanged() {
 // DataArrived refreshes what reads files that came from another device.
 func (s *Server) DataArrived(ctx context.Context, scope datasync.RefreshScope) datasync.RefreshScope {
 	var failed datasync.RefreshScope
+	if scope.Canvases {
+		s.canvasChanged("")
+	}
 	if scope.Library {
 		if _, err := s.Lib.Reindex(ctx); err != nil {
 			slog.Warn("reindex after sync", "err", err)

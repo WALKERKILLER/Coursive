@@ -43,6 +43,7 @@ func (s *Service) localFiles(ctx context.Context, media bool) (map[string]File, 
 }
 
 func (s *Service) localFilesScoped(ctx context.Context, media bool, accept func(File) bool) (map[string]File, map[string]string, error) {
+	s.setProgress(&Progress{Step: "检查本地文件"})
 	cache := map[string]hashRec{}
 	if b, err := os.ReadFile(s.cachePath()); err == nil {
 		json.Unmarshal(b, &cache)
@@ -60,6 +61,9 @@ func (s *Service) localFilesScoped(ctx context.Context, media bool, accept func(
 	}
 	all := append(library, data...)
 	for i, f := range all {
+		if i%50 == 0 {
+			s.setProgress(&Progress{Step: "检查本地文件", Done: i, Total: len(all)})
+		}
 		f.Path = norm.NFC.String(f.Path)
 		if _, exists := files[f.Path]; exists {
 			return nil, nil, fmt.Errorf("同步路径重名：%s", f.Path)
@@ -73,9 +77,6 @@ func (s *Service) localFilesScoped(ctx context.Context, media bool, accept func(
 		}
 		rec, ok := cache[f.Path]
 		if !ok || rec.Size != f.Size || rec.MTime != f.ModTime.UnixNano() {
-			if i%50 == 0 {
-				s.setProgress(&Progress{Step: "检查本地文件", Done: i, Total: len(all)})
-			}
 			h, err := hashFile(f.Abs)
 			if err != nil {
 				return nil, nil, err
@@ -84,6 +85,7 @@ func (s *Service) localFilesScoped(ctx context.Context, media bool, accept func(
 		}
 		files[f.Path], hashes[f.Path], next[f.Path] = f, rec.Hash, rec
 	}
+	s.setProgress(&Progress{Step: "检查本地文件", Done: len(all), Total: len(all)})
 	if b, err := json.Marshal(next); err == nil {
 		writeFile(s.cachePath(), time.Time{}, func(f *os.File) error { _, err := f.Write(b); return err })
 	}
@@ -106,7 +108,7 @@ func (s *Service) sync(ctx context.Context, admit func() bool) (Result, error) {
 	defer s.runMu.Unlock()
 	s.mu.Lock()
 	s.loadLocked()
-	if admit != nil && !admit() {
+	if admit != nil && (s.indexPausedLocked() || !admit()) {
 		s.mu.Unlock()
 		return Result{}, nil
 	}
@@ -130,8 +132,9 @@ func (s *Service) sync(ctx context.Context, admit func() bool) (Result, error) {
 	}
 	generation := s.saveGeneration
 	s.running = true
+	s.indexRemaining = syncIndexTimeout
 	s.mu.Unlock()
-	s.publish("sync_progress", Progress{Step: "连接同步资料库"})
+	s.setProgress(&Progress{Step: "连接同步资料库"})
 	res, err := s.transfer(ctx, admit != nil)
 	res.At = time.Now().UnixMilli()
 	if err != nil {
@@ -140,11 +143,16 @@ func (s *Service) sync(ctx context.Context, admit func() bool) (Result, error) {
 	s.mu.Lock()
 	s.running, s.progress = false, nil
 	if s.pendingRefreshLocked() != (RefreshScope{}) {
-		res.Errors = append(res.Errors, "已接收的资料或会话尚未刷新，下一次同步会重试")
+		if s.indexPausedLocked() && res.Error == "" {
+			res.Error = "资料库索引多次超时，已暂停自动同步。请手动同步以重试索引。"
+		} else {
+			res.Errors = append(res.Errors, "已接收的资料或会话尚未刷新，下一次同步会重试")
+		}
 		res.Partial = true
 	}
 	if err == nil && !res.Partial && generation == s.saveGeneration {
 		s.cfg.PendingSave = false
+		s.cancelPendingSyncLocked()
 	}
 	s.cfg.Last = &res
 	// Do not recreate a private root that disappeared during the round.

@@ -11,6 +11,8 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"testing/synctest"
+	"time"
 )
 
 func TestFolderIndexScanRejectsLinkedRecords(t *testing.T) {
@@ -64,6 +66,129 @@ func runFolderTest(t *testing.T, s *Service) Result {
 	}
 	return r
 }
+func TestFolderProgressAdvancesPastCachedFiles(t *testing.T) {
+	exchange := t.TempDir()
+	a, root := folderFixture(t)
+	b, local := folderFixture(t)
+	configureTest(t, a, exchange)
+	configureTest(t, b, exchange)
+	writeFolderTest(t, local, "notes/local.md", "cached")
+	runFolderTest(t, b)
+	writeFolderTest(t, root, "notes/remote.md", "incoming")
+	runFolderTest(t, a)
+
+	var checked, transferring, indexing bool
+	b.Publish = func(kind string, _ any) {
+		if kind != "sync_progress" {
+			return
+		}
+		if p := b.Status().Progress; p != nil {
+			switch p.Step {
+			case "检查本地文件":
+				checked = p.Done == 1 && p.Total == 1
+			case "接收并校验文件":
+				transferring = checked
+			}
+		}
+	}
+	b.Changed = func(context.Context, RefreshScope) RefreshScope {
+		p := b.Status().Progress
+		indexing = p != nil && p.Step == "更新资料库索引" && p.Total == 0
+		return RefreshScope{}
+	}
+	runFolderTest(t, b)
+	if !transferring || !indexing || b.Status().Progress != nil {
+		t.Fatalf("stale progress: checked=%v, receiving=%v, indexing=%v", checked, transferring, indexing)
+	}
+}
+
+func TestFolderSlowIndexCanFinishBeforeStateMerge(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		exchange := t.TempDir()
+		a, root := folderFixture(t)
+		b, _ := folderFixture(t)
+		configureTest(t, a, exchange)
+		configureTest(t, b, exchange)
+		writeFolderTest(t, root, "courses/pilot/course.json", `{"id":"pilot"}`)
+		a.LearningState = func(context.Context) ([]byte, error) { return []byte(`{"user":{}}`), nil }
+		runFolderTest(t, a)
+
+		var indexed, merged bool
+		b.Changed = func(ctx context.Context, scope RefreshScope) RefreshScope {
+			time.Sleep(90 * time.Second)
+			if ctx.Err() != nil {
+				return scope
+			}
+			indexed = scope.Library
+			return RefreshScope{}
+		}
+		b.MergeLearningState = func(context.Context, []byte) (bool, error) {
+			if !indexed {
+				t.Fatal("state merged before the library was ready")
+			}
+			merged = true
+			return false, nil
+		}
+		if result := runFolderTest(t, b); result.Partial || !merged || result.Downloaded != 1 {
+			t.Fatalf("slow import did not complete: %+v, merged=%v", result, merged)
+		}
+	})
+}
+
+func TestFolderCancellationBoundsActiveIndexCleanup(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		exchange := t.TempDir()
+		a, root := folderFixture(t)
+		b, _ := folderFixture(t)
+		configureTest(t, a, exchange)
+		configureTest(t, b, exchange)
+		writeFolderTest(t, root, "notes/new.md", "incoming")
+		runFolderTest(t, a)
+
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		b.Changed = func(refresh context.Context, scope RefreshScope) RefreshScope {
+			cancel()
+			time.Sleep(time.Second)
+			if refresh.Err() != nil {
+				t.Fatal("cancellation hid the installed file immediately")
+			}
+			time.Sleep(30 * time.Second)
+			if refresh.Err() == nil {
+				t.Fatal("index kept the long import budget after cancellation")
+			}
+			return scope
+		}
+		if result, err := b.Sync(ctx); err != context.Canceled || !result.Partial {
+			t.Fatalf("canceled import: %+v, %v", result, err)
+		}
+	})
+}
+
+func TestFolderRestartDuringIndexRetriesInstalledFiles(t *testing.T) {
+	exchange := t.TempDir()
+	a, root := folderFixture(t)
+	b, _ := folderFixture(t)
+	configureTest(t, a, exchange)
+	writeFolderTest(t, root, "courses/pilot/course.json", `{"id":"pilot"}`)
+	runFolderTest(t, a)
+	if _, err := b.Configure(t.Context(), Settings{Kind: "folder", LocalFolder: exchange, Auto: true}); err != nil {
+		t.Fatal(err)
+	}
+	b.Changed = func(context.Context, RefreshScope) RefreshScope { panic("interrupted index") }
+	if first, err := b.SyncFolderOnResume(t.Context()); err == nil || !first.Partial {
+		t.Fatalf("interrupted refresh reported success: %+v, %v", first, err)
+	}
+	var indexed bool
+	restarted := &Service{Roots: b.Roots, Changed: func(_ context.Context, scope RefreshScope) RefreshScope {
+		indexed = scope.Library
+		return RefreshScope{}
+	}}
+	if retry := runFolderTest(t, restarted); retry.Partial || retry.Downloaded != 0 || !indexed {
+		t.Fatalf("lost pending refresh: %+v, indexed=%v", retry, indexed)
+	}
+}
+
 func TestFolderSyncPreservesCourseAndConcurrentEdits(t *testing.T) {
 	ctx := context.Background()
 	remote := t.TempDir()

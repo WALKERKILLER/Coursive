@@ -476,7 +476,13 @@ func (l *Library) reindex(ctx context.Context, repair bool) (int, error) {
 	if err != nil {
 		return count, err
 	}
-	return count + l.reindexSchedule(ctx) + l.reindexActivity(ctx) + l.reindexQuizzes(ctx), nil
+	// The tail phases report a zero count instead of an error when the context
+	// is already dead, so a deadline landing here must still fail the reindex.
+	count += l.reindexSchedule(ctx) + l.reindexActivity(ctx) + l.reindexQuizzes(ctx)
+	if err := ctx.Err(); err != nil {
+		return count, err
+	}
+	return count, nil
 }
 
 // RemoveAsset deletes the local files of one artifact kind for a lecture and

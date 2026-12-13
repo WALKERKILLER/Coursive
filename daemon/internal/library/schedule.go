@@ -101,6 +101,9 @@ func (l *Library) reindexSchedule(ctx context.Context) int {
 	}
 	n := 0
 	for _, it := range f.Items {
+		if ctx.Err() != nil {
+			break
+		}
 		if it.ID != "" && it.DueDate != "" && l.Store.PutScheduleItem(ctx, it) == nil {
 			n++
 		}
