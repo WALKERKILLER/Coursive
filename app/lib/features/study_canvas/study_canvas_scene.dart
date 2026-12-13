@@ -456,6 +456,11 @@ extension _CanvasScene on StudyCanvasState {
     CanvasRasterBudget budget, {
     required bool preview,
   }) {
+    // Overview never snapshots history. Replay the visible sequence once
+    // without slicing it or measuring a bitmap that cannot be used.
+    if (_visibility.overview) {
+      return CustomPaint(painter: _InkScene(ink, stage, _visibility.pictures));
+    }
     const stride = CanvasInkPictures.batchSize;
     final tail = ink.length ~/ stride * stride;
     final history = ink.take(tail).toList();
@@ -473,7 +478,6 @@ extension _CanvasScene on StudyCanvasState {
             child: _StoredInkLayer(
               painter: _InkScene(history, area, _visibility.pictures),
               cache:
-                  !_visibility.overview &&
                   budget.fullResolutionInk(area.size, d.zoom, preview: preview) &&
                   (preview ? history.length >= stride : d.inkPointCount >= 50000),
               pixelRatio: budget.pixelRatio * d.zoom,
