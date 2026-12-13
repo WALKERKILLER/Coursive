@@ -191,6 +191,9 @@ export const zhCN: Dict = {
     more: '其他格式（{n}）',
     recommended: '推荐',
     all: '在 GitHub 上查看全部版本',
+    qrLabel: '显示 Android 安装包的二维码',
+    qrTitle: '用手机扫码下载',
+    qrHint: '扫到的就是这个页面上的那个 Android 安装包。',
     unavailableRelease: '暂时读不到最新版本，请到 GitHub 下载。',
     platforms: {
       windows: { name: 'Windows', note: '' },

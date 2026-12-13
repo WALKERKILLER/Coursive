@@ -189,6 +189,9 @@ export const en = {
     more: 'Other formats ({n})',
     recommended: 'Recommended',
     all: 'All releases on GitHub',
+    qrLabel: 'Show a QR code for the Android package',
+    qrTitle: 'Scan with your phone',
+    qrHint: 'The code opens the same Android file this page would download.',
     unavailableRelease: 'Unable to load the latest release. Download it from GitHub.',
     platforms: {
       windows: { name: 'Windows', note: '' },
