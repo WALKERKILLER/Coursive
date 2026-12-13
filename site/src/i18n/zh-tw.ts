@@ -191,6 +191,9 @@ export const zhTW: Dict = {
     more: '其他格式（{n}）',
     recommended: '推薦',
     all: '在 GitHub 上查看所有版本',
+    qrLabel: '顯示 Android 安裝包的 QR Code',
+    qrTitle: '用手機掃碼下載',
+    qrHint: '掃到的就是這個頁面上的那個 Android 安裝包。',
     unavailableRelease: '暫時讀不到最新版本，請到 GitHub 下載。',
     platforms: {
       windows: { name: 'Windows', note: '' },
