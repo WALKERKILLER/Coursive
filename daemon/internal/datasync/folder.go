@@ -149,7 +149,7 @@ func (s *Service) configureFolder(ctx context.Context, in Settings) (Status, err
 		return Status{}, err
 	}
 	s.mu.Lock()
-	c.PendingLibraryRoot, c.PendingAssistant = s.cfg.PendingLibraryRoot, s.cfg.PendingAssistant
+	c.refreshState = s.cfg.refreshState
 	if s.cfg.configured() && s.cfg.LocalFolder == c.LocalFolder && s.cfg.URL == c.URL && (c.URL == "" || s.cfg.Folder == c.Folder && s.cfg.User == c.User) {
 		c.Base, c.Last, c.PendingSave = s.cfg.Base, s.cfg.Last, s.cfg.PendingSave
 		if in.RestoreBridge {
@@ -224,13 +224,14 @@ func (s *Service) syncFolder(ctx context.Context) (Result, error) {
 	}
 	s.mu.Lock()
 	c := s.cfg
+	pending := s.pendingRefreshLocked()
 	s.mu.Unlock()
 	// Complete an interrupted reader refresh before scanning the next generation.
-	if c.PendingAssistant {
+	if pending != (RefreshScope{}) {
 		if err := checkReady(); err != nil {
 			return result, err
 		}
-		if failed := s.RefreshFiles(ctx, RefreshScope{}, syncIndexTimeout); failed.Assistant || failed.Library {
+		if failed := s.refreshFiles(ctx, RefreshScope{}, syncIndexTimeout); failed != (RefreshScope{}) {
 			return result, nil
 		}
 	}
@@ -643,6 +644,13 @@ func (s *Service) syncFolder(ctx context.Context) (Result, error) {
 						return err
 					}
 				}
+				// Persist invalidation before the first replacement in each
+				// scope, even if the process exits before apply returns.
+				incoming := arrived
+				incoming.recordFile(p)
+				if incoming != arrived && s.Changed != nil {
+					s.savePendingRefresh(incoming, false)
+				}
 				if v.Deleted != 0 {
 					if e = removeWorkingFile(abs); e != nil && !os.IsNotExist(e) {
 						return e
@@ -664,7 +672,7 @@ func (s *Service) syncFolder(ctx context.Context) (Result, error) {
 					result.Downloaded++
 					result.Bytes += v.Size
 				}
-				arrived.recordFile(p)
+				arrived = incoming
 			}
 			next[p] = v
 		}
@@ -680,7 +688,7 @@ func (s *Service) syncFolder(ctx context.Context) (Result, error) {
 	if checkRoots() == nil {
 		// Even a partial apply must refresh the index; cancellation must not hide
 		// already installed files. The original error still reaches the caller.
-		failed = s.RefreshFiles(ctx, arrived, syncIndexTimeout)
+		failed = s.refreshFiles(ctx, arrived, syncIndexTimeout)
 	}
 	if e != nil {
 		result.Partial = result.Partial || changed
@@ -712,7 +720,9 @@ func (s *Service) syncFolder(ctx context.Context) (Result, error) {
 			// MergeLearningState writes the index and notifies its readers
 			// directly. Only the legacy state adapter relies on Changed.
 			if did && s.MergeLearningState == nil {
-				s.RefreshFiles(ctx, RefreshScope{Library: true}, syncIndexTimeout)
+				if s.refreshFiles(ctx, RefreshScope{Library: true}, syncIndexTimeout).Library {
+					return result, nil
+				}
 			}
 		}
 	}

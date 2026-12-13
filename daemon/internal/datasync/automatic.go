@@ -94,7 +94,7 @@ func (s *Service) scheduleSyncLocked(ctx context.Context, pending *pendingSync, 
 }
 
 func (s *Service) automaticSyncDueLocked(pending *pendingSync) bool {
-	if !s.cfg.FullLibrary || !s.cfg.Auto || !s.cfg.configured() {
+	if !s.cfg.FullLibrary || !s.cfg.Auto || !s.cfg.configured() || s.indexPausedLocked() {
 		return false
 	}
 	if pending != nil {

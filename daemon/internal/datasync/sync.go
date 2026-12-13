@@ -108,7 +108,7 @@ func (s *Service) sync(ctx context.Context, admit func() bool) (Result, error) {
 	defer s.runMu.Unlock()
 	s.mu.Lock()
 	s.loadLocked()
-	if admit != nil && !admit() {
+	if admit != nil && (s.indexPausedLocked() || !admit()) {
 		s.mu.Unlock()
 		return Result{}, nil
 	}
@@ -132,6 +132,7 @@ func (s *Service) sync(ctx context.Context, admit func() bool) (Result, error) {
 	}
 	generation := s.saveGeneration
 	s.running = true
+	s.indexRemaining = syncIndexTimeout
 	s.mu.Unlock()
 	s.setProgress(&Progress{Step: "连接同步资料库"})
 	res, err := s.transfer(ctx, admit != nil)
@@ -142,7 +143,11 @@ func (s *Service) sync(ctx context.Context, admit func() bool) (Result, error) {
 	s.mu.Lock()
 	s.running, s.progress = false, nil
 	if s.pendingRefreshLocked() != (RefreshScope{}) {
-		res.Errors = append(res.Errors, "已接收的资料或会话尚未刷新，下一次同步会重试")
+		if s.indexPausedLocked() && res.Error == "" {
+			res.Error = "资料库索引多次超时，已暂停自动同步。请手动同步以重试索引。"
+		} else {
+			res.Errors = append(res.Errors, "已接收的资料或会话尚未刷新，下一次同步会重试")
+		}
 		res.Partial = true
 	}
 	if err == nil && !res.Partial && generation == s.saveGeneration {

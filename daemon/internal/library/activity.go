@@ -59,6 +59,9 @@ func (l *Library) reindexActivity(ctx context.Context) int {
 	}
 	var rows []store.ActivityRow
 	for _, rel := range files {
+		if ctx.Err() != nil {
+			return 0
+		}
 		var f struct {
 			Rows []store.ActivityRow `json:"rows"`
 		}
@@ -78,6 +81,9 @@ func (l *Library) reindexActivity(ctx context.Context) int {
 	})
 	n := 0
 	for _, r := range rows {
+		if ctx.Err() != nil {
+			break
+		}
 		if l.Store.PutActivity(ctx, r) == nil {
 			n++
 		}

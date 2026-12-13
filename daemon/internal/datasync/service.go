@@ -27,6 +27,7 @@ const (
 
 	receivedRefreshTimeout = 30 * time.Second
 	syncIndexTimeout       = 10 * time.Minute
+	maxIndexTimeouts       = 3
 )
 
 var (
@@ -68,7 +69,10 @@ type Service struct {
 	saveGeneration uint64
 	lastPoll       time.Time
 	runMu          operationGate // serialize transfers and connection changes
-	refreshMu      sync.Mutex    // serialize reader refreshes
+
+	indexRemaining   time.Duration // shared by all indexing under the current sync gate
+	confirmedWaiters int
+	cancelSyncIndex  context.CancelFunc
 }
 
 type RefreshScope struct {
@@ -123,12 +127,33 @@ func (s *Service) WithLibraryWrite(write func() error) error {
 	return write()
 }
 
+// A confirmed write may interrupt a retryable sync index, never the file
+// installation or another confirmed operation. Queue before checking the
+// index so a waiter arriving during installation also gets priority.
+func (s *Service) acquireConfirmed(ctx context.Context) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	s.mu.Lock()
+	s.confirmedWaiters++
+	cancel := s.cancelSyncIndex
+	s.mu.Unlock()
+	if cancel != nil {
+		cancel()
+	}
+	err := s.runMu.acquire(ctx)
+	s.mu.Lock()
+	s.confirmedWaiters--
+	s.mu.Unlock()
+	return err
+}
+
 // WaitForLibraryWrite lets a confirmed material operation follow a short sync
 // round. Long-running syncs still return a retryable conflict.
 func (s *Service) WaitForLibraryWrite(ctx context.Context, write func() error) error {
 	wait, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
-	if err := s.runMu.acquire(wait); err != nil {
+	if err := s.acquireConfirmed(wait); err != nil {
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
@@ -144,21 +169,28 @@ type config struct {
 	Kind        string `json:"kind,omitempty"`
 	LocalFolder string `json:"local_folder,omitempty"`
 
-	BridgeURL          string           `json:"bridge_url,omitempty"`
-	BridgeToken        string           `json:"bridge_token_sealed,omitempty"`
-	URL                string           `json:"url,omitempty"`
-	User               string           `json:"user,omitempty"`
-	Pass               string           `json:"pass_sealed,omitempty"`
-	Folder             string           `json:"folder,omitempty"`
-	Auto               bool             `json:"auto"`
-	Media              bool             `json:"media"`
-	DeviceID           string           `json:"device_id,omitempty"`
-	Base               map[string]Entry `json:"base,omitempty"` // what both sides last agreed on
-	StateHash          string           `json:"state_hash,omitempty"`
-	Last               *Result          `json:"last,omitempty"`
-	PendingLibraryRoot string           `json:"pending_library_refresh,omitempty"`
-	PendingAssistant   bool             `json:"pending_assistant_refresh,omitempty"`
-	Video              *bool            `json:"video,omitempty"`
+	BridgeURL   string           `json:"bridge_url,omitempty"`
+	BridgeToken string           `json:"bridge_token_sealed,omitempty"`
+	URL         string           `json:"url,omitempty"`
+	User        string           `json:"user,omitempty"`
+	Pass        string           `json:"pass_sealed,omitempty"`
+	Folder      string           `json:"folder,omitempty"`
+	Auto        bool             `json:"auto"`
+	Media       bool             `json:"media"`
+	DeviceID    string           `json:"device_id,omitempty"`
+	Base        map[string]Entry `json:"base,omitempty"` // what both sides last agreed on
+	StateHash   string           `json:"state_hash,omitempty"`
+	Last        *Result          `json:"last,omitempty"`
+	refreshState
+	Video *bool `json:"video,omitempty"`
+}
+
+// These local reader obligations survive connection changes.
+type refreshState struct {
+	PendingLibraryRoot string `json:"pending_library_refresh,omitempty"`
+	PendingCanvasRoot  string `json:"pending_canvas_refresh,omitempty"`
+	PendingAssistant   bool   `json:"pending_assistant_refresh,omitempty"`
+	IndexTimeouts      int    `json:"index_timeouts,omitempty"`
 }
 
 func (c config) configured() bool {
@@ -302,27 +334,30 @@ func (s *Service) publish(kind string, data any) {
 func (s *Service) pendingRefreshLocked() RefreshScope {
 	return RefreshScope{
 		Library:   s.cfg.PendingLibraryRoot == filepath.Clean(s.Roots.Library),
+		Canvases:  s.cfg.PendingCanvasRoot == filepath.Clean(s.Roots.Library),
 		Assistant: s.cfg.PendingAssistant,
 	}
 }
 
-// RefreshFiles refreshes installed files and retries failed local work.
-// budget bounds the library index phase; a non-positive budget falls back to
-// the ordinary cleanup window.
-func (s *Service) RefreshFiles(ctx context.Context, arrived RefreshScope, budget time.Duration) RefreshScope {
+func (s *Service) indexPausedLocked() bool {
+	return s.cfg.IndexTimeouts >= maxIndexTimeouts && s.pendingRefreshLocked().Library
+}
+
+// refreshFiles runs synchronously under the caller's operation gate. This
+// keeps installation, pending work and manifest publication in one round.
+func (s *Service) refreshFiles(ctx context.Context, arrived RefreshScope, budget time.Duration) RefreshScope {
 	if s.Changed == nil {
 		return RefreshScope{}
 	}
-	s.refreshMu.Lock()
-	defer s.refreshMu.Unlock()
 	s.mu.Lock()
 	s.loadLocked()
 	pending := s.pendingRefreshLocked()
+	syncing := s.running
 	s.mu.Unlock()
 	scope := RefreshScope{
 		Library:   pending.Library || arrived.Library,
 		Assistant: pending.Assistant || arrived.Assistant,
-		Canvases:  arrived.Canvases,
+		Canvases:  pending.Canvases || arrived.Canvases,
 	}
 	if scope == (RefreshScope{}) {
 		return scope
@@ -331,26 +366,45 @@ func (s *Service) RefreshFiles(ctx context.Context, arrived RefreshScope, budget
 	if err != nil {
 		return scope
 	}
+	if scope.Library && pending != scope {
+		pending = scope
+		s.savePendingRefresh(pending, false)
+	}
+	failed, timedOut := s.refreshReaders(ctx, scope, syncing, budget)
+	if (failed != pending || timedOut) && checkRoots() == nil {
+		s.savePendingRefresh(failed, timedOut)
+	}
+	return failed
+}
+
+func (s *Service) refreshReaders(ctx context.Context, scope RefreshScope, syncing bool, budget time.Duration) (RefreshScope, bool) {
 	timeout := receivedRefreshTimeout
-	if scope.Library {
-		if budget <= 0 {
-			budget = receivedRefreshTimeout
-		}
+	if scope.Library && ctx.Err() == nil && budget > 0 {
 		timeout = budget
-		// A restart during indexing leaves identical files on disk. Record
-		// the work before starting so an unchanged round will retry it.
-		if !pending.Library || pending.Assistant != scope.Assistant {
-			pending.Library, pending.Assistant = true, scope.Assistant
-			s.savePendingRefresh(pending)
-		}
-		s.setProgress(&Progress{Step: "更新资料库索引"})
-		if ctx.Err() != nil {
-			timeout = receivedRefreshTimeout
+		if syncing {
+			timeout = min(budget, s.indexRemaining)
 		}
 	}
 	// Already installed files still need to be visible after cancellation.
 	refresh, cancel := context.WithTimeout(context.WithoutCancel(ctx), timeout)
 	defer cancel()
+	if syncing && scope.Library {
+		s.setProgress(&Progress{Step: "更新资料库索引"})
+		s.mu.Lock()
+		if s.confirmedWaiters > 0 {
+			s.mu.Unlock()
+			return scope, false
+		}
+		s.cancelSyncIndex = cancel
+		s.mu.Unlock()
+		start := time.Now()
+		defer func() {
+			s.indexRemaining -= time.Since(start)
+			s.mu.Lock()
+			s.cancelSyncIndex = nil
+			s.mu.Unlock()
+		}()
+	}
 	if timeout > receivedRefreshTimeout {
 		// Shutdown gives an active import only the ordinary cleanup window.
 		stop := context.AfterFunc(ctx, func() {
@@ -363,19 +417,33 @@ func (s *Service) RefreshFiles(ctx context.Context, arrived RefreshScope, budget
 		defer stop()
 	}
 	failed := s.Changed(refresh, scope)
-	if failed != pending && checkRoots() == nil {
-		s.savePendingRefresh(failed)
+	if scope.Library && refresh.Err() != nil {
+		failed.Library = true
 	}
-	return failed
+	timedOut := syncing && scope.Library && refresh.Err() == context.DeadlineExceeded && ctx.Err() == nil
+	return failed, timedOut
 }
 
-func (s *Service) savePendingRefresh(scope RefreshScope) {
+func (s *Service) savePendingRefresh(scope RefreshScope, timedOut bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	prior := s.pendingRefreshLocked()
 	if scope.Library {
 		s.cfg.PendingLibraryRoot = filepath.Clean(s.Roots.Library)
-	} else if s.pendingRefreshLocked().Library {
+		if !prior.Library {
+			s.cfg.IndexTimeouts = 0
+		}
+		if timedOut {
+			s.cfg.IndexTimeouts++
+		}
+	} else if prior.Library {
 		s.cfg.PendingLibraryRoot = ""
+		s.cfg.IndexTimeouts = 0
+	}
+	if scope.Canvases {
+		s.cfg.PendingCanvasRoot = filepath.Clean(s.Roots.Library)
+	} else if prior.Canvases {
+		s.cfg.PendingCanvasRoot = ""
 	}
 	s.cfg.PendingAssistant = scope.Assistant
 	s.saveLocked()
@@ -524,10 +592,7 @@ func (s *Service) Disconnect() error {
 	defer s.runMu.Unlock()
 	s.mu.Lock()
 	s.loadLocked()
-	next := config{
-		DeviceID: s.cfg.DeviceID, Folder: "Coursive", PendingLibraryRoot: s.cfg.PendingLibraryRoot,
-		PendingAssistant: s.cfg.PendingAssistant,
-	}
+	next := config{DeviceID: s.cfg.DeviceID, Folder: "Coursive", refreshState: s.cfg.refreshState}
 	err := s.installConnectionLocked(next, "")
 	s.mu.Unlock()
 	if err != nil {
