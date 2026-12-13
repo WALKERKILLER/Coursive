@@ -25,7 +25,7 @@ Since [decision 0034](0034-v3-manifests-install-in-the-assistant-host.md) the as
 
 Chosen option: A.
 
-- **API Version** is the semver of the manifest shape (`HOST_API_VERSION`, now `3.0.0`). A package declares the range it builds against in `coursive.api`; a host refuses a package whose range it does not satisfy and says why.
+- **API Version** is the semver of the manifest shape (`HOST_API_VERSION` in [the host](../../agent/src/plugins.mjs)). A package declares the range it builds against in `coursive.api`; a host refuses a package whose range it does not satisfy and says why.
 - **Minimum Host Version** of a package is the first host release whose API version satisfies its range; `validate-plugin.mjs --host` checks a release ahead of time, and release notes name the API version each release carries.
 - Inside a major, the API only adds optional fields, node types, slot targets, result forms or permissions. Removing a field, narrowing a value set or changing a meaning is a new major.
 - The previous major is deprecated, not removed: v1 (`engine`) packages keep installing and running. Removal happens only in a major host release announced at least one minor release ahead, while the validator names the v3 home of every v1 field.

@@ -113,7 +113,7 @@ From the provider to the daemon:
 | `vault.delete` | `{key}` → `{}` |
 | `notify` | `{state}`: sign-in state changed (for example a session expired) |
 
-- `capabilities` lists optional method groups (`slides`, `courseware`, `lms`). The daemon never calls a group that was not announced.
+- `capabilities` lists optional method groups (`slides`, `courseware`, `lms` and [URL import and subtitle groups](0042-learning-selections-and-plugin-services.md#optional-source-capabilities)). The daemon never calls a group that was not announced.
 - A returned `url` may point at `127.0.0.1` on a port the provider listens on, for platforms whose content is reachable only through the provider's own session or network gateway. The daemon fetches it like any other address; the provider binds loopback only and rejects requests without the per-run path token it generated.
 - Errors use JSON-RPC error objects with a user-facing `message` that starts with 无法, plus `data.kind`: `auth_required`, `rate_limited` (with `retryAfterSec`), `unavailable` or `invalid`.
 

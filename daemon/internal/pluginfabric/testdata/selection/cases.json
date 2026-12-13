@@ -1,0 +1,284 @@
+[
+  {
+    "name": "markdown",
+    "valid": true,
+    "value": {
+      "kind": "markdown",
+      "card_id": "note-1",
+      "quote": "🌱词",
+      "utf16_range": [
+        3,
+        6
+      ]
+    }
+  },
+  {
+    "name": "pdf",
+    "valid": true,
+    "value": {
+      "kind": "pdf",
+      "card_id": "paper",
+      "quote": "test",
+      "utf16_range": [
+        0,
+        4
+      ],
+      "page": 14,
+      "rects": [
+        [
+          0,
+          0.5,
+          0.2,
+          0.1
+        ],
+        [
+          0.3,
+          0.5,
+          0.7,
+          0.1
+        ]
+      ]
+    }
+  },
+  {
+    "name": "subtitle",
+    "valid": true,
+    "value": {
+      "kind": "subtitle",
+      "card_id": "captions",
+      "quote": "test",
+      "media_ref": "media:1",
+      "start_ms": 0,
+      "end_ms": 1320,
+      "sentence": "A test."
+    }
+  },
+  {
+    "name": "split-surrogate",
+    "valid": false,
+    "value": {
+      "kind": "markdown",
+      "card_id": "note-1",
+      "quote": "🌱词",
+      "utf16_range": [
+        3,
+        5
+      ]
+    }
+  },
+  {
+    "name": "extra-data",
+    "valid": false,
+    "value": {
+      "kind": "markdown",
+      "card_id": "note-1",
+      "quote": "🌱词",
+      "utf16_range": [
+        3,
+        6
+      ],
+      "document": "private"
+    }
+  },
+  {
+    "name": "wrong-type",
+    "valid": false,
+    "value": {
+      "kind": "markdown",
+      "card_id": "note-1",
+      "quote": "🌱词",
+      "utf16_range": [
+        false,
+        3
+      ]
+    }
+  },
+  {
+    "name": "null-offset",
+    "valid": false,
+    "value": {
+      "kind": "markdown",
+      "card_id": "note-1",
+      "quote": "🌱词",
+      "utf16_range": [
+        null,
+        3
+      ]
+    }
+  },
+  {
+    "name": "mixed",
+    "valid": false,
+    "value": {
+      "kind": "markdown",
+      "card_id": "note-1",
+      "quote": "🌱词",
+      "utf16_range": [
+        3,
+        6
+      ],
+      "page": 1
+    }
+  },
+  {
+    "name": "zero-page",
+    "valid": false,
+    "value": {
+      "kind": "pdf",
+      "card_id": "paper",
+      "quote": "test",
+      "utf16_range": [
+        0,
+        4
+      ],
+      "page": 0,
+      "rects": [
+        [
+          0,
+          0.5,
+          0.2,
+          0.1
+        ],
+        [
+          0.3,
+          0.5,
+          0.7,
+          0.1
+        ]
+      ]
+    }
+  },
+  {
+    "name": "missing-boxes",
+    "valid": false,
+    "value": {
+      "kind": "pdf",
+      "card_id": "paper",
+      "quote": "test",
+      "utf16_range": [
+        0,
+        4
+      ],
+      "page": 14,
+      "rects": []
+    }
+  },
+  {
+    "name": "outside",
+    "valid": false,
+    "value": {
+      "kind": "pdf",
+      "card_id": "paper",
+      "quote": "test",
+      "utf16_range": [
+        0,
+        4
+      ],
+      "page": 14,
+      "rects": [
+        [
+          0.8,
+          0,
+          0.3,
+          1
+        ]
+      ]
+    }
+  },
+  {
+    "name": "zero-width",
+    "valid": false,
+    "value": {
+      "kind": "pdf",
+      "card_id": "paper",
+      "quote": "test",
+      "utf16_range": [
+        0,
+        4
+      ],
+      "page": 14,
+      "rects": [
+        [
+          0,
+          0,
+          0,
+          1
+        ]
+      ]
+    }
+  },
+  {
+    "name": "null-box",
+    "valid": false,
+    "value": {
+      "kind": "pdf",
+      "card_id": "paper",
+      "quote": "test",
+      "utf16_range": [
+        0,
+        4
+      ],
+      "page": 14,
+      "rects": [
+        [
+          null,
+          0,
+          1,
+          1
+        ]
+      ]
+    }
+  },
+  {
+    "name": "reversed",
+    "valid": false,
+    "value": {
+      "kind": "subtitle",
+      "card_id": "captions",
+      "quote": "test",
+      "media_ref": "media:1",
+      "start_ms": 2000,
+      "end_ms": 1320,
+      "sentence": "A test."
+    }
+  },
+  {
+    "name": "remote",
+    "valid": false,
+    "value": {
+      "kind": "subtitle",
+      "card_id": "captions",
+      "quote": "test",
+      "media_ref": "https://example.org",
+      "start_ms": 0,
+      "end_ms": 1320,
+      "sentence": "A test."
+    }
+  },
+  {
+    "name": "unrelated",
+    "valid": false,
+    "value": {
+      "kind": "subtitle",
+      "card_id": "captions",
+      "quote": "test",
+      "media_ref": "media:1",
+      "start_ms": 0,
+      "end_ms": 1320,
+      "sentence": "different"
+    }
+  },
+  {
+    "name": "unsafe-number",
+    "valid": false,
+    "value": {
+      "kind": "subtitle",
+      "card_id": "captions",
+      "quote": "test",
+      "media_ref": "media:1",
+      "start_ms": 0,
+      "end_ms": 9007199254740992,
+      "sentence": "A test."
+    }
+  }
+]

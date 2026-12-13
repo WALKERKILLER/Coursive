@@ -17,6 +17,10 @@ import 'plugin_actions.dart';
 const uiSlotCatalog = {
   'course.detail.sections': UiSlotMode.list,
   'canvas.toolbar.tools': UiSlotMode.list,
+  'selection.actions': UiSlotMode.list,
+  'canvas.card.actions': UiSlotMode.list,
+  'canvas.card.renderer': UiSlotMode.keyed,
+  'canvas.overlay': UiSlotMode.list,
 };
 
 /// A host surface that takes view patches from the plugin views inside it, such

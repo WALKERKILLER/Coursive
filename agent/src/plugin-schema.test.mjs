@@ -92,3 +92,33 @@ test("a valid manifest has no problems", async () => {
 	assert.equal(insidePackage("agent/index.mjs"), true);
 	assert.equal(insidePackage("./agent/index.mjs"), false);
 });
+
+test("selection contexts accept only the current passage and its coordinates", async () => {
+	const { validSelection } = await import("./selection-context.mjs");
+	for (const c of await readJSON(FIXTURES + "selection/cases.json")) {
+		assert.equal(validSelection(c.value), c.valid, c.name);
+	}
+});
+
+test("host normalizes service ranges and namespaces renderer keys", async () => {
+	const { validateManifest, SLOT_TARGETS } = await import("./plugins.mjs");
+	const { SOURCE_CAPABILITIES } = await import("./plugin-manifest.mjs");
+	const defs = (await readJSON(SCHEMA)).$defs;
+	assert.deepEqual(Object.keys(SLOT_TARGETS), defs.slot.allOf[1].properties.target.enum);
+	assert.deepEqual(SOURCE_CAPABILITIES, defs.source.properties.capabilities.items.enum);
+	const m = validateManifest(await readJSON(FIXTURES + "valid-learning.json"));
+	assert.deepEqual(m.requires, [
+		{ service: "speech.speak", version: "^1", optional: false },
+		{ service: "document.parse", version: "^1", optional: true },
+	]);
+	assert.equal(m.contributes.slots[2].key, "minimal/renderer2");
+});
+
+test("the host retains an exact 3.0 pin and refuses future API versions", async () => {
+	const { validateManifest } = await import("./plugins.mjs");
+	const pkg = await readJSON(FIXTURES + "valid-minimal.json");
+	pkg.coursive.api = "3.0.0";
+	assert.equal(validateManifest(pkg).api, "3.0.0");
+	pkg.coursive.api = "^3.2.0";
+	assert.throws(() => validateManifest(pkg), /插件接口/);
+});

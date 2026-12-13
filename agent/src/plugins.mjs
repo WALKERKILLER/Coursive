@@ -13,12 +13,12 @@ import { extname, isAbsolute, join, normalize, relative, resolve, sep } from "no
 import { fileURLToPath } from "node:url";
 import { loadPluginModule } from "./plugin-module.mjs";
 import { promisify } from "node:util";
-import { problems, satisfiesApi, trimDotSlash } from "./plugin-manifest.mjs";
+import { problems, requirement, hostSupportsApi, SLOT_TARGETS, trimDotSlash } from "./plugin-manifest.mjs";
 
 export const PLUGIN_API_VERSION = "1.1.0";
 // The manifest API a v3 package (`coursive.api`, docs/specs/0031-plugin-fabric-core.md)
 // is checked against. A v1 package keeps `engine` against PLUGIN_API_VERSION.
-export const HOST_API_VERSION = "3.0.0";
+export const HOST_API_VERSION = "3.1.0";
 
 export const PERMISSIONS = {
 	"library.read": "读取课程资料",
@@ -33,10 +33,7 @@ export const PERMISSIONS = {
 export const CATEGORIES = { notes: "笔记", visualize: "可视化", review: "复习", programming: "编程", connector: "连接器", tutor: "学习方式", assignment: "作业" };
 export const SURFACES = ["note.toolbar", "lecture.menu", "course.menu", "schedule.item", "assignment.actions", "composer.plus"];
 const SCOPES = ["note", "course", "library", "schedule"];
-// Slot targets the app has an outlet for, with the mode the host gives each
-// (docs/specs/0032-ui-extension-protocol.md, uiSlotCatalog in
-// app/lib/core/ui_slots.dart). An entry for any other target would never show.
-export const SLOT_TARGETS = { "course.detail.sections": "list", "canvas.toolbar.tools": "list" };
+export { SLOT_TARGETS };
 
 const bad = (message, status = 400) => Object.assign(new Error(message), { status });
 const PRIVATE = 0o600;
@@ -364,7 +361,7 @@ function manifestV3(pkg) {
 	const first = problems(pkg)[0];
 	if (first) throw bad(`${first.path}：${first.message}${first.hint ? `。${first.hint}` : ""}`);
 	const m = pkg.coursive;
-	if (!satisfiesApi(m.api, HOST_API_VERSION)) throw Object.assign(bad(`需要插件接口 ${m.api}，当前为 ${HOST_API_VERSION}`), { incompatible: true });
+	if (!hostSupportsApi(m.api, HOST_API_VERSION)) throw Object.assign(bad(`需要插件接口 ${m.api}，当前为 ${HOST_API_VERSION}`), { incompatible: true });
 	const base = basics(pkg, m);
 	const runtime = list(m.runtime, "runtime");
 	for (const r of runtime) if (r.kind !== "pi" && !r.optional) throw bad(`此版本不能运行 ${r.kind} 运行时；去掉它，或标为 optional`);
@@ -444,7 +441,7 @@ function manifestV3(pkg) {
 		if (!mode) throw bad(`slots「${e.id}」的 target 应为 ${Object.keys(SLOT_TARGETS).join("、")} 之一`);
 		if (e.mode !== undefined && e.mode !== mode) throw bad(`插槽 ${e.target} 的模式是 ${mode}，slots「${e.id}」写的是 ${e.mode}`);
 		if (e.priority !== undefined && !Number.isInteger(e.priority)) throw bad(`slots「${e.id}」的 priority 应为整数`);
-		return { id: e.id, target: e.target, mode, order: e.order ?? 100, priority: e.priority ?? 0, document: document(e.document, `slots「${e.id}」`) };
+		return { id: e.id, target: e.target, mode, ...(mode === "keyed" ? { key: `${m.id}/${e.id}` } : {}), order: e.order ?? 100, priority: e.priority ?? 0, document: document(e.document, `slots「${e.id}」`) };
 	});
 	const pageIds = new Set(pages.map((p) => p.id));
 	const navigation = group("navigation").map((e) => {
@@ -459,7 +456,7 @@ function manifestV3(pkg) {
 		skills: list(pi?.skills, "runtime.skills").map((p) => relPath(trimDotSlash(p), "runtime.skills")),
 		web: web && web.split(sep).join("/"),
 		views,
-		requires: list(m.requires, "requires").map((x) => ({ service: x.service, version: x.version, optional: x.optional === true })),
+		requires: list(m.requires, "requires").map(requirement).map((x) => ({ service: x.service, version: x.version, optional: x.optional === true })),
 		provides: list(m.provides, "provides").map((x) => ({ service: x.service, version: x.version })),
 		// The v1 groups stay present and empty, so the app's v1 readers keep working.
 		contributes: { noteViews: [], actions, exporters: [], pages, blocks: [], slots, navigation },
@@ -612,7 +609,7 @@ export class PluginHost {
 		for (const e of Array.isArray(data?.plugins) ? data.plugins : []) {
 			if (!ID.test(e.id ?? "")) continue;
 			const v = (Array.isArray(e.versions) ? e.versions : [])
-				.filter((x) => typeof x?.version === "string" && (satisfiesApi(x.engine, HOST_API_VERSION) || engineSatisfied(x.engine)))
+				.filter((x) => typeof x?.version === "string" && (hostSupportsApi(x.engine, HOST_API_VERSION) || engineSatisfied(x.engine)))
 				.sort((a, b) => compareVersions(b.version, a.version))[0];
 			if (!v) continue;
 			const official = e.official === true;

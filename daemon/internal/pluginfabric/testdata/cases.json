@@ -69,6 +69,27 @@
       "file": "invalid-v1-manifest.json",
       "code": "api-missing",
       "path": "coursive.api"
+    },
+    {
+      "file": "valid-learning.json"
+    },
+    {
+      "file": "invalid-slot-mode.json",
+      "code": "slot-invalid",
+      "path": "coursive.contributes.slots[0].mode"
+    },
+    {
+      "file": "invalid-slot-target.json",
+      "code": "slot-invalid",
+      "path": "coursive.contributes.slots[0].target"
+    },
+    {
+      "file": "valid-media-source.json"
+    },
+    {
+      "file": "invalid-source-capabilities.json",
+      "code": "capability-invalid",
+      "path": "coursive.contributes.sources[0].capabilities"
     }
   ]
 }

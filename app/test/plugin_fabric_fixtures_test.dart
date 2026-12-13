@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:coursive/core/plugins.dart';
+import 'package:coursive/features/plugins/selection_context.dart';
+import 'package:coursive/features/plugins/plugin_contributions.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// The canonical plugin-manifest fixtures (docs/schemas/plugin-manifest.v3.schema.json).
@@ -79,6 +81,30 @@ void main() {
         expect(entry.id, isNotEmpty, reason: file);
         expect(entry.action, isNotEmpty, reason: file);
       }
+    }
+  });
+
+  test('learning slots and modes agree with the host catalog', () {
+    final dir = fixturesDir();
+    for (final file in ['valid-learning.json', 'invalid-slot-mode.json', 'invalid-slot-target.json']) {
+      final plugin = _manifest(dir, file)['coursive'] as Map<String, dynamic>;
+      for (final slot in plugin['contributes']['slots'] as List) {
+        final entry = PluginEntry(plugin, 'slots', slot as Map);
+        expect(uiSlotCatalog[entry.target]?.name == entry.mode, file == 'valid-learning.json', reason: file);
+        expect(slotContribution(entry) != null, file == 'valid-learning.json', reason: file);
+      }
+    }
+  });
+
+  test('selection contexts round trip only the selected passage', () {
+    final data = File('${fixturesDir().path}/selection/cases.json').readAsStringSync();
+    for (final c in jsonDecode(data) as List) {
+      final value = c['value'] as Map<String, dynamic>;
+      final selection = SelectionContext.parse(value);
+      expect(selection != null, c['valid'], reason: c['name'] as String);
+      if (selection == null) continue;
+      expect(selection.toJson(), value);
+      expect(() => selection.toJson()['quote'] = 'changed', throwsUnsupportedError);
     }
   });
 }

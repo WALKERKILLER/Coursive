@@ -151,7 +151,7 @@ To try a package in the app, turn on 允许第三方插件 and install it from i
 
 [Decision 0035](decisions/0035-plugin-api-versions-and-deprecation.md) is the policy:
 
-- **API Version** `3.0.0` is the manifest shape this guide describes. A package declares the range it builds against in `coursive.api` (`^3.0.0`); a host refuses a package whose range it does not satisfy, with the reason.
+- **API Version** `3.1.0` adds [learning selections, canvas slots and optional media source capabilities](specs/0042-learning-selections-and-plugin-services.md). Use `^3.1.0` for packages that need them. The host still accepts plugins pinned to `3.0.0`. A package declares the range it builds against in `coursive.api` (`^3.0.0`); a host refuses a package whose range it does not satisfy, with the reason.
 - **Minimum Host Version** for v3 packages is the first release that reads v3 manifests in the assistant host (#56). `validate-plugin.mjs --host x.y.z` answers whether a host would accept a range.
 - Within a major version, changes only add optional fields, node types, slot targets or permissions. Removing or changing the meaning of a field takes a new major.
 - v1 (`engine: ^1.0.0`) packages are deprecated, not removed. They keep installing and running until v1 support is removed in a major host release announced at least one minor release ahead, with the validator naming the v3 home of every v1 field.
