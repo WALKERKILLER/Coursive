@@ -429,8 +429,8 @@ class StudyCanvasState extends State<StudyCanvas>
   final _papers = StudyCanvasPapers();
   final _visibility = StudyViewportCulling();
   bool _pdfPageCard(StudyCard c) =>
-      _inlinePDF &&
       c.type == 'pdf' &&
+      _inlinePDF &&
       c.pdfColumn.isNotEmpty &&
       document!.cardById(c.pdfColumn)?.type == 'pdfdoc';
   final _cardHeaderActions = <String, GlobalKey>{};
@@ -497,6 +497,13 @@ class StudyCanvasState extends State<StudyCanvas>
   void _update(VoidCallback action) => setState(action);
   ValueNotifier<bool> get _pinching => _contacts.pinching;
   bool get _pdfPinching => _pinching.value;
+
+  void _releaseOverviewReaders() {
+    if (!_pdfPinching && _visibility.overview && _pdfBodies.isNotEmpty) {
+      _visibility.revision.value++;
+    }
+  }
+
   Rect? _marquee;
   final int _cardTextEpoch = 0;
   bool get _erasing => _contacts.role == CanvasGesture.inkErasing;
@@ -505,6 +512,7 @@ class StudyCanvasState extends State<StudyCanvas>
   @override
   void initState() {
     super.initState();
+    _pinching.addListener(_releaseOverviewReaders);
     WidgetsBinding.instance.addObserver(this);
     widget._player?.position.addListener(_lessonPosition);
     if (widget._player?.playing == true || widget.playheadMs > 0) _lessonPosition();
@@ -888,6 +896,7 @@ class StudyCanvasState extends State<StudyCanvas>
     _predictionExpiry?.cancel();
     unawaited(_stylusEvents?.cancel());
     _transform.dispose();
+    _pinching.removeListener(_releaseOverviewReaders);
     _visibility.dispose();
     _motion.dispose();
     _contacts.dispose();
