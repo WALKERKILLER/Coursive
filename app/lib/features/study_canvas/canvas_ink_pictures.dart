@@ -66,6 +66,14 @@ class CanvasInkPictures {
           samples + row.$1.points.length > maxPoints) {
         break;
       }
+      // Distant clusters can leave the viewport separately. Limit extra
+      // pictures for scattered input by keeping at least a quarter batch.
+      if (i - start >= batchSize ~/ 4 &&
+          ink[i - 1].$1.points.isNotEmpty &&
+          row.$1.points.isNotEmpty &&
+          !ink[i - 1].$1.bounds.inflate(128).overlaps(row.$1.bounds)) {
+        break;
+      }
       keys.add(key);
       samples += row.$1.points.length;
       row.$1.recordInk(canvas, dark: row.$2);

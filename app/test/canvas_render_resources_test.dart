@@ -12,14 +12,14 @@ import 'support/study_canvas.dart' as fixture;
 import 'support/study_ink.dart';
 
 class _Trace extends StudyStroke {
-  _Trace(String id, int n)
+  _Trace(String id, int n, {double x = 0})
     : super(
         id: id,
         layer: 'main',
         width: 2,
         color: 0xff000000,
         points: [
-          for (int i = 0; i < n; i++) InkPoint(Offset(i.toDouble(), 5), .7),
+          for (int i = 0; i < n; i++) InkPoint(Offset(x + i, 5), .7),
         ],
       );
   int paints = 0;
@@ -188,6 +188,37 @@ void main() {
       recorder.endRecording().dispose();
     },
   );
+
+  test('culling a distant group keeps unchanged strokes recorded', () {
+    final pictures = CanvasInkPictures();
+    final recorder = PictureRecorder();
+    final canvas = Canvas(recorder);
+    final near = [for (var i = 0; i < 40; i++) _Trace('near$i', 3)];
+    final far = [for (var i = 0; i < 40; i++) _Trace('far$i', 3, x: 2400)];
+    for (final rows in [[...near, ...far], near, far, [...near, ...far]]) {
+      pictures.paint(canvas, [for (final row in rows) (row, false)]);
+    }
+    recorder.endRecording().dispose();
+    pictures.clear();
+    expect([...near, ...far].map((row) => row.paints), everyElement(1));
+  });
+
+  test('scattered samples do not create a picture per stroke', () {
+    final pictures = CanvasInkPictures();
+    final recorder = PictureRecorder();
+    final canvas = Canvas(recorder);
+    final rows = [
+      for (int i = 0; i < CanvasInkPictures.batchSize; i++)
+        (_Trace('row$i', 3, x: i.isEven ? 0 : 2400), false),
+    ];
+    pictures.paint(canvas, rows);
+    pictures.paint(canvas, rows);
+    expect(pictures.length, lessThanOrEqualTo(4));
+    expect(pictures.points, rows.length * 3);
+    expect(rows.map((row) => row.$1.paints), everyElement(1));
+    recorder.endRecording().dispose();
+    pictures.clear();
+  });
 
   test('cached layers match source pixels across overlapping pens, edits and reordering', () async {
     final resources = CanvasInkPictures(maxPictures: 3, maxPoints: 200);
