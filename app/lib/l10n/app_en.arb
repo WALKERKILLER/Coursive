@@ -1,4 +1,8 @@
 {
+  "spaceImportFailed": "Could not import materials. Check file access and available storage.",
+  "spaceUnavailable": "Could not load spaces. Check the library connection and retry.",
+  "spaceDamaged": "The space ownership record is damaged. Restore spaces/ownership.json from a library backup and retry.",
+  "localCourseTeacher": "Instructor (optional)",
   "spaceCourses": "Courses",
   "spaceOCR": "Parsing documents",
   "homeFirstCourseLocal": "Materials, canvases and notes stay on this device",
@@ -10,7 +14,6 @@
   "localCourseSubmitWithVideos": "Create and import {count} file(s)",
   "localVideosPartialSaved": "The course and imported materials are saved. Resume from this file.",
   "localCourseCreateBody": "Enter a name. Add materials now or import them later.",
-  "spaceFilename": "File name",
   "spaceJobs": "Task center",
   "spaceAutomation": "Automation",
   "spaceLimit": "Each video must be 4 GiB or smaller",

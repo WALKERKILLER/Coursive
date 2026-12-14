@@ -131,6 +131,8 @@ class _UnifiedResultsState extends State<UnifiedResults> {
       'note' => (Icons.edit_note, l10n.searchKindNote),
       _ => (Icons.description_outlined, l10n.searchKindCourseware),
     };
+    final path = (h['path'] as String? ?? '').replaceAll('\\', '/');
+    final filename = path.split('/').last;
     final snippet = (h['snippet'] as String? ?? '').trim();
     return ListTile(
       leading: Icon(icon),
@@ -145,7 +147,9 @@ class _UnifiedResultsState extends State<UnifiedResults> {
         children: [
           Chip(
             label: Text(
-              h['kind'] == 'courseware' ? l10n.spaceFilename : kind,
+              h['kind'] == 'courseware' && filename.isNotEmpty
+                  ? filename
+                  : kind,
               overflow: TextOverflow.ellipsis,
             ),
             visualDensity: VisualDensity.compact,

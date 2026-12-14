@@ -34,11 +34,13 @@ class LocalApi extends Api {
     return {};
   }
 
+  String? instructor;
   int creates = 0;
   bool failSecond = true;
   final uploaded = <String>[];
   @override
   Future<dynamic> createLocalCourse(String title, {String teacher = ''}) async {
+    instructor = teacher;
     creates++;
     return {'id': 'local-test'};
   }
@@ -149,12 +151,42 @@ Future<void> pumpCollection(WidgetTester tester, AppState app) async {
 }
 
 void main() {
-  testWidgets('a PDF imports without creating a course',(tester)async{
-    final api=LocalApi();
-    await pumpCollection(tester,_App(api));
-    await importMaterials(tester.element(find.byType(CourseCollection)),pick:()async=>[video('notes.pdf')]);
-    expect(api.materials,['space:personal/notes.pdf']);
-    expect(api.creates,0);
+  testWidgets('import errors hide exception and path details', (t) async {
+    await pumpCollection(t, _App(LocalApi()));
+    await importMaterials(
+      t.element(find.byType(CourseCollection)),
+      pick: () async => throw StateError('/private/secret.pdf'),
+    );
+    await t.pump();
+    expect(find.text(l10n.spaceImportFailed), findsOneWidget);
+    expect(find.textContaining('secret.pdf'), findsNothing);
+  });
+
+  testWidgets('a new empty course can optionally record an instructor', (
+    tester,
+  ) async {
+    final api = LocalApi();
+    await pumpDialog(tester, api, []);
+    await tester.enterText(find.byType(TextFormField).first, 'Math');
+    await tester.enterText(
+      find.widgetWithText(TextFormField, l10n.localCourseTeacher),
+      '  Lin  ',
+    );
+    await tester.tap(find.text(l10n.localCourseSubmit));
+    await tester.pumpAndSettle();
+    expect(api.instructor, 'Lin');
+    expect(api.uploaded, isEmpty);
+  });
+
+  testWidgets('a PDF imports without creating a course', (tester) async {
+    final api = LocalApi();
+    await pumpCollection(tester, _App(api));
+    await importMaterials(
+      tester.element(find.byType(CourseCollection)),
+      pick: () async => [video('notes.pdf')],
+    );
+    expect(api.materials, ['space:personal/notes.pdf']);
+    expect(api.creates, 0);
     await tester.pumpAndSettle();
   });
 
@@ -164,7 +196,7 @@ void main() {
     ) async {
       final api = LocalApi();
       await pumpDialog(tester, api, [video(file)]);
-      await tester.enterText(find.byType(TextFormField), 'space');
+      await tester.enterText(find.byType(TextFormField).first, 'space');
       expect(find.textContaining('4 GiB'), findsNothing);
       await tester.tap(find.text(l10n.spaceAdd));
       await tester.pumpAndSettle();

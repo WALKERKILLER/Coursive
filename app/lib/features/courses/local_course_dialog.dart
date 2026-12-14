@@ -41,6 +41,7 @@ class LocalCourseDialog extends StatefulWidget {
 
 class _LocalCourseDialogState extends State<LocalCourseDialog> {
   final _title = TextEditingController();
+  final _teacher = TextEditingController();
   bool _lessons = false;
   final _form = GlobalKey<FormState>();
   List<(XFile, int)> _files = [];
@@ -55,6 +56,7 @@ class _LocalCourseDialogState extends State<LocalCourseDialog> {
   @override
   void dispose() {
     _title.dispose();
+    _teacher.dispose();
     super.dispose();
   }
 
@@ -100,7 +102,10 @@ class _LocalCourseDialogState extends State<LocalCourseDialog> {
     try {
       if (_course == null) {
         try {
-          final course = await widget.api.createLocalCourse(_title.text.trim());
+          final course = await widget.api.createLocalCourse(
+            _title.text.trim(),
+            teacher: _teacher.text.trim(),
+          );
           _course = '${course['id']}';
         } catch (e) {
           if (mounted)
@@ -195,7 +200,7 @@ class _LocalCourseDialogState extends State<LocalCourseDialog> {
                   autofocus: true,
                   enabled: !locked,
                   maxLength: 200,
-                  textInputAction: TextInputAction.done,
+                  textInputAction: TextInputAction.next,
                   decoration: InputDecoration(
                     labelText: l10n.localCourseName,
                     hintText: l10n.localCourseNameHint,
@@ -204,6 +209,16 @@ class _LocalCourseDialogState extends State<LocalCourseDialog> {
                   validator: (v) => v == null || v.trim().isEmpty
                       ? l10n.localCourseNameRequired
                       : null,
+                ),
+                const SizedBox(height: Space.sm),
+                TextFormField(
+                  controller: _teacher,
+                  enabled: !locked,
+                  textInputAction: TextInputAction.done,
+                  decoration: InputDecoration(
+                    labelText: l10n.localCourseTeacher,
+                    border: const OutlineInputBorder(),
+                  ),
                 ),
                 const SizedBox(height: Space.sm),
               ],

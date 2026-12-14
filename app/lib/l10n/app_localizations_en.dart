@@ -10,13 +10,22 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get spaceImportFailed =>
+      'Could not import materials. Check file access and available storage.';
+
+  @override
+  String get spaceUnavailable =>
+      'Could not load spaces. Check the library connection and retry.';
+
+  @override
+  String get spaceDamaged =>
+      'The space ownership record is damaged. Restore spaces/ownership.json from a library backup and retry.';
+
+  @override
   String get spaceCourses => 'Courses';
 
   @override
   String get spaceOCR => 'Parsing documents';
-
-  @override
-  String get spaceFilename => 'File name';
 
   @override
   String get spaceJobs => 'Task center';
@@ -6744,7 +6753,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get localCourseNameRequired => '请填写课程名称';
 
   @override
-  String get localCourseTeacher => '讲师或出处（选填）';
+  String get localCourseTeacher => 'Instructor (optional)';
 
   @override
   String get localVideosChoose => '选择视频';

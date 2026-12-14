@@ -26,7 +26,11 @@ Future<bool> importMaterials(
     if (added && context.mounted)
       showSnack(context, l10n.localVideosProgress(files.length, files.length));
   } catch (e) {
-    if (context.mounted) showSnack(context, '$e');
+    if (context.mounted)
+      showSnack(
+        context,
+        e is FormatException ? l10n.folderInvalidName : l10n.spaceImportFailed,
+      );
   }
   return added;
 }

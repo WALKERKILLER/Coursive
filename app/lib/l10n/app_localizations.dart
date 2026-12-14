@@ -98,6 +98,24 @@ abstract class AppLocalizations {
     Locale('zh'),
   ];
 
+  /// No description provided for @spaceImportFailed.
+  ///
+  /// In zh, this message translates to:
+  /// **'无法导入资料，请检查文件是否可读和存储空间是否充足。'**
+  String get spaceImportFailed;
+
+  /// No description provided for @spaceUnavailable.
+  ///
+  /// In zh, this message translates to:
+  /// **'暂时无法读取空间，请检查资料库连接后重试。'**
+  String get spaceUnavailable;
+
+  /// No description provided for @spaceDamaged.
+  ///
+  /// In zh, this message translates to:
+  /// **'空间归属记录损坏。请从备份恢复资料库中的 spaces/ownership.json，然后重试。'**
+  String get spaceDamaged;
+
   /// No description provided for @spaceCourses.
   ///
   /// In zh, this message translates to:
@@ -109,12 +127,6 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'正在解析文档'**
   String get spaceOCR;
-
-  /// No description provided for @spaceFilename.
-  ///
-  /// In zh, this message translates to:
-  /// **'文件名'**
-  String get spaceFilename;
 
   /// No description provided for @spaceJobs.
   ///
@@ -11783,7 +11795,7 @@ abstract class AppLocalizations {
   /// No description provided for @localCourseTeacher.
   ///
   /// In zh, this message translates to:
-  /// **'讲师或出处（选填）'**
+  /// **'任课教师（可选）'**
   String get localCourseTeacher;
 
   /// No description provided for @localVideosChoose.

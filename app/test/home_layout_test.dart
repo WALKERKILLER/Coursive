@@ -35,6 +35,48 @@ bool _packed(List<TileSlot> slots, int cols) {
 }
 
 void main() {
+  test('rail migration persists primary order and split once', () async {
+    final prefs = await _prefs({
+      'ui': '{"railOrder":["downloads","settings","tasks","home","materials"],"railMain":3}',
+    });
+    expect(prefs.railOrder, ['settings', 'home', 'materials']);
+    expect(prefs.railMain, 1);
+    final sp = await SharedPreferences.getInstance();
+    final saved = sp.getString('ui');
+    expect(saved, isNot(contains('downloads')));
+    expect(saved, isNot(contains('tasks')));
+    expect((await UiPrefs.load()).railOrder, prefs.railOrder);
+    expect(sp.getString('ui'), saved);
+    expect(NavLayout.railOrder(prefs), [
+      Tabs.settings,
+      Tabs.home,
+      Tabs.materials,
+      Tabs.schedule,
+      Tabs.plugins,
+    ]);
+  });
+
+  testWidgets('settings reaches automation and downloads outside the rail', (
+    t,
+  ) async {
+    await pump(t, const AppShell());
+    for (final item in [
+      (l10n.spaceAutomation, Tabs.tasks),
+      (l10n.spaceJobs, Tabs.downloads),
+    ]) {
+      ShellNav.goTo(Tabs.settings);
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 500));
+      final entry = find.widgetWithText(TextButton, item.$1);
+      expect(entry, findsOneWidget);
+      expect(t.getSize(entry).height, greaterThanOrEqualTo(48));
+      await t.tap(entry);
+      await t.pump();
+      expect(ShellNav.current, item.$2);
+    }
+    await t.pumpWidget(const SizedBox());
+  });
+
   test('the default dashboard packs without holes on four and two columns', () {
     final sizes = [for (final t in defaultHomeTiles) t.size];
     final wide = placeTiles(sizes, 4);
@@ -88,37 +130,32 @@ void main() {
     },
   );
 
-  test(
-    'every destination stays reachable from the rail and the dock',
-    () async {
-      final p = await _prefs();
-      expect(NavLayout.dock(p), NavLayout.dockDefault);
-      p.railOrder = ['settings', 'bogus', 'home'];
-      expect(NavLayout.railOrder(p), [
-        Tabs.settings,
-        Tabs.home,
-        Tabs.materials,
-        Tabs.schedule,
-        Tabs.tasks,
-        Tabs.downloads,
-        Tabs.plugins,
-      ]);
-      // Settings is put back, a short dock is filled up and a long one cut.
-      p.dockTabs = ['downloads'];
-      expect(NavLayout.dock(p), [Tabs.downloads, Tabs.home, Tabs.settings]);
-      p.dockTabs = [
-        'home',
-        'materials',
-        'schedule',
-        'tasks',
-        'downloads',
-        'plugins',
-      ];
-      final dock = NavLayout.dock(p);
-      expect(dock, hasLength(NavLayout.dockMax));
-      expect(dock.last, Tabs.settings);
-    },
-  );
+  test('only primary destinations appear in the rail editor and Settings stays reachable', () async {
+    final p = await _prefs();
+    expect(NavLayout.dock(p), NavLayout.dockDefault);
+    p.railOrder = ['settings', 'bogus', 'home'];
+    expect(NavLayout.railOrder(p), [
+      Tabs.settings,
+      Tabs.home,
+      Tabs.materials,
+      Tabs.schedule,
+      Tabs.plugins,
+    ]);
+    // Settings is put back, a short dock is filled up and a long one cut.
+    p.dockTabs = ['downloads'];
+    expect(NavLayout.dock(p), [Tabs.downloads, Tabs.home, Tabs.settings]);
+    p.dockTabs = [
+      'home',
+      'materials',
+      'schedule',
+      'tasks',
+      'downloads',
+      'plugins',
+    ];
+    final dock = NavLayout.dock(p);
+    expect(dock, hasLength(NavLayout.dockMax));
+    expect(dock.last, Tabs.settings);
+  });
 
   testWidgets('editing removes and resizes tiles and Escape finishes', (
     t,

@@ -197,9 +197,14 @@ final _categories = [
 /// The bot's section names (agent/src/operate.mjs) → categories.
 const _sectionAliases = {
   'player': 'appearance',
-  'models': 'assistant', 'plugins': 'assistant',
-  'downloads': 'transfer', 'transcript': 'transfer', 'courseware': 'transfer',
-  'sync': 'data', 'backup': 'data', 'storage': 'data',
+  'models': 'assistant',
+  'plugins': 'assistant',
+  'downloads': 'transfer',
+  'transcript': 'transfer',
+  'courseware': 'transfer',
+  'sync': 'data',
+  'backup': 'data',
+  'storage': 'data',
 };
 
 /// Width from which the list and the open category sit side by side.
@@ -371,11 +376,40 @@ class _SettingsPageState extends State<SettingsPage> {
                 onChanged: (_) => setState(() {}),
               ),
               const SizedBox(height: Space.lg),
-              if (q.isEmpty) Wrap(children:[
-                TextButton.icon(onPressed:()=>ShellScope.of(context).goTo(Tabs.tasks),icon:const Icon(Icons.schedule),label:Text(l10n.spaceAutomation)),
-                TextButton.icon(onPressed:()=>ShellScope.of(context).goTo(Tabs.downloads),icon:const Icon(Icons.download_outlined),label:Text(l10n.spaceJobs)),
-                TextButton.icon(onPressed:()=>ShellScope.of(context).goTo(Tabs.plugins),icon:const Icon(Icons.extension_outlined),label:Text(l10n.commonPlugins)),
-              ]),
+              if (q.isEmpty)
+                Wrap(
+                  children: [
+                    TextButton.icon(
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(48, 48),
+                        visualDensity: VisualDensity.standard,
+                      ),
+                      onPressed: () => ShellScope.of(context).goTo(Tabs.tasks),
+                      icon: const Icon(Icons.schedule),
+                      label: Text(l10n.spaceAutomation),
+                    ),
+                    TextButton.icon(
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(48, 48),
+                        visualDensity: VisualDensity.standard,
+                      ),
+                      onPressed: () =>
+                          ShellScope.of(context).goTo(Tabs.downloads),
+                      icon: const Icon(Icons.download_outlined),
+                      label: Text(l10n.spaceJobs),
+                    ),
+                    TextButton.icon(
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(48, 48),
+                        visualDensity: VisualDensity.standard,
+                      ),
+                      onPressed: () =>
+                          ShellScope.of(context).goTo(Tabs.plugins),
+                      icon: const Icon(Icons.extension_outlined),
+                      label: Text(l10n.commonPlugins),
+                    ),
+                  ],
+                ),
               if (q.isEmpty)
                 for (final c in _categories)
                   _CategoryTile(
@@ -523,9 +557,12 @@ class _SettingsPageState extends State<SettingsPage> {
             ListTile(
               leading: const Icon(Icons.verified_user_outlined),
               title: Text(l10n.deskTrustTitle),
-              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                builder: (_) => DeskTrustPage(api: context.read<AppState>().api),
-              )),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) =>
+                      DeskTrustPage(api: context.read<AppState>().api),
+                ),
+              ),
             ),
           ],
         ),
@@ -812,7 +849,9 @@ class _AccountSection extends StatelessWidget {
               children: [
                 Text(
                   userDisplayName(context),
-                  style: tt.titleLarge?.copyWith(color: cs.onSecondaryContainer),
+                  style: tt.titleLarge?.copyWith(
+                    color: cs.onSecondaryContainer,
+                  ),
                   overflow: TextOverflow.ellipsis,
                 ),
                 Text(
@@ -842,7 +881,13 @@ class _LayoutSettings extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget tile(IconData icon, String title, String body, VoidCallback onTap, {bool chevron = true}) => ListTile(
+    Widget tile(
+      IconData icon,
+      String title,
+      String body,
+      VoidCallback onTap, {
+      bool chevron = true,
+    }) => ListTile(
       contentPadding: EdgeInsets.zero,
       leading: Icon(icon),
       title: Text(title),
@@ -850,22 +895,44 @@ class _LayoutSettings extends StatelessWidget {
       trailing: chevron ? const Icon(Icons.chevron_right_rounded) : null,
       onTap: onTap,
     );
-    return Column(children: [
-      tile(Icons.dashboard_outlined, l10n.homeLayoutEditHome, l10n.homeLayoutEditHomeBody, () {
-        ShellNav.goTo(Tabs.home);
-        HomePage.editing.value = true;
-      }),
-      tile(Icons.view_sidebar_outlined, l10n.navEditRail, l10n.navEditRailBody,
-          () => showNavEditor(context, NavTarget.rail)),
-      tile(Icons.call_to_action_outlined, l10n.navEditDock, l10n.navEditDockBody,
-          () => showNavEditor(context, NavTarget.dock)),
-      tile(Icons.restart_alt_rounded, l10n.homeLayoutResetAll, l10n.homeLayoutResetAllBody, () {
-        final prefs = context.read<UiPrefs>();
-        NavLayout.reset(prefs);
-        prefs.update((p) => p.homeTiles = null);
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.homeLayoutReset)));
-      }, chevron: false),
-    ]);
+    return Column(
+      children: [
+        tile(
+          Icons.dashboard_outlined,
+          l10n.homeLayoutEditHome,
+          l10n.homeLayoutEditHomeBody,
+          () {
+            ShellNav.goTo(Tabs.home);
+            HomePage.editing.value = true;
+          },
+        ),
+        tile(
+          Icons.view_sidebar_outlined,
+          l10n.navEditRail,
+          l10n.navEditRailBody,
+          () => showNavEditor(context, NavTarget.rail),
+        ),
+        tile(
+          Icons.call_to_action_outlined,
+          l10n.navEditDock,
+          l10n.navEditDockBody,
+          () => showNavEditor(context, NavTarget.dock),
+        ),
+        tile(
+          Icons.restart_alt_rounded,
+          l10n.homeLayoutResetAll,
+          l10n.homeLayoutResetAllBody,
+          () {
+            final prefs = context.read<UiPrefs>();
+            NavLayout.reset(prefs);
+            prefs.update((p) => p.homeTiles = null);
+            ScaffoldMessenger.of(context)
+                .showSnackBar(SnackBar(content: Text(l10n.homeLayoutReset)));
+          },
+          chevron: false,
+        ),
+      ],
+    );
   }
 }
 
@@ -883,12 +950,14 @@ class _SourcesEntry extends StatelessWidget {
           leading: const Icon(Icons.extension_outlined),
           title: Text(l10n.sourcesTitle),
           subtitle: Text(
-            ss.isEmpty ? l10n.sourcesNone : l10n.sourcesSummary(ss.length, signed),
+            ss.isEmpty
+                ? l10n.sourcesNone
+                : l10n.sourcesSummary(ss.length, signed),
           ),
           trailing: const Icon(Icons.chevron_right_rounded),
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => const SourcesPage()),
-          ),
+          onTap: () =>
+              Navigator.of(context)
+                  .push(MaterialPageRoute(builder: (_) => const SourcesPage())),
         ),
         if (ss.any((s) => s.signedIn && s.hasLms))
           ListTile(
@@ -897,9 +966,9 @@ class _SourcesEntry extends StatelessWidget {
             title: Text(l10n.lmsTitle),
             subtitle: Text(l10n.lmsEntryHint),
             trailing: const Icon(Icons.chevron_right_rounded),
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const LmsPage()),
-            ),
+            onTap: () =>
+                Navigator.of(context)
+                    .push(MaterialPageRoute(builder: (_) => const LmsPage())),
           ),
       ],
     );
@@ -975,7 +1044,10 @@ class _Appearance extends StatelessWidget {
                               x.dynamicColor = false;
                             }),
                             child: AnimatedContainer(
-                              duration: Motion.durationOf(context, Motion.medium1),
+                              duration: Motion.durationOf(
+                                context,
+                                Motion.medium1,
+                              ),
                               curve: Motion.emphasized,
                               width: 44,
                               height: 44,
@@ -1100,11 +1172,18 @@ class _PlayerSettings extends StatelessWidget {
               Expanded(child: Text(l10n.settingsLectureView)),
               SegmentedButton<bool>(
                 segments: [
-                  ButtonSegment(value: true, label: Text(l10n.settingsLectureViewCanvas)),
-                  ButtonSegment(value: false, label: Text(l10n.settingsLectureViewPlayer)),
+                  ButtonSegment(
+                    value: true,
+                    label: Text(l10n.settingsLectureViewCanvas),
+                  ),
+                  ButtonSegment(
+                    value: false,
+                    label: Text(l10n.settingsLectureViewPlayer),
+                  ),
                 ],
                 selected: {p.lectureCanvas},
-                onSelectionChanged: (s) => p.update((x) => x.lectureCanvas = s.single),
+                onSelectionChanged: (s) =>
+                    p.update((x) => x.lectureCanvas = s.single),
               ),
             ],
           ),

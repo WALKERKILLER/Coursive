@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:file_selector/file_selector.dart' show XFile;
 import 'package:provider/provider.dart';
 
 import '../../core/api.dart';
@@ -21,14 +22,33 @@ import '../../core/space.dart' as domain;
 import 'dart:async';
 
 class MaterialsPage extends StatefulWidget {
-  const MaterialsPage({super.key});
+  const MaterialsPage({super.key, this.pickFiles});
+  final Future<List<XFile>> Function()? pickFiles;
   @override
   State<MaterialsPage> createState() => _MaterialsPageState();
 }
 
 class _MaterialsPageState extends State<MaterialsPage> {
   String query = '';
-  String? selected;
+  bool connected = false;
+  String? loadError;
+  String? get selected => context.read<UiPrefs>().materialSpace;
+  void select(String? id) =>
+      context.read<UiPrefs>().update((p) => p.materialSpace = id);
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final online = Provider.of<AppState>(context).connected;
+    if (connected == online) return;
+    connected = online;
+    if (online) {
+      _refresh();
+    } else {
+      version++;
+    }
+  }
+
   List<domain.Space>? spaces;
   bool hasPersonal = false;
   StreamSubscription? events;
@@ -45,7 +65,6 @@ class _MaterialsPageState extends State<MaterialsPage> {
       ].contains(event['type']))
         _refresh();
     });
-    _refresh();
   }
 
   @override
@@ -59,23 +78,45 @@ class _MaterialsPageState extends State<MaterialsPage> {
     final request = ++version;
     if (!app.connected) return;
     try {
-      final catalog = await app.api.spaces();
+      List<domain.Space> catalog;
+      try {
+        catalog = await app.api.spaces();
+      } on ApiError catch (error) {
+        if (error.status != 404) rethrow;
+        if (!mounted || request != version) return;
+        setState(() {
+          spaces = null;
+          hasPersonal = false;
+          loadError = null;
+        });
+        return;
+      }
       final personal = await app.api.listCanvasFolder(domain.Space.personal);
       if (!mounted || request != version) return;
       setState(() {
         spaces = catalog.where((s) => s.state == 'active').toList();
         hasPersonal = (personal['items'] as List).isNotEmpty;
-        if (!spaces!.any((s) => s.roots.contains(selected))) selected = null;
+        loadError = null;
       });
-    } catch (_) {
-      // Legacy daemons still expose the course collection.
+      if (selected != null && !spaces!.any((s) => s.roots.contains(selected)))
+        select(null);
+    } catch (error) {
+      if (!mounted || request != version) return;
+      setState(
+        () => loadError = error is ApiError && error.status == 422
+            ? l10n.spaceDamaged
+            : l10n.spaceUnavailable,
+      );
     }
   }
 
   Future<void> _import() async {
-    final owner = selected ?? domain.Space.personal;
-    if (await importMaterials(context, owner: owner) && mounted) {
-      setState(() => selected = owner);
+    final owner = spaces == null
+        ? domain.Space.personal
+        : selected ?? domain.Space.personal;
+    if (await importMaterials(context, owner: owner, pick: widget.pickFiles) &&
+        mounted) {
+      select(owner);
       _refresh();
     }
   }
@@ -92,7 +133,22 @@ class _MaterialsPageState extends State<MaterialsPage> {
     final q = query.toLowerCase();
     final all = spaces;
     final ids = all?.map((s) => s.courseId).whereType<String>().toSet();
-    final owner = selected;
+    final saved = context.watch<UiPrefs>().materialSpace;
+    final owner = app.connected && spaces != null ? saved : null;
+    if (loadError != null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(Space.lg),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(loadError!, textAlign: TextAlign.center),
+              TextButton(onPressed: _refresh, child: Text(l10n.commonRetry)),
+            ],
+          ),
+        ),
+      );
+    }
     final labels = <String, String>{
       domain.Space.personal: l10n.spacePersonal,
       if (all == null)
@@ -102,7 +158,7 @@ class _MaterialsPageState extends State<MaterialsPage> {
           for (final root in space.roots)
             if (root != domain.Space.personal)
               root: space.courseId == null
-                  ? '${l10n.spacePersonal} · ${app.courses.where((c) => "course:${c.id}" == root).firstOrNull?.title ?? root}'
+                  ? '${l10n.spacePersonal} · ${app.courses.where((c) => "course:${c.id}" == root).firstOrNull?.title ?? l10n.spacePersonal}'
                   : space.title,
     };
 
@@ -154,61 +210,76 @@ class _MaterialsPageState extends State<MaterialsPage> {
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           padding: const EdgeInsets.symmetric(horizontal: Space.md),
-          child: Row(
-            children: [
-              if (app.courses.isNotEmpty || hasPersonal || owner != null)
-                TextButton.icon(
-                  onPressed: _import,
-                  icon: const Icon(Icons.add),
-                  label: Text(l10n.spaceImport),
-                ),
-              if (owner != null)
-                IconButton(
-                  tooltip: l10n.spaceAutomation,
-                  icon: const Icon(Icons.schedule),
-                  onPressed: () => showTaskEditor(
-                    context,
-                    api: app.api.call,
-                    template: {
-                      'name': '${labels[owner]} · ${l10n.spaceAutomation}',
-                      'prompt': '${labels[owner]} ($owner) ',
-                    },
+          child: Theme(
+            data: Theme.of(context).copyWith(
+              visualDensity: VisualDensity.standard,
+              materialTapTargetSize: MaterialTapTargetSize.padded,
+            ),
+            child: Row(
+              children: [
+                if (app.courses.isNotEmpty || hasPersonal || owner != null)
+                  TextButton.icon(
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                      visualDensity: VisualDensity.standard,
+                    ),
+                    onPressed: app.connected ? _import : null,
+                    icon: const Icon(Icons.add),
+                    label: Text(l10n.spaceImport),
                   ),
-                ),
-              ChoiceChip(
-                label: Text(l10n.spaceAll),
-                selected: owner == null,
-                onSelected: (_) => setState(() => selected = null),
-              ),
-              const SizedBox(width: Space.sm),
-              ChoiceChip(
-                label: Text(l10n.spacePersonal),
-                selected: owner == domain.Space.personal,
-                onSelected: (v) =>
-                    setState(() => selected = v ? domain.Space.personal : null),
-              ),
-              if (labels.length > 1)
-                PopupMenuButton<String>(
-                  tooltip: l10n.spaceCourses,
-                  onSelected: (key) => setState(() => selected = key),
-                  itemBuilder: (_) => [
-                    for (final entry in labels.entries)
-                      if (entry.key != domain.Space.personal)
-                        PopupMenuItem(
-                          value: entry.key,
-                          child: Text(entry.value),
-                        ),
-                  ],
-                  child: Chip(
-                    avatar: const Icon(Icons.school_outlined),
-                    label: Text(
-                      owner != null && owner != domain.Space.personal
-                          ? labels[owner] ?? owner
-                          : l10n.spaceCourses,
+                if (owner != null && labels.containsKey(owner))
+                  IconButton(
+                    tooltip: l10n.spaceAutomation,
+                    icon: const Icon(Icons.schedule),
+                    onPressed: () => showTaskEditor(
+                      context,
+                      api: app.api.call,
+                      template: {
+                        'name': '${labels[owner]} · ${l10n.spaceAutomation}',
+                        'prompt': '${labels[owner]} ',
+                      },
                     ),
                   ),
+                ChoiceChip(
+                  label: Text(l10n.spaceAll),
+                  selected: owner == null,
+                  onSelected: (_) => select(null),
                 ),
-            ],
+                const SizedBox(width: Space.sm),
+                ChoiceChip(
+                  label: Text(l10n.spacePersonal),
+                  selected: owner == domain.Space.personal,
+                  onSelected: (v) => select(v ? domain.Space.personal : null),
+                ),
+                if (labels.length > 1)
+                  PopupMenuButton<String>(
+                    tooltip: l10n.spaceCourses,
+                    onSelected: (key) => select(key),
+                    itemBuilder: (_) => [
+                      for (final entry in labels.entries)
+                        if (entry.key != domain.Space.personal)
+                          PopupMenuItem(
+                            value: entry.key,
+                            child: Text(entry.value),
+                          ),
+                    ],
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        minWidth: 48,
+                        minHeight: 48,
+                      ),
+                      child: Chip(
+                        avatar: const Icon(Icons.school_outlined),
+                        label: Text(
+                          owner != null && owner != domain.Space.personal
+                              ? labels[owner] ?? l10n.spaceCourses
+                              : l10n.spaceCourses,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
         if (owner == null &&
@@ -219,7 +290,7 @@ class _MaterialsPageState extends State<MaterialsPage> {
             leading: const Icon(Icons.folder_outlined),
             title: Text(l10n.spacePersonal),
             trailing: const Icon(Icons.chevron_right),
-            onTap: () => setState(() => selected = domain.Space.personal),
+            onTap: () => select(domain.Space.personal),
           ),
         Expanded(
           child:
