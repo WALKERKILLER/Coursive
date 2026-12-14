@@ -29,7 +29,13 @@ func calendarSource(row ScheduleItem) string {
 }
 func calendarPreview(ctx context.Context, db querier, rows []ScheduleItem) (CalendarReview, error) {
 	out := CalendarReview{Changes: []CalendarChange{}}
+	series := map[string]bool{}
+	incoming := map[string]bool{}
 	for _, row := range rows {
+		if i := strings.LastIndexByte(row.ID, '-'); i > 3 {
+			series[row.ID[:i]] = true
+		}
+		incoming[row.ID] = true
 		if !strings.HasPrefix(row.ID, "ics-") {
 			return out, ErrScheduleChanged
 		}
@@ -54,11 +60,36 @@ func calendarPreview(ctx context.Context, db querier, rows []ScheduleItem) (Cale
 		}
 		out.Changes = append(out.Changes, change)
 	}
+	// A smaller recurrence is advisory only. Never infer that an absent
+	// series or a changed UID authorizes removal.
+	if len(series) > 0 {
+		prior, err := readSchedule(ctx, db, ScheduleQuery{}, -1)
+		if err != nil {
+			return out, err
+		}
+		for _, item := range prior {
+			i := strings.LastIndexByte(item.ID, '-')
+			if i > 3 && series[item.ID[:i]] && !incoming[item.ID] && strings.HasPrefix(item.ImportHash, "ics:") {
+				out.Changes = append(out.Changes, CalendarChange{Action: "stale", Item: item})
+			}
+		}
+	}
 	out.Token = calendarDigest(out.Changes)
 	return out, nil
 }
 func (s *Store) CalendarPreview(ctx context.Context, rows []ScheduleItem) (CalendarReview, error) {
 	return calendarPreview(ctx, s.DB, rows)
+}
+
+// A receipt pairs the exact approved token with the resulting preview
+// digest. An intervening local edit changes that digest and must still fail.
+func (s *Store) CalendarApplied(ctx context.Context, expected, current string) (bool, error) {
+	var result string
+	err := s.DB.QueryRowContext(ctx, "SELECT value FROM meta WHERE key=?", "calendar.applied."+expected).Scan(&result)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	return current == result, err
 }
 
 // Rebuild the diff inside the mirror transaction so a stale preview cannot
@@ -81,6 +112,11 @@ func (s *Store) ApplyCalendar(ctx context.Context, token string, rows []Schedule
 
 			}
 		}
-		return nil
+		after, e := calendarPreview(ctx, tx, rows)
+		if e != nil {
+			return e
+		}
+		_, e = tx.ExecContext(ctx, "INSERT OR REPLACE INTO meta(key,value) VALUES(?,?)", "calendar.applied."+expected, after.Token)
+		return e
 	}, publish)
 }

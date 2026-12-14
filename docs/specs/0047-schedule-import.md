@@ -14,6 +14,10 @@ Preview and confirm use the same request. Confirmation includes the preview dige
 
 Assignment IDs stay scoped to the source. Read through the existing LMS provider. A successful empty assignment list can cancel a deadline. Keep local notes on reschedule, preserve a cancelled item with a note as a conflict and retain cached data on a failed course read. No remote mutation is performed.
 
+Each calendar row is keyed by canonical Personal or course space, UID and occurrence index. Recurrence expands on the DTSTART wall clock. UTC and TZID exceptions are compared as instants. Floating exceptions inherit the master zone. The importer stores wall time in the device zone at import. A later device zone change leaves stored times alone until a fresh preview is applied. Date-only events retain their source day.
+
+A shorter series labels surplus instances as obsolete and keeps them. A changed UID is a new series. Invalid event content reports its one-based VEVENT position. Replay of the approved token is a no-op while the recorded result remains current. LMS local notes are persisted in the local override file. Both clients use the same guarded note edit route.
+
 ## Plan
 
 Use [go-ical](../../daemon/third_party/go-ical.LICENSE) for parsing and [rrule-go](../../daemon/third_party/rrule-go.LICENSE) for recurrence. Both dependencies carry MIT notices. Convert wall time through IANA or VTIMEZONE transitions. The 2 MiB limit and 1,000 occurrences bound previews. Open-ended series span two years from their first date. Subdaily frequencies are unsupported.

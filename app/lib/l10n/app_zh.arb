@@ -1,4 +1,5 @@
 {
+  "scheduleStale": "已过期（保留）",
   "attReleaseError": "附件已移除，但未能清理副本。请检查存储连接。",
   "attDetachError": "无法移除附件，请刷新会话后重试。",
   "attTooLarge": "单个附件不能超过 300 MiB，请选择较小的文件。",

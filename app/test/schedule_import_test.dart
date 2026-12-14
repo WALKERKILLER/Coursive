@@ -57,4 +57,30 @@ void main() {
     expect(find.text('keep this'), findsOneWidget);
     expect(t.widget<FilledButton>(find.byType(FilledButton)).onPressed, isNull);
   });
+  testWidgets(
+    'shortened recurrence keeps the stale row visible without applying it',
+    (t) async {
+      await t.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: ScheduleReview(
+              calendar: true,
+              changes: [
+                {
+                  'action': 'stale',
+                  'item': {'title': 'Old class', 'due_date': '2026-10-06'},
+                },
+              ],
+            ),
+          ),
+        ),
+      );
+      expect(find.text(l10n.scheduleStale), findsOneWidget);
+      expect(find.text('Old class'), findsOneWidget);
+      expect(
+        t.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+        isNull,
+      );
+    },
+  );
 }

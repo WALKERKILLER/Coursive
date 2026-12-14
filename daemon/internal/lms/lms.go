@@ -72,8 +72,10 @@ type platformState struct {
 }
 
 type stateFile struct {
-	Version int                       `json:"version"`
-	Sources map[string]*platformState `json:"sources"`
+	LastReview   string                    `json:"last_review,omitempty"`
+	ReviewResult string                    `json:"review_result,omitempty"`
+	Version      int                       `json:"version"`
+	Sources      map[string]*platformState `json:"sources"`
 }
 
 // Service is the learning-platform layer.

@@ -27,6 +27,9 @@ type AssignmentReview struct {
 }
 
 func (s *Service) SetNote(id, note string) error {
+	return s.SetNoteIfCurrent(id, note, nil)
+}
+func (s *Service) SetNoteIfCurrent(id, note string, base *string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if e := s.loadLocked(); e != nil {
@@ -35,6 +38,9 @@ func (s *Service) SetNote(id, note string) error {
 	_, ps, _, _, found := s.findLocked(id)
 	if !found {
 		return ErrNotFound
+	}
+	if base != nil && (ps.Hidden[id] || ps.Notes[id] != *base) {
+		return ErrAssignmentChanged
 	}
 	return saveOverrideLocked(s, &ps.Notes, id, note, strings.TrimSpace(note) != "")
 }
@@ -169,6 +175,23 @@ func (s *Service) ReviewAssignments(ctx context.Context, expected string) (Assig
 	if before != s.forgetCount || len(s.syncing) > 0 {
 		return out, ErrAssignmentChanged
 	}
+	input, _ := json.Marshal(snapshots)
+	result := func(state map[string]*platformState) string {
+		// The HTTP handler auto-links courses immediately after applying.
+		// Only assignment data and local overrides belong to the receipt.
+		reviewed := map[string]platformState{}
+		for id := range snapshots {
+			if ps := state[id]; ps != nil {
+				reviewed[id] = platformState{Courses: ps.Courses, Assignments: ps.Assignments, Notes: ps.Notes, Done: ps.Done, Hidden: ps.Hidden}
+			}
+		}
+		b, _ := json.Marshal([]any{json.RawMessage(input), reviewed})
+		return fmt.Sprintf("%x", sha256.Sum256(b))
+	}
+	if expected != "" && s.st.LastReview == expected && s.st.ReviewResult == result(s.st.Sources) {
+		out.Token = expected
+		return out, nil
+	}
 	next := maps.Clone(s.st.Sources)
 	for id, fresh := range snapshots {
 		current := next[id]
@@ -194,10 +217,12 @@ func (s *Service) ReviewAssignments(ctx context.Context, expected string) (Assig
 	if e := ctx.Err(); e != nil {
 		return out, e
 	}
-	previous := s.st.Sources
+	previous := s.st
+	s.st.LastReview = expected
+	s.st.ReviewResult = result(next)
 	s.st.Sources = next
 	if e := s.saveLocked(); e != nil {
-		s.st.Sources = previous
+		s.st = previous
 		return out, e
 	}
 	return out, nil

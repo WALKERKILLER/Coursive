@@ -10,6 +10,9 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get scheduleStale => '已过期（保留）';
+
+  @override
   String get attReleaseError => '附件已移除，但未能清理副本。请检查存储连接。';
 
   @override

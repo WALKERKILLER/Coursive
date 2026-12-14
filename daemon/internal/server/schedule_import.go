@@ -51,12 +51,9 @@ func (s *Server) importSchedule(_ http.ResponseWriter, r *http.Request) (any, er
 			return nil, badRequest("未找到课程")
 		}
 	}
-	rows, e := calendar.Parse(req.Data, time.Local)
+	rows, e := calendar.ParseInSpace(req.Data, time.Local, course)
 	if e != nil {
 		return nil, badRequest(e.Error())
-	}
-	for i := range rows {
-		rows[i].CourseID = course
 	}
 	out, e := s.Lib.ImportCalendar(ctx, rows, req.Token)
 	if errors.Is(e, store.ErrScheduleChanged) {

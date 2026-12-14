@@ -147,6 +147,21 @@ func (z zone) instant(v time.Time) time.Time {
 	return time.Date(v.Year(), v.Month(), v.Day(), v.Hour(), v.Minute(), v.Second(), 0, loc)
 }
 func Parse(data string, local *time.Location) ([]store.ScheduleItem, error) {
+	return ParseInSpace(data, local, "")
+}
+
+// Empty course means Personal. The caller validates the canonical course ID.
+func ParseInSpace(data string, local *time.Location, course string) (items []store.ScheduleItem, err error) {
+	spaceID := "space:personal"
+	if course != "" {
+		spaceID = "course:" + course
+	}
+	eventNumber := 0
+	defer func() {
+		if err != nil && eventNumber > 0 {
+			err = fmt.Errorf("第 %d 个 VEVENT：%w", eventNumber, err)
+		}
+	}()
 	if len(data) > 2<<20 {
 		return nil, limit
 	}
@@ -165,15 +180,51 @@ func Parse(data string, local *time.Location) ([]store.ScheduleItem, error) {
 	zones := map[string]zone{"UTC": {loc: time.UTC}}
 	var rows []store.ScheduleItem
 	seen := map[string]int{}
-	overrides := map[string]ical.Props{}
-	for _, event := range cal.Events() {
-		if rec := event.Props.Get("RECURRENCE-ID"); rec != nil {
+	// A floating exception inherits DTSTART's zone. Explicit TZID and
+	// UTC values identify instants, even when different from the master.
+	resolve := func(prop *ical.Prop, value string, fallback zone) (time.Time, error) {
+		v, err := wall(value)
+		if err != nil {
+			return v, invalid
+		}
+		if len(value) == 8 {
+			return v, nil
+		}
+		id := prop.Params.Get("TZID")
+		if strings.HasSuffix(value, "Z") {
+			id = "UTC"
+		}
+		if id == "" {
+			return fallback.instant(v).UTC(), nil
+		}
+		z, ok := zones[id]
+		if !ok {
+			z, err = resolveZone(id, defs, local)
+			if err != nil {
+				return v, err
+			}
+			zones[id] = z
+		}
+		return z.instant(v).UTC(), nil
+	}
+	type exception struct {
+		index int
+		props ical.Props
+	}
+	byUID := map[string][]exception{}
+	for i, event := range cal.Events() {
+		if event.Props.Get("RECURRENCE-ID") != nil {
 			uid, _ := event.Props.Text("UID")
-			overrides[uid+"|"+rec.Value] = event.Props
+			if uid == "" {
+				eventNumber = i + 1
+				return nil, invalid
+			}
+			byUID[uid] = append(byUID[uid], exception{i + 1, event.Props})
 		}
 	}
 	work := 0
-	for _, event := range cal.Events() {
+	for n, event := range cal.Events() {
+		eventNumber = n + 1
 		props := event.Props
 		if props.Get("RECURRENCE-ID") != nil {
 			continue
@@ -211,10 +262,20 @@ func Parse(data string, local *time.Location) ([]store.ScheduleItem, error) {
 			}
 			zones[tz] = z
 		}
+		overrides := map[time.Time]exception{}
+		for _, override := range byUID[uid] {
+			rec := override.props.Get("RECURRENCE-ID")
+			instant, err := resolve(rec, rec.Value, z)
+			if err != nil {
+				eventNumber = override.index
+				return nil, err
+			}
+			overrides[instant] = override
+		}
 		skip := map[time.Time]bool{}
 		for _, ex := range props["EXDATE"] {
 			for _, v := range strings.Split(ex.Value, ",") {
-				t, e := wall(v)
+				t, e := resolve(&ex, v, z)
 				if e != nil {
 					return nil, invalid
 				}
@@ -242,9 +303,10 @@ func Parse(data string, local *time.Location) ([]store.ScheduleItem, error) {
 				occurrences = append(occurrences, t)
 			}
 		}
+		generated := len(occurrences)
 		for _, dates := range props["RDATE"] {
 			for _, v := range strings.Split(dates.Value, ",") {
-				t, e := wall(v)
+				t, e := resolve(&dates, v, z)
 				if e != nil {
 					return nil, invalid
 				}
@@ -257,24 +319,23 @@ func Parse(data string, local *time.Location) ([]store.ScheduleItem, error) {
 			if work > 5000 {
 				return nil, limit
 			}
+			if index < generated && !allDay {
+				t = z.instant(t).UTC()
+			}
 			if skip[t] || emitted[t] {
 				continue
 			}
 			emitted[t] = true
 			p := props
-			key := t.Format(clock)
-			if allDay {
-				key = t.Format("20060102")
-			} else if strings.HasSuffix(start.Value, "Z") {
-				key += "Z"
-			}
-			if changed := overrides[uid+"|"+key]; changed != nil {
-				if s := changed.Get("STATUS"); s != nil && s.Value == "CANCELLED" {
+			eventNumber = n + 1
+			if changed, ok := overrides[t]; ok {
+				eventNumber = changed.index
+				if status := changed.props.Get("STATUS"); status != nil && status.Value == "CANCELLED" {
 					continue
 				}
-				p = changed
-				if at := changed.Get("DTSTART"); at != nil {
-					t, e = wall(at.Value)
+				p = changed.props
+				if at := p.Get("DTSTART"); at != nil {
+					t, e = resolve(at, at.Value, z)
 					if e != nil {
 						return nil, invalid
 					}
@@ -290,11 +351,13 @@ func Parse(data string, local *time.Location) ([]store.ScheduleItem, error) {
 			}
 			due := ""
 			if !allDay {
-				t = z.instant(t).In(local)
+				// Persist the importing device's wall time, without a zone.
+				// All-day values stay on their source date.
+				t = t.In(local)
 				due = t.Format("15:04")
 			}
-			id := fmt.Sprintf("ics-%x-%d", sha256.Sum256([]byte(uid)), index)
-			row := store.ScheduleItem{ID: id, Title: title, Detail: description, Kind: "task", DueDate: t.Format("2006-01-02"), DueTime: due, TMs: -1}
+			id := fmt.Sprintf("ics-%x-%d", sha256.Sum256([]byte(spaceID+"\x00"+uid)), index)
+			row := store.ScheduleItem{ID: id, CourseID: course, Title: title, Detail: description, Kind: "task", DueDate: t.Format("2006-01-02"), DueTime: due, TMs: -1}
 			if i, ok := seen[id]; ok {
 				rows[i] = row
 				continue

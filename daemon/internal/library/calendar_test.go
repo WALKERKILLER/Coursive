@@ -57,3 +57,41 @@ func TestCalendarReviewIsIdempotent(t *testing.T) {
 		t.Fatal(all, e)
 	}
 }
+
+func TestCalendarSpacesReplayAndShrink(t *testing.T) {
+	l, _ := openLib(t)
+	ctx := t.Context()
+	parse := func(course, count string) []store.ScheduleItem {
+		feed := "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:lesson\r\nSUMMARY:Class\r\nDTSTART:20260901T080000Z\r\nRRULE:FREQ=WEEKLY;COUNT=" + count + "\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+		rows, err := calendar.ParseInSpace(feed, time.UTC, course)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return rows
+	}
+	for _, course := range []string{"a", "b", ""} {
+		rows := parse(course, "3")
+		preview, err := l.ImportCalendar(ctx, rows, "")
+		if err != nil || len(preview.Changes) != 3 {
+			t.Fatal(preview, err)
+		}
+		for _, c := range preview.Changes {
+			if c.Action != "add" || c.Item.CourseID != course {
+				t.Fatal(c)
+			}
+		}
+		for range 2 {
+			if _, err = l.ImportCalendar(ctx, rows, preview.Token); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	review, err := l.ImportCalendar(ctx, parse("a", "1"), "")
+	if err != nil || len(review.Changes) != 3 || review.Changes[1].Action != "stale" || review.Changes[2].Action != "stale" {
+		t.Fatal(review, err)
+	}
+	rows, err := l.Store.Schedule(ctx, store.ScheduleQuery{})
+	if err != nil || len(rows) != 9 {
+		t.Fatal(rows, err)
+	}
+}

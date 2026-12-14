@@ -13,21 +13,22 @@ import (
 
 type ScheduleItem struct {
 	ImportHash string `json:"import_hash,omitempty"`
-	LocalNote  string `json:"local_note,omitempty"`
-	ID         string `json:"id"`
-	Kind       string `json:"kind"`
-	Title      string `json:"title"`
-	Detail     string `json:"detail"`
-	DueDate    string `json:"due_date"`
-	DueTime    string `json:"due_time"`
-	CourseID   string `json:"course_id"`
-	LectureID  string `json:"lecture_id"`
-	TMs        int64  `json:"t_ms"`
-	Quote      string `json:"quote"`
-	Source     string `json:"source"`
-	Done       bool   `json:"done"`
-	CreatedAt  int64  `json:"created_at"`
-	UpdatedAt  int64  `json:"updated_at"`
+	// LocalNote is projected from the LMS override in lms.json. Personal schedule rows never store it.
+	LocalNote string `json:"local_note,omitempty"`
+	ID        string `json:"id"`
+	Kind      string `json:"kind"`
+	Title     string `json:"title"`
+	Detail    string `json:"detail"`
+	DueDate   string `json:"due_date"`
+	DueTime   string `json:"due_time"`
+	CourseID  string `json:"course_id"`
+	LectureID string `json:"lecture_id"`
+	TMs       int64  `json:"t_ms"`
+	Quote     string `json:"quote"`
+	Source    string `json:"source"`
+	Done      bool   `json:"done"`
+	CreatedAt int64  `json:"created_at"`
+	UpdatedAt int64  `json:"updated_at"`
 	// Derived
 	CourseTitle string `json:"course_title"`
 	Lecture     string `json:"lecture"`

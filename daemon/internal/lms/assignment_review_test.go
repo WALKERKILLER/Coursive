@@ -30,6 +30,12 @@ func TestAssignmentReviewAndNoteConflicts(t *testing.T) {
 		t.Fatal("preview wrote data")
 	}
 	apply("add")
+	if !s.AutoLink([]Ref{{ID: "course-a", Title: "Physics"}}) {
+		t.Fatal("fixture failed to link course")
+	}
+	if repeat, e := s.ReviewAssignments(ctx, token); e != nil || len(repeat.Changes) != 0 {
+		t.Fatal(repeat, e)
+	}
 	apply("skip")
 	id := s.Items()[0].ID
 	if e := s.SetNote(id, "work in pairs"); e != nil {

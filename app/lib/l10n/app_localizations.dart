@@ -98,6 +98,12 @@ abstract class AppLocalizations {
     Locale('zh'),
   ];
 
+  /// No description provided for @scheduleStale.
+  ///
+  /// In zh, this message translates to:
+  /// **'已过期（保留）'**
+  String get scheduleStale;
+
   /// No description provided for @attReleaseError.
   ///
   /// In zh, this message translates to:

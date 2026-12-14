@@ -1,4 +1,5 @@
 {
+  "scheduleStale": "Obsolete (kept)",
   "attReleaseError": "Attachment removed. Could not clean up the copy. Check the storage connection.",
   "attDetachError": "Could not remove the attachment. Refresh the conversation and retry.",
   "attTooLarge": "Attachments must be 300 MiB or smaller. Choose a smaller file.",

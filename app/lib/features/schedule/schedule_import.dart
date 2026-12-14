@@ -120,6 +120,7 @@ class ScheduleReview extends StatelessWidget {
       'add': l10n.scheduleAdded,
       'update': l10n.scheduleUpdates,
       'skip': l10n.scheduleSkipped,
+      if (calendar) 'stale': l10n.scheduleStale,
       'cancel': l10n.scheduleCancelled,
       'conflict': l10n.scheduleConflict,
     };

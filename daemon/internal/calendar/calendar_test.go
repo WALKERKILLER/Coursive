@@ -54,3 +54,21 @@ func TestInvalidOrExpensiveFeedFailsClosed(t *testing.T) {
 		}
 	}
 }
+
+func TestExceptionsCompareInstants(t *testing.T) {
+	feed := strings.Replace(daylight, "EXDATE;TZID=Campus:20260316T090000", "EXDATE;TZID=Asia/Tokyo:20260316T220000", 1)
+	extra := "BEGIN:VEVENT\nUID:algebra\nRECURRENCE-ID:20260309T130000Z\nSTATUS:CANCELLED\nEND:VEVENT\n"
+	feed = strings.Replace(feed, "END:VCALENDAR", extra+"END:VCALENDAR", 1)
+	rows, err := Parse(feed, time.UTC)
+	if err != nil || len(rows) != 2 || rows[0].DueTime != "14:00" {
+		t.Fatal(rows, err)
+	}
+	moved := strings.Replace(feed, "STATUS:CANCELLED", "DTSTART;TZID=Asia/Tokyo:20260309T230000", 1)
+	rows, err = Parse(moved, time.UTC)
+	if err != nil || len(rows) != 3 || rows[1].DueTime != "14:00" {
+		t.Fatal(rows, err)
+	}
+	if _, err = Parse(strings.Replace(daylight, "SUMMARY:Holiday", "SUMMARY:", 1), time.UTC); err == nil || !strings.Contains(err.Error(), "2 个 VEVENT") {
+		t.Fatal(err)
+	}
+}

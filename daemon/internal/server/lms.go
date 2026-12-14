@@ -261,12 +261,21 @@ func (s *Server) patchLMSItem(r *http.Request, id string) (any, error) {
 	rawBase, hasBase := p["base"]
 	var err error
 	switch {
-	case len(p) == 1 && p["local_note"] != nil:
+	case (len(p) == 1 || len(p) == 2 && hasBase) && p["local_note"] != nil:
 		note, ok := p["local_note"].(string)
 		if !ok || len(note) > 8000 {
 			return nil, badRequest("本地备注无效")
 		}
-		err = s.LMS.SetNote(id, note)
+		var base *string
+		if hasBase {
+			snapshot, _ := rawBase.(map[string]any)
+			previous, ok := snapshot["local_note"].(string)
+			if !ok || len(snapshot) != 1 {
+				return nil, badRequest("本地备注确认记录无效")
+			}
+			base = &previous
+		}
+		err = s.LMS.SetNoteIfCurrent(id, note, base)
 	case isDone && (len(p) == 1 || (len(p) == 2 && hasBase)):
 		var base *lms.CompletionBase
 		if hasBase {
@@ -286,7 +295,7 @@ func (s *Server) patchLMSItem(r *http.Request, id string) (any, error) {
 	case len(p) == 1 && isHidden && !hidden:
 		err = s.LMS.Unhide(id)
 	default:
-		return nil, badRequest("学习平台的作业只能标记完成；其他内容请在学习平台中修改")
+		return nil, badRequest("学习平台的作业只能标记完成或修改本地备注；其他内容请在学习平台中修改")
 	}
 	if err != nil {
 		return nil, lmsErr(err)

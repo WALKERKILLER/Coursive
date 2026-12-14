@@ -117,13 +117,27 @@ func (l *Library) ImportCalendar(ctx context.Context, rows []store.ScheduleItem,
 		return review, e
 	}
 	if expected != review.Token {
+		if applied, err := l.Store.CalendarApplied(ctx, expected, review.Token); err != nil || applied {
+			return review, err
+		}
 		return review, store.ErrScheduleChanged
 	}
 	for _, change := range review.Changes {
 		if change.Action == "add" || change.Action == "update" {
-			return review, l.changeSchedule(ctx, func(token string, publish func([]store.ScheduleItem) error) error {
+			err := l.changeSchedule(ctx, func(token string, publish func([]store.ScheduleItem) error) error {
 				return l.Store.ApplyCalendar(ctx, token, rows, expected, publish)
 			})
+			if err == store.ErrScheduleChanged {
+				// Another identical request may have won the transaction.
+				current, e := l.Store.CalendarPreview(ctx, rows)
+				if e != nil {
+					return review, e
+				}
+				if applied, e := l.Store.CalendarApplied(ctx, expected, current.Token); e != nil || applied {
+					return current, e
+				}
+			}
+			return review, err
 		}
 	}
 	return review, nil

@@ -10,6 +10,9 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get scheduleStale => 'Obsolete (kept)';
+
+  @override
   String get attReleaseError =>
       'Attachment removed. Could not clean up the copy. Check the storage connection.';
 

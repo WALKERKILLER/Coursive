@@ -42,7 +42,7 @@ const GUIDE = {
 	transcript: `转写使用免费云端识别（必剪、剪映两个渠道负载均衡，可在 设置 → 转写 中开关渠道和选择分配方式）：自动提取 16kHz 单声道音频，切成 20 分钟的段识别，某渠道被限流时自动冷却并换另一个，已完成的段在重试时保留。结果写入 transcript.srt 与 transcript.md（按约 60 秒分段，带 [mm:ss] 时间戳），并建立全文索引。`,
 	courseware: `来源不一定提供课件，可以自己上传：播放器 → 资料 → 课件 → 上传（PDF、PPT、Word、Excel、图片）。上传后用 MinerU 在线解析为 Markdown（公式、表格、图片都会保留），解析结果保存在课件旁的 .parsed 目录，由课件记录指向当前版本，助手可以阅读。设置 → 课件解析 里填写 MinerU Token 后单文件可达 200 MB / 200 页、每天 1000 页优先额度；不填写时使用免登录轻量模式（10 MB / 20 页以内）。`,
 	outline: `大纲即时间轴：把一节课按阶段分成若干章节（格式“起始-结束：内容”，与课程笔记 skill 的 *_timeline.txt 相同）。在播放器的“大纲”页点“生成大纲”，或让助手生成。章节会显示在进度条上，点击即可跳转。`,
-	schedule: `日程页按月历和列表显示作业、考试、活动。助手只在原话里出现明确日期（如“10月20日交”“下周三考试”）时才会标记，每条都带原话和录像时间点，可以在聊天卡片里撤销。也可以在日程页手动添加、勾选完成。登录提供学习平台的来源后，平台上的作业会自动出现在日程里，点开在学习平台查看，只能勾选完成或从日程隐藏。`,
+	schedule: `日程页按月历和列表显示作业、考试、活动。助手只在原话里出现明确日期（如“10月20日交”“下周三考试”）时才会标记，每条都带原话和录像时间点，可以在聊天卡片里撤销。也可以在日程页手动添加、勾选完成。登录提供学习平台的来源后，平台上的作业会自动出现在日程里，点开在学习平台查看，可以勾选完成、添加本地备注或从日程隐藏。`,
 	notes: `笔记保存为 Markdown 文件（带 YAML 头），位于 课程库/courses/<课程>/<节次>/notes/。助手整理笔记时以字幕为主，遇到重点和不确定处会查看当时的 PPT、搜索已上传的课件来核对，然后保存，标记为 source: agent。笔记在阅读器里打开：左侧目录、正文里的时间戳/PPT/课件引用点开后在右侧显示原声、当时的 PPT 和课件原文。不能看图的对话模型需要在 设置 → 助手 → 识图模型 里选一个能看图的模型。资料库页面可全文搜索。`,
 	models: `设置 → 模型 可添加提供商：内置 40+ 家（OpenAI、Anthropic、DeepSeek、OpenRouter 等，只需填 API Key），或添加 OpenAI/Anthropic 兼容端点（Base URL + 模型 ID）。也可一键导入 Pi CLI（~/.pi/agent）的配置。可选思考强度。`,
 	library: `课程库是一个普通文件夹（默认 ~/Coursive），README.md 说明了结构，任何 AI 工具都能直接阅读。library.db 是可重建的 SQLite 索引。可导出为课程笔记 skill 的工作区格式（含时间轴大纲与课件）。`,
@@ -562,7 +562,7 @@ export function createTools(conv, pluginGroups = {}, extra = {}) {
 		{
 			name: "list_schedule",
 			label: "查看日程",
-			description: "List schedule items (homework, exams, activities) in a date range; open items only unless include_done.",
+			description: "List schedule items (homework, exams, activities) in a date range; include local_note on learning platform assignments. Open items only unless include_done.",
 			parameters: Type.Object({
 				from: Type.Optional(Type.String({ description: "YYYY-MM-DD, default today" })),
 				to: Type.Optional(Type.String()),
@@ -577,7 +577,7 @@ export function createTools(conv, pluginGroups = {}, extra = {}) {
 				const items = await get(`/api/schedule?${q}`);
 				const rows = items.map(
 					(i) =>
-						`- ${i.due_date} ${weekday(i.due_date)}${i.due_time ? " " + i.due_time : ""} · ${i.title} [${i.kind}${i.done ? " 已完成" : ""}] · ${i.course_title || "无课程"} (id ${i.id}, ${i.source})`,
+						`- ${i.due_date} ${weekday(i.due_date)}${i.due_time ? " " + i.due_time : ""} · ${i.title} [${i.kind}${i.done ? " 已完成" : ""}] · ${i.course_title || "无课程"} (id ${i.id}, ${i.source})${i.local_note ? " · local_note: "+i.local_note : ""}`,
 				);
 				return text(`今天是 ${today()} ${weekday(today())}\n${rows.join("\n") || "这段时间没有日程"}`, { count: items.length });
 			},
@@ -586,19 +586,21 @@ export function createTools(conv, pluginGroups = {}, extra = {}) {
 			name: "update_schedule",
 			label: "修改日程",
 			description:
-				"Change a schedule item (title, date, done) or remove one you marked by mistake (remove: true; only items with source agent). Items with source lms come from a learning platform: only done can change.",
+				"Change a schedule item (title, date, done) or remove one you marked by mistake (remove: true; only items with source agent). Items with source lms come from a learning platform: change done or a private local_note in separate calls. An empty local_note clears it. Neither edits the platform.",
 			parameters: Type.Object({
 				id: Type.String(),
 				title: Type.Optional(Type.String()),
 				due_date: Type.Optional(Type.String()),
 				due_time: Type.Optional(Type.String()),
 				done: Type.Optional(Type.Boolean()),
+				local_note: Type.Optional(Type.String({description:"Local LMS note, at most 8000 UTF-8 bytes"})),
 				remove: Type.Optional(Type.Boolean()),
 			}),
 			execute: async (_id, { id, remove, ...patch }) => {
 				const path = scheduleItemPath(id);
 				const it = await get(path);
 				if (remove) {
+					if (patch.local_note !== undefined) throw Error("请单独修改本地备注");
 					if (it.source === "lms") throw new Error("这条作业来自学习平台，不能删除；用户可以在日程页把它从日程隐藏。");
 					if (it.source !== "agent") throw new Error("这条是用户自己添加的，不能删除；请让用户在日程页处理。");
 					if (!extra.act) throw Error("删除日程需要用户通过确认卡应用");
@@ -609,7 +611,14 @@ export function createTools(conv, pluginGroups = {}, extra = {}) {
 					});
 				}
 				if (!extra.act && it.source !== "agent") throw Error("修改原日程需要用户通过确认卡应用");
-				if (it.source === "lms" && Object.keys(patch).some(key => key !== "done")) throw Error("平台日程仅可修改完成状态");
+				if (patch.local_note !== undefined){
+					if(it.source!=="lms"||Object.keys(patch).length!==1||typeof patch.local_note!=="string"||Buffer.byteLength(patch.local_note)>8000)throw Error("本地备注仅适用于平台作业，请单独修改");
+					const before=it.local_note??"", after=patch.local_note.trim()?patch.local_note:"";
+					const edit=(from,to)=>({type:"edit_schedule",id,patch:{local_note:to},expected:{local_note:from}});
+					return extra.act({forceConfirm:true,kind:"schedule",title:`修改「${it.title}」本地备注`,doneTitle:"已保存本地备注",
+					  lines:[`${before} → ${after}`],op:edit(before,after),undo:edit(after,before),said:()=>"本地备注已更新"});
+				}
+				if (it.source === "lms" && Object.keys(patch).some(key => key !== "done")) throw Error("平台作业仅可单独修改完成状态或本地备注");
 				if (patch.title !== undefined) patch.title = patch.title.trim();
 				const original = Object.fromEntries(Object.keys(patch).map(key => [key, it[key]]));
 				const expected = Object.fromEntries(["source","kind","course_id","title","due_date","due_time","done"].map(key => [key, it[key]]));
