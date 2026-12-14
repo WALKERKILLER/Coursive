@@ -13,6 +13,12 @@ import '../../theme/tokens.dart';
 import '../courses/course_collection.dart';
 import '../courses/course_page.dart';
 import 'unified_search.dart';
+import 'import_materials.dart';
+import '../assistant/tasks_page.dart';
+import '../library/canvas_folder_browser.dart';
+import '../../core/space.dart' as domain;
+
+import 'dart:async';
 
 class MaterialsPage extends StatefulWidget {
   const MaterialsPage({super.key});
@@ -22,23 +28,90 @@ class MaterialsPage extends StatefulWidget {
 
 class _MaterialsPageState extends State<MaterialsPage> {
   String query = '';
+  String? selected;
+  List<domain.Space>? spaces;
+  bool hasPersonal = false;
+  StreamSubscription? events;
+  int version = 0;
+  @override
+  void initState() {
+    super.initState();
+    events = context.read<AppState>().events.listen((event) {
+      if ([
+        'sync_done',
+        'courses_changed',
+        'canvas_folder_changed',
+        'library_changed',
+      ].contains(event['type']))
+        _refresh();
+    });
+    _refresh();
+  }
+
+  @override
+  void dispose() {
+    events?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _refresh() async {
+    final app = context.read<AppState>();
+    final request = ++version;
+    if (!app.connected) return;
+    try {
+      final catalog = await app.api.spaces();
+      final personal = await app.api.listCanvasFolder(domain.Space.personal);
+      if (!mounted || request != version) return;
+      setState(() {
+        spaces = catalog.where((s) => s.state == 'active').toList();
+        hasPersonal = (personal['items'] as List).isNotEmpty;
+        if (!spaces!.any((s) => s.roots.contains(selected))) selected = null;
+      });
+    } catch (_) {
+      // Legacy daemons still expose the course collection.
+    }
+  }
+
+  Future<void> _import() async {
+    final owner = selected ?? domain.Space.personal;
+    if (await importMaterials(context, owner: owner) && mounted) {
+      setState(() => selected = owner);
+      _refresh();
+    }
+  }
 
   void _openCourse(Course course) {
     Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => CoursePage(courseId: course.id),
-      ),
+      MaterialPageRoute<void>(builder: (_) => CoursePage(courseId: course.id)),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final app = context.watch<AppState>();
     final q = query.toLowerCase();
+    final all = spaces;
+    final ids = all?.map((s) => s.courseId).whereType<String>().toSet();
+    final owner = selected;
+    final labels = <String, String>{
+      domain.Space.personal: l10n.spacePersonal,
+      if (all == null)
+        for (final c in app.courses) 'course:${c.id}': c.title,
+      if (all != null)
+        for (final space in all)
+          for (final root in space.roots)
+            if (root != domain.Space.personal)
+              root: space.courseId == null
+                  ? '${l10n.spacePersonal} · ${app.courses.where((c) => "course:${c.id}" == root).firstOrNull?.title ?? root}'
+                  : space.title,
+    };
+
     final matches = q.isEmpty
         ? const <Course>[]
         : sortCourses(
             context.watch<AppState>().courses.where(
               (c) =>
+                  (ids == null || ids.contains(c.id)) &&
                   !c.hidden &&
                   '${c.title} ${c.teacher}'.toLowerCase().contains(q),
             ),
@@ -78,8 +151,88 @@ class _MaterialsPageState extends State<MaterialsPage> {
             ],
           ),
         ),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: Space.md),
+          child: Row(
+            children: [
+              if (app.courses.isNotEmpty || hasPersonal || owner != null)
+                TextButton.icon(
+                  onPressed: _import,
+                  icon: const Icon(Icons.add),
+                  label: Text(l10n.spaceImport),
+                ),
+              if (owner != null)
+                IconButton(
+                  tooltip: l10n.spaceAutomation,
+                  icon: const Icon(Icons.schedule),
+                  onPressed: () => showTaskEditor(
+                    context,
+                    api: app.api.call,
+                    template: {
+                      'name': '${labels[owner]} · ${l10n.spaceAutomation}',
+                      'prompt': '${labels[owner]} ($owner) ',
+                    },
+                  ),
+                ),
+              ChoiceChip(
+                label: Text(l10n.spaceAll),
+                selected: owner == null,
+                onSelected: (_) => setState(() => selected = null),
+              ),
+              const SizedBox(width: Space.sm),
+              ChoiceChip(
+                label: Text(l10n.spacePersonal),
+                selected: owner == domain.Space.personal,
+                onSelected: (v) =>
+                    setState(() => selected = v ? domain.Space.personal : null),
+              ),
+              if (labels.length > 1)
+                PopupMenuButton<String>(
+                  tooltip: l10n.screenLibrary,
+                  onSelected: (key) => setState(() => selected = key),
+                  itemBuilder: (_) => [
+                    for (final entry in labels.entries)
+                      if (entry.key != domain.Space.personal)
+                        PopupMenuItem(
+                          value: entry.key,
+                          child: Text(entry.value),
+                        ),
+                  ],
+                  child: Chip(
+                    avatar: const Icon(Icons.school_outlined),
+                    label: Text(
+                      owner != null && owner != domain.Space.personal
+                          ? labels[owner] ?? owner
+                          : l10n.spaceCourses,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        if (owner == null &&
+            hasPersonal &&
+            app.courses.isNotEmpty &&
+            query.isEmpty)
+          ListTile(
+            leading: const Icon(Icons.folder_outlined),
+            title: Text(l10n.spacePersonal),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => setState(() => selected = domain.Space.personal),
+          ),
         Expanded(
-          child: query.isNotEmpty
+          child:
+              owner != null ||
+                  (app.courses.isEmpty && hasPersonal && query.isEmpty)
+              ? CanvasFolderBrowser(
+                  api: app.api,
+                  canvas: owner ?? domain.Space.personal,
+                  libraryRoot: app.health['library'] as String?,
+                  initialQuery: query,
+                  externalSearch: true,
+                )
+              : query.isNotEmpty
               ? Column(
                   children: [
                     if (matches.isNotEmpty)
@@ -110,7 +263,11 @@ class _MaterialsPageState extends State<MaterialsPage> {
                     ),
                   ],
                 )
-              : CourseCollection(onOpen: _openCourse),
+              : CourseCollection(
+                  onOpen: _openCourse,
+                  visibleIds: ids,
+                  onImport: _import,
+                ),
         ),
       ],
     );

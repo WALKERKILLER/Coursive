@@ -19,6 +19,7 @@ import 'features/assistant/task_inbox.dart';
 import 'features/assistant/tasks_page.dart';
 import 'features/materials/materials_page.dart';
 import 'features/downloads/downloads_page.dart';
+import 'features/settings/library_sync_page.dart';
 import 'features/home/home_page.dart';
 import 'features/home/external_action_inbox.dart';
 import 'features/library/notebooks.dart';
@@ -215,6 +216,12 @@ class _AppShellState extends State<AppShell> {
       children: [
         for (final s in app.sources.where((s) => s.expired))
           _ExpiredBanner(source: s),
+        if (downloads>0 || app.syncing || app.parsing>0)
+          Wrap(spacing:Space.sm,children:[
+            if(downloads>0) ActionChip(avatar:const Icon(Icons.downloading),label:Text(l10n.commonTasksCount(downloads)),onPressed:()=>_select(Tabs.downloads)),
+            if(app.syncing) ActionChip(avatar:const Icon(Icons.sync),label:Text(l10n.backgroundSyncing),onPressed:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>const LibrarySyncPage()))),
+            if(app.parsing>0) Chip(avatar:const Icon(Icons.document_scanner_outlined),label:Text(l10n.spaceOCR)),
+          ]),
         Expanded(child: stack),
       ],
     );
@@ -303,8 +310,9 @@ class _AppShellState extends State<AppShell> {
 
     final docked =
         sc.index >= SizeClass.expanded.index && prefs.assistantDocked;
-    final railOrder = NavLayout.railOrder(prefs);
-    final railMain = railOrder.take(NavLayout.railMain(prefs)).toList();
+    final railOrder = NavLayout.railOrder(prefs)
+        .where((i)=>i!=Tabs.tasks && i!=Tabs.downloads).toList();
+    final railMain = railOrder.take(prefs.railOrder==null ? NavLayout.railDefaultMain : NavLayout.railMain(prefs)).toList();
     return Scaffold(
       body: Row(
         children: [

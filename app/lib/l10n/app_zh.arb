@@ -1,4 +1,15 @@
 {
+  "spaceCourses": "课程",
+  "spaceOCR": "正在解析文档",
+  "spaceFilename": "文件名",
+  "spaceJobs": "任务中心",
+  "spaceAutomation": "自动化",
+  "spaceLimit": "单个视频不超过 4 GiB",
+  "spaceLessons": "按视频生成课次",
+  "spaceAdd": "添加资料",
+  "spaceImport": "导入资料",
+  "spaceAll": "全部",
+  "spacePersonal": "个人空间",
   "studyPasteLink": "粘贴链接快速导入",
   "studyNoLinkSource": "请先在插件中启用支持链接导入的来源。",
   "studyLinkInput": "视频链接或编号",
@@ -399,7 +410,7 @@
   "commonCourses": "课程",
   "homeThisTermCourses": "本学期课程",
   "homeAllCourses": "全部课程",
-  "homeFirstCourseTitle": "连上我的课程",
+  "homeFirstCourseTitle": "从一份资料开始",
   "deskTrustTitle": "外部助手权限",
   "deskTrustAsk": "每次确认",
   "deskTrustAskHelp": "新建画布或首次打开目标画布时，先由你确认。",
@@ -423,9 +434,9 @@
   "onboardVideoHint": "有在线播放源的录播可以按需播放。跨设备默认不同步视频文件，需要离线观看时可在课程同步设置中开启。",
   "emptyCanvasMobileHint": "点「插入文字笔记」添加第一张卡片，也可以从资料夹导入文件。",
   "emptyCanvasHint": "拖入课程资料，或点「插入文字笔记」添加第一张卡片。",
-  "homeFirstCourseBody": "从本机导入课堂录像，或连接学校的课程平台，就能开始看课、记笔记和复习。",
+  "homeFirstCourseBody": "导入讲义、论文或音视频，也可以直接在空白画布上写下想法。",
   "homeFirstCourseConnect": "查找课程源插件",
-  "homeFirstCourseLocal": "录像、转写和笔记都保存在本机",
+  "homeFirstCourseLocal": "资料、画布和笔记都保存在本机",
   "commonLibrary": "课程库",
   "homeGreeting": "{greeting}，",
   "@homeGreeting": {
@@ -3834,7 +3845,7 @@
   "catalogAllTypes": "全部文件类型",
   "catalogClassificationHint": "依据文件名与目录自动分类；原文件保留原位。展开类别查看资料。",
   "catalogEmpty": "没有符合筛选条件的资料。",
-  "catalogSearchHint": "搜索文件名；同时检索文字稿与笔记正文",
+  "catalogSearchHint": "搜索资料、课程或笔记",
   "catalogTitle": "资料 · {count} 项",
   "@catalogTitle": {
     "placeholders": {
@@ -4077,7 +4088,7 @@
   "localCourseTeacher": "讲师或出处（选填）",
   "localVideosChoose": "选择视频",
   "localVideosAdd": "添加视频",
-  "localVideosPartialSaved": "课程和已导入的课次都已保留。继续导入会从这个视频开始。",
+  "localVideosPartialSaved": "课程和已导入的资料都已保留。继续时将从此文件开始。",
   "localVideoLimit": "超过 4 GiB，请移除后再导入",
   "folderSyncTitle": "课程同步",
   "folderSyncBody": "通过 NAS WebDAV 或 Syncthing 文件夹同步选中的课程。来源登录、模型密钥和本机设置留在本机；画布以最新保存版本为准，并保留恢复副本。",
@@ -4300,14 +4311,14 @@
       "letter": {}
     }
   },
-  "coursesEmptyTitle": "还没有课程",
-  "coursesEmptyBody": "新建一门课程，从本机导入课堂录像，就能开始看课、记笔记和复习。",
+  "coursesEmptyTitle": "还没有学习资料",
+  "coursesEmptyBody": "把讲义、PDF、论文或课堂录像放进来，随时在画布中整理与复习",
   "coursesAllHidden": "课程都已隐藏",
   "coursesShowHidden": "显示已隐藏的课程",
-  "localCourseCreateBody": "课程保存在本机。课堂录像可以现在导入，也可以稍后添加。",
+  "localCourseCreateBody": "只需填写名称。你可以现在添加资料，也可以稍后导入。",
   "localCourseNameHint": "例如：线性代数",
   "localCourseSubmit": "创建课程",
-  "localCourseSubmitWithVideos": "{count, plural, other{创建并导入 {count} 个视频}}",
+  "localCourseSubmitWithVideos": "创建并导入 {count} 个文件",
   "@localCourseSubmitWithVideos": {
     "placeholders": {
       "count": {
@@ -4322,9 +4333,9 @@
     }
   },
   "localVideosSection": "课堂录像",
-  "localVideosSectionHint": "视频按文件名顺序导入，每个视频成为一个课次。单个视频不超过 4 GiB。",
+  "localVideosSectionHint": "添加视频并按文件名顺序生成课次。",
   "localVideosRechoose": "重新选择",
-  "localVideosSummary": "{count} 个视频 · 共 {size}",
+  "localVideosSummary": "{count} 个文件 · 共 {size}",
   "@localVideosSummary": {
     "placeholders": {
       "count": {},
@@ -4353,7 +4364,7 @@
       "error": {}
     }
   },
-  "localVideosPickFailed": "无法选择视频：{error}",
+  "localVideosPickFailed": "无法选择资料：{error}",
   "@localVideosPickFailed": {
     "placeholders": {
       "error": {}

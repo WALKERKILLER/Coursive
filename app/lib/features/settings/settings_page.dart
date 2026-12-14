@@ -371,8 +371,9 @@ class _SettingsPageState extends State<SettingsPage> {
                 onChanged: (_) => setState(() {}),
               ),
               const SizedBox(height: Space.lg),
-              if (compact && q.isEmpty) Wrap(children:[
-                TextButton.icon(onPressed:()=>ShellScope.of(context).goTo(Tabs.downloads),icon:const Icon(Icons.download_outlined),label:Text(l10n.commonDownload)),
+              if (q.isEmpty) Wrap(children:[
+                TextButton.icon(onPressed:()=>ShellScope.of(context).goTo(Tabs.tasks),icon:const Icon(Icons.schedule),label:Text(l10n.spaceAutomation)),
+                TextButton.icon(onPressed:()=>ShellScope.of(context).goTo(Tabs.downloads),icon:const Icon(Icons.download_outlined),label:Text(l10n.spaceJobs)),
                 TextButton.icon(onPressed:()=>ShellScope.of(context).goTo(Tabs.plugins),icon:const Icon(Icons.extension_outlined),label:Text(l10n.commonPlugins)),
               ]),
               if (q.isEmpty)
@@ -1242,7 +1243,7 @@ class _AssistantSettings extends StatelessWidget {
         ListTile(
           contentPadding: EdgeInsets.zero,
           leading: const Icon(Icons.schedule_rounded),
-          title: Text(l10n.commonScheduledTasks),
+          title: Text(l10n.spaceAutomation),
           subtitle: Text(l10n.settingsTasksHint),
           trailing: const Icon(Icons.chevron_right_rounded),
           onTap: () => ShellScope.of(context).goTo(Tabs.tasks),

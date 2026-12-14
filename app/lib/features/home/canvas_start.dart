@@ -706,7 +706,7 @@ class _CanvasPreviewCardState extends State<_CanvasPreviewCard> {
       ),
       items: _menu(Theme.of(context).colorScheme),
     );
-    if (action != null) _handleAction(action);
+    if (mounted && action != null) _handleAction(action);
   }
 
   @override
@@ -809,6 +809,7 @@ class _CanvasPreviewCardState extends State<_CanvasPreviewCard> {
       onEnter: (_) => setState(() => _hover = true),
       onExit: (_) => setState(() => _hover = false),
       child: GestureDetector(
+        onLongPressStart: (d) => _showContextMenu(context, d.globalPosition),
         onSecondaryTapUp: (d) => _showContextMenu(context, d.globalPosition),
         child: AnimatedScale(
           scale: _down ? 0.97 : 1,
@@ -914,29 +915,26 @@ class _CanvasPreviewCardState extends State<_CanvasPreviewCard> {
                                     top: Space.xs,
                                     right: Space.xs,
                                     child: AnimatedOpacity(
-                                      opacity: h,
-                                      duration: Duration.zero,
-                                      child: IgnorePointer(
-                                        ignoring: !_hover,
-                                        child: Material(
-                                          color: cs.surfaceContainerLowest
-                                              .withValues(alpha: 0.92),
-                                          shape: const CircleBorder(),
-                                          clipBehavior: Clip.antiAlias,
-                                          child: PopupMenuButton<String>(
-                                            tooltip: l10n.commonMore,
-                                            padding: EdgeInsets.zero,
-                                            iconSize: 18,
-                                            constraints: const BoxConstraints(
-                                              minWidth: 28,
-                                              minHeight: 28,
-                                            ),
-                                            onSelected: _handleAction,
-                                            itemBuilder: (_) => _menu(cs),
-                                            icon: Icon(
-                                              Icons.more_horiz_rounded,
-                                              color: cs.onSurfaceVariant,
-                                            ),
+                                      opacity: 0.72 + 0.28 * h,
+                                      duration: Motion.short4,
+                                      child: Material(
+                                        color: cs.surfaceContainerLowest
+                                            .withValues(alpha: 0.92),
+                                        shape: const CircleBorder(),
+                                        clipBehavior: Clip.antiAlias,
+                                        child: PopupMenuButton<String>(
+                                          tooltip: l10n.commonMore,
+                                          padding: EdgeInsets.zero,
+                                          iconSize: 18,
+                                          constraints: const BoxConstraints(
+                                            minWidth: 28,
+                                            minHeight: 28,
+                                          ),
+                                          onSelected: _handleAction,
+                                          itemBuilder: (_) => _menu(cs),
+                                          icon: Icon(
+                                            Icons.more_horiz_rounded,
+                                            color: cs.onSurfaceVariant,
                                           ),
                                         ),
                                       ),

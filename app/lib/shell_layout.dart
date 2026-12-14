@@ -32,12 +32,11 @@ final shellDestinations = [
 /// every destination stays reachable: the rail shows all of them, and the
 /// dock always keeps Settings, which leads to the rest.
 abstract final class NavLayout {
-  static const railDefaultMain = 4;
+  static const railDefaultMain = 3;
   static const dockDefault = [
     Tabs.home,
     Tabs.materials,
     Tabs.schedule,
-    Tabs.tasks,
     Tabs.settings,
   ];
   static const dockMin = 3, dockMax = 5;

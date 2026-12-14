@@ -254,7 +254,7 @@ void main() {
     );
     expect(rail.items.map((i) => i.label), [
       l10n.navCanvas,
-      l10n.commonDownload,
+      l10n.canvasMaterials,
     ]);
     await t.tap(
       find.descendant(

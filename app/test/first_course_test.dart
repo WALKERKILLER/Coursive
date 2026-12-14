@@ -72,10 +72,10 @@ void main() {
       tester,
     ) async {
       await _pumpGuide(tester, width);
-      expect(find.text('连上我的课程'), findsOneWidget);
+      expect(find.text('从一份资料开始'), findsOneWidget);
       expect(find.widgetWithText(OutlinedButton, '新建课程'), findsOneWidget);
-      expect(find.widgetWithText(FilledButton, '查找课程源插件'), findsOneWidget);
-      expect(find.text('录像、转写和笔记都保存在本机'), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, '导入资料'), findsOneWidget);
+      expect(find.text('资料、画布和笔记都保存在本机'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   }
@@ -101,7 +101,7 @@ void main() {
       final host = t.element(find.byType(FirstCourseGuide));
       host.read<UiPrefs>().update((p) => p.onboardingRequested = true);
       await t.pumpAndSettle();
-      expect(find.text('连上我的课程'), findsOneWidget);
+      expect(find.text('从一份资料开始'), findsOneWidget);
       expect((await UiPrefs.load()).onboardingRequested, isTrue);
       await t.tap(find.text('查找课程源插件'));
       await t.pumpAndSettle();

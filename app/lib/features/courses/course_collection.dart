@@ -13,6 +13,7 @@ import '../../theme/tokens.dart';
 import '../../widgets/course_visuals.dart';
 import '../../widgets/states.dart';
 import '../sources/sources_page.dart';
+import '../materials/import_materials.dart';
 import 'course_card.dart';
 import 'course_page.dart';
 import 'course_menu.dart';
@@ -84,7 +85,9 @@ bool get _mouseFirst => switch (defaultTargetPlatform) {
 /// mouse at any time, by holding it on touch in the custom order) puts it
 /// in place and keeps that order.
 class CourseCollection extends StatefulWidget {
-  const CourseCollection({super.key, this.query = '', this.onOpen});
+  const CourseCollection({super.key, this.query = '', this.onOpen, this.visibleIds, this.onImport});
+  final Set<String>? visibleIds;
+  final VoidCallback? onImport;
   final ValueChanged<Course>? onOpen;
   final String query;
 
@@ -163,6 +166,7 @@ class _CourseCollectionState extends State<CourseCollection> {
     final q = widget.query.trim().toLowerCase();
     final hidden = app.courses.where((c) => c.hidden).length;
     final courses = app.courses.where((c) {
+      if(widget.visibleIds?.contains(c.id)==false)return false;
       if (c.hidden && !prefs.courseShowHidden) return false;
       if (q.isEmpty) return true;
       return c.title.toLowerCase().contains(q) ||
@@ -178,14 +182,14 @@ class _CourseCollectionState extends State<CourseCollection> {
 
     if (app.courses.isEmpty) {
       return EmptyState(
-        icon: Icons.video_library_outlined,
+        icon: Icons.folder_outlined,
         title: l10n.coursesEmptyTitle,
         body: l10n.coursesEmptyBody,
-        action: FilledButton.icon(
-          onPressed: app.connected ? () => startLocalCourse(context) : null,
-          icon: const Icon(Icons.add_rounded),
-          label: Text(l10n.localCourseCreate),
-        ),
+        action: Wrap(alignment:WrapAlignment.center, children:[
+          FilledButton.icon(onPressed:app.connected ? widget.onImport ?? ()=>importMaterials(context):null,
+            icon:const Icon(Icons.add_rounded),label:Text(l10n.spaceImport)),
+          TextButton(onPressed:app.connected ? ()=>startLocalCourse(context):null,child:Text(l10n.localCourseCreate)),
+        ]),
       );
     }
     return ListView(

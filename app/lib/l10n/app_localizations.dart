@@ -98,6 +98,72 @@ abstract class AppLocalizations {
     Locale('zh'),
   ];
 
+  /// No description provided for @spaceCourses.
+  ///
+  /// In zh, this message translates to:
+  /// **'课程'**
+  String get spaceCourses;
+
+  /// No description provided for @spaceOCR.
+  ///
+  /// In zh, this message translates to:
+  /// **'正在解析文档'**
+  String get spaceOCR;
+
+  /// No description provided for @spaceFilename.
+  ///
+  /// In zh, this message translates to:
+  /// **'文件名'**
+  String get spaceFilename;
+
+  /// No description provided for @spaceJobs.
+  ///
+  /// In zh, this message translates to:
+  /// **'任务中心'**
+  String get spaceJobs;
+
+  /// No description provided for @spaceAutomation.
+  ///
+  /// In zh, this message translates to:
+  /// **'自动化'**
+  String get spaceAutomation;
+
+  /// No description provided for @spaceLimit.
+  ///
+  /// In zh, this message translates to:
+  /// **'单个视频不超过 4 GiB'**
+  String get spaceLimit;
+
+  /// No description provided for @spaceLessons.
+  ///
+  /// In zh, this message translates to:
+  /// **'按视频生成课次'**
+  String get spaceLessons;
+
+  /// No description provided for @spaceAdd.
+  ///
+  /// In zh, this message translates to:
+  /// **'添加资料'**
+  String get spaceAdd;
+
+  /// No description provided for @spaceImport.
+  ///
+  /// In zh, this message translates to:
+  /// **'导入资料'**
+  String get spaceImport;
+
+  /// No description provided for @spaceAll.
+  ///
+  /// In zh, this message translates to:
+  /// **'全部'**
+  String get spaceAll;
+
+  /// No description provided for @spacePersonal.
+  ///
+  /// In zh, this message translates to:
+  /// **'个人空间'**
+  String get spacePersonal;
+
   /// No description provided for @studyPasteLink.
   ///
   /// In zh, this message translates to:
@@ -1283,7 +1349,7 @@ abstract class AppLocalizations {
   /// No description provided for @homeFirstCourseTitle.
   ///
   /// In zh, this message translates to:
-  /// **'连上我的课程'**
+  /// **'从一份资料开始'**
   String get homeFirstCourseTitle;
 
   /// No description provided for @deskTrustTitle.
@@ -1421,7 +1487,7 @@ abstract class AppLocalizations {
   /// No description provided for @homeFirstCourseBody.
   ///
   /// In zh, this message translates to:
-  /// **'从本机导入课堂录像，或连接学校的课程平台，就能开始看课、记笔记和复习。'**
+  /// **'导入讲义、论文或音视频，也可以直接在空白画布上写下想法。'**
   String get homeFirstCourseBody;
 
   /// No description provided for @homeFirstCourseConnect.
@@ -1433,7 +1499,7 @@ abstract class AppLocalizations {
   /// No description provided for @homeFirstCourseLocal.
   ///
   /// In zh, this message translates to:
-  /// **'录像、转写和笔记都保存在本机'**
+  /// **'资料、画布和笔记都保存在本机'**
   String get homeFirstCourseLocal;
 
   /// No description provided for @commonLibrary.
@@ -11051,7 +11117,7 @@ abstract class AppLocalizations {
   /// No description provided for @catalogSearchHint.
   ///
   /// In zh, this message translates to:
-  /// **'搜索文件名；同时检索文字稿与笔记正文'**
+  /// **'搜索资料、课程或笔记'**
   String get catalogSearchHint;
 
   /// No description provided for @catalogTitle.
@@ -11735,7 +11801,7 @@ abstract class AppLocalizations {
   /// No description provided for @localVideosPartialSaved.
   ///
   /// In zh, this message translates to:
-  /// **'课程和已导入的课次都已保留。继续导入会从这个视频开始。'**
+  /// **'课程和已导入的资料都已保留。继续时将从此文件开始。'**
   String get localVideosPartialSaved;
 
   /// No description provided for @localVideoLimit.
@@ -12448,13 +12514,13 @@ abstract class AppLocalizations {
   /// No description provided for @coursesEmptyTitle.
   ///
   /// In zh, this message translates to:
-  /// **'还没有课程'**
+  /// **'还没有学习资料'**
   String get coursesEmptyTitle;
 
   /// No description provided for @coursesEmptyBody.
   ///
   /// In zh, this message translates to:
-  /// **'新建一门课程，从本机导入课堂录像，就能开始看课、记笔记和复习。'**
+  /// **'把讲义、PDF、论文或课堂录像放进来，随时在画布中整理与复习'**
   String get coursesEmptyBody;
 
   /// No description provided for @coursesAllHidden.
@@ -12472,7 +12538,7 @@ abstract class AppLocalizations {
   /// No description provided for @localCourseCreateBody.
   ///
   /// In zh, this message translates to:
-  /// **'课程保存在本机。课堂录像可以现在导入，也可以稍后添加。'**
+  /// **'只需填写名称。你可以现在添加资料，也可以稍后导入。'**
   String get localCourseCreateBody;
 
   /// No description provided for @localCourseNameHint.
@@ -12490,7 +12556,7 @@ abstract class AppLocalizations {
   /// No description provided for @localCourseSubmitWithVideos.
   ///
   /// In zh, this message translates to:
-  /// **'{count, plural, other{创建并导入 {count} 个视频}}'**
+  /// **'创建并导入 {count} 个文件'**
   String localCourseSubmitWithVideos(int count);
 
   /// No description provided for @localCourseCreateFailed.
@@ -12508,7 +12574,7 @@ abstract class AppLocalizations {
   /// No description provided for @localVideosSectionHint.
   ///
   /// In zh, this message translates to:
-  /// **'视频按文件名顺序导入，每个视频成为一个课次。单个视频不超过 4 GiB。'**
+  /// **'添加视频并按文件名顺序生成课次。'**
   String get localVideosSectionHint;
 
   /// No description provided for @localVideosRechoose.
@@ -12520,7 +12586,7 @@ abstract class AppLocalizations {
   /// No description provided for @localVideosSummary.
   ///
   /// In zh, this message translates to:
-  /// **'{count} 个视频 · 共 {size}'**
+  /// **'{count} 个文件 · 共 {size}'**
   String localVideosSummary(Object count, Object size);
 
   /// No description provided for @localVideosSubmit.
@@ -12544,7 +12610,7 @@ abstract class AppLocalizations {
   /// No description provided for @localVideosPickFailed.
   ///
   /// In zh, this message translates to:
-  /// **'无法选择视频：{error}'**
+  /// **'无法选择资料：{error}'**
   String localVideosPickFailed(Object error);
 
   /// No description provided for @localVideosResume.

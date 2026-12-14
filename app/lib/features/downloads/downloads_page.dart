@@ -108,7 +108,7 @@ class _DownloadsPageState extends State<DownloadsPage> {
         child: Padding(
           padding: EdgeInsets.fromLTRB(pad, compact ? Space.xl : Space.xxl, pad, Space.md),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(l10n.commonDownload, style: compact ? tt.headlineMedium : tt.displaySmall),
+            Text(l10n.spaceJobs, style: compact ? tt.headlineMedium : tt.displaySmall),
             const SizedBox(height: Space.xs),
             AnimatedSwitcher(
               duration: Motion.durationOf(context, Motion.short4),
