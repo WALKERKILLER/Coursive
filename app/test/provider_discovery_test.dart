@@ -82,6 +82,19 @@ Future<void> saveAndTest(WidgetTester t, ProbeApi api) async {
 }
 
 void main() {
+  for(final id in ['openai','google']){
+    testWidgets('only supported subscription sign-in appears inside $id setup',(t)async{
+      final api=ProbeApi({'id':id,'name':id,'models':[],'access_method':'oauth','configured':true});
+      final app=FakeApp(api);
+      final controller=AssistantController(app,ScreenContext(),PlayerHub())..models=api.description;
+      addTearDown(controller.dispose);
+      addTearDown(app.dispose);
+      await t.pumpWidget(ChangeNotifierProvider.value(value:controller,child:MaterialApp(home:ProviderSetupPage.existing(provider:api.provider))));
+      expect(find.text(l10n.accessAccount),id=='openai'?findsOneWidget:findsNothing);
+      expect(find.text(l10n.accessKey),findsOneWidget);
+      expect(find.text(l10n.accessBilling),findsOneWidget);
+    });
+  }
   for (final (status, reason) in [
     (401, l10n.providerTestAuthentication), (403, l10n.providerTestPermission),
     (404, l10n.providerTestMissing), (429, l10n.providerTestQuota),
